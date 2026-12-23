@@ -1,4 +1,5 @@
 #include "Modulation.h"
+#include "ui/theme/Surface.h"
 #include "ui/theme/TrackColours.h"
 
 namespace daw::ui
@@ -107,19 +108,25 @@ void SourceChip::mouseUp (const juce::MouseEvent&)
 
 void SourceChip::paint (juce::Graphics& g)
 {
-    const auto box = getLocalBounds().toFloat();
     const auto tint = ModulationMap::colourOf (source);
-    g.setColour (isChosen ? tint : isMouseOver() ? colour::controlHover : colour::control);
-    g.fillRoundedRectangle (box, size::radiusItem);
+    const auto style = isChosen ? TextStyle::smallStrong : TextStyle::small;
+    auto area = getLocalBounds();
+    if (isChosen)            drawRaised (g, area.toFloat(), tint == colour::on ? shade::onFace : shade::of (tint), size::radiusNote);
+    else if (isMouseOver())  fillRounded (g, area.toFloat(), colour::control, size::radiusNote);
 
-    if (! isChosen)
+    // The dot and the name are centred together, closer to each other where there is little room.
+    if (count > 0 && ! isChosen)
     {
-        g.setColour (count > 0 ? tint : colour::outlineHover);
-        g.fillRect (box.withHeight (2.0f));
+        constexpr int dot = 6;
+        const int width = juce::roundToInt (textWidth (name, style)), space = juce::jlimit (2, 5, getWidth() - dot - width - 2);
+        area.removeFromLeft (juce::jmax (0, (getWidth() - dot - space - width) / 2));
+        drawDot (g, area.removeFromLeft (dot).toFloat().getCentre(), (float) dot, tint);
+        area.removeFromLeft (space);
+        area.setWidth (juce::jmin (area.getWidth(), width + 1));
     }
 
-    g.setColour (isChosen ? colour::ink : colour::text);
-    drawText (g, name, isChosen ? TextStyle::smallStrong : TextStyle::small, getLocalBounds(), juce::Justification::centred);
+    g.setColour (isChosen ? colour::ink : isMouseOver() || count > 0 ? colour::text : colour::text2);
+    drawText (g, name, style, area, juce::Justification::centred);
 }
 
 Hint SourceChip::hintAt (juce::Point<int>, juce::ModifierKeys)

@@ -1,6 +1,7 @@
 #include "EqGraph.h"
 #include "ui/devices/ParameterText.h"
 #include "dsp/devices/eq/EqCurve.h"
+#include "ui/theme/Surface.h"
 #include "ui/theme/TrackColours.h"
 
 namespace daw::ui
@@ -211,24 +212,25 @@ juce::Path EqGraph::pathOf (const EqSpectrum::Levels& levels, bool isClosed) con
 
 void EqGraph::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::canvas);
+    g.fillAll (colour::well);
     FrequencyAxis::drawGrid (g, getLocalBounds());
 
+    const PixelGrid grid (g);
     const int each = range / (range == 30 ? 3 : 2);
     for (int db = -range + each; db < range; db += each)
     {
         const int y = juce::roundToInt (yOf (db));
         g.setColour (db == 0 ? colour::outline : colour::lineBar);
-        g.fillRect (0, y, getWidth(), 1);
+        g.fillRect (grid.across (0.0f, (float) y, (float) getWidth()));
         g.setColour (colour::text3);
         drawText (g, db > 0 ? "+" + juce::String (db) : db < 0 ? juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92")) + juce::String (-db) : "0", TextStyle::small,
                   { getWidth() - 34, y - 15, 30, 14 }, juce::Justification::centredRight);
     }
 
     const auto track = device.colour();
-    g.setColour (track.withAlpha (0.22f));
+    g.setColour (track.withAlpha (0.18f));
     g.fillPath (pathOf (sound.after(), true));
-    g.setColour (track.withAlpha (0.7f));
+    g.setColour (track.withAlpha (0.6f));
     g.strokePath (pathOf (sound.after(), false), juce::PathStrokeType (1.0f));
     g.setColour (colour::textOff);
     g.strokePath (pathOf (sound.before(), false), juce::PathStrokeType (1.0f));
@@ -246,8 +248,8 @@ void EqGraph::paint (juce::Graphics& g)
             g.fillPath (pathOf (bandCurves[(std::size_t) b], true));
         }
 
-    g.setColour (colour::on);
-    g.strokePath (pathOf (total, false), juce::PathStrokeType (2.0f, juce::PathStrokeType::curved));
+    // Bone, because the spectrum below has the colour of the track and each band one of its own.
+    drawCurve (g, pathOf (total, false), colour::on, 0.0f, (float) getHeight(), false);
 
     if (! peaks.empty()) paintPeaks (g);
 
@@ -259,6 +261,8 @@ void EqGraph::paint (juce::Graphics& g)
         g.setColour (colour::text3);
         drawText (g, "Double-click to add a band", TextStyle::body, getLocalBounds().withTrimmedTop (getHeight() / 2 + 10).withHeight (20), juce::Justification::centred);
     }
+
+    finishWell (g, getLocalBounds().toFloat(), colour::panel);
 }
 
 void EqGraph::paintHandle (juce::Graphics& g, int band) const
@@ -273,11 +277,10 @@ void EqGraph::paintHandle (juce::Graphics& g, int band) const
         const float end = juce::jlimit (2.0f, (float) getHeight() - 2.0f, yOf (b.gainDb + b.dynamicRangeDb));
         g.setColour (colourOf (band));
         g.fillRect (juce::Rectangle<float>::leftTopRightBottom (centre.x - 0.75f, juce::jmin (end, centre.y), centre.x + 0.75f, juce::jmax (end, centre.y)));
-        g.fillRect (centre.x - 5.0f, end - 1.0f, 10.0f, 2.0f);
+        drawPill (g, { centre.x - 5.0f, end - 1.0f, 10.0f, 2.0f }, colourOf (band));
     }
 
-    g.setColour (b.on ? colourOf (band) : colour::thumb);
-    g.fillEllipse (circle);
+    drawHandle (g, centre, b.on ? colourOf (band) : colour::thumb, 15.0f);
 
     if (band == current || band == hovered)
     {
@@ -296,9 +299,8 @@ void EqGraph::paintPeaks (juce::Graphics& g) const
         const double hz = dsp::SpectrumAnalyser::frequencyOf (bin);
         const juce::Point<float> at { axis().xOf (hz), levelY (sound.after()[(std::size_t) bin]) };
         const auto label = juce::Rectangle<float> (at.x - 24.0f, at.y - 22.0f, 48.0f, 14.0f).constrainedWithin (getLocalBounds().toFloat());
-        g.setColour (colour::on);
-        g.fillEllipse (juce::Rectangle<float> (6.0f, 6.0f).withCentre (at));
-        g.fillRoundedRectangle (label, size::radiusItem);
+        drawHandle (g, at, colour::on, 6.0f);
+        fillRounded (g, label, colour::on, size::radiusItem);
         g.setColour (colour::ink);
         drawText (g, frequencyText (hz), TextStyle::small, label.toNearestInt(), juce::Justification::centred);
     }

@@ -1,4 +1,5 @@
 #include "PluginWindow.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {
@@ -71,8 +72,7 @@ void PluginWindow::moved()
 void PluginWindow::paint (juce::Graphics& g)
 {
     g.fillAll (colour::panel);
-    g.setColour (colour::raised);
-    g.fillRect (getLocalBounds().removeFromTop (headerHeight));
+    drawRaised (g, getLocalBounds().removeFromTop (headerHeight).toFloat(), shade::header, 0.0f, noCorners);
     g.setColour (colour::text);
     drawText (g, getName(), TextStyle::strong, getLocalBounds().removeFromTop (headerHeight).withTrimmedLeft (10).withRight (closeButton.getX()));
 }

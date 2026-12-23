@@ -1,5 +1,6 @@
 #include "LevelViews.h"
 #include "dsp/devices/saturator/SaturatorDevice.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {
@@ -14,15 +15,15 @@ std::vector<DeviceDisplay::Handle> LimiterCurve::handles() const
 
 void LimiterCurve::draw (juce::Graphics& g)
 {
-    g.setColour (colour::line);
+    const PixelGrid grid (g);
     for (float db = -30.0f; db < loudest; db += 6.0f)
     {
-        g.setColour (db == 0.0f ? colour::outline : colour::line);
-        g.fillRect (std::floor (xOf (db)), 0.0f, 1.0f, (float) getHeight());
-        g.fillRect (0.0f, std::floor (yOf (db)), (float) getWidth(), 1.0f);
+        g.setColour (db == 0.0f ? colour::line : colour::lineBar);
+        g.fillRect (grid.down (xOf (db), 0.0f, (float) getHeight()));
+        g.fillRect (grid.across (0.0f, yOf (db), (float) getWidth()));
     }
 
-    g.setColour (colour::outlineHover);
+    g.setColour (colour::outline);
     const float dashes[] { 3.0f, 3.0f };
     g.drawDashedLine ({ 0.0f, (float) getHeight(), (float) getWidth(), 0.0f }, dashes, 2);
 
@@ -31,8 +32,7 @@ void LimiterCurve::draw (juce::Graphics& g)
     line.startNewSubPath (0.0f, yOf (juce::jmin (ceiling, quietest + gain)));
     line.lineTo (xOf (juce::jmax (quietest, ceiling - gain)), yOf (ceiling));
     line.lineTo ((float) getWidth(), yOf (ceiling));
-    g.setColour (colour::on);
-    g.strokePath (line, juce::PathStrokeType (2.0f));
+    drawCurve (g, line, device.colour(), 0.0f, (float) getHeight());
 }
 
 LimiterView::LimiterView (std::unique_ptr<ShownDevice> d) : DeviceView (std::move (d))
@@ -82,7 +82,7 @@ void LimiterView::resized()
     auto knobs = area.removeFromBottom (ParameterKnob::cellHeight);
     area.removeFromBottom (8);
     readout = area.removeFromRight (130);
-    area.removeFromRight (14);
+    area.removeFromRight (columnGap);
     curve.setBounds (area.removeFromLeft (area.getHeight()));
     area.removeFromLeft (8);
     history.setBounds (area);
@@ -131,10 +131,11 @@ std::vector<DeviceDisplay::Handle> SaturatorCurve::handles() const
 void SaturatorCurve::draw (juce::Graphics& g)
 {
     const float width = (float) getWidth(), half = (float) getHeight() * 0.5f, inside = (half - 6.0f) / tallest;
+    const PixelGrid grid (g);
+    g.setColour (colour::line);
+    g.fillRect (grid.across (0.0f, half, width));
+    g.fillRect (grid.down (width * 0.5f, 0.0f, (float) getHeight()));
     g.setColour (colour::outline);
-    g.fillRect (0.0f, std::floor (half), width, 1.0f);
-    g.fillRect (std::floor (width * 0.5f), 0.0f, 1.0f, (float) getHeight());
-    g.setColour (colour::outlineHover);
     const float dashes[] { 3.0f, 3.0f };
     g.drawDashedLine ({ 0.0f, half + inside, width, half - inside }, dashes, 2);
 
@@ -148,8 +149,7 @@ void SaturatorCurve::draw (juce::Graphics& g)
         else        line.lineTo (p);
     }
 
-    g.setColour (colour::on);
-    g.strokePath (line, juce::PathStrokeType (2.0f));
+    drawCurve (g, line, device.colour(), 0.0f, half, false);
     g.setColour (colour::text3);
     drawText (g, "In", TextStyle::small, { getWidth() - 24, juce::roundToInt (half) + 2, 20, 14 }, juce::Justification::centredRight);
     drawText (g, "Out", TextStyle::small, { getWidth() / 2 + 4, 2, 30, 14 });
@@ -178,7 +178,7 @@ void SaturatorView::resized()
     clearHeadings();
     auto area = getLocalBounds().reduced (margin);
     auto right = area.removeFromRight (310).withHeight (DeviceView::height - 2 * margin);
-    area.removeFromRight (16);
+    area.removeFromRight (columnGap);
     curve.setBounds (area);
 
     auto top = right.removeFromTop (size::controlHeight);
@@ -211,10 +211,12 @@ std::vector<DeviceDisplay::Handle> StereoField::handles() const
 void StereoField::draw (juce::Graphics& g)
 {
     const float width = (float) getWidth(), middle = width * 0.5f, reach = middle - 10.0f, height = (float) getHeight();
-    g.setColour (colour::outline);
-    g.fillRect (std::floor (middle), 0.0f, 1.0f, height);
-    for (float side : { -1.0f, 1.0f }) g.fillRect (std::floor (middle + side * reach * 0.5f), 18.0f, 1.0f, height - 40.0f);
-    g.fillRect (10.0f, height - 12.0f, width - 20.0f, 1.0f);
+    const PixelGrid grid (g);
+    g.setColour (colour::lineBar);
+    for (float side : { -1.0f, 1.0f }) g.fillRect (grid.down (middle + side * reach * 0.5f, 18.0f, height - 40.0f));
+    g.setColour (colour::line);
+    g.fillRect (grid.down (middle, 0.0f, height));
+    drawPill (g, { 10.0f, height - 13.0f, width - 20.0f, 3.0f }, colour::deep);
 
     // How far each side reaches, lowered by the balance.
     const float spread = reach * value ("width") / 200.0f, balance = value ("balance") * 0.01f;
@@ -224,11 +226,7 @@ void StereoField::draw (juce::Graphics& g)
     shape.lineTo (middle - spread, floor - (floor - top) * left);
     shape.lineTo (middle + spread, floor - (floor - top) * right);
     shape.lineTo (middle + spread, floor);
-    shape.closeSubPath();
-    g.setColour (device.colour().withAlpha (0.3f));
-    g.fillPath (shape);
-    g.setColour (device.colour());
-    g.strokePath (shape, juce::PathStrokeType (1.5f));
+    drawCurve (g, shape, device.colour(), top, floor);
 
     g.setColour (colour::text3);
     drawText (g, "Left", TextStyle::small, { 6, 3, 40, 14 });

@@ -40,8 +40,12 @@ protected:
     void clearHeadings()                                { headings.clear(); }
     static constexpr int headingHeight = 16;
 
+    /** Of the arcs. Followed in refresh(), because a track can be given another colour. */
+    virtual juce::Colour knobColour() const             { return device.colour(); }
+
 private:
     std::vector<std::unique_ptr<ParameterControl>> controls;
+    juce::Colour arcColour;
     struct Heading { const char* text; juce::Rectangle<int> area; };
     std::vector<Heading> headings;
 
@@ -56,7 +60,7 @@ public:
 
     /** The width it wants. Views are at least `height` high, and drawings grow with more. */
     virtual int idealWidth() const = 0;
-    static constexpr int height = 270, margin = 10;
+    static constexpr int height = 270, margin = 10, columnGap = 24;
 
     /** Escape takes back a drag. */
     bool cancelDrag();

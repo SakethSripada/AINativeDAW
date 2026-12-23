@@ -14,9 +14,10 @@ public:
     explicit WavetableView (std::unique_ptr<ShownDevice>);
     ~WavetableView() override;
 
-    int idealWidth() const override         { return 1130; }
+    int idealWidth() const override         { return 1146; }
     void refresh() override;
     void resized() override;
+    void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;
 
     SourceChip* chip (int source) const;
@@ -37,10 +38,11 @@ private:
     std::vector<std::unique_ptr<SourceChip>> chips;
     std::vector<std::unique_ptr<ControlGroup>> sourcePages;     // four envelopes, six LFOs, then the macros
     ModulationList list { device, modulation };
-    Button listButton { "All modulation", Icon::none, "List", Button::Face::solid };
+    Button listButton { "All modulation", Icon::none, "List", Button::Face::cell };
     std::vector<ParameterKnob*> knobs;
     int shownSource = dsp::wavetable::source::envelope;
     bool isListShown = false;
+    juce::Rectangle<int> sourceArea;        // the group that the chips and the list button are cells of
 
     struct Connecting { int source = 0; juce::Point<int> at; ParameterKnob* over = nullptr; };
     std::optional<Connecting> connecting;

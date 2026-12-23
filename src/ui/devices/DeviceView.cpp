@@ -2,12 +2,15 @@
 
 namespace daw::ui
 {
-ControlGroup::ControlGroup (ShownDevice& d) : device (d)     { setOpaque (true); }
+ControlGroup::ControlGroup (ShownDevice& d) : device (d), arcColour (d.colour())     { setOpaque (true); }
 ControlGroup::~ControlGroup() = default;
 
 void ControlGroup::refresh()
 {
     for (auto& c : controls) if (c->isVisible()) c->refresh();
+
+    if (const auto now = knobColour(); std::exchange (arcColour, now) != now)
+        for (auto& c : controls) if (auto* k = dynamic_cast<ParameterKnob*> (c.get())) k->setArcColour (now);
 }
 
 void ControlGroup::paint (juce::Graphics& g)
@@ -33,7 +36,12 @@ void ControlGroup::add (std::unique_ptr<ParameterControl> c)
 
 void ControlGroup::addKnobs (std::initializer_list<Named> list)
 {
-    for (auto& [id, label] : list) add (std::make_unique<ParameterKnob> (device, id, label));
+    for (auto& [id, label] : list)
+    {
+        auto made = std::make_unique<ParameterKnob> (device, id, label);
+        made->setArcColour (arcColour);
+        add (std::move (made));
+    }
 }
 
 void ControlGroup::addChoice (std::string_view id, const char* label)     { add (std::make_unique<ParameterChoice> (device, id, label)); }

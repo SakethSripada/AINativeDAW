@@ -1,5 +1,6 @@
 #include "FilterView.h"
 #include "dsp/devices/filter/FilterDevice.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {
@@ -57,17 +58,10 @@ std::vector<DeviceDisplay::Handle> FilterCurve::handles() const
 void FilterCurve::draw (juce::Graphics& g)
 {
     FrequencyAxis::drawGrid (g, getLocalBounds());
-    g.setColour (colour::outline);
-    g.fillRect (0.0f, std::floor ((float) getHeight() * 0.4f), (float) getWidth(), 1.0f);
+    g.setColour (colour::line);
+    g.fillRect (PixelGrid (g).across (0.0f, (float) getHeight() * 0.4f, (float) getWidth()));
 
-    auto filled = line;
-    filled.lineTo ((float) getWidth(), (float) getHeight() + 4.0f);
-    filled.lineTo (0.0f, (float) getHeight() + 4.0f);
-    filled.closeSubPath();
-    g.setColour (device.colour().withAlpha (0.22f));
-    g.fillPath (filled);
-    g.setColour (colour::on);
-    g.strokePath (line, juce::PathStrokeType (2.0f));
+    drawCurve (g, line, device.colour(), 0.0f, (float) getHeight());
 
     if (cutoffNow <= 0.0f) return;
     g.setColour (device.colour());
@@ -120,7 +114,7 @@ void FilterView::resized()
     clearHeadings();
     auto area = getLocalBounds().reduced (margin);
     auto right = area.removeFromRight (230).withHeight (DeviceView::height - 2 * margin);
-    area.removeFromRight (16);
+    area.removeFromRight (columnGap);
 
     auto choices = area.removeFromTop (size::controlHeight);
     place ("model", choices.removeFromLeft (120));

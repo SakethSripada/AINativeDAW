@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/theme/PixelGrid.h"
 #include "ui/theme/Text.h"
 #include <cmath>
 
@@ -15,24 +16,25 @@ struct FrequencyAxis
     float xOf (double hz) const         { return width * (float) (std::log (hz / lowest) / std::log (highest / lowest)); }
     double frequencyAt (float x) const  { return lowest * std::pow (highest / lowest, (double) x / width); }
 
-    /** Vertical lines, with names at the bottom where there is room. */
+    /** Vertical lines, with names at the bottom. A small drawing gets one for each decade. */
     static void drawGrid (juce::Graphics& g, juce::Rectangle<int> area)
     {
         const FrequencyAxis axis { (float) area.getWidth() };
+        const PixelGrid grid (g);
+        const bool isWide = area.getWidth() > 400;
 
         for (int decade : { 10, 100, 1000, 10000 })
             for (int n = 1; n < 10; ++n)
             {
                 const int hz = decade * n;
-                if (hz <= lowest || hz >= highest) continue;
-                const int x = area.getX() + juce::roundToInt (axis.xOf (hz));
-                g.setColour (n == 1 ? colour::outline : colour::lineBar);
-                g.fillRect (x, area.getY(), 1, area.getHeight());
+                if (hz <= lowest || hz >= highest || (n > 1 && ! isWide)) continue;
+                g.setColour (n == 1 ? colour::line : colour::lineBar);
+                g.fillRect (grid.down ((float) area.getX() + axis.xOf (hz), (float) area.getY(), (float) area.getHeight()));
             }
 
         g.setColour (colour::text3);
         for (int hz : { 50, 100, 200, 500, 1000, 2000, 5000, 10000 })
-            if (area.getWidth() > 400 || hz == 100 || hz == 1000 || hz == 10000)
+            if (isWide || hz == 100 || hz == 1000 || hz == 10000)
                 drawText (g, hz >= 1000 ? juce::String (hz / 1000) + "k" : juce::String (hz), TextStyle::small,
                           { area.getX() + juce::roundToInt (axis.xOf (hz)) + 4, area.getBottom() - 16, 30, 14 });
     }

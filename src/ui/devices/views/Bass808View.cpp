@@ -1,4 +1,5 @@
 #include "Bass808View.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {
@@ -26,36 +27,27 @@ std::vector<DeviceDisplay::Handle> PitchFall::handles() const
 
 void PitchFall::draw (juce::Graphics& g)
 {
+    const PixelGrid grid (g);
+
     for (int ms : { 10, 50, 100, 200, 500 })
     {
         const int x = juce::roundToInt (xOf (ms));
-        g.setColour (colour::line);
-        g.fillRect (x, 0, 1, getHeight() - 14);
+        g.setColour (colour::lineBar);
+        g.fillRect (grid.down ((float) x, 0.0f, (float) getHeight() - 14.0f));
         g.setColour (colour::text3);
         drawText (g, juce::String (ms), TextStyle::small, { x - 16, getHeight() - 14, 32, 14 }, juce::Justification::centred);
     }
 
-    for (int semitones = 12; (float) semitones < highest(); semitones += 12)
-    {
-        g.setColour (colour::line);
-        g.fillRect (0.0f, std::floor (yOf ((float) semitones)), (float) getWidth(), 1.0f);
-    }
-
-    g.setColour (colour::outline);
-    g.fillRect (0.0f, std::floor (yOf (0.0f)), (float) getWidth(), 1.0f);
+    g.setColour (colour::lineBar);
+    for (int semitones = 12; (float) semitones < highest(); semitones += 12) g.fillRect (grid.across (0.0f, yOf ((float) semitones), (float) getWidth()));
+    g.setColour (colour::line);
+    g.fillRect (grid.across (0.0f, yOf (0.0f), (float) getWidth()));
 
     juce::Path line;
     line.startNewSubPath (0.0f, yOf (semitonesAt (0.0)));
     for (int x = 2; x <= getWidth(); x += 2) line.lineTo ((float) x, yOf (semitonesAt (timeAt ((float) x))));
 
-    auto filled = line;
-    filled.lineTo ((float) getWidth(), yOf (0.0f));
-    filled.lineTo (0.0f, yOf (0.0f));
-    filled.closeSubPath();
-    g.setColour (device.colour().withAlpha (0.22f));
-    g.fillPath (filled);
-    g.setColour (colour::on);
-    g.strokePath (line, juce::PathStrokeType (1.5f));
+    drawCurve (g, line, device.colour(), line.getBounds().getY(), yOf (0.0f));
 }
 
 //==============================================================================
@@ -91,7 +83,7 @@ void Bass808View::resized()
     clearHeadings();
     auto area = getLocalBounds().reduced (margin);
     auto right = area.removeFromRight (324).withHeight (DeviceView::height - 2 * margin);
-    area.removeFromRight (16);
+    area.removeFromRight (columnGap);
 
     auto choices = area.removeFromBottom (size::controlHeight);
     area.removeFromBottom (8);

@@ -31,7 +31,7 @@ class Bass808View final : public DeviceView
 public:
     explicit Bass808View (std::unique_ptr<ShownDevice>);
 
-    int idealWidth() const override         { return 860; }
+    int idealWidth() const override         { return 868; }
     void refresh() override;
     void resized() override;
 

@@ -13,6 +13,7 @@ DevicesView::DevicesView (Workspace& w) : workspace (w)
     viewport.setViewedComponent (&chain, false);
     viewport.setScrollBarThickness (12);
     chain.addAndMakeVisible (add);
+    add.setIconColour (colour::emptyMark);
     add.onClick = [this] { pick(); };
 
     workspace.addListener (this);
@@ -123,7 +124,7 @@ void DevicesView::resized()
     empty.setBounds (getLocalBounds());
 
     int width = padding;
-    for (auto& p : panels) width += p->idealWidth() + size::gap;
+    for (auto& p : panels) width += p->idealWidth() + between;
     width += addWidth + padding;
 
     const int least = DevicePanel::headerHeight + DeviceView::height + 2 * padding;
@@ -137,10 +138,10 @@ void DevicesView::resized()
     for (auto& p : panels)
     {
         p->setBounds (x, padding, p->idealWidth(), height - 2 * padding);
-        x += p->getWidth() + size::gap;
+        x += p->getWidth() + between;
     }
 
-    add.setBounds (x, padding, addWidth, juce::jmin (height - 2 * padding, DevicePanel::headerHeight + DeviceView::height));
+    add.setBounds (x, padding, addWidth, height - 2 * padding);
     chain.add = add.getBounds();
 }
 
@@ -176,7 +177,7 @@ int DevicesView::insertionAt (int x) const
 
 int DevicesView::insertionX (int index) const
 {
-    return index < (int) panels.size() ? panels[(std::size_t) index]->getX() - 2 : panels.empty() ? padding : panels.back()->getRight() + 2;
+    return index < (int) panels.size() ? panels[(std::size_t) index]->getX() - between / 2 : panels.empty() ? padding : panels.back()->getRight() + between / 2;
 }
 
 void DevicesView::setInsertion (int index)

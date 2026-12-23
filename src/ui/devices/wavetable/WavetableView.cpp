@@ -1,4 +1,5 @@
 #include "WavetableView.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {
@@ -122,23 +123,25 @@ void WavetableView::resized()
 {
     auto area = getLocalBounds().reduced (margin).withHeight (DeviceView::height - 2 * margin);
     oscillators.setBounds (area.removeFromLeft (440));
-    area.removeFromLeft (16);
+    area.removeFromLeft (columnGap);
     filters.setBounds (area.removeFromLeft (240));
-    area.removeFromLeft (16);
+    area.removeFromLeft (columnGap);
 
     const auto placeChips = [&] (int first, int last, juce::Rectangle<int> row)
     {
         const int width = row.getWidth(), count = last - first;
         for (int i = 0; i < count; ++i)
-            chip (first + i)->setBounds (row.getX() + i * (width + 3) / count, row.getY(), (i + 1) * (width + 3) / count - i * (width + 3) / count - 3, row.getHeight());
+            chip (first + i)->setBounds (row.getX() + i * (width + 1) / count, row.getY(), (i + 1) * (width + 1) / count - i * (width + 1) / count - 1, row.getHeight());
     };
-    placeChips (source::envelope, source::macro, area.removeFromTop (20));
-    area.removeFromTop (3);
-    auto second = area.removeFromTop (20);
-    listButton.setBounds (second.removeFromRight (38));
-    second.removeFromRight (size::gap);
+    constexpr int cellHeight = 19;
+    sourceArea = area.removeFromTop (2 * cellHeight + 6);
+    auto cells = sourceArea.withTrimmedBottom (1).reduced (2);
+    placeChips (source::envelope, source::macro, cells.removeFromTop (cellHeight));
+    auto second = cells.withTrimmedTop (1);
+    listButton.setBounds (second.removeFromRight (36));
+    second.removeFromRight (1);
     auto others = second.removeFromRight (150);
-    placeChips (source::macro, source::velocity, second.withTrimmedRight (3));
+    placeChips (source::macro, source::velocity, second.withTrimmedRight (1));
     placeChips (source::velocity, source::count, others);
     area.removeFromTop (6);
     for (auto& p : sourcePages) p->setBounds (area);
@@ -164,6 +167,12 @@ void WavetableView::dropSource()
     if (was && was->over != nullptr) modulation.connect (was->source, ModulationMap::targetFor (was->over->id));
 }
 
+void WavetableView::paint (juce::Graphics& g)
+{
+    DeviceView::paint (g);
+    drawSunk (g, sourceArea.toFloat(), size::radiusControl);
+}
+
 /** While a source is dragged, every knob that can take it has an outline. */
 void WavetableView::paintOverChildren (juce::Graphics& g)
 {
@@ -174,14 +183,12 @@ void WavetableView::paintOverChildren (juce::Graphics& g)
         if (k->isShowing() && ModulationMap::targetFor (k->id) != 0)
         {
             const auto box = getLocalArea (k, k->getLocalBounds()).toFloat().reduced (1.0f);
-            g.setColour (k == connecting->over ? tint : tint.withAlpha (0.35f));
-            g.drawRoundedRectangle (box, size::radiusControl, k == connecting->over ? 2.0f : 1.0f);
+            drawSolidRing (g, box, size::radiusControl, k == connecting->over ? tint : tint.withAlpha (0.35f));
         }
 
     const auto name = modulation.nameOfSource (connecting->source);
     const auto label = juce::Rectangle<int> (juce::roundToInt (textWidth (name, TextStyle::small)) + 12, 18).withPosition (connecting->at.translated (10, 10)).constrainedWithin (getLocalBounds());
-    g.setColour (tint);
-    g.fillRoundedRectangle (label.toFloat(), size::radiusItem);
+    drawRaised (g, label.toFloat(), shade::of (tint), size::radiusItem);
     g.setColour (colour::ink);
     drawText (g, name, TextStyle::small, label, juce::Justification::centred);
 }

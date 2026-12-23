@@ -27,7 +27,7 @@ class ReverbView final : public DeviceView
 public:
     explicit ReverbView (std::unique_ptr<ShownDevice>);
 
-    int idealWidth() const override         { return 760; }
+    int idealWidth() const override         { return 768; }
     void refresh() override;
     void resized() override;
 

@@ -48,8 +48,7 @@ protected:
 
     virtual void valuesChanged()                            {}
     virtual std::vector<Handle> handles() const             { return {}; }
-    virtual void draw (juce::Graphics&) = 0;                // on canvas colour, below the handles
-    virtual juce::Colour handleColour() const               { return device.colour(); }
+    virtual void draw (juce::Graphics&) = 0;                // on a well, below the handles
 
     /** A press where there is no handle. */
     virtual void press (const juce::MouseEvent&)            {}

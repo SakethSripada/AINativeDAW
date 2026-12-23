@@ -1,4 +1,5 @@
 #include "SampleView.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {
@@ -50,14 +51,10 @@ void SampleView::paintOverChildren (juce::Graphics& g)
     if (playhead > 0.0f)
     {
         g.setColour (colour::select);
-        g.fillRect (xOf (playhead) - 0.5f, 0.0f, 1.0f, (float) getHeight());
+        g.fillRect (xOf (playhead) - 0.5f, 0.0f, 1.0f, (float) getHeight() - 1.0f);
     }
 
-    if (isDropTarget)
-    {
-        g.setColour (colour::select);
-        g.drawRect (getLocalBounds(), 2);
-    }
+    if (isDropTarget) drawSolidRing (g, getLocalBounds().toFloat(), size::radiusControl);
 }
 
 bool SampleView::isInterestedInFileDrag (const juce::StringArray& files)

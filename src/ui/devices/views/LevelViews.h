@@ -28,7 +28,7 @@ class LimiterView final : public DeviceView
 public:
     explicit LimiterView (std::unique_ptr<ShownDevice>);
 
-    int idealWidth() const override         { return 700; }
+    int idealWidth() const override         { return 710; }
     void refresh() override;
     void resized() override;
     void paint (juce::Graphics&) override;
@@ -64,7 +64,7 @@ class SaturatorView final : public DeviceView
 public:
     explicit SaturatorView (std::unique_ptr<ShownDevice>);
 
-    int idealWidth() const override         { return 600; }
+    int idealWidth() const override         { return 608; }
     void refresh() override;
     void resized() override;
 

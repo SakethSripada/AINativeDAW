@@ -1,6 +1,7 @@
 #include "DelayView.h"
 #include "dsp/control/TempoSync.h"
 #include "dsp/devices/delay/DelayParameters.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {
@@ -65,14 +66,14 @@ void Echoes::draw (juce::Graphics& g)
     const float half = (float) getHeight() * 0.5f, height = half - 8.0f;
     const double seconds = span(), beat = 60.0 / tempo;
 
-    for (double at = beat; at < seconds; at += beat * (seconds / beat > 32.0 ? 4.0 : 1.0))
-    {
-        g.setColour (colour::line);
-        g.fillRect (std::floor ((float) (at / seconds * getWidth())), 0.0f, 1.0f, (float) getHeight());
-    }
+    const PixelGrid grid (g);
 
-    g.setColour (colour::outline);
-    g.fillRect (0.0f, std::floor (half), (float) getWidth(), 1.0f);
+    g.setColour (colour::lineBar);
+    for (double at = beat; at < seconds; at += beat * (seconds / beat > 32.0 ? 4.0 : 1.0))
+        g.fillRect (grid.down ((float) (at / seconds * getWidth()), 0.0f, (float) getHeight()));
+
+    g.setColour (colour::line);
+    g.fillRect (grid.across (0.0f, half, (float) getWidth()));
 
     const auto mode = (Mode) device.choice ("mode");
     const double left = secondsOf (false), right = secondsOf (true);
@@ -86,9 +87,10 @@ void Echoes::draw (juce::Graphics& g)
         const float width = 3.0f + blur * (float) ((isRight ? right : left) / seconds * getWidth()) * 0.8f;
         juce::Path shape;
         shape.addTriangle (x, half, x, isRight ? half + size : half - size, x + width, half);
-        g.setColour (device.colour().withAlpha (0.3f + 0.6f * juce::jmin (1.0f, level)));
+        const auto tint = device.colour().withAlpha (0.3f + 0.6f * juce::jmin (1.0f, level));
+        g.setColour (tint);
         if (blur > 0.0f) g.fillPath (shape);
-        g.fillRect (x - 1.0f, isRight ? half : half - size, 3.0f, size);
+        fillRounded (g, { x - 1.0f, isRight ? half : half - size, 3.0f, size }, tint, size::radiusNote, isRight ? bottomCorners : topCorners);
     };
 
     float level = 1.0f;
@@ -149,7 +151,7 @@ void DelayView::resized()
     clearHeadings();
     auto area = getLocalBounds().reduced (margin);
     auto right = area.removeFromRight (290).withHeight (DeviceView::height - 2 * margin);
-    area.removeFromRight (16);
+    area.removeFromRight (columnGap);
 
     auto choices = area.removeFromTop (size::controlHeight);
     place ("mode", choices.removeFromLeft (92));

@@ -1,5 +1,6 @@
 #include "EnvelopeEditor.h"
 #include "dsp/control/Envelope.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {
@@ -82,15 +83,9 @@ void EnvelopeEditor::draw (juce::Graphics& g)
         bendTo (from, s.sustainY, s.release, bottom(), fallBend);
 
         g.setColour (colour::line);
-        g.fillRect (from, 0.0f, 1.0f, (float) getHeight());     // where the note ends
+        g.fillRect (PixelGrid (g).down (from, 0.0f, (float) getHeight()));      // where the note ends
     }
 
-    auto filled = line;
-    filled.lineTo (line.getCurrentPosition().x, bottom());
-    filled.closeSubPath();
-    g.setColour (device.colour().withAlpha (0.22f));
-    g.fillPath (filled);
-    g.setColour (colour::on);
-    g.strokePath (line, juce::PathStrokeType (1.5f));
+    drawCurve (g, line, device.colour(), top(), bottom());
 }
 }
