@@ -98,7 +98,7 @@ Result<PropertyInfo> findProperty (const Project& project, Ref ref, std::string_
     if (! suggestion.empty()) return Error { message + "." + suggestion };
 
     std::string list;
-    for (auto& n : names) list += (list.empty() ? "; it has " : ", ") + n;
+    for (auto& n : names) if (! isRepeat (n)) list += (list.empty() ? "; it has " : ", ") + n;
     return Error { message + list };
 }
 

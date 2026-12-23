@@ -165,6 +165,17 @@ TEST_CASE_METHOD (Fixture, "settings that change latency are applied between blo
     device.baseClassDeinitialise();
 }
 
+TEST_CASE ("the catalog agrees with the devices", "[devices]")
+{
+    for (auto& type : catalog())
+    {
+        const auto device = type.create();
+        CHECK (device->id() == type.id);
+        CHECK (device->name() == type.name);
+        CHECK (! type.description.empty());
+    }
+}
+
 TEST_CASE_METHOD (Fixture, "blocks longer than prepared for are split", "[devices]")
 {
     auto& device = add ("recorder");

@@ -14,7 +14,8 @@ add_executable(daw_tests
     patterns_test.cpp
     commands/script_test.cpp
     commands/session_test.cpp
-    devices/device_plugin_test.cpp)
+    devices/device_plugin_test.cpp
+    engine/project_file_test.cpp)
 
 target_include_directories(daw_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 

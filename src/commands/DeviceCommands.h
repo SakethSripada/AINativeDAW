@@ -71,6 +71,10 @@ struct DeviceDelete
     static Result<Out> run (Transaction&, const Args&);
 };
 
+/** For devices with many equal parts, like an equaliser's bands: true for b2.freq but not
+    b1.freq. Lists leave these out, so they stay short. */
+bool isRepeat (std::string_view property);
+
 /** A device's own parameters as properties. */
 std::vector<PropertyInfo> parameterProperties (const te::Plugin&);
 
