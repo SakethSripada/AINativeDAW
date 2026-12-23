@@ -204,7 +204,7 @@ TEST_CASE ("saturator: wet and dry stay in phase", "[saturator]")
                 const auto response = [&] (float mix, double hz)
                 {
                     auto device = with ({ { "curve", P::clip }, { "drive", 0 }, { "autoGain", 0 }, { "linearPhase", linearPhase },
-                                          { "quality", quality }, { "mix", mix }, { "loFreq", low }, { "hiFreq", low > 20 ? 6000.0f : 20000.0f } });
+                                          { "quality", quality }, { "mix", mix }, { "lowLimit", low }, { "highLimit", low > 20 ? 6000.0f : 20000.0f } });
                     return responseDb (*device, hz, 48000);
                 };
 
@@ -222,7 +222,7 @@ TEST_CASE ("saturator: the low limit keeps a sub clean", "[saturator]")
 {
     const auto distortion = [] (float low)
     {
-        auto device = with ({ { "curve", P::clip }, { "drive", 12 }, { "loFreq", low } });
+        auto device = with ({ { "curve", P::clip }, { "drive", 12 }, { "lowLimit", low } });
         return distortionDb (sineSpectrum (*device, 45, 0.7f), exactBin (45, 48000, size));
     };
 
@@ -320,7 +320,7 @@ TEST_CASE ("saturator: switching curves doesn't depend on the block size", "[sat
         for (std::size_t curve = 0; curve < std::size (P::curves); ++curve)
         {
             set (*device, "curve", (float) curve);
-            set (*device, "loFreq", curve % 2 == 0 ? 20.0f : 200.0f);
+            set (*device, "lowLimit", curve % 2 == 0 ? 20.0f : 200.0f);
             auto audio = noise (0.4f, curve % 3 == 0 ? 1000 : 4800, (unsigned) curve);
             run (*device, audio, blockSize);
             result.left.insert (result.left.end(), audio.left.begin(), audio.left.end());

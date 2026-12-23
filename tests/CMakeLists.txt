@@ -17,6 +17,7 @@ add_executable(daw_tests
     commands/script_test.cpp
     commands/session_test.cpp
     devices/device_plugin_test.cpp
+    devices/names_test.cpp
     engine/project_file_test.cpp
     plugins/plugin_test.cpp)
 

@@ -138,7 +138,7 @@ TEST_CASE ("limiter: sample peaks never pass the ceiling whatever the input", "[
         set (*device, "gain", pick (0, 30));
         set (*device, "release", pick (5, 1000));
         set (*device, "autoRelease", round % 3 == 0 ? 1.0f : 0.0f);
-        set (*device, "link", pick (0, 100));
+        set (*device, "stereoLink", pick (0, 100));
         set (*device, "clipAmount", round % 4 == 0 ? pick (0, 100) : 0.0f);
         set (*device, "truePeak", round % 2 == 0 ? 1.0f : 0.0f);
         device->reset();

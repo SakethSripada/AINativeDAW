@@ -11,6 +11,18 @@ inline double sinc (double x)
     return std::abs (x) < 1.0e-12 ? 1.0 : std::sin (pi * x) / (pi * x);
 }
 
+struct SincRows
+{
+    int taps, phases;
+    double cutoff;                                      // 1 is Nyquist
+    double halfWidth;                                   // of the Kaiser window, in samples
+    double beta;
+};
+
+/** The weights for reading between two samples: phases + 1 rows of one kernel each. In row p,
+    tap k applies to the sample k - (taps / 2 - 1) away from the one before the position. */
+std::vector<float> makeSincRows (const SincRows&);
+
 /** Kaiser-windowed sinc kernels for reading audio at any speed.
 
     Reading faster than the original needs a lower cutoff, or the top of the spectrum folds

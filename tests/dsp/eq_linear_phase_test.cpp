@@ -21,7 +21,7 @@ const std::vector<BandSettings> typicalBands
 
 std::unique_ptr<Processor> withBands (std::span<const BandSettings> bands, double rate, int quality)
 {
-    auto device = prepared (withDefaults (createLinear, { { "linQuality", (float) quality } }), { rate, 512 });
+    auto device = prepared (withDefaults (createLinear, { { "linearPhaseLength", (float) quality } }), { rate, 512 });
 
     for (std::size_t i = 0; i < bands.size(); ++i)
         setBand (*device, (int) i, bands[i]);

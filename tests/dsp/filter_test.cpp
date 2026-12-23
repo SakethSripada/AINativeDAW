@@ -110,8 +110,8 @@ TEST_CASE ("every filter model meets the device contract", "[dsp][filter]")
         CHECK ((prepared (create)->latencySamples() == 0) == (model == stateVariable));
 
         // With modulation and drive, blocks of any size must still agree.
-        checkCommon (withDefaults (FilterDevice::create, { { "model", model }, { "envAmt", 24 }, { "lfoAmt", 12 }, { "lfoShape", 5 },
-                                                          { "drive", 12 }, { "reso", 60 }, { "morph", 40 }, { "mix", 80 } }));
+        checkCommon (withDefaults (FilterDevice::create, { { "model", model }, { "envAmount", 24 }, { "lfoAmount", 12 }, { "lfoShape", 5 },
+                                                          { "drive", 12 }, { "resonance", 60 }, { "morph", 40 }, { "mix", 80 } }));
     }
 }
 
@@ -136,7 +136,7 @@ TEST_CASE ("the state variable filter has its corner where it says", "[dsp][filt
                 for (float type : { lowPass, highPass })
                 {
                     INFO (cutoff << " Hz at " << rate << ", slope " << slope << ", type " << type);
-                    auto device = filterWith ({ { "type", type }, { "slope", slope }, { "reso", 0 }, { "cutoff", (float) cutoff } }, rate);
+                    auto device = filterWith ({ { "type", type }, { "slope", slope }, { "resonance", 0 }, { "cutoff", (float) cutoff } }, rate);
 
                     // Within half a per cent in frequency means the response brackets -3 dB there.
                     const double below[] { cutoff * 0.995, cutoff * 1.005 };
@@ -151,7 +151,7 @@ TEST_CASE ("the state variable filter's types and slopes have the right shape", 
 {
     const auto gain = [] (float type, float slope, double hz, float morphed = 0)
     {
-        auto device = filterWith ({ { "type", type }, { "slope", slope }, { "reso", 0 }, { "morph", morphed } });
+        auto device = filterWith ({ { "type", type }, { "slope", slope }, { "resonance", 0 }, { "morph", morphed } });
         const double at[] { hz };
         return decibels (transferFunction (*device, at, 48000)[0]);
     };
@@ -184,7 +184,7 @@ TEST_CASE ("the ladder's responses match an analog ladder", "[dsp][filter]")
     for (float type : { lowPass, bandPass, highPass, notch })
         for (float slope : { 0.0f, 1.0f })
         {
-            auto device = filterWith ({ { "model", ladder }, { "type", type }, { "slope", slope }, { "reso", 50 }, { "bass", 0 }, { "cutoff", 500 } });
+            auto device = filterWith ({ { "model", ladder }, { "type", type }, { "slope", slope }, { "resonance", 50 }, { "bass", 0 }, { "cutoff", 500 } });
 
             for (double hz : { 60.0, 250.0, 450.0, 1000.0, 2000.0 })
             {
@@ -201,7 +201,7 @@ TEST_CASE ("the ladder oscillates in tune", "[dsp][filter]")
     for (double rate : { 44100.0, 48000.0, 96000.0 })
         for (double hz : { 50.0, 110.0, 440.0, 1000.0, 3000.0, 7000.0, 10000.0 })
         {
-            auto device = filterWith ({ { "model", ladder }, { "reso", 100 }, { "cutoff", (float) hz } }, rate);
+            auto device = filterWith ({ { "model", ladder }, { "resonance", 100 }, { "cutoff", (float) hz } }, rate);
             Stereo audio ((std::size_t) (rate * 3));
             audio.left[0] = audio.right[0] = 0.5f;
             run (*device, audio, 512);
@@ -299,7 +299,7 @@ TEST_CASE ("the comb is tuned to its cutoff at any damping", "[dsp][filter]")
         for (float damping : { 0.0f, 25.0f })
             for (double hz : { 55.0, 440.0, 2000.0 })
             {
-                auto device = filterWith ({ { "model", comb }, { "cutoff", (float) hz }, { "reso", 95 }, { "damping", damping }, { "polarity", polarity } });
+                auto device = filterWith ({ { "model", comb }, { "cutoff", (float) hz }, { "resonance", 95 }, { "damping", damping }, { "polarity", polarity } });
 
                 // The peak nearest the wanted pitch, to a fifth of a cent.
                 std::vector<double> near;
@@ -324,7 +324,7 @@ TEST_CASE ("the formant filter speaks its vowels", "[dsp][filter]")
 {
     const auto gain = [] (float vowel, double hz)
     {
-        auto device = filterWith ({ { "model", formant }, { "morph", vowel }, { "reso", 50 } });
+        auto device = filterWith ({ { "model", formant }, { "morph", vowel }, { "resonance", 50 } });
         const double at[] { hz };
         return decibels (transferFunction (*device, at, 48000)[0]);
     };
@@ -338,8 +338,8 @@ TEST_CASE ("the formant filter speaks its vowels", "[dsp][filter]")
 TEST_CASE ("a partial mix has no comb filtering", "[dsp][filter]")
 {
     // A wide-open ladder is close to the dry signal, so any misalignment would cut the highs.
-    auto wet = filterWith ({ { "model", ladder }, { "type", highPass }, { "slope", 0 }, { "cutoff", 10 }, { "reso", 0 } });
-    auto half = filterWith ({ { "model", ladder }, { "type", highPass }, { "slope", 0 }, { "cutoff", 10 }, { "reso", 0 }, { "mix", 50 } });
+    auto wet = filterWith ({ { "model", ladder }, { "type", highPass }, { "slope", 0 }, { "cutoff", 10 }, { "resonance", 0 } });
+    auto half = filterWith ({ { "model", ladder }, { "type", highPass }, { "slope", 0 }, { "cutoff", 10 }, { "resonance", 0 }, { "mix", 50 } });
     const auto frequencies = logSpaced (200, 20000, 30);
     const auto a = transferFunction (*wet, frequencies, 48000), b = transferFunction (*half, frequencies, 48000);
 
@@ -351,12 +351,12 @@ TEST_CASE ("the cutoff follows the envelope, the LFO and the keys", "[dsp][filte
 {
     SECTION ("envelope")
     {
-        auto device = filterWith ({ { "envAmt", 24 }, { "envAttack", 1 }, { "envRelease", 5000 } });
+        auto device = filterWith ({ { "envAmount", 24 }, { "envAttack", 1 }, { "envRelease", 5000 } });
         auto audio = sine (1000, 1.0f, 48000, 24000);
         run (*device, audio, 512);
         CHECK (device->meterValue (0) == Approx (4000).epsilon (0.05));
 
-        auto keyed = filterWith ({ { "envAmt", 24 }, { "envAttack", 1 }, { "envSource", 1 } });
+        auto keyed = filterWith ({ { "envAmount", 24 }, { "envAttack", 1 }, { "envSource", 1 } });
         audio = sine (1000, 1.0f, 48000, 24000);
         run (*keyed, audio, 512);
         CHECK (keyed->meterValue (0) == Approx (1000));
@@ -365,7 +365,7 @@ TEST_CASE ("the cutoff follows the envelope, the LFO and the keys", "[dsp][filte
     SECTION ("synced LFO")
     {
         // A square LFO of one beat, which is 24000 samples in the test transport.
-        auto device = filterWith ({ { "lfoAmt", 12 }, { "lfoShape", 4 } });
+        auto device = filterWith ({ { "lfoAmount", 12 }, { "lfoShape", 4 } });
         auto audio = noise (0.1f, 11000);
         run (*device, audio, 500);
         CHECK (device->meterValue (0) == Approx (2000).epsilon (0.001));
@@ -376,7 +376,7 @@ TEST_CASE ("the cutoff follows the envelope, the LFO and the keys", "[dsp][filte
 
     SECTION ("keys")
     {
-        auto device = filterWith ({ { "keyTrack", 100 } });
+        auto device = filterWith ({ { "keyTracking", 100 } });
         auto audio = noise (0.1f, 9600);
         const NoteEvent note { NoteEvent::Type::on, 100, 1, 72 };
         run (*device, audio, 512, { &note, 1 });
@@ -390,7 +390,7 @@ TEST_CASE ("drive adds harmonics and little else", "[dsp][filter]")
     constexpr double hz = 4987.0;
     const auto worstAlias = [&] (float model, float drive)
     {
-        auto device = filterWith ({ { "model", model }, { "cutoff", 5000 }, { "drive", drive }, { "reso", 0 } });
+        auto device = filterWith ({ { "model", model }, { "cutoff", 5000 }, { "drive", drive }, { "resonance", 0 } });
         auto audio = sine (hz, 0.5f, 48000, 96000);
         run (*device, audio, 512);
         const std::vector<float> settled (audio.left.end() - 48000, audio.left.end());
@@ -450,6 +450,6 @@ TEST_CASE ("the filter's cost", "[dsp][filter][.benchmark]")
     {
         WARN ("model " << model << ", still: " << cpuPercent (*filterWith ({ { "model", model } })) << " %");
         WARN ("model " << model << ", driven: " << cpuPercent (*filterWith ({ { "model", model }, { "drive", 12 } })) << " %");
-        WARN ("model " << model << ", modulated: " << cpuPercent (*filterWith ({ { "model", model }, { "lfoAmt", 12 }, { "envAmt", 12 } })) << " %");
+        WARN ("model " << model << ", modulated: " << cpuPercent (*filterWith ({ { "model", model }, { "lfoAmount", 12 }, { "envAmount", 12 } })) << " %");
     }
 }

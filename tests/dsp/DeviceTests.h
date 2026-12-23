@@ -29,8 +29,9 @@ void set (Processor&, std::string_view parameterId, float value);
 /** Creates, sets every parameter to its default, prepares and resets. */
 std::unique_ptr<Processor> prepared (const Factory&, Setup = {});
 
-/** Runs audio through in blocks. Event offsets are absolute and may be in any block. */
-void run (Processor&, Stereo& audio, int blockSize, std::span<const NoteEvent> events = {}, const Stereo* sidechain = nullptr);
+/** Runs audio through in blocks at 120 BPM. Event offsets are absolute and may be in any block. */
+void run (Processor&, Stereo& audio, int blockSize, std::span<const NoteEvent> events = {},
+          const Stereo* sidechain = nullptr, double startBeat = 0);
 
 Stereo sine (double hz, float amplitude, double sampleRate, std::size_t numSamples);
 Stereo noise (float amplitude, std::size_t numSamples, unsigned seed = 1);

@@ -99,6 +99,12 @@ struct ParameterAccess
     void set (Transaction& t, Ref ref, double value) const          { if (auto* a = find (t.project, ref)) setParameter (t, *a, (float) value); }
 };
 
+te::AutomatableParameter* bypassOf (te::Plugin& plugin)
+{
+    auto* device = dynamic_cast<devices::DevicePlugin*> (&plugin);
+    return device != nullptr ? device->bypassParameter() : nullptr;
+}
+
 PropertyInfo sampleProperty()
 {
     return textProperty (Kind::device, "sample", "Path of the audio file it plays, or none",
@@ -234,7 +240,9 @@ std::vector<PropertyInfo> parameterProperties (const te::Plugin& plugin)
     if (auto* device = dynamic_cast<const devices::DevicePlugin*> (&plugin))
     {
         if (device->sampleLoader() != nullptr) result.push_back (sampleProperty());
-        for (auto* p : device->parameters()) result.push_back (describe (p->info));
+        for (auto* p : device->parameters())
+            if (p != device->bypassParameter()) result.push_back (describe (p->info));      // that one is "active"
+
         return result;
     }
 
@@ -311,7 +319,7 @@ std::string helpForDevice (const std::string& topic)
     for (auto& info : device->parameters())
     {
         const auto p = describe (info);
-        if (isRepeat (p.name)) continue;
+        if (isRepeat (p.name) || p.name == devices::bypassId) continue;          // "active" is the way to bypass
         text += "\n  " + p.name + " " + printRange (p) + " (" + (info.choices.empty() ? printNumber (info.defaultValue, p.unit) : p.choices[(std::size_t) info.defaultValue])
                   + "): " + p.doc + (info.automatable ? "" : ". Can't be automated");
     }
@@ -330,8 +338,17 @@ void addDeviceCommands (Registry& r)
     r.add<DeviceDelete>();
 
     r.add (toggleProperty (Kind::device, "active", "Off bypasses the device",
-        [] (const Project& p, Ref ref) { return p.device (ref.number)->isEnabled(); },
-        [] (Transaction& t, Ref ref, bool value) { t.project.device (ref.number)->state.setProperty (te::IDs::enabled, value, &t.project.undo()); }));
+        [] (const Project& p, Ref ref)
+        {
+            auto* bypass = bypassOf (*p.device (ref.number));
+            return bypass != nullptr ? bypass->getCurrentExplicitValue() < 0.5f : p.device (ref.number)->isEnabled();
+        },
+        [] (Transaction& t, Ref ref, bool value)
+        {
+            auto& device = *t.project.device (ref.number);
+            if (auto* bypass = bypassOf (device)) setParameter (t, *bypass, value ? 0.0f : 1.0f);
+            else                                  device.state.setProperty (te::IDs::enabled, value, &t.project.undo());
+        }));
 
     auto sidechain = textProperty (Kind::device, "sidechain", "Track that a compressor or similar device listens to, or none",
         [] (const Project& p, Ref ref) -> std::string

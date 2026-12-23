@@ -1,12 +1,15 @@
 #include "Catalog.h"
 #include "dsp/devices/bass808/Bass808.h"
 #include "dsp/devices/compressor/CompressorDevice.h"
+#include "dsp/devices/delay/DelayDevice.h"
 #include "dsp/devices/eq/EqDevice.h"
 #include "dsp/devices/filter/FilterDevice.h"
 #include "dsp/devices/limiter/LimiterDevice.h"
+#include "dsp/devices/reverb/ReverbDevice.h"
 #include "dsp/devices/sampler/Sampler.h"
 #include "dsp/devices/saturator/SaturatorDevice.h"
 #include "dsp/devices/slicer/Slicer.h"
+#include "dsp/devices/timegate/TimeGateDevice.h"
 #include "dsp/devices/utility/UtilityDevice.h"
 
 namespace daw::devices
@@ -45,6 +48,9 @@ std::vector<DeviceType>& types()
         { "limiter", "Limiter", "Raises loudness while keeping peaks under a ceiling", make<dsp::LimiterDevice> },
         { "saturator", "Saturator", "Adds warmth, harmonics or heavy distortion", make<dsp::SaturatorDevice> },
         { "filter", "Filter", "Low-pass, high-pass, comb and vowel filters that can move by themselves", make<dsp::FilterDevice> },
+        { "delay", "Delay", "Stereo, ping-pong and mid/side echoes in time with the song", make<dsp::DelayDevice> },
+        { "reverb", "Reverb", "Rooms, halls, plates and long ambient spaces", make<dsp::ReverbDevice> },
+        { "timegate", "Time Gate", "Half-time, reverse, stutter, tape stop and gating in time with the song", make<dsp::TimeGateDevice> },
         { "utility", "Utility", "Gain, stereo width, bass to mono, phase and channel swap", make<dsp::UtilityDevice> }
     };
 

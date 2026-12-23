@@ -19,10 +19,10 @@ inline constexpr int numGlobals = (int) Global::count;
 inline constexpr int numPerBand = (int) PerBand::count;
 inline constexpr int numParameters = numGlobals + numBands * numPerBand;
 
-/** Ids are "phase", "mix" and so on, then "b1.freq", "b1.gain" up to "b24.dynSource". */
+/** Ids are "phase", "mix" and so on, then "b1.freq", "b1.gain" up to "b24.detector". */
 std::span<const ParameterInfo> parameterTable();
 
-/** "b1.dynGain" and so on, one for each band. */
+/** "b1.dynamicGain" and so on, one for each band. */
 std::span<const MeterInfo> meterTable();
 
 constexpr std::size_t indexOf (Global p)                { return (std::size_t) p; }

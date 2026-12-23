@@ -89,7 +89,7 @@ TEST_CASE ("compressor: follows its static curve", "[compressor]")
     for (const auto& [threshold, ratio, knee] : { std::tuple { -18.0f, 4.0f, 6.0f }, { -40.0f, 2.0f, 24.0f },
                                                   { -10.0f, 20.0f, 0.0f }, { -30.0f, 100.0f, 12.0f }, { -20.0f, 0.8f, 6.0f } })
     {
-        auto device = with ({ { "style", style }, { "thresh", threshold }, { "ratio", ratio }, { "knee", knee }, { "range", 60 },
+        auto device = with ({ { "style", style }, { "threshold", threshold }, { "ratio", ratio }, { "knee", knee }, { "range", 60 },
                               { "attack", 1 }, { "release", 20 } });
 
         for (double level = -80; level <= 12; level += 4)
@@ -111,7 +111,7 @@ TEST_CASE ("compressor: attack and release take the set time", "[compressor]")
     for (float style : { 0.0f, 1.0f })
         for (const auto& [attack, release] : { std::pair { 0.5f, 50.0f }, { 10.0f, 100.0f }, { 100.0f, 20.0f }, { 30.0f, 800.0f } })
         {
-            auto device = with ({ { "style", style }, { "thresh", -20 }, { "knee", 0 }, { "hold", 0 },
+            auto device = with ({ { "style", style }, { "threshold", -20 }, { "knee", 0 }, { "hold", 0 },
                                   { "attack", attack }, { "release", release } }, { rate, 512 });
             const auto up = (std::size_t) (0.1 * rate), down = up + (std::size_t) (rate * 1.2), end = down + (std::size_t) (rate * 6);
             auto input = constant (0.05f, end);
@@ -131,7 +131,7 @@ TEST_CASE ("compressor: feedback detection keeps the set attack and is stable at
     for (float ratio : { 2.0f, 10.0f, 100.0f })
         for (float attack : { 0.02f, 3.0f, 30.0f })
         {
-            auto device = with ({ { "style", P::glue }, { "ratio", ratio }, { "thresh", -20 }, { "knee", 0 }, { "rmsTime", 1 },
+            auto device = with ({ { "style", P::glue }, { "ratio", ratio }, { "threshold", -20 }, { "knee", 0 }, { "rmsTime", 1 },
                                   { "attack", attack }, { "release", 5 } });
             auto input = constant (0.05f, 48000);
             std::fill (input.left.begin() + 4800, input.left.end(), 0.8f);
@@ -201,7 +201,7 @@ TEST_CASE ("compressor: hold removes distortion from bass", "[compressor]")
 
 TEST_CASE ("compressor: the RMS detector reads the average level", "[compressor]")
 {
-    auto device = with ({ { "detector", 100 }, { "knee", 0 }, { "ratio", 100 }, { "rmsTime", 100 }, { "thresh", -20 } });
+    auto device = with ({ { "detector", 100 }, { "knee", 0 }, { "ratio", 100 }, { "rmsTime", 100 }, { "threshold", -20 } });
     auto audio = sine (1000, 0.5f, 48000, 96000);
     run (*device, audio, 512);
     const std::vector<float> settled (audio.left.end() - 24000, audio.left.end());
@@ -214,7 +214,7 @@ TEST_CASE ("compressor: ducks in time with its sidechain", "[compressor]")
 {
     for (float lookahead : { 0.0f, 3.0f })
     {
-        auto device = with ({ { "attack", 0.02f }, { "thresh", -40 }, { "lookahead", lookahead } });
+        auto device = with ({ { "attack", 0.02f }, { "threshold", -40 }, { "lookahead", lookahead } });
         const auto input = sine (1000, 0.5f, 48000, 48000);
         Stereo kick (48000);
         for (std::size_t i = 12000; i < 24000; ++i)
@@ -255,12 +255,12 @@ TEST_CASE ("compressor: sidechain filters decide what triggers it", "[compressor
     };
 
     CHECK (reduction ({}, 50) > 5.0f);
-    CHECK (reduction ({ { "scHP", 200 } }, 50) < 0.01f);
-    CHECK (reduction ({ { "scHP", 200 } }, 2000) == Approx (reduction ({}, 2000)).margin (0.1));
-    CHECK (reduction ({ { "scLP", 500 } }, 8000) < 0.01f);
-    CHECK (reduction ({ { "scBellGain", -24 }, { "scBellFreq", 1000 } }, 1000) < 0.05f);     // the onset still shows
+    CHECK (reduction ({ { "sidechainLowCut", 200 } }, 50) < 0.01f);
+    CHECK (reduction ({ { "sidechainLowCut", 200 } }, 2000) == Approx (reduction ({}, 2000)).margin (0.1));
+    CHECK (reduction ({ { "sidechainHighCut", 500 } }, 8000) < 0.01f);
+    CHECK (reduction ({ { "sidechainBellGain", -24 }, { "sidechainBellFreq", 1000 } }, 1000) < 0.05f);     // the onset still shows
 
-    auto device = with ({ { "scListen", 1 }, { "scHP", 1000 }, { "lookahead", 2 } });
+    auto device = with ({ { "sidechainListen", 1 }, { "sidechainLowCut", 1000 }, { "lookahead", 2 } });
     CHECK (responseDb (*device, 5000, 48000) == Approx (0.0).margin (0.1));
     CHECK (responseDb (*device, 250, 48000) == Approx (-48.0).margin (1.0));
 }
@@ -270,7 +270,7 @@ TEST_CASE ("compressor: parallel mix stays in phase", "[compressor]")
     const auto input = noise (0.5f, 48000);
     const auto render = [&] (float mix, float bypass)
     {
-        auto device = with ({ { "mix", mix }, { "lookahead", 4 }, { "bypass", bypass }, { "thresh", -30 } });
+        auto device = with ({ { "mix", mix }, { "lookahead", 4 }, { "bypass", bypass }, { "threshold", -30 } });
         auto audio = input;
         run (*device, audio, 512);
         return audio;

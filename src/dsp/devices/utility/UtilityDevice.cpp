@@ -17,8 +17,8 @@ constexpr ParameterInfo table[]
     { "bassMono", "Bass Mono", 0, 1, 0, Unit::none, Scale::linear, offOn, "Keeps low frequencies in the centre" },
     { "bassFreq", "Bass Mono Frequency", 40, 500, 120, Unit::hertz, Scale::logarithmic, {}, "Below this the sound is mono when Bass Mono is on" },
     { "channels", "Channels", 0, 4, 0, Unit::none, Scale::linear, channelModes, "Which input channels are heard, and where" },
-    { "invertL", "Invert Left", 0, 1, 0, Unit::none, Scale::linear, offOn, "Flips the polarity of the left output" },
-    { "invertR", "Invert Right", 0, 1, 0, Unit::none, Scale::linear, offOn, "Flips the polarity of the right output" }
+    { "invertLeft", "Invert Left", 0, 1, 0, Unit::none, Scale::linear, offOn, "Flips the polarity of the left output" },
+    { "invertRight", "Invert Right", 0, 1, 0, Unit::none, Scale::linear, offOn, "Flips the polarity of the right output" }
 };
 
 static_assert (std::size (table) == UtilityDevice::numParameters);

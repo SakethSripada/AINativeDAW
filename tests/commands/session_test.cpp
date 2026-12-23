@@ -329,10 +329,49 @@ TEST_CASE_METHOD (Fixture, "a compressor ducks to its sidechain", "[commands]")
          "s = device.add(kick, 'sampler'); s.sample = '" + path + "'; u = device.add(kick, 'utility')\n"
          "b = device.add(bass, 'sampler'); b.velocity = 0%; b.sample = '" + path + "'\n"
          "clip.add(bass, at=1, len=1bar, notes='1:4'); clip.add(kick, at=1.3, len=2, notes='1:1')\n"
-         "c = device.add(bass, 'compressor'); c.attack = 1ms; c.release = 50ms; c.thresh = -40dB; c.ratio = 100; c.sidechain = kick\n"
+         "c = device.add(bass, 'compressor'); c.attack = 1ms; c.release = 50ms; c.threshold = -40dB; c.ratio = 100; c.sidechain = kick\n"
          "kick.pan = -100");
 
     const auto audio = renderAudio (session.project());
     CHECK (audio.getSample (1, 30000) == Approx (0.5f).margin (0.02));
     CHECK (std::abs (audio.getSample (1, 60000)) < 0.1f);
+}
+
+TEST_CASE_METHOD (Fixture, "switching a device off leaves the sound alone", "[commands]")
+{
+    juce::TemporaryFile file (".wav");
+    test::writeConstant (file.getFile(), 0.5f, 4 * 44100);
+    run ("k = track.add('Kick'); s = device.add(k, 'sampler'); s.velocity = 0%; s.sample = '" + file.getFile().getFullPathName().toStdString() + "'\n"
+         "f = device.add(k, 'saturator'); f.output = -20dB; clip.add(k, at=1, len=1bar, notes='1:4')");
+    CHECK (std::abs (renderAudio (session.project()).getSample (0, 40000)) < 0.1f);
+
+    run ("d2.active = off");
+    CHECK (renderAudio (session.project()).getSample (0, 40000) == Approx (0.5f).margin (0.01));
+    CHECK (! contains (help ("saturator"), "bypass"));
+    REQUIRE (session.undo());
+    CHECK (get ("d2.active") == "d2.active=on");
+}
+
+TEST_CASE_METHOD (Fixture, "notes pick a time gate pattern only when asked to", "[commands]")
+{
+    juce::TemporaryFile file (".wav");
+    test::writeConstant (file.getFile(), 0.5f, 4 * 44100);
+    run ("k = track.add('Kick'); s = device.add(k, 'sampler'); s.velocity = 0%; s.sample = '" + file.getFile().getFullPathName().toStdString() + "'\n"
+         "g = device.add(k, 'timegate'); clip.add(k, at=1, len=1bar, notes='F2@1:4')");
+
+    const auto difference = [&] (const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float>& b)
+    {
+        float most = 0;
+        for (int i = 0; i < std::min (a.getNumSamples(), b.getNumSamples()); ++i) most = std::max (most, std::abs (a.getSample (0, i) - b.getSample (0, i)));
+        return most;
+    };
+
+    const auto first = renderAudio (session.project());
+    run ("d2.pattern = 6");
+    const auto sixth = renderAudio (session.project());
+    REQUIRE (difference (first, sixth) > 0.1f);
+
+    run ("d2.pattern = 1; d2.noteControl = on");
+    const auto picked = renderAudio (session.project());
+    CHECK (difference (first, picked) > 0.1f);
 }

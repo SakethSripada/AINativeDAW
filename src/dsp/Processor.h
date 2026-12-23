@@ -83,6 +83,7 @@ public:
     virtual std::string_view id() const = 0;
     virtual std::string_view name() const = 0;
     virtual bool isInstrument() const                           { return false; }
+    virtual bool takesNotes() const                             { return isInstrument(); }
     virtual bool hasSidechain() const                           { return false; }
     virtual std::span<const ParameterInfo> parameters() const = 0;
 

@@ -32,9 +32,9 @@ struct SaturatorParameters
           "Treats the two halves of the wave differently, which adds even harmonics and warmth." },
         { "tone", "Tone", -100, 100, 0, Unit::percent, Scale::linear, {},
           "Drives the highs harder than the lows, or the other way round, without changing the balance." },
-        { "loFreq", "Low Limit", lowFrequencyOff, 2000, lowFrequencyOff, Unit::hertz, Scale::logarithmic, {},
+        { "lowLimit", "Low Limit", lowFrequencyOff, 2000, lowFrequencyOff, Unit::hertz, Scale::logarithmic, {},
           "Sound below this frequency stays clean, which protects a sub. Off at the minimum." },
-        { "hiFreq", "High Limit", 200, highFrequencyOff, highFrequencyOff, Unit::hertz, Scale::logarithmic, {},
+        { "highLimit", "High Limit", 200, highFrequencyOff, highFrequencyOff, Unit::hertz, Scale::logarithmic, {},
           "Sound above this frequency stays clean. Off at the maximum." },
         common::choice ("quality", "Oversampling", qualities, 2,
                         "Higher removes more of the harsh tones that distortion adds between harmonics. "

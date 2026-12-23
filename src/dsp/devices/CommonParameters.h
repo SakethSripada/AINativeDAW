@@ -22,7 +22,7 @@ constexpr ParameterInfo choice (std::string_view id, std::string_view name, cons
 
 inline constexpr ParameterInfo mix { .id = "mix", .name = "Mix", .max = 100, .defaultValue = 100, .unit = Unit::percent,
                                      .description = "Blends the processed sound with the original." };
-inline constexpr ParameterInfo output { .id = "out", .name = "Output", .min = -24, .max = 24, .unit = Unit::decibels,
+inline constexpr ParameterInfo output { .id = "output", .name = "Output", .min = -24, .max = 24, .unit = Unit::decibels,
                                         .description = "Level after the effect." };
 inline constexpr ParameterInfo bypass = toggle ("bypass", "Bypass", false, "Passes the original sound through unchanged.");
 }

@@ -44,7 +44,7 @@ TEST_CASE ("the EQ meets the device contract", "[dsp][eq]")
     auto device = prepared (EqDevice::create);
     checkLatency (*device);
     CHECK (device->latencySamples() == 0);
-    CHECK (device->parameters()[indexOf (23, PerBand::source)].id == "b24.dynSource");
+    CHECK (device->parameters()[indexOf (23, PerBand::source)].id == "b24.detector");
 }
 
 TEST_CASE ("the EQ changes every kind of band without clicks", "[dsp][eq]")
@@ -60,7 +60,7 @@ TEST_CASE ("the EQ changes every kind of band without clicks", "[dsp][eq]")
     // is a real change of level and not a click, so these cover shapes at rest elsewhere.
     checkNoClicks (withDefaults (EqDevice::create, { { "b1.on", 1 }, { "b1.freq", 300 }, { "b1.gain", 9 } }), others);
     checkNoClicks (withDefaults (EqDevice::create, { { "b1.on", 1 }, { "b1.type", 3 }, { "b1.freq", 80 }, { "b1.slope", 7 } }), others);
-    checkNoClicks (withDefaults (EqDevice::create, { { "b1.on", 1 }, { "b1.gain", -12 }, { "b1.chan", 3 }, { "b1.dynRange", 12 } }), others);
+    checkNoClicks (withDefaults (EqDevice::create, { { "b1.on", 1 }, { "b1.gain", -12 }, { "b1.channel", 3 }, { "b1.dynamicRange", 12 } }), others);
 }
 
 TEST_CASE ("an EQ with nothing to do returns its input bit for bit", "[dsp][eq]")
@@ -289,7 +289,7 @@ TEST_CASE ("fast moves stay free of zipper noise", "[dsp][eq]")
     CHECK (artefactsDb (bell, "b1.q", 40) < -80);
     CHECK (artefactsDb (bell, "gainScale", 0) < -80);
     CHECK (artefactsDb ({ { "b1.on", 1 }, { "b1.freq", 10 }, { "b1.gain", 12 } }, "b1.freq", 30000) < -80);
-    CHECK (artefactsDb (bell, "out", 24) < -80);
+    CHECK (artefactsDb (bell, "output", 24) < -80);
 }
 
 TEST_CASE ("dynamic bands move by the set range and timing", "[dsp][eq]")
@@ -410,7 +410,7 @@ TEST_CASE ("the EQ's taps carry what went in and came out", "[dsp][eq]")
 {
     auto device = prepared (EqDevice::create);
     auto& eq = dynamic_cast<EqDevice&> (*device);
-    set (*device, "out", -6);
+    set (*device, "output", -6);
     device->reset();
     auto audio = noise (0.5f, 1000);
     run (*device, audio, 100);                                              // nobody is watching yet

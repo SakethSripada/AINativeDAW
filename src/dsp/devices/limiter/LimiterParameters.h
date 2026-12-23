@@ -20,7 +20,7 @@ struct LimiterParameters
           "How quickly the level recovers after a peak when Auto Release is off." },
         common::toggle ("autoRelease", "Auto Release", true,
                         "Recovers quickly after single peaks and slowly under steady limiting."),
-        { "link", "Stereo Link", 0, 100, 100, Unit::percent, Scale::linear, {},
+        { "stereoLink", "Stereo Link", 0, 100, 100, Unit::percent, Scale::linear, {},
           "At 100% both sides are turned down together, which keeps the stereo image still." },
         { "clipAmount", "Soft Clip", 0, 100, 0, Unit::percent, Scale::linear, {},
           "Rounds off peaks before the limiter, for more loudness with less pumping." },

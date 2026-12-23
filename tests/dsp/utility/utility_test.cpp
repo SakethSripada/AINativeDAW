@@ -57,7 +57,7 @@ TEST_CASE ("utility routes and scales channels", "[utility]")
     check (level ({ { "channels", 2 } }, 0.5f, 0.1f), 0.1f, 0.1f);
     check (level ({ { "channels", 3 } }, 0.5f, 0.1f), 0.1f, 0.5f);
     check (level ({ { "channels", 4 } }, 0.5f, 0.1f), 0.3f, 0.3f);
-    check (level ({ { "invertR", 1 } }, 0.5f, 0.1f), 0.5f, -0.1f);
+    check (level ({ { "invertRight", 1 } }, 0.5f, 0.1f), 0.5f, -0.1f);
     check (level ({ { "bassMono", 1 } }, 0.5f, 0.1f), 0.3f, 0.3f);
 }
 

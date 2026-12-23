@@ -33,10 +33,10 @@ constexpr ParameterInfo fixed (ParameterInfo p)
 constexpr std::array<ParameterInfo, numGlobals> globals
 {
     fixed (choice ("phase", "Phase", phaseNames, 0, "Linear phase keeps transients aligned but adds delay and ignores dynamics.")),
-    fixed (choice ("linQuality", "Linear Phase Length", qualityNames, 1, "Longer follows low frequencies more closely and delays more.")),
+    fixed (choice ("linearPhaseLength", "Linear Phase Length", qualityNames, 1, "Longer follows low frequencies more closely and delays more.")),
     ParameterInfo { "gainScale", "Gain Scale", 0, 200, 100, Unit::percent, Scale::linear, {}, "Scales the gain of every band at once." },
     ParameterInfo { "mix", "Mix", 0, 100, 100, Unit::percent, Scale::linear, {}, "Blends the unprocessed sound back in." },
-    ParameterInfo { "out", "Output", -24, 24, 0, Unit::decibels, Scale::linear, {}, "Level after the equaliser." },
+    ParameterInfo { "output", "Output", -24, 24, 0, Unit::decibels, Scale::linear, {}, "Level after the equaliser." },
     choice ("bypass", "Bypass", offOn, 0, "Passes the sound through untouched, at the same delay.")
 };
 
@@ -49,14 +49,14 @@ constexpr std::array<ParameterInfo, numPerBand> perBand
     ParameterInfo { "gain", "Gain", -30, 30, 0, Unit::decibels, Scale::linear, {}, "How much bells, shelves and tilts boost or cut." },
     ParameterInfo { "q", "Q", 0.1f, 40, 0.707f, Unit::none, Scale::logarithmic, {}, "Higher is narrower, or more resonant at a corner." },
     choice ("slope", "Slope", slopeNames, 1, "How steeply a low or high cut falls."),
-    choice ("chan", "Channel", channelNames, 0, "Which part of the stereo signal the band changes."),
+    choice ("channel", "Channel", channelNames, 0, "Which part of the stereo signal the band changes."),
     choice ("solo", "Solo", offOn, 0, "Plays only the part of the sound this band works on."),
-    ParameterInfo { "dynRange", "Dynamic Range", -30, 30, 0, Unit::decibels, Scale::linear, {}, "How far the gain moves when the band gets loud; zero keeps it still." },
-    ParameterInfo { "dynThresh", "Threshold", -80, 0, -30, Unit::decibels, Scale::linear, {}, "The level at which the gain starts to move." },
-    choice ("dynAuto", "Auto Threshold", offOn, 1, "Follows the band's average level instead of the set threshold."),
-    ParameterInfo { "dynAttack", "Attack", 0.1f, 200, 10, Unit::milliseconds, Scale::logarithmic, {}, "How quickly the gain moves when the band gets loud." },
-    ParameterInfo { "dynRelease", "Release", 5, 2000, 120, Unit::milliseconds, Scale::logarithmic, {}, "How quickly the gain returns." },
-    choice ("dynSource", "Detector", sourceNames, 0, "Listens to the band itself or to the sidechain input.")
+    ParameterInfo { "dynamicRange", "Dynamic Range", -30, 30, 0, Unit::decibels, Scale::linear, {}, "How far the gain moves when the band gets loud; zero keeps it still." },
+    ParameterInfo { "threshold", "Threshold", -80, 0, -30, Unit::decibels, Scale::linear, {}, "The level at which the gain starts to move." },
+    choice ("autoThreshold", "Auto Threshold", offOn, 1, "Follows the band's average level instead of the set threshold."),
+    ParameterInfo { "attack", "Attack", 0.1f, 200, 10, Unit::milliseconds, Scale::logarithmic, {}, "How quickly the gain moves when the band gets loud." },
+    ParameterInfo { "release", "Release", 5, 2000, 120, Unit::milliseconds, Scale::logarithmic, {}, "How quickly the gain returns." },
+    choice ("detector", "Detector", sourceNames, 0, "Listens to the band itself or to the sidechain input.")
 };
 
 /** Text assembled at compile time, so the table needs no storage of its own to manage. */
@@ -134,7 +134,7 @@ constexpr auto meterLabels = []
 
     for (int band = 0; band < numBands; ++band)
     {
-        all[(std::size_t) band].id.add ("b").add (band + 1).add (".dynGain");
+        all[(std::size_t) band].id.add ("b").add (band + 1).add (".dynamicGain");
         all[(std::size_t) band].name.add ("Band ").add (band + 1).add (" Dynamic Gain");
     }
 

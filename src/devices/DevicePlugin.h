@@ -35,6 +35,9 @@ private:
     void parameterChanged (float, bool byAutomation) override;
 };
 
+/** The parameter that switches a device off without a click. People and scripts see it as "active". */
+inline constexpr std::string_view bypassId = "bypass";
+
 /** Waits for every sample in the project. Call before rendering. */
 void waitForSamples (te::Edit&);
 
@@ -54,6 +57,10 @@ public:
     const std::vector<DeviceParameter*>& parameters() const     { return parameterList; }
     const dsp::Processor* processor() const                     { return device.get(); }
 
+    /** Switches the device off without a click or a change of latency. Null for devices
+        without one, which use the engine's own switch. */
+    DeviceParameter* bypassParameter() const;
+
     /** Null for devices that don't play files. */
     const SampleLoader* sampleLoader() const                    { return loader.get(); }
 
@@ -63,7 +70,7 @@ public:
     juce::String getVendor() override                           { return {}; }
 
     bool isSynth() override                                     { return device != nullptr && device->isInstrument(); }
-    bool takesMidiInput() override                              { return isSynth(); }
+    bool takesMidiInput() override                              { return device != nullptr && device->takesNotes(); }
     bool producesAudioWhenNoAudioInput() override;
     bool noTail() override                                      { return getTailLength() <= 0.0; }
     double getTailLength() const override                       { return device != nullptr ? device->tailSeconds() : 0.0; }

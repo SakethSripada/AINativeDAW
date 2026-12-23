@@ -191,6 +191,14 @@ void DevicePlugin::restorePluginStateFromValueTree (const juce::ValueTree& sourc
     for (auto* p : parameterList) p->loadFrom (values);
 }
 
+DeviceParameter* DevicePlugin::bypassParameter() const
+{
+    for (auto* p : parameterList)
+        if (p->info.id == bypassId) return p;
+
+    return nullptr;
+}
+
 //==============================================================================
 void DevicePlugin::applyParameters (bool includingFixed)
 {
@@ -230,7 +238,7 @@ void DevicePlugin::applyToBuffer (const te::PluginRenderContext& context)
     const dsp::Transport transport { songPosition.getTempo(), songPosition.getPPQTime(), context.isPlaying };
     std::span<const dsp::NoteEvent> events;
 
-    if (context.bufferForMidiMessages != nullptr && device->isInstrument())
+    if (context.bufferForMidiMessages != nullptr && device->takesNotes())
         events = noteInput.read (*context.bufferForMidiMessages,
                                  { sampleRate, 60.0 / transport.beatsPerMinute, context.midiBufferOffset, context.bufferNumSamples });
 
