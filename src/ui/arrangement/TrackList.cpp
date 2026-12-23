@@ -154,9 +154,9 @@ void TrackList::paintTrack (juce::Graphics& g, const TrackItem& t, const Places&
         drawIcon (g, iconFor (t), p.icon.toFloat(), 14.0f);
         g.setColour (t.mute || t.isSilenced ? colour::text3 : colour::text);
         drawText (g, t.name, isCurrent ? TextStyle::strong : TextStyle::body, p.name);
-        if (! t.isGroup) drawLetterToggle (g, p.arm.withSizeKeepingCentre (toggleWidth, toggleHeight), "R", workspace.recording.isArmed (t.number), colour::record, partHovered (Part::arm), false, isCurrent);
-        drawLetterToggle (g, p.mute.withSizeKeepingCentre (toggleWidth, toggleHeight), "M", t.mute, colour::mute, partHovered (Part::mute), t.isSilenced, isCurrent);
-        drawLetterToggle (g, p.solo.withSizeKeepingCentre (toggleWidth, toggleHeight), "S", t.solo, colour::solo, partHovered (Part::solo), false, isCurrent);
+        if (! t.isGroup) drawLetterToggle (g, p.arm.withSizeKeepingCentre (toggleWidth, toggleHeight), "R", workspace.recording.isArmed (t.number), colour::record, partHovered (Part::arm), false);
+        drawLetterToggle (g, p.mute.withSizeKeepingCentre (toggleWidth, toggleHeight), "M", t.mute, colour::mute, partHovered (Part::mute), t.isSilenced);
+        drawLetterToggle (g, p.solo.withSizeKeepingCentre (toggleWidth, toggleHeight), "S", t.solo, colour::solo, partHovered (Part::solo), false);
 
         const bool isOpen = state.openLanes.count (t.number) > 0;
         if (! p.automation.isEmpty() && (isOpen || hovered.track == t.number || workspace.scene.isAutomated (t.number)))
@@ -191,7 +191,7 @@ void TrackList::paintTrack (juce::Graphics& g, const TrackItem& t, const Places&
         drawMeterBar (g, bar.withX (bar.getX() + 4.0f).withWidth (2.5f), levels.right.level, levels.right.peak, true);
     }
 
-    g.setColour (colour::edge);
+    g.setColour (colour::ground);
     g.fillRect (p.row.getX(), p.row.getBottom(), p.row.getWidth(), 1);
 }
 }

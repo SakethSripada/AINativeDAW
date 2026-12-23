@@ -175,7 +175,7 @@ void ExportPanel::paint (juce::Graphics& g)
     if (const auto progress = exporter.progress())
     {
         const auto bar = area.withSizeKeepingCentre (area.getWidth(), 6).toFloat();
-        g.setColour (colour::trough);
+        g.setColour (colour::deep);
         g.fillRoundedRectangle (bar, 3.0f);
         g.setColour (colour::on);
         g.fillRoundedRectangle (bar.withWidth (juce::jmax (6.0f, bar.getWidth() * *progress)), 3.0f);

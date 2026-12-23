@@ -11,6 +11,7 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     setOpaque (true);
     setWantsKeyboardFocus (true);
     setTitle ("Main window");
+    tooltips.setOpaque (false);         // its corners are round
 
     for (auto* c : std::initializer_list<juce::Component*> { &menuBar, &transportBar, &arrangement, &splitter, &dock, &hints }) addAndMakeVisible (c);
     for (auto* bar : { &deviceBar, &questionBar })

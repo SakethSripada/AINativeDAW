@@ -233,7 +233,7 @@ void ReviewPanel::paint (juce::Graphics& g)
         drawText (g, juce::String (review.position() + 1) + "/" + juce::String (review.waiting()), TextStyle::small, { previous.getX() - 28, 0, 26, size::header }, juce::Justification::centredRight);
     }
 
-    g.setColour (colour::edge);
+    g.setColour (colour::ground);
     g.fillRect (0, size::header - 1, getWidth(), 1);
 
     if (const auto* p = isHistory ? nullptr : review.shown())
@@ -246,7 +246,7 @@ void ReviewPanel::paint (juce::Graphics& g)
 
         g.setColour (colour::text3);
         drawText (g, loudnessText, TextStyle::small, loudnessArea, juce::Justification::centredRight);
-        g.setColour (colour::edge);
+        g.setColour (colour::ground);
         g.fillRect (0, changeView.getY() - 1, getWidth(), 1);
         g.fillRect (0, changeView.getBottom(), getWidth(), 1);
     }

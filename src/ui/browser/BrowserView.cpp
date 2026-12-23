@@ -229,7 +229,7 @@ void BrowserView::paint (juce::Graphics& g)
 {
     g.fillAll (colour::panel);
     const int top = searchArea().getBottom() + 7 + (chips.empty() ? 0 : chipHeight + 7);
-    g.setColour (colour::edge);
+    g.setColour (colour::ground);
     g.fillRect (0, top - 1, getWidth(), 1);
 
     const auto wanted = "Nothing for '" + tree.query.words.trim() + "'";
@@ -272,7 +272,7 @@ void BrowserView::paintListBoxItem (int number, juce::Graphics& g, int width, in
 
     if (row.isFirstOfGroup)
     {
-        g.setColour (colour::edge);
+        g.setColour (colour::ground);
         g.fillRect (0, 0, width, 1);
     }
 

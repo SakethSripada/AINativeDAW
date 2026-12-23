@@ -47,8 +47,7 @@ void PatternBar::paint (juce::Graphics& g)
 {
     const auto* p = workspace.scene.pattern (workspace.selection.pattern());
     const auto* owner = p != nullptr ? workspace.scene.track (p->owner) : nullptr;
-    g.setColour (owner != nullptr ? owner->colour : colour::thumb);
-    g.fillRect (0, (getHeight() - 8) / 2, 8, 8);
+    fillRounded (g, juce::Rectangle<int> (0, (getHeight() - 8) / 2, 8, 8).toFloat(), owner != nullptr ? owner->colour : colour::thumb, size::radiusNote);
 }
 
 void PatternBar::resized()

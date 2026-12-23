@@ -1,13 +1,14 @@
 #pragma once
 
 #include "ui/controls/ValueControl.h"
+#include "ui/theme/FocusShape.h"
 
 namespace daw::ui
 {
-/** Draws a knob face with its arc. Rows of a canvas use this without having a component each. */
+/** Draws a knob with its arc. Rows of a canvas use this without having a component each. */
 void drawKnob (juce::Graphics&, juce::Rectangle<float> area, double fraction, double arcFrom, juce::Colour arc, bool isHovered, bool isEnabled = true);
 
-class Knob final : public ValueControl
+class Knob final : public ValueControl, public FocusShape
 {
 public:
     enum class Size { small = 22, medium = 28, large = 34 };
@@ -21,6 +22,7 @@ public:
     void setModulation (std::optional<Modulation> m)    { if (std::exchange (modulation, m) != m) repaint(); }
 
     void paint (juce::Graphics&) override;
+    Shape focusShape() const override;
 
 private:
     Size knobSize;

@@ -62,7 +62,7 @@ void Dock::update()
 void Dock::paint (juce::Graphics& g)
 {
     g.fillAll (colour::panel);
-    g.setColour (colour::edge);
+    g.setColour (colour::ground);
     g.fillRect (0, tabHeight - 1, getWidth(), 1);
 
     const auto* pane = currentPane();

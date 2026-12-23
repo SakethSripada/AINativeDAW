@@ -150,7 +150,7 @@ void MixerStrip::paintSends (juce::Graphics& g, const StripLayout& l)
 
         const auto* send = sendTo (to);
         const bool isOn = send != nullptr && send->isActive;
-        g.setColour (colour::trough);
+        g.setColour (colour::deep);
         g.fillRoundedRectangle (box.toFloat(), size::radiusItem);
 
         if (send != nullptr)

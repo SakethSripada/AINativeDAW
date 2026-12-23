@@ -60,7 +60,7 @@ void DevicePanel::paint (juce::Graphics& g)
     const auto header = getLocalBounds().removeFromTop (headerHeight);
     g.setColour (isSelected ? colour::row : colour::raised);
     g.fillRect (header);
-    g.setColour (colour::edge);
+    g.setColour (colour::ground);
     g.fillRect (header.withTop (header.getBottom() - 1));
 
     g.setColour (item.isActive && ! item.isBroken ? colour::text : colour::text3);

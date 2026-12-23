@@ -66,7 +66,7 @@ void LaneEditor::paintLane (juce::Graphics& g, const Lane& lane, juce::Rectangle
 
     g.setColour (juce::Colours::black.withAlpha (0.16f));       // darker than the tracks, and the grid stays visible
     g.fillRect (area);
-    g.setColour (colour::edge);
+    g.setColour (colour::ground);
     g.fillRect (area.withTop (area.getBottom() - 1));
 
     if (points.empty())

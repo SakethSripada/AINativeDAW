@@ -60,7 +60,7 @@ void KeyStrip::paint (juce::Graphics& g)
         }
     }
 
-    g.setColour (colour::edge);
+    g.setColour (colour::ground);
     g.fillRect (getWidth() - 1, 0, 1, getHeight());
 }
 

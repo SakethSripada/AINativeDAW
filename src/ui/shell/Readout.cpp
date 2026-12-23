@@ -90,7 +90,7 @@ void Readout::resized()             { tempo.setBounds (areaOf (tempoField).reduc
 void Readout::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds();
-    g.setColour (colour::trough);
+    g.setColour (colour::deep);
     g.fillRoundedRectangle (area.toFloat(), size::radiusControl);
     const auto songKey = MusicalKey::parse (workspace.scene.key());
     paintField (g, areaOf (bar).reduced (1), barText, "Bar", false);

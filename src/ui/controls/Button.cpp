@@ -8,6 +8,7 @@ Button::Button (juce::String name, Icon i, juce::String l, Face f)
     setTitle (name);
     if (label.isEmpty()) setTooltip (name);
     setMouseClickGrabsKeyboardFocus (false);
+    setHasFocusOutline (true);
 }
 
 int Button::idealWidth() const
@@ -22,17 +23,17 @@ void Button::paintButton (juce::Graphics& g, bool isOver, bool isDown)
     const bool isOn = getToggleState();
 
     if (isOn)
-        g.setColour (onColour);
-    else if (! isEnabled())
-        g.setColour (face == Face::solid ? colour::raised : juce::Colours::transparentBlack);
-    else if (isDown)
-        g.setColour (colour::controlPress);
-    else if (isOver)
-        g.setColour (face == Face::solid ? colour::controlHover : colour::control);
-    else
-        g.setColour (face == Face::solid ? colour::control : juce::Colours::transparentBlack);
-
-    g.fillRoundedRectangle (area, size::radiusControl);
+        drawRaised (g, area, onColour == colour::on ? shade::onFace : shade::of (onColour), size::radiusControl);
+    else if (face == Face::solid)
+    {
+        if (! isEnabled())  fillRounded (g, area.withTrimmedBottom (1.0f), shade::faceOff.top, size::radiusControl);
+        else if (isDown)    drawSunk (g, area, size::radiusControl, shade::facePress.top);
+        else                drawRaised (g, area, isOver ? shade::faceHover : shade::face, size::radiusControl);
+    }
+    else if (isEnabled() && isDown)
+        drawSunk (g, area, size::radiusControl, shade::facePress.top);
+    else if (isEnabled() && isOver)
+        fillRounded (g, area.withTrimmedBottom (1.0f), colour::control, size::radiusControl);
 
     const auto textColour = ! isEnabled() ? colour::textOff
                           : isOn ? colour::ink
@@ -53,8 +54,6 @@ void Button::paintButton (juce::Graphics& g, bool isOver, bool isDown)
         drawText (g, label, isOn ? TextStyle::strong : TextStyle::body, icon == Icon::none ? content : content.withTrimmedRight (6),
                   icon == Icon::none ? juce::Justification::centred : juce::Justification::centredLeft);
     }
-
-    drawFocusRing (g, *this, area);
 }
 
 Hint Button::hintAt (juce::Point<int>, juce::ModifierKeys)
@@ -63,11 +62,16 @@ Hint Button::hintAt (juce::Point<int>, juce::ModifierKeys)
     return { getName(), { { "Click", isToggleable() || getClickingTogglesState() ? "Switch" : "Run" } } };
 }
 
-void drawLetterToggle (juce::Graphics& g, juce::Rectangle<int> area, const char* letter, bool isOn, juce::Colour onColour, bool isHovered, bool isOutlined, bool isOnCurrentRow)
+void drawLetterGroup (juce::Graphics& g, juce::Rectangle<int> around)
+{
+    drawSunk (g, around.withBottom (around.getBottom() + 1).toFloat(), size::radiusItem, colour::ground.withAlpha (0.55f));
+}
+
+void drawLetterToggle (juce::Graphics& g, juce::Rectangle<int> area, const char* letter, bool isOn, juce::Colour onColour, bool isHovered, bool isOutlined)
 {
     const auto box = area.toFloat();
-    g.setColour (isOn ? onColour : isHovered || isOnCurrentRow ? colour::controlHover : colour::control);
-    g.fillRoundedRectangle (box, size::radiusItem);
+    if (isOn)               drawRaised (g, box, shade::of (onColour), size::radiusItem);
+    else if (isHovered)     fillRounded (g, box, colour::controlHover, size::radiusItem);
 
     if (isOutlined && ! isOn)
     {
@@ -82,7 +86,6 @@ void drawLetterToggle (juce::Graphics& g, juce::Rectangle<int> area, const char*
 void drawFocusRing (juce::Graphics& g, const juce::Component& c, juce::Rectangle<float> around, float radius)
 {
     if (! c.hasKeyboardFocus (false)) return;
-    g.setColour (colour::on);
-    g.drawRoundedRectangle (around.reduced (1.0f), radius, 2.0f);
+    drawSolidRing (g, around, radius, colour::on);
 }
 }

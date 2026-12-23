@@ -81,7 +81,7 @@ void ArrangementView::updateGrids()
 //==============================================================================
 void ArrangementView::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::edge);
+    g.fillAll (colour::ground);
     const auto header = getLocalBounds().removeFromTop (size::header - 1);
     g.setColour (colour::panel);
     g.fillRect (header);

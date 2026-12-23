@@ -17,7 +17,7 @@ public:
     void drawPopupMenuBackgroundWithOptions (juce::Graphics&, int width, int height, const juce::PopupMenu::Options&) override;
     void drawPopupMenuItemWithOptions (juce::Graphics&, const juce::Rectangle<int>&, bool isHighlighted, const juce::PopupMenu::Item&, const juce::PopupMenu::Options&) override;
     void getIdealPopupMenuItemSizeWithOptions (const juce::String&, bool isSeparator, int standardHeight, int& width, int& height, const juce::PopupMenu::Options&) override;
-    int getPopupMenuBorderSizeWithOptions (const juce::PopupMenu::Options&) override     { return 4; }
+    int getPopupMenuBorderSizeWithOptions (const juce::PopupMenu::Options&) override     { return 5; }
     juce::Font getPopupMenuFont() override;
 
     void drawMenuBarBackground (juce::Graphics&, int width, int height, bool, juce::MenuBarComponent&) override;
@@ -33,6 +33,10 @@ public:
 
     void drawScrollbar (juce::Graphics&, juce::ScrollBar&, int x, int y, int width, int height, bool isVertical, int thumbStart, int thumbSize, bool isOver, bool isDown) override;
     int getDefaultScrollbarWidth() override     { return 14; }
+
+    /** The buttons of dialogs; the application has its own Button. */
+    void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool isOver, bool isDown) override;
+    std::unique_ptr<juce::FocusOutline> createFocusOutlineForComponent (juce::Component&) override;
 
     juce::Font getTextButtonFont (juce::TextButton&, int) override;
     juce::Font getComboBoxFont (juce::ComboBox&) override;

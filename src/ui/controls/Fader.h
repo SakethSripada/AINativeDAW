@@ -15,7 +15,7 @@ public:
 
     Fader (ValueSpec, Direction);
 
-    static constexpr int capHeight = 26, capWidth = 20, railCap = 4;
+    static constexpr int capHeight = 26, capWidth = 20, railCap = 6;
 
     void resized() override;
     void paint (juce::Graphics&) override;

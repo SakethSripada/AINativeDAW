@@ -89,7 +89,7 @@ void PreviewStrip::resized()
 void PreviewStrip::paint (juce::Graphics& g)
 {
     g.fillAll (colour::raised);
-    g.setColour (colour::edge);
+    g.setColour (colour::ground);
     g.fillRect (0, 0, getWidth(), 1);
     if (! shown) return;
 

@@ -20,7 +20,7 @@ void TrackList::paintLane (juce::Graphics& g, const ArrangementLayout::Lane& lan
 
     g.setColour (colour::recess);
     g.fillRect (area);
-    g.setColour (colour::edge);
+    g.setColour (colour::ground);
     g.fillRect (area.removeFromBottom (1));
     g.setColour (tint);
     g.fillRect (area.removeFromLeft (5));
@@ -54,7 +54,7 @@ void TrackList::paintMaster (juce::Graphics& g, const ArrangementLayout::Row& ro
     g.fillRect (area.withWidth (5));
     g.setColour (colour::text);
     drawText (g, "Master", isCurrent ? TextStyle::strong : TextStyle::body, area.withTrimmedLeft (33));
-    g.setColour (colour::edge);
+    g.setColour (colour::ground);
     g.fillRect (0, area.getBottom(), getWidth(), 1);
 }
 

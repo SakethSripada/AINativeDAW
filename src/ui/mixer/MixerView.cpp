@@ -164,7 +164,7 @@ void MixerView::paint (juce::Graphics& g)
     const auto toolbar = getLocalBounds().removeFromTop (size::toolbar);
     g.setColour (colour::raised);
     g.fillRect (toolbar);
-    g.setColour (colour::edge);
+    g.setColour (colour::ground);
     g.fillRect (toolbar.withTop (toolbar.getBottom() - 1));
 
     const auto area = stripArea();

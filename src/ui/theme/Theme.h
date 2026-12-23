@@ -2,30 +2,56 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
-/** The colours, sizes and spacing of the interface. Views use these names, never numbers of their own. */
+/** The colours, sizes and spacing of the interface. Views use these names, never numbers of
+    their own, and draw surfaces with Surface.h. */
 namespace daw::ui
 {
+/** A face from its top to its bottom. One light from above makes the top a little lighter. */
+struct Shade
+{
+    juce::Colour top, bottom;
+
+    Shade (juce::Colour flat) : top (flat), bottom (flat) {}
+    Shade (juce::Colour t, juce::Colour b) : top (t), bottom (b) {}
+    bool operator== (const Shade&) const = default;
+};
+
 namespace colour
 {
-inline const juce::Colour edge          { 0xff0e0f10 };     // gaps between regions
-inline const juce::Colour trough        { 0xff121314 };     // meters, sliders and knob tracks
-inline const juce::Colour canvas        { 0xff1a1b1d };     // timeline, note grid, text fields
-inline const juce::Colour recess        { 0xff1f2123 };     // rulers
-inline const juce::Colour panel         { 0xff232527 };
-inline const juce::Colour grouped       { 0xff282a2c };     // strips inside a group
-inline const juce::Colour raised        { 0xff2b2d30 };     // editor toolbars, menus
-inline const juce::Colour row           { 0xff34373a };     // current row or strip
-inline const juce::Colour control       { 0xff383b3f };
-inline const juce::Colour controlHover  { 0xff44484d };
-inline const juce::Colour controlPress  { 0xff2f3235 };
-inline const juce::Colour line          { 0xff303336 };
-inline const juce::Colour outline       { 0xff3d4145 };     // of fields
+// Surfaces, dark to light. Neighbours are 5 to 13 levels apart.
+inline const juce::Colour deep          { 0xff101113 };     // meters, rails, knob tracks, the clock
+inline const juce::Colour ground        { 0xff17181a };     // the window behind the sheets
+inline const juce::Colour well          { 0xff17181a };     // dropdowns, fields, segmented controls, graphs
+inline const juce::Colour wellHover     { 0xff1f2123 };
+inline const juce::Colour canvas        { 0xff1b1c1f };     // timeline, velocity
+inline const juce::Colour recess        { 0xff212326 };     // rulers, the area behind devices
+inline const juce::Colour panel         { 0xff26282b };     // sheets
+inline const juce::Colour grouped       { 0xff2a2c2f };     // strips and headers inside a group
+inline const juce::Colour raised        { 0xff2c2f32 };     // the selected tab and its toolbar
+inline const juce::Colour menu          { 0xff303336 };     // menus and whatever else floats
+inline const juce::Colour row           { 0xff363a3e };     // current row or strip where a flat colour is needed
+
+inline const juce::Colour control       { 0xff3c4044 };     // flat face, for hovered things without a box of their own
+inline const juce::Colour controlHover  { 0xff4a4f54 };
+inline const juce::Colour line          { 0xff303336 };     // lines inside graphs, faint and strong
+inline const juce::Colour outline       { 0xff3d4145 };
 inline const juce::Colour outlineHover  { 0xff63686d };
+
+// Light. Surface.h puts these where they belong.
+inline const juce::Colour lightEdge     { 0x12ffffff };     // inside the top of what is raised
+inline const juce::Colour shadeUnder    { 0x61000000 };     // below it
+inline const juce::Colour sinkEdge      { 0x6b000000 };     // inside the top of what is sunk
+inline const juce::Colour sinkLip       { 0x0effffff };     // below it
+inline const juce::Colour colourEdge    { 0x42ffffff };     // top line of a coloured band
+inline const juce::Colour groove        { 0x33000000 };     // the only divider inside a sheet
+inline const juce::Colour separator     { 0x12ffffff };     // between groups of a menu
+inline const juce::Colour selectRing    { 0x8cece7db };     // selected strip or device
 
 inline const juce::Colour text          { 0xffe6e3dc };
 inline const juce::Colour text2         { 0xffaeb0ae };
-inline const juce::Colour text3         { 0xff969a9c };     // too faint for use on control
+inline const juce::Colour text3         { 0xff969a9c };     // too faint for use on row or on a face
 inline const juce::Colour textOff       { 0xff63686d };
+inline const juce::Colour emptyMark     { 0xff74797c };     // the plus in an empty slot
 inline const juce::Colour ink           { 0xff141516 };     // text on any coloured or bone fill
 
 inline const juce::Colour on            { 0xffece7db };     // anything active
@@ -40,19 +66,56 @@ inline const juce::Colour meterLow      { 0xffa7b3a8 };
 inline const juce::Colour meterMid      { 0xffe3c45e };
 inline const juce::Colour meterHigh     { 0xfff0804f };
 
-inline const juce::Colour lineBar       { 0xff2a2d2f };     // timeline grid, faintest first
-inline const juce::Colour lineBar4      { 0xff2a2d2f };
-inline const juce::Colour lineSection   { 0xff35393c };
-inline const juce::Colour mutedClip     { 0xff4a4d53 };
-inline const juce::Colour thumb         { 0xff4a4e53 };
+inline const juce::Colour lineRow       { 0xff141517 };     // under the rows of the timeline
+inline const juce::Colour lineBar       { 0xff232528 };     // timeline grid, faintest first
+inline const juce::Colour lineSection   { 0xff2c2f32 };
+inline const juce::Colour lineGuide     { 0xff25282b };     // across the velocity lane
+inline const juce::Colour section       { 0xff32363a };     // chips of the song's sections
+inline const juce::Colour mutedClip     { 0xff4a4e53 };     // band of a muted clip, then its body, notes and name
+inline const juce::Colour mutedBody     { 0xff303336 };
+inline const juce::Colour mutedMark     { 0xff7d8185 };
+inline const juce::Colour mutedName     { 0xffb9bbb9 };
+inline const juce::Colour thumb         { 0xff50555a };     // of scrollbars
+inline const juce::Colour railFill      { 0xff8f9391 };     // a small fader's rail up to its thumb
+}
+
+namespace shade
+{
+inline const Shade face         { juce::Colour (0xff43474c), juce::Colour (0xff393c40) };      // buttons
+inline const Shade faceHover    { juce::Colour (0xff50555a), juce::Colour (0xff454a4f) };
+inline const Shade facePress    { juce::Colour (0xff303336) };
+inline const Shade faceOff      { juce::Colour (0xff303336) };                                  // disabled
+inline const Shade onFace       { juce::Colour (0xfff4efe4), juce::Colour (0xffe2ddd0) };      // anything active, with ink on it
+inline const Shade row          { juce::Colour (0xff383c40), juce::Colour (0xff32363a) };      // current row
+inline const Shade strip        { juce::Colour (0xff41464b), juce::Colour (0xff33373b) };      // selected mixer strip
+inline const Shade capsule      { juce::Colour (0xff3a3e42), juce::Colour (0xff313437) };      // transport keys
+inline const Shade header       { juce::Colour (0xff3a3e42), juce::Colour (0xff32363a) };      // of a device
+inline const Shade fill         { juce::Colour (0xff474c51), juce::Colour (0xff3c4044) };      // a slider up to its value
+inline const Shade fillHover    { juce::Colour (0xff52575d), juce::Colour (0xff464b50) };
+inline const Shade stepEven     { juce::Colour (0xff44484d), juce::Colour (0xff3b3f43) };      // empty steps, by beat
+inline const Shade stepOdd      { juce::Colour (0xff363a3e), juce::Colour (0xff2f3236) };
+
+/** A coloured face: 7 % toward white at the top, 6 % toward black at the bottom. */
+inline Shade of (juce::Colour c)     { return { c.interpolatedWith (juce::Colours::white, 0.07f), c.interpolatedWith (juce::Colours::black, 0.06f) }; }
 }
 
 namespace size
 {
 inline constexpr int transport = 46, hintBar = 24, menuBar = 26, header = 30, toolbar = 32, noticeBar = 28;
 inline constexpr int controlHeight = 22, fieldHeight = 20, primaryHeight = 26;
-inline constexpr int trackHeader = 212, inset = 10, gap = 4, groupGap = 12;
-inline constexpr float radiusItem = 2.0f, radiusControl = 3.0f, radiusMenu = 4.0f;
-inline constexpr int dragThreshold = 3;
+inline constexpr int trackHeader = 212, dragThreshold = 3;
+
+/** Space: the window's margin and what is between sheets, the edge of a sheet to its content,
+    and inside a group, between related controls and between groups. Groups need no line. */
+inline constexpr int gutter = 5, inset = 10, gap = 4, relatedGap = 6, groupGap = 16;
+inline constexpr int grooveInset = 12;
+
+/** Corners grow with the thing: about a fifth of its height, up to a sheet's 7. A shape inside
+    another takes innerRadius(), and a very small one cornerRadius(), both in Surface.h. */
+inline constexpr float radiusNote = 3.0f;       // notes, cells of a segmented control
+inline constexpr float radiusItem = 4.0f;       // clips, steps, sections, letters, menu rows, fader caps
+inline constexpr float radiusControl = 5.0f;    // buttons, dropdowns, fields, slots, graphs, the current row
+inline constexpr float radiusGroup = 6.0f;      // the clock, mixer strips
+inline constexpr float radiusSheet = 7.0f;      // regions, devices, menus, the selected tab
 }
 }

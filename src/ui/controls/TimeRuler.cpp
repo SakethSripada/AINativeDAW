@@ -1,6 +1,7 @@
 #include "TimeRuler.h"
 #include "ui/support/Snap.h"
 #include "ui/support/TimeText.h"
+#include "ui/theme/Surface.h"
 #include "ui/theme/Text.h"
 
 namespace daw::ui
@@ -36,7 +37,7 @@ void TimeRuler::paint (juce::Graphics& g)
     const auto bar = scene.bar();
     const auto step = visibleGrid (bar, axis, bar, 12.0);
     Ticks labelStep = step;
-    while (axis.pixels (labelStep) < 44.0) labelStep *= 2;
+    while (axis.pixels (labelStep) < 60.0) labelStep *= 2;
 
     if (step == bar && axis.pixels (notation::ticksPerBeat) >= 14.0)
     {
@@ -58,8 +59,7 @@ void TimeRuler::paint (juce::Graphics& g)
 
     if (loop.end > loop.start)
     {
-        g.setColour (isLoopOn ? colour::on : colour::thumb);
-        g.fillRect ((float) axis.toX (loop.start), 0.0f, (float) axis.pixels (loop.end - loop.start), 4.0f);
+        fillRounded (g, { (float) axis.toX (loop.start), 0.0f, (float) axis.pixels (loop.end - loop.start), 4.0f }, isLoopOn ? colour::on : colour::thumb, 2.0f, bottomCorners);
     }
 
     if (proposed)
@@ -70,7 +70,7 @@ void TimeRuler::paint (juce::Graphics& g)
 
     if (end > 0 && axis.toX (end) < visible.getRight())
     {
-        g.setColour (colour::edge.withAlpha (0.45f));
+        g.setColour (colour::ground.withAlpha (0.45f));
         g.fillRect (visible.withLeft (juce::jmax (visible.getX(), juce::roundToInt (axis.toX (end)))));
     }
 
@@ -81,15 +81,12 @@ void TimeRuler::paint (juce::Graphics& g)
         head.startNewSubPath (x - 5.0f, height - 12.0f);
         head.lineTo (x + 5.0f, height - 12.0f);
         head.lineTo (x + 5.0f, height - 7.0f);
-        head.lineTo (x, height - 1.0f);
+        head.lineTo (x, height - 2.0f);
         head.lineTo (x - 5.0f, height - 7.0f);
         head.closeSubPath();
         g.setColour (colour::select);
-        g.fillPath (head);
+        g.fillPath (head.createPathWithRoundedCorners (1.5f));
     }
-
-    g.setColour (colour::edge);
-    g.fillRect (visible.withTop (getHeight() - 1));
 }
 
 void TimeRuler::mouseDown (const juce::MouseEvent& e)

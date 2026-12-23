@@ -14,7 +14,12 @@ const TrackColours& TrackColours::of (juce::Colour base)
         c.base = base;
         c.hover = base.interpolatedWith (juce::Colours::white, 0.14f);
         c.selected = base.interpolatedWith (juce::Colours::white, 0.60f);
-        c.tint = base.interpolatedWith (juce::Colour (0xff26282a), 0.62f);
+        c.tint = base.interpolatedWith (colour::panel, 0.62f);
+
+        c.body = base.interpolatedWith (colour::canvas, 0.55f);
+        c.bodySelected = base.interpolatedWith (colour::canvas, 0.36f);
+        c.mark = base.interpolatedWith (juce::Colours::white, 0.32f);
+        c.markSelected = base.interpolatedWith (juce::Colours::white, 0.55f);
 
         for (std::size_t i = 0; i < c.velocity.size(); ++i)
             c.velocity[i] = base.interpolatedWith (juce::Colour (0xff1d1f21), 0.62f * (1.0f - (float) i / (float) (c.velocity.size() - 1)));

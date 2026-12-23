@@ -4,8 +4,8 @@
 
 namespace daw::ui
 {
-/** Tabs with an icon, a word and a shortcut. The line on top is bone while the pane below has
-    the keyboard. */
+/** Tabs with an icon, a word and a shortcut. The selected one has the surface of the toolbar
+    below and nothing between them; a mark under its icon says that the pane has the keyboard. */
 class TabBar final : public juce::Component, public HintSource
 {
 public:

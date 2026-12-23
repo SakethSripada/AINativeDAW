@@ -179,7 +179,7 @@ void NotesView::paint (juce::Graphics& g)
     const auto toolbar = area.removeFromTop (size::toolbar);
     g.setColour (colour::raised);
     g.fillRect (toolbar);
-    g.setColour (colour::edge);
+    g.setColour (colour::ground);
     g.fillRect (toolbar.withTop (toolbar.getBottom() - 1));
     if (shownPattern == 0) return;
 
@@ -189,7 +189,7 @@ void NotesView::paint (juce::Graphics& g)
     drawIcon (g, Icon::magnet, magnetArea.toFloat(), 14.0f);
 
     const auto lane = area.removeFromBottom (laneHeight);
-    g.setColour (colour::edge);
+    g.setColour (colour::ground);
     g.fillRect (lane.withHeight (1));
     g.fillRect (keysWidth - 1, size::toolbar, 1, rulerHeight);
     g.fillRect (keysWidth - 1, lane.getY(), 1, lane.getHeight());

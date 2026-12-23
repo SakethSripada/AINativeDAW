@@ -37,8 +37,6 @@ void TabBar::setPaneHasFocus (bool f)       { if (std::exchange (hasFocus, f) !=
 void TabBar::paint (juce::Graphics& g)
 {
     g.fillAll (colour::panel);
-    g.setColour (colour::edge);
-    g.fillRect (getLocalBounds().removeFromBottom (1));
     auto rest = getLocalBounds();
 
     for (int i = 0; i < (int) tabs.size(); ++i)
@@ -48,10 +46,8 @@ void TabBar::paint (juce::Graphics& g)
 
         if (i == selected)
         {
-            g.setColour (colour::raised);
-            g.fillRect (cell);
-            g.setColour (hasFocus ? colour::on : colour::outlineHover);
-            g.fillRect (cell.withHeight (2));
+            fillRounded (g, cell.toFloat(), colour::raised, size::radiusSheet, topCorners);
+            if (hasFocus) drawPill (g, juce::Rectangle<int> (cell.getX() + 12, cell.getBottom() - 5, 14, 2).toFloat(), colour::on);
         }
 
         cell.reduce (12, 0);

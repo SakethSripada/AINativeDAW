@@ -133,7 +133,7 @@ void StepsCanvas::paint (juce::Graphics& g)
         g.fillRect (column.withHeight (2));
     }
 
-    g.setColour (colour::edge);
+    g.setColour (colour::ground);
     g.fillRect (headerWidth - 1, 0, 1, getHeight());
 }
 

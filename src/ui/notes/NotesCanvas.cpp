@@ -51,7 +51,7 @@ void NotesCanvas::paintGrid (juce::Graphics& g, juce::Rectangle<int> visible) co
         const bool isRoot = state.key && pitch % 12 == state.key->root;
         g.setColour (isRoot ? root : isInside ? inside : outside);
         g.fillRect (visible.getX(), y, visible.getWidth(), state.rows.height);
-        g.setColour (colour::trough);
+        g.setColour (colour::deep);
         g.fillRect (visible.getX(), y + state.rows.height - 1, visible.getWidth(), 1);
     }
 
@@ -69,7 +69,7 @@ void NotesCanvas::paintGrid (juce::Graphics& g, juce::Rectangle<int> visible) co
     if (const auto* p = pattern())
     {
         const int end = juce::roundToInt (state.axis.toX (p->length));
-        g.setColour (colour::edge.withAlpha (0.55f));
+        g.setColour (colour::ground.withAlpha (0.55f));
         g.fillRect (visible.withLeft (juce::jmax (visible.getX(), end)));
         g.setColour (colour::textOff);
         g.fillRect (end, visible.getY(), 1, visible.getHeight());

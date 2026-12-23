@@ -53,7 +53,7 @@ public:
     /** A question that can wait, in a bar above the arrangement. */
     NoticeBar& question()                       { return questionBar; }
 
-    void paint (juce::Graphics& g) override     { g.fillAll (colour::edge); }
+    void paint (juce::Graphics& g) override     { g.fillAll (colour::ground); }
     void resized() override;
 
     /** Gives the keyboard to the pane that had it last. */
@@ -89,7 +89,7 @@ private:
             setOpaque (true);
         }
 
-        void paint (juce::Graphics& g) override                 { g.fillAll (isMouseOverOrDragging() ? colour::outline : colour::edge); }
+        void paint (juce::Graphics& g) override                 { g.fillAll (isMouseOverOrDragging() ? colour::outline : colour::ground); }
         void mouseEnter (const juce::MouseEvent&) override      { repaint(); }
         void mouseExit (const juce::MouseEvent&) override       { repaint(); }
         void mouseDown (const juce::MouseEvent&) override       { before = get(); }

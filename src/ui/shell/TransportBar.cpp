@@ -151,7 +151,7 @@ void TransportBar::paint (juce::Graphics& g)
     g.fillAll (colour::panel);
     g.setColour (colour::outline);
     for (int x : dividers) g.fillRect (x, 14, 1, getHeight() - 29);
-    g.setColour (colour::edge);
+    g.setColour (colour::ground);
     g.fillRect (0, getHeight() - 1, getWidth(), 1);
 }
 

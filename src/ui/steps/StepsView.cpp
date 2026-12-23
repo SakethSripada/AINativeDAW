@@ -113,7 +113,7 @@ void StepsView::paint (juce::Graphics& g)
 {
     g.fillAll (colour::raised);
     const auto toolbar = getLocalBounds().removeFromTop (size::toolbar);
-    g.setColour (colour::edge);
+    g.setColour (colour::ground);
     g.fillRect (toolbar.withTop (toolbar.getBottom() - 1));
     if (shownPattern == 0) return;
 
@@ -126,7 +126,7 @@ void StepsView::paint (juce::Graphics& g)
 
     g.setColour (colour::panel);
     g.fillRect (laneHeader);
-    g.setColour (colour::edge);
+    g.setColour (colour::ground);
     g.fillRect (laneHeader.withHeight (1).withRight (getWidth()));
     g.fillRect (laneHeader.withLeft (laneHeader.getRight() - 1));
     g.setColour (colour::text);

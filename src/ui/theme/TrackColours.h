@@ -9,6 +9,8 @@ namespace daw::ui
 struct TrackColours
 {
     juce::Colour base, hover, selected, tint;
+    juce::Colour body, bodySelected;            // of a clip, below its band
+    juce::Colour mark, markSelected;            // notes and waveforms on it
     std::array<juce::Colour, 9> velocity;       // quietest first
 
     static const TrackColours& of (juce::Colour base);

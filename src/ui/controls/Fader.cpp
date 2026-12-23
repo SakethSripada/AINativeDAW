@@ -2,17 +2,41 @@
 
 namespace daw::ui
 {
+namespace
+{
+/** Two curved halves with a waist between them, which read as a solid cap. */
+void drawCap (juce::Graphics& g, juce::Rectangle<float> cap, bool isHovered, bool isEnabled)
+{
+    const auto lit = [&] (juce::uint32 c) { return juce::Colour (c).interpolatedWith (juce::Colours::white, isHovered ? 0.08f : 0.0f); };
+    const float middle = cap.getCentreY(), radius = size::radiusItem;
+
+    g.setColour (juce::Colours::black.withAlpha (0.22f));
+    g.fillRoundedRectangle (cap.translated (0.0f, 1.5f), radius);
+    g.setColour (juce::Colours::black.withAlpha (0.35f));
+    g.fillRoundedRectangle (cap.translated (0.0f, 1.0f).withTrimmedBottom (1.0f), radius);
+
+    juce::ColourGradient halves (lit (0xff666b71), 0.0f, cap.getY(), lit (0xff4b5055), 0.0f, cap.getBottom(), false);
+    halves.addColour (0.499, lit (0xff45494e));
+    halves.addColour (0.501, lit (0xff33363a));
+    g.setGradientFill (halves);
+    g.fillRoundedRectangle (cap, radius);
+    g.setGradientFill (juce::ColourGradient::vertical (juce::Colours::white.withAlpha (0.30f), cap.getY(), juce::Colours::white.withAlpha (0.03f), cap.getBottom()));
+    g.drawRoundedRectangle (cap.reduced (0.5f), radius - 0.5f, 1.0f);
+    g.setColour (isEnabled ? colour::on : colour::textOff);
+    g.fillRoundedRectangle (cap.getX() + 2.0f, middle - 1.0f, cap.getWidth() - 4.0f, 2.0f, 1.0f);
+}
+}
+
 void drawRailFader (juce::Graphics& g, juce::Rectangle<int> area, double fraction, bool isHovered, bool isEnabled)
 {
-    const auto rail = area.withSizeKeepingCentre (area.getWidth(), 2).toFloat();
+    const auto rail = area.withSizeKeepingCentre (area.getWidth(), 3).toFloat();
     const auto x = rail.getX() + (float) fraction * rail.getWidth();
+    drawPill (g, rail, colour::deep);
+    drawPill (g, rail.withRight (x), isEnabled ? colour::railFill : colour::textOff);
 
-    g.setColour (colour::trough);
-    g.fillRect (rail);
-    g.setColour (isEnabled ? colour::text2 : colour::textOff);
-    g.fillRect (rail.withRight (x));
-    g.setColour (! isEnabled ? colour::textOff : isHovered ? colour::select : colour::text);
-    g.fillRoundedRectangle (juce::Rectangle<float> (4.0f, 10.0f).withCentre ({ x, rail.getCentreY() }), 1.0f);
+    const auto thumb = juce::Rectangle<float> (6.0f, 12.0f).withCentre ({ x, rail.getCentreY() + 0.5f });      // with its shade
+    const auto face = isHovered ? Shade (juce::Colours::white, colour::on) : Shade (juce::Colour (0xfff8f3e8), juce::Colour (0xffcfcabd));
+    drawRaised (g, thumb, isEnabled ? face : Shade (colour::textOff), 2.0f);
 }
 
 Fader::Fader (ValueSpec s, Direction d) : ValueControl (std::move (s)), direction (d) {}
@@ -29,18 +53,14 @@ void Fader::paint (juce::Graphics& g)
         return drawRailFader (g, getLocalBounds().reduced (railCap / 2, 0), fraction(), isMouseOverOrDragging(), isEnabled());
 
     const auto area = getLocalBounds().toFloat();
-    const auto x = area.getCentreX();
-    g.setColour (colour::trough);
-    g.fillRoundedRectangle (x - 1.5f, (float) capHeight / 2.0f, 3.0f, area.getHeight() - (float) capHeight, 1.5f);
+    const auto x = area.getCentreX(), half = (float) capHeight / 2.0f;
+    drawPill (g, { x - 2.0f, half - 2.0f, 4.0f, area.getHeight() - (float) capHeight + 4.0f }, colour::deep);
 
-    const auto y = (float) capHeight / 2.0f + (1.0f - (float) fraction()) * (area.getHeight() - (float) capHeight);
+    const auto y = half + (1.0f - (float) fraction()) * (area.getHeight() - (float) capHeight);
     const auto cap = juce::Rectangle<float> ((float) capWidth, (float) capHeight).withCentre ({ x, y });
-    g.setColour (isMouseOverOrDragging() ? colour::controlHover.brighter (0.15f) : colour::controlHover);
-    g.fillRoundedRectangle (cap, size::radiusControl);
-    g.setColour (colour::edge.withAlpha (0.5f));
-    for (const float offset : { -8.0f, -5.0f, 5.0f, 8.0f }) g.fillRect (cap.getX() + 4.0f, y + offset - 0.5f, cap.getWidth() - 8.0f, 1.0f);
-    g.setColour (colour::on);
-    g.fillRect (cap.getX(), y - 1.0f, cap.getWidth(), 2.0f);
-    drawFocusRing (g, *this, cap.expanded (3.0f));
+    const bool isLit = isMouseOverOrDragging();
+    drawCached (g, PixelGrid (g), ImageCache::Kind::faderCap, cap.withTrimmedBottom (-2.0f), { isLit, isEnabled() },
+                [&] (juce::Graphics& to, juce::Rectangle<float> r) { drawCap (to, r.withTrimmedBottom (2.0f), isLit, isEnabled()); });
+    drawFocusRing (g, *this, cap.expanded (3.0f), size::radiusItem + 3.0f);
 }
 }

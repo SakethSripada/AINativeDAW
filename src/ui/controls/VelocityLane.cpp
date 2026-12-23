@@ -1,4 +1,5 @@
 #include "VelocityLane.h"
+#include "ui/theme/Surface.h"
 #include "ui/theme/Text.h"
 #include "ui/theme/TrackColours.h"
 
@@ -38,8 +39,9 @@ void VelocityLane::paint (juce::Graphics& g)
 {
     const auto visible = g.getClipBounds();
     g.fillAll (colour::canvas);
-    g.setColour (colour::line);
-    for (int quarter = 1; quarter <= 4; ++quarter) g.fillRect (visible.getX(), juce::roundToInt (yOf (quarter * 127 / 4)), visible.getWidth(), 1);
+    const PixelGrid grid (g);
+    g.setColour (colour::lineGuide);
+    for (const int velocity : { 127, 64 }) g.fillRect (grid.across ((float) visible.getX(), yOf (velocity), (float) visible.getWidth()));
 
     const auto* t = workspace.scene.track (channel);
     if (t == nullptr) return;
@@ -47,13 +49,14 @@ void VelocityLane::paint (juce::Graphics& g)
 
     for (auto& n : notes())
     {
-        const float x = toX (n.start);
+        const float x = std::round (toX (n.start));         // stem and dot have to agree
         if (x < (float) visible.getX() - 8.0f || x > (float) visible.getRight() + 8.0f) continue;
         const bool isSelected = hasSelection && workspace.selection.hasNote ({ channel, n.start, n.pitch });
-        g.setColour (isSelected ? colour::select : n.mute ? colour::mutedClip : n.start == hovered ? TrackColours::of (t->colour).hover : t->colour);
+        const auto c = isSelected ? colour::select : n.mute ? colour::mutedClip : n.start == hovered ? TrackColours::of (t->colour).hover : t->colour;
         const float y = yOf (n.velocity);
+        g.setColour (c);
         g.fillRect (x - 1.0f, y, 2.0f, (float) (getHeight() - bottomGap) - y);
-        g.fillRoundedRectangle (x - 4.0f, y - 2.0f, 8.0f, 4.0f, 1.0f);
+        drawDot (g, { x, y }, 7.0f, c);
     }
 
     if (drag)

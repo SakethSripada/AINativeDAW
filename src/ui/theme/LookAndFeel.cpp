@@ -1,29 +1,64 @@
 #include "LookAndFeel.h"
+#include "ui/theme/FocusShape.h"
 #include "ui/theme/Icons.h"
+#include "ui/theme/Surface.h"
 #include "ui/theme/Text.h"
 
 namespace daw::ui
 {
+namespace
+{
+constexpr float ringGap = 1.5f, ringWidth = 1.5f;
+
+/** Buttons, dropdowns and fields, whose last line is the light or shade under them. */
+FocusShape::Shape focusShapeOf (const juce::Component& c)
+{
+    if (const auto* shaped = dynamic_cast<const FocusShape*> (&c)) return shaped->focusShape();
+    return { c.getLocalBounds().withTrimmedBottom (1), size::radiusControl };
+}
+
+/** A ring just outside of a control, drawn by a component that lies over it, because a control
+    can't draw outside of itself. */
+struct FocusRing final : juce::FocusOutline::OutlineWindowProperties
+{
+    juce::Rectangle<int> getOutlineBounds (juce::Component& c) override
+    {
+        const auto shape = focusShapeOf (c);
+        radius = shape.radius + ringGap + ringWidth;
+        return c.localAreaToGlobal (shape.area.expanded ((int) (ringGap + ringWidth)));
+    }
+
+    void drawOutline (juce::Graphics& g, int width, int height) override
+    {
+        drawSolidRing (g, juce::Rectangle<int> (width, height).toFloat(), radius, colour::on);
+    }
+
+    float radius = 0.0f;
+};
+}
+
 LookAndFeel::LookAndFeel()
 {
+    ImageCache::get().clear();
     setColourScheme ({ colour::panel, colour::canvas, colour::raised, colour::outline, colour::text, colour::control, colour::ink, colour::on, colour::text });
 
-    setColour (juce::TextEditor::backgroundColourId, colour::canvas);
+    setColour (juce::TextEditor::backgroundColourId, colour::well);
     setColour (juce::TextEditor::textColourId, colour::text);
     setColour (juce::TextEditor::highlightColourId, colour::on);
     setColour (juce::TextEditor::highlightedTextColourId, colour::ink);
-    setColour (juce::TextEditor::outlineColourId, colour::outline);
+    setColour (juce::TextEditor::outlineColourId, juce::Colours::transparentBlack);
     setColour (juce::TextEditor::focusedOutlineColourId, colour::on);
     setColour (juce::CaretComponent::caretColourId, colour::text);
-    setColour (juce::PopupMenu::backgroundColourId, colour::raised);
+    // A window that JUCE takes for opaque can't have round corners. drawFloating paints the body.
+    setColour (juce::PopupMenu::backgroundColourId, colour::menu.withAlpha (0.99f));
     setColour (juce::TextButton::buttonColourId, colour::control);
     setColour (juce::TextButton::textColourOffId, colour::text);
-    setColour (juce::ComboBox::backgroundColourId, colour::raised);
-    setColour (juce::ComboBox::outlineColourId, colour::outline);
+    setColour (juce::ComboBox::backgroundColourId, colour::well);
+    setColour (juce::ComboBox::outlineColourId, juce::Colours::transparentBlack);
     setColour (juce::ListBox::backgroundColourId, colour::canvas);
-    setColour (juce::AlertWindow::backgroundColourId, colour::raised);
-    setColour (juce::AlertWindow::outlineColourId, colour::edge);
-    setColour (juce::ResizableWindow::backgroundColourId, colour::edge);
+    setColour (juce::AlertWindow::backgroundColourId, colour::menu);
+    setColour (juce::AlertWindow::outlineColourId, colour::ground);
+    setColour (juce::ResizableWindow::backgroundColourId, colour::ground);
     setDefaultLookAndFeel (this);
 }
 
@@ -41,11 +76,11 @@ juce::Typeface::Ptr LookAndFeel::getTypefaceForFont (const juce::Font& font)
 //==============================================================================
 juce::Font LookAndFeel::getPopupMenuFont()      { return fontFor (TextStyle::body); }
 
-void LookAndFeel::drawPopupMenuBackgroundWithOptions (juce::Graphics& g, int, int, const juce::PopupMenu::Options&)
+void LookAndFeel::drawPopupMenuBackgroundWithOptions (juce::Graphics& g, int width, int height, const juce::PopupMenu::Options& options)
 {
-    g.fillAll (colour::raised);
-    g.setColour (colour::edge);
-    g.drawRect (g.getClipBounds(), 1);
+    // Without transparent windows the corners would be black.
+    const bool canBeRound = options.getParentComponent() != nullptr || juce::Desktop::canUseSemiTransparentWindows();
+    drawFloating (g, juce::Rectangle<int> (width, height).toFloat(), colour::menu, canBeRound ? size::radiusSheet : 0.0f);
 }
 
 void LookAndFeel::getIdealPopupMenuItemSizeWithOptions (const juce::String& text, bool isSeparator, int standardHeight, int& width, int& height, const juce::PopupMenu::Options&)
@@ -58,20 +93,16 @@ void LookAndFeel::drawPopupMenuItemWithOptions (juce::Graphics& g, const juce::R
 {
     if (item.isSeparator)
     {
-        g.setColour (colour::outline);
-        g.fillRect (area.withSizeKeepingCentre (area.getWidth(), 1));
+        const PixelGrid grid (g);
+        g.setColour (colour::separator);
+        g.fillRect (grid.across ((float) area.getX() + 9.0f, (float) area.getCentreY(), (float) area.getWidth() - 18.0f));
         return;
     }
 
     const bool isLit = isHighlighted && item.isEnabled;
 
-    if (isLit)
-    {
-        g.setColour (colour::on);
-        g.fillRect (area);
-    }
-
-    auto content = area.reduced (10, 0);
+    if (isLit) drawRaised (g, area.toFloat(), shade::onFace, size::radiusItem);
+    auto content = area.reduced (9, 0);
     const auto text = ! item.isEnabled ? colour::textOff : isLit ? colour::ink : colour::text;
     const auto iconArea = content.removeFromLeft (14).withSizeKeepingCentre (14, 14).toFloat();
     content.removeFromLeft (8);
@@ -101,7 +132,7 @@ void LookAndFeel::drawPopupMenuItemWithOptions (juce::Graphics& g, const juce::R
 }
 
 //==============================================================================
-void LookAndFeel::drawMenuBarBackground (juce::Graphics& g, int, int, bool, juce::MenuBarComponent&)   { g.fillAll (colour::panel); }
+void LookAndFeel::drawMenuBarBackground (juce::Graphics& g, int, int, bool, juce::MenuBarComponent&)   { g.fillAll (colour::ground); }
 juce::Font LookAndFeel::getMenuBarFont (juce::MenuBarComponent&, int, const juce::String&)            { return fontFor (TextStyle::body); }
 int LookAndFeel::getMenuBarItemWidth (juce::MenuBarComponent&, int, const juce::String& text)         { return juce::roundToInt (textWidth (text, TextStyle::body)) + 16; }
 
@@ -109,8 +140,9 @@ void LookAndFeel::drawMenuBarItem (juce::Graphics& g, int width, int height, int
 {
     if (isOpen || isOver)
     {
-        g.setColour (isOpen ? colour::on : colour::control);
-        g.fillRoundedRectangle (juce::Rectangle<int> (width, height).reduced (0, 3).toFloat(), size::radiusControl);
+        const auto area = juce::Rectangle<int> (width, height).reduced (0, 3).toFloat();
+        if (isOpen) drawRaised (g, area, shade::onFace, size::radiusItem);
+        else        fillRounded (g, area, colour::control, size::radiusItem);
     }
 
     g.setColour (isOpen ? colour::ink : isOver ? colour::text : colour::text2);
@@ -147,7 +179,7 @@ juce::Rectangle<int> LookAndFeel::getTooltipBounds (const juce::String& tip, juc
 void LookAndFeel::drawTooltip (juce::Graphics& g, const juce::String& tip, int width, int height)
 {
     const TooltipText t (tip);
-    g.fillAll (colour::on);
+    fillRounded (g, juce::Rectangle<int> (width, height).toFloat(), colour::on, size::radiusControl);
     auto area = juce::Rectangle<int> (width, height).reduced (8, 3);
     auto line = area.removeFromTop (16);
     g.setColour (colour::ink);
@@ -161,15 +193,13 @@ void LookAndFeel::drawTooltip (juce::Graphics& g, const juce::String& tip, int w
 //==============================================================================
 void LookAndFeel::fillTextEditorBackground (juce::Graphics& g, int width, int height, juce::TextEditor& e)
 {
-    g.setColour (e.findColour (juce::TextEditor::backgroundColourId));
-    g.fillRoundedRectangle (juce::Rectangle<int> (width, height).toFloat(), size::radiusControl);
+    drawSunk (g, juce::Rectangle<int> (width, height).toFloat(), size::radiusControl, e.findColour (juce::TextEditor::backgroundColourId));
 }
 
 void LookAndFeel::drawTextEditorOutline (juce::Graphics& g, int width, int height, juce::TextEditor& e)
 {
-    const bool isActive = e.hasKeyboardFocus (true);
-    g.setColour (e.findColour (isActive ? juce::TextEditor::focusedOutlineColourId : juce::TextEditor::outlineColourId));
-    g.drawRoundedRectangle (juce::Rectangle<int> (width, height).toFloat().reduced (isActive ? 0.75f : 0.5f), size::radiusControl, isActive ? 1.5f : 1.0f);
+    if (e.hasKeyboardFocus (true))
+        drawSolidRing (g, juce::Rectangle<int> (width, height).toFloat(), size::radiusControl, e.findColour (juce::TextEditor::focusedOutlineColourId));
 }
 
 void LookAndFeel::drawScrollbar (juce::Graphics& g, juce::ScrollBar&, int x, int y, int width, int height, bool isVertical, int thumbStart, int thumbSize, bool isOver, bool isDown)
@@ -178,8 +208,19 @@ void LookAndFeel::drawScrollbar (juce::Graphics& g, juce::ScrollBar&, int x, int
     const int thickness = isOver || isDown ? 10 : 6;
     const auto thumb = isVertical ? juce::Rectangle<int> (x + width - thickness - 2, thumbStart, thickness, thumbSize)
                                   : juce::Rectangle<int> (thumbStart, y + height - thickness - 2, thumbSize, thickness);
-    g.setColour (isDown ? colour::outlineHover : colour::thumb);
-    g.fillRoundedRectangle (thumb.toFloat(), (float) thickness / 2.0f);
+    drawPill (g, thumb.toFloat(), isDown ? colour::outlineHover : colour::thumb);
+}
+
+void LookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& b, const juce::Colour&, bool isOver, bool isDown)
+{
+    const auto area = b.getLocalBounds().toFloat();
+    if (isDown) drawSunk (g, area, size::radiusControl, shade::facePress.top);
+    else        drawRaised (g, area, isOver ? shade::faceHover : shade::face, size::radiusControl);
+}
+
+std::unique_ptr<juce::FocusOutline> LookAndFeel::createFocusOutlineForComponent (juce::Component&)
+{
+    return std::make_unique<juce::FocusOutline> (std::make_unique<FocusRing>());
 }
 
 //==============================================================================
