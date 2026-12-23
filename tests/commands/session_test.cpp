@@ -70,6 +70,19 @@ struct Fixture : test::EngineFixture
 };
 }
 
+TEST_CASE_METHOD (Fixture, "a command that fails keeps what could be redone", "[commands]")
+{
+    run ("track.add('Kick')");
+    run ("t1.vol = -6");
+    const auto after = state();
+    REQUIRE (session.undo());
+
+    REQUIRE_FALSE (session.run ("track.add('Snare'); clip.add('Nothing', at=1)", {}));
+    REQUIRE (session.canRedo());
+    REQUIRE (session.redo());
+    CHECK (state() == after);
+}
+
 TEST_CASE_METHOD (Fixture, "one script builds a beat as one undo step", "[commands]")
 {
     const auto empty = state();

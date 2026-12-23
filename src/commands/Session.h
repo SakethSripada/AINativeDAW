@@ -170,6 +170,7 @@ private:
     Status checkConflicts (const std::vector<Change>&, const Author&, int base) const;
     void addStep (const std::string& label, const Author&, const std::vector<Change>&);
     void addToHistory (Step);
+    void forgetDroppedSteps();
     Status previewGesture (const std::function<Status (Transaction&)>&);
     std::vector<Change> revertGesture();
 };

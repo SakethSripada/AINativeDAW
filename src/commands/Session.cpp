@@ -91,13 +91,9 @@ Result<Session::Outcome> Session::transact (const std::string& label, const Auth
 
     if (! status)
     {
-        if (didSomething)
-        {
-            // The first change already discarded what could have been redone.
-            manager.undoCurrentTransactionOnly();
-            redoSteps.clear();
-        }
-
+        // This also brings back the steps that could be redone, which the first change had set aside.
+        if (didSomething) manager.undoCurrentTransactionOnly();
+        forgetDroppedSteps();
         return Error { status.error().message };
     }
 
@@ -111,11 +107,15 @@ void Session::addStep (const std::string& label, const Author& author, const std
     redoSteps.clear();
     undoSteps.push_back (step);
 
-    // The undo manager drops its oldest steps when it is full.
+    forgetDroppedSteps();
+    addToHistory (std::move (step));
+}
+
+/** The undo manager drops its oldest steps when it is full. */
+void Session::forgetDroppedSteps()
+{
     const auto stored = (std::size_t) content->undo().getUndoDescriptions().size();
     if (undoSteps.size() > stored) undoSteps.erase (undoSteps.begin(), undoSteps.end() - (std::ptrdiff_t) stored);
-
-    addToHistory (std::move (step));
 }
 
 //==============================================================================
