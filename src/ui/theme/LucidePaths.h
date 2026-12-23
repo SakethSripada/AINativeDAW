@@ -29,6 +29,7 @@ inline constexpr const char* copy = "M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-1
 inline constexpr const char* maximize = "M15 3h6v6 M21 3l-7 7 M3 21l7-7 M9 21H3v-6";
 inline constexpr const char* minimize = "M14 10l7-7 M20 10h-6V4 M3 21l7-7 M4 14h6v6";
 inline constexpr const char* chevronLeft = "m15 18-6-6 6-6";
+inline constexpr const char* panelLeft = "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z M9 3v18";
 inline constexpr const char* panelRight = "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z M15 3v18";
 inline constexpr const char* panelBottom = "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z M3 15h18";
 inline constexpr const char* settings = "M14 17H5 M19 7h-9 M14 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z M4 7a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z";
@@ -38,5 +39,7 @@ inline constexpr const char* bin = "M10 11v6 M14 11v6 M19 6v14a2 2 0 0 1-2 2H7a2
 inline constexpr const char* zoomIn = "M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0z M21 21L16.65 16.65 M11 8L11 14 M8 11L14 11";
 inline constexpr const char* zoomOut = "M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0z M21 21L16.65 16.65 M8 11L14 11";
 inline constexpr const char* link = "M11 6l1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13 M13 18l-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11 M9 15l6-6";
+inline constexpr const char* package = "M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z M12 22V12 M3.29 7L12 12L20.71 7 M7.5 4.27l9 5.15";
+inline constexpr const char* cable = "M17 19a1 1 0 0 1-1-1v-2a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2a1 1 0 0 1-1 1z M17 21v-2 M19 14V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V10 M21 21v-2 M3 5V3 M4 10a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2a2 2 0 0 1-2 2z M7 5V3";
 inline constexpr const char* check = "M20 6 9 17l-5-5";
 }

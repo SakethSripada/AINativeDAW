@@ -1,5 +1,4 @@
 #include "SoundSearch.h"
-#include <map>
 #include <numeric>
 #include <unordered_set>
 
@@ -105,6 +104,35 @@ std::vector<Value> mostCommon (const std::map<Value, int>& counts, std::size_t m
     for (std::size_t i = 0; i < std::min (most, sorted.size()); ++i) values.push_back (sorted[i].first);
     return values;
 }
+}
+
+void organise (SoundIndex& index)
+{
+    index.byType.clear();
+    index.tree.clear();
+    for (auto& folder : index.folders) index.tree.push_back ({ folder.getFileName(), {}, {}, 0 });
+
+    for (std::size_t i = 0; i < index.sounds.size(); ++i)
+    {
+        const auto& sound = index.sounds[i];
+        index.byType[sound.facts.isLoop ? "loop" : sound.facts.type].push_back (i);
+
+        const auto& root = index.folders[(std::size_t) sound.folder];
+        const auto parent = sound.file().getParentDirectory();
+        auto* place = &index.tree[(std::size_t) sound.folder];
+        ++place->count;
+
+        if (parent != root)
+            for (auto& name : juce::StringArray::fromTokens (parent.getRelativePathFrom (root), "/\\", {}))
+            {
+                // Its neighbours come one after another, so it is nearly always the last.
+                auto next = std::find_if (place->directories.rbegin(), place->directories.rend(), [&] (auto& d) { return d.name == name; });
+                place = next != place->directories.rend() ? &*next : &place->directories.emplace_back (Directory { name, {}, {}, 0 });
+                ++place->count;
+            }
+
+        place->sounds.push_back (i);
+    }
 }
 
 SoundsFound search (const SoundIndex& index, const SoundQuery& q)

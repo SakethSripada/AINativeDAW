@@ -88,13 +88,16 @@ SoundIndexPtr scan (std::vector<juce::File> folders, const juce::File& cacheFile
     constexpr const char* patterns = "*.wav;*.wave;*.aif;*.aiff;*.flac;*.ogg;*.mp3";
     const auto isStopped = [&] { return control.shouldStop && control.shouldStop(); };
 
-    SoundIndex index { std::move (folders), {}, false };
+    SoundIndex index;
+    index.folders = std::move (folders);
+    index.isComplete = false;
     auto known = readCache (cacheFile);
     std::vector<std::size_t> unknown;
     auto lastReport = juce::Time::getMillisecondCounter();
 
     const auto report = [&]
     {
+        organise (index);
         if (control.onProgress) control.onProgress (std::make_shared<const SoundIndex> (index));
         lastReport = juce::Time::getMillisecondCounter();
     };
@@ -154,6 +157,7 @@ SoundIndexPtr scan (std::vector<juce::File> folders, const juce::File& cacheFile
     }
 
     if (! unknown.empty() || headers.size() != known.size()) writeCache (cacheFile, headers);
+    organise (index);
     index.isComplete = true;
     return std::make_shared<const SoundIndex> (std::move (index));
 }

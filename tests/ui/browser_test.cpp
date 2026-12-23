@@ -1,0 +1,365 @@
+#include "EngineFixture.h"
+#include "UiFixture.h"
+#include "commands/Query.h"
+#include "devices/DevicePlugin.h"
+#include "ui/browser/Placing.h"
+#include "ui/support/Actions.h"
+
+using namespace daw;
+using namespace daw::ui;
+
+namespace
+{
+/** The window with a browser that has a folder of sounds. */
+struct BrowserFixture : test::UiFixture
+{
+    juce::File root = juce::File::createTempFile ("browser"), folder = root.getChildFile ("Pack");
+    BrowserView::State state;
+    juce::String said;
+    library::SoundLibrary sounds { root.getChildFile ("cache") };
+    SoundPlayer player { engine->getDeviceManager().deviceManager };
+
+    explicit BrowserFixture (const std::string& script = "track.add('Kick')\ntrack.add('Bass')\n") : UiFixture (script)
+    {
+        INFO (problem);
+        REQUIRE (problem.empty());
+        for (auto* name : { "Kicks/kick_dusty_01.wav", "Kicks/kick_dusty_02.wav", "Snares/snare_tight.wav", "Loops/keys_loop_120_Fm.wav" }) addSound (name);
+        sounds.setFolders ({ { folder } });
+        sounds.waitUntilRead();
+        makeView();
+    }
+
+    ~BrowserFixture()
+    {
+        view.reset();
+        root.deleteRecursively();
+    }
+
+    void makeView()
+    {
+        view.reset();
+        MainView::Host host;
+        host.browser.emplace (BrowserView::Host { sounds, player, state, {}, {} });
+        view = std::make_unique<MainView> (session, transport, std::move (host));
+        view->setVisible (true);        // only what is visible can be dropped on
+        view->state().onProblem = [this] (juce::String text) { said = text; };
+    }
+
+    juce::File addSound (const juce::String& name)
+    {
+        const auto file = folder.getChildFile (name);
+        REQUIRE (file.getParentDirectory().createDirectory());
+        test::writeConstant (file, 0.5f, 88200);        // two seconds
+        return file;
+    }
+
+    BrowserView& browser()      { return *view->browser(); }
+
+    int rowOf (const juce::String& text)
+    {
+        const auto& rows = browser().contents().rows();
+        const auto found = std::find_if (rows.begin(), rows.end(), [&] (auto& r) { return r.text == text; });
+        INFO (text);
+        REQUIRE (found != rows.end());
+        return (int) (found - rows.begin());
+    }
+
+    bool lists (const juce::String& text)
+    {
+        const auto& rows = browser().contents().rows();
+        return std::any_of (rows.begin(), rows.end(), [&] (auto& r) { return r.text == text; });
+    }
+
+    void open (const juce::String& branch)      { browser().contents().toggle (browser().contents().rows()[(std::size_t) rowOf (branch)]); browser().rows().updateContent(); }
+
+    BrowserItem item (const juce::String& search)
+    {
+        browser().searchFor (search);
+        const auto found = browser().contents().itemAt (0);
+        REQUIRE (found);
+        return *found;
+    }
+
+    /** Lets go of items over a point of a view. */
+    void dropOn (juce::Component& c, juce::Point<int> p, BrowserItems items)
+    {
+        const juce::var dragged (new DraggedItems (std::move (items)));
+        juce::DragAndDropTarget::SourceDetails details (dragged, &browser(), view->getLocalPoint (&c, p));
+        REQUIRE (view->isInterestedInDragSource (details));
+        view->itemDragMove (details);
+        view->itemDropped (details);
+        INFO (said);
+        CHECK (said.isEmpty());
+    }
+
+    std::vector<std::string> instruments (int track)
+    {
+        std::vector<std::string> found;
+        for (auto* plugin : session.project().devicesOn (trackRef (track)))
+            if (auto* device = dynamic_cast<devices::DevicePlugin*> (plugin); device != nullptr && plugin->isSynth()) found.emplace_back (device->type()->id);
+        return found;
+    }
+
+    int clipsOn (int track)
+    {
+        const auto& clips = view->state().scene.clipList();
+        return (int) std::count_if (clips.begin(), clips.end(), [&] (auto& c) { return c.owner == track; });
+    }
+
+    template <typename View> View& find()
+    {
+        View* found = nullptr;
+        const std::function<void (juce::Component&)> look = [&] (juce::Component& c)
+        {
+            if (auto* v = dynamic_cast<View*> (&c)) found = v;
+            for (auto* child : c.getChildren()) if (found == nullptr) look (*child);
+        };
+        look (*view);
+        REQUIRE (found != nullptr);
+        return *found;
+    }
+
+    std::string get (const std::string& text)
+    {
+        const auto done = commands::read (session, text, {});
+        return done ? done->substr (done->find ('=') + 1) : "error: " + done.error().message;
+    }
+};
+}
+
+TEST_CASE ("the browser lists sounds by type and by folder", "[ui][browser]")
+{
+    BrowserFixture f;
+    CHECK (f.lists ("Kicks"));
+    CHECK (f.lists ("Loops"));
+    CHECK (f.lists ("Pack"));
+    CHECK_FALSE (f.lists ("kick_dusty_01"));
+
+    f.open ("Kicks");
+    CHECK (f.lists ("kick_dusty_01"));
+    CHECK_FALSE (f.lists ("snare_tight"));
+    f.open ("Kicks");
+    CHECK_FALSE (f.lists ("kick_dusty_01"));
+
+    f.open ("Instruments");
+    CHECK (f.lists ("Sampler"));
+    f.open ("Effects");
+    CHECK (f.lists ("Reverb"));
+
+    SECTION ("branches stay open when another project is shown")
+    {
+        f.makeView();
+        CHECK (f.lists ("Sampler"));
+    }
+}
+
+TEST_CASE ("searching finds sounds, devices and presets, and Escape goes back", "[ui][browser]")
+{
+    BrowserFixture f;
+    f.browser().searchFor ("kick");
+    CHECK (f.lists ("kick_dusty_01"));
+    CHECK_FALSE (f.lists ("snare_tight"));
+
+    const auto& rows = f.browser().contents().rows();
+    CHECK (std::any_of (rows.begin(), rows.end(), [] (auto& r) { return r.preset != nullptr; }));
+
+    f.browser().searchFor ("dusty kik");
+    CHECK (f.browser().contents().searchedInstead() == "dusty kick");
+    CHECK (f.lists ("kick_dusty_02"));
+
+    f.browser().searchFor ("zzzzqqqq");
+    CHECK (f.browser().contents().rows().empty());
+
+    CHECK (f.browser().stepBack());
+    CHECK (f.lists ("Sounds"));
+    CHECK_FALSE (f.browser().stepBack());
+}
+
+TEST_CASE ("chips narrow a search to sounds of one type, tempo or key", "[ui][browser]")
+{
+    BrowserFixture f;
+    auto& tree = f.browser().contents();
+    REQUIRE (! tree.suggestions().types.empty());
+    CHECK (tree.suggestions().types.front() == "kick");
+
+    tree.query.type = "kick";
+    tree.rebuild();
+    CHECK (tree.rows().size() == 2);
+    CHECK (std::find (tree.suggestions().types.begin(), tree.suggestions().types.end(), "kick") == tree.suggestions().types.end());
+
+    tree.query = {};
+    tree.query.key = MusicalKey::parse ("Fm");
+    tree.rebuild();
+    REQUIRE (tree.rows().size() == 1);
+    CHECK (tree.rows().front().text == "keys_loop_120_Fm");
+}
+
+TEST_CASE ("a sound dropped on a step row replaces what the row plays in one step", "[ui][browser]")
+{
+    BrowserFixture f ("k = track.add('Kick')\ndevice.add(k, 'drum')\ndevice.add(k, 'eq')\nclip.add(k, at=1, len=1bar)\n");
+    const auto sound = f.item ("kick_dusty_01");
+    auto& steps = f.find<StepsCanvas>();
+    REQUIRE (f.instruments (1) == std::vector<std::string> { "drum" });
+
+    f.dropOn (steps, { 40, StepLayout::rowHeight / 2 }, { sound });
+    CHECK (f.instruments (1) == std::vector<std::string> { "sampler" });
+    CHECK (f.session.project().devicesOn (trackRef (1)).size() >= 2);        // the equaliser stayed
+
+    auto* sampler = f.session.project().devicesOn (trackRef (1)).front();
+    const auto device = "d" + std::to_string (Project::numberOf (sampler->state));
+    CHECK (f.get (device + ".sample").find ("kick_dusty_01.wav") != std::string::npos);
+
+    // Another one goes into the same sampler.
+    f.dropOn (steps, { 40, StepLayout::rowHeight / 2 }, { f.item ("snare_tight") });
+    CHECK (f.session.project().devicesOn (trackRef (1)).front() == sampler);
+    CHECK (f.get (device + ".sample").find ("snare_tight.wav") != std::string::npos);
+
+    REQUIRE (f.session.undo());
+    REQUIRE (f.session.undo());
+    CHECK (f.instruments (1) == std::vector<std::string> { "drum" });
+}
+
+TEST_CASE ("sounds dropped below the step rows become rows", "[ui][browser]")
+{
+    BrowserFixture f ("k = track.add('Kick')\ng = track.group('Beat', [k])\nclip.add(g, at=1, len=1bar)\n");
+    auto& steps = f.find<StepsCanvas>();
+    const auto before = f.session.project().tracks().size();
+    f.dropOn (steps, { 40, StepLayout::rowHeight + 4 }, { f.item ("snare_tight"), f.item ("kick_dusty_02") });
+    CHECK (f.session.project().tracks().size() == before + 2);
+    REQUIRE (f.session.undo());
+    CHECK (f.session.project().tracks().size() == before);
+}
+
+TEST_CASE ("a loop dropped on the timeline becomes a clip in the song's tempo", "[ui][browser]")
+{
+    BrowserFixture f;
+    REQUIRE (f.session.run ("song.tempo = 60", {}));
+    auto& lanes = f.find<ArrangementCanvas>();
+    const auto loop = f.item ("keys_loop");
+
+    SECTION ("on a track")
+    {
+        f.dropOn (lanes, { 4, 20 }, { loop });
+        REQUIRE (f.view->browser() != nullptr);
+        CHECK (f.clipsOn (1) == 1);
+        CHECK (f.get ("c1.follow") == "on");
+        CHECK (f.get ("c1.len") == "4");            // two seconds at 120
+    }
+
+    SECTION ("in the empty space")
+    {
+        const auto before = f.session.project().tracks().size();
+        f.dropOn (lanes, { 4, lanes.getHeight() - 10 }, { loop });
+        CHECK (f.session.project().tracks().size() == before + 1);
+        CHECK (f.clipsOn (3) == 1);
+        REQUIRE (f.session.undo());
+        CHECK (f.session.project().tracks().size() == before);
+    }
+
+    SECTION ("only the part that was chosen")
+    {
+        auto half = loop;
+        half.seconds = 2;
+        half.part = { 1.0, 2.0 };
+        f.dropOn (lanes, { 4, 20 }, { half });
+        CHECK (f.get ("c1.offset") == "1s");
+        CHECK (f.get ("c1.len") == "2");
+    }
+}
+
+TEST_CASE ("devices and presets go where they can be used", "[ui][browser]")
+{
+    BrowserFixture f ("k = track.add('Kick')\ndevice.add(k, 'drum')\ntrack.group('Beat', [k])\n");
+    auto& headers = f.find<TrackList>();
+    const auto groupRow = juce::Point<int> (20, 10), kickRow = juce::Point<int> (20, ArrangementState::trackHeight + 60);
+
+    BrowserItem reverb { BrowserItem::Kind::device, "Reverb" };
+    reverb.device = "reverb";
+    BrowserItem synth { BrowserItem::Kind::device, "Wavetable" };
+    synth.device = "wavetable";
+    synth.isInstrument = true;
+
+    CHECK (headers.dropAt (groupRow, { reverb }));
+
+    const auto inGroup = headers.dropAt (groupRow, { synth });       // a group has no instrument, but its tracks do
+    REQUIRE (inGroup);
+    const auto before = f.session.project().tracks().size();
+    REQUIRE (f.session.run (inGroup->script.toStdString(), {}));
+    CHECK (f.session.project().tracks().size() == before + 1);
+    REQUIRE (f.session.undo());
+
+    const auto drop = headers.dropAt (kickRow, { synth });
+    REQUIRE (drop);
+    REQUIRE (f.session.run (drop->script.toStdString(), {}));
+    CHECK (f.instruments (1) == std::vector<std::string> { "wavetable" });
+}
+
+TEST_CASE ("files from outside can be dropped, and folders join the browser", "[ui][browser]")
+{
+    BrowserFixture f;
+    auto& lanes = f.find<ArrangementCanvas>();
+    const auto file = f.folder.getChildFile ("Snares/snare_tight.wav").getFullPathName();
+    const auto at = f.view->getLocalPoint (&lanes, juce::Point<int> (4, 20));
+
+    CHECK_FALSE (f.view->isInterestedInFileDrag ({ "/somewhere/letter.txt" }));
+    REQUIRE (f.view->isInterestedInFileDrag ({ file }));
+    f.view->fileDragMove ({ file }, at.x, at.y);
+    f.view->filesDropped ({ file }, at.x, at.y);
+    CHECK (f.clipsOn (1) == 1);
+
+    const auto other = f.root.getChildFile ("More");
+    REQUIRE (other.createDirectory());
+    REQUIRE (f.view->isInterestedInFileDrag ({ other.getFullPathName() }));
+    f.view->filesDropped ({ other.getFullPathName() }, 40, 400);
+    REQUIRE (f.sounds.folders().size() == 2);
+    CHECK_FALSE (f.sounds.folders().back().mayAgentsUse);        // not until the user says so
+}
+
+TEST_CASE ("previews follow the song's tempo and key", "[ui][browser]")
+{
+    BrowserFixture f;
+    REQUIRE (f.session.run ("song.tempo = 60\nsong.key = Am", {}));
+    BrowserItem loop;
+    loop.facts.tempo = 120;
+    loop.facts.key = MusicalKey::parse ("Fm");
+    const auto& w = f.view->state();
+
+    const auto synced = requestFor (w, loop, true, 0);
+    CHECK (synced.stretch == 2.0);
+    CHECK (synced.pitch == 4);                                  // up to A, not down eight
+
+    const auto plain = requestFor (w, loop, false, 0);
+    CHECK (plain.stretch == 1.0);
+    CHECK (plain.pitch == 0);
+
+    // A major key fits its relative minor as it is.
+    loop.facts.key = MusicalKey::parse ("C");
+    CHECK (requestFor (w, loop, true, 0).pitch == 0);
+}
+
+TEST_CASE ("the browser makes room in a narrow window until it is asked for", "[ui][browser]")
+{
+    BrowserFixture f;
+    CHECK (f.browser().isVisible());
+    f.view->setSize (1100, 700);
+    CHECK_FALSE (f.browser().isVisible());
+
+    f.view->perform (Action::toggleBrowser);
+    CHECK (f.browser().isVisible());
+    f.view->setSize (1600, 1000);
+    CHECK (f.browser().isVisible());
+    f.view->perform (Action::toggleBrowser);
+    CHECK_FALSE (f.browser().isVisible());
+    CHECK_FALSE (f.state.isOpen);
+}
+
+TEST_CASE ("the browser says that files of the project are missing", "[ui][browser]")
+{
+    BrowserFixture f;
+    auto& tree = f.browser().contents();
+    tree.setProjectFiles ({ f.root.getChildFile ("gone.wav"), f.root.getChildFile ("also gone.wav") }, 2);
+    tree.rebuild();
+    REQUIRE (tree.rows().front().type == BrowserRow::Type::missing);
+    CHECK (tree.rows().front().text == "2 files missing");
+    CHECK_FALSE (tree.itemAt (0));
+}

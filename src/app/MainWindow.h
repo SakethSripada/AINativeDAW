@@ -12,7 +12,7 @@
 namespace daw::app
 {
 /** The main window. It shows one project and replaces it when another is opened. */
-class MainWindow final : public juce::DocumentWindow, private commands::Session::Listener
+class MainWindow final : public juce::DocumentWindow, private commands::Session::Listener, private library::SoundLibrary::Listener
 {
 public:
     MainWindow (te::Engine&, juce::PropertiesFile&);
@@ -40,6 +40,9 @@ private:
     std::unique_ptr<ToolWindow> audioSettings, exportWindow;
     ExportOptions exportOptions;                        // as last used
     FileDialog fileDialog;
+    library::SoundLibrary sounds;
+    SoundPlayer player;
+    ui::BrowserView::State browser;
     juce::ScopedMessageBox question;
 
     ui::MainView* view() const                          { return static_cast<ui::MainView*> (getContentComponent()); }
@@ -58,6 +61,12 @@ private:
     void afterSavingChanges (std::function<void()>);
     void collectFiles();
     void useCopies (const Result<std::vector<Replacement>>&);
+    void locateFiles();
+    void useLocated (const std::vector<Replacement>&);
+    void chooseSoundFolder (std::function<void (juce::File)> chosen);
+    void loadBrowser();
+    void saveBrowser();
+    void soundsChanged() override;
     void updateTitle();
     void projectChanged (const commands::Step&) override    { updateTitle(); }
 };

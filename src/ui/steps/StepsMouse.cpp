@@ -1,5 +1,6 @@
 #include "StepsCanvas.h"
 #include "commands/TrackCommands.h"
+#include "ui/browser/Placing.h"
 #include "ui/support/TimeText.h"
 
 /** Pointer handling of the step rows. StepsCanvas.cpp draws them. */
@@ -240,5 +241,22 @@ Hint StepsCanvas::hintAt (juce::Point<int> p, juce::ModifierKeys mods)
     }
 
     return { t->name, {} };
+}
+
+std::optional<Drop> StepsCanvas::dropAt (juce::Point<int> p, const BrowserItems& items)
+{
+    const int row = p.y / StepLayout::rowHeight;
+
+    if (row < (int) rows.size())
+    {
+        const auto* t = workspace.scene.track (rows[(std::size_t) row].track);
+        const auto script = t != nullptr ? placing::onTrack (workspace, t->number, items) : std::nullopt;
+        if (! script) return {};
+        return Drop { boundsOf (row), describeUse (items.front(), t->name, t->isGroup), *script };
+    }
+
+    if (! canAdd()) return {};
+    const auto script = placing::onNewTracks (workspace, items, pattern()->owner);
+    return script ? std::optional (Drop { boundsOf ((int) rows.size()), "Add " + items.front().name + " as a new row", *script }) : std::nullopt;
 }
 }

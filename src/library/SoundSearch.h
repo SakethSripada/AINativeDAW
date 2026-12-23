@@ -1,6 +1,7 @@
 #pragma once
 
 #include "library/SoundName.h"
+#include <map>
 #include <memory>
 
 /** Finding sounds among all that were indexed. */
@@ -20,13 +21,27 @@ struct Sound
     juce::File file() const                 { return juce::File (path); }
 };
 
+/** A folder with sounds somewhere in it. */
+struct Directory
+{
+    juce::String name;
+    std::vector<Directory> directories;
+    std::vector<std::size_t> sounds;        // directly in it, as places in the index
+    std::size_t count = 0;                  // with all that are deeper
+};
+
 /** Everything that is known at one moment. It never changes; a newer one replaces it. */
 struct SoundIndex
 {
     std::vector<juce::File> folders;
     std::vector<Sound> sounds;              // by folder and path, as people would sort them
+    std::vector<Directory> tree;            // one for each folder
+    std::map<std::string, std::vector<std::size_t>> byType;     // all loops are under "loop", and what has no type under ""
     bool isComplete = true;                 // false while folders are still being read
 };
+
+/** Fills in the tree and the types from the sounds, once those are in order. */
+void organise (SoundIndex&);
 
 using SoundIndexPtr = std::shared_ptr<const SoundIndex>;
 

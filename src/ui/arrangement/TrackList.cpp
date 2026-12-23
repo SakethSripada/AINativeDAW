@@ -126,10 +126,10 @@ void TrackList::paint (juce::Graphics& g)
         if (const auto* track = workspace.scene.track (row.track)) paintTrack (g, *track, Places (row, *track, state.scrollY, getWidth()));
     }
 
-    if (dropAt >= 0)
+    if (insertionY >= 0)
     {
         g.setColour (colour::select);
-        g.fillRect (0, dropAt - state.scrollY - 1, getWidth(), 2);
+        g.fillRect (0, insertionY - state.scrollY - 1, getWidth(), 2);
     }
 }
 

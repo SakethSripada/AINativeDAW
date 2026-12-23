@@ -36,6 +36,12 @@ void FileDialog::open (const juce::String& title, const juce::File& start, const
     launch (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, std::move (chosen));
 }
 
+void FileDialog::chooseFolder (const juce::String& title, const juce::File& start, std::function<void (juce::File)> chosen)
+{
+    chooser = std::make_unique<juce::FileChooser> (title, start);
+    launch (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, std::move (chosen));
+}
+
 void FileDialog::save (const juce::String& title, const juce::File& suggestion, const juce::String& pattern, std::function<void (juce::File)> chosen)
 {
     chooser = std::make_unique<juce::FileChooser> (title, suggestion, pattern);

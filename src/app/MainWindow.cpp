@@ -16,8 +16,12 @@ juce::File recoveryFolder (const juce::PropertiesFile& settings)     { return se
 }
 
 MainWindow::MainWindow (te::Engine& e, juce::PropertiesFile& s)
-    : DocumentWindow ("AINativeDAW", ui::colour::edge, DocumentWindow::allButtons), engine (e), settings (s), recovery (recoveryFolder (s), files)
+    : DocumentWindow ("AINativeDAW", ui::colour::edge, DocumentWindow::allButtons), engine (e), settings (s), recovery (recoveryFolder (s), files),
+      sounds (s.getFile().getSiblingFile ("Sounds.index")), player (e.getDeviceManager().deviceManager)
 {
+    loadBrowser();
+    sounds.addListener (this);
+    agents.setSounds (&sounds);
     setUsingNativeTitleBar (true);
     setResizable (true, false);
     show (std::make_unique<Document> (engine));
@@ -40,6 +44,8 @@ MainWindow::MainWindow (te::Engine& e, juce::PropertiesFile& s)
 MainWindow::~MainWindow()
 {
     settings.setValue (placeSetting, getWindowStateAsString());
+    saveBrowser();
+    sounds.removeListener (this);
     if (document != nullptr) document->session().removeListener (this);
     clearContentComponent();
     agents.close();
@@ -74,17 +80,22 @@ void MainWindow::show (std::unique_ptr<Document> next, std::optional<Recovery::C
     host.audioStatus = [this] { return audioDeviceStatus (engine); };
     host.proposals = agents.proposals();
     host.exportProgress = [this] { return exporter.progress(); };
+    host.browser.emplace (ui::BrowserView::Host { sounds, player, browser,
+                                                  [this] (std::function<void (juce::File)> chosen) { chooseSoundFolder (std::move (chosen)); },
+                                                  [this] { locateFiles(); } });
     setContentOwned (new ui::MainView (document->session(), document->transport(), std::move (host)), false);
     if (hasKeyboardFocus (false)) view()->takeFocus();
     updateTitle();
     offerRecovery();
 }
 
-/** Agents may use the samples that are kept with the project. */
+/** Agents may use the samples that are kept with the project, and the folders that the user
+    said so about in the browser. */
 void MainWindow::allowSampleFolders()
 {
     std::vector<juce::File> folders;
     if (document->file() != juce::File()) folders.push_back (document->file().getParentDirectory());
+    for (auto& f : sounds.folders()) if (f.mayAgentsUse) folders.push_back (f.file);
     agents.setSampleFolders (std::move (folders));
 }
 
@@ -108,6 +119,8 @@ void MainWindow::perform (ui::Action a)
             // The project needs a folder before anything can be copied there.
             if (document->file() == juce::File()) return save (true, [this] { collectFiles(); });
             return collectFiles();
+
+        case ui::Action::locateFiles:   return locateFiles();
 
         case ui::Action::exportAudio:   return showExport();
         case ui::Action::audioSettings: return showAudioSettings();
@@ -252,37 +265,6 @@ void MainWindow::recover (const Recovery::Copy& offered)
     show (std::make_unique<Document> (std::move (*project), Document::Origin { copy->original, copy->name, true }, nextRevision()), *copy);
     view()->say ("Recovered " + copy->name + ". Save it to keep it", false);
     reportMissingFiles();
-}
-
-void MainWindow::collectFiles()
-{
-    const auto folder = document->file().getParentDirectory();
-    const auto files = filesOutside (document->session().project(), folder);
-    if (files.empty()) return view()->say ("All audio is in the project's folder already", false);
-    view()->say ("Copying " + juce::String (files.size()) + (files.size() == 1 ? " file" : " files"), false);
-
-    juce::Thread::launch ([window = SafePointer (this), files, folder, project = document.get()]
-    {
-        auto copies = copyFiles (files, folder.getChildFile ("Samples"));
-
-        // Another project may have been opened meanwhile, which these copies aren't for.
-        juce::MessageManager::callAsync ([window, project, copies = std::move (copies)]
-        {
-            if (window != nullptr && window->document.get() == project) window->useCopies (copies);
-        });
-    });
-}
-
-void MainWindow::useCopies (const Result<std::vector<Replacement>>& copies)
-{
-    if (! copies) return view()->say (ui::toJuce (copies.error().message), true);
-    commands::Session::ScriptOptions options;
-    options.label = "Copy audio into project folder";
-
-    if (const auto script = commands::scriptToReplace (document->session().project(), *copies); ! script.empty())
-        if (const auto done = document->session().run (script, options); ! done) return view()->say (ui::toJuce (done.error().message), true);
-
-    write (document->file(), [this] { view()->say ("The project's audio is in its Samples folder", false); });
 }
 
 void MainWindow::afterSavingChanges (std::function<void()> next)

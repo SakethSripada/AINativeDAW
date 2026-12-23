@@ -164,7 +164,7 @@ void SoundPlayer::start (Exchange::Ref sound, double now)
     if (sound->beatLength > 0)
     {
         // Reading may have taken longer than the beat that was meant, so it waits for the first one to come.
-        wait = std::fmod (sound->beatAt - now, sound->beatLength);
+        wait = std::fmod (sound->beatAt - outputDelay - now, sound->beatLength);
         if (wait < 0) wait += sound->beatLength;
     }
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/browser/BrowserItem.h"
 #include "ui/controls/ValueControl.h"
 #include "ui/steps/StepLayout.h"
 #include "ui/support/NoteDrag.h"
@@ -9,7 +10,7 @@ namespace daw::ui
 {
 /** The rows of the step sequencer: one for each track that the pattern plays, with its name
     and levels on the left. */
-class StepsCanvas final : public juce::Component, public HintSource, public FrameClock::Client
+class StepsCanvas final : public juce::Component, public HintSource, public DropReceiver, public FrameClock::Client
 {
 public:
     static constexpr int headerWidth = 212;
@@ -32,6 +33,7 @@ public:
     void mouseExit (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
+    std::optional<Drop> dropAt (juce::Point<int>, const BrowserItems&) override;
 
 private:
     enum class Part { none, mute, name, pan, level, cell, add };

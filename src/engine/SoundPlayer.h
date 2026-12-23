@@ -21,7 +21,7 @@ public:
         double stretch = 1;                             // how many times longer it becomes
         double pitch = 0;                               // semitones
 
-        // To start on a beat: the time of one, by the computer's clock, and the time between two.
+        // To start on a beat: the time one is heard, by the computer's clock, and the time between two.
         double beatAt = 0, beatLength = 0;              // milliseconds; no length means at once
     };
 
@@ -66,7 +66,7 @@ private:
     static constexpr int fadeLength = 256;              // samples, long enough not to click
 
     juce::AudioDeviceManager& device;
-    std::atomic<double> sampleRate { 48000 }, shownPosition { notPlaying };
+    std::atomic<double> sampleRate { 48000 }, outputDelay { 0 }, shownPosition { notPlaying };
     std::atomic<float> gain { 1.0f };
     bool isLoading = false;
 
@@ -87,7 +87,12 @@ private:
         render (outputs, numOutputs, numSamples, juce::Time::getMillisecondCounterHiRes());
     }
 
-    void audioDeviceAboutToStart (juce::AudioIODevice* d) override      { sampleRate = d->getCurrentSampleRate(); }
+    void audioDeviceAboutToStart (juce::AudioIODevice* d) override
+    {
+        sampleRate = d->getCurrentSampleRate();
+        outputDelay = d->getOutputLatencyInSamples() * 1000.0 / d->getCurrentSampleRate();
+    }
+
     void audioDeviceStopped() override                                  { shownPosition = notPlaying; }
 };
 }

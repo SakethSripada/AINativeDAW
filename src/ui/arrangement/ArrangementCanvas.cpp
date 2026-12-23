@@ -202,7 +202,7 @@ void ArrangementCanvas::paintEmptyState (juce::Graphics& g) const
     }
 
     g.setColour (colour::text2);
-    drawText (g, rows.empty() ? "Add a track to begin" : "Double-click a lane to add a clip", TextStyle::body,
+    drawText (g, rows.empty() ? "Drag sounds here, or add a track" : "Drag sounds here, or double-click a lane to add a clip", TextStyle::body,
               juce::Rectangle<int> (juce::jmax (12, (int) ghost.getRight() + 12), y, 300, 44));
 }
 

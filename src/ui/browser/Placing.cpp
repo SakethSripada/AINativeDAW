@@ -1,0 +1,165 @@
+#include "Placing.h"
+#include "base/Text.h"
+#include "devices/DevicePlugin.h"
+#include "notation/Time.h"
+
+namespace daw::ui::placing
+{
+namespace
+{
+juce::String quoted (const juce::String& text)      { return toJuce (quoteText (text.toStdString())); }
+
+/** Settings that make a sampler play the item. The rows of the step sequencer play a track's
+    root, so that is the note at which the sample sounds as it is. */
+juce::String samplerSettings (const juce::String& device, const BrowserItem& item, int root)
+{
+    juce::String script;
+    script << device << ".sample = " << quoted (item.file.getFullPathName()) << "\n" << device << ".root = " << root << "\n";
+
+    const bool isPart = ! item.part.isEmpty() && item.seconds > 0;
+    script << device << ".start = " << (isPart ? item.part.getStart() / item.seconds * 100 : 0.0) << "\n"
+           << device << ".end = " << (isPart ? item.part.getEnd() / item.seconds * 100 : 100.0) << "\n";
+    return script;
+}
+
+/** Adds what the item is to a track, under a variable name that isn't used yet in the script. */
+juce::String addTo (const juce::String& track, const BrowserItem& item, int root, const juce::String& variable)
+{
+    const auto type = item.kind == BrowserItem::Kind::sound ? juce::String ("sampler") : toJuce (item.device);
+    juce::String script;
+    script << variable << " = device.add(" << track << ", " << quoted (type);
+    if (item.kind == BrowserItem::Kind::preset) script << ", preset=" << quoted (item.name);
+    script << ")\n";
+    if (item.kind == BrowserItem::Kind::sound) script << samplerSettings (variable, item, root);
+    return script;
+}
+
+bool makesSound (const BrowserItem& item)           { return item.kind == BrowserItem::Kind::sound || item.isInstrument; }
+
+double fileSecondsPerBeat (const Workspace& w, const BrowserItem& item)
+{
+    return 60.0 / (item.facts.tempo ? *item.facts.tempo : w.scene.tempo());
+}
+
+/** One clip under a variable name. */
+juce::String addClip (const Workspace& w, const juce::String& track, const juce::String& at, const BrowserItem& item, const juce::String& variable)
+{
+    juce::String script;
+    script << variable << " = audio.add(" << track << ", " << quoted (item.file.getFullPathName()) << ", at=" << at;
+    if (! item.part.isEmpty()) script << ", len=" << toJuce (notation::printTicks (clipLength (w, item)));
+    if (item.facts.tempo) script << ", tempo=" << *item.facts.tempo;
+    script << ")\n";
+    if (! item.part.isEmpty()) script << variable << ".offset = " << item.part.getStart() << "\n";
+    return script;
+}
+}
+
+bool isAudio (const juce::String& path)
+{
+    return juce::File (path).hasFileExtension ("wav;wave;aif;aiff;flac;ogg;mp3");
+}
+
+BrowserItems itemsFrom (const juce::StringArray& paths)
+{
+    BrowserItems items;
+
+    for (auto& path : paths)
+        if (isAudio (path))
+        {
+            BrowserItem item;
+            item.file = juce::File (path);
+            item.name = item.file.getFileNameWithoutExtension();
+            item.facts = library::factsFrom (item.file.getParentDirectory().getFileName() + "/" + item.name);
+            items.push_back (std::move (item));
+        }
+
+    return items;
+}
+
+std::optional<juce::String> onTrack (const Workspace& w, int track, const BrowserItems& items)
+{
+    const auto* t = w.scene.track (track);
+    if (t == nullptr || items.empty()) return {};
+    const auto& item = items.front();
+    const auto name = toJuce (trackRef (track).toString());
+
+    if (! makesSound (item)) return items.size() == 1 ? std::optional (addTo (name, item, t->root, "added")) : std::nullopt;
+    if (t->isGroup) return onNewTracks (w, items, track);
+
+    juce::String script;
+    const auto type = item.kind == BrowserItem::Kind::sound ? std::string ("sampler") : item.device;
+    bool isKept = false;
+
+    for (auto* plugin : w.session.project().devicesOn (trackRef (track)))
+    {
+        if (! plugin->isSynth()) continue;
+        const auto device = toJuce (Ref { Kind::device, Project::numberOf (plugin->state) }.toString());
+        const auto* builtIn = dynamic_cast<const devices::DevicePlugin*> (plugin);
+
+        // An instrument of the same kind stays, with what was automated and set around it.
+        if (! isKept && builtIn != nullptr && builtIn->type() != nullptr && builtIn->type()->id == type && item.kind != BrowserItem::Kind::device)
+        {
+            isKept = true;
+            script << (item.kind == BrowserItem::Kind::sound ? samplerSettings (device, item, t->root) : "preset.load(" + device + ", " + quoted (item.name) + ")\n");
+        }
+        else
+        {
+            script << "device.delete(" << device << ")\n";
+        }
+    }
+
+    if (! isKept) script << addTo (name, item, t->root, "added");
+    if (items.size() == 1) return script;
+
+    const auto others = onNewTracks (w, { items.begin() + 1, items.end() }, t->parent);
+    return others ? std::optional (script + *others) : std::nullopt;
+}
+
+std::optional<juce::String> onNewTracks (const Workspace& w, const BrowserItems& items, int group)
+{
+    if (items.empty() || ! std::all_of (items.begin(), items.end(), makesSound)) return {};
+    juce::String script;
+    int n = 0;
+
+    for (auto& item : items)
+    {
+        const auto track = "track" + juce::String (++n);
+        script << track << " = track.add(" << quoted (item.name);
+        if (group != 0 && w.scene.track (group) != nullptr) script << ", in=" << toJuce (trackRef (group).toString());
+        script << ")\n" << addTo (track, item, 60, "device" + juce::String (n));
+    }
+
+    return script;
+}
+
+std::optional<juce::String> asClips (const Workspace& w, int track, Ticks at, const BrowserItems& items)
+{
+    if (items.empty() || ! std::all_of (items.begin(), items.end(), [] (auto& i) { return i.kind == BrowserItem::Kind::sound; })) return {};
+    if (const auto* t = w.scene.track (track); track != 0 && (t == nullptr || t->isGroup)) return {};
+
+    const auto position = toJuce (notation::printPosition (w.session.project().toPosition (at)));
+    juce::String script;
+    int n = 0;
+
+    for (auto& item : items)
+    {
+        auto name = toJuce (trackRef (track).toString());
+
+        if (++n > 1 || track == 0)
+        {
+            name = "track" + juce::String (n);
+            script << name << " = track.add(" << quoted (item.name) << ")\n";
+        }
+
+        script << addClip (w, name, position, item, "clip" + juce::String (n));
+    }
+
+    return script;
+}
+
+Ticks clipLength (const Workspace& w, const BrowserItem& item)
+{
+    const double seconds = item.part.isEmpty() ? item.seconds : item.part.getLength();
+    return std::max<Ticks> (seconds > 0 ? 1 : 0, notation::fromBeats (seconds / fileSecondsPerBeat (w, item)));
+}
+}

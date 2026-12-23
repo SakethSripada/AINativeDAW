@@ -2,6 +2,8 @@
 
 #include "engine/AudioDevice.h"
 #include "ui/arrangement/ArrangementView.h"
+#include "ui/browser/BrowserView.h"
+#include "ui/browser/DropGuide.h"
 #include "ui/notes/NotesView.h"
 #include "ui/review/ReviewPanel.h"
 #include "ui/shell/Dock.h"
@@ -15,7 +17,8 @@ namespace daw::ui
 {
 /** Everything in the main window for one open project. It decides which pane has the keyboard
     and sends every action, from a key, menu or button, to whoever performs it. */
-class MainView final : public juce::Component, public juce::ApplicationCommandTarget, private FrameClock::Client, private Review::Listener
+class MainView final : public juce::Component, public juce::ApplicationCommandTarget, public juce::DragAndDropContainer,
+                       public juce::DragAndDropTarget, public juce::FileDragAndDropTarget, private FrameClock::Client, private Review::Listener
 {
 public:
     /** What only the application can do. */
@@ -25,6 +28,7 @@ public:
         std::function<AudioDeviceStatus()> audioStatus;
         std::function<std::optional<float>()> exportProgress;
         ai::Proposals* proposals = nullptr;                 // must outlive the view
+        std::optional<BrowserView::Host> browser;           // without it there is no browser
     };
 
     MainView (commands::Session&, Transport&, Host);
@@ -34,6 +38,7 @@ public:
     FrameClock& frameClock()                    { return clock; }
     Dock& editors()                             { return dock; }
     ArrangementView& song()                     { return arrangement; }
+    BrowserView* browser() const                { return browserView.get(); }
     void perform (Action);
     void say (const juce::String& message, bool isProblem)      { hints.say (message, isProblem); }
 
@@ -57,20 +62,42 @@ public:
     void getCommandInfo (juce::CommandID, juce::ApplicationCommandInfo&) override;
     bool perform (const InvocationInfo&) override;
 
+    // Things from the browser, and files from outside. The views in the window say what they do with them.
+    bool isInterestedInDragSource (const SourceDetails& d) override     { return DraggedItems::in (d.description) != nullptr; }
+    void itemDragMove (const SourceDetails& d) override                 { dropGuide.move (d.localPosition, *DraggedItems::in (d.description)); }
+    void itemDragExit (const SourceDetails&) override                   { dropGuide.end(); }
+    void itemDropped (const SourceDetails& d) override                  { dropGuide.drop (d.localPosition, *DraggedItems::in (d.description)); }
+    bool shouldDrawDragImageWhenOver() override                         { return true; }
+    bool isInterestedInFileDrag (const juce::StringArray&) override;
+    void fileDragMove (const juce::StringArray&, int x, int y) override;
+    void fileDragExit (const juce::StringArray&) override               { dropGuide.end(); }
+    void filesDropped (const juce::StringArray&, int x, int y) override;
+
 private:
-    /** The bar between the arrangement and the dock. */
+    /** A bar that is dragged to give one of its neighbours more room. */
     struct Splitter final : public juce::Component, public HintSource
     {
-        explicit Splitter (MainView& v) : view (v)              { setMouseCursor (juce::MouseCursor::UpDownResizeCursor); setOpaque (true); }
+        /** The direction is 1 if the size grows to the right or downwards, and -1 if the other way. */
+        Splitter (const juce::String& n, bool upright, int d, int usualSize, std::function<int()> g, std::function<void (int)> s)
+            : name (n), isUpright (upright), direction (d), usual (usualSize), get (std::move (g)), set (std::move (s))
+        {
+            setMouseCursor (isUpright ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::UpDownResizeCursor);
+            setOpaque (true);
+        }
+
         void paint (juce::Graphics& g) override                 { g.fillAll (isMouseOverOrDragging() ? colour::outline : colour::edge); }
         void mouseEnter (const juce::MouseEvent&) override      { repaint(); }
         void mouseExit (const juce::MouseEvent&) override       { repaint(); }
-        void mouseDown (const juce::MouseEvent&) override       { before = view.dockHeight; }
-        void mouseDrag (const juce::MouseEvent& e) override     { view.setDockHeight (before - e.getDistanceFromDragStartY()); }
-        void mouseDoubleClick (const juce::MouseEvent&) override    { view.setDockHeight (Dock::usual); }
-        Hint hintAt (juce::Point<int>, juce::ModifierKeys) override { return { "Editor height", { { "Drag", "Change" }, { "Double click", "Usual height" } } }; }
+        void mouseDown (const juce::MouseEvent&) override       { before = get(); }
+        void mouseDrag (const juce::MouseEvent& e) override     { set (before + direction * (isUpright ? e.getDistanceFromDragStartX() : e.getDistanceFromDragStartY())); }
+        void mouseDoubleClick (const juce::MouseEvent&) override    { set (usual); }
+        Hint hintAt (juce::Point<int>, juce::ModifierKeys) override { return { name, { { "Drag", "Change" }, { "Double click", "Usual size" } } }; }
 
-        MainView& view;
+        const juce::String name;
+        const bool isUpright;
+        const int direction, usual;
+        std::function<int()> get;
+        std::function<void (int)> set;
         int before = 0;
     };
 
@@ -92,12 +119,16 @@ private:
     TransportBar transportBar;
     NoticeBar deviceBar { NoticeBar::Tone::problem }, questionBar { NoticeBar::Tone::question };
     ArrangementView arrangement;
-    Splitter splitter { *this };
+    Splitter splitter { "Editor height", false, -1, Dock::usual, [this] { return dockHeight; }, [this] (int h) { setDockHeight (h); } };
     Dock dock;
     HintBar hints { *this };
     juce::TooltipWindow tooltips { this, 500 };
     FocusWatcher focusWatcher { *this };
     PatternActions patternActions { workspace };
+    std::unique_ptr<BrowserView> browserView;
+    Splitter browserEdge { "Browser width", true, 1, BrowserView::usualWidth, [this] { return host.browser->state.width; }, [this] (int w) { setBrowserWidth (w); } };
+    bool isBrowserOverNarrow = false;                   // opened although the window has little room for it
+    DropGuide dropGuide { workspace };
     std::unique_ptr<Review> review;
     std::unique_ptr<ReviewPanel> panel;                 // after the review
     int proposalsSeen = 0, revisionSeen = 0;
@@ -108,6 +139,10 @@ private:
 
     void focus (Pane*);
     void setDockHeight (int);
+    void setBrowserWidth (int);
+    void addBrowser();
+    void showBrowser (bool shouldShow);
+    bool isBrowserShown() const;
     void dockChanged();
     void showEditor (Editor, bool shouldMaximise);
     bool canPerform (Action) const;
