@@ -93,9 +93,10 @@ std::vector<PropertyInfo> sendProperties()
     to.type = PropertyInfo::Type::object;
 
     return {
-        numberProperty (Kind::device, "level", "How much it sends", { silent, loudest, Unit::decibels },
+        automatable (numberProperty (Kind::device, "level", "How much it sends", { silent, loudest, Unit::decibels },
             [] (const Project& p, Ref ref) { return (double) te::volumeFaderPositionToDB (sendAt (p, ref).gain->getCurrentExplicitValue()); },
             [] (Transaction& t, Ref ref, double value) { setParameter (t, *sendAt (t.project, ref).gain, te::decibelsToVolumeFaderPosition ((float) value)); }),
+            [] (const Project& p, Ref ref) { return sendAt (p, ref).gain.get(); }, faderDecibels, faderPosition),
         std::move (to),
         toggleProperty (Kind::device, "pre", "On sends the same amount wherever the track's fader is",
             [] (const Project& p, Ref ref) { return isBeforeFader (p, sendAt (p, ref)); },

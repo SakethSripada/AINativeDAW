@@ -1,4 +1,6 @@
 add_library(daw_commands STATIC
+    AutomationCommands.cpp
+    AutomationCommands.h
     DeviceCommands.cpp
     DeviceCommands.h
     NoteCommands.cpp
