@@ -278,7 +278,8 @@ std::unique_ptr<Processor> prepared (const Factory& create, Setup setup)
     return device;
 }
 
-void run (Processor& device, Stereo& audio, int blockSize, std::span<const NoteEvent> events, const Stereo* sidechain)
+void run (Processor& device, Stereo& audio, int blockSize, std::span<const NoteEvent> events,
+          const Stereo* sidechain, double startBeat)
 {
     std::vector<NoteEvent> blockEvents;
 
@@ -296,7 +297,7 @@ void run (Processor& device, Stereo& audio, int blockSize, std::span<const NoteE
 
         Block block { audio.left.data() + start, audio.right.data() + start, (int) n };
         block.events = blockEvents;
-        block.transport = { 120.0, (double) start / 24000.0, true };
+        block.transport = { 120.0, startBeat + (double) start / 24000.0, true };
 
         if (sidechain != nullptr)
         {
@@ -404,7 +405,10 @@ void checkNoClicks (const Factory& create, std::span<const std::string_view> exc
         std::copy_n (audio.right.begin() + 48000, 48000, second.right.begin());
         run (*device, first, 480);
         device->setParameter (i, p.max);
-        run (*device, second, 480);
+
+        // The song goes on where it was. Starting over would jump the transport at the very
+        // moment that is being checked.
+        run (*device, second, 480, {}, nullptr, 2.0);
 
         std::vector<float> joined (first.left.begin() + 24000, first.left.end());
         const auto step = joined.size();
