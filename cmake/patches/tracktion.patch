@@ -12,23 +12,29 @@ index 3d96b8c..7342f2b 100644
      if (stream.getDataSize() > 0)
          elementState.setProperty (IDs::parameters, stream.getMemoryBlock(), um);
 diff --git a/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp b/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
-index 41afe84..8d816d1 100644
+index 41afe84..b44d231 100644
 --- a/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
 +++ b/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
-@@ -232,7 +232,11 @@ public:
+@@ -182,6 +182,8 @@ struct ModifierAutomationSource : public AutomationModifierSource
+ };
+ 
+ //==============================================================================
++AutomationCurve createNormalisedCurve (const AutomatableParameter&);      // in tracktion_AutomationCurve.cpp
++
+ class AutomationCurveSource : public AutomationSource
+ {
+ public:
+@@ -232,7 +234,8 @@ public:
      float getValueAt (TimePosition time) override
      {
          TRACKTION_ASSERT_MESSAGE_THREAD
 -        return curve.getValueAt (time, parameter.getCurrentBaseValue());
 +
-+        if (curve.getNumPoints() == 0)
-+            return parameter.getCurrentBaseValue();
-+
-+        return parameter.valueRange.convertFrom0to1 (juce::jlimit (0.0f, 1.0f, createNormalisedCurve().getValueAt (time, 0.0f)));
++        return tracktion::engine::getValueAt (parameter, time);
      }
  
      bool isEnabledAt (TimePosition) override
-@@ -261,7 +265,7 @@ public:
+@@ -261,7 +264,7 @@ public:
      float getCurrentValue() override
      {
          const juce::ScopedLock sl (parameterStreamLock);
@@ -37,34 +43,52 @@ index 41afe84..8d816d1 100644
      }
  
      AutomatableParameter& parameter;
-@@ -275,6 +279,18 @@ private:
-     std::atomic<TimePosition> lastTime { TimePosition::fromSeconds (-1.0) };
-     std::unique_ptr<AutomatableParameter::ScopedActiveParameter> scopedActiveParameter;
- 
-+    /** The curve with values from 0 to 1. Lines between points then follow the parameter's own
-+        scale, so a frequency on a logarithmic scale sweeps evenly in pitch. */
-+    AutomationCurve createNormalisedCurve() const
-+    {
-+        auto copy = curve.state.createCopy();
-+
-+        for (auto point : copy)
-+            point.setProperty (IDs::v, parameter.valueRange.convertTo0to1 (parameter.valueRange.getRange().clipValue (point[IDs::v])), nullptr);
-+
-+        return { parameter.getEdit(), curve.timeBase, {}, copy };
-+    }
-+
-     void updateIterator()
-     {
-         auto editLoading = parameter.getEdit().isLoading();
-@@ -288,7 +304,7 @@ private:
+@@ -288,7 +291,7 @@ private:
  
          if (curve.getNumPoints() > 0)
          {
 -            auto s = std::make_unique<AutomationIterator> (parameter);
-+            auto s = std::make_unique<AutomationIterator> (parameter.getEdit(), createNormalisedCurve());
++            auto s = std::make_unique<AutomationIterator> (parameter.getEdit(), createNormalisedCurve (parameter));
  
              if (! s->isEmpty())
                  newStream = std::move (s);
+diff --git a/modules/tracktion_engine/model/automation/tracktion_AutomationCurve.cpp b/modules/tracktion_engine/model/automation/tracktion_AutomationCurve.cpp
+index 7d578c3..3426e6b 100644
+--- a/modules/tracktion_engine/model/automation/tracktion_AutomationCurve.cpp
++++ b/modules/tracktion_engine/model/automation/tracktion_AutomationCurve.cpp
+@@ -1137,14 +1137,30 @@ void mergeCurve (AutomationCurve& dest,
+     }
+ }
+ 
++/** The curve with values from 0 to 1. Lines between points then follow the parameter's own
++    scale, so a frequency on a logarithmic scale sweeps evenly in pitch. */
++AutomationCurve createNormalisedCurve (const AutomatableParameter& param)
++{
++    const auto& curve = param.getCurve();
++    auto state = curve.state.createCopy();
++
++    for (auto point : state)
++        point.setProperty (IDs::v, param.valueRange.convertTo0to1 (param.valueRange.getRange().clipValue (point[IDs::v])), nullptr);
++
++    return { param.getEdit(), curve.timeBase, {}, state };
++}
++
+ float getValueAt (AutomatableParameter& param, EditPosition p)
+ {
+-    return param.getCurve().getValueAt (p, param.getCurrentBaseValue());
++    return getValueAt (param, toTime (p, param.getEdit().tempoSequence));
+ }
+ 
+ float getValueAt (AutomatableParameter& param, TimePosition p)
+ {
+-    return param.getCurve().getValueAt (p, param.getCurrentBaseValue());
++    if (param.getCurve().getNumPoints() == 0)
++        return param.getCurrentBaseValue();
++
++    return param.valueRange.convertFrom0to1 (juce::jlimit (0.0f, 1.0f, createNormalisedCurve (param).getValueAt (p, 0.0f)));
+ }
+ 
+ EditTimeRange getFullRange (const AutomationCurve& curve)
 diff --git a/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp b/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp
 index 9b10781..ab72886 100644
 --- a/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp
