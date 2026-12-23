@@ -1,0 +1,10 @@
+device = drum
+tags = snare drill bright
+
+model = Snare
+transpose = 5st
+length = 55%
+snap = 95%
+body = 45%
+brightness = 35%
+drive = 8dB

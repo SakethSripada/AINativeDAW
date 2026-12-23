@@ -10,13 +10,14 @@ struct DeviceAdd
     static constexpr std::string_view doc = "Add an instrument or effect to a track, group or the master. help('devices') lists them.";
     static constexpr std::string_view example = "k = track.add('Kick'); d = device.add(k, 'utility'); d.gain = -3dB";
 
-    struct Args { ChannelRef on; DeviceTypeId type; std::optional<DeviceRef> after; };
+    struct Args { ChannelRef on; DeviceTypeId type; std::optional<DeviceRef> after; std::optional<std::string> preset; };
     using Out = DeviceRef;
 
     static constexpr auto args = std::tuple {
         arg ("on",    &Args::on,    "Track, group or master"),
         arg ("type",  &Args::type,  "Which device"),
-        arg ("after", &Args::after, "Device to put it behind; otherwise instruments go first and effects last")
+        arg ("after", &Args::after, "Device to put it behind; otherwise instruments go first and effects last"),
+        arg ("preset", &Args::preset, "Name of a preset to load, for a built-in device")
     };
 
     static Result<Out> run (Transaction&, const Args&);

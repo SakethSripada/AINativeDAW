@@ -1,0 +1,9 @@
+device = drum
+tags = perc dub dark
+
+model = Perc
+transpose = -9st
+length = 170%
+snap = 30%
+brightness = -30%
+drive = 6dB

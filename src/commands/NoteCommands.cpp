@@ -68,7 +68,7 @@ Result<juce::ValueTree> editablePattern (const Transaction& t, NoteSource source
     }
 
     const auto clip = patterns::findPlacement (t.project, source.ref.number);
-    if (! clip) return Error { "there is no " + source.ref.toString() };
+    if (! clip) return Error { t.project.exists (source.ref) ? source.ref.toString() + " is an audio clip, which has no notes" : "there is no " + source.ref.toString() };
 
     const Ref pattern { Kind::pattern, Project::numberOf (clip->pattern) };
     const auto uses = patterns::placements (t.project, pattern.number).size();

@@ -1,0 +1,8 @@
+device = drum
+tags = clap wide loud
+
+model = Clap
+length = 130%
+snap = 50%
+body = 60%
+width = 100%

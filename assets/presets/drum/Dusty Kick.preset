@@ -1,0 +1,11 @@
+device = drum
+tags = kick lofi boom bap
+
+model = Kick
+transpose = 2st
+length = 60%
+snap = 45%
+noise = 80%
+brightness = -45%
+drive = 14dB
+variation = 25%

@@ -1,0 +1,6 @@
+device = drum
+tags = tom low
+
+model = Tom
+transpose = -5st
+length = 130%

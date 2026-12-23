@@ -1,4 +1,5 @@
 #include "ArrangementDrags.h"
+#include "commands/ClipCommands.h"
 #include "commands/PatternCommands.h"
 #include "ui/support/Snap.h"
 #include "ui/support/TimeText.h"

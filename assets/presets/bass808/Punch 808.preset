@@ -1,0 +1,10 @@
+device = bass808
+tags = 808 bass punch trap
+
+decay = 1500ms
+punch = 30st
+punchTime = 12ms
+click = 45%
+clickTone = 4500Hz
+drive = 12dB
+harmonics = 35%

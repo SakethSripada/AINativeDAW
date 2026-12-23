@@ -1,0 +1,8 @@
+device = drum
+tags = kick trap hard
+
+model = Kick
+length = 80%
+snap = 70%
+drive = 8dB
+noise = 60%

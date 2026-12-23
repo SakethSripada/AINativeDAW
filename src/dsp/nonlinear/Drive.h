@@ -1,9 +1,10 @@
 #pragma once
 
+#include "dsp/core/FastMath.h"
 #include "dsp/core/Math.h"
 #include <utility>
 
-namespace daw::dsp::bass808
+namespace daw::dsp
 {
 /** Distortion with first-order antiderivative antialiasing.
 
@@ -74,12 +75,6 @@ private:
         return std::abs (step) > 1.0e-3 ? (integral - integralBefore) / step : shape (0.5 * (u + previousInput), curve);
     }
 
-    static double logCosh (double x)
-    {
-        const double a = std::abs (x);
-        return a + std::log1p (std::exp (-2.0 * a)) - std::numbers::ln2;
-    }
-
     static double shape (double u, Curve curve)
     {
         switch (curve)
@@ -96,8 +91,8 @@ private:
     {
         switch (curve)
         {
-            case Curve::soft:   return logCosh (u);
-            case Curve::tube:   return logCosh (u + bias) - u * std::tanh (bias);
+            case Curve::soft:   return fastLogCosh (u);
+            case Curve::tube:   return fastLogCosh (u + bias) - u * std::tanh (bias);
             case Curve::hard:   return std::abs (u) <= 1.0 ? 0.5 * u * u : std::abs (u) - 0.5;
         }
 

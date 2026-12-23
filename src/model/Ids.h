@@ -17,11 +17,17 @@ inline const juce::Identifier note        { "DAW_NOTE" };
 inline const juce::Identifier ref         { "dawRef" };         // on tracks, devices, patterns and clips
 inline const juce::Identifier patternRef  { "dawPattern" };     // on clips
 inline const juce::Identifier rootPitch   { "dawRoot" };        // on tracks
+inline const juce::Identifier chokedBy    { "dawChoke" };       // on tracks: the id of the track that cuts them off
 
 inline constexpr const char* devicePluginType = "dawDevice";       // Tracktion plugin type of every built-in device
 inline const juce::Identifier deviceType  { "dawDeviceType" };   // which one it is
 
 inline const juce::Identifier sample      { "dawSample" };       // on devices that play a file: its whole path
+
+// On audio clips, beside what the engine keeps itself.
+inline const juce::Identifier fileTempo   { "dawFileTempo" };    // beats per minute
+inline const juce::Identifier keepsPitch  { "dawKeepsPitch" };   // when the speed changes
+inline const juce::Identifier loops       { "dawLoops" };
 
 inline const juce::Identifier name        { "name" };
 inline const juce::Identifier owner       { "owner" };

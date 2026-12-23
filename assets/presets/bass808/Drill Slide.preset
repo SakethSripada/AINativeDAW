@@ -1,0 +1,8 @@
+device = bass808
+tags = 808 bass drill glide
+
+decay = 2600ms
+glideMode = Always
+glideTime = 140ms
+drive = 10dB
+harmonics = 30%

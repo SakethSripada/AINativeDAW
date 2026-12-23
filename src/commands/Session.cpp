@@ -86,6 +86,7 @@ Result<Session::Outcome> Session::transact (const std::string& label, const Auth
     Transaction t (*content);
     auto status = body (t);
     if (status && base) status = checkConflicts (t.changes(), author, *base);
+    if (status) status = t.finish();
 
     const bool didSomething = manager.getNumActionsInCurrentTransaction() > 0;
 

@@ -1,3 +1,4 @@
+#include "library/Presets.h"
 #include "plugins/PluginLibrary.h"
 #include <catch2/catch_session.hpp>
 
@@ -12,5 +13,9 @@ int main (int argc, char* argv[])
         return 0;
     }
 
-    return Catch::Session().run (argc, argv);
+    const juce::TemporaryFile presets;
+    daw::presets::setUserFolder (presets.getFile());
+    const int result = Catch::Session().run (argc, argv);
+    presets.getFile().deleteRecursively();
+    return result;
 }

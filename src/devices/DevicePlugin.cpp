@@ -1,5 +1,5 @@
 #include "DevicePlugin.h"
-#include "model/Ids.h"
+#include "model/Patterns.h"
 
 namespace daw::devices
 {
@@ -158,6 +158,17 @@ void DevicePlugin::initialise (const te::PluginInitialisationInfo& info)
     sampleRate = info.sampleRate;
     maxBlockSize = juce::jmax (1, info.blockSizeSamples);
     prepareDevice();
+    updateChokes();
+}
+
+/** Called whenever playback is built, which any change to the notes brings about. */
+void DevicePlugin::updateChokes()
+{
+    if (! isSynth()) return;
+    auto beats = std::make_shared<std::vector<double>>();
+    if (const auto* track = dynamic_cast<te::AudioTrack*> (getOwnerTrack()))
+        for (auto tick : patterns::chokesOn (*track)) beats->push_back (notation::toBeats (tick));
+    chokeBeats.publish (std::move (beats));
 }
 
 void DevicePlugin::prepareDevice()
@@ -215,6 +226,26 @@ void DevicePlugin::applyParameters (bool includingFixed)
     }
 }
 
+/** The samples of this block at which another track cuts this one off. */
+std::size_t DevicePlugin::findChokes (const te::PluginRenderContext& context, std::span<int> samples)
+{
+    chokeBeats.update();
+    const auto* beats = chokeBeats.latest().get();
+    if (beats == nullptr || beats->empty() || ! context.isPlaying) return 0;
+
+    const auto beatAt = [&] (te::TimePosition time) { songPosition.set (time); return songPosition.getBeats().inBeats(); };
+    const double end = beatAt (context.editTime.getEnd()), start = beatAt (context.editTime.getStart());
+    if (end <= start) return 0;
+
+    const double samplesPerBeat = context.bufferNumSamples / (end - start);
+    std::size_t count = 0;
+
+    for (auto next = std::lower_bound (beats->begin(), beats->end(), start); next != beats->end() && *next < end && count < samples.size(); ++next)
+        samples[count++] = std::min (context.bufferNumSamples - 1, (int) ((*next - start) * samplesPerBeat));
+
+    return count;
+}
+
 void DevicePlugin::applyToBuffer (const te::PluginRenderContext& context)
 {
     if (device == nullptr || context.destBuffer == nullptr || context.destBuffer->getNumChannels() < 2)
@@ -237,10 +268,13 @@ void DevicePlugin::applyToBuffer (const te::PluginRenderContext& context)
     songPosition.set (context.editTime.getStart());
     const dsp::Transport transport { songPosition.getTempo(), songPosition.getPPQTime(), context.isPlaying };
     std::span<const dsp::NoteEvent> events;
+    std::array<int, 64> chokes;
+    const auto numChokes = findChokes (context, chokes);
 
     if (context.bufferForMidiMessages != nullptr && device->takesNotes())
         events = noteInput.read (*context.bufferForMidiMessages,
-                                 { sampleRate, 60.0 / transport.beatsPerMinute, context.midiBufferOffset, context.bufferNumSamples });
+                                 { sampleRate, 60.0 / transport.beatsPerMinute, context.midiBufferOffset, context.bufferNumSamples,
+                                   { chokes.data(), numChokes } });
 
     processInChunks (context, transport, events);
 }

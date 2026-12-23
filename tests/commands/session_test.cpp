@@ -41,12 +41,16 @@ TEST_CASE_METHOD (Fixture, "one script builds a beat as one undo step", "[comman
 
 TEST_CASE_METHOD (Fixture, "every documented example works and undoes completely", "[commands]")
 {
+    const auto samples = juce::File::createTempFile ("samples");
+    REQUIRE (samples.createDirectory());
+    daw::test::writeConstant (samples.getChildFile ("break 120bpm.wav"), 0.5f, 88200);
+
     for (auto& command : Registry::get().commands())
     {
         INFO (command.id);
         Session fresh (newProject());
         const auto before = saved (fresh.project());
-        const auto outcome = fresh.run (command.example, {});
+        const auto outcome = fresh.run (juce::String (command.example).replace ("/samples", samples.getFullPathName()).toStdString(), {});
         if (! outcome) FAIL (outcome.error().message);
         CHECK (command.example.find (command.id + "(") != std::string::npos);
         CHECK (! outcome->changes.empty());
@@ -57,6 +61,8 @@ TEST_CASE_METHOD (Fixture, "every documented example works and undoes completely
         REQUIRE (fresh.redo());
         CHECK (firstDifference (saved (fresh.project()), after) == "");
     }
+
+    samples.deleteRecursively();
 }
 
 TEST_CASE_METHOD (Fixture, "every property takes its limits, reads back and undoes", "[commands]")
@@ -243,6 +249,35 @@ TEST_CASE_METHOD (Fixture, "a sampler plays its file", "[commands]")
 
     REQUIRE (session.undo());
     CHECK (contains (errorFrom ("k = track.add('K'); s = device.add(k, 'sampler'); s.sample = '/no/such.wav'"), "there is no file"));
+}
+
+TEST_CASE_METHOD (Fixture, "a closed hat cuts off an open one on another track", "[commands]")
+{
+    // At 120 bpm a beat is 22050 samples. The open hat rings on past the closed one unless it's choked.
+    run ("h = track.add('Hat closed'); o = track.add('Hat open')\n"
+         "a = device.add(h, 'utility'); b = device.add(o, 'drum'); b.model = 'Open hat'; b.length = 1000%\n"
+         "clip.add(h, at=1, len=2bar, notes='2 3'); clip.add(o, at=1, len=2bar, notes='1 3')");
+    const auto levelAt = [&] (double beat) { return renderAudio (session.project()).getMagnitude ((int) (beat * 22050) + 300, 400); };
+    CHECK (levelAt (1) > 0.01f);
+
+    run ("t2.choke = t1");
+    CHECK (get ("t2.choke") == "t2.choke=t1");
+    CHECK (levelAt (0.9) > 0.01f);
+    CHECK (levelAt (1) < 0.0001f);
+    CHECK (levelAt (2) > 0.01f);            // both play here, so the open one stays
+    CHECK (levelAt (4.9) > 0.01f);          // and so on in the second pass of the pattern
+    CHECK (levelAt (5) < 0.0001f);
+
+    run ("clip.trim(c1, end=2)");
+    CHECK (levelAt (5) > 0.01f);
+
+    run ("g = track.group('Hats', [t1, t2]); track.copy(g)");
+    CHECK (contains (get ("t2"), "choke=t1"));
+    CHECK (contains (get ("t6"), "choke=t5"));
+    CHECK (contains (errorFrom ("t1.choke = t3"), "not a track with notes"));
+    CHECK (contains (errorFrom ("t1.choke = t1"), "can't choke itself"));
+    run ("t2.choke = none");
+    CHECK (levelAt (1) > 0.01f);
 }
 
 TEST_CASE_METHOD (Fixture, "an 808 line renders", "[commands]")

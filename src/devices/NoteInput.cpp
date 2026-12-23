@@ -21,13 +21,17 @@ std::span<const NoteEvent> NoteInput::read (const tracktion::engine::MidiMessage
         allOff (0);
 
     int earliest = 0;
+    auto chokes = timing.chokes;
 
     for (auto& message : messages)
     {
         const auto sample = (int) std::lround ((message.getTimeStamp() + timing.offsetSeconds) * timing.sampleRate);
         earliest = std::clamp (sample, earliest, std::max (earliest, timing.numSamples - 1));
+        chokeUntil (earliest, chokes);
         handle (message, earliest, timing);
     }
+
+    chokeUntil (timing.numSamples, chokes);
 
     return { events.data(), count };
 }
@@ -126,6 +130,12 @@ void NoteInput::controller (Channel& channel, int number, int value, int sample,
         default:
             break;
     }
+}
+
+void NoteInput::chokeUntil (int sample, std::span<const int>& chokes)
+{
+    for (; ! chokes.empty() && chokes.front() <= sample; chokes = chokes.subspan (1))
+        allOff (chokes.front());
 }
 
 void NoteInput::allOff (int sample)

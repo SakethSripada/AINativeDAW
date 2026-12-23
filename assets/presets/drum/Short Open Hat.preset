@@ -1,0 +1,6 @@
+device = drum
+tags = hat open short drill
+
+model = Open hat
+length = 40%
+snap = 65%

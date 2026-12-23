@@ -1,0 +1,7 @@
+device = bass808
+tags = 808 bass clean
+
+mode = One-shot
+drive = 0dB
+harmonics = 10%
+decay = 2200ms

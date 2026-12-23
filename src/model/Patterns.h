@@ -71,4 +71,10 @@ bool isPlacement (const te::MidiClip&);
 
 /** Builds the event list for one clip, in beats from the start of its pattern. */
 juce::MidiMessageSequence createPlaybackSequence (const te::MidiClip&);
+
+/** When notes start on a track, over the whole song and in order. */
+std::vector<Ticks> hitsOn (const te::AudioTrack&);
+
+/** When the track that chokes this one cuts it off, as a closed hi-hat does an open one. */
+std::vector<Ticks> chokesOn (const te::AudioTrack&);
 }

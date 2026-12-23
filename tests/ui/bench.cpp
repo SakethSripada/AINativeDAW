@@ -1,5 +1,6 @@
 #include "DemoSong.h"
 #include "UiFixture.h"
+#include "commands/ClipCommands.h"
 #include "commands/PatternCommands.h"
 #include <iostream>
 #include <numeric>

@@ -34,11 +34,11 @@ Result<std::vector<Ref>> targetsOf (const script::Statement& s, const Scope& sco
     return std::vector { *ref };
 }
 
-/** False only when it is certain: a device made earlier in the script has parameters
-    that aren't known until it exists. */
+/** False only when it is certain: what a device or clip made earlier in the script has
+    isn't known until it exists. */
 bool canHave (const Project& project, Ref ref, const std::string& property)
 {
-    return (ref.kind == Kind::device && ref.number == 0) || findProperty (project, ref, property);
+    return ((ref.kind == Kind::device || ref.kind == Kind::clip) && ref.number == 0) || findProperty (project, ref, property);
 }
 
 Result<std::string> combine (const PropertyInfo& property, const std::string& current, char operation, const std::string& operand)

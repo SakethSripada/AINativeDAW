@@ -1,4 +1,5 @@
 #include "ClipActions.h"
+#include "commands/ClipCommands.h"
 #include "commands/PatternCommands.h"
 #include "ui/support/Snap.h"
 
