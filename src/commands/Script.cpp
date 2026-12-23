@@ -87,7 +87,8 @@ private:
 
         while (! rest.empty() && rest.front() != quote)
         {
-            if (rest.front() == '\\' && rest.size() > 1) rest.remove_prefix (1);
+            // Only before a quote or another backslash, so that Windows paths can be written as they are.
+            if (rest.front() == '\\' && rest.size() > 1 && std::string_view ("\"'\\").find (rest[1]) != std::string_view::npos) rest.remove_prefix (1);
             text += rest.front();
             rest.remove_prefix (1);
         }

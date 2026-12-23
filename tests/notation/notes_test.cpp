@@ -85,6 +85,12 @@ TEST_CASE ("lanes go to their channels", "[notation]")
     CHECK (parsed->at (1).size() == 2);
     CHECK (parsed->at (2).front() == Note { beat * 3 / 2, 46, beat / 2, 80 });
     CHECK (parseNotes ("Kick: -", context)->at (0).empty());
+    CHECK (*parseNotes ("Kick: 1 3\\nSnare: 2 4", context) == *parseNotes ("Kick: 1 3\nSnare: 2 4", context));
+}
+
+TEST_CASE ("a pitch after the beat is corrected", "[notation]")
+{
+    CHECK (parseNotes ("1:1.5@F1", {}).error().message.find ("write F1@1:1.5") != std::string::npos);
 }
 
 TEST_CASE ("errors say where and how to fix it", "[notation]")

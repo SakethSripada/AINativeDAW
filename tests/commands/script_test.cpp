@@ -75,3 +75,12 @@ TEST_CASE ("properties may contain dots, and so may quoted names", "[script]")
     CHECK ((*parsed)[1].target.object == "Kick 1.5");
     CHECK ((*parsed)[1].target.property == "vol");
 }
+
+TEST_CASE ("a backslash only escapes quotes and itself", "[commands]")
+{
+    const auto parsed = parse (R"(a.sample = 'C:\new\kick.wav'; b.name = 'Pi\'erre'; c.name = "one\\two")");
+    REQUIRE (parsed);
+    CHECK (parsed->at (0).value.text == R"(C:\new\kick.wav)");
+    CHECK (parsed->at (1).value.text == "Pi'erre");
+    CHECK (parsed->at (2).value.text == R"(one\two)");
+}

@@ -194,7 +194,14 @@ Result<std::vector<Note>> parseEvent (std::string_view text, const LineDefaults&
     if (const auto at = text.find ('@'); at != std::string_view::npos)
     {
         auto parsed = parsePitches (text.substr (0, at));
-        if (! parsed) return parsed.error();
+
+        if (! parsed)
+        {
+            const auto beat = text.substr (0, at), pitch = text.substr (at + 1);
+            if (parsePitches (pitch)) return Error { "the pitch goes first; write " + std::string (pitch) + "@" + std::string (beat) };
+            return parsed.error();
+        }
+
         pitches = std::move (*parsed);
         text.remove_prefix (at + 1);
     }
@@ -388,6 +395,11 @@ int barJump (std::string_view token)
 
 Result<ChannelNotes> parseNotes (std::string_view text, const NotesContext& context)
 {
+    // Models often write a line break as "\\n". A backslash means nothing else here.
+    std::string unescaped (text);
+    for (auto at = unescaped.find ("\\n"); at != std::string::npos; at = unescaped.find ("\\n", at)) unescaped.replace (at, 2, "\n");
+    text = unescaped;
+
     ChannelNotes result;
     int lineNumber = 0;
     std::size_t noteCount = 0;
