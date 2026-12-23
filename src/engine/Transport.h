@@ -1,6 +1,6 @@
 #pragma once
 
-#include "model/Project.h"
+#include "engine/OutputStage.h"
 
 namespace daw
 {
@@ -12,10 +12,19 @@ class Transport
 {
 public:
     explicit Transport (const Project&);
+
+    /** For another version of a project that is already open. It follows that project's playback. */
+    Transport (const Project&, std::shared_ptr<SharedPlayback> ofOriginal);
     ~Transport();
+
+    const std::shared_ptr<SharedPlayback>& sharedPlayback() const       { return shared; }
 
     //==============================================================================
     void play();
+
+    /** Called just before play begins, for whoever plays along. */
+    std::function<void()> onAboutToPlay;
+
     void stop();                                        // stays where it is
     void togglePlay();                                  // stopping goes back to where play began
     void returnToStart();                               // to where play began, then to the beginning
@@ -58,6 +67,8 @@ private:
 
     te::Edit& edit;
     te::TransportControl& control;
+    std::shared_ptr<SharedPlayback> shared;
+    OutputStage stage;
     notation::Ticks playedFrom = 0;
     std::map<int, std::unique_ptr<Meter>> meters;       // by track number; 0 is the master
     std::vector<TrackLevel> levels;

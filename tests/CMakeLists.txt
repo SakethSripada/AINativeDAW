@@ -23,6 +23,7 @@ add_executable(daw_tests
     commands/session_test.cpp
     devices/device_plugin_test.cpp
     devices/names_test.cpp
+    engine/comparison_test.cpp
     engine/export_test.cpp
     engine/project_file_test.cpp
     engine/recovery_test.cpp

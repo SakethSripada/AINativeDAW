@@ -27,7 +27,12 @@ struct Transport::Meter
     juce::WeakReference<te::LevelMeasurer> measurer;
 };
 
-Transport::Transport (const Project& project) : edit (project.edit()), control (edit.getTransport()) {}
+Transport::Transport (const Project& project)
+    : edit (project.edit()), control (edit.getTransport()), shared (std::make_shared<SharedPlayback>()), stage (edit, OutputStage::Role::original, shared) {}
+
+Transport::Transport (const Project& project, std::shared_ptr<SharedPlayback> ofOriginal)
+    : edit (project.edit()), control (edit.getTransport()), shared (std::move (ofOriginal)), stage (edit, OutputStage::Role::alternative, shared) {}
+
 Transport::~Transport()     { control.stop (false, true); }
 
 te::TimePosition Transport::toTime (notation::Ticks t) const
@@ -45,6 +50,7 @@ void Transport::play()
 {
     if (isPlaying()) return;
     playedFrom = position();
+    if (onAboutToPlay) onAboutToPlay();
     control.play (false);
 }
 
