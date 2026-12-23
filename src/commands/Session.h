@@ -1,6 +1,7 @@
 #pragma once
 
 #include "commands/Registry.h"
+#include <chrono>
 #include <deque>
 #include <set>
 
@@ -40,6 +41,10 @@ public:
         Mode mode = Mode::apply;            // check reports what would happen and changes nothing
         std::optional<int> base;            // fail if someone else changed the same things after this revision
         std::set<std::string> groups;       // run only these "## titles"; empty runs everything
+
+        /** Gives up between two lines once this much time has passed. The interface can't
+            respond while a script runs, so scripts from outside need a limit. */
+        std::optional<std::chrono::milliseconds> timeLimit;
     };
 
     struct Outcome

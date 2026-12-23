@@ -1,4 +1,5 @@
 #include "PatternCommands.h"
+#include "base/Text.h"
 #include "commands/Properties.h"
 #include "model/Patterns.h"
 
@@ -112,8 +113,8 @@ Result<notation::ChannelNotes> readNotes (const Project& project, const juce::Va
     if (parsed && parsed->count (-1) > 0)
     {
         std::string names;
-        for (auto& lane : lanes) names += (names.empty() ? "" : ", ") + lane.name;
-        return Error { "a group's notes need a track name in front of each line, e.g. '" + lanes.front().name + ": 1 3'. Tracks here: " + names };
+        for (auto& lane : lanes) names += (names.empty() ? "" : ", ") + quoteUnlessWord (lane.name);
+        return Error { "a group's notes need a track name in front of each line, e.g. " + quoteUnlessWord (lanes.front().name) + ": 1 3. Tracks here: " + names };
     }
 
     return parsed;

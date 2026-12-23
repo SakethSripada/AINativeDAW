@@ -1,5 +1,6 @@
 #include "Notes.h"
 #include "Pitch.h"
+#include "base/Text.h"
 #include <algorithm>
 #include <cctype>
 
@@ -336,7 +337,7 @@ Result<LineDefaults> takeHeader (std::string_view& text, const NotesContext& con
     {
         std::string known;
         for (auto& l : context.lanes)
-            known += (known.empty() ? "" : ", ") + l.name;
+            known += (known.empty() ? "" : ", ") + quoteUnlessWord (l.name);
         return Error { "no lane called " + quoted (header) + (known.empty() ? "" : "; lanes here: " + known) };
     }
 

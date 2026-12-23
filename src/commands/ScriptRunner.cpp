@@ -121,10 +121,17 @@ Status checkScript (const Project& project, const std::vector<script::Statement>
     return Ok {};
 }
 
-Status runScript (Transaction& t, const std::vector<script::Statement>& statements, Bindings& bindings)
+Status runScript (Transaction& t, const std::vector<script::Statement>& statements, Bindings& bindings,
+                  std::optional<std::chrono::milliseconds> timeLimit)
 {
+    using Clock = std::chrono::steady_clock;
+    const auto started = Clock::now();
+
     for (auto& s : statements)
     {
+        if (timeLimit && Clock::now() - started > *timeLimit)
+            return atLine (s, "the script takes too long; send it in smaller parts");
+
         if (s.type == script::Statement::Type::assignment)
         {
             if (const auto status = assign (t, s, bindings); ! status) return atLine (s, status.error().message);

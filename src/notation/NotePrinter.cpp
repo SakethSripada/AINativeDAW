@@ -1,5 +1,6 @@
 #include "Notes.h"
 #include "Pitch.h"
+#include "base/Text.h"
 #include <algorithm>
 #include <cctype>
 
@@ -194,7 +195,7 @@ std::string joinBars (const std::vector<std::string>& bars)
 std::string headerName (const std::string& name)
 {
     const bool plain = ! name.empty() && std::all_of (name.begin(), name.end(), [] (unsigned char c) { return std::isalnum (c) || c == '_'; });
-    return plain ? name : "\"" + name + "\"";
+    return plain ? name : quoteText (name);
 }
 
 std::vector<std::vector<Note>> splitIntoBars (const std::vector<Note>& notes, Ticks ticksPerBar)

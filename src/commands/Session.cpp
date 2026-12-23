@@ -1,4 +1,5 @@
 #include "Session.h"
+#include "base/Text.h"
 #include "commands/Properties.h"
 #include "commands/ScriptRunner.h"
 
@@ -45,7 +46,7 @@ Result<Session::Outcome> Session::run (const std::string& source, const ScriptOp
 
     Bindings bindings;
     auto outcome = transact (options.label.empty() ? "Edit" : options.label, options.author, options.base,
-                             [&] (Transaction& t) { return runScript (t, *statements, bindings); });
+                             [&] (Transaction& t) { return runScript (t, *statements, bindings, options.timeLimit); });
     if (outcome) outcome->bindings = std::move (bindings);
     return outcome;
 }
@@ -104,13 +105,18 @@ Result<Session::Outcome> Session::transact (const std::string& label, const Auth
 
 Status Session::checkConflicts (const std::vector<Change>& changes, const Author& author, int base) const
 {
+    const auto unknown = [&] (const char* why) { return Error { "r" + std::to_string (base) + why + "; read the project again" }; };
+    if (base < 0 || base > currentRevision)                        return unknown (" isn't a revision of this project");
+    if (! history.empty() && base < history.front().revision - 1)  return unknown (" is too long ago to compare with");
+
     for (auto& step : stepsSince (base))
     {
         if (step.author == author) continue;
 
         for (auto& theirs : step.changes)
             for (auto& ours : changes)
-                if (theirs.object == ours.object && (theirs.property == ours.property || theirs.type == Change::Type::removed))
+                if (theirs.object == ours.object && (theirs.property == ours.property || theirs.type == Change::Type::removed
+                                                              || ours.type == Change::Type::removed))
                     return Error { step.author + " changed this in r" + std::to_string (step.revision) + ": " + theirs.toString()
                                      + ". Read it again before changing it" };
     }
@@ -131,7 +137,7 @@ Status Session::undo (const Author& author)
 {
     if (undoSteps.empty()) return Error { "there is nothing to undo" };
     const auto step = undoSteps.back();
-    if (author != "user" && step.author != author) return Error { "the last change, '" + step.label + "', was made by " + step.author };
+    if (author != "user" && step.author != author) return Error { "the last change, " + quoteText (step.label) + ", was made by " + step.author };
 
     content->edit().undo();
     undoSteps.pop_back();
@@ -147,7 +153,7 @@ Status Session::redo (const Author& author)
 {
     if (redoSteps.empty()) return Error { "there is nothing to redo" };
     const auto step = redoSteps.back();
-    if (author != "user" && step.author != author) return Error { "the change to redo, '" + step.label + "', was made by " + step.author };
+    if (author != "user" && step.author != author) return Error { "the change to redo, " + quoteText (step.label) + ", was made by " + step.author };
 
     content->edit().redo();
     redoSteps.pop_back();

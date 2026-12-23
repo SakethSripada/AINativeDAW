@@ -1,4 +1,5 @@
 #include "Query.h"
+#include "base/Text.h"
 #include "commands/PatternCommands.h"
 #include "commands/Selection.h"
 #include "model/Patterns.h"
@@ -7,8 +8,6 @@ namespace daw::commands
 {
 namespace
 {
-std::string quote (const std::string& name)      { return "\"" + name + "\""; }
-
 std::string value (const Project& p, Ref ref, std::string_view property)
 {
     return Registry::get().findProperty (ref.kind, property)->get (p, ref);
@@ -27,7 +26,7 @@ std::string place (const Project& p, notation::Ticks ticks)     { return notatio
 std::string trackLine (const Project& p, const te::Track& track)
 {
     const Ref ref { Kind::track, Project::numberOf (track.state) };
-    std::string text = ref.toString() + " " + quote (p.nameOf (ref));
+    std::string text = ref.toString() + " " + quoteText (p.nameOf (ref));
     if (Project::isGroup (track)) text += " group";
     if (auto* parent = track.getParentTrack()) text += " in=" + Ref { Kind::track, Project::numberOf (parent->state) }.toString();
     text += " vol=" + value (p, ref, "vol");
@@ -37,7 +36,7 @@ std::string trackLine (const Project& p, const te::Track& track)
     if (Project::rootPitch (track) != 60) text += " root=" + value (p, ref, "root");
 
     std::string devices;
-    for (auto* d : p.devicesOn (ref)) devices += (devices.empty() ? " | " : " > ") + Ref { Kind::device, Project::numberOf (d->state) }.toString() + " " + d->getName().toStdString();
+    for (auto* d : p.devicesOn (ref)) devices += (devices.empty() ? " | " : " > ") + Ref { Kind::device, Project::numberOf (d->state) }.toString() + " " + quoteText (d->getName().toStdString());
     return text + devices;
 }
 
@@ -45,7 +44,7 @@ std::string patternLine (const Project& p, const juce::ValueTree& pattern)
 {
     const Ref ref { Kind::pattern, Project::numberOf (pattern) };
     auto* owner = patterns::ownerOf (p, pattern);
-    return ref.toString() + " " + quote (p.nameOf (ref)) + (owner != nullptr ? " on=" + Ref { Kind::track, Project::numberOf (owner->state) }.toString() : "")
+    return ref.toString() + " " + quoteText (p.nameOf (ref)) + (owner != nullptr ? " on=" + Ref { Kind::track, Project::numberOf (owner->state) }.toString() : "")
              + " len=" + value (p, ref, "len") + " " + std::to_string (noteCount (p, pattern)) + "n clips="
              + std::to_string (patterns::placements (p, ref.number).size());
 }
@@ -82,8 +81,8 @@ std::string songText (const Session& session)
 {
     auto& p = session.project();
     const Ref song { Kind::song };
-    std::string text = quote (p.nameOf (song)) + " " + value (p, song, "tempo") + " " + value (p, song, "meter");
-    if (const auto key = value (p, song, "key"); ! key.empty()) text += " " + key;
+    std::string text = quoteText (p.nameOf (song)) + " " + value (p, song, "tempo") + " " + value (p, song, "meter");
+    if (const auto key = value (p, song, "key"); ! key.empty()) text += " " + quoteUnlessWord (key);
 
     notation::Ticks end = 0;
     for (auto& c : patterns::placements (p)) end = std::max (end, c.start + c.length);
@@ -138,9 +137,9 @@ std::string describe (const Session& session, Ref ref)
             break;
     }
 
-    std::string text = ref.toString() + " " + quote (p.nameOf (ref));
+    std::string text = ref.toString() + " " + quoteText (p.nameOf (ref));
     for (auto& property : Registry::get().properties())
-        if (property.kind == ref.kind) text += " " + property.name + "=" + property.get (p, ref);
+        if (property.kind == ref.kind) text += " " + property.name + "=" + quoteUnlessWord (property.get (p, ref));
     return text;
 }
 
@@ -195,12 +194,12 @@ Result<std::string> readItem (const Session& session, const std::string& item)
 
     const auto* info = Registry::get().findProperty (ref->kind, property);
     if (info == nullptr) return Error { "a " + std::string (kindName (ref->kind)) + " has no '" + property + "'" };
-    return ref->toString() + "." + property + "=" + info->get (p, *ref);
+    return ref->toString() + "." + property + "=" + quoteUnlessWord (info->get (p, *ref));
 }
 
 std::string stepText (const Step& step)
 {
-    std::string text = std::to_string (step.revision) + " " + step.author + " " + quote (step.label);
+    std::string text = std::to_string (step.revision) + " " + step.author + " " + quoteText (step.label);
     const std::size_t shown = std::min<std::size_t> (step.changes.size(), 12);
     for (std::size_t i = 0; i < shown; ++i) text += (i == 0 ? ": " : "; ") + step.changes[i].toString();
     if (step.changes.size() > shown) text += "; and " + std::to_string (step.changes.size() - shown) + " more";
