@@ -1,9 +1,7 @@
 name: Build
 
+# Started by hand only, because every run uses the account's minutes.
 on:
-  push:
-    branches: [main, "ci/**"]
-  pull_request:
   workflow_dispatch:
 
 concurrency:
@@ -15,8 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS and Windows runners are slow and costly, so they skip ordinary pushes to main.
-        os: ${{ fromJSON(github.event_name == 'push' && github.ref == 'refs/heads/main' && '["ubuntu-24.04"]' || '["ubuntu-24.04", "macos-15", "windows-2022"]') }}
+        os: [ubuntu-24.04, macos-15, windows-2022]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
