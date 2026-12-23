@@ -4,6 +4,8 @@ add_library(daw_model STATIC
     Clips.cpp
     Clips.h
     Ids.h
+    MusicalKey.cpp
+    MusicalKey.h
     NoteExpression.h
     Patterns.cpp
     Patterns.h

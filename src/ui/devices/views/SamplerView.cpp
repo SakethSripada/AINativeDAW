@@ -22,7 +22,7 @@ std::vector<DeviceDisplay::Handle> SamplerWave::handles() const
     return result;
 }
 
-void SamplerWave::drawSample (juce::Graphics& g, const Waveform& wave)
+void SamplerWave::drawSample (juce::Graphics& g, const SampleOutline& wave)
 {
     const auto area = getLocalBounds().toFloat().reduced (0.0f, 6.0f);
     const int from = juce::roundToInt (xOf (value ("start"))), to = juce::roundToInt (xOf (value ("end")));

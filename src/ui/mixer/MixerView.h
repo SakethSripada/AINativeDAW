@@ -52,6 +52,7 @@ private:
     static constexpr int labelWidth = 52, masterWidth = 150;
 
     void sceneChanged (int parts) override;
+    void recordingChanged() override        { for (auto& s : strips) s->repaint (s->layout().toggles); }
     void selectionChanged() override;
     void frame (double seconds) override;
     void rebuild();

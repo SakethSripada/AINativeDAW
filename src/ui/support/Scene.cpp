@@ -1,5 +1,6 @@
 #include "Scene.h"
 #include "devices/DevicePlugin.h"
+#include "model/Clips.h"
 #include "model/Patterns.h"
 #include "model/Sections.h"
 #include "ui/support/Selection.h"
@@ -243,26 +244,52 @@ void Scene::readPattern (PatternItem& item, const juce::ValueTree& tree)
 
 namespace
 {
-ClipItem toItem (const Scene& scene, const daw::patterns::Placement& p)
+AudioItem toAudio (const te::WaveAudioClip& clip)
 {
-    const int pattern = Project::numberOf (p.pattern);
+    const auto reading = daw::audioclips::readingOf (clip);
+    const double tempo = clip.edit.tempoSequence.getBpmAt (clip.getPosition().getStart());
+    const auto toTicks = [&] (te::TimeDuration d) { return notation::fromBeats (d.inSeconds() * tempo / 60.0); };
+
+    AudioItem item;
+    item.file = daw::audioclips::fileOf (clip);
+    item.name = clip.getName();
+    item.offset = reading.offset;
+    item.total = daw::audioclips::fileSeconds (clip);
+    item.secondsPerBeat = reading.secondsPerBeat (tempo);
+    item.loops = reading.loops;
+    item.reversed = reading.reversed;
+    item.gain = juce::Decibels::decibelsToGain (clip.getGainDB());
+    item.fadeIn = toTicks (clip.getFadeIn());
+    item.fadeOut = toTicks (clip.getFadeOut());
+    return item;
+}
+
+ClipItem toItem (const Scene& scene, const daw::clips::Clip& c)
+{
+    if (c.audio != nullptr)
+    {
+        const auto* track = c.audio->getTrack();
+        return { c.number, 0, track != nullptr ? Project::numberOf (track->state) : 0, c.start, c.length, 0, c.mute, toAudio (*c.audio) };
+    }
+
+    const int pattern = Project::numberOf (c.notes.pattern);
     const auto* item = scene.pattern (pattern);
-    return { p.number, pattern, item != nullptr ? item->owner : 0, p.start, p.length, p.offset, p.mute };
+    return { c.number, pattern, item != nullptr ? item->owner : 0, c.start, c.length, c.notes.offset, c.mute, {} };
 }
 }
 
 void Scene::readClips()
 {
     clipItems.clear();
-    for (auto& p : daw::patterns::placements (project)) clipItems.push_back (toItem (*this, p));
+    for (auto& c : daw::clips::all (project)) clipItems.push_back (toItem (*this, c));
     indexClips();
 }
 
 void Scene::readClips (const std::vector<int>& numbers)
 {
-    for (auto& p : daw::patterns::findPlacements (project, numbers))
-        if (const auto place = clipPlaces.find (p.number); place != clipPlaces.end() && ! p.clips.empty())
-            clipItems[place->second] = toItem (*this, p);
+    for (auto& c : daw::clips::find (project, numbers))
+        if (const auto place = clipPlaces.find (c.number); place != clipPlaces.end() && c.number != 0)
+            clipItems[place->second] = toItem (*this, c);
 
     std::stable_sort (clipItems.begin(), clipItems.end(), [] (auto& a, auto& b) { return std::pair (a.start, a.number) < std::pair (b.start, b.number); });
     indexClips();

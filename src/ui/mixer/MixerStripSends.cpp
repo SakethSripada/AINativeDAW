@@ -80,7 +80,7 @@ void MixerStrip::showNewSendMenu()
         if (t.number == channel || sendTo (t.number) != nullptr) continue;
         menu.addItem (juce::String::repeatedString ("   ", t.depth) + t.name, [this, to = t.number]
         {
-            (void) workspace.perform<commands::SendAdd> ({ TrackRef { channel }, TrackRef { to }, -12.0, false });
+            workspace.perform<commands::SendAdd> ({ TrackRef { channel }, TrackRef { to }, -12.0, false });
         });
     }
 
@@ -99,7 +99,7 @@ void MixerStrip::showOutputMenu()
     juce::PopupMenu menu;
     menu.addItem ("Master", t->parent != 0, t->parent == 0, [this, after = top->number]
     {
-        (void) workspace.perform<commands::TrackMove> ({ { TrackRef { channel } }, TrackRef { after }, {} });
+        workspace.perform<commands::TrackMove> ({ { TrackRef { channel } }, TrackRef { after }, {} });
     });
 
     for (auto& g : workspace.scene.trackList())
@@ -109,7 +109,7 @@ void MixerStrip::showOutputMenu()
         if (g.isGroup && ! isInside)
             menu.addItem (juce::String::repeatedString ("   ", g.depth) + g.name, g.number != t->parent, g.number == t->parent, [this, in = g.number]
             {
-                (void) workspace.perform<commands::TrackMove> ({ { TrackRef { channel } }, {}, TrackRef { in } });
+                workspace.perform<commands::TrackMove> ({ { TrackRef { channel } }, {}, TrackRef { in } });
             });
     }
 

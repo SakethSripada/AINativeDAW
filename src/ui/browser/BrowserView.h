@@ -1,0 +1,99 @@
+#pragma once
+
+#include "ui/browser/BrowserTree.h"
+#include "ui/browser/PreviewStrip.h"
+#include "ui/support/Pane.h"
+
+namespace daw::ui
+{
+/** Finds sounds, devices and presets, plays them and gives them to the views that they are
+    dragged to. */
+class BrowserView final : public Pane, private juce::ListBoxModel, private library::SoundLibrary::Listener, private commands::Session::Listener
+{
+public:
+    static constexpr int usualWidth = 232, narrowest = 180, widest = 400;
+
+    /** What stays when another project is opened. */
+    struct State
+    {
+        bool isOpen = true;
+        int width = usualWidth;
+        std::set<juce::String> openBranches { "sounds", "folders" };
+        PreviewStrip::Settings preview;
+    };
+
+    /** What the application gives it. All of it must outlive the view. */
+    struct Host
+    {
+        library::SoundLibrary& sounds;
+        SoundPlayer& player;
+        State& state;
+        std::function<void (std::function<void (juce::File)>)> chooseFolder;
+        std::function<void()> locateMissing;
+    };
+
+    BrowserView (Workspace&, Host);
+    ~BrowserView() override;
+
+    juce::ListBox& rows()                   { return list; }
+    BrowserTree& contents()                 { return tree; }
+    PreviewStrip& previewStrip()            { return preview; }
+    void searchFor (const juce::String& text);
+    void addFolder (const juce::File&);
+
+    /** Puts the keyboard in the search field. */
+    void startSearch()                      { search.grabKeyboardFocus(); search.selectAll(); }
+
+    bool stepBack() override;
+    bool keyPressed (const juce::KeyPress&) override;
+    void paint (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics&) override;
+    void resized() override;
+
+private:
+    Workspace& workspace;
+    Host host;
+    BrowserTree tree;
+    juce::TextEditor search;
+    std::vector<std::unique_ptr<Button>> chips;
+
+    /** Carries only the name while a row is dragged, so that the place under it can be seen. */
+    struct List final : public juce::ListBox
+    {
+        using ListBox::ListBox;
+        juce::ScaledImage createSnapshotOfRows (const juce::SparseSet<int>&, int& x, int& y) override;
+    } list { "Sounds, devices and files", this };
+
+    PreviewStrip preview;
+    std::optional<std::vector<juce::File>> projectFiles;
+    bool wasJustSelected = false;
+    juce::ThreadPool worker { juce::ThreadPoolOptions().withNumberOfThreads (1).withThreadName ("Browser files").withDesiredThreadPriority (juce::Thread::Priority::low) };
+
+    void rebuild();
+    void changeRows (const std::function<void()>& change);
+    void queryChanged();
+    void updateChips();
+    void layoutChips();
+    void readProjectFiles();
+    void open (int row);
+    void place (int row);
+    void showMenu (int row);
+    void showPreview (bool shouldShow);
+    void beginDrag (const BrowserItem&);
+    juce::Rectangle<int> searchArea() const         { return { 8, 8, getWidth() - 16, 24 }; }
+
+    int getNumRows() override                       { return (int) tree.rows().size(); }
+    void paintListBoxItem (int row, juce::Graphics&, int width, int height, bool isSelected) override;
+    void listBoxItemClicked (int row, const juce::MouseEvent&) override;
+    void listBoxItemDoubleClicked (int row, const juce::MouseEvent&) override;
+    void backgroundClicked (const juce::MouseEvent&) override       { list.deselectAllRows(); }
+    void selectedRowsChanged (int lastRow) override;
+    void returnKeyPressed (int row) override;
+    juce::var getDragSourceDescription (const juce::SparseSet<int>&) override;
+    juce::String getTooltipForRow (int row) override;
+    juce::String getNameForRow (int row) override;
+
+    void soundsChanged() override;
+    void projectChanged (const commands::Step&) override            { readProjectFiles(); }
+};
+}

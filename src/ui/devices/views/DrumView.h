@@ -3,7 +3,7 @@
 #include "dsp/devices/drum/DrumDevice.h"
 #include "ui/devices/DeviceView.h"
 #include "ui/devices/displays/DeviceDisplay.h"
-#include "ui/devices/displays/Waveform.h"
+#include "ui/devices/displays/SampleOutline.h"
 
 namespace daw::ui
 {
@@ -15,7 +15,7 @@ public:
 
 private:
     dsp::DrumDevice spare;
-    Waveform waveform;
+    SampleOutline waveform;
     double end = 0.0, span = 0.25;          // seconds: where the hit has died away, and across the drawing
 
     void valuesChanged() override;

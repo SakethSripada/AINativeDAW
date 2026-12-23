@@ -56,18 +56,20 @@ Result<std::unique_ptr<Export>> Export::create (const Project& project, const Ex
     if (options.file.getParentDirectory().createDirectory().failed())
         return Error { "the folder " + options.file.getParentDirectory().getFullPathName().toStdString() + " can't be written to" };
 
-    te::Edit::Options loading { project.edit().engine, projectfile::capture (project).state, te::ProjectItemID::createNewID (te::ProjectID {}) };
+    const auto state = projectfile::capture (project).state;
+    ReversedFiles reversed (state);
+    te::Edit::Options loading { project.edit().engine, state, te::ProjectItemID::createNewID (te::ProjectID {}) };
     loading.role = te::Edit::forRendering;
     loading.numAudioTracks = 0;
     auto edit = te::Edit::createEdit (loading);
     if (edit == nullptr) return Error { "the project could not be copied for exporting" };
     if (options.range) removeClipsAfter (*edit, edit->tempoSequence.toTime (te::BeatPosition::fromBeats (notation::toBeats (options.range->second))));
 
-    return std::unique_ptr<Export> (new Export (std::make_unique<Project> (std::move (edit)), options));
+    return std::unique_ptr<Export> (new Export (std::make_unique<Project> (std::move (edit)), options, std::move (reversed)));
 }
 
-Export::Export (std::unique_ptr<Project> p, const ExportOptions& o)
-    : Thread ("Export"), options (o), copy (std::move (p)), renderStatus (std::make_unique<te::Edit::ScopedRenderStatus> (copy->edit(), false)) {}
+Export::Export (std::unique_ptr<Project> p, const ExportOptions& o, ReversedFiles r)
+    : Thread ("Export"), options (o), reversed (std::move (r)), copy (std::move (p)), renderStatus (std::make_unique<te::Edit::ScopedRenderStatus> (copy->edit(), false)) {}
 
 Export::~Export()
 {
@@ -127,6 +129,7 @@ std::vector<te::Track*> Export::audibleTracks() const
 
 Status Export::renderNow()
 {
+    if (auto status = reversed.write (copy->edit().engine, isCancelled); ! status) return status;
     devices::waitForSamples (copy->edit());
 
     const bool wantsMix = options.files != ExportOptions::Files::tracks, wantsTracks = options.files != ExportOptions::Files::mix;

@@ -192,6 +192,19 @@ TEST_CASE_METHOD (Fixture, "the speed changes the length, and the pitch only if 
     CHECK (std::abs (frequency (play(), 1.0, 3.0) - 441.0) < 5.0);
 }
 
+TEST_CASE_METHOD (Fixture, "reversing plays the same part backwards", "[clips]")
+{
+    run ("t = track.add('Loop'); audio.add(t, '" + ramp() + "', at=1)");
+    run ("clip.trim(c1, end=1.3)");         // the first second
+    run ("c1.reverse = on");
+    CHECK (clip (1).length == 2 * beat);
+    const auto audio = play();
+    CHECK (at (audio, 0.25) == Approx (0.3).margin (0.01));
+    CHECK (at (audio, 0.75) == Approx (0.1).margin (0.01));
+    REQUIRE (session.undo());
+    CHECK (at (play(), 0.75) == Approx (0.3).margin (0.01));
+}
+
 TEST_CASE_METHOD (Fixture, "a project with audio clips can be saved, moved and opened", "[clips]")
 {
     const auto one = folder.getChildFile ("one"), two = folder.getChildFile ("two");

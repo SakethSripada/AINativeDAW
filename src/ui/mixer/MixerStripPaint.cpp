@@ -46,8 +46,9 @@ void MixerStrip::paint (juce::Graphics& g)
     {
         const bool isCurrent = workspace.selection.hasTrack (channel);
         const auto isOver = [&] (Part part) { return hovered.part == part || pressed.part == part; };
-        drawLetterToggle (g, muteArea(), "M", t->mute, colour::mute, isOver (Part::mute), t->isSilenced, isCurrent);
-        drawLetterToggle (g, soloArea(), "S", t->solo, colour::solo, isOver (Part::solo), false, isCurrent);
+        if (const auto arm = toggleArea (Part::arm); ! arm.isEmpty()) drawLetterToggle (g, arm, "R", workspace.recording.isArmed (channel), colour::record, isOver (Part::arm), false, isCurrent);
+        drawLetterToggle (g, toggleArea (Part::mute), "M", t->mute, colour::mute, isOver (Part::mute), t->isSilenced, isCurrent);
+        drawLetterToggle (g, toggleArea (Part::solo), "S", t->solo, colour::solo, isOver (Part::solo), false, isCurrent);
     }
 
     g.setColour (colour::edge);

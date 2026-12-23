@@ -6,7 +6,7 @@
 namespace daw::ui
 {
 /** The outline of a sample at one width: the lowest and highest value under every pixel. */
-class Waveform
+class SampleOutline
 {
 public:
     /** Reads the sample again only if it, the width or the part shown has changed. True if so. */

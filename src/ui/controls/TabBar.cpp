@@ -25,6 +25,12 @@ int TabBar::tabAt (int x) const
     return -1;
 }
 
+void TabBar::setLabel (int i, juce::String label)
+{
+    tabs[(std::size_t) i].label = std::move (label);
+    repaint();
+}
+
 void TabBar::setSelected (int i)            { if (std::exchange (selected, i) != i) repaint(); }
 void TabBar::setPaneHasFocus (bool f)       { if (std::exchange (hasFocus, f) != f) repaint(); }
 

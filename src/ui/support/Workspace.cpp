@@ -11,6 +11,8 @@ Workspace::Workspace (commands::Session& s, Transport& t, FrameClock& c)
     session.addListener (this);
     selection.addListener (this);
     clock.add (levels);
+    recording.onProblem = [this] (const Error& e) { report (e); };
+    recording.onChange = [this] { listeners.call ([] (Listener& l) { l.recordingChanged(); }); };
     if (! scene.trackList().empty()) selectTrack (scene.trackList().front().number);
 }
 
@@ -34,6 +36,7 @@ void Workspace::apply (const std::vector<commands::Change>& changes)
                      [&] (int n) { return scene.clip (n) != nullptr; },
                      [&] (int n) { return scene.device (n) != nullptr; });
     if (selection.track() == 0 && ! scene.trackList().empty() && ! session.isInGesture()) selectTrack (scene.trackList().front().number);
+    if ((parts & Scene::tracks) != 0) recording.updateTracks();
     if (patternMode && (parts & (Scene::clips | Scene::patterns)) != 0) loopPattern();
     listeners.call ([=] (Listener& l) { l.sceneChanged (parts); });
 }

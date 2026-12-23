@@ -28,12 +28,18 @@ void TrackList::mouseDown (const juce::MouseEvent& e)
     if (e.mods.isPopupMenu())
     {
         workspace.selectTrack (pressed.track);
-        const int number = std::exchange (pressed, {}).track;
-        return showTrackMenu (workspace, number, [this, number] { rename (number); });
+        const auto [number, part] = std::exchange (pressed, {});
+        if (part == Part::arm) return showSourceMenu (workspace, number);
+        return showTrackMenu (workspace, number, [this, track = number] { rename (track); });
     }
 
     switch (pressed.part)
     {
+        case Part::arm:
+            workspace.selectTrack (pressed.track);
+            workspace.recording.setArmed (pressed.track, ! workspace.recording.isArmed (pressed.track));
+            break;
+
         case Part::mute:
         case Part::solo:
             toggleTo.clear();
@@ -107,10 +113,11 @@ void TrackList::mouseDrag (const juce::MouseEvent& e)
             const int y = e.y + state.scrollY;
             const auto* over = layout.rowAt (juce::jlimit (0, juce::jmax (0, layout.totalHeight() - 1), y));
             const int place = over == nullptr ? 0 : y < over->y + over->height / 2 ? over->y : over->bottom();
-            if (std::exchange (dropAt, place) != place) repaint();
+            if (std::exchange (insertionY, place) != place) repaint();
             break;
         }
 
+        case Part::arm:
         case Part::fold:
         case Part::none:    break;
     }
@@ -120,8 +127,8 @@ void TrackList::mouseUp (const juce::MouseEvent& e)
 {
     if (change) change->commit();
     change.reset();
-    if (dropAt >= 0) dropTrack();
-    dropAt = -1;
+    if (insertionY >= 0) dropTrack();
+    insertionY = -1;
     pressed = {};
     hovered = find (e.getPosition());
     repaint();
@@ -129,7 +136,7 @@ void TrackList::mouseUp (const juce::MouseEvent& e)
 
 void TrackList::dropTrack()
 {
-    const auto* above = dropAt > 0 ? layout.rowAt (dropAt - 1) : nullptr;
+    const auto* above = insertionY > 0 ? layout.rowAt (insertionY - 1) : nullptr;
     if (above != nullptr && above->track == pressed.track) return;
 
     commands::TrackMove::Args args { { TrackRef { pressed.track } }, {}, {} };
@@ -142,9 +149,9 @@ void TrackList::dropTrack()
 
 bool TrackList::cancelDrag()
 {
-    const bool wasDragging = change.has_value() || dropAt >= 0;
+    const bool wasDragging = change.has_value() || insertionY >= 0;
     change.reset();
-    dropAt = -1;
+    insertionY = -1;
     pressed = {};
     repaint();
     return wasDragging;
@@ -217,6 +224,8 @@ Hint TrackList::hintAt (juce::Point<int> p, juce::ModifierKeys)
 
     switch (over.part)
     {
+        case Part::arm:     return { t->name + (workspace.recording.isArmed (t->number) ? ", ready to record" : ", record"),
+                                     { { "Click", workspace.recording.isArmed (t->number) ? "Don't record" : "Get ready to record" }, { "Right click", "Choose the input" } } };
         case Part::mute:    return { t->name + ", mute", { { "Click", t->mute ? "Unmute" : "Mute" }, { "Drag", "Several tracks" }, { "M", "Shortcut" } } };
         case Part::solo:    return { t->name + ", solo", { { "Click", t->solo ? "Unsolo" : "Solo" }, { "Drag", "Several tracks" }, { "S", "Shortcut" } } };
         case Part::fader:   return { t->name + ", " + decibelText (t->volume) + " dB", { { "Drag", "Level" }, { "Shift drag", "Fine" }, { "Alt click", "0 dB" } } };

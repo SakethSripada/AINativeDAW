@@ -101,6 +101,10 @@ std::vector<PropertyInfo> makeProperties()
         [] (const Project& p, Ref ref) { return readingAt (p, ref).pitch; },
         [] (Transaction& t, Ref ref, double semitones) { changeReading (t, ref, [=] (Reading& r) { r.pitch = semitones; }); }));
 
+    list.push_back (toggleProperty (Kind::clip, "reverse", "Play the clip backwards",
+        [] (const Project& p, Ref ref) { return readingAt (p, ref).reversed; },
+        [] (Transaction& t, Ref ref, bool on) { audioclips::setReversed (t.project, clipAt (t.project, ref), on); }));
+
     return list;
 }
 

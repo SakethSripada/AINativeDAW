@@ -15,13 +15,14 @@ using notation::Ticks;
 /** How a clip reads its file. */
 struct Reading
 {
-    double offset = 0;                  // seconds into the file
+    double offset = 0;                  // seconds into the file, or into the reversed file
     double fileTempo = 120;             // beats per minute
     bool followsTempo = false;          // stretches the file from its own tempo to the song's
     double speed = 1;                   // when it doesn't follow
     bool keepsPitch = true;             // when the speed changes; off sounds like a turntable
     double pitch = 0;                   // semitones
     bool loops = false;                 // starts again at the end of the file
+    bool reversed = false;
 
     /** Seconds of the file that pass in one beat of the song. */
     double secondsPerBeat (double songTempo) const      { return followsTempo ? 60.0 / fileTempo : speed * 60.0 / songTempo; }
@@ -51,6 +52,9 @@ Reading readingOf (const te::WaveAudioClip&);
 /** Changes how the file is read. A clip that doesn't loop keeps the part of the file it plays,
     so its length changes with the speed. */
 void setReading (Project&, te::WaveAudioClip&, const Reading&);
+
+/** Turns the part that is heard around, rather than playing another part of the file. */
+void setReversed (Project&, te::WaveAudioClip&, bool);
 
 void setFile (Project&, te::WaveAudioClip&, const juce::File&);
 

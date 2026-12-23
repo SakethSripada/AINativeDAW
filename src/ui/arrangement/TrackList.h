@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/arrangement/ArrangementLayout.h"
+#include "ui/browser/BrowserItem.h"
 #include "ui/controls/ValueControl.h"
 #include "ui/support/Workspace.h"
 #include "ui/theme/Icons.h"
@@ -8,7 +9,8 @@
 namespace daw::ui
 {
 /** The track headers beside the timeline, drawn by one component. */
-class TrackList final : public juce::Component, public HintSource, public FrameClock::Client
+class TrackList final : public juce::Component, public HintSource, public DropReceiver, public FrameClock::Client,
+                        private Workspace::Listener
 {
 public:
     TrackList (Workspace&, ArrangementState&, ArrangementLayout&);
@@ -30,14 +32,15 @@ public:
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
+    std::optional<Drop> dropAt (juce::Point<int>, const BrowserItems&) override;
 
 private:
-    enum class Part { none, name, mute, solo, fader, fold, edge };
+    enum class Part { none, name, arm, mute, solo, fader, fold, edge };
 
     /** Where the parts of one header are, in this component's coordinates. */
     struct Places
     {
-        juce::Rectangle<int> row, icon, name, mute, solo, fader, level, fold, meter;
+        juce::Rectangle<int> row, icon, name, arm, mute, solo, fader, level, fold, meter;
         Places (const ArrangementLayout::Row&, const TrackItem&, int scrollY, int width);
         Part at (juce::Point<int>) const;
     };
@@ -51,7 +54,7 @@ private:
     ValueSpec levelSpec = ValueSpec::level ("Level");
     FineDrag faderDrag;
     std::optional<ProjectDrag> change;
-    int heightBefore = 0, dropAt = -1;
+    int heightBefore = 0, insertionY = -1;
     juce::String toggleTo;                          // while dragging across mute or solo buttons
     std::set<int> toggled;
     std::vector<commands::Session::PropertyValue> toggles;
@@ -63,6 +66,7 @@ private:
     void toggle (int track, Part);
     void dropTrack();
     void finishRename (int track, bool shouldKeep);
+    void recordingChanged() override                { repaint(); }
 };
 
 /** A picture for a track, guessed from its name because tracks don't record what they are. */

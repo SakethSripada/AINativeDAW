@@ -9,6 +9,7 @@
 #include "commands/Properties.h"
 #include "commands/SendCommands.h"
 #include "commands/Selection.h"
+#include "commands/SoundQueryText.h"
 #include "library/Presets.h"
 #include "model/Clips.h"
 #include "model/Patterns.h"
@@ -204,7 +205,7 @@ std::string describe (const Session& session, Ref ref)
     return {};
 }
 
-Result<std::string> readItem (const Session& session, const std::string& item)
+Result<std::string> readItem (const Session& session, const std::string& item, const ReadOptions& options)
 {
     auto& p = session.project();
     const auto open = item.find ('(');
@@ -238,6 +239,7 @@ Result<std::string> readItem (const Session& session, const std::string& item)
     const auto words = juce::String (juce::CharPointer_UTF8 (inside.c_str())).unquoted().toStdString();
     if (name == "plugins") return listInstalledPlugins (p.edit().engine, words);
     if (name == "presets") return listPresets (words);
+    if (name == "library") return options.sounds != nullptr ? listSounds (*options.sounds, inside, options.mayUseFile) : Error { "there is no library of sounds here" };
     if (const auto whole = p.find (name)) return describe (session, *whole);
 
     // Names may contain dots, and so may properties: "Kick 1.5".vol, d2.b1.freq.
@@ -320,7 +322,7 @@ Result<std::string> read (const Session& session, const std::string& query, cons
     for (auto& item : juce::StringArray::fromTokens (juce::String (juce::CharPointer_UTF8 (query.c_str())), ";", "\"'"))
     {
         if (item.trim().isEmpty()) continue;
-        const auto answer = readItem (session, item.trim().unquoted().toStdString());
+        const auto answer = readItem (session, item.trim().unquoted().toStdString(), options);
         if (! answer) return answer.error();
         text += "\n" + *answer;
     }
@@ -365,6 +367,15 @@ std::string help (const std::string& topic)
                "automation.set(d2.cutoff, '5=200Hz 9=8kHz') draws a whole curve; with bars=5..9 it replaces only those bars\n"
                "automation.clear(d2.cutoff, bars=5..9) removes points. read('d2.cutoff.automation'), read('t1.automation') show them";
 
+    if (topic == "library" || topic == "sounds")
+    {
+        std::string types;
+        for (auto& t : library::soundTypes()) types += std::string (", ") + t.id;
+        return "read(\"library('dusty kick', type=kick, tempo=80..100, key=Fm)\") lists sounds in the user's folders; every part is optional\n"
+               "types: loop, one shot" + types + "\n"
+               "Use a path it gives with audio.add(track, path, at=1) or sampler.sample = path";
+    }
+
     if (const auto text = helpForDevice (topic); ! text.empty())
         return text;
 
@@ -392,6 +403,6 @@ std::string help (const std::string& topic)
 
     std::string all;
     for (auto& c : registry.commands()) all += (all.empty() ? "" : " ") + c.id;
-    return "nothing about '" + topic + "'. Topics: notes, automation, song, track, pattern, clip, device, devices. Commands: " + all;
+    return "nothing about '" + topic + "'. Topics: notes, automation, library, song, track, pattern, clip, device, devices. Commands: " + all;
 }
 }

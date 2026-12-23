@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/browser/BrowserItem.h"
 #include "ui/controls/Fader.h"
 #include "ui/controls/Knob.h"
 #include "ui/mixer/StripLayout.h"
@@ -29,7 +30,7 @@ public:
 };
 
 /** One channel of the mixer: a track, a group or the master. */
-class MixerStrip final : public juce::Component, public HintSource
+class MixerStrip final : public juce::Component, public HintSource, public DropReceiver
 {
 public:
     MixerStrip (Workspace&, StripGroup&, int channel);
@@ -57,11 +58,12 @@ public:
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
+    std::optional<Drop> dropAt (juce::Point<int>, const BrowserItems&) override;
 
     std::function<void (int track)> onRename;
 
 private:
-    enum class Part { none, name, slot, power, add, send, addSend, mute, solo, level, peak, output };
+    enum class Part { none, name, slot, power, add, send, addSend, arm, mute, solo, level, peak, output };
     struct Place { Part part = Part::none; int slot = 0; bool operator== (const Place&) const = default; };
 
     Workspace& workspace;
@@ -83,8 +85,7 @@ private:
     Place find (juce::Point<int>) const;
     void setHovered (Place);
     juce::Rectangle<int> meterArea() const;
-    juce::Rectangle<int> muteArea() const;
-    juce::Rectangle<int> soloArea() const;
+    juce::Rectangle<int> toggleArea (Part) const;
     juce::Colour ground() const;
     int slotRows() const                    { return (int) devices().size() + 1; }
     void scrollSlots (int by);

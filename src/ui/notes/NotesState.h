@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/support/MusicalKey.h"
+#include "model/MusicalKey.h"
 #include "ui/support/TimeAxis.h"
 #include <array>
 #include <vector>

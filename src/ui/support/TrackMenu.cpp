@@ -6,6 +6,34 @@
 
 namespace daw::ui
 {
+namespace
+{
+juce::PopupMenu sourceMenu (Workspace& workspace, int number)
+{
+    auto& recording = workspace.recording;
+    const auto source = recording.sourceOf (number);
+    const auto inputs = recording.audioInputs();
+    juce::PopupMenu menu;
+    menu.addItem ("Keyboards", true, recording.isArmed (number) && source.isEmpty(), [&recording, number] { recording.setSource (number, {}); });
+
+    for (auto& input : inputs)
+        menu.addItem (input.name, true, source == input.id, [&recording, number, id = input.id] { recording.setSource (number, id); });
+
+    // Opening them is left until it's asked for, as the system may ask about the microphone.
+    if (inputs.empty())
+        menu.addItem ("Microphone or line in", [&recording, number] { if (recording.openAudioInputs()) recording.setSource (number, recording.audioInputs().front().id); });
+
+    menu.addSeparator();
+    menu.addItem ("Hear the input while recording", true, recording.isMonitoring(), [&recording] { recording.setMonitoring (! recording.isMonitoring()); });
+    return menu;
+}
+}
+
+void showSourceMenu (Workspace& workspace, int number)
+{
+    sourceMenu (workspace, number).showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (220).withStandardItemHeight (24));
+}
+
 void showTrackMenu (Workspace& workspace, int number, std::function<void()> rename)
 {
     const auto* t = workspace.scene.track (number);
@@ -38,6 +66,7 @@ void showTrackMenu (Workspace& workspace, int number, std::function<void()> rena
     menu.addSubMenu ("Colour", colours);
     add ("Duplicate", Action::duplicateTrack, Icon::copy, [&workspace, number] { workspace.perform<commands::TrackCopy> ({ TrackRef { number }, {} }); });
     if (! t->isGroup) add ("Group", Action::groupTracks, Icon::folder, [&workspace, number] { workspace.perform<commands::TrackGroup> ({ "Group", std::vector { TrackRef { number } } }); });
+    if (! t->isGroup) menu.addSubMenu ("Record from", sourceMenu (workspace, number));
     menu.addSeparator();
     add ("Delete", Action::deleteTrack, Icon::bin, [&workspace, number] { workspace.perform<commands::TrackDelete> ({ { TrackRef { number } } }); });
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (200).withStandardItemHeight (24));

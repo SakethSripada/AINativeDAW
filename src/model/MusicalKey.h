@@ -3,7 +3,7 @@
 #include <juce_core/juce_core.h>
 #include <optional>
 
-namespace daw::ui
+namespace daw
 {
 /** A key such as "F#m", which marks the rows of the note grid. Major and natural minor. */
 struct MusicalKey

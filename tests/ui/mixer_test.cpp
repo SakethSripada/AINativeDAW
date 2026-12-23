@@ -42,8 +42,7 @@ b.vol = -6)")
 
     juce::Point<int> mute (int channel)
     {
-        const auto area = strip (channel).layout().toggles;
-        return { area.getX() + area.getWidth() / 4, area.getCentreY() };
+        return strip (channel).layout().toggles.getCentre();        // between record and solo
     }
 
     static constexpr int left = juce::ModifierKeys::leftButtonModifier;
@@ -171,4 +170,44 @@ TEST_CASE ("the master's loudness and true peak are those of the output", "[ui][
     meter.restart();
     meter.process (silence.data(), silence.data(), 480);
     CHECK (meter.truePeak() < -60.0f);
+}
+
+TEST_CASE_METHOD (Mix, "effects from the browser go between the slots of a strip, instruments to its track", "[ui][mixer][browser]")
+{
+    BrowserItem reverb { .kind = BrowserItem::Kind::device, .name = "Reverb" };
+    reverb.device = "reverb";
+    const auto second = strip (1).layout().slot (1);
+    const auto between = strip (1).dropAt ({ second.getCentreX(), second.getY() + 1 }, { reverb });
+    REQUIRE (between);
+    CHECK (between->hint == "Add Reverb to Drums");
+    REQUIRE (session.run (between->script.toStdString(), {}));
+    CHECK (scene().devicesOn (1)[1].type == "reverb");
+    CHECK (scene().devicesOn (1)[2].type == "compressor");
+
+    const auto onFader = strip (1).dropAt ({ 20, strip (1).getHeight() - 60 }, { reverb });
+    REQUIRE (onFader);
+    REQUIRE (session.run (onFader->script.toStdString(), {}));
+    CHECK (scene().devicesOn (1).back().type == "reverb");
+
+    BrowserItem synth { .kind = BrowserItem::Kind::device, .name = "Wavetable" };
+    synth.device = "wavetable";
+    synth.isInstrument = true;
+    CHECK_FALSE (strip (masterChannel).dropAt ({ 20, 100 }, { synth }));
+    const auto instrument = strip (2).dropAt ({ 20, 10 }, { synth });
+    REQUIRE (instrument);
+    REQUIRE (session.run (instrument->script.toStdString(), {}));
+    CHECK (scene().devicesOn (2)[0].type == "wavetable");
+}
+
+TEST_CASE_METHOD (Mix, "the first switch of a strip gets its track ready to record", "[ui][mixer]")
+{
+    REQUIRE (session.run ("device.add(t1, 'drum')", {}));
+    const auto toggles = strip (1).layout().toggles;
+    const juce::Point<int> arm { toggles.getX() + 4, toggles.getCentreY() };
+    const auto revision = session.revision();
+    click (strip (1), arm);
+    CHECK (view->state().recording.isArmed (1));
+    CHECK (session.revision() == revision);             // not part of the song
+    click (strip (1), arm);
+    CHECK_FALSE (view->state().recording.isArmed (1));
 }

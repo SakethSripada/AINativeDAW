@@ -1,7 +1,7 @@
 #pragma once
 
 #include "DeviceDisplay.h"
-#include "Waveform.h"
+#include "SampleOutline.h"
 #include "ui/controls/Button.h"
 #include "devices/SampleLoader.h"
 
@@ -30,7 +30,7 @@ protected:
     devices::SamplePtr sample;              // null while there is none
 
     void draw (juce::Graphics&) final;
-    virtual void drawSample (juce::Graphics&, const Waveform&) = 0;
+    virtual void drawSample (juce::Graphics&, const SampleOutline&) = 0;
     virtual void sampleChanged()                            {}
     void press (const juce::MouseEvent&) override           { if (sample == nullptr) chooseFile(); }
 
@@ -40,7 +40,7 @@ protected:
     Axis positionAxis (std::string id) const                { return { std::move (id), [this] (float x) { return percentAt (x); } }; }
 
 private:
-    Waveform waveform;
+    SampleOutline waveform;
     devices::SampleLoader::State state = devices::SampleLoader::State::empty;
     juce::String problem;
     float playhead = 0.0f;

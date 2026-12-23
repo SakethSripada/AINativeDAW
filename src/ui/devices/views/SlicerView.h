@@ -20,7 +20,7 @@ private:
 
     void sampleChanged() override;
     void valuesChanged() override;
-    void drawSample (juce::Graphics&, const Waveform&) override;
+    void drawSample (juce::Graphics&, const SampleOutline&) override;
 };
 
 class SlicerView final : public DeviceView

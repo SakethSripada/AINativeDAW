@@ -76,8 +76,10 @@ agents can connect at all:
 - Replies quote text from the project, such as track names, on one line. The tool descriptions
   tell models to treat it as data. That makes hidden instructions easier to recognise; it can't
   guarantee that a model ignores them.
-- Scripts can load audio files into devices, only from folders the user allows
-  (`AgentAccess::setSampleFolders`). In the application those are the saved project's own folder and the ones added in Settings. Links that lead out of a folder are refused.
+- Scripts can load audio files into devices and clips, only from folders the user allows
+  (`AgentAccess::setSampleFolders`). In the application those are the saved project's own folder and the ones added in Settings,
+  and the folders of the browser for which the user has chosen "Let agents use these sounds".
+  `read("library('dusty kick', type=kick)")` searches only those. Links that lead out of a folder are refused.
   They can add installed plugins, which are code from others, and save presets, which are small
   text files in the user's preset folder; they can't replace one that is there.
 - `export` writes audio only into folders the user has opened for it

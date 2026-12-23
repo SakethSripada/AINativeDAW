@@ -49,9 +49,12 @@ public:
         bool mute = false;
         float slot = 0.0f, slots = 1.0f;                // of a summary: its share of the row
         int colourOf = 0;                               // the track whose colour it has
+        bool isAudio = false;
+        Ticks fadeIn = 0, fadeOut = 0;                  // of audio
     };
 
-    enum class Zone { body, start, end };
+    /** The last three are in the top of audio clips. */
+    enum class Zone { body, start, end, fadeIn, fadeOut, gain };
 
     struct Hit
     {
@@ -72,6 +75,9 @@ public:
     std::size_t indexOf (const Row& r) const                        { return (std::size_t) (&r - rowList.data()); }
 
     Hit hitTest (juce::Point<int>, const TimeAxis&) const;
+
+    /** Where a clip's fades are dragged from. They follow the ends of the fades. */
+    static std::pair<double, double> fadeHandles (const Block&, const TimeAxis&);
 
     /** The clips that touch an area of the content. */
     std::vector<int> clipsIn (juce::Rectangle<int>, const TimeAxis&) const;

@@ -169,20 +169,27 @@ void DevicesView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWh
 }
 
 //==============================================================================
+int DevicesView::insertionAt (int x) const
+{
+    return (int) std::count_if (panels.begin(), panels.end(), [&] (auto& p) { return x > p->getBounds().getCentreX(); });
+}
+
+int DevicesView::insertionX (int index) const
+{
+    return index < (int) panels.size() ? panels[(std::size_t) index]->getX() - 2 : panels.empty() ? padding : panels.back()->getRight() + 2;
+}
+
 void DevicesView::setInsertion (int index)
 {
     dropIndex = index;
-    const int x = index < 0 ? -1 : index < (int) panels.size() ? panels[(std::size_t) index]->getX() - 2 : panels.empty() ? padding : panels.back()->getRight() + 2;
+    const int x = index < 0 ? -1 : insertionX (index);
     if (std::exchange (chain.insertion, x) != x) chain.repaint();
 }
 
 void DevicesView::drag (int device, juce::Point<int> screenPosition)
 {
     dragged = device;
-    const int x = chain.getLocalPoint (nullptr, screenPosition).x;
-    int index = 0;
-    for (auto& p : panels) if (x > p->getBounds().getCentreX()) ++index;
-    setInsertion (index);
+    setInsertion (insertionAt (chain.getLocalPoint (nullptr, screenPosition).x));
 
     const auto here = viewport.getLocalPoint (nullptr, screenPosition);
     viewport.autoScroll (here.x, here.y, 40, 12);

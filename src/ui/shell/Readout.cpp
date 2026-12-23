@@ -1,5 +1,5 @@
 #include "Readout.h"
-#include "ui/support/MusicalKey.h"
+#include "model/MusicalKey.h"
 #include "ui/support/TimeText.h"
 
 namespace daw::ui

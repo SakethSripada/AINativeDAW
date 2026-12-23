@@ -101,13 +101,57 @@ void ClipPainter::paintMarks (juce::Graphics& g, const ClipOverview& overview, c
     g.fillRectList (rectangles);
 }
 
+void ClipPainter::paintWaveform (juce::Graphics& g, const AudioItem& audio, const Waveform& waveform, const ArrangementLayout::Block& block,
+                                 juce::Rectangle<float> content, const TimeAxis& axis, juce::Rectangle<int> visible)
+{
+    const double total = waveform.seconds();
+    if (total <= 0 || content.getHeight() < 3.0f) return;
+    rectangles.clear();
+
+    // One column for each pixel of the screen, which is finer than ours on some displays.
+    const double column = 1.0 / juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+    const double secondsPerPixel = axis.ticksPerPixel / (double) notation::ticksPerBeat * audio.secondsPerBeat;
+    const double left = axis.toX (block.start), width = secondsPerPixel * column;
+    const double from = std::floor (juce::jmax ((double) content.getX(), (double) visible.getX()) / column) * column;
+    const double to = juce::jmin ((double) content.getRight(), (double) visible.getRight());
+    const float middle = content.getCentreY(), half = content.getHeight() / 2.0f;
+    const double fadeIn = axis.pixels (block.fadeIn), fadeOut = axis.pixels (block.fadeOut), right = axis.toX (block.end);
+
+    for (double x = from; x < to; x += column)
+    {
+        double at = audio.offset + (x - left) * secondsPerPixel;
+        if (audio.loops) at = std::fmod (at, total); else if (at >= total) break;
+        const auto peak = audio.reversed ? waveform.between (total - at - width, total - at) : waveform.between (at, at + width);
+
+        const double fade = juce::jmin (fadeIn > 0 ? (x - left) / fadeIn : 1.0, fadeOut > 0 ? (right - x) / fadeOut : 1.0, 1.0);
+        const float scale = audio.gain * (float) juce::jmax (0.0, fade) * half / 127.0f;
+        const float top = juce::jmin (half, (float) peak.high * scale), bottom = juce::jmax (-half, (float) peak.low * scale);
+        rectangles.addWithoutMerging ({ (float) x, middle - top - 0.25f, (float) column, juce::jmax (0.5f, top - bottom + 0.5f) });
+    }
+
+    g.fillRectList (rectangles);
+}
+
+void ClipPainter::paintFades (juce::Graphics& g, const ArrangementLayout::Block& block, juce::Rectangle<float> area, juce::Rectangle<float> content, const TimeAxis& axis, bool showHandles)
+{
+    const float top = content.getY(), bottom = content.getBottom();
+    const auto line = [&] (Ticks silent, Ticks full) { g.drawLine ((float) axis.toX (silent), bottom, (float) axis.toX (full), top, 1.0f); };
+    if (block.fadeIn > 0)  line (block.start, block.start + block.fadeIn);
+    if (block.fadeOut > 0) line (block.end, block.end - block.fadeOut);
+    if (! showHandles) return;
+
+    const auto [fadeIn, fadeOut] = ArrangementLayout::fadeHandles (block, axis);
+    for (const double x : { fadeIn, fadeOut }) g.fillRect ((float) x - 3.0f, area.getY() + 2.0f, 6.0f, 6.0f);
+}
+
 void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const ArrangementLayout::Block& block, juce::Rectangle<float> area,
                          const TimeAxis& axis, juce::Rectangle<int> visible, Style style)
 {
     using Type = ArrangementLayout::Block::Type;
     const auto* pattern = scene.pattern (block.pattern);
     const auto* track = scene.track (block.colourOf);
-    if (pattern == nullptr || track == nullptr) return;
+    const auto* clip = block.isAudio ? scene.clip (block.clip) : nullptr;
+    if ((pattern == nullptr && clip == nullptr) || track == nullptr) return;
 
     const auto& colours = TrackColours::of (track->colour);
     const bool isPart = block.type == Type::lane;
@@ -126,16 +170,32 @@ void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const Arrangemen
 
         const bool hasName = ! isPart, isRoomy = area.getHeight() > 36.0f;
         const float nameHeight = ! hasName ? 4.0f : isRoomy ? 17.0f : 15.0f;
-        if (area.getHeight() >= 28.0f || isPart)
-            paintMarks (g, overviewOf (*pattern, block.channel), block, pattern->length,
-                        area.withTrimmedTop (nameHeight).withTrimmedBottom (4.0f), axis, visible);
+        const auto content = area.withTrimmedTop (nameHeight).withTrimmedBottom (4.0f);
+        const bool showsHandles = clip != nullptr && style.isHovered && area.getHeight() >= 32.0f && area.getWidth() >= 60.0f;
+        juce::String title = clip != nullptr ? clip->audio->name : pattern->name;
+
+        if (clip != nullptr)
+        {
+            const auto entry = waveforms.get (clip->audio->file);
+            if (entry.state == Waveforms::State::unreadable)                         title = "File missing: " + title;
+            else if (entry.waveform != nullptr && area.getHeight() >= 28.0f)         paintWaveform (g, *clip->audio, *entry.waveform, block, content, axis, visible);
+            if (area.getHeight() >= 32.0f) paintFades (g, block, area, content, axis, showsHandles);
+        }
+        else if (area.getHeight() >= 28.0f || isPart)
+        {
+            paintMarks (g, overviewOf (*pattern, block.channel), block, pattern->length, content, axis, visible);
+        }
 
         if (hasName)
         {
             // The name follows the view, so that a long clip can always be told apart.
             auto name = area.toNearestInt().withHeight (juce::jmin (17, (int) area.getHeight())).reduced (5, 0);
             name.setLeft (juce::jmin (juce::jmax (name.getX(), 5), name.getRight()));
-            if (name.getRight() > visible.getX() && name.getX() < visible.getRight()) drawText (g, pattern->name, TextStyle::smallStrong, name);
+
+            // Clear of the handle that sits in the corner until there is a fade.
+            if (const auto handle = ArrangementLayout::fadeHandles (block, axis).first; showsHandles && handle < area.getX() + 40.0f)
+                name.setLeft (juce::jlimit (name.getX(), name.getRight(), (int) handle + 6));
+            if (name.getRight() > visible.getX() && name.getX() < visible.getRight()) drawText (g, title, TextStyle::smallStrong, name);
         }
     }
 

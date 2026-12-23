@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/browser/BrowserItem.h"
 #include "ui/controls/EmptyState.h"
 #include "ui/devices/DevicePanel.h"
 #include "ui/support/Pane.h"
@@ -7,7 +8,7 @@
 namespace daw::ui
 {
 /** The devices of the current track side by side, in the order that sound passes them. */
-class DevicesView final : public Pane, private Workspace::Listener, private Selection::Listener, private FrameClock::Client
+class DevicesView final : public Pane, public DropReceiver, private Workspace::Listener, private Selection::Listener, private FrameClock::Client
 {
 public:
     explicit DevicesView (Workspace&);
@@ -24,6 +25,7 @@ public:
     void resized() override;
     void visibilityChanged() override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    std::optional<Drop> dropAt (juce::Point<int>, const BrowserItems&) override;
 
 private:
     /** Holds the panels and draws where a dragged one would go. */
@@ -64,6 +66,8 @@ private:
     void showDevice (int device);
     void drag (int device, juce::Point<int> screenPosition);
     void drop (juce::ModifierKeys);
+    int insertionAt (int x) const;          // in the chain
+    int insertionX (int index) const;
     void setInsertion (int index);
     void pick();
 };

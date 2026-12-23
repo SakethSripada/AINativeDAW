@@ -36,6 +36,7 @@ TrackList::Places::Places (const ArrangementLayout::Row& r, const TrackItem& t, 
     top.removeFromLeft (7);
     solo = top.removeFromRight (20);
     mute = top.removeFromRight (20);
+    if (! t.isGroup) arm = top.removeFromRight (20);
     name = top.withTrimmedRight (4);
     if (isShort) return;
 
@@ -49,6 +50,7 @@ TrackList::Part TrackList::Places::at (juce::Point<int> p) const
 {
     if (! row.contains (p))                             return Part::none;
     if (p.y >= row.getBottom() - 3)                     return Part::edge;
+    if (arm.contains (p))                               return Part::arm;
     if (mute.contains (p))                              return Part::mute;
     if (solo.contains (p))                              return Part::solo;
     if (fader.expanded (2, 2).contains (p))             return Part::fader;
@@ -62,9 +64,14 @@ TrackList::TrackList (Workspace& w, ArrangementState& s, ArrangementLayout& l) :
     setOpaque (true);
     setTitle ("Tracks");
     workspace.clock.add (*this);
+    workspace.addListener (this);
 }
 
-TrackList::~TrackList()     { workspace.clock.remove (*this); }
+TrackList::~TrackList()
+{
+    workspace.removeListener (this);
+    workspace.clock.remove (*this);
+}
 
 TrackList::Hovered TrackList::find (juce::Point<int> p) const
 {
@@ -110,10 +117,10 @@ void TrackList::paint (juce::Graphics& g)
         if (const auto* track = workspace.scene.track (row.track)) paintTrack (g, *track, Places (row, *track, state.scrollY, getWidth()));
     }
 
-    if (dropAt >= 0)
+    if (insertionY >= 0)
     {
         g.setColour (colour::select);
-        g.fillRect (0, dropAt - state.scrollY - 1, getWidth(), 2);
+        g.fillRect (0, insertionY - state.scrollY - 1, getWidth(), 2);
     }
 }
 
@@ -133,6 +140,7 @@ void TrackList::paintTrack (juce::Graphics& g, const TrackItem& t, const Places&
         drawIcon (g, iconFor (t), p.icon.toFloat(), 14.0f);
         g.setColour (t.mute || t.isSilenced ? colour::text3 : colour::text);
         drawText (g, t.name, isCurrent ? TextStyle::strong : TextStyle::body, p.name);
+        if (! t.isGroup) drawLetterToggle (g, p.arm.withSizeKeepingCentre (toggleWidth, toggleHeight), "R", workspace.recording.isArmed (t.number), colour::record, partHovered (Part::arm), false, isCurrent);
         drawLetterToggle (g, p.mute.withSizeKeepingCentre (toggleWidth, toggleHeight), "M", t.mute, colour::mute, partHovered (Part::mute), t.isSilenced, isCurrent);
         drawLetterToggle (g, p.solo.withSizeKeepingCentre (toggleWidth, toggleHeight), "S", t.solo, colour::solo, partHovered (Part::solo), false, isCurrent);
 

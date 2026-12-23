@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/arrangement/ClipPainter.h"
+#include "ui/browser/BrowserItem.h"
 #include "ui/support/CanvasDrag.h"
 #include "ui/support/Pane.h"
 #include "ui/support/Workspace.h"
@@ -8,7 +9,7 @@
 namespace daw::ui
 {
 /** The timeline: grid, clips and playhead, drawn by one component. */
-class ArrangementCanvas final : public juce::Component, public HintSource, public FrameClock::Client
+class ArrangementCanvas final : public juce::Component, public HintSource, public DropReceiver, public FrameClock::Client
 {
 public:
     ArrangementCanvas (Workspace&, ArrangementState&, ArrangementLayout&);
@@ -43,6 +44,7 @@ public:
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     void mouseMagnify (const juce::MouseEvent&, float) override;
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
+    std::optional<Drop> dropAt (juce::Point<int>, const BrowserItems&) override;
 
 private:
     ClipPainter painter;
@@ -51,7 +53,7 @@ private:
     int hoveredClip = 0, hoveredPattern = 0;
     int playheadX = -1;
     std::optional<Ticks> dropLine;
-    bool isFollowing = true, wasPlaying = false;
+    bool isFollowing = true, wasPlaying = false, wasRecording = false;
 
     std::unique_ptr<CanvasDrag> beginDrag (const juce::MouseEvent&);
     void setHovered (const ArrangementLayout::Hit&);
@@ -59,6 +61,7 @@ private:
     void paintGrid (juce::Graphics&, juce::Rectangle<int> visible) const;
     void paintRow (juce::Graphics&, const ArrangementLayout::Row&, juce::Rectangle<int> visible);
     void paintMarks (juce::Graphics&) const;
+    void paintRecording (juce::Graphics&) const;
     void paintEmptyState (juce::Graphics&) const;
 };
 

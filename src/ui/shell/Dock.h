@@ -18,6 +18,7 @@ public:
     std::function<void()> onStateChanged;           // opened, closed, maximised or another tab
 
     void setEditor (Editor, std::unique_ptr<Pane>);
+    void setLabel (Editor e, juce::String label)    { tabs.setLabel ((int) e, std::move (label)); }
     void show (Editor);
     void setOpen (bool);
     void setMaximised (bool);

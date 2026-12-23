@@ -22,7 +22,7 @@ struct Recorder final : dsp::Processor
 
     static constexpr dsp::ParameterInfo table[]
     {
-        { "level", "Level", 0, 1, 0.5f },
+        { "input", "Input", 0, 1, 0.5f },
         { "lookahead", "Lookahead", 0, 100, 0, dsp::Unit::milliseconds, dsp::Scale::linear, {}, {}, false }
     };
 

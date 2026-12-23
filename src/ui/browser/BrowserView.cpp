@@ -1,0 +1,453 @@
+#include "BrowserView.h"
+#include "commands/ProjectFiles.h"
+#include "ui/browser/Placing.h"
+
+namespace daw::ui
+{
+namespace
+{
+constexpr int rowHeight = 22, indent = 14, chipHeight = 18;
+
+juce::ScaledImage dragImage (const juce::String& name)
+{
+    constexpr double scale = 2;
+    const int width = juce::jmin (240, (int) std::ceil (textWidth (name, TextStyle::strong)) + 20);
+    juce::Image image (juce::Image::ARGB, (int) (width * scale), (int) (rowHeight * scale), true);
+    juce::Graphics g (image);
+    g.addTransform (juce::AffineTransform::scale ((float) scale));
+    g.setColour (colour::on);
+    g.fillRoundedRectangle (0, 0, (float) width, (float) rowHeight, size::radiusItem);
+    g.setColour (colour::ink);
+    drawText (g, name, TextStyle::strong, juce::Rectangle<int> (width, rowHeight).reduced (10, 0));
+    return { image, scale };
+}
+}
+
+juce::ScaledImage BrowserView::List::createSnapshotOfRows (const juce::SparseSet<int>& rows, int& x, int& y)
+{
+    const auto pointer = getMouseXYRelative();
+    x = pointer.x + 14;
+    y = pointer.y + 10;
+    return dragImage (getListBoxModel()->getNameForRow (rows[0]));
+}
+
+BrowserView::BrowserView (Workspace& w, Host h)
+    : workspace (w), host (std::move (h)), tree (w.session.project().edit().engine, host.state.openBranches), preview (w, host.player, host.state.preview)
+{
+    setOpaque (true);
+    setTitle ("Browser");
+
+    search.setFont (fontFor (TextStyle::body));
+    search.setTextToShowWhenEmpty ("Search sounds, devices, files", colour::text3);
+    search.setTitle ("Search the browser");
+    search.setIndents (26, 4);
+    search.onTextChange = [this] { queryChanged(); };
+    search.onEscapeKey = [this] { if (! stepBack()) list.grabKeyboardFocus(); };
+    search.onReturnKey = [this]
+    {
+        list.grabKeyboardFocus();
+        for (int i = 0; i < getNumRows(); ++i) if (tree.itemAt (i)) return list.selectRow (i);
+    };
+
+    list.setRowHeight (rowHeight);
+    list.setColour (juce::ListBox::backgroundColourId, colour::panel);
+    list.getViewport()->setScrollBarThickness (10);
+    addAndMakeVisible (search);
+    addAndMakeVisible (list);
+    addChildComponent (preview);
+    preview.onDrag = [this] (const BrowserItem& item) { beginDrag (item); };
+
+    host.sounds.addListener (this);
+    workspace.session.addListener (this);
+    readProjectFiles();
+    soundsChanged();
+}
+
+BrowserView::~BrowserView()
+{
+    workspace.session.removeListener (this);
+    host.sounds.removeListener (this);
+    preview.stop();
+}
+
+//==============================================================================
+/** Keeps the scroll position, and the selection on the same thing although its row moves. */
+void BrowserView::changeRows (const std::function<void()>& change)
+{
+    const auto scroll = list.getViewport()->getViewPositionY();
+    const int before = list.getSelectedRow();
+    const auto selected = before >= 0 && before < getNumRows() ? std::optional (tree.rows()[(std::size_t) before]) : std::nullopt;
+    change();
+    list.updateContent();
+    list.getViewport()->setViewPosition (0, scroll);
+    if (! selected) return;
+
+    int nearest = -1;
+    for (int i = 0; i < getNumRows(); ++i)
+    {
+        const auto& row = tree.rows()[(std::size_t) i];
+        if (row.type == selected->type && row.id == selected->id && row.text == selected->text && row.depth == selected->depth
+             && (nearest < 0 || std::abs (i - before) < std::abs (nearest - before)))
+            nearest = i;
+    }
+
+    juce::SparseSet<int> rows;
+    if (nearest >= 0) rows.addRange ({ nearest, nearest + 1 });
+    list.setSelectedRows (rows, juce::dontSendNotification);
+}
+
+void BrowserView::rebuild()
+{
+    changeRows ([this] { tree.rebuild(); });
+    updateChips();
+    repaint();
+}
+
+void BrowserView::queryChanged()
+{
+    tree.query.words = search.getText();
+    list.deselectAllRows();
+    tree.rebuild();
+    list.updateContent();
+    list.setVerticalPosition (0);
+    updateChips();
+    resized();
+    repaint();
+}
+
+void BrowserView::searchFor (const juce::String& text)      
+{
+    search.setText (text, false);
+    queryChanged();
+}
+
+void BrowserView::soundsChanged()
+{
+    changeRows ([this]
+    {
+        tree.setSounds (host.sounds.index(), host.sounds.folders());
+        tree.rebuild();
+    });
+    updateChips();
+    resized();
+    repaint();
+}
+
+/** Whether files are still there is for the disk to say, so a worker asks. */
+void BrowserView::readProjectFiles()
+{
+    std::vector<juce::File> files;
+    for (auto& use : commands::filesUsed (workspace.session.project()))
+        if (std::find (files.begin(), files.end(), use.file) == files.end()) files.push_back (use.file);
+
+    if (std::exchange (projectFiles, files) == files) return;
+
+    worker.addJob ([view = SafePointer (this), files]
+    {
+        const auto missing = (int) std::count_if (files.begin(), files.end(), [] (auto& f) { return ! f.existsAsFile(); });
+        juce::MessageManager::callAsync ([view, files, missing]
+        {
+            if (view == nullptr || view->projectFiles != files) return;
+            view->tree.setProjectFiles (files, missing);
+            view->rebuild();
+        });
+    });
+}
+
+void BrowserView::addFolder (const juce::File& folder)
+{
+    auto folders = host.sounds.folders();
+    if (std::any_of (folders.begin(), folders.end(), [&] (auto& f) { return f.file == folder; })) return workspace.report ({ folder.getFileName().toStdString() + " is in the browser already" });
+    folders.push_back ({ folder });
+    host.sounds.setFolders (std::move (folders));
+}
+
+//==============================================================================
+/** The ones in use come first and stay, so that they can be switched off again. */
+void BrowserView::updateChips()
+{
+    chips.clear();
+
+    const auto add = [this] (const juce::String& text, bool isOn, std::function<void()> toggle)
+    {
+        auto& chip = *chips.emplace_back (std::make_unique<Button> (text, Icon::none, text, Button::Face::solid));
+        chip.setToggleState (isOn, juce::dontSendNotification);
+        chip.setTooltip (isOn ? "Show all again" : "Show only these");
+        addChildComponent (chip);
+
+        // Later, because this deletes the chip.
+        chip.onClick = [view = SafePointer (this), toggle = std::move (toggle)] { juce::MessageManager::callAsync ([view, toggle] { if (view != nullptr) { toggle(); view->queryChanged(); } }); };
+    };
+
+    auto& q = tree.query;
+    const auto nameOf = [] (const std::string& type)
+    {
+        if (type == "loop") return juce::String ("Loops");
+        for (auto& t : library::soundTypes()) if (type == t.id) return juce::String (t.plural);
+        return toJuce (type);
+    };
+
+    if (! q.type.empty())   add (nameOf (q.type), true, [&q] { q.type.clear(); });
+    if (q.tempo)            add (juce::String (juce::roundToInt (q.tempo->getStart() + q.tempo->getLength() / 2)) + " BPM", true, [&q] { q.tempo.reset(); });
+    if (q.key)              add (q.key->toText(), true, [&q] { q.key.reset(); });
+
+    const auto& common = tree.suggestions();
+    for (std::size_t i = 0; i < 3; ++i)
+    {
+        if (q.type.empty() && i < common.types.size())  add (nameOf (common.types[i]), false, [&q, type = common.types[i]] { q.type = type; });
+        if (! q.tempo && i < common.tempos.size())      add (juce::String (common.tempos[i]) + " BPM", false, [&q, tempo = common.tempos[i]] { q.tempo = juce::Range<double> (tempo - 0.5, tempo + 0.5); });
+        if (! q.key && i < common.keys.size())          add (common.keys[i].toText(), false, [&q, key = common.keys[i]] { q.key = key; });
+    }
+
+    layoutChips();
+}
+
+/** One line of them; those that don't fit are left out. */
+void BrowserView::layoutChips()
+{
+    int x = searchArea().getX();
+    for (auto& chip : chips)
+    {
+        const int width = chip->idealWidth() - 4;
+        chip->setBounds (x, searchArea().getBottom() + 7, width, chipHeight);
+        chip->setVisible (x + width <= searchArea().getRight());
+        if (chip->isVisible()) x += width + size::gap;
+    }
+}
+
+void BrowserView::resized()
+{
+    search.setBounds (searchArea());
+    layoutChips();
+    auto area = getLocalBounds().withTop (searchArea().getBottom() + 7 + (chips.empty() ? 0 : chipHeight + 7));
+    if (tree.searchedInstead().isNotEmpty() || (! tree.query.isEmpty() && tree.rows().empty())) area.removeFromTop (36);
+    if (preview.isVisible()) preview.setBounds (area.removeFromBottom (PreviewStrip::height));
+    list.setBounds (area.withTrimmedTop (1));
+}
+
+void BrowserView::paint (juce::Graphics& g)
+{
+    g.fillAll (colour::panel);
+    const int top = searchArea().getBottom() + 7 + (chips.empty() ? 0 : chipHeight + 7);
+    g.setColour (colour::edge);
+    g.fillRect (0, top - 1, getWidth(), 1);
+
+    const auto wanted = "Nothing for '" + tree.query.words.trim() + "'";
+    const auto note = juce::Rectangle<int> (10, top + 2, getWidth() - 20, 32);
+    g.setColour (colour::text2);
+
+    if (tree.searchedInstead().isNotEmpty())
+    {
+        drawText (g, wanted, TextStyle::body, note.withHeight (16));
+        drawText (g, "Showing '" + tree.searchedInstead() + "'", TextStyle::body, note.withTrimmedTop (16));
+    }
+    else if (! tree.query.isEmpty() && tree.rows().empty())
+    {
+        drawText (g, tree.query.words.trim().isEmpty() ? juce::String ("No sound has all of these") : wanted, TextStyle::body, note);
+    }
+}
+
+void BrowserView::paintOverChildren (juce::Graphics& g)
+{
+    g.setColour (colour::text2);
+    drawIcon (g, Icon::search, searchArea().removeFromLeft (28).toFloat(), 13.0f);
+}
+
+//==============================================================================
+void BrowserView::paintListBoxItem (int number, juce::Graphics& g, int width, int height, bool isSelected)
+{
+    if (number < 0 || number >= getNumRows()) return;
+    const auto& row = tree.rows()[(std::size_t) number];
+    auto area = juce::Rectangle<int> (width, height).reduced (8, 0);
+
+    if (row.type == BrowserRow::Type::missing)
+    {
+        g.fillAll (colour::mute);
+        g.setColour (colour::ink);
+        drawText (g, "Locate", TextStyle::strong, area.removeFromRight (48), juce::Justification::centredRight);
+        return drawText (g, row.text, TextStyle::body, area);
+    }
+
+    if (isSelected) g.fillAll (colour::row);
+
+    if (row.isFirstOfGroup)
+    {
+        g.setColour (colour::edge);
+        g.fillRect (0, 0, width, 1);
+    }
+
+    area.removeFromLeft (row.depth * indent);
+    const auto arrow = area.removeFromLeft (14).toFloat();
+    const bool isItem = row.type == BrowserRow::Type::item;
+
+    if (row.type == BrowserRow::Type::branch)
+    {
+        g.setColour (colour::text3);
+        drawIcon (g, row.isOpen ? Icon::chevronDown : Icon::chevronRight, arrow, 12.0f);
+    }
+
+    if (row.icon != Icon::none)
+    {
+        g.setColour (isItem ? colour::text3 : colour::text2);
+        drawIcon (g, row.icon, area.removeFromLeft (18).toFloat(), 13.0f);
+        area.removeFromLeft (4);
+    }
+
+    if (row.detail.isNotEmpty())
+    {
+        g.setColour (colour::text3);
+        drawText (g, row.detail, TextStyle::small, area.removeFromRight ((int) std::ceil (textWidth (row.detail, TextStyle::small)) + 2), juce::Justification::centredRight);
+        area.removeFromRight (6);
+    }
+
+    g.setColour (row.type == BrowserRow::Type::note ? colour::text3 : isSelected || ! isItem ? colour::text : colour::text2);
+    drawText (g, row.text, TextStyle::body, area);
+}
+
+juce::String BrowserView::getTooltipForRow (int number)
+{
+    if (number < 0 || number >= getNumRows()) return {};
+    const auto& row = tree.rows()[(std::size_t) number];
+    if (row.sound != nullptr) return row.sound->path;
+    if (row.file != juce::File()) return row.file.getFullPathName();
+    return row.preset == nullptr && row.device != nullptr ? juce::String::fromUTF8 (row.device->description.data(), (int) row.device->description.size()) : juce::String();
+}
+
+juce::String BrowserView::getNameForRow (int number)
+{
+    return number >= 0 && number < getNumRows() ? tree.rows()[(std::size_t) number].text : juce::String();
+}
+
+//==============================================================================
+void BrowserView::open (int number)
+{
+    const auto row = tree.rows()[(std::size_t) number];
+
+    switch (row.type)
+    {
+        case BrowserRow::Type::branch:  changeRows ([&] { tree.toggle (row); }); list.repaint(); break;
+        case BrowserRow::Type::action:  if (host.chooseFolder) host.chooseFolder ([view = SafePointer (this)] (const juce::File& folder) { if (view != nullptr) view->addFolder (folder); }); break;
+        case BrowserRow::Type::missing: if (host.locateMissing) host.locateMissing(); break;
+        case BrowserRow::Type::item:
+        case BrowserRow::Type::note:    break;
+    }
+}
+
+void BrowserView::listBoxItemClicked (int row, const juce::MouseEvent& e)
+{
+    const bool isNew = std::exchange (wasJustSelected, false);
+    if (row >= getNumRows()) return;
+    if (e.mods.isPopupMenu()) return showMenu (row);
+
+    // Clicking a sound again plays it again.
+    if (const auto item = tree.itemAt (row)) { if (! isNew && item->kind == BrowserItem::Kind::sound) preview.audition (*item); }
+    else open (row);
+}
+
+void BrowserView::listBoxItemDoubleClicked (int row, const juce::MouseEvent&)
+{
+    if (tree.itemAt (row)) place (row);
+}
+
+void BrowserView::selectedRowsChanged (int)
+{
+    wasJustSelected = true;
+    const auto item = tree.itemAt (list.getSelectedRow());
+    const bool isSound = item && item->kind == BrowserItem::Kind::sound;
+    if (isSound) preview.audition (*item);
+    showPreview (isSound);
+}
+
+void BrowserView::showPreview (bool shouldShow)
+{
+    if (! shouldShow) preview.stop();
+    if (preview.isVisible() == shouldShow) return;
+    preview.setVisible (shouldShow);
+    resized();
+    if (shouldShow) list.scrollToEnsureRowIsOnscreen (list.getSelectedRow());
+}
+
+void BrowserView::returnKeyPressed (int row)
+{
+    if (tree.itemAt (row)) place (row);
+    else if (row >= 0 && row < getNumRows()) open (row);
+}
+
+bool BrowserView::keyPressed (const juce::KeyPress& key)
+{
+    const int number = list.getSelectedRow();
+    if (number < 0 || number >= getNumRows() || (key != juce::KeyPress::rightKey && key != juce::KeyPress::leftKey)) return false;
+    const auto row = tree.rows()[(std::size_t) number];
+
+    if (row.type == BrowserRow::Type::branch && row.isOpen == (key == juce::KeyPress::leftKey)) { open (number); return true; }
+
+    if (key == juce::KeyPress::leftKey)
+        for (int i = number; --i >= 0;)
+            if (tree.rows()[(std::size_t) i].depth < row.depth) { list.selectRow (i); break; }
+
+    return true;
+}
+
+bool BrowserView::stepBack()
+{
+    if (search.isEmpty() && tree.query.isEmpty()) return false;
+    tree.query = {};
+    search.setText ({}, false);
+    queryChanged();
+    return true;
+}
+
+//==============================================================================
+/** The same as dropping it on the current track's header, except that loops go on the timeline. */
+void BrowserView::place (int row)
+{
+    const auto item = tree.itemAt (row);
+    if (! item) return;
+    preview.stop();
+    const int track = workspace.selection.track();
+    const auto* t = workspace.scene.track (track);
+    const bool isLoop = item->kind == BrowserItem::Kind::sound && item->facts.isLoop;
+    const auto at = workspace.transport.position() / workspace.scene.bar() * workspace.scene.bar();
+    const auto script = isLoop ? placing::asClips (workspace, t != nullptr && ! t->isGroup ? track : 0, at, { *item })
+                      : t != nullptr ? placing::onTrack (workspace, track, { *item }) : placing::onNewTracks (workspace, { *item });
+
+    if (script) workspace.run ("Add " + item->name, *script);
+    else        workspace.report ({ "choose a track for the effect first" });
+}
+
+juce::var BrowserView::getDragSourceDescription (const juce::SparseSet<int>& selected)
+{
+    const auto item = selected.isEmpty() ? std::nullopt : tree.itemAt (selected[0]);
+    return item ? juce::var (new DraggedItems ({ *item })) : juce::var();
+}
+
+void BrowserView::beginDrag (const BrowserItem& item)
+{
+    if (auto* container = juce::DragAndDropContainer::findParentDragContainerFor (this))
+        container->startDragging (juce::var (new DraggedItems ({ item })), &preview, dragImage (item.name), true);
+}
+
+void BrowserView::showMenu (int number)
+{
+    const auto row = tree.rows()[(std::size_t) number];
+    juce::PopupMenu menu;
+    if (tree.itemAt (number)) menu.addItem ("Add to current track", [this, number] { place (number); });
+
+    const auto file = row.sound != nullptr ? row.sound->file() : row.file;
+    if (file != juce::File()) menu.addItem ("Show in folder", [file] { file.revealToUser(); });
+
+    auto folders = host.sounds.folders();
+    const auto folder = std::find_if (folders.begin(), folders.end(), [&] (auto& f) { return row.type == BrowserRow::Type::branch && f.file == row.file; });
+
+    if (folder != folders.end())
+    {
+        const auto place = folder - folders.begin();
+        menu.addSeparator();
+        menu.addItem ("Let agents use these sounds", true, folder->mayAgentsUse, [this, folders, place] () mutable { folders[(std::size_t) place].mayAgentsUse ^= true; host.sounds.setFolders (std::move (folders)); });
+        menu.addItem ("Read again", [this] { host.sounds.readAgain(); });
+        menu.addItem ("Remove from browser", [this, folders, place] () mutable { folders.erase (folders.begin() + place); host.sounds.setFolders (std::move (folders)); });
+    }
+
+    if (menu.getNumItems() > 0) menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24).withDeletionCheck (*this));
+}
+}

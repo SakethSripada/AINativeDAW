@@ -47,7 +47,7 @@ void SlicerWave::valuesChanged()
     slices = dsp::findSlices (*source, dsp::slicer::sliceSettings (values));
 }
 
-void SlicerWave::drawSample (juce::Graphics& g, const Waveform& wave)
+void SlicerWave::drawSample (juce::Graphics& g, const SampleOutline& wave)
 {
     const auto area = getLocalBounds().toFloat().withTrimmedTop (16.0f).withTrimmedBottom (4.0f);
     const double frames = (double) sample->numFrames();

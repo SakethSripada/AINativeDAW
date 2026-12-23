@@ -74,18 +74,20 @@ juce::Rectangle<int> MixerStrip::meterArea() const
     return travel.withX (fader.getRight() + 5).withWidth (11);
 }
 
-juce::Rectangle<int> MixerStrip::muteArea() const
+juce::Rectangle<int> MixerStrip::toggleArea (Part part) const
 {
     if (isMaster()) return {};
-    const auto area = layout().toggles;
-    return area.withWidth ((area.getWidth() - 3) / 2);
-}
 
-juce::Rectangle<int> MixerStrip::soloArea() const
-{
-    if (isMaster()) return {};
+    // Narrow strips have no room for a third. Groups can't be recorded, but keep the place so
+    // that the others stay in line.
+    const bool hasArm = widthMode != StripWidth::narrow;
+    const auto* t = workspace.scene.track (channel);
+    if (part == Part::arm && (! hasArm || t == nullptr || t->isGroup)) return {};
+
     const auto area = layout().toggles;
-    return area.withTrimmedLeft (muteArea().getWidth() + 3);
+    const int count = hasArm ? 3 : 2, width = (area.getWidth() - 3 * (count - 1)) / count;
+    const int place = part == Part::arm ? 0 : part == Part::mute ? count - 2 : count - 1;
+    return area.withWidth (width).translated (place * (width + 3), 0);
 }
 
 void MixerStrip::scrollSlots (int by)
@@ -104,8 +106,7 @@ void MixerStrip::rename()
 MixerStrip::Place MixerStrip::find (juce::Point<int> p) const
 {
     const auto l = layout();
-    if (muteArea().contains (p)) return { Part::mute };
-    if (soloArea().contains (p)) return { Part::solo };
+    for (auto part : { Part::arm, Part::mute, Part::solo }) if (toggleArea (part).contains (p)) return { part };
     if (l.name.contains (p)) return { Part::name };
     if (l.level.contains (p)) return { Part::level };
     if (l.peak.contains (p) || meterArea().withTop (l.fader.getY()).contains (p)) return { Part::peak };
@@ -170,7 +171,11 @@ void MixerStrip::mouseDown (const juce::MouseEvent& e)
             workspace.selection.setDevice (device);
             showDeviceMenu (workspace, device);
         }
-        else if (const auto over = find (e.getPosition()); over.part == Part::send)
+        else if (const auto over = find (e.getPosition()); over.part == Part::arm)
+        {
+            showSourceMenu (workspace, channel);
+        }
+        else if (over.part == Part::send)
         {
             showSendMenu (receiverAt (over.slot));
         }
@@ -186,6 +191,7 @@ void MixerStrip::mouseDown (const juce::MouseEvent& e)
     {
         case Part::mute:    return group.toggle (*this, false);
         case Part::solo:    return group.toggle (*this, true);
+        case Part::arm:     return workspace.recording.setArmed (channel, ! workspace.recording.isArmed (channel));
         case Part::power:   return toggleDevice (workspace, device);
 
         case Part::peak:
@@ -296,6 +302,8 @@ Hint MixerStrip::hintAt (juce::Point<int> p, juce::ModifierKeys)
     {
         case Part::mute:    return { name + ", mute", { { "Click", "Switch" }, { "Drag", "Several tracks" }, { "M", "Shortcut" } } };
         case Part::solo:    return { name + ", solo", { { "Click", "Switch" }, { "Drag", "Several tracks" }, { "S", "Shortcut" } } };
+        case Part::arm:     return { name + (workspace.recording.isArmed (channel) ? ", ready to record" : ", record"),
+                                     { { "Click", workspace.recording.isArmed (channel) ? "Don't record" : "Get ready to record" }, { "Right click", "Choose the input" } } };
         case Part::add:     return { name + ", inserts", { { "Click", "Add a device" } } };
         case Part::power:   return { displayName (devices()[(std::size_t) over.slot]), { { "Click", devices()[(std::size_t) over.slot].isActive ? "Turn off" : "Turn on" } } };
         case Part::addSend: return { name + ", sends", { { "Click", "Send to another track" } } };

@@ -22,7 +22,13 @@ public:
     std::optional<TimeRange> extent() const;
 
 private:
-    struct Copied { int pattern = 0; Ticks start = 0, length = 0, offset = 0; bool mute = false; };
+    struct Copied
+    {
+        int pattern = 0, track = 0;                 // audio has no pattern, but the track that it goes back to
+        Ticks start = 0, length = 0, offset = 0;
+        bool mute = false;
+        juce::String file, settings;                // of audio: lines that begin with the name of a property
+    };
 
     Workspace& workspace;
     ArrangementState& state;
@@ -33,6 +39,7 @@ private:
     std::vector<ClipRef> refs() const;
     void copy();
     void paste();
+    juce::String scriptFor (const Copied&, const juce::String& name, Ticks at) const;
     void duplicate();
     void nudge (Ticks);
     void resize (Ticks);

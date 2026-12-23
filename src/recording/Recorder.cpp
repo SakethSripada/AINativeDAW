@@ -66,8 +66,8 @@ Status Recorder::start (int countInBars)
     if (inputs.armedTracks().empty()) return Error { "no track is ready to record" };
     if (control.edit.engine.getDeviceManager().getDefaultWaveOutDevice() == nullptr) return Error { "recording needs a sound card, which keeps the time" };
 
-    if (control.looping && control.getLoopRange().getLength() < te::TimeDuration::fromSeconds (2.0))
-        return Error { "a loop has to be at least 2 seconds long to record in it" };
+    if (control.looping && control.getLoopRange().getLength() < te::TimeDuration::fromSeconds (0.5))
+        return Error { "a loop has to be at least half a second long to record in it" };
 
     using CountIn = te::Edit::CountIn;
     control.edit.setCountInMode (countInBars <= 0 ? CountIn::none : countInBars == 1 ? CountIn::oneBar : CountIn::twoBar);
@@ -114,7 +114,8 @@ Result<std::vector<Ref>> Recorder::keep()
 
 void Recorder::handleAsyncUpdate()
 {
-    if (const auto kept = keep(); ! kept && onProblem) onProblem (kept.error().message);
+    auto kept = keep();
+    if (onEnded) onEnded (std::move (kept));
 }
 
 //==============================================================================

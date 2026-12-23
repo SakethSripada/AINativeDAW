@@ -1,5 +1,6 @@
 #include "engine/EngineHost.h"
 #include "library/Presets.h"
+#include "library/SoundLibrary.h"
 #include "mcp/AgentAccess.h"
 #include "mcp/protocol/Address.h"
 #include "platform/MessageThread.h"
@@ -13,7 +14,7 @@ constexpr const char* usage =
     "daw-headless opens an empty project and lets agents connect to it.\n"
     "  --socket <address>   where to listen, if not in the usual place\n"
     "  --script <file>      run a script first, as the user\n"
-    "  --samples <folder>   let agents use the audio files in it; may be repeated\n"
+    "  --samples <folder>   let agents find and use the audio files in it; may be repeated\n"
     "  --exports <folder>   let agents export into it; may be repeated\n"
     "  --presets <folder>   where presets are saved and found; without it only the factory ones\n"
     "  --propose-only       agents may only make proposals\n";
@@ -94,10 +95,16 @@ int main (int argc, char** argv)
         if (const auto outcome = session.run (script, { "Initial project" }); ! outcome)
             return fail (outcome.error().message);
 
+    daw::library::SoundLibrary sounds (juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("daw-headless.sounds"));
+    std::vector<daw::library::SoundLibrary::Folder> soundFolders;
+    for (auto& folder : sampleFolders) soundFolders.push_back ({ folder, true });
+    sounds.setFolders (std::move (soundFolders));
+
     daw::Exporter exporter;
     daw::mcp::AgentAccess agents (exporter);
     agents.setPermission (permission);
     agents.setSampleFolders (sampleFolders);
+    agents.setSounds (&sounds);
     agents.setExportFolders (exportFolders);
     agents.open (session);
 

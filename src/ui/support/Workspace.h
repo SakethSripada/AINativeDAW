@@ -5,6 +5,7 @@
 #include "ui/support/Levels.h"
 #include "ui/support/Marks.h"
 #include "ui/support/PluginScan.h"
+#include "ui/support/Recording.h"
 #include "ui/support/Scene.h"
 #include "ui/support/Selection.h"
 
@@ -27,6 +28,7 @@ public:
     Scene scene;
     Selection selection;
     PluginScan pluginScan;
+    Recording recording { session, scene, selection };
 
     //==============================================================================
     struct Listener
@@ -35,6 +37,7 @@ public:
         virtual void sceneChanged (int /*parts*/) {}        // a set of Scene::Part
         virtual void toolChanged() {}
         virtual void marksChanged() {}
+        virtual void recordingChanged() {}
     };
 
     void addListener (Listener* l)          { listeners.add (l); }
@@ -54,11 +57,12 @@ public:
     //==============================================================================
     /** Runs a command for the user, and says why if it can't be done. */
     template <class Command>
-    Result<typename Command::Out> perform (const typename Command::Args& args)
+    std::optional<typename Command::Out> perform (const typename Command::Args& args)
     {
         auto result = session.perform<Command> (args);
-        if (! result) report (result.error());
-        return result;
+        if (result) return std::move (*result);
+        report (result.error());
+        return {};
     }
 
     void setProperty (Ref, std::string_view name, const juce::String& value);

@@ -15,7 +15,7 @@ public:
 
 private:
     std::vector<Handle> handles() const override;
-    void drawSample (juce::Graphics&, const Waveform&) override;
+    void drawSample (juce::Graphics&, const SampleOutline&) override;
 };
 
 class SamplerView final : public DeviceView

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/ReversedFiles.h"
 #include "model/Project.h"
 
 namespace daw
@@ -63,9 +64,10 @@ public:
     const std::vector<juce::File>& files() const        { return written; }
 
 private:
-    Export (std::unique_ptr<Project>, const ExportOptions&);
+    Export (std::unique_ptr<Project>, const ExportOptions&, ReversedFiles);
 
     ExportOptions options;
+    ReversedFiles reversed;                             // before the copy, which plays them
     std::unique_ptr<Project> copy;
     std::unique_ptr<te::Edit::ScopedRenderStatus> renderStatus;
     std::vector<juce::File> written;

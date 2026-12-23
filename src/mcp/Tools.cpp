@@ -84,6 +84,8 @@ ToolResult Tools::read (const ToolCall& c)
     commands::ReadOptions options;
     options.since = numberAt (c.arguments, "since");
     options.maxCharacters = numberAt (c.arguments, "max").value_or (2000) * 4;
+    options.sounds = sounds;
+    options.mayUseFile = proposals.optionsFor ({}, c.client).mayUseFile;
 
     if (query.empty() && ! options.since)
         return failure ("needs q or since; start with q='song'");

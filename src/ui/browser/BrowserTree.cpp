@@ -1,0 +1,260 @@
+#include "BrowserTree.h"
+#include "ui/support/Workspace.h"
+
+namespace daw::ui
+{
+namespace
+{
+bool isInstrument (const devices::DeviceType& type)
+{
+    // Asking needs a device, and they aren't cheap to make.
+    static std::map<std::string_view, bool> known;
+    const auto [place, isNew] = known.try_emplace (type.id, false);
+    if (isNew) place->second = type.create()->isInstrument();
+    return place->second;
+}
+
+juce::String toJuceText (std::string_view text)     { return juce::String::fromUTF8 (text.data(), (int) text.size()); }
+
+bool hasAll (const juce::String& text, const juce::StringArray& words)
+{
+    return std::all_of (words.begin(), words.end(), [&] (auto& w) { return text.containsIgnoreCase (w); });
+}
+}
+
+juce::String soundDetail (const library::Sound& s)
+{
+    if (s.facts.tempo) return juce::String (juce::roundToInt (*s.facts.tempo));
+    if (s.seconds <= 0) return {};
+    if (s.seconds < 60) return juce::String (s.seconds, s.seconds < 10 ? 1 : 0) + " s";
+    const int seconds = juce::roundToInt (s.seconds);
+    return juce::String (seconds / 60) + ":" + juce::String (seconds % 60).paddedLeft ('0', 2);
+}
+
+void BrowserTree::setSounds (library::SoundIndexPtr i, std::vector<library::SoundLibrary::Folder> f)
+{
+    list.clear();                       // its rows point into the old index
+    found = {};
+    index = std::move (i);
+    folders = std::move (f);
+}
+
+void BrowserTree::setProjectFiles (std::vector<juce::File> files, int missing)
+{
+    used = std::move (files);
+    numMissing = missing;
+}
+
+void BrowserTree::rebuild()
+{
+    list.clear();
+    found = {};
+    common = {};
+    allPresets = presets::all();
+    plugins = plugins::installed (engine);
+
+    if (numMissing > 0)
+        list.push_back ({ BrowserRow::Type::missing, "locate", numMissing == 1 ? juce::String ("1 file missing") : juce::String (numMissing) + " files missing" });
+
+    if (query.isEmpty())
+    {
+        common = library::commonFacts (search (*index, {}).sounds, 3);
+        listEverything();
+    }
+    else
+    {
+        found = search (*index, query);
+        common = library::commonFacts (found.sounds, 3);
+        listFound();
+    }
+
+    // What the search is narrowed to already isn't a suggestion.
+    std::erase (common.types, query.type);
+    if (query.tempo) common.tempos.clear();
+    if (query.key) common.keys.clear();
+}
+
+void BrowserTree::toggle (const BrowserRow& branch)
+{
+    const auto id = branch.id;          // rebuilding deletes the row
+    if (open.erase (id) == 0) open.insert (id);
+    rebuild();
+}
+
+//==============================================================================
+bool BrowserTree::addBranch (const juce::String& id, const juce::String& text, Icon icon, int depth, const juce::String& detail)
+{
+    const bool isOpen = open.contains (id);
+    list.push_back ({ BrowserRow::Type::branch, id, text, detail, icon, depth, isOpen });
+    return isOpen;
+}
+
+void BrowserTree::addSound (const library::Sound& s, int depth)
+{
+    BrowserRow row { BrowserRow::Type::item, {}, s.name, soundDetail (s), Icon::waveform, depth };
+    row.sound = &s;
+    list.push_back (std::move (row));
+}
+
+void BrowserTree::addDevices (bool instruments, int depth, const juce::StringArray& words)
+{
+    for (auto& type : devices::catalog())
+        if (isInstrument (type) == instruments && hasAll (toJuceText (type.name) + " " + toJuceText (type.description), words))
+        {
+            BrowserRow row { BrowserRow::Type::item, {}, toJuceText (type.name), {}, instruments ? Icon::piano : Icon::settings, depth };
+            row.device = &type;
+            list.push_back (std::move (row));
+        }
+}
+
+void BrowserTree::addPlugins (int depth, const juce::StringArray& words)
+{
+    for (auto& p : plugins)
+        if (hasAll (p.manufacturerName + " " + p.name, words))
+        {
+            BrowserRow row { BrowserRow::Type::item, {}, p.name, p.manufacturerName, p.isInstrument ? Icon::piano : Icon::cable, depth };
+            row.plugin = &p;
+            list.push_back (std::move (row));
+        }
+}
+
+void BrowserTree::addPreset (const presets::Preset& p, int depth, bool shouldNameDevice)
+{
+    const auto* type = devices::findType (p.device);
+    if (type == nullptr) return;
+    BrowserRow row { BrowserRow::Type::item, {}, toJuce (p.name), shouldNameDevice ? toJuceText (type->name) : juce::String(), Icon::package, depth };
+    row.preset = &p;
+    row.device = type;
+    list.push_back (std::move (row));
+}
+
+void BrowserTree::addDirectory (const library::Directory& directory, const juce::String& id, int depth)
+{
+    for (auto& child : directory.directories)
+        if (const auto childId = id + "/" + child.name; addBranch (childId, child.name, Icon::folder, depth, juce::String (child.count)))
+            addDirectory (child, childId, depth + 1);
+
+    for (auto i : directory.sounds) addSound (index->sounds[i], depth);
+}
+
+void BrowserTree::listEverything()
+{
+    if (addBranch ("sounds", "Sounds", Icon::waveform, 0))
+    {
+        const auto addType = [&] (const std::string& type, const juce::String& text)
+        {
+            const auto sounds = index->byType.find (type);
+            if (sounds != index->byType.end() && addBranch ("sounds/" + toJuce (type), text, Icon::none, 1, juce::String (sounds->second.size())))
+                for (auto i : sounds->second) addSound (index->sounds[i], 2);
+        };
+
+        for (auto& type : library::soundTypes()) addType (type.id, type.plural);
+        addType ("loop", "Loops");
+        addType ("", "Other");
+
+        if (folders.empty())                list.push_back ({ BrowserRow::Type::action, addFolder, "Add a folder of sounds", {}, Icon::plus, 1 });
+        else if (! index->isComplete)       list.push_back ({ BrowserRow::Type::note, {}, "Reading folders", {}, Icon::none, 1 });
+        else if (index->sounds.empty())     list.push_back ({ BrowserRow::Type::note, {}, "No audio in your folders", {}, Icon::none, 1 });
+    }
+
+    const auto addGroup = [this] (const juce::String& id, const juce::String& text, Icon icon)
+    {
+        const bool isOpen = addBranch (id, text, icon, 0);
+        list.back().isFirstOfGroup = true;
+        return isOpen;
+    };
+
+    if (addGroup ("instruments", "Instruments", Icon::piano)) addDevices (true, 1, {});
+    if (addBranch ("effects", "Effects", Icon::settings, 0)) addDevices (false, 1, {});
+    if (! plugins.empty() && addBranch ("plugins", "Plugins", Icon::cable, 0)) addPlugins (1, {});
+
+    if (addBranch ("presets", "Presets", Icon::package, 0))
+        for (auto& type : devices::catalog())
+        {
+            const auto isOfType = [&] (auto& p) { return p.device == type.id; };
+            const auto count = std::count_if (allPresets.begin(), allPresets.end(), isOfType);
+            if (count == 0 || ! addBranch ("presets/" + toJuceText (type.id), toJuceText (type.name), Icon::none, 1, juce::String (count))) continue;
+            for (auto& p : allPresets) if (isOfType (p)) addPreset (p, 2, false);
+        }
+
+    if (addGroup ("project", "This project", Icon::music))
+    {
+        if (used.empty()) list.push_back ({ BrowserRow::Type::note, {}, "No audio files used", {}, Icon::none, 1 });
+        for (auto& file : used)
+        {
+            BrowserRow row { BrowserRow::Type::item, {}, file.getFileNameWithoutExtension(), {}, Icon::waveform, 1 };
+            row.file = file;
+            list.push_back (std::move (row));
+        }
+    }
+
+    if (addBranch ("folders", "Your folders", Icon::folder, 0))
+    {
+        for (std::size_t i = 0; i < folders.size(); ++i)
+        {
+            // The index can still be the one from before a folder was added or removed.
+            const auto place = std::find (index->folders.begin(), index->folders.end(), folders[i].file);
+            const auto* directory = place != index->folders.end() && ! index->tree.empty() ? &index->tree[(std::size_t) (place - index->folders.begin())] : nullptr;
+            const auto id = "folders/" + folders[i].file.getFullPathName();
+            const bool isOpen = addBranch (id, folders[i].file.getFileName(), Icon::folder, 1, directory != nullptr ? juce::String (directory->count) : juce::String());
+            list.back().file = folders[i].file;
+            if (isOpen && directory != nullptr) addDirectory (*directory, id, 2);
+        }
+
+        list.push_back ({ BrowserRow::Type::action, addFolder, "Add folder", {}, Icon::plus, 1 });
+    }
+}
+
+void BrowserTree::listFound()
+{
+    // Chips only say something about sounds.
+    if (query.type.empty() && ! query.tempo && ! query.key)
+    {
+        const auto words = juce::StringArray::fromTokens (query.words, false);
+        addDevices (true, 0, words);
+        addDevices (false, 0, words);
+        addPlugins (0, words);
+
+        const auto matching = presets::search (query.words.toStdString());
+        for (auto& p : allPresets)
+            if (std::any_of (matching.begin(), matching.end(), [&] (auto& m) { return m.name == p.name && m.device == p.device && m.isFactory == p.isFactory; }))
+                addPreset (p, 0, true);
+    }
+
+    for (auto* s : found.sounds) addSound (*s, 0);
+}
+
+std::optional<BrowserItem> BrowserTree::itemAt (int number) const
+{
+    if (number < 0 || number >= (int) list.size() || list[(std::size_t) number].type != BrowserRow::Type::item) return {};
+    const auto& row = list[(std::size_t) number];
+    BrowserItem item;
+    item.name = row.text;
+
+    if (row.device != nullptr)
+    {
+        item.kind = row.preset != nullptr ? BrowserItem::Kind::preset : BrowserItem::Kind::device;
+        item.device = row.device->id;
+        item.isInstrument = isInstrument (*row.device);
+    }
+    else if (row.plugin != nullptr)
+    {
+        item.kind = BrowserItem::Kind::device;
+        item.device = row.plugin->name.toStdString();
+        item.isInstrument = row.plugin->isInstrument;
+    }
+    else if (row.sound != nullptr)
+    {
+        item.file = row.sound->file();
+        item.facts = row.sound->facts;
+        item.seconds = row.sound->seconds;
+    }
+    else
+    {
+        item.file = row.file;
+        item.facts = library::factsFrom (row.file.getParentDirectory().getFileName() + "/" + row.text);
+    }
+
+    return item;
+}
+}

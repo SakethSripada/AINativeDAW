@@ -1,8 +1,8 @@
-#include "Waveform.h"
+#include "SampleOutline.h"
 
 namespace daw::ui
 {
-bool Waveform::update (const std::shared_ptr<const dsp::SampleBuffer>& newSample, int width, double from, double to)
+bool SampleOutline::update (const std::shared_ptr<const dsp::SampleBuffer>& newSample, int width, double from, double to)
 {
     if (newSample == sample && (newSample == nullptr || (int) columns.size() == width) && from == shownFrom && to == shownTo) return false;
     sample = newSample;
@@ -37,7 +37,7 @@ bool Waveform::update (const std::shared_ptr<const dsp::SampleBuffer>& newSample
     return true;
 }
 
-void Waveform::draw (juce::Graphics& g, juce::Rectangle<float> area, int first, int last, float gain) const
+void SampleOutline::draw (juce::Graphics& g, juce::Rectangle<float> area, int first, int last, float gain) const
 {
     juce::RectangleList<float> bars;
     first = juce::jmax (0, first);

@@ -29,8 +29,10 @@ add_executable(daw_tests
     engine/export_test.cpp
     engine/mix_analysis_test.cpp
     engine/project_file_test.cpp
+    engine/sound_player_test.cpp
     engine/recovery_test.cpp
     library/presets_test.cpp
+    library/sounds_test.cpp
     mcp/protocol_test.cpp
     mcp/tools_test.cpp
 
