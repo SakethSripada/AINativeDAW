@@ -78,7 +78,7 @@ public:
     void filesDropped (const juce::StringArray&, int x, int y) override;
 
 private:
-    /** A bar that is dragged to give one of its neighbours more room. */
+    /** The gap between two sheets, dragged to give one of them more room. */
     struct Splitter final : public juce::Component, public HintSource
     {
         /** The direction is 1 if the size grows to the right or downwards, and -1 if the other way. */
@@ -89,10 +89,18 @@ private:
             setOpaque (true);
         }
 
-        void paint (juce::Graphics& g) override                 { g.fillAll (isMouseOverOrDragging() ? colour::outline : colour::ground); }
+        void paint (juce::Graphics& g) override
+        {
+            g.fillAll (colour::ground);
+            if (! isMouseOverOrDragging()) return;
+            const auto handle = getLocalBounds().withSizeKeepingCentre (isUpright ? 3 : 40, isUpright ? 40 : 3);
+            drawPill (g, handle.toFloat(), isMouseButtonDown() ? colour::on : colour::outlineHover);
+        }
+
         void mouseEnter (const juce::MouseEvent&) override      { repaint(); }
         void mouseExit (const juce::MouseEvent&) override       { repaint(); }
-        void mouseDown (const juce::MouseEvent&) override       { before = get(); }
+        void mouseDown (const juce::MouseEvent&) override       { before = get(); repaint(); }
+        void mouseUp (const juce::MouseEvent&) override         { repaint(); }
         void mouseDrag (const juce::MouseEvent& e) override     { set (before + direction * (isUpright ? e.getDistanceFromDragStartX() : e.getDistanceFromDragStartY())); }
         void mouseDoubleClick (const juce::MouseEvent&) override    { set (usual); }
         Hint hintAt (juce::Point<int>, juce::ModifierKeys) override { return { name, { { "Drag", "Change" }, { "Double click", "Usual size" } } }; }
@@ -103,6 +111,15 @@ private:
         std::function<int()> get;
         std::function<void (int)> set;
         int before = 0;
+    };
+
+    /** Rounds the corners of the sheets, which their opaque contents fill squarely. It lies over
+        them but below tooltips and whatever is dragged. */
+    struct SheetCorners final : public juce::Component
+    {
+        explicit SheetCorners (std::function<std::vector<juce::Component*>()> s) : sheets (std::move (s)) { setInterceptsMouseClicks (false, false); }
+        void paint (juce::Graphics& g) override     { for (auto* sheet : sheets()) if (sheet != nullptr && sheet->isVisible()) drawSheetCorners (g, sheet->getBounds()); }
+        std::function<std::vector<juce::Component*>()> sheets;
     };
 
     /** Gives the keyboard to the pane that is clicked, wherever in it the click lands. */
@@ -137,6 +154,7 @@ private:
     DropGuide dropGuide { workspace };
     std::unique_ptr<Review> review;
     std::unique_ptr<ReviewPanel> panel;                 // after the review
+    SheetCorners corners { [this] { return std::vector<juce::Component*> { &arrangement, &dock, browserView.get(), panel.get(), &deviceBar, &questionBar }; } };
     int proposalsSeen = 0, revisionSeen = 0;
 
     Pane* focused = &arrangement;

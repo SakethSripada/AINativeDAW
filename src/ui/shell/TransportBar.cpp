@@ -5,6 +5,8 @@ namespace daw::ui
 namespace
 {
 constexpr int exportWidth = 84;      // room for "Export 100%"
+constexpr int capsuleHeight = 32, capsuleInset = 2;
+constexpr int narrowWindow = 1200;    // below this everything only fits closer together
 }
 
 TransportBar::MasterMeter::MasterMeter (Workspace& w) : workspace (w)
@@ -24,7 +26,7 @@ void TransportBar::MasterMeter::paint (juce::Graphics& g)
     const auto& levels = workspace.levels.master();
     drawMeterBar (g, bars.removeFromTop (7.0f), levels.left.level, levels.left.peak, false);
     drawMeterBar (g, bars.removeFromBottom (7.0f), levels.right.level, levels.right.peak, false);
-    g.setColour (highest > 0.0f ? colour::meterHigh : colour::text);
+    g.setColour (highest > 0.0f ? colour::meterHigh : colour::text2);
     drawText (g, text, TextStyle::body, label, juce::Justification::centredRight);
 }
 
@@ -80,8 +82,10 @@ TransportBar::TransportBar (Workspace& w, std::function<void (Action)> p)
     record.setTooltip (tooltipFor (Action::record) + "\nRecords the tracks that are ready, or else the current one");
     countIn.setTooltip (tooltipFor (Action::countIn) + "\nA bar of clicks before recording starts");
     typing.setTooltip (tooltipFor (Action::typingKeyboard) + "\nLetters play notes instead of being shortcuts");
-    for (auto* b : { &play, &stop, &record, &toStart }) b->setFilledIcon (true);
+    for (auto* b : { &play, &stop, &record }) b->setFilledIcon (true);
     play.setIconSize (16.0f);
+    play.setIconColour (colour::text);
+    stop.setIconSize (12.0f);
     record.setIconColour (colour::record);
     record.setOnColour (colour::record);
     loop.setTooltip ("Loop\t" + shortcutText (Action::loop) + "\nRepeats the range at the top of the ruler");
@@ -148,35 +152,37 @@ void TransportBar::frame (double)
 
 void TransportBar::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::panel);
-    g.setColour (colour::outline);
-    for (int x : dividers) g.fillRect (x, 14, 1, getHeight() - 29);
-    g.setColour (colour::ground);
-    g.fillRect (0, getHeight() - 1, getWidth(), 1);
+    g.fillAll (colour::ground);
+    drawRaised (g, capsule.toFloat(), shade::capsule, size::radiusSheet);
+    g.setColour (juce::Colours::white.withAlpha (0.055f));
+    g.fillRect (capsule.reduced (0, 1).withX (play.getX()).withWidth (play.getWidth()));
 }
 
 void TransportBar::resized()
 {
-    auto area = getLocalBounds().withTrimmedBottom (1).reduced (size::inset, 0);
+    const bool isNarrow = getWidth() < narrowWindow;
+    const int groupGap = isNarrow ? size::inset : size::groupGap, option = isNarrow ? 28 : 32;
+    auto area = getLocalBounds().reduced (size::inset, 0);
     const auto place = [&] (juce::Component& c, int width, int height, int gapAfter = 2)
     {
         c.setBounds (area.removeFromLeft (width).withSizeKeepingCentre (width, height));
         area.removeFromLeft (gapAfter);
     };
 
-    place (browser, 30, 28, 8);
-    place (toStart, 30, 30);
-    place (play, 40, 30);
-    place (stop, 30, 30);
-    place (record, 30, 30);
-    place (loop, 32, 30, 14);
-    place (readout, Readout::idealWidth, 34, 14);
-    place (mode, mode.idealWidth(), size::controlHeight, 10);
-    dividers[0] = area.getX();
-    area.removeFromLeft (10);
-    place (metronome, 32, 30);
+    place (browser, 30, 28, size::relatedGap);
+
+    // The keys share one body, so there is nothing between them.
+    capsule = area.withHeight (capsuleHeight).withY ((getHeight() - capsuleHeight) / 2);
+    area.removeFromLeft (capsuleInset);
+    for (auto* key : { &toStart, &play, &stop, &record, &loop }) place (*key, key == &play ? 40 : 32, capsuleHeight - 2 * capsuleInset, 0);
+    capsule.setRight (area.getX() + capsuleInset);
+    area.removeFromLeft (capsuleInset + 12);
+
+    place (readout, isNarrow ? Readout::tightWidth : Readout::idealWidth, 36, groupGap - 4);
+    place (mode, mode.idealWidth(), size::controlHeight, groupGap);
+    place (metronome, option, 30);
     place (countIn, 40, 30);
-    place (typing, 32, 30);
+    place (typing, option, 30);
 
     const auto placeRight = [&] (juce::Component& c, int width, int height, int gapBefore = 2)
     {
@@ -187,9 +193,7 @@ void TransportBar::resized()
     placeRight (review, 30, 28, 8);
     placeRight (master, 32, 32, 8);
     placeRight (meter, juce::jlimit (70, 190, area.getWidth() - 90 - exportWidth - 12), 30, 12);
-    placeRight (exportButton, exportWidth, size::controlHeight, 12);
-    dividers[1] = area.getRight();
-    area.removeFromRight (10);
+    placeRight (exportButton, exportWidth, 24, groupGap);
     placeRight (redo, 28, 28);
     placeRight (undo, 28, 28);
 }

@@ -50,7 +50,7 @@ private:
     Workspace& workspace;
     std::function<void (Action)> perform;
 
-    Button browser { "Browser", Icon::panelLeft }, toStart { "Return to start", Icon::skipBack }, play { "Play", Icon::play, {}, Button::Face::solid }, stop { "Stop", Icon::stop },
+    Button browser { "Browser", Icon::panelLeft }, toStart { "Return to start", Icon::skipBack }, play { "Play", Icon::play }, stop { "Stop", Icon::stop },
            record { "Record", Icon::record }, loop { "Loop", Icon::loop }, metronome { "Metronome", Icon::metronome },
            countIn { "Count in", Icon::none, "1234" }, typing { "Typing keyboard", Icon::keyboard },
            undo { "Undo", Icon::undo }, redo { "Redo", Icon::redo },
@@ -60,7 +60,7 @@ private:
     MasterMeter meter;
     Knob master;
     std::optional<ProjectDrag> masterDrag;
-    int dividers[2] {};
+    juce::Rectangle<int> capsule;                       // the one body of the keys for playback
 
     void update();
     void toolChanged() override                                 { update(); }

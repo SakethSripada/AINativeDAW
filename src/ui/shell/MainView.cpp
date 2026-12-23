@@ -50,6 +50,7 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     }
 
     if (host.browser) addBrowser();
+    addAndMakeVisible (corners);
     addAndMakeVisible (dropGuide);
     dropGuide.onHint = [this] (const juce::String& text) { hints.say (text, false); };
 
@@ -89,13 +90,25 @@ MainView::~MainView()
 void MainView::resized()
 {
     auto area = getLocalBounds();
-    menuBar.setBounds (area.removeFromTop (size::menuBar));
+    corners.setBounds (area);
+    dropGuide.setBounds (area);
+    menuBar.setBounds (area.removeFromTop (size::menuBar).withTrimmedLeft (size::gap));
     transportBar.setBounds (area.removeFromTop (size::transport));
-    for (auto* bar : { &deviceBar, &questionBar }) if (bar->isVisible()) bar->setBounds (area.removeFromTop (size::noticeBar));
-    hints.setBounds (area.removeFromBottom (size::hintBar).withTrimmedTop (1));
-    if (panel != nullptr && panel->isVisible()) panel->setBounds (area.removeFromRight (ReviewPanel::width).withTrimmedLeft (1));
+    hints.setBounds (area.removeFromBottom (size::hintBar));
+    area.reduce (size::gutter, 0);
 
-    dropGuide.setBounds (getLocalBounds());
+    for (auto* bar : { &deviceBar, &questionBar })
+    {
+        if (! bar->isVisible()) continue;
+        bar->setBounds (area.removeFromTop (size::noticeBar));
+        area.removeFromTop (size::gutter);
+    }
+
+    if (panel != nullptr && panel->isVisible())
+    {
+        panel->setBounds (area.removeFromRight (ReviewPanel::width));
+        area.removeFromRight (size::gutter);
+    }
 
     if (browserView != nullptr)
     {
@@ -106,7 +119,7 @@ void MainView::resized()
         if (isBrowserShown())
         {
             browserView->setBounds (area.removeFromLeft (host.browser->state.width));
-            browserEdge.setBounds (area.removeFromLeft (3));
+            browserEdge.setBounds (area.removeFromLeft (size::gutter));
         }
     }
 
@@ -117,7 +130,7 @@ void MainView::resized()
     splitter.setVisible (isOpen && ! isMaximised);
     if (! isMaximised)
     {
-        splitter.setBounds (area.removeFromBottom (isOpen ? 5 : 1));
+        splitter.setBounds (area.removeFromBottom (size::gutter));
         arrangement.setBounds (area);
     }
 }

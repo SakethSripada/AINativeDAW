@@ -1,25 +1,22 @@
 #include "Readout.h"
 #include "model/MusicalKey.h"
 #include "ui/support/TimeText.h"
+#include <numeric>
 
 namespace daw::ui
 {
 namespace
 {
-constexpr int widths[] { 98, 84, 84, 58, 64 };
+constexpr std::array widths { 98, 84, 84, 58, 64 }, tightWidths { 78, 72, 72, 54, 52 };
 
 void paintField (juce::Graphics& g, juce::Rectangle<int> area, const juce::String& value, const char* label, bool isHovered)
 {
-    if (isHovered)
-    {
-        g.setColour (colour::panel);
-        g.fillRect (area);
-    }
+    if (isHovered) fillRounded (g, area.reduced (2).toFloat(), colour::panel, innerRadius (size::radiusGroup, 2.0f));
 
     area.removeFromLeft (10);
     g.setColour (colour::text);
     drawText (g, value, TextStyle::display, area.withHeight (20).translated (0, 2));
-    g.setColour (colour::text2);
+    g.setColour (isHovered ? colour::text2 : colour::text3);
     drawText (g, label, TextStyle::small, area.withTop (area.getBottom() - 13).withHeight (11));
 }
 
@@ -74,9 +71,9 @@ Readout::~Readout()
 
 juce::Rectangle<int> Readout::areaOf (Field f) const
 {
-    int x = 0;
-    for (int i = 0; i < f; ++i) x += widths[i];
-    return { x, 0, f < none ? widths[f] : 0, getHeight() };
+    const auto& all = getWidth() < idealWidth ? tightWidths : widths;
+    const int x = std::accumulate (all.begin(), all.begin() + f, 0);
+    return { x, 0, f < none ? all[(std::size_t) f] : 0, getHeight() };
 }
 
 Readout::Field Readout::fieldAt (int x) const
@@ -89,17 +86,12 @@ void Readout::resized()             { tempo.setBounds (areaOf (tempoField).reduc
 
 void Readout::paint (juce::Graphics& g)
 {
-    const auto area = getLocalBounds();
-    g.setColour (colour::deep);
-    g.fillRoundedRectangle (area.toFloat(), size::radiusControl);
+    drawSunk (g, getLocalBounds().toFloat(), size::radiusGroup, colour::deep);
     const auto songKey = MusicalKey::parse (workspace.scene.key());
     paintField (g, areaOf (bar).reduced (1), barText, "Bar", false);
     paintField (g, areaOf (time).reduced (1), timeText, "Time", false);
     paintField (g, areaOf (meter).reduced (1), workspace.scene.meter(), "Time sig", hovered == meter);
     paintField (g, areaOf (key).reduced (1), songKey ? songKey->toText() : juce::String ("None"), "Key", hovered == key);
-
-    g.setColour (colour::line);
-    for (int f = time; f < none; ++f) g.fillRect (areaOf ((Field) f).withWidth (1).reduced (0, 1));
 }
 
 void Readout::frame (double)

@@ -2,6 +2,11 @@
 
 namespace daw::ui
 {
+namespace
+{
+constexpr int margin = 12;      // to the window's edge, where the menus begin too
+}
+
 HintBar::HintBar (juce::Component& w) : window (w)
 {
     setOpaque (true);
@@ -72,9 +77,9 @@ void HintBar::mouseUp (const juce::MouseEvent& e)
 
 void HintBar::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::panel);
-    auto area = getLocalBounds().reduced (size::inset, 0);
-    auto right = statusArea().withTrimmedRight (size::inset);
+    g.fillAll (colour::ground);
+    auto area = getLocalBounds().reduced (margin, 0);
+    auto right = statusArea().withTrimmedRight (margin);
 
     if (load.isNotEmpty())
     {
@@ -99,15 +104,12 @@ void HintBar::paint (juce::Graphics& g)
 
     for (auto& a : hint.actions)
     {
-        const int keys = juce::roundToInt (textWidth (a.keys, TextStyle::small)) + 8, verb = juce::roundToInt (textWidth (a.verb, TextStyle::body));
-        if (area.getWidth() < keys + 4 + verb) break;
-        const auto key = area.removeFromLeft (keys).withSizeKeepingCentre (keys, 15);
-        g.setColour (colour::control);
-        g.fillRoundedRectangle (key.toFloat(), size::radiusItem);
+        const int keys = juce::roundToInt (textWidth (a.keys, TextStyle::small)) + 1, verb = juce::roundToInt (textWidth (a.verb, TextStyle::body));
+        if (area.getWidth() < keys + size::gap + verb) break;
         g.setColour (colour::text);
-        drawText (g, a.keys, TextStyle::small, key, juce::Justification::centred);
-        area.removeFromLeft (4);
-        g.setColour (colour::text2);
+        drawText (g, a.keys, TextStyle::small, area.removeFromLeft (keys));
+        area.removeFromLeft (size::gap);
+        g.setColour (colour::text3);
         drawText (g, a.verb, TextStyle::body, area.removeFromLeft (verb + 1));
         area.removeFromLeft (14);
     }

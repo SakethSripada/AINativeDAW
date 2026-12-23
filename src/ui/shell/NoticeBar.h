@@ -50,14 +50,15 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        g.fillAll (tone == Tone::problem ? colour::mute : colour::recess);
-        g.setColour (tone == Tone::problem ? colour::ink : colour::text);
-        drawText (g, text, TextStyle::strong, getLocalBounds().withLeft (size::inset).withRight ((buttons.empty() ? getWidth() : buttons.front()->getX()) - size::inset));
+        g.fillAll (colour::raised);
+        drawDot (g, { (float) size::inset + 4.0f, (float) getHeight() / 2.0f }, 7.0f, tone == Tone::problem ? colour::mute : colour::on);
+        g.setColour (colour::text);
+        drawText (g, text, TextStyle::strong, getLocalBounds().withLeft (size::inset + 16).withRight ((buttons.empty() ? getWidth() : buttons.front()->getX()) - size::inset));
     }
 
     void resized() override
     {
-        auto area = getLocalBounds().withTrimmedRight (size::inset);
+        auto area = getLocalBounds().withTrimmedRight (size::relatedGap);
 
         for (auto button = buttons.rbegin(); button != buttons.rend(); ++button)
         {

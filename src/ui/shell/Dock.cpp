@@ -62,16 +62,13 @@ void Dock::update()
 void Dock::paint (juce::Graphics& g)
 {
     g.fillAll (colour::panel);
-    g.setColour (colour::ground);
-    g.fillRect (0, tabHeight - 1, getWidth(), 1);
 
     const auto* pane = currentPane();
     const auto caption = pane != nullptr ? pane->caption() : std::nullopt;
     auto area = captionArea();
     if (! caption || area.getWidth() < 80) return;
 
-    g.setColour (caption->colour);
-    g.fillRoundedRectangle (area.removeFromLeft (9).withSizeKeepingCentre (9, 9).toFloat(), 1.0f);
+    fillRounded (g, area.removeFromLeft (9).withSizeKeepingCentre (9, 9).toFloat(), caption->colour, size::radiusNote);
     area.removeFromLeft (6);
     g.setColour (colour::text);
     drawText (g, caption->name, TextStyle::strong, area.removeFromLeft (juce::jmin (area.getWidth(), juce::roundToInt (textWidth (caption->name, TextStyle::strong)) + 12)));
@@ -81,13 +78,13 @@ void Dock::paint (juce::Graphics& g)
 
 juce::Rectangle<int> Dock::captionArea() const
 {
-    return getLocalBounds().withHeight (tabHeight - 1).withLeft (tabs.getRight() + 12).withRight (juce::jmax (tabs.getRight() + 12, maximise.getX() - 6));
+    return getLocalBounds().withHeight (tabHeight).withLeft (tabs.getRight() + 12).withRight (juce::jmax (tabs.getRight() + 12, maximise.getX() - 6));
 }
 
 void Dock::resized()
 {
     auto area = getLocalBounds();
-    auto top = area.removeFromTop (tabHeight).withTrimmedBottom (1);
+    auto top = area.removeFromTop (tabHeight);
     top.removeFromRight (6);
     collapse.setBounds (top.removeFromRight (24).withSizeKeepingCentre (24, size::controlHeight));
     maximise.setBounds (top.removeFromRight (24).withSizeKeepingCentre (24, size::controlHeight));
