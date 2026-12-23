@@ -1,13 +1,14 @@
 #include "DemoSong.h"
 #include "UiFixture.h"
 #include "commands/PatternCommands.h"
+#include "engine/Export.h"
 #include "engine/ProjectFile.h"
 #include <iostream>
 #include <numeric>
 
 /** daw_ui_bench shots <folder>     draws the views of a small song at twice the size
     daw_ui_bench                    times painting of a large project at 1600 x 1000, in both pixel densities
-    daw_ui_bench autosave           times what an autosave costs with 100 tracks and 2000 clips
+    daw_ui_bench autosave           times what an autosave and starting an export cost with 100 tracks and 2000 clips
 
     Everything is drawn by JUCE's software renderer into an image, as on Linux. Times on a
     screen also have the copying of that image, which isn't measured here. */
@@ -184,6 +185,12 @@ int measureAutosave()
 
     copying.print();
     writing.print();
+
+    ExportOptions options;
+    options.file = file.getFile().withFileExtension (".wav");
+    Times exporting { "starting an export, message thread", {} };
+    for (int i = 0; i < 5; ++i) exporting.values.push_back (milliseconds ([&] { (void) Export::create (ui.session.project(), options); }));
+    exporting.print();
     std::cout << "file of " << file.getFile().getSize() / 1024 << " KB\n";
     return 0;
 }

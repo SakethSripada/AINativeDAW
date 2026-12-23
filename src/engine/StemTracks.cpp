@@ -1,0 +1,70 @@
+#include "StemTracks.h"
+
+namespace daw
+{
+StemTracks::StemTracks (te::Track& target)
+{
+    std::set<te::Track*> included;
+    std::vector<te::Track*> pending { &target };
+
+    while (! pending.empty())
+    {
+        auto* track = pending.back();
+        pending.pop_back();
+        if (! included.insert (track).second) continue;
+        if (auto* group = track->getParentFolderTrack()) pending.push_back (group);
+        addSourcesOf (*track, pending);
+    }
+
+    for (auto* track : included)
+    {
+        const auto* group = track->getParentFolderTrack();
+        const bool isHeard = track == &target || target.isAChildOf (*track);
+        const bool isOutermost = group == nullptr || target.isAChildOf (*group);
+
+        if (isHeard || ! isOutermost)
+        {
+            heardTracks.add (track->itemID);
+        }
+        else if (dynamic_cast<te::AudioTrack*> (track) != nullptr)
+        {
+            mutedTracks.add (track->itemID);
+        }
+        else
+        {
+            // Muting a group mutes the tracks in it, and then its sends have nothing to send.
+            heardTracks.add (track->itemID);
+            auto silencer = track->edit.getPluginCache().createNewPlugin (te::VolumeAndPanPlugin::xmlTypeName, {});
+            track->pluginList.insertPlugin (silencer, -1, nullptr);
+            dynamic_cast<te::VolumeAndPanPlugin&> (*silencer).setSliderPos (0.0f);
+            silencers.push_back (std::move (silencer));
+        }
+    }
+}
+
+StemTracks::~StemTracks()
+{
+    for (auto& silencer : silencers) silencer->deleteFromParent();
+}
+
+void StemTracks::addSourcesOf (te::Track& track, std::vector<te::Track*>& found)
+{
+    const auto add = [&] (te::Track* source)
+    {
+        // One that the user has muted feeds nothing in the mix either.
+        if (source == nullptr || ! (source->shouldBePlayed() || source->processAudioNodesWhileMuted())) return;
+        found.push_back (source);
+        for (auto* child : source->getAllSubTracks (true)) found.push_back (child);
+    };
+
+    for (auto* plugin : track.pluginList)
+    {
+        if (plugin->getSidechainSourceID().isValid()) add (te::findTrackForID (track.edit, plugin->getSidechainSourceID()));
+
+        if (const auto* receiver = dynamic_cast<te::AuxReturnPlugin*> (plugin))
+            for (auto* other : te::getAllTracks (track.edit))
+                for (auto* send : other->pluginList.getPluginsOfType<te::AuxSendPlugin>())
+                    if (send->getBusNumber() == receiver->busNumber) add (other);
+    }
+}
+}

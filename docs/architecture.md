@@ -122,7 +122,10 @@ and written on a worker. It goes when the project is saved or closed; one that i
 offered at the next start, and deleted after 30 days. Each running program locks a folder of its
 own in there, so a second one doesn't offer the work of the first.
 
-Exports render a copy of the project, so playback and editing continue.
+Exports render a copy of the project, so playback and editing continue. A file for a track is
+rendered with the groups it is in and everything that feeds it through sends and sidechains,
+silenced (`src/engine/StemTracks.h`), so without devices on the master and in groups that react
+to level, the files add up to the mix. Files for tracks leave the master's devices out.
 
 ## Dependencies
 

@@ -7,11 +7,14 @@ add_library(daw_engine STATIC
     EngineHost.h
     Export.cpp
     Export.h
+    Exporter.h
     FileWorker.h
     ProjectFile.cpp
     ProjectFile.h
     Recovery.cpp
     Recovery.h
+    StemTracks.cpp
+    StemTracks.h
     Transport.cpp
     Transport.h)
 

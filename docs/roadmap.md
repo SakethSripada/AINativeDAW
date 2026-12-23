@@ -29,7 +29,8 @@ application.
 - [ ] Sends, buses and flexible routing
 - [ ] Sections and markers
 - [ ] Audio analysis for agents: level, spectrum, key, tempo, timing
-- [ ] Stem export and MP3
+- [x] A file for each track when exporting
+- [ ] Export to MP3
 
 ## 3. Work faster
 
