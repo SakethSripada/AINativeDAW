@@ -1,0 +1,13 @@
+device = compressor
+category = dynamics glue
+character = warm wide
+tags = mix
+
+style = Glue
+threshold = -28dB
+ratio = 4:1
+attack = 3ms
+release = 150ms
+sidechainLowCut = 100Hz
+makeup = 3dB
+output = 5.1dB

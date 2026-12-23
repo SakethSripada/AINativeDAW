@@ -1,0 +1,12 @@
+device = delay
+category = echo wash
+character = airy bright
+tags = keys pluck
+
+leftNote = 1/16
+rightNote = 1/16D
+feedback = 62%
+diffusion = 55%
+lowCut = 500Hz
+mix = 35%
+output = 3.5dB

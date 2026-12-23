@@ -1,0 +1,37 @@
+chain
+category = strings short
+character = short hard bright
+genres = drill film
+macro1 = Tone: wavetable.filter1.cutoff 1.04kHz..9.1kHz
+macro2 = Movement: wavetable.osc1.detune 2.2ct..27.5ct
+macro3 = Shape: wavetable.env1.decay 0.112s..0.7s
+macro4 = Space: reverb.mix 0%..48%
+
+[wavetable]
+osc1.table = Strings
+osc1.position = 75%
+osc1.unison = 5
+osc1.detune = 11ct
+env1.attack = 0.012s
+env1.decay = 0.28s
+env1.sustain = -60dB
+env1.release = 0.14s
+noise.type = Breath
+noise.level = -60dB
+env3.decay = 0.04s
+mod1.source = Envelope 3
+mod1.target = Noise level
+mod1.amount = 34%
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 2.6kHz
+env2.decay = 0.12s
+mod2.source = Envelope 2
+mod2.target = Filter 1 cutoff
+mod2.amount = 14%
+
+[reverb]
+mode = Hall
+decay = 1.8s
+mix = 24%
+output = 6.1dB

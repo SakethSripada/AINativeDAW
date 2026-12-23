@@ -1,0 +1,43 @@
+chain
+category = brass hit
+character = hard thick dirty
+genres = trap film
+macro1 = Tone: wavetable.filter1.cutoff 280Hz..2.45kHz
+macro2 = Movement: wavetable.osc1.detune 3ct..37.5ct
+macro3 = Shape: wavetable.env1.decay 0.28s..1.75s
+macro4 = Space: reverb.mix 0%..40%
+macro5 = Dirt: saturator.drive 2dB..20dB
+
+[wavetable]
+osc1.unison = 5
+osc1.detune = 15ct
+osc2.on = On
+osc2.octave = -1
+osc2.unison = 3
+osc2.level = -7dB
+filter1.on = On
+filter1.type = Low pass 24
+filter1.cutoff = 700Hz
+filter1.drive = 8dB
+env1.attack = 0.008s
+env1.decay = 0.7s
+env1.sustain = -14dB
+env2.attack = 0.02s
+env2.decay = 0.35s
+mod1.source = Envelope 2
+mod1.target = Filter 1 cutoff
+mod1.amount = 30%
+mod2.source = Envelope 3
+mod2.target = Pitch
+mod2.amount = -3%
+env3.decay = 0.06s
+
+[saturator]
+curve = Tanh
+drive = 10dB
+
+[reverb]
+mode = Hall
+decay = 1.8s
+mix = 20%
+output = -4.7dB

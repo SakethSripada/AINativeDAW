@@ -1,0 +1,25 @@
+chain
+category = drum kick
+character = dirty hard long
+genres = hyperpop techno
+note = C2
+
+[bass808]
+mode = One-shot
+decay = 650ms
+punch = 42st
+punchTime = 26ms
+drop = 6st
+dropTime = 140ms
+drive = 32dB
+driveCurve = Hard
+click = 40%
+tone = 9kHz
+harmonics = 0%
+velocity = 100%
+
+[saturator]
+curve = Clip
+drive = 16dB
+softness = 10%
+output = 4.8dB

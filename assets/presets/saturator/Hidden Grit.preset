@@ -1,0 +1,9 @@
+device = saturator
+category = drive parallel
+character = dirty warm
+tags = vocal parallel
+
+curve = Tanh
+drive = 30dB
+mix = 35%
+output = -2.3dB

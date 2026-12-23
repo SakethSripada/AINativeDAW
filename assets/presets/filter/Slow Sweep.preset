@@ -1,0 +1,11 @@
+device = filter
+category = motion sweep
+character = evolving soft
+tags = keys pad
+
+type = Low pass
+cutoff = 1.2kHz
+resonance = 20%
+lfoAmount = 22st
+lfoDivision = 2/1
+output = -0.3dB

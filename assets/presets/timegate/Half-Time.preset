@@ -1,0 +1,9 @@
+device = timegate
+category = motion halftime
+character = dark deep
+tags = drum trap
+
+pattern = 4
+length = 1 Bar
+fade = 8ms
+output = -0.2dB

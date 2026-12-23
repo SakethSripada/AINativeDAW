@@ -1,0 +1,17 @@
+device = wavetable
+category = fx zap
+character = short digital bright
+genres = techno hyperpop trap
+
+osc1.position = 0%
+osc1.randomPhase = 0%
+env1.decay = 0.22s
+env1.sustain = -60dB
+env2.decay = 0.09s
+mod1.source = Envelope 2
+mod1.target = Pitch
+mod1.amount = 90%
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 9kHz
+level = 5.6dB

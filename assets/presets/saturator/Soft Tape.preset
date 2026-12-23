@@ -1,0 +1,8 @@
+device = saturator
+category = drive tape
+character = warm vintage soft
+tags = drum mix
+
+curve = Tape
+drive = 14dB
+tone = -20%

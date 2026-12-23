@@ -1,0 +1,18 @@
+device = bass808
+category = bass 808
+character = long deep hard
+genres = drill
+macro1 = Tone: bass808.tone 350Hz..17.5kHz, bass808.harmonics 0%..90%
+macro3 = Shape: bass808.decay 780ms..5200ms
+
+decay = 2600ms
+punch = 22st
+punchTime = 12ms
+glideMode = Always
+glideTime = 140ms
+drive = 24dB
+harmonics = 55%
+tone = 7kHz
+click = 30%
+level = -13.6dB
+driveCurve = Hard

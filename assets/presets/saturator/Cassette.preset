@@ -1,0 +1,27 @@
+chain
+category = mix lofi
+character = lofi dirty noisy
+tags = mix tape
+
+[saturator]
+curve = Tape
+drive = 22dB
+bias = 20%
+
+[filter]
+type = Low pass
+cutoff = 5.5kHz
+resonance = 8%
+lfoAmount = 2st
+lfoSync = Off
+lfoRate = 0.6Hz
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 70Hz
+b2.on = On
+b2.freq = 1.8kHz
+b2.gain = 3dB
+b2.q = 0.7
+output = 0.7dB

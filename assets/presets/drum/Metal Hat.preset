@@ -1,5 +1,8 @@
 device = drum
-tags = hat closed metal
+category = drum hat
+character = metallic
+genres = techno drill
+tags = metal
 
 model = Closed hat
 length = 110%
@@ -7,3 +10,4 @@ body = 75%
 noise = 15%
 brightness = -10%
 drive = 6dB
+level = 3.6dB

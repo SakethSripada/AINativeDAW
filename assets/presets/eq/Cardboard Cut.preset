@@ -1,0 +1,14 @@
+device = eq
+category = tone cut
+character = clean hard
+tags = drum snare boxy
+
+b1.on = On
+b1.freq = 450Hz
+b1.gain = -9dB
+b1.q = 0.8
+b2.on = On
+b2.type = High shelf
+b2.freq = 7kHz
+b2.gain = 3dB
+output = 0.5dB

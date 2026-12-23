@@ -1,0 +1,34 @@
+chain
+category = bell music box
+character = sad thin clean
+genres = drill lofi
+macro1 = Tone: wavetable.osc2.level -34dB..-11dB, wavetable.osc1.position 88%..100%
+macro3 = Shape: wavetable.env1.decay 0.36s..2.25s
+macro4 = Space: reverb.mix 0%..40%
+
+[wavetable]
+osc1.position = 100%
+osc2.on = On
+osc2.position = 100%
+osc2.octave = 2
+osc2.semitones = 8st
+osc2.fine = -60ct
+osc2.level = -19dB
+env1.decay = 0.9s
+env1.sustain = -60dB
+env1.release = 0.8s
+env2.decay = 0.15s
+mod1.source = Envelope 2
+mod1.target = Osc 2 level
+mod1.amount = 14%
+noise.level = -60dB
+env3.decay = 0.006s
+mod2.source = Envelope 3
+mod2.target = Noise level
+mod2.amount = 40%
+
+[reverb]
+mode = Plate
+decay = 1.6s
+mix = 20%
+output = -1.3dB

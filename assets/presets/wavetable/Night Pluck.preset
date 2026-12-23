@@ -1,0 +1,41 @@
+chain
+category = pluck synth
+character = plucky dark analog
+genres = techno house
+macro1 = Tone: wavetable.filter1.cutoff 120Hz..1.05kHz
+macro2 = Movement: wavetable.mod2.amount 0%..25%, wavetable.osc1.detune 2ct..25ct
+macro3 = Shape: wavetable.env1.decay 0.2s..1.25s
+macro4 = Space: delay.mix 0%..56%
+
+[wavetable]
+osc1.unison = 2
+osc1.detune = 8ct
+osc2.on = On
+osc2.octave = -1
+osc2.position = 33.3%
+osc2.level = -8dB
+filter1.on = On
+filter1.type = Ladder 24
+filter1.cutoff = 300Hz
+filter1.resonance = 38%
+filter1.drive = 6dB
+env1.decay = 0.5s
+env1.sustain = -60dB
+env1.release = 0.25s
+env2.decay = 0.24s
+mod1.source = Envelope 2
+mod1.target = Filter 1 cutoff
+mod1.amount = 30%
+mod2.source = LFO 1
+mod2.target = Filter 1 cutoff
+mod2.amount = 8%
+lfo1.rate = 0.12Hz
+
+[delay]
+leftNote = 1/8D
+rightNote = 1/8D
+mode = Ping-pong
+mix = 28%
+feedback = 50%
+highCut = 4.5kHz
+output = 5.6dB

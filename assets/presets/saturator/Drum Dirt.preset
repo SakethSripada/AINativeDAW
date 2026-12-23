@@ -1,0 +1,9 @@
+device = saturator
+category = drive hard
+character = dirty hard
+tags = drum
+
+curve = Diode
+drive = 20dB
+bias = 25%
+output = -1.7dB

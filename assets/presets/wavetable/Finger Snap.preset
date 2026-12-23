@@ -1,0 +1,24 @@
+chain
+category = drum snap
+character = clean short
+genres = plugg rnb
+
+[wavetable]
+osc1.position = 100%
+osc1.level = -14dB
+osc1.octave = 3
+env1.decay = 0.07s
+env1.sustain = -60dB
+noise.type = White
+noise.level = -4dB
+noise.route = Filter 1
+filter1.on = On
+filter1.type = Band pass 12
+filter1.cutoff = 2.2kHz
+filter1.resonance = 40%
+
+[reverb]
+mode = Room
+decay = 0.35s
+mix = 20%
+output = 12.6dB

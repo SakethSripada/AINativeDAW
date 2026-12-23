@@ -1,0 +1,34 @@
+chain
+category = bass vowel
+character = vocal dirty pulsing
+genres = dubstep hyperpop
+macro1 = Tone: wavetable.filter1.cutoff 360Hz..3.15kHz
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.025s..0.2s
+macro5 = Dirt: saturator.drive 3.2dB..26dB
+
+[wavetable]
+osc1.table = Basic shapes
+osc1.unison = 3
+osc1.detune = 12ct
+mode = Legato
+sub.octave = 0
+sub.level = -14dB
+filter1.on = On
+filter1.type = Formant
+filter1.cutoff = 900Hz
+filter1.resonance = 75%
+filter1.morph = 20%
+lfo1.sync = Tempo
+lfo1.length = 1/4
+lfo1.shape = Saw up
+lfo1.smoothing = 15ms
+mod1.source = LFO 1
+mod1.target = Filter 1 morph
+mod1.amount = 60%
+
+[saturator]
+curve = Arctan
+drive = 16dB
+lowLimit = 120Hz
+output = 3.8dB

@@ -7,15 +7,16 @@ namespace daw::commands
 struct PresetLoad
 {
     static constexpr std::string_view id = "preset.load";
-    static constexpr std::string_view doc = "Load a preset into a built-in device. read(\"presets('snare')\") finds them.";
-    static constexpr std::string_view example = "s = track.add('Snare'); d = device.add(s, 'drum'); preset.load(d, 'Tight Snare')";
+    static constexpr std::string_view doc = "Load a preset into a built-in device. read(\"presets('dark bell')\") finds them. "
+                                             "One that is a chain adds the other devices behind this one, in place of those from the last chain.";
+    static constexpr std::string_view example = "b = track.add('Bell'); d = device.add(b, 'wavetable'); preset.load(d, 'Glass Bell')";
 
     struct Args { DeviceRef device; std::string preset; };
     using Out = Ok;
 
     static constexpr auto args = std::tuple {
         arg ("device", &Args::device, "Device to change"),
-        arg ("preset", &Args::preset, "Name of a preset for this kind of device")
+        arg ("preset", &Args::preset, "Name of a preset for this kind of device, or of a chain that starts with one")
     };
 
     static Result<Out> run (Transaction&, const Args&);
@@ -24,23 +25,28 @@ struct PresetLoad
 struct PresetSave
 {
     static constexpr std::string_view id = "preset.save";
-    static constexpr std::string_view doc = "Save a built-in device's settings as a preset for every project. Undo doesn't delete it.";
-    static constexpr std::string_view example = "s = track.add('Snare'); d = device.add(s, 'drum'); d.model = 'Snare'; preset.save(d, 'My snare', tags='snare dry')";
+    static constexpr std::string_view doc = "Save built-in devices with their settings as a preset for every project. Undo doesn't delete it.";
+    static constexpr std::string_view example = "s = track.add('Snare'); d = device.add(s, 'drum'); r = device.add(s, 'reverb'); preset.save([d, r], 'My snare', category='drum snare', genres='trap')";
 
-    struct Args { DeviceRef device; std::string name, tags; };
+    struct Args { std::vector<DeviceRef> devices; std::string name, tags, category, character, genres, note; };
     using Out = Ok;
 
     static constexpr auto args = std::tuple {
-        arg ("device", &Args::device, "Device whose settings to save"),
-        arg ("name",   &Args::name,   "Name for the preset"),
-        arg ("tags",   &Args::tags,   "Words to find it by").optional()
+        arg ("devices", &Args::devices, "Devices to save, all on one track. One that a chain was loaded into brings the rest of the chain"),
+        arg ("name",    &Args::name,    "Name for the preset"),
+        arg ("tags",    &Args::tags,    "Other words to find it by").optional(),
+        arg ("category",  &Args::category,  "Where it belongs, such as bass sub or space hall; a wrong one lists them").optional(),
+        arg ("character", &Args::character, "Up to four words for how it sounds, such as dark soft").optional(),
+        arg ("genres",    &Args::genres,    "Up to four genres it suits").optional(),
+        arg ("note",      &Args::note,      "Note to hear it with, such as F1").optional()
     };
 
     static Result<Out> run (Transaction&, const Args&);
 };
 
-/** The presets that have every word, one on each line. */
-std::string listPresets (std::string_view words);
+/** The presets that every word fits, the best first and one on each line. The query may also hold
+    category=, character=, genre= and device= before a word, and page=2 for more. */
+std::string listPresets (std::string_view query);
 
 /** The names of a device's presets, for its help. Empty if it has none. */
 std::string presetNames (std::string_view device);

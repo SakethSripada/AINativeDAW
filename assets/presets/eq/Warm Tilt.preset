@@ -1,0 +1,10 @@
+device = eq
+category = tone character
+character = warm dark
+tags = mix
+
+b1.on = On
+b1.type = Tilt
+b1.freq = 900Hz
+b1.gain = -5dB
+output = -1.2dB

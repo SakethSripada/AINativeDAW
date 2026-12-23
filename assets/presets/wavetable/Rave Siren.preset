@@ -1,0 +1,46 @@
+chain
+category = lead rave
+character = detuned dirty wide
+genres = techno hyperpop
+macro1 = Tone: wavetable.osc1.position 35%..70%
+macro2 = Movement: wavetable.mod1.amount 0%..87.5%
+macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.025s..0.2s
+
+[wavetable]
+osc1.table = Pulse width
+osc1.position = 50%
+osc1.unison = 3
+osc1.detune = 16ct
+osc2.on = On
+osc2.octave = -1
+osc2.unison = 3
+osc2.detune = 14ct
+sub.wave = Square
+sub.octave = -2
+sub.level = -12dB
+glideMode = Always
+glideTime = 60ms
+mode = Legato
+mod1.source = LFO 1
+mod1.target = Osc 1 position
+mod1.amount = 35%
+lfo1.rate = 7Hz
+lfo1.shape = Triangle
+mod2.source = Envelope 2
+mod2.target = Pitch
+mod2.amount = 20%
+env2.attack = 0.03s
+env2.decay = 0.25s
+mod3.source = LFO 1
+mod3.target = Pitch
+mod3.amount = 0.6%
+
+[delay]
+sync = Off
+leftTime = 9ms
+rightTime = 13ms
+feedback = 15%
+modulationRate = 1.2Hz
+modulationDepth = 60%
+mix = 50%
+output = -7.7dB

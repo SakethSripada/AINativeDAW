@@ -1,0 +1,7 @@
+device = utility
+category = stereo narrow
+character = mono clean
+tags = keys pad
+
+width = 40%
+gain = 1dB

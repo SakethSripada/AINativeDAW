@@ -1,8 +1,12 @@
 device = drum
-tags = clap short dry
+category = drum clap
+character = short clean
+genres = house pop
+tags = dry
 
 model = Clap
 length = 40%
 snap = 75%
 body = 30%
 width = 20%
+level = -0.5dB

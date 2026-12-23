@@ -1,0 +1,43 @@
+chain
+category = film hit
+character = dirty deep hard long
+genres = film dubstep
+
+[wavetable]
+osc1.unison = 8
+osc1.detune = 20ct
+osc2.on = On
+osc2.octave = -1
+osc2.table = Growl
+osc2.position = 35%
+osc2.unison = 4
+osc2.level = -4dB
+filter1.on = On
+filter1.type = Ladder 24
+filter1.cutoff = 250Hz
+filter1.drive = 16dB
+env1.attack = 0.04s
+env1.decay = 2.5s
+env1.sustain = -20dB
+env1.release = 1.5s
+env2.attack = 0.12s
+env2.decay = 1.6s
+mod1.source = Envelope 2
+mod1.target = Filter 1 cutoff
+mod1.amount = 34%
+mod2.source = Envelope 2
+mod2.target = Osc 2 position
+mod2.amount = 30%
+sub.octave = 0
+sub.level = -8dB
+velocity = 80%
+
+[saturator]
+curve = Tanh
+drive = 14dB
+
+[reverb]
+mode = Hall
+decay = 4.5s
+mix = 30%
+output = 3.9dB

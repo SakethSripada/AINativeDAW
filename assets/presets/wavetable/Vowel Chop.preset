@@ -1,0 +1,38 @@
+chain
+category = vocal chop
+character = vocal short digital
+genres = hyperpop futurebass garage
+macro1 = Tone: wavetable.filter1.cutoff 520Hz..4.55kHz
+macro3 = Shape: wavetable.env1.decay 0.14s..0.875s
+macro4 = Space: delay.mix 0%..36%, reverb.mix 0%..36%
+
+[wavetable]
+osc1.table = Basic shapes
+filter1.on = On
+filter1.type = Formant
+filter1.cutoff = 1.3kHz
+filter1.resonance = 70%
+mode = Legato
+glideMode = Always
+glideTime = 50ms
+env1.decay = 0.35s
+env1.sustain = -10dB
+env1.release = 0.06s
+env2.attack = 0.03s
+env2.decay = 0.2s
+mod1.source = Envelope 2
+mod1.target = Filter 1 morph
+mod1.amount = 70%
+noise.type = Breath
+noise.level = -30dB
+
+[delay]
+leftNote = 1/8
+rightNote = 1/8D
+mix = 18%
+
+[reverb]
+mode = Plate
+decay = 1.4s
+mix = 18%
+output = 10.2dB

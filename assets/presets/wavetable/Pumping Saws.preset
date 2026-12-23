@@ -1,0 +1,45 @@
+chain
+category = chords supersaw
+character = wide pulsing thick
+genres = futurebass pop
+macro1 = Tone: wavetable.filter1.cutoff 360Hz..3.15kHz
+macro2 = Movement: wavetable.mod1.amount 0%..65%
+macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.1s..0.8s
+macro4 = Space: reverb.mix 0%..40%
+macro5 = Dirt: saturator.drive 1.2dB..16dB
+
+[wavetable]
+osc1.unison = 9
+osc1.detune = 28ct
+osc1.spread = 100%
+osc2.on = On
+osc2.position = 33.3%
+osc2.unison = 5
+osc2.octave = -1
+osc2.level = -10dB
+filter1.on = On
+filter1.type = Low pass 24
+filter1.cutoff = 900Hz
+filter1.resonance = 10%
+lfo1.sync = Tempo
+lfo1.length = 1/8
+lfo1.shape = Saw down
+lfo1.smoothing = 20ms
+env1.attack = 0.02s
+env1.release = 0.2s
+mod1.source = LFO 1
+mod1.target = Filter 1 cutoff
+mod1.amount = 26%
+mod2.source = LFO 1
+mod2.target = Level
+mod2.amount = 8%
+
+[saturator]
+curve = Soft
+drive = 6dB
+
+[reverb]
+mode = Hall
+decay = 2s
+mix = 20%
+output = -7.7dB

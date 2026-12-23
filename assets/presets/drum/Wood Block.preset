@@ -1,5 +1,8 @@
 device = drum
-tags = perc wood short
+category = drum perc
+character = woody short clean
+genres = afro house
+tags = wood
 
 model = Perc
 transpose = 14st
@@ -7,3 +10,4 @@ length = 35%
 snap = 70%
 body = 60%
 noise = 20%
+level = 1dB

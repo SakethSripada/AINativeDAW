@@ -1,0 +1,9 @@
+device = saturator
+category = drive fold
+character = metallic digital dirty
+tags = keys lead
+
+curve = Fold
+drive = 22dB
+mix = 80%
+output = -5.3dB

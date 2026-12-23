@@ -1,0 +1,15 @@
+device = delay
+category = echo dub
+character = vintage lofi warm
+tags = vocal tape
+
+leftNote = 1/8
+rightNote = 1/8
+feedback = 52%
+drive = 45%
+modulationRate = 1.4Hz
+modulationDepth = 45%
+highCut = 3.2kHz
+lowCut = 180Hz
+mix = 34%
+output = 3dB

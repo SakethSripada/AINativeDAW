@@ -1,8 +1,12 @@
 device = drum
-tags = rim click short
+category = drum rim
+character = short thin
+genres = trap drill
+tags = click
 
 model = Rim
 transpose = 9st
 length = 35%
 snap = 90%
 body = 40%
+level = 2.7dB

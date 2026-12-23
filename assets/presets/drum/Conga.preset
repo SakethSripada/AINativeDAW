@@ -1,4 +1,8 @@
 device = drum
-tags = perc conga latin
+category = drum perc
+character = warm woody
+genres = afro house
+tags = conga latin
 
 model = Perc
+level = 2.3dB

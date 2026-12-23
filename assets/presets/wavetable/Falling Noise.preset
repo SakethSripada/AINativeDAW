@@ -1,0 +1,25 @@
+chain
+category = fx downer
+character = noisy long
+genres = trance trap
+
+[wavetable]
+osc1.level = -60dB
+noise.type = White
+noise.level = 0dB
+filter1.on = On
+filter1.type = Low pass 24
+filter1.cutoff = 150Hz
+filter1.resonance = 15%
+env1.decay = 3s
+env1.sustain = -60dB
+env2.decay = 3s
+mod1.source = Envelope 2
+mod1.target = Filter 1 cutoff
+mod1.amount = 60%
+
+[reverb]
+mode = Hall
+decay = 4s
+mix = 35%
+output = 3.6dB

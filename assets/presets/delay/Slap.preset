@@ -1,0 +1,12 @@
+device = delay
+category = echo slap
+character = vintage short
+tags = vocal
+
+sync = Off
+leftTime = 105ms
+rightTime = 112ms
+feedback = 8%
+highCut = 5kHz
+mix = 28%
+output = 2.1dB

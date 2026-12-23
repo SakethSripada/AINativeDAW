@@ -1,11 +1,14 @@
 device = drum
-tags = snare lofi boom bap
+category = drum snare
+character = lofi dirty dark
+genres = lofi boombap
 
 model = Snare
-transpose = -1st
+transpose = -4st
 length = 75%
-body = 60%
+body = 85%
 noise = 45%
-brightness = -45%
+brightness = -65%
 drive = 14dB
 variation = 30%
+level = 0.9dB

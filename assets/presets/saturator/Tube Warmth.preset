@@ -1,0 +1,8 @@
+device = saturator
+category = drive warm
+character = warm thick
+tags = keys bass
+
+curve = Tube
+drive = 14dB
+bias = 20%

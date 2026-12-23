@@ -1,0 +1,25 @@
+chain
+category = mix bass
+character = dirty hard
+tags = bass 808 phone
+
+[saturator]
+curve = Clip
+drive = 24dB
+lowLimit = 70Hz
+softness = 40%
+mix = 70%
+output = -3.2dB
+
+[eq]
+b1.on = On
+b1.freq = 800Hz
+b1.gain = 6dB
+b1.q = 0.6
+b2.on = On
+b2.type = High cut
+b2.freq = 6kHz
+
+[limiter]
+gain = 1dB
+clipAmount = 30%

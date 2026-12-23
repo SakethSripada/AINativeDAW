@@ -1,0 +1,25 @@
+chain
+category = bass 808
+character = dirty hard short
+genres = rage hyperpop
+macro1 = Tone: bass808.tone 450Hz..20kHz, bass808.harmonics 0%..90%
+macro3 = Shape: bass808.decay 480ms..3200ms
+macro5 = Dirt: saturator.drive 1.2dB..16dB
+
+[bass808]
+decay = 1600ms
+punch = 28st
+punchTime = 10ms
+drive = 26dB
+driveCurve = Hard
+harmonics = 50%
+tone = 9kHz
+click = 45%
+level = -5dB
+velocity = 80%
+
+[saturator]
+curve = Clip
+drive = 6dB
+softness = 20%
+output = -6.3dB

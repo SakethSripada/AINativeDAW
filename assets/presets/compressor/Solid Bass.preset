@@ -1,0 +1,28 @@
+chain
+category = mix bass
+character = thick clean
+tags = bass
+
+[compressor]
+threshold = -34dB
+ratio = 4:1
+attack = 12ms
+release = 120ms
+makeup = 8dB
+
+[saturator]
+curve = Tube
+drive = 16dB
+lowLimit = 100Hz
+mix = 60%
+
+[eq]
+b1.on = On
+b1.freq = 250Hz
+b1.gain = -3dB
+b1.q = 0.9
+b2.on = On
+b2.freq = 1.2kHz
+b2.gain = 4dB
+b2.q = 0.7
+output = 4.8dB

@@ -1,0 +1,12 @@
+device = delay
+category = echo rhythm
+character = clean long
+tags = vocal
+
+leftNote = 1/4
+rightNote = 1/4
+feedback = 38%
+highCut = 6kHz
+duck = 6dB
+mix = 28%
+output = 2.8dB

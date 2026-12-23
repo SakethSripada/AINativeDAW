@@ -1,0 +1,30 @@
+chain
+category = pluck string
+character = metallic bright thin
+genres = plugg film
+macro1 = Tone: wavetable.filter1.cutoff 105Hz..916Hz
+macro3 = Shape: wavetable.env1.decay 1s..6.25s
+
+[wavetable]
+osc1.level = -60dB
+noise.type = White
+noise.level = 0dB
+env1.decay = 2.5s
+env1.sustain = -60dB
+env1.release = 0.6s
+env2.decay = 0.012s
+noise.route = Filter 1
+filter1.on = On
+filter1.type = Comb +
+filter1.cutoff = 261.6Hz
+filter1.keyTracking = 100%
+filter1.resonance = 97%
+filter1.morph = 35%
+mod1.source = Envelope 2
+mod1.target = Noise level
+mod1.amount = 0%
+level = 4.9dB
+
+[utility]
+width = 70%
+gain = 1.3dB

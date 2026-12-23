@@ -1,5 +1,7 @@
 device = drum
-tags = hat open lofi dark
+category = drum open hat
+character = dark lofi
+genres = lofi boombap
 
 model = Open hat
 length = 90%
@@ -7,3 +9,4 @@ snap = 30%
 brightness = -50%
 drive = 6dB
 variation = 25%
+level = 7.3dB

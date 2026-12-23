@@ -1,0 +1,31 @@
+chain
+category = strings plucked
+character = plucky short soft
+genres = film drill
+macro1 = Tone: wavetable.filter1.cutoff 240Hz..2.1kHz
+macro2 = Movement: wavetable.osc1.detune 1.2ct..15ct
+macro3 = Shape: wavetable.env1.decay 0.064s..0.4s
+macro4 = Space: reverb.mix 0%..44%
+
+[wavetable]
+osc1.table = Strings
+osc1.position = 25%
+osc1.unison = 3
+osc1.detune = 6ct
+env1.decay = 0.16s
+env1.sustain = -60dB
+env1.release = 0.12s
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 600Hz
+filter1.keyTracking = 60%
+env2.decay = 0.06s
+mod1.source = Envelope 2
+mod1.target = Filter 1 cutoff
+mod1.amount = 26%
+
+[reverb]
+mode = Hall
+decay = 1.5s
+mix = 22%
+output = 5.3dB

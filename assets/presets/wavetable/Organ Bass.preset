@@ -1,0 +1,26 @@
+device = wavetable
+category = bass organ
+character = short warm soft
+genres = house garage
+macro1 = Tone: wavetable.osc1.position 0%..80%, wavetable.filter1.cutoff 400Hz..4kHz
+macro3 = Shape: wavetable.env1.decay 0.14s..0.875s
+
+osc1.table = Drawbars
+osc1.position = 25%
+osc2.on = On
+osc2.position = 100%
+osc2.octave = 1
+osc2.semitones = 7st
+osc2.level = -14dB
+mode = Mono
+env1.decay = 0.35s
+env1.sustain = -14dB
+env1.release = 0.04s
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 900Hz
+env2.decay = 0.08s
+mod1.source = Envelope 2
+mod1.target = Filter 1 cutoff
+mod1.amount = 22%
+level = 2.3dB

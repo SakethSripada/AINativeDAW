@@ -1,7 +1,10 @@
 device = drum
-tags = hat closed trap bright
+category = drum hat
+character = bright short
+genres = trap drill
 
 model = Closed hat
 length = 70%
 snap = 65%
 brightness = 20%
+level = 5.3dB

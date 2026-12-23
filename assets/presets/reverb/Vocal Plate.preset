@@ -1,0 +1,11 @@
+device = reverb
+category = space plate
+character = bright clean
+tags = vocal
+
+mode = Plate
+decay = 1.6s
+predelay = 30ms
+lowCut = 220Hz
+mix = 26%
+output = 2.4dB

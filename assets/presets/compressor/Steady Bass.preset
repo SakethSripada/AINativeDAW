@@ -1,0 +1,11 @@
+device = compressor
+category = dynamics control
+character = deep clean
+tags = bass
+
+threshold = -34dB
+ratio = 5:1
+attack = 15ms
+release = 130ms
+makeup = 9dB
+output = 3.2dB

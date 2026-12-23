@@ -1,0 +1,25 @@
+chain
+category = texture noise
+character = lofi noisy vintage
+genres = lofi
+
+[wavetable]
+osc1.level = -60dB
+noise.type = Crackle
+noise.level = 0dB
+noise.route = Direct
+env1.attack = 0.05s
+
+[filter]
+type = High pass
+cutoff = 400Hz
+output = 2dB
+
+[utility]
+width = 70%
+
+[saturator]
+curve = Clip
+drive = 14dB
+softness = 40%
+output = 7.1dB

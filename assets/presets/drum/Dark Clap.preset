@@ -1,5 +1,7 @@
 device = drum
-tags = clap lofi dark
+category = drum clap
+character = dark lofi dirty
+genres = lofi hiphop
 
 model = Clap
 length = 95%
@@ -8,3 +10,4 @@ noise = 40%
 brightness = -50%
 drive = 10dB
 variation = 30%
+level = -1dB

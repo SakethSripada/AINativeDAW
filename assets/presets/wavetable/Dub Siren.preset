@@ -1,0 +1,22 @@
+chain
+category = fx siren
+character = vintage pulsing
+genres = drill
+
+[wavetable]
+osc1.position = 66.7%
+mod1.source = LFO 1
+mod1.target = Pitch
+mod1.amount = 12.5%
+lfo1.shape = Triangle
+lfo1.rate = 0.8Hz
+lfo1.mode = Free
+env1.attack = 0.02s
+
+[delay]
+leftNote = 1/4
+rightNote = 1/8D
+mix = 35%
+feedback = 65%
+drive = 25%
+output = -3.5dB

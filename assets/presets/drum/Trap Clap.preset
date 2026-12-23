@@ -1,8 +1,11 @@
 device = drum
-tags = clap trap
+category = drum clap
+character = bright hard
+genres = trap
 
 model = Clap
 length = 80%
 snap = 60%
 brightness = 15%
 drive = 4dB
+level = -1.1dB

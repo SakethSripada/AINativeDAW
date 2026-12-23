@@ -1,0 +1,10 @@
+device = limiter
+category = dynamics loud
+character = dirty thick
+tags = keys
+
+gain = 10dB
+clipAmount = 100%
+autoRelease = Off
+release = 60ms
+ceiling = -1dB

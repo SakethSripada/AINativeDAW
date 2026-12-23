@@ -1,0 +1,37 @@
+chain
+category = bass rumble
+character = deep dirty long
+genres = techno
+macro1 = Tone: filter.cutoff 130Hz..800Hz
+macro3 = Shape: bass808.decay 126ms..840ms
+macro4 = Space: reverb.mix 0%..77%
+macro5 = Dirt: saturator.drive 2.4dB..22dB
+
+[bass808]
+mode = One-shot
+decay = 420ms
+punch = 30st
+punchTime = 9ms
+drive = 8dB
+click = 10%
+tone = 900Hz
+
+[reverb]
+mode = Room
+decay = 1.3s
+size = 130%
+predelay = 0ms
+lowCut = 30Hz
+highCut = 1.2kHz
+mix = 55%
+width = 0%
+
+[saturator]
+curve = Tanh
+drive = 12dB
+
+[filter]
+model = Ladder
+cutoff = 220Hz
+resonance = 8%
+output = 8.8dB

@@ -1,0 +1,10 @@
+device = eq
+category = tone boost
+character = airy bright
+tags = vocal
+
+b1.on = On
+b1.type = High shelf
+b1.freq = 9kHz
+b1.gain = 9dB
+output = -0.4dB

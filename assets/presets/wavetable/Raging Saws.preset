@@ -1,0 +1,39 @@
+chain
+category = lead distorted
+character = dirty hard thick
+genres = rage trap
+macro1 = Tone: wavetable.filter1.cutoff 2kHz..17.5kHz
+macro2 = Movement: wavetable.mod1.amount 0%..2.4%
+macro3 = Shape: wavetable.env1.attack 0.0005s..0.4s, wavetable.env1.sustain -20dB..0dB, wavetable.env1.release 0.02s..0.6s
+macro4 = Space: reverb.mix 0%..50%
+macro5 = Dirt: saturator.drive 2.4dB..22dB
+
+[wavetable]
+osc1.unison = 5
+osc1.detune = 22ct
+osc2.on = On
+osc2.position = 33.3%
+osc2.octave = -1
+osc2.level = -9dB
+filter1.on = On
+filter1.type = Ladder 24
+filter1.cutoff = 5kHz
+filter1.drive = 14dB
+filter1.resonance = 20%
+env1.decay = 0.6s
+env1.sustain = -6dB
+mod1.source = LFO 1
+mod1.target = Pitch
+mod1.amount = 0.6%
+lfo1.rate = 5.2Hz
+lfo1.rise = 0.3s
+
+[saturator]
+curve = Tape
+drive = 12dB
+
+[reverb]
+mode = Hall
+decay = 2.4s
+mix = 25%
+output = 0.5dB

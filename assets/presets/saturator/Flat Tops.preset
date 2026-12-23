@@ -1,0 +1,9 @@
+device = saturator
+category = drive hard
+character = dirty digital
+tags = keys lead
+
+curve = Clip
+drive = 26dB
+softness = 10%
+output = -4.6dB

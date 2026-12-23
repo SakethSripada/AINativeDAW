@@ -1,6 +1,9 @@
 device = drum
-tags = tom low
+category = drum tom
+character = deep long
+genres = film pop
 
 model = Tom
 transpose = -5st
 length = 130%
+level = -1.1dB

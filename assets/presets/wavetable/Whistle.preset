@@ -1,0 +1,29 @@
+chain
+category = lead whistle
+character = clean airy thin
+genres = plugg trap
+macro1 = Tone: wavetable.osc1.position 85%..100%
+macro2 = Movement: wavetable.mod1.amount 0%..3.2%
+macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.06s..0.48s
+macro4 = Space: reverb.mix 0%..44.8%
+
+[wavetable]
+osc1.position = 100%
+mode = Legato
+glideMode = Always
+glideTime = 70ms
+noise.type = Breath
+noise.level = -34dB
+mod1.source = LFO 1
+mod1.target = Pitch
+mod1.amount = 0.8%
+lfo1.rate = 5.8Hz
+lfo1.rise = 0.35s
+env1.attack = 0.03s
+env1.release = 0.12s
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 32%
+output = -2.6dB

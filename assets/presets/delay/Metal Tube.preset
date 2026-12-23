@@ -1,0 +1,13 @@
+device = delay
+category = echo doubler
+character = metallic hollow
+tags = drum resonator
+
+sync = Off
+leftTime = 7ms
+rightTime = 9ms
+feedback = 82%
+lowCut = 60Hz
+highCut = 9kHz
+mix = 40%
+output = 2.5dB

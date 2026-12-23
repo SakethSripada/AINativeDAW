@@ -1,0 +1,13 @@
+device = reverb
+category = space hall
+character = long clean
+tags = vocal
+
+mode = Hall
+decay = 3s
+predelay = 40ms
+duck = 12dB
+duckRelease = 300ms
+lowCut = 250Hz
+mix = 42%
+output = 4.7dB

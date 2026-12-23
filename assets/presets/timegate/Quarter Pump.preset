@@ -1,0 +1,9 @@
+device = timegate
+category = motion pump
+character = pulsing thick
+tags = keys pad sidechain
+
+pattern = 28
+smooth = 35%
+volumeMix = 85%
+output = 1.9dB

@@ -1,0 +1,18 @@
+chain
+category = drum clap
+character = wide long airy
+genres = house techno
+
+[drum]
+model = Clap
+length = 110%
+body = 40%
+snap = 55%
+width = 70%
+brightness = -10%
+
+[reverb]
+mode = Room
+decay = 0.9s
+mix = 38%
+output = 3.3dB

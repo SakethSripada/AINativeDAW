@@ -1,0 +1,7 @@
+device = utility
+category = stereo wide
+character = wide
+tags = keys pad
+
+width = 170%
+gain = -1.8dB

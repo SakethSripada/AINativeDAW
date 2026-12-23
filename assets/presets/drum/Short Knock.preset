@@ -1,5 +1,7 @@
 device = drum
-tags = kick trap drill short
+category = drum kick
+character = short hard
+genres = trap drill
 
 model = Kick
 length = 38%
@@ -8,3 +10,4 @@ body = 55%
 noise = 70%
 brightness = 20%
 drive = 10dB
+level = -3.5dB

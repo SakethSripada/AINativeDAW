@@ -1,7 +1,10 @@
 device = bass808
-tags = 808 bass clean
+category = bass 808
+character = clean soft
+genres = trap rnb
 
 mode = One-shot
 drive = 0dB
 harmonics = 10%
 decay = 2200ms
+level = -6dB

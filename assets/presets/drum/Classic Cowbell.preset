@@ -1,4 +1,8 @@
 device = drum
-tags = cowbell 808
+category = drum cowbell
+character = vintage metallic
+genres = trap house
+tags = 808
 
 model = Cowbell
+level = 2.7dB

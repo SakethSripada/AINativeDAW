@@ -1,0 +1,33 @@
+chain
+category = pluck string
+character = clean soft long
+genres = film rnb plugg
+macro1 = Tone: wavetable.filter1.cutoff 280Hz..2.45kHz
+macro3 = Shape: wavetable.env1.decay 0.52s..3.25s
+macro4 = Space: reverb.mix 0%..44%
+
+[wavetable]
+osc1.table = Strings
+osc1.position = 40%
+osc1.randomPhase = 20%
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 700Hz
+filter1.keyTracking = 80%
+env1.decay = 1.3s
+env1.sustain = -60dB
+env1.release = 0.8s
+env2.decay = 0.35s
+mod1.source = Envelope 2
+mod1.target = Filter 1 cutoff
+mod1.amount = 28%
+mod2.source = Envelope 2
+mod2.target = Filter 1 cutoff
+mod2.amount = 14%
+mod2.via = Velocity
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 22%
+output = -0.5dB

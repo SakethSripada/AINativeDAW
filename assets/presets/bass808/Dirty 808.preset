@@ -1,9 +1,11 @@
 device = bass808
-tags = 808 bass distorted
+category = bass 808
+character = dirty hard
+genres = trap rage
 
 decay = 1800ms
 drive = 22dB
 driveCurve = Hard
 harmonics = 45%
 tone = 6500Hz
-level = -5dB
+level = -13.5dB

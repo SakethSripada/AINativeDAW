@@ -1,0 +1,28 @@
+chain
+category = bell glass
+character = glassy soft evolving
+genres = ambient film
+macro1 = Tone: wavetable.osc1.position 15%..50%
+macro2 = Movement: wavetable.mod1.amount 0%..30%
+macro3 = Shape: wavetable.env1.decay 1.4s..8.75s
+macro4 = Space: reverb.mix 0%..56%
+
+[wavetable]
+osc1.table = Glass
+osc1.position = 30%
+osc1.unison = 3
+osc1.detune = 6ct
+env1.attack = 0.02s
+env1.decay = 3.5s
+env1.sustain = -18dB
+env1.release = 2.5s
+mod1.source = LFO 1
+mod1.target = Osc 1 position
+mod1.amount = 12%
+lfo1.rate = 0.15Hz
+
+[reverb]
+mode = Ambient
+decay = 6s
+mix = 40%
+output = -3.9dB

@@ -1,0 +1,18 @@
+chain
+category = mix special
+character = dark deep soft
+tags = mix breakdown
+
+[filter]
+model = Ladder
+cutoff = 500Hz
+resonance = 12%
+lfoAmount = 5st
+lfoDivision = 2/1
+
+[reverb]
+mode = Hall
+decay = 4s
+highCut = 2.5kHz
+mix = 45%
+output = 8.7dB

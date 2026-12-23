@@ -1,0 +1,12 @@
+device = reverb
+category = space ambient
+character = airy evolving long
+tags = keys pad
+
+mode = Ambient
+decay = 18s
+size = 180%
+modulationDepth = 60%
+lowCut = 200Hz
+mix = 55%
+output = 5.5dB

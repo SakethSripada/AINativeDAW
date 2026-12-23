@@ -1,5 +1,8 @@
 device = drum
-tags = tom acoustic wide
+category = drum tom
+character = airy wide noisy
+genres = pop film
+tags = acoustic
 
 model = Tom
 length = 110%
@@ -7,3 +10,4 @@ snap = 40%
 noise = 85%
 variation = 30%
 width = 70%
+level = -1.6dB

@@ -1,5 +1,8 @@
 device = drum
-tags = perc bongo soft
+category = drum perc
+character = soft woody short
+genres = afro house
+tags = bongo
 
 model = Perc
 transpose = 9st
@@ -7,3 +10,4 @@ length = 50%
 snap = 30%
 noise = 60%
 variation = 30%
+level = 2.1dB

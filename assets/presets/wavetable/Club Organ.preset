@@ -1,0 +1,21 @@
+device = wavetable
+category = keys organ
+character = clean digital short
+genres = house
+macro1 = Tone: wavetable.osc1.position 0%..35%
+macro3 = Shape: wavetable.env1.decay 0.16s..1s
+
+osc1.table = Drawbars
+osc1.position = 15%
+osc2.on = On
+osc2.position = 100%
+osc2.octave = 2
+osc2.level = -14dB
+env1.decay = 0.4s
+env1.sustain = -12dB
+env1.release = 0.05s
+env2.decay = 0.05s
+mod1.source = Envelope 2
+mod1.target = Osc 2 level
+mod1.amount = 18%
+level = -7.3dB

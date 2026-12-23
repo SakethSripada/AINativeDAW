@@ -1,0 +1,8 @@
+device = timegate
+category = motion gate
+character = pulsing
+tags = keys pad trance
+
+pattern = 24
+smooth = 12%
+output = 2.4dB

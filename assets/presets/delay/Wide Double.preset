@@ -1,0 +1,15 @@
+device = delay
+category = echo doubler
+character = wide thick
+tags = vocal chorus
+
+sync = Off
+leftTime = 14ms
+rightTime = 23ms
+feedback = 0%
+modulationRate = 0.7Hz
+modulationDepth = 35%
+mix = 45%
+lowCut = 150Hz
+highCut = 12kHz
+output = 3.1dB

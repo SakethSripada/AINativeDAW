@@ -1,0 +1,8 @@
+device = timegate
+category = motion tape
+character = lofi detuned
+tags = keys sample
+
+pattern = 22
+length = 2 Bars
+timeMix = 100%

@@ -1,0 +1,12 @@
+device = delay
+category = echo wide
+character = pulsing wide
+tags = vocal drill ping-pong
+
+mode = Ping-pong
+leftNote = 1/8T
+rightNote = 1/8T
+feedback = 45%
+highCut = 5.5kHz
+mix = 32%
+output = 2.9dB

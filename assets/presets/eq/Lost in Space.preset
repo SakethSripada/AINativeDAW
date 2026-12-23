@@ -1,0 +1,23 @@
+chain
+category = mix special
+character = airy evolving long
+tags = mix drop
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 300Hz
+b1.slope = 24 dB/oct
+
+[delay]
+leftNote = 1/4
+rightNote = 1/8D
+feedback = 65%
+diffusion = 70%
+mix = 45%
+
+[reverb]
+mode = Ambient
+decay = 12s
+mix = 60%
+output = 10.4dB

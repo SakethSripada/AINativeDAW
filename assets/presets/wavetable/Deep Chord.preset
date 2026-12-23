@@ -1,0 +1,39 @@
+chain
+category = chords stab
+character = warm short soft
+genres = house
+macro1 = Tone: wavetable.filter1.cutoff 140Hz..1.23kHz
+macro2 = Movement: wavetable.osc1.detune 1.4ct..17.5ct
+macro3 = Shape: wavetable.env1.decay 0.2s..1.25s
+macro4 = Space: delay.mix 0%..40%, reverb.mix 0%..40%
+
+[wavetable]
+osc1.unison = 2
+osc1.detune = 7ct
+osc2.on = On
+osc2.position = 33.3%
+osc2.level = -8dB
+filter1.on = On
+filter1.type = Low pass 24
+filter1.cutoff = 350Hz
+filter1.resonance = 22%
+env1.decay = 0.5s
+env1.sustain = -30dB
+env1.release = 0.2s
+env2.decay = 0.25s
+mod1.source = Envelope 2
+mod1.target = Filter 1 cutoff
+mod1.amount = 20%
+
+[delay]
+leftNote = 1/8D
+rightNote = 1/8D
+mix = 20%
+feedback = 45%
+highCut = 3kHz
+
+[reverb]
+mode = Hall
+decay = 2.4s
+mix = 20%
+output = -3.4dB

@@ -1,0 +1,12 @@
+device = compressor
+category = dynamics glue
+character = warm thick
+tags = drum
+
+style = Glue
+threshold = -32dB
+ratio = 4:1
+attack = 10ms
+autoRelease = On
+makeup = 6dB
+output = 0.9dB

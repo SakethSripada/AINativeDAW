@@ -1,0 +1,43 @@
+chain
+category = pad bright
+character = bright airy evolving
+genres = ambient pluggnb
+macro1 = Tone: wavetable.osc1.position 15%..50%
+macro2 = Movement: wavetable.mod1.amount 0%..55%
+macro3 = Shape: wavetable.env1.attack 0.15s..3.75s, wavetable.env1.release 1.5s..12s
+macro4 = Space: delay.mix 0%..60%, reverb.mix 0%..63%
+
+[wavetable]
+osc1.table = Harmonic sweep
+osc1.position = 30%
+osc1.unison = 5
+osc1.detune = 9ct
+osc2.on = On
+osc2.position = 100%
+osc2.octave = 1
+osc2.unison = 3
+osc2.level = -16dB
+env1.attack = 1.5s
+env1.release = 3s
+mod1.source = LFO 1
+mod1.target = Osc 1 position
+mod1.amount = 22%
+lfo1.rate = 0.09Hz
+lfo1.shape = Smooth random
+noise.type = Breath
+noise.level = -36dB
+filter1.on = On
+filter1.type = High pass 12
+filter1.cutoff = 250Hz
+
+[delay]
+diffusion = 80%
+feedback = 60%
+mix = 30%
+
+[reverb]
+mode = Ambient
+decay = 9s
+mix = 45%
+highDecay = 0.9:1
+output = -6.1dB

@@ -1,0 +1,10 @@
+device = delay
+category = echo rhythm
+character = clean wide
+tags = keys lead
+
+leftNote = 1/8D
+rightNote = 1/4
+feedback = 42%
+mix = 30%
+output = 2.8dB

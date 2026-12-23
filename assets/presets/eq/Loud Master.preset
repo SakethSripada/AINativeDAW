@@ -1,0 +1,34 @@
+chain
+category = mix master
+character = thick hard
+tags = master
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 28Hz
+b2.on = On
+b2.freq = 350Hz
+b2.gain = -2.5dB
+b2.q = 0.7
+b3.on = On
+b3.type = High shelf
+b3.freq = 8kHz
+b3.gain = 3dB
+
+[compressor]
+style = Glue
+threshold = -28dB
+ratio = 2:1
+attack = 30ms
+autoRelease = On
+sidechainLowCut = 120Hz
+makeup = 3dB
+
+[saturator]
+curve = Tape
+drive = 8dB
+
+[limiter]
+gain = 7dB
+clipAmount = 40%

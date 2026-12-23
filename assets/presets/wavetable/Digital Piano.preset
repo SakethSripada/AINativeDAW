@@ -1,0 +1,36 @@
+chain
+category = keys electric piano
+character = digital soft wide
+genres = rnb lofi pop
+macro1 = Tone: wavetable.osc1.modAmount 6.4%..46%
+macro3 = Shape: wavetable.env1.decay 0.88s..5.5s
+
+[wavetable]
+osc1.position = 100%
+osc1.modMode = Phase
+osc1.modAmount = 16%
+osc2.on = On
+osc2.position = 100%
+osc2.level = -60dB
+env1.decay = 2.2s
+env1.sustain = -60dB
+env1.release = 0.25s
+env2.decay = 0.9s
+mod1.source = Envelope 2
+mod1.target = Osc 1 modulation amount
+mod1.amount = 10%
+mod2.source = Velocity
+mod2.target = Osc 1 modulation amount
+mod2.amount = 14%
+sub.octave = 0
+sub.level = -16dB
+
+[delay]
+sync = Off
+leftTime = 12ms
+rightTime = 17ms
+feedback = 0%
+modulationRate = 0.6Hz
+modulationDepth = 30%
+mix = 35%
+output = -4.6dB

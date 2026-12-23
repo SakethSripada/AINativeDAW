@@ -1,8 +1,11 @@
 device = drum
-tags = rim trap bright
+category = drum rim
+character = bright short
+genres = trap
 
 model = Rim
 transpose = 3st
 length = 70%
 snap = 75%
 brightness = 20%
+level = 2.7dB

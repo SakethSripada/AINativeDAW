@@ -1,5 +1,8 @@
 device = bass808
-tags = 808 bass sub soft
+category = bass sub
+character = deep soft clean
+genres = trap rnb
+tags = 808
 
 decay = 3000ms
 punch = 0st
@@ -8,3 +11,4 @@ drive = 0dB
 harmonics = 0%
 shape = 0%
 tone = 400Hz
+level = -6.5dB

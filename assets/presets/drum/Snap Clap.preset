@@ -1,5 +1,8 @@
 device = drum
-tags = clap snap bright
+category = drum clap
+character = short bright
+genres = plugg rnb
+tags = snap
 
 model = Clap
 transpose = 7st
@@ -7,3 +10,4 @@ length = 30%
 snap = 90%
 body = 20%
 brightness = 30%
+level = -3.8dB

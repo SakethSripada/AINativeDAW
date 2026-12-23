@@ -1,0 +1,11 @@
+device = reverb
+category = space room
+character = short clean
+tags = drum
+
+mode = Room
+decay = 0.4s
+size = 50%
+predelay = 0ms
+mix = 28%
+output = 2.7dB

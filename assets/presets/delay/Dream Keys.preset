@@ -1,0 +1,19 @@
+chain
+category = mix keys
+character = airy wide long
+tags = keys ambient
+
+[delay]
+leftNote = 1/8D
+rightNote = 1/4
+feedback = 45%
+diffusion = 60%
+highCut = 5kHz
+mix = 28%
+
+[reverb]
+mode = Ambient
+decay = 6s
+lowCut = 250Hz
+mix = 40%
+output = 6.2dB

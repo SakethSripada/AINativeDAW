@@ -1,7 +1,10 @@
 device = drum
-tags = cowbell dark
+category = drum cowbell
+character = dark long
+genres = trap
 
 model = Cowbell
 transpose = -7st
 length = 130%
 brightness = -30%
+level = 3.2dB

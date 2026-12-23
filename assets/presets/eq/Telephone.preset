@@ -1,0 +1,18 @@
+device = eq
+category = tone character
+character = nasal thin lofi
+tags = vocal phone radio
+
+b1.on = On
+b1.type = Low cut
+b1.freq = 450Hz
+b1.slope = 36 dB/oct
+b2.on = On
+b2.freq = 1.5kHz
+b2.gain = 6dB
+b2.q = 1.1
+b3.on = On
+b3.type = High cut
+b3.freq = 3.2kHz
+b3.slope = 36 dB/oct
+output = -4.1dB

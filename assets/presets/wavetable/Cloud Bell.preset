@@ -1,0 +1,41 @@
+chain
+category = bell fm
+character = soft digital airy
+genres = plugg pluggnb
+macro1 = Tone: wavetable.osc1.modAmount 3.2%..38%
+macro2 = Movement: wavetable.mod2.amount 0%..1%
+macro3 = Shape: wavetable.env1.decay 0.44s..2.75s
+macro4 = Space: reverb.mix 0%..60%, delay.mix 0%..28%
+
+[wavetable]
+osc1.position = 100%
+osc1.modMode = Phase
+osc1.modAmount = 8%
+osc2.on = On
+osc2.position = 100%
+osc2.octave = 2
+osc2.level = -60dB
+env1.decay = 1.1s
+env1.sustain = -60dB
+env1.release = 0.7s
+env2.decay = 0.18s
+mod1.source = Envelope 2
+mod1.target = Osc 1 modulation amount
+mod1.amount = 34%
+sub.wave = Triangle
+sub.octave = 0
+sub.level = -15dB
+mod2.source = LFO 1
+mod2.target = Pitch
+mod2.amount = 0.25%
+lfo1.rate = 4Hz
+
+[reverb]
+mode = Hall
+decay = 2.4s
+mix = 30%
+
+[delay]
+mix = 14%
+highCut = 5kHz
+output = -0.1dB

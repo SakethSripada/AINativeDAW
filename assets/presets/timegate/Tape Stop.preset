@@ -1,0 +1,8 @@
+device = timegate
+category = motion tape
+character = vintage deep
+tags = drum
+
+pattern = 19
+length = 1 Bar
+output = 1.1dB

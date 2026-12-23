@@ -1,9 +1,13 @@
 device = drum
-tags = snare trap short
+category = drum snare
+character = short clean
+genres = trap
 
 model = Snare
-transpose = 2st
-length = 60%
+transpose = 4st
+length = 45%
 snap = 75%
-noise = 55%
+noise = 35%
 brightness = 15%
+body = 80%
+level = -2.9dB

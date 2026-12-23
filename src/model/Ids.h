@@ -26,6 +26,10 @@ inline const juce::Identifier deviceType  { "dawDeviceType" };   // which one it
 
 inline const juce::Identifier sample      { "dawSample" };       // on devices that play a file: its whole path
 
+// On devices that a preset with several set up, so that they can be replaced and saved together.
+inline const juce::Identifier presetChain    { "dawPresetChain" };       // the same number on each of them
+inline const juce::Identifier presetControls { "dawPresetControls" };    // on the first: its macros and modulators
+
 // On audio clips, beside what the engine keeps itself.
 inline const juce::Identifier fileTempo   { "dawFileTempo" };    // beats per minute
 inline const juce::Identifier keepsPitch  { "dawKeepsPitch" };   // when the speed changes

@@ -1,0 +1,13 @@
+device = reverb
+category = space hall
+character = dark deep tense
+tags = vocal drill
+
+mode = Hall
+decay = 3.8s
+highCut = 2.6kHz
+highDecay = 0.2:1
+lowDecay = 1.5:1
+lowCut = 120Hz
+mix = 40%
+output = 4.1dB

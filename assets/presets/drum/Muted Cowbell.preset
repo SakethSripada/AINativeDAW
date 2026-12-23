@@ -1,6 +1,9 @@
 device = drum
-tags = cowbell short
+category = drum cowbell
+character = short
+genres = house afro
 
 model = Cowbell
 length = 25%
 snap = 70%
+level = 2dB
