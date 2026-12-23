@@ -1,4 +1,5 @@
 #include "DemoSong.h"
+#include "PanelShots.h"
 #include "PartsPage.h"
 #include "UiFixture.h"
 #include "commands/ClipCommands.h"
@@ -408,7 +409,17 @@ automation.set(master.vol, '1=0dB 53=0dB~.3 57=-60dB'))", {}); ! done) { std::ce
     test::UiFixture::click (view.reviewPanel()->history(), { 60, 90 });
     save (view, folder.getChildFile ("history.png"));
     view.perform (ui::Action::showReview);
-    return saveDeviceShots (ui, folder);
+    if (const int failed = saveDeviceShots (ui, folder); failed != 0) return failed;
+
+    PanelShots panels (drumLoop(), [&] (juce::Component& c, const juce::String& name) { save (c, folder.getChildFile (name + ".png")); }, []
+    {
+        for (int i = 0; i < 20; ++i)
+        {
+            juce::Thread::sleep (5);
+            while (juce::detail::dispatchNextMessageOnSystemQueue (true)) {}
+        }
+    });
+    return panels.saveAll() ? 0 : 1;
 }
 }
 }
