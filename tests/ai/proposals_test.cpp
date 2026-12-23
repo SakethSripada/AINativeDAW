@@ -115,3 +115,41 @@ TEST_CASE_METHOD (Fixture, "a script stops at its time limit and leaves no trace
     CHECK (contains (session.run ("track.add('Kick')\ntrack.add('Hat')", options).error().message, "takes too long"));
     CHECK (session.project().tracks().empty());
 }
+
+TEST_CASE_METHOD (Fixture, "agents use audio files only in folders the user allowed", "[proposals]")
+{
+    const auto base = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("daw-samples", {});
+    const auto allowed = base.getChildFile ("allowed"), other = base.getChildFile ("allowed too");
+    REQUIRE (allowed.createDirectory());
+    REQUIRE (other.createDirectory());
+    test::writeConstant (allowed.getChildFile ("kick.wav"), 0.5f, 100);
+    test::writeConstant (other.getChildFile ("secret.wav"), 0.5f, 100);
+    run ("k = track.add('Kick'); device.add(k, 'sampler')");
+
+    const auto errorFor = [&] (const juce::String& path)
+    {
+        const auto outcome = session.run ("d1.sample = '" + path.toStdString() + "'", proposals.optionsFor ("Sample", "agent"));
+        return outcome ? std::string() : outcome.error().message;
+    };
+
+    const auto kick = allowed.getChildFile ("kick.wav").getFullPathName();
+    CHECK (contains (errorFor (kick), "may not use files there"));
+
+    proposals.setSampleFolders ({ allowed });
+    CHECK (errorFor (kick) == "");
+    CHECK (contains (errorFor (allowed.getChildFile ("none.wav").getFullPathName()), "there is no file"));
+
+    // The same answer whether the file exists or not.
+    for (auto path : { other.getChildFile ("secret.wav").getFullPathName(), other.getChildFile ("none.wav").getFullPathName(),
+                       allowed.getFullPathName() + "/../allowed too/secret.wav" })
+        CHECK (contains (errorFor (path), "may not use files there"));
+
+#ifndef _WIN32
+    REQUIRE (other.createSymbolicLink (allowed.getChildFile ("link"), true));
+    CHECK (contains (errorFor (allowed.getChildFile ("link/secret.wav").getFullPathName()), "may not use files there"));
+#endif
+
+    // The user isn't limited.
+    run ("d1.sample = '" + other.getChildFile ("secret.wav").getFullPathName().toStdString() + "'");
+    base.deleteRecursively();
+}

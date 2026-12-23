@@ -296,7 +296,7 @@ TEST_CASE_METHOD (Fixture, "a sampler plays its file", "[commands]")
     test::writeConstant (file.getFile(), 0.5f, 4410);
     const auto path = file.getFile().getFullPathName().toStdString();
     run ("k = track.add('Kick'); s = device.add(k, 'sampler'); s.velocity = 0%; s.sample = '" + path + "'; clip.add(k, at=1.2, len=1, notes='1')");
-    CHECK (contains (get ("d1"), "sample='"));
+    CHECK (contains (get ("d1"), "sample=\""));
 
     const auto audio = renderAudio (session.project());
     REQUIRE (audio.getNumSamples() >= 44100 / 2 + 3000);

@@ -151,8 +151,9 @@ ToolResult Tools::edit (const ToolCall& c)
         return { text + others };
     }
 
-    Session::ScriptOptions options { label, c.client, mode == "check" ? Session::Mode::check : Session::Mode::apply, base };
-    options.timeLimit = ai::Proposals::scriptTimeLimit;
+    auto options = proposals.optionsFor (label, c.client);
+    options.mode = mode == "check" ? Session::Mode::check : Session::Mode::apply;
+    options.base = base;
     const auto outcome = session.run (script, options);
     if (! outcome) return failure ("nothing applied\n" + outcome.error().message);
 

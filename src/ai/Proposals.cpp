@@ -1,5 +1,6 @@
 #include "Proposals.h"
 #include "ai/ScriptParts.h"
+#include <filesystem>
 
 namespace daw::ai
 {
@@ -13,6 +14,31 @@ const char* describe (Proposal::State state)
 {
     return state == Proposal::State::accepted ? "accepted" : "rejected";
 }
+
+namespace fs = std::filesystem;
+
+fs::path pathOf (const juce::File& file)
+{
+    const auto name = file.getFullPathName();
+    return fs::path (reinterpret_cast<const char8_t*> (name.toRawUTF8())).lexically_normal();
+}
+
+bool isInside (const fs::path& file, const fs::path& folder)
+{
+    const auto relative = file.lexically_relative (folder);
+    return ! relative.empty() && *relative.begin() != "..";
+}
+
+/** The path as written is checked first: following links in a network path would already
+    connect to that computer. */
+bool isAllowed (const juce::File& file, const juce::File& folder)
+{
+    if (! isInside (pathOf (file), pathOf (folder))) return false;
+
+    std::error_code fileError, folderError;
+    const auto realFile = fs::weakly_canonical (pathOf (file), fileError), realFolder = fs::weakly_canonical (pathOf (folder), folderError);
+    return ! fileError && ! folderError && isInside (realFile, realFolder);
+}
 }
 
 Proposals::Proposals (Session& s) : session (s) {}
@@ -22,8 +48,8 @@ Result<Proposal> Proposals::create (const std::string& script, const std::string
     if ((int) open().size() >= maxOpen)
         return Error { "there are " + std::to_string (maxOpen) + " open proposals already; the user has to decide about some, or reject your own" };
 
-    Session::ScriptOptions options { label, author, Session::Mode::check };
-    options.timeLimit = scriptTimeLimit;
+    auto options = optionsFor (label, author);
+    options.mode = Session::Mode::check;
     const auto outcome = session.run (script, options);
     if (! outcome) return outcome.error();
 
@@ -51,8 +77,8 @@ Result<Session::Outcome> Proposals::accept (int number, std::set<std::string> pa
     if (! found) return found.error();
     const auto proposal = **found;
 
-    Session::ScriptOptions options { proposal.label, proposal.author, Session::Mode::apply, proposal.base };
-    options.timeLimit = scriptTimeLimit;
+    auto options = optionsFor (proposal.label, proposal.author);
+    options.base = proposal.base;
 
     if (! parts.empty())
     {
@@ -84,6 +110,17 @@ Status Proposals::reject (int number)
     (*found)->state = Proposal::State::rejected;
     changed();
     return Ok {};
+}
+
+Session::ScriptOptions Proposals::optionsFor (const std::string& label, const commands::Author& author) const
+{
+    Session::ScriptOptions options { label, author };
+    options.timeLimit = scriptTimeLimit;
+    options.mayUseFile = [folders = sampleFolders] (const juce::File& file)
+    {
+        return std::any_of (folders.begin(), folders.end(), [&] (auto& folder) { return isAllowed (file, folder); });
+    };
+    return options;
 }
 
 std::vector<Proposal> Proposals::open() const

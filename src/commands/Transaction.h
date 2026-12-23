@@ -27,6 +27,9 @@ public:
 
     Project& project;
 
+    /** Which files the author may use. Unset means any. */
+    std::function<bool (const juce::File&)> mayUseFile;
+
     void added (Ref);
     void removed (Ref);                 // before the object goes, while it still has a name
     void changed (Ref, std::string property, std::string before = {}, std::string after = {});

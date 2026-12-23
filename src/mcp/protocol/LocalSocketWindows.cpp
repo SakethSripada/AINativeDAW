@@ -127,6 +127,9 @@ Result<LocalSocket> connectTo (const std::string& address, asio::io_context& con
 
 Result<std::unique_ptr<LocalListener>> LocalListener::open (const std::string& address, asio::io_context& context, std::function<void (LocalSocket)> onClient)
 {
+    // Wine lets a second program add to the pipe in spite of FIRST_PIPE_INSTANCE, so ask as well.
+    if (connectTo (address, context)) return Error { "another window of the application is already serving agents" };
+
     auto listener = std::make_unique<PipeListener> (address, context, std::move (onClient));
     if (auto status = listener->prepare (true); ! status) return status.error();
     listener->accept();

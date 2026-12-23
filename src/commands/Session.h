@@ -45,6 +45,9 @@ public:
         /** Gives up between two lines once this much time has passed. The interface can't
             respond while a script runs, so scripts from outside need a limit. */
         std::optional<std::chrono::milliseconds> timeLimit;
+
+        /** Which files the script may use. Unset means any. */
+        std::function<bool (const juce::File&)> mayUseFile;
     };
 
     struct Outcome

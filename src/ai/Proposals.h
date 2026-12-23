@@ -65,6 +65,12 @@ public:
     Permission permission() const               { return currentPermission; }
     void setPermission (Permission);
 
+    /** The user's other setting: agents may use audio files in these folders and nowhere else. */
+    void setSampleFolders (std::vector<juce::File> folders)     { sampleFolders = std::move (folders); }
+
+    /** What applies to every script that an agent wrote. */
+    commands::Session::ScriptOptions optionsFor (const std::string& label, const commands::Author&) const;
+
     struct Listener
     {
         virtual ~Listener() = default;
@@ -81,6 +87,7 @@ private:
     std::vector<Proposal> list;
     int lastNumber = 0;
     Permission currentPermission = Permission::applyDirectly;
+    std::vector<juce::File> sampleFolders;
     juce::ListenerList<Listener> listeners;
 
     Result<Proposal*> findOpen (int number);

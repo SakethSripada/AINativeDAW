@@ -49,7 +49,11 @@ Result<Session::Outcome> Session::run (const std::string& source, const ScriptOp
 
     Bindings bindings;
     auto outcome = transact (options.label.empty() ? "Edit" : options.label, options.author, options.base,
-                             [&] (Transaction& t) { return runScript (t, *statements, bindings, deadline); });
+                             [&] (Transaction& t)
+                             {
+                                 t.mayUseFile = options.mayUseFile;
+                                 return runScript (t, *statements, bindings, deadline);
+                             });
     if (outcome) outcome->bindings = std::move (bindings);
     return outcome;
 }

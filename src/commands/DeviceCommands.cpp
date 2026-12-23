@@ -119,7 +119,11 @@ PropertyInfo sampleProperty()
 
             const juce::String path (juce::CharPointer_UTF8 (text.c_str()));
             if (! juce::File::isAbsolutePath (path)) return Error { "write the whole path, starting at the root" };
-            if (auto status = devices::checkSampleFile (juce::File (path)); ! status) return status;
+
+            // Asked first, so that the answer doesn't tell whether the file exists.
+            const juce::File file (path);
+            if (t.mayUseFile && ! t.mayUseFile (file)) return Error { "agents may not use files there; the user can allow the folder" };
+            if (auto status = devices::checkSampleFile (file); ! status) return status;
             state.setProperty (ids::sample, path, &t.project.undo());
             return Ok {};
         });
@@ -261,7 +265,7 @@ std::string describeDevice (const Project& project, Ref ref)
     {
         const auto* parameter = device != nullptr ? dynamic_cast<devices::DeviceParameter*> (plugin.getAutomatableParameterByID (p.name).get()) : nullptr;
         if (parameter != nullptr && parameter->getCurrentExplicitValue() == parameter->info.defaultValue) ++atDefault;
-        else if (const auto current = p.get (project, ref); p.name == "sample") text += current == "none" ? " no sample" : " sample='" + current + "'";
+        else if (const auto current = p.get (project, ref); p.name == "sample") text += current == "none" ? " no sample" : " sample=" + quoteText (current);
         else text += " " + p.name + "=" + current;
     }
 

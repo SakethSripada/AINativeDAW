@@ -12,6 +12,7 @@ constexpr const char* usage =
     "daw-headless opens an empty project and lets agents connect to it.\n"
     "  --socket <address>   where to listen, if not in the usual place\n"
     "  --script <file>      run a script first, as the user\n"
+    "  --samples <folder>   let agents use the audio files in it; may be repeated\n"
     "  --propose-only       agents may only make proposals\n";
 
 volatile std::sig_atomic_t shouldQuit = 0;
@@ -40,6 +41,7 @@ int fail (const std::string& message)
 int main (int argc, char** argv)
 {
     std::string address = daw::mcp::defaultAddress(), script;
+    std::vector<juce::File> sampleFolders;
     auto permission = daw::ai::Permission::applyDirectly;
 
     for (int i = 1; i < argc; ++i)
@@ -55,6 +57,10 @@ int main (int argc, char** argv)
             const auto file = juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (juce::CharPointer_UTF8 (argv[++i])));
             if (! file.existsAsFile()) return fail ("there is no " + file.getFullPathName().toStdString());
             script = file.loadFileAsString().toStdString();
+        }
+        else if (option == "--samples" && i + 1 < argc)
+        {
+            sampleFolders.push_back (juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (juce::CharPointer_UTF8 (argv[++i]))));
         }
         else if (option == "--propose-only")
         {
@@ -77,6 +83,7 @@ int main (int argc, char** argv)
 
     daw::ai::Proposals proposals (session);
     proposals.setPermission (permission);
+    proposals.setSampleFolders (sampleFolders);
     daw::mcp::TransportPlayback playback (session.project());
     daw::mcp::Tools tools (session, proposals, playback);
     daw::mcp::Server server (tools);
