@@ -50,6 +50,13 @@ inline void writeConstant (const juce::File& file, float value, int numSamples)
     REQUIRE (writer->writeFromAudioSampleBuffer (audio, 0, numSamples));
 }
 
+struct RenderSettings
+{
+    double from = 0, to = 0;            // in seconds; the whole song if `to` is zero
+    int blockSize = 512, bitDepth = 16;
+    double sampleRate = 44100;
+};
+
 struct EngineFixture
 {
     std::unique_ptr<te::Engine> engine = createEngine ("AINativeDAW-tests");
@@ -64,11 +71,11 @@ struct EngineFixture
         return project;
     }
 
-    /** Renders the whole song to audio. */
-    juce::AudioBuffer<float> renderAudio (const Project& project)
+    /** Renders the song to audio. */
+    juce::AudioBuffer<float> renderAudio (const Project& project, const RenderSettings& settings = {})
     {
         juce::TemporaryFile file (".wav");
-        renderTo (file.getFile(), project);
+        renderTo (file.getFile(), project, settings);
         juce::WavAudioFormat wav;
         const std::unique_ptr<juce::AudioFormatReader> reader (wav.createReaderFor (file.getFile().createInputStream().release(), true));
         REQUIRE (reader != nullptr);
@@ -78,7 +85,7 @@ struct EngineFixture
     }
 
     /** Renders the whole song and returns the notes that reached any instrument, in time order. */
-    std::vector<NoteProbe::Event> render (const Project& project)
+    std::vector<NoteProbe::Event> render (const Project& project, const RenderSettings& settings = {})
     {
         auto& edit = project.edit();
 
@@ -88,14 +95,14 @@ struct EngineFixture
 
         NoteProbe::events.clear();
         juce::TemporaryFile file (".wav");
-        renderTo (file.getFile(), project);
+        renderTo (file.getFile(), project, settings);
 
         std::stable_sort (NoteProbe::events.begin(), NoteProbe::events.end(), [] (auto& a, auto& b) { return a.seconds < b.seconds; });
         return NoteProbe::events;
     }
 
 private:
-    void renderTo (const juce::File& destination, const Project& project)
+    void renderTo (const juce::File& destination, const Project& project, const RenderSettings& settings)
     {
         auto& edit = project.edit();
         devices::waitForSamples (edit);
@@ -103,7 +110,10 @@ private:
         te::Renderer::Parameters parameters (edit);
         parameters.destFile = destination;
         parameters.audioFormat = engine->getAudioFileFormatManager().getWavFormat();
-        parameters.time = { te::TimePosition(), edit.getLength() };
+        parameters.time = { te::TimePosition::fromSeconds (settings.from), settings.to > 0 ? te::TimePosition::fromSeconds (settings.to) : te::toPosition (edit.getLength()) };
+        parameters.blockSizeForAudio = settings.blockSize;
+        parameters.sampleRateForAudio = settings.sampleRate;
+        parameters.bitDepth = settings.bitDepth;
         parameters.tracksToDo = te::toBitSet (te::getAllTracks (edit));
 
         std::atomic<float> progress { 0.0f };

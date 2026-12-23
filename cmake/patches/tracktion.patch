@@ -159,6 +159,197 @@ index 27fe1c3..c09122f 100644
      };
  
      typeIndex = typeNameToIndex (typeName);
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_WaveNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_WaveNode.cpp
+index 1993f02..5f4476e 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_WaveNode.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_WaveNode.cpp
+@@ -605,12 +605,7 @@ public:
+         inputFifo.setSize (numChannels, timeStretcher.getMaxFramesNeeded() + 1);
+         outputFifo.setSize (numChannels, timeStretcher.getMaxFramesNeeded() + 1);
+ 
+-        source->setPosition (getReadPosition());
+-        timeStretcher.reset();
+-        setSpeedAndPitch (playbackSpeedRatio, semitonesShift);
+-        inputFifo.reset();
+-        outputFifo.reset();
+-        primeStretcher();
++        restart();
+     }
+ 
+     SampleCount getPosition() override
+@@ -625,12 +620,7 @@ public:
+ 
+         readPosition = (double) t;
+ 
+-        source->setPosition (t);
+-        timeStretcher.reset();
+-        setSpeedAndPitch (playbackSpeedRatio, semitonesShift);
+-        inputFifo.reset();
+-        outputFifo.reset();
+-        primeStretcher();
++        restart();
+     }
+ 
+     void setPosition (TimePosition t) override
+@@ -649,6 +639,10 @@ public:
+ 
+         playbackSpeedRatio = speedRatio;
+         setSpeedAndPitch (playbackSpeedRatio, semitonesShift);
++
++        // DAW: the speed is only known after construction, and priming depends on it
++        if (isFresh)
++            restart();
+     }
+ 
+     void setPitch (double semitones) override
+@@ -660,6 +654,18 @@ public:
+         setSpeedAndPitch (playbackSpeedRatio, semitonesShift);
+     }
+ 
++    /** DAW: Starts again at readPosition. */
++    void restart()
++    {
++        source->setPosition (getReadPosition());
++        timeStretcher.reset();
++        setSpeedAndPitch (playbackSpeedRatio, semitonesShift);
++        inputFifo.reset();
++        outputFifo.reset();
++        primeStretcher();
++        isFresh = true;
++    }
++
+     void setSpeedAndPitch (double speedRatio, double semitones)
+     {
+         playbackSpeedRatio = speedRatio;
+@@ -672,6 +678,7 @@ public:
+     bool readSamples (choc::buffer::ChannelArrayView<float>& destBuffer) override
+     {
+         assert (numChannels == (int) destBuffer.getNumChannels());
++        isFresh = false;
+         const auto numFramesToDo = destBuffer.getNumFrames();
+ 
+         for (;;)
+@@ -699,6 +706,7 @@ public:
+     TimeStretcher timeStretcher;
+     AudioFifo inputFifo { numChannels, chunkSize }, outputFifo { numChannels, chunkSize };
+     double playbackSpeedRatio = 1.0, semitonesShift = 0.0, readPosition = 0.0;
++    bool isFresh = true;        // DAW: nothing has been read since it was primed
+ 
+     SampleCount getReadPosition() const
+     {
+@@ -735,7 +743,7 @@ public:
+     // to handle the stretcher's startup latency locally
+     void primeStretcher()
+     {
+-        if (latencySamples <= 0)
++        if (latencySamples <= 0 || playbackSpeedRatio <= 0)
+             return;
+ 
+         // Back up the source to provide real audio context for the warmup
+@@ -743,10 +751,9 @@ public:
+         const auto backupPos = std::max (SampleCount (0), position - latencySamples);
+         source->setPosition (backupPos);
+ 
+-        // The stretcher's output lags its input by latencySamples so to line the next
+-        // output frame up with readPosition, the frames between backupPos and
+-        // readPosition have to be discarded as well as the latency region itself
+-        const auto numToDiscard = static_cast<int> (position - backupPos) + latencySamples;
++        // DAW: to line the next output frame up with readPosition, everything has to be
++        // discarded that comes out before it
++        const auto numToDiscard = timeStretcher.getOutputFrameFor (static_cast<int> (position - backupPos), 1.0 / playbackSpeedRatio);
+         int outputDiscarded = 0;
+ 
+         while (outputDiscarded < numToDiscard)
+@@ -781,10 +788,7 @@ public:
+                                   mode, elastiqueProOptions, true);
+         latencySamples = timeStretcher.getLatencySamples();
+ 
+-        source->setPosition (getReadPosition());
+-        timeStretcher.reset();
+-        setSpeedAndPitch (playbackSpeedRatio, semitonesShift);
+-        primeStretcher();
++        restart();
+     }
+ 
+     SampleCount getPosition() override
+@@ -799,10 +803,7 @@ public:
+ 
+         readPosition = (double) t;
+ 
+-        source->setPosition (t);
+-        timeStretcher.reset();
+-        setSpeedAndPitch (playbackSpeedRatio, semitonesShift);
+-        primeStretcher();
++        restart();
+     }
+ 
+     void setPosition (TimePosition t) override
+@@ -821,6 +822,10 @@ public:
+ 
+         playbackSpeedRatio = speedRatio;
+         setSpeedAndPitch (playbackSpeedRatio, semitonesShift);
++
++        // DAW: the speed is only known after construction, and priming depends on it
++        if (isFresh)
++            restart();
+     }
+ 
+     void setPitch (double semitones) override
+@@ -832,6 +837,16 @@ public:
+         setSpeedAndPitch (playbackSpeedRatio, semitonesShift);
+     }
+ 
++    /** DAW: Starts again at readPosition. */
++    void restart()
++    {
++        source->setPosition (getReadPosition());
++        timeStretcher.reset();
++        setSpeedAndPitch (playbackSpeedRatio, semitonesShift);
++        primeStretcher();
++        isFresh = true;
++    }
++
+     void setSpeedAndPitch (double speedRatio, double semitones)
+     {
+         playbackSpeedRatio = speedRatio;
+@@ -844,6 +859,7 @@ public:
+     bool readSamples (choc::buffer::ChannelArrayView<float>& destBuffer) override
+     {
+         assert (numChannels == (int) destBuffer.getNumChannels());
++        isFresh = false;
+         const auto numFramesToDo = static_cast<int> (destBuffer.getNumFrames());
+         int startFrame = 0;
+ 
+@@ -886,6 +902,7 @@ public:
+     int latencySamples = 0;
+     ReadAheadTimeStretcher timeStretcher { 3 };
+     double playbackSpeedRatio = 1.0, semitonesShift = 0.0, readPosition = 0.0;
++    bool isFresh = true;        // DAW: nothing has been read since it was primed
+ 
+     SampleCount getReadPosition() const
+     {
+@@ -912,17 +929,16 @@ public:
+     // to handle the stretcher's startup latency locally
+     void primeStretcher()
+     {
+-        if (latencySamples <= 0)
++        if (latencySamples <= 0 || playbackSpeedRatio <= 0)
+             return;
+ 
+         const auto position = static_cast<SampleCount> (readPosition);
+         const auto backupPos = std::max (SampleCount (0), position - latencySamples);
+         source->setPosition (backupPos);
+ 
+-        // The stretcher's output lags its input by latencySamples so to line the next
+-        // output frame up with readPosition, the frames between backupPos and
+-        // readPosition have to be discarded as well as the latency region itself
+-        const auto numToDiscard = static_cast<int> (position - backupPos) + latencySamples;
++        // DAW: to line the next output frame up with readPosition, everything has to be
++        // discarded that comes out before it
++        const auto numToDiscard = timeStretcher.getOutputFrameFor (static_cast<int> (position - backupPos), 1.0 / playbackSpeedRatio);
+         int outputDiscarded = 0;
+ 
+         while (outputDiscarded < numToDiscard)
 diff --git a/modules/tracktion_engine/playback/tracktion_TransportControl.cpp b/modules/tracktion_engine/playback/tracktion_TransportControl.cpp
 index 879e3a6..0af3c88 100644
 --- a/modules/tracktion_engine/playback/tracktion_TransportControl.cpp
@@ -258,6 +449,135 @@ index 011fb59..5ddb9c0 100644
          }
  
          format.findAllTypesForFile (result, fileOrIdentifier);
+diff --git a/modules/tracktion_engine/timestretch/tracktion_ReadAheadTimeStretcher.cpp b/modules/tracktion_engine/timestretch/tracktion_ReadAheadTimeStretcher.cpp
+index 0e5c8a3..2709fab 100644
+--- a/modules/tracktion_engine/timestretch/tracktion_ReadAheadTimeStretcher.cpp
++++ b/modules/tracktion_engine/timestretch/tracktion_ReadAheadTimeStretcher.cpp
+@@ -162,6 +162,11 @@ int ReadAheadTimeStretcher::getLatencySamples() const
+     return stretcher.getLatencySamples();
+ }
+ 
++int ReadAheadTimeStretcher::getOutputFrameFor (int inputFrame, double speedRatio) const
++{
++    return stretcher.getOutputFrameFor (inputFrame, speedRatio);
++}
++
+ int ReadAheadTimeStretcher::getMaxFramesNeeded() const
+ {
+     // N.B. This should be thread safe as its constant in the stretcher implementations
+@@ -292,10 +297,12 @@ int ReadAheadTimeStretcher::processNextBlock (bool block)
+         if (outputFifo.getNumReady() >= numSamplesPerOutputBlock)
+             return numSamplesPerOutputBlock;
+ 
++    // DAW: before asking how much input it needs, which depends on the speed
++    tryToSetNewSpeedAndPitch();
++
+     if (inputFifo.getNumReady() < stretcher.getFramesNeeded())
+         return 0;
+ 
+-    tryToSetNewSpeedAndPitch();
+     return stretcher.processData (inputFifo, stretcher.getFramesNeeded(), outputFifo);
+ }
+ 
+diff --git a/modules/tracktion_engine/timestretch/tracktion_ReadAheadTimeStretcher.h b/modules/tracktion_engine/timestretch/tracktion_ReadAheadTimeStretcher.h
+index 4fb625f..e6de025 100644
+--- a/modules/tracktion_engine/timestretch/tracktion_ReadAheadTimeStretcher.h
++++ b/modules/tracktion_engine/timestretch/tracktion_ReadAheadTimeStretcher.h
+@@ -59,6 +59,9 @@ public:
+     /** Returns the latency in samples introduced by the stretching algorithm. */
+     int getLatencySamples() const;
+ 
++    /** DAW: @see TimeStretcher::getOutputFrameFor */
++    int getOutputFrameFor (int inputFrame, double speedRatio) const;
++
+     /** Returns the maximum number of frames that will ever be returned by getFramesNeeded.
+         This can be used to size FIFOs for real-time use accordingly.
+     */
+diff --git a/modules/tracktion_engine/timestretch/tracktion_TimeStretch.cpp b/modules/tracktion_engine/timestretch/tracktion_TimeStretch.cpp
+index 26fd3d1..7ca9240 100644
+--- a/modules/tracktion_engine/timestretch/tracktion_TimeStretch.cpp
++++ b/modules/tracktion_engine/timestretch/tracktion_TimeStretch.cpp
+@@ -87,6 +87,7 @@ struct TimeStretcher::Stretcher
+     virtual int processData (const float* const* inChannels, int numSamples, float* const* outChannels) = 0;
+     virtual int flush (float* const* outChannels) = 0;
+     virtual int getLatencySamples() const { return 0; }
++    virtual int getOutputFrameFor (int inputFrame, double) const { return inputFrame + getLatencySamples(); }
+ };
+ 
+ //==============================================================================
+@@ -925,6 +926,7 @@ struct SignalsmithStretcher  : public TimeStretcher::Stretcher
+     {
+         stretch.reset();
+         hasDoneFinalBlock = false;
++        framesOwed = 0;
+     }
+ 
+     bool setSpeedAndPitch (float speedRatio_, float semitonesUp) override
+@@ -936,7 +938,8 @@ struct SignalsmithStretcher  : public TimeStretcher::Stretcher
+ 
+     int getFramesNeeded() const override
+     {
+-        return juce::roundToInt (samplesPerOutputBuffer / speedRatio);
++        // DAW: a whole number for each block, but the right number over many
++        return std::max (0, juce::roundToInt (framesOwed + samplesPerOutputBuffer / (double) speedRatio));
+     }
+ 
+     int getMaxFramesNeeded() const override
+@@ -948,6 +951,7 @@ struct SignalsmithStretcher  : public TimeStretcher::Stretcher
+     {
+         CRASH_TRACER
+         stretch.process (inChannels, numSamples, outChannels, samplesPerOutputBuffer);
++        framesOwed += samplesPerOutputBuffer / (double) speedRatio - numSamples;
+         return samplesPerOutputBuffer;
+     }
+ 
+@@ -966,11 +970,17 @@ struct SignalsmithStretcher  : public TimeStretcher::Stretcher
+         return stretch.inputLatency() + stretch.outputLatency();
+     }
+ 
++    int getOutputFrameFor (int inputFrame, double ratio) const override
++    {
++        return juce::roundToInt ((inputFrame + stretch.inputLatency()) * ratio) + stretch.outputLatency();
++    }
++
+ private:
+     signalsmith::stretch::SignalsmithStretch<float> stretch;
+     int numChannels = 0;
+     const int samplesPerOutputBuffer;
+     float speedRatio = 1.0f;
++    double framesOwed = 0;
+     bool hasDoneFinalBlock = false;
+ 
+     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SignalsmithStretcher)
+@@ -1383,6 +1393,11 @@ int TimeStretcher::getLatencySamples() const
+     return stretcher ? stretcher->getLatencySamples() : 0;
+ }
+ 
++int TimeStretcher::getOutputFrameFor (int inputFrame, double speedRatio) const
++{
++    return stretcher ? stretcher->getOutputFrameFor (inputFrame, speedRatio) : inputFrame;
++}
++
+ int TimeStretcher::getLatencySamplesForMode (Mode mode, double sampleRate, bool realtime)
+ {
+     TimeStretcher temp;
+diff --git a/modules/tracktion_engine/timestretch/tracktion_TimeStretch.h b/modules/tracktion_engine/timestretch/tracktion_TimeStretch.h
+index ae18046..c74e2f8 100644
+--- a/modules/tracktion_engine/timestretch/tracktion_TimeStretch.h
++++ b/modules/tracktion_engine/timestretch/tracktion_TimeStretch.h
+@@ -184,6 +184,12 @@ public:
+     */
+     int getLatencySamples() const;
+ 
++    /** DAW: The output frame, counted from a reset, at which an input frame comes out if the
++        speed stays at this ratio. Input is counted before it is stretched and output after,
++        so the latency alone doesn't tell.
++    */
++    int getOutputFrameFor (int inputFrame, double speedRatio) const;
++
+     /** Returns the latency for a given mode and sample rate without creating a full stretcher.
+         Useful for reporting latency to the graph before the stretcher is initialised.
+     */
 diff --git a/modules/tracktion_graph/tracktion_graph.h b/modules/tracktion_graph/tracktion_graph.h
 index a71deec..a793635 100644
 --- a/modules/tracktion_graph/tracktion_graph.h
