@@ -11,7 +11,8 @@ namespace daw::mcp
 class AgentAccess final : private ToolHandler
 {
 public:
-    AgentAccess() = default;
+    /** The exporter is the one the user's exports go through too. */
+    explicit AgentAccess (Exporter& e) : exports (e) {}
     ~AgentAccess() override;
 
     /** Listens at the usual address if none is given. Fails if another copy of the application is
@@ -28,11 +29,12 @@ public:
     // The user's settings, which apply to every project.
     void setPermission (ai::Permission);
     void setSampleFolders (std::vector<juce::File>);
+    void setExportFolders (std::vector<juce::File> folders)     { exports.setFolders (std::move (folders)); }
 
 private:
     struct OpenProject
     {
-        explicit OpenProject (commands::Session& s) : proposals (s), playback (s.project()), tools (s, proposals, playback) {}
+        OpenProject (commands::Session& s, AgentExports& e) : proposals (s), playback (s.project()), tools (s, proposals, playback, e) {}
 
         ai::Proposals proposals;
         TransportPlayback playback;
@@ -41,6 +43,7 @@ private:
 
     ai::Permission permission = ai::Permission::applyDirectly;
     std::vector<juce::File> sampleFolders;
+    AgentExports exports;
     std::unique_ptr<OpenProject> project;
     std::unique_ptr<Server> server;         // after the project, so that clients go first
 

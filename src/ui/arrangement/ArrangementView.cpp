@@ -165,6 +165,21 @@ void ArrangementView::sceneChanged (int parts)
     layoutChanged();
 }
 
+void ArrangementView::marksChanged()
+{
+    ruler.setProposed (workspace.marks().range);
+    canvas.repaint();
+}
+
+void ArrangementView::reveal (TimeRange range)
+{
+    const auto shown = (Ticks) (canvas.getWidth() * state.axis.ticksPerPixel);
+    if ((double) range.start >= state.axis.origin && (double) range.end <= state.axis.origin + (double) shown) return;
+    if (range.end - range.start > shown) state.axis.fit (range.start, range.end, canvas.getWidth() - 20.0, ArrangementState::finest, ArrangementState::coarsest);
+    else                                 state.axis.origin = juce::jmax (0.0, (double) range.start - 24.0 * state.axis.ticksPerPixel);
+    viewMoved();
+}
+
 void ArrangementView::toolChanged()             { tools.setSelected ((int) workspace.tool()); }
 
 void ArrangementView::selectionChanged()

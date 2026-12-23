@@ -46,6 +46,7 @@ private:
 
     void update();
     void sceneChanged (int parts) override;
+    void marksChanged() override            { canvas.repaint(); }
     float stemOf (Ticks) const;
     void selectionChanged() override;
     void scrollBarMoved (juce::ScrollBar*, double) override;

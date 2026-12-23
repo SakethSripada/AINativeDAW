@@ -41,6 +41,8 @@ add_library(daw_mcp STATIC
     ActCommands.h
     AgentAccess.cpp
     AgentAccess.h
+    AgentExports.cpp
+    AgentExports.h
     MessageThreadQueue.cpp
     MessageThreadQueue.h
     Playback.cpp

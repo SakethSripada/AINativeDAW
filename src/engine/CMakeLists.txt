@@ -1,15 +1,27 @@
 add_library(daw_engine STATIC
     AudioDevice.cpp
     AudioDevice.h
+    Backups.cpp
+    Backups.h
+    Comparison.cpp
+    Comparison.h
     EngineHost.cpp
     EngineHost.h
     Export.cpp
     Export.h
+    Exporter.h
+    FileWorker.h
+    OutputStage.cpp
+    OutputStage.h
     ProjectFile.cpp
     ProjectFile.h
+    Recovery.cpp
+    Recovery.h
+    StemTracks.cpp
+    StemTracks.h
     Transport.cpp
     Transport.h)
 
 target_include_directories(daw_engine PUBLIC ${PROJECT_SOURCE_DIR}/src)
-target_link_libraries(daw_engine PUBLIC daw_model PRIVATE daw_devices)
+target_link_libraries(daw_engine PUBLIC daw_model PRIVATE daw_devices daw_dsp)
 daw_use_precompiled_headers(daw_engine)

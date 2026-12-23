@@ -27,7 +27,9 @@ struct Fixture : test::EngineFixture
     Session session { newProject() };
     ai::Proposals proposals { session };
     FakePlayback playback;
-    Tools tools { session, proposals, playback };
+    Exporter exporter;
+    AgentExports exports { exporter };
+    Tools tools { session, proposals, playback, exports };
 
     std::optional<ToolResult> call (const std::string& tool, Json arguments, const std::string& client = "agent")
     {
@@ -149,7 +151,7 @@ TEST_CASE_METHOD (Fixture, "with propose only, no tool changes the project", "[m
 
 TEST_CASE_METHOD (Fixture, "act stops at the first problem and leaves other people's work alone", "[mcp]")
 {
-    CHECK (contains (actError ("stop()\nexport('x.wav')"), "line 2: there is no 'export' here"));
+    CHECK (contains (actError ("stop()\nprint('x.wav')"), "line 2: there is no 'print' here"));
     CHECK (playback.log.empty());
     CHECK (contains (actError ("t1.vol = 3"), "go through edit"));
     CHECK (contains (actError ("stop()\nundo()\nplay()"), "line 2: undo: there is nothing to undo\nbefore that: stopped"));
@@ -210,6 +212,25 @@ TEST_CASE_METHOD (Fixture, "play and stop drive the engine's transport", "[mcp]"
     CHECK (session.canUndo());
 }
 
+TEST_CASE_METHOD (Fixture, "agents export only where the user lets them", "[mcp]")
+{
+    edit ("k = track.add('Bass'); device.add(k, 'bass808'); clip.add(k, at=1, len=1bar, notes='C2@1')");
+    CHECK (contains (actError ("export('Beat.wav')"), "the user hasn't let agents export"));
+    CHECK (act ("exporting()") == "nothing is being exported");
+
+    const auto folder = juce::File::createTempFile ("exports");
+    REQUIRE (folder.getChildFile ("old.wav").create());
+    exports.setFolders ({ folder });
+
+    CHECK (contains (actError ("export('../Beat.wav')"), "isn't in a folder"));
+    CHECK (contains (actError ("export('/etc/Beat.wav')"), "isn't in a folder"));
+    CHECK (contains (actError ("export('old.wav')"), "can't replace files"));
+    CHECK (contains (actError ("export('Beat.exe')"), "must end in"));
+    CHECK (contains (actError ("export('Beat.wav', files='stems')"), "mix, tracks, both"));
+    CHECK (folder.getNumberOfChildFiles (juce::File::findFilesAndDirectories) == 1);
+    folder.deleteRecursively();
+}
+
 TEST_CASE_METHOD (Fixture, "revisions of a closed project mean nothing in the next one", "[mcp]")
 {
     edit ("k = track.add('Kick')");
@@ -218,7 +239,7 @@ TEST_CASE_METHOD (Fixture, "revisions of a closed project mean nothing in the ne
 
     Session next (newProject(), last + 1);
     ai::Proposals nextProposals (next);
-    Tools nextTools (next, nextProposals, playback);
+    Tools nextTools (next, nextProposals, playback, exports);
     REQUIRE (next.run ("track.add('Snare')", {}));
 
     const auto answerTo = [&] (const std::string& tool, Json arguments)

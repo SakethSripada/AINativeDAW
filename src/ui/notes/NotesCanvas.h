@@ -56,5 +56,6 @@ private:
     void paintGrid (juce::Graphics&, juce::Rectangle<int> visible) const;
     void paintGhosts (juce::Graphics&, juce::Rectangle<int> visible) const;
     void paintNotes (juce::Graphics&, juce::Rectangle<int> visible) const;
+    void paintMarks (juce::Graphics&, juce::Rectangle<int> visible) const;
 };
 }

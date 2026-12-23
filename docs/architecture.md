@@ -78,6 +78,16 @@ clips or notes. One `FrameClock` in each window moves playheads and meters.
 `daw_ui_bench` times painting with 100 tracks and 5000 clips, and `daw_ui_bench shots
 <folder>` draws the views to images, neither of which needs a display.
 
+`Review` shows a proposal by running it on copies of the project and comparing the scenes, so
+what is marked is what accepting would do. New tracks appear only in the panel, because the
+arrangement has no row for them yet.
+
+To compare by ear, `Comparison` plays a second copy of the project in the same audio callback.
+`OutputStage`, the last thing each copy goes through, publishes the position of the one and
+corrects the other, fades between them, and matches their loudness. This takes the processing
+of both, and a plugin that can only be loaded once can't be heard. Versions with other tempos
+can't be compared.
+
 ## Threads
 
 | Thread | Does |
@@ -122,9 +132,20 @@ A plugin that is missing or fails to load keeps its place and its settings in th
 
 A project is Tracktion's edit written as XML, with a format version. Paths are absolute in
 memory and relative in the file when they point inside the project's folder, so the folder
-can be moved. The file is written beside the old one and then swapped with it.
+can be moved. The file is written beside the old one and then swapped with it. The version
+before goes to `Backups` beside the project: the newest five, and the newest of each of five
+more days.
 
-Exports render a copy of the project, so playback and editing continue.
+Unsaved work is copied once a minute to `Recovery` beside the application's settings, never over
+the project. The copy is taken on the message thread (about 8 ms for 100 tracks and 2,000 clips)
+and written on a worker. It goes when the project is saved or closed; one that is left behind is
+offered at the next start, and deleted after 30 days. Each running program locks a folder of its
+own in there, so a second one doesn't offer the work of the first.
+
+Exports render a copy of the project, so playback and editing continue. A file for a track is
+rendered with the groups it is in and everything that feeds it through sends and sidechains,
+silenced (`src/engine/StemTracks.h`), so without devices on the master and in groups that react
+to level, the files add up to the mix. Files for tracks leave the master's devices out.
 
 ## Dependencies
 

@@ -1,6 +1,6 @@
 #include "Proposals.h"
+#include "ai/AllowedFolders.h"
 #include "ai/ScriptParts.h"
-#include <filesystem>
 
 namespace daw::ai
 {
@@ -13,31 +13,6 @@ constexpr std::size_t maxClosed = 50;
 const char* describe (Proposal::State state)
 {
     return state == Proposal::State::accepted ? "accepted" : "rejected";
-}
-
-namespace fs = std::filesystem;
-
-fs::path pathOf (const juce::File& file)
-{
-    const auto name = file.getFullPathName();
-    return fs::path (reinterpret_cast<const char8_t*> (name.toRawUTF8())).lexically_normal();
-}
-
-bool isInside (const fs::path& file, const fs::path& folder)
-{
-    const auto relative = file.lexically_relative (folder);
-    return ! relative.empty() && *relative.begin() != "..";
-}
-
-/** The path as written is checked first: following links in a network path would already
-    connect to that computer. */
-bool isAllowed (const juce::File& file, const juce::File& folder)
-{
-    if (! isInside (pathOf (file), pathOf (folder))) return false;
-
-    std::error_code fileError, folderError;
-    const auto realFile = fs::weakly_canonical (pathOf (file), fileError), realFolder = fs::weakly_canonical (pathOf (folder), folderError);
-    return ! fileError && ! folderError && isInside (realFile, realFolder);
 }
 }
 
@@ -112,14 +87,36 @@ Status Proposals::reject (int number)
     return Ok {};
 }
 
+Status Proposals::renew (int number)
+{
+    const auto found = findOpen (number);
+    if (! found) return found.error();
+
+    auto options = optionsFor ((*found)->label, (*found)->author);
+    options.mode = Session::Mode::check;
+    const auto outcome = session.run ((*found)->script, options);
+    if (! outcome) return outcome.error();
+
+    (*found)->base = session.revision();
+    (*found)->changes = outcome->changes;
+    (*found)->notices = outcome->notices;
+    changed();
+    return Ok {};
+}
+
+std::optional<std::string> Proposals::conflictIn (const Proposal& p, const std::optional<std::string>& part) const
+{
+    auto changes = p.changes;
+    if (part) std::erase_if (changes, [&] (auto& c) { return c.part != *part; });
+    if (const auto status = session.checkConflicts (changes, p.author, p.base); ! status) return status.error().message;
+    return {};
+}
+
 Session::ScriptOptions Proposals::optionsFor (const std::string& label, const commands::Author& author) const
 {
     Session::ScriptOptions options { label, author };
     options.timeLimit = scriptTimeLimit;
-    options.mayUseFile = [folders = sampleFolders] (const juce::File& file)
-    {
-        return std::any_of (folders.begin(), folders.end(), [&] (auto& folder) { return isAllowed (file, folder); });
-    };
+    options.mayUseFile = [folders = sampleFolders] (const juce::File& file) { return isInAny (folders, file); };
     return options;
 }
 

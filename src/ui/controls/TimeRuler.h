@@ -24,6 +24,7 @@ public:
     bool showsLoop = true;                          // false where dragging has nothing to set
 
     void setLoop (TimeRange, bool isOn);
+    void setProposed (std::optional<TimeRange> r)   { proposed = r; repaint(); }     // what a proposal affects
     void setPlayhead (int x);                       // -1 to hide it
 
     void paint (juce::Graphics&) override;
@@ -38,6 +39,7 @@ private:
     const Scene& scene;
     const TimeAxis& axis;
     TimeRange loop;
+    std::optional<TimeRange> proposed;
     bool isLoopOn = false, isDragging = false;
     int playheadX = -100;
     Ticks pressedAt = 0;

@@ -14,6 +14,12 @@ public:
     TransportBar (Workspace&, std::function<void (Action)> perform);
     ~TransportBar() override;
 
+    /** Mint while a proposal waits for the user. */
+    void setReviewState (bool isOpen, int numWaiting);
+
+    /** Shown in the button for exporting. Nothing when no export is running. */
+    void setExportProgress (std::optional<float>);
+
     void paint (juce::Graphics&) override;
     void resized() override;
 
@@ -43,7 +49,8 @@ private:
 
     Button toStart { "Return to start", Icon::skipBack }, play { "Play", Icon::play, {}, Button::Face::solid }, stop { "Stop", Icon::stop },
            record { "Record", Icon::record }, loop { "Loop", Icon::loop }, metronome { "Metronome", Icon::metronome },
-           undo { "Undo", Icon::undo }, redo { "Redo", Icon::redo };
+           undo { "Undo", Icon::undo }, redo { "Redo", Icon::redo },
+           exportButton { "Export", Icon::none, "Export", Button::Face::solid }, review { "Review", Icon::panelRight };
     Readout readout;
     Segmented mode;
     MasterMeter meter;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ai/Proposals.h"
+#include "mcp/AgentExports.h"
 #include "mcp/Playback.h"
 
 namespace daw::mcp
@@ -11,6 +12,7 @@ struct ActContext
     commands::Session& session;
     ai::Proposals& proposals;
     Playback& playback;
+    AgentExports& exports;
     const std::string& client;
 };
 
