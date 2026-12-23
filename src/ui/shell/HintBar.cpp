@@ -26,7 +26,7 @@ void HintBar::setStatus (const Status& s)
 void HintBar::say (juce::String m, bool problem)
 {
     message = std::move (m);
-    messageSubject = hint.subject;
+    messageTime = juce::Time::getMillisecondCounter();
     isProblem = problem;
     repaint();
 }
@@ -52,7 +52,7 @@ void HintBar::show (Hint h)
     };
 
     if (same()) return;
-    if (message.isNotEmpty() && h.subject != messageSubject) message.clear();
+    if (juce::Time::getMillisecondCounter() - messageTime > 3000) message.clear();
     hint = std::move (h);
     repaint (getLocalBounds().withTrimmedRight (statusArea().getWidth()));
 }

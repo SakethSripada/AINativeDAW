@@ -170,8 +170,9 @@ bool ValueControl::keyPressed (const juce::KeyPress& key)
 void ValueControl::showEditor()
 {
     finishDrag (true);
+    focusedBefore = juce::Component::getCurrentlyFocusedComponent();
     editor = std::make_unique<juce::TextEditor>();
-    editor->setFont (fontFor (TextStyle::body));
+    editor->setFont (fontFor (editorStyle()));
     editor->setJustification (juce::Justification::centred);
     editor->setText (text(), false);
     editor->selectAll();
@@ -214,7 +215,12 @@ void ValueControl::closeEditor (bool shouldKeep)
     }
 
     // The editor is still on the stack when it reports that focus has gone.
-    juce::MessageManager::callAsync ([old = std::shared_ptr<juce::TextEditor> (std::move (editor))] {});
+    juce::MessageManager::callAsync ([old = std::shared_ptr<juce::TextEditor> (std::move (editor)), before = focusedBefore]() mutable
+    {
+        const bool hadFocus = old->hasKeyboardFocus (false);
+        if (hadFocus && before != nullptr) before->grabKeyboardFocus();
+        old.reset();
+    });
 }
 
 Hint ValueControl::hintAt (juce::Point<int>, juce::ModifierKeys mods)

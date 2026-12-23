@@ -30,6 +30,7 @@ private:
         void paint (juce::Graphics&) override;
     protected:
         juce::Rectangle<int> editorBounds() const override      { return getLocalBounds().withHeight (22); }
+        TextStyle editorStyle() const override                  { return TextStyle::display; }
     };
 
     enum Field { bar, time, tempoField, meter, key, none };

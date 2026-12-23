@@ -8,6 +8,8 @@ Status saveProject (const Project& project, const juce::File& file)
     project.edit().flushState();        // plugins write their state into the tree here
     const auto xml = project.edit().state.createXml();
 
+    file.getParentDirectory().createDirectory();        // a new account may have no documents folder yet
+
     if (xml == nullptr || ! xml->writeTo (file))
         return Error { "couldn't write " + file.getFullPathName().toStdString() };
 

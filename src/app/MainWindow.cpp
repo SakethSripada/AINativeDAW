@@ -127,6 +127,7 @@ void MainWindow::afterSavingChanges (std::function<void()> next)
     if (! document->hasChanges()) return next();
 
     const auto options = juce::MessageBoxOptions()
+        .withIconType (juce::MessageBoxIconType::NoIcon)
         .withTitle ("Save changes to " + document->name() + "?")
         .withMessage ("Changes since the last save will be lost otherwise.")
         .withButton ("Save", 1)

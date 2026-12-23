@@ -130,7 +130,7 @@ TEST_CASE_METHOD (Keys, "note keys act on the selection", "[ui][notes]")
 
 TEST_CASE_METHOD (Keys, "folded rows move notes along the scale", "[ui][notes]")
 {
-    session.setProperty ({ Kind::song, 0 }, "key", "C");
+    REQUIRE (session.setProperty ({ Kind::song, 0 }, "key", "C"));
     view->perform (Action::foldToScale);
     selection().setNotes ({ { 1, beat, 64 } });
     view->perform (Action::nudgeUp);

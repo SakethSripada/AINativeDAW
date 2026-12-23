@@ -25,7 +25,17 @@ public:
             if (name == a.menu)
             {
                 if (a.startsGroup) menu.addSeparator();
-                menu.addCommandItem (&manager, (int) a.action);
+                juce::ApplicationCommandInfo info ((int) a.action);
+                if (manager.getTargetForCommand ((int) a.action, info) == nullptr) continue;
+
+                // addCommandItem would do, except that it spells shortcuts its own way.
+                juce::PopupMenu::Item item (a.name);
+                item.itemID = (int) a.action;
+                item.commandManager = &manager;
+                item.isEnabled = (info.flags & juce::ApplicationCommandInfo::isDisabled) == 0;
+                item.isTicked = (info.flags & juce::ApplicationCommandInfo::isTicked) != 0;
+                item.shortcutKeyDescription = shortcutText (a.action);
+                menu.addItem (std::move (item));
             }
 
         return menu;

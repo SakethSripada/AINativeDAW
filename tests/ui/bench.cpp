@@ -5,7 +5,7 @@
 #include <numeric>
 
 /** daw_ui_bench shots <folder>     draws the views of a small song at twice the size
-    daw_ui_bench                    times painting of a large project at 1600 x 1000, twice the size
+    daw_ui_bench                    times painting of a large project at 1600 x 1000, in both pixel densities
 
     Everything is drawn by JUCE's software renderer into an image, as on Linux. Times on a
     screen also have the copying of that image, which isn't measured here. */
@@ -13,12 +13,10 @@ namespace daw::test
 {
 namespace
 {
-constexpr float scale = 2.0f;
-
 struct Painter
 {
-    explicit Painter (juce::Component& c)
-        : component (c), image (juce::Image::ARGB, juce::roundToInt ((float) c.getWidth() * scale), juce::roundToInt ((float) c.getHeight() * scale), true, juce::SoftwareImageType()) {}
+    Painter (juce::Component& c, float pixels)
+        : component (c), scale (pixels), image (juce::Image::ARGB, juce::roundToInt ((float) c.getWidth() * scale), juce::roundToInt ((float) c.getHeight() * scale), true, juce::SoftwareImageType()) {}
 
     /** Paints one area, as a window does with what was marked for repainting. */
     void paint (juce::Rectangle<int> area)
@@ -30,6 +28,7 @@ struct Painter
     }
 
     juce::Component& component;
+    float scale;
     juce::Image image;
 };
 
@@ -101,21 +100,18 @@ std::string largeSong (int trackCount, int clipCount)
 }
 
 //==============================================================================
-int runBenchmark()
+bool measureAll (UiFixture& ui, float scale)
 {
-    std::unique_ptr<UiFixture> ui;
-    std::cout << "project of 100 tracks and 5000 clips: " << milliseconds ([&] { ui = std::make_unique<UiFixture> (largeSong (100, 5000)); }) / 1000.0 << " s to build with its views\n";
-    if (! ui->problem.empty()) { std::cerr << ui->problem << "\n"; return 1; }
-
-    auto& view = *ui->view;
+    auto& view = *ui.view;
     view.setSize (1600, 1000);
+    view.editors().show (ui::Editor::steps);
     auto& song = view.song();
     auto& canvas = song.timeline();
     auto& state = song.viewState();
-    Painter painter (view);
+    Painter painter (view, scale);
     const auto all = [&] { return view.getLocalBounds(); };
     const auto inView = [&] (juce::Component& c) { return view.getLocalArea (&c, c.getLocalBounds()); };
-    std::cout << "clips drawn: " << view.state().scene.clipList().size() << ", " << canvas.getWidth() << " x " << canvas.getHeight() << " timeline, milliseconds\n"
+    std::cout << "\nat " << scale << "x, clips: " << view.state().scene.clipList().size() << ", " << canvas.getWidth() << " x " << canvas.getHeight() << " timeline, milliseconds\n"
               << juce::String().paddedRight (' ', 44) << "   median      95%      max\n";
 
     const auto setZoom = [&] (double ticks) { state.axis = { ticks, 0.0 }; song.refresh(); };
@@ -125,6 +121,7 @@ int runBenchmark()
         setZoom (ticks);
         painter.paint (all());
         measure ((std::string ("whole window, ") + name).c_str(), 10, painter, all, [] (int) {});
+        measure ((std::string ("timeline only, ") + name).c_str(), 10, painter, [&] { return inView (canvas); }, [] (int) {});
         measure ((std::string ("scroll, ") + name).c_str(), 30, painter, [&] { return inView (song); }, [&] (int i) { state.axis.scrollBy (i < 15 ? 37 : -37); state.scrollY += i % 2 == 0 ? 11 : -7; song.refresh(); });
     }
 
@@ -134,7 +131,7 @@ int runBenchmark()
     setZoom (800.0);
     int playhead = 100;
     measure ("playhead moves one pixel", 60, painter, [&] { return inView (canvas).withX (inView (canvas).getX() + playhead).withWidth (5); },
-             [&] (int) { ++playhead; ui->transport.setPosition ((notation::Ticks) (playhead * 800)); view.frameClock().tick (playhead / 60.0); });
+             [&] (int) { ++playhead; ui.transport.setPosition ((notation::Ticks) (playhead * 800)); view.frameClock().tick (playhead / 60.0); });
 
     measure ("frame with nothing moving", 60, painter, [] { return juce::Rectangle<int> (0, 0, 1, 1); }, [&] (int i) { view.frameClock().tick (100.0 + i / 60.0); });
 
@@ -143,26 +140,35 @@ int runBenchmark()
     {
         std::vector<ClipRef> clips;
         for (auto& c : view.state().scene.clipList()) if ((int) clips.size() < count) clips.push_back ({ c.number });
-        if (! ui->session.beginGesture ("Move")) return 1;
+        if (! ui.session.beginGesture ("Move")) return false;
         measure ((std::string ("drag of ") + std::to_string (count) + " clips").c_str(), 20, painter, [&] { return inView (canvas); },
-                 [&] (int i) { (void) ui->session.updateGesture<commands::ClipMove> ({ clips, ui->session.project().toPosition ((i + 1) * 960) }); });
-        ui->session.cancelGesture();
+                 [&] (int i) { (void) ui.session.updateGesture<commands::ClipMove> ({ clips, ui.session.project().toPosition ((i + 1) * 960) }); });
+        ui.session.cancelGesture();
     }
 
-    if (! ui->session.beginGesture ("Level")) return 1;
+    if (! ui.session.beginGesture ("Level")) return false;
     measure ("fader drag", 30, painter, [&] { return inView (song.trackList()); },
-             [&] (int i) { (void) ui->session.updateGesture ({ { { Kind::track, 1 }, "vol", std::to_string (-i) } }); });
-    ui->session.cancelGesture();
+             [&] (int i) { (void) ui.session.updateGesture ({ { { Kind::track, 1 }, "vol", std::to_string (-i) } }); });
+    ui.session.cancelGesture();
 
     auto& dock = view.editors();
     measure ("switch between Steps and Notes", 10, painter, all, [&] (int i) { dock.show (i % 2 == 0 ? ui::Editor::notes : ui::Editor::steps); });
-    return 0;
+    return true;
+}
+
+int runBenchmark()
+{
+    std::unique_ptr<UiFixture> ui;
+    std::cout << "project of 100 tracks and 5000 clips: " << milliseconds ([&] { ui = std::make_unique<UiFixture> (largeSong (100, 5000)); }) / 1000.0 << " s to build with its views\n";
+    if (! ui->problem.empty()) { std::cerr << ui->problem << "\n"; return 1; }
+
+    return measureAll (*ui, 1.0f) && measureAll (*ui, 2.0f) ? 0 : 1;
 }
 
 //==============================================================================
 void save (juce::Component& c, const juce::File& file)
 {
-    Painter painter (c);
+    Painter painter (c, 2.0f);
     painter.paint (c.getLocalBounds());
     file.deleteFile();
     juce::FileOutputStream out (file);

@@ -6,8 +6,7 @@ namespace daw::ui
 {
 StepsView::StepsView (Workspace& w)
     : workspace (w), patternActions (w), patternBar (w), canvas (w, layout, scrollX),
-      velocity (w, [this] (Ticks t) { return (float) (layout.xOf (steps::indexOf (t, layout.step)) - scrollX)
-                                               + (float) layout.cellWidth * (0.5f + (float) (t - steps::indexOf (t, layout.step) * layout.step) / (float) layout.step); })
+      velocity (w, [this] (Ticks t) { return stemOf (t); })
 {
     setTitle ("Steps");
     setOpaque (true);
@@ -36,9 +35,28 @@ StepsView::~StepsView()
     workspace.removeListener (this);
 }
 
+/** The stem of a step is in its middle, and those of its repeats in the middle of theirs. */
+float StepsView::stemOf (Ticks t) const
+{
+    const int step = steps::indexOf (t, layout.step);
+    int repeats = 1;
+
+    if (const auto* p = workspace.scene.pattern (shownPattern))
+        if (const auto lane = p->notes.find (workspace.currentLane()); lane != p->notes.end())
+            repeats = juce::jmax (1, (int) std::count_if (lane->second.begin(), lane->second.end(), [&] (auto& n) { return steps::indexOf (n.start, layout.step) == step; }));
+
+    const auto within = (float) (t - step * layout.step) / (float) layout.step + 0.5f / (float) repeats;
+    return (float) (layout.xOf (step) - scrollX) + (float) layout.cellWidth * within;
+}
+
 void StepsView::sceneChanged (int parts)
 {
-    if (parts == Scene::clips) return patternBar.update();
+    if (parts == Scene::clips)
+    {
+        patternBar.update();
+        return repaint (getLocalBounds().removeFromTop (size::toolbar));    // how often it is used
+    }
+
     if (parts == Scene::mixer) return canvas.repaint();
     update();
 }

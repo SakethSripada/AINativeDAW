@@ -22,5 +22,12 @@ public:
 
     std::function<void()> onClose;
     void closeButtonPressed() override      { if (onClose) onClose(); }
+
+    bool keyPressed (const juce::KeyPress& key) override
+    {
+        if (key != juce::KeyPress (juce::KeyPress::escapeKey)) return DocumentWindow::keyPressed (key);
+        if (onClose) juce::MessageManager::callAsync (onClose);     // closing deletes this window
+        return true;
+    }
 };
 }

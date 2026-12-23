@@ -40,5 +40,6 @@ public:
     juce::Font getAlertWindowTitleFont() override;
     juce::Font getAlertWindowMessageFont() override;
     juce::Font getAlertWindowFont() override;
+    int getAlertWindowButtonHeight() override           { return 28; }
 };
 }

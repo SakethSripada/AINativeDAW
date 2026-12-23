@@ -20,8 +20,8 @@ public:
     void setStatus (const Status&);
     std::function<void()> onStatusClicked;
 
-    /** Shows a message, such as why something couldn't be done, until the pointer next moves
-        to something else. */
+    /** Shows a message, such as why something couldn't be done. After long enough to read it,
+        it goes when the pointer moves to something else. */
     void say (juce::String message, bool isProblem = true);
 
     /** Asks again, after a modifier key changed. */
@@ -47,7 +47,8 @@ private:
     juce::Component& window;
     Watcher watcher { *this };
     Hint hint;
-    juce::String message, messageSubject, status, load;
+    juce::String message, status, load;
+    juce::uint32 messageTime = 0;
     bool isProblem = false, isLoadHigh = false;
 
     void show (Hint);

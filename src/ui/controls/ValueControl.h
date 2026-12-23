@@ -80,6 +80,7 @@ protected:
     void setTravel (int pixels)             { details.travel = pixels; }
     virtual bool dragsHorizontally() const  { return false; }
     virtual juce::Rectangle<int> editorBounds() const   { return getLocalBounds(); }
+    virtual TextStyle editorStyle() const               { return TextStyle::body; }
 
 private:
     ValueSpec details;
@@ -89,6 +90,7 @@ private:
     juce::uint32 enteredAt = 0;
     FineDrag drag;
     std::unique_ptr<juce::TextEditor> editor;
+    juce::Component::SafePointer<juce::Component> focusedBefore;
 
     void change (double);
     void changeOnce (double);

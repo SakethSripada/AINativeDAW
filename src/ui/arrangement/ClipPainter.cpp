@@ -78,7 +78,7 @@ void ClipPainter::paintMarks (juce::Graphics& g, const ClipOverview& overview, c
         {
             const auto start = std::max (passStart + m.start, block.start), end = std::min (passStart + m.end, block.end);
             if (end <= from || start >= to || (m.isHit && passStart + m.start < block.start)) continue;
-            const double x = axis.toX (start);
+            const double x = juce::jmax (axis.toX (start), content.getX() + 1.0);     // clear of the clip's edge
 
             if (m.isHit)
             {

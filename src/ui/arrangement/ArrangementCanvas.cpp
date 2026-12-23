@@ -141,13 +141,15 @@ void ArrangementCanvas::paintEmptyState (juce::Graphics& g) const
 void ArrangementCanvas::frame (double)
 {
     const bool isPlaying = workspace.transport.isPlaying();
+    const bool hasStopped = wasPlaying && ! isPlaying;
     if (isPlaying && ! wasPlaying) isFollowing = true;
     wasPlaying = isPlaying;
 
     int x = juce::roundToInt (state.axis.toX (workspace.transport.position()));
 
-    // Turns the page when the playhead leaves it, until the user scrolls away.
-    if (isPlaying && isFollowing && drag == nullptr && (x > getWidth() - 4 || x < 0))
+    // Turns the page when the playhead leaves it, until the user scrolls away, and goes back
+    // with it when playing stops.
+    if ((isPlaying || hasStopped) && isFollowing && drag == nullptr && (x > getWidth() - 4 || x < 0))
     {
         state.axis.origin = juce::jmax (0.0, (double) workspace.transport.position() - 24.0 * state.axis.ticksPerPixel);
         x = juce::roundToInt (state.axis.toX (workspace.transport.position()));
