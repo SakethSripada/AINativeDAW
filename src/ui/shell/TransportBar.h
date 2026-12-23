@@ -1,0 +1,60 @@
+#pragma once
+
+#include "ui/controls/Choice.h"
+#include "ui/controls/Knob.h"
+#include "ui/shell/Readout.h"
+#include "ui/support/Actions.h"
+
+namespace daw::ui
+{
+/** The strip at the top: playback, position, undo and the master level. */
+class TransportBar final : public juce::Component, private Workspace::Listener, private commands::Session::Listener, private FrameClock::Client
+{
+public:
+    TransportBar (Workspace&, std::function<void (Action)> perform);
+    ~TransportBar() override;
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
+private:
+    /** Two bars with the level of the output, and the highest peak. */
+    class MasterMeter final : public juce::Component, public HintSource, public FrameClock::Client
+    {
+    public:
+        explicit MasterMeter (Workspace&);
+        ~MasterMeter() override;
+        void paint (juce::Graphics&) override;
+        void frame (double) override;
+        void mouseDown (const juce::MouseEvent&) override       { highest = -100.0f; repaint(); }
+        Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
+
+    private:
+        Workspace& workspace;
+        float highest = -100.0f;
+        std::array<int, 4> drawn {};
+        juce::String text;
+
+        static constexpr int textWidth = 38;
+    };
+
+    Workspace& workspace;
+    std::function<void (Action)> perform;
+
+    Button toStart { "Return to start", Icon::skipBack }, play { "Play", Icon::play, {}, Button::Face::solid }, stop { "Stop", Icon::stop },
+           record { "Record", Icon::record }, loop { "Loop", Icon::loop }, metronome { "Metronome", Icon::metronome },
+           undo { "Undo", Icon::undo }, redo { "Redo", Icon::redo };
+    Readout readout;
+    Segmented mode;
+    MasterMeter meter;
+    Knob master;
+    std::optional<ProjectDrag> masterDrag;
+    int dividers[2] {};
+
+    void update();
+    void toolChanged() override                                 { update(); }
+    void sceneChanged (int parts) override;
+    void projectChanged (const commands::Step&) override        { update(); }
+    void frame (double) override;
+};
+}

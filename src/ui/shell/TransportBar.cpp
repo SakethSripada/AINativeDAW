@@ -1,0 +1,158 @@
+#include "TransportBar.h"
+
+namespace daw::ui
+{
+TransportBar::MasterMeter::MasterMeter (Workspace& w) : workspace (w)
+{
+    setTitle ("Output level");
+    text = decibelText (highest);
+    workspace.clock.add (*this);
+}
+
+TransportBar::MasterMeter::~MasterMeter()       { workspace.clock.remove (*this); }
+
+void TransportBar::MasterMeter::paint (juce::Graphics& g)
+{
+    auto area = getLocalBounds();
+    const auto label = area.removeFromRight (textWidth);
+    auto bars = area.withSizeKeepingCentre (area.getWidth(), 16).toFloat();
+    const auto& levels = workspace.levels.master();
+    drawMeterBar (g, bars.removeFromTop (7.0f), levels.left.level, levels.left.peak, false);
+    drawMeterBar (g, bars.removeFromBottom (7.0f), levels.right.level, levels.right.peak, false);
+    g.setColour (highest > 0.0f ? colour::meterHigh : colour::text);
+    drawText (g, text, TextStyle::body, label, juce::Justification::centredRight);
+}
+
+void TransportBar::MasterMeter::frame (double)
+{
+    const auto& levels = workspace.levels.master();
+    const int length = getWidth() - textWidth;
+    const std::array<int, 4> now { meterPixels (levels.left.level, length), meterPixels (levels.left.peak, length),
+                                   meterPixels (levels.right.level, length), meterPixels (levels.right.peak, length) };
+    if (std::exchange (drawn, now) != now) repaint (0, 0, length, getHeight());
+
+    if (const float peak = juce::jmax (levels.left.level, levels.right.level); peak > highest)
+    {
+        highest = peak;
+        if (const auto next = decibelText (peak); std::exchange (text, next) != next) repaint (length, 0, textWidth, getHeight());
+    }
+}
+
+Hint TransportBar::MasterMeter::hintAt (juce::Point<int>, juce::ModifierKeys)
+{
+    return { "Highest output level " + text + " dB", { { "Click", "Reset" } } };
+}
+
+//==============================================================================
+TransportBar::TransportBar (Workspace& w, std::function<void (Action)> p)
+    : workspace (w), perform (std::move (p)), readout (w), mode ("Mode", { { Icon::none, "Pattern", "Loop the current pattern", shortcutText (Action::patternMode) }, { Icon::none, "Song", "Play the timeline", shortcutText (Action::patternMode) } }),
+      meter (w), master (ValueSpec::level ("Master level"), Knob::Size::medium)
+{
+    setOpaque (true);
+    setTitle ("Transport");
+    for (auto* c : std::initializer_list<juce::Component*> { &toStart, &play, &stop, &record, &loop, &readout, &mode, &metronome, &undo, &redo, &meter, &master }) addAndMakeVisible (c);
+
+    const auto connect = [this] (Button& b, Action a)
+    {
+        b.setTooltip (tooltipFor (a));
+        b.onClick = [this, a] { perform (a); };
+    };
+
+    connect (toStart, Action::returnToStart);
+    connect (play, Action::play);
+    connect (loop, Action::loop);
+    connect (metronome, Action::metronome);
+    connect (undo, Action::undo);
+    connect (redo, Action::redo);
+    stop.setTooltip ("Stop\t\nStays where it is; press again to return to the start");
+    stop.onClick = [this] { if (workspace.transport.isPlaying()) workspace.transport.stop(); else perform (Action::returnToStart); };
+    record.setEnabled (false);
+    record.setReasonWhenDisabled ("Recording isn't available yet");
+    for (auto* b : { &play, &stop, &record, &toStart }) b->setFilledIcon (true);
+    play.setIconSize (16.0f);
+    record.setIconColour (colour::record);
+    loop.setTooltip ("Loop\t" + shortcutText (Action::loop) + "\nRepeats the range at the top of the ruler");
+
+    mode.setSelected (1);
+    mode.onChange = [this] (int i) { workspace.setPatternMode (i == 0); update(); };
+
+    master.onBegin = [this] { masterDrag.emplace (workspace, "Master level"); };
+    master.onChange = [this] (double v) { if (masterDrag) (void) masterDrag->update ({ { { Kind::master, 0 }, "vol", juce::String (v, 2).toStdString() } }); };
+    master.onEnd = [this] (bool shouldKeep) { if (masterDrag && shouldKeep) masterDrag->commit(); masterDrag.reset(); sceneChanged (Scene::mixer); };
+
+    workspace.addListener (this);
+    workspace.session.addListener (this);
+    workspace.clock.add (*this);
+    sceneChanged (Scene::everything);
+    update();
+}
+
+TransportBar::~TransportBar()
+{
+    workspace.clock.remove (*this);
+    workspace.session.removeListener (this);
+    workspace.removeListener (this);
+}
+
+void TransportBar::sceneChanged (int parts)
+{
+    if ((parts & Scene::mixer) != 0 && ! master.isMouseButtonDown()) master.setValue (workspace.scene.masterVolume());
+}
+
+void TransportBar::update()
+{
+    mode.setSelected (workspace.isPatternMode() ? 0 : 1);
+    undo.setEnabled (workspace.session.canUndo());
+    redo.setEnabled (workspace.session.canRedo());
+}
+
+void TransportBar::frame (double)
+{
+    play.setToggleState (workspace.transport.isPlaying(), juce::dontSendNotification);
+    loop.setToggleState (workspace.transport.isLooping(), juce::dontSendNotification);
+    metronome.setToggleState (workspace.transport.isMetronomeOn(), juce::dontSendNotification);
+}
+
+void TransportBar::paint (juce::Graphics& g)
+{
+    g.fillAll (colour::panel);
+    g.setColour (colour::outline);
+    for (int x : dividers) g.fillRect (x, 14, 1, getHeight() - 29);
+    g.setColour (colour::edge);
+    g.fillRect (0, getHeight() - 1, getWidth(), 1);
+}
+
+void TransportBar::resized()
+{
+    auto area = getLocalBounds().withTrimmedBottom (1).reduced (size::inset, 0);
+    const auto place = [&] (juce::Component& c, int width, int height, int gapAfter = 2)
+    {
+        c.setBounds (area.removeFromLeft (width).withSizeKeepingCentre (width, height));
+        area.removeFromLeft (gapAfter);
+    };
+
+    place (toStart, 30, 30);
+    place (play, 40, 30);
+    place (stop, 30, 30);
+    place (record, 30, 30);
+    place (loop, 32, 30, 14);
+    place (readout, Readout::idealWidth, 34, 14);
+    place (mode, mode.idealWidth(), size::controlHeight, 10);
+    dividers[0] = area.getX();
+    area.removeFromLeft (10);
+    place (metronome, 32, 30);
+
+    const auto placeRight = [&] (juce::Component& c, int width, int height, int gapBefore = 2)
+    {
+        c.setBounds (area.removeFromRight (width).withSizeKeepingCentre (width, height));
+        area.removeFromRight (gapBefore);
+    };
+
+    placeRight (master, 32, 32, 8);
+    placeRight (meter, juce::jlimit (90, 190, area.getWidth() - 90), 30, 12);
+    dividers[1] = area.getRight();
+    area.removeFromRight (10);
+    placeRight (redo, 28, 28);
+    placeRight (undo, 28, 28);
+}
+}

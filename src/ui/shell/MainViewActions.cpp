@@ -1,0 +1,199 @@
+#include "MainView.h"
+#include "commands/TrackCommands.h"
+
+/** Who performs each action. MainView.cpp has the layout and focus. */
+namespace daw::ui
+{
+void MainView::getAllCommands (juce::Array<juce::CommandID>& ids)
+{
+    for (auto& a : allActions()) ids.add ((int) a.action);
+}
+
+void MainView::getCommandInfo (juce::CommandID id, juce::ApplicationCommandInfo& info)
+{
+    const auto action = (Action) id;
+    const auto* details = findAction (action);
+    if (details == nullptr) return;
+    info.setInfo (details->name, details->name, *details->menu != 0 ? details->menu : "Other", 0);
+    for (auto& key : details->keys) info.defaultKeypresses.add (key);
+    info.setActive (canPerform (action));
+
+    if (action == Action::loop)         info.setTicked (workspace.transport.isLooping());
+    if (action == Action::metronome)    info.setTicked (workspace.transport.isMetronomeOn());
+    if (action == Action::toggleDock)   info.setTicked (dock.isOpenNow());
+}
+
+bool MainView::perform (const InvocationInfo& info)
+{
+    perform ((Action) info.commandID);
+    return true;
+}
+
+bool MainView::canPerform (Action a) const
+{
+    const auto group = (int) a & 0xff00;
+    const bool hasTrack = workspace.selection.track() != 0;
+
+    switch (a)
+    {
+        case Action::undo:              return workspace.session.canUndo();
+        case Action::redo:              return workspace.session.canRedo();
+        case Action::zoomIn:
+        case Action::zoomOut:
+        case Action::zoomToFit:         return true;
+        case Action::zoomToSelection:   return focused->canPerform (a);
+        case Action::addTrack:
+        case Action::addGroup:          return true;
+        case Action::groupTracks:
+        case Action::duplicateTrack:
+        case Action::deleteTrack:
+        case Action::renameTrack:
+        case Action::muteTrack:
+        case Action::soloTrack:
+        case Action::previousTrack:
+        case Action::nextTrack:         return hasTrack;
+        case Action::makeUnique:        return arrangement.canPerform (a);
+        default:                        break;
+    }
+
+    if (group == 0x1000 || group == 0x1200 || group == 0x1300 || group == 0x1400) return true;
+    return focused->canPerform (a) || patternActions.canPerform (a);
+}
+
+void MainView::perform (Action a)
+{
+    ValueControl::finishWheelEdit();
+    const auto group = (int) a & 0xff00;
+
+    // An edit can't happen in the middle of a drag. Undo then means taking the drag back.
+    if (workspace.session.isInGesture() && group != 0x1200)
+    {
+        if (a == Action::undo) for (Pane* pane : { (Pane*) &arrangement, dock.currentPane() }) if (pane != nullptr) pane->stepBack();
+        return;
+    }
+
+    if (group == 0x1000)            { if (host.perform) host.perform (a); }
+    else if (a == Action::undo)     { if (const auto done = workspace.session.undo(); ! done) workspace.report (done.error()); }
+    else if (a == Action::redo)     { if (const auto done = workspace.session.redo(); ! done) workspace.report (done.error()); }
+    else if (performTransport (a) || performView (a) || performTrack (a)) {}
+    else if (a == Action::makeUnique)           arrangement.performAction (a);
+    else if (focused->canPerform (a))           focused->performAction (a);
+    else if (patternActions.canPerform (a))     patternActions.perform (a, *this);
+
+    commands.commandStatusChanged();
+}
+
+bool MainView::performTransport (Action a)
+{
+    auto& transport = workspace.transport;
+
+    switch (a)
+    {
+        case Action::play:              transport.togglePlay(); break;
+        case Action::returnToStart:     transport.returnToStart(); break;
+        case Action::loop:              loopSelection(); break;
+        case Action::patternMode:       workspace.setPatternMode (! workspace.isPatternMode()); break;
+        case Action::metronome:         transport.setMetronome (! transport.isMetronomeOn()); break;
+
+        case Action::playFromSelection:
+            if (const auto range = arrangement.selectedRange()) transport.setPosition (range->start);
+            if (! transport.isPlaying()) transport.play();
+            break;
+
+        default: return false;
+    }
+
+    return true;
+}
+
+void MainView::loopSelection()
+{
+    auto& transport = workspace.transport;
+    if (workspace.isPatternMode()) return workspace.setPatternMode (false);
+
+    const auto now = transport.loopRange();
+    auto range = arrangement.selectedRange();
+    if (! range && now.end <= now.start) range = TimeRange { 0, juce::jmax (workspace.scene.length(), workspace.scene.bar() * 4) };
+
+    if (range && (! transport.isLooping() || Transport::Range { range->start, range->end } != now))
+    {
+        transport.setLoopRange ({ range->start, range->end });
+        transport.setLooping (true);
+    }
+    else
+    {
+        transport.setLooping (! transport.isLooping());
+    }
+}
+
+bool MainView::performView (Action a)
+{
+    switch (a)
+    {
+        case Action::showArrangement:   if (dock.isMaximisedNow()) dock.setMaximised (false); focus (&arrangement); break;
+        case Action::showSteps:         showEditor (Editor::steps, false); break;
+        case Action::showNotes:         showEditor (Editor::notes, false); break;
+        case Action::showMixer:         showEditor (Editor::mixer, false); break;
+        case Action::showDevices:       showEditor (Editor::devices, false); break;
+        case Action::maximiseSteps:     showEditor (Editor::steps, true); break;
+        case Action::maximiseNotes:     showEditor (Editor::notes, true); break;
+        case Action::maximiseMixer:     showEditor (Editor::mixer, true); break;
+        case Action::maximiseDevices:   showEditor (Editor::devices, true); break;
+        case Action::toggleDock:        dock.setOpen (! dock.isOpenNow()); break;
+        case Action::pointerTool:       workspace.setTool (Tool::pointer); break;
+        case Action::drawTool:          workspace.setTool (Tool::draw); break;
+        case Action::sliceTool:         workspace.setTool (Tool::slice); break;
+        case Action::muteTool:          workspace.setTool (Tool::mute); break;
+
+        case Action::zoomIn:
+        case Action::zoomOut:
+        case Action::zoomToFit:         (focused->canPerform (a) ? *focused : (Pane&) arrangement).performAction (a); break;
+        default:                        return false;
+    }
+
+    return true;
+}
+
+bool MainView::performTrack (Action a)
+{
+    const int number = workspace.selection.track();
+    const auto* t = workspace.scene.track (number);
+
+    if (a == Action::addTrack)
+    {
+        arrangement.performAction (a);
+        return true;
+    }
+
+    if (a == Action::addGroup)
+    {
+        if (const auto added = workspace.perform<commands::TrackGroup> ({ "Group", {} })) workspace.selectTrack (added->number);
+        return true;
+    }
+
+    if (t == nullptr) return false;
+
+    switch (a)
+    {
+        case Action::groupTracks:       workspace.perform<commands::TrackGroup> ({ "Group", std::vector { TrackRef { number } } }); break;
+        case Action::duplicateTrack:    if (const auto copy = workspace.perform<commands::TrackCopy> ({ TrackRef { number }, {} })) workspace.selectTrack (copy->number); break;
+        case Action::deleteTrack:       workspace.perform<commands::TrackDelete> ({ { TrackRef { number } } }); break;
+        case Action::renameTrack:       renameTrack (number); break;
+        case Action::muteTrack:         workspace.setProperty (trackRef (number), "mute", t->mute ? "off" : "on"); break;
+        case Action::soloTrack:         workspace.setProperty (trackRef (number), "solo", t->solo ? "off" : "on"); break;
+
+        case Action::previousTrack:
+        case Action::nextTrack:
+        {
+            const auto& list = workspace.scene.trackList();
+            const int next = (int) (t - list.data()) + (a == Action::nextTrack ? 1 : -1);
+            if (next >= 0 && next < (int) list.size()) workspace.selectTrack (list[(std::size_t) next].number);
+            break;
+        }
+
+        default: return false;
+    }
+
+    return true;
+}
+}

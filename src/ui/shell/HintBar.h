@@ -1,0 +1,57 @@
+#pragma once
+
+#include "ui/support/FrameClock.h"
+#include "ui/support/Hint.h"
+#include "ui/theme/Text.h"
+
+namespace daw::ui
+{
+/** Says what the pointer can do to the thing under it, and how the audio device is doing.
+
+    It watches the mouse over the whole window and asks the component below for its hint, so
+    views only have to answer. */
+class HintBar final : public juce::Component
+{
+public:
+    explicit HintBar (juce::Component& window);
+    ~HintBar() override;
+
+    struct Status { double sampleRate = 0, latencyMs = 0, load = 0; int blockSize = 0; };
+    void setStatus (const Status&);
+    std::function<void()> onStatusClicked;
+
+    /** Shows a message, such as why something couldn't be done, until the pointer next moves
+        to something else. */
+    void say (juce::String message, bool isProblem = true);
+
+    /** Asks again, after a modifier key changed. */
+    void refresh();
+
+    void paint (juce::Graphics&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+
+private:
+    /** Hears the mouse in every component of the window. */
+    struct Watcher final : juce::MouseListener
+    {
+        explicit Watcher (HintBar& b) : bar (b) {}
+
+        void mouseMove (const juce::MouseEvent&) override       { bar.refresh(); }
+        void mouseEnter (const juce::MouseEvent&) override      { bar.refresh(); }
+        void mouseDrag (const juce::MouseEvent& e) override     { bar.showDrag (e); }
+        void mouseExit (const juce::MouseEvent& e) override     { if (e.originalComponent == &bar.window) bar.show ({}); }
+
+        HintBar& bar;
+    };
+
+    juce::Component& window;
+    Watcher watcher { *this };
+    Hint hint;
+    juce::String message, messageSubject, status, load;
+    bool isProblem = false, isLoadHigh = false;
+
+    void show (Hint);
+    juce::Rectangle<int> statusArea() const         { return getLocalBounds().removeFromRight (250); }
+    void showDrag (const juce::MouseEvent&);
+};
+}
