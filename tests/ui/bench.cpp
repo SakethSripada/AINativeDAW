@@ -15,6 +15,7 @@
     daw_ui_bench                    times painting of a large project at 1600 x 1000, in both pixel densities
     daw_ui_bench kit                times the shapes of Surface.h that views draw by the hundred
     daw_ui_bench devices            times painting the view of each built-in device
+    daw_ui_bench areas              times painting each editor, the arrangement and the window by themselves
     daw_ui_bench autosave           times what an autosave and starting an export cost with 100 tracks and 2000 clips
 
     Everything is drawn by JUCE's software renderer into an image, as on Linux. Times on a
@@ -365,6 +366,38 @@ int measureDevices()
     return 0;
 }
 
+/** Each part of the window by itself, painted whole. */
+int measureAreas()
+{
+    UiFixture ui { demoSong };
+    if (! ui.problem.empty()) { std::cerr << ui.problem << "\n"; return 1; }
+    auto& view = *ui.view;
+    view.setSize (1600, 1000);
+    view.state().selectTrack (9);
+
+    for (const float scale : { 1.0f, 2.0f })
+    {
+        std::cout << "\nat " << scale << "x\n" << juce::String().paddedRight (' ', 44) << "   median      95%      max\n";
+        const auto time = [&] (const char* name, juce::Component& c)
+        {
+            Painter painter (c, scale);
+            painter.paint (c.getLocalBounds());
+            measure (name, 80, painter, [&] { return c.getLocalBounds(); }, [] (int) {});
+        };
+
+        for (const auto& [name, editor] : { std::pair { "steps", ui::Editor::steps }, std::pair { "notes", ui::Editor::notes }, std::pair { "mixer", ui::Editor::mixer } })
+        {
+            view.editors().show (editor);
+            time (name, *view.editors().currentPane());
+        }
+
+        time ("track list and timeline", view.song());
+        time ("whole window", view);
+    }
+
+    return 0;
+}
+
 int saveShots (const juce::File& folder)
 {
     folder.createDirectory();
@@ -460,6 +493,7 @@ int main (int argc, char** argv)
     if (argc == 3 && juce::String (argv[1]) == "shots") return daw::test::saveShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
     if (argc == 2 && juce::String (argv[1]) == "kit") return daw::test::measureKit();
     if (argc == 2 && juce::String (argv[1]) == "devices") return daw::test::measureDevices();
+    if (argc == 2 && juce::String (argv[1]) == "areas") return daw::test::measureAreas();
     if (argc == 2 && juce::String (argv[1]) == "autosave") return daw::test::measureAutosave();
     return daw::test::runBenchmark();
 }

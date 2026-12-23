@@ -51,6 +51,30 @@ void setShade (juce::Graphics& g, const Shade& s, juce::Rectangle<float> area)
     else                   g.setGradientFill (juce::ColourGradient::vertical (s.top, area.getY(), s.bottom, area.getBottom()));
 }
 
+/** A shape too large to copy. A gradient is slow to fill but has only a few tones, so between the
+    round ends each tone is a plain rectangle. */
+void fillLarge (juce::Graphics& g, const PixelGrid& grid, juce::Rectangle<float> area, const Shade& s, float radius, juce::uint32 corners)
+{
+    const float side = (float) (int) std::ceil (radius * grid.scale() - 0.01f) / grid.scale();
+    setShade (g, s, area);
+    if (area.getHeight() < 6.0f * side + 1.0f) return g.fillPath (shapeOf (area, radius, corners));
+
+    g.fillPath (shapeOf (area.withHeight (2.0f * side), radius, corners & topCorners));
+    g.fillPath (shapeOf (area.withTop (area.getBottom() - 2.0f * side), radius, corners & bottomCorners));
+
+    const auto middle = area.reduced (0.0f, side);
+    const int rows = grid.count (middle.getHeight());
+    const auto toneOf = [&] (int row) { return s.top.interpolatedWith (s.bottom, (side + ((float) row + 0.5f) / grid.scale()) / area.getHeight()); };
+
+    for (int from = 0, to = 0; from < rows; from = to)
+    {
+        const auto tone = toneOf (from);
+        while (to < rows && toneOf (to) == tone) ++to;
+        g.setColour (tone);
+        g.fillRect (middle.withY (middle.getY() + (float) from / grid.scale()).withHeight ((float) (to - from) / grid.scale()));
+    }
+}
+
 template <class Draw>
 void drawMaybeCached (juce::Graphics& g, const PixelGrid& grid, Kind kind, juce::Rectangle<float> area, const ImageCache::Look& look, Draw&& draw)
 {
@@ -146,8 +170,7 @@ void drawRaised (juce::Graphics& g, juce::Rectangle<float> area, const Shade& s,
         const auto line = grid.line();
         const auto body = r.withTrimmedBottom (line);
         fillBelow (to, r, radius, line, colour::shadeUnder, corners);
-        setShade (to, s, body);
-        to.fillPath (shapeOf (body, radius, corners));
+        fillLarge (to, grid, body, s, radius, corners);
         to.setColour (colour::lightEdge);
         to.fillPath (topLine (body, radius, line, corners));
     });

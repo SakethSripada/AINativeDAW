@@ -173,6 +173,28 @@ TEST_CASE ("large and small shapes look the same", "[ui][surface]")
             if (small.at (x, y) != large.at (x, y)) { FAIL_CHECK ("differs at " << x << ", " << y); return; }
 }
 
+TEST_CASE ("a large shape shades evenly from top to bottom", "[ui][surface]")
+{
+    for (const float scale : { 1.0f, 1.25f, 2.0f })
+    {
+        Canvas canvas (scale);
+        canvas.g.fillAll (juce::Colours::red);
+        drawRaised (canvas.g, { 10, 10, 100, 150 }, shade::strip, size::radiusGroup);
+        const auto pixel = [&] (float y) { return juce::roundToInt (y * scale); };
+        const int foot = pixel (160.0f) - 2;
+
+        for (int y = pixel (10.0f) + 2; y < foot; ++y)
+        {
+            INFO ("row " << y << " at " << scale);
+            const auto wanted = shade::strip.top.interpolatedWith (shade::strip.bottom, ((float) y + 0.5f - 10.0f * scale) / (149.0f * scale));
+            const auto drawn = canvas.at (pixel (60.0f), y);
+            CHECK (std::abs (drawn.getRed() - wanted.getRed()) <= 1);
+            CHECK (std::abs (drawn.getBlue() - wanted.getBlue()) <= 1);
+            if (y > pixel (17.0f) && y < pixel (152.0f)) CHECK (canvas.at (pixel (10.0f) + 1, y) == drawn);      // up to the edge
+        }
+    }
+}
+
 TEST_CASE ("sheet corners cost nothing where nothing changed", "[ui][surface]")
 {
     Canvas canvas (1.0f);
