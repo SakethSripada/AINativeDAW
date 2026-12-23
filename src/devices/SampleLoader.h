@@ -13,6 +13,9 @@ namespace daw::devices
 {
 using SamplePtr = std::shared_ptr<const dsp::SampleBuffer>;
 
+/** For work that takes a while, such as reading files. */
+juce::ThreadPool& loaderThreads();
+
 /** Quick: reads only the header. The error says what is wrong with the file. */
 Status checkSampleFile (const juce::File&);
 

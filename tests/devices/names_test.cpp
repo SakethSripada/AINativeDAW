@@ -12,6 +12,7 @@ TEST_CASE ("parameter ids are consistent between devices", "[devices]")
 
     for (auto& type : daw::devices::catalog())
     {
+        if (type.description == "Test") continue;           // other tests in this process add some
         const auto device = type.create();
         std::set<std::string_view> seen;
 

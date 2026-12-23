@@ -173,6 +173,7 @@ TEST_CASE ("the catalog agrees with the devices", "[devices]")
         CHECK (device->id() == type.id);
         CHECK (device->name() == type.name);
         CHECK (! type.description.empty());
+        CHECK_FALSE ((device->changesNotes() && std::none_of (device->parameters().begin(), device->parameters().end(), [] (auto& p) { return p.id == bypassId; })));
     }
 }
 

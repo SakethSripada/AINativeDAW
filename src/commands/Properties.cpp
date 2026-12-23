@@ -1,4 +1,5 @@
 #include "Properties.h"
+#include "base/Text.h"
 #include "commands/AudioCommands.h"
 #include "commands/DeviceCommands.h"
 #include "commands/PluginCommands.h"
@@ -192,7 +193,7 @@ Status setProperty (Transaction& t, Ref ref, const PropertyInfo& property, const
     const auto after = property.get (t.project, ref);
 
     if (before != after)
-        t.changed (ref, property.name, before, after);
+        t.changed (ref, property.name, shortened (before), shortened (after));
 
     if (auto* parameter = parameterOf (t.project, ref, property); parameter != nullptr && parameter->hasAutomationPoints())
         t.notice (ref.toString() + "." + property.name + " is automated, so its curve is what you hear; automation.set changes that");

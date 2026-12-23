@@ -1,4 +1,5 @@
 #include "Routing.h"
+#include "devices/DevicePlugin.h"
 #include <set>
 
 namespace daw::commands
@@ -24,6 +25,12 @@ std::vector<te::Track*> sourcesOf (const Project& project, const te::Track& trac
 
     return sources;
 }
+}
+
+bool changesNotes (const te::Plugin& plugin)
+{
+    const auto* device = dynamic_cast<const devices::DevicePlugin*> (&plugin);
+    return device != nullptr && device->changesNotes();
 }
 
 Ref channelOf (const Project& project, const te::Plugin& device)
@@ -73,9 +80,19 @@ Status insertDevice (Transaction& t, te::Plugin& device, Ref channel, int index)
     if (device.isSynth() && (channel.kind == Kind::master || Project::isGroup (*t.project.track (channel.number))))
         return Error { "an instrument needs a track; " + channel.toString() + " only takes effects" };
 
+    if (changesNotes (device) && (channel.kind == Kind::master || Project::isGroup (*t.project.track (channel.number))))
+        return Error { "a note effect needs a track with an instrument; " + channel.toString() + " has no notes of its own" };
+
     // Nothing goes ahead of the sound that other tracks send here.
+    int first = 0;
     for (auto* plugin : *list)
-        if (dynamic_cast<te::AuxReturnPlugin*> (plugin) != nullptr) index = std::max (index, list->indexOf (plugin) + 1);
+        if (dynamic_cast<te::AuxReturnPlugin*> (plugin) != nullptr) first = std::max (first, list->indexOf (plugin) + 1);
+
+    int behindNoteEffects = first;
+    for (auto* plugin : *list)
+        if (changesNotes (*plugin)) behindNoteEffects = std::max (behindNoteEffects, list->indexOf (plugin) + 1);
+
+    index = changesNotes (device) ? std::clamp (index, first, behindNoteEffects) : std::max (index, behindNoteEffects);
 
     list->insertPlugin (te::Plugin::Ptr (&device), index, nullptr);
     if (list->indexOf (&device) < 0) return Error { channel.toString() + " can't take more devices" };

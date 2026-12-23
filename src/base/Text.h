@@ -22,6 +22,14 @@ inline std::string quoteText (std::string_view text)
     return result + "\"";
 }
 
+/** At most a line's worth of a long text, for lists and histories. Doesn't cut a character in two. */
+inline std::string shortened (std::string_view text, std::size_t longest = 60)
+{
+    if (text.size() <= longest) return std::string (text);
+    while (longest > 0 && ((unsigned char) text[longest] & 0xc0) == 0x80) --longest;
+    return std::string (text.substr (0, longest)) + "...";
+}
+
 /** A value such as -4dB, 4/4 or F#m as it is, and anything longer than one plain word quoted. */
 inline std::string quoteUnlessWord (std::string_view text)
 {
