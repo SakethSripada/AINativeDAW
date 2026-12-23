@@ -50,6 +50,7 @@ void MixerStrip::update()
     if (t != nullptr) pan.setValue (t->pan);
     pan.setTitle (channelName() + ", pan");
     scrollSlots (0);
+    scrollSends (0);
     repaint();
 }
 
@@ -61,6 +62,7 @@ void MixerStrip::resized()
     pan.setVisible (! l.pan.isEmpty() && ! isMaster());
     pan.setBounds (widthMode == StripWidth::narrow ? l.pan.withSizeKeepingCentre (26, 28) : l.pan.withWidth (26));
     scrollSlots (0);
+    scrollSends (0);
     repaint();
 }
 
@@ -115,6 +117,15 @@ MixerStrip::Place MixerStrip::find (juce::Point<int> p) const
         if (index == (int) devices().size()) return { Part::add, index };
     }
 
+    if (l.sends.contains (p) && ! isMaster())
+    {
+        const int row = firstSend + (p.y - l.sends.getY()) / StripLayout::sendStep;
+        if (const int to = receiverAt (row); to != 0 && to != channel) return { Part::send, row };
+        if (row == (int) workspace.scene.receivers().size()) return { Part::addSend, row };
+    }
+
+    if (l.output.contains (p) && ! isMaster()) return { Part::output };
+
     return {};
 }
 
@@ -135,6 +146,8 @@ void MixerStrip::setHovered (Place now)
     if (std::exchange (hovered, now) == now) return;
     repaint (layout().slots.expanded (1));
     repaint (layout().toggles);
+    repaint (layout().sends);
+    repaint (layout().output);
 }
 
 void MixerStrip::mouseMove (const juce::MouseEvent& e)      { setHovered (find (e.getPosition())); }
@@ -157,6 +170,10 @@ void MixerStrip::mouseDown (const juce::MouseEvent& e)
             workspace.selection.setDevice (device);
             showDeviceMenu (workspace, device);
         }
+        else if (const auto over = find (e.getPosition()); over.part == Part::send)
+        {
+            showSendMenu (receiverAt (over.slot));
+        }
         else if (! isMaster())
         {
             showTrackMenu (workspace, channel, [this] { rename(); });
@@ -175,8 +192,24 @@ void MixerStrip::mouseDown (const juce::MouseEvent& e)
             if (e.mods.isAltDown()) workspace.levels.clearAllHighest(); else workspace.levels.clearHighest (channel);
             return showLevels();
 
+        case Part::send:
+            if (e.mods.isAltDown())
+            {
+                group.beginChange ("Send level");
+                group.setSend (channel, receiverAt (pressed.slot), 0.0);
+                group.endChange (true);
+                pressed = {};
+            }
+            else
+            {
+                sendDrag.begin (LevelScale::fractionOf (sendLevelAt (pressed.slot)));
+            }
+            break;
+
         case Part::slot:
         case Part::add:
+        case Part::addSend:
+        case Part::output:
         case Part::name:
         case Part::level:
         case Part::none:    break;
@@ -209,6 +242,10 @@ void MixerStrip::mouseDrag (const juce::MouseEvent& e)
     {
         if (auto* over = group.stripAt (e.getScreenPosition())) group.toggle (*over, pressed.part == Part::solo);
     }
+    else if (pressed.part == Part::send)
+    {
+        dragSend (e);
+    }
     else if (pressed.part == Part::slot && (isDraggingSlot || isRealDrag (e)) && pressed.slot < (int) devices().size())
     {
         isDraggingSlot = true;
@@ -225,7 +262,10 @@ void MixerStrip::mouseUp (const juce::MouseEvent& e)
 
     // The last steps may delete this strip or cover it with another view.
     if (std::exchange (isDraggingSlot, false)) return group.dropSlot (e.mods);
+    if (std::exchange (isDraggingSend, false)) return group.endChange (true);
     if (was != find (e.getPosition())) return;
+    if (was.part == Part::addSend) return showNewSendMenu();
+    if (was.part == Part::output) return showOutputMenu();
     if (was.part == Part::add) return showDevicePicker (workspace, *this, layout().slot (was.slot - firstSlot), channel);
     if (was.part == Part::slot) openDevice (workspace, devices()[(std::size_t) was.slot].number);
 }
@@ -240,6 +280,8 @@ void MixerStrip::mouseDoubleClick (const juce::MouseEvent& e)
 void MixerStrip::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
     const bool canScroll = layout().slots.contains (e.getPosition()) && slotRows() > layout().visibleSlots;
+    if (layout().sends.contains (e.getPosition()) && (int) workspace.scene.receivers().size() >= StripLayout::visibleSends && ! e.mods.isShiftDown() && wheel.deltaY != 0.0f)
+        return scrollSends (wheel.deltaY > 0 ? -1 : 1);
     if (canScroll && std::abs (wheel.deltaY) > std::abs (wheel.deltaX) && ! e.mods.isShiftDown()) return scrollSlots (wheel.deltaY > 0 ? -1 : 1);
     juce::Component::mouseWheelMove (e, wheel);
 }
@@ -256,8 +298,16 @@ Hint MixerStrip::hintAt (juce::Point<int> p, juce::ModifierKeys)
         case Part::solo:    return { name + ", solo", { { "Click", "Switch" }, { "Drag", "Several tracks" }, { "S", "Shortcut" } } };
         case Part::add:     return { name + ", inserts", { { "Click", "Add a device" } } };
         case Part::power:   return { displayName (devices()[(std::size_t) over.slot]), { { "Click", devices()[(std::size_t) over.slot].isActive ? "Turn off" : "Turn on" } } };
+        case Part::addSend: return { name + ", sends", { { "Click", "Send to another track" } } };
+        case Part::output:  return { name + ", output", { { "Click", "Choose a group or the master" } } };
         case Part::level:   return { name + ", level", { { "Double click", "Type" } } };
         case Part::peak:    return { name + ", highest peak", { { "Click", "Clear" }, { "Alt click", "Clear all" } } };
+        case Part::send:
+        {
+            const auto* to = workspace.scene.track (receiverAt (over.slot));
+            return { name + ", send to " + (to != nullptr ? to->name : juce::String()), { { "Drag", "Level" }, { "Shift drag", "Fine" }, { "Alt click", "0 dB" }, { "Right click", "Menu" } } };
+        }
+
         case Part::slot:
             return { displayName (devices()[(std::size_t) over.slot]),
                      { { "Click", "Open" }, { "Drag", "Move" }, { "Alt drag", "Copy" }, { "Right click", "Menu" } } };

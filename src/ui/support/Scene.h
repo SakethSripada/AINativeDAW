@@ -7,15 +7,25 @@
 
 namespace daw::ui
 {
+/** Part of a track's sound that also goes to another track. */
+struct SendItem
+{
+    int number = 0, to = 0;                                 // a device number, and the track that receives
+    double level = 0.0;
+    bool isBeforeFader = false, isActive = true;
+};
+
 struct TrackItem
 {
     int number = 0, parent = 0, depth = 0, children = 0;    // parent 0 is the top level
     bool isGroup = false, mute = false, solo = false;
+    bool isSoloSafe = false;                                // heard whatever is soloed, as a shared reverb is
     bool isSilenced = false;                                // because another track is soloed
     juce::String name;
     juce::Colour colour;
     double volume = 0.0, pan = 0.0;
     int root = 60;
+    std::vector<SendItem> sends;
 };
 
 struct PatternItem
@@ -69,6 +79,9 @@ public:
     const DeviceItem* device (int number) const;
     int channelOf (int device) const;                       // the track it is on, or 0
 
+    /** The tracks that something is sent to, in track order. */
+    const std::vector<int>& receivers() const               { return receiverList; }
+
     const TrackItem* track (int number) const;
     const PatternItem* pattern (int number) const;
     const ClipItem* clip (int number) const;
@@ -88,6 +101,7 @@ public:
 private:
     const Project& project;
     std::vector<TrackItem> trackItems;
+    std::vector<int> receiverList;
     std::vector<ClipItem> clipItems;
     std::vector<PatternItem> patternItems;
     std::map<int, std::vector<DeviceItem>> deviceItems;     // by track
@@ -97,6 +111,7 @@ private:
     juce::String songMeter, songKey;
     int editions = 0;
 
+    bool isSend (int device) const;
     void readTracks();
     void readDevices();
     void readPatterns();

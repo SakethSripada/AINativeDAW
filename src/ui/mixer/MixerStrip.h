@@ -20,6 +20,7 @@ public:
     virtual void beginChange (const juce::String& label) = 0;
     virtual void setLevel (int channel, double db) = 0;         // the other selected strips move as far
     virtual void setPan (int channel, double) = 0;
+    virtual void setSend (int from, int to, double db) = 0;     // makes one if there is none
     virtual void endChange (bool shouldKeep) = 0;
     virtual void toggle (MixerStrip&, bool isSolo) = 0;         // every strip that a swipe passes
     virtual void dragSlot (int device, juce::Point<int> screenPosition) = 0;
@@ -60,7 +61,7 @@ public:
     std::function<void (int track)> onRename;
 
 private:
-    enum class Part { none, name, slot, power, add, mute, solo, level, peak };
+    enum class Part { none, name, slot, power, add, send, addSend, mute, solo, level, peak, output };
     struct Place { Part part = Part::none; int slot = 0; bool operator== (const Place&) const = default; };
 
     Workspace& workspace;
@@ -69,7 +70,9 @@ private:
     Fader fader;
     Knob pan { ValueSpec::pan ("Pan"), Knob::Size::small, true };
     Place hovered, pressed;
-    int firstSlot = 0, insertion = -1;
+    int firstSlot = 0, firstSend = 0, insertion = -1;
+    FineDrag sendDrag;
+    bool isDraggingSend = false;
     bool isDraggingSlot = false;
 
     struct Drawn { int left = 0, leftPeak = 0, right = 0, rightPeak = 0; juce::String highest; bool hasClipped = false; bool operator== (const Drawn&) const = default; } drawn;
@@ -85,6 +88,15 @@ private:
     juce::Colour ground() const;
     int slotRows() const                    { return (int) devices().size() + 1; }
     void scrollSlots (int by);
+    void scrollSends (int by);
+    const SendItem* sendTo (int receiver) const;
+    int receiverAt (int row) const;         // 0 below the last one
+    double sendLevelAt (int row) const;
+    void dragSend (const juce::MouseEvent&);
+    void showSendMenu (int receiver);
+    void showNewSendMenu();
+    void showOutputMenu();
+    void paintSends (juce::Graphics&, const StripLayout&);
     void selectUpTo();
     void paintSlots (juce::Graphics&, const StripLayout&);
     void paintFaderArea (juce::Graphics&, const StripLayout&);

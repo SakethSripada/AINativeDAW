@@ -38,6 +38,7 @@ void MixerStrip::paint (juce::Graphics& g)
     g.fillRect (l.colour);
 
     if (g.clipRegionIntersects (l.slots.expanded (2, 4))) paintSlots (g, l);
+    if (! isMaster() && g.clipRegionIntersects (l.sends)) paintSends (g, l);
     if (g.clipRegionIntersects (l.fader.withRight (getWidth()))) paintFaderArea (g, l);
     paintText (g, l);
 
@@ -162,7 +163,7 @@ void MixerStrip::paintText (juce::Graphics& g, const StripLayout& l)
     if (t != nullptr)
     {
         const auto* parent = workspace.scene.track (t->parent);
-        g.setColour (colour::text2);
+        g.setColour (hovered.part == Part::output ? colour::text : colour::text2);
         drawText (g, parent != nullptr ? parent->name : juce::String ("Master"), TextStyle::small, l.output, align);
     }
 }

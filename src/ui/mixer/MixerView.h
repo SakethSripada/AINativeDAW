@@ -44,6 +44,7 @@ private:
     std::vector<commands::Session::PropertyValue> values;
     std::vector<std::pair<int, double>> levelsBefore;       // of the selected strips
     std::vector<int> toggled;
+    std::optional<int> sendBefore;                          // the send that is dragged, 0 for a new one
     juce::String toggleTo;
 
     struct SlotDrag { int device = 0; MixerStrip* over = nullptr; int index = 0; } slotDrag;
@@ -60,6 +61,7 @@ private:
     void beginChange (const juce::String& label) override;
     void setLevel (int channel, double db) override;
     void setPan (int channel, double) override;
+    void setSend (int from, int to, double db) override;
     void endChange (bool shouldKeep) override;
     void toggle (MixerStrip&, bool isSolo) override;
     void dragSlot (int device, juce::Point<int>) override;

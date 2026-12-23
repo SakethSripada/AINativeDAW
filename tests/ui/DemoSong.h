@@ -46,6 +46,14 @@ device.add(rh, 'utility')
 device.add(vx, 'timegate')
 device.add(master, 'eq')
 device.add(master, 'limiter')
+room = track.add('Room')
+device.add(room, 'reverb')
+echo = track.add('Echo 1/8')
+device.add(echo, 'delay')
+send.add(c, to=room, level=-17)
+send.add(rh, to=room, level=-16)
+send.add(rh, to=echo, level=-24, pre=on)
+send.add(vx, to=echo, level=-12)
 r.mute = on
 h.pan = -20
 o.pan = 25

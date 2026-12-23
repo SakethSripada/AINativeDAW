@@ -12,9 +12,9 @@ enum class StripWidth { narrow = 40, normal = 72, wide = 104 };
     are missed: the fader and mute stay to the end. */
 struct StripLayout
 {
-    static constexpr int slotHeight = 20, slotStep = 22, mostSlots = 5, barWidth = 5;
+    static constexpr int slotHeight = 20, slotStep = 22, mostSlots = 5, sendHeight = 15, sendStep = 17, visibleSends = 3;
 
-    juce::Rectangle<int> colour, name, slots, pan, toggles, fader, level, peak, output;
+    juce::Rectangle<int> colour, name, slots, sends, pan, toggles, fader, level, peak, output;
     int visibleSlots = 0;
 
     StripLayout (juce::Rectangle<int> area, StripWidth width)
@@ -31,6 +31,7 @@ struct StripLayout
         addSlots (2);
         growFader (110);
         const bool hasOutput = take (20);
+        const bool hasSends = take (visibleSends * sendStep + 6);
         addSlots (3);
         growFader (150);
         addSlots (mostSlots);
@@ -41,6 +42,11 @@ struct StripLayout
         if (visibleSlots > 0)
         {
             slots = area.removeFromTop (visibleSlots * slotStep).reduced (side - 1, 0);
+            area.removeFromTop (6);
+        }
+        if (hasSends)
+        {
+            sends = area.removeFromTop (visibleSends * sendStep).reduced (side - 1, 0);
             area.removeFromTop (6);
         }
         if (hasPan) pan = area.removeFromTop (28).reduced (side, 0);
@@ -64,6 +70,7 @@ struct StripLayout
         return fader.withTop (top).withBottom (juce::jmax (top + 1, juce::roundToInt (yOf (-60.0))));
     }
 
+    juce::Rectangle<int> send (int row) const       { return sends.withHeight (sendHeight).translated (0, row * sendStep); }
     juce::Rectangle<int> slot (int row) const       { return slots.withHeight (slotHeight).translated (0, row * slotStep); }
 };
 }

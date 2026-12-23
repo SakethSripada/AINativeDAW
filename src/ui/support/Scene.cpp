@@ -51,6 +51,7 @@ int Scene::update (const std::vector<commands::Change>& changes)
 
             // Controls read the parameters they show; only what the lists say is kept here.
             case Kind::device:
+                if (! isValue || isSend (c.object.number)) parts |= mixer;
                 if (! isValue || c.property == "place" || c.property == "active") parts |= devices;
                 break;
         }
@@ -90,8 +91,14 @@ void Scene::readSong()
     songKey = project.edit().state.getChildWithName (ids::project)["key"].toString();
 }
 
+bool Scene::isSend (int number) const
+{
+    return std::any_of (trackItems.begin(), trackItems.end(), [&] (auto& t) { return std::any_of (t.sends.begin(), t.sends.end(), [&] (auto& s) { return s.number == number; }); });
+}
+
 void Scene::readTracks()
 {
+    std::set<int> receiving;
     trackItems.clear();
     trackPlaces.clear();
     if (auto* v = project.volumeOf ({ Kind::master, 0 })) masterLevel = v->getVolumeDb();
@@ -105,16 +112,30 @@ void Scene::readTracks()
         item.isGroup = Project::isGroup (*t);
         item.mute = t->state[te::IDs::mute];
         item.solo = t->state[te::IDs::solo];
+        item.isSoloSafe = t->state[te::IDs::soloIsolate];
         item.root = Project::rootPitch (*t);
         isAnythingSoloed = isAnythingSoloed || item.solo;
 
         auto* audio = dynamic_cast<te::AudioTrack*> (t);
         auto* folder = dynamic_cast<te::FolderTrack*> (t);
 
-        if (auto* v = audio != nullptr ? audio->getVolumePlugin() : folder != nullptr ? folder->getVolumePlugin() : nullptr)
+        auto* fader = audio != nullptr ? audio->getVolumePlugin() : folder != nullptr ? folder->getVolumePlugin() : nullptr;
+
+        if (auto* v = fader)
         {
             item.volume = v->getVolumeDb();
             item.pan = v->getPan() * 100.0;
+        }
+
+        const auto plugins = t->pluginList.getPlugins();
+        const int faderPlace = plugins.indexOf (fader);
+
+        for (auto* send : project.sendsOn ({ Kind::track, item.number }))
+        {
+            const int target = Project::targetOf (*send);
+            item.sends.push_back ({ Project::numberOf (send->state), target, te::volumeFaderPositionToDB (send->gain->getCurrentExplicitValue()),
+                                    plugins.indexOf (send) < faderPlace, send->isEnabled() });
+            receiving.insert (target);
         }
 
         if (auto* parent = t->getParentTrack())
@@ -134,12 +155,15 @@ void Scene::readTracks()
         trackItems.push_back (std::move (item));
     }
 
+    receiverList.clear();
+    for (auto& t : trackItems) if (receiving.count (t.number) > 0) receiverList.push_back (t.number);
+
     if (! isAnythingSoloed) return;
 
     // Soloing a group lets its tracks through, and soloing a track lets its group through.
     std::set<int> heard;
     for (auto& t : trackItems)
-        if (t.solo || (t.parent != 0 && heard.count (t.parent) > 0))
+        if (t.solo || t.isSoloSafe || (t.parent != 0 && heard.count (t.parent) > 0))
             heard.insert (t.number);
     for (auto t = trackItems.rbegin(); t != trackItems.rend(); ++t)
         if (heard.count (t->number) > 0 && t->parent != 0)

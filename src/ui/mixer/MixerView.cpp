@@ -1,4 +1,5 @@
 #include "MixerView.h"
+#include "commands/SendCommands.h"
 #include "commands/TrackCommands.h"
 #include "ui/devices/DeviceActions.h"
 
@@ -151,7 +152,7 @@ void MixerView::resized()
 
     master.setBounds (right.withHeight (height));
     const auto l = master.layout();
-    const auto space = l.pan.getUnion (l.toggles);
+    const auto space = l.sends.getUnion (l.pan).getUnion (l.toggles);
     loudness.setVisible (space.getHeight() >= 22);
     loudness.setBounds (space.translated (right.getX(), right.getY()).reduced (2, 0));
     repaint();
@@ -174,6 +175,7 @@ void MixerView::paint (juce::Graphics& g)
     const auto label = [&] (const char* text, juce::Rectangle<int> row) { if (! row.isEmpty()) drawText (g, text, TextStyle::small, row.withX (8).withWidth (labelWidth - 12)); };
     g.setColour (colour::text2);
     label ("Inserts", l.slots.withHeight (juce::jmin (l.slots.getHeight(), StripLayout::slotHeight)));
+    label ("Sends", l.sends.withHeight (juce::jmin (l.sends.getHeight(), StripLayout::sendHeight)));
     label ("Pan", l.pan);
     label ("Level", l.level);
     label ("Peak", l.peak);
@@ -191,6 +193,7 @@ void MixerView::beginChange (const juce::String& label)
     levelsBefore.clear();
     for (int n : workspace.selection.tracks())
         if (const auto* t = workspace.scene.track (n)) levelsBefore.push_back ({ n, t->volume });
+    sendBefore.reset();
     change.emplace (workspace, label);
 }
 
@@ -213,6 +216,26 @@ void MixerView::setPan (int channel, double v)
 {
     if (! change) return;
     if (const auto status = change->update ({ { channelRef (channel), "pan", juce::String (juce::roundToInt (v)).toStdString() } }); ! status) workspace.report (status.error());
+}
+
+void MixerView::setSend (int from, int to, double db)
+{
+    if (! change) return;
+
+    // Looked up at the start: a send that this drag makes is made again by every step of it.
+    if (! sendBefore)
+    {
+        sendBefore = 0;
+        if (const auto* t = workspace.scene.track (from))
+            for (auto& s : t->sends) if (s.to == to) sendBefore = s.number;
+    }
+
+    const auto status = *sendBefore != 0 ? change->update ({ { deviceRef (*sendBefore), "level", juce::String (db, 2).toStdString() } })
+                                         : Status (Ok {});
+    if (! status) return workspace.report (status.error());
+    if (*sendBefore != 0) return;
+
+    if (const auto added = change->update<commands::SendAdd> ({ TrackRef { from }, TrackRef { to }, db, false }); ! added) workspace.report (added.error());
 }
 
 void MixerView::endChange (bool shouldKeep)
