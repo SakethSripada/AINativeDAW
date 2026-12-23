@@ -119,7 +119,8 @@ void MixerStrip::showOutputMenu()
 //==============================================================================
 void MixerStrip::paintSends (juce::Graphics& g, const StripLayout& l)
 {
-    const int count = (int) workspace.scene.receivers().size();
+    const int count = (int) workspace.scene.receivers().size(), shown = juce::jlimit (0, StripLayout::visibleSends, count - firstSend);
+    if (shown > 0) drawSunk (g, l.send (0).getUnion (l.send (shown - 1)).expanded (0, 1).toFloat(), size::radiusControl);
 
     for (int row = 0; row < StripLayout::visibleSends; ++row)
     {
@@ -127,14 +128,7 @@ void MixerStrip::paintSends (juce::Graphics& g, const StripLayout& l)
         const auto box = l.send (row);
         const bool isOver = hovered.slot == index && (hovered.part == Part::send || hovered.part == Part::addSend);
 
-        if (index == count)
-        {
-            g.setColour (isOver ? colour::outlineHover : colour::outline);
-            g.drawRoundedRectangle (box.toFloat().reduced (0.5f), size::radiusItem, 1.0f);
-            g.setColour (isOver ? colour::text : colour::text3);
-            drawIcon (g, Icon::plus, box.toFloat(), 9.0f);
-        }
-
+        if (index == count) paintEmpty (g, box, isOver);
         if (index >= count) return;
 
         const auto letter = index < 26 ? juce::String::charToString ((juce::juce_wchar) ('A' + index)) : juce::String (index + 1);
@@ -150,14 +144,10 @@ void MixerStrip::paintSends (juce::Graphics& g, const StripLayout& l)
 
         const auto* send = sendTo (to);
         const bool isOn = send != nullptr && send->isActive;
-        g.setColour (colour::deep);
-        g.fillRoundedRectangle (box.toFloat(), size::radiusItem);
-
-        if (send != nullptr)
-        {
-            g.setColour (isOn ? (isOver ? colour::outlineHover : colour::thumb) : colour::control);
-            g.fillRoundedRectangle (box.toFloat().withWidth ((float) (LevelScale::fractionOf (send->level) * box.getWidth())), size::radiusItem);
-        }
+        const auto cell = box.reduced (1, 0).toFloat();
+        const auto filled = send != nullptr ? cell.withWidth (std::round ((float) LevelScale::fractionOf (send->level) * cell.getWidth())) : juce::Rectangle<float>();
+        if (send == nullptr && isOver) fillRounded (g, cell, colour::wellHover, size::radiusItem);
+        if (filled.getWidth() >= 1.0f) drawRaised (g, filled, ! isOn ? shade::faceOff : isOver ? shade::fillHover : shade::fill, size::radiusItem);
 
         g.setColour (isOn ? colour::text : isOver ? colour::text2 : colour::textOff);
         const bool isWide = widthMode == StripWidth::wide && target != nullptr;
@@ -166,11 +156,7 @@ void MixerStrip::paintSends (juce::Graphics& g, const StripLayout& l)
         if (widthMode != StripWidth::narrow) drawText (g, send != nullptr && send->level <= -99.5 ? decibelText (-100.0) : value, TextStyle::small, text, juce::Justification::centredRight);
 
         // Before the fader: a bar at the left edge.
-        if (send != nullptr && send->isBeforeFader)
-        {
-            g.setColour (colour::on);
-            g.fillRect (box.withWidth (2));
-        }
+        if (send != nullptr && send->isBeforeFader) drawPill (g, cell.withWidth (2.0f).reduced (0.0f, 2.0f), colour::on);
     }
 }
 }

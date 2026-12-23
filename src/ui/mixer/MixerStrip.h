@@ -86,7 +86,6 @@ private:
     void setHovered (Place);
     juce::Rectangle<int> meterArea() const;
     juce::Rectangle<int> toggleArea (Part) const;
-    juce::Colour ground() const;
     int slotRows() const                    { return (int) devices().size() + 1; }
     void scrollSlots (int by);
     void scrollSends (int by);
@@ -99,7 +98,9 @@ private:
     void showOutputMenu();
     void paintSends (juce::Graphics&, const StripLayout&);
     void selectUpTo();
+    void paintName (juce::Graphics&, const StripLayout&);
     void paintSlots (juce::Graphics&, const StripLayout&);
+    void paintEmpty (juce::Graphics&, juce::Rectangle<int>, bool isOver);
     void paintFaderArea (juce::Graphics&, const StripLayout&);
     void paintText (juce::Graphics&, const StripLayout&);
 };

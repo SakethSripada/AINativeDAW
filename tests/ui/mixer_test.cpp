@@ -151,6 +151,11 @@ TEST_CASE ("the mixer copes with no tracks and with very little room", "[ui][mix
             CHECK (layout.fader.getHeight() > 0);
             CHECK (layout.slots.getHeight() >= layout.visibleSlots * StripLayout::slotStep);
             if (height >= 200) CHECK (layout.output.getBottom() <= height);
+
+            // Names have as much room as a strip can give, and nothing leaves its plate.
+            CHECK (layout.name.getWidth() >= (int) width - 10);
+            for (auto row : { layout.colour, layout.name, layout.slots, layout.sends, layout.pan, layout.toggles, layout.fader, layout.level, layout.peak, layout.output })
+                if (! row.isEmpty()) CHECK ((row.getX() >= layout.plate.getX() && row.getRight() <= layout.plate.getRight()));
         }
 }
 
@@ -210,4 +215,26 @@ TEST_CASE_METHOD (Mix, "the first switch of a strip gets its track ready to reco
     CHECK (session.revision() == revision);             // not part of the song
     click (strip (1), arm);
     CHECK_FALSE (view->state().recording.isArmed (1));
+}
+
+TEST_CASE_METHOD (Mix, "a low strip shows nothing of its hidden sends", "[ui][mixer]")
+{
+    view->setSize (1100, 700);
+    auto& low = strip (1);
+    REQUIRE (low.layout().sends.isEmpty());
+    REQUIRE (view->state().selection.track() != 1);
+
+    const auto image = low.createComponentSnapshot (low.getLocalBounds());
+    for (int y = 8; y < 26; ++y)
+        for (int x = 2; x < 7; ++x)
+            CHECK (image.getPixelAt (x, y) == image.getPixelAt (4, 24));       // left of the name there is only the plate
+}
+
+TEST_CASE_METHOD (Mix, "text fits if it does when condensed", "[ui][mixer]")
+{
+    const juce::String name { "Rhodes Dust" };
+    const int whole = (int) std::ceil (textWidth (name, TextStyle::strong));
+    CHECK (textFits (name, TextStyle::strong, whole));
+    CHECK (textFits (name, TextStyle::strong, whole - 2));
+    CHECK_FALSE (textFits (name, TextStyle::strong, whole / 2));
 }
