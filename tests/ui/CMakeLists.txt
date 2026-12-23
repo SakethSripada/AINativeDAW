@@ -2,6 +2,7 @@ add_executable(daw_ui_tests
     DemoSong.h
     UiFixture.h
     arrangement_test.cpp
+    audio_test.cpp
     editors_test.cpp
     notes_test.cpp
     support_test.cpp

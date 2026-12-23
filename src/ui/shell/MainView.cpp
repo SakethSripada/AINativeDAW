@@ -16,7 +16,9 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     auto steps = std::make_unique<StepsView> (workspace);
     steps->onRenameTrack = [this] (int track) { renameTrack (track); };
     dock.setEditor (Editor::steps, std::move (steps));
-    dock.setEditor (Editor::notes, std::make_unique<NotesView> (workspace));
+    auto notes = std::make_unique<NotesView> (workspace);
+    notes->onContentChanged = [this] (bool isAudio) { dock.setLabel (Editor::notes, isAudio ? "Audio" : "Notes"); };
+    dock.setEditor (Editor::notes, std::move (notes));
     dock.onStateChanged = [this] { dockChanged(); };
 
     workspace.onProblem = [this] (juce::String text) { hints.say (text); };

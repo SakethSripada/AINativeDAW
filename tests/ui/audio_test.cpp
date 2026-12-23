@@ -1,0 +1,172 @@
+#include "UiFixture.h"
+#include "ui/audio/AudioView.h"
+#include "ui/notes/NotesView.h"
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+using namespace daw;
+using namespace daw::ui;
+using Catch::Approx;
+
+namespace
+{
+constexpr Ticks beat = notation::ticksPerBeat, bar = 4 * beat;
+
+juce::File writeFile (const juce::File& folder, const juce::String& name, double seconds)
+{
+    // Silent in the first half, loud in the second.
+    juce::AudioBuffer<float> audio (1, juce::roundToInt (seconds * 44100.0));
+    for (int i = 0; i < audio.getNumSamples(); ++i) audio.setSample (0, i, i < audio.getNumSamples() / 2 ? 0.0f : (i / 20) % 2 == 0 ? 0.8f : -0.6f);
+    const auto file = folder.getChildFile (name);
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::OutputStream> stream = file.createOutputStream();
+    const auto writer = wav.createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (44100).withNumChannels (1).withBitsPerSample (24));
+    REQUIRE (writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples()));
+    return file;
+}
+
+struct Folder
+{
+    juce::File path = juce::File::createTempFile ("audio");
+    Folder()    { path.createDirectory(); }
+    ~Folder()   { path.deleteRecursively(); }
+};
+
+/** Two tracks at 120 bpm. A clip of a two second file is in the second bar of the first. */
+struct Song : Folder, test::UiFixture
+{
+    juce::File file = writeFile (path, "Break.wav", 2.0);
+
+    Song()
+    {
+        REQUIRE (session.run ("song.tempo = 120; a = track.add('Loop'); b = track.add('Other'); audio.add(a, '" + file.getFullPathName().toStdString() + "', at=2)", {}));
+        view->setSize (1600, 1000);
+        view->song().viewState().axis = { 96.0, 0.0 };       // a beat is 40 pixels
+        view->song().viewState().heights = { { 1, 60 }, { 2, 60 } };
+        view->song().viewState().grid = beat;
+        view->song().refresh();
+    }
+
+    ArrangementCanvas& canvas()                 { return view->song().timeline(); }
+    const ClipItem& clip (int n = 1)            { const auto* c = view->state().scene.clip (n); REQUIRE (c != nullptr); return *c; }
+    int x (Ticks t)                             { return juce::roundToInt (view->song().viewState().axis.toX (t)); }
+    juce::Point<int> body (Ticks t, int track = 1)      { return { x (t), canvas().layout.rowOf (track)->y + 35 }; }
+};
+}
+
+TEST_CASE ("a waveform has the levels of the file at every zoom", "[ui][audio]")
+{
+    Folder folder;
+    const auto waveform = Waveform::read (writeFile (folder.path, "a.wav", 4.0));
+    REQUIRE (waveform != nullptr);
+    CHECK (waveform->seconds() == Approx (4.0));
+
+    for (double width : { 0.002, 0.02, 0.2, 1.0 })
+    {
+        const auto quiet = waveform->between (0.5, 0.5 + width), loud = waveform->between (2.5, 2.5 + width);
+        CHECK ((int) quiet.high == 0);
+        CHECK ((int) quiet.low == 0);
+        CHECK ((int) loud.high == 102);
+        CHECK ((int) loud.low == -76);
+    }
+
+    CHECK (Waveform::read (folder.path.getChildFile ("none.wav")) == nullptr);
+    CHECK (Waveform::read (folder.path.getChildFile ("a.wav"), [] { return true; }) == nullptr);
+}
+
+TEST_CASE ("waveforms load in the background and missing files are known", "[ui][audio]")
+{
+    Folder folder;
+    Waveforms waveforms;
+    const auto file = writeFile (folder.path, "a.wav", 1.0), none = folder.path.getChildFile ("none.wav");
+    CHECK (waveforms.get (file).state == Waveforms::State::loading);
+    CHECK (waveforms.get (none).state == Waveforms::State::loading);
+    waveforms.waitUntilLoaded();
+    CHECK (waveforms.get (file).state == Waveforms::State::ready);
+    CHECK (waveforms.get (none).state == Waveforms::State::unreadable);
+}
+
+TEST_CASE_METHOD (Song, "audio clips are dragged like note clips, and to other tracks", "[ui][audio][gesture]")
+{
+    CHECK (clip().start == bar);
+    drag (canvas(), body (bar + beat), body (2 * bar + beat));
+    CHECK (clip().start == 2 * bar);
+
+    const auto revision = session.revision();
+    drag (canvas(), body (2 * bar + beat), body (2 * bar + beat, 2));
+    CHECK (clip().owner == 2);
+    CHECK (clip().start == 2 * bar);
+    CHECK (session.revision() == revision + 1);
+    REQUIRE (session.undo());
+    CHECK (clip().owner == 1);
+
+    drag (canvas(), body (2 * bar + beat), body (3 * bar + beat), juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::shiftModifier);
+    CHECK (view->state().scene.clipList().size() == 2);
+}
+
+TEST_CASE_METHOD (Song, "edges, fades and gain are dragged on the clip", "[ui][audio][gesture]")
+{
+    const int top = canvas().layout.rowOf (1)->y;
+    drag (canvas(), body (bar).translated (2, 0), body (bar).translated (42, 0));
+    CHECK (clip().start == bar + beat);
+    CHECK (clip().audio->offset == Approx (0.5));
+    drag (canvas(), body (2 * bar).translated (-2, 0), body (2 * bar).translated (400, 0));
+    CHECK (clip().end() == 2 * bar);                    // there is no more in the file
+
+    // The fade handle starts in the corner and then follows the end of the fade.
+    const juce::Point<int> corner { x (bar + beat) + 11, top + 6 };
+    drag (canvas(), corner, corner.translated (40, 0));
+    CHECK (clip().audio->fadeIn == Approx ((double) beat).margin (10));
+    const juce::Point<int> moved { x (bar + 2 * beat), top + 6 };
+    drag (canvas(), moved, moved.translated (-200, 0));
+    CHECK (clip().audio->fadeIn == 0);
+
+    const juce::Point<int> edge { x (bar + 2 * beat) + 20, top + 2 };
+    drag (canvas(), edge, edge.translated (0, 30));
+    CHECK (clip().audio->gain == Approx (juce::Decibels::decibelsToGain (-6.0f)).margin (0.01));
+}
+
+TEST_CASE_METHOD (Song, "copied audio clips keep their settings when pasted", "[ui][audio]")
+{
+    REQUIRE (session.run ("clip.trim(c1, start=2.2); c1.gain = -3dB; c1.pitch = 5; c1.reverse = on; c1.name = \"It's mine\"", {}));
+    const auto before = clip();
+    view->state().selection.selectClip (1, 1, 0);
+    CHECK_FALSE (view->song().canPerform (Action::makeUnique));
+    view->song().performAction (Action::copy);
+    transport.setPosition (5 * bar);
+    view->song().performAction (Action::paste);
+    REQUIRE (view->state().scene.clipList().size() == 2);
+    const auto& copy = clip (view->state().selection.clips().at (0));
+    CHECK (copy.start == 5 * bar);
+    CHECK (copy.length == before.length);
+    CHECK (copy.audio->offset == Approx (before.audio->offset));
+    CHECK (copy.audio->gain == Approx (before.audio->gain));
+    CHECK (copy.audio->reversed);
+    CHECK (copy.audio->name == "It's mine");
+}
+
+TEST_CASE_METHOD (Song, "a selected audio clip opens in place of the notes", "[ui][audio]")
+{
+    view->editors().show (Editor::notes);
+    auto& notes = dynamic_cast<NotesView&> (*view->editors().currentPane());
+    CHECK_FALSE (notes.audioView().isVisible());
+    canvas().mouseDoubleClick (event (canvas(), body (bar + beat), body (bar + beat), juce::ModifierKeys::leftButtonModifier, 2));
+    click (canvas(), body (bar + beat));
+    REQUIRE (notes.audioView().isVisible());
+
+    auto& audio = notes.audioView();
+    CHECK (audio.knob ("speed").isVisible());
+    audio.toggle ("follow").onClick();
+    CHECK (clip().audio->secondsPerBeat == Approx (0.5));
+    CHECK (audio.toggle ("follow").getToggleState());
+    CHECK_FALSE (audio.knob ("speed").isVisible());
+
+    const auto revision = session.revision();
+    auto& pitch = audio.knob ("pitch");
+    drag (pitch, { 10, 10 }, { 10, -40 });
+    CHECK (session.revision() == revision + 1);
+    CHECK (pitch.getValue() > 0.5);
+
+    click (canvas(), body (5 * bar));
+    CHECK_FALSE (audio.isVisible());
+}

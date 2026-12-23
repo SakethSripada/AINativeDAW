@@ -1,6 +1,8 @@
 #include "ClipActions.h"
 #include "commands/ClipCommands.h"
 #include "commands/PatternCommands.h"
+#include "commands/Properties.h"
+#include "base/Text.h"
 #include "ui/support/Snap.h"
 
 namespace daw::ui
@@ -48,11 +50,16 @@ bool ClipActions::canPerform (Action a) const
         case Action::remove:
         case Action::selectNone:
         case Action::muteSelection:
-        case Action::makeUnique:
         case Action::nudgeLeft:
         case Action::nudgeRight:
         case Action::shorter:
         case Action::longer:        return ! workspace.selection.clips().empty();
+
+        case Action::makeUnique:
+        {
+            const auto clips = selected();
+            return ! clips.empty() && std::none_of (clips.begin(), clips.end(), [] (auto* c) { return c->audio.has_value(); });
+        }
 
         default:                    return false;
     }
@@ -94,7 +101,54 @@ void ClipActions::copy()
 {
     clipboard.clear();
     clipboardStart = extent()->start;
-    for (auto* c : selected()) clipboard.push_back ({ c->pattern, c->start - clipboardStart, c->length, c->offset, c->mute });
+
+    for (auto* c : selected())
+    {
+        Copied copied { c->pattern, c->owner, c->start - clipboardStart, c->length, c->offset, c->mute, {}, {} };
+
+        if (c->audio)
+        {
+            // In this order, because the later ones depend on the earlier: the length that is
+            // possible depends on the speed and on where in the file the clip starts.
+            for (const char* name : { "follow", "tempo", "loop", "keepPitch", "speed", "pitch", "reverse", "offset", "gain", "name", "len", "fadeIn", "fadeOut" })
+            {
+                if (juce::String (name) == "speed" && copied.settings.contains ("follow = on")) continue;
+                const Ref ref { Kind::clip, c->number };
+                const auto property = commands::findProperty (workspace.session.project(), ref, name);
+                if (! property) continue;
+                const auto value = property->get (workspace.session.project(), ref);
+                copied.settings << name << " = " << toJuce (juce::String (name) == "name" ? quoteText (value) : value) << "\n";
+            }
+
+            copied.file = c->audio->file.getFullPathName();
+        }
+
+        clipboard.push_back (std::move (copied));
+    }
+}
+
+/** Nothing if what the clip needs has been deleted since. */
+juce::String ClipActions::scriptFor (const Copied& c, const juce::String& name, Ticks at) const
+{
+    const auto position = toJuce (notation::printPosition (workspace.session.project().toPosition (at + c.start)));
+    juce::String script;
+
+    if (c.file.isNotEmpty())
+    {
+        if (workspace.scene.track (c.track) == nullptr) return {};
+        script << name << " = audio.add(t" << c.track << ", " << toJuce (quoteText (c.file.toStdString())) << ", at=" << position << ")\n";
+        for (auto& line : juce::StringArray::fromLines (c.settings)) if (line.isNotEmpty()) script << name << "." << line << "\n";
+    }
+    else
+    {
+        if (workspace.scene.pattern (c.pattern) == nullptr) return {};
+        script << name << " = clip.place(pat" << c.pattern << ", at=" << position << ", len=" << toJuce (notation::printTicks (c.length));
+        if (c.offset > 0) script << ", offset=" << toJuce (notation::printTicks (c.offset));
+        script << ")\n";
+    }
+
+    if (c.mute) script << name << ".mute = on\n";
+    return script;
 }
 
 void ClipActions::paste()
@@ -102,19 +156,9 @@ void ClipActions::paste()
     const auto at = snap::nearest (workspace.transport.position(), state.grid);
     juce::String script;
     int n = 0;
+    for (auto& c : clipboard) script << scriptFor (c, "p" + juce::String (++n) + "x", at);
 
-    for (auto& c : clipboard)
-    {
-        if (workspace.scene.pattern (c.pattern) == nullptr) continue;       // deleted since
-        const auto name = "p" + juce::String (++n) + "x";
-        script << name << " = clip.place(pat" << c.pattern << ", at=" << toJuce (notation::printPosition (workspace.session.project().toPosition (at + c.start)))
-               << ", len=" << toJuce (notation::printTicks (c.length));
-        if (c.offset > 0) script << ", offset=" << toJuce (notation::printTicks (c.offset));
-        script << ")\n";
-        if (c.mute) script << name << ".mute = on\n";
-    }
-
-    if (script.isEmpty()) return workspace.report ({ "the patterns of the copied clips have been deleted" });
+    if (script.isEmpty()) return workspace.report ({ "the tracks or patterns of the copied clips have been deleted" });
 
     if (const auto done = workspace.run ("Paste clips", script))
     {

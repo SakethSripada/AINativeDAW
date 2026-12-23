@@ -275,10 +275,21 @@ void ArrangementView::showClipMenu (int clip, Ticks at)
     add ("Slice here", {}, Icon::scissors, [this, cut] { actions.splitAt (cut); }, cut > item->start && cut < item->end());
     add ("Duplicate", shortcutText (Action::duplicate), Icon::copy, run (Action::duplicate));
     const bool isShared = pattern != nullptr && pattern->uses > 1;
-    add ("Make unique", isShared ? shortcutText (Action::makeUnique) : juce::String ("Used once"), Icon::link, run (Action::makeUnique), isShared);
+    if (! item->audio) add ("Make unique", isShared ? shortcutText (Action::makeUnique) : juce::String ("Used once"), Icon::link, run (Action::makeUnique), isShared);
     menu.addSeparator();
     add (item->mute ? "Unmute" : "Mute", shortcutText (Action::muteSelection), Icon::mute, run (Action::muteSelection));
-    add ("Rename pattern", {}, Icon::pencil, [this, number] { askForPatternName (number); });
+
+    if (item->audio)
+    {
+        const auto toggle = [this, clip] (const char* property, bool isOn) { return [=, this] { workspace.setProperty ({ Kind::clip, clip }, property, isOn ? "off" : "on"); }; };
+        add (item->audio->reversed ? "Play forwards" : "Play backwards", {}, Icon::none, toggle ("reverse", item->audio->reversed));
+        add (item->audio->loops ? "Don't loop" : "Loop", {}, Icon::loop, toggle ("loop", item->audio->loops));
+        add ("Rename clip", {}, Icon::pencil, [this, clip, name = item->audio->name]
+        {
+            askForText (*this, "Rename clip", name, [this, clip] (juce::String text) { workspace.setProperty ({ Kind::clip, clip }, "name", text); });
+        });
+    }
+    else add ("Rename pattern", {}, Icon::pencil, [this, number] { askForPatternName (number); });
     menu.addSeparator();
     add ("Delete", shortcutText (Action::remove), Icon::bin, run (Action::remove));
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (220).withStandardItemHeight (24));

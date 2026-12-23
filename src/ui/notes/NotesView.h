@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/audio/AudioView.h"
 #include "ui/controls/EmptyState.h"
 #include "ui/controls/PatternBar.h"
 #include "ui/controls/TimeRuler.h"
@@ -11,7 +12,7 @@
 
 namespace daw::ui
 {
-/** The piano roll. */
+/** The piano roll, or the settings of the selected audio clip. */
 class NotesView final : public Pane, private Workspace::Listener, private Selection::Listener, private juce::ScrollBar::Listener, private FrameClock::Client
 {
 public:
@@ -25,6 +26,9 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
 
+    std::function<void (bool isAudio)> onContentChanged;
+
+    AudioView& audioView()          { return audio; }
     NotesState& viewState()         { return state; }
     NotesCanvas& grid()             { return canvas; }
 
@@ -45,6 +49,7 @@ private:
     VelocityLane velocity;
     juce::ScrollBar vertical { true }, horizontal { false };
     EmptyState empty;
+    AudioView audio;
     juce::Rectangle<int> magnetArea;
     int shownPattern = -1, shownChannel = -1, dividers[2] {};
     bool needsFit = true;
@@ -53,6 +58,7 @@ private:
 
     const PatternItem* pattern() const      { return workspace.scene.pattern (workspace.selection.pattern()); }
     void update();
+    void updateAudio();
     void rebuildRows();
     void showWholePattern();
     void viewMoved();

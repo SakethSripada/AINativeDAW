@@ -55,6 +55,15 @@ public:
         first = grabbedStart = scene().clip (clip)->start;
         for (int n : clips) if (const auto* item = scene().clip (n)) first = std::min (first, item->start);
         for (auto& item : scene().clipList()) before.insert (item.number);
+
+        // Audio can go to another track, unless that would put clips of several tracks on one.
+        // Notes stay, because their pattern belongs to the track.
+        homeTrack = lastTrack = scene().clip (clip)->owner;
+        canChangeTrack = ! isCopy && std::all_of (clips.begin(), clips.end(), [&] (int n)
+        {
+            const auto* item = scene().clip (n);
+            return item == nullptr || (item->audio && item->owner == homeTrack);
+        });
     }
 
     void move (const juce::MouseEvent& e) override
@@ -64,13 +73,15 @@ public:
         // The clip under the pointer lands on the grid and the others keep their distance to it.
         const auto target = canvas.snapped (grabbedStart + timeAt (e) - grabbedAt, e.mods);
         const auto distance = std::max (target - grabbedStart, -first);
-        if (change && distance == lastDistance) return;
+        const int track = trackUnder (e);
+        if (change && distance == lastDistance && track == lastTrack) return;
         begin (isCopy ? "Copy clips" : "Move clips");
         lastDistance = distance;
+        lastTrack = track;
 
         const auto to = positionOf (first + distance);
         if (isCopy) check (change->update<commands::ClipCopy> ({ refsOf (clips), to }));
-        else        check (change->update<commands::ClipMove> ({ refsOf (clips), to }));
+        else        check (change->update<commands::ClipMove> ({ refsOf (clips), to, track != homeTrack ? std::optional (TrackRef { track }) : std::nullopt }));
         text = "Bar " + barText (scene(), grabbedStart + distance) + ", " + distanceText (scene(), distance);
     }
 
@@ -87,8 +98,15 @@ public:
 private:
     std::vector<int> clips;
     std::set<int> before;
-    bool isCopy;
+    bool isCopy, canChangeTrack = false;
+    int homeTrack = 0, lastTrack = 0;
     Ticks grabbedAt, grabbedStart = 0, first = 0, lastDistance = 0;
+
+    int trackUnder (const juce::MouseEvent& e) const
+    {
+        const auto* row = canChangeTrack ? canvas.layout.rowAt (canvas.toContent (e.getPosition()).y) : nullptr;
+        return row != nullptr && ! row->isGroup ? row->track : lastTrack;
+    }
 };
 
 //==============================================================================
@@ -103,7 +121,7 @@ public:
         if (! change && ! isRealDrag (e)) return;
         const auto least = std::max<Ticks> (canvas.grid (e.mods), notation::ticksPerBeat / 8);
         const auto moved = canvas.snapped ((isEnd ? original.end() : original.start) + timeAt (e) - pressedAt, e.mods);
-        const auto edge = isEnd ? std::max (moved, original.start + std::min (least, original.length)) : std::min (moved, original.end() - std::min (least, original.length));
+        auto edge = isEnd ? std::max (moved, original.start + std::min (least, original.length)) : std::min (moved, original.end() - std::min (least, original.length));
         if (change && edge == lastEdge) return;
         begin (isEnd ? "Set clip end" : "Set clip start");
         lastEdge = edge;
@@ -111,6 +129,8 @@ public:
         commands::ClipTrim::Args args { ClipRef { number }, {}, {} };
         (isEnd ? args.end : args.start) = positionOf (edge);
         check (change->update<commands::ClipTrim> (args));
+        // Audio may stop short of the pointer, at the end of its file.
+        if (const auto* now = scene().clip (number)) edge = isEnd ? now->end() : now->start;
         text = (isEnd ? "Ends at bar " : "Starts at bar ") + barText (scene(), edge) + ", "
                  + lengthText (scene(), isEnd ? edge - original.start : original.end() - edge);
     }
@@ -122,6 +142,54 @@ private:
     bool isEnd;
     ClipItem original;
     Ticks pressedAt = -1, lastEdge = -1;
+};
+
+//==============================================================================
+class FadeDrag final : public ArrangementDrag
+{
+public:
+    FadeDrag (ArrangementCanvas& c, int n, bool out) : ArrangementDrag (c), number (n), isOut (out), original (*scene().clip (n)) {}
+
+    void move (const juce::MouseEvent& e) override
+    {
+        if (! change && ! isRealDrag (e)) return;
+        const auto moved = timeAt (e) - canvas.state.axis.toTicks (e.mouseDownPosition.x);
+        const auto& audio = *original.audio;
+        const auto fade = juce::jlimit<Ticks> (0, original.length - (isOut ? audio.fadeIn : audio.fadeOut), isOut ? audio.fadeOut - moved : audio.fadeIn + moved);
+        const int ms = juce::roundToInt ((double) fade / (double) notation::ticksPerBeat * 60000.0 / scene().tempo());
+        begin (isOut ? "Fade out" : "Fade in");
+        check (change->update ({ { { Kind::clip, number }, isOut ? "fadeOut" : "fadeIn", std::to_string (ms) + "ms" } }));
+        text = (isOut ? "Fade out " : "Fade in ") + juce::String (ms) + " ms";
+    }
+
+    juce::MouseCursor cursor() const override   { return juce::MouseCursor::LeftRightResizeCursor; }
+
+private:
+    int number;
+    bool isOut;
+    ClipItem original;
+};
+
+class GainDrag final : public ArrangementDrag
+{
+public:
+    GainDrag (ArrangementCanvas& c, int n) : ArrangementDrag (c), number (n), original (juce::Decibels::gainToDecibels (scene().clip (n)->audio->gain)) {}
+
+    void move (const juce::MouseEvent& e) override
+    {
+        if (! change && ! isRealDrag (e)) return;
+        const double perPixel = e.mods.isShiftDown() ? 0.05 : 0.2;
+        const double level = juce::jlimit (-60.0, 24.0, std::round ((original + (e.mouseDownPosition.y - e.position.y) * perPixel) * 10.0) / 10.0);
+        begin ("Set clip gain");
+        check (change->update ({ { { Kind::clip, number }, "gain", juce::String (level, 1).toStdString() + "dB" } }));
+        text = "Gain " + juce::String (level, 1) + " dB";
+    }
+
+    juce::MouseCursor cursor() const override   { return juce::MouseCursor::UpDownResizeCursor; }
+
+private:
+    int number;
+    double original;
 };
 
 //==============================================================================
@@ -295,6 +363,8 @@ private:
 //==============================================================================
 std::unique_ptr<CanvasDrag> makeMoveDrag (ArrangementCanvas& c, int clip, const juce::MouseEvent& e)    { return std::make_unique<MoveDrag> (c, clip, e); }
 std::unique_ptr<CanvasDrag> makeTrimDrag (ArrangementCanvas& c, int clip, bool isEnd)                   { return std::make_unique<TrimDrag> (c, clip, isEnd); }
+std::unique_ptr<CanvasDrag> makeFadeDrag (ArrangementCanvas& c, int clip, bool isOut)                   { return std::make_unique<FadeDrag> (c, clip, isOut); }
+std::unique_ptr<CanvasDrag> makeGainDrag (ArrangementCanvas& c, int clip)                               { return std::make_unique<GainDrag> (c, clip); }
 std::unique_ptr<CanvasDrag> makeDrawDrag (ArrangementCanvas& c, int track, Ticks at, bool reuse)        { return std::make_unique<DrawDrag> (c, track, at, reuse); }
 std::unique_ptr<CanvasDrag> makeSliceDrag (ArrangementCanvas& c, int clip)                              { return std::make_unique<SliceDrag> (c, clip); }
 std::unique_ptr<CanvasDrag> makeMuteDrag (ArrangementCanvas& c, int clip)                               { return std::make_unique<MuteDrag> (c, clip); }
