@@ -111,7 +111,7 @@ bool MainView::performTransport (Action a)
         case Action::typingKeyboard:
             typing.setOn (! typing.isOn());
             transportBar.setTyping (typing.isOn());
-            if (typing.isOn()) hints.say ("Z to M and Q to P play notes. - and = change the octave.", false);
+            if (typing.isOn()) hints.say ("Z to M and Q to P play notes. - and = change the octave. Shift Space records.", false);
             break;
 
         case Action::playFromSelection:

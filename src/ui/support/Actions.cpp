@@ -56,7 +56,7 @@ const std::vector<ActionInfo>& allActions()
         { Action::play,              "Play or stop",         "Play",    { key (K::spaceKey) } },
         { Action::playFromSelection, "Play from selection",  "Play",    { key (K::spaceKey, ctrl) } },
         { Action::returnToStart,     "Return to start",      "Play",    { key (K::returnKey) } },
-        { Action::record,            "Record",               "Play",    { key ('r') } },
+        { Action::record,            "Record",               "Play",    { key ('r'), key (K::spaceKey, shift) } },
         { Action::loop,              "Loop selection",       "Play",    { key ('l') }, true },
         { Action::patternMode,       "Pattern or song",      "Play",    { key ('.') } },
         { Action::metronome,         "Metronome",            "Play",    { key ('c') } },

@@ -109,6 +109,7 @@ TEST_CASE_METHOD (Studio, "letters are shortcuts again when the typing keyboard 
     CHECK (keys.keyPressed (juce::KeyPress ('m'), nullptr));
     CHECK_FALSE (keys.keyPressed (juce::KeyPress ('m', juce::ModifierKeys::shiftModifier, 0), nullptr));
     CHECK_FALSE (keys.keyPressed (juce::KeyPress (juce::KeyPress::spaceKey), nullptr));
+    CHECK_FALSE (keys.keyPressed (juce::KeyPress (juce::KeyPress::spaceKey, juce::ModifierKeys::shiftModifier, 0), nullptr));     // records
     CHECK (keys.keyPressed (juce::KeyPress ('-'), nullptr));
     CHECK (keys.lowestPitch() == 48);
     view->perform (Action::typingKeyboard);
