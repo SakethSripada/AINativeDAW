@@ -1,0 +1,93 @@
+#pragma once
+
+#include "commands/Transaction.h"
+#include "notation/Notes.h"
+#include "ui/support/TimeAxis.h"
+#include <unordered_map>
+
+namespace daw::ui
+{
+struct TrackItem
+{
+    int number = 0, parent = 0, depth = 0, children = 0;    // parent 0 is the top level
+    bool isGroup = false, mute = false, solo = false;
+    bool isSilenced = false;                                // because another track is soloed
+    juce::String name;
+    juce::Colour colour;
+    double volume = 0.0, pan = 0.0;
+    int root = 60;
+};
+
+struct PatternItem
+{
+    int number = 0, owner = 0, uses = 0;
+    Ticks length = 0;
+    juce::String name;
+    std::vector<int> channels;                              // the tracks it plays, in lane order
+    notation::ChannelNotes notes;
+    int edition = 0;                                        // goes up whenever notes or lanes change
+};
+
+struct ClipItem
+{
+    int number = 0, pattern = 0, owner = 0;                 // owner is the track or group of the pattern
+    Ticks start = 0, length = 0, offset = 0;
+    bool mute = false;
+
+    Ticks end() const       { return start + length; }
+};
+
+/** The project as flat arrays that views draw from, kept up to date from the changes that
+    commands report. Reading the engine's own objects while painting would be far too slow. */
+class Scene
+{
+public:
+    enum Part { tracks = 1, mixer = 2, clips = 4, patterns = 8, song = 16, everything = 31 };
+
+    explicit Scene (const Project&);
+
+    void reload();
+
+    /** Reads again what these changes touched and returns the parts that differ. */
+    int update (const std::vector<commands::Change>&);
+
+    const std::vector<TrackItem>& trackList() const         { return trackItems; }
+    const std::vector<ClipItem>& clipList() const           { return clipItems; }       // by start
+    const std::vector<PatternItem>& patternList() const     { return patternItems; }
+
+    const TrackItem* track (int number) const;
+    const PatternItem* pattern (int number) const;
+    const ClipItem* clip (int number) const;
+
+    /** The clip of a pattern that plays at this time, or nullptr. */
+    const ClipItem* clipAt (int pattern, Ticks) const;
+
+    /** Where the last clip ends. */
+    Ticks length() const;
+
+    Ticks bar() const                                       { return ticksPerBar; }
+    double masterVolume() const                             { return masterLevel; }
+    double tempo() const                                    { return songTempo; }
+    const juce::String& meter() const                       { return songMeter; }
+    const juce::String& key() const                         { return songKey; }
+
+private:
+    const Project& project;
+    std::vector<TrackItem> trackItems;
+    std::vector<ClipItem> clipItems;
+    std::vector<PatternItem> patternItems;
+    std::unordered_map<int, std::size_t> trackPlaces, patternPlaces, clipPlaces;
+    Ticks ticksPerBar = 4 * notation::ticksPerBeat;
+    double songTempo = 120.0, masterLevel = 0.0;
+    juce::String songMeter, songKey;
+    int editions = 0;
+
+    void readTracks();
+    void readPatterns();
+    void readPattern (PatternItem&, const juce::ValueTree&);
+    void readClips();
+    void readClips (const std::vector<int>& numbers);
+    void readSong();
+    void indexClips();
+};
+}

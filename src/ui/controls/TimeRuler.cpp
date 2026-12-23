@@ -1,0 +1,124 @@
+#include "TimeRuler.h"
+#include "ui/support/Snap.h"
+#include "ui/support/TimeText.h"
+#include "ui/theme/Text.h"
+
+namespace daw::ui
+{
+TimeRuler::TimeRuler (const Scene& s, const TimeAxis& a) : scene (s), axis (a)
+{
+    setOpaque (true);
+    setTitle ("Ruler");
+}
+
+void TimeRuler::setLoop (TimeRange r, bool on)
+{
+    if (r == loop && on == isLoopOn) return;
+    loop = r;
+    isLoopOn = on;
+    repaint();
+}
+
+void TimeRuler::setPlayhead (int x)
+{
+    if (x == playheadX) return;
+    repaint (playheadX - 7, 0, 15, getHeight());
+    playheadX = x;
+    repaint (playheadX - 7, 0, 15, getHeight());
+}
+
+void TimeRuler::paint (juce::Graphics& g)
+{
+    const auto visible = g.getClipBounds();
+    const auto height = (float) getHeight();
+    g.fillAll (colour::recess);
+
+    const auto bar = scene.bar();
+    const auto step = visibleGrid (bar, axis, bar, 12.0);
+    Ticks labelStep = step;
+    while (axis.pixels (labelStep) < 44.0) labelStep *= 2;
+
+    if (step == bar && axis.pixels (notation::ticksPerBeat) >= 14.0)
+    {
+        g.setColour (colour::outline);
+        for (Ticks t = snap::down (axis.toTicks (visible.getX()), notation::ticksPerBeat); axis.toX (t) < visible.getRight(); t += notation::ticksPerBeat)
+            g.fillRect ((float) juce::roundToInt (axis.toX (t)), height - 6.0f, 1.0f, 6.0f);
+    }
+
+    for (Ticks t = snap::down (axis.toTicks (visible.getX() - 40), labelStep); axis.toX (t) < visible.getRight(); t += step)
+    {
+        const int x = juce::roundToInt (axis.toX (t));
+        const bool isLabelled = t % labelStep == 0;
+        g.setColour (isLabelled ? colour::outlineHover : colour::thumb);
+        g.fillRect ((float) x, isLabelled ? 6.0f : height - 8.0f, 1.0f, height);
+        if (! isLabelled) continue;
+        g.setColour (colour::text2);
+        drawText (g, juce::String (t / bar + 1), TextStyle::small, { x + 4, getHeight() - 16, 40, 12 });
+    }
+
+    if (loop.end > loop.start)
+    {
+        g.setColour (isLoopOn ? colour::on : colour::thumb);
+        g.fillRect ((float) axis.toX (loop.start), 0.0f, (float) axis.pixels (loop.end - loop.start), 4.0f);
+    }
+
+    if (end > 0 && axis.toX (end) < visible.getRight())
+    {
+        g.setColour (colour::edge.withAlpha (0.45f));
+        g.fillRect (visible.withLeft (juce::jmax (visible.getX(), juce::roundToInt (axis.toX (end)))));
+    }
+
+    if (playheadX > -7)
+    {
+        juce::Path head;
+        const auto x = (float) playheadX + 0.75f;
+        head.startNewSubPath (x - 5.0f, height - 12.0f);
+        head.lineTo (x + 5.0f, height - 12.0f);
+        head.lineTo (x + 5.0f, height - 7.0f);
+        head.lineTo (x, height - 1.0f);
+        head.lineTo (x - 5.0f, height - 7.0f);
+        head.closeSubPath();
+        g.setColour (colour::select);
+        g.fillPath (head);
+    }
+
+    g.setColour (colour::edge);
+    g.fillRect (visible.withTop (getHeight() - 1));
+}
+
+void TimeRuler::mouseDown (const juce::MouseEvent& e)
+{
+    pressedAt = juce::jmax<Ticks> (0, axis.toTicks (e.position.x));
+    isDragging = false;
+}
+
+void TimeRuler::mouseDrag (const juce::MouseEvent& e)
+{
+    if (! showsLoop || (! isDragging && ! isRealDrag (e))) return;
+    isDragging = true;
+    const auto step = e.mods.isAltDown() ? 0 : grid;
+    const auto now = juce::jmax<Ticks> (0, axis.toTicks (e.position.x));
+    const TimeRange range { snap::down (std::min (pressedAt, now), step), snap::up (std::max (pressedAt, now), step) };
+    if (range.end > range.start && onLoopChanged) onLoopChanged (range);
+}
+
+void TimeRuler::mouseUp (const juce::MouseEvent& e)
+{
+    if (! isDragging && e.mouseWasClicked() && e.getNumberOfClicks() == 1 && onLocate) onLocate (e.mods.isAltDown() ? pressedAt : snap::nearest (pressedAt, juce::jmin (grid, notation::ticksPerBeat)));
+    isDragging = false;
+}
+
+void TimeRuler::mouseDoubleClick (const juce::MouseEvent&)      { if (onLoopToggled) onLoopToggled(); }
+
+void TimeRuler::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
+{
+    if (onWheel) onWheel (e, wheel);
+}
+
+Hint TimeRuler::hintAt (juce::Point<int> p, juce::ModifierKeys)
+{
+    if (isDragging) return { "Loop, bar " + barText (scene, loop.start) + ", " + lengthText (scene, loop.end - loop.start), { { "Alt", "Ignore grid" } } };
+    if (! showsLoop) return { "Bar " + barText (scene, axis.toTicks (p.x)), { { "Click", "Play from here" }, { "Ctrl wheel", "Zoom" } } };
+    return { "Bar " + barText (scene, axis.toTicks (p.x)), { { "Click", "Play from here" }, { "Drag", "Set loop" }, { "Double click", "Loop on or off" }, { "Ctrl wheel", "Zoom" } } };
+}
+}

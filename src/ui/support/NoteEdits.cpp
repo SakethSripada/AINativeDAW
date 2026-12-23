@@ -1,0 +1,181 @@
+#include "NoteEdits.h"
+#include "ui/support/Snap.h"
+#include <set>
+
+namespace daw::ui
+{
+namespace edits
+{
+NoteList tidy (NoteList notes)
+{
+    std::set<std::pair<Ticks, int>> places;
+    NoteList kept;
+
+    for (auto n = notes.rbegin(); n != notes.rend(); ++n)
+        if (places.insert ({ n->start, n->pitch }).second) kept.push_back (*n);
+
+    std::sort (kept.begin(), kept.end());
+    return kept;
+}
+
+Parts take (const NoteList& notes, std::span<const NoteKey> keys)
+{
+    Parts parts;
+
+    for (auto& n : notes)
+    {
+        const bool isChosen = std::any_of (keys.begin(), keys.end(), [&] (auto& k) { return k.start == n.start && k.pitch == n.pitch; });
+        (isChosen ? parts.chosen : parts.others).push_back (n);
+    }
+
+    return parts;
+}
+
+NoteList join (Parts parts)
+{
+    parts.others.insert (parts.others.end(), parts.chosen.begin(), parts.chosen.end());
+    return tidy (std::move (parts.others));
+}
+
+void move (NoteList& chosen, Ticks by, int semitones, Ticks patternLength)
+{
+    for (auto& n : chosen)
+    {
+        by = std::clamp (by, -n.start, std::max<Ticks> (-n.start, patternLength - 1 - n.start));
+        semitones = std::clamp (semitones, -n.pitch, 127 - n.pitch);
+    }
+
+    for (auto& n : chosen)
+    {
+        n.start += by;
+        n.pitch += semitones;
+    }
+}
+
+void resize (NoteList& chosen, Ticks by, bool isEnd, Ticks shortest, Ticks patternLength)
+{
+    for (auto& n : chosen)
+    {
+        const auto least = std::min (shortest, n.length);
+
+        if (isEnd)
+        {
+            n.length = std::clamp (n.length + by, least, std::max (least, patternLength - n.start));
+        }
+        else
+        {
+            const auto moved = std::clamp (by, -n.start, n.length - least);
+            n.start += moved;
+            n.length -= moved;
+        }
+    }
+}
+
+void quantise (NoteList& chosen, Ticks grid, Ticks patternLength)
+{
+    for (auto& n : chosen)
+    {
+        n.start = snap::nearest (n.start, grid);
+        if (n.start >= patternLength) n.start = snap::down (patternLength - 1, grid);
+    }
+}
+
+std::vector<NoteKey> keysOf (const NoteList& notes, int channel)
+{
+    std::vector<NoteKey> keys;
+    for (auto& n : notes) keys.push_back ({ channel, n.start, n.pitch });
+    return keys;
+}
+}
+
+//==============================================================================
+namespace steps
+{
+int indexOf (Ticks start, Ticks step)
+{
+    // The last hit of a roll of eight must stay in its step, so the allowance is small.
+    return (int) ((start + step / 16) / step);
+}
+
+std::vector<StepCell> cells (const NoteList& notes, Ticks step, Ticks patternLength)
+{
+    std::vector<StepCell> row ((std::size_t) ((patternLength + step - 1) / step));
+
+    for (auto& n : notes)
+    {
+        const auto index = (std::size_t) indexOf (n.start, step);
+        if (index >= row.size()) continue;
+        auto& cell = row[index];
+        cell.mute = n.mute && (cell.count == 0 || cell.mute);
+        ++cell.count;
+        cell.velocity = std::max (cell.velocity, n.velocity);
+    }
+
+    return row;
+}
+
+bool isMelodic (const NoteList& notes)
+{
+    return std::any_of (notes.begin(), notes.end(), [&] (auto& n) { return n.pitch != notes.front().pitch; });
+}
+
+NoteList without (NoteList notes, int index, Ticks step)
+{
+    std::erase_if (notes, [=] (auto& n) { return indexOf (n.start, step) == index; });
+    return notes;
+}
+
+NoteList with (NoteList notes, int index, Ticks step, int pitch, int velocity)
+{
+    Note n;
+    n.start = index * step;
+    n.length = step;
+    n.pitch = pitch;
+    n.velocity = velocity;
+    notes.push_back (n);
+    return edits::tidy (std::move (notes));
+}
+
+NoteList withVelocity (NoteList notes, int index, Ticks step, int velocity)
+{
+    for (auto& n : notes) if (indexOf (n.start, step) == index) n.velocity = std::clamp (velocity, 1, 127);
+    return notes;
+}
+
+int nextRepeat (int count)
+{
+    for (int option : { 2, 3, 4, 6, 8 }) if (option > count) return option;
+    return 1;
+}
+
+NoteList withRepeats (NoteList notes, int index, Ticks step, int count)
+{
+    const auto first = std::find_if (notes.begin(), notes.end(), [=] (auto& n) { return indexOf (n.start, step) == index; });
+    if (first == notes.end()) return notes;
+    auto hit = *first;
+    notes = without (std::move (notes), index, step);
+
+    for (int i = 0; i < count; ++i)
+    {
+        hit.start = index * step + i * step / count;
+        hit.length = step / count;
+        notes.push_back (hit);
+    }
+
+    return edits::tidy (std::move (notes));
+}
+
+NoteList filled (int every, Ticks step, Ticks patternLength, int pitch, int velocity)
+{
+    NoteList notes;
+    for (int i = 0; i * step < patternLength; i += every) notes = with (std::move (notes), i, step, pitch, velocity);
+    return notes;
+}
+
+NoteList rotated (NoteList notes, Ticks by, Ticks patternLength)
+{
+    for (auto& n : notes) n.start = ((n.start + by) % patternLength + patternLength) % patternLength;
+    return edits::tidy (std::move (notes));
+}
+}
+}

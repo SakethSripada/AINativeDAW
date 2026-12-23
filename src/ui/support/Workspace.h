@@ -1,0 +1,123 @@
+#pragma once
+
+#include "commands/Session.h"
+#include "engine/Transport.h"
+#include "ui/support/Levels.h"
+#include "ui/support/Scene.h"
+#include "ui/support/Selection.h"
+
+namespace daw::ui
+{
+enum class Tool { pointer, draw, slice, mute };
+enum class Editor { steps, notes, mixer, devices };
+
+/** What the views of one open project share. */
+class Workspace final : private commands::Session::Listener, private Selection::Listener
+{
+public:
+    Workspace (commands::Session&, Transport&, FrameClock&);
+    ~Workspace() override;
+
+    commands::Session& session;
+    Transport& transport;
+    FrameClock& clock;
+    Levels levels;
+    Scene scene;
+    Selection selection;
+
+    //==============================================================================
+    struct Listener
+    {
+        virtual ~Listener() = default;
+        virtual void sceneChanged (int /*parts*/) {}        // a set of Scene::Part
+        virtual void toolChanged() {}
+    };
+
+    void addListener (Listener* l)          { listeners.add (l); }
+    void removeListener (Listener* l)       { listeners.remove (l); }
+
+    Tool tool() const                       { return currentTool; }
+    void setTool (Tool);
+
+    std::function<void (Editor)> onOpenEditor;
+    std::function<void (juce::String)> onProblem;           // a sentence for the hint bar
+
+    //==============================================================================
+    /** Runs a command for the user, and says why if it can't be done. */
+    template <class Command>
+    Result<typename Command::Out> perform (const typename Command::Args& args)
+    {
+        auto result = session.perform<Command> (args);
+        if (! result) report (result.error());
+        return result;
+    }
+
+    void setProperty (Ref, std::string_view name, const juce::String& value);
+
+    /** Several changes as one undo step. */
+    std::optional<commands::Session::Outcome> run (const juce::String& label, const juce::String& script);
+
+    void report (const Error&);
+
+    //==============================================================================
+    /** Makes a track current, and shows a pattern that it plays. */
+    void selectTrack (int number);
+
+    /** The pattern to show for a track: the current one if it plays the track, else the one
+        under the playhead, else any of them, else 0. */
+    int patternFor (int track) const;
+
+    /** The lane of the current pattern to edit: the current track's, or if a group is current
+        the first melody (or the first lane) in it. 0 without a pattern. */
+    int currentLane() const;
+
+    bool playsTrack (const PatternItem&, int track) const;
+
+    /** The position within a pattern that is heard now, or nothing if it isn't playing. */
+    std::optional<Ticks> positionInPattern (int pattern) const;
+
+    /** Pattern mode loops one use of the current pattern; the timeline itself doesn't change. */
+    void setPatternMode (bool);
+    bool isPatternMode() const              { return patternMode; }
+
+private:
+    juce::ListenerList<Listener> listeners;
+    Tool currentTool = Tool::pointer;
+    bool patternMode = false;
+    int loopedPattern = 0;
+    Transport::Range songLoop;
+    bool wasLooping = false;
+
+    void projectChanged (const commands::Step&) override;
+    void projectPreviewed (const std::vector<commands::Change>&) override;
+    void apply (const std::vector<commands::Change>&);
+    void selectionChanged() override        { if (patternMode && selection.pattern() != loopedPattern) loopPattern(); }
+    bool loopPattern();
+};
+
+/** A drag that changes the project. It becomes one undo step when finished, and is taken back
+    if the drag is abandoned or its view goes away. */
+class ProjectDrag
+{
+public:
+    ProjectDrag (Workspace& w, const juce::String& label) : workspace (w), isOpen ((bool) w.session.beginGesture (label.toStdString())) {}
+    ~ProjectDrag()                          { cancel(); }
+
+    template <class Command>
+    Result<typename Command::Out> update (const typename Command::Args& args)       { return workspace.session.updateGesture<Command> (args); }
+
+    Status update (const std::vector<commands::Session::PropertyValue>& values)     { return workspace.session.updateGesture (values); }
+
+    void commit()                           { if (std::exchange (isOpen, false)) workspace.session.commitGesture(); }
+    void cancel()                           { if (std::exchange (isOpen, false)) workspace.session.cancelGesture(); }
+
+private:
+    Workspace& workspace;
+    bool isOpen;
+
+    JUCE_DECLARE_NON_COPYABLE (ProjectDrag)
+};
+
+inline Ref trackRef (int number)            { return { Kind::track, number }; }
+juce::String toJuce (const std::string&);
+}

@@ -1,0 +1,245 @@
+#include "Scene.h"
+#include "model/Patterns.h"
+#include "ui/theme/TrackColours.h"
+#include <set>
+
+namespace daw::ui
+{
+Scene::Scene (const Project& p) : project (p)       { reload(); }
+
+void Scene::reload()
+{
+    readSong();
+    readTracks();
+    readPatterns();
+    readClips();
+}
+
+int Scene::update (const std::vector<commands::Change>& changes)
+{
+    using Type = commands::Change::Type;
+    int parts = 0;
+    bool allPatterns = false, allClips = false;
+    std::set<int> movedClips, editedPatterns;
+
+    for (auto& c : changes)
+    {
+        const bool isValue = c.type == Type::changed;
+
+        switch (c.object.kind)
+        {
+            case Kind::track:
+                if (isValue && (c.property == "vol" || c.property == "pan")) { parts |= mixer; break; }
+                parts |= tracks | mixer;
+                if (! isValue || c.property == "place" || c.property == "group") allPatterns = allClips = true;
+                break;
+
+            case Kind::pattern:
+                if (isValue) editedPatterns.insert (c.object.number); else allPatterns = true;
+                break;
+
+            case Kind::clip:
+                if (isValue && c.property != "pattern") movedClips.insert (c.object.number); else allClips = true;
+                break;
+
+            case Kind::song:    parts |= song; break;
+            case Kind::master:  parts |= mixer; break;
+            case Kind::device:  break;
+        }
+    }
+
+    if (parts & song) { readSong(); allClips = true; }
+    if (parts & (tracks | mixer)) readTracks();
+
+    if (allPatterns)
+    {
+        readPatterns();
+        allClips = true;        // a clip's row is that of its pattern's owner
+    }
+    else
+    {
+        for (int number : editedPatterns)
+            if (const auto place = patternPlaces.find (number); place != patternPlaces.end())
+                readPattern (patternItems[place->second], daw::patterns::find (project, number));
+    }
+
+    if (allClips) readClips();
+    else if (! movedClips.empty()) readClips ({ movedClips.begin(), movedClips.end() });
+
+    if (allPatterns || ! editedPatterns.empty()) parts |= patterns;
+    if (allClips || ! movedClips.empty()) parts |= clips;
+    return parts;
+}
+
+//==============================================================================
+void Scene::readSong()
+{
+    auto& tempoTrack = project.edit().tempoSequence;
+    ticksPerBar = project.ticksPerBar();
+    songTempo = tempoTrack.getTempo (0)->getBpm();
+    songMeter = tempoTrack.getTimeSig (0)->getStringTimeSig();
+    songKey = project.edit().state.getChildWithName (ids::project)["key"].toString();
+}
+
+void Scene::readTracks()
+{
+    trackItems.clear();
+    trackPlaces.clear();
+    if (auto* v = project.volumeOf ({ Kind::master, 0 })) masterLevel = v->getVolumeDb();
+    bool isAnythingSoloed = false;
+
+    for (auto* t : project.tracks())
+    {
+        TrackItem item;
+        item.number = Project::numberOf (t->state);
+        item.name = t->getName();
+        item.isGroup = Project::isGroup (*t);
+        item.mute = t->state[te::IDs::mute];
+        item.solo = t->state[te::IDs::solo];
+        item.root = Project::rootPitch (*t);
+        isAnythingSoloed = isAnythingSoloed || item.solo;
+
+        auto* audio = dynamic_cast<te::AudioTrack*> (t);
+        auto* folder = dynamic_cast<te::FolderTrack*> (t);
+
+        if (auto* v = audio != nullptr ? audio->getVolumePlugin() : folder != nullptr ? folder->getVolumePlugin() : nullptr)
+        {
+            item.volume = v->getVolumeDb();
+            item.pan = v->getPan() * 100.0;
+        }
+
+        if (auto* parent = t->getParentTrack())
+            if (const auto place = trackPlaces.find (Project::numberOf (parent->state)); place != trackPlaces.end())
+            {
+                auto& p = trackItems[place->second];
+                item.parent = p.number;
+                item.depth = p.depth + 1;
+                ++p.children;
+            }
+
+        // Tracks without a colour of their own take their group's.
+        const auto own = t->getColour();
+        item.colour = ! own.isTransparent() ? own : item.parent != 0 ? trackItems[trackPlaces[item.parent]].colour : defaultTrackColour (item.number);
+
+        trackPlaces[item.number] = trackItems.size();
+        trackItems.push_back (std::move (item));
+    }
+
+    if (! isAnythingSoloed) return;
+
+    // Soloing a group lets its tracks through, and soloing a track lets its group through.
+    std::set<int> heard;
+    for (auto& t : trackItems)
+        if (t.solo || (t.parent != 0 && heard.count (t.parent) > 0))
+            heard.insert (t.number);
+    for (auto t = trackItems.rbegin(); t != trackItems.rend(); ++t)
+        if (heard.count (t->number) > 0 && t->parent != 0)
+            heard.insert (t->parent);
+    for (auto& t : trackItems)
+        t.isSilenced = heard.count (t.number) == 0;
+}
+
+void Scene::readPatterns()
+{
+    patternItems.clear();
+    patternPlaces.clear();
+
+    for (const auto& tree : daw::patterns::all (project))
+    {
+        PatternItem item;
+        readPattern (item, tree);
+        patternPlaces[item.number] = patternItems.size();
+        patternItems.push_back (std::move (item));
+    }
+}
+
+void Scene::readPattern (PatternItem& item, const juce::ValueTree& tree)
+{
+    if (! tree.isValid()) return;
+    item.number = Project::numberOf (tree);
+    item.name = tree[ids::name].toString();
+    item.length = (juce::int64) tree[ids::length];
+    item.notes = daw::patterns::notesIn (project, tree);
+    item.edition = ++editions;
+
+    const auto* owner = daw::patterns::ownerOf (project, tree);
+    item.owner = owner != nullptr ? Project::numberOf (owner->state) : 0;
+
+    item.channels.clear();
+    for (auto& lane : daw::patterns::lanesOf (project, tree)) item.channels.push_back (lane.channel);
+}
+
+namespace
+{
+ClipItem toItem (const Scene& scene, const daw::patterns::Placement& p)
+{
+    const int pattern = Project::numberOf (p.pattern);
+    const auto* item = scene.pattern (pattern);
+    return { p.number, pattern, item != nullptr ? item->owner : 0, p.start, p.length, p.offset, p.mute };
+}
+}
+
+void Scene::readClips()
+{
+    clipItems.clear();
+    for (auto& p : daw::patterns::placements (project)) clipItems.push_back (toItem (*this, p));
+    indexClips();
+}
+
+void Scene::readClips (const std::vector<int>& numbers)
+{
+    for (auto& p : daw::patterns::findPlacements (project, numbers))
+        if (const auto place = clipPlaces.find (p.number); place != clipPlaces.end() && ! p.clips.empty())
+            clipItems[place->second] = toItem (*this, p);
+
+    std::stable_sort (clipItems.begin(), clipItems.end(), [] (auto& a, auto& b) { return std::pair (a.start, a.number) < std::pair (b.start, b.number); });
+    indexClips();
+}
+
+void Scene::indexClips()
+{
+    clipPlaces.clear();
+    for (auto& p : patternItems) p.uses = 0;
+
+    for (std::size_t i = 0; i < clipItems.size(); ++i)
+    {
+        clipPlaces[clipItems[i].number] = i;
+        if (const auto p = patternPlaces.find (clipItems[i].pattern); p != patternPlaces.end()) ++patternItems[p->second].uses;
+    }
+}
+
+//==============================================================================
+const TrackItem* Scene::track (int number) const
+{
+    const auto place = trackPlaces.find (number);
+    return place != trackPlaces.end() ? &trackItems[place->second] : nullptr;
+}
+
+const PatternItem* Scene::pattern (int number) const
+{
+    const auto place = patternPlaces.find (number);
+    return place != patternPlaces.end() ? &patternItems[place->second] : nullptr;
+}
+
+const ClipItem* Scene::clip (int number) const
+{
+    const auto place = clipPlaces.find (number);
+    return place != clipPlaces.end() ? &clipItems[place->second] : nullptr;
+}
+
+const ClipItem* Scene::clipAt (int patternNumber, Ticks t) const
+{
+    for (auto& c : clipItems)
+        if (c.pattern == patternNumber && c.start <= t && t < c.end())
+            return &c;
+
+    return nullptr;
+}
+
+Ticks Scene::length() const
+{
+    Ticks end = 0;
+    for (auto& c : clipItems) end = std::max (end, c.end());
+    return end;
+}
+}

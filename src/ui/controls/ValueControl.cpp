@@ -1,0 +1,226 @@
+#include "ValueControl.h"
+#include "ui/controls/LevelScale.h"
+
+namespace daw::ui
+{
+ValueSpec ValueSpec::level (juce::String name)
+{
+    ValueSpec s;
+    s.name = std::move (name);
+    s.range = { -100.0, 6.0,
+                [] (double, double, double f)       { return LevelScale::decibelsAt (f); },
+                [] (double, double, double db)      { return LevelScale::fractionOf (db); } };
+    s.print = [] (double db) { return decibelText (db) + " dB"; };
+    return s;
+}
+
+ValueSpec ValueSpec::pan (juce::String name)
+{
+    ValueSpec s;
+    s.name = std::move (name);
+    s.range = { -100.0, 100.0, 1.0 };
+
+    s.print = [] (double v)
+    {
+        const int side = juce::roundToInt (std::abs (v));
+        return side == 0 ? juce::String ("Centre") : juce::String (side) + (v < 0 ? " L" : " R");
+    };
+
+    s.read = [] (const juce::String& t) -> std::optional<double>
+    {
+        if (t.trim().startsWithIgnoreCase ("c")) return 0.0;
+        if (! t.containsAnyOf ("0123456789")) return {};
+        const auto v = t.retainCharacters ("0123456789.-").getDoubleValue();
+        return t.containsAnyOf ("lL") ? -v : v;
+    };
+
+    return s;
+}
+
+ValueControl::ValueControl (ValueSpec s) : details (std::move (s)), value (details.initial)
+{
+    setTitle (details.name);
+    setWantsKeyboardFocus (true);
+    setMouseClickGrabsKeyboardFocus (false);
+}
+
+ValueControl::~ValueControl() = default;
+
+void ValueControl::setValue (double v)
+{
+    if (dragging || wheeling || v == value) return;
+    value = v;
+    repaint();
+}
+
+void ValueControl::change (double v)
+{
+    v = details.range.snapToLegalValue (v);
+    if (v == value) return;
+    value = v;
+    repaint();
+    if (onChange) onChange (v);
+}
+
+void ValueControl::changeOnce (double v)
+{
+    finishWheel();
+    if (onBegin) onBegin();
+    change (v);
+    if (onEnd) onEnd (true);
+}
+
+void ValueControl::step (double by)
+{
+    changeOnce (details.range.convertFrom0to1 (juce::jlimit (0.0, 1.0, fraction() + by)));
+}
+
+//==============================================================================
+void ValueControl::mouseEnter (const juce::MouseEvent&)
+{
+    enteredAt = juce::Time::getMillisecondCounter();
+    repaint();
+}
+
+void ValueControl::mouseExit (const juce::MouseEvent&)
+{
+    finishWheel();
+    repaint();
+}
+
+void ValueControl::mouseDown (const juce::MouseEvent& e)
+{
+    if (! isEnabled() || ! e.mods.isLeftButtonDown()) return;
+    finishWheel();
+    if (e.mods.isAltDown()) return changeOnce (details.initial);
+
+    dragging = true;
+    valueBeforeDrag = value;
+    drag.begin (fraction());
+    if (onBegin) onBegin();
+    repaint();
+}
+
+void ValueControl::mouseDrag (const juce::MouseEvent& e)
+{
+    if (! dragging) return;
+
+    // The pointer hides and comes back to where it was, so a long drag never runs out of screen.
+    e.source.enableUnboundedMouseMovement (true);
+    const double distance = dragsHorizontally() ? e.position.x - e.mouseDownPosition.x : e.mouseDownPosition.y - e.position.y;
+    change (details.range.convertFrom0to1 (drag.move (distance / details.travel, e.mods.isShiftDown())));
+}
+
+void ValueControl::mouseUp (const juce::MouseEvent&)            { finishDrag (true); }
+void ValueControl::mouseDoubleClick (const juce::MouseEvent& e) { if (isEnabled() && ! e.mods.isAltDown()) showEditor(); }
+
+void ValueControl::finishDrag (bool shouldKeep)
+{
+    if (! dragging) return;
+    dragging = false;
+    if (! shouldKeep) value = valueBeforeDrag;
+    repaint();
+    if (onEnd) onEnd (shouldKeep);
+}
+
+void ValueControl::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
+{
+    // Scrolling a panel must not change the values that pass under the pointer.
+    if (! isEnabled() || dragging || juce::Time::getMillisecondCounter() - enteredAt < 150)
+        return juce::Component::mouseWheelMove (e, wheel);
+
+    if (! wheeling)
+    {
+        finishWheelEdit();
+        wheeling = true;
+        wheelOwner = this;
+        if (onBegin) onBegin();
+    }
+
+    const double notches = (wheel.isReversed ? -1.0 : 1.0) * (std::abs (wheel.deltaY) > std::abs (wheel.deltaX) ? wheel.deltaY : wheel.deltaX) * 4.0;
+    const double by = juce::jmax (0.01, details.range.interval / (details.range.end - details.range.start)) * (e.mods.isShiftDown() ? 0.1 : 1.0);
+    change (details.range.convertFrom0to1 (juce::jlimit (0.0, 1.0, fraction() + notches * by)));
+    startTimer (400);       // one turn of the wheel is one undo step
+}
+
+void ValueControl::finishWheel()
+{
+    stopTimer();
+    if (wheelOwner == this) wheelOwner = nullptr;
+    if (std::exchange (wheeling, false) && onEnd) onEnd (true);
+}
+
+bool ValueControl::keyPressed (const juce::KeyPress& key)
+{
+    if (dragging && key == juce::KeyPress::escapeKey)   { finishDrag (false); return true; }
+    if (! hasKeyboardFocus (false) || ! isEnabled())    return false;
+
+    const double by = key.getModifiers().isShiftDown() ? 0.001 : 0.01;
+    const auto code = key.getKeyCode();
+    if (code == juce::KeyPress::upKey || code == juce::KeyPress::rightKey)      step (by);
+    else if (code == juce::KeyPress::downKey || code == juce::KeyPress::leftKey) step (-by);
+    else if (code == juce::KeyPress::homeKey)                                   changeOnce (details.range.start);
+    else if (code == juce::KeyPress::endKey)                                    changeOnce (details.range.end);
+    else if (code == juce::KeyPress::returnKey)                                 showEditor();
+    else return false;
+    return true;
+}
+
+//==============================================================================
+void ValueControl::showEditor()
+{
+    finishDrag (true);
+    editor = std::make_unique<juce::TextEditor>();
+    editor->setFont (fontFor (TextStyle::body));
+    editor->setJustification (juce::Justification::centred);
+    editor->setText (text(), false);
+    editor->selectAll();
+    editor->onReturnKey = [this] { closeEditor (true); };
+    editor->onEscapeKey = [this] { closeEditor (false); };
+    editor->onFocusLost = [this] { closeEditor (true); };
+
+    // A small knob has no room for text, so the field may be wider than the control.
+    auto* parent = getParentComponent();
+    if (parent == nullptr) return;
+    auto place = editorBounds() + getPosition();
+    place = place.withSizeKeepingCentre (juce::jmax (56, place.getWidth()), size::fieldHeight).constrainedWithin (parent->getLocalBounds());
+    parent->addAndMakeVisible (*editor);
+    editor->setBounds (place);
+    editor->grabKeyboardFocus();
+}
+
+void ValueControl::closeEditor (bool shouldKeep)
+{
+    if (editor == nullptr) return;
+    const auto typed = editor->getText().replace (juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92")), "-");
+
+    if (shouldKeep)
+    {
+        std::optional<double> v;
+        if (details.read) v = details.read (typed);
+        else if (typed.containsAnyOf ("0123456789")) v = typed.getDoubleValue();
+        if (typed.containsIgnoreCase ("inf") || typed.containsChar (0x221e)) v = details.range.start;
+
+        if (! v)
+        {
+            editor->setColour (juce::TextEditor::focusedOutlineColourId, colour::record);
+            editor->repaint();
+            if (editor->hasKeyboardFocus (false)) return;
+        }
+        else
+        {
+            changeOnce (juce::jlimit (details.range.start, details.range.end, *v));
+        }
+    }
+
+    // The editor is still on the stack when it reports that focus has gone.
+    juce::MessageManager::callAsync ([old = std::shared_ptr<juce::TextEditor> (std::move (editor))] {});
+}
+
+Hint ValueControl::hintAt (juce::Point<int>, juce::ModifierKeys mods)
+{
+    if (mods.isShiftDown() && ! dragging) return { details.name + ", " + text(), { { "Drag", "Fine" }, { "Wheel", "Fine" } } };
+    if (mods.isAltDown() && ! dragging)   return { details.name + ", " + text(), { { "Click", "Reset" } } };
+    return { details.name + ", " + text(), { { "Drag", "Change" }, { "Shift drag", "Fine" }, { "Double click", "Type" }, { "Alt click", "Reset" } } };
+}
+}
