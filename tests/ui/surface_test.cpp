@@ -1,4 +1,5 @@
-#include "ui/theme/LookAndFeel.h"
+#include "DemoSong.h"
+#include "UiFixture.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/Surface.h"
 #include "ui/theme/TrackColours.h"
@@ -104,6 +105,48 @@ TEST_CASE ("lines are equally thick wherever a view lies", "[ui][surface]")
             CAPTURE (scale, origin);
             CHECK (full == (scale > 1.5f ? 2 : 1));
             CHECK (partial == 0);
+        }
+}
+
+TEST_CASE ("a view looks the same painted at once and in parts", "[ui][surface]")
+{
+    // Clips that begin anywhere must not move a line, also far from the origin of the screen.
+    daw::test::UiFixture ui { daw::test::demoSong };
+    REQUIRE (ui.problem.empty());
+    auto& view = *ui.view;
+    view.setSize (1300, 860);
+    const juce::Rectangle<int> screen (0, 0, 2280, 1510);
+
+    for (const float scale : { 1.0f, 1.25f, 1.5f, 1.75f })
+        for (const auto origin : { juce::Point<int>(), juce::Point<int> (3, 601) })
+        {
+            const auto paint = [&] (juce::Image& to, juce::Rectangle<int> part)
+            {
+                juce::Graphics g (to);
+                g.reduceClipRegion (part);
+                g.addTransform (juce::AffineTransform::scale (scale));
+                g.setOrigin (origin);
+                view.paintEntireComponent (g, true);
+            };
+
+            const auto place = ((view.getLocalBounds() + origin).toFloat() * scale).getSmallestIntegerContainer().getIntersection (screen);
+            juce::Image whole (juce::Image::ARGB, place.getRight(), place.getBottom(), true, juce::SoftwareImageType()), parts = whole.createCopy();
+            paint (whole, whole.getBounds());
+            for (int y = 0; y < parts.getHeight(); y += 137)
+                for (int x = 0; x < parts.getWidth(); x += 253) paint (parts, { x, y, 253, 137 });
+
+            // The renderer may round a smooth edge otherwise where a part begins, which is a pixel here
+            // and there. A line that moved is a whole row of them.
+            const juce::Image::BitmapData a (whole, juce::Image::BitmapData::readOnly), b (parts, juce::Image::BitmapData::readOnly);
+            int different = 0;
+            for (int y = 0; y < whole.getHeight(); ++y)
+                for (int x = 0; x < whole.getWidth(); ++x)
+                {
+                    const auto p = a.getPixelColour (x, y), q = b.getPixelColour (x, y);
+                    if (std::abs (p.getRed() - q.getRed()) > 4 || std::abs (p.getGreen() - q.getGreen()) > 4 || std::abs (p.getBlue() - q.getBlue()) > 4) ++different;
+                }
+            CAPTURE (scale, origin.y);
+            CHECK (different < 10);
         }
 }
 

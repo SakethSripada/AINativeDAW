@@ -15,8 +15,12 @@ PixelGrid::PixelGrid (juce::Graphics& g) : pixels (g.getInternalContext().getPhy
     const juce::Graphics::ScopedSaveState state (g);
     g.addTransform (juce::AffineTransform::scale (1.0f / units));
     const auto corner = g.getClipBounds().getPosition().toFloat() * (pixels / units);
-    originX = std::ceil (corner.x) - corner.x;
-    originY = std::ceil (corner.y) - corner.y;
+
+    // The clip decides on the last digits, and each part of a view has to be painted on the same
+    // grid. Densities are whole percents, so the real fraction is a whole number of hundredths.
+    const auto fraction = [] (float place) { return std::round ((std::ceil (place) - place) / originStep) * originStep; };
+    originX = fraction (corner.x);
+    originY = fraction (corner.y);
 }
 
 juce::Rectangle<float> PixelGrid::enclosing (juce::Rectangle<float> r) const

@@ -17,8 +17,8 @@ public:
     float line() const          { return thickness; }
 
     /** The closest place between two pixels of the screen. */
-    float x (float place) const     { return (std::round (place * pixels + originX) - originX) / pixels; }
-    float y (float place) const     { return (std::round (place * pixels + originY) - originY) / pixels; }
+    float x (float place) const     { return (closest (place * pixels + originX) - originX) / pixels; }
+    float y (float place) const     { return (closest (place * pixels + originY) - originY) / pixels; }
     juce::Rectangle<float> snapped (juce::Rectangle<float> r) const     { return juce::Rectangle<float>::leftTopRightBottom (x (r.getX()), y (r.getY()), x (r.getRight()), y (r.getBottom())); }
 
     /** All pixels that an area touches, which is what an opaque component there fills. */
@@ -32,6 +32,13 @@ public:
     int count (float length) const      { return juce::roundToInt (length * pixels); }
 
 private:
+    /** The origin is known in steps of a hundredth, see the constructor. */
+    static constexpr float originStep = 0.01f;
+
     float pixels, thickness, originX = 0.0f, originY = 0.0f;
+
+    /** At 150 % every other place is exactly between two pixels. Half a step more than a half
+        sends all of those the same way, whatever the last digit of the sum. */
+    static float closest (float place)  { return std::floor (place + 0.5f + originStep / 2.0f); }
 };
 }
