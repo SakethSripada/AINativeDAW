@@ -42,7 +42,7 @@ private:
     EmptyState empty;
     juce::Rectangle<int> lengthLabel, stepLabel, laneHeader;
 
-    static constexpr int laneHeight = 66;
+    static constexpr int laneHeight = 66, laneGap = 7;      // the gap is under the last row
 
     void update();
     void sceneChanged (int parts) override;

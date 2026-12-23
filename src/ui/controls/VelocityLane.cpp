@@ -43,22 +43,42 @@ void VelocityLane::paint (juce::Graphics& g)
     g.setColour (colour::sinkEdge);         // it lies lower than the grid above it
     g.fillRect (grid.across ((float) visible.getX(), 0.0f, (float) visible.getWidth()));
     g.setColour (colour::lineGuide);
-    for (const int velocity : { 127, 64 }) g.fillRect (grid.across ((float) visible.getX(), yOf (velocity), (float) visible.getWidth()));
+    g.fillRect (grid.across ((float) visible.getX(), yOf (64), (float) visible.getWidth()));
 
     const auto* t = workspace.scene.track (channel);
     if (t == nullptr) return;
     const bool hasSelection = ! workspace.selection.notes().empty();
 
-    for (auto& n : notes())
+    const auto isSelected = [&] (const Note& n) { return hasSelection && workspace.selection.hasNote ({ channel, n.start, n.pitch }); };
+    const auto colourOf = [&] (const Note& n) { return isSelected (n) ? colour::select : n.mute ? colour::mutedClip : n.start == hovered ? TrackColours::of (t->colour).hover : t->colour; };
+
+    // The dots of a chord stand on one stem from loud to quiet, each with a rim above the next.
+    // Ones that differ by less than can be seen are drawn as one, and selected ones come on top.
+    constexpr float leastDistance = 3.0f;
+    std::vector<const Note*> chord;
+    const auto& all = notes();
+    for (auto first = all.begin(), end = first; first != all.end(); first = end)
     {
-        const float x = std::round (toX (n.start));         // stem and dot have to agree
+        end = std::find_if (first, all.end(), [&] (auto& n) { return n.start != first->start; });
+        const float x = std::round (toX (first->start));    // stem and dots have to agree
         if (x < (float) visible.getX() - 8.0f || x > (float) visible.getRight() + 8.0f) continue;
-        const bool isSelected = hasSelection && workspace.selection.hasNote ({ channel, n.start, n.pitch });
-        const auto c = isSelected ? colour::select : n.mute ? colour::mutedClip : n.start == hovered ? TrackColours::of (t->colour).hover : t->colour;
-        const float y = yOf (n.velocity);
-        g.setColour (c);
-        g.fillRect (x - 1.0f, y, 2.0f, (float) (getHeight() - bottomGap) - y);
-        drawDot (g, { x, y }, 7.0f, c);
+
+        chord.clear();
+        for (auto n = first; n != end; ++n) chord.push_back (&*n);
+        std::sort (chord.begin(), chord.end(), [&] (auto* a, auto* b) { return std::pair (isSelected (*a), -a->velocity) < std::pair (isSelected (*b), -b->velocity); });
+
+        const Note* before = nullptr;
+        for (const auto* n : chord)
+        {
+            const auto c = colourOf (*n);
+            const float y = yOf (n->velocity);
+            if (before != nullptr && colourOf (*before) == c && y - yOf (before->velocity) < leastDistance) continue;
+            before = n;
+            drawDot (g, { x, y }, 9.4f, colour::canvas);
+            g.setColour (c);
+            g.fillRect (x - 1.0f, y, 2.0f, (float) (getHeight() - bottomGap) - y);
+            drawDot (g, { x, y }, 7.0f, c);
+        }
     }
 
     if (drag)

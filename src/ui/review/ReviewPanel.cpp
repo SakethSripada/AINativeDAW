@@ -141,6 +141,7 @@ ReviewPanel::ReviewPanel (Review& r, FrameClock& c, std::function<void (Action)>
     rejectButton.setTooltip ("Reject\t" + shortcutText (Action::rejectProposal));
     renewButton.setTooltip ("Tries the changes again on the project as it is now");
 
+    pages.setQuiet (true);
     pages.onChange = [this] (int i) { show (i == 0 ? Page::proposals : Page::history); };
     authors.onChange = [this] (int i) { historyList.setOnlyAgents (i == 1); resized(); repaint(); };
     previous.onClick = [this] { review.showNext (-1); };
@@ -254,7 +255,7 @@ void ReviewPanel::paint (juce::Graphics& g)
 void ReviewPanel::resized()
 {
     auto area = getLocalBounds();
-    auto header = area.removeFromTop (size::header).withTrimmedBottom (1).withTrimmedRight (4);
+    auto header = area.removeFromTop (size::header).withTrimmedRight (4);
     for (auto* b : { &close, &next, &previous }) b->setBounds (header.removeFromRight (24).withSizeKeepingCentre (24, size::controlHeight));
 
     pages.setBounds (header.withTrimmedLeft (size::inset).withSizeKeepingCentre (header.getWidth() - size::inset, size::controlHeight).withWidth (pages.idealWidth()));

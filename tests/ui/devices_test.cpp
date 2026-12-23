@@ -11,6 +11,7 @@
 #include "ui/devices/views/SlicerView.h"
 #include "ui/devices/views/TimeGateView.h"
 #include "ui/devices/wavetable/WavetableView.h"
+#include "ui/theme/FocusShape.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -130,7 +131,8 @@ TEST_CASE ("every built-in device has a view whose controls keep inside it", "[u
             {
                 INFO (dynamic_cast<ParameterControl*> (c)->id << " " << c->getBounds().toString());
                 CHECK (parent.getLocalBounds().contains (c->getBounds()));
-                CHECK_FALSE (c->getBounds().isEmpty());
+                CHECK (c->getHeight() >= 16);           // a column that is too long squeezes the last ones
+                for (auto* face : c->getChildren()) CHECK (c->getLocalBounds().contains (focusRingAround (*face).area));
                 for (auto* other : controls)
                     if (other != c)
                     {
@@ -143,6 +145,38 @@ TEST_CASE ("every built-in device has a view whose controls keep inside it", "[u
         };
         check (body);
     }
+}
+
+TEST_CASE ("controls that share a row end where the row does", "[ui][devices]")
+{
+    const auto control = [] (juce::Component& body, const std::string& id)
+    {
+        ParameterControl* found = nullptr;
+        const std::function<void (juce::Component&)> look = [&] (juce::Component& parent)
+        {
+            for (auto* child : parent.getChildren())
+            {
+                if (! child->isVisible()) continue;
+                if (auto* c = dynamic_cast<ParameterControl*> (child); c != nullptr && c->id == id) found = c;
+                look (*child);
+            }
+        };
+        look (body);
+        INFO (id);
+        REQUIRE (found != nullptr);
+        return body.getLocalArea (found->getParentComponent(), found->getBounds());
+    };
+
+    Equaliser eq;
+    eq.doubleClick (eq.at (1000, 9));       // the controls of a band show once there is one
+    CHECK (control (eq.body (1), "mix").getRight() == eq.body (1).getLocalArea (eq.graph().getParentComponent(), eq.graph().getBounds()).getRight());
+    CHECK (control (eq.body (1), "b1.release").getRight() == control (eq.body (1), "b1.channel").getRight());
+    CHECK (control (eq.body (1), "b1.attack").getWidth() == control (eq.body (1), "b1.release").getWidth());
+
+    Rack synth ("device.add(a, 'wavetable')");
+    const int end = control (synth.body (1), "osc1.modSource").getRight();
+    CHECK (control (synth.body (1), "osc1.randomPhase").getRight() == end);
+    CHECK (control (synth.body (1), "osc1.warpSpread").getRight() == end);
 }
 
 TEST_CASE ("devices are added, reordered, copied, deleted and switched from the chain", "[ui][devices]")

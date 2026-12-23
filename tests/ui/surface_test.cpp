@@ -150,6 +150,34 @@ TEST_CASE ("a view looks the same painted at once and in parts", "[ui][surface]"
         }
 }
 
+TEST_CASE ("a value fills its field up to a straight end without new pictures", "[ui][surface]")
+{
+    for (const float scale : { 1.0f, 1.25f, 2.0f })
+    {
+        Canvas canvas (scale);
+        const juce::Rectangle<float> field (8, 8, 80, 20);
+        const auto at = [&] (float x, float y) { return canvas.at ((int) (x * scale), (int) (y * scale)).getAlpha(); };
+        drawValue (canvas.g, field, 40, juce::Colours::red, size::radiusItem);
+        const int pictures = ImageCache::get().size();
+        CAPTURE (scale);
+        CHECK (at (8, 8) < 128);                // round where the field is
+        CHECK (at (47.2f, 8.4f) == 255);        // straight where the value ends
+        CHECK (at (48.9f, 16) == 0);
+        CHECK (at (40, 27.6f) == 0);            // the light under the field stays
+
+        for (float width = 0; width <= 80; ++width) drawValue (canvas.g, field, width, juce::Colours::red, size::radiusItem);
+        CHECK (ImageCache::get().size() == pictures);
+        CHECK (at (87.2f, 8.4f) < 128);         // and round again when it is full
+    }
+}
+
+TEST_CASE ("a header has no line towards its own panel", "[ui][surface]")
+{
+    Canvas canvas (1.0f);
+    drawRaised (canvas.g, { 10, 10, 100, 27 }, Shade (juce::Colours::grey), size::radiusSheet, topCorners);
+    CHECK (canvas.at (50, 36) == juce::Colours::grey);
+}
+
 TEST_CASE ("corners follow the size of the shape", "[ui][surface]")
 {
     CHECK (cornerRadius (90, 22, size::radiusControl) == size::radiusControl);
@@ -309,6 +337,25 @@ TEST_CASE ("a button never paints outside of its bounds", "[ui][surface]")
     button.paintButton (canvas.g, false, false);
     CHECK (canvas.at (30, size::controlHeight - 1).getAlpha() > 0);     // the shade under it is inside
     CHECK (canvas.at (30, size::controlHeight).isTransparent());
+}
+
+TEST_CASE ("what is on but disabled is quieter than what can be pressed", "[ui][surface]")
+{
+    LookAndFeel theme;
+    const auto faceOf = [] (bool isOn, bool isEnabled)
+    {
+        Button button { "Go", Icon::none, "Go", Button::Face::solid };
+        button.setSize (60, size::controlHeight);
+        button.setToggleState (isOn, juce::dontSendNotification);
+        button.setEnabled (isEnabled);
+        Canvas canvas (1.0f);
+        button.paintButton (canvas.g, false, false);
+        return canvas.at (6, 10);
+    };
+    CHECK (luminance (faceOf (true, false)) < 0.3 * luminance (faceOf (true, true)));
+    CHECK (luminance (faceOf (true, false)) > luminance (faceOf (false, false)));       // and still seen to be on
+    CHECK (contrast (colour::ink, faceOf (true, false)) >= 3.5);
+    CHECK (contrast (colour::textOff, colour::valueOff) >= 2.5);
 }
 
 TEST_CASE ("a call-out hides what is behind it", "[ui][surface]")

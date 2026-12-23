@@ -108,9 +108,9 @@ ParameterSwitch::ParameterSwitch (ShownDevice& d, std::string_view name, juce::S
 void SliderBar::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds();
-    const auto filled = area.toFloat().withWidth (std::round ((float) fraction() * (float) area.getWidth()));
     drawSunk (g, area.toFloat(), size::radiusItem);
-    if (filled.getWidth() >= 1.0f) drawRaised (g, filled, isMouseOverOrDragging() ? shade::fillHover : shade::fill, size::radiusItem);
+    drawValue (g, area.toFloat(), std::round ((float) fraction() * (float) area.getWidth()),
+               ! isEnabled() ? colour::valueOff : isMouseOverOrDragging() ? colour::valueHover : colour::value, size::radiusItem);
 
     const auto shown = text();
     const int valueWidth = juce::jmin (area.getWidth() / 2, juce::roundToInt (textWidth (shown, TextStyle::small)) + 2);

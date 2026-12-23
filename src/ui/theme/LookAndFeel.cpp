@@ -17,15 +17,15 @@ FocusShape::Shape focusShapeOf (const juce::Component& c)
     return { c.getLocalBounds().withTrimmedBottom (1), size::radiusControl };
 }
 
-/** A ring just outside of a control, drawn by a component that lies over it, because a control
-    can't draw outside of itself. */
+/** A ring around a control, drawn by a component that lies over it, because a control can't draw
+    outside of itself. */
 struct FocusRing final : juce::FocusOutline::OutlineWindowProperties
 {
     juce::Rectangle<int> getOutlineBounds (juce::Component& c) override
     {
-        const auto shape = focusShapeOf (c);
-        radius = shape.radius + ringGap + ringWidth;
-        return c.localAreaToGlobal (shape.area.expanded ((int) (ringGap + ringWidth)));
+        const auto ring = focusRingAround (c);
+        radius = ring.radius;
+        return c.localAreaToGlobal (ring.area - c.getPosition());
     }
 
     void drawOutline (juce::Graphics& g, int width, int height) override
@@ -35,6 +35,18 @@ struct FocusRing final : juce::FocusOutline::OutlineWindowProperties
 
     float radius = 0.0f;
 };
+}
+
+FocusShape::Shape focusRingAround (const juce::Component& c)
+{
+    const auto shape = focusShapeOf (c);
+    const auto area = shape.area + c.getPosition();
+    int room = (int) (ringGap + ringWidth);
+
+    if (const auto* parent = c.getParentComponent())
+        room = juce::jlimit (0, room, std::min ({ area.getX(), area.getY(), parent->getWidth() - area.getRight(), parent->getHeight() - area.getBottom() }));
+
+    return { area.expanded (room), shape.radius + (float) room };
 }
 
 LookAndFeel::LookAndFeel()

@@ -58,16 +58,9 @@ void TimeRuler::paint (juce::Graphics& g)
         drawText (g, juce::String (t / bar + 1), TextStyle::small, { x + 5, getHeight() - 21, 40, 12 });
     }
 
-    if (loop.end > loop.start)
-    {
-        fillRounded (g, { (float) axis.toX (loop.start), 0.0f, (float) axis.pixels (loop.end - loop.start), 4.0f }, isLoopOn ? colour::on : colour::thumb, 2.0f, bottomCorners);
-    }
-
-    if (proposed)
-    {
-        g.setColour (colour::proposal);
-        g.fillRect ((float) axis.toX (proposed->start), height - 4.0f, (float) axis.pixels (proposed->end - proposed->start), 3.0f);
-    }
+    const auto drawRange = [&] (const TimeRange& range, float y, juce::Colour c) { drawPill (g, { (float) axis.toX (range.start), y, (float) axis.pixels (range.end - range.start), 3.0f }, c); };
+    if (loop.end > loop.start) drawRange (loop, 2.0f, isLoopOn ? colour::on : colour::thumb);
+    if (proposed) drawRange (*proposed, height - 4.0f, colour::proposal);
 
     if (end > 0 && axis.toX (end) < visible.getRight())
     {

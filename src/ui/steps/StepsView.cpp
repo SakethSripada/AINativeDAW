@@ -124,8 +124,10 @@ void StepsView::paint (juce::Graphics& g)
     drawText (g, "Step", TextStyle::body, stepLabel);
     drawText (g, usageText (workspace, shownPattern), TextStyle::body, toolbar.withTrimmedRight (size::inset).withLeft (stepChoice.getRight() + 12), juce::Justification::centredRight);
 
+    g.setColour (colour::grouped);
+    g.fillRect (toolbar.withY (viewport.getBottom()).withHeight (laneGap).withLeft (laneHeader.getRight()));
     g.setColour (colour::panel);
-    g.fillRect (laneHeader);
+    g.fillRect (laneHeader.withTop (viewport.getBottom()));
     g.setColour (colour::text);
     drawText (g, "Velocity", TextStyle::body, laneHeader.reduced (size::inset, 0).withHeight (26));
 
@@ -151,11 +153,11 @@ void StepsView::resized()
 
     // If the rows don't all fit, the lane takes what is left below the last whole one.
     int laneSpace = juce::jmin (laneHeight, area.getHeight() / 2);
-    if (const int forRows = area.getHeight() - laneSpace; forRows > StepLayout::rowHeight && forRows < canvas.idealHeight()) laneSpace += forRows % StepLayout::rowHeight;
+    if (const int forRows = area.getHeight() - laneSpace - laneGap; forRows > StepLayout::rowHeight && forRows < canvas.idealHeight()) laneSpace += forRows % StepLayout::rowHeight;
     auto lane = area.removeFromBottom (laneSpace);
     laneHeader = lane.removeFromLeft (StepsCanvas::headerWidth);
     velocity.setBounds (lane);
-    viewport.setBounds (area);
+    viewport.setBounds (area.withTrimmedBottom (laneGap));
 
     layout.fitTo (juce::jmax (1, viewport.getMaximumVisibleWidth() - StepsCanvas::headerWidth));
     const int shown = juce::jmax (1, viewport.getMaximumVisibleWidth() - StepsCanvas::headerWidth);

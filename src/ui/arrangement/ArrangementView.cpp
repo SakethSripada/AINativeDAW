@@ -82,8 +82,6 @@ void ArrangementView::updateGrids()
 void ArrangementView::paint (juce::Graphics& g)
 {
     g.fillAll (colour::panel);
-    g.setColour (colour::lineRow);          // the timeline lies a little lower than the headers
-    g.fillRect (canvas.getX() - 1, size::header, 1, getHeight());
     const auto header = getLocalBounds().removeFromTop (size::header);
     g.setColour (colour::text);
     drawText (g, "Arrangement", TextStyle::strong, header.withTrimmedLeft (size::inset).withWidth (80));
@@ -111,7 +109,7 @@ void ArrangementView::resized()
     addTrack.setBounds (top.removeFromLeft (size::trackHeader).withSizeKeepingCentre (addTrack.idealWidth(), size::controlHeight).withX (size::inset));
     sections.setBounds (top.removeFromTop (top.getHeight() - rulerHeight));
     ruler.setBounds (top);
-    list.setBounds (area.removeFromLeft (size::trackHeader).withTrimmedRight (1));
+    list.setBounds (area.removeFromLeft (size::trackHeader));
     canvas.setBounds (area);
     vertical.setBounds (area.removeFromRight (scrollBarSize).reduced (0, size::gap));
     horizontal.setBounds (area.removeFromBottom (scrollBarSize).reduced (size::gap, 0));

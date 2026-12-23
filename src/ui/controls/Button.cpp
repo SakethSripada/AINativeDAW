@@ -23,7 +23,9 @@ void Button::paintButton (juce::Graphics& g, bool isOver, bool isDown)
     const bool isOn = getToggleState();
     const float radius = face == Face::cell ? size::radiusNote : size::radiusControl;
 
-    if (isOn)
+    if (isOn && ! isEnabled())
+        fillRounded (g, area.withTrimmedBottom (1.0f), colour::onButOff (onColour), radius);
+    else if (isOn)
         drawRaised (g, area, onColour == colour::on ? shade::onFace : shade::of (onColour), radius);
     else if (face == Face::solid)
     {
@@ -36,8 +38,8 @@ void Button::paintButton (juce::Graphics& g, bool isOver, bool isDown)
     else if (isEnabled() && isOver)
         fillRounded (g, area.withTrimmedBottom (1.0f), colour::control, radius);
 
-    const auto textColour = ! isEnabled() ? colour::textOff
-                          : isOn ? colour::ink
+    const auto textColour = isOn ? colour::ink
+                          : ! isEnabled() ? colour::textOff
                           : face == Face::solid || isOver || isDown ? colour::text : colour::text2;
     auto content = getLocalBounds();
 

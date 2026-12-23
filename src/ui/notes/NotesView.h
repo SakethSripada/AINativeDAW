@@ -55,6 +55,7 @@ private:
     bool needsFit = true;
 
     static constexpr int keysWidth = 64, rulerHeight = 24, laneHeight = 84;
+    static constexpr int laneLead = 5;          // the lane starts below the keys, so that the dot of the first note is whole
 
     const PatternItem* pattern() const      { return workspace.scene.pattern (workspace.selection.pattern()); }
     void update();

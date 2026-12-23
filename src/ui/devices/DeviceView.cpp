@@ -65,4 +65,12 @@ void ControlGroup::placeKnobs (juce::Rectangle<int> row, std::initializer_list<s
         if (! id.empty()) place (id, cell.withSizeKeepingCentre (juce::jmax (ParameterKnob::cellWidth, juce::jmin (each, 72)), ParameterKnob::cellHeight).withY (row.getY()));
     }
 }
+
+void ControlGroup::shareRow (juce::Rectangle<int> row, const std::vector<std::string>& ids, int gap)
+{
+    // Counted from the start each time, so that what doesn't divide is spread and nothing is left.
+    const int count = (int) ids.size(), step = row.getWidth() + gap;
+    for (int i = 0; i < count; ++i)
+        place (ids[(std::size_t) i], row.withX (row.getX() + i * step / count).withRight (row.getX() + (i + 1) * step / count - gap));
+}
 }

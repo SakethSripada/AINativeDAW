@@ -16,7 +16,7 @@ std::vector<Segmented::Option> toolOptions()
 
 NotesView::NotesView (Workspace& w)
     : workspace (w), patternActions (w), noteActions (w, state), patternBar (w), tools ("Tool", toolOptions()), ruler (w.scene, state.axis),
-      keys (w, state), canvas (w, state), velocity (w, [this] (Ticks t) { return (float) state.axis.toX (t) + 3.0f; }), audio (w)
+      keys (w, state), canvas (w, state), velocity (w, [this] (Ticks t) { return (float) state.axis.toX (t) + 3.0f + (float) laneLead; }), audio (w)
 {
     setTitle ("Notes");
     setOpaque (true);
@@ -226,7 +226,7 @@ void NotesView::resized()
 
     auto top = area.removeFromTop (rulerHeight);
     ruler.setBounds (top.withTrimmedLeft (keysWidth));
-    velocity.setBounds (area.removeFromBottom (laneHeight).withTrimmedLeft (keysWidth));
+    velocity.setBounds (area.removeFromBottom (laneHeight).withTrimmedLeft (keysWidth - laneLead));
     keys.setBounds (area.removeFromLeft (keysWidth));
 
     // What was in the middle stays there when the view grows or shrinks.

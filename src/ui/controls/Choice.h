@@ -17,6 +17,9 @@ public:
     void setSelected (int);                 // reports nothing
     int idealWidth() const;
 
+    /** For one that chooses a page, so that it doesn't outweigh what is on the page. */
+    void setQuiet (bool q)                  { isQuiet = q; repaint(); }
+
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override;
@@ -27,6 +30,7 @@ public:
 private:
     std::vector<Option> options;
     int selected = 0, hovered = -1;
+    bool isQuiet = false;
 
     int widthOf (const Option&) const;
     int optionAt (int x) const;
@@ -48,6 +52,7 @@ public:
     void setSelected (int id);              // reports nothing
     int getSelected() const                 { return selected; }
     void setStrong (bool s)                 { isStrong = s; repaint(); }
+    void setTextWhenNone (juce::String t)   { textWhenNone = std::move (t); repaint(); }
 
     void paint (juce::Graphics&) override;
     void mouseEnter (const juce::MouseEvent&) override      { repaint(); }
@@ -61,6 +66,7 @@ public:
 
 private:
     std::vector<Item> items;
+    juce::String textWhenNone;
     int selected = 0;
     bool isOpen = false, isStrong = false;
     juce::uint32 lastWheel = 0;

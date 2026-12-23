@@ -7,7 +7,7 @@ namespace daw::ui
 {
 namespace
 {
-constexpr std::array widths { 98, 84, 84, 58, 64 }, tightWidths { 78, 72, 72, 54, 52 };
+constexpr std::array widths { 98, 84, 84, 58, 64 }, tightWidths { 74, 72, 72, 54, 60 };
 
 void paintField (juce::Graphics& g, juce::Rectangle<int> area, const juce::String& value, const char* label, bool isHovered)
 {

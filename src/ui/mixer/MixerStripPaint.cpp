@@ -75,11 +75,11 @@ void MixerStrip::paintName (juce::Graphics& g, const StripLayout& l)
         drawRaised (g, chip.toFloat(), shade::of (colour), size::radiusItem);
         g.setColour (colour::ink);
 
-        // The name stays where it is on other strips. A longer one is centred with as much space
-        // beside it as it can spare.
+        // The name stays where it is on other strips, condensed if need be. A longer one is
+        // centred with as much space beside it as it can spare.
         auto face = chip.withTrimmedBottom (1);
-        const auto place = face.withLeft (l.name.getX()).withTrimmedRight (2);
-        if (textWidth (name, TextStyle::strong) <= (float) place.getWidth()) return drawText (g, name, TextStyle::strong, place);
+        const auto place = face.withLeft (l.name.getX()).withTrimmedRight (widthMode == StripWidth::narrow ? 2 : 5);
+        if (textFits (name, TextStyle::strong, place.getWidth())) return drawText (g, name, TextStyle::strong, place);
         for (int space = 3; space > 0; --space)
             if (textFits (name, TextStyle::strong, face.getWidth() - 2 * space)) { face.reduce (space, 0); break; }
         return drawText (g, name, TextStyle::strong, face, juce::Justification::centred);
@@ -99,8 +99,7 @@ void MixerStrip::paintSlots (juce::Graphics& g, const StripLayout& l)
     const bool isSelected = workspace.selection.hasTrack (channel);
 
     if (shown > 0)
-        drawRaised (g, l.slot (0).getUnion (l.slot (shown - 1)).toFloat(), isSelected ? shade::faceHover : shade::face, size::radiusControl,
-                    (Corners) ((firstSlot == 0 ? topCorners : noCorners) | (count <= last ? bottomCorners : noCorners)));
+        drawRaised (g, l.slot (0).getUnion (l.slot (shown - 1)).toFloat(), isSelected ? shade::faceHover : shade::face, size::radiusControl);
 
     for (int row = 0; row < shown; ++row)
     {
@@ -122,7 +121,9 @@ void MixerStrip::paintSlots (juce::Graphics& g, const StripLayout& l)
             text = box.withTrimmedLeft (17).withTrimmedRight (1);
         }
 
+        // The same space on the right as on the left, unless only that keeps the name whole.
         const auto name = displayName (d);
+        if (const auto inside = text.withTrimmedRight (4); textFits (name, TextStyle::small, inside.getWidth()) || ! textFits (name, TextStyle::small, text.getWidth())) text = inside;
         drawText (g, name, TextStyle::small, text);
         if (! d.isActive) g.fillRect (text.getX(), box.getCentreY(), juce::jmin (text.getWidth(), juce::roundToInt (textWidth (name, TextStyle::small))), 1);
         if (d.isBroken) drawPill (g, box.withWidth (2).translated (1, 0).reduced (0, 4).toFloat(), colour::record);

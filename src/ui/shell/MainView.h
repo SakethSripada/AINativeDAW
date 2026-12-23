@@ -140,7 +140,7 @@ private:
 
     juce::MenuBarComponent menuBar;
     TransportBar transportBar;
-    NoticeBar deviceBar { NoticeBar::Tone::problem }, questionBar { NoticeBar::Tone::question };
+    NoticeBar deviceBar, questionBar;
     ArrangementView arrangement;
     Splitter splitter { "Editor height", false, -1, Dock::usual, [this] { return dockHeight; }, [this] (int h) { setDockHeight (h); } };
     Dock dock;

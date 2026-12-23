@@ -76,6 +76,9 @@ inline const juce::Colour mutedBody     { 0xff303336 };
 inline const juce::Colour mutedMark     { 0xff7d8185 };
 inline const juce::Colour mutedName     { 0xffb9bbb9 };
 inline const juce::Colour thumb         { 0xff50555a };     // of scrollbars
+inline const juce::Colour value         { 0xff363a3e };     // a slider's field up to its value
+inline const juce::Colour valueHover    { 0xff42474b };
+inline const juce::Colour valueOff      { 0xff232528 };
 inline const juce::Colour railFill      { 0xff8f9391 };     // a small fader's rail up to its thumb
 }
 
@@ -90,13 +93,17 @@ inline const Shade row          { juce::Colour (0xff383c40), juce::Colour (0xff3
 inline const Shade strip        { juce::Colour (0xff41464b), juce::Colour (0xff33373b) };      // selected mixer strip
 inline const Shade capsule      { juce::Colour (0xff3a3e42), juce::Colour (0xff313437) };      // transport keys
 inline const Shade header       { juce::Colour (0xff3a3e42), juce::Colour (0xff32363a) };      // of a device
-inline const Shade fill         { juce::Colour (0xff474c51), juce::Colour (0xff3c4044) };      // a slider up to its value
-inline const Shade fillHover    { juce::Colour (0xff52575d), juce::Colour (0xff464b50) };
 inline const Shade stepEven     { juce::Colour (0xff44484d), juce::Colour (0xff3b3f43) };      // empty steps, by beat
 inline const Shade stepOdd      { juce::Colour (0xff363a3e), juce::Colour (0xff2f3236) };
 
 /** A coloured face: 7 % toward white at the top, 6 % toward black at the bottom. */
 inline Shade of (juce::Colour c)     { return { c.interpolatedWith (juce::Colours::white, 0.07f), c.interpolatedWith (juce::Colours::black, 0.06f) }; }
+}
+
+namespace colour
+{
+/** The face of something that is on but can't be changed now, with ink on it. */
+inline juce::Colour onButOff (juce::Colour active)      { return active.interpolatedWith (panel, 0.6f); }
 }
 
 namespace size

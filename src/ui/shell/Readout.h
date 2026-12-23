@@ -9,7 +9,7 @@ namespace daw::ui
 class Readout final : public juce::Component, public HintSource, public juce::SettableTooltipClient, private FrameClock::Client, private Workspace::Listener
 {
 public:
-    static constexpr int idealWidth = 388, tightWidth = 328;       // the second for small windows
+    static constexpr int idealWidth = 388, tightWidth = 332;       // the second for small windows
 
     explicit Readout (Workspace&);
     ~Readout() override;

@@ -37,6 +37,12 @@ void fillVolume (juce::Graphics& g, const timegate::Pattern& pattern, juce::Rect
     g.fillPath (volumePath (pattern, area));
 }
 
+bool isAlwaysOpen (const timegate::Pattern& pattern)
+{
+    for (int i = 0; i < 64; ++i) if (pattern.volume.at (i / 64.0).value < 0.999) return false;
+    return true;
+}
+
 /** Where in the pattern the sound that is heard comes from. A diagonal is normal speed, level
     stands still, and falling plays backwards. */
 juce::Path timePath (const timegate::Pattern& pattern, juce::Rectangle<float> area)
@@ -130,15 +136,26 @@ void GatePatternList::paint (juce::Graphics& g)
         const auto box = cell (slot).toFloat();
         if (! g.clipRegionIntersects (cell (slot))) continue;
         const bool isCurrent = slot == shown;
-        if (isCurrent)              drawRaised (g, box, shade::fill, size::radiusNote);
-        else if (slot == hovered)   fillRounded (g, box, colour::control, size::radiusNote);
+        if (isCurrent)              drawRaised (g, box, shade::face, size::radiusControl);
+        else if (slot == hovered)   fillRounded (g, box, colour::control, size::radiusControl);
 
         if (const auto* pattern = patternIn (device, slot))
         {
-            const auto inside = box.reduced (4.0f);
-            fillVolume (g, *pattern, inside, device.colour(), isCurrent ? 0.9f : 0.45f);
-            g.setColour (isCurrent ? colour::on : colour::text3);
-            g.strokePath (timePath (*pattern, inside), juce::PathStrokeType (1.0f));
+            // Most patterns leave the volume alone, so that is a faint ground for the curve.
+            const auto inside = box.withTrimmedBottom (1.0f).reduced (3.0f);
+            if (isAlwaysOpen (*pattern))
+                fillRounded (g, inside, device.colour().withAlpha (isCurrent ? 0.25f : 0.10f), size::radiusNote);
+            else
+            {
+                const juce::Graphics::ScopedSaveState state (g);
+                juce::Path shape;
+                shape.addRoundedRectangle (inside, size::radiusNote);
+                g.reduceClipRegion (shape);
+                fillVolume (g, *pattern, inside, device.colour(), isCurrent ? 0.9f : 0.5f);
+            }
+
+            g.setColour (isCurrent ? colour::on : colour::text2);
+            g.strokePath (timePath (*pattern, inside.reduced (2.0f)), juce::PathStrokeType (1.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
     }
 }

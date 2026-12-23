@@ -39,7 +39,7 @@ void Segmented::setSelected (int index)
 void Segmented::paint (juce::Graphics& g)
 {
     drawSunk (g, getLocalBounds().toFloat(), size::radiusControl);
-    auto rest = getLocalBounds().withTrimmedBottom (1).reduced (2);
+    auto rest = getLocalBounds().reduced (2);       // the last line is the light under the well, as that of a cell is its shade
 
     for (int i = 0; i < (int) options.size(); ++i)
     {
@@ -47,10 +47,12 @@ void Segmented::paint (juce::Graphics& g)
         const auto cell = rest.removeFromLeft (widthOf (o));
         rest.removeFromLeft (1);
 
-        if (i == selected)      drawRaised (g, cell.toFloat(), isEnabled() ? shade::onFace : Shade (colour::textOff), size::radiusNote);
-        else if (i == hovered)  fillRounded (g, cell.toFloat(), colour::control, size::radiusNote);
+        const auto flat = cell.toFloat().withTrimmedBottom (1.0f);
+        if (i == selected && ! isEnabled()) fillRounded (g, flat, colour::onButOff (colour::on), size::radiusNote);
+        else if (i == selected)             drawRaised (g, cell.toFloat(), isQuiet ? shade::face : shade::onFace, size::radiusNote);
+        else if (i == hovered)              fillRounded (g, flat, colour::control, size::radiusNote);
 
-        g.setColour (i == selected ? colour::ink : ! isEnabled() ? colour::textOff : i == hovered ? colour::text : colour::text2);
+        g.setColour (i == selected ? (isQuiet && isEnabled() ? colour::text : colour::ink) : ! isEnabled() ? colour::textOff : i == hovered ? colour::text : colour::text2);
         const auto content = cell.withY (0).withHeight (getHeight());       // in line with the controls beside it
         if (o.icon != Icon::none) drawIcon (g, o.icon, (o.label.isEmpty() ? content : content.withWidth (24)).toFloat(), 13.0f);
         if (o.label.isNotEmpty()) drawText (g, o.label, i == selected ? TextStyle::strong : TextStyle::body, content, juce::Justification::centred);
@@ -118,6 +120,11 @@ void Dropdown::paint (juce::Graphics& g)
 
     g.setColour (! isEnabled() ? colour::textOff : isOpen ? colour::ink : colour::text);
     if (const auto* item = current()) drawText (g, item->text, isStrong ? TextStyle::strong : TextStyle::body, content);
+    else if (textWhenNone.isNotEmpty())
+    {
+        if (isEnabled() && ! isOpen) g.setColour (colour::text3);
+        drawText (g, textWhenNone, TextStyle::body, content);
+    }
 }
 
 void Dropdown::mouseDown (const juce::MouseEvent&)  { if (isEnabled()) open(); }

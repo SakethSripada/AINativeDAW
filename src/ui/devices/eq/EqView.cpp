@@ -54,18 +54,14 @@ void EqBandPanel::resized()
     auto second = area.removeFromTop (ParameterKnob::cellHeight);
     placeKnobs (second, { idOf ("dynamicRange"), idOf ("threshold"), "" });
     place (idOf ("autoThreshold"), second.removeFromRight (width / 3).withSizeKeepingCentre (50, size::controlHeight).withY (second.getY() + 7));
-    area.removeFromTop (2);
+    area.removeFromTop (size::relatedGap);
 
-    auto times = area.removeFromTop (ParameterSlider::height);
-    place (idOf ("attack"), times.removeFromLeft (width / 2 - 2));
-    place (idOf ("release"), times.withTrimmedLeft (4));
+    shareRow (area.removeFromTop (ParameterSlider::height), { idOf ("attack"), idOf ("release") });
     area.removeFromTop (size::gap);
     place (idOf ("detector"), area.removeFromTop (size::controlHeight));
     area.removeFromTop (size::gap);
 
-    auto last = area.removeFromTop (size::controlHeight);
-    place (idOf ("slope"), last.removeFromLeft (width / 2 - 2));
-    place (idOf ("channel"), last.withTrimmedLeft (4));
+    shareRow (area.removeFromTop (size::controlHeight), { idOf ("slope"), idOf ("channel") });
 }
 
 void EqBandPanel::paint (juce::Graphics& g)
@@ -164,8 +160,7 @@ void EqView::resized()
     place ("phase", below.removeFromLeft (108));
     below.removeFromLeft (size::gap);
 
-    const int each = below.getWidth() / 3;
-    for (auto* id : { "gainScale", "output", "mix" }) place (id, below.removeFromLeft (each).withTrimmedRight (size::gap).withSizeKeepingCentre (each - size::gap, ParameterSlider::height));
+    shareRow (below.withSizeKeepingCentre (below.getWidth(), ParameterSlider::height), { "gainScale", "output", "mix" });
 }
 
 void EqView::paint (juce::Graphics& g)

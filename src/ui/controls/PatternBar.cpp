@@ -6,6 +6,7 @@ PatternBar::PatternBar (Workspace& w) : workspace (w), actions (w)
 {
     for (auto* c : std::initializer_list<juce::Component*> { &patterns, &add, &copy }) addAndMakeVisible (c);
     patterns.setStrong (true);
+    patterns.setTextWhenNone ("No pattern");
     add.setTooltip (tooltipFor (Action::newPattern));
     copy.setTooltip (tooltipFor (Action::duplicatePattern));
     add.onClick = [this] { actions.perform (Action::newPattern, *this); };
@@ -46,7 +47,8 @@ void PatternBar::update()
 void PatternBar::paint (juce::Graphics& g)
 {
     const auto* p = workspace.scene.pattern (workspace.selection.pattern());
-    const auto* owner = p != nullptr ? workspace.scene.track (p->owner) : nullptr;
+    if (p == nullptr) return;
+    const auto* owner = workspace.scene.track (p->owner);
     fillRounded (g, juce::Rectangle<int> (0, (getHeight() - 8) / 2, 8, 8).toFloat(), owner != nullptr ? owner->colour : colour::thumb, size::radiusNote);
 }
 

@@ -48,29 +48,20 @@ void OscillatorPage::resized()
     place (id ("route"), top.removeFromRight (140));
     area.removeFromTop (6);
 
-    auto middle = area.removeFromTop (90);
+    auto middle = area.removeFromTop (88);
     table.setBounds (middle.removeFromLeft (170));
     middle.removeFromLeft (8);
     placeRow (middle.removeFromTop (ParameterKnob::cellHeight), { "position", "warp", "modAmount", "level" });
-    const int third = middle.getWidth() / 3;
-    middle.removeFromTop (6);
-    place (id ("warpMode"), middle.removeFromLeft (third).withTrimmedRight (size::gap));
-    place (id ("modMode"), middle.removeFromLeft (third).withTrimmedRight (size::gap));
-    place (id ("modSource"), middle);
+    middle.removeFromTop (size::gap);
+    shareRow (middle, { id ("warpMode"), id ("modMode"), id ("modSource") });
 
-    area.removeFromTop (6);
+    area.removeFromTop (size::gap);
     placeRow (area.removeFromTop (ParameterKnob::cellHeight), { "octave", "semitones", "fine", "unison", "detune", "blend", "spread" });
-    area.removeFromTop (2);
+    area.removeFromTop (size::relatedGap);
 
-    const auto sliders = [&] (std::initializer_list<const char*> names)
-    {
-        auto row = area.removeFromTop (16);
-        const int each = row.getWidth() / 3;
-        for (auto* name : names) place (id (name), row.removeFromLeft (each).withTrimmedRight (size::gap));
-        area.removeFromTop (3);
-    };
-    sliders ({ "pan", "phase", "randomPhase" });
-    sliders ({ "detuneCurve", "positionSpread", "warpSpread" });
+    shareRow (area.removeFromTop (16), { id ("pan"), id ("phase"), id ("randomPhase") });
+    area.removeFromTop (2);
+    shareRow (area.removeFromTop (16), { id ("detuneCurve"), id ("positionSpread"), id ("warpSpread") });
 }
 
 //==============================================================================
@@ -189,10 +180,8 @@ void SynthEnvelopePage::refresh()
 void SynthEnvelopePage::resized()
 {
     auto area = getLocalBounds();
-    auto curves = area.removeFromBottom (18);
-    place (id ("attackCurve"), curves.removeFromLeft (curves.getWidth() / 2 - 2));
-    place (id ("decayCurve"), curves.withTrimmedLeft (4));
-    area.removeFromBottom (4);
+    shareRow (area.removeFromBottom (18), { id ("attackCurve"), id ("decayCurve") });
+    area.removeFromBottom (size::relatedGap);
     placeRow (area.removeFromBottom (ParameterKnob::cellHeight), { "delay", "attack", "hold", "decay", "sustain", "release" });
     area.removeFromBottom (6);
     editor.setBounds (area);
@@ -228,10 +217,8 @@ void SynthLfoPage::resized()
     area.removeFromBottom (6);
     display.setBounds (area);
 
-    const int each = (choices.getWidth() - 40) / 4;
-    place (id ("shape"), choices.removeFromLeft (each + 40).withTrimmedRight (size::gap));
-    for (auto* name : { "mode", "sync" }) place (id (name), choices.removeFromLeft (each).withTrimmedRight (size::gap));
-    place (id ("length"), choices);
+    place (id ("shape"), choices.removeFromLeft ((choices.getWidth() - 40) / 4 + 40).withTrimmedRight (size::gap));
+    shareRow (choices, { id ("mode"), id ("sync"), id ("length") });
 }
 
 //==============================================================================

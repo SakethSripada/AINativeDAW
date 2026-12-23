@@ -25,6 +25,12 @@ public:
         plain.setLabel ("Quantise");
         active.setToggleState (true, juce::dontSendNotification);
         muted.setToggleState (true, juce::dontSendNotification);
+        fixed.setToggleState (true, juce::dontSendNotification);
+        fixed.setEnabled (false);
+        fixedMode.setSelected (1);
+        fixedMode.setEnabled (false);
+        locked.setValue (0.5);
+        locked.setEnabled (false);
         muted.setOnColour (colour::mute);
         disabled.setEnabled (false);
         add (plain, 24, 38, plain.idealWidth());
@@ -37,6 +43,7 @@ public:
         off.setItems ({ { 1, "Other" } });
         off.setSelected (1);
         off.setEnabled (false);
+        add (fixed, 440, 478, fixed.idealWidth());
         add (length, 400, 38, 70);
         add (mode, 478, 38, mode.idealWidth());
         add (off, 700, 38, 80);
@@ -61,6 +68,10 @@ public:
         add (slider, 400, 90, 150, 20);
         add (empty, 400, 114, 150, 20);
         slider.setValue (0.5);
+        full.setValue (1.0);
+        add (locked, 600, 478, 120, 20);
+        add (full, 730, 478, 120, 20);
+        add (fixedMode, 494, 478, fixedMode.idealWidth());
         add (check, 700, 90, check.idealWidth(), 20);
         add (unchecked, 700, 112, unchecked.idealWidth(), 20);
         check.setToggleState (true, juce::dontSendNotification);
@@ -216,12 +227,13 @@ private:
     }
 
     ui::Button plain { "Quantise", ui::Icon::none, "Quantise", ui::Button::Face::solid }, active { "On", ui::Icon::none, "On", ui::Button::Face::solid },
-               disabled { "Disabled", ui::Icon::none, "Disabled", ui::Button::Face::solid }, muted { "Mute", ui::Icon::none, "Mute", ui::Button::Face::solid };
+               disabled { "Disabled", ui::Icon::none, "Disabled", ui::Button::Face::solid }, muted { "Mute", ui::Icon::none, "Mute", ui::Button::Face::solid },
+               fixed { "Auto", ui::Icon::none, "Auto", ui::Button::Face::solid };
     ui::Dropdown length { "Length" }, off { "Off" };
-    ui::Segmented mode { "Mode", { { ui::Icon::none, "Pattern", "Pattern", {} }, { ui::Icon::none, "Song", "Song", {} } } };
+    ui::Segmented mode { "Mode", { { ui::Icon::none, "Pattern", "Pattern", {} }, { ui::Icon::none, "Song", "Song", {} } } }, fixedMode { "Mode, fixed", { { ui::Icon::none, "Off", "Off", {} }, { ui::Icon::none, "On", "On", {} } } };
     ui::Knob arc { named ("a"), ui::Knob::Size::large }, middle { named ("b"), ui::Knob::Size::large, true }, dead { named ("c"), ui::Knob::Size::large },
              medium { named ("d"), ui::Knob::Size::medium }, panKnob { named ("e"), ui::Knob::Size::small, true }, levelKnob { named ("f"), ui::Knob::Size::small };
-    ui::SliderBar slider { named ("Pan") }, empty { named ("Phase") };
+    ui::SliderBar slider { named ("Pan") }, empty { named ("Phase") }, locked { named ("Attack") }, full { named ("Mix") };
     ui::Fader fader { named ("Level"), ui::Fader::Direction::vertical }, rail { named ("Level"), ui::Fader::Direction::horizontal };
     ui::CheckBox check { "Keep the tempo" }, unchecked { "Loop" };
     juce::TextEditor field;

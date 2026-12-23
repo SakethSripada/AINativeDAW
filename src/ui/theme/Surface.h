@@ -13,6 +13,7 @@
     Which to use:
       a button, a key, the chosen cell of a group      drawRaised (g, area, shade::face, size::radiusControl)
       a field, a dropdown, a graph, a group of cells   drawSunk (g, area, size::radiusControl)
+      the part of a field up to its value              drawValue over the same area
       a graph that fills its whole area                paint it, then finishWell (g, area, colour::panel)
       a region of the window                           its children paint, then drawSheetCorners over them
       a flat shape, many times                         fillRounded
@@ -39,10 +40,14 @@ float cornerRadius (float width, float height, float wanted);
 constexpr float innerRadius (float outer, float gapBetween)     { return outer > gapBetween ? outer - gapBetween : 0.0f; }
 
 //==============================================================================
-/** Something to press. */
+/** Something to press. Without a round corner at the bottom it goes on into what is below, as the
+    header of a panel does, and has no shade under it. */
 void drawRaised (juce::Graphics&, juce::Rectangle<float> area, const Shade&, float radius, Corners = allCorners);
 /** Something that holds a value or a group of cells. A pressed button is sunk too. */
 void drawSunk (juce::Graphics&, juce::Rectangle<float> area, float radius, juce::Colour fill = colour::well);
+/** Fills a sunk shape from the left up to `width`. It ends straight, because text crosses that end,
+    and only at the far side takes on the corners of the shape. */
+void drawValue (juce::Graphics&, juce::Rectangle<float> area, float width, juce::Colour, float radius);
 /** The edge of a sunk shape over content that filled the area to its corners. */
 void finishWell (juce::Graphics&, juce::Rectangle<float> area, juce::Colour outside, float radius = size::radiusControl);
 

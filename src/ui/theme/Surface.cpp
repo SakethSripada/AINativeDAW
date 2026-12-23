@@ -168,8 +168,9 @@ void drawRaised (juce::Graphics& g, juce::Rectangle<float> area, const Shade& s,
     drawMaybeCached (g, grid, Kind::raised, area, { s.top.getARGB(), s.bottom.getARGB(), packed (radius), corners }, [&] (juce::Graphics& to, juce::Rectangle<float> r)
     {
         const auto line = grid.line();
-        const auto body = r.withTrimmedBottom (line);
-        fillBelow (to, r, radius, line, colour::shadeUnder, corners);
+        const bool endsHere = (corners & bottomCorners) != 0;
+        const auto body = r.withTrimmedBottom (endsHere ? line : 0.0f);
+        if (endsHere) fillBelow (to, r, radius, line, colour::shadeUnder, corners);
         fillLarge (to, grid, body, s, radius, corners);
         to.setColour (colour::lightEdge);
         to.fillPath (topLine (body, radius, line, corners));
@@ -196,6 +197,31 @@ void drawSunk (juce::Graphics& g, juce::Rectangle<float> area, float wanted, juc
         to.setColour (colour::sinkEdge);
         to.fillPath (topLine (body, radius, line, allCorners));
     });
+}
+
+void drawValue (juce::Graphics& g, juce::Rectangle<float> area, float width, juce::Colour c, float wanted)
+{
+    const PixelGrid grid (g);
+    const auto r = grid.snapped (area).withTrimmedBottom (grid.line());
+    const float end = juce::jmin (grid.x (area.getX() + width), r.getRight());
+    if (end <= r.getX() || r.isEmpty()) return;
+
+    const auto radius = cornerRadius (area.getWidth(), area.getHeight(), wanted) * grid.scale();
+    const int pixels = (int) std::ceil (radius - 0.01f);
+    const float side = (float) pixels / grid.scale(), right = r.getRight() - side;
+    g.setColour (c);
+    g.fillRect (r.reduced (0.0f, side).withRight (end));
+    for (float y : { r.getY(), r.getBottom() - side })
+        if (end > r.getX() + side) g.fillRect (juce::Rectangle<float>::leftTopRightBottom (r.getX() + side, y, juce::jmin (end, right), y + side));
+
+    // The pictures of the corners are cut where the value ends.
+    const auto& parts = cornersOf (Kind::corners, c, radius, pixels, grid.scale());
+    for (std::size_t i = 0; i < parts.size(); ++i)
+    {
+        const juce::Point<float> corner { i % 2 == 0 ? r.getX() : right, i < 2 ? r.getY() : r.getBottom() - side };
+        if (const int shown = juce::jmin (pixels, grid.count (end - corner.x)); shown > 0)
+            copyImage (g, grid, shown == pixels ? parts[i] : parts[i].getClippedImage ({ 0, 0, shown, pixels }), corner);
+    }
 }
 
 void finishWell (juce::Graphics& g, juce::Rectangle<float> area, juce::Colour outside, float radius)

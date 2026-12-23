@@ -15,9 +15,7 @@ public:
         std::function<void()> run;
     };
 
-    enum class Tone { problem, question };
-
-    explicit NoticeBar (Tone t) : tone (t)       { setOpaque (true); }
+    NoticeBar()                                 { setOpaque (true); }
 
     /** Tells the window that the bar came or went, so that it lays itself out again. */
     std::function<void()> onVisibilityChanged;
@@ -32,6 +30,7 @@ public:
         for (auto& choice : choices)
         {
             buttons.push_back (std::make_unique<Button> (choice.name, Icon::none, choice.name, Button::Face::solid));
+            buttons.back()->setToggleState (buttons.size() == 1, juce::dontSendNotification);      // the main one comes first
             addAndMakeVisible (*buttons.back());
 
             // Later, because what the choice does may replace these buttons.
@@ -51,7 +50,7 @@ public:
     void paint (juce::Graphics& g) override
     {
         g.fillAll (colour::raised);
-        drawDot (g, { (float) size::inset + 4.0f, (float) getHeight() / 2.0f }, 7.0f, tone == Tone::problem ? colour::mute : colour::on);
+        drawDot (g, { (float) size::inset + 4.0f, (float) getHeight() / 2.0f }, 7.0f, colour::mute);
         g.setColour (colour::text);
         drawText (g, text, TextStyle::strong, getLocalBounds().withLeft (size::inset + 16).withRight ((buttons.empty() ? getWidth() : buttons.front()->getX()) - size::inset));
     }
@@ -69,7 +68,6 @@ public:
     }
 
 private:
-    const Tone tone;
     juce::String text;
     std::vector<std::unique_ptr<Button>> buttons;
 

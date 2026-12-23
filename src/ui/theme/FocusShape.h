@@ -13,4 +13,9 @@ struct FocusShape
     virtual ~FocusShape() = default;
     virtual Shape focusShape() const = 0;
 };
+
+/** Where the ring around a control goes, in the coordinates of its parent. It lies just outside,
+    but the parent can't show more than its own area: where a control fills that, the ring moves
+    inward as a whole and keeps its shape. */
+FocusShape::Shape focusRingAround (const juce::Component&);
 }

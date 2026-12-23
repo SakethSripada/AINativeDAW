@@ -34,6 +34,8 @@ protected:
     /** Side by side from the left with the same space for each; "" leaves a place empty. */
     void placeKnobs (juce::Rectangle<int> row, std::initializer_list<std::string_view>);
     void place (std::string_view id, juce::Rectangle<int> area)     { control (id).setBounds (area); }
+    /** Side by side with equal widths and a gap between them, up to both ends of the row. */
+    void shareRow (juce::Rectangle<int> row, const std::vector<std::string>& ids, int gap = size::gap);
 
     /** A small heading over some controls. Call from resized(), after clearHeadings(). */
     void addHeading (const char* text, juce::Rectangle<int> area)   { headings.push_back ({ text, area }); }
