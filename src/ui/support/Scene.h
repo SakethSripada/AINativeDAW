@@ -37,12 +37,19 @@ struct ClipItem
     Ticks end() const       { return start + length; }
 };
 
+struct SectionItem
+{
+    int number = 0;
+    juce::String name;
+    Ticks start = 0, end = 0;
+};
+
 /** The project as flat arrays that views draw from, kept up to date from the changes that
     commands report. Reading the engine's own objects while painting would be far too slow. */
 class Scene
 {
 public:
-    enum Part { tracks = 1, mixer = 2, clips = 4, patterns = 8, song = 16, everything = 31 };
+    enum Part { tracks = 1, mixer = 2, clips = 4, patterns = 8, song = 16, sections = 32, everything = 63 };
 
     explicit Scene (const Project&);
 
@@ -55,9 +62,12 @@ public:
     const std::vector<ClipItem>& clipList() const           { return clipItems; }       // by start
     const std::vector<PatternItem>& patternList() const     { return patternItems; }
 
+    const std::vector<SectionItem>& sectionList() const     { return sectionItems; }    // by start
+
     const TrackItem* track (int number) const;
     const PatternItem* pattern (int number) const;
     const ClipItem* clip (int number) const;
+    const SectionItem* section (int number) const;
 
     /** The clip of a pattern that plays at this time, or nullptr. */
     const ClipItem* clipAt (int pattern, Ticks) const;
@@ -76,6 +86,7 @@ private:
     std::vector<TrackItem> trackItems;
     std::vector<ClipItem> clipItems;
     std::vector<PatternItem> patternItems;
+    std::vector<SectionItem> sectionItems;
     std::unordered_map<int, std::size_t> trackPlaces, patternPlaces, clipPlaces;
     Ticks ticksPerBar = 4 * notation::ticksPerBeat;
     double songTempo = 120.0, masterLevel = 0.0;
@@ -88,6 +99,7 @@ private:
     void readClips();
     void readClips (const std::vector<int>& numbers);
     void readSong();
+    void readSections();
     void indexClips();
 };
 }

@@ -96,11 +96,12 @@ void TimeRuler::mouseDown (const juce::MouseEvent& e)
 {
     pressedAt = juce::jmax<Ticks> (0, axis.toTicks (e.position.x));
     isDragging = false;
+    if (onMenu && e.mods.isPopupMenu()) onMenu (pressedAt);
 }
 
 void TimeRuler::mouseDrag (const juce::MouseEvent& e)
 {
-    if (! showsLoop || (! isDragging && ! isRealDrag (e))) return;
+    if (! showsLoop || e.mods.isPopupMenu() || (! isDragging && ! isRealDrag (e))) return;
     isDragging = true;
     const auto step = e.mods.isAltDown() ? 0 : grid;
     const auto now = juce::jmax<Ticks> (0, axis.toTicks (e.position.x));
@@ -110,7 +111,7 @@ void TimeRuler::mouseDrag (const juce::MouseEvent& e)
 
 void TimeRuler::mouseUp (const juce::MouseEvent& e)
 {
-    if (! isDragging && e.mouseWasClicked() && e.getNumberOfClicks() == 1 && onLocate) onLocate (e.mods.isAltDown() ? pressedAt : snap::nearest (pressedAt, juce::jmin (grid, notation::ticksPerBeat)));
+    if (! isDragging && ! e.mods.isPopupMenu() && e.mouseWasClicked() && e.getNumberOfClicks() == 1 && onLocate) onLocate (e.mods.isAltDown() ? pressedAt : snap::nearest (pressedAt, juce::jmin (grid, notation::ticksPerBeat)));
     isDragging = false;
 }
 

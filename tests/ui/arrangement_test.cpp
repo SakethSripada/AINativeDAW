@@ -258,3 +258,77 @@ TEST_CASE_METHOD (Song, "dragging a header reorders and regroups", "[ui][tracks]
     CHECK (scene().track (lead)->parent == group);
     CHECK (scene().trackList()[2].number == lead);
 }
+
+namespace
+{
+/** Verse over bars 1 to 4 and Hook over bars 5 and 6, on top of the song. */
+struct Sectioned : Song
+{
+    Sectioned()
+    {
+        REQUIRE (session.run ("section.add('Verse', at=1); section.add('Hook', at=5)", {}));
+        view->song().refresh();
+    }
+
+    SectionStrip& strip()                   { return view->song().sectionStrip(); }
+    juce::Point<int> on (Ticks t)           { return { juce::roundToInt (state().axis.toX (t)), 10 }; }
+
+    std::string order() const
+    {
+        std::string text;
+        for (auto& s : view->state().scene.sectionList()) text += s.name.toStdString() + " " + std::to_string (s.start / bar + 1) + ".." + std::to_string (s.end / bar + 1) + " ";
+        return text;
+    }
+};
+}
+
+TEST_CASE_METHOD (Song, "sections take no room until there are any", "[ui][arrangement][sections]")
+{
+    CHECK (view->song().sectionStrip().getHeight() == 0);
+    REQUIRE (session.run ("section.add('Hook', at=5)", {}));
+    CHECK (view->song().sectionStrip().getHeight() == SectionStrip::height);
+    REQUIRE (session.undo());
+    CHECK (view->song().sectionStrip().getHeight() == 0);
+
+    transport.setPosition (4 * bar + beat);
+    view->perform (Action::newSection);
+    REQUIRE (scene().sectionList().size() == 1);
+    CHECK (scene().sectionList().front().start == 4 * bar);
+}
+
+TEST_CASE_METHOD (Sectioned, "dragging a section takes its clips along", "[ui][arrangement][sections]")
+{
+    CHECK (order() == "Verse 1..5 Hook 5..7 ");
+    const auto revision = session.revision();
+    drag (strip(), on (5 * bar), on (beat));
+    CHECK (order() == "Hook 1..3 Verse 3..5 ");         // the last section ends with its last clip
+    CHECK (scene().clip (2)->start == 0);
+    CHECK (scene().clip (1)->start == 2 * bar);
+    CHECK (session.revision() == revision + 1);
+    REQUIRE (session.undo());
+    CHECK (order() == "Verse 1..5 Hook 5..7 ");
+
+    drag (strip(), on (5 * bar), on (beat), shift);
+    CHECK (order() == "Hook 1..3 Verse 3..7 Hook 7..9 ");
+    CHECK (scene().clipList().size() == 4);
+}
+
+TEST_CASE_METHOD (Sectioned, "dragging a section's edge leaves the clips alone", "[ui][arrangement][sections]")
+{
+    drag (strip(), on (4 * bar).translated (2, 0), on (3 * bar).translated (2, 0));
+    CHECK (order() == "Verse 1..4 Hook 4..7 ");
+    CHECK (scene().clip (2)->start == 4 * bar);
+}
+
+TEST_CASE_METHOD (Sectioned, "clicking a section sets the loop, and Escape gives a drag up", "[ui][arrangement][sections]")
+{
+    click (strip(), on (5 * bar));
+    CHECK (selection().range() == TimeRange { 4 * bar, 6 * bar });
+    CHECK (transport.loopRange().start == 4 * bar);
+    CHECK (transport.loopRange().end == 6 * bar);
+
+    drag (strip(), on (5 * bar), on (beat), juce::ModifierKeys::leftButtonModifier, false);
+    CHECK (view->song().stepBack());
+    strip().mouseUp (event (strip(), on (beat), on (5 * bar)));
+    CHECK (order() == "Verse 1..5 Hook 5..7 ");
+}

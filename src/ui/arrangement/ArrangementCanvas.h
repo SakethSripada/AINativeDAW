@@ -28,6 +28,9 @@ public:
     void setMarquee (juce::Rectangle<int> contentArea);     // empty to remove it
     bool cancelDrag();
 
+    /** A line where a dragged section would go. */
+    void setDropLine (std::optional<Ticks> t)       { dropLine = t; repaint(); }
+
     void paint (juce::Graphics&) override;
     void frame (double) override;
 
@@ -47,6 +50,7 @@ private:
     juce::Rectangle<int> marquee;
     int hoveredClip = 0, hoveredPattern = 0;
     int playheadX = -1;
+    std::optional<Ticks> dropLine;
     bool isFollowing = true, wasPlaying = false;
 
     std::unique_ptr<CanvasDrag> beginDrag (const juce::MouseEvent&);

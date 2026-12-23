@@ -42,6 +42,8 @@ const std::vector<ActionInfo>& allActions()
         { Action::previousTrack,     "Previous track",       "Track",   { key (K::upKey, ctrl) }, true },
         { Action::nextTrack,         "Next track",           "Track",   { key (K::downKey, ctrl) } },
 
+        { Action::newSection,        "New section",          "Track",   { key ('m', shift) }, true },
+
         { Action::newPattern,        "New pattern",          "Pattern", { key ('p', ctrl | shift) } },
         { Action::duplicatePattern,  "Duplicate pattern",    "Pattern", {} },
         { Action::renamePattern,     "Rename pattern",       "Pattern", {} },
