@@ -58,3 +58,6 @@ if(Python3_FOUND)
     set_tests_properties(mcp_end_to_end PROPERTIES TIMEOUT 120)
 endif()
 add_subdirectory(ui)
+
+add_executable(daw_playback_bench bench/playback_bench.cpp)
+target_link_libraries(daw_playback_bench PRIVATE daw_commands daw_devices daw_engine)

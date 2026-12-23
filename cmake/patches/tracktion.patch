@@ -89,6 +89,61 @@ index 7d578c3..3426e6b 100644
  }
  
  EditTimeRange getFullRange (const AutomationCurve& curve)
+diff --git a/modules/tracktion_engine/model/edit/tracktion_EditUtilities.cpp b/modules/tracktion_engine/model/edit/tracktion_EditUtilities.cpp
+index 92ae4ac..297ab37 100644
+--- a/modules/tracktion_engine/model/edit/tracktion_EditUtilities.cpp
++++ b/modules/tracktion_engine/model/edit/tracktion_EditUtilities.cpp
+@@ -1071,6 +1071,14 @@ Plugin::Ptr findPluginForID (const Edit& edit, EditItemID id)
+ 
+ Track* getTrackContainingPlugin (const Edit& edit, const Plugin* p)
+ {
++    // DAW: this is asked for every plugin when playback is built, and looking through the clips of
++    // every track took most of that time in a long song. The plugin's state is inside its track's.
++    if (p != nullptr)
++        for (auto parent = p->state.getParent(); parent.isValid(); parent = parent.getParent())
++            if (TrackList::isTrack (parent))
++                if (auto track = findTrackForState (edit, parent); track != nullptr && track->containsPlugin (p))
++                    return track;
++
+     return findTrackForPredicate (edit, [p] (Track& t) { return t.containsPlugin (p); });
+ }
+ 
+diff --git a/modules/tracktion_engine/model/edit/tracktion_QuantisationType.cpp b/modules/tracktion_engine/model/edit/tracktion_QuantisationType.cpp
+index 27fe1c3..c09122f 100644
+--- a/modules/tracktion_engine/model/edit/tracktion_QuantisationType.cpp
++++ b/modules/tracktion_engine/model/edit/tracktion_QuantisationType.cpp
+@@ -91,16 +91,24 @@ void QuantisationType::initialiseCachedValues (juce::UndoManager* um)
+ 
+ void QuantisationType::updateType()
+ {
+-    auto typeNameToIndex = [] (const juce::String& newTypeName) -> int
++    // DAW: every clip copies its type each time playback is built, so the usual case of having
++    // none must be free, and the names of the types are only taken apart once.
++    static const auto fractions = []
+     {
+-        int newType = 0;
+-        auto targetFraction = stripNoteAnnotation (newTypeName).retainCharacters ("0123456789/");
++        juce::StringArray list;
++
++        for (auto& type : quantisationTypes)
++            list.add (juce::String (type.name).retainCharacters ("0123456789/"));
++
++        return list;
++    }();
+ 
+-        for (int i = juce::numElementsInArray (quantisationTypes); --i >= 0;)
+-            if (targetFraction == juce::String (quantisationTypes[i].name).retainCharacters ("0123456789/"))
+-                return i;
++    auto typeNameToIndex = [] (const juce::String& newTypeName) -> int
++    {
++        if (newTypeName.isEmpty())
++            return 0;
+ 
+-        return newType;
++        return std::max (0, fractions.indexOf (stripNoteAnnotation (newTypeName).retainCharacters ("0123456789/")));
+     };
+ 
+     typeIndex = typeNameToIndex (typeName);
 diff --git a/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp b/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp
 index 9b10781..ab72886 100644
 --- a/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp
