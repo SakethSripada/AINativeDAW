@@ -56,7 +56,20 @@ public:
     {
         while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {}
     }
+
+    std::unique_ptr<juce::Component> createPluginWindow (te::PluginWindowState& state) override
+    {
+        auto* window = dynamic_cast<te::Plugin::WindowState*> (&state);
+        return window != nullptr && createWindow ? createWindow (window->plugin) : nullptr;
+    }
+
+    PluginWindowFactory createWindow;
 };
+}
+
+void setPluginWindowFactory (te::Engine& engine, PluginWindowFactory factory)
+{
+    dynamic_cast<UI&> (engine.getUIBehaviour()).createWindow = std::move (factory);
 }
 
 std::unique_ptr<te::Engine> createEngine (const juce::String& applicationName)

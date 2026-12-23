@@ -17,6 +17,11 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     steps->onRenameTrack = [this] (int track) { renameTrack (track); };
     dock.setEditor (Editor::steps, std::move (steps));
     dock.setEditor (Editor::notes, std::make_unique<NotesView> (workspace));
+
+    auto mixer = std::make_unique<MixerView> (workspace);
+    mixer->onRenameTrack = [this] (int track) { renameTrack (track); };
+    dock.setEditor (Editor::mixer, std::move (mixer));
+    dock.setEditor (Editor::devices, std::make_unique<DevicesView> (workspace));
     dock.onStateChanged = [this] { dockChanged(); };
 
     workspace.onProblem = [this] (juce::String text) { hints.say (text); };

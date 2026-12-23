@@ -1,6 +1,7 @@
 #include "DemoSong.h"
 #include "UiFixture.h"
 #include "commands/PatternCommands.h"
+#include "devices/DevicePlugin.h"
 #include <iostream>
 #include <numeric>
 
@@ -166,6 +167,15 @@ int runBenchmark()
 }
 
 //==============================================================================
+/** Something to see: what a user might have set. */
+std::string settingsFor (const std::string& device)
+{
+    if (device == "eq") return "d.b1.on = on\nd.b1.type = 'Low cut'\nd.b1.freq = 60\nd.b2.on = on\nd.b2.freq = 240\nd.b2.gain = -4\nd.b3.on = on\nd.b3.freq = 1100\nd.b3.gain = 1.5\nd.b4.on = on\n"
+                               "d.b4.freq = 3400\nd.b4.gain = -4.8\nd.b4.q = 3.2\nd.b5.on = on\nd.b5.type = 'High shelf'\nd.b5.freq = 9500\nd.b5.gain = 3\n";
+    if (device == "compressor") return "d.threshold = -24\nd.ratio = 4\n";
+    return {};
+}
+
 void save (juce::Component& c, const juce::File& file)
 {
     Painter painter (c, 2.0f);
@@ -174,6 +184,30 @@ void save (juce::Component& c, const juce::File& file)
     juce::FileOutputStream out (file);
     juce::PNGImageFormat().writeImageToStream (painter.image, out);
     std::cout << file.getFullPathName() << "\n";
+}
+
+/** Every built-in device on a track of its own, in the dock. */
+int saveDeviceShots (UiFixture& ui, const juce::File& folder)
+{
+    auto& view = *ui.view;
+    auto& w = view.state();
+    view.editors().show (ui::Editor::devices);
+    view.editors().setMaximised (false);
+
+    for (auto& type : devices::catalog())
+    {
+        const auto id = std::string (type.id);
+        const auto made = ui.session.run ("t = track.add('" + id + "')\nd = device.add(t, '" + id + "')\n" + settingsFor (id), {});
+        if (! made) { std::cerr << id << ": " << made.error().message << "\n"; return 1; }
+        const int track = made->bindings.at ("t").number;
+        w.selectTrack (track);
+        w.selection.setDevice (made->bindings.at ("d").number);
+        devices::waitForSamples (ui.session.project().edit());
+        for (int i = 0; i < 3; ++i) view.frameClock().tick (10.0 + i);
+        save (view.editors(), folder.getChildFile ("device-" + id + ".png"));
+    }
+
+    return 0;
 }
 
 int saveShots (const juce::File& folder)
@@ -208,8 +242,11 @@ int saveShots (const juce::File& folder)
     save (view, folder.getChildFile ("notes.png"));
     view.editors().setMaximised (false);
     view.editors().show (ui::Editor::mixer);
-    save (view, folder.getChildFile ("mixer-empty.png"));
-    return 0;
+    save (view, folder.getChildFile ("mixer-docked.png"));
+    view.editors().setMaximised (true);
+    save (view, folder.getChildFile ("mixer.png"));
+    view.editors().setMaximised (false);
+    return saveDeviceShots (ui, folder);
 }
 }
 }

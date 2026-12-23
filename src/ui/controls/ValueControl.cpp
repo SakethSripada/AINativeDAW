@@ -44,7 +44,18 @@ ValueControl::ValueControl (ValueSpec s) : details (std::move (s)), value (detai
     setMouseClickGrabsKeyboardFocus (false);
 }
 
-ValueControl::~ValueControl() = default;
+ValueControl::~ValueControl()
+{
+    if (dragOwner == this) dragOwner = nullptr;
+    if (wheelOwner == this) wheelOwner = nullptr;
+}
+
+bool ValueControl::cancelDrag()
+{
+    if (dragOwner == nullptr) return false;
+    dragOwner->finishDrag (false);
+    return true;
+}
 
 void ValueControl::setValue (double v)
 {
@@ -90,11 +101,19 @@ void ValueControl::mouseExit (const juce::MouseEvent&)
 
 void ValueControl::mouseDown (const juce::MouseEvent& e)
 {
+    if (e.mods.isPopupMenu())
+    {
+        finishWheel();
+        if (onMenu) onMenu();
+        return;
+    }
+
     if (! isEnabled() || ! e.mods.isLeftButtonDown()) return;
     finishWheel();
     if (e.mods.isAltDown()) return changeOnce (details.initial);
 
     dragging = true;
+    dragOwner = this;
     valueBeforeDrag = value;
     drag.begin (fraction());
     if (onBegin) onBegin();
@@ -108,7 +127,9 @@ void ValueControl::mouseDrag (const juce::MouseEvent& e)
     // The pointer hides and comes back to where it was, so a long drag never runs out of screen.
     e.source.enableUnboundedMouseMovement (true);
     const double distance = dragsHorizontally() ? e.position.x - e.mouseDownPosition.x : e.mouseDownPosition.y - e.position.y;
-    change (details.range.convertFrom0to1 (drag.move (distance / details.travel, e.mods.isShiftDown())));
+    const double wanted = drag.move (distance / details.travel, e.mods.isShiftDown());
+    const bool rests = details.detent && ! e.mods.isShiftDown() && std::abs (wanted - details.range.convertTo0to1 (*details.detent)) * details.travel < 4.0;
+    change (rests ? *details.detent : details.range.convertFrom0to1 (wanted));
 }
 
 void ValueControl::mouseUp (const juce::MouseEvent&)            { finishDrag (true); }
@@ -118,6 +139,7 @@ void ValueControl::finishDrag (bool shouldKeep)
 {
     if (! dragging) return;
     dragging = false;
+    dragOwner = nullptr;
     if (! shouldKeep) value = valueBeforeDrag;
     repaint();
     if (onEnd) onEnd (shouldKeep);

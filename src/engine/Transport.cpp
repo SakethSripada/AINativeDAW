@@ -27,7 +27,9 @@ struct Transport::Meter
     juce::WeakReference<te::LevelMeasurer> measurer;
 };
 
-Transport::Transport (const Project& project) : edit (project.edit()), control (edit.getTransport()) {}
+Transport::Transport (const Project& project)
+    : edit (project.edit()), control (edit.getTransport()), outputLoudness (OutputLoudness::of (edit.engine)) {}
+
 Transport::~Transport()     { control.stop (false, true); }
 
 te::TimePosition Transport::toTime (notation::Ticks t) const
@@ -45,6 +47,7 @@ void Transport::play()
 {
     if (isPlaying()) return;
     playedFrom = position();
+    restartLoudness();
     control.play (false);
 }
 
@@ -136,4 +139,11 @@ Transport::Level Transport::takeMasterLevel()
     auto* context = control.getCurrentPlaybackContext();
     return take (0, context != nullptr ? &context->masterLevels : nullptr);
 }
+
+Transport::Loudness Transport::loudness() const
+{
+    return { outputLoudness->shortTerm(), outputLoudness->integrated(), outputLoudness->range(), outputLoudness->truePeak() };
+}
+
+void Transport::restartLoudness()       { outputLoudness->restart(); }
 }

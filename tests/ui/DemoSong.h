@@ -30,6 +30,22 @@ vx.vol = -11.1
 ri = track.add('Risers')
 ri.colour = '#c0ab8c'
 ri.vol = -15.2
+device.add(k, 'eq')
+device.add(k, 'saturator')
+device.add(b, 'bass808')
+device.add(b, 'saturator')
+device.add(b, 'eq')
+device.add(g, 'compressor')
+device.add(g, 'limiter')
+device.add(rh, 'wavetable')
+device.add(rh, 'reverb')
+off = device.add(rh, 'delay')
+off.active = off
+device.add(rh, 'eq')
+device.add(rh, 'utility')
+device.add(vx, 'timegate')
+device.add(master, 'eq')
+device.add(master, 'limiter')
 r.mute = on
 h.pan = -20
 o.pan = 25

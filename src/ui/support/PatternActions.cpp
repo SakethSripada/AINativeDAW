@@ -8,7 +8,7 @@ bool PatternActions::canPerform (Action a) const
 {
     switch (a)
     {
-        case Action::newPattern:        return workspace.selection.track() != 0;
+        case Action::newPattern:        return workspace.selection.track() > 0;
         case Action::duplicatePattern:
         case Action::renamePattern:
         case Action::deletePattern:     return workspace.selection.pattern() != 0;

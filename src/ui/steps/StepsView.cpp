@@ -91,7 +91,7 @@ void StepsView::update()
         stepChoice.setSelected ((int) layout.step);
         empty.setVisible (false);
     }
-    else if (workspace.selection.track() == 0)
+    else if (workspace.selection.track() <= 0)
     {
         empty.show ("Add a track, then draw its steps here");
     }

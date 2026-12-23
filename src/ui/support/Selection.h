@@ -23,6 +23,9 @@ struct TimeRange
     bool operator== (const TimeRange&) const = default;
 };
 
+/** Stands for the master where a track is current. Tracks count from 1. */
+inline constexpr int masterChannel = -1;
+
 /** What is selected, shared by every view: selecting something anywhere selects it everywhere.
 
     Clips and notes are alternatives. The current track and pattern are what the editors
@@ -39,7 +42,10 @@ public:
     void addListener (Listener* l)                  { listeners.add (l); }
     void removeListener (Listener* l)               { listeners.remove (l); }
 
-    int track() const                               { return currentTrack; }
+    int track() const                               { return currentTrack; }    // 0 for none, or masterChannel
+    int device() const                              { return currentDevice; }   // 0 for none
+    const std::vector<int>& tracks() const          { return trackSet; }        // the current track and others chosen with it, sorted
+    bool hasTrack (int number) const;
     int pattern() const                             { return currentPattern; }
     const std::vector<int>& clips() const           { return clipList; }        // sorted
     const std::vector<NoteKey>& notes() const       { return noteList; }        // sorted
@@ -48,7 +54,10 @@ public:
     bool hasClip (int number) const;
     bool hasNote (const NoteKey&) const;
 
-    void setTrack (int);
+    void setTrack (int);                            // and only this one
+    void toggleTrack (int);                         // adds or removes it; one stays current
+    void setTracks (std::vector<int>, int current);
+    void setDevice (int);
     void setPattern (int);
 
     /** Selects one clip, or adds and removes it. It makes its track and pattern current. */
@@ -62,11 +71,13 @@ public:
     void clear();                                   // clips, notes and range
 
     /** Forgets what no longer exists, after an edit or undo. */
-    template <class TrackExists, class PatternExists, class ClipExists>
-    void prune (TrackExists&& trackExists, PatternExists&& patternExists, ClipExists&& clipExists)
+    template <class TrackExists, class PatternExists, class ClipExists, class DeviceExists>
+    void prune (TrackExists&& trackExists, PatternExists&& patternExists, ClipExists&& clipExists, DeviceExists&& deviceExists)
     {
         auto next = state();
-        if (! trackExists (next.track)) next.track = 0;
+        std::erase_if (next.tracks, [&] (int t) { return ! trackExists (t); });
+        if (! trackExists (next.track)) next.track = next.tracks.empty() ? 0 : next.tracks.front();
+        if (! deviceExists (next.device)) next.device = 0;
         if (! patternExists (next.pattern)) next.pattern = 0;
         std::erase_if (next.clips, [&] (int c) { return ! clipExists (c); });
         apply (std::move (next));
@@ -75,7 +86,8 @@ public:
 private:
     struct State
     {
-        int track = 0, pattern = 0;
+        int track = 0, pattern = 0, device = 0;
+        std::vector<int> tracks;
         std::vector<int> clips;
         std::vector<NoteKey> notes;
         std::optional<TimeRange> range;
@@ -83,13 +95,14 @@ private:
         bool operator== (const State&) const = default;
     };
 
-    int currentTrack = 0, currentPattern = 0;
+    int currentTrack = 0, currentPattern = 0, currentDevice = 0;
+    std::vector<int> trackSet;
     std::vector<int> clipList;
     std::vector<NoteKey> noteList;
     std::optional<TimeRange> timeRange;
     juce::ListenerList<Listener> listeners;
 
-    State state() const                             { return { currentTrack, currentPattern, clipList, noteList, timeRange }; }
+    State state() const                             { return { currentTrack, currentPattern, currentDevice, trackSet, clipList, noteList, timeRange }; }
     void apply (State);
 };
 }

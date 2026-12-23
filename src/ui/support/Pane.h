@@ -26,7 +26,14 @@ public:
         if (std::exchange (hasFocus, isFocused) != isFocused) repaint (getLocalBounds().removeFromTop (focusLine));
     }
 
+    /** What the pane is showing, for the row of tabs above it. */
+    struct Caption { juce::Colour colour; juce::String name, detail; };
+    virtual std::optional<Caption> caption() const      { return {}; }
+    std::function<void()> onCaptionChanged;
+
 protected:
+    void captionChanged()                       { if (onCaptionChanged) onCaptionChanged(); }
+
     static constexpr int focusLine = 2;
     bool hasFocus = false;
 };

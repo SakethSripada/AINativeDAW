@@ -63,6 +63,22 @@ Hint Button::hintAt (juce::Point<int>, juce::ModifierKeys)
     return { getName(), { { "Click", isToggleable() || getClickingTogglesState() ? "Switch" : "Run" } } };
 }
 
+void drawLetterToggle (juce::Graphics& g, juce::Rectangle<int> area, const char* letter, bool isOn, juce::Colour onColour, bool isHovered, bool isOutlined, bool isOnCurrentRow)
+{
+    const auto box = area.toFloat();
+    g.setColour (isOn ? onColour : isHovered || isOnCurrentRow ? colour::controlHover : colour::control);
+    g.fillRoundedRectangle (box, size::radiusItem);
+
+    if (isOutlined && ! isOn)
+    {
+        g.setColour (onColour);
+        g.drawRoundedRectangle (box.reduced (0.5f), size::radiusItem, 1.0f);
+    }
+
+    g.setColour (isOn ? colour::ink : isOutlined ? onColour : isHovered ? colour::text : colour::text2);
+    drawText (g, letter, TextStyle::smallStrong, area, juce::Justification::centred);
+}
+
 void drawFocusRing (juce::Graphics& g, const juce::Component& c, juce::Rectangle<float> around, float radius)
 {
     if (! c.hasKeyboardFocus (false)) return;

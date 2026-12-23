@@ -1,0 +1,53 @@
+#include "DeviceView.h"
+
+namespace daw::ui
+{
+ControlGroup::ControlGroup (ShownDevice& d) : device (d)     { setOpaque (true); }
+ControlGroup::~ControlGroup() = default;
+
+void ControlGroup::refresh()
+{
+    for (auto& c : controls) if (c->isVisible()) c->refresh();
+}
+
+bool DeviceView::cancelDrag()
+{
+    if (ValueControl::cancelDrag()) return true;
+    if (! device.isChanging()) return false;
+    device.end (false);
+    return true;
+}
+
+void ControlGroup::add (std::unique_ptr<ParameterControl> c)
+{
+    addAndMakeVisible (*c);
+    controls.push_back (std::move (c));
+}
+
+void ControlGroup::addKnobs (std::initializer_list<Named> list)
+{
+    for (auto& [id, label] : list) add (std::make_unique<ParameterKnob> (device, id, label));
+}
+
+void ControlGroup::addChoice (std::string_view id, const char* label)     { add (std::make_unique<ParameterChoice> (device, id, label)); }
+void ControlGroup::addSwitch (std::string_view id, const char* label)     { add (std::make_unique<ParameterSwitch> (device, id, label)); }
+void ControlGroup::addSlider (std::string_view id, const char* label)     { add (std::make_unique<ParameterSlider> (device, id, label)); }
+
+ParameterControl& ControlGroup::control (std::string_view id) const
+{
+    const auto found = std::find_if (controls.begin(), controls.end(), [&] (auto& c) { return c->id == id; });
+    jassert (found != controls.end());
+    return **found;
+}
+
+void ControlGroup::placeKnobs (juce::Rectangle<int> row, std::initializer_list<std::string_view> ids)
+{
+    const int each = row.getWidth() / juce::jmax (1, (int) ids.size());
+
+    for (auto id : ids)
+    {
+        const auto cell = row.removeFromLeft (each);
+        if (! id.empty()) place (id, cell.withSizeKeepingCentre (juce::jmax (ParameterKnob::cellWidth, juce::jmin (each, 72)), ParameterKnob::cellHeight).withY (row.getY()));
+    }
+}
+}

@@ -16,14 +16,14 @@ const te::ExternalPlugin* pluginAt (const Project& p, Ref ref)  { return dynamic
 /** Scripts are checked on a copy of the project, which doesn't load plugins. */
 bool isCopyForChecking (const te::ExternalPlugin& plugin)       { return ! plugin.edit.shouldLoadPlugins(); }
 
+std::string quote (const juce::String& name)            { return quoteText (name.toStdString()); }
+std::string more (std::size_t total)    { return total > longestList ? "\n... " + std::to_string (total - longestList) + " more; use more words" : ""; }
+}
+
 std::string whyNotLoaded (const te::ExternalPlugin& plugin)
 {
     const auto reason = const_cast<te::ExternalPlugin&> (plugin).getLoadError().toStdString();
     return plugin.getName().toStdString() + " isn't loaded" + (reason.empty() ? "; it may not be installed" : ": " + reason);
-}
-
-std::string quote (const juce::String& name)            { return quoteText (name.toStdString()); }
-std::string more (std::size_t total)    { return total > longestList ? "\n... " + std::to_string (total - longestList) + " more; use more words" : ""; }
 }
 
 Result<PropertyInfo> findPluginProperty (const te::ExternalPlugin& plugin, std::string_view name)

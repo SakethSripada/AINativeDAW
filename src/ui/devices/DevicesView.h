@@ -1,0 +1,70 @@
+#pragma once
+
+#include "ui/controls/EmptyState.h"
+#include "ui/devices/DevicePanel.h"
+#include "ui/support/Pane.h"
+
+namespace daw::ui
+{
+/** The devices of the current track side by side, in the order that sound passes them. */
+class DevicesView final : public Pane, private Workspace::Listener, private Selection::Listener, private FrameClock::Client
+{
+public:
+    explicit DevicesView (Workspace&);
+    ~DevicesView() override;
+
+    DevicePanel* panel (int device) const;
+
+    std::optional<Caption> caption() const override;
+    bool canPerform (Action) const override;
+    void performAction (Action) override;
+    bool stepBack() override;
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void visibilityChanged() override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+
+private:
+    /** Holds the panels and draws where a dragged one would go. */
+    struct Chain final : public juce::Component
+    {
+        int insertion = -1;                 // x of the mark, or -1
+        juce::Rectangle<int> add;           // the outline of the button at the end
+        void paint (juce::Graphics& g) override
+        {
+            g.setColour (colour::outline);
+            g.drawRoundedRectangle (add.toFloat().reduced (0.5f), size::radiusControl, 1.0f);
+        }
+
+        void paintOverChildren (juce::Graphics& g) override
+        {
+            if (insertion < 0) return;
+            g.setColour (colour::select);
+            g.fillRect (insertion - 1, 0, 2, getHeight());
+        }
+    };
+
+    static constexpr int padding = 6, addWidth = 36;
+
+    Workspace& workspace;
+    int shownTrack = 0;
+    Chain chain;
+    juce::Viewport viewport;
+    Button add { "Add a device", Icon::plus, {}, Button::Face::ghost };
+    EmptyState empty;
+    std::vector<std::unique_ptr<DevicePanel>> panels;
+    int dragged = 0, dropIndex = -1;
+    double latency = 0.0;
+
+    void sceneChanged (int parts) override;
+    void selectionChanged() override;
+    void frame (double seconds) override;
+    void update();
+    void showDevice (int device);
+    void drag (int device, juce::Point<int> screenPosition);
+    void drop (juce::ModifierKeys);
+    void setInsertion (int index);
+    void pick();
+};
+}

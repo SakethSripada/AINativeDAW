@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/OutputLoudness.h"
 #include "model/Project.h"
 
 namespace daw
@@ -53,6 +54,12 @@ public:
     const std::vector<TrackLevel>& takeTrackLevels();
     Level takeMasterLevel();
 
+    /** The loudness of everything that goes to the audio device, so the metronome counts too.
+        Integrated loudness, range and true peak are measured from when play began. */
+    struct Loudness { float shortTerm = -100.0f, integrated = -100.0f, range = 0.0f, truePeak = -100.0f; };
+    Loudness loudness() const;
+    void restartLoudness();
+
 private:
     struct Meter;
 
@@ -61,6 +68,7 @@ private:
     notation::Ticks playedFrom = 0;
     std::map<int, std::unique_ptr<Meter>> meters;       // by track number; 0 is the master
     std::vector<TrackLevel> levels;
+    std::shared_ptr<OutputLoudness> outputLoudness;
 
     te::TimePosition toTime (notation::Ticks) const;
     notation::Ticks toTicks (te::TimePosition) const;

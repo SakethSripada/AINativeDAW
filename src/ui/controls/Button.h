@@ -37,6 +37,10 @@ private:
     juce::Colour iconColour, onColour = colour::on;
 };
 
+/** Draws a mute or solo toggle for rows that have no component for each. The outline says that
+    another track's solo has silenced this one. */
+void drawLetterToggle (juce::Graphics&, juce::Rectangle<int> area, const char* letter, bool isOn, juce::Colour onColour, bool isHovered, bool isOutlined, bool isOnCurrentRow = false);
+
 /** The ring that marks keyboard focus. Mouse clicks don't show it. */
 void drawFocusRing (juce::Graphics&, const juce::Component&, juce::Rectangle<float> around, float radius = size::radiusControl);
 }

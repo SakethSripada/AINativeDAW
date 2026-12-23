@@ -9,22 +9,6 @@ namespace daw::ui
 namespace
 {
 constexpr int colourBar = 5, meterWidth = 7, toggleWidth = 18, toggleHeight = 16;
-
-void paintToggle (juce::Graphics& g, juce::Rectangle<int> area, const char* letter, bool isOn, juce::Colour onColour, bool isHovered, bool isOutlined)
-{
-    const auto box = area.withSizeKeepingCentre (toggleWidth, toggleHeight).toFloat();
-    g.setColour (isOn ? onColour : isHovered ? colour::controlHover : colour::control);
-    g.fillRoundedRectangle (box, size::radiusItem);
-
-    if (isOutlined && ! isOn)
-    {
-        g.setColour (onColour);
-        g.drawRoundedRectangle (box.reduced (0.5f), size::radiusItem, 1.0f);
-    }
-
-    g.setColour (isOn ? colour::ink : isOutlined ? onColour : isHovered ? colour::text : colour::text2);
-    drawText (g, letter, TextStyle::smallStrong, box.toNearestInt(), juce::Justification::centred);
-}
 }
 
 Icon iconFor (const TrackItem& t)
@@ -135,7 +119,7 @@ void TrackList::paint (juce::Graphics& g)
 
 void TrackList::paintTrack (juce::Graphics& g, const TrackItem& t, const Places& p)
 {
-    const bool isCurrent = t.number == workspace.selection.track();
+    const bool isCurrent = workspace.selection.hasTrack (t.number);
     const auto partHovered = [&] (Part part) { return hovered == Hovered { t.number, part } || pressed == Hovered { t.number, part }; };
 
     if (g.clipRegionIntersects (p.row.withTrimmedRight (meterWidth)))
@@ -149,8 +133,8 @@ void TrackList::paintTrack (juce::Graphics& g, const TrackItem& t, const Places&
         drawIcon (g, iconFor (t), p.icon.toFloat(), 14.0f);
         g.setColour (t.mute || t.isSilenced ? colour::text3 : colour::text);
         drawText (g, t.name, isCurrent ? TextStyle::strong : TextStyle::body, p.name);
-        paintToggle (g, p.mute, "M", t.mute, colour::mute, partHovered (Part::mute), t.isSilenced);
-        paintToggle (g, p.solo, "S", t.solo, colour::solo, partHovered (Part::solo), false);
+        drawLetterToggle (g, p.mute.withSizeKeepingCentre (toggleWidth, toggleHeight), "M", t.mute, colour::mute, partHovered (Part::mute), t.isSilenced, isCurrent);
+        drawLetterToggle (g, p.solo.withSizeKeepingCentre (toggleWidth, toggleHeight), "S", t.solo, colour::solo, partHovered (Part::solo), false, isCurrent);
 
         if (! p.fader.isEmpty())
         {

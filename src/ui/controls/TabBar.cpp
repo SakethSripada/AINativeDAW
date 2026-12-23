@@ -9,6 +9,13 @@ int TabBar::widthOf (const Tab& t) const
     return 12 + 14 + 6 + juce::roundToInt (textWidth (t.label, TextStyle::strong)) + 6 + juce::roundToInt (textWidth (t.shortcut, TextStyle::small)) + 12;
 }
 
+int TabBar::idealWidth() const
+{
+    int width = 0;
+    for (auto& t : tabs) width += widthOf (t);
+    return width;
+}
+
 int TabBar::tabAt (int x) const
 {
     int right = 0;

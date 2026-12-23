@@ -19,6 +19,7 @@ public:
     int getSelected() const                 { return selected; }
     const Tab& getTab (int i) const         { return tabs[(std::size_t) i]; }
     void setPaneHasFocus (bool);
+    int idealWidth() const;
 
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "commands/Registry.h"
+#include "dsp/Processor.h"
 
 namespace daw::commands
 {
@@ -70,6 +71,9 @@ struct DeviceDelete
 
     static Result<Out> run (Transaction&, const Args&);
 };
+
+/** How values with this unit are written and read. */
+Unit toUnit (dsp::Unit);
 
 /** For devices with many equal parts, like an equaliser's bands: true for b2.freq but not
     b1.freq. Lists leave these out, so they stay short. */

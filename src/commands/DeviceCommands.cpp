@@ -65,26 +65,6 @@ int endOf (const Project& project, Ref channel, bool instrumentsOnly)
     return index;
 }
 
-Unit toUnit (dsp::Unit unit)
-{
-    switch (unit)
-    {
-        case dsp::Unit::percent:        return Unit::percent;
-        case dsp::Unit::decibels:       return Unit::decibels;
-        case dsp::Unit::hertz:          return Unit::hertz;
-        case dsp::Unit::milliseconds:   return Unit::milliseconds;
-        case dsp::Unit::seconds:        return Unit::seconds;
-        case dsp::Unit::semitones:      return Unit::semitones;
-        case dsp::Unit::cents:          return Unit::cents;
-        case dsp::Unit::beats:          return Unit::beats;
-        case dsp::Unit::ratio:          return Unit::ratio;
-        case dsp::Unit::degrees:        return Unit::degrees;
-        case dsp::Unit::none:           break;
-    }
-
-    return Unit::none;
-}
-
 /** Looks the parameter up each time, because undo can replace the device object. */
 struct ParameterAccess
 {
@@ -238,6 +218,26 @@ Result<Ok> DeviceDelete::run (Transaction& t, const Args& a)
 }
 
 //==============================================================================
+Unit toUnit (dsp::Unit unit)
+{
+    switch (unit)
+    {
+        case dsp::Unit::percent:        return Unit::percent;
+        case dsp::Unit::decibels:       return Unit::decibels;
+        case dsp::Unit::hertz:          return Unit::hertz;
+        case dsp::Unit::milliseconds:   return Unit::milliseconds;
+        case dsp::Unit::seconds:        return Unit::seconds;
+        case dsp::Unit::semitones:      return Unit::semitones;
+        case dsp::Unit::cents:          return Unit::cents;
+        case dsp::Unit::beats:          return Unit::beats;
+        case dsp::Unit::ratio:          return Unit::ratio;
+        case dsp::Unit::degrees:        return Unit::degrees;
+        case dsp::Unit::none:           break;
+    }
+
+    return Unit::none;
+}
+
 std::vector<PropertyInfo> parameterProperties (const te::Plugin& plugin)
 {
     std::vector<PropertyInfo> result;

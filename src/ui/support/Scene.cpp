@@ -1,5 +1,7 @@
 #include "Scene.h"
+#include "devices/DevicePlugin.h"
 #include "model/Patterns.h"
+#include "ui/support/Selection.h"
 #include "ui/theme/TrackColours.h"
 #include <set>
 
@@ -11,6 +13,7 @@ void Scene::reload()
 {
     readSong();
     readTracks();
+    readDevices();
     readPatterns();
     readClips();
 }
@@ -32,6 +35,7 @@ int Scene::update (const std::vector<commands::Change>& changes)
                 if (isValue && (c.property == "vol" || c.property == "pan")) { parts |= mixer; break; }
                 parts |= tracks | mixer;
                 if (! isValue || c.property == "place" || c.property == "group") allPatterns = allClips = true;
+                if (! isValue) parts |= devices;
                 break;
 
             case Kind::pattern:
@@ -44,12 +48,17 @@ int Scene::update (const std::vector<commands::Change>& changes)
 
             case Kind::song:    parts |= song; break;
             case Kind::master:  parts |= mixer; break;
-            case Kind::device:  break;
+
+            // Controls read the parameters they show; only what the lists say is kept here.
+            case Kind::device:
+                if (! isValue || c.property == "place" || c.property == "active") parts |= devices;
+                break;
         }
     }
 
     if (parts & song) { readSong(); allClips = true; }
     if (parts & (tracks | mixer)) readTracks();
+    if (parts & devices) readDevices();
 
     if (allPatterns)
     {
@@ -139,6 +148,33 @@ void Scene::readTracks()
         t.isSilenced = heard.count (t.number) == 0;
 }
 
+void Scene::readDevices()
+{
+    deviceItems.clear();
+
+    const auto read = [&] (Ref channel, int number)
+    {
+        for (auto* plugin : project.devicesOn (channel))
+        {
+            auto* external = dynamic_cast<te::ExternalPlugin*> (plugin);
+            const auto* device = dynamic_cast<const devices::DevicePlugin*> (plugin);
+            const auto* bypass = device != nullptr ? device->bypassParameter() : nullptr;
+
+            DeviceItem item;
+            item.number = Project::numberOf (plugin->state);
+            item.type = external == nullptr ? plugin->state[ids::deviceType].toString().toStdString() : std::string();
+            item.name = plugin->getName();
+            item.isInstrument = plugin->isSynth();
+            item.isActive = bypass != nullptr ? bypass->getCurrentExplicitValue() < 0.5f : plugin->isEnabled();
+            item.isBroken = external != nullptr && external->getAudioPluginInstance() == nullptr;
+            deviceItems[number].push_back (std::move (item));
+        }
+    };
+
+    read ({ Kind::master }, masterChannel);
+    for (auto& t : trackItems) read ({ Kind::track, t.number }, t.number);
+}
+
 void Scene::readPatterns()
 {
     patternItems.clear();
@@ -213,6 +249,31 @@ const TrackItem* Scene::track (int number) const
 {
     const auto place = trackPlaces.find (number);
     return place != trackPlaces.end() ? &trackItems[place->second] : nullptr;
+}
+
+const std::vector<DeviceItem>& Scene::devicesOn (int track) const
+{
+    static const std::vector<DeviceItem> none;
+    const auto found = deviceItems.find (track);
+    return found != deviceItems.end() ? found->second : none;
+}
+
+const DeviceItem* Scene::device (int number) const
+{
+    for (auto& [track, list] : deviceItems)
+        for (auto& d : list)
+            if (d.number == number) return &d;
+
+    return nullptr;
+}
+
+int Scene::channelOf (int number) const
+{
+    for (auto& [track, list] : deviceItems)
+        for (auto& d : list)
+            if (d.number == number) return track;
+
+    return 0;
 }
 
 const PatternItem* Scene::pattern (int number) const

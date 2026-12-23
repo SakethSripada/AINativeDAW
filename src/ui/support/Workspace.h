@@ -3,6 +3,7 @@
 #include "commands/Session.h"
 #include "engine/Transport.h"
 #include "ui/support/Levels.h"
+#include "ui/support/PluginScan.h"
 #include "ui/support/Scene.h"
 #include "ui/support/Selection.h"
 
@@ -24,6 +25,7 @@ public:
     Levels levels;
     Scene scene;
     Selection selection;
+    PluginScan pluginScan;
 
     //==============================================================================
     struct Listener
@@ -60,7 +62,7 @@ public:
     void report (const Error&);
 
     //==============================================================================
-    /** Makes a track current, and shows a pattern that it plays. */
+    /** Makes a track or the master current, and shows a pattern that it plays. */
     void selectTrack (int number);
 
     /** The pattern to show for a track: the current one if it plays the track, else the one
@@ -93,6 +95,8 @@ private:
     void apply (const std::vector<commands::Change>&);
     void selectionChanged() override        { if (patternMode && selection.pattern() != loopedPattern) loopPattern(); }
     bool loopPattern();
+
+    JUCE_DECLARE_WEAK_REFERENCEABLE (Workspace)
 };
 
 /** A drag that changes the project. It becomes one undo step when finished, and is taken back
@@ -119,5 +123,7 @@ private:
 };
 
 inline Ref trackRef (int number)            { return { Kind::track, number }; }
-juce::String toJuce (const std::string&);
+inline Ref channelRef (int number)          { return number == masterChannel ? Ref { Kind::master, 0 } : trackRef (number); }
+inline Ref deviceRef (int number)           { return { Kind::device, number }; }
+juce::String toJuce (std::string_view);          // from UTF-8
 }

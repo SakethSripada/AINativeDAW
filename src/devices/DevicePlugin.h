@@ -57,6 +57,9 @@ public:
     const std::vector<DeviceParameter*>& parameters() const     { return parameterList; }
     const dsp::Processor* processor() const                     { return device.get(); }
 
+    /** For displays, which switch a device's audio taps on and off. Everything else goes through parameters. */
+    dsp::Processor* processor()                                 { return device.get(); }
+
     /** Switches the device off without a click or a change of latency. Null for devices
         without one, which use the engine's own switch. */
     DeviceParameter* bypassParameter() const;

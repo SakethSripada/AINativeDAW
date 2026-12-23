@@ -63,7 +63,6 @@ private:
     void toggle (int track, Part);
     void dropTrack();
     void finishRename (int track, bool shouldKeep);
-    void showMenu (int track);
 };
 
 /** A picture for a track, guessed from its name because tracks don't record what they are. */

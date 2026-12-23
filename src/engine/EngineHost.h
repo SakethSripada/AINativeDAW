@@ -10,6 +10,12 @@ namespace daw
     the same engine. */
 std::unique_ptr<te::Engine> createEngine (const juce::String& applicationName);
 
+/** Makes the window that shows a plugin's own interface. Tracktion opens it when asked by
+    Plugin::showWindowExplicitly, and always closes it before the plugin is deleted. Without a
+    factory no windows open. */
+using PluginWindowFactory = std::function<std::unique_ptr<juce::Component> (te::Plugin&)>;
+void setPluginWindowFactory (te::Engine&, PluginWindowFactory);
+
 /** Creates an empty project with this application's defaults. */
 std::unique_ptr<Project> createProject (te::Engine&);
 

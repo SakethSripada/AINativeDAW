@@ -3,6 +3,7 @@
 #include "engine/Transport.h"
 #include "ui/controls/Meter.h"
 #include "ui/support/FrameClock.h"
+#include "ui/support/Selection.h"
 #include <unordered_map>
 
 namespace daw::ui
@@ -14,32 +15,57 @@ class Levels final : public FrameClock::Client
 public:
     explicit Levels (Transport& t) : transport (t) {}
 
-    struct Channel { Ballistics left, right; };
+    struct Channel
+    {
+        Ballistics left, right;
+        float highest = -100.0f;            // since play began, or since it was cleared
+        bool hasClipped = false;
+    };
 
+    /** A track, or the master for masterChannel. */
     const Channel& track (int number) const
     {
+        if (number == masterChannel) return masterChannelLevels;
         static const Channel silent;
         const auto c = channels.find (number);
         return c != channels.end() ? c->second : silent;
     }
 
-    const Channel& master() const       { return masterChannel; }
+    const Channel& master() const       { return masterChannelLevels; }
+
+    void clearHighest (int number)      { if (number == masterChannel) forget (masterChannelLevels); else forget (channels[number]); }
+
+    void clearAllHighest()
+    {
+        for (auto& [number, c] : channels) forget (c);
+        forget (masterChannelLevels);
+    }
 
     void frame (double seconds) override
     {
+        const bool isPlaying = transport.isPlaying();
+        if (isPlaying && ! wasPlaying) clearAllHighest();
+        wasPlaying = isPlaying;
+
         for (auto& [number, level] : transport.takeTrackLevels()) update (channels[number], level, seconds);
-        update (masterChannel, transport.takeMasterLevel(), seconds);
+        update (masterChannelLevels, transport.takeMasterLevel(), seconds);
     }
 
 private:
     Transport& transport;
     std::unordered_map<int, Channel> channels;
-    Channel masterChannel;
+    Channel masterChannelLevels;
+    bool wasPlaying = false;
+
+    static void forget (Channel& c)     { c.highest = -100.0f; c.hasClipped = false; }
 
     static void update (Channel& c, Transport::Level level, double seconds)
     {
         c.left.update (level.left, seconds);
         c.right.update (level.right, seconds);
+        const auto loudest = juce::jmax (level.left, level.right);
+        c.highest = juce::jmax (c.highest, loudest);
+        c.hasClipped = c.hasClipped || loudest > 0.0f;
     }
 };
 }

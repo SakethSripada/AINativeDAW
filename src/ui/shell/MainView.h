@@ -2,6 +2,8 @@
 
 #include "engine/AudioDevice.h"
 #include "ui/arrangement/ArrangementView.h"
+#include "ui/devices/DevicesView.h"
+#include "ui/mixer/MixerView.h"
 #include "ui/notes/NotesView.h"
 #include "ui/shell/DeviceBar.h"
 #include "ui/shell/Dock.h"

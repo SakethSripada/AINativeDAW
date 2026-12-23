@@ -3,7 +3,7 @@
 
 namespace daw::ui
 {
-juce::String toJuce (const std::string& s)      { return juce::String (juce::CharPointer_UTF8 (s.c_str())); }
+juce::String toJuce (std::string_view s)        { return juce::String (juce::CharPointer_UTF8 (s.data()), s.size()); }
 
 Workspace::Workspace (commands::Session& s, Transport& t, FrameClock& c)
     : session (s), transport (t), clock (c), levels (t), scene (s.project())
@@ -29,9 +29,10 @@ void Workspace::apply (const std::vector<commands::Change>& changes)
     const int parts = scene.update (changes);
     if (parts == 0) return;
 
-    selection.prune ([&] (int n) { return scene.track (n) != nullptr; },
+    selection.prune ([&] (int n) { return n == masterChannel || scene.track (n) != nullptr; },
                      [&] (int n) { return scene.pattern (n) != nullptr; },
-                     [&] (int n) { return scene.clip (n) != nullptr; });
+                     [&] (int n) { return scene.clip (n) != nullptr; },
+                     [&] (int n) { return scene.device (n) != nullptr; });
     if (selection.track() == 0 && ! scene.trackList().empty() && ! session.isInGesture()) selectTrack (scene.trackList().front().number);
     if (patternMode && (parts & (Scene::clips | Scene::patterns)) != 0) loopPattern();
     listeners.call ([=] (Listener& l) { l.sceneChanged (parts); });
@@ -105,7 +106,8 @@ int Workspace::patternFor (int track) const
 
 void Workspace::selectTrack (int number)
 {
-    const int pattern = patternFor (number);
+    // The master plays no pattern of its own, so the editors stay on the one they show.
+    const int pattern = number == masterChannel ? selection.pattern() : patternFor (number);
     selection.setTrack (number);
     selection.setPattern (pattern);
 }

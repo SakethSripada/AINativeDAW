@@ -53,6 +53,19 @@ void Knob::paint (juce::Graphics& g)
     const auto area = getLocalBounds().toFloat().withSizeKeepingCentre (diameter, diameter);
     drawKnob (g, area, fraction(), isBipolar ? 0.5 : 0.0, arcColour, isMouseOverOrDragging(), isEnabled());
 
+    if (modulation)
+    {
+        const auto radius = diameter / 2.0f - 3.6f;
+        const auto angleOf = [] (double f) { return sweep * (float) (2.0 * juce::jlimit (0.0, 1.0, f) - 1.0); };
+        const auto [from, to] = std::minmax (angleOf (fraction()), angleOf (modulation->to));
+        juce::Path ring;
+        ring.addCentredArc (area.getCentreX(), area.getCentreY(), radius, radius, 0.0f, from, to, true);
+        g.setColour (colour::meterMid);
+        g.strokePath (ring, juce::PathStrokeType (1.2f));
+        if (modulation->now)
+            g.fillEllipse (juce::Rectangle<float> (4.0f, 4.0f).withCentre (area.getCentre().getPointOnCircumference (radius, angleOf (*modulation->now))));
+    }
+
     if (hasKeyboardFocus (false))
     {
         g.setColour (colour::on);

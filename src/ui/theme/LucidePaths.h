@@ -36,5 +36,9 @@ inline constexpr const char* bin = "M10 11v6 M14 11v6 M19 6v14a2 2 0 0 1-2 2H7a2
 inline constexpr const char* zoomIn = "M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0z M21 21L16.65 16.65 M11 8L11 14 M8 11L14 11";
 inline constexpr const char* zoomOut = "M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0z M21 21L16.65 16.65 M8 11L14 11";
 inline constexpr const char* link = "M11 6l1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13 M13 18l-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11 M9 15l6-6";
+inline constexpr const char* power = "M12 2v10 M18.4 6.6a9 9 0 1 1-12.77.04";
+inline constexpr const char* headphones = "M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3";
+inline constexpr const char* ellipsis = "M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0z M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0z M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0z";
+inline constexpr const char* externalLink = "M15 3h6v6 M10 14 21 3 M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6";
 inline constexpr const char* check = "M20 6 9 17l-5-5";
 }

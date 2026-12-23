@@ -33,6 +33,8 @@ void Selection::apply (State next)
     if (next == state()) return;
     currentTrack = next.track;
     currentPattern = next.pattern;
+    currentDevice = next.device;
+    trackSet = std::move (next.tracks);
     clipList = std::move (next.clips);
     noteList = std::move (next.notes);
     timeRange = next.range;
@@ -40,13 +42,42 @@ void Selection::apply (State next)
 }
 
 bool Selection::hasClip (int number) const          { return std::binary_search (clipList.begin(), clipList.end(), number); }
+bool Selection::hasTrack (int number) const         { return std::binary_search (trackSet.begin(), trackSet.end(), number); }
 bool Selection::hasNote (const NoteKey& key) const  { return std::binary_search (noteList.begin(), noteList.end(), key); }
 
 void Selection::setTrack (int number)
 {
     auto next = state();
-    if (next.track != number) next.notes.clear();
+    if (next.track != number) { next.notes.clear(); next.device = 0; }
     next.track = number;
+    next.tracks = number != 0 ? std::vector { number } : std::vector<int>();
+    apply (std::move (next));
+}
+
+void Selection::toggleTrack (int number)
+{
+    auto next = state();
+    if (next.track == number && next.tracks.size() < 2) return;
+    const bool isThere = toggle (next.tracks, number);
+    const int current = isThere ? number : next.track == number ? next.tracks.front() : next.track;
+    setTracks (std::move (next.tracks), current);
+}
+
+void Selection::setTracks (std::vector<int> tracks, int current)
+{
+    auto next = state();
+    if (next.track != current) { next.notes.clear(); next.device = 0; }
+    tracks.push_back (current);
+    sortUnique (tracks);
+    next.track = current;
+    next.tracks = std::move (tracks);
+    apply (std::move (next));
+}
+
+void Selection::setDevice (int number)
+{
+    auto next = state();
+    next.device = number;
     apply (std::move (next));
 }
 
@@ -60,7 +91,7 @@ void Selection::setPattern (int number)
 
 void Selection::selectClip (int clip, int track, int pattern)
 {
-    apply ({ track, pattern, { clip }, {}, {} });
+    apply ({ track, pattern, track == currentTrack ? currentDevice : 0, { track }, { clip }, {}, {} });
 }
 
 void Selection::toggleClip (int clip, int track, int pattern)
@@ -70,7 +101,9 @@ void Selection::toggleClip (int clip, int track, int pattern)
 
     if (toggle (next.clips, clip))
     {
+        if (next.track != track) next.device = 0;
         next.track = track;
+        next.tracks = { track };
         next.pattern = pattern;
     }
 
@@ -110,5 +143,5 @@ void Selection::setRange (std::optional<TimeRange> range)
     apply (std::move (next));
 }
 
-void Selection::clear()     { apply ({ currentTrack, currentPattern, {}, {}, {} }); }
+void Selection::clear()     { apply ({ currentTrack, currentPattern, currentDevice, trackSet, {}, {}, {} }); }
 }

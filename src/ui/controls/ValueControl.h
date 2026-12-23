@@ -13,6 +13,7 @@ struct ValueSpec
     std::function<juce::String (double)> print = [] (double v)          { return juce::String (v, 2); };
     std::function<std::optional<double> (const juce::String&)> read;    // for typing; plain numbers when empty
     double travel = 200.0;                                              // pixels of drag for the whole range
+    std::optional<double> detent;                                       // a value that a drag rests at for a few pixels
 
     static ValueSpec level (juce::String name);                         // a fader in decibels
     static ValueSpec pan (juce::String name);
@@ -49,6 +50,7 @@ public:
     std::function<void()> onBegin;
     std::function<void (double)> onChange;
     std::function<void (bool shouldKeep)> onEnd;
+    std::function<void()> onMenu;           // right click
 
     double getValue() const                 { return value; }
     void setValue (double);                 // for showing the project's value; reports nothing
@@ -59,6 +61,9 @@ public:
     /** A turn of the wheel stays open for a moment. Anything else that changes the project ends
         it first with this. */
     static void finishWheelEdit()           { if (wheelOwner != nullptr) wheelOwner->finishWheel(); }
+
+    /** Takes back the drag that is going on, for Escape. False if there is none. */
+    static bool cancelDrag();
 
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
 
@@ -87,6 +92,7 @@ private:
     double value, valueBeforeDrag = 0.0;
     bool dragging = false, wheeling = false;
     static inline ValueControl* wheelOwner = nullptr;
+    static inline ValueControl* dragOwner = nullptr;
     juce::uint32 enteredAt = 0;
     FineDrag drag;
     std::unique_ptr<juce::TextEditor> editor;

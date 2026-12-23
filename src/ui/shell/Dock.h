@@ -1,14 +1,13 @@
 #pragma once
 
-#include "ui/controls/EmptyState.h"
 #include "ui/controls/TabBar.h"
 #include "ui/support/Pane.h"
 #include "ui/support/Workspace.h"
 
 namespace daw::ui
 {
-/** The lower part of the window: one editor at a time behind a row of tabs. An editor for a
-    tab is given with setEditor; until then the tab says that it isn't there yet. */
+/** The lower part of the window: one editor at a time behind a row of tabs. The editor of
+    each tab is given with setEditor. */
 class Dock final : public juce::Component
 {
 public:
@@ -39,17 +38,6 @@ private:
     bool isOpen = true, isMaximised = false;
 
     void update();
-};
-
-/** Stands where an editor will be. */
-class MissingPane final : public Pane
-{
-public:
-    explicit MissingPane (const juce::String& text)         { addAndMakeVisible (empty); empty.show (text); setOpaque (true); setTitle (text); }
-    void paint (juce::Graphics& g) override                 { g.fillAll (colour::raised); }
-    void resized() override                                 { empty.setBounds (getLocalBounds()); }
-
-private:
-    EmptyState empty;
+    juce::Rectangle<int> captionArea() const;
 };
 }

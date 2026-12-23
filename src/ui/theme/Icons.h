@@ -8,7 +8,7 @@ enum class Icon
 {
     none, skipBack, play, stop, record, loop, undo, redo, search, chevronDown, chevronRight, folder, waveform, piano, drum, mic,
     pencil, pointer, scissors, mute, plus, cross, copy, maximize, minimize, panelBottom, magnet, music, bin, zoomIn, zoomOut,
-    link, check, settings,
+    link, check, settings, power, headphones, ellipsis, openWindow,
     steps, notes, mixer, devices, arrange, metronome        // drawn for this application
 };
 

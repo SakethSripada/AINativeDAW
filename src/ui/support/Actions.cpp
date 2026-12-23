@@ -33,6 +33,7 @@ const std::vector<ActionInfo>& allActions()
         { Action::addTrack,          "New track",            "Track",   { key ('t', ctrl | shift) } },
         { Action::addGroup,          "New group",            "Track",   {} },
         { Action::groupTracks,       "Group current track",  "Track",   { key ('g', ctrl) } },
+        { Action::addDevice,         "Add device...",        "Track",   { key (K::F8Key) }, true },
         { Action::duplicateTrack,    "Duplicate track",      "Track",   {}, true },
         { Action::renameTrack,       "Rename track",         "Track",   { key (K::F2Key) } },
         { Action::deleteTrack,       "Delete track",         "Track",   {} },

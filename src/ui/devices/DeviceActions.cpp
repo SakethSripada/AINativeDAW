@@ -1,0 +1,116 @@
+#include "DeviceActions.h"
+#include "ui/support/Actions.h"
+#include "ui/theme/Icons.h"
+
+namespace daw::ui
+{
+void addDevice (Workspace& w, int channel, const commands::DeviceTypeId& type, int after)
+{
+    commands::DeviceAdd::Args args { { channelRef (channel) }, type, {} };
+    if (after != 0) args.after = DeviceRef { after };
+    const auto added = w.perform<commands::DeviceAdd> (args);
+    if (! added) return;
+    if (w.selection.track() != channel) w.selectTrack (channel);
+    w.selection.setDevice (added->number);
+}
+
+void placeDevice (Workspace& w, int device, int channel, int index, bool shouldCopy)
+{
+    const auto& chain = w.scene.devicesOn (channel);
+    int after = 0;
+
+    for (int i = juce::jmin (index, (int) chain.size()) - 1; i >= 0 && after == 0; --i)
+        if (shouldCopy || chain[(std::size_t) i].number != device) after = chain[(std::size_t) i].number;
+
+    // Dropped where it was.
+    if (! shouldCopy && w.scene.channelOf (device) == channel)
+    {
+        int before = 0;
+        for (auto& d : chain)
+        {
+            if (d.number == device) break;
+            before = d.number;
+        }
+
+        if (before == after) return;
+    }
+
+    if (shouldCopy)
+    {
+        const auto place = after != 0 ? "after=" + toJuce (Ref (DeviceRef { after }).toString()) : "on=" + toJuce (channelRef (channel).toString());
+        const auto done = w.run ("Copy device", "copy = device.copy(" + toJuce (deviceRef (device).toString()) + ", on=" + toJuce (channelRef (channel).toString()) + ")\n"
+                                                "device.move(copy, " + place + ")");
+        if (! done) return;
+        w.selectTrack (channel);
+        if (const auto made = done->bindings.find ("copy"); made != done->bindings.end()) w.selection.setDevice (made->second.number);
+        return;
+    }
+
+    commands::DeviceMove::Args args { DeviceRef { device }, {}, {} };
+    if (after != 0) args.after = DeviceRef { after }; else args.on = commands::ChannelRef { channelRef (channel) };
+    if (! w.perform<commands::DeviceMove> (args)) return;
+    if (w.selection.track() != channel) w.selectTrack (channel);
+    w.selection.setDevice (device);
+}
+
+void copyDevice (Workspace& w, int device)
+{
+    if (const auto copy = w.perform<commands::DeviceCopy> ({ DeviceRef { device }, {} })) w.selection.setDevice (copy->number);
+}
+
+void deleteDevice (Workspace& w, int device)
+{
+    const auto& chain = w.scene.devicesOn (w.scene.channelOf (device));
+    int next = 0;
+
+    for (std::size_t i = 0; i < chain.size(); ++i)
+        if (chain[i].number == device) next = i + 1 < chain.size() ? chain[i + 1].number : i > 0 ? chain[i - 1].number : 0;
+
+    if (w.perform<commands::DeviceDelete> ({ { DeviceRef { device } } })) w.selection.setDevice (next);
+}
+
+void toggleDevice (Workspace& w, int device)
+{
+    if (const auto* d = w.scene.device (device)) w.setProperty (deviceRef (device), "active", d->isActive ? "off" : "on");
+}
+
+void openDevice (Workspace& w, int device)
+{
+    const auto* d = w.scene.device (device);
+    if (d == nullptr) return;
+
+    if (d->type.empty() && ! d->isBroken)
+    {
+        if (auto* plugin = w.session.project().device (device)) plugin->showWindowExplicitly();
+    }
+    else if (w.onOpenEditor)
+    {
+        w.onOpenEditor (Editor::devices);
+    }
+}
+
+void showDeviceMenu (Workspace& w, int device)
+{
+    const auto* d = w.scene.device (device);
+    if (d == nullptr) return;
+    juce::PopupMenu menu;
+
+    const auto add = [&] (const char* text, Icon icon, juce::String shortcut, std::function<void()> run)
+    {
+        juce::PopupMenu::Item item (text);
+        item.shortcutKeyDescription = shortcut;
+        if (icon != Icon::none) item.image = iconDrawable (icon, colour::text2);
+        item.action = std::move (run);
+        menu.addItem (std::move (item));
+    };
+
+    if (d->type.empty() && ! d->isBroken) add ("Open window", Icon::openWindow, {}, [&w, device] { openDevice (w, device); });
+    add (d->isActive ? "Turn off" : "Turn on", Icon::power, {}, [&w, device] { toggleDevice (w, device); });
+    menu.addSeparator();
+    add ("Duplicate", Icon::copy, shortcutText (Action::duplicate), [&w, device] { copyDevice (w, device); });
+    add ("Delete", Icon::bin, shortcutText (Action::remove), [&w, device] { deleteDevice (w, device); });
+    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
+}
+
+juce::String displayName (const DeviceItem& d)      { return d.isBroken ? "[" + d.name + "]" : d.name; }
+}

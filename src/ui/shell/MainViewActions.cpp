@@ -1,5 +1,6 @@
 #include "MainView.h"
 #include "commands/TrackCommands.h"
+#include "ui/devices/DevicePicker.h"
 
 /** Who performs each action. MainView.cpp has the layout and focus. */
 namespace daw::ui
@@ -32,7 +33,7 @@ bool MainView::perform (const InvocationInfo& info)
 bool MainView::canPerform (Action a) const
 {
     const auto group = (int) a & 0xff00;
-    const bool hasTrack = workspace.selection.track() != 0;
+    const bool hasTrack = workspace.selection.track() > 0;
 
     switch (a)
     {
@@ -52,6 +53,7 @@ bool MainView::canPerform (Action a) const
         case Action::soloTrack:
         case Action::previousTrack:
         case Action::nextTrack:         return hasTrack;
+        case Action::addDevice:         return workspace.selection.track() != 0;
         case Action::makeUnique:        return arrangement.canPerform (a);
         default:                        break;
     }
@@ -162,6 +164,13 @@ bool MainView::performTrack (Action a)
     if (a == Action::addTrack)
     {
         arrangement.performAction (a);
+        return true;
+    }
+
+    if (a == Action::addDevice)
+    {
+        const int device = workspace.selection.device();
+        showDevicePicker (workspace, dock, juce::Rectangle<int> (0, 0, dock.getWidth(), Dock::tabHeight).withSizeKeepingCentre (4, Dock::tabHeight), number, device);
         return true;
     }
 

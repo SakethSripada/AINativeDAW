@@ -12,6 +12,7 @@ inline const juce::Colour trough        { 0xff121314 };     // meters, sliders a
 inline const juce::Colour canvas        { 0xff1a1b1d };     // timeline, note grid, text fields
 inline const juce::Colour recess        { 0xff1f2123 };     // rulers
 inline const juce::Colour panel         { 0xff232527 };
+inline const juce::Colour grouped       { 0xff282a2c };     // strips inside a group
 inline const juce::Colour raised        { 0xff2b2d30 };     // editor toolbars, menus
 inline const juce::Colour row           { 0xff34373a };     // current row or strip
 inline const juce::Colour control       { 0xff383b3f };
