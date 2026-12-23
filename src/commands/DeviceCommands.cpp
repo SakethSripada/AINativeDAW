@@ -1,5 +1,6 @@
 #include "DeviceCommands.h"
 #include "commands/Properties.h"
+#include "PluginCommands.h"
 #include "devices/DevicePlugin.h"
 #include <set>
 
@@ -124,6 +125,9 @@ PropertyInfo sampleProperty()
         });
 }
 
+/** The limit as it was written: 0.1f is slightly more than 0.1, which would then be refused. */
+double exact (float limit)      { return juce::String (limit, 6).getDoubleValue(); }
+
 PropertyInfo describe (const dsp::ParameterInfo& info)
 {
     const ParameterAccess access { juce::String (info.id.data(), info.id.size()) };
@@ -134,7 +138,7 @@ PropertyInfo describe (const dsp::ParameterInfo& info)
                                [access] (const Project& p, Ref ref) { return juce::roundToInt (access.get (p, ref)); },
                                [access] (Transaction& t, Ref ref, int value) { access.set (t, ref, value); });
 
-    return numberProperty (Kind::device, name, doc, { info.min, info.max, toUnit (info.unit) },
+    return numberProperty (Kind::device, name, doc, { exact (info.min), exact (info.max), toUnit (info.unit) },
                            [access] (const Project& p, Ref ref) { return access.get (p, ref); },
                            [access] (Transaction& t, Ref ref, double value) { access.set (t, ref, value); });
 }
@@ -143,7 +147,9 @@ PropertyInfo describe (const dsp::ParameterInfo& info)
 //==============================================================================
 Result<DeviceRef> DeviceAdd::run (Transaction& t, const Args& a)
 {
-    const auto plugin = t.project.edit().getPluginCache().createNewPlugin (devices::DevicePlugin::createState (a.type.id));
+    auto& cache = t.project.edit().getPluginCache();
+    const auto plugin = a.type.plugin ? cache.createNewPlugin (te::ExternalPlugin::xmlTypeName, *a.type.plugin)
+                                      : cache.createNewPlugin (devices::DevicePlugin::createState (a.type.id));
     if (plugin == nullptr) return Error { "the device could not be created" };
 
     int index = endOf (t.project, a.on.ref, plugin->isSynth());
@@ -232,6 +238,9 @@ std::vector<PropertyInfo> parameterProperties (const te::Plugin& plugin)
         return result;
     }
 
+    // A plugin can have thousands, so they are looked up one at a time. See findPluginProperty.
+    if (dynamic_cast<const te::ExternalPlugin*> (&plugin) != nullptr) return result;
+
     for (auto* p : plugin.getAutomatableParameters())
     {
         const auto range = p->getValueRange();
@@ -248,12 +257,16 @@ std::string describeDevice (const Project& project, Ref ref)
 {
     const auto& plugin = *project.device (ref.number);
     const auto* device = dynamic_cast<const devices::DevicePlugin*> (&plugin);
-    std::string text = ref.toString() + " " + (device != nullptr && device->type() != nullptr ? std::string (device->type()->id) : project.nameOf (ref))
+    std::string text = ref.toString() + " " + (device != nullptr && device->type() != nullptr ? std::string (device->type()->id)
+                                                : dynamic_cast<const te::ExternalPlugin*> (&plugin) != nullptr ? "plugin" : project.nameOf (ref))
                          + " on=" + channelOf (project, plugin).toString();
 
+    const auto* external = dynamic_cast<const te::ExternalPlugin*> (&plugin);
+    if (external != nullptr) text += " \"" + project.nameOf (ref) + "\"" + describePlugin (*external);
     if (! plugin.isEnabled()) text += " active=off";
     if (const auto source = Registry::get().findProperty (Kind::device, "sidechain")->get (project, ref); source != "none") text += " sidechain=" + source;
 
+    if (external != nullptr) return text;
     int atDefault = 0;
 
     for (auto& p : parameterProperties (plugin))
@@ -284,7 +297,7 @@ std::string helpForDevice (const std::string& topic)
     {
         for (auto& type : devices::catalog())
             text += (text.empty() ? "" : "\n") + std::string (type.id) + (type.create()->isInstrument() ? " (instrument)" : "") + ": " + std::string (type.description);
-        return text;
+        return text + "\nInstalled plugins can be added by name too; read(\"plugins('reverb')\") finds them";
     }
 
     const auto* type = devices::findTypeByName (topic);
@@ -320,7 +333,7 @@ void addDeviceCommands (Registry& r)
         [] (const Project& p, Ref ref) { return p.device (ref.number)->isEnabled(); },
         [] (Transaction& t, Ref ref, bool value) { t.project.device (ref.number)->state.setProperty (te::IDs::enabled, value, &t.project.undo()); }));
 
-    r.add (textProperty (Kind::device, "sidechain", "Track that a compressor or similar device listens to, or none",
+    auto sidechain = textProperty (Kind::device, "sidechain", "Track that a compressor or similar device listens to, or none",
         [] (const Project& p, Ref ref) -> std::string
         {
             auto* source = te::findTrackForID (p.edit(), p.device (ref.number)->getSidechainSourceID());
@@ -337,7 +350,7 @@ void addDeviceCommands (Registry& r)
             }
 
             if (! device.canSidechain()) return Error { t.project.nameOf (ref) + " has no sidechain input" };
-            const auto source = t.project.find (text);
+            const auto source = t.project.find (text, { Kind::track });
             if (! source) return source.error();
             auto* track = source->kind == Kind::track ? t.project.track (source->number) : nullptr;
             if (track == nullptr) return Error { "'" + text + "' is not a track" };
@@ -349,6 +362,8 @@ void addDeviceCommands (Registry& r)
             device.state.setProperty (te::IDs::sidechainSourceID, track->itemID.toVar(), &t.project.undo());
             if (device.getNumWires() == 0) device.guessSidechainRouting();
             return Ok {};
-        }));
+        });
+    sidechain.type = PropertyInfo::Type::object;
+    r.add (std::move (sidechain));
 }
 }

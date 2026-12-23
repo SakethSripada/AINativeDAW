@@ -1,5 +1,6 @@
 #include "Properties.h"
 #include "commands/DeviceCommands.h"
+#include "commands/PluginCommands.h"
 
 namespace daw::commands
 {
@@ -84,6 +85,10 @@ std::vector<PropertyInfo> propertiesOf (const Project& project, Ref ref)
 Result<PropertyInfo> findProperty (const Project& project, Ref ref, std::string_view name)
 {
     if (const auto* p = Registry::get().findProperty (ref.kind, name)) return *p;
+
+    if (ref.kind == Kind::device)
+        if (const auto* plugin = dynamic_cast<const te::ExternalPlugin*> (project.device (ref.number)))
+            return findPluginProperty (*plugin, name);
 
     std::vector<std::string> names;
 

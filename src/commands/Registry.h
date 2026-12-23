@@ -64,7 +64,7 @@ struct PropertyInfo
 {
     Kind kind = Kind::track;
     std::string name, doc;
-    enum class Type { number, toggle, choice, text } type = Type::number;
+    enum class Type { number, toggle, choice, text, object } type = Type::number;
     Unit unit = Unit::none;
     double min = 0, max = 0;
 

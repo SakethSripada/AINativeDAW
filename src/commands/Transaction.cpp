@@ -53,7 +53,21 @@ std::string Change::toString() const
 }
 
 void Transaction::added (Ref ref)       { changeList.push_back ({ Change::Type::added, ref, {}, {}, project.nameOf (ref) }); }
-void Transaction::removed (Ref ref)     { changeList.push_back ({ Change::Type::removed, ref, {}, {}, project.nameOf (ref) }); }
+
+void Transaction::removed (Ref ref)
+{
+    // Undoing the removal makes new plugins from the project, so it must hold their latest settings.
+    if (ref.kind == Kind::device)
+        if (auto* device = project.device (ref.number)) device->flushPluginStateToValueTree();
+
+    if (ref.kind == Kind::track)
+        if (auto* track = project.track (ref.number))
+            for (auto* plugin : te::getAllPlugins (project.edit(), false))
+                if (auto* owner = plugin->getOwnerTrack(); owner != nullptr && (owner == track || owner->isAChildOf (*track)))
+                    plugin->flushPluginStateToValueTree();
+
+    changeList.push_back ({ Change::Type::removed, ref, {}, {}, project.nameOf (ref) });
+}
 
 void Transaction::changed (Ref ref, std::string property, std::string before, std::string after)
 {

@@ -38,8 +38,12 @@ struct NoteSource { Ref ref; };
 /** Something with a list of devices: a track, a group or the master. */
 struct ChannelRef { Ref ref; };
 
-/** The id of a built-in instrument or effect. */
-struct DeviceTypeId { std::string id; };
+/** A built-in instrument or effect by its id, or an installed plugin. */
+struct DeviceTypeId
+{
+    std::string id;                                     // empty for a plugin
+    std::optional<juce::PluginDescription> plugin {};
+};
 
 template <class T> struct ValueType;
 
@@ -90,7 +94,8 @@ template <class T> struct ValueType<std::vector<T>>
 template <class T> struct IsList : std::false_type {};
 template <class T> struct IsList<std::vector<T>> : std::true_type {};
 
-Result<Ref> readRef (const script::Expression&, const Scope&);
+/** Names only have to be unique among the wanted kinds; the result can still be of another. */
+Result<Ref> readRef (const script::Expression&, const Scope&, std::initializer_list<Kind> wanted = {});
 
 /** The candidates closest in spelling to a misspelt word, as "Did you mean a or b?", or nothing. */
 std::string suggest (std::string_view word, const std::vector<std::string>& candidates);

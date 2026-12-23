@@ -86,14 +86,34 @@ in `tests/dsp/DeviceTests.h`.
 Slides, per-note pan and fine pitch have no standard MIDI form. For the built-in
 instruments they travel as controllers that MIDI leaves undefined (`NoteExpression.h`).
 
+## Third-party plugins
+
+`src/plugins` finds plugins, runs the scan in a second process, and translates between a
+parameter's position and the text the plugin shows for it. Commands use that text, as in
+`d1.cutoff = 800Hz`. Many plugins read text wrongly, so a value is only accepted if the
+plugin then displays what was asked for. If it doesn't, the position is found by searching.
+
+A plugin that is missing or fails to load keeps its place and its settings in the project.
+
+## Project files
+
+A project is Tracktion's edit written as XML, with a format version. Paths are absolute in
+memory and relative in the file when they point inside the project's folder, so the folder
+can be moved. The file is written beside the old one and then swapped with it.
+
+Exports render a copy of the project, so playback and editing continue.
+
 ## Dependencies
 
 | Library | Licence | Use |
 |---|---|---|
 | JUCE | AGPLv3 or commercial | Windows, drawing, audio devices, plugin formats |
 | Tracktion Engine | GPLv3 or commercial | Playback engine |
+| pffft | FFTPACK licence (BSD style) | Fourier transforms |
 | Signalsmith Stretch (inside Tracktion) | MIT | Time stretching |
 | Catch2 | BSL-1.0 | Tests |
 
 JUCE and Tracktion are pinned to a commit in `cmake/Dependencies.cmake`, because Tracktion
-follows JUCE's development branch.
+follows JUCE's development branch. Changes we need inside Tracktion are in
+`cmake/patches/tracktion.patch`, which is applied when you configure. Keep them few, mark each
+with "DAW:" and say why.

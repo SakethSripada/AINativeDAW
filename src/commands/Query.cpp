@@ -1,5 +1,6 @@
 #include "Query.h"
 #include "commands/DeviceCommands.h"
+#include "commands/PluginCommands.h"
 #include "commands/PatternCommands.h"
 #include "commands/Properties.h"
 #include "commands/Selection.h"
@@ -174,6 +175,8 @@ Result<std::string> readItem (const Session& session, const std::string& item)
         return text.empty() ? "none" : text;
     }
 
+    const auto words = juce::String (juce::CharPointer_UTF8 (inside.c_str())).unquoted().toStdString();
+    if (name == "plugins") return listInstalledPlugins (p.edit().engine, words);
     if (const auto whole = p.find (name)) return describe (session, *whole);
 
     // Names may contain dots, and so may properties: "Kick 1.5".vol, d2.b1.freq.
@@ -201,6 +204,12 @@ Result<std::string> readItem (const Session& session, const std::string& item)
         }
 
         return notesText (p, pattern, bars);
+    }
+
+    if (property == "params" && ref->kind == Kind::device)
+    {
+        if (const auto* plugin = dynamic_cast<const te::ExternalPlugin*> (p.device (ref->number))) return listPluginParameters (*plugin, words);
+        return describeDevice (p, *ref);
     }
 
     const auto info = findProperty (p, *ref, property);

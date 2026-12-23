@@ -1,5 +1,6 @@
 #include "Values.h"
 #include "devices/Catalog.h"
+#include "plugins/PluginLibrary.h"
 #include "model/Patterns.h"
 #include <charconv>
 #include <cmath>
@@ -54,7 +55,7 @@ Error wrongKind (const script::Expression& e, Ref ref, std::string_view wanted)
 template <class T>
 Result<T> readRefOfKind (const script::Expression& e, const Scope& scope)
 {
-    const auto ref = readRef (e, scope);
+    const auto ref = readRef (e, scope, { T::kind });
     if (! ref) return ref.error();
     if (ref->kind != T::kind) return wrongKind (e, *ref, kindName (T::kind));
     return T { ref->number };
@@ -137,7 +138,7 @@ std::string suggest (std::string_view word, const std::vector<std::string>& cand
     return text.empty() ? text : " Did you mean " + text + "?";
 }
 
-Result<Ref> readRef (const script::Expression& e, const Scope& scope)
+Result<Ref> readRef (const script::Expression& e, const Scope& scope, std::initializer_list<Kind> wanted)
 {
     if (e.type == script::Expression::Type::list)
         return Error { "expected one object, not a list" };
@@ -146,7 +147,7 @@ Result<Ref> readRef (const script::Expression& e, const Scope& scope)
         if (const auto bound = scope.bindings.find (e.text); bound != scope.bindings.end())
             return bound->second;
 
-    return scope.project.find (e.text);
+    return scope.project.find (e.text, wanted);
 }
 
 //==============================================================================
@@ -208,7 +209,7 @@ Result<BarRange> ValueType<BarRange>::read (const script::Expression& e, const S
 
 Result<NoteSource> ValueType<NoteSource>::read (const script::Expression& e, const Scope& scope, Unit)
 {
-    const auto ref = readRef (e, scope);
+    const auto ref = readRef (e, scope, { Kind::pattern, Kind::clip });
     if (! ref) return ref.error();
     if (ref->kind != Kind::pattern && ref->kind != Kind::clip) return wrongKind (e, *ref, "pattern or clip");
     return NoteSource { *ref };
@@ -216,7 +217,7 @@ Result<NoteSource> ValueType<NoteSource>::read (const script::Expression& e, con
 
 Result<ChannelRef> ValueType<ChannelRef>::read (const script::Expression& e, const Scope& scope, Unit)
 {
-    const auto ref = readRef (e, scope);
+    const auto ref = readRef (e, scope, { Kind::track, Kind::master });
     if (! ref) return ref.error();
     if (ref->kind != Kind::track && ref->kind != Kind::master) return wrongKind (e, *ref, "track or master");
     return ChannelRef { *ref };
@@ -227,12 +228,15 @@ Result<PatternRef> ValueType<PatternRef>::read (const script::Expression& e, con
 Result<ClipRef>    ValueType<ClipRef>::read    (const script::Expression& e, const Scope& s, Unit) { return readRefOfKind<ClipRef> (e, s); }
 Result<DeviceRef>  ValueType<DeviceRef>::read  (const script::Expression& e, const Scope& s, Unit) { return readRefOfKind<DeviceRef> (e, s); }
 
-Result<DeviceTypeId> ValueType<DeviceTypeId>::read (const script::Expression& e, const Scope&, Unit)
+Result<DeviceTypeId> ValueType<DeviceTypeId>::read (const script::Expression& e, const Scope& scope, Unit)
 {
     if (const auto* type = devices::findTypeByName (e.text)) return DeviceTypeId { std::string (type->id) };
 
+    auto plugin = plugins::find (scope.project.edit().engine, e.text);
+    if (plugin) return DeviceTypeId { {}, std::move (*plugin) };
+
     std::string list;
     for (auto& type : devices::catalog()) list += (list.empty() ? "" : ", ") + std::string (type.id);
-    return Error { "there is no device '" + e.text + "'; use one of " + list };
+    return Error { plugin.error().message + ", nor a built-in device; those are " + list };
 }
 }
