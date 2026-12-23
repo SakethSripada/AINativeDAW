@@ -34,7 +34,9 @@ public:
     void cancel()                                       { isCancelled = true; }
 
 private:
-    Export (std::unique_ptr<Project>, const ExportOptions&);
+    struct Reversed { juce::File source; std::unique_ptr<juce::TemporaryFile> result; };
+
+    Export (std::unique_ptr<Project>, const ExportOptions&, std::vector<Reversed>);
 
     ExportOptions options;
     std::unique_ptr<Project> copy;
@@ -43,9 +45,13 @@ private:
     std::shared_ptr<bool> isAlive = std::make_shared<bool> (true);      // message thread only
     std::unique_ptr<te::Edit::ScopedRenderStatus> renderStatus;
     std::unique_ptr<juce::TemporaryFile> temporary;
+    std::vector<Reversed> reversed;
     std::unique_ptr<te::Renderer::RenderTask> task;
     std::function<void (Status)> onFinished;
 
+    static void useReversedFiles (juce::ValueTree, std::vector<Reversed>&);
+    Status writeReversedFiles();
+    void makeTask();
     void run() override;
 };
 }

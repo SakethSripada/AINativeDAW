@@ -102,6 +102,7 @@ te::WaveAudioClip* add (Project& project, te::AudioTrack& track, const juce::Fil
     const auto secondsPerBeat = reading.secondsPerBeat (tempoAt (*clip));
     const auto rest = ticksFor (fileSeconds (*clip) - reading.offset, secondsPerBeat);
     setRange (*clip, start, reading.loops ? length.value_or (rest) : std::min (rest, length.value_or (rest)), reading.offset, reading);
+    if (reading.reversed) clip->setIsReversed (true);
     return clip.get();
 }
 
@@ -115,6 +116,7 @@ Reading readingOf (const te::WaveAudioClip& clip)
     r.pitch = clip.getPitchChange();
     if (! r.followsTempo && ! r.keepsPitch && clip.getTimeStretchMode() != te::TimeStretcher::disabled) r.pitch -= 12.0 * std::log2 (r.speed);
     r.loops = clip.state[ids::loops];
+    r.reversed = clip.getIsReversed();
 
     const double tempo = tempoAt (clip);
     r.offset = clip.getPosition().getOffset().inSeconds() * tempo / 60.0 * r.secondsPerBeat (tempo);
@@ -140,6 +142,21 @@ void setReading (Project&, te::WaveAudioClip& clip, const Reading& next)
     }
 
     setRange (clip, start, newLength, wanted.offset, next);
+}
+
+void setReversed (Project&, te::WaveAudioClip& clip, bool reversed)
+{
+    auto r = readingOf (clip);
+    if (r.reversed == reversed) return;
+    const auto start = startOf (clip), length = lengthOf (clip);
+
+    const double total = fileSeconds (clip), played = notation::toBeats (length) * r.secondsPerBeat (tempoAt (clip));
+    const double last = r.offset + played;
+    r.offset = total <= 0 ? 0 : r.loops ? std::fmod (total - std::fmod (last, total), total) : std::max (0.0, total - last);
+
+    clip.setIsReversed (reversed);
+    configure (clip, r);                        // the engine has moved the offset, the end and the loop too
+    setRange (clip, start, length, r.offset, r);
 }
 
 void setFile (Project& project, te::WaveAudioClip& clip, const juce::File& file)
