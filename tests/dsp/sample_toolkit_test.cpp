@@ -118,6 +118,30 @@ TEST_CASE ("reading fast removes what would fold back", "[dsp][sample]")
     }
 }
 
+TEST_CASE ("a voice filter fades in when it is switched on", "[dsp]")
+{
+    VoiceFilter filter;
+    filter.start (VoiceFilter::Type::off);
+    float last = 0.5f, worstStep = 0;
+
+    // Settling on a constant, a high-pass must take the level to zero without a leap.
+    for (int i = 0; i < 9600; ++i)
+    {
+        if (i % 16 == 0)
+            filter.update (i < 160 ? VoiceFilter::Type::off : VoiceFilter::Type::highPass12, 20, 0, 16, 48000);
+
+        float left = 0.5f, right = 0.5f;
+
+        if (filter.isRunning())
+            filter.process (left, right);
+
+        worstStep = std::max (worstStep, std::abs (left - std::exchange (last, left)));
+    }
+
+    CHECK (worstStep < 0.01f);
+    CHECK (std::abs (last) < 0.01f);
+}
+
 TEST_CASE ("a voice filter that is off adds up to the input", "[dsp]")
 {
     VoiceFilter filter;
