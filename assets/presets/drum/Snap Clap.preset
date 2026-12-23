@@ -1,0 +1,9 @@
+device = drum
+tags = clap snap bright
+
+model = Clap
+transpose = 7st
+length = 30%
+snap = 90%
+body = 20%
+brightness = 30%

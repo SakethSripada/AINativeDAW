@@ -1,8 +1,13 @@
 #include "Registry.h"
+#include "commands/AudioCommands.h"
+#include "commands/AutomationCommands.h"
+#include "commands/ClipCommands.h"
 #include "commands/DeviceCommands.h"
 #include "commands/NoteCommands.h"
 #include "commands/PatternCommands.h"
+#include "commands/PresetCommands.h"
 #include "commands/AutomationCommands.h"
+#include "commands/SectionCommands.h"
 #include "commands/SendCommands.h"
 #include "commands/SongCommands.h"
 #include "commands/TrackCommands.h"
@@ -17,10 +22,14 @@ const Registry& Registry::get()
         addSongCommands (r);
         addTrackCommands (r);
         addPatternCommands (r);
+        addClipCommands (r);
+        addAudioCommands (r);
         addNoteCommands (r);
         addDeviceCommands (r);
+        addPresetCommands (r);
         addSendCommands (r);
         addAutomationCommands (r);
+        addSectionCommands (r);
         return r;
     }();
 

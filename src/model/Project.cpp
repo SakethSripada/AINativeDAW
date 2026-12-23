@@ -1,5 +1,7 @@
 #include "Project.h"
+#include "Clips.h"
 #include "Patterns.h"
+#include "Sections.h"
 
 namespace daw
 {
@@ -28,6 +30,7 @@ int highestRef (const juce::ValueTree& tree, Kind kind)
 {
     const bool isKind = kind == Kind::track   ? te::TrackList::isTrack (tree)
                       : kind == Kind::pattern ? tree.hasType (ids::pattern)
+                      : kind == Kind::section ? tree.hasType (ids::section)
                       : kind == Kind::device  ? tree.hasType (te::IDs::PLUGIN)
                                               : te::Clip::isClipState (tree);
     int highest = isKind ? Project::numberOf (tree) : 0;
@@ -39,6 +42,29 @@ int highestRef (const juce::ValueTree& tree, Kind kind)
 }
 }
 
+/** Tracktion rebuilds playback when its own objects change, but doesn't know ours. Watching
+    the state covers undo and redo as well as commands. */
+struct Project::PlaybackUpdater final : juce::ValueTree::Listener
+{
+    explicit PlaybackUpdater (te::Edit& e) : edit (e), state (e.state)      { state.addListener (this); }
+
+    void valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property) override
+    {
+        if (property == ids::chokedBy || isNoteData (tree)) edit.restartPlayback();
+    }
+
+    void valueTreeChildAdded (juce::ValueTree&, juce::ValueTree& child) override            { if (isNoteData (child)) edit.restartPlayback(); }
+    void valueTreeChildRemoved (juce::ValueTree&, juce::ValueTree& child, int) override     { if (isNoteData (child)) edit.restartPlayback(); }
+
+private:
+    te::Edit& edit;
+    juce::ValueTree state;
+
+    static bool isNoteData (const juce::ValueTree& t)      { return t.hasType (ids::note) || t.hasType (ids::lane) || t.hasType (ids::pattern); }
+};
+
+Project::~Project() = default;
+
 Project::Project (std::unique_ptr<te::Edit> edit)
     : content (required (std::move (edit))), noTimedTransactions (*content)
 {
@@ -48,9 +74,11 @@ Project::Project (std::unique_ptr<te::Edit> edit)
     content->getSceneList();
     content->state.getOrCreateChildWithName (ids::project, nullptr);
     content->state.getOrCreateChildWithName (ids::patterns, nullptr);
+    content->state.getOrCreateChildWithName (ids::sections, nullptr);
 
     assignMissingRefs();
     undo().clearUndoHistory();
+    playbackUpdater = std::make_unique<PlaybackUpdater> (*content);
 }
 
 std::unique_ptr<Project> Project::createCopyForChecking() const
@@ -104,7 +132,7 @@ juce::NamedValueSet Project::refCounters() const
     const auto counters = content->state.getChildWithName (ids::project);
     juce::NamedValueSet values;
 
-    for (auto kind : { Kind::track, Kind::pattern, Kind::clip, Kind::device })
+    for (auto kind : { Kind::track, Kind::pattern, Kind::clip, Kind::device, Kind::section })
         if (const auto name = counterFor (kind); counters.hasProperty (name))
             values.set (name, counters[name]);
 
@@ -147,6 +175,10 @@ Result<Ref> Project::find (const std::string& text, std::initializer_list<Kind> 
         if (pattern[ids::name].toString().equalsIgnoreCase (wanted))
             matches.push_back ({ Kind::pattern, numberOf (pattern) });
 
+    for (const auto& section : sections::all (*this))
+        if (juce::String (juce::CharPointer_UTF8 (section.name.c_str())).equalsIgnoreCase (wanted))
+            matches.push_back ({ Kind::section, section.number });
+
     const auto isTrack = [] (Ref r) { return r.kind == Kind::track; };
 
     if (kinds.size() > 0)
@@ -173,8 +205,9 @@ bool Project::exists (Ref ref) const
         case Kind::master:  return true;
         case Kind::track:   return track (ref.number) != nullptr;
         case Kind::pattern: return patterns::find (*this, ref.number).isValid();
-        case Kind::clip:    return patterns::findPlacement (*this, ref.number).has_value();
+        case Kind::clip:    return clips::find (*this, ref.number).number != 0;
         case Kind::device:  return device (ref.number) != nullptr;
+        case Kind::section: return sections::find (*this, ref.number).has_value();
     }
 
     return false;
@@ -193,7 +226,8 @@ std::string Project::nameOf (Ref ref) const
             if (auto* d = device (ref.number)) return d->getName().toStdString();
             break;
 
-        case Kind::clip:    if (auto p = patterns::findPlacement (*this, ref.number)) return p->pattern[ids::name].toString().toStdString(); break;
+        case Kind::clip:    if (const auto c = clips::find (*this, ref.number); c.number != 0) return clips::nameOf (c); break;
+        case Kind::section: if (auto s = sections::find (*this, ref.number)) return s->name; break;
     }
 
     return {};

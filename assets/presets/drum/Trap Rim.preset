@@ -1,0 +1,8 @@
+device = drum
+tags = rim trap bright
+
+model = Rim
+transpose = 3st
+length = 70%
+snap = 75%
+brightness = 20%

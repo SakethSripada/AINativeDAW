@@ -1,0 +1,8 @@
+device = drum
+tags = rim click short
+
+model = Rim
+transpose = 9st
+length = 35%
+snap = 90%
+body = 40%

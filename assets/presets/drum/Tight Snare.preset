@@ -1,0 +1,9 @@
+device = drum
+tags = snare trap short
+
+model = Snare
+transpose = 2st
+length = 60%
+snap = 75%
+noise = 55%
+brightness = 15%

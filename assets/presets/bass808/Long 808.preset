@@ -1,0 +1,7 @@
+device = bass808
+tags = 808 bass long trap
+
+mode = One-shot
+decay = 5000ms
+punch = 12st
+drive = 8dB

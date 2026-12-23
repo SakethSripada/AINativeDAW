@@ -1,0 +1,11 @@
+device = drum
+tags = snare soft jazz
+
+model = Snare
+length = 130%
+snap = 10%
+body = 20%
+noise = 55%
+brightness = -15%
+variation = 50%
+velocity = 80%

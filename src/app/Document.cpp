@@ -20,10 +20,18 @@ Document::Document (std::unique_ptr<Project> project, Origin o, int firstRevisio
     : origin (std::move (o)), content (std::make_unique<commands::Session> (std::move (project), firstRevision)),
       playback (std::make_unique<Transport> (content->project()))
 {
+    setFile (origin.file);
     if (! origin.isUnsaved) savedRevision = content->revision();
 }
 
 Document::~Document() = default;
+
+/** Recordings go beside this file, so a recovered project has to name the original and not the copy. */
+void Document::setFile (const juce::File& file)
+{
+    origin.file = file;
+    content->project().edit().editFileRetriever = [file] { return file; };
+}
 
 void Document::save (const juce::File& file, FileWorker& worker, std::function<void (Result<juce::String>)> done)
 {
@@ -39,7 +47,7 @@ void Document::save (const juce::File& file, FileWorker& worker, std::function<v
     {
         if (self == nullptr) return;
         if (! status) return done (status.error());
-        self->origin.file = file;
+        self->setFile (file);
         self->savedRevision = revision;
         done (*warning);
     });

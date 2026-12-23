@@ -9,8 +9,8 @@ namespace daw::ui
 class ChangeText
 {
 public:
-    /** After is the project with the changes in it. */
-    ChangeText (const Project& projectAfter, const Scene& before, const Scene& after) : project (projectAfter), now (before), next (after) {}
+    ChangeText (const Project& before, const Project& after, const Scene& sceneBefore, const Scene& sceneAfter)
+        : old (before), project (after), now (sceneBefore), next (sceneAfter) {}
 
     /** The track that a change belongs to; 0 for the song and the master. */
     int trackOf (const commands::Change&) const;
@@ -19,10 +19,12 @@ public:
     juce::StringArray describe (const std::vector<commands::Change>&) const;
 
 private:
+    const Project& old;
     const Project& project;
     const Scene& now;
     const Scene& next;
 
+    std::optional<Ticks> startOf (const commands::Change&) const;
     juce::String describeValue (const commands::Change&) const;
 };
 }

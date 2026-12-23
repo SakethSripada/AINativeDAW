@@ -88,6 +88,12 @@ public:
         return *result;
     }
 
+    /** For changes that no single command makes. The same rules hold: one undo step, or no trace. */
+    Result<Outcome> apply (const std::string& label, const Author& author, const std::function<Status (Transaction&)>& body)
+    {
+        return transact (label, author, {}, body);
+    }
+
     Status setProperty (Ref, std::string_view property, const std::string& value, const Author& author = "user");
 
     //==============================================================================

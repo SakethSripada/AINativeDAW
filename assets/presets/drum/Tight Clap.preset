@@ -1,0 +1,8 @@
+device = drum
+tags = clap short dry
+
+model = Clap
+length = 40%
+snap = 75%
+body = 30%
+width = 20%

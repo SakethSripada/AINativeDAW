@@ -1,0 +1,9 @@
+device = bass808
+tags = 808 bass distorted
+
+decay = 1800ms
+drive = 22dB
+driveCurve = Hard
+harmonics = 45%
+tone = 6500Hz
+level = -5dB

@@ -1,4 +1,5 @@
 #include "EngineFixture.h"
+#include "commands/ClipCommands.h"
 #include "commands/NoteCommands.h"
 #include "commands/PatternCommands.h"
 #include "commands/Query.h"

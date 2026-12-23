@@ -1,4 +1,5 @@
 #include "ChangeText.h"
+#include "model/Clips.h"
 #include "ui/support/NoteEdits.h"
 #include "ui/support/TimeText.h"
 #include "ui/support/Workspace.h"
@@ -51,14 +52,26 @@ int ChangeText::trackOf (const Change& c) const
         return track != nullptr ? Project::numberOf (track->state) : 0;
     }
 
+    // Audio clips aren't in the scenes.
+    if (c.object.kind == Kind::clip)
+        for (auto* p : { &project, &old })
+            if (const auto clip = clips::find (*p, c.object.number); clip.audio != nullptr && clip.audio->getTrack() != nullptr) return Project::numberOf (clip.audio->getTrack()->state);
+
     const int track = ownerOf (next, c.object);
     return track != 0 ? track : ownerOf (now, c.object);
+}
+
+/** Of a clip that is there afterwards. */
+std::optional<Ticks> ChangeText::startOf (const Change& c) const
+{
+    const auto clip = clips::find (project, c.object.number);
+    return clip.number != 0 ? std::optional (clip.start) : std::nullopt;
 }
 
 juce::String ChangeText::describeValue (const Change& c) const
 {
     auto name = wordsFor (c.property);
-    if (c.object.kind == Kind::device) name = toJuce (project.nameOf (c.object)) + ": " + name.toLowerCase();
+    if (c.object.kind == Kind::device || c.object.kind == Kind::section) name = toJuce (project.nameOf (c.object)) + ": " + name.toLowerCase();
     if (c.object.kind == Kind::master) name = "Master " + name.toLowerCase();
     if (c.before.empty() && c.after.empty()) return name + " changed";
     if (c.before.empty()) return name + " " + valueText (c.after);
@@ -90,7 +103,7 @@ juce::StringArray ChangeText::describe (const std::vector<Change>& changes) cons
             case Kind::clip:
                 if (isAdded)
                 {
-                    if (const auto* clip = next.clip (c.object.number); clip != nullptr && (newClips == 0 || clip->start < firstClip)) firstClip = clip->start;
+                    if (const auto start = startOf (c); start && (newClips == 0 || *start < firstClip)) firstClip = *start;
                     ++newClips;
                     continue;
                 }
@@ -121,6 +134,10 @@ juce::StringArray ChangeText::describe (const std::vector<Change>& changes) cons
 
             case Kind::device:
                 if (isAdded || isRemoved) { phrases.add (toJuce (c.after) + (isAdded ? " added" : " removed")); continue; }
+                break;
+
+            case Kind::section:
+                if (isAdded || isRemoved) { phrases.add ("Section " + toJuce (c.after) + (isAdded ? " added" : " removed")); continue; }
                 break;
 
             case Kind::song:

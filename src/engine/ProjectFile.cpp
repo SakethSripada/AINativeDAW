@@ -9,10 +9,12 @@ namespace
 constexpr int formatVersion = 1;
 const juce::Identifier version { "formatVersion" };
 
+/** Visits every place that names an audio file, with the property that does. */
 template <class Visit>
 void forEachPath (juce::ValueTree tree, Visit&& visit)
 {
-    if (tree.hasProperty (ids::sample)) visit (tree);
+    if (tree.hasProperty (ids::sample)) visit (tree, ids::sample);
+    if (tree.hasType (te::IDs::AUDIOCLIP)) visit (tree, te::IDs::source);
     for (auto child : tree) forEachPath (child, visit);
 }
 
@@ -30,13 +32,14 @@ Status write (const Snapshot& snapshot, const juce::File& file, Paths paths)
 {
     auto state = snapshot.state.createCopy();     // paths differ from file to file
     state.getChildWithName (ids::project).setProperty (version, formatVersion, nullptr);
+    state.removeChild (state.getChildWithName (te::IDs::INPUTDEVICES), nullptr);        // which tracks are ready to record isn't part of the song
     const auto folder = file.getParentDirectory();
 
     if (paths == Paths::relative)
-        forEachPath (state, [&] (juce::ValueTree tree)
+        forEachPath (state, [&] (juce::ValueTree tree, const juce::Identifier& path)
         {
-            const juce::File sample (tree[ids::sample].toString());
-            if (sample.isAChildOf (folder)) tree.setProperty (ids::sample, sample.getRelativePathFrom (folder).replaceCharacter ('\\', '/'), nullptr);
+            const juce::File sample (tree[path].toString());
+            if (sample.isAChildOf (folder)) tree.setProperty (path, sample.getRelativePathFrom (folder).replaceCharacter ('\\', '/'), nullptr);
         });
 
     if (const auto created = folder.createDirectory(); created.failed())
@@ -67,10 +70,10 @@ Result<std::unique_ptr<Project>> open (te::Engine& engine, const juce::File& fil
 
     const auto folder = backups::isBackup (file) ? file.getParentDirectory().getParentDirectory() : file.getParentDirectory();
 
-    forEachPath (state, [&] (juce::ValueTree tree)
+    forEachPath (state, [&] (juce::ValueTree tree, const juce::Identifier& path)
     {
-        if (const auto path = tree[ids::sample].toString(); path.isNotEmpty() && ! juce::File::isAbsolutePath (path))
-            tree.setProperty (ids::sample, folder.getChildFile (path).getFullPathName(), nullptr);
+        if (const auto text = tree[path].toString(); text.isNotEmpty() && ! juce::File::isAbsolutePath (text))
+            tree.setProperty (path, folder.getChildFile (text).getFullPathName(), nullptr);
     });
 
     auto project = openProject (engine, state);
@@ -82,9 +85,9 @@ std::vector<juce::File> missingFiles (const Project& project)
 {
     std::vector<juce::File> missing;
 
-    forEachPath (project.edit().state, [&] (const juce::ValueTree& tree)
+    forEachPath (project.edit().state, [&] (const juce::ValueTree& tree, const juce::Identifier& path)
     {
-        const juce::File file (tree[ids::sample].toString());
+        const juce::File file (tree[path].toString());
         if (! file.existsAsFile() && std::find (missing.begin(), missing.end(), file) == missing.end()) missing.push_back (file);
     });
 

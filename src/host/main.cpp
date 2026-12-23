@@ -1,6 +1,8 @@
 #include "engine/EngineHost.h"
+#include "library/Presets.h"
 #include "mcp/AgentAccess.h"
 #include "mcp/protocol/Address.h"
+#include "platform/MessageThread.h"
 #include <csignal>
 #include <iostream>
 
@@ -13,6 +15,7 @@ constexpr const char* usage =
     "  --script <file>      run a script first, as the user\n"
     "  --samples <folder>   let agents use the audio files in it; may be repeated\n"
     "  --exports <folder>   let agents export into it; may be repeated\n"
+    "  --presets <folder>   where presets are saved and found; without it only the factory ones\n"
     "  --propose-only       agents may only make proposals\n";
 
 volatile std::sig_atomic_t shouldQuit = 0;
@@ -42,6 +45,7 @@ int main (int argc, char** argv)
 {
     std::string address = daw::mcp::defaultAddress(), script;
     std::vector<juce::File> sampleFolders, exportFolders;
+    juce::File presetFolder;
     auto permission = daw::ai::Permission::applyDirectly;
 
     for (int i = 1; i < argc; ++i)
@@ -66,6 +70,10 @@ int main (int argc, char** argv)
         {
             exportFolders.push_back (juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (juce::CharPointer_UTF8 (argv[++i]))));
         }
+        else if (option == "--presets" && i + 1 < argc)
+        {
+            presetFolder = juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (juce::CharPointer_UTF8 (argv[++i])));
+        }
         else if (option == "--propose-only")
         {
             permission = daw::ai::Permission::proposeOnly;
@@ -77,7 +85,8 @@ int main (int argc, char** argv)
         }
     }
 
-    juce::ScopedJuceInitialiser_GUI juce;
+    daw::MessageThread messageThread;
+    if (presetFolder != juce::File()) daw::presets::setUserFolder (presetFolder);
     const auto engine = daw::createEngine ("AINativeDAW-headless");
     daw::commands::Session session (daw::createProject (*engine));
 
@@ -97,6 +106,6 @@ int main (int argc, char** argv)
 
     std::cout << "listening at " << address << std::endl;
     const QuitOnSignal quit;
-    juce::MessageManager::getInstance()->runDispatchLoop();
+    messageThread.run();
     return 0;
 }

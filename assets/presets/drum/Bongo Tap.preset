@@ -1,0 +1,9 @@
+device = drum
+tags = perc bongo soft
+
+model = Perc
+transpose = 9st
+length = 50%
+snap = 30%
+noise = 60%
+variation = 30%

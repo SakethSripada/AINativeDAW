@@ -26,7 +26,8 @@ build/src/mcp/daw-mcp         # started by the client
 ```
 
 `daw-headless --script <file>` runs a script first, `--samples <folder>` lets agents use the audio
-files in a folder, `--exports <folder>` lets them export into one, and `--propose-only` sets the permission below. It doesn't look for
+files in a folder, `--exports <folder>` lets them export into one, `--presets <folder>` is where presets
+are saved, and `--propose-only` sets the permission below. It doesn't look for
 installed plugins. Both programs take `--socket <address>`, or `DAW_MCP_SOCKET`, to use another
 address.
 
@@ -71,7 +72,8 @@ What agents may do is a setting (`AgentAccess::setPermission`):
   guarantee that a model ignores them.
 - Scripts can load audio files into devices, only from folders the user allows
   (`AgentAccess::setSampleFolders`). In the application that is the saved project's own folder. Links that lead out of a folder are refused.
-  They can add installed plugins, which are code from others.
+  They can add installed plugins, which are code from others, and save presets, which are small
+  text files in the user's preset folder; they can't replace one that is there.
 - `export` writes audio only into folders the user has opened for it
   (`AgentAccess::setExportFolders`), which are none at first. It never replaces a file, and one
   export runs at a time.

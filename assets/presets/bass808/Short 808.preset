@@ -1,0 +1,8 @@
+device = bass808
+tags = 808 bass short drill
+
+mode = Gate
+decay = 700ms
+release = 40ms
+punch = 24st
+click = 35%

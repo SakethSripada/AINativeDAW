@@ -1,0 +1,10 @@
+device = bass808
+tags = 808 bass sub soft
+
+decay = 3000ms
+punch = 0st
+click = 0%
+drive = 0dB
+harmonics = 0%
+shape = 0%
+tone = 400Hz

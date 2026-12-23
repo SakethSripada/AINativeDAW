@@ -1,0 +1,9 @@
+device = drum
+tags = hat open lofi dark
+
+model = Open hat
+length = 90%
+snap = 30%
+brightness = -50%
+drive = 6dB
+variation = 25%

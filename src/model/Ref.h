@@ -7,11 +7,11 @@
 
 namespace daw
 {
-enum class Kind : char { song, master, track, pattern, clip, device };
+enum class Kind : char { song, master, track, pattern, clip, device, section };
 
 std::string_view kindName (Kind);
 
-/** The permanent short name of an object: t3, pat2, c14, d7, song or master.
+/** The permanent short name of an object: t3, pat2, c14, d7, s2, song or master.
     Numbers are stored in the project and never reused, so a ref held by a script
     or an agent can't come to mean something else. */
 struct Ref
@@ -38,4 +38,5 @@ using TrackRef = RefTo<Kind::track>;
 using PatternRef = RefTo<Kind::pattern>;
 using ClipRef = RefTo<Kind::clip>;
 using DeviceRef = RefTo<Kind::device>;
+using SectionRef = RefTo<Kind::section>;
 }

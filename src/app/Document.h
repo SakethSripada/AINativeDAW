@@ -41,6 +41,8 @@ private:
     std::unique_ptr<Transport> playback;
     std::optional<int> savedRevision;
 
+    void setFile (const juce::File&);
+
     JUCE_DECLARE_WEAK_REFERENCEABLE (Document)
 };
 }

@@ -1,9 +1,9 @@
 #pragma once
 
-#include "Drive.h"
 #include "dsp/control/Envelope.h"
 #include "dsp/control/Glide.h"
 #include "dsp/core/Random.h"
+#include "dsp/nonlinear/Drive.h"
 #include "dsp/synth/VoiceFilter.h"
 #include "dsp/synth/VoicePool.h"
 #include <array>
@@ -37,7 +37,7 @@ public:
         double sampleRate = 48000;
         double punchSeconds = 0.02, dropSeconds = 0.2;
         double clickLevel = 0, clickHz = 3000, clickSeconds = 0.004;
-        bass808::Drive::Curve curve = bass808::Drive::Curve::soft;
+        Drive::Curve curve = Drive::Curve::soft;
         EnvelopeSettings amplitude;
     };
 
@@ -92,7 +92,7 @@ private:
     FadeOut fade;
     Svf clickFilter, rumbleFilter;
     Svf::Coefficients clickShape, rumbleShape;
-    bass808::Drive distortion;
+    Drive distortion;
     VoiceFilter toneFilter;
 
     std::array<float, numSmoothed> smoothed {};

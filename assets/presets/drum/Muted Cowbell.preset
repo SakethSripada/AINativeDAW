@@ -1,0 +1,6 @@
+device = drum
+tags = cowbell short
+
+model = Cowbell
+length = 25%
+snap = 70%

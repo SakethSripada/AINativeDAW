@@ -1,6 +1,10 @@
 add_library(daw_commands STATIC
+    AudioCommands.cpp
+    AudioCommands.h
     AutomationCommands.cpp
     AutomationCommands.h
+    ClipCommands.cpp
+    ClipCommands.h
     DeviceCommands.cpp
     DeviceCommands.h
     NoteCommands.cpp
@@ -11,10 +15,14 @@ add_library(daw_commands STATIC
     PatternCommands.h
     PluginCommands.cpp
     PluginCommands.h
+    PresetCommands.cpp
+    PresetCommands.h
     Properties.cpp
     Properties.h
     Query.cpp
     Query.h
+    Rearrange.cpp
+    Rearrange.h
     Registry.cpp
     Registry.h
     Routing.cpp
@@ -23,6 +31,8 @@ add_library(daw_commands STATIC
     Script.h
     ScriptRunner.cpp
     ScriptRunner.h
+    SectionCommands.cpp
+    SectionCommands.h
     Selection.cpp
     Selection.h
     SendCommands.cpp
@@ -38,5 +48,5 @@ add_library(daw_commands STATIC
     Values.cpp
     Values.h)
 
-target_link_libraries(daw_commands PUBLIC daw_model daw_devices daw_plugins)
+target_link_libraries(daw_commands PUBLIC daw_model daw_devices daw_library daw_plugins)
 daw_use_precompiled_headers(daw_commands)

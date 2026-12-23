@@ -79,6 +79,14 @@ TEST_CASE_METHOD (ReviewFixture, "a review lists a proposal by track in musical 
     CHECK (marks().clips.empty());
 }
 
+TEST_CASE ("a review describes sections, which belong to the song", "[ui][review]")
+{
+    ReviewFixture ui ("section.add('Hook', at=5)");
+    REQUIRE (ui.review.rows().size() == 1);
+    CHECK (ui.review.rows()[0].trackName == "Song");
+    CHECK (ui.review.rows()[0].title == "Section Hook added");
+}
+
 TEST_CASE_METHOD (ReviewFixture, "parts are ticked together with those they need, and only ticked ones are accepted", "[ui][review]")
 {
     review.setChosen ("Pad", false);

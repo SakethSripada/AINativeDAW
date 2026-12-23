@@ -16,10 +16,12 @@ add_executable(daw_tests
     patterns_test.cpp
     ai/proposals_test.cpp
     commands/automation_test.cpp
+    commands/clips_test.cpp
     commands/gesture_test.cpp
     commands/routing_test.cpp
     commands/script_test.cpp
     commands/SessionFixture.h
+    commands/section_test.cpp
     commands/session_test.cpp
     devices/device_plugin_test.cpp
     devices/names_test.cpp
@@ -27,14 +29,16 @@ add_executable(daw_tests
     engine/export_test.cpp
     engine/project_file_test.cpp
     engine/recovery_test.cpp
+    library/presets_test.cpp
     mcp/protocol_test.cpp
     mcp/tools_test.cpp
 
-    plugins/plugin_test.cpp)
+    plugins/plugin_test.cpp
+    recording/recorder_test.cpp)
 
 target_include_directories(daw_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
-target_link_libraries(daw_tests PRIVATE daw_ai daw_commands daw_devices daw_mcp daw_engine Catch2::Catch2)
+target_link_libraries(daw_tests PRIVATE daw_ai daw_commands daw_devices daw_mcp daw_engine daw_recording Catch2::Catch2)
 
 add_dependencies(daw_tests daw_test_plugin_VST3)
 target_compile_definitions(daw_tests PRIVATE

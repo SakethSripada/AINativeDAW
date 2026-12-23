@@ -18,7 +18,8 @@ TEST_CASE ("curves are read and written", "[curve]")
     CHECK (roundTrip ("1=-60dB 5=-6dB~.5 8.3=-6dB 9=-3dB_") == "1=-60dB 5=-6dB~.5 8.3=-6dB 9=-3dB_");
     CHECK (roundTrip ("  9=2\n1=On  ") == "1=On 9=2");
     CHECK (roundTrip ("1=5~-0.25 2=5~1 3=5~0") == "1=5~-.25 2=5_ 3=5");
-    CHECK (roundTrip (R"(1="Low Pass"_ 2="say \"hi\"")") == R"(1="Low Pass"_ 2="say \"hi\"")");
+    const std::string quoted = R"(1="Low Pass"_ 2="say \"hi\"")";       // raw text inside a macro confuses some compilers
+    CHECK (roundTrip (quoted) == quoted);
     CHECK (roundTrip ("3=1 3=2") == "3=1 3=2");         // two at one place make a jump
     CHECK (roundTrip ("") == "");
 }

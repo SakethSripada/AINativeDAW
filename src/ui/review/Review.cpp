@@ -188,7 +188,7 @@ void Review::update()
 void Review::makeRows (const ai::Proposal& p, const Copy& proposed)
 {
     const auto& scene = *proposed.scene;
-    const ChangeText text (proposed.session->project(), workspace.scene, scene);
+    const ChangeText text (workspace.session.project(), proposed.session->project(), workspace.scene, scene);
 
     // The parts of the script, or else the tracks that it touches.
     std::vector<std::pair<std::string, std::vector<commands::Change>>> groups;
@@ -346,7 +346,7 @@ std::vector<Review::AgentStep> Review::agentSteps() const
     {
         const auto& s = steps[steps.size() - 1 - (std::size_t) later];
         if (s.author == "user") continue;
-        const ChangeText text (workspace.session.project(), workspace.scene, workspace.scene);
+        const ChangeText text (workspace.session.project(), workspace.session.project(), workspace.scene, workspace.scene);
         auto phrases = text.describe (s.changes);
         if (phrases.size() > 2) { const int more = phrases.size() - 2; phrases.removeRange (2, more); phrases.add ("and " + juce::String (more) + " more"); }
         result.push_back ({ toJuce (s.label), toJuce (s.author), phrases.joinIntoString (", "), later });

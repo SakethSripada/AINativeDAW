@@ -1,0 +1,10 @@
+device = drum
+tags = clap lofi dark
+
+model = Clap
+length = 95%
+body = 65%
+noise = 40%
+brightness = -50%
+drive = 10dB
+variation = 30%
