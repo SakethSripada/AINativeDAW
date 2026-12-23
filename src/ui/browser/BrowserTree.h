@@ -19,7 +19,8 @@ struct BrowserRow
         item,
         note,           // says something, such as that a folder is being read
         action,         // does something when clicked
-        missing         // files of the project that can't be found
+        missing,        // files of the project that can't be found
+        gap             // space between two groups
     };
 
     Type type = Type::item;
@@ -32,7 +33,6 @@ struct BrowserRow
     const presets::Preset* preset = nullptr;
     const devices::DeviceType* device = nullptr;
     const juce::PluginDescription* plugin = nullptr;
-    bool isFirstOfGroup = false;        // has a groove above it
     juce::File file;                    // of the project, or of a folder that was added
 };
 

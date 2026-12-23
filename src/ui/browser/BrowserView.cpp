@@ -7,7 +7,7 @@ namespace daw::ui
 {
 namespace
 {
-constexpr int rowHeight = 22, indent = 14, chipHeight = 18, rowInset = 6;
+constexpr int rowHeight = 22, indent = 14, chipHeight = 18, rowInset = 4;
 
 juce::ScaledImage dragImage (const juce::String& name)
 {
@@ -257,7 +257,8 @@ void BrowserView::paintListBoxItem (int number, juce::Graphics& g, int width, in
     if (number < 0 || number >= getNumRows()) return;
     const auto& row = tree.rows()[(std::size_t) number];
     const auto plate = juce::Rectangle<int> (width, height).reduced (rowInset, 0).withTrimmedBottom (1);
-    auto area = plate.reduced (6, 0);
+    auto area = plate.reduced (4, 0);
+    if (row.type == BrowserRow::Type::gap) return;
 
     if (row.type == BrowserRow::Type::missing)
     {
@@ -270,7 +271,6 @@ void BrowserView::paintListBoxItem (int number, juce::Graphics& g, int width, in
         return drawText (g, row.text, TextStyle::body, area);
     }
 
-    if (row.isFirstOfGroup) drawGroove (g, plate.withHeight (1), size::grooveInset - rowInset, size::grooveInset - rowInset);
     if (isSelected) drawRaised (g, plate.toFloat(), shade::row, size::radiusItem);
 
     area.removeFromLeft (row.depth * indent);
@@ -301,6 +301,15 @@ void BrowserView::paintListBoxItem (int number, juce::Graphics& g, int width, in
     drawText (g, row.text, TextStyle::body, area);
 }
 
+/** The space between groups takes its own clicks, so that they don't select it. */
+juce::Component* BrowserView::refreshComponentForRow (int number, bool, juce::Component* existing)
+{
+    const bool isGap = number >= 0 && number < getNumRows() && tree.rows()[(std::size_t) number].type == BrowserRow::Type::gap;
+    if (isGap) return existing != nullptr ? existing : new juce::Component();
+    delete existing;
+    return nullptr;
+}
+
 juce::String BrowserView::getTooltipForRow (int number)
 {
     if (number < 0 || number >= getNumRows()) return {};
@@ -326,7 +335,8 @@ void BrowserView::open (int number)
         case BrowserRow::Type::action:  if (host.chooseFolder) host.chooseFolder ([view = SafePointer (this)] (const juce::File& folder) { if (view != nullptr) view->addFolder (folder); }); break;
         case BrowserRow::Type::missing: if (host.locateMissing) host.locateMissing(); break;
         case BrowserRow::Type::item:
-        case BrowserRow::Type::note:    break;
+        case BrowserRow::Type::note:
+        case BrowserRow::Type::gap:     break;
     }
 }
 
@@ -346,8 +356,12 @@ void BrowserView::listBoxItemDoubleClicked (int row, const juce::MouseEvent&)
     if (tree.itemAt (row)) place (row);
 }
 
-void BrowserView::selectedRowsChanged (int)
+void BrowserView::selectedRowsChanged (int row)
 {
+    // The arrow keys step over the space between groups, in the direction they came from.
+    const int before = std::exchange (lastSelected, row);
+    if (row >= 0 && row < getNumRows() && tree.rows()[(std::size_t) row].type == BrowserRow::Type::gap) return list.selectRow (row < before ? row - 1 : row + 1);
+
     wasJustSelected = true;
     const auto item = tree.itemAt (list.getSelectedRow());
     const bool isSound = item && item->kind == BrowserItem::Kind::sound;

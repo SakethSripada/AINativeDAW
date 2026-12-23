@@ -67,6 +67,7 @@ private:
     PreviewStrip preview;
     std::optional<std::vector<juce::File>> projectFiles;
     bool wasJustSelected = false;
+    int lastSelected = -1;
     juce::ThreadPool worker { juce::ThreadPoolOptions().withNumberOfThreads (1).withThreadName ("Browser files").withDesiredThreadPriority (juce::Thread::Priority::low) };
 
     void rebuild();
@@ -84,6 +85,7 @@ private:
 
     int getNumRows() override                       { return (int) tree.rows().size(); }
     void paintListBoxItem (int row, juce::Graphics&, int width, int height, bool isSelected) override;
+    juce::Component* refreshComponentForRow (int row, bool isSelected, juce::Component* existing) override;
     void listBoxItemClicked (int row, const juce::MouseEvent&) override;
     void listBoxItemDoubleClicked (int row, const juce::MouseEvent&) override;
     void backgroundClicked (const juce::MouseEvent&) override       { list.deselectAllRows(); }

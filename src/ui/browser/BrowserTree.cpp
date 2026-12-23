@@ -157,14 +157,8 @@ void BrowserTree::listEverything()
         else if (index->sounds.empty())     list.push_back ({ BrowserRow::Type::note, {}, "No audio in your folders", {}, Icon::none, 1 });
     }
 
-    const auto addGroup = [this] (const juce::String& id, const juce::String& text, Icon icon)
-    {
-        const bool isOpen = addBranch (id, text, icon, 0);
-        list.back().isFirstOfGroup = true;
-        return isOpen;
-    };
-
-    if (addGroup ("instruments", "Instruments", Icon::piano)) addDevices (true, 1, {});
+    list.push_back ({ BrowserRow::Type::gap });
+    if (addBranch ("instruments", "Instruments", Icon::piano, 0)) addDevices (true, 1, {});
     if (addBranch ("effects", "Effects", Icon::settings, 0)) addDevices (false, 1, {});
     if (! plugins.empty() && addBranch ("plugins", "Plugins", Icon::cable, 0)) addPlugins (1, {});
 
@@ -177,7 +171,8 @@ void BrowserTree::listEverything()
             for (auto& p : allPresets) if (isOfType (p)) addPreset (p, 2, false);
         }
 
-    if (addGroup ("project", "This project", Icon::music))
+    list.push_back ({ BrowserRow::Type::gap });
+    if (addBranch ("project", "This project", Icon::music, 0))
     {
         if (used.empty()) list.push_back ({ BrowserRow::Type::note, {}, "No audio files used", {}, Icon::none, 1 });
         for (auto& file : used)

@@ -175,6 +175,26 @@ TEST_CASE ("searching finds sounds, devices and presets, and Escape goes back", 
     CHECK_FALSE (f.browser().stepBack());
 }
 
+TEST_CASE ("groups of the tree stand apart, and the arrow keys step over the space", "[ui][browser]")
+{
+    BrowserFixture f;
+    auto& list = f.browser().rows();
+    const int first = f.rowOf ("Instruments");
+    REQUIRE (f.browser().contents().rows()[(std::size_t) first - 1].type == BrowserRow::Type::gap);
+
+    list.selectRow (first - 2);
+    list.keyPressed (juce::KeyPress (juce::KeyPress::downKey));
+    CHECK (list.getSelectedRow() == first);
+    list.keyPressed (juce::KeyPress (juce::KeyPress::upKey));
+    CHECK (list.getSelectedRow() == first - 2);
+
+    // The space covers its row, which would be selected by a click otherwise.
+    auto* model = list.getListBoxModel();
+    const std::unique_ptr<juce::Component> cover (model->refreshComponentForRow (first - 1, false, nullptr));
+    CHECK (cover != nullptr);
+    CHECK (model->refreshComponentForRow (first, false, nullptr) == nullptr);
+}
+
 TEST_CASE ("chips narrow a search to sounds of one type, tempo or key", "[ui][browser]")
 {
     BrowserFixture f;
