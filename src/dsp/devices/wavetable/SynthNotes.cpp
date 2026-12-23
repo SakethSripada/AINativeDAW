@@ -1,0 +1,115 @@
+#include "dsp/devices/wavetable/Synth.h"
+
+namespace daw::dsp::wavetable
+{
+namespace p = parameter;
+
+void Synth::handle (const NoteEvent& e)
+{
+    switch (e.type)
+    {
+        case NoteEvent::Type::on:           return noteOn (e);
+        case NoteEvent::Type::off:          return noteOff (e);
+        case NoteEvent::Type::slide:        return slide (e);
+        case NoteEvent::Type::pitchBend:    bendTarget = e.bendSemitones; return;
+
+        case NoteEvent::Type::allOff:
+            heldKeys.clear();
+            for (auto& voice : voices)
+                voice.release();
+            return;
+    }
+}
+
+void Synth::noteOn (const NoteEvent& e)
+{
+    const bool overlaps = ! heldKeys.isEmpty();
+    const auto playMode = patch.choice<PlayMode> (p::playMode);
+    const auto glideMode = patch.choice<GlideMode> (p::glideMode);
+    heldKeys.press (e);
+
+    if (playMode != PlayMode::poly && overlaps && soloVoice != nullptr && soloVoice->isHeld())
+    {
+        const auto& chosen = heldKeys.chosen (patch.choice<NotePriority> (p::notePriority));
+
+        if (chosen.noteId == e.noteId)
+            moveVoice (*soloVoice, chosen);
+
+        return;
+    }
+
+    if (playMode != PlayMode::poly && soloVoice != nullptr && soloVoice->isActive() && ! soloVoice->isFading())
+        soloVoice->fadeOut();
+
+    const bool shouldGlide = glideMode == GlideMode::always || (glideMode == GlideMode::legato && overlaps);
+    startVoice (e, shouldGlide ? lastPitch : (double) e.pitch);
+}
+
+void Synth::noteOff (const NoteEvent& e)
+{
+    heldKeys.lift (e.noteId);
+
+    if (patch.choice<PlayMode> (p::playMode) != PlayMode::poly && soloVoice != nullptr && soloVoice->isHeld()
+        && soloVoice->noteId() == e.noteId && ! heldKeys.isEmpty())
+    {
+        moveVoice (*soloVoice, heldKeys.chosen (patch.choice<NotePriority> (p::notePriority)));
+        return;
+    }
+
+    for (auto& voice : voices)
+        if (voice.isHeld() && voice.noteId() == e.noteId)
+            voice.release();
+}
+
+void Synth::slide (const NoteEvent& e)
+{
+    // A key that is down but not heard comes back at its new pitch.
+    if (auto* key = heldKeys.find (e.noteId))
+        key->pitch = e.pitch;
+
+    for (auto& voice : voices)
+        if (voice.isActive() && ! voice.isFading() && voice.noteId() == e.noteId)
+        {
+            voice.moveTo ((double) e.pitch, std::llround ((double) e.slideSeconds * context.sampleRate), 0.08 * (double) patch.value (p::glideCurve));
+            lastPitch = (double) e.pitch;
+        }
+}
+
+void Synth::startVoice (const NoteEvent& e, double glideFrom)
+{
+    auto& voice = voices.allocate ((std::size_t) patch.whole (p::voices));
+    voice.start ({ e.noteId, e.pitch, e.velocity, e.pan }, glideFrom, ((std::uint64_t) random.bits() << 32) | random.bits());
+    soloVoice = &voice;
+
+    if (glideFrom != (double) e.pitch)
+        glideTo (voice, (double) e.pitch);
+
+    lastPitch = (double) e.pitch;
+}
+
+/** Gives the sounding voice of the single-voice modes to another key. */
+void Synth::moveVoice (Voice& voice, const NoteEvent& e)
+{
+    voice.setNoteId (e.noteId);
+
+    if (patch.choice<PlayMode> (p::playMode) == PlayMode::mono)
+        voice.retrigger();
+
+    if (patch.choice<GlideMode> (p::glideMode) == GlideMode::off)
+        voice.moveTo ((double) e.pitch, 0, 0);
+    else
+        glideTo (voice, (double) e.pitch);
+
+    lastPitch = (double) e.pitch;
+}
+
+void Synth::glideTo (Voice& voice, double pitch)
+{
+    double seconds = (double) patch.value (p::glideTime) * 0.001;
+
+    if (patch.whole (p::glideScaling) == 1)
+        seconds *= std::abs (pitch - voice.targetPitch()) / 12.0;
+
+    voice.moveTo (pitch, std::llround (seconds * context.sampleRate), 0.08 * (double) patch.value (p::glideCurve));
+}
+}
