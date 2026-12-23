@@ -169,17 +169,15 @@ void CompressorDevice::processChunk (float* const* audio, const float* const* si
     Ramp detected[2], gainDb[2];
     float* detectedChannels[] { detected[0].data(), detected[1].data() };
     float* gainChannels[] { gainDb[0].data(), gainDb[1].data() };
-    const bool isExternal = values[Parameters::sidechainExternal] >= 0.5f;
 
     for (std::size_t c = 0; c < 2; ++c)
     {
         for (int n = 0; n < numSamples; ++n)
             audio[c][n] = isUsable (audio[c][n]) ? audio[c][n] : 0.0f;
 
-        // With nothing routed to it, an external sidechain is silent and the sound passes unchanged.
         for (int n = 0; n < numSamples; ++n)
         {
-            const float x = ! isExternal ? audio[c][n] : (sidechain[c] != nullptr ? sidechain[c][n] : 0.0f);
+            const float x = sidechain[c] != nullptr ? sidechain[c][n] : audio[c][n];
             detected[c][n] = isUsable (x) ? x : 0.0f;
         }
     }

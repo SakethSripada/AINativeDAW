@@ -3,11 +3,15 @@
 A desktop digital audio workstation in which every operation is available to both
 the person using it and an AI agent, through the same command layer.
 
-**Status:** early development. The engine host and the pattern model work and are
-tested. There is no usable application yet.
+**Status:** early development. Projects, tracks, patterns, clips and notes can be created,
+edited, undone and rendered through commands, and are tested. There is no application to
+run yet.
 
 It is built on [JUCE](https://github.com/juce-framework/JUCE) and
 [Tracktion Engine](https://github.com/Tracktion/tracktion_engine).
+
+See [docs/architecture.md](docs/architecture.md) for how it fits together and
+[docs/roadmap.md](docs/roadmap.md) for what is planned.
 
 ## Building
 

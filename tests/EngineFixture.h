@@ -1,0 +1,82 @@
+#pragma once
+
+#include "engine/EngineHost.h"
+#include "model/Project.h"
+#include <catch2/catch_test_macros.hpp>
+#include <mutex>
+
+namespace daw::test
+{
+/** Records the note-ons that reach a track's plugin chain, with their song times. */
+class NoteProbe final : public te::Plugin
+{
+public:
+    static constexpr const char* xmlTypeName = "noteProbe";
+    struct Event { int pitch; double seconds; };
+    static inline std::vector<Event> events;
+    static inline std::mutex lock;          // tracks render on several threads
+
+    explicit NoteProbe (te::PluginCreationInfo info) : Plugin (info) {}
+    ~NoteProbe() override { notifyListenersOfDeletion(); }
+
+    juce::String getName() const override              { return "Note Probe"; }
+    juce::String getPluginType() override              { return xmlTypeName; }
+    juce::String getSelectableDescription() override   { return getName(); }
+    void initialise (const te::PluginInitialisationInfo&) override {}
+    void deinitialise() override {}
+    bool takesMidiInput() override                     { return true; }
+    bool producesAudioWhenNoAudioInput() override      { return true; }     // or the renderer skips the track
+    BusLayout getBusses() const override               { return BusLayout::singleStereoInOut(); }
+
+    void applyToBuffer (const te::PluginRenderContext& context) override
+    {
+        if (context.bufferForMidiMessages != nullptr)
+            for (auto& m : *context.bufferForMidiMessages)
+                if (const std::scoped_lock hold (lock); m.isNoteOn())
+                    events.push_back ({ m.getNoteNumber(), context.editTime.getStart().inSeconds() + m.getTimeStamp() });
+    }
+};
+
+struct EngineFixture
+{
+    std::unique_ptr<te::Engine> engine = createEngine ("AINativeDAW-tests");
+
+    EngineFixture()     { engine->getPluginManager().createBuiltInType<NoteProbe>(); }
+
+    std::unique_ptr<Project> newProject()
+    {
+        auto project = createProject (*engine);
+        project->edit().tempoSequence.getTempo (0)->setBpm (120.0);
+        project->undo().clearUndoHistory();
+        return project;
+    }
+
+    /** Renders the whole song and returns the notes that reached any instrument, in time order. */
+    std::vector<NoteProbe::Event> render (const Project& project)
+    {
+        auto& edit = project.edit();
+
+        for (auto* track : te::getAudioTracks (edit))
+            if (track->pluginList.findFirstPluginOfType<NoteProbe>() == nullptr)
+                track->pluginList.insertPlugin (edit.getPluginCache().createNewPlugin (NoteProbe::xmlTypeName, {}), 0, nullptr);
+
+        NoteProbe::events.clear();
+        juce::TemporaryFile file (".wav");
+
+        te::Renderer::Parameters parameters (edit);
+        parameters.destFile = file.getFile();
+        parameters.audioFormat = engine->getAudioFileFormatManager().getWavFormat();
+        parameters.time = { te::TimePosition(), edit.getLength() };
+        parameters.tracksToDo = te::toBitSet (te::getAllTracks (edit));
+
+        std::atomic<float> progress { 0.0f };
+        te::Renderer::RenderTask task ("Test render", parameters, &progress, nullptr);
+        while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {}
+        INFO (task.errorMessage);
+        REQUIRE (task.errorMessage.isEmpty());
+
+        std::stable_sort (NoteProbe::events.begin(), NoteProbe::events.end(), [] (auto& a, auto& b) { return a.seconds < b.seconds; });
+        return NoteProbe::events;
+    }
+};
+}

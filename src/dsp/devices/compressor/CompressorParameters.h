@@ -11,7 +11,7 @@ struct CompressorParameters
     {
         style, threshold, ratio, knee, attack, release, autoRelease, hold, lookahead, range,
         detector, rmsTime, stereoLink, makeup, autoMakeup,
-        sidechainExternal, sidechainListen, sidechainHighPass, sidechainLowPass,
+        sidechainListen, sidechainHighPass, sidechainLowPass,
         sidechainBellFrequency, sidechainBellGain, sidechainBellQ,
         mix, output, bypass, count
     };
@@ -58,8 +58,6 @@ struct CompressorParameters
           "Raises the compressed sound to make up for lost level." },
         common::toggle ("autoMakeup", "Auto Makeup", false,
                         "Adds half the reduction that a full-scale sound would get."),
-        common::toggle ("scExternal", "External Sidechain", false,
-                        "Reacts to the sidechain input instead of the sound itself, for ducking."),
         common::toggle ("scListen", "Listen to Sidechain", false, "Plays what the detector hears."),
         { "scHP", "Sidechain High-Pass", SidechainFilter::highPassOff, 2000, SidechainFilter::highPassOff, Unit::hertz, Scale::logarithmic, {},
           "Stops sound below this frequency from triggering compression. Off at the minimum." },

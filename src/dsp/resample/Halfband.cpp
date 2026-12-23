@@ -186,7 +186,7 @@ template <std::size_t numSections>
 void HalfbandIir::downWith (const float* const* input, float* const* output, int numOutput)
 {
     Chain<numSections> filter (*this, downState);
-    const auto half = Float4::broadcast (0.5f);
+    const auto half = Float4 (0.5f);
     int n = 0;
 
     for (; n + 2 <= numOutput; n += 2)

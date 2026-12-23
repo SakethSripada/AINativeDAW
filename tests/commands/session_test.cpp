@@ -1,0 +1,290 @@
+#include "EngineFixture.h"
+#include "commands/DeviceCommands.h"
+#include "commands/PatternCommands.h"
+#include "commands/Query.h"
+#include "commands/TrackCommands.h"
+#include "devices/Catalog.h"
+#include "model/Patterns.h"
+#include <catch2/catch_approx.hpp>
+
+using namespace daw;
+using namespace daw::commands;
+using Catch::Approx;
+
+namespace
+{
+struct Fixture : test::EngineFixture
+{
+    Session session { newProject() };
+
+    Session::Outcome run (const std::string& script, Session::ScriptOptions options = {})
+    {
+        auto outcome = session.run (script, options);
+        if (! outcome) FAIL (outcome.error().message);
+        return *outcome;
+    }
+
+    std::string errorFrom (const std::string& script, Session::ScriptOptions options = {})
+    {
+        const auto before = state();
+        const auto outcome = session.run (script, options);
+        REQUIRE (! outcome);
+        CHECK (state() == before);
+        return outcome.error().message;
+    }
+
+    std::string get (const std::string& query)
+    {
+        const auto text = read (session, query);
+        if (! text) FAIL (text.error().message);
+        return text->substr (text->find ('\n') + 1);
+    }
+
+    /** The project as saved, without the counters that never go back. */
+    juce::String state()
+    {
+        auto copy = session.project().edit().state.createCopy();
+        copy.removeChild (copy.getChildWithName (ids::project), nullptr);
+        return copy.toXmlString();
+    }
+
+    static std::string firstDifference (const juce::ValueTree& a, const juce::ValueTree& b)
+    {
+        if (a.getType() != b.getType()) return (a.getType() + " <> " + b.getType()).toStdString();
+
+        for (auto [x, y] : { std::pair (a, b), std::pair (b, a) })
+            for (int i = 0; i < x.getNumProperties(); ++i)
+                if (const auto name = x.getPropertyName (i); x[name] != y[name])
+                    return (a.getType() + "." + name + ": " + a[name].toString() + " <> " + b[name].toString()).toStdString();
+
+        if (a.getNumChildren() != b.getNumChildren()) return (a.getType() + " has a different number of children").toStdString();
+
+        for (int i = 0; i < a.getNumChildren(); ++i)
+            if (auto difference = firstDifference (a.getChild (i), b.getChild (i)); ! difference.empty())
+                return difference;
+
+        return {};
+    }
+
+    static bool contains (const std::string& text, const char* part)     { return text.find (part) != std::string::npos; }
+};
+}
+
+TEST_CASE_METHOD (Fixture, "one script builds a beat as one undo step", "[commands]")
+{
+    const auto empty = state();
+    const auto outcome = run ("k = track.add('Kick'); h = track.add('Hat'); b = track.add('808')\n"
+                              "g = track.group('Drums', [k, h, b])\n"
+                              "b.root = F#1\n"
+                              "k.vol = -4dB\n"
+                              "c = clip.add(g, at=1, len=4bar, notes='Kick: 1 2.75 | 1 2.5; Hat(v90): 1..4.5/.5 | %; 808: 1:2 >A1@2.5:.5')\n"
+                              "clip.copy(c, to=5)", { "Beat", "agent" });
+
+    CHECK (contains (outcome.toString(), "k=t1"));
+    CHECK (get ("t1.vol") == "t1.vol=-4dB");
+    CHECK (get ("pat1.notes") == "Kick: 1 2.75 | 1 2.5\nHat(v90): 1..4.5/.5 | %\n808: F#1@1:2 >A1@2.5:.5");
+
+    // Two clips of four bars, each looping two bars: (4 kicks + 16 hats + 2 bass) x 4.
+    const auto events = render (session.project());
+    CHECK (events.size() == 88);
+    CHECK (events.front().seconds == Approx (0.0).margin (0.001));
+
+    REQUIRE (session.undo ("agent"));
+    CHECK (session.project().tracks().empty());
+    CHECK (session.stepsSince (0).size() == 2);
+    REQUIRE (session.redo ("agent"));
+    CHECK (get ("t1.vol") == "t1.vol=-4dB");
+    CHECK (get ("pat1.notes(bars=2)") == "Kick: 1 2.5\nHat(v90): 1..4.5/.5");
+}
+
+TEST_CASE_METHOD (Fixture, "every documented example works and undoes completely", "[commands]")
+{
+    for (auto& command : Registry::get().commands())
+    {
+        INFO (command.id);
+        Session fresh (newProject());
+        const auto saved = [&]
+        {
+            auto copy = fresh.project().edit().state.createCopy();
+            copy.removeChild (copy.getChildWithName (ids::project), nullptr);
+            return copy;
+        };
+
+        const auto before = saved();
+        const auto outcome = fresh.run (command.example, {});
+        if (! outcome) FAIL (outcome.error().message);
+        CHECK (command.example.find (command.id + "(") != std::string::npos);
+        CHECK (! outcome->changes.empty());
+        const auto after = saved();
+
+        REQUIRE (fresh.undo());
+        CHECK (firstDifference (saved(), before) == "");
+        REQUIRE (fresh.redo());
+        CHECK (firstDifference (saved(), after) == "");
+    }
+}
+
+TEST_CASE_METHOD (Fixture, "every property takes its limits, reads back and undoes", "[commands]")
+{
+    run ("k = track.add('Kick'); c = clip.add(k, at=1, notes='1 3')");
+    auto properties = Registry::get().properties();
+
+    for (auto& type : devices::catalog())
+    {
+        run ("d = device.add(t1, '" + std::string (type.id) + "')");
+        auto* device = session.project().devicesOn ({ Kind::track, 1 }).front();
+        for (auto& p : parameterProperties (*device)) properties.push_back (p);
+        break;      // the others go through the same code
+    }
+
+    for (auto& p : properties)
+    {
+        if (! p.set || p.type == PropertyInfo::Type::text) continue;
+        const Ref ref { p.kind, p.kind == Kind::song || p.kind == Kind::master ? 0 : 1 };
+        INFO (ref.toString() << "." << p.name);
+        const auto original = p.get (session.project(), ref);
+
+        const auto values = p.type == PropertyInfo::Type::toggle ? std::vector<std::string> { "on", "off" }
+                          : p.type == PropertyInfo::Type::choice ? p.choices
+                                                                 : std::vector { printNumber (p.min, p.unit), printNumber (p.max, p.unit) };
+        for (auto& value : values)
+        {
+            if (p.get (session.project(), ref) == value) continue;
+            const auto before = p.get (session.project(), ref);
+            REQUIRE (session.setProperty (ref, p.name, value));
+            CHECK (p.get (session.project(), ref) == value);
+            REQUIRE (session.undo());
+            CHECK (p.get (session.project(), ref) == before);
+            REQUIRE (session.redo());
+        }
+
+        if (p.type == PropertyInfo::Type::number) CHECK (! session.setProperty (ref, p.name, printNumber (p.max + 1, p.unit)));
+        REQUIRE (session.setProperty (ref, p.name, original));
+    }
+}
+
+TEST_CASE_METHOD (Fixture, "a script that fails leaves no trace", "[commands]")
+{
+    run ("k = track.add('Kick'); clip.add(k, at=1, notes='1 3')");
+    const int revision = session.revision();
+
+    CHECK (contains (errorFrom ("h = track.add('Hat')\nt1.vol = -10\nclip.add(h, at=1, notes='1 7')"), "line 3: clip.add: bar 1 '7'"));
+    CHECK (contains (errorFrom ("t1.vol = 40"), "outside -100..6dB"));
+    CHECK (contains (errorFrom ("trak.add('Hat')"), "Did you mean track.add"));
+    CHECK (contains (errorFrom ("track.add('Hat', colour=red)"), "it takes name, in, after"));
+    CHECK (contains (errorFrom ("t9.vol = -3\nt1.volume = -3"), "line 2"));
+    CHECK (contains (errorFrom ("t1.vol = 3ms"), "not a number in dB"));
+    CHECK (session.revision() == revision);
+}
+
+TEST_CASE_METHOD (Fixture, "checking a script changes nothing", "[commands]")
+{
+    run ("k = track.add('Kick')");
+    const auto before = state();
+    Session::ScriptOptions options;
+    options.mode = Session::Mode::check;
+    const auto outcome = run ("h = track.add('Hat'); clip.add(h, at=1, notes='1 3')", options);
+    CHECK (outcome.changes.size() == 3);
+    CHECK (outcome.revision == session.revision());
+    CHECK (state() == before);
+}
+
+TEST_CASE_METHOD (Fixture, "agents can't overwrite or undo the user's work unnoticed", "[commands]")
+{
+    run ("track.add('Kick'); track.add('Hat')", { "Tracks", "agent" });
+    const int read = session.revision();
+    REQUIRE (session.setProperty ({ Kind::track, 1 }, "vol", "-6"));
+
+    CHECK (contains (errorFrom ("t1.vol = -3", { "Louder", "agent", Session::Mode::apply, read }), "user changed this in r2"));
+    CHECK (contains (session.undo ("agent").error().message, "made by user"));
+    run ("t2.vol = -3", { "Louder", "agent", Session::Mode::apply, read });
+    CHECK (contains (*commands::read (session, "", { read }), "t1.vol 0dB > -6dB"));
+}
+
+TEST_CASE_METHOD (Fixture, "refs are never reused", "[commands]")
+{
+    run ("track.add('Kick')");
+    REQUIRE (session.undo());
+    run ("track.add('Hat')");
+    CHECK (get ("Hat.vol") == "t2.vol=0dB");
+    CHECK (contains (errorFrom ("t1.vol = -3"), "no t1"));
+}
+
+TEST_CASE_METHOD (Fixture, "clips that share a pattern are edited knowingly", "[commands]")
+{
+    run ("k = track.add('Kick'); c = clip.add(k, at=1, notes='1 3'); clip.copy(c, to=2, times=2)");
+    CHECK (contains (errorFrom ("notes.add(c1, '4')"), "shares pat1 with 2 other clips"));
+
+    run ("notes.add(pat1, '4')");
+    CHECK (render (session.project()).size() == 9);
+    run ("clip.unique(c2); notes.set(c2, '-')");
+    CHECK (render (session.project()).size() == 6);
+    run ("d = clip.split(c1, at=1.3)");
+    CHECK (render (session.project()).size() == 6);
+    CHECK (get ("clips(start<2)") == "c1 1..1.3 pat1\nc4 1.3..2 pat1 offset=2");
+}
+
+TEST_CASE_METHOD (Fixture, "notes change by condition", "[commands]")
+{
+    run ("k = track.add('Kick'); h = track.add('Hat'); g = track.group('Drums', [k, h])\n"
+         "p = pattern.add(g, notes='Kick: 1 3; Hat: 1..4.5/.5')\n"
+         "notes.map(p, where='Hat, beat>=3', vel='*.5', shift=.05)\n"
+         "notes.delete(p, where='Kick, beat=3')");
+    CHECK (get ("pat1.notes") == "Kick: 1\nHat: 1..2.5/.5 3.05..4.55/.5v50");
+    CHECK (contains (errorFrom ("notes.delete(pat1, where='Snare')"), "neither a track here"));
+}
+
+TEST_CASE_METHOD (Fixture, "copying a track separates its patterns", "[commands]")
+{
+    run ("k = track.add('Kick'); g = track.group('Drums', [k]); clip.add(g, at=1, notes='Kick: 1 3'); clip.add(k, at=2, notes='2')\n"
+         "track.copy(g)");
+    CHECK (render (session.project()).size() == 6);
+    run ("notes.set(pat3, 'Kick: -')");
+    CHECK (render (session.project()).size() == 4);
+    run ("track.delete(t2)");
+    CHECK (render (session.project()).size() == 1);
+    REQUIRE (session.undo());
+    CHECK (render (session.project()).size() == 4);
+}
+
+TEST_CASE_METHOD (Fixture, "the interface runs the same commands with typed arguments", "[commands]")
+{
+    const auto track = session.perform<TrackAdd> ({ "Kick", {}, {} });
+    REQUIRE (track);
+    const auto clip = session.perform<ClipAdd> ({ *track, {}, {}, Notes { "1 3" }, {} });
+    REQUIRE (clip);
+    CHECK (session.project().exists (*clip));
+    CHECK (session.revision() == 2);
+}
+
+TEST_CASE_METHOD (Fixture, "tempo changes keep clips on their beats", "[commands]")
+{
+    run ("song.tempo = 140; k = track.add('Kick'); clip.add(k, at=3, notes='1 3')");
+    run ("song.tempo = 90");
+    CHECK (get ("c1.start") == "c1.start=3");
+    CHECK (render (session.project()).front().seconds == Approx (8 * 60.0 / 90.0).margin (0.001));
+}
+
+TEST_CASE_METHOD (Fixture, "devices are built into chains and keep their settings", "[commands]")
+{
+    run ("k = track.add('Kick'); g = track.group('Drums', [k])\n"
+         "a = device.add(k, 'utility'); a.gain = -6dB; a.channels = swap; a.bassFreq = .2kHz\n"
+         "b = device.copy(a); device.add(master, 'utility')\n"
+         "device.move(a, after=b); device.copy(a, on=g)");
+
+    CHECK (contains (get ("t1"), "| d2 Utility > d1 Utility"));
+    CHECK (get ("d4") == "d4 utility on=t2 gain=-6dB bassFreq=200Hz channels=Swap (5 more at default)");
+    CHECK (get ("devices(gain<-3)").find ("d2") != std::string::npos);
+
+    CHECK (contains (errorFrom ("d1.gian = 3"), "Did you mean gain"));
+    CHECK (contains (errorFrom ("d1.channels = middle"), "Stereo, Left, Right, Swap, Mono"));
+    CHECK (contains (errorFrom ("d1.gain = 40"), "outside"));
+    CHECK (contains (errorFrom ("device.add(t1, 'utilty')"), "there is no device"));
+    CHECK (contains (errorFrom ("d1.sidechain = t1"), "no sidechain input"));
+
+    const auto before = state();
+    run ("d1.gain = 3; device.delete([d1, d2]); track.copy(t1)");
+    REQUIRE (session.undo());
+    CHECK (state() == before);
+    CHECK (get ("d1.gain") == "d1.gain=-6dB");
+}

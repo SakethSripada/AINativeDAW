@@ -24,6 +24,7 @@ public:
     void setParameter (std::size_t index, float value) override;
     void process (Block&) override;
     int latencySamples() const override                         { return latency; }
+    bool hasSidechain() const override                          { return true; }
     std::span<const MeterInfo> meters() const override;
     float meterValue (std::size_t) const override;
 

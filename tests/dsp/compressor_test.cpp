@@ -210,11 +210,11 @@ TEST_CASE ("compressor: the RMS detector reads the average level", "[compressor]
     CHECK (levelAt (settled, 1000, 48000) == Approx (-20.0 + 3.01).margin (0.1));
 }
 
-TEST_CASE ("compressor: ducks in time with an external sidechain", "[compressor]")
+TEST_CASE ("compressor: ducks in time with its sidechain", "[compressor]")
 {
     for (float lookahead : { 0.0f, 3.0f })
     {
-        auto device = with ({ { "scExternal", 1 }, { "attack", 0.02f }, { "thresh", -40 }, { "lookahead", lookahead } });
+        auto device = with ({ { "attack", 0.02f }, { "thresh", -40 }, { "lookahead", lookahead } });
         const auto input = sine (1000, 0.5f, 48000, 48000);
         Stereo kick (48000);
         for (std::size_t i = 12000; i < 24000; ++i)
@@ -230,10 +230,17 @@ TEST_CASE ("compressor: ducks in time with an external sidechain", "[compressor]
 
         CHECK (std::abs (output.left[12010]) < 0.1f * std::abs (expected.left[12010]) + 1.0e-3f);
 
-        auto silent = input;
+        auto unchanged = input;
+        const Stereo silence (48000);
         device->reset();
-        run (*device, silent, 512);
-        CHECK (silent.left == expected.left);
+        run (*device, unchanged, 512, {}, &silence);
+        CHECK (unchanged.left == expected.left);
+
+        // With nothing routed to the sidechain it listens to its own input.
+        auto compressed = input;
+        device->reset();
+        run (*device, compressed, 512);
+        CHECK (std::abs (compressed.left[24012]) < 0.5f * std::abs (expected.left[24012]) + 1.0e-3f);
     }
 }
 

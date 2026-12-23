@@ -72,14 +72,14 @@ float TruePeakDetector::interpolate (float floor)
     Float4 lows[strides], highs[strides];
 
     for (std::size_t s = 0; s < strides; ++s)
-        lows[s] = highs[s] = Float4::broadcast (0);
+        lows[s] = highs[s] = Float4 (0.0f);
 
     const auto& taps = table();
 
     for (std::size_t i = 0; i < length; i += strides)
         for (std::size_t s = 0; s < strides; ++s)
         {
-            const auto x = Float4::broadcast (window[i + s]);
+            const auto x = Float4 (window[i + s]);
             lows[s] = lows[s] + x * Float4::load (taps[i + s].data());
             highs[s] = highs[s] + x * Float4::load (taps[i + s].data() + 4);
         }

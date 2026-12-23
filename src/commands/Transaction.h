@@ -1,0 +1,47 @@
+#pragma once
+
+#include "model/Project.h"
+
+namespace daw::commands
+{
+/** One thing that a command did, for histories, replies and conflict checks. */
+struct Change
+{
+    enum class Type { added, removed, changed };
+
+    Type type = Type::changed;
+    Ref object;
+    std::string property;               // for changed
+    std::string before, after;          // short text; for added and removed, the object's name
+
+    Change reversed() const;
+    std::string toString() const;
+};
+
+/** What a command works on. Commands change the project through its undo manager and
+    record what they did here. Session creates one for each undo step. */
+class Transaction
+{
+public:
+    explicit Transaction (Project& p) : project (p) {}
+
+    Project& project;
+
+    void added (Ref);
+    void removed (Ref);                 // before the object goes, while it still has a name
+    void changed (Ref, std::string property, std::string before = {}, std::string after = {});
+
+    /** Something the caller should know but didn't ask about. */
+    void notice (std::string);
+
+    const std::vector<Change>& changes() const          { return changeList; }
+    const std::vector<std::string>& notices() const     { return noticeList; }
+
+private:
+    std::vector<Change> changeList;
+    std::vector<std::string> noticeList;
+};
+
+/** Sets a parameter as an undoable change. Tracktion's own setter bypasses undo. */
+void setParameter (Transaction&, te::AutomatableParameter&, float value);
+}

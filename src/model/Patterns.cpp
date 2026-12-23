@@ -1,167 +1,392 @@
 #include "Patterns.h"
+#include "model/NoteExpression.h"
+#include <set>
 
 namespace daw::patterns
 {
 namespace
 {
-juce::ValueTree laneFor (const juce::ValueTree& pattern, te::EditItemID channel)
+using notation::Note;
+using notation::toBeats;
+
+te::BeatPosition positionOf (Ticks t)      { return te::BeatPosition::fromBeats (toBeats (t)); }
+te::BeatDuration durationOf (Ticks t)      { return te::BeatDuration::fromBeats (toBeats (t)); }
+
+Ticks ticksIn (const juce::ValueTree& tree, const juce::Identifier& property)
 {
-    return pattern.getChildWithProperty (ids::channel, channel.toVar());
+    return (juce::int64) tree[property];
 }
 
-te::EditItemID idOf (const juce::ValueTree& tree)
+juce::ValueTree laneFor (const juce::ValueTree& pattern, te::EditItemID track)
 {
-    return te::EditItemID::fromID (tree);
+    return pattern.getChildWithProperty (ids::channel, track.toVar());
 }
 
-void setClipLoop (te::MidiClip& clip, double patternLength)
+juce::ValueTree toTree (const Note& n)
 {
-    clip.setLoopRangeBeats ({ te::BeatPosition(), te::BeatDuration::fromBeats (patternLength) });
-}
-
-te::MidiClip* addPlacementClip (te::AudioTrack& track, const juce::ValueTree& pattern,
-                                te::EditItemID placement, te::BeatRange range)
-{
-    auto& edit = track.edit;
-    auto clip = track.insertMIDIClip (pattern[ids::name].toString(), edit.tempoSequence.toTime (range), nullptr);
-
-    if (clip == nullptr)
-        return nullptr;
-
-    auto* undo = &edit.getUndoManager();
-    clip->state.setProperty (ids::patternId, idOf (pattern).toVar(), undo);
-    clip->state.setProperty (ids::placementId, placement.toVar(), undo);
-    clip->setUsesProxy (false);     // a proxied clip would ask for its events in seconds and unlooped
-    setClipLoop (*clip, pattern[ids::length]);
-    return clip.get();
-}
-
-/** A channel that joins a pattern after it was placed needs a clip in every existing placement. */
-void addMissingPlacementClips (te::Edit& edit, const juce::ValueTree& pattern, te::EditItemID channel)
-{
-    auto* track = dynamic_cast<te::AudioTrack*> (te::findTrackForID (edit, channel));
-    std::map<juce::int64, te::MidiClip*> placements;
-
-    for (auto* clip : clipsUsing (edit, idOf (pattern)))
-        placements.emplace ((juce::int64) clip->state[ids::placementId], clip);
-
-    if (track == nullptr)
-        return;
-
-    for (auto& [placement, existing] : placements)
-        if (auto* added = addPlacementClip (*track, pattern, te::EditItemID::fromVar (placement),
-                                            { existing->getStartBeat(), existing->getEndBeat() }))
-            added->setOffset (existing->getPosition().getOffset());
-}
-}
-
-juce::ValueTree create (te::Edit& edit, const juce::String& name, double lengthInBeats)
-{
-    auto* undo = &edit.getUndoManager();
-    juce::ValueTree pattern (ids::pattern);
-    edit.createNewItemID().writeID (pattern, nullptr);
-    pattern.setProperty (ids::name, name, nullptr);
-    pattern.setProperty (ids::length, lengthInBeats, nullptr);
-
-    edit.state.getOrCreateChildWithName (ids::patterns, undo).appendChild (pattern, undo);
-    return pattern;
-}
-
-juce::ValueTree find (const te::Edit& edit, te::EditItemID patternId)
-{
-    return edit.state.getChildWithName (ids::patterns).getChildWithProperty (ids::id, patternId.toVar());
-}
-
-juce::ValueTree addNote (te::Edit& edit, juce::ValueTree pattern, te::EditItemID channel, const Note& note)
-{
-    auto* undo = &edit.getUndoManager();
-    auto lane = laneFor (pattern, channel);
-
-    if (! lane.isValid())
-    {
-        lane = juce::ValueTree (ids::lane);
-        lane.setProperty (ids::channel, channel.toVar(), nullptr);
-        pattern.appendChild (lane, undo);
-        addMissingPlacementClips (edit, pattern, channel);
-    }
-
     juce::ValueTree tree (ids::note);
-    tree.setProperty (ids::pitch, juce::jlimit (0, 127, note.pitch), nullptr);
-    tree.setProperty (ids::start, note.start, nullptr);
-    tree.setProperty (ids::length, note.length, nullptr);
-    tree.setProperty (ids::velocity, juce::jlimit (1, 127, note.velocity), nullptr);
-    lane.appendChild (tree, undo);
-    edit.restartPlayback();
+    tree.setProperty (ids::start, (juce::int64) n.start, nullptr);
+    tree.setProperty (ids::length, (juce::int64) n.length, nullptr);
+    tree.setProperty (ids::pitch, n.pitch, nullptr);
+    tree.setProperty (ids::velocity, n.velocity, nullptr);
+
+    // Rarely used, so stored only when they differ from the default.
+    if (n.slide)            tree.setProperty (ids::slide, true, nullptr);
+    if (n.chance != 100)    tree.setProperty (ids::chance, n.chance, nullptr);
+    if (n.mute)             tree.setProperty (ids::mute, true, nullptr);
+    if (n.pan != 0)         tree.setProperty (ids::pan, n.pan, nullptr);
+    if (n.fine != 0)        tree.setProperty (ids::fine, n.fine, nullptr);
+    if (n.release != 64)    tree.setProperty (ids::release, n.release, nullptr);
     return tree;
 }
 
-void removeNote (te::Edit& edit, juce::ValueTree note)
+Note toNote (const juce::ValueTree& tree)
 {
-    note.getParent().removeChild (note, &edit.getUndoManager());
-    edit.restartPlayback();
+    Note n;
+    n.start = ticksIn (tree, ids::start);
+    n.length = ticksIn (tree, ids::length);
+    n.pitch = tree[ids::pitch];
+    n.velocity = tree[ids::velocity];
+    n.slide = tree[ids::slide];
+    n.chance = tree.getProperty (ids::chance, 100);
+    n.mute = tree[ids::mute];
+    n.pan = tree[ids::pan];
+    n.fine = tree[ids::fine];
+    n.release = tree.getProperty (ids::release, 64);
+    return n;
 }
 
-void setLength (te::Edit& edit, juce::ValueTree pattern, double lengthInBeats)
+bool addClip (te::AudioTrack& track, const juce::ValueTree& pattern, int number, Ticks start, Ticks length, Ticks offset, bool mute)
 {
-    pattern.setProperty (ids::length, lengthInBeats, &edit.getUndoManager());
+    auto& edit = track.edit;
+    const te::BeatRange range { positionOf (start), durationOf (length) };
+    auto clip = track.insertMIDIClip (pattern[ids::name].toString(), edit.tempoSequence.toTime (range), nullptr);
 
-    for (auto* clip : clipsUsing (edit, idOf (pattern)))
-        setClipLoop (*clip, lengthInBeats);
+    if (clip == nullptr)
+        return false;
+
+    auto* undo = &edit.getUndoManager();
+    clip->state.setProperty (ids::ref, number, undo);
+    clip->state.setProperty (ids::patternRef, Project::numberOf (pattern), undo);
+    clip->setUsesProxy (false);     // a proxied clip would ask for its events in seconds and unlooped
+    clip->setLoopRangeBeats ({ te::BeatPosition(), durationOf (ticksIn (pattern, ids::length)) });
+
+    if (offset != 0)
+        clip->setOffset (edit.tempoSequence.toTime (positionOf (start + offset)) - edit.tempoSequence.toTime (range.getStart()));
+
+    if (mute)
+        clip->setMuted (true);
+
+    return true;
 }
 
-te::EditItemID place (te::Edit& edit, juce::ValueTree pattern, double startBeat, double lengthInBeats)
+/** A track that joins a pattern after it was placed needs a clip in every existing placement. */
+juce::ValueTree addLane (Project& project, juce::ValueTree pattern, te::AudioTrack& track)
 {
-    const auto placement = edit.createNewItemID();
-    const te::BeatRange range { te::BeatPosition::fromBeats (startBeat), te::BeatDuration::fromBeats (lengthInBeats) };
+    juce::ValueTree lane (ids::lane);
+    lane.setProperty (ids::channel, track.itemID.toVar(), nullptr);
+    pattern.appendChild (lane, &project.undo());
+
+    for (auto& p : placements (project, Project::numberOf (pattern)))
+        addClip (track, pattern, p.number, p.start, p.length, p.offset, p.mute);
+
+    return lane;
+}
+
+/** Whether a note with a chance plays. Fixed per clip, so playback and export agree. */
+bool plays (const Note& note, int clipNumber)
+{
+    if (note.chance >= 100)
+        return true;
+
+    auto hash = (std::uint64_t) note.start * 0x9e3779b97f4a7c15ull + (std::uint64_t) (note.pitch * 128 + clipNumber * 65537);
+    hash = (hash ^ (hash >> 30)) * 0xbf58476d1ce4e5b9ull;
+    hash = (hash ^ (hash >> 27)) * 0x94d049bb133111ebull;
+    return (int) ((hash >> 32) % 100) < note.chance;
+}
+}
+
+//==============================================================================
+juce::ValueTree create (Project& project, te::Track& owner, const juce::String& name, Ticks length)
+{
+    juce::ValueTree pattern (ids::pattern);
+    project.assignRef (pattern, Kind::pattern);
+    pattern.setProperty (ids::name, name, nullptr);
+    pattern.setProperty (ids::owner, owner.itemID.toVar(), nullptr);
+    pattern.setProperty (ids::length, (juce::int64) length, nullptr);
+
+    for (auto* track : Project::channelsOf (owner))
+    {
+        juce::ValueTree lane (ids::lane);
+        lane.setProperty (ids::channel, track->itemID.toVar(), nullptr);
+        pattern.appendChild (lane, nullptr);
+    }
+
+    project.edit().state.getChildWithName (ids::patterns).appendChild (pattern, &project.undo());
+    return pattern;
+}
+
+juce::ValueTree find (const Project& project, int number)
+{
+    return project.edit().state.getChildWithName (ids::patterns).getChildWithProperty (ids::ref, number);
+}
+
+std::vector<juce::ValueTree> all (const Project& project)
+{
+    const auto list = project.edit().state.getChildWithName (ids::patterns);
+    return { list.begin(), list.end() };
+}
+
+te::Track* ownerOf (const Project& project, const juce::ValueTree& pattern)
+{
+    return te::findTrackForID (project.edit(), te::EditItemID::fromVar (pattern[ids::owner]));
+}
+
+void setLength (Project& project, juce::ValueTree pattern, Ticks length)
+{
+    pattern.setProperty (ids::length, (juce::int64) length, &project.undo());
+
+    for (auto& p : placements (project, Project::numberOf (pattern)))
+        for (auto* clip : p.clips)
+            clip->setLoopRangeBeats ({ te::BeatPosition(), durationOf (length) });
+}
+
+juce::ValueTree duplicate (Project& project, const juce::ValueTree& source)
+{
+    auto copy = source.createCopy();
+    project.assignRef (copy, Kind::pattern);
+
+    // "Beat A" becomes "Beat A 2", then "Beat A 3".
+    auto stem = source[ids::name].toString();
+    if (stem.containsChar (' ') && stem.fromLastOccurrenceOf (" ", false, false).containsOnly ("0123456789"))
+        stem = stem.upToLastOccurrenceOf (" ", false, false);
+
+    juce::StringArray names;
+    for (auto& p : all (project)) names.add (p[ids::name].toString());
+    int suffix = 2;
+    while (names.contains (stem + " " + juce::String (suffix))) ++suffix;
+
+    copy.setProperty (ids::name, stem + " " + juce::String (suffix), nullptr);
+    source.getParent().addChild (copy, source.getParent().indexOf (source) + 1, &project.undo());
+    return copy;
+}
+
+void remove (Project& project, juce::ValueTree pattern)
+{
+    for (auto& p : placements (project, Project::numberOf (pattern)))
+        removePlacement (project, p);
+
+    pattern.getParent().removeChild (pattern, &project.undo());
+}
+
+//==============================================================================
+notation::ChannelNotes notesIn (const Project& project, const juce::ValueTree& pattern)
+{
+    notation::ChannelNotes result;
 
     for (const auto& lane : pattern)
-        if (auto* track = dynamic_cast<te::AudioTrack*> (te::findTrackForID (edit, te::EditItemID::fromVar (lane[ids::channel]))))
-            addPlacementClip (*track, pattern, placement, range);
-
-    return placement;
-}
-
-juce::Array<te::MidiClip*> clipsUsing (te::Edit& edit, te::EditItemID patternId)
-{
-    juce::Array<te::MidiClip*> result;
-
-    for (auto* track : te::getAudioTracks (edit))
-        for (auto* clip : track->getClips())
-            if (auto* midi = dynamic_cast<te::MidiClip*> (clip))
-                if (isPlacement (*midi) && te::EditItemID::fromVar (midi->state[ids::patternId]) == patternId)
-                    result.add (midi);
+    {
+        auto* track = te::findTrackForID (project.edit(), te::EditItemID::fromVar (lane[ids::channel]));
+        if (track == nullptr) continue;
+        auto& notes = result[Project::numberOf (track->state)];
+        for (const auto& note : lane) notes.push_back (toNote (note));
+        std::sort (notes.begin(), notes.end());
+    }
 
     return result;
 }
 
+void setNotes (Project& project, juce::ValueTree pattern, int trackNumber, const std::vector<Note>& notes)
+{
+    auto* track = dynamic_cast<te::AudioTrack*> (project.track (trackNumber));
+    if (track == nullptr) return;
+
+    auto lane = laneFor (pattern, track->itemID);
+    if (! lane.isValid()) lane = addLane (project, pattern, *track);
+
+    std::multiset<Note> missing (notes.begin(), notes.end());
+
+    for (int i = lane.getNumChildren(); --i >= 0;)
+    {
+        if (const auto match = missing.find (toNote (lane.getChild (i))); match != missing.end())
+            missing.erase (match);
+        else
+            lane.removeChild (i, &project.undo());
+    }
+
+    for (auto& note : missing)
+        lane.appendChild (toTree (note), &project.undo());
+
+    project.edit().restartPlayback();
+}
+
+std::vector<notation::Lane> lanesOf (const Project& project, const juce::ValueTree& pattern)
+{
+    std::vector<notation::Lane> lanes;
+
+    const auto add = [&] (te::Track* track)
+    {
+        const auto number = track != nullptr ? Project::numberOf (track->state) : 0;
+        const bool known = std::any_of (lanes.begin(), lanes.end(), [&] (auto& l) { return l.channel == number; });
+        if (number != 0 && ! known) lanes.push_back ({ track->getName().toStdString(), number, Project::rootPitch (*track) });
+    };
+
+    // A track moved out of the group keeps the notes it had here, so the lanes come first.
+    for (const auto& lane : pattern)
+        add (te::findTrackForID (project.edit(), te::EditItemID::fromVar (lane[ids::channel])));
+
+    if (auto* owner = ownerOf (project, pattern))
+        for (auto* track : Project::channelsOf (*owner))
+            add (track);
+
+    return lanes;
+}
+
+//==============================================================================
+std::optional<Ref> place (Project& project, const juce::ValueTree& pattern, Ticks start, Ticks length, Ticks offset)
+{
+    juce::ValueTree numberHolder ("clip");
+    const auto ref = project.assignRef (numberHolder, Kind::clip);
+    bool placed = false;
+
+    for (const auto& lane : pattern)
+        if (auto* track = dynamic_cast<te::AudioTrack*> (te::findTrackForID (project.edit(), te::EditItemID::fromVar (lane[ids::channel]))))
+            placed = addClip (*track, pattern, ref.number, start, length, offset, false) || placed;
+
+    return placed ? std::optional (ref) : std::nullopt;
+}
+
+std::vector<Placement> placements (const Project& project, int patternNumber)
+{
+    std::map<int, Placement> found;
+
+    for (auto* track : te::getAudioTracks (project.edit()))
+        for (auto* clip : track->getClips())
+        {
+            auto* midi = dynamic_cast<te::MidiClip*> (clip);
+            if (midi == nullptr || ! isPlacement (*midi)) continue;
+            if (patternNumber != 0 && (int) midi->state[ids::patternRef] != patternNumber) continue;
+
+            auto& p = found[Project::numberOf (midi->state)];
+
+            if (p.clips.empty())
+            {
+                p.number = Project::numberOf (midi->state);
+                p.pattern = find (project, midi->state[ids::patternRef]);
+                p.start = notation::fromBeats (midi->getStartBeat().inBeats());
+                p.length = notation::fromBeats (midi->getEndBeat().inBeats()) - p.start;
+                p.offset = notation::fromBeats (midi->getOffsetInBeats().inBeats());
+                p.mute = midi->isMuted();
+            }
+
+            p.clips.push_back (midi);
+        }
+
+    std::vector<Placement> result;
+    for (auto& [number, p] : found) result.push_back (std::move (p));
+    std::stable_sort (result.begin(), result.end(), [] (auto& a, auto& b) { return a.start < b.start; });
+    return result;
+}
+
+std::optional<Placement> findPlacement (const Project& project, int number)
+{
+    for (auto& p : placements (project))
+        if (p.number == number)
+            return p;
+
+    return {};
+}
+
+void setPosition (Project& project, const Placement& p, Ticks start, Ticks length, Ticks offset)
+{
+    auto& tempo = project.edit().tempoSequence;
+    const auto range = tempo.toTime (te::BeatRange { positionOf (start), durationOf (length) });
+
+    // The offset is a length of time at the clip's own position, where the tempo may differ.
+    const auto offsetTime = tempo.toTime (positionOf (start + offset)) - range.getStart();
+
+    for (auto* clip : p.clips)
+        clip->setPosition ({ range, offsetTime });
+}
+
+void setMute (Project& project, const Placement& p, bool mute)
+{
+    for (auto* clip : p.clips)
+        clip->state.setProperty (te::IDs::mute, mute, &project.undo());
+}
+
+void removePlacement (Project&, const Placement& p)
+{
+    for (auto* clip : p.clips)
+        clip->removeFromParent();
+}
+
+void setPattern (Project& project, const Placement& p, const juce::ValueTree& pattern)
+{
+    for (auto* clip : p.clips)
+    {
+        clip->state.setProperty (ids::patternRef, Project::numberOf (pattern), &project.undo());
+        clip->setName (pattern[ids::name].toString());
+        clip->setLoopRangeBeats ({ te::BeatPosition(), durationOf (ticksIn (pattern, ids::length)) });
+    }
+
+    project.edit().restartPlayback();
+}
+
+//==============================================================================
 bool isPlacement (const te::MidiClip& clip)
 {
-    return clip.state.hasProperty (ids::patternId);
+    return clip.state.hasProperty (ids::patternRef);
+}
+
+/** Whether the track's first instrument understands NoteExpression.h. */
+static bool hasBuiltInInstrument (const te::Track& track)
+{
+    for (auto* plugin : track.pluginList)
+        if (plugin->isSynth())
+            return plugin->getPluginType() == ids::devicePluginType;
+
+    return false;
 }
 
 juce::MidiMessageSequence createPlaybackSequence (const te::MidiClip& clip)
 {
     jassert (! clip.canUseProxy());
     juce::MidiMessageSequence sequence;
-    const auto pattern = find (clip.edit, te::EditItemID::fromVar (clip.state[ids::patternId]));
+    const auto pattern = clip.edit.state.getChildWithName (ids::patterns).getChildWithProperty (ids::ref, clip.state[ids::patternRef]);
     const auto* track = clip.getClipTrack();
 
     if (! pattern.isValid() || track == nullptr)
         return sequence;
 
-    const double patternLength = pattern[ids::length];
-    const int channel = clip.getMidiChannel().getChannelNumber();
+    const Ticks patternLength = ticksIn (pattern, ids::length);
+    const int midiChannel = clip.getMidiChannel().getChannelNumber();
+    const int clipNumber = Project::numberOf (clip.state);
 
-    for (const auto& note : laneFor (pattern, track->itemID))
+    const auto lane = laneFor (pattern, track->itemID);
+    const bool usesExpression = hasBuiltInInstrument (*track);
+    const bool hasPanOrFine = std::any_of (lane.begin(), lane.end(), [] (auto tree) { return tree.hasProperty (ids::pan) || tree.hasProperty (ids::fine); });
+
+    for (const auto& tree : lane)
     {
-        const double start = note[ids::start];
+        const auto note = toNote (tree);
 
-        if (note[ids::mute] || start < 0 || start >= patternLength)
+        if (note.mute || note.start >= patternLength || ! plays (note, clipNumber))
             continue;
 
-        const int pitch = note[ids::pitch];
-        sequence.addEvent (juce::MidiMessage::noteOn (channel, pitch, (juce::uint8) (int) note[ids::velocity]), start);
-        sequence.addEvent (juce::MidiMessage::noteOff (channel, pitch), juce::jmin (patternLength, start + (double) note[ids::length]));
+        if (usesExpression && note.slide)
+        {
+            expression::addSlide (sequence, midiChannel, note, toBeats (note.start));
+            continue;
+        }
+
+        // Sent for every note: starting mid-clip replays the last value of each controller.
+        if (usesExpression && hasPanOrFine)
+            expression::addPanAndFine (sequence, midiChannel, note, toBeats (note.start));
+
+        const auto end = std::min (patternLength, note.start + note.length);
+        sequence.addEvent (juce::MidiMessage::noteOn (midiChannel, note.pitch, (juce::uint8) note.velocity), toBeats (note.start));
+        sequence.addEvent (juce::MidiMessage::noteOff (midiChannel, note.pitch, (juce::uint8) note.release), toBeats (end));
     }
 
     sequence.sort();
