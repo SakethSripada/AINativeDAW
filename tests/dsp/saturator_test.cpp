@@ -64,7 +64,7 @@ TEST_CASE ("saturator: every curve survives the common checks", "[saturator]")
 {
     const auto curve = (float) GENERATE (range (1, 8));
     const float linearPhase = curve == (float) P::clip ? 1.0f : 0.0f;
-    INFO (P::curves[(std::size_t) curve]);
+    INFO (saturatorCurveNames[(std::size_t) curve]);
     const auto device = pinned (create, { { "curve", curve }, { "linearPhase", linearPhase } });
     checkCommon (device);
     checkNoClicks (device);
@@ -131,7 +131,7 @@ TEST_CASE ("saturator: harmonics match each curve's formula", "[saturator]")
 
             for (std::size_t h = 1; h < expected.size(); ++h)
             {
-                INFO ("curve " << P::curves[(std::size_t) c.curve] << " bias " << c.bias << " drive " << drive << " harmonic " << h);
+                INFO ("curve " << saturatorCurveNames[(std::size_t) c.curve] << " bias " << c.bias << " drive " << drive << " harmonic " << h);
 
                 if (expected[h] > -80.0)
                     CHECK (spectrum[h * bin] == Approx (expected[h]).margin (0.2));
@@ -145,7 +145,7 @@ TEST_CASE ("saturator: harmonics match each curve's formula", "[saturator]")
 
 TEST_CASE ("saturator: aliases stay below -90 dB at default quality", "[saturator]")
 {
-    for (std::size_t curve = 0; curve < std::size (P::curves); ++curve)
+    for (std::size_t curve = 0; curve < std::size (saturatorCurveNames); ++curve)
         for (float softness : { 0.0f, 30.0f, 59.0f, 60.0f, 100.0f })
         {
             if (curve != P::clip && softness > 0.0f)
@@ -153,7 +153,7 @@ TEST_CASE ("saturator: aliases stay below -90 dB at default quality", "[saturato
 
             auto device = with ({ { "curve", (float) curve }, { "softness", softness }, { "drive", 12 } });
             const double alias = worstAliasDb (sineSpectrum (*device, 5000, 1.0f), exactBin (5000, 48000, size), 48000);
-            INFO (P::curves[curve] << " softness " << softness << ": " << alias);
+            INFO (saturatorCurveNames[curve] << " softness " << softness << ": " << alias);
             CHECK (alias < -90.0);
         }
 }
@@ -317,7 +317,7 @@ TEST_CASE ("saturator: switching curves doesn't depend on the block size", "[sat
         auto device = with ({ { "linearPhase", linearPhase } });
         Stereo result (0);
 
-        for (std::size_t curve = 0; curve < std::size (P::curves); ++curve)
+        for (std::size_t curve = 0; curve < std::size (saturatorCurveNames); ++curve)
         {
             set (*device, "curve", (float) curve);
             set (*device, "lowLimit", curve % 2 == 0 ? 20.0f : 200.0f);
