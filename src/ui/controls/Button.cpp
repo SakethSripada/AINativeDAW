@@ -21,9 +21,10 @@ void Button::paintButton (juce::Graphics& g, bool isOver, bool isDown)
 {
     const auto area = getLocalBounds().toFloat();
     const bool isOn = getToggleState();
+    const float radius = face == Face::cell ? size::radiusNote : size::radiusControl;
 
     if (isOn)
-        drawRaised (g, area, onColour == colour::on ? shade::onFace : shade::of (onColour), size::radiusControl);
+        drawRaised (g, area, onColour == colour::on ? shade::onFace : shade::of (onColour), radius);
     else if (face == Face::solid)
     {
         if (! isEnabled())  fillRounded (g, area.withTrimmedBottom (1.0f), shade::faceOff.top, size::radiusControl);
@@ -31,9 +32,9 @@ void Button::paintButton (juce::Graphics& g, bool isOver, bool isDown)
         else                drawRaised (g, area, isOver ? shade::faceHover : shade::face, size::radiusControl);
     }
     else if (isEnabled() && isDown)
-        drawSunk (g, area, size::radiusControl, shade::facePress.top);
+        drawSunk (g, area, radius, shade::facePress.top);
     else if (isEnabled() && isOver)
-        fillRounded (g, area.withTrimmedBottom (1.0f), colour::control, size::radiusControl);
+        fillRounded (g, area.withTrimmedBottom (1.0f), colour::control, radius);
 
     const auto textColour = ! isEnabled() ? colour::textOff
                           : isOn ? colour::ink
@@ -43,16 +44,18 @@ void Button::paintButton (juce::Graphics& g, bool isOver, bool isDown)
     if (icon != Icon::none)
     {
         g.setColour (iconColour.isTransparent() || isOn || ! isEnabled() ? textColour : iconColour);
-        const auto place = label.isEmpty() ? content : content.removeFromLeft (8 + juce::roundToInt (iconSize)).withTrimmedLeft (8);
+        const int width = 8 + juce::roundToInt (iconSize);
+        const auto place = label.isEmpty() ? content : isIconLast ? content.removeFromRight (width).withTrimmedRight (8) : content.removeFromLeft (width).withTrimmedLeft (8);
         drawIcon (g, icon, place.toFloat(), iconSize, filled);
-        if (label.isNotEmpty()) content.removeFromLeft (5);
+        if (label.isNotEmpty()) isIconLast ? content.removeFromRight (5) : content.removeFromLeft (5);
     }
 
     if (label.isNotEmpty())
     {
         g.setColour (textColour);
-        drawText (g, label, isOn ? TextStyle::strong : TextStyle::body, icon == Icon::none ? content : content.withTrimmedRight (6),
-                  icon == Icon::none ? juce::Justification::centred : juce::Justification::centredLeft);
+        const auto style = face == Face::cell ? TextStyle::small : isOn ? TextStyle::strong : TextStyle::body;
+        drawText (g, label, style, icon == Icon::none ? content : isIconLast ? content.withTrimmedLeft (6) : content.withTrimmedRight (6),
+                  icon == Icon::none ? juce::Justification::centred : isIconLast ? juce::Justification::centredRight : juce::Justification::centredLeft);
     }
 }
 
