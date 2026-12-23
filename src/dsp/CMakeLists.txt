@@ -2,6 +2,7 @@
 file(GLOB_RECURSE DSP_SOURCES CONFIGURE_DEPENDS *.h *.cpp)
 add_library(daw_dsp STATIC ${DSP_SOURCES})
 target_include_directories(daw_dsp PUBLIC ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(daw_dsp PRIVATE daw_pffft)
 target_compile_features(daw_dsp PUBLIC cxx_std_20)
 
 if(NOT MSVC)
