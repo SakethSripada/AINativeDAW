@@ -20,6 +20,7 @@ add_executable(daw_ui_tests
     surface_test.cpp
     starter_test.cpp
     transport_test.cpp
+    window_test.cpp
     ../../src/app/CollectFiles.cpp
     ../../src/app/Document.cpp
     ../../src/app/SettingsStore.cpp
@@ -35,7 +36,7 @@ daw_use_precompiled_headers(daw_ui_tests)
 catch_discover_tests(daw_ui_tests)
 
 # Draws the interface into images and measures how long painting takes.
-add_executable(daw_ui_bench bench.cpp DemoSong.h PartsPage.h UiFixture.h)
+add_executable(daw_ui_bench bench.cpp DemoSong.h PartsPage.h ShellShots.h UiFixture.h)
 target_include_directories(daw_ui_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
 target_link_libraries(daw_ui_bench PRIVATE daw_ui)
 daw_use_precompiled_headers(daw_ui_bench)

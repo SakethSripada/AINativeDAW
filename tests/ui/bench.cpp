@@ -19,6 +19,7 @@
     screen also have the copying of that image, which isn't measured here. */
 // JUCE runs a message loop once or not at all, but slices and samples arrive as messages.
 namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoPendingMessages); }
+#include "ShellShots.h"
 
 namespace daw::test
 {
@@ -141,7 +142,7 @@ bool measureAll (UiFixture& ui, float scale)
 
     setZoom (800.0);
     int playhead = 100;
-    measure ("playhead moves one pixel", 60, painter, [&] { return inView (canvas).withX (inView (canvas).getX() + playhead).withWidth (5); },
+    measure ("playhead moves one pixel", 60, painter, [&] { return inView (canvas).withX (inView (canvas).getX() + playhead - 4).withWidth (8); },
              [&] (int) { ++playhead; ui.transport.setPosition ((notation::Ticks) (playhead * 800)); view.frameClock().tick (playhead / 60.0); });
 
     measure ("frame with nothing moving", 60, painter, [] { return juce::Rectangle<int> (0, 0, 1, 1); }, [&] (int i) { view.frameClock().tick (100.0 + i / 60.0); });
@@ -408,6 +409,7 @@ automation.set(master.vol, '1=0dB 53=0dB~.3 57=-60dB'))", {}); ! done) { std::ce
     test::UiFixture::click (view.reviewPanel()->history(), { 60, 90 });
     save (view, folder.getChildFile ("history.png"));
     view.perform (ui::Action::showReview);
+    ShellShots::saveAll (drumLoop(), [&] (juce::Component& c, const juce::String& name, float scale) { save (c, folder.getChildFile (name + ".png"), scale); });
     return saveDeviceShots (ui, folder);
 }
 }

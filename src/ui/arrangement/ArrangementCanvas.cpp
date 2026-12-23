@@ -4,12 +4,18 @@
 #include "ui/review/MarkPainter.h"
 #include "ui/support/Snap.h"
 #include "ui/support/TimeText.h"
+#include "ui/theme/Surface.h"
 #include "ui/theme/Text.h"
 
 namespace daw::ui
 {
 using Block = ArrangementLayout::Block;
 using Zone = ArrangementLayout::Zone;
+
+namespace
+{
+constexpr int playheadGlow = 3;         // pixels on each side of the line
+}
 
 ArrangementCanvas::ArrangementCanvas (Workspace& w, ArrangementState& s, ArrangementLayout& l, const LaneValues& values)
     : workspace (w), state (s), layout (l), lanes (*this, values)
@@ -28,15 +34,17 @@ Ticks ArrangementCanvas::snapped (Ticks t, juce::ModifierKeys mods) const       
 //==============================================================================
 juce::Rectangle<float> ArrangementCanvas::areaOf (const ArrangementLayout::Row& row, const Block& block) const
 {
-    // Rounded to pixels: a soft edge on every clip costs time and looks blurred.
-    const auto left = (float) std::round (state.axis.toX (block.start)), right = (float) std::round (state.axis.toX (block.end));
-    auto area = juce::Rectangle<float>::leftTopRightBottom (left + 0.5f, (float) (row.y - state.scrollY) + 1.0f,
-                                                            juce::jmax (left + 1.5f, right - 0.5f), (float) (row.bottom() - state.scrollY) - 3.0f);
+    // Whole pixels: a soft edge on every clip costs time and looks blurred. The pixel between
+    // two clips is the one of the grid line.
+    const auto left = (float) std::round (state.axis.toX (block.start)) + 1.0f, right = (float) std::round (state.axis.toX (block.end));
+    const auto area = juce::Rectangle<float>::leftTopRightBottom (left, (float) (row.y - state.scrollY) + 2.0f,
+                                                                  juce::jmax (left + 1.0f, right), (float) (row.bottom() - state.scrollY) - 3.0f);
 
     if (block.type == Block::Type::summary)
     {
         const auto step = area.getHeight() / block.slots;
-        area = area.withTop (area.getY() + step * block.slot).withHeight (juce::jmax (1.0f, step - 1.0f));
+        const auto top = std::round (area.getY() + step * block.slot);
+        return area.withTop (top).withHeight (juce::jmax (1.0f, std::round (step) - 1.0f));
     }
 
     return area;
@@ -50,8 +58,8 @@ void ArrangementCanvas::paintGrid (juce::Graphics& g, juce::Rectangle<int> visib
     const Ticks section = bar * 8;
     for (Ticks t = snap::down (axis.toTicks (visible.getX()), section * 2); axis.toX (t) < visible.getRight(); t += section * 2)
     {
-        g.setColour (juce::Colours::white.withAlpha (0.018f));
-        g.fillRect (juce::Rectangle<double>::leftTopRightBottom (axis.toX (t), visible.getY(), axis.toX (t + section), visible.getBottom()).toFloat());
+        g.setColour (juce::Colours::white.withAlpha (0.02f));
+        g.fillRect (juce::Rectangle<int>::leftTopRightBottom (juce::roundToInt (axis.toX (t)), visible.getY(), juce::roundToInt (axis.toX (t + section)), visible.getBottom()));
     }
 
     const Ticks step = visibleGrid (state.grid, axis, bar);
@@ -75,16 +83,27 @@ void ArrangementCanvas::paintRow (juce::Graphics& g, const ArrangementLayout::Ro
         g.fillRect (visible.getX(), row.y - state.scrollY, visible.getWidth(), row.height);
     }
 
+    Ticks lastEnd = 0;
     for (auto& block : layout.blocks (layout.indexOf (row)))
     {
         if (block.start >= to) break;
+        const bool isOverlapping = block.type != Block::Type::summary && block.start < lastEnd;
+        lastEnd = std::max (lastEnd, block.end);
         if (block.end <= from) continue;
+
+        if (isOverlapping)      // no grid line shows between the two, so one is drawn
+        {
+            const auto area = areaOf (row, block);
+            g.setColour (colour::canvas);
+            g.fillRect (area.withX (area.getX() - 1.0f).withWidth (1.0f));
+        }
+
         painter.paint (g, workspace.scene, block, areaOf (row, block), state.axis, visible,
                        { block.type != Block::Type::summary && workspace.selection.hasClip (block.clip), block.clip == hoveredClip,
                          hoveredPattern != 0 && block.pattern == hoveredPattern && block.type == Block::Type::whole });
     }
 
-    g.setColour (juce::Colour (0xff111213));
+    g.setColour (colour::lineRow);
     g.fillRect (visible.getX(), row.bottom() - state.scrollY - 1, visible.getWidth(), 1);
 }
 
@@ -121,8 +140,10 @@ void ArrangementCanvas::paint (juce::Graphics& g)
         g.fillRect (juce::roundToInt (state.axis.toX (*dropLine)) - 1, visible.getY(), 3, visible.getHeight());
     }
 
-    if (playheadX >= visible.getX() - 2 && playheadX <= visible.getRight() + 2)
+    if (playheadX >= visible.getX() - playheadGlow - 1 && playheadX <= visible.getRight() + playheadGlow)
     {
+        g.setColour (colour::select.withAlpha (0.045f));
+        g.fillRect (playheadX - playheadGlow, 0, 2 * playheadGlow + 1, getHeight());
         g.setColour (colour::select);
         g.fillRect ((float) playheadX, 0.0f, 1.5f, (float) getHeight());
     }
@@ -137,11 +158,9 @@ void ArrangementCanvas::paintRecording (juce::Graphics& g) const
     for (auto& row : layout.rows())
     {
         if (! workspace.recording.isArmed (row.track)) continue;
-        const auto area = juce::Rectangle<float>::leftTopRightBottom (left, (float) (row.y - state.scrollY) + 1.0f, (float) playheadX, (float) (row.bottom() - state.scrollY) - 3.0f);
-        g.setColour (colour::record.withAlpha (0.35f));
-        g.fillRect (area);
-        g.setColour (colour::record);
-        g.fillRect (area.withHeight (2.0f));
+        const auto area = juce::Rectangle<float>::leftTopRightBottom (std::round (left) + 1.0f, (float) (row.y - state.scrollY) + 2.0f, (float) playheadX, (float) (row.bottom() - state.scrollY) - 3.0f);
+        const auto& colours = TrackColours::of (colour::record);
+        drawClip (g, area, colours.base, colours.body, area.getHeight() >= (float) clipHeightForBody ? clipBandHeight : (int) area.getHeight());
     }
 }
 
@@ -171,43 +190,33 @@ void ArrangementCanvas::paintMarks (juce::Graphics& g) const
         if (! area) continue;
         const bool isNew = m.type == Type::added || m.hasMoved();
 
-        if (isNew)
-        {
-            g.setColour (colour::proposalDim.withAlpha (0.85f));
-            g.fillRoundedRectangle (*area, size::radiusItem);
-        }
-
-        if (m.type == Type::removed)
-        {
-            g.setColour (colour::canvas.withAlpha (0.6f));
-            g.fillRoundedRectangle (*area, size::radiusItem);
-        }
-
+        if (isNew)                          fillRounded (g, *area, colour::proposalDim.withAlpha (0.85f), size::radiusItem);
+        else if (m.type == Type::removed)   fillRounded (g, *area, colour::canvas.withAlpha (0.6f), size::radiusItem);
         if (isNew || m.type == Type::removed) drawHatching (g, *area, (isNew ? colour::proposal : colour::text2).withAlpha (0.25f));
         drawMarkOutline (g, *area, m.type, m.isChosen, size::radiusItem);
-        if (area->getWidth() > markTabSize + 3.0f) drawMarkTab (g, *area, m.type);
-
-        if (workspace.selection.hasClip (m.shown().number))
-        {
-            g.setColour (colour::select);
-            g.drawRoundedRectangle (area->reduced (0.75f), size::radiusItem, 1.5f);
-        }
 
         // The clip's own name would be half under the tab, so it is covered and written beside it.
-        const auto nameArea = area->toNearestInt().withHeight (15).withTrimmedLeft (15).withTrimmedRight (2);
+        const auto nameArea = area->toNearestInt().withHeight (clipBandHeight).withTrimmedLeft (15).withTrimmedRight (2);
         const float nameWidth = juce::jmin ((float) nameArea.getWidth(), textWidth (m.name, TextStyle::smallStrong));
-        if (nameArea.getWidth() < 8) continue;
+        const bool showsName = nameArea.getWidth() >= 8;
 
-        if (! isNew)
+        if (showsName && ! isNew)
         {
             const auto* owner = workspace.scene.track (m.shown().owner);
             g.setColour (m.type == Type::removed ? colour::raised : owner != nullptr ? owner->colour : colour::mutedClip);
-            g.fillRect (nameArea.withTrimmedTop (2).toFloat().withLeft (area->getX() + markTabSize).withRight ((float) nameArea.getX() + nameWidth + 4.0f));
+            g.fillRect (nameArea.withTrimmedTop (2).toFloat().withLeft (area->getX() + markTabSize - size::radiusItem).withRight ((float) nameArea.getX() + nameWidth + 4.0f));
         }
 
-        g.setColour (isNew ? colour::text : m.type == Type::removed ? colour::text2 : colour::ink);
-        drawText (g, m.name, TextStyle::smallStrong, nameArea);
-        if (m.type == Type::removed) g.fillRect ((float) nameArea.getX(), (float) nameArea.getCentreY(), nameWidth, 1.0f);
+        if (showsName)
+        {
+            g.setColour (isNew ? colour::text : m.type == Type::removed ? colour::text2 : colour::ink);
+            drawText (g, m.name, TextStyle::smallStrong, nameArea);
+            if (m.type == Type::removed) g.fillRect ((float) nameArea.getX(), (float) nameArea.getCentreY(), nameWidth, 1.0f);
+        }
+
+        // Over the cover, which would show in the round corner of the tab.
+        if (area->getWidth() > markTabSize + 3.0f) drawMarkTab (g, *area, m.type);
+        if (workspace.selection.hasClip (m.shown().number)) drawSolidRing (g, *area, size::radiusItem);
     }
 }
 
@@ -254,11 +263,13 @@ void ArrangementCanvas::frame (double)
     if (const bool isRecording = workspace.recording.isRecording(); std::exchange (wasRecording, isRecording) != isRecording) repaint();
     if (x == playheadX) return;
 
-    // While recording, everything between the two places has to be filled in.
-    if (wasRecording) repaint (juce::jmin (x, playheadX) - 1, 0, std::abs (x - playheadX) + 4, getHeight());
-    repaint (playheadX - 1, 0, 4, getHeight());
+    // While recording, everything between the two places has to be filled in, and what was the
+    // rounded end before.
+    if (wasRecording) repaint (juce::jmin (x, playheadX) - 12, 0, std::abs (x - playheadX) + 14, getHeight());
+    const auto repaintPlayhead = [this] { repaint (playheadX - playheadGlow, 0, 2 * playheadGlow + 1, getHeight()); };
+    repaintPlayhead();
     playheadX = x;
-    repaint (playheadX - 1, 0, 4, getHeight());
+    repaintPlayhead();
 }
 
 void ArrangementCanvas::setMarquee (juce::Rectangle<int> area)

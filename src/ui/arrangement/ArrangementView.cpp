@@ -81,47 +81,40 @@ void ArrangementView::updateGrids()
 //==============================================================================
 void ArrangementView::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::ground);
-    const auto header = getLocalBounds().removeFromTop (size::header - 1);
-    g.setColour (colour::panel);
-    g.fillRect (header);
-    g.fillRect (0, size::header, size::trackHeader - 1, rulersHeight() - 1);
+    g.fillAll (colour::panel);
+    g.setColour (colour::lineRow);          // the timeline lies a little lower than the headers
+    g.fillRect (canvas.getX() - 1, size::header, 1, getHeight());
+    const auto header = getLocalBounds().removeFromTop (size::header);
     g.setColour (colour::text);
     drawText (g, "Arrangement", TextStyle::strong, header.withTrimmedLeft (size::inset).withWidth (80));
-    g.setColour (colour::outline);
-    g.fillRect (88, 6, 1, 18);
     g.setColour (state.grid == 0 ? colour::textOff : colour::text2);
     drawIcon (g, Icon::magnet, magnetArea.toFloat(), 14.0f);
 
-    if (hasFocus)
-    {
-        g.setColour (colour::on);
-        g.fillRect (header.withHeight (focusLine).withWidth (88));       // over the title, as over the dock's tabs
-    }
+    if (hasFocus) drawPill (g, juce::Rectangle<int> (size::inset, header.getBottom() - 5, 14, 2).toFloat(), colour::on);        // as in the dock's tabs
 }
 
 void ArrangementView::resized()
 {
     auto area = getLocalBounds();
-    auto header = area.removeFromTop (size::header).withTrimmedBottom (1).withSizeKeepingCentre (getWidth(), size::controlHeight);
+    auto header = area.removeFromTop (size::header).withSizeKeepingCentre (getWidth(), size::controlHeight);
     header.removeFromLeft (98);
     tools.setBounds (header.removeFromLeft (tools.idealWidth()));
     header.removeFromLeft (size::groupGap);
     magnetArea = header.removeFromLeft (14);
-    header.removeFromLeft (6);
+    header.removeFromLeft (size::relatedGap);
     snapChoice.setBounds (header.removeFromLeft (68));
-    header.removeFromRight (6);
+    header.removeFromRight (size::relatedGap);
     zoomIn.setBounds (header.removeFromRight (24));
     zoomOut.setBounds (header.removeFromRight (24));
 
     auto top = area.removeFromTop (rulersHeight());
-    addTrack.setBounds (top.removeFromLeft (size::trackHeader).withTrimmedLeft (8).withSizeKeepingCentre (addTrack.idealWidth(), 20).withX (8));
+    addTrack.setBounds (top.removeFromLeft (size::trackHeader).withSizeKeepingCentre (addTrack.idealWidth(), size::controlHeight).withX (size::inset));
     sections.setBounds (top.removeFromTop (top.getHeight() - rulerHeight));
     ruler.setBounds (top);
     list.setBounds (area.removeFromLeft (size::trackHeader).withTrimmedRight (1));
     canvas.setBounds (area);
-    vertical.setBounds (area.removeFromRight (scrollBarSize));
-    horizontal.setBounds (area.removeFromBottom (scrollBarSize));
+    vertical.setBounds (area.removeFromRight (scrollBarSize).reduced (0, size::gap));
+    horizontal.setBounds (area.removeFromBottom (scrollBarSize).reduced (size::gap, 0));
     viewMoved();
 }
 

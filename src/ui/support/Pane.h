@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/support/Actions.h"
+#include "ui/theme/Theme.h"
 
 namespace daw::ui
 {
@@ -23,7 +24,7 @@ public:
 
     virtual void setHasFocus (bool isFocused)
     {
-        if (std::exchange (hasFocus, isFocused) != isFocused) repaint (getLocalBounds().removeFromTop (focusLine));
+        if (std::exchange (hasFocus, isFocused) != isFocused) repaint (getLocalBounds().removeFromTop (size::header));
     }
 
     /** What the pane is showing, for the row of tabs above it. */
@@ -34,7 +35,6 @@ public:
 protected:
     void captionChanged()                       { if (onCaptionChanged) onCaptionChanged(); }
 
-    static constexpr int focusLine = 2;
     bool hasFocus = false;
 };
 }

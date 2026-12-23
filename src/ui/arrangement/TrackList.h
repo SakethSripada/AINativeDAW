@@ -43,6 +43,7 @@ private:
     {
         juce::Rectangle<int> row, icon, name, arm, mute, solo, fader, level, fold, automation, meter;
         Places (const ArrangementLayout::Row&, const TrackItem&, int scrollY, int width);
+        static juce::Rectangle<int> meterOf (juce::Rectangle<int> row);
         Part at (juce::Point<int>) const;
     };
 
@@ -72,6 +73,8 @@ private:
     void paintMaster (juce::Graphics&, const ArrangementLayout::Row&);
     void setHoveredLane (const ArrangementLayout::Lane*);
     void showLaneMenu (const ArrangementLayout::Lane&);
+    void paintPlate (juce::Graphics&, juce::Rectangle<int> row) const;
+    static void paintMark (juce::Graphics&, juce::Rectangle<int> row, int depth, juce::Colour);
     void paintTrack (juce::Graphics&, const TrackItem&, const Places&);
     void toggle (int track, Part);
     void dropTrack();

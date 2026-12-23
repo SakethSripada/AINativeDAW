@@ -3,6 +3,7 @@
 #include "ui/arrangement/LaneDrags.h"
 #include "ui/support/Prompt.h"
 #include "ui/support/TimeText.h"
+#include "ui/theme/Surface.h"
 #include "ui/theme/Text.h"
 
 namespace daw::ui
@@ -66,7 +67,7 @@ void LaneEditor::paintLane (juce::Graphics& g, const Lane& lane, juce::Rectangle
 
     g.setColour (juce::Colours::black.withAlpha (0.16f));       // darker than the tracks, and the grid stays visible
     g.fillRect (area);
-    g.setColour (colour::ground);
+    g.setColour (colour::lineRow);
     g.fillRect (area.withTop (area.getBottom() - 1));
 
     if (points.empty())
@@ -104,16 +105,8 @@ void LaneEditor::paintLane (juce::Graphics& g, const Lane& lane, juce::Rectangle
 
     line.lineTo (std::max (right, line.getCurrentPosition().x), line.getCurrentPosition().y);
 
-    auto filled = line;
-    filled.lineTo (filled.getCurrentPosition().x, yOf (lane, 0.0f));
-    filled.lineTo (left, yOf (lane, 0.0f));
-    filled.closeSubPath();
-    g.setColour (tint.withAlpha (0.14f));
-    g.fillPath (filled);
-
     const bool isOnLine = hovered.key == lane.key && hovered.part == Part::line;
-    g.setColour (isOnLine ? tint.brighter (0.4f) : tint);
-    g.strokePath (line, juce::PathStrokeType (isOnLine ? 2.0f : 1.5f));
+    drawCurve (g, line, isOnLine ? tint.interpolatedWith (juce::Colours::white, 0.4f) : tint, yOf (lane, 1.0f), yOf (lane, 0.0f));
 
     // A freehand curve is a line of points; they would hide it.
     const auto first = std::lower_bound (points.begin(), points.end(), canvas.state.axis.toTicks (left), [] (auto& p, Ticks t) { return p.at < t; });
@@ -126,12 +119,7 @@ void LaneEditor::paintLane (juce::Graphics& g, const Lane& lane, juce::Rectangle
         const bool isCrowded = x - lastX < 6.0f && std::abs (y - yOf (lane, (p != points.begin() ? std::prev (p) : p)->level)) < 6.0f;
         if (isCrowded && ! isHovered) continue;
         lastX = x;
-        const float radius = isHovered ? 4.5f : 3.0f;
-        const auto dot = juce::Rectangle<float> (radius * 2.0f, radius * 2.0f).withCentre ({ x, y });
-        g.setColour (colour::canvas);
-        g.fillEllipse (dot.expanded (1.0f));
-        g.setColour (isHovered ? colour::select : tint);
-        g.fillEllipse (dot);
+        drawHandle (g, { x, y }, isHovered ? colour::select : tint, isHovered ? 9.0f : 6.0f);
     }
 
     if (hovered.key == lane.key && hovered.part == Part::point && hovered.index < (int) points.size()) paintValue (g, lane, points[(std::size_t) hovered.index]);
@@ -144,8 +132,7 @@ void LaneEditor::paintValue (juce::Graphics& g, const Lane& lane, const Automati
     const int width = juce::roundToInt (textWidth (text, TextStyle::small)) + 10, x = juce::roundToInt (xOf (p.at));
     const int y = juce::jlimit (lane.y - canvas.state.scrollY + 2, lane.bottom() - canvas.state.scrollY - 18, juce::roundToInt (yOf (lane, p.level)) - 8);
     const auto area = juce::Rectangle<int> (x + 9 + width <= canvas.getWidth() ? x + 9 : x - 9 - width, y, width, 16);
-    g.setColour (colour::raised);
-    g.fillRoundedRectangle (area.toFloat(), size::radiusItem);
+    drawFloating (g, area.toFloat(), colour::menu, size::radiusItem);
     g.setColour (colour::text);
     drawText (g, text, TextStyle::small, area, juce::Justification::centred);
 }

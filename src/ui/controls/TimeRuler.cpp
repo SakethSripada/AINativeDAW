@@ -50,11 +50,12 @@ void TimeRuler::paint (juce::Graphics& g)
     {
         const int x = juce::roundToInt (axis.toX (t));
         const bool isLabelled = t % labelStep == 0;
-        g.setColour (isLabelled ? colour::outlineHover : colour::thumb);
-        g.fillRect ((float) x, isLabelled ? 6.0f : height - 8.0f, 1.0f, height);
+        const float length = isLabelled ? height - 9.0f : t % (step * 2) == 0 ? 9.0f : 5.0f;
+        g.setColour (isLabelled ? colour::thumb : colour::outline);
+        g.fillRect ((float) x, height - length, 1.0f, length);
         if (! isLabelled) continue;
-        g.setColour (colour::text2);
-        drawText (g, juce::String (t / bar + 1), TextStyle::small, { x + 4, getHeight() - 16, 40, 12 });
+        g.setColour (t % (labelStep * 2) == 0 ? colour::text2 : colour::text3);
+        drawText (g, juce::String (t / bar + 1), TextStyle::small, { x + 5, getHeight() - 21, 40, 12 });
     }
 
     if (loop.end > loop.start)
@@ -78,14 +79,14 @@ void TimeRuler::paint (juce::Graphics& g)
     {
         juce::Path head;
         const auto x = (float) playheadX + 0.75f;
-        head.startNewSubPath (x - 5.0f, height - 12.0f);
-        head.lineTo (x + 5.0f, height - 12.0f);
-        head.lineTo (x + 5.0f, height - 7.0f);
-        head.lineTo (x, height - 2.0f);
-        head.lineTo (x - 5.0f, height - 7.0f);
+        head.startNewSubPath (x - 5.5f, height - 13.0f);
+        head.lineTo (x + 5.5f, height - 13.0f);
+        head.lineTo (x + 5.5f, height - 6.5f);
+        head.lineTo (x, height - 1.0f);
+        head.lineTo (x - 5.5f, height - 6.5f);
         head.closeSubPath();
         g.setColour (colour::select);
-        g.fillPath (head.createPathWithRoundedCorners (1.5f));
+        g.fillPath (head.createPathWithRoundedCorners (2.0f));
     }
 }
 

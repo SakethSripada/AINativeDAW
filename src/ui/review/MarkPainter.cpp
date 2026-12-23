@@ -1,5 +1,5 @@
 #include "MarkPainter.h"
-#include "ui/theme/Theme.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {
@@ -35,8 +35,7 @@ void drawHatching (juce::Graphics& g, juce::Rectangle<float> area, juce::Colour 
 void drawMarkTab (juce::Graphics& g, juce::Rectangle<float> area, Marks::Type type)
 {
     const auto tab = area.withSize (markTabSize, juce::jmin (markTabSize, area.getHeight()));
-    g.setColour (type == Marks::Type::removed ? colour::text2 : colour::proposal);
-    g.fillRect (tab);
+    fillRounded (g, tab, type == Marks::Type::removed ? colour::text2 : colour::proposal, size::radiusItem, (Corners) (topLeft | bottomRight));
     g.setColour (colour::ink);
     const auto sign = tab.withSizeKeepingCentre (6.0f, 6.0f);
 

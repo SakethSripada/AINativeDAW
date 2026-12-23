@@ -1,4 +1,6 @@
 #include "ClipPainter.h"
+#include "ui/theme/PixelGrid.h"
+#include "ui/theme/Surface.h"
 #include "ui/theme/Text.h"
 
 namespace daw::ui
@@ -59,6 +61,7 @@ void ClipPainter::paintMarks (juce::Graphics& g, const ClipOverview& overview, c
 
     const double left = juce::jmax (content.getX(), (float) visible.getX() - 1.0f), right = juce::jmin (content.getRight(), (float) visible.getRight() + 1.0f);
     const auto from = std::max (block.start, axis.toTicks (left)), to = std::min (block.end, axis.toTicks (right));
+    const PixelGrid grid (g);
     const float hitHeight = content.getHeight() / (float) juce::jmax (1, overview.laneCount) - 1.6f;
 
     // When the whole pattern is only a few pixels long its rhythm can't be read, and drawing
@@ -88,9 +91,9 @@ void ClipPainter::paintMarks (juce::Graphics& g, const ClipOverview& overview, c
             }
             else
             {
-                const auto width = (float) juce::jmax (1.2, axis.pixels (end - start) - 0.8);
+                const auto width = (float) juce::jmax (1.2, juce::jmin (axis.pixels (end - start) - 0.8, content.getRight() - 1.0 - x));
                 if (m.lane == lane && x + width - lastX < 1.0) continue;
-                rectangles.addWithoutMerging ({ (float) x, content.getY() + m.y * content.getHeight() - 1.0f, width, 2.0f });
+                rectangles.addWithoutMerging ({ (float) x, grid.y (content.getY() + m.y * content.getHeight() - 1.0f), width, 2.0f });
             }
 
             lane = m.lane;
@@ -141,7 +144,7 @@ void ClipPainter::paintFades (juce::Graphics& g, const ArrangementLayout::Block&
     if (! showHandles) return;
 
     const auto [fadeIn, fadeOut] = ArrangementLayout::fadeHandles (block, axis);
-    for (const double x : { fadeIn, fadeOut }) g.fillRect ((float) x - 3.0f, area.getY() + 2.0f, 6.0f, 6.0f);
+    for (const double x : { fadeIn, fadeOut }) drawDot (g, { (float) x, area.getY() + 5.0f }, 6.0f, colour::ink);
 }
 
 void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const ArrangementLayout::Block& block, juce::Rectangle<float> area,
@@ -155,22 +158,22 @@ void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const Arrangemen
 
     const auto& colours = TrackColours::of (track->colour);
     const bool isPart = block.type == Type::lane;
-    const auto face = block.mute ? colour::mutedClip : isPart ? colours.tint : style.isHovered ? colours.hover : colours.base;
+    const auto band = block.mute ? colour::mutedClip : style.isHovered ? colours.hover : colours.base;
+    const auto body = block.mute ? colour::mutedBody : style.isSelected ? colours.bodySelected : colours.body;
+    const auto mark = block.mute ? colour::mutedMark : style.isSelected ? colours.markSelected : colours.mark;
 
     if (area.getWidth() < 6.0f || block.type == Type::summary)
     {
-        g.setColour (block.type == Type::summary ? face.withMultipliedAlpha (0.55f) : face);
+        g.setColour (block.type == Type::summary ? body : band);
         g.fillRect (area);
     }
     else
     {
-        g.setColour (face);
-        g.fillRoundedRectangle (area, size::radiusItem);
-        g.setColour (isPart && ! block.mute ? colours.base : colour::ink);
-
-        const bool hasName = ! isPart, isRoomy = area.getHeight() > 36.0f;
-        const float nameHeight = ! hasName ? 4.0f : isRoomy ? 17.0f : 15.0f;
-        const auto content = area.withTrimmedTop (nameHeight).withTrimmedBottom (4.0f);
+        // A part of a group's clip has no name, so it is only a body. A low clip is only a name.
+        const int bandHeight = isPart ? 0 : area.getHeight() < (float) clipHeightForBody ? (int) area.getHeight() : clipBandHeight;
+        drawClip (g, area, band, body, bandHeight);
+        g.setColour (mark);
+        const auto content = area.withTrimmedTop ((float) bandHeight + 3.0f).withTrimmedBottom (3.0f);
         const bool showsHandles = clip != nullptr && style.isHovered && area.getHeight() >= 32.0f && area.getWidth() >= 60.0f;
         juce::String title = clip != nullptr ? clip->audio->name : pattern->name;
 
@@ -178,32 +181,29 @@ void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const Arrangemen
         {
             const auto entry = waveforms.get (clip->audio->file);
             if (entry.state == Waveforms::State::unreadable)                         title = "File missing: " + title;
-            else if (entry.waveform != nullptr && area.getHeight() >= 28.0f)         paintWaveform (g, *clip->audio, *entry.waveform, block, content, axis, visible);
+            else if (entry.waveform != nullptr && area.getHeight() >= (float) clipHeightForBody) paintWaveform (g, *clip->audio, *entry.waveform, block, content, axis, visible);
             if (area.getHeight() >= 32.0f) paintFades (g, block, area, content, axis, showsHandles);
         }
-        else if (area.getHeight() >= 28.0f || isPart)
+        else if (area.getHeight() >= (float) clipHeightForBody || isPart)
         {
             paintMarks (g, overviewOf (*pattern, block.channel), block, pattern->length, content, axis, visible);
         }
 
-        if (hasName)
+        if (! isPart)
         {
             // The name follows the view, so that a long clip can always be told apart.
-            auto name = area.toNearestInt().withHeight (juce::jmin (17, (int) area.getHeight())).reduced (5, 0);
-            name.setLeft (juce::jmin (juce::jmax (name.getX(), 5), name.getRight()));
+            auto name = area.toNearestInt().withHeight (bandHeight).reduced (6, 0);
+            name.setLeft (juce::jmin (juce::jmax (name.getX(), 6), name.getRight()));
 
             // Clear of the handle that sits in the corner until there is a fade.
             if (const auto handle = ArrangementLayout::fadeHandles (block, axis).first; showsHandles && handle < area.getX() + 40.0f)
                 name.setLeft (juce::jlimit (name.getX(), name.getRight(), (int) handle + 6));
+            g.setColour (block.mute ? colour::mutedName : colour::ink);
             if (name.getRight() > visible.getX() && name.getX() < visible.getRight()) drawText (g, title, TextStyle::smallStrong, name);
         }
     }
 
-    if (style.isSelected || style.isLinked)
-    {
-        const float width = style.isSelected ? 1.75f : 1.0f;
-        g.setColour (style.isSelected ? colour::select : colour::select.withAlpha (0.6f));
-        g.drawRoundedRectangle (area.reduced (width / 2.0f), size::radiusItem, width);
-    }
+    if (style.isSelected)      drawSolidRing (g, area, size::radiusItem);
+    else if (style.isLinked)   drawSelectRing (g, area, size::radiusItem);
 }
 }

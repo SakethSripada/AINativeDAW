@@ -4,6 +4,7 @@
 #include "ui/support/Snap.h"
 #include "ui/support/TimeText.h"
 #include "ui/theme/Icons.h"
+#include "ui/theme/Surface.h"
 #include "ui/theme/Text.h"
 
 namespace daw::ui
@@ -17,7 +18,7 @@ SectionStrip::SectionStrip (Workspace& w, const ArrangementState& s) : workspace
 juce::Rectangle<int> SectionStrip::areaOf (const SectionItem& s) const
 {
     const int left = juce::roundToInt (state.axis.toX (s.start)), right = juce::roundToInt (state.axis.toX (s.end));
-    return { left + 1, 2, juce::jmax (1, right - left - 1), height - 3 };
+    return { left + 1, 3, juce::jmax (1, right - left - 1), height - 4 };
 }
 
 const SectionItem* SectionStrip::sectionAt (int x) const
@@ -61,8 +62,8 @@ void SectionStrip::paint (juce::Graphics& g)
         const auto area = areaOf (s);
         if (! area.intersects (g.getClipBounds())) continue;
         const bool isChosen = chosen && *chosen == TimeRange { s.start, s.end };
-        g.setColour (isChosen ? colour::on : colour::control);
-        g.fillRoundedRectangle (area.toFloat(), size::radiusItem);
+        if (isChosen) drawRaised (g, area.toFloat(), shade::onFace, size::radiusItem);
+        else          fillRounded (g, area.toFloat(), colour::section, size::radiusItem);
 
         // The name stays in view while any of the section is.
         const auto text = area.withLeft (juce::jmax (area.getX(), 0)).reduced (6, 0);

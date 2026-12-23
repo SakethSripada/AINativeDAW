@@ -1,6 +1,7 @@
 #include "TrackList.h"
 #include "ui/arrangement/LaneEditor.h"
 #include "ui/support/TrackMenu.h"
+#include "ui/theme/Surface.h"
 #include "ui/theme/Text.h"
 
 /** The headers of automation lanes, and of the master while its automation is shown. */
@@ -18,14 +19,15 @@ void TrackList::paintLane (juce::Graphics& g, const ArrangementLayout::Lane& lan
     const auto tint = t != nullptr ? t->colour : colour::on;
     const bool isHovered = hoveredLane == lane.key;
 
+    const int depth = t != nullptr ? t->depth : 0;
+
     g.setColour (colour::recess);
     g.fillRect (area);
-    g.setColour (colour::ground);
-    g.fillRect (area.removeFromBottom (1));
-    g.setColour (tint);
-    g.fillRect (area.removeFromLeft (5));
+    drawGroove (g, area, 14);
+    area.removeFromBottom (1);
+    paintMark (g, area, depth, tint);
 
-    area.removeFromLeft (28 + (t != nullptr ? juce::jmin (t->depth, 4) * 10 : 0));
+    area.removeFromLeft (34 + juce::jmin (depth, 4) * 10);
     const auto menu = area.removeFromRight (24);
     if (isHovered)
     {
@@ -48,14 +50,11 @@ void TrackList::paintMaster (juce::Graphics& g, const ArrangementLayout::Row& ro
 {
     const juce::Rectangle<int> area (0, row.y - state.scrollY, getWidth(), row.height - 1);
     const bool isCurrent = workspace.selection.hasTrack (masterChannel);
-    g.setColour (isCurrent ? colour::row : colour::panel);
-    g.fillRect (area);
-    g.setColour (colour::on);
-    g.fillRect (area.withWidth (5));
+    if (isCurrent) paintPlate (g, area);
+    paintMark (g, area, 0, colour::on);
     g.setColour (colour::text);
-    drawText (g, "Master", isCurrent ? TextStyle::strong : TextStyle::body, area.withTrimmedLeft (33));
-    g.setColour (colour::ground);
-    g.fillRect (0, area.getBottom(), getWidth(), 1);
+    drawText (g, "Master", isCurrent ? TextStyle::strong : TextStyle::body, area.withTrimmedLeft (34));
+    drawGroove (g, area.withBottom (area.getBottom() + 1), 14);
 }
 
 void TrackList::setHoveredLane (const ArrangementLayout::Lane* lane)

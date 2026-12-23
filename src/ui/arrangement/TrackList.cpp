@@ -1,6 +1,8 @@
 #include "TrackList.h"
 #include "commands/TrackCommands.h"
+#include "ui/controls/Button.h"
 #include "ui/controls/Fader.h"
+#include "ui/controls/Meter.h"
 #include "ui/theme/Text.h"
 #include "ui/theme/TrackColours.h"
 
@@ -8,7 +10,11 @@ namespace daw::ui
 {
 namespace
 {
-constexpr int colourBar = 5, meterWidth = 7, toggleWidth = 18, toggleHeight = 16;
+constexpr int meterBar = 2, meterWidth = 2 * meterBar + 1, toggleWidth = 20, toggleHeight = 16;
+constexpr int indent = 10;                          // of tracks inside a group
+
+/** Space above and below the marks at both ends of a header. */
+int marginFor (int height)      { return height < 40 ? 4 : 7; }
 }
 
 Icon iconFor (const TrackItem& t)
@@ -22,29 +28,35 @@ Icon iconFor (const TrackItem& t)
     return t.isGroup ? Icon::folder : Icon::music;
 }
 
+juce::Rectangle<int> TrackList::Places::meterOf (juce::Rectangle<int> row)
+{
+    const int margin = marginFor (row.getHeight());
+    return row.withTrimmedRight (4).removeFromRight (meterWidth).withTrimmedTop (margin).withTrimmedBottom (margin);
+}
+
 TrackList::Places::Places (const ArrangementLayout::Row& r, const TrackItem& t, int scrollY, int width)
     : row (0, r.y - scrollY, width, r.height - 1)
 {
     auto content = row;
-    meter = content.removeFromRight (meterWidth);
-    content.removeFromRight (5);
-    content.removeFromLeft (12 + juce::jmin (t.depth, 4) * 10);
+    meter = meterOf (row);
+    content.setRight (meter.getX() - 4);
+    content.removeFromLeft (14 + juce::jmin (t.depth, 4) * indent);
 
     const bool isShort = r.height < 40;
     auto top = isShort ? content : content.withTrimmedTop (4).withHeight (22);
     icon = top.removeFromLeft (14);
-    top.removeFromLeft (7);
+    top.removeFromLeft (size::relatedGap);
     solo = top.removeFromRight (20);
     mute = top.removeFromRight (20);
     if (! t.isGroup) arm = top.removeFromRight (20);
-    name = top.withTrimmedRight (4);
+    name = top.withTrimmedRight (2);
     if (isShort) return;
 
-    auto below = content.withTrimmedTop (26).withHeight (14).withTrimmedLeft (21);
+    auto below = content.withTrimmedTop (26).withHeight (14).withTrimmedLeft (20);
     level = below.removeFromRight (34);
     fader = below.withTrimmedRight (6);
     automation = juce::Rectangle<int> (icon.getX() - 1, below.getY() - 1, 16, 16);
-    if (t.isGroup) fold = r.height >= 62 ? content.withTrimmedTop (44).withHeight (16).withTrimmedLeft (21) : icon;
+    if (t.isGroup) fold = r.height >= 62 ? content.withTrimmedTop (44).withHeight (16).withTrimmedLeft (20) : icon;
 }
 
 TrackList::Part TrackList::Places::at (juce::Point<int> p) const
@@ -89,7 +101,7 @@ void TrackList::frame (double)
 
     for (auto& row : layout.rows())
     {
-        const juce::Rectangle<int> meter (getWidth() - meterWidth, row.y - state.scrollY, meterWidth, row.height - 1);
+        const auto meter = Places::meterOf ({ 0, row.y - state.scrollY, getWidth(), row.height - 1 });
         if (! meter.intersects (visible)) continue;
 
         const auto& levels = workspace.levels.track (row.track);
@@ -102,7 +114,7 @@ void TrackList::frame (double)
         const int low = juce::jmin (now.first % 1000, now.second % 1000, drawn.first % 1000, drawn.second % 1000);
         const int high = juce::jmax (now.first / 1000, now.second / 1000, drawn.first / 1000, drawn.second / 1000);
         drawn = now;
-        repaint (meter.withTop (meter.getBottom() - high - 2).withBottom (meter.getBottom() - low + 1));
+        repaint (meter.withTop (juce::jmax (meter.getY(), meter.getBottom() - high - 2)).withBottom (juce::jmin (meter.getBottom(), meter.getBottom() - low + 1)));
     }
 
     for (auto& lane : layout.lanes())
@@ -131,11 +143,20 @@ void TrackList::paint (juce::Graphics& g)
 
     for (auto& lane : layout.lanes()) if (areaOf (lane).intersects (visible)) paintLane (g, lane);
 
-    if (insertionY >= 0)
-    {
-        g.setColour (colour::select);
-        g.fillRect (0, insertionY - state.scrollY - 1, getWidth(), 2);
-    }
+    if (insertionY >= 0) drawPill (g, juce::Rectangle<int> (size::gap, insertionY - state.scrollY - 1, getWidth() - 2 * size::gap, 2).toFloat(), colour::select);
+}
+
+/** The ground of the current row. */
+void TrackList::paintPlate (juce::Graphics& g, juce::Rectangle<int> row) const
+{
+    drawRaised (g, row.withTrimmedTop (1).withTrimmedBottom (1).withTrimmedLeft (3).withTrimmedRight (2).toFloat(), shade::row, size::radiusControl);
+}
+
+/** The colour of a track, automation lane or master at the left end of its header. */
+void TrackList::paintMark (juce::Graphics& g, juce::Rectangle<int> row, int depth, juce::Colour c)
+{
+    const int margin = marginFor (row.getHeight());
+    drawPill (g, row.withTrimmedTop (margin).withTrimmedBottom (margin).withX (6 + juce::jmin (depth, 4) * indent).withWidth (3).toFloat(), c);
 }
 
 void TrackList::paintTrack (juce::Graphics& g, const TrackItem& t, const Places& p)
@@ -143,17 +164,24 @@ void TrackList::paintTrack (juce::Graphics& g, const TrackItem& t, const Places&
     const bool isCurrent = workspace.selection.hasTrack (t.number);
     const auto partHovered = [&] (Part part) { return hovered == Hovered { t.number, part } || pressed == Hovered { t.number, part }; };
 
-    if (g.clipRegionIntersects (p.row.withTrimmedRight (meterWidth)))
+    if (t.depth > 0)
     {
-        g.setColour (isCurrent ? colour::row : t.depth > 0 ? colour::recess : colour::panel);
-        g.fillRect (p.row);
-        g.setColour (t.colour);
-        g.fillRect (p.row.withWidth (colourBar));
+        g.setColour (colour::grouped);
+        g.fillRect (p.row.withBottom (p.row.getBottom() + 1));
+    }
 
+    if (isCurrent) paintPlate (g, p.row);
+
+    if (g.clipRegionIntersects (p.row.withRight (p.meter.getX())))
+    {
+        paintMark (g, p.row, t.depth, t.colour);
         g.setColour (isCurrent ? colour::text : colour::text2);
         drawIcon (g, iconFor (t), p.icon.toFloat(), 14.0f);
-        g.setColour (t.mute || t.isSilenced ? colour::text3 : colour::text);
+        g.setColour (! t.mute && ! t.isSilenced ? colour::text : isCurrent ? colour::text2 : colour::text3);
         drawText (g, t.name, isCurrent ? TextStyle::strong : TextStyle::body, p.name);
+
+        const auto letters = p.solo.getUnion (t.isGroup ? p.mute : p.arm);
+        drawLetterGroup (g, letters.withSizeKeepingCentre (letters.getWidth(), toggleHeight));
         if (! t.isGroup) drawLetterToggle (g, p.arm.withSizeKeepingCentre (toggleWidth, toggleHeight), "R", workspace.recording.isArmed (t.number), colour::record, partHovered (Part::arm), false);
         drawLetterToggle (g, p.mute.withSizeKeepingCentre (toggleWidth, toggleHeight), "M", t.mute, colour::mute, partHovered (Part::mute), t.isSilenced);
         drawLetterToggle (g, p.solo.withSizeKeepingCentre (toggleWidth, toggleHeight), "S", t.solo, colour::solo, partHovered (Part::solo), false);
@@ -184,14 +212,10 @@ void TrackList::paintTrack (juce::Graphics& g, const TrackItem& t, const Places&
     if (g.clipRegionIntersects (p.meter))
     {
         const auto& levels = workspace.levels.track (t.number);
-        const auto bar = p.meter.toFloat().withTrimmedTop (1.0f);
-        g.setColour (isCurrent ? colour::row : colour::panel);
-        g.fillRect (p.meter);
-        drawMeterBar (g, bar.withX (bar.getX() + 1.0f).withWidth (2.5f), levels.left.level, levels.left.peak, true);
-        drawMeterBar (g, bar.withX (bar.getX() + 4.0f).withWidth (2.5f), levels.right.level, levels.right.peak, true);
+        drawMeterBar (g, p.meter.withWidth (meterBar).toFloat(), levels.left.level, levels.left.peak, true);
+        drawMeterBar (g, p.meter.withLeft (p.meter.getRight() - meterBar).toFloat(), levels.right.level, levels.right.peak, true);
     }
 
-    g.setColour (colour::ground);
-    g.fillRect (p.row.getX(), p.row.getBottom(), p.row.getWidth(), 1);
+    drawGroove (g, p.row.withBottom (p.row.getBottom() + 1), 14);
 }
 }
