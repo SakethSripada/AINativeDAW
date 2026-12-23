@@ -72,6 +72,7 @@ void MainWindow::show (std::unique_ptr<Document> next, std::optional<Recovery::C
     };
 
     host.audioStatus = [this] { return audioDeviceStatus (engine); };
+    host.proposals = agents.proposals();
     host.exportProgress = [this] { return exporter.progress(); };
     setContentOwned (new ui::MainView (document->session(), document->transport(), std::move (host)), false);
     if (hasKeyboardFocus (false)) view()->takeFocus();

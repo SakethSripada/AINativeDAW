@@ -62,6 +62,12 @@ void TimeRuler::paint (juce::Graphics& g)
         g.fillRect ((float) axis.toX (loop.start), 0.0f, (float) axis.pixels (loop.end - loop.start), 4.0f);
     }
 
+    if (proposed)
+    {
+        g.setColour (colour::proposal);
+        g.fillRect ((float) axis.toX (proposed->start), height - 4.0f, (float) axis.pixels (proposed->end - proposed->start), 3.0f);
+    }
+
     if (end > 0 && axis.toX (end) < visible.getRight())
     {
         g.setColour (colour::edge.withAlpha (0.45f));

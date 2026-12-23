@@ -3,6 +3,7 @@
 #include "engine/AudioDevice.h"
 #include "ui/arrangement/ArrangementView.h"
 #include "ui/notes/NotesView.h"
+#include "ui/review/ReviewPanel.h"
 #include "ui/shell/Dock.h"
 #include "ui/shell/HintBar.h"
 #include "ui/shell/Menus.h"
@@ -14,7 +15,7 @@ namespace daw::ui
 {
 /** Everything in the main window for one open project. It decides which pane has the keyboard
     and sends every action, from a key, menu or button, to whoever performs it. */
-class MainView final : public juce::Component, public juce::ApplicationCommandTarget, private FrameClock::Client
+class MainView final : public juce::Component, public juce::ApplicationCommandTarget, private FrameClock::Client, private Review::Listener
 {
 public:
     /** What only the application can do. */
@@ -23,6 +24,7 @@ public:
         std::function<void (Action)> perform;               // new, open, save, save as, export, audio settings, quit
         std::function<AudioDeviceStatus()> audioStatus;
         std::function<std::optional<float>()> exportProgress;
+        ai::Proposals* proposals = nullptr;                 // must outlive the view
     };
 
     MainView (commands::Session&, Transport&, Host);
@@ -34,6 +36,10 @@ public:
     ArrangementView& song()                     { return arrangement; }
     void perform (Action);
     void say (const juce::String& message, bool isProblem)      { hints.say (message, isProblem); }
+
+    /** Null without a list of proposals. */
+    ReviewPanel* reviewPanel()                  { return panel.get(); }
+    Review* currentReview()                     { return review.get(); }
 
     /** A question that can wait, in a bar above the arrangement. */
     NoticeBar& question()                       { return questionBar; }
@@ -92,6 +98,9 @@ private:
     juce::TooltipWindow tooltips { this, 500 };
     FocusWatcher focusWatcher { *this };
     PatternActions patternActions { workspace };
+    std::unique_ptr<Review> review;
+    std::unique_ptr<ReviewPanel> panel;                 // after the review
+    int proposalsSeen = 0, revisionSeen = 0;
 
     Pane* focused = &arrangement;
     int dockHeight = Dock::usual;
@@ -105,6 +114,8 @@ private:
     bool performTransport (Action);
     bool performView (Action);
     bool performTrack (Action);
+    bool performReview (Action);
+    void reviewChanged() override;
     void loopSelection();
     void renameTrack (int track);
     void frame (double seconds) override;

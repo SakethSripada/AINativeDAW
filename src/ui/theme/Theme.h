@@ -29,6 +29,8 @@ inline const juce::Colour ink           { 0xff141516 };     // text on any colou
 
 inline const juce::Colour on            { 0xffece7db };     // anything active
 inline const juce::Colour select        { 0xfffffaf0 };     // selection outline and playhead
+inline const juce::Colour proposal      { 0xff58d0ae };     // what an agent proposes, and nothing else
+inline const juce::Colour proposalDim   { 0xff17362f };
 inline const juce::Colour record        { 0xffe5484d };
 inline const juce::Colour mute          { 0xffe0a13c };
 inline const juce::Colour solo          { 0xff6fb1e0 };

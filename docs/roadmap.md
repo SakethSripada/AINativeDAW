@@ -15,7 +15,7 @@ application.
 - [x] Delay, reverb and time gate
 - [x] Main window, arrangement, step sequencer and piano roll
 - [ ] Mixer and device views
-- [x] MCP server and proposals ([agents.md](agents.md)), without an interface to review them yet
+- [x] MCP server and proposals ([agents.md](agents.md)), and a panel to review them
 - [ ] Sample browser and audio clips
 - [x] Saving, and export to WAV, AIFF and FLAC
 - [x] Autosave and recovery

@@ -191,6 +191,22 @@ int measureAutosave()
     Times exporting { "starting an export, message thread", {} };
     for (int i = 0; i < 5; ++i) exporting.values.push_back (milliseconds ([&] { (void) Export::create (ui.session.project(), options); }));
     exporting.print();
+
+    if (const auto p = ui.proposals.create ("## Quieter\nt1.vol = -4\n## Quieter too\nt2.vol = -4", "Quieter", "agent"); ! p) { std::cerr << p.error().message << "\n"; return 1; }
+    auto& review = *ui.view->currentReview();
+    Times opening { "opening the review, message thread", {} }, ticking { "ticking a part, message thread", {} }, listening { "starting to listen, message thread", {} };
+
+    for (int i = 0; i < 5; ++i)
+    {
+        opening.values.push_back (milliseconds ([&] { review.setOpen (true); }));
+        ticking.values.push_back (milliseconds ([&] { review.setChosen ("Quieter", i % 2 != 0); }));
+        listening.values.push_back (milliseconds ([&] { review.listenToProposed (true); }));
+        review.setOpen (false);
+    }
+
+    opening.print();
+    ticking.print();
+    listening.print();
     std::cout << "file of " << file.getFile().getSize() / 1024 << " KB\n";
     return 0;
 }
@@ -239,6 +255,14 @@ int saveShots (const juce::File& folder)
     view.editors().setMaximised (false);
     view.editors().show (ui::Editor::mixer);
     save (view, folder.getChildFile ("mixer-empty.png"));
+
+    if (const auto p = ui.proposals.create ("## Hat rolls\nclip.unique('c" + std::to_string (beat->number) + "')\nnotes.add('c" + std::to_string (beat->number) + "', 'Hat closed: 4.75')\n"
+                                            "## Quieter beat\nt8.vol = -4", "Build tension into the second hook", "agent"); ! p) { std::cerr << p.error().message << "\n"; return 1; }
+    w.selection.selectClip (beat->number, 8, 1);
+    view.editors().show (ui::Editor::steps);
+    view.perform (ui::Action::showReview);
+    view.reviewPanel()->changes().step (1);
+    save (view, folder.getChildFile ("review.png"));
     return 0;
 }
 }

@@ -49,6 +49,10 @@ A proposal is a script the user can accept, accept in part, or reject. Each `## 
 a part. Accepting some parts also takes those whose objects they use. A proposal that conflicts
 with a later change isn't applied.
 
+The review panel (Ctrl+R) lists the parts by track, marks what they change in the arrangement,
+the steps and the notes, and plays the result in place of the project (B). It also lists the
+steps that agents made themselves, so that the user can undo them.
+
 What agents may do is a setting (`AgentAccess::setPermission`):
 
 - **Apply directly**, the default. Agents may also propose.

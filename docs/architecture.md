@@ -76,6 +76,16 @@ clips or notes. One `FrameClock` in each window moves playheads and meters.
 `daw_ui_bench` times painting with 100 tracks and 5000 clips, and `daw_ui_bench shots
 <folder>` draws the views to images, neither of which needs a display.
 
+`Review` shows a proposal by running it on copies of the project and comparing the scenes, so
+what is marked is what accepting would do. New tracks appear only in the panel, because the
+arrangement has no row for them yet.
+
+To compare by ear, `Comparison` plays a second copy of the project in the same audio callback.
+`OutputStage`, the last thing each copy goes through, publishes the position of the one and
+corrects the other, fades between them, and matches their loudness. This takes the processing
+of both, and a plugin that can only be loaded once can't be heard. Versions with other tempos
+can't be compared.
+
 ## Threads
 
 | Thread | Does |
