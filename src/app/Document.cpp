@@ -6,15 +6,19 @@
 
 namespace daw::app
 {
-Document::Document (te::Engine& engine, int firstRevision) : Document (createProject (engine), Origin(), {})
+namespace
 {
-    addStarterTracks (*content);
+std::unique_ptr<Project> createStarterProject (te::Engine& engine)
+{
+    commands::Session session (createProject (engine));
+    addStarterTracks (session);
 
     // The starting point isn't something to undo, so its history is left behind.
-    content = std::make_unique<commands::Session> (openProject (engine, content->project().edit().state.createCopy()), firstRevision);
-    playback = std::make_unique<Transport> (content->project());
-    savedRevision = content->revision();
+    return openProject (engine, session.project().edit().state.createCopy());
 }
+}
+
+Document::Document (te::Engine& engine, int firstRevision) : Document (createStarterProject (engine), Origin(), firstRevision) {}
 
 Document::Document (std::unique_ptr<Project> project, Origin o, int firstRevision)
     : origin (std::move (o)), content (std::make_unique<commands::Session> (std::move (project), firstRevision)),

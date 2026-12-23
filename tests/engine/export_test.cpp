@@ -106,7 +106,7 @@ TEST_CASE_METHOD (Fixture, "files of tracks are equally long and add up to the m
     const auto files = render (options);
 
     std::vector<juce::String> names;
-    for (auto& file : files) names.push_back (file.getRelativePathFrom (folder));
+    for (auto& file : files) names.push_back (file.getRelativePathFrom (folder).replaceCharacter ('\\', '/'));
     REQUIRE (names == std::vector<juce::String> { "song.wav", "song tracks/01 Kick.wav", "song tracks/02 BassSub.wav", "song tracks/04 Return.wav" });
 
     const auto mix = load (files[0]);
