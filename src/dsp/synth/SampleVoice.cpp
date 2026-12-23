@@ -33,10 +33,11 @@ void SampleVoice::start (const Note& newNote, const Controls& controls)
     smoothed = controls.values;
 
     for (auto* envelope : { &amplitude, &filterShape, &pitchShape })
-    {
         envelope->reset();
-        envelope->start();
-    }
+
+    amplitude.start (controls.amplitude);
+    filterShape.start (controls.filterShape);
+    pitchShape.start (controls.pitchShape);
 
     for (std::size_t i = 0; i < lfos.size(); ++i)
         lfos[i].start (i + 1);
@@ -68,20 +69,21 @@ void SampleVoice::kill()
 
 void SampleVoice::glideTo (double pitch, double seconds, double sampleRate, float curve)
 {
-    glide.glideTo (pitch, seconds, sampleRate, curve);
+    glide.glideTo (pitch, std::llround (seconds * sampleRate), curve);
     stepLeft = 0;
 }
 
-void SampleVoice::release (bool leaveLoop, double sampleRate)
+void SampleVoice::release (bool leaveLoop, const Controls& controls)
 {
     if (leaveLoop && head.region.loop != SampleRegion::Loop::off)
     {
         hasLeftLoop = true;
-        setRegion (head.region, sampleRate);
+        setRegion (head.region, controls.sampleRate);
         return;
     }
 
-    amplitude.release();
+    amplitude.release (controls.amplitude);
+    filterShape.release (controls.filterShape);
 }
 
 void SampleVoice::setRegion (SampleRegion region, double sampleRate)
@@ -120,34 +122,35 @@ void SampleVoice::setRegion (SampleRegion region, double sampleRate)
 
 float SampleVoice::level() const
 {
-    if (amplitude.currentStage() == Envelope::Stage::attack)
+    if (amplitude.isRising())
         return note.gain;
 
-    return note.gain * (float) amplitude.value();
+    return note.gain * (float) amplitude.level();
 }
 
 SampleVoice::Targets SampleVoice::computeTargets (const Controls& controls) const
 {
+    const auto lfoValue = [&] (std::size_t i) { return (double) lfos[i].value (controls.lfos[i]); };
     const auto lfoSum = [&] (Smoothed destination)
     {
-        return smoothed[destination] * lfos[0].value() + smoothed[destination + 1] * lfos[1].value();
+        return smoothed[destination] * lfoValue (0) + smoothed[destination + 1] * lfoValue (1);
     };
 
     const double pitch = glide.value();
-    const double semitones = pitch - note.root + note.tuning + smoothed[tuning] + smoothed[pitchEnvelope] * pitchShape.value() + lfoSum (lfoPitch);
+    const double semitones = pitch - note.root + note.tuning + smoothed[tuning] + smoothed[pitchEnvelope] * pitchShape.level() + lfoSum (lfoPitch);
 
     Targets t;
     t.increment = note.buffer->sampleRate() / controls.sampleRate * controls.speed * std::exp2 (std::min (semitones, 72.0) / 12.0);
     t.increment = std::min (t.increment, 64.0);
 
-    const double hzNote = smoothed[cutoff] + smoothed[keyTracking] * (pitch - 60.0) + smoothed[filterEnvelope] * filterShape.value() + lfoSum (lfoCutoff);
+    const double hzNote = smoothed[cutoff] + smoothed[keyTracking] * (pitch - 60.0) + smoothed[filterEnvelope] * filterShape.level() + lfoSum (lfoCutoff);
     t.cutoffHz = pitchToHz (std::clamp (hzNote, 0.0, 140.0));
 
     // Tremolo only turns down, so it can't push a loud sample into clipping.
     float volume = smoothed[gain] * note.gain;
 
     for (std::size_t i = 0; i < lfos.size(); ++i)
-        volume *= 1.0f - smoothed[lfoVolume + i] * (float) (0.5 - 0.5 * lfos[i].value());
+        volume *= 1.0f - smoothed[lfoVolume + i] * (float) (0.5 - 0.5 * lfoValue (i));
 
     const float position = std::clamp (smoothed[pan] + note.pan + (float) lfoSum (lfoPan), -1.0f, 1.0f);
     t.left = volume * std::min (1.0f, 1.0f - position);
@@ -157,17 +160,14 @@ SampleVoice::Targets SampleVoice::computeTargets (const Controls& controls) cons
 
 void SampleVoice::beginStep (const Controls& controls)
 {
-    stepLeft = glide.samplesLeft() > 0 ? std::min (longestStep, glide.samplesLeft()) : longestStep;
+    stepLeft = glide.samplesLeft() > 0 ? (int) std::min<std::int64_t> (longestStep, glide.samplesLeft()) : longestStep;
     glide.advance (stepLeft);
 
-    for (int i = 0; i < stepLeft; ++i)
-    {
-        filterShape.next (controls.filterShape);
-        pitchShape.next (controls.pitchShape);
-    }
+    filterShape.advance (stepLeft, controls.filterShape);
+    pitchShape.advance (stepLeft, controls.pitchShape);
 
     for (std::size_t i = 0; i < lfos.size(); ++i)
-        lfos[i].advance (controls.lfoRate[i], controls.lfoShape[i], stepLeft, controls.sampleRate);
+        lfos[i].advance (stepLeft, controls.lfos[i]);
 
     const float follow = std::min (1.0f, (float) (stepLeft / (0.01 * controls.sampleRate)));
 
@@ -210,7 +210,7 @@ void SampleVoice::render (float* left, float* right, int numSamples, const Contr
 
         const float envelope = (float) amplitude.next (controls.amplitude) * fade.next() * edgeGain (now.increment);
 
-        if (! amplitude.isActive() || fade.isFinished())
+        if (amplitude.hasEnded (controls.amplitude) || fade.isFinished())
         {
             kill();
             return;

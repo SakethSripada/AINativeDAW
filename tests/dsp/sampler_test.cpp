@@ -48,7 +48,7 @@ TEST_CASE ("sampler passes the common checks", "[sampler]")
     const auto sample = makeSineSample (200, 48000, 1.0, 0.25);
     const std::string_view unsteady[] { "transpose", "pitchAmount", "loopMode" };  // pitch moves, or the note runs out
     const Setting settings[] { { "loopMode", 1 }, { "loopEnd", 90 }, { "filterType", 2 }, { "cutoff", 800 }, { "filterAmount", 12 },
-                               { "lfo1Target", 2 }, { "lfo1Amount", 30 }, { "lfo2Target", 3 }, { "lfo2Amount", 30 }, { "filterSustain", 50 } };
+                               { "lfo1.target", 2 }, { "lfo1.amount", 30 }, { "lfo2.target", 3 }, { "lfo2.amount", 30 }, { "filterSustain", 50 } };
     checkNoClicks (samplerPlaying (sample), unsteady, settings);
 }
 

@@ -51,7 +51,7 @@ double responseDb (Processor&, double hz, double sampleRate);
     rates work. Instruments are played with notes and effects are fed noise. */
 void checkCommon (const Factory&);
 
-/** Steps each continuous parameter across its range under a steady tone, or for an
+/** Steps each continuous parameter across its range, up and down, under a steady tone, or for an
     instrument under a held note, and fails on a click.
     Settings are applied first, to switch on what is off by default.
     Not in checkCommon because some parameters, such as a delay's time, change pitch by design. */

@@ -1,7 +1,8 @@
 #include "OnsetDetector.h"
-#include "ComplexFft.h"
 #include "Tempo.h"
 #include "dsp/filter/Svf.h"
+#include "dsp/spectral/Fft.h"
+#include <bit>
 
 namespace daw::dsp
 {
@@ -78,14 +79,14 @@ std::vector<float> mixToMono (const SampleBuffer& buffer)
 /** Onset strength for each analysis frame. Frame n is centred on n / framesPerSecond. */
 std::vector<float> superFlux (const std::vector<float>& audio, double sampleRate)
 {
-    const auto length = std::bit_floor ((std::size_t) (sampleRate * 0.0465));       // 2048 at 44.1 and 48 kHz
-    const ComplexFft<float> fft (length);
+    const auto length = std::max<std::size_t> (32, std::bit_floor ((std::size_t) (sampleRate * 0.0465)));      // 2048 at 44.1 and 48 kHz
+    Fft fft ((int) length);
     const FilterBank bank (length, sampleRate);
     const auto numBands = bank.size();
     const auto numFrames = (std::size_t) std::ceil ((double) audio.size() / sampleRate * framesPerSecond);
 
     std::vector<float> window (length), magnitudes (length / 2 + 1), bands (numFrames * numBands), flux (numFrames);
-    std::vector<float> real (length), imaginary (length);
+    AlignedVector windowed (length), bins (length);
 
     // Scaled so that levels match the 2048-sample frames the thresholds were set with.
     for (std::size_t i = 0; i < length; ++i)
@@ -98,32 +99,21 @@ std::vector<float> superFlux (const std::vector<float>& audio, double sampleRate
 
     const auto startOf = [&] (std::size_t frame) { return (std::size_t) std::lround ((double) frame * sampleRate / framesPerSecond); };
 
-    // Two real frames share each transform, one in the real and one in the imaginary part.
-    for (std::size_t frame = 0; frame < numFrames; frame += 2)
+    for (std::size_t frame = 0; frame < numFrames; ++frame)
     {
-        const float* first = padded.data() + startOf (frame);
-        const float* second = padded.data() + startOf (frame + 1);
+        const float* source = padded.data() + startOf (frame);
 
         for (std::size_t i = 0; i < length; ++i)
-        {
-            real[i] = first[i] * window[i];
-            imaginary[i] = second[i] * window[i];
-        }
+            windowed[i] = source[i] * window[i];
 
-        fft.forward (real, imaginary);
+        fft.forward (windowed.data(), bins.data());
+        magnitudes[0] = std::abs (bins[0]);
+        magnitudes[length / 2] = std::abs (bins[1]);
 
-        for (std::size_t part = 0; part < 2 && frame + part < numFrames; ++part)
-        {
-            for (std::size_t i = 0; i <= length / 2; ++i)
-            {
-                const auto mirror = (length - i) % length;
-                const float sign = part == 0 ? 1.0f : -1.0f;
-                const float re = real[i] + sign * real[mirror], im = imaginary[i] - sign * imaginary[mirror];
-                magnitudes[i] = 0.5f * std::sqrt (re * re + im * im);
-            }
+        for (std::size_t i = 1; i < length / 2; ++i)
+            magnitudes[i] = std::sqrt (bins[2 * i] * bins[2 * i] + bins[2 * i + 1] * bins[2 * i + 1]);
 
-            bank.apply (magnitudes, bands.data() + (frame + part) * numBands);
-        }
+        bank.apply (magnitudes, bands.data() + frame * numBands);
     }
 
     for (std::size_t frame = 0; frame < numFrames; ++frame)

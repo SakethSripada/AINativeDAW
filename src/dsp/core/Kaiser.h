@@ -18,6 +18,12 @@ inline double besselI0 (double x)
     return sum;
 }
 
+/** The ideal low-pass at half the sample rate, x in samples. */
+inline double sinc (double x)
+{
+    return std::abs (x) < 1.0e-12 ? 1.0 : std::sin (pi * x) / (pi * x);
+}
+
 /** The window shape that gives a windowed sinc the requested stopband. */
 inline double kaiserBeta (double attenuationDb)
 {

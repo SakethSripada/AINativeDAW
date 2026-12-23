@@ -1,48 +1,67 @@
 #pragma once
 
+#include "dsp/Processor.h"
+#include <algorithm>
 #include <array>
-#include <cstdint>
 
 namespace daw::dsp
 {
+/** Which held key sounds when only one can. */
+enum class NotePriority { last, low, high };
+
 /** The keys currently down, in the order they were pressed. Monophonic instruments use it to
     tell overlapping notes from separate ones and to return to an earlier key. */
 class HeldNotes
 {
 public:
-    struct Note
-    {
-        std::int32_t id = 0;
-        float pitch = 60;
-    };
-
     void clear()                    { count = 0; }
     bool isEmpty() const            { return count == 0; }
-    const Note& latest() const      { return notes[count - 1]; }
 
-    void press (std::int32_t id, float pitch)
+    /** There must be one. */
+    const NoteEvent& latest() const { return notes[count - 1]; }
+
+    void press (const NoteEvent& note)
     {
-        release (id);
+        release (note.noteId);
 
         if (count == notes.size())
-            release (notes[0].id);
+            release (notes[0].noteId);
 
-        notes[count++] = { id, pitch };
+        notes[count++] = note;
     }
 
-    void release (std::int32_t id)
+    void release (std::int32_t noteId)
     {
-        std::size_t kept = 0;
+        const auto end = notes.begin() + (std::ptrdiff_t) count;
+        count = (std::size_t) (std::remove_if (notes.begin(), end, [=] (auto& n) { return n.noteId == noteId; }) - notes.begin());
+    }
 
-        for (std::size_t i = 0; i < count; ++i)
-            if (notes[i].id != id)
-                notes[kept++] = notes[i];
+    /** Null when the key isn't down. */
+    NoteEvent* find (std::int32_t noteId)
+    {
+        const auto end = notes.begin() + (std::ptrdiff_t) count;
+        const auto found = std::find_if (notes.begin(), end, [=] (auto& n) { return n.noteId == noteId; });
+        return found == end ? nullptr : &*found;
+    }
 
-        count = kept;
+    /** The key that should sound. There must be one. */
+    const NoteEvent& chosen (NotePriority priority) const
+    {
+        const auto end = notes.begin() + (std::ptrdiff_t) count;
+        const auto isLower = [] (const NoteEvent& a, const NoteEvent& b) { return a.pitch < b.pitch; };
+
+        switch (priority)
+        {
+            case NotePriority::low:     return *std::min_element (notes.begin(), end, isLower);
+            case NotePriority::high:    return *std::max_element (notes.begin(), end, isLower);
+            case NotePriority::last:    break;
+        }
+
+        return latest();
     }
 
 private:
-    std::array<Note, 32> notes;
+    std::array<NoteEvent, 128> notes;
     std::size_t count = 0;
 };
 }

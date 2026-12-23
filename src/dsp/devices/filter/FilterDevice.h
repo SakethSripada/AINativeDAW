@@ -3,7 +3,7 @@
 #include "CutoffModulator.h"
 #include "DriveStage.h"
 #include "FilterModels.h"
-#include "dsp/resample/HalfbandIir.h"
+#include "dsp/resample/HalfbandRoundTrip.h"
 #include <atomic>
 
 namespace daw::dsp
@@ -43,7 +43,7 @@ private:
     filter::FormantModel formant;
 
     filter::DriveStage drive;
-    HalfbandDesign halfband;
+    HalfbandRoundTrip halfband;
     HalfbandUpsampler upsampler;
     HalfbandDownsampler wetDownsampler, dryDownsampler;
     std::array<DelayLine, 2> bypassDelay;

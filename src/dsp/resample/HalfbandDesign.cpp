@@ -19,7 +19,7 @@ std::vector<float> designHalfbandFir (double passband, double attenuationDb)
     for (int k = 0; k < 2 * m; ++k)
     {
         const double t = 2.0 * k - (2.0 * m - 1.0);
-        taps[(std::size_t) k] = std::sin (pi * t / 2.0) / (pi * t / 2.0) * kaiserWindow (t / halfWidth, beta);
+        taps[(std::size_t) k] = sinc (t / 2.0) * kaiserWindow (t / halfWidth, beta);
         sum += taps[(std::size_t) k];
     }
 

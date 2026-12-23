@@ -54,7 +54,7 @@ void BassVoice::restart (std::int32_t noteId, double pitch, float newGain, const
 
 void BassVoice::startEnvelopes (const Controls& controls)
 {
-    amplitude.start();
+    amplitude.start (controls.amplitude);
     punchLevel = dropLevel = 1;
     clickLevel = controls.clickLevel;
     clickDecay = std::exp (-3.0 / (controls.clickSeconds * controls.sampleRate));       // down 26 dB in the time set
@@ -64,7 +64,7 @@ void BassVoice::startEnvelopes (const Controls& controls)
 
 void BassVoice::glideTo (double pitch, double seconds, double sampleRate, float curve)
 {
-    glide.glideTo (pitch, seconds, sampleRate, curve);
+    glide.glideTo (pitch, std::llround (seconds * sampleRate), curve);
     stepLeft = 0;
 }
 
@@ -100,7 +100,7 @@ BassVoice::Targets BassVoice::computeTargets (const Controls& controls) const
 
 void BassVoice::beginStep (const Controls& controls)
 {
-    stepLeft = glide.samplesLeft() > 0 ? std::min (longestStep, glide.samplesLeft()) : longestStep;
+    stepLeft = glide.samplesLeft() > 0 ? (int) std::min<std::int64_t> (longestStep, glide.samplesLeft()) : longestStep;
     glide.advance (stepLeft);
 
     const double seconds = stepLeft / controls.sampleRate;
@@ -196,7 +196,7 @@ void BassVoice::render (float* left, float* right, int numSamples, const Control
             now = target;
 
         // The filters ring on after the envelope ends, so let them finish.
-        if (! amplitude.isActive())
+        if (amplitude.hasEnded (controls.amplitude))
             fade.start ((int) (0.1 * controls.sampleRate));
 
         if (fade.isFinished())

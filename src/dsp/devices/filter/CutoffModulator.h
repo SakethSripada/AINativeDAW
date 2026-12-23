@@ -1,6 +1,7 @@
 #pragma once
 
 #include "FilterParameters.h"
+#include "dsp/control/Lfo.h"
 #include "dsp/control/TickSmoother.h"
 #include "dsp/core/Double2.h"
 
@@ -31,11 +32,9 @@ private:
     TickSmoother octave, envelopeAmount, lfoAmount;
     double envelope = 0, attack = 1, release = 1;
     double cycles = 0, cyclesPerSample = 0, lfoValue = 0, lfoSmoothing = 1;
-    LfoShape shape = LfoShape::sine;
+    LfoSettings lfo;                                    // only its shape is used
     float note = 60;
     double lastHz = 1000;
     bool isStale = true;                                // lastHz must be worked out again
-
-    double lfoAt (double cycle) const;
 };
 }

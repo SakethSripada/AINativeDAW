@@ -55,7 +55,7 @@ void SlicerDevice::updateControls()
     v[V::cutoff] = 69.0f + 12.0f * std::log2 (values[cutoff] / 440.0f);
     v[V::resonance] = values[resonance] * 0.01f;
     controls.filter = (VoiceFilter::Type) (int) std::lround (values[filterType]);
-    controls.amplitude = Envelope::Coefficients::from ({ .release = values[fadeOut] * 0.001f }, sampleRate);
+    controls.amplitude = EnvelopeSettings::from ({ .release = values[fadeOut] * 0.001 }, 1.0, sampleRate);
     controlsChanged = false;
 }
 
@@ -120,7 +120,7 @@ void SlicerDevice::handle (const NoteEvent& event)
 
         case NoteEvent::Type::off:
             if ((PlayMode) (int) std::lround (values[playMode]) == PlayMode::gate)
-                voices.forEachSounding ([&] (Voice& v) { if (v.noteId() == event.noteId) v.release (false, sampleRate); });
+                voices.forEachSounding ([&] (Voice& v) { if (v.noteId() == event.noteId) v.release (false, controls); });
             break;
 
         // A key names a slice, so a slide bends the slice by the distance between the two keys.

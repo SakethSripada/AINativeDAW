@@ -118,48 +118,28 @@ TEST_CASE ("reading fast removes what would fold back", "[dsp][sample]")
     }
 }
 
-TEST_CASE ("envelope stages take the time they say", "[dsp]")
+TEST_CASE ("a voice filter fades in when it is switched on", "[dsp]")
 {
-    const auto c = Envelope::Coefficients::from ({ .attack = 0.01f, .hold = 0.02f, .decay = 0.1f, .release = 0.05f, .sustain = 0.5f }, 48000);
-    Envelope envelope;
-    envelope.start();
-    int n = 0;
+    VoiceFilter filter;
+    filter.start (VoiceFilter::Type::off);
+    float last = 0.5f, worstStep = 0;
 
-    const auto runUntil = [&] (Envelope::Stage stage)
+    // Settling on a constant, a high-pass must take the level to zero without a leap.
+    for (int i = 0; i < 9600; ++i)
     {
-        const int start = n;
-        for (; envelope.currentStage() != stage; ++n)
-            envelope.next (c);
-        return n - start;
-    };
+        if (i % 16 == 0)
+            filter.update (i < 160 ? VoiceFilter::Type::off : VoiceFilter::Type::highPass12, 20, 0, 16, 48000);
 
-    CHECK (runUntil (Envelope::Stage::hold) == Approx (480).margin (1));
-    CHECK (envelope.value() == 1.0);
-    CHECK (runUntil (Envelope::Stage::decay) == Approx (960).margin (1));
+        float left = 0.5f, right = 0.5f;
 
-    const int decaySamples = runUntil (Envelope::Stage::sustain);
-    CHECK (decaySamples > 4000);
-    CHECK (decaySamples <= 4801);
-    CHECK (envelope.value() == 0.5);
+        if (filter.isRunning())
+            filter.process (left, right);
 
-    envelope.release();
-    const int releaseSamples = runUntil (Envelope::Stage::idle);
-    CHECK (releaseSamples > 2000);
-    CHECK (releaseSamples <= 2401);
-}
-
-TEST_CASE ("a glide lands on its target on the exact sample", "[dsp]")
-{
-    for (float curve : { -1.0f, 0.0f, 1.0f })
-    {
-        Glide glide;
-        glide.jumpTo (40);
-        glide.glideTo (52, 0.1, 48000, curve);
-        glide.advance (4799);
-        CHECK (glide.value() < 52.0);
-        glide.advance (1);
-        CHECK (glide.value() == 52.0);
+        worstStep = std::max (worstStep, std::abs (left - std::exchange (last, left)));
     }
+
+    CHECK (worstStep < 0.01f);
+    CHECK (std::abs (last) < 0.01f);
 }
 
 TEST_CASE ("a voice filter that is off adds up to the input", "[dsp]")

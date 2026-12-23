@@ -28,8 +28,7 @@ const TruePeakDetector::Table& TruePeakDetector::table()
             {
                 // Newest is last. A phase of zero reads the sample `latency` before it.
                 const double distance = (double) i - (length - 1.0 - latency) - (double) phase / phases;
-                const double sinc = std::abs (distance) < 1.0e-12 ? 1.0 : std::sin (pi * distance) / (pi * distance);
-                taps[i] = sinc * kaiserWindow (distance / (length / 2.0), 10.0);
+                taps[i] = sinc (distance) * kaiserWindow (distance / (length / 2.0), 10.0);
                 sum += taps[i];
             }
 

@@ -42,6 +42,7 @@ public:
                 stage = {};
         }
 
+        const auto oldMix = mix;
         const double mixStep = std::min (1.0, numSamples / (0.003 * sampleRate));
         bool settled = true;
 
@@ -67,12 +68,12 @@ public:
 
         for (std::size_t i = 0; i < stages.size(); ++i)
         {
-            auto next = Svf::Coefficients::design (hz, stageQ[i], sampleRate);
-            next = next.mix (mix[i * 3], mix[i * 3 + 1] * next.k, mix[i * 3 + 2]);
+            const auto design = Svf::Coefficients::design (hz, stageQ[i], sampleRate);
+            const auto next = design.mix (mix[i * 3], mix[i * 3 + 1] * design.k, mix[i * 3 + 2]);
             auto& s = stages[i];
 
             if (! hasCoefficients)
-                s.now = next;
+                s.now = design.mix (oldMix[i * 3], oldMix[i * 3 + 1] * design.k, oldMix[i * 3 + 2]);
 
             const double scale = 1.0 / numSamples;
             s.step = { (next.c1 - s.now.c1) * scale, (next.c2 - s.now.c2) * scale, (next.c3 - s.now.c3) * scale,

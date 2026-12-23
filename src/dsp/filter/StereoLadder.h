@@ -8,8 +8,11 @@ namespace daw::dsp
 {
 /** Four one-pole low-passes in a feedback loop, solved without a delay in the loop, with
     saturation where the feedback meets the input. From a feedback of 4 it oscillates by
-    itself, in tune, because each stage is exact at its corner. */
-class Ladder
+    itself, in tune, because each stage is exact at its corner.
+
+    This is the accurate one: double precision, solved until the error is inaudible, for one
+    stereo signal. LadderBank.h is for running many voices at once. */
+class StereoLadder
 {
 public:
     /** The level the saturation levels off at: 6 dB above full scale. */

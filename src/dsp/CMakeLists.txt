@@ -12,3 +12,19 @@ if(NOT MSVC)
     # which stops them vectorising loops with a condition or square root. Results don't change.
     target_compile_options(daw_dsp PRIVATE -fno-math-errno -fno-trapping-math)
 endif()
+
+# Files named *Avx2.cpp hold faster versions that are chosen at run time.
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64" OR CMAKE_OSX_ARCHITECTURES MATCHES "x86_64")
+    file(GLOB_RECURSE DSP_AVX2_SOURCES CONFIGURE_DEPENDS *Avx2.cpp)
+
+    if(MSVC)
+        set(DSP_AVX2_OPTIONS /arch:AVX2)
+    elseif(APPLE)
+        # Only the Intel half of a universal build understands these.
+        set(DSP_AVX2_OPTIONS "SHELL:-Xarch_x86_64 -mavx2" "SHELL:-Xarch_x86_64 -mfma")
+    else()
+        set(DSP_AVX2_OPTIONS -mavx2 -mfma)
+    endif()
+
+    set_source_files_properties(${DSP_AVX2_SOURCES} PROPERTIES COMPILE_OPTIONS "${DSP_AVX2_OPTIONS}")
+endif()

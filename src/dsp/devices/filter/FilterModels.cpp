@@ -200,7 +200,7 @@ void LadderModel::forEachValue (const Values& v, Action&& apply)
     for (std::size_t i = 0; i < 5; ++i)
         apply (weights[i], chosen[i]);
 
-    const double k = v[Parameter::resonance] * 0.01 * Ladder::maxFeedback;
+    const double k = v[Parameter::resonance] * 0.01 * StereoLadder::maxFeedback;
     apply (feedback, k);
     apply (inputGain, 1.0 + k * v[Parameter::bass] * 0.01);
     apply (outputGain, 1.0 / std::sqrt (driveOf (v)));

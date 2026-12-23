@@ -6,11 +6,6 @@
 
 namespace daw::dsp
 {
-inline double sinc (double x)
-{
-    return std::abs (x) < 1.0e-12 ? 1.0 : std::sin (pi * x) / (pi * x);
-}
-
 struct SincRows
 {
     int taps, phases;

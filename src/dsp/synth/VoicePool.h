@@ -25,16 +25,23 @@ public:
         length = samples;
     }
 
-    float next()
+    void advance (int samples)      { remaining = remaining > samples ? remaining - samples : 0; }
+
+    /** The gain a number of samples from now. Rounded at both ends, because even a corner is
+        audible on a low sine. */
+    float gainAfter (int samples) const
     {
         if (length == 0)
             return 1.0f;
 
-        if (remaining > 0)
-            --remaining;
-
-        const float x = (float) remaining / (float) length;
+        const float x = remaining > samples ? (float) (remaining - samples) / (float) length : 0.0f;
         return x * x * (3.0f - 2.0f * x);
+    }
+
+    float next()
+    {
+        advance (1);
+        return gainAfter (0);
     }
 
 private:
@@ -50,6 +57,8 @@ template <typename Voice, int maxPolyphony>
 class VoicePool
 {
 public:
+    static constexpr std::size_t capacity = (std::size_t) maxPolyphony * 2;
+
     /** Returns a silent voice for the caller to start. */
     Voice& claim (int polyphony, int fadeSamples)
     {
@@ -79,6 +88,14 @@ public:
                 best = &slot;
 
         return best != nullptr ? &best->voice : nullptr;
+    }
+
+    /** Every voice there is, sounding or not. For setting them up. */
+    template <typename Function>
+    void forEach (Function&& function)
+    {
+        for (auto& slot : slots)
+            function (slot.voice);
     }
 
     template <typename Function>
@@ -157,7 +174,7 @@ private:
         return best;
     }
 
-    std::array<Slot, (std::size_t) maxPolyphony * 2> slots;
+    std::array<Slot, capacity> slots;
     std::uint64_t counter = 0;
 };
 }

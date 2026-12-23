@@ -1,6 +1,6 @@
 #pragma once
 
-#include "dsp/Processor.h"
+#include "dsp/devices/CommonParameters.h"
 #include <array>
 
 namespace daw::dsp::sampler
@@ -29,7 +29,6 @@ enum class LoopMode { off, forward, pingPong, untilRelease };
 enum class GlideMode { off, legato, always };
 enum class LfoTarget { pitch, cutoff, volume, pan };
 
-inline constexpr std::string_view offOn[] { "Off", "On" };
 inline constexpr std::string_view playModes[] { "One-shot", "Gate", "Toggle" };
 inline constexpr std::string_view voiceModes[] { "Poly", "Mono", "Legato" };
 inline constexpr std::string_view loopModes[] { "Off", "Forward", "Ping-pong", "Until release" };
@@ -52,8 +51,8 @@ inline constexpr auto parameterTable = []
     t[tune]          = { "tune", "Tune", -100, 100, 0, cents, linear, {}, "Fine tuning." };
     t[start]         = { "start", "Start", 0, 100, 0, percent, linear, {}, "Where new notes start in the sample." };
     t[end]           = { "end", "End", 0, 100, 100, percent, linear, {}, "Where the sample stops." };
-    t[reverse]       = { "reverse", "Reverse", 0, 1, 0, none, linear, offOn, "Plays new notes backwards." };
-    t[normalise]     = { "normalise", "Normalise", 0, 1, 0, none, linear, offOn, "Raises quiet samples to full level." };
+    t[reverse]       = { "reverse", "Reverse", 0, 1, 0, none, linear, common::offOn, "Plays new notes backwards." };
+    t[normalise]     = { "normalise", "Normalise", 0, 1, 0, none, linear, common::offOn, "Raises quiet samples to full level." };
     t[loopMode]      = { "loopMode", "Loop", 0, 3, 0, none, linear, loopModes, "Repeats part of the sample until the note ends." };
     t[loopStart]     = { "loopStart", "Loop start", 0, 100, 0, percent, linear, {}, "Where the loop starts in the sample." };
     t[loopEnd]       = { "loopEnd", "Loop end", 0, 100, 100, percent, linear, {}, "Where the loop jumps back." };
@@ -79,14 +78,14 @@ inline constexpr auto parameterTable = []
     t[filterDecay]   = { "filterDecay", "Filter decay", 1, 30000, 300, milliseconds, logarithmic, {}, "How long the filter envelope takes to fall." };
     t[filterSustain] = { "filterSustain", "Filter sustain", 0, 100, 0, percent, linear, {}, "Where the filter envelope stays while the note is held." };
     t[filterRelease] = { "filterRelease", "Filter release", 1, 10000, 100, milliseconds, logarithmic, {}, "How long the filter envelope takes to end." };
-    t[lfo1Rate]      = { "lfo1Rate", "LFO 1 rate", 0.01f, 100, 5, hertz, logarithmic, {}, "The speed of LFO 1." };
-    t[lfo1Shape]     = { "lfo1Shape", "LFO 1 shape", 0, 4, 0, none, linear, lfoShapes, "The movement of LFO 1." };
-    t[lfo1Target]    = { "lfo1Target", "LFO 1 target", 0, 3, 0, none, linear, lfoTargets, "What LFO 1 moves." };
-    t[lfo1Amount]    = { "lfo1Amount", "LFO 1 amount", 0, 100, 0, percent, linear, {}, "How far LFO 1 moves it, up to an octave of pitch or four of cutoff." };
-    t[lfo2Rate]      = { "lfo2Rate", "LFO 2 rate", 0.01f, 100, 5, hertz, logarithmic, {}, "The speed of LFO 2." };
-    t[lfo2Shape]     = { "lfo2Shape", "LFO 2 shape", 0, 4, 0, none, linear, lfoShapes, "The movement of LFO 2." };
-    t[lfo2Target]    = { "lfo2Target", "LFO 2 target", 0, 3, 1, none, linear, lfoTargets, "What LFO 2 moves." };
-    t[lfo2Amount]    = { "lfo2Amount", "LFO 2 amount", 0, 100, 0, percent, linear, {}, "How far LFO 2 moves it, up to an octave of pitch or four of cutoff." };
+    t[lfo1Rate]      = { "lfo1.rate", "LFO 1 rate", 0.01f, 100, 5, hertz, logarithmic, {}, "The speed of LFO 1." };
+    t[lfo1Shape]     = { "lfo1.shape", "LFO 1 shape", 0, 4, 0, none, linear, lfoShapes, "The movement of LFO 1." };
+    t[lfo1Target]    = { "lfo1.target", "LFO 1 target", 0, 3, 0, none, linear, lfoTargets, "What LFO 1 moves." };
+    t[lfo1Amount]    = { "lfo1.amount", "LFO 1 amount", 0, 100, 0, percent, linear, {}, "How far LFO 1 moves it, up to an octave of pitch or four of cutoff." };
+    t[lfo2Rate]      = { "lfo2.rate", "LFO 2 rate", 0.01f, 100, 5, hertz, logarithmic, {}, "The speed of LFO 2." };
+    t[lfo2Shape]     = { "lfo2.shape", "LFO 2 shape", 0, 4, 0, none, linear, lfoShapes, "The movement of LFO 2." };
+    t[lfo2Target]    = { "lfo2.target", "LFO 2 target", 0, 3, 1, none, linear, lfoTargets, "What LFO 2 moves." };
+    t[lfo2Amount]    = { "lfo2.amount", "LFO 2 amount", 0, 100, 0, percent, linear, {}, "How far LFO 2 moves it, up to an octave of pitch or four of cutoff." };
     t[chokeGroup]    = { "chokeGroup", "Choke group", 0, 32, 0, none, linear, {}, "Notes in the same group cut each other off. Zero is no group." };
     t[chokeFade]     = { "chokeFade", "Choke fade", 0.5f, 50, 3, milliseconds, logarithmic, {}, "How quickly a cut note fades." };
     t[pan]           = { "pan", "Pan", -100, 100, 0, percent, linear, {}, "Left or right." };

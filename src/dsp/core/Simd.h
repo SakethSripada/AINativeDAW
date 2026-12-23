@@ -221,7 +221,7 @@ struct Float8
     friend Float8 min (Float8 a, Float8 b)                      { return _mm256_min_ps (a.v, b.v); }
     friend Float8 max (Float8 a, Float8 b)                      { return _mm256_max_ps (a.v, b.v); }
     friend Float8 abs (Float8 a)                                { return _mm256_andnot_ps (_mm256_set1_ps (-0.0f), a.v); }
-    friend Float8 copySign (Float8 magnitude, Float8 sign)      { return _mm256_blendv_ps (abs (magnitude).v, sign.v, _mm256_set1_ps (-0.0f)); }
+    friend Float8 copySign (Float8 magnitude, Float8 sign)      { return _mm256_or_ps (abs (magnitude).v, _mm256_and_ps (sign.v, _mm256_set1_ps (-0.0f))); }
     friend Float8 whereLess (Float8 a, Float8 b, Float8 x, Float8 y)
     {
         return _mm256_blendv_ps (y.v, x.v, _mm256_cmp_ps (a.v, b.v, _CMP_LT_OQ));

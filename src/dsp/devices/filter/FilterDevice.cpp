@@ -30,7 +30,7 @@ void FilterDevice::prepare (const Setup& setup)
     const double rate = setup.sampleRate;
     model = values.choice<Model> (Parameter::model);
     drive.prepare (2.0 * rate, 2 * tickLength);
-    halfband = HalfbandDesign (rate, 0.5 * drive.latencySamples());
+    halfband = HalfbandRoundTrip (rate, 0.5 * drive.latencySamples());
     latency = model == Model::stateVariable ? 0 : halfband.latency;
     modulator.prepare (rate);
     stateVariable.prepare (rate, tickLength);

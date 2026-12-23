@@ -42,9 +42,8 @@ public:
         double sampleRate = 48000;
         double speed = 1;                               // playback speed on top of pitch
         VoiceFilter::Type filter = VoiceFilter::Type::off;
-        std::array<float, 2> lfoRate { 1, 1 };
-        std::array<Lfo::Shape, 2> lfoShape {};
-        Envelope::Coefficients amplitude, filterShape, pitchShape;
+        std::array<LfoSettings, 2> lfos;
+        EnvelopeSettings amplitude, filterShape, pitchShape;
     };
 
     struct Note
@@ -66,7 +65,7 @@ public:
     void glideTo (double pitch, double seconds, double sampleRate, float curve);
 
     /** Lets the note go. Either the release stage starts, or a loop ends and the rest plays out. */
-    void release (bool leaveLoop, double sampleRate);
+    void release (bool leaveLoop, const Controls&);
     void fadeOut (int samples)          { fade.start (samples); }
     void kill();
 
@@ -78,7 +77,7 @@ public:
 
     bool isActive() const               { return active; }
     bool isFading() const               { return fade.isActive(); }
-    bool isReleased() const             { return amplitude.currentStage() == Envelope::Stage::release; }
+    bool isReleased() const             { return amplitude.stage() == Envelope::Stage::release; }
     float level() const;
 
     std::int32_t noteId() const         { return note.id; }

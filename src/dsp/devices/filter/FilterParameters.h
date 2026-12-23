@@ -8,7 +8,6 @@ namespace daw::dsp::filter
 /** The parameters are stored as positions in these lists, so only ever add to the end. */
 enum class Model { stateVariable, ladder, comb, formant };
 enum class Type { lowPass, bandPass, highPass, notch, peak, morph };
-enum class LfoShape { sine, triangle, rampUp, rampDown, square, random };
 
 enum class Parameter
 {

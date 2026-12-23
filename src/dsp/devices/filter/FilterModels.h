@@ -3,7 +3,7 @@
 #include "FilterParameters.h"
 #include "dsp/control/TickSmoother.h"
 #include "dsp/delay/DelayLine.h"
-#include "dsp/filter/Ladder.h"
+#include "dsp/filter/StereoLadder.h"
 #include "dsp/filter/StereoSection.h"
 
 /** The four kinds of filter. All but the first expect a DriveStage in front. Each works in ticks: beginTick() reads the parameters, then
@@ -47,7 +47,7 @@ public:
     Double2 process (Double2 x, double hz);
 
 private:
-    Ladder ladder;
+    StereoLadder ladder;
     std::array<TickSmoother, 5> weights;
     TickSmoother feedback, inputGain, outputGain;
     double inverseRate = 1, lastHz = 0, g = 0;

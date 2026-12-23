@@ -71,7 +71,7 @@ TEST_CASE ("the halfband filters pass the audio band and reject images", "[dsp][
 {
     for (double rate : { 44100.0, 48000.0, 96000.0 })
     {
-        const HalfbandDesign design (rate);
+        const HalfbandRoundTrip design (rate);
         INFO ("rate " << rate);
 
         // Upsampling alone: a tone at 19 kHz must leave next to nothing at its image.
@@ -88,6 +88,18 @@ TEST_CASE ("the halfband filters pass the audio band and reject images", "[dsp][
         const std::vector<float> settled (doubled.begin() + 8000, doubled.end());
         CHECK (levelAt (settled, 19000, 2 * rate) == Approx (0).margin (0.001));
         CHECK (levelAt (settled, rate - 19000, 2 * rate) < -94);
+    }
+}
+
+TEST_CASE ("the halfband round trip has a usable design at any rate", "[dsp][filter]")
+{
+    for (double rate : { 8000.0, 22050.0, 32000.0, 40000.0, 44100.0, 384000.0 })
+    {
+        const HalfbandRoundTrip design (rate);
+        INFO ("rate " << rate);
+        CHECK (design.latency >= 3);
+        CHECK (design.latency <= 6);
+        CHECK (std::abs (design.alignment) < 1.0);
     }
 }
 
@@ -172,7 +184,7 @@ TEST_CASE ("the state variable filter's types and slopes have the right shape", 
 TEST_CASE ("the ladder's responses match an analog ladder", "[dsp][filter]")
 {
     // H = the weights applied to powers of G = 1 / (1 + s), over 1 + k G^4.
-    const double k = 0.5 * Ladder::maxFeedback;
+    const double k = 0.5 * StereoLadder::maxFeedback;
     const auto analog = [&] (float type, float slope, double x)
     {
         const std::complex<double> g = 1.0 / std::complex<double> (1, x), h = 1.0 - g;
@@ -223,7 +235,7 @@ TEST_CASE ("the ladder solves its feedback loop", "[dsp][filter]")
     for (double amplitude : { 0.25, 8.0, 60.0 })
         for (double hz : { 500.0, 5000.0, 20000.0 })
         {
-            Ladder filter;
+            StereoLadder filter;
             double worst = 0;
 
             for (int i = 0; i < 48000; ++i)
@@ -232,7 +244,7 @@ TEST_CASE ("the ladder solves its feedback loop", "[dsp][filter]")
                 const auto taps = filter.process (x, std::tan (pi * hz / 96000.0), k);
 
                 // The saturated input must equal saturate (x - k * output).
-                const Double2 expected = Ladder::saturate (Double2 (x) - taps[4] * k);
+                const Double2 expected = StereoLadder::saturate (Double2 (x) - taps[4] * k);
                 worst = std::max (worst, std::abs ((expected - taps[0]).first()));
             }
 

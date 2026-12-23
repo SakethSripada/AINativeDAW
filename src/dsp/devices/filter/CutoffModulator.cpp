@@ -14,13 +14,11 @@ double octaveOf (const Values& v, float note)
     return std::log2 (v[Parameter::cutoff]) + v[Parameter::keyTrack] * 0.01 * (note - 60.0) / 12.0;
 }
 
-/** A fixed random value from -1 to 1 for each cycle, so every render of a song is the same. */
-double randomFor (std::int64_t cycle)
+LfoShape shapeOf (const Values& v)
 {
-    auto x = (std::uint64_t) cycle * 0x9e3779b97f4a7c15ull;
-    x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ull;
-    x = (x ^ (x >> 27)) * 0x94d049bb133111ebull;
-    return (double) (x >> 11) * 0x1.0p-52 - 1.0;
+    static constexpr LfoShape shapes[] { LfoShape::sine, LfoShape::triangle, LfoShape::sawUp, LfoShape::sawDown,
+                                         LfoShape::square, LfoShape::sampleAndHold };
+    return shapes[v.choice<std::size_t> (Parameter::lfoShape)];
 }
 }
 
@@ -42,8 +40,8 @@ void CutoffModulator::reset (const Values& v)
     envelopeAmount.snap (v[Parameter::envelopeAmount] / 12.0);
     lfoAmount.snap (v[Parameter::lfoAmount] / 12.0);
     envelope = cycles = 0;
-    shape = v.choice<LfoShape> (Parameter::lfoShape);
-    lfoValue = lfoAt (0);
+    lfo.shape = shapeOf (v);
+    lfoValue = Lfo::shapeAt (lfo, 0, 0);
     isStale = true;
 }
 
@@ -69,33 +67,9 @@ bool CutoffModulator::beginTick (const Values& v)
     lfoAmount.beginTick (v[Parameter::lfoAmount] / 12.0);
     attack = onePoleCoefficient (v[Parameter::envelopeAttack] * 0.001, sampleRate);
     release = onePoleCoefficient (v[Parameter::envelopeRelease] * 0.001, sampleRate);
-    shape = v.choice<LfoShape> (Parameter::lfoShape);
+    lfo.shape = shapeOf (v);
     isStale = true;
     return octave.isMoving() || envelopeAmount.isMoving() || lfoAmount.isMoving();
-}
-
-double CutoffModulator::lfoAt (double cycle) const
-{
-    const double whole = std::floor (cycle), phase = cycle - whole;
-
-    switch (shape)
-    {
-        case LfoShape::sine:
-        {
-            // Two parabolas, corrected to within 0.1% of a sine.
-            const double x = phase < 0.5 ? phase : phase - 1.0;
-            const double y = 8.0 * x * (1.0 - 2.0 * std::abs (x));
-            return y * (0.775 + 0.225 * std::abs (y));
-        }
-
-        case LfoShape::triangle:    return 1.0 - 4.0 * std::abs (phase - 0.5);
-        case LfoShape::rampUp:      return 2.0 * phase - 1.0;
-        case LfoShape::rampDown:    return 1.0 - 2.0 * phase;
-        case LfoShape::square:      return phase < 0.5 ? 1.0 : -1.0;
-        case LfoShape::random:      return randomFor ((std::int64_t) whole);
-    }
-
-    return 0;
 }
 
 void CutoffModulator::render (const Double2* listenTo, double* hz, int numSamples)
@@ -119,7 +93,7 @@ void CutoffModulator::render (const Double2* listenTo, double* hz, int numSample
 
         if (usesLfo)
         {
-            lfoValue += (lfoAt (cycles + i * cyclesPerSample) - lfoValue) * lfoSmoothing;
+            lfoValue += (Lfo::shapeAt (lfo, cycles + i * cyclesPerSample, 0) - lfoValue) * lfoSmoothing;
             octaves += lfoAmount.next() * lfoValue;
         }
 

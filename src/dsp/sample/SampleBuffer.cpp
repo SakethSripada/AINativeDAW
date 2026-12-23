@@ -1,40 +1,29 @@
 #include "SampleBuffer.h"
-#include "dsp/core/Kaiser.h"
-#include "dsp/delay/SincTable.h"
-#include <array>
+#include "dsp/core/Math.h"
+#include "dsp/resample/HalfbandDesign.h"
 
 namespace daw::dsp
 {
 namespace
 {
-constexpr int halfbandReach = 71;                       // an odd reach, since even taps are zero
-
-/** One side of a linear-phase halfband low-pass: 143 taps, 110 dB, passing 0.225 of the rate.
-    Entry i is the tap at distance 2i + 1. */
-std::array<float, (halfbandReach + 1) / 2> designHalfband()
+/** One side of a linear-phase halfband low-pass that passes 0.225 of the rate and stops the
+    mirrored band by 109 dB. Entry i is the tap at distance 2i + 1. */
+std::vector<float> designSide()
 {
-    std::array<double, (halfbandReach + 1) / 2> taps {};
-    double sum = 0;
+    const auto taps = designHalfbandFir (0.225, 109);
+    std::vector<float> side (taps.begin() + (std::ptrdiff_t) (taps.size() / 2), taps.end());
 
-    for (std::size_t i = 0; i < taps.size(); ++i)
-    {
-        const double distance = 2.0 * (double) i + 1.0;
-        taps[i] = 0.5 * sinc (distance * 0.5) * kaiserWindow (distance / (halfbandReach + 1), 11.2);
-        sum += taps[i];
-    }
+    for (float& tap : side)
+        tap *= 0.5f;                                    // the two sides sum to a half, as does the centre
 
-    std::array<float, (halfbandReach + 1) / 2> result {};
-
-    for (std::size_t i = 0; i < taps.size(); ++i)
-        result[i] = (float) (taps[i] * 0.25 / sum);     // both sides sum to a half, as does the centre
-
-    return result;
+    return side;
 }
 
 /** Frame n of the result lines up with frame 2n of the input. */
 std::vector<float> halve (const std::vector<float>& padded)
 {
-    static const auto taps = designHalfband();
+    static const auto taps = designSide();
+    const auto reach = 2 * (std::int64_t) taps.size() - 1;
     constexpr int padding = SampleBuffer::padding;
     const auto inputFrames = (std::int64_t) padded.size() - 2 * padding;
     const auto outputFrames = (inputFrames + 1) / 2;
@@ -48,7 +37,7 @@ std::vector<float> halve (const std::vector<float>& padded)
         const auto centre = 2 * n;
         float sum = 0.5f * at (centre);
 
-        if (centre - halfbandReach >= -padding && centre + halfbandReach < inputFrames + padding)
+        if (centre - reach >= -padding && centre + reach < inputFrames + padding)
         {
             for (std::size_t i = 0; i < taps.size(); ++i)
             {

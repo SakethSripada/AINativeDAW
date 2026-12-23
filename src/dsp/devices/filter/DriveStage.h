@@ -3,7 +3,7 @@
 #include "FilterParameters.h"
 #include "dsp/control/TickSmoother.h"
 #include "dsp/nonlinear/SoftSaturator.h"
-#include "dsp/resample/HalfbandIir.h"
+#include "dsp/resample/HalfbandRoundTrip.h"
 
 namespace daw::dsp::filter
 {
@@ -17,7 +17,7 @@ public:
 
     void prepare (double doubledRate, int samplesPerTick)
     {
-        halfband = HalfbandDesign (doubledRate);
+        halfband = HalfbandRoundTrip (doubledRate);
         amount.prepare (doubledRate, samplesPerTick, 0.004);
         gain.prepare (doubledRate, samplesPerTick, 0.004);
     }
@@ -81,7 +81,7 @@ public:
 private:
     static constexpr double headroom = 2.0;
 
-    HalfbandDesign halfband;
+    HalfbandRoundTrip halfband;
     HalfbandUpsampler upsampler;
     HalfbandDownsampler downsampler;
     SoftSaturator saturator;

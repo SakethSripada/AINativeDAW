@@ -38,7 +38,7 @@ public:
         double punchSeconds = 0.02, dropSeconds = 0.2;
         double clickLevel = 0, clickHz = 3000, clickSeconds = 0.004;
         bass808::Drive::Curve curve = bass808::Drive::Curve::soft;
-        Envelope::Coefficients amplitude;
+        EnvelopeSettings amplitude;
     };
 
     /** Phase is in turns. */
@@ -48,7 +48,7 @@ public:
     void restart (std::int32_t noteId, double pitch, float velocityGain, const Controls&);
 
     void glideTo (double pitch, double seconds, double sampleRate, float curve);
-    void release()                      { amplitude.release(); }
+    void release (const Controls& c)    { amplitude.release (c.amplitude); }
     void fadeOut (int samples)          { fade.start (samples); }
     void kill()                         { active = false; fade.reset(); amplitude.reset(); }
 
@@ -57,8 +57,8 @@ public:
 
     bool isActive() const               { return active; }
     bool isFading() const               { return fade.isActive(); }
-    bool isReleased() const             { return amplitude.currentStage() == Envelope::Stage::release; }
-    float level() const                 { return (float) amplitude.value(); }
+    bool isReleased() const             { return amplitude.stage() == Envelope::Stage::release; }
+    float level() const                 { return (float) amplitude.level(); }
     std::int32_t noteId() const         { return id; }
     void setNoteId (std::int32_t newId) { id = newId; }
 

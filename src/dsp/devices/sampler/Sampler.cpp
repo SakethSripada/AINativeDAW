@@ -52,7 +52,9 @@ std::span<const MeterInfo> SamplerDevice::meters() const
 void SamplerDevice::updateControls()
 {
     using V = SampleVoice;
-    const auto seconds = [&] (Parameter p) { return values[p] * 0.001f; };
+    static constexpr LfoShape shapes[] { LfoShape::sine, LfoShape::triangle, LfoShape::sawDown, LfoShape::square, LfoShape::sampleAndHold };
+    static_assert (std::size (shapes) == std::size (lfoShapes));
+    const auto seconds = [&] (Parameter p) { return values[p] * 0.001; };
     auto& v = controls.values;
 
     controls.sampleRate = sampleRate;
@@ -71,8 +73,10 @@ void SamplerDevice::updateControls()
         const auto first = i == 0 ? lfo1Rate : lfo2Rate;
         const float amount = values[first + 3] * 0.01f;
         const auto lfoTarget = choice<LfoTarget> ((Parameter) (first + 2));
-        controls.lfoRate[i] = values[first];
-        controls.lfoShape[i] = choice<Lfo::Shape> ((Parameter) (first + 1));
+        auto& lfo = controls.lfos[i];
+        lfo.shape = shapes[choice<std::size_t> ((Parameter) (first + 1))];
+        lfo.cyclesPerSample = values[first] / sampleRate;
+        lfo.smoothing = 0.0015 * sampleRate;                // or the corners of saws and squares would click
 
         // Squared, so that small vibratos have room on the control.
         v[V::lfoPitch + i] = lfoTarget == LfoTarget::pitch ? amount * amount * 12.0f : 0.0f;
@@ -81,11 +85,11 @@ void SamplerDevice::updateControls()
         v[V::lfoPan + i] = lfoTarget == LfoTarget::pan ? amount : 0.0f;
     }
 
-    controls.amplitude = Envelope::Coefficients::from ({ .attack = seconds (attack), .hold = seconds (hold), .decay = seconds (decay),
-                                                         .release = seconds (release), .sustain = values[sustain] * 0.01f }, sampleRate);
-    controls.filterShape = Envelope::Coefficients::from ({ .attack = seconds (filterAttack), .decay = seconds (filterDecay),
-                                                           .release = seconds (filterRelease), .sustain = values[filterSustain] * 0.01f }, sampleRate);
-    controls.pitchShape = Envelope::Coefficients::from ({ .attack = seconds (pitchAttack), .decay = seconds (pitchDecay), .sustain = 0 }, sampleRate);
+    controls.amplitude = EnvelopeSettings::from ({ .attack = seconds (attack), .hold = seconds (hold), .decay = seconds (decay),
+                                                   .release = seconds (release) }, values[sustain] * 0.01, sampleRate);
+    controls.filterShape = EnvelopeSettings::from ({ .attack = seconds (filterAttack), .decay = seconds (filterDecay),
+                                                     .release = seconds (filterRelease) }, values[filterSustain] * 0.01, sampleRate);
+    controls.pitchShape = EnvelopeSettings::from ({ .attack = seconds (pitchAttack), .decay = seconds (pitchDecay) }, 0.0, sampleRate);
     controlsChanged = false;
 }
 
@@ -166,7 +170,7 @@ void SamplerDevice::noteOn (const NoteEvent& event)
     const auto gliding = choice<GlideMode> (glideMode);
     const bool overlaps = ! held.isEmpty();
     const int key = std::clamp ((int) std::lround (event.pitch), 0, 127);
-    held.press (event.noteId, event.pitch);
+    held.press (event);
 
     const bool shouldGlide = hasPreviousPitch && (gliding == GlideMode::always
                                 || (gliding == GlideMode::legato && voicing != VoiceMode::poly && overlaps));
@@ -261,7 +265,7 @@ bool SamplerDevice::stopIfToggled (int key)
     {
         if (v.key == key && ! v.isReleased())
         {
-            v.release (false, sampleRate);
+            v.release (false, controls);
             stopped = true;
         }
     });
@@ -285,16 +289,16 @@ void SamplerDevice::noteOff (std::int32_t noteId)
         {
             const double seconds = choice<GlideMode> (glideMode) == GlideMode::off ? 0.0 : values[glideTime] * 0.001;
             v.glideTo (held.latest().pitch, seconds, sampleRate, values[glideCurve] * 0.01f);
-            v.setNoteId (held.latest().id);
+            v.setNoteId (held.latest().noteId);
             previousPitch = held.latest().pitch;
         }
         else if (playing != PlayMode::toggle)
         {
             // A one-shot loop would otherwise never stop.
             if (looping == LoopMode::untilRelease)
-                v.release (true, sampleRate);
+                v.release (true, controls);
             else if (playing == PlayMode::gate || looping != LoopMode::off)
-                v.release (false, sampleRate);
+                v.release (false, controls);
         }
     });
 }

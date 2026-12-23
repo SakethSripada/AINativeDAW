@@ -11,6 +11,7 @@
 #include "dsp/devices/slicer/Slicer.h"
 #include "dsp/devices/timegate/TimeGateDevice.h"
 #include "dsp/devices/utility/UtilityDevice.h"
+#include "dsp/devices/wavetable/WavetableDevice.h"
 
 namespace daw::devices
 {
@@ -43,6 +44,7 @@ std::vector<DeviceType>& types()
         { "bass808", "808 Bass", "Bass drum synth with slides, punch, drive and long decays", make<dsp::Bass808Device> },
         { "sampler", "Sampler", "Plays samples: one-shots, 808s, loops and multisampled instruments", make<dsp::SamplerDevice>, prepareForSampler },
         { "slicer", "Slicer", "Cuts a loop into slices and puts each on its own key", make<dsp::SlicerDevice>, prepareForSlicer },
+        { "wavetable", "Wavetable", "Synth with two unison wavetable oscillators, two filters and a modulation matrix", make<dsp::WavetableDevice> },
         { "eq", "Parametric EQ", "Shapes tone with up to 24 bands, which can also react to level", make<dsp::EqDevice> },
         { "compressor", "Compressor", "Evens out level, adds punch or glue, or ducks to a sidechain", make<dsp::CompressorDevice> },
         { "limiter", "Limiter", "Raises loudness while keeping peaks under a ceiling", make<dsp::LimiterDevice> },

@@ -381,9 +381,51 @@ void checkCommon (const Factory& create)
     checkSampleRates (create);
 }
 
+namespace
+{
+/** A step is a click if it adds energy far above the tone. Compares the largest second
+    difference around the step with that of the settled output on either side. */
+void checkStep (Processor& device, std::size_t parameter, float from, float to)
+{
+    INFO ("from " << from << " to " << to);
+    device.setParameter (parameter, from);
+
+    const auto isInstrument = device.isInstrument();
+    const auto audio = isInstrument ? Stereo (96000) : sine (200.0, 0.25f, 48000, 96000);
+    const NoteEvent note { NoteEvent::Type::on, 0, 1, 48.0f };
+    Stereo first (48000), second (48000);
+    std::copy_n (audio.left.begin(), 48000, first.left.begin());
+    std::copy_n (audio.right.begin(), 48000, first.right.begin());
+    std::copy_n (audio.left.begin() + 48000, 48000, second.left.begin());
+    std::copy_n (audio.right.begin() + 48000, 48000, second.right.begin());
+    run (device, first, 480, std::span (&note, isInstrument ? 1 : 0));
+    device.setParameter (parameter, to);
+
+    // The song goes on where it was. Starting over would jump the transport at the very
+    // moment that is being checked.
+    run (device, second, 480, {}, nullptr, 2.0);
+
+    std::vector<float> joined (first.left.begin() + 24000, first.left.end());
+    const auto step = joined.size();
+    joined.insert (joined.end(), second.left.begin(), second.left.end());
+
+    const auto roughness = [&] (std::size_t start, std::size_t end)
+    {
+        float worst = 0;
+        for (std::size_t n = std::max<std::size_t> (start, 2); n < end; ++n)
+            worst = std::max (worst, std::abs (joined[n] - 2 * joined[n - 1] + joined[n - 2]));
+        return worst;
+    };
+
+    const float settled = std::max (roughness (0, step - 480), roughness (joined.size() - 12000, joined.size()));
+    CHECK (roughness (step - 2, step + 12000) < settled * 2.0f + 0.002f);
+}
+}
+
 void checkNoClicks (const Factory& create, std::span<const std::string_view> excluded, std::span<const Setting> settings)
 {
-    const auto table = create()->parameters();
+    const auto reference = create();
+    const auto table = reference->parameters();
 
     for (std::size_t i = 0; i < table.size(); ++i)
     {
@@ -394,42 +436,15 @@ void checkNoClicks (const Factory& create, std::span<const std::string_view> exc
 
         INFO ("stepping " << p.id);
 
-        // A step is a click if it adds energy far above the tone. Compare the largest
-        // second difference around the step with that of the settled output on either side.
-        auto device = prepared (create);
-
-        for (auto& s : settings)
-            set (*device, s.id, s.value);
-
-        device->setParameter (i, p.min);
-        auto audio = device->isInstrument() ? Stereo (96000) : sine (200.0, 0.25f, 48000, 96000);
-        const NoteEvent note { NoteEvent::Type::on, 0, 1, 48.0f };
-        Stereo first (48000), second (48000);
-        std::copy_n (audio.left.begin(), 48000, first.left.begin());
-        std::copy_n (audio.right.begin(), 48000, first.right.begin());
-        std::copy_n (audio.left.begin() + 48000, 48000, second.left.begin());
-        std::copy_n (audio.right.begin() + 48000, 48000, second.right.begin());
-        run (*device, first, 480, std::span (&note, device->isInstrument() ? 1 : 0));
-        device->setParameter (i, p.max);
-
-        // The song goes on where it was. Starting over would jump the transport at the very
-        // moment that is being checked.
-        run (*device, second, 480, {}, nullptr, 2.0);
-
-        std::vector<float> joined (first.left.begin() + 24000, first.left.end());
-        const auto step = joined.size();
-        joined.insert (joined.end(), second.left.begin(), second.left.end());
-
-        const auto roughness = [&] (std::size_t from, std::size_t to)
+        for (const auto [from, to] : { std::pair (p.min, p.max), std::pair (p.max, p.min) })
         {
-            float worst = 0;
-            for (std::size_t n = std::max<std::size_t> (from, 2); n < to; ++n)
-                worst = std::max (worst, std::abs (joined[n] - 2 * joined[n - 1] + joined[n - 2]));
-            return worst;
-        };
+            auto device = prepared (create);
 
-        const float settled = std::max (roughness (0, step - 480), roughness (joined.size() - 12000, joined.size()));
-        CHECK (roughness (step - 2, step + 12000) < settled * 2.0f + 0.002f);
+            for (auto& s : settings)
+                set (*device, s.id, s.value);
+
+            checkStep (*device, i, from, to);
+        }
     }
 }
 

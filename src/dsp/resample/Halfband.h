@@ -4,7 +4,7 @@
 #include <array>
 #include <vector>
 
-/** Stereo 2x resampling stages. In both, the output of up() followed by down() is the input
+/** Stereo 2x resampling of whole blocks. In both, the output of up() followed by down() is the input
     delayed by delay() samples at the lower rate. */
 namespace daw::dsp
 {
@@ -43,6 +43,9 @@ public:
 
     /** At low frequencies. The phase isn't linear, so it rises towards the passband edge. */
     double delay() const        { return delaySamples; }
+
+    /** That of down() alone. Output time is that of the earlier sample of each input pair. */
+    double downDelay() const    { return 0.5 * delaySamples - 0.25; }
 
 private:
     static constexpr std::size_t maxSections = 6;

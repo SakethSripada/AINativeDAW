@@ -61,8 +61,8 @@ void Bass808Device::updateControls()
     controls.clickHz = values[clickTone];
     controls.clickSeconds = seconds (clickTime);
     controls.curve = choice<Drive::Curve> (driveCurve);
-    controls.amplitude = Envelope::Coefficients::from ({ .attack = (float) seconds (attack), .hold = (float) seconds (hold),
-                                                         .decay = (float) seconds (decay), .release = (float) seconds (release), .sustain = 0 }, sampleRate);
+    controls.amplitude = EnvelopeSettings::from ({ .attack = seconds (attack), .hold = seconds (hold), .decay = seconds (decay),
+                                                   .release = seconds (release) }, 0.0, sampleRate);
     controlsChanged = false;
 }
 
@@ -118,7 +118,7 @@ void Bass808Device::noteOn (const NoteEvent& event)
 {
     const auto gliding = choice<GlideMode> (glideMode);
     const bool overlaps = ! held.isEmpty();
-    held.press (event.noteId, event.pitch);
+    held.press (event);
     auto* sounding = voices.newest();
 
     if (overlaps && gliding != GlideMode::off && sounding != nullptr && ! sounding->isReleased())
@@ -160,11 +160,11 @@ void Bass808Device::noteOff (std::int32_t noteId)
     if (! held.isEmpty() && choice<GlideMode> (glideMode) != GlideMode::off)
     {
         glideTo (*sounding, held.latest().pitch, seconds (glideTime));
-        sounding->setNoteId (held.latest().id);
+        sounding->setNoteId (held.latest().noteId);
     }
     else if (choice<PlayMode> (mode) == PlayMode::gate)
     {
-        sounding->release();
+        sounding->release (controls);
     }
 }
 

@@ -1,8 +1,7 @@
 #pragma once
 
 #include "DeviceTests.h"
-#include "dsp/core/Kaiser.h"
-#include "dsp/analysis/ComplexFft.h"
+#include "Spectrum.h"
 #include "dsp/sample/SampleBuffer.h"
 #include <complex>
 
@@ -25,29 +24,11 @@ inline std::shared_ptr<const SampleBuffer> makeSineSample (double hz, double sam
     return makeSample (sampleRate, (std::size_t) (sampleRate * seconds), [=] (double t) { return amplitude * std::sin (twoPi * hz * t); });
 }
 
-/** Magnitudes under a window whose side lobes are below -150 dB. */
-inline std::vector<double> spectrum (std::span<const float> x)
-{
-    const ComplexFft<double> fft (std::bit_floor (x.size()));
-    std::vector<double> real (fft.length()), imaginary (fft.length());
-
-    for (std::size_t i = 0; i < real.size(); ++i)
-        real[i] = x[i] * kaiserWindow (2.0 * ((double) i + 0.5) / (double) real.size() - 1.0, 18.0);
-
-    fft.forward (real, imaginary);
-    std::vector<double> magnitudes (real.size() / 2);
-
-    for (std::size_t i = 0; i < magnitudes.size(); ++i)
-        magnitudes[i] = std::hypot (real[i], imaginary[i]);
-
-    return magnitudes;
-}
-
 /** The loudest component below 20 kHz that isn't near one of the given frequencies, relative
     to the loudest one overall. */
 inline double worstSpurDb (std::span<const float> x, double sampleRate, std::span<const double> expected)
 {
-    const auto bins = spectrum (x);
+    const auto bins = windowedSpectrum (x, 18.0);
     const double binWidth = sampleRate / (2.0 * (double) bins.size());
     double spur = 0, peak = 0;
 

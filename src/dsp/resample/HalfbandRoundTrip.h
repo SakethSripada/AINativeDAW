@@ -1,31 +1,36 @@
 #pragma once
 
 #include "dsp/core/Double2.h"
-#include "dsp/core/Math.h"
+#include "dsp/resample/HalfbandDesign.h"
+#include <algorithm>
 #include <array>
+#include <cmath>
 
 namespace daw::dsp
 {
-/** Runs part of a device at twice the sample rate, with a few samples of delay.
+/** Runs part of a device at twice the sample rate, with a few samples of delay. This version
+    takes one sample at a time, in double precision, for code whose settings move on every
+    sample. HalfbandIir in Halfband.h takes whole blocks at a fraction of the cost.
 
     The filters are elliptic halfbands split into two chains of all-passes. Going up and
     back down passes the audio band through both chains in turn, so the round trip is itself
     an all-pass: flat in level, with a small phase shift near 20 kHz. Signals meant to be
     mixed must therefore all make the trip. */
-class HalfbandDesign
+class HalfbandRoundTrip
 {
 public:
-    static constexpr int maxStages = 8;
+    static constexpr int maxStages = 12;
 
-    HalfbandDesign() = default;
+    HalfbandRoundTrip() = default;
 
-    /** Passes 20 kHz and rejects images by at least 95 dB. What runs at the doubled rate may
-        have a delay of its own, given here in samples at the lower rate. */
-    explicit HalfbandDesign (double sampleRate, double enclosedDelay = 0)
+    /** Passes 20 kHz, or most of the band at rates too low for that, and rejects images by at
+        least 95 dB. What runs at the doubled rate may have a delay of its own, given
+        here in samples at the lower rate. */
+    explicit HalfbandRoundTrip (double sampleRate, double enclosedDelay = 0)
     {
-        const double transition = std::min (0.25, (sampleRate - 40000.0) / (2.0 * sampleRate));
-        numStages = transition > 0.2 ? 4 : transition > 0.06 ? 6 : 8;
-        designStages (transition);
+        const auto design = designHalfbandIir (std::clamp (10000.0 / sampleRate, 0.125, 0.2268), 95);
+        numStages = (int) design.size();
+        std::copy (design.begin(), design.end(), stages.begin());
 
         double delay = enclosedDelay;
 
@@ -47,32 +52,6 @@ public:
 
 private:
     static double delayOf (double coefficient)          { return (1.0 - coefficient) / (1.0 + coefficient); }
-
-    /** The closed form for elliptic halfband filters, with theta functions as short series. */
-    void designStages (double transition)
-    {
-        const double tangent = std::tan ((1.0 - 2.0 * transition) * pi / 4.0), k = tangent * tangent;
-        const double root = std::pow (1.0 - k * k, 0.25), e = 0.5 * (1.0 - root) / (1.0 + root);
-        const double q = e + 2.0 * std::pow (e, 5) + 15.0 * std::pow (e, 9) + 150.0 * std::pow (e, 13);
-        const double order = 2 * numStages + 1;
-
-        for (int stage = 0; stage < numStages; ++stage)
-        {
-            const double angle = (stage + 1) * pi / order;
-            double above = 0, below = 0.5;
-
-            for (int i = 0; i < 8; ++i)
-            {
-                const double sign = i % 2 == 0 ? 1.0 : -1.0;
-                above += sign * std::pow (q, i * (i + 1)) * std::sin ((2 * i + 1) * angle);
-                below += i > 0 ? sign * std::pow (q, i * i) * std::cos (2 * i * angle) : 0.0;
-            }
-
-            const double w = std::sqrt (q) * above * above / (below * below);
-            const double x = std::sqrt ((1.0 - w * k) * (1.0 - w / k)) / (1.0 + w);
-            stages[(std::size_t) stage] = (1.0 - x) / (1.0 + x);
-        }
-    }
 };
 
 /** The two all-pass chains. One instance serves one direction of one stereo signal. */
@@ -82,7 +61,7 @@ public:
     void reset()                                        { x1.fill ({}); y1.fill ({}); }
 
     /** Filters one value through each chain. */
-    void process (Double2& even, Double2& odd, const HalfbandDesign& design)
+    void process (Double2& even, Double2& odd, const HalfbandRoundTrip& design)
     {
         for (int i = 0; i < design.numStages; i += 2)
         {
@@ -92,7 +71,7 @@ public:
     }
 
 private:
-    std::array<Double2, HalfbandDesign::maxStages> x1, y1;
+    std::array<Double2, HalfbandRoundTrip::maxStages> x1, y1;
 
     Double2 step (std::size_t i, Double2 x, double coefficient)
     {
@@ -108,7 +87,7 @@ class HalfbandUpsampler
 public:
     void reset()                                        { chains.reset(); }
 
-    std::array<Double2, 2> process (Double2 x, const HalfbandDesign& design)
+    std::array<Double2, 2> process (Double2 x, const HalfbandRoundTrip& design)
     {
         std::array<Double2, 2> y { x, x };
         chains.process (y[0], y[1], design);
@@ -125,7 +104,7 @@ class HalfbandDownsampler
 public:
     void reset()                                        { chains.reset(); lastInput = lastOutput = {}; }
 
-    Double2 process (Double2 first, Double2 second, const HalfbandDesign& design)
+    Double2 process (Double2 first, Double2 second, const HalfbandRoundTrip& design)
     {
         chains.process (second, first, design);
         const Double2 x = (first + second) * 0.5;

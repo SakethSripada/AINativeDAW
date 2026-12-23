@@ -1,5 +1,7 @@
 #include "PitchDetector.h"
-#include "ComplexFft.h"
+#include "dsp/core/Math.h"
+#include "dsp/spectral/Fft.h"
+#include <bit>
 
 namespace daw::dsp
 {
@@ -20,7 +22,8 @@ class PeriodFinder
 {
 public:
     explicit PeriodFinder (std::size_t windowLength)
-        : window (windowLength), fft (windowLength * 2), real (fft.length()), imaginary (fft.length()), similarity (windowLength / 2 + 2)
+        : window (windowLength), fft ((int) std::bit_ceil (std::max<std::size_t> (windowLength * 2, 32))),
+          centred ((std::size_t) fft.size()), spectrum (centred.size()), repeats (centred.size()), similarity (windowLength / 2 + 2)
     {
     }
 
@@ -31,36 +34,36 @@ public:
         for (std::size_t i = 0; i < window; ++i)
             mean += audio[i] / (double) window;
 
-        std::fill (real.begin(), real.end(), 0.0);
-        std::fill (imaginary.begin(), imaginary.end(), 0.0);
-
+        // What follows the window stays silent, so that the end never meets the start.
         for (std::size_t i = 0; i < window; ++i)
         {
-            real[i] = audio[i] - mean;
-            energy += real[i] * real[i];
+            centred[i] = (float) (audio[i] - mean);
+            energy += (double) centred[i] * centred[i];
         }
 
         if (energy / (double) window < 1.0e-10)
             return {};
 
-        const std::vector<double> centred (real.begin(), real.begin() + (long) window);
-        fft.forward (real, imaginary);
+        // The inverse transform of the power spectrum is the audio's product with itself at every lag.
+        fft.forward (centred.data(), spectrum.data());
+        spectrum[0] *= spectrum[0];
+        spectrum[1] *= spectrum[1];
 
-        for (std::size_t i = 0; i < real.size(); ++i)
+        for (std::size_t i = 2; i < spectrum.size(); i += 2)
         {
-            real[i] = (real[i] * real[i] + imaginary[i] * imaginary[i]) / (double) real.size();
-            imaginary[i] = 0;
+            spectrum[i] = spectrum[i] * spectrum[i] + spectrum[i + 1] * spectrum[i + 1];
+            spectrum[i + 1] = 0;
         }
 
-        fft.forward (real, imaginary);                  // the power spectrum is even, so this is the inverse too
+        fft.inverse (spectrum.data(), repeats.data());
 
         // Normalised square difference: 1 where the audio repeats exactly.
         double both = 2.0 * energy;
 
         for (std::size_t lag = 0; lag < similarity.size(); ++lag)
         {
-            similarity[lag] = both > 1.0e-15 ? 2.0 * real[lag] / both : 0.0;
-            both -= centred[lag] * centred[lag] + centred[window - 1 - lag] * centred[window - 1 - lag];
+            similarity[lag] = both > 1.0e-15 ? 2.0 * repeats[lag] / both : 0.0;
+            both -= (double) centred[lag] * centred[lag] + (double) centred[window - 1 - lag] * centred[window - 1 - lag];
         }
 
         return choosePeak (shortestLag, std::min (longestLag, similarity.size() - 2), std::sqrt (energy / (double) window));
@@ -136,8 +139,9 @@ private:
     }
 
     std::size_t window;
-    ComplexFft<double> fft;
-    std::vector<double> real, imaginary, similarity;
+    Fft fft;
+    AlignedVector centred, spectrum, repeats;
+    std::vector<double> similarity;
 };
 }
 
