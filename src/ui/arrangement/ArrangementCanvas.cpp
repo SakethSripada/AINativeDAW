@@ -15,6 +15,7 @@ ArrangementCanvas::ArrangementCanvas (Workspace& w, ArrangementState& s, Arrange
 {
     setOpaque (true);
     setTitle ("Timeline");
+    painter.waveforms.onLoaded = [this] { repaint(); };
     workspace.clock.add (*this);
 }
 
@@ -79,7 +80,7 @@ void ArrangementCanvas::paintRow (juce::Graphics& g, const ArrangementLayout::Ro
         if (block.end <= from) continue;
         painter.paint (g, workspace.scene, block, areaOf (row, block), state.axis, visible,
                        { block.type != Block::Type::summary && workspace.selection.hasClip (block.clip), block.clip == hoveredClip,
-                         block.pattern == hoveredPattern && block.type == Block::Type::whole });
+                         hoveredPattern != 0 && block.pattern == hoveredPattern && block.type == Block::Type::whole });
     }
 
     g.setColour (juce::Colour (0xff111213));
@@ -225,7 +226,7 @@ void ArrangementCanvas::paintEmptyState (juce::Graphics& g) const
     }
 
     g.setColour (colour::text2);
-    drawText (g, rows.empty() ? "Add a track to begin" : "Double-click a lane to add a clip", TextStyle::body,
+    drawText (g, rows.empty() ? "Drag sounds here, or add a track" : "Drag sounds here, or double-click a lane to add a clip", TextStyle::body,
               juce::Rectangle<int> (juce::jmax (12, (int) ghost.getRight() + 12), y, 300, 44));
 }
 
@@ -310,7 +311,14 @@ std::unique_ptr<CanvasDrag> ArrangementCanvas::beginDrag (const juce::MouseEvent
     {
         if (! workspace.selection.hasClip (hit.block->clip)) workspace.selection.selectClip (hit.block->clip, row->track, hit.block->pattern);
         else { workspace.selection.setTrack (row->track); workspace.selection.setPattern (hit.block->pattern); }
-        return hit.zone == Zone::body ? makeMoveDrag (*this, hit.block->clip, e) : makeTrimDrag (*this, hit.block->clip, hit.zone == Zone::end);
+
+        switch (hit.zone)
+        {
+            case Zone::body:                        return makeMoveDrag (*this, hit.block->clip, e);
+            case Zone::start: case Zone::end:       return makeTrimDrag (*this, hit.block->clip, hit.zone == Zone::end);
+            case Zone::fadeIn: case Zone::fadeOut:  return makeFadeDrag (*this, hit.block->clip, hit.zone == Zone::fadeOut);
+            case Zone::gain:                        return makeGainDrag (*this, hit.block->clip);
+        }
     }
 
     if (workspace.tool() == Tool::draw && row != nullptr)       return makeDrawDrag (*this, row->track, state.axis.toTicks (e.x), true);
@@ -360,7 +368,8 @@ void ArrangementCanvas::mouseMove (const juce::MouseEvent& e)
     const auto hit = layout.hitTest (toContent (e.getPosition()), state.axis);
     setHovered (hit);
     const auto tool = workspace.tool();
-    setMouseCursor (hit && tool != Tool::slice && tool != Tool::mute && hit.zone != Zone::body ? juce::MouseCursor::LeftRightResizeCursor
+    setMouseCursor (hit && tool != Tool::slice && tool != Tool::mute && hit.zone == Zone::gain ? juce::MouseCursor::UpDownResizeCursor
+                    : hit && tool != Tool::slice && tool != Tool::mute && hit.zone != Zone::body ? juce::MouseCursor::LeftRightResizeCursor
                     : hit && tool == Tool::slice ? juce::MouseCursor::IBeamCursor
                     : ! hit && tool == Tool::draw ? juce::MouseCursor::CrosshairCursor : juce::MouseCursor::NormalCursor);
 }
@@ -377,7 +386,7 @@ void ArrangementCanvas::mouseDoubleClick (const juce::MouseEvent& e)
 
     if (const auto hit = layout.hitTest (p, state.axis))
     {
-        const auto* pattern = workspace.scene.pattern (hit.block->pattern);
+        const auto* pattern = workspace.scene.pattern (hit.block->pattern);     // none for audio, which the notes editor shows too
         const auto* owner = pattern != nullptr ? workspace.scene.track (pattern->owner) : nullptr;
         if (workspace.onOpenEditor) workspace.onOpenEditor (owner != nullptr && owner->isGroup ? Editor::steps : Editor::notes);
         return;
@@ -442,13 +451,18 @@ Hint ArrangementCanvas::hintAt (juce::Point<int> p, juce::ModifierKeys mods)
     }
 
     const auto* pattern = scene.pattern (hit.block->pattern);
-    const auto subject = (pattern != nullptr ? pattern->name : juce::String()) + ", bar " + barText (scene, hit.block->start)
+    const auto* clip = scene.clip (hit.block->clip);
+    const auto name = pattern != nullptr ? pattern->name : clip != nullptr && clip->audio ? clip->audio->name : juce::String();
+    const auto subject = name + ", bar " + barText (scene, hit.block->start)
                        + (pattern != nullptr && pattern->uses > 1 ? ", used " + juce::String (pattern->uses) + " times" : juce::String());
 
     if (workspace.tool() == Tool::slice)            return { subject, { { "Click", "Cut at " + barText (scene, snapped (state.axis.toTicks (p.x), mods)) }, { "Alt", "Ignore grid" } } };
     if (workspace.tool() == Tool::mute)             return { subject, { { "Click", "Mute" }, { "Drag", "Mute several" } } };
     if (mods.isShiftDown())                         return { subject, { { "Drag", "Copy" } } };
     if (mods.isCommandDown())                       return { subject, { { "Click", "Add to selection" } } };
+    if (hit.zone == Zone::gain)                     return { subject, { { "Drag", "Set gain" }, { "Shift drag", "Fine" } } };
+    if (hit.zone == Zone::fadeIn)                   return { subject, { { "Drag", "Fade in" } } };
+    if (hit.zone == Zone::fadeOut)                  return { subject, { { "Drag", "Fade out" } } };
     if (hit.zone != Zone::body)                     return { subject, { { "Drag", hit.zone == Zone::end ? "Set end" : "Set start" }, { "Alt drag", "Ignore grid" } } };
     if (workspace.tool() == Tool::draw)             return { subject, { { "Drag", "Move" }, { "Shift drag", "Copy" }, { "Right click", "Delete" } } };
     return { subject, { { "Drag", "Move" }, { "Drag edge", "Trim" }, { "Shift drag", "Copy" }, { "Double click", "Edit" }, { "Right click", "Menu" } } };

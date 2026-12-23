@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/arrangement/ClipPainter.h"
+#include "ui/browser/BrowserItem.h"
 #include "ui/support/CanvasDrag.h"
 #include "ui/support/Pane.h"
 #include "ui/support/Workspace.h"
@@ -8,7 +9,7 @@
 namespace daw::ui
 {
 /** The timeline: grid, clips and playhead, drawn by one component. */
-class ArrangementCanvas final : public juce::Component, public HintSource, public FrameClock::Client
+class ArrangementCanvas final : public juce::Component, public HintSource, public DropReceiver, public FrameClock::Client
 {
 public:
     ArrangementCanvas (Workspace&, ArrangementState&, ArrangementLayout&);
@@ -43,6 +44,7 @@ public:
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     void mouseMagnify (const juce::MouseEvent&, float) override;
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
+    std::optional<Drop> dropAt (juce::Point<int>, const BrowserItems&) override;
 
 private:
     ClipPainter painter;

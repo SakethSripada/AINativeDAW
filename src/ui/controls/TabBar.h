@@ -16,6 +16,7 @@ public:
     std::function<void (int)> onChange;
     std::function<void (int)> onDoubleClick;
     void setSelected (int);                 // reports nothing; -1 for none
+    void setLabel (int, juce::String);
     int getSelected() const                 { return selected; }
     const Tab& getTab (int i) const         { return tabs[(std::size_t) i]; }
     void setPaneHasFocus (bool);

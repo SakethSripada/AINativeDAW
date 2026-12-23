@@ -20,6 +20,7 @@ void MainView::getCommandInfo (juce::CommandID id, juce::ApplicationCommandInfo&
 
     if (action == Action::loop)         info.setTicked (workspace.transport.isLooping());
     if (action == Action::metronome)    info.setTicked (workspace.transport.isMetronomeOn());
+    if (action == Action::toggleBrowser) info.setTicked (isBrowserShown());
     if (action == Action::toggleDock)   info.setTicked (dock.isOpenNow());
 }
 
@@ -56,6 +57,8 @@ bool MainView::canPerform (Action a) const
         case Action::newSection:
         case Action::makeUnique:        return arrangement.canPerform (a);
         case Action::showReview:        return review != nullptr;
+        case Action::toggleBrowser:
+        case Action::findInBrowser:     return browserView != nullptr;
         case Action::acceptProposal:
         case Action::rejectProposal:
         case Action::hearProposal:
@@ -156,6 +159,8 @@ bool MainView::performView (Action a)
         case Action::maximiseMixer:     showEditor (Editor::mixer, true); break;
         case Action::maximiseDevices:   showEditor (Editor::devices, true); break;
         case Action::toggleDock:        dock.setOpen (! dock.isOpenNow()); break;
+        case Action::toggleBrowser:     showBrowser (! isBrowserShown()); break;
+        case Action::findInBrowser:     showBrowser (true); focus (browserView.get()); browserView->startSearch(); break;
         case Action::pointerTool:       workspace.setTool (Tool::pointer); break;
         case Action::drawTool:          workspace.setTool (Tool::draw); break;
         case Action::sliceTool:         workspace.setTool (Tool::slice); break;

@@ -113,7 +113,7 @@ void TrackList::mouseDrag (const juce::MouseEvent& e)
             const int y = e.y + state.scrollY;
             const auto* over = layout.rowAt (juce::jlimit (0, juce::jmax (0, layout.totalHeight() - 1), y));
             const int place = over == nullptr ? 0 : y < over->y + over->height / 2 ? over->y : over->bottom();
-            if (std::exchange (dropAt, place) != place) repaint();
+            if (std::exchange (insertionY, place) != place) repaint();
             break;
         }
 
@@ -127,8 +127,8 @@ void TrackList::mouseUp (const juce::MouseEvent& e)
 {
     if (change) change->commit();
     change.reset();
-    if (dropAt >= 0) dropTrack();
-    dropAt = -1;
+    if (insertionY >= 0) dropTrack();
+    insertionY = -1;
     pressed = {};
     hovered = find (e.getPosition());
     repaint();
@@ -136,7 +136,7 @@ void TrackList::mouseUp (const juce::MouseEvent& e)
 
 void TrackList::dropTrack()
 {
-    const auto* above = dropAt > 0 ? layout.rowAt (dropAt - 1) : nullptr;
+    const auto* above = insertionY > 0 ? layout.rowAt (insertionY - 1) : nullptr;
     if (above != nullptr && above->track == pressed.track) return;
 
     commands::TrackMove::Args args { { TrackRef { pressed.track } }, {}, {} };
@@ -149,9 +149,9 @@ void TrackList::dropTrack()
 
 bool TrackList::cancelDrag()
 {
-    const bool wasDragging = change.has_value() || dropAt >= 0;
+    const bool wasDragging = change.has_value() || insertionY >= 0;
     change.reset();
-    dropAt = -1;
+    insertionY = -1;
     pressed = {};
     repaint();
     return wasDragging;

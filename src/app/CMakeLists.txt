@@ -9,6 +9,8 @@ juce_add_gui_app(AINativeDAW
 target_sources(AINativeDAW PRIVATE
     Autosave.cpp
     Autosave.h
+    CollectFiles.cpp
+    CollectFiles.h
     Document.cpp
     Document.h
     FileDialog.cpp
@@ -16,6 +18,7 @@ target_sources(AINativeDAW PRIVATE
     Main.cpp
     MainWindow.cpp
     MainWindow.h
+    MainWindowFiles.cpp
     SettingsStore.cpp
     SettingsStore.h
     Starter.cpp

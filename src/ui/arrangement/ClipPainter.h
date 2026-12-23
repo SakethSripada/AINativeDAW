@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/arrangement/ArrangementLayout.h"
+#include "ui/support/Waveforms.h"
 #include "ui/theme/TrackColours.h"
 
 namespace daw::ui
@@ -22,11 +23,13 @@ struct ClipOverview
     static ClipOverview of (const PatternItem&, int channel);
 };
 
-/** Draws clips. Overviews are kept until their pattern changes. */
+/** Draws clips. Overviews are kept until their pattern changes, waveforms are read in the background. */
 class ClipPainter
 {
 public:
     struct Style { bool isSelected = false, isHovered = false, isLinked = false; };
+
+    Waveforms waveforms;
 
     void paint (juce::Graphics&, const Scene&, const ArrangementLayout::Block&, juce::Rectangle<float>, const TimeAxis&, juce::Rectangle<int> visible, Style);
 
@@ -39,5 +42,8 @@ private:
     const ClipOverview& overviewOf (const PatternItem&, int channel);
     void paintMarks (juce::Graphics&, const ClipOverview&, const ArrangementLayout::Block&, Ticks passLength,
                      juce::Rectangle<float> content, const TimeAxis&, juce::Rectangle<int> visible);
+    void paintWaveform (juce::Graphics&, const AudioItem&, const Waveform&, const ArrangementLayout::Block&,
+                        juce::Rectangle<float> content, const TimeAxis&, juce::Rectangle<int> visible);
+    void paintFades (juce::Graphics&, const ArrangementLayout::Block&, juce::Rectangle<float> area, juce::Rectangle<float> content, const TimeAxis&, bool showHandles);
 };
 }

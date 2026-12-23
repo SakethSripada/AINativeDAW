@@ -16,7 +16,7 @@ std::vector<Segmented::Option> toolOptions()
 
 NotesView::NotesView (Workspace& w)
     : workspace (w), patternActions (w), noteActions (w, state), patternBar (w), tools ("Tool", toolOptions()), ruler (w.scene, state.axis),
-      keys (w, state), canvas (w, state), velocity (w, [this] (Ticks t) { return (float) state.axis.toX (t) + 1.0f; })
+      keys (w, state), canvas (w, state), velocity (w, [this] (Ticks t) { return (float) state.axis.toX (t) + 1.0f; }), audio (w)
 {
     setTitle ("Notes");
     setOpaque (true);
@@ -25,6 +25,7 @@ NotesView::NotesView (Workspace& w)
                                                             &ruler, &keys, &canvas, &velocity, &vertical, &horizontal })
         addAndMakeVisible (c);
     addChildComponent (empty);
+    addChildComponent (audio);
 
     canvas.onViewMoved = [this] { viewMoved(); };
     ruler.onWheel = [this] (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) { canvas.mouseWheelMove (e.getEventRelativeTo (&canvas), wheel); };
@@ -71,8 +72,18 @@ NotesView::~NotesView()
 }
 
 //==============================================================================
+/** The audio clip covers the piano roll, which stays as it is underneath. */
+void NotesView::updateAudio()
+{
+    const bool isAudio = AudioView::clipIn (workspace) != nullptr;
+    if (isAudio == audio.isVisible()) return;
+    audio.setVisible (isAudio);
+    if (onContentChanged) onContentChanged (isAudio);
+}
+
 void NotesView::update()
 {
+    updateAudio();
     const auto* p = pattern();
     const bool isOpen = p != nullptr;
     const bool isOther = (isOpen ? p->number : 0) != shownPattern || workspace.currentLane() != shownChannel;
@@ -189,6 +200,7 @@ void NotesView::paint (juce::Graphics& g)
 void NotesView::resized()
 {
     auto area = getLocalBounds();
+    audio.setBounds (area);
     auto bar = area.removeFromTop (size::toolbar).withTrimmedBottom (1).withSizeKeepingCentre (getWidth() - 2 * size::inset, size::controlHeight);
     empty.setBounds (area);
     patternBar.setBounds (bar.removeFromLeft (PatternBar::idealWidth));
@@ -234,6 +246,7 @@ void NotesView::resized()
 void NotesView::sceneChanged (int parts)
 {
     if (parts == Scene::mixer) return;
+    updateAudio();
     if (parts == Scene::clips) return patternBar.update();
     update();
 }
@@ -242,6 +255,7 @@ void NotesView::toolChanged()           { tools.setSelected ((int) workspace.too
 
 void NotesView::selectionChanged()
 {
+    updateAudio();
     if (workspace.selection.pattern() != shownPattern || workspace.currentLane() != shownChannel) return update();
     canvas.repaint();
     velocity.repaint();
@@ -273,6 +287,8 @@ void NotesView::locate (Ticks t)
 //==============================================================================
 bool NotesView::canPerform (Action a) const
 {
+    if (audio.isVisible()) return false;
+
     switch (a)
     {
         case Action::zoomIn:

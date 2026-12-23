@@ -10,11 +10,11 @@ enum class Action : int
 {
     none = 0,
 
-    newProject = 0x1001, openProject, save, saveAs, settings, quit, exportAudio,
+    newProject = 0x1001, openProject, save, saveAs, settings, quit, exportAudio, collectFiles, locateFiles,
     undo = 0x1101, redo, cut, copy, paste, duplicate, remove, selectAll, selectNone,
     play = 0x1201, playFromSelection, returnToStart, loop, patternMode, metronome, record, countIn, typingKeyboard,
     showArrangement = 0x1301, showSteps, showNotes, showMixer, showDevices, maximiseSteps, maximiseNotes, maximiseMixer, maximiseDevices, toggleDock,
-    zoomIn, zoomOut, zoomToSelection, zoomToFit, showReview,
+    zoomIn, zoomOut, zoomToSelection, zoomToFit, showReview, toggleBrowser, findInBrowser,
     pointerTool = 0x1401, drawTool, sliceTool, muteTool,
     addTrack = 0x1501, addGroup, groupTracks, duplicateTrack, deleteTrack, renameTrack, muteTrack, soloTrack, previousTrack, nextTrack, newSection, armTrack,
     newPattern = 0x1601, duplicatePattern, renamePattern, deletePattern, makeUnique, split, muteSelection,

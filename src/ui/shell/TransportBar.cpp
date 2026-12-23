@@ -55,7 +55,7 @@ TransportBar::TransportBar (Workspace& w, std::function<void (Action)> p)
 {
     setOpaque (true);
     setTitle ("Transport");
-    for (auto* c : std::initializer_list<juce::Component*> { &toStart, &play, &stop, &record, &loop, &readout, &mode, &metronome, &countIn, &typing, &undo, &redo, &exportButton, &review, &meter, &master }) addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<juce::Component*> { &browser, &toStart, &play, &stop, &record, &loop, &readout, &mode, &metronome, &countIn, &typing, &undo, &redo, &exportButton, &review, &meter, &master }) addAndMakeVisible (c);
 
     const auto connect = [this] (Button& b, Action a)
     {
@@ -74,6 +74,7 @@ TransportBar::TransportBar (Workspace& w, std::function<void (Action)> p)
     connect (redo, Action::redo);
     connect (exportButton, Action::exportAudio);
     connect (review, Action::showReview);
+    connect (browser, Action::toggleBrowser);
     stop.setTooltip ("Stop\t\nStays where it is; press again to return to the start");
     stop.onClick = [this] { if (workspace.transport.isPlaying()) workspace.transport.stop(); else perform (Action::returnToStart); };
     record.setTooltip (tooltipFor (Action::record) + "\nRecords the tracks that are ready, or else the current one");
@@ -163,6 +164,7 @@ void TransportBar::resized()
         area.removeFromLeft (gapAfter);
     };
 
+    place (browser, 30, 28, 8);
     place (toStart, 30, 30);
     place (play, 40, 30);
     place (stop, 30, 30);

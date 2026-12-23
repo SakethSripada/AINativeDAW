@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/arrangement/ArrangementLayout.h"
+#include "ui/browser/BrowserItem.h"
 #include "ui/controls/ValueControl.h"
 #include "ui/support/Workspace.h"
 #include "ui/theme/Icons.h"
@@ -8,7 +9,8 @@
 namespace daw::ui
 {
 /** The track headers beside the timeline, drawn by one component. */
-class TrackList final : public juce::Component, public HintSource, public FrameClock::Client, private Workspace::Listener
+class TrackList final : public juce::Component, public HintSource, public DropReceiver, public FrameClock::Client,
+                        private Workspace::Listener
 {
 public:
     TrackList (Workspace&, ArrangementState&, ArrangementLayout&);
@@ -30,6 +32,7 @@ public:
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
+    std::optional<Drop> dropAt (juce::Point<int>, const BrowserItems&) override;
 
 private:
     enum class Part { none, name, arm, mute, solo, fader, fold, edge };
@@ -51,7 +54,7 @@ private:
     ValueSpec levelSpec = ValueSpec::level ("Level");
     FineDrag faderDrag;
     std::optional<ProjectDrag> change;
-    int heightBefore = 0, dropAt = -1;
+    int heightBefore = 0, insertionY = -1;
     juce::String toggleTo;                          // while dragging across mute or solo buttons
     std::set<int> toggled;
     std::vector<commands::Session::PropertyValue> toggles;

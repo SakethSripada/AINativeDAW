@@ -1,4 +1,4 @@
-#include "ui/support/MusicalKey.h"
+#include "model/MusicalKey.h"
 #include "ui/support/NoteEdits.h"
 #include "ui/support/Selection.h"
 #include "ui/support/Snap.h"
@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+using namespace daw;
 using namespace daw::ui;
 using Catch::Matchers::WithinAbs;
 

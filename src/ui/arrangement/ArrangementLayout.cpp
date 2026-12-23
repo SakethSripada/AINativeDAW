@@ -39,8 +39,9 @@ void ArrangementLayout::update (const Scene& scene, const ArrangementState& stat
     for (auto& c : scene.clipList())
     {
         const auto* pattern = scene.pattern (c.pattern);
-        if (pattern == nullptr) continue;
-        const Block whole { Block::Type::whole, c.number, c.pattern, 0, c.start, c.end(), c.offset, c.mute, 0.0f, 1.0f, c.owner };
+        if (pattern == nullptr && ! c.audio) continue;
+        Block whole { Block::Type::whole, c.number, c.pattern, 0, c.start, c.end(), c.offset, c.mute, 0.0f, 1.0f, c.owner };
+        if (c.audio) { whole.isAudio = true; whole.fadeIn = c.audio->fadeIn; whole.fadeOut = c.audio->fadeOut; }
 
         if (const auto row = rowPlaces.find (c.owner); row != rowPlaces.end())
         {
@@ -54,6 +55,8 @@ void ArrangementLayout::update (const Scene& scene, const ArrangementState& stat
             summary.slots = (float) hiddenCount[group->second];
             blockLists[rowPlaces[group->second]].push_back (summary);
         }
+
+        if (pattern == nullptr) continue;
 
         for (int channel : pattern->channels)
             if (const auto row = rowPlaces.find (channel); channel != c.owner && row != rowPlaces.end())
@@ -80,6 +83,13 @@ const ArrangementLayout::Row* ArrangementLayout::rowOf (int track) const
     return place != rowPlaces.end() ? &rowList[place->second] : nullptr;
 }
 
+std::pair<double, double> ArrangementLayout::fadeHandles (const Block& b, const TimeAxis& axis)
+{
+    const double left = axis.toX (b.start), right = axis.toX (b.end), middle = (left + right) / 2.0;
+    return { std::min (middle - 8.0, std::max (left + 11.0, axis.toX (b.start + b.fadeIn))),
+             std::max (middle + 8.0, std::min (right - 11.0, axis.toX (b.end - b.fadeOut))) };
+}
+
 ArrangementLayout::Hit ArrangementLayout::hitTest (juce::Point<int> p, const TimeAxis& axis) const
 {
     const auto* row = rowAt (p.y);
@@ -95,7 +105,18 @@ ArrangementLayout::Hit ArrangementLayout::hitTest (juce::Point<int> p, const Tim
 
         // On a short clip the edges shrink, so that the middle always moves it.
         const double edge = std::min (6.0, (right - left) / 4.0);
-        return { &*b, x < left + edge ? Zone::start : x >= right - edge ? Zone::end : Zone::body };
+        if (x < left + edge)   return { &*b, Zone::start };
+        if (x >= right - edge) return { &*b, Zone::end };
+
+        if (const int fromTop = p.y - row->y; b->isAudio && row->height >= 36 && right - left >= 60.0)
+        {
+            const auto [fadeIn, fadeOut] = fadeHandles (*b, axis);
+            if (fromTop < 11 && std::abs (x - fadeIn) <= 5.0)  return { &*b, Zone::fadeIn };
+            if (fromTop < 11 && std::abs (x - fadeOut) <= 5.0) return { &*b, Zone::fadeOut };
+            if (fromTop < 5)                                   return { &*b, Zone::gain };
+        }
+
+        return { &*b, Zone::body };
     }
 
     return {};

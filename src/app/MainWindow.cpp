@@ -15,8 +15,12 @@ juce::File recoveryFolder (const juce::PropertiesFile& settings)     { return se
 }
 
 MainWindow::MainWindow (te::Engine& e, juce::PropertiesFile& s)
-    : DocumentWindow ("AINativeDAW", ui::colour::edge, DocumentWindow::allButtons), engine (e), settingsFile (s), settings (loadSettings (s)), recovery (recoveryFolder (s), files)
+    : DocumentWindow ("AINativeDAW", ui::colour::edge, DocumentWindow::allButtons), engine (e), settingsFile (s), settings (loadSettings (s)), recovery (recoveryFolder (s), files),
+      sounds (s.getFile().getSiblingFile ("Sounds.index")), player (e.getDeviceManager().deviceManager)
 {
+    loadBrowser();
+    sounds.addListener (this);
+    agents.setSounds (&sounds);
     setUsingNativeTitleBar (true);
     setResizable (true, false);
     agents.setPermission (settings.agentsMayApply ? ai::Permission::applyDirectly : ai::Permission::proposeOnly);
@@ -40,7 +44,10 @@ MainWindow::MainWindow (te::Engine& e, juce::PropertiesFile& s)
 
 MainWindow::~MainWindow()
 {
+    isClosing = true;
     settingsFile.setValue (placeSetting, getWindowStateAsString());
+    saveBrowser();
+    sounds.removeListener (this);
     if (document != nullptr) document->session().removeListener (this);
     clearContentComponent();
     agents.close();
@@ -75,17 +82,22 @@ void MainWindow::show (std::unique_ptr<Document> next, std::optional<Recovery::C
     host.audioStatus = [this] { return audioDeviceStatus (engine); };
     host.proposals = agents.proposals();
     host.exportProgress = [this] { return exporter.progress(); };
+    host.browser.emplace (ui::BrowserView::Host { sounds, player, browser,
+                                                  [this] (std::function<void (juce::File)> chosen) { chooseSoundFolder (std::move (chosen)); },
+                                                  [this] { locateFiles(); } });
     setContentOwned (new ui::MainView (document->session(), document->transport(), std::move (host)), false);
     if (hasKeyboardFocus (false)) view()->takeFocus();
     updateTitle();
     offerRecovery();
 }
 
-/** Agents may use the samples that are kept with the project, and those the user has chosen. */
+/** Agents may use the samples that are kept with the project, and those in folders that the
+    user has let them use, in the settings or in the browser. */
 void MainWindow::allowSampleFolders()
 {
     auto folders = settings.sampleFolders;
     if (document->file() != juce::File()) folders.push_back (document->file().getParentDirectory());
+    for (auto& f : sounds.folders()) if (f.mayAgentsUse) folders.push_back (f.file);
     agents.setSampleFolders (std::move (folders));
 }
 
@@ -104,6 +116,13 @@ void MainWindow::perform (ui::Action a)
         case ui::Action::save:          return save (false);
         case ui::Action::saveAs:        return save (true);
         case ui::Action::quit:          return quit();
+
+        case ui::Action::collectFiles:
+            // The project needs a folder before anything can be copied there.
+            if (document->file() == juce::File()) return save (true, [this] { collectFiles(); });
+            return collectFiles();
+
+        case ui::Action::locateFiles:   return locateFiles();
 
         case ui::Action::exportAudio:   return showExport();
         case ui::Action::settings:      return showSettings();
@@ -217,7 +236,7 @@ void MainWindow::open (const juce::File& file)
 void MainWindow::reportMissingFiles()
 {
     if (const auto missing = projectfile::missingFiles (document->session().project()); ! missing.empty())
-        view()->say (missing.front().getFileName() + (missing.size() == 1 ? " is missing" : " and " + juce::String (missing.size() - 1) + " more files are missing"), true);
+        view()->say (missing.front().getFileName() + (missing.size() == 1 ? " is missing" : " and " + juce::String (missing.size() - 1) + (missing.size() == 2 ? " more file" : " more files") + " are missing"), true);
 }
 
 void MainWindow::chooseFileToOpen()

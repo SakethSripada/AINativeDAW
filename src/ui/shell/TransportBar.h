@@ -15,6 +15,7 @@ public:
     ~TransportBar() override;
 
     /** Mint while a proposal waits for the user. */
+    void setBrowserOpen (bool isOpen)               { browser.setToggleState (isOpen, juce::dontSendNotification); }
     void setReviewState (bool isOpen, int numWaiting);
 
     /** Shown in the button for exporting. Nothing when no export is running. */
@@ -49,7 +50,7 @@ private:
     Workspace& workspace;
     std::function<void (Action)> perform;
 
-    Button toStart { "Return to start", Icon::skipBack }, play { "Play", Icon::play, {}, Button::Face::solid }, stop { "Stop", Icon::stop },
+    Button browser { "Browser", Icon::panelLeft }, toStart { "Return to start", Icon::skipBack }, play { "Play", Icon::play, {}, Button::Face::solid }, stop { "Stop", Icon::stop },
            record { "Record", Icon::record }, loop { "Loop", Icon::loop }, metronome { "Metronome", Icon::metronome },
            countIn { "Count in", Icon::none, "1234" }, typing { "Typing keyboard", Icon::keyboard },
            undo { "Undo", Icon::undo }, redo { "Redo", Icon::redo },

@@ -20,7 +20,9 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     auto steps = std::make_unique<StepsView> (workspace);
     steps->onRenameTrack = [this] (int track) { renameTrack (track); };
     dock.setEditor (Editor::steps, std::move (steps));
-    dock.setEditor (Editor::notes, std::make_unique<NotesView> (workspace));
+    auto notes = std::make_unique<NotesView> (workspace);
+    notes->onContentChanged = [this] (bool isAudio) { dock.setLabel (Editor::notes, isAudio ? "Audio" : "Notes"); };
+    dock.setEditor (Editor::notes, std::move (notes));
     dock.onStateChanged = [this] { dockChanged(); };
 
     workspace.onProblem = [this] (juce::String text) { hints.say (text); };
@@ -37,6 +39,10 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
         review->addListener (this);
         reviewChanged();
     }
+
+    if (host.browser) addBrowser();
+    addAndMakeVisible (dropGuide);
+    dropGuide.onHint = [this] (const juce::String& text) { hints.say (text, false); };
 
     commands.registerAllCommandsForTarget (this);
     commands.setFirstCommandTarget (this);
@@ -69,6 +75,21 @@ void MainView::resized()
     for (auto* bar : { &deviceBar, &questionBar }) if (bar->isVisible()) bar->setBounds (area.removeFromTop (size::noticeBar));
     hints.setBounds (area.removeFromBottom (size::hintBar).withTrimmedTop (1));
     if (panel != nullptr && panel->isVisible()) panel->setBounds (area.removeFromRight (ReviewPanel::width).withTrimmedLeft (1));
+
+    dropGuide.setBounds (getLocalBounds());
+
+    if (browserView != nullptr)
+    {
+        browserView->setVisible (isBrowserShown());
+        browserEdge.setVisible (isBrowserShown());
+        transportBar.setBrowserOpen (isBrowserShown());
+
+        if (isBrowserShown())
+        {
+            browserView->setBounds (area.removeFromLeft (host.browser->state.width));
+            browserEdge.setBounds (area.removeFromLeft (3));
+        }
+    }
 
     const bool isMaximised = dock.isMaximisedNow(), isOpen = dock.isOpenNow();
     const int height = isMaximised ? area.getHeight() : isOpen ? juce::jlimit (Dock::smallest, juce::jmax (Dock::smallest, area.getHeight() - 160), dockHeight) : Dock::tabHeight;
@@ -110,7 +131,7 @@ void MainView::FocusWatcher::mouseDown (const juce::MouseEvent& e)
 void MainView::dockChanged()
 {
     resized();
-    const bool isLost = focused != &arrangement && focused != dock.currentPane();
+    const bool isLost = focused != &arrangement && focused != dock.currentPane() && focused != browserView.get();
     if (isLost || (dock.isMaximisedNow() && focused == &arrangement)) focus (dock.currentPane());
     dock.setPaneHasFocus (focused == dock.currentPane());
     commands.commandStatusChanged();

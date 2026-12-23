@@ -19,6 +19,10 @@ add_library(daw_engine STATIC
     ProjectFile.h
     Recovery.cpp
     Recovery.h
+    ReversedFiles.cpp
+    ReversedFiles.h
+    SoundPlayer.cpp
+    SoundPlayer.h
     StemTracks.cpp
     StemTracks.h
     TrackTap.h

@@ -28,11 +28,24 @@ struct PatternItem
     int edition = 0;                                        // goes up whenever notes or lanes change
 };
 
+/** What an audio clip plays. */
+struct AudioItem
+{
+    juce::File file;
+    juce::String name;
+    double offset = 0, total = 0;                           // seconds in the file, turned around if reversed
+    double secondsPerBeat = 0.5;                            // of the file, for each beat of the song
+    bool loops = false, reversed = false;
+    float gain = 1.0f;
+    Ticks fadeIn = 0, fadeOut = 0;
+};
+
 struct ClipItem
 {
-    int number = 0, pattern = 0, owner = 0;                 // owner is the track or group of the pattern
+    int number = 0, pattern = 0, owner = 0;                 // owner is the track or group it plays on; pattern is 0 for audio
     Ticks start = 0, length = 0, offset = 0;
     bool mute = false;
+    std::optional<AudioItem> audio;
 
     Ticks end() const       { return start + length; }
 };

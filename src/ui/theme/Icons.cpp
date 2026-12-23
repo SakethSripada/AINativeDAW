@@ -38,6 +38,7 @@ Source sourceOf (Icon icon)
         case Icon::maximize:        return { lucide::maximize, 24 };
         case Icon::minimize:        return { lucide::minimize, 24 };
         case Icon::panelBottom:     return { lucide::panelBottom, 24 };
+        case Icon::panelLeft:       return { lucide::panelLeft, 24 };
         case Icon::panelRight:      return { lucide::panelRight, 24 };
         case Icon::magnet:          return { lucide::magnet, 24 };
         case Icon::music:           return { lucide::music, 24 };
@@ -48,6 +49,8 @@ Source sourceOf (Icon icon)
         case Icon::check:           return { lucide::check, 24 };
         case Icon::settings:        return { lucide::settings, 24 };
         case Icon::keyboard:        return { lucide::keyboardMusic, 24 };
+        case Icon::package:         return { lucide::package, 24 };
+        case Icon::cable:           return { lucide::cable, 24 };
 
         case Icon::steps:           return { "M1.5 4.5h3v3h-3zM6.5 4.5h3v3h-3zM11.5 4.5h3v3h-3zM1.5 10.5h3M6.5 10.5h3M11.5 10.5h3", 16 };
         case Icon::notes:           return { "M1.5 4.5h5M8 8h6.5M4 11.5h5", 16 };

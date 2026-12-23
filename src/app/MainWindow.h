@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Autosave.h"
+#include "CollectFiles.h"
 #include "Document.h"
 #include "FileDialog.h"
 #include "SettingsStore.h"
@@ -12,7 +13,7 @@
 namespace daw::app
 {
 /** The main window. It shows one project and replaces it when another is opened. */
-class MainWindow final : public juce::DocumentWindow, private commands::Session::Listener
+class MainWindow final : public juce::DocumentWindow, private commands::Session::Listener, private library::SoundLibrary::Listener
 {
 public:
     MainWindow (te::Engine&, juce::PropertiesFile&);
@@ -42,6 +43,11 @@ private:
     std::unique_ptr<ToolWindow> settingsWindow, exportWindow;
     ExportOptions exportOptions;                        // as last used
     FileDialog fileDialog;
+    std::atomic<bool> isClosing { false };              // stops a search through folders
+    FileWorker soundFiles;                              // apart from the project's own files, because it can take long
+    library::SoundLibrary sounds;
+    SoundPlayer player;
+    ui::BrowserView::State browser;
     juce::ScopedMessageBox question;
 
     ui::MainView* view() const                          { return static_cast<ui::MainView*> (getContentComponent()); }
@@ -60,6 +66,14 @@ private:
     void save (bool shouldAskWhere, std::function<void()> afterwards = {});
     void write (const juce::File&, const std::function<void()>& afterwards);
     void afterSavingChanges (std::function<void()>);
+    void collectFiles();
+    void useCopies (const std::vector<Replacement>&);
+    void locateFiles();
+    void useLocated (const std::vector<Replacement>&);
+    void chooseSoundFolder (std::function<void (juce::File)> chosen);
+    void loadBrowser();
+    void saveBrowser();
+    void soundsChanged() override;
     void updateTitle();
     void projectChanged (const commands::Step&) override    { updateTitle(); }
 };
