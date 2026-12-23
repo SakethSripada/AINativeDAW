@@ -51,7 +51,7 @@ TEST_CASE_METHOD (Fixture, "a saved project can be moved with its samples", "[pr
 
     run ("song.tempo = 140; k = track.add('Kick'); k.vol = -4; s = device.add(k, 'sampler'); s.sample = '" + sample.getFullPathName().toStdString()
          + "'; clip.add(k, at=1, len=8bar, notes='1 3v60 4%50')");
-    run ("k = t1; t1.vol = -5");
+    run ("t1.vol = -5");
     REQUIRE (session.undo());
     REQUIRE (projectfile::save (session.project(), original.getChildFile ("Beat.song")));
     CHECK (session.canRedo());

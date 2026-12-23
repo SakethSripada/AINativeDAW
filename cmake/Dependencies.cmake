@@ -6,6 +6,25 @@
 
 include(FetchContent)
 
+# Our changes to a dependency are kept as a patch, each marked "DAW:" in the source. A
+# checkout of your own isn't changed behind your back, so there you apply it yourself.
+function(daw_apply_patch directory patch)
+    find_package(Git REQUIRED)
+    execute_process(COMMAND ${GIT_EXECUTABLE} apply --reverse --check ${patch}
+        WORKING_DIRECTORY ${directory} RESULT_VARIABLE is_missing OUTPUT_QUIET ERROR_QUIET)
+
+    if(NOT is_missing)
+        return()
+    endif()
+
+    if(FETCHCONTENT_SOURCE_DIR_TRACKTION)
+        message(FATAL_ERROR "Apply the patch first: git -C ${directory} apply ${patch}")
+    endif()
+
+    execute_process(COMMAND ${GIT_EXECUTABLE} apply ${patch}
+        WORKING_DIRECTORY ${directory} COMMAND_ERROR_IS_FATAL ANY)
+endfunction()
+
 # The JUCE commit that this Tracktion Engine revision is developed against.
 # Update the two together.
 FetchContent_Declare(JUCE
@@ -54,6 +73,7 @@ set(TE_ADD_EXAMPLES OFF CACHE BOOL "" FORCE)
 
 if(NOT DAW_DSP_ONLY)
     FetchContent_MakeAvailable(JUCE tracktion nlohmann_json asio)
+    daw_apply_patch(${tracktion_SOURCE_DIR} ${CMAKE_CURRENT_LIST_DIR}/patches/tracktion.patch)
 endif()
 
 if(DAW_BUILD_TESTS)

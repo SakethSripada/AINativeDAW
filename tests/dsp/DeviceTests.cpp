@@ -2,7 +2,7 @@
 #include "dsp/core/Denormals.h"
 #include "dsp/core/Math.h"
 #include <catch2/catch_test_macros.hpp>
-#include <chrono>
+#include <ctime>
 #include <complex>
 #include <cstdlib>
 #include <limits>
@@ -223,9 +223,10 @@ void checkSilenceCost (const Factory& create)
     auto device = prepared (create);
     const auto time = [&] (Stereo audio, std::span<const NoteEvent> events)
     {
-        const auto start = std::chrono::steady_clock::now();
+        // Processor time, as other programs may be running.
+        const auto start = std::clock();
         run (*device, audio, 512, events);
-        return std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count();
+        return (double) (std::clock() - start) / CLOCKS_PER_SEC;
     };
 
     const auto input = typicalInput (*device, 48000, 1.0);

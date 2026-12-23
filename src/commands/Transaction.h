@@ -31,7 +31,7 @@ public:
     std::function<bool (const juce::File&)> mayUseFile;
 
     void added (Ref);
-    void removed (Ref);                 // before the object goes, while it still has a name
+    void removed (Ref);                 // before the object goes, while it can still be asked
     void changed (Ref, std::string property, std::string before = {}, std::string after = {});
 
     /** Something the caller should know but didn't ask about. */

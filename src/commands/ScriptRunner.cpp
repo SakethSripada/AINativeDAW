@@ -64,7 +64,12 @@ Status assign (Transaction& t, const script::Statement& s, const Bindings& bindi
     {
         const auto property = findProperty (t.project, ref, s.target.property);
         if (! property) return property.error();
-        const auto value = combine (*property, property->get (t.project, ref), s.operation, s.value.text);
+        auto operand = s.value.text;
+
+        if (property->type == PropertyInfo::Type::object && s.value.type == script::Expression::Type::word)
+            if (const auto bound = bindings.find (operand); bound != bindings.end()) operand = bound->second.toString();
+
+        const auto value = combine (*property, property->get (t.project, ref), s.operation, operand);
         if (! value) return value.error();
 
         if (auto status = setProperty (t, ref, *property, *value); ! status)

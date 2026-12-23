@@ -127,20 +127,23 @@ TEST_CASE_METHOD (Fixture, "every documented example works and undoes completely
 TEST_CASE_METHOD (Fixture, "every property takes its limits, reads back and undoes", "[commands]")
 {
     run ("k = track.add('Kick'); c = clip.add(k, at=1, notes='1 3')");
-    auto properties = Registry::get().properties();
+    std::vector<std::pair<Ref, PropertyInfo>> properties;
+
+    for (auto& p : Registry::get().properties())
+        properties.emplace_back (Ref { p.kind, p.kind == Kind::song || p.kind == Kind::master ? 0 : 1 }, p);
+
+    int numDevices = 0;
 
     for (auto& type : devices::catalog())
     {
         run ("d = device.add(t1, '" + std::string (type.id) + "')");
-        auto* device = session.project().devicesOn ({ Kind::track, 1 }).front();
-        for (auto& p : parameterProperties (*device)) properties.push_back (p);
-        break;      // the others go through the same code
+        const Ref device { Kind::device, ++numDevices };
+        for (auto& p : parameterProperties (*session.project().device (numDevices))) properties.emplace_back (device, p);
     }
 
-    for (auto& p : properties)
+    for (auto& [ref, p] : properties)
     {
-        if (! p.set || p.type == PropertyInfo::Type::text) continue;
-        const Ref ref { p.kind, p.kind == Kind::song || p.kind == Kind::master ? 0 : 1 };
+        if (! p.set || p.type == PropertyInfo::Type::text || p.type == PropertyInfo::Type::object) continue;
         INFO (ref.toString() << "." << p.name);
         const auto original = p.get (session.project(), ref);
 
@@ -279,7 +282,7 @@ TEST_CASE_METHOD (Fixture, "devices are built into chains and keep their setting
     CHECK (contains (errorFrom ("d1.gian = 3"), "Did you mean gain"));
     CHECK (contains (errorFrom ("d1.channels = middle"), "Stereo, Left, Right, Swap, Mono"));
     CHECK (contains (errorFrom ("d1.gain = 40"), "outside"));
-    CHECK (contains (errorFrom ("device.add(t1, 'utilty')"), "there is no device"));
+    CHECK (contains (errorFrom ("device.add(t1, 'utilty')"), "there is no plugin 'utilty' installed"));
     CHECK (contains (help ("808"), "glide"));
     CHECK (contains (errorFrom ("d1.sidechain = t1"), "no sidechain input"));
 
@@ -313,4 +316,23 @@ TEST_CASE_METHOD (Fixture, "an 808 line renders", "[commands]")
     const auto audio = renderAudio (session.project());
     CHECK (audio.getMagnitude (0, audio.getNumSamples()) > 0.1f);
     CHECK (audio.getMagnitude (0, audio.getNumSamples()) < 1.5f);
+}
+
+TEST_CASE_METHOD (Fixture, "a compressor ducks to its sidechain", "[commands]")
+{
+    juce::TemporaryFile file (".wav");
+    test::writeConstant (file.getFile(), 0.5f, 4 * 44100);
+    const auto path = file.getFile().getFullPathName().toStdString();
+
+    // The kick is panned hard left, so the right side holds only the bass.
+    run ("kick = track.add('Kick'); bass = track.add('Bass')\n"
+         "s = device.add(kick, 'sampler'); s.sample = '" + path + "'; u = device.add(kick, 'utility')\n"
+         "b = device.add(bass, 'sampler'); b.velocity = 0%; b.sample = '" + path + "'\n"
+         "clip.add(bass, at=1, len=1bar, notes='1:4'); clip.add(kick, at=1.3, len=2, notes='1:1')\n"
+         "c = device.add(bass, 'compressor'); c.attack = 1ms; c.release = 50ms; c.thresh = -40dB; c.ratio = 100; c.sidechain = kick\n"
+         "kick.pan = -100");
+
+    const auto audio = renderAudio (session.project());
+    CHECK (audio.getSample (1, 30000) == Approx (0.5f).margin (0.02));
+    CHECK (std::abs (audio.getSample (1, 60000)) < 0.1f);
 }
