@@ -237,7 +237,7 @@ void Synth::updateFreeLfos (const Transport& transport, int position)
         const bool isSynced = patch.whole (p::of ((int) i, p::sync)) == 1;
 
         if (isSynced && transport.isPlaying)
-            freeCycles[i] = beats / SyncedLength::beats[(std::size_t) patch.whole (p::of ((int) i, p::length))];
+            freeCycles[i] = beats / LfoLength::beats (patch.whole (p::of ((int) i, p::length)));
 
         context.freeCycles[i] = freeCycles[i];
     }

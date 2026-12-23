@@ -11,12 +11,14 @@ std::unique_ptr<te::Edit> required (std::unique_ptr<te::Edit> edit)
     return edit;
 }
 
-bool isBuiltIntoEveryTrack (const te::Plugin& plugin)
+/** Parts of a track's own channel rather than devices in its chain. */
+bool isPartOfTrack (const te::Plugin& plugin)
 {
     return dynamic_cast<const te::VolumeAndPanPlugin*> (&plugin) != nullptr
             || dynamic_cast<const te::LevelMeterPlugin*> (&plugin) != nullptr
             || dynamic_cast<const te::VCAPlugin*> (&plugin) != nullptr
-            || dynamic_cast<const te::TextPlugin*> (&plugin) != nullptr;
+            || dynamic_cast<const te::TextPlugin*> (&plugin) != nullptr
+            || dynamic_cast<const te::AuxReturnPlugin*> (&plugin) != nullptr;
 }
 
 juce::Identifier counterFor (Kind kind)     { return "last" + juce::String (std::string (kindName (kind))); }
@@ -66,9 +68,15 @@ void Project::assignMissingRefs()
         if (numberOf (t->state) == 0)
             assignRef (t->state, Kind::track);
 
-        for (auto* d : devicesOn ({ Kind::track, numberOf (t->state) }))
+        const Ref ref { Kind::track, numberOf (t->state) };
+
+        for (auto* d : devicesOn (ref))
             if (numberOf (d->state) == 0)
                 assignRef (d->state, Kind::device);
+
+        for (auto* s : sendsOn (ref))
+            if (numberOf (s->state) == 0)
+                assignRef (s->state, Kind::device);
     }
 
     for (auto* d : devicesOn ({ Kind::master }))
@@ -180,7 +188,11 @@ std::string Project::nameOf (Ref ref) const
         case Kind::master:  return "Master";
         case Kind::track:   if (auto* t = track (ref.number)) return t->getName().toStdString(); break;
         case Kind::pattern: return patterns::find (*this, ref.number)[ids::name].toString().toStdString();
-        case Kind::device:  if (auto* d = device (ref.number)) return d->getName().toStdString(); break;
+        case Kind::device:
+            if (auto* send = dynamic_cast<te::AuxSendPlugin*> (device (ref.number))) return "Send to " + nameOf ({ Kind::track, targetOf (*send) });
+            if (auto* d = device (ref.number)) return d->getName().toStdString();
+            break;
+
         case Kind::clip:    if (auto p = patterns::findPlacement (*this, ref.number)) return p->pattern[ids::name].toString().toStdString(); break;
     }
 
@@ -250,8 +262,20 @@ std::vector<te::Plugin*> Project::devicesOn (Ref ref) const
 
     if (auto* list = deviceListOf (ref))
         for (auto* plugin : *list)
-            if (! isBuiltIntoEveryTrack (*plugin))
+            if (! isPartOfTrack (*plugin) && dynamic_cast<te::AuxSendPlugin*> (plugin) == nullptr)
                 result.push_back (plugin);
+
+    return result;
+}
+
+std::vector<te::AuxSendPlugin*> Project::sendsOn (Ref ref) const
+{
+    std::vector<te::AuxSendPlugin*> result;
+
+    if (auto* list = deviceListOf (ref))
+        for (auto* plugin : *list)
+            if (auto* send = dynamic_cast<te::AuxSendPlugin*> (plugin))
+                result.push_back (send);
 
     return result;
 }
@@ -260,6 +284,10 @@ te::Plugin* Project::device (int number) const
 {
     const auto search = [&] (Ref ref) -> te::Plugin*
     {
+        for (auto* s : sendsOn (ref))
+            if (numberOf (s->state) == number)
+                return s;
+
         for (auto* d : devicesOn (ref))
             if (numberOf (d->state) == number)
                 return d;

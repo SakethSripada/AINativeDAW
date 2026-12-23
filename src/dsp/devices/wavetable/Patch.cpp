@@ -182,7 +182,7 @@ LfoSettings Patch::lfo (int i, double beatsPerMinute) const
     s.numSteps = whole (p::of (i, p::numSteps));
 
     if (whole (p::of (i, p::sync)) == 1)
-        s.cyclesPerSample = beatsPerMinute / 60.0 / SyncedLength::beats[(std::size_t) whole (p::of (i, p::length))] / rate;
+        s.cyclesPerSample = beatsPerMinute / 60.0 / LfoLength::beats (whole (p::of (i, p::length))) / rate;
     else
         s.cyclesPerSample = (double) value (p::of (i, p::rate)) / rate;
 
