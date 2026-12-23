@@ -2,6 +2,7 @@
 #include "dsp/devices/bass808/Bass808.h"
 #include "dsp/devices/compressor/CompressorDevice.h"
 #include "dsp/devices/delay/DelayDevice.h"
+#include "dsp/devices/drum/DrumDevice.h"
 #include "dsp/devices/eq/EqDevice.h"
 #include "dsp/devices/filter/FilterDevice.h"
 #include "dsp/devices/limiter/LimiterDevice.h"
@@ -42,6 +43,7 @@ std::vector<DeviceType>& types()
     static std::vector<DeviceType> list
     {
         { "bass808", "808 Bass", "Bass drum synth with slides, punch, drive and long decays", make<dsp::Bass808Device> },
+        { "drum", "Drum Synth", "One drum per device: kick, snare, clap, hats, rim, tom, perc or cowbell", make<dsp::DrumDevice> },
         { "sampler", "Sampler", "Plays samples: one-shots, 808s, loops and multisampled instruments", make<dsp::SamplerDevice>, prepareForSampler },
         { "slicer", "Slicer", "Cuts a loop into slices and puts each on its own key", make<dsp::SlicerDevice>, prepareForSlicer },
         { "wavetable", "Wavetable", "Synth with two unison wavetable oscillators, two filters and a modulation matrix", make<dsp::WavetableDevice> },
