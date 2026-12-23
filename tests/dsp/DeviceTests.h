@@ -45,7 +45,8 @@ double responseDb (Processor&, double hz, double sampleRate);
 void checkCommon (const Factory&);
 
 /** Steps each continuous parameter across its range under a steady tone and fails on a click.
-    Not in checkCommon because some parameters, such as a delay's time, change pitch by design. */
+    Instruments hold a note and effects are fed a sine. Not in checkCommon because some
+    parameters, such as a delay's time, change pitch by design. */
 void checkNoClicks (const Factory&, std::span<const std::string_view> excludedIds = {});
 
 /** Compares the reported latency with where an impulse comes out. For devices that are

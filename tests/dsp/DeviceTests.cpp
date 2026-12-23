@@ -381,7 +381,13 @@ void checkCommon (const Factory& create)
 
 void checkNoClicks (const Factory& create, std::span<const std::string_view> excluded)
 {
-    const auto table = create()->parameters();
+    const auto reference = create();
+    const auto table = reference->parameters();
+
+    // An instrument makes the steady tone itself.
+    std::vector<NoteEvent> heldNote;
+    if (reference->isInstrument())
+        heldNote.push_back ({ NoteEvent::Type::on, 0, 1, 55.0f, 0.8f });
 
     for (std::size_t i = 0; i < table.size(); ++i)
     {
@@ -396,13 +402,13 @@ void checkNoClicks (const Factory& create, std::span<const std::string_view> exc
         // second difference around the step with that of the settled output on either side.
         auto device = prepared (create);
         device->setParameter (i, p.min);
-        auto audio = sine (200.0, 0.25f, 48000, 96000);
+        auto audio = device->isInstrument() ? Stereo (96000) : sine (200.0, 0.25f, 48000, 96000);
         Stereo first (48000), second (48000);
         std::copy_n (audio.left.begin(), 48000, first.left.begin());
         std::copy_n (audio.right.begin(), 48000, first.right.begin());
         std::copy_n (audio.left.begin() + 48000, 48000, second.left.begin());
         std::copy_n (audio.right.begin() + 48000, 48000, second.right.begin());
-        run (*device, first, 480);
+        run (*device, first, 480, heldNote);
         device->setParameter (i, p.max);
         run (*device, second, 480);
 
