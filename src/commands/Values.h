@@ -46,6 +46,9 @@ struct NoteSource { Ref ref; };
 /** Something with a list of devices: a track, a group or the master. */
 struct ChannelRef { Ref ref; };
 
+/** A value that can be automated: d2.freq. */
+struct PropertyRef { Ref ref; std::string name; };
+
 /** A built-in instrument or effect by its id, or an installed plugin. */
 struct DeviceTypeId
 {
@@ -72,6 +75,7 @@ DAW_VALUE_TYPE (Notes, "notes")
 DAW_VALUE_TYPE (BarRange, "bars")
 DAW_VALUE_TYPE (NoteSource, "pattern|clip")
 DAW_VALUE_TYPE (ChannelRef, "track|master")
+DAW_VALUE_TYPE (PropertyRef, "object.property")
 DAW_VALUE_TYPE (TrackRef, "track")
 DAW_VALUE_TYPE (PatternRef, "pattern")
 DAW_VALUE_TYPE (ClipRef, "clip")

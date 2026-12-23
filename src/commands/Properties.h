@@ -23,6 +23,18 @@ PropertyInfo choiceProperty (Kind, std::string name, std::string doc, std::vecto
                              std::function<int (const Project&, Ref)> get,
                              std::function<void (Transaction&, Ref, int)> set);
 
+/** Lets a property be automated through the parameter behind it. The conversions go between
+    the parameter's own value and the property's; without them the two are the same. */
+PropertyInfo automatable (PropertyInfo, std::function<te::AutomatableParameter* (const Project&, Ref)>,
+                          std::function<double (double)> fromParameter = {}, std::function<double (double)> toParameter = {});
+
+/** Between a fader's position and decibels. */
+inline double faderDecibels (double position)      { return te::volumeFaderPositionToDB ((float) position); }
+inline double faderPosition (double decibels)      { return te::decibelsToVolumeFaderPosition ((float) decibels); }
+
+/** The parameter to automate, or null if there is none. */
+te::AutomatableParameter* parameterOf (const Project&, Ref, const PropertyInfo&);
+
 /** Every property of an existing object, including a device's own parameters. */
 std::vector<PropertyInfo> propertiesOf (const Project&, Ref);
 Result<PropertyInfo> findProperty (const Project&, Ref, std::string_view name);

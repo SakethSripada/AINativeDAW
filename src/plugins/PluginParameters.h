@@ -15,6 +15,9 @@ te::AutomatableParameter* findParameter (const te::ExternalPlugin&, std::string_
 /** The value as the plugin displays it: "800 Hz", "Saw". */
 std::string displayedValue (const te::ExternalPlugin&, const te::AutomatableParameter&);
 
+/** What it would display at a position from 0 to 1. */
+std::string displayedValue (const te::ExternalPlugin&, const te::AutomatableParameter&, float position);
+
 /** The position from 0 to 1 at which the plugin would display this text. "@0.42" is a
     position itself. Numbers without a unit are taken in the plugin's own unit. */
 Result<float> positionFor (const te::ExternalPlugin&, const te::AutomatableParameter&, std::string_view text);

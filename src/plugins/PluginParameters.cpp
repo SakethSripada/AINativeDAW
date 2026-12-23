@@ -136,8 +136,13 @@ std::vector<te::AutomatableParameter*> searchParameters (const te::ExternalPlugi
 
 std::string displayedValue (const te::ExternalPlugin& plugin, const te::AutomatableParameter& parameter)
 {
-    if (auto* p = rawParameter (plugin, parameter)) return shortened (textAt (*p, parameter.getCurrentExplicitValue())).toStdString();
-    return const_cast<te::AutomatableParameter&> (parameter).getCurrentValueAsString().toStdString();
+    return displayedValue (plugin, parameter, parameter.getCurrentExplicitValue());
+}
+
+std::string displayedValue (const te::ExternalPlugin& plugin, const te::AutomatableParameter& parameter, float position)
+{
+    if (auto* p = rawParameter (plugin, parameter)) return shortened (textAt (*p, position)).toStdString();
+    return const_cast<te::AutomatableParameter&> (parameter).valueToString (position).toStdString();
 }
 
 Result<float> positionFor (const te::ExternalPlugin& plugin, const te::AutomatableParameter& parameter, std::string_view given)

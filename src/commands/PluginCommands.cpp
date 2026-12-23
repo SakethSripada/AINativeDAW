@@ -55,7 +55,7 @@ Result<PropertyInfo> findPluginProperty (const te::ExternalPlugin& plugin, std::
         return owner != nullptr ? owner->getAutomatableParameterByID (id).get() : nullptr;
     };
 
-    return textProperty (Kind::device, parameter->getParameterName().toStdString(), "A plugin parameter",
+    auto property = textProperty (Kind::device, parameter->getParameterName().toStdString(), "A plugin parameter",
         [find] (const Project& p, Ref ref)
         {
             const auto* target = find (p, ref);
@@ -70,6 +70,12 @@ Result<PropertyInfo> findPluginProperty (const te::ExternalPlugin& plugin, std::
             setParameter (t, *target, *position);
             return Ok {};
         });
+
+    const auto owner = [] (const te::AutomatableParameter& p) -> const te::ExternalPlugin& { return *dynamic_cast<const te::ExternalPlugin*> (p.getPlugin()); };
+    property.automation = AutomationInfo { find,
+        [owner] (const te::AutomatableParameter& p, float position)           { return plugins::displayedValue (owner (p), p, position); },
+        [owner] (const te::AutomatableParameter& p, const std::string& text)  { return plugins::positionFor (owner (p), p, text); } };
+    return property;
 }
 
 std::string describePlugin (const te::ExternalPlugin& plugin)

@@ -2,6 +2,7 @@
 #include "dsp/core/Denormals.h"
 #include "dsp/synth/FactoryTables.h"
 #include <bit>
+#include <tuple>
 
 namespace daw::dsp
 {
