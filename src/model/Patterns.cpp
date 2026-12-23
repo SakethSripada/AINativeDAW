@@ -1,4 +1,5 @@
 #include "Patterns.h"
+#include "model/NoteExpression.h"
 #include <set>
 #include <unordered_map>
 
@@ -363,6 +364,16 @@ bool isPlacement (const te::MidiClip& clip)
     return clip.state.hasProperty (ids::patternRef);
 }
 
+/** Whether the track's first instrument understands NoteExpression.h. */
+static bool hasBuiltInInstrument (const te::Track& track)
+{
+    for (auto* plugin : track.pluginList)
+        if (plugin->isSynth())
+            return plugin->getPluginType() == ids::devicePluginType;
+
+    return false;
+}
+
 juce::MidiMessageSequence createPlaybackSequence (const te::MidiClip& clip)
 {
     jassert (! clip.canUseProxy());
@@ -377,12 +388,26 @@ juce::MidiMessageSequence createPlaybackSequence (const te::MidiClip& clip)
     const int midiChannel = clip.getMidiChannel().getChannelNumber();
     const int clipNumber = Project::numberOf (clip.state);
 
-    for (const auto& tree : laneFor (pattern, track->itemID))
+    const auto lane = laneFor (pattern, track->itemID);
+    const bool usesExpression = hasBuiltInInstrument (*track);
+    const bool hasPanOrFine = std::any_of (lane.begin(), lane.end(), [] (auto tree) { return tree.hasProperty (ids::pan) || tree.hasProperty (ids::fine); });
+
+    for (const auto& tree : lane)
     {
         const auto note = toNote (tree);
 
         if (note.mute || note.start >= patternLength || ! plays (note, clipNumber))
             continue;
+
+        if (usesExpression && note.slide)
+        {
+            expression::addSlide (sequence, midiChannel, note, toBeats (note.start));
+            continue;
+        }
+
+        // Sent for every note: starting mid-clip replays the last value of each controller.
+        if (usesExpression && hasPanOrFine)
+            expression::addPanAndFine (sequence, midiChannel, note, toBeats (note.start));
 
         const auto end = std::min (patternLength, note.start + note.length);
         sequence.addEvent (juce::MidiMessage::noteOn (midiChannel, note.pitch, (juce::uint8) note.velocity), toBeats (note.start));

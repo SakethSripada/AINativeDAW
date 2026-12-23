@@ -18,6 +18,9 @@ inline const juce::Identifier ref         { "dawRef" };         // on tracks, de
 inline const juce::Identifier patternRef  { "dawPattern" };     // on clips
 inline const juce::Identifier rootPitch   { "dawRoot" };        // on tracks
 
+inline constexpr const char* devicePluginType = "dawDevice";       // Tracktion plugin type of every built-in device
+inline const juce::Identifier deviceType  { "dawDeviceType" };   // which one it is
+
 inline const juce::Identifier name        { "name" };
 inline const juce::Identifier owner       { "owner" };
 inline const juce::Identifier channel     { "channel" };

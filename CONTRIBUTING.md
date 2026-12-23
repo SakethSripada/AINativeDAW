@@ -10,8 +10,9 @@ Read [docs/architecture.md](docs/architecture.md) first.
 | `src/base`, `src/notation` | Error type; the text form of notes and time | nothing |
 | `src/platform` | JUCE and Tracktion Engine, compiled once | |
 | `src/model` | Projects: what this application adds to Tracktion's edit | platform, notation |
-| `src/commands` | Every way of reading or changing a project | model |
-| `src/engine` | Engine setup and playback hooks | model, dsp |
+| `src/devices` | Hosts the DSP library's instruments and effects in the engine | dsp, model |
+| `src/commands` | Every way of reading or changing a project | model, devices |
+| `src/engine` | Engine setup and playback hooks | model, devices |
 | `tests` | Mirrors `src` | |
 
 ## Rules

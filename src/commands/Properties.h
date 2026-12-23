@@ -19,6 +19,17 @@ PropertyInfo textProperty (Kind, std::string name, std::string doc,
                            std::function<std::string (const Project&, Ref)> get,
                            std::function<Status (Transaction&, Ref, const std::string&)> set);
 
+PropertyInfo choiceProperty (Kind, std::string name, std::string doc, std::vector<std::string> choices,
+                             std::function<int (const Project&, Ref)> get,
+                             std::function<void (Transaction&, Ref, int)> set);
+
+/** Every property of an existing object, including a device's own parameters. */
+std::vector<PropertyInfo> propertiesOf (const Project&, Ref);
+Result<PropertyInfo> findProperty (const Project&, Ref, std::string_view name);
+
+/** "min..max" with units, or the choices. */
+std::string printRange (const PropertyInfo&);
+
 /** Sets a property from its text form and records the change. */
 Status setProperty (Transaction&, Ref, const PropertyInfo&, const std::string& value);
 }

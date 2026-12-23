@@ -57,9 +57,9 @@ Result<Session::Outcome> Session::run (const std::string& source, const ScriptOp
 
 Status Session::setProperty (Ref ref, std::string_view name, const std::string& value, const Author& author)
 {
-    const auto* property = Registry::get().findProperty (ref.kind, name);
-    if (property == nullptr) return Error { "a " + std::string (kindName (ref.kind)) + " has no '" + std::string (name) + "'" };
     if (! content->exists (ref)) return Error { "there is no " + ref.toString() };
+    const auto property = findProperty (*content, ref, name);
+    if (! property) return property.error();
 
     const auto outcome = transact (property->name, author, {}, [&] (Transaction& t) { return commands::setProperty (t, ref, *property, value); });
     if (! outcome) return outcome.error();
