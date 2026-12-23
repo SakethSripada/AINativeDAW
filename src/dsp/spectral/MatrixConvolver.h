@@ -33,6 +33,9 @@ public:
     /** Transforms one partition of a response into the kernel that isn't in use. */
     void loadPartition (int path, int partition, const float* taps);
 
+    /** Gives a path the same partition as another that was just loaded, for the price of a copy. */
+    void copyPartition (int fromPath, int toPath, int partition);
+
     /** Switches to the loaded kernel over one partition, starting with the next one. */
     void fadeToLoaded (bool hasCrossPaths);
 
