@@ -1,4 +1,5 @@
 #include "Pitch.h"
+#include <algorithm>
 #include <array>
 #include <cctype>
 

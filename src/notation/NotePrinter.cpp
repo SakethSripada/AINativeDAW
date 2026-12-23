@@ -3,6 +3,7 @@
 #include "base/Text.h"
 #include <algorithm>
 #include <cctype>
+#include <iterator>
 
 namespace daw::notation
 {
