@@ -1,12 +1,16 @@
 # Contributing
 
+Read [docs/architecture.md](docs/architecture.md) first.
+
 ## Layout
 
 | Directory | Contents | May depend on |
 |---|---|---|
 | `src/dsp` | Instruments, effects and the DSP toolkit, in plain C++20 | nothing |
+| `src/base`, `src/notation` | Error type; the text form of notes and time | nothing |
 | `src/platform` | JUCE and Tracktion Engine, compiled once | |
-| `src/model` | What this project adds to Tracktion's edit tree | platform |
+| `src/model` | Projects: what this application adds to Tracktion's edit | platform, notation |
+| `src/commands` | Every way of reading or changing a project | model |
 | `src/engine` | Engine setup and playback hooks | model, dsp |
 | `tests` | Mirrors `src` | |
 

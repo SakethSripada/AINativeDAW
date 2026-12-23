@@ -1,0 +1,94 @@
+# Architecture
+
+A desktop DAW in C++20 in which the interface, scripts and AI agents all drive the project
+through the same commands. [Tracktion Engine](https://github.com/Tracktion/tracktion_engine)
+provides playback, mixing, recording, tempo, plugin hosting and rendering, on top of
+[JUCE](https://juce.com). This project adds the pattern model, the command layer, the
+instruments and effects, and the interface.
+
+```
+  interface      scripts      agents (MCP)
+       \            |            /
+                commands               one registry, one undo history
+                    |
+                  model                patterns, clips, refs
+                    |
+        Tracktion Engine and JUCE      playback graph, plugins, audio devices
+                    |
+                   dsp                 instruments and effects, no dependencies
+```
+
+## Commands
+
+`src/commands` is the only way to change a project.
+
+- A **command** is a struct declared once with its arguments, documentation and a working
+  example (`TrackCommands.h`). A **property** is a value on an object, such as `t3.vol`.
+  Both are listed in the `Registry`. Script parsing, error messages, help and tests are
+  generated from it.
+- A **session** runs commands. Each script or interface action is one transaction: it
+  becomes one named undo step and one revision, or it leaves no trace. The session records
+  what changed and who changed it, so an agent can ask what happened since it last looked
+  and can't overwrite the user's newer edits unnoticed.
+- The interface calls commands with typed arguments through `Session::perform`. Agents send
+  a script, a short text with one call or assignment per line:
+
+  ```
+  k = track.add('Kick')
+  k.vol = -4dB
+  c = clip.add(k, at=1, len=8bar, notes='1 2.75 | 1 2.5')
+  ```
+
+- `read` answers questions about the project as compact text rather than JSON. A
+  sixteen-step hi-hat costs an agent a few tokens instead of several hundred.
+
+To add a feature, add its command or property first. The tests in
+`tests/commands/session_test.cpp` then run its example, undo it and redo it without further
+work.
+
+## Model
+
+A project is a Tracktion `Edit`. Its state is one `ValueTree`, which is also what is saved.
+
+- **Refs** (`t3`, `pat2`, `c14`, `d7`) are permanent short names. They are stored in the
+  project and never reused.
+- A **pattern** belongs to a track, or to a group, where it holds notes for every track
+  inside. This is how drums are written across several channels.
+- Every note **clip** places a pattern on the timeline. It is an empty Tracktion clip on
+  each track involved. The engine's playback hook (`EngineHost.cpp`) fetches the notes from
+  the pattern when playback is built, so editing a pattern changes all its clips and nothing
+  is copied.
+- Times in notes and patterns are whole ticks, 3840 to a beat.
+
+Tracktion's parameter setters bypass undo, so commands set parameters through
+`setParameter` in `Transaction.h`.
+
+## Threads
+
+| Thread | Does |
+|---|---|
+| Message | Every read and write of the model, plugin creation, building playback |
+| Audio | Processing only: no allocation, locks, file access or model access |
+| Workers | Rendering, file decoding, analysis, network. They hand results to the message thread |
+
+A worker may wait for the message thread, so the message thread must never wait for a worker
+that uses the engine.
+
+## Instruments and effects
+
+`src/dsp` has no dependency on JUCE or Tracktion. A device implements `Processor.h` and
+describes its parameters in one table. A single adapter hosts all of them in the engine, so
+a new device needs no code outside its own folder except, if it wants one, a custom view.
+The tests that every device must pass are in `tests/dsp/DeviceTests.h`.
+
+## Dependencies
+
+| Library | Licence | Use |
+|---|---|---|
+| JUCE | AGPLv3 or commercial | Windows, drawing, audio devices, plugin formats |
+| Tracktion Engine | GPLv3 or commercial | Playback engine |
+| Signalsmith Stretch (inside Tracktion) | MIT | Time stretching |
+| Catch2 | BSL-1.0 | Tests |
+
+JUCE and Tracktion are pinned to a commit in `cmake/Dependencies.cmake`, because Tracktion
+follows JUCE's development branch.

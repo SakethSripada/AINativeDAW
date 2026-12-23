@@ -63,11 +63,18 @@ std::unique_ptr<te::Engine> createEngine (const juce::String& applicationName)
     return std::make_unique<te::Engine> (applicationName, std::make_unique<UI>(), std::make_unique<Behaviour>());
 }
 
-std::unique_ptr<te::Edit> createEmptyEdit (te::Engine& engine)
+std::unique_ptr<Project> createProject (te::Engine& engine)
 {
-    te::Edit::Options options { engine, te::createEmptyEdit (engine), te::ProjectItemID::createNewID (te::ProjectID {}) };
+    return openProject (engine, te::createEmptyEdit (engine));
+}
+
+std::unique_ptr<Project> openProject (te::Engine& engine, juce::ValueTree state)
+{
+    te::Edit::Options options { engine, std::move (state), te::ProjectItemID::createNewID (te::ProjectID {}) };
     options.numUndoLevelsToStore = 500;
     options.defaultMasterVolumedB = 0.0f;
-    return te::Edit::createEdit (options);
+    options.numAudioTracks = 0;
+    auto edit = te::Edit::createEdit (options);
+    return edit != nullptr ? std::make_unique<Project> (std::move (edit)) : nullptr;
 }
 }

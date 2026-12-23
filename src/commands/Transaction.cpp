@@ -1,0 +1,72 @@
+#include "Transaction.h"
+
+namespace daw::commands
+{
+namespace
+{
+class ParameterChange final : public juce::UndoableAction
+{
+public:
+    ParameterChange (te::AutomatableParameter& p, float newValue)
+        : edit (p.getEdit()), owner (p.getOwnerID()), parameter (p.paramID), before (p.getCurrentBaseValue()), after (newValue) {}
+
+    bool perform() override             { return apply (after); }
+    bool undo() override                { return apply (before); }
+    int getSizeInUnits() override       { return 1; }
+
+private:
+    te::Edit& edit;
+    te::EditItemID owner;               // looked up each time: undoing a delete makes a new plugin object
+    juce::String parameter;
+    float before, after;
+
+    bool apply (float value)
+    {
+        const auto plugin = edit.getMasterVolumePlugin()->itemID == owner ? te::Plugin::Ptr (edit.getMasterVolumePlugin())
+                                                                         : edit.getPluginCache().getPluginFor (owner);
+        const auto target = plugin != nullptr ? plugin->getAutomatableParameterByID (parameter) : nullptr;
+
+        if (target == nullptr)
+            return false;
+
+        target->setParameter (value, juce::sendNotificationSync);
+        return true;
+    }
+};
+}
+
+Change Change::reversed() const
+{
+    auto c = *this;
+    std::swap (c.before, c.after);
+    if (type == Type::added)   { c.type = Type::removed; std::swap (c.before, c.after); }
+    if (type == Type::removed) { c.type = Type::added;   std::swap (c.before, c.after); }
+    return c;
+}
+
+std::string Change::toString() const
+{
+    const auto name = object.toString();
+    if (type == Type::added)    return "+ " + name + " \"" + after + "\"";
+    if (type == Type::removed)  return "- " + name + " \"" + after + "\"";
+    return name + "." + property + (before.empty() && after.empty() ? "" : " " + before + " > " + after);
+}
+
+void Transaction::added (Ref ref)       { changeList.push_back ({ Change::Type::added, ref, {}, {}, project.nameOf (ref) }); }
+void Transaction::removed (Ref ref)     { changeList.push_back ({ Change::Type::removed, ref, {}, {}, project.nameOf (ref) }); }
+
+void Transaction::changed (Ref ref, std::string property, std::string before, std::string after)
+{
+    changeList.push_back ({ Change::Type::changed, ref, std::move (property), std::move (before), std::move (after) });
+}
+
+void Transaction::notice (std::string text)     { noticeList.push_back (std::move (text)); }
+
+void setParameter (Transaction& t, te::AutomatableParameter& parameter, float value)
+{
+    value = parameter.getValueRange().clipValue (value);
+
+    if (value != parameter.getCurrentBaseValue())
+        t.project.undo().perform (new ParameterChange (parameter, value));
+}
+}

@@ -1,0 +1,111 @@
+#include "Registry.h"
+#include "commands/NoteCommands.h"
+#include "commands/PatternCommands.h"
+#include "commands/SongCommands.h"
+#include "commands/TrackCommands.h"
+
+namespace daw::commands
+{
+const Registry& Registry::get()
+{
+    static const Registry registry = []
+    {
+        Registry r;
+        addSongCommands (r);
+        addTrackCommands (r);
+        addPatternCommands (r);
+        addNoteCommands (r);
+        return r;
+    }();
+
+    return registry;
+}
+
+void Registry::add (PropertyInfo info)
+{
+    jassert (findProperty (info.kind, info.name) == nullptr);
+    propertyList.push_back (std::move (info));
+}
+
+const CommandInfo* Registry::findCommand (std::string_view id) const
+{
+    for (auto& c : commandList)
+        if (c.id == id)
+            return &c;
+
+    return nullptr;
+}
+
+const PropertyInfo* Registry::findProperty (Kind kind, std::string_view name) const
+{
+    for (auto& p : propertyList)
+        if (p.kind == kind && p.name == name)
+            return &p;
+
+    return nullptr;
+}
+
+std::string CommandInfo::signature() const
+{
+    std::string text = id + "(";
+
+    for (auto& a : arguments)
+    {
+        if (&a != &arguments.front()) text += ", ";
+        text += a.name + (a.isOptional ? "?:" : ":") + a.type + (a.isList ? "..." : "");
+
+        if (a.min != a.max)
+            text += " " + printNumber (a.min) + ".." + printNumber (a.max, a.unit);
+    }
+
+    return text + ")" + (result ? " -> " + std::string (kindName (*result)) : "");
+}
+
+namespace detail
+{
+const script::Expression* findArgument (const ArgumentList& given, std::string_view name, std::size_t place)
+{
+    for (std::size_t i = 0; i < given.size(); ++i)
+        if (given[i].name == name || (given[i].name.empty() && i == place))
+            return &given[i].value;
+
+    return nullptr;
+}
+
+Status checkNames (const ArgumentList& given, const std::vector<ArgumentInfo>& infos)
+{
+    std::vector<std::string> names, used;
+    for (auto& info : infos) names.push_back (info.name);
+
+    for (std::size_t i = 0; i < given.size(); ++i)
+    {
+        if (given[i].name.empty() && i >= infos.size())
+            return Error { "takes at most " + std::to_string (infos.size()) + " arguments" };
+
+        const auto name = given[i].name.empty() ? names[i] : given[i].name;
+
+        if (std::find (names.begin(), names.end(), name) == names.end())
+        {
+            std::string list;
+            for (auto& n : names) list += (list.empty() ? "" : ", ") + n;
+            return Error { "has no argument '" + name + "'; it takes " + list };
+        }
+
+        if (std::find (used.begin(), used.end(), name) != used.end())
+            return Error { "is given '" + name + "' twice" };
+
+        used.push_back (name);
+    }
+
+    return Ok {};
+}
+
+Status checkRange (double value, double min, double max, Unit unit)
+{
+    if (min != max && (value < min || value > max))
+        return Error { printNumber (value, unit) + " is outside " + printNumber (min) + ".." + printNumber (max, unit) };
+
+    return Ok {};
+}
+}
+}

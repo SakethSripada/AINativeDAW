@@ -8,20 +8,27 @@
     NOTE and PATTERN, wherever they appear in the tree. */
 namespace daw::ids
 {
+inline const juce::Identifier project     { "DAW_PROJECT" };
 inline const juce::Identifier patterns    { "DAW_PATTERNS" };
 inline const juce::Identifier pattern     { "DAW_PATTERN" };
 inline const juce::Identifier lane        { "DAW_LANE" };
 inline const juce::Identifier note        { "DAW_NOTE" };
 
-inline const juce::Identifier id          { "id" };
+inline const juce::Identifier ref         { "dawRef" };         // on tracks, devices, patterns and clips
+inline const juce::Identifier patternRef  { "dawPattern" };     // on clips
+inline const juce::Identifier rootPitch   { "dawRoot" };        // on tracks
+
 inline const juce::Identifier name        { "name" };
+inline const juce::Identifier owner       { "owner" };
 inline const juce::Identifier channel     { "channel" };
 inline const juce::Identifier start       { "start" };
 inline const juce::Identifier length      { "length" };
 inline const juce::Identifier pitch       { "pitch" };
 inline const juce::Identifier velocity    { "velocity" };
+inline const juce::Identifier slide       { "slide" };
+inline const juce::Identifier chance      { "chance" };
 inline const juce::Identifier mute        { "mute" };
-
-inline const juce::Identifier patternId   { "dawPattern" };
-inline const juce::Identifier placementId { "dawPlacement" };
+inline const juce::Identifier pan         { "pan" };
+inline const juce::Identifier fine        { "fine" };
+inline const juce::Identifier release     { "release" };
 }

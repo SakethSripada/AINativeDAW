@@ -1,0 +1,273 @@
+#include "Project.h"
+#include "Patterns.h"
+
+namespace daw
+{
+namespace
+{
+std::unique_ptr<te::Edit> required (std::unique_ptr<te::Edit> edit)
+{
+    jassert (edit != nullptr);
+    return edit;
+}
+
+bool isBuiltIntoEveryTrack (const te::Plugin& plugin)
+{
+    return dynamic_cast<const te::VolumeAndPanPlugin*> (&plugin) != nullptr
+            || dynamic_cast<const te::LevelMeterPlugin*> (&plugin) != nullptr
+            || dynamic_cast<const te::VCAPlugin*> (&plugin) != nullptr
+            || dynamic_cast<const te::TextPlugin*> (&plugin) != nullptr;
+}
+
+/** The highest number any object of this kind has, for projects whose counters are missing. */
+int highestRef (const juce::ValueTree& tree, Kind kind)
+{
+    const bool isKind = kind == Kind::track   ? te::TrackList::isTrack (tree)
+                      : kind == Kind::pattern ? tree.hasType (ids::pattern)
+                      : kind == Kind::device  ? tree.hasType (te::IDs::PLUGIN)
+                                              : te::Clip::isClipState (tree);
+    int highest = isKind ? Project::numberOf (tree) : 0;
+
+    for (const auto& child : tree)
+        highest = std::max (highest, highestRef (child, kind));
+
+    return highest;
+}
+}
+
+Project::Project (std::unique_ptr<te::Edit> edit)
+    : content (required (std::move (edit))), noTimedTransactions (*content)
+{
+    // Undo removes nodes by index, so nodes must not appear on their own part-way through a
+    // step. Tracktion makes its scene list from inside the action that adds the first track,
+    // which records the two in the wrong order and makes undo delete an unrelated node.
+    content->getSceneList();
+    content->state.getOrCreateChildWithName (ids::project, nullptr);
+    content->state.getOrCreateChildWithName (ids::patterns, nullptr);
+
+    assignMissingRefs();
+    undo().clearUndoHistory();
+}
+
+std::unique_ptr<Project> Project::createCopyForChecking() const
+{
+    return std::make_unique<Project> (te::Edit::createEditForExamining (content->engine, content->state.createCopy()));
+}
+
+void Project::assignMissingRefs()
+{
+    for (auto* t : tracks())
+    {
+        if (numberOf (t->state) == 0)
+            assignRef (t->state, Kind::track);
+
+        for (auto* d : devicesOn ({ Kind::track, numberOf (t->state) }))
+            if (numberOf (d->state) == 0)
+                assignRef (d->state, Kind::device);
+    }
+
+    for (auto* d : devicesOn ({ Kind::master }))
+        if (numberOf (d->state) == 0)
+            assignRef (d->state, Kind::device);
+}
+
+Ref Project::assignRef (juce::ValueTree tree, Kind kind)
+{
+    // The counters stay out of the undo history, so a number isn't handed out twice.
+    auto counters = content->state.getChildWithName (ids::project);
+    const juce::Identifier counter ("last" + juce::String (std::string (kindName (kind))));
+
+    if (! counters.hasProperty (counter))
+        counters.setProperty (counter, highestRef (content->state, kind), nullptr);
+
+    const int number = (int) counters[counter] + 1;
+    counters.setProperty (counter, number, nullptr);
+    tree.setProperty (ids::ref, number, nullptr);
+    return { kind, number };
+}
+
+Result<Ref> Project::find (const std::string& text) const
+{
+    if (const auto ref = Ref::parse (text))
+    {
+        if (exists (*ref))
+            return *ref;
+
+        return Error { "there is no " + text };
+    }
+
+    std::vector<Ref> matches;
+    const juce::String wanted (juce::CharPointer_UTF8 (text.c_str()));
+
+    for (auto* t : tracks())
+    {
+        const Ref trackRef { Kind::track, numberOf (t->state) };
+
+        if (t->getName().equalsIgnoreCase (wanted))
+            matches.push_back (trackRef);
+
+        for (auto* d : devicesOn (trackRef))
+            if (d->getName().equalsIgnoreCase (wanted))
+                matches.push_back ({ Kind::device, numberOf (d->state) });
+    }
+
+    for (const auto& pattern : patterns::all (*this))
+        if (pattern[ids::name].toString().equalsIgnoreCase (wanted))
+            matches.push_back ({ Kind::pattern, numberOf (pattern) });
+
+    if (matches.size() == 1)
+        return matches.front();
+
+    if (matches.empty())
+        return Error { "nothing is called '" + text + "'" };
+
+    std::string list;
+    for (auto& m : matches) list += (list.empty() ? "" : ", ") + m.toString();
+    return Error { "'" + text + "' could be any of " + list + "; use one of those" };
+}
+
+bool Project::exists (Ref ref) const
+{
+    switch (ref.kind)
+    {
+        case Kind::song:
+        case Kind::master:  return true;
+        case Kind::track:   return track (ref.number) != nullptr;
+        case Kind::pattern: return patterns::find (*this, ref.number).isValid();
+        case Kind::clip:    return patterns::findPlacement (*this, ref.number).has_value();
+        case Kind::device:  return device (ref.number) != nullptr;
+    }
+
+    return false;
+}
+
+std::string Project::nameOf (Ref ref) const
+{
+    switch (ref.kind)
+    {
+        case Kind::song:    return content->getName().toStdString();
+        case Kind::master:  return "Master";
+        case Kind::track:   if (auto* t = track (ref.number)) return t->getName().toStdString(); break;
+        case Kind::pattern: return patterns::find (*this, ref.number)[ids::name].toString().toStdString();
+        case Kind::device:  if (auto* d = device (ref.number)) return d->getName().toStdString(); break;
+        case Kind::clip:    if (auto p = patterns::findPlacement (*this, ref.number)) return p->pattern[ids::name].toString().toStdString(); break;
+    }
+
+    return {};
+}
+
+//==============================================================================
+std::vector<te::Track*> Project::tracks() const
+{
+    std::vector<te::Track*> result;
+
+    for (auto* t : te::getAllTracks (*content))
+        if (t->isAudioTrack() || t->isFolderTrack())
+            result.push_back (t);
+
+    return result;
+}
+
+te::Track* Project::track (int number) const
+{
+    for (auto* t : tracks())
+        if (numberOf (t->state) == number)
+            return t;
+
+    return nullptr;
+}
+
+bool Project::isGroup (const te::Track& t)      { return t.isFolderTrack(); }
+int Project::rootPitch (const te::Track& t)     { return t.state.getProperty (ids::rootPitch, 60); }
+
+std::vector<te::AudioTrack*> Project::channelsOf (te::Track& t)
+{
+    std::vector<te::AudioTrack*> channels;
+
+    if (auto* audio = dynamic_cast<te::AudioTrack*> (&t))
+        channels.push_back (audio);
+    else
+        for (auto* child : t.getAllAudioSubTracks (true))
+            channels.push_back (child);
+
+    return channels;
+}
+
+te::VolumeAndPanPlugin* Project::volumeOf (Ref ref) const
+{
+    if (ref.kind == Kind::master)
+        return content->getMasterVolumePlugin().get();
+
+    auto* t = track (ref.number);
+    if (auto* audio = dynamic_cast<te::AudioTrack*> (t))   return audio->getVolumePlugin();
+    if (auto* folder = dynamic_cast<te::FolderTrack*> (t)) return folder->getVolumePlugin();
+    return nullptr;
+}
+
+te::PluginList* Project::deviceListOf (Ref ref) const
+{
+    if (ref.kind == Kind::master)
+        return &content->getMasterPluginList();
+
+    auto* t = track (ref.number);
+    return t != nullptr ? &t->pluginList : nullptr;
+}
+
+std::vector<te::Plugin*> Project::devicesOn (Ref ref) const
+{
+    std::vector<te::Plugin*> result;
+
+    if (auto* list = deviceListOf (ref))
+        for (auto* plugin : *list)
+            if (! isBuiltIntoEveryTrack (*plugin))
+                result.push_back (plugin);
+
+    return result;
+}
+
+te::Plugin* Project::device (int number) const
+{
+    const auto search = [&] (Ref ref) -> te::Plugin*
+    {
+        for (auto* d : devicesOn (ref))
+            if (numberOf (d->state) == number)
+                return d;
+
+        return nullptr;
+    };
+
+    if (auto* d = search ({ Kind::master }))
+        return d;
+
+    for (auto* t : tracks())
+        if (auto* d = search ({ Kind::track, numberOf (t->state) }))
+            return d;
+
+    return nullptr;
+}
+
+//==============================================================================
+notation::Ticks Project::ticksPerBar() const
+{
+    return content->tempoSequence.getTimeSig (0)->numerator.get() * notation::ticksPerBeat;
+}
+
+notation::Ticks Project::toTicks (const notation::Position& p) const
+{
+    te::tempo::BarsAndBeats position;
+    position.bars = p.bar - 1;
+    return notation::fromBeats (content->tempoSequence.toBeats (position).inBeats()) + p.beat - notation::ticksPerBeat;
+}
+
+notation::Position Project::toPosition (notation::Ticks ticks) const
+{
+    auto& tempo = content->tempoSequence;
+
+    // Nudge past the bar line before truncating: the conversion goes through seconds.
+    const auto nudged = te::BeatPosition::fromBeats (notation::toBeats (ticks) + 0.25 / (double) notation::ticksPerBeat);
+    notation::Position position { tempo.toBarsAndBeats (tempo.toTime (nudged)).bars + 1 };
+    position.beat = notation::ticksPerBeat;
+    position.beat += ticks - toTicks (position);
+    return position;
+}
+}
