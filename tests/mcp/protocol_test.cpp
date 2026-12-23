@@ -31,7 +31,7 @@ struct Client
         return sent.size() > before ? sent.back() : Json();
     }
 
-    void initialise (const char* client = "claude")
+    void initialise (const char* client = "some-client")
     {
         ask (R"({"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":")"
              + std::string (client) + R"(","version":"1"}}})");
