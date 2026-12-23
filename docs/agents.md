@@ -26,7 +26,7 @@ build/src/mcp/daw-mcp         # started by the client
 ```
 
 `daw-headless --script <file>` runs a script first, `--samples <folder>` lets agents use the audio
-files in a folder, and `--propose-only` sets the permission below. It doesn't look for
+files in a folder, `--presets <folder>` is where presets are saved, and `--propose-only` sets the permission below. It doesn't look for
 installed plugins. Both programs take `--socket <address>`, or `DAW_MCP_SOCKET`, to use another
 address.
 
@@ -67,8 +67,9 @@ What agents may do is a setting (`AgentAccess::setPermission`):
   guarantee that a model ignores them.
 - Scripts can load audio files into devices, only from folders the user allows
   (`AgentAccess::setSampleFolders`). In the application that is the saved project's own folder. Links that lead out of a folder are refused.
-  They can add installed plugins, which are code from others. Otherwise no tool reads or writes
-  files, runs programs or uses the network.
+  They can add installed plugins, which are code from others, and save presets, which are small
+  text files in the user's preset folder; they can't replace one that is there. Otherwise no tool
+  reads or writes files, runs programs or uses the network.
 - Messages are limited to 1 MB, scripts to 64 KB and 2 seconds, clients to 16. The time limit is
   checked between lines, so a slow command can exceed it.
 

@@ -1,0 +1,9 @@
+device = drum
+tags = snare boom bap loud
+
+model = Snare
+transpose = -3st
+length = 120%
+body = 70%
+noise = 50%
+drive = 10dB

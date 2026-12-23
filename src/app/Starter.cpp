@@ -24,6 +24,7 @@ b = track.add('808')
 b.root = 'C2'
 device.add(b, 'bass808')
 g = track.group('Beat', [k, c, h, o, b])
+g.vol = -4dB
 clip.add(g, at=1, len=1bar, name='Beat A')
 )", options);
 

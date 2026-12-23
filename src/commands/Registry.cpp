@@ -2,6 +2,7 @@
 #include "commands/DeviceCommands.h"
 #include "commands/NoteCommands.h"
 #include "commands/PatternCommands.h"
+#include "commands/PresetCommands.h"
 #include "commands/SongCommands.h"
 #include "commands/TrackCommands.h"
 
@@ -17,6 +18,7 @@ const Registry& Registry::get()
         addPatternCommands (r);
         addNoteCommands (r);
         addDeviceCommands (r);
+        addPresetCommands (r);
         return r;
     }();
 

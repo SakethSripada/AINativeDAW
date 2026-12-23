@@ -1,0 +1,9 @@
+device = drum
+tags = perc wood short
+
+model = Perc
+transpose = 14st
+length = 35%
+snap = 70%
+body = 60%
+noise = 20%

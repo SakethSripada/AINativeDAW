@@ -1,0 +1,11 @@
+device = drum
+tags = snare lofi boom bap
+
+model = Snare
+transpose = -1st
+length = 75%
+body = 60%
+noise = 45%
+brightness = -45%
+drive = 14dB
+variation = 30%

@@ -3,8 +3,10 @@
 #include "commands/DeviceCommands.h"
 #include "commands/PluginCommands.h"
 #include "commands/PatternCommands.h"
+#include "commands/PresetCommands.h"
 #include "commands/Properties.h"
 #include "commands/Selection.h"
+#include "library/Presets.h"
 #include "model/Patterns.h"
 
 namespace daw::commands
@@ -177,6 +179,7 @@ Result<std::string> readItem (const Session& session, const std::string& item)
 
     const auto words = juce::String (juce::CharPointer_UTF8 (inside.c_str())).unquoted().toStdString();
     if (name == "plugins") return listInstalledPlugins (p.edit().engine, words);
+    if (name == "presets") return listPresets (words);
     if (const auto whole = p.find (name)) return describe (session, *whole);
 
     // Names may contain dots, and so may properties: "Kick 1.5".vol, d2.b1.freq.
@@ -292,6 +295,9 @@ std::string help (const std::string& topic)
     for (auto& c : registry.commands())
         if (juce::String (c.id + " " + c.doc).containsIgnoreCase (juce::String (topic)))
             matches += "\n" + c.signature() + "\n  " + c.doc;
+
+    if (const auto presets = presets::search (topic); ! topic.empty() && ! presets.empty())
+        matches += "\npresets:\n" + listPresets (topic);
 
     if (! properties.empty()) return topic + " properties:" + properties + (matches.empty() ? "" : "\ncommands:" + matches);
     if (! matches.empty())    return "commands:" + matches;

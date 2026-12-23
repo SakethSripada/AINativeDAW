@@ -1,0 +1,7 @@
+device = drum
+tags = cowbell dark
+
+model = Cowbell
+transpose = -7st
+length = 130%
+brightness = -30%

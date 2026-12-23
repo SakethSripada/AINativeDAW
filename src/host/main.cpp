@@ -1,4 +1,5 @@
 #include "engine/EngineHost.h"
+#include "library/Presets.h"
 #include "mcp/AgentAccess.h"
 #include "mcp/protocol/Address.h"
 #include <csignal>
@@ -12,6 +13,7 @@ constexpr const char* usage =
     "  --socket <address>   where to listen, if not in the usual place\n"
     "  --script <file>      run a script first, as the user\n"
     "  --samples <folder>   let agents use the audio files in it; may be repeated\n"
+    "  --presets <folder>   where presets are saved and found; without it only the factory ones\n"
     "  --propose-only       agents may only make proposals\n";
 
 volatile std::sig_atomic_t shouldQuit = 0;
@@ -41,6 +43,7 @@ int main (int argc, char** argv)
 {
     std::string address = daw::mcp::defaultAddress(), script;
     std::vector<juce::File> sampleFolders;
+    juce::File presetFolder;
     auto permission = daw::ai::Permission::applyDirectly;
 
     for (int i = 1; i < argc; ++i)
@@ -61,6 +64,10 @@ int main (int argc, char** argv)
         {
             sampleFolders.push_back (juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (juce::CharPointer_UTF8 (argv[++i]))));
         }
+        else if (option == "--presets" && i + 1 < argc)
+        {
+            presetFolder = juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (juce::CharPointer_UTF8 (argv[++i])));
+        }
         else if (option == "--propose-only")
         {
             permission = daw::ai::Permission::proposeOnly;
@@ -73,6 +80,7 @@ int main (int argc, char** argv)
     }
 
     juce::ScopedJuceInitialiser_GUI juce;
+    if (presetFolder != juce::File()) daw::presets::setUserFolder (presetFolder);
     const auto engine = daw::createEngine ("AINativeDAW-headless");
     daw::commands::Session session (daw::createProject (*engine));
 

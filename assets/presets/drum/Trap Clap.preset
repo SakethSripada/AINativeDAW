@@ -1,0 +1,8 @@
+device = drum
+tags = clap trap
+
+model = Clap
+length = 80%
+snap = 60%
+brightness = 15%
+drive = 4dB

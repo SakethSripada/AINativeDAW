@@ -1,0 +1,9 @@
+device = drum
+tags = tom acoustic wide
+
+model = Tom
+length = 110%
+snap = 40%
+noise = 85%
+variation = 30%
+width = 70%

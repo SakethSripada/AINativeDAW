@@ -2,6 +2,7 @@
 #include "base/Text.h"
 #include "commands/Properties.h"
 #include "PluginCommands.h"
+#include "PresetCommands.h"
 #include "devices/DevicePlugin.h"
 #include <set>
 
@@ -176,6 +177,9 @@ Result<DeviceRef> DeviceAdd::run (Transaction& t, const Args& a)
     if (auto status = insert (t, *plugin, a.on.ref, index); ! status) return status.error();
     const auto ref = t.project.assignRef (plugin->state, Kind::device);
     t.added (ref);
+    if (a.preset)
+        if (auto status = PresetLoad::run (t, { { ref.number }, *a.preset }); ! status) return status.error();
+
     return DeviceRef { ref.number };
 }
 
@@ -332,6 +336,7 @@ std::string helpForDevice (const std::string& topic)
     if (const auto last = device->parameters().empty() ? std::string_view() : device->parameters().back().id; isRepeat (last))
         text += "\n  The rest are the same up to " + std::string (last.substr (0, last.find ('.')));
 
+    if (const auto names = presetNames (type->id); ! names.empty()) text += "\npresets: " + names;
     return text;
 }
 

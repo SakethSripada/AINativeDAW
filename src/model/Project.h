@@ -27,6 +27,7 @@ public:
     /** A second project with the same content that never plays or loads third-party
         plugins. Commands run on it exactly as they would here. */
     std::unique_ptr<Project> createCopyForChecking() const;
+    bool isCopyForChecking() const      { return ! content->shouldLoadPlugins(); }
 
     //==============================================================================
     /** Gives a newly created object its permanent number. */

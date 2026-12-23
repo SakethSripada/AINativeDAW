@@ -78,6 +78,15 @@ void Transaction::changed (Ref ref, std::string property, std::string before, st
 
 void Transaction::notice (std::string text)     { noticeList.push_back (std::move (text)); }
 
+void Transaction::whenDone (std::function<Status()> work)       { lastWork.push_back (std::move (work)); }
+
+Status Transaction::finish() const
+{
+    if (project.isCopyForChecking()) return Ok {};
+    for (auto& work : lastWork) if (auto status = work(); ! status) return status;
+    return Ok {};
+}
+
 void setParameter (Transaction& t, te::AutomatableParameter& parameter, float value)
 {
     value = parameter.snapToState (parameter.getValueRange().clipValue (value));

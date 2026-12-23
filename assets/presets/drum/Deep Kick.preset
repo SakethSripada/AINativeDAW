@@ -1,0 +1,9 @@
+device = drum
+tags = kick house long
+
+model = Kick
+transpose = -3st
+length = 170%
+snap = 35%
+noise = 25%
+brightness = -20%
