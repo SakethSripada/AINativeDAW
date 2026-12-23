@@ -26,8 +26,8 @@ public:
 
     bool isRecording() const;
 
-    /** The project couldn't take a recording that ended by itself. */
-    std::function<void (const std::string&)> onProblem;
+    /** For a recording that ended without stop(), with its clips or why the project couldn't take it. */
+    std::function<void (Result<std::vector<Ref>>)> onEnded;
 
 private:
     commands::Session& session;

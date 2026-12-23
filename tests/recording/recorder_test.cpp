@@ -269,3 +269,20 @@ TEST_CASE_METHOD (Fixture, "keys on the screen are recorded too, and only ready 
     CHECK (notesOf (1).size() == 1);
     CHECK (notesOf (1)[0].pitch == 72);
 }
+
+TEST_CASE_METHOD (Fixture, "a loop can be as short as a bar of a fast beat", "[recording]")
+{
+    REQUIRE (inputs.arm (1));
+    REQUIRE (inputs.arm (2, inputs.audioInputs().front().id));
+    transport.setLoopRange ({ te::TimePosition(), te::TimePosition::fromSeconds (1.0) });
+    transport.looping = true;
+    REQUIRE (recorder.start());
+    play (2.6, { { 0.25, 0.35, 36 }, { 1.5, 1.6, 38 } }, { 0.2, 1.4 });
+    CHECK (stop().size() == 2);
+
+    const auto notes = notesOf (1);
+    REQUIRE (notes.size() == 2);
+    CHECK (beats (notes[0].start) == Approx (0.5).margin (0.06));
+    CHECK (beats (notes[1].start) == Approx (1.0).margin (0.06));
+    CHECK (audioclips::all (session.project()).size() == 1);
+}

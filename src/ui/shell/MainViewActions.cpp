@@ -50,6 +50,7 @@ bool MainView::canPerform (Action a) const
         case Action::renameTrack:
         case Action::muteTrack:
         case Action::soloTrack:
+        case Action::armTrack:
         case Action::previousTrack:
         case Action::nextTrack:         return hasTrack;
         case Action::newSection:
@@ -100,7 +101,15 @@ bool MainView::performTransport (Action a)
         case Action::returnToStart:     transport.returnToStart(); break;
         case Action::loop:              loopSelection(); break;
         case Action::patternMode:       workspace.setPatternMode (! workspace.isPatternMode()); break;
+        case Action::record:            workspace.recording.toggle(); break;
+        case Action::countIn:           workspace.recording.setCountIn (! workspace.recording.hasCountIn()); break;
         case Action::metronome:         transport.setMetronome (! transport.isMetronomeOn()); break;
+
+        case Action::typingKeyboard:
+            typing.setOn (! typing.isOn());
+            transportBar.setTyping (typing.isOn());
+            if (typing.isOn()) hints.say ("Z to M and Q to P play notes. - and = change the octave.", false);
+            break;
 
         case Action::playFromSelection:
             if (const auto range = arrangement.selectedRange()) transport.setPosition (range->start);
@@ -211,6 +220,7 @@ bool MainView::performTrack (Action a)
         case Action::renameTrack:       renameTrack (number); break;
         case Action::muteTrack:         workspace.setProperty (trackRef (number), "mute", t->mute ? "off" : "on"); break;
         case Action::soloTrack:         workspace.setProperty (trackRef (number), "solo", t->solo ? "off" : "on"); break;
+        case Action::armTrack:          workspace.recording.setArmed (number, ! workspace.recording.isArmed (number)); break;
 
         case Action::previousTrack:
         case Action::nextTrack:

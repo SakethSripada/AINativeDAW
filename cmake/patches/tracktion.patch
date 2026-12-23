@@ -159,6 +159,20 @@ index 27fe1c3..c09122f 100644
      };
  
      typeIndex = typeNameToIndex (typeName);
+diff --git a/modules/tracktion_engine/playback/tracktion_TransportControl.cpp b/modules/tracktion_engine/playback/tracktion_TransportControl.cpp
+index 879e3a6..0af3c88 100644
+--- a/modules/tracktion_engine/playback/tracktion_TransportControl.cpp
++++ b/modules/tracktion_engine/playback/tracktion_TransportControl.cpp
+@@ -1480,7 +1480,8 @@ std::optional<std::pair<SyncPoint, std::optional<TimeRange>>> TransportControl::
+ 
+                 if (looping)
+                 {
+-                    if (loopRange.getLength() < 2s)
++                    // DAW: a bar of a fast beat is shorter than 2 seconds
++                    if (loopRange.getLength() < 0.5s)
+                     {
+                         engine.getUIBehaviour().showWarningMessage (TRANS("To record in loop mode, the length of loop must be greater than 2 seconds."));
+                         return std::nullopt;
 diff --git a/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp b/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp
 index 9b10781..ab72886 100644
 --- a/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp

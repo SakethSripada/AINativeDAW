@@ -55,7 +55,7 @@ TransportBar::TransportBar (Workspace& w, std::function<void (Action)> p)
 {
     setOpaque (true);
     setTitle ("Transport");
-    for (auto* c : std::initializer_list<juce::Component*> { &toStart, &play, &stop, &record, &loop, &readout, &mode, &metronome, &undo, &redo, &exportButton, &review, &meter, &master }) addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<juce::Component*> { &toStart, &play, &stop, &record, &loop, &readout, &mode, &metronome, &countIn, &typing, &undo, &redo, &exportButton, &review, &meter, &master }) addAndMakeVisible (c);
 
     const auto connect = [this] (Button& b, Action a)
     {
@@ -67,17 +67,22 @@ TransportBar::TransportBar (Workspace& w, std::function<void (Action)> p)
     connect (play, Action::play);
     connect (loop, Action::loop);
     connect (metronome, Action::metronome);
+    connect (record, Action::record);
+    connect (countIn, Action::countIn);
+    connect (typing, Action::typingKeyboard);
     connect (undo, Action::undo);
     connect (redo, Action::redo);
     connect (exportButton, Action::exportAudio);
     connect (review, Action::showReview);
     stop.setTooltip ("Stop\t\nStays where it is; press again to return to the start");
     stop.onClick = [this] { if (workspace.transport.isPlaying()) workspace.transport.stop(); else perform (Action::returnToStart); };
-    record.setEnabled (false);
-    record.setReasonWhenDisabled ("Recording isn't available yet");
+    record.setTooltip (tooltipFor (Action::record) + "\nRecords the tracks that are ready, or else the current one");
+    countIn.setTooltip (tooltipFor (Action::countIn) + "\nA bar of clicks before recording starts");
+    typing.setTooltip (tooltipFor (Action::typingKeyboard) + "\nLetters play notes instead of being shortcuts");
     for (auto* b : { &play, &stop, &record, &toStart }) b->setFilledIcon (true);
     play.setIconSize (16.0f);
     record.setIconColour (colour::record);
+    record.setOnColour (colour::record);
     loop.setTooltip ("Loop\t" + shortcutText (Action::loop) + "\nRepeats the range at the top of the ruler");
 
     mode.setSelected (1);
@@ -106,6 +111,11 @@ void TransportBar::sceneChanged (int parts)
     if ((parts & Scene::mixer) != 0 && ! master.isMouseButtonDown()) master.setValue (workspace.scene.masterVolume());
 }
 
+void TransportBar::recordingChanged()
+{
+    countIn.setToggleState (workspace.recording.hasCountIn(), juce::dontSendNotification);
+}
+
 void TransportBar::update()
 {
     mode.setSelected (workspace.isPatternMode() ? 0 : 1);
@@ -130,6 +140,7 @@ void TransportBar::setExportProgress (std::optional<float> progress)
 void TransportBar::frame (double)
 {
     play.setToggleState (workspace.transport.isPlaying(), juce::dontSendNotification);
+    record.setToggleState (workspace.recording.isRecording(), juce::dontSendNotification);
     loop.setToggleState (workspace.transport.isLooping(), juce::dontSendNotification);
     metronome.setToggleState (workspace.transport.isMetronomeOn(), juce::dontSendNotification);
 }
@@ -162,6 +173,8 @@ void TransportBar::resized()
     dividers[0] = area.getX();
     area.removeFromLeft (10);
     place (metronome, 32, 30);
+    place (countIn, 40, 30);
+    place (typing, 32, 30);
 
     const auto placeRight = [&] (juce::Component& c, int width, int height, int gapBefore = 2)
     {

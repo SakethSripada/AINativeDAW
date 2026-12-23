@@ -100,6 +100,7 @@ void ArrangementCanvas::paint (juce::Graphics& g)
     }
 
     paintMarks (g);
+    if (workspace.recording.isRecording()) paintRecording (g);
     if (workspace.scene.clipList().empty() && workspace.marks().clips.empty()) paintEmptyState (g);
 
     if (! marquee.isEmpty())
@@ -121,6 +122,23 @@ void ArrangementCanvas::paint (juce::Graphics& g)
     {
         g.setColour (colour::select);
         g.fillRect ((float) playheadX, 0.0f, 1.5f, (float) getHeight());
+    }
+}
+
+/** What has been recorded so far. */
+void ArrangementCanvas::paintRecording (juce::Graphics& g) const
+{
+    const auto left = (float) state.axis.toX (workspace.recording.start());
+    if ((float) playheadX <= left) return;
+
+    for (auto& row : layout.rows())
+    {
+        if (! workspace.recording.isArmed (row.track)) continue;
+        const auto area = juce::Rectangle<float>::leftTopRightBottom (left, (float) (row.y - state.scrollY) + 1.0f, (float) playheadX, (float) (row.bottom() - state.scrollY) - 3.0f);
+        g.setColour (colour::record.withAlpha (0.35f));
+        g.fillRect (area);
+        g.setColour (colour::record);
+        g.fillRect (area.withHeight (2.0f));
     }
 }
 
@@ -230,7 +248,11 @@ void ArrangementCanvas::frame (double)
         if (onViewMoved) onViewMoved();
     }
 
+    if (const bool isRecording = workspace.recording.isRecording(); std::exchange (wasRecording, isRecording) != isRecording) repaint();
     if (x == playheadX) return;
+
+    // While recording, everything between the two places has to be filled in.
+    if (wasRecording) repaint (juce::jmin (x, playheadX) - 1, 0, std::abs (x - playheadX) + 4, getHeight());
     repaint (playheadX - 1, 0, 4, getHeight());
     playheadX = x;
     repaint (playheadX - 1, 0, 4, getHeight());

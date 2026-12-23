@@ -9,6 +9,7 @@
 #include "ui/shell/Menus.h"
 #include "ui/shell/NoticeBar.h"
 #include "ui/shell/TransportBar.h"
+#include "ui/shell/TypingKeys.h"
 #include "ui/steps/StepsView.h"
 
 namespace daw::ui
@@ -39,6 +40,7 @@ public:
 
     /** Null without a list of proposals. */
     ReviewPanel* reviewPanel()                  { return panel.get(); }
+    TypingKeys& typingKeys()                    { return typing; }
     Review* currentReview()                     { return review.get(); }
 
     /** A question that can wait, in a bar above the arrangement. */
@@ -87,6 +89,8 @@ private:
     Host host;
     juce::ApplicationCommandManager commands;
     Menus menus { commands };
+
+    TypingKeys typing { workspace.recording };
 
     juce::MenuBarComponent menuBar;
     TransportBar transportBar;

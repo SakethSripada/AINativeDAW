@@ -51,7 +51,7 @@ private:
     int hoveredClip = 0, hoveredPattern = 0;
     int playheadX = -1;
     std::optional<Ticks> dropLine;
-    bool isFollowing = true, wasPlaying = false;
+    bool isFollowing = true, wasPlaying = false, wasRecording = false;
 
     std::unique_ptr<CanvasDrag> beginDrag (const juce::MouseEvent&);
     void setHovered (const ArrangementLayout::Hit&);
@@ -59,6 +59,7 @@ private:
     void paintGrid (juce::Graphics&, juce::Rectangle<int> visible) const;
     void paintRow (juce::Graphics&, const ArrangementLayout::Row&, juce::Rectangle<int> visible);
     void paintMarks (juce::Graphics&) const;
+    void paintRecording (juce::Graphics&) const;
     void paintEmptyState (juce::Graphics&) const;
 };
 

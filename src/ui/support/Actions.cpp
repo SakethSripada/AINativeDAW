@@ -39,6 +39,7 @@ const std::vector<ActionInfo>& allActions()
         { Action::deleteTrack,       "Delete track",         "Track",   {} },
         { Action::muteTrack,         "Mute",                 "Track",   { key ('m') }, true },
         { Action::soloTrack,         "Solo",                 "Track",   { key ('s') } },
+        { Action::armTrack,          "Ready to record",      "Track",   { key ('r', shift) } },
         { Action::previousTrack,     "Previous track",       "Track",   { key (K::upKey, ctrl) }, true },
         { Action::nextTrack,         "Next track",           "Track",   { key (K::downKey, ctrl) } },
 
@@ -53,9 +54,12 @@ const std::vector<ActionInfo>& allActions()
         { Action::play,              "Play or stop",         "Play",    { key (K::spaceKey) } },
         { Action::playFromSelection, "Play from selection",  "Play",    { key (K::spaceKey, ctrl) } },
         { Action::returnToStart,     "Return to start",      "Play",    { key (K::returnKey) } },
+        { Action::record,            "Record",               "Play",    { key ('r') } },
         { Action::loop,              "Loop selection",       "Play",    { key ('l') }, true },
         { Action::patternMode,       "Pattern or song",      "Play",    { key ('.') } },
         { Action::metronome,         "Metronome",            "Play",    { key ('c') } },
+        { Action::countIn,           "Count in",             "Play",    { key ('c', shift) } },
+        { Action::typingKeyboard,    "Typing keyboard",      "Play",    { key ('t', ctrl) } },
 
         { Action::showArrangement,   "Arrangement",          "View",    { key (K::F5Key), key ('1', ctrl) } },
         { Action::showSteps,         "Steps",                "View",    { key (K::F6Key), key ('2', ctrl) } },

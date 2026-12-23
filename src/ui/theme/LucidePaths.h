@@ -39,4 +39,5 @@ inline constexpr const char* zoomIn = "M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0z M21
 inline constexpr const char* zoomOut = "M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0z M21 21L16.65 16.65 M8 11L14 11";
 inline constexpr const char* link = "M11 6l1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13 M13 18l-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11 M9 15l6-6";
 inline constexpr const char* check = "M20 6 9 17l-5-5";
+inline constexpr const char* keyboardMusic = "M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M6 8h4 M14 8h.01 M18 8h.01 M2 12h20 M6 12v4 M10 12v4 M14 12v4 M18 12v4";
 }

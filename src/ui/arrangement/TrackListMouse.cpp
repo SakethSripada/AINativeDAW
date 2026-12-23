@@ -28,12 +28,18 @@ void TrackList::mouseDown (const juce::MouseEvent& e)
     if (e.mods.isPopupMenu())
     {
         workspace.selectTrack (pressed.track);
-        const int number = std::exchange (pressed, {}).track;
+        const auto [number, part] = std::exchange (pressed, {});
+        if (part == Part::arm) return sourceMenu (number).showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (220).withStandardItemHeight (24));
         return showMenu (number);
     }
 
     switch (pressed.part)
     {
+        case Part::arm:
+            workspace.selectTrack (pressed.track);
+            workspace.recording.setArmed (pressed.track, ! workspace.recording.isArmed (pressed.track));
+            break;
+
         case Part::mute:
         case Part::solo:
             toggleTo.clear();
@@ -111,6 +117,7 @@ void TrackList::mouseDrag (const juce::MouseEvent& e)
             break;
         }
 
+        case Part::arm:
         case Part::fold:
         case Part::none:    break;
     }
@@ -209,6 +216,27 @@ void TrackList::finishRename (int number, bool shouldKeep)
         workspace.setProperty (trackRef (number), "name", name);
 }
 
+/** What the track is recorded from. */
+juce::PopupMenu TrackList::sourceMenu (int number)
+{
+    auto& recording = workspace.recording;
+    const auto source = recording.sourceOf (number);
+    const auto inputs = recording.audioInputs();
+    juce::PopupMenu menu;
+    menu.addItem ("Keyboards", true, recording.isArmed (number) && source.isEmpty(), [&recording, number] { recording.setSource (number, {}); });
+
+    for (auto& input : inputs)
+        menu.addItem (input.name, true, source == input.id, [&recording, number, id = input.id] { recording.setSource (number, id); });
+
+    // Opening them is left until it's asked for, as the system may ask about the microphone.
+    if (inputs.empty())
+        menu.addItem ("Microphone or line in", [&recording, number] { if (recording.openAudioInputs()) recording.setSource (number, recording.audioInputs().front().id); });
+
+    menu.addSeparator();
+    menu.addItem ("Hear the input while recording", true, recording.isMonitoring(), [&recording] { recording.setMonitoring (! recording.isMonitoring()); });
+    return menu;
+}
+
 void TrackList::showMenu (int number)
 {
     const auto* t = workspace.scene.track (number);
@@ -241,6 +269,7 @@ void TrackList::showMenu (int number)
     menu.addSubMenu ("Colour", colours);
     add ("Duplicate", Action::duplicateTrack, Icon::copy, [this, number] { workspace.perform<commands::TrackCopy> ({ TrackRef { number }, {} }); });
     if (! t->isGroup) add ("Group", Action::groupTracks, Icon::folder, [this, number] { workspace.perform<commands::TrackGroup> ({ "Group", std::vector { TrackRef { number } } }); });
+    if (! t->isGroup) menu.addSubMenu ("Record from", sourceMenu (number));
     menu.addSeparator();
     add ("Delete", Action::deleteTrack, Icon::bin, [this, number] { workspace.perform<commands::TrackDelete> ({ { TrackRef { number } } }); });
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (200).withStandardItemHeight (24));
@@ -254,6 +283,8 @@ Hint TrackList::hintAt (juce::Point<int> p, juce::ModifierKeys)
 
     switch (over.part)
     {
+        case Part::arm:     return { t->name + (workspace.recording.isArmed (t->number) ? ", ready to record" : ", record"),
+                                     { { "Click", workspace.recording.isArmed (t->number) ? "Don't record" : "Get ready to record" }, { "Right click", "Choose the input" } } };
         case Part::mute:    return { t->name + ", mute", { { "Click", t->mute ? "Unmute" : "Mute" }, { "Drag", "Several tracks" }, { "M", "Shortcut" } } };
         case Part::solo:    return { t->name + ", solo", { { "Click", t->solo ? "Unsolo" : "Solo" }, { "Drag", "Several tracks" }, { "S", "Shortcut" } } };
         case Part::fader:   return { t->name + ", " + decibelText (t->volume) + " dB", { { "Drag", "Level" }, { "Shift drag", "Fine" }, { "Alt click", "0 dB" } } };

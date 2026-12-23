@@ -47,6 +47,7 @@ Source sourceOf (Icon icon)
         case Icon::link:            return { lucide::link, 24 };
         case Icon::check:           return { lucide::check, 24 };
         case Icon::settings:        return { lucide::settings, 24 };
+        case Icon::keyboard:        return { lucide::keyboardMusic, 24 };
 
         case Icon::steps:           return { "M1.5 4.5h3v3h-3zM6.5 4.5h3v3h-3zM11.5 4.5h3v3h-3zM1.5 10.5h3M6.5 10.5h3M11.5 10.5h3", 16 };
         case Icon::notes:           return { "M1.5 4.5h5M8 8h6.5M4 11.5h5", 16 };

@@ -41,6 +41,7 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     commands.registerAllCommandsForTarget (this);
     commands.setFirstCommandTarget (this);
     addKeyListener (commands.getKeyMappings());
+    addKeyListener (&typing);                           // the last one is asked first
     menuBar.setModel (&menus);
 
     addMouseListener (&focusWatcher, true);
@@ -54,6 +55,7 @@ MainView::~MainView()
     if (review != nullptr) review->removeListener (this);
     clock.remove (*this);
     removeMouseListener (&focusWatcher);
+    removeKeyListener (&typing);
     removeKeyListener (commands.getKeyMappings());
     menuBar.setModel (nullptr);
     commands.setFirstCommandTarget (nullptr);
@@ -139,6 +141,7 @@ bool MainView::keyPressed (const juce::KeyPress& key)
 
 void MainView::frame (double seconds)
 {
+    typing.releaseUnheld();
     if (host.exportProgress) transportBar.setExportProgress (host.exportProgress());
     if (seconds - lastStatus < 0.5 || ! host.audioStatus) return;
     lastStatus = seconds;
