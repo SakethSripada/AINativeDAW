@@ -17,7 +17,7 @@ const std::vector<ActionInfo>& allActions()
         { Action::collectFiles,      "Copy audio into project folder", "File", {}, true },
         { Action::locateFiles,       "Locate missing files...", "File", {} },
         { Action::exportAudio,       "Export...",            "File",    { key ('e', ctrl | shift) }, true },
-        { Action::audioSettings,     "Audio settings...",    "File",    {}, true },
+        { Action::settings,          "Settings...",          "File",    { key (',', ctrl) }, true },
         { Action::quit,              "Quit",                 "File",    { key ('q', ctrl) }, true },
 
         { Action::undo,              "Undo",                 "Edit",    { key ('z', ctrl) } },

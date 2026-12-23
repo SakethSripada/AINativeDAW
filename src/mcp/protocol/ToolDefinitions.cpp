@@ -76,6 +76,16 @@ Json makeDefinitions()
               Json::array ({ "script" }),
               Json::object ({ { "readOnlyHint", false }, { "destructiveHint", false } })),
 
+        tool ("listen",
+              "Measure how the song sounds: loudness, true peak, balance of seven bands, stereo width, each track's level and share, and which track masks which "
+              "(t7>t1 48-80Hz 41%: t7 covers t1 there for 41% of the time t1 plays). Renders a copy offline, so playback goes on. "
+              "Also says what changed since the last listen to the same bars. Use it before and after changing a mix.",
+              Json::object ({ { "bars", text ("e.g. 9..17, up to 64 bars. Default: the 8 where most clips play") },
+                              { "tracks", text ("Look for masking only among these, e.g. 't1, 808'") },
+                              { "proposal", text ("p1: what the song would be with it accepted") } }),
+              Json::array(),
+              Json::object ({ { "readOnlyHint", true } })),
+
         tool ("help",
               "Exact signatures, ranges and a working example. topic: a command ('clip.add'), a word to search for ('copy'), "
               "'devices' or the id of one ('utility'), an object ('song', 'track', 'pattern', 'clip', 'device') or 'notes'.",

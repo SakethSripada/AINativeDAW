@@ -27,6 +27,7 @@ add_executable(daw_tests
     devices/names_test.cpp
     engine/comparison_test.cpp
     engine/export_test.cpp
+    engine/mix_analysis_test.cpp
     engine/project_file_test.cpp
     engine/sound_player_test.cpp
     engine/recovery_test.cpp

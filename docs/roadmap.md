@@ -16,8 +16,10 @@ application.
 - [x] Main window, arrangement, step sequencer and piano roll
 - [ ] Mixer and device views
 - [x] MCP server and proposals ([agents.md](agents.md)), and a panel to review them
-- [x] Audio clips as commands
-- [ ] Sample browser, and audio clips in the arrangement
+- [x] Drum synth
+- [x] Audio clips, as commands and in the arrangement
+- [x] Browser for sounds, devices and presets, with a search that agents can use
+- [ ] Hearing presets before they are loaded
 - [x] Saving, and export to WAV, AIFF and FLAC
 - [x] Autosave and recovery
 
@@ -32,13 +34,15 @@ application.
 - [ ] Automation lanes, and modulation
 - [x] Sends and buses
 - [x] Sections
-- [ ] Audio analysis for agents: level, spectrum, key, tempo, timing
+- [x] Mix analysis for agents: loudness, spectrum, stereo width, masking
+- [ ] Audio analysis for agents: key, tempo, timing
 - [x] A file for each track when exporting
 - [ ] Export to MP3
 
 ## 3. Work faster
 
-- [ ] Preset library and user templates
+- [x] Presets, factory and the user's
+- [ ] User templates
 - [ ] MIDI controller mapping
 - [ ] Freeze and bounce
 - [ ] Time stretching and pitch editing in the audio editor

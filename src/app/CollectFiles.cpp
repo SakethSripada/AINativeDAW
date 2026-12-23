@@ -31,7 +31,7 @@ Result<std::vector<Replacement>> copyFiles (const std::vector<juce::File>& files
     return copies;
 }
 
-std::vector<Replacement> findFiles (const std::vector<juce::File>& missing, const juce::File& folder)
+std::vector<Replacement> findFiles (const std::vector<juce::File>& missing, const juce::File& folder, const std::function<bool()>& shouldStop)
 {
     // How many folders have the same names, counted from the file upwards.
     const auto likeness = [] (juce::File a, juce::File b)
@@ -44,6 +44,9 @@ std::vector<Replacement> findFiles (const std::vector<juce::File>& missing, cons
     std::vector<Replacement> found;
 
     for (const auto& entry : juce::RangedDirectoryIterator (folder, true, "*", juce::File::findFiles, juce::File::FollowSymlinks::noCycles))
+    {
+        if (shouldStop && shouldStop()) break;
+
         for (auto& file : missing)
         {
             const auto candidate = entry.getFile();
@@ -52,6 +55,7 @@ std::vector<Replacement> findFiles (const std::vector<juce::File>& missing, cons
             if (known == found.end())                                               found.push_back ({ file, candidate });
             else if (likeness (candidate, file) > likeness (known->to, file))       known->to = candidate;
         }
+    }
 
     return found;
 }

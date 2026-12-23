@@ -18,5 +18,5 @@ Result<std::vector<Replacement>> copyFiles (const std::vector<juce::File>&, cons
 
 /** Looks for files by name in a folder and those inside it. Where several have the name, the
     one whose folders are most like the old ones wins. Takes a while; for any thread. */
-std::vector<Replacement> findFiles (const std::vector<juce::File>& missing, const juce::File& folder);
+std::vector<Replacement> findFiles (const std::vector<juce::File>& missing, const juce::File& folder, const std::function<bool()>& shouldStop = {});
 }

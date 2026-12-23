@@ -71,6 +71,7 @@ void Tools::call (ToolCall c, Reply reply)
     if (c.tool == "read")       return reply (read (c));
     if (c.tool == "edit")       return reply (edit (c));
     if (c.tool == "act")        return reply (act (c));
+    if (c.tool == "listen")     return listening.call (std::move (c), std::move (reply));
 
     const auto topic = textAt (c.arguments, "topic");
     reply ({ isActCommand (topic) ? toolDefinitions()[2]["description"].get<std::string>() : commands::help (topic) });

@@ -282,3 +282,46 @@ TEST_CASE_METHOD (Fixture, "agents search only the folders of sounds they were g
 
     root.deleteRecursively();
 }
+
+TEST_CASE_METHOD (Fixture, "listen answers with numbers, of proposals too, and says what changed", "[mcp]")
+{
+    edit ("b = track.add('Bass'); device.add(b, 'bass808'); clip.add(b, at=1, len=12bar, notes='A1@1:4')\n"
+         "k = track.add('More'); device.add(k, 'bass808'); clip.add(k, at=9, len=4bar, notes='A2@1:4')");
+    CHECK (busiestBars (session.project(), 8).first == 5);
+    CHECK (busiestBars (session.project(), 64).end == 13);
+
+    // Answers come once the message loop runs, in the order of the calls.
+    std::vector<ToolResult> answers;
+    const auto listen = [&] (Json arguments) { tools.call ({ "listen", std::move (arguments), "agent" }, [&] (ToolResult r) { answers.push_back (std::move (r)); }); };
+    REQUIRE (proposals.create ("t1.vol = -6dB\nt2.vol = -6dB", "Quieter", "agent"));
+
+    listen (Json::object ({ { "bars", "9..11" } }));
+    listen (Json::object ({ { "bars", "9..11" }, { "proposal", "p1" } }));
+    listen (Json::object ({ { "bars", "1..99" } }));
+    listen (Json::object ({ { "proposal", "p7" } }));
+    listen (Json::object ({ { "tracks", "Nobody" } }));
+    listen (Json::object ({ { "bars", "30..32" } }));
+
+    struct Until final : juce::Timer
+    {
+        std::function<bool()> isDone;
+        void timerCallback() override { if (isDone()) juce::MessageManager::getInstance()->stopDispatchLoop(); }
+    } until;
+    until.isDone = [&, start = juce::Time::getMillisecondCounter()] { return answers.size() == 6 || juce::Time::getMillisecondCounter() - start > 60000; };
+    until.startTimer (20);
+    juce::MessageManager::getInstance()->runDispatchLoop();
+    REQUIRE (answers.size() == 6);
+
+    INFO (answers[0].text << "\n" << answers[1].text << "\n" << answers[4].text << "\n" << answers[5].text);
+    CHECK_FALSE (answers[0].isError);
+    CHECK (contains (answers[0].text, "bars 9..11"));
+    CHECK (contains (answers[0].text, "t1 \"Bass\""));
+    CHECK (contains (answers[0].text, " LUFS"));
+    CHECK (contains (answers[1].text, "p1 on r"));
+    CHECK (contains (answers[1].text, "LUFS -6.0"));
+    CHECK (answers[2].isError);
+    CHECK (contains (answers[3].text, "there is no proposal p7"));
+    CHECK (answers[4].isError);
+    CHECK (contains (answers[5].text, "silent"));
+    CHECK (answers[0].text.size() < 700);
+}

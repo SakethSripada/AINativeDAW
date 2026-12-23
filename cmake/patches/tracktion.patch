@@ -108,6 +108,21 @@ index 92ae4ac..297ab37 100644
      return findTrackForPredicate (edit, [p] (Track& t) { return t.containsPlugin (p); });
  }
  
+diff --git a/modules/tracktion_engine/model/edit/tracktion_GrooveTemplate.cpp b/modules/tracktion_engine/model/edit/tracktion_GrooveTemplate.cpp
+index 65e03a7..bb94c4f 100644
+--- a/modules/tracktion_engine/model/edit/tracktion_GrooveTemplate.cpp
++++ b/modules/tracktion_engine/model/edit/tracktion_GrooveTemplate.cpp
+@@ -288,6 +288,10 @@ const GrooveTemplate* GrooveTemplateManager::getTemplate (int index)
+ 
+ const GrooveTemplate* GrooveTemplateManager::getTemplateByName (const juce::String& name)
+ {
++    // DAW: every clip asks each time playback is built, and most have no groove.
++    if (name.isEmpty())
++        return {};
++
+     for (auto gt : activeGrooves)
+         if (gt->getName() == name)
+             return gt;
 diff --git a/modules/tracktion_engine/model/edit/tracktion_QuantisationType.cpp b/modules/tracktion_engine/model/edit/tracktion_QuantisationType.cpp
 index 27fe1c3..c09122f 100644
 --- a/modules/tracktion_engine/model/edit/tracktion_QuantisationType.cpp
@@ -229,3 +244,103 @@ index 011fb59..5ddb9c0 100644
          }
  
          format.findAllTypesForFile (result, fileOrIdentifier);
+diff --git a/modules/tracktion_graph/tracktion_graph.h b/modules/tracktion_graph/tracktion_graph.h
+index a71deec..a793635 100644
+--- a/modules/tracktion_graph/tracktion_graph.h
++++ b/modules/tracktion_graph/tracktion_graph.h
+@@ -77,6 +77,8 @@
+ #include <thread>
+ #include <optional>
+ #include <any>
++#include <typeindex>
++#include <unordered_map>
+ 
+ //==============================================================================
+ #if __has_include(<choc/audio/choc_SampleBuffers.h>)
+diff --git a/modules/tracktion_graph/tracktion_graph/tracktion_Node.h b/modules/tracktion_graph/tracktion_graph/tracktion_Node.h
+index a6833bc..5ed35d4 100644
+--- a/modules/tracktion_graph/tracktion_graph/tracktion_Node.h
++++ b/modules/tracktion_graph/tracktion_graph/tracktion_Node.h
+@@ -124,6 +124,32 @@ struct NodeGraph
+     std::unique_ptr<Node> rootNode;
+     std::vector<Node*> orderedNodes;
+     std::vector<NodeAndID> sortedNodes;
++
++    /** DAW: Every Node of a type, listed the first time it's asked for. Each track looks for its
++        old Node when the graph is replaced, and checking every Node's type each time took half
++        of that. Not safe to call from several threads.
++    */
++    template<typename NodeType>
++    const std::vector<NodeType*>& getNodesOfType()
++    {
++        auto [entry, isNew] = nodesOfType.try_emplace (std::type_index (typeid (NodeType)));
++
++        if (isNew)
++        {
++            std::vector<NodeType*> list;
++
++            for (auto& nodeAndID : sortedNodes)
++                if (auto node = dynamic_cast<NodeType*> (nodeAndID.node))
++                    list.push_back (node);
++
++            entry->second = std::move (list);
++        }
++
++        return *std::any_cast<std::vector<NodeType*>> (&entry->second);
++    }
++
++private:
++    std::unordered_map<std::type_index, std::any> nodesOfType;
+ };
+ 
+ 
+diff --git a/modules/tracktion_graph/tracktion_graph/tracktion_Utility.h b/modules/tracktion_graph/tracktion_graph/tracktion_Utility.h
+index 1ed9ce1..603b1c2 100644
+--- a/modules/tracktion_graph/tracktion_graph/tracktion_Utility.h
++++ b/modules/tracktion_graph/tracktion_graph/tracktion_Utility.h
+@@ -59,19 +59,9 @@ constexpr juce::Range<int64_t> timeToSample (RangeType timeInSeconds, double sam
+ template<typename NodeType, typename Predicate>
+ NodeType* findNode (NodeGraph& nodeGraph, Predicate pred)
+ {
+-    auto found = std::find_if (nodeGraph.sortedNodes.begin(),
+-                               nodeGraph.sortedNodes.end(),
+-                               [&pred] (auto nodeAndID)
+-                               {
+-                                   if (auto foundType = dynamic_cast<NodeType*> (nodeAndID.node))
+-                                       if (pred (*foundType))
+-                                           return true;
+-
+-                                   return false;
+-                               });
+-
+-    if (found != nodeGraph.sortedNodes.end())
+-        return dynamic_cast<NodeType*> (found->node);
++    for (auto node : nodeGraph.getNodesOfType<NodeType>())
++        if (pred (*node))
++            return node;
+ 
+     return nullptr;
+ }
+@@ -83,16 +73,13 @@ NodeType* findNode (NodeGraph& nodeGraph, Predicate pred)
+ template<typename NodeType>
+ NodeType* findNodeWithID (NodeGraph& nodeGraph, size_t nodeIDToLookFor)
+ {
+-    auto found = std::find_if (nodeGraph.sortedNodes.begin(),
+-                               nodeGraph.sortedNodes.end(),
+-                               [nodeIDToLookFor] (auto nodeAndID)
+-                               {
+-                                   return nodeAndID.id == nodeIDToLookFor
+-                                       && dynamic_cast<NodeType*> (nodeAndID.node) != nullptr;
+-                               });
++    // DAW: sortedNodes is in order of id, so there's no need to look through all of them.
++    const auto [first, last] = std::equal_range (nodeGraph.sortedNodes.begin(), nodeGraph.sortedNodes.end(),
++                                                 NodeAndID { nullptr, nodeIDToLookFor });
+ 
+-    if (found != nodeGraph.sortedNodes.end())
+-        return dynamic_cast<NodeType*> (found->node);
++    for (auto nodeAndID = first; nodeAndID != last; ++nodeAndID)
++        if (auto node = dynamic_cast<NodeType*> (nodeAndID->node))
++            return node;
+ 
+     return nullptr;
+ }

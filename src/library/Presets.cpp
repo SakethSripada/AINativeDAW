@@ -40,6 +40,16 @@ struct Store
     static Store& get()                                 { static Store store; return store; }
 };
 
+/** Reads folders on a thread that ends before JUCE does. A detached one could still be starting
+    when the program quits, and would then use what is already gone. */
+struct Reader final : private juce::DeletedAtShutdown
+{
+    juce::ThreadPool pool { juce::ThreadPoolOptions().withThreadName ("Presets").withNumberOfThreads (1) };
+
+    ~Reader() override                                  { clearSingletonInstance(); }
+    JUCE_DECLARE_SINGLETON_INLINE (Reader, false)
+};
+
 std::vector<Preset>::iterator findUserPreset (const Preset& p)
 {
     auto& user = Store::get().user;
@@ -138,7 +148,7 @@ void setUserFolder (const juce::File& folder, std::function<void()> onRead)
     store.folder = folder;
     store.user.clear();
 
-    juce::Thread::launch ([folder, onRead = std::move (onRead), reading = ++store.reading]
+    Reader::getInstance()->pool.addJob ([folder, onRead = std::move (onRead), reading = ++store.reading]
     {
         auto found = readFolder (folder);
         sort (found);

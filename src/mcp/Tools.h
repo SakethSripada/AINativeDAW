@@ -3,6 +3,7 @@
 #include "ai/Proposals.h"
 #include "commands/Query.h"
 #include "mcp/AgentExports.h"
+#include "mcp/Listening.h"
 #include "mcp/Playback.h"
 #include "mcp/protocol/Protocol.h"
 
@@ -24,7 +25,7 @@ public:
     /** The user's sounds, which must outlive this. Agents see those in the folders they may use. */
     void setSounds (const library::SoundLibrary* s)         { sounds = s; }
 
-    /** Replies before returning, except to a read that waits for a change. */
+    /** Replies before returning, except to listen and to a read that waits for a change. */
     void call (ToolCall, Reply) override;
 
     static constexpr std::size_t maxScriptBytes = 64 * 1024, maxQueryBytes = 2000;
@@ -43,6 +44,7 @@ private:
     const library::SoundLibrary* sounds = nullptr;
     AgentExports& exports;
     std::vector<Waiting> waiting;
+    Listening listening { session, proposals };
 
     ToolResult read (const ToolCall&);
     ToolResult edit (const ToolCall&);

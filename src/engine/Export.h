@@ -52,6 +52,9 @@ public:
     /** Renders before returning. For programs without a message loop. */
     Status renderNow();
 
+    /** The copy, for adding what should run along before it starts. */
+    Project& renderedProject()                          { return *copy; }
+
     float progress() const;
     void cancel()                                       { isCancelled = true; }
 

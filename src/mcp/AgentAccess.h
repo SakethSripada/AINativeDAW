@@ -19,6 +19,12 @@ public:
         already listening there. */
     Status start (std::string address = {});
 
+    /** Disconnects everyone, and lets nobody connect until the next start. */
+    void stop()                             { server.reset(); }
+
+    /** What the clients that are connected call themselves. */
+    std::vector<std::string> connected() const      { return server != nullptr ? server->clients() : std::vector<std::string>(); }
+
     /** The session must outlive this or the next call to close or open. */
     void open (commands::Session&);
     void close();

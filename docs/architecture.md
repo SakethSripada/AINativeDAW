@@ -113,6 +113,10 @@ instruments they travel as controllers that MIDI leaves undefined (`NoteExpressi
 
 ## Recording
 
+`src/library` finds sounds and presets. `SoundLibrary` reads the user's folders on a worker and
+keeps an index of names, types, tempos and keys, which the browser and agents search in memory.
+Sounds are heard through `SoundPlayer`, which is apart from the project's playback.
+
 `src/recording` connects keyboards and audio inputs to tracks and records them. The engine
 does the recording but would also add clips of its own to the project. The recorder takes
 those back out, keeps the notes and files, and adds them through a session like any other

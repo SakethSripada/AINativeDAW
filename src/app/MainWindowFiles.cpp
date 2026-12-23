@@ -17,25 +17,29 @@ void MainWindow::collectFiles()
     if (files.empty()) return view()->say ("All audio is in the project's folder already", false);
     view()->say ("Copying " + juce::String (files.size()) + (files.size() == 1 ? " file" : " files"), false);
 
-    juce::Thread::launch ([window = SafePointer (this), files, folder, project = document.get()]
+    // Another project may be open by the time they are done, which these copies aren't for.
+    const auto copies = std::make_shared<std::vector<Replacement>>();
+    soundFiles.run ([copies, files, folder]() -> Status
     {
-        auto copies = copyFiles (files, folder.getChildFile ("Samples"));
-
-        // Another project may have been opened meanwhile, which these copies aren't for.
-        juce::MessageManager::callAsync ([window, project, copies = std::move (copies)]
-        {
-            if (window != nullptr && window->document.get() == project) window->useCopies (copies);
-        });
+        auto done = copyFiles (files, folder.getChildFile ("Samples"));
+        if (! done) return done.error();
+        *copies = std::move (*done);
+        return Ok {};
+    },
+    [this, copies, project = document.get()] (const Status& status)
+    {
+        if (document.get() != project) return;
+        if (status) useCopies (*copies);
+        else        view()->say (ui::toJuce (status.error().message), true);
     });
 }
 
-void MainWindow::useCopies (const Result<std::vector<Replacement>>& copies)
+void MainWindow::useCopies (const std::vector<Replacement>& copies)
 {
-    if (! copies) return view()->say (ui::toJuce (copies.error().message), true);
     commands::Session::ScriptOptions options;
     options.label = "Copy audio into project folder";
 
-    if (const auto script = commands::scriptToReplace (document->session().project(), *copies); ! script.empty())
+    if (const auto script = commands::scriptToReplace (document->session().project(), copies); ! script.empty())
         if (const auto done = document->session().run (script, options); ! done) return view()->say (ui::toJuce (done.error().message), true);
 
     write (document->file(), [this] { view()->say ("The project's audio is in its Samples folder", false); });
@@ -47,18 +51,17 @@ void MainWindow::locateFiles()
     const auto missing = projectfile::missingFiles (document->session().project());
     if (missing.empty()) return view()->say ("No files are missing", false);
 
-    fileDialog.chooseFolder ("Find " + missing.front().getFileName() + (missing.size() > 1 ? " and the others" : ""), missing.front(), [this, missing] (const juce::File& folder)
+    fileDialog.chooseFolder ("Find " + missing.front().getFileName() + (missing.size() > 1 ? " and the others" : ""), document->file().getParentDirectory(), [this, missing] (const juce::File& folder)
     {
         view()->say ("Looking in " + folder.getFileName(), false);
 
-        juce::Thread::launch ([window = SafePointer (this), missing, folder, project = document.get()]
+        const auto found = std::make_shared<std::vector<Replacement>>();
+        soundFiles.run ([this, found, missing, folder]() -> Status
         {
-            auto found = findFiles (missing, folder);
-            juce::MessageManager::callAsync ([window, project, found = std::move (found)]
-            {
-                if (window != nullptr && window->document.get() == project) window->useLocated (found);
-            });
-        });
+            *found = findFiles (missing, folder, [this] { return isClosing.load(); });
+            return Ok {};
+        },
+        [this, found, project = document.get()] (const Status&) { if (document.get() == project) useLocated (*found); });
     });
 }
 
@@ -84,7 +87,7 @@ void MainWindow::chooseSoundFolder (std::function<void (juce::File)> chosen)
 
 void MainWindow::loadBrowser()
 {
-    if (const auto saved = juce::JSON::parse (settings.getValue (browserSetting)); saved.isObject())
+    if (const auto saved = juce::JSON::parse (settingsFile.getValue (browserSetting)); saved.isObject())
     {
         browser.isOpen = saved.getProperty ("open", true);
         browser.width = juce::jlimit (ui::BrowserView::narrowest, ui::BrowserView::widest, (int) saved.getProperty ("width", ui::BrowserView::usualWidth));
@@ -93,7 +96,7 @@ void MainWindow::loadBrowser()
     }
 
     std::vector<library::SoundLibrary::Folder> folders;
-    if (const auto saved = settings.getXmlValue (foldersSetting))
+    if (const auto saved = settingsFile.getXmlValue (foldersSetting))
         for (auto* folder : saved->getChildIterator())
             if (const auto path = folder->getStringAttribute ("path"); juce::File::isAbsolutePath (path))
                 folders.push_back ({ juce::File (path), folder->getBoolAttribute ("agents") });
@@ -108,7 +111,7 @@ void MainWindow::saveBrowser()
     saved->setProperty ("width", browser.width);
     saved->setProperty ("sync", browser.preview.isSynced);
     saved->setProperty ("volume", browser.preview.volume);
-    settings.setValue (browserSetting, juce::JSON::toString (juce::var (saved.release()), true));
+    settingsFile.setValue (browserSetting, juce::JSON::toString (juce::var (saved.release()), true));
 }
 
 void MainWindow::soundsChanged()
@@ -122,7 +125,7 @@ void MainWindow::soundsChanged()
         folder->setAttribute ("agents", f.mayAgentsUse);
     }
 
-    settings.setValue (foldersSetting, &folders);
+    settingsFile.setValue (foldersSetting, &folders);
     allowSampleFolders();
 }
 }

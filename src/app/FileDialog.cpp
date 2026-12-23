@@ -48,6 +48,12 @@ void FileDialog::save (const juce::String& title, const juce::File& suggestion, 
     launch (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting, std::move (chosen));
 }
 
+void FileDialog::chooseFolder (const juce::String& title, std::function<void (juce::File)> chosen)
+{
+    chooser = std::make_unique<juce::FileChooser> (title, juce::File::getSpecialLocation (juce::File::userHomeDirectory));
+    launch (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, std::move (chosen));
+}
+
 void FileDialog::launch (int flags, std::function<void (juce::File)> chosen)
 {
     chooser->launchAsync (flags, [chosen = std::move (chosen)] (const juce::FileChooser& c)
