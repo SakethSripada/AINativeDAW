@@ -24,6 +24,9 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
+The program is `build/src/app/AINativeDAW_artefacts/Release/AINativeDAW`, or in the folder of
+the build type you chose.
+
 On Debian or Ubuntu, install these first:
 
 ```bash

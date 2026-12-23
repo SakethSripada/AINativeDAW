@@ -13,6 +13,8 @@ Read [docs/architecture.md](docs/architecture.md) first.
 | `src/devices` | Hosts the DSP library's instruments and effects in the engine | dsp, model |
 | `src/commands` | Every way of reading or changing a project | model, devices |
 | `src/engine` | Engine setup and playback hooks | model, devices |
+| `src/ui` | The interface: theme, controls, and a folder for each view | commands, engine, JUCE |
+| `src/app` | The program: windows, files, settings | ui |
 | `tests` | Mirrors `src` | |
 
 ## Rules
