@@ -26,6 +26,7 @@ add_executable(daw_tests
     devices/device_plugin_test.cpp
     devices/names_test.cpp
     engine/project_file_test.cpp
+    engine/sound_player_test.cpp
     library/presets_test.cpp
     library/sounds_test.cpp
     mcp/protocol_test.cpp

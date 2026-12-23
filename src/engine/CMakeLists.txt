@@ -7,6 +7,8 @@ add_library(daw_engine STATIC
     Export.h
     ProjectFile.cpp
     ProjectFile.h
+    SoundPlayer.cpp
+    SoundPlayer.h
     Transport.cpp
     Transport.h)
 
