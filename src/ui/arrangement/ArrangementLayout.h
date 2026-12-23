@@ -1,0 +1,84 @@
+#pragma once
+
+#include "ui/support/Scene.h"
+#include <juce_graphics/juce_graphics.h>
+#include <map>
+#include <set>
+
+namespace daw::ui
+{
+/** How the arrangement is looked at. Not part of the project, so it isn't undone. */
+struct ArrangementState
+{
+    TimeAxis axis;
+    int scrollY = 0;
+    Ticks grid = 4 * notation::ticksPerBeat;
+    std::set<int> folded;               // groups that hide their tracks
+    std::map<int, int> heights;         // only of tracks that differ from the default
+
+    static constexpr int trackHeight = 46, groupHeight = 80, smallest = 24, largest = 200;
+    static constexpr double finest = 4.0, coarsest = 60000.0;       // ticks per pixel
+};
+
+/** Where every row and clip of the arrangement is, and what is under a point.
+    Works without a window, so it can be tested. */
+class ArrangementLayout
+{
+public:
+    struct Row
+    {
+        int track = 0, y = 0, height = 0;
+        bool isGroup = false;
+
+        int bottom() const      { return y + height; }
+    };
+
+    /** A clip as drawn on one row. */
+    struct Block
+    {
+        enum class Type
+        {
+            whole,          // on the row of the track or group that owns the pattern
+            lane,           // one track's part of a group's pattern, on that track's row
+            summary         // a clip inside a folded group, shown small on the group's row
+        };
+
+        Type type = Type::whole;
+        int clip = 0, pattern = 0, channel = 0;         // channel 0 shows every lane
+        Ticks start = 0, end = 0, offset = 0;
+        bool mute = false;
+        float slot = 0.0f, slots = 1.0f;                // of a summary: its share of the row
+        int colourOf = 0;                               // the track whose colour it has
+    };
+
+    enum class Zone { body, start, end };
+
+    struct Hit
+    {
+        const Block* block = nullptr;
+        Zone zone = Zone::body;
+        explicit operator bool() const      { return block != nullptr; }
+    };
+
+    void update (const Scene&, const ArrangementState&);
+
+    const std::vector<Row>& rows() const                            { return rowList; }
+    const std::vector<Block>& blocks (std::size_t row) const        { return blockLists[row]; }
+    int totalHeight() const                                         { return rowList.empty() ? 0 : rowList.back().bottom(); }
+
+    /** Heights here are of the content; add the scroll position to a view's own. */
+    const Row* rowAt (int y) const;
+    const Row* rowOf (int track) const;
+    std::size_t indexOf (const Row& r) const                        { return (std::size_t) (&r - rowList.data()); }
+
+    Hit hitTest (juce::Point<int>, const TimeAxis&) const;
+
+    /** The clips that touch an area of the content. */
+    std::vector<int> clipsIn (juce::Rectangle<int>, const TimeAxis&) const;
+
+private:
+    std::vector<Row> rowList;
+    std::vector<std::vector<Block>> blockLists;         // by start
+    std::map<int, std::size_t> rowPlaces;
+};
+}

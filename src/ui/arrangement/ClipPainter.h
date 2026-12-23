@@ -1,0 +1,43 @@
+#pragma once
+
+#include "ui/arrangement/ArrangementLayout.h"
+#include "ui/theme/TrackColours.h"
+
+namespace daw::ui
+{
+/** The notes of a pattern as marks to draw small, in the pattern's own time. */
+struct ClipOverview
+{
+    struct Mark
+    {
+        Ticks start = 0, end = 0;
+        float y = 0, height = 0;        // fractions of the content's height
+        int lane = 0;
+        bool isHit = false;             // drums: only the start matters
+    };
+
+    std::vector<Mark> marks;            // by lane, then start
+    int laneCount = 0;
+
+    static ClipOverview of (const PatternItem&, int channel);
+};
+
+/** Draws clips. Overviews are kept until their pattern changes. */
+class ClipPainter
+{
+public:
+    struct Style { bool isSelected = false, isHovered = false, isLinked = false; };
+
+    void paint (juce::Graphics&, const Scene&, const ArrangementLayout::Block&, juce::Rectangle<float>, const TimeAxis&, juce::Rectangle<int> visible, Style);
+
+private:
+    struct Entry { int edition = 0; ClipOverview overview; };
+
+    std::map<std::pair<int, int>, Entry> overviews;     // by pattern and channel
+    juce::RectangleList<float> rectangles;              // reused, so that painting doesn't allocate
+
+    const ClipOverview& overviewOf (const PatternItem&, int channel);
+    void paintMarks (juce::Graphics&, const ClipOverview&, const ArrangementLayout::Block&, Ticks passLength,
+                     juce::Rectangle<float> content, const TimeAxis&, juce::Rectangle<int> visible);
+};
+}
