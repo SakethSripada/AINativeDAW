@@ -6,7 +6,19 @@ namespace daw::ui
 {
 using dsp::SliceMode;
 
-/** Finding the hits takes too long for the message thread. */
+namespace
+{
+/** Finds the hits in samples, which takes too long for the message thread. The thread ends
+    before JUCE does; a detached one could still be starting when the program quits. */
+struct Analyser final : private juce::DeletedAtShutdown
+{
+    juce::ThreadPool pool { juce::ThreadPoolOptions().withThreadName ("Slices").withNumberOfThreads (1) };
+
+    ~Analyser() override                                { clearSingletonInstance(); }
+    JUCE_DECLARE_SINGLETON_INLINE (Analyser, false)
+};
+}
+
 void SlicerWave::sampleChanged()
 {
     if (source != nullptr && source->audio == sample) return;
@@ -14,7 +26,7 @@ void SlicerWave::sampleChanged()
     slices = {};
     if (sample == nullptr) return;
 
-    juce::Thread::launch ([audio = sample, view = juce::Component::SafePointer<SlicerWave> (this)]
+    Analyser::getInstance()->pool.addJob ([audio = sample, view = juce::Component::SafePointer<SlicerWave> (this)]
     {
         std::shared_ptr<const dsp::SliceSource> analysed = dsp::SliceSource::analyse (audio);
         juce::MessageManager::callAsync ([analysed, view]

@@ -18,6 +18,9 @@ public:
     /** Listens at defaultAddress() if no address is given. */
     Status start (std::string address = {});
 
+    /** What those who are connected call themselves. */
+    std::vector<std::string> clients() const;
+
     static constexpr std::size_t maxClients = 16;
     static constexpr std::size_t maxUnanswered = 32;        // per client; it has to wait to send more
 

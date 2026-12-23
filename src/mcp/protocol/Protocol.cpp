@@ -101,7 +101,7 @@ void Protocol::receive (std::string_view text)
         if (const auto c = meta.find (capabilitiesKey); c == meta.end() || ! c->is_object())
             return fail (&*id, invalidParams, std::string ("_meta needs ") + capabilitiesKey);
 
-        request.client = safeClientName (objectAt (meta, clientKey));
+        request.client = clientName = safeClientName (objectAt (meta, clientKey));
     }
 
     handle (request);

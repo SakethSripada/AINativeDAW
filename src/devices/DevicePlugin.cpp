@@ -100,8 +100,8 @@ DevicePlugin::DevicePlugin (te::PluginCreationInfo info)
 
 DevicePlugin::~DevicePlugin()
 {
-    notifyListenersOfDeletion();
     for (auto* p : parameterList) p->onFixedValueChanged = nullptr;
+    notifyListenersOfDeletion();                        // deletes the parameters
 }
 
 void DevicePlugin::loadSample()

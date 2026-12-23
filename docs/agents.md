@@ -38,11 +38,16 @@ address.
 | `read` | Shows the project, or an object, as compact text. `since` lists what changed after a revision and `wait` holds the answer until something does |
 | `edit` | Runs a script as one undo step, or not at all. `mode` can be `check`, which changes nothing, or `propose` |
 | `act` | `play`, `stop`, `undo`, `redo`, `accept`, `reject`, `export`, `exporting` |
+| `listen` | Renders up to 64 bars of a copy offline and measures them: loudness, true peak, the balance of seven bands, stereo width, the level of each track, which tracks cover each other. `proposal` measures what a proposal would make of the song |
 | `help` | Explains commands, devices, objects and the notation for notes |
 
 `edit` takes a `base`, the revision the agent last read. It fails if someone else has changed
 the same things since, and otherwise says what else they changed. An agent can undo only its
 own latest change.
+
+`listen` measures tracks after their faders and those of their groups. It leaves out what a group's
+own devices do, so the shares are close rather than exact. Masking is an estimate from levels in
+third octaves, not a model of hearing. Only tracks with at least 1 % of the energy count as covered.
 
 ## Proposals
 
@@ -54,7 +59,8 @@ The review panel (Ctrl+R) lists the parts by track, marks what they change in th
 the steps and the notes, and plays the result in place of the project (B). It also lists the
 steps that agents made themselves, so that the user can undo them.
 
-What agents may do is a setting (`AgentAccess::setPermission`):
+What agents may do is a setting (File, Settings, Agents), as are the folders below and whether
+agents can connect at all:
 
 - **Apply directly**, the default. Agents may also propose.
 - **Propose only.** `edit` makes a proposal whatever its mode, and `undo`, `redo` and `accept`
@@ -71,7 +77,7 @@ What agents may do is a setting (`AgentAccess::setPermission`):
   tell models to treat it as data. That makes hidden instructions easier to recognise; it can't
   guarantee that a model ignores them.
 - Scripts can load audio files into devices, only from folders the user allows
-  (`AgentAccess::setSampleFolders`). In the application that is the saved project's own folder. Links that lead out of a folder are refused.
+  (`AgentAccess::setSampleFolders`). In the application those are the saved project's own folder and the ones added in Settings. Links that lead out of a folder are refused.
   They can add installed plugins, which are code from others, and save presets, which are small
   text files in the user's preset folder; they can't replace one that is there.
 - `export` writes audio only into folders the user has opened for it

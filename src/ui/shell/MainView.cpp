@@ -33,7 +33,7 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     workspace.onProblem = [this] (juce::String text) { hints.say (text); };
     workspace.onOpenEditor = [this] (Editor e) { dock.show (e); focus (dock.currentPane()); };
     workspace.onReveal = [this] (TimeRange range) { arrangement.reveal (range); };
-    hints.onStatusClicked = [this] { perform (Action::audioSettings); };
+    hints.onStatusClicked = [this] { perform (Action::settings); };
 
     if (host.proposals != nullptr)
     {
@@ -163,7 +163,7 @@ void MainView::frame (double seconds)
     hints.setStatus ({ status.sampleRate, status.latencyMs, status.load, status.blockSize });
 
     if (status.problem.isEmpty()) deviceBar.hide();
-    else                          deviceBar.show ("No sound: " + status.problem, { { "Choose device", [this] { perform (Action::audioSettings); } } });
+    else                          deviceBar.show ("No sound: " + status.problem, { { "Choose device", [this] { perform (Action::settings); } } });
 }
 
 /** Says in the hint bar what an agent has just done or proposed, for when the panel is closed. */

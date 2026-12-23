@@ -15,7 +15,7 @@ namespace
 thread_local bool countAllocations = false;
 thread_local int allocationCount = 0;
 
-void* allocate (std::size_t size, std::size_t alignment = alignof (std::max_align_t))
+void* allocate (std::size_t size, std::size_t alignment = __STDCPP_DEFAULT_NEW_ALIGNMENT__)
 {
     if (countAllocations)
         ++allocationCount;

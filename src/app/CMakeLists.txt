@@ -16,6 +16,8 @@ target_sources(AINativeDAW PRIVATE
     Main.cpp
     MainWindow.cpp
     MainWindow.h
+    SettingsStore.cpp
+    SettingsStore.h
     Starter.cpp
     Starter.h
     ToolWindow.h)

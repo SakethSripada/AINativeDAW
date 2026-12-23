@@ -49,7 +49,8 @@ TEST_CASE_METHOD (Fixture, "a saved project can be moved with its samples", "[pr
     if (! opened) FAIL (opened.error().message);
     CHECK (projectfile::missingFiles (**opened).empty());
     const commands::Session loaded (std::move (*opened));
-    const auto expected = juce::String (read (session)).replace (original.getFullPathName(), moved.getFullPathName()).fromFirstOccurrenceOf ("\n", false, false);
+    const auto written = [] (const juce::File& f) { return f.getFullPathName().replace ("\\", "\\\\"); };
+    const auto expected = juce::String (read (session)).replace (written (original), written (moved)).fromFirstOccurrenceOf ("\n", false, false);
     CHECK (juce::String (read (loaded)).fromFirstOccurrenceOf ("\n", false, false) == expected);
 }
 

@@ -61,7 +61,7 @@ TEST_CASE ("clients that introduce themselves are served", "[mcp]")
     CHECK (c.ask (R"({"jsonrpc":"2.0","id":2,"method":"ping"})")["result"].empty());
 
     const auto list = c.ask (R"({"jsonrpc":"2.0","id":3,"method":"tools/list"})")["result"];
-    CHECK (list["tools"].size() == 4);
+    CHECK (list["tools"].size() == 5);
     CHECK (! list.contains ("ttlMs"));
 
     // Unknown versions, older or newer, get the latest that has this handshake.
@@ -128,7 +128,7 @@ TEST_CASE ("malformed messages get an error and do no harm", "[mcp]")
     CHECK (codeFor (R"({"jsonrpc":"2.0","id":1,"method":7})") == -32600);
     CHECK (codeFor (R"({"jsonrpc":"2.0","id":1,"method":"nope"})") == -32601);
     CHECK (codeFor (R"({"jsonrpc":"2.0","id":1,"method":"tools/call"})") == -32602);
-    CHECK (codeFor (R"({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"listen"}})") == -32602);
+    CHECK (codeFor (R"({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nope"}})") == -32602);
     CHECK (codeFor (R"({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read","arguments":[]}})") == -32602);
     CHECK (c.ask (R"({"jsonrpc":"2.0","id":1,"result":{}})").is_null());
     CHECK (c.ask (R"({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":{}}})").is_null());
