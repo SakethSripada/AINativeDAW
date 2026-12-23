@@ -1,7 +1,9 @@
 #pragma once
 
 #include "AudioSettings.h"
+#include "Autosave.h"
 #include "Document.h"
+#include "FileDialog.h"
 #include "mcp/AgentAccess.h"
 #include "ui/shell/MainView.h"
 
@@ -17,20 +19,30 @@ public:
     void open (const juce::File&);
     void closeButtonPressed() override                  { quit(); }
 
+    /** Shortcuts only reach what is inside the view, but the system gives the focus to the window. */
+    void focusGained (FocusChangeType) override         { if (view() != nullptr) view()->takeFocus(); }
+
     /** Quits, once unsaved work has been dealt with. */
     void quit();
 
 private:
     te::Engine& engine;
     juce::PropertiesFile& settings;
+    FileWorker files;
+    Recovery recovery;
     std::unique_ptr<Document> document;
+    std::unique_ptr<Autosave> autosave;
     mcp::AgentAccess agents;                            // after the document, which must outlive it
+    bool isRecoveryPostponed = false;                   // until the next start
     std::unique_ptr<AudioSettings> audioSettings;
-    std::unique_ptr<juce::FileChooser> chooser;
+    FileDialog fileDialog;
     juce::ScopedMessageBox question;
 
     ui::MainView* view() const                          { return static_cast<ui::MainView*> (getContentComponent()); }
-    void show (std::unique_ptr<Document>);
+    void show (std::unique_ptr<Document>, std::optional<Recovery::Copy> recoveredFrom = {});
+    void offerRecovery();
+    void reportMissingFiles();
+    void recover (const Recovery::Copy&);
     int nextRevision() const                            { return document->session().revision() + 1; }
     void allowSampleFolders();
     void perform (ui::Action);

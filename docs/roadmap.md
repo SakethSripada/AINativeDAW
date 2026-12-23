@@ -17,7 +17,7 @@ application.
 - [x] MCP server and proposals ([agents.md](agents.md)), without an interface to review them yet
 - [ ] Sample browser and audio clips
 - [x] Saving, and export to WAV, AIFF and FLAC
-- [ ] Autosave and recovery
+- [x] Autosave and recovery
 
 ## 2. Finish a song
 

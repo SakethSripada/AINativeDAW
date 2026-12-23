@@ -1,11 +1,13 @@
 #include "DemoSong.h"
 #include "UiFixture.h"
 #include "commands/PatternCommands.h"
+#include "engine/ProjectFile.h"
 #include <iostream>
 #include <numeric>
 
 /** daw_ui_bench shots <folder>     draws the views of a small song at twice the size
     daw_ui_bench                    times painting of a large project at 1600 x 1000, in both pixel densities
+    daw_ui_bench autosave           times what an autosave costs with 100 tracks and 2000 clips
 
     Everything is drawn by JUCE's software renderer into an image, as on Linux. Times on a
     screen also have the copying of that image, which isn't measured here. */
@@ -165,6 +167,27 @@ int runBenchmark()
     return measureAll (*ui, 1.0f) && measureAll (*ui, 2.0f) ? 0 : 1;
 }
 
+int measureAutosave()
+{
+    UiFixture ui { largeSong (100, 2000) };
+    if (! ui.problem.empty()) { std::cerr << ui.problem << "\n"; return 1; }
+
+    const juce::TemporaryFile file (projectfile::extension);
+    Times copying { "taking the copy, message thread", {} }, writing { "writing it, worker thread", {} };
+
+    for (int i = 0; i < 30; ++i)
+    {
+        projectfile::Snapshot snapshot;
+        copying.values.push_back (milliseconds ([&] { snapshot = projectfile::capture (ui.session.project()); }));
+        writing.values.push_back (milliseconds ([&] { (void) projectfile::write (snapshot, file.getFile(), projectfile::Paths::absolute); }));
+    }
+
+    copying.print();
+    writing.print();
+    std::cout << "file of " << file.getFile().getSize() / 1024 << " KB\n";
+    return 0;
+}
+
 //==============================================================================
 void save (juce::Component& c, const juce::File& file)
 {
@@ -218,5 +241,6 @@ int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juce;
     if (argc == 3 && juce::String (argv[1]) == "shots") return daw::test::saveShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
+    if (argc == 2 && juce::String (argv[1]) == "autosave") return daw::test::measureAutosave();
     return daw::test::runBenchmark();
 }

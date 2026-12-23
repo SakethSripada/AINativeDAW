@@ -112,7 +112,15 @@ A plugin that is missing or fails to load keeps its place and its settings in th
 
 A project is Tracktion's edit written as XML, with a format version. Paths are absolute in
 memory and relative in the file when they point inside the project's folder, so the folder
-can be moved. The file is written beside the old one and then swapped with it.
+can be moved. The file is written beside the old one and then swapped with it. The version
+before goes to `Backups` beside the project: the newest five, and the newest of each of five
+more days.
+
+Unsaved work is copied once a minute to `Recovery` beside the application's settings, never over
+the project. The copy is taken on the message thread (about 8 ms for 100 tracks and 2,000 clips)
+and written on a worker. It goes when the project is saved or closed; one that is left behind is
+offered at the next start, and deleted after 30 days. Each running program locks a folder of its
+own in there, so a second one doesn't offer the work of the first.
 
 Exports render a copy of the project, so playback and editing continue.
 

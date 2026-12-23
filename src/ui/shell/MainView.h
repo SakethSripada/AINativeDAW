@@ -3,10 +3,10 @@
 #include "engine/AudioDevice.h"
 #include "ui/arrangement/ArrangementView.h"
 #include "ui/notes/NotesView.h"
-#include "ui/shell/DeviceBar.h"
 #include "ui/shell/Dock.h"
 #include "ui/shell/HintBar.h"
 #include "ui/shell/Menus.h"
+#include "ui/shell/NoticeBar.h"
 #include "ui/shell/TransportBar.h"
 #include "ui/steps/StepsView.h"
 
@@ -34,8 +34,13 @@ public:
     void perform (Action);
     void say (const juce::String& message, bool isProblem)      { hints.say (message, isProblem); }
 
+    /** A question that can wait, in a bar above the arrangement. */
+    NoticeBar& question()                       { return questionBar; }
+
     void paint (juce::Graphics& g) override     { g.fillAll (colour::edge); }
     void resized() override;
+    /** Gives the keyboard to the pane that had it last. */
+    void takeFocus()                                    { focus (focused); }
     bool keyPressed (const juce::KeyPress&) override;
     void modifierKeysChanged (const juce::ModifierKeys&) override       { hints.refresh(); }
 
@@ -77,7 +82,7 @@ private:
 
     juce::MenuBarComponent menuBar;
     TransportBar transportBar;
-    DeviceBar deviceBar;
+    NoticeBar deviceBar { NoticeBar::Tone::problem }, questionBar { NoticeBar::Tone::question };
     ArrangementView arrangement;
     Splitter splitter { *this };
     Dock dock;

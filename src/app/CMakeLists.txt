@@ -8,8 +8,12 @@ juce_add_gui_app(AINativeDAW
 
 target_sources(AINativeDAW PRIVATE
     AudioSettings.h
+    Autosave.cpp
+    Autosave.h
     Document.cpp
     Document.h
+    FileDialog.cpp
+    FileDialog.h
     Main.cpp
     MainWindow.cpp
     MainWindow.h

@@ -19,7 +19,7 @@ public:
 
         juce::PropertiesFile::Options options;
         options.applicationName = getApplicationName();
-        options.folderName = getApplicationName();
+        options.folderName = settingsFolder();
         options.filenameSuffix = ".settings";
         options.osxLibrarySubFolder = "Application Support";
         settings.setStorageParameters (options);
@@ -43,6 +43,16 @@ public:
     void systemRequestedQuit() override                     { if (window != nullptr) window->quit(); else quit(); }
 
 private:
+    /** JUCE would make a visible folder in the user's home on Linux, where settings belong in ~/.config. */
+    juce::String settingsFolder()
+    {
+       #if JUCE_LINUX
+        return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile (getApplicationName()).getFullPathName();
+       #else
+        return getApplicationName();
+       #endif
+    }
+
     juce::ApplicationProperties settings;
     ui::LookAndFeel lookAndFeel;
     std::unique_ptr<te::Engine> engine;

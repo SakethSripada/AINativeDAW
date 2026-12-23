@@ -11,7 +11,11 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     setTitle ("Main window");
 
     for (auto* c : std::initializer_list<juce::Component*> { &menuBar, &transportBar, &arrangement, &splitter, &dock, &hints }) addAndMakeVisible (c);
-    addChildComponent (deviceBar);
+    for (auto* bar : { &deviceBar, &questionBar })
+    {
+        addChildComponent (bar);
+        bar->onVisibilityChanged = [this] { resized(); };
+    }
 
     auto steps = std::make_unique<StepsView> (workspace);
     steps->onRenameTrack = [this] (int track) { renameTrack (track); };
@@ -21,7 +25,7 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
 
     workspace.onProblem = [this] (juce::String text) { hints.say (text); };
     workspace.onOpenEditor = [this] (Editor e) { dock.show (e); focus (dock.currentPane()); };
-    deviceBar.onChoose = hints.onStatusClicked = [this] { perform (Action::audioSettings); };
+    hints.onStatusClicked = [this] { perform (Action::audioSettings); };
 
     commands.registerAllCommandsForTarget (this);
     commands.setFirstCommandTarget (this);
@@ -48,7 +52,7 @@ void MainView::resized()
     auto area = getLocalBounds();
     menuBar.setBounds (area.removeFromTop (size::menuBar));
     transportBar.setBounds (area.removeFromTop (size::transport));
-    if (deviceBar.isVisible()) deviceBar.setBounds (area.removeFromTop (size::deviceBar));
+    for (auto* bar : { &deviceBar, &questionBar }) if (bar->isVisible()) bar->setBounds (area.removeFromTop (size::noticeBar));
     hints.setBounds (area.removeFromBottom (size::hintBar).withTrimmedTop (1));
 
     const bool isMaximised = dock.isMaximisedNow(), isOpen = dock.isOpenNow();
@@ -126,7 +130,9 @@ void MainView::frame (double seconds)
     lastStatus = seconds;
     const auto status = host.audioStatus();
     hints.setStatus ({ status.sampleRate, status.latencyMs, status.load, status.blockSize });
-    if (deviceBar.setProblem (status.problem)) resized();
+
+    if (status.problem.isEmpty()) deviceBar.hide();
+    else                          deviceBar.show ("No sound: " + status.problem, { { "Choose device", [this] { perform (Action::audioSettings); } } });
 }
 
 void MainView::renameTrack (int number)

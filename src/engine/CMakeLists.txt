@@ -1,12 +1,17 @@
 add_library(daw_engine STATIC
     AudioDevice.cpp
     AudioDevice.h
+    Backups.cpp
+    Backups.h
     EngineHost.cpp
     EngineHost.h
     Export.cpp
     Export.h
+    FileWorker.h
     ProjectFile.cpp
     ProjectFile.h
+    Recovery.cpp
+    Recovery.h
     Transport.cpp
     Transport.h)
 

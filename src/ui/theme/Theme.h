@@ -46,7 +46,7 @@ inline const juce::Colour thumb         { 0xff4a4e53 };
 
 namespace size
 {
-inline constexpr int transport = 46, hintBar = 24, menuBar = 26, header = 30, toolbar = 32, deviceBar = 28;
+inline constexpr int transport = 46, hintBar = 24, menuBar = 26, header = 30, toolbar = 32, noticeBar = 28;
 inline constexpr int controlHeight = 22, fieldHeight = 20, primaryHeight = 26;
 inline constexpr int trackHeader = 212, inset = 10, gap = 4, groupGap = 12;
 inline constexpr float radiusItem = 2.0f, radiusControl = 3.0f, radiusMenu = 4.0f;
