@@ -45,15 +45,15 @@ struct Fixture : test::EngineFixture
 
 TEST_CASE_METHOD (Fixture, "a plugin is found, added and controlled in its own words", "[plugins]")
 {
-    CHECK_THAT (read ("plugins('company')"), ContainsSubstring ("\"Test Plugin\" by Test Company"));
+    CHECK_THAT (read ("plugins('company')"), ContainsSubstring ("\"Test Plugin\" by \"Test Company\""));
 
     run ("k = track.add('Keys'); device.add(k, 'test plug')");
     CHECK_THAT (read ("d1"), ContainsSubstring ("Test Company"));
 
     run ("d1.gain = -6dB");
-    CHECK (read ("d1.gain") == "d1.gain=-6 dB");
+    CHECK (read ("d1.gain") == "d1.gain=\"-6 dB\"");
     REQUIRE (session.undo());
-    CHECK (read ("d1.gain") == "d1.gain=0 dB");
+    CHECK (read ("d1.gain") == "d1.gain=\"0 dB\"");
     REQUIRE (session.redo());
 
     run ("d1.mode = warm");
@@ -63,9 +63,9 @@ TEST_CASE_METHOD (Fixture, "a plugin is found, added and controlled in its own w
     run ("d1.cutoff = 800Hz");
     CHECK_THAT (read ("d1.cutoff"), ContainsSubstring ("800"));
     run ("d1.cutoff = 5kHz");
-    CHECK (read ("d1.cutoff") == "d1.cutoff=5.00 kHz");
+    CHECK (read ("d1.cutoff") == "d1.cutoff=\"5.00 kHz\"");
     run ("d1.cutoff = '@0'");
-    CHECK (read ("d1.cutoff") == "d1.cutoff=20.0 Hz");
+    CHECK (read ("d1.cutoff") == "d1.cutoff=\"20.0 Hz\"");
 
     run ("d1.'Level (2)' = 0.25");
     CHECK_THAT (read ("d1.params('level')"), ContainsSubstring ("\"Level\"=0.5") && ContainsSubstring ("\"Level (2)\"=0.25"));
@@ -92,7 +92,7 @@ TEST_CASE_METHOD (Fixture, "plugin settings survive saving, deleting and a missi
 
     run ("device.delete(d1)");
     REQUIRE (session.undo());
-    CHECK (read ("d1.gain") == "d1.gain=-20 dB");
+    CHECK (read ("d1.gain") == "d1.gain=\"-20 dB\"");
 
     {
         auto opened = projectfile::open (*engine, file.getFile());

@@ -111,6 +111,8 @@ Exports render a copy of the project, so playback and editing continue.
 | Tracktion Engine | GPLv3 or commercial | Playback engine |
 | pffft | FFTPACK licence (BSD style) | Fourier transforms |
 | Signalsmith Stretch (inside Tracktion) | MIT | Time stretching |
+| Asio | BSL-1.0 | Local sockets and named pipes for agents |
+| nlohmann/json | MIT | The agent protocol |
 | Catch2 | BSL-1.0 | Tests |
 
 JUCE and Tracktion are pinned to a commit in `cmake/Dependencies.cmake`, because Tracktion

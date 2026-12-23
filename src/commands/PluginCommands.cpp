@@ -1,6 +1,7 @@
 #include "PluginCommands.h"
 #include "Registry.h"
 #include "Values.h"
+#include "base/Text.h"
 #include "plugins/PluginLibrary.h"
 #include "plugins/PluginParameters.h"
 
@@ -21,7 +22,7 @@ std::string whyNotLoaded (const te::ExternalPlugin& plugin)
     return plugin.getName().toStdString() + " isn't loaded" + (reason.empty() ? "; it may not be installed" : ": " + reason);
 }
 
-std::string quote (const juce::String& name)            { return "\"" + name.toStdString() + "\""; }
+std::string quote (const juce::String& name)            { return quoteText (name.toStdString()); }
 std::string more (std::size_t total)    { return total > longestList ? "\n... " + std::to_string (total - longestList) + " more; use more words" : ""; }
 }
 
@@ -74,7 +75,7 @@ Result<PropertyInfo> findPluginProperty (const te::ExternalPlugin& plugin, std::
 std::string describePlugin (const te::ExternalPlugin& plugin)
 {
     if (plugin.getAudioPluginInstance() == nullptr) return " (" + whyNotLoaded (plugin) + ". Its settings are kept)";
-    return " by " + plugin.desc.manufacturerName.toStdString() + ", " + std::to_string (plugin.getNumAutomatableParameters())
+    return " by " + quoteUnlessWord (plugin.desc.manufacturerName.toStdString()) + ", " + std::to_string (plugin.getNumAutomatableParameters())
              + " parameters; search them with d1.params('cutoff')";
 }
 
@@ -86,7 +87,7 @@ std::string listPluginParameters (const te::ExternalPlugin& plugin, std::string_
     std::string text;
 
     for (std::size_t i = 0; i < std::min (found.size(), longestList); ++i)
-        text += (i == 0 ? "" : "\n") + quote (found[i]->getParameterName()) + "=" + plugins::displayedValue (plugin, *found[i]);
+        text += (i == 0 ? "" : "\n") + quote (found[i]->getParameterName()) + "=" + quoteUnlessWord (plugins::displayedValue (plugin, *found[i]));
 
     return text + more (found.size());
 }
@@ -99,7 +100,7 @@ std::string listInstalledPlugins (te::Engine& engine, std::string_view words)
 
     for (auto& d : plugins::installed (engine))
         if ((d.manufacturerName + " " + d.name).containsIgnoreCase (wanted) && ++count <= longestList)
-            text += (text.empty() ? "" : "\n") + quote (d.name) + (d.isInstrument ? " (instrument)" : "") + " by " + d.manufacturerName.toStdString();
+            text += (text.empty() ? "" : "\n") + quote (d.name) + (d.isInstrument ? " (instrument)" : "") + " by " + quoteUnlessWord (d.manufacturerName.toStdString());
 
     return count == 0 ? "no installed plugin matches" : text + more (count);
 }

@@ -1,0 +1,51 @@
+#pragma once
+
+#include "ai/Proposals.h"
+#include "mcp/Playback.h"
+#include "mcp/protocol/Protocol.h"
+
+namespace daw::mcp
+{
+/** The tools that agents call, working on one open project. The server uses it for clients outside
+    the application, and an assistant inside it can call it directly.
+
+    Message thread only. */
+class Tools final : public ToolHandler,
+                    private commands::Session::Listener,
+                    private ai::Proposals::Listener,
+                    private juce::Timer
+{
+public:
+    Tools (commands::Session&, ai::Proposals&, Playback&);
+    ~Tools() override;
+
+    /** Replies before returning, except to a read that waits for a change. */
+    void call (ToolCall, Reply) override;
+
+    static constexpr std::size_t maxScriptBytes = 64 * 1024, maxQueryBytes = 2000;
+
+private:
+    struct Waiting
+    {
+        ToolCall call;
+        Reply reply;
+        juce::uint32 deadline = 0;
+    };
+
+    commands::Session& session;
+    ai::Proposals& proposals;
+    Playback& playback;
+    std::vector<Waiting> waiting;
+
+    ToolResult read (const ToolCall&);
+    ToolResult edit (const ToolCall&);
+    ToolResult act (const ToolCall&);
+
+    bool shouldWait (const ToolCall&) const;
+    void finishWaiting (bool proposalsChanged);
+
+    void projectChanged (const commands::Step&) override;
+    void proposalsChanged() override;
+    void timerCallback() override;
+};
+}

@@ -1,4 +1,5 @@
 #include "DeviceCommands.h"
+#include "base/Text.h"
 #include "commands/Properties.h"
 #include "PluginCommands.h"
 #include "devices/DevicePlugin.h"
@@ -125,7 +126,11 @@ PropertyInfo sampleProperty()
 
             const juce::String path (juce::CharPointer_UTF8 (text.c_str()));
             if (! juce::File::isAbsolutePath (path)) return Error { "write the whole path, starting at the root" };
-            if (auto status = devices::checkSampleFile (juce::File (path)); ! status) return status;
+
+            // Asked first, so that the answer doesn't tell whether the file exists.
+            const juce::File file (path);
+            if (t.mayUseFile && ! t.mayUseFile (file)) return Error { "agents may not use files there; the user can allow the folder" };
+            if (auto status = devices::checkSampleFile (file); ! status) return status;
             state.setProperty (ids::sample, path, &t.project.undo());
             return Ok {};
         });
@@ -266,11 +271,11 @@ std::string describeDevice (const Project& project, Ref ref)
     const auto& plugin = *project.device (ref.number);
     const auto* device = dynamic_cast<const devices::DevicePlugin*> (&plugin);
     std::string text = ref.toString() + " " + (device != nullptr && device->type() != nullptr ? std::string (device->type()->id)
-                                                : dynamic_cast<const te::ExternalPlugin*> (&plugin) != nullptr ? "plugin" : project.nameOf (ref))
+                                                : dynamic_cast<const te::ExternalPlugin*> (&plugin) != nullptr ? "plugin" : quoteText (project.nameOf (ref)))
                          + " on=" + channelOf (project, plugin).toString();
 
     const auto* external = dynamic_cast<const te::ExternalPlugin*> (&plugin);
-    if (external != nullptr) text += " \"" + project.nameOf (ref) + "\"" + describePlugin (*external);
+    if (external != nullptr) text += " " + quoteText (project.nameOf (ref)) + describePlugin (*external);
     if (! plugin.isEnabled()) text += " active=off";
     if (const auto source = Registry::get().findProperty (Kind::device, "sidechain")->get (project, ref); source != "none") text += " sidechain=" + source;
 
@@ -281,7 +286,7 @@ std::string describeDevice (const Project& project, Ref ref)
     {
         const auto* parameter = device != nullptr ? dynamic_cast<devices::DeviceParameter*> (plugin.getAutomatableParameterByID (p.name).get()) : nullptr;
         if (parameter != nullptr && parameter->getCurrentExplicitValue() == parameter->info.defaultValue) ++atDefault;
-        else if (const auto current = p.get (project, ref); p.name == "sample") text += current == "none" ? " no sample" : " sample='" + current + "'";
+        else if (const auto current = p.get (project, ref); p.name == "sample") text += current == "none" ? " no sample" : " sample=" + quoteText (current);
         else text += " " + p.name + "=" + current;
     }
 
@@ -366,7 +371,7 @@ void addDeviceCommands (Registry& r)
                 return Ok {};
             }
 
-            if (! device.canSidechain()) return Error { t.project.nameOf (ref) + " has no sidechain input" };
+            if (! device.canSidechain()) return Error { ref.toString() + " has no sidechain input" };
             const auto source = t.project.find (text, { Kind::track });
             if (! source) return source.error();
             auto* track = source->kind == Kind::track ? t.project.track (source->number) : nullptr;

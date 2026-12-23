@@ -1,4 +1,5 @@
 #include "Transaction.h"
+#include "base/Text.h"
 
 namespace daw::commands
 {
@@ -47,9 +48,10 @@ Change Change::reversed() const
 std::string Change::toString() const
 {
     const auto name = object.toString();
-    if (type == Type::added)    return "+ " + name + " \"" + after + "\"";
-    if (type == Type::removed)  return "- " + name + " \"" + after + "\"";
-    return name + "." + property + (before.empty() && after.empty() ? "" : " " + before + " > " + after);
+    if (type == Type::added)    return "+ " + name + " " + quoteText (after);
+    if (type == Type::removed)  return "- " + name + " " + quoteText (after);
+    if (before.empty() && after.empty()) return name + "." + property;
+    return name + "." + property + " " + quoteUnlessWord (before) + " > " + quoteUnlessWord (after);
 }
 
 void Transaction::added (Ref ref)       { changeList.push_back ({ Change::Type::added, ref, {}, {}, project.nameOf (ref) }); }

@@ -44,6 +44,17 @@ FetchContent_Declare(Catch2
     GIT_SHALLOW ON
     EXCLUDE_FROM_ALL)
 
+FetchContent_Declare(nlohmann_json
+    GIT_REPOSITORY https://github.com/nlohmann/json.git
+    GIT_TAG 55f93686c01528224f448c19128836e7df245f72    # 3.12.0
+    EXCLUDE_FROM_ALL)
+
+# Headers only, and it has no CMake project to add.
+FetchContent_Declare(asio
+    GIT_REPOSITORY https://github.com/chriskohlhoff/asio.git
+    GIT_TAG 231cb29bab30f82712fcd54faaea42424cc6e710    # 1.36.0
+    EXCLUDE_FROM_ALL)
+
 # FFTPACK licence (BSD style). Its own build adds tests and several CPU variants, so
 # SOURCE_SUBDIR points nowhere and the two files needed are compiled below.
 FetchContent_Declare(pffft
@@ -61,7 +72,7 @@ target_compile_definitions(daw_pffft PRIVATE PFFFT_COMMON_NO_DOUBLE PFFFT_DISABL
 set(TE_ADD_EXAMPLES OFF CACHE BOOL "" FORCE)
 
 if(NOT DAW_DSP_ONLY)
-    FetchContent_MakeAvailable(JUCE tracktion)
+    FetchContent_MakeAvailable(JUCE tracktion nlohmann_json asio)
     daw_apply_patch(${tracktion_SOURCE_DIR} ${CMAKE_CURRENT_LIST_DIR}/patches/tracktion.patch)
 endif()
 

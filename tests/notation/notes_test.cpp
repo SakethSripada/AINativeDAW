@@ -89,12 +89,14 @@ TEST_CASE ("lanes go to their channels", "[notation]")
 
 TEST_CASE ("errors say where and how to fix it", "[notation]")
 {
-    CHECK (errorFrom ("kik: 1").find ("lanes here: Kick, Snare, Open Hat") != std::string::npos);
+    CHECK (errorFrom ("kik: 1").find ("lanes here: Kick, Snare, \"Open Hat\"") != std::string::npos);
     CHECK (errorFrom ("Kick: 1 | 5.5").find ("bar 2 '5.5'") != std::string::npos);
     CHECK (errorFrom ("1 2 3").find ("no pitch") != std::string::npos);
     CHECK (errorFrom ("Kick: 1v200").find ("1..127") != std::string::npos);
     CHECK (errorFrom ("Kick: 1..4").find ("step") != std::string::npos);
     CHECK (errorFrom ("H4@1").find ("not a pitch") != std::string::npos);
+    CHECK (errorFrom ("Kick: 1..4.99/.001 | %*999").find ("more than 100000 notes") != std::string::npos);
+    CHECK (errorFrom ("Kick: 1..4.99/.001*64 1..4.99/.001*64").find ("more than 100000 notes") != std::string::npos);
     CHECK (errorFrom ("Kick: %").find ("no previous bar") != std::string::npos);
 }
 

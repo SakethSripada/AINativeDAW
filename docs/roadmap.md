@@ -14,7 +14,7 @@ application.
 - [x] EQ, filter, compressor, limiter and saturator
 - [ ] Delay, reverb and time gate
 - [ ] Main window, arrangement, step sequencer, piano roll, mixer, device views
-- [ ] MCP server and proposals that can be reviewed before they apply
+- [x] MCP server and proposals ([agents.md](agents.md)), without an interface to review them yet
 - [ ] Sample browser and audio clips
 - [x] Saving, and export to WAV, AIFF and FLAC
 - [ ] Autosave and recovery
