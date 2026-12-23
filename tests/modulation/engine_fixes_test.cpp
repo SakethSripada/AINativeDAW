@@ -29,3 +29,27 @@ TEST_CASE_METHOD (Fixture, "notes keep their time behind a device with automatio
     for (std::size_t i = 0; i < events.size(); ++i)
         CHECK (events[i].seconds == Approx (notation::toBeats (notes[i].start) * 0.5).margin (0.0001));
 }
+
+TEST_CASE_METHOD (Fixture, "playing automation and modulation leaves the saved project as it was", "[modulation]")
+{
+    run ("t = track.add('Keys'); clip.add(t, at=1, len=1bar, notes='1'); a = device.add(t, 'utility'); a.gain = -6dB; b = device.add(t, 'filter'); b.cutoff = 1kHz\n"
+         "automation.set(a.gain, '1=-60dB 2=0dB'); automation.set(t.vol, '1=-60dB 1.3=0dB')");
+
+    auto* lfo = track (0).getModifierList()->insertModifier (juce::ValueTree (te::IDs::LFO), 0, nullptr).get();
+    REQUIRE (lfo != nullptr);
+    auto* cutoff = session.project().device (2)->getAutomatableParameterByID ("cutoff").get();
+    REQUIRE (cutoff != nullptr);
+    cutoff->addModifier (*lfo, 0.4f);
+    runMessages();
+
+    const auto before = flushed();
+    renderAudio (session.project());
+    CHECK (cutoff->getCurrentValue() != cutoff->getCurrentExplicitValue());
+    runMessages();
+    CHECK (firstDifference (before, flushed()) == "");
+
+    // Changing the knob while it is modulated writes what the knob was set to.
+    run ("d2.cutoff = 2kHz");
+    CHECK (get ("d2.cutoff") == "d2.cutoff=2000Hz");
+    CHECK ((float) session.project().device (2)->state.getChildWithName ("DAW_VALUES")["cutoff"] == Approx (2000.0f));
+}

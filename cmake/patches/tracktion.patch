@@ -1,8 +1,18 @@
 diff --git a/modules/tracktion_engine/model/automation/tracktion_AutomatableEditItem.cpp b/modules/tracktion_engine/model/automation/tracktion_AutomatableEditItem.cpp
-index 3d96b8c..7342f2b 100644
+index 3d96b8c..d3835f1 100644
 --- a/modules/tracktion_engine/model/automation/tracktion_AutomatableEditItem.cpp
 +++ b/modules/tracktion_engine/model/automation/tracktion_AutomatableEditItem.cpp
-@@ -318,7 +318,7 @@ void AutomatableEditItem::saveChangedParametersToState()
+@@ -310,7 +310,8 @@ void AutomatableEditItem::saveChangedParametersToState()
+ 
+     for (auto ap : automatableParams)
+     {
+-        if (ap->getCurrentValue() != ap->getCurrentExplicitValue())
++        // DAW: an attached value is in the state already
++        if (! ap->hasAttachedValue() && ap->getCurrentValue() != ap->getCurrentExplicitValue())
+         {
+             stream.writeString (ap->paramID);
+             stream.writeFloat (ap->getCurrentExplicitValue());
+@@ -318,7 +319,7 @@ void AutomatableEditItem::saveChangedParametersToState()
      }
  
      stream.flush();
@@ -12,7 +22,7 @@ index 3d96b8c..7342f2b 100644
      if (stream.getDataSize() > 0)
          elementState.setProperty (IDs::parameters, stream.getMemoryBlock(), um);
 diff --git a/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp b/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
-index 41afe84..b44d231 100644
+index 41afe84..140f498 100644
 --- a/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
 +++ b/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
 @@ -182,6 +182,8 @@ struct ModifierAutomationSource : public AutomationModifierSource
@@ -52,6 +62,94 @@ index 41afe84..b44d231 100644
  
              if (! s->isEmpty())
                  newStream = std::move (s);
+@@ -885,6 +888,12 @@ struct AutomatableParameter::AttachedValue  : public juce::AsyncUpdater
+     virtual bool updateIfMatches (juce::ValueTree&, const juce::Identifier&) = 0;
+     virtual void updateParameterFromValue() = 0;
+ 
++    /** DAW: What the parameter was set to, without what automation and modifiers make of it. */
++    float getValueToKeep() const
++    {
++        return parameter.snapToState (parameter.getValueRange().clipValue (parameter.getCurrentExplicitValue()));
++    }
++
+     AutomatableParameter& parameter;
+ };
+ 
+@@ -896,7 +905,7 @@ struct AutomatableParameter::AttachedFloatValue : public AutomatableParameter::A
+         parameter.setParameter (value, juce::dontSendNotification);
+     }
+ 
+-    void handleAsyncUpdate() override               { value.setValue (parameter.currentValue, nullptr); }
++    void handleAsyncUpdate() override               { value.setValue (getValueToKeep(), nullptr); }
+     float getValue() override                       { return value; }
+     void setValue (float v) override                { value = v; }
+     float getDefault() override                     { return value.getDefault(); }
+@@ -928,7 +937,7 @@ struct AutomatableParameter::AttachedIntValue : public AutomatableParameter::Att
+         parameter.setParameter ((float) value.get(), juce::dontSendNotification);
+     }
+ 
+-    void handleAsyncUpdate() override               { value.setValue (juce::roundToInt (parameter.getCurrentValue()), nullptr); }
++    void handleAsyncUpdate() override               { value.setValue (juce::roundToInt (getValueToKeep()), nullptr); }
+     float getValue() override                       { return (float) value.get(); }
+     void setValue (float v) override                { value = juce::roundToInt (v); }
+     float getDefault() override                     { return (float) value.getDefault(); }
+@@ -960,7 +969,7 @@ struct AutomatableParameter::AttachedBoolValue : public AutomatableParameter::At
+         parameter.setParameter (value.get() ? 1.0f : 0.0f, juce::dontSendNotification);
+     }
+ 
+-    void handleAsyncUpdate() override                     { value.setValue (parameter.currentValue != 0.0f, nullptr); }
++    void handleAsyncUpdate() override                     { value.setValue (getValueToKeep() != 0.0f, nullptr); }
+     float getValue() override                             { return value; }
+     void setValue (float v) override                      { value = v != 0 ? true : false; }
+     float getDefault() override                           { return value.getDefault() ? 1.0f : 0.0f; }
+@@ -1420,9 +1429,6 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
+         if (isFollowingCurve)
+         {
+             ed.getParameterChangeHandler().parameterChanged (*this, true);
+-
+-            if (attachedValue != nullptr)
+-                attachedValue->triggerAsyncUpdate();
+         }
+         else
+         {
+@@ -1449,12 +1455,12 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
+                             listeners.call (&Listener::recordingStatusChanged, *this);
+                         }
+ 
+-                        arm.postAutomationChange (*this, time, value);
++                        arm.postAutomationChange (*this, time, currentBaseValue);
+                     }
+                     else
+                     {
+                         if (numPoints == 1)
+-                            curve.movePoint (*this, 0, curve.getPointTime (0), value, false, &ed.getUndoManager());
++                            curve.movePoint (*this, 0, curve.getPointTime (0), currentBaseValue, false, &ed.getUndoManager());
+                     }
+                 }
+             }
+@@ -1462,7 +1468,7 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
+             if (attachedValue != nullptr)
+             {
+                 attachedValue->cancelPendingUpdate();
+-                attachedValue->setValue (value);
++                attachedValue->setValue (currentBaseValue);     // DAW: without what modifiers add
+             }
+         }
+ 
+diff --git a/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.h b/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.h
+index 8c89c6c..0a75eeb 100644
+--- a/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.h
++++ b/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.h
+@@ -147,6 +147,9 @@ public:
+     */
+     float getCurrentExplicitValue() const                       { return currentParameterValue; }
+ 
++    /** DAW: True if the state holds the explicit value. */
++    bool hasAttachedValue() const noexcept                      { return attachedValue != nullptr; }
++
+     /** This is the current base value of the parameter i.e. either the explicit value or
+         the automation curve value.
+     */
 diff --git a/modules/tracktion_engine/model/automation/tracktion_AutomationCurve.cpp b/modules/tracktion_engine/model/automation/tracktion_AutomationCurve.cpp
 index 7d578c3..3426e6b 100644
 --- a/modules/tracktion_engine/model/automation/tracktion_AutomationCurve.cpp
