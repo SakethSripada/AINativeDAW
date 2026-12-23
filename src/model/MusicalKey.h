@@ -20,7 +20,7 @@ struct MusicalKey
     }
 
     juce::String toText() const;            // as the project stores it: "F#m"
-    juce::String name() const;              // "F# minor"
+    juce::String name() const;              // the same for reading, with real flat and sharp signs
     bool prefersFlats() const;
 };
 

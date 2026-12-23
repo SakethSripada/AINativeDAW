@@ -6,6 +6,12 @@ namespace
 {
 constexpr const char* sharps[] { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
 constexpr const char* flats[]  { "C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B" };
+
+/** As musicians write it, for reading. Files and commands keep the plain letters. */
+juce::String withSigns (const char* name)
+{
+    return juce::String (name).replaceCharacter ('b', 0x266d).replaceCharacter ('#', 0x266f);
+}
 }
 
 std::optional<MusicalKey> MusicalKey::parse (const juce::String& source)
@@ -35,12 +41,12 @@ bool MusicalKey::prefersFlats() const
 }
 
 juce::String MusicalKey::toText() const     { return juce::String (prefersFlats() ? flats[root] : sharps[root]) + (isMinor ? "m" : ""); }
-juce::String MusicalKey::name() const       { return juce::String (prefersFlats() ? flats[root] : sharps[root]) + (isMinor ? " minor" : " major"); }
+juce::String MusicalKey::name() const       { return withSigns (prefersFlats() ? flats[root] : sharps[root]) + (isMinor ? " minor" : " major"); }
 
 juce::String pitchName (int pitch, const std::optional<MusicalKey>& key)
 {
     const auto* names = key && key->prefersFlats() ? flats : sharps;
-    return juce::String (names[pitch % 12]) + juce::String (pitch / 12 - 1);
+    return withSigns (names[pitch % 12]) + juce::String (pitch / 12 - 1);
 }
 
 std::vector<MusicalKey> allKeys()
