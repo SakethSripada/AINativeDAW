@@ -1,0 +1,252 @@
+#include "PresetSound.h"
+#include "commands/DeviceCommands.h"
+#include "commands/Values.h"
+#include "devices/Catalog.h"
+#include "library/PresetWords.h"
+#include "notation/Pitch.h"
+#include <cmath>
+#include <ctime>
+#include <map>
+#include <set>
+
+namespace daw::commands
+{
+namespace
+{
+using presets::Preset;
+
+Result<float> valueOf (const dsp::ParameterInfo& info, const std::string& text)
+{
+    const auto wrong = [&] { return Error { std::string (info.id) + " can't be '" + text + "'" }; };
+
+    if (! info.choices.empty())
+    {
+        for (std::size_t i = 0; i < info.choices.size(); ++i)
+            if (juce::String (info.choices[i].data(), info.choices[i].size()).equalsIgnoreCase (juce::String::fromUTF8 (text.c_str()))) return (float) i;
+        return wrong();
+    }
+
+    const auto value = parseNumber (text, toUnit (info.unit));
+    if (! value) return value.error();
+    const auto margin = std::abs (info.max - info.min) * 1.0e-6;        // 0.1f is more than 0.1
+    if (*value < info.min - margin || *value > info.max + margin) return wrong();
+    return std::clamp ((float) *value, info.min, info.max);
+}
+
+std::optional<std::size_t> indexOf (const dsp::Processor& device, std::string_view setting)
+{
+    const auto table = device.parameters();
+    for (std::size_t i = 0; i < table.size(); ++i)
+        if (table[i].id == setting) return i;
+    return {};
+}
+
+Phrase hits (float pitch)       { return { { { 0, 0.5, pitch }, { 1, 0.5, pitch }, { 2, 0.5, pitch, 0.5f } } }; }
+
+Phrase bassLine()               { return { { { 0, 0.9, 29 }, { 1, 0.4, 29 }, { 1.5, 0.9, 32 }, { 2.3, 0.9, 27 } } }; }
+
+Phrase sixteenths()
+{
+    Phrase p;
+    constexpr float pitches[] { 33, 33, 45, 33, 36, 40, 33, 45, 33, 33, 31, 33 };
+    for (int i = 0; i < 12; ++i)
+        p.notes.push_back ({ i * 0.125, i == 1 || i == 5 ? 0.2 : 0.12, pitches[i], i == 0 || i == 4 || i == 7 || i == 10 ? 1.0f : 0.6f });
+    return p;
+}
+
+Phrase twoChords()
+{
+    Phrase p;
+    for (float pitch : { 53.0f, 56.0f, 60.0f, 63.0f }) p.notes.push_back ({ 0, 1.8, pitch });
+    for (float pitch : { 51.0f, 55.0f, 58.0f, 62.0f }) p.notes.push_back ({ 2, 0.9, pitch });
+    return p;
+}
+
+Phrase melody()                 { return { { { 0, 0.23, 72 }, { 0.25, 0.23, 75 }, { 0.5, 0.45, 77 }, { 1, 0.23, 79 }, { 1.25, 0.7, 72 }, { 2, 0.9, 68 } } }; }
+Phrase drone()                  { return { { { 0, 3.5, 48 }, { 0, 3.5, 55 } } }; }
+Phrase oneNote (float pitch, double seconds)    { return { { { 0, seconds, pitch } }, 4 }; }
+
+Phrase phraseOf (const std::string& category, const std::string& kind)
+{
+    if (category == "bass")                             return kind == "acid" ? sixteenths() : kind == "rumble" ? hits (36) : bassLine();
+    if (category == "lead" || category == "pluck" || category == "bell") return melody();
+    if (category == "keys" || category == "chords" || category == "pad" || category == "brass") return twoChords();
+    if (category == "strings")                          return kind == "ensemble" ? twoChords() : melody();
+    if (category == "vocal")                            return kind == "choir" ? twoChords() : melody();
+    if (category == "texture")                          return drone();
+    if (category == "film")                             return kind == "hit" ? oneNote (29, 2) : bassLine();
+    if (category == "fx" && kind == "impact")           return hits (29);
+    if (category == "fx" && kind != "zap")              return oneNote (60, 3.8);
+    return hits (60);
+}
+}
+
+Phrase phraseFor (const Preset& p)
+{
+    // An 808 that nobody sorted is still a bass, and anything else is most likely to be hit.
+    auto phrase = phraseOf (p.category.empty() && p.device == "bass808" ? "bass" : presets::categoryOf (p), presets::kindOf (p));
+
+    if (const auto start = notation::parsePitch (p.note); start && ! phrase.notes.empty())
+    {
+        const float shift = (float) *start - phrase.notes.front().pitch;
+        for (auto& n : phrase.notes) n.pitch += shift;
+    }
+
+    return phrase;
+}
+
+std::vector<std::string> problemsOf (const Preset& p)
+{
+    std::vector<std::string> problems;
+    const auto check = [&] (const Status& s)            { if (! s) problems.push_back (s.error().message); };
+    check (presets::checkWords (p));
+    if (! p.note.empty() && ! notation::parsePitch (p.note)) problems.push_back ("'" + p.note + "' is not a note");
+
+    std::map<std::string, std::unique_ptr<dsp::Processor>> devices;
+    std::map<std::string, const presets::Settings*> settings;
+    const auto names = p.deviceNames();
+
+    for (std::size_t i = 0; i < names.size(); ++i)
+    {
+        auto device = devices::findType (i == 0 ? p.device : p.following[i - 1].type)->create();
+        if (i > 0 && device->isInstrument()) problems.push_back (names[i] + " is an instrument behind another device");
+        settings[names[i]] = i == 0 ? &p.settings : &p.following[i - 1].settings;
+        std::set<std::string> seen;
+
+        for (auto& [setting, value] : *settings[names[i]])
+        {
+            const auto index = indexOf (*device, setting);
+            if (! seen.insert (setting).second)                                 problems.push_back (names[i] + "." + setting + " is there twice");
+            if (! index && setting == "sample")                                 continue;
+            if (! index)                                                        problems.push_back (names[i] + " has no " + setting);
+            else if (auto v = valueOf (device->parameters()[*index], value); ! v) problems.push_back (names[i] + "." + v.error().message);
+        }
+
+        devices[names[i]] = std::move (device);
+    }
+
+    for (auto& macro : p.macros)
+        for (auto& t : macro.targets)
+        {
+            const auto what = macro.name + " moves " + t.device + "." + t.setting;
+            const auto index = indexOf (*devices.at (t.device), t.setting);
+            if (! index) { problems.push_back (what + ", which doesn't exist"); continue; }
+
+            const auto& info = devices.at (t.device)->parameters()[*index];
+            const auto from = valueOf (info, t.from), to = valueOf (info, t.to);
+            if (! info.choices.empty() || ! from || ! to || *from == *to) { problems.push_back (what + " over a wrong range"); continue; }
+
+            // The macro starts where the preset is, so that has to lie on its way.
+            float now = info.defaultValue;
+            for (auto& [setting, value] : *settings.at (t.device))
+                if (const auto v = setting == t.setting ? valueOf (info, value) : Result<float> (now); v) now = *v;
+            if (now < std::min (*from, *to) || now > std::max (*from, *to)) problems.push_back (what + ", which starts outside the range");
+        }
+
+    return problems;
+}
+
+//==============================================================================
+Result<PresetSound> PresetSound::create (const Preset& p)
+{
+    PresetSound sound;
+    sound.names = p.deviceNames();
+
+    for (std::size_t i = 0; i < sound.names.size(); ++i)
+    {
+        auto device = devices::findType (i == 0 ? p.device : p.following[i - 1].type)->create();
+        for (std::size_t k = 0; k < device->parameters().size(); ++k) device->setParameter (k, device->parameters()[k].defaultValue);
+        sound.devices.push_back (std::move (device));
+
+        for (auto& [setting, value] : i == 0 ? p.settings : p.following[i - 1].settings)
+            if (setting != "sample")
+                if (auto status = sound.set (sound.names[i], setting, value); ! status) return status.error();
+
+        sound.devices.back()->prepare ({ sampleRate, blockSize, true });
+    }
+
+    return sound;
+}
+
+Status PresetSound::set (const std::string& name, const std::string& setting, const std::string& text)
+{
+    const auto place = std::find (names.begin(), names.end(), name);
+    if (place == names.end()) return Error { "the preset has no " + name };
+    auto& device = *devices[(std::size_t) (place - names.begin())];
+    const auto index = indexOf (device, setting);
+    if (! index) return Error { name + " has no " + setting };
+    const auto value = valueOf (device.parameters()[*index], text);
+    if (! value) return value.error();
+    device.setParameter (*index, *value);
+    return Ok {};
+}
+
+double PresetSound::tailSeconds() const
+{
+    double seconds = 0;
+    for (auto& d : devices) seconds += d->tailSeconds();
+    return seconds;
+}
+
+StereoAudio PresetSound::play (const Phrase& phrase, bool withEffects)
+{
+    const auto length = (std::size_t) (phrase.seconds * sampleRate);
+    StereoAudio audio { std::vector<float> (length), std::vector<float> (length) };
+    std::vector<dsp::NoteEvent> events;
+    std::int32_t id = 0;
+
+    for (auto& n : phrase.notes)
+    {
+        dsp::NoteEvent on;
+        on.sampleOffset = (int) (n.start * sampleRate);
+        on.noteId = ++id;
+        on.pitch = n.pitch;
+        on.velocity = n.velocity;
+        auto off = on;
+        off.type = dsp::NoteEvent::Type::off;
+        off.sampleOffset = (int) ((n.start + n.length) * sampleRate);
+        events.insert (events.end(), { on, off });
+    }
+
+    // A note that ends where another begins ends first, unless they overlap on purpose.
+    std::stable_sort (events.begin(), events.end(), [] (auto& a, auto& b)
+        { return a.sampleOffset != b.sampleOffset ? a.sampleOffset < b.sampleOffset : a.type > b.type; });
+    run (audio, events, withEffects ? devices.size() : 1);
+    return audio;
+}
+
+StereoAudio PresetSound::process (StereoAudio audio)
+{
+    run (audio, {}, devices.size());
+    return audio;
+}
+
+void PresetSound::run (StereoAudio& audio, std::span<const dsp::NoteEvent> events, std::size_t numDevices)
+{
+    for (auto& d : devices) d->reset();
+    std::vector<dsp::NoteEvent> here;
+    const auto began = std::clock();
+
+    for (std::size_t start = 0; start < audio.left.size(); start += blockSize)
+    {
+        const int n = (int) std::min<std::size_t> (blockSize, audio.left.size() - start);
+        here.clear();
+        for (; ! events.empty() && events.front().sampleOffset < (int) start + n; events = events.subspan (1))
+        {
+            here.push_back (events.front());
+            here.back().sampleOffset -= (int) start;
+        }
+
+        dsp::Block block { audio.left.data() + start, audio.right.data() + start, n };
+        block.transport = { 120, (double) start / sampleRate * 2.0, true };
+
+        for (std::size_t i = 0; i < numDevices; ++i)
+        {
+            block.events = i == 0 || devices[i]->takesNotes() ? std::span<const dsp::NoteEvent> (here) : std::span<const dsp::NoteEvent>();
+            devices[i]->process (block);
+        }
+    }
+
+    lastCost = (double) (std::clock() - began) / CLOCKS_PER_SEC / ((double) audio.left.size() / sampleRate);
+}
+}

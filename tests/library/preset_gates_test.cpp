@@ -1,0 +1,142 @@
+#include "PresetGates.h"
+#include "library/Presets.h"
+#include "library/PresetWords.h"
+#include <catch2/catch_test_macros.hpp>
+#include <set>
+
+using namespace daw;
+using test::Failure;
+
+namespace
+{
+/** What fails, and may until it is repaired. A gate that passes again has to leave the list. */
+const std::vector<Failure>& knownFailures()
+{
+    static const std::string synth = "the synth itself leaves DC, from phase modulation at the same pitch or from a driven filter; repaired in the synth";
+    static const std::vector<Failure> list
+    {
+        { "wavetable/Acid Line", "dc", synth }, { "wavetable/Digital Piano", "dc", synth }, { "wavetable/Hollow Growl", "dc", synth },
+        { "wavetable/Ladder Bass", "dc", synth }, { "wavetable/Night Pluck", "dc", synth }, { "wavetable/Raging Saws", "dc", synth },
+        { "wavetable/Synth Brass", "dc", synth }, { "wavetable/Trailer Horn", "dc", synth }, { "wavetable/Triplet Wobble", "dc", synth },
+        { "wavetable/Wire String", "dc", synth }
+    };
+    return list;
+}
+
+void checkFactory (const std::set<std::string>& categories)
+{
+    std::vector<presets::Preset> list;
+    std::set<std::string> paths;
+
+    for (auto& p : presets::all())
+        if (p.isFactory && categories.contains (presets::categoryOf (p)))
+        {
+            list.push_back (p);
+            paths.insert (test::pathOf (p));
+        }
+
+    REQUIRE (list.size() >= 10);
+    std::set<std::pair<std::string, std::string>> known, failed;
+    for (auto& k : knownFailures()) if (paths.contains (k.preset)) known.insert ({ k.preset, k.gate });
+
+    for (auto& report : test::checkAll (list, 2))
+        for (auto& f : report.failures)
+        {
+            failed.insert ({ f.preset, f.gate });
+            if (known.contains ({ f.preset, f.gate })) continue;
+            UNSCOPED_INFO (f.preset << ", " << f.gate << ": " << f.reason);
+            CHECK (false);
+        }
+
+    for (auto& [preset, gate] : known)
+    {
+        INFO (preset << " passes the gate " << gate << " now, so it can leave the list");
+        CHECK (failed.contains ({ preset, gate }));
+    }
+}
+
+presets::Preset preset (const std::string& name, const std::string& text)
+{
+    auto p = presets::parse (name, juce::String (text));
+    REQUIRE (p);
+    return *p;
+}
+
+std::string gatesFailedBy (const test::GateReport& report)
+{
+    std::set<std::string> gates;
+    for (auto& f : report.failures) gates.insert (f.gate);
+    std::string text;
+    for (auto& g : gates) text += (text.empty() ? "" : " ") + g;
+    return text;
+}
+
+std::string gatesFailedBy (const std::string& text)     { return gatesFailedBy (test::checkPreset (preset ("Bad one", text))); }
+
+/** A plain lead with nothing wrong. The bad examples are this with one mistake. */
+const std::string words = "character = clean\ngenres = trap\n", leadWords = "category = lead mono\n" + words,
+                  leadSettings = "osc1.position = 66.7%\nmode = Mono\nenv1.release = 0.05s\n",
+                  quietLead = "device = wavetable\n" + leadWords + leadSettings, lead = quietLead + "level = -5.7dB\n";
+}
+
+TEST_CASE ("factory basses, leads and brass pass the gates", "[presets][gates]")            { checkFactory ({ "bass", "lead", "brass", "vocal" }); }
+TEST_CASE ("factory plucks, bells and keys pass the gates", "[presets][gates]")             { checkFactory ({ "pluck", "bell", "keys", "chords" }); }
+TEST_CASE ("factory pads, textures and effect sounds pass the gates", "[presets][gates]")   { checkFactory ({ "pad", "strings", "texture", "film", "fx" }); }
+TEST_CASE ("factory drums pass the gates", "[presets][gates]")                              { checkFactory ({ "drum" }); }
+TEST_CASE ("factory effects pass the gates", "[presets][gates]")                            { checkFactory ({ "mix", "tone", "dynamics", "drive", "space", "echo", "motion", "stereo" }); }
+
+TEST_CASE ("no preset is without a category that the gates look at", "[presets][gates]")
+{
+    for (auto& p : presets::all())
+        if (p.isFactory)
+        {
+            INFO (test::pathOf (p));
+            CHECK (presets::findCategory (p.category) != nullptr);
+        }
+}
+
+TEST_CASE ("every gate stops the mistake it is there for", "[presets][gates]")
+{
+    const std::string bass = "device = wavetable\ncategory = bass sub\n" + words + "osc1.position = 100%\nmode = Mono\nenv1.release = 0.05s\n";
+    REQUIRE (gatesFailedBy (lead) == "");
+    REQUIRE (gatesFailedBy (bass + "level = -1.8dB\n") == "");
+
+    CHECK (gatesFailedBy (quietLead + "level = -12dB\n") == "level");
+    CHECK (gatesFailedBy (lead + "osc1.fine = 30ct\n") == "tuning");
+    CHECK (gatesFailedBy (quietLead + "level = -7.5dB\nvelocity = 0%\n") == "velocity");
+    CHECK (gatesFailedBy (bass + "osc1.octave = 2\nlevel = -5.8dB\n") == "sub");
+    CHECK (gatesFailedBy (lead + "env1.release = 30s\n").find ("end") != std::string::npos);
+    CHECK (gatesFailedBy (quietLead + "level = -1.1dB\nfilter1.on = On\nfilter1.type = High pass 24\nfilter1.cutoff = 800Hz\n") == "range");
+    CHECK (gatesFailedBy ("chain\n" + leadWords + "[wavetable]\n" + leadSettings + "level = -5.7dB\n[utility]\ninvertLeft = On\n") == "mono");
+    CHECK (gatesFailedBy (lead + "macro1 = Tone: wavetable.osc2.level -20dB..0dB\n") == "macros");         // the oscillator is off
+    CHECK (gatesFailedBy (lead + "macro1 = Tone: wavetable.level -20dB..0dB\n") == "macros");              // only louder
+    CHECK (gatesFailedBy (lead + "osc1.teapot = 3\n") == "text");
+    CHECK (gatesFailedBy ("device = wavetable\n" + leadSettings + "level = -5.7dB\n") == "text");
+
+    // A tone that falls until it hardly moves is DC, and a gate without a fade under a steady sound clicks.
+    CHECK (gatesFailedBy ("device = wavetable\ncategory = fx impact\n" + words + "osc1.position = 100%\nmod1.source = Envelope 1\nmod1.target = Pitch\nmod1.amount = -100%\n").starts_with ("dc"));
+    CHECK (gatesFailedBy ("device = timegate\ncategory = tone character\ncharacter = pulsing\npattern = 12\nfade = 0.2ms\n") == "clicks");
+    CHECK (gatesFailedBy ("device = eq\ncategory = tone boost\ncharacter = clean\n") == "effect");
+}
+
+TEST_CASE ("presets that sound alike or aren't what they say are found", "[presets][gates]")
+{
+    const auto twins = test::checkAll ({ preset ("One", lead), preset ("Two", lead + "osc1.fine = 2ct\n"), preset ("Other", lead + "osc2.on = On\nosc2.octave = 2\nosc2.position = 0%\n") }, 2);
+    CHECK (gatesFailedBy (twins[0]) == "");
+    CHECK (gatesFailedBy (twins[1]) == "distinct");
+    CHECK (gatesFailedBy (twins[2]).find ("distinct") == std::string::npos);
+
+    const auto as = [] (const char* character, const char* cutoff)
+    {
+        return preset (character, "device = wavetable\ncategory = lead mono\ngenres = trap\ncharacter = " + std::string (character) + "\nmode = Mono\nfilter1.on = On\nfilter1.cutoff = " + cutoff + "\n");
+    };
+    const auto wrongWords = [] (const test::GateReport& r) { return gatesFailedBy (r).find ("words") != std::string::npos; };
+    const auto liars = test::checkAll ({ as ("bright", "300Hz"), as ("clean", "2kHz"), as ("dark", "15kHz") }, 2);
+    CHECK (wrongWords (liars[0]));
+    CHECK (! wrongWords (liars[1]));
+    CHECK (wrongWords (liars[2]));
+
+    const auto honest = test::checkAll ({ as ("dark", "300Hz"), as ("clean", "2kHz"), as ("bright", "15kHz") }, 2);
+    CHECK (! wrongWords (honest[0]));
+    CHECK (! wrongWords (honest[2]));
+}
