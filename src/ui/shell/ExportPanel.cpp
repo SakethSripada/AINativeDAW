@@ -1,5 +1,6 @@
 #include "ExportPanel.h"
 #include "ui/support/TimeText.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {

@@ -32,14 +32,17 @@ public:
     void refresh();
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent& e) override     { setHovered (slotAt (e.getPosition())); }
+    void mouseExit (const juce::MouseEvent&) override       { setHovered (-1); }
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
 
 private:
     ShownDevice& device;
-    int shown = -1;
+    int shown = -1, hovered = -1;
 
     juce::Rectangle<int> cell (int slot) const;
     int slotAt (juce::Point<int>) const;
+    void setHovered (int slot);
 };
 
 class TimeGateView final : public DeviceView
@@ -47,7 +50,7 @@ class TimeGateView final : public DeviceView
 public:
     explicit TimeGateView (std::unique_ptr<ShownDevice>);
 
-    int idealWidth() const override         { return 760; }
+    int idealWidth() const override         { return 770; }
     void refresh() override;
     void resized() override;
 

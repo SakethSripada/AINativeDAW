@@ -242,7 +242,7 @@ void SamplerView::resized()
 {
     auto area = getLocalBounds().reduced (margin);
     auto right = area.removeFromRight (340);
-    area.removeFromRight (14);
+    area.removeFromRight (columnGap);
 
     tabs.setBounds (right.removeFromTop (size::controlHeight).withWidth (tabs.idealWidth()));
     right.removeFromTop (6);

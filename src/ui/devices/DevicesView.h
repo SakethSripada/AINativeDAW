@@ -4,6 +4,7 @@
 #include "ui/controls/EmptyState.h"
 #include "ui/devices/DevicePanel.h"
 #include "ui/support/Pane.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {
@@ -32,22 +33,20 @@ private:
     struct Chain final : public juce::Component
     {
         int insertion = -1;                 // x of the mark, or -1
-        juce::Rectangle<int> add;           // the outline of the button at the end
+        juce::Rectangle<int> add;           // the place of the button at the end
         void paint (juce::Graphics& g) override
         {
-            g.setColour (colour::outline);
-            g.drawRoundedRectangle (add.toFloat().reduced (0.5f), size::radiusControl, 1.0f);
+            drawSunk (g, add.toFloat(), size::radiusSheet, colour::canvas);
         }
 
         void paintOverChildren (juce::Graphics& g) override
         {
-            if (insertion < 0) return;
-            g.setColour (colour::select);
-            g.fillRect (insertion - 1, 0, 2, getHeight());
+            drawSheetCorners (g, add, colour::recess);         // over the button's own face
+            if (insertion >= 0) drawPill (g, juce::Rectangle<int> (insertion - 1, 0, 2, getHeight()).toFloat(), colour::select);
         }
     };
 
-    static constexpr int padding = 6, addWidth = 36;
+    static constexpr int padding = size::gutter, between = size::relatedGap, addWidth = 34;
 
     Workspace& workspace;
     int shownTrack = 0;

@@ -24,7 +24,7 @@ public:
     explicit SamplerView (std::unique_ptr<ShownDevice>);
     ~SamplerView() override;
 
-    int idealWidth() const override                     { return 900; }
+    int idealWidth() const override                     { return 910; }
     void refresh() override;
     void resized() override;
 

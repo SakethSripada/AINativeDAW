@@ -83,6 +83,23 @@ void LookAndFeel::drawPopupMenuBackgroundWithOptions (juce::Graphics& g, int wid
     drawFloating (g, juce::Rectangle<int> (width, height).toFloat(), colour::menu, canBeRound ? size::radiusSheet : 0.0f);
 }
 
+void LookAndFeel::drawCallOutBoxBackground (juce::CallOutBox& box, juce::Graphics& g, const juce::Path& outline, juce::Image& shadow)
+{
+    if (shadow.isNull())
+    {
+        shadow = { juce::Image::ARGB, box.getWidth(), box.getHeight(), true };
+        juce::Graphics inner (shadow);
+        juce::DropShadow (juce::Colours::black.withAlpha (0.6f), 10, { 0, 3 }).drawForPath (inner, outline);
+    }
+
+    g.setColour (juce::Colours::black);
+    g.drawImageAt (shadow, 0, 0);
+    g.setColour (colour::ground);
+    g.strokePath (outline, juce::PathStrokeType (2.0f));
+    g.setColour (colour::menu);
+    g.fillPath (outline);
+}
+
 void LookAndFeel::getIdealPopupMenuItemSizeWithOptions (const juce::String& text, bool isSeparator, int standardHeight, int& width, int& height, const juce::PopupMenu::Options&)
 {
     height = isSeparator ? 9 : standardHeight > 0 ? standardHeight : 24;

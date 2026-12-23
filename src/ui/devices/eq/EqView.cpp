@@ -17,7 +17,6 @@ EqBandPanel::EqBandPanel (ShownDevice& d, int b) : ControlGroup (d), band (b)
     addChoice (idOf ("slope"));
     addChoice (idOf ("channel"));
 
-    for (auto* p : { "freq", "gain", "q", "dynamicRange", "threshold" }) knob (idOf (p)).setArcColour (EqGraph::colourOf (band));
     refresh();
 }
 
@@ -73,8 +72,7 @@ void EqBandPanel::paint (juce::Graphics& g)
 {
     ControlGroup::paint (g);
     const juce::Rectangle<int> badge (0, 1, 20, 20);
-    g.setColour (EqGraph::colourOf (band));
-    g.fillEllipse (badge.toFloat());
+    drawDot (g, badge.toFloat().getCentre(), 20.0f, EqGraph::colourOf (band));
     g.setColour (colour::ink);
     drawText (g, juce::String (band + 1), TextStyle::strong, badge, juce::Justification::centred);
 }
@@ -152,7 +150,7 @@ void EqView::resized()
 {
     auto area = getLocalBounds().reduced (margin);
     panelArea = area.removeFromRight (EqBandPanel::width).withHeight (DeviceView::height - 2 * margin);
-    area.removeFromRight (margin);
+    area.removeFromRight (columnGap);
     if (panel != nullptr) panel->setBounds (panelArea);
 
     auto below = area.removeFromBottom (size::controlHeight);

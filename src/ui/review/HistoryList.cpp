@@ -1,11 +1,12 @@
 #include "HistoryList.h"
+#include "ui/theme/Surface.h"
 #include "ui/theme/Text.h"
 
 namespace daw::ui
 {
 namespace
 {
-constexpr int lineHeight = 16, smallLineHeight = 15, detailInset = 22, buttonWidth = 44, maxLines = 200;
+constexpr int lineHeight = 16, smallLineHeight = 15, detailInset = 22, buttonWidth = 44, maxLines = 200, plateInset = 4;
 
 juce::String timeText (juce::Time time)
 {
@@ -83,11 +84,10 @@ void HistoryList::paint (juce::Graphics& g)
         const auto& step = steps[(std::size_t) i];
         const auto area = juce::Rectangle<int> (0, top (i), getWidth(), rowHeight);
 
-        if (i == opened || i == hovered)
-        {
-            g.setColour (i == opened ? colour::row : colour::raised);
-            g.fillRect (area.withBottom (i == opened ? top (i + 1) : area.getBottom()));
-        }
+        const auto plate = area.withBottom (top (i + 1)).reduced (plateInset, 0).toFloat();
+        if (i == opened)        drawRaised (g, plate, shade::row, size::radiusControl);
+        else if (i == hovered)  fillRounded (g, plate, colour::raised, size::radiusControl);
+        const auto quiet = step.isUndone ? colour::textOff : i == opened ? colour::text2 : colour::text3;
 
         const bool hasButton = i == hovered && step.undos + step.redos > 0;
         auto text = area.withTrimmedLeft (size::inset).withTrimmedRight (hasButton ? size::inset + buttonWidth + 8 : size::inset).reduced (0, 4);
@@ -96,13 +96,13 @@ void HistoryList::paint (juce::Graphics& g)
         if (! hasButton)
         {
             const auto time = timeText (step.time);
-            g.setColour (step.isUndone ? colour::textOff : colour::text3);
+            g.setColour (quiet);
             drawText (g, time, TextStyle::small, first.removeFromRight ((int) textWidth (time, TextStyle::small) + 8), juce::Justification::centredRight);
         }
 
         g.setColour (step.isUndone ? colour::textOff : colour::text);
         drawText (g, step.label, TextStyle::body, first);
-        g.setColour (step.isUndone ? colour::textOff : colour::text3);
+        g.setColour (quiet);
         auto detail = i == opened ? juce::String() : review.describe (step).joinIntoString (", ");
         if (step.isUndone) detail = "undone";
         drawText (g, step.author + (detail.isEmpty() ? juce::String() : juce::String::fromUTF8 ("  \xc2\xb7  ") + detail), TextStyle::small, text);
@@ -110,8 +110,7 @@ void HistoryList::paint (juce::Graphics& g)
         if (hasButton)
         {
             const auto button = buttonArea (i);
-            g.setColour (isOverButton ? colour::controlHover : colour::control);
-            g.fillRoundedRectangle (button.toFloat(), size::radiusControl);
+            drawRaised (g, button.toFloat(), isOverButton ? shade::faceHover : shade::face, size::radiusControl);
             g.setColour (colour::text);
             drawText (g, step.undos > 0 ? "Undo" : "Redo", TextStyle::body, button, juce::Justification::centred);
         }
@@ -125,8 +124,7 @@ void HistoryList::paint (juce::Graphics& g)
         if (script.isEmpty()) continue;
 
         const auto box = juce::Rectangle<int> (detailInset - 8, lines.getBottom() + 6, getWidth() - detailInset + 8 - size::inset, script.size() * smallLineHeight + 8);
-        g.setColour (colour::canvas);
-        g.fillRoundedRectangle (box.toFloat(), size::radiusControl);
+        drawSunk (g, box.toFloat(), size::radiusControl);
         g.setColour (colour::text2);
         lines = juce::Rectangle<int> (detailInset, box.getY() + 4, box.getWidth() - 16, 0);
         for (auto& line : script) drawText (g, line, TextStyle::small, nextLine());

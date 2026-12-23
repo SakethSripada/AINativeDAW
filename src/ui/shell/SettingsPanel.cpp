@@ -1,5 +1,6 @@
 #include "SettingsPanel.h"
 #include "ui/support/Workspace.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {

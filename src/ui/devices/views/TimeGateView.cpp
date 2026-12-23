@@ -1,5 +1,6 @@
 #include "TimeGateView.h"
 #include "dsp/devices/timegate/TimeGateDevice.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {
@@ -27,6 +28,13 @@ juce::Path volumePath (const timegate::Pattern& pattern, juce::Rectangle<float> 
     path.lineTo (area.getBottomRight());
     path.closeSubPath();
     return path;
+}
+
+/** Fades to the bottom, like the area below any other curve. */
+void fillVolume (juce::Graphics& g, const timegate::Pattern& pattern, juce::Rectangle<float> area, juce::Colour c, float alpha)
+{
+    g.setGradientFill (juce::ColourGradient::vertical (c.withAlpha (alpha), area.getY(), c.withAlpha (alpha * 0.2f), area.getBottom()));
+    g.fillPath (volumePath (pattern, area));
 }
 
 /** Where in the pattern the sound that is heard comes from. A diagonal is normal speed, level
@@ -66,18 +74,18 @@ void GatePattern::draw (juce::Graphics& g)
 {
     const auto area = getLocalBounds().toFloat().withTrimmedTop (18.0f).withTrimmedBottom (2.0f);
 
+    const PixelGrid grid (g);
     for (int i = 1; i < 16; ++i)
     {
-        g.setColour (i % 4 == 0 ? colour::outline : colour::line);
-        g.fillRect (std::floor (area.getWidth() * (float) i / 16.0f), area.getY(), 1.0f, area.getHeight());
+        g.setColour (i % 4 == 0 ? colour::line : colour::lineBar);
+        g.fillRect (grid.down (area.getWidth() * (float) i / 16.0f, area.getY(), area.getHeight()));
     }
 
     const int slot = juce::roundToInt (value ("pattern")) - 1;
     const auto* pattern = patternIn (device, slot);
     if (pattern == nullptr) return;
 
-    g.setColour (device.colour().withAlpha (0.3f * (0.3f + 0.7f * value ("volumeMix") * 0.01f)));
-    g.fillPath (volumePath (*pattern, area));
+    fillVolume (g, *pattern, area, device.colour(), 0.5f * (0.3f + 0.7f * value ("volumeMix") * 0.01f));
     g.setColour (colour::on.withAlpha (0.3f + 0.7f * value ("timeMix") * 0.01f));
     g.strokePath (timePath (*pattern, area), juce::PathStrokeType (1.5f));
 
@@ -94,10 +102,11 @@ void GatePattern::draw (juce::Graphics& g)
 //==============================================================================
 juce::Rectangle<int> GatePatternList::cell (int slot) const
 {
-    const auto edge = [] (int i, int count, int length) { return i * (length + 3) / count; };
+    // Inside the edge of the group and its line of light, with a pixel between them.
+    const auto edge = [] (int i, int count, int length) { return 2 + i * (length - 3) / count; };
     const int column = slot % columns, row = slot / columns;
-    return juce::Rectangle<int>::leftTopRightBottom (edge (column, columns, getWidth()), edge (row, rows, getHeight()),
-                                                     edge (column + 1, columns, getWidth()) - 3, edge (row + 1, rows, getHeight()) - 3);
+    return juce::Rectangle<int>::leftTopRightBottom (edge (column, columns, getWidth()), edge (row, rows, getHeight() - 1),
+                                                     edge (column + 1, columns, getWidth()) - 1, edge (row + 1, rows, getHeight() - 1) - 1);
 }
 
 int GatePatternList::slotAt (juce::Point<int> p) const
@@ -114,30 +123,29 @@ void GatePatternList::refresh()
 void GatePatternList::paint (juce::Graphics& g)
 {
     g.fillAll (colour::panel);
+    drawSunk (g, getLocalBounds().toFloat(), size::radiusControl);
 
     for (int slot = 0; slot < (int) timegate::numSlots; ++slot)
     {
         const auto box = cell (slot).toFloat();
         if (! g.clipRegionIntersects (cell (slot))) continue;
         const bool isCurrent = slot == shown;
-        g.setColour (colour::canvas);
-        g.fillRoundedRectangle (box, size::radiusItem);
+        if (isCurrent)              drawRaised (g, box, shade::fill, size::radiusNote);
+        else if (slot == hovered)   fillRounded (g, box, colour::control, size::radiusNote);
 
         if (const auto* pattern = patternIn (device, slot))
         {
-            const auto inside = box.reduced (3.0f);
-            g.setColour (device.colour().withAlpha (isCurrent ? 0.6f : 0.3f));
-            g.fillPath (volumePath (*pattern, inside));
+            const auto inside = box.reduced (4.0f);
+            fillVolume (g, *pattern, inside, device.colour(), isCurrent ? 0.9f : 0.45f);
             g.setColour (isCurrent ? colour::on : colour::text3);
             g.strokePath (timePath (*pattern, inside), juce::PathStrokeType (1.0f));
         }
-
-        if (isCurrent)
-        {
-            g.setColour (colour::select);
-            g.drawRoundedRectangle (box.reduced (0.75f), size::radiusItem, 1.5f);
-        }
     }
+}
+
+void GatePatternList::setHovered (int slot)
+{
+    if (std::exchange (hovered, slot) != slot) repaint();
 }
 
 void GatePatternList::mouseDown (const juce::MouseEvent& e)
@@ -176,7 +184,7 @@ void TimeGateView::resized()
 {
     auto area = getLocalBounds().reduced (margin);
     auto right = area.removeFromRight (290);
-    area.removeFromRight (14);
+    area.removeFromRight (columnGap);
 
     auto choices = area.removeFromTop (size::controlHeight);
     place ("length", choices.removeFromLeft (124));

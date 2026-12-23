@@ -1,4 +1,5 @@
 #include "DropGuide.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {
@@ -55,7 +56,7 @@ void DropGuide::paint (juce::Graphics& g)
     }
 
     if (! target) return;
-    g.setColour (colour::on);
-    g.drawRoundedRectangle (target->area.toFloat().reduced (0.75f), size::radiusItem, 1.5f);
+    const auto area = target->area.toFloat();
+    drawSolidRing (g, area, juce::jlimit (size::radiusItem, size::radiusSheet, juce::jmin (area.getWidth(), area.getHeight()) / 5.0f), colour::on);
 }
 }

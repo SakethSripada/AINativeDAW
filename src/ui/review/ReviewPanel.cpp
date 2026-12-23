@@ -1,10 +1,11 @@
 #include "ReviewPanel.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {
 namespace
 {
-constexpr int lineHeight = 16, smallLineHeight = 14, headerHeight = 26, textLeft = 32;
+constexpr int lineHeight = 16, smallLineHeight = 14, headerHeight = 26, textLeft = 32, plateInset = 4;
 }
 
 //==============================================================================
@@ -47,25 +48,24 @@ void ChangeList::paint (juce::Graphics& g)
 
         if (line.isHeader)
         {
-            g.setColour (row.colour);
-            g.fillRect (size::inset, area.getBottom() - 15, 8, 8);
+            fillRounded (g, juce::Rectangle<int> (size::inset, area.getBottom() - 15, 8, 8).toFloat(), row.colour, size::radiusNote);
             g.setColour (colour::text2);
             drawText (g, row.trackName, TextStyle::body, area.withTop (area.getBottom() - 20).withTrimmedLeft (size::inset + 14).withTrimmedRight (size::inset));
             continue;
         }
 
-        if (line.row == current || line.row == hovered)
-        {
-            g.setColour (line.row == current ? colour::row : colour::raised);
-            g.fillRect (area);
-        }
+        const auto plate = area.reduced (plateInset, 0).toFloat();
+        const bool isCurrent = line.row == current;
+        if (isCurrent)                      drawRaised (g, plate, shade::row, size::radiusControl);
+        else if (line.row == hovered)       fillRounded (g, plate, colour::raised, size::radiusControl);
 
         auto text = area.withTrimmedLeft (row.part ? textLeft : size::inset + 14).withTrimmedRight (size::inset).withTrimmedTop (6);
         if (row.part) drawCheckBox (g, juce::Rectangle<int> (size::inset, text.getY(), (int) checkBoxSize, lineHeight).toFloat(), row.isChosen, line.row == hovered, colour::proposal);
 
-        g.setColour (row.isChosen ? colour::text : colour::text3);
+        const auto quiet = isCurrent ? colour::text2 : colour::text3;
+        g.setColour (row.isChosen ? colour::text : quiet);
         for (auto& part : line.title) drawText (g, part, TextStyle::body, text.removeFromTop (lineHeight));
-        g.setColour (colour::text3);
+        g.setColour (quiet);
         for (auto& part : line.detail) drawText (g, part, TextStyle::small, text.removeFromTop (smallLineHeight));
 
         if (row.conflict.isNotEmpty())
@@ -233,9 +233,6 @@ void ReviewPanel::paint (juce::Graphics& g)
         drawText (g, juce::String (review.position() + 1) + "/" + juce::String (review.waiting()), TextStyle::small, { previous.getX() - 28, 0, 26, size::header }, juce::Justification::centredRight);
     }
 
-    g.setColour (colour::ground);
-    g.fillRect (0, size::header - 1, getWidth(), 1);
-
     if (const auto* p = isHistory ? nullptr : review.shown())
     {
         auto area = titleArea;
@@ -246,9 +243,11 @@ void ReviewPanel::paint (juce::Graphics& g)
 
         g.setColour (colour::text3);
         drawText (g, loudnessText, TextStyle::small, loudnessArea, juce::Justification::centredRight);
-        g.setColour (colour::ground);
-        g.fillRect (0, changeView.getY() - 1, getWidth(), 1);
-        g.fillRect (0, changeView.getBottom(), getWidth(), 1);
+
+        // Space is enough until the list goes on behind its edges.
+        if (changeList.getHeight() <= changeView.getHeight()) return;
+        drawGroove (g, getLocalBounds().withBottom (changeView.getY()));
+        drawGroove (g, getLocalBounds().withBottom (changeView.getBottom() + 1));
     }
 }
 

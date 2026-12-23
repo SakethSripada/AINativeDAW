@@ -1,5 +1,6 @@
 #include "ReverbView.h"
 #include "dsp/control/TempoSync.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {
@@ -48,11 +49,12 @@ void ReverbTail::draw (juce::Graphics& g)
     const float height = (float) getHeight() - 14.0f, top = 6.0f;
     const auto x = [&] (double at) { return (float) (at / seconds * getWidth()); };
 
+    const PixelGrid grid (g);
     const double step = seconds > 20.0 ? 10.0 : seconds > 8.0 ? 2.0 : seconds > 3.0 ? 1.0 : seconds > 1.0 ? 0.5 : 0.1;
     for (double at = step; at < seconds; at += step)
     {
-        g.setColour (colour::line);
-        g.fillRect (std::floor (x (at)), 0.0f, 1.0f, height);
+        g.setColour (colour::lineBar);
+        g.fillRect (grid.down (x (at), 0.0f, height));
         g.setColour (colour::text3);
         drawText (g, juce::String (at, step < 1.0 ? 1 : 0) + " s", TextStyle::small, { juce::roundToInt (x (at)) - 20, getHeight() - 14, 40, 14 }, juce::Justification::centred);
     }
@@ -60,17 +62,10 @@ void ReverbTail::draw (juce::Graphics& g)
     const float strength = value ("early") * 0.01f;
     const bool isFrozen = device.isOn ("freeze");
 
-    juce::Path body;
-    body.startNewSubPath (x (start), height);
-    body.lineTo (x (start), top);
-    body.lineTo (x (isFrozen ? seconds : start + decay), isFrozen ? top : height);
-    if (isFrozen) body.lineTo (x (seconds), height);
-    body.closeSubPath();
-    g.setColour (device.colour().withAlpha (0.25f));
-    g.fillPath (body);
-
-    g.setColour (colour::on);
-    g.drawLine ({ x (start), top, x (isFrozen ? seconds : start + decay), isFrozen ? top : height }, 1.5f);
+    juce::Path fall;
+    fall.startNewSubPath (x (start), top);
+    fall.lineTo (x (isFrozen ? seconds : start + decay), isFrozen ? top : height);
+    drawCurve (g, fall, device.colour(), top, height);
 
     if (! isFrozen)
     {
@@ -81,8 +76,7 @@ void ReverbTail::draw (juce::Graphics& g)
     }
 
     // The first reflections come before the tail has built up.
-    g.setColour (device.colour());
-    g.fillRect (x (start) - 1.5f, height - strength * (height - top), 3.0f, strength * (height - top));
+    fillRounded (g, { x (start) - 1.5f, height - strength * (height - top), 3.0f, strength * (height - top) }, device.colour(), size::radiusNote, topCorners);
 
     g.setColour (colour::meterMid);
     drawText (g, "Lows", TextStyle::small, { getWidth() - 80, 4, 36, 14 }, juce::Justification::centredRight);
@@ -123,7 +117,7 @@ void ReverbView::resized()
     clearHeadings();
     auto area = getLocalBounds().reduced (margin);
     auto right = area.removeFromRight (260).withHeight (DeviceView::height - 2 * margin);
-    area.removeFromRight (16);
+    area.removeFromRight (columnGap);
 
     auto choices = area.removeFromTop (size::controlHeight);
     place ("mode", choices.removeFromLeft (92));

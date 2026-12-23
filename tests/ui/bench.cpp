@@ -1,4 +1,5 @@
 #include "DemoSong.h"
+#include "PanelShots.h"
 #include "PartsPage.h"
 #include "UiFixture.h"
 #include "commands/ClipCommands.h"
@@ -13,6 +14,7 @@
 /** daw_ui_bench shots <folder>     draws the views of a small song at twice the size
     daw_ui_bench                    times painting of a large project at 1600 x 1000, in both pixel densities
     daw_ui_bench kit                times the shapes of Surface.h that views draw by the hundred
+    daw_ui_bench devices            times painting the view of each built-in device
     daw_ui_bench autosave           times what an autosave and starting an export cost with 100 tracks and 2000 clips
 
     Everything is drawn by JUCE's software renderer into an image, as on Linux. Times on a
@@ -336,6 +338,33 @@ int saveDeviceShots (UiFixture& ui, const juce::File& folder)
     return 0;
 }
 
+int measureDevices()
+{
+    UiFixture ui { "track.add('Main')" };
+    auto& view = *ui.view;
+    view.setSize (1600, 1000);
+    view.editors().show (ui::Editor::devices);
+    std::cout << juce::String().paddedRight (' ', 44) << "   median      95%      max\n";
+
+    for (auto& type : devices::catalog())
+    {
+        const auto id = std::string (type.id);
+        const auto made = ui.session.run ("t = track.add('" + id + "')\nd = device.add(t, '" + id + "')\n" + settingsFor (id), {});
+        if (! made) { std::cerr << id << ": " << made.error().message << "\n"; return 1; }
+        const int device = made->bindings.at ("d").number;
+        view.state().selectTrack (made->bindings.at ("t").number);
+        devices::waitForSamples (ui.session.project().edit());
+
+        auto& panel = *dynamic_cast<ui::DevicesView&> (*view.editors().currentPane()).panel (device);
+        panel.refresh();
+        Painter painter (panel, 2.0f);
+        painter.paint (panel.getLocalBounds());
+        measure (id.c_str(), 60, painter, [&] { return panel.getLocalBounds(); }, [&] (int) { panel.refresh(); });
+    }
+
+    return 0;
+}
+
 int saveShots (const juce::File& folder)
 {
     folder.createDirectory();
@@ -410,7 +439,17 @@ automation.set(master.vol, '1=0dB 53=0dB~.3 57=-60dB'))", {}); ! done) { std::ce
     save (view, folder.getChildFile ("history.png"));
     view.perform (ui::Action::showReview);
     ShellShots::saveAll (drumLoop(), [&] (juce::Component& c, const juce::String& name, float scale) { save (c, folder.getChildFile (name + ".png"), scale); });
-    return saveDeviceShots (ui, folder);
+    if (const int failed = saveDeviceShots (ui, folder); failed != 0) return failed;
+
+    PanelShots panels (drumLoop(), [&] (juce::Component& c, const juce::String& name) { save (c, folder.getChildFile (name + ".png")); }, []
+    {
+        for (int i = 0; i < 20; ++i)
+        {
+            juce::Thread::sleep (5);
+            while (juce::detail::dispatchNextMessageOnSystemQueue (true)) {}
+        }
+    });
+    return panels.saveAll() ? 0 : 1;
 }
 }
 }
@@ -420,6 +459,7 @@ int main (int argc, char** argv)
     daw::MessageThread messageThread;
     if (argc == 3 && juce::String (argv[1]) == "shots") return daw::test::saveShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
     if (argc == 2 && juce::String (argv[1]) == "kit") return daw::test::measureKit();
+    if (argc == 2 && juce::String (argv[1]) == "devices") return daw::test::measureDevices();
     if (argc == 2 && juce::String (argv[1]) == "autosave") return daw::test::measureAutosave();
     return daw::test::runBenchmark();
 }

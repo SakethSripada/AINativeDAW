@@ -1,5 +1,6 @@
 #include "DeviceDisplay.h"
 #include "ui/support/CanvasDrag.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {
@@ -50,23 +51,24 @@ juce::String DeviceDisplay::describe (const Handle& h) const
 
 void DeviceDisplay::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::canvas);
+    g.fillAll (colour::well);
     draw (g);
 
     const auto current = drag ? drag->start.name : hovered;
     for (auto& h : handles())
     {
         const bool isCurrent = h.name == current;
-        g.setColour (isCurrent ? colour::select : handleColour());
+        const auto tint = isCurrent ? colour::select : device.colour();
 
         if (h.isLine)
         {
+            g.setColour (tint);
             g.fillRect (h.at.x - 0.5f, 0.0f, isCurrent ? 2.0f : 1.0f, (float) getHeight());
-            g.fillRect (juce::Rectangle<float> (7.0f, 7.0f).withCentre ({ h.at.x, 3.5f }));
+            fillRounded (g, juce::Rectangle<float> (7.0f, 8.0f).withCentre ({ h.at.x, 4.0f }), tint, size::radiusNote, bottomCorners);
         }
         else
         {
-            g.fillEllipse (juce::Rectangle<float> (8.0f, 8.0f).withCentre (h.at));
+            drawHandle (g, h.at, tint);
             if (isCurrent) g.drawEllipse (juce::Rectangle<float> (14.0f, 14.0f).withCentre (h.at), 1.5f);
         }
     }
@@ -76,11 +78,12 @@ void DeviceDisplay::paint (juce::Graphics& g)
         const auto text = describe (*shown);
         const int width = juce::jmin (getWidth(), juce::roundToInt (textWidth (text, TextStyle::small)) + 12);
         const auto box = juce::Rectangle<int> (width, 17).withX (shown->at.x < (float) getWidth() * 0.5f ? getWidth() - width - 3 : 3).withY (3);
-        g.setColour (colour::on);
-        g.fillRoundedRectangle (box.toFloat(), size::radiusItem);
+        fillRounded (g, box.toFloat(), colour::on, size::radiusItem);
         g.setColour (colour::ink);
         drawText (g, text, TextStyle::small, box, juce::Justification::centred);
     }
+
+    finishWell (g, getLocalBounds().toFloat(), colour::panel);
 }
 
 //==============================================================================

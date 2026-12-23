@@ -31,7 +31,7 @@ class FilterView final : public DeviceView
 public:
     explicit FilterView (std::unique_ptr<ShownDevice>);
 
-    int idealWidth() const override         { return 780; }
+    int idealWidth() const override         { return 788; }
     void refresh() override;
     void resized() override;
 

@@ -1,4 +1,5 @@
 #include "DrumView.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {
@@ -50,19 +51,20 @@ std::vector<DeviceDisplay::Handle> DrumHit::handles() const
 void DrumHit::draw (juce::Graphics& g)
 {
     const float height = (float) getHeight() - 14.0f;
+    const PixelGrid grid (g);
 
     for (int i = 1; i < 5; ++i)
     {
         const double seconds = span * i / 5.0;
-        const float x = std::floor ((float) (seconds / span * getWidth()));
-        g.setColour (colour::line);
-        g.fillRect (x, 0.0f, 1.0f, height);
+        const float x = grid.x ((float) (seconds / span * getWidth()));
+        g.setColour (colour::lineBar);
+        g.fillRect (grid.down (x, 0.0f, height));
         g.setColour (colour::text3);
         drawText (g, juce::String (juce::roundToInt (seconds * 1000.0)) + " ms", TextStyle::small, { (int) x - 30, getHeight() - 14, 60, 14 }, juce::Justification::centred);
     }
 
-    g.setColour (colour::outline);
-    g.fillRect (0.0f, std::floor (height * 0.5f), (float) getWidth(), 1.0f);
+    g.setColour (colour::line);
+    g.fillRect (grid.across (0.0f, height * 0.5f, (float) getWidth()));
     g.setColour (device.colour());
     waveform.draw (g, { 0.0f, 2.0f, (float) getWidth(), height - 4.0f }, 0, getWidth());
 }

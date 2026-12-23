@@ -1,4 +1,5 @@
 #include "LevelHistory.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {
@@ -21,11 +22,12 @@ void LevelHistory::refresh()
 
 void LevelHistory::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::canvas);
+    g.fillAll (colour::well);
     const float height = (float) getHeight();
 
+    const PixelGrid grid (g);
     g.setColour (colour::lineBar);
-    for (float db = 6.0f; db < meters.mostReduction; db += 6.0f) g.fillRect (0.0f, std::floor (db / meters.mostReduction * height), (float) getWidth(), 1.0f);
+    for (float db = 6.0f; db < meters.mostReduction; db += 6.0f) g.fillRect (grid.across (0.0f, db / meters.mostReduction * height, (float) getWidth()));
 
     juce::RectangleList<float> levels, reductions;
     levels.ensureStorageAllocated ((int) points.size());
@@ -49,5 +51,6 @@ void LevelHistory::paint (juce::Graphics& g)
     drawText (g, "Reduction", TextStyle::small, text.withHeight (14).withY (text.getBottom() - 14));
     g.setColour (colour::text);
     drawText (g, (shownReduction < 0.05f ? juce::String ("0.0") : decibelText (-shownReduction)) + " dB", TextStyle::small, text.withHeight (14).withY (text.getBottom() - 14), juce::Justification::centredRight);
+    finishWell (g, getLocalBounds().toFloat(), colour::panel);
 }
 }

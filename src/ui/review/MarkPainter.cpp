@@ -8,7 +8,7 @@ void drawMarkOutline (juce::Graphics& g, juce::Rectangle<float> area, Marks::Typ
     constexpr float thickness = 1.75f;
     const bool isRemoved = type == Marks::Type::removed;
     juce::Path outline;
-    outline.addRoundedRectangle (area.reduced (thickness / 2.0f), radius);
+    outline.addRoundedRectangle (area.reduced (thickness / 2.0f), innerRadius (radius, thickness / 2.0f));
     g.setColour (isRemoved ? colour::text2 : colour::proposal);
     if (isChosen && ! isRemoved) return g.strokePath (outline, juce::PathStrokeType (thickness));
 
@@ -35,7 +35,7 @@ void drawHatching (juce::Graphics& g, juce::Rectangle<float> area, juce::Colour 
 void drawMarkTab (juce::Graphics& g, juce::Rectangle<float> area, Marks::Type type)
 {
     const auto tab = area.withSize (markTabSize, juce::jmin (markTabSize, area.getHeight()));
-    fillRounded (g, tab, type == Marks::Type::removed ? colour::text2 : colour::proposal, size::radiusItem, (Corners) (topLeft | bottomRight));
+    fillRounded (g, tab, type == Marks::Type::removed ? colour::text2 : colour::proposal, size::radiusItem, Corners (topLeft | bottomRight));
     g.setColour (colour::ink);
     const auto sign = tab.withSizeKeepingCentre (6.0f, 6.0f);
 

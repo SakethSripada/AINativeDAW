@@ -34,6 +34,10 @@ public:
     void drawScrollbar (juce::Graphics&, juce::ScrollBar&, int x, int y, int width, int height, bool isVertical, int thumbStart, int thumbSize, bool isOver, bool isDown) override;
     int getDefaultScrollbarWidth() override     { return 14; }
 
+    /** The box around a small panel that points to what opened it. */
+    void drawCallOutBoxBackground (juce::CallOutBox&, juce::Graphics&, const juce::Path&, juce::Image& shadow) override;
+    float getCallOutBoxCornerSize (const juce::CallOutBox&) override    { return size::radiusSheet; }
+
     /** The buttons of dialogs; the application has its own Button. */
     void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool isOver, bool isDown) override;
     std::unique_ptr<juce::FocusOutline> createFocusOutlineForComponent (juce::Component&) override;

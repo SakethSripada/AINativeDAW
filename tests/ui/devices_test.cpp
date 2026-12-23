@@ -171,6 +171,32 @@ TEST_CASE ("devices are added, reordered, copied, deleted and switched from the 
     CHECK_FALSE (w.scene.device (1)->isActive);
 }
 
+TEST_CASE ("the knobs of a device have the colour of its track, also when that changes", "[ui][devices]")
+{
+    Rack rack ("d = device.add(a, 'saturator')\nd.drive = 20\na.colour = '#62b0c4'");
+    const auto pixelsOf = [&] (juce::Colour c)
+    {
+        auto* knob = UiFixture::find<ParameterKnob> (rack.body (1));
+        juce::Image image (juce::Image::ARGB, knob->getWidth(), knob->getHeight(), true, juce::SoftwareImageType());
+        juce::Graphics g (image);
+        knob->paintEntireComponent (g, true);
+
+        int found = 0;
+        for (int y = 0; y < image.getHeight(); ++y) for (int x = 0; x < image.getWidth(); ++x) found += image.getPixelAt (x, y) == c;
+        return found;
+    };
+
+    const auto first = rack.view->state().scene.track (1)->colour;
+    CHECK (pixelsOf (first) > 10);
+
+    REQUIRE (rack.session.run ("t1.colour = '#9294dc'", {}));
+    rack.frame();
+    const auto second = rack.view->state().scene.track (1)->colour;
+    REQUIRE (second != first);
+    CHECK (pixelsOf (first) == 0);
+    CHECK (pixelsOf (second) > 10);
+}
+
 TEST_CASE ("a drag in a drawing changes the parameters under it", "[ui][devices]")
 {
     Rack rack ("device.add(a, 'utility')");

@@ -245,3 +245,18 @@ TEST_CASE ("a button never paints outside of its bounds", "[ui][surface]")
     CHECK (canvas.at (30, size::controlHeight - 1).getAlpha() > 0);     // the shade under it is inside
     CHECK (canvas.at (30, size::controlHeight).isTransparent());
 }
+
+TEST_CASE ("a call-out hides what is behind it", "[ui][surface]")
+{
+    LookAndFeel look;
+    juce::Component parent, content;
+    parent.setSize (400, 400);
+    content.setSize (100, 60);
+    juce::CallOutBox box (content, { 0, 0, 10, 10 }, &parent);
+    Canvas canvas (1.0f);
+    juce::Path outline;
+    outline.addRoundedRectangle (20.0f, 20.0f, 100.0f, 60.0f, look.getCallOutBoxCornerSize (box));
+    juce::Image shadow;
+    look.drawCallOutBoxBackground (box, canvas.g, outline, shadow);
+    CHECK (canvas.at (70, 50) == colour::menu);
+}

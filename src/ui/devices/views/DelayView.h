@@ -28,7 +28,7 @@ class DelayView final : public DeviceView
 public:
     explicit DelayView (std::unique_ptr<ShownDevice>);
 
-    int idealWidth() const override         { return 770; }
+    int idealWidth() const override         { return 778; }
     void refresh() override;
     void resized() override;
 

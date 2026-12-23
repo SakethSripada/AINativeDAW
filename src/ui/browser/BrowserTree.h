@@ -32,7 +32,7 @@ struct BrowserRow
     const presets::Preset* preset = nullptr;
     const devices::DeviceType* device = nullptr;
     const juce::PluginDescription* plugin = nullptr;
-    bool isFirstOfGroup = false;        // has a line above it
+    bool isFirstOfGroup = false;        // has a groove above it
     juce::File file;                    // of the project, or of a folder that was added
 };
 

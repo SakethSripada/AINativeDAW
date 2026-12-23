@@ -22,6 +22,7 @@ public:
 
 private:
     const int band;
+    juce::Colour knobColour() const override            { return EqGraph::colourOf (band); }
     std::string idOf (const char* parameter) const      { return EqGraph::idOf (band, parameter); }
 };
 
@@ -30,7 +31,7 @@ class EqView final : public DeviceView
 public:
     explicit EqView (std::unique_ptr<ShownDevice>);
 
-    int idealWidth() const override                     { return 830; }
+    int idealWidth() const override                     { return 844; }
     void refresh() override;
     void resized() override;
     void paint (juce::Graphics&) override;

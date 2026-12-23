@@ -1,6 +1,7 @@
 #include "WavetableDisplays.h"
 #include "dsp/devices/wavetable/LaneFilter.h"
 #include "dsp/synth/FactoryTables.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {
@@ -64,7 +65,7 @@ void TableDisplay::draw (juce::Graphics& g)
     }
 
     g.setColour (device.isOn (prefix + "on") ? device.colour() : colour::text2);
-    g.strokePath (lineAt (position, [&] (int p) { return wave[(std::size_t) p]; }), juce::PathStrokeType (2.0f));
+    g.strokePath (lineAt (position, [&] (int p) { return wave[(std::size_t) p]; }), juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
 //==============================================================================
@@ -111,16 +112,7 @@ std::vector<DeviceDisplay::Handle> SynthFilterCurve::handles() const
 void SynthFilterCurve::draw (juce::Graphics& g)
 {
     FrequencyAxis::drawGrid (g, getLocalBounds());
-    const bool isOn = device.isOn (prefix + "on");
-
-    auto filled = line;
-    filled.lineTo ((float) getWidth(), (float) getHeight() + 4.0f);
-    filled.lineTo (0.0f, (float) getHeight() + 4.0f);
-    filled.closeSubPath();
-    g.setColour ((isOn ? device.colour() : colour::thumb).withAlpha (0.22f));
-    g.fillPath (filled);
-    g.setColour (isOn ? colour::on : colour::textOff);
-    g.strokePath (line, juce::PathStrokeType (2.0f));
+    drawCurve (g, line, device.isOn (prefix + "on") ? device.colour() : colour::thumb, 0.0f, (float) getHeight());
 }
 
 //==============================================================================
@@ -145,14 +137,11 @@ void LfoDisplay::draw (juce::Graphics& g)
     const float width = (float) getWidth(), middle = (float) getHeight() * 0.5f, reach = middle - 8.0f;
     const int divisions = hasSteps() ? s.numSteps : 4;
 
-    for (int i = 1; i < divisions; ++i)
-    {
-        g.setColour (colour::line);
-        g.fillRect (std::floor (width * (float) i / (float) divisions), 0.0f, 1.0f, (float) getHeight());
-    }
-
-    g.setColour (colour::outline);
-    g.fillRect (0.0f, std::floor (middle), width, 1.0f);
+    const PixelGrid grid (g);
+    g.setColour (colour::lineBar);
+    for (int i = 1; i < divisions; ++i) g.fillRect (grid.down (width * (float) i / (float) divisions, 0.0f, (float) getHeight()));
+    g.setColour (colour::line);
+    g.fillRect (grid.across (0.0f, middle, width));
 
     // Random shapes hold one value for each cycle, so they need several to be recognised.
     const bool isRandom = s.shape == dsp::LfoShape::sampleAndHold || s.shape == dsp::LfoShape::smoothRandom;
@@ -166,14 +155,7 @@ void LfoDisplay::draw (juce::Graphics& g)
         else           path.lineTo (x, y);
     }
 
-    auto filled = path;
-    filled.lineTo (width, middle);
-    filled.lineTo (0.0f, middle);
-    filled.closeSubPath();
-    g.setColour (device.colour().withAlpha (0.22f));
-    g.fillPath (filled);
-    g.setColour (colour::on);
-    g.strokePath (path, juce::PathStrokeType (1.5f));
+    drawCurve (g, path, device.colour(), middle - reach, (float) getHeight());
 }
 
 void LfoDisplay::press (const juce::MouseEvent& e)

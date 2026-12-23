@@ -11,12 +11,13 @@ namespace daw::ui
 class Button final : public juce::Button, public HintSource
 {
 public:
-    enum class Face { solid, ghost };       // ghost shows its face only under the pointer
+    enum class Face { solid, ghost, cell };     // ghost shows its face only under the pointer, and so does a cell of a sunk group
 
     Button (juce::String name, Icon, juce::String label = {}, Face = Face::ghost);
 
     void setLabel (juce::String l)          { label = std::move (l); setTitle (label); repaint(); }
     void setIconSize (float s)              { iconSize = s; repaint(); }
+    void setIconAfterLabel (bool a)         { isIconLast = a; repaint(); }     // for a chevron that says a menu opens
     void setFilledIcon (bool f)             { filled = f; repaint(); }
     void setIconColour (juce::Colour c)     { iconColour = c; repaint(); }
     void setOnColour (juce::Colour c)       { onColour = c; repaint(); }
@@ -34,7 +35,7 @@ private:
     juce::String label, reason;
     Face face;
     float iconSize = 14.0f;
-    bool filled = false;
+    bool filled = false, isIconLast = false;
     juce::Colour iconColour, onColour = colour::on;
 };
 

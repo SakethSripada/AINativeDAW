@@ -3,6 +3,7 @@
 #include "ui/controls/Button.h"
 #include "ui/devices/DeviceActions.h"
 #include "ui/support/Pane.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {
@@ -32,7 +33,7 @@ public:
         search.addKeyListener (&keys);
 
         list.setRowHeight (rowHeight);
-        list.setColour (juce::ListBox::backgroundColourId, colour::raised);
+        list.setColour (juce::ListBox::backgroundColourId, colour::menu);
         list.setWantsKeyboardFocus (false);
         list.setMouseMoveSelectsRows (true);
         list.setTitle ("Devices");
@@ -193,11 +194,7 @@ private:
             return drawText (g, e.name, TextStyle::small, area.withTrimmedTop (4));
         }
 
-        if (isSelected)
-        {
-            g.setColour (colour::on);
-            g.fillRoundedRectangle (juce::Rectangle<int> (width, height).reduced (1).toFloat(), size::radiusItem);
-        }
+        if (isSelected) drawRaised (g, juce::Rectangle<int> (width, height).toFloat(), shade::onFace, size::radiusItem);
 
         const int detailWidth = juce::jmin (width / 2 - 8, juce::roundToInt (textWidth (e.detail, TextStyle::small)) + 2);
         g.setColour (isSelected ? colour::ink : colour::text3);

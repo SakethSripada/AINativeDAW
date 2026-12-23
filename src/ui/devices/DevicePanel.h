@@ -9,7 +9,7 @@ namespace daw::ui
 class DevicePanel final : public juce::Component, public HintSource
 {
 public:
-    static constexpr int headerHeight = 26;
+    static constexpr int headerHeight = 27;
 
     DevicePanel (Workspace&, const DeviceItem&);
 

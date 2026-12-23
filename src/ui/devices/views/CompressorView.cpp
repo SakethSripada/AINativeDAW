@@ -1,6 +1,7 @@
 #include "CompressorView.h"
 #include "dsp/devices/compressor/CompressorParameters.h"
 #include "dsp/dynamics/GainComputer.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {
@@ -17,7 +18,7 @@ void CompressorCurve::refresh()
 
     if (std::abs (input - shownInput) > 0.1f || std::abs (reduction - shownReduction) > 0.1f)
     {
-        const auto around = [this] { return juce::Rectangle<float> (12.0f, 12.0f).withCentre (dot()).getSmallestIntegerContainer(); };
+        const auto around = [this] { return juce::Rectangle<float> (14.0f, 14.0f).withCentre (dot()).getSmallestIntegerContainer(); };
         repaint (around());
         shownInput = input;
         shownReduction = reduction;
@@ -46,14 +47,15 @@ std::vector<DeviceDisplay::Handle> CompressorCurve::handles() const
 
 void CompressorCurve::draw (juce::Graphics& g)
 {
-    g.setColour (colour::line);
+    const PixelGrid grid (g);
+    g.setColour (colour::lineBar);
     for (float db = -50.0f; db < 0.0f; db += 10.0f)
     {
-        g.fillRect (std::floor (xOf (db)), 0.0f, 1.0f, (float) getHeight());
-        g.fillRect (0.0f, std::floor (yOf (db)), (float) getWidth(), 1.0f);
+        g.fillRect (grid.down (xOf (db), 0.0f, (float) getHeight()));
+        g.fillRect (grid.across (0.0f, yOf (db), (float) getWidth()));
     }
 
-    g.setColour (colour::outlineHover);
+    g.setColour (colour::outline);
     const float dashes[] { 3.0f, 3.0f };
     g.drawDashedLine ({ 0.0f, (float) getHeight(), (float) getWidth(), 0.0f }, dashes, 2);
 
@@ -65,12 +67,8 @@ void CompressorCurve::draw (juce::Graphics& g)
         else        line.lineTo ((float) x, y);
     }
 
-    g.setColour (colour::on);
-    g.strokePath (line, juce::PathStrokeType (2.0f));
-
-    if (shownInput <= quietest) return;
-    g.setColour (device.colour());
-    g.fillEllipse (juce::Rectangle<float> (9.0f, 9.0f).withCentre (dot()));
+    drawCurve (g, line, device.colour(), 0.0f, (float) getHeight());
+    if (shownInput > quietest) drawHandle (g, dot(), colour::on, 9.0f);
 }
 
 //==============================================================================
@@ -107,7 +105,7 @@ void CompressorView::resized()
     clearHeadings();
     auto area = getLocalBounds().reduced (margin);
     auto right = area.removeFromRight (310).withHeight (DeviceView::height - 2 * margin);
-    area.removeFromRight (16);
+    area.removeFromRight (columnGap);
 
     auto choices = area.removeFromBottom (size::controlHeight);
     area.removeFromBottom (8);
