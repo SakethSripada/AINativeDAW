@@ -1,4 +1,5 @@
 #include "dsp/synth/Wavetable.h"
+#include "dsp/core/Kaiser.h"
 #include "dsp/spectral/Fft.h"
 #include <bit>
 
@@ -14,9 +15,8 @@ constexpr int guardBefore = 1, guardAfter = 4;
 /** How much cubic B-spline interpolation attenuates a harmonic, relative to unit samples. */
 double splineResponse (double harmonic, double length)
 {
-    const double x = pi * harmonic / length;
-    const double sinc = x == 0.0 ? 1.0 : std::sin (x) / x;
-    return sinc * sinc * sinc * sinc;
+    const double linear = sinc (harmonic / length);
+    return linear * linear * linear * linear;
 }
 }
 
@@ -30,13 +30,13 @@ Wavetable::Level Wavetable::makeLevel (int length, int frames)
 }
 
 /** The kernel leaves out the spline's factor of 1/6, so it goes in here. */
-void Wavetable::storeFrame (Level& level, int frame, auto&& sampleAt)
+void Wavetable::storeFrame (Level& level, int frame, std::span<const float> wave)
 {
     const int length = 1 << level.lengthLog2;
     float* out = level.data.data() + (std::size_t) frame * (std::size_t) level.frameStride;
 
     for (int i = 0; i < level.frameStride; ++i)
-        out[i] = (float) (sampleAt ((i - guardBefore + length) & (length - 1)) / 6.0);
+        out[i] = wave[(std::size_t) ((i - guardBefore + length) & (length - 1))] * (1.0f / 6.0f);
 }
 
 std::shared_ptr<const Wavetable> Wavetable::fromSpectra (std::span<const Spectrum> spectra)
@@ -50,32 +50,23 @@ std::shared_ptr<const Wavetable> Wavetable::fromSpectra (std::span<const Spectru
         const int top = std::min (maxHarmonics >> l, maxHarmonics - 1);
         const int length = std::max (256, 8 * (maxHarmonics >> l));
         auto level = makeLevel (length, table->frames);
-        const Fft fft ((std::size_t) length);
-        std::vector<Complex> bins ((std::size_t) length);
+        Fft fft (length);
+        AlignedVector bins ((std::size_t) length), wave ((std::size_t) length);
 
-        // A transform produces two real frames at once, one in each part of the complex result.
-        for (int frame = 0; frame < table->frames; frame += 2)
+        for (std::size_t frame = 0; frame < std::min (spectra.size(), (std::size_t) table->frames); ++frame)
         {
-            std::fill (bins.begin(), bins.end(), Complex());
+            const auto& spectrum = spectra[frame];
+            std::fill (bins.begin(), bins.end(), 0.0f);
 
-            for (int part = 0; part < 2 && frame + part < (int) spectra.size(); ++part)
+            for (int h = 1; h <= std::min (top, (int) spectrum.size() - 1); ++h)
             {
-                const auto& spectrum = spectra[(std::size_t) (frame + part)];
-                const Complex unit = part == 0 ? Complex (1, 0) : Complex (0, 1);
-
-                for (int h = 1; h <= std::min (top, (int) spectrum.size() - 1); ++h)
-                {
-                    const Complex c = spectrum[(std::size_t) h] / splineResponse (h, length);
-                    bins[(std::size_t) h] += unit * c;
-                    bins[(std::size_t) (length - h)] += unit * std::conj (c);
-                }
+                const Complex c = spectrum[(std::size_t) h] * ((double) length / splineResponse (h, length));
+                bins[(std::size_t) (2 * h)] = (float) c.real();
+                bins[(std::size_t) (2 * h + 1)] = (float) c.imag();
             }
 
-            fft.inverse (bins);
-            storeFrame (level, frame, [&] (int i) { return bins[(std::size_t) i].real(); });
-
-            if (frame + 1 < table->frames)
-                storeFrame (level, frame + 1, [&] (int i) { return bins[(std::size_t) i].imag(); });
+            fft.inverse (bins.data(), wave.data());
+            storeFrame (level, (int) frame, wave);
         }
 
         table->levels.push_back (std::move (level));
@@ -110,20 +101,26 @@ std::shared_ptr<const Wavetable> Wavetable::fromCycles (std::span<const float> a
 std::shared_ptr<const Wavetable> Wavetable::fromLoop (std::span<const float> audio)
 {
     const auto length = audio.size();
-    std::vector<Complex> bins (audio.begin(), audio.end());
-    const Fft fft (length);
-    fft.forward (bins);
+    AlignedVector wave (audio.begin(), audio.end()), bins (length);
+    Fft fft ((int) length);
+    fft.forward (wave.data(), bins.data());
 
     // Dividing by the spline sampled at whole positions makes it pass through every sample,
     // so a loop played at its own rate comes back unchanged.
-    for (std::size_t i = 0; i < length; ++i)
-        bins[i] *= 3.0 / (2.0 + std::cos (twoPi * (double) i / (double) length)) / (double) length;
+    const auto correction = [&] (std::size_t bin) { return (float) (3.0 / (2.0 + std::cos (twoPi * (double) bin / (double) length))); };
+    bins[1] *= correction (length / 2);
 
-    fft.inverse (bins);
+    for (std::size_t i = 1; i < length / 2; ++i)
+    {
+        bins[2 * i] *= correction (i);
+        bins[2 * i + 1] *= correction (i);
+    }
+
+    fft.inverse (bins.data(), wave.data());
     auto table = std::make_shared<Wavetable>();
     table->frames = 1;
     table->levels.push_back (makeLevel ((int) length, 1));
-    storeFrame (table->levels.front(), 0, [&] (int i) { return bins[(std::size_t) i].real(); });
+    storeFrame (table->levels.front(), 0, wave);
     return table;
 }
 
@@ -133,13 +130,13 @@ Wavetable::Spectrum Wavetable::analyse (std::span<const float> cycle)
     const auto top = std::min ((std::size_t) maxHarmonics - 1, (length - 1) / 2);
     Spectrum result (top + 1);
 
-    if (std::has_single_bit (length))
+    if (std::has_single_bit (length) && length >= 32)
     {
-        std::vector<Complex> bins (cycle.begin(), cycle.end());
-        Fft (length).forward (bins);
+        AlignedVector wave (cycle.begin(), cycle.end()), bins (length);
+        Fft ((int) length).forward (wave.data(), bins.data());
 
         for (std::size_t h = 1; h <= top; ++h)
-            result[h] = bins[h] / (double) length;
+            result[h] = Complex (bins[2 * h], bins[2 * h + 1]) / (double) length;
 
         return result;
     }

@@ -1,4 +1,5 @@
 #include "dsp/synth/FactoryTables.h"
+#include "dsp/core/Math.h"
 #include "dsp/core/Random.h"
 #include "dsp/spectral/Fft.h"
 #include <functional>
@@ -18,21 +19,23 @@ constexpr double highestPeak = 1.4;
 /** Brings a frame to the loudness of a saw, unless its peaks would then stand too tall. */
 void normalise (Spectrum& spectrum)
 {
-    std::vector<Complex> bins (4096);
+    constexpr int length = 4096;
+    AlignedVector bins (length), wave (length);
     double power = 0;
 
     for (std::size_t h = 1; h < spectrum.size(); ++h)
     {
         power += 2.0 * std::norm (spectrum[h]);
-        bins[h] = 2.0 * spectrum[h];
+        bins[2 * h] = (float) (length * spectrum[h].real());
+        bins[2 * h + 1] = (float) (length * spectrum[h].imag());
     }
 
-    static const Fft fft (4096);
-    fft.inverse (bins);
+    static Fft fft (length);                // only used while the tables are built, by one thread
+    fft.inverse (bins.data(), wave.data());
     double peak = 1.0e-9;
 
-    for (auto& x : bins)
-        peak = std::max (peak, std::abs (x.real()));
+    for (float x : wave)
+        peak = std::max (peak, (double) std::abs (x));
 
     const double scale = std::min (saturationLevel / std::sqrt (std::max (power, 1.0e-18)), highestPeak / peak);
 
@@ -201,27 +204,27 @@ constexpr std::size_t noiseLength = 1 << 17;
 /** Random phases under a chosen spectrum, which loops without a seam. */
 Table shapedNoise (std::uint64_t seed, const std::function<double (double)>& amplitudeAtHz)
 {
-    std::vector<Complex> bins (noiseLength);
+    AlignedVector bins (noiseLength), samples (noiseLength);
     Random random (seed);
 
     for (std::size_t i = 1; i < noiseLength / 2; ++i)
     {
         const double hz = (double) i * FactoryTables::noiseRate / (double) noiseLength;
-        bins[i] = std::polar (amplitudeAtHz (hz), pi * random.bipolar());
-        bins[noiseLength - i] = std::conj (bins[i]);
+        const auto bin = std::polar (amplitudeAtHz (hz), pi * random.bipolar());
+        bins[2 * i] = (float) bin.real();
+        bins[2 * i + 1] = (float) bin.imag();
     }
 
-    Fft (noiseLength).inverse (bins);
+    Fft (noiseLength).inverse (bins.data(), samples.data());
     double power = 0;
 
-    for (auto& x : bins)
-        power += x.real() * x.real();
+    for (float x : samples)
+        power += (double) x * x;
 
-    const double scale = 0.3 / std::sqrt (power / (double) noiseLength);
-    std::vector<float> samples (noiseLength);
+    const auto scale = (float) (0.3 / std::sqrt (power / (double) noiseLength));
 
-    for (std::size_t i = 0; i < noiseLength; ++i)
-        samples[i] = (float) (bins[i].real() * scale);
+    for (float& x : samples)
+        x *= scale;
 
     return Wavetable::fromLoop (samples);
 }

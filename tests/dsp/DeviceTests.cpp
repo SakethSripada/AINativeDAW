@@ -2,7 +2,7 @@
 #include "dsp/core/Denormals.h"
 #include "dsp/core/Math.h"
 #include <catch2/catch_test_macros.hpp>
-#include <chrono>
+#include <ctime>
 #include <complex>
 #include <cstdlib>
 #include <limits>
@@ -223,9 +223,10 @@ void checkSilenceCost (const Factory& create)
     auto device = prepared (create);
     const auto time = [&] (Stereo audio, std::span<const NoteEvent> events)
     {
-        const auto start = std::chrono::steady_clock::now();
+        // Processor time, as other programs may be running.
+        const auto start = std::clock();
         run (*device, audio, 512, events);
-        return std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count();
+        return (double) (std::clock() - start) / CLOCKS_PER_SEC;
     };
 
     const auto input = typicalInput (*device, 48000, 1.0);
@@ -379,15 +380,10 @@ void checkCommon (const Factory& create)
     checkSampleRates (create);
 }
 
-void checkNoClicks (const Factory& create, std::span<const std::string_view> excluded)
+void checkNoClicks (const Factory& create, std::span<const std::string_view> excluded, std::span<const Setting> settings)
 {
     const auto reference = create();
     const auto table = reference->parameters();
-
-    // An instrument makes the steady tone itself.
-    std::vector<NoteEvent> heldNote;
-    if (reference->isInstrument())
-        heldNote.push_back ({ NoteEvent::Type::on, 0, 1, 55.0f, 0.8f });
 
     for (std::size_t i = 0; i < table.size(); ++i)
     {
@@ -401,14 +397,19 @@ void checkNoClicks (const Factory& create, std::span<const std::string_view> exc
         // A step is a click if it adds energy far above the tone. Compare the largest
         // second difference around the step with that of the settled output on either side.
         auto device = prepared (create);
+
+        for (auto& s : settings)
+            set (*device, s.id, s.value);
+
         device->setParameter (i, p.min);
         auto audio = device->isInstrument() ? Stereo (96000) : sine (200.0, 0.25f, 48000, 96000);
+        const NoteEvent note { NoteEvent::Type::on, 0, 1, 48.0f };
         Stereo first (48000), second (48000);
         std::copy_n (audio.left.begin(), 48000, first.left.begin());
         std::copy_n (audio.right.begin(), 48000, first.right.begin());
         std::copy_n (audio.left.begin() + 48000, 48000, second.left.begin());
         std::copy_n (audio.right.begin() + 48000, 48000, second.right.begin());
-        run (*device, first, 480, heldNote);
+        run (*device, first, 480, std::span (&note, device->isInstrument() ? 1 : 0));
         device->setParameter (i, p.max);
         run (*device, second, 480);
 

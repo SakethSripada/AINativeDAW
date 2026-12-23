@@ -69,6 +69,10 @@ struct Float4
     static Float4 load (const float* p)                         { return _mm_loadu_ps (p); }
     void store (float* p) const                                 { _mm_storeu_ps (p, v); }
 
+    /** These touch two floats and the first two lanes. The other lanes load as zero. */
+    static Float4 loadPair (const float* p)                     { return _mm_loadl_pi (_mm_setzero_ps(), reinterpret_cast<const __m64*> (p)); }
+    void storePair (float* p) const                             { _mm_storel_pi (reinterpret_cast<__m64*> (p), v); }
+
     friend Float4 operator+ (Float4 a, Float4 b)                { return _mm_add_ps (a.v, b.v); }
     friend Float4 operator- (Float4 a, Float4 b)                { return _mm_sub_ps (a.v, b.v); }
     friend Float4 operator* (Float4 a, Float4 b)                { return _mm_mul_ps (a.v, b.v); }
@@ -97,6 +101,14 @@ struct Float4
         return r * (Float4 (1.5f) - Float4 (0.5f) * a * r * r);
     }
 
+    /** The first two lanes of a, then the first two of b. */
+    friend Float4 lowHalves (Float4 a, Float4 b)                { return _mm_movelh_ps (a.v, b.v); }
+    friend Float4 highHalves (Float4 a, Float4 b)               { return _mm_movehl_ps (b.v, a.v); }
+
+    /** Turns { a0 a1 a2 a3 } and { b0 b1 b2 b3 } into { a0 b0 a1 b1 } and { a2 b2 a3 b3 }. */
+    friend Float4 interleaveLow (Float4 a, Float4 b)            { return _mm_unpacklo_ps (a.v, b.v); }
+    friend Float4 interleaveHigh (Float4 a, Float4 b)           { return _mm_unpackhi_ps (a.v, b.v); }
+
     static Float4 fromInt (Int4 a)                              { return _mm_cvtepi32_ps (a.v); }
     friend Int4 truncate (Float4 a)                             { return { _mm_cvttps_epi32 (a.v) }; }
 
@@ -114,6 +126,9 @@ struct Float4
 
     static Float4 load (const float* p)                         { return vld1q_f32 (p); }
     void store (float* p) const                                 { vst1q_f32 (p, v); }
+
+    static Float4 loadPair (const float* p)                     { return vcombine_f32 (vld1_f32 (p), vdup_n_f32 (0)); }
+    void storePair (float* p) const                             { vst1_f32 (p, vget_low_f32 (v)); }
 
     friend Float4 operator+ (Float4 a, Float4 b)                { return vaddq_f32 (a.v, b.v); }
     friend Float4 operator- (Float4 a, Float4 b)                { return vsubq_f32 (a.v, b.v); }
@@ -140,6 +155,11 @@ struct Float4
         return r;
     }
 
+    friend Float4 lowHalves (Float4 a, Float4 b)                { return vcombine_f32 (vget_low_f32 (a.v), vget_low_f32 (b.v)); }
+    friend Float4 highHalves (Float4 a, Float4 b)               { return vcombine_f32 (vget_high_f32 (a.v), vget_high_f32 (b.v)); }
+    friend Float4 interleaveLow (Float4 a, Float4 b)            { return vzip1q_f32 (a.v, b.v); }
+    friend Float4 interleaveHigh (Float4 a, Float4 b)           { return vzip2q_f32 (a.v, b.v); }
+
     static Float4 fromInt (Int4 a)                              { return vcvtq_f32_s32 (vreinterpretq_s32_u32 (a.v)); }
     friend Int4 truncate (Float4 a)                             { return { vreinterpretq_u32_s32 (vcvtq_s32_f32 (a.v)) }; }
 
@@ -155,6 +175,15 @@ struct Float4
 
     Float4& operator+= (Float4 b)                               { return *this = *this + b; }
 };
+
+inline float maxLane (Float4 a)
+{
+    float lanes[4];
+    a.store (lanes);
+    const float low = lanes[0] > lanes[1] ? lanes[0] : lanes[1];
+    const float high = lanes[2] > lanes[3] ? lanes[2] : lanes[3];
+    return low > high ? low : high;
+}
 
 #if DAW_SIMD_AVX2
 struct Int8

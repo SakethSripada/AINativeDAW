@@ -1,10 +1,9 @@
 #pragma once
 
-#include "dsp/devices/wavetable/HeldKeys.h"
-#include "dsp/devices/wavetable/UserTable.h"
 #include "dsp/devices/wavetable/Voice.h"
 #include "dsp/devices/wavetable/WavetableDevice.h"
-#include "dsp/resample/HalfbandDecimator.h"
+#include "dsp/resample/Halfband.h"
+#include "dsp/synth/HeldNotes.h"
 #include "dsp/synth/VoicePool.h"
 
 namespace daw::dsp::wavetable
@@ -50,12 +49,15 @@ private:
     void runFilterSlot (std::size_t slot, std::span<Voice* const>, int samples);
     void runFilter (std::size_t slot, std::size_t choice, std::span<Voice* const>, std::span<StereoPiece* const>, int samples);
 
+    int fadeSamples() const                     { return (int) std::lround (0.003 * context.sampleRate); }
+
     Patch patch;
+    std::array<UserTable, numOscillators> userTables;   // before the context and voices, which refer to it
     VoiceContext context;
-    VoicePool<Voice, (std::size_t) maxVoices> voices;
+    VoicePool<Voice, maxVoices> voices;
     std::unique_ptr<float[]> combMemory;
 
-    HeldKeys heldKeys;
+    HeldNotes heldNotes;
     Voice* soloVoice = nullptr;                 // the one that sounds in the single-voice modes
     double lastPitch = 60;
     Random random;
@@ -69,9 +71,8 @@ private:
     std::array<StereoPiece, FilterBatch::size> spareAudio;
     std::array<FilterLane, FilterBatch::size> spareLanes;
     StereoPiece mixed;
-    std::array<HalfbandDecimator<8>, 2> decimators;
+    HalfbandIir halfband;
 
-    std::array<UserTable, numOscillators> userTables;
     int latency = 0;
     std::atomic<float> releaseSeconds { 0.05f }, playingVoices { 0 };
 };

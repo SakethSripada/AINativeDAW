@@ -47,10 +47,8 @@ void Synth::prepare (const Setup& setup)
     context.oversampling = setup.sampleRate < 80000 ? 2 : 1;
     context.harmonicLimitHz = context.voiceRate() - topHz;
 
-    for (auto& decimator : decimators)
-        decimator.prepare (setup.sampleRate, topHz);
-
-    latency = context.oversampling == 2 ? (int) std::lround (decimators[0].latency()) : 0;
+    halfband.prepare (topHz / (2.0 * setup.sampleRate), 100);
+    latency = context.oversampling == 2 ? (int) std::lround (halfband.downDelay()) : 0;
 
     // Left uninitialised so that a synth without comb filters never touches this memory.
     // Each comb clears its own part when it starts.
@@ -58,13 +56,15 @@ void Synth::prepare (const Setup& setup)
     constexpr auto spansPerVoice = std::tuple_size_v<Voice::CombMemory>;
     combMemory = std::make_unique_for_overwrite<float[]> (combLength * spansPerVoice * voices.capacity);
 
-    for (auto& voice : voices)
+    voices.forEach ([next = combMemory.get(), combLength] (Voice& voice) mutable
     {
         Voice::CombMemory memory;
-        for (std::size_t i = 0; i < spansPerVoice; ++i)
-            memory[i] = { combMemory.get() + (voices.indexOf (voice) * spansPerVoice + i) * combLength, combLength };
+
+        for (auto& span : memory)
+            span = { std::exchange (next, next + combLength), combLength };
+
         voice.setMemory (memory);
-    }
+    });
 
     context.sources[subOscillator].oscillator.table = &tables.table (0);
     context.sources[noise].oscillator = { &tables.noise (0), Warp::off, 2 };
@@ -74,13 +74,9 @@ void Synth::prepare (const Setup& setup)
 
 void Synth::reset()
 {
-    for (auto& voice : voices)
-        voice.reset();
-
-    for (auto& decimator : decimators)
-        decimator.reset();
-
-    heldKeys.clear();
+    voices.reset();
+    halfband.reset();
+    heldNotes.clear();
     soloVoice = nullptr;
     lastPitch = 60;
     random = Random (1);
@@ -108,7 +104,7 @@ std::span<const MeterInfo> Synth::meters() const
 
 void Synth::setUserTable (int oscillator, std::shared_ptr<const Wavetable> table)
 {
-    userTables.at ((std::size_t) oscillator).set (std::move (table));
+    userTables.at ((std::size_t) oscillator).publish (std::move (table));
 }
 
 SourceConfig Synth::sourceConfig (std::size_t index) const
@@ -120,7 +116,7 @@ SourceConfig Synth::sourceConfig (std::size_t index) const
     if (index < (std::size_t) numOscillators)
     {
         const int i = (int) index;
-        const auto* user = userTables[index].get();
+        const auto* user = context.userTables[index].get();
         config.oscillator = { user != nullptr ? user : &tables.table (patch.whole (p::of (i, p::table))),
                               patch.choice<Warp> (p::of (i, p::warpMode)), patch.whole (p::of (i, p::unison)) };
         config.isOn = patch.whole (p::of (i, p::isOn)) == 1;
@@ -129,7 +125,7 @@ SourceConfig Synth::sourceConfig (std::size_t index) const
 
         switch (patch.choice<ModInput> (p::of (i, p::modSource)))
         {
-            case ModInput::otherOscillator:     config.modulator = i == 0 ? oscillatorB : oscillatorA; break;
+            case ModInput::otherOscillator:     config.modulator = i == 0 ? oscillator2 : oscillator1; break;
             case ModInput::sub:                 config.modulator = subOscillator; break;
             case ModInput::noise:               config.modulator = noise; break;
         }
@@ -181,9 +177,7 @@ void Synth::refreshFilterSlots (bool canFade)
             s.fadeRemaining = (int) (changeFadeSeconds * context.sampleRate);
 
             if (wanted.isOn)
-                for (auto& voice : voices)
-                    if (voice.isActive())
-                        voice.startFilter (slot, s.current, wanted.type);
+                voices.forEachActive ([&] (Voice& voice) { voice.startFilter (slot, s.current, wanted.type); });
         }
     }
 }
@@ -192,6 +186,10 @@ void Synth::refreshFilterSlots (bool canFade)
 void Synth::refreshContext (bool canFade)
 {
     refreshFilterSlots (canFade);
+
+    for (std::size_t i = 0; i < userTables.size(); ++i)
+        if (userTables[i].update())
+            context.userTables[i] = userTables[i].latest();
 
     for (std::size_t i = 0; i < context.sources.size(); ++i)
         context.sources[i] = sourceConfig (i);
@@ -249,7 +247,10 @@ void Synth::process (Block& block)
 {
     const ScopedNoDenormals noDenormals;
 
-    if (std::none_of (voices.begin(), voices.end(), [] (const Voice& v) { return v.isActive(); }))
+    bool isSilent = true;
+    voices.forEachActive ([&] (Voice&) { isSilent = false; });
+
+    if (isSilent)
     {
         patch.settle();
         refreshContext (false);
@@ -274,11 +275,8 @@ void Synth::process (Block& block)
         bool hasFreshLfos = false;
         int numPlaying = 0;
 
-        for (auto& voice : voices)
+        voices.forEachActive ([&] (Voice& voice)
         {
-            if (! voice.isActive())
-                continue;
-
             ++numPlaying;
 
             if (voice.isTickDue())
@@ -291,27 +289,24 @@ void Synth::process (Block& block)
             }
 
             length = std::min (length, voice.samplesToTick());
-        }
+        });
 
         if (numPlaying == 0)
             updateFreeLfos (block.transport, position);
 
         renderPiece (length);
 
+        if (context.oversampling == 2)
+        {
+            // Writing over its own input is fine, as it reads ahead of what it writes.
+            float* const audio[] { mixed.left, mixed.right };
+            halfband.down (audio, audio, length);
+        }
+
         for (int i = 0; i < length; ++i)
         {
-            const auto n = (std::size_t) i;
-
-            if (context.oversampling == 2)
-            {
-                block.left[position + i] += decimators[0].process (mixed.left[2 * n], mixed.left[2 * n + 1]);
-                block.right[position + i] += decimators[1].process (mixed.right[2 * n], mixed.right[2 * n + 1]);
-            }
-            else
-            {
-                block.left[position + i] += mixed.left[n];
-                block.right[position + i] += mixed.right[n];
-            }
+            block.left[position + i] += mixed.left[i];
+            block.right[position + i] += mixed.right[i];
         }
 
         for (std::size_t i = 0; i < freeCycles.size(); ++i)
@@ -324,9 +319,6 @@ void Synth::process (Block& block)
 
     for (; event != block.events.end(); ++event)
         handle (*event);
-
-    for (auto& table : userTables)
-        table.advance (block.numSamples);
 }
 
 void Synth::renderPiece (int samples)
@@ -336,15 +328,12 @@ void Synth::renderPiece (int samples)
     std::array<Voice*, FilterBatch::size> batch;
     std::size_t count = 0;
 
-    for (auto& voice : voices)
+    voices.forEachActive ([&] (Voice& voice)
     {
-        if (! voice.isActive())
-            continue;
-
         if (! voice.isAudible())
         {
             voice.finishPiece (samples);
-            continue;
+            return;
         }
 
         batch[count++] = &voice;
@@ -354,7 +343,7 @@ void Synth::renderPiece (int samples)
             renderVoices (batch, samples);
             count = 0;
         }
-    }
+    });
 
     if (count > 0)
         renderVoices (std::span (batch).first (count), samples);

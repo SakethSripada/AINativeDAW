@@ -84,38 +84,97 @@ TEST_CASE ("a retriggered envelope carries on from its level", "[dsp][control]")
     CHECK (envelope.level() == 1.0);
 
     // Shortening a release that is under way keeps the level and brings the end closer.
+    settings.release = 2000;
     envelope.release (settings);
-    envelope.advance (25, settings);
+    envelope.advance (1000, settings);
     const double before = envelope.level();
-    settings.release = 20;
+    settings.release = 800;
     envelope.advance (1, settings);
     CHECK (envelope.level() < before);
-    CHECK (envelope.level() > before * 0.6);
-    envelope.advance (9, settings);
+    CHECK (envelope.level() > before * 0.98);
+    envelope.advance (398, settings);
+    CHECK (envelope.isActive());
+    envelope.advance (1, settings);
     CHECK (! envelope.isActive());
+
+    // However short the new time is, the level still moves there gradually.
+    settings.attack = 48000;
+    envelope.reset();
+    envelope.start (settings);
+    envelope.advance (4800, settings);
+    settings.attack = 1;
+
+    for (double last = envelope.level(); envelope.level() < 1.0; last = envelope.level())
+    {
+        envelope.next (settings);
+        REQUIRE (envelope.level() - last < 0.02);
+    }
+}
+
+TEST_CASE ("an envelope read one sample at a time agrees with a rendered one", "[dsp][control]")
+{
+    const auto settings = EnvelopeSettings::from ({ .attack = 0.01, .hold = 0.02, .decay = 0.1, .release = 0.05 }, 0.5, 48000);
+    Envelope stepped, rendered;
+    stepped.start (settings);
+    rendered.start (settings);
+    std::vector<float> y (12001);
+    rendered.render (y.data(), 8000, settings);
+    rendered.release (settings);
+    rendered.render (y.data() + 8000, 4001, settings);
+
+    for (std::size_t i = 1; i <= 8000; ++i)
+        REQUIRE (stepped.next (settings) == Approx (y[i]).margin (1.0e-6));
+
+    CHECK (stepped.stage() == Envelope::Stage::sustain);
+    stepped.release (settings);
+
+    for (std::size_t i = 8001; i <= 12000; ++i)
+        REQUIRE (stepped.next (settings) == Approx (y[i]).margin (1.0e-6));
+
+    CHECK (y[480] == 1.0f);
+    CHECK (y[1440] == 1.0f);
+    CHECK (y[1441] < 1.0f);
+    CHECK (y[6240] == 0.5f);
+    CHECK (y[10399] > 0.0f);
+    CHECK (y[10400] == 0.0f);
+}
+
+TEST_CASE ("an envelope knows when nothing more will come", "[dsp][control]")
+{
+    auto settings = EnvelopeSettings::from ({ .attack = 0.001, .decay = 0.01, .release = 0.01 }, 0.0, 48000);
+    Envelope envelope;
+    CHECK (envelope.hasEnded (settings));
+    envelope.start (settings);
+    CHECK (! envelope.hasEnded (settings));
+    envelope.advance (48 + 479, settings);
+    CHECK (! envelope.hasEnded (settings));
+    envelope.advance (1, settings);
+    CHECK (envelope.hasEnded (settings));
+    settings.sustain = 0.5;
+    CHECK (! envelope.hasEnded (settings));
 }
 
 TEST_CASE ("a glide arrives on the exact sample", "[dsp][control]")
 {
-    for (double bend : { -8.0, 0.0, 5.0 })
+    for (double curve : { -1.0, 0.0, 0.6 })
     {
         Glide glide;
-        glide.jump (48);
-        glide.moveTo (60, 1000, bend);
+        glide.jumpTo (48);
+        glide.glideTo (60, 1000, curve);
         glide.advance (999);
         CHECK (glide.value() < 60.0);
         CHECK (glide.valueAfter (1) == 60.0);
         glide.advance (1);
         CHECK (glide.value() == 60.0);
-        CHECK (glide.remaining() == 0);
+        CHECK (glide.samplesLeft() == 0);
     }
 
     Glide glide;
-    glide.jump (48);
-    glide.moveTo (60, 1000, 0);
+    glide.jumpTo (48);
+    glide.glideTo (60, 1000, 0);
     glide.advance (500);
     CHECK (glide.value() == Approx (54.0));
-    glide.moveTo (48, 100, 0);
+    glide.glideTo (48, 100, 0);
     CHECK (glide.value() == Approx (54.0));
 }
 

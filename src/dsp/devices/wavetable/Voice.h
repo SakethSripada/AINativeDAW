@@ -2,13 +2,15 @@
 
 #include "dsp/control/Envelope.h"
 #include "dsp/control/Glide.h"
+#include "dsp/core/Handoff.h"
+#include "dsp/devices/wavetable/LaneFilter.h"
 #include "dsp/devices/wavetable/Patch.h"
-#include "dsp/devices/wavetable/VoiceFilter.h"
 #include "dsp/synth/UnisonOscillator.h"
+#include "dsp/synth/VoicePool.h"
 
 namespace daw::dsp::wavetable
 {
-enum SoundSource : std::size_t { oscillatorA, oscillatorB, subOscillator, noise, numSoundSources };
+enum SoundSource : std::size_t { oscillator1, oscillator2, subOscillator, noise, numSoundSources };
 
 /** The parts of a sound source that can't be ramped, and where it goes. */
 struct SourceConfig
@@ -17,7 +19,7 @@ struct SourceConfig
     bool isOn = false;
     std::array<bool, 3> toBus {};               // filter 1, filter 2, straight to the output
     ModMode modMode = ModMode::off;
-    SoundSource modulator = oscillatorB;
+    SoundSource modulator = oscillator2;
 
     bool operator== (const SourceConfig&) const = default;
 };
@@ -38,6 +40,8 @@ struct FilterSlot
     int fadeRemaining = 0;                      // samples until only the current one is heard
 };
 
+using UserTable = Handoff<Wavetable>;
+
 /** What every voice needs to know at a control tick. */
 struct VoiceContext
 {
@@ -48,6 +52,7 @@ struct VoiceContext
     float bendSemitones = 0;
 
     std::array<SourceConfig, numSoundSources> sources;
+    std::array<UserTable::Ref, numOscillators> userTables;      // those the sources point to
     std::array<FilterSlot, numFilters> filters;
     std::array<LfoSettings, numLfos> lfos;
     std::array<double, numLfos> freeCycles {};  // of the free-running LFOs, at this moment
@@ -89,13 +94,15 @@ public:
     using CombMemory = std::array<std::span<float>, numFilters * 2 * 2>;
     void setMemory (const CombMemory& memory)   { combMemory = memory; }
 
-    void reset()                                { state = State::idle; }
     void start (const Note&, double startPitch, std::uint64_t randomSeed);
     void release();
-    void fadeOut();
+    void fadeOut (int samples)                  { fade.start (samples); }
+
+    /** Silences the voice at once. */
+    void kill();
 
     /** Moves to a new pitch over a number of samples without restarting anything. */
-    void moveTo (double pitch, std::int64_t samples, double curveBend);
+    void moveTo (double pitch, std::int64_t samples, double curve);
 
     /** Where the pitch is heading. */
     double targetPitch() const                  { return targetPitchInSemitones; }
@@ -106,13 +113,12 @@ public:
 
     bool isActive() const                       { return state != State::idle; }
     bool isReleased() const                     { return state == State::released; }
-    bool isFading() const                       { return state == State::fading; }
-    bool isHeld() const                         { return state == State::held; }
+    bool isFading() const                       { return fade.isActive(); }
+    bool isHeld() const                         { return state == State::held && ! isFading(); }
     std::int32_t noteId() const                 { return noteNumber; }
-    std::uint64_t age() const                   { return ageInSamples; }
 
     /** How much would be missed if the voice stopped. A note on its way up counts in full. */
-    float importance() const;
+    float level() const;
 
     bool isTickDue() const                      { return needsTick || remaining == 0; }
 
@@ -127,7 +133,7 @@ public:
     bool isAudible() const                      { return ! isResting; }
 
     void renderSources (const VoiceContext&, VoiceBuffers&, int samples);
-    VoiceFilter& filter (std::size_t slot, std::size_t choice)      { return filters[slot][choice]; }
+    LaneFilter& filter (std::size_t slot, std::size_t choice)      { return filters[slot][choice]; }
     void startFilter (std::size_t slot, std::size_t choice, FilterType);
 
     /** Applies the amplitude envelope and adds the voice to the output, at the voice rate. */
@@ -137,12 +143,13 @@ public:
     void finishPiece (int samples);
 
 private:
-    enum class State { idle, held, released, fading };
+    enum class State { idle, held, released };
 
     struct Part
     {
         UnisonOscillator oscillator;
         SourceConfig config;
+        UserTable::Ref userTable;               // keeps the table alive while it is heard
         double swing = 0;                       // phase gathered by frequency modulation, in cycles
     };
 
@@ -197,17 +204,17 @@ private:
     State state = State::idle;
     std::int32_t noteNumber = 0;
     float velocity = 0, pan = 0;
-    std::uint64_t seed = 0, ageInSamples = 0;
+    std::uint64_t seed = 0;
     Random random;
 
     // Events set these, and the tick that follows on the same sample acts on them.
     bool isNew = false, mustRetrigger = false, mustRelease = false, mustMove = false, needsTick = false;
-    double targetPitchInSemitones = 60, moveBend = 0;
+    double targetPitchInSemitones = 60, moveCurve = 0;
     std::int64_t moveSamples = 0;
 
     bool isResting = false;
     int planned = 0, remaining = 0;             // samples in the current ramp, and left of it
-    int fadeRemaining = 0, fadeLength = 0;
+    FadeOut fade;
 
     Glide glide;
     std::array<Envelope, numEnvelopes> envelopes, nextEnvelopes;
@@ -230,7 +237,7 @@ private:
     std::array<bool, numSoundSources> isModulating {};          // others, so its phase is needed even if it is off
     std::array<Ramp, numOscillators> modulationDepth;
 
-    std::array<std::array<VoiceFilter, 2>, numFilters> filters;
+    std::array<std::array<LaneFilter, 2>, numFilters> filters;
     CombMemory combMemory;
 };
 }

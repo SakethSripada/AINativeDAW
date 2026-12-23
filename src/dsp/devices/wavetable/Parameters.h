@@ -1,6 +1,6 @@
 #pragma once
 
-#include "dsp/Processor.h"
+#include "dsp/synth/HeldNotes.h"
 #include <array>
 
 /** Every control of the wavetable synth, in one table. Enums give positions in it; the saved
@@ -14,7 +14,7 @@ namespace parameter
 {
 enum Global : int
 {
-    voices, playMode, notePriority, velocityAmount, output,
+    voices, playMode, notePriority, velocityAmount, outputLevel,
     glideMode, glideTime, glideCurve, glideScaling,
     subWave, subOctave, subLevel, subRoute,
     noiseType, noiseTracking, noiseLevel, noiseRoute,
@@ -34,7 +34,7 @@ enum Oscillator : int
 
 enum Filter : int { filterOn, filterType, cutoff, resonance, drive, morph, keyTracking, mix, numPerFilter };
 enum Envelope : int { delay, attack, hold, decay, sustain, release, attackCurve, decayCurve, numPerEnvelope };
-enum Lfo : int { shape, lfoMode, sync, rate, length, startPhase, lfoDelay, rise, smooth, numSteps, steps, numPerLfo = steps + numLfoSteps };
+enum Lfo : int { shape, lfoMode, sync, rate, length, startPhase, lfoDelay, rise, smoothing, numSteps, steps, numPerLfo = steps + numLfoSteps };
 enum ModSlot : int { source, destination, amount, curve, via, numPerSlot };
 
 constexpr int oscillatorBase = numGlobals;
@@ -52,7 +52,6 @@ constexpr int of (int i, ModSlot p)         { return modBase + i * numPerSlot + 
 }
 
 enum class PlayMode { poly, mono, legato };
-enum class NotePriority { last, low, high };
 enum class GlideMode { off, legato, always };
 enum class Route { both, filter1, filter2, direct };
 enum class Routing { serial, parallel };

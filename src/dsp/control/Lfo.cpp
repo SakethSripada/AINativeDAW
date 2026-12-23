@@ -1,5 +1,6 @@
 #include "dsp/control/Lfo.h"
 #include "dsp/core/Random.h"
+#include "dsp/core/Sine.h"
 
 namespace daw::dsp
 {
@@ -17,7 +18,7 @@ float Lfo::shapeAt (const LfoSettings& settings, double cycles, std::uint64_t se
 
     switch (settings.shape)
     {
-        case LfoShape::sine:            return (float) std::sin (twoPi * phase);
+        case LfoShape::sine:            return (float) sineOfTurns (phase);
         case LfoShape::triangle:        return (float) (phase < 0.25 ? 4.0 * phase : phase < 0.75 ? 2.0 - 4.0 * phase : 4.0 * phase - 4.0);
         case LfoShape::sawUp:           return (float) (2.0 * phase - 1.0);
         case LfoShape::sawDown:         return (float) (1.0 - 2.0 * phase);

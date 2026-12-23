@@ -2,7 +2,7 @@
 #include "Spectrum.h"
 #include "dsp/core/Math.h"
 #include "dsp/core/Simd.h"
-#include "dsp/resample/HalfbandDecimator.h"
+#include "dsp/resample/Halfband.h"
 #include "dsp/synth/FactoryTables.h"
 #include "dsp/synth/UnisonOscillator.h"
 #include <catch2/catch_approx.hpp>
@@ -169,22 +169,31 @@ TEST_CASE ("every built-in table is as loud as a saw", "[dsp][wavetable]")
         }
 }
 
-TEST_CASE ("the half-band decimator passes the audible band and stops what would fold into it", "[dsp][resample]")
+TEST_CASE ("a half-band filter going down passes the audible band and stops what would fold into it", "[dsp][resample]")
 {
     for (double outputRate : { 44100.0, 48000.0 })
     {
-        HalfbandDecimator<8> decimator;
-        decimator.prepare (outputRate, 20000);
+        HalfbandIir halfband;
+        halfband.prepare (20000 / (2 * outputRate), 100);
+
+        const auto halve = [&halfband] (std::vector<float> input)
+        {
+            halfband.reset();
+            std::vector<float> other (input), output (input.size() / 2), unused (output);
+            const float* const from[] { input.data(), other.data() };
+            float* const to[] { output.data(), unused.data() };
+            halfband.down (from, to, (int) output.size());
+            return output;
+        };
 
         const auto gainAt = [&] (double hz)
         {
-            decimator.reset();
-            std::vector<float> output (32768);
+            std::vector<float> input (65536);
 
-            for (std::size_t i = 0; i < output.size(); ++i)
-                output[i] = decimator.process ((float) std::sin (twoPi * hz * (double) (2 * i) / (2 * outputRate)),
-                                               (float) std::sin (twoPi * hz * (double) (2 * i + 1) / (2 * outputRate)));
+            for (std::size_t i = 0; i < input.size(); ++i)
+                input[i] = (float) std::sin (twoPi * hz * (double) i / (2 * outputRate));
 
+            const auto output = halve (std::move (input));
             const double folded = hz < outputRate / 2 ? hz : outputRate - hz;
             return levelAt ({ output.begin() + 16384, output.end() }, folded, outputRate);
         };
@@ -199,11 +208,10 @@ TEST_CASE ("the half-band decimator passes the audible band and stops what would
         }
 
         // A slow ramp comes out late by the stated delay.
-        decimator.reset();
-        double y = 0;
-        for (int i = 0; i < 1000; ++i)
-            y = decimator.process ((float) i * 0.001f, ((float) i + 0.5f) * 0.001f);
+        std::vector<float> ramp (2000);
+        for (std::size_t i = 0; i < ramp.size(); ++i)
+            ramp[i] = (float) i * 0.0005f;
 
-        CHECK (999.0 - y * 1000.0 == Approx (decimator.latency()).margin (0.01));
+        CHECK (999.0 - (double) halve (std::move (ramp)).back() * 1000.0 == Approx (halfband.downDelay()).margin (0.01));
     }
 }

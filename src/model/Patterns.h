@@ -1,41 +1,70 @@
 #pragma once
 
-#include "model/Ids.h"
-#include <tracktion_engine/tracktion_engine.h>
+#include "model/Project.h"
+#include "notation/Notes.h"
 
-/** Patterns shared by any number of playlist placements.
+/** Patterns and the clips that place them on the timeline.
 
-    A pattern holds one lane of notes per channel. Placing it on the playlist adds
-    an empty MIDI clip to each channel it uses; the clips refer to the pattern by id
-    and read its notes when playback is built. Editing a pattern therefore changes
-    every placement, and nothing is copied.
+    A pattern belongs to a track, or to a group, in which case it holds a lane of notes
+    for each track inside. Every note clip is a placement of a pattern: one empty
+    Tracktion clip per lane, all with the same ref, which look the notes up when playback
+    is built. Editing a pattern therefore changes every clip that uses it.
 
-    Positions and lengths are in beats. Message thread only. */
+    Message thread only. Changes go through the project's undo manager. */
 namespace daw::patterns
 {
-namespace te = tracktion;
+using notation::Ticks;
 
-struct Note
+juce::ValueTree create (Project&, te::Track& owner, const juce::String& name, Ticks length);
+juce::ValueTree find (const Project&, int number);
+std::vector<juce::ValueTree> all (const Project&);
+te::Track* ownerOf (const Project&, const juce::ValueTree& pattern);
+void setLength (Project&, juce::ValueTree pattern, Ticks);
+
+/** Copies the pattern's notes and settings under a new ref. */
+juce::ValueTree duplicate (Project&, const juce::ValueTree& pattern);
+
+/** Deletes the pattern and every clip that uses it. */
+void remove (Project&, juce::ValueTree pattern);
+
+//==============================================================================
+/** Notes keyed by the number of the track they play on. */
+notation::ChannelNotes notesIn (const Project&, const juce::ValueTree& pattern);
+
+/** Makes a track's notes exactly these, leaving nodes for unchanged notes alone. */
+void setNotes (Project&, juce::ValueTree pattern, int trackNumber, const std::vector<notation::Note>&);
+
+/** The lane names and pitches that the notation of this pattern uses. */
+std::vector<notation::Lane> lanesOf (const Project&, const juce::ValueTree& pattern);
+
+//==============================================================================
+struct Placement
 {
-    int pitch = 60;
-    double start = 0, length = 1;
-    int velocity = 100;             // 1 to 127
+    int number = 0;
+    juce::ValueTree pattern;
+    std::vector<te::MidiClip*> clips;       // one for each lane, never empty
+    Ticks start = 0, length = 0;
+    Ticks offset = 0;                       // how far into the pattern it begins
+    bool mute = false;
 };
 
-juce::ValueTree create (te::Edit&, const juce::String& name, double lengthInBeats);
-juce::ValueTree find (const te::Edit&, te::EditItemID patternId);
-juce::ValueTree addNote (te::Edit&, juce::ValueTree pattern, te::EditItemID channel, const Note&);
-void removeNote (te::Edit&, juce::ValueTree note);
-void setLength (te::Edit&, juce::ValueTree pattern, double lengthInBeats);
+/** Returns the new clip's ref, or nothing if the pattern has no tracks to play on. */
+std::optional<Ref> place (Project&, const juce::ValueTree& pattern, Ticks start, Ticks length, Ticks offset = 0);
+std::optional<Placement> findPlacement (const Project&, int number);
 
-/** Adds the pattern to the playlist and returns the new placement's id. */
-te::EditItemID place (te::Edit&, juce::ValueTree pattern, double startBeat, double lengthInBeats);
+/** All clips in the project, or those of one pattern, in timeline order. */
+std::vector<Placement> placements (const Project&, int patternNumber = 0);
 
-/** All clips belonging to placements of a pattern. */
-juce::Array<te::MidiClip*> clipsUsing (te::Edit&, te::EditItemID patternId);
+void setPosition (Project&, const Placement&, Ticks start, Ticks length, Ticks offset);
+void setMute (Project&, const Placement&, bool);
+void removePlacement (Project&, const Placement&);
 
+/** Points the clip at another pattern of the same track or group. */
+void setPattern (Project&, const Placement&, const juce::ValueTree& pattern);
+
+//==============================================================================
 bool isPlacement (const te::MidiClip&);
 
-/** Builds the event list for a placement clip, in beats from the start of the pattern. */
+/** Builds the event list for one clip, in beats from the start of its pattern. */
 juce::MidiMessageSequence createPlaybackSequence (const te::MidiClip&);
 }

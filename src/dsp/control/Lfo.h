@@ -11,12 +11,16 @@ namespace daw::dsp
 struct SyncedLength
 {
     static constexpr std::array<std::string_view, 24> names {
-        "1/64", "1/32T", "1/32", "1/16T", "1/32D", "1/16", "1/8T", "1/16D", "1/8", "1/4T", "1/8D", "1/4",
-        "1/2T", "1/4D", "1/2", "1/2D", "1 bar", "1.5 bars", "2 bars", "3 bars", "4 bars", "8 bars", "16 bars", "32 bars" };
+        "1/64", "1/32 triplet", "1/32", "1/16 triplet", "1/32 dotted", "1/16", "1/8 triplet", "1/16 dotted", "1/8",
+        "1/4 triplet", "1/8 dotted", "1/4", "1/2 triplet", "1/4 dotted", "1/2", "1/2 dotted",
+        "1 bar", "1.5 bars", "2 bars", "3 bars", "4 bars", "8 bars", "16 bars", "32 bars" };
 
     static constexpr std::array<double, names.size()> beats {
-        1.0 / 16, 1.0 / 12, 1.0 / 8, 1.0 / 6, 3.0 / 16, 1.0 / 4, 1.0 / 3, 3.0 / 8, 1.0 / 2, 2.0 / 3, 3.0 / 4, 1,
-        4.0 / 3, 3.0 / 2, 2, 3, 4, 6, 8, 12, 16, 32, 64, 128 };
+        1.0 / 16, 1.0 / 12, 1.0 / 8, 1.0 / 6, 3.0 / 16, 1.0 / 4, 1.0 / 3, 3.0 / 8, 1.0 / 2,
+        2.0 / 3, 3.0 / 4, 1, 4.0 / 3, 3.0 / 2, 2, 3,
+        4, 6, 8, 12, 16, 32, 64, 128 };
+
+    static constexpr int quarter = 11;
 };
 
 enum class LfoShape { sine, triangle, sawUp, sawDown, square, sampleAndHold, smoothRandom, steps, points };
@@ -64,7 +68,8 @@ public:
     /** Jumps the smoothing to the current value. */
     void settle (const LfoSettings&);
 
-    /** The shape alone, for display. The seed chooses the random shapes' values. */
+    /** The shape alone, for display and for modulation at audio rate. The seed chooses the
+        random shapes' values. */
     static float shapeAt (const LfoSettings&, double cycles, std::uint64_t seed);
 
 private:

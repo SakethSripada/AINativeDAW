@@ -8,8 +8,6 @@ namespace
 namespace d = destination;
 namespace p = parameter;
 
-constexpr double replaceFadeSeconds = 0.003;
-
 /** Bends a modulation source without changing its ends or its sign. */
 float shaped (float x, float curve)
 {
@@ -26,12 +24,12 @@ void Voice::start (const Note& note, double startPitch, std::uint64_t randomSeed
     pan = note.pan;
     seed = randomSeed;
     random = Random (randomSeed);
-    ageInSamples = 0;
     isNew = needsTick = true;
     mustRetrigger = mustRelease = mustMove = isResting = false;
     planned = remaining = 0;
     targetPitchInSemitones = startPitch;
-    glide.jump (startPitch);
+    glide.jumpTo (startPitch);
+    fade.reset();
 }
 
 void Voice::release()
@@ -43,22 +41,27 @@ void Voice::release()
     mustRelease = needsTick = true;
 }
 
-void Voice::fadeOut()
+void Voice::kill()
 {
-    state = State::fading;
-    fadeRemaining = fadeLength = 0;             // set by the tick, which knows the sample rate
-    needsTick = true;
+    state = State::idle;
+    fade.reset();
+
+    for (auto& s : sources)
+    {
+        s.current.userTable.reset();
+        s.previous.userTable.reset();
+    }
 }
 
-void Voice::moveTo (double pitch, std::int64_t samples, double curveBend)
+void Voice::moveTo (double pitch, std::int64_t samples, double curve)
 {
     targetPitchInSemitones = pitch;
     moveSamples = samples;
-    moveBend = curveBend;
+    moveCurve = curve;
     mustMove = needsTick = true;
 }
 
-float Voice::importance() const
+float Voice::level() const
 {
     return isNew || envelopes[0].isRising() ? 1.0f : (float) envelopes[0].level();
 }
@@ -232,16 +235,13 @@ void Voice::tick (const VoiceContext& c, int samplesToSharedTick)
             envelopes[i].release (*envelopeSettings[i]);
 
     if (mustMove)
-        glide.moveTo (targetPitchInSemitones, moveSamples, moveBend);
-
-    if (state == State::fading && fadeLength == 0)
-        fadeRemaining = fadeLength = std::max (1, (int) std::lround (replaceFadeSeconds * c.sampleRate));
+        glide.glideTo (targetPitchInSemitones, moveSamples, moveCurve);
 
     isNew = mustRetrigger = mustRelease = mustMove = needsTick = false;
 
     planned = samplesToSharedTick;
-    if (glide.remaining() > 0)
-        planned = (int) std::min<std::int64_t> (planned, glide.remaining());
+    if (glide.samplesLeft() > 0)
+        planned = (int) std::min<std::int64_t> (planned, glide.samplesLeft());
     remaining = planned;
 
     // Read every source where it will be when the ramp ends.
@@ -290,8 +290,7 @@ void Voice::tick (const VoiceContext& c, int samplesToSharedTick)
 
     evaluate (c);
 
-    const auto stage = envelopes[0].stage();
-    isResting = envelopes[0].level() == 0.0 && (stage == Envelope::Stage::release || (stage == Envelope::Stage::sustain && envelopeSettings[0]->sustain == 0.0));
+    isResting = envelopes[0].hasEnded (*envelopeSettings[0]);
 
     const float softness = patch.value (p::velocityAmount) * 0.01f;
     const float loudness = (1.0f - softness + softness * velocity * velocity) * volumeGain (destinations[d::volume]);
@@ -345,16 +344,14 @@ void Voice::finishPiece (int samples)
         envelopes[0].advance (samples, *envelopeSettings[0]);
 
     remaining -= samples;
-    ageInSamples += (std::uint64_t) samples;
+    fade.advance (samples);
 
     for (auto& s : sources)
-        s.fadeRemaining = std::max (0, s.fadeRemaining - samples);
+        if (s.fadeRemaining > 0 && (s.fadeRemaining = std::max (0, s.fadeRemaining - samples)) == 0)
+            s.previous.userTable.reset();
 
-    if (state == State::fading && (fadeRemaining -= samples) <= 0)
-        state = State::idle;
-
-    if (! envelopes[0].isActive())
-        state = State::idle;
+    if (fade.isFinished() || ! envelopes[0].isActive())
+        kill();
 }
 
 void Voice::mix (const VoiceContext& c, const StereoPiece& input, StereoPiece& output, int samples)
@@ -363,13 +360,9 @@ void Voice::mix (const VoiceContext& c, const StereoPiece& input, StereoPiece& o
     envelopes[0].render (envelope, samples, *envelopeSettings[0]);
     envelope[samples] = (float) envelopes[0].level();
 
-    // Rounded at both ends, because even a corner is audible on a low sine.
-    if (state == State::fading)
+    if (isFading())
         for (int i = 0; i <= samples; ++i)
-        {
-            const float left = (float) std::max (0, fadeRemaining - i) / (float) fadeLength;
-            envelope[i] *= left * left * (3.0f - 2.0f * left);
-        }
+            envelope[i] *= fade.gainAfter (i);
 
     const int factor = c.oversampling;
     float gains[pieceRoom];

@@ -60,7 +60,7 @@ private:
         float fade = 0;                 // rises to 1 while the connection stays the same
     };
 
-    double optionalSamples (int parameterIndex) const;
+    int optionalSamples (int parameterIndex) const;
     void refresh (std::size_t index);
     void updateSlots (float fadeStep);
 

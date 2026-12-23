@@ -1,7 +1,7 @@
 #include "DeviceTests.h"
 #include "Spectrum.h"
 #include "dsp/core/Math.h"
-#include "dsp/devices/wavetable/VoiceFilter.h"
+#include "dsp/devices/wavetable/LaneFilter.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <random>
@@ -71,7 +71,7 @@ private:
     FilterType type;
     FilterKernel kernel;
     std::vector<std::vector<float>> memory;
-    VoiceFilter filter;
+    LaneFilter filter;
 };
 
 double gainDb (FilterType type, const FilterSettings& settings, double hz, float amplitude = 0.01f)

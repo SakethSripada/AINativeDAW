@@ -2,7 +2,7 @@
 
 #include "dsp/core/Simd.h"
 #include "dsp/devices/wavetable/FilterKernel.h"
-#include "dsp/filter/Ladder.h"
+#include "dsp/filter/LadderBank.h"
 
 /** The filters' inner loops, compiled once per instruction set. The same rules apply as in
     OscillatorKernelLoop.h: include it only from the kernel's sources and keep the standard
@@ -184,8 +184,8 @@ void runLadder (const FilterBatch& batch, int numSamples)
 {
     Ramps ramps (batch);
     auto& v = ramps.value;
-    Ladder ladder { loadMemory (batch, 0), loadMemory (batch, 1), loadMemory (batch, 2), loadMemory (batch, 3) };
-    Ladder::Coefficients coefficients;
+    LadderBank ladder { loadMemory (batch, 0), loadMemory (batch, 1), loadMemory (batch, 2), loadMemory (batch, 3) };
+    LadderBank::Coefficients coefficients;
     coefficients.set (v[V::stageGain], v[V::feedback]);
 
     runLanes (batch, numSamples, [&] (Float8 input)

@@ -66,6 +66,7 @@ void Voice::startSources (const VoiceContext& c)
 
         s.fadeRemaining = 0;
         s.current.config = c.sources[i];
+        s.current.userTable = isOscillator ? c.userTables[i] : UserTable::Ref();
         s.current.swing = 0;
         s.current.oscillator.start (c.sources[i].oscillator, phase, randomness, random);
     }
@@ -128,6 +129,10 @@ void Voice::updateSources (const VoiceContext& c, bool isFirst, bool hasArrived)
         {
             s.previous = s.current;
             s.current.config = c.sources[i];
+
+            if (i < c.userTables.size())
+                s.current.userTable = c.userTables[i];
+
             s.current.oscillator.startFrom (s.previous.oscillator, c.sources[i].oscillator, random);
             s.fadeRemaining = fadeLengthInSamples;
         }

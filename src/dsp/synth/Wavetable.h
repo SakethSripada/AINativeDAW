@@ -36,7 +36,7 @@ public:
         stops frames from cancelling when the position moves. */
     static std::shared_ptr<const Wavetable> fromCycles (std::span<const float> audio, int samplesPerCycle, bool alignPhase);
 
-    /** One long loop with a single level, such as noise. The length must be a power of two up to 2^20. */
+    /** One long loop with a single level, such as noise. The length must be a power of two, from 32 to 2^20. */
     static std::shared_ptr<const Wavetable> fromLoop (std::span<const float> audio);
 
     /** The harmonics of one cycle of any length. */
@@ -61,7 +61,7 @@ private:
     };
 
     static Level makeLevel (int length, int frames);
-    static void storeFrame (Level&, int frame, auto&& sampleAt);
+    static void storeFrame (Level&, int frame, std::span<const float> wave);
 
     int frames = 0;
     std::vector<Level> levels;

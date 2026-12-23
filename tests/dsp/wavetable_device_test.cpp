@@ -16,14 +16,8 @@ namespace
 {
 using Type = NoteEvent::Type;
 
-struct Setting
-{
-    std::string_view id;
-    float value;
-};
-
 // Positions in the "Basic shapes" table.
-constexpr Setting playSine { "a.pos", 100 };
+constexpr Setting playSine { "osc1.position", 100 };
 
 std::unique_ptr<Processor> synth (std::initializer_list<Setting> settings = {}, double rate = 48000)
 {
@@ -128,14 +122,14 @@ TEST_CASE ("warps and cross-modulation stay clean", "[dsp][wavetable]")
     for (int warp = 1; warp <= 8; ++warp)
     {
         INFO ("warp " << warp);
-        CHECK (spurDb ({ { "a.warpMode", (float) warp }, { "a.warp", 50 } }, 48) < -95.0);
-        CHECK (spurDb ({ { "a.warpMode", (float) warp }, { "a.warp", 80 } }, 84) < -65.0);
+        CHECK (spurDb ({ { "osc1.warpMode", (float) warp }, { "osc1.warp", 50 } }, 48) < -95.0);
+        CHECK (spurDb ({ { "osc1.warpMode", (float) warp }, { "osc1.warp", 80 } }, 84) < -65.0);
     }
 
     for (int mode = 1; mode <= 4; ++mode)
     {
         INFO ("modulation " << mode);
-        CHECK (spurDb ({ playSine, { "b.pos", 100 }, { "a.modMode", (float) mode }, { "a.modAmount", 50 }, { "b.oct", 1 } }, 60) < -120.0);
+        CHECK (spurDb ({ playSine, { "osc2.position", 100 }, { "osc1.modMode", (float) mode }, { "osc1.modAmount", 50 }, { "osc2.octave", 1 } }, 60) < -120.0);
     }
 }
 
@@ -147,7 +141,7 @@ TEST_CASE ("pitch is right to a tenth of a cent", "[dsp][wavetable]")
         CHECK (pitchOf (play (*device, 48000, std::array { on (0, 1, note) }).left, 4800, 43000) == Approx (note).margin (0.001));
     }
 
-    auto device = synth ({ playSine, { "a.oct", 1 }, { "a.semi", -5 }, { "a.fine", 50 } });
+    auto device = synth ({ playSine, { "osc1.octave", 1 }, { "osc1.semitones", -5 }, { "osc1.fine", 50 } });
     const std::array events { on (0, 1, 60), NoteEvent { .type = Type::pitchBend, .sampleOffset = 24000, .bendSemitones = -2 } };
     const auto audio = play (*device, 48000, events).left;
     CHECK (pitchOf (audio, 4800, 19000) == Approx (67.5).margin (0.001));
@@ -161,7 +155,7 @@ TEST_CASE ("the reported latency is the real one, to the nearest sample", "[dsp]
         // The sine starts at phase zero, so its phase later on gives away the delay.
         INFO (rate);
         constexpr std::size_t start = 9600, length = 32768;
-        auto device = synth ({ playSine, { "a.randPhase", 0 }, { "a.phase", 0 } }, rate);
+        auto device = synth ({ playSine, { "osc1.randomPhase", 0 }, { "osc1.phase", 0 } }, rate);
         const auto audio = play (*device, start + length, std::array { on (0, 1, 60) }).left;
         const double cycle = pitchToHz (60) / rate;
         double sine = 0, cosine = 0;
@@ -181,7 +175,7 @@ TEST_CASE ("unison keeps its loudness and spreads evenly", "[dsp][wavetable]")
 {
     const auto loudness = [] (int copies)
     {
-        auto device = synth ({ { "a.unison", (float) copies } });
+        auto device = synth ({ { "osc1.unison", (float) copies } });
         const auto audio = play (*device, 48000 * 4, std::array { on (0, 1, 60) });
         return std::pair (20.0 * std::log10 (rms (audio.left, 4800, audio.size())), 20.0 * std::log10 (rms (audio.right, 4800, audio.size())));
     };
@@ -259,7 +253,7 @@ TEST_CASE ("overlapping notes in legato move the sounding note", "[dsp][wavetabl
 
 TEST_CASE ("replacing every voice at once is silent work", "[dsp][wavetable]")
 {
-    auto device = synth ({ playSine, { "voices", 64 }, { "a.level", -24 }, { "env1.attack", 0.2f } });
+    auto device = synth ({ playSine, { "voices", 64 }, { "osc1.level", -24 }, { "env1.attack", 0.2f } });
     std::vector<NoteEvent> events;
 
     for (int i = 0; i < 64; ++i)
@@ -320,40 +314,40 @@ TEST_CASE ("moving a parameter leaves no zipper noise", "[dsp][wavetable]")
         return spectrum.worstSpurDb (1.0e9, 8000, 20000);
     };
 
-    for (auto id : { "a.fine", "a.pan", "out", "velocity" })
+    for (auto id : { "osc1.fine", "osc1.pan", "level", "velocity" })
     {
         INFO (id);
-        CHECK (noiseAbove8k (id, 0, id == std::string_view ("out") ? -24.0f : 100.0f, { playSine }) < -80.0);
+        CHECK (noiseAbove8k (id, 0, id == std::string_view ("level") ? -24.0f : 100.0f, { playSine }) < -80.0);
     }
 
-    CHECK (noiseAbove8k ("a.level", -60, -6, { playSine }) < -80.0);
-    CHECK (noiseAbove8k ("f1.cutoff", 200, 20000, { playSine, { "f1.on", 1 } }) < -80.0);
-    CHECK (noiseAbove8k ("f1.reso", 0, 100, { playSine, { "f1.on", 1 }, { "f1.type", 0 }, { "f1.cutoff", 3000 } }) < -80.0);
-    CHECK (noiseAbove8k ("macro1", 0, 100, { playSine, { "mod1.source", 11 }, { "mod1.dest", 11 }, { "mod1.amount", -50 } }) < -80.0);
+    CHECK (noiseAbove8k ("osc1.level", -60, -6, { playSine }) < -80.0);
+    CHECK (noiseAbove8k ("filter1.cutoff", 200, 20000, { playSine, { "filter1.on", 1 } }) < -80.0);
+    CHECK (noiseAbove8k ("filter1.resonance", 0, 100, { playSine, { "filter1.on", 1 }, { "filter1.type", 0 }, { "filter1.cutoff", 3000 } }) < -80.0);
+    CHECK (noiseAbove8k ("macro1", 0, 100, { playSine, { "mod1.source", 11 }, { "mod1.target", 11 }, { "mod1.amount", -50 } }) < -80.0);
 }
 
 TEST_CASE ("every modulation source and destination does something", "[dsp][wavetable]")
 {
     const auto playWith = [] (std::initializer_list<Setting> extra)
     {
-        auto device = synth ({ { "a.unison", 4 }, { "a.warpMode", 1 }, { "a.warp", 20 }, { "a.modMode", 1 }, { "a.modAmount", 20 },
-                               { "b.on", 1 }, { "b.unison", 4 }, { "b.warpMode", 2 }, { "b.warp", 20 }, { "b.modMode", 2 }, { "b.modSource", 1 }, { "b.modAmount", 20 },
-                               { "sub.level", -12 }, { "noise.level", -20 }, { "macro1", 60 }, { "a.randPhase", 0 }, { "b.randPhase", 0 },
-                               { "f1.on", 1 }, { "f1.type", 8 }, { "f1.cutoff", 2000 }, { "f1.morph", 20 }, { "f1.mix", 60 },
-                               { "f2.on", 1 }, { "f2.type", 8 }, { "f2.cutoff", 3000 }, { "f2.morph", 20 }, { "f2.mix", 60 },
+        auto device = synth ({ { "osc1.unison", 4 }, { "osc1.warpMode", 1 }, { "osc1.warp", 20 }, { "osc1.modMode", 1 }, { "osc1.modAmount", 20 },
+                               { "osc2.on", 1 }, { "osc2.unison", 4 }, { "osc2.warpMode", 2 }, { "osc2.warp", 20 }, { "osc2.modMode", 2 }, { "osc2.modSource", 1 }, { "osc2.modAmount", 20 },
+                               { "sub.level", -12 }, { "noise.level", -20 }, { "macro1", 60 }, { "osc1.randomPhase", 0 }, { "osc2.randomPhase", 0 },
+                               { "filter1.on", 1 }, { "filter1.type", 8 }, { "filter1.cutoff", 2000 }, { "filter1.morph", 20 }, { "filter1.mix", 60 },
+                               { "filter2.on", 1 }, { "filter2.type", 8 }, { "filter2.cutoff", 3000 }, { "filter2.morph", 20 }, { "filter2.mix", 60 },
                                { "env1.attack", 0.02f }, { "env1.decay", 0.05f }, { "env1.sustain", -6 },
 
                                // Gives the other envelopes and the LFOs something to be heard through.
-                               { "mod60.source", 2 }, { "mod60.dest", 4 }, { "mod60.amount", 30 },
-                               { "mod61.source", 3 }, { "mod61.dest", 13 }, { "mod61.amount", 30 },
-                               { "mod62.source", 4 }, { "mod62.dest", 25 }, { "mod62.amount", 30 },
+                               { "mod60.source", 2 }, { "mod60.target", 4 }, { "mod60.amount", 30 },
+                               { "mod61.source", 3 }, { "mod61.target", 13 }, { "mod61.amount", 30 },
+                               { "mod62.source", 4 }, { "mod62.target", 25 }, { "mod62.amount", 30 },
                                { "env2.sustain", -6 }, { "env3.sustain", -6 }, { "env4.sustain", -6 },
-                               { "mod50.source", 5 }, { "mod50.dest", 1 }, { "mod50.amount", 1 },
-                               { "mod51.source", 6 }, { "mod51.dest", 1 }, { "mod51.amount", 1 },
-                               { "mod52.source", 7 }, { "mod52.dest", 1 }, { "mod52.amount", 1 },
-                               { "mod53.source", 8 }, { "mod53.dest", 1 }, { "mod53.amount", 1 },
-                               { "mod54.source", 9 }, { "mod54.dest", 1 }, { "mod54.amount", 1 },
-                               { "mod55.source", 10 }, { "mod55.dest", 1 }, { "mod55.amount", 1 } });
+                               { "mod50.source", 5 }, { "mod50.target", 1 }, { "mod50.amount", 1 },
+                               { "mod51.source", 6 }, { "mod51.target", 1 }, { "mod51.amount", 1 },
+                               { "mod52.source", 7 }, { "mod52.target", 1 }, { "mod52.amount", 1 },
+                               { "mod53.source", 8 }, { "mod53.target", 1 }, { "mod53.amount", 1 },
+                               { "mod54.source", 9 }, { "mod54.target", 1 }, { "mod54.amount", 1 },
+                               { "mod55.source", 10 }, { "mod55.target", 1 }, { "mod55.amount", 1 } });
 
         for (auto& s : extra)
             set (*device, s.id, s.value);
@@ -366,27 +360,27 @@ TEST_CASE ("every modulation source and destination does something", "[dsp][wave
     const auto choices = [&table] (std::string_view id) { return table->parameters()[indexOf (*table, id)].choices; };
     const auto plain = playWith ({});
 
-    for (std::size_t i = 1; i < choices ("mod1.dest").size(); ++i)
+    for (std::size_t i = 1; i < choices ("mod1.target").size(); ++i)
     {
-        INFO ("destination " << choices ("mod1.dest")[i]);
-        CHECK (differenceDb (plain, playWith ({ { "mod1.source", 11 }, { "mod1.dest", (float) i }, { "mod1.amount", 40 } })) > -60.0);
+        INFO ("destination " << choices ("mod1.target")[i]);
+        CHECK (differenceDb (plain, playWith ({ { "mod1.source", 11 }, { "mod1.target", (float) i }, { "mod1.amount", 40 } })) > -60.0);
     }
 
     for (std::size_t i = 1; i < choices ("mod1.source").size(); ++i)
     {
         INFO ("source " << choices ("mod1.source")[i]);
         const auto macro = std::string ("macro") + std::to_string (std::clamp ((int) i - 10, 1, 8));
-        CHECK (differenceDb (plain, playWith ({ { macro, 60 }, { "mod1.source", (float) i }, { "mod1.dest", 1 }, { "mod1.amount", 20 } })) > -40.0);
+        CHECK (differenceDb (plain, playWith ({ { macro, 60 }, { "mod1.source", (float) i }, { "mod1.target", 1 }, { "mod1.amount", 20 } })) > -40.0);
     }
 
     // A second source of zero closes the connection.
-    CHECK (differenceDb (plain, playWith ({ { "mod1.source", 11 }, { "mod1.dest", 1 }, { "mod1.amount", 20 }, { "mod1.via", 12 } })) < -100.0);
+    CHECK (differenceDb (plain, playWith ({ { "mod1.source", 11 }, { "mod1.target", 1 }, { "mod1.amount", 20 }, { "mod1.via", 12 } })) < -100.0);
 }
 
 TEST_CASE ("modulation covers the stated share of a range", "[dsp][wavetable]")
 {
     // A macro at half, driving pitch by half of its 48 semitones.
-    auto device = synth ({ playSine, { "macro1", 50 }, { "mod1.source", 11 }, { "mod1.dest", 1 }, { "mod1.amount", 50 } });
+    auto device = synth ({ playSine, { "macro1", 50 }, { "mod1.source", 11 }, { "mod1.target", 1 }, { "mod1.amount", 50 } });
     CHECK (pitchOf (play (*device, 24000, std::array { on (0, 1, 60) }).left, 4800, 14400) == Approx (72.0).margin (0.001));
 }
 
@@ -394,7 +388,7 @@ TEST_CASE ("a synced LFO follows the song", "[dsp][wavetable]")
 {
     // A square LFO of one beat on the level: loud in the first half of each beat, silent in the second.
     const std::initializer_list<Setting> settings { playSine, { "lfo1.shape", 4 }, { "lfo1.sync", 1 }, { "lfo1.length", 11 }, { "lfo1.mode", 1 },
-                                                    { "mod1.source", 5 }, { "mod1.dest", 11 }, { "mod1.amount", 100 } };
+                                                    { "mod1.source", 5 }, { "mod1.target", 11 }, { "mod1.amount", 100 } };
 
     // The note starts at a third of a beat, which must not shift the pattern. A beat is 24000 samples.
     auto device = synth (settings);
@@ -445,7 +439,7 @@ TEST_CASE ("cost of the wavetable synth", "[.benchmark]")
 
     std::cout << "16 notes, percent of one core at 48 kHz\n"
               << "  one oscillator             " << percent ({}) << "\n"
-              << "  two oscillators of 8       " << percent ({ { "b.on", 1 }, { "a.unison", 8 }, { "b.unison", 8 } }) << "\n"
-              << "  with two 24 dB filters     " << percent ({ { "b.on", 1 }, { "a.unison", 8 }, { "b.unison", 8 }, { "f1.on", 1 }, { "f2.on", 1 }, { "f1.cutoff", 900 } }) << "\n"
-              << "  one oscillator and ladder  " << percent ({ { "f1.on", 1 }, { "f1.type", 9 }, { "f1.cutoff", 900 }, { "f1.reso", 60 } }) << "\n";
+              << "  two oscillators of 8       " << percent ({ { "osc2.on", 1 }, { "osc1.unison", 8 }, { "osc2.unison", 8 } }) << "\n"
+              << "  with two 24 dB filters     " << percent ({ { "osc2.on", 1 }, { "osc1.unison", 8 }, { "osc2.unison", 8 }, { "filter1.on", 1 }, { "filter2.on", 1 }, { "filter1.cutoff", 900 } }) << "\n"
+              << "  one oscillator and ladder  " << percent ({ { "filter1.on", 1 }, { "filter1.type", 9 }, { "filter1.cutoff", 900 }, { "filter1.resonance", 60 } }) << "\n";
 }

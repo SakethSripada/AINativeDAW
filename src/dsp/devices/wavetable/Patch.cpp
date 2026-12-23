@@ -142,10 +142,10 @@ float Patch::modulated (int d, float share) const
 }
 
 /** For times whose lowest setting means none. */
-double Patch::optionalSamples (int index) const
+int Patch::optionalSamples (int index) const
 {
     const float seconds = value (index);
-    return seconds <= table.info[(std::size_t) index].min ? 0.0 : (double) seconds * rate;
+    return seconds <= table.info[(std::size_t) index].min ? 0 : (int) std::lround ((double) seconds * rate);
 }
 
 EnvelopeSettings Patch::envelope (int i, const Destinations& d) const
@@ -153,18 +153,18 @@ EnvelopeSettings Patch::envelope (int i, const Destinations& d) const
     namespace p = parameter;
     const auto at = [&] (destination::Envelope which) { return d[(std::size_t) destination::of (i, which)]; };
 
+    const auto samples = [&] (destination::Envelope which) { return (int) std::lround ((double) at (which) * rate); };
+
     EnvelopeSettings e;
     e.delay = optionalSamples (p::of (i, p::delay));
-    e.attack = (double) at (destination::attack) * rate;
+    e.attack = samples (destination::attack);
     e.hold = optionalSamples (p::of (i, p::hold));
-    e.decay = (double) at (destination::decay) * rate;
+    e.decay = samples (destination::decay);
     e.sustain = (double) levelToGain (at (destination::sustain));
-    e.release = (double) at (destination::release) * rate;
+    e.release = samples (destination::release);
 
-    // At rest the attack heads for 1.3 times its goal, like the capacitor of an analog
-    // envelope, and the decay falls to within 1% of its own.
-    e.attackBend = 1.466 + 0.065 * (double) value (p::of (i, p::attackCurve));
-    e.decayBend = 5.0 + 0.05 * (double) value (p::of (i, p::decayCurve));
+    e.attackBend = EnvelopeSettings::analogueAttack + 0.065 * (double) value (p::of (i, p::attackCurve));
+    e.fallBend = 5.0 + 0.05 * (double) value (p::of (i, p::decayCurve));
     e.sustainFollow = onePoleCoefficient (0.005, rate);
     return e;
 }
@@ -178,7 +178,7 @@ LfoSettings Patch::lfo (int i, double beatsPerMinute) const
     s.startPhase = (double) value (p::of (i, p::startPhase)) / 360.0;
     s.delay = optionalSamples (p::of (i, p::lfoDelay));
     s.rise = optionalSamples (p::of (i, p::rise));
-    s.smoothing = (double) value (p::of (i, p::smooth)) * 0.001 * rate;
+    s.smoothing = (double) value (p::of (i, p::smoothing)) * 0.001 * rate;
     s.numSteps = whole (p::of (i, p::numSteps));
 
     if (whole (p::of (i, p::sync)) == 1)

@@ -14,23 +14,22 @@ void Synth::handle (const NoteEvent& e)
         case NoteEvent::Type::pitchBend:    bendTarget = e.bendSemitones; return;
 
         case NoteEvent::Type::allOff:
-            heldKeys.clear();
-            for (auto& voice : voices)
-                voice.release();
+            heldNotes.clear();
+            voices.forEachSounding ([] (Voice& voice) { voice.release(); });
             return;
     }
 }
 
 void Synth::noteOn (const NoteEvent& e)
 {
-    const bool overlaps = ! heldKeys.isEmpty();
+    const bool overlaps = ! heldNotes.isEmpty();
     const auto playMode = patch.choice<PlayMode> (p::playMode);
     const auto glideMode = patch.choice<GlideMode> (p::glideMode);
-    heldKeys.press (e);
+    heldNotes.press (e);
 
     if (playMode != PlayMode::poly && overlaps && soloVoice != nullptr && soloVoice->isHeld())
     {
-        const auto& chosen = heldKeys.chosen (patch.choice<NotePriority> (p::notePriority));
+        const auto& chosen = heldNotes.chosen (patch.choice<NotePriority> (p::notePriority));
 
         if (chosen.noteId == e.noteId)
             moveVoice (*soloVoice, chosen);
@@ -38,8 +37,8 @@ void Synth::noteOn (const NoteEvent& e)
         return;
     }
 
-    if (playMode != PlayMode::poly && soloVoice != nullptr && soloVoice->isActive() && ! soloVoice->isFading())
-        soloVoice->fadeOut();
+    if (playMode != PlayMode::poly && soloVoice != nullptr && soloVoice->isActive())
+        soloVoice->fadeOut (fadeSamples());
 
     const bool shouldGlide = glideMode == GlideMode::always || (glideMode == GlideMode::legato && overlaps);
     startVoice (e, shouldGlide ? lastPitch : (double) e.pitch);
@@ -47,37 +46,41 @@ void Synth::noteOn (const NoteEvent& e)
 
 void Synth::noteOff (const NoteEvent& e)
 {
-    heldKeys.lift (e.noteId);
+    heldNotes.release (e.noteId);
 
     if (patch.choice<PlayMode> (p::playMode) != PlayMode::poly && soloVoice != nullptr && soloVoice->isHeld()
-        && soloVoice->noteId() == e.noteId && ! heldKeys.isEmpty())
+        && soloVoice->noteId() == e.noteId && ! heldNotes.isEmpty())
     {
-        moveVoice (*soloVoice, heldKeys.chosen (patch.choice<NotePriority> (p::notePriority)));
+        moveVoice (*soloVoice, heldNotes.chosen (patch.choice<NotePriority> (p::notePriority)));
         return;
     }
 
-    for (auto& voice : voices)
-        if (voice.isHeld() && voice.noteId() == e.noteId)
+    voices.forEachSounding ([&] (Voice& voice)
+    {
+        if (voice.noteId() == e.noteId)
             voice.release();
+    });
 }
 
 void Synth::slide (const NoteEvent& e)
 {
     // A key that is down but not heard comes back at its new pitch.
-    if (auto* key = heldKeys.find (e.noteId))
+    if (auto* key = heldNotes.find (e.noteId))
         key->pitch = e.pitch;
 
-    for (auto& voice : voices)
-        if (voice.isActive() && ! voice.isFading() && voice.noteId() == e.noteId)
+    voices.forEachSounding ([&] (Voice& voice)
+    {
+        if (voice.noteId() == e.noteId)
         {
-            voice.moveTo ((double) e.pitch, std::llround ((double) e.slideSeconds * context.sampleRate), 0.08 * (double) patch.value (p::glideCurve));
+            voice.moveTo ((double) e.pitch, std::llround ((double) e.slideSeconds * context.sampleRate), 0.01 * (double) patch.value (p::glideCurve));
             lastPitch = (double) e.pitch;
         }
+    });
 }
 
 void Synth::startVoice (const NoteEvent& e, double glideFrom)
 {
-    auto& voice = voices.allocate ((std::size_t) patch.whole (p::voices));
+    auto& voice = voices.claim (patch.whole (p::voices), fadeSamples());
     voice.start ({ e.noteId, e.pitch, e.velocity, e.pan }, glideFrom, ((std::uint64_t) random.bits() << 32) | random.bits());
     soloVoice = &voice;
 
@@ -110,6 +113,6 @@ void Synth::glideTo (Voice& voice, double pitch)
     if (patch.whole (p::glideScaling) == 1)
         seconds *= std::abs (pitch - voice.targetPitch()) / 12.0;
 
-    voice.moveTo (pitch, std::llround (seconds * context.sampleRate), 0.08 * (double) patch.value (p::glideCurve));
+    voice.moveTo (pitch, std::llround (seconds * context.sampleRate), 0.01 * (double) patch.value (p::glideCurve));
 }
 }

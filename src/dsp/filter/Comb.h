@@ -6,7 +6,10 @@
 namespace daw::dsp
 {
 /** A tuned feedback comb. The delay is shortened by what the loop's damping filter adds, so
-    the lowest resonance stays on pitch. Memory belongs to the caller. */
+    the lowest resonance stays on pitch. Memory belongs to the caller.
+
+    This is the light one for voices. The filter effect's CombModel also saturates, and takes
+    a new pitch on every sample. */
 class Comb
 {
 public:

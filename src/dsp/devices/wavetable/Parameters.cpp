@@ -1,7 +1,8 @@
 #include "dsp/devices/wavetable/Parameters.h"
 #include "dsp/control/Lfo.h"
 #include "dsp/core/Math.h"
-#include "dsp/devices/wavetable/VoiceFilter.h"
+#include "dsp/devices/CommonParameters.h"
+#include "dsp/devices/wavetable/LaneFilter.h"
 #include "dsp/synth/FactoryTables.h"
 #include <deque>
 #include <string>
@@ -12,7 +13,6 @@ namespace
 {
 using Choices = std::span<const std::string_view>;
 
-constexpr std::string_view offOn[] { "Off", "On" };
 constexpr std::string_view playModes[] { "Poly", "Mono", "Legato" };
 constexpr std::string_view priorities[] { "Last", "Lowest", "Highest" };
 constexpr std::string_view glideModes[] { "Off", "Legato", "Always" };
@@ -81,17 +81,17 @@ void Builder::globals()
     choice ("mode", "Play mode", playModes, 0, "Poly plays chords. Mono plays one note and restarts it. Legato slides between overlapping notes without a restart.");
     choice ("priority", "Note priority", priorities, 0, "Which held key sounds in the mono and legato modes.");
     number ("velocity", "Velocity amount", 0, 100, 60, Unit::percent, "How much softer a gentle note is than a hard one.");
-    number ("out", "Output", -24, 24, 0, Unit::decibels, "Overall loudness.");
+    number ("level", "Level", -24, 24, 0, Unit::decibels, "Overall loudness.");
     choice ("glide.mode", "Glide", glideModes, 1, "When a new note slides from the last one: never, only while another key is held, or always.");
     number ("glide.time", "Glide time", 0, 5000, 0, Unit::milliseconds, "How long a slide between notes takes.");
     number ("glide.curve", "Glide curve", -100, 100, 0, Unit::percent, "Shape of slides: negative starts slowly, positive starts fast.");
     choice ("glide.scaling", "Glide scaling", glideScalings, 0, "Whether every slide takes the glide time, or that long for each octave.");
     choice ("sub.wave", "Sub wave", subWaves, 0, "Waveform of the sub oscillator.");
-    whole ("sub.oct", "Sub octave", -2, 1, -1, Unit::none, "Octave of the sub oscillator relative to the note.");
+    whole ("sub.octave", "Sub octave", -2, 1, -1, Unit::none, "Octave of the sub oscillator relative to the note.");
     number ("sub.level", "Sub level", silentDb, 6, silentDb, Unit::decibels, "Loudness of the sub oscillator. The lowest setting is silent.");
     choice ("sub.route", "Sub route", routes, 3, "Which filters the sub passes through.");
     choice ("noise.type", "Noise type", FactoryTables::noiseNames, 0, "Colour of the noise.");
-    number ("noise.track", "Noise key tracking", 0, 100, 0, Unit::percent, "How far the noise follows the played pitch.");
+    number ("noise.keyTracking", "Noise key tracking", 0, 100, 0, Unit::percent, "How far the noise follows the played pitch.");
     number ("noise.level", "Noise level", silentDb, 6, silentDb, Unit::decibels, "Loudness of the noise. The lowest setting is silent.");
     choice ("noise.route", "Noise route", routes, 0, "Which filters the noise passes through.");
     choice ("filter.routing", "Filter routing", routings, 0, "Serial feeds filter 1 into filter 2. Parallel runs them side by side.");
@@ -103,19 +103,19 @@ void Builder::globals()
 
 void Builder::oscillator()
 {
-    const bool isFirst = idPrefix == "a.";
-    choice ("on", "on", offOn, isFirst ? 1 : 0, "Turns the oscillator on.");
+    const bool isFirst = idPrefix == "osc1.";
+    choice ("on", "on", common::offOn, isFirst ? 1 : 0, "Turns the oscillator on.");
     choice ("table", "table", FactoryTables::names, 0, "The set of waveforms the oscillator plays.");
-    number ("pos", "position", 0, 100, 0, Unit::percent, "Which waveform of the table is heard. Moving it morphs the tone.");
-    whole ("oct", "octave", -4, 4, 0, Unit::none, "Shifts the oscillator by octaves.");
-    whole ("semi", "semitones", -12, 12, 0, Unit::semitones, "Shifts the oscillator by semitones.");
+    number ("position", "position", 0, 100, 0, Unit::percent, "Which waveform of the table is heard. Moving it morphs the tone.");
+    whole ("octave", "octave", -4, 4, 0, Unit::none, "Shifts the oscillator by octaves.");
+    whole ("semitones", "semitones", -12, 12, 0, Unit::semitones, "Shifts the oscillator by semitones.");
     number ("fine", "fine tune", -100, 100, 0, Unit::cents, "Shifts the oscillator by less than a semitone.");
     whole ("unison", "unison", 1, maxUnison, 1, Unit::none, "How many copies play together. More sounds thicker, at the same loudness.");
     number ("detune", "detune", 0, 100, 15, Unit::cents, "How far apart in pitch the outermost copies are from the centre.");
     number ("detuneCurve", "detune curve", 1, 2, 1, Unit::none, "Higher values gather the copies near the centre pitch.");
     number ("blend", "blend", 0, 100, 75, Unit::percent, "Balance between the centre copies and the detuned ones. All are equal at 75.");
     number ("spread", "spread", 0, 100, 80, Unit::percent, "How widely the copies are placed in stereo.");
-    number ("posSpread", "position spread", 0, 100, 0, Unit::percent, "Gives each copy a different place in the table.");
+    number ("positionSpread", "position spread", 0, 100, 0, Unit::percent, "Gives each copy a different place in the table.");
     number ("warpSpread", "warp spread", 0, 100, 0, Unit::percent, "Gives each copy a different amount of warp.");
     choice ("warpMode", "warp mode", warps, 0, "How warp reshapes the waveform.");
     number ("warp", "warp", 0, 100, 0, Unit::percent, "How strongly the waveform is reshaped.");
@@ -123,7 +123,7 @@ void Builder::oscillator()
     choice ("modSource", "modulation source", modInputs, 0, "What modulates this oscillator. The source is heard here even when its level is down.");
     number ("modAmount", "modulation amount", 0, 100, 0, Unit::percent, "Depth of the modulation from the other source.");
     number ("phase", "phase", 0, 360, 0, Unit::degrees, "Where in the waveform a note starts.");
-    number ("randPhase", "random phase", 0, 100, 100, Unit::percent, "How much the starting point varies from note to note.");
+    number ("randomPhase", "random phase", 0, 100, 100, Unit::percent, "How much the starting point varies from note to note.");
     number ("level", "level", silentDb, 6, -6, Unit::decibels, "Loudness of the oscillator. The lowest setting is silent.");
     number ("pan", "pan", -100, 100, 0, Unit::percent, "Position between left and right.");
     choice ("route", "route", routes, 0, "Which filters the oscillator passes through.");
@@ -131,13 +131,13 @@ void Builder::oscillator()
 
 void Builder::filter()
 {
-    choice ("on", "on", offOn, 0, "Turns the filter on.");
+    choice ("on", "on", common::offOn, 0, "Turns the filter on.");
     choice ("type", "type", filterTypeNames, 1, "What the filter removes and its character.");
     logarithmic ("cutoff", "cutoff", 10, 22000, 20000, Unit::hertz, "The frequency the filter works at.");
-    number ("reso", "resonance", 0, 100, 0, Unit::percent, "Emphasis at the cutoff. The ladder types whistle on their own near the top.");
+    number ("resonance", "resonance", 0, 100, 0, Unit::percent, "Emphasis at the cutoff. The ladder types whistle on their own near the top.");
     number ("drive", "drive", 0, 36, 0, Unit::decibels, "Pushes the filter into warm saturation.");
     number ("morph", "morph", 0, 100, 0, Unit::percent, "Sweeps Morph from low to high pass, Formant through the vowels, and dulls the comb types.");
-    number ("key", "key tracking", 0, 200, 0, Unit::percent, "How far the cutoff follows the played pitch. At 100 it stays in tune.");
+    number ("keyTracking", "key tracking", 0, 200, 0, Unit::percent, "How far the cutoff follows the played pitch. At 100 it stays in tune.");
     number ("mix", "mix", 0, 100, 100, Unit::percent, "Balance between the unfiltered and filtered sound.");
 }
 
@@ -160,11 +160,11 @@ void Builder::lfo()
     choice ("mode", "mode", lfoModes, 0, "Trigger restarts with each note, Free runs on, One shot and Envelope play once.");
     choice ("sync", "sync", lfoSyncs, 0, "Whether the speed is set in hertz or in note lengths.");
     logarithmic ("rate", "rate", 0.01f, 100, 1, Unit::hertz, "Speed when not synced to the tempo.");
-    choice ("length", "length", SyncedLength::names, 11, "Length of one cycle when synced to the tempo.");
+    choice ("length", "length", SyncedLength::names, SyncedLength::quarter, "Length of one cycle when synced to the tempo.");
     number ("phase", "phase", 0, 360, 0, Unit::degrees, "Where in the shape it starts.");
     logarithmic ("delay", "delay", 0.001f, 10, 0.001f, Unit::seconds, "Wait before the movement starts. The lowest setting is none.");
     logarithmic ("rise", "rise", 0.001f, 10, 0.001f, Unit::seconds, "Time for the movement to reach full depth. The lowest setting is none.");
-    number ("smooth", "smoothing", 0, 200, 0, Unit::milliseconds, "Rounds off corners and jumps.");
+    number ("smoothing", "smoothing", 0, 200, 0, Unit::milliseconds, "Rounds off corners and jumps.");
     whole ("steps", "step count", 1, numLfoSteps, 8, Unit::none, "How many step values one cycle uses.");
 
     for (int i = 1; i <= numLfoSteps; ++i)
@@ -174,8 +174,8 @@ void Builder::lfo()
 
 void Builder::modSlot()
 {
-    choice ("source", "source", sourceNames, 0, "What moves the destination.");
-    choice ("dest", "destination", destinationNames, 0, "The setting being moved.");
+    choice ("source", "source", sourceNames, 0, "What moves the target.");
+    choice ("target", "target", destinationNames, 0, "The setting being moved.");
     number ("amount", "amount", -100, 100, 0, Unit::percent, "How far the source moves it, as a share of its whole range.");
     number ("curve", "curve", -100, 100, 0, Unit::percent, "Bends the source: positive reacts early, negative late.");
     choice ("via", "via", sourceNames, 0, "A second source that scales the amount.");
@@ -209,8 +209,9 @@ void Builder::modulationLists()
 
     pitch ("None");
     pitch ("Pitch");
-    pitch ("A pitch");
-    pitch ("B pitch");
+
+    for (int i = 0; i < numOscillators; ++i)
+        pitch (keep ("Osc " + std::to_string (i + 1) + " pitch"));
 
     for (int i = 0; i < numOscillators; ++i)
         for (auto d : { p::position, p::fine, p::detune, p::blend, p::spread, p::warp, p::modAmount, p::level, p::pan })
@@ -218,7 +219,7 @@ void Builder::modulationLists()
 
     setting (p::subLevel);
     setting (p::noiseLevel);
-    setting (p::output);
+    setting (p::outputLevel);
 
     for (int i = 0; i < numFilters; ++i)
         for (auto d : { p::cutoff, p::resonance, p::drive, p::morph, p::mix })
@@ -250,14 +251,15 @@ struct OwnedTable
 
         b.globals();
 
-        section ("a", "A");
-        b.oscillator();
-        section ("b", "B");
-        b.oscillator();
+        for (int i = 0; i < numOscillators; ++i)
+        {
+            section ("osc" + std::to_string (i + 1), "Osc " + std::to_string (i + 1));
+            b.oscillator();
+        }
 
         for (int i = 0; i < numFilters; ++i)
         {
-            section ("f" + std::to_string (i + 1), "Filter " + std::to_string (i + 1));
+            section ("filter" + std::to_string (i + 1), "Filter " + std::to_string (i + 1));
             b.filter();
         }
 

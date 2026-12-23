@@ -10,16 +10,17 @@ namespace daw::dsp
 class Glide
 {
 public:
-    void jump (double pitch)                { from = to = pitch; position = length = 0; }
+    void jumpTo (double pitch)              { from = to = pitch; position = length = 0; }
 
-    /** Starts from wherever the pitch is now. */
-    void moveTo (double pitch, std::int64_t samples, double curveBend)
+    /** Starts from wherever the pitch is now. A curve from -1 to 1 moves early for positive
+        values and late for negative ones. */
+    void glideTo (double pitch, std::int64_t samples, double curve)
     {
         from = value();
         to = pitch;
         length = std::max<std::int64_t> (0, samples);
         position = 0;
-        bend = curveBend;
+        bend = 8.0 * curve;
     }
 
     void advance (std::int64_t samples)     { position = std::min (length, position + samples); }
@@ -33,8 +34,8 @@ public:
 
     double target() const                   { return to; }
 
-    /** Samples until the pitch arrives, 0 when it has. */
-    std::int64_t remaining() const          { return length - position; }
+    /** Zero once the pitch has arrived. */
+    std::int64_t samplesLeft() const        { return length - position; }
 
 private:
     double from = 60, to = 60, bend = 0;
