@@ -4,6 +4,9 @@
 
 namespace daw::dsp
 {
+inline constexpr std::string_view saturatorCurveNames[] { "Tanh", "Soft", "Arctan", "Tube", "Diode", "Clip", "Fold", "Tape" };
+inline constexpr std::string_view saturatorQualityNames[] { "1x", "2x", "4x", "8x" };
+
 struct SaturatorParameters
 {
     enum Index
@@ -14,13 +17,11 @@ struct SaturatorParameters
 
     enum Curve { tanh, soft, arctan, tube, diode, clip, fold, tape };
 
-    static constexpr std::string_view curves[] { "Tanh", "Soft", "Arctan", "Tube", "Diode", "Clip", "Fold", "Tape" };
-    static constexpr std::string_view qualities[] { "1x", "2x", "4x", "8x" };
     static constexpr float lowFrequencyOff = 20, highFrequencyOff = 20000;
 
     static constexpr ParameterInfo table[]
     {
-        common::choice ("curve", "Curve", curves, tanh,
+        common::choice ("curve", "Curve", saturatorCurveNames, tanh,
                         "The colour of the distortion, from Tanh's smooth rounding to Clip's flat tops and Fold's metallic overtones."),
         { "drive", "Drive", 0, 48, 6, Unit::decibels, Scale::linear, {},
           "How hard the sound is pushed into the curve." },
@@ -36,7 +37,7 @@ struct SaturatorParameters
           "Sound below this frequency stays clean, which protects a sub. Off at the minimum." },
         { "highLimit", "High Limit", 200, highFrequencyOff, highFrequencyOff, Unit::hertz, Scale::logarithmic, {},
           "Sound above this frequency stays clean. Off at the maximum." },
-        common::choice ("quality", "Oversampling", qualities, 2,
+        common::choice ("quality", "Oversampling", saturatorQualityNames, 2,
                         "Higher removes more of the harsh tones that distortion adds between harmonics. "
                         "At 4x, curves with sharp corners run at 8x.", false),
         { .id = "linearPhase", .name = "Linear Phase", .choices = common::offOn,
