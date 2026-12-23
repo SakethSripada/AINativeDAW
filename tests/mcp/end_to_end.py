@@ -5,6 +5,7 @@
 With --measure it also prints the size of the tool definitions and how long calls take.
 """
 
+import atexit
 import json
 import os
 import statistics
@@ -23,6 +24,7 @@ class Host:
     def __init__(self, address, *options):
         self.process = subprocess.Popen([HEADLESS, "--socket", address, *options],
                                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        atexit.register(self.process.kill)      # when a test fails
         for line in self.process.stdout:
             if line.startswith("listening"):
                 break
