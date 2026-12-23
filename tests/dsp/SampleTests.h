@@ -4,6 +4,7 @@
 #include "dsp/core/Kaiser.h"
 #include "dsp/analysis/ComplexFft.h"
 #include "dsp/sample/SampleBuffer.h"
+#include <complex>
 
 /** Helpers for testing devices that play samples or make tones. */
 namespace daw::dsp::test
@@ -28,16 +29,16 @@ inline std::shared_ptr<const SampleBuffer> makeSineSample (double hz, double sam
 inline std::vector<double> spectrum (std::span<const float> x)
 {
     const ComplexFft<double> fft (std::bit_floor (x.size()));
-    std::vector<std::complex<double>> bins (fft.length());
+    std::vector<double> real (fft.length()), imaginary (fft.length());
 
-    for (std::size_t i = 0; i < bins.size(); ++i)
-        bins[i] = x[i] * kaiserWindow (2.0 * ((double) i + 0.5) / (double) bins.size() - 1.0, 18.0);
+    for (std::size_t i = 0; i < real.size(); ++i)
+        real[i] = x[i] * kaiserWindow (2.0 * ((double) i + 0.5) / (double) real.size() - 1.0, 18.0);
 
-    fft.forward (bins);
-    std::vector<double> magnitudes (bins.size() / 2);
+    fft.forward (real, imaginary);
+    std::vector<double> magnitudes (real.size() / 2);
 
     for (std::size_t i = 0; i < magnitudes.size(); ++i)
-        magnitudes[i] = std::abs (bins[i]);
+        magnitudes[i] = std::hypot (real[i], imaginary[i]);
 
     return magnitudes;
 }

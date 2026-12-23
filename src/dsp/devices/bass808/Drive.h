@@ -11,8 +11,9 @@ namespace daw::dsp::bass808
     half a sample and dulls it. The one-pole filter afterwards undoes both: up to 20 kHz at a
     rate of 48 kHz the result is within 0.8 dB of flat.
 
-    The hard curve still aliases at about -75 dB on a 200 Hz note, against -90 dB or better for
-    the others. Running this at four times the rate would fix that. */
+    On a 200 Hz note with 18 dB of drive, aliases are below -90 dB for the soft and tube curves
+    and at -75 dB for the hard one. At 36 dB all three reach about -60 dB, which only running at
+    a multiple of the sample rate would improve. */
 class Drive
 {
 public:
