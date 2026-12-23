@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         # macOS and Windows runners are slow and costly, so they skip ordinary pushes to main.
-        os: ${{ fromJSON(github.event_name == 'push' && github.ref == 'refs/heads/main' && '["ubuntu-24.04"]' || '["ubuntu-24.04", "macos-14", "windows-2022"]') }}
+        os: ${{ fromJSON(github.event_name == 'push' && github.ref == 'refs/heads/main' && '["ubuntu-24.04"]' || '["ubuntu-24.04", "macos-15", "windows-2022"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
