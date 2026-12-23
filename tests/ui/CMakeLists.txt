@@ -4,6 +4,7 @@ add_executable(daw_ui_tests
     arrangement_test.cpp
     editors_test.cpp
     notes_test.cpp
+    plugin_window_test.cpp
     support_test.cpp
     starter_test.cpp
     transport_test.cpp
@@ -12,6 +13,9 @@ add_executable(daw_ui_tests
 
 target_include_directories(daw_ui_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
 target_link_libraries(daw_ui_tests PRIVATE daw_ui Catch2::Catch2)
+add_dependencies(daw_ui_tests daw_test_plugin_VST3)
+target_compile_definitions(daw_ui_tests PRIVATE
+    DAW_TEST_PLUGIN_FOLDER="$<TARGET_FILE_DIR:daw_test_plugin_VST3>/../../..")
 daw_use_precompiled_headers(daw_ui_tests)
 catch_discover_tests(daw_ui_tests)
 

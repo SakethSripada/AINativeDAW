@@ -24,8 +24,8 @@ public:
     void prepareToPlay (double, int) override                   {}
     void releaseResources() override                            {}
     void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer&) override { b.applyGain (juce::Decibels::decibelsToGain (gain->get())); }
-    bool hasEditor() const override                             { return false; }
-    juce::AudioProcessorEditor* createEditor() override         { return nullptr; }
+    bool hasEditor() const override                             { return true; }
+    juce::AudioProcessorEditor* createEditor() override         { return new Editor (*this); }
     double getTailLengthSeconds() const override                { return 0; }
     bool acceptsMidi() const override                           { return false; }
     bool producesMidi() const override                          { return false; }
@@ -49,6 +49,12 @@ public:
     }
 
 private:
+    struct Editor final : juce::AudioProcessorEditor
+    {
+        explicit Editor (TestPlugin& p) : AudioProcessorEditor (p)      { setSize (320, 160); }
+        void paint (juce::Graphics& g) override                         { g.fillAll (juce::Colours::darkslateblue); }
+    };
+
     juce::AudioParameterFloat* gain = nullptr;
 };
 

@@ -58,7 +58,8 @@ public:
 
     /** A drag. Each change replaces the one before, so give everything that the drag has moved. */
     void begin (const juce::String& label);
-    void change (const std::vector<Value>&);
+    void change (const std::vector<Value>& values)          { changeProperties (toProperties (values)); }
+    void changeProperties (const std::vector<commands::Session::PropertyValue>&);
     void end (bool shouldKeep);
     bool isChanging() const                                 { return drag.has_value(); }
 

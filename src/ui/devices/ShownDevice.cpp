@@ -101,10 +101,10 @@ void ShownDevice::begin (const juce::String& label)
     drag.emplace (workspace, label);
 }
 
-void ShownDevice::change (const std::vector<Value>& values)
+void ShownDevice::changeProperties (const std::vector<commands::Session::PropertyValue>& values)
 {
     if (! drag) return;
-    if (const auto status = drag->update (toProperties (values)); ! status) workspace.report (status.error());
+    if (const auto status = drag->update (values); ! status) workspace.report (status.error());
 }
 
 void ShownDevice::end (bool shouldKeep)

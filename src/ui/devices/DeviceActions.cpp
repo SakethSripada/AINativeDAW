@@ -81,7 +81,12 @@ void openDevice (Workspace& w, int device)
 
     if (d->type.empty() && ! d->isBroken)
     {
-        if (auto* plugin = w.session.project().device (device)) plugin->showWindowExplicitly();
+        auto* plugin = w.session.project().device (device);
+        if (plugin == nullptr) return;
+        plugin->showWindowExplicitly();
+        auto* window = plugin->windowState->pluginWindow.get();
+        if (window == nullptr) return w.report (Error { plugin->getName().toStdString() + " has no window of its own" });
+        window->toFront (true);
     }
     else if (w.onOpenEditor)
     {

@@ -1,4 +1,6 @@
 #include "MainView.h"
+#include "engine/EngineHost.h"
+#include "ui/devices/plugins/PluginWindow.h"
 #include "ui/support/Prompt.h"
 
 namespace daw::ui
@@ -33,6 +35,13 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     addKeyListener (commands.getKeyMappings());
     menuBar.setModel (&menus);
 
+    setPluginWindowFactory (session.project().edit().engine, [this] (te::Plugin& plugin)
+    {
+        auto window = PluginWindow::create (plugin);
+        if (window != nullptr) window->addKeyListener (commands.getKeyMappings());      // Space still plays
+        return window;
+    });
+
     addMouseListener (&focusWatcher, true);
     clock.add (*this);
     focus (&arrangement);
@@ -41,6 +50,9 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
 
 MainView::~MainView()
 {
+    auto& edit = workspace.session.project().edit();
+    for (auto* window : te::PluginWindowState::getAllWindows (edit)) window->closeWindowExplicitly();
+    setPluginWindowFactory (edit.engine, {});
     clock.remove (*this);
     removeMouseListener (&focusWatcher);
     removeKeyListener (commands.getKeyMappings());

@@ -46,6 +46,19 @@ struct UiFixture
         if (shouldRelease) c.mouseUp (event (c, to, from, modifiers));
     }
 
+    /** The first component of a type inside another. */
+    template <class Type>
+    static Type* find (juce::Component& parent)
+    {
+        for (auto* child : parent.getChildren())
+        {
+            if (auto* found = dynamic_cast<Type*> (child)) return found;
+            if (auto* found = find<Type> (*child)) return found;
+        }
+
+        return nullptr;
+    }
+
     ui::LookAndFeel lookAndFeel;
     std::unique_ptr<te::Engine> engine;
     commands::Session session;
