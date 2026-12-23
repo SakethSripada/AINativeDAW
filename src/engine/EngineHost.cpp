@@ -1,0 +1,73 @@
+#include "EngineHost.h"
+#include "model/Patterns.h"
+
+namespace daw
+{
+namespace
+{
+class Behaviour final : public te::EngineBehaviour
+{
+public:
+    te::EditLimits getEditLimits() override
+    {
+        te::EditLimits limits;
+        limits.maxNumTracks = 4000;
+        limits.maxClipsInTrack = 100000;
+        limits.maxPluginsOnTrack = 64;
+        limits.maxNumMasterPlugins = 64;
+        return limits;
+    }
+
+    // Stretch audio in real time rather than rendering proxy files.
+    ClipDefaults getClipDefaults() override
+    {
+        ClipDefaults defaults;
+        defaults.useProxyFile = false;
+        return defaults;
+    }
+
+    bool canScanPluginsOutOfProcess() override { return true; }
+
+    std::optional<std::chrono::milliseconds> getPluginScanTimeout() override
+    {
+        return std::chrono::seconds (60);
+    }
+
+    // Opening an input triggers the microphone prompt, so wait until one is needed.
+    bool shouldOpenAudioInputByDefault() override { return false; }
+    bool autoAddClipEdgeFades() override          { return true; }
+
+    juce::MidiMessageSequence createPlaybackMidiSequence (const te::MidiList& list, te::MidiClip& clip,
+                                                          te::MidiList::TimeBase timeBase, bool generateMPE) override
+    {
+        if (patterns::isPlacement (clip))
+            return patterns::createPlaybackSequence (clip);
+
+        return EngineBehaviour::createPlaybackMidiSequence (list, clip, timeBase, generateMPE);
+    }
+};
+
+class UI final : public te::UIBehaviour
+{
+public:
+    // The default implementation asserts and never runs the task.
+    void runTaskWithProgressBar (te::ThreadPoolJobWithProgress& task) override
+    {
+        while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {}
+    }
+};
+}
+
+std::unique_ptr<te::Engine> createEngine (const juce::String& applicationName)
+{
+    return std::make_unique<te::Engine> (applicationName, std::make_unique<UI>(), std::make_unique<Behaviour>());
+}
+
+std::unique_ptr<te::Edit> createEmptyEdit (te::Engine& engine)
+{
+    te::Edit::Options options { engine, te::createEmptyEdit (engine), te::ProjectItemID::createNewID (te::ProjectID {}) };
+    options.numUndoLevelsToStore = 500;
+    options.defaultMasterVolumedB = 0.0f;
+    return te::Edit::createEdit (options);
+}
+}
