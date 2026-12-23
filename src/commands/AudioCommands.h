@@ -1,0 +1,37 @@
+#pragma once
+
+#include "commands/Registry.h"
+
+namespace daw::commands
+{
+struct AudioAdd
+{
+    static constexpr std::string_view id = "audio.add";
+    static constexpr std::string_view doc = "Put an audio file on a track. If its tempo is known, it follows the song's tempo and loops.";
+    static constexpr std::string_view example = "t = track.add('Loop'); c = audio.add(t, '/samples/break 120bpm.wav', at=1, len=8bar); c.gain = -3dB";
+
+    struct Args { TrackRef track; std::string file; notation::Position at; std::optional<Beats> len; std::optional<double> tempo; };
+    using Out = ClipRef;
+
+    static constexpr auto args = std::tuple {
+        arg ("track", &Args::track, "Track that plays it"),
+        arg ("file",  &Args::file,  "Whole path of the audio file"),
+        arg ("at",    &Args::at,    "Start, bar[.beat]"),
+        arg ("len",   &Args::len,   "Length; otherwise the whole file"),
+        arg ("tempo", &Args::tempo, "The file's own tempo, if its name doesn't tell").range (20, 400, Unit::beatsPerMinute)
+    };
+
+    static Result<Out> run (Transaction&, const Args&);
+};
+
+/** The properties that only audio clips have. */
+const std::vector<PropertyInfo>& audioClipProperties();
+
+/** Everything about an audio clip that differs from a new one, on one line. */
+std::string describeAudioClip (const Project&, Ref);
+
+/** Reads a path that a command or property was given and checks that the author may use the file. */
+Result<juce::File> readFilePath (const Transaction&, const std::string& path);
+
+void addAudioCommands (Registry&);
+}

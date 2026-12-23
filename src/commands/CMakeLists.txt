@@ -1,6 +1,10 @@
 add_library(daw_commands STATIC
+    AudioCommands.cpp
+    AudioCommands.h
     AutomationCommands.cpp
     AutomationCommands.h
+    ClipCommands.cpp
+    ClipCommands.h
     DeviceCommands.cpp
     DeviceCommands.h
     NoteCommands.cpp

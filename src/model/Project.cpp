@@ -1,5 +1,5 @@
 #include "Project.h"
-#include "Patterns.h"
+#include "Clips.h"
 
 namespace daw
 {
@@ -197,7 +197,7 @@ bool Project::exists (Ref ref) const
         case Kind::master:  return true;
         case Kind::track:   return track (ref.number) != nullptr;
         case Kind::pattern: return patterns::find (*this, ref.number).isValid();
-        case Kind::clip:    return patterns::findPlacement (*this, ref.number).has_value();
+        case Kind::clip:    return clips::find (*this, ref.number).number != 0;
         case Kind::device:  return device (ref.number) != nullptr;
     }
 
@@ -217,7 +217,7 @@ std::string Project::nameOf (Ref ref) const
             if (auto* d = device (ref.number)) return d->getName().toStdString();
             break;
 
-        case Kind::clip:    if (auto p = patterns::findPlacement (*this, ref.number)) return p->pattern[ids::name].toString().toStdString(); break;
+        case Kind::clip:    if (const auto c = clips::find (*this, ref.number); c.number != 0) return clips::nameOf (c); break;
     }
 
     return {};

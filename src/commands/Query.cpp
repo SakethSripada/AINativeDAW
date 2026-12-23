@@ -1,5 +1,6 @@
 #include "Query.h"
 #include "base/Text.h"
+#include "commands/AudioCommands.h"
 #include "commands/AutomationCommands.h"
 #include "commands/DeviceCommands.h"
 #include "commands/PluginCommands.h"
@@ -9,7 +10,7 @@
 #include "commands/SendCommands.h"
 #include "commands/Selection.h"
 #include "library/Presets.h"
-#include "model/Patterns.h"
+#include "model/Clips.h"
 
 namespace daw::commands
 {
@@ -73,6 +74,21 @@ std::string clipLine (const Project& p, const patterns::Placement& c)
              + (c.offset != 0 ? " offset=" + notation::printTicks (c.offset) : "") + (c.mute ? " mute" : "");
 }
 
+std::string clipLine (const Project& p, const clips::Clip& c)
+{
+    return c.audio != nullptr ? describeAudioClip (p, { Kind::clip, c.number }) : clipLine (p, c.notes);
+}
+
+/** Note clips are listed with their patterns instead. */
+std::string audioClipLines (const Project& p, const te::Track* onlyOn = nullptr)
+{
+    std::string text;
+    for (auto& c : clips::all (p))
+        if (c.audio != nullptr && (onlyOn == nullptr || c.audio->getTrack() == onlyOn)) text += "\n" + clipLine (p, c);
+
+    return text;
+}
+
 Result<std::string> notesText (const Project& p, const juce::ValueTree& pattern, const std::optional<BarRange>& bars)
 {
     auto notes = patterns::notesIn (p, pattern);
@@ -102,13 +118,13 @@ std::string songText (const Session& session)
     if (const auto key = value (p, song, "key"); ! key.empty()) text += " " + quoteUnlessWord (key);
 
     notation::Ticks end = 0;
-    for (auto& c : patterns::placements (p)) end = std::max (end, c.start + c.length);
+    for (auto& c : clips::all (p)) end = std::max (end, c.end());
     text += end > 0 ? " ends " + place (p, end) : " empty";
 
     for (auto* track : p.tracks()) text += "\n" + trackLine (p, *track);
     text += "\nmaster vol=" + value (p, { Kind::master }, "vol");
     for (auto& pattern : patterns::all (p)) text += "\n" + patternLine (p, pattern);
-    return text;
+    return text + audioClipLines (p);
 }
 
 std::string describe (const Session& session, Ref ref)
@@ -132,7 +148,7 @@ std::string describe (const Session& session, Ref ref)
                     for (auto& c : patterns::placements (p, Project::numberOf (pattern))) text += "\n  " + clipLine (p, c);
                 }
 
-            return text;
+            return text + audioClipLines (p, &track);
         }
 
         case Kind::pattern:
@@ -145,8 +161,9 @@ std::string describe (const Session& session, Ref ref)
 
         case Kind::clip:
         {
-            const auto clip = *patterns::findPlacement (p, ref.number);
-            return clipLine (p, clip) + "\n" + patternLine (p, clip.pattern) + "\n" + *notesText (p, clip.pattern, {});
+            const auto clip = clips::find (p, ref.number);
+            if (clip.audio != nullptr) return clipLine (p, clip) + " file=" + quoteText (audioclips::fileOf (*clip.audio).getFullPathName().toStdString());
+            return clipLine (p, clip) + "\n" + patternLine (p, clip.notes.pattern) + "\n" + *notesText (p, clip.notes.pattern, {});
         }
 
         case Kind::device:
@@ -181,7 +198,7 @@ Result<std::string> readItem (const Session& session, const std::string& item)
             text += text.empty() ? "" : "\n";
             if (ref.kind == Kind::track)        text += trackLine (p, *p.track (ref.number));
             else if (ref.kind == Kind::pattern) text += patternLine (p, patterns::find (p, ref.number));
-            else if (ref.kind == Kind::clip)    text += clipLine (p, *patterns::findPlacement (p, ref.number));
+            else if (ref.kind == Kind::clip)    text += clipLine (p, clips::find (p, ref.number));
             else                                text += describe (session, ref);
         }
 
@@ -206,7 +223,8 @@ Result<std::string> readItem (const Session& session, const std::string& item)
 
     if (property == "notes" && (ref->kind == Kind::pattern || ref->kind == Kind::clip))
     {
-        const auto pattern = ref->kind == Kind::pattern ? patterns::find (p, ref->number) : patterns::findPlacement (p, ref->number)->pattern;
+        const auto pattern = ref->kind == Kind::pattern ? patterns::find (p, ref->number) : clips::find (p, ref->number).notes.pattern;
+        if (! pattern.isValid()) return Error { ref->toString() + " is an audio clip, which has no notes" };
         std::optional<BarRange> bars;
 
         if (! inside.empty())
@@ -324,6 +342,12 @@ std::string help (const std::string& topic)
     for (auto& p : registry.properties())
         if (kindName (p.kind) == topic)
             properties += "\n  " + p.name + ": " + p.doc + (printRange (p).empty() ? "" : ", " + printRange (p)) + (p.set ? "" : " (read only)");
+
+    if (topic == kindName (Kind::clip))
+    {
+        properties += "\n  Audio clips also have:";
+        for (auto& p : audioClipProperties()) properties += "\n  " + p.name + ": " + p.doc + (printRange (p).empty() ? "" : ", " + printRange (p));
+    }
 
     std::string matches;
     for (auto& c : registry.commands())

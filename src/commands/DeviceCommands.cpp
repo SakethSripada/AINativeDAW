@@ -1,5 +1,6 @@
 #include "DeviceCommands.h"
 #include "base/Text.h"
+#include "commands/AudioCommands.h"
 #include "commands/Properties.h"
 #include "commands/Routing.h"
 #include "commands/SendCommands.h"
@@ -80,14 +81,10 @@ PropertyInfo sampleProperty()
                 return Ok {};
             }
 
-            const juce::String path (juce::CharPointer_UTF8 (text.c_str()));
-            if (! juce::File::isAbsolutePath (path)) return Error { "write the whole path, starting at the root" };
-
-            // Asked first, so that the answer doesn't tell whether the file exists.
-            const juce::File file (path);
-            if (t.mayUseFile && ! t.mayUseFile (file)) return Error { "agents may not use files there; the user can allow the folder" };
-            if (auto status = devices::checkSampleFile (file); ! status) return status;
-            state.setProperty (ids::sample, path, &t.project.undo());
+            const auto file = readFilePath (t, text);
+            if (! file) return file.error();
+            if (auto status = devices::checkSampleFile (*file); ! status) return status;
+            state.setProperty (ids::sample, file->getFullPathName(), &t.project.undo());
             return Ok {};
         });
 }

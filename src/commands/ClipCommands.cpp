@@ -1,0 +1,205 @@
+#include "ClipCommands.h"
+#include "commands/Properties.h"
+#include "model/Clips.h"
+
+namespace daw::commands
+{
+namespace
+{
+using notation::Ticks;
+
+Error missing (Ref ref)                                         { return { "there is no " + ref.toString() }; }
+std::string printAt (const Project& p, Ticks t)                 { return notation::printPosition (p.toPosition (t)); }
+
+Result<std::vector<clips::Clip>> clipsFor (const Transaction& t, const std::vector<ClipRef>& refs)
+{
+    std::vector<int> numbers;
+    for (auto ref : refs) numbers.push_back (ref.number);
+    auto found = clips::find (t.project, numbers);
+
+    for (std::size_t i = 0; i < found.size(); ++i)
+        if (found[i].number == 0)
+            return missing (refs[i]);
+
+    return found;
+}
+
+Ticks firstStart (const std::vector<clips::Clip>& list)
+{
+    return std::min_element (list.begin(), list.end(), [] (auto& a, auto& b) { return a.start < b.start; })->start;
+}
+
+/** Trims and records what changed. An audio clip may stop short of what was asked. */
+void trim (Transaction& t, const clips::Clip& clip, Ticks start, Ticks end)
+{
+    clips::trim (t.project, clip, start, end);
+    const auto now = clips::find (t.project, clip.number);
+    const Ref ref { Kind::clip, clip.number };
+
+    if (now.start != clip.start)   t.changed (ref, "start", printAt (t.project, clip.start), printAt (t.project, now.start));
+    if (now.length != clip.length) t.changed (ref, "len", notation::printTicks (clip.length), notation::printTicks (now.length));
+    if (now.start != start || now.end() != end) t.notice (ref.toString() + " stops where its file does, from " + printAt (t.project, now.start) + " to " + printAt (t.project, now.end()));
+}
+}
+
+Result<Ok> ClipCopy::run (Transaction& t, const Args& a)
+{
+    const auto found = clipsFor (t, a.clips);
+    if (! found) return found.error();
+
+    const auto first = firstStart (*found), target = t.project.toTicks (a.to);
+    Ticks end = 0;
+    for (auto& c : *found) end = std::max (end, c.end());
+
+    for (int i = 0; i < a.times; ++i)
+        for (auto& c : *found)
+            if (const auto ref = clips::copy (t.project, c, target + c.start - first + i * (end - first)))
+                t.added (*ref);
+
+    return Ok {};
+}
+
+Result<Ok> ClipMove::run (Transaction& t, const Args& a)
+{
+    auto found = clipsFor (t, a.clips);
+    if (! found) return found.error();
+    const auto distance = t.project.toTicks (a.to) - firstStart (*found);
+
+    if (a.track)
+    {
+        auto* track = dynamic_cast<te::AudioTrack*> (t.project.track (a.track->number));
+        if (track == nullptr) return Error { Ref (*a.track).toString() + " is not a track that can hold audio" };
+
+        for (auto& c : *found)
+        {
+            if (c.audio == nullptr) return Error { Ref { Kind::clip, c.number }.toString() + " is a note clip; its pattern belongs to its track" };
+            if (c.audio->getClipTrack() == track) continue;
+            const auto before = Ref { Kind::track, Project::numberOf (c.audio->getClipTrack()->state) }.toString();
+            c.audio->moveTo (*track);
+            t.changed ({ Kind::clip, c.number }, "track", before, Ref (*a.track).toString());
+        }
+
+        found = clipsFor (t, a.clips);          // the engine may have made new objects
+        if (! found) return found.error();
+    }
+
+    for (auto& c : *found)
+    {
+        clips::move (t.project, c, c.start + distance);
+        t.changed ({ Kind::clip, c.number }, "start", printAt (t.project, c.start), printAt (t.project, c.start + distance));
+    }
+
+    return Ok {};
+}
+
+Result<Ok> ClipTrim::run (Transaction& t, const Args& a)
+{
+    const auto clip = clips::find (t.project, a.clip.number);
+    if (clip.number == 0) return missing (a.clip);
+    if (! a.start && ! a.end) return Error { "needs start or end" };
+
+    const auto start = a.start ? t.project.toTicks (*a.start) : clip.start;
+    const auto end = a.end ? t.project.toTicks (*a.end) : clip.end();
+    if (end <= start) return Error { "the end must be after the start" };
+    trim (t, clip, start, end);
+    return Ok {};
+}
+
+Result<ClipRef> ClipSplit::run (Transaction& t, const Args& a)
+{
+    const auto clip = clips::find (t.project, a.clip.number);
+    if (clip.number == 0) return missing (a.clip);
+    const auto cut = t.project.toTicks (a.at);
+    if (cut <= clip.start || cut >= clip.end()) return Error { "the cut is outside " + Ref (a.clip).toString() };
+
+    const auto second = clips::copy (t.project, clip, clip.start);
+    if (! second) return Error { "the clip has no track to play on" };
+    clips::trim (t.project, clips::find (t.project, second->number), cut, clip.end());
+    trim (t, clip, clip.start, cut);
+
+    // Sound that goes on across the cut mustn't fade there.
+    if (clip.audio != nullptr)
+    {
+        clip.audio->setFadeOut ({});
+        clips::find (t.project, second->number).audio->setFadeIn ({});
+    }
+
+    t.added (*second);
+    return ClipRef { second->number };
+}
+
+Result<PatternRef> ClipUnique::run (Transaction& t, const Args& a)
+{
+    const auto found = clipsFor (t, a.clips);
+    if (! found) return found.error();
+
+    for (auto& c : *found)
+    {
+        if (c.audio != nullptr) return Error { Ref { Kind::clip, c.number }.toString() + " is an audio clip, which shares nothing with others" };
+        if (c.notes.pattern != found->front().notes.pattern) return Error { "the clips use different patterns; call this once for each pattern" };
+    }
+
+    auto copy = patterns::duplicate (t.project, found->front().notes.pattern);
+    const PatternRef ref { Project::numberOf (copy) };
+    t.added (ref);
+
+    for (auto& c : *found)
+    {
+        patterns::setPattern (t.project, c.notes, copy);
+        t.changed ({ Kind::clip, c.number }, "pattern", Ref { Kind::pattern, Project::numberOf (c.notes.pattern) }.toString(), Ref (ref).toString());
+    }
+
+    return ref;
+}
+
+Result<Ok> ClipDelete::run (Transaction& t, const Args& a)
+{
+    const auto found = clipsFor (t, a.clips);
+    if (! found) return found.error();
+
+    for (auto& c : *found)
+    {
+        t.removed ({ Kind::clip, c.number });
+        clips::remove (t.project, c);
+    }
+
+    return Ok {};
+}
+
+//==============================================================================
+void addClipCommands (Registry& r)
+{
+    r.add<ClipCopy>();
+    r.add<ClipMove>();
+    r.add<ClipTrim>();
+    r.add<ClipSplit>();
+    r.add<ClipUnique>();
+    r.add<ClipDelete>();
+
+    r.add (textProperty (Kind::clip, "start", "Position in the song, bar[.beat]",
+        [] (const Project& p, Ref ref) { return printAt (p, clips::find (p, ref.number).start); },
+        [] (Transaction& t, Ref ref, const std::string& text) -> Status
+        {
+            const auto position = notation::parsePosition (text);
+            if (! position) return position.error();
+            clips::move (t.project, clips::find (t.project, ref.number), t.project.toTicks (*position));
+            return Ok {};
+        }));
+
+    r.add (textProperty (Kind::clip, "len", "Length in beats. Notes loop when it is longer than their pattern, audio when loop is on",
+        [] (const Project& p, Ref ref) { return notation::printTicks (clips::find (p, ref.number).length); },
+        [] (Transaction& t, Ref ref, const std::string& text) -> Status
+        {
+            const auto length = ValueType<Beats>::read ({ script::Expression::Type::word, text, {} }, { t.project, {} }, Unit::beats);
+            if (! length) return length.error();
+            const auto clip = clips::find (t.project, ref.number);
+            clips::trim (t.project, clip, clip.start, clip.start + length->ticks);
+            if (clips::find (t.project, ref.number).length < length->ticks) t.notice (ref.toString() + " stops where its file does");
+            return Ok {};
+        }));
+
+    r.add (toggleProperty (Kind::clip, "mute", "Silence the clip",
+        [] (const Project& p, Ref ref) { return clips::find (p, ref.number).mute; },
+        [] (Transaction& t, Ref ref, bool mute) { clips::setMute (t.project, clips::find (t.project, ref.number), mute); }));
+}
+}

@@ -41,12 +41,16 @@ TEST_CASE_METHOD (Fixture, "one script builds a beat as one undo step", "[comman
 
 TEST_CASE_METHOD (Fixture, "every documented example works and undoes completely", "[commands]")
 {
+    const auto samples = juce::File::createTempFile ("samples");
+    REQUIRE (samples.createDirectory());
+    daw::test::writeConstant (samples.getChildFile ("break 120bpm.wav"), 0.5f, 88200);
+
     for (auto& command : Registry::get().commands())
     {
         INFO (command.id);
         Session fresh (newProject());
         const auto before = saved (fresh.project());
-        const auto outcome = fresh.run (command.example, {});
+        const auto outcome = fresh.run (juce::String (command.example).replace ("/samples", samples.getFullPathName()).toStdString(), {});
         if (! outcome) FAIL (outcome.error().message);
         CHECK (command.example.find (command.id + "(") != std::string::npos);
         CHECK (! outcome->changes.empty());
@@ -57,6 +61,8 @@ TEST_CASE_METHOD (Fixture, "every documented example works and undoes completely
         REQUIRE (fresh.redo());
         CHECK (firstDifference (saved (fresh.project()), after) == "");
     }
+
+    samples.deleteRecursively();
 }
 
 TEST_CASE_METHOD (Fixture, "every property takes its limits, reads back and undoes", "[commands]")

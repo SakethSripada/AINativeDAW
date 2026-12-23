@@ -1,6 +1,8 @@
 #include "Properties.h"
+#include "commands/AudioCommands.h"
 #include "commands/DeviceCommands.h"
 #include "commands/PluginCommands.h"
+#include "model/Clips.h"
 
 namespace daw::commands
 {
@@ -136,6 +138,9 @@ std::vector<PropertyInfo> propertiesOf (const Project& project, Ref ref)
         if (const auto* device = project.device (ref.number))
             for (auto& p : parameterProperties (*device)) result.push_back (std::move (p));
 
+    if (ref.kind == Kind::clip && clips::find (project, ref.number).audio != nullptr)
+        result.insert (result.end(), audioClipProperties().begin(), audioClipProperties().end());
+
     return result;
 }
 
@@ -154,6 +159,9 @@ Result<PropertyInfo> findProperty (const Project& project, Ref ref, std::string_
         if (p.name == name) return p;
         names.push_back (p.name);
     }
+
+    if (ref.kind == Kind::clip && std::any_of (audioClipProperties().begin(), audioClipProperties().end(), [&] (auto& p) { return p.name == name; }))
+        return Error { ref.toString() + " is a note clip; only audio clips have '" + std::string (name) + "'" };
 
     auto message = ref.toString() + " has no '" + std::string (name) + "'";
     const auto suggestion = suggest (name, names);

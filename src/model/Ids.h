@@ -24,6 +24,11 @@ inline const juce::Identifier deviceType  { "dawDeviceType" };   // which one it
 
 inline const juce::Identifier sample      { "dawSample" };       // on devices that play a file: its whole path
 
+// On audio clips, beside what the engine keeps itself.
+inline const juce::Identifier fileTempo   { "dawFileTempo" };    // beats per minute
+inline const juce::Identifier keepsPitch  { "dawKeepsPitch" };   // when the speed changes
+inline const juce::Identifier loops       { "dawLoops" };
+
 inline const juce::Identifier name        { "name" };
 inline const juce::Identifier owner       { "owner" };
 inline const juce::Identifier channel     { "channel" };

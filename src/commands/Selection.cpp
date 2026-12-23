@@ -1,6 +1,6 @@
 #include "Selection.h"
 #include "commands/Properties.h"
-#include "model/Patterns.h"
+#include "model/Clips.h"
 
 namespace daw::commands
 {
@@ -35,8 +35,8 @@ Result<bool> matches (const Project& project, Ref ref, const Condition& c)
 
     if (! property)
     {
-        // Each device has its own parameters, so not having one is just not a match.
-        if (ref.kind == Kind::device) return false;
+        // Devices and audio clips have properties of their own, so not having one is just not a match.
+        if (ref.kind == Kind::device || ref.kind == Kind::clip) return false;
         return property.error();
     }
 
@@ -77,7 +77,7 @@ Result<std::vector<Ref>> select (const Project& project, const std::string& kind
     else if (kind == "patterns")
         for (auto& p : patterns::all (project)) candidates.push_back ({ Kind::pattern, Project::numberOf (p) });
     else if (kind == "clips")
-        for (auto& c : patterns::placements (project)) candidates.push_back ({ Kind::clip, c.number });
+        for (auto& c : clips::all (project)) candidates.push_back ({ Kind::clip, c.number });
     else if (kind == "devices")
         for (auto* t : project.tracks())
             for (auto* d : project.devicesOn ({ Kind::track, Project::numberOf (t->state) }))
