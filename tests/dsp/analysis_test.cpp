@@ -4,7 +4,7 @@
 #include "dsp/analysis/PitchDetector.h"
 #include "dsp/devices/bass808/Bass808.h"
 #include <catch2/catch_test_macros.hpp>
-#include <chrono>
+#include <ctime>
 
 using namespace daw::dsp;
 using namespace daw::dsp::test;
@@ -19,9 +19,9 @@ TEST_CASE ("onsets are found and placed to the millisecond", "[analysis]")
     {
         const auto loop = DrumLoop::make (seed);
         const auto buffer = loop.buffer();
-        const auto start = std::chrono::steady_clock::now();
+        const auto start = std::clock();             // processor time, so a busy machine doesn't matter
         const auto rhythm = analyseRhythm (*buffer);
-        seconds += std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count();
+        seconds += (double) (std::clock() - start) / CLOCKS_PER_SEC;
         audioSeconds += (double) loop.audio.size() / loop.sampleRate;
 
         std::vector<bool> used (loop.hits.size());
