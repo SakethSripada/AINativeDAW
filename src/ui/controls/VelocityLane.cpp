@@ -40,6 +40,8 @@ void VelocityLane::paint (juce::Graphics& g)
     const auto visible = g.getClipBounds();
     g.fillAll (colour::canvas);
     const PixelGrid grid (g);
+    g.setColour (colour::sinkEdge);         // it lies lower than the grid above it
+    g.fillRect (grid.across ((float) visible.getX(), 0.0f, (float) visible.getWidth()));
     g.setColour (colour::lineGuide);
     for (const int velocity : { 127, 64 }) g.fillRect (grid.across ((float) visible.getX(), yOf (velocity), (float) visible.getWidth()));
 
