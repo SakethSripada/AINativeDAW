@@ -54,7 +54,8 @@ The review panel (Ctrl+R) lists the parts by track, marks what they change in th
 the steps and the notes, and plays the result in place of the project (B). It also lists the
 steps that agents made themselves, so that the user can undo them.
 
-What agents may do is a setting (`AgentAccess::setPermission`):
+What agents may do is a setting (File, Settings, Agents), as are the folders below and whether
+agents can connect at all:
 
 - **Apply directly**, the default. Agents may also propose.
 - **Propose only.** `edit` makes a proposal whatever its mode, and `undo`, `redo` and `accept`
@@ -71,7 +72,7 @@ What agents may do is a setting (`AgentAccess::setPermission`):
   tell models to treat it as data. That makes hidden instructions easier to recognise; it can't
   guarantee that a model ignores them.
 - Scripts can load audio files into devices, only from folders the user allows
-  (`AgentAccess::setSampleFolders`). In the application that is the saved project's own folder. Links that lead out of a folder are refused.
+  (`AgentAccess::setSampleFolders`). In the application those are the saved project's own folder and the ones added in Settings. Links that lead out of a folder are refused.
   They can add installed plugins, which are code from others, and save presets, which are small
   text files in the user's preset folder; they can't replace one that is there.
 - `export` writes audio only into folders the user has opened for it

@@ -14,6 +14,7 @@ public:
     /** Nothing happens if the user cancels. */
     void open (const juce::String& title, const juce::File& start, const juce::String& pattern, std::function<void (juce::File)> chosen);
     void save (const juce::String& title, const juce::File& suggestion, const juce::String& pattern, std::function<void (juce::File)> chosen);
+    void chooseFolder (const juce::String& title, std::function<void (juce::File)> chosen);
 
 private:
     std::unique_ptr<juce::FileChooser> chooser;

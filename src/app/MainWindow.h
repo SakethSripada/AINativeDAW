@@ -3,6 +3,7 @@
 #include "Autosave.h"
 #include "Document.h"
 #include "FileDialog.h"
+#include "SettingsStore.h"
 #include "ToolWindow.h"
 #include "engine/Exporter.h"
 #include "mcp/AgentAccess.h"
@@ -28,7 +29,8 @@ public:
 
 private:
     te::Engine& engine;
-    juce::PropertiesFile& settings;
+    juce::PropertiesFile& settingsFile;
+    ui::Settings settings;
     FileWorker files;
     Recovery recovery;
     std::unique_ptr<Document> document;
@@ -36,7 +38,8 @@ private:
     Exporter exporter;
     mcp::AgentAccess agents { exporter };               // after the document, which must outlive it
     bool isRecoveryPostponed = false;                   // until the next start
-    std::unique_ptr<ToolWindow> audioSettings, exportWindow;
+    std::optional<Error> connectionProblem;             // why agents can't connect
+    std::unique_ptr<ToolWindow> settingsWindow, exportWindow;
     ExportOptions exportOptions;                        // as last used
     FileDialog fileDialog;
     juce::ScopedMessageBox question;
@@ -49,7 +52,9 @@ private:
     int nextRevision() const                            { return document->session().revision() + 1; }
     void allowSampleFolders();
     void perform (ui::Action);
-    void showAudioSettings();
+    void showSettings();
+    void applySettings (const ui::Settings&);
+    void letAgentsConnect (bool);
     void showExport();
     void chooseFileToOpen();
     void save (bool shouldAskWhere, std::function<void()> afterwards = {});

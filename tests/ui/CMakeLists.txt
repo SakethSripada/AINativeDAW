@@ -7,10 +7,12 @@ add_executable(daw_ui_tests
     export_panel_test.cpp
     notes_test.cpp
     review_test.cpp
+    settings_test.cpp
     support_test.cpp
     starter_test.cpp
     transport_test.cpp
     ../../src/app/Document.cpp
+    ../../src/app/SettingsStore.cpp
     ../../src/app/Starter.cpp
     ../main.cpp)
 

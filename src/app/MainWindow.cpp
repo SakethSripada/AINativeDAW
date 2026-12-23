@@ -10,20 +10,21 @@ namespace
 {
 const juce::String filePattern = juce::String ("*") + projectfile::extension;
 constexpr const char* placeSetting = "windowPlace";
-constexpr const char* autosaveSetting = "autosaveSeconds";
 
 juce::File recoveryFolder (const juce::PropertiesFile& settings)     { return settings.getFile().getSiblingFile ("Recovery"); }
 }
 
 MainWindow::MainWindow (te::Engine& e, juce::PropertiesFile& s)
-    : DocumentWindow ("AINativeDAW", ui::colour::edge, DocumentWindow::allButtons), engine (e), settings (s), recovery (recoveryFolder (s), files)
+    : DocumentWindow ("AINativeDAW", ui::colour::edge, DocumentWindow::allButtons), engine (e), settingsFile (s), settings (loadSettings (s)), recovery (recoveryFolder (s), files)
 {
     setUsingNativeTitleBar (true);
     setResizable (true, false);
+    agents.setPermission (settings.agentsMayApply ? ai::Permission::applyDirectly : ai::Permission::proposeOnly);
+    agents.setExportFolders (settings.exportFolders);
     show (std::make_unique<Document> (engine));
 
     // A place from last time may be on a display that is gone; JUCE moves the window back then.
-    if (! restoreWindowStateFromString (settings.getValue (placeSetting)))
+    if (! restoreWindowStateFromString (settingsFile.getValue (placeSetting)))
     {
         const auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
         const auto screen = display != nullptr ? display->userBounds.getSmallestIntegerContainer() : juce::Rectangle<int> (1600, 1000);
@@ -33,13 +34,13 @@ MainWindow::MainWindow (te::Engine& e, juce::PropertiesFile& s)
     setResizeLimits (1100, 700, 16000, 16000);
     setVisible (true);
 
-    if (const auto status = agents.start(); ! status)
-        view()->say ("Agents can't connect: " + ui::toJuce (status.error().message), true);
+    letAgentsConnect (settings.agentsMayConnect);
+    if (connectionProblem) view()->say ("Agents can't connect: " + ui::toJuce (connectionProblem->message), true);
 }
 
 MainWindow::~MainWindow()
 {
-    settings.setValue (placeSetting, getWindowStateAsString());
+    settingsFile.setValue (placeSetting, getWindowStateAsString());
     if (document != nullptr) document->session().removeListener (this);
     clearContentComponent();
     agents.close();
@@ -57,7 +58,7 @@ void MainWindow::show (std::unique_ptr<Document> next, std::optional<Recovery::C
     autosave.reset();
     document = std::move (next);
     autosave = std::make_unique<Autosave> (*document, recovery, std::move (recoveredFrom));
-    autosave->setInterval (settings.getIntValue (autosaveSetting, Autosave::usualInterval));
+    autosave->setInterval (settings.autosaveSeconds);
     autosave->onProblem = [this] (const juce::String& text) { view()->say (text, true); };
     agents.open (document->session());
     allowSampleFolders();
@@ -80,10 +81,10 @@ void MainWindow::show (std::unique_ptr<Document> next, std::optional<Recovery::C
     offerRecovery();
 }
 
-/** Agents may use the samples that are kept with the project. */
+/** Agents may use the samples that are kept with the project, and those the user has chosen. */
 void MainWindow::allowSampleFolders()
 {
-    std::vector<juce::File> folders;
+    auto folders = settings.sampleFolders;
     if (document->file() != juce::File()) folders.push_back (document->file().getParentDirectory());
     agents.setSampleFolders (std::move (folders));
 }
@@ -105,16 +106,46 @@ void MainWindow::perform (ui::Action a)
         case ui::Action::quit:          return quit();
 
         case ui::Action::exportAudio:   return showExport();
-        case ui::Action::audioSettings: return showAudioSettings();
+        case ui::Action::settings:      return showSettings();
         default:                        return;
     }
 }
 
-void MainWindow::showAudioSettings()
+void MainWindow::showSettings()
 {
-    auto selector = std::make_unique<juce::AudioDeviceSelectorComponent> (engine.getDeviceManager().deviceManager, 0, 2, 2, 2, true, false, true, false);
-    selector->setSize (520, 420);
-    audioSettings = std::make_unique<ToolWindow> ("Audio settings", std::move (selector), this, [this] { audioSettings.reset(); });
+    if (settingsWindow != nullptr) return settingsWindow->toFront (true);
+
+    ui::SettingsPanel::Host host;
+    host.changed = [this] (const ui::Settings& s) { applySettings (s); };
+    host.chooseFolder = [this] (std::function<void (juce::File)> chosen) { fileDialog.chooseFolder ("Let agents use a folder", std::move (chosen)); };
+    host.agents = [this]() -> Result<std::vector<std::string>>
+    {
+        if (connectionProblem) return *connectionProblem;
+        return agents.connected();
+    };
+
+    auto devices = std::make_unique<juce::AudioDeviceSelectorComponent> (engine.getDeviceManager().deviceManager, 0, 2, 2, 2, true, false, true, false);
+    settingsWindow = std::make_unique<ToolWindow> ("Settings", std::make_unique<ui::SettingsPanel> (settings, std::move (host), std::move (devices)),
+                                                   this, [this] { settingsWindow.reset(); });
+}
+
+void MainWindow::applySettings (const ui::Settings& next)
+{
+    const auto before = std::exchange (settings, next);
+    saveSettings (settingsFile, settings);
+    if (settings.autosaveSeconds != before.autosaveSeconds) autosave->setInterval (settings.autosaveSeconds);
+    if (settings.agentsMayConnect != before.agentsMayConnect) letAgentsConnect (settings.agentsMayConnect);
+    agents.setPermission (settings.agentsMayApply ? ai::Permission::applyDirectly : ai::Permission::proposeOnly);
+    agents.setExportFolders (settings.exportFolders);
+    allowSampleFolders();
+}
+
+void MainWindow::letAgentsConnect (bool mayConnect)
+{
+    connectionProblem.reset();
+    agents.stop();
+    if (! mayConnect) return;
+    if (const auto status = agents.start(); ! status) connectionProblem = status.error();
 }
 
 void MainWindow::showExport()
