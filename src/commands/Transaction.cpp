@@ -54,7 +54,7 @@ std::string Change::toString() const
     return name + "." + property + " " + quoteUnlessWord (before) + " > " + quoteUnlessWord (after);
 }
 
-void Transaction::added (Ref ref)       { changeList.push_back ({ Change::Type::added, ref, {}, {}, project.nameOf (ref) }); }
+void Transaction::added (Ref ref)       { changeList.push_back ({ Change::Type::added, ref, {}, {}, project.nameOf (ref), part }); }
 
 void Transaction::removed (Ref ref)
 {
@@ -68,12 +68,12 @@ void Transaction::removed (Ref ref)
                 if (auto* owner = plugin->getOwnerTrack(); owner != nullptr && (owner == track || owner->isAChildOf (*track)))
                     plugin->flushPluginStateToValueTree();
 
-    changeList.push_back ({ Change::Type::removed, ref, {}, {}, project.nameOf (ref) });
+    changeList.push_back ({ Change::Type::removed, ref, {}, {}, project.nameOf (ref), part });
 }
 
 void Transaction::changed (Ref ref, std::string property, std::string before, std::string after)
 {
-    changeList.push_back ({ Change::Type::changed, ref, std::move (property), std::move (before), std::move (after) });
+    changeList.push_back ({ Change::Type::changed, ref, std::move (property), std::move (before), std::move (after), part });
 }
 
 void Transaction::notice (std::string text)     { noticeList.push_back (std::move (text)); }

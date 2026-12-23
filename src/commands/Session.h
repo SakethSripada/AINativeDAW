@@ -36,6 +36,9 @@ public:
     /** Fails if the project had no such revision, or it is too long ago to know what followed. */
     Status canCompareWith (int revision) const;
 
+    /** Fails if someone else has changed the same things since a revision. */
+    Status checkConflicts (const std::vector<Change>&, const Author&, int base) const;
+
     //==============================================================================
     enum class Mode { apply, check };
 
@@ -129,6 +132,9 @@ public:
     Status undo (const Author& author = "user");
     Status redo (const Author& author = "user");
 
+    /** What undo would take back, oldest first. */
+    const std::vector<Step>& undoableSteps() const      { return undoSteps; }
+
     /** Steps after a revision, oldest first. The history keeps the latest thousand. */
     std::vector<Step> stepsSince (int revision) const;
 
@@ -167,7 +173,6 @@ private:
     std::optional<Gesture> gesture;
 
     Result<Outcome> transact (const std::string& label, const Author&, std::optional<int> base, const std::function<Status (Transaction&)>&);
-    Status checkConflicts (const std::vector<Change>&, const Author&, int base) const;
     void addStep (const std::string& label, const Author&, const std::vector<Change>&);
     void addToHistory (Step);
     void forgetDroppedSteps();

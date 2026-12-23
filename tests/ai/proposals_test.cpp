@@ -153,3 +153,25 @@ TEST_CASE_METHOD (Fixture, "agents use audio files only in folders the user allo
     run ("d1.sample = '" + other.getChildFile ("secret.wav").getFullPathName().toStdString() + "'");
     base.deleteRecursively();
 }
+
+TEST_CASE_METHOD (Fixture, "changes know their part, and conflicts are told by part until the proposal is renewed", "[proposals]")
+{
+    run ("k = track.add('Kick'); b = track.add('Bass')");
+    const int number = propose ("## Quieter kick\nt1.vol = -3dB\n## Quieter bass\nt2.vol = -6dB");
+    const auto& p = *proposals.find (number);
+    REQUIRE (p.changes.size() == 2);
+    CHECK (p.changes[0].part == "Quieter kick");
+    CHECK (p.changes[1].part == "Quieter bass");
+    CHECK_FALSE (proposals.conflictIn (p));
+
+    run ("t1.vol = 2dB");
+    CHECK (proposals.conflictIn (p, "Quieter kick"));
+    CHECK_FALSE (proposals.conflictIn (p, "Quieter bass"));
+    CHECK_FALSE (proposals.accept (number));
+
+    REQUIRE (proposals.renew (number));
+    CHECK_FALSE (proposals.conflictIn (p));
+    CHECK (p.changes[0].before == "2dB");
+    REQUIRE (proposals.accept (number));
+    CHECK (session.undoableSteps().back().author == "agent");
+}

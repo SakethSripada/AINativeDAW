@@ -87,6 +87,31 @@ Status Proposals::reject (int number)
     return Ok {};
 }
 
+Status Proposals::renew (int number)
+{
+    const auto found = findOpen (number);
+    if (! found) return found.error();
+
+    auto options = optionsFor ((*found)->label, (*found)->author);
+    options.mode = Session::Mode::check;
+    const auto outcome = session.run ((*found)->script, options);
+    if (! outcome) return outcome.error();
+
+    (*found)->base = session.revision();
+    (*found)->changes = outcome->changes;
+    (*found)->notices = outcome->notices;
+    changed();
+    return Ok {};
+}
+
+std::optional<std::string> Proposals::conflictIn (const Proposal& p, const std::optional<std::string>& part) const
+{
+    auto changes = p.changes;
+    if (part) std::erase_if (changes, [&] (auto& c) { return c.part != *part; });
+    if (const auto status = session.checkConflicts (changes, p.author, p.base); ! status) return status.error().message;
+    return {};
+}
+
 Session::ScriptOptions Proposals::optionsFor (const std::string& label, const commands::Author& author) const
 {
     Session::ScriptOptions options { label, author };

@@ -130,6 +130,7 @@ Status runScript (Transaction& t, const std::vector<script::Statement>& statemen
     for (auto& s : statements)
     {
         if (hasPassed (deadline)) return tooLong (s);
+        t.part = s.group;
 
         if (s.type == script::Statement::Type::assignment)
         {
