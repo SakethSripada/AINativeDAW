@@ -11,6 +11,9 @@ const juce::Font& fontFor (TextStyle);
 
 float textWidth (const juce::String&, TextStyle);
 
+/** True if drawText shows the whole text in this width, condensed if need be. */
+bool textFits (const juce::String&, TextStyle, int width);
+
 /** Draws one line in the current colour. Text that is too wide is condensed, then cut with
     an ellipsis, then left out. Laid out text is kept, so repainting costs no shaping. */
 void drawText (juce::Graphics&, const juce::String&, TextStyle, juce::Rectangle<int> area,

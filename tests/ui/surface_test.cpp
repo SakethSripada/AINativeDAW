@@ -152,6 +152,15 @@ TEST_CASE ("only the wanted corners are round and shapes stay in their area", "[
     }
 }
 
+TEST_CASE ("a see-through well has one tone", "[ui][surface]")
+{
+    Canvas canvas (2.0f);
+    canvas.g.fillAll (colour::panel);
+    drawSunk (canvas.g, { 0.0f, 0.0f, 60.0f, 17.0f }, size::radiusItem, colour::ground.withAlpha (0.55f));
+    for (int y = 4; y < 31; ++y) CHECK (canvas.at (60, y) == canvas.at (60, 10));
+    CHECK (canvas.at (60, 33).getBrightness() > colour::panel.getBrightness());        // the light line below it
+}
+
 TEST_CASE ("large and small shapes look the same", "[ui][surface]")
 {
     // The large one is drawn directly, the small one copied from the cache.
