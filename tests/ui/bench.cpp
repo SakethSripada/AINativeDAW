@@ -10,6 +10,9 @@
 
     Everything is drawn by JUCE's software renderer into an image, as on Linux. Times on a
     screen also have the copying of that image, which isn't measured here. */
+// JUCE runs a message loop once or not at all, but slices and samples arrive as messages.
+namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoPendingMessages); }
+
 namespace daw::test
 {
 namespace
@@ -168,11 +171,39 @@ int runBenchmark()
 
 //==============================================================================
 /** Something to see: what a user might have set. */
+/** Two beats of decaying hits, made here so that the pictures need no files. */
+juce::File drumLoop()
+{
+    const auto file = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("daw-bench-loop.wav");
+    juce::AudioBuffer<float> audio (2, 96000);
+    juce::Random random (5);
+
+    for (int i = 0; i < audio.getNumSamples(); ++i)
+    {
+        const int since = i % 12000, hit = i / 12000;
+        const float level = (hit % 2 == 0 ? 0.9f : 0.4f) * std::exp (-(float) since / (hit % 2 == 0 ? 3000.0f : 900.0f));
+        const float sound = hit % 4 == 0 ? std::sin (0.0065f * (float) since) : random.nextFloat() * 2.0f - 1.0f;
+        for (int channel : { 0, 1 }) audio.setSample (channel, i, level * sound);
+    }
+
+    file.deleteFile();
+    juce::WavAudioFormat format;
+    if (std::unique_ptr<juce::OutputStream> stream = file.createOutputStream())
+        if (const auto writer = format.createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (48000).withNumChannels (2).withBitsPerSample (16)))
+            writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples());
+    return file;
+}
+
 std::string settingsFor (const std::string& device)
 {
     if (device == "eq") return "d.b1.on = on\nd.b1.type = 'Low cut'\nd.b1.freq = 60\nd.b2.on = on\nd.b2.freq = 240\nd.b2.gain = -4\nd.b3.on = on\nd.b3.freq = 1100\nd.b3.gain = 1.5\nd.b4.on = on\n"
                                "d.b4.freq = 3400\nd.b4.gain = -4.8\nd.b4.q = 3.2\nd.b5.on = on\nd.b5.type = 'High shelf'\nd.b5.freq = 9500\nd.b5.gain = 3\n";
     if (device == "compressor") return "d.threshold = -24\nd.ratio = 4\n";
+    if (device == "wavetable") return "d.osc1.position = 60\nd.osc1.unison = 5\nd.filter1.on = on\nd.filter1.cutoff = 1200\nd.filter1.resonance = 45\nd.env2.sustain = -18\n"
+                                      "d.mod1.source = 'Envelope 2'\nd.mod1.target = 'Filter 1 cutoff'\nd.mod1.amount = 40\n";
+    if (device == "sampler" || device == "slicer") return "d.sample = '" + drumLoop().getFullPathName().toStdString() + "'\n";
+    if (device == "timegate") return "d.pattern = 24\n";
+    if (device == "saturator") return "d.drive = 14\nd.curve = 'Tube'\n";
     return {};
 }
 
@@ -203,7 +234,15 @@ int saveDeviceShots (UiFixture& ui, const juce::File& folder)
         w.selectTrack (track);
         w.selection.setDevice (made->bindings.at ("d").number);
         devices::waitForSamples (ui.session.project().edit());
-        for (int i = 0; i < 3; ++i) view.frameClock().tick (10.0 + i);
+
+        // Views that aren't on a screen are never told to refresh.
+        auto* panel = dynamic_cast<ui::DevicesView&> (*view.editors().currentPane()).panel (made->bindings.at ("d").number);
+        for (int i = 0; i < 40; ++i)
+        {
+            panel->refresh();
+            juce::Thread::sleep (5);
+            while (juce::detail::dispatchNextMessageOnSystemQueue (true)) {}
+        }
         save (view.editors(), folder.getChildFile ("device-" + id + ".png"));
     }
 

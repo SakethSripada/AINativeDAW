@@ -1,0 +1,156 @@
+#include "UiFixture.h"
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+using namespace daw;
+using namespace daw::ui;
+using daw::test::UiFixture;
+using Catch::Approx;
+
+namespace
+{
+struct Mix : UiFixture
+{
+    Mix() : UiFixture (R"(a = track.add('Drums')
+b = track.add('Bass')
+c = track.add('Room')
+g = track.group('Beat', [a, b])
+device.add(a, 'eq')
+device.add(a, 'compressor')
+device.add(b, 'saturator')
+b.vol = -6)")
+    {
+        REQUIRE (problem.empty());
+        view->setSize (1600, 1000);
+        view->editors().show (Editor::mixer);
+    }
+
+    MixerView& mixer()                      { return dynamic_cast<MixerView&> (*view->editors().currentPane()); }
+    MixerStrip& strip (int channel)         { return *mixer().strip (channel); }
+    Scene& scene()                          { return view->state().scene; }
+    double level (int track)                { return scene().track (track)->volume; }
+
+    std::vector<int> chain (int track)
+    {
+        std::vector<int> numbers;
+        for (auto& d : scene().devicesOn (track)) numbers.push_back (d.number);
+        return numbers;
+    }
+
+    juce::Point<int> slot (int channel, int row)    { return strip (channel).layout().slot (row).getCentre(); }
+    juce::Point<int> send (int channel, int row)    { return strip (channel).layout().send (row).getCentre(); }
+
+    juce::Point<int> mute (int channel)
+    {
+        const auto area = strip (channel).layout().toggles;
+        return { area.getX() + area.getWidth() / 4, area.getCentreY() };
+    }
+
+    static constexpr int left = juce::ModifierKeys::leftButtonModifier;
+};
+}
+
+TEST_CASE_METHOD (Mix, "a fader moves its track as one undo step", "[ui][mixer]")
+{
+    auto& fader = *find<Fader> (strip (1));
+    const auto from = juce::Point<int> (fader.getWidth() / 2, fader.getHeight() / 2);
+    const auto revision = session.revision();
+
+    drag (fader, from, from.translated (0, 40));
+    CHECK (level (1) < -3.0);
+    CHECK (level (2) == Approx (-6.0));
+    CHECK (session.revision() == revision + 1);
+
+    REQUIRE (session.undo());
+    CHECK (level (1) == Approx (0.0));
+}
+
+TEST_CASE_METHOD (Mix, "selected faders move by the same amount", "[ui][mixer]")
+{
+    view->state().selection.setTracks ({ 1, 2 }, 1);
+    auto& fader = *find<Fader> (strip (1));
+    drag (fader, { 10, 60 }, { 10, 100 });
+    CHECK (level (1) < -1.0);
+    CHECK (level (2) == Approx (level (1) - 6.0).margin (0.06));
+    REQUIRE (session.undo());
+    CHECK (level (2) == Approx (-6.0));
+}
+
+TEST_CASE_METHOD (Mix, "an abandoned fader drag changes nothing", "[ui][mixer][gesture]")
+{
+    const auto revision = session.revision();
+    drag (*find<Fader> (strip (1)), { 10, 60 }, { 10, 100 }, left, false);
+    CHECK (level (1) < -1.0);
+    CHECK (view->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)));
+    CHECK (level (1) == Approx (0.0));
+    CHECK (session.revision() == revision);
+}
+
+TEST_CASE_METHOD (Mix, "mute on a strip mutes the track, and clicking a strip selects it everywhere", "[ui][mixer]")
+{
+    click (strip (2), mute (2));
+    CHECK (scene().track (2)->mute);
+    click (strip (2), mute (2));
+    CHECK_FALSE (scene().track (2)->mute);
+
+    click (strip (3), strip (3).layout().name.getCentre());
+    CHECK (view->state().selection.track() == 3);
+}
+
+TEST_CASE_METHOD (Mix, "slots are reordered, copied and moved between strips by dragging", "[ui][mixer]")
+{
+    const auto before = chain (1);
+    REQUIRE (before.size() == 2);
+    drag (strip (1), slot (1, 0), slot (1, 1).translated (0, 8));
+    CHECK (chain (1) == std::vector<int> { before[1], before[0] });
+
+    drag (strip (1), slot (1, 0), strip (1).getLocalPoint (&strip (3), slot (3, 0)));
+    CHECK (chain (1) == std::vector<int> { before[0] });
+    CHECK (chain (3) == std::vector<int> { before[1] });
+
+    drag (strip (3), slot (3, 0), strip (3).getLocalPoint (&strip (2), slot (2, 0)), left | juce::ModifierKeys::altModifier);
+    CHECK (chain (3).size() == 1);
+    CHECK (chain (2).size() == 2);
+}
+
+TEST_CASE_METHOD (Mix, "dragging in a send row makes the send and sets its level", "[ui][mixer][sends]")
+{
+    view->editors().setMaximised (true);        // a low dock leaves the sends out
+    REQUIRE (session.run ("send.add(t1, to=t3, level=-12)", {}));
+    REQUIRE (scene().track (1)->sends.size() == 1);
+    const auto revision = session.revision();
+
+    // The other strips show a row for the track that now receives.
+    drag (strip (2), send (2, 0), send (2, 0).translated (20, 0));
+    REQUIRE (scene().track (2)->sends.size() == 1);
+    CHECK (scene().track (2)->sends[0].to == 3);
+    CHECK (session.revision() == revision + 1);
+
+    const double before = scene().track (1)->sends[0].level;
+    drag (strip (1), send (1, 0), send (1, 0).translated (-20, 0));
+    CHECK (scene().track (1)->sends[0].level < before);
+
+    REQUIRE (session.undo());
+    REQUIRE (session.undo());
+    CHECK (scene().track (2)->sends.empty());
+}
+
+TEST_CASE ("the mixer copes with no tracks and with very little room", "[ui][mixer]")
+{
+    UiFixture empty;
+    empty.view->setSize (1100, 700);
+    empty.view->editors().show (Editor::mixer);
+    auto& mixer = dynamic_cast<MixerView&> (*empty.view->editors().currentPane());
+    CHECK (mixer.strip (masterChannel) != nullptr);
+    CHECK (mixer.strip (1) == nullptr);
+
+    for (int height : { 40, 120, 200, 300, 600 })
+        for (auto width : { StripWidth::narrow, StripWidth::normal, StripWidth::wide })
+        {
+            INFO (height);
+            const StripLayout layout ({ 0, 0, (int) width, height }, width);
+            CHECK (layout.fader.getHeight() > 0);
+            CHECK (layout.slots.getHeight() >= layout.visibleSlots * StripLayout::slotStep);
+            if (height >= 200) CHECK (layout.output.getBottom() <= height);
+        }
+}
