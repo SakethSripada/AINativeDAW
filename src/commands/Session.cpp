@@ -4,6 +4,11 @@
 
 namespace daw::commands
 {
+namespace
+{
+Error gestureInProgress (const Author& author)      { return { author + " is in the middle of a change; try again when it is finished" }; }
+}
+
 Session::Session (std::unique_ptr<Project> p) : content (std::move (p)) {}
 
 std::string Session::Outcome::toString() const
@@ -65,6 +70,7 @@ Result<Session::Outcome> Session::transact (const std::string& label, const Auth
                                             const std::function<Status (Transaction&)>& body)
 {
     JUCE_ASSERT_MESSAGE_THREAD
+    if (gesture) return gestureInProgress (gesture->author);
     const te::TransportControl::ReallocationInhibitor rebuildOnce (content->edit().getTransport());
     auto& manager = content->undo();
     manager.beginNewTransaction (juce::String (juce::CharPointer_UTF8 (label.c_str())));
@@ -87,19 +93,104 @@ Result<Session::Outcome> Session::transact (const std::string& label, const Auth
         return Error { status.error().message };
     }
 
-    if (didSomething)
-    {
-        Step step { currentRevision + 1, author, label, t.changes() };
-        redoSteps.clear();
-        undoSteps.push_back (step);
-        addToHistory (std::move (step));
+    if (didSomething) addStep (label, author, t.changes());
+    return Outcome { currentRevision, t.changes(), t.notices(), {} };
+}
 
-        // The undo manager drops its oldest steps when it is full.
-        const auto stored = (std::size_t) manager.getUndoDescriptions().size();
-        if (undoSteps.size() > stored) undoSteps.erase (undoSteps.begin(), undoSteps.end() - (std::ptrdiff_t) stored);
+void Session::addStep (const std::string& label, const Author& author, const std::vector<Change>& changes)
+{
+    Step step { currentRevision + 1, author, label, changes };
+    redoSteps.clear();
+    undoSteps.push_back (step);
+
+    // The undo manager drops its oldest steps when it is full.
+    const auto stored = (std::size_t) content->undo().getUndoDescriptions().size();
+    if (undoSteps.size() > stored) undoSteps.erase (undoSteps.begin(), undoSteps.end() - (std::ptrdiff_t) stored);
+
+    addToHistory (std::move (step));
+}
+
+//==============================================================================
+Status Session::beginGesture (const std::string& label, const Author& author)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    if (gesture) return gestureInProgress (gesture->author);
+    gesture.emplace (label, author, *content);
+    content->undo().beginNewTransaction();
+    return Ok {};
+}
+
+Status Session::updateGesture (const std::vector<PropertyValue>& values)
+{
+    return previewGesture ([&] (Transaction& t) -> Status
+    {
+        for (auto& [ref, name, value] : values)
+        {
+            const auto* property = Registry::get().findProperty (ref.kind, name);
+            if (property == nullptr) return Error { "a " + std::string (kindName (ref.kind)) + " has no '" + name + "'" };
+            if (! content->exists (ref)) return Error { "there is no " + ref.toString() };
+            if (auto status = commands::setProperty (t, ref, *property, value); ! status) return status;
+        }
+
+        return Ok {};
+    });
+}
+
+Status Session::previewGesture (const std::function<Status (Transaction&)>& body)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    if (! gesture) return Error { "no gesture has begun" };
+
+    auto changes = revertGesture();
+    Transaction t (*content);
+    auto status = body (t);
+
+    if (status)
+    {
+        gesture->changes = t.changes();
+        changes.insert (changes.end(), t.changes().begin(), t.changes().end());
+    }
+    else
+    {
+        revertGesture();
     }
 
-    return Outcome { currentRevision, t.changes(), t.notices(), {} };
+    listeners.call ([&] (Listener& l) { l.projectPreviewed (changes); });
+    return status;
+}
+
+/** Puts the project back as it was at begin, ready for the next update. */
+std::vector<Change> Session::revertGesture()
+{
+    auto& manager = content->undo();
+    if (manager.getNumActionsInCurrentTransaction() > 0) manager.undoCurrentTransactionOnly();
+    manager.beginNewTransaction (juce::String (juce::CharPointer_UTF8 (gesture->label.c_str())));
+    content->setRefCounters (gesture->refCounters);
+
+    std::vector<Change> reversed;
+    for (auto change = gesture->changes.rbegin(); change != gesture->changes.rend(); ++change) reversed.push_back (change->reversed());
+    gesture->changes.clear();
+    return reversed;
+}
+
+void Session::commitGesture()
+{
+    if (! gesture) return;
+    const auto label = gesture->label;
+    const auto author = gesture->author;
+    const auto changes = std::move (gesture->changes);
+    gesture.reset();
+
+    // A drag that ends where it began leaves nothing to undo.
+    if (content->undo().getNumActionsInCurrentTransaction() > 0) addStep (label, author, changes);
+}
+
+void Session::cancelGesture()
+{
+    if (! gesture) return;
+    const auto changes = revertGesture();
+    gesture.reset();
+    if (! changes.empty()) listeners.call ([&] (Listener& l) { l.projectPreviewed (changes); });
 }
 
 Status Session::checkConflicts (const std::vector<Change>& changes, const Author& author, int base) const
@@ -129,6 +220,7 @@ void Session::addToHistory (Step step)
 
 Status Session::undo (const Author& author)
 {
+    if (gesture) return gestureInProgress (gesture->author);
     if (undoSteps.empty()) return Error { "there is nothing to undo" };
     const auto step = undoSteps.back();
     if (author != "user" && step.author != author) return Error { "the last change, '" + step.label + "', was made by " + step.author };
@@ -145,6 +237,7 @@ Status Session::undo (const Author& author)
 
 Status Session::redo (const Author& author)
 {
+    if (gesture) return gestureInProgress (gesture->author);
     if (redoSteps.empty()) return Error { "there is nothing to redo" };
     const auto step = redoSteps.back();
     if (author != "user" && step.author != author) return Error { "the change to redo, '" + step.label + "', was made by " + step.author };

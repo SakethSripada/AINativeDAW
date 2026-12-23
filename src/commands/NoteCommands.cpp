@@ -82,7 +82,7 @@ Result<Ok> NotesSet::run (Transaction& t, const Args& a)
 {
     const auto pattern = editablePattern (t, a.pattern);
     if (! pattern) return pattern.error();
-    const auto notes = readNotes (t.project, *pattern, a.notes.text);
+    const auto notes = readNotes (t.project, *pattern, a.notes);
     if (! notes) return notes.error();
     writeNotes (t, *pattern, patterns::notesIn (t.project, *pattern), *notes);
     return Ok {};
@@ -92,7 +92,7 @@ Result<Ok> NotesPut::run (Transaction& t, const Args& a)
 {
     const auto pattern = editablePattern (t, a.pattern);
     if (! pattern) return pattern.error();
-    const auto notes = readNotes (t.project, *pattern, a.notes.text);
+    const auto notes = readNotes (t.project, *pattern, a.notes);
     if (! notes) return notes.error();
 
     const auto bar = t.project.ticksPerBar();
@@ -122,7 +122,7 @@ Result<Ok> NotesAdd::run (Transaction& t, const Args& a)
 {
     const auto pattern = editablePattern (t, a.pattern);
     if (! pattern) return pattern.error();
-    const auto notes = readNotes (t.project, *pattern, a.notes.text);
+    const auto notes = readNotes (t.project, *pattern, a.notes);
     if (! notes) return notes.error();
     const auto before = patterns::notesIn (t.project, *pattern);
     auto after = before;

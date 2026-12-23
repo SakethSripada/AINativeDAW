@@ -75,6 +75,40 @@ public:
     Status setProperty (Ref, std::string_view property, const std::string& value, const Author& author = "user");
 
     //==============================================================================
+    /** A gesture is one change made in many small steps, such as a drag. Each update replaces
+        the one before it and starts from how the project was at begin, so commands are given
+        totals rather than increments. Listeners hear projectPreviewed for each update.
+
+        Committing makes one undo step and one revision. Cancelling leaves no trace. Until then
+        every other change is refused, whoever makes it. Playback is rebuilt at the end; fader
+        moves are heard at once. */
+    Status beginGesture (const std::string& label, const Author& author = "user");
+
+    /** If the command fails, the project is as it was at begin and the gesture stays open. */
+    template <class Command>
+    Result<typename Command::Out> updateGesture (const typename Command::Args& args)
+    {
+        std::optional<Result<typename Command::Out>> result;
+
+        const auto status = previewGesture ([&] (Transaction& t) -> Status
+        {
+            result = Command::run (t, args);
+            if (! *result) return result->error();
+            return Ok {};
+        });
+
+        if (! status) return status.error();
+        return *result;
+    }
+
+    struct PropertyValue { Ref object; std::string property, value; };
+    Status updateGesture (const std::vector<PropertyValue>&);
+
+    void commitGesture();
+    void cancelGesture();
+    bool isInGesture() const                { return gesture.has_value(); }
+
+    //==============================================================================
     bool canUndo() const                    { return ! undoSteps.empty(); }
     bool canRedo() const                    { return ! redoSteps.empty(); }
 
@@ -89,6 +123,9 @@ public:
     {
         virtual ~Listener() = default;
         virtual void projectChanged (const Step&) = 0;
+
+        /** A gesture moved on. The changes include taking back its previous update. */
+        virtual void projectPreviewed (const std::vector<Change>&) {}
     };
 
     void addListener (Listener* l)          { listeners.add (l); }
@@ -101,8 +138,25 @@ private:
     std::deque<Step> history;
     juce::ListenerList<Listener> listeners;
 
+    struct Gesture
+    {
+        Gesture (std::string l, Author a, const Project& p)
+            : label (std::move (l)), author (std::move (a)), refCounters (p.refCounters()), rebuildAtEnd (p.edit().getTransport()) {}
+
+        std::string label;
+        Author author;
+        std::vector<Change> changes;                // made by the latest update
+        juce::NamedValueSet refCounters;            // so that updates don't use up a ref each
+        te::TransportControl::ReallocationInhibitor rebuildAtEnd;
+    };
+
+    std::optional<Gesture> gesture;
+
     Result<Outcome> transact (const std::string& label, const Author&, std::optional<int> base, const std::function<Status (Transaction&)>&);
     Status checkConflicts (const std::vector<Change>&, const Author&, int base) const;
+    void addStep (const std::string& label, const Author&, const std::vector<Change>&);
     void addToHistory (Step);
+    Status previewGesture (const std::function<Status (Transaction&)>&);
+    std::vector<Change> revertGesture();
 };
 }

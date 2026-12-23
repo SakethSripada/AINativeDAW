@@ -128,6 +128,24 @@ struct ClipMove
     static Result<Out> run (Transaction&, const Args&);
 };
 
+struct ClipTrim
+{
+    static constexpr std::string_view id = "clip.trim";
+    static constexpr std::string_view doc = "Move the start or end of a clip. Its notes stay where they are in the song.";
+    static constexpr std::string_view example = "k = track.add('Kick'); c = clip.add(k, at=1, len=4bar, notes='1 3'); clip.trim(c, start=2, end=4)";
+
+    struct Args { ClipRef clip; std::optional<notation::Position> start, end; };
+    using Out = Ok;
+
+    static constexpr auto args = std::tuple {
+        arg ("clip",  &Args::clip,  "Clip to trim"),
+        arg ("start", &Args::start, "New start, bar[.beat]"),
+        arg ("end",   &Args::end,   "New end, bar[.beat]")
+    };
+
+    static Result<Out> run (Transaction&, const Args&);
+};
+
 struct ClipSplit
 {
     static constexpr std::string_view id = "clip.split";
@@ -176,8 +194,9 @@ struct ClipDelete
 /** What the notation of this pattern's notes needs to know. */
 notation::NotesContext notesContext (const Project&, const juce::ValueTree& pattern, const std::vector<notation::Lane>& lanes);
 
-/** Reads notes written for a pattern, naming the lanes it has if one is wrong. */
-Result<notation::ChannelNotes> readNotes (const Project&, const juce::ValueTree& pattern, const std::string&);
+/** The notes meant for a pattern. If they are written as text and a lane is wrong, the error
+    names the lanes it has. */
+Result<notation::ChannelNotes> readNotes (const Project&, const juce::ValueTree& pattern, const Notes&);
 
 void addPatternCommands (Registry&);
 }

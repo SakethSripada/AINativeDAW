@@ -12,6 +12,7 @@ add_executable(daw_tests
     EngineFixture.h
     engine_smoke_test.cpp
     patterns_test.cpp
+    commands/gesture_test.cpp
     commands/script_test.cpp
     commands/session_test.cpp)
 

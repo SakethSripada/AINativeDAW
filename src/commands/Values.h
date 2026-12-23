@@ -2,6 +2,7 @@
 
 #include "commands/Script.h"
 #include "model/Project.h"
+#include "notation/Notes.h"
 #include <map>
 
 /** Turning the text in a script into typed values, with errors that name the fix. */
@@ -28,7 +29,14 @@ struct Scope
 };
 
 struct Beats { notation::Ticks ticks = 0; };            // "4", "2.5", "4bar"
-struct Notes { std::string text; };                     // read once the lanes are known
+
+/** Notation, read once the lanes are known. Callers in C++ can give the notes themselves. */
+struct Notes
+{
+    std::string text;
+    std::optional<notation::ChannelNotes> values {};
+};
+
 
 struct BarRange { int first = 1, end = 2; };            // "3..5" is bars 3 and 4
 
