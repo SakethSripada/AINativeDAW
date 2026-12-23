@@ -117,6 +117,25 @@ void checkParameterTable (const Processor& device)
             CHECK (p.max == (float) (p.choices.size() - 1));
         }
     }
+
+    for (std::size_t i = 0; i < device.data().size(); ++i)
+    {
+        const auto& d = device.data()[i];
+        INFO ("text " << d.id);
+        CHECK (! d.name.empty());
+        CHECK (! d.description.empty());
+        CHECK (ids.insert (d.id).second);
+        CHECK (device.prepareData (i, {}).data != nullptr);
+
+        if (d.kind != DataInfo::Kind::file)
+        {
+            CHECK (! d.example.empty());
+            CHECK (device.prepareData (i, d.example).data != nullptr);
+        }
+    }
+
+    if (device.changesNotes())
+        CHECK (ids.contains ("bypass"));
 }
 
 void checkBlockSizes (const Factory& create)
@@ -152,23 +171,21 @@ void checkRealtimeSafety (const Factory& create)
     Block block { input.audio.left.data(), input.audio.right.data(), 512 };
     block.events = std::span (events).first (events.empty() ? 0 : 1);
 
-    allocationCount = 0;
-    countAllocations = true;
-
-    for (std::size_t i = 0; i < device->parameters().size(); ++i)
-        if (device->parameters()[i].automatable)
-            device->setParameter (i, device->parameters()[i].max);
-
-    for (int i = 0; i < 20; ++i)
+    CHECK (allocationsDuring ([&]
     {
-        block.left = input.audio.left.data() + i * 512;
-        block.right = input.audio.right.data() + i * 512;
-        device->process (block);
-    }
+        for (std::size_t i = 0; i < device->parameters().size(); ++i)
+            if (device->parameters()[i].automatable)
+                device->setParameter (i, device->parameters()[i].max);
 
-    device->reset();
-    countAllocations = false;
-    CHECK (allocationCount == 0);
+        for (int i = 0; i < 20; ++i)
+        {
+            block.left = input.audio.left.data() + i * 512;
+            block.right = input.audio.right.data() + i * 512;
+            device->process (block);
+        }
+
+        device->reset();
+    }) == 0);
 }
 
 void checkBadInput (const Factory& create)
@@ -250,6 +267,15 @@ void checkSampleRates (const Factory& create)
 }
 }
 
+int allocationsDuring (const std::function<void()>& calls)
+{
+    allocationCount = 0;
+    countAllocations = true;
+    calls();
+    countAllocations = false;
+    return allocationCount;
+}
+
 std::size_t indexOf (const Processor& device, std::string_view id)
 {
     const auto table = device.parameters();
@@ -273,6 +299,9 @@ std::unique_ptr<Processor> prepared (const Factory& create, Setup setup)
 
     for (std::size_t i = 0; i < device->parameters().size(); ++i)
         device->setParameter (i, device->parameters()[i].defaultValue);
+
+    for (std::size_t i = 0; i < device->data().size(); ++i)
+        device->setData (i, device->prepareData (i, {}).data);
 
     device->prepare (setup);
     device->reset();
