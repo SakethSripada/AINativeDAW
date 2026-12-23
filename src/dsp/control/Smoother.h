@@ -35,6 +35,17 @@ public:
         return current;
     }
 
+    /** Writes the next numSamples values. */
+    void fill (float* output, int numSamples)
+    {
+        int n = 0;
+
+        for (; n < numSamples && remaining > 0; ++n)
+            output[n] = next();
+
+        std::fill (output + n, output + numSamples, target);
+    }
+
     bool isMoving() const       { return remaining > 0; }
     float targetValue() const   { return target; }
 
@@ -54,8 +65,8 @@ public:
         current = target;
     }
 
-    void snap (float hz)        { current = target = std::log2 (hz); }
-    void setTarget (float hz)   { target = std::log2 (hz); }
+    void snap (float hz)        { setTarget (hz); current = target; }
+    void setTarget (float hz)   { targetHz = hz; target = std::log2 (hz); }
 
     float next()
     {
@@ -64,12 +75,13 @@ public:
         if (std::abs (target - current) < 1.0e-5f)
             current = target;
 
-        return std::exp2 (current);
+        return current == target ? targetHz : std::exp2 (current);
     }
 
     bool isMoving() const       { return current != target; }
+    float targetValue() const   { return targetHz; }
 
 private:
-    float current = 10, target = 10, coefficient = 1;
+    float current = 10, target = 10, targetHz = 1024, coefficient = 1;
 };
 }
