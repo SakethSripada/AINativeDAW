@@ -55,6 +55,7 @@ public:
     }
 
     void snap (float hz)        { current = target = std::log2 (hz); }
+    void snapToTarget()         { current = target; }
     void setTarget (float hz)   { target = std::log2 (hz); }
 
     float next()
