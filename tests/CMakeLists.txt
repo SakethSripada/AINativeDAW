@@ -30,11 +30,12 @@ add_executable(daw_tests
     mcp/protocol_test.cpp
     mcp/tools_test.cpp
 
-    plugins/plugin_test.cpp)
+    plugins/plugin_test.cpp
+    recording/recorder_test.cpp)
 
 target_include_directories(daw_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
-target_link_libraries(daw_tests PRIVATE daw_ai daw_commands daw_devices daw_mcp daw_engine Catch2::Catch2)
+target_link_libraries(daw_tests PRIVATE daw_ai daw_commands daw_devices daw_mcp daw_engine daw_recording Catch2::Catch2)
 
 add_dependencies(daw_tests daw_test_plugin_VST3)
 target_compile_definitions(daw_tests PRIVATE

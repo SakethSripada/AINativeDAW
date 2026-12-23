@@ -10,6 +10,10 @@ namespace daw
     the same engine. */
 std::unique_ptr<te::Engine> createEngine (const juce::String& applicationName);
 
+/** Where recordings go: beside the project's file, or in the user's music folder until it has one.
+    Set the edit's editFileRetriever when the project gets a file. */
+juce::File recordingFolder (const te::Edit&);
+
 /** Creates an empty project with this application's defaults. */
 std::unique_ptr<Project> createProject (te::Engine&);
 
