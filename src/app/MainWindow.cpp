@@ -86,6 +86,11 @@ void MainWindow::perform (ui::Action a)
         case ui::Action::saveAs:        return save (true);
         case ui::Action::quit:          return quit();
 
+        case ui::Action::collectFiles:
+            // The project needs a folder before anything can be copied there.
+            if (document->file() == juce::File()) return save (true, [this] { collectFiles(); });
+            return collectFiles();
+
         case ui::Action::audioSettings:
             audioSettings = std::make_unique<AudioSettings> (engine.getDeviceManager().deviceManager, this);
             audioSettings->onClose = [this] { audioSettings.reset(); };
@@ -139,6 +144,37 @@ void MainWindow::write (const juce::File& file, const std::function<void()>& aft
     allowSampleFolders();
     view()->say ("Saved " + file.getFileName(), false);
     if (afterwards) afterwards();
+}
+
+void MainWindow::collectFiles()
+{
+    const auto folder = document->file().getParentDirectory();
+    const auto files = filesOutside (document->session().project(), folder);
+    if (files.empty()) return view()->say ("All audio is in the project's folder already", false);
+    view()->say ("Copying " + juce::String (files.size()) + (files.size() == 1 ? " file" : " files"), false);
+
+    juce::Thread::launch ([window = SafePointer (this), files, folder, project = document.get()]
+    {
+        auto copies = copyFiles (files, folder.getChildFile ("Samples"));
+
+        // Another project may have been opened meanwhile, which these copies aren't for.
+        juce::MessageManager::callAsync ([window, project, copies = std::move (copies)]
+        {
+            if (window != nullptr && window->document.get() == project) window->useCopies (copies);
+        });
+    });
+}
+
+void MainWindow::useCopies (const Result<std::vector<CopiedFile>>& copies)
+{
+    if (! copies) return view()->say (ui::toJuce (copies.error().message), true);
+    commands::Session::ScriptOptions options;
+    options.label = "Copy audio into project folder";
+
+    if (const auto script = scriptToUse (document->session().project(), *copies); ! script.empty())
+        if (const auto done = document->session().run (script, options); ! done) return view()->say (ui::toJuce (done.error().message), true);
+
+    write (document->file(), [this] { view()->say ("The project's audio is in its Samples folder", false); });
 }
 
 void MainWindow::afterSavingChanges (std::function<void()> next)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AudioSettings.h"
+#include "CollectFiles.h"
 #include "Document.h"
 #include "mcp/AgentAccess.h"
 #include "ui/shell/MainView.h"
@@ -38,6 +39,8 @@ private:
     void save (bool shouldAskWhere, std::function<void()> afterwards = {});
     void write (const juce::File&, const std::function<void()>& afterwards);
     void afterSavingChanges (std::function<void()>);
+    void collectFiles();
+    void useCopies (const Result<std::vector<CopiedFile>>&);
     void updateTitle();
     void projectChanged (const commands::Step&) override    { updateTitle(); }
 };
