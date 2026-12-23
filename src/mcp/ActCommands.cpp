@@ -1,0 +1,179 @@
+#include "ActCommands.h"
+#include "mcp/ProposalText.h"
+
+namespace daw::mcp
+{
+namespace
+{
+using commands::arg;
+
+std::string revision (const ActContext& c)          { return "r" + std::to_string (c.session.revision()); }
+
+/** With "propose only" every way for an agent to change the project is closed, not just edit. */
+Status mayChange (const ActContext& c)
+{
+    if (c.proposals.permission() == ai::Permission::applyDirectly) return Ok {};
+    return Error { "the user has to approve changes by agents, so only they can do this" };
+}
+
+Result<int> proposalNumber (const std::string& text)
+{
+    if (const auto number = parseProposal (text)) return *number;
+    return Error { "'" + text + "' isn't a proposal; write p1" };
+}
+
+struct Play
+{
+    static constexpr const char* name = "play";
+    struct Args { std::optional<notation::Position> from; std::optional<commands::BarRange> loop; };
+    static constexpr auto args = std::tuple { arg ("from", &Args::from, "Where to start"), arg ("loop", &Args::loop, "Bars to repeat") };
+
+    static Result<std::string> run (const Args& a, const ActContext& c)
+    {
+        if (auto status = c.playback.play (a.from, a.loop); ! status) return status.error();
+        return std::string ("playing");
+    }
+};
+
+struct Stop
+{
+    static constexpr const char* name = "stop";
+    struct Args {};
+    static constexpr auto args = std::tuple {};
+
+    static Result<std::string> run (const Args&, const ActContext& c)
+    {
+        c.playback.stop();
+        return std::string ("stopped");
+    }
+};
+
+struct Undo
+{
+    static constexpr const char* name = "undo";
+    struct Args {};
+    static constexpr auto args = std::tuple {};
+
+    static Result<std::string> run (const Args&, const ActContext& c)
+    {
+        if (auto status = mayChange (c); ! status) return status.error();
+        if (auto status = c.session.undo (c.client); ! status) return status.error();
+        return revision (c) + " undone";
+    }
+};
+
+struct Redo
+{
+    static constexpr const char* name = "redo";
+    struct Args {};
+    static constexpr auto args = std::tuple {};
+
+    static Result<std::string> run (const Args&, const ActContext& c)
+    {
+        if (auto status = mayChange (c); ! status) return status.error();
+        if (auto status = c.session.redo (c.client); ! status) return status.error();
+        return revision (c) + " redone";
+    }
+};
+
+struct Accept
+{
+    static constexpr const char* name = "accept";
+    struct Args { std::string proposal; std::optional<std::vector<std::string>> parts; };
+    static constexpr auto args = std::tuple { arg ("proposal", &Args::proposal, "The proposal, e.g. p1"), arg ("parts", &Args::parts, "Titles of the parts to accept") };
+
+    static Result<std::string> run (const Args& a, const ActContext& c)
+    {
+        if (auto status = mayChange (c); ! status) return status.error();
+        const auto number = proposalNumber (a.proposal);
+        if (! number) return number.error();
+
+        const auto parts = a.parts.value_or (std::vector<std::string>());
+        const auto outcome = c.proposals.accept (*number, { parts.begin(), parts.end() });
+        if (! outcome) return outcome.error();
+        return outcome->toString();
+    }
+};
+
+struct Reject
+{
+    static constexpr const char* name = "reject";
+    struct Args { std::string proposal; };
+    static constexpr auto args = std::tuple { arg ("proposal", &Args::proposal, "The proposal, e.g. p1") };
+
+    static Result<std::string> run (const Args& a, const ActContext& c)
+    {
+        const auto number = proposalNumber (a.proposal);
+        if (! number) return number.error();
+
+        if (const auto* proposal = c.proposals.find (*number); proposal != nullptr && proposal->author != c.client)
+            return Error { a.proposal + " was made by " + proposal->author + "; only they and the user can reject it" };
+
+        if (auto status = c.proposals.reject (*number); ! status) return status.error();
+        return a.proposal + " rejected";
+    }
+};
+
+struct Act
+{
+    std::string name;
+    std::function<Result<std::string> (const script::Statement&, const ActContext&)> run;
+};
+
+template <class Command>
+Act makeAct()
+{
+    return { Command::name, [] (const script::Statement& s, const ActContext& c) -> Result<std::string>
+    {
+        const commands::Bindings none;
+        const auto args = commands::detail::readArguments<Command> (s.arguments, { c.session.project(), none }, commands::detail::describeArguments<Command>());
+        if (! args) return args.error();
+        return Command::run (*args, c);
+    } };
+}
+
+const std::vector<Act>& acts()
+{
+    static const std::vector<Act> list { makeAct<Play>(), makeAct<Stop>(), makeAct<Undo>(), makeAct<Redo>(), makeAct<Accept>(), makeAct<Reject>() };
+    return list;
+}
+
+const Act* findAct (std::string_view name)
+{
+    const auto found = std::find_if (acts().begin(), acts().end(), [&] (auto& a) { return a.name == name; });
+    return found != acts().end() ? &*found : nullptr;
+}
+}
+
+bool isActCommand (std::string_view name)       { return findAct (name) != nullptr; }
+
+ActOutcome runActs (const std::string& source, const ActContext& context)
+{
+    const auto statements = script::parse (source);
+    if (! statements) return { {}, statements.error().message };
+    if (statements->empty()) return { {}, "there is nothing to do" };
+
+    // A name that doesn't exist stops everything before anything has happened.
+    for (auto& s : *statements)
+        if (findAct (s.command) == nullptr)
+            return { {}, "line " + std::to_string (s.line) + (s.command.empty() ? ": changes to the project go through edit"
+                                                                                : ": there is no '" + s.command + "' here; use play, stop, undo, redo, accept or reject. Commands go through edit") };
+
+    ActOutcome outcome;
+
+    for (auto& s : *statements)
+    {
+        const auto reply = findAct (s.command)->run (s, context);
+
+        if (! reply)
+        {
+            outcome.problem = "line " + std::to_string (s.line) + ": " + s.command + ": " + reply.error().message;
+            break;
+        }
+
+        outcome.replies += (outcome.replies.empty() ? "" : "\n") + *reply;
+    }
+
+    return outcome;
+}
+}
