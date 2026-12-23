@@ -72,9 +72,9 @@ void MixerStrip::resized()
 {
     const auto l = layout();
     const int wide = widthMode == StripWidth::narrow ? Fader::capWidth : 26;
-    fader.setBounds (l.fader.withWidth (wide).translated (isMaster() ? 6 : 0, 0));
+    fader.setBounds (l.fader.withWidth (wide).translated (widthMode == StripWidth::narrow ? 1 : 5, 0));
     pan.setVisible (! l.pan.isEmpty() && ! isMaster());
-    pan.setBounds (widthMode == StripWidth::narrow ? l.pan.withSizeKeepingCentre (26, 28) : l.pan.withWidth (26));
+    pan.setBounds (widthMode == StripWidth::narrow ? l.pan.withSizeKeepingCentre (26, 28) : l.pan.withWidth (26).translated (1, 0));
     scrollSlots (0);
     scrollSends (0);
     repaint();
@@ -99,9 +99,9 @@ juce::Rectangle<int> MixerStrip::toggleArea (Part part) const
     if (part == Part::arm && (! hasArm || t == nullptr || t->isGroup)) return {};
 
     const auto area = layout().toggles;
-    const int count = hasArm ? 3 : 2, width = (area.getWidth() - 3 * (count - 1)) / count;
+    const int count = hasArm ? 3 : 2, width = juce::jmin (24, area.getWidth() / count);
     const int place = part == Part::arm ? 0 : part == Part::mute ? count - 2 : count - 1;
-    return area.withWidth (width).translated (place * (width + 3), 0);
+    return area.withWidth (width).translated (place * width, 0);
 }
 
 void MixerStrip::scrollSlots (int by)
@@ -161,7 +161,7 @@ void MixerStrip::setHovered (Place now)
     if (std::exchange (hovered, now) == now) return;
     repaint (layout().slots.expanded (1));
     repaint (layout().toggles);
-    repaint (layout().sends);
+    repaint (layout().sends.expanded (1));
     repaint (layout().output);
 }
 

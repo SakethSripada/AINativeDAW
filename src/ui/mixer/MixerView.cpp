@@ -129,13 +129,14 @@ juce::Rectangle<int> MixerView::stripArea() const   { return getLocalBounds().wi
 void MixerView::resized()
 {
     auto area = stripArea();
-    auto bar = getLocalBounds().removeFromTop (size::toolbar).withTrimmedBottom (1).reduced (size::inset, 0).withSizeKeepingCentre (juce::jmax (0, getWidth() - 2 * size::inset), size::controlHeight);
+    auto bar = getLocalBounds().removeFromTop (size::toolbar).reduced (size::inset, 0).withSizeKeepingCentre (juce::jmax (0, getWidth() - 2 * size::inset), size::controlHeight);
     widths.setBounds (bar.removeFromLeft (widths.idealWidth()));
     bar.removeFromLeft (size::groupGap);
     addGroup.setBounds (bar.removeFromLeft (addGroup.idealWidth()));
 
-    auto right = area.removeFromRight (masterWidth);
     area.removeFromRight (4);
+    auto right = area.removeFromRight (masterWidth);
+    area.removeFromRight (2);
     area.removeFromLeft (labelWidth);
 
     const int each = (int) widthMode, total = each * (int) strips.size();
@@ -154,26 +155,20 @@ void MixerView::resized()
     const auto l = master.layout();
     const auto space = l.sends.getUnion (l.pan).getUnion (l.toggles);
     loudness.setVisible (space.getHeight() >= 22);
-    loudness.setBounds (space.translated (right.getX(), right.getY()).reduced (2, 0));
+    loudness.setBounds (space.translated (right.getX(), right.getY()).reduced (4, 0));
     repaint();
 }
 
 void MixerView::paint (juce::Graphics& g)
 {
     g.fillAll (colour::panel);
-    const auto toolbar = getLocalBounds().removeFromTop (size::toolbar);
     g.setColour (colour::raised);
-    g.fillRect (toolbar);
-    g.setColour (colour::ground);
-    g.fillRect (toolbar.withTop (toolbar.getBottom() - 1));
+    g.fillRect (getLocalBounds().removeFromTop (size::toolbar));
 
     const auto area = stripArea();
-    g.fillRect (labelWidth - 1, area.getY(), 1, area.getHeight());
-    g.fillRect (getWidth() - masterWidth - 4, area.getY(), 4, area.getHeight());
-
     const StripLayout l (area.withHeight (master.getHeight()).withWidth (labelWidth), StripWidth::normal);
-    const auto label = [&] (const char* text, juce::Rectangle<int> row) { if (! row.isEmpty()) drawText (g, text, TextStyle::small, row.withX (8).withWidth (labelWidth - 12)); };
-    g.setColour (colour::text2);
+    const auto label = [&] (const char* text, juce::Rectangle<int> row) { if (! row.isEmpty()) drawText (g, text, TextStyle::small, row.withX (size::inset).withWidth (labelWidth - size::inset - 2)); };
+    g.setColour (colour::text3);
     label ("Inserts", l.slots.withHeight (juce::jmin (l.slots.getHeight(), StripLayout::slotHeight)));
     label ("Sends", l.sends.withHeight (juce::jmin (l.sends.getHeight(), StripLayout::sendHeight)));
     label ("Pan", l.pan);
@@ -182,7 +177,7 @@ void MixerView::paint (juce::Graphics& g)
     label ("Output", l.output);
 
     for (int db : { 6, 0, -6, -12, -24, -36 })
-        drawText (g, db > 0 ? "+6" : juce::String (std::abs (db)), TextStyle::small, juce::Rectangle<int> (8, juce::roundToInt (l.yOf (db)) - 7, 24, 14), juce::Justification::centredRight);
+        drawText (g, db > 0 ? "+6" : juce::String (std::abs (db)), TextStyle::small, juce::Rectangle<int> (labelWidth - 32, juce::roundToInt (l.yOf (db)) - 7, 24, 14), juce::Justification::centredRight);
 }
 
 //==============================================================================

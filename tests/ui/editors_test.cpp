@@ -82,6 +82,20 @@ TEST_CASE_METHOD (Beat, "a melody opens in Notes instead of being overwritten", 
     CHECK (dynamic_cast<NotesView&> (*view->editors().currentPane()).viewState().channel == 3);
 }
 
+TEST_CASE_METHOD (Beat, "a low step editor ends below a whole row", "[ui][steps]")
+{
+    auto& pane = steps();
+    const auto* viewport = find<juce::Viewport> (pane);
+    REQUIRE (viewport != nullptr);
+
+    for (int height = 160; height < 260; height += 7)
+    {
+        INFO (height);
+        pane.setSize (1000, height);
+        CHECK ((viewport->getHeight() >= rows().idealHeight() || viewport->getHeight() % StepLayout::rowHeight == 0));
+    }
+}
+
 TEST_CASE_METHOD (Beat, "the dot mutes a row", "[ui][steps]")
 {
     click (rows(), { 10, 45 });

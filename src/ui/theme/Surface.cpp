@@ -162,13 +162,12 @@ void drawSunk (juce::Graphics& g, juce::Rectangle<float> area, float wanted, juc
     {
         const auto line = grid.line();
         const auto body = r.withTrimmedBottom (line);
-        if (fill.isOpaque()) fillBelow (to, r, radius, line, colour::sinkLip);
-        else
-        {
-            to.setColour (colour::sinkLip);         // only the lip, because the body would let more show through
-            to.fillRect (r.withTop (body.getBottom()).reduced (radius, 0.0f));
-        }
 
+        // Only the line itself, because a see-through fill would show anything under it.
+        auto lip = topLine (r, radius, line, allCorners);
+        lip.applyTransform (juce::AffineTransform::verticalFlip (r.getY() + r.getBottom()));
+        to.setColour (colour::sinkLip);
+        to.fillPath (lip);
         to.setColour (fill);
         to.fillPath (shapeOf (body, radius, allCorners));
         to.setColour (colour::sinkEdge);

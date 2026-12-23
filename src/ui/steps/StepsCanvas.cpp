@@ -1,14 +1,13 @@
 #include "StepsCanvas.h"
 #include "ui/controls/Knob.h"
 #include "ui/review/MarkPainter.h"
-#include "ui/theme/TrackColours.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {
 namespace
 {
-const juce::Colour evenBeat { 0xff42464b }, oddBeat { 0xff36393d };
-constexpr int dotWidth = 26, knobWidth = 26;
+constexpr int dotWidth = 26, knobWidth = 26, nameX = 30;
 
 juce::Rectangle<int> panArea (juce::Rectangle<int> row)         { return row.withLeft (StepsCanvas::headerWidth - 2 * knobWidth - 6).withWidth (knobWidth); }
 juce::Rectangle<int> levelArea (juce::Rectangle<int> row)       { return row.withLeft (StepsCanvas::headerWidth - knobWidth - 4).withWidth (knobWidth); }
@@ -48,6 +47,8 @@ void StepsCanvas::rebuild()
             rows.push_back (std::move (row));
         }
 
+    const auto colourOf = [this] (const Row& row) { const auto* t = workspace.scene.track (row.track); return t != nullptr ? t->colour : juce::Colour(); };
+    hasSeveralColours = std::adjacent_find (rows.begin(), rows.end(), [&] (auto& a, auto& b) { return colourOf (a) != colourOf (b); }) != rows.end();
     repaint();
 }
 
@@ -85,16 +86,18 @@ void StepsCanvas::frame (double)
         if (const auto position = workspace.positionInPattern (p->number)) now = (int) (*position / layout.step);
 
     if (now == playingStep) return;
-    if (playingStep >= 0) repaint (columnAt (playingStep));
+    if (playingStep >= 0) repaint (columnAt (playingStep).expanded (1, 0));
     playingStep = now;
-    if (playingStep >= 0) repaint (columnAt (playingStep));
+    if (playingStep >= 0) repaint (columnAt (playingStep).expanded (1, 0));
 }
 
 //==============================================================================
 void StepsCanvas::paint (juce::Graphics& g)
 {
     const auto visible = g.getClipBounds();
-    g.fillAll (colour::raised);
+    g.fillAll (colour::grouped);
+    g.setColour (colour::panel);
+    g.fillRect (getLocalBounds().withWidth (headerWidth));
 
     for (int row = visible.getY() / StepLayout::rowHeight; row < (int) rows.size() && boundsOf (row).getY() < visible.getBottom(); ++row)
     {
@@ -109,32 +112,22 @@ void StepsCanvas::paint (juce::Graphics& g)
         if (visible.getX() < headerWidth) paintHeader (g, row);
     }
 
-    // Below the rows the header column goes on, so that the split between them reads as one line.
-    const int used = (int) rows.size() * StepLayout::rowHeight;
-    g.setColour (colour::panel);
-    g.fillRect (juce::Rectangle<int> (0, used, headerWidth, getHeight() - used));
-
     if (canAdd())
     {
         const auto row = boundsOf ((int) rows.size()).withWidth (headerWidth);
-        g.setColour (hovered.part == Part::add ? colour::text : colour::text3);
-        drawIcon (g, Icon::plus, row.withX (7).withWidth (12).toFloat(), 12.0f);
-        drawText (g, "Add track", TextStyle::body, row.withTrimmedLeft (32));
+        const bool isOver = hovered.part == Part::add;
+        if (isOver) fillRounded (g, row.reduced (3, 2).toFloat(), colour::control, size::radiusControl);
+        g.setColour (isOver ? colour::text : colour::text3);
+        drawIcon (g, Icon::plus, row.withX (6).withWidth (12).toFloat(), 12.0f);
+        drawText (g, "Add track", TextStyle::body, row.withTrimmedLeft (nameX));
     }
 
     if (playingStep >= 0 && ! rows.empty())
     {
         juce::Graphics::ScopedSaveState state (g);
         g.reduceClipRegion (headerWidth, 0, getWidth() - headerWidth, getHeight());
-        const auto column = columnAt (playingStep).withHeight (used);
-        g.setColour (colour::on.withAlpha (0.1f));
-        g.fillRect (column);
-        g.setColour (colour::select);
-        g.fillRect (column.withHeight (2));
+        fillRounded (g, columnAt (playingStep).withHeight ((int) rows.size() * StepLayout::rowHeight).expanded (1, -1).toFloat(), colour::on.withAlpha (0.1f), size::radiusControl);
     }
-
-    g.setColour (colour::ground);
-    g.fillRect (headerWidth - 1, 0, 1, getHeight());
 }
 
 void StepsCanvas::paintHeader (juce::Graphics& g, int index)
@@ -146,17 +139,17 @@ void StepsCanvas::paintHeader (juce::Graphics& g, int index)
     const bool isSilent = t->mute || t->isSilenced;
     const auto over = [&] (Part part) { return (edit == Edit::knob ? pressed : hovered) == Spot { index, part, -1 }; };
 
-    g.setColour (isCurrent ? colour::row : colour::panel);
-    g.fillRect (row);
+    if (isCurrent) drawRaised (g, row.reduced (3, 1).toFloat(), shade::row, size::radiusControl);
 
-    const auto dot = juce::Rectangle<float> (7.0f, 7.0f).withCentre ({ 11.5f, (float) row.getCentreY() });
-    g.setColour (over (Part::mute) ? colour::text : isSilent ? colour::text3 : colour::on);
-    if (isSilent) g.drawEllipse (dot.reduced (0.6f), 1.2f); else g.fillEllipse (dot);
+    // The steps already show the colour, unless there are several to tell apart.
+    const auto faint = isCurrent ? colour::text2 : colour::text3;
+    const auto centre = row.getCentre().withX (12).toFloat();
+    const auto dot = over (Part::mute) ? colour::text : isSilent ? faint : hasSeveralColours ? t->colour : colour::on;
+    g.setColour (dot);
+    if (isSilent) g.drawEllipse (juce::Rectangle<float> (5.8f, 5.8f).withCentre (centre), 1.2f); else drawDot (g, centre, 7.0f, dot);
 
-    g.setColour (t->colour);
-    g.fillRect (22, row.getCentreY() - 10, 3, 20);
-    g.setColour (isSilent ? colour::text3 : colour::text);
-    drawText (g, t->name, isCurrent ? TextStyle::strong : TextStyle::body, row.withLeft (32).withRight (panArea (row).getX() - 4));
+    g.setColour (isSilent ? faint : colour::text);
+    drawText (g, t->name, isCurrent ? TextStyle::strong : TextStyle::body, row.withLeft (nameX).withRight (panArea (row).getX() - 4));
 
     const auto knobIn = [] (juce::Rectangle<int> area) { return area.withSizeKeepingCentre (22, 22).toFloat(); };
     drawKnob (g, knobIn (panArea (row)), panSpec.range.convertTo0to1 (t->pan), 0.5, colour::on, over (Part::pan));
@@ -168,7 +161,6 @@ void StepsCanvas::paintCells (juce::Graphics& g, int index, juce::Rectangle<int>
     const auto& row = rows[(std::size_t) index];
     const auto* t = workspace.scene.track (row.track);
     if (t == nullptr) return;
-    const auto& colours = TrackColours::of (t->colour);
     const int first = juce::jmax (0, layout.indexAt (visible.getX() - headerWidth + scrollX));
 
     for (int i = first; i < (int) row.cells.size(); ++i)
@@ -177,25 +169,8 @@ void StepsCanvas::paintCells (juce::Graphics& g, int index, juce::Rectangle<int>
         if (cell.getX() >= (float) visible.getRight()) break;
         const auto& content = row.cells[(std::size_t) i];
         const bool isHovered = hovered.row == index && hovered.step == i;
-        const auto off = layout.beatOf (i) % 2 == 0 ? evenBeat : oddBeat;
-
-        if (content.count == 0)
-        {
-            g.setColour (isHovered ? off.brighter (0.12f) : off);
-            g.fillRoundedRectangle (cell, size::radiusItem);
-            continue;
-        }
-
-        const auto fill = content.mute ? colour::mutedClip : colours.base;
-        g.setColour (content.mute ? off : colours.tint);
-        g.fillRoundedRectangle (cell, size::radiusItem);
-        const float height = cell.getHeight() * (0.25f + 0.75f * (float) content.velocity / 127.0f);
-        g.setColour (isHovered ? colours.hover : fill);
-        g.fillRoundedRectangle (cell.withTop (cell.getBottom() - height), size::radiusItem);
-
-        g.setColour (colour::ink);
-        for (int part = 1; part < content.count; ++part)
-            g.fillRect (cell.getX() + cell.getWidth() * (float) part / (float) content.count - 0.75f, cell.getY(), 1.5f, cell.getHeight());
+        const int velocity = content.count > 0 ? juce::jmax (1, content.velocity) : 0;
+        drawStep (g, cell, { t->colour, velocity, content.count, layout.beatOf (i) % 2 == 0, isHovered, content.mute });
     }
 }
 
@@ -215,8 +190,8 @@ void StepsCanvas::paintMarks (juce::Graphics& g, int index)
         for (auto& m : lane->second)
         {
             const auto left = layout.xOfTime (m.shown().start), right = layout.xOfTime (m.shown().start + m.shown().length - 1);
-            g.setColour (m.type == Type::removed ? colour::text2 : colour::proposal);
-            g.fillRect ((float) (headerWidth - scrollX + left), (float) boundsOf (index).getBottom() - 7.0f, juce::jmax (2.0f, (float) (right - left)), 2.0f);
+            drawPill (g, { (float) (headerWidth - scrollX + left), (float) boundsOf (index).getBottom() - 7.0f, juce::jmax (2.0f, (float) (right - left)), 2.0f },
+                      m.type == Type::removed ? colour::text2 : colour::proposal);
         }
         return;
     }
@@ -244,15 +219,13 @@ void StepsCanvas::paintMarks (juce::Graphics& g, int index)
 
         if (type == Type::added)
         {
-            g.setColour (colour::proposalDim);
-            g.fillRoundedRectangle (area, size::radiusItem);
+            fillRounded (g, area, colour::proposalDim, size::radiusItem);
             g.setColour (colour::proposal.withAlpha (0.55f));
             g.fillRect (area.withTop (area.getBottom() - area.getHeight() * (0.25f + 0.75f * (float) cell.velocity / 127.0f)).reduced (3.0f, 0.0f).withTrimmedBottom (3.0f));
         }
         if (type == Type::removed)
         {
-            g.setColour (colour::raised.withAlpha (0.6f));
-            g.fillRoundedRectangle (area, size::radiusItem);
+            fillRounded (g, area, colour::grouped.withAlpha (0.6f), size::radiusItem);
             drawHatching (g, area, colour::text2.withAlpha (0.4f));
         }
 
@@ -270,21 +243,20 @@ void StepsCanvas::paintMelody (juce::Graphics& g, int index)
     for (int i = 0; i < layout.count(); i += (int) juce::jmax<Ticks> (1, notation::ticksPerBeat / layout.step))
     {
         const int last = juce::jmin (layout.count() - 1, i + (int) juce::jmax<Ticks> (1, notation::ticksPerBeat / layout.step) - 1);
-        g.setColour (hovered.row == index && hovered.part == Part::cell ? evenBeat : layout.beatOf (i) % 2 == 0 ? oddBeat : colour::row);
-        g.fillRoundedRectangle (cellAt (index, i).withRight (cellAt (index, last).getRight()).toFloat(), size::radiusItem);
+        const auto face = hovered.row == index && hovered.part == Part::cell ? shade::stepEven.bottom : layout.beatOf (i) % 2 == 0 ? shade::stepOdd.top : shade::stepOdd.bottom;
+        fillRounded (g, cellAt (index, i).withRight (cellAt (index, last).getRight()).toFloat(), face, size::radiusItem);
     }
 
     const auto& list = p->notes.at (t->number);
     const auto [low, high] = std::minmax_element (list.begin(), list.end(), [] (auto& a, auto& b) { return a.pitch < b.pitch; });
     const float span = (float) juce::jmax (1, high->pitch - low->pitch), top = (float) boundsOf (index).getY() + 6.0f;
     const auto offset = (float) (headerWidth - scrollX);
-    g.setColour (t->colour);
 
     for (auto& n : list)
     {
         if (n.start >= p->length) continue;
         const auto left = (float) layout.xOfTime (n.start), right = (float) layout.xOfTime (juce::jmin (p->length - 1, n.start + n.length - 1));
-        g.fillRect (offset + left, top + 15.0f * (1.0f - (float) (n.pitch - low->pitch) / span), juce::jmax (2.0f, right - left), 3.0f);
+        drawPill (g, { offset + left, std::round (top + 14.0f * (1.0f - (float) (n.pitch - low->pitch) / span)), juce::jmax (2.0f, right - left), 4.0f }, t->colour);
     }
 }
 }

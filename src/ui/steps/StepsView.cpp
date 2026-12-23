@@ -111,14 +111,14 @@ void StepsView::update()
 
 void StepsView::paint (juce::Graphics& g)
 {
+    auto body = getLocalBounds();
+    const auto toolbar = body.removeFromTop (size::toolbar);
     g.fillAll (colour::raised);
-    const auto toolbar = getLocalBounds().removeFromTop (size::toolbar);
-    g.setColour (colour::ground);
-    g.fillRect (toolbar.withTop (toolbar.getBottom() - 1));
-    if (shownPattern == 0) return;
+    g.setColour (colour::grouped);
 
-    g.setColour (colour::outline);
-    g.fillRect (patternBar.getRight() + 6, 8, 1, 16);
+    // The rows cover their own place, which is most of the body.
+    if (shownPattern == 0) return g.fillRect (body);
+    g.fillRect (body.withLeft (viewport.getX() + canvas.getWidth()));
     g.setColour (colour::text2);
     drawText (g, "Length", TextStyle::body, lengthLabel);
     drawText (g, "Step", TextStyle::body, stepLabel);
@@ -126,9 +126,6 @@ void StepsView::paint (juce::Graphics& g)
 
     g.setColour (colour::panel);
     g.fillRect (laneHeader);
-    g.setColour (colour::ground);
-    g.fillRect (laneHeader.withHeight (1).withRight (getWidth()));
-    g.fillRect (laneHeader.withLeft (laneHeader.getRight() - 1));
     g.setColour (colour::text);
     drawText (g, "Velocity", TextStyle::body, laneHeader.reduced (size::inset, 0).withHeight (26));
 
@@ -142,9 +139,9 @@ void StepsView::paint (juce::Graphics& g)
 void StepsView::resized()
 {
     auto area = getLocalBounds();
-    auto bar = area.removeFromTop (size::toolbar).withTrimmedBottom (1).reduced (size::inset, 0).withSizeKeepingCentre (getWidth() - 2 * size::inset, size::controlHeight);
+    auto bar = area.removeFromTop (size::toolbar).reduced (size::inset, 0).withSizeKeepingCentre (getWidth() - 2 * size::inset, size::controlHeight);
     patternBar.setBounds (bar.removeFromLeft (PatternBar::idealWidth));
-    bar.removeFromLeft (14);
+    bar.removeFromLeft (size::groupGap);
     lengthLabel = bar.removeFromLeft (42);
     lengthChoice.setBounds (bar.removeFromLeft (70));
     bar.removeFromLeft (size::groupGap);
@@ -152,10 +149,12 @@ void StepsView::resized()
     stepChoice.setBounds (bar.removeFromLeft (62));
     empty.setBounds (area);
 
-    const int laneSpace = juce::jmin (laneHeight, area.getHeight() / 2);
+    // If the rows don't all fit, the lane takes what is left below the last whole one.
+    int laneSpace = juce::jmin (laneHeight, area.getHeight() / 2);
+    if (const int forRows = area.getHeight() - laneSpace; forRows > StepLayout::rowHeight && forRows < canvas.idealHeight()) laneSpace += forRows % StepLayout::rowHeight;
     auto lane = area.removeFromBottom (laneSpace);
     laneHeader = lane.removeFromLeft (StepsCanvas::headerWidth);
-    velocity.setBounds (lane.withTrimmedTop (1));
+    velocity.setBounds (lane);
     viewport.setBounds (area);
 
     layout.fitTo (juce::jmax (1, viewport.getMaximumVisibleWidth() - StepsCanvas::headerWidth));

@@ -67,6 +67,7 @@ private:
     FineDrag knobDrag;
     ValueSpec levelSpec = ValueSpec::level ("Level"), panSpec = ValueSpec::pan ("Pan");
     int startVelocity = 100, playingStep = -1;
+    bool hasSeveralColours = false;
 
     const PatternItem* pattern() const      { return workspace.scene.pattern (workspace.selection.pattern()); }
     bool canAdd() const;

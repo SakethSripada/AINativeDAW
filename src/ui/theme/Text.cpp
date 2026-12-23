@@ -82,6 +82,12 @@ private:
 const juce::Font& fontFor (TextStyle s)                         { return Typography::get().fonts[(std::size_t) s]; }
 float textWidth (const juce::String& text, TextStyle s)         { return text.isEmpty() ? 0.0f : Typography::get().line (text, (int) s, 0).width; }
 
+bool textFits (const juce::String& text, TextStyle s, int width)
+{
+    const auto room = (float) width + 0.5f;
+    return textWidth (text, s) <= room || Typography::get().line (text, (int) s, 1).width <= room;
+}
+
 void drawText (juce::Graphics& g, const juce::String& text, TextStyle style, juce::Rectangle<int> area, juce::Justification justification)
 {
     if (text.isEmpty() || area.isEmpty()) return;

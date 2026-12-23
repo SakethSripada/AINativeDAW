@@ -16,7 +16,7 @@ std::vector<Segmented::Option> toolOptions()
 
 NotesView::NotesView (Workspace& w)
     : workspace (w), patternActions (w), noteActions (w, state), patternBar (w), tools ("Tool", toolOptions()), ruler (w.scene, state.axis),
-      keys (w, state), canvas (w, state), velocity (w, [this] (Ticks t) { return (float) state.axis.toX (t) + 1.0f; }), audio (w)
+      keys (w, state), canvas (w, state), velocity (w, [this] (Ticks t) { return (float) state.axis.toX (t) + 3.0f; }), audio (w)
 {
     setTitle ("Notes");
     setOpaque (true);
@@ -174,38 +174,36 @@ void NotesView::viewMoved()
 //==============================================================================
 void NotesView::paint (juce::Graphics& g)
 {
-    g.fillAll (shownPattern == 0 ? colour::raised : colour::panel);
-    auto area = getLocalBounds();
-    const auto toolbar = area.removeFromTop (size::toolbar);
-    g.setColour (colour::raised);
-    g.fillRect (toolbar);
-    g.setColour (colour::ground);
-    g.fillRect (toolbar.withTop (toolbar.getBottom() - 1));
-    if (shownPattern == 0) return;
+    auto area = getLocalBounds().withTrimmedTop (size::toolbar);
+    g.fillAll (colour::raised);
 
-    g.setColour (colour::outline);
-    for (int x : dividers) g.fillRect (x, 8, 1, 16);
+    if (shownPattern == 0)
+    {
+        g.setColour (colour::grouped);
+        g.fillRect (area);
+        return;
+    }
+
+    g.setColour (colour::recess);
+    g.fillRect (area.removeFromTop (rulerHeight).withWidth (keysWidth));
     g.setColour (state.grid == 0 ? colour::textOff : colour::text2);
     drawIcon (g, Icon::magnet, magnetArea.toFloat(), 14.0f);
 
-    const auto lane = area.removeFromBottom (laneHeight);
-    g.setColour (colour::ground);
-    g.fillRect (lane.withHeight (1));
-    g.fillRect (keysWidth - 1, size::toolbar, 1, rulerHeight);
-    g.fillRect (keysWidth - 1, lane.getY(), 1, lane.getHeight());
+    const auto lane = area.removeFromBottom (laneHeight).withWidth (keysWidth);
+    g.setColour (colour::panel);
+    g.fillRect (lane);
     g.setColour (colour::text);
-    drawText (g, "Velocity", TextStyle::small, lane.withWidth (keysWidth).withHeight (24).withTrimmedLeft (8));
+    drawText (g, "Velocity", TextStyle::body, lane.withHeight (26).withTrimmedLeft (size::inset));
 }
 
 void NotesView::resized()
 {
     auto area = getLocalBounds();
     audio.setBounds (area);
-    auto bar = area.removeFromTop (size::toolbar).withTrimmedBottom (1).withSizeKeepingCentre (getWidth() - 2 * size::inset, size::controlHeight);
+    auto bar = area.removeFromTop (size::toolbar).withSizeKeepingCentre (getWidth() - 2 * size::inset, size::controlHeight);
     empty.setBounds (area);
     patternBar.setBounds (bar.removeFromLeft (PatternBar::idealWidth));
-    dividers[0] = bar.getX() + 6;
-    bar.removeFromLeft (13);
+    bar.removeFromLeft (size::groupGap);
 
     if (laneChoice.isVisible())
     {
@@ -218,18 +216,17 @@ void NotesView::resized()
     magnetArea = bar.removeFromLeft (14);
     bar.removeFromLeft (6);
     snapChoice.setBounds (bar.removeFromLeft (64));
-    dividers[1] = bar.getX() + 6;
-    bar.removeFromLeft (13);
+    bar.removeFromLeft (size::groupGap);
     keyChoice.setBounds (bar.removeFromLeft (86));
-    bar.removeFromLeft (size::gap);
+    bar.removeFromLeft (size::relatedGap);
     fold.setBounds (bar.removeFromLeft (fold.idealWidth()));
-    bar.removeFromLeft (size::gap);
+    bar.removeFromLeft (size::relatedGap);
     if (ghosts.isVisible()) ghosts.setBounds (bar.removeFromLeft (ghosts.idealWidth()));
     quantise.setBounds (bar.removeFromRight (quantise.idealWidth()));
 
     auto top = area.removeFromTop (rulerHeight);
     ruler.setBounds (top.withTrimmedLeft (keysWidth));
-    velocity.setBounds (area.removeFromBottom (laneHeight).withTrimmedTop (1).withTrimmedLeft (keysWidth));
+    velocity.setBounds (area.removeFromBottom (laneHeight).withTrimmedLeft (keysWidth));
     keys.setBounds (area.removeFromLeft (keysWidth));
 
     // What was in the middle stays there when the view grows or shrinks.

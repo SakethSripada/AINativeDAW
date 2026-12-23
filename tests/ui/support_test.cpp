@@ -236,8 +236,8 @@ TEST_CASE ("keys are read and written", "[ui][key]")
     REQUIRE (fMinor);
     for (int pitch : { 53, 55, 56, 58, 60, 61, 63 }) CHECK (fMinor->contains (pitch));
     for (int pitch : { 54, 57, 59, 62, 64 }) CHECK_FALSE (fMinor->contains (pitch));
-    CHECK (pitchName (56, fMinor) == "Ab3");
-    CHECK (pitchName (56, MusicalKey::parse ("E")) == "G#3");
+    CHECK (pitchName (56, fMinor) == juce::String (juce::CharPointer_UTF8 ("A\xe2\x99\xad" "3")));
+    CHECK (pitchName (56, MusicalKey::parse ("E")) == juce::String (juce::CharPointer_UTF8 ("G\xe2\x99\xaf" "3")));
     CHECK_FALSE (MusicalKey::parse (""));
     CHECK_FALSE (MusicalKey::parse ("H"));
 

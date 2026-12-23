@@ -51,7 +51,7 @@ private:
     EmptyState empty;
     AudioView audio;
     juce::Rectangle<int> magnetArea;
-    int shownPattern = -1, shownChannel = -1, dividers[2] {};
+    int shownPattern = -1, shownChannel = -1;
     bool needsFit = true;
 
     static constexpr int keysWidth = 64, rulerHeight = 24, laneHeight = 84;
