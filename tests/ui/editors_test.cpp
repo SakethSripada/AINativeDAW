@@ -1,0 +1,164 @@
+#include "UiFixture.h"
+#include <catch2/catch_test_macros.hpp>
+
+using namespace daw;
+using namespace daw::ui;
+using daw::test::UiFixture;
+
+namespace
+{
+constexpr Ticks beat = notation::ticksPerBeat, bar = 4 * beat, step = beat / 4;
+
+struct Beat : UiFixture
+{
+    Beat() : UiFixture (R"(a = track.add('Kick')
+b = track.add('Hat')
+c = track.add('Bass')
+g = track.group('Beat', [a, b, c])
+clip.add(g, at=1, len=2bar, notes='Kick: 1 3
+Bass: C2@1:1 E2@2:1'))")
+    {
+        REQUIRE (problem.empty());
+        view->setSize (1600, 1000);
+        view->state().selectTrack (1);
+        view->editors().show (Editor::steps);
+    }
+
+    StepsView& steps()                      { return dynamic_cast<StepsView&> (*view->editors().currentPane()); }
+    StepsCanvas& rows()                     { return steps().rows(); }
+    const NoteList& lane (int track)        { static const NoteList none; const auto& n = view->state().scene.pattern (1)->notes; return n.count (track) > 0 ? n.at (track) : none; }
+
+    juce::Point<int> cell (int row, int index)
+    {
+        StepLayout layout { step, bar, bar };
+        layout.fitTo (rows().getWidth() - StepsCanvas::headerWidth);
+        return { StepsCanvas::headerWidth + layout.xOf (index) + 8, row * StepLayout::rowHeight + 15 };
+    }
+
+    static constexpr int left = juce::ModifierKeys::leftButtonModifier, right = juce::ModifierKeys::rightButtonModifier;
+};
+}
+
+TEST_CASE_METHOD (Beat, "clicking a step turns it on and off", "[ui][steps]")
+{
+    click (rows(), cell (1, 5));
+    REQUIRE (lane (2).size() == 1);
+    CHECK (lane (2)[0].start == 5 * step);
+    CHECK (lane (2)[0].length == step);
+    click (rows(), cell (1, 5));
+    CHECK (lane (2).empty());
+    CHECK (lane (1).size() == 2);
+}
+
+TEST_CASE_METHOD (Beat, "dragging paints steps as one undo step", "[ui][steps][gesture]")
+{
+    const auto revision = session.revision();
+    drag (rows(), cell (1, 0), cell (1, 15));
+    CHECK (lane (2).size() == 16);
+    CHECK (session.revision() == revision + 1);
+
+    // Starting on a step that is on clears, and the right button always does.
+    drag (rows(), cell (1, 0), cell (1, 3));
+    CHECK (lane (2).size() == 12);
+    drag (rows(), cell (1, 2), cell (1, 7), right);
+    CHECK (lane (2).size() == 8);
+}
+
+TEST_CASE_METHOD (Beat, "Alt drags velocity and Shift repeats", "[ui][steps]")
+{
+    const auto at = cell (0, 0);
+    drag (rows(), at, at.translated (0, 30), left | juce::ModifierKeys::altModifier);
+    CHECK (lane (1)[0].velocity == 70);
+    click (rows(), at, left | juce::ModifierKeys::shiftModifier);
+    REQUIRE (lane (1).size() == 3);
+    CHECK (lane (1)[1].start == step / 2);
+}
+
+TEST_CASE_METHOD (Beat, "a melody opens in Notes instead of being overwritten", "[ui][steps]")
+{
+    click (rows(), cell (2, 4));
+    CHECK (lane (3).size() == 2);
+    CHECK (view->editors().current() == Editor::notes);
+    CHECK (dynamic_cast<NotesView&> (*view->editors().currentPane()).viewState().channel == 3);
+}
+
+TEST_CASE_METHOD (Beat, "the dot mutes a row", "[ui][steps]")
+{
+    click (rows(), { 10, 45 });
+    CHECK (view->state().scene.track (2)->mute);
+}
+
+//==============================================================================
+TEST_CASE_METHOD (Beat, "editor keys open, focus and put away", "[ui][shell]")
+{
+    auto& dock = view->editors();
+    view->perform (Action::showNotes);
+    CHECK (dock.current() == Editor::notes);
+    view->perform (Action::showNotes);
+    CHECK_FALSE (dock.isOpenNow());
+    view->perform (Action::showSteps);
+    CHECK (dock.isOpenNow());
+    CHECK (dock.current() == Editor::steps);
+    view->perform (Action::maximiseMixer);
+    CHECK (dock.isMaximisedNow());
+    CHECK_FALSE (view->song().isVisible());
+    CHECK (view->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)));
+    CHECK_FALSE (dock.isMaximisedNow());
+    CHECK (view->song().isVisible());
+}
+
+TEST_CASE ("no shortcut is used twice", "[ui][shell]")
+{
+    std::vector<juce::KeyPress> seen;
+
+    for (auto& a : allActions())
+        for (auto& k : a.keys)
+        {
+            INFO (a.name << " " << k.getTextDescription());
+            CHECK (std::find (seen.begin(), seen.end(), k) == seen.end());
+            seen.push_back (k);
+        }
+}
+
+TEST_CASE_METHOD (Beat, "undo during a drag takes the drag back", "[ui][shell][gesture]")
+{
+    const auto revision = session.revision();
+    drag (rows(), cell (1, 0), cell (1, 7), left, false);
+    CHECK (lane (2).size() == 8);
+    view->perform (Action::undo);
+    CHECK (lane (2).empty());
+    CHECK (session.revision() == revision);
+    CHECK_FALSE (session.isInGesture());
+}
+
+TEST_CASE_METHOD (Beat, "pattern mode loops one pass and gives the loop back", "[ui][shell]")
+{
+    transport.setLoopRange ({ 4 * bar, 8 * bar });
+    view->perform (Action::patternMode);
+    CHECK (transport.isLooping());
+    CHECK (transport.loopRange() == Transport::Range { 0, bar });
+    view->perform (Action::patternMode);
+    CHECK_FALSE (transport.isLooping());
+    CHECK (transport.loopRange() == Transport::Range { 4 * bar, 8 * bar });
+}
+
+TEST_CASE ("views work on a project with nothing in it", "[ui][shell]")
+{
+    UiFixture ui;
+    ui.view->setSize (1600, 1000);
+    juce::Image image (juce::Image::ARGB, 1600, 1000, true, juce::SoftwareImageType());
+
+    for (auto a : { Action::showNotes, Action::showSteps, Action::showMixer, Action::showDevices, Action::newPattern, Action::duplicatePattern, Action::play, Action::play,
+                    Action::loop, Action::patternMode, Action::selectAll, Action::remove, Action::zoomToFit, Action::nextTrack, Action::undo })
+    {
+        ui.view->perform (a);
+        ui.view->frameClock().tick (1.0);
+        juce::Graphics g (image);
+        ui.view->paintEntireComponent (g, true);
+    }
+
+    ui.view->perform (Action::addTrack);
+    CHECK (ui.view->state().scene.trackList().size() == 1);
+    ui.view->perform (Action::newPattern);
+    CHECK (ui.view->state().scene.patternList().size() == 1);
+}

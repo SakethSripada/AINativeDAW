@@ -1,0 +1,216 @@
+#include "DemoSong.h"
+#include "UiFixture.h"
+#include "commands/PatternCommands.h"
+#include <iostream>
+#include <numeric>
+
+/** daw_ui_bench shots <folder>     draws the views of a small song at twice the size
+    daw_ui_bench                    times painting of a large project at 1600 x 1000, twice the size
+
+    Everything is drawn by JUCE's software renderer into an image, as on Linux. Times on a
+    screen also have the copying of that image, which isn't measured here. */
+namespace daw::test
+{
+namespace
+{
+constexpr float scale = 2.0f;
+
+struct Painter
+{
+    explicit Painter (juce::Component& c)
+        : component (c), image (juce::Image::ARGB, juce::roundToInt ((float) c.getWidth() * scale), juce::roundToInt ((float) c.getHeight() * scale), true, juce::SoftwareImageType()) {}
+
+    /** Paints one area, as a window does with what was marked for repainting. */
+    void paint (juce::Rectangle<int> area)
+    {
+        juce::Graphics g (image);
+        g.addTransform (juce::AffineTransform::scale (scale));
+        g.reduceClipRegion (area);
+        component.paintEntireComponent (g, true);
+    }
+
+    juce::Component& component;
+    juce::Image image;
+};
+
+struct Times
+{
+    std::string name;
+    std::vector<double> values;
+
+    void print()
+    {
+        std::sort (values.begin(), values.end());
+        const auto at = [&] (double part) { return values[(std::size_t) (part * (double) (values.size() - 1))]; };
+        std::cout << juce::String (name).paddedRight (' ', 44) << juce::String (at (0.5), 2).paddedLeft (' ', 9) << juce::String (at (0.95), 2).paddedLeft (' ', 9)
+                  << juce::String (values.back(), 2).paddedLeft (' ', 9) << "   " << values.size() << " runs\n";
+    }
+};
+
+template <class Work>
+double milliseconds (Work&& work)
+{
+    const auto start = juce::Time::getHighResolutionTicks();
+    work();
+    return juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - start) * 1000.0;
+}
+
+/** Times what `prepare` causes: its own work is measured apart from the painting. */
+template <class Prepare>
+void measure (const char* name, int runs, Painter& painter, std::function<juce::Rectangle<int>()> area, Prepare&& prepare)
+{
+    Times update { std::string (name) + ", update", {} }, paint { std::string (name) + ", paint", {} };
+
+    for (int i = 0; i < runs; ++i)
+    {
+        update.values.push_back (milliseconds ([&] { prepare (i); }));
+        paint.values.push_back (milliseconds ([&] { painter.paint (area()); }));
+    }
+
+    update.print();
+    paint.print();
+}
+
+std::string largeSong (int trackCount, int clipCount)
+{
+    juce::String script;
+    const int patternsPerTrack = 5, clipsPerTrack = clipCount / trackCount;
+
+    for (int t = 0; t < trackCount; ++t)
+    {
+        const auto n = juce::String (t);
+        script << "t" << n << "x = track.add('Track " << n << "')\n";
+
+        for (int p = 0; p < patternsPerTrack; ++p)
+        {
+            juce::String notes;
+            for (int bar = 0; bar < 4; ++bar)
+            {
+                if (bar > 0) notes << " | ";
+                for (int i = 0; i < 8; ++i) notes << "ABCDEFGA"[(i + p + t) % 8] << "4@" << juce::String (1.0 + i * 0.5) << ":.4 ";
+            }
+
+            script << "p" << n << "y" << p << " = pattern.add(t" << n << "x, len=4bar, notes='" << notes << "')\n";
+        }
+
+        for (int c = 0; c < clipsPerTrack; ++c)
+            script << "clip.place(p" << n << "y" << (c % patternsPerTrack) << ", at=" << (1 + c * 4) << ", len=4bar)\n";
+    }
+
+    return script.toStdString();
+}
+
+//==============================================================================
+int runBenchmark()
+{
+    std::unique_ptr<UiFixture> ui;
+    std::cout << "project of 100 tracks and 5000 clips: " << milliseconds ([&] { ui = std::make_unique<UiFixture> (largeSong (100, 5000)); }) / 1000.0 << " s to build with its views\n";
+    if (! ui->problem.empty()) { std::cerr << ui->problem << "\n"; return 1; }
+
+    auto& view = *ui->view;
+    view.setSize (1600, 1000);
+    auto& song = view.song();
+    auto& canvas = song.timeline();
+    auto& state = song.viewState();
+    Painter painter (view);
+    const auto all = [&] { return view.getLocalBounds(); };
+    const auto inView = [&] (juce::Component& c) { return view.getLocalArea (&c, c.getLocalBounds()); };
+    std::cout << "clips drawn: " << view.state().scene.clipList().size() << ", " << canvas.getWidth() << " x " << canvas.getHeight() << " timeline, milliseconds\n"
+              << juce::String().paddedRight (' ', 44) << "   median      95%      max\n";
+
+    const auto setZoom = [&] (double ticks) { state.axis = { ticks, 0.0 }; song.refresh(); };
+
+    for (auto [name, ticks] : { std::pair ("4 bars", 200.0), std::pair ("64 bars", 800.0), std::pair ("200 bars", 2300.0) })
+    {
+        setZoom (ticks);
+        painter.paint (all());
+        measure ((std::string ("whole window, ") + name).c_str(), 10, painter, all, [] (int) {});
+        measure ((std::string ("scroll, ") + name).c_str(), 30, painter, [&] { return inView (song); }, [&] (int i) { state.axis.scrollBy (i < 15 ? 37 : -37); state.scrollY += i % 2 == 0 ? 11 : -7; song.refresh(); });
+    }
+
+    setZoom (800.0);
+    measure ("zoom", 30, painter, [&] { return inView (song); }, [&] (int i) { state.axis.zoomAround (600, i < 15 ? 0.93 : 1.0 / 0.93, 4, 60000); song.refresh(); });
+
+    setZoom (800.0);
+    int playhead = 100;
+    measure ("playhead moves one pixel", 60, painter, [&] { return inView (canvas).withX (inView (canvas).getX() + playhead).withWidth (5); },
+             [&] (int) { ++playhead; ui->transport.setPosition ((notation::Ticks) (playhead * 800)); view.frameClock().tick (playhead / 60.0); });
+
+    measure ("frame with nothing moving", 60, painter, [] { return juce::Rectangle<int> (0, 0, 1, 1); }, [&] (int i) { view.frameClock().tick (100.0 + i / 60.0); });
+
+    // One clip, then many, dragged through the command layer.
+    for (int count : { 1, 50 })
+    {
+        std::vector<ClipRef> clips;
+        for (auto& c : view.state().scene.clipList()) if ((int) clips.size() < count) clips.push_back ({ c.number });
+        if (! ui->session.beginGesture ("Move")) return 1;
+        measure ((std::string ("drag of ") + std::to_string (count) + " clips").c_str(), 20, painter, [&] { return inView (canvas); },
+                 [&] (int i) { (void) ui->session.updateGesture<commands::ClipMove> ({ clips, ui->session.project().toPosition ((i + 1) * 960) }); });
+        ui->session.cancelGesture();
+    }
+
+    if (! ui->session.beginGesture ("Level")) return 1;
+    measure ("fader drag", 30, painter, [&] { return inView (song.trackList()); },
+             [&] (int i) { (void) ui->session.updateGesture ({ { { Kind::track, 1 }, "vol", std::to_string (-i) } }); });
+    ui->session.cancelGesture();
+
+    auto& dock = view.editors();
+    measure ("switch between Steps and Notes", 10, painter, all, [&] (int i) { dock.show (i % 2 == 0 ? ui::Editor::notes : ui::Editor::steps); });
+    return 0;
+}
+
+//==============================================================================
+void save (juce::Component& c, const juce::File& file)
+{
+    Painter painter (c);
+    painter.paint (c.getLocalBounds());
+    file.deleteFile();
+    juce::FileOutputStream out (file);
+    juce::PNGImageFormat().writeImageToStream (painter.image, out);
+    std::cout << file.getFullPathName() << "\n";
+}
+
+int saveShots (const juce::File& folder)
+{
+    folder.createDirectory();
+    UiFixture ui { demoSong };
+    if (! ui.problem.empty()) { std::cerr << ui.problem << "\n"; return 1; }
+
+    auto& view = *ui.view;
+    auto& w = view.state();
+    view.setSize (1600, 1000);
+    view.song().viewState().axis = { 57.0 * 15360 / view.song().timeline().getWidth(), 0.0 };
+    view.song().viewState().folded.insert (8);
+    view.song().refresh();
+    ui.transport.setPosition (15360 * 26 + 3840 * 2);
+    view.frameClock().tick (1.0);
+    const auto* beat = w.scene.clipAt (1, 15360 * 25);
+    w.selection.selectClip (beat->number, 8, 1);
+    save (view, folder.getChildFile ("main.png"));
+
+    view.song().viewState().folded.clear();
+    view.song().refresh();
+    save (view, folder.getChildFile ("group-open.png"));
+
+    w.selectTrack (9);
+    view.editors().show (ui::Editor::notes);
+    save (view, folder.getChildFile ("notes-docked.png"));
+    view.editors().setMaximised (true);
+    std::vector<ui::NoteKey> chord;
+    for (auto& n : w.scene.pattern (w.selection.pattern())->notes.at (9)) if (n.start == 15360 * 2) chord.push_back ({ 9, n.start, n.pitch });
+    w.selection.setNotes (chord);
+    save (view, folder.getChildFile ("notes.png"));
+    view.editors().setMaximised (false);
+    view.editors().show (ui::Editor::mixer);
+    save (view, folder.getChildFile ("mixer-empty.png"));
+    return 0;
+}
+}
+}
+
+int main (int argc, char** argv)
+{
+    juce::ScopedJuceInitialiser_GUI juce;
+    if (argc == 3 && juce::String (argv[1]) == "shots") return daw::test::saveShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
+    return daw::test::runBenchmark();
+}

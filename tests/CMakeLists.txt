@@ -23,3 +23,5 @@ target_link_libraries(daw_tests PRIVATE daw_commands daw_devices daw_engine Catc
 
 daw_use_precompiled_headers(daw_tests)
 catch_discover_tests(daw_tests)
+
+add_subdirectory(ui)
