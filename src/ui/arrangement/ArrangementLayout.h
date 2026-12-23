@@ -16,7 +16,18 @@ struct ArrangementState
     std::set<int> folded;               // groups that hide their tracks
     std::map<int, int> heights;         // only of tracks that differ from the default
 
-    static constexpr int trackHeight = 46, groupHeight = 80, smallest = 24, largest = 200;
+    /** Channels that show their automation: every curve they have, then the values that were
+        asked for and have none yet. The master has a row only while it is one of them. */
+    std::map<int, std::vector<AutomationKey>> openLanes;
+
+    /** Keeps a lane open that has nothing in it. */
+    void keepLane (int channel, const AutomationKey& key)
+    {
+        auto& asked = openLanes[channel];
+        if (std::find (asked.begin(), asked.end(), key) == asked.end()) asked.push_back (key);
+    }
+
+    static constexpr int trackHeight = 46, groupHeight = 80, masterHeight = 28, laneHeight = 40, smallest = 24, largest = 200;
     static constexpr double finest = 4.0, coarsest = 60000.0;       // ticks per pixel
 };
 
@@ -29,8 +40,19 @@ public:
     {
         int track = 0, y = 0, height = 0;
         bool isGroup = false;
+        int lanesHeight = 0;                            // of the automation below it
 
         int bottom() const      { return y + height; }
+        int end() const         { return bottom() + lanesHeight; }
+    };
+
+    /** The automation of one value. */
+    struct Lane
+    {
+        int channel = 0, y = 0;
+        AutomationKey key;
+
+        int bottom() const      { return y + ArrangementState::laneHeight; }
     };
 
     /** A clip as drawn on one row. */
@@ -67,10 +89,13 @@ public:
 
     const std::vector<Row>& rows() const                            { return rowList; }
     const std::vector<Block>& blocks (std::size_t row) const        { return blockLists[row]; }
-    int totalHeight() const                                         { return rowList.empty() ? 0 : rowList.back().bottom(); }
+    int totalHeight() const                                         { return rowList.empty() ? 0 : rowList.back().end(); }
 
     /** Heights here are of the content; add the scroll position to a view's own. */
     const Row* rowAt (int y) const;
+    const Row* rowOrLanesAt (int y) const;                          // the row, also from a lane below it
+    const Lane* laneAt (int y) const;
+    const std::vector<Lane>& lanes() const                          { return laneList; }
     const Row* rowOf (int track) const;
     std::size_t indexOf (const Row& r) const                        { return (std::size_t) (&r - rowList.data()); }
 
@@ -86,5 +111,8 @@ private:
     std::vector<Row> rowList;
     std::vector<std::vector<Block>> blockLists;         // by start
     std::map<int, std::size_t> rowPlaces;
+    std::vector<Lane> laneList;
+
+    void addRow (const Scene&, const ArrangementState&, int channel, int height, bool isGroup);
 };
 }

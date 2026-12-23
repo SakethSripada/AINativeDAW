@@ -21,6 +21,14 @@ void TrackList::toggle (int number, Part part)
 
 void TrackList::mouseDown (const juce::MouseEvent& e)
 {
+    if (const auto* lane = layout.laneAt (e.y + state.scrollY))
+    {
+        workspace.selectTrack (lane->channel);
+        if (e.mods.isPopupMenu() || e.x >= getWidth() - 24) showLaneMenu (*lane);
+        return;
+    }
+
+    if (const auto* row = layout.rowAt (e.y + state.scrollY); row != nullptr && row->track == masterChannel) return workspace.selectTrack (masterChannel);
     pressed = find (e.getPosition());
     const auto* t = workspace.scene.track (pressed.track);
     if (t == nullptr) return;
@@ -63,6 +71,10 @@ void TrackList::mouseDown (const juce::MouseEvent& e)
         case Part::fold:
             if (state.folded.erase (pressed.track) == 0) state.folded.insert (pressed.track);
             if (onLayoutChanged) onLayoutChanged();
+            break;
+
+        case Part::automation:
+            if (onToggleAutomation) onToggleAutomation (std::exchange (pressed, {}).track);
             break;
 
         case Part::edge:
@@ -111,14 +123,15 @@ void TrackList::mouseDrag (const juce::MouseEvent& e)
         {
             if (! isRealDrag (e)) break;
             const int y = e.y + state.scrollY;
-            const auto* over = layout.rowAt (juce::jlimit (0, juce::jmax (0, layout.totalHeight() - 1), y));
-            const int place = over == nullptr ? 0 : y < over->y + over->height / 2 ? over->y : over->bottom();
+            const auto* over = layout.rowOrLanesAt (juce::jlimit (0, juce::jmax (0, layout.totalHeight() - 1), y));
+            const int place = over == nullptr ? 0 : y < over->y + over->height / 2 ? over->y : over->end();
             if (std::exchange (insertionY, place) != place) repaint();
             break;
         }
 
         case Part::arm:
         case Part::fold:
+        case Part::automation:
         case Part::none:    break;
     }
 }
@@ -136,7 +149,8 @@ void TrackList::mouseUp (const juce::MouseEvent& e)
 
 void TrackList::dropTrack()
 {
-    const auto* above = insertionY > 0 ? layout.rowAt (insertionY - 1) : nullptr;
+    const auto* above = insertionY > 0 ? layout.rowOrLanesAt (insertionY - 1) : nullptr;
+    if (above != nullptr && above->track == masterChannel) above = layout.rows().size() > 1 ? above - 1 : nullptr;
     if (above != nullptr && above->track == pressed.track) return;
 
     commands::TrackMove::Args args { { TrackRef { pressed.track } }, {}, {} };
@@ -159,6 +173,7 @@ bool TrackList::cancelDrag()
 
 void TrackList::mouseMove (const juce::MouseEvent& e)
 {
+    setHoveredLane (layout.laneAt (e.y + state.scrollY));
     const auto now = find (e.getPosition());
     setMouseCursor (now.part == Part::edge ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor);
     if (now == hovered) return;
@@ -170,6 +185,7 @@ void TrackList::mouseMove (const juce::MouseEvent& e)
 
 void TrackList::mouseExit (const juce::MouseEvent&)
 {
+    setHoveredLane (nullptr);
     if (const auto* row = layout.rowOf (std::exchange (hovered, {}).track)) repaint (0, row->y - state.scrollY, getWidth(), row->height);
 }
 
@@ -218,6 +234,7 @@ void TrackList::finishRename (int number, bool shouldKeep)
 
 Hint TrackList::hintAt (juce::Point<int> p, juce::ModifierKeys)
 {
+    if (const auto* lane = pressed.track == 0 ? layout.laneAt (p.y + state.scrollY) : nullptr) return { values.nameOf (lane->key) + ", automation", { { "Right click", "Menu" } } };
     const auto over = pressed.track != 0 ? pressed : find (p);
     const auto* t = workspace.scene.track (over.track);
     if (t == nullptr) return { "Tracks", { { shortcutText (Action::addTrack), "New track" } } };
@@ -226,6 +243,7 @@ Hint TrackList::hintAt (juce::Point<int> p, juce::ModifierKeys)
     {
         case Part::arm:     return { t->name + (workspace.recording.isArmed (t->number) ? ", ready to record" : ", record"),
                                      { { "Click", workspace.recording.isArmed (t->number) ? "Don't record" : "Get ready to record" }, { "Right click", "Choose the input" } } };
+        case Part::automation: return { t->name + ", automation", { { "Click", state.openLanes.count (t->number) > 0 ? "Hide" : "Show" }, { shortcutText (Action::showAutomation), "Shortcut" } } };
         case Part::mute:    return { t->name + ", mute", { { "Click", t->mute ? "Unmute" : "Mute" }, { "Drag", "Several tracks" }, { "M", "Shortcut" } } };
         case Part::solo:    return { t->name + ", solo", { { "Click", t->solo ? "Unsolo" : "Solo" }, { "Drag", "Several tracks" }, { "S", "Shortcut" } } };
         case Part::fader:   return { t->name + ", " + decibelText (t->volume) + " dB", { { "Drag", "Level" }, { "Shift drag", "Fine" }, { "Alt click", "0 dB" } } };

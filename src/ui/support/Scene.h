@@ -2,6 +2,7 @@
 
 #include "commands/Transaction.h"
 #include "notation/Notes.h"
+#include "ui/support/Automation.h"
 #include "ui/support/TimeAxis.h"
 #include <unordered_map>
 
@@ -81,7 +82,7 @@ struct SectionItem
 class Scene
 {
 public:
-    enum Part { tracks = 1, mixer = 2, clips = 4, patterns = 8, song = 16, devices = 32, sections = 64, everything = 127 };
+    enum Part { tracks = 1, mixer = 2, clips = 4, patterns = 8, song = 16, devices = 32, sections = 64, automation = 128, everything = 255 };
 
     explicit Scene (const Project&);
 
@@ -102,6 +103,11 @@ public:
     /** The tracks that something is sent to, in track order. */
     const std::vector<int>& receivers() const               { return receiverList; }
     const std::vector<SectionItem>& sectionList() const     { return sectionItems; }    // by start
+
+    /** By channel, in the order of the track list, and in the order of the devices on it. */
+    const std::vector<AutomationItem>& automationList() const   { return automationItems; }
+    const AutomationItem* curve (const AutomationKey&) const;   // null if it isn't automated
+    bool isAutomated (int channel) const;
 
     const TrackItem* track (int number) const;
     const PatternItem* pattern (int number) const;
@@ -128,6 +134,7 @@ private:
     std::vector<PatternItem> patternItems;
     std::map<int, std::vector<DeviceItem>> deviceItems;     // by track
     std::vector<SectionItem> sectionItems;
+    std::vector<AutomationItem> automationItems;
     std::unordered_map<int, std::size_t> trackPlaces, patternPlaces, clipPlaces;
     Ticks ticksPerBar = 4 * notation::ticksPerBeat;
     double songTempo = 120.0, masterLevel = 0.0;
@@ -143,6 +150,8 @@ private:
     void readClips (const std::vector<int>& numbers);
     void readSong();
     void readSections();
+    void readAutomation();
+    void readAutomation (const std::vector<AutomationKey>&);
     void indexClips();
 };
 }

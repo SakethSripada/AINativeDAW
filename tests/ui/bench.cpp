@@ -319,6 +319,20 @@ int saveShots (const juce::File& folder)
     view.song().refresh();
     save (view, folder.getChildFile ("group-open.png"));
 
+    if (const auto done = ui.session.run (R"(automation.set(t9.vol, '1=-60dB 5=-9.8dB 29=-9.8dB~.6 33=-24dB_ 34=-9.8dB 53=-9.8dB~-.4 57=-60dB')
+f = device.add(t9, 'filter')
+automation.set(f.cutoff, '1=300Hz~.4 9=6kHz_ 17=900Hz 25=9kHz~-.7 33=1.2kHz 57=4kHz')
+automation.set(master.vol, '1=0dB 53=0dB~.3 57=-60dB'))", {}); ! done) { std::cerr << done.error().message << "\n"; return 1; }
+    view.song().viewState().folded.insert (8);
+    view.song().toggleAutomation (9);
+    view.song().showAutomation ({ ui::trackRef (9), "pan" });
+    view.song().toggleAutomation (ui::masterChannel);
+    save (view, folder.getChildFile ("automation.png"));
+    view.song().toggleAutomation (9);
+    view.song().toggleAutomation (ui::masterChannel);
+    view.song().viewState().folded.clear();
+    view.song().refresh();
+
     w.selectTrack (9);
     view.editors().show (ui::Editor::notes);
     save (view, folder.getChildFile ("notes-docked.png"));

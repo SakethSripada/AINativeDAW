@@ -1,4 +1,5 @@
 #include "Scene.h"
+#include "commands/Properties.h"
 #include "devices/DevicePlugin.h"
 #include "model/Clips.h"
 #include "model/Patterns.h"
@@ -19,6 +20,7 @@ void Scene::reload()
     readPatterns();
     readClips();
     readSections();
+    readAutomation();
 }
 
 int Scene::update (const std::vector<commands::Change>& changes)
@@ -27,10 +29,17 @@ int Scene::update (const std::vector<commands::Change>& changes)
     int parts = 0;
     bool allPatterns = false, allClips = false;
     std::set<int> movedClips, editedPatterns;
+    std::vector<AutomationKey> editedCurves;
 
     for (auto& c : changes)
     {
         const bool isValue = c.type == Type::changed;
+
+        if (isValue && c.property.ends_with (commands::automationSuffix))
+        {
+            editedCurves.push_back ({ c.object, c.property.substr (0, c.property.size() - commands::automationSuffix.size()) });
+            continue;
+        }
 
         switch (c.object.kind)
         {
@@ -77,6 +86,10 @@ int Scene::update (const std::vector<commands::Change>& changes)
                 readPattern (patternItems[place->second], daw::patterns::find (project, number));
     }
 
+    // A section takes the points in it along, and points stay in their bars when the tempo changes.
+    if (parts & (tracks | devices | sections | song)) { readAutomation(); parts |= automation; }
+    else if (! editedCurves.empty()) { readAutomation (editedCurves); parts |= automation; }
+
     if (allClips) readClips();
     else if (! movedClips.empty()) readClips ({ movedClips.begin(), movedClips.end() });
 
@@ -107,6 +120,41 @@ void Scene::readSections()
 {
     sectionItems.clear();
     for (auto& s : daw::sections::all (project)) sectionItems.push_back ({ s.number, juce::String::fromUTF8 (s.name.c_str()), s.start, s.end });
+}
+
+void Scene::readAutomation()
+{
+    automationItems.clear();
+    const auto add = [&] (int channel) { for (auto& item : ui::readAutomation (project, channel)) automationItems.push_back (std::move (item)); };
+    for (auto& t : trackItems) add (t.number);
+    add (masterChannel);
+}
+
+/** Only these, which is quick enough for every step of a drag. */
+void Scene::readAutomation (const std::vector<AutomationKey>& keys)
+{
+    for (auto& key : keys)
+    {
+        const auto known = std::find_if (automationItems.begin(), automationItems.end(), [&] (auto& item) { return item.key == key; });
+        const auto property = project.exists (key.ref) ? commands::findProperty (project, key.ref, key.property) : Error {};
+        auto* parameter = property ? commands::parameterOf (project, key.ref, *property) : nullptr;
+        const bool hasPoints = parameter != nullptr && parameter->hasAutomationPoints();
+
+        // The first or last point of a curve adds or removes an item.
+        if (known == automationItems.end() || ! hasPoints) return readAutomation();
+        known->points = commands::automationPoints (project, *parameter);
+    }
+}
+
+const AutomationItem* Scene::curve (const AutomationKey& key) const
+{
+    const auto found = std::find_if (automationItems.begin(), automationItems.end(), [&] (auto& item) { return item.key == key; });
+    return found != automationItems.end() ? &*found : nullptr;
+}
+
+bool Scene::isAutomated (int channel) const
+{
+    return std::any_of (automationItems.begin(), automationItems.end(), [=] (auto& item) { return item.channel == channel; });
 }
 
 void Scene::readTracks()

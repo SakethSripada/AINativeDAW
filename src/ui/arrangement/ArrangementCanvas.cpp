@@ -11,7 +11,8 @@ namespace daw::ui
 using Block = ArrangementLayout::Block;
 using Zone = ArrangementLayout::Zone;
 
-ArrangementCanvas::ArrangementCanvas (Workspace& w, ArrangementState& s, ArrangementLayout& l) : workspace (w), state (s), layout (l)
+ArrangementCanvas::ArrangementCanvas (Workspace& w, ArrangementState& s, ArrangementLayout& l, const LaneValues& values)
+    : workspace (w), state (s), layout (l), lanes (*this, values)
 {
     setOpaque (true);
     setTitle ("Timeline");
@@ -100,6 +101,7 @@ void ArrangementCanvas::paint (juce::Graphics& g)
         paintRow (g, row, visible);
     }
 
+    lanes.paint (g, visible);
     paintMarks (g);
     if (workspace.recording.isRecording()) paintRecording (g);
     if (workspace.scene.clipList().empty() && workspace.marks().clips.empty()) paintEmptyState (g);
@@ -272,7 +274,7 @@ void ArrangementCanvas::mouseDown (const juce::MouseEvent& e)
 {
     if (drag != nullptr) return;        // another button during a drag
 
-    if (e.mods.isPopupMenu() && workspace.tool() != Tool::draw)
+    if (e.mods.isPopupMenu() && ! isInLane (e.getPosition()) && workspace.tool() != Tool::draw)
     {
         const auto hit = layout.hitTest (toContent (e.getPosition()), state.axis);
         if (! hit) return;
@@ -291,11 +293,13 @@ void ArrangementCanvas::mouseDown (const juce::MouseEvent& e)
 std::unique_ptr<CanvasDrag> ArrangementCanvas::beginDrag (const juce::MouseEvent& e)
 {
     if (e.mods.isMiddleButtonDown()) return makePanDrag (*this);
+    if (isInLane (e.getPosition())) return lanes.beginDrag (e);
     if (e.mods.isPopupMenu())        return makeEraseDrag (*this);
 
     const auto hit = layout.hitTest (toContent (e.getPosition()), state.axis);
     const auto* row = layout.rowAt (toContent (e.getPosition()).y);
     if (row != nullptr && ! hit) workspace.selectTrack (row->track);
+    if (row != nullptr && row->track == masterChannel) return nullptr;      // it has no clips
 
     if (hit && e.mods.isCommandDown())
     {
@@ -365,6 +369,9 @@ void ArrangementCanvas::setHovered (const ArrangementLayout::Hit& hit)
 
 void ArrangementCanvas::mouseMove (const juce::MouseEvent& e)
 {
+    if (lanes.setHovered (lanes.hitTest (e.getPosition()))) repaint();
+    if (isInLane (e.getPosition())) { setHovered ({}); return setMouseCursor (lanes.cursorAt (e.getPosition())); }
+
     const auto hit = layout.hitTest (toContent (e.getPosition()), state.axis);
     setHovered (hit);
     const auto tool = workspace.tool();
@@ -374,15 +381,26 @@ void ArrangementCanvas::mouseMove (const juce::MouseEvent& e)
                     : ! hit && tool == Tool::draw ? juce::MouseCursor::CrosshairCursor : juce::MouseCursor::NormalCursor);
 }
 
-void ArrangementCanvas::mouseExit (const juce::MouseEvent&)     { if (drag == nullptr) setHovered ({}); }
+void ArrangementCanvas::mouseExit (const juce::MouseEvent&)     
+{
+    if (drag != nullptr) return;
+    setHovered ({});
+    if (lanes.setHovered ({})) repaint();
+}
 
 void ArrangementCanvas::mouseDoubleClick (const juce::MouseEvent& e)
 {
+    if (e.mods.isLeftButtonDown() && isInLane (e.getPosition()))
+    {
+        cancelDrag();
+        return lanes.doubleClick (e);
+    }
+
     if (! e.mods.isLeftButtonDown() || workspace.tool() != Tool::pointer) return;
     cancelDrag();
     const auto p = toContent (e.getPosition());
     const auto* row = layout.rowAt (p.y);
-    if (row == nullptr) return;
+    if (row == nullptr || row->track == masterChannel) return;
 
     if (const auto hit = layout.hitTest (p, state.axis))
     {
@@ -434,6 +452,8 @@ void ArrangementCanvas::mouseMagnify (const juce::MouseEvent& e, float factor)
 Hint ArrangementCanvas::hintAt (juce::Point<int> p, juce::ModifierKeys mods)
 {
     if (drag != nullptr) return { drag->describe(), { { "Alt", "Ignore grid" }, { "Esc", "Cancel" } } };
+
+    if (isInLane (p)) return lanes.hintAt (p, mods);
 
     const auto& scene = workspace.scene;
     const auto time = barText (scene, state.axis.toTicks (p.x));

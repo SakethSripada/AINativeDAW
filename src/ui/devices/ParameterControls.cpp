@@ -20,6 +20,8 @@ juce::PopupMenu parameterMenu (ShownDevice& device, int index, std::function<voi
     juce::PopupMenu menu;
     if (type) menu.addItem ("Type value", std::move (type));
     menu.addItem ("Reset to " + parameterText (info, info.defaultValue), [&device, &info] { device.set (info.id, info.defaultValue); });
+    if (info.automatable)
+        menu.addItem ("Show automation", [&device, &info] { if (auto& show = device.workspace.onShowAutomation) show ({ deviceRef (device.number), std::string (info.id) }); });
     menu.addSeparator();
     menu.addItem ("Copy value", [&device, &info, index] { juce::SystemClipboard::copyTextToClipboard (parameterText (info, device.value (index))); });
     menu.addItem ("Paste value", pasted.has_value(), false, [&device, &info, pasted] { device.set (info.id, *pasted); });

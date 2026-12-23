@@ -52,6 +52,7 @@ public:
 
     std::function<void (Editor)> onOpenEditor;
     std::function<void (TimeRange)> onReveal;               // brings a part of the song into view
+    std::function<void (AutomationKey)> onShowAutomation;   // opens its lane in the arrangement
     std::function<void (juce::String)> onProblem;           // a sentence for the hint bar
 
     //==============================================================================

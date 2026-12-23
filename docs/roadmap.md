@@ -32,7 +32,8 @@ application.
 - [x] Recording audio and MIDI into tracks, and playing from the computer's keyboard
 - [ ] Choosing between takes
 - [x] Automation as commands
-- [ ] Automation lanes, and modulation
+- [x] Automation lanes in the arrangement
+- [ ] Modulation of any value by envelopes and LFOs
 - [x] Sends and buses
 - [x] Sections
 - [x] Mix analysis for agents: loudness, spectrum, stereo width, masking

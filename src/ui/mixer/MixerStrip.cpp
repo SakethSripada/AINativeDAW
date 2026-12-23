@@ -28,6 +28,20 @@ MixerStrip::MixerStrip (Workspace& w, StripGroup& g, int number) : channel (numb
     pan.onBegin = [this] { group.beginChange ("Pan of " + channelName()); };
     pan.onChange = [this] (double v) { group.setPan (channel, v); };
     fader.onEnd = pan.onEnd = [this] (bool shouldKeep) { group.endChange (shouldKeep); };
+
+    const auto menuFor = [this] (ValueControl& control, const char* property)
+    {
+        control.onMenu = [this, &control, property]
+        {
+            juce::PopupMenu menu;
+            menu.addItem ("Type value", [&control] { control.showEditor(); });
+            menu.addItem ("Show automation", [this, property] { if (workspace.onShowAutomation) workspace.onShowAutomation ({ channelRef (channel), property }); });
+            menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
+        };
+    };
+
+    menuFor (fader, "vol");
+    menuFor (pan, "pan");
     update();
 }
 

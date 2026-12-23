@@ -29,6 +29,29 @@ juce::PopupMenu sourceMenu (Workspace& workspace, int number)
 }
 }
 
+juce::PopupMenu automationMenu (Workspace& workspace, int channel)
+{
+    const auto choices = automationChoices (workspace.session.project(), channel);
+    juce::PopupMenu menu;
+
+    const auto add = [&] (juce::PopupMenu& to, const AutomationChoices::Choice& c)
+    {
+        to.addItem (c.name, true, workspace.scene.curve (c.key) != nullptr, [&workspace, key = c.key] { if (workspace.onShowAutomation) workspace.onShowAutomation (key); });
+    };
+
+    for (auto& c : choices.channel) add (menu, c);
+    if (! choices.devices.empty()) menu.addSeparator();
+
+    for (auto& device : choices.devices)
+    {
+        juce::PopupMenu values;
+        for (auto& c : device.values) add (values, c);
+        menu.addSubMenu (device.name, values);
+    }
+
+    return menu;
+}
+
 void showSourceMenu (Workspace& workspace, int number)
 {
     sourceMenu (workspace, number).showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (220).withStandardItemHeight (24));
@@ -66,6 +89,7 @@ void showTrackMenu (Workspace& workspace, int number, std::function<void()> rena
     menu.addSubMenu ("Colour", colours);
     add ("Duplicate", Action::duplicateTrack, Icon::copy, [&workspace, number] { workspace.perform<commands::TrackCopy> ({ TrackRef { number }, {} }); });
     if (! t->isGroup) add ("Group", Action::groupTracks, Icon::folder, [&workspace, number] { workspace.perform<commands::TrackGroup> ({ "Group", std::vector { TrackRef { number } } }); });
+    menu.addSubMenu ("Automate", automationMenu (workspace, number));
     if (! t->isGroup) menu.addSubMenu ("Record from", sourceMenu (workspace, number));
     menu.addSeparator();
     add ("Delete", Action::deleteTrack, Icon::bin, [&workspace, number] { workspace.perform<commands::TrackDelete> ({ { TrackRef { number } } }); });

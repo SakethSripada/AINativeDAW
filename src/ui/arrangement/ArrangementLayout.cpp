@@ -1,14 +1,35 @@
 #include "ArrangementLayout.h"
+#include "ui/support/Selection.h"
 
 namespace daw::ui
 {
+void ArrangementLayout::addRow (const Scene& scene, const ArrangementState& state, int channel, int height, bool isGroup)
+{
+    Row row { channel, totalHeight(), height, isGroup };
+
+    if (const auto open = state.openLanes.find (channel); open != state.openLanes.end())
+    {
+        const auto add = [&] (const AutomationKey& key)
+        {
+            laneList.push_back ({ channel, row.end(), key });
+            row.lanesHeight += ArrangementState::laneHeight;
+        };
+
+        for (auto& item : scene.automationList()) if (item.channel == channel) add (item.key);
+        for (auto& key : open->second)            if (scene.curve (key) == nullptr) add (key);
+    }
+
+    rowPlaces[channel] = rowList.size();
+    rowList.push_back (row);
+}
+
 void ArrangementLayout::update (const Scene& scene, const ArrangementState& state)
 {
     rowList.clear();
     rowPlaces.clear();
+    laneList.clear();
 
     std::map<int, int> foldedInto;      // a hidden track and the group whose row stands for it
-    int y = 0;
 
     for (auto& t : scene.trackList())
     {
@@ -21,10 +42,10 @@ void ArrangementLayout::update (const Scene& scene, const ArrangementState& stat
 
         const auto own = state.heights.find (t.number);
         const int height = own != state.heights.end() ? own->second : t.isGroup ? ArrangementState::groupHeight : ArrangementState::trackHeight;
-        rowPlaces[t.number] = rowList.size();
-        rowList.push_back ({ t.number, y, height, t.isGroup });
-        y += height;
+        addRow (scene, state, t.number, height, t.isGroup);
     }
+
+    if (state.openLanes.count (masterChannel) > 0) addRow (scene, state, masterChannel, ArrangementState::masterHeight, false);
 
     blockLists.resize (rowList.size());
     for (auto& list : blockLists) list.clear();
@@ -69,12 +90,26 @@ void ArrangementLayout::update (const Scene& scene, const ArrangementState& stat
     }
 }
 
-const ArrangementLayout::Row* ArrangementLayout::rowAt (int y) const
+const ArrangementLayout::Row* ArrangementLayout::rowOrLanesAt (int y) const
 {
     const auto after = std::upper_bound (rowList.begin(), rowList.end(), y, [] (int value, const Row& r) { return value < r.y; });
     if (after == rowList.begin()) return nullptr;
     const auto& row = *std::prev (after);
-    return y < row.bottom() ? &row : nullptr;
+    return y < row.end() ? &row : nullptr;
+}
+
+const ArrangementLayout::Row* ArrangementLayout::rowAt (int y) const
+{
+    const auto* row = rowOrLanesAt (y);
+    return row != nullptr && y < row->bottom() ? row : nullptr;
+}
+
+const ArrangementLayout::Lane* ArrangementLayout::laneAt (int y) const
+{
+    const auto after = std::upper_bound (laneList.begin(), laneList.end(), y, [] (int value, const Lane& l) { return value < l.y; });
+    if (after == laneList.begin()) return nullptr;
+    const auto& lane = *std::prev (after);
+    return y < lane.bottom() ? &lane : nullptr;
 }
 
 const ArrangementLayout::Row* ArrangementLayout::rowOf (int track) const

@@ -3,6 +3,7 @@ add_executable(daw_ui_tests
     UiFixture.h
     arrangement_test.cpp
     audio_test.cpp
+    automation_test.cpp
     browser_test.cpp
     collect_test.cpp
     devices_test.cpp

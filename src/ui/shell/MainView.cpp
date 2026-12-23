@@ -35,6 +35,7 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     workspace.onProblem = [this] (juce::String text) { hints.say (text); };
     workspace.onOpenEditor = [this] (Editor e) { dock.show (e); focus (dock.currentPane()); };
     workspace.onReveal = [this] (TimeRange range) { arrangement.reveal (range); };
+    workspace.onShowAutomation = [this] (AutomationKey key) { arrangement.showAutomation (key); };
     hints.onStatusClicked = [this] { perform (Action::settings); };
 
     if (host.proposals != nullptr)

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/arrangement/ArrangementLayout.h"
+#include "ui/arrangement/LaneValues.h"
 #include "ui/browser/BrowserItem.h"
 #include "ui/controls/ValueControl.h"
 #include "ui/support/Workspace.h"
@@ -13,10 +13,11 @@ class TrackList final : public juce::Component, public HintSource, public DropRe
                         private Workspace::Listener
 {
 public:
-    TrackList (Workspace&, ArrangementState&, ArrangementLayout&);
+    TrackList (Workspace&, ArrangementState&, ArrangementLayout&, const LaneValues&);
     ~TrackList() override;
 
     std::function<void()> onLayoutChanged;          // a group folded or a height changed
+    std::function<void (int channel)> onToggleAutomation;
     std::function<void (const juce::MouseEvent&, const juce::MouseWheelDetails&)> onWheel;
 
     void rename (int track);
@@ -35,12 +36,12 @@ public:
     std::optional<Drop> dropAt (juce::Point<int>, const BrowserItems&) override;
 
 private:
-    enum class Part { none, name, arm, mute, solo, fader, fold, edge };
+    enum class Part { none, name, arm, mute, solo, fader, fold, edge, automation };
 
     /** Where the parts of one header are, in this component's coordinates. */
     struct Places
     {
-        juce::Rectangle<int> row, icon, name, arm, mute, solo, fader, level, fold, meter;
+        juce::Rectangle<int> row, icon, name, arm, mute, solo, fader, level, fold, automation, meter;
         Places (const ArrangementLayout::Row&, const TrackItem&, int scrollY, int width);
         Part at (juce::Point<int>) const;
     };
@@ -50,6 +51,7 @@ private:
     Workspace& workspace;
     ArrangementState& state;
     ArrangementLayout& layout;
+    const LaneValues& values;
     Hovered hovered, pressed;
     ValueSpec levelSpec = ValueSpec::level ("Level");
     FineDrag faderDrag;
@@ -61,7 +63,15 @@ private:
     std::unique_ptr<juce::TextEditor> editor;
     std::map<int, std::pair<int, int>> drawnMeters; // pixels last drawn, left and right
 
+    std::map<int, juce::String> drawnValues;        // of the lanes, by height in the content
+    AutomationKey hoveredLane;
+
     Hovered find (juce::Point<int>) const;
+    juce::Rectangle<int> areaOf (const ArrangementLayout::Lane&) const;
+    void paintLane (juce::Graphics&, const ArrangementLayout::Lane&);
+    void paintMaster (juce::Graphics&, const ArrangementLayout::Row&);
+    void setHoveredLane (const ArrangementLayout::Lane*);
+    void showLaneMenu (const ArrangementLayout::Lane&);
     void paintTrack (juce::Graphics&, const TrackItem&, const Places&);
     void toggle (int track, Part);
     void dropTrack();

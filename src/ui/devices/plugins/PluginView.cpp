@@ -55,6 +55,13 @@ void PluginView::showParameter (int index, te::AutomatableParameter& parameter)
     bar->onBegin = [this, name] { device.begin (name); };
     bar->onChange = [this, change] (double v) { device.changeProperties ({ change (v) }); };
     bar->onEnd = [this] (bool shouldKeep) { device.end (shouldKeep); };
+    bar->onMenu = [this, index, name]
+    {
+        juce::PopupMenu menu;
+        menu.addItem ("Type value", [this, index] { bars[(std::size_t) index]->showEditor(); });
+        menu.addItem ("Show automation", [this, name] { if (auto& show = device.workspace.onShowAutomation) show ({ deviceRef (device.number), name.toStdString() }); });
+        menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
+    };
     addAndMakeVisible (*bar);
 }
 

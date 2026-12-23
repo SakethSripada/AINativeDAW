@@ -5,6 +5,11 @@
 
 namespace daw::commands
 {
+bool isStepped (const PropertyInfo& property, const te::AutomatableParameter& parameter)
+{
+    return property.type == PropertyInfo::Type::toggle || property.type == PropertyInfo::Type::choice || parameter.isDiscrete();
+}
+
 namespace
 {
 struct Target
@@ -21,12 +26,6 @@ Result<Target> targetFor (Transaction& t, const PropertyRef& value)
     auto* parameter = parameterOf (t.project, value.ref, *property);
     if (parameter == nullptr) return Error { value.ref.toString() + "." + property->name + " can't be automated" };
     return Target { *property, parameter, &t.project.undo() };
-}
-
-/** Whether there is nothing between two values, so that a curve can only jump. */
-bool isStepped (const PropertyInfo& property, const te::AutomatableParameter& parameter)
-{
-    return property.type == PropertyInfo::Type::toggle || property.type == PropertyInfo::Type::choice || parameter.isDiscrete();
 }
 
 notation::Ticks ticksAt (const Project& p, te::TimePosition time)
@@ -87,7 +86,7 @@ Result<Ok> AutomationSet::run (Transaction& t, const Args& a)
     removePoints (t.project, *target, range.from, range.end);
     auto& curve = target->parameter->getCurve();
     for (auto& point : converted) curve.addPoint (point.time, point.value, point.curve, target->undo);
-    t.changed (a.value.ref, target->property.name + " automation");
+    t.changed (a.value.ref, target->property.name + std::string (automationSuffix));
     return Ok {};
 }
 
@@ -97,8 +96,37 @@ Result<Ok> AutomationClear::run (Transaction& t, const Args& a)
     if (! target) return target.error();
     const auto range = rangeOf (t.project, a.bars);
     removePoints (t.project, *target, range.from, range.end);
-    t.changed (a.value.ref, target->property.name + " automation");
+    t.changed (a.value.ref, target->property.name + std::string (automationSuffix));
     return Ok {};
+}
+
+Result<Ok> AutomationDraw::run (Transaction& t, const Args& a)
+{
+    const auto target = targetFor (t, a.value);
+    if (! target) return target.error();
+    auto& curve = target->parameter->getCurve();
+    const auto& scale = target->parameter->valueRange;
+    const bool holds = isStepped (target->property, *target->parameter);
+
+    removePoints (t.project, *target, 0, std::numeric_limits<notation::Ticks>::max());
+    for (auto& p : a.points)
+        curve.addPoint (timeAt (t.project, p.at), scale.snapToLegalValue (scale.convertFrom0to1 (juce::jlimit (0.0f, 1.0f, p.level))), holds ? notation::hold : p.bend, target->undo);
+
+    t.changed (a.value.ref, target->property.name + std::string (automationSuffix));
+    return Ok {};
+}
+
+std::vector<AutomationPoint> automationPoints (const Project& p, te::AutomatableParameter& parameter)
+{
+    const auto& curve = parameter.getCurve();
+    const auto& scale = parameter.valueRange;
+    std::vector<AutomationPoint> points;
+    points.reserve ((std::size_t) curve.getNumPoints());
+
+    for (int i = 0; i < curve.getNumPoints(); ++i)
+        points.push_back ({ ticksAt (p, curve.getPointTime (i)), scale.convertTo0to1 (scale.getRange().clipValue (curve.getPointValue (i))), curve.getPointCurve (i) });
+
+    return points;
 }
 
 //==============================================================================

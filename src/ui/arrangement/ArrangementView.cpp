@@ -1,5 +1,6 @@
 #include "ArrangementView.h"
 #include "commands/PatternCommands.h"
+#include "commands/Routing.h"
 #include "commands/TrackCommands.h"
 #include "ui/support/Prompt.h"
 #include "ui/support/Snap.h"
@@ -18,7 +19,7 @@ std::vector<Segmented::Option> toolOptions()
 }
 
 ArrangementView::ArrangementView (Workspace& w)
-    : workspace (w), actions (w, state), canvas (w, state, layout), list (w, state, layout), sections (w, state), ruler (w.scene, state.axis), tools ("Tool", toolOptions())
+    : workspace (w), actions (w, state), canvas (w, state, layout, laneValues), list (w, state, layout, laneValues), sections (w, state), ruler (w.scene, state.axis), tools ("Tool", toolOptions())
 {
     setTitle ("Arrangement");
     setOpaque (true);
@@ -30,6 +31,7 @@ ArrangementView::ArrangementView (Workspace& w)
     canvas.onViewMoved = [this] { viewMoved(); };
     canvas.onClipMenu = [this] (int clip, Ticks at) { showClipMenu (clip, at); };
     list.onLayoutChanged = [this] { layoutChanged(); };
+    list.onToggleAutomation = [this] (int channel) { toggleAutomation (channel); };
     list.onWheel = sections.onWheel = ruler.onWheel = [this] (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) { canvas.mouseWheelMove (e.getEventRelativeTo (&canvas), wheel); };
 
     ruler.onLocate = [this] (Ticks t) { workspace.transport.setPosition (t); };
@@ -126,6 +128,7 @@ void ArrangementView::resized()
 void ArrangementView::layoutChanged()
 {
     layout.update (workspace.scene, state);
+    laneValues.update (workspace.session.project(), layout.lanes());
     viewMoved();
 }
 
@@ -185,6 +188,32 @@ void ArrangementView::reveal (TimeRange range)
     if ((double) range.start >= state.axis.origin && (double) range.end <= state.axis.origin + (double) shown) return;
     if (range.end - range.start > shown) state.axis.fit (range.start, range.end, canvas.getWidth() - 20.0, ArrangementState::finest, ArrangementState::coarsest);
     else                                 state.axis.origin = juce::jmax (0.0, (double) range.start - 24.0 * state.axis.ticksPerPixel);
+    viewMoved();
+}
+
+void ArrangementView::toggleAutomation (int channel)
+{
+    if (state.openLanes.erase (channel) > 0) return layoutChanged();
+
+    // Something to draw on for a track without any: its level is what is automated most.
+    if (! workspace.scene.isAutomated (channel)) return showAutomation ({ channelRef (channel), "vol" });
+    state.openLanes[channel];
+    layoutChanged();
+}
+
+void ArrangementView::showAutomation (const AutomationKey& key)
+{
+    const auto& project = workspace.session.project();
+    if (! project.exists (key.ref)) return;
+    const auto owner = key.ref.kind == Kind::device ? commands::channelOf (project, *project.device (key.ref.number)) : key.ref;
+    const int channel = owner.kind == Kind::master ? masterChannel : owner.number;
+    for (const auto* t = workspace.scene.track (channel); t != nullptr; t = workspace.scene.track (t->parent)) state.folded.erase (t->parent);
+
+    state.keepLane (channel, key);
+    layoutChanged();
+
+    for (auto& lane : layout.lanes())
+        if (lane.key == key) state.scrollY = juce::jlimit (juce::jmax (0, lane.bottom() - canvas.getHeight()), juce::jmax (0, lane.y), state.scrollY);
     viewMoved();
 }
 

@@ -43,6 +43,7 @@ const std::vector<ActionInfo>& allActions()
         { Action::muteTrack,         "Mute",                 "Track",   { key ('m') }, true },
         { Action::soloTrack,         "Solo",                 "Track",   { key ('s') } },
         { Action::armTrack,          "Ready to record",      "Track",   { key ('r', shift) } },
+        { Action::showAutomation,    "Automation",           "Track",   { key ('a') } },
         { Action::previousTrack,     "Previous track",       "Track",   { key (K::upKey, ctrl) }, true },
         { Action::nextTrack,         "Next track",           "Track",   { key (K::downKey, ctrl) } },
 

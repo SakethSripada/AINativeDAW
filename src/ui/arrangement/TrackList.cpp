@@ -43,6 +43,7 @@ TrackList::Places::Places (const ArrangementLayout::Row& r, const TrackItem& t, 
     auto below = content.withTrimmedTop (26).withHeight (14).withTrimmedLeft (21);
     level = below.removeFromRight (34);
     fader = below.withTrimmedRight (6);
+    automation = juce::Rectangle<int> (icon.getX() - 1, below.getY() - 1, 16, 16);
     if (t.isGroup) fold = r.height >= 62 ? content.withTrimmedTop (44).withHeight (16).withTrimmedLeft (21) : icon;
 }
 
@@ -54,12 +55,13 @@ TrackList::Part TrackList::Places::at (juce::Point<int> p) const
     if (mute.contains (p))                              return Part::mute;
     if (solo.contains (p))                              return Part::solo;
     if (fader.expanded (2, 2).contains (p))             return Part::fader;
+    if (automation.contains (p))                        return Part::automation;
     if (fold.contains (p))                              return Part::fold;
     return Part::name;
 }
 
 //==============================================================================
-TrackList::TrackList (Workspace& w, ArrangementState& s, ArrangementLayout& l) : workspace (w), state (s), layout (l)
+TrackList::TrackList (Workspace& w, ArrangementState& s, ArrangementLayout& l, const LaneValues& v) : workspace (w), state (s), layout (l), values (v)
 {
     setOpaque (true);
     setTitle ("Tracks");
@@ -102,6 +104,15 @@ void TrackList::frame (double)
         drawn = now;
         repaint (meter.withTop (meter.getBottom() - high - 2).withBottom (meter.getBottom() - low + 1));
     }
+
+    for (auto& lane : layout.lanes())
+    {
+        const auto area = areaOf (lane);
+        const auto* value = area.intersects (visible) ? values.find (lane.key) : nullptr;
+        if (value == nullptr) continue;
+        auto text = value->textFor (value->level());
+        if (auto& drawn = drawnValues[lane.y]; std::exchange (drawn, text) != text) repaint (area);
+    }
 }
 
 //==============================================================================
@@ -112,10 +123,13 @@ void TrackList::paint (juce::Graphics& g)
 
     for (auto& row : layout.rows())
     {
-        if (row.bottom() - state.scrollY <= visible.getY()) continue;
+        if (row.end() - state.scrollY <= visible.getY()) continue;
         if (row.y - state.scrollY >= visible.getBottom()) break;
         if (const auto* track = workspace.scene.track (row.track)) paintTrack (g, *track, Places (row, *track, state.scrollY, getWidth()));
+        else paintMaster (g, row);
     }
+
+    for (auto& lane : layout.lanes()) if (areaOf (lane).intersects (visible)) paintLane (g, lane);
 
     if (insertionY >= 0)
     {
@@ -143,6 +157,13 @@ void TrackList::paintTrack (juce::Graphics& g, const TrackItem& t, const Places&
         if (! t.isGroup) drawLetterToggle (g, p.arm.withSizeKeepingCentre (toggleWidth, toggleHeight), "R", workspace.recording.isArmed (t.number), colour::record, partHovered (Part::arm), false, isCurrent);
         drawLetterToggle (g, p.mute.withSizeKeepingCentre (toggleWidth, toggleHeight), "M", t.mute, colour::mute, partHovered (Part::mute), t.isSilenced, isCurrent);
         drawLetterToggle (g, p.solo.withSizeKeepingCentre (toggleWidth, toggleHeight), "S", t.solo, colour::solo, partHovered (Part::solo), false, isCurrent);
+
+        const bool isOpen = state.openLanes.count (t.number) > 0;
+        if (! p.automation.isEmpty() && (isOpen || hovered.track == t.number || workspace.scene.isAutomated (t.number)))
+        {
+            g.setColour (isOpen ? colour::on : partHovered (Part::automation) ? colour::text : workspace.scene.isAutomated (t.number) ? colour::text2 : colour::textOff);
+            drawIcon (g, Icon::automation, p.automation.toFloat(), 13.0f);
+        }
 
         if (! p.fader.isEmpty())
         {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/arrangement/ClipPainter.h"
+#include "ui/arrangement/LaneEditor.h"
 #include "ui/browser/BrowserItem.h"
 #include "ui/support/CanvasDrag.h"
 #include "ui/support/Pane.h"
@@ -12,7 +13,7 @@ namespace daw::ui
 class ArrangementCanvas final : public juce::Component, public HintSource, public DropReceiver, public FrameClock::Client
 {
 public:
-    ArrangementCanvas (Workspace&, ArrangementState&, ArrangementLayout&);
+    ArrangementCanvas (Workspace&, ArrangementState&, ArrangementLayout&, const LaneValues&);
     ~ArrangementCanvas() override;
 
     std::function<void()> onViewMoved;                      // the scroll position or zoom changed here
@@ -48,6 +49,7 @@ public:
 
 private:
     ClipPainter painter;
+    LaneEditor lanes;
     std::unique_ptr<CanvasDrag> drag;
     juce::Rectangle<int> marquee;
     int hoveredClip = 0, hoveredPattern = 0;
@@ -55,6 +57,7 @@ private:
     std::optional<Ticks> dropLine;
     bool isFollowing = true, wasPlaying = false, wasRecording = false;
 
+    bool isInLane (juce::Point<int> p) const        { return layout.laneAt (toContent (p).y) != nullptr; }
     std::unique_ptr<CanvasDrag> beginDrag (const juce::MouseEvent&);
     void setHovered (const ArrangementLayout::Hit&);
     juce::Rectangle<float> areaOf (const ArrangementLayout::Row&, const ArrangementLayout::Block&) const;

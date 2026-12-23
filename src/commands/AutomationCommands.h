@@ -40,6 +40,35 @@ struct AutomationClear
     static Result<Out> run (Transaction&, const Args&);
 };
 
+/** A point as the engine has it. Text rounds a value, so an editor that moves one point of many
+    uses these. */
+struct AutomationPoint
+{
+    notation::Ticks at = 0;
+    float level = 0;            // from 0 to 1 on the value's own scale, along which curves run
+    float bend = 0;             // as in notation::CurvePoint
+
+    bool operator== (const AutomationPoint&) const = default;
+};
+
+/** Replaces a whole curve, for drags in the interface. It isn't in the registry, because
+    automation.set does the same with values that can be read. */
+struct AutomationDraw
+{
+    static constexpr std::string_view id = "automation.set";
+    struct Args { PropertyRef value; std::vector<AutomationPoint> points; };      // by time
+    using Out = Ok;
+    static Result<Out> run (Transaction&, const Args&);
+};
+
+std::vector<AutomationPoint> automationPoints (const Project&, te::AutomatableParameter&);
+
+/** Whether there is nothing between two values, so that a curve can only jump. */
+bool isStepped (const PropertyInfo&, const te::AutomatableParameter&);
+
+/** What a change of a property's curve is called in Change::property. */
+inline constexpr std::string_view automationSuffix = " automation";
+
 /** The curve of one property. Empty when it isn't automated. */
 std::vector<notation::CurvePoint> curveOf (const Project&, Ref, const PropertyInfo&);
 

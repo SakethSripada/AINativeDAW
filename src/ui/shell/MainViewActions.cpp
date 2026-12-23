@@ -55,6 +55,7 @@ bool MainView::canPerform (Action a) const
         case Action::armTrack:
         case Action::previousTrack:
         case Action::nextTrack:         return hasTrack;
+        case Action::showAutomation:
         case Action::addDevice:         return workspace.selection.track() != 0;
         case Action::newSection:
         case Action::makeUnique:        return arrangement.canPerform (a);
@@ -221,6 +222,12 @@ bool MainView::performTrack (Action a)
     if (a == Action::addGroup)
     {
         if (const auto added = workspace.perform<commands::TrackGroup> ({ "Group", {} })) workspace.selectTrack (added->number);
+        return true;
+    }
+
+    if (a == Action::showAutomation)
+    {
+        arrangement.toggleAutomation (number);
         return true;
     }
 

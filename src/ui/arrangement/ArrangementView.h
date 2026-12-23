@@ -38,12 +38,17 @@ public:
     SectionStrip& sectionStrip()            { return sections; }
     /** Scrolls, and zooms out if needed, until a part of the song is in view. */
     void reveal (TimeRange);
+
+    /** Shows or hides the automation of a track, a group or the master. */
+    void toggleAutomation (int channel);
+    void showAutomation (const AutomationKey&);
     void refresh()                          { layoutChanged(); }
 
 private:
     Workspace& workspace;
     ArrangementState state;
     ArrangementLayout layout;
+    LaneValues laneValues;
     ClipActions actions;
     ArrangementCanvas canvas;
     TrackList list;

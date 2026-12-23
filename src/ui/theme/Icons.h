@@ -9,7 +9,7 @@ enum class Icon
     none, skipBack, play, stop, record, loop, undo, redo, search, chevronDown, chevronRight, chevronLeft, folder, waveform, piano, drum, mic,
     pencil, pointer, scissors, mute, plus, cross, copy, maximize, minimize, panelBottom, panelLeft, panelRight, magnet, music, bin, zoomIn, zoomOut,
     link, check, settings, power, headphones, ellipsis, openWindow, package, cable, keyboard,
-    steps, notes, mixer, devices, arrange, metronome        // drawn for this application
+    steps, notes, mixer, devices, arrange, metronome, automation        // drawn for this application
 };
 
 /** Draws an icon as strokes, or filled for transport symbols. Outlines are kept for each size. */

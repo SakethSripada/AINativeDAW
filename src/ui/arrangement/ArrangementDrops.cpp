@@ -29,13 +29,13 @@ std::optional<Drop> onHeader (const Workspace& w, const TrackItem* t, juce::Rect
 
 std::optional<Drop> TrackList::dropAt (juce::Point<int> p, const BrowserItems& items)
 {
-    const auto* row = layout.rowAt (p.y + state.scrollY);
+    const auto* row = layout.rowOrLanesAt (p.y + state.scrollY);
     return onHeader (workspace, row != nullptr ? workspace.scene.track (row->track) : nullptr, dropArea (layout, row, state.scrollY, getWidth()), items);
 }
 
 std::optional<Drop> ArrangementCanvas::dropAt (juce::Point<int> p, const BrowserItems& items)
 {
-    const auto* row = layout.rowAt (p.y + state.scrollY);
+    const auto* row = layout.rowOrLanesAt (p.y + state.scrollY);
     const auto* t = row != nullptr ? workspace.scene.track (row->track) : nullptr;
     auto area = dropArea (layout, row, state.scrollY, getWidth());
     const auto& item = items.front();
