@@ -1,4 +1,6 @@
 add_library(daw_notation STATIC
+    Curve.cpp
+    Curve.h
     NoteParser.cpp
     NotePrinter.cpp
     Notes.h

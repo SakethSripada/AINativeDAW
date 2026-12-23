@@ -70,7 +70,14 @@ TEST_CASE_METHOD (SendFixture, "a send adds its share of the sound", "[routing]"
 
 TEST_CASE_METHOD (SendFixture, "effects on the receiver only change what was sent", "[routing]")
 {
-    run ("u = device.add(Room, 'utility'); u.gain = -20dB; send.add(Vox, to=Room)");
+    SECTION ("added before the send")   { run ("u = device.add(Room, 'utility'); u.gain = -20dB; send.add(Vox, to=Room)"); }
+    SECTION ("added after it")          { run ("send.add(Vox, to=Room); u = device.add(Room, 'utility'); u.gain = -20dB"); }
+
+    SECTION ("moved there")
+    {
+        run ("send.add(Vox, to=Room); o = track.add('Other'); u = device.add(o, 'utility'); u.gain = -20dB; device.move(u, on=Room)");
+    }
+
     CHECK (level() == Approx (1.1f).margin (0.01));
 }
 

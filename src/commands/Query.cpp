@@ -1,5 +1,6 @@
 #include "Query.h"
 #include "base/Text.h"
+#include "commands/AutomationCommands.h"
 #include "commands/DeviceCommands.h"
 #include "commands/PluginCommands.h"
 #include "commands/PatternCommands.h"
@@ -24,6 +25,13 @@ int noteCount (const Project& p, const juce::ValueTree& pattern)
     return count;
 }
 
+std::string automatedNames (const Project& p, Ref ref)
+{
+    std::string text;
+    for (auto& property : automatedProperties (p, ref)) text += (text.empty() ? " automated=" : ",") + quoteUnlessWord (property.name);
+    return text;
+}
+
 std::string place (const Project& p, notation::Ticks ticks)     { return notation::printPosition (p.toPosition (ticks)); }
 
 /** Everything about a track that differs from a new one, on one line. */
@@ -38,6 +46,7 @@ std::string trackLine (const Project& p, const te::Track& track)
     if (value (p, ref, "mute") == "on") text += " mute";
     if (value (p, ref, "solo") == "on") text += " solo";
     if (Project::rootPitch (track) != 60) text += " root=" + value (p, ref, "root");
+    text += automatedNames (p, ref);
 
     std::string devices;
     for (auto* d : p.devicesOn (ref)) devices += (devices.empty() ? " | " : " > ") + Ref { Kind::device, Project::numberOf (d->state) }.toString() + " " + quoteUnlessWord (d->getName().toStdString());
@@ -138,12 +147,12 @@ std::string describe (const Session& session, Ref ref)
         }
 
         case Kind::device:
-            return describeDevice (p, ref);
+            return describeDevice (p, ref) + automatedNames (p, ref);
 
         case Kind::master:
         {
-            auto text = "master vol=" + value (p, ref, "vol") + " pan=" + value (p, ref, "pan");
-            for (auto* d : p.devicesOn (ref)) text += "\n" + describeDevice (p, { Kind::device, Project::numberOf (d->state) });
+            auto text = "master vol=" + value (p, ref, "vol") + " pan=" + value (p, ref, "pan") + automatedNames (p, ref);
+            for (auto* d : p.devicesOn (ref)) text += "\n" + describe (session, { Kind::device, Project::numberOf (d->state) });
             return text;
         }
     }
@@ -211,6 +220,22 @@ Result<std::string> readItem (const Session& session, const std::string& item)
     {
         if (const auto* plugin = dynamic_cast<const te::ExternalPlugin*> (p.device (ref->number))) return listPluginParameters (*plugin, words);
         return describeDevice (p, *ref);
+    }
+
+    if (property == "automation")
+    {
+        const auto text = describeAutomation (p, *ref);
+        return text.empty() ? ref->toString() + " has no automation" : text;
+    }
+
+    constexpr std::string_view suffix = ".automation";
+
+    if (property.ends_with (suffix))
+    {
+        const auto info = findProperty (p, *ref, property.substr (0, property.size() - suffix.size()));
+        if (! info) return info.error();
+        const auto curve = notation::printCurve (curveOf (p, *ref, *info));
+        return ref->toString() + "." + property + (curve.empty() ? " is empty" : " " + curve);
     }
 
     const auto info = findProperty (p, *ref, property);
@@ -281,6 +306,13 @@ std::string help (const std::string& topic)
                "%50 is a 50% chance; p-30 pan; f10 cents; m muted. Defaults for a lane: Hat(v90 .5): ...\n"
                "example: 'Kick: 1 2.75 | 1 2.5; Hat(v90): 1..4.5/.5 | 1..3.5/.5 4:1v110-50*8'";
 
+    if (topic == "automation")
+        return "Points are position=value, in song time and the value's own units: '1=-60dB 5=-6dB 8.3=0dB'\n"
+               "5=8kHz~.5 bends the way to the next point: .1..1 starts slowly, -.1..-1 starts fast; 5=8kHz_ holds the value until the next point\n"
+               "Frequencies move evenly in pitch, and choices and switches always hold. Quote values with spaces: 1=\"Low Pass\"\n"
+               "automation.set(d2.cutoff, '5=200Hz 9=8kHz') draws a whole curve; with bars=5..9 it replaces only those bars\n"
+               "automation.clear(d2.cutoff, bars=5..9) removes points. read('d2.cutoff.automation'), read('t1.automation') show them";
+
     if (const auto text = helpForDevice (topic); ! text.empty())
         return text;
 
@@ -299,6 +331,6 @@ std::string help (const std::string& topic)
 
     std::string all;
     for (auto& c : registry.commands()) all += (all.empty() ? "" : " ") + c.id;
-    return "nothing about '" + topic + "'. Topics: notes, song, track, pattern, clip, device, devices. Commands: " + all;
+    return "nothing about '" + topic + "'. Topics: notes, automation, song, track, pattern, clip, device, devices. Commands: " + all;
 }
 }

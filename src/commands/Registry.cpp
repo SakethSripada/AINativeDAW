@@ -2,6 +2,7 @@
 #include "commands/DeviceCommands.h"
 #include "commands/NoteCommands.h"
 #include "commands/PatternCommands.h"
+#include "commands/AutomationCommands.h"
 #include "commands/SendCommands.h"
 #include "commands/SongCommands.h"
 #include "commands/TrackCommands.h"
@@ -19,6 +20,7 @@ const Registry& Registry::get()
         addNoteCommands (r);
         addDeviceCommands (r);
         addSendCommands (r);
+        addAutomationCommands (r);
         return r;
     }();
 

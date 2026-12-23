@@ -1,4 +1,5 @@
 #include "CutoffModulator.h"
+#include "dsp/control/Lfo.h"
 #include "dsp/core/FastMath.h"
 
 namespace daw::dsp::filter
@@ -53,7 +54,7 @@ void CutoffModulator::beginBlock (const Transport& transport, const Values& v)
         return;
     }
 
-    const double division = divisions[v.choice<std::size_t> (Parameter::lfoDivision)];
+    const double division = LfoLength::beats (v.choice<int> (Parameter::lfoDivision));
     cyclesPerSample = transport.beatsPerMinute / (60.0 * sampleRate * division);
 
     if (transport.isPlaying)

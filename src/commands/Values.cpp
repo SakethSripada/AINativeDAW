@@ -215,6 +215,21 @@ Result<NoteSource> ValueType<NoteSource>::read (const script::Expression& e, con
     return NoteSource { *ref };
 }
 
+Result<PropertyRef> ValueType<PropertyRef>::read (const script::Expression& e, const Scope& scope, Unit)
+{
+    // Names may contain dots, and so may properties: 'Kick 1.5.vol', d2.b1.freq.
+    std::optional<Error> firstError;
+
+    for (auto dot = e.text.find ('.'); dot != std::string::npos; dot = e.text.find ('.', dot + 1))
+    {
+        const auto ref = readRef ({ e.type, e.text.substr (0, dot), {} }, scope, { Kind::track, Kind::device, Kind::master });
+        if (ref) return PropertyRef { *ref, e.text.substr (dot + 1) };
+        if (! firstError) firstError = ref.error();
+    }
+
+    return firstError.value_or (Error { "expected an object and one of its values, such as d2.freq or t1.vol" });
+}
+
 Result<ChannelRef> ValueType<ChannelRef>::read (const script::Expression& e, const Scope& scope, Unit)
 {
     const auto ref = readRef (e, scope, { Kind::track, Kind::master });

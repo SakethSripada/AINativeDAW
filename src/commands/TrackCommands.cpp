@@ -279,21 +279,24 @@ namespace
 /** Tracks and the master share these. */
 void addChannelProperties (Registry& r, Kind kind)
 {
-    r.add (numberProperty (kind, "vol", "Fader level", { -100, 6, Unit::decibels },
+    r.add (automatable (numberProperty (kind, "vol", "Fader level", { -100, 6, Unit::decibels },
         [] (const Project& p, Ref ref) { auto* v = p.volumeOf (ref); return v != nullptr ? (double) v->getVolumeDb() : 0.0; },
         [] (Transaction& t, Ref ref, double value)
         {
             if (auto* v = t.project.volumeOf (ref))
                 setParameter (t, *v->volParam, te::decibelsToVolumeFaderPosition ((float) value));
-        }));
+        }),
+        [] (const Project& p, Ref ref) { auto* v = p.volumeOf (ref); return v != nullptr ? v->volParam.get() : nullptr; }, faderDecibels, faderPosition));
 
-    r.add (numberProperty (kind, "pan", "Left (-100) to right (100)", { -100, 100 },
+    r.add (automatable (numberProperty (kind, "pan", "Left (-100) to right (100)", { -100, 100 },
         [] (const Project& p, Ref ref) { auto* v = p.volumeOf (ref); return v != nullptr ? (double) v->getPan() * 100.0 : 0.0; },
         [] (Transaction& t, Ref ref, double value)
         {
             if (auto* v = t.project.volumeOf (ref))
                 setParameter (t, *v->panParam, (float) (value / 100.0));
-        }));
+        }),
+        [] (const Project& p, Ref ref) { auto* v = p.volumeOf (ref); return v != nullptr ? v->panParam.get() : nullptr; },
+        [] (double pan) { return pan * 100.0; }, [] (double percent) { return percent / 100.0; }));
 }
 
 PropertyInfo stateToggle (std::string name, std::string doc, juce::Identifier property)

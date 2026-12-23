@@ -99,14 +99,19 @@ PropertyInfo describe (const dsp::ParameterInfo& info)
     const ParameterAccess access { juce::String (info.id.data(), info.id.size()) };
     const std::string name (info.id), doc = std::string (info.name) + (info.description.empty() ? "" : ". " + std::string (info.description));
 
-    if (! info.choices.empty())
-        return choiceProperty (Kind::device, name, doc, { info.choices.begin(), info.choices.end() },
-                               [access] (const Project& p, Ref ref) { return juce::roundToInt (access.get (p, ref)); },
-                               [access] (Transaction& t, Ref ref, int value) { access.set (t, ref, value); });
+    const auto withAutomation = [&] (PropertyInfo p)
+    {
+        return info.automatable ? automatable (std::move (p), [access] (const Project& project, Ref ref) { return access.find (project, ref); }) : p;
+    };
 
-    return numberProperty (Kind::device, name, doc, { exact (info.min), exact (info.max), toUnit (info.unit) },
+    if (! info.choices.empty())
+        return withAutomation (choiceProperty (Kind::device, name, doc, { info.choices.begin(), info.choices.end() },
+                                               [access] (const Project& p, Ref ref) { return juce::roundToInt (access.get (p, ref)); },
+                                               [access] (Transaction& t, Ref ref, int value) { access.set (t, ref, value); }));
+
+    return withAutomation (numberProperty (Kind::device, name, doc, { exact (info.min), exact (info.max), toUnit (info.unit) },
                            [access] (const Project& p, Ref ref) { return access.get (p, ref); },
-                           [access] (Transaction& t, Ref ref, double value) { access.set (t, ref, value); });
+                           [access] (Transaction& t, Ref ref, double value) { access.set (t, ref, value); }));
 }
 }
 
@@ -311,7 +316,7 @@ void addDeviceCommands (Registry& r)
     r.add<DeviceCopy>();
     r.add<DeviceDelete>();
 
-    r.add (toggleProperty (Kind::device, "active", "Off bypasses the device",
+    r.add (automatable (toggleProperty (Kind::device, "active", "Off bypasses the device",
         [] (const Project& p, Ref ref)
         {
             auto* bypass = bypassOf (*p.device (ref.number));
@@ -322,7 +327,9 @@ void addDeviceCommands (Registry& r)
             auto& device = *t.project.device (ref.number);
             if (auto* bypass = bypassOf (device)) setParameter (t, *bypass, value ? 0.0f : 1.0f);
             else                                  device.state.setProperty (te::IDs::enabled, value, &t.project.undo());
-        }));
+        }),
+        [] (const Project& p, Ref ref) { return bypassOf (*p.device (ref.number)); },
+        [] (double bypass) { return 1.0 - bypass; }, [] (double active) { return 1.0 - active; }));
 
     auto sidechain = textProperty (Kind::device, "sidechain", "Track that a compressor or similar device listens to, or none",
         [] (const Project& p, Ref ref) -> std::string

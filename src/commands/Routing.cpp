@@ -73,6 +73,10 @@ Status insertDevice (Transaction& t, te::Plugin& device, Ref channel, int index)
     if (device.isSynth() && (channel.kind == Kind::master || Project::isGroup (*t.project.track (channel.number))))
         return Error { "an instrument needs a track; " + channel.toString() + " only takes effects" };
 
+    // Nothing goes ahead of the sound that other tracks send here.
+    for (auto* plugin : *list)
+        if (dynamic_cast<te::AuxReturnPlugin*> (plugin) != nullptr) index = std::max (index, list->indexOf (plugin) + 1);
+
     list->insertPlugin (te::Plugin::Ptr (&device), index, nullptr);
     if (list->indexOf (&device) < 0) return Error { channel.toString() + " can't take more devices" };
     return checkForLoops (t.project);

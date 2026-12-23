@@ -4,6 +4,20 @@
 
 namespace daw::commands
 {
+namespace
+{
+Result<int> indexOfChoice (const std::vector<std::string>& choices, const std::string& text)
+{
+    for (std::size_t i = 0; i < choices.size(); ++i)
+        if (juce::String (choices[i]).equalsIgnoreCase (juce::String (text)))
+            return (int) i;
+
+    std::string list;
+    for (auto& c : choices) list += (list.empty() ? "" : ", ") + c;
+    return Error { "'" + text + "' is not one of " + list };
+}
+}
+
 PropertyInfo numberProperty (Kind kind, std::string name, std::string doc, Limits limits,
                              std::function<double (const Project&, Ref)> get, std::function<void (Transaction&, Ref, double)> set)
 {
@@ -49,24 +63,67 @@ PropertyInfo textProperty (Kind kind, std::string name, std::string doc,
 PropertyInfo choiceProperty (Kind kind, std::string name, std::string doc, std::vector<std::string> choices,
                              std::function<int (const Project&, Ref)> get, std::function<void (Transaction&, Ref, int)> set)
 {
-    PropertyInfo p { kind, std::move (name), std::move (doc), PropertyInfo::Type::choice, Unit::none, 0, 0, {}, {}, choices };
+    PropertyInfo p { kind, std::move (name), std::move (doc), PropertyInfo::Type::choice, Unit::none, 0, 0, {}, {}, choices, {} };
     p.get = [get = std::move (get), choices] (const Project& project, Ref ref) { return choices.at ((std::size_t) get (project, ref)); };
 
     p.set = [set = std::move (set), choices] (Transaction& t, Ref ref, const std::string& text) -> Status
     {
-        for (std::size_t i = 0; i < choices.size(); ++i)
-            if (juce::String (choices[i]).equalsIgnoreCase (juce::String (text)))
-            {
-                set (t, ref, (int) i);
-                return Ok {};
-            }
-
-        std::string list;
-        for (auto& c : choices) list += (list.empty() ? "" : ", ") + c;
-        return Error { "'" + text + "' is not one of " + list };
+        const auto index = indexOfChoice (choices, text);
+        if (! index) return index.error();
+        set (t, ref, *index);
+        return Ok {};
     };
 
     return p;
+}
+
+PropertyInfo automatable (PropertyInfo p, std::function<te::AutomatableParameter* (const Project&, Ref)> parameter,
+                          std::function<double (double)> fromParameter, std::function<double (double)> toParameter)
+{
+    using Type = PropertyInfo::Type;
+    AutomationInfo info { std::move (parameter), {}, {} };
+
+    info.print = [type = p.type, unit = p.unit, choices = p.choices, fromParameter] (const te::AutomatableParameter&, float stored)
+    {
+        const double value = fromParameter ? fromParameter (stored) : stored;
+        if (type == Type::toggle) return std::string (value > 0.5 ? "on" : "off");
+        if (type == Type::choice) return choices.at ((std::size_t) juce::jlimit (0, (int) choices.size() - 1, juce::roundToInt (value)));
+        return printNumber (value, unit);
+    };
+
+    info.read = [type = p.type, limits = Limits { p.min, p.max, p.unit }, choices = p.choices, toParameter] (const te::AutomatableParameter&, const std::string& text) -> Result<float>
+    {
+        double value = 0;
+
+        if (type == Type::toggle)
+        {
+            if (text != "on" && text != "off") return Error { "'" + text + "' is not on or off" };
+            value = text == "on" ? 1 : 0;
+        }
+        else if (type == Type::choice)
+        {
+            const auto index = indexOfChoice (choices, text);
+            if (! index) return index.error();
+            value = *index;
+        }
+        else
+        {
+            const auto number = parseNumber (text, limits.unit);
+            if (! number) return number.error();
+            if (auto status = detail::checkRange (*number, limits.min, limits.max, limits.unit); ! status) return status.error();
+            value = *number;
+        }
+
+        return (float) (toParameter ? toParameter (value) : value);
+    };
+
+    p.automation = std::move (info);
+    return p;
+}
+
+te::AutomatableParameter* parameterOf (const Project& project, Ref ref, const PropertyInfo& p)
+{
+    return p.automation ? p.automation->parameter (project, ref) : nullptr;
 }
 
 std::vector<PropertyInfo> propertiesOf (const Project& project, Ref ref)
@@ -128,6 +185,9 @@ Status setProperty (Transaction& t, Ref ref, const PropertyInfo& property, const
 
     if (before != after)
         t.changed (ref, property.name, before, after);
+
+    if (auto* parameter = parameterOf (t.project, ref, property); parameter != nullptr && parameter->hasAutomationPoints())
+        t.notice (ref.toString() + "." + property.name + " is automated, so its curve is what you hear; automation.set changes that");
 
     return Ok {};
 }
