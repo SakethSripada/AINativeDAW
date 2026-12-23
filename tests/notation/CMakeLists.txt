@@ -1,3 +1,3 @@
-add_executable(daw_notation_tests notes_test.cpp)
+add_executable(daw_notation_tests curve_test.cpp notes_test.cpp)
 target_link_libraries(daw_notation_tests PRIVATE daw_notation Catch2::Catch2WithMain)
 catch_discover_tests(daw_notation_tests)

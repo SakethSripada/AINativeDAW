@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <iostream>
+#include <string>
 
 using namespace daw::dsp;
 using namespace daw::dsp::test;

@@ -1,4 +1,5 @@
 #include "Registry.h"
+#include "commands/AutomationCommands.h"
 #include "commands/DeviceCommands.h"
 #include "commands/NoteCommands.h"
 #include "commands/PatternCommands.h"
@@ -21,6 +22,7 @@ const Registry& Registry::get()
         addDeviceCommands (r);
         addPresetCommands (r);
         addSendCommands (r);
+        addAutomationCommands (r);
         return r;
     }();
 

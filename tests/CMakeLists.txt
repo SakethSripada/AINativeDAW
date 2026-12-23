@@ -15,6 +15,7 @@ add_executable(daw_tests
     engine_smoke_test.cpp
     patterns_test.cpp
     ai/proposals_test.cpp
+    commands/automation_test.cpp
     commands/gesture_test.cpp
     commands/routing_test.cpp
     commands/script_test.cpp

@@ -59,6 +59,14 @@ struct CommandInfo
     std::string signature() const;
 };
 
+/** How the text of a property relates to the engine parameter behind it. */
+struct AutomationInfo
+{
+    std::function<te::AutomatableParameter* (const Project&, Ref)> parameter;       // null if this object has none
+    std::function<std::string (const te::AutomatableParameter&, float)> print;
+    std::function<Result<float> (const te::AutomatableParameter&, const std::string&)> read;
+};
+
 /** A value on an object that can be read and assigned: t3.vol, pat2.len. */
 struct PropertyInfo
 {
@@ -72,6 +80,7 @@ struct PropertyInfo
     std::function<std::string (const Project&, Ref)> get;
     std::function<Status (Transaction&, Ref, const std::string&)> set;      // empty when read only
     std::vector<std::string> choices {};                                    // for choice
+    std::optional<AutomationInfo> automation {};                            // empty when it can't be automated
 };
 
 class Registry

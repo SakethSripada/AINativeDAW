@@ -1,4 +1,5 @@
 #include "Script.h"
+#include <algorithm>
 #include <cctype>
 
 namespace daw::script
