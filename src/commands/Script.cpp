@@ -13,7 +13,8 @@ public:
     Result<Statement> parse()
     {
         Statement s;
-        auto first = takeName();
+        const auto first = takeName();
+        const auto dot = nameDot;
         if (first.empty()) return Error { "expected a command or an assignment, e.g. t3.vol = -4" };
 
         if (peek() == '(')
@@ -52,7 +53,7 @@ public:
             rest = saved;
         }
 
-        if (const auto dot = first.rfind ('.'); dot != std::string::npos)
+        if (dot != std::string::npos)
         {
             s.target.object = first.substr (0, dot);
             s.target.property = first.substr (dot + 1);
@@ -65,6 +66,7 @@ public:
 private:
     std::string_view rest;
     bool hadQuotes = false;
+    std::size_t nameDot = std::string::npos;        // where the object ends in the last name taken
 
     char peek() const               { return rest.empty() ? 0 : rest.front(); }
     void skipSpaces()               { while (! rest.empty() && std::isspace ((unsigned char) rest.front())) rest.remove_prefix (1); }
@@ -99,6 +101,7 @@ private:
     {
         skipSpaces();
         hadQuotes = false;
+        nameDot = std::string::npos;
         std::string name;
 
         while (! rest.empty())
@@ -112,6 +115,8 @@ private:
             }
             else if (std::isalnum ((unsigned char) c) || c == '_' || c == '.' || c == '#' || c == '/' || (unsigned char) c >= 0x80)
             {
+                // Dots inside quotes belong to the name, and later ones to the property: d2.b1.freq.
+                if (c == '.' && nameDot == std::string::npos) nameDot = name.size();
                 name += c;
                 rest.remove_prefix (1);
             }

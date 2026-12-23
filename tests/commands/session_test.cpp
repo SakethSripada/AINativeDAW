@@ -280,6 +280,7 @@ TEST_CASE_METHOD (Fixture, "devices are built into chains and keep their setting
     CHECK (contains (errorFrom ("d1.channels = middle"), "Stereo, Left, Right, Swap, Mono"));
     CHECK (contains (errorFrom ("d1.gain = 40"), "outside"));
     CHECK (contains (errorFrom ("device.add(t1, 'utilty')"), "there is no device"));
+    CHECK (contains (help ("808"), "glide"));
     CHECK (contains (errorFrom ("d1.sidechain = t1"), "no sidechain input"));
 
     const auto before = state();
@@ -287,4 +288,29 @@ TEST_CASE_METHOD (Fixture, "devices are built into chains and keep their setting
     REQUIRE (session.undo());
     CHECK (state() == before);
     CHECK (get ("d1.gain") == "d1.gain=-6dB");
+}
+
+TEST_CASE_METHOD (Fixture, "a sampler plays its file", "[commands]")
+{
+    juce::TemporaryFile file (".wav");
+    test::writeConstant (file.getFile(), 0.5f, 4410);
+    const auto path = file.getFile().getFullPathName().toStdString();
+    run ("k = track.add('Kick'); s = device.add(k, 'sampler'); s.velocity = 0%; s.sample = '" + path + "'; clip.add(k, at=1.2, len=1, notes='1')");
+    CHECK (contains (get ("d1"), "sample='"));
+
+    const auto audio = renderAudio (session.project());
+    REQUIRE (audio.getNumSamples() >= 44100 / 2 + 3000);
+    CHECK (audio.getMagnitude (0, 44100 / 2 - 10) == 0.0f);         // one beat of silence at 120 bpm
+    CHECK (audio.getSample (0, 44100 / 2 + 2000) == Approx (0.5f).margin (0.01));
+
+    REQUIRE (session.undo());
+    CHECK (contains (errorFrom ("k = track.add('K'); s = device.add(k, 'sampler'); s.sample = '/no/such.wav'"), "there is no file"));
+}
+
+TEST_CASE_METHOD (Fixture, "an 808 line renders", "[commands]")
+{
+    run ("b = track.add('808'); b.root = F1; device.add(b, '808'); clip.add(b, at=1, len=1bar, notes='1:2 >A1@2:.5 3:1')");
+    const auto audio = renderAudio (session.project());
+    CHECK (audio.getMagnitude (0, audio.getNumSamples()) > 0.1f);
+    CHECK (audio.getMagnitude (0, audio.getNumSamples()) < 1.5f);
 }

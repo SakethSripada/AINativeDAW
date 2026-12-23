@@ -229,17 +229,10 @@ Result<DeviceRef>  ValueType<DeviceRef>::read  (const script::Expression& e, con
 
 Result<DeviceTypeId> ValueType<DeviceTypeId>::read (const script::Expression& e, const Scope&, Unit)
 {
-    const auto wanted = lower (e.text);
-    std::vector<std::string> ids;
-
-    for (auto& type : devices::catalog())
-    {
-        if (type.id == wanted || lower (type.name) == wanted) return DeviceTypeId { std::string (type.id) };
-        ids.emplace_back (type.id);
-    }
+    if (const auto* type = devices::findTypeByName (e.text)) return DeviceTypeId { std::string (type->id) };
 
     std::string list;
-    for (auto& id : ids) list += (list.empty() ? "" : ", ") + id;
+    for (auto& type : devices::catalog()) list += (list.empty() ? "" : ", ") + std::string (type.id);
     return Error { "there is no device '" + e.text + "'; use one of " + list };
 }
 }

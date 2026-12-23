@@ -1,5 +1,6 @@
 #pragma once
 
+#include "devices/DevicePlugin.h"
 #include "engine/EngineHost.h"
 #include "model/Project.h"
 #include <catch2/catch_test_macros.hpp>
@@ -37,6 +38,18 @@ public:
     }
 };
 
+/** A mono file at 44.1 kHz that holds one value. */
+inline void writeConstant (const juce::File& file, float value, int numSamples)
+{
+    juce::AudioBuffer<float> audio (1, numSamples);
+    std::fill_n (audio.getWritePointer (0), numSamples, value);
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::OutputStream> stream = file.createOutputStream();
+    const auto writer = wav.createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (44100).withNumChannels (1).withBitsPerSample (24));
+    REQUIRE (writer != nullptr);
+    REQUIRE (writer->writeFromAudioSampleBuffer (audio, 0, numSamples));
+}
+
 struct EngineFixture
 {
     std::unique_ptr<te::Engine> engine = createEngine ("AINativeDAW-tests");
@@ -51,6 +64,19 @@ struct EngineFixture
         return project;
     }
 
+    /** Renders the whole song to audio. */
+    juce::AudioBuffer<float> renderAudio (const Project& project)
+    {
+        juce::TemporaryFile file (".wav");
+        renderTo (file.getFile(), project);
+        juce::WavAudioFormat wav;
+        const std::unique_ptr<juce::AudioFormatReader> reader (wav.createReaderFor (file.getFile().createInputStream().release(), true));
+        REQUIRE (reader != nullptr);
+        juce::AudioBuffer<float> audio ((int) reader->numChannels, (int) reader->lengthInSamples);
+        reader->read (&audio, 0, audio.getNumSamples(), 0, true, true);
+        return audio;
+    }
+
     /** Renders the whole song and returns the notes that reached any instrument, in time order. */
     std::vector<NoteProbe::Event> render (const Project& project)
     {
@@ -62,9 +88,20 @@ struct EngineFixture
 
         NoteProbe::events.clear();
         juce::TemporaryFile file (".wav");
+        renderTo (file.getFile(), project);
+
+        std::stable_sort (NoteProbe::events.begin(), NoteProbe::events.end(), [] (auto& a, auto& b) { return a.seconds < b.seconds; });
+        return NoteProbe::events;
+    }
+
+private:
+    void renderTo (const juce::File& destination, const Project& project)
+    {
+        auto& edit = project.edit();
+        devices::waitForSamples (edit);
 
         te::Renderer::Parameters parameters (edit);
-        parameters.destFile = file.getFile();
+        parameters.destFile = destination;
         parameters.audioFormat = engine->getAudioFileFormatManager().getWavFormat();
         parameters.time = { te::TimePosition(), edit.getLength() };
         parameters.tracksToDo = te::toBitSet (te::getAllTracks (edit));
@@ -74,9 +111,6 @@ struct EngineFixture
         while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {}
         INFO (task.errorMessage);
         REQUIRE (task.errorMessage.isEmpty());
-
-        std::stable_sort (NoteProbe::events.begin(), NoteProbe::events.end(), [] (auto& a, auto& b) { return a.seconds < b.seconds; });
-        return NoteProbe::events;
     }
 };
 }

@@ -36,6 +36,20 @@ FetchContent_Declare(asio
     GIT_TAG 231cb29bab30f82712fcd54faaea42424cc6e710    # 1.36.0
     EXCLUDE_FROM_ALL)
 
+# FFTPACK licence (BSD style). Its own build adds tests and several CPU variants, so
+# SOURCE_SUBDIR points nowhere and the two files needed are compiled below.
+FetchContent_Declare(pffft
+    GIT_REPOSITORY https://github.com/marton78/pffft.git
+    GIT_TAG c136dfb36314058c8e2fcbca5cd5a113b083ea26
+    SOURCE_SUBDIR none
+    EXCLUDE_FROM_ALL)
+
+FetchContent_MakeAvailable(pffft)
+add_library(daw_pffft STATIC ${pffft_SOURCE_DIR}/src/pffft.c ${pffft_SOURCE_DIR}/src/pffft_common.c)
+target_include_directories(daw_pffft SYSTEM PUBLIC ${pffft_SOURCE_DIR}/include
+    PRIVATE ${pffft_SOURCE_DIR}/include/pffft)
+target_compile_definitions(daw_pffft PRIVATE PFFFT_COMMON_NO_DOUBLE PFFFT_DISABLE_WIDE _USE_MATH_DEFINES)
+
 set(TE_ADD_EXAMPLES OFF CACHE BOOL "" FORCE)
 
 if(NOT DAW_DSP_ONLY)

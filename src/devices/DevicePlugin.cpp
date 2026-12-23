@@ -88,12 +88,45 @@ DevicePlugin::DevicePlugin (te::PluginCreationInfo info)
     }
 
     appliedValues.resize (parameterList.size(), std::numeric_limits<float>::quiet_NaN());
+
+    isSidechainRouted = state.hasProperty (te::IDs::sidechainSourceID);
+
+    if (deviceType->prepareSample != nullptr)
+    {
+        loader = std::make_unique<SampleLoader> (*device, deviceType->prepareSample);
+        if (state.hasProperty (ids::sample)) loadSample();
+    }
 }
 
 DevicePlugin::~DevicePlugin()
 {
     notifyListenersOfDeletion();
     for (auto* p : parameterList) p->onFixedValueChanged = nullptr;
+}
+
+void DevicePlugin::loadSample()
+{
+    const auto path = state[ids::sample].toString();
+    if (path.isEmpty()) loader->clear();
+    else                loader->load (juce::File (path));
+}
+
+void DevicePlugin::valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property)
+{
+    if (tree == state && property == ids::sample && loader != nullptr)
+        loadSample();
+
+    if (tree == state && property == te::IDs::sidechainSourceID)
+        isSidechainRouted = state.hasProperty (te::IDs::sidechainSourceID);
+
+    Plugin::valueTreePropertyChanged (tree, property);
+}
+
+void waitForSamples (te::Edit& edit)
+{
+    for (auto* plugin : edit.getPluginCache().getPlugins())
+        if (auto* device = dynamic_cast<DevicePlugin*> (plugin); device != nullptr && device->sampleLoader() != nullptr)
+            device->sampleLoader()->waitUntilLoaded();
 }
 
 juce::String DevicePlugin::getName() const
@@ -207,7 +240,7 @@ void DevicePlugin::applyToBuffer (const te::PluginRenderContext& context)
 void DevicePlugin::processInChunks (const te::PluginRenderContext& context, dsp::Transport transport, std::span<const dsp::NoteEvent> events)
 {
     auto& buffer = *context.destBuffer;
-    const bool hasSidechain = device->hasSidechain() && buffer.getNumChannels() >= 4;
+    const bool hasSidechain = isSidechainRouted && device->hasSidechain() && buffer.getNumChannels() >= 4;
     const double beatsPerSample = transport.isPlaying ? transport.beatsPerMinute / (60.0 * sampleRate) : 0.0;
     std::array<dsp::NoteEvent, NoteInput::maxEvents> shifted;
     std::size_t nextEvent = 0;
