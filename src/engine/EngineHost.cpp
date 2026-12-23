@@ -36,6 +36,7 @@ public:
 
     // Opening an input triggers the microphone prompt, so wait until one is needed.
     bool shouldOpenAudioInputByDefault() override { return false; }
+    bool shouldProcessAuxSendWhenTrackIsMuted (te::AuxSendPlugin&) override { return false; }
     bool autoAddClipEdgeFades() override          { return true; }
 
     juce::MidiMessageSequence createPlaybackMidiSequence (const te::MidiList& list, te::MidiClip& clip,

@@ -1,7 +1,6 @@
-#include "EngineFixture.h"
+#include "SessionFixture.h"
 #include "commands/DeviceCommands.h"
 #include "commands/PatternCommands.h"
-#include "commands/Query.h"
 #include "commands/TrackCommands.h"
 #include "devices/Catalog.h"
 #include "model/Patterns.h"
@@ -11,64 +10,7 @@ using namespace daw;
 using namespace daw::commands;
 using Catch::Approx;
 
-namespace
-{
-struct Fixture : test::EngineFixture
-{
-    Session session { newProject() };
-
-    Session::Outcome run (const std::string& script, Session::ScriptOptions options = {})
-    {
-        auto outcome = session.run (script, options);
-        if (! outcome) FAIL (outcome.error().message);
-        return *outcome;
-    }
-
-    std::string errorFrom (const std::string& script, Session::ScriptOptions options = {})
-    {
-        const auto before = state();
-        const auto outcome = session.run (script, options);
-        REQUIRE (! outcome);
-        CHECK (state() == before);
-        return outcome.error().message;
-    }
-
-    std::string get (const std::string& query)
-    {
-        const auto text = read (session, query);
-        if (! text) FAIL (text.error().message);
-        return text->substr (text->find ('\n') + 1);
-    }
-
-    /** The project as saved, without the counters that never go back. */
-    juce::String state()
-    {
-        auto copy = session.project().edit().state.createCopy();
-        copy.removeChild (copy.getChildWithName (ids::project), nullptr);
-        return copy.toXmlString();
-    }
-
-    static std::string firstDifference (const juce::ValueTree& a, const juce::ValueTree& b)
-    {
-        if (a.getType() != b.getType()) return (a.getType() + " <> " + b.getType()).toStdString();
-
-        for (auto [x, y] : { std::pair (a, b), std::pair (b, a) })
-            for (int i = 0; i < x.getNumProperties(); ++i)
-                if (const auto name = x.getPropertyName (i); x[name] != y[name])
-                    return (a.getType() + "." + name + ": " + a[name].toString() + " <> " + b[name].toString()).toStdString();
-
-        if (a.getNumChildren() != b.getNumChildren()) return (a.getType() + " has a different number of children").toStdString();
-
-        for (int i = 0; i < a.getNumChildren(); ++i)
-            if (auto difference = firstDifference (a.getChild (i), b.getChild (i)); ! difference.empty())
-                return difference;
-
-        return {};
-    }
-
-    static bool contains (const std::string& text, const char* part)     { return text.find (part) != std::string::npos; }
-};
-}
+using Fixture = daw::test::SessionFixture;
 
 TEST_CASE_METHOD (Fixture, "a command that fails keeps what could be redone", "[commands]")
 {
@@ -116,24 +58,17 @@ TEST_CASE_METHOD (Fixture, "every documented example works and undoes completely
     {
         INFO (command.id);
         Session fresh (newProject());
-        const auto saved = [&]
-        {
-            auto copy = fresh.project().edit().state.createCopy();
-            copy.removeChild (copy.getChildWithName (ids::project), nullptr);
-            return copy;
-        };
-
-        const auto before = saved();
+        const auto before = saved (fresh.project());
         const auto outcome = fresh.run (command.example, {});
         if (! outcome) FAIL (outcome.error().message);
         CHECK (command.example.find (command.id + "(") != std::string::npos);
         CHECK (! outcome->changes.empty());
-        const auto after = saved();
+        const auto after = saved (fresh.project());
 
         REQUIRE (fresh.undo());
-        CHECK (firstDifference (saved(), before) == "");
+        CHECK (firstDifference (saved (fresh.project()), before) == "");
         REQUIRE (fresh.redo());
-        CHECK (firstDifference (saved(), after) == "");
+        CHECK (firstDifference (saved (fresh.project()), after) == "");
     }
 }
 
