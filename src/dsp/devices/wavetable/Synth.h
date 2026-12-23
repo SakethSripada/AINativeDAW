@@ -34,6 +34,7 @@ private:
     void noteOn (const NoteEvent&);
     void noteOff (const NoteEvent&);
     void slide (const NoteEvent&);
+    void express (const NoteEvent&);
     void startVoice (const NoteEvent&, double glideFrom);
     void moveVoice (Voice&, const NoteEvent&);
     void glideTo (Voice&, double pitch);
@@ -63,7 +64,7 @@ private:
     Random random;
 
     int samplesToTick = 0;
-    float bendTarget = 0;
+    float bendTarget = 0, pressureTarget = 0, wheelTarget = 0;  // of the whole keyboard
     std::array<double, numLfos> freeCycles {};  // while the transport stands still
     float parallelShare = 0, parallelStep = 0;  // of the filter routing, which fades between the two
 

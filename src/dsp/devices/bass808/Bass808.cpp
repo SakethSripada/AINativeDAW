@@ -107,12 +107,17 @@ void Bass808Device::handle (const NoteEvent& event)
             updateControls();
             break;
 
+        case NoteEvent::Type::noteBend:
+            held.bend (event);
+            if (auto* voice = voices.newest(); voice != nullptr && voice->noteId() == event.noteId)
+                voice->bendTo (event.bendSemitones);
+            break;
+
         case NoteEvent::Type::allOff:
             held.clear();
             voices.forEachSounding ([&] (BassVoice& v) { v.fadeOut ((int) (allOffSeconds * sampleRate)); });
             break;
 
-        case NoteEvent::Type::noteBend:
         case NoteEvent::Type::pressure:
         case NoteEvent::Type::timbre:
         case NoteEvent::Type::channelPressure:
@@ -132,6 +137,7 @@ void Bass808Device::noteOn (const NoteEvent& event)
     {
         glideTo (*sounding, event.pitch, seconds (glideTime));
         sounding->setNoteId (event.noteId);
+        sounding->bendTo (event.bendSemitones);
         return;
     }
 
@@ -142,11 +148,12 @@ void Bass808Device::noteOn (const NoteEvent& event)
     if (sounding != nullptr && choice<Retrigger> (retrigger) == Retrigger::carryOn)
     {
         sounding->restart (event.noteId, startPitch, gain, controls);
+        sounding->bendTo (event.bendSemitones);
     }
     else
     {
         sounding = &voices.claim (1, (int) (stealSeconds * sampleRate));
-        sounding->start (event.noteId, startPitch, gain, values[phase] / 360.0, controls);
+        sounding->start (event.noteId, startPitch, event.bendSemitones, gain, values[phase] / 360.0, controls);
     }
 
     if (slidesIn)
@@ -168,6 +175,7 @@ void Bass808Device::noteOff (std::int32_t noteId)
     {
         glideTo (*sounding, held.latest().pitch, seconds (glideTime));
         sounding->setNoteId (held.latest().noteId);
+        sounding->bendTo (held.latest().bendSemitones);
     }
     else if (choice<PlayMode> (mode) == PlayMode::gate)
     {

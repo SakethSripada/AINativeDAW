@@ -50,6 +50,7 @@ struct VoiceContext
     int oversampling = 2;
     double harmonicLimitHz = 76000;
     float bendSemitones = 0;
+    float channelPressure = 0, wheel = 0;       // 0 to 1
 
     std::array<SourceConfig, numSoundSources> sources;
     std::array<UserTable::Ref, numOscillators> userTables;      // those the sources point to
@@ -87,7 +88,7 @@ public:
     struct Note
     {
         std::int32_t id = 0;
-        float pitch = 60, velocity = 0.8f, pan = 0;
+        float pitch = 60, velocity = 0.8f, pan = 0, bend = 0;
     };
 
     /** The filters' delay memory: one span for each combination of slot, choice and channel. */
@@ -103,6 +104,15 @@ public:
 
     /** Moves to a new pitch over a number of samples without restarting anything. */
     void moveTo (double pitch, std::int64_t samples, double curve);
+
+    /** What a finger does to this note alone. Followed smoothly. */
+    struct Expression
+    {
+        float bend = 0;                         // semitones
+        float pressure = 0, timbre = 0;         // 0 to 1
+    };
+
+    Expression expression;
 
     /** Where the pitch is heading. */
     double targetPitch() const                  { return targetPitchInSemitones; }
@@ -180,6 +190,7 @@ private:
 
     void begin (const VoiceContext&);
     void catchUp (const VoiceContext&);
+    void followExpression (const VoiceContext&);
     void evaluate (const VoiceContext&);
     void updateSources (const VoiceContext&, bool isFirst, bool hasArrived);
     void updateFilters (const VoiceContext&, bool hasArrived);
@@ -204,6 +215,7 @@ private:
     State state = State::idle;
     std::int32_t noteNumber = 0;
     float velocity = 0, pan = 0;
+    Expression heard;                           // on its way to the expression
     std::uint64_t seed = 0;
     Random random;
 

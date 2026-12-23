@@ -42,12 +42,14 @@ public:
     };
 
     /** Phase is in turns. */
-    void start (std::int32_t noteId, double pitch, float velocityGain, double phase, const Controls&);
+    void start (std::int32_t noteId, double pitch, float bend, float velocityGain, double phase, const Controls&);
 
     /** Starts the envelopes of a sounding note again while its wave carries on. */
     void restart (std::int32_t noteId, double pitch, float velocityGain, const Controls&);
 
     void glideTo (double pitch, double seconds, double sampleRate, float curve);
+    /** Bends this note alone, smoothly, on top of its pitch. */
+    void bendTo (float semitones)       { bendTarget = semitones; }
     void release (const Controls& c)    { amplitude.release (c.amplitude); }
     void fadeOut (int samples)          { fade.start (samples); }
     void kill()                         { active = false; fade.reset(); amplitude.reset(); }
@@ -96,6 +98,7 @@ private:
     VoiceFilter toneFilter;
 
     std::array<float, numSmoothed> smoothed {};
+    float bend = 0, bendTarget = 0;                     // semitones
     Targets now, target, step;
     int stepLeft = 0;
     bool active = false;

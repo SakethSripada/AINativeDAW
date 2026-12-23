@@ -82,7 +82,8 @@ void Synth::reset()
     lastPitch = 60;
     random = Random (1);
     samplesToTick = 0;
-    bendTarget = context.bendSemitones = 0;
+    bendTarget = pressureTarget = wheelTarget = 0;
+    context.bendSemitones = context.channelPressure = context.wheel = 0;
     freeCycles.fill (0.0);
     patch.settle();
     refreshContext (false);
@@ -220,10 +221,16 @@ void Synth::sharedTick()
     refreshContext (true);
 
     const float follow = (float) onePoleCoefficient (bendSeconds, context.sampleRate / samplesPerTick);
-    context.bendSemitones += (bendTarget - context.bendSemitones) * follow;
 
-    if (std::abs (bendTarget - context.bendSemitones) < 1.0e-4f)
-        context.bendSemitones = bendTarget;
+    const auto approach = [=] (float& value, float goal)
+    {
+        value += (goal - value) * follow;
+        if (std::abs (goal - value) < 1.0e-4f) value = goal;
+    };
+
+    approach (context.bendSemitones, bendTarget);
+    approach (context.channelPressure, pressureTarget);
+    approach (context.wheel, wheelTarget);
 }
 
 /** Works out the shared LFOs at a sample of the block. While the transport runs, synced ones
@@ -256,6 +263,8 @@ void Synth::process (Block& block)
         patch.settle();
         refreshContext (false);
         context.bendSemitones = bendTarget;
+        context.channelPressure = pressureTarget;
+        context.wheel = wheelTarget;
     }
 
     auto event = block.events.begin();
