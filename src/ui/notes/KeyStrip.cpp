@@ -1,0 +1,102 @@
+#include "KeyStrip.h"
+#include "ui/theme/Text.h"
+
+namespace daw::ui
+{
+namespace
+{
+const juce::Colour whiteKey { 0xffd8d5cc }, blackKey { 0xff232527 }, keyEdge { 0xff9a9890 };
+}
+
+KeyStrip::KeyStrip (Workspace& w, NotesState& s) : workspace (w), state (s)
+{
+    setOpaque (true);
+    setTitle ("Keyboard");
+    workspace.clock.add (*this);
+}
+
+KeyStrip::~KeyStrip()       { workspace.clock.remove (*this); }
+
+void KeyStrip::paint (juce::Graphics& g)
+{
+    const auto* t = workspace.scene.track (state.channel);
+    const auto lit = t != nullptr ? t->colour : colour::on;
+    const int height = state.rows.height, blackWidth = getWidth() * 6 / 10;
+    g.fillAll (whiteKey);
+
+    for (int pitch : state.rows.pitches())
+    {
+        const juce::Rectangle<int> row (0, state.rows.yOf (pitch) - state.scrollY, getWidth(), height);
+        if (row.getBottom() < 0 || row.getY() > getHeight()) continue;
+        const bool isLit = sounding[(std::size_t) pitch] || pitch == pressed;
+
+        if (juce::MidiMessage::isMidiNoteBlack (pitch))
+        {
+            // The white keys on both sides meet behind it.
+            g.setColour (keyEdge);
+            g.fillRect (blackWidth, row.getCentreY(), getWidth() - blackWidth, 1);
+            g.setColour (isLit ? lit : blackKey);
+            g.fillRect (row.withWidth (blackWidth));
+        }
+        else
+        {
+            if (isLit)
+            {
+                g.setColour (lit);
+                g.fillRect (row);
+            }
+
+            if (pitch % 12 == 0 || pitch % 12 == 5)
+            {
+                g.setColour (keyEdge);
+                g.fillRect (row.withTop (row.getBottom() - 1));
+            }
+
+            if (pitch % 12 == 0)
+            {
+                g.setColour (colour::ink);
+                drawText (g, pitchName (pitch), TextStyle::smallStrong, row.withTrimmedRight (5), juce::Justification::centredRight);
+            }
+        }
+    }
+
+    g.setColour (colour::edge);
+    g.fillRect (getWidth() - 1, 0, 1, getHeight());
+}
+
+void KeyStrip::frame (double)
+{
+    std::bitset<128> now;
+
+    if (isShowing())
+        if (const auto* p = workspace.scene.pattern (workspace.selection.pattern()))
+            if (const auto position = workspace.positionInPattern (p->number))
+                if (const auto lane = p->notes.find (state.channel); lane != p->notes.end())
+                    for (auto& n : lane->second)
+                        if (n.start <= *position && *position < n.start + n.length && ! n.mute) now.set ((std::size_t) n.pitch);
+
+    if (now == sounding) return;
+
+    const auto changed = now ^ sounding;
+    sounding = now;
+    for (int pitch : state.rows.pitches())
+        if (changed[(std::size_t) pitch]) repaint (0, state.rows.yOf (pitch) - state.scrollY, getWidth(), state.rows.height);
+}
+
+void KeyStrip::press (int pitch, int velocity)
+{
+    if (std::exchange (pressed, pitch) == pitch) return;
+    if (pitch >= 0) workspace.transport.audition (state.channel, pitch, velocity);
+    repaint();
+}
+
+// Further from the edge is louder, as the front of a key is easier to hit hard.
+void KeyStrip::mouseDown (const juce::MouseEvent& e)    { press (state.rows.pitchAt (e.y + state.scrollY), juce::jlimit (30, 127, 30 + e.x * 97 / getWidth())); }
+void KeyStrip::mouseDrag (const juce::MouseEvent& e)    { mouseDown (e); }
+void KeyStrip::mouseUp (const juce::MouseEvent&)        { press (-1, 0); }
+
+Hint KeyStrip::hintAt (juce::Point<int> p, juce::ModifierKeys)
+{
+    return { pitchName (state.rows.pitchAt (p.y + state.scrollY), state.key), { { "Click", "Play" } } };
+}
+}
