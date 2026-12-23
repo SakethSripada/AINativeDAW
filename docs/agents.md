@@ -38,11 +38,16 @@ address.
 | `read` | Shows the project, or an object, as compact text. `since` lists what changed after a revision and `wait` holds the answer until something does |
 | `edit` | Runs a script as one undo step, or not at all. `mode` can be `check`, which changes nothing, or `propose` |
 | `act` | `play`, `stop`, `undo`, `redo`, `accept`, `reject`, `export`, `exporting` |
+| `listen` | Renders up to 64 bars of a copy offline and measures them: loudness, true peak, the balance of seven bands, stereo width, the level of each track, which tracks cover each other. `proposal` measures what a proposal would make of the song |
 | `help` | Explains commands, devices, objects and the notation for notes |
 
 `edit` takes a `base`, the revision the agent last read. It fails if someone else has changed
 the same things since, and otherwise says what else they changed. An agent can undo only its
 own latest change.
+
+`listen` measures tracks after their faders and those of their groups. It leaves out what a group's
+own devices do, so the shares are close rather than exact. Masking is an estimate from levels in
+third octaves, not a model of hearing. Only tracks with at least 1 % of the energy count as covered.
 
 ## Proposals
 

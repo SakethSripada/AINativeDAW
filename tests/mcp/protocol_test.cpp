@@ -61,7 +61,7 @@ TEST_CASE ("clients that introduce themselves are served", "[mcp]")
     CHECK (c.ask (R"({"jsonrpc":"2.0","id":2,"method":"ping"})")["result"].empty());
 
     const auto list = c.ask (R"({"jsonrpc":"2.0","id":3,"method":"tools/list"})")["result"];
-    CHECK (list["tools"].size() == 4);
+    CHECK (list["tools"].size() == 5);
     CHECK (! list.contains ("ttlMs"));
 
     // Unknown versions, older or newer, get the latest that has this handshake.
