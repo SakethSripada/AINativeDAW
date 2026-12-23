@@ -1,6 +1,6 @@
 #pragma once
 
-#include "dsp/delay/SincTable.h"
+#include "dsp/delay/FixedSincTable.h"
 #include <algorithm>
 #include <bit>
 #include <cstddef>
@@ -20,7 +20,7 @@ public:
 
     void prepare (int maxDelay)
     {
-        table = &SincTable<numTaps>::shared();
+        table = &FixedSincTable<numTaps>::shared();
         const auto size = std::bit_ceil ((std::size_t) maxDelay + 2 * maxRun);
         data.assign (size + maxRun, 0.0f);
         mask = size - 1;
@@ -93,7 +93,7 @@ private:
             data[mask + 1 + index] = x;
     }
 
-    const SincTable<numTaps>* table = nullptr;
+    const FixedSincTable<numTaps>* table = nullptr;
     std::vector<float> data;
     std::size_t mask = 0, writeIndex = 0;
 };

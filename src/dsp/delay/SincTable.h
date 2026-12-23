@@ -1,62 +1,86 @@
 #pragma once
 
+#include "dsp/core/Math.h"
+#include <array>
 #include <vector>
 
 namespace daw::dsp
 {
-/** Kaiser-windowed sinc kernels for reading between samples, with lower cutoffs for reading
-    faster than real time. Whole-sample positions at normal speed return the sample itself.
-    Available with 8, 16 and 32 taps. */
-template <int numTaps>
+inline double sinc (double x)
+{
+    return std::abs (x) < 1.0e-12 ? 1.0 : std::sin (pi * x) / (pi * x);
+}
+
+struct SincRows
+{
+    int taps, phases;
+    double cutoff;                                      // 1 is Nyquist
+    double halfWidth;                                   // of the Kaiser window, in samples
+    double beta;
+};
+
+/** The weights for reading between two samples: phases + 1 rows of one kernel each. In row p,
+    tap k applies to the sample k - (taps / 2 - 1) away from the one before the position. */
+std::vector<float> makeSincRows (const SincRows&);
+
+/** Kaiser-windowed sinc kernels for reading audio at any speed.
+
+    Reading faster than the original needs a lower cutoff, or the top of the spectrum folds
+    back. Each step of the bank covers an eighth of an octave and widens the kernel by the
+    same factor, so the transition band stays equally narrow at the output. Keeping 32 taps
+    at double speed instead would let it grow from 9 to 18 kHz wide. */
 class SincTable
 {
 public:
-    /** The first call builds the table, so make it from prepare(). */
+    static constexpr int stepsPerOctave = 8;
+    static constexpr int baseTaps = 32, maxTaps = 64;
+    static constexpr int phases = 512;
+
+    /** Coefficients for one position between two samples. Tap 0 applies to the sample
+        numTaps / 2 - 1 before the position. */
+    struct Kernel
+    {
+        const float* here;
+        const float* next;                              // the kernel one phase later
+        float blend;                                    // from here to next
+        int numTaps;
+    };
+
+    /** Built on first use, which takes some milliseconds: call it from prepare(). */
     static const SincTable& shared();
 
-    /** The kernel set that keeps aliasing down when reading at this speed. */
-    int cutoffFor (double speed) const;
-
-    /** Fills `kernel` with the weights for a position `fraction` (0 to 1) past the centre
-        sample. Apply them to the samples from centre - numTaps / 2 + 1 upwards. */
-    void kernelAt (double fraction, int cutoff, float* kernel) const
+    Kernel kernel (int step, double fraction) const
     {
-        const double scaled = fraction * numPhases;
+        const auto& bank = banks[(std::size_t) step];
+        const double scaled = fraction * phases;
         const int phase = (int) scaled;
-        const float t = (float) (scaled - phase);
-        const float* a = weights.data() + ((std::size_t) cutoff * (numPhases + 1) + (std::size_t) phase) * numTaps;
-        const float* b = a + (phase < numPhases ? numTaps : 0);
-
-        for (int i = 0; i < numTaps; ++i)
-            kernel[i] = a[i] + t * (b[i] - a[i]);
+        const float* row = bank.coefficients.data() + (std::size_t) (phase * bank.taps);
+        return { row, row + bank.taps, (float) (scaled - phase), bank.taps };
     }
 
-    /** Four running sums, so that compilers can use vector instructions without being
-        allowed to reorder floating point sums. */
-    static float dot (const float* x, const float* kernel)
+    /** The continuous kernel at speed 1, for a distance in samples. Zero from 16 outwards. */
+    float prototypeAt (double distance) const
     {
-        float sum[4] {};
+        const double scaled = (distance < 0 ? -distance : distance) * phases;
 
-        for (int i = 0; i < numTaps; i += 4)
-            for (int j = 0; j < 4; ++j)
-                sum[j] += x[i + j] * kernel[i + j];
+        if (scaled >= baseTaps / 2 * phases)
+            return 0;
 
-        return (sum[0] + sum[1]) + (sum[2] + sum[3]);
-    }
-
-    /** `centre` points at the sample just before the position to read. */
-    float read (const float* centre, double fraction, int cutoff = 0) const
-    {
-        alignas (32) float kernel[numTaps];
-        kernelAt (fraction, cutoff, kernel);
-        return dot (centre - numTaps / 2 + 1, kernel);
+        const auto index = (std::size_t) scaled;
+        const float blend = (float) (scaled - (double) index);
+        return prototype[index] + (prototype[index + 1] - prototype[index]) * blend;
     }
 
 private:
-    SincTable (int numCutoffs, double kaiserBeta);
+    SincTable();
 
-    static constexpr int numPhases = 512;
-    int numCutoffs;
-    std::vector<float> weights;
+    struct Bank
+    {
+        int taps = 0;
+        std::vector<float> coefficients;                // phases + 1 rows
+    };
+
+    std::array<Bank, stepsPerOctave + 1> banks;
+    std::vector<float> prototype;
 };
 }

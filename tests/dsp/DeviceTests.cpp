@@ -380,7 +380,7 @@ void checkCommon (const Factory& create)
     checkSampleRates (create);
 }
 
-void checkNoClicks (const Factory& create, std::span<const std::string_view> excluded)
+void checkNoClicks (const Factory& create, std::span<const std::string_view> excluded, std::span<const Setting> settings)
 {
     const auto table = create()->parameters();
 
@@ -396,14 +396,19 @@ void checkNoClicks (const Factory& create, std::span<const std::string_view> exc
         // A step is a click if it adds energy far above the tone. Compare the largest
         // second difference around the step with that of the settled output on either side.
         auto device = prepared (create);
+
+        for (auto& s : settings)
+            set (*device, s.id, s.value);
+
         device->setParameter (i, p.min);
-        auto audio = sine (200.0, 0.25f, 48000, 96000);
+        auto audio = device->isInstrument() ? Stereo (96000) : sine (200.0, 0.25f, 48000, 96000);
+        const NoteEvent note { NoteEvent::Type::on, 0, 1, 48.0f };
         Stereo first (48000), second (48000);
         std::copy_n (audio.left.begin(), 48000, first.left.begin());
         std::copy_n (audio.right.begin(), 48000, first.right.begin());
         std::copy_n (audio.left.begin() + 48000, 48000, second.left.begin());
         std::copy_n (audio.right.begin() + 48000, 48000, second.right.begin());
-        run (*device, first, 480);
+        run (*device, first, 480, std::span (&note, device->isInstrument() ? 1 : 0));
         device->setParameter (i, p.max);
 
         // The song goes on where it was. Starting over would jump the transport at the very

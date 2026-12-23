@@ -1,5 +1,6 @@
 #pragma once
 
+#include "dsp/control/Bypass.h"
 #include "dsp/control/DryWet.h"
 #include "dsp/delay/DelayTime.h"
 #include "dsp/delay/LoopDiffuser.h"
@@ -72,6 +73,7 @@ private:
     BandLimiter filter;
     Ducker ducker;
     DryWet dryWet;
+    Bypass bypassFade;
     LinearSmoother feedbackGain, freezeAmount, driveAmount, widthAmount, modulation, routingPosition;
     Routing routing, routingFrom, routingTo;
     double modPhase = 0;

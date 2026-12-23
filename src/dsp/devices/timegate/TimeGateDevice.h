@@ -1,5 +1,6 @@
 #pragma once
 
+#include "dsp/control/Bypass.h"
 #include "dsp/control/DryWet.h"
 #include "dsp/core/Handoff.h"
 #include "dsp/devices/timegate/ReadHeads.h"
@@ -81,6 +82,7 @@ private:
     LinearSmoother timeMix, volumeMix;
     BandLimiter filter;
     DryWet dryWet;
+    Bypass bypassFade;
 
     // The volume curve's jumps are turned into ramps by adding a correction that dies away.
     float lastGain = 1, gainCorrection = 0;

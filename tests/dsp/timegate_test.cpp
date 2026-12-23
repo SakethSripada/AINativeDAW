@@ -74,8 +74,8 @@ Song noiseSong (double beats, double beatsPerMinute = 120)
 
 void stop (Processor& device)
 {
-    Stereo silence (4800);
-    Block block { silence.left.data(), silence.right.data(), 4800 };
+    Stereo silence (4096);
+    Block block { silence.left.data(), silence.right.data(), 4096 };
     device.process (block);
 }
 

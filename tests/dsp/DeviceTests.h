@@ -9,6 +9,12 @@ namespace daw::dsp::test
 {
 using Factory = std::function<std::unique_ptr<Processor>()>;
 
+struct Setting
+{
+    std::string_view id;
+    float value;
+};
+
 struct Stereo
 {
     std::vector<float> left, right;
@@ -45,9 +51,11 @@ double responseDb (Processor&, double hz, double sampleRate);
     rates work. Instruments are played with notes and effects are fed noise. */
 void checkCommon (const Factory&);
 
-/** Steps each continuous parameter across its range under a steady tone and fails on a click.
+/** Steps each continuous parameter across its range under a steady tone, or for an
+    instrument under a held note, and fails on a click.
+    Settings are applied first, to switch on what is off by default.
     Not in checkCommon because some parameters, such as a delay's time, change pitch by design. */
-void checkNoClicks (const Factory&, std::span<const std::string_view> excludedIds = {});
+void checkNoClicks (const Factory&, std::span<const std::string_view> excludedIds = {}, std::span<const Setting> settings = {});
 
 /** Compares the reported latency with where an impulse comes out. For devices that are
     neutral at the given settings. */

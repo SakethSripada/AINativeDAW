@@ -62,6 +62,7 @@ void DelayDevice::prepare (const Setup& setup)
     filter.prepare (sampleRate);
     ducker.prepare (sampleRate);
     dryWet.prepare (sampleRate);
+    bypassFade.prepare (sampleRate, setup.maxBlockSize, 0);
 
     for (auto* s : { &feedbackGain, &freezeAmount, &driveAmount, &widthAmount, &modulation })
         s->prepare (sampleRate, 0.02);
@@ -83,6 +84,7 @@ void DelayDevice::reset()
     filter.reset();
     ducker.reset();
     dryWet.reset();
+    bypassFade.reset();
 
     for (auto* s : { &feedbackGain, &freezeAmount, &driveAmount, &widthAmount, &modulation })
         s->snap (s->targetValue());
@@ -145,7 +147,7 @@ void DelayDevice::setParameter (std::size_t index, float value)
         case duckRelease:   ducker.setReleaseMilliseconds (value); break;
         case mix:           dryWet.setMixPercent (value); break;
         case output:        dryWet.setOutputDb (value); break;
-        case bypass:        dryWet.setBypassed (value >= 0.5f); break;
+        case bypass:        bypassFade.setBypassed (value >= 0.5f); break;
 
         case sync: case leftTime: case rightTime: case leftNote: case rightNote:
         case offset: case modulationRate: case numParameters:
@@ -257,10 +259,15 @@ void DelayDevice::process (Block& block)
     const ScopedNoDenormals noDenormals;
     updateTimes (block.transport.beatsPerMinute);
 
+    for (auto* channel : { block.left, block.right })
+        for (int i = 0; i < block.numSamples; ++i)
+            channel[i] = isUsable (channel[i]) ? channel[i] : 0.0f;
+
+    bypassFade.capture (block.left, block.right, block.numSamples);
+
     for (int i = 0; i < block.numSamples; ++i)
     {
-        const Pair dry { isUsable (block.left[i]) ? block.left[i] : 0.0f,
-                         isUsable (block.right[i]) ? block.right[i] : 0.0f };
+        const Pair dry { block.left[i], block.right[i] };
 
         if (routingPosition.isMoving())
             routing = Routing::between (routingFrom, routingTo, routingPosition.next());
@@ -284,6 +291,8 @@ void DelayDevice::process (Block& block)
         block.left[i] = echo.left;
         block.right[i] = echo.right;
     }
+
+    bypassFade.apply (block.left, block.right, block.numSamples);
 }
 
 double DelayDevice::tailSeconds() const

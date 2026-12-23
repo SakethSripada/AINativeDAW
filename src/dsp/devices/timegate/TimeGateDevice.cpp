@@ -32,7 +32,7 @@ void TimeGateDevice::setPatterns (PatternBank patterns)
             patterns[i] = factoryPatterns()[i];
 
     bank = std::move (patterns);
-    handoff.publish (std::make_unique<const PatternBank> (bank));
+    handoff.publish (std::make_shared<const PatternBank> (bank));
 }
 
 void TimeGateDevice::setPattern (std::size_t index, std::shared_ptr<const Pattern> pattern)
@@ -48,6 +48,7 @@ void TimeGateDevice::prepare (const Setup& setup)
     history.prepare (sampleRate);
     filter.prepare (sampleRate);
     dryWet.prepare (sampleRate);
+    bypassFade.prepare (sampleRate, setup.maxBlockSize, 0);
     timeMix.prepare (sampleRate, 0.02);
     volumeMix.prepare (sampleRate, 0.02);
     handoff.update();
@@ -61,6 +62,7 @@ void TimeGateDevice::reset()
     heads.reset();
     filter.reset();
     dryWet.reset();
+    bypassFade.reset();
     timeMix.snap (timeMix.targetValue());
     volumeMix.snap (volumeMix.targetValue());
     heldNotes.fill (0);
@@ -82,7 +84,7 @@ void TimeGateDevice::setParameter (std::size_t index, float value)
         case highCut:               filter.setHighCut (value, value < highCutOff); break;
         case mix:                   dryWet.setMixPercent (value); break;
         case output:                dryWet.setOutputDb (value); break;
-        case bypass:                dryWet.setBypassed (value >= 0.5f); break;
+        case bypass:                bypassFade.setBypassed (value >= 0.5f); break;
 
         case slot: case length: case speed: case quantise: case fade: case smooth: case numParameters:
             break;
@@ -108,7 +110,7 @@ void TimeGateDevice::pickUpSettings()
 void TimeGateDevice::playSlot (int index)
 {
     currentSlot = index;
-    playing.pattern = (*handoff.get())[(std::size_t) index].get();
+    playing.pattern = (*handoff.latest())[(std::size_t) index].get();
     ++playing.version;
 }
 
@@ -251,6 +253,12 @@ void TimeGateDevice::process (Block& block)
     if (block.numSamples == 0)
         return;
 
+    for (auto* channel : { block.left, block.right })
+        for (int i = 0; i < block.numSamples; ++i)
+            channel[i] = isUsable (channel[i]) ? channel[i] : 0.0f;
+
+    bypassFade.capture (block.left, block.right, block.numSamples);
+
     const bool isPlaying = block.transport.isPlaying;
     const double beatsPerSample = 1.0 / samplesPerBeat (block.transport.beatsPerMinute, sampleRate);
     lastTempo = block.transport.beatsPerMinute;
@@ -273,8 +281,8 @@ void TimeGateDevice::process (Block& block)
 
     for (int i = 0; i < block.numSamples; ++i)
     {
-        const float dryLeft = isUsable (block.left[i]) ? block.left[i] : 0.0f;
-        const float dryRight = isUsable (block.right[i]) ? block.right[i] : 0.0f;
+        const float dryLeft = block.left[i];
+        const float dryRight = block.right[i];
         history.push (dryLeft, dryRight);
 
         for (; event != block.events.end() && event->sampleOffset <= i; ++event)
@@ -313,6 +321,7 @@ void TimeGateDevice::process (Block& block)
         block.right[i] = right;
     }
 
+    bypassFade.apply (block.left, block.right, block.numSamples);
     wasPlaying = isPlaying;
 }
 

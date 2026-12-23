@@ -71,6 +71,7 @@ void ReverbDevice::prepare (const Setup& setup)
     plate.tail.prepare (sampleRate);
     ducker.prepare (sampleRate);
     dryWet.prepare (sampleRate);
+    bypassFade.prepare (sampleRate, setup.maxBlockSize, 0);
     plateShare.prepare (sampleRate, 0.1);
 
     for (auto* s : { &inputOpen, &earlyLevel, &tailLevel, &widthAmount })
@@ -95,6 +96,7 @@ void ReverbDevice::reset()
     plate.reset (mode() == Mode::plate);
     ducker.reset();
     dryWet.reset();
+    bypassFade.reset();
     gridPosition = 0;
     jumpToPredelay = true;
 }
@@ -154,7 +156,7 @@ void ReverbDevice::setParameter (std::size_t index, float value)
         case duckRelease:   ducker.setReleaseMilliseconds (value); break;
         case mix:           dryWet.setMixPercent (value); break;
         case output:        dryWet.setOutputDb (value); break;
-        case bypass:        dryWet.setBypassed (value >= 0.5f); break;
+        case bypass:        bypassFade.setBypassed (value >= 0.5f); break;
 
         case predelay: case predelaySync: case predelayNote:
             break;
@@ -180,8 +182,8 @@ void ReverbDevice::prepareInput (const float* left, const float* right, StereoGr
 {
     for (std::size_t n = 0; n < (std::size_t) count; ++n)
     {
-        dry.left[n] = isUsable (left[n]) ? left[n] : 0.0f;
-        dry.right[n] = isUsable (right[n]) ? right[n] : 0.0f;
+        dry.left[n] = left[n];
+        dry.right[n] = right[n];
         predelayLines[0].push (dry.left[n]);
         predelayLines[1].push (dry.right[n]);
 
@@ -254,6 +256,12 @@ void ReverbDevice::process (Block& block)
 
     jumpToPredelay = false;
 
+    for (auto* channel : { block.left, block.right })
+        for (int i = 0; i < block.numSamples; ++i)
+            channel[i] = isUsable (channel[i]) ? channel[i] : 0.0f;
+
+    bypassFade.capture (block.left, block.right, block.numSamples);
+
     for (int done = 0; done < block.numSamples;)
     {
         if (gridPosition == 0)
@@ -264,6 +272,8 @@ void ReverbDevice::process (Block& block)
         gridPosition = (gridPosition + span.count) % gridSize;
         done += span.count;
     }
+
+    bypassFade.apply (block.left, block.right, block.numSamples);
 }
 
 double ReverbDevice::tailSeconds() const

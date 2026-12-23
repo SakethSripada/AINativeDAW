@@ -1,0 +1,70 @@
+#pragma once
+
+#include "base/Result.h"
+#include "model/Ids.h"
+#include "model/Ref.h"
+#include "notation/Time.h"
+#include <tracktion_engine/tracktion_engine.h>
+
+namespace daw
+{
+namespace te = tracktion;
+
+/** An open project: a Tracktion edit plus the names and rules this application adds.
+
+    Reading is free for anyone on the message thread. Changes belong in commands,
+    which run inside a Session. */
+class Project
+{
+public:
+    /** The edit must have been made with this application's engine. */
+    explicit Project (std::unique_ptr<te::Edit>);
+
+    te::Edit& edit() const              { return *content; }
+    juce::UndoManager& undo() const     { return content->getUndoManager(); }
+
+    /** A second project with the same content that never plays or loads third-party
+        plugins. Commands run on it exactly as they would here. */
+    std::unique_ptr<Project> createCopyForChecking() const;
+
+    //==============================================================================
+    /** Gives a newly created object its permanent number. */
+    Ref assignRef (juce::ValueTree, Kind);
+    static int numberOf (const juce::ValueTree& tree)       { return tree[ids::ref]; }
+
+    /** Finds an object by ref ("t3") or, if only one object has it, by name. */
+    Result<Ref> find (const std::string& refOrName) const;
+    bool exists (Ref) const;
+    std::string nameOf (Ref) const;
+
+    //==============================================================================
+    /** Every audio and group track in display order, parents before children. */
+    std::vector<te::Track*> tracks() const;
+    te::Track* track (int number) const;
+    static bool isGroup (const te::Track&);
+    static int rootPitch (const te::Track&);
+
+    /** The tracks that receive notes when a pattern belongs to this track: itself, or
+        every audio track inside a group. */
+    static std::vector<te::AudioTrack*> channelsOf (te::Track&);
+
+    /** Works for tracks, groups and the master. */
+    te::VolumeAndPanPlugin* volumeOf (Ref) const;
+    te::PluginList* deviceListOf (Ref) const;
+
+    /** Devices the user put there, without the fader and meter that every track has. */
+    std::vector<te::Plugin*> devicesOn (Ref) const;
+    te::Plugin* device (int number) const;
+
+    //==============================================================================
+    notation::Ticks ticksPerBar() const;
+    notation::Ticks toTicks (const notation::Position&) const;
+    notation::Position toPosition (notation::Ticks) const;
+
+private:
+    std::unique_ptr<te::Edit> content;
+    te::Edit::UndoTransactionInhibitor noTimedTransactions;     // Session decides where undo steps begin
+
+    void assignMissingRefs();
+};
+}

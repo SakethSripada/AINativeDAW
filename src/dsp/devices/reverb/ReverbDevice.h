@@ -1,5 +1,6 @@
 #pragma once
 
+#include "dsp/control/Bypass.h"
 #include "dsp/control/DryWet.h"
 #include "dsp/delay/DelayTime.h"
 #include "dsp/devices/reverb/EarlyReflections.h"
@@ -66,6 +67,7 @@ private:
     Engine<reverb::PlateTail> plate;
     Ducker ducker;
     DryWet dryWet;
+    Bypass bypassFade;
     LinearSmoother inputOpen, plateShare, earlyLevel, tailLevel, widthAmount;
 };
 }

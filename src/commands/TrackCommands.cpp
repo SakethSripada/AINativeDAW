@@ -1,0 +1,329 @@
+#include "TrackCommands.h"
+#include "commands/Properties.h"
+#include "model/Patterns.h"
+#include "notation/Pitch.h"
+
+namespace daw::commands
+{
+namespace
+{
+Result<te::Track*> trackFor (const Transaction& t, TrackRef ref)
+{
+    if (auto* track = t.project.track (ref.number)) return track;
+    return Error { "there is no " + Ref (ref).toString() };
+}
+
+Result<te::Track*> groupFor (const Transaction& t, TrackRef ref)
+{
+    auto track = trackFor (t, ref);
+    if (track && ! Project::isGroup (**track)) return Error { Ref (ref).toString() + " is not a group" };
+    return track;
+}
+
+te::Track* lastTrackIn (const Project& project, const te::Track* group)
+{
+    te::Track* last = nullptr;
+
+    for (auto* track : project.tracks())
+        if (track->getParentTrack() == group)
+            last = track;
+
+    return last;
+}
+
+te::EditItemID idOf (const te::Track* track)    { return track != nullptr ? track->itemID : te::EditItemID(); }
+
+/** Where a new track goes. The tempo, marker and similar tracks stay above everything else. */
+te::TrackInsertPoint endOf (const Project& project, const te::Track* group)
+{
+    if (auto* last = lastTrackIn (project, group))
+        return { idOf (group), idOf (last) };
+
+    return group != nullptr ? te::TrackInsertPoint (idOf (group), {}) : te::TrackInsertPoint::getEndOfTracks (project.edit());
+}
+
+te::TrackInsertPoint topOf (const Project& project)
+{
+    te::Track* above = nullptr;
+
+    for (auto* track : te::getTopLevelTracks (project.edit()))
+        if (! track->isAudioTrack() && ! track->isFolderTrack() && ! track->isMasterTrack())
+            above = track;
+
+    return { te::EditItemID(), idOf (above) };
+}
+
+Error limitReached()    { return { "the project has as many tracks as it can hold" }; }
+
+/** A pattern of an outer group loses its lane for each deleted track, and goes when none are left. */
+void removeLanes (Transaction& t, const te::Track& deleted)
+{
+    for (auto& pattern : patterns::all (t.project))
+    {
+        auto* owner = patterns::ownerOf (t.project, pattern);
+        const bool ownerGoes = owner == nullptr || owner == &deleted || owner->isAChildOf (deleted);
+
+        if (! ownerGoes)
+            for (int i = pattern.getNumChildren(); --i >= 0;)
+            {
+                auto* track = te::findTrackForID (t.project.edit(), te::EditItemID::fromVar (pattern.getChild (i)[ids::channel]));
+                if (track == nullptr || track == &deleted || track->isAChildOf (deleted))
+                    pattern.removeChild (i, &t.project.undo());
+            }
+
+        if (ownerGoes || pattern.getNumChildren() == 0)
+        {
+            t.removed ({ Kind::pattern, Project::numberOf (pattern) });
+            patterns::remove (t.project, pattern);
+        }
+    }
+}
+
+/** Gives the copies their own numbers, patterns and clips. */
+void separateCopy (Transaction& t, te::Track& source, te::Track& copy)
+{
+    std::map<juce::String, te::Track*> copies;
+    std::vector<te::Track*> sources { &source }, targets { &copy };
+
+    for (auto* child : source.getAllSubTracks (true)) sources.push_back (child);
+    for (auto* child : copy.getAllSubTracks (true))   targets.push_back (child);
+    jassert (sources.size() == targets.size());
+
+    for (std::size_t i = 0; i < std::min (sources.size(), targets.size()); ++i)
+    {
+        auto& target = *targets[i];
+        copies[sources[i]->itemID.toString()] = &target;
+
+        const auto ref = t.project.assignRef (target.state, Kind::track);
+        for (auto* device : t.project.devicesOn (ref)) t.project.assignRef (device->state, Kind::device);
+
+        if (auto* clipTrack = dynamic_cast<te::ClipTrack*> (&target))
+            for (auto* clip : juce::Array<te::Clip*> (clipTrack->getClips()))
+                if (auto* midi = dynamic_cast<te::MidiClip*> (clip); midi != nullptr && patterns::isPlacement (*midi))
+                    midi->removeFromParent();
+    }
+
+    for (auto& pattern : patterns::all (t.project))
+    {
+        const auto owner = copies.find (pattern[ids::owner].toString());
+        if (owner == copies.end()) continue;
+
+        const auto clips = patterns::placements (t.project, Project::numberOf (pattern));
+        auto duplicate = patterns::duplicate (t.project, pattern);
+        duplicate.setProperty (ids::owner, owner->second->itemID.toVar(), nullptr);
+
+        for (auto lane : duplicate)
+            if (const auto channel = copies.find (lane[ids::channel].toString()); channel != copies.end())
+                lane.setProperty (ids::channel, channel->second->itemID.toVar(), nullptr);
+
+        for (auto& clip : clips)
+            if (const auto placed = patterns::place (t.project, duplicate, clip.start, clip.length, clip.offset))
+                if (clip.mute)
+                    patterns::setMute (t.project, *patterns::findPlacement (t.project, placed->number), true);
+    }
+}
+}
+
+//==============================================================================
+Result<TrackRef> TrackAdd::run (Transaction& t, const Args& a)
+{
+    te::Track* group = nullptr;
+
+    if (a.in)
+    {
+        const auto found = groupFor (t, *a.in);
+        if (! found) return found.error();
+        group = *found;
+    }
+
+    auto place = endOf (t.project, group);
+
+    if (a.after)
+    {
+        const auto previous = trackFor (t, *a.after);
+        if (! previous) return previous.error();
+        place = { idOf ((*previous)->getParentTrack()), idOf (*previous) };
+    }
+
+    const auto track = t.project.edit().insertNewAudioTrack (place, nullptr);
+    if (track == nullptr) return limitReached();
+
+    track->setName (juce::String (juce::CharPointer_UTF8 (a.name.c_str())));
+    const auto ref = t.project.assignRef (track->state, Kind::track);
+    t.added (ref);
+    return TrackRef { ref.number };
+}
+
+Result<TrackRef> TrackGroup::run (Transaction& t, const Args& a)
+{
+    std::vector<te::Track*> children;
+
+    for (auto ref : a.tracks.value_or (std::vector<TrackRef>()))
+    {
+        const auto track = trackFor (t, ref);
+        if (! track) return track.error();
+        children.push_back (*track);
+    }
+
+    // The group takes the place of its first track.
+    auto place = endOf (t.project, nullptr);
+    if (! children.empty()) place = te::TrackInsertPoint (*children.front(), true);
+
+    const auto group = t.project.edit().insertNewFolderTrack (place, nullptr, true);
+    if (group == nullptr) return limitReached();
+
+    group->setName (juce::String (juce::CharPointer_UTF8 (a.name.c_str())));
+    const auto ref = t.project.assignRef (group->state, Kind::track);
+    t.added (ref);
+
+    for (auto* child : children)
+    {
+        t.project.edit().moveTrack (child, endOf (t.project, group.get()));
+        t.changed ({ Kind::track, Project::numberOf (child->state) }, "group", {}, ref.toString());
+    }
+
+    return TrackRef { ref.number };
+}
+
+Result<Ok> TrackMove::run (Transaction& t, const Args& a)
+{
+    if (a.after && a.in) return Error { "takes either after or in, not both" };
+
+    te::Track* previous = nullptr;
+    te::Track* group = nullptr;
+
+    if (a.after)
+    {
+        const auto found = trackFor (t, *a.after);
+        if (! found) return found.error();
+        previous = *found;
+        group = previous->getParentTrack();
+    }
+
+    if (a.in)
+    {
+        const auto found = groupFor (t, *a.in);
+        if (! found) return found.error();
+        group = *found;
+        previous = lastTrackIn (t.project, group);
+    }
+
+    for (auto ref : a.tracks)
+    {
+        const auto found = trackFor (t, ref);
+        if (! found) return found.error();
+        auto* track = *found;
+        if (track == previous) continue;
+        if (group == track || (group != nullptr && group->isAChildOf (*track))) return Error { "a group can't go inside itself" };
+
+        const auto place = previous != nullptr || group != nullptr ? te::TrackInsertPoint (idOf (group), idOf (previous)) : topOf (t.project);
+        t.project.edit().moveTrack (track, place);
+        t.changed (ref, "place");
+        previous = t.project.track (ref.number);
+    }
+
+    return Ok {};
+}
+
+Result<TrackRef> TrackCopy::run (Transaction& t, const Args& a)
+{
+    const auto source = trackFor (t, a.track);
+    if (! source) return source.error();
+
+    const auto copy = t.project.edit().copyTrack (*source, te::TrackInsertPoint (**source, false));
+    if (copy == nullptr) return limitReached();
+
+    separateCopy (t, **source, *copy);
+    copy->setName (a.name ? juce::String (juce::CharPointer_UTF8 (a.name->c_str())) : (*source)->getName() + " copy");
+    const TrackRef ref { Project::numberOf (copy->state) };
+    t.added (ref);
+    return ref;
+}
+
+Result<Ok> TrackDelete::run (Transaction& t, const Args& a)
+{
+    for (auto ref : a.tracks)
+    {
+        const auto track = trackFor (t, ref);
+        if (! track) return track.error();
+        t.removed (ref);
+        removeLanes (t, **track);
+        t.project.edit().deleteTrack (*track);
+    }
+
+    return Ok {};
+}
+
+//==============================================================================
+namespace
+{
+/** Tracks and the master share these. */
+void addChannelProperties (Registry& r, Kind kind)
+{
+    r.add (numberProperty (kind, "vol", "Fader level", { -100, 6, Unit::decibels },
+        [] (const Project& p, Ref ref) { auto* v = p.volumeOf (ref); return v != nullptr ? (double) v->getVolumeDb() : 0.0; },
+        [] (Transaction& t, Ref ref, double value)
+        {
+            if (auto* v = t.project.volumeOf (ref))
+                setParameter (t, *v->volParam, te::decibelsToVolumeFaderPosition ((float) value));
+        }));
+
+    r.add (numberProperty (kind, "pan", "Left (-100) to right (100)", { -100, 100 },
+        [] (const Project& p, Ref ref) { auto* v = p.volumeOf (ref); return v != nullptr ? (double) v->getPan() * 100.0 : 0.0; },
+        [] (Transaction& t, Ref ref, double value)
+        {
+            if (auto* v = t.project.volumeOf (ref))
+                setParameter (t, *v->panParam, (float) (value / 100.0));
+        }));
+}
+
+PropertyInfo stateToggle (std::string name, std::string doc, juce::Identifier property)
+{
+    return toggleProperty (Kind::track, std::move (name), std::move (doc),
+        [property] (const Project& p, Ref ref) { auto* track = p.track (ref.number); return track != nullptr && (bool) track->state[property]; },
+        [property] (Transaction& t, Ref ref, bool value) { t.project.track (ref.number)->state.setProperty (property, value, &t.project.undo()); });
+}
+}
+
+void addTrackCommands (Registry& r)
+{
+    r.add<TrackAdd>();
+    r.add<TrackGroup>();
+    r.add<TrackMove>();
+    r.add<TrackCopy>();
+    r.add<TrackDelete>();
+
+    addChannelProperties (r, Kind::track);
+    addChannelProperties (r, Kind::master);
+    r.add (stateToggle ("mute", "Silence the track", te::IDs::mute));
+    r.add (stateToggle ("solo", "Hear only soloed tracks", te::IDs::solo));
+
+    r.add (textProperty (Kind::track, "name", "Name of the track",
+        [] (const Project& p, Ref ref) { return p.nameOf (ref); },
+        [] (Transaction& t, Ref ref, const std::string& name) -> Status
+        {
+            t.project.track (ref.number)->setName (juce::String (juce::CharPointer_UTF8 (name.c_str())));
+            return Ok {};
+        }));
+
+    r.add (textProperty (Kind::track, "colour", "Colour as #rrggbb",
+        [] (const Project& p, Ref ref) { return "#" + p.track (ref.number)->getColour().toDisplayString (false).toLowerCase().toStdString(); },
+        [] (Transaction& t, Ref ref, const std::string& text) -> Status
+        {
+            const auto digits = juce::String (text).trimCharactersAtStart ("#");
+            if (digits.length() != 6 || ! digits.containsOnly ("0123456789abcdefABCDEF")) return Error { "'" + text + "' is not a colour; write #e06c4f" };
+            t.project.track (ref.number)->setColour (juce::Colour (0xff000000u | (juce::uint32) digits.getHexValue32()));
+            return Ok {};
+        }));
+
+    r.add (textProperty (Kind::track, "root", "Pitch played by notes written without one, e.g. C4",
+        [] (const Project& p, Ref ref) { return notation::printPitch (Project::rootPitch (*p.track (ref.number))); },
+        [] (Transaction& t, Ref ref, const std::string& text) -> Status
+        {
+            const auto pitch = notation::parsePitch (text);
+            if (! pitch) return pitch.error();
+            t.project.track (ref.number)->state.setProperty (ids::rootPitch, *pitch, &t.project.undo());
+            return Ok {};
+        }));
+}
+}

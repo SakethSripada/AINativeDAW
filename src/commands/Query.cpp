@@ -1,0 +1,294 @@
+#include "Query.h"
+#include "commands/DeviceCommands.h"
+#include "commands/PatternCommands.h"
+#include "commands/Properties.h"
+#include "commands/Selection.h"
+#include "model/Patterns.h"
+
+namespace daw::commands
+{
+namespace
+{
+std::string quote (const std::string& name)      { return "\"" + name + "\""; }
+
+std::string value (const Project& p, Ref ref, std::string_view property)
+{
+    return Registry::get().findProperty (ref.kind, property)->get (p, ref);
+}
+
+int noteCount (const Project& p, const juce::ValueTree& pattern)
+{
+    int count = 0;
+    for (auto& [channel, notes] : patterns::notesIn (p, pattern)) count += (int) notes.size();
+    return count;
+}
+
+std::string place (const Project& p, notation::Ticks ticks)     { return notation::printPosition (p.toPosition (ticks)); }
+
+/** Everything about a track that differs from a new one, on one line. */
+std::string trackLine (const Project& p, const te::Track& track)
+{
+    const Ref ref { Kind::track, Project::numberOf (track.state) };
+    std::string text = ref.toString() + " " + quote (p.nameOf (ref));
+    if (Project::isGroup (track)) text += " group";
+    if (auto* parent = track.getParentTrack()) text += " in=" + Ref { Kind::track, Project::numberOf (parent->state) }.toString();
+    text += " vol=" + value (p, ref, "vol");
+    if (const auto pan = value (p, ref, "pan"); pan != "0") text += " pan=" + pan;
+    if (value (p, ref, "mute") == "on") text += " mute";
+    if (value (p, ref, "solo") == "on") text += " solo";
+    if (Project::rootPitch (track) != 60) text += " root=" + value (p, ref, "root");
+
+    std::string devices;
+    for (auto* d : p.devicesOn (ref)) devices += (devices.empty() ? " | " : " > ") + Ref { Kind::device, Project::numberOf (d->state) }.toString() + " " + d->getName().toStdString();
+    return text + devices;
+}
+
+std::string patternLine (const Project& p, const juce::ValueTree& pattern)
+{
+    const Ref ref { Kind::pattern, Project::numberOf (pattern) };
+    auto* owner = patterns::ownerOf (p, pattern);
+    return ref.toString() + " " + quote (p.nameOf (ref)) + (owner != nullptr ? " on=" + Ref { Kind::track, Project::numberOf (owner->state) }.toString() : "")
+             + " len=" + value (p, ref, "len") + " " + std::to_string (noteCount (p, pattern)) + "n clips="
+             + std::to_string (patterns::placements (p, ref.number).size());
+}
+
+std::string clipLine (const Project& p, const patterns::Placement& c)
+{
+    return Ref { Kind::clip, c.number }.toString() + " " + place (p, c.start) + ".." + place (p, c.start + c.length) + " "
+             + Ref { Kind::pattern, Project::numberOf (c.pattern) }.toString()
+             + (c.offset != 0 ? " offset=" + notation::printTicks (c.offset) : "") + (c.mute ? " mute" : "");
+}
+
+Result<std::string> notesText (const Project& p, const juce::ValueTree& pattern, const std::optional<BarRange>& bars)
+{
+    auto notes = patterns::notesIn (p, pattern);
+
+    if (bars)
+    {
+        const auto from = (bars->first - 1) * p.ticksPerBar(), to = (bars->end - 1) * p.ticksPerBar();
+
+        for (auto& [channel, list] : notes)
+        {
+            std::erase_if (list, [&] (auto& n) { return n.start < from || n.start >= to; });
+            for (auto& n : list) n.start -= from;
+        }
+    }
+
+    std::erase_if (notes, [] (auto& lane) { return lane.second.empty(); });
+    if (notes.empty()) return std::string ("-");
+    const auto lanes = patterns::lanesOf (p, pattern);
+    return notation::printNotes (notes, notesContext (p, pattern, lanes));
+}
+
+std::string songText (const Session& session)
+{
+    auto& p = session.project();
+    const Ref song { Kind::song };
+    std::string text = quote (p.nameOf (song)) + " " + value (p, song, "tempo") + " " + value (p, song, "meter");
+    if (const auto key = value (p, song, "key"); ! key.empty()) text += " " + key;
+
+    notation::Ticks end = 0;
+    for (auto& c : patterns::placements (p)) end = std::max (end, c.start + c.length);
+    text += end > 0 ? " ends " + place (p, end) : " empty";
+
+    for (auto* track : p.tracks()) text += "\n" + trackLine (p, *track);
+    text += "\nmaster vol=" + value (p, { Kind::master }, "vol");
+    for (auto& pattern : patterns::all (p)) text += "\n" + patternLine (p, pattern);
+    return text;
+}
+
+std::string describe (const Session& session, Ref ref)
+{
+    auto& p = session.project();
+
+    switch (ref.kind)
+    {
+        case Kind::song:
+            return songText (session);
+
+        case Kind::track:
+        {
+            auto& track = *p.track (ref.number);
+            auto text = trackLine (p, track);
+
+            for (auto& pattern : patterns::all (p))
+                if (patterns::ownerOf (p, pattern) == &track)
+                {
+                    text += "\n" + patternLine (p, pattern);
+                    for (auto& c : patterns::placements (p, Project::numberOf (pattern))) text += "\n  " + clipLine (p, c);
+                }
+
+            return text;
+        }
+
+        case Kind::pattern:
+        {
+            const auto pattern = patterns::find (p, ref.number);
+            auto text = patternLine (p, pattern);
+            for (auto& c : patterns::placements (p, ref.number)) text += "\n  " + clipLine (p, c);
+            return text + "\n" + *notesText (p, pattern, {});
+        }
+
+        case Kind::clip:
+        {
+            const auto clip = *patterns::findPlacement (p, ref.number);
+            return clipLine (p, clip) + "\n" + patternLine (p, clip.pattern) + "\n" + *notesText (p, clip.pattern, {});
+        }
+
+        case Kind::device:
+            return describeDevice (p, ref);
+
+        case Kind::master:
+        {
+            auto text = "master vol=" + value (p, ref, "vol") + " pan=" + value (p, ref, "pan");
+            for (auto* d : p.devicesOn (ref)) text += "\n" + describeDevice (p, { Kind::device, Project::numberOf (d->state) });
+            return text;
+        }
+    }
+
+    return {};
+}
+
+Result<std::string> readItem (const Session& session, const std::string& item)
+{
+    auto& p = session.project();
+    const auto open = item.find ('(');
+    const auto name = item.substr (0, open);
+    const auto inside = open == std::string::npos ? std::string() : item.substr (open + 1, item.rfind (')') - open - 1);
+
+    if (name == "tracks" || name == "patterns" || name == "clips" || name == "devices")
+    {
+        const auto refs = select (p, name, inside);
+        if (! refs) return refs.error();
+        std::string text;
+
+        for (auto ref : *refs)
+        {
+            text += text.empty() ? "" : "\n";
+            if (ref.kind == Kind::track)        text += trackLine (p, *p.track (ref.number));
+            else if (ref.kind == Kind::pattern) text += patternLine (p, patterns::find (p, ref.number));
+            else if (ref.kind == Kind::clip)    text += clipLine (p, *patterns::findPlacement (p, ref.number));
+            else                                text += describe (session, ref);
+        }
+
+        return text.empty() ? "none" : text;
+    }
+
+    if (const auto whole = p.find (name)) return describe (session, *whole);
+
+    // Names may contain dots, and so may properties: "Kick 1.5".vol, d2.b1.freq.
+    auto dot = name.find ('.');
+    if (dot == std::string::npos) return p.find (name).error();
+    auto ref = p.find (name.substr (0, dot));
+
+    while (! ref && (dot = name.find ('.', dot + 1)) != std::string::npos)
+        ref = p.find (name.substr (0, dot));
+
+    if (! ref) return p.find (name.substr (0, name.find ('.'))).error();
+    const auto property = name.substr (dot + 1);
+
+    if (property == "notes" && (ref->kind == Kind::pattern || ref->kind == Kind::clip))
+    {
+        const auto pattern = ref->kind == Kind::pattern ? patterns::find (p, ref->number) : patterns::findPlacement (p, ref->number)->pattern;
+        std::optional<BarRange> bars;
+
+        if (! inside.empty())
+        {
+            const auto text = inside.starts_with ("bars=") ? inside.substr (5) : inside;
+            const auto range = ValueType<BarRange>::read ({ script::Expression::Type::word, text, {} }, { p, {} }, Unit::none);
+            if (! range) return range.error();
+            bars = *range;
+        }
+
+        return notesText (p, pattern, bars);
+    }
+
+    const auto info = findProperty (p, *ref, property);
+    if (! info) return info.error();
+    return ref->toString() + "." + property + "=" + info->get (p, *ref);
+}
+
+std::string stepText (const Step& step)
+{
+    std::string text = std::to_string (step.revision) + " " + step.author + " " + quote (step.label);
+    const std::size_t shown = std::min<std::size_t> (step.changes.size(), 12);
+    for (std::size_t i = 0; i < shown; ++i) text += (i == 0 ? ": " : "; ") + step.changes[i].toString();
+    if (step.changes.size() > shown) text += "; and " + std::to_string (step.changes.size() - shown) + " more";
+    return text;
+}
+}
+
+Result<std::string> read (const Session& session, const std::string& query, const ReadOptions& options)
+{
+    std::string text = "r" + std::to_string (session.revision());
+
+    if (options.since)
+    {
+        const auto steps = session.stepsSince (*options.since);
+        if (steps.empty()) text += " nothing changed since r" + std::to_string (*options.since);
+        else if (steps.front().revision > *options.since + 1) text += " (older changes are no longer listed; read the song again)";
+        for (auto& step : steps) text += "\n" + stepText (step);
+    }
+
+    for (auto& item : juce::StringArray::fromTokens (juce::String (juce::CharPointer_UTF8 (query.c_str())), ";", "\"'"))
+    {
+        if (item.trim().isEmpty()) continue;
+        const auto answer = readItem (session, item.trim().unquoted().toStdString());
+        if (! answer) return answer.error();
+        text += "\n" + *answer;
+    }
+
+    if ((int) text.size() > options.maxCharacters)
+    {
+        const auto cut = text.rfind ('\n', (std::size_t) options.maxCharacters);
+        const auto kept = cut == std::string::npos ? (std::size_t) options.maxCharacters : cut;
+        const auto lines = std::count (text.begin() + (std::ptrdiff_t) kept, text.end(), '\n');
+        text = text.substr (0, kept) + "\n... " + std::to_string (lines) + " more lines; ask for fewer objects or raise max";
+    }
+
+    return text;
+}
+
+std::string help (const std::string& topic)
+{
+    auto& registry = Registry::get();
+
+    const auto describeCommand = [] (const CommandInfo& c)
+    {
+        std::string text = c.signature() + "\n" + c.doc;
+        for (auto& a : c.arguments) text += "\n  " + a.name + ": " + a.doc;
+        return text + "\nexample: " + c.example;
+    };
+
+    if (auto* command = registry.findCommand (topic))
+        return describeCommand (*command);
+
+    if (topic == "notes" || topic == "notation")
+        return "Lines are lanes: 'Kick: 1 2.75 | 1 2.5'. | starts the next bar; beats count from 1 in each bar.\n"
+               "event = [>][pitch@]beat[:length][vN][*rolls]; length in beats, default .25\n"
+               "1..4.5/.5 repeats every .5 beat; 1+1/3 is a triplet; *6 splits the length into 6 hits; v60-110 ramps them\n"
+               "> slides the sounding note; [C4 E4]@1:4 or {F#m9,o3}@1:4 is a chord; % repeats the bar, %*3 three times; - is empty\n"
+               "%50 is a 50% chance; p-30 pan; f10 cents; m muted. Defaults for a lane: Hat(v90 .5): ...\n"
+               "example: 'Kick: 1 2.75 | 1 2.5; Hat(v90): 1..4.5/.5 | 1..3.5/.5 4:1v110-50*8'";
+
+    if (const auto text = helpForDevice (topic); ! text.empty())
+        return text;
+
+    std::string properties;
+    for (auto& p : registry.properties())
+        if (kindName (p.kind) == topic)
+            properties += "\n  " + p.name + ": " + p.doc + (printRange (p).empty() ? "" : ", " + printRange (p)) + (p.set ? "" : " (read only)");
+
+    std::string matches;
+    for (auto& c : registry.commands())
+        if (juce::String (c.id + " " + c.doc).containsIgnoreCase (juce::String (topic)))
+            matches += "\n" + c.signature() + "\n  " + c.doc;
+
+    if (! properties.empty()) return topic + " properties:" + properties + (matches.empty() ? "" : "\ncommands:" + matches);
+    if (! matches.empty())    return "commands:" + matches;
+
+    std::string all;
+    for (auto& c : registry.commands()) all += (all.empty() ? "" : " ") + c.id;
+    return "nothing about '" + topic + "'. Topics: notes, song, track, pattern, clip, device, devices. Commands: " + all;
+}
+}

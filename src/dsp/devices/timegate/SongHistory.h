@@ -1,6 +1,6 @@
 #pragma once
 
-#include "dsp/delay/SincTable.h"
+#include "dsp/delay/FixedSincTable.h"
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -94,7 +94,7 @@ private:
     Frame frame (std::int64_t index) const;
 
     template <int numTaps>
-    Frame interpolate (const SincTable<numTaps>&, std::int64_t centre, double fraction, double speed) const;
+    Frame interpolate (const FixedSincTable<numTaps>&, std::int64_t centre, double fraction, double speed) const;
 
     // Both channels are kept twice at the start and end, so a kernel never has to wrap.
     std::vector<float> left, right;

@@ -60,7 +60,7 @@ private:
             left.reset();
             right.reset();
             amount.snap (amount.targetValue());
-            frequency.snapToTarget();
+            frequency.snap (frequency.targetValue());
         }
 
         void process (float& l, float& r)

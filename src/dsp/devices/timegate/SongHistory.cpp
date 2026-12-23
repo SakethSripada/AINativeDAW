@@ -18,9 +18,9 @@ void SongHistory::prepare (double sampleRate)
     right.assign ((std::size_t) (capacity + guard), 0.0f);
     knots.assign ((std::size_t) maxKnots, {});
     runs.assign ((std::size_t) maxRuns, {});
-    SincTable<32>::shared();
-    SincTable<16>::shared();
-    SincTable<8>::shared();
+    FixedSincTable<32>::shared();
+    FixedSincTable<16>::shared();
+    FixedSincTable<8>::shared();
     clear();
 }
 
@@ -159,7 +159,7 @@ SongHistory::Frame SongHistory::frame (std::int64_t index) const
 }
 
 template <int numTaps>
-SongHistory::Frame SongHistory::interpolate (const SincTable<numTaps>& table, std::int64_t centre, double fraction, double speed) const
+SongHistory::Frame SongHistory::interpolate (const FixedSincTable<numTaps>& table, std::int64_t centre, double fraction, double speed) const
 {
     alignas (32) float kernel[numTaps];
     table.kernelAt (fraction, table.cutoffFor (speed), kernel);
@@ -185,13 +185,13 @@ SongHistory::Frame SongHistory::read (Place place, double speed) const
     const auto reach = std::min (newest() - centre, centre - place.runStart + 1);
 
     if (reach >= 16)
-        return interpolate (SincTable<32>::shared(), centre, fraction, speed);
+        return interpolate (FixedSincTable<32>::shared(), centre, fraction, speed);
 
     if (reach >= 8)
-        return interpolate (SincTable<16>::shared(), centre, fraction, speed);
+        return interpolate (FixedSincTable<16>::shared(), centre, fraction, speed);
 
     if (reach >= 4)
-        return interpolate (SincTable<8>::shared(), centre, fraction, speed);
+        return interpolate (FixedSincTable<8>::shared(), centre, fraction, speed);
 
     const auto a = frame (centre), b = frame (std::min (centre + 1, newest()));
     const auto t = (float) fraction;

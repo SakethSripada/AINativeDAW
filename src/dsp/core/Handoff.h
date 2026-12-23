@@ -2,57 +2,115 @@
 
 #include <atomic>
 #include <memory>
+#include <utility>
 
 namespace daw::dsp
 {
-/** Passes read-only data from the message thread to the audio thread. The audio thread
-    never waits, allocates or frees: what it has finished with goes back to be deleted by the
-    message thread. */
-template <typename T>
+/** Passes immutable objects, such as samples or wavetables, from the message thread to
+    the audio thread. The audio thread never waits, allocates or frees.
+
+    The audio thread holds the newest object and hands out Refs to voices, so a voice can
+    finish on the object it started with after a newer one arrives. An object that is no
+    longer in use goes onto a list that the message thread empties. */
+template <typename Object>
 class Handoff
 {
+    struct Node
+    {
+        std::shared_ptr<const Object> object;
+        Node* nextRetired = nullptr;
+        int uses = 0;                                   // audio thread only
+    };
+
 public:
+    /** Keeps an object alive for the audio thread. Must not outlive the Handoff. */
+    class Ref
+    {
+    public:
+        Ref() = default;
+        Ref (const Ref& other) : owner (other.owner), node (other.node)     { if (node != nullptr) ++node->uses; }
+        Ref (Ref&& other) noexcept : owner (other.owner), node (std::exchange (other.node, nullptr)) {}
+        ~Ref()                                                              { reset(); }
+
+        Ref& operator= (Ref other) noexcept
+        {
+            std::swap (owner, other.owner);
+            std::swap (node, other.node);
+            return *this;
+        }
+
+        void reset()
+        {
+            if (auto* released = std::exchange (node, nullptr); released != nullptr && --released->uses == 0)
+                owner->retire (released);
+        }
+
+        const Object* get() const           { return node != nullptr ? node->object.get() : nullptr; }
+        const Object* operator->() const    { return get(); }
+        const Object& operator*() const     { return *get(); }
+        explicit operator bool() const      { return get() != nullptr; }
+
+    private:
+        friend class Handoff;
+        Ref (Handoff& h, Node* n) : owner (&h), node (n)    { ++node->uses; }
+
+        Handoff* owner = nullptr;
+        Node* node = nullptr;
+    };
+
     Handoff() = default;
     Handoff (const Handoff&) = delete;
     Handoff& operator= (const Handoff&) = delete;
 
     ~Handoff()
     {
-        delete incoming.load();
-        delete retired.load();
-        delete inUse;
+        current.reset();
+        delete pending.load();
+        collect();
     }
 
-    /** Message thread. Replaces anything the audio thread hasn't picked up yet. */
-    void publish (std::unique_ptr<const T> value)
+    /** Message thread. Replaces anything published earlier; null means nothing to play. */
+    void publish (std::shared_ptr<const Object> object)
     {
-        delete retired.exchange (nullptr, std::memory_order_acquire);
-        delete incoming.exchange (value.release(), std::memory_order_acq_rel);
+        collect();
+        auto node = std::make_unique<Node>();
+        node->object = std::move (object);
+        delete pending.exchange (node.release(), std::memory_order_acq_rel);
     }
 
-    /** Audio thread. Switches to the newest value; true when there was one. */
+    /** Message thread. Frees what the audio thread has finished with. publish() does this
+        too, so call it only to release memory sooner, for example from a timer. */
+    void collect()
+    {
+        for (auto* node = retired.exchange (nullptr, std::memory_order_acquire); node != nullptr;)
+            delete std::exchange (node, node->nextRetired);
+    }
+
+    /** Audio thread, at the start of a block. True when a newer object has arrived. */
     bool update()
     {
-        // With the last value still waiting to be deleted there is nowhere to put the current
-        // one. publish() empties the slot before it fills the other, so this can't last.
-        if (retired.load (std::memory_order_acquire) != nullptr)
+        if (pending.load (std::memory_order_relaxed) == nullptr)
             return false;
 
-        const T* next = incoming.exchange (nullptr, std::memory_order_acq_rel);
-
-        if (next == nullptr)
-            return false;
-
-        retired.store (inUse, std::memory_order_release);
-        inUse = next;
+        current = Ref (*this, pending.exchange (nullptr, std::memory_order_acquire));
         return true;
     }
 
-    /** Audio thread. Null until the first update(). */
-    const T* get() const    { return inUse; }
+    /** Audio thread. Copy it to keep the object. */
+    const Ref& latest() const               { return current; }
 
 private:
-    std::atomic<const T*> incoming { nullptr }, retired { nullptr };
-    const T* inUse = nullptr;
+    void retire (Node* node)
+    {
+        node->nextRetired = retired.load (std::memory_order_relaxed);
+
+        // Only the message thread competes, and it takes the whole list, so this repeats at most once.
+        while (! retired.compare_exchange_weak (node->nextRetired, node, std::memory_order_release, std::memory_order_relaxed)) {}
+    }
+
+    static_assert (std::atomic<Node*>::is_always_lock_free);
+
+    std::atomic<Node*> pending { nullptr }, retired { nullptr };
+    Ref current;                                        // audio thread only
 };
 }
