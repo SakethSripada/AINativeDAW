@@ -26,7 +26,7 @@ private:
     std::vector<Handle> handles() const override;
     void draw (juce::Graphics&) override;
     juce::Colour handleColour() const override              { return colour::on; }
-    juce::Point<float> dot() const          { return { xOf (shownInput), yOf (juce::jlimit (quietest, 0.0f, shownInput + shownReduction)) }; }
+    juce::Point<float> dot() const          { return { xOf (shownInput), yOf (juce::jlimit (quietest, 0.0f, shownInput - shownReduction)) }; }
 };
 
 class CompressorView final : public DeviceView

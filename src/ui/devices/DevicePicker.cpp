@@ -2,6 +2,7 @@
 #include "devices/Catalog.h"
 #include "ui/controls/Button.h"
 #include "ui/devices/DeviceActions.h"
+#include "ui/support/Pane.h"
 
 namespace daw::ui
 {
@@ -17,7 +18,7 @@ struct Entry
 class Picker final : public juce::Component, private juce::ListBoxModel, private juce::ChangeListener
 {
 public:
-    Picker (Workspace& w, int channelToUse, int deviceBefore) : workspace (w), channel (channelToUse), after (deviceBefore)
+    Picker (Workspace& w, int channelToUse, int deviceBefore, Pane* openedFrom) : workspace (w), channel (channelToUse), after (deviceBefore), pane (openedFrom)
     {
         const auto* track = workspace.scene.track (channel);
         takesInstruments = track != nullptr && ! track->isGroup;
@@ -43,7 +44,13 @@ public:
         setSize (300, 380);
     }
 
-    ~Picker() override      { workspace.pluginScan.removeChangeListener (this); }
+    ~Picker() override
+    {
+        workspace.pluginScan.removeChangeListener (this);
+
+        // The keyboard goes back to where the list was opened, once the box around it is gone.
+        juce::MessageManager::callAsync ([safe = pane] { if (safe != nullptr && safe->isShowing()) safe->grabKeyboardFocus(); });
+    }
 
     void resized() override
     {
@@ -60,6 +67,13 @@ public:
     {
         g.setColour (colour::text2);
         drawText (g, workspace.pluginScan.status (installedCount), TextStyle::small, status.withTrimmedLeft (4).withTrimmedRight (6));
+    }
+
+    void paintOverChildren (juce::Graphics& g) override
+    {
+        if (! shown.empty()) return;
+        g.setColour (colour::text3);
+        drawText (g, "Nothing has that name", TextStyle::body, list.getBounds().withHeight (60), juce::Justification::centred);
     }
 
     void visibilityChanged() override       { search.grabKeyboardFocus(); }
@@ -85,6 +99,7 @@ private:
 
     Workspace& workspace;
     const int channel, after;
+    const juce::Component::SafePointer<Pane> pane;
     bool takesInstruments = false;
     int installedCount = 0;
     std::vector<Entry> all, shown;
@@ -214,6 +229,6 @@ void showDevicePicker (Workspace& w, juce::Component& owner, juce::Rectangle<int
 {
     if (channel == 0) return;
     auto* window = owner.getTopLevelComponent();
-    juce::CallOutBox::launchAsynchronously (std::make_unique<Picker> (w, channel, after), window->getLocalArea (&owner, beside), window);
+    juce::CallOutBox::launchAsynchronously (std::make_unique<Picker> (w, channel, after, owner.findParentComponentOfClass<Pane>()), window->getLocalArea (&owner, beside), window);
 }
 }

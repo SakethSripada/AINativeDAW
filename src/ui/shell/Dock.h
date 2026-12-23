@@ -11,7 +11,7 @@ namespace daw::ui
 class Dock final : public juce::Component
 {
 public:
-    static constexpr int tabHeight = size::header, smallest = 160, usual = 344;
+    static constexpr int tabHeight = size::header, smallest = 160, usual = 350;
 
     Dock();
 

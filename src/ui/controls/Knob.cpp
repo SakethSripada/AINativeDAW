@@ -57,9 +57,9 @@ void Knob::paint (juce::Graphics& g)
     {
         const auto radius = diameter / 2.0f - 3.6f;
         const auto angleOf = [] (double f) { return sweep * (float) (2.0 * juce::jlimit (0.0, 1.0, f) - 1.0); };
-        const auto [from, to] = std::minmax (angleOf (fraction()), angleOf (modulation->to));
+        const auto value = angleOf (fraction()), end = angleOf (modulation->to);
         juce::Path ring;
-        ring.addCentredArc (area.getCentreX(), area.getCentreY(), radius, radius, 0.0f, from, to, true);
+        ring.addCentredArc (area.getCentreX(), area.getCentreY(), radius, radius, 0.0f, juce::jmin (value, end), juce::jmax (value, end), true);
         g.setColour (colour::meterMid);
         g.strokePath (ring, juce::PathStrokeType (1.2f));
         if (modulation->now)

@@ -12,7 +12,7 @@ void LevelHistory::refresh()
     if (quietFrames > (int) points.size()) return;
 
     const Point now { isPlaying ? juce::jlimit (silent, 0.0f, device.meter (meters.input)) : silent,
-                      isPlaying ? std::abs (juce::jmin (0.0f, device.meter (meters.reduction))) : 0.0f };
+                      isPlaying ? device.meter (meters.reduction) : 0.0f };
     points[next] = now;
     next = (next + 1) % points.size();
     shownReduction = juce::jmax (now.reduction, shownReduction - 0.3f);

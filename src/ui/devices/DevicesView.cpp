@@ -99,7 +99,7 @@ std::optional<Pane::Caption> DevicesView::caption() const
     const auto* t = workspace.scene.track (shownTrack);
     juce::String detail (panels.size());
     detail << (panels.size() == 1 ? " device" : " devices");
-    if (latency > 0.0) detail << ", " << juce::String (latency * 1000.0, 1) << " ms latency";
+    if (latency >= 0.00005) detail << ", " << juce::String (latency * 1000.0, 1) << " ms latency";
     return Caption { t != nullptr ? t->colour : colour::on, t != nullptr ? t->name : juce::String ("Master"), detail };
 }
 
