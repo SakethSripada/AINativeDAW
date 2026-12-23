@@ -119,6 +119,13 @@ void DrumDevice::handle (const NoteEvent& event)
         case NoteEvent::Type::allOff:
             fadeAll (cutSeconds, [] (auto&) { return true; });
             break;
+
+        case NoteEvent::Type::noteBend:
+        case NoteEvent::Type::pressure:
+        case NoteEvent::Type::timbre:
+        case NoteEvent::Type::channelPressure:
+        case NoteEvent::Type::wheel:
+            break;
     }
 }
 

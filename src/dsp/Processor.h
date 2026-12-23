@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -29,6 +30,32 @@ struct ParameterInfo
     bool automatable = true;                            // false for anything that changes latency
 };
 
+/** Something that shapes a device's sound but isn't a number: a drawn curve, a step pattern, a
+    list of names, a file. It is written as text, so that people and scripts can read it, and
+    is saved, undone and copied with the device. */
+struct DataInfo
+{
+    enum class Kind : std::uint8_t { text, curve, pattern, file };
+
+    std::string_view id;                                // stable, and different from every parameter's
+    std::string_view name;
+    Kind kind = Kind::text;
+    std::string_view description {};                    // one sentence, with the way to write it
+    std::string_view example {};
+};
+
+/** What a device made of one of its texts, ready for the audio thread. Never changes. */
+struct PreparedData
+{
+    virtual ~PreparedData() = default;
+};
+
+struct DataResult
+{
+    std::shared_ptr<const PreparedData> data;           // null if the text is wrong
+    std::string error {};                               // what is wrong with it, for a person
+};
+
 /** A value the device publishes for display, such as gain reduction. */
 struct MeterInfo
 {
@@ -40,6 +67,7 @@ struct Setup
 {
     double sampleRate = 48000;
     int maxBlockSize = 512;
+    bool isOffline = false;             // rendering: quality matters more than time
 };
 
 struct Transport
@@ -51,16 +79,23 @@ struct Transport
 
 struct NoteEvent
 {
-    enum class Type : std::uint8_t { on, off, slide, pitchBend, allOff };
+    enum class Type : std::uint8_t
+    {
+        on, off, slide, allOff,
+        pitchBend,                      // of every voice
+        noteBend, pressure, timbre,     // of the note with this id, from keyboards that sense each finger
+        channelPressure, wheel          // of every voice
+    };
 
     Type type = Type::on;
     int sampleOffset = 0;               // within the block; events arrive sorted by this
     std::int32_t noteId = 0;            // pairs an off or slide with its on
     float pitch = 60;                   // semitones, may be fractional; the target for a slide
-    float velocity = 0.8f;              // 0 to 1
+    float velocity = 0.8f;              // 0 to 1; for an off, how fast the key was let go
     float pan = 0;                      // -1 to 1
     float slideSeconds = 0;             // time to reach the target pitch
-    float bendSemitones = 0;            // pitchBend only, applies to every voice
+    float bendSemitones = 0;            // pitchBend and noteBend
+    float value = 0;                    // 0 to 1: pressure, timbre, channelPressure and wheel
 };
 
 /** Stereo, processed in place. Instruments receive silence and add their output. */
@@ -75,6 +110,29 @@ struct Block
     Transport transport {};
 };
 
+/** Where a note effect writes. It holds a fixed number of events; what doesn't fit is dropped,
+    but never an off or allOff, for which room is kept. */
+class NoteOutput
+{
+public:
+    explicit NoteOutput (std::span<NoteEvent> storage) : events (storage) {}
+
+    /** Events have to be added in the order of their offsets. */
+    bool add (const NoteEvent& e)
+    {
+        const bool ends = e.type == NoteEvent::Type::off || e.type == NoteEvent::Type::allOff;
+        if (count >= events.size() - (ends ? 0 : events.size() / 4)) return false;
+        events[count++] = e;
+        return true;
+    }
+
+    std::span<const NoteEvent> written() const                  { return events.first (count); }
+
+private:
+    std::span<NoteEvent> events;
+    std::size_t count = 0;
+};
+
 class Processor
 {
 public:
@@ -85,10 +143,23 @@ public:
     virtual bool isInstrument() const                           { return false; }
     virtual bool takesNotes() const                             { return isInstrument(); }
     virtual bool hasSidechain() const                           { return false; }
+
+    /** True for a note effect. It stands before the instrument, gets processNotes() instead of
+        process(), and passes the audio by. */
+    virtual bool changesNotes() const                           { return false; }
     virtual std::span<const ParameterInfo> parameters() const = 0;
 
     /** May allocate. Never called while process() is running. Keeps parameter values. */
     virtual void prepare (const Setup&) = 0;
+
+    virtual std::span<const DataInfo> data() const              { return {}; }
+
+    /** Any thread, also while the device is playing, so it can't use anything that changes.
+        It may take its time. An empty text means the default. */
+    virtual DataResult prepareData (std::size_t, std::string_view) const    { return {}; }
+
+    /** Message thread. The device takes it over at its next block (see Handoff) without a click. */
+    virtual void setData (std::size_t, std::shared_ptr<const PreparedData>) {}
 
     /** Clears all sound and jumps smoothed values to their targets. Must not allocate. */
     virtual void reset() = 0;
@@ -99,6 +170,10 @@ public:
 
     /** Audio thread. Must not allocate, lock, or make system calls. */
     virtual void process (Block&) = 0;
+
+    /** Audio thread. Reads block.events and writes everything the instrument should get. When playback
+        stops or jumps, each note it started has to be ended. */
+    virtual void processNotes (Block&, NoteOutput&) {}
 
     /** Fixed between calls to prepare(). */
     virtual int latencySamples() const                          { return 0; }

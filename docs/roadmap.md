@@ -1,53 +1,65 @@
 # Roadmap
 
-The first goal is to make and export a complete beat with the built-in instruments, by hand
-or with an agent. Everything after that widens what a producer can do without leaving the
-application.
+The goal is that a producer needs no other software, from the first idea to the finished
+master, and that an agent can do anything a user can. Each step below ends with something
+that can be used.
 
-## 1. Make a beat
+## Make a beat (done)
 
 - [x] Projects, tracks, groups, patterns, clips and notes, with undo
-- [x] Commands, scripts and compact reading of a project
-- [x] Hosting built-in devices, with slides and per-note pan and fine pitch
-- [x] Sampler, slicer and 808
-- [x] Wavetable synth
-- [x] EQ, filter, compressor, limiter and saturator
-- [x] Delay, reverb and time gate
-- [x] Main window, arrangement, step sequencer and piano roll
-- [x] Mixer and device views
-- [x] MCP server and proposals ([agents.md](agents.md)), and a panel to review them
-- [x] Drum synth
-- [x] Audio clips, as commands and in the arrangement
-- [x] Browser for sounds, devices and presets, with a search that agents can use
-- [ ] Hearing presets before they are loaded
-- [x] Saving, and export to WAV, AIFF and FLAC
-- [x] Autosave and recovery
+- [x] Commands, scripts, compact reading of a project, and an MCP server for agents ([agents.md](agents.md))
+- [x] Sampler, slicer, 808, drum synth and wavetable synth
+- [x] EQ, filter, compressor, limiter, saturator, delay, reverb and time gate
+- [x] Arrangement, step sequencer, piano roll, mixer, device views and browser
+- [x] Recording audio and MIDI, and playing from the computer's keyboard
+- [x] Automation, sends, buses and sections
+- [x] VST3 and Audio Unit plugins with their windows, scanned in a separate process
+- [x] Saving, autosave, recovery, and export to WAV, AIFF and FLAC, also per track
+- [x] Proposals by agents with a panel to review them, and a history of every change
 
-## 2. Finish a song
+## 1. Groundwork
 
-- [x] VST3 and Audio Unit plugins, scanned in a separate process, with their parameters
-      available to commands
-- [x] Plugin windows
-- [ ] Presets for plugins, and snapshots
-- [x] Recording audio and MIDI into tracks, and playing from the computer's keyboard
-- [ ] Choosing between takes
-- [x] Automation as commands
-- [x] Automation lanes in the arrangement
-- [ ] Modulation of any value by envelopes and LFOs
-- [x] Sends and buses
-- [x] Sections
-- [x] Mix analysis for agents: loudness, spectrum, stereo width, masking
-- [ ] Audio analysis for agents: key, tempo, timing
-- [x] A file for each track when exporting
-- [ ] Export to MP3
+- [ ] Interface with softer surfaces and less framing
+- [ ] Modulation of any value, also of plugins, by LFOs, envelopes, followers, steps and macros
+- [ ] Sounds made of a whole chain of devices, with macros
+- [ ] Curves, patterns and files as settings of devices, readable as text
+- [ ] Keyboards that sense pressure and position of each finger
+- [ ] Measuring a sound, so that agents and tests can tell whether it is what was asked for
+- [ ] Stretched audio that stays in time over a whole song
 
-## 3. Work faster
+## 2. Sounds and writing
 
-- [x] Presets, factory and the user's
-- [ ] User templates
-- [ ] MIDI controller mapping
-- [ ] Freeze and bounce
-- [ ] Time stretching and pitch editing in the audio editor
-- [ ] Stem separation, if a model with suitable licensing can be found
+- [ ] Synth: importing wavetables, drawn LFOs, a matrix without limits, and a library of presets
+- [ ] Recorded instruments: piano, strings, brass, guitar, drum kits; SFZ and SF2 files
+- [ ] Multiband compressor, gate, transient shaper, de-esser, clipper, chorus, flanger and phaser
+- [ ] Swing and grooves, chords, strumming, flams, and MIDI files in and out
+- [ ] Arpeggiator, chord, scale and other effects on notes
+- [ ] Hearing presets in the browser before they are loaded
+- [ ] Drawn patterns for the time gate
+
+## 3. Voice, samples and a finished song
+
+- [ ] Finding key, tempo and beats in audio; warp markers; chopping; stretching for drums and voice
+- [ ] Changes of tempo and meter
+- [ ] Pitch correction, harmonies and vocoder
+- [ ] Choosing between takes, freeze and bounce, and MIDI controller mapping
+- [ ] Synth: a third oscillator, sample and grain oscillators, analogue filters
+- [ ] Convolution, shimmer, tape wear, bit reduction and frequency shifting
+
+## 4. Mixing, remixing and a first release
+
+- [ ] Compressors and limiters with character, resonance suppression, matched comparison, meters
+- [ ] Electric piano, organ, mallets, strings and an FM synth, all modelled
+- [ ] Mashups: matching key and beat, and stem separation if a model with suitable licensing can be found
+- [ ] Sound packs to download
+- [ ] Installers, connecting an agent from inside the application, templates, and MP3
+
+## 5. Later
+
+- [ ] Step effects, live grains, spectral effects, amp and tape models
+- [ ] Editing the notes of a recorded voice
+- [ ] Mixes with transitions between songs, and working to picture
+- [ ] Finding a preset or settings that match a given sound
+- [ ] A clip launcher, and MIDI clock and notes to hardware
 
 VST2 is not planned: its licence is no longer available.

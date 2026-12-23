@@ -111,6 +111,13 @@ void Bass808Device::handle (const NoteEvent& event)
             held.clear();
             voices.forEachSounding ([&] (BassVoice& v) { v.fadeOut ((int) (allOffSeconds * sampleRate)); });
             break;
+
+        case NoteEvent::Type::noteBend:
+        case NoteEvent::Type::pressure:
+        case NoteEvent::Type::timbre:
+        case NoteEvent::Type::channelPressure:
+        case NoteEvent::Type::wheel:
+            break;
     }
 }
 

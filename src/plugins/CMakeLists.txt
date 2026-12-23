@@ -1,8 +1,5 @@
-add_library(daw_plugins STATIC
-    PluginLibrary.cpp
-    PluginLibrary.h
-    PluginParameters.cpp
-    PluginParameters.h)
+file(GLOB_RECURSE plugins_sources CONFIGURE_DEPENDS *.cpp *.h)
+add_library(daw_plugins STATIC ${plugins_sources})
 
 target_include_directories(daw_plugins PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(daw_plugins PUBLIC daw_model)

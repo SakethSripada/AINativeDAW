@@ -8,13 +8,14 @@ namespace
 {
 struct KindInfo { Kind kind; std::string_view prefix, name; };
 
-constexpr std::array<KindInfo, 5> numbered
+constexpr std::array<KindInfo, 6> numbered
 {{
     { Kind::track, "t", "track" },
     { Kind::pattern, "pat", "pattern" },
     { Kind::clip, "c", "clip" },
     { Kind::device, "d", "device" },
-    { Kind::section, "s", "section" }
+    { Kind::section, "s", "section" },
+    { Kind::modulator, "m", "modulator" }
 }};
 }
 
