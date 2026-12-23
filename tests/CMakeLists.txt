@@ -21,6 +21,7 @@ add_executable(daw_tests
     commands/routing_test.cpp
     commands/script_test.cpp
     commands/SessionFixture.h
+    commands/section_test.cpp
     commands/session_test.cpp
     devices/device_plugin_test.cpp
     devices/names_test.cpp

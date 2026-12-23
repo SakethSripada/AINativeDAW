@@ -80,6 +80,7 @@ DAW_VALUE_TYPE (TrackRef, "track")
 DAW_VALUE_TYPE (PatternRef, "pattern")
 DAW_VALUE_TYPE (ClipRef, "clip")
 DAW_VALUE_TYPE (DeviceRef, "device")
+DAW_VALUE_TYPE (SectionRef, "section")
 DAW_VALUE_TYPE (DeviceTypeId, "device type")
 #undef DAW_VALUE_TYPE
 

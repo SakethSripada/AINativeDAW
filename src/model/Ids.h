@@ -13,6 +13,8 @@ inline const juce::Identifier patterns    { "DAW_PATTERNS" };
 inline const juce::Identifier pattern     { "DAW_PATTERN" };
 inline const juce::Identifier lane        { "DAW_LANE" };
 inline const juce::Identifier note        { "DAW_NOTE" };
+inline const juce::Identifier sections    { "DAW_SECTIONS" };
+inline const juce::Identifier section     { "DAW_SECTION" };
 
 inline const juce::Identifier ref         { "dawRef" };         // on tracks, devices, patterns and clips
 inline const juce::Identifier patternRef  { "dawPattern" };     // on clips

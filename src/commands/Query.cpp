@@ -11,6 +11,8 @@
 #include "commands/Selection.h"
 #include "library/Presets.h"
 #include "model/Clips.h"
+#include "model/Patterns.h"
+#include "model/Sections.h"
 
 namespace daw::commands
 {
@@ -89,6 +91,16 @@ std::string audioClipLines (const Project& p, const te::Track* onlyOn = nullptr)
     return text;
 }
 
+std::string sectionsLine (const Project& p)
+{
+    std::string text;
+
+    for (auto& s : sections::all (p))
+        text += (text.empty() ? "sections: " : ", ") + Ref { Kind::section, s.number }.toString() + " " + quoteText (s.name) + " " + place (p, s.start) + ".." + place (p, s.end);
+
+    return text;
+}
+
 Result<std::string> notesText (const Project& p, const juce::ValueTree& pattern, const std::optional<BarRange>& bars)
 {
     auto notes = patterns::notesIn (p, pattern);
@@ -121,6 +133,7 @@ std::string songText (const Session& session)
     for (auto& c : clips::all (p)) end = std::max (end, c.end());
     text += end > 0 ? " ends " + place (p, end) : " empty";
 
+    if (const auto sections = sectionsLine (p); ! sections.empty()) text += "\n" + sections;
     for (auto* track : p.tracks()) text += "\n" + trackLine (p, *track);
     text += "\nmaster vol=" + value (p, { Kind::master }, "vol");
     for (auto& pattern : patterns::all (p)) text += "\n" + patternLine (p, pattern);
@@ -166,6 +179,17 @@ std::string describe (const Session& session, Ref ref)
             return clipLine (p, clip) + "\n" + patternLine (p, clip.notes.pattern) + "\n" + *notesText (p, clip.notes.pattern, {});
         }
 
+        case Kind::section:
+        {
+            const auto section = *sections::find (p, ref.number);
+            auto text = ref.toString() + " " + quoteText (section.name) + " " + place (p, section.start) + ".." + place (p, section.end);
+
+            for (auto& c : patterns::placements (p))
+                if (c.start < section.end && c.start + c.length > section.start) text += "\n" + clipLine (p, c);
+
+            return text;
+        }
+
         case Kind::device:
             return describeDevice (p, ref) + automatedNames (p, ref);
 
@@ -186,6 +210,12 @@ Result<std::string> readItem (const Session& session, const std::string& item)
     const auto open = item.find ('(');
     const auto name = item.substr (0, open);
     const auto inside = open == std::string::npos ? std::string() : item.substr (open + 1, item.rfind (')') - open - 1);
+
+    if (name == "sections")
+    {
+        const auto text = sectionsLine (p);
+        return text.empty() ? "none" : text;
+    }
 
     if (name == "tracks" || name == "patterns" || name == "clips" || name == "devices")
     {
