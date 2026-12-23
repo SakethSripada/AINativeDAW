@@ -40,8 +40,8 @@ struct SaturatorParameters
         common::choice ("quality", "Oversampling", saturatorQualityNames, 2,
                         "Higher removes more of the harsh tones that distortion adds between harmonics. "
                         "At 4x, curves with sharp corners run at 8x.", false),
-        { .id = "linearPhase", .name = "Linear Phase", .choices = common::offOn,
-          .description = "Keeps the timing of all frequencies exact, at the cost of more latency.", .automatable = false },
+        common::choice ("linearPhase", "Linear Phase", common::offOn, 0,
+                        "Keeps the timing of all frequencies exact, at the cost of more latency.", false),
         common::toggle ("autoGain", "Auto Gain", true, "Keeps the loudness about the same as the drive goes up."),
         common::toggle ("strictCeiling", "Strict Ceiling", false,
                         "Cuts off anything that still passes the ceiling at the very end, after the output level."),
