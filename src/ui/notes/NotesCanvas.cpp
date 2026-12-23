@@ -3,6 +3,7 @@
 #include "ui/review/MarkPainter.h"
 #include "ui/support/Snap.h"
 #include "ui/support/TimeText.h"
+#include "ui/theme/Surface.h"
 #include "ui/theme/Text.h"
 #include "ui/theme/TrackColours.h"
 
@@ -27,17 +28,29 @@ const NoteList& NotesCanvas::notes() const
 }
 
 //==============================================================================
+/** Beside the grid line and as high as its row; the lowest pixel is the shade of the note. */
 juce::Rectangle<float> NotesCanvas::areaOf (const Note& n) const
 {
-    const auto left = (float) state.axis.toX (n.start), right = (float) state.axis.toX (n.start + n.length);
-    return juce::Rectangle<float>::leftTopRightBottom (left + 0.5f, (float) (state.rows.yOf (n.pitch) - state.scrollY) + 0.5f,
-                                                       juce::jmax (left + 3.0f, right - 0.5f), (float) (state.rows.yOf (n.pitch) - state.scrollY + state.rows.height) - 0.5f);
+    const int left = juce::roundToInt (state.axis.toX (n.start)) + 1, right = juce::roundToInt (state.axis.toX (n.start + n.length));
+    return juce::Rectangle<int> (left, state.rows.yOf (n.pitch) - state.scrollY, juce::jmax (3, right - left), state.rows.height).toFloat();
 }
 
 void NotesCanvas::paintGrid (juce::Graphics& g, juce::Rectangle<int> visible) const
 {
-    static const juce::Colour outside { 0xff191a1b }, inside { 0xff212325 }, root { 0xff2a2c2f };
     const auto& pitches = state.rows.pitches();
+    const PixelGrid grid (g);
+    const auto line = [&] (int y, juce::Colour c)
+    {
+        g.setColour (c);
+        g.fillRect (grid.across ((float) visible.getX(), (float) y - grid.line(), (float) visible.getWidth()));
+    };
+
+    // Without a key the grid follows the keyboard.
+    const auto toneOf = [&] (int pitch)
+    {
+        const bool isInside = state.key ? state.key->contains (pitch) : ! juce::MidiMessage::isMidiNoteBlack (pitch);
+        return state.key && pitch % 12 == state.key->root ? colour::panel : isInside ? colour::recess : colour::canvas;
+    };
     const int first = juce::jmax (0, (visible.getY() + state.scrollY) / state.rows.height);
 
     for (int row = first; row < (int) pitches.size(); ++row)
@@ -46,13 +59,14 @@ void NotesCanvas::paintGrid (juce::Graphics& g, juce::Rectangle<int> visible) co
         if (y >= visible.getBottom()) break;
         const int pitch = pitches[(std::size_t) row];
 
-        // Without a key the grid follows the keyboard.
-        const bool isInside = state.key ? state.key->contains (pitch) : ! juce::MidiMessage::isMidiNoteBlack (pitch);
-        const bool isRoot = state.key && pitch % 12 == state.key->root;
-        g.setColour (isRoot ? root : isInside ? inside : outside);
+        const int bottom = y + state.rows.height;
+        g.setColour (toneOf (pitch));
         g.fillRect (visible.getX(), y, visible.getWidth(), state.rows.height);
-        g.setColour (colour::deep);
-        g.fillRect (visible.getX(), y + state.rows.height - 1, visible.getWidth(), 1);
+
+        // Tone tells rows apart. Lines are for where white keys meet, and for the rows of a folded
+        // grid, which all have the same tone.
+        if (pitch % 12 == 0 || pitch % 12 == 5)     line (bottom, colour::deep);
+        else if (state.isFolded && state.key)       line (bottom, colour::canvas);
     }
 
     const auto bar = workspace.scene.bar();
@@ -62,8 +76,8 @@ void NotesCanvas::paintGrid (juce::Graphics& g, juce::Rectangle<int> visible) co
     {
         const int x = juce::roundToInt (state.axis.toX (t));
         if (x > visible.getRight()) break;
-        g.setColour (t % bar == 0 ? colour::outline : t % notation::ticksPerBeat == 0 ? colour::line : juce::Colours::black.withAlpha (0.28f));
-        g.fillRect (x, visible.getY(), 1, visible.getHeight());
+        g.setColour (t % bar == 0 ? colour::outline : t % notation::ticksPerBeat == 0 ? colour::lineSection : colour::lineGuide);
+        g.fillRect (grid.down ((float) x, (float) visible.getY(), (float) visible.getHeight()));
     }
 
     if (const auto* p = pattern())
@@ -89,7 +103,10 @@ void NotesCanvas::paintGhosts (juce::Graphics& g, juce::Rectangle<int> visible) 
 
         for (auto& n : lane)
             if (const auto area = areaOf (n); state.rows.isShown (n.pitch) && area.toNearestInt().intersects (visible))
-                g.drawRoundedRectangle (area.reduced (0.6f), 1.5f, 1.25f);
+            {
+                const auto outline = area.withTrimmedBottom (1.0f).reduced (0.6f);
+                g.drawRoundedRectangle (outline, cornerRadius (outline.getWidth(), outline.getHeight(), size::radiusNote), 1.25f);
+            }
     }
 }
 
@@ -108,20 +125,13 @@ void NotesCanvas::paintNotes (juce::Graphics& g, juce::Rectangle<int> visible) c
         const NoteKey key { state.channel, n.start, n.pitch };
         const bool isSelected = workspace.selection.hasNote (key);
 
-        g.setColour (isSelected ? colours.selected : n.mute ? colour::mutedClip : hovered == key ? colours.hover : colours.forVelocity (n.velocity));
-        g.fillRoundedRectangle (area, 1.5f);
-
-        if (isSelected)
-        {
-            g.setColour (colour::select);
-            g.drawRoundedRectangle (area.reduced (0.75f), 1.5f, 1.5f);
-        }
+        drawNote (g, area, isSelected ? colours.selected : n.mute ? colour::mutedClip : hovered == key ? colours.hover : colours.forVelocity (n.velocity), isSelected);
 
         if (area.getWidth() >= 30.0f && area.getHeight() >= 10.0f)
         {
             // The name stays in view while a long note scrolls past the edge.
-            g.setColour (colour::ink);
-            auto name = area.toNearestInt().reduced (4, 0);
+            g.setColour (n.mute && ! isSelected ? colour::mutedName : colour::ink);
+            auto name = area.toNearestInt().withTrimmedBottom (1).reduced (5, 0);
             name.setLeft (juce::jlimit (name.getX(), juce::jmax (name.getX(), name.getRight() - 24), 4));
             drawText (g, pitchName (n.pitch, state.key), TextStyle::smallStrong, name);
         }
@@ -141,24 +151,23 @@ void NotesCanvas::paintMarks (juce::Graphics& g, juce::Rectangle<int> visible) c
     {
         const auto& n = m.shown();
         if (! state.rows.isShown (n.pitch)) continue;
-        const auto area = areaOf (n);
+        const auto area = areaOf (n).withTrimmedBottom (1.0f);
+        const auto radius = cornerRadius (area.getWidth(), area.getHeight(), size::radiusNote);
         if (! area.getUnion (areaOf (m.type == Type::changed ? m.before : n)).intersects (visible.toFloat())) continue;
 
         if (m.type == Type::added)
         {
-            g.setColour (colour::proposalDim);
-            g.fillRoundedRectangle (area, 1.5f);
+            fillRounded (g, area, colour::proposalDim, radius);
             drawHatching (g, area, colour::proposal.withAlpha (0.35f));
         }
 
         if (m.type == Type::removed)
         {
-            g.setColour (colour::canvas.withAlpha (0.6f));
-            g.fillRoundedRectangle (area, 1.5f);
+            fillRounded (g, area, colour::canvas.withAlpha (0.6f), radius);
             drawHatching (g, area, colour::text2.withAlpha (0.35f));
         }
 
-        drawMarkOutline (g, area, m.type, m.isChosen, 1.5f);
+        drawMarkOutline (g, area, m.type, m.isChosen, radius);
         // At the end, as the name of the pitch is at the start.
         if (area.getWidth() >= 2.5f * markTabSize) drawMarkTab (g, area.withLeft (area.getRight() - markTabSize), m.type);
 
@@ -188,10 +197,8 @@ void NotesCanvas::paint (juce::Graphics& g)
 
     if (! marquee.isEmpty())
     {
-        g.setColour (colour::select.withAlpha (0.08f));
-        g.fillRect (marquee);
-        g.setColour (colour::select.withAlpha (0.8f));
-        g.drawRect (marquee, 1);
+        fillRounded (g, marquee.toFloat(), colour::select.withAlpha (0.08f), size::radiusNote);
+        drawSolidRing (g, marquee.toFloat(), size::radiusNote, colour::select.withAlpha (0.8f));
     }
 
     if (playheadX >= 0)
