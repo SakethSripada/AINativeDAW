@@ -160,7 +160,7 @@ void Builder::lfo()
     choice ("mode", "mode", lfoModes, 0, "Trigger restarts with each note, Free runs on, One shot and Envelope play once.");
     choice ("sync", "sync", lfoSyncs, 0, "Whether the speed is set in hertz or in note lengths.");
     logarithmic ("rate", "rate", 0.01f, 100, 1, Unit::hertz, "Speed when not synced to the tempo.");
-    choice ("length", "length", SyncedLength::names, SyncedLength::quarter, "Length of one cycle when synced to the tempo.");
+    choice ("length", "length", LfoLength::names, noteLengthIndex ("1/4"), "Length of one cycle when synced to the tempo.");
     number ("phase", "phase", 0, 360, 0, Unit::degrees, "Where in the shape it starts.");
     logarithmic ("delay", "delay", 0.001f, 10, 0.001f, Unit::seconds, "Wait before the movement starts. The lowest setting is none.");
     logarithmic ("rise", "rise", 0.001f, 10, 0.001f, Unit::seconds, "Time for the movement to reach full depth. The lowest setting is none.");

@@ -67,7 +67,9 @@ FetchContent_MakeAvailable(pffft)
 add_library(daw_pffft STATIC ${pffft_SOURCE_DIR}/src/pffft.c ${pffft_SOURCE_DIR}/src/pffft_common.c)
 target_include_directories(daw_pffft SYSTEM PUBLIC ${pffft_SOURCE_DIR}/include
     PRIVATE ${pffft_SOURCE_DIR}/include/pffft)
-target_compile_definitions(daw_pffft PRIVATE PFFFT_COMMON_NO_DOUBLE PFFFT_DISABLE_WIDE _USE_MATH_DEFINES)
+target_compile_definitions(daw_pffft
+    PUBLIC PFFFT_STATIC_DEFINE
+    PRIVATE PFFFT_COMMON_NO_DOUBLE PFFFT_DISABLE_WIDE _USE_MATH_DEFINES)
 
 set(TE_ADD_EXAMPLES OFF CACHE BOOL "" FORCE)
 

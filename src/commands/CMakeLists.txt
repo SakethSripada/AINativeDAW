@@ -17,12 +17,16 @@ add_library(daw_commands STATIC
     Query.h
     Registry.cpp
     Registry.h
+    Routing.cpp
+    Routing.h
     Script.cpp
     Script.h
     ScriptRunner.cpp
     ScriptRunner.h
     Selection.cpp
     Selection.h
+    SendCommands.cpp
+    SendCommands.h
     Session.cpp
     Session.h
     SongCommands.cpp

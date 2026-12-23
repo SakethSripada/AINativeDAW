@@ -63,6 +63,13 @@ public:
 
     /** Devices the user put there, without the fader and meter that every track has. */
     std::vector<te::Plugin*> devicesOn (Ref) const;
+
+    /** Its sends, which have device numbers too. */
+    std::vector<te::AuxSendPlugin*> sendsOn (Ref) const;
+
+    /** The number of the track a send goes to. Each track that receives listens on its own number. */
+    static int targetOf (const te::AuxSendPlugin& send)     { return send.getBusNumber(); }
+
     te::Plugin* device (int number) const;
 
     //==============================================================================

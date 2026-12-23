@@ -16,7 +16,9 @@ add_executable(daw_tests
     patterns_test.cpp
     ai/proposals_test.cpp
     commands/gesture_test.cpp
+    commands/routing_test.cpp
     commands/script_test.cpp
+    commands/SessionFixture.h
     commands/session_test.cpp
     devices/device_plugin_test.cpp
     devices/names_test.cpp

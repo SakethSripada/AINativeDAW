@@ -1,62 +1,17 @@
 #include "DeviceCommands.h"
 #include "base/Text.h"
 #include "commands/Properties.h"
+#include "commands/Routing.h"
+#include "commands/SendCommands.h"
 #include "PluginCommands.h"
 #include "PresetCommands.h"
 #include "devices/DevicePlugin.h"
-#include <set>
 
 namespace daw::commands
 {
 namespace
 {
 Error noSuch (Ref ref)      { return { "there is no " + ref.toString() }; }
-
-/** Every track whose sound reaches this one: the tracks in a group, and sidechain sources. */
-void collectSources (const Project& project, te::Track& track, std::set<te::Track*>& found)
-{
-    if (! found.insert (&track).second) return;
-
-    for (auto* child : track.getAllSubTracks (false))
-        if (dynamic_cast<te::AudioTrack*> (child) != nullptr || Project::isGroup (*child)) collectSources (project, *child, found);
-
-    for (auto* plugin : track.pluginList)
-        if (auto* source = te::findTrackForID (project.edit(), plugin->getSidechainSourceID()))
-            collectSources (project, *source, found);
-}
-
-/** Whether listening to `source` from `target` would make a loop. No track hears the master, so it can't. */
-bool feedsBack (const Project& project, te::Track& source, te::Track* target)
-{
-    std::set<te::Track*> sources;
-    collectSources (project, source, sources);
-    return sources.count (target) > 0;
-}
-
-Ref channelOf (const Project& project, const te::Plugin& device)
-{
-    auto* track = device.getOwnerTrack();
-    if (track == nullptr || track == project.edit().getMasterTrack()) return { Kind::master };
-    return { Kind::track, Project::numberOf (track->state) };
-}
-
-/** Puts a device into a list and checks that the place makes sense for it. */
-Status insert (Transaction& t, te::Plugin& device, Ref channel, int index)
-{
-    auto* list = t.project.deviceListOf (channel);
-    if (list == nullptr) return noSuch (channel);
-
-    if (device.isSynth() && (channel.kind == Kind::master || Project::isGroup (*t.project.track (channel.number))))
-        return Error { "an instrument needs a track; " + channel.toString() + " only takes effects" };
-
-    if (auto* source = te::findTrackForID (t.project.edit(), device.getSidechainSourceID()))
-        if (feedsBack (t.project, *source, t.project.track (channel.number)))
-            return Error { "its sidechain would make a feedback loop on " + channel.toString() };
-
-    list->insertPlugin (te::Plugin::Ptr (&device), index, nullptr);
-    if (list->indexOf (&device) < 0) return Error { channel.toString() + " can't take more devices" };
-    return Ok {};
-}
 
 int endOf (const Project& project, Ref channel, bool instrumentsOnly)
 {
@@ -174,7 +129,7 @@ Result<DeviceRef> DeviceAdd::run (Transaction& t, const Args& a)
         index = t.project.deviceListOf (a.on.ref)->indexOf (previous) + 1;
     }
 
-    if (auto status = insert (t, *plugin, a.on.ref, index); ! status) return status.error();
+    if (auto status = insertDevice (t, *plugin, a.on.ref, index); ! status) return status.error();
     const auto ref = t.project.assignRef (plugin->state, Kind::device);
     t.added (ref);
     if (a.preset)
@@ -187,6 +142,16 @@ Result<Ok> DeviceMove::run (Transaction& t, const Args& a)
 {
     const te::Plugin::Ptr device (t.project.device (a.device.number));
     if (device == nullptr) return noSuch (a.device);
+
+    if (auto* send = dynamic_cast<te::AuxSendPlugin*> (device.get()))
+    {
+        if (a.after || ! a.on) return Error { "a send isn't in the chain; use on= to move it to another track, or set its pre" };
+        const auto pre = findProperty (t.project, a.device, "pre")->get (t.project, a.device) == "on";
+        if (auto status = placeSend (t, *send, a.on->ref, pre); ! status) return status;
+        t.changed (a.device, "place");
+        return Ok {};
+    }
+
     if (a.after && a.after->number == a.device.number) return Error { "a device can't go behind itself" };
 
     auto channel = a.on ? a.on->ref : channelOf (t.project, *device);
@@ -202,7 +167,7 @@ Result<Ok> DeviceMove::run (Transaction& t, const Args& a)
 
     if (t.project.deviceListOf (channel) == nullptr) return noSuch (channel);
     device->removeFromParent();
-    if (auto status = insert (t, *device, channel, previous != nullptr ? t.project.deviceListOf (channel)->indexOf (previous) + 1 : 0); ! status) return status;
+    if (auto status = insertDevice (t, *device, channel, previous != nullptr ? t.project.deviceListOf (channel)->indexOf (previous) + 1 : 0); ! status) return status;
     t.changed (a.device, "place");
     return Ok {};
 }
@@ -222,7 +187,10 @@ Result<DeviceRef> DeviceCopy::run (Transaction& t, const Args& a)
 
     const auto channel = a.on ? a.on->ref : channelOf (t.project, *source);
     const int index = a.on ? endOf (t.project, channel, plugin->isSynth()) : t.project.deviceListOf (channel)->indexOf (source) + 1;
-    if (auto status = insert (t, *plugin, channel, index); ! status) return status.error();
+    auto* send = dynamic_cast<te::AuxSendPlugin*> (plugin.get());
+    const auto placed = send != nullptr ? placeSend (t, *send, channel, findProperty (t.project, a.device, "pre")->get (t.project, a.device) == "on")
+                                        : insertDevice (t, *plugin, channel, index);
+    if (! placed) return placed.error();
     const auto ref = t.project.assignRef (plugin->state, Kind::device);
     t.added (ref);
     return DeviceRef { ref.number };
@@ -244,6 +212,7 @@ Result<Ok> DeviceDelete::run (Transaction& t, const Args& a)
 //==============================================================================
 std::vector<PropertyInfo> parameterProperties (const te::Plugin& plugin)
 {
+    if (dynamic_cast<const te::AuxSendPlugin*> (&plugin) != nullptr) return sendProperties();
     std::vector<PropertyInfo> result;
 
     if (auto* device = dynamic_cast<const devices::DevicePlugin*> (&plugin))
@@ -382,13 +351,10 @@ void addDeviceCommands (Registry& r)
             auto* track = source->kind == Kind::track ? t.project.track (source->number) : nullptr;
             if (track == nullptr) return Error { "'" + text + "' is not a track" };
 
-            const auto channel = channelOf (t.project, device);
-            if (channel.kind == Kind::track && feedsBack (t.project, *track, t.project.track (channel.number)))
-                return Error { source->toString() + " already hears " + channel.toString() + ", so this would feed back" };
 
             device.state.setProperty (te::IDs::sidechainSourceID, track->itemID.toVar(), &t.project.undo());
             if (device.getNumWires() == 0) device.guessSidechainRouting();
-            return Ok {};
+            return checkForLoops (t.project);
         });
     sidechain.type = PropertyInfo::Type::object;
     r.add (std::move (sidechain));
