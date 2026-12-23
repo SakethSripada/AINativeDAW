@@ -27,7 +27,9 @@ FetchContent_Declare(Catch2
 
 set(TE_ADD_EXAMPLES OFF CACHE BOOL "" FORCE)
 
-FetchContent_MakeAvailable(JUCE tracktion)
+if(NOT DAW_DSP_ONLY)
+    FetchContent_MakeAvailable(JUCE tracktion)
+endif()
 
 if(DAW_BUILD_TESTS)
     FetchContent_MakeAvailable(Catch2)

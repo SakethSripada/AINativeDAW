@@ -1,0 +1,54 @@
+# Contributing
+
+## Layout
+
+| Directory | Contents | May depend on |
+|---|---|---|
+| `src/dsp` | Instruments, effects and the DSP toolkit, in plain C++20 | nothing |
+| `src/platform` | JUCE and Tracktion Engine, compiled once | |
+| `src/model` | What this project adds to Tracktion's edit tree | platform |
+| `src/engine` | Engine setup and playback hooks | model, dsp |
+| `tests` | Mirrors `src` | |
+
+## Rules
+
+**One way to change a project.** Every change goes through a command. The interface,
+scripts and AI agents call the same ones. If something can only be done with the mouse,
+it isn't finished.
+
+**The audio thread** never allocates, locks, waits, does file IO or logs. The model
+belongs to the message thread.
+
+**Fix causes.** When something misbehaves, find out why before changing code. A
+workaround needs a comment saying what it works around and what would let it go.
+
+**Test behaviour.** Assert on rendered audio, note times and project state rather than on
+calls. A bug fix comes with a test that fails without it.
+
+**Keep files focused.** A file much beyond 500 lines usually holds more than one idea.
+
+**Comments** explain why, or a constraint the code can't show. Don't restate the code.
+
+**Third-party code** must be under a permissive licence (MIT, BSD, ISC, Apache, Boost,
+public domain). GPL projects may be studied for ideas, but don't copy from them or keep
+one open while writing the same feature.
+
+## Style
+
+Four spaces, braces on their own line, a space before call parentheses: `foo (bar)`.
+Types are `PascalCase`; functions and variables are `camelCase`. Names are written out.
+
+Commit messages have an imperative subject under 72 characters and a body that says why.
+
+## Working on instruments and effects
+
+The DSP library builds on its own in a few seconds:
+
+```bash
+cmake -S . -B build-dsp -G Ninja -DDAW_DSP_ONLY=ON
+ninja -C build-dsp daw_dsp_tests && build-dsp/tests/dsp/daw_dsp_tests
+```
+
+`src/dsp/Processor.h` is the contract. Each device has its own folder in
+`src/dsp/devices` and a test file in `tests/dsp` that calls `checkCommon` and then tests
+its sound against numbers.

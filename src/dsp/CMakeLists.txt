@@ -1,0 +1,9 @@
+# Plain C++20. Nothing here may include JUCE or Tracktion headers.
+file(GLOB_RECURSE DSP_SOURCES CONFIGURE_DEPENDS *.h *.cpp)
+add_library(daw_dsp STATIC ${DSP_SOURCES})
+target_include_directories(daw_dsp PUBLIC ${PROJECT_SOURCE_DIR}/src)
+target_compile_features(daw_dsp PUBLIC cxx_std_20)
+
+if(NOT MSVC)
+    target_compile_options(daw_dsp PRIVATE -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversion)
+endif()

@@ -1,5 +1,11 @@
 include(Catch)
 
+add_subdirectory(dsp)
+
+if(DAW_DSP_ONLY)
+    return()
+endif()
+
 add_executable(daw_tests
     main.cpp
     engine_smoke_test.cpp
