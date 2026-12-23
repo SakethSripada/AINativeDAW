@@ -9,12 +9,17 @@ void addStarterTracks (commands::Session& session)
 
     const auto done = session.run (R"(song.tempo = 140
 k = track.add('Kick')
-k.root = 'C2'
-kd = device.add(k, 'bass808')
-kd.decay = 260
+kd = device.add(k, 'drum')
 c = track.add('Clap')
+cd = device.add(c, 'drum')
+cd.model = 'Clap'
 h = track.add('Hat closed')
+hd = device.add(h, 'drum')
+hd.model = 'Closed hat'
 o = track.add('Hat open')
+od = device.add(o, 'drum')
+od.model = 'Open hat'
+o.choke = h
 b = track.add('808')
 b.root = 'C2'
 device.add(b, 'bass808')

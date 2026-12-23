@@ -19,6 +19,7 @@ public:
         double secondsPerBeat = 0.5;
         double offsetSeconds = 0;           // added to every message's timestamp
         int numSamples = 0;
+        std::span<const int> chokes {};     // samples at which everything sounding is cut off, in order
     };
 
     /** Forgets held notes without producing events. */
@@ -56,5 +57,6 @@ private:
     void release (Key&, int sample);
     void controller (Channel&, int number, int value, int sample, const Timing&);
     void allOff (int sample);
+    void chokeUntil (int sample, std::span<const int>& chokes);
 };
 }

@@ -19,6 +19,7 @@ class Project
 public:
     /** The edit must have been made with this application's engine. */
     explicit Project (std::unique_ptr<te::Edit>);
+    ~Project();
 
     te::Edit& edit() const              { return *content; }
     juce::UndoManager& undo() const     { return content->getUndoManager(); }
@@ -71,6 +72,9 @@ public:
 private:
     std::unique_ptr<te::Edit> content;
     te::Edit::UndoTransactionInhibitor noTimedTransactions;     // Session decides where undo steps begin
+
+    struct PlaybackUpdater;
+    std::unique_ptr<PlaybackUpdater> playbackUpdater;
 
     void assignMissingRefs();
 };

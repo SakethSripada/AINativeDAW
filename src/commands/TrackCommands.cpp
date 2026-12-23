@@ -103,6 +103,11 @@ void separateCopy (Transaction& t, te::Track& source, te::Track& copy)
                     midi->removeFromParent();
     }
 
+    // A copied kit's hats choke each other rather than the original's.
+    for (auto* target : targets)
+        if (const auto source = copies.find (target->state[ids::chokedBy].toString()); source != copies.end())
+            target->state.setProperty (ids::chokedBy, source->second->itemID.toVar(), nullptr);
+
     for (auto& pattern : patterns::all (t.project))
     {
         const auto owner = copies.find (pattern[ids::owner].toString());
@@ -315,6 +320,33 @@ void addTrackCommands (Registry& r)
             t.project.track (ref.number)->setColour (juce::Colour (0xff000000u | (juce::uint32) digits.getHexValue32()));
             return Ok {};
         }));
+
+    auto choke = textProperty (Kind::track, "choke", "Track whose notes cut this one's sound short, as a closed hat does an open one, or none. Built-in instruments only",
+        [] (const Project& p, Ref ref) -> std::string
+        {
+            auto* source = te::findTrackForID (p.edit(), te::EditItemID::fromVar (p.track (ref.number)->state[ids::chokedBy]));
+            return source != nullptr ? Ref { Kind::track, Project::numberOf (source->state) }.toString() : "none";
+        },
+        [] (Transaction& t, Ref ref, const std::string& text) -> Status
+        {
+            auto& state = t.project.track (ref.number)->state;
+
+            if (text == "none")
+            {
+                state.removeProperty (ids::chokedBy, &t.project.undo());
+                return Ok {};
+            }
+
+            const auto source = t.project.find (text, { Kind::track });
+            if (! source) return source.error();
+            auto* track = source->kind == Kind::track ? t.project.track (source->number) : nullptr;
+            if (track == nullptr || Project::isGroup (*track)) return Error { "'" + text + "' is not a track with notes of its own" };
+            if (*source == ref) return Error { "a track can't choke itself; its notes already cut each other off if its instrument plays one at a time" };
+            state.setProperty (ids::chokedBy, track->itemID.toVar(), &t.project.undo());
+            return Ok {};
+        });
+    choke.type = PropertyInfo::Type::object;
+    r.add (std::move (choke));
 
     r.add (textProperty (Kind::track, "root", "Pitch played by notes written without one, e.g. C4",
         [] (const Project& p, Ref ref) { return notation::printPitch (Project::rootPitch (*p.track (ref.number))); },

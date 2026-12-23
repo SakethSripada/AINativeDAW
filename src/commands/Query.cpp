@@ -37,6 +37,7 @@ std::string trackLine (const Project& p, const te::Track& track)
     if (value (p, ref, "mute") == "on") text += " mute";
     if (value (p, ref, "solo") == "on") text += " solo";
     if (Project::rootPitch (track) != 60) text += " root=" + value (p, ref, "root");
+    if (const auto choke = value (p, ref, "choke"); choke != "none") text += " choke=" + choke;
 
     std::string devices;
     for (auto* d : p.devicesOn (ref)) devices += (devices.empty() ? " | " : " > ") + Ref { Kind::device, Project::numberOf (d->state) }.toString() + " " + quoteUnlessWord (d->getName().toStdString());

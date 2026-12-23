@@ -37,6 +37,29 @@ int highestRef (const juce::ValueTree& tree, Kind kind)
 }
 }
 
+/** Tracktion rebuilds playback when its own objects change, but doesn't know ours. Watching
+    the state covers undo and redo as well as commands. */
+struct Project::PlaybackUpdater final : juce::ValueTree::Listener
+{
+    explicit PlaybackUpdater (te::Edit& e) : edit (e), state (e.state)      { state.addListener (this); }
+
+    void valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property) override
+    {
+        if (property == ids::chokedBy || isNoteData (tree)) edit.restartPlayback();
+    }
+
+    void valueTreeChildAdded (juce::ValueTree&, juce::ValueTree& child) override            { if (isNoteData (child)) edit.restartPlayback(); }
+    void valueTreeChildRemoved (juce::ValueTree&, juce::ValueTree& child, int) override     { if (isNoteData (child)) edit.restartPlayback(); }
+
+private:
+    te::Edit& edit;
+    juce::ValueTree state;
+
+    static bool isNoteData (const juce::ValueTree& t)      { return t.hasType (ids::note) || t.hasType (ids::lane) || t.hasType (ids::pattern); }
+};
+
+Project::~Project() = default;
+
 Project::Project (std::unique_ptr<te::Edit> edit)
     : content (required (std::move (edit))), noTimedTransactions (*content)
 {
@@ -49,6 +72,7 @@ Project::Project (std::unique_ptr<te::Edit> edit)
 
     assignMissingRefs();
     undo().clearUndoHistory();
+    playbackUpdater = std::make_unique<PlaybackUpdater> (*content);
 }
 
 std::unique_ptr<Project> Project::createCopyForChecking() const

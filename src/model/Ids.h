@@ -17,6 +17,7 @@ inline const juce::Identifier note        { "DAW_NOTE" };
 inline const juce::Identifier ref         { "dawRef" };         // on tracks, devices, patterns and clips
 inline const juce::Identifier patternRef  { "dawPattern" };     // on clips
 inline const juce::Identifier rootPitch   { "dawRoot" };        // on tracks
+inline const juce::Identifier chokedBy    { "dawChoke" };       // on tracks: the id of the track that cuts them off
 
 inline constexpr const char* devicePluginType = "dawDevice";       // Tracktion plugin type of every built-in device
 inline const juce::Identifier deviceType  { "dawDeviceType" };   // which one it is
