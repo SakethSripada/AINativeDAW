@@ -59,13 +59,16 @@ public:
 
     std::size_t callsInProgress() const         { return calls.size(); }
 
+    /** What the client calls itself, made safe to show, or "agent" until it has said so. */
+    const std::string& client() const           { return clientName; }
+
 private:
     struct Request;
 
     ToolHandler& tools;
     Send send;
     bool isInitialised = false;
-    std::string clientName = "agent";           // from "initialize"
+    std::string clientName = "agent";           // from "initialize", or the latest request
 
     // Replies that arrive after the client has gone find this empty.
     std::shared_ptr<Protocol*> self = std::make_shared<Protocol*> (this);

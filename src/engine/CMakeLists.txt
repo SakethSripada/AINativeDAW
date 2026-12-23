@@ -11,6 +11,8 @@ add_library(daw_engine STATIC
     Export.h
     Exporter.h
     FileWorker.h
+    MixAnalysis.cpp
+    MixAnalysis.h
     OutputStage.cpp
     OutputStage.h
     ProjectFile.cpp
@@ -19,6 +21,7 @@ add_library(daw_engine STATIC
     Recovery.h
     StemTracks.cpp
     StemTracks.h
+    TrackTap.h
     Transport.cpp
     Transport.h)
 

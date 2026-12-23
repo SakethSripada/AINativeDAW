@@ -145,6 +145,29 @@ TEST_CASE_METHOD (Fixture, "bad input and sudden disconnects don't disturb other
     CHECK (steady.line().find ("still here") != std::string::npos);
 }
 
+TEST_CASE_METHOD (Fixture, "the server knows who is connected", "[mcp]")
+{
+    REQUIRE (start (server) == "");
+
+    const auto becomes = [this] (const std::vector<std::string>& expected)
+    {
+        for (int i = 0; i < 200; ++i, std::this_thread::sleep_for (std::chrono::milliseconds (10)))
+            if (onMessageThread ([this] { return server->clients(); }) == expected) return true;
+        return false;
+    };
+
+    CHECK (becomes ({}));
+
+    {
+        TestClient client (address);
+        CHECK (becomes ({ "agent" }));
+        client.send (R"({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"claude-code"}}})" "\n");
+        CHECK (becomes ({ "claude-code" }));
+    }
+
+    CHECK (becomes ({}));
+}
+
 TEST_CASE_METHOD (Fixture, "a busy message thread doesn't hold up the network, and calls give up", "[mcp]")
 {
     REQUIRE (start (server) == "");

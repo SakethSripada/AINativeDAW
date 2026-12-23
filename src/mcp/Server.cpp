@@ -2,6 +2,7 @@
 #include "mcp/MessageThreadQueue.h"
 #include "mcp/protocol/MessageStream.h"
 #include <map>
+#include <mutex>
 #include <thread>
 
 namespace daw::mcp
@@ -11,11 +12,16 @@ namespace
 /** One client. Network thread only. */
 struct Client
 {
-    Client (LocalSocket socket, ToolHandler& tools, std::function<void()> onClosed)
+    Client (LocalSocket socket, ToolHandler& tools, std::function<void (const std::string&)> onNamed, std::function<void()> onClosed)
         : stream (std::make_shared<MessageStream> (std::move (socket))),
           protocol (tools, [this] (std::string message) { stream->send (std::move (message)); applyLimit(); })
     {
-        stream->start ({ [this] (std::string_view message) { protocol.receive (message); applyLimit(); },
+        stream->start ({ [this, named = std::move (onNamed)] (std::string_view message)
+                         {
+                             protocol.receive (message);
+                             if (name != protocol.client()) named (name = protocol.client());
+                             applyLimit();
+                         },
                          [this] { protocol.rejectTooLong(); },
                          std::move (onClosed),
                          [this] { applyLimit(); } });
@@ -25,6 +31,7 @@ struct Client
 
     std::shared_ptr<MessageStream> stream;
     Protocol protocol;
+    std::string name;
 
     void applyLimit()       { stream->setPaused (protocol.callsInProgress() + stream->unsentMessages() >= Server::maxUnanswered); }
 };
@@ -44,6 +51,8 @@ struct Server::Network
     std::shared_ptr<MessageThreadQueue> queue;
     std::unique_ptr<LocalListener> listener;
     std::map<int, Client> clients;
+    std::map<int, std::string> names;               // of the clients, for other threads
+    std::mutex namesLock;
     int lastNumber = 0;
     std::thread thread;
 
@@ -52,11 +61,23 @@ struct Server::Network
         if (clients.size() >= maxClients) return;       // which closes it
 
         const auto number = ++lastNumber;
-        clients.try_emplace (number, std::move (socket), *queue, [this, number]
+        setName (number, "agent");
+        clients.try_emplace (number, std::move (socket), *queue, [this, number] (const std::string& name) { setName (number, name); }, [this, number]
         {
             // Not from inside the client's own callback.
-            asio::post (queue->network, [this, number] { clients.erase (number); });
+            asio::post (queue->network, [this, number]
+            {
+                clients.erase (number);
+                const std::scoped_lock lock (namesLock);
+                names.erase (number);
+            });
         });
+    }
+
+    void setName (int number, const std::string& name)
+    {
+        const std::scoped_lock lock (namesLock);
+        names[number] = name;
     }
 
     void run()
@@ -73,6 +94,14 @@ struct Server::Network
 
 Server::Server (ToolHandler& tools) : network (std::make_unique<Network> (tools)) {}
 Server::~Server() = default;
+
+std::vector<std::string> Server::clients() const
+{
+    std::vector<std::string> result;
+    const std::scoped_lock lock (network->namesLock);
+    for (auto& [number, name] : network->names) result.push_back (name);
+    return result;
+}
 
 Status Server::start (std::string address)
 {

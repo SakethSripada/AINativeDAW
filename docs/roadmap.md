@@ -32,7 +32,8 @@ application.
 - [ ] Automation lanes, and modulation
 - [x] Sends and buses
 - [x] Sections
-- [ ] Audio analysis for agents: level, spectrum, key, tempo, timing
+- [x] Mix analysis for agents: loudness, spectrum, stereo width, masking
+- [ ] Audio analysis for agents: key, tempo, timing
 - [x] A file for each track when exporting
 - [ ] Export to MP3
 

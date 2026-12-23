@@ -78,7 +78,7 @@ def test_session(address):
     client = Client(address)
     assert client.hello["protocolVersion"] == "2025-11-25"
     tools = client.request("tools/list")["result"]["tools"]
-    assert [t["name"] for t in tools] == ["read", "edit", "act", "help"]
+    assert [t["name"] for t in tools] == ["read", "edit", "act", "listen", "help"]
 
     expect("r1 ok", client.call("edit", label="Beat", script="k = track.add('Kick')\nclip.add(k, at=1, len=4bar, notes='1 2.75 | 1 2.5')"))
     expect('t1 "Kick"', client.call("read", q="song"))
@@ -112,7 +112,7 @@ def test_session(address):
 
 def test_starting_in_any_order(address):
     client = Client(address)
-    assert len(client.request("tools/list")["result"]["tools"]) == 4
+    assert len(client.request("tools/list")["result"]["tools"]) == 5
     expect("the DAW isn't running", client.call("read", fails=True, q="song"))
 
     host = Host(address, "--propose-only")
@@ -133,6 +133,9 @@ def test_export(address):
         host = Host(address, "--exports", folder)
         client = Client(address)
         client.call("edit", label="Bass", script="b = track.add('Bass'); device.add(b, 'bass808'); clip.add(b, at=1, len=2bar, notes='C2@1 | C2@1')")
+        heard = client.call("listen", bars="1..3")
+        expect('t1 "Bass"', heard)
+        expect("level: -", heard)
         expect("exporting " + folder, client.call("act", script="export('Beat.wav', range=1..2, files='both', ending='cut', rate=44100)"))
         deadline = time.time() + 30
         while "% done" in (status := client.call("act", script="exporting()")) and time.time() < deadline:
