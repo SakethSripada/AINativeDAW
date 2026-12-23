@@ -6,7 +6,7 @@ Read [docs/architecture.md](docs/architecture.md) first.
 
 | Directory | Contents | May depend on |
 |---|---|---|
-| `src/dsp` | Instruments, effects and the DSP toolkit, in plain C++20 | nothing |
+| `src/dsp` | Instruments, effects and the DSP toolkit, in plain C++20 | pffft, behind `spectral/Fft.h` |
 | `src/base`, `src/notation` | Error type; the text form of notes and time | nothing |
 | `src/platform` | JUCE and Tracktion Engine, compiled once | |
 | `src/model` | Projects: what this application adds to Tracktion's edit | platform, notation |

@@ -84,4 +84,37 @@ public:
 private:
     float current = 10, target = 10, targetHz = 1024, coefficient = 1;
 };
+
+/** Approaches the target without a corner in its path, even when the target changes on the
+    way: two equal one-poles in a row. Use it for decibels, or any value where a sudden
+    change of slope is audible. Covers 90% of a step in about four time constants. */
+class SoftSmoother
+{
+public:
+    void prepare (double sampleRate, double timeConstant)
+    {
+        coefficient = onePoleCoefficient (timeConstant, sampleRate);
+        snap (target);
+    }
+
+    void snap (double value)        { first = second = target = value; }
+    void setTarget (double value)   { target = value; }
+
+    double next()
+    {
+        first += (target - first) * coefficient;
+        second += (first - second) * coefficient;
+
+        if (std::abs (target - first) + std::abs (first - second) < 1.0e-5)
+            first = second = target;
+
+        return second;
+    }
+
+    bool isMoving() const           { return second != target; }
+    double targetValue() const      { return target; }
+
+private:
+    double first = 0, second = 0, target = 0, coefficient = 1;
+};
 }
