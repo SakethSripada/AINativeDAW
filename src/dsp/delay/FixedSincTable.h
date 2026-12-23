@@ -1,5 +1,7 @@
 #pragma once
 
+#include "dsp/core/Simd.h"
+#include <array>
 #include <vector>
 
 namespace daw::dsp
@@ -54,6 +56,32 @@ public:
         alignas (32) float kernel[numTaps];
         kernelAt (fraction, cutoff, kernel);
         return dot (centre - numTaps / 2 + 1, kernel);
+    }
+
+    /** Reads two channels at one position, which costs little more than reading one. */
+    std::array<float, 2> read (const float* left, const float* right, double fraction, int cutoff) const
+    {
+        const double scaled = fraction * numPhases;
+        const int phase = (int) scaled;
+        const Float4 blend = (float) (scaled - phase);
+        const float* a = banks[(std::size_t) cutoff].data() + (std::size_t) phase * numTaps;
+        const float* b = a + (phase < numPhases ? numTaps : 0);
+        left -= numTaps / 2 - 1;
+        right -= numTaps / 2 - 1;
+        Float4 sumLeft = 0.0f, sumRight = 0.0f;
+
+        for (int i = 0; i < numTaps; i += 4)
+        {
+            const Float4 here = Float4::load (a + i), weights = here + (Float4::load (b + i) - here) * blend;
+            sumLeft = sumLeft + weights * Float4::load (left + i);
+            sumRight = sumRight + weights * Float4::load (right + i);
+        }
+
+        // Adds up the lanes of both sums at once.
+        const Float4 pairs = interleaveLow (sumLeft, sumRight) + interleaveHigh (sumLeft, sumRight);
+        alignas (16) std::array<float, 4> lanes;
+        pairs.store (lanes.data());
+        return { lanes[0] + lanes[2], lanes[1] + lanes[3] };
     }
 
 private:
