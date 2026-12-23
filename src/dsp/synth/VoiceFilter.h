@@ -85,14 +85,25 @@ public:
 
     bool isRunning() const      { return running; }
 
+    /** For voices with one channel. Don't mix with process() during a note. */
+    double processMono (double x)
+    {
+        for (auto& s : stages)
+        {
+            s.advance();
+            x = s.left.process (x, s.now);
+        }
+
+        return x;
+    }
+
     void process (float& left, float& right)
     {
         double l = left, r = right;
 
         for (auto& s : stages)
         {
-            s.now.c1 += s.step.c1;      s.now.c2 += s.step.c2;      s.now.c3 += s.step.c3;      s.now.k += s.step.k;
-            s.now.high += s.step.high;  s.now.band += s.step.band;  s.now.low += s.step.low;
+            s.advance();
             l = s.left.process (l, s.now);
             r = s.right.process (r, s.now);
         }
@@ -106,6 +117,12 @@ private:
     {
         Svf left, right;
         Svf::Coefficients now, step;
+
+        void advance()
+        {
+            now.c1 += step.c1;      now.c2 += step.c2;      now.c3 += step.c3;      now.k += step.k;
+            now.high += step.high;  now.band += step.band;  now.low += step.low;
+        }
     };
 
     /** High, band (as a share of k) and low for each stage. All ones is the unfiltered input. */
