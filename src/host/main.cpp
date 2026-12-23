@@ -12,6 +12,7 @@ constexpr const char* usage =
     "  --socket <address>   where to listen, if not in the usual place\n"
     "  --script <file>      run a script first, as the user\n"
     "  --samples <folder>   let agents use the audio files in it; may be repeated\n"
+    "  --exports <folder>   let agents export into it; may be repeated\n"
     "  --propose-only       agents may only make proposals\n";
 
 volatile std::sig_atomic_t shouldQuit = 0;
@@ -40,7 +41,7 @@ int fail (const std::string& message)
 int main (int argc, char** argv)
 {
     std::string address = daw::mcp::defaultAddress(), script;
-    std::vector<juce::File> sampleFolders;
+    std::vector<juce::File> sampleFolders, exportFolders;
     auto permission = daw::ai::Permission::applyDirectly;
 
     for (int i = 1; i < argc; ++i)
@@ -61,6 +62,10 @@ int main (int argc, char** argv)
         {
             sampleFolders.push_back (juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (juce::CharPointer_UTF8 (argv[++i]))));
         }
+        else if (option == "--exports" && i + 1 < argc)
+        {
+            exportFolders.push_back (juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (juce::CharPointer_UTF8 (argv[++i]))));
+        }
         else if (option == "--propose-only")
         {
             permission = daw::ai::Permission::proposeOnly;
@@ -80,9 +85,11 @@ int main (int argc, char** argv)
         if (const auto outcome = session.run (script, { "Initial project" }); ! outcome)
             return fail (outcome.error().message);
 
-    daw::mcp::AgentAccess agents;
+    daw::Exporter exporter;
+    daw::mcp::AgentAccess agents (exporter);
     agents.setPermission (permission);
     agents.setSampleFolders (sampleFolders);
+    agents.setExportFolders (exportFolders);
     agents.open (session);
 
     if (const auto status = agents.start (address); ! status)

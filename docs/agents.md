@@ -26,7 +26,7 @@ build/src/mcp/daw-mcp         # started by the client
 ```
 
 `daw-headless --script <file>` runs a script first, `--samples <folder>` lets agents use the audio
-files in a folder, and `--propose-only` sets the permission below. It doesn't look for
+files in a folder, `--exports <folder>` lets them export into one, and `--propose-only` sets the permission below. It doesn't look for
 installed plugins. Both programs take `--socket <address>`, or `DAW_MCP_SOCKET`, to use another
 address.
 
@@ -36,7 +36,7 @@ address.
 |---|---|
 | `read` | Shows the project, or an object, as compact text. `since` lists what changed after a revision and `wait` holds the answer until something does |
 | `edit` | Runs a script as one undo step, or not at all. `mode` can be `check`, which changes nothing, or `propose` |
-| `act` | `play`, `stop`, `undo`, `redo`, `accept`, `reject` |
+| `act` | `play`, `stop`, `undo`, `redo`, `accept`, `reject`, `export`, `exporting` |
 | `help` | Explains commands, devices, objects and the notation for notes |
 
 `edit` takes a `base`, the revision the agent last read. It fails if someone else has changed
@@ -67,8 +67,11 @@ What agents may do is a setting (`AgentAccess::setPermission`):
   guarantee that a model ignores them.
 - Scripts can load audio files into devices, only from folders the user allows
   (`AgentAccess::setSampleFolders`). In the application that is the saved project's own folder. Links that lead out of a folder are refused.
-  They can add installed plugins, which are code from others. Otherwise no tool reads or writes
-  files, runs programs or uses the network.
+  They can add installed plugins, which are code from others.
+- `export` writes audio only into folders the user has opened for it
+  (`AgentAccess::setExportFolders`), which are none at first. It never replaces a file, and one
+  export runs at a time.
+- Otherwise no tool reads or writes files, runs programs or uses the network.
 - Messages are limited to 1 MB, scripts to 64 KB and 2 seconds, clients to 16. The time limit is
   checked between lines, so a slow command can exceed it.
 

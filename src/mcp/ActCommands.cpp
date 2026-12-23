@@ -114,6 +114,33 @@ struct Reject
     }
 };
 
+struct StartExport
+{
+    static constexpr const char* name = "export";
+    using Args = AgentExports::Request;
+    static constexpr auto args = std::tuple
+    {
+        arg ("file",   &Args::file,   "Where to, ending in .wav, .aiff or .flac"),
+        arg ("range",  &Args::range,  "Bars, instead of the whole song"),
+        arg ("files",  &Args::files,  "mix, tracks or both").optional(),
+        arg ("ending", &Args::ending, "ring, cut or loop").optional(),
+        arg ("level",  &Args::level,  "mixed, full or streaming").optional(),
+        arg ("bits",   &Args::bits,   "16, 24 or 32"),
+        arg ("rate",   &Args::rate,   "Samples per second")
+    };
+
+    static Result<std::string> run (const Args& a, const ActContext& c)     { return c.exports.start (c.session.project(), a); }
+};
+
+struct ExportStatus
+{
+    static constexpr const char* name = "exporting";
+    struct Args {};
+    static constexpr auto args = std::tuple {};
+
+    static Result<std::string> run (const Args&, const ActContext& c)       { return c.exports.status(); }
+};
+
 struct Act
 {
     std::string name;
@@ -134,7 +161,8 @@ Act makeAct()
 
 const std::vector<Act>& acts()
 {
-    static const std::vector<Act> list { makeAct<Play>(), makeAct<Stop>(), makeAct<Undo>(), makeAct<Redo>(), makeAct<Accept>(), makeAct<Reject>() };
+    static const std::vector<Act> list { makeAct<Play>(), makeAct<Stop>(), makeAct<Undo>(), makeAct<Redo>(), makeAct<Accept>(), makeAct<Reject>(),
+                                         makeAct<StartExport>(), makeAct<ExportStatus>() };
     return list;
 }
 
@@ -157,7 +185,7 @@ ActOutcome runActs (const std::string& source, const ActContext& context)
     for (auto& s : *statements)
         if (findAct (s.command) == nullptr)
             return { {}, "line " + std::to_string (s.line) + (s.command.empty() ? ": changes to the project go through edit"
-                                                                                : ": there is no '" + s.command + "' here; use play, stop, undo, redo, accept or reject. Commands go through edit") };
+                                                                                : ": there is no '" + s.command + "' here; use play, stop, undo, redo, accept, reject, export or exporting. Commands go through edit") };
 
     ActOutcome outcome;
 

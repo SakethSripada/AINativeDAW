@@ -1,0 +1,65 @@
+#include "AgentExports.h"
+#include "ai/AllowedFolders.h"
+
+namespace daw::mcp
+{
+namespace
+{
+template <class Value>
+Status choose (Value& value, const std::string& text, const char* name, std::initializer_list<std::pair<const char*, Value>> options)
+{
+    if (text.empty()) return Ok {};
+    std::string names;
+
+    for (auto& [option, meaning] : options)
+    {
+        if (text == option) { value = meaning; return Ok {}; }
+        names += (names.empty() ? "" : ", ") + std::string (option);
+    }
+
+    return Error { std::string (name) + " must be one of " + names };
+}
+
+std::string nameOf (const juce::File& file)     { return file.getFullPathName().toStdString(); }
+}
+
+Result<std::string> AgentExports::start (const Project& project, const Request& request)
+{
+    if (folders.empty()) return Error { "the user hasn't let agents export files; they can in Settings, under Agents" };
+
+    ExportOptions options;
+    options.file = folders.front().getChildFile (juce::String (juce::CharPointer_UTF8 (request.file.c_str())));
+    if (! ai::isInAny (folders, options.file)) return Error { nameOf (options.file) + " isn't in a folder that agents may export to; " + nameOf (folders.front()) + " is one" };
+    if (options.file.exists()) return Error { nameOf (options.file) + " exists already; agents can't replace files" };
+
+    if (request.bits) options.bitDepth = *request.bits;
+    if (request.rate) options.sampleRate = *request.rate;
+
+    if (request.range)
+    {
+        const auto at = [&] (int bar) { return project.toTicks ({ bar }); };
+        options.range = std::pair (at (request.range->first), at (request.range->end));
+    }
+
+    using Files = ExportOptions::Files;
+    using Ending = ExportOptions::Ending;
+    using Level = ExportOptions::Level;
+    if (auto s = choose (options.files, request.files, "files", { { "mix", Files::mix }, { "tracks", Files::tracks }, { "both", Files::both } }); ! s) return s.error();
+    if (auto s = choose (options.ending, request.ending, "ending", { { "ring", Ending::ring }, { "cut", Ending::cut }, { "loop", Ending::wrap } }); ! s) return s.error();
+    if (auto s = choose (options.level, request.level, "level", { { "mixed", Level::asMixed }, { "full", Level::fullPeak }, { "streaming", Level::streaming } }); ! s) return s.error();
+
+    if (auto status = exporter.start (project, options); ! status) return status.error();
+    return "exporting " + nameOf (options.file) + "; exporting() says when it is done";
+}
+
+std::string AgentExports::status() const
+{
+    if (const auto progress = exporter.progress()) return std::to_string (juce::roundToInt (*progress * 100)) + "% done";
+    if (! exporter.latest()) return "nothing is being exported";
+    if (! *exporter.latest()) return "the last export failed: " + exporter.latest()->error().message;
+
+    std::string text = "finished";
+    for (auto& file : **exporter.latest()) text += "\n" + nameOf (file);
+    return text;
+}
+}

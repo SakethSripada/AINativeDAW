@@ -1,4 +1,6 @@
 add_library(daw_ai STATIC
+    AllowedFolders.cpp
+    AllowedFolders.h
     Proposals.cpp
     Proposals.h
     ScriptParts.cpp
