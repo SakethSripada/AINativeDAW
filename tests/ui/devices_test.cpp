@@ -2,6 +2,7 @@
 #include "commands/PresetCommands.h"
 #include "ui/devices/DeviceActions.h"
 #include "ui/devices/GenericView.h"
+#include "ui/devices/ParameterText.h"
 #include "ui/devices/displays/LevelHistory.h"
 #include "ui/devices/eq/EqGraph.h"
 #include "ui/devices/views/LevelViews.h"
@@ -260,4 +261,17 @@ TEST_CASE ("a preset is loaded as one undo step", "[ui][devices]")
     CHECK (rack.value (1, "model") == 1.0f);
     REQUIRE (rack.session.undo());
     CHECK (rack.value (1, "model") == before);
+}
+
+TEST_CASE ("values show no more digits than matter", "[ui][devices]")
+{
+    CHECK (frequencyText (192.591) == "193 Hz");
+    CHECK (frequencyText (1234.5) == "1.23 kHz");
+    CHECK (timeText (12.345) == "12.3 ms");
+
+    dsp::ParameterInfo mix { "mix", "Mix", 0, 100, 100, dsp::Unit::percent };
+    CHECK (parameterText (mix, 45.2931) == "45 %");
+    dsp::ParameterInfo tune { "tune", "Tune", -100, 100, 0, dsp::Unit::cents };
+    CHECK (parameterText (tune, 12.71) == "+13 ct");
+    CHECK (parameterText (tune, -0.2) == "0 ct");
 }

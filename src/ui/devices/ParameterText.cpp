@@ -6,11 +6,17 @@ namespace daw::ui
 {
 namespace
 {
+/** juce::String takes no decimals to mean as many as there are. */
+juce::String withDecimals (double v, int decimals)
+{
+    return decimals == 0 ? juce::String (juce::roundToInt (v)) : juce::String (v, decimals);
+}
+
 /** About three digits, as many as an ear or a hand can tell apart. */
 juce::String threeDigits (double v)
 {
     const auto size = std::abs (v);
-    return juce::String (v, size >= 99.95 ? 0 : size >= 9.995 ? 1 : 2);
+    return withDecimals (v, size >= 99.95 ? 0 : size >= 9.995 ? 1 : 2);
 }
 
 juce::String withSign (const juce::String& number, double v)
@@ -46,7 +52,7 @@ juce::String parameterText (const dsp::ParameterInfo& p, double v)
 {
     if (! p.choices.empty()) return toJuce (p.choices[(std::size_t) juce::jlimit (0, (int) p.choices.size() - 1, juce::roundToInt (v))]);
     const bool isSigned = p.min < 0 && p.max > 0;
-    const auto number = [&] (int decimals) { const juce::String text (v, decimals); return isSigned ? withSign (text, v) : text; };
+    const auto number = [&] (int decimals) { const auto text = withDecimals (v, decimals); return isSigned ? withSign (text, v) : text; };
 
     if (isKey (p)) return toJuce (notation::printPitch (juce::roundToInt (v)));
     if (isCount (p)) return number (0);
