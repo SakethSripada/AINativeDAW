@@ -112,6 +112,12 @@ void ArrangementCanvas::paint (juce::Graphics& g)
         g.drawRect (area, 1.0f);
     }
 
+    if (dropLine)
+    {
+        g.setColour (colour::select);
+        g.fillRect (juce::roundToInt (state.axis.toX (*dropLine)) - 1, visible.getY(), 3, visible.getHeight());
+    }
+
     if (playheadX >= visible.getX() - 2 && playheadX <= visible.getRight() + 2)
     {
         g.setColour (colour::select);

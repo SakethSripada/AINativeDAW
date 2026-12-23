@@ -53,6 +53,7 @@ bool MainView::canPerform (Action a) const
         case Action::soloTrack:
         case Action::previousTrack:
         case Action::nextTrack:         return hasTrack;
+        case Action::newSection:
         case Action::makeUnique:        return arrangement.canPerform (a);
         case Action::showReview:        return review != nullptr;
         case Action::toggleBrowser:
@@ -85,7 +86,7 @@ void MainView::perform (Action a)
     else if (a == Action::undo)     { if (const auto done = workspace.session.undo(); ! done) workspace.report (done.error()); }
     else if (a == Action::redo)     { if (const auto done = workspace.session.redo(); ! done) workspace.report (done.error()); }
     else if (performTransport (a) || performView (a) || performTrack (a) || performReview (a)) {}
-    else if (a == Action::makeUnique)           arrangement.performAction (a);
+    else if (a == Action::makeUnique || a == Action::newSection) arrangement.performAction (a);
     else if (focused->canPerform (a))           focused->performAction (a);
     else if (patternActions.canPerform (a))     patternActions.perform (a, *this);
 

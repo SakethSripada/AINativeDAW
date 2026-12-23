@@ -1,5 +1,7 @@
 #include "Scene.h"
 #include "model/Clips.h"
+#include "model/Patterns.h"
+#include "model/Sections.h"
 #include "ui/theme/TrackColours.h"
 #include <set>
 
@@ -13,6 +15,7 @@ void Scene::reload()
     readTracks();
     readPatterns();
     readClips();
+    readSections();
 }
 
 int Scene::update (const std::vector<commands::Change>& changes)
@@ -44,6 +47,7 @@ int Scene::update (const std::vector<commands::Change>& changes)
 
             case Kind::song:    parts |= song; break;
             case Kind::master:  parts |= mixer; break;
+            case Kind::section: parts |= sections; break;
             case Kind::device:  break;
         }
     }
@@ -68,6 +72,9 @@ int Scene::update (const std::vector<commands::Change>& changes)
 
     if (allPatterns || ! editedPatterns.empty()) parts |= patterns;
     if (allClips || ! movedClips.empty()) parts |= clips;
+
+    // The last section ends with the last clip.
+    if ((parts & sections) || ((parts & clips) && ! sectionItems.empty())) readSections();
     return parts;
 }
 
@@ -79,6 +86,12 @@ void Scene::readSong()
     songTempo = tempoTrack.getTempo (0)->getBpm();
     songMeter = tempoTrack.getTimeSig (0)->getStringTimeSig();
     songKey = project.edit().state.getChildWithName (ids::project)["key"].toString();
+}
+
+void Scene::readSections()
+{
+    sectionItems.clear();
+    for (auto& s : daw::sections::all (project)) sectionItems.push_back ({ s.number, juce::String::fromUTF8 (s.name.c_str()), s.start, s.end });
 }
 
 void Scene::readTracks()
@@ -251,6 +264,12 @@ const ClipItem* Scene::clip (int number) const
 {
     const auto place = clipPlaces.find (number);
     return place != clipPlaces.end() ? &clipItems[place->second] : nullptr;
+}
+
+const SectionItem* Scene::section (int number) const
+{
+    const auto found = std::find_if (sectionItems.begin(), sectionItems.end(), [&] (auto& s) { return s.number == number; });
+    return found != sectionItems.end() ? &*found : nullptr;
 }
 
 const ClipItem* Scene::clipAt (int patternNumber, Ticks t) const
