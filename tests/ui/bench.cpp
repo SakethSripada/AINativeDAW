@@ -3,6 +3,7 @@
 #include "commands/ClipCommands.h"
 #include "commands/PatternCommands.h"
 #include "devices/DevicePlugin.h"
+#include "platform/MessageThread.h"
 #include <iostream>
 #include <numeric>
 
@@ -293,7 +294,7 @@ int saveShots (const juce::File& folder)
 
 int main (int argc, char** argv)
 {
-    juce::ScopedJuceInitialiser_GUI juce;
+    daw::MessageThread messageThread;
     if (argc == 3 && juce::String (argv[1]) == "shots") return daw::test::saveShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
     return daw::test::runBenchmark();
 }

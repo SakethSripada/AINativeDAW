@@ -4,8 +4,8 @@ A desktop digital audio workstation in which every operation is available to bot
 the person using it and an AI agent, through the same command layer.
 
 **Status:** early development. You can make a beat in the application or through commands,
-mix it with the built-in devices or your own plugins, save it and export it. Recording is not
-there yet, and there are no releases, so it has to be built from source.
+mix it with the built-in devices or your own plugins, save it and export it. Recording has no
+interface yet, and there are no releases, so it has to be built from source.
 
 It is built on [JUCE](https://github.com/juce-framework/JUCE) and
 [Tracktion Engine](https://github.com/Tracktion/tracktion_engine).

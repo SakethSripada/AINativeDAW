@@ -243,6 +243,8 @@ Result<PatternRef> ValueType<PatternRef>::read (const script::Expression& e, con
 Result<ClipRef>    ValueType<ClipRef>::read    (const script::Expression& e, const Scope& s, Unit) { return readRefOfKind<ClipRef> (e, s); }
 Result<DeviceRef>  ValueType<DeviceRef>::read  (const script::Expression& e, const Scope& s, Unit) { return readRefOfKind<DeviceRef> (e, s); }
 
+Result<SectionRef> ValueType<SectionRef>::read (const script::Expression& e, const Scope& s, Unit) { return readRefOfKind<SectionRef> (e, s); }
+
 Result<DeviceTypeId> ValueType<DeviceTypeId>::read (const script::Expression& e, const Scope& scope, Unit)
 {
     if (const auto* type = devices::findTypeByName (e.text)) return DeviceTypeId { std::string (type->id) };

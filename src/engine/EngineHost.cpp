@@ -36,6 +36,14 @@ public:
 
     // Opening an input triggers the microphone prompt, so wait until one is needed.
     bool shouldOpenAudioInputByDefault() override { return false; }
+    juce::File getFileForNewAudioRecording (te::Track& track, const juce::String& extension) override
+    {
+        const auto name = track.getName().isNotEmpty() ? track.getName() : juce::String ("Recording");
+        const auto folder = recordingFolder (track.edit);
+        folder.createDirectory();
+        return folder.getNonexistentChildFile (juce::File::createLegalFileName (name + " " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H.%M.%S")), extension, false);
+    }
+
     bool shouldProcessAuxSendWhenTrackIsMuted (te::AuxSendPlugin&) override { return false; }
     bool autoAddClipEdgeFades() override          { return true; }
 
@@ -71,6 +79,14 @@ public:
 void setPluginWindowFactory (te::Engine& engine, PluginWindowFactory factory)
 {
     dynamic_cast<UI&> (engine.getUIBehaviour()).createWindow = std::move (factory);
+}
+
+juce::File recordingFolder (const te::Edit& edit)
+{
+    const auto project = edit.editFileRetriever ? edit.editFileRetriever() : juce::File();
+    const auto parent = project != juce::File() ? project.getParentDirectory()
+                                                : juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile ("AINativeDAW");
+    return parent.getChildFile ("Recordings");
 }
 
 std::unique_ptr<te::Engine> createEngine (const juce::String& applicationName)

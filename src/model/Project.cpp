@@ -1,5 +1,7 @@
 #include "Project.h"
 #include "Clips.h"
+#include "Patterns.h"
+#include "Sections.h"
 
 namespace daw
 {
@@ -28,6 +30,7 @@ int highestRef (const juce::ValueTree& tree, Kind kind)
 {
     const bool isKind = kind == Kind::track   ? te::TrackList::isTrack (tree)
                       : kind == Kind::pattern ? tree.hasType (ids::pattern)
+                      : kind == Kind::section ? tree.hasType (ids::section)
                       : kind == Kind::device  ? tree.hasType (te::IDs::PLUGIN)
                                               : te::Clip::isClipState (tree);
     int highest = isKind ? Project::numberOf (tree) : 0;
@@ -71,6 +74,7 @@ Project::Project (std::unique_ptr<te::Edit> edit)
     content->getSceneList();
     content->state.getOrCreateChildWithName (ids::project, nullptr);
     content->state.getOrCreateChildWithName (ids::patterns, nullptr);
+    content->state.getOrCreateChildWithName (ids::sections, nullptr);
 
     assignMissingRefs();
     undo().clearUndoHistory();
@@ -128,7 +132,7 @@ juce::NamedValueSet Project::refCounters() const
     const auto counters = content->state.getChildWithName (ids::project);
     juce::NamedValueSet values;
 
-    for (auto kind : { Kind::track, Kind::pattern, Kind::clip, Kind::device })
+    for (auto kind : { Kind::track, Kind::pattern, Kind::clip, Kind::device, Kind::section })
         if (const auto name = counterFor (kind); counters.hasProperty (name))
             values.set (name, counters[name]);
 
@@ -171,6 +175,10 @@ Result<Ref> Project::find (const std::string& text, std::initializer_list<Kind> 
         if (pattern[ids::name].toString().equalsIgnoreCase (wanted))
             matches.push_back ({ Kind::pattern, numberOf (pattern) });
 
+    for (const auto& section : sections::all (*this))
+        if (juce::String (juce::CharPointer_UTF8 (section.name.c_str())).equalsIgnoreCase (wanted))
+            matches.push_back ({ Kind::section, section.number });
+
     const auto isTrack = [] (Ref r) { return r.kind == Kind::track; };
 
     if (kinds.size() > 0)
@@ -199,6 +207,7 @@ bool Project::exists (Ref ref) const
         case Kind::pattern: return patterns::find (*this, ref.number).isValid();
         case Kind::clip:    return clips::find (*this, ref.number).number != 0;
         case Kind::device:  return device (ref.number) != nullptr;
+        case Kind::section: return sections::find (*this, ref.number).has_value();
     }
 
     return false;
@@ -218,6 +227,7 @@ std::string Project::nameOf (Ref ref) const
             break;
 
         case Kind::clip:    if (const auto c = clips::find (*this, ref.number); c.number != 0) return clips::nameOf (c); break;
+        case Kind::section: if (auto s = sections::find (*this, ref.number)) return s->name; break;
     }
 
     return {};

@@ -10,7 +10,9 @@ add_library(daw_model STATIC
     Project.cpp
     Project.h
     Ref.cpp
-    Ref.h)
+    Ref.h
+    Sections.cpp
+    Sections.h)
 
 target_include_directories(daw_model PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(daw_model PUBLIC daw_platform daw_notation)

@@ -21,6 +21,8 @@ add_library(daw_commands STATIC
     Properties.h
     Query.cpp
     Query.h
+    Rearrange.cpp
+    Rearrange.h
     Registry.cpp
     Registry.h
     Routing.cpp
@@ -29,6 +31,8 @@ add_library(daw_commands STATIC
     Script.h
     ScriptRunner.cpp
     ScriptRunner.h
+    SectionCommands.cpp
+    SectionCommands.h
     Selection.cpp
     Selection.h
     SendCommands.cpp
