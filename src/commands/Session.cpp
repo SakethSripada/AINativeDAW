@@ -24,6 +24,9 @@ std::string Session::Outcome::toString() const
 
 Result<Session::Outcome> Session::run (const std::string& source, const ScriptOptions& options)
 {
+    Deadline deadline;
+    if (options.timeLimit) deadline = std::chrono::steady_clock::now() + *options.timeLimit;
+
     auto statements = script::parse (source);
     if (! statements) return statements.error();
 
@@ -31,7 +34,7 @@ Result<Session::Outcome> Session::run (const std::string& source, const ScriptOp
         std::erase_if (*statements, [&] (auto& s) { return options.groups.count (s.group) == 0; });
 
     if (statements->empty()) return Error { "the script has nothing to run" };
-    if (auto status = checkScript (*content, *statements); ! status) return status.error();
+    if (auto status = checkScript (*content, *statements, deadline); ! status) return status.error();
 
     if (options.mode == Mode::check)
     {
@@ -46,7 +49,7 @@ Result<Session::Outcome> Session::run (const std::string& source, const ScriptOp
 
     Bindings bindings;
     auto outcome = transact (options.label.empty() ? "Edit" : options.label, options.author, options.base,
-                             [&] (Transaction& t) { return runScript (t, *statements, bindings, options.timeLimit); });
+                             [&] (Transaction& t) { return runScript (t, *statements, bindings, deadline); });
     if (outcome) outcome->bindings = std::move (bindings);
     return outcome;
 }

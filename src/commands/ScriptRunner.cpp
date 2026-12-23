@@ -11,6 +11,9 @@ Error atLine (const script::Statement& s, const std::string& message)
     return { "line " + std::to_string (s.line) + ": " + message };
 }
 
+bool hasPassed (const Deadline& deadline)       { return deadline && std::chrono::steady_clock::now() >= *deadline; }
+Error tooLong (const script::Statement& s)      { return atLine (s, "the script takes too long; send it in smaller parts"); }
+
 Result<const CommandInfo*> commandFor (const script::Statement& s)
 {
     if (auto* command = Registry::get().findCommand (s.command)) return command;
@@ -72,7 +75,7 @@ Status assign (Transaction& t, const script::Statement& s, const Bindings& bindi
 }
 }
 
-Status checkScript (const Project& project, const std::vector<script::Statement>& statements)
+Status checkScript (const Project& project, const std::vector<script::Statement>& statements, Deadline deadline)
 {
     Bindings bindings;
     std::string errors;
@@ -85,6 +88,7 @@ Status checkScript (const Project& project, const std::vector<script::Statement>
 
     for (auto& s : statements)
     {
+        if (hasPassed (deadline)) return tooLong (s);
         const Scope scope { project, bindings, true };
 
         if (s.type == script::Statement::Type::assignment)
@@ -116,16 +120,11 @@ Status checkScript (const Project& project, const std::vector<script::Statement>
     return Ok {};
 }
 
-Status runScript (Transaction& t, const std::vector<script::Statement>& statements, Bindings& bindings,
-                  std::optional<std::chrono::milliseconds> timeLimit)
+Status runScript (Transaction& t, const std::vector<script::Statement>& statements, Bindings& bindings, Deadline deadline)
 {
-    using Clock = std::chrono::steady_clock;
-    const auto started = Clock::now();
-
     for (auto& s : statements)
     {
-        if (timeLimit && Clock::now() - started > *timeLimit)
-            return atLine (s, "the script takes too long; send it in smaller parts");
+        if (hasPassed (deadline)) return tooLong (s);
 
         if (s.type == script::Statement::Type::assignment)
         {

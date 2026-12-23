@@ -8,6 +8,10 @@ namespace daw::notation
 {
 namespace
 {
+// A few characters can ask for millions of notes: "1..4.99/.001 | %*999".
+constexpr std::size_t maxNotes = 100000;
+constexpr const char* tooMany = "that makes more than 100000 notes";
+
 std::string quoted (std::string_view s)     { return "'" + std::string (s) + "'"; }
 bool isSpace (char c)                       { return c == ' ' || c == '\t' || c == '\r'; }
 
@@ -268,6 +272,7 @@ Result<std::vector<Note>> parseEvent (std::string_view text, const LineDefaults&
 
             for (int pitch : pitches)
             {
+                if (notes.size() >= maxNotes) return Error { tooMany };
                 note.pitch = pitch;
                 notes.push_back (note);
             }
@@ -385,6 +390,7 @@ Result<ChannelNotes> parseNotes (std::string_view text, const NotesContext& cont
 {
     ChannelNotes result;
     int lineNumber = 0;
+    std::size_t noteCount = 0;
 
     for (auto line : split (text, "\n;", true))
     {
@@ -422,6 +428,8 @@ Result<ChannelNotes> parseNotes (std::string_view text, const NotesContext& cont
                     const auto previous = bars.find (bar - 1);
                     if (previous == bars.end()) return fail ("there is no previous bar to repeat");
                     const auto source = previous->second;
+                    noteCount += source.size() * (std::size_t) repeats;
+                    if (noteCount > maxNotes) return fail (tooMany);
 
                     for (int i = 0; i < repeats; ++i)
                         bars[bar + i] = source;
@@ -432,6 +440,8 @@ Result<ChannelNotes> parseNotes (std::string_view text, const NotesContext& cont
                 {
                     const auto notes = parseEvent (token, *defaults, context.ticksPerBar);
                     if (! notes) return fail (notes.error().message);
+                    noteCount += notes->size();
+                    if (noteCount > maxNotes) return fail (tooMany);
                     bars[bar].insert (bars[bar].end(), notes->begin(), notes->end());
                 }
             }

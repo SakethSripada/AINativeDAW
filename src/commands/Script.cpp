@@ -155,10 +155,11 @@ private:
         return Error { quote != 0 ? "a quote is never closed" : "a bracket is never closed" };
     }
 
-    Result<Expression> takeExpression()
+    Result<Expression> takeExpression (int depth = 0)
     {
         skipSpaces();
         Expression e;
+        if (depth > 8) return Error { "lists are nested too deeply" };
 
         if (rest.empty())
             return Error { "a value is missing" };
@@ -177,7 +178,7 @@ private:
 
             do
             {
-                auto item = takeExpression();
+                auto item = takeExpression (depth + 1);
                 if (! item) return item.error();
                 e.items.push_back (std::move (*item));
             }

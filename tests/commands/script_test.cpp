@@ -46,6 +46,13 @@ TEST_CASE ("script errors list every bad line", "[script]")
     CHECK (message.find ("line 1") == std::string::npos);
 }
 
+TEST_CASE ("lists nested without end are an error", "[script]")
+{
+    const auto parsed = parse ("k = track.add(" + std::string (30000, '[') + std::string (30000, ']') + ")");
+    REQUIRE (! parsed);
+    CHECK (parsed.error().message.find ("nested too deeply") != std::string::npos);
+}
+
 TEST_CASE ("random scripts never crash the parser", "[script]")
 {
     std::mt19937 random (5);
