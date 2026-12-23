@@ -126,6 +126,7 @@ bool MainView::keyPressed (const juce::KeyPress& key)
 
 void MainView::frame (double seconds)
 {
+    if (host.exportProgress) transportBar.setExportProgress (host.exportProgress());
     if (seconds - lastStatus < 0.5 || ! host.audioStatus) return;
     lastStatus = seconds;
     const auto status = host.audioStatus();

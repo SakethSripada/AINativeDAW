@@ -20,8 +20,9 @@ public:
     /** What only the application can do. */
     struct Host
     {
-        std::function<void (Action)> perform;               // new, open, save, save as, audio settings, quit
+        std::function<void (Action)> perform;               // new, open, save, save as, export, audio settings, quit
         std::function<AudioDeviceStatus()> audioStatus;
+        std::function<std::optional<float>()> exportProgress;
     };
 
     MainView (commands::Session&, Transport&, Host);
@@ -39,6 +40,7 @@ public:
 
     void paint (juce::Graphics& g) override     { g.fillAll (colour::edge); }
     void resized() override;
+
     /** Gives the keyboard to the pane that had it last. */
     void takeFocus()                                    { focus (focused); }
     bool keyPressed (const juce::KeyPress&) override;

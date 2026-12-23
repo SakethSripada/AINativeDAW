@@ -3,6 +3,7 @@ add_executable(daw_ui_tests
     UiFixture.h
     arrangement_test.cpp
     editors_test.cpp
+    export_panel_test.cpp
     notes_test.cpp
     support_test.cpp
     starter_test.cpp

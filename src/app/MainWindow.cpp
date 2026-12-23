@@ -1,6 +1,8 @@
 #include "MainWindow.h"
 #include "engine/Backups.h"
 #include "engine/ProjectFile.h"
+#include "ui/shell/ExportPanel.h"
+#include <juce_audio_utils/juce_audio_utils.h>
 
 namespace daw::app
 {
@@ -50,6 +52,7 @@ void MainWindow::show (std::unique_ptr<Document> next, std::optional<Recovery::C
     clearContentComponent();
     agents.close();
 
+    exportWindow.reset();                               // its ranges are of the old project
     if (autosave != nullptr) autosave->discard();       // whoever wanted to keep the work has saved it by now
     autosave.reset();
     document = std::move (next);
@@ -69,6 +72,7 @@ void MainWindow::show (std::unique_ptr<Document> next, std::optional<Recovery::C
     };
 
     host.audioStatus = [this] { return audioDeviceStatus (engine); };
+    host.exportProgress = [this] { return exporter.progress(); };
     setContentOwned (new ui::MainView (document->session(), document->transport(), std::move (host)), false);
     if (hasKeyboardFocus (false)) view()->takeFocus();
     updateTitle();
@@ -99,17 +103,66 @@ void MainWindow::perform (ui::Action a)
         case ui::Action::saveAs:        return save (true);
         case ui::Action::quit:          return quit();
 
-        case ui::Action::audioSettings:
-            audioSettings = std::make_unique<AudioSettings> (engine.getDeviceManager().deviceManager, this);
-            audioSettings->onClose = [this] { audioSettings.reset(); };
-            return;
-
-        default: return;
+        case ui::Action::exportAudio:   return showExport();
+        case ui::Action::audioSettings: return showAudioSettings();
+        default:                        return;
     }
+}
+
+void MainWindow::showAudioSettings()
+{
+    auto selector = std::make_unique<juce::AudioDeviceSelectorComponent> (engine.getDeviceManager().deviceManager, 0, 2, 2, 2, true, false, true, false);
+    selector->setSize (520, 420);
+    audioSettings = std::make_unique<ToolWindow> ("Audio settings", std::move (selector), this, [this] { audioSettings.reset(); });
+}
+
+void MainWindow::showExport()
+{
+    if (exportWindow != nullptr) return exportWindow->toFront (true);
+
+    // The folder of the last export stays, but the name follows the project.
+    const auto folder = exportOptions.file != juce::File() ? exportOptions.file.getParentDirectory()
+                      : document->file() != juce::File()  ? document->file().getParentDirectory()
+                                                          : juce::File::getSpecialLocation (juce::File::userMusicDirectory);
+    const auto extension = exportOptions.file != juce::File() ? exportOptions.file.getFileExtension() : juce::String (".wav");
+    exportOptions.file = folder.getChildFile (document->name() + extension);
+
+    ui::ExportPanel::Host host;
+    host.start = [this] (const ExportOptions& options)
+    {
+        exportOptions = options;
+        return exporter.start (document->session().project(), options);
+    };
+    host.chooseFile = [this] (const juce::File& suggestion, std::function<void (juce::File)> chosen) { fileDialog.save ("Export to", suggestion, "*.wav;*.aiff;*.aif;*.flac", std::move (chosen)); };
+    host.close = [this] { exportWindow->closeButtonPressed(); };
+
+    auto ranges = ui::ExportPanel::rangesIn (view()->state(), view()->song().selectedRange());
+    const int usual = view()->song().selectedRange() ? (int) ranges.size() - 1 : 0;
+    exportWindow = std::make_unique<ToolWindow> ("Export", std::make_unique<ui::ExportPanel> (exporter, std::move (host), exportOptions, std::move (ranges), usual),
+                                                 this, [this] { exportWindow.reset(); });
 }
 
 void MainWindow::quit()
 {
+    if (exporter.progress())
+    {
+        const auto options = juce::MessageBoxOptions()
+            .withIconType (juce::MessageBoxIconType::NoIcon)
+            .withTitle ("Quit during an export?")
+            .withMessage ("The export isn't finished, and quitting stops it.")
+            .withButton ("Stop it and quit", 1)
+            .withButton ("Cancel", 0)
+            .withAssociatedComponent (this);
+
+        question = juce::AlertWindow::showScopedAsync (options, [this] (int answer)
+        {
+            if (answer != 1) return;
+            exporter.stop();
+            quit();
+        });
+        return;
+    }
+
     afterSavingChanges ([this]
     {
         autosave->discard();

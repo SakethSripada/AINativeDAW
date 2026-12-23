@@ -54,11 +54,11 @@ void Segmented::paint (juce::Graphics& g)
 
         if (i == selected || i == hovered)
         {
-            g.setColour (i == selected ? colour::on : colour::control);
+            g.setColour (i != selected ? colour::control : isEnabled() ? colour::on : colour::textOff);
             g.fillRoundedRectangle (cell.toFloat(), size::radiusItem);
         }
 
-        g.setColour (i == selected ? colour::ink : i == hovered ? colour::text : colour::text2);
+        g.setColour (i == selected ? colour::ink : ! isEnabled() ? colour::textOff : i == hovered ? colour::text : colour::text2);
         if (o.icon != Icon::none) drawIcon (g, o.icon, (o.label.isEmpty() ? cell : cell.withWidth (24)).toFloat(), 13.0f);
         if (o.label.isNotEmpty()) drawText (g, o.label, i == selected ? TextStyle::strong : TextStyle::body, cell, juce::Justification::centred);
     }
@@ -67,14 +67,14 @@ void Segmented::paint (juce::Graphics& g)
 void Segmented::mouseDown (const juce::MouseEvent& e)
 {
     const int index = optionAt (e.x);
-    if (index == selected) return;
+    if (index == selected || ! isEnabled()) return;
     setSelected (index);
     if (onChange) onChange (index);
 }
 
 void Segmented::mouseMove (const juce::MouseEvent& e)
 {
-    if (const int index = optionAt (e.x); std::exchange (hovered, index) != index) repaint();
+    if (const int index = optionAt (e.x); isEnabled() && std::exchange (hovered, index) != index) repaint();
 }
 
 juce::String Segmented::getTooltip()

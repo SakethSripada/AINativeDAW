@@ -1,9 +1,10 @@
 #pragma once
 
-#include "AudioSettings.h"
 #include "Autosave.h"
 #include "Document.h"
 #include "FileDialog.h"
+#include "ToolWindow.h"
+#include "engine/Exporter.h"
 #include "mcp/AgentAccess.h"
 #include "ui/shell/MainView.h"
 
@@ -32,9 +33,11 @@ private:
     Recovery recovery;
     std::unique_ptr<Document> document;
     std::unique_ptr<Autosave> autosave;
-    mcp::AgentAccess agents;                            // after the document, which must outlive it
+    Exporter exporter;
+    mcp::AgentAccess agents { exporter };               // after the document, which must outlive it
     bool isRecoveryPostponed = false;                   // until the next start
-    std::unique_ptr<AudioSettings> audioSettings;
+    std::unique_ptr<ToolWindow> audioSettings, exportWindow;
+    ExportOptions exportOptions;                        // as last used
     FileDialog fileDialog;
     juce::ScopedMessageBox question;
 
@@ -46,6 +49,8 @@ private:
     int nextRevision() const                            { return document->session().revision() + 1; }
     void allowSampleFolders();
     void perform (ui::Action);
+    void showAudioSettings();
+    void showExport();
     void chooseFileToOpen();
     void save (bool shouldAskWhere, std::function<void()> afterwards = {});
     void write (const juce::File&, const std::function<void()>& afterwards);

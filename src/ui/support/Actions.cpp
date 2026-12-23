@@ -14,6 +14,7 @@ const std::vector<ActionInfo>& allActions()
         { Action::openProject,       "Open...",              "File",    { key ('o', ctrl) } },
         { Action::save,              "Save",                 "File",    { key ('s', ctrl) }, true },
         { Action::saveAs,            "Save as...",           "File",    { key ('s', ctrl | shift) } },
+        { Action::exportAudio,       "Export...",            "File",    { key ('e', ctrl | shift) }, true },
         { Action::audioSettings,     "Audio settings...",    "File",    {}, true },
         { Action::quit,              "Quit",                 "File",    { key ('q', ctrl) }, true },
 
