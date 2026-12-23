@@ -1,5 +1,5 @@
 #include "Project.h"
-#include "Patterns.h"
+#include "Clips.h"
 
 namespace daw
 {
@@ -39,6 +39,29 @@ int highestRef (const juce::ValueTree& tree, Kind kind)
 }
 }
 
+/** Tracktion rebuilds playback when its own objects change, but doesn't know ours. Watching
+    the state covers undo and redo as well as commands. */
+struct Project::PlaybackUpdater final : juce::ValueTree::Listener
+{
+    explicit PlaybackUpdater (te::Edit& e) : edit (e), state (e.state)      { state.addListener (this); }
+
+    void valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property) override
+    {
+        if (property == ids::chokedBy || isNoteData (tree)) edit.restartPlayback();
+    }
+
+    void valueTreeChildAdded (juce::ValueTree&, juce::ValueTree& child) override            { if (isNoteData (child)) edit.restartPlayback(); }
+    void valueTreeChildRemoved (juce::ValueTree&, juce::ValueTree& child, int) override     { if (isNoteData (child)) edit.restartPlayback(); }
+
+private:
+    te::Edit& edit;
+    juce::ValueTree state;
+
+    static bool isNoteData (const juce::ValueTree& t)      { return t.hasType (ids::note) || t.hasType (ids::lane) || t.hasType (ids::pattern); }
+};
+
+Project::~Project() = default;
+
 Project::Project (std::unique_ptr<te::Edit> edit)
     : content (required (std::move (edit))), noTimedTransactions (*content)
 {
@@ -51,6 +74,7 @@ Project::Project (std::unique_ptr<te::Edit> edit)
 
     assignMissingRefs();
     undo().clearUndoHistory();
+    playbackUpdater = std::make_unique<PlaybackUpdater> (*content);
 }
 
 std::unique_ptr<Project> Project::createCopyForChecking() const
@@ -173,7 +197,7 @@ bool Project::exists (Ref ref) const
         case Kind::master:  return true;
         case Kind::track:   return track (ref.number) != nullptr;
         case Kind::pattern: return patterns::find (*this, ref.number).isValid();
-        case Kind::clip:    return patterns::findPlacement (*this, ref.number).has_value();
+        case Kind::clip:    return clips::find (*this, ref.number).number != 0;
         case Kind::device:  return device (ref.number) != nullptr;
     }
 
@@ -193,7 +217,7 @@ std::string Project::nameOf (Ref ref) const
             if (auto* d = device (ref.number)) return d->getName().toStdString();
             break;
 
-        case Kind::clip:    if (auto p = patterns::findPlacement (*this, ref.number)) return p->pattern[ids::name].toString().toStdString(); break;
+        case Kind::clip:    if (const auto c = clips::find (*this, ref.number); c.number != 0) return clips::nameOf (c); break;
     }
 
     return {};

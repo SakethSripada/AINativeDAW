@@ -1,0 +1,8 @@
+device = drum
+tags = rim dark
+
+model = Rim
+transpose = -7st
+length = 140%
+snap = 40%
+brightness = -20%

@@ -2,6 +2,7 @@
 
 #include "devices/Catalog.h"
 #include "devices/NoteInput.h"
+#include "dsp/core/Handoff.h"
 
 namespace daw::devices
 {
@@ -83,6 +84,7 @@ public:
     int getNumOutputChannelsGivenInputs (int) override          { return 2; }
 
     void initialise (const te::PluginInitialisationInfo&) override;
+    void initialiseWithoutStopping (const te::PluginInitialisationInfo&) override   { updateChokes(); }
     void deinitialise() override {}
     void reset() override;
     void midiPanic() override                                   { reset(); }
@@ -98,6 +100,7 @@ private:
     /** Held while the device is processing or being prepared. The audio thread only ever tries. */
     juce::SpinLock deviceLock;
     NoteInput noteInput;
+    dsp::Handoff<std::vector<double>> chokeBeats;       // when another track cuts this one off, in song order
     te::tempo::Sequence::Position songPosition;
     double sampleRate = 44100;
     int maxBlockSize = 512;
@@ -110,8 +113,10 @@ private:
     void loadSample();
     void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier&) override;
     void prepareDevice();
+    void updateChokes();
     void fixedValueChanged();
     void applyParameters (bool includingFixed);
+    std::size_t findChokes (const te::PluginRenderContext&, std::span<int> samples);
     void processInChunks (const te::PluginRenderContext&, dsp::Transport, std::span<const dsp::NoteEvent>);
 };
 }

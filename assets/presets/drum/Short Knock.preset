@@ -1,0 +1,10 @@
+device = drum
+tags = kick trap drill short
+
+model = Kick
+length = 38%
+snap = 80%
+body = 55%
+noise = 70%
+brightness = 20%
+drive = 10dB

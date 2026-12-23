@@ -1,0 +1,9 @@
+device = bass808
+tags = 808 bass tube
+
+decay = 2400ms
+drive = 14dB
+driveCurve = Tube
+shape = 30%
+harmonics = 30%
+tone = 2500Hz

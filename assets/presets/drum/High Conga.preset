@@ -1,0 +1,7 @@
+device = drum
+tags = perc conga latin high
+
+model = Perc
+transpose = 5st
+length = 80%
+snap = 65%

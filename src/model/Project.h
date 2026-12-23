@@ -19,6 +19,7 @@ class Project
 public:
     /** The edit must have been made with this application's engine. */
     explicit Project (std::unique_ptr<te::Edit>);
+    ~Project();
 
     te::Edit& edit() const              { return *content; }
     juce::UndoManager& undo() const     { return content->getUndoManager(); }
@@ -26,6 +27,7 @@ public:
     /** A second project with the same content that never plays or loads third-party
         plugins. Commands run on it exactly as they would here. */
     std::unique_ptr<Project> createCopyForChecking() const;
+    bool isCopyForChecking() const      { return ! content->shouldLoadPlugins(); }
 
     //==============================================================================
     /** Gives a newly created object its permanent number. */
@@ -78,6 +80,9 @@ public:
 private:
     std::unique_ptr<te::Edit> content;
     te::Edit::UndoTransactionInhibitor noTimedTransactions;     // Session decides where undo steps begin
+
+    struct PlaybackUpdater;
+    std::unique_ptr<PlaybackUpdater> playbackUpdater;
 
     void assignMissingRefs();
 };

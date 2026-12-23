@@ -1,0 +1,8 @@
+device = drum
+tags = cowbell phonk hard
+
+model = Cowbell
+length = 70%
+snap = 60%
+drive = 18dB
+brightness = 25%

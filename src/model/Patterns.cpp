@@ -242,8 +242,6 @@ void setNotes (Project& project, juce::ValueTree pattern, int trackNumber, const
 
     for (auto& note : missing)
         lane.appendChild (toTree (note), &project.undo());
-
-    project.edit().restartPlayback();
 }
 
 std::vector<notation::Lane> lanesOf (const Project& project, const juce::ValueTree& pattern)
@@ -362,6 +360,43 @@ void setPattern (Project& project, const Placement& p, const juce::ValueTree& pa
 bool isPlacement (const te::MidiClip& clip)
 {
     return clip.state.hasProperty (ids::patternRef);
+}
+
+std::vector<Ticks> hitsOn (const te::AudioTrack& track)
+{
+    std::vector<Ticks> hits;
+
+    for (auto* clip : track.getClips())
+    {
+        const auto* midi = dynamic_cast<te::MidiClip*> (clip);
+        if (midi == nullptr || ! isPlacement (*midi) || midi->isMuted()) continue;
+
+        const auto pattern = track.edit.state.getChildWithName (ids::patterns).getChildWithProperty (ids::ref, midi->state[ids::patternRef]);
+        const Ticks passLength = ticksIn (pattern, ids::length), start = notation::fromBeats (midi->getStartBeat().inBeats());
+        const Ticks end = notation::fromBeats (midi->getEndBeat().inBeats()), firstPass = start - notation::fromBeats (midi->getOffsetInBeats().inBeats());
+        if (passLength <= 0) continue;
+
+        for (const auto& tree : laneFor (pattern, track.itemID))
+            if (const auto note = toNote (tree); ! note.mute && ! note.slide && note.start < passLength && plays (note, Project::numberOf (midi->state)))
+                for (auto at = firstPass + note.start; at < end; at += passLength)
+                    if (at >= start) hits.push_back (at);
+    }
+
+    std::sort (hits.begin(), hits.end());
+    hits.erase (std::unique (hits.begin(), hits.end()), hits.end());
+    return hits;
+}
+
+std::vector<Ticks> chokesOn (const te::AudioTrack& track)
+{
+    const auto* source = dynamic_cast<te::AudioTrack*> (te::findTrackForID (track.edit, te::EditItemID::fromVar (track.state[ids::chokedBy])));
+    if (source == nullptr || source == &track) return {};
+
+    // When both start together there is nothing older to cut off.
+    const auto theirs = hitsOn (*source), ours = hitsOn (track);
+    std::vector<Ticks> chokes;
+    std::set_difference (theirs.begin(), theirs.end(), ours.begin(), ours.end(), std::back_inserter (chokes));
+    return chokes;
 }
 
 /** Whether the track's first instrument understands NoteExpression.h. */

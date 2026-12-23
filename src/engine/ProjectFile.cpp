@@ -8,10 +8,12 @@ namespace
 constexpr int formatVersion = 1;
 const juce::Identifier version { "formatVersion" };
 
+/** Visits every place that names an audio file, with the property that does. */
 template <class Visit>
 void forEachPath (juce::ValueTree tree, Visit&& visit)
 {
-    if (tree.hasProperty (ids::sample)) visit (tree);
+    if (tree.hasProperty (ids::sample)) visit (tree, ids::sample);
+    if (tree.hasType (te::IDs::AUDIOCLIP)) visit (tree, te::IDs::source);
     for (auto child : tree) forEachPath (child, visit);
 }
 
@@ -26,10 +28,10 @@ Status save (const Project& project, const juce::File& file)
     state.getChildWithName (ids::project).setProperty (version, formatVersion, nullptr);
     const auto folder = file.getParentDirectory();
 
-    forEachPath (state, [&] (juce::ValueTree tree)
+    forEachPath (state, [&] (juce::ValueTree tree, const juce::Identifier& path)
     {
-        const juce::File sample (tree[ids::sample].toString());
-        if (sample.isAChildOf (folder)) tree.setProperty (ids::sample, sample.getRelativePathFrom (folder).replaceCharacter ('\\', '/'), nullptr);
+        const juce::File sample (tree[path].toString());
+        if (sample.isAChildOf (folder)) tree.setProperty (path, sample.getRelativePathFrom (folder).replaceCharacter ('\\', '/'), nullptr);
     });
 
     if (const auto created = folder.createDirectory(); created.failed())
@@ -56,10 +58,10 @@ Result<std::unique_ptr<Project>> open (te::Engine& engine, const juce::File& fil
     if (! state.hasType (te::IDs::EDIT) || ! header.isValid())  return Error { name + " is not a project, or is damaged" };
     if ((int) header[version] > formatVersion)                  return Error { name + " was made by a newer version of this application" };
 
-    forEachPath (state, [&] (juce::ValueTree tree)
+    forEachPath (state, [&] (juce::ValueTree tree, const juce::Identifier& path)
     {
-        if (const auto path = tree[ids::sample].toString(); path.isNotEmpty() && ! juce::File::isAbsolutePath (path))
-            tree.setProperty (ids::sample, file.getSiblingFile (path).getFullPathName(), nullptr);
+        if (const auto text = tree[path].toString(); text.isNotEmpty() && ! juce::File::isAbsolutePath (text))
+            tree.setProperty (path, file.getSiblingFile (text).getFullPathName(), nullptr);
     });
 
     auto project = openProject (engine, state);
@@ -71,9 +73,9 @@ std::vector<juce::File> missingFiles (const Project& project)
 {
     std::vector<juce::File> missing;
 
-    forEachPath (project.edit().state, [&] (const juce::ValueTree& tree)
+    forEachPath (project.edit().state, [&] (const juce::ValueTree& tree, const juce::Identifier& path)
     {
-        const juce::File file (tree[ids::sample].toString());
+        const juce::File file (tree[path].toString());
         if (! file.existsAsFile() && std::find (missing.begin(), missing.end(), file) == missing.end()) missing.push_back (file);
     });
 

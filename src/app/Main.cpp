@@ -1,6 +1,7 @@
 #include "MainWindow.h"
 #include "engine/AudioDevice.h"
 #include "engine/EngineHost.h"
+#include "library/Presets.h"
 #include "plugins/PluginLibrary.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -25,6 +26,7 @@ public:
         settings.setStorageParameters (options);
 
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        presets::setUserFolder (settings.getUserSettings()->getFile().getSiblingFile ("Presets"));
         engine = createEngine (getApplicationName());
         openAudioDevice (*engine);
         window = std::make_unique<MainWindow> (*engine, *settings.getUserSettings());

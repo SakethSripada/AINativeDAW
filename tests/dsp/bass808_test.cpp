@@ -168,7 +168,7 @@ TEST_CASE ("a clean 808 is clean, and drive doesn't alias", "[bass808]")
 
 TEST_CASE ("the drive stage is flat when clean", "[bass808]")
 {
-    bass808::Drive drive;
+    Drive drive;
     double worst = 0;
 
     for (double hz : { 50.0, 1000.0, 5000.0, 10000.0, 15000.0, 20000.0 })
@@ -176,7 +176,7 @@ TEST_CASE ("the drive stage is flat when clean", "[bass808]")
         std::vector<float> output;
 
         for (int i = 0; i < 48000; ++i)
-            output.push_back ((float) drive.process (0.5 * std::sin (twoPi * hz * i / 48000), 0, bass808::Drive::Curve::soft));
+            output.push_back ((float) drive.process (0.5 * std::sin (twoPi * hz * i / 48000), 0, Drive::Curve::soft));
 
         worst = std::max (worst, std::abs (levelAt (output, hz, 48000) + 6.0206));
     }

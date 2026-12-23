@@ -1,0 +1,7 @@
+device = drum
+tags = hat closed trap bright
+
+model = Closed hat
+length = 70%
+snap = 65%
+brightness = 20%

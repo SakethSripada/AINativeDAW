@@ -1,0 +1,7 @@
+device = drum
+tags = hat open trap
+
+model = Open hat
+length = 80%
+snap = 60%
+brightness = 10%

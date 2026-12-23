@@ -1,0 +1,8 @@
+device = drum
+tags = hat closed short
+
+model = Closed hat
+length = 30%
+snap = 80%
+body = 35%
+noise = 40%

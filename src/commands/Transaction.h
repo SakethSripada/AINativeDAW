@@ -37,12 +37,18 @@ public:
     /** Something the caller should know but didn't ask about. */
     void notice (std::string);
 
+    /** For work that undo doesn't take back, such as writing a file. It runs once everything else
+        has succeeded, and never while a script is only being checked. If it fails, so does the step. */
+    void whenDone (std::function<Status()>);
+    Status finish() const;
+
     const std::vector<Change>& changes() const          { return changeList; }
     const std::vector<std::string>& notices() const     { return noticeList; }
 
 private:
     std::vector<Change> changeList;
     std::vector<std::string> noticeList;
+    std::vector<std::function<Status()>> lastWork;
 };
 
 /** Sets a parameter as an undoable change. Tracktion's own setter bypasses undo. */

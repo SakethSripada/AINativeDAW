@@ -1,0 +1,9 @@
+device = drum
+tags = hat closed noisy
+
+model = Closed hat
+length = 120%
+body = 20%
+noise = 75%
+brightness = 10%
+width = 70%
