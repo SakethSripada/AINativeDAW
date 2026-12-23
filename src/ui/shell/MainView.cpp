@@ -11,7 +11,11 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     setTitle ("Main window");
 
     for (auto* c : std::initializer_list<juce::Component*> { &menuBar, &transportBar, &arrangement, &splitter, &dock, &hints }) addAndMakeVisible (c);
-    addChildComponent (deviceBar);
+    for (auto* bar : { &deviceBar, &questionBar })
+    {
+        addChildComponent (bar);
+        bar->onVisibilityChanged = [this] { resized(); };
+    }
 
     auto steps = std::make_unique<StepsView> (workspace);
     steps->onRenameTrack = [this] (int track) { renameTrack (track); };
@@ -23,7 +27,18 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
 
     workspace.onProblem = [this] (juce::String text) { hints.say (text); };
     workspace.onOpenEditor = [this] (Editor e) { dock.show (e); focus (dock.currentPane()); };
-    deviceBar.onChoose = hints.onStatusClicked = [this] { perform (Action::audioSettings); };
+    workspace.onReveal = [this] (TimeRange range) { arrangement.reveal (range); };
+    hints.onStatusClicked = [this] { perform (Action::audioSettings); };
+
+    if (host.proposals != nullptr)
+    {
+        review = std::make_unique<Review> (workspace, *host.proposals);
+        panel = std::make_unique<ReviewPanel> (*review, clock, [this] (Action a) { perform (a); });
+        addChildComponent (*panel);
+        revisionSeen = session.revision();
+        review->addListener (this);
+        reviewChanged();
+    }
 
     commands.registerAllCommandsForTarget (this);
     commands.setFirstCommandTarget (this);
@@ -38,6 +53,7 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
 
 MainView::~MainView()
 {
+    if (review != nullptr) review->removeListener (this);
     clock.remove (*this);
     removeMouseListener (&focusWatcher);
     removeKeyListener (commands.getKeyMappings());
@@ -50,8 +66,9 @@ void MainView::resized()
     auto area = getLocalBounds();
     menuBar.setBounds (area.removeFromTop (size::menuBar));
     transportBar.setBounds (area.removeFromTop (size::transport));
-    if (deviceBar.isVisible()) deviceBar.setBounds (area.removeFromTop (size::deviceBar));
+    for (auto* bar : { &deviceBar, &questionBar }) if (bar->isVisible()) bar->setBounds (area.removeFromTop (size::noticeBar));
     hints.setBounds (area.removeFromBottom (size::hintBar).withTrimmedTop (1));
+    if (panel != nullptr && panel->isVisible()) panel->setBounds (area.removeFromRight (ReviewPanel::width).withTrimmedLeft (1));
 
     const bool isMaximised = dock.isMaximisedNow(), isOpen = dock.isOpenNow();
     const int height = isMaximised ? area.getHeight() : isOpen ? juce::jlimit (Dock::smallest, juce::jmax (Dock::smallest, area.getHeight() - 160), dockHeight) : Dock::tabHeight;
@@ -124,11 +141,28 @@ bool MainView::keyPressed (const juce::KeyPress& key)
 
 void MainView::frame (double seconds)
 {
+    if (host.exportProgress) transportBar.setExportProgress (host.exportProgress());
     if (seconds - lastStatus < 0.5 || ! host.audioStatus) return;
     lastStatus = seconds;
     const auto status = host.audioStatus();
     hints.setStatus ({ status.sampleRate, status.latencyMs, status.load, status.blockSize });
-    if (deviceBar.setProblem (status.problem)) resized();
+
+    if (status.problem.isEmpty()) deviceBar.hide();
+    else                          deviceBar.show ("No sound: " + status.problem, { { "Choose device", [this] { perform (Action::audioSettings); } } });
+}
+
+/** Says in the hint bar what an agent has just done or proposed, for when the panel is closed. */
+void MainView::reviewChanged()
+{
+    transportBar.setReviewState (panel->isVisible(), review->waiting());
+
+    const auto& all = host.proposals->all();
+    if (const int latest = all.empty() ? 0 : all.back().number; std::exchange (proposalsSeen, latest) < latest)
+        hints.say (toJuce (all.back().author + " proposes: " + all.back().label), false);
+
+    const auto& steps = workspace.session.undoableSteps();
+    if (const int now = workspace.session.revision(); std::exchange (revisionSeen, now) < now && ! steps.empty() && steps.back().revision == now && steps.back().author != "user")
+        hints.say (toJuce (steps.back().author + ": " + steps.back().label), false);
 }
 
 void MainView::renameTrack (int number)

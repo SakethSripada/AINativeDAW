@@ -34,6 +34,8 @@ public:
     ArrangementState& viewState()           { return state; }
     ArrangementCanvas& timeline()           { return canvas; }
     TrackList& trackList()                  { return list; }
+    /** Scrolls, and zooms out if needed, until a part of the song is in view. */
+    void reveal (TimeRange);
     void refresh()                          { layoutChanged(); }
 
 private:
@@ -61,6 +63,7 @@ private:
 
     void sceneChanged (int parts) override;
     void toolChanged() override;
+    void marksChanged() override;
     void selectionChanged() override;
     void scrollBarMoved (juce::ScrollBar*, double) override;
     void frame (double) override;

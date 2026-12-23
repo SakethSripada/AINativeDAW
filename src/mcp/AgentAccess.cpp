@@ -15,7 +15,7 @@ Status AgentAccess::start (std::string address)
 void AgentAccess::open (commands::Session& session)
 {
     close();
-    project = std::make_unique<OpenProject> (session);
+    project = std::make_unique<OpenProject> (session, exports);
     project->proposals.setPermission (permission);
     project->proposals.setSampleFolders (sampleFolders);
     project->tools.setSounds (sounds);

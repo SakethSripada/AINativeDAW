@@ -65,6 +65,7 @@ private:
     void locate (Ticks);
 
     void sceneChanged (int parts) override;
+    void marksChanged() override            { canvas.repaint(); }
     void toolChanged() override;
     void selectionChanged() override;
     void scrollBarMoved (juce::ScrollBar*, double) override;

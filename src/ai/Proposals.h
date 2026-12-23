@@ -54,6 +54,14 @@ public:
 
     Status reject (int number);
 
+    /** Tries an open proposal again on the project as it is now, which makes it up to date. Fails
+        if its script no longer works. */
+    Status renew (int number);
+
+    /** Why a part can't be accepted any more: someone has changed the same things since it was
+        written. Without a part it is about the whole proposal. */
+    std::optional<std::string> conflictIn (const Proposal&, const std::optional<std::string>& part = {}) const;
+
     //==============================================================================
     /** Open ones and the latest closed ones, oldest first. */
     const std::vector<Proposal>& all() const    { return list; }

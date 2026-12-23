@@ -25,8 +25,11 @@ add_executable(daw_tests
     commands/session_test.cpp
     devices/device_plugin_test.cpp
     devices/names_test.cpp
+    engine/comparison_test.cpp
+    engine/export_test.cpp
     engine/project_file_test.cpp
     engine/sound_player_test.cpp
+    engine/recovery_test.cpp
     library/presets_test.cpp
     library/sounds_test.cpp
     mcp/protocol_test.cpp
@@ -58,5 +61,12 @@ if(Python3_FOUND)
     add_test(NAME mcp_end_to_end
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/mcp/end_to_end.py $<TARGET_FILE:daw-headless> $<TARGET_FILE:daw-mcp>)
     set_tests_properties(mcp_end_to_end PROPERTIES TIMEOUT 120)
+
+    add_test(NAME app_crash
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/app/crash_test.py $<TARGET_FILE:AINativeDAW> $<TARGET_FILE:daw-mcp>)
+    set_tests_properties(app_crash PROPERTIES TIMEOUT 180 SKIP_RETURN_CODE 77)
 endif()
 add_subdirectory(ui)
+
+add_executable(daw_playback_bench bench/playback_bench.cpp)
+target_link_libraries(daw_playback_bench PRIVATE daw_commands daw_devices daw_engine)

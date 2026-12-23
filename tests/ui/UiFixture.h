@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ai/Proposals.h"
 #include "engine/EngineHost.h"
 #include "ui/shell/MainView.h"
 #include "ui/theme/LookAndFeel.h"
@@ -16,7 +17,9 @@ struct UiFixture
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
         if (! script.empty())
             if (const auto done = session.run (script, {}); ! done) problem = done.error().message;
-        view = std::make_unique<ui::MainView> (session, transport, ui::MainView::Host());
+        ui::MainView::Host host;
+        host.proposals = &proposals;
+        view = std::make_unique<ui::MainView> (session, transport, std::move (host));
     }
 
     ~UiFixture()
@@ -49,6 +52,7 @@ struct UiFixture
     ui::LookAndFeel lookAndFeel;
     std::unique_ptr<te::Engine> engine;
     commands::Session session;
+    ai::Proposals proposals { session };
     Transport transport;
     std::unique_ptr<ui::MainView> view;
     std::string problem;

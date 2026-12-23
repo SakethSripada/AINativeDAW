@@ -54,6 +54,7 @@ private:
     juce::Rectangle<float> areaOf (const ArrangementLayout::Row&, const ArrangementLayout::Block&) const;
     void paintGrid (juce::Graphics&, juce::Rectangle<int> visible) const;
     void paintRow (juce::Graphics&, const ArrangementLayout::Row&, juce::Rectangle<int> visible);
+    void paintMarks (juce::Graphics&) const;
     void paintEmptyState (juce::Graphics&) const;
 };
 

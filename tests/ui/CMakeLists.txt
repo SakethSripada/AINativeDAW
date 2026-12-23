@@ -4,12 +4,16 @@ add_executable(daw_ui_tests
     arrangement_test.cpp
     audio_test.cpp
     collect_test.cpp
+    document_test.cpp
     editors_test.cpp
+    export_panel_test.cpp
     notes_test.cpp
+    review_test.cpp
     support_test.cpp
     starter_test.cpp
     transport_test.cpp
     ../../src/app/CollectFiles.cpp
+    ../../src/app/Document.cpp
     ../../src/app/Starter.cpp
     ../main.cpp)
 

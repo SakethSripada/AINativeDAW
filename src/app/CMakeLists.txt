@@ -7,16 +7,20 @@ juce_add_gui_app(AINativeDAW
     DOCUMENT_EXTENSIONS song)
 
 target_sources(AINativeDAW PRIVATE
-    AudioSettings.h
+    Autosave.cpp
+    Autosave.h
     CollectFiles.cpp
     CollectFiles.h
     Document.cpp
     Document.h
+    FileDialog.cpp
+    FileDialog.h
     Main.cpp
     MainWindow.cpp
     MainWindow.h
     Starter.cpp
-    Starter.h)
+    Starter.h
+    ToolWindow.h)
 
 target_compile_definitions(AINativeDAW PRIVATE
     JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:AINativeDAW,JUCE_PRODUCT_NAME>"

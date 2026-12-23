@@ -69,7 +69,8 @@ Json makeDefinitions()
               Json::object ({ { "readOnlyHint", false }, { "destructiveHint", false } })),
 
         tool ("act",
-              "Do what isn't an edit, in the same syntax: play(from=5, loop=5..9), stop(), undo(), redo(), accept(p1, parts=['drums']), reject(p1). "
+              "Do what isn't an edit, in the same syntax: play(from=5, loop=5..9), stop(), undo(), redo(), accept(p1, parts=['drums']), reject(p1), "
+              "export('Beat.wav', range=1..9, files='tracks'), exporting(). "
               "undo and redo reach only your own latest change. Accept a proposal only if the user asked for it.",
               Json::object ({ { "script", text ("Calls, one per line") } }),
               Json::array ({ "script" }),

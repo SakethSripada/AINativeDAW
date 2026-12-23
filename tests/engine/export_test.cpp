@@ -1,0 +1,196 @@
+#include "commands/SessionFixture.h"
+#include "dsp/dynamics/LoudnessMeter.h"
+#include "engine/Export.h"
+#include <catch2/catch_approx.hpp>
+
+using namespace daw;
+using Catch::Approx;
+
+namespace
+{
+struct Fixture : test::SessionFixture
+{
+    juce::File folder = juce::File::createTempFile ("export");
+
+    Fixture()       { folder.createDirectory(); }
+    ~Fixture()      { folder.deleteRecursively(); }
+
+    /** A sample that holds one value, and the script that puts it on the first beat of a track. */
+    std::string hit (const std::string& variable, const std::string& track, float value, int numSamples)
+    {
+        const auto file = folder.getChildFile (juce::File::createLegalFileName (juce::String (track) + ".wav"));
+        test::writeConstant (file, value, numSamples);
+        return variable + " = track.add('" + track + "'); " + variable + "s = device.add(" + variable + ", 'sampler'); " + variable + "s.velocity = 0%; "
+                + variable + "s.sample = '" + file.getFullPathName().toStdString() + "'; clip.add(" + variable + ", at=1, len=1bar, notes='1')\n";
+    }
+
+    ExportOptions optionsFor (const char* name)
+    {
+        ExportOptions options;
+        options.file = folder.getChildFile (name);
+        return options;
+    }
+
+    std::vector<juce::File> render (const ExportOptions& options)
+    {
+        const auto job = Export::create (session.project(), options);
+        if (! job) FAIL (job.error().message);
+        const auto status = (*job)->renderNow();
+        if (! status) FAIL (status.error().message);
+        CHECK ((*job)->progress() == Approx (1.0f));
+        return (*job)->files();
+    }
+
+    static juce::AudioBuffer<float> load (const juce::File& file)
+    {
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        const std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
+        REQUIRE (reader != nullptr);
+        juce::AudioBuffer<float> audio (2, (int) reader->lengthInSamples);
+        reader->read (&audio, 0, audio.getNumSamples(), 0, true, true);
+        return audio;
+    }
+
+    std::string errorFor (const ExportOptions& options)
+    {
+        const auto job = Export::create (session.project(), options);
+        REQUIRE (! job);
+        return job.error().message;
+    }
+};
+
+constexpr int bar = 2 * 48000;      // at 120 bpm
+}
+
+TEST_CASE_METHOD (Fixture, "a song exports with its master devices and tail", "[export]")
+{
+    run (hit ("k", "Kick", 0.5f, 3 * 44100) + "u = device.add(master, 'utility'); u.gain = -6.0206dB");
+    const auto files = render (optionsFor ("out/song.wav"));
+    REQUIRE (files == std::vector { folder.getChildFile ("out/song.wav") });
+
+    const auto audio = load (files.front());
+    CHECK (audio.getSample (0, 10000) == Approx (0.25f).margin (0.005));
+    CHECK (audio.getSample (1, bar + 10000) == Approx (0.25f).margin (0.005));      // past the clip's end, still ringing
+    CHECK (audio.getNumSamples() >= 3 * 48000);
+    CHECK (audio.getNumSamples() < 5 * 48000);
+    CHECK (folder.getChildFile ("out").getNumberOfChildFiles (juce::File::findFiles) == 1);
+}
+
+TEST_CASE_METHOD (Fixture, "an export can stop where the range does, or wrap what rings on", "[export]")
+{
+    run (hit ("k", "Kick", 0.25f, 3 * 44100) + "clip.add(k, at=2, len=1bar, notes='1')");       // the second bar must not be heard
+    auto options = optionsFor ("cut.wav");
+    options.range = { 0, 4 * notation::ticksPerBeat };
+    options.ending = ExportOptions::Ending::cut;
+    const auto cut = load (render (options).front());
+    CHECK (cut.getNumSamples() == bar);
+    CHECK (cut.getSample (0, 20000) == Approx (0.25f).margin (0.005));
+
+    options.file = folder.getChildFile ("loop.wav");
+    options.ending = ExportOptions::Ending::wrap;
+    const auto loop = load (render (options).front());
+    CHECK (loop.getNumSamples() == bar);
+    CHECK (loop.getSample (0, 20000) == Approx (0.5f).margin (0.01));       // its own start and the third second
+    CHECK (loop.getSample (0, 70000) == Approx (0.25f).margin (0.005));
+}
+
+TEST_CASE_METHOD (Fixture, "files of tracks are equally long and add up to the mix", "[export]")
+{
+    run (hit ("k", "Kick", 0.2f, 44100) + hit ("b", "Bass/Sub", 0.1f, 5 * 44100) + hit ("m", "Muted", 0.4f, 44100)
+         + "g = track.group('Low', [k, b]); g.vol = -6.0206dB; m.mute = true; track.add('Empty');"
+           "r = track.add('Return'); send.add(b, to=r, level=-6.0206dB)");
+
+    auto options = optionsFor ("song.wav");
+    options.files = ExportOptions::Files::both;
+    const auto files = render (options);
+
+    std::vector<juce::String> names;
+    for (auto& file : files) names.push_back (file.getRelativePathFrom (folder));
+    REQUIRE (names == std::vector<juce::String> { "song.wav", "song tracks/01 Kick.wav", "song tracks/02 BassSub.wav", "song tracks/04 Return.wav" });
+
+    const auto mix = load (files[0]);
+    const auto kick = load (files[1]), bass = load (files[2]), wet = load (files[3]);
+    for (auto* track : { &kick, &bass, &wet }) CHECK (track->getNumSamples() == mix.getNumSamples());
+
+    CHECK (kick.getSample (0, 20000) == Approx (0.1f).margin (0.002));       // the group's fader is in it
+    CHECK (bass.getSample (0, 20000) == Approx (0.05f).margin (0.002));
+    for (int i : { 20000, 100000, 200000 })
+        CHECK (kick.getSample (0, i) + bass.getSample (0, i) + wet.getSample (0, i) == Approx (mix.getSample (0, i)).margin (0.001));
+
+    // A second time, nothing of the first is touched.
+    options.files = ExportOptions::Files::tracks;
+    const auto again = render (options);
+    REQUIRE (again.size() == 3);
+    CHECK (again.front().getParentDirectory() != files[1].getParentDirectory());
+    CHECK (files[1].existsAsFile());
+}
+
+TEST_CASE_METHOD (Fixture, "a track's file has what feeds it in the mix, unheard", "[export]")
+{
+    // The kick ducks the bass in the same group, and the group sends to a track outside it.
+    run (hit ("k", "Kick", 0.8f, 3 * 44100) + hit ("b", "Bass", 0.2f, 3 * 44100)
+         + "c = device.add(b, 'compressor'); c.threshold = -30dB; c.ratio = 10; c.sidechain = k; g = track.group('Low', [k, b]);"
+           "r = track.add('Return'); send.add(g, to=r, level=-6.0206dB)");
+
+    auto options = optionsFor ("song.wav");
+    options.files = ExportOptions::Files::both;
+    options.bitDepth = 32;
+    const auto files = render (options);
+    REQUIRE (files.size() == 4);
+    const auto mix = load (files[0]), kick = load (files[1]), bass = load (files[2]), wet = load (files[3]);
+
+    constexpr int i = 60000;
+    CHECK (kick.getSample (0, i) == Approx (0.8f).margin (0.01));
+    CHECK (bass.getSample (0, i) < 0.1f);                                       // or it isn't ducked
+    CHECK (wet.getSample (0, i) == Approx (0.5f * (kick.getSample (0, i) + bass.getSample (0, i))).margin (0.005));
+    CHECK (kick.getSample (0, i) + bass.getSample (0, i) + wet.getSample (0, i) == Approx (mix.getSample (0, i)).margin (0.005));
+}
+
+TEST_CASE_METHOD (Fixture, "the mix can be brought to full or streaming level", "[export]")
+{
+    run ("t = track.add('Tone'); device.add(t, 'wavetable'); t.vol = -20; clip.add(t, at=1, len=2bar, notes='C3@1:4 E3@1:4 | G3@1:4 C4@1:4')");
+    auto options = optionsFor ("peak.wav");
+    options.level = ExportOptions::Level::fullPeak;
+    CHECK (juce::Decibels::gainToDecibels (load (render (options).front()).getMagnitude (0, 0, 48000 * 4)) == Approx (-0.3f).margin (0.15));
+
+    options.file = folder.getChildFile ("streaming.wav");
+    options.level = ExportOptions::Level::streaming;
+    const auto audio = load (render (options).front());
+    dsp::LoudnessMeter meter;
+    meter.prepare (48000);
+    meter.process (audio.getReadPointer (0), audio.getReadPointer (1), audio.getNumSamples());
+    const bool isLimitedByPeak = audio.getMagnitude (0, audio.getNumSamples()) > 0.85f;
+    CHECK ((isLimitedByPeak || meter.integrated() == Approx (-14.0f).margin (0.3)));
+    CHECK (meter.integrated() < -13.7f);
+}
+
+TEST_CASE_METHOD (Fixture, "a cancelled export leaves nothing behind", "[export]")
+{
+    run (hit ("k", "Kick", 0.5f, 44100));
+    auto options = optionsFor ("out/song.wav");
+    options.files = ExportOptions::Files::both;
+    options.file.getParentDirectory().createDirectory();
+    options.file.replaceWithText ("the version before");
+
+    const auto job = Export::create (session.project(), options);
+    REQUIRE (job);
+    (*job)->cancel();
+    CHECK ((*job)->renderNow().error().message == "cancelled");
+    CHECK (options.file.loadFileAsString() == "the version before");
+    CHECK (options.file.getParentDirectory().getNumberOfChildFiles (juce::File::findFilesAndDirectories) == 1);
+}
+
+TEST_CASE_METHOD (Fixture, "exports that can't work say why", "[export]")
+{
+    CHECK (contains (errorFor (optionsFor ("song.wav")), "nothing in the song"));
+
+    run (hit ("k", "Kick", 0.5f, 100));
+    folder.getChildFile ("Kick.wav").deleteFile();
+    CHECK (contains (errorFor (optionsFor ("song.wav")), "Kick.wav is missing"));
+    CHECK (contains (errorFor (optionsFor ("song.xyz")), "must end in"));
+
+    auto options = optionsFor ("song.flac");
+    options.bitDepth = 32;
+    CHECK (contains (errorFor (options), "can't store 32 bits"));
+}

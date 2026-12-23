@@ -25,7 +25,7 @@ TEST_CASE_METHOD (test::SessionFixture, "audio from elsewhere is copied into the
     CHECK (song.getChildFile ("Samples").getNumberOfChildFiles (juce::File::findFiles) == 2);       // both, though they have one name
 
     const int revision = session.revision();
-    run (app::scriptToUse (session.project(), *copies));
+    run (commands::scriptToReplace (session.project(), *copies));
     CHECK (session.revision() == revision + 1);
     CHECK (app::filesOutside (session.project(), song).empty());
     for (auto* clip : audioclips::all (session.project())) CHECK (audioclips::fileOf (*clip).isAChildOf (song));
@@ -35,5 +35,17 @@ TEST_CASE_METHOD (test::SessionFixture, "audio from elsewhere is copied into the
     CHECK (song.getChildFile ("Samples").getNumberOfChildFiles (juce::File::findFiles) == 2);
     REQUIRE (session.undo());
     CHECK (app::filesOutside (session.project(), song).size() == 2);
+
+    // Moved somewhere else, they are found by name, and the old folders tell two of one name apart.
+    const auto moved = root.getChildFile ("moved");
+    REQUIRE (moved.createDirectory());
+    REQUIRE (library.moveFileTo (moved.getChildFile ("library")));
+    REQUIRE (other.moveFileTo (moved.getChildFile ("other")));
+    REQUIRE (projectfile::missingFiles (session.project()).size() == 2);
+    const auto found = app::findFiles (projectfile::missingFiles (session.project()), root);
+    REQUIRE (found.size() == 2);
+    for (auto& r : found) CHECK (r.to.getParentDirectory().getFileName() == r.from.getParentDirectory().getFileName());
+    run (commands::scriptToReplace (session.project(), found));
+    CHECK (projectfile::missingFiles (session.project()).empty());
     root.deleteRecursively();
 }

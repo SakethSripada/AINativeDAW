@@ -77,6 +77,7 @@ private:
     void paintHeader (juce::Graphics&, int row);
     void paintCells (juce::Graphics&, int row, juce::Rectangle<int> visible);
     void paintMelody (juce::Graphics&, int row);
+    void paintMarks (juce::Graphics&, int row);
     void applyTo (const Spot&);
     void showMenu (int row);
     void setLane (int track, const juce::String& label, NoteList);

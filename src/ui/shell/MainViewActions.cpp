@@ -53,6 +53,12 @@ bool MainView::canPerform (Action a) const
         case Action::previousTrack:
         case Action::nextTrack:         return hasTrack;
         case Action::makeUnique:        return arrangement.canPerform (a);
+        case Action::showReview:        return review != nullptr;
+        case Action::acceptProposal:
+        case Action::rejectProposal:
+        case Action::hearProposal:
+        case Action::nextChange:
+        case Action::previousChange:    return panel != nullptr && panel->isVisible() && review->shown() != nullptr;
         default:                        break;
     }
 
@@ -75,7 +81,7 @@ void MainView::perform (Action a)
     if (group == 0x1000)            { if (host.perform) host.perform (a); }
     else if (a == Action::undo)     { if (const auto done = workspace.session.undo(); ! done) workspace.report (done.error()); }
     else if (a == Action::redo)     { if (const auto done = workspace.session.redo(); ! done) workspace.report (done.error()); }
-    else if (performTransport (a) || performView (a) || performTrack (a)) {}
+    else if (performTransport (a) || performView (a) || performTrack (a) || performReview (a)) {}
     else if (a == Action::makeUnique)           arrangement.performAction (a);
     else if (focused->canPerform (a))           focused->performAction (a);
     else if (patternActions.canPerform (a))     patternActions.perform (a, *this);
@@ -148,6 +154,29 @@ bool MainView::performView (Action a)
         case Action::zoomIn:
         case Action::zoomOut:
         case Action::zoomToFit:         (focused->canPerform (a) ? *focused : (Pane&) arrangement).performAction (a); break;
+        default:                        return false;
+    }
+
+    return true;
+}
+
+bool MainView::performReview (Action a)
+{
+    if (! canPerform (a)) return false;
+
+    switch (a)
+    {
+        case Action::showReview:
+            panel->setVisible (! panel->isVisible());
+            review->setOpen (panel->isVisible());
+            resized();
+            break;
+
+        case Action::acceptProposal:    review->accept(); break;
+        case Action::rejectProposal:    review->reject(); break;
+        case Action::hearProposal:      review->listenToProposed (! review->isListeningToProposed()); break;
+        case Action::nextChange:        panel->changes().step (1); break;
+        case Action::previousChange:    panel->changes().step (-1); break;
         default:                        return false;
     }
 

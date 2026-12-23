@@ -17,6 +17,8 @@ add_library(daw_commands STATIC
     PluginCommands.h
     PresetCommands.cpp
     PresetCommands.h
+    ProjectFiles.cpp
+    ProjectFiles.h
     SoundQueryText.cpp
     SoundQueryText.h
     Properties.cpp

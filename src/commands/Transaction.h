@@ -13,6 +13,7 @@ struct Change
     Ref object;
     std::string property;               // for changed
     std::string before, after;          // short text; for added and removed, the object's name
+    std::string part {};                // the "## title" in the script that it was made under
 
     Change reversed() const;
     std::string toString() const;
@@ -29,6 +30,9 @@ public:
 
     /** Which files the author may use. Unset means any. */
     std::function<bool (const juce::File&)> mayUseFile;
+
+    /** The "## title" that the script is at, which every change is recorded under. */
+    std::string part;
 
     void added (Ref);
     void removed (Ref);                 // before the object goes, while it can still be asked

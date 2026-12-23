@@ -2,6 +2,7 @@
 
 #include "ai/Proposals.h"
 #include "commands/Query.h"
+#include "mcp/AgentExports.h"
 #include "mcp/Playback.h"
 #include "mcp/protocol/Protocol.h"
 
@@ -17,7 +18,7 @@ class Tools final : public ToolHandler,
                     private juce::Timer
 {
 public:
-    Tools (commands::Session&, ai::Proposals&, Playback&);
+    Tools (commands::Session&, ai::Proposals&, Playback&, AgentExports&);
     ~Tools() override;
 
     /** The user's sounds, which must outlive this. Agents see those in the folders they may use. */
@@ -40,6 +41,7 @@ private:
     ai::Proposals& proposals;
     Playback& playback;
     const library::SoundLibrary* sounds = nullptr;
+    AgentExports& exports;
     std::vector<Waiting> waiting;
 
     ToolResult read (const ToolCall&);

@@ -12,7 +12,10 @@ namespace daw::ui
 class Levels final : public FrameClock::Client
 {
 public:
-    explicit Levels (Transport& t) : transport (t) {}
+    explicit Levels (Transport& t) : source (&t) {}
+
+    /** Shows another project's levels, while that is what is heard. It must outlive this or the next call. */
+    void setSource (Transport& t)       { source = &t; }
 
     struct Channel { Ballistics left, right; };
 
@@ -27,12 +30,12 @@ public:
 
     void frame (double seconds) override
     {
-        for (auto& [number, level] : transport.takeTrackLevels()) update (channels[number], level, seconds);
-        update (masterChannel, transport.takeMasterLevel(), seconds);
+        for (auto& [number, level] : source->takeTrackLevels()) update (channels[number], level, seconds);
+        update (masterChannel, source->takeMasterLevel(), seconds);
     }
 
 private:
-    Transport& transport;
+    Transport* source;
     std::unordered_map<int, Channel> channels;
     Channel masterChannel;
 

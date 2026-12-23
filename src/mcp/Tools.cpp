@@ -42,7 +42,7 @@ std::string changesByOthers (const Session& session, int since, const std::strin
 }
 }
 
-Tools::Tools (Session& s, ai::Proposals& p, Playback& b) : session (s), proposals (p), playback (b)
+Tools::Tools (Session& s, ai::Proposals& p, Playback& b, AgentExports& e) : session (s), proposals (p), playback (b), exports (e)
 {
     session.addListener (this);
     proposals.addListener (this);
@@ -173,7 +173,7 @@ ToolResult Tools::act (const ToolCall& c)
     const auto script = textAt (c.arguments, "script");
     if (script.size() > maxScriptBytes) return failure ("the script is longer than 64 KB");
 
-    const auto done = runActs (script, { session, proposals, playback, c.client });
+    const auto done = runActs (script, { session, proposals, playback, exports, c.client });
     if (done.problem.empty()) return { done.replies };
     return failure (done.problem + (done.replies.empty() ? "" : "\nbefore that: " + done.replies));
 }

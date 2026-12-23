@@ -1,6 +1,7 @@
 #include "ArrangementCanvas.h"
 #include "commands/PatternCommands.h"
 #include "ui/arrangement/ArrangementDrags.h"
+#include "ui/review/MarkPainter.h"
 #include "ui/support/Snap.h"
 #include "ui/support/TimeText.h"
 #include "ui/theme/Text.h"
@@ -99,7 +100,8 @@ void ArrangementCanvas::paint (juce::Graphics& g)
         paintRow (g, row, visible);
     }
 
-    if (workspace.scene.clipList().empty()) paintEmptyState (g);
+    paintMarks (g);
+    if (workspace.scene.clipList().empty() && workspace.marks().clips.empty()) paintEmptyState (g);
 
     if (! marquee.isEmpty())
     {
@@ -114,6 +116,72 @@ void ArrangementCanvas::paint (juce::Graphics& g)
     {
         g.setColour (colour::select);
         g.fillRect ((float) playheadX, 0.0f, 1.5f, (float) getHeight());
+    }
+}
+
+/** Proposed changes, on the row of the track or group that owns the clip. */
+void ArrangementCanvas::paintMarks (juce::Graphics& g) const
+{
+    using Type = Marks::Type;
+
+    const auto areaFor = [&] (const ClipItem& clip) -> std::optional<juce::Rectangle<float>>
+    {
+        const auto* row = layout.rowOf (clip.owner);
+        if (row == nullptr) return {};
+        Block block;
+        block.start = clip.start;
+        block.end = clip.end();
+        const auto area = areaOf (*row, block);
+        return area.intersects (g.getClipBounds().toFloat()) ? std::optional (area) : std::nullopt;
+    };
+
+    for (auto& m : workspace.marks().clips)
+    {
+        // Where it was, for a clip that moves.
+        if (m.hasMoved())
+            if (const auto old = areaFor (m.before)) drawMarkOutline (g, *old, Type::removed, m.isChosen, size::radiusItem);
+
+        const auto area = areaFor (m.shown());
+        if (! area) continue;
+        const bool isNew = m.type == Type::added || m.hasMoved();
+
+        if (isNew)
+        {
+            g.setColour (colour::proposalDim.withAlpha (0.85f));
+            g.fillRoundedRectangle (*area, size::radiusItem);
+        }
+
+        if (m.type == Type::removed)
+        {
+            g.setColour (colour::canvas.withAlpha (0.6f));
+            g.fillRoundedRectangle (*area, size::radiusItem);
+        }
+
+        if (isNew || m.type == Type::removed) drawHatching (g, *area, (isNew ? colour::proposal : colour::text2).withAlpha (0.25f));
+        drawMarkOutline (g, *area, m.type, m.isChosen, size::radiusItem);
+        if (area->getWidth() > markTabSize + 3.0f) drawMarkTab (g, *area, m.type);
+
+        if (workspace.selection.hasClip (m.shown().number))
+        {
+            g.setColour (colour::select);
+            g.drawRoundedRectangle (area->reduced (0.75f), size::radiusItem, 1.5f);
+        }
+
+        // The clip's own name would be half under the tab, so it is covered and written beside it.
+        const auto nameArea = area->toNearestInt().withHeight (15).withTrimmedLeft (15).withTrimmedRight (2);
+        const float nameWidth = juce::jmin ((float) nameArea.getWidth(), textWidth (m.name, TextStyle::smallStrong));
+        if (nameArea.getWidth() < 8) continue;
+
+        if (! isNew)
+        {
+            const auto* owner = workspace.scene.track (m.shown().owner);
+            g.setColour (m.type == Type::removed ? colour::raised : owner != nullptr ? owner->colour : colour::mutedClip);
+            g.fillRect (nameArea.withTrimmedTop (2).toFloat().withLeft (area->getX() + markTabSize).withRight ((float) nameArea.getX() + nameWidth + 4.0f));
+        }
+
+        g.setColour (isNew ? colour::text : m.type == Type::removed ? colour::text2 : colour::ink);
+        drawText (g, m.name, TextStyle::smallStrong, nameArea);
+        if (m.type == Type::removed) g.fillRect ((float) nameArea.getX(), (float) nameArea.getCentreY(), nameWidth, 1.0f);
     }
 }
 

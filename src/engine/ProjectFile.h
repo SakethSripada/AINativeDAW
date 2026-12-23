@@ -2,14 +2,32 @@
 
 #include "model/Project.h"
 
-/** Saving projects and opening them again. Message thread. */
+/** Saving projects and opening them again. Message thread, except where it says otherwise. */
 namespace daw::projectfile
 {
 inline constexpr const char* extension = ".song";
 
-/** Writes the whole file beside the old one, then swaps them, so a crash or a full disk
-    leaves the old version. Files inside the project's folder are stored by relative path,
-    so the folder can be moved. The undo history is not affected. */
+/** What a save writes: the project as it was at one moment, which nothing else refers to.
+    Taking one is quick. Turning it into a file is not, and any thread may do that. */
+struct Snapshot
+{
+    juce::ValueTree state;
+};
+
+/** The undo history is not affected. */
+Snapshot capture (const Project&);
+
+enum class Paths
+{
+    relative,       // files inside the project's folder are stored so that the folder can be moved
+    absolute        // for a copy that is kept apart from the project
+};
+
+/** Any thread. Writes the whole file beside the old one, then swaps them, so a crash or a full
+    disk leaves the old version. */
+Status write (const Snapshot&, const juce::File&, Paths = Paths::relative);
+
+/** Captures and writes before returning. */
 Status save (const Project&, const juce::File&);
 
 Result<std::unique_ptr<Project>> open (te::Engine&, const juce::File&);
