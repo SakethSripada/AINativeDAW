@@ -20,9 +20,6 @@ enum class Parameter
 inline constexpr int numParameters = (int) Parameter::count;
 inline constexpr int numTypes = 6;
 
-/** In beats, matching the choices of lfoDivision. */
-inline constexpr double divisions[] { 16, 8, 4, 2, 1, 0.5, 0.25, 0.125, 3, 1.5, 0.75, 0.375, 4.0 / 3, 2.0 / 3, 1.0 / 3, 1.0 / 6 };
-
 std::span<const ParameterInfo> parameterTable();
 
 /** Current values, in real units. */

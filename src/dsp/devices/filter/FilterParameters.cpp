@@ -1,4 +1,5 @@
 #include "FilterParameters.h"
+#include "dsp/control/Lfo.h"
 
 namespace daw::dsp::filter
 {
@@ -11,14 +12,7 @@ constexpr std::string_view slopeNames[] { "12 dB/oct", "24 dB/oct" };
 constexpr std::string_view polarityNames[] { "Positive", "Negative" };
 constexpr std::string_view sourceNames[] { "Input", "Sidechain" };
 constexpr std::string_view shapeNames[] { "Sine", "Triangle", "Ramp up", "Ramp down", "Square", "Random" };
-constexpr std::string_view divisionNames[]
-{
-    "4 bars", "2 bars", "1/1", "1/2", "1/4", "1/8", "1/16", "1/32",
-    "1/2 dotted", "1/4 dotted", "1/8 dotted", "1/16 dotted", "1/2 triplet", "1/4 triplet", "1/8 triplet", "1/16 triplet"
-};
-
 static_assert (std::size (typeNames) == numTypes);
-static_assert (std::size (divisionNames) == std::size (divisions));
 
 constexpr ParameterInfo choice (std::string_view id, std::string_view name, std::span<const std::string_view> names,
                                 float defaultValue, std::string_view description, bool automatable = true)
@@ -55,7 +49,7 @@ constexpr std::array<ParameterInfo, numParameters> table
     choice ("lfoShape", "LFO Shape", shapeNames, 0, "The path of the LFO."),
     choice ("lfoSync", "LFO Sync", offOn, 1, "Locks the LFO to the song's beats."),
     ParameterInfo { "lfoRate", "LFO Rate", 0.02f, 40, 2, Unit::hertz, log, {}, "Speed of the LFO when it isn't synced." },
-    choice ("lfoDivision", "LFO Division", divisionNames, 4, "Length of one LFO cycle when it is synced."),
+    choice ("lfoDivision", "LFO Division", LfoLength::names, (float) noteLengthIndex ("1/4"), "Length of one LFO cycle when it is synced."),
     percent ("mix", "Mix", 100, "Blends the unfiltered sound back in."),
     ParameterInfo { "output", "Output", -24, 24, 0, Unit::decibels, linear, {}, "Level after the filter." },
     choice ("bypass", "Bypass", offOn, 0, "Passes the sound through untouched, at the same delay.")

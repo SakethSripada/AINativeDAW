@@ -10,10 +10,11 @@ application.
 - [x] Commands, scripts and compact reading of a project
 - [x] Hosting built-in devices, with slides and per-note pan and fine pitch
 - [x] Sampler, slicer and 808
-- [ ] Wavetable synth
+- [x] Wavetable synth
 - [x] EQ, filter, compressor, limiter and saturator
-- [ ] Delay, reverb and time gate
-- [ ] Main window, arrangement, step sequencer, piano roll, mixer, device views
+- [x] Delay, reverb and time gate
+- [x] Main window, arrangement, step sequencer and piano roll
+- [ ] Mixer and device views
 - [x] MCP server and proposals ([agents.md](agents.md)), without an interface to review them yet
 - [ ] Sample browser and audio clips
 - [x] Saving, and export to WAV, AIFF and FLAC
@@ -25,8 +26,9 @@ application.
       available to commands
 - [ ] Plugin windows, presets and snapshots
 - [ ] Recording audio and MIDI, with takes
-- [ ] Automation and modulation
-- [ ] Sends, buses and flexible routing
+- [x] Automation as commands
+- [ ] Automation lanes, and modulation
+- [x] Sends and buses
 - [ ] Sections and markers
 - [ ] Audio analysis for agents: level, spectrum, key, tempo, timing
 - [ ] Stem export and MP3
