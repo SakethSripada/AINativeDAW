@@ -2,6 +2,7 @@
 #include "library/Presets.h"
 #include "mcp/AgentAccess.h"
 #include "mcp/protocol/Address.h"
+#include "platform/MessageThread.h"
 #include <csignal>
 #include <iostream>
 
@@ -79,7 +80,7 @@ int main (int argc, char** argv)
         }
     }
 
-    juce::ScopedJuceInitialiser_GUI juce;
+    daw::MessageThread messageThread;
     if (presetFolder != juce::File()) daw::presets::setUserFolder (presetFolder);
     const auto engine = daw::createEngine ("AINativeDAW-headless");
     daw::commands::Session session (daw::createProject (*engine));
@@ -98,6 +99,6 @@ int main (int argc, char** argv)
 
     std::cout << "listening at " << address << std::endl;
     const QuitOnSignal quit;
-    juce::MessageManager::getInstance()->runDispatchLoop();
+    messageThread.run();
     return 0;
 }
