@@ -128,6 +128,22 @@ def test_starting_in_any_order(address):
     host.stop()
 
 
+def test_export(address):
+    with tempfile.TemporaryDirectory() as folder:
+        host = Host(address, "--exports", folder)
+        client = Client(address)
+        client.call("edit", label="Bass", script="b = track.add('Bass'); device.add(b, 'bass808'); clip.add(b, at=1, len=2bar, notes='C2@1 | C2@1')")
+        expect("exporting " + folder, client.call("act", script="export('Beat.wav', range=1..2, files='both', ending='cut', rate=44100)"))
+        deadline = time.time() + 30
+        while "% done" in (status := client.call("act", script="exporting()")) and time.time() < deadline:
+            time.sleep(0.1)
+        assert status.split("\n") == ["finished", folder + "/Beat.wav", folder + "/Beat tracks/01 Bass.wav"], status
+        assert os.path.getsize(folder + "/Beat.wav") > 44100 * 6 * 60 / 140 * 4 - 10
+        expect("can't replace files", client.call("act", fails=True, script="export('Beat.wav')"))
+        client.close()
+        host.stop()
+
+
 def test_piped_input(address):
     """All input at once and then its end: everything is still answered."""
     host = Host(address)
@@ -182,7 +198,7 @@ def new_address(folder, number):
     return os.path.join(folder, str(number), "mcp.sock")
 
 
-tests = [test_session, test_starting_in_any_order, test_piped_input] + ([measure] if MEASURE else [])
+tests = [test_session, test_starting_in_any_order, test_export, test_piped_input] + ([measure] if MEASURE else [])
 
 with tempfile.TemporaryDirectory() as folder:
     for number, test in enumerate(tests):

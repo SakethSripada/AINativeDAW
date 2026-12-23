@@ -3,6 +3,7 @@
 #include "commands/Session.h"
 #include "engine/Transport.h"
 #include "ui/support/Levels.h"
+#include "ui/support/Marks.h"
 #include "ui/support/PluginScan.h"
 #include "ui/support/Scene.h"
 #include "ui/support/Selection.h"
@@ -33,6 +34,7 @@ public:
         virtual ~Listener() = default;
         virtual void sceneChanged (int /*parts*/) {}        // a set of Scene::Part
         virtual void toolChanged() {}
+        virtual void marksChanged() {}
     };
 
     void addListener (Listener* l)          { listeners.add (l); }
@@ -41,7 +43,12 @@ public:
     Tool tool() const                       { return currentTool; }
     void setTool (Tool);
 
+    /** What the proposal under review would change. */
+    const Marks& marks() const              { return currentMarks; }
+    void setMarks (Marks);
+
     std::function<void (Editor)> onOpenEditor;
+    std::function<void (TimeRange)> onReveal;               // brings a part of the song into view
     std::function<void (juce::String)> onProblem;           // a sentence for the hint bar
 
     //==============================================================================
@@ -85,6 +92,7 @@ public:
 private:
     juce::ListenerList<Listener> listeners;
     Tool currentTool = Tool::pointer;
+    Marks currentMarks;
     bool patternMode = false;
     int loopedPattern = 0;
     Transport::Range songLoop;

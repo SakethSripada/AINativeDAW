@@ -1,4 +1,5 @@
 #include "ProjectFile.h"
+#include "engine/Backups.h"
 #include "engine/EngineHost.h"
 
 namespace daw::projectfile
@@ -20,20 +21,26 @@ void forEachPath (juce::ValueTree tree, Visit&& visit)
 juce::String quoted (const juce::File& file)        { return "'" + file.getFileName() + "'"; }
 }
 
-Status save (const Project& project, const juce::File& file)
+Snapshot capture (const Project& project)
 {
     // Plugins write their settings into the state only when asked to.
     project.edit().flushState();
-    auto state = project.edit().state.createCopy();
+    return { project.edit().state.createCopy() };
+}
+
+Status write (const Snapshot& snapshot, const juce::File& file, Paths paths)
+{
+    auto state = snapshot.state.createCopy();     // paths differ from file to file
     state.getChildWithName (ids::project).setProperty (version, formatVersion, nullptr);
     state.removeChild (state.getChildWithName (te::IDs::INPUTDEVICES), nullptr);        // which tracks are ready to record isn't part of the song
     const auto folder = file.getParentDirectory();
 
-    forEachPath (state, [&] (juce::ValueTree tree, const juce::Identifier& path)
-    {
-        const juce::File sample (tree[path].toString());
-        if (sample.isAChildOf (folder)) tree.setProperty (path, sample.getRelativePathFrom (folder).replaceCharacter ('\\', '/'), nullptr);
-    });
+    if (paths == Paths::relative)
+        forEachPath (state, [&] (juce::ValueTree tree, const juce::Identifier& path)
+        {
+            const juce::File sample (tree[path].toString());
+            if (sample.isAChildOf (folder)) tree.setProperty (path, sample.getRelativePathFrom (folder).replaceCharacter ('\\', '/'), nullptr);
+        });
 
     if (const auto created = folder.createDirectory(); created.failed())
         return Error { "the folder could not be created: " + created.getErrorMessage().toStdString() };
@@ -47,6 +54,8 @@ Status save (const Project& project, const juce::File& file)
     return Ok {};
 }
 
+Status save (const Project& project, const juce::File& file)        { return write (capture (project), file); }
+
 Result<std::unique_ptr<Project>> open (te::Engine& engine, const juce::File& file)
 {
     const auto name = quoted (file).toStdString();
@@ -59,10 +68,12 @@ Result<std::unique_ptr<Project>> open (te::Engine& engine, const juce::File& fil
     if (! state.hasType (te::IDs::EDIT) || ! header.isValid())  return Error { name + " is not a project, or is damaged" };
     if ((int) header[version] > formatVersion)                  return Error { name + " was made by a newer version of this application" };
 
+    const auto folder = backups::isBackup (file) ? file.getParentDirectory().getParentDirectory() : file.getParentDirectory();
+
     forEachPath (state, [&] (juce::ValueTree tree, const juce::Identifier& path)
     {
         if (const auto text = tree[path].toString(); text.isNotEmpty() && ! juce::File::isAbsolutePath (text))
-            tree.setProperty (path, file.getSiblingFile (text).getFullPathName(), nullptr);
+            tree.setProperty (path, folder.getChildFile (text).getFullPathName(), nullptr);
     });
 
     auto project = openProject (engine, state);

@@ -1,14 +1,26 @@
 add_library(daw_engine STATIC
     AudioDevice.cpp
     AudioDevice.h
+    Backups.cpp
+    Backups.h
+    Comparison.cpp
+    Comparison.h
     EngineHost.cpp
     EngineHost.h
     Export.cpp
     Export.h
+    Exporter.h
+    FileWorker.h
     OutputLoudness.cpp
     OutputLoudness.h
+    OutputStage.cpp
+    OutputStage.h
     ProjectFile.cpp
     ProjectFile.h
+    Recovery.cpp
+    Recovery.h
+    StemTracks.cpp
+    StemTracks.h
     Transport.cpp
     Transport.h)
 

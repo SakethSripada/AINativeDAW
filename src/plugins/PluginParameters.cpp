@@ -35,7 +35,8 @@ juce::String shortened (const juce::String& text)
     const auto number = text.initialSectionContainingOnly ("+-.0123456789");
     if (number.fromFirstOccurrenceOf (".", false, false).length() <= 3) return text;
 
-    const double value = number.getDoubleValue();
+    // A default of 0 dB often comes back as "-0.000001 dB".
+    const double exact = number.getDoubleValue(), value = std::abs (exact) < 5.0e-5 ? 0.0 : exact;
     const int digitsBefore = std::abs (value) < 1.0e-9 ? 1 : (int) std::floor (std::log10 (std::abs (value))) + 1;
     const int decimals = juce::jlimit (0, 6, 4 - digitsBefore);
     auto shorter = juce::String (value, decimals);

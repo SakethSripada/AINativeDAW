@@ -30,6 +30,8 @@ inline const juce::Colour ink           { 0xff141516 };     // text on any colou
 
 inline const juce::Colour on            { 0xffece7db };     // anything active
 inline const juce::Colour select        { 0xfffffaf0 };     // selection outline and playhead
+inline const juce::Colour proposal      { 0xff58d0ae };     // what an agent proposes, and nothing else
+inline const juce::Colour proposalDim   { 0xff17362f };
 inline const juce::Colour record        { 0xffe5484d };
 inline const juce::Colour mute          { 0xffe0a13c };
 inline const juce::Colour solo          { 0xff6fb1e0 };
@@ -47,7 +49,7 @@ inline const juce::Colour thumb         { 0xff4a4e53 };
 
 namespace size
 {
-inline constexpr int transport = 46, hintBar = 24, menuBar = 26, header = 30, toolbar = 32, deviceBar = 28;
+inline constexpr int transport = 46, hintBar = 24, menuBar = 26, header = 30, toolbar = 32, noticeBar = 28;
 inline constexpr int controlHeight = 22, fieldHeight = 20, primaryHeight = 26;
 inline constexpr int trackHeader = 212, inset = 10, gap = 4, groupGap = 12;
 inline constexpr float radiusItem = 2.0f, radiusControl = 3.0f, radiusMenu = 4.0f;

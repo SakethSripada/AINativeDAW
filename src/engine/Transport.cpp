@@ -28,7 +28,10 @@ struct Transport::Meter
 };
 
 Transport::Transport (const Project& project)
-    : edit (project.edit()), control (edit.getTransport()), outputLoudness (OutputLoudness::of (edit.engine)) {}
+    : edit (project.edit()), control (edit.getTransport()), shared (std::make_shared<SharedPlayback>()), stage (edit, OutputStage::Role::original, shared), outputLoudness (OutputLoudness::of (edit.engine)) {}
+
+Transport::Transport (const Project& project, std::shared_ptr<SharedPlayback> ofOriginal)
+    : edit (project.edit()), control (edit.getTransport()), shared (std::move (ofOriginal)), stage (edit, OutputStage::Role::alternative, shared), outputLoudness (OutputLoudness::of (edit.engine)) {}
 
 Transport::~Transport()     { control.stop (false, true); }
 
@@ -47,6 +50,7 @@ void Transport::play()
 {
     if (isPlaying()) return;
     playedFrom = position();
+    if (onAboutToPlay) onAboutToPlay();
     restartLoudness();
     control.play (false);
 }

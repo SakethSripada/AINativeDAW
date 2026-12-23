@@ -1,5 +1,6 @@
 #include "NotesCanvas.h"
 #include "ui/notes/NoteDrags.h"
+#include "ui/review/MarkPainter.h"
 #include "ui/support/Snap.h"
 #include "ui/support/TimeText.h"
 #include "ui/theme/Text.h"
@@ -127,6 +128,49 @@ void NotesCanvas::paintNotes (juce::Graphics& g, juce::Rectangle<int> visible) c
     }
 }
 
+/** What a proposal would do to the notes of the lane. */
+void NotesCanvas::paintMarks (juce::Graphics& g, juce::Rectangle<int> visible) const
+{
+    using Type = Marks::Type;
+    const auto* marks = workspace.marks().notesIn (workspace.selection.pattern(), workspace.selection);
+    if (marks == nullptr) return;
+    const auto lane = marks->find (state.channel);
+    if (lane == marks->end()) return;
+
+    for (auto& m : lane->second)
+    {
+        const auto& n = m.shown();
+        if (! state.rows.isShown (n.pitch)) continue;
+        const auto area = areaOf (n);
+        if (! area.getUnion (areaOf (m.type == Type::changed ? m.before : n)).intersects (visible.toFloat())) continue;
+
+        if (m.type == Type::added)
+        {
+            g.setColour (colour::proposalDim);
+            g.fillRoundedRectangle (area, 1.5f);
+            drawHatching (g, area, colour::proposal.withAlpha (0.35f));
+        }
+
+        if (m.type == Type::removed)
+        {
+            g.setColour (colour::canvas.withAlpha (0.6f));
+            g.fillRoundedRectangle (area, 1.5f);
+            drawHatching (g, area, colour::text2.withAlpha (0.35f));
+        }
+
+        drawMarkOutline (g, area, m.type, m.isChosen, 1.5f);
+        // At the end, as the name of the pitch is at the start.
+        if (area.getWidth() >= 2.5f * markTabSize) drawMarkTab (g, area.withLeft (area.getRight() - markTabSize), m.type);
+
+        // Loudness is only a shade of the fill, too little to compare by eye.
+        if (m.type == Type::changed && m.before.velocity != n.velocity && area.getWidth() >= 80.0f)
+        {
+            g.setColour (colour::ink);
+            drawText (g, juce::String (m.before.velocity) + " to " + juce::String (n.velocity), TextStyle::small, area.toNearestInt().withTrimmedLeft (18).withTrimmedRight (14), juce::Justification::centredRight);
+        }
+    }
+}
+
 void NotesCanvas::paint (juce::Graphics& g)
 {
     const auto visible = g.getClipBounds();
@@ -134,6 +178,7 @@ void NotesCanvas::paint (juce::Graphics& g)
     paintGrid (g, visible);
     paintGhosts (g, visible);
     paintNotes (g, visible);
+    paintMarks (g, visible);
 
     if (notes().empty() && pattern() != nullptr)
     {

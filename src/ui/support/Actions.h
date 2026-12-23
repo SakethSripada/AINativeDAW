@@ -10,16 +10,17 @@ enum class Action : int
 {
     none = 0,
 
-    newProject = 0x1001, openProject, save, saveAs, audioSettings, quit,
+    newProject = 0x1001, openProject, save, saveAs, audioSettings, quit, exportAudio,
     undo = 0x1101, redo, cut, copy, paste, duplicate, remove, selectAll, selectNone,
     play = 0x1201, playFromSelection, returnToStart, loop, patternMode, metronome,
     showArrangement = 0x1301, showSteps, showNotes, showMixer, showDevices, maximiseSteps, maximiseNotes, maximiseMixer, maximiseDevices, toggleDock,
-    zoomIn, zoomOut, zoomToSelection, zoomToFit,
+    zoomIn, zoomOut, zoomToSelection, zoomToFit, showReview,
     pointerTool = 0x1401, drawTool, sliceTool, muteTool,
     addTrack = 0x1501, addGroup, groupTracks, duplicateTrack, deleteTrack, renameTrack, muteTrack, soloTrack, previousTrack, nextTrack, addDevice,
     newPattern = 0x1601, duplicatePattern, renamePattern, deletePattern, makeUnique, split, muteSelection,
     nudgeLeft = 0x1701, nudgeRight, nudgeUp, nudgeDown, octaveUp, octaveDown, shorter, longer,
-    quantise, foldToScale, finerGrid, coarserGrid
+    quantise, foldToScale, finerGrid, coarserGrid,
+    acceptProposal = 0x1801, rejectProposal, hearProposal, nextChange, previousChange
 };
 
 struct ActionInfo

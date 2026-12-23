@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ai/Proposals.h"
+#include "mcp/AgentExports.h"
 #include "mcp/Playback.h"
 #include "mcp/protocol/Protocol.h"
 
@@ -16,7 +17,7 @@ class Tools final : public ToolHandler,
                     private juce::Timer
 {
 public:
-    Tools (commands::Session&, ai::Proposals&, Playback&);
+    Tools (commands::Session&, ai::Proposals&, Playback&, AgentExports&);
     ~Tools() override;
 
     /** Replies before returning, except to a read that waits for a change. */
@@ -35,6 +36,7 @@ private:
     commands::Session& session;
     ai::Proposals& proposals;
     Playback& playback;
+    AgentExports& exports;
     std::vector<Waiting> waiting;
 
     ToolResult read (const ToolCall&);

@@ -2,6 +2,11 @@
 
 namespace daw::ui
 {
+namespace
+{
+constexpr int exportWidth = 84;      // room for "Export 100%"
+}
+
 TransportBar::MasterMeter::MasterMeter (Workspace& w) : workspace (w)
 {
     setTitle ("Output level");
@@ -50,7 +55,7 @@ TransportBar::TransportBar (Workspace& w, std::function<void (Action)> p)
 {
     setOpaque (true);
     setTitle ("Transport");
-    for (auto* c : std::initializer_list<juce::Component*> { &toStart, &play, &stop, &record, &loop, &readout, &mode, &metronome, &undo, &redo, &meter, &master }) addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<juce::Component*> { &toStart, &play, &stop, &record, &loop, &readout, &mode, &metronome, &undo, &redo, &exportButton, &review, &meter, &master }) addAndMakeVisible (c);
 
     const auto connect = [this] (Button& b, Action a)
     {
@@ -64,6 +69,8 @@ TransportBar::TransportBar (Workspace& w, std::function<void (Action)> p)
     connect (metronome, Action::metronome);
     connect (undo, Action::undo);
     connect (redo, Action::redo);
+    connect (exportButton, Action::exportAudio);
+    connect (review, Action::showReview);
     stop.setTooltip ("Stop\t\nStays where it is; press again to return to the start");
     stop.onClick = [this] { if (workspace.transport.isPlaying()) workspace.transport.stop(); else perform (Action::returnToStart); };
     record.setEnabled (false);
@@ -104,6 +111,20 @@ void TransportBar::update()
     mode.setSelected (workspace.isPatternMode() ? 0 : 1);
     undo.setEnabled (workspace.session.canUndo());
     redo.setEnabled (workspace.session.canRedo());
+}
+
+void TransportBar::setReviewState (bool isOpen, int numWaiting)
+{
+    review.setToggleState (isOpen, juce::dontSendNotification);
+    review.setIconColour (numWaiting > 0 ? colour::proposal : juce::Colour());
+    review.setOnColour (numWaiting > 0 ? colour::proposal : colour::on);
+    review.setTooltip (tooltipFor (Action::showReview) + "\n" + (numWaiting == 0 ? juce::String ("What agents propose and what they did") : juce::String (numWaiting) + (numWaiting == 1 ? " proposal waits" : " proposals wait")));
+}
+
+void TransportBar::setExportProgress (std::optional<float> progress)
+{
+    const auto text = progress ? "Export " + juce::String (juce::roundToInt (*progress * 100)) + "%" : juce::String ("Export");
+    if (exportButton.getTitle() != text) exportButton.setLabel (text);
 }
 
 void TransportBar::frame (double)
@@ -148,8 +169,10 @@ void TransportBar::resized()
         area.removeFromRight (gapBefore);
     };
 
+    placeRight (review, 30, 28, 8);
     placeRight (master, 32, 32, 8);
-    placeRight (meter, juce::jlimit (90, 190, area.getWidth() - 90), 30, 12);
+    placeRight (meter, juce::jlimit (70, 190, area.getWidth() - 90 - exportWidth - 12), 30, 12);
+    placeRight (exportButton, exportWidth, size::controlHeight, 12);
     dividers[1] = area.getRight();
     area.removeFromRight (10);
     placeRight (redo, 28, 28);

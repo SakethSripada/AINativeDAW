@@ -43,6 +43,12 @@ void Workspace::setTool (Tool t)
     if (std::exchange (currentTool, t) != t) listeners.call ([] (Listener& l) { l.toolChanged(); });
 }
 
+void Workspace::setMarks (Marks m)
+{
+    currentMarks = std::move (m);
+    listeners.call ([] (Listener& l) { l.marksChanged(); });
+}
+
 //==============================================================================
 void Workspace::report (const Error& e)
 {

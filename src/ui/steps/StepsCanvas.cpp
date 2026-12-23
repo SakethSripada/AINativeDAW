@@ -1,5 +1,6 @@
 #include "StepsCanvas.h"
 #include "ui/controls/Knob.h"
+#include "ui/review/MarkPainter.h"
 #include "ui/theme/TrackColours.h"
 
 namespace daw::ui
@@ -102,6 +103,7 @@ void StepsCanvas::paint (juce::Graphics& g)
             juce::Graphics::ScopedSaveState state (g);
             g.reduceClipRegion (headerWidth, 0, getWidth() - headerWidth, getHeight());
             if (rows[(std::size_t) row].isMelodic) paintMelody (g, row); else paintCells (g, row, visible);
+            paintMarks (g, row);
         }
 
         if (visible.getX() < headerWidth) paintHeader (g, row);
@@ -194,6 +196,68 @@ void StepsCanvas::paintCells (juce::Graphics& g, int index, juce::Rectangle<int>
         g.setColour (colour::ink);
         for (int part = 1; part < content.count; ++part)
             g.fillRect (cell.getX() + cell.getWidth() * (float) part / (float) content.count - 0.75f, cell.getY(), 1.5f, cell.getHeight());
+    }
+}
+
+/** What a proposal would do to the steps of a row. */
+void StepsCanvas::paintMarks (juce::Graphics& g, int index)
+{
+    using Type = Marks::Type;
+    const auto& row = rows[(std::size_t) index];
+    const auto* marks = workspace.marks().notesIn (workspace.selection.pattern(), workspace.selection);
+    if (marks == nullptr) return;
+    const auto lane = marks->find (row.track);
+    if (lane == marks->end()) return;
+
+    if (row.isMelodic)
+    {
+        // A melody is drawn too small here to mark each note.
+        for (auto& m : lane->second)
+        {
+            const auto left = layout.xOfTime (m.shown().start), right = layout.xOfTime (m.shown().start + m.shown().length - 1);
+            g.setColour (m.type == Type::removed ? colour::text2 : colour::proposal);
+            g.fillRect ((float) (headerWidth - scrollX + left), (float) boundsOf (index).getBottom() - 7.0f, juce::jmax (2.0f, (float) (right - left)), 2.0f);
+        }
+        return;
+    }
+
+    // Several notes in one step are a roll, which is one thing to look at.
+    struct Cell { bool isAdded = false, isRemoved = false, isChosen = true; int velocity = 0; };
+    std::map<int, Cell> cells;
+
+    for (auto& m : lane->second)
+    {
+        auto& cell = cells[steps::indexOf (m.shown().start, layout.step)];
+        (m.type == Type::removed ? cell.isRemoved : cell.isAdded) = true;
+        cell.isChosen = cell.isChosen && m.isChosen;
+        cell.velocity = juce::jmax (cell.velocity, m.shown().velocity);
+    }
+
+    for (auto& [step, cell] : cells)
+    {
+        if (step < 0 || step >= (int) row.cells.size()) continue;
+        const auto area = cellAt (index, step).toFloat();
+        const bool isNew = row.cells[(std::size_t) step].count == 0;
+
+        // Added means that the step was empty; anything else done to a full step changes it.
+        const auto type = isNew ? Type::added : cell.isRemoved && ! cell.isAdded ? Type::removed : Type::changed;
+
+        if (type == Type::added)
+        {
+            g.setColour (colour::proposalDim);
+            g.fillRoundedRectangle (area, size::radiusItem);
+            g.setColour (colour::proposal.withAlpha (0.55f));
+            g.fillRect (area.withTop (area.getBottom() - area.getHeight() * (0.25f + 0.75f * (float) cell.velocity / 127.0f)).reduced (3.0f, 0.0f).withTrimmedBottom (3.0f));
+        }
+        if (type == Type::removed)
+        {
+            g.setColour (colour::raised.withAlpha (0.6f));
+            g.fillRoundedRectangle (area, size::radiusItem);
+            drawHatching (g, area, colour::text2.withAlpha (0.4f));
+        }
+
+        drawMarkOutline (g, area, type, cell.isChosen, size::radiusItem);
+        if (area.getWidth() > markTabSize + 3.0f) drawMarkTab (g, area, type);
     }
 }
 

@@ -3,13 +3,17 @@ add_executable(daw_ui_tests
     UiFixture.h
     arrangement_test.cpp
     devices_test.cpp
+    document_test.cpp
     editors_test.cpp
+    export_panel_test.cpp
     mixer_test.cpp
     notes_test.cpp
     plugin_window_test.cpp
+    review_test.cpp
     support_test.cpp
     starter_test.cpp
     transport_test.cpp
+    ../../src/app/Document.cpp
     ../../src/app/Starter.cpp
     ../main.cpp)
 

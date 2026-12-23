@@ -154,3 +154,21 @@ TEST_CASE ("the mixer copes with no tracks and with very little room", "[ui][mix
             if (height >= 200) CHECK (layout.output.getBottom() <= height);
         }
 }
+
+TEST_CASE ("the master's loudness and true peak are those of the output", "[ui][mixer]")
+{
+    OutputLoudness meter;
+    meter.prepare (48000.0);
+    std::vector<float> tone (48000 * 4);
+    for (std::size_t i = 0; i < tone.size(); ++i) tone[i] = 0.5f * std::sin ((float) juce::MathConstants<double>::twoPi * (float) (i % 48) / 48.0f);
+
+    for (std::size_t start = 0; start + 480 <= tone.size(); start += 480) meter.process (tone.data() + start, tone.data() + start, 480);
+    CHECK (std::abs (meter.shortTerm() + 6.0f) < 0.3f);         // 1 kHz in both sides measures as its peak
+    CHECK (std::abs (meter.integrated() + 6.0f) < 0.3f);
+    CHECK (std::abs (meter.truePeak() + 6.0f) < 0.2f);
+
+    const std::vector<float> silence (480);
+    meter.restart();
+    meter.process (silence.data(), silence.data(), 480);
+    CHECK (meter.truePeak() < -60.0f);
+}

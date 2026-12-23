@@ -15,11 +15,11 @@ application.
 - [x] Delay, reverb and time gate
 - [x] Main window, arrangement, step sequencer and piano roll
 - [x] Mixer and device views
-- [x] MCP server and proposals ([agents.md](agents.md)), without an interface to review them yet
+- [x] MCP server and proposals ([agents.md](agents.md)), and a panel to review them
 - [x] Audio clips as commands
 - [ ] Sample browser, and audio clips in the arrangement
 - [x] Saving, and export to WAV, AIFF and FLAC
-- [ ] Autosave and recovery
+- [x] Autosave and recovery
 
 ## 2. Finish a song
 
@@ -34,7 +34,8 @@ application.
 - [x] Sends and buses
 - [x] Sections
 - [ ] Audio analysis for agents: level, spectrum, key, tempo, timing
-- [ ] Stem export and MP3
+- [x] A file for each track when exporting
+- [ ] Export to MP3
 
 ## 3. Work faster
 

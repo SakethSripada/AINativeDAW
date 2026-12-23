@@ -22,6 +22,7 @@ Source sourceOf (Icon icon)
         case Icon::search:          return { lucide::search, 24 };
         case Icon::chevronDown:     return { lucide::chevronDown, 24 };
         case Icon::chevronRight:    return { lucide::chevronRight, 24 };
+        case Icon::chevronLeft:     return { lucide::chevronLeft, 24 };
         case Icon::folder:          return { lucide::folder, 24 };
         case Icon::waveform:        return { lucide::audioWaveform, 24 };
         case Icon::piano:           return { lucide::piano, 24 };
@@ -37,6 +38,7 @@ Source sourceOf (Icon icon)
         case Icon::maximize:        return { lucide::maximize, 24 };
         case Icon::minimize:        return { lucide::minimize, 24 };
         case Icon::panelBottom:     return { lucide::panelBottom, 24 };
+        case Icon::panelRight:      return { lucide::panelRight, 24 };
         case Icon::magnet:          return { lucide::magnet, 24 };
         case Icon::music:           return { lucide::music, 24 };
         case Icon::bin:             return { lucide::bin, 24 };

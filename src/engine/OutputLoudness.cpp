@@ -63,6 +63,7 @@ void OutputLoudness::process (const float* left, const float* right, int numSamp
     if (shouldRestart.exchange (false))
     {
         loudness.restartIntegration();
+        for (auto& d : detectors) d.reset();                // or the end of what came before counts again
         highestGain = 0.0f;
         highest = -100.0f;
     }

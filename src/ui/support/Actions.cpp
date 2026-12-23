@@ -14,6 +14,7 @@ const std::vector<ActionInfo>& allActions()
         { Action::openProject,       "Open...",              "File",    { key ('o', ctrl) } },
         { Action::save,              "Save",                 "File",    { key ('s', ctrl) }, true },
         { Action::saveAs,            "Save as...",           "File",    { key ('s', ctrl | shift) } },
+        { Action::exportAudio,       "Export...",            "File",    { key ('e', ctrl | shift) }, true },
         { Action::audioSettings,     "Audio settings...",    "File",    {}, true },
         { Action::quit,              "Quit",                 "File",    { key ('q', ctrl) }, true },
 
@@ -61,6 +62,7 @@ const std::vector<ActionInfo>& allActions()
         { Action::showMixer,         "Mixer",                "View",    { key (K::F9Key), key ('4', ctrl) } },
         { Action::showDevices,       "Devices",              "View",    { key (K::F10Key), key ('5', ctrl) } },
         { Action::toggleDock,        "Editor dock",          "View",    {}, true },
+        { Action::showReview,        "Review",               "View",    { key ('r', ctrl) } },
         { Action::zoomIn,            "Zoom in",              "View",    { key ('=', ctrl), key ('+', ctrl) }, true },
         { Action::zoomOut,           "Zoom out",             "View",    { key ('-', ctrl) } },
         { Action::zoomToSelection,   "Zoom to selection",    "View",    { key ('z') } },
@@ -84,7 +86,12 @@ const std::vector<ActionInfo>& allActions()
         { Action::longer,            "Longer",               "",        { key (K::rightKey, shift) } },
         { Action::foldToScale,       "Fold to scale",        "",        { key ('f') } },
         { Action::coarserGrid,       "Double grid",          "",        { key (']') } },
-        { Action::finerGrid,         "Halve grid",           "",        { key ('[') } }
+        { Action::finerGrid,         "Halve grid",           "",        { key ('[') } },
+        { Action::acceptProposal,    "Accept proposal",      "",        { key (K::returnKey, ctrl) } },
+        { Action::rejectProposal,    "Reject proposal",      "",        { key (K::backspaceKey, ctrl) } },
+        { Action::hearProposal,      "Original or proposed", "",        { key ('b') } },
+        { Action::nextChange,        "Next change",          "",        { key ('n') } },
+        { Action::previousChange,    "Previous change",      "",        { key ('n', shift) } }
     };
 
     return actions;
