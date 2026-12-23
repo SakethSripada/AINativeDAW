@@ -1,6 +1,6 @@
 #include "MusicalKey.h"
 
-namespace daw::ui
+namespace daw
 {
 namespace
 {

@@ -29,6 +29,9 @@ public:
     void setPermission (ai::Permission);
     void setSampleFolders (std::vector<juce::File>);
 
+    /** What agents can search, as far as it is in those folders. Must outlive this. */
+    void setSounds (const library::SoundLibrary*);
+
 private:
     struct OpenProject
     {
@@ -41,6 +44,7 @@ private:
 
     ai::Permission permission = ai::Permission::applyDirectly;
     std::vector<juce::File> sampleFolders;
+    const library::SoundLibrary* sounds = nullptr;
     std::unique_ptr<OpenProject> project;
     std::unique_ptr<Server> server;         // after the project, so that clients go first
 

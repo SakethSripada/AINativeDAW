@@ -1,4 +1,5 @@
 #include "EngineFixture.h"
+#include "library/SoundLibrary.h"
 #include "mcp/AgentAccess.h"
 #include "mcp/Tools.h"
 #include "mcp/protocol/ToolDefinitions.h"
@@ -234,4 +235,29 @@ TEST_CASE_METHOD (Fixture, "revisions of a closed project mean nothing in the ne
     CHECK (contains (stale.text, "read the project again"));
     CHECK (answerTo ("read", { { "since", last } }).isError);
     CHECK (! answerTo ("read", { { "since", last + 1 } }).isError);
+}
+
+TEST_CASE_METHOD (Fixture, "agents search only the folders of sounds they were given", "[mcp]")
+{
+    const auto root = juce::File::createTempFile ("library"), open = root.getChildFile ("open"), closed = root.getChildFile ("closed");
+    for (auto& folder : { open, closed }) REQUIRE (folder.createDirectory());
+    test::writeConstant (open.getChildFile ("kick shared.wav"), 0.5f, 100);
+    test::writeConstant (closed.getChildFile ("kick private.wav"), 0.5f, 100);
+
+    {
+        library::SoundLibrary sounds (root.getChildFile ("cache"));
+        CHECK (contains (error ("read", { { "q", "library('kick')" } }), "no library"));
+        sounds.setFolders ({ { open, true }, { closed, false } });
+        sounds.waitUntilRead();
+        tools.setSounds (&sounds);
+        CHECK (contains (error ("read", { { "q", "library('kick')" } }), "hasn't let agents"));
+
+        proposals.setSampleFolders ({ open });
+        const auto found = ok ("read", { { "q", "library('kick'); song" } });
+        CHECK (contains (found, "kick shared.wav"));
+        CHECK_FALSE (contains (found, "private"));
+        tools.setSounds (nullptr);
+    }
+
+    root.deleteRecursively();
 }

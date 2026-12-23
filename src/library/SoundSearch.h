@@ -1,0 +1,63 @@
+#pragma once
+
+#include "library/SoundName.h"
+#include <memory>
+
+/** Finding sounds among all that were indexed. */
+namespace daw::library
+{
+/** One audio file in a folder that the user added. */
+struct Sound
+{
+    juce::String path;                      // whole
+    juce::String name;                      // without its extension
+    std::string text;                       // what is searched, in lower case: the name, then its folders and type
+    SoundFacts facts;
+    double seconds = 0;                     // 0 until the file has been looked at, or if it can't be read
+    int folder = 0;                         // which of the index's folders it is in
+    juce::int64 size = 0, modified = 0;
+
+    juce::File file() const                 { return juce::File (path); }
+};
+
+/** Everything that is known at one moment. It never changes; a newer one replaces it. */
+struct SoundIndex
+{
+    std::vector<juce::File> folders;
+    std::vector<Sound> sounds;              // by folder and path, as people would sort them
+    bool isComplete = true;                 // false while folders are still being read
+};
+
+using SoundIndexPtr = std::shared_ptr<const SoundIndex>;
+
+struct SoundQuery
+{
+    juce::String words;                     // all of them must be somewhere in the name, folders or type
+    std::string type;                       // a type, "loop", or "one shot"
+    std::optional<juce::Range<double>> tempo;       // including its end
+    std::optional<MusicalKey> key;
+    std::vector<bool> folders;              // which of the index's folders count; empty for all of them
+
+    bool isEmpty() const                    { return words.trim().isEmpty() && type.empty() && ! tempo && ! key && folders.empty(); }
+};
+
+struct SoundsFound
+{
+    std::vector<const Sound*> sounds;       // best first; they live as long as the index
+    juce::String instead;                   // the words that were searched for, if those asked for found nothing
+};
+
+/** Takes a few milliseconds for tens of thousands of sounds. Words that nothing has are
+    replaced by the most similar ones that something has. */
+SoundsFound search (const SoundIndex&, const SoundQuery&);
+
+/** The types, tempos and keys that most of these sounds have, to narrow a search with. */
+struct CommonFacts
+{
+    std::vector<std::string> types;
+    std::vector<int> tempos;
+    std::vector<MusicalKey> keys;
+};
+
+CommonFacts commonFacts (const std::vector<const Sound*>&, std::size_t mostOfEach);
+}

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ai/Proposals.h"
+#include "commands/Query.h"
 #include "mcp/Playback.h"
 #include "mcp/protocol/Protocol.h"
 
@@ -19,6 +20,9 @@ public:
     Tools (commands::Session&, ai::Proposals&, Playback&);
     ~Tools() override;
 
+    /** The user's sounds, which must outlive this. Agents see those in the folders they may use. */
+    void setSounds (const library::SoundLibrary* s)         { sounds = s; }
+
     /** Replies before returning, except to a read that waits for a change. */
     void call (ToolCall, Reply) override;
 
@@ -35,6 +39,7 @@ private:
     commands::Session& session;
     ai::Proposals& proposals;
     Playback& playback;
+    const library::SoundLibrary* sounds = nullptr;
     std::vector<Waiting> waiting;
 
     ToolResult read (const ToolCall&);
