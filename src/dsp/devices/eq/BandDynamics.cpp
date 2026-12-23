@@ -35,9 +35,22 @@ double BandDynamics::PeakHold::next (double value)
     return entries[first].value;
 }
 
+double BandDynamics::Timing::at (double newMilliseconds, double ticksPerSecond)
+{
+    if (newMilliseconds != milliseconds)
+    {
+        milliseconds = newMilliseconds;
+        coefficient = onePoleCoefficient (milliseconds * 0.001, ticksPerSecond);
+    }
+
+    return coefficient;
+}
+
 void BandDynamics::prepare (double ticksPerSecond)
 {
     tickRate = ticksPerSecond;
+    averaging = onePoleCoefficient (averageSeconds, tickRate);
+    attack = release = {};
     hold.prepare ((int) std::ceil (holdSeconds * tickRate));
     reset();
 }
@@ -58,7 +71,7 @@ double BandDynamics::nextGainDb (double peak, const BandSettings& settings)
     {
         // A plain average until there is enough to forget the oldest part of.
         ticksHeard = std::min (ticksHeard + 1, 1 << 20);
-        averageDb += (level - averageDb) * std::max (1.0 / ticksHeard, onePoleCoefficient (averageSeconds, tickRate));
+        averageDb += (level - averageDb) * std::max (1.0 / ticksHeard, averaging);
     }
 
     const double threshold = settings.autoThreshold ? averageDb : settings.thresholdDb;
@@ -74,10 +87,8 @@ double BandDynamics::nextGainDb (double peak, const BandSettings& settings)
     wanted = std::min (wanted, range);
 
     // Release first, then attack, so the attack never shortens the release.
-    const double release = onePoleCoefficient (settings.releaseMs * 0.001, tickRate);
-    const double attack = onePoleCoefficient (settings.attackMs * 0.001, tickRate);
-    releasing = std::max (wanted, releasing + (wanted - releasing) * release);
-    smoothed += (releasing - smoothed) * attack;
+    releasing = std::max (wanted, releasing + (wanted - releasing) * release.at (settings.releaseMs, tickRate));
+    smoothed += (releasing - smoothed) * attack.at (settings.attackMs, tickRate);
 
     return range > 0 ? settings.dynamicRangeDb * std::min (1.0, smoothed / range) : 0.0;
 }

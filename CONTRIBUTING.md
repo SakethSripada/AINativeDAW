@@ -4,7 +4,7 @@
 
 | Directory | Contents | May depend on |
 |---|---|---|
-| `src/dsp` | Instruments, effects and the DSP toolkit, in plain C++20 | nothing |
+| `src/dsp` | Instruments, effects and the DSP toolkit, in plain C++20 | pffft, behind `spectral/Fft.h` |
 | `src/platform` | JUCE and Tracktion Engine, compiled once | |
 | `src/model` | What this project adds to Tracktion's edit tree | platform |
 | `src/engine` | Engine setup and playback hooks | model, dsp |

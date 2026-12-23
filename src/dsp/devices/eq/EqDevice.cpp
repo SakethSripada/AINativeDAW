@@ -9,12 +9,6 @@ namespace
 {
 constexpr std::size_t tapFrames = 32768;
 
-/** Exact at both ends, so a full mix and a bypass are bit for bit what they should be. */
-Double2 blend (Double2 from, Double2 to, float amount)
-{
-    return amount <= 0.0f ? from : amount >= 1.0f ? to : from + (to - from) * (double) amount;
-}
-
 float usable (float x)              { return isUsable (x) ? x : 0.0f; }
 
 /** Two dozen +30 dB bands can go past what a float holds. */

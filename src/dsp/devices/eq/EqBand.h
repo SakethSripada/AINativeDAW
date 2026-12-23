@@ -39,7 +39,7 @@ private:
 
     SoftSmoother gain, dynamicRange, octave, logQ;       // frequency and Q move in log2
     LinearSmoother soloGain;
-    double scale = 1, designedGain = 0;
+    double scale = 1, designedGain = 0, smoothedHz = 1000, smoothedQ = 1;
     bool needsDesign = true, isIdle = true;
 
     BandDynamics dynamics;
@@ -56,6 +56,7 @@ private:
     void updateSolo();
     void updateTargets();
     void updateDynamics();
+    void updateRegions (bool soloIsSounding);
     void snapToSettings();
     void detect (const Double2* audio, const Double2* sidechain, int numSamples);
 };

@@ -37,8 +37,16 @@ private:
         int length = 1;
     };
 
+    /** A one-pole coefficient that is only worked out again when its time changes. */
+    struct Timing
+    {
+        double milliseconds = -1, coefficient = 1;
+        double at (double newMilliseconds, double ticksPerSecond);
+    };
+
     PeakHold hold;
-    double tickRate = 3000, averageDb = 0, releasing = 0, smoothed = 0;
+    Timing attack, release;
+    double tickRate = 3000, averageDb = 0, releasing = 0, smoothed = 0, averaging = 0;
     int ticksHeard = 0;
 };
 }

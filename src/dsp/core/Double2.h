@@ -69,4 +69,10 @@ inline Double2 rotateMidSide (Double2 x)
     const Double2 swapped = x.swapped();
     return (Double2 (x.first(), -x.second()) + swapped) * scale;
 }
+
+/** Exactly one or the other at the ends, so a full mix and a bypass are bit for bit right. */
+inline Double2 blend (Double2 from, Double2 to, float amount)
+{
+    return amount <= 0.0f ? from : amount >= 1.0f ? to : from + (to - from) * (double) amount;
+}
 }

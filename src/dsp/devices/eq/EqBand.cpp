@@ -138,30 +138,41 @@ void EqBand::beginTick (double gainScale, bool isLinearPhase)
     }
 
     updateTargets();
-    needsDesign |= gain.isMoving() || octave.isMoving() || logQ.isMoving();
+    const bool regionMoves = needsDesign || octave.isMoving() || logQ.isMoving();
+    needsDesign |= regionMoves || gain.isMoving();
     updateDynamics();
+
+    if (regionMoves)
+    {
+        smoothedHz = std::exp2 (octave.next());
+        smoothedQ = std::exp2 (logQ.next());
+        updateRegions (wasSoloAudible);
+    }
 
     auto smoothed = settings;
     smoothed.gainDb = gain.next() + dynamicGain;
-    smoothed.hz = std::exp2 (octave.next());
-    smoothed.q = std::exp2 (logQ.next());
+    smoothed.hz = smoothedHz;
+    smoothed.q = smoothedQ;
 
     if (! needsDesign && smoothed.gainDb == designedGain)
         return;
-
-    region = regionOf (settings.type, smoothed.hz, smoothed.q, sampleRate);
-    const auto soloRegion = regionOf (soloType, smoothed.hz, smoothed.q, sampleRate);
-
-    if (wasSoloAudible)
-        soloFilter.rampTo (soloRegion);
-    else
-        soloFilter.snap (soloRegion);
 
     for (auto& filter : filters)
         filter.design (smoothed, sampleRate);
 
     designedGain = smoothed.gainDb;
     needsDesign = false;
+}
+
+void EqBand::updateRegions (bool soloIsSounding)
+{
+    region = regionOf (settings.type, smoothedHz, smoothedQ, sampleRate);
+    const auto soloRegion = soloType == settings.type ? region : regionOf (soloType, smoothedHz, smoothedQ, sampleRate);
+
+    if (soloIsSounding)
+        soloFilter.rampTo (soloRegion);
+    else
+        soloFilter.snap (soloRegion);
 }
 
 void EqBand::updateDynamics()
