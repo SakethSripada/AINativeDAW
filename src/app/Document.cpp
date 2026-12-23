@@ -23,7 +23,7 @@ Document::~Document() = default;
 
 Status Document::save (const juce::File& f)
 {
-    if (auto status = saveProject (content->project(), f); ! status) return status;
+    if (auto status = projectfile::save (content->project(), f); ! status) return status;
     location = f;
     savedRevision = content->revision();
     return Ok {};

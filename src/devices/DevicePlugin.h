@@ -35,6 +35,9 @@ private:
     void parameterChanged (float, bool byAutomation) override;
 };
 
+/** Waits for every sample in the project. Call before rendering. */
+void waitForSamples (te::Edit&);
+
 /** Hosts any dsp::Processor in Tracktion. Which one is a property of its state, so there
     is one plugin type for all of them. A type this version doesn't know passes audio
     through and keeps its settings. */
@@ -50,6 +53,9 @@ public:
     const DeviceType* type() const                              { return deviceType; }
     const std::vector<DeviceParameter*>& parameters() const     { return parameterList; }
     const dsp::Processor* processor() const                     { return device.get(); }
+
+    /** Null for devices that don't play files. */
+    const SampleLoader* sampleLoader() const                    { return loader.get(); }
 
     juce::String getName() const override;
     juce::String getPluginType() override                       { return xmlTypeName; }
@@ -88,6 +94,11 @@ private:
     std::atomic<int> latencySamples { 0 };
     std::atomic<bool> resetRequested { false };
 
+    std::atomic<bool> isSidechainRouted { false };      // otherwise a device listens to its own input
+    std::unique_ptr<SampleLoader> loader;               // after the device, which it writes to
+
+    void loadSample();
+    void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier&) override;
     void prepareDevice();
     void fixedValueChanged();
     void applyParameters (bool includingFixed);

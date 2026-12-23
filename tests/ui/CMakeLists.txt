@@ -5,7 +5,9 @@ add_executable(daw_ui_tests
     editors_test.cpp
     notes_test.cpp
     support_test.cpp
+    starter_test.cpp
     transport_test.cpp
+    ../../src/app/Starter.cpp
     ../main.cpp)
 
 target_include_directories(daw_ui_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)

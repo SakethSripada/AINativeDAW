@@ -110,7 +110,7 @@ void Project::setRefCounters (const juce::NamedValueSet& values)
         content->state.getChildWithName (ids::project).setProperty (name, value, nullptr);
 }
 
-Result<Ref> Project::find (const std::string& text) const
+Result<Ref> Project::find (const std::string& text, std::initializer_list<Kind> kinds) const
 {
     if (const auto ref = Ref::parse (text))
     {
@@ -138,6 +138,13 @@ Result<Ref> Project::find (const std::string& text) const
     for (const auto& pattern : patterns::all (*this))
         if (pattern[ids::name].toString().equalsIgnoreCase (wanted))
             matches.push_back ({ Kind::pattern, numberOf (pattern) });
+
+    const auto isTrack = [] (Ref r) { return r.kind == Kind::track; };
+
+    if (kinds.size() > 0)
+        std::erase_if (matches, [&] (Ref r) { return std::find (kinds.begin(), kinds.end(), r.kind) == kinds.end(); });
+    else if (std::any_of (matches.begin(), matches.end(), isTrack))
+        std::erase_if (matches, [&] (Ref r) { return ! isTrack (r); });
 
     if (matches.size() == 1)
         return matches.front();

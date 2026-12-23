@@ -1,4 +1,12 @@
 #include "Catalog.h"
+#include "dsp/devices/bass808/Bass808.h"
+#include "dsp/devices/compressor/CompressorDevice.h"
+#include "dsp/devices/eq/EqDevice.h"
+#include "dsp/devices/filter/FilterDevice.h"
+#include "dsp/devices/limiter/LimiterDevice.h"
+#include "dsp/devices/sampler/Sampler.h"
+#include "dsp/devices/saturator/SaturatorDevice.h"
+#include "dsp/devices/slicer/Slicer.h"
 #include "dsp/devices/utility/UtilityDevice.h"
 
 namespace daw::devices
@@ -6,12 +14,37 @@ namespace daw::devices
 namespace
 {
 template <class Device>
-std::unique_ptr<dsp::Processor> make()      { return std::make_unique<Device>(); }
+std::unique_ptr<dsp::Processor> make()
+{
+    if constexpr (requires { Device::create(); }) return Device::create();
+    else                                          return std::make_unique<Device>();
+}
+
+SampleLoader::Install prepareForSampler (SamplePtr sample)
+{
+    auto map = sample != nullptr ? dsp::SampleMap::single (sample) : nullptr;
+    return [map] (dsp::Processor& device) { static_cast<dsp::SamplerDevice&> (device).setSamples (map); };
+}
+
+SampleLoader::Install prepareForSlicer (SamplePtr sample)
+{
+    std::shared_ptr<const dsp::SliceSource> source;
+    if (sample != nullptr) source = dsp::SliceSource::analyse (sample);
+    return [source] (dsp::Processor& device) { static_cast<dsp::SlicerDevice&> (device).setSource (source); };
+}
 
 std::vector<DeviceType>& types()
 {
     static std::vector<DeviceType> list
     {
+        { "bass808", "808 Bass", "Bass drum synth with slides, punch, drive and long decays", make<dsp::Bass808Device> },
+        { "sampler", "Sampler", "Plays samples: one-shots, 808s, loops and multisampled instruments", make<dsp::SamplerDevice>, prepareForSampler },
+        { "slicer", "Slicer", "Cuts a loop into slices and puts each on its own key", make<dsp::SlicerDevice>, prepareForSlicer },
+        { "eq", "Parametric EQ", "Shapes tone with up to 24 bands, which can also react to level", make<dsp::EqDevice> },
+        { "compressor", "Compressor", "Evens out level, adds punch or glue, or ducks to a sidechain", make<dsp::CompressorDevice> },
+        { "limiter", "Limiter", "Raises loudness while keeping peaks under a ceiling", make<dsp::LimiterDevice> },
+        { "saturator", "Saturator", "Adds warmth, harmonics or heavy distortion", make<dsp::SaturatorDevice> },
+        { "filter", "Filter", "Low-pass, high-pass, comb and vowel filters that can move by themselves", make<dsp::FilterDevice> },
         { "utility", "Utility", "Gain, stereo width, bass to mono, phase and channel swap", make<dsp::UtilityDevice> }
     };
 
@@ -28,5 +61,26 @@ const DeviceType* findType (std::string_view id)
         if (type.id == id) return &type;
 
     return nullptr;
+}
+
+const DeviceType* findTypeByName (std::string_view text)
+{
+    const auto wanted = juce::String (text.data(), text.size()).trim().toLowerCase();
+    const DeviceType* partial = nullptr;
+    int numPartial = 0;
+
+    for (auto& type : types())
+    {
+        const juce::String id (type.id.data(), type.id.size()), name (type.name.data(), type.name.size());
+        if (id == wanted || name.equalsIgnoreCase (wanted)) return &type;
+
+        if (wanted.length() >= 3 && id.contains (wanted))
+        {
+            partial = &type;
+            ++numPartial;
+        }
+    }
+
+    return numPartial == 1 ? partial : nullptr;
 }
 }

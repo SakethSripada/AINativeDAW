@@ -1,5 +1,6 @@
 #include "Properties.h"
 #include "commands/DeviceCommands.h"
+#include "commands/PluginCommands.h"
 
 namespace daw::commands
 {
@@ -85,6 +86,10 @@ Result<PropertyInfo> findProperty (const Project& project, Ref ref, std::string_
 {
     if (const auto* p = Registry::get().findProperty (ref.kind, name)) return *p;
 
+    if (ref.kind == Kind::device)
+        if (const auto* plugin = dynamic_cast<const te::ExternalPlugin*> (project.device (ref.number)))
+            return findPluginProperty (*plugin, name);
+
     std::vector<std::string> names;
 
     for (auto& p : propertiesOf (project, ref))
@@ -98,7 +103,7 @@ Result<PropertyInfo> findProperty (const Project& project, Ref ref, std::string_
     if (! suggestion.empty()) return Error { message + "." + suggestion };
 
     std::string list;
-    for (auto& n : names) list += (list.empty() ? "; it has " : ", ") + n;
+    for (auto& n : names) if (! isRepeat (n)) list += (list.empty() ? "; it has " : ", ") + n;
     return Error { message + list };
 }
 

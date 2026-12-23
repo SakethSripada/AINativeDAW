@@ -37,8 +37,10 @@ public:
 
     static int numberOf (const juce::ValueTree& tree)       { return tree[ids::ref]; }
 
-    /** Finds an object by ref ("t3") or, if only one object has it, by name. */
-    Result<Ref> find (const std::string& refOrName) const;
+    /** Finds an object by ref ("t3") or by name. Names only have to be unique among the
+        kinds that are wanted. When any will do, a track wins over its devices and patterns,
+        which often have the same name. */
+    Result<Ref> find (const std::string& refOrName, std::initializer_list<Kind> wanted = {}) const;
     bool exists (Ref) const;
     std::string nameOf (Ref) const;
 

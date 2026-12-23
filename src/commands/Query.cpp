@@ -1,5 +1,6 @@
 #include "Query.h"
 #include "commands/DeviceCommands.h"
+#include "commands/PluginCommands.h"
 #include "commands/PatternCommands.h"
 #include "commands/Properties.h"
 #include "commands/Selection.h"
@@ -174,12 +175,19 @@ Result<std::string> readItem (const Session& session, const std::string& item)
         return text.empty() ? "none" : text;
     }
 
+    const auto words = juce::String (juce::CharPointer_UTF8 (inside.c_str())).unquoted().toStdString();
+    if (name == "plugins") return listInstalledPlugins (p.edit().engine, words);
     if (const auto whole = p.find (name)) return describe (session, *whole);
-    const auto dot = name.rfind ('.');
 
+    // Names may contain dots, and so may properties: "Kick 1.5".vol, d2.b1.freq.
+    auto dot = name.find ('.');
     if (dot == std::string::npos) return p.find (name).error();
-    const auto ref = p.find (name.substr (0, dot));
-    if (! ref) return ref.error();
+    auto ref = p.find (name.substr (0, dot));
+
+    while (! ref && (dot = name.find ('.', dot + 1)) != std::string::npos)
+        ref = p.find (name.substr (0, dot));
+
+    if (! ref) return p.find (name.substr (0, name.find ('.'))).error();
     const auto property = name.substr (dot + 1);
 
     if (property == "notes" && (ref->kind == Kind::pattern || ref->kind == Kind::clip))
@@ -196,6 +204,12 @@ Result<std::string> readItem (const Session& session, const std::string& item)
         }
 
         return notesText (p, pattern, bars);
+    }
+
+    if (property == "params" && ref->kind == Kind::device)
+    {
+        if (const auto* plugin = dynamic_cast<const te::ExternalPlugin*> (p.device (ref->number))) return listPluginParameters (*plugin, words);
+        return describeDevice (p, *ref);
     }
 
     const auto info = findProperty (p, *ref, property);

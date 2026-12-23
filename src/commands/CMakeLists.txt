@@ -7,6 +7,8 @@ add_library(daw_commands STATIC
     NoteFilter.h
     PatternCommands.cpp
     PatternCommands.h
+    PluginCommands.cpp
+    PluginCommands.h
     Properties.cpp
     Properties.h
     Query.cpp
@@ -30,5 +32,5 @@ add_library(daw_commands STATIC
     Values.cpp
     Values.h)
 
-target_link_libraries(daw_commands PUBLIC daw_model daw_devices)
+target_link_libraries(daw_commands PUBLIC daw_model daw_devices daw_plugins)
 daw_use_precompiled_headers(daw_commands)

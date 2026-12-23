@@ -4,7 +4,7 @@ juce_add_gui_app(AINativeDAW
     BUNDLE_ID org.ainativedaw.app
     MICROPHONE_PERMISSION_ENABLED TRUE
     MICROPHONE_PERMISSION_TEXT "Recording needs the microphone."
-    DOCUMENT_EXTENSIONS daw)
+    DOCUMENT_EXTENSIONS song)
 
 target_sources(AINativeDAW PRIVATE
     AudioSettings.h

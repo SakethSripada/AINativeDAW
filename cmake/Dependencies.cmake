@@ -6,6 +6,25 @@
 
 include(FetchContent)
 
+# Our changes to a dependency are kept as a patch, each marked "DAW:" in the source. A
+# checkout of your own isn't changed behind your back, so there you apply it yourself.
+function(daw_apply_patch directory patch)
+    find_package(Git REQUIRED)
+    execute_process(COMMAND ${GIT_EXECUTABLE} apply --reverse --check ${patch}
+        WORKING_DIRECTORY ${directory} RESULT_VARIABLE is_missing OUTPUT_QUIET ERROR_QUIET)
+
+    if(NOT is_missing)
+        return()
+    endif()
+
+    if(FETCHCONTENT_SOURCE_DIR_TRACKTION)
+        message(FATAL_ERROR "Apply the patch first: git -C ${directory} apply ${patch}")
+    endif()
+
+    execute_process(COMMAND ${GIT_EXECUTABLE} apply ${patch}
+        WORKING_DIRECTORY ${directory} COMMAND_ERROR_IS_FATAL ANY)
+endfunction()
+
 # The JUCE commit that this Tracktion Engine revision is developed against.
 # Update the two together.
 FetchContent_Declare(JUCE
@@ -25,10 +44,25 @@ FetchContent_Declare(Catch2
     GIT_SHALLOW ON
     EXCLUDE_FROM_ALL)
 
+# FFTPACK licence (BSD style). Its own build adds tests and several CPU variants, so
+# SOURCE_SUBDIR points nowhere and the two files needed are compiled below.
+FetchContent_Declare(pffft
+    GIT_REPOSITORY https://github.com/marton78/pffft.git
+    GIT_TAG c136dfb36314058c8e2fcbca5cd5a113b083ea26
+    SOURCE_SUBDIR none
+    EXCLUDE_FROM_ALL)
+
+FetchContent_MakeAvailable(pffft)
+add_library(daw_pffft STATIC ${pffft_SOURCE_DIR}/src/pffft.c ${pffft_SOURCE_DIR}/src/pffft_common.c)
+target_include_directories(daw_pffft SYSTEM PUBLIC ${pffft_SOURCE_DIR}/include
+    PRIVATE ${pffft_SOURCE_DIR}/include/pffft)
+target_compile_definitions(daw_pffft PRIVATE PFFFT_COMMON_NO_DOUBLE PFFFT_DISABLE_WIDE _USE_MATH_DEFINES)
+
 set(TE_ADD_EXAMPLES OFF CACHE BOOL "" FORCE)
 
 if(NOT DAW_DSP_ONLY)
     FetchContent_MakeAvailable(JUCE tracktion)
+    daw_apply_patch(${tracktion_SOURCE_DIR} ${CMAKE_CURRENT_LIST_DIR}/patches/tracktion.patch)
 endif()
 
 if(DAW_BUILD_TESTS)

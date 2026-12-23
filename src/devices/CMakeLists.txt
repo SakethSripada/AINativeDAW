@@ -4,7 +4,9 @@ add_library(daw_devices STATIC
     DevicePlugin.cpp
     DevicePlugin.h
     NoteInput.cpp
-    NoteInput.h)
+    NoteInput.h
+    SampleLoader.cpp
+    SampleLoader.h)
 
 target_include_directories(daw_devices PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(daw_devices PUBLIC daw_dsp daw_model)

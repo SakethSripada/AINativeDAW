@@ -1,5 +1,6 @@
 #include "DeviceCommands.h"
 #include "commands/Properties.h"
+#include "PluginCommands.h"
 #include "devices/DevicePlugin.h"
 #include <set>
 
@@ -98,6 +99,35 @@ struct ParameterAccess
     void set (Transaction& t, Ref ref, double value) const          { if (auto* a = find (t.project, ref)) setParameter (t, *a, (float) value); }
 };
 
+PropertyInfo sampleProperty()
+{
+    return textProperty (Kind::device, "sample", "Path of the audio file it plays, or none",
+        [] (const Project& p, Ref ref)
+        {
+            const auto path = p.device (ref.number)->state[ids::sample].toString().toStdString();
+            return path.empty() ? "none" : path;
+        },
+        [] (Transaction& t, Ref ref, const std::string& text) -> Status
+        {
+            auto& state = t.project.device (ref.number)->state;
+
+            if (text == "none")
+            {
+                state.removeProperty (ids::sample, &t.project.undo());
+                return Ok {};
+            }
+
+            const juce::String path (juce::CharPointer_UTF8 (text.c_str()));
+            if (! juce::File::isAbsolutePath (path)) return Error { "write the whole path, starting at the root" };
+            if (auto status = devices::checkSampleFile (juce::File (path)); ! status) return status;
+            state.setProperty (ids::sample, path, &t.project.undo());
+            return Ok {};
+        });
+}
+
+/** The limit as it was written: 0.1f is slightly more than 0.1, which would then be refused. */
+double exact (float limit)      { return juce::String (limit, 6).getDoubleValue(); }
+
 PropertyInfo describe (const dsp::ParameterInfo& info)
 {
     const ParameterAccess access { juce::String (info.id.data(), info.id.size()) };
@@ -108,7 +138,7 @@ PropertyInfo describe (const dsp::ParameterInfo& info)
                                [access] (const Project& p, Ref ref) { return juce::roundToInt (access.get (p, ref)); },
                                [access] (Transaction& t, Ref ref, int value) { access.set (t, ref, value); });
 
-    return numberProperty (Kind::device, name, doc, { info.min, info.max, toUnit (info.unit) },
+    return numberProperty (Kind::device, name, doc, { exact (info.min), exact (info.max), toUnit (info.unit) },
                            [access] (const Project& p, Ref ref) { return access.get (p, ref); },
                            [access] (Transaction& t, Ref ref, double value) { access.set (t, ref, value); });
 }
@@ -117,7 +147,9 @@ PropertyInfo describe (const dsp::ParameterInfo& info)
 //==============================================================================
 Result<DeviceRef> DeviceAdd::run (Transaction& t, const Args& a)
 {
-    const auto plugin = t.project.edit().getPluginCache().createNewPlugin (devices::DevicePlugin::createState (a.type.id));
+    auto& cache = t.project.edit().getPluginCache();
+    const auto plugin = a.type.plugin ? cache.createNewPlugin (te::ExternalPlugin::xmlTypeName, *a.type.plugin)
+                                      : cache.createNewPlugin (devices::DevicePlugin::createState (a.type.id));
     if (plugin == nullptr) return Error { "the device could not be created" };
 
     int index = endOf (t.project, a.on.ref, plugin->isSynth());
@@ -201,9 +233,13 @@ std::vector<PropertyInfo> parameterProperties (const te::Plugin& plugin)
 
     if (auto* device = dynamic_cast<const devices::DevicePlugin*> (&plugin))
     {
+        if (device->sampleLoader() != nullptr) result.push_back (sampleProperty());
         for (auto* p : device->parameters()) result.push_back (describe (p->info));
         return result;
     }
+
+    // A plugin can have thousands, so they are looked up one at a time. See findPluginProperty.
+    if (dynamic_cast<const te::ExternalPlugin*> (&plugin) != nullptr) return result;
 
     for (auto* p : plugin.getAutomatableParameters())
     {
@@ -221,23 +257,36 @@ std::string describeDevice (const Project& project, Ref ref)
 {
     const auto& plugin = *project.device (ref.number);
     const auto* device = dynamic_cast<const devices::DevicePlugin*> (&plugin);
-    std::string text = ref.toString() + " " + (device != nullptr && device->type() != nullptr ? std::string (device->type()->id) : project.nameOf (ref))
+    std::string text = ref.toString() + " " + (device != nullptr && device->type() != nullptr ? std::string (device->type()->id)
+                                                : dynamic_cast<const te::ExternalPlugin*> (&plugin) != nullptr ? "plugin" : project.nameOf (ref))
                          + " on=" + channelOf (project, plugin).toString();
 
+    const auto* external = dynamic_cast<const te::ExternalPlugin*> (&plugin);
+    if (external != nullptr) text += " \"" + project.nameOf (ref) + "\"" + describePlugin (*external);
     if (! plugin.isEnabled()) text += " active=off";
     if (const auto source = Registry::get().findProperty (Kind::device, "sidechain")->get (project, ref); source != "none") text += " sidechain=" + source;
 
+    if (external != nullptr) return text;
     int atDefault = 0;
 
     for (auto& p : parameterProperties (plugin))
     {
         const auto* parameter = device != nullptr ? dynamic_cast<devices::DeviceParameter*> (plugin.getAutomatableParameterByID (p.name).get()) : nullptr;
         if (parameter != nullptr && parameter->getCurrentExplicitValue() == parameter->info.defaultValue) ++atDefault;
-        else text += " " + p.name + "=" + p.get (project, ref);
+        else if (const auto current = p.get (project, ref); p.name == "sample") text += current == "none" ? " no sample" : " sample='" + current + "'";
+        else text += " " + p.name + "=" + current;
     }
 
     if (atDefault > 0) text += " (" + std::to_string (atDefault) + " more at default)";
     return text;
+}
+
+bool isRepeat (std::string_view property)
+{
+    const auto dot = property.find ('.');
+    if (dot == std::string_view::npos) return false;
+    const auto digits = property.substr (0, dot).find_first_of ("0123456789");
+    return digits != std::string_view::npos && property.substr (digits, dot - digits) != "1";
 }
 
 std::string helpForDevice (const std::string& topic)
@@ -248,21 +297,27 @@ std::string helpForDevice (const std::string& topic)
     {
         for (auto& type : devices::catalog())
             text += (text.empty() ? "" : "\n") + std::string (type.id) + (type.create()->isInstrument() ? " (instrument)" : "") + ": " + std::string (type.description);
-        return text;
+        return text + "\nInstalled plugins can be added by name too; read(\"plugins('reverb')\") finds them";
     }
 
-    const auto* type = devices::findType (topic);
+    const auto* type = devices::findTypeByName (topic);
     if (type == nullptr) return {};
 
     const auto device = type->create();
     text = std::string (type->id) + ": " + std::string (type->description);
 
+    if (type->prepareSample != nullptr) text += "\n  sample: " + sampleProperty().doc;
+
     for (auto& info : device->parameters())
     {
         const auto p = describe (info);
+        if (isRepeat (p.name)) continue;
         text += "\n  " + p.name + " " + printRange (p) + " (" + (info.choices.empty() ? printNumber (info.defaultValue, p.unit) : p.choices[(std::size_t) info.defaultValue])
                   + "): " + p.doc + (info.automatable ? "" : ". Can't be automated");
     }
+
+    if (const auto last = device->parameters().empty() ? std::string_view() : device->parameters().back().id; isRepeat (last))
+        text += "\n  The rest are the same up to " + std::string (last.substr (0, last.find ('.')));
 
     return text;
 }
@@ -278,7 +333,7 @@ void addDeviceCommands (Registry& r)
         [] (const Project& p, Ref ref) { return p.device (ref.number)->isEnabled(); },
         [] (Transaction& t, Ref ref, bool value) { t.project.device (ref.number)->state.setProperty (te::IDs::enabled, value, &t.project.undo()); }));
 
-    r.add (textProperty (Kind::device, "sidechain", "Track that a compressor or similar device listens to, or none",
+    auto sidechain = textProperty (Kind::device, "sidechain", "Track that a compressor or similar device listens to, or none",
         [] (const Project& p, Ref ref) -> std::string
         {
             auto* source = te::findTrackForID (p.edit(), p.device (ref.number)->getSidechainSourceID());
@@ -295,7 +350,7 @@ void addDeviceCommands (Registry& r)
             }
 
             if (! device.canSidechain()) return Error { t.project.nameOf (ref) + " has no sidechain input" };
-            const auto source = t.project.find (text);
+            const auto source = t.project.find (text, { Kind::track });
             if (! source) return source.error();
             auto* track = source->kind == Kind::track ? t.project.track (source->number) : nullptr;
             if (track == nullptr) return Error { "'" + text + "' is not a track" };
@@ -307,6 +362,8 @@ void addDeviceCommands (Registry& r)
             device.state.setProperty (te::IDs::sidechainSourceID, track->itemID.toVar(), &t.project.undo());
             if (device.getNumWires() == 0) device.guessSidechainRouting();
             return Ok {};
-        }));
+        });
+    sidechain.type = PropertyInfo::Type::object;
+    r.add (std::move (sidechain));
 }
 }

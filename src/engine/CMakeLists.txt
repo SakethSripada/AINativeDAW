@@ -3,6 +3,8 @@ add_library(daw_engine STATIC
     AudioDevice.h
     EngineHost.cpp
     EngineHost.h
+    Export.cpp
+    Export.h
     ProjectFile.cpp
     ProjectFile.h
     Transport.cpp

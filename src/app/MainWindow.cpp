@@ -5,7 +5,7 @@ namespace daw::app
 {
 namespace
 {
-const juce::String filePattern = juce::String ("*") + projectFileExtension;
+const juce::String filePattern = juce::String ("*") + projectfile::extension;
 constexpr const char* placeSetting = "windowPlace";
 }
 
@@ -87,9 +87,12 @@ void MainWindow::quit()
 
 void MainWindow::open (const juce::File& file)
 {
-    auto project = loadProject (engine, file);
+    auto project = projectfile::open (engine, file);
     if (! project) return view()->say (ui::toJuce (project.error().message), true);
     show (std::make_unique<Document> (std::move (*project), file));
+
+    if (const auto missing = projectfile::missingFiles (document->session().project()); ! missing.empty())
+        view()->say (missing.front().getFileName() + (missing.size() == 1 ? " is missing" : " and " + juce::String (missing.size() - 1) + " more files are missing"), true);
 }
 
 void MainWindow::chooseFileToOpen()
@@ -105,12 +108,12 @@ void MainWindow::save (bool shouldAskWhere, std::function<void()> afterwards)
 {
     if (! shouldAskWhere && document->file() != juce::File()) return write (document->file(), afterwards);
     const auto suggestion = document->file() != juce::File() ? document->file()
-                                                             : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (document->name() + projectFileExtension);
+                                                             : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (document->name() + projectfile::extension);
     chooser = std::make_unique<juce::FileChooser> ("Save project", suggestion, filePattern);
     chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
                           [this, afterwards] (const juce::FileChooser& c)
     {
-        if (c.getResult() != juce::File()) write (c.getResult().withFileExtension (projectFileExtension), afterwards);
+        if (c.getResult() != juce::File()) write (c.getResult().withFileExtension (projectfile::extension), afterwards);
     });
 }
 

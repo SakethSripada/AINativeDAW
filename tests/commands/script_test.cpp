@@ -58,3 +58,13 @@ TEST_CASE ("random scripts never crash the parser", "[script]")
         (void) parse (text);
     }
 }
+
+TEST_CASE ("properties may contain dots, and so may quoted names", "[script]")
+{
+    const auto parsed = parse ("d2.b1.freq = 100Hz; \"Kick 1.5\".vol = -4");
+    REQUIRE (parsed);
+    CHECK ((*parsed)[0].target.object == "d2");
+    CHECK ((*parsed)[0].target.property == "b1.freq");
+    CHECK ((*parsed)[1].target.object == "Kick 1.5");
+    CHECK ((*parsed)[1].target.property == "vol");
+}

@@ -1,0 +1,98 @@
+diff --git a/modules/tracktion_engine/model/automation/tracktion_AutomatableEditItem.cpp b/modules/tracktion_engine/model/automation/tracktion_AutomatableEditItem.cpp
+index 3d96b8c..7342f2b 100644
+--- a/modules/tracktion_engine/model/automation/tracktion_AutomatableEditItem.cpp
++++ b/modules/tracktion_engine/model/automation/tracktion_AutomatableEditItem.cpp
+@@ -318,7 +318,7 @@ void AutomatableEditItem::saveChangedParametersToState()
+     }
+ 
+     stream.flush();
+-    auto um = &edit.getUndoManager();
++    juce::UndoManager* um = nullptr;     // DAW: saving isn't an edit, and would clear what can be redone
+ 
+     if (stream.getDataSize() > 0)
+         elementState.setProperty (IDs::parameters, stream.getMemoryBlock(), um);
+diff --git a/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp b/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp
+index 9b10781..ab72886 100644
+--- a/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp
++++ b/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp
+@@ -765,6 +765,7 @@ void ExternalPlugin::buildParameterList()
+     autoParamForParamNumbers.clear();
+     clearParameterList();
+     std::unordered_map<std::string, int> alreadyUsedParamNames;
++    std::set<juce::String> usedParameterIDs;
+ 
+     addAutomatableParameter (dryGain);
+     addAutomatableParameter (wetGain);
+@@ -803,15 +804,15 @@ void ExternalPlugin::buildParameterList()
+                 // Just use the index for the ID for now until this has been added to JUCE
+                 auto parameterID = juce::String (i);
+ 
+-                if (isCmajorPatchPluginFormat (desc))
++                // DAW: every format uses the plugin's own id, so that automation still finds
++                // its parameter after an update of the plugin adds or moves some. Ids that
++                // are empty or taken get the index with a prefix no plugin id has.
++                if (auto hosted = dynamic_cast<juce::HostedAudioProcessorParameter*> (parameter))
+                 {
+-                    // Cmajor patches are new, so no existing automation is keyed on the
+-                    // index — use the plugin's own (HostedAudioProcessorParameter) id for
+-                    // stability. Don't broaden this to other formats: VST3/AU/LV2 return
+-                    // their native ids from getParameterID(), and switching them off the
+-                    // historical index id would orphan automation in existing edits.
+-                    if (auto hosted = dynamic_cast<juce::HostedAudioProcessorParameter*> (parameter))
+-                        parameterID = hosted->getParameterID();
++                    parameterID = hosted->getParameterID();
++
++                    if (parameterID.isEmpty() || ! usedParameterIDs.insert (parameterID).second)
++                        parameterID = "#" + juce::String (i);
+                 }
+                 else if (auto paramWithID = dynamic_cast<juce::AudioProcessorParameterWithID*> (parameter))
+                 {
+@@ -1053,7 +1054,9 @@ void ExternalPlugin::flushPluginStateToValueTree()
+ {
+     Plugin::flushPluginStateToValueTree();
+ 
+-    auto* um = getUndoManager();
++    // DAW: saving isn't an edit. Through the undo manager it would add a step and clear
++    // everything that could be redone.
++    juce::UndoManager* um = nullptr;
+ 
+     if (desc.fileOrIdentifier.isNotEmpty())
+     {
+@@ -1095,7 +1098,7 @@ void ExternalPlugin::flushBusesLayoutToValueTree()
+     // Save buses layout
+     if (auto ap = getAudioPluginInstance())
+     {
+-        auto* um = getUndoManager();
++        juce::UndoManager* um = nullptr;     // DAW: as in flushPluginStateToValueTree()
+ 
+         auto mb = createBusesLayoutProperty (ap->getBusesLayout());
+ 
+diff --git a/modules/tracktion_engine/plugins/tracktion_Plugin.cpp b/modules/tracktion_engine/plugins/tracktion_Plugin.cpp
+index 78b5ce9..e0a9647 100644
+--- a/modules/tracktion_engine/plugins/tracktion_Plugin.cpp
++++ b/modules/tracktion_engine/plugins/tracktion_Plugin.cpp
+@@ -995,7 +995,7 @@ void Plugin::flushPluginStateToValueTree()
+ 
+     if (windowState->lastWindowBounds && ! windowState->lastWindowBounds->isEmpty())
+     {
+-        auto um = getUndoManager();
++        juce::UndoManager* um = nullptr;     // DAW: moving a window isn't an edit
+ 
+         state.setProperty (IDs::windowX, windowState->lastWindowBounds->getX(), um);
+         state.setProperty (IDs::windowY, windowState->lastWindowBounds->getY(), um);
+diff --git a/modules/tracktion_engine/plugins/tracktion_PluginScanHelpers.h b/modules/tracktion_engine/plugins/tracktion_PluginScanHelpers.h
+index 011fb59..5ddb9c0 100644
+--- a/modules/tracktion_engine/plugins/tracktion_PluginScanHelpers.h
++++ b/modules/tracktion_engine/plugins/tracktion_PluginScanHelpers.h
+@@ -415,9 +415,9 @@ struct CustomScanner  : public juce::KnownPluginList::CustomScanner
+                 return false;
+             }
+ 
+-            // panic! Can't run the child for some reason, so just do it here..
+-            TRACKTION_LOG_ERROR ("Falling back to scanning in main process..");
++            // DAW: scanning here instead would let a faulty plugin crash the application.
+             masterProcess.reset();
++            return false;
+         }
+ 
+         format.findAllTypesForFile (result, fileOrIdentifier);

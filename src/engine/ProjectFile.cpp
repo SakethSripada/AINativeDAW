@@ -1,31 +1,82 @@
 #include "ProjectFile.h"
 #include "engine/EngineHost.h"
 
-namespace daw
+namespace daw::projectfile
 {
-Status saveProject (const Project& project, const juce::File& file)
+namespace
 {
-    project.edit().flushState();        // plugins write their state into the tree here
-    const auto xml = project.edit().state.createXml();
+constexpr int formatVersion = 1;
+const juce::Identifier version { "formatVersion" };
 
-    file.getParentDirectory().createDirectory();        // a new account may have no documents folder yet
+template <class Visit>
+void forEachPath (juce::ValueTree tree, Visit&& visit)
+{
+    if (tree.hasProperty (ids::sample)) visit (tree);
+    for (auto child : tree) forEachPath (child, visit);
+}
 
-    if (xml == nullptr || ! xml->writeTo (file))
-        return Error { "couldn't write " + file.getFullPathName().toStdString() };
+juce::String quoted (const juce::File& file)        { return "'" + file.getFileName() + "'"; }
+}
+
+Status save (const Project& project, const juce::File& file)
+{
+    // Plugins write their settings into the state only when asked to.
+    project.edit().flushState();
+    auto state = project.edit().state.createCopy();
+    state.getChildWithName (ids::project).setProperty (version, formatVersion, nullptr);
+    const auto folder = file.getParentDirectory();
+
+    forEachPath (state, [&] (juce::ValueTree tree)
+    {
+        const juce::File sample (tree[ids::sample].toString());
+        if (sample.isAChildOf (folder)) tree.setProperty (ids::sample, sample.getRelativePathFrom (folder).replaceCharacter ('\\', '/'), nullptr);
+    });
+
+    if (const auto created = folder.createDirectory(); created.failed())
+        return Error { "the folder could not be created: " + created.getErrorMessage().toStdString() };
+
+    const juce::TemporaryFile temporary (file);
+    const auto xml = state.createXml();
+
+    if (xml == nullptr || ! xml->writeTo (temporary.getFile()) || ! temporary.overwriteTargetFileWithTemporary())
+        return Error { quoted (file).toStdString() + " could not be written; the disk may be full or the folder read-only" };
 
     return Ok {};
 }
 
-Result<std::unique_ptr<Project>> loadProject (te::Engine& engine, const juce::File& file)
+Result<std::unique_ptr<Project>> open (te::Engine& engine, const juce::File& file)
 {
-    const auto name = file.getFileName().toStdString();
-    if (! file.existsAsFile()) return Error { name + " doesn't exist" };
+    const auto name = quoted (file).toStdString();
+    if (! file.existsAsFile()) return Error { "there is no file " + file.getFullPathName().toStdString() };
 
-    auto state = juce::ValueTree::fromXml (file.loadFileAsString());
-    if (! state.hasType (te::IDs::EDIT)) return Error { name + " is not a project" };
+    const auto xml = juce::parseXML (file);
+    auto state = xml != nullptr ? juce::ValueTree::fromXml (*xml) : juce::ValueTree();
+    const auto header = state.getChildWithName (ids::project);
 
-    auto project = openProject (engine, std::move (state));
-    if (project == nullptr) return Error { name + " couldn't be opened" };
+    if (! state.hasType (te::IDs::EDIT) || ! header.isValid())  return Error { name + " is not a project, or is damaged" };
+    if ((int) header[version] > formatVersion)                  return Error { name + " was made by a newer version of this application" };
+
+    forEachPath (state, [&] (juce::ValueTree tree)
+    {
+        if (const auto path = tree[ids::sample].toString(); path.isNotEmpty() && ! juce::File::isAbsolutePath (path))
+            tree.setProperty (ids::sample, file.getSiblingFile (path).getFullPathName(), nullptr);
+    });
+
+    auto project = openProject (engine, state);
+    if (project == nullptr) return Error { name + " could not be opened" };
     return project;
+}
+
+std::vector<juce::File> missingFiles (const Project& project)
+{
+    std::vector<juce::File> missing;
+
+    forEachPath (project.edit().state, [&] (const juce::ValueTree& tree)
+    {
+        const juce::File file (tree[ids::sample].toString());
+        if (! file.existsAsFile() && std::find (missing.begin(), missing.end(), file) == missing.end()) missing.push_back (file);
+    });
+
+    return missing;
 }
 }

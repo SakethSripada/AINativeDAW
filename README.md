@@ -4,7 +4,7 @@ A desktop digital audio workstation in which every operation is available to bot
 the person using it and an AI agent, through the same command layer.
 
 **Status:** early development. Projects, tracks, patterns, clips and notes can be created,
-edited, undone and rendered through commands, and are tested. There is no application to
+edited, undone, saved and exported through commands, and are tested. There is no application to
 run yet.
 
 It is built on [JUCE](https://github.com/juce-framework/JUCE) and
