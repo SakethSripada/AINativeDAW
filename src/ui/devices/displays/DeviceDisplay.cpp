@@ -1,0 +1,154 @@
+#include "DeviceDisplay.h"
+#include "ui/support/CanvasDrag.h"
+
+namespace daw::ui
+{
+DeviceDisplay::DeviceDisplay (ShownDevice& d) : device (d)      { setOpaque (true); }
+
+void DeviceDisplay::refresh()
+{
+    if (! device.read (values) && ! isStale) return;
+    isStale = false;
+    valuesChanged();
+    repaint();
+}
+
+std::optional<DeviceDisplay::Handle> DeviceDisplay::handleAt (juce::Point<float> p) const
+{
+    std::optional<Handle> nearest;
+    float distance = 12.0f;
+
+    for (auto& h : handles())
+    {
+        // Points come before lines, which would otherwise cover them.
+        const float d = h.isLine ? std::abs (h.at.x - p.x) + 6.0f : h.at.getDistanceFrom (p);
+        if (d >= distance) continue;
+        distance = d;
+        nearest = h;
+    }
+
+    return nearest;
+}
+
+std::optional<DeviceDisplay::Handle> DeviceDisplay::named (const juce::String& name) const
+{
+    for (auto& h : handles()) if (h.name == name) return h;
+    return {};
+}
+
+juce::String DeviceDisplay::describe (const Handle& h) const
+{
+    juce::String text;
+    for (auto* axis : { &h.x, &h.y })
+        if (! axis->id.empty())
+        {
+            const auto& info = device.info (device.indexOf (axis->id));
+            text += (text.isEmpty() ? "" : "   ") + toJuce (info.name) + " " + parameterText (info, value (axis->id));
+        }
+    return text;
+}
+
+void DeviceDisplay::paint (juce::Graphics& g)
+{
+    g.fillAll (colour::canvas);
+    draw (g);
+
+    const auto current = drag ? drag->start.name : hovered;
+    for (auto& h : handles())
+    {
+        const bool isCurrent = h.name == current;
+        g.setColour (isCurrent ? colour::select : handleColour());
+
+        if (h.isLine)
+        {
+            g.fillRect (h.at.x - 0.5f, 0.0f, isCurrent ? 2.0f : 1.0f, (float) getHeight());
+            g.fillRect (juce::Rectangle<float> (7.0f, 7.0f).withCentre ({ h.at.x, 3.5f }));
+        }
+        else
+        {
+            g.fillEllipse (juce::Rectangle<float> (8.0f, 8.0f).withCentre (h.at));
+            if (isCurrent) g.drawEllipse (juce::Rectangle<float> (14.0f, 14.0f).withCentre (h.at), 1.5f);
+        }
+    }
+
+    if (const auto shown = drag ? named (drag->start.name) : std::nullopt)
+    {
+        const auto text = describe (*shown);
+        const int width = juce::jmin (getWidth(), juce::roundToInt (textWidth (text, TextStyle::small)) + 12);
+        const auto box = juce::Rectangle<int> (width, 17).withX (shown->at.x < (float) getWidth() * 0.5f ? getWidth() - width - 3 : 3).withY (3);
+        g.setColour (colour::on);
+        g.fillRoundedRectangle (box.toFloat(), size::radiusItem);
+        g.setColour (colour::ink);
+        drawText (g, text, TextStyle::small, box, juce::Justification::centred);
+    }
+}
+
+//==============================================================================
+void DeviceDisplay::mouseMove (const juce::MouseEvent& e)
+{
+    const auto found = handleAt (e.position);
+    const auto name = found ? found->name : juce::String();
+    if (std::exchange (hovered, name) != name) repaint();
+    setMouseCursor (! found ? juce::MouseCursor::NormalCursor
+                            : found->x.id.empty() ? juce::MouseCursor::UpDownResizeCursor
+                            : found->y.id.empty() ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::PointingHandCursor);
+}
+
+void DeviceDisplay::mouseExit (const juce::MouseEvent&)
+{
+    if (std::exchange (hovered, juce::String()).isNotEmpty()) repaint();
+}
+
+void DeviceDisplay::mouseDown (const juce::MouseEvent& e)
+{
+    ValueControl::finishWheelEdit();
+    if (e.getNumberOfClicks() > 1) return;
+
+    if (const auto found = handleAt (e.position); found && ! e.mods.isPopupMenu()) drag = Drag { *found, e.position, {} };
+    else press (e);
+}
+
+void DeviceDisplay::mouseDrag (const juce::MouseEvent& e)
+{
+    if (! drag) return;
+
+    if (! device.isChanging())
+    {
+        if (drag->moved != juce::Point<float>()) return;            // taken back with Escape
+        if (! isRealDrag (e)) return;
+        device.begin (drag->start.name);
+    }
+
+    drag->moved += (e.position - drag->last) * (e.mods.isShiftDown() ? 0.1f : 1.0f);
+    drag->last = e.position;
+    const auto at = drag->start.at + drag->moved;
+
+    std::vector<ShownDevice::Value> changes;
+    if (auto& x = drag->start.x; ! x.id.empty()) changes.push_back ({ x.id, x.valueAt (at.x) });
+    if (auto& y = drag->start.y; ! y.id.empty()) changes.push_back ({ y.id, y.valueAt (at.y) });
+    device.change (changes);
+}
+
+void DeviceDisplay::mouseUp (const juce::MouseEvent&)
+{
+    if (drag && device.isChanging()) device.end (true);
+    if (std::exchange (drag, std::nullopt)) repaint();
+}
+
+void DeviceDisplay::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    const auto found = handleAt (e.position);
+    if (! found) return;
+
+    std::vector<ShownDevice::Value> changes;
+    for (auto* axis : { &found->x, &found->y })
+        if (! axis->id.empty()) changes.push_back ({ axis->id, device.info (device.indexOf (axis->id)).defaultValue });
+    device.set (std::move (changes), "Reset " + found->name.toLowerCase());
+}
+
+Hint DeviceDisplay::hintAt (juce::Point<int> p, juce::ModifierKeys)
+{
+    if (const auto found = handleAt (p.toFloat())) return { found->name, { { "Drag", "Change" }, { "Shift drag", "Fine" }, { "Double-click", "Reset" } } };
+    return {};
+}
+}

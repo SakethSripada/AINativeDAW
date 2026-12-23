@@ -22,6 +22,7 @@ public:
     /** Another track that has an equaliser, by the number of that device; 0 for none. */
     void compareWith (int otherDevice);
     int comparedDevice() const                          { return other != nullptr ? other->number : 0; }
+    juce::Colour comparedColour() const                 { return other != nullptr ? other->colour() : juce::Colour(); }
 
     using Levels = std::array<float, dsp::SpectrumAnalyser::numBins>;
     static constexpr float floor = -90.0f;

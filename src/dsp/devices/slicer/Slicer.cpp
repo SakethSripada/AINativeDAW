@@ -73,9 +73,7 @@ void SlicerDevice::process (Block& block)
 
     if (std::exchange (slicesChanged, false))
     {
-        constexpr double gridBeats[] { 4, 2, 1, 0.5, 0.25, 0.125 };
-        const SliceSettings settings { (SliceMode) (int) std::lround (values[sliceMode]), values[sensitivity],
-                                       gridBeats[std::lround (values[grid])], (int) std::lround (values[parts]), values[minLength] * 0.001 };
+        const auto settings = sliceSettings (values);
         slices = sources.latest() ? findSlices (*sources.latest(), settings) : SliceList {};
     }
 

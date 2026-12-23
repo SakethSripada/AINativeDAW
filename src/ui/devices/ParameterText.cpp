@@ -1,5 +1,6 @@
 #include "ParameterText.h"
 #include "commands/DeviceCommands.h"
+#include "notation/Pitch.h"
 
 namespace daw::ui
 {
@@ -18,6 +19,17 @@ juce::String withSign (const juce::String& number, double v)
     if (number.containsOnly ("-0.")) return number.trimCharactersAtStart ("-");
     return v < 0 ? minus + number.trimCharactersAtStart ("-") : "+" + number;
 }
+
+std::string_view lastPart (std::string_view id)         { return id.substr (id.rfind ('.') + 1); }
+
+/** The devices round these themselves, which their tables of parameters don't say. */
+bool isKey (const dsp::ParameterInfo& p)                { return p.id == "root" || p.id == "baseNote"; }
+
+bool isCount (const dsp::ParameterInfo& p)
+{
+    const auto name = lastPart (p.id);
+    return isKey (p) || name == "voices" || name == "parts" || name == "pattern" || name == "octave" || name == "unison" || name == "steps" || name == "chokeGroup";
+}
 }
 
 juce::String frequencyText (double hz)
@@ -35,6 +47,9 @@ juce::String parameterText (const dsp::ParameterInfo& p, double v)
     if (! p.choices.empty()) return toJuce (p.choices[(std::size_t) juce::jlimit (0, (int) p.choices.size() - 1, juce::roundToInt (v))]);
     const bool isSigned = p.min < 0 && p.max > 0;
     const auto number = [&] (int decimals) { const juce::String text (v, decimals); return isSigned ? withSign (text, v) : text; };
+
+    if (isKey (p)) return toJuce (notation::printPitch (juce::roundToInt (v)));
+    if (isCount (p)) return number (0);
 
     switch (p.unit)
     {
@@ -68,7 +83,7 @@ ValueSpec parameterSpec (const dsp::ParameterInfo& p, const juce::String& label)
                     [] (double low, double high, double f) { return low * std::pow (high / low, f); },
                     [] (double low, double high, double v) { return std::log (v / low) / std::log (high / low); } };
     else
-        s.range = { p.min, p.max };
+        s.range = { p.min, p.max, isCount (p) ? 1.0 : 0.0 };
 
     s.read = [&p] (const juce::String& typed) -> std::optional<double>
     {
@@ -78,6 +93,9 @@ ValueSpec parameterSpec (const dsp::ParameterInfo& p, const juce::String& label)
                 if (toJuce (p.choices[i]).equalsIgnoreCase (typed.trim())) return (double) i;
             return {};
         }
+
+        if (isKey (p))
+            if (const auto pitch = notation::parsePitch (typed.trim().toStdString())) return *pitch;
 
         auto text = typed.removeCharacters (" ").toLowerCase();
         if (text.endsWith (juce::String (juce::CharPointer_UTF8 ("\xc2\xb0")))) text = text.dropLastCharacters (1);

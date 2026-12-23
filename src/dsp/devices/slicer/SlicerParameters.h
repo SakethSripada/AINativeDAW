@@ -1,7 +1,10 @@
 #pragma once
 
 #include "dsp/devices/CommonParameters.h"
+#include "dsp/sample/Slices.h"
 #include <array>
+#include <cmath>
+#include <span>
 
 namespace daw::dsp::slicer
 {
@@ -53,4 +56,12 @@ inline constexpr auto parameterTable = []
     t[level]       = { "level", "Level", -60, 12, 0, decibels, linear, {}, "Output level. The lowest setting is silent." };
     return t;
 }();
+
+/** How a full set of parameter values cuts the audio, for playing it and for drawing it. */
+inline SliceSettings sliceSettings (std::span<const float> values)
+{
+    constexpr double gridBeats[] { 4, 2, 1, 0.5, 0.25, 0.125 };
+    return { (SliceMode) (int) std::lround (values[sliceMode]), values[sensitivity], gridBeats[std::lround (values[grid])],
+             (int) std::lround (values[parts]), values[minLength] * 0.001 };
+}
 }

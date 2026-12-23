@@ -1,0 +1,135 @@
+#include "SlicerView.h"
+#include "dsp/devices/slicer/SlicerParameters.h"
+#include "notation/Pitch.h"
+
+namespace daw::ui
+{
+using dsp::SliceMode;
+
+/** Finding the hits takes too long for the message thread. */
+void SlicerWave::sampleChanged()
+{
+    if (source != nullptr && source->audio == sample) return;
+    source = nullptr;
+    slices = {};
+    if (sample == nullptr) return;
+
+    juce::Thread::launch ([audio = sample, view = juce::Component::SafePointer<SlicerWave> (this)]
+    {
+        std::shared_ptr<const dsp::SliceSource> analysed = dsp::SliceSource::analyse (audio);
+        juce::MessageManager::callAsync ([analysed, view]
+        {
+            if (view == nullptr || view->sample != analysed->audio) return;
+            view->source = analysed;
+            view->valuesChanged();
+            view->repaint();
+        });
+    });
+}
+
+void SlicerWave::valuesChanged()
+{
+    if (source == nullptr) return;
+    std::vector<float> values;
+    device.read (values);
+    slices = dsp::findSlices (*source, dsp::slicer::sliceSettings (values));
+}
+
+void SlicerWave::drawSample (juce::Graphics& g, const Waveform& wave)
+{
+    const auto area = getLocalBounds().toFloat().withTrimmedTop (16.0f).withTrimmedBottom (4.0f);
+    const double frames = (double) sample->numFrames();
+    const auto at = [&] (std::int64_t frame) { return (int) ((double) frame / frames * getWidth()); };
+
+    if (slices.size() == 0)
+    {
+        g.setColour (colour::thumb);
+        wave.draw (g, area, 0, getWidth());
+        return;
+    }
+
+    g.setColour (colour::thumb);
+    wave.draw (g, area, 0, at (slices[0].start));
+
+    const int first = juce::roundToInt (value ("baseNote"));
+    int lastLabel = -100;
+
+    for (std::size_t i = 0; i < slices.size(); ++i)
+    {
+        const int from = at (slices[i].start), to = at (slices[i].end);
+        g.setColour (i % 2 == 0 ? device.colour() : device.colour().withMultipliedBrightness (0.75f));
+        wave.draw (g, area, from, to);
+        g.setColour (colour::outlineHover);
+        g.fillRect (from, 0, 1, getHeight());
+
+        if (from - lastLabel < 26) continue;
+        lastLabel = from;
+        g.setColour (colour::text2);
+        drawText (g, toJuce (notation::printPitch (juce::jmin (127, first + (int) i))), TextStyle::small, { from + 3, 1, 26, 14 });
+    }
+}
+
+//==============================================================================
+SlicerView::SlicerView (std::unique_ptr<ShownDevice> d) : DeviceView (std::move (d))
+{
+    addAndMakeVisible (bar);
+    addAndMakeVisible (waveform);
+    addChoice ("sliceMode", "Slice by");
+    addChoice ("grid");
+    addSlider ("parts", "Parts");
+    addSlider ("sensitivity", "Sensitivity");
+    addSlider ("minLength", "Shortest");
+    addChoice ("playMode", "Play");
+    addChoice ("followTempo", "Tempo");
+    addChoice ("filterType", "Filter");
+    addSwitch ("choke", "Choke");
+    addSwitch ("reverse", "Reverse");
+    addKnobs ({ { "baseNote", "First note" }, { "pitch", "Pitch" }, { "tune", "Tune" }, { "fadeIn", "Fade in" }, { "fadeOut", "Fade out" }, { "velocity", "Velocity" }, { "voices", "Notes" },
+                { "cutoff", "Cutoff" }, { "resonance", "Reso" }, { "pan", "Pan" }, { "level", "Level" } });
+}
+
+void SlicerView::refresh()
+{
+    DeviceView::refresh();
+    bar.refresh();
+    waveform.refresh();
+
+    const auto mode = (SliceMode) device.choice ("sliceMode");
+    control ("grid").setVisible (mode == SliceMode::grid);
+    control ("parts").setVisible (mode == SliceMode::equal);
+    for (auto* id : { "sensitivity", "minLength" }) control (id).setVisible (mode == SliceMode::transients);
+    for (auto* id : { "cutoff", "resonance" }) setUsed (id, device.choice ("filterType") != 0);
+    setUsed ("voices", ! device.isOn ("choke"));
+}
+
+void SlicerView::resized()
+{
+    auto area = getLocalBounds().reduced (margin);
+    bar.setBounds (area.removeFromTop (size::controlHeight));
+    area.removeFromTop (6);
+    placeKnobs (area.removeFromBottom (ParameterKnob::cellHeight), { "baseNote", "pitch", "tune", "fadeIn", "fadeOut", "velocity", "voices", "cutoff", "resonance", "pan", "level" });
+    area.removeFromBottom (8);
+
+    auto choices = area.removeFromBottom (size::controlHeight);
+    area.removeFromBottom (6);
+    waveform.setBounds (area);
+
+    place ("sliceMode", choices.removeFromLeft (152));
+    choices.removeFromLeft (size::gap);
+    auto how = choices.removeFromLeft (226).withSizeKeepingCentre (226, ParameterSlider::height);
+    place ("grid", how.withSizeKeepingCentre (how.getWidth(), size::controlHeight).withWidth (90));
+    place ("parts", how.withWidth (150));
+    place ("sensitivity", how.withWidth (111));
+    place ("minLength", how.withTrimmedLeft (115));
+    choices.removeFromLeft (10);
+    place ("playMode", choices.removeFromLeft (112));
+    choices.removeFromLeft (10);
+    place ("followTempo", choices.removeFromLeft (122));
+    choices.removeFromLeft (10);
+    place ("reverse", choices.removeFromRight (62));
+    choices.removeFromRight (size::gap);
+    place ("choke", choices.removeFromRight (54));
+    choices.removeFromRight (10);
+    place ("filterType", choices);
+}
+}

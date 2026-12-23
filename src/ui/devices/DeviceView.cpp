@@ -10,6 +10,13 @@ void ControlGroup::refresh()
     for (auto& c : controls) if (c->isVisible()) c->refresh();
 }
 
+void ControlGroup::paint (juce::Graphics& g)
+{
+    g.fillAll (colour::panel);
+    g.setColour (colour::text3);
+    for (auto& h : headings) drawText (g, h.text, TextStyle::small, h.area);
+}
+
 bool DeviceView::cancelDrag()
 {
     if (ValueControl::cancelDrag()) return true;

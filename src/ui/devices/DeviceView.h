@@ -15,7 +15,7 @@ public:
     /** Once per frame while it is showing. Overrides call this and then look at their drawings. */
     virtual void refresh();
 
-    void paint (juce::Graphics& g) override             { g.fillAll (colour::panel); }
+    void paint (juce::Graphics&) override;
 
 protected:
     ShownDevice& device;
@@ -35,8 +35,15 @@ protected:
     void placeKnobs (juce::Rectangle<int> row, std::initializer_list<std::string_view>);
     void place (std::string_view id, juce::Rectangle<int> area)     { control (id).setBounds (area); }
 
+    /** A small heading over some controls. Call from resized(), after clearHeadings(). */
+    void addHeading (const char* text, juce::Rectangle<int> area)   { headings.push_back ({ text, area }); }
+    void clearHeadings()                                { headings.clear(); }
+    static constexpr int headingHeight = 16;
+
 private:
     std::vector<std::unique_ptr<ParameterControl>> controls;
+    struct Heading { const char* text; juce::Rectangle<int> area; };
+    std::vector<Heading> headings;
 
     void add (std::unique_ptr<ParameterControl>);
 };

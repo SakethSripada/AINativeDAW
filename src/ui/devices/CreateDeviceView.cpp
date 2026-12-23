@@ -1,5 +1,16 @@
 #include "ui/devices/GenericView.h"
+#include "ui/devices/eq/EqView.h"
 #include "ui/devices/plugins/PluginView.h"
+#include "ui/devices/views/Bass808View.h"
+#include "ui/devices/views/CompressorView.h"
+#include "ui/devices/views/DelayView.h"
+#include "ui/devices/views/FilterView.h"
+#include "ui/devices/views/LevelViews.h"
+#include "ui/devices/views/ReverbView.h"
+#include "ui/devices/views/SamplerView.h"
+#include "ui/devices/views/SlicerView.h"
+#include "ui/devices/views/TimeGateView.h"
+#include "ui/devices/wavetable/WavetableView.h"
 
 namespace daw::ui
 {
@@ -9,6 +20,20 @@ std::unique_ptr<DeviceView> createDeviceView (Workspace& workspace, const Device
     if (dynamic_cast<te::ExternalPlugin*> (device->plugin()) != nullptr) return std::make_unique<PluginView> (std::move (device));
     if (device->builtIn() == nullptr || device->builtIn()->type() == nullptr) return nullptr;
 
+    const auto type = item.type;
+    if (type == "eq") return std::make_unique<EqView> (std::move (device));
+    if (type == "sampler") return std::make_unique<SamplerView> (std::move (device));
+    if (type == "bass808") return std::make_unique<Bass808View> (std::move (device));
+    if (type == "compressor") return std::make_unique<CompressorView> (std::move (device));
+    if (type == "wavetable") return std::make_unique<WavetableView> (std::move (device));
+    if (type == "reverb") return std::make_unique<ReverbView> (std::move (device));
+    if (type == "delay") return std::make_unique<DelayView> (std::move (device));
+    if (type == "filter") return std::make_unique<FilterView> (std::move (device));
+    if (type == "timegate") return std::make_unique<TimeGateView> (std::move (device));
+    if (type == "slicer") return std::make_unique<SlicerView> (std::move (device));
+    if (type == "limiter") return std::make_unique<LimiterView> (std::move (device));
+    if (type == "saturator") return std::make_unique<SaturatorView> (std::move (device));
+    if (type == "utility") return std::make_unique<UtilityView> (std::move (device));
     return std::make_unique<GenericView> (std::move (device));
 }
 }
