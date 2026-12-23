@@ -35,6 +35,7 @@ private:
            reverse { "Play backwards", Icon::none, "Reverse", Button::Face::solid },
            keepPitch { "Keep the pitch when the speed changes", Icon::none, "Keep pitch", Button::Face::solid },
            replace { "Use another file", Icon::folder, "Replace", Button::Face::solid };
+    juce::Colour arcColour;                     // of the clip's track
     std::optional<ProjectDrag> change;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::Rectangle<int> title, wave;

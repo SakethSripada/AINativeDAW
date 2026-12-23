@@ -1,4 +1,5 @@
 #include "PreviewStrip.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {
@@ -89,8 +90,6 @@ void PreviewStrip::resized()
 void PreviewStrip::paint (juce::Graphics& g)
 {
     g.fillAll (colour::raised);
-    g.setColour (colour::ground);
-    g.fillRect (0, 0, getWidth(), 1);
     if (! shown) return;
 
     auto header = getLocalBounds().withTrimmedTop (1).reduced (8, 7).removeFromTop (16);
@@ -104,8 +103,7 @@ void PreviewStrip::paint (juce::Graphics& g)
     g.setColour (colour::text);
     drawText (g, shown->name, TextStyle::strong, header.withTrimmedRight (8));
 
-    g.setColour (colour::canvas);
-    g.fillRect (wave);
+    drawSunk (g, wave.toFloat(), size::radiusControl);
     const auto entry = waveforms.get (shown->file);
 
     if (entry.state == Waveforms::State::ready)
@@ -132,14 +130,13 @@ void PreviewStrip::paint (juce::Graphics& g)
 
     if (! shown->part.isEmpty())
     {
-        g.setColour (colour::on);
-        g.drawRect (wave.withLeft (xOf (shown->part.getStart())).withRight (juce::jmax (xOf (shown->part.getStart()) + 2, xOf (shown->part.getEnd()))), 1);
+        drawSolidRing (g, wave.withLeft (xOf (shown->part.getStart())).withRight (juce::jmax (xOf (shown->part.getStart()) + 2, xOf (shown->part.getEnd()))).toFloat(), size::radiusControl, colour::on);
     }
 
     if (playheadX >= 0)
     {
         g.setColour (colour::select);
-        g.fillRect (playheadX, wave.getY(), 1, wave.getHeight());
+        g.fillRect (playheadX, wave.getY(), 1, wave.getHeight() - 1);
     }
 
     g.setColour (colour::text2);

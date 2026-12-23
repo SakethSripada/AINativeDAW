@@ -1,5 +1,6 @@
 #include "AudioView.h"
 #include "commands/Properties.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {
@@ -98,6 +99,9 @@ void AudioView::update()
     const auto& project = workspace.session.project();
     const Ref ref { Kind::clip, clip->number };
 
+    if (const auto* track = workspace.scene.track (clip->owner); track != nullptr && std::exchange (arcColour, track->colour) != track->colour)
+        for (auto& s : settings) s->knob.setArcColour (track->colour);
+
     const auto valueOf = [&] (const char* name) -> std::string
     {
         const auto property = commands::findProperty (project, ref, name);
@@ -166,8 +170,6 @@ void AudioView::paint (juce::Graphics& g)
     const auto* clip = clipIn (workspace);
     if (clip == nullptr) return;
 
-    g.setColour (colour::panel);
-    g.fillRect (getLocalBounds().removeFromTop (headerHeight - 1));
     auto line = title;
     const int nameWidth = juce::jmin (line.getWidth(), (int) textWidth (clip->audio->name, TextStyle::strong) + 12);
     g.setColour (colour::text);
@@ -191,8 +193,7 @@ void AudioView::paintFile (juce::Graphics& g, const ClipItem& clip)
 {
     const auto& audio = *clip.audio;
     const auto area = wave.toFloat();
-    g.setColour (colour::canvas);
-    g.fillRoundedRectangle (area, size::radiusItem);
+    drawSunk (g, area, size::radiusControl);
     const auto entry = waveforms.get (audio.file);
 
     if (entry.waveform == nullptr)

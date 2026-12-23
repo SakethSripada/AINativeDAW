@@ -1,5 +1,6 @@
 #include "SettingsPanel.h"
 #include "ui/support/Workspace.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {
@@ -43,10 +44,7 @@ void FolderList::update()
 void FolderList::paint (juce::Graphics& g)
 {
     const auto area = view.getBounds().expanded (1).toFloat();
-    g.setColour (colour::canvas);
-    g.fillRoundedRectangle (area, size::radiusControl);
-    g.setColour (colour::outline);
-    g.drawRoundedRectangle (area.reduced (0.5f), size::radiusControl, 1.0f);
+    drawSunk (g, area, size::radiusControl);
     if (! list.empty()) return;
     g.setColour (colour::text3);
     drawText (g, emptyText, TextStyle::body, view.getBounds().withHeight (rowHeight).reduced (8, 0));

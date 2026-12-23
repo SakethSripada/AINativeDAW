@@ -80,7 +80,7 @@ private:
     void showMenu (int row);
     void showPreview (bool shouldShow);
     void beginDrag (const BrowserItem&);
-    juce::Rectangle<int> searchArea() const         { return { 8, 8, getWidth() - 16, 24 }; }
+    juce::Rectangle<int> searchArea() const         { return { 8, 8, getWidth() - 16, 26 }; }
 
     int getNumRows() override                       { return (int) tree.rows().size(); }
     void paintListBoxItem (int row, juce::Graphics&, int width, int height, bool isSelected) override;
