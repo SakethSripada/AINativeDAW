@@ -165,7 +165,7 @@ Complex strings (double position, int h)
 Complex pulse (double position, int h)
 {
     const double width = 0.5 - 0.45 * position;
-    return std::polar (std::sin (pi * h * width) / h, pi * (0.5 - h * width));
+    return std::sin (pi * h * width) / h * std::polar (1.0, pi * (0.5 - h * width));
 }
 
 Complex phaser (double position, int h)

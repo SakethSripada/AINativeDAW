@@ -65,3 +65,6 @@ if(Python3_FOUND)
     set_tests_properties(app_crash PROPERTIES TIMEOUT 180 SKIP_RETURN_CODE 77)
 endif()
 add_subdirectory(ui)
+
+add_executable(daw_playback_bench bench/playback_bench.cpp)
+target_link_libraries(daw_playback_bench PRIVATE daw_commands daw_devices daw_engine)
