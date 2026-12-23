@@ -80,8 +80,14 @@ knows; without one it gets a list of its parameters. Drawings read what the audi
 publishes through the device's meters and `AudioTap`, only while they are showing. The engine
 owns the windows of plugins (`PluginWindow.h`) and closes them before it deletes the plugin.
 
+`theme/Theme.h` holds colours, sizes and radii, and `theme/Surface.h` the shapes made of them:
+raised things to press, sunk things that hold a value, sheets with gutters between them. Views
+draw only with these. What is drawn by the hundred is copied from small pictures in a bounded
+cache (`ImageCache.h`), and `PixelGrid` keeps lines on whole pixels at 125 and 150 %.
+
 `daw_ui_bench` times painting with 100 tracks and 5000 clips, and `daw_ui_bench shots
-<folder>` draws the views to images, neither of which needs a display.
+<folder>` draws the views and a page with every control to images, neither of which needs a
+display. `daw_ui_bench kit` times single shapes.
 
 `Review` shows a proposal by running it on copies of the project and comparing the scenes, so
 what is marked is what accepting would do. New tracks appear only in the panel, because the

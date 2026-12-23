@@ -1,0 +1,208 @@
+#include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Surface.h"
+#include "ui/theme/TrackColours.h"
+#include "ui/controls/Button.h"
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
+
+using namespace daw::ui;
+using Catch::Matchers::WithinAbs;
+
+namespace
+{
+/** A picture to draw on in the coordinates of a view, at some density and place on the screen. */
+struct Canvas
+{
+    explicit Canvas (float s, juce::Point<int> origin = {}) : image (juce::Image::ARGB, 400, 400, true, juce::SoftwareImageType()), g (image)
+    {
+        g.addTransform (juce::AffineTransform::scale (s));
+        g.setOrigin (origin);
+        ImageCache::get().clear();
+    }
+
+    juce::Colour at (int x, int y) const    { return image.getPixelAt (x, y); }
+    juce::Image image;
+    juce::Graphics g;
+};
+
+double luminance (juce::Colour c)
+{
+    const auto part = [] (float v) { return v <= 0.04045f ? v / 12.92 : std::pow ((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * part (c.getFloatRed()) + 0.7152 * part (c.getFloatGreen()) + 0.0722 * part (c.getFloatBlue());
+}
+
+double contrast (juce::Colour a, juce::Colour b)
+{
+    const auto [low, high] = std::minmax ({ luminance (a), luminance (b) });
+    return (high + 0.05) / (low + 0.05);
+}
+}
+
+TEST_CASE ("the image cache is bounded and keeps what is in use", "[ui][surface]")
+{
+    Canvas canvas (1.0f);
+    auto& cache = ImageCache::get();
+    int drawn = 0;
+    const auto draw = [&] (int look) { drawCached (canvas.g, PixelGrid (canvas.g), ImageCache::Kind::dot, { 0, 0, 4, 4 }, { (juce::uint32) look }, [&] (juce::Graphics&, juce::Rectangle<float>) { ++drawn; }); };
+
+    for (int i = 1; i <= 3 * ImageCache::capacity; ++i)
+    {
+        draw (0);
+        draw (i);
+    }
+
+    CHECK (cache.size() == ImageCache::capacity);
+    CHECK (drawn == 3 * ImageCache::capacity + 1);      // the one in constant use was drawn once
+
+    LookAndFeel theme;                                  // a new theme starts without old pictures
+    CHECK (cache.size() == 0);
+    draw (0);
+    CHECK (drawn == 3 * ImageCache::capacity + 2);
+}
+
+TEST_CASE ("cached pictures have the pixels of the screen they are for", "[ui][surface]")
+{
+    for (const float scale : { 1.0f, 1.25f, 1.5f, 2.0f })
+    {
+        Canvas canvas (scale);
+        juce::Rectangle<int> asked;
+        drawCached (canvas.g, PixelGrid (canvas.g), ImageCache::Kind::dot, { 8, 8, 40, 20 }, { 1 }, [&] (juce::Graphics& g, juce::Rectangle<float> area)
+        {
+            CHECK_THAT (g.getInternalContext().getPhysicalPixelScaleFactor(), WithinAbs (scale, 1e-4));
+            asked = area.toNearestInt();
+            g.setColour (juce::Colours::white);
+            g.fillRect (area);
+        });
+
+        CHECK (asked == juce::Rectangle<int> (40, 20));
+
+        // Whole pixels up to the edge: nothing was resampled.
+        const auto place = (juce::Rectangle<float> (8, 8, 40, 20) * scale).toNearestInt();
+        CHECK (canvas.at (place.getX(), place.getY()) == juce::Colours::white);
+        CHECK (canvas.at (place.getRight() - 1, place.getBottom() - 1) == juce::Colours::white);
+        CHECK (canvas.at (place.getX() - 1, place.getY()).isTransparent());
+        CHECK (canvas.at (place.getRight(), place.getBottom() - 1).isTransparent());
+    }
+}
+
+TEST_CASE ("lines are equally thick wherever a view lies", "[ui][surface]")
+{
+    for (const float scale : { 1.0f, 1.25f, 1.5f, 1.75f, 2.0f })
+        for (int origin = 0; origin < 8; ++origin)
+        {
+            Canvas canvas (scale, { origin, origin });
+            const PixelGrid grid (canvas.g);
+            canvas.g.setColour (juce::Colours::white);
+            canvas.g.fillRect (grid.across (0, 20, 50));
+
+            int full = 0, partial = 0;
+            for (int y = 0; y < 200; ++y)
+                if (const auto alpha = canvas.at (juce::roundToInt ((float) (origin + 25) * scale), y).getAlpha(); alpha == 255) ++full;
+                else if (alpha > 0) ++partial;
+
+            CAPTURE (scale, origin);
+            CHECK (full == (scale > 1.5f ? 2 : 1));
+            CHECK (partial == 0);
+        }
+}
+
+TEST_CASE ("corners follow the size of the shape", "[ui][surface]")
+{
+    CHECK (cornerRadius (90, 22, size::radiusControl) == size::radiusControl);
+    CHECK (cornerRadius (6, 40, size::radiusItem) == 1.5f);
+    CHECK (cornerRadius (40, 8, size::radiusItem) == 2.0f);
+    CHECK (cornerRadius (40, 8, 1.0f) == 1.0f);
+    CHECK (innerRadius (size::radiusControl, 2.0f) == size::radiusNote);
+    CHECK (innerRadius (2.0f, 4.0f) == 0.0f);
+
+    const auto cornerOf = [] (float width)
+    {
+        Canvas canvas (1.0f);
+        drawClip (canvas.g, { 10, 10, width, 40 }, juce::Colours::red, juce::Colours::blue, clipBandHeight);
+        return canvas.at (10, 10).getAlpha();
+    };
+    CHECK (cornerOf (60) < 128);
+    CHECK (cornerOf (11) == 255);       // a narrow clip is square
+}
+
+TEST_CASE ("only the wanted corners are round and shapes stay in their area", "[ui][surface]")
+{
+    for (const float scale : { 1.0f, 1.25f, 2.0f })
+    {
+        const auto area = juce::Rectangle<float> (8, 8, 40, 24);
+        const auto pixels = (area * scale).toNearestInt();
+        const auto check = [&] (Canvas& c, bool isTopRound, bool isBottomRound)
+        {
+            CHECK ((c.at (pixels.getX(), pixels.getY()).getAlpha() < 128) == isTopRound);
+            CHECK ((c.at (pixels.getRight() - 1, pixels.getBottom() - 1).getAlpha() < 128) == isBottomRound);
+            for (int x = 0; x < 200; ++x)
+                for (int y = 0; y < 200; ++y)
+                    if (! pixels.contains (x, y) && ! c.at (x, y).isTransparent()) { FAIL_CHECK ("painted outside at " << x << ", " << y); return; }
+        };
+
+        Canvas flat (scale), raised (scale), sunk (scale), step (scale);
+        fillRounded (flat.g, area, juce::Colours::red, size::radiusControl, topCorners);
+        check (flat, true, false);
+        drawRaised (raised.g, area, shade::face, size::radiusControl);
+        check (raised, true, true);
+        drawSunk (sunk.g, area, size::radiusControl);
+        check (sunk, true, true);
+        drawStep (step.g, area, { juce::Colours::red, 127 });
+        check (step, true, true);
+    }
+}
+
+TEST_CASE ("large and small shapes look the same", "[ui][surface]")
+{
+    // The large one is drawn directly, the small one copied from the cache.
+    Canvas small (1.0f), large (1.0f);
+    drawRaised (small.g, { 10, 10, 60, 22 }, Shade (juce::Colours::grey), size::radiusControl);
+    drawRaised (large.g, { 10, 10, 380, 22 }, Shade (juce::Colours::grey), size::radiusControl);
+    for (int y = 8; y < 36; ++y)
+        for (int x = 8; x < 40; ++x)
+            if (small.at (x, y) != large.at (x, y)) { FAIL_CHECK ("differs at " << x << ", " << y); return; }
+}
+
+TEST_CASE ("sheet corners cost nothing where nothing changed", "[ui][surface]")
+{
+    Canvas canvas (1.0f);
+    canvas.g.reduceClipRegion (100, 0, 20, 300);
+    drawSheetCorners (canvas.g, { 0, 0, 300, 300 });
+    CHECK (ImageCache::get().size() == 0);
+
+    Canvas corner (1.0f);
+    corner.g.fillAll (juce::Colours::white);
+    drawSheetCorners (corner.g, { 0, 0, 300, 300 });
+    CHECK (corner.at (0, 0) == colour::ground);
+    CHECK (corner.at (299, 299) == colour::ground);
+    CHECK (corner.at (7, 7) == juce::Colours::white);
+}
+
+TEST_CASE ("text can be read on every surface it is meant for", "[ui][surface]")
+{
+    CHECK (contrast (colour::text3, colour::panel) >= 5.0);
+    CHECK (contrast (colour::text3, colour::raised) >= 4.5);
+    CHECK (contrast (colour::text2, colour::row) >= 5.0);
+    CHECK (contrast (colour::text2, colour::menu) >= 5.0);
+    CHECK (contrast (colour::mutedName, colour::mutedClip) >= 4.2);
+
+    for (auto& [name, base] : trackPalette())
+    {
+        CAPTURE (name);
+        const auto& c = TrackColours::of (base);
+        CHECK (contrast (colour::ink, c.base) >= 5.0);
+        CHECK (contrast (colour::ink, shade::of (c.base).bottom) >= 5.0);
+        CHECK (contrast (c.mark, c.body) >= 3.75);
+    }
+}
+
+TEST_CASE ("a button never paints outside of its bounds", "[ui][surface]")
+{
+    LookAndFeel theme;
+    Button button { "Go", Icon::none, "Go", Button::Face::solid };
+    button.setSize (60, size::controlHeight);
+    Canvas canvas (1.0f);
+    button.paintButton (canvas.g, false, false);
+    CHECK (canvas.at (30, size::controlHeight - 1).getAlpha() > 0);     // the shade under it is inside
+    CHECK (canvas.at (30, size::controlHeight).isTransparent());
+}

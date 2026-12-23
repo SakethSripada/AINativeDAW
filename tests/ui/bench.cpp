@@ -1,4 +1,5 @@
 #include "DemoSong.h"
+#include "PartsPage.h"
 #include "UiFixture.h"
 #include "commands/ClipCommands.h"
 #include "commands/PatternCommands.h"
@@ -11,6 +12,7 @@
 
 /** daw_ui_bench shots <folder>     draws the views of a small song at twice the size
     daw_ui_bench                    times painting of a large project at 1600 x 1000, in both pixel densities
+    daw_ui_bench kit                times the shapes of Surface.h that views draw by the hundred
     daw_ui_bench autosave           times what an autosave and starting an export cost with 100 tracks and 2000 clips
 
     Everything is drawn by JUCE's software renderer into an image, as on Linux. Times on a
@@ -174,6 +176,42 @@ int runBenchmark()
     return measureAll (*ui, 1.0f) && measureAll (*ui, 2.0f) ? 0 : 1;
 }
 
+/** An empty view of the usual size to draw on. */
+int measureKit()
+{
+    juce::Component view;
+    view.setSize (1600, 1000);
+    const auto& colours = ui::TrackColours::of (ui::trackPalette()[0].colour);
+
+    for (const float scale : { 1.0f, 2.0f })
+    {
+        Painter painter (view, scale);
+        juce::Graphics g (painter.image);
+        g.addTransform (juce::AffineTransform::scale (scale));
+        std::cout << "\nat " << scale << "x, milliseconds" << juce::String().paddedRight (' ', 21) << "   median      95%      max\n";
+
+        const auto measureShapes = [&] (const char* name, int count, juce::Rectangle<int> size, auto&& draw)
+        {
+            Times times { name, {} };
+            const int columns = 1600 / (size.getWidth() + 2);
+            for (int run = 0; run < 30; ++run)
+                times.values.push_back (milliseconds ([&] { for (int i = 0; i < count; ++i) draw (size.translated (i % columns * (size.getWidth() + 2), i / columns * (size.getHeight() + 2)).toFloat(), i); }));
+            times.print();
+        };
+
+        measureShapes ("200 clips", 200, { 125, 44 }, [&] (auto area, int) { ui::drawClip (g, area, colours.base, colours.body, ui::clipBandHeight); });
+        measureShapes ("600 steps", 600, { 24, 22 }, [&] (auto area, int i) { ui::drawStep (g, area, { colours.base, i % 3 == 0 ? 40 + i % 80 : 0, 1, i / 4 % 2 == 0 }); });
+        measureShapes ("600 notes", 600, { 40, 13 }, [&] (auto area, int i) { ui::drawNote (g, area, colours.forVelocity (i % 127)); });
+        measureShapes ("200 small knobs", 200, { 22, 22 }, [&] (auto area, int i) { ui::drawKnob (g, area, i / 200.0, 0.0, colours.base, false); });
+        measureShapes ("200 buttons", 200, { 60, 22 }, [&] (auto area, int) { ui::drawRaised (g, area, ui::shade::face, ui::size::radiusControl); });
+        measureShapes ("200 fields", 200, { 60, 22 }, [&] (auto area, int) { ui::drawSunk (g, area, ui::size::radiusControl); });
+        measureShapes ("200 marks", 200, { 3, 40 }, [&] (auto area, int) { ui::drawPill (g, area, colours.base); });
+        measureShapes ("20 rows, drawn directly", 20, { 280, 46 }, [&] (auto area, int) { ui::drawRaised (g, area, ui::shade::row, ui::size::radiusControl); });
+    }
+
+    return 0;
+}
+
 int measureAutosave()
 {
     UiFixture ui { largeSong (100, 2000) };
@@ -255,9 +293,9 @@ std::string settingsFor (const std::string& device)
     return {};
 }
 
-void save (juce::Component& c, const juce::File& file)
+void save (juce::Component& c, const juce::File& file, float scale = 2.0f)
 {
-    Painter painter (c, 2.0f);
+    Painter painter (c, scale);
     painter.paint (c.getLocalBounds());
     file.deleteFile();
     juce::FileOutputStream out (file);
@@ -302,6 +340,11 @@ int saveShots (const juce::File& folder)
     folder.createDirectory();
     UiFixture ui { demoSong };
     if (! ui.problem.empty()) { std::cerr << ui.problem << "\n"; return 1; }
+
+    {
+        PartsPage parts;
+        for (const float scale : { 1.0f, 1.25f, 1.5f, 2.0f }) save (parts, folder.getChildFile ("parts-" + juce::String (juce::roundToInt (scale * 100.0f)) + ".png"), scale);
+    }
 
     auto& view = *ui.view;
     auto& w = view.state();
@@ -374,6 +417,7 @@ int main (int argc, char** argv)
 {
     daw::MessageThread messageThread;
     if (argc == 3 && juce::String (argv[1]) == "shots") return daw::test::saveShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
+    if (argc == 2 && juce::String (argv[1]) == "kit") return daw::test::measureKit();
     if (argc == 2 && juce::String (argv[1]) == "autosave") return daw::test::measureAutosave();
     return daw::test::runBenchmark();
 }
