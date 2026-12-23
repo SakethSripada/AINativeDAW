@@ -159,6 +159,19 @@ index 27fe1c3..c09122f 100644
      };
  
      typeIndex = typeNameToIndex (typeName);
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_PluginNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_PluginNode.cpp
+index 2f55d8c..fc3e8b2 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_PluginNode.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_PluginNode.cpp
+@@ -258,7 +258,7 @@ void PluginNode::process (ProcessContext& pc)
+             if (subBlockNum == 0)
+                 outputBuffers.midi.swapWith (midiMessageArray);
+             else
+-                outputBuffers.midi.mergeFrom (midiMessageArray);
++                outputBuffers.midi.mergeFromWithOffset (midiMessageArray, subBlockTimeRange.getStart().inSeconds());     // DAW: they were made relative above
+ 
+             numSamplesDone += numSamplesThisBlock;
+             numSamplesLeft -= numSamplesThisBlock;
 diff --git a/modules/tracktion_engine/playback/graph/tracktion_WaveNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_WaveNode.cpp
 index 1993f02..5f4476e 100644
 --- a/modules/tracktion_engine/playback/graph/tracktion_WaveNode.cpp
