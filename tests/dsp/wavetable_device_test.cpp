@@ -1,5 +1,6 @@
 #include "DeviceTests.h"
 #include "Spectrum.h"
+#include "dsp/control/TempoSync.h"
 #include "dsp/core/Math.h"
 #include "dsp/devices/wavetable/WavetableDevice.h"
 #include "dsp/synth/Wavetable.h"
@@ -387,7 +388,7 @@ TEST_CASE ("modulation covers the stated share of a range", "[dsp][wavetable]")
 TEST_CASE ("a synced LFO follows the song", "[dsp][wavetable]")
 {
     // A square LFO of one beat on the level: loud in the first half of each beat, silent in the second.
-    const std::initializer_list<Setting> settings { playSine, { "lfo1.shape", 4 }, { "lfo1.sync", 1 }, { "lfo1.length", 11 }, { "lfo1.mode", 1 },
+    const std::initializer_list<Setting> settings { playSine, { "lfo1.shape", 4 }, { "lfo1.sync", 1 }, { "lfo1.length", (float) noteLengthIndex ("1/4") }, { "lfo1.mode", 1 },
                                                     { "mod1.source", 5 }, { "mod1.target", 11 }, { "mod1.amount", 100 } };
 
     // The note starts at a third of a beat, which must not shift the pattern. A beat is 24000 samples.

@@ -1,26 +1,32 @@
 #pragma once
 
+#include "dsp/control/TempoSync.h"
 #include "dsp/core/Math.h"
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <string_view>
 
 namespace daw::dsp
 {
-/** Note lengths that a tempo-synced rate can take. */
-struct SyncedLength
+/** The lengths a synced cycle can have: those of TempoSync.h, then slower ones in bars of 4/4. */
+struct LfoLength
 {
-    static constexpr std::array<std::string_view, 24> names {
-        "1/64", "1/32 triplet", "1/32", "1/16 triplet", "1/32 dotted", "1/16", "1/8 triplet", "1/16 dotted", "1/8",
-        "1/4 triplet", "1/8 dotted", "1/4", "1/2 triplet", "1/4 dotted", "1/2", "1/2 dotted",
-        "1 bar", "1.5 bars", "2 bars", "3 bars", "4 bars", "8 bars", "16 bars", "32 bars" };
+    static constexpr std::array<std::string_view, 5> bars { "3 bars", "4 bars", "8 bars", "16 bars", "32 bars" };
+    static constexpr auto names = []
+    {
+        std::array<std::string_view, noteLengthNames.size() + bars.size()> all {};
+        std::copy (bars.begin(), bars.end(), std::copy (noteLengthNames.begin(), noteLengthNames.end(), all.begin()));
+        return all;
+    }();
 
-    static constexpr std::array<double, names.size()> beats {
-        1.0 / 16, 1.0 / 12, 1.0 / 8, 1.0 / 6, 3.0 / 16, 1.0 / 4, 1.0 / 3, 3.0 / 8, 1.0 / 2,
-        2.0 / 3, 3.0 / 4, 1, 4.0 / 3, 3.0 / 2, 2, 3,
-        4, 6, 8, 12, 16, 32, 64, 128 };
-
-    static constexpr int quarter = 11;
+    /** In quarter notes. */
+    static constexpr double beats (int index)
+    {
+        constexpr double slower[] { 12, 16, 32, 64, 128 };
+        const auto numShort = (int) noteLengthNames.size();
+        return index < numShort ? noteLengthBeats (index) : slower[index - numShort];
+    }
 };
 
 enum class LfoShape { sine, triangle, sawUp, sawDown, square, sampleAndHold, smoothRandom, steps, points };
