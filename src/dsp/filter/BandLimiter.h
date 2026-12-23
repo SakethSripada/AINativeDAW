@@ -10,6 +10,8 @@ namespace daw::dsp
 class BandLimiter
 {
 public:
+    BandLimiter()                               { resonance.snap (0.70710678f); }
+
     void prepare (double rate)
     {
         sampleRate = rate;

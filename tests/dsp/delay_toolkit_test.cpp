@@ -41,7 +41,7 @@ TEST_CASE ("sinc reads are exact on samples and accurate between them", "[dsp]")
 TEST_CASE ("reading faster than real time does not alias", "[dsp]")
 {
     // A 20 kHz tone read at double speed would come out at 8 kHz.
-    const auto& table = SincTable::taps32();
+    const auto& table = SincTable<32>::shared();
     std::vector<float> input (40000), output;
 
     for (std::size_t i = 0; i < input.size(); ++i)

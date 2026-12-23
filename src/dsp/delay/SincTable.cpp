@@ -21,9 +21,9 @@ double besselI0 (double x)
 }
 }
 
-SincTable::SincTable (int taps, int cutoffs, double kaiserBeta)
-    : numTaps (taps), numCutoffs (cutoffs),
-      weights ((std::size_t) taps * (numPhases + 1) * (std::size_t) cutoffs)
+template <int numTaps>
+SincTable<numTaps>::SincTable (int cutoffs, double kaiserBeta)
+    : numCutoffs (cutoffs), weights ((std::size_t) (numTaps * (numPhases + 1) * cutoffs))
 {
     const double halfWidth = numTaps / 2;
     auto* kernel = weights.data();
@@ -35,7 +35,7 @@ SincTable::SincTable (int taps, int cutoffs, double kaiserBeta)
         for (int phase = 0; phase <= numPhases; ++phase, kernel += numTaps)
         {
             double sum = 0;
-            double exact[maxTaps];
+            double exact[numTaps];
 
             for (int i = 0; i < numTaps; ++i)
             {
@@ -56,14 +56,19 @@ SincTable::SincTable (int taps, int cutoffs, double kaiserBeta)
     }
 }
 
-int SincTable::cutoffFor (double speed) const
+template <int numTaps>
+int SincTable<numTaps>::cutoffFor (double speed) const
 {
     // A few percent over normal speed only folds what is already above 20 kHz.
     const double magnitude = std::abs (speed);
     return magnitude < 1.03 ? 0 : std::min (numCutoffs - 1, (int) std::ceil (std::log2 (magnitude) * cutoffsPerOctave));
 }
 
-const SincTable& SincTable::taps32()    { static const SincTable table (32, 9, 9.0); return table; }
-const SincTable& SincTable::taps16()    { static const SincTable table (16, 9, 7.0); return table; }
-const SincTable& SincTable::taps8()     { static const SincTable table (8, 1, 5.0);  return table; }
+template <> const SincTable<32>& SincTable<32>::shared()    { static const SincTable table (9, 9.0); return table; }
+template <> const SincTable<16>& SincTable<16>::shared()    { static const SincTable table (9, 7.0); return table; }
+template <> const SincTable<8>& SincTable<8>::shared()      { static const SincTable table (1, 5.0); return table; }
+
+template class SincTable<32>;
+template class SincTable<16>;
+template class SincTable<8>;
 }

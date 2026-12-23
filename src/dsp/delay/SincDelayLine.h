@@ -3,7 +3,6 @@
 #include "dsp/delay/SincTable.h"
 #include <algorithm>
 #include <bit>
-#include <cmath>
 #include <cstddef>
 
 namespace daw::dsp
@@ -21,7 +20,7 @@ public:
 
     void prepare (int maxDelay)
     {
-        table = &SincTable::taps16();
+        table = &SincTable<numTaps>::shared();
         const auto size = std::bit_ceil ((std::size_t) maxDelay + 2 * maxRun);
         data.assign (size + maxRun, 0.0f);
         mask = size - 1;
@@ -47,6 +46,16 @@ public:
     /** Pushes up to maxRun samples. */
     void push (const float* x, int count)
     {
+        const auto start = (writeIndex + 1) & mask;
+
+        // Clear of both ends of the ring there is nothing to wrap or repeat.
+        if (start >= (std::size_t) maxRun && start + (std::size_t) count <= mask + 1)
+        {
+            std::copy_n (x, count, data.data() + start);
+            writeIndex = start + (std::size_t) count - 1;
+            return;
+        }
+
         for (int i = 0; i < count; ++i)
             push (x[i]);
     }
@@ -60,19 +69,22 @@ public:
     /** The delay must be at least minInterpolatedDelay. */
     float read (double delay, int cutoff = 0) const
     {
-        const int older = (int) std::ceil (delay);
+        // Rounds up. std::ceil is a library call on baseline x86, and this runs for every sample.
+        const int whole = (int) delay, older = whole + (whole < delay ? 1 : 0);
         const double fraction = older - delay;
 
         if (fraction == 0.0 && cutoff == 0)
             return read (older);
 
-        const int half = table->taps() / 2;
-        return table->read (run (older + half - 1) + half - 1, fraction, cutoff);
+        constexpr int before = numTaps / 2 - 1;
+        return table->read (run (older + before) + before, fraction, cutoff);
     }
 
     int cutoffFor (double speed) const      { return table->cutoffFor (speed); }
 
 private:
+    static constexpr int numTaps = 16;
+
     void store (std::size_t index, float x)
     {
         data[index] = x;
@@ -81,7 +93,7 @@ private:
             data[mask + 1 + index] = x;
     }
 
-    const SincTable* table = nullptr;
+    const SincTable<numTaps>* table = nullptr;
     std::vector<float> data;
     std::size_t mask = 0, writeIndex = 0;
 };
