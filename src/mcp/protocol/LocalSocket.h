@@ -1,6 +1,7 @@
 #pragma once
 
 #include "base/Result.h"
+#include "mcp/protocol/Address.h"
 #include <asio.hpp>
 #include <functional>
 #include <memory>
@@ -15,10 +16,6 @@ using LocalSocket = asio::windows::stream_handle;
 #else
 using LocalSocket = asio::local::stream_protocol::socket;
 #endif
-
-/** Where this user's DAW listens unless told otherwise: a socket's path or a pipe's name.
-    The environment variable DAW_MCP_SOCKET overrides it. */
-std::string defaultAddress();
 
 /** Fails if nothing listens there, or if what does belongs to another user. */
 Result<LocalSocket> connectTo (const std::string& address, asio::io_context&);

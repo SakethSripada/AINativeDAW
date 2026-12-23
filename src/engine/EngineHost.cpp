@@ -1,4 +1,5 @@
 #include "EngineHost.h"
+#include "devices/DevicePlugin.h"
 #include "model/Patterns.h"
 
 namespace daw
@@ -60,7 +61,9 @@ public:
 
 std::unique_ptr<te::Engine> createEngine (const juce::String& applicationName)
 {
-    return std::make_unique<te::Engine> (applicationName, std::make_unique<UI>(), std::make_unique<Behaviour>());
+    auto engine = std::make_unique<te::Engine> (applicationName, std::make_unique<UI>(), std::make_unique<Behaviour>());
+    engine->getPluginManager().createBuiltInType<devices::DevicePlugin>();
+    return engine;
 }
 
 std::unique_ptr<Project> createProject (te::Engine& engine)

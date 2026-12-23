@@ -1,6 +1,8 @@
 #include "Query.h"
 #include "base/Text.h"
+#include "commands/DeviceCommands.h"
 #include "commands/PatternCommands.h"
+#include "commands/Properties.h"
 #include "commands/Selection.h"
 #include "model/Patterns.h"
 
@@ -36,7 +38,7 @@ std::string trackLine (const Project& p, const te::Track& track)
     if (Project::rootPitch (track) != 60) text += " root=" + value (p, ref, "root");
 
     std::string devices;
-    for (auto* d : p.devicesOn (ref)) devices += (devices.empty() ? " | " : " > ") + Ref { Kind::device, Project::numberOf (d->state) }.toString() + " " + quoteText (d->getName().toStdString());
+    for (auto* d : p.devicesOn (ref)) devices += (devices.empty() ? " | " : " > ") + Ref { Kind::device, Project::numberOf (d->state) }.toString() + " " + quoteUnlessWord (d->getName().toStdString());
     return text + devices;
 }
 
@@ -132,15 +134,18 @@ std::string describe (const Session& session, Ref ref)
             return clipLine (p, clip) + "\n" + patternLine (p, clip.pattern) + "\n" + *notesText (p, clip.pattern, {});
         }
 
-        case Kind::master:
         case Kind::device:
-            break;
+            return describeDevice (p, ref);
+
+        case Kind::master:
+        {
+            auto text = "master vol=" + value (p, ref, "vol") + " pan=" + value (p, ref, "pan");
+            for (auto* d : p.devicesOn (ref)) text += "\n" + describeDevice (p, { Kind::device, Project::numberOf (d->state) });
+            return text;
+        }
     }
 
-    std::string text = ref.toString() + " " + quoteText (p.nameOf (ref));
-    for (auto& property : Registry::get().properties())
-        if (property.kind == ref.kind) text += " " + property.name + "=" + quoteUnlessWord (property.get (p, ref));
-    return text;
+    return {};
 }
 
 Result<std::string> readItem (const Session& session, const std::string& item)
@@ -192,8 +197,8 @@ Result<std::string> readItem (const Session& session, const std::string& item)
         return notesText (p, pattern, bars);
     }
 
-    const auto* info = Registry::get().findProperty (ref->kind, property);
-    if (info == nullptr) return Error { "a " + std::string (kindName (ref->kind)) + " has no '" + property + "'" };
+    const auto info = findProperty (p, *ref, property);
+    if (! info) return info.error();
     return ref->toString() + "." + property + "=" + quoteUnlessWord (info->get (p, *ref));
 }
 
@@ -260,10 +265,13 @@ std::string help (const std::string& topic)
                "%50 is a 50% chance; p-30 pan; f10 cents; m muted. Defaults for a lane: Hat(v90 .5): ...\n"
                "example: 'Kick: 1 2.75 | 1 2.5; Hat(v90): 1..4.5/.5 | 1..3.5/.5 4:1v110-50*8'";
 
+    if (const auto text = helpForDevice (topic); ! text.empty())
+        return text;
+
     std::string properties;
     for (auto& p : registry.properties())
         if (kindName (p.kind) == topic)
-            properties += "\n  " + p.name + ": " + p.doc + (p.min != p.max ? ", " + printNumber (p.min) + ".." + printNumber (p.max, p.unit) : "") + (p.set ? "" : " (read only)");
+            properties += "\n  " + p.name + ": " + p.doc + (printRange (p).empty() ? "" : ", " + printRange (p)) + (p.set ? "" : " (read only)");
 
     std::string matches;
     for (auto& c : registry.commands())
@@ -275,6 +283,6 @@ std::string help (const std::string& topic)
 
     std::string all;
     for (auto& c : registry.commands()) all += (all.empty() ? "" : " ") + c.id;
-    return "nothing about '" + topic + "'. Topics: notes, song, track, pattern, clip. Commands: " + all;
+    return "nothing about '" + topic + "'. Topics: notes, song, track, pattern, clip, device, devices. Commands: " + all;
 }
 }

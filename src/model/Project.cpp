@@ -51,7 +51,10 @@ Project::Project (std::unique_ptr<te::Edit> edit)
 
 std::unique_ptr<Project> Project::createCopyForChecking() const
 {
-    return std::make_unique<Project> (te::Edit::createEditForExamining (content->engine, content->state.createCopy()));
+    te::Edit::Options options { content->engine, content->state.createCopy(), te::ProjectItemID::createNewID (te::ProjectID {}) };
+    options.role = te::Edit::forExamining;
+    options.editFileRetriever = content->editFileRetriever;
+    return std::make_unique<Project> (te::Edit::createEdit (options));
 }
 
 void Project::assignMissingRefs()

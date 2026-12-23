@@ -1,5 +1,5 @@
 #include "Selection.h"
-#include "commands/Registry.h"
+#include "commands/Properties.h"
 #include "model/Patterns.h"
 
 namespace daw::commands
@@ -31,10 +31,14 @@ Result<std::vector<Condition>> parseConditions (const std::string& filter)
 
 Result<bool> matches (const Project& project, Ref ref, const Condition& c)
 {
-    const auto* property = Registry::get().findProperty (ref.kind, c.property);
+    const auto property = findProperty (project, ref, c.property);
 
-    if (property == nullptr)
-        return Error { "a " + std::string (kindName (ref.kind)) + " has no '" + c.property + "'" };
+    if (! property)
+    {
+        // Each device has its own parameters, so not having one is just not a match.
+        if (ref.kind == Kind::device) return false;
+        return property.error();
+    }
 
     const auto actual = property->get (project, ref);
 

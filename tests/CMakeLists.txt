@@ -12,11 +12,27 @@ add_executable(daw_tests
     EngineFixture.h
     engine_smoke_test.cpp
     patterns_test.cpp
+    ai/proposals_test.cpp
     commands/script_test.cpp
-    commands/session_test.cpp)
+    commands/session_test.cpp
+    devices/device_plugin_test.cpp
+    mcp/protocol_test.cpp
+    mcp/server_test.cpp
+    mcp/tools_test.cpp)
 
 target_include_directories(daw_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
-target_link_libraries(daw_tests PRIVATE daw_commands daw_engine Catch2::Catch2)
+target_link_libraries(daw_tests PRIVATE daw_ai daw_commands daw_devices daw_mcp daw_engine Catch2::Catch2)
 
+daw_use_precompiled_headers(daw_tests)
+set_source_files_properties(mcp/server_test.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)     # Asio, as in src/mcp
 catch_discover_tests(daw_tests)
+
+# The real programs, as a client uses them.
+find_package(Python3 COMPONENTS Interpreter)
+
+if(Python3_FOUND)
+    add_test(NAME mcp_end_to_end
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/mcp/end_to_end.py $<TARGET_FILE:daw-headless> $<TARGET_FILE:daw-mcp>)
+    set_tests_properties(mcp_end_to_end PROPERTIES TIMEOUT 120)
+endif()

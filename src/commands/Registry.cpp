@@ -1,4 +1,5 @@
 #include "Registry.h"
+#include "commands/DeviceCommands.h"
 #include "commands/NoteCommands.h"
 #include "commands/PatternCommands.h"
 #include "commands/SongCommands.h"
@@ -15,6 +16,7 @@ const Registry& Registry::get()
         addTrackCommands (r);
         addPatternCommands (r);
         addNoteCommands (r);
+        addDeviceCommands (r);
         return r;
     }();
 

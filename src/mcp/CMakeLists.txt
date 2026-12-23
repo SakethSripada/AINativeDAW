@@ -1,5 +1,6 @@
 # The protocol and the local connection. No JUCE here, so that daw-mcp stays small and starts at once.
 add_library(daw_mcp_protocol STATIC
+    protocol/Address.h
     protocol/Json.h
     protocol/LineReader.cpp
     protocol/LineReader.h
@@ -50,3 +51,7 @@ add_library(daw_mcp STATIC
     Tools.h)
 
 target_link_libraries(daw_mcp PUBLIC daw_ai daw_mcp_protocol)
+daw_use_precompiled_headers(daw_mcp)
+
+# On Windows Asio has to come before anything that includes windows.h.
+set_source_files_properties(MessageThreadQueue.cpp Server.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)

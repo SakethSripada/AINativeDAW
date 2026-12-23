@@ -1,7 +1,7 @@
 #include "engine/EngineHost.h"
 #include "mcp/Server.h"
 #include "mcp/Tools.h"
-#include "mcp/protocol/LocalSocket.h"
+#include "mcp/protocol/Address.h"
 #include <csignal>
 #include <iostream>
 

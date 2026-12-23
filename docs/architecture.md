@@ -11,11 +11,11 @@ instruments and effects, and the interface.
        \            |            /
                 commands               one registry, one undo history
                     |
-                  model                patterns, clips, refs
+              model, devices           patterns, clips, refs; built-in instruments and effects
                     |
         Tracktion Engine and JUCE      playback graph, plugins, audio devices
                     |
-                   dsp                 instruments and effects, no dependencies
+                   dsp                 signal processing, no dependencies
 ```
 
 ## Commands
@@ -77,9 +77,14 @@ that uses the engine.
 ## Instruments and effects
 
 `src/dsp` has no dependency on JUCE or Tracktion. A device implements `Processor.h` and
-describes its parameters in one table. A single adapter hosts all of them in the engine, so
-a new device needs no code outside its own folder except, if it wants one, a custom view.
-The tests that every device must pass are in `tests/dsp/DeviceTests.h`.
+describes its parameters in one table. `src/devices` holds the catalog and a single adapter,
+`DevicePlugin`, that hosts all of them in the engine. The commands, help and saved projects
+follow from the table, so a new device needs a line in `Catalog.cpp` and nothing else outside
+its folder except, if it wants one, a custom view. The tests that every device must pass are
+in `tests/dsp/DeviceTests.h`.
+
+Slides, per-note pan and fine pitch have no standard MIDI form. For the built-in
+instruments they travel as controllers that MIDI leaves undefined (`NoteExpression.h`).
 
 ## Dependencies
 
