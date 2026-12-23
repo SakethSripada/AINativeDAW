@@ -16,7 +16,8 @@ application.
 - [x] Main window, arrangement, step sequencer and piano roll
 - [ ] Mixer and device views
 - [x] MCP server and proposals ([agents.md](agents.md)), without an interface to review them yet
-- [ ] Sample browser and audio clips
+- [x] Audio clips as commands
+- [ ] Sample browser, and audio clips in the arrangement
 - [x] Saving, and export to WAV, AIFF and FLAC
 - [ ] Autosave and recovery
 
@@ -25,11 +26,12 @@ application.
 - [x] VST3 and Audio Unit plugins, scanned in a separate process, with their parameters
       available to commands
 - [ ] Plugin windows, presets and snapshots
-- [ ] Recording audio and MIDI, with takes
+- [x] Recording audio and MIDI into tracks, without an interface for it yet
+- [ ] Choosing between takes
 - [x] Automation as commands
 - [ ] Automation lanes, and modulation
 - [x] Sends and buses
-- [ ] Sections and markers
+- [x] Sections
 - [ ] Audio analysis for agents: level, spectrum, key, tempo, timing
 - [ ] Stem export and MP3
 

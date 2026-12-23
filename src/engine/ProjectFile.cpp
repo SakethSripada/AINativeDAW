@@ -26,6 +26,7 @@ Status save (const Project& project, const juce::File& file)
     project.edit().flushState();
     auto state = project.edit().state.createCopy();
     state.getChildWithName (ids::project).setProperty (version, formatVersion, nullptr);
+    state.removeChild (state.getChildWithName (te::IDs::INPUTDEVICES), nullptr);        // which tracks are ready to record isn't part of the song
     const auto folder = file.getParentDirectory();
 
     forEachPath (state, [&] (juce::ValueTree tree, const juce::Identifier& path)

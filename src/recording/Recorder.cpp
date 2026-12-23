@@ -1,0 +1,155 @@
+#include "Recorder.h"
+
+namespace daw::recording
+{
+namespace
+{
+/** The notes of every time around the loop. */
+std::vector<notation::Note> notesOf (const te::MidiClip& clip)
+{
+    std::vector<const te::MidiList*> lists;
+
+    if (clip.hasAnyTakes())
+    {
+        for (int i = 0; auto* list = clip.getTakeSequence (i); ++i) lists.push_back (list);
+    }
+    else
+    {
+        lists.push_back (&clip.getSequence());
+    }
+
+    const auto clipStart = notation::fromBeats (clip.getContentStartBeat().inBeats());
+    std::vector<notation::Note> notes;
+
+    for (auto* list : lists)
+        for (auto* n : list->getNotes())
+        {
+            notation::Note note;
+            note.start = std::max<Ticks> (0, clipStart + notation::fromBeats (n->getStartBeat().inBeats()));
+            note.length = std::max<Ticks> (1, notation::fromBeats (n->getLengthBeats().inBeats()));
+            note.pitch = n->getNoteNumber();
+            note.velocity = std::clamp (n->getVelocity(), 1, 127);
+            notes.push_back (note);
+        }
+
+    std::sort (notes.begin(), notes.end());
+    return notes;
+}
+
+std::vector<juce::File> filesOf (const te::WaveAudioClip& clip)
+{
+    // The engine stores paths inside the project's folder relative to it.
+    const auto fileIn = [&] (const juce::ValueTree& tree) { return te::SourceFileReference::findFileFromString (clip.edit, tree[te::IDs::source].toString()); };
+    std::vector<juce::File> files;
+    for (const auto& take : clip.state.getChildWithName (te::IDs::TAKES)) files.push_back (fileIn (take));
+    if (files.empty()) files.push_back (fileIn (clip.state));
+    return files;
+}
+}
+
+Recorder::Recorder (commands::Session& s, Inputs& i)
+    : session (s), inputs (i), control (s.project().edit().getTransport())
+{
+    control.addListener (this);
+}
+
+Recorder::~Recorder()
+{
+    control.removeListener (this);
+}
+
+bool Recorder::isRecording() const          { return control.isRecording(); }
+
+Status Recorder::start (int countInBars)
+{
+    if (isRecording()) return Ok {};
+    if (inputs.armedTracks().empty()) return Error { "no track is ready to record" };
+    if (control.edit.engine.getDeviceManager().getDefaultWaveOutDevice() == nullptr) return Error { "recording needs a sound card, which keeps the time" };
+
+    if (control.looping && control.getLoopRange().getLength() < te::TimeDuration::fromSeconds (2.0))
+        return Error { "a loop has to be at least 2 seconds long to record in it" };
+
+    using CountIn = te::Edit::CountIn;
+    control.edit.setCountInMode (countInBars <= 0 ? CountIn::none : countInBars == 1 ? CountIn::oneBar : CountIn::twoBar);
+    inputs.connect();
+    control.record (false);
+    if (! isRecording()) return Error { "recording could not start" };
+    return Ok {};
+}
+
+Result<std::vector<Ref>> Recorder::stop()
+{
+    if (isRecording())
+    {
+        const juce::ScopedValueSetter<bool> here (isStopping, true);
+        control.stop (false, false);
+    }
+
+    return keep();
+}
+
+void Recorder::discard()
+{
+    if (isRecording()) control.stop (true, false);
+}
+
+Result<std::vector<Ref>> Recorder::keep()
+{
+    cancelPendingUpdate();
+    if (takes.empty()) return std::vector<Ref> {};
+    const auto made = std::exchange (takes, {});
+    std::vector<Ref> clips;
+
+    const auto outcome = session.apply ("Record", "user", [&] (commands::Transaction& t) -> Status
+    {
+        const auto added = add (t, made);
+        if (! added) return added.error();
+        clips = *added;
+        return Ok {};
+    });
+
+    if (! outcome) return outcome.error();
+    return clips;
+}
+
+void Recorder::handleAsyncUpdate()
+{
+    if (const auto kept = keep(); ! kept && onProblem) onProblem (kept.error().message);
+}
+
+//==============================================================================
+void Recorder::recordingAboutToStop (te::InputDeviceInstance&, te::EditItemID)
+{
+    // What the engine adds next has to be alone in its undo step, to be taken back.
+    session.cancelGesture();
+    session.project().undo().beginNewTransaction();
+}
+
+void Recorder::recordingFinished (te::InputDeviceInstance&, te::EditItemID target, const juce::ReferenceCountedArray<te::Clip>& clips)
+{
+    auto& edit = control.edit;
+    const auto* track = te::findTrackForID (edit, target);
+    const int number = track != nullptr ? Project::numberOf (track->state) : 0;
+    const auto toTicks = [&] (te::TimePosition t) { return notation::fromBeats (edit.tempoSequence.toBeats (t).inBeats()); };
+    std::set<const te::Clip*> seen;             // a clip is listed once for each take
+
+    for (auto* clip : clips)
+    {
+        if (! seen.insert (clip).second) continue;
+        const auto position = clip->getPosition();
+        const auto start = std::max<Ticks> (0, toTicks (position.getStart())), end = toTicks (position.getEnd());
+
+        if (const auto* midi = dynamic_cast<const te::MidiClip*> (clip))
+        {
+            if (auto notes = notesOf (*midi); ! notes.empty()) takes.notes.push_back ({ number, start, end, std::move (notes), control.looping });
+        }
+        else if (const auto* wave = dynamic_cast<const te::WaveAudioClip*> (clip))
+        {
+            takes.audio.push_back ({ number, start, end - start, filesOf (*wave) });
+        }
+    }
+
+    session.project().undo().undoCurrentTransactionOnly();
+    if (! isStopping) triggerAsyncUpdate();
+}
+}

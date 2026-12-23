@@ -1,6 +1,7 @@
 #include "mcp/MessageThreadQueue.h"
 #include "mcp/Server.h"
 #include "mcp/protocol/LocalSocket.h"
+#include "platform/MessageThread.h"
 #include <catch2/catch_session.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <future>
@@ -218,7 +219,7 @@ TEST_CASE_METHOD (Fixture, "a socket left by a crash is replaced", "[mcp]")
 // The tests run beside the message loop, as clients do beside the application's.
 int main (int argc, char* argv[])
 {
-    juce::ScopedJuceInitialiser_GUI juce;
+    daw::MessageThread messageThread;
     std::atomic<int> result { 1 };
 
     std::thread tests ([&]
@@ -227,7 +228,7 @@ int main (int argc, char* argv[])
         juce::MessageManager::getInstance()->stopDispatchLoop();
     });
 
-    juce::MessageManager::getInstance()->runDispatchLoop();
+    messageThread.run();
     tests.join();
     return result;
 }

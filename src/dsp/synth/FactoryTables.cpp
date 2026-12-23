@@ -102,7 +102,8 @@ double formants (int h, const std::array<double, 3>& hertz)
     which leaves little room for loudness. The fundamental stays put, so tables line up. */
 Complex scattered (double amplitude, int h)
 {
-    return std::polar (amplitude, h == 1 ? 0.0 : pi * Random::hash (11, (std::uint64_t) h));
+    // Not polar (amplitude, ...), which is undefined for the negative amplitudes that some tables have.
+    return amplitude * std::polar (1.0, h == 1 ? 0.0 : pi * Random::hash (11, (std::uint64_t) h));
 }
 
 Complex basicShape (double position, int h)

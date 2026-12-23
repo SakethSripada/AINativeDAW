@@ -1,0 +1,105 @@
+#include "SectionCommands.h"
+#include "commands/Properties.h"
+#include "commands/Rearrange.h"
+#include "model/Sections.h"
+
+namespace daw::commands
+{
+namespace
+{
+Result<sections::Section> sectionFor (const Transaction& t, SectionRef ref)
+{
+    if (const auto section = sections::find (t.project, ref.number)) return *section;
+    return Error { "there is no " + Ref (ref).toString() };
+}
+}
+
+Result<SectionRef> SectionAdd::run (Transaction& t, const Args& a)
+{
+    const auto ref = sections::add (t.project, a.name, t.project.toTicks (a.at));
+    if (! ref) return ref.error();
+    t.added (*ref);
+    return SectionRef { ref->number };
+}
+
+Result<SectionRef> SectionCopy::run (Transaction& t, const Args& a)
+{
+    const auto section = sectionFor (t, a.section);
+    if (! section) return section.error();
+    const auto to = a.to ? t.project.toTicks (*a.to) : section->end;
+
+    if (auto status = rearrange (t, { { 0, to }, { section->start, section->end, 0, true }, { to, restOfSong } }); ! status) return status.error();
+
+    for (auto& s : sections::all (t.project))
+        if (s.start == to)
+        {
+            if (a.name) sections::setName (t.project, s.number, *a.name);
+            return SectionRef { s.number };
+        }
+
+    return Error { "the section could not be copied" };
+}
+
+Result<Ok> SectionMove::run (Transaction& t, const Args& a)
+{
+    const auto section = sectionFor (t, a.section);
+    if (! section) return section.error();
+    const auto to = t.project.toTicks (a.to);
+    const Piece moved { section->start, section->end };
+
+    if (to >= section->start && to <= section->end) return Ok {};
+    if (to < section->start) return rearrange (t, { { 0, to }, moved, { to, section->start }, { section->end, restOfSong } });
+    return rearrange (t, { { 0, section->start }, { section->end, to }, moved, { to, restOfSong } });
+}
+
+Result<Ok> SectionDelete::run (Transaction& t, const Args& a)
+{
+    for (auto ref : a.sections)
+    {
+        if (const auto section = sectionFor (t, ref); ! section) return section.error();
+        t.removed (ref);
+        sections::remove (t.project, ref.number);
+    }
+
+    return Ok {};
+}
+
+Result<Ok> TimeInsert::run (Transaction& t, const Args& a)
+{
+    if (a.len.ticks <= 0) return Error { "len has to be more than 0" };
+    const auto at = t.project.toTicks (a.at);
+    return rearrange (t, { { 0, at, a.len.ticks }, { at, restOfSong } });
+}
+
+Result<Ok> TimeDelete::run (Transaction& t, const Args& a)
+{
+    return rearrange (t, { { 0, t.project.toTicks ({ a.bars.first }) }, { t.project.toTicks ({ a.bars.end }), restOfSong } });
+}
+
+void addSectionCommands (Registry& r)
+{
+    r.add<SectionAdd>();
+    r.add<SectionCopy>();
+    r.add<SectionMove>();
+    r.add<SectionDelete>();
+    r.add<TimeInsert>();
+    r.add<TimeDelete>();
+
+    r.add (textProperty (Kind::section, "name", "Name of the section",
+        [] (const Project& p, Ref ref) { return p.nameOf (ref); },
+        [] (Transaction& t, Ref ref, const std::string& name) -> Status
+        {
+            sections::setName (t.project, ref.number, name);
+            return Ok {};
+        }));
+
+    r.add (textProperty (Kind::section, "start", "Where it starts, bar[.beat]. Changing this moves only the name; section.move takes the clips along",
+        [] (const Project& p, Ref ref) { return notation::printPosition (p.toPosition (sections::find (p, ref.number)->start)); },
+        [] (Transaction& t, Ref ref, const std::string& text) -> Status
+        {
+            const auto position = notation::parsePosition (text);
+            if (! position) return position.error();
+            return sections::setStart (t.project, ref.number, t.project.toTicks (*position));
+        }));
+}
+}

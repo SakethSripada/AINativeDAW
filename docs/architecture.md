@@ -61,6 +61,8 @@ A project is a Tracktion `Edit`. Its state is one `ValueTree`, which is also wha
   each track involved. The engine's playback hook (`EngineHost.cpp`) fetches the notes from
   the pattern when playback is built, so editing a pattern changes all its clips and nothing
   is copied.
+- A **section** (`s2`) names a part of the song, from its start to the start of the next one.
+  Copying, moving or deleting a section takes the clips and automation inside it along.
 - Times in notes and patterns are whole ticks, 3840 to a beat.
 
 Tracktion's parameter setters bypass undo, so commands set parameters through
@@ -98,6 +100,14 @@ in `tests/dsp/DeviceTests.h`.
 
 Slides, per-note pan and fine pitch have no standard MIDI form. For the built-in
 instruments they travel as controllers that MIDI leaves undefined (`NoteExpression.h`).
+
+## Recording
+
+`src/recording` connects keyboards and audio inputs to tracks and records them. The engine
+does the recording but would also add clips of its own to the project. The recorder takes
+those back out, keeps the notes and files, and adds them through a session like any other
+change, as one undo step. That also happens when a recording ends by itself, for example
+because the sound card was unplugged. Recorded files are never deleted.
 
 ## Third-party plugins
 
