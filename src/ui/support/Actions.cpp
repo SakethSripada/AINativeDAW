@@ -74,6 +74,7 @@ const std::vector<ActionInfo>& allActions()
         { Action::findInBrowser,     "Search the browser",   "View",    { key ('f', ctrl) } },
         { Action::toggleDock,        "Editor dock",          "View",    {}, true },
         { Action::showReview,        "Review",               "View",    { key ('r', ctrl) } },
+        { Action::showHistory,       "History",              "View",    { key ('h', ctrl) } },
         { Action::zoomIn,            "Zoom in",              "View",    { key ('=', ctrl), key ('+', ctrl) }, true },
         { Action::zoomOut,           "Zoom out",             "View",    { key ('-', ctrl) } },
         { Action::zoomToSelection,   "Zoom to selection",    "View",    { key ('z') } },

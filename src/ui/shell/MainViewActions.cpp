@@ -59,7 +59,8 @@ bool MainView::canPerform (Action a) const
         case Action::addDevice:         return workspace.selection.track() != 0;
         case Action::newSection:
         case Action::makeUnique:        return arrangement.canPerform (a);
-        case Action::showReview:        return review != nullptr;
+        case Action::showReview:
+        case Action::showHistory:       return review != nullptr;
         case Action::toggleBrowser:
         case Action::findInBrowser:     return browserView != nullptr;
         case Action::acceptProposal:
@@ -178,6 +179,13 @@ bool MainView::performView (Action a)
     return true;
 }
 
+void MainView::showPanel (bool should)
+{
+    panel->setVisible (should);
+    review->setOpen (should);
+    resized();
+}
+
 bool MainView::performReview (Action a)
 {
     if (! canPerform (a)) return false;
@@ -185,10 +193,18 @@ bool MainView::performReview (Action a)
     switch (a)
     {
         case Action::showReview:
-            panel->setVisible (! panel->isVisible());
-            review->setOpen (panel->isVisible());
-            resized();
+            // With nothing to decide, what happened is the more useful half.
+            if (! panel->isVisible()) panel->show (review->waiting() > 0 ? ReviewPanel::Page::proposals : ReviewPanel::Page::history);
+            showPanel (! panel->isVisible());
             break;
+
+        case Action::showHistory:
+        {
+            const bool wasShown = panel->isVisible() && panel->page() == ReviewPanel::Page::history;
+            panel->show (ReviewPanel::Page::history);
+            showPanel (! wasShown);
+            break;
+        }
 
         case Action::acceptProposal:    review->accept(); break;
         case Action::rejectProposal:    review->reject(); break;

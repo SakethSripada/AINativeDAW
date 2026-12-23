@@ -16,6 +16,9 @@ float textWidth (const juce::String&, TextStyle);
 void drawText (juce::Graphics&, const juce::String&, TextStyle, juce::Rectangle<int> area,
                juce::Justification = juce::Justification::centredLeft);
 
+/** Breaks a text into lines between words. What doesn't fit in the last one is cut when drawn. */
+juce::StringArray wrapText (const juce::String&, TextStyle, int width, int maxLines);
+
 /** One decimal and a real minus sign; the bottom of the range reads as minus infinity. */
 juce::String decibelText (double db);
 }

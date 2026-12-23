@@ -119,4 +119,24 @@ juce::String decibelText (double db)
     const auto rounded = std::round (db * 10.0) / 10.0;
     return (rounded < 0 ? minus : juce::String()) + juce::String (std::abs (rounded), 1);
 }
+
+juce::StringArray wrapText (const juce::String& text, TextStyle style, int width, int maxLines)
+{
+    juce::StringArray lines;
+    juce::String line;
+
+    for (auto& word : juce::StringArray::fromTokens (text, " ", ""))
+    {
+        const auto longer = line.isEmpty() ? word : line + " " + word;
+        if (line.isNotEmpty() && lines.size() + 1 < maxLines && textWidth (longer, style) > (float) width)
+        {
+            lines.add (line);
+            line = word;
+        }
+        else line = longer;
+    }
+
+    if (line.isNotEmpty()) lines.add (line);
+    return lines;
+}
 }

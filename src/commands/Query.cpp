@@ -205,6 +205,42 @@ std::string describe (const Session& session, Ref ref)
     return {};
 }
 
+std::string historyLine (const HistoryLog::Entry& e, bool isWhole)
+{
+    std::string text = "h" + std::to_string (e.number) + (e.revision > 0 ? " r" + std::to_string (e.revision) : "") + " "
+                         + e.time.formatted ("%Y-%m-%d %H:%M").toStdString() + " " + e.author + " " + quoteText (e.label) + (e.isUndone ? " (undone)" : "");
+    const auto shown = isWhole ? e.changes.size() : std::min<std::size_t> (e.changes.size(), 3);
+    const int more = (int) (e.changes.size() - shown) + e.moreChanges;
+    for (std::size_t i = 0; i < shown; ++i) text += (isWhole ? "\n  " : i == 0 ? ": " : "; ") + e.changes[i];
+    if (more > 0) text += (isWhole ? "\n  and " : "; and ") + std::to_string (more) + " more";
+    if (isWhole && ! e.script.empty()) text += "\nscript:\n" + e.script;
+    return text;
+}
+
+/** Oldest first. The words are a number of entries, one entry such as h12, or text to look for. */
+Result<std::string> historyText (const HistoryLog& log, const std::string& words)
+{
+    const auto isNumber = [] (std::string_view text) { return ! text.empty() && text.size() < 7 && text.find_first_not_of ("0123456789") == std::string_view::npos; };
+
+    if (words.starts_with ('h') && isNumber (std::string_view (words).substr (1)))
+    {
+        const auto* entry = log.find (std::stoi (words.substr (1)));
+        if (entry == nullptr) return Error { "there is no " + words + " in the history" };
+        return historyLine (*entry, true);
+    }
+
+    const auto wanted = isNumber (words) ? (std::size_t) std::stoi (words) : (std::size_t) 20;
+    const auto text = isNumber (words) ? juce::String() : juce::String (juce::CharPointer_UTF8 (words.c_str()));
+    std::vector<const HistoryLog::Entry*> found;
+
+    for (auto e = log.entries().rbegin(); e != log.entries().rend() && found.size() < wanted; ++e)
+        if (text.isEmpty() || juce::String (juce::CharPointer_UTF8 ((e->author + " " + e->label).c_str())).containsIgnoreCase (text)) found.push_back (&*e);
+
+    std::string lines;
+    for (auto e = found.rbegin(); e != found.rend(); ++e) lines += (lines.empty() ? "" : "\n") + historyLine (**e, false);
+    return lines.empty() ? "nothing in the history" : lines;
+}
+
 Result<std::string> readItem (const Session& session, const std::string& item, const ReadOptions& options)
 {
     auto& p = session.project();
@@ -237,6 +273,7 @@ Result<std::string> readItem (const Session& session, const std::string& item, c
     }
 
     const auto words = juce::String (juce::CharPointer_UTF8 (inside.c_str())).unquoted().toStdString();
+    if (name == "history") return historyText (session.log(), words);
     if (name == "plugins") return listInstalledPlugins (p.edit().engine, words);
     if (name == "presets") return listPresets (words);
     if (name == "library") return options.sounds != nullptr ? listSounds (*options.sounds, inside, options.mayUseFile) : Error { "there is no library of sounds here" };

@@ -76,16 +76,27 @@ public:
     void setMatchesLoudness (bool);
 
     //==============================================================================
-    /** A step that an agent made and that undo can take back. */
-    struct AgentStep
+    /** A step in the project's history. */
+    struct PastStep
     {
-        juce::String label, author, detail;
-        int laterSteps = 0;                     // which go too when it is undone
+        int number = 0;                         // in the log
+        juce::String label, author;
+        juce::Time time;
+        bool isUndone = false;
+        int undos = 0, redos = 0;               // how many it takes to take it back or bring it back; 0 if that can't be done
     };
 
     /** Newest first. */
-    std::vector<AgentStep> agentSteps() const;
-    void undo (const AgentStep&);
+    std::vector<PastStep> history (bool isOnlyAgents) const;
+
+    /** What it changed, in a musician's words. */
+    juce::StringArray describe (const PastStep&) const;
+
+    /** What was run, if it was a script. */
+    juce::String scriptOf (const PastStep&) const;
+
+    /** Takes a step back with all that came after it, or brings it back with all that came before. */
+    void undoOrRedo (const PastStep&);
 
 private:
     struct Copy

@@ -7,7 +7,7 @@ namespace daw::projectfile
 namespace
 {
 constexpr int formatVersion = 1;
-const juce::Identifier version { "formatVersion" };
+const juce::Identifier version { "formatVersion" }, historyType { "HISTORY" };
 
 /** Visits every place that names an audio file, with the property that does. */
 template <class Visit>
@@ -45,6 +45,8 @@ Status write (const Snapshot& snapshot, const juce::File& file, Paths paths)
     if (const auto created = folder.createDirectory(); created.failed())
         return Error { "the folder could not be created: " + created.getErrorMessage().toStdString() };
 
+    if (snapshot.history.isValid()) state.getOrCreateChildWithName (historyType, nullptr).copyPropertiesAndChildrenFrom (snapshot.history, nullptr);
+
     const juce::TemporaryFile temporary (file);
     const auto xml = state.createXml();
 
@@ -56,7 +58,7 @@ Status write (const Snapshot& snapshot, const juce::File& file, Paths paths)
 
 Status save (const Project& project, const juce::File& file)        { return write (capture (project), file); }
 
-Result<std::unique_ptr<Project>> open (te::Engine& engine, const juce::File& file)
+Result<std::unique_ptr<Project>> open (te::Engine& engine, const juce::File& file, juce::ValueTree* history)
 {
     const auto name = quoted (file).toStdString();
     if (! file.existsAsFile()) return Error { "there is no file " + file.getFullPathName().toStdString() };
@@ -67,6 +69,10 @@ Result<std::unique_ptr<Project>> open (te::Engine& engine, const juce::File& fil
 
     if (! state.hasType (te::IDs::EDIT) || ! header.isValid())  return Error { name + " is not a project, or is damaged" };
     if ((int) header[version] > formatVersion)                  return Error { name + " was made by a newer version of this application" };
+
+    const auto log = state.getChildWithName (historyType);
+    state.removeChild (log, nullptr);
+    if (history != nullptr) *history = log;
 
     const auto folder = backups::isBackup (file) ? file.getParentDirectory().getParentDirectory() : file.getParentDirectory();
 

@@ -337,28 +337,100 @@ void Review::setMatchesLoudness (bool shouldMatch)
 }
 
 //==============================================================================
-std::vector<Review::AgentStep> Review::agentSteps() const
+namespace
 {
-    std::vector<AgentStep> result;
-    const auto& steps = workspace.session.undoableSteps();
-
-    for (int later = 0; later < (int) steps.size(); ++later)
-    {
-        const auto& s = steps[steps.size() - 1 - (std::size_t) later];
-        if (s.author == "user") continue;
-        const ChangeText text (workspace.session.project(), workspace.session.project(), workspace.scene, workspace.scene);
-        auto phrases = text.describe (s.changes);
-        if (phrases.size() > 2) { const int more = phrases.size() - 2; phrases.removeRange (2, more); phrases.add ("and " + juce::String (more) + " more"); }
-        result.push_back ({ toJuce (s.label), toJuce (s.author), phrases.joinIntoString (", "), later });
-        if (result.size() >= 50) break;
-    }
-
-    return result;
+/** Steps are in the order of their revisions. */
+const commands::Step* stepAt (const std::vector<commands::Step>& steps, int revision)
+{
+    for (auto& s : steps) if (s.revision == revision) return &s;
+    return nullptr;
 }
 
-void Review::undo (const AgentStep& step)
+/** A change from the log with the name of its object in place of the ref, if it is still there. */
+juce::String withName (const Project& project, const juce::String& change)
 {
-    for (int i = 0; i <= step.laterSteps; ++i)
-        if (const auto done = workspace.session.undo(); ! done) return workspace.report (done.error());
+    if (change.startsWith ("+ ") || change.startsWith ("- "))
+        return change.substring (2).fromFirstOccurrenceOf (" ", false, false).unquoted() + (change[0] == '+' ? " added" : " removed");
+
+    const auto end = change.indexOfChar ('.');
+    const auto ref = end > 0 ? Ref::parse (change.substring (0, end).toStdString()) : std::nullopt;
+    if (! ref || ! project.exists (*ref)) return change;
+    const auto name = toJuce (project.nameOf (*ref));
+    return name.isEmpty() ? change : name + ": " + change.substring (end + 1);
+}
+}
+
+std::vector<Review::PastStep> Review::history (bool isOnlyAgents) const
+{
+    std::map<int, int> undos, redos;
+    const auto& done = workspace.session.undoableSteps();
+    const auto& undone = workspace.session.redoableSteps();
+    for (std::size_t i = 0; i < done.size(); ++i)   undos[done[i].revision] = (int) (done.size() - i);
+    for (std::size_t i = 0; i < undone.size(); ++i) redos[undone[i].revision] = (int) (undone.size() - i);
+
+    std::vector<PastStep> steps;
+    const auto& entries = workspace.session.log().entries();
+
+    for (auto e = entries.rbegin(); e != entries.rend(); ++e)
+    {
+        if (e->isReversal || (isOnlyAgents && e->author == "user")) continue;
+        const auto undo = undos.find (e->revision), redo = redos.find (e->revision);
+        steps.push_back ({ e->number, toJuce (e->label), e->author == "user" ? juce::String ("You") : toJuce (e->author), e->time, e->isUndone,
+                           e->revision != 0 && undo != undos.end() ? undo->second : 0, e->revision != 0 && redo != redos.end() ? redo->second : 0 });
+    }
+
+    return steps;
+}
+
+juce::StringArray Review::describe (const PastStep& past) const
+{
+    const auto& session = workspace.session;
+    const auto* entry = session.log().find (past.number);
+    if (entry == nullptr) return {};
+
+    const auto* step = entry->revision == 0 ? nullptr : stepAt (session.undoableSteps(), entry->revision);
+    if (step == nullptr && entry->revision != 0) step = stepAt (session.redoableSteps(), entry->revision);
+    if (step != nullptr)
+    {
+        const ChangeText text (session.project(), session.project(), workspace.scene, workspace.scene);
+        std::vector<std::pair<int, std::vector<commands::Change>>> byTrack;
+
+        for (auto& change : step->changes)
+        {
+            const int track = text.trackOf (change);
+            auto known = std::find_if (byTrack.begin(), byTrack.end(), [&] (auto& t) { return t.first == track; });
+            if (known == byTrack.end()) known = byTrack.insert (byTrack.end(), { track, {} });
+            known->second.push_back (change);
+        }
+
+        juce::StringArray lines;
+
+        for (auto& [track, changes] : byTrack)
+        {
+            const auto* named = workspace.scene.track (track);
+            const auto phrases = text.describe (changes).joinIntoString (", ");
+            if (phrases.isNotEmpty()) lines.add ((named != nullptr ? named->name + ": " : juce::String()) + phrases);
+        }
+
+        return lines;
+    }
+
+    // The details of older steps are gone, but the log keeps their text.
+    juce::StringArray lines;
+    for (auto& change : entry->changes) lines.add (withName (session.project(), toJuce (change)));
+    if (entry->moreChanges > 0) lines.add ("and " + juce::String (entry->moreChanges) + " more");
+    return lines;
+}
+
+juce::String Review::scriptOf (const PastStep& past) const
+{
+    const auto* entry = workspace.session.log().find (past.number);
+    return entry != nullptr ? toJuce (entry->script) : juce::String();
+}
+
+void Review::undoOrRedo (const PastStep& step)
+{
+    for (int i = 0; i < std::max (step.undos, step.redos); ++i)
+        if (const auto done = step.undos > 0 ? workspace.session.undo() : workspace.session.redo(); ! done) return workspace.report (done.error());
 }
 }

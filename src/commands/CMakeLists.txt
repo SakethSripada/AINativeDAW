@@ -7,6 +7,8 @@ add_library(daw_commands STATIC
     ClipCommands.h
     DeviceCommands.cpp
     DeviceCommands.h
+    HistoryLog.cpp
+    HistoryLog.h
     NoteCommands.cpp
     NoteCommands.h
     NoteFilter.cpp

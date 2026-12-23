@@ -24,7 +24,8 @@ struct ReadOptions
         pat2.notes                  its notes; add (bars=3..5) for some of them
         t3.vol                      one property
         tracks(name~'hat')          objects that match
-        library('dusty kick')       sounds in the user's folders */
+        library('dusty kick')       sounds in the user's folders
+        history                     what was done lately and by whom; (50) for more, (h12) for one with its script */
 Result<std::string> read (const Session&, const std::string& query, const ReadOptions& = {});
 
 /** Explains a command, a property's object, or "notes". Searches when nothing has that name. */

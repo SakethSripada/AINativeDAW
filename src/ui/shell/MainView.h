@@ -156,6 +156,7 @@ private:
     bool performView (Action);
     bool performTrack (Action);
     bool performReview (Action);
+    void showPanel (bool);
     void reviewChanged() override;
     void loopSelection();
     void renameTrack (int track);

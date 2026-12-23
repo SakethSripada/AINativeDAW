@@ -45,7 +45,7 @@ void Autosave::write()
     lastCopy = juce::Time::getMillisecondCounter();
     isWriting = true;
 
-    recovery.write (*copy, projectfile::capture (document.session().project()), [self = juce::WeakReference (this)] (const Status& status)
+    recovery.write (*copy, document.snapshot(), [self = juce::WeakReference (this)] (const Status& status)
     {
         if (self == nullptr) return;
         self->isWriting = false;

@@ -12,6 +12,7 @@ inline constexpr const char* extension = ".song";
 struct Snapshot
 {
     juce::ValueTree state;
+    juce::ValueTree history {};         // what was done to the project, if that should be kept
 };
 
 /** The undo history is not affected. */
@@ -30,7 +31,8 @@ Status write (const Snapshot&, const juce::File&, Paths = Paths::relative);
 /** Captures and writes before returning. */
 Status save (const Project&, const juce::File&);
 
-Result<std::unique_ptr<Project>> open (te::Engine&, const juce::File&);
+/** The history goes where the pointer says, if the file has one. */
+Result<std::unique_ptr<Project>> open (te::Engine&, const juce::File&, juce::ValueTree* history = nullptr);
 
 /** Files that devices refer to but that can't be found. */
 std::vector<juce::File> missingFiles (const Project&);

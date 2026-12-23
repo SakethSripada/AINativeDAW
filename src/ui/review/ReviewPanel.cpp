@@ -5,27 +5,6 @@ namespace daw::ui
 namespace
 {
 constexpr int lineHeight = 16, smallLineHeight = 14, headerHeight = 26, textLeft = 32;
-
-/** Breaks a text into lines between words. What doesn't fit in the last one is cut when drawn. */
-juce::StringArray wrapped (const juce::String& text, TextStyle style, int width, int maxLines)
-{
-    juce::StringArray lines;
-    juce::String line;
-
-    for (auto& word : juce::StringArray::fromTokens (text, " ", ""))
-    {
-        const auto longer = line.isEmpty() ? word : line + " " + word;
-        if (line.isNotEmpty() && lines.size() + 1 < maxLines && textWidth (longer, style) > (float) width)
-        {
-            lines.add (line);
-            line = word;
-        }
-        else line = longer;
-    }
-
-    if (line.isNotEmpty()) lines.add (line);
-    return lines;
-}
 }
 
 //==============================================================================
@@ -49,7 +28,7 @@ void ChangeList::update (int width)
         }
 
         const int textWidth = width - textLeft - size::inset;
-        Line line { y, 0, i, false, wrapped (row.title, TextStyle::body, textWidth, 2), wrapped (row.detail, TextStyle::small, textWidth, 3) };
+        Line line { y, 0, i, false, wrapText (row.title, TextStyle::body, textWidth, 2), wrapText (row.detail, TextStyle::small, textWidth, 3) };
         line.height = 6 + line.title.size() * lineHeight + (line.detail.size() + (row.conflict.isNotEmpty() ? 1 : 0)) * smallLineHeight + 6;
         y += line.height;
         lines.push_back (std::move (line));
@@ -140,74 +119,21 @@ void ChangeList::step (int by)
 }
 
 //==============================================================================
-void AgentStepList::update (int width)
-{
-    steps = review.agentSteps();
-    setSize (width, (int) steps.size() * rowHeight);
-    repaint();
-}
-
-juce::Rectangle<int> AgentStepList::undoArea (int index) const
-{
-    return { getWidth() - size::inset - 40, index * rowHeight + (rowHeight - 20) / 2, 40, 20 };
-}
-
-void AgentStepList::paint (juce::Graphics& g)
-{
-    for (int i = 0; i < (int) steps.size(); ++i)
-    {
-        const auto& step = steps[(std::size_t) i];
-        const auto button = undoArea (i);
-        auto text = juce::Rectangle<int> (size::inset, i * rowHeight + 4, button.getX() - size::inset - 8, rowHeight - 8);
-        g.setColour (colour::text);
-        drawText (g, step.label, TextStyle::body, text.removeFromTop (lineHeight));
-        g.setColour (colour::text3);
-        drawText (g, step.author + (step.detail.isEmpty() ? juce::String() : ": " + step.detail), TextStyle::small, text);
-
-        g.setColour (hovered == i ? colour::controlHover : colour::control);
-        g.fillRoundedRectangle (button.toFloat(), size::radiusControl);
-        g.setColour (colour::text);
-        drawText (g, "Undo", TextStyle::body, button, juce::Justification::centred);
-    }
-}
-
-void AgentStepList::setHovered (int index)
-{
-    if (std::exchange (hovered, index) == index) return;
-    juce::String text;
-    if (index >= 0)
-        if (const int later = steps[(std::size_t) index].laterSteps; later > 0)
-            text = "Also takes back the " + (later == 1 ? juce::String ("change") : juce::String (later) + " changes") + " made after it";
-    setTooltip (text);
-    repaint();
-}
-
-void AgentStepList::mouseMove (const juce::MouseEvent& e)
-{
-    const int index = e.y / rowHeight;
-    setHovered (index >= 0 && index < (int) steps.size() && undoArea (index).contains (e.getPosition()) ? index : -1);
-}
-
-void AgentStepList::mouseUp (const juce::MouseEvent& e)
-{
-    mouseMove (e);
-    if (hovered >= 0 && e.mouseWasClicked()) review.undo (steps[(std::size_t) hovered]);
-}
-
-//==============================================================================
 ReviewPanel::ReviewPanel (Review& r, FrameClock& c, std::function<void (Action)> perform)
-    : review (r), clock (c), changeList (r), stepList (r),
+    : review (r), clock (c), changeList (r), historyList (r),
+      pages ("Review", { { Icon::none, "Proposals", "What agents propose" }, { Icon::none, "History", "What was done, and by whom", shortcutText (Action::showHistory) } }),
+      authors ("Whose changes", { { Icon::none, "Everyone", "All changes" }, { Icon::none, "Agents", "Only what agents did" } }),
       heard ("Listen to", { { Icon::none, "A  Original", "Hear the project as it is", shortcutText (Action::hearProposal) }, { Icon::none, "B  Proposed", "Hear it with the ticked changes", shortcutText (Action::hearProposal) } })
 {
     setTitle ("Review");
     setOpaque (true);
 
-    for (auto* child : std::initializer_list<juce::Component*> { &changeView, &stepView, &previous, &next, &close, &heard, &matchLoudness, &acceptButton, &rejectButton, &renewButton, &empty })
+    for (auto* child : std::initializer_list<juce::Component*> { &changeView, &historyView, &pages, &authors, &previous, &next, &close, &heard, &matchLoudness, &acceptButton, &rejectButton, &renewButton, &empty })
         addAndMakeVisible (child);
 
     changeView.setViewedComponent (&changeList, false);
-    stepView.setViewedComponent (&stepList, false);
-    for (auto* view : { &changeView, &stepView }) { view->setScrollBarsShown (true, false); view->setScrollBarThickness (8); }
+    historyView.setViewedComponent (&historyList, false);
+    for (auto* view : { &changeView, &historyView }) { view->setScrollBarsShown (true, false); view->setScrollBarThickness (8); }
 
     acceptButton.setOnColour (colour::proposal);
     acceptButton.setToggleState (true, juce::dontSendNotification);
@@ -215,6 +141,8 @@ ReviewPanel::ReviewPanel (Review& r, FrameClock& c, std::function<void (Action)>
     rejectButton.setTooltip ("Reject\t" + shortcutText (Action::rejectProposal));
     renewButton.setTooltip ("Tries the changes again on the project as it is now");
 
+    pages.onChange = [this] (int i) { show (i == 0 ? Page::proposals : Page::history); };
+    authors.onChange = [this] (int i) { historyList.setOnlyAgents (i == 1); resized(); repaint(); };
     previous.onClick = [this] { review.showNext (-1); };
     next.onClick = [this] { review.showNext (1); };
     close.onClick = [perform] { perform (Action::showReview); };
@@ -242,15 +170,35 @@ ReviewPanel::~ReviewPanel()
     review.removeListener (this);
 }
 
+void ReviewPanel::show (Page page)
+{
+    shownPage = page;
+    reviewChanged();
+}
+
+/** The list can be long, so it is only kept up to date while it shows. */
+void ReviewPanel::updateHistory()
+{
+    if (! isVisible() || shownPage != Page::history) return;
+    historyList.update (getWidth());
+}
+
 void ReviewPanel::reviewChanged()
 {
-    const auto* p = review.shown();
+    // A new proposal asks for a decision, so it comes to the front.
+    const int waiting = review.waiting();
+    if (waiting > std::exchange (lastWaiting, waiting)) shownPage = Page::proposals;
+    const bool isHistory = shownPage == Page::history;
+    pages.setSelected (isHistory ? 1 : 0);
+    for (auto* c : std::initializer_list<juce::Component*> { &historyView, &authors }) c->setVisible (isHistory);
+
+    const auto* p = isHistory ? nullptr : review.shown();
     const int count = review.chosenCount();
     const bool isOutOfDate = review.isOutOfDate(), hasProblem = review.problem().isNotEmpty();
 
-    titleLines = p != nullptr ? wrapped (toJuce (p->label).isEmpty() ? juce::String ("Proposal") : toJuce (p->label), TextStyle::title, width - 2 * size::inset, 2) : juce::StringArray();
+    titleLines = p != nullptr ? wrapText (toJuce (p->label).isEmpty() ? juce::String ("Proposal") : toJuce (p->label), TextStyle::title, width - 2 * size::inset, 2) : juce::StringArray();
     for (auto* c : std::initializer_list<juce::Component*> { &changeView, &heard, &matchLoudness, &rejectButton }) c->setVisible (p != nullptr);
-    for (auto* b : { &previous, &next }) b->setVisible (review.waiting() > 1);
+    for (auto* b : { &previous, &next }) b->setVisible (! isHistory && waiting > 1);
     acceptButton.setVisible (p != nullptr && ! isOutOfDate && ! hasProblem);
     renewButton.setVisible (p != nullptr && (isOutOfDate || hasProblem));
     acceptButton.setLabel (review.rows().size() == 1 ? juce::String ("Accept") : "Accept " + juce::String (count) + (count == 1 ? " change" : " changes"));
@@ -259,7 +207,10 @@ void ReviewPanel::reviewChanged()
     heard.setEnabled (! hasProblem);
     matchLoudness.setToggleState (review.matchesLoudness(), juce::dontSendNotification);
 
-    if (p == nullptr) empty.show ("No proposals are waiting"); else empty.setVisible (false);
+    updateHistory();
+    if (isHistory && historyList.isEmpty()) empty.show ("Nothing has been done yet");
+    else if (! isHistory && p == nullptr)   empty.show ("No proposals are waiting");
+    else                                    empty.setVisible (false);
     resized();
     repaint();
 }
@@ -274,19 +225,18 @@ void ReviewPanel::frame (double)
 void ReviewPanel::paint (juce::Graphics& g)
 {
     g.fillAll (colour::panel);
-    g.setColour (colour::text);
-    drawText (g, "Review", TextStyle::strong, { size::inset, 0, 48, size::header });
+    const bool isHistory = shownPage == Page::history;
 
-    if (review.waiting() > 1)
+    if (! isHistory && review.waiting() > 1)
     {
         g.setColour (colour::text3);
-        drawText (g, juce::String (review.position() + 1) + " of " + juce::String (review.waiting()), TextStyle::body, { size::inset + 52, 0, 60, size::header });
+        drawText (g, juce::String (review.position() + 1) + "/" + juce::String (review.waiting()), TextStyle::small, { previous.getX() - 28, 0, 26, size::header }, juce::Justification::centredRight);
     }
 
     g.setColour (colour::edge);
     g.fillRect (0, size::header - 1, getWidth(), 1);
 
-    if (const auto* p = review.shown())
+    if (const auto* p = isHistory ? nullptr : review.shown())
     {
         auto area = titleArea;
         g.setColour (colour::text);
@@ -300,14 +250,6 @@ void ReviewPanel::paint (juce::Graphics& g)
         g.fillRect (0, changeView.getY() - 1, getWidth(), 1);
         g.fillRect (0, changeView.getBottom(), getWidth(), 1);
     }
-
-    if (! stepList.isEmpty())
-    {
-        g.setColour (colour::edge);
-        g.fillRect (0, stepsHeader.getY(), getWidth(), 1);
-        g.setColour (colour::text2);
-        drawText (g, "Done by agents", TextStyle::body, stepsHeader.reduced (size::inset, 0));
-    }
 }
 
 void ReviewPanel::resized()
@@ -316,9 +258,16 @@ void ReviewPanel::resized()
     auto header = area.removeFromTop (size::header).withTrimmedBottom (1).withTrimmedRight (4);
     for (auto* b : { &close, &next, &previous }) b->setBounds (header.removeFromRight (24).withSizeKeepingCentre (24, size::controlHeight));
 
-    // What agents did gets what the proposal leaves, but never less than a few rows.
-    stepList.update (getWidth());
-    const int smallestSteps = stepList.isEmpty() ? 0 : headerHeight + juce::jmin (stepList.getHeight(), 120);
+    pages.setBounds (header.withTrimmedLeft (size::inset).withSizeKeepingCentre (header.getWidth() - size::inset, size::controlHeight).withWidth (pages.idealWidth()));
+
+    if (shownPage == Page::history)
+    {
+        authors.setBounds (area.removeFromTop (size::toolbar).withTrimmedLeft (size::inset).withSizeKeepingCentre (area.getWidth() - size::inset, size::controlHeight).withWidth (authors.idealWidth()));
+        empty.setBounds (area.withHeight (juce::jmin (90, area.getHeight())));
+        historyView.setBounds (area);
+        updateHistory();
+        return;
+    }
 
     if (review.shown() != nullptr)
     {
@@ -334,7 +283,7 @@ void ReviewPanel::resized()
 
         changeList.update (getWidth());
         constexpr int buttons = 46;
-        changeView.setBounds (area.removeFromTop (juce::jmin (changeList.getHeight() + 6, juce::jmax (60, area.getHeight() - buttons - smallestSteps))));
+        changeView.setBounds (area.removeFromTop (juce::jmin (changeList.getHeight() + 6, juce::jmax (60, area.getHeight() - buttons))));
         auto bar = area.removeFromTop (buttons).reduced (size::inset, 10);
         rejectButton.setBounds (bar.removeFromRight (60));
         bar.removeFromRight (6);
@@ -343,10 +292,7 @@ void ReviewPanel::resized()
     }
     else
     {
-        empty.setBounds (area.removeFromTop (juce::jmin (90, area.getHeight() - smallestSteps)));
+        empty.setBounds (area.withHeight (juce::jmin (90, area.getHeight())));
     }
-
-    stepsHeader = area.removeFromTop (headerHeight);
-    stepView.setBounds (area);
 }
 }

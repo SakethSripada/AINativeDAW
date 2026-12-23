@@ -3,7 +3,7 @@
 #include "ui/controls/CheckBox.h"
 #include "ui/controls/Choice.h"
 #include "ui/controls/EmptyState.h"
-#include "ui/review/Review.h"
+#include "ui/review/HistoryList.h"
 #include "ui/support/Actions.h"
 
 namespace daw::ui
@@ -42,32 +42,7 @@ private:
     void choose (int row);
 };
 
-/** What agents did to the project themselves, newest first, each with a way back. */
-class AgentStepList final : public juce::Component, public juce::SettableTooltipClient
-{
-public:
-    explicit AgentStepList (Review& r) : review (r)     { setTitle ("Done by agents"); }
-
-    void update (int width);
-    bool isEmpty() const                                { return steps.empty(); }
-
-    void paint (juce::Graphics&) override;
-    void mouseMove (const juce::MouseEvent&) override;
-    void mouseExit (const juce::MouseEvent&) override   { setHovered (-1); }
-    void mouseUp (const juce::MouseEvent&) override;
-
-private:
-    static constexpr int rowHeight = 40;
-
-    Review& review;
-    std::vector<Review::AgentStep> steps;
-    int hovered = -1;
-
-    juce::Rectangle<int> undoArea (int index) const;
-    void setHovered (int index);
-};
-
-/** The side panel where the user decides about proposals and sees what agents have done. */
+/** The side panel where the user decides about proposals and sees what was done, and by whom. */
 class ReviewPanel final : public juce::Component, private Review::Listener, private FrameClock::Client
 {
 public:
@@ -76,18 +51,27 @@ public:
     ReviewPanel (Review&, FrameClock&, std::function<void (Action)> perform);
     ~ReviewPanel() override;
 
+    enum class Page { proposals, history };
+    void show (Page);
+    Page page() const                           { return shownPage; }
+
     ChangeList& changes()                       { return changeList; }
+    HistoryList& history()                      { return historyList; }
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void visibilityChanged() override           { updateHistory(); }
 
 private:
     Review& review;
     FrameClock& clock;
 
     ChangeList changeList;
-    AgentStepList stepList;
-    juce::Viewport changeView, stepView;
+    HistoryList historyList;
+    juce::Viewport changeView, historyView;
+    Page shownPage = Page::proposals;
+    int lastWaiting = 0;
+    Segmented pages, authors;
     Button previous { "Previous proposal", Icon::chevronLeft }, next { "Next proposal", Icon::chevronRight }, close { "Close", Icon::cross };
     Segmented heard;
     CheckBox matchLoudness { "Match loudness" };
@@ -96,8 +80,10 @@ private:
     EmptyState empty;
 
     juce::StringArray titleLines;
-    juce::Rectangle<int> titleArea, loudnessArea, stepsHeader;
+    juce::Rectangle<int> titleArea, loudnessArea;
     juce::String loudnessText;
+
+    void updateHistory();
 
     void reviewChanged() override;
     void frame (double) override;

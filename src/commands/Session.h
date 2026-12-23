@@ -1,5 +1,6 @@
 #pragma once
 
+#include "commands/HistoryLog.h"
 #include "commands/Registry.h"
 #include <chrono>
 #include <deque>
@@ -7,18 +8,6 @@
 
 namespace daw::commands
 {
-/** Who made a change: "user" or the name of an agent. */
-using Author = std::string;
-
-/** One entry in the project's history. */
-struct Step
-{
-    int revision = 0;
-    Author author;
-    std::string label;
-    std::vector<Change> changes;
-};
-
 /** An open project that can be changed. All changes go through here, whoever makes them:
     each one becomes a named undo step and a new revision, or leaves no trace if it fails.
 
@@ -141,8 +130,15 @@ public:
     /** What undo would take back, oldest first. */
     const std::vector<Step>& undoableSteps() const      { return undoSteps; }
 
+    /** What redo would bring back, the next one last. */
+    const std::vector<Step>& redoableSteps() const      { return redoSteps; }
+
     /** Steps after a revision, oldest first. The history keeps the latest thousand. */
     std::vector<Step> stepsSince (int revision) const;
+
+    /** Everything that was done, also before the project was opened if its log was handed over. */
+    const HistoryLog& log() const                       { return record; }
+    void continueLog (HistoryLog earlier)               { record = std::move (earlier); }
 
     struct Listener
     {
@@ -162,6 +158,7 @@ private:
     int currentRevision;
     std::vector<Step> undoSteps, redoSteps;     // mirrors the edit's undo manager
     std::deque<Step> history;
+    HistoryLog record;
     juce::ListenerList<Listener> listeners;
 
     struct Gesture
@@ -178,8 +175,8 @@ private:
 
     std::optional<Gesture> gesture;
 
-    Result<Outcome> transact (const std::string& label, const Author&, std::optional<int> base, const std::function<Status (Transaction&)>&);
-    void addStep (const std::string& label, const Author&, const std::vector<Change>&);
+    Result<Outcome> transact (const std::string& label, const Author&, std::optional<int> base, const std::function<Status (Transaction&)>&, const std::string& script = {});
+    void addStep (const std::string& label, const Author&, const std::vector<Change>&, const std::string& script = {});
     void addToHistory (Step);
     void forgetDroppedSteps();
     Status previewGesture (const std::function<Status (Transaction&)>&);

@@ -223,12 +223,14 @@ void MainWindow::quit()
 
 void MainWindow::open (const juce::File& file)
 {
-    auto project = projectfile::open (engine, file);
+    juce::ValueTree history;
+    auto project = projectfile::open (engine, file, &history);
     if (! project) return view()->say (ui::toJuce (project.error().message), true);
 
     // Saving an old version should ask where, rather than replace the project or the backup.
     Document::Origin origin { file };
     if (backups::isBackup (file)) origin = { {}, file.getFileNameWithoutExtension(), true };
+    origin.history = history;
     show (std::make_unique<Document> (std::move (*project), origin, nextRevision()));
     reportMissingFiles();
 }
@@ -289,12 +291,13 @@ void MainWindow::offerRecovery()
 
 void MainWindow::recover (const Recovery::Copy& offered)
 {
-    auto project = projectfile::open (engine, offered.file);
+    juce::ValueTree history;
+    auto project = projectfile::open (engine, offered.file, &history);
     if (! project) return view()->say (ui::toJuce (project.error().message), true);
     const auto copy = recovery.take (offered);
     if (! copy) return view()->say (ui::toJuce (copy.error().message), true);
 
-    show (std::make_unique<Document> (std::move (*project), Document::Origin { copy->original, copy->name, true }, nextRevision()), *copy);
+    show (std::make_unique<Document> (std::move (*project), Document::Origin { copy->original, copy->name, true, history }, nextRevision()), *copy);
     view()->say ("Recovered " + copy->name + ". Save it to keep it", false);
     reportMissingFiles();
 }

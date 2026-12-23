@@ -2,7 +2,6 @@
 #include "Starter.h"
 #include "engine/Backups.h"
 #include "engine/EngineHost.h"
-#include "engine/ProjectFile.h"
 
 namespace daw::app
 {
@@ -25,6 +24,8 @@ Document::Document (std::unique_ptr<Project> project, Origin o, int firstRevisio
       playback (std::make_unique<Transport> (content->project()))
 {
     setFile (origin.file);
+    if (origin.history.isValid()) content->continueLog (commands::HistoryLog::fromState (origin.history));
+    origin.history = {};
     if (! origin.isUnsaved) savedRevision = content->revision();
 }
 
@@ -37,11 +38,18 @@ void Document::setFile (const juce::File& file)
     content->project().edit().editFileRetriever = [file] { return file; };
 }
 
+projectfile::Snapshot Document::snapshot() const
+{
+    auto taken = projectfile::capture (content->project());
+    taken.history = content->log().toState();
+    return taken;
+}
+
 void Document::save (const juce::File& file, FileWorker& worker, std::function<void (Result<juce::String>)> done)
 {
     const auto warning = std::make_shared<juce::String>();
 
-    worker.run ([snapshot = projectfile::capture (content->project()), file, warning]
+    worker.run ([snapshot = snapshot(), file, warning]
     {
         // A full disk that has no room for a backup may still have room for the project itself.
         if (const auto kept = backups::keep (file); ! kept) *warning = "Saved, but " + juce::String (kept.error().message);

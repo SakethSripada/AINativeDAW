@@ -99,7 +99,7 @@ SettingsPanel::SettingsPanel (const Settings& s, Host h, std::unique_ptr<juce::C
     : settings (s), host (std::move (h)),
       pages ("Settings", { { Icon::none, "Audio", "Audio and MIDI devices" }, { Icon::none, "Agents", "What agents may do" }, { Icon::none, "Saving", "Recovery" } }),
       devices (std::move (devicePage)),
-      permission ("Changes by agents", { { Icon::none, "Apply directly", "Agents change the project themselves" }, { Icon::none, "Propose only", "You decide about every change" } }),
+      permission ("Changes by agents", { { Icon::none, "Apply directly", "Agents change the project themselves" }, { Icon::none, "Ask me first", "You decide about every change" } }),
       samples ("Only the project's own folder"), exports ("Agents can't export")
 {
     setTitle ("Settings");
@@ -177,7 +177,7 @@ void SettingsPanel::updateNotes()
     }
 
     agentForm.setNote (connectRow, text);
-    agentForm.setNote (permissionRow, settings.agentsMayApply ? "Everything they do is one undo step, listed in the review panel" : "Their changes wait in the review panel until you accept them");
+    agentForm.setNote (permissionRow, settings.agentsMayApply ? "Every edit is one undo step, listed in the history" : "Their changes wait in the review panel until you accept them");
 }
 
 void SettingsPanel::paint (juce::Graphics& g)       { g.fillAll (colour::panel); }

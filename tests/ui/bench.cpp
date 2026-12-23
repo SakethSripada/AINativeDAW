@@ -355,6 +355,15 @@ automation.set(master.vol, '1=0dB 53=0dB~.3 57=-60dB'))", {}); ! done) { std::ce
     view.perform (ui::Action::showReview);
     view.reviewPanel()->changes().step (1);
     save (view, folder.getChildFile ("review.png"));
+
+    // What was done, with the script of one step.
+    if (const auto done = ui.session.run ("## Hats\nt4.vol = -2dB\n## 808\nt8.vol = -1.5dB; t8.pan = 5", { "Balance the low end", "claude" }); ! done) std::cout << done.error().message << "\n";
+    if (const auto done = ui.session.run ("t9.vol = -8dB", { "Rhodes up", "claude" }); ! done) std::cout << done.error().message << "\n";
+    if (const auto done = ui.session.run ("t9.pan = -12", { "Pan" }); ! done) std::cout << done.error().message << "\n";
+    juce::ignoreUnused (ui.session.undo());
+    view.reviewPanel()->show (ui::ReviewPanel::Page::history);
+    test::UiFixture::click (view.reviewPanel()->history(), { 60, 90 });
+    save (view, folder.getChildFile ("history.png"));
     view.perform (ui::Action::showReview);
     return saveDeviceShots (ui, folder);
 }

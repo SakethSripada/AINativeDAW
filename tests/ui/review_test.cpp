@@ -107,8 +107,8 @@ TEST_CASE_METHOD (ReviewFixture, "parts are ticked together with those they need
     CHECK (view->state().scene.clip (3) != nullptr);
     CHECK (view->state().scene.clip (2)->start == 2 * view->state().scene.bar());
 
-    REQUIRE (review.agentSteps().size() == 1);
-    review.undo (review.agentSteps().front());
+    REQUIRE (review.history (true).size() == 1);
+    review.undoOrRedo (review.history (true).front());
     CHECK (view->state().scene.clip (2)->start == 0);
 }
 
@@ -166,10 +166,32 @@ TEST_CASE_METHOD (ReviewFixture, "a step by an agent can be undone together with
 {
     REQUIRE (session.run ("t1.vol = -3dB", { "Quieter", "agent" }));
     REQUIRE (session.run ("t1.vol = -9dB", {}));
-    const auto steps = review.agentSteps();
+    auto steps = review.history (true);
     REQUIRE (steps.size() == 1);
-    CHECK (steps[0].detail == juce::String::fromUTF8 ("Volume 0 dB to \xe2\x88\x92" "3 dB"));
-    CHECK (steps[0].laterSteps == 1);
-    review.undo (steps[0]);
+    CHECK (review.describe (steps[0]).joinIntoString ("|") == juce::String::fromUTF8 ("Kick: Volume 0 dB to \xe2\x88\x92" "3 dB"));
+    CHECK (review.scriptOf (steps[0]) == "t1.vol = -3dB");
+    CHECK (steps[0].undos == 2);
+    review.undoOrRedo (steps[0]);
     CHECK (view->state().scene.track (1)->volume == 0.0);
+
+    // It stays in the list and can come back, with what led to it but not what followed.
+    steps = review.history (false);
+    REQUIRE (steps.size() == 3);                // the song, the agent's and the user's
+    CHECK (steps[1].isUndone);
+    CHECK (steps[1].redos == 1);
+    review.undoOrRedo (steps[1]);
+    CHECK (view->state().scene.track (1)->volume == -3.0);
+    CHECK_FALSE (review.history (false)[1].isUndone);
+}
+
+TEST_CASE_METHOD (ReviewFixture, "a step that was undone and overtaken stays in the history", "[ui][review]")
+{
+    REQUIRE (session.run ("t1.vol = -3dB", { "Quieter", "agent" }));
+    REQUIRE (session.undo());
+    REQUIRE (session.run ("t1.pan = 20", {}));
+    const auto steps = review.history (true);
+    REQUIRE (steps.size() == 1);
+    CHECK (steps[0].isUndone);
+    CHECK (steps[0].undos + steps[0].redos == 0);
+    CHECK (review.describe (steps[0]).joinIntoString ("|").startsWith ("Kick: vol"));
 }

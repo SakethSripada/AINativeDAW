@@ -7,6 +7,14 @@ namespace daw::commands
 {
 namespace
 {
+/** For the log: a script, and which of its parts ran if some were left out. */
+std::string whatRan (const std::string& source, const std::set<std::string>& groups)
+{
+    std::string parts;
+    for (auto& g : groups) parts += (parts.empty() ? "# only: " : ", ") + g;
+    return parts.empty() ? source : parts + "\n" + source;
+}
+
 Error gestureInProgress (const Author& author)      { return { author + " is in the middle of a change; try again when it is finished" }; }
 }
 
@@ -58,7 +66,7 @@ Result<Session::Outcome> Session::run (const std::string& source, const ScriptOp
                              {
                                  t.mayUseFile = options.mayUseFile;
                                  return runScript (t, *statements, bindings, deadline);
-                             });
+                             }, whatRan (source, options.groups));
     if (outcome) outcome->bindings = std::move (bindings);
     return outcome;
 }
@@ -75,7 +83,7 @@ Status Session::setProperty (Ref ref, std::string_view name, const std::string& 
 }
 
 Result<Session::Outcome> Session::transact (const std::string& label, const Author& author, std::optional<int> base,
-                                            const std::function<Status (Transaction&)>& body)
+                                            const std::function<Status (Transaction&)>& body, const std::string& script)
 {
     JUCE_ASSERT_MESSAGE_THREAD
     if (gesture) return gestureInProgress (gesture->author);
@@ -98,13 +106,13 @@ Result<Session::Outcome> Session::transact (const std::string& label, const Auth
         return Error { status.error().message };
     }
 
-    if (didSomething) addStep (label, author, t.changes());
+    if (didSomething) addStep (label, author, t.changes(), script);
     return Outcome { currentRevision, t.changes(), t.notices(), {} };
 }
 
-void Session::addStep (const std::string& label, const Author& author, const std::vector<Change>& changes)
+void Session::addStep (const std::string& label, const Author& author, const std::vector<Change>& changes, const std::string& script)
 {
-    Step step { currentRevision + 1, author, label, changes };
+    Step step { currentRevision + 1, author, label, changes, script };
     redoSteps.clear();
     undoSteps.push_back (step);
 
@@ -232,6 +240,7 @@ Status Session::checkConflicts (const std::vector<Change>& changes, const Author
 void Session::addToHistory (Step step)
 {
     currentRevision = step.revision;
+    record.add (step);
     history.push_back (std::move (step));
     if (history.size() > 1000) history.pop_front();
     const auto added = history.back();
@@ -251,6 +260,8 @@ Status Session::undo (const Author& author)
 
     Step reversed { currentRevision + 1, author, "Undo " + step.label, {} };
     for (auto change = step.changes.rbegin(); change != step.changes.rend(); ++change) reversed.changes.push_back (change->reversed());
+    reversed.isReversal = true;
+    record.setUndone (step.revision, true);
     addToHistory (std::move (reversed));
     return Ok {};
 }
@@ -265,7 +276,10 @@ Status Session::redo (const Author& author)
     content->edit().redo();
     redoSteps.pop_back();
     undoSteps.push_back (step);
-    addToHistory ({ currentRevision + 1, author, "Redo " + step.label, step.changes });
+    Step repeated { currentRevision + 1, author, "Redo " + step.label, step.changes };
+    repeated.isReversal = true;
+    record.setUndone (step.revision, false);
+    addToHistory (std::move (repeated));
     return Ok {};
 }
 

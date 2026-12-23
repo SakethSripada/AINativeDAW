@@ -3,7 +3,7 @@
 Any client of the [Model Context Protocol](https://modelcontextprotocol.io) can work on the
 open project. It starts `daw-mcp`, which passes messages between the client and the
 application. An agent's changes are commands like any other: the user sees each one in the
-undo history under the agent's name.
+history under the agent's name.
 
 ## Connecting a client
 
@@ -56,14 +56,22 @@ a part. Accepting some parts also takes those whose objects they use. A proposal
 with a later change isn't applied.
 
 The review panel (Ctrl+R) lists the parts by track, marks what they change in the arrangement,
-the steps and the notes, and plays the result in place of the project (B). It also lists the
-steps that agents made themselves, so that the user can undo them.
+the steps and the notes, and plays the result in place of the project (B).
+
+## History
+
+Every change is logged with its author, time and label, what it changed and, if it was a script, the
+script. The history (Ctrl+H) lists them, for everyone or only for agents, and can undo or redo to any
+step that is still in the undo history. The log is saved in the project file, the latest 2000 steps, so
+it is there when the project is opened again; undo isn't. Agents read it with `read("history")`, and
+one step with its script with `read("history(h12)")`. Take the log into account before giving a project
+file to someone else: it holds the names of agents and the scripts they ran.
 
 What agents may do is a setting (File, Settings, Agents), as are the folders below and whether
 agents can connect at all:
 
 - **Apply directly**, the default. Agents may also propose.
-- **Propose only.** `edit` makes a proposal whatever its mode, and `undo`, `redo` and `accept`
+- **Ask me first.** `edit` makes a proposal whatever its mode, and `undo`, `redo` and `accept`
   are refused.
 
 ## Security
