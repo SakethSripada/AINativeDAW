@@ -238,6 +238,8 @@ TEST_CASE ("keys are read and written", "[ui][key]")
     for (int pitch : { 54, 57, 59, 62, 64 }) CHECK_FALSE (fMinor->contains (pitch));
     CHECK (pitchName (56, fMinor) == juce::String (juce::CharPointer_UTF8 ("A\xe2\x99\xad" "3")));
     CHECK (pitchName (56, MusicalKey::parse ("E")) == juce::String (juce::CharPointer_UTF8 ("G\xe2\x99\xaf" "3")));
+    CHECK (MusicalKey { 10, true }.toText() == "Bbm");
+    CHECK (MusicalKey { 10, true }.shortName() == juce::String (juce::CharPointer_UTF8 ("B\xe2\x99\xad" "m")));
     CHECK_FALSE (MusicalKey::parse (""));
     CHECK_FALSE (MusicalKey::parse ("H"));
 

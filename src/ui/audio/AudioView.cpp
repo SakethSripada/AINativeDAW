@@ -6,17 +6,35 @@ namespace daw::ui
 {
 namespace
 {
-constexpr int headerHeight = 36, knobWidth = 74, knobRow = 84;
+constexpr int knobWidth = 74, knobRow = 88;
 
-ValueSpec specFor (juce::String name, double low, double high, double initial, double middle, commands::Unit unit)
+/** As fine as the project stores it from here. */
+double rounded (double v, commands::Unit unit)
+{
+    return unit == commands::Unit::decibels || unit == commands::Unit::semitones ? std::round (v * 10.0) / 10.0 : std::round (v);
+}
+
+ValueSpec specFor (juce::String name, juce::NormalisableRange<double> range, double initial, commands::Unit unit)
 {
     ValueSpec spec;
     spec.name = std::move (name);
-    spec.range = { low, high };
-    if (middle > low) spec.range.setSkewForCentre (middle);
+    spec.range = std::move (range);
     spec.initial = initial;
-    spec.print = [unit] (double v) { return toJuce (commands::printNumber (unit == commands::Unit::decibels || unit == commands::Unit::semitones ? std::round (v * 10.0) / 10.0 : std::round (v), unit)); };
+    spec.print = [unit] (double v)
+    {
+        if (unit == commands::Unit::decibels) return decibelText (v) + " dB";
+        const auto number = toJuce (commands::printNumber (rounded (v, unit), commands::Unit::none));
+        return number.replaceCharacter ('-', 0x2212) + " " + toJuce (std::string (commands::unitSuffix (unit)));
+    };
     return spec;
+}
+
+/** Turned halfway, the knob is at the middle. */
+juce::NormalisableRange<double> rangeAround (double low, double middle, double high)
+{
+    juce::NormalisableRange<double> range (low, high);
+    range.setSkewForCentre (middle);
+    return range;
 }
 }
 
@@ -27,12 +45,12 @@ AudioView::AudioView (Workspace& w) : workspace (w)
     setTitle ("Audio");
     for (auto* c : std::initializer_list<juce::Component*> { &follow, &loop, &reverse, &keepPitch, &replace }) addAndMakeVisible (c);
 
-    add ("gain",    specFor ("Gain", -60, 24, 0, -6, Unit::decibels), false);
-    add ("pitch",   specFor ("Pitch", -24, 24, 0, 0, Unit::semitones), true);
-    add ("speed",   specFor ("Speed", 25, 400, 100, 100, Unit::percent), true);
-    add ("tempo",   specFor ("File tempo", 20, 400, 120, 120, Unit::beatsPerMinute), false);
-    add ("fadeIn",  specFor ("Fade in", 0, 5000, 0, 400, Unit::milliseconds), false);
-    add ("fadeOut", specFor ("Fade out", 0, 5000, 0, 400, Unit::milliseconds), false);
+    add ("gain",    Unit::decibels,       "Gain",       rangeAround (-60, -6, 24), 0, false);
+    add ("pitch",   Unit::semitones,      "Pitch",      { -24, 24 }, 0, true);
+    add ("speed",   Unit::percent,        "Speed",      rangeAround (25, 100, 400), 100, true);
+    add ("tempo",   Unit::beatsPerMinute, "File tempo", rangeAround (20, 120, 400), 120, false);
+    add ("fadeIn",  Unit::milliseconds,   "Fade in",    rangeAround (0, 400, 5000), 0, false);
+    add ("fadeOut", Unit::milliseconds,   "Fade out",   rangeAround (0, 400, 5000), 0, false);
 
     const auto toggles = [this] (Button& button, const char* property)
     {
@@ -67,9 +85,9 @@ const ClipItem* AudioView::clipIn (const Workspace& w)
     return clip != nullptr && clip->audio ? clip : nullptr;
 }
 
-void AudioView::add (const char* property, ValueSpec spec, bool startsInMiddle)
+void AudioView::add (const char* property, commands::Unit unit, juce::String name, juce::NormalisableRange<double> range, double initial, bool startsInMiddle)
 {
-    auto& s = *settings.emplace_back (new Setting { property, Knob (std::move (spec), Knob::Size::large, startsInMiddle), {}, {} });
+    auto& s = *settings.emplace_back (new Setting { property, unit, Knob (specFor (std::move (name), std::move (range), initial, unit), Knob::Size::large, startsInMiddle), {}, {} });
     addAndMakeVisible (s.knob);
 
     s.knob.onBegin = [this, &s] { change.emplace (workspace, "Change " + s.knob.spec().name.toLowerCase()); };
@@ -78,7 +96,7 @@ void AudioView::add (const char* property, ValueSpec spec, bool startsInMiddle)
     {
         const auto* clip = clipIn (workspace);
         if (clip == nullptr || ! change) return;
-        if (const auto done = change->update ({ { { Kind::clip, clip->number }, s.property, s.knob.spec().print (v).toStdString() } }); ! done) workspace.report (done.error());
+        if (const auto done = change->update ({ { { Kind::clip, clip->number }, s.property, commands::printNumber (rounded (v, s.unit), s.unit) } }); ! done) workspace.report (done.error());
     };
 }
 
@@ -142,7 +160,7 @@ void AudioView::chooseFile()
 void AudioView::resized()
 {
     auto area = getLocalBounds();
-    auto header = area.removeFromTop (headerHeight).reduced (size::inset, 0);
+    auto header = area.removeFromTop (size::toolbar).reduced (size::inset, 0);
     for (auto* b : { &replace, &keepPitch, &reverse, &loop, &follow })
     {
         b->setBounds (header.removeFromRight (b->idealWidth()).withSizeKeepingCentre (b->idealWidth(), size::controlHeight));
@@ -155,10 +173,10 @@ void AudioView::resized()
     for (auto& s : settings)
     {
         if (! s->knob.isVisible()) continue;
-        auto cell = row.removeFromLeft (knobWidth);
-        s->label = cell.removeFromTop (18);
-        s->knob.setBounds (cell.removeFromTop (44).withSizeKeepingCentre (40, 40));
-        s->value = cell.removeFromTop (16);
+        auto cell = row.removeFromLeft (knobWidth).withTrimmedTop (8);
+        s->knob.setBounds (cell.removeFromTop (40).withSizeKeepingCentre (40, 40));
+        s->label = cell.removeFromTop (15);
+        s->value = cell.removeFromTop (13);
     }
 
     wave = area.reduced (size::inset, 8);
@@ -166,7 +184,9 @@ void AudioView::resized()
 
 void AudioView::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::raised);
+    g.fillAll (colour::panel);
+    g.setColour (colour::raised);
+    g.fillRect (getLocalBounds().removeFromTop (size::toolbar));
     const auto* clip = clipIn (workspace);
     if (clip == nullptr) return;
 

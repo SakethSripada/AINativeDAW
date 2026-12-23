@@ -1,6 +1,6 @@
 #include "SlicerView.h"
 #include "dsp/devices/slicer/SlicerParameters.h"
-#include "notation/Pitch.h"
+#include "model/MusicalKey.h"
 
 namespace daw::ui
 {
@@ -77,7 +77,7 @@ void SlicerWave::drawSample (juce::Graphics& g, const SampleOutline& wave)
         if (from - lastLabel < 26) continue;
         lastLabel = from;
         g.setColour (colour::text2);
-        drawText (g, toJuce (notation::printPitch (juce::jmin (127, first + (int) i))), TextStyle::small, { from + 3, 1, 26, 14 });
+        drawText (g, pitchName (juce::jmin (127, first + (int) i)), TextStyle::small, { from + 3, 1, 26, 14 });
     }
 }
 

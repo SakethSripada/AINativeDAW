@@ -91,7 +91,7 @@ void Readout::paint (juce::Graphics& g)
     paintField (g, areaOf (bar).reduced (1), barText, "Bar", false);
     paintField (g, areaOf (time).reduced (1), timeText, "Time", false);
     paintField (g, areaOf (meter).reduced (1), workspace.scene.meter(), "Time sig", hovered == meter);
-    paintField (g, areaOf (key).reduced (1), songKey ? songKey->toText() : juce::String ("None"), "Key", hovered == key);
+    paintField (g, areaOf (key).reduced (1), songKey ? songKey->shortName() : juce::String ("None"), "Key", hovered == key);
 }
 
 void Readout::frame (double)

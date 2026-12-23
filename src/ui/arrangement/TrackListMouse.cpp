@@ -212,6 +212,7 @@ void TrackList::rename (int number)
 
     editor = std::make_unique<juce::TextEditor>();
     editor->setFont (fontFor (TextStyle::body));
+    editor->setJustification (juce::Justification::centredLeft);
     editor->setText (t->name, false);
     addAndMakeVisible (*editor);
     editor->setBounds (Places (*row, *t, state.scrollY, getWidth()).name.expanded (4, 0));

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "commands/Values.h"
 #include "ui/controls/Knob.h"
 #include "ui/support/Pane.h"
 #include "ui/support/Waveforms.h"
@@ -25,7 +26,7 @@ public:
     Button& toggle (juce::StringRef property);
 
 private:
-    struct Setting { const char* property; Knob knob; juce::Rectangle<int> label, value; };
+    struct Setting { const char* property; commands::Unit unit; Knob knob; juce::Rectangle<int> label, value; };
 
     Workspace& workspace;
     Waveforms waveforms;
@@ -40,7 +41,7 @@ private:
     std::unique_ptr<juce::FileChooser> chooser;
     juce::Rectangle<int> title, wave;
 
-    void add (const char* property, ValueSpec, bool startsInMiddle);
+    void add (const char* property, commands::Unit, juce::String name, juce::NormalisableRange<double>, double initial, bool startsInMiddle);
     void update();
     void chooseFile();
     void paintFile (juce::Graphics&, const ClipItem&);

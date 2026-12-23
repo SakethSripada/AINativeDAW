@@ -302,6 +302,11 @@ TEST_CASE ("values show no more digits than matter", "[ui][devices]")
     dsp::ParameterInfo tune { "tune", "Tune", -100, 100, 0, dsp::Unit::cents };
     CHECK (parameterText (tune, 12.71) == "+13 ct");
     CHECK (parameterText (tune, -0.2) == "0 ct");
+
+    // Notes are shown with real signs, and what is shown can be read again.
+    const dsp::ParameterInfo root { "root", "Root", 0, 127, 60, dsp::Unit::semitones };
+    CHECK (parameterText (root, 61) == juce::String (juce::CharPointer_UTF8 ("C\xe2\x99\xaf" "4")));
+    CHECK (parameterSpec (root, "Root").read (parameterText (root, 61)) == 61.0);
 }
 
 TEST_CASE ("things from the browser go to the place in the chain where they are dropped", "[ui][devices][browser]")

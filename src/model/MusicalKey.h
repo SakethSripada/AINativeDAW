@@ -21,6 +21,7 @@ struct MusicalKey
 
     juce::String toText() const;            // as the project stores it: "F#m"
     juce::String name() const;              // the same for reading, with real flat and sharp signs
+    juce::String shortName() const;         // "F♯m", where there is little room
     bool prefersFlats() const;
 };
 

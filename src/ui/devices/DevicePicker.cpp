@@ -26,6 +26,8 @@ public:
 
         search.setFont (fontFor (TextStyle::body));
         search.setTextToShowWhenEmpty ("Search devices and plugins", colour::text3);
+        search.setJustification (juce::Justification::centredLeft);
+        search.setIndents (7, 0);
         search.setTitle ("Search devices and plugins");
         search.onTextChange = [this] { filter(); };
         search.onReturnKey = [this] { choose (list.getSelectedRow()); };

@@ -42,6 +42,7 @@ bool MusicalKey::prefersFlats() const
 
 juce::String MusicalKey::toText() const     { return juce::String (prefersFlats() ? flats[root] : sharps[root]) + (isMinor ? "m" : ""); }
 juce::String MusicalKey::name() const       { return withSigns (prefersFlats() ? flats[root] : sharps[root]) + (isMinor ? " minor" : " major"); }
+juce::String MusicalKey::shortName() const  { return withSigns (prefersFlats() ? flats[root] : sharps[root]) + (isMinor ? "m" : ""); }
 
 juce::String pitchName (int pitch, const std::optional<MusicalKey>& key)
 {

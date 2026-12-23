@@ -11,6 +11,7 @@ public:
     Prompt (juce::String t, const juce::String& current, std::function<void (juce::String)> d) : title (std::move (t)), done (std::move (d))
     {
         editor.setFont (fontFor (TextStyle::body));
+        editor.setJustification (juce::Justification::centredLeft);
         editor.setText (current, false);
         editor.onReturnKey = [this]
         {

@@ -189,14 +189,14 @@ void BrowserView::updateChips()
 
     if (! q.type.empty())   add (nameOf (q.type), true, [&q] { q.type.clear(); });
     if (q.tempo)            add (juce::String (juce::roundToInt (q.tempo->getStart() + q.tempo->getLength() / 2)) + " BPM", true, [&q] { q.tempo.reset(); });
-    if (q.key)              add (q.key->toText(), true, [&q] { q.key.reset(); });
+    if (q.key)              add (q.key->shortName(), true, [&q] { q.key.reset(); });
 
     const auto& common = tree.suggestions();
     for (std::size_t i = 0; i < 3; ++i)
     {
         if (q.type.empty() && i < common.types.size())  add (nameOf (common.types[i]), false, [&q, type = common.types[i]] { q.type = type; });
         if (! q.tempo && i < common.tempos.size())      add (juce::String (common.tempos[i]) + " BPM", false, [&q, tempo = common.tempos[i]] { q.tempo = juce::Range<double> (tempo - 0.5, tempo + 0.5); });
-        if (! q.key && i < common.keys.size())          add (common.keys[i].toText(), false, [&q, key = common.keys[i]] { q.key = key; });
+        if (! q.key && i < common.keys.size())          add (common.keys[i].shortName(), false, [&q, key = common.keys[i]] { q.key = key; });
     }
 
     layoutChips();

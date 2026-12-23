@@ -192,12 +192,16 @@ void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const Arrangemen
         if (! isPart)
         {
             // The name follows the view, so that a long clip can always be told apart.
-            auto name = area.toNearestInt().withHeight (bandHeight).reduced (6, 0);
+            auto name = area.toNearestInt().withHeight (bandHeight).withTrimmedLeft (6).withTrimmedRight (3);
             name.setLeft (juce::jmin (juce::jmax (name.getX(), 6), name.getRight()));
 
-            // Clear of the handle that sits in the corner until there is a fade.
-            if (const auto handle = ArrangementLayout::fadeHandles (block, axis).first; showsHandles && handle < area.getX() + 40.0f)
-                name.setLeft (juce::jlimit (name.getX(), name.getRight(), (int) handle + 6));
+            // Clear of the handles that sit in the corners until there are fades.
+            if (const auto [fadeIn, fadeOut] = ArrangementLayout::fadeHandles (block, axis); showsHandles)
+            {
+                if (fadeOut > area.getRight() - 40.0f)  name.setRight (juce::jlimit (name.getX(), name.getRight(), (int) fadeOut - 5));
+                if (fadeIn < area.getX() + 40.0f)       name.setLeft (juce::jlimit (name.getX(), name.getRight(), (int) fadeIn + 6));
+            }
+
             g.setColour (block.mute ? colour::mutedName : colour::ink);
             if (name.getRight() > visible.getX() && name.getX() < visible.getRight()) drawText (g, title, TextStyle::smallStrong, name);
         }

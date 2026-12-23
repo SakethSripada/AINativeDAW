@@ -1,5 +1,6 @@
 #include "ParameterText.h"
 #include "commands/DeviceCommands.h"
+#include "model/MusicalKey.h"
 #include "notation/Pitch.h"
 
 namespace daw::ui
@@ -54,7 +55,7 @@ juce::String parameterText (const dsp::ParameterInfo& p, double v)
     const bool isSigned = p.min < 0 && p.max > 0;
     const auto number = [&] (int decimals) { const auto text = withDecimals (v, decimals); return isSigned ? withSign (text, v) : text; };
 
-    if (isKey (p)) return toJuce (notation::printPitch (juce::roundToInt (v)));
+    if (isKey (p)) return pitchName (juce::roundToInt (v));
     if (isCount (p)) return number (0);
 
     switch (p.unit)
@@ -101,7 +102,7 @@ ValueSpec parameterSpec (const dsp::ParameterInfo& p, const juce::String& label)
         }
 
         if (isKey (p))
-            if (const auto pitch = notation::parsePitch (typed.trim().toStdString())) return *pitch;
+            if (const auto pitch = notation::parsePitch (typed.trim().replaceCharacter (0x266f, '#').replaceCharacter (0x266d, 'b').toStdString())) return *pitch;
 
         auto text = typed.removeCharacters (" ").toLowerCase();
         if (text.endsWith (juce::String (juce::CharPointer_UTF8 ("\xc2\xb0")))) text = text.dropLastCharacters (1);

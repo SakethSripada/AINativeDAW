@@ -70,6 +70,7 @@ public:
         rail.setValue (0.6);
         add (field, 570, 114, 110, size::fieldHeight);
         field.setFont (fontFor (TextStyle::body));
+        field.setJustification (juce::Justification::centredLeft);
         field.setText ("120.00", false);
 
         tabs.setSelected (1);

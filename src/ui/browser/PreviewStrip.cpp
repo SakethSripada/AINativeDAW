@@ -95,7 +95,7 @@ void PreviewStrip::paint (juce::Graphics& g)
     auto header = getLocalBounds().withTrimmedTop (1).reduced (8, 7).removeFromTop (16);
     juce::StringArray details;
     if (shown->facts.tempo) details.add (juce::String (juce::roundToInt (*shown->facts.tempo)) + " BPM");
-    if (shown->facts.key) details.add (shown->facts.key->toText());
+    if (shown->facts.key) details.add (shown->facts.key->shortName());
     if (details.isEmpty() && shown->seconds > 0) details.add (juce::String (shown->seconds, 1) + " s");
     const auto detail = details.joinIntoString ("  ");
     g.setColour (colour::text2);

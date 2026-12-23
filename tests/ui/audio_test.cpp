@@ -166,6 +166,12 @@ TEST_CASE_METHOD (Song, "a selected audio clip opens in place of the notes", "[u
     drag (pitch, { 10, 10 }, { 10, -40 });
     CHECK (session.revision() == revision + 1);
     CHECK (pitch.getValue() > 0.5);
+    CHECK (audio.knob ("gain").text() == "0.0 dB");
+    CHECK (audio.knob ("fadeIn").text() == "0 ms");
+    auto& gain = audio.knob ("gain");
+    drag (gain, { 10, 10 }, { 10, 40 });
+    CHECK (gain.getValue() < -0.5);
+    CHECK (juce::Decibels::gainToDecibels (clip().audio->gain) == Approx (gain.getValue()).margin (0.06));
 
     click (canvas(), body (5 * bar));
     CHECK_FALSE (audio.isVisible());
