@@ -7,38 +7,44 @@ namespace daw::dsp::test
 {
 namespace
 {
+using Table = std::shared_ptr<const std::vector<ParameterInfo>>;
+
 class PresetDevice final : public Processor
 {
 public:
-    PresetDevice (std::unique_ptr<Processor> d, const std::vector<Preset>& presets)
-        : device (std::move (d)), table (device->parameters().begin(), device->parameters().end())
-    {
-        for (auto& preset : presets)
-            table[indexOf (*device, preset.parameterId)].defaultValue = preset.value;
-    }
+    PresetDevice (std::unique_ptr<Processor> d, Table t) : device (std::move (d)), table (std::move (t)) {}
 
     std::string_view id() const override                                { return device->id(); }
     std::string_view name() const override                              { return device->name(); }
     bool isInstrument() const override                                  { return device->isInstrument(); }
-    std::span<const ParameterInfo> parameters() const override          { return table; }
+    std::span<const ParameterInfo> parameters() const override          { return *table; }
     void prepare (const Setup& s) override                              { device->prepare (s); }
     void reset() override                                               { device->reset(); }
     void setParameter (std::size_t i, float value) override             { device->setParameter (i, value); }
     void process (Block& block) override                                { device->process (block); }
     int latencySamples() const override                                 { return device->latencySamples(); }
     double tailSeconds() const override                                 { return device->tailSeconds(); }
+    std::span<const MeterInfo> meters() const override                  { return device->meters(); }
+    float meterValue (std::size_t i) const override                     { return device->meterValue (i); }
 
 private:
     std::unique_ptr<Processor> device;
-    std::vector<ParameterInfo> table;
+    Table table;
 };
 }
 
 Factory withDefaults (Factory create, std::vector<Preset> presets)
 {
-    return [create = std::move (create), presets = std::move (presets)] () -> std::unique_ptr<Processor>
+    const auto original = create();
+    auto table = std::make_shared<std::vector<ParameterInfo>> (original->parameters().begin(), original->parameters().end());
+
+    for (auto& preset : presets)
+        (*table)[indexOf (*original, preset.parameterId)].defaultValue = preset.value;
+
+    // The factory keeps the table alive, since callers may hold on to it after the device is gone.
+    return [create = std::move (create), shared = Table (std::move (table))] () -> std::unique_ptr<Processor>
     {
-        return std::make_unique<PresetDevice> (create(), presets);
+        return std::make_unique<PresetDevice> (create(), shared);
     };
 }
 
