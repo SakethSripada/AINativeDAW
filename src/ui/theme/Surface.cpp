@@ -162,7 +162,13 @@ void drawSunk (juce::Graphics& g, juce::Rectangle<float> area, float wanted, juc
     {
         const auto line = grid.line();
         const auto body = r.withTrimmedBottom (line);
-        fillBelow (to, r, radius, line, colour::sinkLip);
+        if (fill.isOpaque()) fillBelow (to, r, radius, line, colour::sinkLip);
+        else
+        {
+            to.setColour (colour::sinkLip);         // only the lip, because the body would let more show through
+            to.fillRect (r.withTop (body.getBottom()).reduced (radius, 0.0f));
+        }
+
         to.setColour (fill);
         to.fillPath (shapeOf (body, radius, allCorners));
         to.setColour (colour::sinkEdge);
@@ -183,7 +189,9 @@ void finishWell (juce::Graphics& g, juce::Rectangle<float> area, juce::Colour ou
     g.fillPath (topLine (body, radius, grid.line(), allCorners));
 }
 
-void drawCornersOver (juce::Graphics& g, juce::Rectangle<float> area, float radius, juce::Colour outside, Corners corners)
+namespace
+{
+bool areCornersTouched (juce::Graphics& g, juce::Rectangle<float> area, float radius, juce::uint32 corners)
 {
     const auto isTouched = [&] (juce::uint32 corner, float x, float y)
     {
@@ -191,11 +199,23 @@ void drawCornersOver (juce::Graphics& g, juce::Rectangle<float> area, float radi
     };
 
     const auto right = area.getRight() - radius, bottom = area.getBottom() - radius;
-    if (! isTouched (topLeft, area.getX(), area.getY()) && ! isTouched (topRight, right, area.getY())
-        && ! isTouched (bottomLeft, area.getX(), bottom) && ! isTouched (bottomRight, right, bottom)) return;
+    return isTouched (topLeft, area.getX(), area.getY()) || isTouched (topRight, right, area.getY())
+        || isTouched (bottomLeft, area.getX(), bottom) || isTouched (bottomRight, right, bottom);
+}
+}
 
+void drawCornersOver (juce::Graphics& g, juce::Rectangle<float> area, float radius, juce::Colour outside, Corners corners)
+{
+    if (! areCornersTouched (g, area, radius, corners)) return;
     const PixelGrid grid (g);
     drawCornersOver (g, grid, grid.snapped (area), radius, outside, corners);
+}
+
+void drawSheetCorners (juce::Graphics& g, juce::Rectangle<int> sheet, juce::Colour outside)
+{
+    if (! areCornersTouched (g, sheet.toFloat(), size::radiusSheet, allCorners)) return;
+    const PixelGrid grid (g);
+    drawCornersOver (g, grid, grid.enclosing (sheet.toFloat()), size::radiusSheet, outside, allCorners);
 }
 
 void drawFloating (juce::Graphics& g, juce::Rectangle<float> area, juce::Colour body, float radius)

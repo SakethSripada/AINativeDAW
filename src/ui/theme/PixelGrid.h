@@ -21,6 +21,9 @@ public:
     float y (float place) const     { return (std::round (place * pixels + originY) - originY) / pixels; }
     juce::Rectangle<float> snapped (juce::Rectangle<float> r) const     { return juce::Rectangle<float>::leftTopRightBottom (x (r.getX()), y (r.getY()), x (r.getRight()), y (r.getBottom())); }
 
+    /** All pixels that an area touches, which is what an opaque component there fills. */
+    juce::Rectangle<float> enclosing (juce::Rectangle<float>) const;
+
     /** Lines, for fillRect: across below a place, and down to the right of one. */
     juce::Rectangle<float> across (float left, float top, float width) const    { return { x (left), y (top), x (left + width) - x (left), thickness }; }
     juce::Rectangle<float> down (float left, float top, float height) const     { return { x (left), y (top), thickness, y (top + height) - y (top) }; }

@@ -1,4 +1,5 @@
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Icons.h"
 #include "ui/theme/Surface.h"
 #include "ui/theme/TrackColours.h"
 #include "ui/controls/Button.h"
@@ -176,6 +177,35 @@ TEST_CASE ("sheet corners cost nothing where nothing changed", "[ui][surface]")
     CHECK (corner.at (0, 0) == colour::ground);
     CHECK (corner.at (299, 299) == colour::ground);
     CHECK (corner.at (7, 7) == juce::Colours::white);
+}
+
+TEST_CASE ("sheet corners reach every pixel that the sheet touches", "[ui][surface]")
+{
+    // From 7.5 to 157.5 on the screen, so its contents fill the pixels 7 to 157.
+    Canvas canvas (1.5f);
+    canvas.g.setColour (juce::Colours::white);
+    canvas.g.fillRect (juce::Rectangle<float>::leftTopRightBottom (7.0f / 1.5f, 7.0f / 1.5f, 158.0f / 1.5f, 158.0f / 1.5f));
+    drawSheetCorners (canvas.g, { 5, 5, 100, 100 });
+    for (int place : { 7, 157 }) CHECK (canvas.at (place, place) == colour::ground);
+}
+
+TEST_CASE ("a translucent well is even from top to bottom", "[ui][surface]")
+{
+    Canvas canvas (1.0f);
+    canvas.g.fillAll (juce::Colours::grey);
+    drawSunk (canvas.g, { 10, 10, 60, 30 }, size::radiusControl, juce::Colours::black.withAlpha (0.4f));
+    for (int y = 13; y < 39; ++y) CHECK (canvas.at (40, y) == canvas.at (40, 20));
+}
+
+TEST_CASE ("the record icon is one solid disc", "[ui][surface]")
+{
+    Canvas canvas (4.0f);
+    canvas.g.setColour (juce::Colours::red);
+    drawIcon (canvas.g, Icon::record, { 0, 0, 24, 24 }, 16.0f, true);
+    int x = 48;
+    while (canvas.at (x, 48) == juce::Colours::red) ++x;        // out from the centre to the edge
+    CHECK (canvas.at (x + 2, 48).getAlpha() == 0);
+    CHECK (x > 60);
 }
 
 TEST_CASE ("text can be read on every surface it is meant for", "[ui][surface]")

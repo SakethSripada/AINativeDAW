@@ -18,4 +18,12 @@ PixelGrid::PixelGrid (juce::Graphics& g) : pixels (g.getInternalContext().getPhy
     originX = std::ceil (corner.x) - corner.x;
     originY = std::ceil (corner.y) - corner.y;
 }
+
+juce::Rectangle<float> PixelGrid::enclosing (juce::Rectangle<float> r) const
+{
+    constexpr float tolerance = 0.01f;          // a place on a whole pixel stays there
+    const auto down = [&] (float place, float origin) { return (std::floor (place * pixels + origin + tolerance) - origin) / pixels; };
+    const auto up = [&] (float place, float origin)   { return (std::ceil (place * pixels + origin - tolerance) - origin) / pixels; };
+    return juce::Rectangle<float>::leftTopRightBottom (down (r.getX(), originX), down (r.getY(), originY), up (r.getRight(), originX), up (r.getBottom(), originY));
+}
 }

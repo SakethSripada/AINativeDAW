@@ -49,7 +49,7 @@ void finishWell (juce::Graphics&, juce::Rectangle<float> area, juce::Colour outs
 /** Covers the corners of an area that opaque content filled. Returns at once if none of them
     has to be painted, so it may stay in paintOverChildren. */
 void drawCornersOver (juce::Graphics&, juce::Rectangle<float> area, float radius, juce::Colour outside, Corners = allCorners);
-inline void drawSheetCorners (juce::Graphics& g, juce::Rectangle<int> sheet, juce::Colour outside = colour::ground)    { drawCornersOver (g, sheet.toFloat(), size::radiusSheet, outside); }
+void drawSheetCorners (juce::Graphics&, juce::Rectangle<int> sheet, juce::Colour outside = colour::ground);
 
 /** What floats over everything: a raised body with a dark rim. */
 void drawFloating (juce::Graphics&, juce::Rectangle<float> area, juce::Colour body = colour::menu, float radius = size::radiusSheet);

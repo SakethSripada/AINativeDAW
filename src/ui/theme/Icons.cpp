@@ -86,7 +86,10 @@ const juce::Path& outlineOf (Icon icon, float size, bool filled)
         juce::PathStrokeType (width, isRounded ? juce::PathStrokeType::curved : juce::PathStrokeType::mitered,
                               isRounded ? juce::PathStrokeType::rounded : juce::PathStrokeType::butt)
             .createStrokedPath (outline, path, {}, 4.0f);
-        if (filled) outline.addPath (path);
+
+        // Twice, because the inner edge of a stroke runs the other way round and would cancel a
+        // path drawn once, which leaves a thin ring in the shape.
+        if (filled) for (int i = 0; i < 2; ++i) outline.addPath (path);
         outline.setUsingNonZeroWinding (true);
     }
 
