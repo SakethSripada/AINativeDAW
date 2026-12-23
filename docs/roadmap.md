@@ -14,7 +14,7 @@ application.
 - [x] EQ, filter, compressor, limiter and saturator
 - [x] Delay, reverb and time gate
 - [x] Main window, arrangement, step sequencer and piano roll
-- [ ] Mixer and device views
+- [x] Mixer and device views
 - [x] MCP server and proposals ([agents.md](agents.md)), without an interface to review them yet
 - [ ] Sample browser and audio clips
 - [x] Saving, and export to WAV, AIFF and FLAC
@@ -24,7 +24,8 @@ application.
 
 - [x] VST3 and Audio Unit plugins, scanned in a separate process, with their parameters
       available to commands
-- [ ] Plugin windows, presets and snapshots
+- [x] Plugin windows
+- [ ] Presets for plugins, and snapshots
 - [ ] Recording audio and MIDI, with takes
 - [x] Automation as commands
 - [ ] Automation lanes, and modulation

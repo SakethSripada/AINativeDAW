@@ -44,7 +44,7 @@ private:
 
     Workspace& workspace;
     DeviceItem item;
-    Button power { "Device on or off", Icon::power }, open { "Open window", Icon::openWindow }, menu { "Device menu", Icon::ellipsis };
+    Button power { "Device on or off", Icon::power }, open { "Open window", Icon::openWindow }, presets { "Presets", Icon::chevronDown, "Presets" }, menu { "Device menu", Icon::ellipsis };
     std::unique_ptr<DeviceView> view;
     Presses presses { *this };
     bool isSelected = false, isDragging = false;

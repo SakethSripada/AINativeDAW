@@ -1,6 +1,8 @@
 #include "UiFixture.h"
+#include "commands/PresetCommands.h"
 #include "ui/devices/DeviceActions.h"
 #include "ui/devices/GenericView.h"
+#include "ui/devices/displays/LevelHistory.h"
 #include "ui/devices/eq/EqGraph.h"
 #include "ui/devices/views/LevelViews.h"
 #include "ui/devices/views/SlicerView.h"
@@ -108,7 +110,7 @@ TEST_CASE_METHOD (Equaliser, "the wheel over a band changes its Q", "[ui][device
 //==============================================================================
 TEST_CASE ("every built-in device has a view whose controls keep inside it", "[ui][devices]")
 {
-    for (const char* type : { "eq", "sampler", "bass808", "compressor", "wavetable", "reverb", "delay", "filter", "timegate", "slicer", "limiter", "saturator", "utility" })
+    for (const char* type : { "eq", "sampler", "bass808", "compressor", "drum", "wavetable", "reverb", "delay", "filter", "timegate", "slicer", "limiter", "saturator", "utility" })
     {
         INFO (type);
         Rack rack ("device.add(a, '" + std::string (type) + "')");
@@ -220,4 +222,42 @@ TEST_CASE ("dropping a source of modulation on a knob connects it once", "[ui][d
     // Dropped beside every knob, nothing happens.
     UiFixture::drag (chip, { 5, 5 }, { 5, 100 });
     CHECK (rack.session.revision() == revision + 1);
+}
+
+TEST_CASE ("the compressor and limiter show how much they take away", "[ui][devices]")
+{
+    for (const char* type : { "compressor", "limiter" })
+    {
+        INFO (type);
+        Rack rack ("d = device.add(a, '" + std::string (type) + "')\n" + (type == std::string_view ("limiter") ? "d.gain = 24" : "d.threshold = -40"));
+        ShownDevice shown (rack.view->state(), 1);
+        auto& processor = *shown.processor<dsp::Processor>();
+        processor.prepare ({ 48000.0, 512 });
+        for (int i = 0; i < shown.numParameters(); ++i) processor.setParameter ((std::size_t) i, shown.value (i));
+        processor.reset();
+
+        std::vector<float> left (512), right (512);
+        for (int i = 0; i < 100; ++i)
+        {
+            for (std::size_t n = 0; n < left.size(); ++n) left[n] = right[n] = 0.5f * std::sin (0.05f * (float) (n + (std::size_t) i * 512));
+            dsp::Block block { .left = left.data(), .right = right.data(), .numSamples = 512 };
+            processor.process (block);
+        }
+
+        auto& history = *UiFixture::find<LevelHistory> (rack.body (1));
+        CHECK (history.reduction() == 0.0f);
+        rack.transport.play();
+        history.refresh();
+        CHECK (history.reduction() > 3.0f);
+    }
+}
+
+TEST_CASE ("a preset is loaded as one undo step", "[ui][devices]")
+{
+    Rack rack ("device.add(a, 'drum')");
+    const auto before = rack.value (1, "model");
+    REQUIRE (rack.view->state().perform<commands::PresetLoad> ({ DeviceRef { 1 }, "Tight Snare" }));
+    CHECK (rack.value (1, "model") == 1.0f);
+    REQUIRE (rack.session.undo());
+    CHECK (rack.value (1, "model") == before);
 }

@@ -18,6 +18,9 @@ public:
     /** Once per frame while it is showing. Stands still, and costs nothing, while nothing plays. */
     void refresh();
 
+    /** What the number says, in decibels. */
+    float reduction() const                             { return shownReduction; }
+
     void paint (juce::Graphics&) override;
     void resized() override                             { points.assign ((std::size_t) juce::jmax (1, getWidth() / 2), {}); next = 0; }
 

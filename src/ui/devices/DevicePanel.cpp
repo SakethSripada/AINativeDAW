@@ -13,10 +13,12 @@ constexpr int emptyWidth = 220;
 DevicePanel::DevicePanel (Workspace& w, const DeviceItem& d) : number (d.number), workspace (w), item (d)
 {
     setTitle (item.name);
-    for (auto* b : { &power, &open, &menu }) { addAndMakeVisible (b); b->setIconSize (12.0f); }
+    for (auto* b : { &power, &open, &presets, &menu }) { addAndMakeVisible (b); b->setIconSize (12.0f); }
     open.setVisible (item.type.empty() && ! item.isBroken);
+    presets.setVisible (! item.type.empty() && ! item.isBroken);
     power.onClick = [this] { toggleDevice (workspace, number); };
     open.onClick = [this] { openDevice (workspace, number); };
+    presets.onClick = [this] { showPresetMenu (workspace, number, presets); };
     menu.onClick = [this] { showDeviceMenu (workspace, number); };
 
     if (! item.isBroken) view = createDeviceView (workspace, item);
@@ -48,6 +50,7 @@ void DevicePanel::resized()
     power.setBounds (header.removeFromLeft (26).reduced (2));
     menu.setBounds (header.removeFromRight (26).reduced (2));
     if (open.isVisible()) open.setBounds (header.removeFromRight (24).reduced (0, 2));
+    if (presets.isVisible()) presets.setBounds (header.removeFromRight (presets.idealWidth()).reduced (0, 2));
     if (view != nullptr) view->setBounds (getLocalBounds().withTrimmedTop (headerHeight));
 }
 
@@ -61,7 +64,7 @@ void DevicePanel::paint (juce::Graphics& g)
     g.fillRect (header.withTop (header.getBottom() - 1));
 
     g.setColour (item.isActive && ! item.isBroken ? colour::text : colour::text3);
-    drawText (g, displayName (item), TextStyle::strong, header.withTrimmedLeft (28).withRight (open.isVisible() ? open.getX() : menu.getX()));
+    drawText (g, displayName (item), TextStyle::strong, header.withTrimmedLeft (28).withRight (open.isVisible() ? open.getX() : presets.isVisible() ? presets.getX() : menu.getX()));
 
     if (view != nullptr) return;
     auto area = getLocalBounds().withTrimmedTop (headerHeight).reduced (DeviceView::margin);

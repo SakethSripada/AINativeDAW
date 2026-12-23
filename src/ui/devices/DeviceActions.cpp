@@ -1,5 +1,8 @@
 #include "DeviceActions.h"
+#include "commands/PresetCommands.h"
+#include "library/Presets.h"
 #include "ui/support/Actions.h"
+#include "ui/support/Prompt.h"
 #include "ui/theme/Icons.h"
 
 namespace daw::ui
@@ -115,6 +118,52 @@ void showDeviceMenu (Workspace& w, int device)
     add ("Duplicate", Icon::copy, shortcutText (Action::duplicate), [&w, device] { copyDevice (w, device); });
     add ("Delete", Icon::bin, shortcutText (Action::remove), [&w, device] { deleteDevice (w, device); });
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
+}
+
+namespace
+{
+void savePreset (Workspace& w, int device, const juce::String& name)
+{
+    const auto* d = w.scene.device (device);
+    if (d == nullptr) return;
+    const auto save = [safe = juce::WeakReference (&w), device, name] { if (safe != nullptr) (void) safe->perform<commands::PresetSave> ({ DeviceRef { device }, name.toStdString(), {} }); };
+
+    const auto all = presets::all();
+    const bool isTaken = std::any_of (all.begin(), all.end(), [&] (auto& p) { return p.device == d->type && ! p.isFactory && toJuce (p.name).equalsIgnoreCase (name); });
+    if (! isTaken) return save();
+
+    // Undo doesn't bring a preset back, so this asks first.
+    const auto options = juce::MessageBoxOptions()
+        .withIconType (juce::MessageBoxIconType::NoIcon)
+        .withTitle ("Replace the preset " + name + "?")
+        .withMessage ("Its settings will be lost.")
+        .withButton ("Replace", 1)
+        .withButton ("Cancel", 0);
+    juce::AlertWindow::showAsync (options, [save] (int button) { if (button == 1) save(); });
+}
+}
+
+void showPresetMenu (Workspace& w, int device, juce::Component& below)
+{
+    const auto* d = w.scene.device (device);
+    if (d == nullptr) return;
+
+    juce::PopupMenu menu;
+    std::optional<bool> isFactory;
+
+    for (auto& preset : presets::all())
+    {
+        if (preset.device != d->type) continue;
+        if (std::exchange (isFactory, preset.isFactory) != preset.isFactory) menu.addSectionHeader (preset.isFactory ? "Included" : "Yours");
+        menu.addItem (toJuce (preset.name), [&w, device, name = preset.name] { (void) w.perform<commands::PresetLoad> ({ DeviceRef { device }, name }); });
+    }
+
+    if (isFactory) menu.addSeparator();
+    menu.addItem ("Save as preset...", [&w, device, safe = juce::Component::SafePointer (&below)]
+    {
+        if (safe != nullptr) askForText (*safe, "Name of the preset", {}, [&w, device] (juce::String name) { savePreset (w, device, name); });
+    });
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (below).withMinimumWidth (180).withStandardItemHeight (24));
 }
 
 juce::String displayName (const DeviceItem& d)      { return d.isBroken ? "[" + d.name + "]" : d.name; }

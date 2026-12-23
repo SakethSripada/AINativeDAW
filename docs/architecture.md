@@ -73,6 +73,11 @@ step changed, and share one selection. A timeline or an editor is one component 
 itself and finds what is under the pointer from its layout; there are no components for
 clips or notes. One `FrameClock` in each window moves playheads and meters.
 
+A built-in device can have a view of its own, a `DeviceView` that `CreateDeviceView.cpp`
+knows; without one it gets a list of its parameters. Drawings read what the audio thread
+publishes through the device's meters and `AudioTap`, only while they are showing. The engine
+owns the windows of plugins (`PluginWindow.h`) and closes them before it deletes the plugin.
+
 `daw_ui_bench` times painting with 100 tracks and 5000 clips, and `daw_ui_bench shots
 <folder>` draws the views to images, neither of which needs a display.
 
