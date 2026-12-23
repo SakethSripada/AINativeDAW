@@ -64,13 +64,14 @@ struct PropertyInfo
 {
     Kind kind = Kind::track;
     std::string name, doc;
-    enum class Type { number, toggle, text } type = Type::number;
+    enum class Type { number, toggle, choice, text } type = Type::number;
     Unit unit = Unit::none;
     double min = 0, max = 0;
 
     /** Values are text at this level, printed so that setting what get returned changes nothing. */
     std::function<std::string (const Project&, Ref)> get;
     std::function<Status (Transaction&, Ref, const std::string&)> set;      // empty when read only
+    std::vector<std::string> choices {};                                    // for choice
 };
 
 class Registry
@@ -82,6 +83,8 @@ public:
     const std::vector<CommandInfo>& commands() const            { return commandList; }
     const std::vector<PropertyInfo>& properties() const         { return propertyList; }
     const CommandInfo* findCommand (std::string_view id) const;
+
+    /** Properties that every object of a kind has. Devices have more: see Properties.h. */
     const PropertyInfo* findProperty (Kind, std::string_view name) const;
 
     template <class Command> void add();

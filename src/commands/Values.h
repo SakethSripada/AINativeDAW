@@ -7,7 +7,7 @@
 /** Turning the text in a script into typed values, with errors that name the fix. */
 namespace daw::commands
 {
-enum class Unit { none, decibels, hertz, milliseconds, seconds, percent, semitones, beats, beatsPerMinute };
+enum class Unit { none, decibels, hertz, milliseconds, seconds, percent, semitones, cents, degrees, ratio, beats, beatsPerMinute };
 
 std::string_view unitSuffix (Unit);
 
@@ -38,6 +38,9 @@ struct NoteSource { Ref ref; };
 /** Something with a list of devices: a track, a group or the master. */
 struct ChannelRef { Ref ref; };
 
+/** The id of a built-in instrument or effect. */
+struct DeviceTypeId { std::string id; };
+
 template <class T> struct ValueType;
 
 #define DAW_VALUE_TYPE(Type, typeName)                                                  \
@@ -61,6 +64,7 @@ DAW_VALUE_TYPE (TrackRef, "track")
 DAW_VALUE_TYPE (PatternRef, "pattern")
 DAW_VALUE_TYPE (ClipRef, "clip")
 DAW_VALUE_TYPE (DeviceRef, "device")
+DAW_VALUE_TYPE (DeviceTypeId, "device type")
 #undef DAW_VALUE_TYPE
 
 template <class T> struct ValueType<std::vector<T>>

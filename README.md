@@ -10,7 +10,8 @@ run yet.
 It is built on [JUCE](https://github.com/juce-framework/JUCE) and
 [Tracktion Engine](https://github.com/Tracktion/tracktion_engine).
 
-See [docs/architecture.md](docs/architecture.md) for how it fits together.
+See [docs/architecture.md](docs/architecture.md) for how it fits together and
+[docs/roadmap.md](docs/roadmap.md) for what is planned.
 
 ## Building
 

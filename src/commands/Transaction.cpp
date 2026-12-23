@@ -8,7 +8,7 @@ class ParameterChange final : public juce::UndoableAction
 {
 public:
     ParameterChange (te::AutomatableParameter& p, float newValue)
-        : edit (p.getEdit()), owner (p.getOwnerID()), parameter (p.paramID), before (p.getCurrentBaseValue()), after (newValue) {}
+        : edit (p.getEdit()), owner (p.getOwnerID()), parameter (p.paramID), before (p.getCurrentExplicitValue()), after (newValue) {}
 
     bool perform() override             { return apply (after); }
     bool undo() override                { return apply (before); }
@@ -64,9 +64,9 @@ void Transaction::notice (std::string text)     { noticeList.push_back (std::mov
 
 void setParameter (Transaction& t, te::AutomatableParameter& parameter, float value)
 {
-    value = parameter.getValueRange().clipValue (value);
+    value = parameter.snapToState (parameter.getValueRange().clipValue (value));
 
-    if (value != parameter.getCurrentBaseValue())
+    if (value != parameter.getCurrentExplicitValue())
         t.project.undo().perform (new ParameterChange (parameter, value));
 }
 }

@@ -39,3 +39,21 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # The engine uses atomics wider than the CPU supports natively.
     target_link_libraries(daw_platform PUBLIC atomic)
 endif()
+
+# Parsing Tracktion's headers takes most of the time of compiling a small file, so
+# targets that use them share one precompiled header.
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/precompiled.cpp "")
+add_library(daw_precompiled OBJECT ${CMAKE_CURRENT_BINARY_DIR}/precompiled.cpp)
+target_link_libraries(daw_precompiled PRIVATE daw_platform)
+target_compile_features(daw_precompiled PRIVATE cxx_std_20)
+target_precompile_headers(daw_precompiled PRIVATE <tracktion_engine/tracktion_engine.h>)
+
+function(daw_use_precompiled_headers target)
+    target_precompile_headers(${target} REUSE_FROM daw_precompiled)
+
+    # CMake compiles executables with -fPIE, which can't use a header compiled with -fPIC.
+    get_target_property(type ${target} TYPE)
+    if(type STREQUAL "EXECUTABLE" AND NOT MSVC)
+        target_compile_options(${target} PRIVATE -fPIC)
+    endif()
+endfunction()

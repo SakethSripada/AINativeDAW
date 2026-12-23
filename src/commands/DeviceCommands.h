@@ -1,0 +1,84 @@
+#pragma once
+
+#include "commands/Registry.h"
+
+namespace daw::commands
+{
+struct DeviceAdd
+{
+    static constexpr std::string_view id = "device.add";
+    static constexpr std::string_view doc = "Add an instrument or effect to a track, group or the master. help('devices') lists them.";
+    static constexpr std::string_view example = "k = track.add('Kick'); d = device.add(k, 'utility'); d.gain = -3dB";
+
+    struct Args { ChannelRef on; DeviceTypeId type; std::optional<DeviceRef> after; };
+    using Out = DeviceRef;
+
+    static constexpr auto args = std::tuple {
+        arg ("on",    &Args::on,    "Track, group or master"),
+        arg ("type",  &Args::type,  "Which device"),
+        arg ("after", &Args::after, "Device to put it behind; otherwise instruments go first and effects last")
+    };
+
+    static Result<Out> run (Transaction&, const Args&);
+};
+
+struct DeviceMove
+{
+    static constexpr std::string_view id = "device.move";
+    static constexpr std::string_view doc = "Move a device within its chain or to another track.";
+    static constexpr std::string_view example = "k = track.add('Kick'); a = device.add(k, 'utility'); b = device.add(k, 'utility'); device.move(a, after=b)";
+
+    struct Args { DeviceRef device; std::optional<DeviceRef> after; std::optional<ChannelRef> on; };
+    using Out = Ok;
+
+    static constexpr auto args = std::tuple {
+        arg ("device", &Args::device, "Device to move"),
+        arg ("after",  &Args::after,  "Put it behind this device, wherever that is"),
+        arg ("on",     &Args::on,     "Put it first on this track, group or master. With neither, it goes first where it is")
+    };
+
+    static Result<Out> run (Transaction&, const Args&);
+};
+
+struct DeviceCopy
+{
+    static constexpr std::string_view id = "device.copy";
+    static constexpr std::string_view doc = "Copy a device with its settings, behind the original or last on another track.";
+    static constexpr std::string_view example = "k = track.add('Kick'); a = device.add(k, 'utility'); b = device.copy(a)";
+
+    struct Args { DeviceRef device; std::optional<ChannelRef> on; };
+    using Out = DeviceRef;
+
+    static constexpr auto args = std::tuple {
+        arg ("device", &Args::device, "Device to copy"),
+        arg ("on",     &Args::on,     "Track, group or master for the copy")
+    };
+
+    static Result<Out> run (Transaction&, const Args&);
+};
+
+struct DeviceDelete
+{
+    static constexpr std::string_view id = "device.delete";
+    static constexpr std::string_view doc = "Delete devices.";
+    static constexpr std::string_view example = "k = track.add('Kick'); d = device.add(k, 'utility'); device.delete(d)";
+
+    struct Args { std::vector<DeviceRef> devices; };
+    using Out = Ok;
+
+    static constexpr auto args = std::tuple { arg ("devices", &Args::devices, "Devices to delete") };
+
+    static Result<Out> run (Transaction&, const Args&);
+};
+
+/** A device's own parameters as properties. */
+std::vector<PropertyInfo> parameterProperties (const te::Plugin&);
+
+/** The device with the settings that differ from their defaults. */
+std::string describeDevice (const Project&, Ref);
+
+/** The list for "devices", or the parameters of one type. Empty if the topic is neither. */
+std::string helpForDevice (const std::string& topic);
+
+void addDeviceCommands (Registry&);
+}

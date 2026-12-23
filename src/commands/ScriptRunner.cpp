@@ -20,17 +20,6 @@ Result<const CommandInfo*> commandFor (const script::Statement& s)
     return Error { "there is no command '" + s.command + "'." + suggest (s.command, names) };
 }
 
-Result<const PropertyInfo*> propertyFor (Kind kind, const std::string& name)
-{
-    if (auto* property = Registry::get().findProperty (kind, name)) return property;
-
-    std::string list;
-    for (auto& p : Registry::get().properties())
-        if (p.kind == kind) list += (list.empty() ? "" : ", ") + p.name;
-
-    return Error { "a " + std::string (kindName (kind)) + " has no '" + name + "'" + (list.empty() ? "" : "; it has " + list) };
-}
-
 /** The objects an assignment applies to. */
 Result<std::vector<Ref>> targetsOf (const script::Statement& s, const Scope& scope)
 {
@@ -40,6 +29,13 @@ Result<std::vector<Ref>> targetsOf (const script::Statement& s, const Scope& sco
     const auto ref = readRef ({ script::Expression::Type::word, s.target.object, {} }, scope);
     if (! ref) return ref.error();
     return std::vector { *ref };
+}
+
+/** False only when it is certain: a device made earlier in the script has parameters
+    that aren't known until it exists. */
+bool canHave (const Project& project, Ref ref, const std::string& property)
+{
+    return (ref.kind == Kind::device && ref.number == 0) || findProperty (project, ref, property);
 }
 
 Result<std::string> combine (const PropertyInfo& property, const std::string& current, char operation, const std::string& operand)
@@ -63,13 +59,13 @@ Status assign (Transaction& t, const script::Statement& s, const Bindings& bindi
 
     for (auto ref : *targets)
     {
-        const auto property = propertyFor (ref.kind, s.target.property);
+        const auto property = findProperty (t.project, ref, s.target.property);
         if (! property) return property.error();
-        const auto value = combine (**property, (*property)->get (t.project, ref), s.operation, s.value.text);
+        const auto value = combine (*property, property->get (t.project, ref), s.operation, s.value.text);
         if (! value) return value.error();
 
-        if (auto status = setProperty (t, ref, **property, *value); ! status)
-            return Error { ref.toString() + "." + (*property)->name + ": " + status.error().message };
+        if (auto status = setProperty (t, ref, *property, *value); ! status)
+            return Error { ref.toString() + "." + property->name + ": " + status.error().message };
     }
 
     return Ok {};
@@ -95,9 +91,8 @@ Status checkScript (const Project& project, const std::vector<script::Statement>
         {
             if (const auto targets = targetsOf (s, scope); ! targets)
                 report (s, targets.error().message);
-            else if (! targets->empty())
-                if (const auto property = propertyFor (targets->front().kind, s.target.property); ! property)
-                    report (s, property.error().message);
+            else if (! targets->empty() && ! canHave (project, targets->front(), s.target.property))
+                report (s, findProperty (project, targets->front(), s.target.property).error().message);
 
             continue;
         }

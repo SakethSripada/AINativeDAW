@@ -1,4 +1,5 @@
 #include "Values.h"
+#include "devices/Catalog.h"
 #include "model/Patterns.h"
 #include <charconv>
 #include <cmath>
@@ -14,7 +15,8 @@ constexpr Suffix suffixes[]
     { Unit::decibels, "db", 1 },    { Unit::hertz, "khz", 1000 },       { Unit::hertz, "hz", 1 },
     { Unit::hertz, "k", 1000 },     { Unit::milliseconds, "ms", 1 },    { Unit::milliseconds, "s", 1000 },
     { Unit::seconds, "ms", 0.001 }, { Unit::seconds, "s", 1 },          { Unit::percent, "%", 1 },
-    { Unit::semitones, "st", 1 },   { Unit::beatsPerMinute, "bpm", 1 }
+    { Unit::semitones, "st", 1 },   { Unit::beatsPerMinute, "bpm", 1 }, { Unit::cents, "ct", 1 },
+    { Unit::degrees, "deg", 1 },    { Unit::ratio, ":1", 1 }
 };
 
 std::string lower (std::string_view text)
@@ -69,6 +71,9 @@ std::string_view unitSuffix (Unit unit)
         case Unit::seconds:         return "s";
         case Unit::percent:         return "%";
         case Unit::semitones:       return "st";
+        case Unit::cents:           return "ct";
+        case Unit::degrees:         return "deg";
+        case Unit::ratio:           return ":1";
         case Unit::beatsPerMinute:  return "bpm";
         case Unit::beats:
         case Unit::none:            break;
@@ -221,4 +226,20 @@ Result<TrackRef>   ValueType<TrackRef>::read   (const script::Expression& e, con
 Result<PatternRef> ValueType<PatternRef>::read (const script::Expression& e, const Scope& s, Unit) { return readRefOfKind<PatternRef> (e, s); }
 Result<ClipRef>    ValueType<ClipRef>::read    (const script::Expression& e, const Scope& s, Unit) { return readRefOfKind<ClipRef> (e, s); }
 Result<DeviceRef>  ValueType<DeviceRef>::read  (const script::Expression& e, const Scope& s, Unit) { return readRefOfKind<DeviceRef> (e, s); }
+
+Result<DeviceTypeId> ValueType<DeviceTypeId>::read (const script::Expression& e, const Scope&, Unit)
+{
+    const auto wanted = lower (e.text);
+    std::vector<std::string> ids;
+
+    for (auto& type : devices::catalog())
+    {
+        if (type.id == wanted || lower (type.name) == wanted) return DeviceTypeId { std::string (type.id) };
+        ids.emplace_back (type.id);
+    }
+
+    std::string list;
+    for (auto& id : ids) list += (list.empty() ? "" : ", ") + id;
+    return Error { "there is no device '" + e.text + "'; use one of " + list };
+}
 }

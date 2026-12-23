@@ -1,7 +1,9 @@
 #include "EngineFixture.h"
+#include "commands/DeviceCommands.h"
 #include "commands/PatternCommands.h"
 #include "commands/Query.h"
 #include "commands/TrackCommands.h"
+#include "devices/Catalog.h"
 #include "model/Patterns.h"
 #include <catch2/catch_approx.hpp>
 
@@ -125,8 +127,17 @@ TEST_CASE_METHOD (Fixture, "every documented example works and undoes completely
 TEST_CASE_METHOD (Fixture, "every property takes its limits, reads back and undoes", "[commands]")
 {
     run ("k = track.add('Kick'); c = clip.add(k, at=1, notes='1 3')");
+    auto properties = Registry::get().properties();
 
-    for (auto& p : Registry::get().properties())
+    for (auto& type : devices::catalog())
+    {
+        run ("d = device.add(t1, '" + std::string (type.id) + "')");
+        auto* device = session.project().devicesOn ({ Kind::track, 1 }).front();
+        for (auto& p : parameterProperties (*device)) properties.push_back (p);
+        break;      // the others go through the same code
+    }
+
+    for (auto& p : properties)
     {
         if (! p.set || p.type == PropertyInfo::Type::text) continue;
         const Ref ref { p.kind, p.kind == Kind::song || p.kind == Kind::master ? 0 : 1 };
@@ -134,6 +145,7 @@ TEST_CASE_METHOD (Fixture, "every property takes its limits, reads back and undo
         const auto original = p.get (session.project(), ref);
 
         const auto values = p.type == PropertyInfo::Type::toggle ? std::vector<std::string> { "on", "off" }
+                          : p.type == PropertyInfo::Type::choice ? p.choices
                                                                  : std::vector { printNumber (p.min, p.unit), printNumber (p.max, p.unit) };
         for (auto& value : values)
         {
@@ -251,4 +263,28 @@ TEST_CASE_METHOD (Fixture, "tempo changes keep clips on their beats", "[commands
     run ("song.tempo = 90");
     CHECK (get ("c1.start") == "c1.start=3");
     CHECK (render (session.project()).front().seconds == Approx (8 * 60.0 / 90.0).margin (0.001));
+}
+
+TEST_CASE_METHOD (Fixture, "devices are built into chains and keep their settings", "[commands]")
+{
+    run ("k = track.add('Kick'); g = track.group('Drums', [k])\n"
+         "a = device.add(k, 'utility'); a.gain = -6dB; a.channels = swap; a.bassFreq = .2kHz\n"
+         "b = device.copy(a); device.add(master, 'utility')\n"
+         "device.move(a, after=b); device.copy(a, on=g)");
+
+    CHECK (contains (get ("t1"), "| d2 Utility > d1 Utility"));
+    CHECK (get ("d4") == "d4 utility on=t2 gain=-6dB bassFreq=200Hz channels=Swap (5 more at default)");
+    CHECK (get ("devices(gain<-3)").find ("d2") != std::string::npos);
+
+    CHECK (contains (errorFrom ("d1.gian = 3"), "Did you mean gain"));
+    CHECK (contains (errorFrom ("d1.channels = middle"), "Stereo, Left, Right, Swap, Mono"));
+    CHECK (contains (errorFrom ("d1.gain = 40"), "outside"));
+    CHECK (contains (errorFrom ("device.add(t1, 'utilty')"), "there is no device"));
+    CHECK (contains (errorFrom ("d1.sidechain = t1"), "no sidechain input"));
+
+    const auto before = state();
+    run ("d1.gain = 3; device.delete([d1, d2]); track.copy(t1)");
+    REQUIRE (session.undo());
+    CHECK (state() == before);
+    CHECK (get ("d1.gain") == "d1.gain=-6dB");
 }

@@ -1,4 +1,6 @@
 add_library(daw_commands STATIC
+    DeviceCommands.cpp
+    DeviceCommands.h
     NoteCommands.cpp
     NoteCommands.h
     NoteFilter.cpp
@@ -28,4 +30,5 @@ add_library(daw_commands STATIC
     Values.cpp
     Values.h)
 
-target_link_libraries(daw_commands PUBLIC daw_model)
+target_link_libraries(daw_commands PUBLIC daw_model daw_devices)
+daw_use_precompiled_headers(daw_commands)
