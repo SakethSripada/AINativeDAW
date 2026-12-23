@@ -257,6 +257,20 @@ index 27fe1c3..c09122f 100644
      };
  
      typeIndex = typeNameToIndex (typeName);
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_NodeRenderContext.cpp b/modules/tracktion_engine/playback/graph/tracktion_NodeRenderContext.cpp
+index e0ca5a9..fb5480b 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_NodeRenderContext.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_NodeRenderContext.cpp
+@@ -427,7 +427,8 @@ NodeRenderContext::WriteResult NodeRenderContext::writeAudioBlock (choc::buffer:
+     // Prepare buffer to use
+     auto blockSizeSamples = (int) block.getNumFrames();
+ 
+-    juce::AudioBuffer<float> buffer (block.data.channels, numOutputChans, blockSizeSamples);
++    // DAW: with its offset, which isn't zero in the block where the latency ends
++    juce::AudioBuffer<float> buffer (block.data.channels, numOutputChans, (int) block.data.offset, blockSizeSamples);
+ 
+     // Apply dithering and mag/rms analysis
+     if (r.ditheringEnabled && r.bitDepth < 32)
 diff --git a/modules/tracktion_engine/playback/graph/tracktion_PluginNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_PluginNode.cpp
 index 2f55d8c..fc3e8b2 100644
 --- a/modules/tracktion_engine/playback/graph/tracktion_PluginNode.cpp

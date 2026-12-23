@@ -53,3 +53,18 @@ TEST_CASE_METHOD (Fixture, "playing automation and modulation leaves the saved p
     CHECK (get ("d2.cutoff") == "d2.cutoff=2000Hz");
     CHECK ((float) session.project().device (2)->state.getChildWithName ("DAW_VALUES")["cutoff"] == Approx (2000.0f));
 }
+
+TEST_CASE_METHOD (Fixture, "an export with latency starts at the right place", "[modulation]")
+{
+    juce::TemporaryFile file (".wav");
+    test::writeConstant (file.getFile(), 0.5f, 44100);
+    run ("t = track.add('Tone'); audio.add(t, '" + file.getFile().getFullPathName().toStdString() + "', at=1)");
+    const auto expected = renderAudio (session.project());
+    run ("l = device.add(t1, 'limiter'); l.lookahead = 5ms");
+
+    const auto audio = renderAudio (session.project());
+    float largest = 0;
+    for (int i = 0; i < 2000; ++i) largest = std::max (largest, std::abs (audio.getSample (0, i) - expected.getSample (0, i)));
+    CHECK (expected.getSample (0, 1000) > 0.4f);
+    CHECK (largest < 0.001f);
+}
