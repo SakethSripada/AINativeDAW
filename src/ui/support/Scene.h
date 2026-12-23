@@ -56,12 +56,19 @@ struct DeviceItem
     bool isBroken = false;                                  // a plugin that isn't installed or didn't load
 };
 
+struct SectionItem
+{
+    int number = 0;
+    juce::String name;
+    Ticks start = 0, end = 0;
+};
+
 /** The project as flat arrays that views draw from, kept up to date from the changes that
     commands report. Reading the engine's own objects while painting would be far too slow. */
 class Scene
 {
 public:
-    enum Part { tracks = 1, mixer = 2, clips = 4, patterns = 8, song = 16, devices = 32, everything = 63 };
+    enum Part { tracks = 1, mixer = 2, clips = 4, patterns = 8, song = 16, devices = 32, sections = 64, everything = 127 };
 
     explicit Scene (const Project&);
 
@@ -81,10 +88,12 @@ public:
 
     /** The tracks that something is sent to, in track order. */
     const std::vector<int>& receivers() const               { return receiverList; }
+    const std::vector<SectionItem>& sectionList() const     { return sectionItems; }    // by start
 
     const TrackItem* track (int number) const;
     const PatternItem* pattern (int number) const;
     const ClipItem* clip (int number) const;
+    const SectionItem* section (int number) const;
 
     /** The clip of a pattern that plays at this time, or nullptr. */
     const ClipItem* clipAt (int pattern, Ticks) const;
@@ -105,6 +114,7 @@ private:
     std::vector<ClipItem> clipItems;
     std::vector<PatternItem> patternItems;
     std::map<int, std::vector<DeviceItem>> deviceItems;     // by track
+    std::vector<SectionItem> sectionItems;
     std::unordered_map<int, std::size_t> trackPlaces, patternPlaces, clipPlaces;
     Ticks ticksPerBar = 4 * notation::ticksPerBeat;
     double songTempo = 120.0, masterLevel = 0.0;
@@ -119,6 +129,7 @@ private:
     void readClips();
     void readClips (const std::vector<int>& numbers);
     void readSong();
+    void readSections();
     void indexClips();
 };
 }

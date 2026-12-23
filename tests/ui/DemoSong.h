@@ -94,5 +94,12 @@ clip.place(V, at=49, len=8bar)
 X = pattern.add(ri, len=2bar, name='Riser', notes='C3@1:8v60')
 clip.place(X, at=7, len=2bar)
 clip.place(X, at=31, len=2bar)
+section.add('Intro', at=1)
+section.add('Hook', at=9)
+section.add('Verse', at=17)
+section.add('Build', at=29)
+section.add('Hook 2', at=33)
+section.add('Verse 2', at=41)
+section.add('Outro', at=49)
 )";
 }

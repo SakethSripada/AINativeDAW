@@ -335,7 +335,7 @@ int saveShots (const juce::File& folder)
     view.editors().setMaximised (false);
 
     if (const auto p = ui.proposals.create ("## Hat rolls\nclip.unique('c" + std::to_string (beat->number) + "')\nnotes.add('c" + std::to_string (beat->number) + "', 'Hat closed: 4.75')\n"
-                                            "## Quieter beat\nt8.vol = -4", "Build tension into the second hook", "agent"); ! p) { std::cerr << p.error().message << "\n"; return 1; }
+                                            "## Louder beat\nt8.vol = -4", "Build tension into the second hook", "agent"); ! p) { std::cerr << p.error().message << "\n"; return 1; }
     w.selection.selectClip (beat->number, 8, 1);
     view.editors().show (ui::Editor::steps);
     view.perform (ui::Action::showReview);
