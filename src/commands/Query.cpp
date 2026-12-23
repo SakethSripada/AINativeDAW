@@ -4,6 +4,7 @@
 #include "commands/PluginCommands.h"
 #include "commands/PatternCommands.h"
 #include "commands/Properties.h"
+#include "commands/SendCommands.h"
 #include "commands/Selection.h"
 #include "model/Patterns.h"
 
@@ -40,7 +41,8 @@ std::string trackLine (const Project& p, const te::Track& track)
 
     std::string devices;
     for (auto* d : p.devicesOn (ref)) devices += (devices.empty() ? " | " : " > ") + Ref { Kind::device, Project::numberOf (d->state) }.toString() + " " + quoteUnlessWord (d->getName().toStdString());
-    return text + devices;
+    const auto sends = describeSends (p, ref);
+    return text + devices + (sends.empty() ? "" : " | sends " + sends);
 }
 
 std::string patternLine (const Project& p, const juce::ValueTree& pattern)

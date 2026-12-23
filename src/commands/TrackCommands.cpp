@@ -1,5 +1,7 @@
 #include "TrackCommands.h"
 #include "commands/Properties.h"
+#include "commands/Routing.h"
+#include "commands/SendCommands.h"
 #include "model/Patterns.h"
 #include "notation/Pitch.h"
 
@@ -83,6 +85,7 @@ void removeLanes (Transaction& t, const te::Track& deleted)
 void separateCopy (Transaction& t, te::Track& source, te::Track& copy)
 {
     std::map<juce::String, te::Track*> copies;
+    std::map<int, int> numbers;             // of the tracks, from old to new
     std::vector<te::Track*> sources { &source }, targets { &copy };
 
     for (auto* child : source.getAllSubTracks (true)) sources.push_back (child);
@@ -96,12 +99,25 @@ void separateCopy (Transaction& t, te::Track& source, te::Track& copy)
 
         const auto ref = t.project.assignRef (target.state, Kind::track);
         for (auto* device : t.project.devicesOn (ref)) t.project.assignRef (device->state, Kind::device);
+        for (auto* send : t.project.sendsOn (ref))     t.project.assignRef (send->state, Kind::device);
+        numbers[Project::numberOf (sources[i]->state)] = ref.number;
 
         if (auto* clipTrack = dynamic_cast<te::ClipTrack*> (&target))
             for (auto* clip : juce::Array<te::Clip*> (clipTrack->getClips()))
                 if (auto* midi = dynamic_cast<te::MidiClip*> (clip); midi != nullptr && patterns::isPlacement (*midi))
                     midi->removeFromParent();
     }
+
+    // Sends between tracks that were copied together stay between the copies. Others still go to
+    // the original, and nothing is sent to a copy that wasn't sent to it before.
+    for (auto* track : targets)
+        for (auto* plugin : track->pluginList)
+        {
+            const bool isReturn = dynamic_cast<te::AuxReturnPlugin*> (plugin) != nullptr;
+            if (! isReturn && dynamic_cast<te::AuxSendPlugin*> (plugin) == nullptr) continue;
+            if (const auto number = numbers.find (plugin->state[te::IDs::busNum]); number != numbers.end())
+                plugin->state.setProperty (te::IDs::busNum, number->second, &t.project.undo());
+        }
 
     for (auto& pattern : patterns::all (t.project))
     {
@@ -182,6 +198,8 @@ Result<TrackRef> TrackGroup::run (Transaction& t, const Args& a)
         t.changed ({ Kind::track, Project::numberOf (child->state) }, "group", {}, ref.toString());
     }
 
+    if (auto status = checkForLoops (t.project); ! status) return status.error();
+
     return TrackRef { ref.number };
 }
 
@@ -222,7 +240,7 @@ Result<Ok> TrackMove::run (Transaction& t, const Args& a)
         previous = t.project.track (ref.number);
     }
 
-    return Ok {};
+    return checkForLoops (t.project);
 }
 
 Result<TrackRef> TrackCopy::run (Transaction& t, const Args& a)
@@ -248,6 +266,7 @@ Result<Ok> TrackDelete::run (Transaction& t, const Args& a)
         if (! track) return track.error();
         t.removed (ref);
         removeLanes (t, **track);
+        removeSendsTo (t, **track);
         t.project.edit().deleteTrack (*track);
     }
 
