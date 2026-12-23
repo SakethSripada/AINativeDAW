@@ -65,7 +65,11 @@ juce::StringArray scan (te::Engine& engine, const ScanOptions& options, const st
         auto& format = *manager.pluginFormatManager.getFormat (i);
         if (! format.canScanForPlugins()) continue;
 
-        auto folders = options.includeUsualFolders ? format.getDefaultLocationsToSearch() : juce::FileSearchPath();
+        // Audio Units have no folders: the system lists all of them, wherever we ask it to look.
+        const auto usualFolders = format.getDefaultLocationsToSearch();
+        if (! options.includeUsualFolders && usualFolders.getNumPaths() == 0) continue;
+
+        auto folders = options.includeUsualFolders ? usualFolders : juce::FileSearchPath();
         folders.addPath (options.folders);
         juce::PluginDirectoryScanner scanner (manager.knownPluginList, format, folders, true, {});
         juce::String current;
