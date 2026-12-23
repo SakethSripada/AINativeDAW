@@ -174,11 +174,15 @@ void NotesView::viewMoved()
 //==============================================================================
 void NotesView::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::raised);
     auto area = getLocalBounds().withTrimmedTop (size::toolbar);
-    g.setColour (colour::grouped);
-    g.fillRect (area);
-    if (shownPattern == 0) return;
+    g.fillAll (colour::raised);
+
+    if (shownPattern == 0)
+    {
+        g.setColour (colour::grouped);
+        g.fillRect (area);
+        return;
+    }
 
     g.setColour (colour::recess);
     g.fillRect (area.removeFromTop (rulerHeight).withWidth (keysWidth));

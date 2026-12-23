@@ -111,12 +111,14 @@ void StepsView::update()
 
 void StepsView::paint (juce::Graphics& g)
 {
+    auto body = getLocalBounds();
+    const auto toolbar = body.removeFromTop (size::toolbar);
     g.fillAll (colour::raised);
     g.setColour (colour::grouped);
-    g.fillRect (getLocalBounds().withTrimmedTop (size::toolbar));
-    if (shownPattern == 0) return;
 
-    const auto toolbar = getLocalBounds().removeFromTop (size::toolbar);
+    // The rows cover their own place, which is most of the body.
+    if (shownPattern == 0) return g.fillRect (body);
+    g.fillRect (body.withLeft (viewport.getX() + canvas.getWidth()));
     g.setColour (colour::text2);
     drawText (g, "Length", TextStyle::body, lengthLabel);
     drawText (g, "Step", TextStyle::body, stepLabel);

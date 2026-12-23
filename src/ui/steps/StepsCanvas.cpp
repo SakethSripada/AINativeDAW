@@ -96,6 +96,8 @@ void StepsCanvas::paint (juce::Graphics& g)
 {
     const auto visible = g.getClipBounds();
     g.fillAll (colour::grouped);
+    g.setColour (colour::panel);
+    g.fillRect (getLocalBounds().withWidth (headerWidth));
 
     for (int row = visible.getY() / StepLayout::rowHeight; row < (int) rows.size() && boundsOf (row).getY() < visible.getBottom(); ++row)
     {
@@ -109,11 +111,6 @@ void StepsCanvas::paint (juce::Graphics& g)
 
         if (visible.getX() < headerWidth) paintHeader (g, row);
     }
-
-    // Below the rows the header column goes on, so that it reads as one surface.
-    const int used = (int) rows.size() * StepLayout::rowHeight;
-    g.setColour (colour::panel);
-    g.fillRect (juce::Rectangle<int> (0, used, headerWidth, getHeight() - used));
 
     if (canAdd())
     {
@@ -129,7 +126,7 @@ void StepsCanvas::paint (juce::Graphics& g)
     {
         juce::Graphics::ScopedSaveState state (g);
         g.reduceClipRegion (headerWidth, 0, getWidth() - headerWidth, getHeight());
-        fillRounded (g, columnAt (playingStep).withHeight (used).expanded (1, -1).toFloat(), colour::on.withAlpha (0.1f), size::radiusControl);
+        fillRounded (g, columnAt (playingStep).withHeight ((int) rows.size() * StepLayout::rowHeight).expanded (1, -1).toFloat(), colour::on.withAlpha (0.1f), size::radiusControl);
     }
 }
 
@@ -142,8 +139,6 @@ void StepsCanvas::paintHeader (juce::Graphics& g, int index)
     const bool isSilent = t->mute || t->isSilenced;
     const auto over = [&] (Part part) { return (edit == Edit::knob ? pressed : hovered) == Spot { index, part, -1 }; };
 
-    g.setColour (colour::panel);
-    g.fillRect (row);
     if (isCurrent) drawRaised (g, row.reduced (3, 1).toFloat(), shade::row, size::radiusControl);
 
     // The steps already show the colour, unless there are several to tell apart.

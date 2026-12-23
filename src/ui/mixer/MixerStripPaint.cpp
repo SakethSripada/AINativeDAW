@@ -29,10 +29,19 @@ void MixerStrip::paint (juce::Graphics& g)
     const auto plate = l.plate.toFloat();
     const bool isCurrent = workspace.selection.track() == channel, isSelected = isCurrent || workspace.selection.hasTrack (channel);
 
-    g.fillAll (colour::panel);
+    const bool isPlate = isSelected || isMaster() || (t != nullptr && t->depth > 0);
+
+    {
+        // The ground shows only around a plate. What is left out keeps clear of the plate's edges,
+        // which can lie between two pixels of the screen.
+        const juce::Graphics::ScopedSaveState state (g);
+        if (isPlate) g.excludeClipRegion (l.plate.reduced (2, (int) size::radiusGroup));
+        g.fillAll (colour::panel);
+    }
+
     if (isSelected)                             drawRaised (g, plate, shade::strip, size::radiusGroup);
     else if (isMaster())                        drawRaised (g, plate, colour::raised, size::radiusGroup);
-    else if (t != nullptr && t->depth > 0)      fillRounded (g, plate, colour::grouped, size::radiusGroup);
+    else if (isPlate)                           fillRounded (g, plate, colour::grouped, size::radiusGroup);
     if (isCurrent) drawSelectRing (g, plate, size::radiusGroup);
 
     if (g.clipRegionIntersects (l.slots.expanded (2, 4))) paintSlots (g, l);
