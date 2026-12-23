@@ -76,9 +76,9 @@ Result<juce::ValueTree> addPattern (Transaction& t, TrackRef trackRef, std::opti
     return pattern;
 }
 
-Result<ClipRef> placePattern (Transaction& t, const juce::ValueTree& pattern, notation::Position at, std::optional<Beats> length)
+Result<ClipRef> placePattern (Transaction& t, const juce::ValueTree& pattern, notation::Position at, std::optional<Beats> length, Ticks offset = 0)
 {
-    const auto ref = patterns::place (t.project, pattern, t.project.toTicks (at), length ? length->ticks : lengthOf (pattern));
+    const auto ref = patterns::place (t.project, pattern, t.project.toTicks (at), length ? length->ticks : lengthOf (pattern), offset);
     if (! ref) return Error { "the pattern has no tracks to play on" };
     t.added (*ref);
     return ClipRef { ref->number };
@@ -170,7 +170,7 @@ Result<ClipRef> ClipPlace::run (Transaction& t, const Args& a)
 {
     const auto pattern = patternFor (t, a.pattern);
     if (! pattern) return pattern.error();
-    return placePattern (t, *pattern, a.at, a.len);
+    return placePattern (t, *pattern, a.at, a.len, a.offset ? a.offset->ticks % lengthOf (*pattern) : 0);
 }
 
 Result<Ok> ClipCopy::run (Transaction& t, const Args& a)

@@ -126,9 +126,9 @@ Status Session::updateGesture (const std::vector<PropertyValue>& values)
     {
         for (auto& [ref, name, value] : values)
         {
-            const auto* property = Registry::get().findProperty (ref.kind, name);
-            if (property == nullptr) return Error { "a " + std::string (kindName (ref.kind)) + " has no '" + name + "'" };
             if (! content->exists (ref)) return Error { "there is no " + ref.toString() };
+            const auto property = findProperty (*content, ref, name);
+            if (! property) return property.error();
             if (auto status = commands::setProperty (t, ref, *property, value); ! status) return status;
         }
 

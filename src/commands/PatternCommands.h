@@ -81,13 +81,14 @@ struct ClipPlace
     static constexpr std::string_view doc = "Add a clip that uses an existing pattern. Editing the pattern changes all its clips.";
     static constexpr std::string_view example = "k = track.add('Kick'); p = pattern.add(k, notes='1 3'); c = clip.place(p, at=5, len=8bar)";
 
-    struct Args { PatternRef pattern; notation::Position at; std::optional<Beats> len; };
+    struct Args { PatternRef pattern; notation::Position at; std::optional<Beats> len, offset; };
     using Out = ClipRef;
 
     static constexpr auto args = std::tuple {
         arg ("pattern", &Args::pattern, "Pattern to place"),
         arg ("at",      &Args::at,      "Start, bar[.beat]"),
-        arg ("len",     &Args::len,     "Length; otherwise one pass of the pattern")
+        arg ("len",     &Args::len,     "Length; otherwise one pass of the pattern"),
+        arg ("offset",  &Args::offset,  "How far into the pattern it starts")
     };
 
     static Result<Out> run (Transaction&, const Args&);

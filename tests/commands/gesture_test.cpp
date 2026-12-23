@@ -163,3 +163,23 @@ TEST_CASE_METHOD (Fixture, "notes can be given as values, even when two lanes ha
     CHECK (stored.at (2).empty());
     CHECK (stored.at (3) == notes[3]);
 }
+
+TEST_CASE_METHOD (Fixture, "device parameters can be dragged like any property", "[commands][gesture]")
+{
+    REQUIRE (session.run ("d = device.add(t1, 'utility')", {}));
+    REQUIRE (session.beginGesture ("Gain"));
+    REQUIRE (session.updateGesture ({ { { Kind::device, 1 }, "gain", "-3" } }));
+    REQUIRE (session.updateGesture ({ { { Kind::device, 1 }, "gain", "-6" } }));
+    CHECK (get ("d1.gain") == "d1.gain=-6dB");
+    session.commitGesture();
+    REQUIRE (session.undo());
+    CHECK (get ("d1.gain") == "d1.gain=0dB");
+}
+
+TEST_CASE_METHOD (Fixture, "a placed clip can start inside its pattern", "[commands][clips]")
+{
+    REQUIRE (session.run ("e = clip.place(pat1, at=9, len=1bar, offset=2)", {}));
+    const auto clip = patterns::findPlacement (session.project(), 3);
+    REQUIRE (clip);
+    CHECK (clip->offset == 2 * notation::ticksPerBeat);
+}
