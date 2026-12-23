@@ -90,8 +90,9 @@ ToolResult Tools::read (const ToolCall& c)
     if (query.size() > maxQueryBytes)
         return failure ("q is too long; ask for less at a time");
 
-    if (options.since > session.revision())
-        return failure ("the project is only at r" + std::to_string (session.revision()) + "; it may have been opened again. Read q='song'");
+    if (options.since)
+        if (const auto known = session.canCompareWith (*options.since); ! known)
+            return failure (known.error().message);
 
     // Proposals aren't part of the project, so the query language doesn't know them.
     std::string projectQuery, answer;

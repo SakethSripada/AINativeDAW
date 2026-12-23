@@ -1,0 +1,53 @@
+#include "MainWindow.h"
+#include "engine/AudioDevice.h"
+#include "engine/EngineHost.h"
+#include "plugins/PluginLibrary.h"
+#include "ui/theme/LookAndFeel.h"
+
+namespace daw::app
+{
+class Application final : public juce::JUCEApplication
+{
+public:
+    const juce::String getApplicationName() override        { return JUCE_APPLICATION_NAME_STRING; }
+    const juce::String getApplicationVersion() override     { return JUCE_APPLICATION_VERSION_STRING; }
+    bool moreThanOneInstanceAllowed() override              { return true; }
+
+    void initialise (const juce::String& commandLine) override
+    {
+        if (plugins::startScanProcess (commandLine)) return;
+
+        juce::PropertiesFile::Options options;
+        options.applicationName = getApplicationName();
+        options.folderName = getApplicationName();
+        options.filenameSuffix = ".settings";
+        options.osxLibrarySubFolder = "Application Support";
+        settings.setStorageParameters (options);
+
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        engine = createEngine (getApplicationName());
+        openAudioDevice (*engine);
+        window = std::make_unique<MainWindow> (*engine, *settings.getUserSettings());
+
+        if (const juce::File file (juce::File::getCurrentWorkingDirectory().getChildFile (commandLine.unquoted())); commandLine.isNotEmpty() && file.existsAsFile())
+            window->open (file);
+    }
+
+    void shutdown() override
+    {
+        window.reset();
+        engine.reset();
+        juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+    }
+
+    void systemRequestedQuit() override                     { if (window != nullptr) window->quit(); else quit(); }
+
+private:
+    juce::ApplicationProperties settings;
+    ui::LookAndFeel lookAndFeel;
+    std::unique_ptr<te::Engine> engine;
+    std::unique_ptr<MainWindow> window;
+};
+}
+
+START_JUCE_APPLICATION (daw::app::Application)

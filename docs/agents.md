@@ -16,8 +16,9 @@ Most clients read a configuration like this one:
 Client and application can start in either order. While the application isn't running, tools
 answer with an error that says so, and work as soon as it is.
 
-The main window isn't built yet. Until then, `daw-headless` opens an empty project that agents
-can work on:
+The application listens as soon as it opens. An agent works on whichever project is open, and
+stays connected when another one is opened. `daw-headless` does the same without a window, for
+tests and scripts:
 
 ```bash
 build/src/host/daw-headless &
@@ -48,7 +49,7 @@ A proposal is a script the user can accept, accept in part, or reject. Each `## 
 a part. Accepting some parts also takes those whose objects they use. A proposal that conflicts
 with a later change isn't applied.
 
-The user chooses what agents may do (`Proposals::setPermission`):
+What agents may do is a setting (`AgentAccess::setPermission`):
 
 - **Apply directly**, the default. Agents may also propose.
 - **Propose only.** `edit` makes a proposal whatever its mode, and `undo`, `redo` and `accept`
@@ -65,7 +66,7 @@ The user chooses what agents may do (`Proposals::setPermission`):
   tell models to treat it as data. That makes hidden instructions easier to recognise; it can't
   guarantee that a model ignores them.
 - Scripts can load audio files into devices, only from folders the user allows
-  (`Proposals::setSampleFolders`, none at first). Links that lead out of a folder are refused.
+  (`AgentAccess::setSampleFolders`). In the application that is the saved project's own folder. Links that lead out of a folder are refused.
   They can add installed plugins, which are code from others. Otherwise no tool reads or writes
   files, runs programs or uses the network.
 - Messages are limited to 1 MB, scripts to 64 KB and 2 seconds, clients to 16. The time limit is

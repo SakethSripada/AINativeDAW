@@ -1,0 +1,43 @@
+#pragma once
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+namespace daw::ui
+{
+/** Everything that has a menu row or a shortcut. The numbers identify saved key bindings, so
+    existing ones must not change. */
+enum class Action : int
+{
+    none = 0,
+
+    newProject = 0x1001, openProject, save, saveAs, audioSettings, quit,
+    undo = 0x1101, redo, cut, copy, paste, duplicate, remove, selectAll, selectNone,
+    play = 0x1201, playFromSelection, returnToStart, loop, patternMode, metronome,
+    showArrangement = 0x1301, showSteps, showNotes, showMixer, showDevices, maximiseSteps, maximiseNotes, maximiseMixer, maximiseDevices, toggleDock,
+    zoomIn, zoomOut, zoomToSelection, zoomToFit,
+    pointerTool = 0x1401, drawTool, sliceTool, muteTool,
+    addTrack = 0x1501, addGroup, groupTracks, duplicateTrack, deleteTrack, renameTrack, muteTrack, soloTrack, previousTrack, nextTrack,
+    newPattern = 0x1601, duplicatePattern, renamePattern, deletePattern, makeUnique, split, muteSelection,
+    nudgeLeft = 0x1701, nudgeRight, nudgeUp, nudgeDown, octaveUp, octaveDown, shorter, longer,
+    quantise, foldToScale, finerGrid, coarserGrid
+};
+
+struct ActionInfo
+{
+    Action action;
+    const char* name;
+    const char* menu;                           // the menu it is listed in; empty for none
+    std::vector<juce::KeyPress> keys;
+    bool startsGroup = false;
+};
+
+/** All actions in menu order. */
+const std::vector<ActionInfo>& allActions();
+const ActionInfo* findAction (Action);
+
+/** "Ctrl+Shift+U", or the Command symbol's name on macOS. Empty without a shortcut. */
+juce::String shortcutText (Action);
+
+/** A tooltip with the action's name and shortcut. */
+juce::String tooltipFor (Action);
+}

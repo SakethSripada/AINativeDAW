@@ -21,14 +21,13 @@ Result<juce::ValueTree> patternFor (const Transaction& t, PatternRef ref)
 
 Result<std::vector<patterns::Placement>> clipsFor (const Transaction& t, const std::vector<ClipRef>& refs)
 {
-    std::vector<patterns::Placement> clips;
+    std::vector<int> numbers;
+    for (auto ref : refs) numbers.push_back (ref.number);
+    auto clips = patterns::findPlacements (t.project, numbers);
 
-    for (auto ref : refs)
-    {
-        auto clip = patterns::findPlacement (t.project, ref.number);
-        if (! clip) return missing (ref);
-        clips.push_back (std::move (*clip));
-    }
+    for (std::size_t i = 0; i < clips.size(); ++i)
+        if (clips[i].clips.empty())
+            return missing (refs[i]);
 
     return clips;
 }
@@ -58,7 +57,7 @@ Result<juce::ValueTree> addPattern (Transaction& t, TrackRef trackRef, std::opti
 
     if (notes)
     {
-        const auto parsed = readNotes (t.project, pattern, notes->text);
+        const auto parsed = readNotes (t.project, pattern, *notes);
         if (! parsed) return parsed.error();
 
         for (auto& [channel, list] : *parsed)
@@ -78,9 +77,9 @@ Result<juce::ValueTree> addPattern (Transaction& t, TrackRef trackRef, std::opti
     return pattern;
 }
 
-Result<ClipRef> placePattern (Transaction& t, const juce::ValueTree& pattern, notation::Position at, std::optional<Beats> length)
+Result<ClipRef> placePattern (Transaction& t, const juce::ValueTree& pattern, notation::Position at, std::optional<Beats> length, Ticks offset = 0)
 {
-    const auto ref = patterns::place (t.project, pattern, t.project.toTicks (at), length ? length->ticks : lengthOf (pattern));
+    const auto ref = patterns::place (t.project, pattern, t.project.toTicks (at), length ? length->ticks : lengthOf (pattern), offset);
     if (! ref) return Error { "the pattern has no tracks to play on" };
     t.added (*ref);
     return ClipRef { ref->number };
@@ -105,8 +104,16 @@ notation::NotesContext notesContext (const Project& project, const juce::ValueTr
     return context;
 }
 
-Result<notation::ChannelNotes> readNotes (const Project& project, const juce::ValueTree& pattern, const std::string& text)
+Result<notation::ChannelNotes> readNotes (const Project& project, const juce::ValueTree& pattern, const Notes& notes)
 {
+    if (notes.values)
+    {
+        auto values = *notes.values;
+        for (auto& [channel, list] : values) std::sort (list.begin(), list.end());
+        return values;
+    }
+
+    const auto& text = notes.text;
     const auto lanes = patterns::lanesOf (project, pattern);
     auto parsed = notation::parseNotes (text, notesContext (project, pattern, lanes));
 
@@ -164,7 +171,7 @@ Result<ClipRef> ClipPlace::run (Transaction& t, const Args& a)
 {
     const auto pattern = patternFor (t, a.pattern);
     if (! pattern) return pattern.error();
-    return placePattern (t, *pattern, a.at, a.len);
+    return placePattern (t, *pattern, a.at, a.len, a.offset ? a.offset->ticks % lengthOf (*pattern) : 0);
 }
 
 Result<Ok> ClipCopy::run (Transaction& t, const Args& a)
@@ -206,6 +213,29 @@ Result<Ok> ClipMove::run (Transaction& t, const Args& a)
         t.changed ({ Kind::clip, c.number }, "start", notation::printPosition (t.project.toPosition (c.start)),
                    notation::printPosition (t.project.toPosition (c.start + distance)));
     }
+
+    return Ok {};
+}
+
+Result<Ok> ClipTrim::run (Transaction& t, const Args& a)
+{
+    const auto clip = patterns::findPlacement (t.project, a.clip.number);
+    if (! clip) return missing (a.clip);
+    if (! a.start && ! a.end) return Error { "needs start or end" };
+
+    const auto start = a.start ? t.project.toTicks (*a.start) : clip->start;
+    const auto end = a.end ? t.project.toTicks (*a.end) : clip->start + clip->length;
+    if (end <= start) return Error { "the end must be after the start" };
+
+    // Going back past the first pass of the pattern reveals the end of the pass before it.
+    const auto pass = lengthOf (clip->pattern);
+    const auto offset = ((clip->offset + start - clip->start) % pass + pass) % pass;
+    patterns::setPosition (t.project, *clip, start, end - start, offset);
+
+    if (start != clip->start)
+        t.changed (a.clip, "start", notation::printPosition (t.project.toPosition (clip->start)), notation::printPosition (t.project.toPosition (start)));
+    if (end - start != clip->length)
+        t.changed (a.clip, "len", notation::printTicks (clip->length), notation::printTicks (end - start));
 
     return Ok {};
 }
@@ -274,6 +304,7 @@ void addPatternCommands (Registry& r)
     r.add<ClipPlace>();
     r.add<ClipCopy>();
     r.add<ClipMove>();
+    r.add<ClipTrim>();
     r.add<ClipSplit>();
     r.add<ClipUnique>();
     r.add<ClipDelete>();

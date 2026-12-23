@@ -81,13 +81,14 @@ struct ClipPlace
     static constexpr std::string_view doc = "Add a clip that uses an existing pattern. Editing the pattern changes all its clips.";
     static constexpr std::string_view example = "k = track.add('Kick'); p = pattern.add(k, notes='1 3'); c = clip.place(p, at=5, len=8bar)";
 
-    struct Args { PatternRef pattern; notation::Position at; std::optional<Beats> len; };
+    struct Args { PatternRef pattern; notation::Position at; std::optional<Beats> len, offset; };
     using Out = ClipRef;
 
     static constexpr auto args = std::tuple {
         arg ("pattern", &Args::pattern, "Pattern to place"),
         arg ("at",      &Args::at,      "Start, bar[.beat]"),
-        arg ("len",     &Args::len,     "Length; otherwise one pass of the pattern")
+        arg ("len",     &Args::len,     "Length; otherwise one pass of the pattern"),
+        arg ("offset",  &Args::offset,  "How far into the pattern it starts")
     };
 
     static Result<Out> run (Transaction&, const Args&);
@@ -123,6 +124,24 @@ struct ClipMove
     static constexpr auto args = std::tuple {
         arg ("clips", &Args::clips, "Clips to move"),
         arg ("to",    &Args::to,    "Where the first of them goes")
+    };
+
+    static Result<Out> run (Transaction&, const Args&);
+};
+
+struct ClipTrim
+{
+    static constexpr std::string_view id = "clip.trim";
+    static constexpr std::string_view doc = "Move the start or end of a clip. Its notes stay where they are in the song.";
+    static constexpr std::string_view example = "k = track.add('Kick'); c = clip.add(k, at=1, len=4bar, notes='1 3'); clip.trim(c, start=2, end=4)";
+
+    struct Args { ClipRef clip; std::optional<notation::Position> start, end; };
+    using Out = Ok;
+
+    static constexpr auto args = std::tuple {
+        arg ("clip",  &Args::clip,  "Clip to trim"),
+        arg ("start", &Args::start, "New start, bar[.beat]"),
+        arg ("end",   &Args::end,   "New end, bar[.beat]")
     };
 
     static Result<Out> run (Transaction&, const Args&);
@@ -176,8 +195,9 @@ struct ClipDelete
 /** What the notation of this pattern's notes needs to know. */
 notation::NotesContext notesContext (const Project&, const juce::ValueTree& pattern, const std::vector<notation::Lane>& lanes);
 
-/** Reads notes written for a pattern, naming the lanes it has if one is wrong. */
-Result<notation::ChannelNotes> readNotes (const Project&, const juce::ValueTree& pattern, const std::string&);
+/** The notes meant for a pattern. If they are written as text and a lane is wrong, the error
+    names the lanes it has. */
+Result<notation::ChannelNotes> readNotes (const Project&, const juce::ValueTree& pattern, const Notes&);
 
 void addPatternCommands (Registry&);
 }

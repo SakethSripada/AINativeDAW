@@ -1,0 +1,42 @@
+#include "AgentAccess.h"
+
+namespace daw::mcp
+{
+AgentAccess::~AgentAccess() = default;
+
+Status AgentAccess::start (std::string address)
+{
+    auto next = std::make_unique<Server> (static_cast<ToolHandler&> (*this));
+    if (auto status = next->start (std::move (address)); ! status) return status;
+    server = std::move (next);
+    return Ok {};
+}
+
+void AgentAccess::open (commands::Session& session)
+{
+    close();
+    project = std::make_unique<OpenProject> (session);
+    project->proposals.setPermission (permission);
+    project->proposals.setSampleFolders (sampleFolders);
+}
+
+void AgentAccess::close()                   { project.reset(); }
+
+void AgentAccess::setPermission (ai::Permission p)
+{
+    permission = p;
+    if (project != nullptr) project->proposals.setPermission (p);
+}
+
+void AgentAccess::setSampleFolders (std::vector<juce::File> folders)
+{
+    sampleFolders = std::move (folders);
+    if (project != nullptr) project->proposals.setSampleFolders (sampleFolders);
+}
+
+void AgentAccess::call (ToolCall c, Reply reply)
+{
+    if (project != nullptr) project->tools.call (std::move (c), std::move (reply));
+    else                    reply ({ "error: no project is open", true });
+}
+}

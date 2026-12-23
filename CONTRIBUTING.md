@@ -16,6 +16,8 @@ Read [docs/architecture.md](docs/architecture.md) first.
 | `src/mcp` | The server for AI agents and `daw-mcp`. `src/mcp/protocol` uses no JUCE | ai |
 | `src/engine` | Engine setup and playback hooks | model, devices |
 | `src/host` | `daw-headless`, a project without a window for agents and tests | mcp, engine |
+| `src/ui` | The interface: theme, controls, and a folder for each view | commands, engine, JUCE |
+| `src/app` | The program: windows, files, settings | ui |
 | `tests` | Mirrors `src` | |
 
 ## Rules

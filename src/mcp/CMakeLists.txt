@@ -39,6 +39,8 @@ target_link_libraries(daw-mcp PRIVATE daw_mcp_protocol)
 add_library(daw_mcp STATIC
     ActCommands.cpp
     ActCommands.h
+    AgentAccess.cpp
+    AgentAccess.h
     MessageThreadQueue.cpp
     MessageThreadQueue.h
     Playback.cpp

@@ -39,6 +39,9 @@ instruments and effects, and the interface.
   c = clip.add(k, at=1, len=8bar, notes='1 2.75 | 1 2.5')
   ```
 
+- A drag in the interface is a **gesture**: `beginGesture`, any number of `updateGesture`
+  and then `commitGesture` or `cancelGesture`. Each update starts again from the state
+  before the drag, so views show it live and it ends as one undo step or as nothing.
 - `read` answers questions about the project as compact text rather than JSON. A
   sixteen-step hi-hat costs an agent a few tokens instead of several hundred.
 
@@ -62,6 +65,16 @@ A project is a Tracktion `Edit`. Its state is one `ValueTree`, which is also wha
 
 Tracktion's parameter setters bypass undo, so commands set parameters through
 `setParameter` in `Transaction.h`.
+
+## Interface
+
+Views read a `Scene`, a plain copy of the project that is brought up to date from what each
+step changed, and share one selection. A timeline or an editor is one component that paints
+itself and finds what is under the pointer from its layout; there are no components for
+clips or notes. One `FrameClock` in each window moves playheads and meters.
+
+`daw_ui_bench` times painting with 100 tracks and 5000 clips, and `daw_ui_bench shots
+<folder>` draws the views to images, neither of which needs a display.
 
 ## Threads
 
@@ -113,6 +126,8 @@ Exports render a copy of the project, so playback and editing continue.
 | Signalsmith Stretch (inside Tracktion) | MIT | Time stretching |
 | Asio | BSL-1.0 | Local sockets and named pipes for agents |
 | nlohmann/json | MIT | The agent protocol |
+| IBM Plex Sans | OFL 1.1 | Interface font |
+| Lucide | ISC, some icons MIT | Interface icons |
 | Catch2 | BSL-1.0 | Tests |
 
 JUCE and Tracktion are pinned to a commit in `cmake/Dependencies.cmake`, because Tracktion

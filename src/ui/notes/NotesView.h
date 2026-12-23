@@ -1,0 +1,67 @@
+#pragma once
+
+#include "ui/controls/EmptyState.h"
+#include "ui/controls/PatternBar.h"
+#include "ui/controls/TimeRuler.h"
+#include "ui/controls/VelocityLane.h"
+#include "ui/notes/KeyStrip.h"
+#include "ui/notes/NoteActions.h"
+#include "ui/notes/NotesCanvas.h"
+#include "ui/support/Pane.h"
+
+namespace daw::ui
+{
+/** The piano roll. */
+class NotesView final : public Pane, private Workspace::Listener, private Selection::Listener, private juce::ScrollBar::Listener, private FrameClock::Client
+{
+public:
+    explicit NotesView (Workspace&);
+    ~NotesView() override;
+
+    bool canPerform (Action) const override;
+    void performAction (Action) override;
+    bool stepBack() override;
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
+    NotesState& viewState()         { return state; }
+    NotesCanvas& grid()             { return canvas; }
+
+private:
+    Workspace& workspace;
+    NotesState state;
+    PatternActions patternActions;
+    NoteActions noteActions;
+
+    PatternBar patternBar;
+    Dropdown laneChoice { "Track" }, snapChoice { "Grid" }, keyChoice { "Key" };
+    Segmented tools;
+    Button fold { "Fold to scale", Icon::none, "Fold to scale", Button::Face::solid }, ghosts { "Show other tracks", Icon::none, "Ghosts", Button::Face::solid },
+           quantise { "Quantise", Icon::none, "Quantise", Button::Face::solid };
+    TimeRuler ruler;
+    KeyStrip keys;
+    NotesCanvas canvas;
+    VelocityLane velocity;
+    juce::ScrollBar vertical { true }, horizontal { false };
+    EmptyState empty;
+    juce::Rectangle<int> magnetArea;
+    int shownPattern = -1, shownChannel = -1, dividers[2] {};
+    bool needsFit = true;
+
+    static constexpr int keysWidth = 64, rulerHeight = 24, laneHeight = 84;
+
+    const PatternItem* pattern() const      { return workspace.scene.pattern (workspace.selection.pattern()); }
+    void update();
+    void rebuildRows();
+    void showWholePattern();
+    void viewMoved();
+    void locate (Ticks);
+
+    void sceneChanged (int parts) override;
+    void toolChanged() override;
+    void selectionChanged() override;
+    void scrollBarMoved (juce::ScrollBar*, double) override;
+    void frame (double) override;
+};
+}

@@ -1,6 +1,5 @@
 #include "engine/EngineHost.h"
-#include "mcp/Server.h"
-#include "mcp/Tools.h"
+#include "mcp/AgentAccess.h"
 #include "mcp/protocol/Address.h"
 #include <csignal>
 #include <iostream>
@@ -81,14 +80,12 @@ int main (int argc, char** argv)
         if (const auto outcome = session.run (script, { "Initial project" }); ! outcome)
             return fail (outcome.error().message);
 
-    daw::ai::Proposals proposals (session);
-    proposals.setPermission (permission);
-    proposals.setSampleFolders (sampleFolders);
-    daw::mcp::TransportPlayback playback (session.project());
-    daw::mcp::Tools tools (session, proposals, playback);
-    daw::mcp::Server server (tools);
+    daw::mcp::AgentAccess agents;
+    agents.setPermission (permission);
+    agents.setSampleFolders (sampleFolders);
+    agents.open (session);
 
-    if (const auto status = server.start (address); ! status)
+    if (const auto status = agents.start (address); ! status)
         return fail (status.error().message);
 
     std::cout << "listening at " << address << std::endl;

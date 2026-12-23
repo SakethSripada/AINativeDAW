@@ -1,0 +1,286 @@
+#include "ArrangementView.h"
+#include "commands/PatternCommands.h"
+#include "commands/TrackCommands.h"
+#include "ui/support/Prompt.h"
+#include "ui/support/Snap.h"
+
+namespace daw::ui
+{
+namespace
+{
+constexpr int rulerHeight = 28, scrollBarSize = 14;
+
+std::vector<Segmented::Option> toolOptions()
+{
+    return { { Icon::pointer, {}, "Pointer", shortcutText (Action::pointerTool) }, { Icon::pencil, {}, "Draw", shortcutText (Action::drawTool) },
+             { Icon::scissors, {}, "Slice", shortcutText (Action::sliceTool) }, { Icon::mute, {}, "Mute", shortcutText (Action::muteTool) } };
+}
+}
+
+ArrangementView::ArrangementView (Workspace& w)
+    : workspace (w), actions (w, state), canvas (w, state, layout), list (w, state, layout), ruler (w.scene, state.axis), tools ("Tool", toolOptions())
+{
+    setTitle ("Arrangement");
+    setOpaque (true);
+    state.grid = w.scene.bar();
+
+    for (auto* c : std::initializer_list<juce::Component*> { &canvas, &list, &ruler, &tools, &snapChoice, &addTrack, &zoomOut, &zoomIn, &vertical, &horizontal })
+        addAndMakeVisible (c);
+
+    canvas.onViewMoved = [this] { viewMoved(); };
+    canvas.onClipMenu = [this] (int clip, Ticks at) { showClipMenu (clip, at); };
+    list.onLayoutChanged = [this] { layoutChanged(); };
+    list.onWheel = ruler.onWheel = [this] (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) { canvas.mouseWheelMove (e.getEventRelativeTo (&canvas), wheel); };
+
+    ruler.onLocate = [this] (Ticks t) { workspace.transport.setPosition (t); };
+    ruler.onLoopToggled = [this] { workspace.transport.setLooping (! workspace.transport.isLooping()); };
+    ruler.onLoopChanged = [this] (TimeRange r)
+    {
+        workspace.setPatternMode (false);
+        workspace.selection.setRange (r);
+        workspace.transport.setLoopRange ({ r.start, r.end });
+    };
+
+    tools.onChange = [this] (int i) { workspace.setTool ((Tool) i); };
+    snapChoice.onChange = [this] (int id) { state.grid = id == snapOffId ? 0 : id; ruler.grid = state.grid; canvas.repaint(); };
+    addTrack.onClick = [this] { performAction (Action::addTrack); };
+    zoomIn.onClick = [this] { zoom (1.5); };
+    zoomOut.onClick = [this] { zoom (1.0 / 1.5); };
+    vertical.addListener (this);
+    horizontal.addListener (this);
+    vertical.setAutoHide (true);
+    horizontal.setAutoHide (true);
+
+    updateGrids();
+    workspace.addListener (this);
+    workspace.selection.addListener (this);
+    workspace.clock.add (*this);
+    layoutChanged();
+}
+
+ArrangementView::~ArrangementView()
+{
+    workspace.clock.remove (*this);
+    workspace.selection.removeListener (this);
+    workspace.removeListener (this);
+}
+
+void ArrangementView::updateGrids()
+{
+    std::vector<Dropdown::Item> items { { snapOffId, "Off" } };
+    for (auto& g : gridChoices (workspace.scene.bar())) items.push_back ({ (int) g.ticks, g.name, {}, items.size() == 1 });
+    snapChoice.setItems (std::move (items));
+    snapChoice.setSelected (state.grid == 0 ? snapOffId : (int) state.grid);
+    ruler.grid = state.grid;
+}
+
+//==============================================================================
+void ArrangementView::paint (juce::Graphics& g)
+{
+    g.fillAll (colour::edge);
+    const auto header = getLocalBounds().removeFromTop (size::header - 1);
+    g.setColour (colour::panel);
+    g.fillRect (header);
+    g.fillRect (0, size::header, size::trackHeader - 1, rulerHeight - 1);
+    g.setColour (colour::text);
+    drawText (g, "Arrangement", TextStyle::strong, header.withTrimmedLeft (size::inset).withWidth (80));
+    g.setColour (colour::outline);
+    g.fillRect (88, 6, 1, 18);
+    g.setColour (state.grid == 0 ? colour::textOff : colour::text2);
+    drawIcon (g, Icon::magnet, magnetArea.toFloat(), 14.0f);
+
+    if (hasFocus)
+    {
+        g.setColour (colour::on);
+        g.fillRect (header.withHeight (focusLine).withWidth (88));       // over the title, as over the dock's tabs
+    }
+}
+
+void ArrangementView::resized()
+{
+    auto area = getLocalBounds();
+    auto header = area.removeFromTop (size::header).withTrimmedBottom (1).withSizeKeepingCentre (getWidth(), size::controlHeight);
+    header.removeFromLeft (98);
+    tools.setBounds (header.removeFromLeft (tools.idealWidth()));
+    header.removeFromLeft (size::groupGap);
+    magnetArea = header.removeFromLeft (14);
+    header.removeFromLeft (6);
+    snapChoice.setBounds (header.removeFromLeft (68));
+    header.removeFromRight (6);
+    zoomIn.setBounds (header.removeFromRight (24));
+    zoomOut.setBounds (header.removeFromRight (24));
+
+    auto top = area.removeFromTop (rulerHeight);
+    addTrack.setBounds (top.removeFromLeft (size::trackHeader).withTrimmedLeft (8).withSizeKeepingCentre (addTrack.idealWidth(), 20).withX (8));
+    ruler.setBounds (top);
+    list.setBounds (area.removeFromLeft (size::trackHeader).withTrimmedRight (1));
+    canvas.setBounds (area);
+    vertical.setBounds (area.removeFromRight (scrollBarSize));
+    horizontal.setBounds (area.removeFromBottom (scrollBarSize));
+    viewMoved();
+}
+
+void ArrangementView::layoutChanged()
+{
+    layout.update (workspace.scene, state);
+    viewMoved();
+}
+
+void ArrangementView::viewMoved()
+{
+    state.scrollY = juce::jlimit (0, juce::jmax (0, layout.totalHeight() + 40 - canvas.getHeight()), state.scrollY);
+    vertical.setRangeLimits (0.0, layout.totalHeight() + 40.0, juce::dontSendNotification);
+    vertical.setCurrentRange (state.scrollY, canvas.getHeight(), juce::dontSendNotification);
+
+    const auto shown = (double) canvas.getWidth() * state.axis.ticksPerPixel;
+    const auto songEnd = (double) (workspace.scene.length() + workspace.scene.bar() * 16);
+    horizontal.setRangeLimits (0.0, juce::jmax (songEnd, state.axis.origin + shown), juce::dontSendNotification);
+    horizontal.setCurrentRange (state.axis.origin, shown, juce::dontSendNotification);
+
+    canvas.repaint();
+    list.repaint();
+    ruler.repaint();
+}
+
+void ArrangementView::scrollBarMoved (juce::ScrollBar* bar, double start)
+{
+    if (bar == &vertical) state.scrollY = juce::roundToInt (start); else state.axis.origin = start;
+    viewMoved();
+}
+
+void ArrangementView::zoom (double factor)
+{
+    // Around the playhead when it is in view, because that is where the work is.
+    const double playhead = state.axis.toX (workspace.transport.position());
+    const bool isInView = playhead >= 0 && playhead < canvas.getWidth();
+    state.axis.zoomAround (isInView ? playhead : canvas.getWidth() / 2.0, factor, ArrangementState::finest, ArrangementState::coarsest);
+    viewMoved();
+}
+
+//==============================================================================
+void ArrangementView::sceneChanged (int parts)
+{
+    if (parts & Scene::song) updateGrids();
+    if (parts == Scene::mixer) return list.repaint();
+    layoutChanged();
+}
+
+void ArrangementView::toolChanged()             { tools.setSelected ((int) workspace.tool()); }
+
+void ArrangementView::selectionChanged()
+{
+    canvas.repaint();
+    list.repaint();
+
+    if (const auto* row = layout.rowOf (workspace.selection.track()); row != nullptr && ! canvas.isMouseButtonDown() && ! list.isMouseButtonDown())
+    {
+        const int before = state.scrollY;
+        state.scrollY = juce::jlimit (row->bottom() - canvas.getHeight(), juce::jmax (0, row->y), state.scrollY);
+        if (state.scrollY != before) viewMoved();
+    }
+}
+
+void ArrangementView::frame (double)
+{
+    const auto loop = workspace.transport.loopRange();
+    ruler.setLoop ({ loop.start, loop.end }, workspace.transport.isLooping());
+    ruler.setPlayhead (juce::roundToInt (state.axis.toX (workspace.transport.position())));
+}
+
+//==============================================================================
+bool ArrangementView::canPerform (Action a) const
+{
+    switch (a)
+    {
+        case Action::zoomIn:
+        case Action::zoomOut:
+        case Action::zoomToFit:
+        case Action::finerGrid:
+        case Action::coarserGrid:       return true;
+        case Action::zoomToSelection:   return actions.extent().has_value();
+        default:                        return actions.canPerform (a);
+    }
+}
+
+void ArrangementView::performAction (Action a)
+{
+    const auto fit = [&] (Ticks start, Ticks end)
+    {
+        state.axis.fit (start, end, canvas.getWidth() - 20.0, ArrangementState::finest, ArrangementState::coarsest);
+        viewMoved();
+    };
+
+    switch (a)
+    {
+        case Action::zoomIn:            return zoom (1.5);
+        case Action::zoomOut:           return zoom (1.0 / 1.5);
+        case Action::zoomToFit:         return fit (0, juce::jmax (workspace.scene.length(), workspace.scene.bar() * 8));
+        case Action::zoomToSelection:   if (const auto r = actions.extent()) fit (r->start, r->end); return;
+
+        case Action::finerGrid:
+        case Action::coarserGrid:
+            state.grid = juce::jlimit (notation::ticksPerBeat / 8, workspace.scene.bar() * 4, juce::jmax<Ticks> (1, a == Action::finerGrid ? state.grid / 2 : state.grid * 2));
+            updateGrids();
+            return canvas.repaint();
+
+        case Action::addTrack:
+        {
+            const auto name = "Track " + juce::String (workspace.scene.trackList().size() + 1);
+            if (const auto added = workspace.perform<commands::TrackAdd> ({ name.toStdString(), {}, {} }))
+            {
+                workspace.selectTrack (added->number);
+                list.rename (added->number);
+            }
+            return;
+        }
+
+        default: return actions.perform (a);
+    }
+}
+
+bool ArrangementView::stepBack()
+{
+    if (canvas.cancelDrag() || list.cancelDrag()) return true;
+    if (workspace.selection.clips().empty() && ! workspace.selection.range()) return false;
+    workspace.selection.clear();
+    return true;
+}
+
+void ArrangementView::askForPatternName (int number)
+{
+    if (const auto* p = workspace.scene.pattern (number))
+        askForText (*this, "Rename pattern", p->name, [this, number] (juce::String name) { workspace.setProperty ({ Kind::pattern, number }, "name", name); });
+}
+
+void ArrangementView::showClipMenu (int clip, Ticks at)
+{
+    const auto* item = workspace.scene.clip (clip);
+    if (item == nullptr) return;
+    const auto* pattern = workspace.scene.pattern (item->pattern);
+    const int number = item->pattern;
+
+    juce::PopupMenu menu;
+    const auto add = [&] (juce::String text, juce::String shortcut, Icon icon, std::function<void()> run, bool isEnabled = true)
+    {
+        juce::PopupMenu::Item row (text);
+        row.shortcutKeyDescription = shortcut;
+        row.isEnabled = isEnabled;
+        if (icon != Icon::none) row.image = iconDrawable (icon, colour::text2);
+        row.action = std::move (run);
+        menu.addItem (std::move (row));
+    };
+
+    const auto run = [this] (Action a) { return [this, a] { actions.perform (a); }; };
+    const auto cut = snap::nearest (at, state.grid);
+    add ("Slice here", {}, Icon::scissors, [this, cut] { actions.splitAt (cut); }, cut > item->start && cut < item->end());
+    add ("Duplicate", shortcutText (Action::duplicate), Icon::copy, run (Action::duplicate));
+    const bool isShared = pattern != nullptr && pattern->uses > 1;
+    add ("Make unique", isShared ? shortcutText (Action::makeUnique) : juce::String ("Used once"), Icon::link, run (Action::makeUnique), isShared);
+    menu.addSeparator();
+    add (item->mute ? "Unmute" : "Mute", shortcutText (Action::muteSelection), Icon::mute, run (Action::muteSelection));
+    add ("Rename pattern", {}, Icon::pencil, [this, number] { askForPatternName (number); });
+    menu.addSeparator();
+    add ("Delete", shortcutText (Action::remove), Icon::bin, run (Action::remove));
+    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (220).withStandardItemHeight (24));
+}
+}

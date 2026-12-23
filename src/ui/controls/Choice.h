@@ -1,0 +1,72 @@
+#pragma once
+
+#include "ui/controls/Button.h"
+
+namespace daw::ui
+{
+/** Two to four exclusive options side by side. */
+class Segmented final : public juce::Component, public HintSource, public juce::SettableTooltipClient
+{
+public:
+    struct Option { Icon icon = Icon::none; juce::String label, name, shortcut; };
+
+    Segmented (juce::String name, std::vector<Option>);
+
+    std::function<void (int)> onChange;
+    int getSelected() const                 { return selected; }
+    void setSelected (int);                 // reports nothing
+    int idealWidth() const;
+
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override       { hovered = -1; repaint(); }
+    juce::String getTooltip() override;
+    Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
+
+private:
+    std::vector<Option> options;
+    int selected = 0, hovered = -1;
+
+    int widthOf (const Option&) const;
+    int optionAt (int x) const;
+};
+
+/** Shows a value and opens a menu of others with it under the pointer. Opening is on mouse
+    down, so press, drag and release makes one gesture. The wheel steps without opening. */
+class Dropdown final : public juce::Component, public HintSource
+{
+public:
+    struct Item { int id = 0; juce::String text; juce::Colour swatch {}; bool startsGroup = false; };
+
+    explicit Dropdown (juce::String name);
+
+    std::function<void (int id)> onChange;
+    std::function<void (juce::PopupMenu&)> extendMenu;      // adds rows below; their actions are their own
+
+    void setItems (std::vector<Item>);
+    void setSelected (int id);              // reports nothing
+    int getSelected() const                 { return selected; }
+    void setStrong (bool s)                 { isStrong = s; repaint(); }
+
+    void paint (juce::Graphics&) override;
+    void mouseEnter (const juce::MouseEvent&) override      { repaint(); }
+    void mouseExit (const juce::MouseEvent&) override       { repaint(); }
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    bool keyPressed (const juce::KeyPress&) override;
+    void focusGained (FocusChangeType) override             { repaint(); }
+    void focusLost (FocusChangeType) override               { repaint(); }
+    Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
+
+private:
+    std::vector<Item> items;
+    int selected = 0;
+    bool isOpen = false, isStrong = false;
+    juce::uint32 lastWheel = 0;
+
+    const Item* current() const;
+    void open();
+    void choose (int id);
+};
+}

@@ -15,6 +15,7 @@ add_executable(daw_tests
     engine_smoke_test.cpp
     patterns_test.cpp
     ai/proposals_test.cpp
+    commands/gesture_test.cpp
     commands/script_test.cpp
     commands/session_test.cpp
     devices/device_plugin_test.cpp
@@ -49,3 +50,4 @@ if(Python3_FOUND)
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/mcp/end_to_end.py $<TARGET_FILE:daw-headless> $<TARGET_FILE:daw-mcp>)
     set_tests_properties(mcp_end_to_end PROPERTIES TIMEOUT 120)
 endif()
+add_subdirectory(ui)

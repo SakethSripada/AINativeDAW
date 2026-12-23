@@ -19,6 +19,8 @@ bool isBuiltIntoEveryTrack (const te::Plugin& plugin)
             || dynamic_cast<const te::TextPlugin*> (&plugin) != nullptr;
 }
 
+juce::Identifier counterFor (Kind kind)     { return "last" + juce::String (std::string (kindName (kind))); }
+
 /** The highest number any object of this kind has, for projects whose counters are missing. */
 int highestRef (const juce::ValueTree& tree, Kind kind)
 {
@@ -78,7 +80,7 @@ Ref Project::assignRef (juce::ValueTree tree, Kind kind)
 {
     // The counters stay out of the undo history, so a number isn't handed out twice.
     auto counters = content->state.getChildWithName (ids::project);
-    const juce::Identifier counter ("last" + juce::String (std::string (kindName (kind))));
+    const auto counter = counterFor (kind);
 
     if (! counters.hasProperty (counter))
         counters.setProperty (counter, highestRef (content->state, kind), nullptr);
@@ -87,6 +89,25 @@ Ref Project::assignRef (juce::ValueTree tree, Kind kind)
     counters.setProperty (counter, number, nullptr);
     tree.setProperty (ids::ref, number, nullptr);
     return { kind, number };
+}
+
+juce::NamedValueSet Project::refCounters() const
+{
+    const auto counters = content->state.getChildWithName (ids::project);
+    juce::NamedValueSet values;
+
+    for (auto kind : { Kind::track, Kind::pattern, Kind::clip, Kind::device })
+        if (const auto name = counterFor (kind); counters.hasProperty (name))
+            values.set (name, counters[name]);
+
+    return values;
+}
+
+void Project::setRefCounters (const juce::NamedValueSet& values)
+{
+    // A counter that is missing here may be needed later, so it is left as it is.
+    for (auto& [name, value] : values)
+        content->state.getChildWithName (ids::project).setProperty (name, value, nullptr);
 }
 
 Result<Ref> Project::find (const std::string& text, std::initializer_list<Kind> kinds) const

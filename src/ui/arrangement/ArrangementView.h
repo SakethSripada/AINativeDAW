@@ -1,0 +1,68 @@
+#pragma once
+
+#include "ui/arrangement/ArrangementCanvas.h"
+#include "ui/arrangement/ClipActions.h"
+#include "ui/arrangement/TrackList.h"
+#include "ui/controls/Choice.h"
+#include "ui/controls/TimeRuler.h"
+
+namespace daw::ui
+{
+/** The song: toolbar, track headers, ruler and timeline. */
+class ArrangementView final : public Pane, private Workspace::Listener, private Selection::Listener,
+                              private juce::ScrollBar::Listener, private FrameClock::Client
+{
+public:
+    explicit ArrangementView (Workspace&);
+    ~ArrangementView() override;
+
+    bool canPerform (Action) const override;
+    void performAction (Action) override;
+    bool stepBack() override;
+
+    /** What is covered by the range set in the ruler, or else by the selected clips. */
+    std::optional<TimeRange> selectedRange() const
+    {
+        const auto clips = actions.extent();
+        return clips ? clips : workspace.selection.range();
+    }
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
+    // For tests and pictures.
+    ArrangementState& viewState()           { return state; }
+    ArrangementCanvas& timeline()           { return canvas; }
+    TrackList& trackList()                  { return list; }
+    void refresh()                          { layoutChanged(); }
+
+private:
+    Workspace& workspace;
+    ArrangementState state;
+    ArrangementLayout layout;
+    ClipActions actions;
+    ArrangementCanvas canvas;
+    TrackList list;
+    TimeRuler ruler;
+
+    Segmented tools;
+    Dropdown snapChoice { "Grid" };
+    Button addTrack { "New track", Icon::plus, "Track", Button::Face::solid };
+    Button zoomOut { "Zoom out", Icon::zoomOut }, zoomIn { "Zoom in", Icon::zoomIn };
+    juce::ScrollBar vertical { true }, horizontal { false };
+    juce::Rectangle<int> magnetArea;
+
+    void layoutChanged();
+    void viewMoved();
+    void zoom (double factor);
+    void showClipMenu (int clip, Ticks at);
+    void askForPatternName (int pattern);
+    void updateGrids();
+
+    void sceneChanged (int parts) override;
+    void toolChanged() override;
+    void selectionChanged() override;
+    void scrollBarMoved (juce::ScrollBar*, double) override;
+    void frame (double) override;
+};
+}

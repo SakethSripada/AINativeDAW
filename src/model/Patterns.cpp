@@ -1,6 +1,7 @@
 #include "Patterns.h"
 #include "model/NoteExpression.h"
 #include <set>
+#include <unordered_map>
 
 namespace daw::patterns
 {
@@ -78,6 +79,31 @@ bool addClip (te::AudioTrack& track, const juce::ValueTree& pattern, int number,
         clip->setMuted (true);
 
     return true;
+}
+
+template <class Function>
+void forEachClip (const Project& project, Function&& use)
+{
+    for (auto* track : te::getAudioTracks (project.edit()))
+        for (auto* clip : track->getClips())
+            if (auto* midi = dynamic_cast<te::MidiClip*> (clip); midi != nullptr && isPlacement (*midi))
+                use (*midi, Project::numberOf (midi->state));
+}
+
+/** Adds one lane's clip to the placement that it is part of. */
+void addTo (Placement& p, const Project& project, te::MidiClip& clip, int number)
+{
+    if (p.clips.empty())
+    {
+        p.number = number;
+        p.pattern = find (project, clip.state[ids::patternRef]);
+        p.start = notation::fromBeats (clip.getStartBeat().inBeats());
+        p.length = notation::fromBeats (clip.getEndBeat().inBeats()) - p.start;
+        p.offset = notation::fromBeats (clip.getOffsetInBeats().inBeats());
+        p.mute = clip.isMuted();
+    }
+
+    p.clips.push_back (&clip);
 }
 
 /** A track that joins a pattern after it was placed needs a clip in every existing placement. */
@@ -258,43 +284,42 @@ std::optional<Ref> place (Project& project, const juce::ValueTree& pattern, Tick
 
 std::vector<Placement> placements (const Project& project, int patternNumber)
 {
-    std::map<int, Placement> found;
+    std::unordered_map<int, Placement> found;
 
-    for (auto* track : te::getAudioTracks (project.edit()))
-        for (auto* clip : track->getClips())
-        {
-            auto* midi = dynamic_cast<te::MidiClip*> (clip);
-            if (midi == nullptr || ! isPlacement (*midi)) continue;
-            if (patternNumber != 0 && (int) midi->state[ids::patternRef] != patternNumber) continue;
-
-            auto& p = found[Project::numberOf (midi->state)];
-
-            if (p.clips.empty())
-            {
-                p.number = Project::numberOf (midi->state);
-                p.pattern = find (project, midi->state[ids::patternRef]);
-                p.start = notation::fromBeats (midi->getStartBeat().inBeats());
-                p.length = notation::fromBeats (midi->getEndBeat().inBeats()) - p.start;
-                p.offset = notation::fromBeats (midi->getOffsetInBeats().inBeats());
-                p.mute = midi->isMuted();
-            }
-
-            p.clips.push_back (midi);
-        }
+    forEachClip (project, [&] (te::MidiClip& clip, int number)
+    {
+        if (patternNumber == 0 || (int) clip.state[ids::patternRef] == patternNumber)
+            addTo (found[number], project, clip, number);
+    });
 
     std::vector<Placement> result;
+    result.reserve (found.size());
     for (auto& [number, p] : found) result.push_back (std::move (p));
-    std::stable_sort (result.begin(), result.end(), [] (auto& a, auto& b) { return a.start < b.start; });
+    std::sort (result.begin(), result.end(), [] (auto& a, auto& b) { return std::pair (a.start, a.number) < std::pair (b.start, b.number); });
+    return result;
+}
+
+std::vector<Placement> findPlacements (const Project& project, const std::vector<int>& numbers)
+{
+    std::unordered_map<int, Placement> found;
+    for (auto n : numbers) found[n];
+
+    forEachClip (project, [&] (te::MidiClip& clip, int number)
+    {
+        if (const auto wanted = found.find (number); wanted != found.end())
+            addTo (wanted->second, project, clip, number);
+    });
+
+    std::vector<Placement> result;
+    for (auto n : numbers) result.push_back (found[n]);
     return result;
 }
 
 std::optional<Placement> findPlacement (const Project& project, int number)
 {
-    for (auto& p : placements (project))
-        if (p.number == number)
-            return p;
-
-    return {};
+    auto found = findPlacements (project, { number });
+    if (found.front().clips.empty()) return {};
+    return std::move (found.front());
 }
 
 void setPosition (Project& project, const Placement& p, Ticks start, Ticks length, Ticks offset)

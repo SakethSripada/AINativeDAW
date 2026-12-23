@@ -1,4 +1,5 @@
 #include "EngineFixture.h"
+#include "mcp/AgentAccess.h"
 #include "mcp/Tools.h"
 #include "mcp/protocol/ToolDefinitions.h"
 
@@ -124,7 +125,7 @@ TEST_CASE_METHOD (Fixture, "edit checks, conflicts and says what others did", "[
     CHECK (contains (error ("edit", { { "script", "t1.vol = -3" }, { "label", "x" }, { "base", 1 } }), "user changed this in r2"));
     CHECK (contains (edit ("t2.vol = -3", { { "base", 1 } }), "others changed since r1: t1.vol 0dB > -6dB"));
     CHECK (contains (error ("edit", { { "script", "t1.vol = -3" }, { "label", "x" }, { "base", 99 } }), "r99 isn't a revision"));
-    CHECK (contains (error ("read", { { "since", 99 } }), "only at r3"));
+    CHECK (contains (error ("read", { { "since", 99 } }), "isn't a revision of this project"));
     CHECK (contains (error ("edit", { { "script", std::string (70000, ' ') }, { "label", "x" } }), "64 KB"));
 }
 
@@ -207,4 +208,30 @@ TEST_CASE_METHOD (Fixture, "play and stop drive the engine's transport", "[mcp]"
     CHECK (! transport.isPlaying());
     CHECK (session.revision() == 1);
     CHECK (session.canUndo());
+}
+
+TEST_CASE_METHOD (Fixture, "revisions of a closed project mean nothing in the next one", "[mcp]")
+{
+    edit ("k = track.add('Kick')");
+    edit ("t1.vol = -3");
+    const int last = session.revision();
+
+    Session next (newProject(), last + 1);
+    ai::Proposals nextProposals (next);
+    Tools nextTools (next, nextProposals, playback);
+    REQUIRE (next.run ("track.add('Snare')", {}));
+
+    const auto answerTo = [&] (const std::string& tool, Json arguments)
+    {
+        std::optional<ToolResult> result;
+        nextTools.call ({ tool, std::move (arguments), "agent" }, [&] (ToolResult r) { result = std::move (r); });
+        REQUIRE (result);
+        return *result;
+    };
+
+    const auto stale = answerTo ("edit", { { "script", "t1.vol = -9" }, { "label", "Test" }, { "base", last } });
+    CHECK (stale.isError);
+    CHECK (contains (stale.text, "read the project again"));
+    CHECK (answerTo ("read", { { "since", last } }).isError);
+    CHECK (! answerTo ("read", { { "since", last + 1 } }).isError);
 }

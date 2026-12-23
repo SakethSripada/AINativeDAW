@@ -30,6 +30,11 @@ public:
     //==============================================================================
     /** Gives a newly created object its permanent number. */
     Ref assignRef (juce::ValueTree, Kind);
+
+    /** The last number given to each kind, for work that is taken back before it counts. */
+    juce::NamedValueSet refCounters() const;
+    void setRefCounters (const juce::NamedValueSet&);
+
     static int numberOf (const juce::ValueTree& tree)       { return tree[ids::ref]; }
 
     /** Finds an object by ref ("t3") or by name. Names only have to be unique among the

@@ -1,0 +1,119 @@
+#include "Actions.h"
+
+namespace daw::ui
+{
+const std::vector<ActionInfo>& allActions()
+{
+    using K = juce::KeyPress;
+    constexpr auto ctrl = juce::ModifierKeys::commandModifier;
+    constexpr auto shift = juce::ModifierKeys::shiftModifier;
+    const auto key = [] (int code, int mods = 0) { return K (code, mods, 0); };
+
+    static const std::vector<ActionInfo> actions {
+        { Action::newProject,        "New",                  "File",    { key ('n', ctrl) } },
+        { Action::openProject,       "Open...",              "File",    { key ('o', ctrl) } },
+        { Action::save,              "Save",                 "File",    { key ('s', ctrl) }, true },
+        { Action::saveAs,            "Save as...",           "File",    { key ('s', ctrl | shift) } },
+        { Action::audioSettings,     "Audio settings...",    "File",    {}, true },
+        { Action::quit,              "Quit",                 "File",    { key ('q', ctrl) }, true },
+
+        { Action::undo,              "Undo",                 "Edit",    { key ('z', ctrl) } },
+        { Action::redo,              "Redo",                 "Edit",    { key ('z', ctrl | shift), key ('y', ctrl) } },
+        { Action::cut,               "Cut",                  "Edit",    { key ('x', ctrl) }, true },
+        { Action::copy,              "Copy",                 "Edit",    { key ('c', ctrl) } },
+        { Action::paste,             "Paste",                "Edit",    { key ('v', ctrl) } },
+        { Action::duplicate,         "Duplicate",            "Edit",    { key ('d', ctrl) } },
+        { Action::remove,            "Delete",               "Edit",    { key (K::deleteKey), key (K::backspaceKey) } },
+        { Action::selectAll,         "Select all",           "Edit",    { key ('a', ctrl) }, true },
+        { Action::selectNone,        "Select none",          "Edit",    { key ('a', ctrl | shift) } },
+        { Action::split,             "Slice at playhead",    "Edit",    { key ('e', ctrl) }, true },
+        { Action::muteSelection,     "Mute clips or notes",  "Edit",    { key ('0') } },
+        { Action::quantise,          "Quantise notes",       "Edit",    { key ('q') } },
+
+        { Action::addTrack,          "New track",            "Track",   { key ('t', ctrl | shift) } },
+        { Action::addGroup,          "New group",            "Track",   {} },
+        { Action::groupTracks,       "Group current track",  "Track",   { key ('g', ctrl) } },
+        { Action::duplicateTrack,    "Duplicate track",      "Track",   {}, true },
+        { Action::renameTrack,       "Rename track",         "Track",   { key (K::F2Key) } },
+        { Action::deleteTrack,       "Delete track",         "Track",   {} },
+        { Action::muteTrack,         "Mute",                 "Track",   { key ('m') }, true },
+        { Action::soloTrack,         "Solo",                 "Track",   { key ('s') } },
+        { Action::previousTrack,     "Previous track",       "Track",   { key (K::upKey, ctrl) }, true },
+        { Action::nextTrack,         "Next track",           "Track",   { key (K::downKey, ctrl) } },
+
+        { Action::newPattern,        "New pattern",          "Pattern", { key ('p', ctrl | shift) } },
+        { Action::duplicatePattern,  "Duplicate pattern",    "Pattern", {} },
+        { Action::renamePattern,     "Rename pattern",       "Pattern", {} },
+        { Action::makeUnique,        "Make clips unique",    "Pattern", { key ('u', ctrl | shift) } },
+        { Action::deletePattern,     "Delete pattern",       "Pattern", {}, true },
+
+        { Action::play,              "Play or stop",         "Play",    { key (K::spaceKey) } },
+        { Action::playFromSelection, "Play from selection",  "Play",    { key (K::spaceKey, ctrl) } },
+        { Action::returnToStart,     "Return to start",      "Play",    { key (K::returnKey) } },
+        { Action::loop,              "Loop selection",       "Play",    { key ('l') }, true },
+        { Action::patternMode,       "Pattern or song",      "Play",    { key ('.') } },
+        { Action::metronome,         "Metronome",            "Play",    { key ('c') } },
+
+        { Action::showArrangement,   "Arrangement",          "View",    { key (K::F5Key), key ('1', ctrl) } },
+        { Action::showSteps,         "Steps",                "View",    { key (K::F6Key), key ('2', ctrl) } },
+        { Action::showNotes,         "Notes",                "View",    { key (K::F7Key), key ('3', ctrl) } },
+        { Action::showMixer,         "Mixer",                "View",    { key (K::F9Key), key ('4', ctrl) } },
+        { Action::showDevices,       "Devices",              "View",    { key (K::F10Key), key ('5', ctrl) } },
+        { Action::toggleDock,        "Editor dock",          "View",    {}, true },
+        { Action::zoomIn,            "Zoom in",              "View",    { key ('=', ctrl), key ('+', ctrl) }, true },
+        { Action::zoomOut,           "Zoom out",             "View",    { key ('-', ctrl) } },
+        { Action::zoomToSelection,   "Zoom to selection",    "View",    { key ('z') } },
+        { Action::zoomToFit,         "Zoom to fit",          "View",    { key ('z', shift) } },
+
+        { Action::maximiseSteps,     "Maximise steps",       "",        { key (K::F6Key, shift) } },
+        { Action::maximiseNotes,     "Maximise notes",       "",        { key (K::F7Key, shift) } },
+        { Action::maximiseMixer,     "Maximise mixer",       "",        { key (K::F9Key, shift) } },
+        { Action::maximiseDevices,   "Maximise devices",     "",        { key (K::F10Key, shift) } },
+        { Action::pointerTool,       "Pointer",              "",        { key ('v') } },
+        { Action::drawTool,          "Draw",                 "",        { key ('p') } },
+        { Action::sliceTool,         "Slice",                "",        { key ('k') } },
+        { Action::muteTool,          "Mute",                 "",        { key ('x') } },
+        { Action::nudgeLeft,         "Move left",            "",        { key (K::leftKey) } },
+        { Action::nudgeRight,        "Move right",           "",        { key (K::rightKey) } },
+        { Action::nudgeUp,           "Move up",              "",        { key (K::upKey) } },
+        { Action::nudgeDown,         "Move down",            "",        { key (K::downKey) } },
+        { Action::octaveUp,          "Octave up",            "",        { key (K::upKey, shift) } },
+        { Action::octaveDown,        "Octave down",          "",        { key (K::downKey, shift) } },
+        { Action::shorter,           "Shorter",              "",        { key (K::leftKey, shift) } },
+        { Action::longer,            "Longer",               "",        { key (K::rightKey, shift) } },
+        { Action::foldToScale,       "Fold to scale",        "",        { key ('f') } },
+        { Action::coarserGrid,       "Double grid",          "",        { key (']') } },
+        { Action::finerGrid,         "Halve grid",           "",        { key ('[') } }
+    };
+
+    return actions;
+}
+
+const ActionInfo* findAction (Action a)
+{
+    for (auto& info : allActions()) if (info.action == a) return &info;
+    return nullptr;
+}
+
+juce::String shortcutText (Action a)
+{
+    const auto* info = findAction (a);
+    if (info == nullptr || info->keys.empty()) return {};
+
+    juce::StringArray words;
+    for (auto word : juce::StringArray::fromTokens (info->keys.front().getTextDescription(), "+", ""))
+    {
+        word = word.trim();
+        if (word.isEmpty()) continue;
+        words.add (word.length() > 1 ? word.substring (0, 1).toUpperCase() + word.substring (1) : word.toUpperCase());
+    }
+
+    return words.joinIntoString (" ");
+}
+
+juce::String tooltipFor (Action a)
+{
+    const auto* info = findAction (a);
+    return info != nullptr ? juce::String (info->name) + "\t" + shortcutText (a) : juce::String();
+}
+}

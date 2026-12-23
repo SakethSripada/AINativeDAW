@@ -1,0 +1,71 @@
+#pragma once
+
+#include "ui/arrangement/ArrangementLayout.h"
+#include "ui/controls/ValueControl.h"
+#include "ui/support/Workspace.h"
+#include "ui/theme/Icons.h"
+
+namespace daw::ui
+{
+/** The track headers beside the timeline, drawn by one component. */
+class TrackList final : public juce::Component, public HintSource, public FrameClock::Client
+{
+public:
+    TrackList (Workspace&, ArrangementState&, ArrangementLayout&);
+    ~TrackList() override;
+
+    std::function<void()> onLayoutChanged;          // a group folded or a height changed
+    std::function<void (const juce::MouseEvent&, const juce::MouseWheelDetails&)> onWheel;
+
+    void rename (int track);
+    bool cancelDrag();
+
+    void paint (juce::Graphics&) override;
+    void frame (double) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
+
+private:
+    enum class Part { none, name, mute, solo, fader, fold, edge };
+
+    /** Where the parts of one header are, in this component's coordinates. */
+    struct Places
+    {
+        juce::Rectangle<int> row, icon, name, mute, solo, fader, level, fold, meter;
+        Places (const ArrangementLayout::Row&, const TrackItem&, int scrollY, int width);
+        Part at (juce::Point<int>) const;
+    };
+
+    struct Hovered { int track = 0; Part part = Part::none; bool operator== (const Hovered&) const = default; };
+
+    Workspace& workspace;
+    ArrangementState& state;
+    ArrangementLayout& layout;
+    Hovered hovered, pressed;
+    ValueSpec levelSpec = ValueSpec::level ("Level");
+    FineDrag faderDrag;
+    std::optional<ProjectDrag> change;
+    int heightBefore = 0, dropAt = -1;
+    juce::String toggleTo;                          // while dragging across mute or solo buttons
+    std::set<int> toggled;
+    std::vector<commands::Session::PropertyValue> toggles;
+    std::unique_ptr<juce::TextEditor> editor;
+    std::map<int, std::pair<int, int>> drawnMeters; // pixels last drawn, left and right
+
+    Hovered find (juce::Point<int>) const;
+    void paintTrack (juce::Graphics&, const TrackItem&, const Places&);
+    void toggle (int track, Part);
+    void dropTrack();
+    void finishRename (int track, bool shouldKeep);
+    void showMenu (int track);
+};
+
+/** A picture for a track, guessed from its name because tracks don't record what they are. */
+Icon iconFor (const TrackItem&);
+}

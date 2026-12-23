@@ -1,0 +1,63 @@
+#include "PatternBar.h"
+
+namespace daw::ui
+{
+PatternBar::PatternBar (Workspace& w) : workspace (w), actions (w)
+{
+    for (auto* c : std::initializer_list<juce::Component*> { &patterns, &add, &copy }) addAndMakeVisible (c);
+    patterns.setStrong (true);
+    add.setTooltip (tooltipFor (Action::newPattern));
+    copy.setTooltip (tooltipFor (Action::duplicatePattern));
+    add.onClick = [this] { actions.perform (Action::newPattern, *this); };
+    copy.onClick = [this] { actions.perform (Action::duplicatePattern, *this); };
+
+    patterns.onChange = [this] (int number)
+    {
+        workspace.selection.clear();
+        workspace.selection.setPattern (number);
+
+        // The track may be one that this pattern doesn't play.
+        if (const auto* p = workspace.scene.pattern (number); p != nullptr && ! workspace.playsTrack (*p, workspace.selection.track())) workspace.selection.setTrack (p->owner);
+    };
+
+    patterns.extendMenu = [this] (juce::PopupMenu& menu)
+    {
+        menu.addItem ("Rename pattern", [this] { actions.perform (Action::renamePattern, *this); });
+        menu.addItem ("Delete pattern", [this] { actions.perform (Action::deletePattern, *this); });
+    };
+}
+
+void PatternBar::update()
+{
+    std::vector<Dropdown::Item> items;
+    for (auto& p : workspace.scene.patternList())
+    {
+        const auto* owner = workspace.scene.track (p.owner);
+        items.push_back ({ p.number, p.name, owner != nullptr ? owner->colour : juce::Colour() });
+    }
+
+    patterns.setItems (std::move (items));
+    patterns.setSelected (workspace.selection.pattern());
+    copy.setEnabled (actions.canPerform (Action::duplicatePattern));
+    add.setEnabled (actions.canPerform (Action::newPattern));
+    repaint();
+}
+
+void PatternBar::paint (juce::Graphics& g)
+{
+    const auto* p = workspace.scene.pattern (workspace.selection.pattern());
+    const auto* owner = p != nullptr ? workspace.scene.track (p->owner) : nullptr;
+    g.setColour (owner != nullptr ? owner->colour : colour::thumb);
+    g.fillRect (0, (getHeight() - 8) / 2, 8, 8);
+}
+
+void PatternBar::resized()
+{
+    auto area = getLocalBounds();
+    area.removeFromLeft (14);
+    patterns.setBounds (area.removeFromLeft (142));
+    area.removeFromLeft (size::gap);
+    add.setBounds (area.removeFromLeft (26));
+    copy.setBounds (area.removeFromLeft (26));
+}
+}
