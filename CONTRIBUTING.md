@@ -12,7 +12,10 @@ Read [docs/architecture.md](docs/architecture.md) first.
 | `src/model` | Projects: what this application adds to Tracktion's edit | platform, notation |
 | `src/devices` | Hosts the DSP library's instruments and effects in the engine | dsp, model |
 | `src/commands` | Every way of reading or changing a project | model, devices |
+| `src/ai` | Proposals: changes that wait for the user's decision | commands |
+| `src/mcp` | The server for AI agents and `daw-mcp`. `src/mcp/protocol` uses no JUCE | ai |
 | `src/engine` | Engine setup and playback hooks | model, devices |
+| `src/host` | `daw-headless`, a project without a window for agents and tests | mcp, engine |
 | `tests` | Mirrors `src` | |
 
 ## Rules

@@ -22,7 +22,7 @@ public:
     /** Replies before returning, except to a read that waits for a change. */
     void call (ToolCall, Reply) override;
 
-    static constexpr std::size_t maxScriptBytes = 64 * 1024;
+    static constexpr std::size_t maxScriptBytes = 64 * 1024, maxQueryBytes = 2000;
 
 private:
     struct Waiting

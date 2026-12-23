@@ -1,6 +1,7 @@
 #ifndef _WIN32
 
 #include "LocalSocket.h"
+#include <cerrno>
 #include <cstdlib>
 #include <sys/stat.h>
 #include <sys/un.h>
@@ -66,7 +67,7 @@ public:
         acceptor.open (Unix(), error);
         if (! error) acceptor.bind (Unix::endpoint (path), error);
         if (! error && chmod (path.c_str(), 0600) != 0) error.assign (errno, asio::error::get_system_category());
-        if (! error) acceptor.listen (16, error);
+        if (! error) acceptor.listen (64, error);
         if (error) return Error { "can't listen at " + path + ": " + error.message() };
 
         isListening = lstat (path.c_str(), &file) == 0;
@@ -121,8 +122,17 @@ Result<LocalSocket> connectTo (const std::string& address, asio::io_context& con
     if (! error) socket.native_non_blocking (true, error);      // or a program that hangs would hang this one too
 
     const Unix::endpoint endpoint (address);
-    if (error || ::connect (socket.native_handle(), endpoint.data(), (socklen_t) endpoint.size()) != 0)
-        return Error { "nothing listens at " + address };
+    const auto connects = [&] { return ::connect (socket.native_handle(), endpoint.data(), (socklen_t) endpoint.size()) == 0; };
+    bool isConnected = ! error && connects();
+
+    // Its queue of new clients is full. That passes unless the program hangs.
+    for (int i = 0; i < 20 && ! isConnected && errno == EAGAIN; ++i)
+    {
+        usleep (10000);
+        isConnected = connects();
+    }
+
+    if (! isConnected) return Error { "nothing listens at " + address };
     if (! isOwnUser (socket)) return Error { address + " belongs to another user" };
     return socket;
 }

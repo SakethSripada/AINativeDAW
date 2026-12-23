@@ -93,6 +93,8 @@ instruments they travel as controllers that MIDI leaves undefined (`NoteExpressi
 | JUCE | AGPLv3 or commercial | Windows, drawing, audio devices, plugin formats |
 | Tracktion Engine | GPLv3 or commercial | Playback engine |
 | Signalsmith Stretch (inside Tracktion) | MIT | Time stretching |
+| Asio | BSL-1.0 | Local sockets and named pipes for agents |
+| nlohmann/json | MIT | The agent protocol |
 | Catch2 | BSL-1.0 | Tests |
 
 JUCE and Tracktion are pinned to a commit in `cmake/Dependencies.cmake`, because Tracktion

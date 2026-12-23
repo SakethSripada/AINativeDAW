@@ -1,0 +1,74 @@
+# Working with AI agents
+
+Any client of the [Model Context Protocol](https://modelcontextprotocol.io) can work on the
+open project. It starts `daw-mcp`, which passes messages between the client and the
+application. An agent's changes are commands like any other: the user sees each one in the
+undo history under the agent's name.
+
+## Connecting a client
+
+Most clients read a configuration like this one:
+
+```json
+{ "mcpServers": { "daw": { "command": "/path/to/daw-mcp" } } }
+```
+
+Client and application can start in either order. While the application isn't running, tools
+answer with an error that says so, and work as soon as it is.
+
+The main window isn't built yet. Until then, `daw-headless` opens an empty project that agents
+can work on:
+
+```bash
+build/src/host/daw-headless &
+build/src/mcp/daw-mcp         # started by the client
+```
+
+`daw-headless --script <file>` runs a script first, and `--propose-only` sets the permission
+below. Both programs take `--socket <address>`, or `DAW_MCP_SOCKET`, to use another address.
+
+## Tools
+
+| Tool | Does |
+|---|---|
+| `read` | Shows the project, or an object, as compact text. `since` lists what changed after a revision and `wait` holds the answer until something does |
+| `edit` | Runs a script as one undo step, or not at all. `mode` can be `check`, which changes nothing, or `propose` |
+| `act` | `play`, `stop`, `undo`, `redo`, `accept`, `reject` |
+| `help` | Explains commands, devices, objects and the notation for notes |
+
+`edit` takes a `base`, the revision the agent last read. It fails if someone else has changed
+the same things since, and otherwise says what else they changed. An agent can undo only its
+own latest change.
+
+## Proposals
+
+A proposal is a script the user can accept, accept in part, or reject. Each `## title` in it is
+a part. Accepting some parts also takes those whose objects they use. A proposal that conflicts
+with a later change isn't applied.
+
+The user chooses what agents may do (`Proposals::setPermission`):
+
+- **Apply directly**, the default. Agents may also propose.
+- **Propose only.** `edit` makes a proposal whatever its mode, and `undo`, `redo` and `accept`
+  are refused.
+
+## Security
+
+- The connection is a Unix domain socket in a folder that only the current user can open, or a
+  named pipe with the same restriction on Windows. Both ends check who the other belongs to.
+  There is no network port. Every program the user runs can connect; they aren't told apart.
+- Clients name themselves. The name labels changes and separates one agent's work from
+  another's. It proves nothing, and none can be called "user".
+- Replies quote text from the project, such as track names, on one line. The tool descriptions
+  tell models to treat it as data. That makes hidden instructions easier to recognise; it can't
+  guarantee that a model ignores them.
+- No tool reads or writes files, runs programs or uses the network.
+- Messages are limited to 1 MB, scripts to 64 KB and 2 seconds, clients to 16. The time limit is
+  checked between lines, so a slow command can exceed it.
+
+## Protocol
+
+`src/mcp/protocol` implements versions 2026-07-28, 2025-11-25 and 2025-06-18, tools only.
+`src/mcp/Tools.h` can be called directly by an assistant inside the application.
+`tests/mcp/end_to_end.py --measure` prints the size of the tool definitions and the time that
+calls take.

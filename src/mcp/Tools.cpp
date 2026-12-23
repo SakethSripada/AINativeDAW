@@ -20,7 +20,12 @@ std::optional<int> numberAt (const Json& arguments, const char* name)
     return found->get<int>();
 }
 
-ToolResult failure (const std::string& message)     { return { "error: " + message, true }; }
+ToolResult failure (const std::string& message)
+{
+    // One for each line of a long script would fill an agent's memory with the same mistake.
+    constexpr std::size_t maxLength = 4000;
+    return { "error: " + message.substr (0, maxLength) + (message.size() > maxLength ? "\n..." : ""), true };
+}
 
 std::string count (std::size_t n, const char* noun) { return std::to_string (n) + " " + noun + (n == 1 ? "" : "s"); }
 
@@ -81,6 +86,9 @@ ToolResult Tools::read (const ToolCall& c)
 
     if (query.empty() && ! options.since)
         return failure ("needs q or since; start with q='song'");
+
+    if (query.size() > maxQueryBytes)
+        return failure ("q is too long; ask for less at a time");
 
     if (options.since > session.revision())
         return failure ("the project is only at r" + std::to_string (session.revision()) + "; it may have been opened again. Read q='song'");
@@ -162,8 +170,8 @@ ToolResult Tools::act (const ToolCall& c)
     if (script.size() > maxScriptBytes) return failure ("the script is longer than 64 KB");
 
     const auto done = runActs (script, { session, proposals, playback, c.client });
-    return { (done.problem.empty() ? "" : "error: ") + done.problem + (done.problem.empty() || done.replies.empty() ? "" : "\nbefore that: ") + done.replies,
-             ! done.problem.empty() };
+    if (done.problem.empty()) return { done.replies };
+    return failure (done.problem + (done.replies.empty() ? "" : "\nbefore that: " + done.replies));
 }
 
 //==============================================================================

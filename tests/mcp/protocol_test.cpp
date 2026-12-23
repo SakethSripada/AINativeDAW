@@ -20,7 +20,7 @@ struct Client
     std::vector<Json> sent;
     std::unique_ptr<Protocol> protocol = std::make_unique<Protocol> (tools, [this] (std::string m)
     {
-        CHECK (m.find ('\n') == std::string::npos);
+        if (m.find ('\n') != std::string::npos) throw std::logic_error ("a line end inside a message");
         sent.push_back (Json::parse (m));
     });
 

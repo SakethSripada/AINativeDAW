@@ -40,7 +40,7 @@ public:
     explicit Proposals (commands::Session&);
 
     static constexpr int maxOpen = 20;
-    static constexpr std::chrono::milliseconds scriptTimeLimit { 5000 };
+    static constexpr std::chrono::milliseconds scriptTimeLimit { 2000 };
 
     /** Tries the script on a copy of the project and keeps it if it works. Without a base it is
         taken to be written for the current revision. */

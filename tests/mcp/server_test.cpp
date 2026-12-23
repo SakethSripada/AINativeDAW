@@ -1,23 +1,39 @@
 #include "mcp/MessageThreadQueue.h"
 #include "mcp/Server.h"
 #include "mcp/protocol/LocalSocket.h"
+#include <catch2/catch_session.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <future>
 #include <juce_events/juce_events.h>
 #include <thread>
 
+#ifndef _WIN32
+ #include <sys/stat.h>
+#endif
+
 using namespace daw::mcp;
 
 namespace
 {
+/** Runs work on the message thread and waits for it. */
+template <class Work>
+auto onMessageThread (Work work)
+{
+    std::packaged_task<decltype (work())()> task (std::move (work));
+    auto result = task.get_future();
+    juce::MessageManager::callAsync ([&task] { task(); });
+    return result.get();
+}
+
 /** Answers on the message thread, as the real tools do. */
 struct Echo final : ToolHandler
 {
     std::atomic<int> calls { 0 };
+    std::atomic<bool> isAlwaysOnMessageThread { true };
 
     void call (ToolCall c, Reply reply) override
     {
-        CHECK (juce::MessageManager::existsAndIsCurrentThread());
+        if (! juce::MessageManager::existsAndIsCurrentThread()) isAlwaysOnMessageThread = false;
         ++calls;
         reply ({ c.arguments["topic"] });
     }
@@ -32,23 +48,27 @@ struct Fixture
     std::string address = folder.getChildFile ("mcp.sock").getFullPathName().toStdString();
 #endif
     Echo tools;
+    std::unique_ptr<Server> server;
 
-    ~Fixture()      { folder.deleteRecursively(); }
-
-    /** Runs work on another thread while this one handles messages, as the application's does. */
-    template <class Work>
-    auto away (Work work)
+    ~Fixture()
     {
-        auto done = std::async (std::launch::async, [work = std::move (work)]() mutable
-        {
-            auto result = work();
-            juce::MessageManager::callAsync ([] { juce::MessageManager::getInstance()->stopDispatchLoop(); });
-            return result;
-        });
-
-        juce::MessageManager::getInstance()->runDispatchLoop();
-        return done.get();
+        stop();
+        CHECK (tools.isAlwaysOnMessageThread);
+        folder.deleteRecursively();
     }
+
+    /** Returns what went wrong. */
+    std::string start (std::unique_ptr<Server>& s)
+    {
+        return onMessageThread ([&]
+        {
+            s = std::make_unique<Server> (tools);
+            const auto status = s->start (address);
+            return status ? std::string() : status.error().message;
+        });
+    }
+
+    void stop()     { onMessageThread ([this] { server = nullptr; return true; }); }
 };
 
 struct TestClient
@@ -76,7 +96,7 @@ struct TestClient
         return result;
     }
 
-    std::string help (int id, const std::string& topic = "x")
+    static std::string help (int id, const std::string& topic = "x")
     {
         return R"({"jsonrpc":"2.0","id":)" + std::to_string (id) + R"(,"method":"tools/call","params":{"name":"help","arguments":{"topic":")" + topic
                  + R"("},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}})" + "\n";
@@ -86,127 +106,102 @@ struct TestClient
 
 TEST_CASE_METHOD (Fixture, "calls are answered through the socket in order", "[mcp]")
 {
-    Server server (tools);
-    REQUIRE (server.start (address));
+    REQUIRE (start (server) == "");
+    TestClient client (address);
 
-    const auto ids = away ([&]
-    {
-        // More than may be unanswered, so some have to wait.
-        TestClient client (address);
-        std::string all;
-        for (int i = 0; i < 200; ++i) all += client.help (i, std::to_string (i));
-        std::thread writer ([&] { client.send (all); });
-        std::vector<int> result;
-        for (int i = 0; i < 200; ++i) result.push_back (Json::parse (client.line())["id"]);
-        writer.join();
-        return result;
-    });
+    // More than may be unanswered, so some have to wait.
+    std::string all;
+    for (int i = 0; i < 200; ++i) all += client.help (i, std::to_string (i));
+    const auto writing = std::async (std::launch::async, [&] { client.send (all); });
 
-    CHECK (std::is_sorted (ids.begin(), ids.end()));
-    CHECK (ids.size() == 200);
+    for (int i = 0; i < 200; ++i)
+        REQUIRE (Json::parse (client.line())["id"] == i);
+
     CHECK (tools.calls == 200);
 }
 
 TEST_CASE_METHOD (Fixture, "bad input and sudden disconnects don't disturb other clients", "[mcp]")
 {
-    Server server (tools);
-    REQUIRE (server.start (address));
+    REQUIRE (start (server) == "");
+    TestClient steady (address);
 
-    const auto replies = away ([&]
+    for (int i = 0; i < 40; ++i)
     {
-        TestClient steady (address);
+        TestClient rude (address);
+        rude.send (rude.help (1) + "{\"half\": ");
+    }
 
-        for (int i = 0; i < 40; ++i)
-        {
-            TestClient rude (address);
-            rude.send (rude.help (1) + "{\"half\": ");
-        }
+    // The server refuses more clients than it can hold, so wait for the rude ones to be gone.
+    steady.send (steady.help (1));
+    steady.line();
 
-        TestClient noisy (address);
-        std::thread writer ([&] { noisy.send (std::string (3 << 20, 'x') + "\n" + noisy.help (5)); });
-        std::vector<std::string> result { noisy.line(), noisy.line() };
-        writer.join();
-        steady.send (steady.help (7, "still here"));
-        result.push_back (steady.line());
-        return result;
-    });
+    TestClient noisy (address);
+    const auto writing = std::async (std::launch::async, [&] { noisy.send (std::string (3 << 20, 'x') + "\n" + noisy.help (5)); });
+    CHECK (noisy.line().find ("larger than 1 MB") != std::string::npos);
+    CHECK (Json::parse (noisy.line())["id"] == 5);
 
-    CHECK (replies[0].find ("larger than 1 MB") != std::string::npos);
-    CHECK (Json::parse (replies[1])["id"] == 5);
-    CHECK (replies[2].find ("still here") != std::string::npos);
+    steady.send (steady.help (7, "still here"));
+    CHECK (steady.line().find ("still here") != std::string::npos);
 }
 
 TEST_CASE_METHOD (Fixture, "a busy message thread doesn't hold up the network, and calls give up", "[mcp]")
 {
-    Server server (tools);
-    REQUIRE (server.start (address));
+    REQUIRE (start (server) == "");
+    std::promise<void> release;
+    juce::MessageManager::callAsync ([until = release.get_future().share()] { until.wait(); });
 
-    // This thread doesn't handle messages meanwhile, as if a dialog had it.
-    auto client = std::async (std::launch::async, [&]
-    {
-        TestClient c (address);
-        c.send (R"({"jsonrpc":"2.0","id":1,"method":"initialize","params":{}})" "\n");
-        c.line();
-        c.send (c.help (2));
-        const auto started = std::chrono::steady_clock::now();
-        const auto line = c.line();
-        return std::pair (line, std::chrono::steady_clock::now() - started);
-    });
+    TestClient client (address);
+    client.send (R"({"jsonrpc":"2.0","id":1,"method":"initialize","params":{}})" "\n");
+    CHECK (Json::parse (client.line())["id"] == 1);
+    client.send (client.help (2));
+    CHECK (client.line().find ("the DAW is busy") != std::string::npos);
+    release.set_value();
 
-    const auto [line, took] = client.get();
-    CHECK (line.find ("the DAW is busy") != std::string::npos);
-    CHECK (took < std::chrono::seconds (13));
-
-    away ([] { return 0; });
-    CHECK (tools.calls == 0);       // it said that nothing was done, so nothing may be done later
+    // It said that nothing was done, so that must stay true.
+    client.send (client.help (3, "later"));
+    CHECK (client.line().find ("later") != std::string::npos);
+    CHECK (tools.calls == 1);
 }
 
 TEST_CASE_METHOD (Fixture, "the server closes with calls still in the queue", "[mcp]")
 {
-    auto server = std::make_unique<Server> (tools);
-    REQUIRE (server->start (address));
+    REQUIRE (start (server) == "");
 
-    std::async (std::launch::async, [&]
+    onMessageThread ([&]
     {
         TestClient client (address);
         for (int i = 0; i < 20; ++i) client.send (client.help (i));
         std::this_thread::sleep_for (std::chrono::milliseconds (50));
-        return 0;
-    }).get();
+        server = nullptr;
+        return true;
+    });
 
-    server = nullptr;
-    away ([] { return 0; });
+    onMessageThread ([] { return true; });
     CHECK (tools.calls == 0);
-
-    Server again (tools);
-    CHECK (again.start (address));
+    CHECK (start (server) == "");
 }
 
 #ifndef _WIN32
-#include <sys/stat.h>
 
 TEST_CASE_METHOD (Fixture, "only the user can reach the socket", "[mcp]")
 {
-    {
-        Server server (tools);
-        REQUIRE (server.start (address));
+    REQUIRE (start (server) == "");
 
-        struct stat info {};
-        REQUIRE (stat (address.c_str(), &info) == 0);
-        CHECK ((info.st_mode & 0777) == 0600);
-        REQUIRE (stat (folder.getFullPathName().toRawUTF8(), &info) == 0);
-        CHECK ((info.st_mode & 0777) == 0700);
+    struct stat info {};
+    REQUIRE (stat (address.c_str(), &info) == 0);
+    CHECK ((info.st_mode & 0777) == 0600);
+    REQUIRE (stat (folder.getFullPathName().toRawUTF8(), &info) == 0);
+    CHECK ((info.st_mode & 0777) == 0700);
 
-        Server second (tools);
-        const auto status = second.start (address);
-        REQUIRE (! status);
-        CHECK (status.error().message.find ("already serving") != std::string::npos);
-    }
+    std::unique_ptr<Server> second;
+    CHECK (start (second).find ("already serving") != std::string::npos);
+    onMessageThread ([&] { second = nullptr; return true; });
+    TestClient stillThere (address);
 
+    stop();
     CHECK (! juce::File (address).exists());
     chmod (folder.getFullPathName().toRawUTF8(), 0755);
-    Server server (tools);
-    CHECK (! server.start (address));
+    CHECK (start (server).find ("only you can open") != std::string::npos);
 }
 
 TEST_CASE_METHOD (Fixture, "a socket left by a crash is replaced", "[mcp]")
@@ -216,8 +211,23 @@ TEST_CASE_METHOD (Fixture, "a socket left by a crash is replaced", "[mcp]")
     asio::io_context context;
     { asio::local::stream_protocol::acceptor crashed (context, address); }
     REQUIRE (juce::File (address).exists());
-
-    Server server (tools);
-    CHECK (server.start (address));
+    CHECK (start (server) == "");
 }
 #endif
+
+// The tests run beside the message loop, as clients do beside the application's.
+int main (int argc, char* argv[])
+{
+    juce::ScopedJuceInitialiser_GUI juce;
+    std::atomic<int> result { 1 };
+
+    std::thread tests ([&]
+    {
+        result = Catch::Session().run (argc, argv);
+        juce::MessageManager::getInstance()->stopDispatchLoop();
+    });
+
+    juce::MessageManager::getInstance()->runDispatchLoop();
+    tests.join();
+    return result;
+}

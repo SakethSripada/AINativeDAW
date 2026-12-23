@@ -12,7 +12,7 @@ application.
 - [ ] Instruments: sampler, slicer, 808, wavetable synth
 - [ ] Effects: EQ, filter, compressor, limiter, saturator, delay, reverb, time gate
 - [ ] Main window, arrangement, step sequencer, piano roll, mixer, device views
-- [ ] MCP server and proposals that can be reviewed before they apply
+- [x] MCP server and proposals ([agents.md](agents.md)), without an interface to review them yet
 - [ ] Sample browser, audio clips, export to WAV
 - [ ] Saving, autosave and recovery
 

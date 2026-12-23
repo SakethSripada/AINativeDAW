@@ -20,10 +20,10 @@ void MessageStream::read()
 
     socket.async_read_some (asio::buffer (buffer), [self = shared_from_this()] (asio::error_code error, std::size_t size)
     {
-        self->isReading = false;
         if (! self->isOpen) return;
         if (error) return self->end();
         self->reader.push ({ self->buffer.data(), size });
+        self->isReading = false;        // not before: a message may call setPaused, and reading would overwrite the buffer
         self->read();
     });
 }

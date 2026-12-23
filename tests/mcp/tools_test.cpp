@@ -182,3 +182,29 @@ TEST_CASE_METHOD (Fixture, "a read can wait for the next change", "[mcp]")
     REQUIRE (*third);
     CHECK (contains ((*third)->text, "rejected"));
 }
+
+TEST_CASE_METHOD (Fixture, "play and stop drive the engine's transport", "[mcp]")
+{
+    edit ("song.tempo = 120; k = track.add('Kick'); clip.add(k, at=1, len=16bar, notes='1 3')");
+    auto& transport = session.project().edit().getTransport();
+    TransportPlayback real (session.project());
+
+    auto& device = engine->getDeviceManager().getHostedAudioDeviceInterface();
+    device.initialise ({});
+    device.prepareToPlay (44100.0, 512);
+
+    REQUIRE (real.play (notation::Position { 6 }, commands::BarRange { 5, 9 }));
+    CHECK (transport.isPlaying());
+    CHECK (transport.looping.get());
+    CHECK (transport.getLoopRange().getStart().inSeconds() == 8.0);
+    CHECK (transport.getLoopRange().getEnd().inSeconds() == 16.0);
+    CHECK (transport.getPosition().inSeconds() == 10.0);
+
+    REQUIRE (real.play ({}, commands::BarRange { 2, 3 }));
+    CHECK (transport.getPosition().inSeconds() == 2.0);
+
+    real.stop();
+    CHECK (! transport.isPlaying());
+    CHECK (session.revision() == 1);
+    CHECK (session.canUndo());
+}
