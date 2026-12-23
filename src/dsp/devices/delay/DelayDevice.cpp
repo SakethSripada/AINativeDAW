@@ -132,7 +132,7 @@ void DelayDevice::setParameter (std::size_t index, float value)
             break;
 
         // The squares give fine control of small amounts.
-        case modDepth:      modulation.setTarget (value * value * 1.0e-4f); break;
+        case modulationDepth:      modulation.setTarget (value * value * 1.0e-4f); break;
         case resonance:     filter.setQ (0.70710678f + 4.0f * value * value * 1.0e-4f); break;
 
         case lowCut:
@@ -147,8 +147,8 @@ void DelayDevice::setParameter (std::size_t index, float value)
         case output:        dryWet.setOutputDb (value); break;
         case bypass:        dryWet.setBypassed (value >= 0.5f); break;
 
-        case sync: case timeLeft: case timeRight: case noteLeft: case noteRight:
-        case offset: case modRate: case numParameters:
+        case sync: case leftTime: case rightTime: case leftNote: case rightNote:
+        case offset: case modulationRate: case numParameters:
             break;
     }
 }
@@ -169,8 +169,8 @@ double DelayDevice::targetSamples (Parameter milliseconds, Parameter note, doubl
 void DelayDevice::updateTimes (double beatsPerMinute)
 {
     lastTempo = beatsPerMinute;
-    const double targets[] { targetSamples (timeLeft, noteLeft, beatsPerMinute),
-                             targetSamples (timeRight, noteRight, beatsPerMinute) };
+    const double targets[] { targetSamples (leftTime, leftNote, beatsPerMinute),
+                             targetSamples (rightTime, rightNote, beatsPerMinute) };
 
     for (std::size_t i = 0; i < channels.size(); ++i)
     {
@@ -214,7 +214,7 @@ DelayDevice::Pair DelayDevice::read (float frozen)
         right = depth * (0.5 + 0.5 * std::cos (twoPi * modPhase));
     }
 
-    modPhase += values[modRate] / sampleRate;
+    modPhase += values[modulationRate] / sampleRate;
     modPhase -= std::floor (modPhase);
     return { readChannel (channels[0], left), readChannel (channels[1], right) };
 }
@@ -293,8 +293,8 @@ double DelayDevice::tailSeconds() const
     if (gain >= 1.0 || isOn (freeze))
         return std::numeric_limits<double>::infinity();
 
-    const double longest = std::max (targetSamples (timeLeft, noteLeft, lastTempo),
-                                     targetSamples (timeRight, noteRight, lastTempo)) / sampleRate;
+    const double longest = std::max (targetSamples (leftTime, leftNote, lastTempo),
+                                     targetSamples (rightTime, rightNote, lastTempo)) / sampleRate;
     return longest * (1.0 + (gain > 0.0 ? std::log (0.001) / std::log (gain) : 0.0));
 }
 }

@@ -20,7 +20,7 @@ std::unique_ptr<Processor> wetReverb (Settings settings, int blockSize = 512, do
 {
     auto device = prepared (ReverbDevice::create, { sampleRate, blockSize });
 
-    for (auto [id, value] : { std::pair { "mix", 100.0f }, { "loCut", 20.0f }, { "hiCut", 20000.0f }, { "predelay", 0.0f } })
+    for (auto [id, value] : { std::pair { "mix", 100.0f }, { "lowCut", 20.0f }, { "highCut", 20000.0f }, { "predelay", 0.0f } })
         set (*device, id, value);
 
     for (auto [id, value] : settings)

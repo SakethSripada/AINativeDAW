@@ -15,8 +15,8 @@ std::unique_ptr<Processor> neutralDelay (Setup setup = {})
 {
     auto device = prepared (DelayDevice::create, setup);
     set (*device, "mix", 100);
-    set (*device, "loCut", 20);
-    set (*device, "hiCut", 20000);
+    set (*device, "lowCut", 20);
+    set (*device, "highCut", 20000);
     device->reset();
     return device;
 }
@@ -53,7 +53,7 @@ TEST_CASE ("delay passes the common checks", "[dsp][delay]")
 
     // Times bend the pitch or fade between two phases of the tone by design; both have
     // their own test below.
-    const std::string_view excluded[] { "sync", "timeL", "timeR", "noteL", "noteR", "offset" };
+    const std::string_view excluded[] { "sync", "leftTime", "rightTime", "leftNote", "rightNote", "offset" };
     checkNoClicks (DelayDevice::create, excluded);
 }
 
@@ -64,7 +64,7 @@ TEST_CASE ("synced echoes land within a sample of the beat", "[dsp][delay]")
         {
             INFO (note << " at " << tempo);
             auto device = neutralDelay();
-            set (*device, "noteL", (float) noteLengthIndex (note));
+            set (*device, "leftNote", (float) noteLengthIndex (note));
             Stereo audio (200000);
             audio.left[64] = 0.5f;
             runWithTempo (*device, audio, [&] (int) { return tempo; });
@@ -77,7 +77,7 @@ TEST_CASE ("echoes fade by exactly the feedback amount across the spectrum", "[d
 {
     auto device = neutralDelay();
     set (*device, "sync", 0);
-    set (*device, "timeL", 100);
+    set (*device, "leftTime", 100);
     set (*device, "feedback", 80);
     device->reset();
 
@@ -111,8 +111,8 @@ TEST_CASE ("feedback over 100 percent stays bounded", "[dsp][delay]")
             set (*device, "feedback", 120);
             set (*device, "drive", drive);
             set (*device, "sync", 0);
-            set (*device, "timeL", 40);
-            set (*device, "timeR", 55);
+            set (*device, "leftTime", 40);
+            set (*device, "rightTime", 55);
             device->reset();
             auto audio = noise (0.5f, 48000 * 60);
             run (*device, audio, 512);
@@ -126,10 +126,10 @@ TEST_CASE ("feedback over 100 percent stays bounded", "[dsp][delay]")
 TEST_CASE ("a frozen delay repeats without change", "[dsp][delay]")
 {
     auto device = neutralDelay();
-    set (*device, "noteL", (float) noteLengthIndex ("1/4"));
+    set (*device, "leftNote", (float) noteLengthIndex ("1/4"));
     set (*device, "drive", 50);
     set (*device, "diffusion", 50);
-    set (*device, "modDepth", 50);
+    set (*device, "modulationDepth", 50);
     auto start = noise (0.4f, 48000);
     run (*device, start, 512);
     set (*device, "freeze", 1);
@@ -148,8 +148,8 @@ TEST_CASE ("ping-pong alternates sides", "[dsp][delay]")
 {
     auto device = neutralDelay();
     set (*device, "mode", 1);
-    set (*device, "noteL", (float) noteLengthIndex ("1/8"));
-    set (*device, "noteR", (float) noteLengthIndex ("1/8"));
+    set (*device, "leftNote", (float) noteLengthIndex ("1/8"));
+    set (*device, "rightNote", (float) noteLengthIndex ("1/8"));
     set (*device, "feedback", 50);
     device->reset();
     Stereo audio (60000);
@@ -180,11 +180,11 @@ TEST_CASE ("changing the delay time is smooth", "[dsp][delay]")
         auto device = neutralDelay();
         set (*device, "feedback", 0);
         set (*device, "sync", 0);
-        set (*device, "timeL", 100);
+        set (*device, "leftTime", 100);
         device->reset();
         auto audio = sine (hz, 0.25f, 48000, 96000);
         run (*device, audio, 512);
-        set (*device, "timeL", 333);
+        set (*device, "leftTime", 333);
         auto after = sine (hz, 0.25f, 48000, 96000);
         run (*device, after, 512);
         audio.left.insert (audio.left.end(), after.left.begin(), after.left.end());
@@ -217,12 +217,12 @@ TEST_CASE ("changing the delay time is smooth", "[dsp][delay]")
         set (*device, "changeMode", 0);
         set (*device, "sync", 0);
         set (*device, "feedback", 0);
-        set (*device, "timeL", 400);
+        set (*device, "leftTime", 400);
         set (*device, "glide", 300);
         device->reset();
         auto audio = sine (hz, 0.25f, 48000, 48000);
         run (*device, audio, 512);
-        set (*device, "timeL", 300);
+        set (*device, "leftTime", 300);
         auto after = sine (hz, 0.25f, 48000, 96000);
         run (*device, after, 512);
         const std::vector<float> settled (after.left.begin() + 48000, after.left.end());
@@ -236,7 +236,7 @@ TEST_CASE ("ducking lowers echoes under the dry sound only", "[dsp][delay]")
     auto device = neutralDelay();
     set (*device, "duck", 24);
     set (*device, "feedback", 0);
-    set (*device, "noteL", (float) noteLengthIndex ("1/2"));
+    set (*device, "leftNote", (float) noteLengthIndex ("1/2"));
     device->reset();
     auto audio = sine (1000, 0.5f, 48000, 96000);
     std::fill (audio.left.begin() + 72000, audio.left.end(), 0.0f);

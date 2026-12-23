@@ -125,14 +125,14 @@ void ReverbDevice::applySettings()
 
     // Movement needs reads between samples, which cost a little high end on each pass.
     // A frozen tail makes thousands of passes, so there only the lossless movement stays on.
-    const double depth = frozen ? 0.0 : values[modDepth] * 0.01 * space.modulationSeconds * sampleRate;
+    const double depth = frozen ? 0.0 : values[modulationDepth] * 0.01 * space.modulationSeconds * sampleRate;
     const float amount = values[diffusion] * 0.01f;
     room.tail.setDecay (decayTimes(), frozen);
     room.tail.setDiffusion (amount);
-    room.tail.setModulation (values[modRate], depth, values[modDepth] * 0.01 * twoPi);
+    room.tail.setModulation (values[modulationRate], depth, values[modulationDepth] * 0.01 * twoPi);
     plate.tail.setDecay (decayTimes(), frozen);
     plate.tail.setDiffusion (amount);
-    plate.tail.setModulation (values[modRate], depth);
+    plate.tail.setModulation (values[modulationRate], depth);
 
     // A longer tail holds more energy. Evening out half of that in decibels keeps long
     // reverbs from taking over without making short ones jump forward.
