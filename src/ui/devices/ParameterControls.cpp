@@ -71,10 +71,10 @@ void ParameterKnob::refresh()
     if (knob.getValue() != before) repaint (textArea());
 }
 
-void ParameterKnob::setSize (Knob::Size s)
+void ParameterKnob::setFaceSize (Knob::Size s)
 {
     if (std::exchange (knobSize, s) == s) return;
-    knob.setSize (s);
+    knob.setFaceSize (s);
     resized();
     repaint();
 }
