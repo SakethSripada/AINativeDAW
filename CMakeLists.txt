@@ -4,6 +4,9 @@ set(CMAKE_OSX_DEPLOYMENT_TARGET 12.0 CACHE STRING "Minimum macOS version")
 project(AINativeDAW VERSION 0.1.0 LANGUAGES C CXX)
 
 option(DAW_BUILD_TESTS "Build the test suite" ON)
+# Otherwise macOS paints the smallest rectangle around everything that changed, which for a
+# playhead and a meter is most of the window.
+option(DAW_MAC_PAINT_PARTS "On macOS, paint each changed part of a window on its own" ON)
 option(DAW_DSP_ONLY "Build only the DSP library and its tests, without JUCE or Tracktion" OFF)
 
 set(CMAKE_CXX_STANDARD 20)
