@@ -3,6 +3,7 @@
 #include "ui/notes/HeldNote.h"
 #include "ui/notes/NotesState.h"
 #include "ui/support/timeline/Timeline.h"
+#include "ui/support/WheelTurn.h"
 
 namespace daw::ui
 {
@@ -128,7 +129,7 @@ private:
     juce::Rectangle<int> marquee;
     NoteList origins;
     std::optional<std::pair<Place, Place>> cutLine;
-    double wheelRest = 0.0;                             // of a touchpad, too little for a pixel or a step
+    WheelSteps heightSteps;
     std::optional<NoteKey> hovered;
     std::optional<NotePlace> pressed;                   // the note under the first press of a double-click
     struct Pointer { juce::Point<float> position; juce::ModifierKeys mods; };
