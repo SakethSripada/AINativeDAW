@@ -313,6 +313,12 @@ double ReverbDevice::tailSeconds() const
     return predelaySamples (lastTempo) / sampleRate + values[decay] * std::max (1.0f, values[lowDecay]) * 1.2 * Shimmer::lengthening (values[reverb::shimmer] * 0.01);
 }
 
+double ReverbDevice::settleSeconds() const
+{
+    // The shimmer reads its grains at places that go on with every sample.
+    return values[reverb::shimmer] > 0.0f ? std::numeric_limits<double>::infinity() : 0.0;
+}
+
 void ReverbDevice::skip (int samples)
 {
     // Its walls go on moving.
