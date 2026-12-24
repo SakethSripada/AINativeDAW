@@ -1,5 +1,6 @@
 #include "MainWindow.h"
 #include "commands/MidiFileCommands.h"
+#include "commands/PluginCommands.h"
 #include "engine/Backups.h"
 #include "engine/ProjectFile.h"
 #include "ui/shell/CreditsPanel.h"
@@ -292,15 +293,20 @@ void MainWindow::open (const juce::File& file)
     if (backups::isBackup (file)) origin = { {}, file.getFileNameWithoutExtension(), true };
     origin.history = history;
     show (std::make_unique<Document> (std::move (*project), origin, nextRevision()));
-    reportMissingFiles();
+    reportWhatIsMissing();
 }
 
-void MainWindow::reportMissingFiles()
+void MainWindow::reportWhatIsMissing()
 {
-    if (const auto missing = projectfile::missingFiles (document->session().project()); ! missing.empty())
-        view()->say (missing.front().getFileName() + (missing.size() == 1 ? " is missing" : " and " + juce::String (missing.size() - 1) + (missing.size() == 2 ? " more file" : " more files") + " are missing"), true);
-    else if (const auto sounds = projectfile::missingSounds (document->session().project()); ! sounds.empty())
-        view()->say (ui::toJuce (sounds.front()) + (sounds.size() > 1 ? ". " + juce::String (sounds.size() - 1) + " more can't be played either" : juce::String()), true);
+    const auto& project = document->session().project();
+    juce::StringArray said;
+    if (const auto missing = projectfile::missingFiles (project); ! missing.empty())
+        said.add (missing.front().getFileName() + (missing.size() == 1 ? " is missing" : " and " + juce::String (missing.size() - 1) + (missing.size() == 2 ? " more file" : " more files") + " are missing"));
+    else if (const auto sounds = projectfile::missingSounds (project); ! sounds.empty())
+        said.add (ui::toJuce (sounds.front()) + (sounds.size() > 1 ? ". " + juce::String (sounds.size() - 1) + " more can't be played either" : juce::String()));
+
+    if (const auto plugins = commands::whatIsNotLoaded (project); ! plugins.empty()) said.add (ui::toJuce (plugins));
+    if (! said.isEmpty()) view()->say (said.joinIntoString (". "), true);
 }
 
 void MainWindow::chooseFileToOpen()
@@ -361,7 +367,7 @@ void MainWindow::recover (const Recovery::Copy& offered)
 
     show (std::make_unique<Document> (std::move (*project), Document::Origin { copy->original, copy->name, true, history }, nextRevision()), *copy);
     view()->say ("Recovered " + copy->name + ". Save it to keep it", false);
-    reportMissingFiles();
+    reportWhatIsMissing();
 }
 
 void MainWindow::afterSavingChanges (std::function<void()> next)

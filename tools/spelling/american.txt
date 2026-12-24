@@ -234,6 +234,7 @@ get(Relative)?Centre(X|Y)?
 (with|set)Centre
 withSizeKeepingCentre
 withCentre\w*
+isInitialisingAsync
 centre(WithSize|AroundComponent)
 setSkewForCentre
 addCentredArc
