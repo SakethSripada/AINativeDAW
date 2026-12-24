@@ -265,3 +265,46 @@ TEST_CASE ("each drum of a recorded kit has a row that plays it", "[ui][open][sa
     f.clickStep (0, 0);                                 // the other drum stays
     CHECK (f.scene().pattern (f.target().pattern)->notes.at (1).size() == 1);
 }
+
+TEST_CASE ("a new clip fills a section, and ends before the next clip", "[ui][open]")
+{
+    Opened f ("a = track.add('A'); device.add(a, 'wavetable'); clip.add(a, at=1, len=24bar, notes='C4@1')\nb = track.add('B'); device.add(b, 'wavetable'); clip.add(b, at=15, len=2bar, notes='C4@1')\n"
+              "section.add('Verse', at=9); section.add('Hook', at=17)");
+    f.transport.setPosition (10 * bar);
+    f.state().selectTrack (2);
+    CHECK_FALSE (f.target().added);                     // what is there comes first
+
+    f.view->perform (Action::newPattern);
+    REQUIRE (f.target().added);
+    CHECK (f.target().added->start == 8 * bar);
+    CHECK (f.target().added->end() == 14 * bar);
+}
+
+TEST_CASE ("a double click on bar 7 of a clip shows bar 7", "[ui][open]")
+{
+    Opened f ("a = track.add('A'); device.add(a, 'wavetable'); clip.add(a, at=1, len=8bar, loop=8bar, notes='C4@1')");
+    auto& canvas = f.view->song().timeline();
+    const auto* row = canvas.layout.rowOf (1);
+    REQUIRE (row != nullptr);
+    const juce::Point<int> at (juce::roundToInt (f.view->song().viewState().axis.toX (6 * bar + beat)), row->y + row->height / 2);
+    canvas.mouseDoubleClick (f.event (canvas, at, at, juce::ModifierKeys::leftButtonModifier, 2));
+    for (int i = 0; i < 60; ++i) f.frame();
+
+    CHECK (f.view->views().isInFront (View::notes));
+    const double x = f.roll().viewState().axis.toX (6 * bar + beat);
+    INFO (x);
+    CHECK (x >= 0.0);
+    CHECK (x < f.roll().grid().getWidth());
+}
+
+TEST_CASE ("duplicating what a clip plays puts the copy behind it, in one step", "[ui][open]")
+{
+    Opened f ("a = track.add('A'); device.add(a, 'wavetable'); clip.add(a, at=1, len=2bar, notes='C4@1')");
+    const auto revision = f.session.revision();
+    f.view->perform (Action::duplicatePattern);
+    CHECK (f.session.revision() == revision + 1);
+    REQUIRE (f.scene().clipList().size() == 2);
+    CHECK (f.scene().clipList()[1].start == 2 * bar);
+    CHECK (f.scene().clipList()[1].pattern != f.scene().clipList()[0].pattern);
+    CHECK (f.target().clip == f.scene().clipList()[1].number);
+}
