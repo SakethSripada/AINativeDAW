@@ -18,7 +18,11 @@ public:
 
     /** Allocates. Two that work side by side take turns if one is told that it is the second. */
     void prepare (double sampleRate, int maxBlockSize, int numBands, bool isSecond = false);
+    /** Also takes over the frequencies at once, which means making filters, so not for the audio thread. */
     void reset();
+
+    /** Only forgets the sound. For the audio thread. */
+    void clear();
 
     static int latencyFor (double sampleRate);
 

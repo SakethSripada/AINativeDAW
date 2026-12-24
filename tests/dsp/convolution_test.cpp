@@ -149,6 +149,27 @@ TEST_CASE ("every space is as loud as the sound that goes in", "[dsp][convolutio
     }
 }
 
+TEST_CASE ("every space is finite at the extremes of its settings and at every rate", "[dsp][convolution]")
+{
+    for (std::size_t space = 0; space < SpaceLibrary::names.size(); ++space)
+    {
+        const auto impulse = SpaceLibrary::shared().space ((int) space);
+        ImpulseShaper shaper;
+
+        for (const auto& path : impulse->paths)
+            CHECK (std::ranges::all_of (path, [] (float x) { return std::isfinite (x); }));
+
+        for (const ImpulseShape shape : { ImpulseShape {}, ImpulseShape { 0.5, 0.1, 0.25, 0.25 }, ImpulseShape { 2, 2, 2, 2 } })
+            for (double rate : { 44100.0, 192000.0 })
+            {
+                INFO (SpaceLibrary::names[space] << " at " << rate << ", size " << shape.size);
+                const auto outline = shaper.shape (impulse, shape, rate).outline;
+                CHECK (std::isfinite (outline->seconds));
+                for (auto& side : outline->levels) CHECK (std::ranges::all_of (side, [] (float x) { return std::isfinite (x); }));
+            }
+    }
+}
+
 TEST_CASE ("a single click leaves the sound at its level", "[dsp][convolution]")
 {
     auto device = wet ({}, 48000, makeWithFiles);

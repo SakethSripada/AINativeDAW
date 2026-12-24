@@ -213,7 +213,7 @@ void MultibandDevice::processChunk (EffectFrame::Chunk& chunk)
         if (! wasKeyed)
         {
             keyCrossover.reset();
-            if (isLinear) linearKey.reset();
+            if (isLinear) linearKey.clear();
         }
 
         if (isLinear) linearKey.process (chunk.sidechain[0], chunk.sidechain[1], numSamples);

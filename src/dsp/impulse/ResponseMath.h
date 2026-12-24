@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dsp/spectral/Fft.h"
+#include <array>
 #include <functional>
 #include <span>
 #include <vector>
