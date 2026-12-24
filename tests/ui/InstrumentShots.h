@@ -3,12 +3,16 @@
 #include "PaintMarks.h"
 #include "UiFixture.h"
 #include "devices/DevicePlugin.h"
+#include "devices/SampleLoader.h"
+#include "dsp/devices/drum/DrumParameters.h"
 #include "dsp/devices/mallet/MalletParameters.h"
+#include "sampled/Packs.h"
 #include "ui/devices/DevicePanel.h"
 #include "ui/devices/faces/DeviceFace.h"
 #include "ui/devices/frame/DeviceFrame.h"
 #include <chrono>
 #include <iostream>
+#include <set>
 
 /** Pictures and times of the faces of devices, quiet and with a chord. */
 namespace daw::test
@@ -75,6 +79,13 @@ inline std::vector<std::string> otherLooks (const std::string& type)
     if (type == "epiano") scripts.push_back ("d1.model = 'Reed'");
     if (type == "fm") for (auto* name : { "All alone", "Stack of six", "Circle of three", "One into five" }) scripts.push_back ("device.algorithm(d1, '" + std::string (name) + "')");
     if (type == "mallet") for (auto model : dsp::mallet::modelNames) scripts.push_back ("d1.model = '" + std::string (model) + "'");
+    if (type == "drum") for (auto model : dsp::drum::models) scripts.push_back ("d1.model = '" + std::string (model) + "'");
+    if (type == "instrument")
+    {
+        // One sound of each category that is installed, see DAW_SOUNDS.
+        std::set<std::string> seen;
+        for (auto& pack : sampled::installedPacks()) for (auto& sound : pack.sounds) if (seen.insert (sound.category).second) scripts.push_back ("d1.sound = '" + sound.id + "'");
+    }
     return scripts;
 }
 
@@ -141,6 +152,11 @@ inline int saveInstruments (const juce::File& folder, const juce::String& only, 
         for (auto& script : otherLooks (type))
         {
             if (const auto done = ui.session.run (script, {}); ! done) { std::cerr << script << ": " << done.error().message << "\n"; return 1; }
+            devices::waitForSamples (ui.session.project().edit());
+            frame.refresh();
+            if (type == "instrument") playNotes (shown, { 45, 60, 64, 67 });
+            frame.refresh();
+            juce::Thread::sleep (30);
             frame.refresh();
             save (frame, juce::String (type) + "-look" + juce::String (++number).paddedLeft ('0', 2));
         }
