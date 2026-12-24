@@ -14,6 +14,7 @@ TEST_CASE ("settings are kept from one start to the next, and nothing is open to
     chosen.autosaveSeconds = 300;
     chosen.agentsMayConnect = false;
     chosen.agentsMayApply = false;
+    chosen.motion = motion::Setting::reduced;
     chosen.sampleFolders = { juce::File::getCurrentWorkingDirectory(), juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile (juce::String::fromUTF8 ("Dr\xc3\xbcms; new")) };
 
     {

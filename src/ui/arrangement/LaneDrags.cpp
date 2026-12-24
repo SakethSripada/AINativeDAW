@@ -22,6 +22,8 @@ public:
     void finish() override                      { if (change) change->commit(); }
     juce::String describe() const override      { return text; }
 
+    Edges edges() const override                { return Edges::sideways; }
+
 protected:
     const LaneEditor& editor;
     const AutomationKey key;
@@ -114,6 +116,7 @@ public:
     }
 
     juce::MouseCursor cursor() const override       { return juce::MouseCursor::UpDownResizeCursor; }
+    Edges edges() const override                    { return Edges::none; }
 
 private:
     const int left;
@@ -129,7 +132,7 @@ public:
         last = { editor.canvas.state.axis.toTicks (event.position.x), lane != nullptr ? editor.levelAt (*lane, event.position.y) : 0.0f };
     }
 
-    void move (const juce::MouseEvent& e) override
+    void pass (const juce::MouseEvent& e) override
     {
         const auto* lane = editor.laneOf (key);
         if (lane == nullptr) return;
@@ -147,14 +150,19 @@ public:
         }
 
         last = now;
+    }
 
+    void move (const juce::MouseEvent& e) override
+    {
+        pass (e);
+        if (drawn.empty()) return;
         std::vector<AutomationPoint> points;
         const auto start = drawn.begin()->first, end = drawn.rbegin()->first;
         for (auto& p : before) if (p.at < start) points.push_back (p);
         for (auto& [at, level] : drawn) points.push_back ({ at, level, 0.0f });
         for (auto& p : before) if (p.at > end) points.push_back (p);
         show (points);
-        describe ({ now.at, now.level });
+        describe (last);
     }
 
     juce::MouseCursor cursor() const override       { return juce::MouseCursor::CrosshairCursor; }
@@ -169,6 +177,8 @@ class PointEraseDrag final : public LaneDrag
 {
 public:
     PointEraseDrag (const LaneEditor& e, const AutomationKey& k) : LaneDrag (e, k), left (before) { text = "Delete points"; }
+
+    void pass (const juce::MouseEvent& e) override  { move (e); }
 
     void move (const juce::MouseEvent& e) override
     {

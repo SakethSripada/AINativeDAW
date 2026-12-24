@@ -3,13 +3,14 @@
 #include "ui/support/Prompt.h"
 #include "ui/support/Snap.h"
 #include "ui/support/TimeText.h"
+#include "ui/support/timeline/OwnDrag.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/Surface.h"
 #include "ui/theme/Text.h"
 
 namespace daw::ui
 {
-SectionStrip::SectionStrip (Workspace& w, const ArrangementState& s) : workspace (w), state (s)
+SectionStrip::SectionStrip (Workspace& w, const ArrangementState& s, Timeline& t) : workspace (w), state (s), timeline (t)
 {
     setOpaque (true);
     setTitle ("Sections");
@@ -39,7 +40,7 @@ bool SectionStrip::isOnEdge (const SectionItem& s, int x) const
 /** Between two sections, or with Alt wherever the grid allows, which cuts what is there. */
 Ticks SectionStrip::dropFor (Ticks t, bool isFree) const
 {
-    if (isFree) return std::max<Ticks> (0, workspace.scene.bars().snap (t, state.grid));
+    if (isFree) return std::max<Ticks> (0, workspace.scene.bars().snap (t, state.step (workspace.scene.bar())));
 
     const auto& sections = workspace.scene.sectionList();
     Ticks best = 0;
@@ -84,43 +85,51 @@ void SectionStrip::mouseDown (const juce::MouseEvent& e)
     const auto* s = sectionAt (e.x);
     pressed = s != nullptr ? s->number : 0;
     drag = Drag::none;
-    if (s != nullptr && e.mods.isPopupMenu()) showMenu (*s);
+    if (s == nullptr) return;
+    if (e.mods.isPopupMenu()) return showMenu (*s);
+
+    grabsEdge = isOnEdge (*s, e.x);
+    timeline.press (std::make_unique<OwnDrag> (OwnDrag::Parts { [this] (const juce::MouseEvent& at) { dragTo (at); },
+                                                                    [this, clicks = e.getNumberOfClicks()] { release (clicks); },
+                                                                    [this] { endDrag(); },
+                                                                    [this] { return drag != Drag::none ? CanvasDrag::Edges::sideways : CanvasDrag::Edges::none; } }), e);
 }
 
-void SectionStrip::mouseDrag (const juce::MouseEvent& e)
+void SectionStrip::mouseDrag (const juce::MouseEvent& e)     { timeline.drag (e); }
+void SectionStrip::mouseUp (const juce::MouseEvent& e)       { timeline.release (e); }
+
+void SectionStrip::dragTo (const juce::MouseEvent& e)
 {
     const auto* s = workspace.scene.section (pressed);
-    if (s == nullptr || e.mods.isPopupMenu() || (drag == Drag::none && ! isRealDrag (e))) return;
+    if (s == nullptr || (drag == Drag::none && ! isRealDrag (e))) return;
 
     if (drag == Drag::none)
-        drag = isOnEdge (*s, e.getMouseDownX()) ? Drag::edge : e.mods.isShiftDown() ? Drag::copy : Drag::move;
+        drag = grabsEdge ? Drag::edge : e.mods.isShiftDown() ? Drag::copy : Drag::move;
 
     const auto t = state.axis.toTicks (e.x);
-    drop = drag == Drag::edge ? std::max<Ticks> (0, workspace.scene.bars().snap (t, e.mods.isAltDown() ? 0 : state.grid)) : dropFor (t, e.mods.isAltDown());
+    drop = drag == Drag::edge ? std::max<Ticks> (0, workspace.scene.bars().snap (t, e.mods.isAltDown() ? 0 : state.step (workspace.scene.bar()))) : dropFor (t, e.mods.isAltDown());
     if (onDropMoved) onDropMoved (drop);
     repaint();
 }
 
-void SectionStrip::mouseUp (const juce::MouseEvent& e)
+void SectionStrip::release (int clicks)
 {
     const auto finished = drag;
-    const int section = std::exchange (pressed, 0);
-    cancelDrag();
+    const int section = pressed;
+    endDrag();
 
     if (finished != Drag::none)
         finish (finished, section, drop);
-    else if (const auto* s = workspace.scene.section (section); s != nullptr && ! e.mods.isPopupMenu() && e.getNumberOfClicks() == 1 && onSelect)
+    else if (const auto* s = workspace.scene.section (section); s != nullptr && clicks == 1 && onSelect)
         onSelect ({ s->start, s->end });
 }
 
-bool SectionStrip::cancelDrag()
+void SectionStrip::endDrag()
 {
     pressed = 0;
-    if (drag == Drag::none) return false;
-    drag = Drag::none;
+    if (std::exchange (drag, Drag::none) == Drag::none) return;
     if (onDropMoved) onDropMoved ({});
     repaint();
-    return true;
 }
 
 void SectionStrip::finish (Drag kind, int section, Ticks at)
@@ -148,11 +157,6 @@ void SectionStrip::mouseMove (const juce::MouseEvent& e)
 {
     const auto* s = sectionAt (e.x);
     setMouseCursor (s != nullptr && isOnEdge (*s, e.x) ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
-}
-
-void SectionStrip::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
-{
-    if (onWheel) onWheel (e, wheel);
 }
 
 //==============================================================================

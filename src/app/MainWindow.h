@@ -25,6 +25,9 @@ public:
     /** Shortcuts only reach what is inside the view, but the system gives the focus to the window. */
     void focusGained (FocusChangeType) override         { if (view() != nullptr) view()->takeFocus(); }
 
+    /** The system's own setting for motion may have changed while another program was in front. */
+    void activeWindowStatusChanged() override           { DocumentWindow::activeWindowStatusChanged(); ui::motion::apply (settings.motion); }
+
     /** Quits, once unsaved work has been dealt with. */
     void quit();
 

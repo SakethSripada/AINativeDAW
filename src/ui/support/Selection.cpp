@@ -45,6 +45,13 @@ bool Selection::hasClip (int number) const          { return std::binary_search 
 bool Selection::hasTrack (int number) const         { return std::binary_search (trackSet.begin(), trackSet.end(), number); }
 bool Selection::hasNote (const NoteKey& key) const  { return std::binary_search (noteList.begin(), noteList.end(), key); }
 
+std::vector<NoteKey> Selection::notesIn (int pattern, int channel) const
+{
+    std::vector<NoteKey> found;
+    for (auto& key : noteList) if (key.pattern == pattern && key.channel == channel) found.push_back (key);
+    return found;
+}
+
 void Selection::setTrack (int number)
 {
     auto next = state();

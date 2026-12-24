@@ -19,9 +19,34 @@ inline Ticks nearest (Ticks t, Ticks grid)      { return grid <= 0 ? t : down (t
 inline Ticks up (Ticks t, Ticks grid)           { return grid <= 0 ? t : down (t + grid - 1, grid); }
 }
 
-/** The grids offered in menus. The value is the menu id: ticks, with 0 replaced by snapOffId. */
+/** The chosen grid is a distance, 0 for none, or this: the finest that can be aimed at. */
+inline constexpr Ticks adaptiveGrid = -1;
+
+/** The distance that a chosen grid stands for at this zoom. The steps of an adaptive one are at
+    least 12 pixels wide and no finer than `finest`. */
+inline Ticks gridAt (Ticks chosen, const TimeAxis& axis, Ticks bar, Ticks finest)
+{
+    if (chosen != adaptiveGrid) return chosen;
+    constexpr double narrowest = 12.0;
+    for (Ticks step = finest; step < bar; step *= 2)
+        if (axis.pixels (step) >= narrowest && bar % step == 0) return step;
+
+    Ticks step = bar;
+    while (axis.pixels (step) < narrowest) step *= 2;
+    return step;
+}
+
+/** The next grid from one, for the keys that make it finer or coarser. */
+inline Ticks steppedGrid (Ticks now, bool isFiner, Ticks coarsest)
+{
+    return std::clamp<Ticks> (isFiner ? now / 2 : std::max<Ticks> (1, now * 2), notation::ticksPerBeat / 8, coarsest);
+}
+
+/** The grids offered in menus. The value is the menu id: ticks, with the others replaced. */
 struct GridChoice { Ticks ticks; const char* name; };
-inline constexpr int snapOffId = 1;
+inline constexpr int snapOffId = 1, adaptiveId = 2;
+inline int gridId (Ticks grid)                  { return grid == 0 ? snapOffId : grid == adaptiveGrid ? adaptiveId : (int) grid; }
+inline Ticks gridOf (int id)                    { return id == snapOffId ? 0 : id == adaptiveId ? adaptiveGrid : id; }
 
 /** Notes can be placed on any of these; clips only from a beat up. */
 inline std::vector<GridChoice> gridChoices (Ticks bar)

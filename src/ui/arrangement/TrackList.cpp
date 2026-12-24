@@ -34,7 +34,7 @@ juce::Rectangle<int> TrackList::Places::meterOf (juce::Rectangle<int> row)
     return row.withTrimmedRight (4).removeFromRight (meterWidth).withTrimmedTop (margin).withTrimmedBottom (margin);
 }
 
-TrackList::Places::Places (const ArrangementLayout::Row& r, const TrackItem& t, int scrollY, int width)
+TrackList::Places::Places (const ArrangementLayout::Row& r, const TrackItem& t, commands::Silence why, int scrollY, int width)
     : row (0, r.y - scrollY, width, r.height - 1)
 {
     auto content = row;
@@ -56,6 +56,15 @@ TrackList::Places::Places (const ArrangementLayout::Row& r, const TrackItem& t, 
     level = below.removeFromRight (34);
     fader = below.withTrimmedRight (6);
     automation = juce::Rectangle<int> (icon.getX() - 1, below.getY() - 1, 16, 16);
+
+    // Without an instrument the level means nothing yet. Whatever else is wrong has a line of its
+    // own where there is room; in a low row the hint bar says it.
+    using Cause = commands::Silence::Cause;
+    const bool lacksSound = why.cause == Cause::noInstrument || why.cause == Cause::pluginMissing;
+    if (lacksSound)                                           silence = std::exchange (fader, {}).withRight (level.getRight());
+    else if (why.cause != Cause::none && r.height >= 62)      silence = content.withTrimmedTop (44).withHeight (16).withTrimmedLeft (20);
+    if (lacksSound) level = {};
+
     if (t.isGroup) fold = r.height >= 62 ? content.withTrimmedTop (44).withHeight (16).withTrimmedLeft (20) : icon;
 }
 
@@ -66,6 +75,7 @@ TrackList::Part TrackList::Places::at (juce::Point<int> p) const
     if (arm.contains (p))                               return Part::arm;
     if (mute.contains (p))                              return Part::mute;
     if (solo.contains (p))                              return Part::solo;
+    if (silence.contains (p))                           return Part::silence;
     if (fader.expanded (2, 2).contains (p))             return Part::fader;
     if (automation.contains (p))                        return Part::automation;
     if (fold.contains (p))                              return Part::fold;
@@ -73,9 +83,10 @@ TrackList::Part TrackList::Places::at (juce::Point<int> p) const
 }
 
 //==============================================================================
-TrackList::TrackList (Workspace& w, ArrangementState& s, ArrangementLayout& l, const LaneValues& v) : workspace (w), state (s), layout (l), values (v)
+TrackList::TrackList (Workspace& w, ArrangementState& s, ArrangementLayout& l, const LaneValues& v, Timeline& t)
+    : workspace (w), state (s), layout (l), values (v), timeline (t),
+      picture (KeptPicture::addTo (*this, [this] { return KeptPicture::Place { {}, state.top() }; }))
 {
-    setOpaque (true);
     setTitle ("Tracks");
     workspace.clock.add (*this);
     workspace.addListener (this);
@@ -89,10 +100,10 @@ TrackList::~TrackList()
 
 TrackList::Hovered TrackList::find (juce::Point<int> p) const
 {
-    const auto* row = layout.rowAt (p.y + state.scrollY);
+    const auto* row = layout.rowAt (p.y + state.top());
     const auto* track = row != nullptr ? workspace.scene.track (row->track) : nullptr;
     if (track == nullptr) return {};
-    return { track->number, Places (*row, *track, state.scrollY, getWidth()).at (p) };
+    return { track->number, placesOf (*row, *track).at (p) };
 }
 
 void TrackList::frame (double)
@@ -101,7 +112,7 @@ void TrackList::frame (double)
 
     for (auto& row : layout.rows())
     {
-        const auto meter = Places::meterOf ({ 0, row.y - state.scrollY, getWidth(), row.height - 1 });
+        const auto meter = Places::meterOf ({ 0, row.y - state.top(), getWidth(), row.height - 1 });
         if (! meter.intersects (visible)) continue;
 
         const auto& levels = workspace.levels.track (row.track);
@@ -135,15 +146,15 @@ void TrackList::paint (juce::Graphics& g)
 
     for (auto& row : layout.rows())
     {
-        if (row.end() - state.scrollY <= visible.getY()) continue;
-        if (row.y - state.scrollY >= visible.getBottom()) break;
-        if (const auto* track = workspace.scene.track (row.track)) paintTrack (g, *track, Places (row, *track, state.scrollY, getWidth()));
+        if (row.end() - state.top() <= visible.getY()) continue;
+        if (row.y - state.top() >= visible.getBottom()) break;
+        if (const auto* track = workspace.scene.track (row.track)) paintTrack (g, *track, placesOf (row, *track));
         else paintMaster (g, row);
     }
 
     for (auto& lane : layout.lanes()) if (areaOf (lane).intersects (visible)) paintLane (g, lane);
 
-    if (insertionY >= 0) drawPill (g, juce::Rectangle<int> (size::gap, insertionY - state.scrollY - 1, getWidth() - 2 * size::gap, 2).toFloat(), colour::select);
+    if (insertionY >= 0) drawPill (g, juce::Rectangle<int> (size::gap, insertionY - state.top() - 1, getWidth() - 2 * size::gap, 2).toFloat(), colour::select);
 }
 
 /** The ground of the current row. */
@@ -198,6 +209,12 @@ void TrackList::paintTrack (juce::Graphics& g, const TrackItem& t, const Places&
             drawRailFader (g, p.fader, levelSpec.range.convertTo0to1 (juce::jlimit (-100.0, 6.0, t.volume)), partHovered (Part::fader));
             g.setColour (colour::text2);
             drawText (g, decibelText (t.volume), TextStyle::small, p.level, juce::Justification::centredRight);
+        }
+
+        if (! p.silence.isEmpty())
+        {
+            g.setColour (partHovered (Part::silence) ? colour::text : colour::mute);
+            drawText (g, workspace.scene.silenceText (t.number), TextStyle::small, p.silence);
         }
 
         if (t.isGroup && p.fold != p.icon && ! p.fold.isEmpty())

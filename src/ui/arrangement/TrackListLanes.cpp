@@ -9,7 +9,7 @@ namespace daw::ui
 {
 juce::Rectangle<int> TrackList::areaOf (const ArrangementLayout::Lane& lane) const
 {
-    return { 0, lane.y - state.scrollY, getWidth(), ArrangementState::laneHeight };
+    return { 0, lane.y - state.top(), getWidth(), ArrangementState::laneHeight };
 }
 
 void TrackList::paintLane (juce::Graphics& g, const ArrangementLayout::Lane& lane)
@@ -48,7 +48,7 @@ void TrackList::paintLane (juce::Graphics& g, const ArrangementLayout::Lane& lan
 
 void TrackList::paintMaster (juce::Graphics& g, const ArrangementLayout::Row& row)
 {
-    const juce::Rectangle<int> area (0, row.y - state.scrollY, getWidth(), row.height - 1);
+    const juce::Rectangle<int> area (0, row.y - state.top(), getWidth(), row.height - 1);
     const bool isCurrent = workspace.selection.hasTrack (masterChannel);
     if (isCurrent) paintPlate (g, area);
     paintMark (g, area, 0, colour::on);

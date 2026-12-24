@@ -21,7 +21,8 @@ namespace daw::ui
 /** Everything in the main window for one open project. It decides which pane has the keyboard
     and sends every action, from a key, menu or button, to whoever performs it. */
 class MainView final : public juce::Component, public juce::ApplicationCommandTarget, public juce::DragAndDropContainer,
-                       public juce::DragAndDropTarget, public juce::FileDragAndDropTarget, private FrameClock::Client, private Review::Listener
+                       public juce::DragAndDropTarget, public juce::FileDragAndDropTarget, private FrameClock::Client, private Review::Listener,
+                       private Hints::Listener
 {
 public:
     /** What only the application can do. */
@@ -32,6 +33,8 @@ public:
         std::function<std::optional<float>()> exportProgress;
         ai::Proposals* proposals = nullptr;                 // must outlive the view
         std::optional<BrowserView::Host> browser;           // without it there is no browser
+        juce::String learnedHints;                          // of earlier sessions
+        std::function<void (const juce::String&)> hintsLearned;
     };
 
     MainView (commands::Session&, Transport&, Host);
@@ -130,7 +133,8 @@ private:
         MainView& view;
     };
 
-    FrameClock clock { *this };
+    FrameClock::Window window { *this };
+    FrameClock& clock { window.frames() };
     Workspace workspace;
     Host host;
     juce::ApplicationCommandManager commands;
@@ -145,6 +149,7 @@ private:
     Splitter splitter { "Editor height", false, -1, Dock::usual, [this] { return dockHeight; }, [this] (int h) { setDockHeight (h); } };
     Dock dock;
     HintBar hints { *this };
+    PointerReadout playTip;                             // the hint at the button that plays
     juce::TooltipWindow tooltips { this, 500 };
     FocusWatcher focusWatcher { *this };
     PatternActions patternActions { workspace };
@@ -176,6 +181,8 @@ private:
     bool performReview (Action);
     void showPanel (bool);
     void reviewChanged() override;
+    void hintChanged() override;
+    void showPaceMenu();
     void loopSelection();
     void renameTrack (int track);
     void frame (double seconds) override;

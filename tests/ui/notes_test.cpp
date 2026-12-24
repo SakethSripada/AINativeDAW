@@ -19,6 +19,7 @@ struct Keys : UiFixture
         view->editors().show (Editor::notes);
         view->editors().setMaximised (true);
         notesView().viewState().axis = { 48.0, 0.0 };       // a beat is 80 pixels
+        notesView().viewState().grid = beat / 4;
     }
 
     NotesView& notesView()                  { return dynamic_cast<NotesView&> (*view->editors().currentPane()); }
@@ -29,7 +30,7 @@ struct Keys : UiFixture
     juce::Point<int> at (Ticks t, int pitch)
     {
         auto& s = notesView().viewState();
-        return { juce::roundToInt (s.axis.toX (t)), s.rows.yOf (pitch) - s.scrollY + s.rows.height / 2 };
+        return { juce::roundToInt (s.axis.toX (t)), s.rows.yOf (pitch) - s.top() + s.rows.height / 2 };
     }
 
     static constexpr int left = juce::ModifierKeys::leftButtonModifier, alt = left | juce::ModifierKeys::altModifier, shift = left | juce::ModifierKeys::shiftModifier;
@@ -56,7 +57,7 @@ TEST_CASE_METHOD (Keys, "clicking empty space adds a note like the last one", "[
     CHECK (notes()[3].length == beat);
 
     // With something selected a click only lets go of it.
-    selection().setNotes ({ { 1, 0, 60 } });
+    selection().setNotes ({ { 1, 1, 0, 60 } });
     click (grid(), at (6 * beat, 67));
     CHECK (notes().size() == 4);
     CHECK (selection().notes().empty());
@@ -65,14 +66,14 @@ TEST_CASE_METHOD (Keys, "clicking empty space adds a note like the last one", "[
 TEST_CASE_METHOD (Keys, "dragging moves the selected notes in time and pitch", "[ui][notes][gesture]")
 {
     const auto revision = session.revision();
-    selection().setNotes ({ { 1, 0, 60 }, { 1, beat, 64 } });
+    selection().setNotes ({ { 1, 1, 0, 60 }, { 1, 1, beat, 64 } });
     drag (grid(), at (beat / 2, 60), at (beat + beat / 2, 62));
     CHECK (notes()[0].start == beat);
     CHECK (notes()[0].pitch == 62);
     CHECK (notes()[1].start == 2 * beat);
     CHECK (notes()[1].pitch == 66);
     CHECK (selection().notes().size() == 2);
-    CHECK (selection().hasNote ({ 1, beat, 62 }));
+    CHECK (selection().hasNote ({ 1, 1, beat, 62 }));
     CHECK (session.revision() == revision + 1);
     REQUIRE (session.undo());
     CHECK (notes()[0].pitch == 60);
@@ -84,7 +85,7 @@ TEST_CASE_METHOD (Keys, "cancelling a drag gives the notes and the selection bac
     CHECK (notes()[0].start != 0);
     CHECK (view->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)));
     CHECK (notes()[0].start == 0);
-    CHECK (selection().hasNote ({ 1, 0, 60 }));
+    CHECK (selection().hasNote ({ 1, 1, 0, 60 }));
 }
 
 TEST_CASE_METHOD (Keys, "Shift copies, an edge resizes, Alt changes velocity", "[ui][notes][gesture]")
@@ -132,7 +133,7 @@ TEST_CASE_METHOD (Keys, "folded rows move notes along the scale", "[ui][notes]")
 {
     REQUIRE (session.setProperty ({ Kind::song, 0 }, "key", "C"));
     view->perform (Action::foldToScale);
-    selection().setNotes ({ { 1, beat, 64 } });
+    selection().setNotes ({ { 1, 1, beat, 64 } });
     view->perform (Action::nudgeUp);
     CHECK (notes()[1].pitch == 65);
     view->perform (Action::nudgeUp);

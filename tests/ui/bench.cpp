@@ -512,7 +512,7 @@ automation.set(master.vol, '1=0dB 53=0dB~.3 57=-60dB'))", {}); ! done) { std::ce
     save (view, folder.getChildFile ("notes-docked.png"));
     view.editors().setMaximised (true);
     std::vector<ui::NoteKey> chord;
-    for (auto& n : w.scene.pattern (w.selection.pattern())->notes.at (9)) if (n.start == 15360 * 2) chord.push_back ({ 9, n.start, n.pitch });
+    for (auto& n : w.scene.pattern (w.selection.pattern())->notes.at (9)) if (n.start == 15360 * 2) chord.push_back ({ w.selection.pattern(), 9, n.start, n.pitch });
     w.selection.setNotes (chord);
     save (view, folder.getChildFile ("notes.png"));
     view.editors().setMaximised (false);

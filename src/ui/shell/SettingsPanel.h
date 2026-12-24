@@ -4,6 +4,7 @@
 #include "ui/controls/CheckBox.h"
 #include "ui/controls/Choice.h"
 #include "ui/controls/Form.h"
+#include "ui/support/Motion.h"
 
 namespace daw::ui
 {
@@ -15,6 +16,7 @@ struct Settings
     bool agentsMayApply = true;                 // or else they can only propose
     std::vector<juce::File> sampleFolders;      // that agents may load files from, besides the project's own
     std::vector<juce::File> exportFolders;      // that agents may write audio files to
+    motion::Setting motion = motion::Setting::system;
 
     bool operator== (const Settings&) const = default;
 };
@@ -59,7 +61,7 @@ private:
     void update();
 };
 
-/** The settings window: sound, agents, and saving. Every choice takes effect at once. */
+/** The settings window: sound, agents, and the rest. Every choice takes effect at once. */
 class SettingsPanel final : public juce::Component, private juce::Timer
 {
 public:
@@ -72,7 +74,7 @@ public:
         std::function<Result<std::vector<std::string>>()> agents;
     };
 
-    enum Page { audio, agents, saving };
+    enum Page { audio, agents, general };
 
     /** The device page is JUCE's, made by the application. */
     SettingsPanel (const Settings&, Host, std::unique_ptr<juce::Component> devicePage);
@@ -88,11 +90,11 @@ private:
 
     Segmented pages;
     std::unique_ptr<juce::Component> devices;
-    Form agentForm, savingForm;
+    Form agentForm, generalForm;
     CheckBox connect { "Let agents on this computer connect" };
     Segmented permission;
     FolderList samples, exports;
-    Dropdown autosave { "Save a recovery copy" };
+    Dropdown autosave { "Save a recovery copy" }, movement { "Motion" };
     int connectRow = 0, permissionRow = 0;
 
     void changed();

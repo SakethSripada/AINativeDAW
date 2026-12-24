@@ -21,6 +21,7 @@ void Scene::reload()
     readClips();
     readSections();
     readAutomation();
+    readSilence();
 }
 
 int Scene::update (const std::vector<commands::Change>& changes)
@@ -71,6 +72,16 @@ int Scene::update (const std::vector<commands::Change>& changes)
         }
     }
 
+    // The lanes that have notes and the faders that are up.
+    const auto whatPlays = [&]
+    {
+        std::vector<int> playing;
+        for (int number : editedPatterns) if (const auto* p = pattern (number)) for (auto& [channel, notes] : p->notes) if (! notes.empty()) playing.push_back (channel);
+        if (parts & mixer) for (auto& t : trackItems) if (t.volume > commands::inaudible) playing.push_back (-t.number);
+        return playing;
+    };
+
+    const auto before = whatPlays();
     if (parts & song) { readSong(); allClips = true; }
     if (parts & (tracks | mixer)) readTracks();
     if (parts & devices) readDevices();
@@ -96,6 +107,9 @@ int Scene::update (const std::vector<commands::Change>& changes)
 
     if (allPatterns || ! editedPatterns.empty()) parts |= patterns;
     if (allClips || ! movedClips.empty()) parts |= clips;
+
+    // It looks through every clip, so not for each step of dragging notes, clips or a fader.
+    if ((parts & (tracks | devices)) || allPatterns || allClips || before != whatPlays()) if (readSilence()) parts |= tracks;
 
     // The last section ends with the last clip.
     if ((parts & sections) || ((parts & clips) && ! sectionItems.empty())) readSections();
@@ -164,7 +178,6 @@ void Scene::readTracks()
     trackItems.clear();
     trackPlaces.clear();
     if (auto* v = project.volumeOf ({ Kind::master, 0 })) masterLevel = v->getVolumeDb();
-    bool isAnythingSoloed = false;
 
     for (auto* t : project.tracks())
     {
@@ -176,7 +189,6 @@ void Scene::readTracks()
         item.solo = t->state[te::IDs::solo];
         item.isSoloSafe = t->state[te::IDs::soloIsolate];
         item.root = Project::rootPitch (*t);
-        isAnythingSoloed = isAnythingSoloed || item.solo;
 
         auto* audio = dynamic_cast<te::AudioTrack*> (t);
         auto* folder = dynamic_cast<te::FolderTrack*> (t);
@@ -220,18 +232,15 @@ void Scene::readTracks()
     receiverList.clear();
     for (auto& t : trackItems) if (receiving.count (t.number) > 0) receiverList.push_back (t.number);
 
-    if (! isAnythingSoloed) return;
+    const auto silenced = commands::silencedBySolo (project);
+    for (auto& t : trackItems) t.isSilenced = silenced.count (t.number) > 0;
+}
 
-    // Soloing a group lets its tracks through, and soloing a track lets its group through.
-    std::set<int> heard;
-    for (auto& t : trackItems)
-        if (t.solo || t.isSoloSafe || (t.parent != 0 && heard.count (t.parent) > 0))
-            heard.insert (t.number);
-    for (auto t = trackItems.rbegin(); t != trackItems.rend(); ++t)
-        if (heard.count (t->number) > 0 && t->parent != 0)
-            heard.insert (t->parent);
-    for (auto& t : trackItems)
-        t.isSilenced = heard.count (t.number) == 0;
+/** Returns whether anything differs. */
+bool Scene::readSilence()
+{
+    auto now = commands::silentTracks (project);
+    return std::exchange (silent, now) != now;
 }
 
 void Scene::readDevices()
@@ -332,6 +341,7 @@ void Scene::readClips()
 {
     clipItems.clear();
     for (auto& c : daw::clips::all (project)) clipItems.push_back (toItem (*this, c));
+    for (auto& c : clipItems) c.edition = ++editions;
     indexClips();
 }
 
@@ -339,7 +349,10 @@ void Scene::readClips (const std::vector<int>& numbers)
 {
     for (auto& c : daw::clips::find (project, numbers))
         if (const auto place = clipPlaces.find (c.number); place != clipPlaces.end() && c.number != 0)
+        {
             clipItems[place->second] = toItem (*this, c);
+            clipItems[place->second].edition = ++editions;
+        }
 
     std::stable_sort (clipItems.begin(), clipItems.end(), [] (auto& a, auto& b) { return std::pair (a.start, a.number) < std::pair (b.start, b.number); });
     indexClips();

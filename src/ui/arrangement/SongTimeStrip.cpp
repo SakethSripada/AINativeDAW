@@ -2,6 +2,7 @@
 #include "commands/SongCommands.h"
 #include "ui/support/Prompt.h"
 #include "ui/support/TimeText.h"
+#include "ui/support/timeline/OwnDrag.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/Surface.h"
 #include "ui/theme/Text.h"
@@ -14,7 +15,7 @@ juce::String exact (double bpm)             { return toJuce (commands::printNumb
 juce::String tempoText (double bpm)         { return exact (std::round (bpm * 100.0) / 100.0); }
 }
 
-SongTimeStrip::SongTimeStrip (Workspace& w, const ArrangementState& s) : workspace (w), state (s)
+SongTimeStrip::SongTimeStrip (Workspace& w, const ArrangementState& s, Timeline& t) : workspace (w), state (s), timeline (t)
 {
     setOpaque (true);
     setTitle ("Tempo and time signature");
@@ -105,12 +106,20 @@ void SongTimeStrip::mouseDown (const juce::MouseEvent& e)
 {
     pressed = markAt (e.getPosition());
     way = Way::none;
-    if (pressed && e.mods.isPopupMenu()) showMenu (*pressed);
+    if (! pressed) return;
+    if (e.mods.isPopupMenu()) return showMenu (*pressed);
+
+    grabbedAt = state.axis.toTicks (e.position.x);
+    timeline.press (std::make_unique<OwnDrag> (OwnDrag::Parts { [this] (const juce::MouseEvent& at) { dragTo (at); }, [this] { release(); }, [this] { endDrag(); },
+                                                                    [this] { return way == Way::sideways ? CanvasDrag::Edges::sideways : CanvasDrag::Edges::none; } }), e);
 }
 
-void SongTimeStrip::mouseDrag (const juce::MouseEvent& e)
+void SongTimeStrip::mouseDrag (const juce::MouseEvent& e)     { timeline.drag (e); }
+void SongTimeStrip::mouseUp (const juce::MouseEvent& e)       { timeline.release (e); }
+
+void SongTimeStrip::dragTo (const juce::MouseEvent& e)
 {
-    if (! pressed || e.mods.isPopupMenu() || (way == Way::none && ! isRealDrag (e))) return;
+    if (! pressed || (way == Way::none && ! isRealDrag (e))) return;
     const auto& scene = workspace.scene;
 
     if (way == Way::none)
@@ -120,7 +129,7 @@ void SongTimeStrip::mouseDrag (const juce::MouseEvent& e)
         way = isUpright ? Way::upright : Way::sideways;
     }
 
-    const auto wanted = std::max<Ticks> (0, pressed->at + (Ticks) (e.getDistanceFromDragStartX() * state.axis.ticksPerPixel));
+    const auto wanted = std::max<Ticks> (0, pressed->at + state.axis.toTicks (e.position.x) - grabbedAt);
 
     if (pressed->isMeter)
     {
@@ -140,19 +149,19 @@ void SongTimeStrip::mouseDrag (const juce::MouseEvent& e)
         {
             // Between its neighbours, so that a glide never turns around.
             const auto first = dragged[pressed->index - 1].at + 1, last = pressed->index + 1 < dragged.size() ? dragged[pressed->index + 1].at - 1 : std::numeric_limits<Ticks>::max();
-            mark.at = juce::jlimit (first, last, scene.bars().snap (wanted, e.mods.isAltDown() ? 0 : state.grid));
+            mark.at = juce::jlimit (first, last, scene.bars().snap (wanted, e.mods.isAltDown() ? 0 : state.step (workspace.scene.bar())));
         }
     }
 
     repaint();
 }
 
-void SongTimeStrip::mouseUp (const juce::MouseEvent&)
+void SongTimeStrip::release()
 {
     const auto mark = pressed;
     const auto finished = way;
     const auto wanted = dragged;
-    cancelDrag();
+    endDrag();
     if (! mark || finished == Way::none) return;
 
     if (mark->isMeter)
@@ -179,13 +188,11 @@ void SongTimeStrip::mouseUp (const juce::MouseEvent&)
     workspace.run (finished == Way::upright ? "Change tempo" : "Move tempo change", script);
 }
 
-bool SongTimeStrip::cancelDrag()
+void SongTimeStrip::endDrag()
 {
     pressed.reset();
     dragged.clear();
-    const bool wasDragging = std::exchange (way, Way::none) != Way::none;
-    if (wasDragging) repaint();
-    return wasDragging;
+    if (std::exchange (way, Way::none) != Way::none) repaint();
 }
 
 void SongTimeStrip::mouseDoubleClick (const juce::MouseEvent& e)
@@ -200,15 +207,10 @@ void SongTimeStrip::mouseMove (const juce::MouseEvent& e)
     setMouseCursor (markAt (e.getPosition()) ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
 }
 
-void SongTimeStrip::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
-{
-    if (onWheel) onWheel (e, wheel);
-}
-
 //==============================================================================
 void SongTimeStrip::addTempo (Ticks at)
 {
-    const auto start = workspace.scene.bars().snapDown (std::max<Ticks> (0, at), state.grid);
+    const auto start = workspace.scene.bars().snapDown (std::max<Ticks> (0, at), state.step (workspace.scene.bar()));
     askForTempo (start, workspace.scene.tempoAt (start));
 }
 

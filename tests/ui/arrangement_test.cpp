@@ -26,6 +26,7 @@ clip.add(l, at=2, len=1bar, notes='C4@1:4'))")
         REQUIRE (problem.empty());
         view->setSize (1600, 1000);
         state().axis = { 96.0, 0.0 };       // a beat is 40 pixels
+        state().grid = bar;
         view->song().refresh();
     }
 
@@ -38,7 +39,7 @@ clip.add(l, at=2, len=1bar, notes='C4@1:4'))")
     {
         const auto* row = canvas().layout.rowOf (track);
         REQUIRE (row != nullptr);
-        return { juce::roundToInt (state().axis.toX (t)), row->y + row->height / 2 - state().scrollY };
+        return { juce::roundToInt (state().axis.toX (t)), row->y + row->height / 2 - state().top() };
     }
 
     static constexpr int alt = juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::altModifier;

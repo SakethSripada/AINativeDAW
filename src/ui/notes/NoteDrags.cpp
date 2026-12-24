@@ -43,8 +43,8 @@ class MoveDrag final : public PitchDrag
 {
 public:
     MoveDrag (NotesCanvas& c, const Note& n, const juce::MouseEvent& e)
-        : PitchDrag (c), grabbed (n), parts (edits::take (c.notes(), c.workspace.selection.notes())), length (c.pattern()->length),
-          isCopy (e.mods.isShiftDown()), beganWithAlt (e.mods.isAltDown())
+        : PitchDrag (c), grabbed (n), parts (edits::take (c.notes(), c.selected())), length (c.pattern()->length),
+          isCopy (e.mods.isShiftDown()), beganWithAlt (e.mods.isAltDown()), grabbedAt (c.timeAt (e.position.x)), grabbedY (c.toContent (e.position).y)
     {
         hear (n.pitch, n.velocity);
         c.state.nextLength = n.length;
@@ -70,8 +70,9 @@ public:
         else
         {
             // By whole grid steps, so that notes played slightly off the grid keep their feel.
-            const auto time = snap::nearest ((Ticks) std::llround (distance.x * canvas.state.axis.ticksPerPixel), canvas.grid (e.mods));
-            const int rows = canvas.state.rows.above (grabbed.pitch, -juce::roundToInt (std::floor (distance.y / (float) canvas.state.rows.height + 0.5f))) - grabbed.pitch;
+            const auto time = snap::nearest (canvas.timeAt (e.position.x) - grabbedAt, canvas.grid (e.mods));
+            const float down = canvas.toContent (e.position).y - grabbedY;
+            const int rows = canvas.state.rows.above (grabbed.pitch, -juce::roundToInt (std::floor (down / (float) canvas.state.rows.height + 0.5f))) - grabbed.pitch;
             edits::move (moved, time, rows, length);
             text = nameOf (grabbed.pitch + rows) + (time != 0 ? ", " + distanceText (workspace.scene, time) : juce::String());
             hear (std::clamp (grabbed.pitch + rows, 0, 127), grabbed.velocity);
@@ -79,13 +80,15 @@ public:
 
         auto kept = parts.others;
         if (isCopy && ! setsVelocity) kept.insert (kept.end(), parts.chosen.begin(), parts.chosen.end());
-        workspace.selection.setNotes (edits::keysOf (moved, channel));
+        workspace.selection.setNotes (edits::keysOf (moved, canvas.patternNumber(), channel));
         set (edits::join ({ std::move (moved), std::move (kept) }));
     }
 
+    Edges edges() const override                { return setsVelocity ? Edges::none : Edges::both; }
+
     ~MoveDrag() override
     {
-        if (! isFinished && change) workspace.selection.setNotes (edits::keysOf (parts.chosen, channel));
+        if (! isFinished && change) workspace.selection.setNotes (edits::keysOf (parts.chosen, canvas.patternNumber(), channel));
     }
 
     void finish() override
@@ -99,14 +102,16 @@ private:
     edits::Parts parts;
     Ticks length;
     bool isCopy, beganWithAlt, setsVelocity = false, isFinished = false;
+    Ticks grabbedAt;
+    float grabbedY;
 };
 
 //==============================================================================
 class ResizeDrag final : public PitchDrag
 {
 public:
-    ResizeDrag (NotesCanvas& c, const Note& n, bool end)
-        : PitchDrag (c), grabbed (n), parts (edits::take (c.notes(), c.workspace.selection.notes())), length (c.pattern()->length), isEnd (end)
+    ResizeDrag (NotesCanvas& c, const Note& n, bool end, const juce::MouseEvent& e)
+        : PitchDrag (c), grabbed (n), parts (edits::take (c.notes(), c.selected())), length (c.pattern()->length), grabbedAt (c.timeAt (e.position.x)), isEnd (end)
     {
         c.state.nextLength = n.length;
     }
@@ -116,7 +121,7 @@ public:
         if (! change && ! isRealDrag (e)) return;
         begin (isEnd ? "Note length" : "Note start");
         const auto edge = isEnd ? grabbed.start + grabbed.length : grabbed.start;
-        const auto by = snap::nearest (edge + (Ticks) std::llround ((e.position.x - e.mouseDownPosition.x) * canvas.state.axis.ticksPerPixel), canvas.grid (e.mods)) - edge;
+        const auto by = snap::nearest (edge + canvas.timeAt (e.position.x) - grabbedAt, canvas.grid (e.mods)) - edge;
         const auto shortest = std::max<Ticks> (canvas.grid (e.mods), notation::ticksPerBeat / 16);
 
         auto changed = parts.chosen;
@@ -125,16 +130,17 @@ public:
         edits::resize (one, by, isEnd, shortest, length);
         canvas.state.nextLength = one.front().length;
         text = nameOf (grabbed.pitch) + ", " + lengthText (workspace.scene.barsIn (workspace.selection.pattern()), one.front().length);
-        workspace.selection.setNotes (edits::keysOf (changed, channel));
+        workspace.selection.setNotes (edits::keysOf (changed, canvas.patternNumber(), channel));
         set (edits::join ({ std::move (changed), parts.others }));
     }
 
     juce::MouseCursor cursor() const override   { return juce::MouseCursor::LeftRightResizeCursor; }
+    Edges edges() const override                { return Edges::sideways; }
 
 private:
     Note grabbed;
     edits::Parts parts;
-    Ticks length;
+    Ticks length, grabbedAt;
     bool isEnd;
 };
 
@@ -150,6 +156,7 @@ public:
         note.pitch = c.pitchAt (e.position.y);
         note.length = std::min (c.state.nextLength, length - note.start);
         note.velocity = c.state.nextVelocity;
+        pressedAt = at;
     }
 
     void move (const juce::MouseEvent& e) override
@@ -159,10 +166,15 @@ public:
         begin ("Add note");
         auto next = note;
 
-        if (isRealDrag (e))
+        // A hand shakes by a few pixels while it clicks. After that the end of the note moves by as
+        // much as the pointer does, instead of jumping to it.
+        isResizing = isResizing || std::abs (e.getDistanceFromDragStartX()) >= 8;
+        if (isResizing)
         {
             const auto grid = canvas.grid (e.mods);
-            next.length = std::clamp (snap::up (canvas.timeAt (e.position.x) - note.start, grid), std::max<Ticks> (grid, notation::ticksPerBeat / 16), length - note.start);
+            const auto wanted = note.length + canvas.timeAt (e.position.x) - pressedAt;
+            const auto shortest = std::min (std::max<Ticks> (grid, notation::ticksPerBeat / 16), length - note.start);
+            next.length = std::clamp (snap::nearest (note.start + wanted, grid) - note.start, shortest, length - note.start);
             canvas.state.nextLength = next.length;
         }
 
@@ -176,10 +188,12 @@ public:
         text = nameOf (drawn.pitch) + ", " + lengthText (workspace.scene.barsIn (workspace.selection.pattern()), drawn.length);
     }
 
+    Edges edges() const override                { return Edges::sideways; }
+
 private:
     Note note, drawn;
-    Ticks length;
-    bool isInside = false;
+    Ticks length, pressedAt = 0;
+    bool isInside = false, isResizing = false;
 };
 
 //==============================================================================
@@ -188,14 +202,17 @@ class EraseDrag final : public PitchDrag
 public:
     using PitchDrag::PitchDrag;
 
+    void pass (const juce::MouseEvent& e) override      { move (e); }
+
     void move (const juce::MouseEvent& e) override
     {
         const auto hit = canvas.hitTest (e.position);
         if (! hit) return;
         begin ("Delete notes");
-        std::vector<NoteKey> key { { channel, hit.note->start, hit.note->pitch } };
+        std::vector<NoteKey> key { canvas.keyOf (*hit.note) };
         set (edits::take (canvas.notes(), key).others);
         text = juce::String (++count) + " deleted";
+        workspace.hints.noteRemoved();
     }
 
 private:
@@ -212,7 +229,7 @@ public:
         const auto cut = snap::nearest (canvas.timeAt (e.position.x), canvas.grid (e.mods));
         if (cut <= note.start || cut >= note.start + note.length) return;
         begin ("Slice note");
-        std::vector<NoteKey> key { { channel, note.start, note.pitch } };
+        std::vector<NoteKey> key { canvas.keyOf (note) };
         auto parts = edits::take (change->notesBefore (channel), key);
         if (parts.chosen.empty()) return;
         auto second = parts.chosen.front();
@@ -233,12 +250,14 @@ class MuteDrag final : public PitchDrag
 public:
     MuteDrag (NotesCanvas& c, bool m) : PitchDrag (c), mute (m) {}
 
+    void pass (const juce::MouseEvent& e) override      { move (e); }
+
     void move (const juce::MouseEvent& e) override
     {
         const auto hit = canvas.hitTest (e.position);
         if (! hit || hit.note->mute == mute) return;
         begin (mute ? "Mute notes" : "Unmute notes");
-        std::vector<NoteKey> key { { channel, hit.note->start, hit.note->pitch } };
+        std::vector<NoteKey> key { canvas.keyOf (*hit.note) };
         auto parts = edits::take (canvas.notes(), key);
         for (auto& n : parts.chosen) n.mute = mute;
         set (edits::join (std::move (parts)));
@@ -255,7 +274,7 @@ public:
     MarqueeDrag (NotesCanvas& c, const juce::MouseEvent& e, bool add)
         : canvas (c), startTime (c.timeAt (e.position.x)), startY (juce::roundToInt (c.toContent (e.position).y)), clickAdds (add), press (e)
     {
-        if (e.mods.isCommandDown() || e.mods.isShiftDown()) kept = c.workspace.selection.notes();
+        if (e.mods.isCommandDown() || e.mods.isShiftDown()) kept = c.selected();
     }
 
     ~MarqueeDrag() override                     { canvas.setMarquee ({}); }
@@ -266,7 +285,7 @@ public:
         isActive = true;
         const auto end = juce::Point<int> (e.x, juce::roundToInt (canvas.toContent (e.position).y));
         const auto area = juce::Rectangle<int> (juce::Point<int> (juce::roundToInt (canvas.state.axis.toX (startTime)), startY), end);
-        canvas.setMarquee (area.translated (0, -canvas.state.scrollY).withSize (juce::jmax (1, area.getWidth()), juce::jmax (1, area.getHeight())));
+        canvas.setMarquee (area.translated (0, -canvas.state.top()).withSize (juce::jmax (1, area.getWidth()), juce::jmax (1, area.getHeight())));
 
         auto found = canvas.notesIn (std::min (startTime, canvas.timeAt (e.position.x)), std::max (startTime, canvas.timeAt (e.position.x)),
                                      canvas.state.rows.pitchAt (area.getBottom()), canvas.state.rows.pitchAt (area.getY()));
@@ -294,35 +313,14 @@ private:
     juce::MouseEvent press;
     std::vector<NoteKey> kept;
 };
-
-class PanDrag final : public CanvasDrag
-{
-public:
-    explicit PanDrag (NotesCanvas& c) : canvas (c), origin (c.state.axis.origin), scrollY (c.state.scrollY) {}
-
-    void move (const juce::MouseEvent& e) override
-    {
-        canvas.state.axis.origin = juce::jmax (0.0, origin - (e.position.x - e.mouseDownPosition.x) * canvas.state.axis.ticksPerPixel);
-        canvas.state.scrollY = scrollY - juce::roundToInt (e.position.y - e.mouseDownPosition.y);
-        if (canvas.onViewMoved) canvas.onViewMoved();
-    }
-
-    juce::MouseCursor cursor() const override   { return juce::MouseCursor::DraggingHandCursor; }
-
-private:
-    NotesCanvas& canvas;
-    double origin;
-    int scrollY;
-};
 }
 
 //==============================================================================
 std::unique_ptr<CanvasDrag> makeNoteMoveDrag (NotesCanvas& c, const Note& n, const juce::MouseEvent& e)     { return std::make_unique<MoveDrag> (c, n, e); }
-std::unique_ptr<CanvasDrag> makeNoteResizeDrag (NotesCanvas& c, const Note& n, bool isEnd)                  { return std::make_unique<ResizeDrag> (c, n, isEnd); }
+std::unique_ptr<CanvasDrag> makeNoteResizeDrag (NotesCanvas& c, const Note& n, bool isEnd, const juce::MouseEvent& e)   { return std::make_unique<ResizeDrag> (c, n, isEnd, e); }
 std::unique_ptr<CanvasDrag> makeNoteDrawDrag (NotesCanvas& c, const juce::MouseEvent& e)                    { return std::make_unique<DrawDrag> (c, e); }
 std::unique_ptr<CanvasDrag> makeNoteEraseDrag (NotesCanvas& c)                                              { return std::make_unique<EraseDrag> (c); }
 std::unique_ptr<CanvasDrag> makeNoteSliceDrag (NotesCanvas& c, const Note& n)                               { return std::make_unique<SliceDrag> (c, n); }
 std::unique_ptr<CanvasDrag> makeNoteMuteDrag (NotesCanvas& c, bool mute)                                    { return std::make_unique<MuteDrag> (c, mute); }
 std::unique_ptr<CanvasDrag> makeNoteMarqueeDrag (NotesCanvas& c, const juce::MouseEvent& e, bool add)       { return std::make_unique<MarqueeDrag> (c, e, add); }
-std::unique_ptr<CanvasDrag> makeNotePanDrag (NotesCanvas& c)                                                { return std::make_unique<PanDrag> (c); }
 }

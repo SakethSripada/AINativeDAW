@@ -67,7 +67,7 @@ bool ClipActions::canPerform (Action a) const
 
 void ClipActions::perform (Action a)
 {
-    const auto step = juce::jmax<Ticks> (state.grid, notation::ticksPerBeat / 4);
+    const auto step = juce::jmax<Ticks> (state.step (workspace.scene.bar()), notation::ticksPerBeat / 4);
 
     switch (a)
     {
@@ -153,7 +153,7 @@ juce::String ClipActions::scriptFor (const Copied& c, const juce::String& name, 
 
 void ClipActions::paste()
 {
-    const auto at = workspace.scene.bars().snap (workspace.transport.position(), state.grid);
+    const auto at = workspace.scene.bars().snap (workspace.transport.position(), state.step (workspace.scene.bar()));
     juce::String script;
     int n = 0;
     for (auto& c : clipboard) script << scriptFor (c, "p" + juce::String (++n) + "x", at);
@@ -175,7 +175,7 @@ void ClipActions::duplicate()
 
     // Clips that fill whole bars repeat after them, even when the last one ends early.
     const auto range = *extent();
-    const auto end = std::max (workspace.scene.bars().snapUp (range.end, state.grid), range.start + snap::up (range.end - range.start, state.grid));
+    const auto end = std::max (workspace.scene.bars().snapUp (range.end, state.step (workspace.scene.bar())), range.start + snap::up (range.end - range.start, state.step (workspace.scene.bar())));
     if (! workspace.perform<commands::ClipCopy> ({ refs(), workspace.session.project().toPosition (end) })) return;
 
     std::vector<int> copies;

@@ -27,6 +27,8 @@ struct ClipOverview
 class ClipPainter
 {
 public:
+    static constexpr int widestName = 260;      // of a clip, in pixels
+
     struct Style { bool isSelected = false, isHovered = false, isLinked = false; };
 
     Waveforms waveforms;

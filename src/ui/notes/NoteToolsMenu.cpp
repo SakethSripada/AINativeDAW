@@ -13,7 +13,7 @@ juce::PopupMenu NoteActions::toolsMenu()
     const auto* p = pattern();
     if (p == nullptr) return menu;
 
-    const auto length = p->length, grid = juce::jmax<Ticks> (state.grid, ticksPerBeat / 16);
+    const auto length = p->length, grid = juce::jmax<Ticks> (state.step (workspace.scene.barIn (p->number)), ticksPerBeat / 16);
     const auto add = [this] (juce::PopupMenu& to, const juce::String& text, const juce::String& label, std::function<void (NoteList&)> edit)
     {
         to.addItem (text, [this, label, edit = std::move (edit)] { change (label, edit); });

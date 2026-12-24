@@ -6,7 +6,82 @@
 
 namespace daw::ui
 {
-TimeRuler::TimeRuler (const Scene& s, const TimeAxis& a) : scene (s), axis (a)
+namespace
+{
+/** Less than this is the shake of a click, also for hands that press slowly. */
+constexpr int leastDrag = 6;
+}
+
+/** Sets the loop. A press that goes nowhere moves the playhead instead. */
+class TimeRuler::LoopDrag final : public CanvasDrag
+{
+public:
+    LoopDrag (TimeRuler& r, const juce::MouseEvent& e) : ruler (r), before (r.loop), pressedAt (juce::jmax<Ticks> (0, r.axis.toTicks (e.position.x))), mods (e.mods), clicks (e.getNumberOfClicks()) {}
+
+    void move (const juce::MouseEvent& e) override
+    {
+        if (! isActive && e.getDistanceFromDragStart() < leastDrag) return;
+        isActive = true;
+        const auto& bars = ruler.bars();
+        const auto step = e.mods.isAltDown() || ! ruler.grid ? 0 : ruler.grid();
+        const auto now = juce::jmax<Ticks> (0, ruler.axis.toTicks (e.position.x));
+        const TimeRange range { bars.snapDown (std::min (pressedAt, now), step), bars.snapUp (std::max (pressedAt, now), step) };
+        if (range.end <= range.start || range == set) return;
+        set = range;
+        if (ruler.onLoopChanged) ruler.onLoopChanged (range);
+    }
+
+    void finish() override
+    {
+        if (! isActive && clicks == 1) ruler.locate (pressedAt, mods);
+        isFinished = true;
+    }
+
+    ~LoopDrag() override
+    {
+        if (isActive && ! isFinished && before.end > before.start && ruler.onLoopChanged) ruler.onLoopChanged (before);
+    }
+
+    juce::String describe() const override
+    {
+        return isActive ? "Loop, bar " + barText (ruler.bars(), set.start) + ", " + lengthText (ruler.bars(), set.end - set.start) : juce::String();
+    }
+
+    Edges edges() const override        { return Edges::sideways; }
+
+private:
+    TimeRuler& ruler;
+    TimeRange before, set;
+    Ticks pressedAt;
+    juce::ModifierKeys mods;
+    int clicks;
+    bool isActive = false, isFinished = false;
+};
+
+/** Takes the playhead along. */
+class TimeRuler::PlayheadDrag final : public CanvasDrag
+{
+public:
+    explicit PlayheadDrag (TimeRuler& r) : ruler (r) {}
+
+    void move (const juce::MouseEvent& e) override
+    {
+        isActive = isActive || e.getDistanceFromDragStart() >= leastDrag;
+        const auto wanted = ruler.axis.toTicks (isActive ? e.position.x : e.mouseDownPosition.x);
+        if (std::exchange (last, wanted) != wanted) ruler.locate (wanted, e.mods);
+    }
+
+    juce::String describe() const override      { return isActive ? "Bar " + barText (ruler.bars(), std::max<Ticks> (0, last)) : juce::String(); }
+    Edges edges() const override                { return Edges::sideways; }
+
+private:
+    TimeRuler& ruler;
+    Ticks last = -1;
+    bool isActive = false;
+};
+
+//==============================================================================
+TimeRuler::TimeRuler (const Scene& s, Timeline& t, const TimeAxis& a) : scene (s), timeline (t), axis (a)
 {
     setOpaque (true);
     setTitle ("Ruler");
@@ -86,40 +161,34 @@ void TimeRuler::paint (juce::Graphics& g)
     }
 }
 
+/** On the beat even where the grid is coarser, because listening starts anywhere. */
+void TimeRuler::locate (Ticks t, juce::ModifierKeys mods) const
+{
+    const auto at = juce::jmax<Ticks> (0, t);
+    if (onLocate) onLocate (mods.isAltDown() || ! grid ? at : bars().snap (at, juce::jmin (grid(), notation::ticksPerBeat)));
+}
+
 void TimeRuler::mouseDown (const juce::MouseEvent& e)
 {
-    pressedAt = juce::jmax<Ticks> (0, axis.toTicks (e.position.x));
-    isDragging = false;
-    if (onMenu && e.mods.isPopupMenu()) onMenu (pressedAt);
+    if (e.mods.isPopupMenu())
+    {
+        if (onMenu) onMenu (juce::jmax<Ticks> (0, axis.toTicks (e.position.x)));
+        return;
+    }
+
+    if (isInLoopHalf (e.getPosition())) timeline.press (std::make_unique<LoopDrag> (*this, e), e);
+    else                                timeline.press (std::make_unique<PlayheadDrag> (*this), e);
 }
 
-void TimeRuler::mouseDrag (const juce::MouseEvent& e)
-{
-    if (! showsLoop || e.mods.isPopupMenu() || (! isDragging && ! isRealDrag (e))) return;
-    isDragging = true;
-    const auto step = e.mods.isAltDown() ? 0 : grid;
-    const auto now = juce::jmax<Ticks> (0, axis.toTicks (e.position.x));
-    const TimeRange range { bars().snapDown (std::min (pressedAt, now), step), bars().snapUp (std::max (pressedAt, now), step) };
-    if (range.end > range.start && onLoopChanged) onLoopChanged (range);
-}
-
-void TimeRuler::mouseUp (const juce::MouseEvent& e)
-{
-    if (! isDragging && ! e.mods.isPopupMenu() && e.mouseWasClicked() && e.getNumberOfClicks() == 1 && onLocate) onLocate (e.mods.isAltDown() ? pressedAt : bars().snap (pressedAt, juce::jmin (grid, notation::ticksPerBeat)));
-    isDragging = false;
-}
-
+void TimeRuler::mouseDrag (const juce::MouseEvent& e)           { timeline.drag (e); }
+void TimeRuler::mouseUp (const juce::MouseEvent& e)             { timeline.release (e); }
 void TimeRuler::mouseDoubleClick (const juce::MouseEvent&)      { if (onLoopToggled) onLoopToggled(); }
-
-void TimeRuler::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
-{
-    if (onWheel) onWheel (e, wheel);
-}
 
 Hint TimeRuler::hintAt (juce::Point<int> p, juce::ModifierKeys)
 {
-    if (isDragging) return { "Loop, bar " + barText (bars(), loop.start) + ", " + lengthText (bars(), loop.end - loop.start), { { "Alt", "Ignore grid" } } };
-    if (! showsLoop) return { "Bar " + barText (bars(), axis.toTicks (p.x)), { { "Click", "Play from here" }, { "Ctrl wheel", "Zoom" } } };
-    return { "Bar " + barText (bars(), axis.toTicks (p.x)), { { "Click", "Play from here" }, { "Drag", "Set loop" }, { "Double click", "Loop on or off" }, { "Ctrl wheel", "Zoom" } } };
+    if (const auto* drag = timeline.current(); drag != nullptr && isMouseButtonDown()) return { drag->describe(), { { "Alt", "Ignore grid" } } };
+    const auto place = "Bar " + barText (bars(), axis.toTicks (p.x));
+    if (isInLoopHalf (p)) return { place, { { "Drag", "Set loop" }, { "Click", "Play from here" }, { "Double click", "Loop on or off" }, { "Ctrl wheel", "Zoom" } } };
+    return { place, { { "Click", "Play from here" }, { "Drag", "Move the playhead" }, { "Ctrl wheel", "Zoom" } } };
 }
 }

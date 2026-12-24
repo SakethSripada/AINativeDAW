@@ -1,9 +1,9 @@
 #pragma once
 
 #include "commands/Values.h"
+#include "ui/audio/AudioWave.h"
 #include "ui/controls/Knob.h"
 #include "ui/support/Pane.h"
-#include "ui/support/Waveforms.h"
 #include "ui/support/Workspace.h"
 
 namespace daw::ui
@@ -21,6 +21,8 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
 
+    AudioWave wave;
+
     // For tests.
     Knob& knob (juce::StringRef property);
     Button& toggle (juce::StringRef property);
@@ -32,7 +34,6 @@ private:
     struct Setting { const char* property; commands::Unit unit; Knob knob; juce::Rectangle<int> label, value; };
 
     Workspace& workspace;
-    Waveforms waveforms;
     std::vector<std::unique_ptr<Setting>> settings;
     Button follow { "Follow the song's tempo", Icon::metronome, "Follow tempo", Button::Face::solid },
            loop { "Loop", Icon::loop, "Loop", Button::Face::solid },
@@ -45,12 +46,11 @@ private:
     juce::Colour arcColour;                     // of the clip's track
     std::optional<ProjectDrag> change;
     std::unique_ptr<juce::FileChooser> chooser;
-    juce::Rectangle<int> title, wave;
+    juce::Rectangle<int> title;
 
     void add (const char* property, commands::Unit, juce::String name, juce::NormalisableRange<double>, double initial, bool startsInMiddle);
     void update();
     void chooseFile();
-    void paintFile (juce::Graphics&, const ClipItem&);
 
     void sceneChanged (int parts) override          { if (parts & (Scene::clips | Scene::tracks | Scene::song)) update(); }
     void selectionChanged() override                { update(); }

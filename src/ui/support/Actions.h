@@ -20,7 +20,8 @@ enum class Action : int
     newPattern = 0x1601, duplicatePattern, renamePattern, deletePattern, makeUnique, split, muteSelection,
     nudgeLeft = 0x1701, nudgeRight, nudgeUp, nudgeDown, octaveUp, octaveDown, shorter, longer,
     quantise, foldToScale, finerGrid, coarserGrid,
-    acceptProposal = 0x1801, rejectProposal, hearProposal, nextChange, previousChange
+    acceptProposal = 0x1801, rejectProposal, hearProposal, nextChange, previousChange,
+    showHints = 0x1901, motionPace
 };
 
 struct ActionInfo

@@ -62,6 +62,7 @@ void ArrangementLayout::update (const Scene& scene, const ArrangementState& stat
         const auto* pattern = scene.pattern (c.pattern);
         if (pattern == nullptr && ! c.audio) continue;
         Block whole { Block::Type::whole, c.number, c.pattern, 0, c.start, c.end(), c.offset, c.mute, 0.0f, 1.0f, c.owner };
+        whole.edition = pattern != nullptr ? pattern->edition : c.edition;
         if (c.audio) { whole.isAudio = true; whole.fadeIn = c.audio->fadeIn; whole.fadeOut = c.audio->fadeOut; }
 
         if (const auto row = rowPlaces.find (c.owner); row != rowPlaces.end())

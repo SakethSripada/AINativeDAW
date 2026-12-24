@@ -9,14 +9,14 @@
 
 namespace daw::ui
 {
-NotesCanvas::NotesCanvas (Workspace& w, NotesState& s) : workspace (w), state (s)
+NotesCanvas::NotesCanvas (Workspace& w, NotesState& s) : workspace (w), state (s), timeline (*this, s.axis, s.scrollY, NotesState::finest, NotesState::coarsest)
 {
     setOpaque (true);
     setTitle ("Note grid");
-    workspace.clock.add (*this);
+    addChildComponent (tip);
+    timeline.keepPicture();
+    workspace.hints.addListener (this);
 }
-
-NotesCanvas::~NotesCanvas()     { workspace.clock.remove (*this); }
 
 const NoteList& NotesCanvas::notes() const
 {
@@ -31,8 +31,8 @@ const NoteList& NotesCanvas::notes() const
 /** Beside the grid line and as high as its row; the lowest pixel is the shade of the note. */
 juce::Rectangle<float> NotesCanvas::areaOf (const Note& n) const
 {
-    const int left = juce::roundToInt (state.axis.toX (n.start)) + 1, right = juce::roundToInt (state.axis.toX (n.start + n.length));
-    return juce::Rectangle<int> (left, state.rows.yOf (n.pitch) - state.scrollY, juce::jmax (3, right - left), state.rows.height).toFloat();
+    const int left = state.axis.pixelAt (n.start) + 1, right = state.axis.pixelAt (n.start + n.length);
+    return juce::Rectangle<int> (left, state.rows.yOf (n.pitch) - state.top(), juce::jmax (3, right - left), state.rows.height).toFloat();
 }
 
 void NotesCanvas::paintGrid (juce::Graphics& g, juce::Rectangle<int> visible) const
@@ -51,11 +51,11 @@ void NotesCanvas::paintGrid (juce::Graphics& g, juce::Rectangle<int> visible) co
         const bool isInside = state.key ? state.key->contains (pitch) : ! juce::MidiMessage::isMidiNoteBlack (pitch);
         return state.key && pitch % 12 == state.key->root ? colour::panel : isInside ? colour::recess : colour::canvas;
     };
-    const int first = juce::jmax (0, (visible.getY() + state.scrollY) / state.rows.height);
+    const int first = juce::jmax (0, (visible.getY() + state.top()) / state.rows.height);
 
     for (int row = first; row < (int) pitches.size(); ++row)
     {
-        const int y = row * state.rows.height - state.scrollY;
+        const int y = row * state.rows.height - state.top();
         if (y >= visible.getBottom()) break;
         const int pitch = pitches[(std::size_t) row];
 
@@ -70,11 +70,11 @@ void NotesCanvas::paintGrid (juce::Graphics& g, juce::Rectangle<int> visible) co
     }
 
     const auto bar = workspace.scene.barIn (workspace.selection.pattern());
-    const auto step = visibleGrid (state.grid, state.axis, bar);
+    const auto step = visibleGrid (state.step (bar), state.axis, bar);
 
     for (Ticks t = snap::down (state.axis.toTicks (visible.getX() - 1), step); ; t += step)
     {
-        const int x = juce::roundToInt (state.axis.toX (t));
+        const int x = state.axis.pixelAt (t);
         if (x > visible.getRight()) break;
         g.setColour (t % bar == 0 ? colour::outline : t % notation::ticksPerBeat == 0 ? colour::lineSection : colour::lineGuide);
         g.fillRect (grid.down ((float) x, (float) visible.getY(), (float) visible.getHeight()));
@@ -82,7 +82,7 @@ void NotesCanvas::paintGrid (juce::Graphics& g, juce::Rectangle<int> visible) co
 
     if (const auto* p = pattern())
     {
-        const int end = juce::roundToInt (state.axis.toX (p->length));
+        const int end = state.axis.pixelAt (p->length);
         g.setColour (colour::ground.withAlpha (0.55f));
         g.fillRect (visible.withLeft (juce::jmax (visible.getX(), end)));
         g.setColour (colour::textOff);
@@ -122,7 +122,7 @@ void NotesCanvas::paintNotes (juce::Graphics& g, juce::Rectangle<int> visible) c
         if (! state.rows.isShown (n.pitch)) continue;
         const auto area = areaOf (n);
         if (! area.intersects (clip)) continue;
-        const NoteKey key { state.channel, n.start, n.pitch };
+        const auto key = keyOf (n);
         const bool isSelected = workspace.selection.hasNote (key);
 
         drawNote (g, area, isSelected ? colours.selected : n.mute ? colour::mutedClip : hovered == key ? colours.hover : colours.forVelocity (n.velocity), isSelected);
@@ -189,10 +189,10 @@ void NotesCanvas::paint (juce::Graphics& g)
     paintNotes (g, visible);
     paintMarks (g, visible);
 
-    if (notes().empty() && pattern() != nullptr)
+    if (workspace.hints.shows (Hints::Topic::addNote))
     {
         g.setColour (colour::text2);
-        drawText (g, "Click to add a note", TextStyle::body, getLocalBounds(), juce::Justification::centred);
+        drawText (g, Hints::textOf (Hints::Topic::addNote), TextStyle::body, getLocalBounds(), juce::Justification::centred);
     }
 
     if (! marquee.isEmpty())
@@ -208,15 +208,73 @@ void NotesCanvas::paint (juce::Graphics& g)
     }
 }
 
-void NotesCanvas::frame (double)
+int NotesCanvas::frame (double seconds)
 {
-    int x = -1;
-    if (const auto* p = pattern(); p != nullptr && isShowing())
-        if (const auto position = workspace.positionInPattern (p->number)) x = juce::roundToInt (state.axis.toX (*position));
-    if (x == playheadX) return;
+    const auto playheadAt = [this]
+    {
+        const auto* p = pattern();
+        const auto position = p != nullptr && isShowing() ? workspace.positionInPattern (p->number) : std::nullopt;
+        return position ? std::optional ((double) state.axis.toX (*position)) : std::nullopt;
+    };
+
+    timeline.follow (playheadAt(), workspace.transport.isPlaying());
+    timeline.frame (seconds);
+
+    const auto place = playheadAt();
+    const int x = place ? juce::roundToInt (*place) : -1;
+    if (x == playheadX) return x;
     repaint (playheadX - 1, 0, 4, getHeight());
     playheadX = x;
     repaint (playheadX - 1, 0, 4, getHeight());
+    return x;
+}
+
+void NotesCanvas::viewMoved()
+{
+    const auto moved = timeline.movePicture();
+    if (! moved) return;
+    if (playheadX >= 0) playheadX += moved->x;
+
+    // The name of a note that begins before the view stays at the edge.
+    if (moved->x != 0) repaint (0, 0, 48 + std::abs (moved->x), getHeight());
+}
+
+juce::Range<int> NotesCanvas::notesChanged()
+{
+    const auto* p = pattern();
+    Drawn now;
+
+    if (p != nullptr)
+    {
+        now = { p->number, state.channel, p->length, {}, p->notes };
+        now.others.erase (state.channel);
+        for (auto& n : notes()) now.notes.push_back ({ n, workspace.selection.hasNote (keyOf (n)) });
+    }
+
+    const auto before = std::exchange (drawn, std::move (now));
+
+    if (before.pattern != drawn.pattern || before.channel != drawn.channel || before.length != drawn.length || before.others != drawn.others || before.notes.empty() != drawn.notes.empty())
+    {
+        repaint();
+        return { 0, getWidth() };
+    }
+
+    const auto order = [] (auto& a, auto& b)
+    {
+        const auto of = [] (auto& n) { return std::tuple (n.first.start, n.first.pitch, n.first.length, n.first.velocity, n.first.mute, n.second); };
+        return of (a) < of (b);
+    };
+    std::vector<std::pair<Note, bool>> changed;
+    std::set_symmetric_difference (before.notes.begin(), before.notes.end(), drawn.notes.begin(), drawn.notes.end(), std::back_inserter (changed), order);
+
+    juce::Range<int> width;
+    for (auto& [n, isSelected] : changed)
+    {
+        const auto area = areaOf (n).getSmallestIntegerContainer().expanded (2);
+        if (state.rows.isShown (n.pitch)) repaint (area);
+        width = width.isEmpty() ? area.getHorizontalRange() : width.getUnionWith (area.getHorizontalRange());
+    }
+    return width;
 }
 
 void NotesCanvas::setMarquee (juce::Rectangle<int> area)
@@ -250,13 +308,13 @@ std::vector<NoteKey> NotesCanvas::notesIn (Ticks start, Ticks end, int lowest, i
 {
     std::vector<NoteKey> found;
     for (auto& n : notes())
-        if (n.start < end && n.start + n.length > start && n.pitch >= lowest && n.pitch <= highest) found.push_back ({ state.channel, n.start, n.pitch });
+        if (n.start < end && n.start + n.length > start && n.pitch >= lowest && n.pitch <= highest) found.push_back (keyOf (n));
     return found;
 }
 
 std::unique_ptr<CanvasDrag> NotesCanvas::beginDrag (const juce::MouseEvent& e)
 {
-    if (e.mods.isMiddleButtonDown())    return makeNotePanDrag (*this);
+    if (e.mods.isMiddleButtonDown())    return timeline.makePanDrag (e);
     if (e.mods.isPopupMenu())           return makeNoteEraseDrag (*this);
     const auto hit = hitTest (e.position);
     const auto tool = workspace.tool();
@@ -268,70 +326,64 @@ std::unique_ptr<CanvasDrag> NotesCanvas::beginDrag (const juce::MouseEvent& e)
     }
 
     const auto note = *hit.note;
-    const NoteKey key { state.channel, note.start, note.pitch };
+    const auto key = keyOf (note);
     if (e.mods.isCommandDown())         { workspace.selection.toggleNote (key); return nullptr; }
     if (tool == Tool::slice)            return makeNoteSliceDrag (*this, note);
     if (tool == Tool::mute)             return makeNoteMuteDrag (*this, ! note.mute);
     if (! workspace.selection.hasNote (key)) workspace.selection.setNotes ({ key });
     if (hit.zone == Zone::body || e.mods.isShiftDown()) return makeNoteMoveDrag (*this, note, e);
-    return makeNoteResizeDrag (*this, note, hit.zone == Zone::end);
+    return makeNoteResizeDrag (*this, note, hit.zone == Zone::end, e);
 }
 
 void NotesCanvas::mouseDown (const juce::MouseEvent& e)
 {
-    if (drag != nullptr || pattern() == nullptr) return;
-    drag = beginDrag (e);
-    if (drag == nullptr) return;
-    drag->move (e);
-    setMouseCursor (drag->cursor());
-    beginDragAutoRepeat (30);
+    if (timeline.current() != nullptr || pattern() == nullptr) return;
+    timeline.press (beginDrag (e), e);
+    if (const auto* drag = timeline.current()) setMouseCursor (drag->cursor());
 }
 
-void NotesCanvas::mouseDrag (const juce::MouseEvent& e)
-{
-    if (drag == nullptr) return;
-
-    if (isRealDrag (e) && ! e.mods.isMiddleButtonDown())
-    {
-        const auto beyond = [] (int at, int length) { return at < 0 ? at : at > length ? at - length : 0; };
-        const int dx = beyond (e.x, getWidth()), dy = beyond (e.y, getHeight());
-
-        if (dx != 0 || dy != 0)
-        {
-            state.axis.scrollBy (juce::jlimit (-16, 16, dx / 2));
-            state.scrollY += juce::jlimit (-16, 16, dy / 2);
-            if (onViewMoved) onViewMoved();
-        }
-    }
-
-    drag->move (e);
-}
+void NotesCanvas::mouseDrag (const juce::MouseEvent& e)      { timeline.drag (e); }
 
 void NotesCanvas::mouseUp (const juce::MouseEvent& e)
 {
-    if (auto finished = std::move (drag)) finished->finish();
+    timeline.release (e);
+    if (const auto hit = hitTest (e.position); hit && ! e.mods.isPopupMenu() && ! isRealDrag (e) && workspace.tool() == Tool::pointer)
+        workspace.hints.noteClicked (keyOf (*hit.note));
     mouseMove (e);
 }
 
 bool NotesCanvas::cancelDrag()
 {
-    if (drag == nullptr) return false;
-    drag.reset();
+    if (! timeline.cancel()) return false;
     setMouseCursor (juce::MouseCursor::NormalCursor);
     return true;
+}
+
+void NotesCanvas::hintChanged()
+{
+    repaint();
+    if (! workspace.hints.shows (Hints::Topic::removeNote)) return tip.hide();
+    const auto chosen = selected();
+    for (auto& n : notes())
+        if (chosen.size() == 1 && chosen.front().start == n.start && chosen.front().pitch == n.pitch)
+            tip.show (Hints::textOf (Hints::Topic::removeNote), areaOf (n).getTopRight().toInt());
+}
+
+/** Marks the note that was lit and the one that is now, and nothing else. */
+void NotesCanvas::setHovered (std::optional<NoteKey> now)
+{
+    if (now == hovered) return;
+    for (const auto& key : { std::exchange (hovered, now), now })
+        if (key)
+            for (auto& n : notes())
+                if (n.start == key->start && n.pitch == key->pitch) repaint (areaOf (n).getSmallestIntegerContainer().expanded (1));
 }
 
 void NotesCanvas::mouseMove (const juce::MouseEvent& e)
 {
     const auto hit = hitTest (e.position);
     const auto tool = workspace.tool();
-    const auto now = hit ? std::optional<NoteKey> ({ state.channel, hit.note->start, hit.note->pitch }) : std::nullopt;
-
-    if (now != hovered)
-    {
-        hovered = now;
-        repaint();
-    }
+    setHovered (hit ? std::optional (keyOf (*hit.note)) : std::nullopt);
 
     setMouseCursor (hit && tool != Tool::slice && tool != Tool::mute && hit.zone != Zone::body ? juce::MouseCursor::LeftRightResizeCursor
                     : hit && tool == Tool::slice ? juce::MouseCursor::IBeamCursor
@@ -340,34 +392,31 @@ void NotesCanvas::mouseMove (const juce::MouseEvent& e)
 
 void NotesCanvas::mouseExit (const juce::MouseEvent&)
 {
-    if (drag == nullptr && std::exchange (hovered, std::nullopt)) repaint();
+    if (timeline.current() == nullptr) setHovered ({});
 }
 
 void NotesCanvas::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
-    const double direction = wheel.isReversed ? -1.0 : 1.0, dx = wheel.deltaX * direction, dy = wheel.deltaY * direction;
+    if (timeline.wheel (e, wheel)) return;
 
-    if (e.mods.isCommandDown() && e.mods.isShiftDown())
-    {
-        const double at = (double) (e.y + state.scrollY) / state.rows.height;
-        state.rows.height = juce::jlimit (PitchRows::smallest, PitchRows::largest, state.rows.height + ((dy != 0.0 ? dy : dx) > 0 ? 1 : -1));
-        state.scrollY = juce::roundToInt (at * state.rows.height) - e.y;
-    }
-    else if (e.mods.isCommandDown())    state.axis.zoomAround (e.position.x, std::pow (1.8, dy != 0.0 ? dy : dx), NotesState::finest, NotesState::coarsest);
-    else if (e.mods.isShiftDown())      state.axis.scrollBy (-(dy != 0.0 ? dy : dx) * 240.0);
-    else
-    {
-        state.scrollY -= juce::roundToInt (dy * 200.0);
-        state.axis.scrollBy (-dx * 240.0);
-    }
+    // The height of the rows, a pixel for a notch of a wheel or 12 points of a touchpad.
+    const float both = wheel.deltaY != 0.0f ? wheel.deltaY : wheel.deltaX;
+    heightRest += wheel.isSmooth ? both * 512.0 / 12.0 : both > 0.0f ? 1.0 : both < 0.0f ? -1.0 : 0.0;
+    const int by = (int) heightRest;
+    heightRest -= by;
+    if (by == 0) return;
 
-    if (onViewMoved) onViewMoved();
+    const double at = (e.y + state.scrollY) / state.rows.height;
+    state.rows.height = juce::jlimit (PitchRows::smallest, PitchRows::largest, state.rows.height + (wheel.isReversed ? -by : by));
+    state.scrollY = at * state.rows.height - e.y;
+    repaint();
+    if (timeline.onMoved) timeline.onMoved();
 }
 
 //==============================================================================
 Hint NotesCanvas::hintAt (juce::Point<int> p, juce::ModifierKeys mods)
 {
-    if (drag != nullptr) return { drag->describe(), { { "Alt", "Ignore grid" }, { "Esc", "Cancel" } } };
+    if (const auto* drag = timeline.current()) return { drag->describe(), { { "Alt", "Ignore grid" }, { "Esc", "Cancel" } } };
     const auto hit = hitTest (p.toFloat());
     const auto tool = workspace.tool();
 
@@ -376,7 +425,7 @@ Hint NotesCanvas::hintAt (juce::Point<int> p, juce::ModifierKeys mods)
         const auto place = pitchName (pitchAt ((float) p.y), state.key) + ", " + barText (workspace.scene.barsIn (workspace.selection.pattern()), juce::jmax<Ticks> (0, timeAt ((float) p.x)));
         if (mods.isCommandDown())   return { place, { { "Drag", "Select" }, { "Wheel", "Zoom" } } };
         if (tool == Tool::draw)     return { place, { { "Click", "Add note" }, { "Drag", "Set length" }, { "Right drag", "Delete" } } };
-        return { place, { { "Click", workspace.selection.notes().empty() ? "Add note" : "Select none" }, { "Drag", "Select" }, { "Ctrl wheel", "Zoom" }, { "Middle drag", "Pan" } } };
+        return { place, { { "Click", selected().empty() ? "Add note" : "Select none" }, { "Drag", "Select" }, { "Ctrl wheel", "Zoom" }, { "Middle drag", "Pan" } } };
     }
 
     const auto subject = pitchName (hit.note->pitch, state.key) + ", velocity " + juce::String (hit.note->velocity) + ", " + lengthText (workspace.scene.barsIn (workspace.selection.pattern()), hit.note->length);

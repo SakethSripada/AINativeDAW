@@ -21,6 +21,9 @@ public:
     /** Shown in the button for exporting. Nothing when no export is running. */
     void setExportProgress (std::optional<float>);
 
+    /** Of the button that plays. */
+    juce::Rectangle<int> playArea() const                       { return play.getBounds(); }
+
     void setTyping (bool isOn)                                  { typing.setToggleState (isOn, juce::dontSendNotification); }
 
     void paint (juce::Graphics&) override;

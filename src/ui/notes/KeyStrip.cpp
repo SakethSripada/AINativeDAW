@@ -11,7 +11,7 @@ const Shade blackKey { juce::Colour (0xff3a3d41), juce::Colour (0xff1d1f21) };
 constexpr int margin = 5, frontWidth = 4;       // free space beside the keys, and the edge of a white one
 }
 
-KeyStrip::KeyStrip (Workspace& w, NotesState& s) : workspace (w), state (s)
+KeyStrip::KeyStrip (Workspace& w, NotesState& s, Timeline& t) : workspace (w), state (s), timeline (t)
 {
     setOpaque (true);
     setTitle ("Keyboard");
@@ -34,7 +34,7 @@ void KeyStrip::paint (juce::Graphics& g)
 
     for (int pitch : state.rows.pitches())
     {
-        const juce::Rectangle<int> row (0, state.rows.yOf (pitch) - state.scrollY, whiteWidth, height);
+        const juce::Rectangle<int> row (0, state.rows.yOf (pitch) - state.top(), whiteWidth, height);
         if (row.getBottom() < visible.getY() || row.getY() > visible.getBottom()) continue;
         const bool isLit = sounding[(std::size_t) pitch] || pitch == pressed;
 
@@ -82,7 +82,7 @@ void KeyStrip::frame (double)
     const auto changed = now ^ sounding;
     sounding = now;
     for (int pitch : state.rows.pitches())
-        if (changed[(std::size_t) pitch]) repaint (0, state.rows.yOf (pitch) - state.scrollY, getWidth(), state.rows.height);
+        if (changed[(std::size_t) pitch]) repaint (0, state.rows.yOf (pitch) - state.top(), getWidth(), state.rows.height);
 }
 
 void KeyStrip::press (int pitch, int velocity)
@@ -93,12 +93,12 @@ void KeyStrip::press (int pitch, int velocity)
 }
 
 // Further from the edge is louder, as the front of a key is easier to hit hard.
-void KeyStrip::mouseDown (const juce::MouseEvent& e)    { press (state.rows.pitchAt (e.y + state.scrollY), juce::jlimit (30, 127, 30 + e.x * 97 / getWidth())); }
+void KeyStrip::mouseDown (const juce::MouseEvent& e)    { press (state.rows.pitchAt (e.y + state.top()), juce::jlimit (30, 127, 30 + e.x * 97 / getWidth())); }
 void KeyStrip::mouseDrag (const juce::MouseEvent& e)    { mouseDown (e); }
 void KeyStrip::mouseUp (const juce::MouseEvent&)        { press (-1, 0); }
 
 Hint KeyStrip::hintAt (juce::Point<int> p, juce::ModifierKeys)
 {
-    return { pitchName (state.rows.pitchAt (p.y + state.scrollY), state.key), { { "Click", "Play" } } };
+    return { pitchName (state.rows.pitchAt (p.y + state.top()), state.key), { { "Click", "Play" } } };
 }
 }

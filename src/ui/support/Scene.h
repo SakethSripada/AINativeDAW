@@ -1,5 +1,6 @@
 #pragma once
 
+#include "commands/Silence.h"
 #include "commands/Transaction.h"
 #include "model/AudioClips.h"
 #include "model/SongTime.h"
@@ -59,6 +60,7 @@ struct ClipItem
     Ticks start = 0, length = 0, offset = 0;
     bool mute = false;
     std::optional<AudioItem> audio;
+    int edition = 0;                                        // goes up whenever the audio is read again
 
     Ticks end() const       { return start + length; }
 };
@@ -112,6 +114,13 @@ public:
     bool isAutomated (int channel) const;
 
     const TrackItem* track (int number) const;
+
+    /** Why the clips of a track can't be heard. Its cause is none if they can, or if it has none. */
+    commands::Silence silenceOf (int track) const           { const auto found = silent.find (track); return found != silent.end() ? found->second : commands::Silence(); }
+
+    /** In a few words, such as "Bass is soloed". */
+    juce::String silenceText (int track) const              { return juce::String::fromUTF8 (commands::describe (project, silenceOf (track)).c_str()); }
+
     const PatternItem* pattern (int number) const;
     const ClipItem* clip (int number) const;
     const SectionItem* section (int number) const;
@@ -139,6 +148,7 @@ public:
 
 private:
     const Project& project;
+    std::map<int, commands::Silence> silent;
     std::vector<TrackItem> trackItems;
     std::vector<int> receiverList;
     std::vector<ClipItem> clipItems;
@@ -157,6 +167,7 @@ private:
     bool isSend (int device) const;
     void readTracks();
     void readDevices();
+    bool readSilence();
     void readPatterns();
     void readPattern (PatternItem&, const juce::ValueTree&);
     void readClips();

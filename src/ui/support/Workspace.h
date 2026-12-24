@@ -2,6 +2,7 @@
 
 #include "commands/Session.h"
 #include "engine/Transport.h"
+#include "ui/support/Hints.h"
 #include "ui/support/Levels.h"
 #include "ui/support/Marks.h"
 #include "ui/support/PluginScan.h"
@@ -110,6 +111,9 @@ private:
     bool loopPattern();
 
     JUCE_DECLARE_WEAK_REFERENCEABLE (Workspace)
+
+public:
+    Hints hints { *this };                  // last, because it reads all the others
 };
 
 /** A drag that changes the project. It becomes one undo step when finished, and is taken back

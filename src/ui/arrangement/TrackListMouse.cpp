@@ -1,5 +1,6 @@
 #include "TrackList.h"
 #include "commands/TrackCommands.h"
+#include "ui/devices/DevicePicker.h"
 #include "ui/support/CanvasDrag.h"
 #include "ui/support/Actions.h"
 #include "ui/support/TrackMenu.h"
@@ -21,14 +22,14 @@ void TrackList::toggle (int number, Part part)
 
 void TrackList::mouseDown (const juce::MouseEvent& e)
 {
-    if (const auto* lane = layout.laneAt (e.y + state.scrollY))
+    if (const auto* lane = layout.laneAt (e.y + state.top()))
     {
         workspace.selectTrack (lane->channel);
         if (e.mods.isPopupMenu() || e.x >= getWidth() - 24) showLaneMenu (*lane);
         return;
     }
 
-    if (const auto* row = layout.rowAt (e.y + state.scrollY); row != nullptr && row->track == masterChannel) return workspace.selectTrack (masterChannel);
+    if (const auto* row = layout.rowAt (e.y + state.top()); row != nullptr && row->track == masterChannel) return workspace.selectTrack (masterChannel);
     pressed = find (e.getPosition());
     const auto* t = workspace.scene.track (pressed.track);
     if (t == nullptr) return;
@@ -77,6 +78,8 @@ void TrackList::mouseDown (const juce::MouseEvent& e)
             if (onToggleAutomation) onToggleAutomation (std::exchange (pressed, {}).track);
             break;
 
+        case Part::silence: cure (std::exchange (pressed, {}).track); break;
+
         case Part::edge:
             if (const auto* row = layout.rowOf (pressed.track)) heightBefore = row->height;
             break;
@@ -105,7 +108,7 @@ void TrackList::mouseDrag (const juce::MouseEvent& e)
         {
             if (! change) break;
             e.source.enableUnboundedMouseMovement (true);
-            const auto width = Places (*row, *workspace.scene.track (pressed.track), state.scrollY, getWidth()).fader.getWidth();
+            const auto width = placesOf (*row, *workspace.scene.track (pressed.track)).fader.getWidth();
             const auto level = levelSpec.range.convertFrom0to1 (faderDrag.move ((e.position.x - e.mouseDownPosition.x) / width, e.mods.isShiftDown()));
             (void) change->update ({ { trackRef (pressed.track), "vol", juce::String (level, 2).toStdString() } });
             break;
@@ -122,7 +125,7 @@ void TrackList::mouseDrag (const juce::MouseEvent& e)
         case Part::name:
         {
             if (! isRealDrag (e)) break;
-            const int y = e.y + state.scrollY;
+            const int y = e.y + state.top();
             const auto* over = layout.rowOrLanesAt (juce::jlimit (0, juce::jmax (0, layout.totalHeight() - 1), y));
             const int place = over == nullptr ? 0 : y < over->y + over->height / 2 ? over->y : over->end();
             if (std::exchange (insertionY, place) != place) repaint();
@@ -132,6 +135,7 @@ void TrackList::mouseDrag (const juce::MouseEvent& e)
         case Part::arm:
         case Part::fold:
         case Part::automation:
+        case Part::silence:
         case Part::none:    break;
     }
 }
@@ -173,20 +177,20 @@ bool TrackList::cancelDrag()
 
 void TrackList::mouseMove (const juce::MouseEvent& e)
 {
-    setHoveredLane (layout.laneAt (e.y + state.scrollY));
+    setHoveredLane (layout.laneAt (e.y + state.top()));
     const auto now = find (e.getPosition());
     setMouseCursor (now.part == Part::edge ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor);
     if (now == hovered) return;
 
     for (int track : { hovered.track, now.track })
-        if (const auto* row = layout.rowOf (track)) repaint (0, row->y - state.scrollY, getWidth(), row->height);
+        if (const auto* row = layout.rowOf (track)) repaint (0, row->y - state.top(), getWidth(), row->height);
     hovered = now;
 }
 
 void TrackList::mouseExit (const juce::MouseEvent&)
 {
     setHoveredLane (nullptr);
-    if (const auto* row = layout.rowOf (std::exchange (hovered, {}).track)) repaint (0, row->y - state.scrollY, getWidth(), row->height);
+    if (const auto* row = layout.rowOf (std::exchange (hovered, {}).track)) repaint (0, row->y - state.top(), getWidth(), row->height);
 }
 
 void TrackList::mouseDoubleClick (const juce::MouseEvent& e)
@@ -201,9 +205,58 @@ void TrackList::mouseDoubleClick (const juce::MouseEvent& e)
     }
 }
 
-void TrackList::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)     { if (onWheel) onWheel (e, wheel); }
+void TrackList::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)     { if (! timeline.wheel (e, wheel)) juce::Component::mouseWheelMove (e, wheel); }
 
 //==============================================================================
+/** Does away with what keeps a track silent. */
+void TrackList::cure (int number)
+{
+    using Cause = commands::Silence::Cause;
+    const auto why = workspace.scene.silenceOf (number);
+    const auto* row = layout.rowOf (number);
+    const auto* t = workspace.scene.track (number);
+    if (row == nullptr || t == nullptr) return;
+    workspace.selectTrack (number);
+
+    switch (why.cause)
+    {
+        case Cause::noInstrument:   showDevicePicker (workspace, *this, placesOf (*row, *t).silence, number); break;
+        case Cause::pluginMissing:  if (workspace.onOpenEditor) workspace.onOpenEditor (Editor::devices); break;
+        case Cause::muted:          workspace.setProperty (trackRef (why.by != 0 ? why.by : number), "mute", "off"); break;
+        case Cause::otherSoloed:    unsoloAll(); break;
+        case Cause::levelDown:      workspace.setProperty (trackRef (number), "vol", "0"); break;
+        case Cause::none:           break;
+    }
+}
+
+/** One click has to be enough, also when several are soloed. */
+void TrackList::unsoloAll()
+{
+    ProjectDrag off (workspace, "Unsolo");
+    std::vector<commands::Session::PropertyValue> values;
+    for (auto& t : workspace.scene.trackList()) if (t.solo) values.push_back ({ trackRef (t.number), "solo", "off" });
+    if (const auto status = off.update (values); ! status) return workspace.report (status.error());
+    off.commit();
+}
+
+/** What a click on the reason does. */
+juce::String TrackList::cureOf (int number) const
+{
+    using Cause = commands::Silence::Cause;
+
+    switch (workspace.scene.silenceOf (number).cause)
+    {
+        case Cause::noInstrument:   return "Choose a sound";
+        case Cause::pluginMissing:  return "Show its devices";
+        case Cause::muted:          return "Unmute";
+        case Cause::otherSoloed:    return "Hear all tracks";
+        case Cause::levelDown:      return "0 dB";
+        case Cause::none:           break;
+    }
+
+    return {};
+}
+
 void TrackList::rename (int number)
 {
     const auto* row = layout.rowOf (number);
@@ -215,7 +268,7 @@ void TrackList::rename (int number)
     editor->setJustification (juce::Justification::centredLeft);
     editor->setText (t->name, false);
     addAndMakeVisible (*editor);
-    editor->setBounds (Places (*row, *t, state.scrollY, getWidth()).name.expanded (4, 0));
+    editor->setBounds (placesOf (*row, *t).name.expanded (4, 0));
     editor->selectAll();
     editor->grabKeyboardFocus();
     editor->onReturnKey = editor->onFocusLost = [this, number] { finishRename (number, true); };
@@ -235,7 +288,7 @@ void TrackList::finishRename (int number, bool shouldKeep)
 
 Hint TrackList::hintAt (juce::Point<int> p, juce::ModifierKeys)
 {
-    if (const auto* lane = pressed.track == 0 ? layout.laneAt (p.y + state.scrollY) : nullptr) return { values.nameOf (lane->key) + ", automation", { { "Right click", "Menu" } } };
+    if (const auto* lane = pressed.track == 0 ? layout.laneAt (p.y + state.top()) : nullptr) return { values.nameOf (lane->key) + ", automation", { { "Right click", "Menu" } } };
     const auto over = pressed.track != 0 ? pressed : find (p);
     const auto* t = workspace.scene.track (over.track);
     if (t == nullptr) return { "Tracks", { { shortcutText (Action::addTrack), "New track" } } };
@@ -249,11 +302,13 @@ Hint TrackList::hintAt (juce::Point<int> p, juce::ModifierKeys)
         case Part::solo:    return { t->name + ", solo", { { "Click", t->solo ? "Unsolo" : "Solo" }, { "Drag", "Several tracks" }, { "S", "Shortcut" } } };
         case Part::fader:   return { t->name + ", " + decibelText (t->volume) + " dB", { { "Drag", "Level" }, { "Shift drag", "Fine" }, { "Alt click", "0 dB" } } };
         case Part::fold:    return { t->name, { { "Click", state.folded.count (t->number) > 0 ? "Show its tracks" : "Hide its tracks" } } };
+        case Part::silence: return { t->name + ": " + workspace.scene.silenceText (t->number), { { "Click", cureOf (t->number) } } };
         case Part::edge:    return { t->name, { { "Drag", "Height" }, { "Double click", "Usual height" } } };
         case Part::name:
         case Part::none:    break;
     }
 
-    return { t->name, { { "Click", "Select" }, { "Double click", "Rename" }, { "Drag", "Reorder" }, { "Right click", "Menu" } } };
+    const auto why = workspace.scene.silenceText (t->number);
+    return { why.isEmpty() ? t->name : t->name + ": " + why, { { "Click", "Select" }, { "Double click", "Rename" }, { "Drag", "Reorder" }, { "Right click", "Menu" } } };
 }
 }

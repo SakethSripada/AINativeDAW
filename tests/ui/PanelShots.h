@@ -101,7 +101,7 @@ struct PanelShots
     {
         ui::Settings settings;
         settings.exportFolders = { pack, root };
-        for (const auto page : { ui::SettingsPanel::agents, ui::SettingsPanel::saving })
+        for (const auto page : { ui::SettingsPanel::agents, ui::SettingsPanel::general })
         {
             ui::SettingsPanel::Host host;
             host.agents = [] { return std::vector<std::string> { "agent" }; };

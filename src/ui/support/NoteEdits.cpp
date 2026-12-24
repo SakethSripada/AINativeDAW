@@ -80,10 +80,10 @@ void quantise (NoteList& chosen, Ticks grid, Ticks patternLength)
     }
 }
 
-std::vector<NoteKey> keysOf (const NoteList& notes, int channel)
+std::vector<NoteKey> keysOf (const NoteList& notes, int pattern, int channel)
 {
     std::vector<NoteKey> keys;
-    for (auto& n : notes) keys.push_back ({ channel, n.start, n.pitch });
+    for (auto& n : notes) keys.push_back ({ pattern, channel, n.start, n.pitch });
     return keys;
 }
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/support/Scene.h"
+#include "ui/support/timeline/ViewMotion.h"
 #include <juce_graphics/juce_graphics.h>
 
 namespace daw::ui
@@ -9,7 +10,7 @@ namespace daw::ui
 struct StepLayout
 {
     static constexpr int rowHeight = 30, cellHeight = 22, gap = 2, extraGap = 4, inset = 14;
-    static constexpr int usualWidth = 24, narrowWidth = 14, widest = 40;
+    static constexpr int usualWidth = 24, narrowWidth = 14, widest = 40, widestZoomed = 72;
 
     Ticks step = notation::ticksPerBeat / 4, length = 0, bar = 4 * notation::ticksPerBeat;
     int cellWidth = usualWidth;
@@ -42,11 +43,40 @@ struct StepLayout
         return xOf (index) + (double) (t % step) / (double) step * cellWidth;
     }
 
+    /** The other way around, for any pixel from the first step on. */
+    double timeAt (double x) const
+    {
+        int index = std::clamp ((int) ((x - inset) / (cellWidth + gap)), 0, std::max (0, count() - 1));
+        while (index > 0 && xOf (index) > x) --index;
+        return ((double) index + std::clamp ((x - xOf (index)) / cellWidth, 0.0, 1.0)) * (double) step;
+    }
+
     /** Fills the width with steps, within what is comfortable to hit and to read. */
     void fitTo (int width)
     {
         cellWidth = 0;
         cellWidth = juce::jlimit (narrowWidth, widest, (width - totalWidth()) / juce::jmax (1, count()));
     }
+};
+
+/** Steps have whole pixels at every zoom, and gaps that don't grow with them. */
+class StepShape final : public TimeShape
+{
+public:
+    explicit StepShape (const StepLayout& l) : layout (l) {}
+
+    int cellWidth (double ticksPerPixel) const      { return std::clamp ((int) std::lround ((double) layout.step / ticksPerPixel), StepLayout::narrowWidth, StepLayout::widestZoomed); }
+    double pixelOf (double tick, double ticksPerPixel) const override
+    {
+        const auto l = zoomed (ticksPerPixel);
+        const int index = std::clamp ((int) (tick / (double) l.step), 0, std::max (0, l.count() - 1));
+        return l.xOf (index) + (tick / (double) l.step - index) * l.cellWidth;
+    }
+    double tickAt (double pixel, double ticksPerPixel) const override       { return zoomed (ticksPerPixel).timeAt (pixel); }
+
+private:
+    const StepLayout& layout;
+
+    StepLayout zoomed (double ticksPerPixel) const  { auto l = layout; l.cellWidth = cellWidth (ticksPerPixel); return l; }
 };
 }

@@ -12,7 +12,10 @@ namespace daw::test
 class TimelineBench
 {
 public:
-    explicit TimelineBench (UiFixture& f) : ui (f), image (juce::Image::ARGB, 2 * ui.view->getWidth(), 2 * ui.view->getHeight(), true, juce::SoftwareImageType()) {}
+    explicit TimelineBench (UiFixture& f) : ui (f), image (juce::Image::RGB, 2 * ui.view->getWidth(), 2 * ui.view->getHeight(), true, juce::SoftwareImageType())
+    {
+        ui::motion::isReduced = false;
+    }
 
     void run()
     {
@@ -134,7 +137,7 @@ private:
 
         const auto list = grid.notes();
         std::vector<ui::NoteKey> keys;
-        for (auto& n : list) if (keys.size() < 12) keys.push_back (ui::NoteKey { 1, n.start, n.pitch });
+        for (auto& n : list) if (keys.size() < 12) keys.push_back (ui::NoteKey { view.state().selection.pattern(), 1, n.start, n.pitch });
         view.state().selection.setNotes (keys);
         const auto& first = list.front();
         const juce::Point<int> from { juce::roundToInt (state.axis.toX (first.start + first.length / 2)), juce::roundToInt (state.rows.yOf (first.pitch) - state.scrollY + state.rows.height / 2) };

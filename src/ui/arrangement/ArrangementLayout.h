@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/support/Scene.h"
+#include "ui/support/Snap.h"
 #include <juce_graphics/juce_graphics.h>
 #include <map>
 #include <set>
@@ -11,8 +12,8 @@ namespace daw::ui
 struct ArrangementState
 {
     TimeAxis axis;
-    int scrollY = 0;
-    Ticks grid = 4 * notation::ticksPerBeat;
+    double scrollY = 0.0;
+    Ticks grid = adaptiveGrid;
     std::set<int> folded;               // groups that hide their tracks
     std::map<int, int> heights;         // only of tracks that differ from the default
 
@@ -26,6 +27,9 @@ struct ArrangementState
         auto& asked = openLanes[channel];
         if (std::find (asked.begin(), asked.end(), key) == asked.end()) asked.push_back (key);
     }
+
+    int top() const                                 { return (int) std::lround (scrollY); }     // drawn on whole pixels
+    Ticks step (Ticks bar) const                    { return gridAt (grid, axis, bar, notation::ticksPerBeat / 4); }
 
     static constexpr int trackHeight = 46, groupHeight = 80, masterHeight = 28, laneHeight = 40, smallest = 24, largest = 200;
     static constexpr double finest = 4.0, coarsest = 60000.0;       // ticks per pixel
@@ -44,6 +48,7 @@ public:
 
         int bottom() const      { return y + height; }
         int end() const         { return bottom() + lanesHeight; }
+        bool operator== (const Row&) const = default;
     };
 
     /** The automation of one value. */
@@ -73,6 +78,9 @@ public:
         int colourOf = 0;                               // the track whose colour it has
         bool isAudio = false;
         Ticks fadeIn = 0, fadeOut = 0;                  // of audio
+        int edition = 0;                                // of what is drawn in it
+
+        auto operator<=> (const Block&) const = default;
     };
 
     /** The last three are in the top of audio clips. */
@@ -89,6 +97,7 @@ public:
 
     const std::vector<Row>& rows() const                            { return rowList; }
     const std::vector<Block>& blocks (std::size_t row) const        { return blockLists[row]; }
+    const std::vector<std::vector<Block>>& allBlocks() const        { return blockLists; }
     int totalHeight() const                                         { return rowList.empty() ? 0 : rowList.back().end(); }
 
     /** Heights here are of the content; add the scroll position to a view's own. */
