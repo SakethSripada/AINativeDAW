@@ -350,12 +350,35 @@ playhead is.
 
 ## Third-party plugins
 
-`src/plugins` finds plugins, runs the scan in a second process, and translates between a
-parameter's position and the text the plugin shows for it. Commands use that text, as in
+[plugins.md](plugins.md) says what is supported and what was tried.
+
+`PluginLibrary` (`src/plugins`) knows every plugin on the computer; each engine has one, `PluginLibrary::of`.
+It searches on its own thread and lets a second copy of the program (`scan/ScanProcess.h`) open the files, so
+the application never runs a plugin's code to find out what it is. It remembers for each file when it was
+examined and why it is blocked. `LoadGuard` notes on the disk which plugin is being loaded for a project; a
+note that outlives its program names the plugin that brought it down, which then isn't loaded again until
+the user wants it. VST3, Audio Units and LV2 are hosted by JUCE. `clap/` hosts CLAP and looks like any other
+JUCE plugin to the engine: `ClapHost` is what the plugin talks to, `ClapInstance` what the engine talks to.
+
+Most plugins learn of a new value only with the next block of sound. Whoever asks a plugin for its settings
+calls `ExternalPlugin::deliverNewValues` first (`flushPluginStateToValueTree` does), or they are old.
+
+While a plugin's window is open, `PluginEdits` turns what is done in it into steps of the history: a knob
+becomes a change of that value, anything more a change of all the plugin's settings.
+
+A track can play an output of a plugin elsewhere (`PluginOutput`, part of the track like its fader). The
+plugin's node then has all its channels, and `src/engine/OutputNodes` sends them across the way a sidechain goes.
+
+An instrument with `mpe` on gets its notes from `FingerChannels`, each on a MIDI channel of its own, with
+slides, fine tuning and pan. Other plugins get plain notes.
+
+`PluginParameters` translates between a parameter's position and the text the plugin shows for it. Commands use that text, as in
 `d1.cutoff = 800Hz`. Many plugins read text wrongly, so a value is only accepted if the
 plugin then displays what was asked for. If it doesn't, the position is found by searching.
 
-A plugin that is missing or fails to load keeps its place and its settings in the project.
+A plugin that is missing or fails to load keeps its place and its settings in the project, and is loaded as
+soon as a search finds it. Another format of the same plugin never takes its place, since it could not read
+the settings.
 
 ## Project files
 
@@ -389,6 +412,7 @@ to level, the files add up to the mix. Files for tracks leave the master's devic
 | SIMDe, pugixml | MIT | Needed by sfizz |
 | dr_libs, libaiff, WavPack | Public domain or MIT-0, MIT, BSD-3-Clause | Reading audio files in sfizz |
 | Asio | BSL-1.0 | Local sockets and named pipes for agents |
+| CLAP | MIT | The interface of CLAP plugins (headers only) |
 | nlohmann/json | MIT | The agent protocol |
 | IBM Plex Sans | OFL 1.1 | Interface font |
 | Lucide | ISC, some icons MIT | Interface icons |

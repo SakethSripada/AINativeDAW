@@ -13,7 +13,7 @@ that can be used.
 - [x] Arrangement, step sequencer, piano roll, mixer, device views and browser
 - [x] Recording audio and MIDI, and playing from the computer's keyboard
 - [x] Automation, sends, buses and sections
-- [x] VST3 and Audio Unit plugins with their windows, scanned in a separate process
+- [x] VST3, CLAP, Audio Unit and LV2 plugins with their windows, scanned in a separate process ([plugins.md](plugins.md))
 - [x] Saving, autosave, recovery, and export to WAV, AIFF and FLAC, also per track
 - [x] Proposals by agents with a panel to review them, and a history of every change
 

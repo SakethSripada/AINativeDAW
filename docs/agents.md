@@ -27,8 +27,8 @@ build/src/mcp/daw-mcp         # started by the client
 
 `daw-headless --script <file>` runs a script first, `--samples <folder>` lets agents use the audio
 files in a folder, `--exports <folder>` lets them export into one, `--presets <folder>` is where presets
-are saved, `--sound-packs <folder>` holds the recorded instruments, and `--propose-only` sets the permission below. It doesn't look for
-installed plugins. Both programs take `--socket <address>`, or `DAW_MCP_SOCKET`, to use another
+are saved, `--sound-packs <folder>` holds the recorded instruments, and `--propose-only` sets the permission below. It only
+looks for plugins when it is told to with `plugin.scan()`. Both programs take `--socket <address>`, or `DAW_MCP_SOCKET`, to use another
 address.
 
 ## Tools
@@ -87,6 +87,23 @@ own effect, is refused by name.
 
 `preset.save(d, ...)` saves the chain that came with `d`, with the macros and modulators on its
 track that move it; `preset.save([d1, d3], ...)` saves exactly those devices.
+
+## Plugins
+
+```
+plugin.scan()                                             # looks for plugins while work goes on; read('plugins.scan') says how far it is
+d = device.add(t1, 'surge xt')                            # by any part of the name; 'surge xt clap' asks for one format
+d.'Filter 1 Cutoff' = 800Hz                               # in the plugin's own words; '@0.5' is a position from 0 to 1
+plugin.preset(d, 'Warm Pad')                              # a program or a saved preset; read('d1.presets') lists them
+device.output(d, 'Snare')                                 # one of its outputs on a track of its own
+d.mpe = on                                                # slides, fine tuning and pan of single notes, if the plugin understands MPE
+device.favorite('surge xt')
+```
+
+`read("plugins('reverb')")` finds installed plugins by name, maker, kind (`dynamics`, `delay`, `drums`) or format, and
+`read('d1.params(cutoff)')` a plugin's settings. `read('plugins.blocked')` lists plugins that crashed or could not be
+loaded and why; `plugin.retry('name')` uses one again. `plugin.folder(path)` adds a folder to look in, for agents only
+one they may read.
 
 ## Writing notes
 
