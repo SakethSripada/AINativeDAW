@@ -4,6 +4,7 @@
 #include <cerrno>
 #include <chrono>
 #include <cstdlib>
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/un.h>
 #include <unistd.h>
@@ -48,6 +49,10 @@ bool isOwnUser (Unix::socket& socket)
 
 bool fits (const std::string& address)      { return ! address.empty() && address.size() < sizeof (sockaddr_un::sun_path); }
 
+/** Without this a program that the application starts, such as its plugin scanner, would hold the socket open
+    too, and after a crash the next start would take it for another window that serves agents. */
+void keepFromChildProcesses (int handle)     { fcntl (handle, F_SETFD, FD_CLOEXEC); }
+
 class UnixListener final : public LocalListener
 {
 public:
@@ -66,6 +71,7 @@ public:
     {
         asio::error_code error;
         acceptor.open (Unix(), error);
+        if (! error) keepFromChildProcesses (acceptor.native_handle());
         if (! error) acceptor.bind (Unix::endpoint (path), error);
         if (! error && chmod (path.c_str(), 0600) != 0) error.assign (errno, asio::error::get_system_category());
         if (! error) acceptor.listen (64, error);
@@ -92,6 +98,7 @@ private:
 
             if (! error)
             {
+                keepFromChildProcesses (socket.native_handle());
                 if (isOwnUser (socket)) onClient (std::move (socket));
                 return accept();
             }

@@ -9,6 +9,8 @@
 #include <thread>
 
 #ifndef _WIN32
+ #include <fcntl.h>
+ #include <sys/socket.h>
  #include <sys/stat.h>
 #endif
 
@@ -226,6 +228,23 @@ TEST_CASE_METHOD (Fixture, "only the user can reach the socket", "[mcp]")
     CHECK (! juce::File (address).exists());
     chmod (folder.getFullPathName().toRawUTF8(), 0755);
     CHECK (start (server).find ("only you can open") != std::string::npos);
+}
+
+TEST_CASE_METHOD (Fixture, "programs that the application starts don't get its socket", "[mcp]")
+{
+    REQUIRE (start (server) == "");
+    int listening = 0;
+
+    for (int handle = 3; handle < 256; ++handle)
+    {
+        int listens = 0;
+        socklen_t size = sizeof (listens);
+        if (getsockopt (handle, SOL_SOCKET, SO_ACCEPTCONN, &listens, &size) != 0 || listens == 0) continue;
+        ++listening;
+        CHECK ((fcntl (handle, F_GETFD) & FD_CLOEXEC) != 0);
+    }
+
+    CHECK (listening > 0);
 }
 
 TEST_CASE_METHOD (Fixture, "a socket left by a crash is replaced", "[mcp]")
