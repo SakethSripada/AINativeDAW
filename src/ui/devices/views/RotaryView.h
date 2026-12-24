@@ -17,9 +17,11 @@ private:
     std::array<float, 4> turning {};        // angles in turns and speeds in hertz
 
     juce::Point<float> center() const       { return { (float) getWidth() * 0.5f, (float) getHeight() * 0.40f }; }
-    float radius() const                    { return (float) getHeight() * 0.30f; }
+    /** By its height, but only as far as there is room for the microphones at both sides. */
+    float extent() const                    { return juce::jmin ((float) getHeight(), ((float) getWidth() * 0.5f - 18.0f) / 0.52f); }
+    float radius() const                    { return extent() * 0.30f; }
     float nearestMicrophone() const         { return radius() + 10.0f; }
-    float reachOfMicrophones() const        { return (float) getHeight() * 0.22f; }
+    float reachOfMicrophones() const        { return extent() * 0.22f; }
     juce::Point<float> microphone (float side) const;
 
     std::vector<Handle> handles() const override;

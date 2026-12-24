@@ -199,8 +199,8 @@ TEST_CASE ("views work on a project with nothing in it", "[ui][shell]")
         ui.view->paintEntireComponent (g, true);
     }
 
-    ui.view->perform (Action::addTrack);
-    CHECK (ui.view->state().scene.trackList().size() == 1);
+    REQUIRE (ui.session.run ("a = track.add('A'); device.add(a, 'wavetable')", {}));
     ui.view->perform (Action::newPattern);
-    CHECK (ui.view->state().scene.patternList().size() == 1);
+    CHECK (ui.view->state().target().added);            // offered, and made by its first note
+    CHECK (ui.view->state().scene.patternList().empty());
 }
