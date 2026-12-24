@@ -79,11 +79,11 @@ private:
     }
 
     /** `vibrato` is what the modulation wheel asks for; pressure on the key does the same for one note. */
-    void follow (int samples, float allBend, float vibrato, float share, double sampleRate)
+    void follow (int samples, float allBend, float allPressure, float vibrato, float share, double sampleRate)
     {
         glide.advance (samples);
         heardBend += (bend - heardBend) * share;
-        pressure += (wantedPressure - pressure) * share;
+        pressure += (std::max (wantedPressure, allPressure) - pressure) * share;
         sway += vibratoHz * samples / sampleRate;
         sway -= std::floor (sway);
         pitch = glide.value() + (double) (heardBend + allBend + mostVibrato * std::max (pressure, vibrato) * (float) std::sin (twoPi * sway));
@@ -92,6 +92,7 @@ private:
 
 /** Plays notes on such voices. Voice derives from KeyedVoice and has, with Context what they share:
 
+        bool canGoOn (const Context&) const                 whether a new stroke may go on with what still rings
         void strike (const Context&, bool isRinging)        a new note, also on one that still rings
         void letGo (const Context&, float velocity)
         void tick (const Context&)                          before each piece; pitch and pressure are up to date
@@ -117,10 +118,11 @@ public:
         halfband.reset();
         random = Random (1);
         samplesToTick = 0;
-        bend = heardBend = wheel = heardWheel = 0;
+        bend = heardBend = wheel = heardWheel = channelPressure = 0;
     }
 
     double voiceRate() const                    { return sampleRate * oversampling; }
+    int voiceSamplesPerTick() const             { return samplesPerTick * oversampling; }
     int latencySamples() const                  { return latency; }
 
     /** `atTick` runs before each tick and `afterVoices` gets the sum of the voices, both at the voices'
@@ -140,7 +142,7 @@ public:
                 heardBend += (bend - heardBend) * share();
                 heardWheel += (wheel - heardWheel) * share();
                 atTick();
-                voices.forEachActive ([&] (Voice& v) { v.follow (samplesPerTick, heardBend, heardWheel, share(), sampleRate); v.tick (context); });
+                voices.forEachActive ([&] (Voice& v) { v.follow (samplesPerTick, heardBend, channelPressure, heardWheel, share(), sampleRate); v.tick (context); });
             }
 
             for (; event != block.events.end() && event->sampleOffset <= position; ++event)
@@ -200,12 +202,14 @@ private:
                     if (v.key() == (double) e.pitch) voice = &v;
                     isAlone = isAlone && ! v.isHeld;
                 });
+                const int fadeSamples = (int) std::lround (fadeSeconds * voiceRate());
+                if (voice != nullptr && ! voice->canGoOn (context)) std::exchange (voice, nullptr)->fadeOut (fadeSamples);
                 const bool isRinging = voice != nullptr;
-                if (! isRinging) voice = &voices.claim (polyphony, (int) std::lround (fadeSeconds * voiceRate()));
+                if (! isRinging) voice = &voices.claim (polyphony, fadeSamples);
 
                 const auto seed = ((std::uint64_t) random.bits() << 32) | random.bits();
                 voice->begin ({ e.noteId, (double) e.pitch, e.velocity, e.pan, seed, isAlone }, e.bendSemitones);
-                voice->follow (0, heardBend, heardWheel, 1.0f, sampleRate);
+                voice->follow (0, heardBend, channelPressure, heardWheel, 1.0f, sampleRate);
                 voice->strike (context, isRinging);
                 voice->tick (context);
                 return;
@@ -222,7 +226,7 @@ private:
 
             case NoteEvent::Type::noteBend:         return withId ([&] (Voice& v) { v.bend = e.bendSemitones; });
             case NoteEvent::Type::pressure:         return withId ([&] (Voice& v) { v.wantedPressure = e.value; });
-            case NoteEvent::Type::channelPressure:  return voices.forEachSounding ([&] (Voice& v) { v.wantedPressure = e.value; });
+            case NoteEvent::Type::channelPressure:  channelPressure = e.value; return;
             case NoteEvent::Type::pitchBend:        bend = e.bendSemitones; return;
             case NoteEvent::Type::wheel:            wheel = e.value; return;
             case NoteEvent::Type::timbre:           return;
@@ -235,6 +239,6 @@ private:
     Random random;
     double sampleRate = 48000;
     int oversampling = 2, latency = 0, samplesToTick = 0;
-    float bend = 0, heardBend = 0, wheel = 0, heardWheel = 0;
+    float bend = 0, heardBend = 0, wheel = 0, heardWheel = 0, channelPressure = 0;
 };
 }

@@ -45,10 +45,10 @@ public:
     /** Where they all are together after one sample. */
     float step (float force)            { return stepWith (force, [] (Float4 y, int) { return y; }); }
 
-    /** The same with the first at another level than the rest. */
-    float step (float force, float first, float rest)
+    /** The same with the first two at other levels than the rest. */
+    float step (float force, float first, float second, float rest)
     {
-        const Float4 low (first, rest, rest, rest), others (rest);
+        const Float4 low (first, second, rest, rest), others (rest);
         return stepWith (force, [=] (Float4 y, int m) { return y * (m == 0 ? low : others); });
     }
 

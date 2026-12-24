@@ -40,8 +40,8 @@ void MalletVoice::layOutList (const Build& b, const Context& c, double push)
         if (b.split > 0.0)
         {
             const double off = b.split * (0.3 + 0.2 * (double) m) * (double) (1.0f + 0.3f * Random::hash ((std::uint64_t) std::llround (key() * 100), m));
-            add ({ ratio, off, (float) (share * 0.42), seconds * 0.85f });
             add ({ ratio, 0, (float) (share * 0.64), seconds });
+            add ({ ratio, off, (float) (share * 0.42), seconds * 0.85f });
         }
         else
         {
@@ -71,8 +71,8 @@ void MalletVoice::layOutString (const Build& b, const Context& c, double push)
         if (n <= twins)
         {
             // Across the soundboard the string is held loosely and loses less, so a quiet part of the note lasts longer.
-            add ({ ratio, b.split * std::sqrt (n), (float) (share * 0.28), seconds * 2.0f });
             add ({ ratio, 0, (float) (share * 0.8), seconds });
+            add ({ ratio, b.split * std::sqrt (n), (float) (share * 0.28), seconds * 2.0f });
         }
         else
         {
@@ -83,7 +83,7 @@ void MalletVoice::layOutString (const Build& b, const Context& c, double push)
 
 void MalletVoice::strike (const Context& c, bool isStillRinging)
 {
-    if (! isStillRinging || model != c.model)
+    if (! isStillRinging)
     {
         modes.clear();
         isFirst = true;
@@ -116,7 +116,7 @@ void MalletVoice::strike (const Context& c, bool isStillRinging)
 
 void MalletVoice::tick (const Context& c)
 {
-    if (! isHeld && ! c.isRinging) damping = std::min (1.0, damping + struck::samplesPerTick * 2 / (0.008 * c.voiceRate));
+    if (! isHeld && ! c.isRinging) damping = std::min (1.0, damping + c.samplesPerTick / (0.008 * c.voiceRate));
 
     const double hz = pitchToHz (pitch + (double) c.shift), stop = (double) c.releaseSeconds;
     float loudest = 0;
@@ -140,11 +140,10 @@ void MalletVoice::tick (const Context& c)
         modes.use (last);
     }
 
-    const int samples = struck::samplesPerTick * (c.voiceRate >= 80000 ? 2 : 1);
     const float place = std::clamp ((float) octavesFrom (key()) / 2.5f, -1.0f, 1.0f) * c.width;
     const float side = std::clamp (press.pan + place, -1.0f, 1.0f), angle = (side + 1.0f) * (float) (pi / 4);
-    aim (left, side == 0.0f ? 1.0f : std::cos (angle) * std::numbers::sqrt2_v<float>, samples, isFirst);
-    aim (right, side == 0.0f ? 1.0f : std::sin (angle) * std::numbers::sqrt2_v<float>, samples, isFirst);
+    aim (left, side == 0.0f ? 1.0f : std::cos (angle) * std::numbers::sqrt2_v<float>, c.samplesPerTick, isFirst);
+    aim (right, side == 0.0f ? 1.0f : std::sin (angle) * std::numbers::sqrt2_v<float>, c.samplesPerTick, isFirst);
     isFirst = false;
 
     loudness = std::min (1.0f, loudest) + (mallet.isActive() ? strength : 0.0f);
@@ -153,12 +152,14 @@ void MalletVoice::tick (const Context& c)
 
 void MalletVoice::render (const Context& c, struck::Piece& out, int samples)
 {
+    // The tubes stand under the note itself, with its twin if it has one, and carry little of its overtones.
+    const bool isSplit = numPartials > 1 && partials[1].ratio == partials[0].ratio;
     float motor = c.motorGain;
 
     for (int i = 0; i < samples; ++i)
     {
-        // The tubes stand under the note itself and carry little of its overtones.
-        float y = modes.step (mallet.next(), motor, 1.0f - 0.25f * (1.0f - motor)) + knock.next();
+        const float overtones = 1.0f - 0.25f * (1.0f - motor);
+        float y = modes.step (mallet.next(), motor, isSplit ? motor : overtones, overtones) + knock.next();
         motor += c.motorStep;
         if (isFading()) y *= fade.next();
         out.left[(std::size_t) i] += y * left.value;

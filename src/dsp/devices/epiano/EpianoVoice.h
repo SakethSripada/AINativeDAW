@@ -11,6 +11,7 @@ namespace daw::dsp::epiano
 struct Context
 {
     double voiceRate = 96000;
+    int samplesPerTick = 64;                    // at that rate
     Model model = Model::tine;
     float hardness = 0.5f, bell = 0.5f, wear = 0, position = 0.45f, distance = 0.5f, decay = 1, damperSeconds = 0.13f;
     float damperNoise = 0.3f, keyNoise = 0.25f, dynamics = 0.65f, touch = 0, width = 0;
@@ -23,6 +24,7 @@ struct Context
 class EpianoVoice final : public struck::KeyedVoice
 {
 public:
+    bool canGoOn (const Context& c) const       { return model == c.model; }
     void strike (const Context&, bool isRinging);
     void letGo (const Context&, float velocity);
     void tick (const Context&);

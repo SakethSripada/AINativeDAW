@@ -49,4 +49,31 @@ inline double clickAt (const std::vector<float>& audio, std::size_t place, std::
     const float usual = std::max (largestBend (audio, place - around, place - 64), largestBend (audio, place + 512, place + around));
     return (double) largestBend (audio, place - 64, place + 512) / std::max (1.0e-6, (double) usual);
 }
+
+/** A device that plays a key while a setting jumps in the middle, for clickAt. */
+inline std::vector<float> withStep (Processor& device, std::string_view id, float value, float key = 48)
+{
+    auto audio = play (device, 24064, std::array { on (0, 1, key) }).left;
+    set (device, id, value);
+    const auto after = play (device, 24064, {}).left;
+    audio.insert (audio.end(), after.begin(), after.end());
+    return audio;
+}
+
+/** How far a held note's pitch swings, in cents, where the pressure on the channel came before the key. */
+inline double swingFromPressure (Processor& device, float pressure = 1)
+{
+    NoteEvent touch;
+    touch.type = Type::channelPressure;
+    touch.value = pressure;
+    const auto audio = play (device, 48000, std::array { touch, on (64, 1, 69, 0.1f) }).left;
+    double low = 1000, high = 0;
+    for (std::size_t at = 9600; at < 40000; at += 480)
+    {
+        const double pitch = pitchOf (audio, at, 960);
+        low = std::min (low, pitch);
+        high = std::max (high, pitch);
+    }
+    return 100 * (high - low);
+}
 }

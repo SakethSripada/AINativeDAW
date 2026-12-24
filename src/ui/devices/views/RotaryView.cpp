@@ -14,18 +14,20 @@ void CabinetDisplay::refresh()
 /** They stand on an arc in front of the cabinet, up to opposite sides of it. */
 juce::Point<float> CabinetDisplay::microphone (float side) const
 {
-    const float angle = side * value ("width") * 0.01f * juce::MathConstants<float>::halfPi, far = radius() + 10.0f + value ("distance") * 0.01f * (float) getHeight() * 0.22f;
+    const float angle = side * value ("width") * 0.01f * juce::MathConstants<float>::halfPi, far = nearestMicrophone() + value ("distance") * 0.01f * reachOfMicrophones();
     return center() + juce::Point<float> (std::sin (angle), std::cos (angle)) * far;
 }
 
 std::vector<DeviceDisplay::Handle> CabinetDisplay::handles() const
 {
-    // To the side opens the pair, and away from the cabinet moves both back.
-    const auto at = microphone (1.0f);
-    const float spread = value ("width"), far = value ("distance");
-    return { { "Microphones", at,
-               { "width", [at, spread, reach = radius()] (float x) { return juce::jlimit (0.0, 100.0, (double) (spread + (x - at.x) * 70.0f / reach)); } },
-               { "distance", [at, far, height = (float) getHeight()] (float y) { return juce::jlimit (0.0, 100.0, (double) (far + (y - at.y) * 100.0f / (height * 0.22f))); } } } };
+    // Around the cabinet opens the pair, and away from it moves both back.
+    const auto valuesAt = [middle = center(), nearest = nearestMicrophone(), reach = reachOfMicrophones()] (juce::Point<float> p)
+    {
+        const auto away = p - middle;
+        const float angle = std::atan2 (std::abs (away.x), away.y) / juce::MathConstants<float>::halfPi;
+        return juce::Point<double> (juce::jlimit (0.0, 100.0, 100.0 * (double) angle), juce::jlimit (0.0, 100.0, 100.0 * (double) ((away.getDistanceFromOrigin() - nearest) / reach)));
+    };
+    return { { "Microphones", microphone (1.0f), { "width", {} }, { "distance", {} }, false, valuesAt } };
 }
 
 void CabinetDisplay::draw (juce::Graphics& g)

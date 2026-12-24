@@ -127,8 +127,16 @@ void DeviceDisplay::mouseDrag (const juce::MouseEvent& e)
     const auto at = drag->start.at + drag->moved;
 
     std::vector<ShownDevice::Value> changes;
-    if (auto& x = drag->start.x; ! x.id.empty()) changes.push_back ({ x.id, x.valueAt (at.x) });
-    if (auto& y = drag->start.y; ! y.id.empty()) changes.push_back ({ y.id, y.valueAt (at.y) });
+    if (const auto& both = drag->start.valuesAt)
+    {
+        const auto values = both (at);
+        changes = { { drag->start.x.id, values.x }, { drag->start.y.id, values.y } };
+    }
+    else
+    {
+        if (auto& x = drag->start.x; ! x.id.empty()) changes.push_back ({ x.id, x.valueAt (at.x) });
+        if (auto& y = drag->start.y; ! y.id.empty()) changes.push_back ({ y.id, y.valueAt (at.y) });
+    }
     device.change (changes);
 }
 

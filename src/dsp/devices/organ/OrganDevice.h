@@ -22,7 +22,7 @@ public:
     void setParameter (std::size_t index, float value) override { settings.set (index, value); }
     void process (Block&) override;
     int latencySamples() const override                         { return voices.latencySamples(); }
-    double tailSeconds() const override                         { return 0.06; }
+    double tailSeconds() const override                         { return 0.25; }
 
 private:
     void tick();

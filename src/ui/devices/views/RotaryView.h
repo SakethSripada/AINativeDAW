@@ -18,6 +18,8 @@ private:
 
     juce::Point<float> center() const       { return { (float) getWidth() * 0.5f, (float) getHeight() * 0.40f }; }
     float radius() const                    { return (float) getHeight() * 0.30f; }
+    float nearestMicrophone() const         { return radius() + 10.0f; }
+    float reachOfMicrophones() const        { return (float) getHeight() * 0.22f; }
     juce::Point<float> microphone (float side) const;
 
     std::vector<Handle> handles() const override;

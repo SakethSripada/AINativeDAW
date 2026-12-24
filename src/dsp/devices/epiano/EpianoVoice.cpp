@@ -109,7 +109,7 @@ void EpianoVoice::tick (const Context& c)
     const double hz = pitchToHz (pitch + (double) c.shift + stretched + 0.07 * wear * (double) ownTune);
 
     // The felt touches down over a few milliseconds and stops the high modes at once.
-    if (! isHeld) damping = std::min (1.0, damping + struck::samplesPerTick * 2 / (0.012 * releaseScale * c.voiceRate));
+    if (! isHeld) damping = std::min (1.0, damping + c.samplesPerTick / (0.012 * releaseScale * c.voiceRate));
 
     const double ring = b.seconds * std::exp2 (-b.secondsPerOctave * octaves) * (double) c.decay;
     const double stop = (double) c.damperSeconds * releaseScale * std::exp2 (-0.35 * octaves);
@@ -124,14 +124,13 @@ void EpianoVoice::tick (const Context& c)
     // Near the pole the field is narrow, so the same swing goes through more of it.
     const double narrow = std::exp2 (1.1 - 2.2 * (double) c.distance + 0.3 * wear * (double) ownTone);
     const double loud = model == Model::tine ? 0.55 / (narrow * twoPi * hz) * c.voiceRate : 0.5 / narrow;
-    const int samples = struck::samplesPerTick * (c.voiceRate >= 80000 ? 2 : 1);
-    aim (reach, (float) narrow, samples, isFirst);
-    aim (offset, c.position * 1.25f + 0.12f * c.wear * ownTone, samples, isFirst);
-    aim (scale, (float) (loud * std::sqrt (narrow)), samples, isFirst);
+    aim (reach, (float) narrow, c.samplesPerTick, isFirst);
+    aim (offset, c.position * 1.25f + 0.12f * c.wear * ownTone, c.samplesPerTick, isFirst);
+    aim (scale, (float) (loud * std::sqrt (narrow)), c.samplesPerTick, isFirst);
 
     const float place = std::clamp ((float) octaves / 2.5f, -1.0f, 1.0f) * c.width, side = std::clamp (press.pan + place, -1.0f, 1.0f), angle = (side + 1.0f) * (float) (pi / 4);
-    aim (left, side == 0.0f ? 1.0f : std::cos (angle) * std::numbers::sqrt2_v<float>, samples, isFirst);
-    aim (right, side == 0.0f ? 1.0f : std::sin (angle) * std::numbers::sqrt2_v<float>, samples, isFirst);
+    aim (left, side == 0.0f ? 1.0f : std::cos (angle) * std::numbers::sqrt2_v<float>, c.samplesPerTick, isFirst);
+    aim (right, side == 0.0f ? 1.0f : std::sin (angle) * std::numbers::sqrt2_v<float>, c.samplesPerTick, isFirst);
     highPass = 1.0 - std::exp (-twoPi * 35.0 / c.voiceRate);
     if (isFirst) lastFlux = blocked = fluxAt (0);
     isFirst = false;

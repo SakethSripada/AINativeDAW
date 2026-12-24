@@ -182,3 +182,45 @@ TEST_CASE ("the mallets sound the same at every sample rate", "[dsp][mallet]")
         }
     }
 }
+
+TEST_CASE ("a bar that still rings fades when another model is struck in its place", "[dsp][mallet]")
+{
+    auto device = modeled (make, { { "model", (float) vibraphone }, { "noise", 0 }, { "hardness", 0 }, { "tone", 20 } });
+    auto audio = play (*device, 24064, std::array { on (0, 1, 48) }).left;
+    set (*device, "model", (float) marimba);
+    const auto after = play (*device, 24064, std::array { on (0, 2, 48, 0.05f) }).left;
+    audio.insert (audio.end(), after.begin(), after.end());
+    CHECK (clickAt (audio, 24064) < 2.5);
+}
+
+TEST_CASE ("the motor moves the notes of strings too", "[dsp][mallet]")
+{
+    const auto swing = [] (float depth)
+    {
+        const auto audio = note ({ { "model", (float) harp }, { "motorDepth", depth }, { "motorRate", 4 }, { "tone", 0 } }, 60, 0.8f, 1.5).left;
+        double most = 0;
+        for (double t = 0.3; t < 1.2; t += 0.02) most = std::max (most, std::abs (levelBetween (audio, t, t + 0.02) - levelBetween (audio, t + 0.12, t + 0.14)));
+        return most;
+    };
+    CHECK (swing (90) > swing (0) + 5);
+}
+
+TEST_CASE ("dampers stop the mallets as quickly at every sample rate", "[dsp][mallet]")
+{
+    const auto fall = [] (double rate)
+    {
+        auto device = modeled (make, { { "model", (float) vibraphone }, { "ring", 0 }, { "release", 60 } }, rate);
+        const auto audio = play (*device, (std::size_t) rate, std::array { on (0, 1, 60), off ((int) (0.5 * rate), 1) }).left;
+        return levelBetween (audio, 0.5, 0.52, rate) - levelBetween (audio, 0.46, 0.48, rate);
+    };
+    const double usual = fall (48000);
+    for (double rate : { 44100.0, 96000.0, 192000.0 }) CHECK (std::abs (fall (rate) - usual) < 0.7);
+}
+
+TEST_CASE ("new notes of the mallets feel the pressure that is there", "[dsp][mallet]")
+{
+    auto device = modeled (make, { { "model", (float) vibraphone }, { "noise", 0 }, { "hardness", 0 }, { "tone", 0 } });
+    CHECK (swingFromPressure (*device) > 40);
+    device->reset();
+    CHECK (swingFromPressure (*device, 0) < 10);
+}

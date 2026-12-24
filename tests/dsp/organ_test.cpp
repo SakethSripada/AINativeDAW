@@ -165,3 +165,32 @@ TEST_CASE ("the organ is clean at every rate, and silent once its keys are up", 
     const auto audio = play (*device, 96000, std::array { on (0, 1, 48), on (100, 2, 60), off (24000, 1), off (24000, 2) }).left;
     CHECK (levelBetween (audio, 1.2, 2) < -100);
 }
+
+TEST_CASE ("a held key goes over to other wheels without a click", "[dsp][organ]")
+{
+    const std::initializer_list<Setting> quiet { { "click", 0 } };
+    const auto click = [&] (std::string_view id, float value, float key, int bar)
+    {
+        INFO (id << " to " << value);
+        auto device = withDrawbars ({ { bar, 8.0f } }, quiet);
+        CHECK (clickAt (withStep (*device, id, value, key), 24064) < 2.5);
+    };
+
+    for (float steps : { 1.0f, 2.0f, 12.0f, -5.0f }) click ("transpose", steps, 48, 3);
+    for (float cents : { 49.0f, 60.0f, 100.0f }) click ("tune", cents, 48, 3);
+    click ("foldback", 0, 90, 9);
+}
+
+TEST_CASE ("drive of the organ opens without a click", "[dsp][organ]")
+{
+    auto device = withDrawbars ({ { 3, 8.0f } }, { { "click", 0 } });
+    CHECK (clickAt (withStep (*device, "drive", 0.5f), 24064) < 2);
+}
+
+TEST_CASE ("new notes of the organ feel the pressure that is there", "[dsp][organ]")
+{
+    auto device = withDrawbars ({ { 3, 8.0f } });
+    CHECK (swingFromPressure (*device) > 40);
+    device->reset();
+    CHECK (swingFromPressure (*device, 0) < 10);
+}

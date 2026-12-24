@@ -24,6 +24,7 @@ struct Context
 class OrganVoice final : public struck::KeyedVoice
 {
 public:
+    bool canGoOn (const Context&) const         { return true; }
     void strike (const Context&, bool isRinging);
     void letGo (const Context&, float velocity);
     void tick (const Context&);
@@ -35,10 +36,12 @@ private:
     using Lanes = std::array<float, (std::size_t) numLanes>;
 
     void moveContacts();
+    double phaseAt (const Context&, std::size_t contact) const;     // in turns, where its wheel stands
 
     std::array<int, numDrawbars> wheels {};
     std::array<double, numDrawbars> ownPhase {}, ownHz {};      // of wheels that this key has to itself, or is bent away from
     alignas (32) Lanes contact {}, wanted {};
+    std::array<bool, numDrawbars> isOutOfRange {};              // so that its contact stays open
     std::array<int, numDrawbars> closesAt {}, bouncesAt {}, opensAt {};
     int age = 0, settled = 0;                   // in samples; when the last contact has stopped moving
     float loudness = 0, knock = 0, slew = 1;

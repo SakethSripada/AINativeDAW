@@ -16,6 +16,7 @@ void MalletDevice::prepare (const Setup& setup)
     sampleRate = setup.sampleRate;
     voices.prepare (sampleRate);
     context.voiceRate = voices.voiceRate();
+    context.samplesPerTick = voices.voiceSamplesPerTick();
     reset();
 }
 
@@ -45,7 +46,7 @@ void MalletDevice::updateTail()
     const auto& b = buildOf (settings.whole (model));
     double longest = b.shape == Shape::string ? b.seconds * 2.0 : 0.0;
     if (b.shape != Shape::string) for (auto& m : b.modes) longest = std::max (longest, (double) m.seconds);
-    tail.store (std::min (60.0, 1.6 * longest * std::exp2 (b.shorter) * (double) settings.goal (decay) * 0.01), std::memory_order_relaxed);
+    tail.store (std::min (60.0, 1.9 * longest * std::exp2 (b.shorter) * (double) settings.goal (decay) * 0.01), std::memory_order_relaxed);
 }
 
 void MalletDevice::tuneBody()

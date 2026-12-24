@@ -92,6 +92,7 @@ void MalletView::refresh()
     DeviceView::refresh();
     display.refresh();
     setUsed ("release", ! device.isOn ("ring"));
+    setUsed ("body", dsp::mallet::buildOf (device.choice ("model")).body[0].level > 0.0f);
     setUsed ("motorRate", device.value ("motorDepth") > 0.0f);
 }
 

@@ -39,6 +39,9 @@ protected:
         juce::Point<float> at;
         Axis x, y;                          // either may be left out
         bool isLine = false;                // a marker as high as the drawing, instead of a point
+
+        /** Instead of the axes' own, where each of the two values depends on both directions. */
+        std::function<juce::Point<double> (juce::Point<float>)> valuesAt {};
     };
 
     ShownDevice& device;

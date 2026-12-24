@@ -11,6 +11,7 @@ namespace daw::dsp::mallet
 struct Context
 {
     double voiceRate = 96000;
+    int samplesPerTick = 64;                    // at that rate
     int model = 0;
     bool isRinging = true;
     float hardness = 0.5f, position = 0.4f, noise = 0.3f, decay = 1, tone = 0.5f, stiffness = 0.5f;
@@ -22,6 +23,7 @@ struct Context
 class MalletVoice final : public struck::KeyedVoice
 {
 public:
+    bool canGoOn (const Context& c) const       { return model == c.model; }
     void strike (const Context&, bool isRinging);
     void letGo (const Context&, float)          {}
     void tick (const Context&);

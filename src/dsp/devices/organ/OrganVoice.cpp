@@ -17,6 +17,7 @@ void OrganVoice::strike (const Context& c, bool isRinging)
     {
         contact.fill (0.0f);
         ownPhase.fill (0.0);
+        wheels.fill (never);
     }
 
     loudness = 1.0f - c.dynamics * (1.0f - std::pow (press.velocity, 1.3f));
@@ -45,6 +46,12 @@ void OrganVoice::letGo (const Context& c, float velocity)
     settled = age + (int) spread + 2;
 }
 
+double OrganVoice::phaseAt (const Context& c, std::size_t i) const
+{
+    const bool isShared = wheels[i] >= 0 && wheels[i] < numWheels;
+    return (isShared ? c.phase[(std::size_t) wheels[i]] : 0.0) + ownPhase[i];
+}
+
 void OrganVoice::tick (const Context& c)
 {
     const double nearest = std::round (key() + (double) std::round (c.shift)), away = pitch + (double) c.shift - nearest;
@@ -52,12 +59,21 @@ void OrganVoice::tick (const Context& c)
 
     for (std::size_t i = 0; i < wheels.size(); ++i)
     {
-        const int wheel = wheelOfKey ((int) nearest) + drawbarSteps[i];
-        wheels[i] = c.isFolded ? folded (wheel) : wheel;
+        const int plain = wheelOfKey ((int) nearest) + drawbarSteps[i], wheel = c.isFolded ? folded (plain) : plain;
+
+        // A contact that gets another wheel while it sounds goes on from where the last one stood.
+        if (wheel != wheels[i])
+        {
+            const double before = phaseAt (c, i);
+            const bool isNew = std::exchange (wheels[i], wheel) == never;
+            if (! isNew) ownPhase[i] += before - phaseAt (c, i);
+        }
+
         const bool isShared = wheels[i] >= 0 && wheels[i] < numWheels;
         const double hz = isShared ? c.hz[(std::size_t) wheels[i]] : hzOfWheel (wheels[i]);
         ownHz[i] = isShared ? hz * (bent - 1.0) : hz * bent;
-        if (hz * bent > 19500.0) wheels[i] = never;
+        const bool isAbove = hz * bent > 19500.0;
+        if (std::exchange (isOutOfRange[i], isAbove) != isAbove) settled = std::max (settled, age + 1);
     }
 
     // From three milliseconds, which is silent, to a fiftieth of one. Contacts that open spark less.
@@ -74,7 +90,7 @@ void OrganVoice::moveContacts()
     for (std::size_t i = 0; i < closesAt.size(); ++i)
     {
         const bool isBouncing = age >= bouncesAt[i] && age < bouncesAt[i] + (bouncesAt[i] - closesAt[i]) / 2;
-        wanted[i] = age >= closesAt[i] && ! isBouncing && age < opensAt[i] ? 1.0f : 0.0f;
+        wanted[i] = ! isOutOfRange[i] && age >= closesAt[i] && ! isBouncing && age < opensAt[i] ? 1.0f : 0.0f;
     }
 }
 
@@ -84,10 +100,9 @@ void OrganVoice::render (const Context& c, struck::Piece& out, int samples)
 
     for (std::size_t i = 0; i < wheels.size(); ++i)
     {
-        if (wheels[i] == never) continue;
         const bool isShared = wheels[i] >= 0 && wheels[i] < numWheels;
         const auto w = (std::size_t) std::clamp (wheels[i], 0, numWheels - 1);
-        const double start = (isShared ? c.phase[w] : 0.0) + ownPhase[i];
+        const double start = phaseAt (c, i);
         phases[i] = (float) (start - std::floor (start));
         steps[i] = (float) (((isShared ? c.hz[w] : 0.0) + ownHz[i]) / c.voiceRate);
         gains[i] = c.drawbars[i] * loudness;

@@ -15,6 +15,7 @@ void EpianoDevice::prepare (const Setup& setup)
     sampleRate = setup.sampleRate;
     voices.prepare (sampleRate);
     context.voiceRate = voices.voiceRate();
+    context.samplesPerTick = voices.voiceSamplesPerTick();
     amplifier.prepare (context.voiceRate);
     reset();
 }
@@ -31,7 +32,8 @@ void EpianoDevice::reset()
 void EpianoDevice::setParameter (std::size_t index, float value)
 {
     settings.set (index, value);
-    if (index == damper) tail.store (0.05 + 0.001 * (double) value * 2.2, std::memory_order_relaxed);
+    // The lowest keys stop last, most of all when they are let go slowly.
+    if (index == damper) tail.store (0.05 + 0.001 * (double) value * 3.2, std::memory_order_relaxed);
 }
 
 void EpianoDevice::tick()

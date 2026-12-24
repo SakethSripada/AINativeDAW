@@ -148,3 +148,46 @@ TEST_CASE ("tremolo swells or moves from side to side", "[dsp][epiano]")
     CHECK (swing (1, false) < 0.1);
     CHECK (swing (2, false) > 18);
 }
+
+TEST_CASE ("drive that opens from nothing doesn't click", "[dsp][epiano]")
+{
+    for (float model : { 0.0f, 1.0f })
+    {
+        auto device = modeled (make, { { "model", model }, { "wear", 0 }, { "keyNoise", 0 }, { "bell", 0 }, { "drive", 0 } });
+        CHECK (clickAt (withStep (*device, "drive", 0.5f), 24064) < 2);
+    }
+}
+
+TEST_CASE ("a key that is struck again after the model changed plays the new one", "[dsp][epiano]")
+{
+    const auto struck = [] (bool hadTine)
+    {
+        auto device = modeled (make, { { "model", hadTine ? 0.0f : 1.0f }, { "wear", 0 }, { "damper", 3000 }, { "damperNoise", 0 } });
+        play (*device, 24000, std::array { on (0, 1, 48, 0.3f), off (12000, 1) });
+        set (*device, "model", 1);
+        play (*device, 512, {});
+        return play (*device, 48000, std::array { on (0, 2, 48) }).left;
+    };
+    const auto before = struck (true), always = struck (false);
+    for (int n = 2; n <= 4; ++n) CHECK (std::abs (partial (before, 48, n) - partial (always, 48, n)) < 2);
+}
+
+TEST_CASE ("the felt is as quick at every sample rate", "[dsp][epiano]")
+{
+    const auto fall = [] (double rate)
+    {
+        auto device = modeled (make, { { "damperNoise", 0 } }, rate);
+        const auto audio = play (*device, (std::size_t) rate, std::array { on (0, 1, 48), off ((int) (0.5 * rate), 1) }).left;
+        return levelBetween (audio, 0.5, 0.52, rate) - levelBetween (audio, 0.46, 0.48, rate);
+    };
+    const double usual = fall (48000);
+    for (double rate : { 44100.0, 96000.0, 192000.0 }) CHECK (std::abs (fall (rate) - usual) < 0.7);
+}
+
+TEST_CASE ("new notes of the electric piano feel the pressure that is there", "[dsp][epiano]")
+{
+    auto device = modeled (make, { { "wear", 0 }, { "bell", 0 }, { "keyNoise", 0 } });
+    CHECK (swingFromPressure (*device) > 40);
+    device->reset();
+    CHECK (swingFromPressure (*device, 0) < 10);
+}
