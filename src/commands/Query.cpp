@@ -10,6 +10,7 @@
 #include "commands/Properties.h"
 #include "commands/SongCommands.h"
 #include "commands/SendCommands.h"
+#include "commands/Silence.h"
 #include "commands/Selection.h"
 #include "commands/SoundQueryText.h"
 #include "commands/WarpCommands.h"
@@ -44,7 +45,7 @@ std::string automatedNames (const Project& p, Ref ref)
 std::string place (const Project& p, notation::Ticks ticks)     { return notation::printPosition (p.toPosition (ticks)); }
 
 /** Everything about a track that differs from a new one, on one line. */
-std::string trackLine (const Project& p, const te::Track& track)
+std::string trackLine (const Project& p, const te::Track& track, const std::map<int, Silence>& silent)
 {
     const Ref ref { Kind::track, Project::numberOf (track.state) };
     std::string text = ref.toString() + " " + quoteText (p.nameOf (ref));
@@ -65,7 +66,12 @@ std::string trackLine (const Project& p, const te::Track& track)
     const auto sends = describeSends (p, ref);
     std::string modulators;
     for (auto* m : p.modulatorsOn (ref)) modulators += " " + Ref { Kind::modulator, Project::numberOf (m->state) }.toString() + " " + quoteUnlessWord (m->getName().toStdString());
-    return text + describeRoutesTo (p, ref) + devices + (sends.empty() ? "" : " | sends " + sends) + (modulators.empty() ? "" : " | modulators" + modulators);
+
+    std::string silence;
+    if (const auto found = silent.find (ref.number); found != silent.end())
+        silence = " | silent: " + (found->second.cause == Silence::Cause::noInstrument ? std::string ("no instrument") : describe (p, found->second));
+
+    return text + describeRoutesTo (p, ref) + devices + (sends.empty() ? "" : " | sends " + sends) + (modulators.empty() ? "" : " | modulators" + modulators) + silence;
 }
 
 /** The swing and groove of the song or a pattern, where they aren't the usual ones. */
@@ -154,7 +160,8 @@ std::string songText (const Session& session)
 
     if (const auto changes = describeSongTime (p); ! changes.empty()) text += "\n" + changes;
     if (const auto sections = sectionsLine (p); ! sections.empty()) text += "\n" + sections;
-    for (auto* track : p.tracks()) text += "\n" + trackLine (p, *track);
+    const auto silent = silentTracks (p);
+    for (auto* track : p.tracks()) text += "\n" + trackLine (p, *track, silent);
     text += "\nmaster vol=" + value (p, { Kind::master }, "vol");
     for (auto& pattern : patterns::all (p)) text += "\n" + patternLine (p, pattern);
     return text + audioClipLines (p);
@@ -172,7 +179,7 @@ std::string describe (const Session& session, Ref ref)
         case Kind::track:
         {
             auto& track = *p.track (ref.number);
-            auto text = trackLine (p, track);
+            auto text = trackLine (p, track, silentTracks (p));
 
             for (auto& pattern : patterns::all (p))
                 if (patterns::ownerOf (p, pattern) == &track)
@@ -291,12 +298,13 @@ Result<std::string> readItem (const Session& session, const std::string& item, c
     {
         const auto refs = select (p, name, inside);
         if (! refs) return refs.error();
+        const auto silent = name == "tracks" ? silentTracks (p) : std::map<int, Silence>();
         std::string text;
 
         for (auto ref : *refs)
         {
             text += text.empty() ? "" : "\n";
-            if (ref.kind == Kind::track)        text += trackLine (p, *p.track (ref.number));
+            if (ref.kind == Kind::track)        text += trackLine (p, *p.track (ref.number), silent);
             else if (ref.kind == Kind::pattern) text += patternLine (p, patterns::find (p, ref.number));
             else if (ref.kind == Kind::clip)    text += clipLine (p, clips::find (p, ref.number));
             else                                text += describe (session, ref);
