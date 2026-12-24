@@ -67,6 +67,7 @@ inline const juce::Identifier startsPresetChain { "dawStartsPresetChain" };    /
 
 // On audio clips, beside what the engine keeps itself.
 inline const juce::Identifier fileTempo   { "dawFileTempo" };    // beats per minute
+inline const juce::Identifier isTempoAssumed { "dawIsTempoAssumed" };    // it is only what the song had
 inline const juce::Identifier keepsPitch  { "dawKeepsPitch" };   // when the speed changes
 inline const juce::Identifier stretch     { "dawStretch" };      // drums, voice or song; found out without it
 inline const juce::Identifier handOver    { "dawHandOver" };     // on the equalizer of a handover; see MashupCommands

@@ -159,6 +159,33 @@ TEST_CASE_METHOD (Song, "the cutting tool cuts at an attack, and a click plays f
     CHECK (transport.position() == Approx (2 * bar + 2 * beat).margin (60));
 }
 
+TEST_CASE_METHOD (Song, "a file whose tempo nobody has said shows and follows the one that was found", "[ui][audio]")
+{
+    run ("song.tempo = 90; clip.delete(c1); c = audio.add(t1, '" + file.getFile().getFullPathName().toStdString() + "', at=3)");
+    view->state().selection.selectClip (2, 1, 0);
+    auto& header = audio->fileHeader();
+    CHECK (header.tempoField().text() == "120.00 BPM");
+    CHECK (header.lengthText() == "4 bars");
+    const auto length = view->state().scene.clip (2)->length;
+
+    audio->toggle ("follow").onClick();
+    CHECK (valueOf ("c2.follow") == "on");
+    CHECK (header.tempoField().text() == "120.00 BPM");
+    CHECK (view->state().scene.clip (2)->length == Approx (length * 120.0 / 90.0).margin (2));      // all of it, now as long as its beats
+    REQUIRE (session.undo());
+
+    header.halfButton().onClick();
+    CHECK (header.tempoField().text() == "60.00 BPM");
+    REQUIRE (session.undo());
+
+    // One that was said counts, whatever was found.
+    run ("c2.tempo = 100bpm");
+    CHECK (header.tempoField().text() == "100.00 BPM");
+    audio->toggle ("follow").onClick();
+    CHECK (valueOf ("c2.tempo") == "100bpm");
+    CHECK (valueOf ("c2.follow") == "on");
+}
+
 TEST_CASE_METHOD (Song, "the header tells what the file is and counts it anew", "[ui][audio]")
 {
     auto& header = audio->fileHeader();

@@ -61,5 +61,8 @@ struct AudioState
 
     /** The beat of the file at a place on the axis, counted as its pins are, if the clip follows the tempo. */
     double beatAt (double place) const;
+
+    /** Of the file by itself: what was found if nobody has said it. */
+    double tempo() const;
 };
 }

@@ -40,6 +40,27 @@ std::string nameSays (const std::optional<MusicalKey>& named, const audio::FileA
 }
 }
 
+namespace
+{
+/** Counts a tempo twice as fast or half as fast, whichever needs the least stretching. */
+double levelFor (double tempo, double song)     { return std::exp2 (std::round (juce::jlimit (-1.0, 1.0, std::log2 (song / tempo)))); }
+}
+
+Reading withFoundBeats (const Project& project, const te::WaveAudioClip& clip, Reading r)
+{
+    const auto found = audio::analyze (audioclips::fileOf (clip));
+    if (! found || (*found)->tempo <= 0) return r;
+
+    const auto start = notation::fromBeats (clip.getStartBeat().inBeats());
+    r.markers = (*found)->markers (levelFor ((*found)->tempo, songtime::tempoAt (project.edit(), start)));
+    const auto beats = r.beats();
+    r.fileTempo = beats.tempo();
+
+    // Within a hundredth of a beat it is on the beat already.
+    if (! r.reversed && ! r.loops) r.offset = std::max (r.offset, beats.secondsOfNumber (std::ceil (beats.numberAt (r.offset) - 0.01)));
+    return r;
+}
+
 Result<Fit> fitTo (const Project& project, const juce::File& file, notation::Ticks at, bool withKey, Reading reading)
 {
     const auto found = audio::analyze (file);
@@ -52,15 +73,13 @@ Result<Fit> fitTo (const Project& project, const juce::File& file, notation::Tic
     Fit fit { reading, describe (a), true };
     auto& r = fit.reading;
 
-    // Counted twice as fast or half as fast, whichever needs the least stretching.
-    const auto levelFor = [&] (double tempo) { return std::exp2 (std::round (juce::jlimit (-1.0, 1.0, std::log2 (song / tempo)))); };
     const bool isShort = a.seconds < 40;
     const auto agrees = [&] { const double octaves = std::log2 (*info->tempo / a.tempo); return std::abs (octaves - std::round (octaves)) < 0.06; };
     double level = 0;
 
     if (info->tempo && (isShort || a.tempo <= 0 || ! agrees()))
     {
-        level = levelFor (*info->tempo);
+        level = levelFor (*info->tempo, song);
         r.markers.clear();
         r.fileTempo = *info->tempo * level;
         r.loops = isShort;
@@ -72,7 +91,7 @@ Result<Fit> fitTo (const Project& project, const juce::File& file, notation::Tic
     }
     else if (a.tempo > 0)
     {
-        level = levelFor (a.tempo);
+        level = levelFor (a.tempo, song);
         r.markers = a.markers (level);
         r.fileTempo = r.beats().tempo();
 
@@ -121,13 +140,19 @@ Result<Fit> fitTo (const Project& project, const juce::File& file, notation::Tic
 namespace
 {
 /** Reads the clip as wanted. One that played to the end of its file still does, although that
-    comes earlier or later now. */
+    comes earlier or later now, and one that becomes a loop goes round once. */
 void read (Transaction& t, te::WaveAudioClip& clip, ClipRef ref, const Reading& reading)
 {
     const auto before = clips::find (t.project, ref.number);
-    const bool playsToEnd = audioclips::timingOf (clip).secondsAt (before.end() - 1) > audioclips::fileSeconds (clip) - 0.1;
+    const bool wasLoop = audioclips::readingOf (clip).loops, playsToEnd = ! wasLoop && audioclips::timingOf (clip).secondsAt (before.end() - 1) > audioclips::fileSeconds (clip) - 0.1;
     audioclips::setReading (t.project, clip, reading);
     if (! reading.loops && playsToEnd) audioclips::trim (t.project, clip, before.start, std::numeric_limits<notation::Ticks>::max() / 4);
+    if (reading.loops && playsToEnd)
+    {
+        const auto timing = audioclips::timingOf (clip);
+        const auto [from, to] = audioclips::loopOf (reading, audioclips::fileSeconds (clip));
+        audioclips::trim (t.project, clip, before.start, before.start + (notation::Ticks) std::llround (timing.ticksAt (to) - timing.ticksAt (from)));
+    }
 
     if (const auto now = clips::find (t.project, ref.number); now.length != before.length)
         t.changed (ref, "len", notation::printTicks (before.length), notation::printTicks (now.length));

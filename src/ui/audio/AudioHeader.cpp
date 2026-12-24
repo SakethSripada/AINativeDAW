@@ -51,14 +51,14 @@ void AudioHeader::update()
     const auto* clip = state.item();
     if (clip == nullptr || ! clip->audio) return;
     name = clip->audio->name;
-    tempo.setValue (state.reading.fileTempo);
+    tempo.setValue (state.tempo());
 
     // More than one pin says how fast the file is between them.
     const bool isPinned = state.reading.markers.size() > 1;
     tempo.setEnabled (! isPinned);
     tempo.setTooltip (isPinned ? "File tempo\t\nThe pins above the waveform set it. Remove them to type one" : "File tempo\t\nHow fast the file is by itself. Drag it, or double-click to type");
-    half.setEnabled (state.reading.fileTempo >= 40.0);
-    twice.setEnabled (state.reading.fileTempo <= 200.0);
+    half.setEnabled (state.tempo() >= 40.0);
+    twice.setEnabled (state.tempo() <= 200.0);
 
     const auto named = library::factsFrom (clip->audio->file.getFileNameWithoutExtension()).key;
     const auto found = named ? named : state.analysis != nullptr ? state.analysis->key : std::nullopt;
@@ -75,7 +75,9 @@ void AudioHeader::update()
     if (! state.file.empty())
     {
         const auto [from, to] = state.part();
-        length = daw::ui::lengthText (state.workspace.scene, (Ticks) std::llround (state.placeOf (to) - state.placeOf (from)));
+        // Of a file that doesn't follow, its own beats count; they were found to a hundredth or so.
+        const double ticks = state.reading.isTempoAssumed ? std::round ((to - from) * state.tempo() / 60.0) * (double) notation::ticksPerBeat : state.placeOf (to) - state.placeOf (from);
+        length = daw::ui::lengthText (state.workspace.scene, (Ticks) std::llround (ticks));
     }
 
     resized();

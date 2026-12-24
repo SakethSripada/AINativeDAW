@@ -44,6 +44,7 @@ void configure (te::WaveAudioClip& clip, const Reading& r)
     clip.state.setProperty (ids::fileTempo, r.fileTempo, undo);
     const auto set = [&] (const juce::Identifier& id, const juce::var& value, bool isUsual) { if (isUsual) clip.state.removeProperty (id, undo); else clip.state.setProperty (id, value, undo); };
     set (ids::fileBeats, juce::String (printMarkers (r.markers)), r.markers.empty());
+    set (ids::isTempoAssumed, true, ! r.isTempoAssumed || r.followsTempo);
     set (ids::loopFrom, r.loopFrom, r.loopFrom <= 0);
     set (ids::loopTo, r.loopTo, r.loopTo <= 0);
     if (seconds > 0) clip.getLoopInfo().setNumBeats (beats.beatsAt (seconds));
@@ -242,6 +243,7 @@ Reading readingOf (const te::WaveAudioClip& clip)
     Reading r;
     r.followsTempo = clip.getAutoTempo();
     r.fileTempo = clip.state.getProperty (ids::fileTempo, r.fileTempo);
+    r.isTempoAssumed = clip.state[ids::isTempoAssumed];
     if (const auto markers = parseMarkers (clip.state[ids::fileBeats].toString().toStdString())) r.markers = *markers;
     r.speed = clip.getAutoTempo() ? 1.0 : clip.getSpeedRatio();
     r.keepsPitch = clip.state.getProperty (ids::keepsPitch, true);

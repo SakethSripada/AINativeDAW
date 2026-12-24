@@ -118,6 +118,9 @@ Result<Ok> AudioRecount::run (Transaction& t, const Args& a)
         const auto clip = audioClip (t, ref);
         if (! clip) return clip.error();
         auto r = audioclips::readingOf (**clip);
+        if (r.isTempoAssumed)
+            if (const auto found = audio::analyze (audioclips::fileOf (**clip)); found && (*found)->tempo > 0) r.fileTempo = (*found)->tempo;
+        r.isTempoAssumed = false;
         r.fileTempo *= factor;
         if (r.fileTempo < 20 || r.fileTempo > 400) return Error { Ref (ref).toString() + " would be at " + printNumber (r.fileTempo, Unit::beatsPerMinute) + "; 20..400bpm is possible" };
         for (auto& m : r.markers) m.beat = 1 + (m.beat - 1) * factor;
