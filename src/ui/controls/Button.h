@@ -18,6 +18,7 @@ public:
     void setLabel (juce::String l)          { label = std::move (l); setTitle (label); repaint(); }
     void setIconSize (float s)              { iconSize = s; repaint(); }
     void setIconAfterLabel (bool a)         { isIconLast = a; repaint(); }     // for a chevron that says a menu opens
+    void setHeading (bool h)                { isHeading = h; repaint(); }      // its label names what stands below it
     void setFilledIcon (bool f)             { filled = f; repaint(); }
     void setIconColour (juce::Colour c)     { iconColour = c; repaint(); }
     void setOnColour (juce::Colour c)       { onColour = c; repaint(); }
@@ -35,7 +36,7 @@ private:
     juce::String label, reason;
     Face face;
     float iconSize = 14.0f;
-    bool filled = false, isIconLast = false;
+    bool filled = false, isIconLast = false, isHeading = false;
     juce::Colour iconColour, onColour = colour::on;
 };
 

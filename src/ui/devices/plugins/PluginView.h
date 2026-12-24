@@ -26,10 +26,17 @@ public:
 private:
     struct Pinned { juce::String id; int touched = 0; };
 
+    struct Bar final : public SliderBar, public ModulationTarget
+    {
+        Bar (ValueSpec s, AutomationKey k) : SliderBar (std::move (s)), key (std::move (k)) {}
+        std::optional<AutomationKey> modulationKey() const override     { return key; }
+        const AutomationKey key;
+    };
+
     te::ParameterChangeHandler& changes;
     Button open { "Open window", Icon::openWindow, "Open window", Button::Face::solid };
     std::vector<Pinned> pinned;
-    std::vector<std::unique_ptr<SliderBar>> bars;
+    std::vector<std::unique_ptr<Bar>> bars;
     int touches = 0;
 
     te::ExternalPlugin* plugin() const      { return dynamic_cast<te::ExternalPlugin*> (device.plugin()); }

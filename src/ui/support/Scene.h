@@ -82,7 +82,7 @@ struct SectionItem
 class Scene
 {
 public:
-    enum Part { tracks = 1, mixer = 2, clips = 4, patterns = 8, song = 16, devices = 32, sections = 64, automation = 128, everything = 255 };
+    enum Part { tracks = 1, mixer = 2, clips = 4, patterns = 8, song = 16, devices = 32, sections = 64, automation = 128, modulation = 256, everything = 511 };
 
     explicit Scene (const Project&);
 

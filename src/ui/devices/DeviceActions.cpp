@@ -2,7 +2,6 @@
 #include "commands/PresetCommands.h"
 #include "library/Presets.h"
 #include "ui/support/Actions.h"
-#include "ui/support/Prompt.h"
 #include "ui/theme/Icons.h"
 
 namespace daw::ui
@@ -120,8 +119,6 @@ void showDeviceMenu (Workspace& w, int device)
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
 }
 
-namespace
-{
 void savePreset (Workspace& w, int device, const juce::String& name)
 {
     const auto* d = w.scene.device (device);
@@ -140,30 +137,6 @@ void savePreset (Workspace& w, int device, const juce::String& name)
         .withButton ("Replace", 1)
         .withButton ("Cancel", 0);
     juce::AlertWindow::showAsync (options, [save] (int button) { if (button == 1) save(); });
-}
-}
-
-void showPresetMenu (Workspace& w, int device, juce::Component& below)
-{
-    const auto* d = w.scene.device (device);
-    if (d == nullptr) return;
-
-    juce::PopupMenu menu;
-    std::optional<bool> isFactory;
-
-    for (auto& preset : presets::all())
-    {
-        if (preset.device != d->type) continue;
-        if (std::exchange (isFactory, preset.isFactory) != preset.isFactory) menu.addSectionHeader (preset.isFactory ? "Included" : "Yours");
-        menu.addItem (toJuce (preset.name), [&w, device, name = preset.name] { w.perform<commands::PresetLoad> ({ DeviceRef { device }, name }); });
-    }
-
-    if (isFactory) menu.addSeparator();
-    menu.addItem ("Save as preset...", [&w, device, safe = juce::Component::SafePointer (&below)]
-    {
-        if (safe != nullptr) askForText (*safe, "Name of the preset", {}, [&w, device] (juce::String name) { savePreset (w, device, name); });
-    });
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (below).withMinimumWidth (180).withStandardItemHeight (24));
 }
 
 juce::String displayName (const DeviceItem& d)      { return d.isBroken ? "[" + d.name + "]" : d.name; }

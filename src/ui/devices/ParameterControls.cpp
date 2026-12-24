@@ -1,4 +1,5 @@
 #include "ParameterControls.h"
+#include "ui/modulation/ModulationActions.h"
 #include "ui/theme/Text.h"
 
 namespace daw::ui
@@ -13,7 +14,7 @@ void ParameterControl::showMenu (std::function<void()> type)
 juce::PopupMenu parameterMenu (ShownDevice& device, int index, std::function<void()> type)
 {
     const auto& info = device.info (index);
-    const auto name = toJuce (deviceRef (device.number).toString()) + "." + toJuce (info.id);
+    const auto name = toJuce (device.ref.toString()) + "." + toJuce (info.id);
     const auto clipboard = juce::SystemClipboard::getTextFromClipboard().trim();
     const auto pasted = clipboard.length() < 40 ? parameterSpec (info, {}).read (clipboard) : std::nullopt;
 
@@ -21,11 +22,12 @@ juce::PopupMenu parameterMenu (ShownDevice& device, int index, std::function<voi
     if (type) menu.addItem ("Type value", std::move (type));
     menu.addItem ("Reset to " + parameterText (info, info.defaultValue), [&device, &info] { device.set (info.id, info.defaultValue); });
     if (info.automatable)
-        menu.addItem ("Show automation", [&device, &info] { if (auto& show = device.workspace.onShowAutomation) show ({ deviceRef (device.number), std::string (info.id) }); });
+        menu.addItem ("Show automation", [&device, &info] { if (auto& show = device.workspace.onShowAutomation) show ({ device.ref, std::string (info.id) }); });
     menu.addSeparator();
     menu.addItem ("Copy value", [&device, &info, index] { juce::SystemClipboard::copyTextToClipboard (parameterText (info, device.value (index))); });
     menu.addItem ("Paste value", pasted.has_value(), false, [&device, &info, pasted] { device.set (info.id, *pasted); });
     menu.addItem ("Copy name for scripts, " + name, [name] { juce::SystemClipboard::copyTextToClipboard (name); });
+    if (info.automatable) addMovementTo (menu, device.workspace, { device.ref, std::string (info.id) });
     return menu;
 }
 
@@ -38,8 +40,8 @@ void connect (ValueControl& control, ShownDevice& device, int index)
 }
 
 //==============================================================================
-ParameterKnob::ParameterKnob (ShownDevice& d, std::string_view name, juce::String l)
-    : ParameterControl (d, name, std::move (l)), knob (parameterSpec (info(), label), Knob::Size::large, info().min < 0 && info().max > 0 && info().choices.empty())
+ParameterKnob::ParameterKnob (ShownDevice& d, std::string_view name, juce::String l, Knob::Size size)
+    : ParameterControl (d, name, std::move (l)), faceHeight ((int) size + 2), knob (parameterSpec (info(), label), size, info().min < 0 && info().max > 0 && info().choices.empty())
 {
     addAndMakeVisible (knob);
     knob.setTooltip (toJuce (info().description));
@@ -58,13 +60,13 @@ ParameterKnob::ParameterKnob (ShownDevice& d, std::string_view name, juce::Strin
 void ParameterKnob::refresh()
 {
     const double before = knob.getValue();
-    knob.setValue (value());
-    if (knob.getValue() != before) repaint (getLocalBounds().withTrimmedTop (36));
+    show (knob);
+    if (knob.getValue() != before) repaint (textArea());
 }
 
 void ParameterKnob::paint (juce::Graphics& g)
 {
-    auto text = getLocalBounds().withTrimmedTop (36);
+    auto text = textArea();
     g.setColour (isEnabled() ? colour::text2 : colour::textOff);
     drawText (g, label, TextStyle::small, text.removeFromTop (13), juce::Justification::centred);
     g.setColour (isEnabled() ? colour::text : colour::textOff);
@@ -109,8 +111,23 @@ void SliderBar::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds();
     drawSunk (g, area.toFloat(), size::radiusItem);
-    drawValue (g, area.toFloat(), std::round ((float) fraction() * (float) area.getWidth()),
-               ! isEnabled() ? colour::valueOff : isMouseOverOrDragging() ? colour::valueHover : colour::value, size::radiusItem);
+    const auto fill = ! isEnabled() ? colour::valueOff : isMouseOverOrDragging() ? colour::valueHover : colour::value;
+    const float end = std::round ((float) fraction() * (float) area.getWidth()), middle = std::round ((float) area.getWidth() * 0.5f);
+
+    if (! isBipolar) drawValue (g, area.toFloat(), end, fill, size::radiusItem);
+    else             fillRounded (g, juce::Rectangle<float>::leftTopRightBottom (std::min (end, middle), 0.0f, std::max (end, middle), (float) area.getHeight() - 1.0f), fill,
+                                  size::radiusItem, end < middle ? leftCorners : rightCorners);
+
+    if (const auto& moved = getMovement())
+    {
+        const auto line = area.toFloat().reduced (3.0f, 0.0f);
+        const auto xOf = [&] (double f) { return line.getX() + (float) f * line.getWidth(); };
+        g.setColour (colour::meterMid);
+        g.fillRect (juce::Rectangle<float> (xOf (moved->from), line.getBottom() - 2.5f, xOf (moved->to) - xOf (moved->from), 1.2f));
+        g.fillEllipse (juce::Rectangle<float> (4.0f, 4.0f).withCentre ({ xOf (moved->now), line.getBottom() - 2.0f }));
+    }
+
+    if (isAutomated()) drawAutomationMark (g, { (float) area.getWidth() * 0.5f, (float) area.getBottom() - 4.0f });
 
     const auto shown = text();
     const int valueWidth = juce::jmin (area.getWidth() / 2, juce::roundToInt (textWidth (shown, TextStyle::small)) + 2);

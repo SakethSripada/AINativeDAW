@@ -14,7 +14,7 @@ Button::Button (juce::String name, Icon i, juce::String l, Face f)
 int Button::idealWidth() const
 {
     if (label.isEmpty()) return 24;
-    return 16 + juce::roundToInt (textWidth (label, TextStyle::body)) + (icon != Icon::none ? juce::roundToInt (iconSize) + 5 : 0);
+    return 16 + juce::roundToInt (textWidth (label, isHeading ? TextStyle::strong : TextStyle::body)) + (icon != Icon::none ? juce::roundToInt (iconSize) + 5 : 0);
 }
 
 void Button::paintButton (juce::Graphics& g, bool isOver, bool isDown)
@@ -40,7 +40,7 @@ void Button::paintButton (juce::Graphics& g, bool isOver, bool isDown)
 
     const auto textColour = isOn ? colour::ink
                           : ! isEnabled() ? colour::textOff
-                          : face == Face::solid || isOver || isDown ? colour::text : colour::text2;
+                          : face == Face::solid || isHeading || isOver || isDown ? colour::text : colour::text2;
     auto content = getLocalBounds();
 
     if (icon != Icon::none)
@@ -55,7 +55,7 @@ void Button::paintButton (juce::Graphics& g, bool isOver, bool isDown)
     if (label.isNotEmpty())
     {
         g.setColour (textColour);
-        const auto style = face == Face::cell ? TextStyle::small : isOn ? TextStyle::strong : TextStyle::body;
+        const auto style = face == Face::cell ? TextStyle::small : isOn || isHeading ? TextStyle::strong : TextStyle::body;
         drawText (g, label, style, icon == Icon::none ? content : isIconLast ? content.withTrimmedLeft (6) : content.withTrimmedRight (6),
                   icon == Icon::none ? juce::Justification::centred : isIconLast && face != Face::solid ? juce::Justification::centredRight : juce::Justification::centredLeft);
     }

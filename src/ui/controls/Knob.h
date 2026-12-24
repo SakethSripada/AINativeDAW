@@ -11,13 +11,13 @@ void drawKnob (juce::Graphics&, juce::Rectangle<float> area, double fraction, do
 class Knob final : public ValueControl, public FocusShape
 {
 public:
-    enum class Size { small = 22, medium = 28, large = 34 };
+    enum class Size { small = 22, medium = 28, large = 34, huge = 50 };
 
     Knob (ValueSpec, Size, bool startsInMiddle = false);
 
     void setArcColour (juce::Colour c)      { arcColour = c; repaint(); }
-    /** A thin ring from the value to where modulation takes it, and a dot where it is now.
-        All as fractions of the range; nothing is drawn without them. */
+    /** Movement from inside the device, such as by the synth's own LFO: a thin ring from the value to where it is taken,
+        and a dot where it is now. All as fractions of the range. */
     struct Modulation { double to = 0.0; std::optional<double> now; bool operator== (const Modulation&) const = default; };
     void setModulation (std::optional<Modulation> m)    { if (std::exchange (modulation, m) != m) repaint(); }
 

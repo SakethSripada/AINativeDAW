@@ -251,4 +251,13 @@ Hint ValueControl::hintAt (juce::Point<int>, juce::ModifierKeys mods)
     if (mods.isAltDown() && ! dragging)   return { details.name + ", " + text(), { { "Click", "Reset" } } };
     return { details.name + ", " + text(), { { "Drag", "Change" }, { "Shift drag", "Fine" }, { "Double click", "Type" }, { "Alt click", "Reset" } } };
 }
+
+/** Two points of a curve, joined. */
+void ValueControl::drawAutomationMark (juce::Graphics& g, juce::Point<float> centre)
+{
+    const auto from = centre.translated (-3.0f, 1.5f), to = centre.translated (3.0f, -1.5f);
+    g.setColour (colour::select);
+    g.drawLine ({ from, to }, 1.2f);
+    for (auto p : { from, to }) g.fillEllipse (juce::Rectangle<float> (3.0f, 3.0f).withCentre (p));
+}
 }

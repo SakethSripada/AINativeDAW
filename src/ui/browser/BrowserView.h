@@ -77,6 +77,7 @@ private:
     void layoutChips();
     void readProjectFiles();
     void open (int row);
+    bool hear (int row);
     void place (int row);
     void showMenu (int row);
     void showPreview (bool shouldShow);

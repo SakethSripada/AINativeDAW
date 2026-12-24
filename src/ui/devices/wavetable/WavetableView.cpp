@@ -47,7 +47,7 @@ WavetableView::WavetableView (std::unique_ptr<ShownDevice> d)
         const auto name = s < source::lfo      ? "Env " + juce::String (s - source::envelope + 1)
                           : s < source::macro    ? "LFO " + juce::String (s - source::lfo + 1)
                           : s < source::velocity ? "M" + juce::String (s - source::macro + 1) : s == source::releaseVelocity ? juce::String ("Release") : s == source::wheel ? juce::String ("Wheel") : ModulationMap::nameOfSource (s);
-        chips.push_back (std::make_unique<SourceChip> (s, name));
+        chips.push_back (std::make_unique<SourceChip> (s, name, ModulationMap::colourOf (s)));
         auto& c = *chips.back();
         addAndMakeVisible (c);
         c.onChoose = [this, s] { showSource (s, pageOf (s) < 0); };
@@ -85,7 +85,7 @@ void WavetableView::collectKnobs (juce::Component& parent)
 
 SourceChip* WavetableView::chip (int s) const
 {
-    for (auto& c : chips) if (c->source == s) return c.get();
+    for (auto& c : chips) if (c->id == s) return c.get();
     return nullptr;
 }
 
@@ -102,7 +102,7 @@ void WavetableView::showSource (int s, bool asList)
     for (std::size_t i = 0; i < sourcePages.size(); ++i) sourcePages[i]->setVisible (! asList && (int) i == pageOf (s));
     list.setVisible (asList || pageOf (s) < 0);
     listButton.setToggleState (list.isVisible(), juce::dontSendNotification);
-    for (auto& c : chips) c->setChosen (! list.isVisible() && c->source == s);
+    for (auto& c : chips) c->setChosen (! list.isVisible() && c->id == s);
 }
 
 void WavetableView::refresh()
@@ -116,7 +116,7 @@ void WavetableView::refresh()
 
     for (auto* k : knobs) if (k->isShowing()) modulation.show (*k);
     for (auto& c : chips)
-        c->setCount ((int) std::count_if (modulation.list().begin(), modulation.list().end(), [&] (auto& m) { return m.connection.source == c->source; }));
+        c->setCount ((int) std::count_if (modulation.list().begin(), modulation.list().end(), [&] (auto& m) { return m.connection.source == c->id; }));
 }
 
 void WavetableView::resized()
@@ -130,7 +130,7 @@ void WavetableView::resized()
     const auto placeChips = [&] (int first, int last, juce::Rectangle<int> row)
     {
         // Long names get more room, and all the same space around them.
-        const auto nameWidth = [&] (int s) { return textWidth (chip (s)->name, TextStyle::smallStrong); };
+        const auto nameWidth = [&] (int s) { return textWidth (chip (s)->name(), TextStyle::smallStrong); };
         float names = 0;
         for (int s = first; s < last; ++s) names += nameWidth (s);
         const float space = ((float) row.getWidth() + 1.0f - names) / (float) (last - first);

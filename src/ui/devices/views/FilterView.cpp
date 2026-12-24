@@ -37,7 +37,7 @@ void FilterCurve::refresh()
 {
     DeviceDisplay::refresh();
 
-    const bool isMoving = device.workspace.transport.isPlaying() && (value ("envAmount") != 0.0f || value ("lfoAmount") != 0.0f || value ("keyTracking") != 0.0f);
+    const bool isMoving = device.workspace.transport.isPlaying() && (value ("envAmount") != 0.0f || value ("lfoAmount") != 0.0f || value ("keyTracking") != 0.0f || device.isMoved ("cutoff"));
     const float now = isMoving ? device.meter (0) : 0.0f;
     if (now == cutoffNow) return;
 

@@ -14,6 +14,11 @@ void MainView::addBrowser()
     browserView = std::make_unique<BrowserView> (workspace, *host.browser);
     addChildComponent (*browserView);
     addChildComponent (browserEdge);
+    workspace.onAudition = [&player = host.browser->player] (const presets::Preset* preset)
+    {
+        if (preset == nullptr) player.stop();
+        else player.play (requestFor (std::make_shared<const presets::Preset> (*preset)));
+    };
     host.browser->player.onProblem = [this] (juce::String text) { hints.say (std::move (text)); };
 }
 
