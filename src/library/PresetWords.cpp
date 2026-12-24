@@ -28,7 +28,7 @@ constexpr std::pair<std::string_view, std::string_view> otherNames[]
     { "trumpet", "brass" }, { "horn", "brass" }, { "vox", "vocal" }, { "voice", "vocal" }, { "vocals", "vocal" }, { "singer", "vocal" }, { "choir", "vocal" },
     { "atmosphere", "texture" }, { "soundscape", "texture" }, { "uplifter", "riser" }, { "sweep", "riser" }, { "downlifter", "downer" }, { "boom", "impact" }, { "laser", "zap" },
     { "stab", "chords" }, { "chord", "chords" }, { "echo", "delay" }, { "verb", "reverb" }, { "distortion", "drive" }, { "overdrive", "drive" }, { "fuzz", "drive hard" },
-    { "bitcrusher", "crush" }, { "mastering", "master" }, { "equalizer", "eq" }, { "equaliser", "eq" }, { "stutter", "motion" }, { "sidechain", "pump" },
+    { "autotune", "tune" }, { "robot", "vocoder" }, { "bitcrusher", "crush" }, { "mastering", "master" }, { "equalizer", "eq" }, { "equaliser", "eq" }, { "stutter", "motion" }, { "sidechain", "pump" },
     { "fat", "thick" }, { "muffled", "dark" }, { "punchy", "hard" }, { "gritty", "dirty" }, { "distorted", "dirty" }, { "dreamy", "airy" }, { "retro", "vintage" },
     { "mellow", "soft" }, { "scary", "tense" }, { "horror", "tense" }, { "chill", "lofi" }, { "cinematic", "film" }, { "edm", "house" }, { "hop", "hiphop" }
 };
@@ -168,6 +168,7 @@ const std::vector<Category>& categories()
 
         { "notes",    { "arp", "chord", "scale", "feel", "echo" }, true },
         { "mix",      { "vocal", "drum", "bass", "keys", "synth", "master", "lofi", "special" }, true },
+        { "voice",    { "tune", "harmony", "vocoder" }, true },
         { "tone",     { "cut", "boost", "character", "vowel" }, true },
         { "dynamics", { "control", "punch", "glue", "crush", "loud" }, true },
         { "drive",    { "warm", "tape", "hard", "fold", "crush", "parallel" }, true },

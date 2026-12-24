@@ -1,0 +1,11 @@
+device = vocoder
+category = voice vocoder
+character = thin bright
+tags = vocal small high cartoon
+
+octave = 1
+shift = 7st
+wave = Pulse
+idle = Root
+bands = 18
+output = -0.3dB

@@ -1,0 +1,12 @@
+device = vocoder
+category = voice vocoder
+character = lofi thin
+tags = vocal old radio eight bands
+
+bands = 8
+wave = Square
+idle = Root
+low = 350Hz
+high = 4000Hz
+consonants = 10%
+output = 2.9dB

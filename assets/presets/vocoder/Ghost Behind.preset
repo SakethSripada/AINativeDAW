@@ -1,0 +1,10 @@
+device = vocoder
+category = voice vocoder
+character = airy
+tags = vocal background double whisper
+
+noise = 60%
+mix = 45%
+release = 160ms
+octave = 1
+output = 2.7dB

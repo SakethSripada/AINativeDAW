@@ -1,0 +1,8 @@
+device = tune
+category = voice tune
+character = dark thick
+tags = vocal low formant monster
+
+retune = 10ms
+formant = -6st
+output = 0.1dB

@@ -96,8 +96,8 @@ DevicePlugin::DevicePlugin (te::PluginCreationInfo info)
 
     isSidechainRouted = state.hasProperty (te::IDs::sidechainSourceID);
     writtenNotes.resize (changesNotes() ? NoteInput::maxEvents : 0);
-    if (changesNotes()) songKey = std::make_unique<SongKey> (edit);
     readKeyboard();
+    if (device->followsKey()) songKey = std::make_unique<SongKey> (edit);
 
     if (! device->data().empty())
     {

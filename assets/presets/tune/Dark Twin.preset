@@ -1,0 +1,46 @@
+chain
+category = mix vocal
+character = dark deep
+tags = vocal pitched down slowed low
+macro1 = Voice: tune.formant -8st..0st
+macro2 = Space: reverb.mix 0%..45%
+
+[tune]
+transpose = -5st
+formant = -4st
+retune = 5ms
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 60Hz
+b2.on = On
+b2.freq = 250Hz
+b2.gain = 3dB
+b2.q = 0.8
+b3.on = On
+b3.type = High cut
+b3.freq = 6kHz
+
+[compressor]
+threshold = -30dB
+ratio = 5:1
+attack = 4ms
+release = 80ms
+makeup = 6dB
+
+[delay]
+leftNote = 1/4
+rightNote = 1/8D
+feedback = 35%
+highCut = 2kHz
+lowCut = 250Hz
+mix = 18%
+
+[reverb]
+mode = Hall
+decay = 2.8s
+highCut = 3kHz
+lowCut = 200Hz
+mix = 22%
+output = 10.6dB

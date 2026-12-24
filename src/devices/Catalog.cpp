@@ -12,6 +12,7 @@
 #include "dsp/devices/eq/EqDevice.h"
 #include "dsp/devices/filter/FilterDevice.h"
 #include "dsp/devices/gate/GateDevice.h"
+#include "dsp/devices/harmony/HarmonyDevice.h"
 #include "dsp/devices/humanise/HumaniseDevice.h"
 #include "dsp/devices/limiter/LimiterDevice.h"
 #include "dsp/devices/modulation/ModulationDevice.h"
@@ -25,7 +26,9 @@
 #include "dsp/devices/slicer/Slicer.h"
 #include "dsp/devices/timegate/TimeGateDevice.h"
 #include "dsp/devices/transient/TransientDevice.h"
+#include "dsp/devices/tune/TuneDevice.h"
 #include "dsp/devices/utility/UtilityDevice.h"
+#include "dsp/devices/vocoder/VocoderDevice.h"
 #include "dsp/devices/wavetable/WavetableDevice.h"
 #include "sampled/InstrumentDevice.h"
 
@@ -80,6 +83,9 @@ std::vector<DeviceType>& types()
         { "gate", "Gate", "Mutes what is quieter than a threshold, expands, or opens to notes", make<dsp::GateDevice>, "Dynamics", "noise gate expander ducker trance" },
         { "transient", "Transient Shaper", "Gives hits more or less attack and ring, however loud they are", make<dsp::TransientDevice>, "Dynamics", "punch attack sustain snap drums designer" },
         { "deesser", "De-esser", "Turns down S sounds and leaves the rest of the voice alone", make<dsp::DeesserDevice>, "Dynamics", "vocal sibilance hiss harsh" },
+        { "tune", "Tune", "Brings a voice in tune with the song's key, gently or as the hard modern effect", make<dsp::TuneDevice>, "Vocal", "vocal pitch correction tuning autotune auto-tune singer rap robot voice" },
+        { "harmony", "Harmony", "Adds up to four voices that sing along in the song's key, or the notes you play", make<dsp::HarmonyDevice>, "Vocal", "vocal harmonizer choir backing vocals double thirds octave voice" },
+        { "vocoder", "Vocoder", "Makes a synth or another track speak with the voice that comes in", make<dsp::VocoderDevice>, "Vocal", "vocal robot talkbox talk box choir voice synth" },
         { "saturator", "Saturator", "Adds warmth, harmonics or heavy distortion", make<dsp::SaturatorDevice>, "Distortion", "overdrive fuzz tube tape warmth" },
         { "crush", "Crush", "Lowers the bits and the sample rate, from a soft grain to broken toys", make<dsp::CrushDevice>, "Distortion", "bitcrusher bit crusher downsample decimator sample rate reduction lofi 8-bit 12-bit retro" },
         { "modulation", "Modulation", "Chorus, ensemble, flanger, phaser, vibrato, tremolo, rotary speaker and doubler", make<dsp::ModulationDevice>, "Modulation", "chorus ensemble dimension flanger phaser vibrato tremolo harmonic autopan auto-pan pan rotary organ speaker doubler adt widen" },

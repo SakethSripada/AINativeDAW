@@ -335,6 +335,13 @@ double PresetSound::tailSeconds() const
     return seconds;
 }
 
+int PresetSound::latencySamples() const
+{
+    int samples = 0;
+    for (auto& d : devices) samples += d->latencySamples();
+    return samples;
+}
+
 namespace
 {
 std::vector<dsp::NoteEvent> eventsOf (const Phrase& phrase)

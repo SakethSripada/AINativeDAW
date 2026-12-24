@@ -1,0 +1,50 @@
+chain
+category = mix vocal
+character = wide thick
+tags = vocal rnb harmony choir hook
+macro1 = Voices: harmony.voice1.level -40dB..-4dB, harmony.voice2.level -40dB..-4dB
+macro2 = Space: reverb.mix 0%..45%
+
+[harmony]
+loosen = 45%
+voice1.level = -8dB
+voice1.pan = -70%
+voice2.level = -9dB
+voice2.pan = 70%
+voice3.on = On
+voice3.interval = -3
+voice3.level = -11dB
+voice3.pan = -20%
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 130Hz
+b2.on = On
+b2.freq = 400Hz
+b2.gain = -3dB
+b2.q = 0.9
+b3.on = On
+b3.type = High shelf
+b3.freq = 8kHz
+b3.gain = 4dB
+
+[deesser]
+threshold = -16dB
+range = 8dB
+
+[compressor]
+threshold = -28dB
+ratio = 3:1
+attack = 8ms
+release = 120ms
+makeup = 5dB
+style = Glue
+
+[reverb]
+mode = Hall
+decay = 2.6s
+predelay = 20ms
+lowCut = 300Hz
+mix = 26%
+output = 1.4dB

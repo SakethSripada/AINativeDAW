@@ -1,0 +1,7 @@
+device = tune
+category = voice tune
+character = digital hard
+tags = vocal trap effect
+
+retune = 0ms
+output = 0.1dB

@@ -1,3 +1,4 @@
+#include "devices/Catalog.h"
 #include "EngineFixture.h"
 #include "UiFixture.h"
 #include "commands/PresetCommands.h"
@@ -12,7 +13,9 @@
 #include "ui/devices/views/LevelViews.h"
 #include "ui/devices/views/MultibandView.h"
 #include "ui/devices/views/SlicerView.h"
+#include "ui/devices/views/HarmonyView.h"
 #include "ui/devices/views/TimeGateView.h"
+#include "ui/devices/views/TuneView.h"
 #include "devices/TableFile.h"
 #include "dsp/devices/wavetable/WavetableDevice.h"
 #include "ui/devices/wavetable/WavetableView.h"
@@ -125,7 +128,8 @@ TEST_CASE_METHOD (Equaliser, "the wheel over a band changes its Q", "[ui][device
 TEST_CASE ("every built-in device has a view whose controls keep inside it", "[ui][devices]")
 {
     for (const char* type : { "eq", "sampler", "instrument", "bass808", "compressor", "multiband", "gate", "transient", "deesser", "clipper", "drum", "wavetable", "reverb", "delay",
-                              "filter", "timegate", "slicer", "limiter", "saturator", "crush", "utility", "modulation", "shifter", "arp", "chord", "scale", "humanise", "noteecho" })
+                              "filter", "timegate", "slicer", "limiter", "saturator", "crush", "utility", "modulation", "shifter", "arp", "chord", "scale", "humanise", "noteecho",
+                              "tune", "harmony", "vocoder" })
     {
         INFO (type);
         Rack rack ("device.add(a, '" + std::string (type) + "')");
@@ -253,6 +257,36 @@ TEST_CASE ("a drag in a drawing changes the parameters under it", "[ui][devices]
     CHECK (rack.value (1, "width") == Approx (200).margin (3));
     REQUIRE (rack.session.undo());
     CHECK (rack.value (1, "width") == Approx (100));
+}
+
+TEST_CASE ("notes of the key are left out and used again with a click", "[ui][devices]")
+{
+    Rack rack ("d = device.add(a, 'tune')\nd.follow = off\nd.root = 'C'\nd.scale = 'Major'");
+    auto& keys = *UiFixture::find<NoteKeys> (rack.body (1));
+    const auto at = [&] (int note) { return juce::Point<int> (keys.getWidth() * (2 * note + 1) / 24, keys.getHeight() / 2); };
+    UiFixture::click (keys, at (4));
+    CHECK (rack.value (1, "noteE") == 0.0f);
+    rack.frame();
+    UiFixture::click (keys, at (4));
+    CHECK (rack.value (1, "noteE") == 1.0f);
+
+    // C sharp isn't in the key, so there is nothing to switch.
+    const auto revision = rack.session.revision();
+    UiFixture::click (keys, at (1));
+    CHECK (rack.session.revision() == revision);
+}
+
+TEST_CASE ("a harmony voice is dragged to its place on the stage", "[ui][devices]")
+{
+    Rack rack ("device.add(a, 'harmony')");
+    auto& stage = *UiFixture::find<HarmonyStage> (rack.body (1));
+    const float width = (float) stage.getWidth() - 28.0f, height = (float) stage.getHeight() - 28.0f;
+    const auto at = [&] (float pan, float level) { return juce::Point<float> (14.0f + (pan * 0.005f + 0.5f) * width, 14.0f + (6.0f - level) / 36.0f * height).roundToInt(); };
+    const auto revision = rack.session.revision();
+    UiFixture::drag (stage, at (-45, -7), at (-90, -20));
+    CHECK (rack.value (1, "voice1.pan") == Approx (-90).margin (2));
+    CHECK (rack.value (1, "voice1.level") == Approx (-20).margin (0.5));
+    CHECK (rack.session.revision() == revision + 1);
 }
 
 TEST_CASE ("a click on a pattern plays it", "[ui][devices]")
@@ -554,6 +588,16 @@ TEST_CASE ("values show no more digits than matter", "[ui][devices]")
 
     // Notes are shown with real signs, and what is shown can be read again.
     const dsp::ParameterInfo root { "root", "Root", 0, 127, 60, dsp::Unit::semitones };
+    // The same word can be a count in one device and a width or a pitch in another.
+    const auto textOf = [] (const char* type, std::string_view id, double v)
+    {
+        const auto device = devices::findType (type)->create();
+        return parameterText (*std::ranges::find (device->parameters(), id, &dsp::ParameterInfo::id), v);
+    };
+    CHECK (textOf ("wavetable", "osc1.spread", 80) == "80 %");
+    CHECK (textOf ("chord", "spread", 2) == "2");
+    CHECK (textOf ("tune", "transpose", 3.5) == "+3.50 st");
+    CHECK (textOf ("scale", "transpose", 2) == "+2");
     CHECK (parameterText (root, 61) == juce::String (juce::CharPointer_UTF8 ("C\xe2\x99\xaf" "4")));
     CHECK (parameterSpec (root, "Root").read (parameterText (root, 61)) == 61.0);
 }

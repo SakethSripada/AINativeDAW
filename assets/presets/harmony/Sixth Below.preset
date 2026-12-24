@@ -1,0 +1,11 @@
+device = harmony
+category = voice harmony
+character = warm
+tags = vocal low duet country
+
+voice1.interval = -5
+voice1.level = -5dB
+voice1.pan = -25%
+voice1.formant = -1st
+voice2.on = Off
+output = -0.6dB

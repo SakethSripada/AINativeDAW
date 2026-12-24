@@ -1,0 +1,10 @@
+device = vocoder
+category = voice vocoder
+character = clean bright
+tags = vocal speech clear bands
+
+bands = 40
+consonants = 90%
+whiten = 100%
+idle = Fifth
+output = -0.1dB

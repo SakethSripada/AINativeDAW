@@ -36,7 +36,8 @@ bool isCount (const dsp::ParameterInfo& p)
 {
     const auto name = lastPart (p.id);
     return isKey (p) || name == "voices" || name == "pairs" || name == "stages" || name == "parts" || name == "pattern" || name == "octave" || name == "unison" || name == "steps" || name == "chokeGroup"
-        || name == "octaves" || name == "repeats" || name == "seed" || name == "inversion" || name == "spread" || name == "transpose";
+        || name == "bands" || name == "interval" || name == "octaves" || name == "repeats" || name == "seed" || name == "inversion"
+        || (p.unit == dsp::Unit::none && (name == "spread" || name == "transpose"));       // elsewhere these are a width and a pitch
 }
 }
 

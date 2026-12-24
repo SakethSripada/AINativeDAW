@@ -9,6 +9,7 @@
 #include "ui/devices/views/DrumView.h"
 #include "ui/devices/views/DynamicsViews.h"
 #include "ui/devices/views/FilterView.h"
+#include "ui/devices/views/HarmonyView.h"
 #include "ui/devices/views/LevelViews.h"
 #include "ui/devices/views/ModulationView.h"
 #include "ui/devices/views/MultibandView.h"
@@ -18,6 +19,8 @@
 #include "ui/devices/views/ShifterView.h"
 #include "ui/devices/views/SlicerView.h"
 #include "ui/devices/views/TimeGateView.h"
+#include "ui/devices/views/TuneView.h"
+#include "ui/devices/views/VocoderView.h"
 #include "ui/devices/wavetable/WavetableView.h"
 
 namespace daw::ui
@@ -49,6 +52,9 @@ std::unique_ptr<DeviceView> createDeviceView (Workspace& workspace, const Device
     if (type == "modulation") return std::make_unique<ModulationView> (std::move (device));
     if (type == "crush") return std::make_unique<CrushView> (std::move (device));
     if (type == "shifter") return std::make_unique<ShifterView> (std::move (device));
+    if (type == "tune") return std::make_unique<TuneView> (std::move (device));
+    if (type == "harmony") return std::make_unique<HarmonyView> (std::move (device));
+    if (type == "vocoder") return std::make_unique<VocoderView> (std::move (device));
     if (type == "limiter") return std::make_unique<LimiterView> (std::move (device));
     if (type == "saturator") return std::make_unique<SaturatorView> (std::move (device));
     if (type == "arp") return std::make_unique<ArpView> (std::move (device));

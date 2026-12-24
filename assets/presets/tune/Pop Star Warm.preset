@@ -1,0 +1,50 @@
+chain
+category = mix vocal
+character = warm soft
+tags = vocal pop ballad lead
+macro1 = Tune: tune.amount 0%..100%
+macro2 = Body: eq.b3.gain -10dB..4dB
+macro3 = Space: reverb.mix 0%..45%
+
+[tune]
+retune = 45ms
+humanise = 50%
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 80Hz
+b2.on = On
+b2.freq = 220Hz
+b2.gain = 3dB
+b2.q = 0.8
+b3.on = On
+b3.freq = 3.2kHz
+b3.gain = -3dB
+b3.q = 1
+b4.on = On
+b4.type = High shelf
+b4.freq = 9kHz
+b4.gain = -2dB
+
+[compressor]
+threshold = -28dB
+ratio = 3:1
+attack = 15ms
+release = 180ms
+makeup = 5dB
+style = Opto
+
+[saturator]
+curve = Tube
+drive = 8dB
+mix = 60%
+
+[reverb]
+mode = Hall
+decay = 2.1s
+predelay = 35ms
+lowCut = 220Hz
+highCut = 6kHz
+mix = 17%
+output = 6.1dB

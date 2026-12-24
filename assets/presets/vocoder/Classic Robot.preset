@@ -1,0 +1,10 @@
+device = vocoder
+category = voice vocoder
+character = digital
+tags = vocal talk machine electro
+
+bands = 16
+idle = Root
+detune = 0ct
+octave = 0
+output = 2.0dB
