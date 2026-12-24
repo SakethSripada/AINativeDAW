@@ -17,7 +17,11 @@ public:
     std::string_view id() const override                                { return device->id(); }
     std::string_view name() const override                              { return device->name(); }
     bool isInstrument() const override                                  { return device->isInstrument(); }
+    bool hasSidechain() const override                                  { return device->hasSidechain(); }
     std::span<const ParameterInfo> parameters() const override          { return *table; }
+    std::span<const DataInfo> data() const override                     { return device->data(); }
+    DataResult prepareData (std::size_t i, std::string_view text) const override                { return device->prepareData (i, text); }
+    void setData (std::size_t i, std::shared_ptr<const PreparedData> d) override                { device->setData (i, std::move (d)); }
     void prepare (const Setup& s) override                              { device->prepare (s); }
     void reset() override                                               { device->reset(); }
     void setParameter (std::size_t i, float value) override             { device->setParameter (i, value); }
