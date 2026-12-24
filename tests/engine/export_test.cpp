@@ -165,6 +165,56 @@ TEST_CASE_METHOD (Fixture, "the mix can be brought to full or streaming level", 
     CHECK (meter.integrated() < -13.7f);
 }
 
+TEST_CASE_METHOD (Fixture, "an export says what it had to cut off, and can keep below it", "[export]")
+{
+    // Two hits at half scale, 6 dB up, and as much again by the fader of the master.
+    run (hit ("k", "Kick", 0.5f, 4410) + "clip.add(k, at=2, len=1bar, notes='1')\nu = device.add(master, 'utility'); u.gain = 8.3206dB");
+    auto options = optionsFor ("over.wav");
+    const auto exported = [&]
+    {
+        auto job = Export::create (session.project(), options);
+        REQUIRE (job);
+        REQUIRE ((*job)->renderNow());
+        return std::move (*job);
+    };
+
+    for (int bits : { 16, 24 })
+    {
+        options.bitDepth = bits;
+        const auto job = exported();
+        REQUIRE (job->clipped().size() == 1);
+        CHECK (job->clipped()[0].file == options.file);
+        CHECK (job->clipped()[0].over == Approx (2.3f).margin (0.1));
+        CHECK (job->clipped()[0].places == 2);
+        CHECK (job->seconds() == Approx (load (options.file).getNumSamples() / 48000.0));
+    }
+
+    options.level = ExportOptions::Level::headroom;
+    CHECK (exported()->clipped().empty());
+    CHECK (juce::Decibels::gainToDecibels (load (options.file).getMagnitude (0, 0, bar)) == Approx (-1.0f).margin (0.1));
+
+    options.level = ExportOptions::Level::asMixed;
+    options.bitDepth = 32;
+    CHECK (exported()->clipped().empty());
+    CHECK (load (options.file).getMagnitude (0, 0, bar) > 1.2f);
+
+    // What is quiet enough stays as it is.
+    run (session.project().devicesOn ({ Kind::master }).empty() ? "" : Ref { Kind::device, Project::numberOf (session.project().devicesOn ({ Kind::master })[0]->state) }.toString() + ".gain = -6.0206dB");
+    options.level = ExportOptions::Level::headroom;
+    CHECK (exported()->clipped().empty());
+    CHECK (load (options.file).getMagnitude (0, 0, bar) == Approx (0.25f).margin (0.01));
+
+    // A track by itself can clip where the mix doesn't.
+    run ("v = device.add(t1, 'utility'); v.gain = 9dB; master.vol = -20");
+    options.level = ExportOptions::Level::asMixed;
+    options.bitDepth = 24;
+    options.files = ExportOptions::Files::both;
+    const auto both = exported();
+    REQUIRE (both->clipped().size() == 1);
+    CHECK (both->clipped()[0].file == both->files()[1]);
+    CHECK (both->progress() == Approx (1.0f));
+}
+
 TEST_CASE_METHOD (Fixture, "a canceled export leaves nothing behind", "[export]")
 {
     run (hit ("k", "Kick", 0.5f, 44100));
