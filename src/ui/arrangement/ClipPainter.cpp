@@ -76,29 +76,30 @@ void ClipPainter::paintMarks (juce::Graphics& g, const ClipOverview& overview, c
         const Ticks passStart = block.start - block.offset + pass * passLength;
         if (passStart >= to) break;
         int lane = -1;
-        double lastX = -10.0;
+        Ticks lastDrawn = 0;
 
         for (auto& m : overview.marks)
         {
             const auto start = std::max (passStart + m.start, block.start), end = std::min (passStart + m.end, block.end);
-            if (end <= from || start >= to || (m.isHit && passStart + m.start < block.start)) continue;
+            if (start >= block.end || end <= block.start || (m.isHit && passStart + m.start < block.start)) continue;
+
+            // Hits closer than two pixels would merge into a solid bar. Which ones are left out must not depend on
+            // what is visible, because a picture that scrolls is painted in strips.
+            if (m.lane == lane && axis.pixels ((m.isHit ? start : end) - lastDrawn) < (m.isHit ? 2.2 : 1.0)) continue;
+            lane = m.lane;
+            lastDrawn = start;
+            if (end <= from || start >= to) continue;
             const double x = juce::jmax (axis.toX (start), content.getX() + 1.0);     // clear of the clip's edge
 
             if (m.isHit)
             {
-                // Hits closer than two pixels would merge into a solid bar.
-                if (m.lane == lane && x - lastX < 2.2) continue;
                 rectangles.addWithoutMerging ({ (float) x, content.getY() + m.y * content.getHeight(), 1.2f, juce::jmax (1.5f, hitHeight) });
             }
             else
             {
                 const auto width = (float) juce::jmax (1.2, juce::jmin (axis.pixels (end - start) - 0.8, content.getRight() - 1.0 - x));
-                if (m.lane == lane && x + width - lastX < 1.0) continue;
                 rectangles.addWithoutMerging ({ (float) x, grid.y (content.getY() + m.y * content.getHeight() - 1.0f), width, 2.0f });
             }
-
-            lane = m.lane;
-            lastX = x;
         }
     }
 
@@ -150,6 +151,25 @@ void ClipPainter::paintFades (juce::Graphics& g, const ArrangementLayout::Block&
 
     const auto [fadeIn, fadeOut] = ArrangementLayout::fadeHandles (block, axis);
     for (const double x : { fadeIn, fadeOut }) drawDot (g, { (float) x, area.getY() + 5.0f }, 6.0f, color::ink);
+}
+
+void ClipPainter::paintTakes (juce::Graphics& g, const ArrangementLayout::Block& block, juce::Rectangle<float> area, juce::Colour band, const TimeAxis& axis)
+{
+    const auto control = ArrangementLayout::takeControl (block, axis);
+    if (! control) return;
+    const int height = area.getHeight() < (float) clipHeightForBody ? (int) area.getHeight() : clipBandHeight;
+    auto takes = juce::Rectangle<int>::leftTopRightBottom ((int) control->first, (int) area.getY(), (int) control->second, (int) area.getY() + height);
+
+    if (ArrangementLayout::isBesideClip (block, *control, axis))
+    {
+        g.setColour (band);
+        g.fillRoundedRectangle (takes.toFloat(), size::radiusItem);
+    }
+
+    g.setColour (block.mute ? color::mutedName : color::ink);
+    drawIcon (g, Icon::chevronLeft, takes.removeFromLeft ((int) ArrangementLayout::takeArrow).toFloat(), 10.0f);
+    drawIcon (g, Icon::chevronRight, takes.removeFromRight ((int) ArrangementLayout::takeArrow).toFloat(), 10.0f);
+    drawText (g, "Take " + juce::String (block.take.chosen) + " of " + juce::String (block.take.count), TextStyle::small, takes, juce::Justification::centred);
 }
 
 void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const ArrangementLayout::Block& block, juce::Rectangle<float> area,
@@ -211,19 +231,12 @@ void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const Arrangemen
 
             g.setColour (block.mute ? color::mutedName : color::ink);
 
-            if (const auto control = ArrangementLayout::takeControl (block, axis))
-            {
-                auto takes = name.withX ((int) control->first).withRight ((int) control->second);
-                name.setRight (juce::jmax (name.getX(), takes.getX() - 4));
-                drawIcon (g, Icon::chevronLeft, takes.removeFromLeft ((int) ArrangementLayout::takeArrow).toFloat(), 10.0f);
-                drawIcon (g, Icon::chevronRight, takes.removeFromRight ((int) ArrangementLayout::takeArrow).toFloat(), 10.0f);
-                drawText (g, "Take " + juce::String (block.take.chosen) + " of " + juce::String (block.take.count), TextStyle::small, takes, juce::Justification::centred);
-            }
-
+            if (const auto control = ArrangementLayout::takeControl (block, axis)) name.setRight (juce::jlimit (name.getX(), name.getRight(), (int) control->first - 4));
             if (name.getRight() > visible.getX() && name.getX() < visible.getRight()) drawText (g, title, TextStyle::smallStrong, name);
         }
     }
 
+    paintTakes (g, block, area, band, axis);
     if (style.isSelected)      drawSolidRing (g, area, size::radiusItem);
     else if (style.isLinked)   drawSelectRing (g, area, size::radiusItem);
 }

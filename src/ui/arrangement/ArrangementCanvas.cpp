@@ -83,7 +83,9 @@ int ArrangementCanvas::frame (double seconds)
 //==============================================================================
 void ArrangementCanvas::repaintBlock (const ArrangementLayout::Row& row, const Block& block)
 {
-    const auto area = areaOf (row, block);
+    auto area = areaOf (row, block);
+    if (block.take.count > 1)       // which is said beside a short one
+        area = area.withLeft (juce::jmin (area.getX(), (float) state.axis.pixelAt (block.takesIn.start))).withRight (juce::jmax (area.getRight(), (float) state.axis.pixelAt (block.takesIn.end)));
     if (area.getRight() >= 0.0f && area.getX() <= (float) getWidth()) repaint (area.getSmallestIntegerContainer().expanded (2));
 }
 

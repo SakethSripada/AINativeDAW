@@ -60,6 +60,7 @@ struct ClipItem
     Ticks start = 0, length = 0, offset = 0;
     bool mute = false;
     daw::takes::Choice take;
+    daw::takes::Window takesIn;         // the place that the takes share
     std::optional<AudioItem> audio;
     int edition = 0;                                        // goes up whenever the audio is read again
 

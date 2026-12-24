@@ -330,12 +330,12 @@ ClipItem toItem (const Project& project, const Scene& scene, const daw::clips::C
     if (c.audio != nullptr)
     {
         const auto* track = c.audio->getTrack();
-        return { c.number, 0, track != nullptr ? Project::numberOf (track->state) : 0, c.start, c.length, 0, c.mute, take, toAudio (*c.audio) };
+        return { c.number, 0, track != nullptr ? Project::numberOf (track->state) : 0, c.start, c.length, 0, c.mute, take, daw::takes::windowOf (c), toAudio (*c.audio) };
     }
 
     const int pattern = Project::numberOf (c.notes.pattern);
     const auto* item = scene.pattern (pattern);
-    return { c.number, pattern, item != nullptr ? item->owner : 0, c.start, c.length, c.notes.offset, c.mute, take, {} };
+    return { c.number, pattern, item != nullptr ? item->owner : 0, c.start, c.length, c.notes.offset, c.mute, take, daw::takes::windowOf (c), {} };
 }
 }
 
