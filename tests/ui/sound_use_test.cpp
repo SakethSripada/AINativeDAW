@@ -2,6 +2,7 @@
 #include "SoundFixture.h"
 #include "commands/Query.h"
 #include "sampled/Packs.h"
+#include "ui/devices/frame/PresetBar.h"
 #include "ui/devices/DeviceActions.h"
 #include "ui/modulation/Movement.h"
 #include "ui/shell/HintBar.h"
@@ -104,7 +105,7 @@ TEST_CASE ("after Escape a drag that is still held does nothing more", "[ui][mod
 TEST_CASE ("the first preset for a track suits its device and its name", "[ui][presets]")
 {
     Sound s ("a = track.add('Kick')\ndevice.add(a, 'drum')");
-    s.pane().sound().stepPreset (1);
+    stepPreset (s.state(), 1, 1);
     CHECK (s.state().scene.devicesOn (1).front().type == "drum");
     const PresetShelf shelf;
     const auto loaded = [&] { return s.session.project().device (s.state().scene.devicesOn (1).front().number)->state[ids::presetName].toString().toStdString(); };
