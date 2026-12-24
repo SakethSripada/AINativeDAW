@@ -7,8 +7,8 @@
 
 namespace daw
 {
-/** Plays one sound file at a time next to the project, to hear it before using it. Nothing it
-    does touches the song. Message thread only, apart from what the sound card calls. */
+/** Plays one sound at a time, from a file or made on the spot, next to the project, to hear it before using it.
+    Nothing it does touches the song. Message thread only, apart from what the sound card calls. */
 class SoundPlayer final : private juce::AudioIODeviceCallback, private juce::AsyncUpdater
 {
 public:
@@ -16,13 +16,19 @@ public:
 
     struct Request
     {
-        juce::File file;
-        juce::Range<double> part;                       // seconds of the file; empty for all of it
+        juce::File file {};
+        juce::Range<double> part {};                    // seconds of the file; empty for all of it
         double stretch = 1;                             // how many times longer it becomes
         double pitch = 0;                               // semitones
 
         // To start on a beat: the time one is heard, by the computer's clock, and the time between two.
         double beatAt = 0, beatLength = 0;              // milliseconds; no length means at once
+
+        /** Makes the sound in pieces, which are heard while the rest is made. False from `add` means that nobody wants
+            more. Called on another thread. Without this, the file is played. */
+        using Add = std::function<bool (const float* left, const float* right, int numSamples)>;
+        struct Maker { double sampleRate = 48000, seconds = 0; std::function<Status (const Add&)> make; };
+        std::optional<Maker> maker {};
     };
 
     /** A request made ready: read, stretched and at the sound card's sample rate. */
@@ -31,6 +37,7 @@ public:
         juce::AudioBuffer<float> audio;                 // always stereo
         double from = 0, secondsPerSample = 0;          // where in the file, to show the position
         double beatAt = 0, beatLength = 0;
+        std::atomic<int> numReady { 0 };                // samples; the rest is still being made
     };
 
     explicit SoundPlayer (juce::AudioDeviceManager&);
@@ -64,6 +71,7 @@ private:
 
     static constexpr double notPlaying = -2, waiting = -1;
     static constexpr int fadeLength = 256;              // samples, long enough not to click
+    static constexpr double headStart = 0.05;           // seconds made before it is heard, so that it isn't overtaken
 
     juce::AudioDeviceManager& device;
     std::atomic<double> sampleRate { 48000 }, outputDelay { 0 }, shownPosition { notPlaying };
@@ -79,6 +87,8 @@ private:
     std::optional<std::pair<int, Result<std::shared_ptr<const Sound>>>> ready;
     juce::ThreadPool worker { juce::ThreadPoolOptions().withNumberOfThreads (1).withThreadName ("Sound preview") };
 
+    void make (const Request&, int number);
+    void give (int number, Result<std::shared_ptr<const Sound>>);
     void start (Exchange::Ref, double now);
     void mix (Voice&, float* const* outputs, int numOutputs, int numSamples);
     void handleAsyncUpdate() override;

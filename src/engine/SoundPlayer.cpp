@@ -89,6 +89,7 @@ Result<std::shared_ptr<const SoundPlayer::Sound>> SoundPlayer::prepare (const Re
     sound->secondsPerSample = 1.0 / (rate * ratio);
     sound->beatAt = r.beatAt;
     sound->beatLength = r.beatLength;
+    sound->numReady = sound->audio.getNumSamples();
     return std::shared_ptr<const Sound> (std::move (sound));
 }
 
@@ -114,13 +115,72 @@ void SoundPlayer::play (Request request)
     {
         const auto isOld = [&] { return newest != number; };
         if (isOld()) return;
+        if (request.maker) return make (request, number);
         auto sound = prepare (request, sampleRate, isOld);
-        if (isOld()) return;
-
-        const juce::ScopedLock hold (lock);
-        ready.emplace (number, std::move (sound));
-        triggerAsyncUpdate();
+        if (! isOld()) give (number, std::move (sound));
     });
+}
+
+void SoundPlayer::give (int number, Result<std::shared_ptr<const Sound>> sound)
+{
+    const juce::ScopedLock hold (lock);
+    ready.emplace (number, std::move (sound));
+    triggerAsyncUpdate();
+}
+
+/** Gives the sound away as soon as its beginning is there, and goes on filling it. The sound card never reads
+    past numReady, and what is before that doesn't change any more. */
+void SoundPlayer::make (const Request& r, int number)
+{
+    const double rate = sampleRate, ratio = r.maker->sampleRate / rate;
+    const auto sound = std::make_shared<Sound>();
+    sound->audio.setSize (2, juce::roundToInt (juce::jmin (longest, r.maker->seconds) * rate));
+    sound->secondsPerSample = 1.0 / rate;
+    const int length = sound->audio.getNumSamples(), enough = juce::jmin (length, juce::roundToInt (headStart * rate));
+
+    // At another rate than the sound card's, the pieces go through a resampler that remembers where it was.
+    std::array<juce::Interpolators::WindowedSinc, 2> resamplers;
+    std::array<std::vector<float>, 2> waiting;
+    int written = 0;
+    bool isGiven = false;
+
+    const auto status = r.maker->make ([&] (const float* left, const float* right, int count)
+    {
+        if (newest != number) return false;
+        int made = juce::jmin (count, length - written);
+
+        if (std::abs (ratio - 1.0) < 1.0e-6)
+        {
+            sound->audio.copyFrom (0, written, left, made);
+            sound->audio.copyFrom (1, written, right, made);
+        }
+        else
+        {
+            waiting[0].insert (waiting[0].end(), left, left + count);
+            waiting[1].insert (waiting[1].end(), right, right + count);
+            made = juce::jlimit (0, length - written, (int) ((double) waiting[0].size() / ratio) - 2);
+
+            for (int c = 0; c < 2; ++c)
+            {
+                auto& input = waiting[(std::size_t) c];
+                const int used = made > 0 ? resamplers[(std::size_t) c].process (ratio, input.data(), sound->audio.getWritePointer (c, written), made) : 0;
+                input.erase (input.begin(), input.begin() + juce::jmin (used, (int) input.size()));
+            }
+        }
+
+        written += made;
+        sound->numReady.store (written, std::memory_order_release);
+        if (written >= enough && ! std::exchange (isGiven, true)) give (number, std::shared_ptr<const Sound> (sound));
+        return written < length;
+    });
+
+    if (newest != number) return;
+    if (! status) return give (number, status.error());
+
+    // What was announced and never came is silent.
+    for (int c = 0; c < 2; ++c) sound->audio.clear (c, written, length - written);
+    sound->numReady.store (length, std::memory_order_release);
+    if (! isGiven) give (number, std::shared_ptr<const Sound> (sound));
 }
 
 void SoundPlayer::stop()
@@ -179,7 +239,7 @@ void SoundPlayer::mix (Voice& v, float* const* outputs, int numOutputs, int numS
     v.delay -= skipped;
 
     const auto& audio = v.sound->audio;
-    const int count = juce::jmin (numSamples - skipped, audio.getNumSamples() - v.position);
+    const int count = juce::jmin (numSamples - skipped, v.sound->numReady.load (std::memory_order_acquire) - v.position);
 
     for (int i = 0; i < count; ++i)
     {
@@ -190,7 +250,8 @@ void SoundPlayer::mix (Voice& v, float* const* outputs, int numOutputs, int numS
     }
 
     v.position += count;
-    if (v.position >= audio.getNumSamples()) v.sound.reset();
+    const bool hasRunDry = v.isStopping && count < numSamples - skipped;       // no more of it may ever be made
+    if (hasRunDry || v.position >= audio.getNumSamples()) v.sound.reset();
 }
 
 void SoundPlayer::render (float* const* outputs, int numOutputs, int numSamples, double now)
