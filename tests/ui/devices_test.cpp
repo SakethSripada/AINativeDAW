@@ -116,7 +116,8 @@ TEST_CASE_METHOD (Equaliser, "the wheel over a band changes its Q", "[ui][device
 //==============================================================================
 TEST_CASE ("every built-in device has a view whose controls keep inside it", "[ui][devices]")
 {
-    for (const char* type : { "eq", "sampler", "bass808", "compressor", "multiband", "gate", "transient", "deesser", "clipper", "drum", "wavetable", "reverb", "delay", "filter", "timegate", "slicer", "limiter", "saturator", "utility" })
+    for (const char* type : { "eq", "sampler", "bass808", "compressor", "multiband", "gate", "transient", "deesser", "clipper", "drum", "wavetable", "reverb", "delay",
+                              "filter", "timegate", "slicer", "limiter", "saturator", "crush", "utility", "modulation", "shifter" })
     {
         INFO (type);
         Rack rack ("device.add(a, '" + std::string (type) + "')");

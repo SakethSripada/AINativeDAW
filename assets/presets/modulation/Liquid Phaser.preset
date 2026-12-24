@@ -1,0 +1,12 @@
+device = modulation
+category = modulation phaser
+character = wide evolving
+tags = pad keys
+
+type = Phaser
+rate = 0.12Hz
+centre = 1.2kHz
+range = 4
+stages = 12
+feedback = 55%
+output = 0.9dB

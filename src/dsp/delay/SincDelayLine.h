@@ -80,6 +80,26 @@ public:
         return table->read (run (older + before) + before, fraction, cutoff);
     }
 
+    /** For any delay down to one sample. Below ten it goes over to four points, which take a little
+        off the top octave. */
+    float readNear (double delay) const
+    {
+        if (delay >= minInterpolatedDelay + 2.0)
+            return read (delay);
+
+        const double near = std::max (1.0, delay);
+        const int newer = (int) near;
+        const float t = (float) (near - newer);
+        const float a = read (newer - 1), b = read (newer), c = read (newer + 1), d = read (newer + 2);
+        const float cubic = t * (t - 1.0f) * ((t + 1.0f) * d - (t - 2.0f) * a) * (1.0f / 6.0f)
+                          + (t + 1.0f) * (t - 2.0f) * ((t - 1.0f) * b - t * c) * 0.5f;
+
+        if (delay <= minInterpolatedDelay)
+            return cubic;
+
+        return cubic + (float) (delay - minInterpolatedDelay) * 0.5f * (read (delay) - cubic);
+    }
+
     int cutoffFor (double speed) const      { return table->cutoffFor (speed); }
 
 private:

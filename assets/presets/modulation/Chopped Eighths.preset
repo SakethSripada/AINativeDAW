@@ -1,0 +1,11 @@
+device = modulation
+category = modulation tremolo
+character = pulsing hard
+tags = synth keys
+
+type = Tremolo
+sync = On
+pulseDivision = 1/8
+shape = Square
+depth = 100%
+output = 1.8dB

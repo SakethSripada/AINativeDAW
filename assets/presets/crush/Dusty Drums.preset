@@ -1,0 +1,11 @@
+device = crush
+category = drive crush
+character = lofi dark dirty
+tags = drum
+
+bits = 9
+rate = 14kHz
+cleanInput = On
+highCut = 6kHz
+dither = 30%
+output = 1.1dB

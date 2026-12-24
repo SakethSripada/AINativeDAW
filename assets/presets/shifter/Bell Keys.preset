@@ -1,0 +1,9 @@
+device = shifter
+category = modulation ring
+character = metallic glassy
+tags = keys
+
+mode = Ring
+shift = 1.3kHz
+mix = 45%
+output = 2.3dB

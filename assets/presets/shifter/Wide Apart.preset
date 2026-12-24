@@ -1,0 +1,9 @@
+device = shifter
+category = modulation shift
+character = wide detuned
+tags = vocal
+
+mode = Opposite
+shift = 6Hz
+mix = 55%
+output = 2.8dB

@@ -1,0 +1,12 @@
+device = modulation
+category = echo doubler
+character = wide clean
+tags = vocal
+
+type = Doubler
+detune = 8ct
+delay = 14ms
+pairs = 1
+lowCut = 150Hz
+mix = 70%
+output = 0.5dB

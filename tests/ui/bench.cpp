@@ -297,6 +297,9 @@ std::string settingsFor (const std::string& device)
     if (device == "gate") return "d.threshold = -18\n";
     if (device == "transient") return "d.attackAmount = 60\nd.sustainAmount = -50\n";
     if (device == "clipper") return "d.input = 6\nd.ceiling = -3\n";
+    if (device == "modulation") return "d.type = 'Phaser'\nd.feedback = 50\nd.range = 3\n";
+    if (device == "crush") return "d.rate = 3000\nd.bits = 4\n";
+    if (device == "shifter") return "d.shift = 180\nd.feedback = 40\n";
     if (device == "saturator") return "d.drive = 14\nd.curve = 'Tube'\n";
     return {};
 }
