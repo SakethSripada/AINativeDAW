@@ -73,7 +73,7 @@ TEST_CASE ("both states keep the name of their preset", "[ui][devices][faces]")
     CHECK (b.frame->top().presets()->name() == juce::String (preset->name));
     CHECK_FALSE (b.frame->top().presets()->isChanged());
 
-    b.run ("device.set(d1, 'hold=90 ms')");
+    b.run ("device.set(d1, 'hold=40 ms')");
     CHECK (b.frame->top().presets()->isChanged());
 }
 
@@ -145,7 +145,7 @@ TEST_CASE ("a dot on Full says that something there was changed", "[ui][devices]
     CHECK_FALSE (b.frame->bottom().hasMore());
     b.run ("device.set(d1, 'ratio=8')");                             // which the simple page shows
     CHECK_FALSE (b.frame->bottom().hasMore());
-    b.run ("device.set(d1, 'hold=90 ms')");
+    b.run ("device.set(d1, 'hold=40 ms')");
     CHECK (b.frame->bottom().hasMore());
 }
 
