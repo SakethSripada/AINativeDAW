@@ -4,6 +4,7 @@
 #include "ui/controls/SearchField.h"
 #include "ui/devices/DeviceActions.h"
 #include "ui/support/Pane.h"
+#include "ui/support/WindowServices.h"
 #include "ui/theme/Surface.h"
 
 namespace daw::ui
@@ -229,7 +230,6 @@ private:
 void showDevicePicker (Workspace& w, juce::Component& owner, juce::Rectangle<int> beside, int channel, int after)
 {
     if (channel == 0) return;
-    auto* window = owner.getTopLevelComponent();
-    juce::CallOutBox::launchAsynchronously (std::make_unique<Picker> (w, channel, after, owner.findParentComponentOfClass<Pane>()), window->getLocalArea (&owner, beside), window);
+    servicesOf (owner).prompt (std::make_unique<Picker> (w, channel, after, owner.findParentComponentOfClass<Pane>()), owner.localAreaToGlobal (beside));
 }
 }

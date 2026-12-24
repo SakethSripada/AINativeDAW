@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ui/browser/BrowserItem.h"
-#include "ui/support/Workspace.h"
+#include <juce_gui_basics/juce_gui_basics.h>
 
 namespace daw::ui
 {
@@ -10,10 +10,13 @@ namespace daw::ui
 class DropGuide final : public juce::Component
 {
 public:
-    explicit DropGuide (Workspace& w) : workspace (w)       { setInterceptsMouseClicks (false, false); }
+    DropGuide()                         { setInterceptsMouseClicks (false, false); }
 
     /** For the words that say what would happen. */
     std::function<void (juce::String)> onHint;
+
+    /** Does what was let go for: a sentence for the history, and the script. */
+    std::function<bool (const juce::String& label, const juce::String& script)> onDrop;
 
     /** The position is within the window. */
     void move (juce::Point<int>, const BrowserItems&);
@@ -23,7 +26,6 @@ public:
     void paint (juce::Graphics&) override;
 
 private:
-    Workspace& workspace;
     std::optional<Drop> target;             // its area is within the window
     bool isDragging = false;
 

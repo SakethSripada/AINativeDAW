@@ -4,6 +4,7 @@
 #include "library/PresetWords.h"
 #include "ui/browser/Placing.h"
 #include "ui/devices/DeviceActions.h"
+#include "ui/support/WindowServices.h"
 #include "ui/theme/Surface.h"
 
 namespace daw::ui
@@ -358,7 +359,6 @@ void showPresetPicker (Workspace& w, int device, juce::Component& below)
         if (safe != nullptr) askToSavePreset (w, device, *safe);
     };
 
-    auto* window = below.getTopLevelComponent();
-    juce::CallOutBox::launchAsynchronously (std::move (picker), window->getLocalArea (&below, below.getLocalBounds()), window);
+    servicesOf (below).prompt (std::move (picker), below.getScreenBounds());
 }
 }

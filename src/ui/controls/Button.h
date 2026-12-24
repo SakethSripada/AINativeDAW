@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/controls/ToolItem.h"
 #include "ui/support/Hint.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/Surface.h"
@@ -8,7 +9,7 @@
 namespace daw::ui
 {
 /** A push button or toggle with an icon, a word or both. Active toggles turn bone. */
-class Button : public juce::Button, public HintSource
+class Button : public juce::Button, public HintSource, public ToolItem
 {
 public:
     enum class Face { solid, ghost, cell };     // ghost shows its face only under the pointer, and so does a cell of a sunk group
@@ -24,13 +25,18 @@ public:
     void setIconColor (juce::Colour c)      { iconColor = c; repaint(); }
     void setOnColor (juce::Colour c)        { onColor = c; repaint(); }
 
-    /** Why the button can't be used, shown in the hint bar while it is disabled. */
+    /** Why the button can't be used, shown in its tooltip and in the hint bar while it is disabled. */
     void setReasonWhenDisabled (juce::String r)     { reason = std::move (r); }
 
-    int idealWidth() const;
+    /** A click opens this menu below the button. In the More menu of a toolbar it is a menu inside of that one. */
+    void setMenu (std::function<juce::PopupMenu()>);
+
+    int idealWidth() const override;
+    void addTo (juce::PopupMenu&) override;
 
     void paintButton (juce::Graphics&, bool isOver, bool isDown) override;
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
+    juce::String getTooltip() override;
 
 private:
     Icon icon;
@@ -39,6 +45,7 @@ private:
     float iconSize = 14.0f;
     bool filled = false, isIconLast = false, isHeading = false;
     juce::Colour iconColor, onColor = color::on;
+    std::function<juce::PopupMenu()> makeMenu;
 };
 
 /** The one body that the letters of a track (R, M, S) share. Draw it first, around all of them. */

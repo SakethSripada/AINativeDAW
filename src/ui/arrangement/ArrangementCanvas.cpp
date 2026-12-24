@@ -317,7 +317,7 @@ void ArrangementCanvas::mouseDoubleClick (const juce::MouseEvent& e)
     {
         const auto* pattern = workspace.scene.pattern (hit.block->pattern);     // none for audio, which the notes editor shows too
         const auto* owner = pattern != nullptr ? workspace.scene.track (pattern->owner) : nullptr;
-        if (workspace.onOpenEditor) workspace.onOpenEditor (owner != nullptr && owner->isGroup ? Editor::steps : Editor::notes);
+        if (workspace.onOpenView) workspace.onOpenView (owner != nullptr && owner->isGroup ? View::steps : View::notes);
         return;
     }
 

@@ -14,7 +14,6 @@
 namespace daw::ui
 {
 enum class Tool { pointer, draw, slice, mute };
-enum class Editor { steps, notes, mixer, devices };
 
 /** What the views of one open project share. */
 class Workspace final : private commands::Session::Listener, private Selection::Listener
@@ -52,10 +51,10 @@ public:
     const Marks& marks() const              { return currentMarks; }
     void setMarks (Marks);
 
-    std::function<void (Editor)> onOpenEditor;
+    std::function<void (View)> onOpenView;
     std::function<void (TimeRange)> onReveal;               // brings a part of the song into view
     std::function<void (AutomationKey)> onShowAutomation;   // opens its lane in the arrangement
-    std::function<void (int modulator, const std::optional<AutomationKey>& moved)> onShowModulator;     // in the Devices editor, with a control it moves
+    std::function<void (int modulator, const std::optional<AutomationKey>& moved)> onShowModulator;     // in the Sound and effects view, with a control it moves
     std::function<void (const presets::Preset*)> onAudition;    // plays a preset next to the project; null stops it
     std::function<void (juce::String)> onProblem;           // a sentence for the hint bar
     std::function<void (juce::String)> onDone;              // the same for something that can't be seen otherwise

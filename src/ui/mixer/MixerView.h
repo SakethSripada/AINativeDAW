@@ -16,8 +16,6 @@ public:
     explicit MixerView (Workspace&);
     ~MixerView() override;
 
-    std::function<void (int track)> onRenameTrack;
-
     MixerStrip* strip (int channel) const;
     MixerStrip* stripAt (juce::Point<int> screenPosition) override;
 

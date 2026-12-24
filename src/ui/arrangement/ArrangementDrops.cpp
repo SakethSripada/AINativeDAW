@@ -1,6 +1,7 @@
 #include "ArrangementCanvas.h"
 #include "ui/arrangement/TrackList.h"
 #include "ui/browser/Placing.h"
+#include "ui/support/WindowServices.h"
 
 /** What can be dropped on the timeline and on the track headers beside it. */
 namespace daw::ui
@@ -43,8 +44,7 @@ std::optional<Drop> ArrangementCanvas::dropAt (juce::Point<int> p, const Browser
 
     // Files from outside come as they are, unless Shift is held.
     auto sounds = items;
-    const bool isFromOutside = ! juce::DragAndDropContainer::findParentDragContainerFor (this)->isDragAndDropActive();
-    if (isFromOutside && juce::ModifierKeys::getCurrentModifiersRealtime().isShiftDown())
+    if (! servicesOf (*this).isCarrying() && juce::ModifierKeys::getCurrentModifiersRealtime().isShiftDown())
         for (auto& sound : sounds) sound.isSynced = true;
 
     const auto at = std::max<Ticks> (0, snapped (state.axis.toTicks (p.x), juce::ModifierKeys::getCurrentModifiers()));

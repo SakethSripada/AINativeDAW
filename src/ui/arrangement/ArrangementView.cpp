@@ -22,7 +22,7 @@ ArrangementView::ArrangementView (Workspace& w)
     : workspace (w), actions (w, state), canvas (w, state, layout, laneValues), list (w, state, layout, laneValues, canvas.timeline), sections (w, state, canvas.timeline), songTime (w, state, canvas.timeline),
       ruler (w.scene, canvas.timeline, state.axis), tools ("Tool", toolOptions())
 {
-    setTitle ("Arrangement");
+    setTitle ("Song");
     setOpaque (true);
 
     for (auto* c : std::initializer_list<juce::Component*> { &canvas, &list, &sections, &songTime, &ruler, &tools, &snapChoice, &addTrack, &zoomOut, &zoomIn, &vertical, &horizontal })
@@ -99,12 +99,14 @@ void ArrangementView::paint (juce::Graphics& g)
     g.fillAll (color::panel);
     const auto header = getLocalBounds().removeFromTop (size::header);
     g.setColour (color::text);
-    drawText (g, "Arrangement", TextStyle::strong, header.withTrimmedLeft (size::inset).withWidth (80));
+    drawText (g, "Song", TextStyle::strong, titleArea());
     g.setColour (state.grid == 0 ? color::textOff : color::text2);
     drawIcon (g, Icon::magnet, magnetArea.toFloat(), 14.0f);
 
-    if (hasFocus) drawPill (g, juce::Rectangle<int> (size::inset, header.getBottom() - 5, 14, 2).toFloat(), color::on);         // as in the dock's tabs
+    if (hasFocus) drawPill (g, juce::Rectangle<int> (size::inset, header.getBottom() - 5, 14, 2).toFloat(), color::on);         // as in a row of tabs
 }
+
+juce::Rectangle<int> ArrangementView::titleArea() const     { return { size::inset, 0, 80, size::header }; }
 
 void ArrangementView::resized()
 {

@@ -157,8 +157,8 @@ void StepsCanvas::mouseUp (const juce::MouseEvent& e)
     timeline.release (e);
 
     if (wasClick && pressed.part == Part::cell && ! e.mods.isAnyModifierKeyDown() && pressed.row < (int) rows.size()
-         && rows[(std::size_t) pressed.row].isMelodic && workspace.onOpenEditor)
-        workspace.onOpenEditor (Editor::notes);
+         && rows[(std::size_t) pressed.row].isMelodic && workspace.onOpenView)
+        workspace.onOpenView (View::notes);
 
     pressed = {};
     hovered = spotAt (e.getPosition());

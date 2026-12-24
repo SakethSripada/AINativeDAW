@@ -3,8 +3,8 @@
 #include "ui/controls/CheckBox.h"
 #include "ui/controls/Choice.h"
 #include "ui/controls/EmptyState.h"
-#include "ui/review/HistoryList.h"
-#include "ui/support/Actions.h"
+#include "ui/review/Review.h"
+#include "ui/support/Pane.h"
 
 namespace daw::ui
 {
@@ -42,37 +42,25 @@ private:
     void choose (int row);
 };
 
-/** The side panel where the user decides about proposals and sees what was done, and by whom. */
-class ReviewPanel final : public juce::Component, private Review::Listener, private FrameClock::Client
+/** Where the user decides about what agents propose. */
+class ProposalsView final : public Pane, private Review::Listener, private FrameClock::Client
 {
 public:
-    static constexpr int width = 268;
-
-    ReviewPanel (Review&, FrameClock&, std::function<void (Action)> perform);
-    ~ReviewPanel() override;
-
-    enum class Page { proposals, history };
-    void show (Page);
-    Page page() const                           { return shownPage; }
+    ProposalsView (Review&, FrameClock&, std::function<void (Action)> perform);
+    ~ProposalsView() override;
 
     ChangeList& changes()                       { return changeList; }
-    HistoryList& history()                      { return historyList; }
 
     void paint (juce::Graphics&) override;
     void resized() override;
-    void visibilityChanged() override           { updateHistory(); }
 
 private:
     Review& review;
     FrameClock& clock;
 
     ChangeList changeList;
-    HistoryList historyList;
-    juce::Viewport changeView, historyView;
-    Page shownPage = Page::proposals;
-    int lastWaiting = 0;
-    Segmented pages, authors;
-    Button previous { "Previous proposal", Icon::chevronLeft }, next { "Next proposal", Icon::chevronRight }, close { "Close", Icon::cross };
+    juce::Viewport changeView;
+    Button previous { "Previous proposal", Icon::chevronLeft }, next { "Next proposal", Icon::chevronRight };
     Segmented heard;
     CheckBox matchLoudness { "Match loudness" };
     Button acceptButton { "Accept", Icon::none, "Accept", Button::Face::solid }, rejectButton { "Reject", Icon::none, "Reject", Button::Face::solid },
@@ -80,10 +68,8 @@ private:
     EmptyState empty;
 
     juce::StringArray titleLines;
-    juce::Rectangle<int> titleArea, loudnessArea;
+    juce::Rectangle<int> titleArea, countArea, loudnessArea;
     juce::String loudnessText;
-
-    void updateHistory();
 
     void reviewChanged() override;
     void frame (double) override;

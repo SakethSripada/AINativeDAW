@@ -150,8 +150,8 @@ TEST_CASE_METHOD (Song, "copied audio clips keep their settings when pasted", "[
 
 TEST_CASE_METHOD (Song, "a selected audio clip opens in place of the notes", "[ui][audio]")
 {
-    view->editors().show (Editor::notes);
-    auto& notes = dynamic_cast<NotesView&> (*view->editors().currentPane());
+    view->views().open (View::notes);
+    auto& notes = dynamic_cast<NotesView&> (*view->views().pane (View::notes));
     CHECK_FALSE (notes.audioView().isVisible());
     canvas().mouseDoubleClick (event (canvas(), body (bar + beat), body (bar + beat), juce::ModifierKeys::leftButtonModifier, 2));
     click (canvas(), body (bar + beat));
