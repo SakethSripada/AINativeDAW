@@ -30,6 +30,21 @@ Ticks firstStart (const std::vector<clips::Clip>& list)
     return std::min_element (list.begin(), list.end(), [] (auto& a, auto& b) { return a.start < b.start; })->start;
 }
 
+/** Makes these clips play a pattern that was just made for them. */
+PatternRef givePattern (Transaction& t, const std::vector<patterns::Placement>& clips, const juce::ValueTree& pattern)
+{
+    const PatternRef ref { Project::numberOf (pattern) };
+    t.added (ref);
+
+    for (auto& c : clips)
+    {
+        patterns::setPattern (t.project, c, pattern);
+        t.changed ({ Kind::clip, c.number }, "pattern", Ref { Kind::pattern, Project::numberOf (c.pattern) }.toString(), Ref (ref).toString());
+    }
+
+    return ref;
+}
+
 /** Trims and records what changed. An audio clip may stop short of what was asked. */
 void trim (Transaction& t, const clips::Clip& clip, Ticks start, Ticks end)
 {
@@ -124,6 +139,12 @@ Result<ClipRef> ClipSplit::run (Transaction& t, const Args& a)
         clip.audio->setFadeOut ({});
         clips::find (t.project, second->number).audio->setFadeIn ({});
     }
+    else
+    {
+        const auto cutOff = clips::find (t.project, second->number).notes;
+        patterns::sharesChances (t.project, cutOff, clip.notes);
+        if (a.own) givePattern (t, { cutOff }, patterns::duplicate (t.project, cutOff.pattern));
+    }
 
     t.added (*second);
     return ClipRef { second->number };
@@ -140,17 +161,9 @@ Result<PatternRef> ClipUnique::run (Transaction& t, const Args& a)
         if (c.notes.pattern != found->front().notes.pattern) return Error { "the clips use different patterns; call this once for each pattern" };
     }
 
-    auto copy = patterns::duplicate (t.project, found->front().notes.pattern);
-    const PatternRef ref { Project::numberOf (copy) };
-    t.added (ref);
-
-    for (auto& c : *found)
-    {
-        patterns::setPattern (t.project, c.notes, copy);
-        t.changed ({ Kind::clip, c.number }, "pattern", Ref { Kind::pattern, Project::numberOf (c.notes.pattern) }.toString(), Ref (ref).toString());
-    }
-
-    return ref;
+    std::vector<patterns::Placement> places;
+    for (auto& c : *found) places.push_back (c.notes);
+    return givePattern (t, places, patterns::duplicate (t.project, places.front().pattern));
 }
 
 Result<Ok> ClipDelete::run (Transaction& t, const Args& a)

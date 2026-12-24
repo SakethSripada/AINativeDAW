@@ -62,15 +62,16 @@ struct ClipTrim
 struct ClipSplit
 {
     static constexpr std::string_view id = "clip.split";
-    static constexpr std::string_view doc = "Cut a clip in two. Returns the second part.";
+    static constexpr std::string_view doc = "Cut a clip in two. Returns the second part. Both go on sharing their notes, unless the second gets its own.";
     static constexpr std::string_view example = "k = track.add('Kick'); c = clip.add(k, at=1, len=4bar, notes='1 3'); d = clip.split(c, at=3)";
 
-    struct Args { ClipRef clip; notation::Position at; };
+    struct Args { ClipRef clip; notation::Position at; bool own = false; };
     using Out = ClipRef;
 
     static constexpr auto args = std::tuple {
         arg ("clip", &Args::clip, "Clip to cut"),
-        arg ("at",   &Args::at,   "Song position of the cut")
+        arg ("at",   &Args::at,   "Song position of the cut"),
+        arg ("own",  &Args::own,  "on gives the second part its own notes, to change them there alone").optional()
     };
 
     static Result<Out> run (Transaction&, const Args&);
