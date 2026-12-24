@@ -1,4 +1,5 @@
 #include "FaceBench.h"
+#include "PaintMarks.h"
 #include "dsp/devices/convolution/ConvolutionDevice.h"
 #include "ui/devices/displays/AmpRig.h"
 #include "ui/devices/displays/DeesserCurve.h"
@@ -14,7 +15,6 @@
 #include "ui/devices/displays/TapeTone.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
-#include <cstring>
 #include <set>
 #include <string>
 
@@ -51,21 +51,23 @@ TEST_CASE ("the controls of every effect with a face keep inside its pages and a
     }
 }
 
-TEST_CASE ("a display that has nothing to show stands still", "[ui][devices][faces]")
+TEST_CASE ("nothing is painted while the song stands still, also if the device goes on inside", "[ui][devices][faces]")
 {
     for (auto* type : effects)
     {
         INFO (type);
         FaceBench b (type);
-        const auto picture = [&] { b.frame->refresh(); return b.frame->createComponentSnapshot (b.frame->getLocalBounds()); };
+        b.frame->setPage (Page::full);
+        b.prepare();
         for (int i = 0; i < 40; ++i) { b.frame->refresh(); juce::Thread::sleep (5); }           // until a worker has made what it shows
-        const auto before = picture();
-        juce::Thread::sleep (30);
-        const auto after = picture();
-        const juce::Image::BitmapData a (before, juce::Image::BitmapData::readOnly), c (after, juce::Image::BitmapData::readOnly);
-        bool isSame = true;
-        for (int y = 0; y < a.height && isSame; ++y) isSame = std::memcmp (a.getLinePointer (y), c.getLinePointer (y), (std::size_t) (a.width * a.pixelStride)) == 0;
-        CHECK (isSame);
+        daw::test::PaintMarks marks (*b.frame);
+        b.playTone (0.0f, 60);
+        CHECK (marks.isEmpty());
+
+        // And what is heard is painted.
+        b.transport.play();
+        b.playTone (0.5f, 30);
+        CHECK_FALSE (marks.isEmpty());
     }
 }
 
@@ -383,22 +385,6 @@ TEST_CASE ("every semitone can be drawn, and Shift draws finely", "[ui][devices]
     UiFixture::drag (rows, from, from.translated (0, 10), juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::shiftModifier);
     CHECK (volumeOf() < start);
     CHECK (volumeOf() > start - 8);
-}
-
-TEST_CASE ("a tape whose song stands still doesn't draw its motor", "[ui][devices][faces][tape]")
-{
-    FaceBench b ("tape");
-    b.run ("device.set(d1, 'wow=100; flutter=100')");
-    auto& machine = b.display<TapeMachine>();
-    b.frame->refresh();
-    const auto strip = machine.getLocalBounds().withTrimmedRight (64).removeFromBottom (62);
-    const auto before = machine.createComponentSnapshot (strip);
-    b.prepare();
-    b.playTone (0.0f, 200);
-    const auto after = machine.createComponentSnapshot (strip);
-    bool isSame = true;
-    for (int x = 0; x < before.getWidth(); ++x) for (int y = 0; y < before.getHeight(); ++y) isSame = isSame && before.getPixelAt (x, y) == after.getPixelAt (x, y);
-    CHECK (isSame);
 }
 
 TEST_CASE ("a drawing goes on after undo has put another device in its place", "[ui][devices][faces]")

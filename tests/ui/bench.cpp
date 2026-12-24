@@ -1,6 +1,7 @@
 #include "DemoSong.h"
 #include "FaceShots.h"
 #include "LookPage.h"
+#include "PaintMarks.h"
 #include "PanelShots.h"
 #include "PartsPage.h"
 #include "TimelineBench.h"
@@ -14,7 +15,6 @@
 #include "platform/MessageThread.h"
 #include "sampled/Packs.h"
 #include "ui/devices/displays/CompressorHistory.h"
-#include "ui/devices/displays/PictureLayer.h"
 #include "ui/devices/frame/DeviceFrame.h"
 #include "ui/devices/wavetable/WavetableView.h"
 #include <iostream>
@@ -517,11 +517,9 @@ int measureDevices (const juce::StringArray& ids)
             window.paint (frame.getLocalBounds());
             measure ((id + (page == ui::Page::simple ? ", simple page" : ", full page")).c_str(), 60, window, [&] { return frame.getLocalBounds(); }, [&] (int) { frame.refresh(); }, play);
 
-            // What a frame costs while the song plays: only the drawings move.
-            juce::Rectangle<int> moving;
-            for (auto* child : frame.simplePage()->getChildren())
-                if (dynamic_cast<ui::KeepsPictures*> (child) != nullptr && child->isVisible()) moving = moving.getUnion (frame.getLocalArea (frame.simplePage(), child->getBounds()));
-            if (! moving.isEmpty()) measure ((id + (page == ui::Page::simple ? ", simple, drawings" : ", full, drawings")).c_str(), 60, window, [&] { return moving; }, [&] (int) { frame.refresh(); }, play);
+            // What a frame costs while the song plays: only what the frame has marked is painted.
+            PaintMarks marks (frame);
+            measure ((id + (page == ui::Page::simple ? ", simple, one frame" : ", full, one frame")).c_str(), 60, window, [&] { return marks.take().getBounds(); }, [&] (int) { frame.refresh(); }, [&] { juce::Thread::sleep (8); play(); });
         }
         view.state().transport.stop();
     }

@@ -138,27 +138,31 @@ TEST_CASE ("cost of the grain delay", "[graindelay][.cost]")
 
 TEST_CASE ("the grain delay says where each grain really begins", "[dsp][graindelay]")
 {
-    const auto started = [] (std::vector<Preset> settings)
+    const auto started = [] (float pitch)
     {
-        auto device = prepared (with (std::move (settings)));
-        auto& tap = static_cast<GrainDelayDevice&> (*device).grainTap();
+        GrainDelayDevice device;
+        for (auto [index, value] : { std::pair { GrainDelayDevice::sync, 0.0f }, { GrainDelayDevice::time, 100.0f }, { GrainDelayDevice::scatter, 0.0f }, { GrainDelayDevice::grainSize, 400.0f },
+                                     { GrainDelayDevice::grainRate, 10.0f }, { GrainDelayDevice::pitch, pitch } })
+            device.setParameter (index, value);
+        device.prepare ({});
+        auto& tap = device.grainTap();
         tap.setActive (true);
         auto audio = noise (0.3f, 48000);
-        run (*device, audio, 512);
+        run (device, audio, 512);
         std::vector<AudioTap::Frame> frames (GrainDelayDevice::framesPerGrain * 64);
         frames.resize (tap.take (frames));
         return frames;
     };
 
     // At its own pitch a grain is cut out right at the delay.
-    const auto plain = started ({ { "sync", 0 }, { "time", 100 }, { "scatter", 0 }, { "grainSize", 400 }, { "grainRate", 10 } });
+    const auto plain = started (0);
     REQUIRE (plain.size() >= 9 * GrainDelayDevice::framesPerGrain);
     CHECK (plain.size() % GrainDelayDevice::framesPerGrain == 0);
     CHECK (plain[0].left == Approx (0).margin (0.001));
     CHECK (plain[1].left == Approx (0.4));
 
     // An octave up it reads its length ahead, so it has to begin that much earlier.
-    const auto high = started ({ { "sync", 0 }, { "time", 100 }, { "scatter", 0 }, { "grainSize", 400 }, { "grainRate", 10 }, { "pitch", 12 } });
+    const auto high = started (12);
     REQUIRE (high.size() >= 3);
     CHECK (high[0].left == Approx (0.3).margin (0.01));
     CHECK (high[0].right == 12);
