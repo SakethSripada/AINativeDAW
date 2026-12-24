@@ -178,16 +178,16 @@ int Workspace::currentLane() const
     return p->channels.front();
 }
 
-void Workspace::open (const Destination& d)
+void Workspace::open (const Destination& d, bool toFront)
 {
     if (const auto* c = scene.clip (d.clip)) selection.selectClip (c->number, d.track != 0 ? d.track : c->owner, c->pattern);
     else if (d.track != 0 && d.track != selection.track()) selectTrack (d.track);
     if (scene.pattern (d.pattern) != nullptr) selection.setPattern (d.pattern);
     if (scene.device (d.device) != nullptr) selection.setDevice (d.device);
-    if (onGo) onGo (d, true);
+    if (onGo) onGo (d, toFront);
 }
 
-void Workspace::openAdded (const std::vector<commands::Change>& changes)
+void Workspace::openAdded (const std::vector<commands::Change>& changes, bool toFront)
 {
     const auto firstAdded = [&] (Kind kind, auto&& isMeant)
     {
@@ -204,12 +204,12 @@ void Workspace::openAdded (const std::vector<commands::Change>& changes)
     if (track != 0 || clip != nullptr)
     {
         const int owner = track != 0 ? track : clip->owner;
-        return open ({ .view = viewFor (owner), .track = owner, .clip = clip != nullptr ? clip->number : 0 });
+        return open ({ .view = viewFor (owner), .track = owner, .clip = clip != nullptr ? clip->number : 0 }, toFront);
     }
 
     const int instrument = firstAdded (Kind::device, [&] (int n) { const auto* d = scene.device (n); return d != nullptr && d->isInstrument; });
-    if (instrument != 0) return open ({ .view = viewFor (scene.channelOf (instrument)), .track = scene.channelOf (instrument), .device = instrument });
-    if (const int effect = firstAdded (Kind::device, [&] (int n) { return scene.device (n) != nullptr; })) open ({ .view = View::sound, .track = scene.channelOf (effect), .device = effect });
+    if (instrument != 0) return open ({ .view = viewFor (scene.channelOf (instrument)), .track = scene.channelOf (instrument), .device = instrument }, toFront);
+    if (const int effect = firstAdded (Kind::device, [&] (int n) { return scene.device (n) != nullptr; })) open ({ .view = View::sound, .track = scene.channelOf (effect), .device = effect }, toFront);
 }
 
 std::optional<Ticks> Workspace::positionInPattern (int number) const

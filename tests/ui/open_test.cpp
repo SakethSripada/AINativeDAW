@@ -1,9 +1,9 @@
 #include "Render.h"
+#include "LibraryFixture.h"
 #include "UiFixture.h"
 #include "EngineFixture.h"
 #include "base/Text.h"
 #include "library/Catalog.h"
-#include "ui/browser/PresetPicker.h"
 #include <catch2/catch_test_macros.hpp>
 
 using namespace daw;
@@ -229,17 +229,16 @@ TEST_CASE ("undo goes back to the track that the step was made on", "[ui][open]"
 
 TEST_CASE ("the plus button asks for a sound, and what is chosen goes below the current track", "[ui][open]")
 {
-    Opened f ("track.add('A'); track.add('B')");
-    f.state().selectTrack (1);
+    test::LibraryFixture f ("track.add('A'); track.add('B')");
+    const auto& tracks = f.w().scene.trackList();
+    f.w().selectTrack (1);
     f.view->perform (Action::addTrack);
-    CHECK (f.scene().trackList().size() == 2);          // nothing is added before it is chosen
-
-    auto* picker = UiFixture::find<PresetPicker> (*f.view);
-    REQUIRE (picker != nullptr);
-    picker->searchFor ("Glass Bell");
-    picker->useSelected();
-    REQUIRE (f.scene().trackList().size() == 3);
-    CHECK (f.scene().trackList()[1].number == f.state().selection.track());
+    CHECK (tracks.size() == 2);                         // nothing is added before it is chosen
+    REQUIRE (f.view->picker() != nullptr);
+    REQUIRE (f.view->picker()->sounds().choose ("wavetable/Glass Bell", false));
+    f.view->picker()->addChosen (false);
+    REQUIRE (tracks.size() == 3);
+    CHECK (tracks[1].number == f.w().selection.track());
     CHECK (f.view->views().isInFront (View::notes));
 }
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/browser/DropGuide.h"
+#include "ui/library/DropGuide.h"
 #include "ui/support/Pane.h"
 #include "ui/support/WindowServices.h"
 
@@ -22,16 +22,19 @@ public:
     bool isInterestedInDragSource (const SourceDetails& d) override     { return DraggedItems::in (d.description) != nullptr; }
     void itemDragMove (const SourceDetails& d) override                 { dropGuide.move (d.localPosition, *DraggedItems::in (d.description)); }
     void itemDragExit (const SourceDetails&) override                   { dropGuide.end(); }
-    void itemDropped (const SourceDetails& d) override                  { dropGuide.drop (d.localPosition, *DraggedItems::in (d.description)); }
+    void itemDropped (const SourceDetails&) override;
     bool shouldDrawDragImageWhenOver() override                         { return true; }
     bool isInterestedInFileDrag (const juce::StringArray&) override;
     void fileDragMove (const juce::StringArray&, int x, int y) override;
     void fileDragExit (const juce::StringArray&) override               { dropGuide.end(); }
     void filesDropped (const juce::StringArray&, int x, int y) override;
+    const DropGuide& guide() const                                      { return dropGuide; }
 
 protected:
     /** A click landed somewhere in a pane. */
     virtual void paneClicked (Pane&) = 0;
+    /** Something from the library has found its place. */
+    virtual void placed (const LibraryItems&) {}
     /** What to do with a folder, if anything. */
     virtual std::function<void (juce::File)> folderReceiver()           { return {}; }
 

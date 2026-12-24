@@ -46,10 +46,10 @@ const std::vector<ActionInfo>& allActions()
         { Action::muteSelection,     "Mute clips or notes",  "Edit",    { key ('0'), key ('x') } },
         { Action::quantize,          "Quantize notes",       "Edit",    { key ('q') } },
 
-        { Action::addTrack,          "New track",            "Track",   { key ('t', ctrl | shift) } },
+        { Action::addTrack,          "Add sound...",         "Track",   { key ('t', ctrl | shift) } },
         { Action::addGroup,          "New group",            "Track",   {} },
         { Action::groupTracks,       "Group tracks",         "Track",   { key ('g', ctrl) } },
-        { Action::addDevice,         "Add device...",        "Track",   onMac ? std::vector { key ('f', ctrl | shift), key (K::F8Key) } : std::vector { key (K::F8Key), key ('f', ctrl | shift) }, true },
+        { Action::addDevice,         "Add effect...",        "Track",   onMac ? std::vector { key ('f', ctrl | shift), key (K::F8Key) } : std::vector { key (K::F8Key), key ('f', ctrl | shift) }, true },
         { Action::duplicateTrack,    "Duplicate tracks",     "Track",   {}, true },
         { Action::renameTrack,       "Rename track",         "Track",   onMac ? std::vector { key ('r', ctrl | shift), key (K::F2Key) } : std::vector { key (K::F2Key) } },
         { Action::deleteTrack,       "Delete tracks",        "Track",   {} },

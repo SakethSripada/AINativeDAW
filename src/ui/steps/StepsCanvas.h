@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/browser/BrowserItem.h"
+#include "ui/library/LibraryItem.h"
 #include "ui/controls/ValueControl.h"
 #include "ui/steps/StepLayout.h"
 #include "ui/support/NoteDrag.h"
@@ -43,7 +43,7 @@ public:
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override      { timeline.wheel (e, w); }
     void mouseMagnify (const juce::MouseEvent& e, float factor) override                            { timeline.magnify (e, factor); }
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
-    std::optional<Drop> dropAt (juce::Point<int>, const BrowserItems&) override;
+    std::optional<Drop> dropAt (juce::Point<int>, const LibraryItems&) override;
 
 private:
     enum class Part { none, mute, name, pan, level, cell, add };

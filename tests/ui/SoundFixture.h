@@ -2,7 +2,10 @@
 
 #include "UiFixture.h"
 #include "commands/Properties.h"
-#include "ui/browser/PresetPicker.h"
+#include "commands/TrackSound.h"
+#include "library/Catalog.h"
+#include "library/Presets.h"
+#include "ui/library/SoundRows.h"
 #include "ui/devices/DevicesView.h"
 #include <catch2/catch_test_macros.hpp>
 

@@ -1,8 +1,8 @@
 #include "DevicePanel.h"
 #include "commands/PluginCommands.h"
-#include "ui/browser/PresetPicker.h"
 #include "ui/devices/DeviceActions.h"
 #include "ui/support/Actions.h"
+#include "ui/support/WindowServices.h"
 
 namespace daw::ui
 {
@@ -20,7 +20,7 @@ DevicePanel::DevicePanel (Workspace& w, const DeviceItem& d) : number (d.number)
     presets.setVisible (! item.type.empty() && ! item.isBroken);
     power.onClick = [this] { toggleDevice (workspace, number); };
     open.onClick = [this] { openDevice (workspace, number); };
-    presets.onClick = [this] { showPresetPicker (workspace, number, presets, presets.getScreenBounds()); };
+    presets.onClick = [this] { servicesOf (*this).pick ({ .what = PickerRequest::What::changeSound, .track = workspace.scene.channelOf (number), .afterDevice = number, .from = presets.getScreenBounds() }); };
     menu.onClick = [this] { showDeviceMenu (workspace, number); };
 
     if (! item.isBroken) view = createDeviceView (workspace, item);

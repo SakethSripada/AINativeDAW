@@ -1,5 +1,6 @@
 #include "StepsCanvas.h"
-#include "ui/browser/Placing.h"
+#include "commands/TrackCommands.h"
+#include "ui/library/Placing.h"
 #include "ui/support/TimeText.h"
 #include "ui/support/WindowServices.h"
 #include "ui/support/timeline/OwnDrag.h"
@@ -260,21 +261,13 @@ Hint StepsCanvas::hintAt (juce::Point<int> p, juce::ModifierKeys mods)
     return { name, {} };
 }
 
-std::optional<Drop> StepsCanvas::dropAt (juce::Point<int> p, const BrowserItems& items)
+std::optional<Drop> StepsCanvas::dropAt (juce::Point<int> p, const LibraryItems& items)
 {
-    const int row = (p.y + juce::roundToInt (scrollY)) / layout.rowHeight;
-
-    if (row < (int) rows.size())
-    {
-        if (rows[(std::size_t) row].pitch) return {};           // a recorded kit can't change one of its drums
-        const auto* t = workspace.scene.track (rows[(std::size_t) row].track);
-        const auto script = t != nullptr ? placing::onTrack (workspace, t->number, items) : std::nullopt;
-        if (! script) return {};
-        return Drop { boundsOf (row), describeUse (items.front(), t->name, t->isGroup), *script };
-    }
-
-    if (! canAdd()) return {};
-    const auto script = placing::onNewTracks (workspace, items, pattern()->owner);
-    return script ? std::optional (Drop { boundsOf ((int) rows.size()), "Add " + items.front().name + " as a new row", *script }) : std::nullopt;
+    using Where = placing::Place::Where;
+    const int row = std::min ((p.y + juce::roundToInt (scrollY)) / layout.rowHeight, (int) rows.size()), owner = pattern() != nullptr ? pattern()->owner : 0;
+    if (row < (int) rows.size() && rows[(std::size_t) row].pitch) return {};       // a recorded kit can't change one of its drums
+    placing::Place to { Where::steps, row < (int) rows.size() ? rows[(std::size_t) row].track : 0, -1, 0, 0, owner };
+    if (to.track == 0 && placing::kindOf (workspace, owner) != commands::TrackKind::drums) to = { Where::header, owner };
+    return placing::toDrop (placing::plan (workspace, items, to), boundsOf (row), boundsOf (row));
 }
 }

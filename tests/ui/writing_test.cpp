@@ -1,6 +1,6 @@
 #include "UiFixture.h"
 #include "commands/MidiFileCommands.h"
-#include "ui/browser/Placing.h"
+#include "ui/library/Placing.h"
 #include "ui/controls/SwingButton.h"
 #include "ui/devices/DevicesView.h"
 #include "ui/devices/displays/ArpSteps.h"
@@ -151,22 +151,26 @@ TEST_CASE_METHOD (Writing, "MIDI files are dropped on tracks and beside them", "
     const auto items = placing::itemsFrom ({ file.getFullPathName() });
     REQUIRE (items.size() == 1);
 
-    // It holds notes, so it isn't something that a track or a chain can play them with.
-    CHECK_FALSE (placing::onTrack (view->state(), 1, items));
-    CHECK_FALSE (placing::inChain (view->state(), 1, 0, items));
+    using Place = placing::Place;
+    auto& w = view->state();
+    const auto drop = [&] (int track, Ticks at)
+    {
+        const auto plan = placing::plan (w, items, { track != 0 ? Place::Where::lane : Place::Where::below, track, at });
+        REQUIRE (w.run (plan.label, plan.script));
+    };
 
-    const auto clips = view->state().scene.clipList().size(), tracks = view->state().scene.trackList().size();
-    REQUIRE (view->state().run ("Drop", *placing::asClips (view->state(), 1, 8 * beat, items)));
-    CHECK (view->state().scene.clipList().size() == clips + 1);
-    CHECK (view->state().scene.trackList().size() == tracks);
-    REQUIRE (view->state().run ("Drop", *placing::asClips (view->state(), 0, 0, items)));
-    CHECK (view->state().scene.trackList().size() == tracks + 1);
+    const auto clips = w.scene.clipList().size(), tracks = w.scene.trackList().size();
+    drop (1, 8 * beat);
+    CHECK (w.scene.clipList().size() == clips + 1);
+    CHECK (w.scene.trackList().size() == tracks);
+    drop (0, 0);
+    CHECK (w.scene.trackList().size() == tracks + 1);
 
     // Behind a change of meter it still lands on the bar where it was let go.
     REQUIRE (session.run ("meter.set(at=5, meter='3/4'); tempo.set(at=5, bpm=90)", {}));
-    REQUIRE (view->state().run ("Drop", *placing::asClips (view->state(), 0, view->state().scene.bars().startOf (7), items)));
-    CHECK (view->state().scene.clipList().back().start == 22 * beat);
-    CHECK (view->state().scene.tempoAt (22 * beat) == 90);
+    drop (0, w.scene.bars().startOf (7));
+    CHECK (w.scene.clipList().back().start == 22 * beat);
+    CHECK (w.scene.tempoAt (22 * beat) == 90);
     file.deleteFile();
 }
 

@@ -1,6 +1,6 @@
-#include "PreviewStrip.h"
-#include "commands/PresetAudition.h"
+#include "PreviewBar.h"
 #include "library/PresetWords.h"
+#include "ui/library/SoundRows.h"
 #include "ui/theme/Surface.h"
 
 namespace daw::ui
@@ -10,97 +10,45 @@ namespace
 constexpr float shownHeight = 0.92f;
 }
 
-SoundPlayer::Request requestFor (const Workspace& w, const BrowserItem& item, bool isSynced, double now)
-{
-    SoundPlayer::Request request;
-    request.file = item.file;
-    request.part = item.part;
-    if (! isSynced) return request;
-
-    const double tempo = w.scene.tempoAt (w.transport.position());
-    if (item.facts.tempo) request.stretch = *item.facts.tempo / tempo;
-    if (const auto key = MusicalKey::parse (w.scene.key()); key && item.facts.key) request.pitch = semitonesToFit (*item.facts.key, *key);
-
-    if (w.transport.isPlaying())
-    {
-        request.beatLength = 60000.0 / tempo;
-        const auto intoBeat = notation::toBeats (w.transport.position() % notation::ticksPerBeat);
-        request.beatAt = now + (1.0 - intoBeat) * request.beatLength;
-    }
-
-    return request;
-}
-
-SoundPlayer::Request requestFor (std::shared_ptr<const presets::Preset> preset)
-{
-    SoundPlayer::Request request;
-    request.maker = SoundPlayer::Request::Maker { commands::PresetSound::sampleRate, commands::auditionSeconds (*preset), [preset] (const SoundPlayer::Request::Add& add)
-    {
-        return commands::auditionPreset (*preset, [&] (auto left, auto right) { return add (left.data(), right.data(), (int) left.size()); });
-    } };
-    return request;
-}
-
-PreviewStrip::PreviewStrip (Workspace& w, SoundPlayer& p, Settings& s)
-    : workspace (w), player (p), settings (s), volume (ValueSpec::level ("Preview level"), Knob::Size::strip)
+PreviewBar::PreviewBar (Workspace& w, Previews& p) : workspace (w), previews (p), volume (ValueSpec::level ("Preview level"), Knob::Size::strip)
 {
     setTitle ("Preview");
     for (auto* c : std::initializer_list<juce::Component*> { &play, &sync, &volume }) addAndMakeVisible (c);
 
     play.setFilledIcon (true);
-    play.onClick = [this] { if (player.isPlaying()) player.stop(); else start(); };
+    play.onClick = [this] { if (previews.isPlaying()) previews.stop(); else start(); };
     sync.setClickingTogglesState (true);
-    sync.setToggleState (settings.isSynced, juce::dontSendNotification);
     sync.setTooltip ("Sync\t\nPlays in the song's tempo and key, from the next beat. Loops and songs also get them when you place them");
-    sync.onClick = [this]
-    {
-        settings.isSynced = sync.getToggleState();
-        if (shown) shown->isSynced = settings.isSynced;
-        start();
-    };
-    volume.setValue (settings.volume);
-    volume.onChange = [this] (double v) { settings.volume = v; player.setGain ((float) v); };
-    player.setGain ((float) settings.volume);
+    sync.onClick = [this] { previews.setSynced (sync.getToggleState()); start(); };
+    volume.onChange = [this] (double v) { previews.setVolume (v); };
     waveforms.onLoaded = [this] { repaint (wave); };
     workspace.clock.add (*this);
 }
 
-PreviewStrip::~PreviewStrip()       { workspace.clock.remove (*this); }
+PreviewBar::~PreviewBar()       { workspace.clock.remove (*this); }
 
-void PreviewStrip::audition (const BrowserItem& item, std::shared_ptr<const presets::Preset> chosen, const juce::String& whyMissing)
+void PreviewBar::show (const LibraryItem& item)
 {
-    missing = whyMissing;
     shown = item;
-    shown->isSynced = settings.isSynced;
-    preset = std::move (chosen);
-    if (preset != nullptr) shown->seconds = commands::auditionSeconds (*preset);
-    sync.setVisible (preset == nullptr);
-    start();
+    sync.setVisible (isFile());
+    sync.setToggleState (previews.isSynced(), juce::dontSendNotification);
+    volume.setValue (previews.volume());
     repaint();
 }
 
-void PreviewStrip::start()
-{
-    if (missing.isNotEmpty())
-    {
-        player.stop();
-        workspace.report ({ missing.toStdString() });
-    }
-    else if (preset != nullptr) player.play (requestFor (preset));
-    else if (shown) player.play (requestFor (workspace, *shown, settings.isSynced, juce::Time::getMillisecondCounterHiRes()));
-}
+void PreviewBar::start()        { if (shown) previews.play (*shown); }
 
 //==============================================================================
-double PreviewStrip::fileSeconds() const    { return shown ? shown->seconds : 0; }
-double PreviewStrip::secondsAt (int x) const    { return juce::jlimit (0.0, 1.0, (double) (x - wave.getX()) / juce::jmax (1, wave.getWidth())) * fileSeconds(); }
-int PreviewStrip::xOf (double seconds) const    { return wave.getX() + (fileSeconds() > 0 ? juce::roundToInt (seconds / fileSeconds() * wave.getWidth()) : 0); }
+double PreviewBar::fileSeconds() const    { return shown ? shown->seconds : 0; }
+double PreviewBar::secondsAt (int x) const    { return juce::jlimit (0.0, 1.0, (double) (x - wave.getX()) / juce::jmax (1, wave.getWidth())) * fileSeconds(); }
+int PreviewBar::xOf (double seconds) const    { return wave.getX() + (fileSeconds() > 0 ? juce::roundToInt (seconds / fileSeconds() * wave.getWidth()) : 0); }
 
-bool PreviewStrip::isOnPart (juce::Point<int> p) const
+bool PreviewBar::isOnPart (juce::Point<int> p) const
 {
     return shown && ! shown->part.isEmpty() && wave.contains (p) && p.x >= xOf (shown->part.getStart()) && p.x <= xOf (shown->part.getEnd());
 }
 
-void PreviewStrip::resized()
+void PreviewBar::resized()
 {
     auto area = getLocalBounds().withTrimmedTop (1).reduced (8, 7);
     area.removeFromTop (22);
@@ -111,17 +59,16 @@ void PreviewStrip::resized()
     volume.setBounds (controls.removeFromRight ((int) Knob::Size::strip));
 }
 
-void PreviewStrip::paint (juce::Graphics& g)
+void PreviewBar::paint (juce::Graphics& g)
 {
     g.fillAll (color::raised);
     if (! shown) return;
 
     auto header = getLocalBounds().withTrimmedTop (1).reduced (8, 7).removeFromTop (16);
     juce::StringArray details;
-    if (shown->facts.tempo) details.add (juce::String (juce::roundToInt (*shown->facts.tempo)) + " BPM");
+    if (isFile()) if (const auto known = soundDetail (shown->facts, shown->seconds); known.isNotEmpty()) details.add (known);
     if (shown->facts.key) details.add (shown->facts.key->shortName());
-    if (preset != nullptr) details.add (toJuce (preset->category));
-    else if (details.isEmpty() && shown->seconds > 0) details.add (juce::String (shown->seconds, 1) + " s");
+    if (! isFile()) details.add (toJuce (shown->entry.second));
     const auto detail = details.joinIntoString ("  ");
     g.setColour (color::text2);
     drawText (g, detail, TextStyle::small, header.removeFromRight ((int) std::ceil (textWidth (detail, TextStyle::small)) + 2), juce::Justification::centredRight);
@@ -129,15 +76,17 @@ void PreviewStrip::paint (juce::Graphics& g)
     drawText (g, shown->name, TextStyle::strong, header.withTrimmedRight (8));
 
     drawSunk (g, wave.toFloat(), size::radiusControl);
-    const auto entry = preset == nullptr ? waveforms.get (shown->file) : Waveforms::Entry();
+    const auto entry = isFile() ? waveforms.get (shown->file) : Waveforms::Entry();
 
-    if (preset != nullptr)
+    if (! isFile())
     {
         juce::StringArray words;
-        for (auto* list : { &preset->characters, &preset->genres }) for (auto& w : *list) words.addIfNotAlreadyThere (toJuce (presets::shownWord (w)));
+        for (auto& w : shown->entry.words) words.addIfNotAlreadyThere (toJuce (presets::shownWord (w)));
+        auto text = wave.reduced (8, 5);
+        g.setColour (color::text);
+        for (auto& line : wrapText (previews.describe (*shown), TextStyle::small, text.getWidth(), 2)) drawText (g, line, TextStyle::small, text.removeFromTop (14));
         g.setColour (color::text2);
-        const auto lines = wrapText (words.joinIntoString (", "), TextStyle::small, wave.getWidth() - 16, 3);
-        for (int i = 0; i < lines.size(); ++i) drawText (g, lines[i], TextStyle::small, wave.reduced (8, 5).withHeight (15).translated (0, i * 15));
+        for (auto& line : wrapText (words.joinIntoString (", "), TextStyle::small, text.getWidth(), 1)) drawText (g, line, TextStyle::small, text.removeFromTop (14));
     }
     else if (entry.state == Waveforms::State::ready)
     {
@@ -176,10 +125,10 @@ void PreviewStrip::paint (juce::Graphics& g)
     drawText (g, "Preview", TextStyle::small, volume.getBounds().withX (volume.getX() - 58).withWidth (52), juce::Justification::centredRight);
 }
 
-void PreviewStrip::frame (double)
+void PreviewBar::frame (double)
 {
-    const auto position = player.position();
-    const int now = shown && position ? xOf (*position) : -1;
+    const auto position = previews.position();
+    const int now = isFile() && position ? xOf (*position) : -1;
 
     if (now != playheadX)
     {
@@ -187,17 +136,17 @@ void PreviewStrip::frame (double)
         playheadX = now;
     }
 
-    if (play.getToggleState() != player.isPlaying()) play.setToggleState (player.isPlaying(), juce::dontSendNotification);
+    if (play.getToggleState() != previews.isPlaying()) play.setToggleState (previews.isPlaying(), juce::dontSendNotification);
 }
 
 //==============================================================================
-void PreviewStrip::mouseDown (const juce::MouseEvent& e)
+void PreviewBar::mouseDown (const juce::MouseEvent& e)
 {
     press = Press::none;
-    if (shown && wave.contains (e.getPosition())) press = preset != nullptr ? Press::item : isOnPart (e.getPosition()) ? Press::item : Press::range;
+    if (shown && wave.contains (e.getPosition())) press = ! isFile() ? Press::item : isOnPart (e.getPosition()) ? Press::item : Press::range;
 }
 
-void PreviewStrip::mouseDrag (const juce::MouseEvent& e)
+void PreviewBar::mouseDrag (const juce::MouseEvent& e)
 {
     if (! e.mouseWasDraggedSinceMouseDown() || ! shown) return;
 
@@ -213,7 +162,7 @@ void PreviewStrip::mouseDrag (const juce::MouseEvent& e)
     }
 }
 
-void PreviewStrip::mouseUp (const juce::MouseEvent& e)
+void PreviewBar::mouseUp (const juce::MouseEvent& e)
 {
     const bool wasClick = ! e.mouseWasDraggedSinceMouseDown();
     if (press != Press::none && wasClick) shown->part = {};
@@ -222,10 +171,10 @@ void PreviewStrip::mouseUp (const juce::MouseEvent& e)
     repaint();
 }
 
-Hint PreviewStrip::hintAt (juce::Point<int> p, juce::ModifierKeys)
+Hint PreviewBar::hintAt (juce::Point<int> p, juce::ModifierKeys)
 {
     if (! shown || ! wave.contains (p)) return { "Preview", {} };
-    if (preset != nullptr) return { shown->name, { { "Click", "Play" }, { "Drag", "Place it" } } };
+    if (! isFile()) return { shown->name, { { "Click", "Play" }, { "Drag", "Place it" } } };
     if (isOnPart (p)) return { shown->name, { { "Drag", "Place this part" }, { "Click", "Use all of it" } } };
     return { shown->name, { { "Click", "Play" }, { "Drag", "Use only a part" } } };
 }

@@ -2,7 +2,7 @@
 
 #include "engine/AudioDevice.h"
 #include "ui/arrangement/ArrangementView.h"
-#include "ui/browser/BrowserView.h"
+#include "ui/library/LibraryView.h"
 #include "ui/review/HistoryView.h"
 #include "ui/review/ProposalsView.h"
 #include "ui/shell/HintBar.h"
@@ -16,6 +16,8 @@
 
 namespace daw::ui
 {
+class Picker;
+
 /** The main window for one open project: the bars at its top and bottom, and between them the
     views, which it makes. It decides which of them has the keyboard and sends every action, from
     a key, menu or button, to whoever performs it. */
@@ -30,7 +32,7 @@ public:
         std::function<AudioDeviceStatus()> audioStatus;
         std::function<std::optional<float>()> exportProgress;
         ai::Proposals* proposals = nullptr;                 // must outlive the view; without it there is no history either
-        std::optional<BrowserView::Host> browser;           // without it there is no library
+        std::optional<LibraryView::Host> browser;           // without it there is no library, and nothing to choose from
         Layouts* layouts = nullptr;                         // must outlive the view; without it the layout ends with the view
         juce::String learnedHints;                          // of earlier sessions
         std::function<void (const juce::String&)> hintsLearned;
@@ -44,13 +46,16 @@ public:
     Views& views()                              { return allViews; }
     LayoutHost& layoutHost()                    { return host; }
     ArrangementView& song()                     { return *arrangement; }
-    BrowserView* library() const                { return static_cast<BrowserView*> (allViews.pane (View::library)); }       // null without one, as are the next two
+    LibraryView* library() const                { return static_cast<LibraryView*> (allViews.pane (View::library)); }       // null without one, as are the next two
     ProposalsView* proposals() const            { return static_cast<ProposalsView*> (allViews.pane (View::proposals)); }
     HistoryView* history() const                { return static_cast<HistoryView*> (allViews.pane (View::history)); }
     void perform (Action);
     void say (const juce::String& message, bool isProblem)      { hints.say (message, isProblem); }
     void hint (const juce::String& text, bool isProblem) override       { hints.say (text, isProblem); }
     void pick (const PickerRequest&) override;
+    Picker* picker() const                      { return openPicker.get(); }        // null while it is closed
+    void dragOperationStarted (const SourceDetails&) override;
+    void dragOperationEnded (const SourceDetails&) override;
 
     TypingKeys& typingKeys()                    { return typing; }
     Review* currentReview()                     { return review.get(); }
@@ -94,6 +99,7 @@ private:
     Views allViews;                                     // after what the panes use
     LayoutHost host { allViews, clock };
     ArrangementView* arrangement;
+    std::unique_ptr<Picker> openPicker, closedPicker;
     std::vector<View> lastFocused;                      // the one with the keyboard, and those before it
     View lastEditor = View::steps;
 
@@ -105,7 +111,8 @@ private:
     void focus (View);
     void show (View);
     void go (const Destination&, bool toFront);
-    void pickSound (const PickerRequest&);
+    void closePicker();
+    void placed (const LibraryItems&) override;
     void toggle (View, bool shouldClose);
     void toggleMaximized (View);
     void toggleEditors();

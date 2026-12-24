@@ -1,6 +1,7 @@
 #include "MainView.h"
 #include "engine/EngineHost.h"
-#include "ui/browser/Placing.h"
+#include "ui/library/Adding.h"
+#include "ui/library/Picker.h"
 #include "ui/devices/DevicesView.h"
 #include "ui/devices/plugins/PluginWindow.h"
 #include "ui/mixer/MixerView.h"
@@ -25,7 +26,7 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     addViews();
     host.onChosen = [this] (View v) { focus (allViews.isInFront (v) ? v : focused()); };
     host.onDragStarted = [this] { if (isShowing()) grabKeyboardFocus(); };
-    dropGuide.onDrop = [this] (const juce::String& label, const juce::String& script) { return placing::run (workspace, label, script); };
+    dropGuide.onDrop = [this] (const Drop& drop) { return adding::run (workspace, drop.label, drop.script); };
 
     workspace.onProblem = [this] (juce::String text) { hints.say (text); };
     workspace.onDone = [this] (juce::String text) { hints.say (text, false); };
@@ -83,11 +84,16 @@ void MainView::addViews()
 
     if (app.browser)
     {
-        allViews.add (View::library, std::make_unique<BrowserView> (workspace, *app.browser));
+        allViews.add (View::library, std::make_unique<LibraryView> (workspace, *app.browser));
         workspace.onAudition = [&player = app.browser->player] (const presets::Preset* preset)
         {
-            if (preset == nullptr) player.stop();
-            else player.play (requestFor (std::make_shared<const presets::Preset> (*preset)));
+            if (preset == nullptr) return player.stop();
+            SoundPlayer::Request request;
+            request.maker = SoundPlayer::Request::Maker { commands::PresetSound::sampleRate, commands::auditionSeconds (*preset), [p = *preset] (const SoundPlayer::Request::Add& add)
+            {
+                return commands::auditionPreset (p, [&] (auto left, auto right) { return add (left.data(), right.data(), (int) left.size()); });
+            } };
+            player.play (std::move (request));
         };
         app.browser->player.onProblem = [this] (juce::String text) { hints.say (std::move (text)); };
     }
@@ -112,6 +118,7 @@ void MainView::resized()
 {
     auto area = getLocalBounds();
     coverWithGuide();
+    if (openPicker != nullptr) openPicker->setBounds (area);
     menuBar.setBounds (area.removeFromTop (size::menuBar).withTrimmedLeft (size::gap));
     transportBar.setBounds (area.removeFromTop (size::transport));
     hints.setBounds (area.removeFromBottom (size::hintBar));

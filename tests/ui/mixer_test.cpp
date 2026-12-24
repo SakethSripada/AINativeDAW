@@ -177,14 +177,13 @@ TEST_CASE ("the master's loudness and true peak are those of the output", "[ui][
     CHECK (meter.truePeak() < -60.0f);
 }
 
-TEST_CASE_METHOD (Mix, "effects from the browser go between the slots of a strip, instruments to its track", "[ui][mixer][browser]")
+TEST_CASE_METHOD (Mix, "effects from the library go between the slots of a strip, instruments to its track", "[ui][mixer][library]")
 {
-    BrowserItem reverb { .kind = BrowserItem::Kind::device, .name = "Reverb" };
-    reverb.device = "reverb";
+    const auto reverb = LibraryItem::of (*library::Catalog::get().find ("reverb"));
     const auto second = strip (1).layout().slot (1);
     const auto between = strip (1).dropAt ({ second.getCentreX(), second.getY() + 1 }, { reverb });
     REQUIRE (between);
-    CHECK (between->hint == "Add Reverb to Drums");
+    CHECK (between->hint == "Adds Reverb to Drums");
     REQUIRE (session.run (between->script.toStdString(), {}));
     CHECK (scene().devicesOn (1)[1].type == "reverb");
     CHECK (scene().devicesOn (1)[2].type == "compressor");
@@ -194,10 +193,10 @@ TEST_CASE_METHOD (Mix, "effects from the browser go between the slots of a strip
     REQUIRE (session.run (onFader->script.toStdString(), {}));
     CHECK (scene().devicesOn (1).back().type == "reverb");
 
-    BrowserItem synth { .kind = BrowserItem::Kind::device, .name = "Synth" };
-    synth.device = "wavetable";
-    synth.isInstrument = true;
-    CHECK_FALSE (strip (masterChannel).dropAt ({ 20, 100 }, { synth }));
+    const auto synth = LibraryItem::of (*library::Catalog::get().find ("wavetable/Glass Bell"));
+    const auto onMaster = strip (masterChannel).dropAt ({ 20, 100 }, { synth });
+    REQUIRE (onMaster);
+    CHECK (onMaster->script.isEmpty());
     const auto instrument = strip (2).dropAt ({ 20, 10 }, { synth });
     REQUIRE (instrument);
     REQUIRE (session.run (instrument->script.toStdString(), {}));

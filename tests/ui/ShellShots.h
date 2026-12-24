@@ -54,10 +54,12 @@ private:
         const auto cache = juce::File::createTempFile ("sounds");
         library::SoundLibrary sounds { cache };
         SoundPlayer player { ui.engine->getDeviceManager().deviceManager };
-        ui::BrowserView::State browser;
+        ui::LibraryView::State browser;
+        library::KeptSounds kept;
+        ui::MadePhrases phrases;
         ui.view.reset();
         ui::MainView::Host host;
-        host.browser.emplace (ui::BrowserView::Host { sounds, player, browser, {}, {} });
+        host.browser.emplace (ui::LibraryView::Host { sounds, kept, player, phrases, browser, {}, {} });
         ui.view = std::make_unique<ui::MainView> (ui.session, ui.transport, std::move (host));
 
         auto& view = *ui.view;

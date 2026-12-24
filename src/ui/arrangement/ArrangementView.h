@@ -65,7 +65,7 @@ private:
 
     ToolChoice tools;
     Dropdown snapChoice { "Grid" };
-    Button addTrack { "New track", Icon::plus, "Track", Button::Face::solid };
+    Button addTrack { "Add sound", Icon::plus, "Add sound", Button::Face::solid };
     Button soloOff { "Hear all tracks", Icon::none, "Solo off", Button::Face::solid };
     motion::Steps rowSteps;
     Button zoomOut { "Zoom out", Icon::zoomOut }, zoomIn { "Zoom in", Icon::zoomIn };

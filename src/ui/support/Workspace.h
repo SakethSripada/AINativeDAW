@@ -63,10 +63,11 @@ public:
     View viewFor (int track) const;
 
     /** Goes to a place: selects what it names, brings its view to the front and shows it there. */
-    void open (const Destination&);
+    void open (const Destination&, bool toFront = true);
 
-    /** Goes to what a step has just added: a track or clip in the editor for it, an effect in its chain. */
-    void openAdded (const std::vector<commands::Change>&);
+    /** Goes to what a step has just added: a track or clip in the editor for it, an effect in its chain. If not `toFront`
+        it is selected, and seen where a view for it is open. */
+    void openAdded (const std::vector<commands::Change>&, bool toFront = true);
 
     /** Shows a place if its view is open anyway. Nothing comes to the front and nothing is selected. */
     void reveal (const Destination& d)      { if (onGo) onGo (d, false); }

@@ -4,7 +4,7 @@
 #include "ui/arrangement/ClipPainter.h"
 #include "ui/arrangement/LaneEditor.h"
 #include "ui/arrangement/LinkOffer.h"
-#include "ui/browser/BrowserItem.h"
+#include "ui/library/LibraryItem.h"
 #include "ui/support/Pane.h"
 #include "ui/support/Workspace.h"
 #include "ui/support/timeline/SnapPlaces.h"
@@ -81,7 +81,8 @@ public:
     void mouseMagnify (const juce::MouseEvent& e, float factor) override        { timeline.magnify (e, factor); }
     void modifierKeysChanged (const juce::ModifierKeys&) override;
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
-    std::optional<Drop> dropAt (juce::Point<int>, const BrowserItems&) override;
+    std::optional<Drop> dropAt (juce::Point<int>, const LibraryItems&) override;
+    juce::Rectangle<int> newTrackStrip() const override;
 
 private:
     ClipPainter painter;

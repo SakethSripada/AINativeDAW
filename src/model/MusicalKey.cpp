@@ -1,5 +1,6 @@
 #include "MusicalKey.h"
 #include <algorithm>
+#include <cmath>
 
 namespace daw
 {
@@ -115,5 +116,38 @@ int semitonesToFit (MusicalKey from, MusicalKey to)
     };
 
     return (major (to) - major (from) + 17) % 12 - 5;
+}
+
+std::optional<MusicalKey> bestKey (const std::array<double, 12>& amounts)
+{
+    if (std::ranges::count_if (amounts, [] (double a) { return a > 0; }) < 3) return {};
+
+    // How much listeners feel each step of a key to belong to it (Krumhansl and Kessler, 1982).
+    constexpr double major[] { 6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88 };
+    constexpr double minor[] { 6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17 };
+    std::optional<MusicalKey> best;
+    std::pair<double, double> bestScore;
+
+    for (auto& key : allKeys())
+    {
+        const auto& profile = key.isMinor ? minor : major;
+        double inside = 0, weight = 0, squares = 0;
+        for (int step = 0; step < 12; ++step)
+        {
+            const double amount = amounts[(std::size_t) ((key.root + step) % 12)];
+            if (key.contains (key.root + step)) inside += amount;
+            weight += amount * profile[step];
+            squares += profile[step] * profile[step];
+        }
+
+        const std::pair score { inside, weight / std::sqrt (squares) };
+        if (! best || score.first > bestScore.first + 1.0e-9 || (score.first > bestScore.first - 1.0e-9 && score.second > bestScore.second))
+        {
+            best = key;
+            bestScore = score;
+        }
+    }
+
+    return best;
 }
 }

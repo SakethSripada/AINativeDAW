@@ -84,8 +84,10 @@ Clips clipsOn (const te::Track& track)
     return found;
 }
 
-/** A sample that is only ever played as it is. */
-bool playsOneKey (const Project& p, const te::Track& track)
+enum class Keys { none, one, several };
+
+/** Which keys the notes of a track use: only its root, at which a sample plays as it is, or others too. */
+Keys keysOn (const Project& p, const te::Track& track)
 {
     bool hasNotes = false;
     const int number = Project::numberOf (track.state), root = Project::rootPitch (track);
@@ -96,24 +98,28 @@ bool playsOneKey (const Project& p, const te::Track& track)
         const auto own = notes.find (number);
         if (own == notes.end() || own->second.empty()) continue;
         hasNotes = true;
-        if (std::ranges::any_of (own->second, [&] (auto& n) { return n.pitch != root; })) return false;
+        if (std::ranges::any_of (own->second, [&] (auto& n) { return n.pitch != root; })) return Keys::several;
     }
 
-    return hasNotes;
+    return hasNotes ? Keys::one : Keys::none;
 }
 
 bool isDrums (const Project& p, const te::Track& group)
 {
     // Whatever the group hides when it is drawn as one row has to be in its own clips.
-    bool hasAny = false;
+    bool hasDrum = false;
     for (auto* child : p.tracks())
     {
         if (child->getParentTrack() != &group) continue;
-        hasAny = true;
-        if (Project::isGroup (*child) || kindOf (p, *child) != TrackKind::drums || clipsOn (*child).own) return false;
+        if (Project::isGroup (*child) || clipsOn (*child).own) return false;
+        if (kindOf (p, *child) == TrackKind::drums) { hasDrum = true; continue; }
+
+        // A sample that has just been added has no hits yet that say what it is.
+        const auto sound = soundOf (p, *child);
+        if (! sound || sound->id != "sampler" || keysOn (p, *child) != Keys::none) return false;
     }
 
-    return hasAny;
+    return hasDrum;
 }
 }
 
@@ -152,7 +158,7 @@ TrackKind kindOf (const Project& p, const te::Track& track)
     if (Project::isGroup (track)) return isDrums (p, track) ? TrackKind::drums : TrackKind::group;
 
     if (const auto sound = soundOf (p, track))
-        return sound->kind == "drums" || (sound->id == "sampler" && playsOneKey (p, track)) ? TrackKind::drums : TrackKind::melodic;
+        return sound->kind == "drums" || (sound->id == "sampler" && keysOn (p, track) == Keys::one) ? TrackKind::drums : TrackKind::melodic;
 
     for (auto* plugin : track.pluginList) if (dynamic_cast<const te::AuxReturnPlugin*> (plugin) != nullptr) return TrackKind::returns;
     const auto clips = clipsOn (track);

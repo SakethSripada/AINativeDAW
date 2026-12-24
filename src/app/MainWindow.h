@@ -53,7 +53,9 @@ private:
     FileWorker soundFiles;                              // apart from the project's own files, because it can take long
     library::SoundLibrary sounds;
     SoundPlayer player;
-    ui::BrowserView::State browser;
+    library::KeptSounds keptSounds;
+    ui::MadePhrases phrases;
+    ui::LibraryView::State browser;
     ui::Layouts layouts;
     bool isPlaced = false;                              // after the start, when a place is worth keeping
     juce::ScopedMessageBox question;
