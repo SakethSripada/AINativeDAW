@@ -1,5 +1,6 @@
 #include "dsp/devices/steps/StepLanes.h"
 #include "dsp/core/Numbers.h"
+#include <algorithm>
 #include <cmath>
 
 namespace daw::dsp::steps

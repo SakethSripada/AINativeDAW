@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dsp/Processor.h"
+#include <array>
 
 namespace daw::dsp::multiband
 {

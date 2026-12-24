@@ -97,7 +97,7 @@ ImpulsePtr makeRinging (const RingingBody& body, unsigned seed)
             if (hz >= rate * 0.45) continue;
 
             const auto turn = std::polar (std::pow (10.0, -3 / (mode.seconds * rate)), twoPi * hz / rate);
-            std::complex<double> wave = std::polar (strength, twoPi * random.unipolar());
+            std::complex<double> wave = strength * std::polar (1.0, twoPi * random.unipolar());       // a negative size isn't defined for polar()
             const auto length = std::min (sum.size(), (std::size_t) (mode.seconds * 1.4 * rate));
             for (std::size_t i = 0; i < length; ++i, wave *= turn) sum[i] += wave.imag();
         }

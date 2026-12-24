@@ -89,7 +89,7 @@ struct Plate
             const auto& b = bins[bin];
             const double seconds = distance * b.secondsPerMeter;
             if (seconds >= mixingSeconds) break;
-            sum.bins[bin] += std::polar (sign * std::sqrt (fade (seconds) / std::max (distance, 0.05)) * std::exp (0.5 * (b.logPower + b.logDecay * seconds)), -distance * b.radiansPerMeter);
+            sum.bins[bin] += sign * std::polar (std::sqrt (fade (seconds) / std::max (distance, 0.05)) * std::exp (0.5 * (b.logPower + b.logDecay * seconds)), -distance * b.radiansPerMeter);
         }
     }
 };
