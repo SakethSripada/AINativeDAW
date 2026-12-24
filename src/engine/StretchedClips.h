@@ -33,20 +33,21 @@ public:
     /** Makes everything that is missing before a project is rendered. Any thread that may read the project. */
     void prepare (const te::Edit&, const std::atomic<bool>& isCanceled) const;
 
-    bool isBusy() const                                 { return pool.getNumJobs() > 0; }
+    int filesWaitedFor() const                          { return (int) jobs.size(); }
 
     /** What is there may take this much space. What wasn't used for longest goes first. */
     static constexpr juce::int64 mostBytes = 4'000'000'000;
 
 private:
-    struct Job { juce::String key; std::shared_ptr<std::atomic<bool>> isCanceled; };
+    struct Waiting { te::Edit::WeakRef edit; te::EditItemID clip; };
+    struct Job { std::shared_ptr<std::atomic<bool>> isCanceled = std::make_shared<std::atomic<bool>> (false); std::vector<Waiting> waiting {}; };
 
     const juce::File folder;
-    bool isTidied = false;
-    std::map<te::EditItemID, Job> jobs;                 // the latest for each clip, also when it failed
+    std::map<juce::String, Job> jobs;                   // by the key of the file; one that failed stays, so that it isn't tried again and again
     std::shared_ptr<bool> isAlive = std::make_shared<bool> (true);
     juce::ThreadPool pool { juce::ThreadPoolOptions().withNumberOfThreads (2).withThreadName ("Stretching").withDesiredThreadPriority (juce::Thread::Priority::low) };
 
+    void finished (const juce::String& key);
     juce::File fileFor (const audio::StretchOrder& o) const     { return folder.getChildFile (o.key() + ".wav"); }
 };
 }

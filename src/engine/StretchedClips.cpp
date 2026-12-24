@@ -1,6 +1,7 @@
 #include "StretchedClips.h"
 #include "model/AudioClips.h"
 #include "model/SongTime.h"
+#include <set>
 
 namespace daw
 {
@@ -133,7 +134,7 @@ void tidy (const juce::File& folder)
 StretchedClips::~StretchedClips()
 {
     *isAlive = false;
-    for (auto& [clip, job] : jobs) *job.isCanceled = true;
+    for (auto& [key, job] : jobs) *job.isCanceled = true;
     pool.removeAllJobs (true, -1);
 }
 
@@ -153,27 +154,43 @@ std::optional<StretchedClips::Kept> StretchedClips::find (te::WaveAudioClip& cli
 
     if (isForRendering) return {};
 
-    if (! std::exchange (isTidied, true)) pool.addJob ([folder = folder] { tidy (folder); });
+    const auto key = plan->order.key();
+    const auto waits = [&] (auto& w) { return w.clip == clip.itemID && w.edit.get() == &clip.edit; };
+    const auto known = jobs.find (key);
+    if (known != jobs.end() && std::ranges::any_of (known->second.waiting, waits)) return {};
 
     // While a knob turns, only the last of many values is worth the work.
-    auto& job = jobs[clip.itemID];
-    const auto key = plan->order.key();
-    if (job.key == key) return {};
-    if (job.isCanceled != nullptr) *job.isCanceled = true;
-    job = { key, std::make_shared<std::atomic<bool>> (false) };
+    std::erase_if (jobs, [&] (auto& entry)
+    {
+        auto& job = entry.second;
+        if (entry.first == key || std::erase_if (job.waiting, waits) == 0 || ! job.waiting.empty()) return false;
+        *job.isCanceled = true;
+        return true;
+    });
 
-    pool.addJob ([order = plan->order, file, isCanceled = job.isCanceled, alive = isAlive, edit = te::Edit::WeakRef (&clip.edit)]
+    if (known != jobs.end()) { known->second.waiting.push_back ({ te::Edit::WeakRef (&clip.edit), clip.itemID }); return {}; }
+    auto& job = jobs[key];
+    job.waiting.push_back ({ te::Edit::WeakRef (&clip.edit), clip.itemID });
+
+    pool.addJob ([this, key, order = plan->order, file, isCanceled = job.isCanceled, alive = isAlive]
     {
         for (int i = 0; i < 25 && ! *isCanceled; ++i) juce::Thread::sleep (10);
         if (*isCanceled || ! audio::writeStretched (order, file, *isCanceled)) return;
-
-        juce::MessageManager::callAsync ([alive, edit]
-        {
-            if (auto* playing = dynamic_cast<te::Edit*> (edit.get()); *alive && playing != nullptr) playing->restartPlayback();
-        });
+        tidy (folder);
+        juce::MessageManager::callAsync ([this, key, alive] { if (*alive) finished (key); });
     });
 
     return {};
+}
+
+/** Every project with a clip that waited for the file plays it from now on. */
+void StretchedClips::finished (const juce::String& key)
+{
+    const auto job = jobs.extract (key);
+    if (job.empty()) return;
+    std::set<te::Edit*> edits;
+    for (auto& w : job.mapped().waiting) if (auto* edit = dynamic_cast<te::Edit*> (w.edit.get())) edits.insert (edit);
+    for (auto* edit : edits) edit->restartPlayback();
 }
 
 void StretchedClips::prepare (const te::Edit& edit, const std::atomic<bool>& isCanceled) const

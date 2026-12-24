@@ -1,4 +1,5 @@
 #include "AudioFiles.h"
+#include <cmath>
 
 namespace daw::audio
 {
@@ -21,6 +22,11 @@ void FileRecording::read (std::int64_t start, int count, float* const* destinati
     juce::AudioBuffer<float> view (const_cast<float**> (destination), channels(), count);
     reader->read (&view, 0, count, isReversed ? frames() - start - count : start, true, true);
     if (isReversed) view.reverse (0, count);
+
+    // One sample that isn't a number would spread through everything that is made from it.
+    for (int c = 0; c < channels(); ++c)
+        for (int i = 0; i < count; ++i)
+            if (! std::isfinite (destination[c][i])) destination[c][i] = 0.0f;
 }
 
 //==============================================================================

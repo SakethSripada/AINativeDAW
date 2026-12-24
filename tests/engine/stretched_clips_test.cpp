@@ -125,3 +125,37 @@ TEST_CASE_METHOD (Fixture, "how a clip is stretched is found out, and can be cho
     CHECK (valueOf ("c1.stretch") == "auto");
     CHECK (contains (errorFrom ("c1.stretch = loud"), "auto, drums, voice, song"));
 }
+
+TEST_CASE_METHOD (Fixture, "clips that sound the same wait for one file", "[stretch]")
+{
+    run ("c1.pitch = " + std::to_string ((juce::Random().nextInt (999) + 1) / 100.0) + "; clip.copy(c1, to=9, times=3)");
+    StretchedClips kept (folder);
+    for (auto& c : clips::all (session.project())) CHECK_FALSE (kept.find (*c.audio, false));
+    CHECK (kept.filesWaitedFor() == 1);
+
+    // Another value takes the place of the first one, once no clip wants that any more.
+    run ("c1.gain = -3dB; c1.stretch = song");
+    kept.find (clip(), false);
+    CHECK (kept.filesWaitedFor() == 2);
+}
+
+TEST_CASE_METHOD (Fixture, "a sample that isn't a number stays alone", "[stretch]")
+{
+    auto samples = loop.audio;
+    samples[20000] = std::numeric_limits<float>::quiet_NaN();
+    juce::TemporaryFile broken { ".wav" };
+    {
+        std::unique_ptr<juce::OutputStream> stream = broken.getFile().createOutputStream();
+        const auto writer = juce::WavAudioFormat().createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (44100).withNumChannels (1).withBitsPerSample (32)
+                                                                                .withSampleFormat (juce::AudioFormatWriterOptions::SampleFormat::floatingPoint));
+        const float* channel = samples.data();
+        REQUIRE (writer->writeFromFloatArrays (&channel, 1, (int) samples.size()));
+    }
+
+    run ("clip.delete(c1); c = audio.add(t1, '" + broken.getFile().getFullPathName().toStdString() + "', at=1); c.pitch = 2; c.stretch = song");
+    const auto audio = renderAudio (session.project());
+    CHECK (audio.getRMSLevel (0, 40000, 40000) > 0.01f);
+    int wrong = 0;
+    for (int i = 0; i < audio.getNumSamples(); ++i) if (! std::isfinite (audio.getSample (0, i))) ++wrong;
+    CHECK (wrong == 0);
+}
