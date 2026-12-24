@@ -19,14 +19,13 @@ const dsp::Wavetable& TableDisplay::table() const
     return own != nullptr ? *own : dsp::FactoryTables::shared().table (device.choice (prefix + "table"));
 }
 
-/** A text of the device, and what is wrong with it. */
-juce::String TableDisplay::textOf (const char* name, std::string* error) const
+juce::String textOfDevice (const ShownDevice& device, const std::string& id, std::string* error)
 {
     const auto* builtIn = device.builtIn();
     if (builtIn == nullptr || builtIn->processor() == nullptr) return {};
     const auto texts = builtIn->processor()->data();
     for (std::size_t i = 0; i < texts.size(); ++i)
-        if (texts[i].id == prefix + name)
+        if (texts[i].id == id)
         {
             if (error != nullptr) *error = builtIn->dataError (i);
             return toJuce (builtIn->dataText (i));
@@ -41,7 +40,7 @@ void TableDisplay::refresh()
     auto now = synth != nullptr ? synth->userTable (number - 1) : nullptr;
 
     std::string error;
-    const auto file = textOf ("file", &error), formula = textOf ("formula");
+    const auto file = textOfDevice (device, prefix + "file", &error), formula = textOfDevice (device, prefix + "formula");
     const auto text = ! error.empty() ? toJuce (error) : file.isNotEmpty() ? file.fromLastOccurrenceOf (juce::File::getSeparatorString(), false, false) : formula;
 
     if (now != own || text != caption)
@@ -80,7 +79,7 @@ void TableDisplay::showMenu()
     menu.addItem ("Open audio file...", [this, choose] { choose ("Choose a table or a held note", juce::FileBrowserComponent::openMode, [this] (juce::File f) { use (f.getFullPathName(), {}); }); });
     menu.addItem ("Write formula...", [this]
     {
-        const auto now = textOf ("formula");
+        const auto now = textOfDevice (device, prefix + "formula");
         askForText (*this, "Formula, of partials (x, h) or a wave (x, p)", now.isNotEmpty() ? now : "wave: tanh((1+9*x)*sine(p))",
                     [safe = juce::Component::SafePointer (this)] (const juce::String& text) { if (safe != nullptr) safe->use ({}, text); }, 420);
     });

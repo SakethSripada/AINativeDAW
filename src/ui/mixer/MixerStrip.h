@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/browser/BrowserItem.h"
+#include "ui/library/LibraryItem.h"
 #include "ui/controls/Fader.h"
 #include "ui/controls/Knob.h"
 #include "ui/mixer/StripLayout.h"
@@ -58,7 +58,7 @@ public:
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
-    std::optional<Drop> dropAt (juce::Point<int>, const BrowserItems&) override;
+    std::optional<Drop> dropAt (juce::Point<int>, const LibraryItems&) override;
 
     std::function<void (int track)> onRename;
 

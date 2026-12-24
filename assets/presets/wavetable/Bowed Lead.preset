@@ -1,0 +1,38 @@
+chain
+category = lead mono
+character = warm vintage
+genres = film rnb
+macro1 = Tone: wavetable.filter1.cutoff 900Hz..9kHz
+macro2 = Vibrato: wavetable.mod1.amount 0%..200%, wavetable.lfo1.rate 3.5Hz..7Hz
+macro3 = Shape: wavetable.env1.attack 0.001s..0.4s, wavetable.env1.release 0.05s..1.2s
+macro4 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = On
+osc1.table = Basic shapes
+osc1.level = -14dB
+sample.on = On
+sample.sound = Bowed ensemble
+sample.mode = Loop
+sample.level = -5dB
+sample.start = 8%
+filter1.on = On
+filter1.type = Analog low pass 12
+filter1.cutoff = 2.6kHz
+filter1.resonance = 12%
+filter1.keyTracking = 40%
+env1.attack = 0.05s
+env1.decay = 0.4s
+env1.sustain = -1dB
+env1.release = 0.3982s
+mode = Legato
+glideTime = 90ms
+lfo1.rate = 4.95Hz
+lfo1.rise = 0.6s
+connections = LFO 1 > pitch .18st
+level = 0.6dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 22%

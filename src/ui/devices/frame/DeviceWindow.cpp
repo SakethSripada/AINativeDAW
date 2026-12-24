@@ -3,14 +3,14 @@
 
 namespace daw::ui
 {
-std::unique_ptr<juce::Component> DeviceWindow::create (Workspace& w, te::Plugin& plugin)
+std::unique_ptr<juce::Component> DeviceWindow::create (Workspace& w, te::Plugin& plugin, WindowServices& main)
 {
     const auto* item = w.scene.device (Project::numberOf (plugin.state));
     if (item == nullptr || item->type.empty() || item->isBroken) return nullptr;
-    return std::unique_ptr<juce::Component> (new DeviceWindow (w, *item, plugin));
+    return std::unique_ptr<juce::Component> (new DeviceWindow (w, *item, plugin, main));
 }
 
-DeviceWindow::DeviceWindow (Workspace& w, const DeviceItem& item, te::Plugin& p) : FloatingWindow (p), type (item.type), frame (w, item)
+DeviceWindow::DeviceWindow (Workspace& w, const DeviceItem& item, te::Plugin& p, WindowServices& m) : FloatingWindow (p), main (m), type (item.type), frame (w, item)
 {
     addAndMakeVisible (frame);
     addAndMakeVisible (corner);
@@ -59,6 +59,16 @@ void DeviceWindow::showSizes()
             safe->remember();
         });
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withStandardItemHeight (24));
+}
+
+/** The picker opens in the main window. This one lies above that and would cover it, so it steps aside until then. */
+void DeviceWindow::pick (const PickerRequest& request)
+{
+    auto asked = request;
+    asked.from = getScreenBounds();
+    asked.onClosed = [safe = SafePointer (this)] { if (safe != nullptr) safe->setVisible (true); };
+    setVisible (false);
+    main.pick (asked);
 }
 
 /** Escape first gives up what is being dragged. */

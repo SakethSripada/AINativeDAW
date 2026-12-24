@@ -1,22 +1,59 @@
 #include "PresetBar.h"
-#include "ui/browser/PresetPicker.h"
+#include "commands/PresetCommands.h"
+#include "commands/SoundUse.h"
+#include "commands/TrackSound.h"
+#include "library/Catalog.h"
+#include "library/Presets.h"
+#include "ui/devices/DeviceActions.h"
 #include "ui/devices/ParameterText.h"
+#include "ui/support/WindowServices.h"
 
 namespace daw::ui
 {
 void stepPreset (Workspace& w, int number, int by)
 {
+    const auto& project = w.session.project();
     const auto* d = w.scene.device (number);
-    const auto* plugin = w.session.project().device (number);
+    auto* plugin = project.device (number);
     if (d == nullptr || plugin == nullptr) return;
 
-    const PresetShelf shelf;
-    const auto fits = [d] (const PresetShelf::Entry& e) { return e.isInstrument == d->isInstrument && (d->isInstrument || e.preset.device == d->type); };
-    const auto* track = w.scene.track (w.scene.channelOf (number));
-    const int now = shelf.find (d->type, plugin->state[ids::presetName].toString().toStdString());
-    const int next = now >= 0 ? shelf.beside (now, by, fits) : shelf.startFor (d->type, track != nullptr ? track->name : juce::String(), fits);
-    if (next < 0 || ! usePreset (w, number, shelf[next])) return;
-    if (shelf[next].isInstrument && ! w.transport.isPlaying() && w.onAudition) w.onAudition (&shelf[next].preset);
+    auto& catalog = library::Catalog::get();
+    const auto type = d->type;
+    std::string now;
+    std::vector<library::SoundEntry> all;
+
+    if (d->isInstrument)
+    {
+        const auto sound = commands::soundOf (project, *plugin);
+        now = sound.id;
+        all = catalog.neighbors (now);
+        if (all.empty()) all = catalog.search ({}, sound.kind);
+    }
+    else
+    {
+        now = type + "/" + plugin->state[ids::presetName].toString().toStdString();
+        all = catalog.search ({}, "effects");
+        std::erase_if (all, [&] (auto& e) { return ! e.id.starts_with (type + "/"); });
+    }
+
+    if (all.empty()) return;
+    const auto place = std::ranges::find (all, now, &library::SoundEntry::id);
+    const int size = (int) all.size(), next = place == all.end() ? (by > 0 ? 0 : size - 1) : ((int) (place - all.begin()) + by + size) % size;
+    const auto& entry = all[(std::size_t) next];
+
+    if (! d->isInstrument)
+    {
+        w.perform<commands::PresetLoad> ({ DeviceRef { number }, entry.name }, "Load " + toJuce (entry.name));
+        return;
+    }
+
+    // The next sound may be played by another device, whose window then takes the place of this one's.
+    const bool hasWindow = plugin->windowState != nullptr && plugin->windowState->isWindowShowing();
+    const auto preset = catalog.presetOf (entry.id);
+    const auto device = w.perform<commands::SoundUse> ({ entry.id, TrackRef { w.scene.channelOf (number) }, DeviceRef { number } }, "Change sound to " + toJuce (entry.name));
+    if (! device) return;
+    if (hasWindow && device->number != number) openDevice (w, device->number);
+    if (preset && ! w.transport.isPlaying() && w.onAudition) w.onAudition (&*preset);
 }
 
 PresetBar::PresetBar (ShownDevice& d, bool narrow) : device (d), isNarrow (narrow)
@@ -103,7 +140,10 @@ void PresetBar::paint (juce::Graphics& g)
     drawIcon (g, Icon::chevronDown, area.removeFromLeft (15).toFloat(), 10.0f);
 }
 
-void PresetBar::mouseDown (const juce::MouseEvent&)     { showPresetPicker (device.workspace, device.number, *this); }
+void PresetBar::mouseDown (const juce::MouseEvent&)
+{
+    servicesOf (*this).pick ({ .what = PickerRequest::What::changeSound, .track = device.workspace.scene.channelOf (device.number), .afterDevice = device.number, .from = getScreenBounds() });
+}
 
 Hint PresetBar::hintAt (juce::Point<int>, juce::ModifierKeys)
 {

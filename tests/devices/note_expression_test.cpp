@@ -221,5 +221,5 @@ TEST_CASE_METHOD (Tones, "what kind of keyboard it is belongs to the device", "[
     CHECK (contains (get ("d1"), " bendRange=12st mpe=on"));
     REQUIRE (session.undo());
     CHECK (! contains (get ("d1"), "bendRange"));
-    CHECK (contains (errorFrom ("d2.mpe = on"), "only built-in devices that play notes"));
+    CHECK (contains (errorFrom ("d2.mpe = on"), "only devices that play notes"));
 }

@@ -1,5 +1,6 @@
 #include "ReverbView.h"
 #include "dsp/control/TempoSync.h"
+#include "dsp/devices/reverb/Shimmer.h"
 #include "ui/theme/Surface.h"
 
 namespace daw::ui
@@ -73,10 +74,23 @@ void ReverbTail::draw (juce::Graphics& g)
         g.drawLine ({ x (start), top, x (start + decay * value ("lowDecay")), height }, 1.0f);
         g.setColour (color::solo);
         g.drawLine ({ x (start), top, x (start + decay * value ("highDecay")), height }, 1.0f);
+
+        if (const double amount = value ("shimmer") * 0.01; amount > 0.0)
+        {
+            const float dashes[] { 4.0f, 3.0f };
+            g.setColour (color::on);
+            g.drawDashedLine ({ x (start), top, x (start + decay * dsp::reverb::Shimmer::lengthening (amount)), height }, dashes, 2, 1.0f);
+        }
     }
 
     // The first reflections come before the tail has built up.
     fillRounded (g, { x (start) - 1.5f, height - strength * (height - top), 3.0f, strength * (height - top) }, device.color(), size::radiusNote, topCorners);
+
+    if (value ("shimmer") > 0.0f)
+    {
+        g.setColour (color::on);
+        drawText (g, "Shimmer", TextStyle::small, { getWidth() - 134, 4, 52, 14 }, juce::Justification::centredRight);
+    }
 
     g.setColour (color::meterMid);
     drawText (g, "Lows", TextStyle::small, { getWidth() - 80, 4, 36, 14 }, juce::Justification::centredRight);
@@ -95,7 +109,9 @@ ReverbView::ReverbView (std::unique_ptr<ShownDevice> d) : DeviceView (std::move 
     addKnobs ({ { "predelay", "Predelay" }, { "size", "Size" }, { "decay", "Decay" }, { "early", "Early" }, { "diffusion", "Diffusion" }, { "mix", "Mix" },
                 { "lowDecay", "Lows" }, { "lowFreq", "Below" }, { "highDecay", "Highs" }, { "highFreq", "Above" },
                 { "lowCut", "Low cut" }, { "highCut", "High cut" }, { "modulationRate", "Rate" }, { "modulationDepth", "Depth" },
-                { "duck", "Duck" }, { "duckRelease", "Release" }, { "width", "Width" }, { "output", "Output" } });
+                { "duck", "Duck" }, { "duckRelease", "Release" }, { "width", "Width" }, { "output", "Output" },
+                { "shimmer", "Amount" }, { "shimmerTone", "Tone" } });
+    addChoice ("shimmerPitch");
 }
 
 void ReverbView::refresh()
@@ -108,6 +124,7 @@ void ReverbView::refresh()
     control ("predelayNote").setVisible (isSynced);
     setUsed ("modulationRate", device.value ("modulationDepth") > 0.0f);
     setUsed ("duckRelease", device.value ("duck") > 0.0f);
+    for (auto* id : { "shimmerPitch", "shimmerTone" }) setUsed (id, device.value ("shimmer") > 0.0f);
     setUsed ("lowFreq", device.value ("lowDecay") != 1.0f);
     setUsed ("highFreq", device.value ("highDecay") != 1.0f);
 }
@@ -116,6 +133,8 @@ void ReverbView::resized()
 {
     clearHeadings();
     auto area = getLocalBounds().reduced (margin);
+    auto last = area.removeFromRight (112).withHeight (DeviceView::height - 2 * margin);
+    area.removeFromRight (columnGap / 2);
     auto right = area.removeFromRight (260).withHeight (DeviceView::height - 2 * margin);
     area.removeFromRight (columnGap);
 
@@ -141,5 +160,10 @@ void ReverbView::resized()
     section ("Decay of lows and highs", { "lowDecay", "lowFreq", "highDecay", "highFreq" });
     section ("Tone and movement", { "lowCut", "highCut", "modulationRate", "modulationDepth" });
     section ("Level", { "duck", "duckRelease", "width", "output" });
+
+    addHeading ("Shimmer", last.removeFromTop (headingHeight));
+    placeKnobs (last.removeFromTop (ParameterKnob::cellHeight), { "shimmer", "shimmerTone" });
+    last.removeFromTop (6 + headingHeight);
+    place ("shimmerPitch", last.removeFromTop (size::controlHeight));
 }
 }

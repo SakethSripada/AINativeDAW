@@ -17,10 +17,12 @@ struct SizeShots
         const auto cache = juce::File::createTempFile ("sounds");
         library::SoundLibrary sounds { cache };
         SoundPlayer player { ui.engine->getDeviceManager().deviceManager };
-        ui::BrowserView::State browser;
+        library::KeptSounds kept;
+        ui::MadePhrases phrases;
+        ui::LibraryState state;
         ui.view.reset();
         ui::MainView::Host host;
-        host.browser.emplace (ui::BrowserView::Host { sounds, player, browser, {}, {} });
+        host.browser.emplace (ui::LibraryHost { sounds, kept, player, phrases, state, {}, {} });
         ui.view = std::make_unique<ui::MainView> (ui.session, ui.transport, std::move (host));
         const auto made = ui.session.run ("song.key = 'C# minor'\ndevice.add(t9, 'eq')\ndevice.add(t9, 'compressor')\ndevice.add(t9, 'reverb')", {});
         if (! made) std::cerr << made.error().message << "\n";
@@ -29,6 +31,7 @@ struct SizeShots
         for (const auto size : { juce::Point<int> (1100, 700), juce::Point<int> (1440, 900), juce::Point<int> (1920, 1080) })
         {
             view.setSize (size.x, size.y);
+            view.views().reset();                   // the usual layout for this size
             const auto name = juce::String (size.x) + "x" + juce::String (size.y) + "-";
             const auto both = [&] (const char* what)
             {
@@ -38,13 +41,13 @@ struct SizeShots
             };
 
             view.state().selectTrack (9);
-            for (const auto& [editor, what] : { std::pair (ui::Editor::steps, "steps"), std::pair (ui::Editor::notes, "notes"), std::pair (ui::Editor::mixer, "mixer"), std::pair (ui::Editor::devices, "devices") })
+            for (const auto& [editor, what] : { std::pair (ui::View::steps, "steps"), std::pair (ui::View::notes, "notes"), std::pair (ui::View::mixer, "mixer"), std::pair (ui::View::sound, "devices") })
             {
-                view.editors().show (editor);
+                view.views().open (editor);
                 both (what);
             }
 
-            view.editors().show (ui::Editor::notes);
+            view.views().open (ui::View::notes);
             view.perform (ui::Action::toggleBrowser);
             both ("browser");
             view.perform (ui::Action::toggleBrowser);

@@ -1,33 +1,32 @@
 #include "FaceBench.h"
 #include "commands/CompareCommand.h"
 #include "commands/PresetCommands.h"
+#include "commands/TrackSound.h"
 #include "devices/Catalog.h"
+#include "library/Presets.h"
 #include "ui/devices/DeviceActions.h"
-#include "ui/devices/SidechainChoice.h"
 #include "ui/devices/displays/CompressorHistory.h"
-#include "ui/devices/frame/DeviceWindow.h"
+#include "ui/devices/faces/DeviceFace.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 using namespace daw;
 using namespace daw::ui;
-using daw::test::UiFixture;
 using Bench = daw::test::FaceBench;
-using daw::test::Placed;
+using daw::test::UiFixture;
 using daw::test::checkPlaces;
-using daw::test::collect;
 using Catch::Approx;
 
 //==============================================================================
 TEST_CASE ("a device is switched between two states in one undo step", "[ui][devices][faces]")
 {
     Bench b ("compressor");
-    b.run ("d1.ratio = 8\nd1.attack = 30ms");
+    b.run ("device.set(d1, 'ratio=8; attack=30 ms')");
     b.run ("device.compare(d1, 'B')");
     CHECK (commands::comparedState (b.plugin()) == 'B');
     CHECK (b.value ("ratio") == Approx (8));                        // B begins as A was
 
-    b.run ("d1.ratio = 2");
+    b.run ("device.set(d1, 'ratio=2')");
     const auto revision = b.session.revision();
     auto& compare = *b.frame->top().compare();
     UiFixture::click (compare, { 5, 10 });
@@ -48,7 +47,7 @@ TEST_CASE ("copying to the other state leaves this one alone", "[ui][devices][fa
 {
     Bench b ("compressor");
     b.run ("device.compare(d1, 'B')");
-    b.run ("d1.ratio = 12");
+    b.run ("device.set(d1, 'ratio=12')");
     const auto revision = b.session.revision();
     UiFixture::click (*b.frame->top().compare(), { 5, 10 }, juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::altModifier);
     CHECK (b.session.revision() == revision + 1);
@@ -75,8 +74,25 @@ TEST_CASE ("both states keep the name of their preset", "[ui][devices][faces]")
     CHECK (b.frame->top().presets()->name() == juce::String (preset->name));
     CHECK_FALSE (b.frame->top().presets()->isChanged());
 
-    b.run ("d1.hold = 40ms");
+    b.run ("device.set(d1, 'hold=40 ms')");
     CHECK (b.frame->top().presets()->isChanged());
+}
+
+TEST_CASE ("the two states of an instrument are two sounds", "[ui][devices][faces]")
+{
+    const auto all = presets::all();
+    const auto second = std::ranges::find_if (all, [] (auto& p) { return p.device == "wavetable" && p.name != "Glass Bell"; });
+    REQUIRE (second != all.end());
+
+    UiFixture ui ("sound.add('Glass Bell')");
+    const auto sound = [&] { return commands::soundOf (ui.session.project(), *ui.session.project().device (1)).name; };
+    REQUIRE (ui.session.run ("device.compare(d1, 'B')", {}));
+    REQUIRE (ui.session.run ("preset.load(d1, '" + second->name + "')", {}));
+    CHECK (sound() == second->name);
+    REQUIRE (ui.session.run ("device.compare(d1, 'A')", {}));
+    CHECK (sound() == "Glass Bell");
+    REQUIRE (ui.session.run ("device.compare(d1, 'B')", {}));
+    CHECK (sound() == second->name);
 }
 
 //==============================================================================
@@ -118,8 +134,8 @@ TEST_CASE ("the mix is in the same place in every device", "[ui][devices][faces]
         for (auto page : { Page::simple, Page::full })
         {
             b.frame->setPage (page);
-            std::vector<Placed> placed;
-            collect (*b.frame, b.frame->bottom(), placed);
+            std::vector<daw::test::PlacedControl> placed;
+            daw::test::collectControls (*b.frame, b.frame->bottom(), placed);
             for (auto& p : placed)
             {
                 if (p.id != "mix") continue;
@@ -137,9 +153,9 @@ TEST_CASE ("a dot on Full says that something there was changed", "[ui][devices]
 {
     Bench b ("compressor");
     CHECK_FALSE (b.frame->bottom().hasMore());
-    b.run ("d1.ratio = 8");                             // which the simple page shows
+    b.run ("device.set(d1, 'ratio=8')");                             // which the simple page shows
     CHECK_FALSE (b.frame->bottom().hasMore());
-    b.run ("d1.hold = 40ms");
+    b.run ("device.set(d1, 'hold=40 ms')");
     CHECK (b.frame->bottom().hasMore());
 }
 
@@ -180,7 +196,7 @@ TEST_CASE ("the controls of every face keep inside its pages and apart from each
 TEST_CASE ("the line in the compressor's history is its threshold", "[ui][devices][faces]")
 {
     Bench b ("compressor");
-    b.run ("d1.threshold = -20dB");
+    b.run ("device.set(d1, 'threshold=-20 dB')");
     auto& history = *UiFixture::find<CompressorHistory> (*b.frame);
     CHECK (history.isExample());
     const auto yOf = [&] (float db) { return juce::roundToInt ((3.0f - db) / 63.0f * (float) (history.getHeight() - 18)); };
@@ -231,7 +247,7 @@ TEST_CASE ("the window of a device opens again where it was, on the same page", 
     CHECK (window->content().page() == Page::full);
     CHECK (window->zoom() == Approx (0.75));
 
-    REQUIRE (ui.session.run ("device.delete(d1)", {}));
+    REQUIRE (ui.session.run ("device.delete(1)", {}));
     CHECK (ui.session.project().device (1) == nullptr);
     WindowMemory::get().fromText ({});
 }

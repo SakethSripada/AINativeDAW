@@ -21,10 +21,10 @@ Bass: C2@1:1 E2@2:1'))")
         REQUIRE (problem.empty());
         view->setSize (1600, 1000);
         view->state().selectTrack (1);
-        view->editors().show (Editor::steps);
+        view->views().open (View::steps);
     }
 
-    StepsView& steps()                      { return dynamic_cast<StepsView&> (*view->editors().currentPane()); }
+    StepsView& steps()                      { return dynamic_cast<StepsView&> (*view->views().pane (View::steps)); }
     StepsCanvas& rows()                     { return steps().rows(); }
     const NoteList& lane (int track)        { static const NoteList none; const auto& n = view->state().scene.pattern (1)->notes; return n.count (track) > 0 ? n.at (track) : none; }
 
@@ -78,8 +78,8 @@ TEST_CASE_METHOD (Beat, "a melody opens in Notes instead of being overwritten", 
 {
     click (rows(), cell (2, 4));
     CHECK (lane (3).size() == 2);
-    CHECK (view->editors().current() == Editor::notes);
-    CHECK (dynamic_cast<NotesView&> (*view->editors().currentPane()).viewState().channel == 3);
+    CHECK (view->views().isInFront (View::notes));
+    CHECK (dynamic_cast<NotesView&> (*view->views().pane (View::notes)).viewState().shown.track() == 3);
 }
 
 TEST_CASE_METHOD (Beat, "a low step editor ends below a whole row", "[ui][steps]")
@@ -101,21 +101,29 @@ TEST_CASE_METHOD (Beat, "the dot mutes a row", "[ui][steps]")
 }
 
 //==============================================================================
-TEST_CASE_METHOD (Beat, "editor keys open, focus and put away", "[ui][shell]")
+TEST_CASE_METHOD (Beat, "the key of a view opens it, and puts it away again when it is in use", "[ui][shell]")
 {
-    auto& dock = view->editors();
+    auto& views = view->views();
     view->perform (Action::showNotes);
-    CHECK (dock.current() == Editor::notes);
+    CHECK (views.isInFront (View::notes));
+    CHECK (view->focused() == View::notes);
     view->perform (Action::showNotes);
-    CHECK_FALSE (dock.isOpenNow());
+    CHECK_FALSE (views.isInFront (View::notes));
+    CHECK (view->focused() == View::song);
     view->perform (Action::showSteps);
-    CHECK (dock.isOpenNow());
-    CHECK (dock.current() == Editor::steps);
+    CHECK (views.isInFront (View::steps));
+
+    // Seen but not in use, it only gets the keyboard.
+    view->perform (Action::showArrangement);
+    view->perform (Action::showSteps);
+    CHECK (views.isInFront (View::steps));
+    CHECK (view->focused() == View::steps);
+
     view->perform (Action::maximizeMixer);
-    CHECK (dock.isMaximizedNow());
+    CHECK (views.isMaximized());
     CHECK_FALSE (view->song().isVisible());
     CHECK (view->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)));
-    CHECK_FALSE (dock.isMaximizedNow());
+    CHECK_FALSE (views.isMaximized());
     CHECK (view->song().isVisible());
 }
 
@@ -191,8 +199,8 @@ TEST_CASE ("views work on a project with nothing in it", "[ui][shell]")
         ui.view->paintEntireComponent (g, true);
     }
 
-    ui.view->perform (Action::addTrack);
-    CHECK (ui.view->state().scene.trackList().size() == 1);
+    REQUIRE (ui.session.run ("sound.add('Glass Bell')", {}));
     ui.view->perform (Action::newPattern);
-    CHECK (ui.view->state().scene.patternList().size() == 1);
+    CHECK (ui.view->state().target().added.has_value());
+    CHECK (ui.view->state().scene.patternList().empty());           // until the first note
 }

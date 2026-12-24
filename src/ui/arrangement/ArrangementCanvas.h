@@ -1,8 +1,10 @@
 #pragma once
 
+#include "ui/arrangement/ClipMotion.h"
 #include "ui/arrangement/ClipPainter.h"
 #include "ui/arrangement/LaneEditor.h"
-#include "ui/browser/BrowserItem.h"
+#include "ui/arrangement/LinkOffer.h"
+#include "ui/library/LibraryItem.h"
 #include "ui/support/Pane.h"
 #include "ui/support/Workspace.h"
 #include "ui/support/timeline/SnapPlaces.h"
@@ -34,16 +36,34 @@ public:
     void setMarquee (juce::Rectangle<int> contentArea);     // empty to remove it
     bool cancelDrag();
 
-    /** A line where a dragged section would go. */
-    void setDropLine (std::optional<Ticks>);
+    /** The line of the slice tool: where it cuts, and the heights in the content that it goes across. */
+    struct BladeLine { Ticks at = 0; int top = 0, bottom = 0; bool operator== (const BladeLine&) const = default; };
+    void setBlade (std::optional<BladeLine>);
+    const std::optional<BladeLine>& bladeLine() const       { return blade; }
 
-    /** Marks the clips that look different from when they were last drawn, or everything if the
-        rows themselves changed. */
+    /** The line for a press here: over the clip under the pointer, or with Shift over all tracks. */
+    std::optional<BladeLine> bladeAt (juce::Point<float>, juce::ModifierKeys) const;
+
+    /** What a press of the draw tool places: a linked copy of the selected clip if that is on this
+        track, or else a new clip. `step` is the distance to the next one while painting. */
+    struct Stamp { int track = 0; Ticks start = 0, length = 0, step = 0; int source = 0; bool operator== (const Stamp&) const = default; };
+    std::optional<Stamp> stampAt (juce::Point<float>, juce::ModifierKeys, bool isNew = false) const;
+    void setStamp (std::optional<Stamp>);
+    const std::optional<Stamp>& outline() const           { return stamp; }
+
+    /** The part of a stretch of a track that no clip fills, around the pointer. */
+    static std::optional<TimeRange> roomIn (const std::vector<ClipItem>&, int track, Ticks start, Ticks end, Ticks pointer);
+
+    LinkOffer& linkOffer()                                  { return offer; }
+
     /** After scrolling or zooming. */
     void viewMoved();
 
+    /** Marks the clips that look different from when they were last drawn and lets those that have another
+        place go there, or marks everything if the rows themselves changed. */
     void clipsChanged();
     void repaintLanes();
+    void toolChanged();
     void selectionChanged();
 
     /** Moves the view, the drag and the playhead on, and returns where the playhead is. */
@@ -59,11 +79,15 @@ public:
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     void mouseMagnify (const juce::MouseEvent& e, float factor) override        { timeline.magnify (e, factor); }
+    void modifierKeysChanged (const juce::ModifierKeys&) override;
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
-    std::optional<Drop> dropAt (juce::Point<int>, const BrowserItems&) override;
+    std::optional<Drop> dropAt (juce::Point<int>, const LibraryItems&) override;
+    juce::Rectangle<int> newTrackStrip() const override;
 
 private:
     ClipPainter painter;
+    ClipMotion motion;
+    motion::Steps motionSteps;
     LaneEditor lanes;
     SnapPlaces places;                                      // for the drag that goes on
     std::vector<ArrangementLayout::Row> drawnRows;
@@ -72,9 +96,13 @@ private:
     int drawnTrack = 0;
     juce::Rectangle<int> marquee;
     int hoveredClip = 0, hoveredPattern = 0;
+    std::map<int, motion::Glide> lights;            // of the clip under the pointer, and of those it has just left
+    void stepLights (double seconds);
     static constexpr int playheadGlow = 3;          // pixels on each side of the line
     int playheadX = -1;
-    std::optional<Ticks> dropLine;
+    std::optional<BladeLine> blade;
+    std::optional<Stamp> stamp;
+    LinkOffer offer;
     bool wasRecording = false;
 
     bool isInLane (juce::Point<int> p) const        { return layout.laneAt (toContent (p).y) != nullptr; }
@@ -85,8 +113,19 @@ private:
     void repaintBlock (const ArrangementLayout::Row&, const ArrangementLayout::Block&);
     template <class Wanted> void repaintBlocks (Wanted&&);
     juce::Rectangle<float> areaOf (const ArrangementLayout::Row&, const ArrangementLayout::Block&) const;
+    void showWhatPressDoes (juce::Point<float>, juce::ModifierKeys);
+    void aimAgain();
+    ClipPainter::Style styleOf (const ArrangementLayout::Block&) const;
+    void paintRows (juce::Graphics&, juce::Rectangle<int> visible);
+    void paintMoving (juce::Graphics&, juce::Rectangle<int> visible);
+    void paintBlade (juce::Graphics&) const;
+    void paintStamp (juce::Graphics&, juce::Rectangle<int> visible);
+    juce::Rectangle<float> areaOf (const Stamp&) const;
+    void placeOffer();
+    std::optional<juce::Rectangle<float>> newClipArea() const;      // of the clip that the editors offer, if its row is there
     void paintGrid (juce::Graphics&, juce::Rectangle<int> visible) const;
     void paintRow (juce::Graphics&, const ArrangementLayout::Row&, juce::Rectangle<int> visible);
+    void paintNewClip (juce::Graphics&) const;
     void paintMarks (juce::Graphics&) const;
     void paintRecording (juce::Graphics&) const;
     void paintEmptyState (juce::Graphics&) const;

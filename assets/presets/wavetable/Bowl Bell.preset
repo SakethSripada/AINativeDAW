@@ -1,0 +1,33 @@
+chain
+category = bell chime
+character = metallic long evolving
+genres = ambient film
+macro1 = Shimmer: wavetable.grain.level -40dB..-4dB
+macro2 = Strike: wavetable.env1.attack 0.001s..0.25s
+macro3 = Shape: wavetable.env1.decay 1s..9s, wavetable.env1.release 0.4s..5s
+macro4 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = Off
+sample.on = On
+sample.sound = Singing bowl
+sample.mode = Once
+sample.level = -5dB
+grain.on = On
+grain.sound = Singing bowl
+grain.level = -18dB
+grain.position = 25%
+grain.size = 300ms
+grain.density = 14Hz
+grain.octave = 1
+grain.scatter = 150ms
+env1.attack = 0.002s
+env1.decay = 5s
+env1.sustain = -60dB
+env1.release = 2.544s
+level = 4.3dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 26%

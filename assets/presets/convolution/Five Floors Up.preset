@@ -1,0 +1,10 @@
+device = convolution
+category = space room
+character = long bright
+tags = drum
+
+space = Stone Stairwell
+decay = 70%
+lowCut = 250Hz
+mix = 26%
+output = 2.4dB

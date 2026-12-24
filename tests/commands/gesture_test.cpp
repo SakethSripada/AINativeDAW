@@ -85,6 +85,23 @@ TEST_CASE_METHOD (Fixture, "a canceled gesture leaves no trace, and redo still w
     CHECK (get ("t1.vol") == "t1.vol=-6dB");
 }
 
+TEST_CASE ("updates of a gesture reuse the first refs of a project too", "[commands][gesture]")
+{
+    const auto engine = createEngine ("AINativeDAW-tests");
+    Session session (createProject (*engine));
+    REQUIRE (session.run ("track.add('A')", {}));
+    REQUIRE (session.beginGesture ("Draw clip"));
+
+    for (int beats = 1; beats < 5; ++beats)
+    {
+        const auto clip = session.updateGesture<ClipAdd> ({ TrackRef { 1 }, Fixture::bar (1), Beats { beats * notation::ticksPerBeat }, {}, {} });
+        REQUIRE (clip);
+        CHECK (clip->number == 1);
+    }
+
+    session.commitGesture();
+}
+
 TEST_CASE_METHOD (Fixture, "updates of a gesture reuse the same new refs", "[commands][gesture]")
 {
     REQUIRE (session.beginGesture ("Draw clip"));

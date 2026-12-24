@@ -14,11 +14,11 @@ std::unique_ptr<CanvasDrag> makeTrimDrag (ArrangementCanvas&, int clip, bool isE
 std::unique_ptr<CanvasDrag> makeFadeDrag (ArrangementCanvas&, int clip, bool isOut);
 std::unique_ptr<CanvasDrag> makeGainDrag (ArrangementCanvas&, int clip);
 
-/** Adds a clip and sets its length: of the current pattern if it belongs to the track and
-    that is wanted, otherwise of a new one. */
-std::unique_ptr<CanvasDrag> makeDrawDrag (ArrangementCanvas&, int track, Ticks at, bool reusePattern);
-std::unique_ptr<CanvasDrag> makeSliceDrag (ArrangementCanvas&, int clip);
-std::unique_ptr<CanvasDrag> makeMuteDrag (ArrangementCanvas&, int clip);
+/** Places what the outline of the draw tool shows, again and again as far as it is dragged. */
+std::unique_ptr<CanvasDrag> makePaintDrag (ArrangementCanvas&, const ArrangementCanvas::Stamp&);
+
+/** Cuts the clip under the pointer, and the others that it is dragged across. */
+std::unique_ptr<CanvasDrag> makeSliceDrag (ArrangementCanvas&, const juce::MouseEvent&);
 std::unique_ptr<CanvasDrag> makeEraseDrag (ArrangementCanvas&);
 std::unique_ptr<CanvasDrag> makeMarqueeDrag (ArrangementCanvas&, const juce::MouseEvent&);
 }

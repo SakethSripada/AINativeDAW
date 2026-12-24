@@ -26,6 +26,8 @@ std::string describe (const audio::FileAnalysis& a)
 {
     std::string text = a.tempo > 0 ? tempoText (a.tempo) + (a.isSteady ? " steady" : " uneven") + ", bar 1 at " + printNumber (std::round (a.beats[(std::size_t) a.firstDownbeat] * 1000.0) / 1000.0, Unit::seconds)
                                    : "no beat found";
+    if (a.tempo > 0 && a.beatsPerBar == 3) text += ", bars of three beats";
+    text += a.material == dsp::Material::drums ? ", drums" : a.material == dsp::Material::voice ? ", a voice" : "";
     text += a.key ? ", " + keyText (*a.key) : ", no key found";
     if (const auto cents = std::round (a.tuning); a.key && std::abs (cents) >= 5) text += ", " + printNumber (std::abs (cents), Unit::none) + (cents < 0 ? " cents flat" : " cents sharp");
     return text;
@@ -36,6 +38,23 @@ std::string nameSays (const std::optional<MusicalKey>& named, const audio::FileA
 {
     return named && a.key && keyText (*named) != keyText (*a.key) ? "; the file's name says " + keyText (*named) + ", which is what counts" : "";
 }
+}
+
+double levelFor (double tempo, double song)     { return std::exp2 (std::round (juce::jlimit (-1.0, 1.0, std::log2 (song / tempo)))); }
+
+Reading withFoundBeats (const Project& project, const te::WaveAudioClip& clip, Reading r)
+{
+    const auto found = audio::analyze (audioclips::fileOf (clip));
+    if (! found || (*found)->tempo <= 0) return r;
+
+    const auto start = notation::fromBeats (clip.getStartBeat().inBeats());
+    r.markers = (*found)->markers (levelFor ((*found)->tempo, songtime::tempoAt (project.edit(), start)));
+    const auto beats = r.beats();
+    r.fileTempo = beats.tempo();
+
+    // Within a hundredth of a beat it is on the beat already.
+    if (! r.reversed && ! r.loops) r.offset = std::max (r.offset, beats.secondsOfNumber (std::ceil (beats.numberAt (r.offset) - 0.01)));
+    return r;
 }
 
 Result<Fit> fitTo (const Project& project, const juce::File& file, notation::Ticks at, bool withKey, Reading reading)
@@ -50,15 +69,13 @@ Result<Fit> fitTo (const Project& project, const juce::File& file, notation::Tic
     Fit fit { reading, describe (a), true };
     auto& r = fit.reading;
 
-    // Counted twice as fast or half as fast, whichever needs the least stretching.
-    const auto levelFor = [&] (double tempo) { return std::exp2 (std::round (juce::jlimit (-1.0, 1.0, std::log2 (song / tempo)))); };
     const bool isShort = a.seconds < 40;
     const auto agrees = [&] { const double octaves = std::log2 (*info->tempo / a.tempo); return std::abs (octaves - std::round (octaves)) < 0.06; };
     double level = 0;
 
     if (info->tempo && (isShort || a.tempo <= 0 || ! agrees()))
     {
-        level = levelFor (*info->tempo);
+        level = levelFor (*info->tempo, song);
         r.markers.clear();
         r.fileTempo = *info->tempo * level;
         r.loops = isShort;
@@ -70,12 +87,12 @@ Result<Fit> fitTo (const Project& project, const juce::File& file, notation::Tic
     }
     else if (a.tempo > 0)
     {
-        level = levelFor (a.tempo);
+        level = levelFor (a.tempo, song);
         r.markers = a.markers (level);
         r.fileTempo = r.beats().tempo();
 
         // From the first bar, or from the bar that is nearest to where it started so far.
-        constexpr double bar = 4;
+        const double bar = a.beatsPerBar;
         const auto beats = r.beats();
         const double downbeat = beats.beatsAt (a.beats[(std::size_t) a.firstDownbeat]), away = r.offset > 0 ? std::round ((beats.beatsAt (r.offset) - downbeat) / bar) * bar : 0.0;
         r.offset = std::max (0.0, beats.secondsAt (downbeat + away));
@@ -119,13 +136,19 @@ Result<Fit> fitTo (const Project& project, const juce::File& file, notation::Tic
 namespace
 {
 /** Reads the clip as wanted. One that played to the end of its file still does, although that
-    comes earlier or later now. */
+    comes earlier or later now, and one that becomes a loop goes round once. */
 void read (Transaction& t, te::WaveAudioClip& clip, ClipRef ref, const Reading& reading)
 {
     const auto before = clips::find (t.project, ref.number);
-    const bool playsToEnd = audioclips::timingOf (clip).secondsAt (before.end() - 1) > audioclips::fileSeconds (clip) - 0.1;
+    const bool wasLoop = audioclips::readingOf (clip).loops, playsToEnd = ! wasLoop && audioclips::timingOf (clip).secondsAt (before.end() - 1) > audioclips::fileSeconds (clip) - 0.1;
     audioclips::setReading (t.project, clip, reading);
     if (! reading.loops && playsToEnd) audioclips::trim (t.project, clip, before.start, std::numeric_limits<notation::Ticks>::max() / 4);
+    if (reading.loops && playsToEnd)
+    {
+        const auto timing = audioclips::timingOf (clip);
+        const auto [from, to] = audioclips::loopOf (reading, audioclips::fileSeconds (clip));
+        audioclips::trim (t.project, clip, before.start, before.start + (notation::Ticks) std::llround (timing.ticksAt (to) - timing.ticksAt (from)));
+    }
 
     if (const auto now = clips::find (t.project, ref.number); now.length != before.length)
         t.changed (ref, "len", notation::printTicks (before.length), notation::printTicks (now.length));
@@ -175,6 +198,10 @@ Result<Ok> AudioLead::run (Transaction& t, const Args& a)
     noticeRemoved (t, songtime::temposOf (t.project.edit()), 1, std::numeric_limits<notation::Ticks>::max());
     songtime::setTempos (t.project, {});
     if (auto status = set ("tempo", tempoText (tempo)); ! status) return status;
+
+    // Bars that were chosen for the song by hand stay if the clip has as many beats.
+    if (const auto beats = (*found)->tempo > 0 ? (*found)->beatsPerBar : 4; (beats == 3) != (songtime::barsOf (t.project.edit()).changes().front().meter.bar() == 3 * notation::ticksPerBeat))
+        if (auto status = set ("meter", beats == 3 ? "3/4" : "4/4"); ! status) return status;
 
     const auto named = library::factsFrom (file.getFileNameWithoutExtension()).key;
     const auto key = named ? named : (*found)->key;

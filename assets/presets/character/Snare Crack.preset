@@ -1,0 +1,12 @@
+device = character
+category = dynamics punch
+character = hard short
+tags = drum
+
+model = FET
+threshold = -26dB
+ratio = 8:1
+attackTime = 100%
+releaseTime = 5%
+color = 45%
+output = -3.5dB

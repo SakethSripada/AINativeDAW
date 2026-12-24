@@ -1,0 +1,11 @@
+device = amp
+category = drive warm
+character = warm dirty
+tags = vocal
+
+model = Breakup
+gain = 35%
+cabinet = 1x12 Open
+micPosition = 50%
+room = 25%
+output = -7.5dB

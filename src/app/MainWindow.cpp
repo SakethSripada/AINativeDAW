@@ -12,6 +12,7 @@ namespace
 {
 const juce::String filePattern = juce::String ("*") + projectfile::extension;
 constexpr const char* placeSetting = "windowPlace";
+constexpr const char* layoutSetting = "layout";
 constexpr const char* hintsSetting = "hintsFollowed";
 constexpr const char* deviceWindowsSetting = "deviceWindows";
 
@@ -20,10 +21,12 @@ juce::File recoveryFolder (const juce::PropertiesFile& settings)     { return se
 
 MainWindow::MainWindow (te::Engine& e, juce::PropertiesFile& s)
     : DocumentWindow ("AINativeDAW", ui::color::ground, DocumentWindow::allButtons), engine (e), settingsFile (s), settings (loadSettings (s)), recovery (recoveryFolder (s), files),
-      sounds (s.getFile().getSiblingFile ("Sounds.index")), player (e.getDeviceManager().deviceManager)
+      sounds (s.getFile().getSiblingFile ("Sounds.index")), player (e.getDeviceManager().deviceManager), phrases (s.getFile().getSiblingFile ("Examples"))
 {
     ui::motion::apply (settings.motion);
     loadBrowser();
+    layouts.read (settingsFile.getValue (layoutSetting));
+    layouts.onChange = [this] { settingsFile.setValue (layoutSetting, layouts.toText()); };
     sounds.addListener (this);
     agents.setSounds (&sounds);
     setUsingNativeTitleBar (true);
@@ -42,6 +45,8 @@ MainWindow::MainWindow (te::Engine& e, juce::PropertiesFile& s)
 
     setResizeLimits (1100, 700, 16000, 16000);
     setVisible (true);
+    view()->views().keep();                             // what is seen now stays, also when the window gets another size
+    isPlaced = true;
 
     letAgentsConnect (settings.agentsMayConnect);
     if (connectionProblem) view()->say ("Agents can't connect: " + ui::toJuce (connectionProblem->message), true);
@@ -50,7 +55,6 @@ MainWindow::MainWindow (te::Engine& e, juce::PropertiesFile& s)
 MainWindow::~MainWindow()
 {
     isClosing = true;
-    settingsFile.setValue (placeSetting, getWindowStateAsString());
     saveBrowser();
     sounds.removeListener (this);
     if (document != nullptr) document->session().removeListener (this);
@@ -61,6 +65,7 @@ MainWindow::~MainWindow()
 
 void MainWindow::show (std::unique_ptr<Document> next, std::optional<Recovery::Copy> recoveredFrom)
 {
+    const bool hadKeyboard = hasKeyboardFocus (true);   // it goes with the view that has it
     if (document != nullptr) document->session().removeListener (this);
     clearContentComponent();
     agents.close();
@@ -88,21 +93,22 @@ void MainWindow::show (std::unique_ptr<Document> next, std::optional<Recovery::C
     host.audioStatus = [this] { return audioDeviceStatus (engine); };
     host.proposals = agents.proposals();
     host.exportProgress = [this] { return exporter.progress(); };
-    host.browser.emplace (ui::BrowserView::Host { sounds, player, browser,
+    host.browser.emplace (ui::LibraryView::Host { sounds, keptSounds, player, phrases, browser,
                                                   [this] (std::function<void (juce::File)> chosen) { chooseSoundFolder (std::move (chosen)); },
                                                   [this] { locateFiles(); } });
+    host.layouts = &layouts;
     host.learnedHints = settingsFile.getValue (hintsSetting);
     host.hintsLearned = [this] (const juce::String& learned) { settingsFile.setValue (hintsSetting, learned); };
     host.deviceWindows = settingsFile.getValue (deviceWindowsSetting);
     host.deviceWindowsChanged = [this] (const juce::String& all) { settingsFile.setValue (deviceWindowsSetting, all); };
     setContentOwned (new ui::MainView (document->session(), document->transport(), std::move (host)), false);
-    if (hasKeyboardFocus (false)) view()->takeFocus();
+    if (hadKeyboard) view()->takeFocus();
     updateTitle();
     offerRecovery();
 }
 
 /** Agents may use the samples that are kept with the project, and those in folders that the
-    user has let them use, in the settings or in the browser. */
+    user has let them use, in the settings or in the library. */
 void MainWindow::allowSampleFolders()
 {
     auto folders = settings.sampleFolders;
@@ -115,6 +121,20 @@ void MainWindow::updateTitle()
 {
     setName (document->name() + (document->hasChanges() ? " (edited)" : "") + " - AINativeDAW");
 }
+
+void MainWindow::moved()
+{
+    DocumentWindow::moved();
+    keepPlace();
+}
+
+void MainWindow::resized()
+{
+    DocumentWindow::resized();
+    keepPlace();
+}
+
+void MainWindow::keepPlace()        { if (isPlaced) settingsFile.setValue (placeSetting, getWindowStateAsString()); }
 
 //==============================================================================
 void MainWindow::perform (ui::Action a)

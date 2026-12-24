@@ -149,7 +149,7 @@ TEST_CASE_METHOD (Fixture, "a group is Drums only if folding it hides nothing", 
     CHECK (kind (3) == "drums");
 
     SECTION ("a clip of one drum alone")        { run ("clip.add(t1, at=3, len=1bar, notes='1')"); }
-    SECTION ("a bass, as in the first projects") { run ("x = track.add('808', in=t3); device.add(x, 'bass808')"); }
+    SECTION ("something with a melody")         { run ("x = track.add('Keys', in=t3); device.add(x, 'wavetable')"); }
     SECTION ("a track without a sound")         { run ("track.add('Nothing', in=t3)"); }
     CHECK (kind (3) == "group");
     REQUIRE (session.undo());
@@ -205,4 +205,11 @@ TEST_CASE_METHOD (Fixture, "a recording that is chosen on the device is the trac
     CHECK (sound (1).kind == "strings");
     run ("d1.sound = ''");
     CHECK (sound (1).id == "instrument");
+}
+
+TEST_CASE_METHOD (Fixture, "an 808 among drums leaves them drums, so that a piano goes below them and a snare into them", "[sounds][kind]")
+{
+    run ("a = sound.add('Clean Kick'); b = sound.add('Clean 808'); g = track.group('Beat', [a, b]); clip.add(g, at=1, len=1bar, notes='Kick: 1 3')");
+    CHECK (kind (3) == "drums");
+    CHECK (kind (2) == "melodic");
 }

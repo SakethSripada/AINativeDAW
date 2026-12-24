@@ -1,15 +1,18 @@
 #pragma once
 
 #include "ui/audio/AudioView.h"
-#include "ui/controls/EmptyState.h"
+#include "ui/controls/EmptyEditor.h"
 #include "ui/controls/PatternBar.h"
 #include "ui/controls/SwingButton.h"
 #include "ui/controls/ToolRow.h"
 #include "ui/controls/TimeRuler.h"
 #include "ui/controls/VelocityLane.h"
+#include "ui/notes/HiddenNotes.h"
 #include "ui/notes/KeyStrip.h"
 #include "ui/notes/NoteActions.h"
 #include "ui/notes/NotesCanvas.h"
+#include "ui/notes/NotesPlace.h"
+#include "ui/notes/VelocityHeader.h"
 #include "ui/support/Pane.h"
 
 namespace daw::ui
@@ -28,6 +31,8 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
 
+    void reveal (const Destination&) override;
+
     std::function<void (bool isAudio)> onContentChanged;
 
     AudioView& audioView()          { return audio; }
@@ -36,7 +41,7 @@ public:
 
 private:
     Workspace& workspace;
-    NotesState state;
+    NotesState state { workspace };
     PatternActions patternActions;
     NoteActions noteActions;
 
@@ -45,32 +50,51 @@ private:
     Segmented tools;
     Button fold { "Fold to scale", Icon::none, "Fold to scale", Button::Face::solid }, ghosts { "Show other tracks", Icon::none, "Ghosts", Button::Face::solid },
            quantize { "Quantize", Icon::none, "Quantize", Button::Face::solid },
-           noteTools { "Note tools", Icon::none, "Tools", Button::Face::solid };
+           noteTools { "Note tools", Icon::none, "Tools", Button::Face::solid }, listen { "Hear notes while writing", Icon::headphones };
     SwingButton swing;
     ToolRow toolRow;
     NotesCanvas canvas;
     TimeRuler ruler;
     KeyStrip keys;
     VelocityLane velocity;
+    VelocityHeader velocityHeader;
+    HiddenNotes above { true }, below { false };
     juce::ScrollBar vertical { true }, horizontal { false };
     EmptyState empty;
     AudioView audio;
-    int shownPattern = -1, shownChannel = -1;
-    Ticks shownLength = -1;
+    int shownPattern = 0, shownTrack = 0;
+    Ticks shownEnd = -1;
 
     /** Where each lane of each pattern was looked at last, by pattern and track. */
-    struct Place { TimeAxis axis; double scrollY = 0.0; };
-    std::map<std::pair<int, int>, Place> places;
-    bool needsFit = true;
+    std::map<std::pair<int, int>, NotesPlace> places;
+    bool needsPlace = true;
+    std::optional<Ticks> wanted;                // a time to look at, once there is a view
 
-    static constexpr int keysWidth = 64, rulerHeight = 24, laneHeight = 84;
+    /** The velocity lane slides over the grid, which gets its new height once and not in every frame. */
+    std::optional<bool> chosenOpen;             // unless chosen, it is open where there is room
+    int laneHeight = 56;                        // when it is open
+    int laneSpace = VelocityLane::foldedHeight; // that the grid leaves for it
+    motion::Glide laneTop { (double) VelocityLane::foldedHeight };      // above the bottom
+    motion::Steps laneSteps;
+
+    static constexpr int keysWidth = 64, rulerHeight = 24;
+    static constexpr int leastLane = 40, mostLane = 200, roomForLane = 400;
     static constexpr int laneLead = 5;          // the lane starts below the keys, so that the dot of the first note is whole
 
-    const PatternItem* pattern() const      { return workspace.scene.pattern (workspace.selection.pattern()); }
     void update();
     void updateAudio();
     void rebuildRows();
-    Place wholePattern() const;
+    NotesToShow whatToShow() const;
+    void look (NotesPlace);
+    void lookAt (Ticks);
+    void setTool (NoteTool);
+    bool isLaneOpen() const                 { return chosenOpen.value_or (getHeight() >= roomForLane); }
+    void openLane (bool);
+    void setLaneHeight (int);
+    void placeLane();
+    void placeGrid (bool keepsMiddle);
+    void updateHidden();
+    void showMenu();
     void updateLimits();
     void viewMoved();
     void showGrid();
@@ -78,8 +102,8 @@ private:
     void locate (Ticks);
 
     void sceneChanged (int parts) override;
+    void targetChanged() override           { update(); }
     void marksChanged() override            { canvas.repaint(); }
-    void toolChanged() override;
     void selectionChanged() override;
     void scrollBarMoved (juce::ScrollBar*, double) override;
     void frame (double) override;

@@ -18,16 +18,17 @@ struct Hosted : UiFixture
 {
     Hosted()
     {
-        engine->getPluginManager().knownPluginList.clear();
-        REQUIRE (plugins::scan (*engine, { juce::FileSearchPath (DAW_TEST_PLUGIN_FOLDER), false, true }).isEmpty());
+        auto& library = plugins::PluginLibrary::of (*engine);
+        library.forgetAll();
+        REQUIRE (library.scanNow ({ juce::FileSearchPath (DAW_TEST_PLUGIN_FOLDER), false }).blocked.isEmpty());
         REQUIRE (session.run ("k = track.add('Keys')\ndevice.add(k, 'test plug')", {}));
         view->setSize (1600, 1000);
         view->state().selectTrack (1);
-        view->editors().show (Editor::devices);
+        view->views().open (View::sound);
     }
 
     te::Plugin* plugin()                    { return session.project().device (1); }
-    PluginView& panel()                     { return dynamic_cast<PluginView&> (*dynamic_cast<DevicesView&> (*view->editors().currentPane()).panel (1)->body()); }
+    PluginView& panel()                     { return dynamic_cast<PluginView&> (*dynamic_cast<DevicesView&> (*view->views().pane (View::sound)).panel (1)->body()); }
 };
 
 /** Notes whether the plugin was still loaded when its window went away. */

@@ -6,7 +6,7 @@
 /** What can be done to the devices of a chain, for every view that shows one. */
 namespace daw::ui
 {
-/** Adds a device and selects it. It goes behind `after`, or if that is 0 where it makes sense. */
+/** Adds a device and shows it, or for an instrument the editor to play it from. It goes behind `after`, or if that is 0 where it makes sense. */
 void addDevice (Workspace&, int channel, const commands::DeviceTypeId&, int after = 0);
 
 /** Moves a device, or a copy of it, to a place counted in the chain as it is shown now. */
@@ -19,7 +19,10 @@ void toggleDevice (Workspace&, int device);
 /** Shows a plugin in its window, and a built-in device in the Devices editor. */
 void openDevice (Workspace&, int device);
 
-void showDeviceMenu (Workspace&, int device);
+/** Boxes that ask for a name open beside the owner. */
+void showDeviceMenu (Workspace&, int device, juce::Component* owner);
+
+void askToSavePluginPreset (Workspace&, int device, juce::Component& owner);
 
 /** Saves what a built-in device is set to, and asks first if that takes the place of a preset of the user's. */
 void savePreset (Workspace&, int device, const juce::String& name, std::function<void()> onFailed = {});

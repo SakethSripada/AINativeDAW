@@ -4,6 +4,10 @@
 
 namespace daw
 {
+/** Makes what stretched clips sound like before a project is rendered, as rendering can't wait for it. Any
+    thread that may read the project. */
+void prepareStretchedClips (te::Edit&, const std::atomic<bool>& isCanceled);
+
 /** Creates a Tracktion engine configured for this application.
 
     The settings live here so the app, the headless server and the tests all run

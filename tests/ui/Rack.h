@@ -20,11 +20,11 @@ struct Rack : UiFixture
         REQUIRE (problem.empty());
         view->setSize (1600, 1000);
         view->state().selectTrack (1);
-        view->editors().show (Editor::devices);
+        view->views().open (View::sound);
         frame();
     }
 
-    DevicesView& devices()                  { return dynamic_cast<DevicesView&> (*view->editors().currentPane()); }
+    DevicesView& devices()                  { return dynamic_cast<DevicesView&> (*view->views().pane (View::sound)); }
     DevicePanel& panel (int device)         { return *devices().panel (device); }
     DeviceView& body (int device)           { return *panel (device).body(); }
     void frame()                            { for (auto& d : view->state().scene.devicesOn (1)) if (auto* p = devices().panel (d.number)) p->refresh(); }

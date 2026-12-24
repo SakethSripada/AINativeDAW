@@ -1,0 +1,46 @@
+chain
+category = pad bright
+character = airy metallic wide
+genres = ambient futurebass
+macro1 = Glass: wavetable.grain.level -20dB..-2dB, wavetable.osc1.level -12dB..-22dB
+macro2 = Rain: wavetable.sample.level -40dB..-17dB
+macro3 = Shape: wavetable.env1.attack 0.02s..2.5s, wavetable.env1.release 0.3s..4s
+macro4 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = On
+osc1.table = Basic shapes
+osc1.level = -19.78dB
+osc1.position = 30%
+osc1.unison = 5
+osc1.detune = 10ct
+osc1.octave = 1
+grain.on = On
+grain.sound = Struck glass
+grain.level = -6dB
+grain.position = 8%
+grain.size = 140ms
+grain.density = 35Hz
+grain.scatter = 300ms
+grain.width = 100%
+grain.octave = 1
+sample.on = On
+sample.sound = Rain
+sample.mode = Loop
+sample.level = -26dB
+sample.keyTracking = 0%
+sample.loopStart = 5%
+filter1.on = On
+filter1.type = High pass 12
+filter1.cutoff = 250Hz
+filter1.resonance = 0%
+env1.attack = 0.4s
+env1.decay = 1s
+env1.sustain = 0dB
+env1.release = 1.4s
+level = -2.3dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 28%

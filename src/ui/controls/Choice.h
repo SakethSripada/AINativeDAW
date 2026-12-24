@@ -51,7 +51,7 @@ private:
 class Dropdown final : public juce::Component, public HintSource, public juce::SettableTooltipClient, public ToolItem
 {
 public:
-    struct Item { int id = 0; juce::String text; juce::Colour swatch {}; bool startsGroup = false; };
+    struct Item { int id = 0; juce::String text; juce::Colour swatch {}; bool startsGroup = false; bool operator== (const Item&) const = default; };
 
     explicit Dropdown (juce::String name);
 
@@ -72,7 +72,7 @@ public:
     void setReasonWhenDisabled (juce::String r)     { reason = std::move (r); }
     int idealWidth() const override;        // of the longest item
     void addTo (juce::PopupMenu&) override;
-    void setTextWhenNone (juce::String t)   { textWhenNone = std::move (t); repaint(); }
+    void setTextWhenNone (juce::String t)   { if (std::exchange (textWhenNone, t) != t) repaint(); }
 
     void paint (juce::Graphics&) override;
     void mouseEnter (const juce::MouseEvent&) override      { repaint(); }

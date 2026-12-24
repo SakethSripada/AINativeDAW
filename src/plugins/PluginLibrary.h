@@ -1,6 +1,7 @@
 #pragma once
 
 #include "base/Result.h"
+#include "plugins/PluginKinds.h"
 #include <tracktion_engine/tracktion_engine.h>
 
 /** Third-party plugins: finding them, and what is known about them without loading them. */
@@ -13,19 +14,35 @@ namespace te = tracktion;
     the message loop, do nothing else, and it quits by itself. */
 bool startScanProcess (const juce::String& commandLine);
 
-/** Every plugin that was found, sorted by name. One entry for each product: VST3 is used
-    before AudioUnit when both are installed. */
-std::vector<juce::PluginDescription> installed (te::Engine&);
+/** A file that isn't used, and why. */
+struct Blocked
+{
+    enum class Reason
+    {
+        crashed,            // while it was examined
+        hung,
+        unusable,           // nothing in it could be loaded, for example because it is made for another system
+        crashedHere         // it took this program down while a project loaded it
+    };
 
-/** Accepts any part of the name that fits only one plugin, with or without the maker:
-    "serum 2", "valhalla room". */
-Result<juce::PluginDescription> find (te::Engine&, std::string_view name);
+    juce::String name, file, format;
+    Reason reason = Reason::crashed;
+    juce::Time since;
+
+    /** "crashed while it was examined". */
+    std::string explanation() const;
+};
+
+/** Changes with the file, so it tells whether a plugin was updated. 0 for one that isn't a file. */
+juce::int64 stampOf (const juce::String& fileOrId);
 
 struct ScanOptions
 {
-    juce::FileSearchPath folders;                       // as well as the usual ones
+    juce::FileSearchPath folders;                       // as well as the usual ones and the user's own
     bool includeUsualFolders = true;
-    bool retryFailed = false;                           // plugins that failed are otherwise skipped until they change
+    bool retryBlocked = false;                          // they are otherwise skipped until their file changes
+    bool examineAgain = false;                          // also what is known and hasn't changed
+    std::chrono::milliseconds limit = std::chrono::seconds (60);        // for each file
 };
 
 struct ScanProgress
@@ -34,32 +51,119 @@ struct ScanProgress
     juce::String current;                               // the plugin being examined
 };
 
-/** Looks for new and updated plugins, and returns the files that failed. It blocks, for
-    minutes on a machine with many plugins, so the application uses Scan instead. */
-juce::StringArray scan (te::Engine&, const ScanOptions&, const std::function<void (ScanProgress)>& onProgress = {},
-                        const std::function<bool()>& shouldStop = {});
+/** What a search changed. */
+struct ScanResult
+{
+    juce::StringArray added, removed, blocked;          // names; the last ones of files
+    std::string problem;                                // why the search ended early
+    std::string toString() const;
+};
 
-/** Scans on a background thread. */
-class Scan final : private juce::Thread
+/** Everything that is known about the plugins on this computer. Each engine has one, which remembers
+    it for the next start. Message thread only, except where it says otherwise. */
+class PluginLibrary final : public juce::ChangeBroadcaster
 {
 public:
-    /** The callback comes on the message thread with the files that failed. */
-    Scan (te::Engine&, const ScanOptions&, std::function<void (juce::StringArray failed)> onFinished);
+    /** The one of this engine. */
+    static PluginLibrary& of (te::Engine&);
 
-    /** Stops the scan. The callback isn't called after this. */
-    ~Scan() override;
+    explicit PluginLibrary (te::Engine&);
+    ~PluginLibrary() override;
 
+    //==============================================================================
+    /** Every plugin that was found, sorted by name. One entry for each product: of those installed in
+        several formats, the first of formatNames(). */
+    std::vector<juce::PluginDescription> installed() const;
+
+    /** The same, with an entry for each format. */
+    std::vector<juce::PluginDescription> inEveryFormat() const;
+
+    /** The installed ones in groups, both sorted by name: by maker, or by what they are for. */
+    struct Group { juce::String name; std::vector<juce::PluginDescription> plugins; };
+    std::vector<Group> byMaker() const;
+    std::vector<Group> byKind() const;
+
+    /** Accepts any part of the name that fits only one plugin, with or without the maker and the
+        format: "serum 2", "valhalla room", "surge clap". */
+    Result<juce::PluginDescription> find (std::string_view name) const;
+
+    //==============================================================================
+    /** Looks for new and updated plugins on a background thread, and forgets those that are gone.
+        Listeners hear of its progress. Does nothing while a search is running. */
+    void startScan (const ScanOptions&);
+    void stopScan();
+    bool isScanning() const                             { return scan != nullptr; }
     ScanProgress progress() const;
 
-private:
-    te::Engine& engine;
-    const ScanOptions options;
-    std::function<void (juce::StringArray)> onFinished;
-    std::shared_ptr<bool> isAlive = std::make_shared<bool> (true);      // message thread only
+    /** What the last search found. */
+    const ScanResult& lastResult() const                { return result; }
 
-    mutable std::mutex mutex;
+    /** The same while the caller waits. For tests and tools. */
+    ScanResult scanNow (const ScanOptions&);
+
+    //==============================================================================
+    std::vector<Blocked> blocked() const;
+
+    /** The one that this description or file belongs to. */
+    std::optional<Blocked> findBlocked (const juce::String& fileOrId) const;
+
+    /** By a part of its name, or its file. */
+    Result<Blocked> matchBlocked (std::string_view name) const;
+
+    /** Lets it be used again. The next search examines it. */
+    Result<Blocked> unblock (std::string_view name);
+
+    /** For a plugin that crashed this program: it isn't used until it is unblocked or its file changes. */
+    void refuse (const juce::PluginDescription&);
+
+    //==============================================================================
+    /** Folders that are searched as well as the usual ones. */
+    const juce::FileSearchPath& userFolders() const     { return folders; }
+    void setUserFolders (const juce::FileSearchPath&);
+
+    /** Forgets everything, as if this were the first start. */
+    void forgetAll();
+
+private:
+    class Scan;
+    struct Lifetime;
+
+    /** What was found out about a file, so that it is only examined again once it has changed. */
+    struct Examined
+    {
+        juce::String file, format;
+        juce::int64 stamp = 0;
+        std::optional<Blocked::Reason> problem;
+        juce::Time when;
+        juce::StringArray plugins;                      // the identifiers of what is in it
+    };
+
+    te::Engine& engine;
+    std::shared_ptr<Scan> scan;
+    ScanResult result;
+    juce::FileSearchPath folders;
+
+    mutable std::mutex mutex;                           // for what a search changes on its thread
+    std::map<juce::String, Examined> files;             // by format and file
+
+    /** A single plugin that crashed this program. Others in its file go on being used. */
+    struct Refused
+    {
+        juce::PluginDescription plugin;
+        juce::int64 stamp = 0;
+        juce::Time since;
+    };
+
+    std::map<juce::String, Refused> refused;            // by identifier
     ScanProgress state;
 
-    void run() override;
+    ScanResult search (const ScanOptions&, const juce::FileSearchPath& more, const std::function<bool()>& shouldStop);
+    void finish (ScanResult);
+    void load();
+    void save() const;
+    std::unique_ptr<juce::AudioPluginInstance> create (const juce::PluginDescription&, double sampleRate, int blockSize, juce::String& error);
+    void reviveMissing();
+
+    static juce::String keyOf (const Examined& e)       { return e.format + ":" + e.file; }
 };
 }

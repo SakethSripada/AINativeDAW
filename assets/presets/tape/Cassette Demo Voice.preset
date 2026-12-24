@@ -1,0 +1,14 @@
+device = tape
+category = tone character
+character = lofi thin vintage
+tags = vocal
+
+medium = Cassette
+speed = 1.875 ips
+drive = 14dB
+wow = 20%
+flutter = 30%
+hiss = 35%
+lowCut = 180Hz
+highCut = 7kHz
+output = 2.1dB

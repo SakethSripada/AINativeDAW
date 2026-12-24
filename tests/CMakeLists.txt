@@ -9,20 +9,22 @@ endif()
 
 add_subdirectory(sampled)
 add_subdirectory(plugins/test_plugin)
+add_subdirectory(plugins/test_clap)
 
 # The folders with programs of their own are left out: dsp, notation, ui, bench.
 file(GLOB test_sources CONFIGURE_DEPENDS *.cpp *.h ai/*.cpp ai/*.h commands/*.cpp commands/*.h devices/*.cpp devices/*.h engine/*.cpp engine/*.h
     library/*.cpp library/*.h mcp/*.cpp mcp/*.h modulation/*.cpp modulation/*.h names/*.cpp plugins/*.cpp plugins/*.h recording/*.cpp recording/*.h)
 list(FILTER test_sources EXCLUDE REGEX "mcp/server_test.cpp$")
-add_executable(daw_tests ${test_sources})
+add_executable(daw_tests ${test_sources} ui/PendingMessages.cpp ui/PendingMessages.h)
 
 target_include_directories(daw_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 target_link_libraries(daw_tests PRIVATE daw_ai daw_commands daw_devices daw_mcp daw_engine daw_recording Catch2::Catch2)
 
-add_dependencies(daw_tests daw_test_plugin_VST3)
+add_dependencies(daw_tests daw_test_plugin_VST3 daw_test_clap)
 target_compile_definitions(daw_tests PRIVATE
     DAW_TEST_PLUGIN_FOLDER="$<TARGET_FILE_DIR:daw_test_plugin_VST3>/../../.."
+    DAW_TEST_CLAP="$<TARGET_FILE:daw_test_clap>"
     DAW_NAMES_DATA="${CMAKE_CURRENT_SOURCE_DIR}/names/data"
     DAW_AGENTS_GUIDE="${PROJECT_SOURCE_DIR}/docs/agents.md")
 
@@ -54,6 +56,10 @@ if(Python3_FOUND)
     add_test(NAME app_packed
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/app/packed_test.py $<TARGET_FILE:AINativeDAW> $<TARGET_FILE:daw-mcp>)
     set_tests_properties(app_packed PROPERTIES TIMEOUT 180 SKIP_RETURN_CODE 77)
+
+    add_test(NAME app_plugins
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/app/plugins_test.py $<TARGET_FILE:AINativeDAW> $<TARGET_FILE:daw-mcp> $<TARGET_FILE:daw_test_clap>)
+    set_tests_properties(app_plugins PROPERTIES TIMEOUT 240 SKIP_RETURN_CODE 77)
 endif()
 add_subdirectory(ui)
 
@@ -64,3 +70,8 @@ target_link_libraries(daw_playback_bench PRIVATE daw_commands daw_devices daw_en
 add_executable(daw_preset_gates presets/main.cpp library/PresetGates.cpp)
 target_include_directories(daw_preset_gates PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(daw_preset_gates PRIVATE daw_commands)
+
+# For whoever changes how plugins are hosted: puts installed ones through their paces.
+add_executable(daw_plugin_check plugins/check/main.cpp plugins/check/PluginCheck.cpp ui/PendingMessages.cpp)
+target_link_libraries(daw_plugin_check PRIVATE daw_ui)
+daw_use_precompiled_headers(daw_plugin_check)

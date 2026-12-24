@@ -13,7 +13,7 @@ std::span<const KindLook> kindLooks()
         { "bass",     "Bass",                juce::Colour (0xff62b0c4), Icon::bassWave },
         { "keys",     "Keys",                juce::Colour (0xffd8b353), Icon::piano },
         { "synth",    "Synth",               juce::Colour (0xff9294dc), Icon::pulse },
-        { "guitar",   "Guitar and strings",  juce::Colour (0xff80b46c), Icon::guitar },
+        { "strings",  "Guitar and strings",  juce::Colour (0xff80b46c), Icon::guitar },
         { "brass",    "Brass and winds",     juce::Colour (0xffe2965c), Icon::wind },
         { "voice",    "Voice and choir",     juce::Colour (0xffdc86a7), Icon::singer },
         { "textures", "Textures and FX",     juce::Colour (0xffbb87cb), Icon::sparkles }

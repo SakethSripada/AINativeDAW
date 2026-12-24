@@ -1,8 +1,9 @@
 #include "MixerStrip.h"
 #include "ui/devices/DeviceActions.h"
-#include "ui/devices/DevicePicker.h"
+#include "ui/support/KnobMenu.h"
 #include "ui/support/Prompt.h"
 #include "ui/support/TrackMenu.h"
+#include "ui/support/WindowServices.h"
 
 /** Layout and pointer handling of a strip. MixerStripPaint.cpp draws it. */
 namespace daw::ui
@@ -36,6 +37,7 @@ MixerStrip::MixerStrip (Workspace& w, StripGroup& g, int number) : channel (numb
             juce::PopupMenu menu;
             menu.addItem ("Type value", [&control] { control.showEditor(); });
             menu.addItem ("Show automation", [this, property] { if (workspace.onShowAutomation) workspace.onShowAutomation ({ channelRef (channel), property }); });
+            addKnobTo (menu, workspace, { channelRef (channel), property });
             menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
         };
     };
@@ -183,7 +185,7 @@ void MixerStrip::mouseDown (const juce::MouseEvent& e)
         if (device != 0)
         {
             workspace.selection.setDevice (device);
-            showDeviceMenu (workspace, device);
+            showDeviceMenu (workspace, device, this);
         }
         else if (const auto over = find (e.getPosition()); over.part == Part::arm)
         {
@@ -286,7 +288,7 @@ void MixerStrip::mouseUp (const juce::MouseEvent& e)
     if (was != find (e.getPosition())) return;
     if (was.part == Part::addSend) return showNewSendMenu();
     if (was.part == Part::output) return showOutputMenu();
-    if (was.part == Part::add) return showDevicePicker (workspace, *this, layout().slot (was.slot - firstSlot), channel);
+    if (was.part == Part::add) return servicesOf (*this).pick ({ .what = PickerRequest::What::effect, .track = channel, .from = localAreaToGlobal (layout().slot (was.slot - firstSlot)) });
     if (was.part == Part::slot) openDevice (workspace, devices()[(std::size_t) was.slot].number);
 }
 

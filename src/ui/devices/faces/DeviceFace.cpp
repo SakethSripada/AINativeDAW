@@ -15,7 +15,7 @@ void DeviceFace::putComponent (juce::Component& c, juce::Rectangle<int> area)   
 void DeviceFace::putKnob (std::string_view id, int centerX, int nameLine, Knob::Size size, int width)
 {
     auto& k = knob (id);
-    k.setSize (size);
+    k.setFaceSize (size);
     putComponent (k, { centerX - width / 2, nameLine - ParameterKnob::nameLine (size), width, ParameterKnob::heightFor (size) });
 }
 

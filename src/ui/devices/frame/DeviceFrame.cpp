@@ -70,10 +70,10 @@ std::vector<std::string> DeviceFrame::settingsShown() const
     return ids;
 }
 
-/** A setting that isn't as the device came, and can't be seen here. */
+/** A setting that isn't as the device came, and can't be seen here. A view from the chain shows all there is. */
 void DeviceFrame::lookForMore()
 {
-    if (shownPage != Page::simple) return;
+    if (shownPage != Page::simple || face() == nullptr) return;
     if (onSimplePage.empty()) onSimplePage = settingsShown();
 
     bool found = false;

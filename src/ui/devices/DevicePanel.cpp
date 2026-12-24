@@ -3,6 +3,7 @@
 #include "ui/devices/DeviceActions.h"
 #include "ui/devices/displays/DeviceDisplay.h"
 #include "ui/support/Actions.h"
+#include "ui/support/WindowServices.h"
 
 namespace daw::ui
 {
@@ -83,7 +84,7 @@ void DevicePanel::paintOverChildren (juce::Graphics& g)
 void DevicePanel::mouseDown (const juce::MouseEvent& e)
 {
     drag.press();
-    if (e.mods.isPopupMenu() && e.y < headerHeight) showDeviceMenu (workspace, number);
+    if (e.mods.isPopupMenu() && e.y < headerHeight) showDeviceMenu (workspace, number, this);
 }
 
 void DevicePanel::mouseDrag (const juce::MouseEvent& e)
@@ -101,7 +102,7 @@ void DevicePanel::mouseUp (const juce::MouseEvent& e)
 
 void DevicePanel::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (e.y < headerHeight && ! item.isBroken) openDevice (workspace, number);
+    if (e.y < headerHeight && item.hasWindow) openDevice (workspace, number);
 }
 
 Hint DevicePanel::hintAt (juce::Point<int> p, juce::ModifierKeys)

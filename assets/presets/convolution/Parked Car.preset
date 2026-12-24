@@ -1,0 +1,9 @@
+device = convolution
+category = space speaker
+character = thick deep
+tags = mix
+
+space = Car Stereo
+lowCut = 20Hz
+mix = 100%
+output = -2.8dB

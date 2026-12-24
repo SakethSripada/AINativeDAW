@@ -82,6 +82,31 @@ TEST_CASE_METHOD (Fixture, "a loop repeats whole bars, and a slow one is counted
     CHECK (std::abs (heardAt (1, 9) - beats[0]) < 0.012);           // four bars are eight at twice the count
 }
 
+TEST_CASE_METHOD (Fixture, "a clip that is fitted into a loop goes round once", "[fit]")
+{
+    const auto path = write ({ .tempo = 120, .lead = 0.2, .bars = 4, .seed = 5 });
+    run ("song.tempo = 90; t = track.add('Loop'); c = audio.add(t, '" + path + "', at=1); audio.fit(c)");
+    CHECK (audioclips::readingOf (*clip (1).audio).loops);
+    CHECK (clip (1).length == Approx (16 * beat).margin (20));
+}
+
+TEST_CASE_METHOD (Fixture, "a clip that starts to follow finds its own tempo and begins on a beat", "[fit]")
+{
+    const auto path = write ({ .tempo = 97.3, .lead = 0.37, .bars = 24, .seed = 3 });
+    run ("song.tempo = 104; t = track.add('Song'); c = audio.add(t, '" + path + "', at=1); c.follow = on");
+    CHECK (audioclips::readingOf (*clip (1).audio).fileTempo == Approx (97.3).margin (0.1));
+    for (int i = 0; i < 80; ++i)
+    {
+        const double at = audioclips::timingOf (*clip (1).audio).secondsAt (i * beat);
+        CHECK (std::ranges::any_of (beats, [&] (double b) { return std::abs (b - at) < 0.012; }));
+    }
+
+    // What somebody has said counts more.
+    run ("d = audio.add(t1, '" + path + "', at=60); d.tempo = 90; d.follow = on");
+    CHECK (valueOf ("c2.tempo") == "90bpm");
+    CHECK (audioclips::readingOf (*clip (2).audio).markers.empty());
+}
+
 TEST_CASE_METHOD (Fixture, "warp markers say where beats are, and undo and saving keep them", "[fit]")
 {
     const auto path = write ({ .tempo = 100, .bars = 8 });
@@ -160,4 +185,18 @@ TEST_CASE_METHOD (Fixture, "a fit says when the key in the file's name goes firs
     INFO (outcome.notices.front());
     CHECK (contains (outcome.notices.front(), "Fm"));
     CHECK (contains (outcome.notices.front(), "the file's name says Am"));
+}
+
+TEST_CASE_METHOD (Fixture, "a song in three gives its bars to the song", "[fit]")
+{
+    const auto path = write ({ .tempo = 132, .root = 7, .lead = 0.31, .bars = 20, .seed = 5, .beatsPerBar = 3 });
+    run ("t = track.add('Waltz'); c = audio.add(t, '" + path + "', at=1); audio.lead(c)");
+    CHECK (valueOf ("song.meter") == "3/4");
+    CHECK (contains (get ("c1.analysis"), "bars of three beats"));
+    for (int bar = 0; bar < 18; ++bar) CHECK (std::abs (heardAt (1, 1 + bar) - beats[(std::size_t) bar * 3]) < 0.012);
+
+    // One in four takes them back.
+    const auto four = write ({ .tempo = 120, .bars = 12, .seed = 3 }, "four.wav");
+    run ("d = audio.add(t1, '" + four + "', at=40); audio.lead(d)");
+    CHECK (valueOf ("song.meter") == "4/4");
 }

@@ -2,6 +2,7 @@
 
 #include "dsp/core/Simd.h"
 #include "dsp/synth/FilterKernel.h"
+#include "dsp/filter/DiodeLadderBank.h"
 #include "dsp/filter/LadderBank.h"
 
 /** The filters' inner loops, compiled once per instruction set. The same rules apply as in
@@ -211,6 +212,36 @@ void runLadder (const FilterBatch& batch, int numSamples)
 }
 
 template <bool isMoving>
+void runDiode (const FilterBatch& batch, int numSamples)
+{
+    Ramps ramps (batch);
+    auto& v = ramps.value;
+    DiodeLadderBank ladder { loadMemory (batch, 0), loadMemory (batch, 1), loadMemory (batch, 2), loadMemory (batch, 3) };
+    DiodeLadderBank::Coefficients coefficients;
+    coefficients.set (v[V::diodeGain], v[V::diodeFeedback]);
+
+    runLanes (batch, numSamples, [&] (Float8 input)
+    {
+        if constexpr (isMoving)
+            coefficients.set (v[V::diodeGain], v[V::diodeFeedback]);
+
+        const auto taps = ladder.process (input * v[V::drive], coefficients);
+        const Float8 y = mulAdd (v[V::diode1], taps.y1, mulAdd (v[V::diode2], taps.y2, mulAdd (v[V::diode3], taps.y3, v[V::diode4] * taps.y4)));
+        const Float8 output = mulAdd (v[V::dry], input, v[V::wet] * y);
+
+        if constexpr (isMoving)
+            ramps.advance (V::diode4 + 1);
+
+        return output;
+    });
+
+    storeMemory (batch, 0, ladder.s1);
+    storeMemory (batch, 1, ladder.s2);
+    storeMemory (batch, 2, ladder.s3);
+    storeMemory (batch, 3, ladder.s4);
+}
+
+template <bool isMoving>
 void runFormant (const FilterBatch& batch, int numSamples)
 {
     Ramps ramps (batch);
@@ -269,6 +300,7 @@ inline void runFilter (FilterFamily family, const FilterBatch& batch, int n)
         case FilterFamily::twoPairs:    chooseStateVariable<true> (batch, n); break;
         case FilterFamily::ladder:      batch.isMoving ? runLadder<true> (batch, n) : runLadder<false> (batch, n); break;
         case FilterFamily::formant:     batch.isMoving ? runFormant<true> (batch, n) : runFormant<false> (batch, n); break;
+        case FilterFamily::diode:       batch.isMoving ? runDiode<true> (batch, n) : runDiode<false> (batch, n); break;
         case FilterFamily::comb:        break;
     }
 

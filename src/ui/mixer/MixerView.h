@@ -17,13 +17,12 @@ public:
     explicit MixerView (Workspace&);
     ~MixerView() override;
 
-    std::function<void (int track)> onRenameTrack;
-
     MixerStrip* strip (int channel) const;
     MixerStrip* stripAt (juce::Point<int> screenPosition) override;
 
     bool canPerform (Action) const override;
     void performAction (Action) override;
+    void reveal (const Destination&) override       { showCurrent(); }
     bool stepBack() override;
 
     void paint (juce::Graphics&) override;

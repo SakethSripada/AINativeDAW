@@ -2,7 +2,10 @@
 
 #include "UiFixture.h"
 #include "commands/Properties.h"
-#include "ui/browser/PresetPicker.h"
+#include "commands/TrackSound.h"
+#include "library/Catalog.h"
+#include "library/Presets.h"
+#include "ui/library/SoundRows.h"
 #include "ui/devices/DevicesView.h"
 #include <catch2/catch_test_macros.hpp>
 
@@ -20,11 +23,11 @@ struct Sound : UiFixture
         view->setVisible (true);
         view->setSize (1600, 1000);
         view->state().selectTrack (1);
-        view->editors().show (Editor::devices);
+        view->views().open (View::sound);
         frame();
     }
 
-    DevicesView& devices()          { return dynamic_cast<DevicesView&> (*view->editors().currentPane()); }
+    DevicesView& devices()          { return dynamic_cast<DevicesView&> (*view->views().pane (View::sound)); }
     ModulationPane& pane()          { return devices().modulation(); }
     Workspace& state()              { return view->state(); }
 

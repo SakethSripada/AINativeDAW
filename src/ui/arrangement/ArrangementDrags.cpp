@@ -1,6 +1,6 @@
+#include "ArrangementDrag.h"
 #include "ArrangementDrags.h"
 #include "commands/ClipCommands.h"
-#include "commands/PatternCommands.h"
 #include "ui/support/Snap.h"
 #include "ui/support/TimeText.h"
 #include <set>
@@ -9,60 +9,25 @@ namespace daw::ui
 {
 namespace
 {
-/** What these drags have in common: the canvas, its project, and the open gesture. */
-class ArrangementDrag : public CanvasDrag
-{
-public:
-    explicit ArrangementDrag (ArrangementCanvas& c) : canvas (c), workspace (c.workspace) {}
-
-    void finish() override                      { if (change) change->commit(); }
-    juce::String describe() const override      { return text; }
-
-protected:
-    ArrangementCanvas& canvas;
-    Workspace& workspace;
-    std::optional<ProjectDrag> change;
-    juce::String text;
-
-    const Scene& scene() const                                  { return workspace.scene; }
-    notation::Position positionOf (Ticks t) const               { return workspace.session.project().toPosition (t); }
-    Ticks timeAt (const juce::MouseEvent& e) const              { return canvas.state.axis.toTicks (e.position.x); }
-    void begin (const char* label)                              { if (! change) change.emplace (workspace, label); }
-
-    ArrangementLayout::Hit hitAt (const juce::MouseEvent& e) const
-    {
-        return canvas.layout.hitTest (canvas.toContent (e.getPosition()), canvas.state.axis);
-    }
-
-    template <class Outcome>
-    void check (const Outcome& outcome)                         { if (! outcome) workspace.report (outcome.error()); }
-};
-
-std::vector<ClipRef> refsOf (const std::vector<int>& numbers)
-{
-    std::vector<ClipRef> refs;
-    for (int n : numbers) refs.push_back ({ n });
-    return refs;
-}
-
 //==============================================================================
 class MoveDrag final : public ArrangementDrag
 {
 public:
     MoveDrag (ArrangementCanvas& c, int clip, const juce::MouseEvent& e)
-        : ArrangementDrag (c), clips (c.workspace.selection.clips()), isCopy (e.mods.isShiftDown()), grabbedAt (timeAt (e))
+        : ArrangementDrag (c), held (clip), clips (c.workspace.selection.clips()), isCopy (e.mods.isShiftDown()), grabbedAt (timeAt (e))
     {
         first = grabbedStart = scene().clip (clip)->start;
         for (int n : clips) if (const auto* item = scene().clip (n)) first = std::min (first, item->start);
         for (auto& item : scene().clipList()) before.insert (item.number);
 
-        // Audio can go to another track, unless that would put clips of several tracks on one.
-        // Notes stay, because their pattern belongs to the track.
+        // They can go to another track, unless that would put clips of several tracks on one.
+        // Those of a group stay, because they play on all of its tracks.
         homeTrack = lastTrack = scene().clip (clip)->owner;
-        canChangeTrack = ! isCopy && std::all_of (clips.begin(), clips.end(), [&] (int n)
+        const auto* home = scene().track (homeTrack);
+        canChangeTrack = ! isCopy && home != nullptr && ! home->isGroup && std::all_of (clips.begin(), clips.end(), [&] (int n)
         {
             const auto* item = scene().clip (n);
-            return item == nullptr || (item->audio && item->owner == homeTrack);
+            return item == nullptr || item->owner == homeTrack;
         });
     }
 
@@ -80,15 +45,24 @@ public:
         lastTrack = track;
 
         const auto to = positionOf (first + distance);
-        if (isCopy) check (change->update<commands::ClipCopy> ({ refsOf (clips), to }));
-        else        check (change->update<commands::ClipMove> ({ refsOf (clips), to, track != homeTrack ? std::optional (TrackRef { track }) : std::nullopt }));
+        if (isCopy) check (change->update<commands::ClipCopy> ({ refsOf (clips), to, 1, canvas.state.over() }));
+        else        check (change->update<commands::ClipMove> ({ refsOf (clips), to, track != homeTrack ? std::optional (TrackRef { track }) : std::nullopt, canvas.state.over() }));
         text = "Bar " + barText (scene(), grabbedStart + distance) + ", " + distanceText (scene(), distance);
     }
 
     void finish() override
     {
         ArrangementDrag::finish();
-        if (! isCopy || ! change) return;
+        if (! change) return;
+
+        if (! isCopy)
+        {
+            // On another track it can have got notes of its own.
+            const auto* c = scene().clip (held);
+            if (c == nullptr || lastTrack == homeTrack) return;
+            workspace.selection.selectClip (held, c->owner, c->pattern);
+            return workspace.selection.setClips (clips);
+        }
 
         std::vector<int> copies;
         for (auto& c : scene().clipList()) if (before.count (c.number) == 0) copies.push_back (c.number);
@@ -96,6 +70,7 @@ public:
     }
 
 private:
+    int held;
     std::vector<int> clips;
     std::set<int> before;
     bool isCopy, canChangeTrack = false;
@@ -126,7 +101,7 @@ public:
         begin (isEnd ? "Set clip end" : "Set clip start");
         lastEdge = edge;
 
-        commands::ClipTrim::Args args { ClipRef { number }, {}, {} };
+        commands::ClipTrim::Args args { ClipRef { number }, {}, {}, canvas.state.over() };
         (isEnd ? args.end : args.start) = positionOf (edge);
         check (change->update<commands::ClipTrim> (args));
         // Audio may stop short of the pointer, at the end of its file.
@@ -198,100 +173,6 @@ private:
 };
 
 //==============================================================================
-class DrawDrag final : public ArrangementDrag
-{
-public:
-    DrawDrag (ArrangementCanvas& c, int t, Ticks at, bool reusePattern) : ArrangementDrag (c), track (t), clicked (at)
-    {
-        const auto* current = scene().pattern (workspace.selection.pattern());
-        if (reusePattern && current != nullptr && current->owner == track) pattern = current->number;
-    }
-
-    void move (const juce::MouseEvent& e) override
-    {
-        const auto grid = canvas.grid (e.mods);
-        const auto& bars = scene().bars();
-
-        if (! change)
-        {
-            start = bars.snapDown (clicked, grid);
-            begin ("Add clip");
-        }
-
-        // A click gives the usual length; dragging sets it.
-        const auto usual = pattern != 0 ? scene().pattern (pattern)->length : std::max (grid, bars.at (start).meter.bar());
-        auto length = usual;
-        if (isRealDrag (e)) length = std::max (bars.snapUp (timeAt (e), grid) - start, std::max<Ticks> (grid, notation::ticksPerBeat / 8));
-        if (length == lastLength) return;
-        lastLength = length;
-
-        const auto added = pattern != 0 ? change->update<commands::ClipPlace> ({ PatternRef { pattern }, positionOf (start), commands::Beats { length } })
-                                        : change->update<commands::ClipAdd> ({ TrackRef { track }, positionOf (start), commands::Beats { length }, {}, {} });
-        check (added);
-        clip = added ? added->number : 0;
-        text = "Bar " + barText (scene(), start) + ", " + lengthText (scene(), length);
-    }
-
-    Edges edges() const override                { return Edges::sideways; }
-
-    void finish() override
-    {
-        ArrangementDrag::finish();
-        if (const auto* added = scene().clip (clip)) workspace.selection.selectClip (clip, track, added->pattern);
-    }
-
-private:
-    int track, pattern = 0, clip = 0;
-    Ticks clicked, start = 0, lastLength = -1;
-};
-
-//==============================================================================
-class SliceDrag final : public ArrangementDrag
-{
-public:
-    SliceDrag (ArrangementCanvas& c, int n) : ArrangementDrag (c), number (n) {}
-
-    void move (const juce::MouseEvent& e) override
-    {
-        const auto cut = canvas.snapped (timeAt (e), e.mods);
-        if (change && cut == lastCut) return;
-        begin ("Slice clip");
-        lastCut = cut;
-
-        // On the edge of the clip there is nothing to cut, which isn't worth a message.
-        (void) change->update<commands::ClipSplit> ({ ClipRef { number }, positionOf (cut) });
-        text = "Cut at bar " + barText (scene(), cut);
-    }
-
-private:
-    int number;
-    Ticks lastCut = -1;
-};
-
-/** Mutes, or unmutes if it began on a muted clip, every clip that the pointer crosses. */
-class MuteDrag final : public ArrangementDrag
-{
-public:
-    MuteDrag (ArrangementCanvas& c, int n) : ArrangementDrag (c), value (scene().clip (n)->mute ? "off" : "on") {}
-
-    void pass (const juce::MouseEvent& e) override      { move (e); }
-
-    void move (const juce::MouseEvent& e) override
-    {
-        const auto hit = hitAt (e);
-        if (! hit || ! crossed.insert (hit.block->clip).second) return;
-        begin (value == "on" ? "Mute clips" : "Unmute clips");
-        values.push_back ({ { Kind::clip, hit.block->clip }, "mute", value });
-        check (change->update (values));
-        text = juce::String (values.size()) + (value == "on" ? " muted" : " unmuted");
-    }
-
-private:
-    std::string value;
-    std::set<int> crossed;
-    std::vector<commands::Session::PropertyValue> values;
-};
-
 class EraseDrag final : public ArrangementDrag
 {
 public:
@@ -356,9 +237,6 @@ std::unique_ptr<CanvasDrag> makeMoveDrag (ArrangementCanvas& c, int clip, const 
 std::unique_ptr<CanvasDrag> makeTrimDrag (ArrangementCanvas& c, int clip, bool isEnd)                   { return std::make_unique<TrimDrag> (c, clip, isEnd); }
 std::unique_ptr<CanvasDrag> makeFadeDrag (ArrangementCanvas& c, int clip, bool isOut)                   { return std::make_unique<FadeDrag> (c, clip, isOut); }
 std::unique_ptr<CanvasDrag> makeGainDrag (ArrangementCanvas& c, int clip)                               { return std::make_unique<GainDrag> (c, clip); }
-std::unique_ptr<CanvasDrag> makeDrawDrag (ArrangementCanvas& c, int track, Ticks at, bool reuse)        { return std::make_unique<DrawDrag> (c, track, at, reuse); }
-std::unique_ptr<CanvasDrag> makeSliceDrag (ArrangementCanvas& c, int clip)                              { return std::make_unique<SliceDrag> (c, clip); }
-std::unique_ptr<CanvasDrag> makeMuteDrag (ArrangementCanvas& c, int clip)                               { return std::make_unique<MuteDrag> (c, clip); }
 std::unique_ptr<CanvasDrag> makeEraseDrag (ArrangementCanvas& c)                                        { return std::make_unique<EraseDrag> (c); }
 std::unique_ptr<CanvasDrag> makeMarqueeDrag (ArrangementCanvas& c, const juce::MouseEvent& e)           { return std::make_unique<MarqueeDrag> (c, e); }
 }

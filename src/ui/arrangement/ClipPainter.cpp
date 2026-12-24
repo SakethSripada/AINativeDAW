@@ -1,4 +1,5 @@
 #include "ClipPainter.h"
+#include "ui/support/FadePath.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/PixelGrid.h"
 #include "ui/theme/Surface.h"
@@ -69,9 +70,10 @@ void ClipPainter::paintMarks (juce::Graphics& g, const ClipOverview& overview, c
     // every pass would be slow, so passes are skipped.
     const double passWidth = axis.pixels (passLength);
     const Ticks stride = passWidth >= 6.0 ? 1 : (Ticks) std::ceil (6.0 / juce::jmax (0.01, passWidth));
-    const Ticks firstPass = (from - block.start + block.offset) / passLength;
+    const Ticks into = from - block.start + block.offset;           // below 0 while a start moves
+    const Ticks firstPass = into >= 0 ? into / passLength : -((passLength - 1 - into) / passLength);
 
-    for (Ticks pass = firstPass - firstPass % stride; ; pass += stride)
+    for (Ticks pass = firstPass - (firstPass % stride + stride) % stride; ; pass += stride)
     {
         const Ticks passStart = block.start - block.offset + pass * passLength;
         if (passStart >= to) break;
@@ -131,8 +133,9 @@ void ClipPainter::paintWaveform (juce::Graphics& g, const AudioItem& audio, cons
         if (at >= total) continue;
         const auto peak = audio.reversed ? waveform.between (total - at - width, total - at) : waveform.between (at, at + width);
 
-        const double fade = juce::jmin (fadeIn > 0 ? (x - left) / fadeIn : 1.0, fadeOut > 0 ? (right - x) / fadeOut : 1.0, 1.0);
-        const float scale = audio.gain * (float) juce::jmax (0.0, fade) * half / 127.0f;
+        float scale = audio.gain * half / 127.0f;
+        if (fadeIn > 0 && x < left + fadeIn)    scale *= te::AudioFadeCurve::alphaToGainForType (audio.fadeInCurve, (float) juce::jlimit (0.0, 1.0, (x - left) / fadeIn));
+        if (fadeOut > 0 && x > right - fadeOut) scale *= te::AudioFadeCurve::alphaToGainForType (audio.fadeOutCurve, (float) juce::jlimit (0.0, 1.0, (right - x) / fadeOut));
         const float top = juce::jmin (half, (float) peak.high * scale), bottom = juce::jmax (-half, (float) peak.low * scale);
         rectangles.addWithoutMerging ({ (float) x, middle - top - 0.25f, (float) column, juce::jmax (0.5f, top - bottom + 0.5f) });
     }
@@ -140,16 +143,39 @@ void ClipPainter::paintWaveform (juce::Graphics& g, const AudioItem& audio, cons
     g.fillRectList (rectangles);
 }
 
-void ClipPainter::paintFades (juce::Graphics& g, const ArrangementLayout::Block& block, juce::Rectangle<float> area, juce::Rectangle<float> content, const TimeAxis& axis, bool showHandles)
+void ClipPainter::paintFades (juce::Graphics& g, const AudioItem& audio, const ArrangementLayout::Block& block, juce::Rectangle<float> area, juce::Rectangle<float> content, const TimeAxis& axis, bool showHandles)
 {
     const float top = content.getY(), bottom = content.getBottom();
-    const auto line = [&] (Ticks silent, Ticks full) { g.drawLine ((float) axis.toX (silent), bottom, (float) axis.toX (full), top, 1.0f); };
-    if (block.fadeIn > 0)  line (block.start, block.start + block.fadeIn);
-    if (block.fadeOut > 0) line (block.end, block.end - block.fadeOut);
+    const auto line = [&] (Ticks silent, Ticks full, te::AudioFadeCurve::Type type)
+    {
+        const auto path = fadePath (type, { (float) axis.toX (silent), bottom }, { (float) axis.toX (full), top });
+        g.strokePath (path, juce::PathStrokeType (1.0f));
+    };
+    if (block.fadeIn > 0)  line (block.start, block.start + block.fadeIn, audio.fadeInCurve);
+    if (block.fadeOut > 0) line (block.end, block.end - block.fadeOut, audio.fadeOutCurve);
     if (! showHandles) return;
 
     const auto [fadeIn, fadeOut] = ArrangementLayout::fadeHandles (block, axis);
     for (const double x : { fadeIn, fadeOut }) drawDot (g, { (float) x, area.getY() + 5.0f }, 6.0f, color::ink);
+}
+
+void ClipPainter::drawChain (juce::Graphics& g, juce::Point<int> corner, juce::Colour c)
+{
+    constexpr float width = 10.0f;
+    const PixelGrid grid (g);
+    auto& picture = chains[{ grid.scale(), c.getARGB() }];
+
+    if (picture.isNull())
+    {
+        const int pixels = juce::jmax (1, grid.count (width));
+        picture = ImageCache::blank (g, pixels, pixels);
+        juce::Graphics inner (picture);
+        inner.addTransform (juce::AffineTransform::scale (grid.scale()));
+        inner.setColour (c);
+        drawIcon (inner, Icon::link, { width, width }, width);
+    }
+
+    copyImage (g, grid, picture, { grid.x ((float) corner.x), grid.y ((float) corner.y) });
 }
 
 void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const ArrangementLayout::Block& block, juce::Rectangle<float> area,
@@ -159,11 +185,11 @@ void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const Arrangemen
     const auto* pattern = scene.pattern (block.pattern);
     const auto* track = scene.track (block.colorOf);
     const auto* clip = block.isAudio ? scene.clip (block.clip) : nullptr;
-    if ((pattern == nullptr && clip == nullptr) || track == nullptr) return;
+    if ((pattern == nullptr && ! block.isAudio) || track == nullptr) return;
 
     const auto& colors = TrackColors::of (track->color);
     const bool isPart = block.type == Type::lane;
-    const auto band = block.mute ? color::mutedClip : style.isHovered ? colors.hover : colors.base;
+    const auto band = block.mute ? color::mutedClip : style.light > 0.0f ? colors.base.interpolatedWith (colors.hover, std::round (style.light * 4.0f) / 4.0f) : colors.base;       // few steps, because corners are kept by color
     const auto body = block.mute ? color::mutedBody : style.isSelected ? colors.bodySelected : colors.body;
     const auto mark = block.mute ? color::mutedMark : style.isSelected ? colors.markSelected : colors.mark;
 
@@ -180,16 +206,16 @@ void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const Arrangemen
         g.setColour (mark);
         const auto content = area.withTrimmedTop ((float) bandHeight + 3.0f).withTrimmedBottom (3.0f);
         const bool showsHandles = clip != nullptr && style.isHovered && area.getHeight() >= 32.0f && area.getWidth() >= 60.0f;
-        juce::String title = clip != nullptr ? clip->audio->name : pattern->name;
+        juce::String title = clip != nullptr ? clip->audio->name : pattern != nullptr ? pattern->name : juce::String();      // audio that was just deleted
 
         if (clip != nullptr)
         {
             const auto entry = waveforms.get (clip->audio->file);
             if (entry.state == Waveforms::State::unreadable)                         title = "File missing: " + title;
             else if (entry.waveform != nullptr && area.getHeight() >= (float) clipHeightForBody) paintWaveform (g, *clip->audio, *entry.waveform, block, content, axis, visible);
-            if (area.getHeight() >= 32.0f) paintFades (g, block, area, content, axis, showsHandles);
+            if (area.getHeight() >= 32.0f) paintFades (g, *clip->audio, block, area, content, axis, showsHandles);
         }
-        else if (area.getHeight() >= (float) clipHeightForBody || isPart)
+        else if (pattern != nullptr && (area.getHeight() >= (float) clipHeightForBody || isPart))
         {
             paintMarks (g, overviewOf (*pattern, block.channel), block, pattern->length, content, axis, visible);
         }
@@ -220,6 +246,7 @@ void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const Arrangemen
                 drawText (g, "Take " + juce::String (block.take.chosen) + " of " + juce::String (block.take.count), TextStyle::small, takes, juce::Justification::centred);
             }
 
+            if (block.isLinked && name.getWidth() >= 30) drawChain (g, name.removeFromLeft (13).withSizeKeepingCentre (13, 10).getTopLeft(), block.mute ? color::mutedName : color::ink);
             if (name.getRight() > visible.getX() && name.getX() < visible.getRight()) drawText (g, title, TextStyle::smallStrong, name);
         }
     }

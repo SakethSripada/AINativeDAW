@@ -1,67 +1,47 @@
 #include "MainView.h"
 #include "engine/EngineHost.h"
+#include "ui/library/Adding.h"
+#include "ui/library/Picker.h"
+#include "ui/devices/DevicesView.h"
 #include "ui/devices/frame/DeviceWindow.h"
 #include "ui/devices/plugins/PluginWindow.h"
-#include "ui/support/Prompt.h"
+#include "ui/mixer/MixerView.h"
+#include "ui/notes/NotesView.h"
+#include "ui/shell/LayoutMenu.h"
+#include "ui/steps/StepsView.h"
 
 namespace daw::ui
 {
 MainView::MainView (commands::Session& session, Transport& transport, Host h)
-    : workspace (session, transport, clock), host (std::move (h)), transportBar (workspace, [this] (Action a) { perform (a); }), arrangement (workspace)
+    : workspace (session, transport, clock), app (std::move (h)), transportBar (workspace, [this] (Action a) { perform (a); }),
+      allViews (app.layouts != nullptr ? *app.layouts : ownLayouts), lastFocused { View::song }
 {
-    setOpaque (true);
-    setWantsKeyboardFocus (true);
     setTitle ("Main window");
-    tooltips.setOpaque (false);         // its corners are round
-
-    for (auto* c : std::initializer_list<juce::Component*> { &menuBar, &transportBar, &arrangement, &splitter, &dock, &hints }) addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<juce::Component*> { &menuBar, &transportBar, &host, &hints }) addAndMakeVisible (c);
     for (auto* bar : { &deviceBar, &questionBar })
     {
         addChildComponent (bar);
         bar->onVisibilityChanged = [this] { resized(); };
     }
 
-    auto steps = std::make_unique<StepsView> (workspace);
-    steps->onRenameTrack = [this] (int track) { renameTrack (track); };
-    dock.setEditor (Editor::steps, std::move (steps));
-    auto notes = std::make_unique<NotesView> (workspace);
-    notes->onContentChanged = [this] (bool isAudio) { dock.setLabel (Editor::notes, isAudio ? "Audio" : "Notes"); };
-    dock.setEditor (Editor::notes, std::move (notes));
-
-    auto mixer = std::make_unique<MixerView> (workspace);
-    mixer->onRenameTrack = [this] (int track) { renameTrack (track); };
-    dock.setEditor (Editor::mixer, std::move (mixer));
-    dock.setEditor (Editor::devices, std::make_unique<DevicesView> (workspace));
-    dock.onStateChanged = [this] { dockChanged(); };
+    addViews();
+    host.onChosen = [this] (View v) { focus (allViews.isInFront (v) ? v : focused()); };
+    host.onDragStarted = [this] { if (isShowing()) grabKeyboardFocus(); };
+    dropGuide.onDrop = [this] (const Drop& drop) { return adding::run (workspace, drop.label, drop.script); };
 
     workspace.onProblem = [this] (juce::String text) { hints.say (text); };
     workspace.onDone = [this] (juce::String text) { hints.say (text, false); };
-    workspace.onOpenEditor = [this] (Editor e) { dock.show (e); focus (dock.currentPane()); };
-    workspace.onReveal = [this] (TimeRange range) { arrangement.reveal (range); };
-    workspace.onShowAutomation = [this] (AutomationKey key) { arrangement.showAutomation (key); };
+    workspace.onGo = [this] (const Destination& d, bool toFront) { go (d, toFront); };
+    workspace.onShowAutomation = [this] (AutomationKey key) { arrangement->showAutomation (key); };
     hints.onStatusClicked = [this] { perform (Action::settings); };
-
-    if (host.proposals != nullptr)
-    {
-        review = std::make_unique<Review> (workspace, *host.proposals);
-        panel = std::make_unique<ReviewPanel> (*review, clock, [this] (Action a) { perform (a); });
-        addChildComponent (*panel);
-        revisionSeen = session.revision();
-        review->addListener (this);
-        reviewChanged();
-    }
-
-    if (host.browser) addBrowser();
-    addAndMakeVisible (corners);
-    addAndMakeVisible (dropGuide);
-    dropGuide.onHint = [this] (const juce::String& text) { hints.say (text, false); };
+    menus.onMenu = [this] (juce::PopupMenu& menu, const juce::String& name) { addToMenu (menu, name); };
 
     addChildComponent (playTip);
-    workspace.hints.setLearned (host.learnedHints);
-    workspace.hints.onLearned = [this] { if (host.hintsLearned) host.hintsLearned (workspace.hints.learned()); };
+    workspace.hints.setLearned (app.learnedHints);
+    workspace.hints.onLearned = [this] { if (app.hintsLearned) app.hintsLearned (workspace.hints.learned()); };
     workspace.hints.addListener (this);
-    if (host.deviceWindows.isNotEmpty()) WindowMemory::get().fromText (host.deviceWindows);
-    WindowMemory::get().onChanged = host.deviceWindowsChanged;
+    if (app.deviceWindows.isNotEmpty()) WindowMemory::get().fromText (app.deviceWindows);
+    WindowMemory::get().onChanged = app.deviceWindowsChanged;
 
     commands.registerAllCommandsForTarget (this);
     commands.setFirstCommandTarget (this);
@@ -71,27 +51,61 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
 
     setPluginWindowFactory (session.project().edit().engine, [this] (te::Plugin& plugin)
     {
-        auto window = DeviceWindow::create (workspace, plugin);
-        if (window == nullptr) window = PluginWindow::create (plugin);
-        if (window != nullptr) window->addKeyListener (commands.getKeyMappings());      // Space still plays
-        return window;
+        // Space still plays in both.
+        if (auto window = DeviceWindow::create (workspace, plugin, *this)) { window->addKeyListener (commands.getKeyMappings()); return window; }
+        return PluginWindow::create (plugin, &workspace.session, commands.getKeyMappings());
     });
 
-    addMouseListener (&focusWatcher, true);
     clock.add (*this);
-    focus (&arrangement);
+    allViews.addListener (this);
     setSize (1600, 1000);
+    focus (View::song);
+    if (review != nullptr) reviewChanged();
+}
+
+void MainView::addViews()
+{
+    auto song = std::make_unique<ArrangementView> (workspace);
+    arrangement = song.get();
+    allViews.add (View::song, std::move (song));
+
+    auto notes = std::make_unique<NotesView> (workspace);
+    notes->onContentChanged = [this] (bool isAudio) { allViews.setTitle (View::notes, isAudio ? "Audio" : layout::infoOf (View::notes).title); };
+    allViews.add (View::notes, std::move (notes));
+    allViews.add (View::steps, std::make_unique<StepsView> (workspace));
+    allViews.add (View::sound, std::make_unique<DevicesView> (workspace));
+    allViews.add (View::mixer, std::make_unique<MixerView> (workspace));
+
+    if (app.proposals != nullptr)
+    {
+        review = std::make_unique<Review> (workspace, *app.proposals);
+        allViews.add (View::proposals, std::make_unique<ProposalsView> (*review, clock, [this] (Action a) { perform (a); }));
+        allViews.add (View::history, std::make_unique<HistoryView> (*review));
+        revisionSeen = workspace.session.revision();
+        review->addListener (this);
+    }
+
+    if (app.browser)
+    {
+        allViews.add (View::library, std::make_unique<LibraryView> (workspace, *app.browser));
+        workspace.onAudition = [this, &player = app.browser->player] (const presets::Preset* preset)
+        {
+            if (preset == nullptr) return player.stop();
+            player.play (Previews::requestFor (*preset, commands::fitFor (workspace.session.project(), workspace.transport.position())));
+        };
+        app.browser->player.onProblem = [this] (juce::String text) { hints.say (std::move (text)); };
+    }
 }
 
 MainView::~MainView()
 {
+    allViews.removeListener (this);
     workspace.hints.removeListener (this);
     if (review != nullptr) review->removeListener (this);
     auto& edit = workspace.session.project().edit();
     for (auto* window : te::PluginWindowState::getAllWindows (edit)) window->closeWindowExplicitly();
     setPluginWindowFactory (edit.engine, {});
     clock.remove (*this);
-    removeMouseListener (&focusWatcher);
     removeKeyListener (&typing);
     removeKeyListener (commands.getKeyMappings());
     menuBar.setModel (nullptr);
@@ -101,8 +115,8 @@ MainView::~MainView()
 void MainView::resized()
 {
     auto area = getLocalBounds();
-    corners.setBounds (area);
-    dropGuide.setBounds (area);
+    coverWithGuide();
+    if (openPicker != nullptr) openPicker->setBounds (area);
     menuBar.setBounds (area.removeFromTop (size::menuBar).withTrimmedLeft (size::gap));
     transportBar.setBounds (area.removeFromTop (size::transport));
     hints.setBounds (area.removeFromBottom (size::hintBar));
@@ -115,115 +129,142 @@ void MainView::resized()
         area.removeFromTop (size::gutter);
     }
 
-    if (panel != nullptr && panel->isVisible())
-    {
-        panel->setBounds (area.removeFromRight (ReviewPanel::width));
-        area.removeFromRight (size::gutter);
-    }
-
-    if (browserView != nullptr)
-    {
-        browserView->setVisible (isBrowserShown());
-        browserEdge.setVisible (isBrowserShown());
-        transportBar.setBrowserOpen (isBrowserShown());
-
-        if (isBrowserShown())
-        {
-            browserView->setBounds (area.removeFromLeft (host.browser->state.width));
-            browserEdge.setBounds (area.removeFromLeft (size::gutter));
-        }
-    }
-
-    const bool isMaximized = dock.isMaximizedNow(), isOpen = dock.isOpenNow();
-    const int height = isMaximized ? area.getHeight() : isOpen ? juce::jlimit (Dock::smallest, juce::jmax (Dock::smallest, area.getHeight() - 160), dockHeight) : Dock::tabHeight;
-    dock.setBounds (area.removeFromBottom (height));
-    arrangement.setVisible (! isMaximized);
-    splitter.setVisible (isOpen && ! isMaximized);
-    if (! isMaximized)
-    {
-        splitter.setBounds (area.removeFromBottom (size::gutter));
-        arrangement.setBounds (area);
-    }
-}
-
-void MainView::setDockHeight (int height)
-{
-    dockHeight = juce::jlimit (Dock::smallest, juce::jmax (Dock::smallest, getHeight() - 300), height);
-    resized();
+    host.setBounds (area);
 }
 
 //==============================================================================
-void MainView::focus (Pane* pane)
+void MainView::focus (View v)
 {
-    if (pane == nullptr) pane = &arrangement;
-    if (focused != nullptr && focused != pane) focused->setHasFocus (false);
-    focused = pane;
-    focused->setHasFocus (true);
-    dock.setPaneHasFocus (focused == dock.currentPane());
-    if (isShowing() && ! focused->hasKeyboardFocus (true)) focused->grabKeyboardFocus();
+    if (const auto before = focused(); before != v) allViews.pane (before)->setHasFocus (false);
+    std::erase (lastFocused, v);
+    lastFocused.insert (lastFocused.begin(), v);
+    if (v == View::steps || v == View::notes || v == View::sound || v == View::mixer) lastEditor = v;
+
+    auto& pane = focusedPane();
+    pane.setHasFocus (true);
+    host.setFocused (v);
+    if (isShowing() && ! pane.hasKeyboardFocus (true)) pane.grabKeyboardFocus();
 }
 
-void MainView::FocusWatcher::mouseDown (const juce::MouseEvent& e)
+void MainView::paneClicked (Pane& pane)
 {
-    if (dynamic_cast<juce::TextEditor*> (e.originalComponent) != nullptr) return;
-    auto* pane = dynamic_cast<Pane*> (e.originalComponent);
-    if (pane == nullptr) pane = e.originalComponent->findParentComponentOfClass<Pane>();
-    if (pane != nullptr) view.focus (pane);
+    if (const auto v = allViews.viewOf (&pane)) focus (*v);
 }
 
-void MainView::dockChanged()
+/** Whatever was moved, one that can be seen has the keyboard: the last one that had it, if it is still there. */
+void MainView::viewsChanged (bool)
 {
-    resized();
-    const bool isLost = focused != &arrangement && focused != dock.currentPane() && focused != browserView.get();
-    if (isLost || (dock.isMaximizedNow() && focused == &arrangement)) focus (dock.currentPane());
-    dock.setPaneHasFocus (focused == dock.currentPane());
-    workspace.hints.setEditor (dock.isOpenNow() ? std::optional (dock.current()) : std::nullopt);
+    const auto inFront = allViews.inFront();
+    if (! allViews.isInFront (focused()))
+    {
+        const auto next = std::find_if (lastFocused.begin(), lastFocused.end(), [&] (View v) { return allViews.isInFront (v); });
+        if (next != lastFocused.end()) focus (*next);
+        else if (! inFront.empty())    focus (inFront.front());
+    }
+
+    if (review != nullptr) review->setOpen (allViews.isInFront (View::proposals));
+    transportBar.setReviewState (allViews.isInFront (View::proposals), review != nullptr ? review->waiting() : 0);
+    transportBar.setBrowserOpen (allViews.isInFront (View::library));
+    workspace.hints.setViews (inFront);
     hints.refresh();
     commands.commandStatusChanged();
 }
 
-void MainView::showEditor (Editor e, bool shouldMaximize)
+/** The song shows a place too, wherever that is: its track, and when it is. */
+void MainView::go (const Destination& d, bool toFront)
 {
-    // The key of the editor that is already in use puts it away again.
-    if (! shouldMaximize && dock.isOpenNow() && dock.current() == e && focused == dock.currentPane())
+    if (toFront) show (d.view);
+
+    if (d.view != View::song)
     {
-        if (dock.isMaximizedNow()) return dock.setMaximized (false);
-        dock.setOpen (false);
-        return focus (&arrangement);
+        const auto* clip = workspace.scene.clip (d.clip);
+        arrangement->reveal ({ .track = d.track, .range = clip != nullptr ? std::optional (TimeRange { clip->start, clip->end() }) : std::nullopt });
     }
 
-    dock.show (e);
-    if (shouldMaximize) dock.setMaximized (! dock.isMaximizedNow());
-    focus (dock.currentPane());
+    if (allViews.isInFront (d.view)) allViews.pane (d.view)->reveal (d);
+}
+
+void MainView::show (View v)
+{
+    allViews.open (v);
+    if (allViews.isInFront (v)) focus (v);
+}
+
+/** Its key opens a view, and puts it away again if it is in use already. */
+void MainView::toggle (View v, bool shouldClose)
+{
+    if (! allViews.isInFront (v) || (focused() != v && ! shouldClose)) return show (v);
+    if (allViews.isMaximized()) return allViews.maximize (v, false);
+    if (shouldClose) allViews.close (v); else allViews.fold (v);
+}
+
+void MainView::toggleMaximized (View v)
+{
+    allViews.maximize (v, allViews.layout().maximized != v);
+    focus (v);
+}
+
+/** Folds the editor that was used last, with the tabs beside it, or opens it again. */
+void MainView::toggleEditors()
+{
+    if (allViews.isInFront (lastEditor)) allViews.fold (lastEditor); else allViews.open (lastEditor);
+}
+
+/** A view or an edge in the hand comes first, then the pane with the keyboard, then all others that can be seen, since the mouse may be busy in any of them. */
+bool MainView::stepBackAnywhere()
+{
+    if (host.cancelDrag() || focusedPane().stepBack()) return true;
+    for (auto v : allViews.inFront()) if (v != focused() && allViews.pane (v)->stepBack()) return true;
+    return false;
 }
 
 bool MainView::keyPressed (const juce::KeyPress& key)
 {
     if (key != juce::KeyPress::escapeKey) return false;
-    for (Pane* pane : { focused, (Pane*) &arrangement, dock.currentPane() }) if (pane != nullptr && pane->stepBack()) return true;
-    if (dock.isMaximizedNow()) dock.setMaximized (false);
+    if (stepBackAnywhere()) return true;
+    if (allViews.isMaximized()) allViews.maximize (focused(), false);
     return true;
+}
+
+std::function<void (juce::File)> MainView::folderReceiver()
+{
+    if (! allViews.isInFront (View::library)) return {};
+    return [this] (juce::File folder) { library()->addFolder (folder); };
 }
 
 void MainView::frame (double seconds)
 {
     typing.releaseUnheld();
-    if (host.exportProgress) transportBar.setExportProgress (host.exportProgress());
-    if (seconds - lastStatus < 0.5 || ! host.audioStatus) return;
+    if (app.exportProgress) transportBar.setExportProgress (app.exportProgress());
+    if (seconds - lastStatus < 0.5 || ! app.audioStatus) return;
     lastStatus = seconds;
-    const auto status = host.audioStatus();
+    const auto status = app.audioStatus();
     hints.setStatus ({ status.sampleRate, status.latencyMs, status.load, status.blockSize });
 
     if (status.problem.isEmpty()) deviceBar.hide();
     else                          deviceBar.show (status.problem, { { "Choose", [this] { perform (Action::settings); } } });
 }
 
-/** Says in the hint bar what an agent has just done or proposed, for when the panel is closed. */
+/** What the list of actions can't say: where the view in use goes, and the layouts. */
+void MainView::addToMenu (juce::PopupMenu& menu, const juce::String& name)
+{
+    if (name != "View") return;
+    menu.addSeparator();
+    menu.addSubMenu (allViews.title (focused()) + " view", layoutmenu::forView (allViews, focused()));
+    menu.addSubMenu ("Layout", layoutmenu::forLayouts (allViews, *this));
+}
+
+/** Says in the hint bar what an agent has just done or proposed, for when neither list is open. */
 void MainView::reviewChanged()
 {
-    transportBar.setReviewState (panel->isVisible(), review->waiting());
+    transportBar.setReviewState (allViews.isInFront (View::proposals), review->waiting());
 
-    const auto& all = host.proposals->all();
+    // A new proposal asks for a decision, so it comes before the history if their group is in use.
+    const auto* group = allViews.solved().groupOf (allViews.root(), View::proposals);
+    if (const int waiting = review->waiting(); waiting > std::exchange (waitingSeen, waiting) && group != nullptr && ! group->isFolded) allViews.open (View::proposals);
+
+
+    const auto& all = app.proposals->all();
     if (const int latest = all.empty() ? 0 : all.back().number; std::exchange (proposalsSeen, latest) < latest)
         hints.say (toJuce (all.back().author + " proposes: " + all.back().label), false);
 
@@ -236,7 +277,7 @@ void MainView::hintChanged()
 {
     if (! workspace.hints.shows (Hints::Topic::spacePlays)) return playTip.hide();
     const auto play = getLocalArea (&transportBar, transportBar.playArea());
-    playTip.show (Hints::textOf (Hints::Topic::spacePlays), { play.getX() - 8, play.getBottom() + 30 });       // below the button
+    playTip.show (Hints::textOf (Hints::Topic::spacePlays), { play.getX() - 8, play.getBottom() + 24 });       // below the button, clear of the tools
 }
 
 /** For one round of listening to how fast the interface feels. One of these becomes the table. */
@@ -246,11 +287,5 @@ void MainView::showPaceMenu()
     for (const auto [name, pace] : { std::pair ("Quicker", 0.7), std::pair ("As designed", 1.0), std::pair ("Slower", 1.4) })
         menu.addItem (name, true, motion::pace == pace, [pace = pace] { motion::pace = pace; });
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
-}
-
-void MainView::renameTrack (int number)
-{
-    if (const auto* t = workspace.scene.track (number))
-        askForText (*this, "Rename track", t->name, [this, number] (juce::String name) { workspace.setProperty (trackRef (number), "name", name); });
 }
 }

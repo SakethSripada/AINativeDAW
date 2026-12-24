@@ -1,0 +1,9 @@
+device = steps
+category = motion sweep
+character = pulsing vocal
+tags = keys bass
+
+filter = -70 -45 -25 -45
+resonance = 65%
+smoothing = 45ms
+output = 1dB

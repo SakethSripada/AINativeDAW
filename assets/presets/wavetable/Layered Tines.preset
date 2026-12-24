@@ -1,0 +1,35 @@
+chain
+category = keys electric piano
+character = soft clean
+genres = rnb house pop
+macro1 = Tone: wavetable.filter1.cutoff 1kHz..16kHz
+macro2 = Tines: wavetable.sample.level -36dB..-7dB, wavetable.osc1.position 10%..70%
+macro3 = Shape: wavetable.env1.decay 0.9s..6s, wavetable.env1.release 0.08s..0.8s
+macro4 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = On
+osc1.table = FM tine
+osc1.level = -9dB
+osc1.position = 59.66%
+osc1.randomPhase = 0%
+sample.on = On
+sample.sound = Kalimba
+sample.mode = Once
+sample.level = -12dB
+sample.octave = 1
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 6kHz
+filter1.resonance = 0%
+env1.attack = 0.001s
+env1.decay = 2.6s
+env1.sustain = -60dB
+env1.release = 0.2899s
+connections = Velocity > osc1.position 30%
+level = -5.9dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 16%

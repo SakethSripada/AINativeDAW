@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ui/support/NoteDrag.h"
-#include "ui/support/NoteEdits.h"
+#include "ui/support/ShownNotes.h"
 #include "ui/support/timeline/Timeline.h"
 
 namespace daw::ui
@@ -12,9 +12,11 @@ class VelocityLane final : public juce::Component, public HintSource
 {
 public:
     /** toX gives the pixel of a time in the pattern in this component's coordinates. */
-    VelocityLane (Workspace&, Timeline&, std::function<float (Ticks)> toX);
+    VelocityLane (Workspace&, const ShownNotes&, Timeline&, std::function<float (Ticks)> toX);
 
-    void setChannel (int track);
+    /** At this height it only shows the stems, and a press opens it. */
+    static constexpr int foldedHeight = 20;
+    std::function<void()> onOpen;
 
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
@@ -32,12 +34,13 @@ private:
     class Drawing;
 
     Workspace& workspace;
+    const ShownNotes& shown;
     Timeline& timeline;
     std::function<float (Ticks)> toX;
-    int channel = 0;
     Ticks hovered = -1;
 
-    const NoteList& notes() const;
+    bool isFolded() const                       { return getHeight() <= foldedHeight; }
+    float openness() const                      { return juce::jlimit (0.0f, 1.0f, (float) (getHeight() - foldedHeight) / 24.0f); }
     int velocityAt (float y) const;
     float yOf (int velocity) const;
     Ticks noteNear (float x) const;             // the start of the closest note, or -1

@@ -128,7 +128,7 @@ const Dropdown::Item* Dropdown::current() const
     return nullptr;
 }
 
-void Dropdown::setItems (std::vector<Item> i)       { items = std::move (i); repaint(); }
+void Dropdown::setItems (std::vector<Item> i)       { if (i != items) { items = std::move (i); repaint(); } }
 void Dropdown::setSelected (int id)                 { if (std::exchange (selected, id) != id) repaint(); }
 
 juce::String Dropdown::shownText() const

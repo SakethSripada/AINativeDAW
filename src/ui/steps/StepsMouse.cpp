@@ -1,24 +1,29 @@
 #include "StepsCanvas.h"
 #include "commands/TrackCommands.h"
-#include "ui/browser/Placing.h"
+#include "ui/library/Placing.h"
 #include "ui/support/TimeText.h"
+#include "ui/support/WindowServices.h"
 #include "ui/support/timeline/OwnDrag.h"
 
 /** Pointer handling of the step rows. StepsCanvas.cpp draws them. */
 namespace daw::ui
 {
-int StepsCanvas::pitchFor (int track) const
+int StepsCanvas::pitchFor (const Row& row) const
 {
+    if (row.pitch) return *row.pitch;
+
     // A row keeps the pitch it already plays; a new one starts at the root of its track's sound.
     const auto* p = pattern();
-    if (const auto lane = p->notes.find (track); lane != p->notes.end() && ! lane->second.empty()) return lane->second.front().pitch;
-    const auto* t = workspace.scene.track (track);
+    if (const auto lane = p->notes.find (row.track); lane != p->notes.end() && ! lane->second.empty()) return lane->second.front().pitch;
+    const auto* t = workspace.scene.track (row.track);
     return t != nullptr ? t->root : 60;
 }
 
-void StepsCanvas::setLane (int track, const juce::String& label, NoteList list)
+void StepsCanvas::setRow (const Row& row, const juce::String& label, NoteList list)
 {
-    setNotes (workspace, workspace.selection.pattern(), label, { { track, std::move (list) } });
+    const auto lane = pattern()->notes.find (row.track);
+    if (lane != pattern()->notes.end()) list = steps::withPitch (lane->second, row.pitch, std::move (list));
+    setNotes (workspace, shown.pattern(), label, { { row.track, std::move (list) } });
 }
 
 void StepsCanvas::mouseDown (const juce::MouseEvent& e)
@@ -28,13 +33,8 @@ void StepsCanvas::mouseDown (const juce::MouseEvent& e)
 
     if (pressed.part == Part::add)
     {
-        const auto* p = pattern();
-        if (const auto added = workspace.perform<commands::TrackAdd> ({ ("Track " + juce::String (rows.size() + 1)).toStdString(), TrackRef { p->owner }, {} }))
-        {
-            workspace.selection.setTrack (added->number);
-            if (onRename) onRename (added->number);
-        }
-        return;
+        const auto from = localAreaToGlobal (boundsOf (pressed.row).withWidth (headerWidth));
+        return servicesOf (*this).pick ({ .what = PickerRequest::What::drum, .track = pattern()->owner, .from = from });
     }
 
     if (pressed.row < 0) return;
@@ -73,15 +73,15 @@ void StepsCanvas::mouseDown (const juce::MouseEvent& e)
 
             if (e.mods.isShiftDown() && cell.count > 0)
             {
-                setLane (row.track, "Repeats", steps::withRepeats (lane->second, pressed.step, layout.step, steps::nextRepeat (cell.count)));
+                setRow (row, "Repeats", steps::withRepeats (steps::atPitch (lane->second, row.pitch), pressed.step, layout.step, steps::nextRepeat (cell.count)));
                 break;
             }
 
             startVelocity = cell.velocity;
             edit = e.mods.isPopupMenu() ? Edit::erase : e.mods.isAltDown() && cell.count > 0 ? Edit::velocity : cell.count > 0 ? Edit::erase : Edit::paint;
-            notes.emplace (workspace, workspace.selection.pattern(), edit == Edit::paint ? "Add steps" : edit == Edit::erase ? "Clear steps" : "Step velocity");
+            notes.emplace (workspace, shown.pattern(), edit == Edit::paint ? "Add steps" : edit == Edit::erase ? "Clear steps" : "Step velocity");
             edited.clear();
-            if (edit == Edit::paint) workspace.transport.audition (row.track, pitchFor (row.track), 100);
+            if (edit == Edit::paint) workspace.transport.audition (row.track, pitchFor (row), 100);
             if (edit != Edit::velocity) applyTo (pressed);
             break;
         }
@@ -113,9 +113,11 @@ void StepsCanvas::applyTo (const Spot& spot)
     auto& lane = edited.try_emplace (row.track, notes->notesBefore (row.track)).first->second;
     const bool isOn = spot.step < (int) row.cells.size() && row.cells[(std::size_t) spot.step].count > 0;
 
-    if (edit == Edit::paint && ! isOn) lane = steps::with (std::move (lane), spot.step, layout.step, pitchFor (row.track), 100);
-    else if (edit == Edit::erase && isOn) lane = steps::without (std::move (lane), spot.step, layout.step);
+    auto ofRow = steps::atPitch (lane, row.pitch);
+    if (edit == Edit::paint && ! isOn) ofRow = steps::with (std::move (ofRow), spot.step, layout.step, pitchFor (row), 100);
+    else if (edit == Edit::erase && isOn) ofRow = steps::without (std::move (ofRow), spot.step, layout.step);
     else return;
+    lane = steps::withPitch (lane, row.pitch, std::move (ofRow));
 
     if (const auto status = notes->update (edited); ! status) workspace.report (status.error());
 }
@@ -132,9 +134,10 @@ void StepsCanvas::dragTo (const juce::MouseEvent& e)
     }
     else if (edit == Edit::velocity)
     {
-        const int track = rows[(std::size_t) pressed.row].track;
+        const auto& row = rows[(std::size_t) pressed.row];
         const int velocity = juce::jlimit (1, 127, startVelocity - e.getDistanceFromDragStartY());
-        (void) notes->update ({ { track, steps::withVelocity (notes->notesBefore (track), pressed.step, layout.step, velocity) } });
+        const auto& before = notes->notesBefore (row.track);
+        (void) notes->update ({ { row.track, steps::withPitch (before, row.pitch, steps::withVelocity (steps::atPitch (before, row.pitch), pressed.step, layout.step, velocity)) } });
     }
     else if (edit == Edit::paint || edit == Edit::erase)
     {
@@ -157,8 +160,8 @@ void StepsCanvas::mouseUp (const juce::MouseEvent& e)
     timeline.release (e);
 
     if (wasClick && pressed.part == Part::cell && ! e.mods.isAnyModifierKeyDown() && pressed.row < (int) rows.size()
-         && rows[(std::size_t) pressed.row].isMelodic && workspace.onOpenEditor)
-        workspace.onOpenEditor (Editor::notes);
+         && rows[(std::size_t) pressed.row].isMelodic)
+        workspace.open ({ .view = View::notes });
 
     pressed = {};
     hovered = spotAt (e.getPosition());
@@ -203,36 +206,38 @@ void StepsCanvas::mouseDoubleClick (const juce::MouseEvent& e)
 
 void StepsCanvas::showMenu (int index)
 {
-    const int track = rows[(std::size_t) index].track, pitch = pitchFor (track);
+    const auto row = rows[(std::size_t) index];
+    const int track = row.track, pitch = pitchFor (row);
     const auto length = pattern()->length;
     const auto lane = pattern()->notes.find (track);
-    const NoteList list = lane != pattern()->notes.end() ? lane->second : NoteList();
+    const NoteList list = lane != pattern()->notes.end() ? steps::atPitch (lane->second, row.pitch) : NoteList();
 
     juce::PopupMenu menu;
     for (int every : { 1, 2, 4, 8 })
         menu.addItem (every == 1 ? juce::String ("Fill every step") : "Fill every " + juce::String (every) + " steps",
-                      [this, track, pitch, every, length] { setLane (track, "Fill steps", steps::filled (every, layout.step, length, pitch, 100)); });
+                      [this, row, pitch, every, length] { setRow (row, "Fill steps", steps::filled (every, layout.step, length, pitch, 100)); });
 
     menu.addSeparator();
-    menu.addItem ("Shift left", ! list.empty(), false,  [this, track, list, length] { setLane (track, "Shift steps", steps::rotated (list, -layout.step, length)); });
-    menu.addItem ("Shift right", ! list.empty(), false, [this, track, list, length] { setLane (track, "Shift steps", steps::rotated (list, layout.step, length)); });
+    menu.addItem ("Shift left", ! list.empty(), false,  [this, row, list, length] { setRow (row, "Shift steps", steps::rotated (list, -layout.step, length)); });
+    menu.addItem ("Shift right", ! list.empty(), false, [this, row, list, length] { setRow (row, "Shift steps", steps::rotated (list, layout.step, length)); });
     menu.addSeparator();
     menu.addItem ("Rename", [this, track] { if (onRename) onRename (track); });
-    menu.addItem ("Clear", ! list.empty(), false, [this, track] { setLane (track, "Clear steps", {}); });
+    menu.addItem ("Clear", ! list.empty(), false, [this, row] { setRow (row, "Clear steps", {}); });
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
 }
 
 Hint StepsCanvas::hintAt (juce::Point<int> p, juce::ModifierKeys mods)
 {
     const auto spot = pressed.row >= 0 && edit != Edit::paint && edit != Edit::erase ? pressed : spotAt (p);
-    if (spot.part == Part::add) return { "Add a track to this group", {} };
+    if (spot.part == Part::add) return { "Add a drum", {} };
     const auto* t = spot.row >= 0 && spot.row < (int) rows.size() ? workspace.scene.track (rows[(std::size_t) spot.row].track) : nullptr;
     if (t == nullptr) return { "Steps", {} };
+    const auto& name = rows[(std::size_t) spot.row].name;
 
     switch (spot.part)
     {
         case Part::mute:    return { t->name, { { "Click", t->mute ? "Turn on" : "Turn off" } } };
-        case Part::name:    return { t->name, { { "Click", "Select" }, { "Double click", "Rename" }, { "Right click", "Fill, shift, clear" } } };
+        case Part::name:    return { name, { { "Click", "Select" }, { "Double click", "Rename" }, { "Right click", "Fill, shift, clear" } } };
         case Part::pan:     return { t->name + ", pan " + panSpec.print (t->pan), { { "Drag", "Pan" }, { "Shift drag", "Fine" }, { "Alt click", "Center" } } };
         case Part::level:   return { t->name + ", " + levelSpec.print (t->volume), { { "Drag", "Level" }, { "Shift drag", "Fine" }, { "Alt click", "0 dB" } } };
 
@@ -240,9 +245,9 @@ Hint StepsCanvas::hintAt (juce::Point<int> p, juce::ModifierKeys mods)
         {
             const auto& row = rows[(std::size_t) spot.row];
             if (row.isMelodic) return { t->name, { { "Click", "Edit in Notes" } } };
-            if (spot.step >= (int) row.cells.size()) return { t->name, {} };
+            if (spot.step >= (int) row.cells.size()) return { name, {} };
             const auto& cell = row.cells[(std::size_t) spot.step];
-            auto subject = t->name + ", step " + juce::String (spot.step + 1);
+            auto subject = name + ", step " + juce::String (spot.step + 1);
             if (cell.count == 0) return { subject, { { "Click", "Add" }, { "Drag", "Paint" } } };
             subject << ", velocity " << cell.velocity;
             if (mods.isShiftDown()) return { subject, { { "Click", "Repeat " + juce::String (steps::nextRepeat (cell.count)) + " times" } } };
@@ -253,23 +258,16 @@ Hint StepsCanvas::hintAt (juce::Point<int> p, juce::ModifierKeys mods)
         case Part::none:    break;
     }
 
-    return { t->name, {} };
+    return { name, {} };
 }
 
-std::optional<Drop> StepsCanvas::dropAt (juce::Point<int> p, const BrowserItems& items)
+std::optional<Drop> StepsCanvas::dropAt (juce::Point<int> p, const LibraryItems& items)
 {
-    const int row = (p.y + juce::roundToInt (scrollY)) / layout.rowHeight;
-
-    if (row < (int) rows.size())
-    {
-        const auto* t = workspace.scene.track (rows[(std::size_t) row].track);
-        const auto script = t != nullptr ? placing::onTrack (workspace, t->number, items) : std::nullopt;
-        if (! script) return {};
-        return Drop { boundsOf (row), describeUse (items.front(), t->name, t->isGroup), *script };
-    }
-
-    if (! canAdd()) return {};
-    const auto script = placing::onNewTracks (workspace, items, pattern()->owner);
-    return script ? std::optional (Drop { boundsOf ((int) rows.size()), "Add " + items.front().name + " as a new row", *script }) : std::nullopt;
+    using Where = placing::Place::Where;
+    const int row = std::min ((p.y + juce::roundToInt (scrollY)) / layout.rowHeight, (int) rows.size()), owner = pattern() != nullptr ? pattern()->owner : 0;
+    if (row < (int) rows.size() && rows[(std::size_t) row].pitch) return {};       // a recorded kit can't change one of its drums
+    placing::Place to { Where::steps, row < (int) rows.size() ? rows[(std::size_t) row].track : 0, -1, 0, 0, owner };
+    if (to.track == 0 && placing::kindOf (workspace, owner) != commands::TrackKind::drums) to = { Where::header, owner };
+    return placing::toDrop (placing::plan (workspace, items, to), boundsOf (row), boundsOf (row));
 }
 }

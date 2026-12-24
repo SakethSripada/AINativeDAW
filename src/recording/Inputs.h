@@ -25,6 +25,11 @@ public:
     Status openAudioInputs();
     std::vector<AudioInput> audioInputs() const;
 
+    /** What has come in since the last time this was asked, 0 to 1 and above for too loud, by the input's id. Inputs
+        have to be asked for a while before they tell. */
+    std::map<juce::String, float> audioLevels();
+    void stopLevels();
+
     //==============================================================================
     /** The track that keyboards play, or 0 for none. */
     void setKeyboardTrack (int track);
@@ -53,6 +58,8 @@ private:
     int keyboard = 0;
     bool monitors = false;
     std::map<int, juce::String> armed;                  // track, audio input
+
+    std::map<juce::String, std::unique_ptr<te::LevelMeasurer::Client>> meters;       // of the inputs, by their ids
 
     te::MidiInputDevice* keyboardDevice() const;
 };

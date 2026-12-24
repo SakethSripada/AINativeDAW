@@ -1,8 +1,13 @@
 #pragma once
 
 #include "ai/Proposals.h"
+#include "devices/Catalog.h"
 #include "engine/EngineHost.h"
+#include "ui/devices/DevicesView.h"
+#include "ui/mixer/MixerView.h"
+#include "ui/notes/NotesView.h"
 #include "ui/shell/MainView.h"
+#include "ui/steps/StepsView.h"
 #include "ui/theme/LookAndFeel.h"
 
 namespace daw::test
@@ -27,6 +32,27 @@ struct UiFixture
     {
         view.reset();
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+    }
+
+    /** Undo writes values that nobody has set as what they are anyway, so those are left out. */
+    static void dropUsualValues (juce::ValueTree tree)
+    {
+        if (tree.hasType ("DAW_VALUES"))
+            if (const auto* type = devices::findType (tree.getParent()[ids::deviceType].toString().toStdString()))
+                for (const auto device = type->create(); auto& p : device->parameters())
+                    if (const juce::Identifier id (juce::String (p.id.data(), p.id.size())); tree.hasProperty (id) && juce::approximatelyEqual ((float) tree[id], (float) p.defaultValue)) tree.removeProperty (id, nullptr);
+        for (auto child : tree) dropUsualValues (child);
+    }
+
+    /** What the project is made of, without how it was played last and which numbers were given out. */
+    std::string content()
+    {
+        auto state = session.project().edit().state.createCopy();
+        state.removeChild (state.getChildWithName (te::IDs::TRANSPORT), nullptr);
+        state.removeChild (state.getChildWithName (ids::project), nullptr);
+        for (auto& id : { te::IDs::lastSignificantChange, te::IDs::projectID, te::IDs::creationTime }) state.removeProperty (id, nullptr);
+        dropUsualValues (state);
+        return state.toXmlString().toStdString();
     }
 
     /** An event as the component would get it from the screen. */

@@ -252,7 +252,7 @@ Result<DeviceTypeId> ValueType<DeviceTypeId>::read (const script::Expression& e,
 {
     if (const auto* type = devices::findTypeByName (e.text)) return DeviceTypeId { std::string (type->id) };
 
-    auto plugin = plugins::find (scope.project.edit().engine, e.text);
+    auto plugin = plugins::PluginLibrary::of (scope.project.edit().engine).find (e.text);
     if (plugin) return DeviceTypeId { {}, std::move (*plugin) };
 
     std::string list;

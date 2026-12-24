@@ -44,7 +44,7 @@ Result<SoundEntry> playableSound (const std::string& name)
 Result<DeviceTypeId> deviceFor (const Transaction& t, const SoundEntry& sound)
 {
     if (sound.type != SoundEntry::Type::plugin) return DeviceTypeId { Catalog::get().presetOf (sound.id)->device };
-    for (auto& d : plugins::installed (t.project.edit().engine)) if (d.createIdentifierString() == toJuce (sound.id)) return DeviceTypeId { {}, d };
+    for (auto& d : plugins::PluginLibrary::of (t.project.edit().engine).inEveryFormat()) if (d.createIdentifierString() == toJuce (sound.id)) return DeviceTypeId { {}, d };
     return Error { sound.name + " isn't installed any more" };
 }
 

@@ -17,6 +17,19 @@ public:
 
     /** Cuts the selected clips at a time, or all clips there if none is selected. */
     void splitAt (Ticks);
+    void split (int clip, Ticks);
+
+    /** The part of a note clip that lies in the bar at this time, or nothing for audio. */
+    std::optional<TimeRange> barIn (int clip, Ticks at) const;
+    /** Cuts that bar out, gives it notes of its own and opens them. */
+    void makeBarDifferent (int clip, Ticks at);
+
+    /** Turns the selected clips into audio, on a new track or, without the effects, in place. */
+    void bounce (bool withEffects);
+
+    /** Two audio clips on different tracks can go over into each other, as in a DJ mix. */
+    bool canHandOver() const;
+    void handOver();
 
     /** The first and last tick covered by the selected clips. */
     std::optional<TimeRange> extent() const;
@@ -44,5 +57,9 @@ private:
     void nudge (Ticks);
     void resize (Ticks);
     void toggleMute();
+    void makeUnique();
+    juce::String positionText (Ticks) const;
+    void split (const std::vector<const ClipItem*>&, Ticks);
+    void select (const commands::Session::Outcome&);
 };
 }

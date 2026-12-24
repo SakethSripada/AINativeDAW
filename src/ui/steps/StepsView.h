@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/controls/EmptyState.h"
+#include "ui/controls/EmptyEditor.h"
 #include "ui/controls/PatternBar.h"
 #include "ui/controls/SwingButton.h"
 #include "ui/controls/ToolRow.h"
@@ -18,8 +18,6 @@ public:
     explicit StepsView (Workspace&);
     ~StepsView() override;
 
-    std::function<void (int track)> onRenameTrack;
-
     bool canPerform (Action) const override;
     void performAction (Action) override;
     bool stepBack() override;
@@ -35,10 +33,11 @@ private:
     StepLayout layout;
     TimeAxis axis;                          // a cell is as many pixels wide as its step has on it
     double scrollY = 0.0, shownScale = 0.0;
-    int shownPattern = -1;
+    int shownPattern = 0;
     bool isFitted = true;                   // as wide as the view, until the user zooms
     juce::String shownUsage;
 
+    ShownNotes laneNotes { workspace };         // the pattern, and the lane whose velocity is below
     PatternBar patternBar;
     Dropdown lengthChoice { "Length" }, stepChoice { "Step" };
     SwingButton swing;
@@ -56,6 +55,7 @@ private:
     void viewMoved();
     void frame (double seconds) override        { canvas.frame (seconds); }
     void sceneChanged (int parts) override;
+    void targetChanged() override           { update(); }
     void marksChanged() override            { canvas.repaint(); }
     float stemOf (Ticks) const;
     void selectionChanged() override;

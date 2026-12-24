@@ -43,7 +43,7 @@ void PadPage::placeKnobRow (juce::Rectangle<int> row, Knob::Size size, std::init
     const int each = row.getWidth() / (int) names.size();
     for (auto* name : names)
     {
-        knob (id (name)).setSize (size);
+        knob (id (name)).setFaceSize (size);
         place (id (name), row.removeFromLeft (each).withHeight (ParameterKnob::heightFor (size)));
     }
 }

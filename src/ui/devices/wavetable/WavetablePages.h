@@ -1,5 +1,6 @@
 #pragma once
 
+#include "SoundDisplay.h"
 #include "WavetableDisplays.h"
 #include "ui/controls/CurveEditor.h"
 #include "ui/devices/DeviceView.h"
@@ -32,6 +33,20 @@ public:
 private:
     TableDisplay table;
     Button tableMenu { "Own tables: open, write, save", Icon::folder };
+};
+
+/** The sample, or the grains. */
+class SoundPage final : public PrefixedPage
+{
+public:
+    SoundPage (ShownDevice&, SoundDisplay::Kind);
+    void refresh() override;
+    void resized() override;
+
+private:
+    const SoundDisplay::Kind kind;
+    SoundDisplay sound;
+    Button soundMenu { "Own sounds: open", Icon::folder };
 };
 
 class SubAndNoisePage final : public ControlGroup

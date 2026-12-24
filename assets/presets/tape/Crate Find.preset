@@ -1,0 +1,14 @@
+device = tape
+category = tone character
+character = lofi dirty noisy
+tags = drum
+
+medium = Record
+drive = 14dB
+wow = 15%
+crackle = 60%
+hiss = 30%
+rumble = 20%
+lowCut = 50Hz
+highCut = 9kHz
+output = -0.7dB

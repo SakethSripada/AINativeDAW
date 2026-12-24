@@ -3,9 +3,11 @@
 #include "base/Text.h"
 #include "commands/AudioCommands.h"
 #include "commands/AutomationCommands.h"
+#include "commands/ControllerCommands.h"
 #include "commands/DeviceCommands.h"
 #include "commands/DrumLanes.h"
 #include "commands/PluginCommands.h"
+#include "commands/PluginLibraryCommands.h"
 #include "commands/ModulationCommands.h"
 #include "commands/PatternCommands.h"
 #include "commands/PresetCommands.h"
@@ -67,6 +69,7 @@ std::string trackLine (const Project& p, const te::Track& track, const std::map<
     if (! Project::isGroup (track))
         if (const auto swing = value (p, ref, "swing"); swing != "100%") text += " swing=" + swing;
     if (const auto choke = value (p, ref, "choke"); choke != "none") text += " choke=" + choke;
+    if (const auto output = value (p, ref, "output"); output != "none") text += " output=" + output;
     text += automatedNames (p, ref);
 
     std::string devices;
@@ -316,6 +319,7 @@ Result<std::string> readItem (const Session& session, const std::string& item, c
     }
 
     if (name == "tempo" || name == "meter") return describeSongTime (p, true);
+    if (name == "knobs") return describeKnobs (p);
 
     if (name == "modulators")
     {
@@ -345,6 +349,8 @@ Result<std::string> readItem (const Session& session, const std::string& item, c
 
     const auto words = juce::String (juce::CharPointer_UTF8 (inside.c_str())).unquoted().toStdString();
     if (name == "history") return historyText (session.log(), words);
+    if (name == "plugins.blocked") return listBlockedPlugins (p.edit().engine);
+    if (name == "plugins.scan") return describePluginScan (p.edit().engine);
     if (name == "plugins") return listInstalledPlugins (p.edit().engine, words);
     if (name == "presets") return listPresets (words);
     if (name == "sounds")  return listCatalog (inside);
@@ -387,6 +393,9 @@ Result<std::string> readItem (const Session& session, const std::string& item, c
         if (const auto* plugin = dynamic_cast<const te::ExternalPlugin*> (p.device (ref->number))) return listPluginParameters (*plugin, words);
         return describeDevice (p, *ref);
     }
+
+    if (property == "presets" && ref->kind == Kind::device)
+        if (const auto* plugin = dynamic_cast<const te::ExternalPlugin*> (p.device (ref->number))) return listPluginPresets (*plugin, words);
 
     if (property == "automation")
     {
@@ -499,10 +508,16 @@ std::string help (const std::string& topic)
     if (topic == "remix" || topic == "warp")
         return "audio.add(t1, path, at=1, fit=on) brings a loop or a song to the song's tempo and key in one step; audio.fit(c4) does it to a clip that is there\n"
                "audio.lead(c4) does the opposite: the song takes the clip's tempo and key. audio.chop(c4) puts slices of it on keys\n"
+               "mashup.make([file, file]) puts songs together in the tempo and key that change them least; order=after lets them follow each other, and mashup.handOver(c1, c2, over=8bar) goes from one to the next\n"
+               "audio.pin(c4, at=2.05s, beat=5) moves one beat; audio.recount(c4, by=half); c4.stretch = drums|voice|song; audio.split(c4, into=hits|center); clip.bounce(c4); t1.frozen = on\n"
                "read(c4.analysis) tells its tempo, first bar, key and tuning. song.tempo and song.key are what clips are fitted to\n"
                "c4.warp = '0.41s=1 21.05s=33' says where beats are in the file, counted from 1; between markers the tempo is even\n"
                "c4.take = 2 plays another recording of the same place; read(c4) lists them. take=2/5 is the second of five\n"
                "c4.offset, c4.loopFrom and c4.loopTo choose the part in seconds";
+
+    if (topic == "knobs" || topic == "controllers")
+        return "knob.connect(d2.cutoff, cc=74) lets a knob of a MIDI controller move a value, saved with the project; everywhere=on is for all projects and the track being worked on\n"
+               "knob.disconnect(d2.cutoff) takes it away again. read(knobs) lists them";
 
     if (topic == "library" || topic == "sounds")
     {
@@ -567,7 +582,7 @@ std::string help (const std::string& topic)
 
     std::string all;
     for (auto& c : registry.commands()) all += (all.empty() ? "" : " ") + c.id;
-    return "nothing about '" + topic + "'. Topics: notes, automation, modulation, tempo, remix, sounds, song, track, pattern, clip, device, devices.\n"
+    return "nothing about '" + topic + "'. Topics: notes, automation, modulation, tempo, remix, knobs, sounds, song, track, pattern, clip, device, devices.\n"
            "People see patterns as clips, and devices as instruments and effects.\nCommands: " + all;
 }
 }

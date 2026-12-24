@@ -16,7 +16,7 @@ public:
 
     Button (juce::String name, Icon, juce::String label = {}, Face = Face::ghost);
 
-    void setLabel (juce::String l)          { label = std::move (l); setTitle (label); repaint(); }
+    void setLabel (juce::String l)          { if (l == label) return; label = std::move (l); setTitle (label); repaint(); }
     void setIcon (Icon i)                   { if (std::exchange (icon, i) != i) repaint(); }
     void setIconSize (float s)              { iconSize = s; repaint(); }
     void setIconAfterLabel (bool a)         { isIconLast = a; repaint(); }     // for a chevron that says a menu opens

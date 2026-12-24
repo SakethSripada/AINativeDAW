@@ -1,0 +1,14 @@
+device = reverb
+category = space ambient
+character = glassy airy bright
+tags = vocal
+
+mode = Plate
+decay = 4s
+shimmer = 60%
+shimmerPitch = Two octaves up
+shimmerTone = 14kHz
+lowCut = 300Hz
+predelay = 30ms
+mix = 34%
+output = 3.0dB

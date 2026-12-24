@@ -1,8 +1,8 @@
 #include "SoundPanel.h"
-#include "ui/browser/PresetPicker.h"
 #include "ui/devices/frame/PresetBar.h"
 #include "ui/devices/DevicePanel.h"
 #include "ui/modulation/Movement.h"
+#include "ui/support/WindowServices.h"
 
 namespace daw::ui
 {
@@ -67,7 +67,7 @@ SoundPanel::SoundPanel (Workspace& w) : workspace (w)
     name.setHeading (true);
     name.setIconAfterLabel (true);
     name.setIconSize (12.0f);
-    name.onClick = [this] { showPresetPicker (workspace, instrument, name); };
+    name.onClick = [this] { servicesOf (*this).pick ({ .what = PickerRequest::What::changeSound, .track = channel, .afterDevice = instrument, .from = name.getScreenBounds() }); };
     before.onClick = [this] { stepPreset (workspace, instrument, -1); };
     after.onClick = [this] { stepPreset (workspace, instrument, 1); };
     add.setTooltip ("Something that moves knobs: a macro, an LFO, an envelope and more");

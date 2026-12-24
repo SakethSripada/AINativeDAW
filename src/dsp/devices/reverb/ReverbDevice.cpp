@@ -69,6 +69,7 @@ void ReverbDevice::prepare (const Setup& setup)
     early.prepare (sampleRate);
     room.tail.prepare (sampleRate);
     plate.tail.prepare (sampleRate);
+    shimmer.prepare (sampleRate);
     ducker.prepare (sampleRate);
     dryWet.prepare (sampleRate);
     bypassFade.prepare (sampleRate, setup.maxBlockSize, 0);
@@ -94,6 +95,8 @@ void ReverbDevice::reset()
     early.reset();
     room.reset (mode() != Mode::plate);
     plate.reset (mode() == Mode::plate);
+    shimmer.reset();
+    returning = returned = {};
     ducker.reset();
     dryWet.reset();
     bypassFade.reset();
@@ -140,6 +143,9 @@ void ReverbDevice::applySettings()
     // reverbs from taking over without making short ones jump forward.
     tailLevel.setTarget ((float) (space.tailLevel * std::pow (values[decay] / 2.0, -0.25)));
     earlyLevel.setTarget ((float) (space.earlyLevel * values[reverb::early] * 0.01));
+    shimmer.setAmount (values[reverb::shimmer] * 0.01f, tailPower (mode(), scale, values[decay]) * std::max (1.0f, values[lowDecay]));
+    shimmer.setInterval ((Interval) (int) values[shimmerInterval]);
+    shimmer.setTone (values[shimmerTone]);
     inputOpen.setTarget (frozen ? 0.0f : 1.0f);
 }
 
@@ -178,9 +184,9 @@ double ReverbDevice::predelaySamples (double beatsPerMinute) const
     return std::round (samples);
 }
 
-void ReverbDevice::prepareInput (const float* left, const float* right, StereoGrid& dry, StereoGrid& wet, int count)
+void ReverbDevice::prepareInput (const float* left, const float* right, StereoGrid& dry, StereoGrid& wet, GridSpan span)
 {
-    for (std::size_t n = 0; n < (std::size_t) count; ++n)
+    for (std::size_t n = 0; n < (std::size_t) span.count; ++n)
     {
         dry.left[n] = left[n];
         dry.right[n] = right[n];
@@ -199,6 +205,10 @@ void ReverbDevice::prepareInput (const float* left, const float* right, StereoGr
         const float open = inputOpen.next();
         wet.left[n] = l * open;
         wet.right[n] = r * open;
+
+        // A frozen tail takes in nothing, and that includes what it gave out itself.
+        returned.left[(std::size_t) span.offset + n] *= open;
+        returned.right[(std::size_t) span.offset + n] *= open;
     }
 }
 
@@ -207,6 +217,7 @@ void ReverbDevice::beginGrid()
     if (settingsChanged)
         applySettings();
 
+    std::swap (returning, returned);
     const bool isFading = plateShare.isMoving();
     early.beginGrid (glideCoefficient);
     room.beginGrid (isFading || mode() != Mode::plate, glideCoefficient);
@@ -216,8 +227,14 @@ void ReverbDevice::beginGrid()
 void ReverbDevice::processGrid (float* left, float* right, GridSpan span)
 {
     StereoGrid dry, wet, roomOut, plateOut, earlyOut {};
-    prepareInput (left, right, dry, wet, span.count);
+    prepareInput (left, right, dry, wet, span);
     early.process (wet.left.data(), wet.right.data(), earlyOut.left.data(), earlyOut.right.data(), span);
+
+    for (std::size_t n = 0; n < (std::size_t) span.count; ++n)
+    {
+        wet.left[n] += returned.left[(std::size_t) span.offset + n];
+        wet.right[n] += returned.right[(std::size_t) span.offset + n];
+    }
 
     const auto run = [&] (auto& engine, StereoGrid& out)
     {
@@ -232,9 +249,17 @@ void ReverbDevice::processGrid (float* left, float* right, GridSpan span)
 
     for (std::size_t n = 0; n < (std::size_t) span.count; ++n)
     {
-        const float share = plateShare.next(), level = tailLevel.next(), earlyGain = earlyLevel.next();
-        const float l = earlyGain * earlyOut.left[n] + level * (roomOut.left[n] + share * (plateOut.left[n] - roomOut.left[n]));
-        const float r = earlyGain * earlyOut.right[n] + level * (roomOut.right[n] + share * (plateOut.right[n] - roomOut.right[n]));
+        const float share = plateShare.next();
+        roomOut.left[n] += share * (plateOut.left[n] - roomOut.left[n]);
+        roomOut.right[n] += share * (plateOut.right[n] - roomOut.right[n]);
+    }
+
+    shimmer.process (roomOut.left.data(), roomOut.right.data(), returning, span);
+
+    for (std::size_t n = 0; n < (std::size_t) span.count; ++n)
+    {
+        const float level = tailLevel.next(), earlyGain = earlyLevel.next();
+        const float l = earlyGain * earlyOut.left[n] + level * roomOut.left[n], r = earlyGain * earlyOut.right[n] + level * roomOut.right[n];
 
         const float gain = ducker.next (dry.left[n], dry.right[n]);
         const float mid = 0.5f * (l + r) * gain, side = 0.5f * (l - r) * widthAmount.next() * gain;
@@ -281,6 +306,6 @@ double ReverbDevice::tailSeconds() const
     if (isOn (freeze))
         return std::numeric_limits<double>::infinity();
 
-    return predelaySamples (lastTempo) / sampleRate + values[decay] * std::max (1.0f, values[lowDecay]) * 1.2;
+    return predelaySamples (lastTempo) / sampleRate + values[decay] * std::max (1.0f, values[lowDecay]) * 1.2 * Shimmer::lengthening (values[reverb::shimmer] * 0.01);
 }
 }

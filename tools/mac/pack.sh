@@ -19,5 +19,5 @@ cp "$build/src/mcp/daw-mcp" "$app/Contents/MacOS/"
 
 # Signed only for the machine it runs on. A Mac that downloads it asks before opening it the first time.
 codesign --force --sign - "$app/Contents/MacOS/daw-mcp"
-codesign --force --sign - "$app"
+codesign --force --sign - --entitlements "$(dirname "$0")/application.entitlements" "$app"
 codesign --verify --deep --strict "$app"

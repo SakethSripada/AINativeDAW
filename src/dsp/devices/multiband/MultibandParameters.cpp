@@ -10,6 +10,7 @@ namespace daw::dsp::multiband
 namespace
 {
 constexpr std::string_view bandCounts[] { "1", "2", "3", "4", "5", "6" };
+constexpr std::string_view kinds[] { "Filters", "Linear phase", "Dynamic EQ" };
 constexpr std::string_view lowModes[] { "Lift", "Lower" };
 constexpr float lowestSplit = 20, highestSplit = 20000;
 constexpr float closest = 1.26f;                        // a third of an octave
@@ -32,7 +33,9 @@ constexpr std::array<ParameterInfo, numGlobals> globals
     ParameterInfo { "stereoLink", "Stereo Link", 0, 100, 100, Unit::percent, Scale::linear, {}, "At 100% both sides change together, which keeps the stereo image still." },
     common::mix,
     common::output,
-    common::bypass
+    common::bypass,
+    common::choice ("kind", "Bands Are", kinds, 0, "Filters cut without delay, but turn the phase around the splits. Linear phase leaves it alone and delays by 53 to 58 ms; "
+                                                     "before hard hits lows can begin early. Dynamic EQ doesn't cut the sound at all: gentle shelves move with the bands, and at rest it passes untouched.", false)
 };
 
 /** Names are written without the band's prefix, which is added below. */

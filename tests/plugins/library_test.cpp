@@ -1,0 +1,210 @@
+#include "EngineFixture.h"
+#include "commands/PluginLibraryCommands.h"
+#include "commands/Query.h"
+#include "plugins/LoadGuard.h"
+#include "plugins/PluginLibrary.h"
+#include "ui/PendingMessages.h"
+#include <catch2/matchers/catch_matchers_string.hpp>
+
+using namespace daw;
+using namespace daw::plugins;
+using Catch::Matchers::ContainsSubstring;
+
+namespace
+{
+/** A folder with the plugins that a test puts there. */
+struct Fixture : test::EngineFixture
+{
+    juce::File folder = juce::File::createTempFile ("plugins");
+    PluginLibrary& library = PluginLibrary::of (*engine);
+
+    Fixture()               { REQUIRE (folder.createDirectory()); library.forgetAll(); }
+    ~Fixture()              { library.forgetAll(); folder.deleteRecursively(); }
+
+    juce::File put (const char* name) const
+    {
+        const auto file = folder.getChildFile (name);
+        REQUIRE (juce::File (DAW_TEST_CLAP).copyFileTo (file));
+        return file;
+    }
+
+    ScanResult scan (ScanOptions options = {})
+    {
+        options.folders = juce::FileSearchPath (folder.getFullPathName());
+        options.includeUsualFolders = false;
+        return library.scanNow (options);
+    }
+
+    juce::StringArray names() const
+    {
+        juce::StringArray list;
+        for (auto& d : library.installed()) list.add (d.name);
+        return list;
+    }
+};
+}
+
+TEST_CASE_METHOD (Fixture, "a scan survives plugins that crash, hang or are damaged, and says so", "[plugins][scan]")
+{
+    put ("crash.clap");
+    put ("fussy.clap");
+    put ("good.clap");
+    put ("hang.clap");
+    REQUIRE (folder.getChildFile ("noise.clap").replaceWithText ("this is not a program"));
+    REQUIRE (folder.getChildFile ("empty.vst3").createDirectory());
+
+    const auto start = juce::Time::getMillisecondCounter();
+    const auto found = scan ({ .limit = std::chrono::seconds (2) });
+    CHECK (juce::Time::getMillisecondCounter() - start < 6000);         // only the one that hangs is waited for
+    CHECK (names() == juce::StringArray { "Test Echo", "Test Tone" });
+    CHECK (found.added.size() == 2);
+    CHECK (found.blocked.size() == 5);
+
+    std::map<juce::String, Blocked::Reason> reasons;
+    for (auto& b : library.blocked()) reasons[b.name] = b.reason;
+    CHECK (reasons.size() == 5);
+    CHECK ((int) reasons["crash"] == (int) Blocked::Reason::crashed);
+    CHECK ((int) reasons["hang"] == (int) Blocked::Reason::hung);
+    CHECK ((int) reasons["fussy"] == (int) Blocked::Reason::unusable);
+    CHECK ((int) reasons["noise"] == (int) Blocked::Reason::unusable);
+    CHECK ((int) reasons["empty"] == (int) Blocked::Reason::unusable);
+
+    SECTION ("nothing is examined twice until its file changes")
+    {
+        const auto before = juce::Time::getMillisecondCounter();
+        CHECK (scan ({ .limit = std::chrono::seconds (2) }).toString() == "nothing new");
+        CHECK (juce::Time::getMillisecondCounter() - before < 1000);      // the one that hangs would take longer
+
+        REQUIRE (folder.getChildFile ("fussy.clap").setLastModificationTime (juce::Time::getCurrentTime() + juce::RelativeTime::minutes (1)));
+        CHECK (scan ({ .limit = std::chrono::seconds (2) }).blocked == juce::StringArray { "fussy" });
+    }
+
+    SECTION ("a blocked plugin can be tried again")
+    {
+        REQUIRE (juce::File (DAW_TEST_CLAP).copyFileTo (folder.getChildFile ("mended.clap")));
+        CHECK_FALSE (library.unblock ("e"));                    // could be several
+        CHECK (library.unblock ("fussy"));
+        CHECK (library.blocked().size() == 4);
+        CHECK (scan ({ .limit = std::chrono::seconds (2) }).blocked == juce::StringArray { "fussy" });
+    }
+
+    SECTION ("everything is remembered for the next start")
+    {
+        PluginLibrary other (*engine);
+        CHECK (other.blocked().size() == 5);
+        CHECK (other.installed().size() == 2);
+    }
+}
+
+TEST_CASE_METHOD (Fixture, "plugins that were uninstalled go, and a search in the background says when it is done", "[plugins][scan]")
+{
+    const auto file = put ("good.clap");
+    library.setUserFolders (juce::FileSearchPath (folder.getFullPathName()));
+    scan();
+    REQUIRE (names().size() == 2);
+    REQUIRE (file.deleteFile());
+
+    int news = 0;
+    struct Listener final : juce::ChangeListener { int& count; explicit Listener (int& c) : count (c) {} void changeListenerCallback (juce::ChangeBroadcaster*) override { ++count; } } listener { news };
+    library.addChangeListener (&listener);
+    library.startScan ({ .limit = std::chrono::seconds (5) });
+    CHECK (library.isScanning());
+    const auto start = juce::Time::getMillisecondCounter();
+    while (library.isScanning() && juce::Time::getMillisecondCounter() - start < 60000) test::handleMessagesFor (20);
+    library.removeChangeListener (&listener);
+
+    CHECK_FALSE (library.isScanning());
+    CHECK (news > 0);
+    CHECK (library.lastResult().removed.size() == 2);
+    CHECK_FALSE (names().contains ("Test Tone"));
+}
+
+TEST_CASE_METHOD (Fixture, "a search is started, watched and stopped by commands", "[plugins][scan]")
+{
+    put ("hang.clap");
+    commands::Session session (newProject());
+    REQUIRE (session.run ("plugin.folder('" + folder.getFullPathName().toStdString() + "'); plugin.scan()", {}));
+    CHECK (library.isScanning());
+    CHECK_THAT (session.run ("plugin.scan()", {}).error().message, ContainsSubstring ("running already"));
+    REQUIRE (session.run ("plugin.scan(stop=on)", {}));
+    CHECK_FALSE (library.isScanning());
+    CHECK_THAT (*commands::read (session, "plugins.scan"), ContainsSubstring ("not running"));
+    CHECK (library.blocked().empty());
+}
+
+TEST_CASE_METHOD (Fixture, "a plugin that took the program down isn't loaded again until the user wants it", "[plugins]")
+{
+    put ("good.clap");
+    scan();
+    commands::Session session (newProject());
+    REQUIRE (session.run ("k = track.add('Keys'); d = device.add(k, 'Test Tone'); d.Level = 50%; device.add(k, 'Test Echo')", {}));
+    const auto saved = [&] { session.project().edit().flushState(); return session.project().edit().state.createCopy(); }();
+    const auto notes = engine->getPropertyStorage().getPropertiesFile().getFile().getSiblingFile ("Loading");
+
+    // What is left of a program that ended while it loaded Test Tone.
+    const auto tone = *library.find ("Test Tone");
+    juce::String note;
+    {
+        const LoadGuard guard (*engine, tone);
+        for (auto& file : notes.findChildFiles (juce::File::findFiles, false, "*.xml"))
+            if (file.loadFileAsString().contains ("Test Tone")) note = file.loadFileAsString();
+        REQUIRE (note.isNotEmpty());
+    }
+
+    REQUIRE (notes.getChildFile ("left.xml").replaceWithText (note));
+    PluginLibrary next (*engine);
+    CHECK_FALSE (notes.getChildFile ("left.xml").exists());
+    REQUIRE (next.blocked().size() == 1);
+    CHECK (next.blocked().front().name == "Test Tone");
+    CHECK_THAT (next.blocked().front().explanation(), ContainsSubstring ("while it was loaded"));
+
+    // The project opens without it, and keeps its settings.
+    library.refuse (tone);
+    commands::Session opened (openProject (*engine, saved));
+    CHECK_THAT (*commands::read (opened, "d1"), ContainsSubstring ("crashed this program"));
+    CHECK_THAT (*commands::read (opened, "d2.params"), ContainsSubstring ("Level"));
+    CHECK (library.installed().size() == 1);
+    scan();
+    CHECK (library.installed().size() == 1);
+
+    // It comes back where it was.
+    REQUIRE (library.unblock ("tone"));
+    scan();
+    CHECK (*commands::read (opened, "d1.Level") == "r0\nd1.Level=\"50 %\"");
+}
+
+TEST_CASE_METHOD (Fixture, "plugins are listed by maker, kind and format", "[plugins]")
+{
+    put ("good.clap");
+    commands::Session session (newProject());
+    CHECK_THAT (*commands::read (session, "plugins"), ContainsSubstring ("plugin.scan()"));
+    scan();
+
+    CHECK_THAT (*commands::read (session, "plugins('delay')"), ContainsSubstring ("\"Test Echo\" by \"Test Company\", delay, CLAP") && ! ContainsSubstring ("Tone"));
+    CHECK_THAT (*commands::read (session, "plugins('company instrument')"), ContainsSubstring ("Test Tone") && ! ContainsSubstring ("Echo"));
+
+    CHECK (library.find ("test tone clap")->pluginFormatName == "CLAP");
+    CHECK (library.find ("company test tone")->name == "Test Tone");
+    CHECK_FALSE (library.find ("test"));
+}
+
+TEST_CASE ("categories of every format become kinds", "[plugins]")
+{
+    const auto kind = [] (const char* category, bool isInstrument = false)
+    {
+        juce::PluginDescription d;
+        d.category = category;
+        d.isInstrument = isInstrument;
+        return nameOf (kindOf (d));
+    };
+
+    CHECK (kind ("Fx|Dynamics") == "Dynamics");
+    CHECK (kind ("audio-effect|compressor|stereo") == "Dynamics");
+    CHECK (kind ("Fx|EQ") == "Equalizers");
+    CHECK (kind ("Fx|Reverb") == "Reverb");
+    CHECK (kind ("Instrument|Synth", true) == "Instruments");
+    CHECK (kind ("Instrument|Sampler", true) == "Samplers");
+    CHECK (kind ("instrument|drum-machine", true) == "Drums");
+    CHECK (kind ("note-effect") == "Note effects");
+    CHECK (kind ("Fx") == "Other effects");
+}

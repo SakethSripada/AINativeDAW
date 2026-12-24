@@ -3,6 +3,7 @@
 #include "ui/arrangement/ArrangementLayout.h"
 #include "ui/support/Waveforms.h"
 #include "ui/theme/TrackColors.h"
+#include <map>
 
 namespace daw::ui
 {
@@ -29,13 +30,17 @@ class ClipPainter
 public:
     static constexpr int widestName = 260;      // of a clip, in pixels
 
-    struct Style { bool isSelected = false, isHovered = false, isLinked = false; };
+    struct Style { bool isSelected = false, isHovered = false, isLinked = false; float light = 0.0f; };       // the last is of the band, up to 1 under the pointer
 
     Waveforms waveforms;
 
     void paint (juce::Graphics&, const Scene&, const ArrangementLayout::Block&, juce::Rectangle<float>, const TimeAxis&, juce::Rectangle<int> visible, Style);
 
 private:
+    /** The chain of linked clips, which would take longer to draw than the rest of a clip. By pixels of the screen for one of ours. */
+    std::map<std::pair<float, juce::uint32>, juce::Image> chains;
+    void drawChain (juce::Graphics&, juce::Point<int> corner, juce::Colour);
+
     struct Entry { int edition = 0; ClipOverview overview; };
 
     std::map<std::pair<int, int>, Entry> overviews;     // by pattern and channel
@@ -46,6 +51,6 @@ private:
                      juce::Rectangle<float> content, const TimeAxis&, juce::Rectangle<int> visible);
     void paintWaveform (juce::Graphics&, const AudioItem&, const Waveform&, const ArrangementLayout::Block&,
                         juce::Rectangle<float> content, const TimeAxis&, juce::Rectangle<int> visible);
-    void paintFades (juce::Graphics&, const ArrangementLayout::Block&, juce::Rectangle<float> area, juce::Rectangle<float> content, const TimeAxis&, bool showHandles);
+    void paintFades (juce::Graphics&, const AudioItem&, const ArrangementLayout::Block&, juce::Rectangle<float> area, juce::Rectangle<float> content, const TimeAxis&, bool showHandles);
 };
 }

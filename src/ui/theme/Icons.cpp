@@ -28,6 +28,7 @@ Source sourceOf (Icon icon)
         case Icon::piano:           return { lucide::piano, 24 };
         case Icon::drum:            return { lucide::drum, 24 };
         case Icon::mic:             return { lucide::mic, 24 };
+        case Icon::brush:           return { lucide::brush, 24 };
         case Icon::pencil:          return { lucide::pencil, 24 };
         case Icon::pointer:         return { lucide::pointer, 24 };
         case Icon::scissors:        return { lucide::scissors, 24 };

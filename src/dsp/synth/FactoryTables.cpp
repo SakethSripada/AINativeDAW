@@ -4,8 +4,6 @@
 #include "dsp/spectral/Fft.h"
 #include "dsp/synth/TableSource.h"
 #include <functional>
-#include <semaphore>
-#include <thread>
 
 namespace daw::dsp
 {
@@ -282,63 +280,11 @@ Table buildNoise (int index)
 }
 }
 
-/** Builds what the audio thread has asked for. A thread of its own, because asking may not wait. */
-class FactoryTables::Worker
-{
-public:
-    explicit Worker (const FactoryTables& t) : tables (t), thread ([this] { run(); }) {}
-
-    ~Worker()
-    {
-        isStopping = true;
-        wake.release();
-        thread.join();
-    }
-
-    void ask()                          { wake.release(); }
-
-private:
-    const FactoryTables& tables;
-    std::counting_semaphore<> wake { 0 };
-    std::atomic<bool> isStopping { false };
-    std::thread thread;                 // last, as it uses the others
-
-    void run()
-    {
-        for (wake.acquire(); ! isStopping; wake.acquire())
-        {
-            for (auto& t : tables.tables) if (t.isWanted) (void) t.get();
-            for (auto& n : tables.noises) if (n.isWanted) (void) n.get();
-        }
-    }
-};
-
-const Wavetable& FactoryTables::Entry::get() const
-{
-    std::call_once (once, [this]
-    {
-        owned = build (index);
-        ready.store (owned.get(), std::memory_order_release);
-    });
-
-    return *owned;
-}
-
-const Wavetable* FactoryTables::ifReady (const Entry& entry) const
-{
-    const auto* found = entry.ready.load (std::memory_order_acquire);
-    if (found == nullptr && ! entry.isWanted.exchange (true)) worker->ask();
-    return found;
-}
-
 FactoryTables::FactoryTables()
 {
-    for (std::size_t i = 0; i < tables.size(); ++i) { tables[i].build = buildTable; tables[i].index = (int) i; }
-    for (std::size_t i = 0; i < noises.size(); ++i) { noises[i].build = buildNoise; noises[i].index = (int) i; }
-    worker = std::make_unique<Worker> (*this);
+    for (int i = 0; i < (int) names.size(); ++i)      tables.add ([i] { return buildTable (i); });
+    for (int i = 0; i < (int) noiseNames.size(); ++i) noises.add ([i] { return buildNoise (i); });
 }
-
-FactoryTables::~FactoryTables() = default;
 
 const FactoryTables& FactoryTables::shared()
 {

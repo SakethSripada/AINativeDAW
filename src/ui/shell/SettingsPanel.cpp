@@ -187,7 +187,7 @@ void SettingsPanel::updateNotes()
     }
 
     agentForm.setNote (connectRow, text);
-    agentForm.setNote (permissionRow, settings.agentsMayApply ? "Every edit is one undo step, listed in the history" : "Their changes wait in the review panel until you accept them");
+    agentForm.setNote (permissionRow, settings.agentsMayApply ? "Every edit is one undo step, listed in the history" : "Their changes wait under Proposals until you accept them");
 }
 
 void SettingsPanel::paint (juce::Graphics& g)       { g.fillAll (color::panel); }

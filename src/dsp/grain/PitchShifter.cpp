@@ -51,6 +51,16 @@ void PitchShifter::reset()
     likeness = 1;
 }
 
+void PitchShifter::restart()
+{
+    speed = wantedSpeed;
+    cutoff = recording.speedFor (speed);
+    age = stepLength;
+    search = {};
+    position = newestStart (0);
+    likeness = 1;
+}
+
 void PitchShifter::setSemitones (float semitones)
 {
     wantedSpeed = std::exp2 (std::clamp (semitones, -mostSemitones, mostSemitones) / 12.0);

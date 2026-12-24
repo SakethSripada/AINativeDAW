@@ -1,4 +1,4 @@
-#include "UiFixture.h"
+#include "SongFixture.h"
 #include "model/ClipTakes.h"
 #include "commands/SongCommands.h"
 #include "ui/support/TimeText.h"
@@ -8,47 +8,7 @@ using namespace daw;
 using namespace daw::ui;
 using daw::test::UiFixture;
 
-namespace
-{
-constexpr Ticks beat = notation::ticksPerBeat, bar = 4 * beat;
-
-/** A group of two tracks with one pattern, and a track on its own. */
-struct Song : UiFixture
-{
-    Song() : UiFixture (R"(a = track.add('Kick')
-b = track.add('Hat')
-g = track.group('Beat', [a, b])
-l = track.add('Lead')
-p = pattern.add(g, len=1bar, notes='Kick: 1 3')
-clip.place(p, at=1, len=2bar)
-clip.place(p, at=5, len=2bar)
-clip.add(l, at=2, len=1bar, notes='C4@1:4'))")
-    {
-        REQUIRE (problem.empty());
-        view->setSize (1600, 1000);
-        state().axis = { 96.0, 0.0 };       // a beat is 40 pixels
-        state().grid = bar;
-        view->song().refresh();
-    }
-
-    ArrangementState& state()               { return view->song().viewState(); }
-    ArrangementCanvas& canvas()             { return view->song().timeline(); }
-    const Scene& scene()                    { return view->state().scene; }
-    ui::Selection& selection()              { return view->state().selection; }
-
-    juce::Point<int> at (Ticks t, int track)
-    {
-        const auto* row = canvas().layout.rowOf (track);
-        REQUIRE (row != nullptr);
-        return { juce::roundToInt (state().axis.toX (t)), row->y + row->height / 2 - state().top() };
-    }
-
-    static constexpr int alt = juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::altModifier;
-    static constexpr int shift = juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::shiftModifier;
-    static constexpr int ctrl = juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::commandModifier;
-    static constexpr int kick = 1, hat = 2, group = 3, lead = 4;
-};
-}
+using namespace daw::test::song;
 
 TEST_CASE_METHOD (Song, "rows follow the track list and folding", "[ui][arrangement]")
 {
@@ -60,7 +20,7 @@ TEST_CASE_METHOD (Song, "rows follow the track list and folding", "[ui][arrangem
     CHECK (layout.blocks (1).size() == 2);                  // the kick's part of the group's pattern
     CHECK (layout.blocks (1)[0].type == ArrangementLayout::Block::Type::lane);
 
-    state().folded.insert (group);
+    state().folded[group] = true;
     view->song().refresh();
     CHECK (layout.rows().size() == 2);
     CHECK (layout.rowOf (kick) == nullptr);
@@ -145,13 +105,13 @@ TEST_CASE_METHOD (Song, "Escape takes a drag back", "[ui][arrangement][gesture]"
 TEST_CASE_METHOD (Song, "tools draw, slice, mute and erase", "[ui][arrangement][gesture]")
 {
     view->perform (Action::drawTool);
-    drag (canvas(), at (4 * bar + 10, lead), at (6 * bar - 10, lead));
+    click (canvas(), at (4 * bar + 10, lead));
     REQUIRE (scene().clipList().size() == 4);
     const int drawn = selection().clips().at (0);
     CHECK (scene().clip (drawn)->start == 4 * bar);
-    CHECK (scene().clip (drawn)->length == 2 * bar);
+    REQUIRE (session.run ("c4.len = 2bar", {}));
 
-    // The pattern just drawn is current now, so the next click places it again.
+    // The clip just drawn is selected, so the next click places a linked copy of it.
     click (canvas(), at (8 * bar + 10, lead));
     CHECK (scene().clip (selection().clips().at (0))->pattern == scene().clip (drawn)->pattern);
 
@@ -163,9 +123,35 @@ TEST_CASE_METHOD (Song, "tools draw, slice, mute and erase", "[ui][arrangement][
     CHECK (scene().clipList().size() == 5);
     CHECK (scene().clip (drawn)->length == bar);
 
-    view->perform (Action::muteTool);
+    view->perform (Action::pointerTool);
     click (canvas(), at (4 * bar + 100, lead));
+    view->perform (Action::muteSelection);
     CHECK (scene().clip (drawn)->mute);
+}
+
+TEST_CASE_METHOD (Song, "note clips are dragged to other tracks, and those of a group stay on it", "[ui][arrangement][gesture]")
+{
+    REQUIRE (session.run ("other = track.add('Other'); clip.place(pat2, at=7)", {}));
+    const int other = scene().trackList().back().number, moved = 3;
+    REQUIRE (scene().clip (moved)->owner == lead);
+    REQUIRE (scene().clip (moved)->pattern == 2);
+    const auto revision = session.revision();
+
+    // Another clip plays the same notes and stays, so this one gets its own copy of them.
+    click (canvas(), at (bar + beat, lead));
+    drag (canvas(), at (bar + beat, lead), at (2 * bar + beat, other));
+    CHECK (scene().clip (moved)->owner == other);
+    CHECK (scene().clip (moved)->start == 2 * bar);
+    CHECK (scene().clip (moved)->pattern != 2);
+    CHECK (selection().track() == other);
+    CHECK (selection().pattern() == scene().clip (moved)->pattern);
+    CHECK (session.revision() == revision + 1);
+    REQUIRE (session.undo());
+    CHECK (scene().clip (moved)->owner == lead);
+    CHECK (scene().clip (moved)->pattern == 2);
+
+    drag (canvas(), at (beat, group), at (beat, other));
+    CHECK (scene().clip (1)->owner == group);
 }
 
 TEST_CASE_METHOD (Song, "a double click adds a clip once", "[ui][arrangement]")
@@ -243,6 +229,7 @@ TEST_CASE_METHOD (Song, "the scene agrees with a fresh one after every kind of e
 TEST_CASE_METHOD (Song, "swiping over mute buttons is one step", "[ui][tracks][gesture]")
 {
     auto& list = view->song().trackList();
+    selection().setTrack (kick);
     const int x = list.getWidth() - 45;
     const auto y = [&] (int track) { return canvas().layout.rowOf (track)->y + 14; };
     const auto revision = session.revision();
@@ -286,13 +273,30 @@ struct Sectioned : Song
 };
 }
 
-TEST_CASE_METHOD (Song, "sections take no room until there are any", "[ui][arrangement][sections]")
+TEST_CASE_METHOD (Song, "the strip of sections is always there, and new ones are named in place", "[ui][arrangement][sections]")
 {
-    CHECK (view->song().sectionStrip().getHeight() == 0);
-    REQUIRE (session.run ("section.add('Hook', at=5)", {}));
-    CHECK (view->song().sectionStrip().getHeight() == SectionStrip::height);
-    REQUIRE (session.undo());
-    CHECK (view->song().sectionStrip().getHeight() == 0);
+    auto& strip = view->song().sectionStrip();
+    CHECK (strip.getHeight() == SectionStrip::height);
+    CHECK (strip.addButton().getX() == 0);
+    strip.addButton().onClick();
+    REQUIRE (scene().sectionList().size() == 1);
+    CHECK (scene().sectionList()[0].start == 0);
+    CHECK (scene().sectionList()[0].end == 6 * bar);
+    REQUIRE (strip.nameEditor() != nullptr);
+    strip.nameEditor()->setText ("Intro");
+    strip.nameEditor()->onReturnKey();
+    CHECK (strip.nameEditor() == nullptr);
+    CHECK (scene().sectionList()[0].name == "Intro");
+
+    // The next one begins where the last ends, and the button goes behind it.
+    CHECK (strip.addButton().getX() > state().axis.pixelAt (6 * bar));
+    strip.addButton().onClick();
+    REQUIRE (scene().sectionList().size() == 2);
+    CHECK (scene().sectionList()[1].start == 6 * bar);
+    CHECK (scene().sectionList()[1].color != scene().sectionList()[0].color);
+    REQUIRE (session.run ("s2.color = '#ff8800'; section.copy(s2)", {}));
+    CHECK (scene().sectionList().back().color == juce::Colour (0xffff8800));
+    while (session.canUndo() && ! scene().sectionList().empty()) REQUIRE (session.undo());
 
     transport.setPosition (4 * bar + beat);
     view->perform (Action::newSection);
@@ -304,7 +308,9 @@ TEST_CASE_METHOD (Sectioned, "dragging a section takes its clips along", "[ui][a
 {
     CHECK (order() == "Verse 1..5 Hook 5..7 ");
     const auto revision = session.revision();
-    drag (strip(), on (5 * bar), on (beat));
+    drag (strip(), on (5 * bar), on (beat), juce::ModifierKeys::leftButtonModifier, false);
+    CHECK (scene().clip (2)->start == 0);               // while it is still held
+    strip().mouseUp (event (strip(), on (beat), on (5 * bar)));
     CHECK (order() == "Hook 1..3 Verse 3..5 ");         // the last section ends with its last clip
     CHECK (scene().clip (2)->start == 0);
     CHECK (scene().clip (1)->start == 2 * bar);
@@ -322,6 +328,12 @@ TEST_CASE_METHOD (Sectioned, "dragging a section's edge leaves the clips alone",
     drag (strip(), on (4 * bar).translated (2, 0), on (3 * bar).translated (2, 0));
     CHECK (order() == "Verse 1..4 Hook 4..7 ");
     CHECK (scene().clip (2)->start == 4 * bar);
+
+    // Never past its neighbor.
+    REQUIRE (session.run ("section.add('End', at=6)", {}));
+    drag (strip(), on (3 * bar).translated (2, 0), on (8 * bar));
+    CHECK (scene().sectionList()[1].name == "Hook");
+    CHECK (scene().sectionList()[1].start == 5 * bar - beat);
 }
 
 TEST_CASE_METHOD (Sectioned, "clicking a section selects its bars, and Escape gives a drag up", "[ui][arrangement][sections]")
@@ -334,6 +346,7 @@ TEST_CASE_METHOD (Sectioned, "clicking a section selects its bars, and Escape gi
     CHECK (view->song().stepBack());
     strip().mouseUp (event (strip(), on (beat), on (5 * bar)));
     CHECK (order() == "Verse 1..5 Hook 5..7 ");
+    CHECK (scene().clip (1)->start == 0);
 }
 
 //==============================================================================

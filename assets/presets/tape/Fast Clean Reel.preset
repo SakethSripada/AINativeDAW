@@ -1,0 +1,11 @@
+device = tape
+category = drive tape
+character = warm clean
+tags = mix
+
+speed = 30 ips
+drive = 8dB
+wow = 0%
+flutter = 0%
+bump = 70%
+output = -0.3dB

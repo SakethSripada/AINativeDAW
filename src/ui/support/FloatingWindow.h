@@ -15,7 +15,7 @@ class FloatingWindow : public juce::TopLevelWindow, private FrameClock::Client
 public:
     ~FloatingWindow() override;
 
-    void close();                                       // a moment later, since a button in the window may ask for it
+    virtual void close();                               // a moment later, since a button in the window may ask for it
 
     void moved() override;
     bool keyPressed (const juce::KeyPress&) override;

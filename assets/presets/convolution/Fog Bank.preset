@@ -1,0 +1,11 @@
+device = convolution
+category = space ambient
+character = airy long dark
+tags = keys pad
+
+space = Endless Fog
+modulationDepth = 45%
+modulationRate = 0.25Hz
+lowCut = 180Hz
+mix = 55%
+output = 2.6dB

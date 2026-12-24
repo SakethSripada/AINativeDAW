@@ -55,7 +55,7 @@ public:
     void setArcColor (juce::Colour c)           { knob.setArcColor (c); }
     const juce::String& name() const            { return label; }
     void setLabel (const juce::String& l)       { if (label != l) { label = l; repaint(); } }
-    void setSize (Knob::Size);
+    void setFaceSize (Knob::Size);
     Knob& face()                                { return knob; }
     std::optional<AutomationKey> modulationKey() const override     { return keyIfMovable(); }
 

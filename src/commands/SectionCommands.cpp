@@ -114,6 +114,16 @@ void addSectionCommands (Registry& r)
             return Ok {};
         }));
 
+    r.add (textProperty (Kind::section, "color", "Color as #rrggbb, or none for the usual one",
+        [] (const Project& p, Ref ref) { const auto color = sections::find (p, ref.number)->color; return color.empty() ? std::string ("none") : color; },
+        [] (Transaction& t, Ref ref, const std::string& text) -> Status
+        {
+            const auto digits = juce::String (text.starts_with ("#") ? text.substr (1) : text);
+            if (text != "none" && (digits.length() != 6 || ! digits.containsOnly ("0123456789abcdefABCDEF"))) return Error { "'" + text + "' is not a color; write #e06c4f" };
+            sections::setColor (t.project, ref.number, text == "none" ? std::string() : "#" + digits.toLowerCase().toStdString());
+            return Ok {};
+        }));
+
     r.add (textProperty (Kind::section, "start", "Where it starts, bar[.beat]. Changing this moves only the name; section.move takes the clips along",
         [] (const Project& p, Ref ref) { return notation::printPosition (p.toPosition (sections::find (p, ref.number)->start)); },
         [] (Transaction& t, Ref ref, const std::string& text) -> Status

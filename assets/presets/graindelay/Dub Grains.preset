@@ -1,0 +1,14 @@
+device = graindelay
+category = echo dub
+character = dark vintage
+tags = vocal keys
+
+delayNote = 1/4D
+scatter = 70ms
+grainSize = 160ms
+grainRate = 24Hz
+feedback = 72%
+lowCut = 300Hz
+highCut = 2500Hz
+mix = 38%
+output = 3.5dB

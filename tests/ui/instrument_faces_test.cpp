@@ -1,5 +1,5 @@
 #include "FaceBench.h"
-#include "FaceShots.h"
+#include "InstrumentShots.h"
 #include "dsp/devices/mallet/MalletModels.h"
 #include "ui/devices/displays/DrawbarDisplay.h"
 #include "ui/devices/displays/OrganKeys.h"
@@ -12,6 +12,7 @@
 
 using namespace daw;
 using namespace daw::test;
+using namespace daw::ui;
 using Catch::Approx;
 
 namespace

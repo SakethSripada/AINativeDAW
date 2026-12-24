@@ -91,8 +91,8 @@ std::vector<DeviceDisplay::Handle> CabinetDisplay::handles() const
         const float angle = std::atan2 (std::abs (away.x), away.y) / juce::MathConstants<float>::halfPi;
         return juce::Point<double> (juce::jlimit (0.0, 100.0, 100.0 * (double) angle), juce::jlimit (0.0, 100.0, 100.0 * (double) ((away.getDistanceFromOrigin() - nearest) / far)));
     };
-    return { { "Right microphone", microphone (1.0f), { "width", {} }, { "distance", {} }, false, valuesAt },
-             { "Left microphone", microphone (-1.0f), { "width", {} }, { "distance", {} }, false, valuesAt } };
+    return { { "Right microphone", microphone (1.0f), { "width", {} }, { "distance", {} }, false, false, valuesAt },
+             { "Left microphone", microphone (-1.0f), { "width", {} }, { "distance", {} }, false, false, valuesAt } };
 }
 
 //==============================================================================

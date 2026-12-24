@@ -142,6 +142,39 @@ TEST_CASE ("the ladder whistles in tune", "[dsp][filter]")
     }
 }
 
+TEST_CASE ("the diode ladder and the analog types whistle in tune at one level", "[dsp][filter]")
+{
+    for (auto type : { FilterType::diodeLow, FilterType::diodeBand, FilterType::analogLow12, FilterType::analogLow24, FilterType::analogBand, FilterType::analogHigh })
+        for (float hz : { 50.0f, 220.0f, 1000.0f, 3000.0f, 10000.0f })
+        {
+            INFO (filterTypeNames[(int) type] << ", cutoff " << hz);
+            Stereo audio (96000 * 3);
+            audio.left[0] = audio.right[0] = 1.0f;
+            FilterSettings settings { hz };
+            settings.resonance = 1;
+            Bench (type, settings).process (audio);
+
+            const double level = Spectrum (audio.left, rate, 192000).levelDb ((double) hz);
+            CHECK (std::abs (cents (frequencyNear (audio.left, (double) hz), (double) hz)) < 3.0);
+            CHECK (level > -14.0);
+            CHECK (level < 3.0);
+        }
+}
+
+TEST_CASE ("the analog types are flat without resonance, and squash it when loud", "[dsp][filter]")
+{
+    CHECK (gainDb (FilterType::analogLow12, { 1000 }, 1000) == Approx (-3.0103).margin (0.1));
+    CHECK (gainDb (FilterType::analogLow24, { 1000 }, 1000) == Approx (-3.0103).margin (0.1));
+    CHECK (gainDb (FilterType::analogHigh, { 1000 }, 125) == Approx (-36.2).margin (0.5));
+    CHECK (gainDb (FilterType::diodeLow, { 1000 }, 20) == Approx (0.0).margin (0.5));
+    CHECK (gainDb (FilterType::diodeLow, { 1000 }, 8000) < -50.0);
+
+    FilterSettings settings { 1000 };
+    settings.resonance = 0.8f;
+    for (auto type : { FilterType::analogLow12, FilterType::diodeLow })
+        CHECK (gainDb (type, settings, 1000, 0.001f) > gainDb (type, settings, 1000, 1.0f) + 3.0);
+}
+
 TEST_CASE ("combs resonate at the cutoff", "[dsp][filter]")
 {
     for (auto type : { FilterType::combPlus, FilterType::combMinus })

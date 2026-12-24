@@ -1,4 +1,5 @@
 #include "Patterns.h"
+#include "FingerChannels.h"
 #include "model/Feel.h"
 #include "model/NoteExpression.h"
 #include "model/SongTime.h"
@@ -194,6 +195,11 @@ void setOwner (Project& project, juce::ValueTree pattern, te::AudioTrack& track)
     for (auto lane : pattern) lane.setProperty (ids::channel, track.itemID.toVar(), &project.undo());
 }
 
+void giveToGroup (Project& project, juce::ValueTree pattern, te::Track& group)
+{
+    pattern.setProperty (ids::owner, group.itemID.toVar(), &project.undo());
+}
+
 void setLength (Project& project, juce::ValueTree pattern, Ticks length)
 {
     pattern.setProperty (ids::length, (juce::int64) length, &project.undo());
@@ -363,17 +369,13 @@ Ticks ticksPerBar (const Project& project, const juce::ValueTree& pattern)
 
 std::vector<Placement> findPlacements (const Project& project, const std::vector<int>& numbers)
 {
-    std::unordered_map<int, Placement> found;
-    for (auto n : numbers) found[n];
+    std::vector<Placement> result (numbers.size());
 
-    forEachClip (project, [&] (te::MidiClip& clip, int number)
-    {
-        if (const auto wanted = found.find (number); wanted != found.end())
-            addTo (wanted->second, project, clip, number);
-    });
+    for (std::size_t i = 0; i < numbers.size(); ++i)
+        for (auto* clip : project.clipsNumbered (numbers[i]))
+            if (auto* midi = dynamic_cast<te::MidiClip*> (clip); midi != nullptr && isPlacement (*midi))
+                addTo (result[i], project, *midi, numbers[i]);
 
-    std::vector<Placement> result;
-    for (auto n : numbers) result.push_back (found[n]);
     return result;
 }
 
@@ -500,6 +502,16 @@ static bool hasBuiltInInstrument (const te::Track& track)
     return false;
 }
 
+/** Whether its instrument is a plugin that gets a channel for each note. */
+static bool listensToFingers (const te::Track& track)
+{
+    for (auto* plugin : track.pluginList)
+        if (plugin->isSynth())
+            return plugin->state[ids::sensesFingers];
+
+    return false;
+}
+
 juce::MidiMessageSequence createPlaybackSequence (const te::MidiClip& clip)
 {
     jassert (! clip.canUseProxy());
@@ -518,6 +530,8 @@ juce::MidiMessageSequence createPlaybackSequence (const te::MidiClip& clip)
     const auto feel = feelOf (*track, pattern, songtime::barsOf (clip.edit).at (notation::fromBeats (clip.getStartBeat().inBeats())).meter.bar());
     const auto toBeats = [] (double ticks) { return ticks / (double) notation::ticksPerBeat; };
     const bool usesExpression = hasBuiltInInstrument (*track);
+    std::vector<FingerChannels::Played> fingers;
+    const bool usesFingers = ! usesExpression && listensToFingers (*track);
     const bool hasPanOrFine = std::any_of (lane.begin(), lane.end(), [] (auto tree) { return tree.hasProperty (ids::pan) || tree.hasProperty (ids::fine); });
 
     for (const auto& tree : lane)
@@ -528,6 +542,12 @@ juce::MidiMessageSequence createPlaybackSequence (const te::MidiClip& clip)
             continue;
 
         const PlayedNote played (note, feel, patternLength);
+
+        if (usesFingers)
+        {
+            fingers.push_back ({ note, toBeats (played.start), toBeats (played.end), played.velocity });
+            continue;
+        }
 
         if (usesExpression && note.slide)
         {
@@ -542,6 +562,10 @@ juce::MidiMessageSequence createPlaybackSequence (const te::MidiClip& clip)
         sequence.addEvent (juce::MidiMessage::noteOn (midiChannel, note.pitch, (juce::uint8) played.velocity), toBeats (played.start));
         sequence.addEvent (juce::MidiMessage::noteOff (midiChannel, note.pitch, (juce::uint8) note.release), toBeats (played.end));
     }
+
+    // A note that starts with a slide begins before it.
+    std::stable_sort (fingers.begin(), fingers.end(), [] (auto& a, auto& b) { return std::pair (a.start, a.note.slide) < std::pair (b.start, b.note.slide); });
+    FingerChannels::addTo (sequence, fingers);
 
     sequence.sort();
     sequence.updateMatchedPairs();

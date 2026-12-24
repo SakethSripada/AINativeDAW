@@ -9,6 +9,7 @@ PluginView::PluginView (std::unique_ptr<ShownDevice> d)
     : DeviceView (std::move (d)), changes (device.workspace.session.project().edit().getParameterChangeHandler())
 {
     addAndMakeVisible (open);
+    if (const auto* p = plugin(); p == nullptr || p->getAudioPluginInstance() == nullptr || ! p->getAudioPluginInstance()->hasEditor()) open.setEnabled (false);
     open.onClick = [this] { openDevice (device.workspace, device.number); };
 
     if (auto* p = plugin())
@@ -17,7 +18,7 @@ PluginView::PluginView (std::unique_ptr<ShownDevice> d)
             if ((int) pinned.size() == shownAtOnce) break;
 
             // The engine's own two for how much of the plugin is heard are not the plugin's.
-            if (parameter == p->dryGain.get() || parameter == p->wetGain.get()) continue;
+            if (plugins::isEngines (*p, parameter)) continue;
             pinned.push_back ({ parameter->paramID });
             bars.emplace_back();
             showParameter ((int) bars.size() - 1, *parameter);
@@ -86,7 +87,7 @@ void PluginView::pluginParameterChanged (te::AutomatableParameter& parameter, bo
 {
     auto* p = plugin();
     if (isFollowingAutomation || p == nullptr || parameter.getPlugin() != p || pinned.empty()) return;
-    if (parameter.paramID == p->dryGain->paramID || parameter.paramID == p->wetGain->paramID) return;
+    if (plugins::isEngines (*p, &parameter)) return;
 
     auto place = std::find_if (pinned.begin(), pinned.end(), [&] (auto& known) { return known.id == parameter.paramID; });
 

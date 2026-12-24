@@ -1,0 +1,11 @@
+device = tape
+category = drive tape
+character = hard thick
+tags = drum
+
+speed = 15 ips
+drive = 18dB
+bump = 60%
+wow = 0%
+flutter = 0%
+output = -3.5dB

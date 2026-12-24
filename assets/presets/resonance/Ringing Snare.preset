@@ -1,0 +1,16 @@
+device = resonance
+category = tone cut
+character = clean short
+tags = drum
+
+depth = 100%
+tolerance = 0dB
+lowEdge = 60Hz
+highEdge = 9kHz
+detail = Medium
+release = 30ms
+attack = 1ms
+maxCut = 30dB
+focus = 100%
+focusFreq = 250Hz
+output = 0.4dB

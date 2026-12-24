@@ -1,0 +1,11 @@
+device = convolution
+category = space hall
+character = deep wide
+tags = drum
+
+space = Warehouse
+decay = 80%
+lowCut = 100Hz
+highDecay = 0.5:1
+mix = 30%
+output = 3.0dB

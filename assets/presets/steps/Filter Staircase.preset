@@ -1,0 +1,9 @@
+device = steps
+category = motion sweep
+character = evolving
+tags = keys pad
+
+filter = -80 -70 -60 -50 -40 -30 -20 -10
+rate = 1/8
+smoothing = 15ms
+resonance = 35%
