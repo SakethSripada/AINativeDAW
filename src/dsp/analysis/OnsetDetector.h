@@ -17,6 +17,10 @@ struct RhythmAnalysis
         cheap enough to do while a sensitivity control moves. */
     std::vector<Onset> onsets;
 
+    /** How much new sound there is, evenly over time. Frame n is at n / curveRate seconds. */
+    static constexpr double curveRate = 200;
+    std::vector<float> curve;
+
     double beatsPerMinute = 0;                          // 0 when there is no pulse to find
     std::int64_t numFrames = 0;
     double sampleRate = 48000;

@@ -8,7 +8,7 @@ namespace daw::dsp
 {
 namespace
 {
-constexpr double framesPerSecond = 200;
+constexpr double framesPerSecond = RhythmAnalysis::curveRate;
 constexpr int bandsPerOctave = 24;
 constexpr double lowestBand = 30, highestBand = 17000;
 constexpr int fluxLag = 2;                              // frames; half a window apart on the rising side
@@ -219,7 +219,8 @@ RhythmAnalysis analyseRhythm (const SampleBuffer& buffer)
         return result;
 
     const auto audio = mixToMono (buffer);
-    const auto flux = superFlux (audio, buffer.sampleRate());
+    result.curve = superFlux (audio, buffer.sampleRate());
+    const auto& flux = result.curve;
     const auto energySums = sumEnergy (audio, buffer.sampleRate());
     const float faintest = minimumStrength (100);
     constexpr std::size_t neighbourhood = 6, history = 30;      // 30 ms and 150 ms
