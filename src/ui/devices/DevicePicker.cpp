@@ -226,8 +226,8 @@ private:
 };
 }
 
-void showDevicePicker (Workspace& w, juce::Component& window, juce::Rectangle<int> beside, int channel, int after, Pane* openedFrom)
+void showDevicePicker (Workspace& w, juce::Component& window, juce::Rectangle<int> screenArea, int channel, int after, Pane* openedFrom)
 {
-    if (channel != 0) servicesOf (window).prompt (std::make_unique<Picker> (w, channel, after, openedFrom), window.localAreaToGlobal (beside));
+    if (channel != 0) servicesOf (window).prompt (std::make_unique<Picker> (w, channel, after, openedFrom), screenArea);
 }
 }

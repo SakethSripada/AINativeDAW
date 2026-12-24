@@ -165,21 +165,24 @@ void MainView::viewsChanged (bool)
     commands.commandStatusChanged();
 }
 
+/** The song shows a place too, wherever that is: its track, and when it is. */
+void MainView::go (const Destination& d, bool toFront)
+{
+    if (toFront) show (d.view);
+
+    if (d.view != View::song)
+    {
+        const auto* clip = workspace.scene.clip (d.clip);
+        arrangement->reveal ({ .track = d.track, .range = clip != nullptr ? std::optional (TimeRange { clip->start, clip->end() }) : std::nullopt });
+    }
+
+    if (allViews.isInFront (d.view)) allViews.pane (d.view)->reveal (d);
+}
+
 void MainView::show (View v)
 {
     allViews.open (v);
     if (allViews.isInFront (v)) focus (v);
-}
-
-/** The song is always there, so it shows the track and time of a place wherever that is. */
-void MainView::go (const Destination& d, bool toFront)
-{
-    if (toFront) show (d.view);
-    if (allViews.isInFront (d.view)) allViews.pane (d.view)->reveal (d);
-    if (d.view == View::song) return;
-
-    const auto* clip = workspace.scene.clip (d.clip);
-    arrangement->reveal ({ .track = d.track, .range = clip != nullptr ? std::optional (TimeRange { clip->start, clip->end() }) : std::nullopt });
 }
 
 /** Its key opens a view, and puts it away again if it is in use already. */

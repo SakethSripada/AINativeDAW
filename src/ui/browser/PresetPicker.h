@@ -97,6 +97,6 @@ private:
     void drawPreset (int row, juce::Graphics&, juce::Rectangle<int>, bool isSelected);
 };
 
-/** Opens the picker below a button, or below a part of something larger. */
-void showPresetPicker (Workspace&, int device, juce::Component& below, std::optional<juce::Rectangle<int>> part = {});
+/** Opens the picker beside a part of the screen, for something in a window. */
+void showPresetPicker (Workspace&, int device, juce::Component& window, juce::Rectangle<int> screenArea);
 }

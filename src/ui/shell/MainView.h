@@ -105,7 +105,7 @@ private:
     void focus (View);
     void show (View);
     void go (const Destination&, bool toFront);
-    void pickSound (const PickerRequest&, juce::Rectangle<int> from);
+    void pickSound (const PickerRequest&);
     void toggle (View, bool shouldClose);
     void toggleMaximized (View);
     void toggleEditors();

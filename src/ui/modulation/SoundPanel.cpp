@@ -66,7 +66,7 @@ SoundPanel::SoundPanel (Workspace& w) : workspace (w)
     name.setHeading (true);
     name.setIconAfterLabel (true);
     name.setIconSize (12.0f);
-    name.onClick = [this] { showPresetPicker (workspace, instrument, name); };
+    name.onClick = [this] { showPresetPicker (workspace, instrument, name, name.getScreenBounds()); };
     before.onClick = [this] { stepPreset (-1); };
     after.onClick = [this] { stepPreset (1); };
     add.setTooltip ("Something that moves knobs: a macro, an LFO, an envelope and more");

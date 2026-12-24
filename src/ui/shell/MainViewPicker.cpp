@@ -10,23 +10,22 @@ namespace daw::ui
 void MainView::pick (const PickerRequest& request)
 {
     using What = PickerRequest::What;
-    const auto from = getLocalArea (nullptr, request.from);
 
     switch (request.what)
     {
         case What::sound:
-        case What::drum:        return pickSound (request, from);
-        case What::effect:      return showDevicePicker (workspace, *this, from, request.track, request.afterDevice, &focusedPane());
+        case What::drum:        return pickSound (request);
+        case What::effect:      return showDevicePicker (workspace, *this, request.from, request.track, request.afterDevice, &focusedPane());
         case What::input:       workspace.recording.setArmed (request.track, true); return;
 
         case What::changeSound:
             // What is chosen takes the place of the first instrument. Without one it is the first.
-            for (auto& d : workspace.scene.devicesOn (request.track)) if (d.isInstrument) return showPresetPicker (workspace, d.number, *this, from);
-            return pickSound (request, from);
+            for (auto& d : workspace.scene.devicesOn (request.track)) if (d.isInstrument) return showPresetPicker (workspace, d.number, *this, request.from);
+            return pickSound (request);
     }
 }
 
-void MainView::pickSound (const PickerRequest& request, juce::Rectangle<int> from)
+void MainView::pickSound (const PickerRequest& request)
 {
     using What = PickerRequest::What;
     const auto refOf = [] (int track) { return toJuce (trackRef (track).toString()); };
@@ -59,6 +58,6 @@ void MainView::pickSound (const PickerRequest& request, juce::Rectangle<int> fro
             close();
         });
 
-    juce::CallOutBox::launchAsynchronously (std::move (picker), from, this);
+    prompt (std::move (picker), request.from);
 }
 }

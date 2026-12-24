@@ -79,7 +79,7 @@ TEST_CASE_METHOD (Beat, "a melody opens in Notes instead of being overwritten", 
     click (rows(), cell (2, 4));
     CHECK (lane (3).size() == 2);
     CHECK (view->views().isInFront (View::notes));
-    CHECK (dynamic_cast<NotesView&> (*view->views().pane (View::notes)).viewState().channel == 3);
+    CHECK (dynamic_cast<NotesView&> (*view->views().pane (View::notes)).viewState().shown.track() == 3);
 }
 
 TEST_CASE_METHOD (Beat, "a low step editor ends below a whole row", "[ui][steps]")
