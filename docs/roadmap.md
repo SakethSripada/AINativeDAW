@@ -50,7 +50,8 @@ that can be used.
 - [ ] Warp markers on the waveform, bars of three beats, and stretching for drums and voice
 - [x] Pitch correction, harmonies and vocoder
 - [ ] Vocal devices tried on recorded voices, and less delay in the mouth of the vocoder
-- [ ] Choosing between takes, freeze and bounce, and MIDI controller mapping
+- [x] Recording in takes, and choosing between them
+- [ ] Freeze and bounce, and MIDI controller mapping
 - [ ] Synth: a third oscillator, sample and grain oscillators, analog filters
 - [x] Bit reduction and frequency shifting
 - [ ] Convolution, shimmer and tape wear

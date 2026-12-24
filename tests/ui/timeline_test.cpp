@@ -155,6 +155,17 @@ TEST_CASE ("a hundred small steps on a touchpad scroll as far as they say", "[ui
     CHECK (bare.axis.origin == Approx (25.0 * bare.axis.ticksPerPixel).margin (0.01));
 }
 
+TEST_CASE ("the first notch of a wheel zooms as far as any other", "[ui][timeline]")
+{
+    // A new song is shown at the usual scale, which nobody has set.
+    TimeAxis axis;
+    double y = 0.0;
+    ViewMotion view { axis, y, 2.0, 10000.0 };
+    const double before = axis.ticksPerPixel;
+    view.zoomAround (300.0, 1.25, true);
+    CHECK (axis.ticksPerPixel == Approx (before / 1.25));
+}
+
 TEST_CASE ("a pinch zooms around its middle", "[ui][timeline]")
 {
     Bare bare;

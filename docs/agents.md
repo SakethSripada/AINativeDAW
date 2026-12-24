@@ -37,7 +37,7 @@ address.
 |---|---|
 | `read` | Shows the project, or an object, as compact text. `since` lists what changed after a revision and `wait` holds the answer until something does |
 | `edit` | Runs a script as one undo step, or not at all. `mode` can be `check`, which changes nothing, or `propose` |
-| `act` | `play`, `stop`, `undo`, `redo`, `accept`, `reject`, `export`, `exporting` |
+| `act` | `play`, `stop`, `loop`, `undo`, `redo`, `accept`, `reject`, `export`, `exporting` |
 | `listen` | Renders up to 64 bars of a copy offline and measures them: loudness, true peak, the balance of seven bands, stereo width, the level of each track, which tracks cover each other. `proposal` measures what a proposal would make of the song |
 | `help` | Explains commands, devices, objects and the notation for notes |
 
@@ -76,6 +76,9 @@ lets its own LFOs and envelopes move its settings, for each note by itself. `sou
 which recorded sounds are installed, for the `sound` of an `instrument`; `sound.import` makes a pack of a
 SoundFont or of samples.
 
+Scripts with the older British names of commands, settings and choices still work; replies use the
+American ones.
+
 `mod.clear(m, d.filter1.cutoff)` stops moving one value, and without a target all of them.
 `mod.delete(m)` deletes the modulator; what it moved stays where its knob is. `m.source = t3`
 chooses the track whose notes or sound it follows. `read('modulators')` shows all, and `help('lfo')`
@@ -100,6 +103,18 @@ midi.import('/samples/verse.mid', at=5)
 Swing, grooves and note effects change what is heard and leave the notes alone; the `notes` commands
 change the notes, or only some of them with `where`. `midi.import` takes the file's tempo and meter if
 the song is empty, or with `tempo=on`.
+
+## Length, loop and takes
+
+```
+song.repeat(to=32bar)                                     # the whole song again and again, with linked copies
+c4.take = 2                                               # another recording of the same place
+```
+
+In `act`, `loop('song')`, `loop(bars=3..5)` and `loop(clip=c4)` set what playback goes around, and `loop('off')`
+and `loop('on')` turn that off and on. `play(loop=1..5)` goes around bars only until playback stops.
+`read('c4')` lists the takes of a clip, and `take.file` points one to another file. `read` also says after a
+track why it can't be heard, as in `| silent: ...`.
 
 ## Tempo, meter and audio
 

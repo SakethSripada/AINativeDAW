@@ -45,6 +45,13 @@ instruments and effects, and the interface.
 - `read` answers questions about the project as compact text rather than JSON. A
   sixteen-step hi-hat costs an agent a few tokens instead of several hundred.
 
+A sound can be tried without a step in the history. `Session::tryOut` makes the change in an open
+undo transaction, `keepTrial` turns it into a step, and `cancelTrial` takes it back, with everything
+that could be redone still there. A trial may only change its own track and what is on it. If someone
+else changes the project meanwhile, the trial becomes a step ("Try ..."), and canceling it sets back
+only what it changed (`TrackMemory`), so the other work stays. Conflict checks ignore trials, and saved
+files and recovery copies hold the sound from before.
+
 To add a feature, add its command or property first. The tests in
 `tests/commands/session_test.cpp` then run its example, undo it and redo it without further
 work.
@@ -87,6 +94,18 @@ model and the devices. `MusicalKey` adds reading, writing and note names.
 **MIDI files** (`MidiFiles.h`) carry notes, tempo, meter and names, but no slides, pan or fine tuning.
 A glide is written as the sixteenths it is played in.
 
+**The loop.** What playback goes around is kept with the project (`SongLoop.h`): the song, some bars, or
+one clip. It isn't part of undo. `Transport` works out the range from clips and bars, keeps it, and does
+so again after every step (`refreshLoop`). While a round plays the playhead is never moved: a loop that
+lies elsewhere takes over when the round ends. An agent's loop is only borrowed (`borrowLoop`) and ends
+with playback. The end of the song is the end of its last clip, rounded up to a bar; a clip that reaches
+less than a quarter beat into a bar doesn't count for it.
+
+**Takes** (`ClipTakes.h`). An audio clip keeps a list of whole recordings, each with its own start, length
+and settings, and a window: the part of the song that the clip fills. Choosing a take shows the recording
+through that window, so shorter and longer takes don't change each other. A note clip keeps a list of
+patterns.
+
 Tracktion's parameter setters bypass undo, so commands set parameters through
 `setParameter` in `Transaction.h`.
 
@@ -95,7 +114,34 @@ Tracktion's parameter setters bypass undo, so commands set parameters through
 Views read a `Scene`, a plain copy of the project that is brought up to date from what each
 step changed, and share one selection. A timeline or an editor is one component that paints
 itself and finds what is under the pointer from its layout; there are no components for
-clips or notes. One `FrameClock` in each window moves playheads and meters.
+clips or notes.
+
+**Motion and the clock.** Every duration stands in one table (`src/ui/support/Motion.h`). Each window
+has one `FrameClock`, which moves playheads, meters and everything that glides. The setting Motion is
+Full, Reduced or Same as the system. With Reduced everything is in its place one frame later; only
+colors still fade.
+
+**Timelines.** The song, piano roll, steps, automation and audio views use one layer
+(`src/ui/support/timeline/`). It handles the wheel, touchpad, pinch, gliding, following the playhead,
+scrolling at the edges (by the clock, never by mouse events), the adaptive grid, snap places and the
+value at the pointer. A new view of time uses this layer and adds no wheel or drag code of its own.
+Views rest on whole pixels, except while a zoom glides around the pointer.
+
+**Kept pictures.** `KeptPicture` keeps what a canvas painted, at the resolution of the screen.
+Scrolling moves those pixels and paints only the strip that came into view. So `viewMoved()` does not
+repaint: whatever changes the content must call `repaint()` for its area. A canvas that uses it is
+opaque and draws at whole pixels (`TimeAxis::pixelAt`). Things that stay in place while the content
+scrolls, such as the name of a long clip, have to be repainted by the canvas.
+
+**Selected notes.** A `NoteKey` is pattern, channel, start and pitch. Editors take their notes with
+`Selection::notesIn (pattern, channel)`, never the whole list.
+
+**Hints.** `Workspace::hints` decides which hint for the first steps shows. Following a hint twice
+removes it for good; how often each was followed is kept in the settings. Help > Show hints again
+brings them back.
+
+**Silence.** `silentTracks` (`src/commands/Silence.h`) says for each track why it cannot be heard. The
+track list, the hint bar and `read` (`| silent: ...`) use it.
 
 A built-in device can have a view of its own, a `DeviceView` that `CreateDeviceView.cpp`
 knows; without one it gets a list of its parameters. Drawings read what the audio thread
@@ -122,8 +168,10 @@ cache (`ImageCache.h`), and `PixelGrid` keeps lines on whole pixels at 125 and 1
 
 `daw_ui_bench` times painting with 100 tracks and 5000 clips, and `daw_ui_bench shots
 <folder>` draws the views and a page with every control to images, neither of which needs a
-display. `daw_ui_bench kit` times single shapes, `daw_ui_bench sound <folder>` draws only the macros,
-modulators and preset picker, and `daw_ui_bench auditions` measures how soon each preset is heard.
+display. `daw_ui_bench kit` times single shapes, and `daw_ui_bench hand` measures scrolling, zooming,
+hovering and dragging frame by frame at double resolution, with the limits beside the results.
+`daw_ui_bench sound <folder>` draws only the macros, modulators and preset picker, and
+`daw_ui_bench auditions` measures how soon each preset is heard.
 
 `Review` shows a proposal by running it on copies of the project and comparing the scenes, so
 what is marked is what accepting would do. New tracks appear only in the panel, because the
@@ -157,6 +205,15 @@ in `tests/dsp/DeviceTests.h`.
 
 Slides, per-note pan and fine pitch have no standard MIDI form. For the built-in
 instruments they travel as controllers that MIDI leaves undefined (`NoteExpression.h`).
+
+**Changing a name.** Scripts, presets and people use the id of a setting or device. Projects are saved
+with it too, unless the declaration ends in `.storedAs ("old id")`: then the file and the engine go on
+using the old one, so old projects keep their values, automation and modulation without being converted.
+Look up engine parameters with `DevicePlugin::parameter (id)`, because `getAutomatableParameterByID` only
+knows the stored id. Words that were once spelled differently are listed in `src/base/OldNames.h`. Whoever
+looks up a name that isn't known tries again with `currentName()`; replies and lists only use the new
+names. Names that a user's plugin chose are never changed. `tests/names` holds songs, scripts, a preset
+and a pack from before the change, and how they sounded.
 
 Settings that are not numbers, such as curves, patterns and files, are texts that a device lists
 in `data()`. They are saved in the device's state, those that name a file apart from the others
@@ -283,6 +340,13 @@ does the recording but would also add clips of its own to the project. The recor
 those back out, keeps the notes and files, and adds them through a session like any other
 change, as one undo step. That also happens when a recording ends by itself, for example
 because the sound card was unplugged. Recorded files are never deleted.
+
+A recording never replaces sound: it becomes a new take and takes over the takes of what it covers. What
+is left of an old clip stays as a clip if at least 1/16 beat remains before the recording or one beat
+after it. An overlap of less than a quarter beat is only trimmed. In a loop of bars or of a clip each
+round is a take, and the last one with at least 90% of the longest round's length plays. Going around
+the song, a recording plays on and the song grows. A recording begun while a loop plays starts where the
+playhead is.
 
 ## Third-party plugins
 

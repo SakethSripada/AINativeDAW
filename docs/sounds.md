@@ -1,8 +1,17 @@
 # Sound packs
 
 A pack is a folder with `pack.json`, SFZ files, samples and the licenses of its sources. A sound is
-named `pack folder/Name`. The application looks for packs in `Sounds` in its settings folder;
-`DAW_SOUNDS` names another folder, and `daw-headless` takes `--sound-packs <folder>`.
+named `pack folder/Name`.
+
+The application brings its own packs. They are in `Contents/Resources/Sounds` of the Mac bundle, or in
+`Sounds` beside the program. A person's own packs are in `Sounds` in the settings folder. If both have a
+pack of the same name, the application's is listed, and sounds that only the person's copy has are still
+found by name. Imports only write to the person's folder. `DAW_SOUNDS` names one folder that is used
+instead of both, and `daw-headless` takes `--sound-packs <folder>`.
+
+`pack.json` marks a sound with `"rough": true` if it is uneven or not quite in tune. Such sounds are
+listed last. Credits use the keys `license` and `licenseFile`; the former British spelling is still read.
+Help > Sound credits... shows all credits.
 
 `sound.list('piano')` tells which sounds are installed. `sound.import([files], name='...')` makes a
 pack of one SoundFont or of several samples: names like C#4, soft and rr2 say where a file belongs,
@@ -29,6 +38,20 @@ silence, clipping, DC, clicks, wrong pitch, slow attacks and uneven keys. With `
 tests and `daw_preset_gates` also measure the presets that use packs; without it they skip them with a
 warning.
 
+## Putting the packs into the application
+
+The packs are one archive among the files of the release `sounds-1`. `cmake/Sounds.cmake` holds its name
+and SHA-256.
+
+- `-DDAW_SOUND_ARCHIVE=<file>` uses an archive on this machine.
+- `-DDAW_FETCH_SOUNDS=ON` gets it from the release with `gh`, which has to be signed in.
+
+Without either, the application is built without recorded instruments.
+
+To change the packs, build them, then run `build.py --out <folder of packs> --archive sounds-2.zip`. It
+prints the checksum. Upload the file to a new release and change the name and checksum in
+`cmake/Sounds.cmake`.
+
 ## Sources
 
 | Sound | Source | License |
@@ -43,5 +66,7 @@ warning.
 
 Each pack carries its license texts and credits, and the device shows them.
 
-`gm-basic` is a conversion with rough spots: the check flags 120 of its 192 sounds, mostly for slow
-attacks and pitch readings.
+`daw-sounds check` ends with the names of the rough and the broken sounds. A sound is broken if it clicks,
+clips, is silent or jumps by more than 6 dB from one key to the next, between keys 36 and 96 at velocity 80
+or more. `assets/sounds/gm-basic.json` lists both kinds: 28 sounds are left out and 106 of the other 164
+are marked rough. Strings Slow is uneven too, but stays because a preset plays it.

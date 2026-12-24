@@ -59,6 +59,7 @@ private:
     double shownY = 0.0;
 
     void takePlace();                                           // from the view, if something else has moved it
+    void startFromView();
     void showPlace (double ticksPerPixel);
     void showZoomed (double ticksPerPixel);
     void show (const TimeAxis&, double newY);
