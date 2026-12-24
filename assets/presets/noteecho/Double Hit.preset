@@ -1,0 +1,9 @@
+device = noteecho
+category = notes echo
+character = plucky
+tags = flam double
+
+time = 1/16
+repeats = 1
+velocity = 75%
+length = 50%

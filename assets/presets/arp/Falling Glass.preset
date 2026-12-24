@@ -1,0 +1,10 @@
+device = arp
+category = notes arp
+character = glassy
+tags = down octaves bells
+
+order = Down
+octaves = 3
+gate = 100%
+velocity = Falling
+loudness = 35%

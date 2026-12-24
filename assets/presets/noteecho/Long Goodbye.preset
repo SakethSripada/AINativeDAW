@@ -1,0 +1,9 @@
+device = noteecho
+category = notes echo
+character = long soft
+tags = ambient long tail
+
+time = 1/4D
+repeats = 6
+velocity = 82%
+length = 150%

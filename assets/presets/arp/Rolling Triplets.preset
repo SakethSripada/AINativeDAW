@@ -1,0 +1,9 @@
+device = arp
+category = notes arp
+character = pulsing
+tags = triplets trap bells
+
+order = Up Down
+rate = 1/8T
+octaves = 2
+gate = 60%

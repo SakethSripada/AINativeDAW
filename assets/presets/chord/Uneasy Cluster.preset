@@ -1,0 +1,9 @@
+device = chord
+category = notes chord
+character = tense dark
+tags = horror dissonant
+
+type = Own Notes
+note1 = 1st
+note2 = 6st
+note3 = 11st

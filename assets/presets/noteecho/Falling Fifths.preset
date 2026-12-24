@@ -1,0 +1,10 @@
+device = noteecho
+category = notes echo
+character = dark
+tags = fifth down
+
+time = 1/8
+pitch = -7st
+repeats = 3
+velocity = 85%
+inKey = On

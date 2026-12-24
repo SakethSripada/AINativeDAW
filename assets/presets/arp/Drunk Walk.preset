@@ -1,0 +1,9 @@
+device = arp
+category = notes arp
+character = evolving
+tags = random steps neighbours
+
+order = Walk
+octaves = 2
+gate = 70%
+pattern = x x _ x x!80 x _ x!70

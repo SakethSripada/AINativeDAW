@@ -1,0 +1,9 @@
+device = chord
+category = notes chord
+character = plucky
+tags = strum guitar alternate
+
+type = Minor Seventh
+strum = 45ms
+direction = Alternate
+tilt = -20%

@@ -1,0 +1,29 @@
+chain
+category = pluck arp
+character = glassy airy
+genres = plugg pluggnb trap
+tags = bells triplets winter
+macro1 = Tone: wavetable.osc2.level -30dB..-8dB
+macro2 = Movement: arp.octaves 1..3
+macro3 = Shape: wavetable.env1.decay 0.3s..1.8s
+macro4 = Space: reverb.mix 0%..45%
+
+[arp]
+order = Up Down
+rate = 1/8T
+octaves = 2
+
+[wavetable]
+osc1.position = 0%
+osc2.on = On
+osc2.octave = 2
+osc2.position = 0%
+osc2.level = -14dB
+env1.decay = 0.9s
+env1.sustain = -60dB
+env1.release = 0.7s
+level = -2.7dB
+
+[reverb]
+decay = 2.4s
+mix = 22%

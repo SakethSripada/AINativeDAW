@@ -1,0 +1,28 @@
+chain
+category = chords strum
+character = warm soft
+genres = rnb pluggnb lofi
+tags = one finger chords guitar
+macro1 = Tone: wavetable.filter1.cutoff 600Hz..5kHz
+macro2 = Movement: chord.strum 0ms..220ms
+macro3 = Shape: wavetable.env1.decay 0.3s..2s
+macro4 = Space: reverb.mix 0%..45%
+
+[chord]
+type = Minor Ninth
+strum = 70ms
+tilt = 25%
+
+[wavetable]
+osc1.position = 33.3%
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 1.8kHz
+env1.decay = 1s
+env1.sustain = -24dB
+env1.release = 0.35s
+level = -5.5dB
+
+[reverb]
+decay = 1.8s
+mix = 18%

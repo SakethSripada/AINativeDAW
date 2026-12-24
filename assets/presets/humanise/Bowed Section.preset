@@ -1,0 +1,9 @@
+device = humanise
+category = notes feel
+character = soft
+tags = strings legato length
+
+time = 35ms
+velocity = 7
+length = 25%
+drift = 40%

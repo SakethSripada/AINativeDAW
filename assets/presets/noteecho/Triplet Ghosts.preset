@@ -1,0 +1,9 @@
+device = noteecho
+category = notes echo
+character = lofi
+tags = triplet ghost quiet
+
+time = 1/8T
+repeats = 2
+velocity = 45%
+length = 50%

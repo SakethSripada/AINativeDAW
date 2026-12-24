@@ -1,0 +1,7 @@
+device = noteecho
+category = notes echo
+character = clean
+tags = eighths repeat
+
+repeats = 4
+velocity = 75%

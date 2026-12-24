@@ -1,0 +1,10 @@
+device = chord
+category = notes chord
+character = soft
+tags = strum ballad guitar
+
+type = Added Ninth
+inKey = On
+strum = 140ms
+tilt = 35%
+spread = 1
