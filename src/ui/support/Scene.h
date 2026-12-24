@@ -54,6 +54,7 @@ struct AudioItem
     bool loops = false, reversed = false;
     float gain = 1.0f;
     Ticks fadeIn = 0, fadeOut = 0;
+    te::AudioFadeCurve::Type fadeInCurve = te::AudioFadeCurve::linear, fadeOutCurve = te::AudioFadeCurve::linear;
 };
 
 struct ClipItem

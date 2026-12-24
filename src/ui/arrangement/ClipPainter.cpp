@@ -1,4 +1,5 @@
 #include "ClipPainter.h"
+#include "ui/support/FadePath.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/PixelGrid.h"
 #include "ui/theme/Surface.h"
@@ -132,8 +133,9 @@ void ClipPainter::paintWaveform (juce::Graphics& g, const AudioItem& audio, cons
         if (at >= total) continue;
         const auto peak = audio.reversed ? waveform.between (total - at - width, total - at) : waveform.between (at, at + width);
 
-        const double fade = juce::jmin (fadeIn > 0 ? (x - left) / fadeIn : 1.0, fadeOut > 0 ? (right - x) / fadeOut : 1.0, 1.0);
-        const float scale = audio.gain * (float) juce::jmax (0.0, fade) * half / 127.0f;
+        float scale = audio.gain * half / 127.0f;
+        if (fadeIn > 0 && x < left + fadeIn)    scale *= te::AudioFadeCurve::alphaToGainForType (audio.fadeInCurve, (float) juce::jlimit (0.0, 1.0, (x - left) / fadeIn));
+        if (fadeOut > 0 && x > right - fadeOut) scale *= te::AudioFadeCurve::alphaToGainForType (audio.fadeOutCurve, (float) juce::jlimit (0.0, 1.0, (right - x) / fadeOut));
         const float top = juce::jmin (half, (float) peak.high * scale), bottom = juce::jmax (-half, (float) peak.low * scale);
         rectangles.addWithoutMerging ({ (float) x, middle - top - 0.25f, (float) column, juce::jmax (0.5f, top - bottom + 0.5f) });
     }
@@ -141,12 +143,16 @@ void ClipPainter::paintWaveform (juce::Graphics& g, const AudioItem& audio, cons
     g.fillRectList (rectangles);
 }
 
-void ClipPainter::paintFades (juce::Graphics& g, const ArrangementLayout::Block& block, juce::Rectangle<float> area, juce::Rectangle<float> content, const TimeAxis& axis, bool showHandles)
+void ClipPainter::paintFades (juce::Graphics& g, const AudioItem& audio, const ArrangementLayout::Block& block, juce::Rectangle<float> area, juce::Rectangle<float> content, const TimeAxis& axis, bool showHandles)
 {
     const float top = content.getY(), bottom = content.getBottom();
-    const auto line = [&] (Ticks silent, Ticks full) { g.drawLine ((float) axis.toX (silent), bottom, (float) axis.toX (full), top, 1.0f); };
-    if (block.fadeIn > 0)  line (block.start, block.start + block.fadeIn);
-    if (block.fadeOut > 0) line (block.end, block.end - block.fadeOut);
+    const auto line = [&] (Ticks silent, Ticks full, te::AudioFadeCurve::Type type)
+    {
+        const auto path = fadePath (type, { (float) axis.toX (silent), bottom }, { (float) axis.toX (full), top });
+        g.strokePath (path, juce::PathStrokeType (1.0f));
+    };
+    if (block.fadeIn > 0)  line (block.start, block.start + block.fadeIn, audio.fadeInCurve);
+    if (block.fadeOut > 0) line (block.end, block.end - block.fadeOut, audio.fadeOutCurve);
     if (! showHandles) return;
 
     const auto [fadeIn, fadeOut] = ArrangementLayout::fadeHandles (block, axis);
@@ -188,7 +194,7 @@ void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const Arrangemen
             const auto entry = waveforms.get (clip->audio->file);
             if (entry.state == Waveforms::State::unreadable)                         title = "File missing: " + title;
             else if (entry.waveform != nullptr && area.getHeight() >= (float) clipHeightForBody) paintWaveform (g, *clip->audio, *entry.waveform, block, content, axis, visible);
-            if (area.getHeight() >= 32.0f) paintFades (g, block, area, content, axis, showsHandles);
+            if (area.getHeight() >= 32.0f) paintFades (g, *clip->audio, block, area, content, axis, showsHandles);
         }
         else if (pattern != nullptr && (area.getHeight() >= (float) clipHeightForBody || isPart))
         {

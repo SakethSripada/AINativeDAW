@@ -1,4 +1,5 @@
 #include "AudioCanvas.h"
+#include "ui/support/FadePath.h"
 #include "ui/support/TimeText.h"
 #include "ui/theme/TrackColors.h"
 
@@ -108,17 +109,8 @@ void AudioCanvas::paintFades (juce::Graphics& g) const
 
         if (std::abs (full - silent) >= 1.0)
         {
-            juce::Path curve;
-            constexpr int parts = 32;
-            for (int i = 0; i <= parts; ++i)
-            {
-                const float alpha = (float) i / parts, gain = te::AudioFadeCurve::alphaToGainForType (isOut ? state.fadeOutCurve : state.fadeInCurve, alpha);
-                const juce::Point<float> p { (float) (silent + (full - silent) * alpha), area.getBottom() - 2.0f - gain * (area.getHeight() - 4.0f) };
-                if (i == 0) curve.startNewSubPath (p); else curve.lineTo (p);
-            }
-
             g.setColour (color::text2);
-            g.strokePath (curve, juce::PathStrokeType (1.2f));
+            g.strokePath (fadePath (isOut ? state.fadeOutCurve : state.fadeInCurve, { (float) silent, area.getBottom() - 2.0f }, { (float) full, area.getY() + 2.0f }), juce::PathStrokeType (1.2f));
             drawHandle (g, curveHandle (isOut), hovered.zone == (isOut ? Zone::fadeOutCurve : Zone::fadeInCurve) ? color::select : color::text2, 7.0f);
         }
 

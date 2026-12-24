@@ -355,6 +355,8 @@ AudioItem toAudio (const te::WaveAudioClip& clip)
     item.gain = juce::Decibels::decibelsToGain (clip.getGainDB());
     item.fadeIn = toTicks (clip.getFadeIn());
     item.fadeOut = toTicks (clip.getFadeOut());
+    item.fadeInCurve = clip.getFadeInType();
+    item.fadeOutCurve = clip.getFadeOutType();
     return item;
 }
 
