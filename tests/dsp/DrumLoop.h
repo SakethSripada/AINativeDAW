@@ -40,7 +40,13 @@ struct DrumLoop
 
             if (kick)   loop.add (start, random, 0.8f, 0.25, 0);
             if (snare)  loop.add (start, random, 0.7f, 0.15, 1);
-            if (hat)    loop.add (start, random, 0.15f + 0.2f * random.unipolar(), 0.03 + 0.03 * random.unipolar(), 2);
+            if (hat)
+            {
+                // One after the other, as compilers don't agree on the order of arguments.
+                const float level = 0.15f + 0.2f * random.unipolar();
+                const double decay = 0.03 + 0.03 * random.unipolar();
+                loop.add (start, random, level, decay, 2);
+            }
         }
 
         // Room noise 60 dB down.

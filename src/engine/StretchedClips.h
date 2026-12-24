@@ -45,7 +45,7 @@ private:
     const juce::File folder;
     std::map<juce::String, Job> jobs;                   // by the key of the file; one that failed stays, so that it isn't tried again and again
     std::shared_ptr<bool> isAlive = std::make_shared<bool> (true);
-    juce::ThreadPool pool { juce::ThreadPoolOptions().withNumberOfThreads (2).withThreadName ("Stretching").withDesiredThreadPriority (juce::Thread::Priority::low) };
+    std::unique_ptr<juce::ThreadPool> pool;             // once there is something to do, as ending its threads takes time
 
     void finished (const juce::String& key);
     juce::File fileFor (const audio::StretchOrder& o) const     { return folder.getChildFile (o.key() + ".wav"); }

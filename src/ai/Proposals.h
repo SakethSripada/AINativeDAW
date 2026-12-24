@@ -102,6 +102,8 @@ private:
     juce::ListenerList<Listener> listeners;
 
     Result<Proposal*> findOpen (int number);
+    void markAccepted (int number, int revision);
     void changed();
+    std::shared_ptr<bool> isAlive = std::make_shared<bool> (true);
 };
 }

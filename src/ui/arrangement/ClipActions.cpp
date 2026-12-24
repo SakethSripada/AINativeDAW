@@ -5,7 +5,6 @@
 #include "commands/Properties.h"
 #include "commands/RenderCommands.h"
 #include "base/Text.h"
-#include "ui/support/BusyCursor.h"
 #include "ui/support/Snap.h"
 
 namespace daw::ui
@@ -229,11 +228,9 @@ void ClipActions::makeUnique()
 /** The first of the new clips is shown, as there is one for each track. */
 void ClipActions::bounce (bool withEffects)
 {
-    const BusyCursor busy;
-    commands::ClipBounce::Args args { refs(), {} };
-    if (! withEffects) args.effects = false;
-    const auto made = workspace.perform<commands::ClipBounce> (args, args.clips.size() == 1 ? "Bounce clip" : "Bounce clips");
-    if (const auto* c = made ? workspace.scene.clip (made->number) : nullptr) workspace.selection.selectClip (c->number, c->owner, c->pattern);
+    juce::StringArray clips;
+    for (auto& ref : refs()) clips.add (toJuce (Ref (ref).toString()));
+    workspace.render (clips.size() == 1 ? "Bounce clip" : "Bounce clips", "clip.bounce([" + clips.joinIntoString (", ") + "]" + (withEffects ? "" : ", effects=off") + ")");
 }
 
 bool ClipActions::canHandOver() const

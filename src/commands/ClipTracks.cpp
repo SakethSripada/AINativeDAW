@@ -86,7 +86,7 @@ Status moveToTrack (Transaction& t, const std::vector<clips::Clip>& found, Track
         for (int& number : takes) number = now.at (number);
         if (const int before = Project::numberOf (c.notes.pattern); now.at (before) != before) patterns::setPattern (p, c.notes, patterns::find (p, now.at (before)));
         takes::setPatterns (p, c, takes);
-        c.notes.clips.front()->moveTo (*target);
+        clips::moveToTrack (p, *c.notes.clips.front(), *target);
     }
 
     return Ok {};

@@ -1,4 +1,5 @@
 #include "MainView.h"
+#include "commands/RenderJobs.h"
 #include "engine/EngineHost.h"
 #include "ui/library/Adding.h"
 #include "ui/library/Picker.h"
@@ -30,6 +31,7 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     dropGuide.onDrop = [this] (const Drop& drop) { return adding::run (workspace, drop.label, drop.script); };
 
     workspace.onProblem = [this] (juce::String text) { hints.say (text); };
+    hints.onCancelWork = [this] { workspace.session.renderJobs().cancel(); };
     workspace.onDone = [this] (juce::String text) { hints.say (text, false); };
     workspace.onGo = [this] (const Destination& d, bool toFront) { go (d, toFront); };
     workspace.onShowAutomation = [this] (AutomationKey key) { arrangement->showAutomation (key); };
@@ -248,6 +250,8 @@ void MainView::frame (double seconds)
 {
     typing.releaseUnheld();
     hints.frame();
+    const auto& jobs = workspace.session.renderJobs();
+    hints.setWork (jobs.isBusy() ? toJuce (jobs.label()) : juce::String(), jobs.progress());
     if (app.exportProgress) transportBar.setExportProgress (app.exportProgress());
     if (seconds - lastStatus < 0.5 || ! app.audioStatus) return;
     lastStatus = seconds;

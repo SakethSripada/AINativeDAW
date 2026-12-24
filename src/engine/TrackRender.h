@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/ReversedFiles.h"
+#include "engine/StemTracks.h"
 #include "model/Project.h"
 #include <atomic>
 
@@ -30,7 +32,35 @@ struct RenderedTrack
     float peak = 0;                                     // as a factor; 0 for silence
 };
 
-/** Renders a copy of the project into a file with 32 bits, before returning. The delay of devices is taken out,
-    so that the file begins exactly where it was asked to. Message thread. */
+/** Renders a copy of the project into a file with 32 bits. The delay of devices is taken out, so that the file
+    begins exactly where it was asked to. Made and deleted on the message thread. */
+class TrackRenderJob
+{
+public:
+    static Result<std::unique_ptr<TrackRenderJob>> create (const Project&, const TrackRenderRequest&);
+    ~TrackRenderJob();
+
+    /** Once. Any thread; the message loop has to run if it is another one than the message thread, which must
+        be a juce::Thread that is told to exit before anything waits for it. */
+    Result<RenderedTrack> run (const juce::File& destination, const std::atomic<bool>& isCanceled, std::atomic<float>& progress);
+
+    /** The numbers of the tracks that have a part in it. */
+    const std::vector<int>& involved() const        { return numbers; }
+
+private:
+    TrackRenderJob (std::unique_ptr<Project>, const TrackRenderRequest&, ReversedFiles);
+
+    const TrackRenderRequest request;
+    ReversedFiles reversed;                             // before the copy, which plays them
+    const std::unique_ptr<Project> copy;
+    std::unique_ptr<te::Edit::ScopedRenderStatus> renderStatus;
+    std::vector<te::Track*> targets;
+    std::vector<int> numbers;
+    std::unique_ptr<StemTracks> stems;
+
+    te::TimePosition timeOf (notation::Ticks) const;
+};
+
+/** The same before returning, for what may wait. Message thread. */
 Result<RenderedTrack> renderTracks (const Project&, const TrackRenderRequest&, const juce::File& destination);
 }

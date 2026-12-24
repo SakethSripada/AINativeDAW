@@ -1,4 +1,5 @@
 #include "Workspace.h"
+#include "commands/RenderJobs.h"
 #include "commands/PluginCommands.h"
 #include "plugins/PluginLibrary.h"
 #include "ui/support/NoteEdits.h"
@@ -19,6 +20,11 @@ Workspace::Workspace (commands::Session& s, Transport& t, FrameClock& c)
     recording.onProblem = [this] (const Error& e) { report (e); };
     recording.onRecorded = [this] (int clip) { if (const auto* c = scene.clip (clip)) open ({ .view = viewFor (c->owner), .clip = clip }); };
     recording.onChange = [this] { listeners.call ([] (Listener& l) { l.recordingChanged(); }); };
+    session.renderJobs().onOver = [this] (const std::string& label, const auto& outcome)
+    {
+        if (! outcome) report (outcome.error());
+        else if (onDone) onDone (toJuce (label) + " is done");
+    };
     knobs.onProblem = [this] (const Error& e) { report (e); };
     knobs.onConnected = [this] (juce::String text) { if (onDone) onDone (std::move (text)); };
     library::Catalog::get().setPlugins (commands::pluginSounds (session.project().edit().engine));
@@ -28,6 +34,7 @@ Workspace::Workspace (commands::Session& s, Transport& t, FrameClock& c)
 Workspace::~Workspace()
 {
     transport.onJump = nullptr;
+    session.renderJobs().onOver = nullptr;
     clock.remove (levels);
     plugins::PluginLibrary::of (session.project().edit().engine).removeChangeListener (this);
     selection.removeListener (this);
@@ -104,6 +111,13 @@ void Workspace::setMarks (Marks m)
 {
     currentMarks = std::move (m);
     listeners.call ([] (Listener& l) { l.marksChanged(); });
+}
+
+void Workspace::render (const juce::String& label, const juce::String& script)
+{
+    commands::Session::ScriptOptions options;
+    options.label = label.toStdString();
+    if (const auto status = session.renderJobs().start (script.toStdString(), options, [] (auto&) {}); ! status) report (status.error());
 }
 
 //==============================================================================

@@ -79,7 +79,7 @@ TEST_CASE ("nothing changes where there is nothing to stretch", "[dsp][stretch]"
     for (std::size_t i = 0; i < result.size(); ++i)
         if (const float off = std::abs (result[i] - loop.audio[i]); off > worst) { worst = off; place = i; }
     INFO ("material " << (int) material << ", at sample " << place);
-    CHECK (worst < (material == Material::voice ? 1.0e-4f : 0.04f));        // hits fade into each other
+    CHECK (worst < 1.0e-4f);
 }
 
 TEST_CASE ("stretched drums keep their attacks", "[dsp][stretch]")

@@ -104,6 +104,12 @@ before the devices of a track, after them, or after its fader and groups. `track
 `track.frozen` use it. A frozen track (`ids::isFrozen`) has one clip with its sound (`ids::isFreeze`), and what rests is
 marked with `ids::restsFrozen`, so that only that is woken again.
 
+Scripts with these commands go through `RenderJobs` (`src/commands/RenderJobs.h`), so that nobody waits for a render.
+The script first runs on a copy that collects what has to be recorded (`Renders`),
+each with a snapshot of the project at that line; then a thread makes the files; then the script runs on the project
+and takes them, as one step. It doesn't if the tracks that were recorded have changed. Without `RenderJobs`, as in
+tests, the files are made while the script runs.
+
 **Knobs of controllers** (`ControlLinks.h`, `src/recording/Knobs.h`). Links of a project name an object and a
 property. Those for all projects are in `Controllers.txt` beside the settings and name a kind of thing, which is
 looked for on the track being worked on. A knob waits until it passes the value, so that nothing jumps.

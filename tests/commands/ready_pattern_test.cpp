@@ -343,6 +343,6 @@ TEST_CASE_METHOD (SessionFixture, "what a ready pattern can't follow is said", "
 {
     run ("song.meter = '3/4'");
     CHECK (contains (run ("pattern.use('House Beat')").notices.at (0), "4/4"));
-    run ("song.meter = '4/4'; song.key = 'C pentatonic'");
+    run ("song.meter = '4/4'; song.key = 'C major pentatonic'");
     CHECK (contains (run ("pattern.use('House Melody')").notices.at (0), "stays in Cm"));
 }

@@ -135,7 +135,7 @@ StretchedClips::~StretchedClips()
 {
     *isAlive = false;
     for (auto& [key, job] : jobs) *job.isCanceled = true;
-    pool.removeAllJobs (true, -1);
+    if (pool != nullptr) pool->removeAllJobs (true, -1);
 }
 
 std::optional<StretchedClips::Kept> StretchedClips::find (te::WaveAudioClip& clip, bool isForRendering)
@@ -172,7 +172,8 @@ std::optional<StretchedClips::Kept> StretchedClips::find (te::WaveAudioClip& cli
     auto& job = jobs[key];
     job.waiting.push_back ({ te::Edit::WeakRef (&clip.edit), clip.itemID });
 
-    pool.addJob ([this, key, order = plan->order, file, isCanceled = job.isCanceled, alive = isAlive]
+    if (pool == nullptr) pool = std::make_unique<juce::ThreadPool> (juce::ThreadPoolOptions().withNumberOfThreads (2).withThreadName ("Stretching").withDesiredThreadPriority (juce::Thread::Priority::low));
+    pool->addJob ([this, key, order = plan->order, file, isCanceled = job.isCanceled, alive = isAlive]
     {
         for (int i = 0; i < 25 && ! *isCanceled; ++i) juce::Thread::sleep (10);
         if (*isCanceled || ! audio::writeStretched (order, file, *isCanceled)) return;

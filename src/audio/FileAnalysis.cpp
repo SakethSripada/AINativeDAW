@@ -152,6 +152,8 @@ juce::String knownProblem (const juce::File& file)
     return known != nullptr ? known->problem : juce::String();
 }
 
+bool isAnalyzed (const juce::File& file)     { return knownAnalysis (file) != nullptr; }
+
 void analyzeSoon (const juce::File& file)
 {
     if (knownAnalysis (file) != nullptr) return;

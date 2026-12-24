@@ -38,17 +38,24 @@ private:
         juce::uint32 deadline = 0;
     };
 
+    /** An edit that is being rendered. Its answer is empty once it was given. */
+    struct Rendering { std::shared_ptr<std::optional<Reply>> answer; juce::uint32 deadline = 0; };
+    static constexpr juce::uint32 renderPatience = 20000;
+
     commands::Session& session;
     ai::Proposals& proposals;
     Playback& playback;
     const library::SoundLibrary* sounds = nullptr;
     AgentExports& exports;
     std::vector<Waiting> waiting;
+    std::vector<Rendering> rendering;
     Listening listening { session, proposals };
 
     ToolResult read (const ToolCall&);
     ToolResult edit (const ToolCall&);
     ToolResult act (const ToolCall&);
+    bool isRendering (const ToolCall&) const;
+    void render (ToolCall, Reply);
 
     bool shouldWait (const ToolCall&) const;
     void finishWaiting (bool proposalsChanged);

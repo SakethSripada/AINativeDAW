@@ -1,6 +1,7 @@
 #include "Tools.h"
 #include "base/Text.h"
 #include "commands/Query.h"
+#include "commands/RenderJobs.h"
 #include "mcp/ActCommands.h"
 #include "mcp/ProposalText.h"
 #include "mcp/protocol/ToolDefinitions.h"
@@ -53,6 +54,7 @@ Tools::~Tools()
     session.removeListener (this);
     proposals.removeListener (this);
     for (auto& w : waiting) w.reply (failure ("the project was closed"));
+    for (auto& r : rendering) if (const auto last = std::exchange (*r.answer, std::nullopt)) (*last) (failure ("the project was closed"));
 }
 
 void Tools::call (ToolCall c, Reply reply)
@@ -69,6 +71,7 @@ void Tools::call (ToolCall c, Reply reply)
     }
 
     if (c.tool == "read")       return reply (read (c));
+    if (c.tool == "edit" && isRendering (c)) return render (std::move (c), std::move (reply));
     if (c.tool == "edit")       return reply (edit (c));
     if (c.tool == "act")        return reply (act (c));
     if (c.tool == "listen")     return listening.call (std::move (c), std::move (reply));
@@ -169,6 +172,39 @@ ToolResult Tools::edit (const ToolCall& c)
     return { text + others };
 }
 
+/** Whether an edit has to record something before it can change the project. */
+bool Tools::isRendering (const ToolCall& c) const
+{
+    const auto mode = textAt (c.arguments, "mode");
+    return mode != "check" && mode != "propose" && proposals.permission() == ai::Permission::applyDirectly
+        && textAt (c.arguments, "script").size() <= maxScriptBytes && commands::RenderJobs::isNeededFor (textAt (c.arguments, "script"));
+}
+
+/** Answers when it is done, or after a while that it goes on. */
+void Tools::render (ToolCall c, Reply reply)
+{
+    const auto base = numberAt (c.arguments, "base");
+    auto options = proposals.optionsFor (juce::String (juce::CharPointer_UTF8 (textAt (c.arguments, "label").c_str())).trim().substring (0, 80).toStdString(), c.client);
+    options.base = base;
+    const auto others = base ? changesByOthers (session, *base, c.client) : std::string();
+    const auto answer = std::make_shared<std::optional<Reply>> (std::move (reply));
+
+    const auto started = session.renderJobs().start (textAt (c.arguments, "script"), options, [answer, others] (const auto& outcome)
+    {
+        if (const auto last = std::exchange (*answer, std::nullopt)) (*last) (outcome ? ToolResult { outcome->toString() + others } : failure ("nothing applied\n" + outcome.error().message));
+    });
+
+    if (! started)
+    {
+        if (const auto last = std::exchange (*answer, std::nullopt)) (*last) (failure ("nothing applied\n" + started.error().message));
+        return;
+    }
+
+    if (! *answer) return;
+    rendering.push_back ({ answer, juce::Time::getMillisecondCounter() + renderPatience });
+    startTimer (250);
+}
+
 ToolResult Tools::act (const ToolCall& c)
 {
     const auto script = textAt (c.arguments, "script");
@@ -199,7 +235,7 @@ void Tools::finishWaiting (bool isAboutProposals)
         w.reply (read (w.call));
     }
 
-    if (waiting.empty()) stopTimer();
+    if (waiting.empty() && rendering.empty()) stopTimer();
 }
 
 void Tools::projectChanged (const commands::Step&)      { finishWaiting (false); }
@@ -209,6 +245,12 @@ void Tools::timerCallback()
 {
     const auto now = juce::Time::getMillisecondCounter();
 
+    std::erase_if (rendering, [&] (auto& r)
+    {
+        if (*r.answer && now >= r.deadline) (*std::exchange (*r.answer, std::nullopt)) ({ session.renderJobs().status() + "; act rendering() says when it is done, and rendering(cancel=on) stops it" });
+        return ! *r.answer;
+    });
+
     for (auto& w : std::exchange (waiting, {}))
     {
         if (*w.call.isCanceled) continue;
@@ -216,6 +258,6 @@ void Tools::timerCallback()
         else                   waiting.push_back (std::move (w));
     }
 
-    if (waiting.empty()) stopTimer();
+    if (waiting.empty() && rendering.empty()) stopTimer();
 }
 }
