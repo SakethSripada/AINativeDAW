@@ -3,7 +3,7 @@ category = keys organ
 character = warm short hollow
 genres = afro hiphop
 tags = offbeat
-macro1 = Tone: organ.drawbar5 0..7, organ.drawbar4 0..8, organ.level 4.5dB..-0.5dB
+macro1 = Tone: organ.drawbar5 0..7, organ.drawbar4 0..8, organ.level 5.6dB..0.6dB
 macro2 = Movement: rotary.hornSlow 0.3Hz..3Hz, rotary.drumSlow 0.25Hz..2.6Hz
 macro4 = Space: reverb.mix 0%..60%
 
@@ -16,14 +16,14 @@ bass = -3dB
 drawbar1 = 6
 drawbar2 = 0
 drawbar3 = 4
-drawbar4 = 8
+drawbar4 = 4
 drawbar5 = 0
 drawbar6 = 6
 drawbar7 = 0
 drawbar8 = 0
 drawbar9 = 0
 velocity = 68%
-level = 3.5dB
+level = 4.6dB
 
 [rotary]
 speed = Slow
