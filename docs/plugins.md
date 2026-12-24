@@ -16,7 +16,9 @@ Plugins of others work beside the built-in devices: in the library, in commands 
 
 - **Parameters** by the plugin's own names and texts, also for automation and modulation.
 - **Windows** of the plugin's own. What is done in them becomes steps that can be undone.
-- **Presets**: programs, `.vstpreset` files, and own ones (`plugin.savePreset`).
+- **Automation** by moving a knob in the plugin's window while the song plays, with **Write** on.
+- **Presets**: programs that have names, `.vstpreset` files, and own ones (`plugin.savePreset`).
+- **Freezing** a track with plugins.
 - **Sidechain**, and **outputs** on tracks of their own (`device.output`), which go on when the plugin's track is muted.
 - **Slides, fine tuning and pan of single notes** with `mpe=on`, for plugins that understand MPE.
 - **Delay** is made up for, and reported again when a plugin changes it.
@@ -74,7 +76,11 @@ What the reasons mean:
 `plugin.retry('name')` examines one again, and so does the search once its file has changed.
 
 A song keeps the settings of a plugin that is missing or blocked, and says why. The sound passes a missing effect; a
-missing instrument is silent. Either comes back with its settings as soon as a search finds it.
+missing instrument is silent. The program says which are missing when the song is opened. Either comes back with its settings
+as soon as a search finds it.
+
+A plugin that crashes while the song **plays** still takes the program down. The song is offered again from its last automatic copy.
+[What it would take to change that](plugin-processes.md).
 
 ## What was tried
 
@@ -84,6 +90,8 @@ Linux it ran over about 770 VST3, CLAP and LV2 plugins, and over the windows of 
 sfizz, Dragonfly Reverb, the Zam, DPF and mda plugins, Calf, LSP, x42, ZynAddSubFX, Geonkick, synthv1 and its siblings, and the
 examples of the VST3 SDK and of iPlug2. Dexed, Surge XT, sfizz and Dragonfly were also played in the application, and changed,
 copied, deleted and brought back meanwhile, and their windows used: two at once, dragged, resized, closed by a key, and undone.
+Surge XT and ZamComp went the whole way of a song: found at the first start, added from the picker, automated from their windows,
+saved as presets, frozen, saved, closed with a window open, recovered after the program was ended, and opened without ZamComp.
 
 Nearly all did everything. What was left:
 
@@ -111,4 +119,3 @@ should try these first:
   each colon.
 - **On both:** the tests that use the whole application, among them the one in which a plugin takes it down, only run on Linux.
 - **Plugins with a dongle or a license window**, which may take longer than the minute a search waits.
-- Freezing tracks, which the program doesn't have yet.
