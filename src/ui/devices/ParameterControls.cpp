@@ -44,6 +44,7 @@ ParameterKnob::ParameterKnob (ShownDevice& d, std::string_view name, juce::Strin
     : ParameterControl (d, name, std::move (l)), faceHeight ((int) size + 2), knob (parameterSpec (info(), label), size, info().min < 0 && info().max > 0 && info().choices.empty())
 {
     addAndMakeVisible (knob);
+    knob.setCap (device.look().cap);
     knob.setTooltip (toJuce (info().description));
     connect (knob, device, index);
 
@@ -70,7 +71,7 @@ void ParameterKnob::paint (juce::Graphics& g)
     g.setColour (isEnabled() ? color::text2 : color::textOff);
     drawText (g, label, TextStyle::small, text.removeFromTop (13), juce::Justification::centred);
     g.setColour (isEnabled() ? color::text : color::textOff);
-    drawText (g, knob.text(), TextStyle::small, text.removeFromTop (13), juce::Justification::centred);
+    drawText (g, knob.text(), TextStyle::body, text.removeFromTop (13), juce::Justification::centred);
 }
 
 //==============================================================================
@@ -111,7 +112,8 @@ void SliderBar::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds();
     drawSunk (g, area.toFloat(), size::radiusItem);
-    const auto fill = ! isEnabled() ? color::valueOff : isMouseOverOrDragging() ? color::valueHover : color::value;
+    const auto lit = tint.isTransparent() ? color::value : color::well.interpolatedWith (tint, 0.30f);
+    const auto fill = ! isEnabled() ? color::valueOff : isMouseOverOrDragging() ? lit.interpolatedWith (juce::Colours::white, 0.07f) : lit;
     const float end = std::round ((float) fraction() * (float) area.getWidth()), middle = std::round ((float) area.getWidth() * 0.5f);
 
     if (! isBipolar) drawValue (g, area.toFloat(), end, fill, size::radiusItem);
@@ -122,7 +124,7 @@ void SliderBar::paint (juce::Graphics& g)
     {
         const auto line = area.toFloat().reduced (3.0f, 0.0f);
         const auto xOf = [&] (double f) { return line.getX() + (float) f * line.getWidth(); };
-        g.setColour (color::meterMid);
+        g.setColour (color::modulation);
         g.fillRect (juce::Rectangle<float> (xOf (moved->from), line.getBottom() - 2.5f, xOf (moved->to) - xOf (moved->from), 1.2f));
         g.fillEllipse (juce::Rectangle<float> (4.0f, 4.0f).withCentre ({ xOf (moved->now), line.getBottom() - 2.0f }));
     }
@@ -140,6 +142,7 @@ void SliderBar::paint (juce::Graphics& g)
 ParameterSlider::ParameterSlider (ShownDevice& d, std::string_view name, juce::String l) : ParameterControl (d, name, std::move (l)), bar (parameterSpec (info(), label))
 {
     addAndMakeVisible (bar);
+    bar.setTint (device.color());
     bar.setTooltip (toJuce (info().description));
     connect (bar, device, index);
     bar.onMenu = [this] { showMenu ([this] { bar.showEditor(); }); };

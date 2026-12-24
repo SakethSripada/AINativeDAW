@@ -27,7 +27,7 @@ class GatePatternList final : public juce::Component, public HintSource
 public:
     static constexpr int columns = 8, rows = 4;
 
-    explicit GatePatternList (ShownDevice& d) : device (d)      { setOpaque (true); }
+    explicit GatePatternList (ShownDevice& d) : device (d)      {}
 
     void refresh();
     void paint (juce::Graphics&) override;

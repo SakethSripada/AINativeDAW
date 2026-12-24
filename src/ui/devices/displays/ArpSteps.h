@@ -10,7 +10,7 @@ namespace daw::ui
 class ArpSteps final : public juce::Component, public HintSource
 {
 public:
-    explicit ArpSteps (ShownDevice& d) : device (d)         { setOpaque (true); }
+    explicit ArpSteps (ShownDevice& d) : device (d)         {}
 
     void refresh();
     void paint (juce::Graphics&) override;

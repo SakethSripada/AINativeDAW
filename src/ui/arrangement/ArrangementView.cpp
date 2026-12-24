@@ -9,7 +9,7 @@ namespace daw::ui
 {
 namespace
 {
-constexpr int rulerHeight = 28, scrollBarSize = 14;
+constexpr int rulerHeight = 28, scrollBarSize = 14, titleWidth = 86;
 
 std::vector<Segmented::Option> toolOptions()
 {
@@ -25,8 +25,14 @@ ArrangementView::ArrangementView (Workspace& w)
     setTitle ("Arrangement");
     setOpaque (true);
 
-    for (auto* c : std::initializer_list<juce::Component*> { &canvas, &list, &sections, &songTime, &ruler, &tools, &snapChoice, &addTrack, &zoomOut, &zoomIn, &vertical, &horizontal })
+    for (auto* c : std::initializer_list<juce::Component*> { &canvas, &list, &sections, &songTime, &ruler, &toolRow, &addTrack, &vertical, &horizontal })
         addAndMakeVisible (c);
+
+    toolRow.add (tools,      { .group = 0, .importance = 3 });
+    toolRow.add (snapChoice, { .group = 1, .importance = 2 });
+    toolRow.add (zoomIn,     { .group = 2, .importance = 1, .side = ToolRow::Side::right });
+    toolRow.add (zoomOut,    { .group = 2, .importance = 1, .side = ToolRow::Side::right });
+    snapChoice.setIcon (Icon::magnet);
 
     canvas.timeline.onMoved = [this] { viewMoved(); };
     canvas.onClipMenu = [this] (int clip, Ticks at) { showClipMenu (clip, at); };
@@ -90,7 +96,6 @@ void ArrangementView::showGrid()
 {
     snapChoice.setSelected (gridId (state.grid));
     canvas.repaint();
-    repaint (magnetArea);
 }
 
 //==============================================================================
@@ -99,9 +104,7 @@ void ArrangementView::paint (juce::Graphics& g)
     g.fillAll (color::panel);
     const auto header = getLocalBounds().removeFromTop (size::header);
     g.setColour (color::text);
-    drawText (g, "Arrangement", TextStyle::strong, header.withTrimmedLeft (size::inset).withWidth (80));
-    g.setColour (state.grid == 0 ? color::textOff : color::text2);
-    drawIcon (g, Icon::magnet, magnetArea.toFloat(), 14.0f);
+    drawText (g, "Arrangement", TextStyle::strong, header.withTrimmedLeft (size::inset).withWidth (titleWidth));
 
     if (hasFocus) drawPill (g, juce::Rectangle<int> (size::inset, header.getBottom() - 5, 14, 2).toFloat(), color::on);         // as in the dock's tabs
 }
@@ -109,16 +112,7 @@ void ArrangementView::paint (juce::Graphics& g)
 void ArrangementView::resized()
 {
     auto area = getLocalBounds();
-    auto header = area.removeFromTop (size::header).withSizeKeepingCentre (getWidth(), size::controlHeight);
-    header.removeFromLeft (98);
-    tools.setBounds (header.removeFromLeft (tools.idealWidth()));
-    header.removeFromLeft (size::groupGap);
-    magnetArea = header.removeFromLeft (14);
-    header.removeFromLeft (size::relatedGap);
-    snapChoice.setBounds (header.removeFromLeft (80));
-    header.removeFromRight (size::relatedGap);
-    zoomIn.setBounds (header.removeFromRight (24));
-    zoomOut.setBounds (header.removeFromRight (24));
+    toolRow.setBounds (area.removeFromTop (size::header).withTrimmedLeft (size::inset + titleWidth).withTrimmedRight (size::relatedGap));
 
     auto top = area.removeFromTop (rulersHeight());
     addTrack.setBounds (top.removeFromLeft (size::trackHeader).withSizeKeepingCentre (addTrack.idealWidth(), size::controlHeight).withX (size::inset));

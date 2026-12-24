@@ -116,7 +116,7 @@ void WaveHistory::draw (juce::Graphics& g)
     g.fillRectList (before);
     g.setColour (device.color().withMultipliedAlpha (0.8f));
     g.fillRectList (after);
-    g.setColour (color::meterMid);
+    g.setColour (color::reduction);
     g.strokePath (line, juce::PathStrokeType (1.25f));
 
     const auto text = getLocalBounds().reduced (6, 4).removeFromBottom (14);

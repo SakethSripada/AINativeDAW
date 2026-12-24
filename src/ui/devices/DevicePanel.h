@@ -3,14 +3,15 @@
 #include "ui/devices/DeviceView.h"
 #include "ui/support/CanvasDrag.h"
 #include "ui/support/HeldDrag.h"
+#include "ui/theme/DeviceSurface.h"
 
 namespace daw::ui
 {
-/** One device in the chain: a header with its name and switches, and its view below. */
-class DevicePanel final : public juce::Component, public HintSource
+/** One device in the chain: a header with its sign, name and switches, and its view below, all on its own plate. */
+class DevicePanel final : public juce::Component, public HintSource, public Ground
 {
 public:
-    static constexpr int headerHeight = 27;
+    static constexpr int headerHeight = 30;
 
     DevicePanel (Workspace&, const DeviceItem&);
 
@@ -33,6 +34,7 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
+    juce::Colour colorAt (int y) const override         { return look.plateAt (((float) y + 0.5f) / (float) juce::jmax (1, getHeight())); }
 
 private:
     /** Selects the device when any control inside is pressed. */
@@ -45,6 +47,7 @@ private:
 
     Workspace& workspace;
     DeviceItem item;
+    const DeviceLook& look;
     Button power { "Device on or off", Icon::power }, open { "Open window", Icon::openWindow }, presets { "Presets", Icon::chevronDown, "Presets" }, menu { "Device menu", Icon::ellipsis };
     std::unique_ptr<DeviceView> view;
     Presses presses { *this };

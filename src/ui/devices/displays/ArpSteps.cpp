@@ -73,7 +73,6 @@ void ArpSteps::refresh()
 
 void ArpSteps::paint (juce::Graphics& g)
 {
-    g.fillAll (color::panel);
 
     for (int i = 0; i < numCells(); ++i)
     {

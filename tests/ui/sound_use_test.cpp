@@ -226,7 +226,7 @@ TEST_CASE ("controls are drawn again when they are enabled or disabled", "[ui]")
     mode.setSize (mode.idealWidth(), 24);
     CHECK (isDrawnAsItIs (mode, [&] { mode.setEnabled (false); }));
 
-    Knob knob (ValueSpec::level ("Level"), Knob::Size::large);
+    Knob knob (ValueSpec::level ("Level"), Knob::Size::normal);
     knob.setSize (40, 40);
     CHECK (isDrawnAsItIs (knob, [&] { knob.setEnabled (false); }));
 }

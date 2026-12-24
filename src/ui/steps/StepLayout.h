@@ -9,12 +9,13 @@ namespace daw::ui
 /** Where steps are across a row: small gaps between them, larger ones at beats and bars. */
 struct StepLayout
 {
-    static constexpr int rowHeight = 30, cellHeight = 22, gap = 2, extraGap = 4, inset = 14;
+    static constexpr int usualRow = 40, lowRow = 32, gap = 2, extraGap = 4, inset = 14;
     static constexpr int usualWidth = 24, narrowWidth = 14, widest = 40, widestZoomed = 72;
 
     Ticks step = notation::ticksPerBeat / 4, length = 0, bar = 4 * notation::ticksPerBeat;
-    int cellWidth = usualWidth;
+    int cellWidth = usualWidth, rowHeight = usualRow;
 
+    int cellHeight() const              { return rowHeight - 8; }
     int count() const                   { return (int) ((length + step - 1) / step); }
     int beatOf (int index) const        { return (int) (index * step / notation::ticksPerBeat); }
 
