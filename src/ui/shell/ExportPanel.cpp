@@ -122,11 +122,11 @@ void ExportPanel::update()
     form.setNote (filesRow, options.files == ExportOptions::Files::mix ? juce::String (" ")
                                                                        : "Tracks go to the folder \"" + options.file.getFileNameWithoutExtension() + " tracks\", without the master's devices");
     form.setNote (fileRow, hasMix && options.file.existsAsFile() ? "Replaces the file with that name" : "");
-    level.setEnabled (hasMix);
-    form.setNote (levelRow, ! hasMix ? "Tracks keep their levels, so that they add up to the mix"
+    form.setNote (levelRow, options.level == ExportOptions::Level::headroom ? options.files == ExportOptions::Files::mix ? "Turned down if a peak is above -1 dB, and else as it is"
+                                                                                                             : "Files are turned down by one amount, so that tracks add up to the mix"
+                              : ! hasMix ? "Tracks keep their levels, so that they add up to the mix"
                               : options.level == ExportOptions::Level::asMixed ? " "
                               : options.level == ExportOptions::Level::fullPeak ? "Turned up or down until the highest peak is at -0.3 dB"
-                              : options.level == ExportOptions::Level::headroom ? "Turned down if a peak is above -1 dB, and else as it is"
                                                                                 : "Turned up or down, but peaks stay under -1 dB, even if it ends up quieter");
 
     const bool isRunning = exporter.progress().has_value(), hasFiles = exporter.latest() && *exporter.latest() && message.isNotEmpty() && ! isProblem;
@@ -134,7 +134,7 @@ void ExportPanel::update()
     cancelButton.setVisible (isRunning);
     closeButton.setVisible (true);
     showButton.setVisible (! isRunning && hasFiles);
-    againButton.setVisible (! isRunning && hasFiles && isMixClipped());
+    againButton.setVisible (! isRunning && hasFiles && ! exporter.clipped().empty());
     form.setEnabled (! isRunning);
     setSize (idealWidth, idealHeight());
     repaint();
@@ -170,11 +170,6 @@ void ExportPanel::timerCallback()
     if (progress && std::exchange (shownProgress, *progress) != *progress) repaint (statusArea());
 }
 
-bool ExportPanel::isMixClipped() const
-{
-    return ! exporter.clipped().empty() && options.files != ExportOptions::Files::tracks && exporter.clipped().front().file == options.file;
-}
-
 /** What was written, how long it is and where, and what didn't fit into it. */
 void ExportPanel::tellResult()
 {
@@ -190,7 +185,7 @@ void ExportPanel::tellResult()
         problem << (done.size() == 1 ? juce::String ("It clips") : cut.front().file.getFileNameWithoutExtension() + " clips") << ": "
                 << juce::String (cut.front().over, 1) << " dB over in " << cut.front().places << (cut.front().places == 1 ? " place" : " places");
     else if (! cut.empty())
-        problem << cut.size() << " files clip, by up to " << juce::String (std::ranges::max_element (cut, {}, &Clipping::over)->over, 1) << " dB. 32 bits hold everything";
+        problem << cut.size() << " files clip, by up to " << juce::String (std::ranges::max_element (cut, {}, &Clipping::over)->over, 1) << " dB";
     say (std::move (text), false, std::move (problem));
 }
 
