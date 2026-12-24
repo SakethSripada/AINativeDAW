@@ -145,17 +145,23 @@ public:
     Status keepTrial();
     Status cancelTrial();
 
-    /** Null if nothing is being tried. Undo and deleting the track end a trial too. */
+    /** Null if nothing is being tried. Undo ends a trial too, and so does deleting the track, which then has its sound from before if it comes back. */
     const Trial* trial() const              { return tried ? &tried->what : nullptr; }
 
     /** Takes a trial out of a copy of the project's state, for files: they hold the sound from before. */
     juce::ValueTree withoutTrial (juce::ValueTree state) const;
 
+    /** For what is written to the undo manager and taken back at once, as the engine does with a recording. A
+        gesture is over then, and a trial stands aside if there is something to redo. */
+    void beginPassingWork();
+    void endPassingWork();
+
     //==============================================================================
     bool canUndo() const                    { return ! undoSteps.empty(); }
     bool canRedo() const                    { return ! redoSteps.empty(); }
 
-    /** An agent may only undo its own work, so it can't take back the user's by accident. */
+    /** An agent may only undo its own work, so it can't take back the user's by accident. During a recording neither
+        works, because they could take away the track or the tempo that it is for. */
     Status undo (const Author& author = "user");
     Status redo (const Author& author = "user");
 
@@ -220,6 +226,9 @@ private:
 
     std::optional<Tried> tried;
 
+    struct Aside { Trial what; std::function<Status (Transaction&)> change; };
+    std::optional<Aside> aside;                     // the trial, while it would stand in the way of something
+
     Result<Outcome> transact (const std::string& label, const Author&, std::optional<int> base, const std::function<Status (Transaction&)>&, const std::string& script = {}, bool isTrial = false);
     void addStep (Step);
     bool isTrialLast() const                { return tried && tried->revision == 0; }
@@ -227,16 +236,18 @@ private:
     void settleTrial();
     Status checkTrial (const Transaction&, int track) const;
 
+    void setTrialAside();
+    void bringTrialBack();
+    bool isRecording() const;
+
     /** Something that a trial would stand in the way of. */
     template <class Work>
     auto withoutTrialMeanwhile (Work&& work)
     {
         const te::TransportControl::ReallocationInhibitor rebuildOnce (content->edit().getTransport());
-        const auto what = tried->what;
-        const auto change = tried->change;
-        [[maybe_unused]] const auto aside = cancelTrial();
+        setTrialAside();
         auto result = work();
-        [[maybe_unused]] const auto again = tryOut (what, change);      // if it no longer can, the trial is over
+        bringTrialBack();
         return result;
     }
 

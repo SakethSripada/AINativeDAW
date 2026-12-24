@@ -111,7 +111,7 @@ Result<std::vector<Ref>> Recorder::stop()
     if (isRecording())
     {
         const juce::ScopedValueSetter<bool> here (isStopping, true);
-        transport.stop();
+        transport.stopAndReturn();
     }
 
     return keep();
@@ -144,16 +144,15 @@ Result<std::vector<Ref>> Recorder::keep()
 
 void Recorder::handleAsyncUpdate()
 {
+    if (isRecording()) transport.stopAndReturn();           // the engine plays on after a change of the sound card
     auto kept = keep();
-    if (onEnded) onEnded (std::move (kept));
+    if (onEnded) onEnded (std::move (kept), ending);
 }
 
 //==============================================================================
 void Recorder::recordingAboutToStop (te::InputDeviceInstance&, te::EditItemID)
 {
-    // What the engine adds next has to be alone in its undo step, to be taken back.
-    session.cancelGesture();
-    session.project().undo().beginNewTransaction();
+    session.beginPassingWork();         // what the engine adds next is taken back
 }
 
 void Recorder::recordingFinished (te::InputDeviceInstance&, te::EditItemID target, const juce::ReferenceCountedArray<te::Clip>& clips)
@@ -180,7 +179,10 @@ void Recorder::recordingFinished (te::InputDeviceInstance&, te::EditItemID targe
         }
     }
 
-    session.project().undo().undoCurrentTransactionOnly();
+    session.endPassingWork();
+
+    // The transport is over first when it ends a recording. Only the sound card takes the inputs away from under it.
+    ending = isRecording() ? Ending::soundCard : Ending::transport;
     if (! isStopping) triggerAsyncUpdate();
 }
 }

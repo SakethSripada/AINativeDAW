@@ -257,7 +257,8 @@ Status rearrange (Transaction& t, const std::vector<Piece>& pieces)
     if (auto status = moveSections (t, placed, newBars); ! status) return status;
 
     // Last, because everything has just been put on the beats where it belongs.
-    if (! songtime::hasOneTempo (t.project.edit())) songtime::setTempos (t.project, moveTempos (t.project.edit(), placed));
+    if (! songtime::hasOneTempo (t.project.edit()))
+        if (auto status = songtime::setTempos (t.project, moveTempos (t.project.edit(), placed)); ! status) return status;
     if (newBars.changes() != t.project.bars().changes()) songtime::setMeters (t.project, newBars);
     return Ok {};
 }

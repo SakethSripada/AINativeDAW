@@ -1428,7 +1428,7 @@ index 1993f02..d32e90e 100644
  
          while (outputDiscarded < numToDiscard)
 diff --git a/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp b/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp
-index a75ca78..e29e403 100644
+index a75ca78..96236d0 100644
 --- a/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp
 +++ b/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp
 @@ -242,6 +242,12 @@ struct EditPlaybackContext::NodePlaybackContext
@@ -1444,7 +1444,20 @@ index a75ca78..e29e403 100644
      bool isPlayPending() const
      {
          return playPending.load (std::memory_order_acquire);
-@@ -1187,6 +1193,13 @@ void EditPlaybackContext::postPlay()
+@@ -641,8 +647,11 @@ void EditPlaybackContext::clearNodes()
+         mo->stop();
+ 
+     {
++        // DAW: the sound card can go or change its rate during a recording. What it has recorded is kept.
+         InputDeviceInstance::StopRecordingParameters params;
+-        params.discardRecordings = true;
++        params.unloopedTimeToEndRecording = getUnloopedPosition();
++        params.isLooping = transport.looping;
++        params.markedRange = transport.getLoopRange();
+ 
+         for (auto mi : midiInputs)
+             mi->prepareToStopRecording (params.targetsToStop);
+@@ -1187,6 +1196,13 @@ void EditPlaybackContext::postPlay()
          nodePlaybackContext->postPlay();
  }
  

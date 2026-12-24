@@ -84,7 +84,6 @@ void Transport::borrowLoop (std::optional<Range> range)
 void Transport::refreshLoop()
 {
     readLoop();
-    if (control.isRecording()) return;          // which a change of the loop would end
 
     const auto wanted = wantedLoop();
     const auto now = toTicks (playhead());
@@ -101,10 +100,13 @@ te::TimePosition Transport::playhead() const
     return control.getPosition();
 }
 
+/** The engine ends a recording when the loop is turned on or off, and splits it by the loop it has at the end. */
 void Transport::applyLoop()
 {
+    isLoopWaiting = control.isRecording();
+    if (isLoopWaiting) return;
+
     const auto wanted = wantedLoop();
-    isLoopWaiting = false;
     setEngineLoop (wanted.isOn, { toTime (wanted.range.start), toTime (wanted.range.end) });
 }
 
@@ -156,8 +158,7 @@ void Transport::stopAfterSong()
     if (now < end || std::max (level.left, level.right) > silence) soundUntil = std::max (now, end);
     if (now < end || (now < soundUntil + silentFor && now < end + longest)) return;
 
-    stop();
-    if (! staysWhereStopped) setPosition (playedFrom);
+    stopAndReturn();
 }
 
 void Transport::update()

@@ -69,8 +69,11 @@ bool Transport::record (int countInBars)
 {
     const bool wasPlaying = isPlaying();
     if (! wasPlaying) playedFrom = position();
-    if (songloop::read (project).mode == LoopMode::song || ! isLooping()) borrowLoop (std::nullopt);
+    if (loopMode() == LoopMode::song || ! isLooping()) borrowLoop (std::nullopt);
     else refreshLoop();
+
+    // Recorded is what is heard now, and not what the loop would go around after this round.
+    if (isLoopWaiting) { const auto now = control.getLoopRange(); borrowLoop (Range { toTicks (now.getStart()), toTicks (now.getEnd()) }); }
 
     // There is nothing to record behind the end of the loop.
     if (const auto loop = loopRange(); isLooping() && ! wasPlaying && playedFrom >= loop.end) setPosition (playedFrom = loop.start);
@@ -101,7 +104,11 @@ bool Transport::isPlaying() const   { return control.isPlaying(); }
 
 void Transport::togglePlay()
 {
-    if (! isPlaying()) return play();
+    if (isPlaying()) stopAndReturn(); else play();
+}
+
+void Transport::stopAndReturn()
+{
     stop();
     if (! staysWhereStopped) setPosition (playedFrom);
 }
