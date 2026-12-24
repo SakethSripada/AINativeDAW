@@ -99,7 +99,7 @@ void StepsCanvas::paint (juce::Graphics& g)
     g.setColour (colour::panel);
     g.fillRect (getLocalBounds().withWidth (headerWidth));
 
-    for (int row = visible.getY() / StepLayout::rowHeight; row < (int) rows.size() && boundsOf (row).getY() < visible.getBottom(); ++row)
+    for (int row = juce::jmax (0, visible.getY() / StepLayout::rowHeight); row < (int) rows.size() && boundsOf (row).getY() < visible.getBottom(); ++row)
     {
         if (visible.getRight() > headerWidth)
         {
