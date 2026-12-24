@@ -229,6 +229,7 @@ TEST_CASE ("an effect is only offered its own presets", "[ui][picker]")
     CHECK (picker.kinds().entries().size() == 1);
     int count = 0;
     REQUIRE (picker.sounds().chooseFirst (false));
+    picker.sounds().step (1);                               // the first press only lets the first one be heard
     for (int last = -1; picker.sounds().chosenRow() != last; ++count)
     {
         CHECK (picker.sounds().chosen()->entry.id.starts_with ("reverb"));
@@ -237,12 +238,12 @@ TEST_CASE ("an effect is only offered its own presets", "[ui][picker]")
     }
     CHECK (count > 5);
     picker.addChosen (false);
-    CHECK (f.w().scene.devicesOn (1).size() == 1);
+    CHECK (f.w().scene.devicesOn (1).front().number == 1);   // in place, and what a chain adds stands behind it
 }
 
 TEST_CASE ("an example can come along as the first clip, for as long as the section it starts in", "[ui][picker]")
 {
-    LibraryFixture f ("song.key = Am\nsection.add('Verse', at=1, len=4bar)\nb = track.add('Bass')\n");
+    LibraryFixture f ("song.key = Am\nsection.add('Verse', at=1)\nsection.add('Hook', at=5)\nb = track.add('Bass')\n");
     f.state.addsPhrase = true;
     auto& picker = f.pick ({ .what = What::sound });
     picker.searchField().setText ("Glass Bell");
