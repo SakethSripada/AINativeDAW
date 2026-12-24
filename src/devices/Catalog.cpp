@@ -42,20 +42,20 @@ std::vector<DeviceType>& types()
 {
     static std::vector<DeviceType> list
     {
-        { "bass808", "808 Bass", "Bass drum synth with slides, punch, drive and long decays", make<dsp::Bass808Device> },
-        { "drum", "Drum Synth", "One drum per device: kick, snare, clap, hats, rim, tom, perc or cowbell", make<dsp::DrumDevice> },
-        { "sampler", "Sampler", "Plays samples: one-shots, 808s, loops and multisampled instruments", make<dsp::SamplerDevice>, prepareForSampler },
-        { "slicer", "Slicer", "Cuts a loop into slices and puts each on its own key", make<dsp::SlicerDevice>, prepareForSlicer },
-        { "wavetable", "Wavetable", "Synth with two unison wavetable oscillators, two filters and a modulation matrix", make<dsp::WavetableDevice> },
-        { "eq", "Parametric EQ", "Shapes tone with up to 24 bands, which can also react to level", make<dsp::EqDevice> },
-        { "compressor", "Compressor", "Evens out level, adds punch or glue, or ducks to a sidechain", make<dsp::CompressorDevice> },
-        { "limiter", "Limiter", "Raises loudness while keeping peaks under a ceiling", make<dsp::LimiterDevice> },
-        { "saturator", "Saturator", "Adds warmth, harmonics or heavy distortion", make<dsp::SaturatorDevice> },
-        { "filter", "Filter", "Low-pass, high-pass, comb and vowel filters that can move by themselves", make<dsp::FilterDevice> },
-        { "delay", "Delay", "Stereo, ping-pong and mid/side echoes in time with the song", make<dsp::DelayDevice> },
-        { "reverb", "Reverb", "Rooms, halls, plates and long ambient spaces", make<dsp::ReverbDevice> },
-        { "timegate", "Time Gate", "Half-time, reverse, stutter, tape stop and gating in time with the song", make<dsp::TimeGateDevice> },
-        { "utility", "Utility", "Gain, stereo width, bass to mono, phase and channel swap", make<dsp::UtilityDevice> }
+        { "bass808", "808 Bass", "Bass drum synth with slides, punch, drive and long decays", make<dsp::Bass808Device>, "drums", "bass sub kick trap drill" },
+        { "drum", "Drum Synth", "One drum per device: kick, snare, clap, hats, rim, tom, perc or cowbell", make<dsp::DrumDevice>, "drums", "kick snare clap hat hihat percussion machine" },
+        { "sampler", "Sampler", "Plays samples: one-shots, 808s, loops and multisampled instruments", make<dsp::SamplerDevice>, "sampler", "sample one-shot multisample", prepareForSampler },
+        { "slicer", "Slicer", "Cuts a loop into slices and puts each on its own key", make<dsp::SlicerDevice>, "sampler", "chop loop break", prepareForSlicer },
+        { "wavetable", "Wavetable", "Synth with two unison wavetable oscillators, two filters and a modulation matrix", make<dsp::WavetableDevice>, "synth", "synthesizer lead pad bass pluck keys" },
+        { "eq", "Parametric EQ", "Shapes tone with up to 24 bands, which can also react to level", make<dsp::EqDevice>, "eq and filter", "equalizer tone low cut high shelf" },
+        { "compressor", "Compressor", "Evens out level, adds punch or glue, or ducks to a sidechain", make<dsp::CompressorDevice>, "dynamics", "glue punch sidechain ducking pump" },
+        { "limiter", "Limiter", "Raises loudness while keeping peaks under a ceiling", make<dsp::LimiterDevice>, "dynamics", "loudness master maximizer brickwall" },
+        { "saturator", "Saturator", "Adds warmth, harmonics or heavy distortion", make<dsp::SaturatorDevice>, "distortion", "overdrive fuzz tube tape warmth" },
+        { "filter", "Filter", "Low-pass, high-pass, comb and vowel filters that can move by themselves", make<dsp::FilterDevice>, "eq and filter", "lowpass highpass wah vowel sweep" },
+        { "delay", "Delay", "Stereo, ping-pong and mid/side echoes in time with the song", make<dsp::DelayDevice>, "space", "echo dub ping-pong" },
+        { "reverb", "Reverb", "Rooms, halls, plates and long ambient spaces", make<dsp::ReverbDevice>, "space", "room hall plate ambience" },
+        { "timegate", "Time Gate", "Half-time, reverse, stutter, tape stop and gating in time with the song", make<dsp::TimeGateDevice>, "rhythm", "halftime stutter gate tape stop reverse glitch" },
+        { "utility", "Utility", "Gain, stereo width, bass to mono, phase and channel swap", make<dsp::UtilityDevice>, "utility", "gain width mono stereo phase" }
     };
 
     return list;

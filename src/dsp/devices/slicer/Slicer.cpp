@@ -134,6 +134,13 @@ void SlicerDevice::handle (const NoteEvent& event)
         case NoteEvent::Type::allOff:
             voices.forEachSounding ([&] (Voice& v) { v.fadeOut (fadeSamples()); });
             break;
+
+        case NoteEvent::Type::noteBend:
+        case NoteEvent::Type::pressure:
+        case NoteEvent::Type::timbre:
+        case NoteEvent::Type::channelPressure:
+        case NoteEvent::Type::wheel:
+            break;
     }
 }
 

@@ -1,26 +1,5 @@
-add_executable(daw_ui_tests
-    DemoSong.h
-    UiFixture.h
-    arrangement_test.cpp
-    audio_test.cpp
-    automation_test.cpp
-    browser_test.cpp
-    collect_test.cpp
-    devices_test.cpp
-    document_test.cpp
-    editors_test.cpp
-    export_panel_test.cpp
-    mixer_test.cpp
-    notes_test.cpp
-    plugin_window_test.cpp
-    recording_test.cpp
-    review_test.cpp
-    settings_test.cpp
-    support_test.cpp
-    surface_test.cpp
-    starter_test.cpp
-    transport_test.cpp
-    window_test.cpp
+file(GLOB ui_test_sources CONFIGURE_DEPENDS *_test.cpp *.h)
+add_executable(daw_ui_tests ${ui_test_sources}
     ../../src/app/CollectFiles.cpp
     ../../src/app/Document.cpp
     ../../src/app/SettingsStore.cpp

@@ -208,6 +208,7 @@ bool Project::exists (Ref ref) const
         case Kind::clip:    return clips::find (*this, ref.number).number != 0;
         case Kind::device:  return device (ref.number) != nullptr;
         case Kind::section: return sections::find (*this, ref.number).has_value();
+        case Kind::modulator: return false;
     }
 
     return false;

@@ -61,6 +61,7 @@ int Scene::update (const std::vector<commands::Change>& changes)
             case Kind::song:    parts |= song; break;
             case Kind::master:  parts |= mixer; break;
             case Kind::section: parts |= sections; break;
+            case Kind::modulator: break;
 
             // Controls read the parameters they show; only what the lists say is kept here.
             case Kind::device:

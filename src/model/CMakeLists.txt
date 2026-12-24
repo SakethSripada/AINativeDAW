@@ -1,20 +1,5 @@
-add_library(daw_model STATIC
-    AudioClips.cpp
-    AudioClips.h
-    Clips.cpp
-    Clips.h
-    Ids.h
-    MusicalKey.cpp
-    MusicalKey.h
-    NoteExpression.h
-    Patterns.cpp
-    Patterns.h
-    Project.cpp
-    Project.h
-    Ref.cpp
-    Ref.h
-    Sections.cpp
-    Sections.h)
+file(GLOB_RECURSE model_sources CONFIGURE_DEPENDS *.cpp *.h)
+add_library(daw_model STATIC ${model_sources})
 
 target_include_directories(daw_model PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(daw_model PUBLIC daw_platform daw_notation)

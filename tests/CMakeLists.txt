@@ -9,36 +9,11 @@ endif()
 
 add_subdirectory(plugins/test_plugin)
 
-add_executable(daw_tests
-    main.cpp
-    EngineFixture.h
-    engine_smoke_test.cpp
-    patterns_test.cpp
-    ai/proposals_test.cpp
-    commands/automation_test.cpp
-    commands/clips_test.cpp
-    commands/gesture_test.cpp
-    commands/history_test.cpp
-    commands/routing_test.cpp
-    commands/script_test.cpp
-    commands/SessionFixture.h
-    commands/section_test.cpp
-    commands/session_test.cpp
-    devices/device_plugin_test.cpp
-    devices/names_test.cpp
-    engine/comparison_test.cpp
-    engine/export_test.cpp
-    engine/mix_analysis_test.cpp
-    engine/project_file_test.cpp
-    engine/sound_player_test.cpp
-    engine/recovery_test.cpp
-    library/presets_test.cpp
-    library/sounds_test.cpp
-    mcp/protocol_test.cpp
-    mcp/tools_test.cpp
-
-    plugins/plugin_test.cpp
-    recording/recorder_test.cpp)
+# The folders with programs of their own are left out: dsp, notation, ui, bench.
+file(GLOB test_sources CONFIGURE_DEPENDS *.cpp *.h ai/*.cpp ai/*.h commands/*.cpp commands/*.h devices/*.cpp devices/*.h engine/*.cpp engine/*.h
+    library/*.cpp library/*.h mcp/*.cpp mcp/*.h modulation/*.cpp modulation/*.h plugins/*.cpp plugins/*.h recording/*.cpp recording/*.h)
+list(FILTER test_sources EXCLUDE REGEX "mcp/server_test.cpp$")
+add_executable(daw_tests ${test_sources})
 
 target_include_directories(daw_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
