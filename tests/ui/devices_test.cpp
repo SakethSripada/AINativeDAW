@@ -327,6 +327,35 @@ TEST_CASE ("a connection is changed in its row, in the unit of what it moves", "
     CHECK (after.ends_with (", Envelope 2 > filter1.cutoff 2oct"));
 }
 
+TEST_CASE ("connections can be told apart in the list", "[ui][devices][wavetable]")
+{
+    std::string script = "d = device.add(a, 'wavetable')\nd.osc1.modMode = 'Phase'";
+    const std::string targets[] { "env2.attack", "env2.decay", "env2.sustain", "env2.release", "filter1.resonance", "osc1.modAmount", "osc2.warp", "lfo1.rate", "osc1.position" };
+    for (auto& target : targets) script += "\ndevice.connect(d, 'Alternate', '" + target + "', " + (target.ends_with ("sustain") ? "6dB" : target.starts_with ("env") ? "x2" : target.ends_with ("rate") ? "1oct" : "10%") + ", via='Envelope 2')";
+    Rack rack (script);
+    auto& synth = dynamic_cast<WavetableView&> (rack.body (1));
+    synth.chip (dsp::wavetable::source::velocity)->onChoose();
+    rack.frame();
+
+    std::set<juce::String> shown;
+    int numChoices = 0;
+    const std::function<void (juce::Component&)> search = [&] (juce::Component& c)
+    {
+        if (auto* choice = dynamic_cast<Dropdown*> (&c); choice != nullptr)
+        {
+            INFO (choice->shownText());
+            CHECK (choice->showsAll());
+            shown.insert (choice->shownText());
+            ++numChoices;
+        }
+        for (auto* child : c.getChildren()) search (*child);
+    };
+    search (*UiFixture::find<ModulationList> (synth));
+    CHECK (numChoices == 27);
+    CHECK (shown.contains ("Env 2 sustain"));
+    CHECK (shown.contains ("Env 2 decay"));
+}
+
 TEST_CASE ("the shape Curve of an LFO is drawn with points", "[ui][devices][wavetable]")
 {
     Rack rack ("d = device.add(a, 'wavetable')\nd.lfo1.shape = 'Curve'\nd.lfo1.curve = '0=1 1=-1'");

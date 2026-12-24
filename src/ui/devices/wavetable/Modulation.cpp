@@ -224,11 +224,11 @@ public:
             const auto cell = area.removeFromLeft (width * percent / 100).withTrimmedRight (3);
             c.setBounds (isBar ? cell.reduced (0, 1) : cell);
         };
-        next (from, 22);
-        next (to, 26);
+        next (from, 21);
+        next (to, 30);
         next (amount, 16, true);
-        next (curve, 18, true);
-        next (via, 18);
+        next (curve, 14, true);
+        next (via, 19);
     }
 
 private:
@@ -337,9 +337,10 @@ void ModulationList::paint (juce::Graphics& g)
     if (rows.empty()) return drawText (g, "Drag a source onto a knob to move it", TextStyle::body, getLocalBounds(), juce::Justification::centred);
 
     const int width = getWidth() - 20;
-    drawText (g, "Source", TextStyle::small, { 0, 0, width * 22 / 100, 14 });
-    drawText (g, "Moves", TextStyle::small, { width * 22 / 100, 0, width * 26 / 100, 14 });
-    drawText (g, "Amount", TextStyle::small, { width * 48 / 100, 0, width * 16 / 100, 14 });
-    drawText (g, "Scaled by", TextStyle::small, { width * 82 / 100, 0, width * 18 / 100, 14 });
+    drawText (g, "Source", TextStyle::small, { 0, 0, width * 21 / 100, 14 });
+    drawText (g, "Moves", TextStyle::small, { width * 21 / 100, 0, width * 30 / 100, 14 });
+    drawText (g, "Amount", TextStyle::small, { width * 51 / 100, 0, width * 16 / 100, 14 });
+    drawText (g, "Curve", TextStyle::small, { width * 67 / 100, 0, width * 14 / 100, 14 });
+    drawText (g, "Scaled by", TextStyle::small, { width * 81 / 100, 0, width * 19 / 100, 14 });
 }
 }

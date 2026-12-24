@@ -106,6 +106,19 @@ const Dropdown::Item* Dropdown::current() const
 void Dropdown::setItems (std::vector<Item> i)       { items = std::move (i); repaint(); }
 void Dropdown::setSelected (int id)                 { if (std::exchange (selected, id) != id) repaint(); }
 
+juce::String Dropdown::shownText() const
+{
+    const auto* item = current();
+    if (item == nullptr) return {};
+    auto text = item->text;
+    if (textWidth (text, style()) > (float) spaceForText())
+        for (auto [word, brief] : { std::pair { "Envelope ", "Env " }, std::pair { "Oscillator ", "Osc " }, std::pair { " oscillator", " osc" }, std::pair { " resonance", " reso" }, std::pair { " modulation", " mod" }, std::pair { " amount", " amt" } })
+            text = text.replace (word, brief);
+    return text;
+}
+
+bool Dropdown::showsAll() const     { return textWidth (shownText(), style()) <= (float) spaceForText(); }
+
 void Dropdown::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds().toFloat();
@@ -119,7 +132,7 @@ void Dropdown::paint (juce::Graphics& g)
     content.removeFromRight (4);
 
     g.setColour (! isEnabled() ? colour::textOff : isOpen ? colour::ink : colour::text);
-    if (const auto* item = current()) drawText (g, item->text, isStrong ? TextStyle::strong : TextStyle::body, content);
+    if (current() != nullptr) drawText (g, shownText(), style(), content);
     else if (textWhenNone.isNotEmpty())
     {
         if (isEnabled() && ! isOpen) g.setColour (colour::text3);
