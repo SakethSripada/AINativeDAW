@@ -74,6 +74,11 @@ TEST_CASE_METHOD (Fixture, "a CLAP instrument plays notes, takes values and is a
     run ("automation.set(d1.Level, '1=\"0 %\"_ 1.2=\"200 %\"')");
     CHECK (valueAt (0.25) == Approx (0.0f).margin (0.001));
     CHECK (valueAt (0.55) == Approx (0.4f).margin (0.001));
+
+    // The names of plugins' parameters can have spaces.
+    run ("device.add(t1, 'Test Echo')");
+    run ("automation.set(d2.'Next secret', '1=\"0 %\"'); m = mod.add(t1, macro); mod.route(m, d2.'Next secret', 10%)");
+    CHECK_THAT (read ("d2.'Next secret'.automation"), ContainsSubstring ("0 %"));
 }
 
 TEST_CASE_METHOD (Fixture, "a CLAP effect reports its delay, knows where it is, and can be switched off", "[plugins][clap]")
@@ -263,7 +268,7 @@ TEST_CASE_METHOD (Fixture, "parameters that a plugin gets later can be used", "[
     run ("k = track.add('Keys'); device.add(k, 'Test Tone')");
     CHECK_THAT (errorFrom ("d1.width = 50%"), ContainsSubstring ("no parameter 'width'"));
     run ("d1.shape = square; automation.set(d1.Level, '1=\"50 %\" 3=\"100 %\"')");
-    test::handleMessagesFor (300);
+    REQUIRE (test::handleMessagesUntil ([&] { return read ("d1.width").starts_with ("d1.width"); }));
     run ("d1.width = 50%");
     CHECK (read ("d1.width") == "d1.width=\"50 %\"");
     CHECK_THAT (read ("d1.Level.automation"), ContainsSubstring ("50 %"));
@@ -288,21 +293,19 @@ TEST_CASE_METHOD (Fixture, "a plugin's parameters are never replaced while sound
 
     while (! hasBegun) juce::Thread::sleep (1);
     run ("d1.shape = square");
-    test::handleMessagesFor (800);
+    CHECK (test::handleMessagesUntil ([&] { return instance.getParameters().size() == 3; }));
     audio.join();
     CHECK (atTheEnd == 2);
-    CHECK (instance.getParameters().size() == 3);
 }
 
 TEST_CASE_METHOD (Fixture, "a value that a CLAP plugin sets itself arrives", "[plugins][clap]")
 {
     run ("k = track.add('Keys'); d = device.add(k, 'Test Tone'); d.shape = square");
-    test::handleMessagesFor (300);
+    REQUIRE (test::handleMessagesUntil ([&] { return read ("d1.width").starts_with ("d1.width"); }));
     CHECK (read ("d1.Level") == "d1.Level=\"100 %\"");
     run ("d1.width = 100%");
     session.project().edit().flushState();
-    test::handleMessagesFor (300);
-    CHECK (read ("d1.Level") == "d1.Level=\"50 %\"");
+    CHECK (test::handleMessagesUntil ([&] { return read ("d1.Level") == "d1.Level=\"50 %\""; }));
 }
 
 TEST_CASE_METHOD (Fixture, "a plugin knows where it is in the song", "[plugins][clap]")

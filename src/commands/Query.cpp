@@ -306,11 +306,29 @@ Result<std::string> historyText (const HistoryLog& log, const std::string& words
     return lines.empty() ? "nothing in the history" : lines;
 }
 
+/** What comes before the bracket, and where that is. A name behind a dot can be quoted as in scripts: d2.'Mix (2)'.automation. */
+std::pair<std::string, std::size_t> takeName (const std::string& item)
+{
+    std::string name;
+    std::size_t i = 0;
+
+    while (i < item.size() && item[i] != '(')
+    {
+        const auto end = name.ends_with ('.') && (item[i] == '\'' || item[i] == '"') ? item.find (item[i], i + 1) : std::string::npos;
+        if (end == std::string::npos) { name += item[i++]; continue; }
+        name += item.substr (i + 1, end - i - 1);
+        i = end + 1;
+    }
+
+    return { name, i < item.size() ? i : std::string::npos };
+}
+
 Result<std::string> readItem (const Session& session, const std::string& item, const ReadOptions& options)
 {
     auto& p = session.project();
-    const auto open = item.find ('(');
-    const auto name = item.substr (0, open);
+    const auto taken = takeName (item);
+    const auto& name = taken.first;
+    const auto open = taken.second;
     const auto inside = open == std::string::npos ? std::string() : item.substr (open + 1, item.rfind (')') - open - 1);
 
     if (name == "sections")

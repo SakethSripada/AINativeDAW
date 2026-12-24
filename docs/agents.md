@@ -146,6 +146,7 @@ track that move it; `preset.save([d1, d3], ...)` saves exactly those devices.
 plugin.scan()                                             # looks for plugins while work goes on; read('plugins.scan') says how far it is
 d = device.add(t1, 'surge xt')                            # by any part of the name; 'surge xt clap' asks for one format
 d.'Filter 1 Cutoff' = 800Hz                               # in the plugin's own words; '@0.5' is a position from 0 to 1
+mod.route(m, d.'Filter 1 Cutoff', 30%)                    # the same name for automation and modulation
 plugin.preset(d, 'Warm Pad')                              # a program or a saved preset; read('d1.presets') lists them
 device.output(d, 'Snare')                                 # one of its outputs on a track of its own
 d.mpe = on                                                # slides, fine tuning and pan of single notes, if the plugin understands MPE
