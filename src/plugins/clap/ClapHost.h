@@ -46,6 +46,7 @@ public:
 
     int takeRequests()                                      { return requests.exchange (0); }
     void request (int what)                                 { requests.fetch_or (what); }
+    bool isAsking (int what) const                          { return (requests.load() & what) != 0; }
 
     /** Marks the calling thread as the one that processes audio, as long as this exists. */
     struct AudioThread
