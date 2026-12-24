@@ -1,5 +1,6 @@
 #include "ReadyPatternCommands.h"
 #include "base/Text.h"
+#include "commands/ClipCommands.h"
 #include "commands/DrumLanes.h"
 #include "commands/PatternCommands.h"
 #include "commands/Properties.h"
@@ -18,7 +19,8 @@ namespace
 {
 using library::ReadyPattern;
 using notation::Note;
-constexpr notation::Ticks bar = 4 * notation::ticksPerBeat;     // they are all in 4/4
+using notation::Ticks;
+constexpr Ticks bar = 4 * notation::ticksPerBeat;     // they are all in 4/4
 
 /** What a track of a group is called or plays, for each drum of a kit. The first that is there gets its notes. */
 const std::map<std::string_view, std::vector<const char*>>& namesOfDrums()
@@ -33,17 +35,29 @@ const std::map<std::string_view, std::vector<const char*>>& namesOfDrums()
     return names;
 }
 
-/** The track of a group that plays a drum, by its name or else by the drum it plays. */
+/** Whether something with this name or drum can play a part, by one of the words for it. */
+bool fits (const juce::String& name, std::string_view drum, const char* word)
+{
+    // "Hat open" also has "hat" in it.
+    return name.containsIgnoreCase (word) && ! (drum == "hat" && name.containsIgnoreCase ("open"));
+}
+
+bool playsKit (const Project& p, const te::Track& track)
+{
+    const auto sound = soundOf (p, track);
+    return sound && sound->second == "kit";
+}
+
+/** The track of a group that plays a drum: by its name, by the drum it plays, or else one with a whole kit. */
 te::AudioTrack* trackFor (const Project& p, te::Track& group, std::string_view drum)
 {
     for (const auto* wanted : namesOfDrums().at (drum))
     {
-        // "Hat open" also has "hat" in it.
-        const auto fits = [&] (const juce::String& name) { return name.containsIgnoreCase (wanted) && ! (drum == "hat" && name.containsIgnoreCase ("open")); };
-        for (auto* track : Project::channelsOf (group)) if (fits (track->getName())) return track;
-        for (auto* track : Project::channelsOf (group)) if (const auto sound = soundOf (p, *track); sound && fits (juce::String (sound->second))) return track;
+        for (auto* track : Project::channelsOf (group)) if (fits (track->getName(), drum, wanted)) return track;
+        for (auto* track : Project::channelsOf (group)) if (const auto sound = soundOf (p, *track); sound && fits (juce::String (sound->second), drum, wanted)) return track;
     }
 
+    for (auto* track : Project::channelsOf (group)) if (playsKit (p, *track)) return track;
     return nullptr;
 }
 
@@ -65,8 +79,9 @@ Result<notation::ChannelNotes> spread (Transaction& t, te::Track& group, const s
         auto& there = result[Project::numberOf (track->state)];
         for (auto n : own)
         {
-            n.pitch = Project::rootPitch (*track);
-            if (std::ranges::find (there, n.start, &Note::start) == there.end()) there.push_back (n);
+            const bool isKit = playsKit (t.project, *track);
+            if (! isKit) n.pitch = Project::rootPitch (*track);
+            if (std::ranges::none_of (there, [&] (auto& other) { return other.start == n.start && other.pitch == n.pitch; })) there.push_back (n);
         }
         std::ranges::sort (there);
     }
@@ -78,7 +93,61 @@ Result<notation::ChannelNotes> spread (Transaction& t, te::Track& group, const s
     return result;
 }
 
-Result<std::vector<Note>> notesOf (const Project& project, const ReadyPattern& p)
+/** The part of a beat that the track of a single drum plays. */
+Result<std::vector<Note>> partFor (const Project& project, const te::Track& track, const ReadyPattern& p, const std::vector<Note>& notes)
+{
+    const auto drum = juce::String (soundOf (project, track)->second);
+    std::vector<Note> best;
+    std::size_t bestRank = 100;
+
+    // Its own name before one that would do, and only what the beat has.
+    for (auto& pad : kitLanes (0))
+    {
+        std::vector<Note> own;
+        std::ranges::copy_if (notes, std::back_inserter (own), [&] (auto& n) { return n.pitch == pad.pitch; });
+        const auto& words = namesOfDrums().at (pad.name);
+        const auto word = std::ranges::find_if (words, [&] (auto* w) { return fits (drum, pad.name, w) || fits (track.getName(), pad.name, w); });
+        const auto rank = (std::size_t) (word - words.begin());
+        if (own.empty() || word == words.end() || rank >= bestRank) continue;
+        best = std::move (own);
+        bestRank = rank;
+    }
+
+    if (best.empty()) return Error { "nothing in " + p.name + " is for '" + track.getName().toStdString() + "'; leave out on= for a track with a kit" };
+    for (auto& n : best) n.pitch = Project::rootPitch (track);
+    return best;
+}
+
+/** Takes away what the track plays in a stretch, so that a fill comes in place of the beat. */
+Status makeRoom (Transaction& t, const te::Track& track, Ticks start, Ticks end)
+{
+    const auto map = t.project.bars();
+    const auto overlapping = [&]
+    {
+        std::optional<patterns::Placement> found;
+        for (auto& c : patterns::placements (t.project))
+            if (c.start < end && c.start + c.length > start && patterns::ownerOf (t.project, clips::find (t.project, c.number).notes.pattern) == &track) found = c;
+        return found;
+    };
+
+    while (const auto c = overlapping())
+    {
+        ClipRef inside { c->number };
+        if (c->start < start)
+        {
+            const auto rest = ClipSplit::run (t, { inside, map.toPosition (start) });
+            if (! rest) return rest.error();
+            inside = *rest;
+        }
+        if (c->start + c->length > end)
+            if (const auto rest = ClipSplit::run (t, { inside, map.toPosition (end) }); ! rest) return rest.error();
+        if (const auto done = ClipDelete::run (t, { { inside } }); ! done) return done.error();
+    }
+
+    return Ok {};
+}
+
+Result<std::vector<Note>> notesOf (Transaction& t, const ReadyPattern& p)
 {
     const bool isDrums = p.kind == "drums";
     const auto lanes = isDrums ? kitLanes (0) : std::vector<notation::Lane>();
@@ -89,8 +158,9 @@ Result<std::vector<Note>> notesOf (const Project& project, const ReadyPattern& p
     if (! parsed) return Error { p.name + ": " + parsed.error().message };
     auto notes = std::move ((*parsed)[0]);
 
-    const auto songKey = findProperty (project, { Kind::song }, "key")->get (project, { Kind::song });
+    const auto songKey = findProperty (t.project, { Kind::song }, "key")->get (t.project, { Kind::song });
     if (const auto from = MusicalKey::parse (p.key), to = MusicalKey::parse (songKey); ! isDrums && from && to) moveToKey (notes, *from, *to);
+    else if (! isDrums && ! songKey.empty()) t.notice ("the song's key, '" + songKey + "', isn't one that can be followed, so " + p.name + " stays in " + p.key);
     std::ranges::sort (notes);
     return notes;
 }
@@ -120,23 +190,22 @@ void moveToKey (std::vector<Note>& notes, const MusicalKey& from, const MusicalK
     // Between four semitones down and seven up, so that basses don't sink out of hearing.
     const int up = (to.root - from.root + 24 + 4) % 12 - 4;
     const auto& source = from.scale();
-    const auto& target = to.scale();
+    const auto& wanted = to.scale();
+
+    // A scale with other than seven notes is reached by way of major or minor, whose steps the pattern has.
+    const bool isDirect = source.size() == wanted.size();
+    const auto& target = isDirect ? wanted : *dsp::findScale (wanted.contains (3, 0) && ! wanted.contains (4, 0) ? "minor" : "major");
 
     for (auto& n : notes)
     {
         const int below = source.nearest (n.pitch, from.root);
-
-        if (source.size() != target.size())
-        {
-            n.pitch = target.nearest (n.pitch + up, to.root);
-            continue;
-        }
 
         // Which step of the scale it is, counted from the root below it, and how far beside that step.
         const int root = below - ((below - from.root) % 12 + 12) % 12;
         int step = 0;
         while (source.stepsFrom (root, from.root, step) < below) ++step;
         n.pitch = target.stepsFrom (root + up, to.root, step) + n.pitch - below;
+        if (! isDirect) n.pitch = wanted.nearest (n.pitch, to.root);
     }
 
     // Scales with fewer notes can bring two of a chord together.
@@ -150,7 +219,7 @@ Result<ClipRef> PatternUse::run (Transaction& t, const Args& a)
     const auto found = library::readyPattern (a.pattern);
     if (! found) return found.error();
     const auto& p = **found;
-    auto notes = notesOf (t.project, p);
+    auto notes = notesOf (t, p);
     if (! notes) return notes.error();
     const auto track = trackThatPlays (t, p, a.on);
     if (! track) return track.error();
@@ -165,23 +234,24 @@ Result<ClipRef> PatternUse::run (Transaction& t, const Args& a)
     }
     else
     {
-        // On the track of a single drum, only its part of the beat is played.
-        const auto sound = soundOf (t.project, target);
-        if (p.kind == "drums" && sound->second != "kit")
+        if (p.kind == "drums" && ! playsKit (t.project, target))
         {
-            const auto lanes = kitLanes (0);
-            const auto pad = std::ranges::find_if (lanes, [&] (auto& l) { return std::ranges::any_of (namesOfDrums().at (l.name), [&] (auto* name) { return juce::String (sound->second).containsIgnoreCase (name) || target.getName().containsIgnoreCase (name); }); });
-            if (pad == lanes.end()) return Error { "nothing in " + p.name + " is for '" + target.getName().toStdString() + "'; leave out on= for a track with a kit" };
-            std::erase_if (*notes, [&] (auto& n) { return n.pitch != pad->pitch; });
-            if (notes->empty()) return Error { p.name + " has no " + pad->name };
-            for (auto& n : *notes) n.pitch = Project::rootPitch (target);
+            notes = partFor (t.project, target, p, *notes);
+            if (! notes) return notes.error();
         }
 
         values.values = notation::ChannelNotes { { track->number, std::move (*notes) } };
     }
 
     const Beats length { notation::countBars (p.notes) * bar };
-    const auto clip = ClipAdd::run (t, { *track, a.at.value_or (notation::Position { 1 }), a.len ? a.len : length, std::move (values), p.name, length });
+    const auto at = a.at.value_or (notation::Position { 1 });
+    const auto map = t.project.bars();
+    const auto start = map.toTicks (at);
+    if (map.at (start).meter.bar() != bar) t.notice (p.name + " is in 4/4, which the song isn't there, so its bars and those of the song don't fall together");
+    if (p.role == "fill")
+        if (const auto done = makeRoom (t, target, start, start + (a.len ? a.len->from (map, start) : length.ticks)); ! done) return done.error();
+
+    const auto clip = ClipAdd::run (t, { *track, at, a.len ? a.len : length, std::move (values), p.name, length });
     if (! clip) return clip.error();
 
     if (p.swing > 0)

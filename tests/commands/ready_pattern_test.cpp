@@ -177,14 +177,17 @@ TEST_CASE ("bass lines, chords and melodies are in key and fit their chords", "[
         {
             INFO ("bar " << n.start / bar + 1 << " beat " << (double) (n.start % bar) / (double) beat + 1 << " " << pitchName (n.pitch));
             CHECK (key->contains (n.pitch));
-            const auto chord = chordNotes (chords[(int) (n.start / bar)]);
+            // What is held into the next bar sounds its chord early.
+            const int barOf = (int) ((n.start + n.length > (n.start / bar + 1) * bar ? n.start + n.length : n.start) / bar);
+            const auto chord = chordNotes (chords[barOf % 4]);
             const bool isFitting = chord.contains (n.pitch % 12);
 
             if (p.kind == "bass")
             {
                 CHECK ((n.pitch >= 28 && n.pitch <= 48));
                 const bool isFirst = std::ranges::none_of (notes, [&] (auto& other) { return other.start / bar == n.start / bar && other.start < n.start; });
-                if (isFirst) CHECK (n.pitch % 12 == rootOf (chords[(int) (n.start / bar)]));
+                const bool isEarly = std::ranges::any_of (notes, [&] (auto& other) { return other.start < n.start / bar * bar && other.start + other.length > n.start / bar * bar && other.pitch % 12 == rootOf (chords[(int) (n.start / bar)]); });
+                if (isFirst && ! isEarly) CHECK (n.pitch % 12 == rootOf (chords[(int) (n.start / bar)]));
             }
 
             if (p.kind == "melody") CHECK ((n.pitch >= 58 && n.pitch <= 80));
@@ -251,7 +254,13 @@ TEST_CASE ("in another key the steps of the scale stay the same", "[ready]")
     std::vector<Note> same { { 0, 60 }, { 10, 63 } };
     commands::moveToKey (same, *MusicalKey::parse ("Cm"), *MusicalKey::parse ("C"));
     CHECK (same[1].pitch == 64);
-    commands::moveToKey (same, *MusicalKey::parse ("C"), *MusicalKey::parse ("A minor pentatonic"));
+
+    // The third stays a third where the scale has it.
+    std::vector<Note> chord { { 0, 60 }, { 0, 63 }, { 0, 67 } };
+    const auto pentatonic = MusicalKey::parse ("C major pentatonic");
+    REQUIRE (pentatonic);
+    commands::moveToKey (chord, *MusicalKey::parse ("Cm"), *pentatonic);
+    CHECK (chord[1].pitch == 64);
 }
 
 TEST_CASE_METHOD (SessionFixture, "a ready pattern brings its own track, key, name and swing", "[ready]")
@@ -300,4 +309,40 @@ TEST_CASE_METHOD (SessionFixture, "ready patterns refuse what they don't fit, an
     CHECK (contains (*commands::listReadyPatterns ("trap bass"), "chords Cm Cm Ab Gm"));
     CHECK_FALSE (commands::listReadyPatterns ("qqxyz"));
     CHECK (contains (get ("ready('r&b', kind=melody)"), "RnB Melody"));
+}
+
+TEST_CASE_METHOD (SessionFixture, "each single drum gets its own part of a beat", "[ready]")
+{
+    run ("a = track.add('Clap'); ad = device.add(a, 'drum'); ad.model = 'Clap'; b = track.add('Hat open'); bd = device.add(b, 'drum'); bd.model = 'Open hat'; e = track.add('Tom'); ed = device.add(e, 'drum'); ed.model = 'Tom'");
+    run ("pattern.use('Trap Beat', on=t1); pattern.use('House Beat', on=t2); pattern.use('Pop Fill', on=t3)");
+    CHECK (contains (get ("pat1.notes"), "(v112): 3 | %"));
+    CHECK (contains (get ("pat2.notes"), "1.5..4.5/1"));
+    CHECK_FALSE (get ("pat3.notes").empty());
+}
+
+TEST_CASE_METHOD (SessionFixture, "a fill takes the place of the beat", "[ready]")
+{
+    run ("k = sound.add('Dry Funk Kit'); pattern.use('Funk Beat', at=1, len=8bar, on=k); pattern.use('Funk Fill', at=4, on=k)");
+    std::vector<std::pair<Ticks, Ticks>> places;
+    for (auto& c : patterns::placements (session.project())) places.push_back ({ c.start / bar, c.length / bar });
+    std::ranges::sort (places);
+    CHECK (places == std::vector<std::pair<Ticks, Ticks>> { { 0, 3 }, { 3, 1 }, { 4, 4 } });
+    REQUIRE (session.undo());
+}
+
+TEST_CASE_METHOD (SessionFixture, "kits in a group play by their keys, and take what no other track has", "[ready]")
+{
+    run ("a = sound.add('Dry Funk Kit', name='Kick'); b = sound.add('Dry Funk Kit', name='Snare'); track.group('Drums', [a, b])");
+    run ("pattern.use('Hip Hop Beat', on=t3)");
+    const auto notes = patterns::notesIn (session.project(), patterns::find (session.project(), 1));
+    CHECK (std::ranges::any_of (notes.at (2), [] (auto& n) { return n.pitch == 38; }));
+    CHECK (std::ranges::any_of (notes.at (1), [] (auto& n) { return n.pitch == 42; }));
+}
+
+TEST_CASE_METHOD (SessionFixture, "what a ready pattern can't follow is said", "[ready]")
+{
+    run ("song.meter = '3/4'");
+    CHECK (contains (run ("pattern.use('House Beat')").notices.at (0), "4/4"));
+    run ("song.meter = '4/4'; song.key = 'C pentatonic'");
+    CHECK (contains (run ("pattern.use('House Melody')").notices.at (0), "stays in Cm"));
 }
