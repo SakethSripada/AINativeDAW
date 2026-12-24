@@ -86,6 +86,43 @@ void AlgorithmDisplay::valuesChanged()
 
     for (int i = 0; i < numOperators; ++i)
         if (! isOn[(std::size_t) i]) places[(std::size_t) i] = { 52.0f + (nodeSize + 6.0f) * (float) off++, (float) getHeight() - trayHeight * 0.5f };
+
+    placeOutputs (height);
+}
+
+/** Straight to the right, or below the operators that stand there, and far enough apart to take hold of each. */
+void AlgorithmDisplay::placeOutputs (float height)
+{
+    constexpr float apart = 14.0f, passing = nodeSize * 0.5f + 5.0f;
+    std::vector<std::pair<float, int>> order;
+    outputs.fill ({});
+
+    for (int i = 0; i < numOperators; ++i)
+    {
+        if (! isOn[(std::size_t) i] || value (idOf (i, "output")) <= 0.0f) continue;
+        const auto from = placeOf (i);
+        bool isBlocked = false;
+        for (int other = 0; other < numOperators; ++other)
+            isBlocked = isBlocked || (isOn[(std::size_t) other] && placeOf (other).x > from.x && std::abs (placeOf (other).y - from.y) < passing);
+        order.push_back ({ from.y + (isBlocked ? passing : 0.0f), i });
+    }
+
+    std::sort (order.begin(), order.end());
+    float free = 7.0f;
+    for (auto& [y, i] : order)
+    {
+        y = juce::jmax (y, free);
+        free = y + apart;
+    }
+
+    // What was pushed out below goes back up.
+    float lowest = height - 7.0f;
+    for (auto at = order.rbegin(); at != order.rend(); ++at)
+    {
+        at->first = juce::jmin (at->first, lowest);
+        lowest = at->first - apart;
+        outputs[(std::size_t) at->second] = at->first;
+    }
 }
 
 //==============================================================================
@@ -104,6 +141,17 @@ juce::Path AlgorithmDisplay::pathOf (const Line& l) const
     const float bow = goesBack ? 26.0f : 0.0f, reach = goesBack ? -14.0f : (to.x - from.x) * 0.45f;
     path.startNewSubPath (from);
     path.cubicTo (from.x + reach, from.y + bow, to.x - reach, to.y + bow, to.x, to.y);
+    return path;
+}
+
+juce::Path AlgorithmDisplay::outputOf (int index) const
+{
+    const auto from = placeOf (index);
+    const float y = outputs[(std::size_t) index].value_or (from.y), bend = juce::jmin (from.x + 24.0f, outputEdge());
+    juce::Path path;
+    path.startNewSubPath (from);
+    path.cubicTo (from.x + 8.0f, y, from.x + 12.0f, y, bend, y);
+    path.lineTo (outputEdge(), y);
     return path;
 }
 
@@ -131,9 +179,9 @@ std::vector<DeviceDisplay::Handle> AlgorithmDisplay::handles() const
     }
 
     for (int i = 0; i < numOperators; ++i)
-        if (isOn[(std::size_t) i] && value (idOf (i, "output")) > 0.0f)
+        if (const auto y = outputs[(std::size_t) i])
         {
-            const juce::Point<float> at { outputEdge() - 4.0f, placeOf (i).y };
+            const juce::Point<float> at { outputEdge() - 4.0f, *y };
             result.push_back ({ "Output of " + juce::String (i + 1), at, {}, along (idOf (i, "output"), at) });
         }
 
@@ -186,10 +234,11 @@ void AlgorithmDisplay::draw (juce::Graphics& g)
     }
 
     for (int i = 0; i < numOperators; ++i)
-        if (const float output = value (idOf (i, "output")); isOn[(std::size_t) i] && output > 0.0f)
+        if (outputs[(std::size_t) i])
         {
+            const float output = value (idOf (i, "output"));
             g.setColour (colorOf (i).withAlpha (0.35f + 0.0065f * output));
-            g.drawLine ({ placeOf (i), { outputEdge(), placeOf (i).y } }, 1.0f + output * 0.035f);
+            g.strokePath (outputOf (i), juce::PathStrokeType (1.0f + output * 0.035f, juce::PathStrokeType::curved));
         }
 
     for (auto& l : lines) drawLine (g, l);

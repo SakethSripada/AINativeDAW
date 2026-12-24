@@ -155,16 +155,21 @@ void OperatorWave::valuesChanged()
     };
 
     // Those that modulate it are taken without what modulates them, which is enough to see what it does.
-    const double ratio = juce::jmax (0.0625f, value (idOf (index, "ratio")));
+    const auto cyclesOf = [&] (int i)       // for each of middle C
+    {
+        return (double) (device.choice (idOf (i, "tuning")) == (int) fm::Tuning::fixed ? value (idOf (i, "hertz")) / 261.63f : value (idOf (i, "ratio")));
+    };
+    const auto gainOf = [&] (int i) { return value ("brightness") * 0.01f * juce::Decibels::decibelsToGain (value (idOf (i, "level"))); };
+    const double own = juce::jmax (1.0e-3, cyclesOf (index));
     std::vector<std::tuple<int, double, double>> modulators;
     for (int by = 0; by < fm::numOperators; ++by)
         if (by != index && device.isOn (idOf (by, "on")))
             if (const float amount = value (idOf (index, "from" + std::to_string (by + 1))); amount > 0.0f)
-                modulators.emplace_back (by, (double) value (idOf (by, "ratio")) / ratio,
-                                         (double) (fm::shareOf (amount) * fm::modulationDepth * value ("brightness") * 0.01f * juce::Decibels::decibelsToGain (value (idOf (by, "level")))));
+                modulators.emplace_back (by, cyclesOf (by) / own,
+                                         (double) (fm::shareOf (amount) * fm::modulationDepth * gainOf (by)));
 
     double before = 0;
-    const double feedback = (double) (fm::shareOf (value (idOf (index, "feedback"))) * fm::feedbackDepth);
+    const double feedback = (double) (fm::shareOf (value (idOf (index, "feedback"))) * fm::feedbackDepth * gainOf (index));
 
     for (int i = -points; i < points; ++i)
     {

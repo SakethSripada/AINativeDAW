@@ -39,6 +39,7 @@ private:
     std::array<juce::Point<float>, (std::size_t) numOperators> places;
     std::array<bool, (std::size_t) numOperators> isOn {};
     std::vector<Line> lines;
+    std::array<std::optional<float>, (std::size_t) numOperators> outputs;       // how high those that are heard reach the edge
     int shown = 0;
 
     struct Pulling { int from = 0; juce::Point<float> at; bool hasMoved = false; };
@@ -51,6 +52,8 @@ private:
     std::optional<int> operatorAt (juce::Point<float>) const;
     juce::Point<float> pointOn (const Line&, float share) const;
     juce::Path pathOf (const Line&) const;
+    juce::Path outputOf (int index) const;
+    void placeOutputs (float height);
     void drawLine (juce::Graphics&, const Line&) const;
     void drawOperator (juce::Graphics&, int index) const;
     void connect (int by, int to);
