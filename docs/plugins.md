@@ -1,6 +1,6 @@
 # Plugins
 
-Plugins of others work beside the built-in devices: in the browser, in commands and for agents ([agents.md](agents.md)).
+Plugins of others work beside the built-in devices: in the library, in commands and for agents ([agents.md](agents.md)).
 
 ## What is supported
 
@@ -27,7 +27,7 @@ takes another one. A song keeps the format it was made with, since formats can't
 
 ## Searching
 
-The program searches when it starts and with **Find plugins** or `plugin.scan()`, while work goes on. A second copy of
+The program searches when it starts and with **Look for new plugins** or `plugin.scan()`, while work goes on. A second copy of
 the program opens each new or changed file, one after the other. If a plugin takes that copy down or doesn't answer for a
 minute, it is blocked and the search goes on with the next. Nothing is examined twice until its file changes.
 
@@ -35,10 +35,11 @@ Folders are the usual ones of each format, those in `CLAP_PATH`, `LV2_PATH` and 
 
 ## When a plugin doesn't show up
 
-1. **Look again.** Choose **Find plugins** below the list of devices. The line beside it says how far it is, and in the end how
-   many plugins there are and how many are blocked.
+1. **Look again.** Open **Plugins** in the library and choose **Look for new plugins**, below the makers. While it looks, the library
+   says how far it is and which plugin it is at.
 2. **Search for part of its name or its maker.** A product that is installed in several formats is listed once.
-3. **See whether it is blocked.** The menu beside **Find plugins** lists blocked plugins with the reason. Choose one to try it again.
+3. **See whether it is blocked.** Choose **Folders and blocked plugins**, just below. If any are blocked, the menu ends with how many,
+   and lists them with the reason. Choose one to try it again.
 4. **Check where it is installed.** If your plugin is in a folder of your own, choose **Also look in a folder...** in the same menu.
    The usual places are:
 
@@ -64,7 +65,7 @@ What the reasons mean:
 
 ## Blocked plugins
 
-`read('plugins.blocked')` and the browser list them with the reason:
+`read('plugins.blocked')` and **Folders and blocked plugins** in the library list them with the reason:
 
 - it crashed or did not answer while it was examined;
 - nothing in it could be loaded, with the reason. LV2 bundles without a plugin are passed over, since many only hold presets;
