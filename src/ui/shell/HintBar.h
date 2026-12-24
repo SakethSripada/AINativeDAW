@@ -21,14 +21,24 @@ public:
     std::function<void()> onStatusClicked;
 
     /** Shows a message, such as why something couldn't be done. After long enough to read it,
-        it goes when the pointer moves to something else, and later when it moves at all. */
-    void say (juce::String message, bool isProblem = true);
+        it goes when the pointer moves to something else, and later when it moves at all. A click on it
+        can do something. */
+    void say (juce::String message, bool isProblem = true, std::function<void()> onClick = {});
     const juce::String& said() const        { return message; }
 
     /** What can be done with the thing under the pointer. */
     void show (Hint);
+    const Hint& shown() const              { return hint; }
 
     std::function<juce::uint32()> clock = [] { return juce::Time::getMillisecondCounter(); };
+
+    /** While a drag goes on, the component that began it speaks, wherever the pointer is. It knows where the
+        drag has come to only after the frame that follows the pointer, so it is asked again with each. */
+    void follow (const juce::MouseEvent&);
+    void frame();
+
+    /** The drag is over, and what is under the pointer speaks again. */
+    void release (const juce::MouseEvent&);
 
     /** Asks again, after a modifier key or what is under the pointer changed. */
     void refresh();
@@ -47,7 +57,8 @@ private:
 
         void mouseMove (const juce::MouseEvent&) override       { bar.refresh(); }
         void mouseEnter (const juce::MouseEvent&) override      { bar.refresh(); }
-        void mouseDrag (const juce::MouseEvent& e) override     { bar.showDrag (e); }
+        void mouseDrag (const juce::MouseEvent& e) override     { bar.follow (e); }
+        void mouseUp (const juce::MouseEvent& e) override       { bar.release (e); }
         void mouseExit (const juce::MouseEvent& e) override     { bar.lookAt (e.getEventRelativeTo (&bar.window).getPosition(), e.mods); }
 
         HintBar& bar;
@@ -57,10 +68,14 @@ private:
     Watcher watcher { *this };
     Hint hint;
     juce::String message, status, load;
+    std::function<void()> onMessageClicked;
+
+    struct Drag { juce::Component::SafePointer<juce::Component> source; juce::Point<int> at; juce::ModifierKeys mods; };
+    std::optional<Drag> drag;
+
     juce::uint32 messageTime = 0;
     bool isProblem = false, isLoadHigh = false;
 
     juce::Rectangle<int> statusArea() const         { return getLocalBounds().removeFromRight (250); }
-    void showDrag (const juce::MouseEvent&);
 };
 }

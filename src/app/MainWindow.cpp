@@ -33,6 +33,7 @@ MainWindow::MainWindow (te::Engine& e, juce::PropertiesFile& s)
     agents.setPermission (settings.agentsMayApply ? ai::Permission::applyDirectly : ai::Permission::proposeOnly);
     agents.setExportFolders (settings.exportFolders);
     show (std::make_unique<Document> (engine));
+    view()->beginNew();
 
     // A place from last time may be on a display that is gone; JUCE moves the window back then.
     if (! restoreWindowStateFromString (settingsFile.getValue (placeSetting)))
@@ -138,7 +139,7 @@ void MainWindow::perform (ui::Action a)
 {
     switch (a)
     {
-        case ui::Action::newProject:    return afterSavingChanges ([this] { show (std::make_unique<Document> (engine, nextRevision())); });
+        case ui::Action::newProject:    return afterSavingChanges ([this] { show (std::make_unique<Document> (engine, nextRevision())); view()->beginNew(); });
         case ui::Action::openProject:   return afterSavingChanges ([this] { chooseFileToOpen(); });
         case ui::Action::save:          return save (false);
         case ui::Action::saveAs:        return save (true);

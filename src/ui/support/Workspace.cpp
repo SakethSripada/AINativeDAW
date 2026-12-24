@@ -196,25 +196,36 @@ void Workspace::open (const Destination& d)
     if (onGo) onGo (d, true);
 }
 
-void Workspace::openAdded (const std::vector<commands::Change>& changes)
+namespace
 {
-    const auto firstAdded = [&] (Kind kind, auto&& isMeant)
-    {
-        for (auto& c : changes)
-            if (c.type == commands::Change::Type::added && c.object.kind == kind && isMeant (c.object.number)) return c.object.number;
-        return 0;
-    };
+/** The number of the first thing of a kind that was added and that is meant, or 0. */
+template <class IsMeant>
+int firstAddedOf (const std::vector<commands::Change>& changes, Kind kind, IsMeant&& isMeant)
+{
+    for (auto& c : changes)
+        if (c.type == commands::Change::Type::added && c.object.kind == kind && isMeant (c.object.number)) return c.object.number;
+    return 0;
+}
+}
+
+std::optional<Destination> Workspace::placeOfAdded (const std::vector<commands::Change>& changes) const
+{
+    const auto firstAdded = [&] (Kind kind, auto&& isMeant) { return firstAddedOf (changes, kind, isMeant); };
 
     // A group that comes with its tracks is one thing.
     const auto isAdded = [&] (int track) { return track != 0 && firstAdded (Kind::track, [=] (int n) { return n == track; }) != 0; };
     const int track = firstAdded (Kind::track, [&] (int n) { const auto* t = scene.track (n); return t != nullptr && ! isAdded (t->parent); });
     const auto* clip = scene.clip (firstAdded (Kind::clip, [&] (int n) { const auto* c = scene.clip (n); return c != nullptr && (track == 0 || c->owner == track); }));
 
-    if (track != 0 || clip != nullptr)
-    {
-        const int owner = track != 0 ? track : clip->owner;
-        return open ({ .view = viewFor (owner), .track = owner, .clip = clip != nullptr ? clip->number : 0 });
-    }
+    if (track == 0 && clip == nullptr) return {};
+    const int owner = track != 0 ? track : clip->owner;
+    return Destination { .view = viewFor (owner), .track = owner, .clip = clip != nullptr ? clip->number : 0 };
+}
+
+void Workspace::openAdded (const std::vector<commands::Change>& changes)
+{
+    if (const auto place = placeOfAdded (changes)) return open (*place);
+    const auto firstAdded = [&] (Kind kind, auto&& isMeant) { return firstAddedOf (changes, kind, isMeant); };
 
     const int instrument = firstAdded (Kind::device, [&] (int n) { const auto* d = scene.device (n); return d != nullptr && d->isInstrument; });
     if (instrument != 0)
