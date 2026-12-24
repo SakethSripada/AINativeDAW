@@ -5,6 +5,7 @@
 #include "engine/TrackTap.h"
 #include "model/AudioClips.h"
 #include "model/Patterns.h"
+#include "model/SoloedReturns.h"
 #include "model/SongLoop.h"
 #include "modulation/FollowerNode.h"
 #include "plugins/LoadGuard.h"
@@ -53,7 +54,7 @@ public:
         return folder.getNonexistentChildFile (juce::File::createLegalFileName (name + " " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H.%M.%S")), extension, false);
     }
 
-    bool shouldProcessAuxSendWhenTrackIsMuted (te::AuxSendPlugin& send) override { return send.state.hasProperty (ids::sendsMuted); }
+    bool shouldProcessAuxSendWhenTrackIsMuted (te::AuxSendPlugin& send) override { return send.state.hasProperty (ids::sendsMuted) || solo::feedsSoloedReturn (send); }
     bool autoAddClipEdgeFades() override          { return true; }
 
     juce::MidiMessageSequence createPlaybackMidiSequence (const te::MidiList& list, te::MidiClip& clip,
@@ -79,7 +80,7 @@ public:
     }
 
     te::Modifier* createModulator (te::Edit& edit, const juce::ValueTree& state) override   { return new modulation::Modulator (edit, state); }
-    bool isHeardByModulators (te::Track& track) override                                    { return modulation::isFollowed (track); }
+    bool isHeardByModulators (te::Track& track) override                                    { return modulation::isFollowed (track) || solo::feedsSoloedReturn (track); }
 
     std::unique_ptr<te::graph::Node> createInputNodeForPlugin (te::Plugin& plugin, std::unique_ptr<te::graph::Node> input, te::graph::PlayHeadState& playHead,
                                                                bool isForRendering, const SoundOfTrack& soundOf) override

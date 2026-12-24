@@ -147,22 +147,51 @@ TEST_CASE_METHOD (Fixture, "a track's file has what feeds it in the mix, unheard
     CHECK (kick.getSample (0, i) + bass.getSample (0, i) + wet.getSample (0, i) == Approx (mix.getSample (0, i)).margin (0.005));
 }
 
-TEST_CASE_METHOD (Fixture, "the mix can be brought to full or streaming level", "[export]")
+TEST_CASE_METHOD (Fixture, "a mix can be brought to a true peak or a loudness, and says what peaks keep it from", "[export]")
 {
     run ("t = track.add('Tone'); device.add(t, 'wavetable'); t.vol = -20; clip.add(t, at=1, len=2bar, notes='C3@1:4 E3@1:4 | G3@1:4 C4@1:4')");
-    auto options = optionsFor ("peak.wav");
-    options.level = ExportOptions::Level::fullPeak;
-    CHECK (juce::Decibels::gainToDecibels (load (render (options).front()).getMagnitude (0, 0, 48000 * 4)) == Approx (-0.3f).margin (0.15));
+    auto options = optionsFor ("level.wav");
+    const auto exported = [&]
+    {
+        auto job = Export::create (session.project(), options);
+        REQUIRE (job);
+        REQUIRE ((*job)->renderNow());
+        const auto reading = rendered::measure (options.file);
+        REQUIRE (reading);
+        CHECK ((*job)->clipped().empty());
+        CHECK (juce::Decibels::gainToDecibels (reading->peak) < -0.9f);
+        REQUIRE ((*job)->loudness());
+        CHECK (*(*job)->loudness() == Approx (rendered::loudnessAt (options.file, 1)).margin (0.1));
+        return std::tuple ((*job)->missingLoudness(), *reading, *(*job)->loudness());
+    };
 
-    options.file = folder.getChildFile ("streaming.wav");
-    options.level = ExportOptions::Level::streaming;
-    const auto audio = load (render (options).front());
-    dsp::LoudnessMeter meter;
-    meter.prepare (48000);
-    meter.process (audio.getReadPointer (0), audio.getReadPointer (1), audio.getNumSamples());
-    const bool isLimitedByPeak = audio.getMagnitude (0, audio.getNumSamples()) > 0.85f;
-    CHECK ((isLimitedByPeak || meter.integrated() == Approx (-14.0f).margin (0.3)));
-    CHECK (meter.integrated() < -13.7f);
+    options.level = ExportOptions::Level::fullPeak;
+    CHECK (juce::Decibels::gainToDecibels (std::get<1> (exported()).peak) == Approx (-1.0f).margin (0.1));
+
+    options.level = ExportOptions::Level::loudness;
+    for (const float wanted : { -23.0f, -18.0f })
+    {
+        options.loudness = wanted;
+        const auto [missing, reading, loudness] = exported();
+        CHECK (missing == 0.0f);
+        CHECK (loudness == Approx (wanted).margin (0.1));
+    }
+
+    // Single hits have high peaks for how loud they are, and nothing holds them down here.
+    run ("t1.mute = on; k = track.add('Kick'); device.add(k, 'drum', preset='Clean Kick'); clip.add(k, at=1, len=2bar, notes='1 | 1')");
+    options.loudness = -9.0f;
+    const auto [missing, reading, loudness] = exported();
+    CHECK (missing > 1.0f);
+    CHECK (juce::Decibels::gainToDecibels (reading.peak) == Approx (-1.0f).margin (0.1));
+    CHECK (loudness + missing == Approx (-9.0f).margin (0.15));
+
+    // Tracks are turned by the same amount as the mix.
+    options.loudness = -23.0f;
+    options.files = ExportOptions::Files::both;
+    const auto files = render (options);
+    REQUIRE (files.size() == 2);
+    const auto mix = load (files[0]), kick = load (files[1]);
+    CHECK (kick.getMagnitude (0, kick.getNumSamples()) == Approx (mix.getMagnitude (0, mix.getNumSamples())).epsilon (0.001));
 }
 
 TEST_CASE_METHOD (Fixture, "an export says what it had to cut off, and can keep below it", "[export]")
@@ -286,6 +315,25 @@ TEST_CASE_METHOD (Fixture, "the mix without its tracks is silence, also when all
 
         CHECK (juce::Decibels::gainToDecibels (left.getMagnitude (0, left.getNumSamples()) / loudness) < -90.0f);
     }
+}
+
+TEST_CASE_METHOD (Fixture, "a soloed return plays what is sent to it and nothing else", "[export][solo]")
+{
+    run (hit ("a", "Keys", 0.5f, 3 * 44100) + hit ("b", "Bass", 0.2f, 3 * 44100)
+         + "r = track.add('Room'); e = track.add('Echo'); send.add(a, to=r, level=-6.0206dB); send.add(a, to=e, level=0); send.add(b, to=e, level=0)");
+    auto options = optionsFor ("solo.wav");
+    options.bitDepth = 32;
+    const auto level = [&] (const std::string& script)
+    {
+        run (script);
+        const auto audio = load (render (options).front());
+        return audio.getSample (0, 30000);
+    };
+
+    CHECK (level ("t3.solo = on") == Approx (0.25f).margin (0.005));                // the room, without the keys and the echo
+    CHECK (level ("t4.solo = on; t3.solo = off") == Approx (0.7f).margin (0.005));
+    CHECK (level ("t1.mute = on") == Approx (0.2f).margin (0.005));                 // what is muted sends nothing
+    CHECK (level ("t1.mute = off; t4.solo = off; t2.solo = on") == Approx (0.4f).margin (0.005));      // a track keeps its returns
 }
 
 TEST_CASE_METHOD (Fixture, "a canceled export leaves nothing behind", "[export]")

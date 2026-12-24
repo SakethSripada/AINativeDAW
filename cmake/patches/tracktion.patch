@@ -613,7 +613,7 @@ index 27fe1c3..c09122f 100644
  
      typeIndex = typeNameToIndex (typeName);
 diff --git a/modules/tracktion_engine/model/tracks/tracktion_AudioTrack.cpp b/modules/tracktion_engine/model/tracks/tracktion_AudioTrack.cpp
-index 9739dd3..6365800 100644
+index 9739dd3..838f99e 100644
 --- a/modules/tracktion_engine/model/tracks/tracktion_AudioTrack.cpp
 +++ b/modules/tracktion_engine/model/tracks/tracktion_AudioTrack.cpp
 @@ -190,16 +190,7 @@ void AudioTrack::initialise()
@@ -634,6 +634,16 @@ index 9739dd3..6365800 100644
  
      // We need to update the alias here as it's the first time the name will be returned correctly upon track creation
      // We also won't get a property change if the track order etc. changes as it will just be empty
+@@ -1307,7 +1298,8 @@ bool AudioTrack::isSidechainSource() const
+         if (p->getSidechainSourceID() == itemID)
+             return true;
+ 
+-    return false;
++    // DAW: the same for what the application listens to. Another track's solo doesn't stop its sound for that
++    return edit.engine.getEngineBehaviour().isHeardByModulators (const_cast<AudioTrack&> (*this));
+ }
+ 
+ juce::Array<Track*> AudioTrack::findSidechainSourceTracks() const
 diff --git a/modules/tracktion_engine/model/tracks/tracktion_FolderTrack.cpp b/modules/tracktion_engine/model/tracks/tracktion_FolderTrack.cpp
 index dfb2045..6665015 100644
 --- a/modules/tracktion_engine/model/tracks/tracktion_FolderTrack.cpp
