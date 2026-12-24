@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ inputs.platform }}
+  group: ${{ github.workflow }}-${{ inputs.platform }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -52,8 +52,10 @@ jobs:
       - name: Build
         id: build
         run: cmake --build build --target ${{ inputs.tests && 'all' || 'AINativeDAW daw-mcp' }} -- -k 0
-      - run: ctest --test-dir build --output-on-failure --timeout 900 -j 3
+      - run: ctest --test-dir build --output-on-failure --timeout 900 -j 4
         if: inputs.tests && !cancelled() && steps.build.outcome == 'success'
+        env:
+          DAW_SOUNDS: ${{ inputs.sounds && format('{0}/build/_deps/daw_sounds-src', github.workspace) || '' }}
       - name: Pack the application for macOS
         if: runner.os == 'macOS' && !cancelled() && steps.build.outcome == 'success'
         run: |
