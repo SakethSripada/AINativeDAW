@@ -2,6 +2,7 @@
 #include "SoundFixture.h"
 #include "commands/Query.h"
 #include "sampled/Packs.h"
+#include "ui/devices/frame/PresetBar.h"
 #include "ui/devices/DeviceActions.h"
 #include "ui/modulation/Movement.h"
 #include "ui/shell/HintBar.h"
@@ -104,7 +105,7 @@ TEST_CASE ("after Escape a drag that is still held does nothing more", "[ui][mod
 TEST_CASE ("the next sound for a drum is another drum of its kind", "[ui][presets]")
 {
     Sound s ("a = track.add('Kick')\ndevice.add(a, 'drum', preset='Clean Kick')");
-    s.pane().sound().stepPreset (1);
+    stepPreset (s.state(), 1, 1);
     const auto now = commands::soundOf (s.session.project(), *s.session.project().track (1));
     REQUIRE (now);
     CHECK (now->name != "Clean Kick");
