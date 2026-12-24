@@ -1,5 +1,6 @@
 #include "SoundPicker.h"
 #include "commands/SoundCommands.h"
+#include "model/MusicalKey.h"
 #include "sampled/InstrumentDevice.h"
 
 namespace daw::ui
@@ -9,10 +10,8 @@ using sampled::InstrumentDevice;
 namespace
 {
 constexpr auto importable = "*.sf2;*.sf3;*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3";
-constexpr int lowestShown = 21, highestShown = 108;     // the keys of a piano
 
 bool isSfz (const juce::String& path)                   { return juce::File (path).hasFileExtension ("sfz"); }
-bool isBlack (int key)                                  { return ((1 << (key % 12)) & 0b010101001010) != 0; }
 
 /** What the menu shows, in its order. */
 std::vector<sampled::Sound> soundsByCategory()
@@ -63,7 +62,7 @@ void SoundPicker::refresh()
 /** Its name, and who made it. Reads the packs, so it isn't for every frame. */
 void SoundPicker::describe()
 {
-    name = about = {};
+    name = about = kind = {};
     const auto packs = sampled::installedPacks();
     hasPacks = ! packs.empty();
 
@@ -76,8 +75,9 @@ void SoundPicker::describe()
     {
         name = toJuce (soundId).fromLastOccurrenceOf ("/", false, false);
         for (auto& pack : packs)
-            if (std::any_of (pack.sounds.begin(), pack.sounds.end(), [&] (auto& s) { return s.id == soundId; }))
+            if (const auto found = std::ranges::find (pack.sounds, soundId, &sampled::Sound::id); found != pack.sounds.end())
             {
+                kind = toJuce (found->category);
                 juce::StringArray authors;
                 for (auto& credit : pack.credits) if (! credit.author.empty()) authors.addIfNotAlreadyThere (toJuce (credit.author));
                 about = toJuce (pack.name) + (authors.isEmpty() ? juce::String() : ", recorded by " + authors.joinIntoString (", "));
@@ -171,13 +171,6 @@ bool SoundPicker::isInterestedInFileDrag (const juce::StringArray& files)
     return isFont || (! files.isEmpty() && std::all_of (files.begin(), files.end(), [] (auto& f) { return juce::File (f).hasFileExtension ("wav;aif;aiff;flac;ogg;mp3"); }));
 }
 
-void SoundPicker::filesDropped (const juce::StringArray& files, int, int)
-{
-    isDropTarget = false;
-    repaint();
-    use (files);
-}
-
 //==============================================================================
 void SoundPicker::resized()
 {
@@ -190,57 +183,15 @@ void SoundPicker::resized()
 
 juce::String SoundPicker::text() const
 {
-    if (! hasPacks && sound == nullptr) return "No recorded sounds are installed yet. Add a sound pack with the menu above, or drop a SoundFont or your own recordings here.";
+    if (! hasPacks && sound == nullptr) return "No recorded sounds are installed yet. Add a sound pack with the menu, or drop a SoundFont or your own recordings here.";
     if (problem.isNotEmpty()) return problem;
     return sound == nullptr ? juce::String ("Choose a sound, or drop files here") : about;
 }
 
-void SoundPicker::paint (juce::Graphics& g)
+juce::String SoundPicker::keyRange() const
 {
-    const auto area = display();
-    drawSunk (g, area.toFloat(), size::radiusControl);
-    auto inside = area.reduced (10, 8);
-    const auto keys = inside.removeFromBottom (24);
-
-    g.setColour (problem.isNotEmpty() && hasPacks ? color::meterHigh : color::text2);
-    for (auto& line : wrapText (text(), TextStyle::body, inside.getWidth(), inside.getHeight() / 18)) drawText (g, line, TextStyle::body, inside.removeFromTop (18));
-    drawKeys (g, keys);
-}
-
-/** The keys of a piano. Those the sound has recordings for are light. */
-void SoundPicker::drawKeys (juce::Graphics& g, juce::Rectangle<int> area) const
-{
-    int numWhite = 0;
-    for (int key = lowestShown; key <= highestShown; ++key) numWhite += isBlack (key) ? 0 : 1;
-    const float width = (float) area.getWidth() / (float) numWhite;
-
-    for (const bool drawsBlack : { false, true })
-    {
-        float x = (float) area.getX();
-        for (int key = lowestShown; key <= highestShown; ++key)
-        {
-            const bool plays = sound != nullptr && key >= sound->lowestKey && key <= sound->highestKey;
-            if (! isBlack (key))
-            {
-                if (! drawsBlack)
-                {
-                    g.setColour (plays ? device.color() : color::control);
-                    g.fillRect (x, (float) area.getY(), width - 1.0f, (float) area.getHeight());
-                }
-                x += width;
-            }
-            else if (drawsBlack)
-            {
-                g.setColour (color::well);
-                g.fillRect (x - width * 0.35f, (float) area.getY(), width * 0.6f, (float) area.getHeight() * 0.6f);
-            }
-        }
-    }
-}
-
-void SoundPicker::paintOverChildren (juce::Graphics& g)
-{
-    if (isDropTarget) drawSolidRing (g, display().toFloat(), size::radiusControl);
+    if (sound == nullptr || sound->lowestKey > sound->highestKey) return {};
+    return pitchName (sound->lowestKey) + " to " + pitchName (sound->highestKey);
 }
 
 Hint SoundPicker::hintAt (juce::Point<int>, juce::ModifierKeys)

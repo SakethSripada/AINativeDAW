@@ -18,7 +18,6 @@ bool NoteActions::canPerform (Action a) const
         case Action::remove:
         case Action::selectNone:
         case Action::muteSelection:
-        case Action::muteTool:
         case Action::nudgeLeft:
         case Action::nudgeRight:
         case Action::nudgeUp:
@@ -48,24 +47,41 @@ void NoteActions::change (const juce::String& label, const std::function<void (N
     if (setNotes (workspace, p->number, label, { { state.shown.track(), edits::join (std::move (parts)) } }) && hadSelection) workspace.selection.setNotes (std::move (keys));
 }
 
-void NoteActions::add (const juce::String& label, NoteList added)
+void NoteActions::add (const juce::String& label, NoteList added, const std::optional<Growth>& growth)
 {
     const auto* p = pattern();
     if (p == nullptr) return;
-    std::erase_if (added, [&] (auto& n) { return n.start >= p->length; });
+    NoteDrag change (workspace, p->number, label);
+    if (growth) change.grow (*growth);
+    std::erase_if (added, [&] (auto& n) { return n.start >= change.patternLength(); });
     if (added.empty()) return workspace.report ({ "there is no room for the notes before the end of the pattern" });
+
     auto keys = state.shown.keysOf (added);
-    if (setNotes (workspace, p->number, label, { { state.shown.track(), edits::join ({ std::move (added), notes() }) } })) workspace.selection.setNotes (std::move (keys));
+    const int track = state.shown.track();
+    if (const auto done = change.update ({ { track, edits::join ({ std::move (added), change.notesBefore (track) }) } }); ! done) return workspace.report (done.error());
+    change.commit();
+    workspace.selection.setNotes (std::move (keys));
 }
 
 void NoteActions::paste()
 {
-    // At the playhead while it is in the pattern, otherwise where the notes came from.
-    const auto* p = pattern();
-    const auto at = snap::down (workspace.positionInPattern (p->number).value_or (0), state.shown.bar());
+    // In the bar of the playhead if it is in the pattern or close behind it, which makes the clip longer,
+    // and otherwise where the notes came from.
+    auto at = workspace.positionInPattern (pattern()->number);
+    std::optional<Growth> growth;
+
+    if (const auto* clip = workspace.scene.clip (state.shown.clip()); ! at && clip != nullptr)
+        if (const auto behind = workspace.transport.position() - clip->start + clip->offset; behind >= state.shown.end() && behind < 2 * state.shown.end())
+        {
+            auto longer = state.shown.growthTo (behind);
+            if (! longer) return workspace.report (longer.error());
+            growth = std::move (*longer);
+            at = behind;
+        }
+
     auto pasted = clipboard;
-    for (auto& n : pasted) n.start += at;
-    add ("Paste notes", std::move (pasted));
+    for (auto& n : pasted) n.start += snap::down (at.value_or (0), state.shown.bar());
+    add ("Paste notes", std::move (pasted), growth);
 }
 
 void NoteActions::perform (Action a)
@@ -78,11 +94,7 @@ void NoteActions::perform (Action a)
     // Folded to the key, up and down go to the next pitch of the scale.
     const auto shiftRows = [&] (int rows)
     {
-        change ("Move notes", [&] (NoteList& list)
-        {
-            if (! state.isFolded) return edits::move (list, 0, rows, length);
-            for (auto& n : list) n.pitch = state.rows.above (n.pitch, rows);
-        });
+        change ("Move notes", [&] (NoteList& list) { state.rows.raise (list, rows); });
 
         const auto now = chosen();
         const auto highest = std::max_element (now.begin(), now.end(), [] (auto& a, auto& b) { return a.pitch < b.pitch; });
@@ -124,7 +136,6 @@ void NoteActions::perform (Action a)
             break;
         }
 
-        case Action::muteTool:          // its key mutes here at once
         case Action::muteSelection:
         {
             const auto now = chosen();
@@ -136,12 +147,12 @@ void NoteActions::perform (Action a)
         case Action::paste:         paste(); break;
         case Action::selectAll:     workspace.selection.setNotes (state.shown.keysOf (notes())); break;
         case Action::selectNone:    workspace.selection.setNotes ({}); break;
-        case Action::nudgeLeft:     change ("Move notes", [=] (NoteList& list) { edits::move (list, -step, 0, length); }); break;
-        case Action::nudgeRight:    change ("Move notes", [=] (NoteList& list) { edits::move (list, step, 0, length); }); break;
+        case Action::nudgeLeft:     change ("Move notes", [=] (NoteList& list) { edits::move (list, -step, 0, length, step); }); break;
+        case Action::nudgeRight:    change ("Move notes", [=] (NoteList& list) { edits::move (list, step, 0, length, step); }); break;
         case Action::nudgeUp:       shiftRows (1); break;
         case Action::nudgeDown:     shiftRows (-1); break;
-        case Action::octaveUp:      change ("Octave up", [=] (NoteList& list) { edits::move (list, 0, 12, length); }); break;
-        case Action::octaveDown:    change ("Octave down", [=] (NoteList& list) { edits::move (list, 0, -12, length); }); break;
+        case Action::octaveUp:      change ("Octave up", [=] (NoteList& list) { edits::move (list, 0, 12, length, step); }); break;
+        case Action::octaveDown:    change ("Octave down", [=] (NoteList& list) { edits::move (list, 0, -12, length, step); }); break;
         case Action::shorter:       change ("Note length", [=] (NoteList& list) { edits::resize (list, -step, true, step, length); }); break;
         case Action::longer:        change ("Note length", [=] (NoteList& list) { edits::resize (list, step, true, step, length); }); break;
         case Action::quantize:      change ("Quantize", [=] (NoteList& list) { edits::quantize (list, step, length); }); break;

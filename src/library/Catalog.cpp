@@ -1,6 +1,7 @@
 #include "Catalog.h"
 #include "base/OldNames.h"
 #include "devices/Catalog.h"
+#include "dsp/devices/kit/KitParameters.h"
 #include "library/PresetFacts.h"
 #include "library/Presets.h"
 #include "library/PresetWords.h"
@@ -260,7 +261,10 @@ std::map<int, std::string> Catalog::keyNames (std::string_view id)
     const auto entry = find (id);
     if (! entry || entry->type != Type::kit) return names;
 
-    for (auto& recording : presets::recordingsOf (itemFor (entry->id)->preset))
+    const auto& preset = itemFor (entry->id)->preset;
+    if (preset.device == "kit") for (auto& pad : dsp::kit::pads) names[pad.key] = juce::String (pad.name.data(), pad.name.size()).toLowerCase().toStdString();
+
+    for (auto& recording : presets::recordingsOf (preset))
         if (const auto sound = sampled::findSound (recording))
             if (const auto text = sampled::readSfz (sound->file, sound->folder))
             {

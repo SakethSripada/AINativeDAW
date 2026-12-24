@@ -52,10 +52,19 @@ private:
         bool isDragging = false;
     };
 
+    /** All that it draws and offers, apart from its place. */
+    struct State
+    {
+        std::vector<View> views;
+        int current = 0;
+        bool isFolded = false, isUpright = false, canFold = false, isMaximized = false, isAtLeft = false;
+        bool operator== (const State&) const = default;
+    };
+
     Views& views;
     Host host;
     layout::Node node;
-    bool isFolded = false, isUpright = false;
+    State state;
     TabStrip strip { {} };
     TitleHandle title { *this };
     Button maximize { "Maximize", Icon::maximize }, fold { "Hide the view", Icon::panelBottom };
@@ -65,7 +74,7 @@ private:
     std::array<motion::Glide, 4> sides;         // left, top, right, bottom
 
     View viewAt (int tab) const                 { return tab >= 0 ? node.views[(std::size_t) tab] : node.front(); }
-    int tabsHeight() const                      { return isFolded ? layout::tabRow : node.tabsHeight(); }
+    int tabsHeight() const                      { return state.isFolded ? layout::tabRow : node.tabsHeight(); }
     juce::Rectangle<int> captionArea() const;
     void toggleMaximized (View);
     void showMenu (View);

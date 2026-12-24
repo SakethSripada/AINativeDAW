@@ -45,12 +45,17 @@ class ParameterKnob final : public ParameterControl
 public:
     static constexpr int cellWidth = 54, cellHeight = 62;
 
+    /** From the top of a knob to the middle of its name. Knobs of different size stand on one line by this. */
+    static int nameLine (Knob::Size s)          { return (int) s + (isLarge (s) ? 12 : 9); }
+    static int heightFor (Knob::Size s)         { return nameLine (s) + (isLarge (s) ? 22 : 19); }
+
     ParameterKnob (ShownDevice&, std::string_view id, juce::String label, Knob::Size = Knob::Size::normal);
 
     void refresh() override;
     void setArcColor (juce::Colour c)           { knob.setArcColor (c); }
     const juce::String& name() const            { return label; }
     void setLabel (const juce::String& l)       { if (label != l) { label = l; repaint(); } }
+    void setFaceSize (Knob::Size);
     Knob& face()                                { return knob; }
     std::optional<AutomationKey> modulationKey() const override     { return keyIfMovable(); }
 
@@ -58,15 +63,17 @@ public:
     std::function<void (juce::PopupMenu&)> extendMenu;
 
     void paint (juce::Graphics&) override;
-    void resized() override                     { knob.setBounds (getLocalBounds().withHeight (faceHeight)); }
+    void resized() override                     { knob.setBounds (getLocalBounds().withHeight ((int) knobSize + 2)); }
     void enablementChanged() override           { knob.setEnabled (isEnabled()); repaint(); }
     void mouseDoubleClick (const juce::MouseEvent&) override    { if (isEnabled()) knob.showEditor(); }
 
 private:
-    const int faceHeight;
+    Knob::Size knobSize;
     Knob knob;
+    juce::String shownText;
 
-    juce::Rectangle<int> textArea() const       { return getLocalBounds().withTrimmedTop (faceHeight); }
+    static bool isLarge (Knob::Size s)          { return s >= Knob::Size::large; }
+    juce::Rectangle<int> textArea() const       { return getLocalBounds().withTrimmedTop ((int) knobSize + 2); }
 };
 
 /** A name on the left and a menu of choices on the right, or the menu alone without a name. */
@@ -89,19 +96,40 @@ private:
     int labelWidth = 0;
 };
 
+/** All choices side by side, for the one that gives a device its character. */
+class ParameterSegments final : public ParameterControl
+{
+public:
+    static constexpr int height = 24;
+
+    ParameterSegments (ShownDevice&, std::string_view id, juce::String label);
+
+    void refresh() override                     { segments.setSelected (juce::roundToInt (value())); }
+    void resized() override                     { segments.setBounds (getLocalBounds()); }
+    void enablementChanged() override           { segments.setEnabled (isEnabled()); }
+
+private:
+    Segmented segments;
+};
+
 /** A button for something that is on or off. */
 class ParameterSwitch final : public ParameterControl
 {
 public:
     ParameterSwitch (ShownDevice&, std::string_view id, juce::String label);
 
-    void refresh() override                     { button.setToggleState (value() > 0.5f, juce::dontSendNotification); }
+    void refresh() override;
+    /** Says Off while it is off, for one whose name stands elsewhere. */
+    void setSaysState()                         { saysState = true; refresh(); }
     int idealWidth() const                      { return button.idealWidth() + 4; }
+    /** In the color of the device instead of bone, for what belongs to its character. */
+    void setOnColor (juce::Colour c)            { button.setOnColor (c); }
     void resized() override                     { button.setBounds (getLocalBounds()); }
     void enablementChanged() override           { button.setEnabled (isEnabled()); }
 
 private:
     Button button;
+    bool saysState = false;
 };
 
 /** A bar with the name on it, filled up to the value. For long lists of parameters. */
@@ -128,6 +156,7 @@ public:
 
     ParameterSlider (ShownDevice&, std::string_view id, juce::String label);
 
+    void setTint (juce::Colour c)               { bar.setTint (c); }
     void refresh() override                     { show (bar); }
     std::optional<AutomationKey> modulationKey() const override     { return keyIfMovable(); }
     void resized() override                     { bar.setBounds (getLocalBounds()); }

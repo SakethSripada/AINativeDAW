@@ -1,0 +1,9 @@
+kind = chords
+style = house club four on the floor
+tempo = 124
+swing = 12%
+sound = House Reeds
+key = Cm
+chords = Abmaj7 Bb Cm7 Gm7
+
+[Eb3 G3 Ab3 C4]@1:.6v88 [Eb3 G3 Ab3 C4]@2.75:.5v78 [Eb3 G3 Ab3 C4]@4.5:.4v72 | [D3 F3 Bb3 D4]@1:.6v88 [D3 F3 Bb3 D4]@2.75:.5v78 [D3 F3 Bb3 D4]@4.5:.4v72 | [Eb3 G3 Bb3 C4]@1:.6v88 [Eb3 G3 Bb3 C4]@2.75:.5v78 [Eb3 G3 Bb3 C4]@4.5:.4v72 | [D3 F3 G3 Bb3]@1:.6v88 [D3 F3 G3 Bb3]@2.75:.5v78 [D3 F3 G3 Bb3]@4.5:.4v72

@@ -1,0 +1,39 @@
+# Nothing to hear yet: a kit, a bass, keys and a voice in groups, with a room, a hall and an echo to send to
+song.tempo = 120
+
+d = sound.add('Daylight Pop Kit', name='Kit')
+c = track.add('Percussion')
+dg = track.group('Drums', [d, c])
+device.add(dg, 'compressor', preset='Drum Glue')
+
+b = sound.add('Round Bass', name='Bass')
+track.group('Low End', [b])
+
+h = sound.add('Stage Seventy', name='Keys')
+p = sound.add('Warm Pad', name='Pad')
+m = track.add('Lead')
+track.group('Music', [h, p, m])
+
+v = track.add('Voice')
+w = track.add('Backing')
+track.group('Voices', [v, w])
+
+# What several share. Turn up a send, or add one with send.add
+r = track.add('Room')
+rd = device.add(r, 'reverb', preset='Small Room')
+rd.mix = 100%
+l = track.add('Hall')
+ld = device.add(l, 'reverb', preset='Long Hall')
+ld.mix = 100%
+e = track.add('Echo')
+ed = device.add(e, 'delay', preset='Quarter Echo')
+ed.mix = 100%
+send.add(d, to=r, level=-24dB)
+send.add(h, to=r, level=-18dB)
+send.add(p, to=l, level=-16dB)
+send.add(m, to=e, level=-18dB)
+send.add(v, to=l, level=-20dB)
+
+# The master, with a ceiling that nothing gets over
+x = device.add(master, 'limiter')
+device.set(x, 'gain=0dB; ceiling=-1dB')

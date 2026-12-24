@@ -1,5 +1,7 @@
 #include "MainView.h"
 #include "commands/TrackCommands.h"
+#include "ui/audio/MashupPanel.h"
+#include "ui/support/TrackActions.h"
 #include "ui/support/TrackMenu.h"
 
 /** Who performs each action. MainView.cpp has the views and the focus. */
@@ -23,11 +25,13 @@ void MainView::getCommandInfo (juce::CommandID id, juce::ApplicationCommandInfo&
     if (action == Action::loopSong)     info.setTicked (workspace.transport.loopMode() == LoopMode::song);
     if (action == Action::loopClip)     info.setTicked (workspace.transport.loopMode() == LoopMode::clip);
     if (action == Action::countIn)      info.setTicked (workspace.recording.hasCountIn());
+    if (action == Action::writeAutomation) info.setTicked (workspace.writesAutomation());
     if (action == Action::keepPasses)   info.setTicked (workspace.recording.keepsPassesAsTakes());
     if (action == Action::metronome)    info.setTicked (workspace.transport.isMetronomeOn());
     if (action == Action::toggleBrowser) info.setTicked (allViews.isInFront (View::library));
     if (action == Action::showReview)   info.setTicked (allViews.isInFront (View::proposals));
     if (action == Action::showHistory)  info.setTicked (allViews.isInFront (View::history));
+    if (action == Action::freezeTrack)  info.setTicked (canPerform (action) && trackactions::areFrozen (workspace, trackactions::chosen (workspace, workspace.selection.track())));
     if (action == Action::toggleDock)   info.setTicked (allViews.isInFront (lastEditor));
 }
 
@@ -44,7 +48,7 @@ bool MainView::canPerform (Action a) const
 
     switch (a)
     {
-        case Action::undo:              return workspace.session.canUndo();
+        case Action::undo:              return isBusy() || workspace.session.canUndo();
         case Action::redo:              return workspace.session.canRedo();
         case Action::repeatTo16:
         case Action::repeatTo32:
@@ -62,11 +66,15 @@ bool MainView::canPerform (Action a) const
         case Action::muteTrack:
         case Action::soloTrack:
         case Action::armTrack:
+        case Action::renderTrack:
         case Action::previousTrack:
         case Action::nextTrack:         return hasTrack;
+        case Action::freezeTrack:       return hasTrack && trackactions::canFreeze (workspace.scene, trackactions::chosen (workspace, workspace.selection.track()));
         case Action::showAutomation:
         case Action::addDevice:         return workspace.selection.track() != 0;
         case Action::newSection:
+        case Action::showTouched:
+        case Action::writeAutomation:
         case Action::makeUnique:        return arrangement->canPerform (a);
         case Action::showReview:
         case Action::showHistory:       return review != nullptr;
@@ -89,8 +97,8 @@ void MainView::perform (Action a)
     ValueControl::finishWheelEdit();
     const auto group = (int) a & 0xff00;
 
-    // An edit can't happen in the middle of a drag. Undo then means taking the drag back.
-    if (workspace.session.isInGesture() && group != 0x1200)
+    // Nothing else can be changed in the middle of a drag, of notes as of a view. Undo then means taking the drag back.
+    if (isBusy() && group != 0x1200)
     {
         if (a == Action::undo) stepBackAnywhere();
         return;
@@ -101,7 +109,7 @@ void MainView::perform (Action a)
     else if (a == Action::redo)     workspace.redo();
     else if (const int bars = repeatedLength (a)) workspace.run ("Repeat the song", "song.repeat(to=" + juce::String (bars) + "bar)");
     else if (performTransport (a) || performView (a) || performTrack (a) || performReview (a)) {}
-    else if (a == Action::makeUnique || a == Action::newSection) arrangement->performAction (a);
+    else if (a == Action::makeUnique || a == Action::newSection || a == Action::showTouched || a == Action::writeAutomation) arrangement->performAction (a);
     else if (focusedPane().canPerform (a))           focusedPane().performAction (a);
     else if (patternActions.canPerform (a))     patternActions.perform (a, *this);
 
@@ -180,14 +188,14 @@ bool MainView::performView (Action a)
         case Action::motionPace:        showPaceMenu(); break;
         case Action::toggleBrowser:     toggle (View::library, true); break;
         case Action::findInBrowser:     show (View::library); library()->startSearch(); break;
+        case Action::mixSongs:          showMashup (workspace, *this); break;
 
         case Action::pointerTool:
         case Action::drawTool:
         case Action::sliceTool:
-        case Action::muteTool:
             // An editor with tools of its own keeps them apart from those of the song.
             if (focusedPane().canPerform (a)) { focusedPane().performAction (a); break; }
-            workspace.setTool (a == Action::pointerTool ? Tool::pointer : a == Action::drawTool ? Tool::draw : a == Action::sliceTool ? Tool::slice : Tool::mute);
+            workspace.setTool (a == Action::pointerTool ? Tool::pointer : a == Action::drawTool ? Tool::draw : Tool::slice);
             break;
 
         case Action::zoomIn:
@@ -239,9 +247,10 @@ bool MainView::performTrack (Action a)
 
     if (a == Action::addDevice)
     {
-        const auto& below = *host.groupOf (allViews.isInFront (View::sound) ? View::sound : focused());
-        const auto tabs = below.getLocalBounds().withHeight (layout::tabRow).withSizeKeepingCentre (4, layout::tabRow);
-        pick ({ .what = PickerRequest::What::effect, .track = number, .afterDevice = workspace.selection.device(), .from = below.localAreaToGlobal (tabs) });
+        const auto anchor = allViews.isInFront (View::sound) ? View::sound : focused();
+        auto& below = *host.groupOf (anchor);
+        pick ({ .what = PickerRequest::What::effect, .track = number, .afterDevice = workspace.selection.device(),
+                .from = below.localAreaToGlobal (below.getLocalBounds().withHeight (layout::tabRow).withSizeKeepingCentre (4, layout::tabRow)) });
         return true;
     }
 
@@ -258,16 +267,19 @@ bool MainView::performTrack (Action a)
     }
 
     if (t == nullptr) return false;
+    const auto chosen = trackactions::chosen (workspace, number);
 
     switch (a)
     {
-        case Action::groupTracks:       if (const auto group = workspace.perform<commands::TrackGroup> ({ "Group", std::vector { TrackRef { number } } })) workspace.open ({ .track = group->number }); break;
-        case Action::duplicateTrack:    if (const auto copy = workspace.perform<commands::TrackCopy> ({ TrackRef { number }, {} })) workspace.open ({ .track = copy->number }); break;
-        case Action::deleteTrack:       workspace.perform<commands::TrackDelete> ({ { TrackRef { number } } }); break;
+        case Action::groupTracks:       trackactions::group (workspace, chosen); break;
+        case Action::duplicateTrack:    trackactions::duplicate (workspace, chosen); break;
+        case Action::deleteTrack:       trackactions::remove (workspace, chosen); break;
         case Action::renameTrack:       askForTrackName (workspace, *this, number); break;
-        case Action::muteTrack:         workspace.setProperty (trackRef (number), "mute", t->mute ? "off" : "on"); break;
-        case Action::soloTrack:         workspace.setProperty (trackRef (number), "solo", t->solo ? "off" : "on"); break;
-        case Action::armTrack:          workspace.recording.setArmed (number, ! workspace.recording.isArmed (number)); break;
+        case Action::muteTrack:         trackactions::toggleMute (workspace, chosen); break;
+        case Action::soloTrack:         trackactions::toggleSolo (workspace, chosen); break;
+        case Action::freezeTrack:       trackactions::toggleFreeze (workspace, chosen); break;
+        case Action::renderTrack:       trackactions::render (workspace, chosen); break;
+        case Action::armTrack:          for (const bool isArmed = workspace.recording.isArmed (number); int n : chosen) workspace.recording.setArmed (n, ! isArmed); break;
 
         case Action::previousTrack:
         case Action::nextTrack:

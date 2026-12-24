@@ -7,6 +7,7 @@
 #include "SettingsStore.h"
 #include "ToolWindow.h"
 #include "engine/Exporter.h"
+#include "commands/Templates.h"
 #include "mcp/AgentAccess.h"
 #include "ui/shell/MainView.h"
 
@@ -40,6 +41,7 @@ private:
     ui::Settings settings;
     FileWorker files;
     Recovery recovery;
+    Templates templates;
     std::unique_ptr<Document> document;
     std::unique_ptr<Autosave> autosave;
     Exporter exporter;
@@ -52,9 +54,9 @@ private:
     std::atomic<bool> isClosing { false };              // stops a search through folders
     FileWorker soundFiles;                              // apart from the project's own files, because it can take long
     library::SoundLibrary sounds;
+    ui::MadePhrases phrases;                            // which the player reads from
     SoundPlayer player;
     library::KeptSounds keptSounds;
-    ui::MadePhrases phrases;
     ui::LibraryView::State browser;
     ui::Layouts layouts;
     bool isPlaced = false;                              // after the start, when a place is worth keeping
@@ -78,6 +80,9 @@ private:
     void save (bool shouldAskWhere, std::function<void()> afterward = {});
     void write (const juce::File&, const std::function<void()>& afterward);
     void afterSavingChanges (std::function<void()>);
+    void startFrom (const juce::String& templateName);
+    void saveAsTemplate();
+    void openDemo();
     void collectFiles();
     void useCopies (const std::vector<Replacement>&);
     void locateFiles();

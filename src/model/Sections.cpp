@@ -35,12 +35,12 @@ Ticks endOfSong (const Project& project)
     return end;
 }
 
-std::vector<Section> all (const Project& project)
+std::vector<Section> all (const Project& project, std::optional<Ticks> songEnd)
 {
     std::vector<Section> result;
 
     for (const auto& node : list (project))
-        result.push_back ({ Project::numberOf (node), node[ids::name].toString().toStdString(), (Ticks) (juce::int64) node[ids::start], 0 });
+        result.push_back ({ Project::numberOf (node), node[ids::name].toString().toStdString(), (Ticks) (juce::int64) node[ids::start], 0, node[ids::color].toString().toStdString() });
 
     std::sort (result.begin(), result.end(), [] (auto& a, auto& b) { return a.start < b.start; });
     if (result.empty()) return result;
@@ -51,7 +51,7 @@ std::vector<Section> all (const Project& project)
     const auto bars = project.bars();
     const auto bar = project.ticksPerBar();
     auto& last = result.back();
-    last.end = std::max (bars.snapUp (endOfSong (project), bar), bars.next (bars.snapDown (last.start, bar), bar));
+    last.end = std::max (bars.snapUp (songEnd ? *songEnd : endOfSong (project), bar), bars.next (bars.snapDown (last.start, bar), bar));
     return result;
 }
 
@@ -76,6 +76,13 @@ Result<Ref> add (Project& project, const std::string& name, Ticks start)
 void setName (Project& project, int number, const std::string& name)
 {
     nodeOf (project, number).setProperty (ids::name, toString (name), &project.undo());
+}
+
+void setColor (Project& project, int number, const std::string& color)
+{
+    auto node = nodeOf (project, number);
+    if (color.empty()) node.removeProperty (ids::color, &project.undo());
+    else               node.setProperty (ids::color, toString (color), &project.undo());
 }
 
 Status setStart (Project& project, int number, Ticks start)

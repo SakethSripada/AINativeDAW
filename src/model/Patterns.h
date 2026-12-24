@@ -62,8 +62,7 @@ struct Placement
 std::optional<Ref> place (Project&, const juce::ValueTree& pattern, Ticks start, Ticks length, Ticks offset = 0);
 std::optional<Placement> findPlacement (const Project&, int number);
 
-/** Looks up many clips in one pass. The result is in the order asked for, and a clip that
-    doesn't exist has no te clips. */
+/** The result is in the order asked for, and a clip that doesn't exist has no te clips. */
 std::vector<Placement> findPlacements (const Project&, const std::vector<int>& numbers);
 
 /** All clips in the project, or those of one pattern, in timeline order. */

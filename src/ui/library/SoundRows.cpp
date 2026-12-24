@@ -1,4 +1,5 @@
 #include "SoundRows.h"
+#include "devices/Catalog.h"
 #include "library/PresetWords.h"
 #include "library/SoundKinds.h"
 #include "ui/support/Workspace.h"
@@ -10,6 +11,7 @@ namespace
 {
 using Type = SoundRow::Type;
 constexpr std::size_t fewEnough = 12;               // that a kind lists its sounds without dividing them
+constexpr std::size_t mostRecorded = 16;            // that are made ahead beside those next to the chosen one
 constexpr std::size_t mostElsewhere = 20;           // of what a search finds on other pages
 
 juce::String capitalized (const juce::String& s)    { return s.substring (0, 1).toUpperCase() + s.substring (1); }
@@ -175,6 +177,9 @@ void SoundRows::addEntry (const library::SoundEntry& e, int depth, bool showsKin
     else if (showsKind && ! e.second.empty()) words.add (nameOfSecond (isEffect (e) ? Page::effects : Page::sounds, e.second));
     for (auto& w : e.words) if (words.size() < (showsKind ? 2 : 3)) words.addIfNotAlreadyThere (toJuce (presets::shownWord (w)), true);
     row.detail = words.joinIntoString (", ");
+
+    // Nothing says better what an effect is for.
+    if (const auto* type = isPlain ? devices::findType (e.id) : nullptr) row.detail = toJuce (type->description);
     list.push_back (std::move (row));
 }
 
@@ -238,8 +243,7 @@ void SoundRows::listSounds()
         else if (place.id == "recent")  addKept (kept.recent(), Page::sounds, 1);
         else if (place.id == "plugins")
         {
-            for (auto& e : entriesOf (place.id, Page::sounds)) addEntry (e, 1, false);
-            list.push_back ({ Type::action, findPlugins, place.count == 0 ? "Find installed plugins" : "Look for new plugins", {}, Icon::search, {}, 1 });
+            addPlugins (entriesOf (place.id, Page::sounds), "plugins/", 1);
         }
         else addKind (place.id, 1);
     }
@@ -295,11 +299,29 @@ void SoundRows::listEffects()
 
     Entries plugins;
     std::ranges::copy_if (entries, std::back_inserter (plugins), isPlugin);
-    if (addBranch ("effects/plugins", "Plugins", Icon::plug, 0, (int) plugins.size()))
-    {
-        for (auto& e : plugins) addEntry (e, 1, false);
-        list.push_back ({ Type::action, findPlugins, plugins.empty() ? "Find installed plugins" : "Look for new plugins", {}, Icon::search, {}, 1 });
-    }
+    if (addBranch ("effects/plugins", "Plugins", Icon::plug, 0, (int) plugins.size())) addPlugins (plugins, "effects/plugins/", 1);
+}
+
+/** In a tree. By maker if they are many, and below them what finds more. */
+void SoundRows::addPlugins (const Entries& plugins, const std::string& id, int depth)
+{
+    constexpr std::size_t few = 12;
+    std::map<std::string, Entries> makers;
+    for (auto& e : plugins) makers[e.words.empty() ? std::string() : e.words.front()].push_back (e);
+
+    if (plugins.size() <= few || makers.size() < 2) for (auto& e : plugins) addEntry (e, depth, false);
+    else
+        for (auto& [maker, entries] : makers)
+            if (addBranch (id + maker, maker.empty() ? juce::String ("Unknown maker") : toJuce (maker), Icon::none, depth, (int) entries.size()))
+                for (auto& e : entries) addEntry (e, depth + 1, false);
+
+    addPluginActions (plugins.empty(), depth);
+}
+
+void SoundRows::addPluginActions (bool isFirstSearch, int depth)
+{
+    list.push_back ({ Type::action, findPlugins, isFirstSearch ? "Find installed plugins" : "Look for new plugins", {}, Icon::search, {}, depth });
+    list.push_back ({ Type::action, pluginFolders, "Folders and blocked plugins", {}, Icon::folder, {}, depth });
 }
 
 void SoundRows::listProject()
@@ -423,7 +445,7 @@ void SoundRows::listPlace()
         for (auto& e : rough) addEntry (e, 0, true);
     }
 
-    if (query.place == "plugins") list.push_back ({ Type::action, findPlugins, list.empty() ? "Find installed plugins" : "Look for new plugins", {}, Icon::search });
+    if (query.place == "plugins") addPluginActions (list.empty(), 0);
     if (list.empty()) addNote (query.isNarrowed() ? "None has all of these" : "Nothing here yet");
 }
 
@@ -448,6 +470,9 @@ std::vector<library::SoundEntry> SoundRows::around (int row, int count) const
         add (i);
         if (i == row + 1) for (int above = row; --above >= 0;) if (itemAt (above) != nullptr) { add (above); break; }
     }
+
+    for (std::size_t i = 0, numRecorded = 0; i < list.size() && numRecorded < mostRecorded; ++i)
+        if (const auto* item = itemAt ((int) i); item != nullptr && ! item->entry.file.empty()) { add ((int) i); ++numRecorded; }
     return result;
 }
 }

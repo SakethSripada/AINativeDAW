@@ -1,9 +1,10 @@
 #include "Studio.h"
+#include "model/Clips.h"
 
 using namespace daw;
 using Catch::Approx;
 using Catch::Matchers::ContainsSubstring;
-using test::beat;
+using test::beat, test::bar;
 
 namespace
 {
@@ -190,4 +191,164 @@ TEST_CASE_METHOD (Fixture, "a loop can be as short as a bar of a fast beat", "[r
     CHECK (beats (notes[0].start) == Approx (0.5).margin (0.06));
     CHECK (beats (notes[1].start) == Approx (1.0).margin (0.06));
     CHECK (audioclips::all (session.project()).size() == 1);
+}
+
+TEST_CASE_METHOD (Fixture, "stopping while the clicks before a recording count is no recording and no mistake", "[recording]")
+{
+    REQUIRE (inputs.arm (1));
+    REQUIRE (inputs.arm (2, inputs.audioInputs().front().id));
+    const int before = session.revision();
+    REQUIRE (recorder.start (1));
+    play (0.7);
+    CHECK (stop().empty());
+    CHECK (session.revision() == before);
+
+    // The next one is where it should be.
+    CHECK (transport.position() == 0);
+    REQUIRE (recorder.start());
+    play (2.0, {}, { 1.0 });
+    REQUIRE (stop().size() == 1);
+    const auto recorded = clips::all (session.project());
+    REQUIRE (recorded.size() == 1);
+    CHECK (beats (recorded[0].start) == Approx (0.0).margin (0.06));
+    CHECK (beats (recorded[0].length) == Approx (4.0).margin (0.1));
+}
+
+TEST_CASE_METHOD (Fixture, "going to another place ends a recording, even before it has begun", "[recording]")
+{
+    REQUIRE (inputs.arm (2, inputs.audioInputs().front().id));
+
+    for (const bool hasBegun : { false, true })
+    {
+        CAPTURE (hasBegun);
+        moveTo (4 * beat);
+        REQUIRE (recorder.start (1));
+        play (hasBegun ? 4.0 : 1.0);
+        transport.setPosition (2 * beat);
+        CHECK_FALSE (recorder.isRecording());
+        CHECK (transport.position() == 2 * beat);
+        CHECK (stop().size() == (hasBegun ? 1 : 0));
+        CHECK (clips::all (session.project()).size() == (hasBegun ? 1 : 0));
+    }
+}
+
+TEST_CASE_METHOD (Fixture, "what was stopped before the sound card ran doesn't begin after all", "[recording]")
+{
+    REQUIRE (inputs.arm (2, inputs.audioInputs().front().id));
+    REQUIRE (recorder.start (1));
+    CHECK (stop().empty());
+    play (0.5);
+    CHECK_FALSE (session.project().edit().getTransport().getCurrentPlaybackContext()->isPlaying());
+    CHECK (transport.position() == 0);
+}
+
+TEST_CASE_METHOD (Fixture, "the clicks before a recording aren't part of it", "[recording]")
+{
+    moveTo (0);
+
+    // Made ready just before, as by the button; the engine learns of that later.
+    REQUIRE (inputs.arm (2, inputs.audioInputs().front().id));
+    REQUIRE (recorder.start (1));
+    play (0.1);
+    juce::Timer::callAfterDelay (50, [] { juce::MessageManager::getInstance()->stopDispatchLoop(); });
+    juce::MessageManager::getInstance()->runDispatchLoop();
+    play (3.9, {}, { 2.65 });           // four beats count, after half a beat of silence
+    REQUIRE (stop().size() == 1);
+
+    const auto recorded = clips::all (session.project());
+    REQUIRE (recorded.size() == 1);
+    CHECK (beats (recorded[0].start) == Approx (0.0).margin (0.06));
+    CHECK (beats (recorded[0].length) == Approx (3.5).margin (0.1));
+
+    const auto audio = renderAudio (session.project(), { .to = 4.0 });
+    const auto* samples = audio.getReadPointer (0);
+    const auto loudest = std::max_element (samples, samples + audio.getNumSamples(), [] (float a, float b) { return std::abs (a) < std::abs (b); });
+    CHECK ((double) (loudest - samples) / rate == Approx (0.5).margin (0.03));
+}
+
+TEST_CASE_METHOD (Fixture, "a sound card that changes ends a recording and keeps it", "[recording]")
+{
+    REQUIRE (inputs.arm (2, inputs.audioInputs().front().id));
+    std::optional<recording::Recorder::Ending> why;
+    std::size_t kept = 0;
+    recorder.onEnded = [&] (Result<std::vector<Ref>> clips, recording::Recorder::Ending e) { why = e; kept = clips ? clips->size() : 0; };
+    REQUIRE (recorder.start());
+    play (2.0, {}, { 0.5 });
+
+    card.prepareToPlay (48000, blockSize);
+    engine->getDeviceManager().dispatchPendingUpdates();
+    juce::Timer::callAfterDelay (50, [] { juce::MessageManager::getInstance()->stopDispatchLoop(); });
+    juce::MessageManager::getInstance()->runDispatchLoop();
+
+    CHECK_FALSE (recorder.isRecording());
+    CHECK_FALSE (transport.isPlaying());
+    CHECK (why == recording::Recorder::Ending::soundCard);
+    CHECK (kept == 1);
+    const auto recorded = clips::all (session.project());
+    REQUIRE (recorded.size() == 1);
+    CHECK (beats (recorded[0].length) == Approx (4.0).margin (0.1));
+}
+
+TEST_CASE_METHOD (Fixture, "what a recording is for stays as it is until it is over", "[recording]")
+{
+    REQUIRE (inputs.arm (2, inputs.audioInputs().front().id));
+    run ("track.group('Voices', [Vox]); t1.vol = -3");
+    moveTo (4 * bar);
+    REQUIRE (recorder.start());
+    play (1.0, {}, { 0.5 });
+
+    const auto errorFrom = [&] (const std::string& script) { const auto done = session.run (script, {}); return done ? std::string() : done.error().message; };
+    CHECK_THAT (errorFrom ("track.delete(Vox)"), ContainsSubstring ("is being recorded"));
+    CHECK_THAT (errorFrom ("track.delete(Voices)"), ContainsSubstring ("is being recorded"));
+    for (auto* change : { "song.tempo = 60", "tempo.set(at=3, bpm=60)", "tempo.set(at=1, bpm=90)" }) CHECK_THAT (errorFrom (change), ContainsSubstring ("during a recording"));
+    CHECK_FALSE (session.undo());
+    CHECK_FALSE (session.redo());
+
+    // Everything else can go on.
+    run ("t1.vol = -6; clip.add(Keys, at=1, len=1bar, notes='C4@1'); track.delete(Keys)");
+    CHECK (recorder.isRecording());
+    play (1.0);
+    REQUIRE (stop().size() == 1);
+    CHECK (beats (clips::all (session.project()).front().start) == Approx (16.0).margin (0.06));
+    REQUIRE (session.undo());
+    run ("song.tempo = 60; track.delete(Voices)");
+}
+
+TEST_CASE_METHOD (Fixture, "stopping a recording goes back to where it began, as stopping does", "[recording][transport]")
+{
+    REQUIRE (inputs.arm (2, inputs.audioInputs().front().id));
+    moveTo (bar);
+    REQUIRE (recorder.start());
+    play (1.0);
+    stop();
+    CHECK (transport.position() == bar);
+
+    transport.setStaysWhereStopped (true);
+    REQUIRE (recorder.start());
+    play (1.0);
+    stop();
+    CHECK (beats (transport.position()) == Approx (6.0).margin (0.1));
+}
+
+TEST_CASE_METHOD (Fixture, "a recording that is thrown away leaves a sound that is tried and the redo steps alone", "[recording][trial]")
+{
+    REQUIRE (inputs.arm (2, inputs.audioInputs().front().id));
+    run ("t1.vol = -3");
+    REQUIRE (session.undo());
+    REQUIRE (session.tryOut ({ 1, "Lead", "Keys" }, [] (commands::Transaction& t) -> Status
+    {
+        t.changed ({ Kind::track, 1 }, "name", "Keys", "Lead");
+        t.project.track (1)->state.setProperty (te::IDs::name, "Lead", &t.project.undo());
+        return Ok {};
+    }));
+
+    REQUIRE (recorder.start());
+    play (1.0);
+    recorder.discard();
+    CHECK (session.project().nameOf ({ Kind::track, 1 }) == "Lead");
+    REQUIRE (session.cancelTrial());
+    CHECK (session.project().nameOf ({ Kind::track, 1 }) == "Keys");
+    REQUIRE (session.redo());
+    CHECK (session.project().nameOf ({ Kind::track, 1 }) == "Keys");
+    CHECK_THAT (read ("t1.vol"), ContainsSubstring ("-3"));
 }

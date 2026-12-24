@@ -1,0 +1,24 @@
+chain
+category = bass pluck
+character = deep woody mono
+genres = lofi boombap
+tags = upright acoustic bass
+macro1 = Tone: mallet.hardness 5%..90%, mallet.tone 10%..75%
+macro3 = Shape: mallet.decay 40%..220%
+macro5 = Dirt: saturator.drive 0dB..14dB
+
+[mallet]
+model = Nylon String
+hardness = 26%
+position = 45%
+tone = 22%
+body = 40%
+decay = 90%
+ring = Off
+release = 90ms
+width = 0%
+level = -4.4dB
+
+[saturator]
+curve = Tube
+drive = 4dB

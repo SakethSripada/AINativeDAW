@@ -1,9 +1,9 @@
 #pragma once
 
+#include "ui/devices/frame/DeviceHeader.h"
 #include "ui/devices/DeviceView.h"
 #include "ui/support/CanvasDrag.h"
 #include "ui/support/HeldDrag.h"
-#include "ui/theme/DeviceSurface.h"
 
 namespace daw::ui
 {
@@ -11,7 +11,7 @@ namespace daw::ui
 class DevicePanel final : public juce::Component, public HintSource, public Ground
 {
 public:
-    static constexpr int headerHeight = 30;
+    static constexpr int headerHeight = DeviceHeader::dockedHeight;
 
     DevicePanel (Workspace&, const DeviceItem&);
 
@@ -21,7 +21,8 @@ public:
     std::function<void (juce::ModifierKeys)> onDrop;
 
     void update();                          // after the project or selection changed
-    void refresh()                          { if (view != nullptr) view->refresh(); }
+    void refresh()                          { isResting = false; header.refresh(); if (view != nullptr) view->refresh(); }
+    void rest();                            // while it is scrolled out of view, so that it keeps no pictures
     bool cancelDrag();
     int idealWidth() const;
     DeviceView* body() const                { return view.get(); }
@@ -48,10 +49,10 @@ private:
     Workspace& workspace;
     DeviceItem item;
     const DeviceLook& look;
-    Button power { "Device on or off", Icon::power }, open { "Open window", Icon::openWindow }, presets { "Presets", Icon::chevronDown, "Presets" }, menu { "Device menu", Icon::ellipsis };
+    DeviceHeader header;
     std::unique_ptr<DeviceView> view;
     Presses presses { *this };
-    bool isSelected = false;
+    bool isSelected = false, isResting = false;
     HeldDrag drag;                          // of the header
 
     void select();

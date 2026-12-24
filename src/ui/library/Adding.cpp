@@ -7,19 +7,17 @@ bool run (Workspace& w, const juce::String& label, const juce::String& script, b
 {
     const auto done = w.run (label, script);
     if (! done) return false;
-
-    if (shouldStay)
-    {
-        if (const auto track = done->bindings.find ("track1"); track != done->bindings.end()) w.selectTrack (track->second.number);
-        return true;
-    }
-
-    w.openAdded (done->changes);
+    w.openAdded (done->changes, ! shouldStay);
 
     // A plugin is played from its own window.
-    for (auto& c : done->changes)
-        if (c.type == commands::Change::Type::added && c.object.kind == Kind::device)
-            if (const auto* d = w.scene.device (c.object.number); d != nullptr && d->type.empty()) { openDevice (w, d->number); break; }
+    if (! shouldStay)
+        for (auto& c : done->changes)
+            if (const auto* d = c.type == commands::Change::Type::added && c.object.kind == Kind::device ? w.scene.device (c.object.number) : nullptr; d != nullptr && d->type.empty() && d->hasWindow)
+            {
+                openDevice (w, d->number);
+                break;
+            }
+
     return true;
 }
 }

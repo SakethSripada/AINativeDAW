@@ -27,6 +27,15 @@ struct Choice
 
 Choice choiceOf (const Project&, const clips::Clip&);
 
+/** The place in the song that the takes share. The clip fills less of it while a take plays that is shorter. */
+struct Window
+{
+    Ticks start = 0, end = 0;
+    auto operator<=> (const Window&) const = default;
+};
+
+Window windowOf (const clips::Clip&);
+
 /** The clip keeps its ref, its name and whether it is muted. An audio clip's object is replaced. */
 Status choose (Project&, const clips::Clip&, int take);
 
@@ -59,8 +68,13 @@ void setFile (Project&, te::WaveAudioClip&, int take, const juce::File&);
 /** To be told after an audio clip was trimmed from the start it had before. */
 void windowTrimmed (Project&, te::WaveAudioClip&, Ticks startBefore);
 
-/** Keeps takes in line with their clip while the song's tempo changes: ask before, tell after. */
-struct Alignment { std::vector<double> atClipStart; };
+/** Keeps takes in line with their clip while the tempo under it changes, because the song's does or
+    because the clip goes elsewhere: ask before, tell after. */
+struct Alignment
+{
+    std::vector<double> atClipStart;                // the second of each take that is heard there
+    double secondsBefore = 0, secondsAfter = 0;     // of the place that the takes share
+};
 Alignment alignmentOf (const te::WaveAudioClip&);
 void realign (Project&, te::WaveAudioClip&, const Alignment&);
 

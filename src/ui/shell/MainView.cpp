@@ -1,9 +1,10 @@
 #include "MainView.h"
 #include "engine/EngineHost.h"
-#include "ui/devices/DevicesView.h"
-#include "ui/devices/plugins/PluginWindow.h"
 #include "ui/library/Adding.h"
 #include "ui/library/Picker.h"
+#include "ui/devices/DevicesView.h"
+#include "ui/devices/frame/DeviceWindow.h"
+#include "ui/devices/plugins/PluginWindow.h"
 #include "ui/mixer/MixerView.h"
 #include "ui/notes/NotesView.h"
 #include "ui/shell/LayoutMenu.h"
@@ -39,18 +40,23 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     workspace.hints.setLearned (app.learnedHints);
     workspace.hints.onLearned = [this] { if (app.hintsLearned) app.hintsLearned (workspace.hints.learned()); };
     workspace.hints.addListener (this);
+    workspace.addListener (this);                       // after the views, which show the change by then
+    if (app.deviceWindows.isNotEmpty()) WindowMemory::get().fromText (app.deviceWindows);
+    WindowMemory::get().onChanged = app.deviceWindowsChanged;
 
     commands.registerAllCommandsForTarget (this);
     commands.setFirstCommandTarget (this);
     addKeyListener (commands.getKeyMappings());
     addKeyListener (&typing);                           // the last one is asked first
+    menus.templates = app.templates;
+    menus.onTemplate = app.newFromTemplate;
     menuBar.setModel (&menus);
 
     setPluginWindowFactory (session.project().edit().engine, [this] (te::Plugin& plugin)
     {
-        auto window = PluginWindow::create (plugin);
-        if (window != nullptr) window->addKeyListener (commands.getKeyMappings());      // Space still plays
-        return window;
+        // Space still plays in both.
+        if (auto window = DeviceWindow::create (workspace, plugin, *this)) { window->addKeyListener (commands.getKeyMappings()); return window; }
+        return PluginWindow::create (plugin, &workspace.session, commands.getKeyMappings());
     });
 
     clock.add (*this);
@@ -90,7 +96,8 @@ void MainView::addViews()
         allViews.add (View::library, std::make_unique<LibraryView> (workspace, *app.browser));
         workspace.onAudition = [this, &player = app.browser->player] (const presets::Preset* preset)
         {
-            if (preset != nullptr) player.play (Previews::requestFor (*preset, commands::fitFor (workspace.session.project(), workspace.transport.position()))); else player.stop();
+            if (preset == nullptr) return player.stop();
+            player.play (Previews::requestFor (*preset, commands::fitFor (workspace.session.project(), workspace.transport.position())));
         };
         app.browser->player.onProblem = [this] (juce::String text) { hints.say (std::move (text)); };
     }
@@ -99,6 +106,7 @@ void MainView::addViews()
 MainView::~MainView()
 {
     allViews.removeListener (this);
+    workspace.removeListener (this);
     workspace.hints.removeListener (this);
     if (review != nullptr) review->removeListener (this);
     auto& edit = workspace.session.project().edit();
@@ -194,7 +202,7 @@ void MainView::toggle (View v, bool shouldClose)
 {
     if (! allViews.isInFront (v) || (focused() != v && ! shouldClose)) return show (v);
     if (allViews.isMaximized()) return allViews.maximize (v, false);
-    if (shouldClose) allViews.close (v); else allViews.fold (v, true);
+    if (shouldClose) allViews.close (v); else allViews.fold (v);
 }
 
 void MainView::toggleMaximized (View v)
@@ -206,13 +214,13 @@ void MainView::toggleMaximized (View v)
 /** Folds the editor that was used last, with the tabs beside it, or opens it again. */
 void MainView::toggleEditors()
 {
-    if (allViews.isInFront (lastEditor)) allViews.fold (lastEditor, true); else allViews.open (lastEditor);
+    if (allViews.isInFront (lastEditor)) allViews.fold (lastEditor); else allViews.open (lastEditor);
 }
 
-/** The pane with the keyboard is asked first, then all others that can be seen, since the mouse may be busy in any of them. */
+/** A view or an edge in the hand comes first, then the pane with the keyboard, then all others that can be seen, since the mouse may be busy in any of them. */
 bool MainView::stepBackAnywhere()
 {
-    if (focusedPane().stepBack()) return true;
+    if (host.cancelDrag() || focusedPane().stepBack()) return true;
     for (auto v : allViews.inFront()) if (v != focused() && allViews.pane (v)->stepBack()) return true;
     return false;
 }
@@ -220,7 +228,7 @@ bool MainView::stepBackAnywhere()
 bool MainView::keyPressed (const juce::KeyPress& key)
 {
     if (key != juce::KeyPress::escapeKey) return false;
-    if (host.cancelDrag() || stepBackAnywhere()) return true;
+    if (stepBackAnywhere()) return true;
     if (allViews.isMaximized()) allViews.maximize (focused(), false);
     return true;
 }
@@ -259,7 +267,7 @@ void MainView::reviewChanged()
     transportBar.setReviewState (allViews.isInFront (View::proposals), review->waiting());
 
     // A new proposal asks for a decision, so it comes before the history if their group is in use.
-    const auto* group = allViews.layout().group (View::proposals);
+    const auto* group = allViews.solved().groupOf (allViews.root(), View::proposals);
     if (const int waiting = review->waiting(); waiting > std::exchange (waitingSeen, waiting) && group != nullptr && ! group->isFolded) allViews.open (View::proposals);
 
 
@@ -275,8 +283,9 @@ void MainView::reviewChanged()
 void MainView::hintChanged()
 {
     if (! workspace.hints.shows (Hints::Topic::spacePlays)) return playTip.hide();
-    const auto play = getLocalArea (&transportBar, transportBar.playArea());
-    playTip.show (Hints::textOf (Hints::Topic::spacePlays), { play.getX() - 8, play.getBottom() + 30 });       // below the button
+
+    // Over the empty edge above the title and the tools of what lies below.
+    playTip.showBelow (Hints::textOf (Hints::Topic::spacePlays), getLocalArea (&transportBar, transportBar.playArea()), getWidth());
 }
 
 /** For one round of listening to how fast the interface feels. One of these becomes the table. */

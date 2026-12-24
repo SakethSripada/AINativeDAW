@@ -2,23 +2,26 @@
 
 #include "commands/Session.h"
 #include "engine/Transport.h"
+#include "recording/Knobs.h"
 #include "library/PresetText.h"
+#include "ui/support/AutomationWriter.h"
 #include "ui/support/Destination.h"
 #include "ui/support/EditorTarget.h"
 #include "ui/support/Hints.h"
 #include "ui/support/Levels.h"
 #include "ui/support/Marks.h"
-#include "ui/support/PluginScan.h"
 #include "ui/support/Recording.h"
 #include "ui/support/Scene.h"
 #include "ui/support/Selection.h"
 
 namespace daw::ui
 {
-enum class Tool { pointer, draw, slice, mute };
+enum class Tool { pointer, draw, slice };
+
+inline Ref channelRef (int number)          { return number == masterChannel ? Ref { Kind::master, 0 } : Ref { Kind::track, number }; }
 
 /** What the views of one open project share. */
-class Workspace final : private commands::Session::Listener, private Selection::Listener
+class Workspace final : private commands::Session::Listener, private Selection::Listener, private juce::ChangeListener
 {
 public:
     Workspace (commands::Session&, Transport&, FrameClock&);
@@ -30,8 +33,8 @@ public:
     Levels levels;
     Scene scene;
     Selection selection;
-    PluginScan pluginScan;
     Recording recording { session, transport, scene, selection };
+    daw::recording::Knobs knobs { session, [this] { return channelRef (selection.track()); } };
 
     //==============================================================================
     struct Listener
@@ -39,9 +42,10 @@ public:
         virtual ~Listener() = default;
         virtual void sceneChanged (int /*parts*/) {}        // a set of Scene::Part
         virtual void targetChanged() {}                     // after the scene and the selection, which it follows from
-        virtual void toolChanged() {}
+        virtual void toolChanged() {}                       // or whether automation is written
         virtual void marksChanged() {}
         virtual void recordingChanged() {}
+        virtual void pluginsChanged() {}                    // the catalog has those that are installed now, or a search goes on
     };
 
     void addListener (Listener* l)          { listeners.add (l); }
@@ -51,6 +55,14 @@ public:
     void setTool (Tool);
 
     /** What the proposal under review would change. */
+    /** Whether controls that are moved while the song plays draw automation. */
+    bool writesAutomation() const           { return isWriting; }
+    void setWritesAutomation (bool);
+
+    /** The value that was changed last by hand and can be automated, or null. */
+    const AutomationKey* lastTouched() const    { return touched && session.project().exists (touched->ref) ? &*touched : nullptr; }
+    void touch (const std::vector<commands::Session::PropertyValue>&);
+
     const Marks& marks() const              { return currentMarks; }
     void setMarks (Marks);
 
@@ -59,11 +71,11 @@ public:
     View viewFor (int track) const;
 
     /** Goes to a place: selects what it names, brings its view to the front and shows it there. */
-    void open (const Destination&);
+    void open (const Destination&, bool toFront = true);
 
-    /** Goes to what a step has just added: a track or clip in the editor for it, an effect in its chain. A sound that
-        took the place of another is only selected. */
-    void openAdded (const std::vector<commands::Change>&);
+    /** Goes to what a step has just added: a track or clip in the editor for it, an effect in its chain. If not `toFront`
+        it is selected, and seen where a view for it is open. That is all for a sound that took the place of another. */
+    void openAdded (const std::vector<commands::Change>&, bool toFront = true);
 
     /** Shows a place if its view is open anyway. Nothing comes to the front and nothing is selected. */
     void reveal (const Destination& d)      { if (onGo) onGo (d, false); }
@@ -124,8 +136,11 @@ public:
 
     bool playsTrack (const PatternItem&, int track) const;
 
-    /** The position within a pattern that is heard now, or nothing if it isn't playing. */
+    /** Where the playhead is within a pattern, or nothing if it isn't in one of its clips. */
     std::optional<Ticks> positionInPattern (int pattern) const;
+
+    /** The same, but nothing unless the song plays. */
+    std::optional<Ticks> playedPosition (int pattern) const;
 
     /** Goes around the clip in the editors, and from then on around whichever is shown there. */
     void loopCurrentClip();
@@ -133,6 +148,8 @@ public:
 private:
     juce::ListenerList<Listener> listeners;
     Tool currentTool = Tool::pointer;
+    bool isWriting = false;
+    std::optional<AutomationKey> touched;
     Marks currentMarks;
     EditorTarget shown, announced;
 
@@ -159,6 +176,8 @@ private:
     void projectPreviewed (const std::vector<commands::Change>&) override;
     void apply (const std::vector<commands::Change>&);
     void selectionChanged() override;
+    void changeListenerCallback (juce::ChangeBroadcaster*) override;    // a missing plugin may be back
+    bool wasLookingForPlugins = false;
 
     JUCE_DECLARE_WEAK_REFERENCEABLE (Workspace)
 
@@ -177,21 +196,23 @@ public:
     template <class Command>
     Result<typename Command::Out> update (const typename Command::Args& args)       { return workspace.session.updateGesture<Command> (args); }
 
-    Status update (const std::vector<commands::Session::PropertyValue>& values)     { return workspace.session.updateGesture (values); }
-    Status update (const std::function<Status (commands::Transaction&)>& body)      { return workspace.session.updateGesture (body); }
+    /** Values that a control has now. While the song plays they may become automation. */
+    Status update (const std::vector<commands::Session::PropertyValue>&);
 
-    void commit()                           { if (std::exchange (isOpen, false)) workspace.session.commitGesture(); }
+    Status updateWith (const std::function<Status (commands::Transaction&)>& body)  { return workspace.session.updateGestureWith (body); }
+
+    void commit();
     void cancel()                           { if (std::exchange (isOpen, false)) workspace.session.cancelGesture(); }
 
 private:
     Workspace& workspace;
     bool isOpen;
+    std::optional<AutomationWriter> writer;
 
     JUCE_DECLARE_NON_COPYABLE (ProjectDrag)
 };
 
 inline Ref trackRef (int number)            { return { Kind::track, number }; }
-inline Ref channelRef (int number)          { return number == masterChannel ? Ref { Kind::master, 0 } : trackRef (number); }
 inline Ref deviceRef (int number)           { return { Kind::device, number }; }
 juce::String toJuce (std::string_view);          // from UTF-8
 }

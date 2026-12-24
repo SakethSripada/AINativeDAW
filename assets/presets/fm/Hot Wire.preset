@@ -1,0 +1,39 @@
+chain
+category = lead mono
+character = hard dirty analog
+genres = trance rage
+macro1 = Tone: fm.brightness 25%..107%
+macro4 = Echo: delay.mix 0%..45%
+
+[fm]
+op1.detune = -4ct
+op1.attack = 0.004s
+op1.decay = 0.3s
+op1.break = -2dB
+op1.sustain = -2dB
+op1.release = 0.09s
+op1.feedback = 54.1%
+op2.on = On
+op2.detune = 5ct
+op2.output = 80%
+op2.attack = 0.004s
+op2.decay = 0.3s
+op2.break = -2dB
+op2.sustain = -2dB
+op2.release = 0.09s
+op2.feedback = 54.1%
+op3.on = On
+op3.ratio = 2
+op3.output = 34%
+op3.attack = 0.004s
+op3.decay = 0.2s
+op3.break = -4dB
+op3.sustain = -4dB
+op3.release = 0.09s
+op3.feedback = 47.2%
+mode = Legato
+glideTime = 60ms
+level = -6.2dB
+
+[delay]
+mix = 18%

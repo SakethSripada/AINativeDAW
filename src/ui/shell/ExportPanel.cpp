@@ -21,7 +21,8 @@ int formatOf (const juce::File& file)       { return file.hasFileExtension (".ai
 
 std::vector<ExportPanel::Range> ExportPanel::rangesIn (const Workspace& w, std::optional<TimeRange> selection)
 {
-    std::vector<Range> ranges { { "Whole song", {} } };
+    const auto length = w.scene.length();
+    std::vector<Range> ranges { { "Whole song" + (length > 0 ? ", bar 1 to " + barText (w.scene, length) : juce::String()), {} } };
 
     const auto add = [&] (const char* name, Ticks start, Ticks end)
     {
@@ -33,7 +34,7 @@ std::vector<ExportPanel::Range> ExportPanel::rangesIn (const Workspace& w, std::
     return ranges;
 }
 
-ExportPanel::ExportPanel (Exporter& e, Host h, const ExportOptions& o, std::vector<Range> r, int selectedRange)
+ExportPanel::ExportPanel (Exporter& e, Host h, const ExportOptions& o, std::vector<Range> r)
     : exporter (e), host (std::move (h)), options (o), ranges (std::move (r)),
       format ("Format", { { Icon::none, "WAV", "WAV" }, { Icon::none, "AIFF", "AIFF" }, { Icon::none, "FLAC", "FLAC, smaller without loss" } }),
       files ("Files", { { Icon::none, "Mix", "One file with everything" }, { Icon::none, "Tracks", "A file for each track" }, { Icon::none, "Both", "The mix and a file for each track" } })
@@ -58,7 +59,7 @@ ExportPanel::ExportPanel (Exporter& e, Host h, const ExportOptions& o, std::vect
     range.setItems (std::move (rangeItems));
 
     rate.setSelected ((int) options.sampleRate);
-    range.setSelected (selectedRange + 1);
+    range.setSelected (1);
     ending.setSelected (idOf (options.ending));
     level.setSelected (idOf (options.level));
     files.setSelected ((int) options.files);

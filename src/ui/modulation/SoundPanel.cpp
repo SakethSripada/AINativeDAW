@@ -1,7 +1,5 @@
 #include "SoundPanel.h"
-#include "commands/SoundUse.h"
-#include "commands/TrackSound.h"
-#include "library/Catalog.h"
+#include "ui/devices/frame/PresetBar.h"
 #include "ui/devices/DevicePanel.h"
 #include "ui/modulation/Movement.h"
 #include "ui/support/WindowServices.h"
@@ -70,8 +68,8 @@ SoundPanel::SoundPanel (Workspace& w) : workspace (w)
     name.setIconAfterLabel (true);
     name.setIconSize (12.0f);
     name.onClick = [this] { servicesOf (*this).pick ({ .what = PickerRequest::What::changeSound, .track = channel, .afterDevice = instrument, .from = name.getScreenBounds() }); };
-    before.onClick = [this] { stepPreset (-1); };
-    after.onClick = [this] { stepPreset (1); };
+    before.onClick = [this] { stepPreset (workspace, instrument, -1); };
+    after.onClick = [this] { stepPreset (workspace, instrument, 1); };
     add.setTooltip ("Something that moves knobs: a macro, an LFO, an envelope and more");
     add.onClick = [this] { showTypes(); };
 }
@@ -169,27 +167,6 @@ void SoundPanel::refresh()
             const auto reach = reachOf (*m);
             c->setLevel (reach.isEmpty() ? 0.0f : (m->getCurrentValue() - reach.getStart()) / reach.getLength());
         }
-}
-
-/** Through the sounds of the same kind, as the library has them. */
-void SoundPanel::stepPreset (int by)
-{
-    const auto& project = workspace.session.project();
-    const auto* track = project.track (channel);
-    const auto now = track != nullptr ? commands::soundOf (project, *track) : std::nullopt;
-    if (! now) return;
-
-    auto& catalog = library::Catalog::get();
-    auto all = catalog.neighbors (now->id);
-    if (all.empty()) all = catalog.search ({}, now->kind);
-    if (all.empty()) return;
-    const auto place = std::ranges::find (all, now->id, &library::SoundEntry::id);
-    const int size = (int) all.size(), next = place == all.end() ? 0 : ((int) (place - all.begin()) + by + size) % size;
-
-    const auto& sound = all[(std::size_t) next];
-    const auto preset = catalog.presetOf (sound.id);
-    const auto done = workspace.perform<commands::SoundUse> ({ sound.id, TrackRef { channel }, DeviceRef { instrument } }, "Change sound to " + toJuce (sound.name));
-    if (done && preset && ! workspace.transport.isPlaying() && workspace.onAudition) workspace.onAudition (&*preset);
 }
 
 void SoundPanel::showTypes()

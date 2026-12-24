@@ -11,7 +11,7 @@ namespace daw::ui
 {
 /** The library that stays open beside the song: all sounds, the user's own files, effects and what the song uses.
     Everything in it is heard with one click, and dragged to where it should go or added with another. */
-class LibraryView final : public Pane, private library::SoundLibrary::Listener, private commands::Session::Listener, private juce::ChangeListener
+class LibraryView final : public Pane, private library::SoundLibrary::Listener, private commands::Session::Listener, private Workspace::Listener
 {
 public:
     using State = LibraryState;
@@ -72,6 +72,6 @@ private:
 
     void soundsChanged() override;
     void projectChanged (const commands::Step&) override                { readProjectFiles(); }
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void pluginsChanged() override;
 };
 }

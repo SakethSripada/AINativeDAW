@@ -1,7 +1,9 @@
 #include "StepRows.h"
 #include "dsp/devices/steps/StepsDevice.h"
-#include "ui/theme/Surface.h"
+#include "ui/theme/DeviceSurface.h"
 #include "ui/theme/Text.h"
+#include <algorithm>
+#include <numeric>
 
 namespace daw::ui
 {
@@ -31,12 +33,12 @@ juce::String describe (int row, float v)
 }
 }
 
-juce::Rectangle<int> StepRows::rowArea (int row) const
+juce::Rectangle<int> StepRows::rowIn (juce::Point<int> size, int row)
 {
-    const int all = std::accumulate (std::begin (shares), std::end (shares), 0), height = getHeight() - gap * (numRows - 1);
+    const int all = std::accumulate (std::begin (shares), std::end (shares), 0), height = size.y - gap * (numRows - 1) - ruler - margin;
     const int before = std::accumulate (shares, shares + row, 0);
     const int top = before * height / all, bottom = (before + shares[row]) * height / all;
-    return { 0, top + row * gap, getWidth(), bottom - top };
+    return { margin, ruler + top + row * gap, size.x - 2 * margin, bottom - top };
 }
 
 int StepRows::numColumns() const
@@ -50,7 +52,7 @@ juce::Rectangle<int> StepRows::cell (int row, int step) const
 {
     auto area = rowArea (row).withTrimmedLeft (nameWidth);
     const int columns = numColumns(), left = step * area.getWidth() / columns, right = (step + 1) * area.getWidth() / columns;
-    return area.withX (area.getX() + left).withWidth (right - left - 2);
+    return area.withX (area.getX() + left).withWidth (juce::jmax (2, right - left - 2));
 }
 
 StepRows::Cell StepRows::cellAt (juce::Point<int> p) const
@@ -59,7 +61,7 @@ StepRows::Cell StepRows::cellAt (juce::Point<int> p) const
     {
         const auto area = rowArea (row);
         if (! area.contains (p)) continue;
-        return { row, p.x < nameWidth ? -1 : juce::jlimit (0, numColumns() - 1, (p.x - nameWidth) * numColumns() / juce::jmax (1, area.getWidth() - nameWidth)) };
+        return { row, p.x < margin + nameWidth ? -1 : juce::jlimit (0, numColumns() - 1, (p.x - margin - nameWidth) * numColumns() / juce::jmax (1, area.getWidth() - nameWidth)) };
     }
     return {};
 }
@@ -83,6 +85,7 @@ void StepRows::refresh()
             const auto data = std::dynamic_pointer_cast<const steps::LaneSteps> (steps::parseLane ((steps::Lane) i, rows[i].text).data);
             rows[i].values = data != nullptr && ! rows[i].text.empty() ? std::vector<float> (data->values.begin(), data->values.begin() + data->size)
                                                                        : std::vector<float> (usualLength, steps::lanes[i].neutral);
+            cells.invalidate();
             repaint();
         }
 
@@ -95,10 +98,13 @@ void StepRows::drawCell (juce::Graphics& g, int row, int step) const
     const auto& info = infoOf (row);
     const float v = values[(std::size_t) step % values.size()];
     const auto box = cell (row, step).toFloat();
-    const bool isAgain = step >= (int) values.size(), isHovered = hovered == Cell { row, step };
+    const bool isAgain = step >= (int) values.size(), isNeutral = v == info.neutral;
 
-    fillRounded (g, box, isHovered ? color::control : color::well, size::radiusItem);
-    g.setColour (device.color().withMultipliedAlpha (isAgain ? 0.35f : v == info.neutral && row != steps::volume ? 0.5f : 1.0f));
+    // The beats are told apart by their ground.
+    fillRounded (g, box, juce::Colours::white.withAlpha (step / 4 % 2 == 0 ? 0.075f : 0.040f), size::radiusNote);
+    const auto accent = device.color();
+    const float strength = isAgain ? 0.35f : 1.0f;
+    g.setColour (accent.withMultipliedAlpha (strength * (isNeutral && row != steps::volume ? 0.45f : 1.0f)));
 
     if (row == steps::repeat)
     {
@@ -106,7 +112,8 @@ void StepRows::drawCell (juce::Graphics& g, int row, int step) const
         const int count = juce::roundToInt (v);
         const float each = box.getWidth() / (float) count;
         if (count == 1) return;
-        for (int i = 0; i < count; ++i) g.fillRect (juce::Rectangle<float> (box.getX() + each * (float) i, box.getY() + 3.0f, juce::jmax (1.0f, each - 1.5f), box.getHeight() - 6.0f));
+        const float gapWithin = each > 5.0f ? 1.5f : 1.0f;
+        for (int i = 0; i < count; ++i) g.fillRect (juce::Rectangle<float> (box.getX() + each * (float) i, box.getY() + 3.0f, juce::jmax (1.0f, each - gapWithin), box.getHeight() - 6.0f));
         return;
     }
 
@@ -121,40 +128,88 @@ void StepRows::drawCell (juce::Graphics& g, int row, int step) const
 
     const auto yOf = [&] (float x) { return juce::jmap (x, info.min, info.max, box.getBottom() - 1.0f, box.getY() + 1.0f); };
     const float from = yOf (row == steps::volume ? info.min : info.neutral), to = yOf (v);
-    g.fillRect (juce::Rectangle<float>::leftTopRightBottom (box.getX(), juce::jmin (from, to) - (from == to ? 1.0f : 0.0f), box.getRight(), juce::jmax (from, to) + (from == to ? 1.0f : 0.0f)));
+    if (std::abs (from - to) < 1.0f)
+    {
+        g.fillRect (box.withY (from - 0.75f).withHeight (1.5f));
+        return;
+    }
+
+    // A bar with a bright end, which is what the mouse moves.
+    const auto bar = juce::Rectangle<float>::leftTopRightBottom (box.getX(), juce::jmin (from, to), box.getRight(), juce::jmax (from, to));
+    fillRounded (g, bar, accent.withMultipliedAlpha (strength * 0.55f), size::radiusNote);
+    fillRounded (g, bar.withHeight (juce::jmin (bar.getHeight(), 2.5f)).withY (to < from ? bar.getY() : bar.getBottom() - juce::jmin (bar.getHeight(), 2.5f)), accent.interpolatedWith (juce::Colours::white, 0.2f).withMultipliedAlpha (strength), 1.0f);
 }
 
-void StepRows::paint (juce::Graphics& g)
+void StepRows::drawCells (juce::Graphics& g) const
 {
-    g.fillAll (color::panel);
+    drawGlass (g, getLocalBounds(), device.look(), 0.12f);
+
+    g.setColour (color::text3);
+    for (int step = 0; step < numColumns(); step += 4)
+        drawText (g, juce::String (step + 1), TextStyle::tiny, cell (0, step).withY (1).withHeight (ruler - 1).withWidth (24));
 
     for (int row = 0; row < numRows; ++row)
     {
         const auto& values = rows[(std::size_t) row].values;
         if (values.empty()) continue;
-        const auto name = rowArea (row).withWidth (nameWidth);
         const bool isIdle = std::ranges::all_of (values, [&] (float v) { return v == infoOf (row).neutral; });
-        g.setColour (hovered == Cell { row, -1 } ? color::text : isIdle ? color::text3 : color::text2);
-        drawText (g, toJuce (infoOf (row).name), TextStyle::small, name);
+        g.setColour (isIdle ? color::text3 : color::text);
+        drawText (g, toJuce (infoOf (row).name), TextStyle::small, rowArea (row).withWidth (nameWidth).withTrimmedLeft (4));
         for (int step = 0; step < numColumns(); ++step) drawCell (g, row, step);
-
-        if (playing > 0)
-        {
-            const auto box = cell (row, (playing - 1) % (int) values.size()).toFloat();
-            drawSolidRing (g, box, size::radiusItem);
-        }
     }
+
+    finishGlass (g, getLocalBounds(), colorBehind (*this, 0), colorBehind (*this, getHeight() - 1));
 }
 
-float StepRows::valueAt (int row, int y) const
+void StepRows::paint (juce::Graphics& g)
+{
+    cells.paint (g, getLocalBounds(), true, [this] (juce::Graphics& to) { drawCells (to); });
+
+    if (hovered.row >= 0)
+        fillRounded (g, (hovered.step < 0 ? rowArea (hovered.row).withWidth (nameWidth - 4) : cell (hovered.row, hovered.step)).toFloat(), juce::Colours::white.withAlpha (0.09f), size::radiusNote);
+
+    drawPlaying (g);
+    if (pressed) drawValue (g);
+}
+
+/** What is being drawn, beside its step. */
+void StepRows::drawValue (juce::Graphics& g) const
+{
+    const auto& values = rows[(std::size_t) pressed->row].values;
+    const auto text = describe (pressed->row, values[(std::size_t) pressed->step % values.size()]);
+    const auto box = cell (pressed->row, pressed->step);
+    const int width = juce::roundToInt (textWidth (text, TextStyle::strong)) + 14;
+    const auto label = juce::Rectangle<int> (width, 18).withCentre (box.getCentre()).withX (box.getRight() + 6 + width < getWidth() ? box.getRight() + 6 : box.getX() - 6 - width);
+    fillRounded (g, label.toFloat(), color::on, size::radiusItem);
+    g.setColour (color::ink);
+    drawText (g, text, TextStyle::strong, label, juce::Justification::centred);
+}
+
+void StepRows::drawPlaying (juce::Graphics& g) const
+{
+    if (playing <= 0) return;
+    for (int row = 0; row < numRows; ++row)
+        if (const auto& values = rows[(std::size_t) row].values; ! values.empty())
+        {
+            const auto box = cell (row, (playing - 1) % (int) values.size()).toFloat();
+            fillRounded (g, box, color::select.withAlpha (0.20f), size::radiusNote);
+            fillRounded (g, box.withTop (box.getBottom() - 2.0f), color::select, 1.0f);
+        }
+
+    const auto lamp = cell (0, (playing - 1) % numColumns()).toFloat();
+    drawPill (g, lamp.withY (4.0f).withHeight (4.0f), color::select);
+}
+
+float StepRows::valueAt (int row, float y) const
 {
     const auto& info = infoOf (row);
     const auto area = rowArea (row).toFloat().reduced (0.0f, 1.0f);
-    const float share = juce::jlimit (0.0f, 1.0f, (area.getBottom() - (float) y) / area.getHeight());
+    const float share = juce::jlimit (0.0f, 1.0f, (area.getBottom() - y) / area.getHeight());
     const float v = std::round ((info.min + share * (info.max - info.min)) / info.step) * info.step;
 
-    // The middle is easy to hit, since it means that nothing happens.
-    return info.min < 0.0f && std::abs (v - info.neutral) < 0.06f * (info.max - info.min) ? info.neutral : v;
+    // The middle is easy to hit, since it means that nothing happens. In the pitch each semitone counts.
+    const float neutralY = area.getBottom() - (info.neutral - info.min) / (info.max - info.min) * area.getHeight();
+    return info.min < 0.0f && row != steps::pitch && std::abs (y - neutralY) <= 2.0f ? info.neutral : v;
 }
 
 void StepRows::apply (int row, const std::vector<float>& values, const juce::String& label)
@@ -168,10 +223,10 @@ void StepRows::apply (int row, const std::vector<float>& values, const juce::Str
 }
 
 /** Everything between two moments of a drag gets the value under the mouse. */
-void StepRows::drawAt (Cell from, Cell to, int y)
+void StepRows::drawAt (Cell from, Cell to)
 {
     auto values = rows[(std::size_t) from.row].values;
-    const float v = from.row == steps::reverse ? painted : valueAt (from.row, y);
+    const float v = from.row == steps::reverse ? painted : valueAt (from.row, penY);
     for (int step = juce::jmin (from.step, to.step); step <= juce::jmax (from.step, to.step); ++step) values[(std::size_t) step % values.size()] = v;
     apply (from.row, values, "Draw steps");
     refresh();
@@ -187,15 +242,18 @@ void StepRows::mouseDown (const juce::MouseEvent& e)
     painted = values[(std::size_t) at.step % values.size()] > 0.5f ? 0.0f : 1.0f;
     pressed = at;
     device.begin ("Draw steps");
-    drawAt (at, at, e.y);
+    penY = lastY = e.position.y;
+    drawAt (at, at);
 }
 
 void StepRows::mouseDrag (const juce::MouseEvent& e)
 {
     if (! pressed || ! device.isChanging()) return;
     const auto area = rowArea (pressed->row);
-    const Cell now { pressed->row, cellAt ({ juce::jlimit (nameWidth, getWidth() - 1, e.x), area.getCentreY() }).step };
-    drawAt (*pressed, now, e.y);
+    const Cell now { pressed->row, cellAt ({ juce::jlimit (margin + nameWidth, getWidth() - margin - 1, e.x), area.getCentreY() }).step };
+    const auto limits = area.toFloat();
+    penY = juce::jlimit (limits.getY(), limits.getBottom(), penY + (e.position.y - std::exchange (lastY, e.position.y)) * (e.mods.isShiftDown() ? 0.1f : 1.0f));
+    drawAt (*pressed, now);
     pressed = now;
     setHovered (now);
 }
@@ -203,6 +261,7 @@ void StepRows::mouseDrag (const juce::MouseEvent& e)
 void StepRows::mouseUp (const juce::MouseEvent&)
 {
     if (std::exchange (pressed, std::nullopt) && device.isChanging()) device.end (true);
+    repaint();
 }
 
 void StepRows::showMenu (int row)
@@ -255,6 +314,6 @@ Hint StepRows::hintAt (juce::Point<int> p, juce::ModifierKeys)
     const auto name = toJuce (infoOf (at.row).name);
     if (at.step < 0) return { name + ", " + juce::String ((int) values.size()) + " steps", { { "Click", "Length, random, clear" } } };
     const auto step = (std::size_t) at.step % values.size();
-    return { name + " " + juce::String ((int) step + 1) + ": " + describe (at.row, values[step]), { { at.row == steps::reverse ? "Click" : "Drag", at.row == steps::reverse ? "Turn around" : "Draw" }, { "Right click", "Length, random, clear" } } };
+    return { name + " " + juce::String ((int) step + 1) + ": " + describe (at.row, values[step]), { { at.row == steps::reverse ? "Click" : "Drag", at.row == steps::reverse ? "Turn around" : "Draw" }, { "Shift drag", "Fine" }, { "Right click", "Length, random, clear" } } };
 }
 }

@@ -54,6 +54,75 @@ the loop, so a whistle is within 3 cents of the cutoff from 50 Hz to 10 kHz.
 **DC.** Each voice loses its DC before its envelope, and the sum loses it once more, both at 2 Hz so
 that the level and phase of a sub stay as they are.
 
+## FM Synth
+
+The id is `fm`. Eight operators turn each other's phase: `op1.from2` says how much operator 2 modulates 1,
+`op1.feedback` how much 1 modulates itself, and `op1.output` how much of 1 is heard. Any of them can be
+connected to any other, also in circles. `device.algorithm` and the menu above the picture connect them in
+one of the usual ways and keep amounts that are set. In the picture, sound runs from left to right.
+
+An amount is squared: 100 % turns the phase by up to two cycles (an index of 12.6), 50 % by half a cycle.
+Feedback of 56 % is a saw, and more becomes noise. `brightness` scales all amounts and `times` all operator
+envelopes after the attack, which makes both good for macros.
+
+Each operator has an envelope with two falls: to the break level in the decay time and from there to the
+sustain in the slope time. A note ends when all operators that are heard have faded. Envelope 1 of the
+engine lies over everything and stays open until it is used.
+
+An operator that modulates one with a higher number, or that is in a circle, arrives one and a half samples
+late, always, so that opening and closing a circle makes no jump (`FmGraph`, `FmRender.cpp`). Where
+sidebands would fold back into what one hears, the modulation is held back (`FmBandwidth.cpp`), so very high
+notes are purer than the settings say. Waveforms that modulate others lose overtones above 5 kHz first.
+
+A circle is so sensitive that the last bit of a gain changes its waveform after a while. Everything that moves
+is therefore counted from the start of its ramp, not from where the host's block happens to begin. Once a note
+that was let go has ended, what a filter still gives out fades within two seconds, even if it whistles.
+
+## Drum Kit
+
+The id is `kit`: a drum synth on each of 20 keys, those of the General MIDI drum map, so that a whole kit is
+one sound on one track. `snare.length` is a setting of one drum, `velocity`, `variation`, `width` and `tune`
+are those of all. Drums with the same `choke` number cut each other off. `src/dsp/devices/kit` only sends
+notes to the drums, and those that are silent cost nothing.
+
+Notes for a track that plays a kit are written and printed by the names of its drums, `kick: 1 3; hat: 1..4.5/.5`
+(`src/commands/DrumLanes.h`), and the piano roll writes them on its keys.
+
+In the factory kits, kicks, toms and congas are tuned to one note and its fourth and fifth. The drums are
+leveled by how loud each hit is in its first tenth of a second: a snare is the reference, a kick 3 to 6 dB
+above it, hats about 10 dB below.
+
+## Modeled instruments
+
+Electric Piano, Organ, and Mallets and Strings work out what happens in the instrument, so they need no
+recordings. `src/dsp/struck` has what they share. `KeyedVoices` plays notes on keys of which each has one
+string: striking a key again goes on with what still rings. `ModeBank` is a set of tones that a force sets
+off, `ContactPulse` the push of a hammer, `NoiseBurst` a knock and `Amplifier` a tube with bass and treble.
+Voices run at twice the sample rate where that is low, and settings move in steps of 32 samples that don't
+depend on the host's blocks. Pressure and the modulation wheel add vibrato.
+
+**Electric Piano** (`epiano`). A hammer sets off a bar that is held at one end. Its second mode, about seven
+times as high, is the bell in the attack. All other overtones come from the pickup, because the field that
+the end of the bar moves through isn't even. That is why a hard touch barks. With `pickupPosition` 0 the bar
+swings right in front of the pole, and one hears the octave. The reed changes a charge instead of a field,
+which has fewer highs and a stronger second overtone.
+
+**Mallets and Strings** (`mallet`). `MalletModels.cpp` lists the modes of each instrument: how high, how
+loud and how long. Bars follow the theory of beams, bells the tuning that founders use. Those of strings
+follow from the note and the stiffness, up to 96 of them. A note loses the overtones that have died away,
+so long notes cost little. Tubular bells have no tone at the note itself; one hears it because the others
+fit it.
+
+**Organ** (`organ`). The 91 wheels turn all the time and are tuned as their gears make them, up to two cents
+off. A key joins its nine wheels wherever they are, one contact after the other, which is the click. A key
+that is bent leaves the wheels. Percussion only speaks when no other key is down. The numbers of drawbars
+are those that players write down: `888000000`. One drawbar at full drive folds nothing back above -110 dB up to
+key 84; only the highest keys come up to -55 dB.
+
+**Rotary Speaker** (`rotary`) is the cabinet that belongs to it, and an effect like any other. Horn and drum
+turn the opposite way, and take their own time to change speed. The type Rotary of the Modulation device is
+a simpler one.
+
 ## Recorded Instrument
 
 The id is `instrument`. It plays a sound of a pack (`sound = core-piano/Concert Grand`) or an SFZ file

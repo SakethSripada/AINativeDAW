@@ -10,6 +10,7 @@ int Envelope::lengthOf (Stage stage, const EnvelopeSettings& settings)
         case Stage::attack:     return std::max (1, settings.attack);
         case Stage::hold:       return settings.hold;
         case Stage::decay:      return std::max (1, settings.decay);
+        case Stage::slope:      return std::max (1, settings.slope);
         case Stage::release:    return std::max (1, settings.release);
         case Stage::sustain:
         case Stage::idle:       break;
@@ -36,7 +37,8 @@ void Envelope::enter (Stage stage, const EnvelopeSettings& settings)
     share = 1;
 
     if (stage == Stage::attack)         { to = 1; bend = settings.attackBend; }
-    else if (stage == Stage::decay)     { to = settings.sustain; bend = settings.fallBend; }
+    else if (stage == Stage::decay)     { to = settings.knee >= 0.0 ? settings.knee : settings.sustain; bend = settings.fallBend; }
+    else if (stage == Stage::slope)     { to = settings.sustain; bend = settings.fallBend; }
     else if (stage == Stage::release)   { to = 0; bend = settings.fallBend; }
     else if (stage == Stage::idle)      { current = 0; }
 
@@ -55,7 +57,9 @@ void Envelope::enterNext (const EnvelopeSettings& settings)
         case Stage::delay:      return enter (Stage::attack, settings);
         case Stage::attack:     return enter (Stage::hold, settings);
         case Stage::hold:       return enter (Stage::decay, settings);
-        case Stage::decay:      return enter (Stage::sustain, settings);
+        case Stage::decay:      if (settings.knee >= 0.0) return enter (Stage::slope, settings);
+                                [[fallthrough]];
+        case Stage::slope:      return enter (settings.isLooped ? Stage::attack : Stage::sustain, settings);
         case Stage::release:    return enter (Stage::idle, settings);
         case Stage::sustain:
         case Stage::idle:       break;
@@ -119,7 +123,7 @@ void Envelope::step (const EnvelopeSettings& settings)
 
 void Envelope::advance (int samples, const EnvelopeSettings& settings)
 {
-    followLength (settings);
+    followSettings (settings);
 
     while (samples > 0 && ! isWaiting (settings))
     {
@@ -145,7 +149,7 @@ void Envelope::advance (int samples, const EnvelopeSettings& settings)
 
 void Envelope::render (float* output, int samples, const EnvelopeSettings& settings)
 {
-    followLength (settings);
+    followSettings (settings);
 
     for (int i = 0; i < samples;)
     {

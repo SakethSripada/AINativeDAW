@@ -63,7 +63,7 @@ public:
     SoundRows (const library::KeptSounds& k, std::set<juce::String>& openBranches) : kept (k), open (openBranches) {}
 
     static constexpr const char* addFolder = "addFolder";           // the ids of actions
-    static constexpr const char* findPlugins = "findPlugins";
+    static constexpr const char* findPlugins = "findPlugins", *pluginFolders = "pluginFolders";
 
     Query query;
 
@@ -88,7 +88,8 @@ public:
     /** To narrow a search among files with, most common first. */
     const library::CommonFacts& suggestions() const         { return common; }
 
-    /** The next ones below a row, and the one above it, which are the likeliest to be heard next. */
+    /** The next ones below a row, and the one above it, which are the likeliest to be heard next. Recorded ones that
+        are listed follow, as reading those takes longest. */
     std::vector<library::SoundEntry> around (int row, int count) const;
 
 private:
@@ -114,6 +115,8 @@ private:
     void addSound (const library::Sound&, int depth);
     void addKept (const std::vector<std::string>& ids, Page, int depth);
     void addKind (const std::string& kind, int depth);
+    void addPlugins (const Entries&, const std::string& id, int depth);
+    void addPluginActions (bool isFirstSearch, int depth);
     void addDirectory (const library::Directory&, const std::string& id, int depth);
 
     void listSounds();

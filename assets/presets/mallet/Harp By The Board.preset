@@ -1,0 +1,25 @@
+chain
+category = pluck string
+character = bright thin plucky
+genres = trap rnb
+tags = harp
+macro1 = Tone: mallet.hardness 20%..100%, mallet.position 55%..95%
+macro3 = Shape: mallet.release 160ms..1300ms, mallet.decay 60%..140%
+macro4 = Space: reverb.mix 0%..60%
+
+[mallet]
+model = Harp
+hardness = 85%
+position = 92%
+tone = 75%
+ring = Off
+release = 500ms
+level = 3.5dB
+
+[delay]
+mix = 16%
+
+[reverb]
+mode = Plate
+decay = 1.8s
+mix = 18%

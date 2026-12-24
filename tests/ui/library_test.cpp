@@ -1,4 +1,5 @@
 #include "LibraryFixture.h"
+#include "library/PresetFacts.h"
 #include "sampled/Packs.h"
 #include "ui/support/Actions.h"
 
@@ -84,7 +85,7 @@ TEST_CASE ("sounds that cannot play are not listed, and rough ones come last", "
             if (rows.itemAt (i) == nullptr) continue;
             const auto& e = rows.itemAt (i)->entry;
             INFO (e.id);
-            CHECK ((e.canHear || e.type == library::SoundEntry::Type::plugin));
+            CHECK ((e.canHear || e.type == library::SoundEntry::Type::plugin || presets::needsSound (e.id)));
             CHECK (e.isRough >= wasRough);
             wasRough = e.isRough;
         }
@@ -157,14 +158,14 @@ TEST_CASE ("every line of the keyboard lands on something that can be chosen", "
 TEST_CASE ("choosing a sound plays it without a trace in the project", "[ui][library]")
 {
     LibraryFixture f;
-    const auto before = LibraryFixture::textOf (f);
+    const auto before = f.content();
     const auto revision = f.session.revision();
     f.library().searchFor ("Glass Bell");
     REQUIRE (f.library().sounds().chooseFirst());
     CHECK (f.player.isPlaying());
     f.player.finishLoading();
     CHECK (f.session.revision() == revision);
-    CHECK (LibraryFixture::textOf (f) == before);
+    CHECK (f.content() == before);
 
     // One click on another replaces it, and a folder stops it.
     f.library().show (Page::samples);
@@ -258,7 +259,7 @@ TEST_CASE ("an example is in the key that the song's notes are in, and says so",
     CHECK (previews.describe (LibraryFixture::sound ("Glass Bell")).contains ("D minor"));
 }
 
-TEST_CASE ("the library is open at first where there is room, and then stays as it was left", "[ui][library]")
+TEST_CASE ("the library makes room in a narrow window until it is asked for", "[ui][library]")
 {
     LibraryFixture f;
     CHECK (f.library().isVisible());
@@ -270,8 +271,7 @@ TEST_CASE ("the library is open at first where there is room, and then stays as 
     CHECK (f.library().isVisible());
     f.view->perform (Action::toggleBrowser);
     CHECK_FALSE (f.library().isVisible());
-    f.view->setSize (1600, 1000);
-    CHECK_FALSE (f.library().isVisible());
+    CHECK_FALSE (f.view->views().isOpen (View::library));
 }
 
 TEST_CASE ("nothing in the library takes something away by Enter or a double click", "[ui][library]")

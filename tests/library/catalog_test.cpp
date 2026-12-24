@@ -102,6 +102,30 @@ TEST_CASE ("a kit names its drums", "[catalog][sampled]")
     CHECK (names.size() > 3);
 }
 
+TEST_CASE ("the kits that the application makes itself are complete sounds", "[catalog]")
+{
+    const auto drums = Catalog::get().search ("", "drums");
+    int count = 0;
+    for (auto& e : drums)
+    {
+        if (! e.id.starts_with ("kit/")) continue;
+        INFO (e.id);
+        ++count;
+        CHECK (e.type == library::SoundEntry::Type::kit);
+        CHECK (e.track == "Drums");
+        CHECK (e.root == 36);
+        CHECK (Catalog::get().keyNames (e.id).at (42) == "closed hat");
+    }
+
+    CHECK (count >= 12);
+    for (auto* style : { "hiphop", "trap", "house", "techno", "drill", "lofi", "dnb", "pop", "funk", "80s", "latin", "experimental" })
+    {
+        INFO (style);
+        const auto found = Catalog::get().search (std::string (style) + " kit", "drums");
+        CHECK (std::ranges::any_of (found, [] (auto& e) { return e.id.starts_with ("kit/"); }));
+    }
+}
+
 TEST_CASE ("the catalog as text says what a script needs to know", "[catalog]")
 {
     const auto bells = commands::listCatalog ("'glass bell', kind=keys");

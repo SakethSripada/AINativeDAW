@@ -176,6 +176,33 @@ TEST_CASE_METHOD (Trying, "a sound can be kept after someone else changed the pr
     CHECK (contains (get ("t1"), "Piano"));
 }
 
+TEST_CASE_METHOD (Trying, "keeping a sound after the project was saved is a change to save", "[commands][trial]")
+{
+    tryNumber (0);
+    run ("t2.vol = -7", agent);
+    const int saved = session.revision();               // as a document remembers it; the file has the sound from before
+    REQUIRE (session.keepTrial());
+    CHECK (session.revision() != saved);
+}
+
+TEST_CASE_METHOD (Trying, "a trial ends with its track", "[commands][trial]")
+{
+    const bool isSettled = GENERATE (false, true);
+    CAPTURE (isSettled);
+    tryNumber (0);
+    if (isSettled) run ("t2.vol = -7", agent);
+    run ("track.delete(t1)", agent);
+    CHECK (session.trial() == nullptr);
+    CHECK_FALSE (session.keepTrial());
+
+    // It comes back with the sound that was chosen, not the one that was tried.
+    REQUIRE (session.undo());
+    CHECK (contains (get ("t1"), "Piano"));
+    CHECK (session.trial() == nullptr);
+    REQUIRE (session.redo());
+    CHECK (session.project().track (1) == nullptr);
+}
+
 TEST_CASE_METHOD (Trying, "an agent isn't told of a conflict with a sound that was only tried", "[commands][trial]")
 {
     auto options = agent;

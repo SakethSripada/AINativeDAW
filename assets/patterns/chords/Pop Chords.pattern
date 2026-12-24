@@ -1,0 +1,8 @@
+kind = chords
+style = pop radio
+tempo = 112
+sound = Stage Grand
+key = C
+chords = C G Am F
+
+[E3 G3 C4]@1:1.4v84 [E3 G3 C4]@2.5:.4v72 [E3 G3 C4]@3:1.8v80 | [D3 G3 B3]@1:1.4v84 [D3 G3 B3]@2.5:.4v72 [D3 G3 B3]@3:1.8v80 | [E3 A3 C4]@1:1.4v84 [E3 A3 C4]@2.5:.4v72 [E3 A3 C4]@3:1.8v80 | [F3 A3 C4]@1:1.4v84 [F3 A3 C4]@2.5:.4v72 [F3 A3 C4]@3:1.8v80

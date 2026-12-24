@@ -32,7 +32,7 @@ Bass: C2@1:1 E2@2:1'))")
     {
         StepLayout layout { step, bar, bar };
         layout.fitTo (rows().getWidth() - StepsCanvas::headerWidth);
-        return { StepsCanvas::headerWidth + layout.xOf (index) + 8, row * StepLayout::rowHeight + 15 };
+        return { StepsCanvas::headerWidth + layout.xOf (index) + 8, (int) ((row + 0.5) * rows().rowHeight()) };
     }
 
     static constexpr int left = juce::ModifierKeys::leftButtonModifier, right = juce::ModifierKeys::rightButtonModifier;
@@ -90,7 +90,7 @@ TEST_CASE_METHOD (Beat, "a low step editor ends below a whole row", "[ui][steps]
     {
         INFO (height);
         pane.setSize (1000, height);
-        CHECK ((rows().getHeight() >= rows().idealHeight() || rows().getHeight() % StepLayout::rowHeight == 0));
+        CHECK ((rows().getHeight() >= rows().idealHeight() || rows().getHeight() % rows().rowHeight() == 0));
     }
 }
 

@@ -6,7 +6,7 @@
 namespace daw::ui
 {
 /** A pattern that gets longer because something is written behind its end, and the clip it is seen through, if
-    that has to end later. */
+    that has to end later. Only the clip does where the pattern goes on behind it. */
 struct Growth
 {
     Ticks length = 0;
@@ -37,10 +37,14 @@ public:
     notation::BarMap bars() const               { return workspace.scene.barsIn (patternNumber); }
     Ticks length() const;
 
-    /** Where the clip stops playing it. That is after the length if it repeats. */
-    Ticks end() const;
+    /** Where the clip stops playing it: after the length if it repeats, and before it if the clip is shorter. */
+    Ticks playedTo() const;
+    Ticks end() const                           { return std::max (length(), playedTo()); }
 
-    /** What it takes to write at a time after the length. */
+    /** Whether something written at this time is in the pattern and sounds, in this clip or in another. */
+    bool isPlayed (Ticks) const;
+
+    /** What it takes to write at a time that isn't played yet. */
     Result<Growth> growthTo (Ticks) const;
 
     NoteKey keyOf (const Note& n) const         { return { patternNumber, trackNumber, n.start, n.pitch }; }

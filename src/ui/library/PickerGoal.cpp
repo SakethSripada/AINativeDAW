@@ -145,7 +145,7 @@ placing::Plan PickerGoal::planFor (const LibraryItem& item, Target target, const
 }
 
 /** The example that was just heard. It starts with the section at the playhead, or with the eight bars there, and
-    ends with the song if it is within it. */
+    ends with the song if it is within it. In a song that is shorter than the example, all of it is there once. */
 juce::String PickerGoal::phraseClip (const LibraryItem& item, const commands::PhraseFit& fit) const
 {
     const auto preset = library::Catalog::get().presetOf (item.entry.id);
@@ -155,14 +155,14 @@ juce::String PickerGoal::phraseClip (const LibraryItem& item, const commands::Ph
     const auto now = workspace.transport.position(), bar = scene.bar(), whole = 8 * bar;
     Ticks start = now - now % whole, end = start + whole;
     for (auto& s : scene.sectionList()) if (s.start <= now && now < s.end) { start = s.start; end = std::min (s.end, start + whole); }
-    if (const auto length = scene.length(); start < length) end = std::min (end, std::max (length, start + bar));
 
     const auto phrase = commands::phraseFor (*preset, fit);
     double last = 0;
     for (auto& n : phrase.notes) last = std::max (last, (double) n.start);
     const auto beats = last * fit.tempo / 60.0;
     const auto bars = std::max<Ticks> (1, notation::fromBeats (beats) / bar + 1);
-    const auto loop = std::min (end - start, bars * bar);
+    const auto loop = bars * bar;
+    if (const auto length = scene.length(); start < length) end = std::min (end, std::max (length, start + loop));
     return "clip1 = clip.add(track1, at=" + toJuce (notation::printPosition (scene.bars().toPosition (start))) + ", len=" + toJuce (notation::printTicks (end - start))
             + ", loop=" + toJuce (notation::printTicks (loop)) + ", notes=" + scripts::quoted (toJuce (commands::textOf (phrase, fit, bar))) + ")\n";
 }

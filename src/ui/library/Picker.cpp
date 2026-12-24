@@ -1,4 +1,6 @@
 #include "Picker.h"
+#include "commands/PluginLibraryCommands.h"
+#include "ui/devices/plugins/PluginSearchMenu.h"
 #include "library/PresetWords.h"
 #include "library/SoundKinds.h"
 #include "ui/devices/DeviceActions.h"
@@ -70,7 +72,7 @@ Picker::Picker (Workspace& w, LibraryHost h, const PickerRequest& request)
 
     rows.setSounds (host.sounds.index(), host.sounds.folders());
     host.sounds.addListener (this);
-    workspace.pluginScan.addChangeListener (this);
+    workspace.addListener (this);
     rows.query = goal.start (host.state.lastPlace);
     listPlaces();
     const auto current = goal.current();
@@ -81,7 +83,7 @@ Picker::Picker (Workspace& w, LibraryHost h, const PickerRequest& request)
 
 Picker::~Picker()
 {
-    workspace.pluginScan.removeChangeListener (this);
+    workspace.removeListener (this);
     host.sounds.removeListener (this);
 }
 
@@ -312,7 +314,8 @@ void Picker::addEmptyTrack()
 
 void Picker::act (const SoundRow& row)
 {
-    if (row.id == SoundRows::findPlugins) workspace.pluginScan.start (workspace.session.project().edit().engine);
+    if (row.id == SoundRows::findPlugins) workspace.perform<commands::PluginScan> ({});
+    if (row.id == SoundRows::pluginFolders) showPluginSearchMenu (workspace);
     if (row.id == SoundRows::addFolder && host.chooseFolder)
         host.chooseFolder ([safe = SafePointer (this), folderOf = host] (const juce::File& folder) { if (safe != nullptr) (void) folderOf.addFolder (folder); });
 }
@@ -324,9 +327,9 @@ void Picker::soundsChanged()
     list.update();
 }
 
-void Picker::changeListenerCallback (juce::ChangeBroadcaster*)
+void Picker::pluginsChanged()
 {
-    if (! workspace.pluginScan.isRunning()) { listPlaces(); list.update(); }
+    if (pluginStatus (workspace).isEmpty()) { listPlaces(); list.update(); }
     repaint();
 }
 

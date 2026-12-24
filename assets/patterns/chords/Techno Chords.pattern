@@ -1,0 +1,8 @@
+kind = chords
+style = techno club hypnotic
+tempo = 134
+sound = Dub Chord
+key = Cm
+chords = Cm Cm Cm Cm
+
+[C3 Eb3 G3 Bb3]@1.75:.25v84 [C3 Eb3 G3 Bb3]@3.25:.25v70 | [C3 Eb3 G3 Bb3]@1.75:.25v84 [C3 Eb3 G3 Bb3]@3.25:.25v70 [C3 Eb3 G3 Bb3]@4.5:.25v58 | [C3 Eb3 G3 Bb3]@1.75:.25v84 [C3 Eb3 G3 Bb3]@3.25:.25v70 | [C3 F3 G3 Bb3]@1.75:.25v84 [C3 Eb3 G3 Bb3]@3.25:.25v70 [C3 Eb3 G3 Bb3]@4.25:.25v62

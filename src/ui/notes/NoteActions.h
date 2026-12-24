@@ -34,7 +34,7 @@ private:
 
     /** Changes the selected notes, leaves the others, and selects the result. */
     void change (const juce::String& label, const std::function<void (NoteList&)>&);
-    void add (const juce::String& label, NoteList);
+    void add (const juce::String& label, NoteList, const std::optional<Growth>& = {});
     void paste();
 };
 }

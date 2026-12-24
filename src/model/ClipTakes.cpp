@@ -12,8 +12,6 @@ const juce::Identifier chosenTake { "chosen" }, windowStart { "windowStart" }, w
 const juce::Identifier fileStart { "fileStart" }, lastSecond { "lastSecond" }, fileLength { "fileLength" };
 const juce::Identifier followsTempo { "followsTempo" }, speed { "speed" }, reversed { "reversed" };
 
-struct Window { Ticks start = 0, end = 0; };
-
 Ticks ticksIn (const juce::ValueTree& tree, const juce::Identifier& id)     { return (Ticks) (juce::int64) tree[id]; }
 
 juce::ValueTree listOf (const te::WaveAudioClip& clip)      { return clip.state.getChildWithName (ids::takes); }
@@ -32,6 +30,7 @@ juce::ValueTree toTree (const Take& take, Ticks clipStart)
     set (lastSecond, take.place.lastSecond);
     set (fileLength, take.seconds);
     set (ids::fileTempo, r.fileTempo);
+    if (r.isTempoAssumed) set (ids::isTempoAssumed, true);
     if (! r.markers.empty()) set (ids::fileBeats, juce::String (printMarkers (r.markers)));
     set (followsTempo, r.followsTempo);
     set (speed, r.speed);
@@ -52,6 +51,7 @@ Take toTake (const juce::ValueTree& tree, Ticks clipStart)
     auto& r = take.place.reading;
     r.offset = tree[fileStart];
     r.fileTempo = tree[ids::fileTempo];
+    r.isTempoAssumed = tree[ids::isTempoAssumed];
     if (const auto markers = parseMarkers (tree[ids::fileBeats].toString().toStdString())) r.markers = *markers;
     r.followsTempo = tree[followsTempo];
     r.speed = tree[speed];
@@ -84,6 +84,17 @@ Take playing (const te::WaveAudioClip& clip)
 
 audioclips::Timing timingOf (const te::Edit& edit, const Take& t)       { return { edit, t.start, t.place.reading, t.seconds }; }
 juce::String fileOf (const Take& take)                                  { return take.clip[te::IDs::source].toString(); }
+
+/** The part between two places in the song, as a clip there plays it. A take can begin before the song. */
+audioclips::Place partOf (const te::Edit& edit, const Take& take, Ticks start, Ticks end)
+{
+    auto part = take.place;
+    const auto timing = timingOf (edit, take);
+    if (start != take.start) part.reading.offset = timing.secondsAt (start);
+    if (end != take.end())   part.lastSecond = timing.secondsAt (end);
+    part.length = end - start;
+    return part;
+}
 
 /** From the first to the last that either of them has of the same recording. */
 Take joined (const Take& a, const Take& b)
@@ -192,6 +203,8 @@ Choice choiceOf (const Project& project, const clips::Clip& clip)
     return { (int) (now - numbers.begin()) + 1, (int) numbers.size() };
 }
 
+Window windowOf (const clips::Clip& clip)       { return clip.audio != nullptr ? windowOf (*clip.audio) : Window { clip.start, clip.end() }; }
+
 Status choose (Project& project, const clips::Clip& clip, int number)
 {
     const auto choice = choiceOf (project, clip);
@@ -227,8 +240,7 @@ Status choose (Project& project, const clips::Clip& clip, int number)
     auto* after = dynamic_cast<te::WaveAudioClip*> (track->insertClipWithState (state));
     if (after == nullptr) return Error { "take " + std::to_string (number) + " can't be opened" };
 
-    audioclips::put (*after, take.start, take.place);
-    if (start != take.start || end != take.end()) audioclips::trim (project, *after, start, end);
+    audioclips::put (*after, start, partOf (project.edit(), take, start, end));
     write (project, *after, list, number, window);
     return Ok {};
 }
@@ -259,6 +271,10 @@ Alignment alignmentOf (const te::WaveAudioClip& clip)
         result.atClipStart.push_back (timingOf (clip.edit, take).secondsAt (start));
     }
 
+    const auto window = windowOf (clip);
+    const auto timeOf = [&] (Ticks t) { return songtime::toTime (clip.edit, t).inSeconds(); };
+    result.secondsBefore = timeOf (start) - timeOf (window.start);
+    result.secondsAfter = timeOf (window.end) - timeOf (start);
     return result;
 }
 
@@ -266,9 +282,18 @@ void realign (Project& project, te::WaveAudioClip& clip, const Alignment& before
 {
     const auto clipStart = startOf (clip);
     auto* undo = &project.undo();
+    auto list = listOf (clip);
     std::size_t i = 0;
 
-    for (auto tree : listOf (clip))
+    // The place that the takes share is as long as what plays there.
+    if (list.hasProperty (windowStart) && audioclips::placeOf (clip).keepsSeconds)
+    {
+        const auto ticksFrom = [&] (double seconds) { return songtime::toTicks (clip.edit, songtime::toTime (clip.edit, clipStart) + te::TimeDuration::fromSeconds (seconds)) - clipStart; };
+        list.setProperty (windowStart, (juce::int64) ticksFrom (-before.secondsBefore), undo);
+        list.setProperty (windowEnd, (juce::int64) ticksFrom (before.secondsAfter), undo);
+    }
+
+    for (auto tree : list)
     {
         const double heard = before.atClipStart[i++];
         const auto take = toTake (tree, clipStart);
@@ -283,9 +308,10 @@ void realign (Project& project, te::WaveAudioClip& clip, const Alignment& before
             start = (Ticks) std::llround (audioclips::Timing (clip.edit, clipStart, reading, take.seconds).ticksAt (take.place.reading.offset));
         }
 
-        const auto end = (Ticks) std::llround (audioclips::Timing (clip.edit, start, take.place.reading, take.seconds).ticksAt (take.place.lastSecond));
+        // Rounding must not creep in when a clip is only moved.
+        const auto length = std::max<Ticks> (1, (Ticks) std::llround (audioclips::Timing (clip.edit, start, take.place.reading, take.seconds).ticksAt (take.place.lastSecond)) - start);
         tree.setProperty (ids::start, (juce::int64) (start - clipStart), undo);
-        tree.setProperty (ids::length, (juce::int64) std::max<Ticks> (1, end - start), undo);
+        if (std::abs (length - take.place.length) > 1) tree.setProperty (ids::length, (juce::int64) length, undo);
     }
 }
 

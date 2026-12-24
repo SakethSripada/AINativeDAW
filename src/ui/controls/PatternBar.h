@@ -7,13 +7,14 @@
 namespace daw::ui
 {
 /** The start of both note editors' toolbars: which pattern is open, a new clip, a copy. */
-class PatternBar final : public juce::Component
+class PatternBar final : public juce::Component, public ToolItem
 {
 public:
-    static constexpr int idealWidth = 214;
-
     PatternBar (Workspace&, const ShownNotes&);
     void update();
+
+    int idealWidth() const override         { return 214; }
+    void addTo (juce::PopupMenu&) override;
 
     void paint (juce::Graphics&) override;
     void resized() override;

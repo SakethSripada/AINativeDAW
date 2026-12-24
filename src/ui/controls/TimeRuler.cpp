@@ -25,7 +25,10 @@ public:
         const auto& bars = ruler.bars();
         const auto step = e.mods.isAltDown() || ! ruler.grid ? 0 : ruler.grid();
         const auto now = juce::jmax<Ticks> (0, ruler.axis.toTicks (e.position.x));
-        const TimeRange range { bars.snapDown (std::min (pressedAt, now), step), bars.snapUp (std::max (pressedAt, now), step) };
+        TimeRange range { bars.snap (std::min (pressedAt, now), step), bars.snap (std::max (pressedAt, now), step) };
+
+        // Both ends at one line would loop nothing, so it is what the pointer is in.
+        if (range.end <= range.start && step > 0) range = { bars.snapDown (now, step), bars.next (bars.snapDown (now, step), step) };
         if (range.end <= range.start || range == set) return;
         set = range;
         if (ruler.onLoopChanged) ruler.onLoopChanged (range);
@@ -177,6 +180,7 @@ void TimeRuler::paint (juce::Graphics& g)
 void TimeRuler::locate (Ticks t, juce::ModifierKeys mods) const
 {
     const auto at = juce::jmax<Ticks> (0, t);
+    timeline.followAgain();
     if (onLocate) onLocate (mods.isAltDown() || ! grid ? at : bars().snap (at, juce::jmin (grid(), notation::ticksPerBeat)));
 }
 

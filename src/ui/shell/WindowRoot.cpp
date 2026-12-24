@@ -36,21 +36,18 @@ bool WindowRoot::isInterestedInFileDrag (const juce::StringArray& files)
     return std::any_of (files.begin(), files.end(), placing::canPlace) || (folderReceiver() && std::any_of (files.begin(), files.end(), [] (auto& f) { return juce::File (f).isDirectory(); }));
 }
 
-void WindowRoot::fileDragMove (const juce::StringArray& files, int x, int y)
-{
-    dropGuide.moveFiles ({ x, y }, files);
-}
-
 void WindowRoot::itemDropped (const SourceDetails& d)
 {
     const auto& items = *DraggedItems::in (d.description);
-    if (dropGuide.drop (d.localPosition, items)) dropped (items);
+    if (dropGuide.drop (d.localPosition, items)) placed (items);
 }
+
+void WindowRoot::fileDragMove (const juce::StringArray& files, int x, int y)     { dropGuide.moveFiles ({ x, y }, files); }
 
 void WindowRoot::filesDropped (const juce::StringArray& files, int x, int y)
 {
-    if (std::any_of (files.begin(), files.end(), placing::canPlace)) dropGuide.dropFiles ({ x, y }, files);
-    else if (const auto receive = folderReceiver())
+    if (dropGuide.dropFiles ({ x, y }, files)) return;
+    if (const auto receive = folderReceiver())
         for (auto& f : files) if (const juce::File folder (f); folder.isDirectory()) receive (folder);
 }
 }

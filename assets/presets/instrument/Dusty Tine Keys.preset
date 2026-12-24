@@ -1,6 +1,6 @@
 chain
 category = keys lofi
-character = lofi dark vintage
+character = lofi warm vintage
 genres = lofi boombap hiphop
 tags = tine soul tape
 macro1 = Tone: instrument.tone -100%..30%

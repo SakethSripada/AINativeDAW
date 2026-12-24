@@ -19,6 +19,13 @@ public:
         virtual void keptSoundsChanged() = 0;
     };
 
+    KeptSounds() = default;
+    ~KeptSounds();
+
+    /** Those of whoever uses this program, for commands. Null where no program keeps any, as in a test. */
+    static KeptSounds* ofUser();
+    void setOfUser();                                       // for as long as this lives
+
     void addListener (Listener* l)                          { listeners.add (l); }
     void removeListener (Listener* l)                       { listeners.remove (l); }
 
@@ -37,5 +44,6 @@ private:
     juce::ListenerList<Listener> listeners;
 
     void changed();
+    JUCE_DECLARE_NON_COPYABLE (KeptSounds)
 };
 }

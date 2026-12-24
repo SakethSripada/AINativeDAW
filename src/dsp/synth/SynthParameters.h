@@ -75,7 +75,7 @@ constexpr int lfoRate = envelopeBase + numEnvelopes * numPerEnvelope;
 constexpr int numShared = lfoRate + numLfos;
 
 /** Room for all of an instrument's, its own included. */
-constexpr int limit = 128;
+constexpr int limit = 192;
 
 constexpr int of (int i, Filter d)          { return filterBase + i * numPerFilter + d; }
 constexpr int of (int i, Envelope d)        { return envelopeBase + i * numPerEnvelope + d; }
@@ -127,6 +127,9 @@ public:
     void logarithmic (std::string_view id, std::string_view name, float min, float max, float value, Unit, std::string_view text);
     void whole (std::string_view id, std::string_view name, float min, float max, float value, Unit, std::string_view text);
     void choice (std::string_view id, std::string_view name, std::span<const std::string_view> choices, int value, std::string_view text);
+
+    /** For a shared control that means something else in this instrument. */
+    void changeDefault (int parameterIndex, float value)    { table.info[(std::size_t) parameterIndex].defaultValue = value; }
 
     void destination (int parameterIndex);
     void pitchDestination (std::string_view id, std::string_view name);

@@ -18,6 +18,7 @@ public:
     const int channel;                      // a track number, or masterChannel
 
     void update();                          // after the project changed
+    void showValues();                      // of level and pan, which automation may move
     void arrange()                          { resized(); }      // after the rows or what is shown changed
     void showLevels();                      // once per frame
     void rename();

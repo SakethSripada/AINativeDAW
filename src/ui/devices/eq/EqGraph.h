@@ -3,11 +3,13 @@
 #include "EqSpectrum.h"
 #include "ui/controls/ValueControl.h"
 #include "ui/devices/FrequencyAxis.h"
+#include "ui/devices/displays/PictureLayer.h"
 
 namespace daw::ui
 {
-/** The curve of an equalizer over the live spectrum, with a handle for every band. */
-class EqGraph final : public juce::Component, public HintSource
+/** The curve of an equalizer over the live spectrum, with a handle for every band and what the ranges are called.
+    The grid and the bands are kept as a picture, because while it plays only the spectrum changes. */
+class EqGraph final : public juce::Component, public HintSource, public KeepsPictures
 {
 public:
     explicit EqGraph (ShownDevice&);
@@ -18,20 +20,33 @@ public:
     int currentBand() const                             { return current; }         // from 0, or -1
     void setCurrentBand (int);
     int decibelRange() const                            { return range; }
-    void setDecibelRange (int r)                        { range = r; isStale = true; }
+    void setDecibelRange (int r)                        { range = r; ground.invalidate(); isStale = true; }
     EqSpectrum& spectrum()                              { return sound; }
 
     /** The parameter of a band: "b3.freq". */
     static std::string idOf (int band, const char* parameter)   { return "b" + std::to_string (band + 1) + "." + parameter; }
     static juce::Colour colorOf (int band);
 
+    /** A range of the ear by the name people have for it. */
+    struct Zone { const char* name; double from, to; };
+    static const std::array<Zone, 6>& zones();
+    static int zoneOf (double hz);
+
+    /** The bands that are in use, in the order of their numbers. */
+    std::vector<int> usedBands() const;
+    /** A band that changes nothing yet, in the widest gap that the others leave. */
+    void addBand();
+
+    /** In the chain it is drawn smaller, with fewer numbers. */
+    void setSmall (bool);
+
     /** Once per frame while it is showing. */
     void refresh();
 
     void paint (juce::Graphics&) override;
-    void resized() override                             { isStale = true; }
-    void visibilityChanged() override                   { sound.setActive (isShowing()); }
-    void parentHierarchyChanged() override              { sound.setActive (isShowing()); }
+    void resized() override                             { isStale = true; ground.invalidate(); }
+    void release() override                             { ground.release(); curves.release(); sound.stop(); }
+    void visibilityChanged() override                   { if (! isVisible()) sound.stop(); }
 
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
@@ -64,8 +79,10 @@ private:
     std::array<Curve, dsp::eq::numBands> bandCurves;
     Curve total;
     int range = 18, current = -1, hovered = -1;
-    bool isStale = true;
+    bool isStale = true, isSmall = false;
     std::optional<Grab> grab;
+    PictureLayer ground, curves;
+    juce::Path sumLine, sumLight;                       // of all bands together, as outlines to fill
 
     std::optional<juce::Point<float>> restingAt;        // the pointer, over the spectrum
     double restingSince = 0.0;
@@ -92,7 +109,9 @@ private:
     void showBandMenu (int band);
 
     juce::Path pathOf (const Curve&, bool isClosed) const;
-    juce::Path pathOf (const EqSpectrum::Levels&, bool isClosed) const;
+    juce::Path pathOf (const SpectrumLevels&) const;
+    void paintGround (juce::Graphics&) const;
+    void paintCurves (juce::Graphics&) const;
     void paintHandle (juce::Graphics&, int band) const;
     void paintPeaks (juce::Graphics&) const;
 };

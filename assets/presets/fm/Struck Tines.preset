@@ -1,0 +1,56 @@
+chain
+category = keys electric piano
+character = clean glassy
+genres = rnb pop
+macro1 = Tone: fm.brightness 15%..200%
+macro3 = Shape: fm.times 30%..200%
+macro4 = Space: reverb.mix 0%..38.8%
+
+[fm]
+op1.detune = -2ct
+op1.velocity = 3dB
+op1.keyTimes = 30%
+op1.decay = 0.6s
+op1.break = -9dB
+op1.slope = 4.2s
+op1.sustain = -60dB
+op1.release = 0.18s
+op1.from2 = 24.4%
+op2.on = On
+op2.velocity = 14dB
+op2.keyTimes = 30%
+op2.decay = 0.7s
+op2.break = -10dB
+op2.slope = 4.2s
+op2.sustain = -60dB
+op2.release = 0.2s
+op3.on = On
+op3.detune = 3ct
+op3.output = 72%
+op3.velocity = 3dB
+op3.keyTimes = 30%
+op3.decay = 0.5s
+op3.break = -10dB
+op3.slope = 3.36s
+op3.sustain = -60dB
+op3.release = 0.18s
+op3.from4 = 20.9%
+op4.on = On
+op4.ratio = 14
+op4.velocity = 16dB
+op4.keyAbove = -6dB
+op4.keyTimes = 40%
+op4.decay = 0.35s
+op4.break = -60dB
+op4.sustain = -60dB
+op4.release = 0.175s
+level = -7.7dB
+
+[modulation]
+type = Chorus
+mix = 35%
+
+[reverb]
+mode = Room
+decay = 0.9s
+mix = 14%

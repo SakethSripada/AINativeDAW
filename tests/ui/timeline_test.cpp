@@ -344,8 +344,8 @@ TEST_CASE_METHOD (Keys, "a hand that shakes doesn't change the length of a new n
     REQUIRE (notes().size() == 4);
     CHECK (notes().back().length == beat);
 
-    // From its own end: a step to the right makes it a step longer, wherever it was pressed.
-    drag (grid(), at (8 * beat, 67).translated (2, 0), at (8 * beat, 67).translated (22, 0), left);
+    // A drag decides where it ends.
+    drag (grid(), at (8 * beat, 67).translated (2, 0), at (9 * beat, 67).translated (22, 0), left);
     REQUIRE (notes().size() == 5);
     CHECK (notes().back().length == beat + beat / 4);
 }
@@ -373,7 +373,8 @@ TEST_CASE_METHOD (Keys, "what is kept while scrolling is what would be painted a
         juce::Image image (juce::Image::ARGB, 2 * c.getWidth(), 2 * c.getHeight(), true, juce::SoftwareImageType());
         juce::Graphics g (image);
         g.addTransform (juce::AffineTransform::scale (2.0f));
-        c.paintEntireComponent (g, false);
+        REQUIRE (c.getCachedComponentImage() != nullptr);
+        c.getCachedComponentImage()->paint (g);
         return image;
     };
     const auto isSame = [] (const juce::Image& a, const juce::Image& b)

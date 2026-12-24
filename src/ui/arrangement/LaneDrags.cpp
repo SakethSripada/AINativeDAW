@@ -1,6 +1,6 @@
+#include "LaneDrag.h"
 #include "LaneDrags.h"
-#include "ui/arrangement/ArrangementCanvas.h"
-#include "ui/controls/ValueControl.h"
+#include "ui/support/AutomationWriter.h"
 #include "ui/support/Snap.h"
 #include "ui/support/TimeText.h"
 
@@ -8,51 +8,11 @@ namespace daw::ui
 {
 namespace
 {
-/** The pointer's height for which a drag covers the whole range of a value. */
-constexpr float wholeRange = 30.0f;
-
-class LaneDrag : public CanvasDrag
-{
-public:
-    LaneDrag (const LaneEditor& e, AutomationKey k) : editor (e), key (std::move (k))
-    {
-        if (const auto* item = editor.workspace.scene.curve (key)) before = item->points;
-    }
-
-    void finish() override                      { if (change) change->commit(); }
-    juce::String describe() const override      { return text; }
-
-    Edges edges() const override                { return Edges::sideways; }
-
-protected:
-    const LaneEditor& editor;
-    const AutomationKey key;
-    std::vector<AutomationPoint> before;
-    juce::String text;
-
-    void show (const std::vector<AutomationPoint>& points)
-    {
-        if (! change) change.emplace (editor.workspace, "Automation");
-        if (const auto done = change->update<commands::AutomationDraw> ({ { key.ref, key.property }, points }); ! done) editor.workspace.report (done.error());
-    }
-
-    bool hasChanged() const                     { return change.has_value(); }
-    void describe (const AutomationPoint& p)    { text = "Bar " + barText (editor.workspace.scene, p.at) + ", " + editor.textFor (key, p.level); }
-
-    /** How far the pointer has gone up since the press, as part of the range. */
-    float climb (const juce::MouseEvent& e)     { return (float) (fine.move ((e.mouseDownPosition.y - e.position.y) / wholeRange * scale, e.mods.isShiftDown()) - 0.5) / (float) scale; }
-
-private:
-    static constexpr double scale = 0.25;       // FineDrag stays within 0 to 1, and a drag can go both ways
-    std::optional<ProjectDrag> change;
-    FineDrag fine = [] { FineDrag f; f.begin (0.5); return f; }();
-};
-
 //==============================================================================
 class PointDrag final : public LaneDrag
 {
 public:
-    PointDrag (const LaneEditor& e, const AutomationKey& k, int i, const juce::MouseEvent& event)
+    PointDrag (LaneEditor& e, const AutomationKey& k, int i, const juce::MouseEvent& event)
         : LaneDrag (e, k), index ((std::size_t) i), grabbedAt (editor.canvas.state.axis.toTicks (event.position.x)) {}
 
     void move (const juce::MouseEvent& e) override
@@ -72,11 +32,20 @@ public:
         p.level = juce::jlimit (0.0f, 1.0f, p.level + climb (e));
         show (points);
         describe (p);
+        latest = p;
+    }
+
+    /** It stays selected, so that a key can delete or move it. */
+    void finish() override
+    {
+        LaneDrag::finish();
+        if (index < before.size()) editor.select (key, { latest.value_or (before[index]) });
     }
 
 private:
     const std::size_t index;
     const Ticks grabbedAt;
+    std::optional<AutomationPoint> latest;
     bool hasMovedSideways = false;
 };
 
@@ -84,7 +53,7 @@ private:
 class LineDrag final : public LaneDrag
 {
 public:
-    LineDrag (const LaneEditor& e, const AutomationKey& k, int i) : LaneDrag (e, k), left (i) {}
+    LineDrag (LaneEditor& e, const AutomationKey& k, int i) : LaneDrag (e, k), left (i) {}
 
     void move (const juce::MouseEvent& e) override
     {
@@ -126,7 +95,7 @@ private:
 class FreehandDrag final : public LaneDrag
 {
 public:
-    FreehandDrag (const LaneEditor& e, const AutomationKey& k, const juce::MouseEvent& event) : LaneDrag (e, k)
+    FreehandDrag (LaneEditor& e, const AutomationKey& k, const juce::MouseEvent& event) : LaneDrag (e, k)
     {
         const auto* lane = editor.laneOf (key);
         last = { editor.canvas.state.axis.toTicks (event.position.x), lane != nullptr ? editor.levelAt (*lane, event.position.y) : 0.0f };
@@ -159,7 +128,11 @@ public:
         std::vector<AutomationPoint> points;
         const auto start = drawn.begin()->first, end = drawn.rbegin()->first;
         for (auto& p : before) if (p.at < start) points.push_back (p);
-        for (auto& [at, level] : drawn) points.push_back ({ at, level, 0.0f });
+
+        // Only the points that the shape needs, so that it can be worked on afterward.
+        std::vector<AutomationPoint> stroke;
+        for (auto& [at, level] : drawn) stroke.push_back ({ at, level, 0.0f });
+        for (auto& p : simplified (stroke, 0.01f)) points.push_back (p);
         for (auto& p : before) if (p.at > end) points.push_back (p);
         show (points);
         describe (last);
@@ -176,7 +149,7 @@ private:
 class PointEraseDrag final : public LaneDrag
 {
 public:
-    PointEraseDrag (const LaneEditor& e, const AutomationKey& k) : LaneDrag (e, k), left (before) { text = "Delete points"; }
+    PointEraseDrag (LaneEditor& e, const AutomationKey& k) : LaneDrag (e, k), left (before) { text = "Delete points"; }
 
     void pass (const juce::MouseEvent& e) override  { move (e); }
 
@@ -193,8 +166,8 @@ private:
 };
 }
 
-std::unique_ptr<CanvasDrag> makePointDrag (const LaneEditor& e, const AutomationKey& k, int index, const juce::MouseEvent& event)   { return std::make_unique<PointDrag> (e, k, index, event); }
-std::unique_ptr<CanvasDrag> makeLineDrag (const LaneEditor& e, const AutomationKey& k, int index)                                  { return std::make_unique<LineDrag> (e, k, index); }
-std::unique_ptr<CanvasDrag> makeFreehandDrag (const LaneEditor& e, const AutomationKey& k, const juce::MouseEvent& event)          { return std::make_unique<FreehandDrag> (e, k, event); }
-std::unique_ptr<CanvasDrag> makePointEraseDrag (const LaneEditor& e, const AutomationKey& k)                                       { return std::make_unique<PointEraseDrag> (e, k); }
+std::unique_ptr<CanvasDrag> makePointDrag (LaneEditor& e, const AutomationKey& k, int index, const juce::MouseEvent& event)   { return std::make_unique<PointDrag> (e, k, index, event); }
+std::unique_ptr<CanvasDrag> makeLineDrag (LaneEditor& e, const AutomationKey& k, int index)                                  { return std::make_unique<LineDrag> (e, k, index); }
+std::unique_ptr<CanvasDrag> makeFreehandDrag (LaneEditor& e, const AutomationKey& k, const juce::MouseEvent& event)          { return std::make_unique<FreehandDrag> (e, k, event); }
+std::unique_ptr<CanvasDrag> makePointEraseDrag (LaneEditor& e, const AutomationKey& k)                                       { return std::make_unique<PointEraseDrag> (e, k); }
 }

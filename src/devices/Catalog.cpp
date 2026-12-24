@@ -14,18 +14,24 @@
 #include "dsp/devices/deesser/DeesserDevice.h"
 #include "dsp/devices/delay/DelayDevice.h"
 #include "dsp/devices/drum/DrumDevice.h"
+#include "dsp/devices/epiano/EpianoDevice.h"
 #include "dsp/devices/eq/EqDevice.h"
 #include "dsp/devices/filter/FilterDevice.h"
+#include "dsp/devices/fm/FmDevice.h"
 #include "dsp/devices/gate/GateDevice.h"
 #include "dsp/devices/harmony/HarmonyDevice.h"
 #include "dsp/devices/graindelay/GrainDelayDevice.h"
 #include "dsp/devices/humanize/HumanizeDevice.h"
+#include "dsp/devices/kit/KitDevice.h"
 #include "dsp/devices/limiter/LimiterDevice.h"
+#include "dsp/devices/mallet/MalletDevice.h"
 #include "dsp/devices/modulation/ModulationDevice.h"
 #include "dsp/devices/multiband/MultibandDevice.h"
 #include "dsp/devices/noteecho/NoteEchoDevice.h"
+#include "dsp/devices/organ/OrganDevice.h"
 #include "dsp/devices/resonance/ResonanceDevice.h"
 #include "dsp/devices/reverb/ReverbDevice.h"
+#include "dsp/devices/rotary/RotaryDevice.h"
 #include "dsp/devices/sampler/Sampler.h"
 #include "dsp/devices/saturator/SaturatorDevice.h"
 #include "dsp/devices/scale/ScaleDevice.h"
@@ -76,10 +82,15 @@ std::vector<DeviceType>& types()
     {
         { "bass808", "808 Bass", "Bass drum synth with slides, punch, drive and long decays", make<dsp::Bass808Device>, "Drums", "bass sub kick trap drill" },
         { "drum", "Drum Synth", "One drum per device: kick, snare, clap, hats, rim, tom, perc or cowbell", make<dsp::DrumDevice>, "Drums", "kick snare clap hat hihat percussion machine" },
+        { "kit", "Drum Kit", "A whole kit on one track: 20 drums on the usual keys, each with its own sound", make<dsp::KitDevice>, "Drums", "drums drumkit machine kick snare clap hat tom cymbal percussion beat" },
         { "sampler", "Sampler", "Plays one sample across the keys: one-shots, 808s and loops", make<dsp::SamplerDevice>, "Sampled", "sample one-shot", prepareForSampler },
         { "slicer", "Slicer", "Cuts a loop into slices and puts each on its own key", make<dsp::SlicerDevice>, "Sampled", "chop loop break", prepareForSlicer },
         { "instrument", "Recorded Instrument", "Plays recorded pianos, guitars, basses, drum kits and orchestras from sound packs", make<sampled::InstrumentDevice>, "Sampled", "recorded multisample piano keys guitar strings brass sfz soundfont" },
         { "wavetable", "Synth", "Three unison wavetable oscillators, a sample, grains, a sub and noise through two filters, with envelopes, LFOs and connections between them", makeSynth, "Synth", "synthesizer lead pad bass pluck keys" },
+        { "fm", "FM Synth", "Eight operators that modulate each other in any way, each with its own envelope, for bells, electric pianos, basses and plucks", make<dsp::FmDevice>, "Synth", "frequency phase modulation operator digital bell synthesizer electric piano" },
+        { "epiano", "Electric Piano", "Tines or reeds struck by hammers in front of pickups, modeled up to the amplifier and its tremolo", make<dsp::EpianoDevice>, "Keys", "electric piano ep tine reed stage suitcase keys rnb soul modeled" },
+        { "organ", "Organ", "Tonewheels mixed by nine drawbars, with percussion, key click, vibrato and drive", make<dsp::OrganDevice>, "Keys", "tonewheel drawbar organ gospel jazz rock church keys modeled" },
+        { "mallet", "Mallets and Strings", "Marimba, vibraphone, kalimba, bells, harp, guitars and more, modeled as what vibrates in them", make<dsp::MalletDevice>, "Keys", "marimba vibraphone vibes xylophone glockenspiel kalimba music box tubular church bell steel drum pan harp guitar koto pizzicato pluck modeled physical" },
         { "arp", "Arpeggiator", "Plays the notes of held chords one after the other, in time with the song", make<dsp::ArpDevice>, "Notes", "arpeggio pattern sequence note effect midi" },
         { "chord", "Chord", "Turns single notes into chords, also those of the song's key, and strums them", make<dsp::ChordDevice>, "Notes", "chords harmony strum note effect midi" },
         { "scale", "Scale", "Keeps notes in a key and moves them by its steps", make<dsp::ScaleDevice>, "Notes", "key quantize transpose pitch note effect midi" },
@@ -104,6 +115,7 @@ std::vector<DeviceType>& types()
         { "tape", "Tape", "Tape machines, cassettes and records: warmth, wavering pitch, dropouts, hiss and crackle", make<dsp::TapeDevice>, "Distortion", "saturation wow flutter hiss vinyl crackle noise cassette record lofi lo-fi warmth vintage worn" },
         { "crush", "Crush", "Lowers the bits and the sample rate, from a soft grain to broken toys", make<dsp::CrushDevice>, "Distortion", "bitcrusher bit crusher downsample decimator sample rate reduction lofi 8-bit 12-bit retro" },
         { "modulation", "Modulation", "Chorus, ensemble, flanger, phaser, vibrato, tremolo, rotary speaker and doubler", make<dsp::ModulationDevice>, "Modulation", "chorus ensemble dimension flanger phaser vibrato tremolo harmonic autopan auto-pan pan rotary organ speaker doubler adt widen" },
+        { "rotary", "Rotary Speaker", "A cabinet for organs in which a horn and a drum turn, each at its own speed, in front of two microphones", make<dsp::RotaryDevice>, "Modulation", "rotary rotating speaker organ horn drum doppler swirl cabinet amplifier" },
         { "shifter", "Shifter", "Moves all tones by the same number of hertz, or rings them like a bell", make<dsp::ShifterDevice>, "Modulation", "frequency shifter ring modulator ringmod metallic robot barber pole" },
         { "graindelay", "Grain Delay", "Echoes in short grains with a pitch, place and direction of their own, and a freeze that holds a moment", make<dsp::GrainDelayDevice>, "Space", "granular freeze cloud shimmer texture echo glitch" },
         { "delay", "Delay", "Stereo, ping-pong and mid/side echoes in time with the song", make<dsp::DelayDevice>, "Space", "echo dub ping-pong" },

@@ -1,8 +1,10 @@
 #include "MixerStrip.h"
 #include "ui/devices/DeviceActions.h"
-#include "ui/support/WindowServices.h"
+#include "ui/support/ChannelValues.h"
+#include "ui/support/KnobMenu.h"
 #include "ui/support/Prompt.h"
 #include "ui/support/TrackMenu.h"
+#include "ui/support/WindowServices.h"
 
 /** Layout and pointer handling of a strip. MixerStripPaint.cpp draws it. */
 namespace daw::ui
@@ -56,6 +58,7 @@ MixerStrip::MixerStrip (Workspace& w, StripGroup& g, int number) : channel (numb
             juce::PopupMenu menu;
             menu.addItem ("Type value", [&control] { control.showEditor(); });
             menu.addItem ("Show automation", [this, property] { if (workspace.onShowAutomation) workspace.onShowAutomation ({ channelRef (channel), property }); });
+            addKnobTo (menu, workspace, { channelRef (channel), property });
             menu.showMenuAsync (juce::PopupMenu::Options().withDeletionCheck (*this).withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
         };
     };
@@ -91,12 +94,10 @@ double MixerStrip::shownLevel() const
 
 void MixerStrip::update()
 {
-    const auto* t = workspace.scene.track (channel);
-    fader.setValue (juce::jlimit (-100.0, 6.0, shownLevel()));
+    showValues();
     fader.setTitle (channelName() + (showsSendLevel() ? ", send level" : ", level"));
     fader.setEnabled (! showsSendLevel() || channel != group.sendOnFaders());
-    if (t != nullptr) pan.setValue (t->pan);
-    if (t != nullptr) stereoWidth.setValue (t->width);
+    if (const auto* t = workspace.scene.track (channel)) stereoWidth.setValue (t->width);
     pan.setTitle (channelName() + ", pan");
     stereoWidth.setTitle (channelName() + ", stereo width");
 
@@ -112,6 +113,22 @@ void MixerStrip::update()
 
     scrollSlots (0);
     repaint();
+}
+
+/** While one is held it shows what the hand does. */
+void MixerStrip::showValues()
+{
+    const auto now = ChannelValues::now (workspace, channel);
+    const std::pair before (fader.getValue(), pan.getValue());
+    const bool isAutomated = now.hasLevelCurve && ! showsSendLevel();
+    fader.setAutomated (isAutomated);
+    pan.setAutomated (now.hasPanCurve);
+    if (! fader.isMouseButtonDown() || ! isAutomated) fader.setValue (juce::jlimit (-100.0, 6.0, showsSendLevel() ? shownLevel() : now.volume));
+    if (! isMaster() && (! pan.isMouseButtonDown() || ! now.hasPanCurve)) pan.setValue (now.pan);
+    if (before == std::pair (fader.getValue(), pan.getValue())) return;
+    const auto l = layout();
+    repaint (l.level);
+    repaint (l.pan);
 }
 
 void MixerStrip::resized()
@@ -247,7 +264,7 @@ void MixerStrip::mouseDown (const juce::MouseEvent& e)
         if (device != 0)
         {
             workspace.selection.setDevice (device);
-            showDeviceMenu (workspace, device);
+            showDeviceMenu (workspace, device, this);
         }
         else if (const auto over = find (e.getPosition()); over.part == Part::arm)
         {

@@ -1,4 +1,6 @@
 #include "LibraryView.h"
+#include "commands/PluginLibraryCommands.h"
+#include "ui/devices/plugins/PluginSearchMenu.h"
 #include "commands/ProjectFiles.h"
 #include "ui/library/Adding.h"
 #include "ui/library/DropGuide.h"
@@ -51,7 +53,7 @@ LibraryView::LibraryView (Workspace& w, Host h)
     addChildComponent (bar);
     host.sounds.addListener (this);
     workspace.session.addListener (this);
-    workspace.pluginScan.addChangeListener (this);
+    workspace.addListener (this);
     rows.setSounds (host.sounds.index(), host.sounds.folders());
     queryChanged();
     readProjectFiles();
@@ -59,7 +61,7 @@ LibraryView::LibraryView (Workspace& w, Host h)
 
 LibraryView::~LibraryView()
 {
-    workspace.pluginScan.removeChangeListener (this);
+    workspace.removeListener (this);
     workspace.session.removeListener (this);
     host.sounds.removeListener (this);
 }
@@ -99,10 +101,11 @@ void LibraryView::soundsChanged()
     relist();
 }
 
-void LibraryView::changeListenerCallback (juce::ChangeBroadcaster*)
+void LibraryView::pluginsChanged()
 {
-    if (! workspace.pluginScan.isRunning()) return relist();
-    if (workspace.onDone) workspace.onDone (workspace.pluginScan.status (0));
+    const auto status = pluginStatus (workspace);
+    if (status.isEmpty()) return relist();
+    if (workspace.onDone) workspace.onDone (status);
 }
 
 /** Whether files are still there is for the disk to say, so a worker asks. */
@@ -263,7 +266,8 @@ void LibraryView::place (const LibraryItem& chosen, bool shouldStay)
 void LibraryView::act (const SoundRow& row)
 {
     if (row.type == SoundRow::Type::missing)            { if (host.locateMissing) host.locateMissing(); }
-    else if (row.id == SoundRows::findPlugins)          workspace.pluginScan.start (workspace.session.project().edit().engine);
+    else if (row.id == SoundRows::findPlugins)          workspace.perform<commands::PluginScan> ({});
+    else if (row.id == SoundRows::pluginFolders)        showPluginSearchMenu (workspace);
     else if (row.id == SoundRows::addFolder && host.chooseFolder)
         host.chooseFolder ([view = SafePointer (this)] (const juce::File& folder) { if (view != nullptr) view->addFolder (folder); });
 }

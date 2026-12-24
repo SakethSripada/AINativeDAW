@@ -23,6 +23,7 @@ inline constexpr const char* brush = "M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 
 inline constexpr const char* pencil = "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z M15 5l4 4";
 inline constexpr const char* pointer = "M13.97 15.76a3 3 0 0 1 1.8-1.8l5.71-2.08a1 1 0 0 0-.1-1.8l-17-7a1 1 0 0 0-1.3 1.3l7 17a1 1 0 0 0 1.86-.04z";
 inline constexpr const char* scissors = "M3 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z M8.12 8.12 12 12 M20 4 8.12 15.88 M3 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z M14.8 14.8 20 20";
+inline constexpr const char* slice = "M11 16.586V19a1 1 0 0 1-1 1H2L18.37 3.63a1 1 0 1 1 3 3l-9.663 9.663a1 1 0 0 1-1.414 0L8 14";
 inline constexpr const char* mute = "M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z M16.5 14.5l5-5 M16.5 9.5l5 5";
 inline constexpr const char* plus = "M5 12h14 M12 5v14";
 inline constexpr const char* cross = "M18 6 6 18 M6 6l12 12";

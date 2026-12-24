@@ -1,7 +1,6 @@
 #pragma once
 
 #include "ui/devices/DeviceView.h"
-#include "ui/devices/displays/ArpSteps.h"
 #include "ui/devices/displays/NotesDisplay.h"
 
 namespace daw::ui
@@ -22,19 +21,6 @@ protected:
 
     /** The device's own key counts only where the song has none, or isn't followed. */
     void setKeyUsed (bool isKeyUsed);
-};
-
-class ArpView final : public NoteEffectView
-{
-public:
-    explicit ArpView (std::unique_ptr<ShownDevice>);
-
-    int idealWidth() const override         { return 720; }
-    void refresh() override;
-    void resized() override;
-
-private:
-    ArpSteps steps { device };
 };
 
 class ChordView final : public NoteEffectView

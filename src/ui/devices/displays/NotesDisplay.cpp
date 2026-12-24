@@ -6,39 +6,20 @@ namespace daw::ui
 {
 using Type = dsp::NoteEvent::Type;
 
-NotesDisplay::NotesDisplay (ShownDevice& d, std::vector<commands::PlayedNote> notes, double length)
-    : DeviceDisplay (d), example (std::move (notes)), beats (length) {}
-
-/** Where the song is now. */
-double NotesDisplay::tempo() const      { return device.workspace.scene.tempoAt (device.workspace.transport.position()); }
-
-void NotesDisplay::refresh()
+std::vector<NoteOut> playThrough (const ShownDevice& device, const std::vector<commands::PlayedNote>& notes, double beats, double tempo)
 {
-    DeviceDisplay::refresh();
+    std::vector<NoteOut> result;
     auto* plugin = device.builtIn();
-    if (plugin == nullptr || plugin->processor() == nullptr) return;
-
-    auto now = device.workspace.scene.key() + " " + juce::String (tempo());
-    if (! plugin->processor()->data().empty()) now += " " + toJuce (plugin->dataText (0));
-    if (std::exchange (context, now) == now) return;
-    valuesChanged();
-    repaint();
-}
-
-void NotesDisplay::valuesChanged()
-{
-    result.clear();
-    auto* plugin = device.builtIn();
-    if (plugin == nullptr || plugin->processor() == nullptr) return;
+    if (plugin == nullptr || plugin->processor() == nullptr) return result;
 
     const dsp::Setup setup { 48000, 1024, true };
-    dsp::Transport transport { .beatsPerMinute = tempo(), .isPlaying = true };
+    dsp::Transport transport { .beatsPerMinute = tempo, .isPlaying = true };
     devices::setKey (transport, plugin->edit);
     const double samplesPerBeat = setup.sampleRate * 60 / transport.beatsPerMinute;
     std::vector<dsp::NoteEvent> events;
     std::int32_t id = 0;
 
-    for (auto& n : example)
+    for (auto& n : notes)
     {
         events.push_back ({ .type = Type::on, .sampleOffset = (int) (n.start * samplesPerBeat), .noteId = ++id, .pitch = n.pitch, .velocity = n.velocity });
         events.push_back ({ .type = Type::off, .sampleOffset = (int) ((n.start + n.length) * samplesPerBeat), .noteId = id, .pitch = n.pitch });
@@ -64,7 +45,30 @@ void NotesDisplay::valuesChanged()
             open.erase (found);
         }
     }
+
+    return result;
 }
+
+NotesDisplay::NotesDisplay (ShownDevice& d, std::vector<commands::PlayedNote> notes, double length)
+    : DeviceDisplay (d), example (std::move (notes)), beats (length) {}
+
+/** Where the song is now. */
+double NotesDisplay::tempo() const      { return device.workspace.scene.tempoAt (device.workspace.transport.position()); }
+
+void NotesDisplay::refresh()
+{
+    DeviceDisplay::refresh();
+    auto* plugin = device.builtIn();
+    if (plugin == nullptr || plugin->processor() == nullptr) return;
+
+    auto now = device.workspace.scene.key() + " " + juce::String (tempo());
+    if (! plugin->processor()->data().empty()) now += " " + toJuce (plugin->dataText (0));
+    if (std::exchange (context, now) == now) return;
+    valuesChanged();
+    repaint();
+}
+
+void NotesDisplay::valuesChanged()       { result = playThrough (device, example, beats, tempo()); }
 
 void NotesDisplay::draw (juce::Graphics& g)
 {

@@ -1,22 +1,30 @@
 #include "MainView.h"
 #include "ui/library/Picker.h"
 
-/** Choosing a sound, effect or input, wherever in the program it is asked for. */
+/** The picker, which lies over the views, and what is dragged out of it or dropped. */
 namespace daw::ui
 {
 void MainView::pick (const PickerRequest& request)
 {
-    if (! app.browser || (request.what == PickerRequest::What::effect && request.track == 0)) return;
+    if (! app.browser || (request.what == PickerRequest::What::effect && request.track == 0))
+    {
+        if (request.onClosed) request.onClosed();
+        return;
+    }
+
     closePicker();
+    pickerClosed = request.onClosed;
     openPicker = std::make_unique<Picker> (workspace, *app.browser, request);
     openPicker->onClose = [this] { closePicker(); };
     addAndMakeVisible (*openPicker);
     openPicker->setBounds (getLocalBounds());
 
     // The names of the tracks stay in sight, so that one sees what is there already and where the new one comes.
-    const auto names = getLocalArea (arrangement, arrangement->getLocalBounds().withWidth (size::trackHeader));
-    const auto from = request.from.isEmpty() ? names.withSize (0, 0) : getLocalArea (nullptr, request.from);
-    openPicker->placeBeside (from, allViews.isInFront (View::song) ? names : juce::Rectangle<int>());
+    const auto song = getLocalArea (arrangement, arrangement->getLocalBounds());
+    const bool isSongShown = allViews.isInFront (View::song);
+    const auto from = request.from.isEmpty() ? (isSongShown ? song : getLocalBounds()).withHeight (0).withWidth (0) : getLocalArea (nullptr, request.from);
+    openPicker->placeBeside (from, isSongShown ? song.withWidth (size::trackHeader) : juce::Rectangle<int>());
+    if (auto* window = getTopLevelComponent(); window->isOnDesktop()) window->toFront (true);       // a device's window may have asked
     openPicker->takeKeyboard();
 }
 
@@ -25,6 +33,7 @@ void MainView::closePicker()
 {
     if (openPicker == nullptr) return;
     openPicker->setVisible (false);
+    if (const auto tell = std::exchange (pickerClosed, nullptr)) tell();
     closedPicker = std::move (openPicker);
     juce::MessageManager::callAsync ([safe = SafePointer (this)] { if (safe != nullptr) safe->closedPicker.reset(); });
     takeFocus();
@@ -34,7 +43,7 @@ void MainView::closePicker()
 void MainView::dragOperationStarted (const SourceDetails&)     { if (openPicker != nullptr) openPicker->setAside (true); }
 void MainView::dragOperationEnded (const SourceDetails&)       { if (openPicker != nullptr) openPicker->setAside (false); }
 
-void MainView::dropped (const LibraryItems& items)
+void MainView::placed (const LibraryItems& items)
 {
     if (app.browser) for (auto& item : items) app.browser->kept.noteUse (item.id());
     closePicker();

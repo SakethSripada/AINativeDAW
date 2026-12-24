@@ -1,0 +1,27 @@
+chain
+category = pluck string
+character = sad soft dark
+genres = trap pluggnb
+note = C4
+tags = guitar nylon
+macro1 = Tone: mallet.hardness 0%..80%, mallet.tone 15%..80%
+macro2 = Echo: delay.mix 0%..55%
+macro4 = Space: reverb.mix 0%..75%
+
+[mallet]
+model = Nylon String
+hardness = 18%
+position = 35%
+tone = 35%
+ring = On
+decay = 80%
+level = -3.7dB
+
+[delay]
+mix = 22%
+feedback = 40%
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 28%

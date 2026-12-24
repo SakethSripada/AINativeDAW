@@ -1,5 +1,6 @@
 #pragma once
 
+#include "commands/ClipEdits.h"
 #include "commands/Registry.h"
 #include "notation/Notes.h"
 
@@ -78,7 +79,7 @@ struct ClipAdd
     static constexpr std::string_view doc = "Add a clip with a new pattern. A clip longer than its pattern loops it.";
     static constexpr std::string_view example = "k = track.add('Kick'); c = clip.add(k, at=1, len=4bar, notes='1 2.75 | 1 2.5')";
 
-    struct Args { TrackRef track; notation::Position at; std::optional<Beats> len; std::optional<Notes> notes; std::optional<std::string> name; std::optional<Beats> loop; };
+    struct Args { TrackRef track; notation::Position at; std::optional<Beats> len; std::optional<Notes> notes; std::optional<std::string> name; std::optional<Beats> loop = {}; std::optional<std::string> over = {}; };
     using Out = ClipRef;
 
     static constexpr auto args = std::tuple {
@@ -87,7 +88,8 @@ struct ClipAdd
         arg ("len",   &Args::len,   "Length; otherwise one pass of the pattern"),
         arg ("notes", &Args::notes, "Note notation; the pattern is as long as its notes, rounded up to whole bars"),
         arg ("name",  &Args::name,  "Name of the pattern"),
-        arg ("loop",  &Args::loop,  "Length of the pattern, which repeats to the end of the clip, e.g. 4bar")
+        arg ("loop",  &Args::loop,  "Length of the pattern, which repeats to the end of the clip, e.g. 4bar"),
+        arg ("over",  &Args::over,  overDoc)
     };
 
     static Result<Out> run (Transaction&, const Args&);
@@ -99,14 +101,15 @@ struct ClipPlace
     static constexpr std::string_view doc = "Add a clip that uses an existing pattern. Editing the pattern changes all its clips.";
     static constexpr std::string_view example = "k = track.add('Kick'); p = pattern.add(k, notes='1 3'); c = clip.place(p, at=5, len=8bar)";
 
-    struct Args { PatternRef pattern; notation::Position at; std::optional<Beats> len, offset; };
+    struct Args { PatternRef pattern; notation::Position at; std::optional<Beats> len, offset; std::optional<std::string> over = {}; };
     using Out = ClipRef;
 
     static constexpr auto args = std::tuple {
         arg ("pattern", &Args::pattern, "Pattern to place"),
         arg ("at",      &Args::at,      "Start, bar[.beat]"),
         arg ("len",     &Args::len,     "Length; otherwise one pass of the pattern"),
-        arg ("offset",  &Args::offset,  "How far into the pattern it starts")
+        arg ("offset",  &Args::offset,  "How far into the pattern it starts"),
+        arg ("over",    &Args::over,    overDoc)
     };
 
     static Result<Out> run (Transaction&, const Args&);

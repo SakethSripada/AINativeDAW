@@ -74,7 +74,7 @@ Status moveToTrack (Transaction& t, const std::vector<clips::Clip>& found, Track
         if (before == target) continue;
         if (auto status = check (p, c, *target); ! status) return status;
         t.changed ({ Kind::clip, c.number }, "track", Ref { Kind::track, Project::numberOf (before->state) }.toString(), Ref (to).toString());
-        if (c.audio != nullptr) c.audio->moveTo (*target);
+        if (c.audio != nullptr) clips::moveToTrack (p, *c.audio, *target);
         else                    notes.push_back (c);
     }
 

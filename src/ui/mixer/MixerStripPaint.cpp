@@ -3,6 +3,14 @@
 
 namespace daw::ui
 {
+namespace
+{
+constexpr int roomForGlyph = 90;        // of a slot, for the glyph and the longer names beside it
+
+/** Before the name of a device. */
+juce::Rectangle<float> deviceLine (juce::Rectangle<int> slot)       { return slot.withWidth (2).translated (1, 0).reduced (0, 4).toFloat(); }
+}
+
 /** Repaints only the part of the bars between the old and the new level. */
 void MixerStrip::showLevels()
 {
@@ -155,16 +163,16 @@ void MixerStrip::paintText (juce::Graphics& g, const StripLayout& l)
     if (! l.pan.isEmpty() && t != nullptr && ! isNarrow())
     {
         g.setColour (color::text2);
-        const int side = juce::roundToInt (std::abs (t->pan));
+        const int side = juce::roundToInt (std::abs (pan.getValue()));
         const auto beside = [&] (const Knob& knob) { return l.pan.withLeft (knob.getRight() + 3).withWidth (widthMode() == StripWidth::wide ? 21 : 40); };
-        if (pan.isVisible())         drawText (g, side == 0 ? juce::String ("C") : (t->pan < 0 ? "L" : "R") + juce::String (side), TextStyle::small, beside (pan));
+        if (pan.isVisible())         drawText (g, side == 0 ? juce::String ("C") : (pan.getValue() < 0 ? "L" : "R") + juce::String (side), TextStyle::small, beside (pan));
         if (stereoWidth.isVisible()) drawText (g, juce::String (juce::roundToInt (t->width)) + (widthMode() == StripWidth::wide ? "" : "%"), TextStyle::small, beside (stereoWidth));
     }
 
     const auto align = isNarrow() ? juce::Justification::centred : juce::Justification::centredLeft;
     if (hovered.part == Part::level) drawSunk (g, l.level.expanded (3, 1).toFloat(), size::radiusItem);
     g.setColour (color::text);
-    if (! showsSendLevel() || channel != group.sendOnFaders()) drawText (g, decibelText (shownLevel()), TextStyle::small, l.level, align);
+    if (! showsSendLevel() || channel != group.sendOnFaders()) drawText (g, decibelText (fader.getValue()), TextStyle::small, l.level, align);
 
     const auto& levels = workspace.levels.track (channel);
     g.setColour (levels.hasClipped ? color::meterHigh : levels.highest > -6.0f ? color::meterMid : color::text2);

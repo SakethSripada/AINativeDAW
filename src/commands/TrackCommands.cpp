@@ -4,7 +4,9 @@
 #include "commands/ModulationCommands.h"
 #include "commands/Routing.h"
 #include "commands/SendCommands.h"
+#include "commands/SoloCommands.h"
 #include "model/Patterns.h"
+#include "model/PluginOutput.h"
 #include "notation/Pitch.h"
 
 namespace daw::commands
@@ -87,7 +89,7 @@ void removeLanes (Transaction& t, const te::Track& deleted)
 void separateCopy (Transaction& t, te::Track& source, te::Track& copy)
 {
     std::map<juce::String, te::Track*> copies;
-    std::map<int, int> numbers;             // of the tracks, from old to new
+    std::map<int, int> numbers, devices;    // of the tracks and their devices, from old to new
     std::vector<te::Track*> sources { &source }, targets { &copy };
 
     for (auto* child : source.getAllSubTracks (true)) sources.push_back (child);
@@ -100,7 +102,12 @@ void separateCopy (Transaction& t, te::Track& source, te::Track& copy)
         copies[sources[i]->itemID.toString()] = &target;
 
         const auto ref = t.project.assignRef (target.state, Kind::track);
-        for (auto* device : t.project.devicesOn (ref)) t.project.assignRef (device->state, Kind::device);
+        for (auto* device : t.project.devicesOn (ref))
+        {
+            const int old = Project::numberOf (device->state);
+            devices[old] = t.project.assignRef (device->state, Kind::device).number;
+        }
+
         for (auto* send : t.project.sendsOn (ref))     t.project.assignRef (send->state, Kind::device);
         for (auto* m : t.project.modulatorsOn (ref))   t.project.assignRef (m->state, Kind::modulator);
         numbers[Project::numberOf (sources[i]->state)] = ref.number;
@@ -120,6 +127,12 @@ void separateCopy (Transaction& t, te::Track& source, te::Track& copy)
         if (const auto source = copies.find (target->state[ids::chokedBy].toString()); source != copies.end())
             target->state.setProperty (ids::chokedBy, source->second->itemID.toVar(), nullptr);
 
+    // A track that plays an output of a plugin follows the plugin that was copied with it.
+    for (auto* target : targets)
+        if (auto* output = outputs::playedBy (*target))
+            if (const auto number = devices.find (output->device()); number != devices.end())
+                output->state.setProperty (ids::outputOf, number->second, nullptr);
+
     // Sends between tracks that were copied together stay between the copies. Others still go to
     // the original, and nothing is sent to a copy that wasn't sent to it before.
     for (auto* track : targets)
@@ -134,7 +147,19 @@ void separateCopy (Transaction& t, te::Track& source, te::Track& copy)
     for (auto& pattern : patterns::all (t.project))
     {
         const auto owner = copies.find (pattern[ids::owner].toString());
-        if (owner == copies.end()) continue;
+
+        if (owner == copies.end())
+        {
+            // The clips of a group around it play on the copy as well.
+            const auto notes = patterns::notesIn (t.project, pattern);
+            for (std::size_t i = 0; i < std::min (sources.size(), targets.size()); ++i)
+                if (const auto lane = notes.find (Project::numberOf (sources[i]->state)); lane != notes.end() && ! lane->second.empty())
+                {
+                    patterns::setNotes (t.project, pattern, Project::numberOf (targets[i]->state), lane->second);
+                    t.changed ({ Kind::pattern, Project::numberOf (pattern) }, "notes");
+                }
+            continue;
+        }
 
         const auto clips = patterns::placements (t.project, Project::numberOf (pattern));
         auto duplicate = patterns::duplicate (t.project, pattern);
@@ -235,7 +260,7 @@ Result<Ok> TrackMove::run (Transaction& t, const Args& a)
         const auto found = groupFor (t, *a.in);
         if (! found) return found.error();
         group = *found;
-        previous = lastTrackIn (t.project, group);
+        previous = a.top.value_or (false) ? nullptr : lastTrackIn (t.project, group);
     }
 
     for (auto ref : a.tracks)
@@ -271,12 +296,31 @@ Result<TrackRef> TrackCopy::run (Transaction& t, const Args& a)
     return ref;
 }
 
+namespace
+{
+/** This track, or one of a group's. */
+bool isRecording (te::Track& track)
+{
+    auto* context = track.edit.getTransport().getCurrentPlaybackContext();
+    if (context == nullptr) return false;
+    auto tracks = track.getAllSubTracks (true);
+    tracks.add (&track);
+
+    for (auto* input : context->getAllInputs())
+        for (auto* t : tracks)
+            if (input->isRecording (t->itemID)) return true;
+
+    return false;
+}
+}
+
 Result<Ok> TrackDelete::run (Transaction& t, const Args& a)
 {
     for (auto ref : a.tracks)
     {
         const auto track = trackFor (t, ref);
         if (! track) return track.error();
+        if (isRecording (**track)) return Error { Ref (ref).toString() + " is being recorded; stop that first" };
         t.removed (ref);
         removeLanes (t, **track);
         removeSendsTo (t, **track);
@@ -329,6 +373,7 @@ void addTrackCommands (Registry& r)
 {
     r.add<TrackAdd>();
     r.add<TrackGroup>();
+    r.add<TrackUngroup>();
     r.add<TrackMove>();
     r.add<TrackCopy>();
     r.add<TrackDelete>();
@@ -336,7 +381,13 @@ void addTrackCommands (Registry& r)
     addChannelProperties (r, Kind::track);
     addChannelProperties (r, Kind::master);
     r.add (stateToggle ("mute", "Silence the track", te::IDs::mute));
-    r.add (stateToggle ("solo", "Hear only soloed tracks", te::IDs::solo));
+    auto solo = stateToggle ("solo", "Hear only soloed tracks", te::IDs::solo);
+    solo.set = [set = solo.set] (Transaction& t, Ref ref, const std::string& value)
+    {
+        forgetIsolation (t);            // what is soloed now was chosen
+        return set (t, ref, value);
+    };
+    r.add (std::move (solo));
 
     r.add (textProperty (Kind::track, "name", "Name of the track",
         [] (const Project& p, Ref ref) { return p.nameOf (ref); },

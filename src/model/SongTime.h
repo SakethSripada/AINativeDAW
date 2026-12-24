@@ -32,8 +32,9 @@ bool hasOneTempo (const te::Edit&);
     it is over just before, so that what comes from there on can be replaced on its own. */
 void cutAt (std::vector<TempoChange>&, Ticks);
 
-/** Takes the place of all tempos there were. */
-void setTempos (Project&, std::vector<TempoChange>);
+/** Takes the place of all tempos there were. Not during a recording: what was played to one tempo has no place in another. */
+Status setTempos (Project&, std::vector<TempoChange>);
+Status checkCanSetTempos (const Project&);
 
 notation::BarMap barsOf (const te::Edit&);
 

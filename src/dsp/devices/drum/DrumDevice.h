@@ -23,6 +23,9 @@ public:
     void process (Block&) override;
     double tailSeconds() const override                         { return tail.load (std::memory_order_relaxed); }
 
+    /** Whether there is anything to render, for whoever plays several. */
+    bool isSounding();
+
 private:
     void updateMix();
     void updateTail();

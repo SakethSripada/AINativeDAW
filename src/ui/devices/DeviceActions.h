@@ -19,7 +19,10 @@ void toggleDevice (Workspace&, int device);
 /** Shows a plugin in its window, and a built-in device in the Devices editor. */
 void openDevice (Workspace&, int device);
 
-void showDeviceMenu (Workspace&, int device);
+/** Boxes that ask for a name open beside the owner. */
+void showDeviceMenu (Workspace&, int device, juce::Component* owner);
+
+void askToSavePluginPreset (Workspace&, int device, juce::Component& owner);
 
 /** The tracks that a device can listen to in place of its own input. */
 void showListenMenu (Workspace&, int device);

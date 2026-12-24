@@ -11,7 +11,8 @@ It is built on [JUCE](https://github.com/juce-framework/JUCE) and
 [Tracktion Engine](https://github.com/Tracktion/tracktion_engine).
 
 See [docs/architecture.md](docs/architecture.md) for how it fits together,
-[docs/devices.md](docs/devices.md) for the instruments and effects, and
+[docs/devices.md](docs/devices.md) for the instruments and effects,
+[docs/plugins.md](docs/plugins.md) for plugins of others, and
 [docs/roadmap.md](docs/roadmap.md) for what is planned. Recorded instruments need
 [sound packs](docs/sounds.md), which are not in this repository.
 

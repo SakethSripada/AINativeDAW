@@ -59,7 +59,7 @@ std::span<const DataInfo> StepsDevice::data() const             { return texts; 
 
 std::span<const MeterInfo> StepsDevice::meters() const
 {
-    static constexpr MeterInfo info[] { { "step", "Step", Unit::none } };
+    static constexpr MeterInfo info[] { { "step", "Step", Unit::none }, { "inputLevel", "Input Level", Unit::decibels }, { "outputLevel", "Output Level", Unit::decibels } };
     return info;
 }
 

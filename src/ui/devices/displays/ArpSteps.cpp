@@ -11,7 +11,6 @@ using Kind = Step::Kind;
 namespace
 {
 constexpr const char* patternName = "pattern";
-constexpr int widestStep = 44;
 
 juce::String nameOf (const Step& s)
 {
@@ -38,10 +37,31 @@ juce::String describe (const Step& s)
 }
 }
 
-juce::Rectangle<int> ArpSteps::cell (int step) const
+juce::Rectangle<int> ArpSteps::cell (int column) const
 {
-    const int width = juce::jmin (widestStep, getWidth() / juce::jmax (1, numCells()));
-    return { step * width, 0, width - 2, getHeight() };
+    const int all = columns();
+    return juce::Rectangle<int>::leftTopRightBottom (column * getWidth() / all, 0, (column + 1) * getWidth() / all, getHeight()).reduced (1, 0);
+}
+
+void ArpSteps::setChoosing (bool c)
+{
+    if (std::exchange (isChoosing, c) != c) repaint();
+}
+
+void ArpSteps::changeChosen (const std::function<void (Step&)>& change)
+{
+    auto changed = steps;
+    if (changed.empty()) return;
+    change (changed[(std::size_t) chosen()]);
+    device.changeProperties ({ { deviceRef (device.number), patternName, dsp::arp::printPattern (changed) } });
+}
+
+void ArpSteps::setChosen (const std::function<void (Step&)>& change)
+{
+    auto changed = steps;
+    if (changed.empty()) return;
+    change (changed[(std::size_t) chosen()]);
+    apply (changed);
 }
 
 int ArpSteps::stepAt (juce::Point<int> p) const
@@ -73,34 +93,54 @@ void ArpSteps::refresh()
 
 void ArpSteps::paint (juce::Graphics& g)
 {
+    const auto accent = device.color();
+    const int size = (int) steps.size();
 
-    for (int i = 0; i < numCells(); ++i)
+    for (int i = 0; i < columns(); ++i)
     {
         const auto box = cell (i);
+        const auto area = box.toFloat();
+        const bool isPlus = i == size && size < dsp::arp::Pattern::maxSteps, isRepeat = i >= size;
+        fillRounded (g, area, juce::Colours::white.withAlpha (hovered == i ? 0.09f : 0.04f), size::radiusNote);
 
-        if (i == (int) steps.size())
+        if (isPlus)
         {
-            if (hovered == i) fillRounded (g, box.toFloat(), color::control, size::radiusItem);
-            g.setColour (hovered == i ? color::text : color::emptyMark);
+            g.setColour (hovered == i ? color::text : color::text3);
             drawText (g, "+", TextStyle::strong, box, juce::Justification::centred);
             continue;
         }
+        if (size == 0) continue;
 
-        const auto& s = steps[(std::size_t) i];
-        const bool isPlayed = s.kind != Kind::rest && s.kind != Kind::tie;
-        const float chance = 0.35f + 0.65f * s.chance;
-        drawStep (g, box.toFloat(), { .color = device.color().interpolatedWith (color::panel, 1.0f - chance), .velocity = isPlayed ? juce::jlimit (1, 127, juce::roundToInt (s.velocity * 100.0f)) : 0,
-                                      .repeats = s.times, .isEvenBeat = i / 4 % 2 == 0, .isHovered = hovered == i });
+        const auto& s = steps[(std::size_t) (i % size)];
+        const float faint = isRepeat ? 0.28f : 1.0f;
+        const bool isSounding = ! isRepeat && playing == i + 1;
+        if (s.kind == Kind::rest || s.kind == Kind::tie)
+        {
+            g.setColour (color::text3.withMultipliedAlpha (faint));
+            if (box.getWidth() >= 20) drawText (g, s.kind == Kind::tie ? "Tie" : "Rest", TextStyle::tiny, box, juce::Justification::centred);
+            else if (s.kind == Kind::tie) drawPill (g, juce::Rectangle<float> (area.getWidth(), 3.0f).withCentre (area.getCentre()), color::text3.withMultipliedAlpha (faint));
+        }
+        else
+        {
+            // As high as it is loud, and as strong as it is likely.
+            const auto bar = area.withTop (area.getBottom() - area.getHeight() * juce::jlimit (0.05f, 1.0f, s.velocity));
+            const float strong = faint * (0.35f + 0.65f * s.chance);
+            const auto tint = isSounding ? accent.interpolatedWith (juce::Colours::white, 0.45f) : accent;
+            g.setGradientFill (juce::ColourGradient::vertical (tint.withAlpha (0.95f * strong), bar.getY(), tint.withAlpha ((isSounding ? 0.9f : 0.45f) * strong), area.getBottom()));
+            g.fillRoundedRectangle (bar, size::radiusNote);
 
-        if (s.kind == Kind::tie) drawPill (g, juce::Rectangle<float> ((float) box.getWidth() + 2.0f, 4.0f).withCentre (box.toFloat().getCentre().translated (-3.0f, 0.0f)), device.color().interpolatedWith (color::panel, 0.3f));
-        if (playing == i + 1)    drawSolidRing (g, box.toFloat(), size::radiusItem);
+            g.setColour (juce::Colour (0xff1c1419).withAlpha (0.8f * faint));
+            for (int k = 1; k < s.times; ++k) g.fillRect (area.getX() + area.getWidth() * (float) k / (float) s.times - 0.5f, bar.getY(), 1.0f, bar.getHeight());
 
-        if (box.getWidth() < 14) continue;
-        g.setColour (color::ink);
-        auto label = box.reduced (1, 3);
-        if (s.octave != 0 && isPlayed) drawText (g, (s.octave > 0 ? "+" : "") + juce::String (s.octave), TextStyle::tight, label.removeFromBottom (24).removeFromTop (12), juce::Justification::centred);
-        if (s.kind == Kind::chord) drawText (g, "C", TextStyle::smallStrong, box.withTrimmedTop (box.getHeight() - 16), juce::Justification::centred);
-        if (s.kind == Kind::key)   drawText (g, juce::String (s.key + 1), TextStyle::smallStrong, box.withTrimmedTop (box.getHeight() - 16), juce::Justification::centred);
+            if (box.getWidth() >= 14)
+            {
+                g.setColour (isRepeat ? color::text3 : s.velocity > 0.35f ? color::ink : color::text);
+                const auto word = s.kind == Kind::chord ? juce::String ("C") : s.kind == Kind::key ? juce::String (s.key + 1) : juce::String();
+                drawText (g, word, TextStyle::smallStrong, box.withTrimmedTop (box.getHeight() - 15), juce::Justification::centred);
+                if (s.octave != 0) drawText (g, (s.octave > 0 ? "+" : "") + juce::String (s.octave), TextStyle::tiny, box.withTrimmedTop (box.getHeight() - (word.isEmpty() ? 15 : 27)).withHeight (13), juce::Justification::centred);
+            }
+        }
+        if (isChoosing && ! isRepeat && i == chosen()) drawSolidRing (g, area, size::radiusNote);
     }
 }
 
@@ -121,8 +161,12 @@ void ArpSteps::mouseDown (const juce::MouseEvent& e)
         return apply (longer);
     }
 
+    const bool wasChosen = step == chosen();
+    current = step;
+    repaint();
     if (e.mods.isPopupMenu()) return showMenu (step);
     pressed = step;
+    isFirstClick = isChoosing && ! wasChosen;
     startVelocity = steps[(std::size_t) step].velocity;
 }
 
@@ -148,7 +192,7 @@ void ArpSteps::mouseUp (const juce::MouseEvent& e)
     const auto step = std::exchange (pressed, std::nullopt);
     if (! step || *step >= (int) steps.size()) return;
     if (device.isChanging()) return device.end (true);
-    if (isRealDrag (e)) return;
+    if (isRealDrag (e) || isFirstClick) return;
 
     auto changed = steps;
     auto& s = changed[(std::size_t) *step];

@@ -1,0 +1,8 @@
+kind = chords
+style = latin reggaeton dembow salsa
+tempo = 95
+sound = Stage Grand
+key = Cm
+chords = Cm Fm Gm Cm
+
+[Eb4 G4]@1:.4v90 C4@1.5:.4v76 [Eb4 G4]@2:.4v86 C4@2.5:.4v76 [Eb4 G4]@3.5:.4v88 C4@4:.4v76 [Eb4 G4]@4.5:.4v86 | [F4 Ab4]@1.5:.4v88 C4@2:.4v76 [F4 Ab4]@2.5:.4v86 C4@3:.4v76 [F4 Ab4]@3.5:.4v88 C4@4:.4v76 [F4 Ab4]@4.5:.4v86 | [G4 Bb4]@1.5:.4v88 D4@2:.4v76 [G4 Bb4]@2.5:.4v86 D4@3:.4v76 [F4 Bb4]@3.5:.4v88 D4@4:.4v76 [F4 Bb4]@4.5:.4v86 | [Eb4 G4]@1.5:.4v88 C4@2:.4v76 [Eb4 G4]@2.5:.4v86 C4@3:.4v76 [Eb4 G4]@3.5:.4v88 C4@4:.9v80

@@ -25,9 +25,12 @@ protected:
     void addKnobs (std::initializer_list<Named>);
     void addChoice (std::string_view id, const char* label = "");
     void addSwitch (std::string_view id, const char* label);
+    void addSegments (std::string_view id);
     void addSlider (std::string_view id, const char* label);
+    void add (std::unique_ptr<ParameterControl>);       // one of the device's own
 
     ParameterControl& control (std::string_view id) const;
+    const std::vector<std::unique_ptr<ParameterControl>>& all() const       { return controls; }
     ParameterKnob& knob (std::string_view id) const     { return dynamic_cast<ParameterKnob&> (control (id)); }
     void setUsed (std::string_view id, bool isUsed)     { control (id).setEnabled (isUsed); }
 
@@ -50,8 +53,6 @@ private:
     juce::Colour arcColor;
     struct Heading { const char* text; juce::Rectangle<int> area; };
     std::vector<Heading> headings;
-
-    void add (std::unique_ptr<ParameterControl>);
 };
 
 /** The body of a device in the chain. */
@@ -65,7 +66,7 @@ public:
     static constexpr int height = 270, margin = 8, columnGap = 24;
 
     /** Escape takes back a drag. */
-    bool cancelDrag();
+    virtual bool cancelDrag();
 
 private:
     std::unique_ptr<ShownDevice> shown;

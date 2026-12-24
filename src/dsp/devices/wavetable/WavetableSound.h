@@ -47,6 +47,7 @@ public:
     explicit WavetableSound (std::shared_ptr<const SharedSources>);
 
     void start (const VoiceContext&, Random&) override;
+    void retrigger() override                                       { isRestarted = true; }
     void setTarget (const VoiceContext&, const Target&) override;
     void render (const VoiceContext&, VoiceBuffers&, int samples) override;
     void finishPiece (int samples) override;
@@ -88,6 +89,7 @@ private:
     GrainOscillator grains;
     std::array<LevelGain, numSounds> soundGains;
     std::uint64_t grainSeed = 1;
+    bool isRestarted = false;                                   // since the last target
     bool wasSampleHeard = false, wereGrainsHeard = false;       // else their ramps have nothing to go on from
 };
 }

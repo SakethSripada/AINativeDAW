@@ -45,6 +45,23 @@ struct DeviceDisconnect
     static Result<Out> run (Transaction&, const Args&);
 };
 
+struct DeviceAlgorithm
+{
+    static constexpr std::string_view id = "device.algorithm";
+    static constexpr std::string_view doc = "Connect the operators of an FM synth in one of the usual ways. Switches those on that it needs, and keeps amounts that are set already.";
+    static constexpr std::string_view example = "p = track.add('Bell'); d = device.add(p, 'fm'); device.algorithm(d, 'Two pairs')";
+
+    struct Args { DeviceRef device; std::string name; };
+    using Out = Ok;
+
+    static constexpr auto args = std::tuple {
+        arg ("device", &Args::device, "The FM synth"),
+        arg ("name",   &Args::name,   "Such as 'One pair', 'Stack of four', 'Diamond' or 'All alone'; a wrong one lists all")
+    };
+
+    static Result<Out> run (Transaction&, const Args&);
+};
+
 struct DeviceSaveTable
 {
     static constexpr std::string_view id = "device.saveTable";

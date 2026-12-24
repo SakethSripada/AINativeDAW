@@ -51,13 +51,68 @@ std::vector<DeviceDisplay::Handle> EnvelopeEditor::handles() const
     return result;
 }
 
-void EnvelopeEditor::draw (juce::Graphics& g)
+// Bends that can be set are the synth's, worked out as in Patch::envelope().
+double EnvelopeEditor::attackBend() const    { return dsp::EnvelopeSettings::analogAttack + (ids.attackCurve.empty() ? 0.0 : 0.065 * value (ids.attackCurve)); }
+double EnvelopeEditor::fallBend() const      { return ids.decayCurve.empty() ? dsp::EnvelopeSettings::analogFall : 5.0 + 0.05 * value (ids.decayCurve); }
+
+void EnvelopeEditor::refresh()
+{
+    DeviceDisplay::refresh();
+    notes.update (device, secondsNow());
+
+    std::vector<juce::Point<float>> now;
+    for (auto& n : notes.all()) if (const auto place = placeOf (n)) now.push_back (*place);
+    if (now == places) return;
+    for (auto* list : { &places, &now }) for (auto& p : *list) repaint (juce::Rectangle<float> (18.0f, 18.0f).withCentre (p).getSmallestIntegerContainer());
+    places = std::move (now);
+}
+
+/** Along the line, which gives every stage its own scale of time. */
+std::optional<juce::Point<float>> EnvelopeEditor::placeOf (const SoundingNotes::Note& note) const
 {
     const auto s = shape();
+    const auto seconds = [this] (const std::string& id)
+    {
+        if (id.empty()) return 0.0;
+        return (double) value (id) * (device.info (device.indexOf (id)).unit == dsp::Unit::milliseconds ? 0.001 : 1.0);
+    };
+    struct Stage { double seconds; float fromX, toX, fromY, toY; double bend; };
+    const std::array<Stage, 4> stages { { { seconds (ids.delay), 6.0f, s.start, bottom(), bottom(), 0.0 }, { seconds (ids.attack), s.start, s.attack, bottom(), top(), attackBend() },
+                                          { seconds (ids.hold), s.attack, s.hold, top(), top(), 0.0 }, { seconds (ids.decay), s.hold, s.decay, top(), s.sustainY, fallBend() } } };
+    const auto between = [] (const Stage& stage, double f)
+    {
+        const double risen = stage.bend == 0.0 ? f : dsp::exponentialCurve (f, stage.bend);
+        return juce::Point<float> (stage.fromX + (stage.toX - stage.fromX) * (float) f, stage.fromY + (stage.toY - stage.fromY) * (float) risen);
+    };
 
-    // Bends that can be set are the synth's, worked out as in Patch::envelope().
-    const double attackBend = dsp::EnvelopeSettings::analogAttack + (ids.attackCurve.empty() ? 0.0 : 0.065 * value (ids.attackCurve));
-    const double fallBend = ids.decayCurve.empty() ? dsp::EnvelopeSettings::analogFall : 5.0 + 0.05 * value (ids.decayCurve);
+    double held = note.age - note.sinceRelease;
+    juce::Point<float> at { s.decay, s.sustainY };
+    bool hasEnded = ids.sustain.empty();
+    for (auto& stage : stages)
+    {
+        if (held < stage.seconds) { at = between (stage, held / stage.seconds); hasEnded = false; break; }
+        held -= stage.seconds;
+    }
+    if (hasEnded) return {};
+    if (note.isHeld || ids.release.empty()) return at;
+
+    const double f = note.sinceRelease / juce::jmax (0.001, seconds (ids.release));
+    if (f >= 1.0) return {};
+    return between ({ 1.0, s.release - widthOf (ids.release), s.release, at.y, bottom(), fallBend() }, f);
+}
+
+void EnvelopeEditor::draw (juce::Graphics& g)
+{
+    for (auto& p : places)
+    {
+        drawDot (g, p, 13.0f, color::modulation.withAlpha (0.28f));
+        drawDot (g, p, 6.0f, color::modulation);
+    }
+}
+
+void EnvelopeEditor::drawShape (juce::Graphics& g)
+{
+    const auto s = shape();
 
     juce::Path line;
     line.startNewSubPath (6.0f, bottom());
@@ -72,18 +127,18 @@ void EnvelopeEditor::draw (juce::Graphics& g)
         }
     };
 
-    bendTo (s.start, bottom(), s.attack, top(), attackBend);
+    bendTo (s.start, bottom(), s.attack, top(), attackBend());
     line.lineTo (s.hold, top());
-    bendTo (s.hold, top(), s.decay, s.sustainY, fallBend);
+    bendTo (s.hold, top(), s.decay, s.sustainY, fallBend());
 
     if (! ids.release.empty())
     {
         const float from = s.release - widthOf (ids.release);
         line.lineTo (from, s.sustainY);
-        bendTo (from, s.sustainY, s.release, bottom(), fallBend);
+        bendTo (from, s.sustainY, s.release, bottom(), fallBend());
 
         g.setColour (color::line);
-        g.fillRect (PixelGrid (g).down (from, 0.0f, (float) getHeight()));      // where the note ends
+        g.fillRect (PixelGrid (g).down (from, hasTitle() ? (float) titleHeight : 0.0f, (float) getHeight()));      // where the note ends
     }
 
     drawLitCurve (g, line, device.color(), top(), bottom());

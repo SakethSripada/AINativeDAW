@@ -29,6 +29,28 @@ std::vector<int> pitchesOf (const NoteList& list, const PitchRows& rows, const T
     std::sort (found.begin(), found.end());
     return found;
 }
+
+/** All of these pitches if they fit, or else the middle one. */
+double heightFor (const NotesToShow& s, const std::vector<int>& pitches)
+{
+    const auto [low, high] = std::pair (pitches.front(), pitches.back());
+    const bool allFit = s.rows.isShown (low) && s.rows.isShown (high) && s.rows.yOf (low) - s.rows.yOf (high) + (1 + 2 * air) * s.rows.height <= s.height;
+    return limited (s, allFit ? (centered (s, low) + centered (s, high)) / 2.0 : centered (s, pitches[pitches.size() / 2]));
+}
+}
+
+TimeRange wholeOf (const NotesToShow& s)
+{
+    const auto whole = std::max (s.length, s.bar);
+    return { 0, std::max (whole, std::min (s.end, whole + whole / 4)) };
+}
+
+NotesPlace placeToFit (const NotesToShow& s, TimeRange time, const NoteList& notes)
+{
+    NotesPlace place = placeFor (s);
+    place.axis.fit (time.start, time.end, juce::jmax (50.0, s.width - rightMargin), NotesState::finest, NotesState::coarsest);
+    if (const auto pitches = pitchesOf (notes, s.rows, place.axis, s.width); ! pitches.empty()) place.scrollY = heightFor (s, pitches);
+    return place;
 }
 
 NotesPlace placeFor (const NotesToShow& s)
@@ -39,8 +61,7 @@ NotesPlace placeFor (const NotesToShow& s)
     const auto whole = std::max (s.length, s.bar);
 
     // A little of the repeats shows that they are there.
-    const auto withRepeats = std::max (whole, std::min (s.end, whole + whole / 4));
-    axis.ticksPerPixel = std::max (NotesState::finest, (double) withRepeats / room);
+    axis.ticksPerPixel = std::max (NotesState::finest, (double) wholeOf (s).end / room);
     if (axis.ticksPerPixel > coarsest) axis.ticksPerPixel = std::max (NotesState::finest, (double) whole / room);
 
     const bool fits = axis.ticksPerPixel <= coarsest;
@@ -58,9 +79,7 @@ NotesPlace placeFor (const NotesToShow& s)
     }
     if (pitches.empty()) pitches.push_back (s.root);
 
-    const auto [low, high] = std::pair (pitches.front(), pitches.back());
-    const bool allFit = s.rows.isShown (low) && s.rows.isShown (high) && s.rows.yOf (low) - s.rows.yOf (high) + (1 + 2 * air) * s.rows.height <= s.height;
-    place.scrollY = limited (s, allFit ? (centered (s, low) + centered (s, high)) / 2.0 : centered (s, pitches[pitches.size() / 2]));
+    place.scrollY = heightFor (s, pitches);
     return place;
 }
 

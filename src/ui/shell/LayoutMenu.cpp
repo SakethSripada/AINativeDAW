@@ -51,8 +51,8 @@ juce::PopupMenu forView (Views& views, View v)
 
     menu.addSeparator();
     menu.addItem (isMaximized ? "Restore" : "Maximize", [&views, v, isMaximized] { views.maximize (v, ! isMaximized); });
-    if (! group->contains (View::song))
-        menu.addItem (group->isFolded ? "Unfold" : "Fold", ! isMaximized && group != &l.main, false, [&views, v, isFolded = group->isFolded] { views.fold (v, ! isFolded); });
+    if (const auto* shown = views.solved().groupOf (views.root(), v); shown != nullptr && shown->isFolded) menu.addItem ("Unfold", [&views, v] { views.open (v); });
+    else if (! group->contains (View::song)) menu.addItem ("Fold", ! isMaximized && l.canFold (v), false, [&views, v] { views.fold (v); });
     menu.addItem ("Close", l.openViews().size() > 1, false, [&views, v] { views.close (v); });
     return menu;
 }

@@ -53,7 +53,7 @@ TEST_CASE ("adding a sound: it is chosen, heard, added, selected and open, in on
     CHECK (f.session.revision() == revision);
 
     const auto name = picker.sounds().chosen()->name;
-    const auto before = LibraryFixture::textOf (f);
+    const auto before = f.content();
     CHECK (picker.sounds().box().keyPressed (enter));
     CHECK (f.view->picker() == nullptr);
     CHECK_FALSE (f.player.isPlaying());
@@ -68,7 +68,7 @@ TEST_CASE ("adding a sound: it is chosen, heard, added, selected and open, in on
     CHECK (f.state.lastPlace == "bass");
 
     REQUIRE (f.session.undo());
-    CHECK (LibraryFixture::textOf (f) == before);
+    CHECK (f.content() == before);
 }
 
 TEST_CASE ("the plus button asks for a sound, and what is chosen goes below the current track", "[ui][picker]")
@@ -166,6 +166,8 @@ TEST_CASE ("a search goes through all kinds but offers nothing that can't be add
     // The effects themselves are the first ones to choose from, and what is found by the name of one.
     auto& effects = f.pick ({ .what = What::effect, .track = 1 });
     CHECK (effects.sounds().chosen()->id().find ("/") == std::string::npos);
+    f.library().searchFor ("reverb");
+    CHECK (f.library().contents().rows()[(std::size_t) f.rowOf ("Reverb")].detail.length() > 10);     // it says what it is for
     effects.searchFor ("reverb");
     CHECK (effects.sounds().chosen()->id() == "reverb");
 }
@@ -205,7 +207,7 @@ TEST_CASE_METHOD (Beat, "a drum added from Steps becomes a row of its beat", "[u
     REQUIRE (rowsOfSteps().size() == 1);
     auto& steps = in<StepsCanvas>();
     const auto revision = session.revision();
-    UiFixture::click (steps, { 40, StepLayout::rowHeight + StepLayout::rowHeight / 2 });
+    UiFixture::click (steps, { 40, steps.rowHeight() + steps.rowHeight() / 2 });
     REQUIRE (view->picker() != nullptr);
     CHECK (session.revision() == revision);                     // nothing is made before something was chosen
     auto& picker = *view->picker();
@@ -259,13 +261,13 @@ TEST_CASE_METHOD (Beat, "changing a sound starts at the one that plays and keeps
 
     picker.searchFor ("Pure Sub");
     REQUIRE (picker.sounds().chooseFirst (false));
-    const auto before = LibraryFixture::textOf (*this);
+    const auto before = content();
     picker.addChosen (false);
     CHECK (commands::soundOf (session.project(), *session.project().track (bass))->name == "Pure Sub");
     CHECK (get ("p2.notes") == notes);
     CHECK (w().scene.track (bass)->color == colorBefore);
     REQUIRE (session.undo());
-    CHECK (LibraryFixture::textOf (*this) == before);
+    CHECK (content() == before);
 }
 
 TEST_CASE ("an effect goes behind the device it was asked for", "[ui][picker]")
@@ -298,7 +300,7 @@ TEST_CASE ("an effect is only offered its own presets", "[ui][picker]")
     }
     CHECK (count > 3);
     picker.addChosen (false);
-    CHECK (f.w().scene.devicesOn (1).size() == 1);
+    CHECK (f.w().scene.devicesOn (1).front().number == 1);   // in place, and what a chain adds stands behind it
 }
 
 TEST_CASE ("an example can come along as the first clip, for as long as the section it starts in", "[ui][picker]")
@@ -324,6 +326,29 @@ TEST_CASE ("an example can come along as the first clip, for as long as the sect
     for (auto& [track, notes] : patterns::notesIn (f.session.project(), patterns::all (f.session.project()).front()))
         for (auto& n : notes) { CHECK (fit.key->contains (n.pitch)); ++count; }
     CHECK (count == phrase.notes.size());
+}
+
+TEST_CASE ("an example can come along in a song or a section that is shorter than it", "[ui][picker]")
+{
+    for (const std::string start : { "clip.add(b, at=1, len=1bar, notes='C2@1')", "section.add('Hit', at=1); section.add('Verse', at=2)" })
+    {
+        LibraryFixture f ("b = track.add('Bass')\n" + start);
+        const auto before = f.w().scene.clipList().size();
+        const auto bar = f.w().scene.bar();
+        const bool isInSection = ! f.w().scene.sectionList().empty();
+        f.state.addsPhrase = true;
+        auto& picker = f.pick ({ .what = What::sound });
+        picker.searchFor ("Glass Bell");
+        REQUIRE (picker.sounds().chooseFirst (false));
+        picker.addChosen (false);
+        REQUIRE (f.w().scene.clipList().size() == before + 1);
+
+        const auto& clip = f.w().scene.clipList().back();
+        const auto* pattern = f.w().scene.pattern (clip.pattern);
+        REQUIRE (pattern != nullptr);
+        CHECK (pattern->length > bar);
+        CHECK (clip.length == (isInSection ? bar : pattern->length));
+    }
 }
 
 TEST_CASE ("the inputs are listed with their levels, and one becomes a track to record on", "[ui][picker]")

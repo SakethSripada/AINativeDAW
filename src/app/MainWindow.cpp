@@ -14,17 +14,19 @@ const juce::String filePattern = juce::String ("*") + projectfile::extension;
 constexpr const char* placeSetting = "windowPlace";
 constexpr const char* layoutSetting = "layout";
 constexpr const char* hintsSetting = "hintsFollowed";
+constexpr const char* deviceWindowsSetting = "deviceWindows";
 constexpr const char* mixerSetting = "mixer";
 
 juce::File recoveryFolder (const juce::PropertiesFile& settings)     { return settings.getFile().getSiblingFile ("Recovery"); }
 }
 
 MainWindow::MainWindow (te::Engine& e, juce::PropertiesFile& s)
-    : DocumentWindow ("AINativeDAW", ui::color::ground, DocumentWindow::allButtons), engine (e), settingsFile (s), settings (loadSettings (s)), recovery (recoveryFolder (s), files),
-      sounds (s.getFile().getSiblingFile ("Sounds.index")), player (e.getDeviceManager().deviceManager), phrases (s.getFile().getSiblingFile ("Examples"))
+    : DocumentWindow ("AINativeDAW", ui::color::ground, DocumentWindow::allButtons), engine (e), settingsFile (s), settings (loadSettings (s)), recovery (recoveryFolder (s), files), templates (s.getFile().getSiblingFile ("Templates")),
+      sounds (s.getFile().getSiblingFile ("Sounds.index")), phrases (s.getFile().getSiblingFile ("Examples")), player (e.getDeviceManager().deviceManager)
 {
     ui::motion::apply (settings.motion);
     loadBrowser();
+    keptSounds.setOfUser();
     layouts.read (settingsFile.getValue (layoutSetting));
     layouts.onChange = [this] { settingsFile.setValue (layoutSetting, layouts.toText()); };
     sounds.addListener (this);
@@ -97,10 +99,17 @@ void MainWindow::show (std::unique_ptr<Document> next, std::optional<Recovery::C
                                                   [this] (std::function<void (juce::File)> chosen) { chooseSoundFolder (std::move (chosen)); },
                                                   [this] { locateFiles(); } });
     host.layouts = &layouts;
+    host.templates = [this] { return templates.names(); };
+    host.newFromTemplate = [window = SafePointer (this)] (const juce::String& name)
+    {
+        juce::MessageManager::callAsync ([window, name] { if (window != nullptr) window->startFrom (name); });
+    };
     host.learnedHints = settingsFile.getValue (hintsSetting);
     host.mixerChoices = settingsFile.getValue (mixerSetting);
     host.mixerChosen = [this] (const juce::String& chosen) { settingsFile.setValue (mixerSetting, chosen); };
     host.hintsLearned = [this] (const juce::String& learned) { settingsFile.setValue (hintsSetting, learned); };
+    host.deviceWindows = settingsFile.getValue (deviceWindowsSetting);
+    host.deviceWindowsChanged = [this] (const juce::String& all) { settingsFile.setValue (deviceWindowsSetting, all); };
     setContentOwned (new ui::MainView (document->session(), document->transport(), std::move (host)), false);
     if (hadKeyboard) view()->takeFocus();
     updateTitle();
@@ -108,7 +117,7 @@ void MainWindow::show (std::unique_ptr<Document> next, std::optional<Recovery::C
 }
 
 /** Agents may use the samples that are kept with the project, and those in folders that the
-    user has let them use, in the settings or in the browser. */
+    user has let them use, in the settings or in the library. */
 void MainWindow::allowSampleFolders()
 {
     auto folders = settings.sampleFolders;
@@ -145,6 +154,7 @@ void MainWindow::perform (ui::Action a)
         case ui::Action::openProject:   return afterSavingChanges ([this] { chooseFileToOpen(); });
         case ui::Action::save:          return save (false);
         case ui::Action::saveAs:        return save (true);
+        case ui::Action::saveAsTemplate: return saveAsTemplate();
         case ui::Action::quit:          return quit();
 
         case ui::Action::collectFiles:
@@ -158,6 +168,7 @@ void MainWindow::perform (ui::Action a)
         case ui::Action::exportMidi:    return exportMidi();
         case ui::Action::settings:      return showSettings();
         case ui::Action::soundCredits:  return showCredits();
+        case ui::Action::openDemo:      return openDemo();
         default:                        return;
     }
 }
@@ -238,8 +249,7 @@ void MainWindow::showExport()
     host.close = [this] { exportWindow->closeButtonPressed(); };
 
     auto ranges = ui::ExportPanel::rangesIn (view()->state(), view()->song().selectedRange());
-    const int usual = view()->song().selectedRange() ? (int) ranges.size() - 1 : 0;
-    exportWindow = std::make_unique<ToolWindow> ("Export", std::make_unique<ui::ExportPanel> (exporter, std::move (host), exportOptions, std::move (ranges), usual),
+    exportWindow = std::make_unique<ToolWindow> ("Export", std::make_unique<ui::ExportPanel> (exporter, std::move (host), exportOptions, std::move (ranges)),
                                                  this, [this] { exportWindow.reset(); });
 }
 

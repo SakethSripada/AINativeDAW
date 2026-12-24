@@ -48,10 +48,10 @@ TEST_CASE ("the round corners of the window's parts don't take the mouse", "[ui]
     }
 }
 
-TEST_CASE ("a line parts two clips that overlap", "[ui][window]")
+TEST_CASE ("a line parts two clips that overlap a little", "[ui][window]")
 {
-    // The second clip starts in the middle of the first.
-    test::UiFixture window { "t = track.add('Kick'); p = pattern.add(t, len=1bar, notes='C4@1:4')\nclip.place(p, at=1, len=2bar)\nclip.place(p, at=2, len=2bar)" };
+    // The first goes on for a hundredth of a beat, as audio of an uneven length does.
+    test::UiFixture window { "t = track.add('Kick'); p = pattern.add(t, len=1bar, notes='C4@1:4')\nclip.place(p, at=1, len=4.01)\nclip.place(p, at=2, len=2bar)" };
     INFO (window.problem);
     REQUIRE (window.problem.empty());
     window.view->setSize (1600, 1000);
@@ -59,6 +59,9 @@ TEST_CASE ("a line parts two clips that overlap", "[ui][window]")
     const auto& row = canvas.layout.rows().front();
     const auto& blocks = canvas.layout.blocks (0);
     REQUIRE (blocks.size() == 2);
+    CHECK (blocks[0].slots == 1.0f);
+    window.view->song().viewState().axis = { 4.0, (double) blocks[1].start - 400.0 };
+    window.view->song().refresh();
 
     const auto picture = canvas.createComponentSnapshot (canvas.getLocalBounds(), true, 1.0f);
     const int start = juce::roundToInt (window.view->song().viewState().axis.toX (blocks[1].start)), y = row.y + 6;
@@ -86,4 +89,17 @@ TEST_CASE ("the choice of what to loop names the bars", "[ui][window]")
     CHECK (ui.transport.loopMode() == LoopMode::song);
     choice->onChange (2);
     CHECK (ui.transport.loopRange() == Transport::Range { 2 * 15360, 4 * 15360 });
+}
+
+TEST_CASE ("what is looped is named by what is there", "[ui][window]")
+{
+    test::UiFixture ui { "k = track.add('Kick'); clip.add(k, at=1, len=2bar, notes='1'); clip.add(k, at=5, len=2bar, notes='1')" };
+    ui.view->setSize (1600, 1000);
+    auto* choice = test::UiFixture::find<Dropdown> (*test::UiFixture::find<TransportBar> (*ui.view));
+    ui.transport.setLoopedClip (2);
+    ui.view->frameClock().tick (1.0);
+    CHECK (choice->shownText() == "This clip");
+    REQUIRE (ui.session.run ("clip.delete(c2)", {}));
+    ui.view->frameClock().tick (1.0);
+    CHECK (choice->shownText() == "Song");
 }

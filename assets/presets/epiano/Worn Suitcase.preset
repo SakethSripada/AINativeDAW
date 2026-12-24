@@ -1,0 +1,26 @@
+chain
+category = keys electric piano
+character = lofi detuned dirty
+genres = lofi boombap
+tags = tine old tape
+macro1 = Tone: epiano.treble -12dB..4dB, epiano.pickupDistance 80%..15%, epiano.level -4.5dB..-8.5dB
+macro2 = Movement: epiano.tremoloDepth 0%..90%
+macro5 = Dust: crush.rate 4.5kHz..32kHz
+
+[epiano]
+hardness = 48%
+bell = 40%
+pickupDistance = 35%
+wear = 85%
+drive = 12dB
+treble = -4dB
+keyNoise = 60%
+damperNoise = 70%
+tremolo = Mono
+tremoloRate = 3.6Hz
+tremoloDepth = 25%
+level = -5.5dB
+
+[crush]
+rate = 15kHz
+bits = 13

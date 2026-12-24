@@ -4,8 +4,8 @@
 
 namespace daw
 {
-/** What has to run so that one track can be rendered alone the way it sounds in the mix: the
-    groups it is in, and every track that feeds it through a send or a sidechain. The latter
+/** What has to run so that one track, or some together, can be rendered alone the way they sound in the mix: the
+    groups they are in, and every track that feeds them through a send or a sidechain. The latter
     aren't heard.
 
     Tracktion's own search takes whole groups or leaves the group's devices out. */
@@ -13,7 +13,7 @@ class StemTracks
 {
 public:
     /** Changes the edit until this is deleted, so it should be a copy. Message thread. */
-    explicit StemTracks (te::Track&);
+    explicit StemTracks (const std::vector<te::Track*>&);
     ~StemTracks();
 
     const juce::Array<te::EditItemID>& heard() const        { return heardTracks; }

@@ -31,10 +31,10 @@ public:
     const DropGuide& guide() const                                      { return dropGuide; }
 
 protected:
-    /** These things from the library are in the song now. */
-    virtual void dropped (const LibraryItems&)                          {}
     /** A click landed somewhere in a pane. */
     virtual void paneClicked (Pane&) = 0;
+    /** Something from the library has found its place. */
+    virtual void placed (const LibraryItems&) {}
     /** What to do with a folder, if anything. */
     virtual std::function<void (juce::File)> folderReceiver()           { return {}; }
 

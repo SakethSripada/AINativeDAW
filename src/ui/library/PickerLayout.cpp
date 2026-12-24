@@ -1,4 +1,5 @@
 #include "Picker.h"
+#include "ui/devices/plugins/PluginSearchMenu.h"
 #include "ui/theme/Surface.h"
 
 /** Where the parts of the picker are, how it is drawn, and its keyboard. */
@@ -87,7 +88,7 @@ void Picker::paint (juce::Graphics& g)
 
     // What just happened, or what is going on, beside the choices.
     auto said = added;
-    if (workspace.pluginScan.isRunning()) said = workspace.pluginScan.status (0);
+    if (const auto status = pluginStatus (workspace); status.isNotEmpty()) said = status;
     if (said.isEmpty() && ! phrase.isVisible() && ! save.isVisible() && ! showsInputs()) said = "Up and Down to hear, Enter to " + juce::String (goal.isChange() ? "use" : "add") + ", Space plays the song";
     int left = footer.getX();
     for (auto* c : std::initializer_list<juce::Component*> { &phrase, &save }) if (c->isVisible()) left = juce::jmax (left, c->getRight() + 12);

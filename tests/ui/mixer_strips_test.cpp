@@ -1,7 +1,7 @@
 #include "MixerShots.h"
 #include "engine/MixAnalysis.h"
 #include "ui/devices/ShownDevice.h"
-#include "ui/support/TrackMenu.h"
+#include "ui/support/TrackActions.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -270,7 +270,7 @@ TEST_CASE_METHOD (Strips, "a color goes to every selected track in one step", "[
 {
     view->state().selection.setTracks ({ 1, 3 }, 1);
     const auto revision = session.revision();
-    setTrackColor (view->state(), 3, juce::Colour (0xff123456));
+    trackactions::set (view->state(), trackactions::chosen (view->state(), 3), "color", "'#123456'", "Color tracks");
     CHECK (session.revision() == revision + 1);
     CHECK (scene().track (1)->color == juce::Colour (0xff123456));
     CHECK (scene().track (3)->color == juce::Colour (0xff123456));

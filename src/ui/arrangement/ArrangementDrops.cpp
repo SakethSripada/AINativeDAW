@@ -57,8 +57,11 @@ std::optional<Drop> ArrangementCanvas::dropAt (juce::Point<int> p, const Library
     if (! servicesOf (*this).isCarrying() && juce::ModifierKeys::getCurrentModifiersRealtime().isShiftDown())
         for (auto& item : dropped) item.isSynced = true;
 
-    const auto plan = placing::plan (workspace, dropped, spot.place);
-    const bool isOnRow = plan.script.contains ("track1") == false;
+    auto plan = placing::plan (workspace, dropped, spot.place);
+    const bool isOnRow = ! plan.script.contains ("track1");
+
+    // The first is the one that lands on a track with other clips. A MIDI file brings any number, which have no names.
+    if (isOnRow && state.cutsBelow && plan.script.contains ("clip1 = ")) plan.script << "clip.cutUnder(clip1)\n";
     const auto clip = (isOnRow ? spot.row : spot.gap.withHeight (juce::jmax (spot.gap.getHeight(), stripHeight)))
                           .withX (juce::roundToInt (state.axis.toX (plan.start))).withWidth (juce::jmax (4, juce::roundToInt (state.axis.pixels (plan.length))));
     return placing::toDrop (plan, spot.row, spot.gap, plan.length > 0 ? clip : juce::Rectangle<int>());

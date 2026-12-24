@@ -1,13 +1,14 @@
 #include "StemTracks.h"
 #include "model/Ids.h"
+#include "model/PluginOutput.h"
 #include "modulation/Modulator.h"
 
 namespace daw
 {
-StemTracks::StemTracks (te::Track& target)
+StemTracks::StemTracks (const std::vector<te::Track*>& targets)
 {
     std::set<te::Track*> included;
-    std::vector<te::Track*> pending { &target };
+    auto pending = targets;
 
     while (! pending.empty())
     {
@@ -18,11 +19,14 @@ StemTracks::StemTracks (te::Track& target)
         addSourcesOf (*track, pending);
     }
 
+    const auto isTarget = [&] (te::Track* track) { return std::ranges::find (targets, track) != targets.end(); };
+    const auto holdsTarget = [&] (const te::Track& track) { return std::ranges::any_of (targets, [&] (auto* target) { return target->isAChildOf (track); }); };
+
     for (auto* track : included)
     {
         const auto* group = track->getParentFolderTrack();
-        const bool isHeard = track == &target || target.isAChildOf (*track);
-        const bool isOutermost = group == nullptr || target.isAChildOf (*group);
+        const bool isHeard = isTarget (track) || holdsTarget (*track);
+        const bool isOutermost = group == nullptr || holdsTarget (*group);
 
         if (isHeard || ! isOutermost)
         {
@@ -53,10 +57,10 @@ StemTracks::~StemTracks()
 
 void StemTracks::addSourcesOf (te::Track& track, std::vector<te::Track*>& found)
 {
-    const auto add = [&] (te::Track* source)
+    const auto add = [&] (te::Track* source, bool evenIfMuted = false)
     {
-        // One that the user has muted feeds nothing in the mix either.
-        if (source == nullptr || ! (source->shouldBePlayed() || source->processAudioNodesWhileMuted())) return;
+        // One that the user has muted feeds nothing in the mix either, except with its plugins' other outputs.
+        if (source == nullptr || ! (evenIfMuted || source->shouldBePlayed() || source->processAudioNodesWhileMuted())) return;
         found.push_back (source);
         for (auto* child : source->getAllSubTracks (true)) found.push_back (child);
     };
@@ -64,6 +68,9 @@ void StemTracks::addSourcesOf (te::Track& track, std::vector<te::Track*>& found)
     for (auto* plugin : track.pluginList)
     {
         if (plugin->getSidechainSourceID().isValid()) add (te::findTrackForID (track.edit, plugin->getSidechainSourceID()));
+
+        if (const auto* output = dynamic_cast<PluginOutput*> (plugin))
+            add (output->findSourceTrack(), true);
 
         for (auto& follower : modulation::followersOf (*plugin))
             if (auto* source = te::findTrackForID (track.edit, follower->sourceTrack()); source != &track) add (source);

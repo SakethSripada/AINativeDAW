@@ -10,11 +10,6 @@ namespace
 {
 using Example = std::vector<commands::PlayedNote>;
 
-Example chordFor (double beats)
-{
-    return { { 0, beats, 60 }, { 0, beats, 63 }, { 0, beats, 67 } };
-}
-
 Example line (double step, std::initializer_list<float> pitches)
 {
     Example notes;
@@ -56,46 +51,6 @@ void NoteEffectView::setKeyUsed (bool isKeyUsed)
     const bool isSongs = device.isOn ("follow") && MusicalKey::parse (device.workspace.scene.key()).has_value();
     setUsed ("follow", isKeyUsed);
     for (auto* id : { "root", "scale" }) setUsed (id, isKeyUsed && ! isSongs);
-}
-
-//==============================================================================
-ArpView::ArpView (std::unique_ptr<ShownDevice> d) : NoteEffectView (std::move (d), chordFor (3.9), 4)
-{
-    addAndMakeVisible (steps);
-    addChoice ("order", "Order");
-    addChoice ("rate", "Rate");
-    addSwitch ("free", "Free");
-    addSwitch ("hold", "Hold");
-    addChoice ("restart", "Restart");
-    addChoice ("velocity", "Velocity");
-    addKnobs ({ { "gate", "Gate" }, { "octaves", "Octaves" }, { "swing", "Swing" }, { "loudness", "Loudness" }, { "speed", "Speed" }, { "seed", "Seed" } });
-}
-
-void ArpView::refresh()
-{
-    NoteEffectView::refresh();
-    steps.refresh();
-    const bool isFree = device.isOn ("free");
-    setUsed ("rate", ! isFree);
-    setUsed ("speed", isFree);
-    setUsed ("loudness", device.choice ("velocity") != 0);
-}
-
-void ArpView::resized()
-{
-    auto area = getLocalBounds().reduced (margin);
-    auto top = area.removeFromTop (size::controlHeight);
-    place ("hold", top.removeFromRight (52));
-    top.removeFromRight (size::gap);
-    place ("free", top.removeFromRight (52));
-    top.removeFromRight (10);
-    shareRow (top, { "order", "rate", "restart", "velocity" }, 10);
-    area.removeFromTop (6);
-    placeKnobs (area.removeFromBottom (ParameterKnob::cellHeight), { "gate", "octaves", "swing", "loudness", "speed", "seed" });
-    area.removeFromBottom (8);
-    steps.setBounds (area.removeFromBottom (54));
-    area.removeFromBottom (6);
-    notes.setBounds (area);
 }
 
 //==============================================================================

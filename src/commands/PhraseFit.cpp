@@ -42,15 +42,17 @@ PhraseFit fitFor (const Project& project, notation::Ticks at)
     std::map<int, Voice> voices;
     std::optional<int> lowest;
 
-    // A pattern that no clip plays is not part of what one hears.
+    // Patterns that no clip plays any more say nothing about the song.
     std::set<int> played;
-    for (auto& clip : patterns::placements (project)) played.insert (Project::numberOf (clip.pattern));
+    for (auto& p : patterns::placements (project)) played.insert (Project::numberOf (p.pattern));
 
     for (auto& pattern : patterns::all (project))
+    {
+        if (! played.contains (Project::numberOf (pattern))) continue;
         for (auto& [number, notes] : patterns::notesIn (project, pattern))
         {
             const auto* track = project.track (number);
-            if (! played.contains (Project::numberOf (pattern)) || track == nullptr || kindOf (project, *track) != TrackKind::melodic) continue;
+            if (track == nullptr || kindOf (project, *track) != TrackKind::melodic) continue;
             for (auto& note : notes)
             {
                 if (note.mute) continue;
@@ -62,6 +64,7 @@ PhraseFit fitFor (const Project& project, notation::Ticks at)
                 lowest = std::min (note.pitch, lowest.value_or (note.pitch));
             }
         }
+    }
 
     if (! lowest) return fit;
     Amounts all {};

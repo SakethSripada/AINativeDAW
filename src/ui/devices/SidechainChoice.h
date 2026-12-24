@@ -9,7 +9,9 @@ namespace daw::ui
 class SidechainChoice final : public juce::Component
 {
 public:
-    explicit SidechainChoice (ShownDevice& d) : device (d)
+    /** A label of "" leaves the menu alone, and `whenNone` says what it means that nothing is chosen. */
+    explicit SidechainChoice (ShownDevice& d, juce::String l = "Sidechain", juce::String whenNone = "None")
+        : device (d), label (std::move (l)), wordForNone (std::move (whenNone))
     {
         addAndMakeVisible (dropdown);
         dropdown.onChange = [this] (int id) { device.setProperty ("sidechain", id == none ? "none" : toJuce (trackRef (id).toString())); };
@@ -20,20 +22,25 @@ public:
     void refresh();
     bool isUsed() const                                 { return shownSource != none; }
 
-    void resized() override                             { dropdown.setBounds (getLocalBounds().withTrimmedLeft (labelWidth)); }
+    /** Pages of a device call it by different names. */
+    void setWords (juce::String newLabel, juce::String whenNone);
+    void resized() override                             { dropdown.setBounds (getLocalBounds().withTrimmedLeft (labelWidth())); }
     void paint (juce::Graphics& g) override
     {
         g.setColour (color::text2);
-        drawText (g, "Sidechain", TextStyle::body, getLocalBounds().withWidth (labelWidth));
+        drawText (g, label, TextStyle::body, getLocalBounds().withWidth (labelWidth()));
     }
 
 private:
-    static constexpr int none = -1, labelWidth = 62;
+    static constexpr int none = -1;
 
     ShownDevice& device;
+    juce::String label, wordForNone;
     Dropdown dropdown { "Sidechain" };
     std::vector<int> shownTracks;
     std::vector<juce::String> shownNames;
     int shownSource = 0;
+
+    int labelWidth() const                              { return label.isEmpty() ? 0 : juce::roundToInt (textWidth (label, TextStyle::body)) + 10; }
 };
 }

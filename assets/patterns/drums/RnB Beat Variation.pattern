@@ -1,0 +1,13 @@
+kind = drums
+role = variation
+style = rnb r&b slow soul
+tempo = 72
+swing = 20%
+sound = After Midnight Kit
+
+kick(v104): 1 2.75 3.25 | 1 1.75 3.5 3.75v84
+snare(v100): 2 4 | 2 4
+clap(v78): 2 4 | 2 4
+hat(v66): 1 1.5 2 2.5:.5v70-40*3 3 3.5 4 4.5 | 1 1.5:.5v45-75*4 2 2.5 3 3.5 4 4.5
+shaker(v46): 1.25..4.25/1 1.75..4.75/1 | 1.25..4.25/1 1.75..4.75/1
+rim(v50): 3.75 | 2.25 4.75

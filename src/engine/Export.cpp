@@ -1,5 +1,6 @@
 #include "Export.h"
 #include "devices/DevicePlugin.h"
+#include "engine/EngineHost.h"
 #include "engine/ProjectFile.h"
 #include "engine/StemTracks.h"
 
@@ -134,6 +135,7 @@ Status Export::renderNow()
 {
     if (auto status = reversed.write (copy->edit().engine, isCanceled); ! status) return status;
     devices::waitForSamples (copy->edit());
+    prepareStretchedClips (copy->edit(), isCanceled);
 
     const bool wantsMix = options.files != ExportOptions::Files::tracks, wantsTracks = options.files != ExportOptions::Files::mix;
     auto spec = specification();
@@ -271,7 +273,7 @@ Result<float> Export::render (te::RenderSpecification spec, const juce::File& de
     {
         if (only != nullptr)
         {
-            stem = std::make_unique<StemTracks> (*only);
+            stem = std::make_unique<StemTracks> (std::vector { only });
             spec.tracks = stem->heard();
             spec.mutedTracks = stem->muted();
         }

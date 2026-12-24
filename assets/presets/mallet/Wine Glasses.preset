@@ -1,0 +1,20 @@
+chain
+category = bell glass
+character = glassy long
+genres = ambient rnb
+note = C5
+tags = glass
+macro1 = Tone: mallet.hardness 5%..95%, mallet.tone 25%..80%
+macro3 = Shape: mallet.decay 40%..220%
+macro4 = Space: reverb.mix 0%..75%
+
+[mallet]
+model = Glass
+hardness = 55%
+decay = 130%
+level = -6.1dB
+
+[reverb]
+mode = Ambient
+decay = 7s
+mix = 26%

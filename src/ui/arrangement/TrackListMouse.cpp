@@ -1,14 +1,23 @@
 #include "TrackList.h"
-#include "commands/TrackCommands.h"
-#include "ui/support/WindowServices.h"
-#include "ui/support/CanvasDrag.h"
 #include "ui/support/Actions.h"
+#include "ui/support/TrackActions.h"
 #include "ui/support/TrackMenu.h"
+#include "ui/support/WindowServices.h"
+#include "ui/support/timeline/OwnDrag.h"
 #include "ui/theme/Text.h"
 
 /** Pointer handling and editing of the track headers. TrackList.cpp draws them. */
 namespace daw::ui
 {
+namespace
+{
+const juce::NormalisableRange<double>& levelRange()
+{
+    static const auto spec = ValueSpec::level ("Level");
+    return spec.range;
+}
+}
+
 void TrackList::toggle (int number, Part part)
 {
     const auto* t = workspace.scene.track (number);
@@ -22,6 +31,8 @@ void TrackList::toggle (int number, Part part)
 
 void TrackList::mouseDown (const juce::MouseEvent& e)
 {
+    if (timeline.current() != nullptr) return;          // another button during a drag
+
     if (const auto* lane = layout.laneAt (e.y + state.top()))
     {
         workspace.selectTrack (lane->channel);
@@ -30,149 +41,164 @@ void TrackList::mouseDown (const juce::MouseEvent& e)
     }
 
     if (const auto* row = layout.rowAt (e.y + state.top()); row != nullptr && row->track == masterChannel) return workspace.selectTrack (masterChannel);
-    pressed = find (e.getPosition());
-    const auto* t = workspace.scene.track (pressed.track);
+    const auto over = find (e.getPosition());
+    const auto* t = workspace.scene.track (over.track);
     if (t == nullptr) return;
 
     if (e.mods.isPopupMenu())
     {
-        workspace.selectTrack (pressed.track);
-        const auto [number, part] = std::exchange (pressed, {});
-        if (part == Part::arm) return showSourceMenu (workspace, number);
-        return showTrackMenu (workspace, number, [this, track = number] { rename (track); });
+        if (! workspace.selection.hasTrack (over.track)) workspace.selectTrack (over.track);
+        if (over.part == Part::arm) return showSourceMenu (workspace, over.track);
+        return showTrackMenu (workspace, over.track, [this, track = over.track] { rename (track); });
     }
 
-    switch (pressed.part)
+    const auto chosen = trackactions::chosen (workspace, over.track);
+
+    switch (over.part)
     {
         case Part::arm:
-            workspace.selectTrack (pressed.track);
-            workspace.recording.setArmed (pressed.track, ! workspace.recording.isArmed (pressed.track));
-            break;
+            workspace.selectTrack (over.track);
+            workspace.recording.setArmed (over.track, ! workspace.recording.isArmed (over.track));
+            return;
+
+        case Part::solo:
+            if (e.mods.isAltDown()) return trackactions::isolate (workspace, chosen);
+            [[fallthrough]];
 
         case Part::mute:
-        case Part::solo:
             toggleTo.clear();
             toggled.clear();
             toggles.clear();
-            toggle (pressed.track, pressed.part);
+            pressed = over;
+            for (int number : chosen) toggle (number, over.part);
             break;
 
         case Part::fader:
-            if (e.mods.isAltDown())
-            {
-                workspace.setProperty (trackRef (pressed.track), "vol", "0");
-                pressed = {};
-                break;
-            }
-
-            faderDrag.begin (levelSpec.range.convertTo0to1 (juce::jlimit (-100.0, 6.0, t->volume)));
-            change.emplace (workspace, "Level of " + t->name);
+        case Part::pan:
+        {
+            const bool isLevel = over.part == Part::fader;
+            workspace.selection.setTrack (over.track);
+            if (e.mods.isAltDown()) return workspace.setProperty (trackRef (over.track), isLevel ? "vol" : "pan", "0");
+            valueDrag.begin (isLevel ? levelRange().convertTo0to1 (juce::jlimit (-100.0, 6.0, t->volume)) : (t->pan + 100.0) / 200.0);
             break;
+        }
 
         case Part::fold:
-            if (state.folded.erase (pressed.track) == 0) state.folded.insert (pressed.track);
+            state.folded[over.track] = ! layout.isFolded (over.track);
             if (onLayoutChanged) onLayoutChanged();
-            break;
+            return;
 
         case Part::automation:
-            if (onToggleAutomation) onToggleAutomation (std::exchange (pressed, {}).track);
-            break;
+            if (onToggleAutomation) onToggleAutomation (over.track);
+            return;
 
-        case Part::silence: cure (std::exchange (pressed, {}).track); break;
+        case Part::silence: return cure (over.track);
 
         case Part::edge:
-            if (const auto* row = layout.rowOf (pressed.track)) heightBefore = row->height;
+            if (const auto* row = layout.rowOf (over.track)) heightBefore = row->height;
             break;
 
-        case Part::name:    workspace.selectTrack (pressed.track); break;
-        case Part::none:    break;
+        case Part::name:    click (e); break;
+        case Part::none:    return;
     }
 
+    pressed = over;
+    timeline.press (dragFor (over.part), e);
     repaint();
 }
 
-void TrackList::mouseDrag (const juce::MouseEvent& e)
+/** With Cmd or Ctrl a row is added to the selection or taken out, with Shift all up to it are added. */
+void TrackList::click (const juce::MouseEvent& e)
+{
+    const int number = find (e.getPosition()).track;
+    isSelectingOnRelease = false;
+
+    if (e.mods.isCommandDown()) return workspace.selection.toggleTrack (number);
+
+    if (const auto* from = layout.rowOf (workspace.selection.track()); e.mods.isShiftDown() && from != nullptr)
+    {
+        const auto first = layout.indexOf (*from), last = layout.indexOf (*layout.rowOf (number));
+        std::vector<int> tracks;
+        for (auto i = std::min (first, last); i <= std::max (first, last); ++i)
+            if (layout.rows()[i].track != masterChannel) tracks.push_back (layout.rows()[i].track);
+        return workspace.selection.setTracks (std::move (tracks), from->track);
+    }
+
+    isSelectingOnRelease = workspace.selection.tracks().size() > 1 && workspace.selection.hasTrack (number);
+    if (! isSelectingOnRelease) workspace.selectTrack (number);
+}
+
+std::unique_ptr<CanvasDrag> TrackList::dragFor (Part part)
+{
+    using Edges = CanvasDrag::Edges;
+
+    OwnDrag::Parts parts;
+    parts.finish = [this] { finishDrag (true); };
+    parts.abandon = [this] { finishDrag (false); };
+    parts.edges = [this] { return moving ? Edges::upright : Edges::none; };
+    parts.move = [this, part] (const juce::MouseEvent& e)
+    {
+        if (part == Part::fader || part == Part::pan) dragValue (e);
+        else if (part == Part::edge)                  dragEdge (e);
+        else if (part == Part::name)                  dragRows (e);
+    };
+
+    // One swipe sets a whole column of buttons to the same state.
+    if (part == Part::mute || part == Part::solo)
+        parts.pass = [this, part] (const juce::MouseEvent& e) { if (const auto over = find (e.getPosition()); over.part == part) toggle (over.track, part); };
+
+    return std::make_unique<OwnDrag> (std::move (parts));
+}
+
+void TrackList::dragValue (const juce::MouseEvent& e)
 {
     const auto* row = layout.rowOf (pressed.track);
-    if (row == nullptr) return;
+    const auto* t = workspace.scene.track (pressed.track);
+    if (row == nullptr || t == nullptr || ! isRealDrag (e)) return;
+    const bool isLevel = pressed.part == Part::fader;
+    if (! change) change.emplace (workspace, (isLevel ? "Level of " : "Pan of ") + t->name);
 
-    switch (pressed.part)
-    {
-        // One swipe sets a whole column of buttons to the same state.
-        case Part::mute:
-        case Part::solo:
-            if (const auto over = find (e.getPosition()); over.part == pressed.part) toggle (over.track, over.part);
-            break;
-
-        case Part::fader:
-        {
-            if (! change) break;
-            e.source.enableUnboundedMouseMovement (true);
-            const auto width = placesOf (*row, *workspace.scene.track (pressed.track)).fader.getWidth();
-            const auto level = levelSpec.range.convertFrom0to1 (faderDrag.move ((e.position.x - e.mouseDownPosition.x) / width, e.mods.isShiftDown()));
-            (void) change->update ({ { trackRef (pressed.track), "vol", juce::String (level, 2).toStdString() } });
-            break;
-        }
-
-        case Part::edge:
-        {
-            const int height = juce::jlimit (ArrangementState::smallest, ArrangementState::largest, heightBefore + e.getDistanceFromDragStartY());
-            state.heights[pressed.track] = height;
-            if (onLayoutChanged) onLayoutChanged();
-            break;
-        }
-
-        case Part::name:
-        {
-            if (! isRealDrag (e)) break;
-            const int y = e.y + state.top();
-            const auto* over = layout.rowOrLanesAt (juce::jlimit (0, juce::jmax (0, layout.totalHeight() - 1), y));
-            const int place = over == nullptr ? 0 : y < over->y + over->height / 2 ? over->y : over->end();
-            if (std::exchange (insertionY, place) != place) repaint();
-            break;
-        }
-
-        case Part::arm:
-        case Part::fold:
-        case Part::automation:
-        case Part::silence:
-        case Part::none:    break;
-    }
+    // A knob goes up and to the right.
+    e.source.enableUnboundedMouseMovement (true);
+    const auto by = e.position - e.mouseDownPosition;
+    const auto fraction = valueDrag.move (isLevel ? by.x / (float) placesOf (*row, *t).fader.getWidth() : (by.x - by.y) / 150.0f, e.mods.isShiftDown());
+    if (isLevel) (void) change->update ({ { trackRef (pressed.track), "vol", juce::String (levelRange().convertFrom0to1 (fraction), 2).toStdString() } });
+    else         (void) change->update ({ { trackRef (pressed.track), "pan", juce::String (std::abs (fraction - 0.5) < 0.02 ? 0.0 : std::round (fraction * 200.0 - 100.0)).toStdString() } });
 }
+
+/** All selected rows get the same height. */
+void TrackList::dragEdge (const juce::MouseEvent& e)
+{
+    if (! isRealDrag (e)) return;
+    const int height = juce::jlimit (ArrangementState::smallest, ArrangementState::largest, heightBefore + e.getDistanceFromDragStartY());
+    for (int track : trackactions::chosen (workspace, pressed.track)) state.heights[track] = height;
+    if (onLayoutChanged) onLayoutChanged();
+}
+
+void TrackList::mouseDrag (const juce::MouseEvent& e)       { timeline.drag (e); }
 
 void TrackList::mouseUp (const juce::MouseEvent& e)
 {
-    if (change) change->commit();
-    change.reset();
-    if (insertionY >= 0) dropTrack();
-    insertionY = -1;
-    pressed = {};
+    timeline.release (e);
     hovered = find (e.getPosition());
     repaint();
 }
 
-void TrackList::dropTrack()
+void TrackList::finishDrag (bool shouldKeep)
 {
-    const auto* above = insertionY > 0 ? layout.rowOrLanesAt (insertionY - 1) : nullptr;
-    if (above != nullptr && above->track == masterChannel) above = layout.rows().size() > 1 ? above - 1 : nullptr;
-    if (above != nullptr && above->track == pressed.track) return;
-
-    commands::TrackMove::Args args { { TrackRef { pressed.track } }, {}, {} };
-
-    // Below the header of an open group means inside it.
-    if (above != nullptr && above->isGroup && state.folded.count (above->track) == 0) args.in = TrackRef { above->track };
-    else if (above != nullptr)                                                        args.after = TrackRef { above->track };
-    workspace.perform<commands::TrackMove> (args);
-}
-
-bool TrackList::cancelDrag()
-{
-    const bool wasDragging = change.has_value() || insertionY >= 0;
+    if (change && shouldKeep) change->commit();
     change.reset();
-    insertionY = -1;
+
+    if (std::exchange (moving, {}))
+    {
+        layout.lift ({}, 0);
+        if (onLayoutChanged) onLayoutChanged();     // which groups are folded was settled when it began
+    }
+    else if (shouldKeep && isSelectingOnRelease && pressed.part == Part::name) workspace.selectTrack (pressed.track);
+
+    isSelectingOnRelease = false;
     pressed = {};
     repaint();
-    return wasDragging;
 }
 
 void TrackList::mouseMove (const juce::MouseEvent& e)
@@ -200,7 +226,7 @@ void TrackList::mouseDoubleClick (const juce::MouseEvent& e)
 
     if (over.part == Part::edge)
     {
-        state.heights.erase (over.track);
+        for (int track : trackactions::chosen (workspace, over.track)) state.heights.erase (track);
         if (onLayoutChanged) onLayoutChanged();
     }
 }
@@ -223,20 +249,10 @@ void TrackList::cure (int number)
         case Cause::noInstrument:   servicesOf (*this).pick ({ .what = PickerRequest::What::changeSound, .track = number, .from = localAreaToGlobal (placesOf (*row, *t).silence) }); break;
         case Cause::pluginMissing:  workspace.open ({ .view = View::sound }); break;
         case Cause::muted:          workspace.setProperty (trackRef (why.by != 0 ? why.by : number), "mute", "off"); break;
-        case Cause::otherSoloed:    unsoloAll(); break;
+        case Cause::otherSoloed:    trackactions::unsoloAll (workspace); break;
         case Cause::levelDown:      workspace.setProperty (trackRef (number), "vol", "0"); break;
         case Cause::none:           break;
     }
-}
-
-/** One click has to be enough, also when several are soloed. */
-void TrackList::unsoloAll()
-{
-    ProjectDrag off (workspace, "Unsolo");
-    std::vector<commands::Session::PropertyValue> values;
-    for (auto& t : workspace.scene.trackList()) if (t.solo) values.push_back ({ trackRef (t.number), "solo", "off" });
-    if (const auto status = off.update (values); ! status) return workspace.report (status.error());
-    off.commit();
 }
 
 /** What a click on the reason does. */
@@ -291,7 +307,7 @@ Hint TrackList::hintAt (juce::Point<int> p, juce::ModifierKeys)
     if (const auto* lane = pressed.track == 0 ? layout.laneAt (p.y + state.top()) : nullptr) return { values.nameOf (lane->key) + ", automation", { { "Right click", "Menu" } } };
     const auto over = pressed.track != 0 ? pressed : find (p);
     const auto* t = workspace.scene.track (over.track);
-    if (t == nullptr) return { "Tracks", { { shortcutText (Action::addTrack), "Add a sound" } } };
+    if (t == nullptr) return { "Tracks", { { shortcutText (Action::addTrack), "New track" } } };
 
     switch (over.part)
     {
@@ -299,9 +315,11 @@ Hint TrackList::hintAt (juce::Point<int> p, juce::ModifierKeys)
                                      { { "Click", workspace.recording.isArmed (t->number) ? "Don't record" : "Get ready to record" }, { "Right click", "Choose the input" } } };
         case Part::automation: return { t->name + ", automation", { { "Click", state.openLanes.count (t->number) > 0 ? "Hide" : "Show" }, { shortcutText (Action::showAutomation), "Shortcut" } } };
         case Part::mute:    return { t->name + ", mute", { { "Click", t->mute ? "Unmute" : "Mute" }, { "Drag", "Several tracks" }, { "M", "Shortcut" } } };
-        case Part::solo:    return { t->name + ", solo", { { "Click", t->solo ? "Unsolo" : "Solo" }, { "Drag", "Several tracks" }, { "S", "Shortcut" } } };
+        case Part::solo:    return { t->name + ", solo", { { "Click", t->solo ? "Unsolo" : "Solo" }, { "Alt click", "Hear only this one, and back" }, { "Drag", "Several tracks" }, { "S", "Shortcut" } } };
         case Part::fader:   return { t->name + ", " + decibelText (t->volume) + " dB", { { "Drag", "Level" }, { "Shift drag", "Fine" }, { "Alt click", "0 dB" } } };
-        case Part::fold:    return { t->name, { { "Click", state.folded.count (t->number) > 0 ? "Show its tracks" : "Hide its tracks" } } };
+        case Part::pan:     return { t->name + ", pan " + (t->pan == 0.0 ? juce::String ("in the middle") : juce::String (std::abs (juce::roundToInt (t->pan))) + (t->pan < 0 ? " left" : " right")),
+                                     { { "Drag", "Pan" }, { "Shift drag", "Fine" }, { "Alt click", "Middle" } } };
+        case Part::fold:    return { t->name, { { "Click", layout.isFolded (t->number) ? "Show its tracks" : "Hide its tracks" } } };
         case Part::silence: return { t->name + ": " + workspace.scene.silenceText (t->number), { { "Click", cureOf (t->number) } } };
         case Part::edge:    return { t->name, { { "Drag", "Height" }, { "Double click", "Usual height" } } };
         case Part::name:
@@ -309,6 +327,6 @@ Hint TrackList::hintAt (juce::Point<int> p, juce::ModifierKeys)
     }
 
     const auto why = workspace.scene.silenceText (t->number);
-    return { why.isEmpty() ? t->name : t->name + ": " + why, { { "Click", "Select" }, { "Double click", "Rename" }, { "Drag", "Reorder" }, { "Right click", "Menu" } } };
+    return { why.isEmpty() ? t->name : t->name + ": " + why, { { "Click", "Select" }, { "Ctrl or Shift click", "Several" }, { "Double click", "Rename" }, { "Drag", "Move" }, { "Right click", "Menu" } } };
 }
 }

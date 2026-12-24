@@ -118,7 +118,7 @@ void MixerView::setSend (int from, int to, double db)
     const auto own = std::find_if (sendsBefore->begin(), sendsBefore->end(), [&] (auto& s) { return s.from == from; });
     if (own == sendsBefore->end()) return;
 
-    const auto status = change->update ([&] (commands::Transaction& t) -> Status
+    const auto status = change->updateWith ([&] (commands::Transaction& t) -> Status
     {
         for (auto& s : *sendsBefore)
         {

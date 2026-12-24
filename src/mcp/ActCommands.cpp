@@ -56,7 +56,7 @@ struct Loop
 
     static Result<std::string> run (const Args& a, const ActContext& c)
     {
-        if (a.around.has_value() + a.bars.has_value() + a.clip.has_value() != 1) return Error { "say one of 'song', 'on', 'off', bars=3..5 or clip=c4" };
+        if (a.around.has_value() + a.bars.has_value() + a.clip.has_value() > 1) return Error { "say one of 'song', 'on', 'off', bars=3..5 or clip=c4" };
 
         if (a.bars)                         c.playback.loopBars (*a.bars);
         else if (a.clip)
@@ -64,10 +64,10 @@ struct Loop
             if (! c.session.project().exists (*a.clip)) return Error { "there is no " + Ref (*a.clip).toString() };
             c.playback.loopClip (a.clip->number);
         }
-        else if (*a.around == "song")       c.playback.loopSong();
-        else if (*a.around == "on")         c.playback.setLooping (true);
-        else if (*a.around == "off")        c.playback.setLooping (false);
-        else return Error { "'" + *a.around + "' isn't song, on or off" };
+        else if (a.around == "song")        c.playback.loopSong();
+        else if (a.around == "on")          c.playback.setLooping (true);
+        else if (a.around == "off")         c.playback.setLooping (false);
+        else if (a.around) return Error { "'" + *a.around + "' isn't song, on or off" };
 
         return "loop=" + songloop::describe (c.session.project());
     }

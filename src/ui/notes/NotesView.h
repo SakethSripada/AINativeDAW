@@ -4,6 +4,7 @@
 #include "ui/controls/EmptyEditor.h"
 #include "ui/controls/PatternBar.h"
 #include "ui/controls/SwingButton.h"
+#include "ui/controls/ToolRow.h"
 #include "ui/controls/TimeRuler.h"
 #include "ui/controls/VelocityLane.h"
 #include "ui/notes/HiddenNotes.h"
@@ -51,6 +52,7 @@ private:
            quantize { "Quantize", Icon::none, "Quantize", Button::Face::solid },
            noteTools { "Note tools", Icon::none, "Tools", Button::Face::solid }, listen { "Hear notes while writing", Icon::headphones };
     SwingButton swing;
+    ToolRow toolRow;
     NotesCanvas canvas;
     TimeRuler ruler;
     KeyStrip keys;
@@ -60,12 +62,18 @@ private:
     juce::ScrollBar vertical { true }, horizontal { false };
     EmptyState empty;
     AudioView audio;
-    juce::Rectangle<int> magnetArea;
     int shownPattern = 0, shownTrack = 0;
-    Ticks shownEnd = -1;
+    std::pair<Ticks, Ticks> shownEnds;          // of the pattern and of the clip
+    bool rowsAreOld = false;                    // changed during a drag, which needs them where they are
+
+    /** What is looked at: the pitch in the middle, and how far down its row the middle is. Pixels
+        from the top would lead elsewhere once the rows are higher or folded. */
+    struct Place { TimeAxis axis; int pitch = 60; double inside = 0.5; int rowHeight = 1; };
+    Place placeNow() const;
+    double scrollTo (const Place&) const;
 
     /** Where each lane of each pattern was looked at last, by pattern and track. */
-    std::map<std::pair<int, int>, NotesPlace> places;
+    std::map<std::pair<int, int>, Place> places;
     bool needsPlace = true;
     std::optional<Ticks> wanted;                // a time to look at, once there is a view
 
@@ -82,6 +90,7 @@ private:
 
     void update();
     void updateAudio();
+    void updateTools();
     void rebuildRows();
     NotesToShow whatToShow() const;
     void look (NotesPlace);

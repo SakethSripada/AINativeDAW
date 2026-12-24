@@ -51,7 +51,7 @@ void Views::solve()
 {
     tree = now.maximized ? *now.group (*now.maximized) : now.main;
     tree.isFolded = false;
-    shown = layout::solve (tree, room);
+    shown = layout::solve (tree, room, now.asked);
 }
 
 void Views::setArea (juce::Rectangle<int> area)
@@ -70,42 +70,40 @@ void Views::set (layout::Layout next, bool shouldGlide)
     listeners.call ([=] (Listener& l) { l.viewsChanged (shouldGlide); });
 }
 
-/** What isn't part of a change keeps the size that is seen, so the sizes are written down first. */
 void Views::change (const std::function<void (layout::Layout&)>& edit, bool shouldGlide)
 {
     auto next = now;
-    if (! room.isEmpty()) layout::settle (next.main, room);
-    const auto before = next;
     edit (next);
-    if (next == before) return;
+    if (next == now) return;
+
+    // When views come, go or move, the others keep the size that is seen, so the sizes are written down first.
+    // Any other change leaves them alone: a small window may only have squeezed them for a while.
+    if (! room.isEmpty() && ! layout::hasSameGroups (next.main, now.main))
+    {
+        next = now;
+        layout::settle (next, room);
+        edit (next);
+    }
     set (std::move (next), shouldGlide);
     keep();
 }
 
-void Views::open (View v)
+/** A change after which a view can be seen, also in a small window. */
+void Views::bring (View v, const std::function<void (layout::Layout&)>& edit)
 {
     if (! has (v)) return;
-
     change ([&] (layout::Layout& l)
     {
-        l.open (v);
-        if (l.maximized) return;
-
-        // In a small window others make room for what was asked for, those first that matter least.
-        for (int i = numViews; --i > 0;)
-        {
-            const auto solved = layout::solve (l.main, room);
-            const auto* place = solved.groupOf (l.main, v);
-            if (place == nullptr || ! place->isFolded) return;
-            if (const auto* g = l.group ((View) i); g != nullptr && ! g->isFolded && ! g->contains (v) && ! g->contains (View::song)) l.fold ((View) i, true);
-        }
+        edit (l);
+        if (! l.maximized) layout::ask (l, v, room);
     });
 }
 
+void Views::open (View v)                       { bring (v, [=] (auto& l) { l.open (v); }); }
+void Views::maximize (View v, bool should)      { bring (v, [=] (auto& l) { l.maximize (v, should); }); }
 void Views::close (View v)                      { change ([=] (auto& l) { l.close (v); }); }
-void Views::fold (View v, bool should)          { change ([=] (auto& l) { l.fold (v, should); }); }
-void Views::maximize (View v, bool should)      { if (has (v)) change ([=] (auto& l) { l.maximize (v, should); }); }
-void Views::move (View v, const layout::Place& p, bool wholeGroup)      { if (has (v)) change ([&] (auto& l) { l.move (v, p, wholeGroup); }); }
+void Views::fold (View v)                       { change ([=] (auto& l) { l.fold (v); }); }
+void Views::move (View v, const layout::Place& p, bool wholeGroup)      { bring (v, [&] (auto& l) { l.move (v, p, wholeGroup); }); }
 
 //==============================================================================
 void Views::choose (const juce::String& name)
@@ -120,8 +118,9 @@ void Views::choose (const juce::String& name)
 void Views::saveAs (const juce::String& name)
 {
     auto l = now;
-    layout::settle (l.main, room);
+    layout::settle (l, room);
     l.maximized.reset();
+    l.asked.reset();
     layouts.save (name, l);
     layouts.setChosen (name);
 }

@@ -146,7 +146,7 @@ void WavetableSound::setSoundTargets (const VoiceContext& c, const Target& to)
         const auto& config = shared.sounds[sampleSound];
         const float start = at (d::sampleStart) * 0.01f;
         if (to.isFirst)          sample.start (config, shared.userSounds[sampleSound], start);
-        else if (to.isRestarted) sample.restart (start);
+        else if (isRestarted) sample.restart (start);
         sample.configure (config, shared.userSounds[sampleSound], fade);
         if (sample.isHeard())
             sample.setTarget (targetFor (sampleSound, p::sampleRoot, d::samplePitch, at (d::sampleFine), at (d::sampleLevel), at (d::samplePan)), samples, to.isFirst || ! wasSampleHeard, to.hasArrived);
@@ -156,7 +156,7 @@ void WavetableSound::setSoundTargets (const VoiceContext& c, const Target& to)
     {
         const auto& config = shared.sounds[grainSound];
         if (to.isFirst)          grains.start (config, shared.userSounds[grainSound], grainSeed, c.voiceRate());
-        else if (to.isRestarted) grains.restart();
+        else if (isRestarted) grains.restart();
         grains.configure (config, shared.userSounds[grainSound], fade);
         if (grains.isHeard())
             grains.setTarget ({ targetFor (grainSound, p::grainRoot, d::grainPitch, at (d::grainFine), at (d::grainLevel), at (d::grainPan)),
@@ -165,6 +165,8 @@ void WavetableSound::setSoundTargets (const VoiceContext& c, const Target& to)
                               samples, to.isFirst || ! wereGrainsHeard, to.hasArrived);
         wereGrainsHeard = grains.isHeard();
     }
+
+    isRestarted = false;
 }
 
 void WavetableSound::setTarget (const VoiceContext& c, const Target& to)

@@ -72,6 +72,7 @@ void ReverbDevice::prepare (const Setup& setup)
     shimmer.prepare (sampleRate);
     ducker.prepare (sampleRate);
     dryWet.prepare (sampleRate);
+    levels.prepare (sampleRate);
     bypassFade.prepare (sampleRate, setup.maxBlockSize, 0);
     plateShare.prepare (sampleRate, 0.1);
 
@@ -99,6 +100,7 @@ void ReverbDevice::reset()
     returning = returned = {};
     ducker.reset();
     dryWet.reset();
+    levels.reset();
     bypassFade.reset();
     gridPosition = 0;
     jumpToPredelay = true;
@@ -285,6 +287,7 @@ void ReverbDevice::process (Block& block)
         for (int i = 0; i < block.numSamples; ++i)
             channel[i] = isUsable (channel[i]) ? channel[i] : 0.0f;
 
+    levels.measureInput (block);
     bypassFade.capture (block.left, block.right, block.numSamples);
 
     for (int done = 0; done < block.numSamples;)
@@ -298,6 +301,7 @@ void ReverbDevice::process (Block& block)
         done += span.count;
     }
 
+    levels.measureOutput (block);
     bypassFade.apply (block.left, block.right, block.numSamples);
 }
 
