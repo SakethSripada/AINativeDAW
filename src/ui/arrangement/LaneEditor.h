@@ -43,6 +43,15 @@ public:
     /** Puts down what was copied from this lane or another. */
     void paste (const AutomationKey&, Ticks at);
 
+    /** The selected points of a lane, as far as they are still in its curve. Only one lane has any. */
+    std::vector<AutomationPoint> selectedOn (const AutomationKey&) const;
+    void select (const AutomationKey&, std::vector<AutomationPoint>);
+    bool hasSelection() const                           { return ! selectedOn (selectedKey).empty(); }
+    bool clearSelection();                              // whether there was one
+    void deleteSelected();
+    void copySelected();
+    void moveSelected (Ticks distance, float up);
+
     /** Between a level from 0 to 1 and a height in the canvas. */
     float yOf (const Lane&, float level) const;
     float levelAt (const Lane&, float y) const;
@@ -56,6 +65,8 @@ public:
 private:
     const LaneValues& values;
     Hit hovered;
+    AutomationKey selectedKey;
+    std::vector<AutomationPoint> selected;
 
     const std::vector<AutomationPoint>& pointsOf (const AutomationKey&) const;
     float xOf (Ticks) const;
@@ -63,8 +74,16 @@ private:
     void paintValue (juce::Graphics&, const Lane&, const AutomationPoint&) const;
     void askForValue (const AutomationKey&, int index);
     void showLineMenu (const AutomationKey&, int index, Ticks at);
-    TimeRange stretchAt (Ticks) const;
+    TimeRange stretchAt (const AutomationKey&, Ticks) const;
 };
+
+/** Whether two are the same point. A level that went through the project comes back a little rounded. */
+bool isSame (const AutomationPoint&, const AutomationPoint&);
+
+/** A curve with some of its points elsewhere, and where those are then. They take away the others that they
+    pass over, but not those that lay between them. */
+struct MovedPoints { std::vector<AutomationPoint> curve, moved; };
+MovedPoints movePoints (const std::vector<AutomationPoint>& curve, const std::vector<AutomationPoint>& which, Ticks distance, float up);
 
 /** Edits of a curve as one undo step. An empty curve removes the automation. */
 void setCurve (Workspace&, const AutomationKey&, std::vector<AutomationPoint>);

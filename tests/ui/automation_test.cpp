@@ -330,6 +330,69 @@ TEST_CASE_METHOD (Automated, "the control that was moved last is automated with 
     CHECK (std::any_of (lanes.begin(), lanes.end(), [&] (auto& l) { return l.key == AutomationKey { trackRef (bass), "pan" }; }));
 }
 
+TEST_CASE_METHOD (Automated, "several points of a lane are selected, moved, nudged and deleted at once", "[ui][automation][gesture]")
+{
+    const auto before = points();
+    auto& lanes = canvas().laneEditor();
+    const auto steps = session.undoableSteps().size();
+    const float high = before[1].level;
+
+    // A rectangle around the two in the middle.
+    drag (canvas(), at (bar + beat, 1.0f).translated (0, -5), at (4 * bar + beat, high - 0.2f));
+    REQUIRE (lanes.selectedOn (cutoff).size() == 2);
+    CHECK (session.undoableSteps().size() == steps);
+
+    SECTION ("dragged by one of them")
+    {
+        drag (canvas(), at (2 * bar, high), at (3 * bar, high - 0.3f));
+        REQUIRE (points().size() == 4);
+        CHECK (points()[0] == before[0]);
+        CHECK (points()[1].at == 3 * bar);
+        CHECK (points()[2].at == 5 * bar);
+        CHECK (points()[1].level < high - 0.2f);
+        CHECK (points()[1].level == Approx (points()[2].level).margin (0.001));
+        CHECK (session.undoableSteps().size() == steps + 1);
+        CHECK (lanes.selectedOn (cutoff).size() == 2);
+
+        // Past the last one, which goes.
+        drag (canvas(), at (3 * bar, points()[1].level), at (5 * bar, points()[1].level));
+        CHECK (points().size() == 3);
+    }
+
+    SECTION ("given up")
+    {
+        drag (canvas(), at (2 * bar, high), at (3 * bar, 0.2f), juce::ModifierKeys::leftButtonModifier, false);
+        REQUIRE (canvas().cancelDrag());
+        CHECK (points() == before);
+        CHECK (lanes.selectedOn (cutoff).size() == 2);
+        CHECK (view->song().stepBack());                    // then Escape lets go of them
+        CHECK_FALSE (lanes.hasSelection());
+    }
+
+    SECTION ("by keys")
+    {
+        view->song().performAction (Action::nudgeRight);
+        CHECK (points()[1].at == 3 * bar);
+        CHECK (points()[2].at == 5 * bar);
+        view->song().performAction (Action::nudgeDown);
+        CHECK (points()[1].level < high);
+        REQUIRE (view->song().canPerform (Action::remove));
+        view->song().performAction (Action::remove);
+        CHECK (points().size() == 2);
+        CHECK (scene().clipList().size() == 1);
+        CHECK_FALSE (lanes.hasSelection());
+    }
+
+    SECTION ("a clip takes the keys back")
+    {
+        view->state().selection.selectClip (1, keys, 1);
+        CHECK_FALSE (lanes.hasSelection());
+        view->song().performAction (Action::remove);
+        CHECK (scene().clipList().empty());
+        CHECK (points().size() == 4);
+    }
+}
+
 TEST_CASE_METHOD (Automated, "a stretch of a lane is copied to another place and another lane", "[ui][automation]")
 {
     const AutomationKey level { trackRef (bass), "vol" };
