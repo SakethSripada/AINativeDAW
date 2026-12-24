@@ -227,7 +227,7 @@ TEST_CASE ("a panel in the chain has its device's plate, and displays round thei
     ui.view->setSize (1440, 900);
     ui.view->state().selectTrack (1);
     ui.view->views().open (View::sound);
-    auto* panel = test::UiFixture::find<DevicePanel> (*ui.view);
+    auto* panel = test::UiFixture::find<DevicePanel> (*ui.view->views().pane (View::sound));
     REQUIRE (panel != nullptr);
 
     juce::Component inside;
