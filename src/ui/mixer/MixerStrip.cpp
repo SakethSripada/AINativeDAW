@@ -382,7 +382,7 @@ void MixerStrip::mouseUp (const juce::MouseEvent& e)
 
 void MixerStrip::addDeviceHere()
 {
-    servicesOf (*this).pick ({ .what = PickerRequest::What::effect, .track = channel, .from = localAreaToGlobal (layout().addSlot) });
+    servicesOf (*this).pick ({ .what = PickerRequest::What::effect, .track = channel, .keepsView = true, .from = localAreaToGlobal (layout().addSlot) });
 }
 
 void MixerStrip::mouseDoubleClick (const juce::MouseEvent& e)

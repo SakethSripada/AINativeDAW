@@ -29,6 +29,7 @@ struct PickerRequest
     What what = What::sound;
     int track = 0, afterDevice = 0;
     std::optional<DrumRow> drum {};
+    bool keepsView = false;                 // what is added is shown in a window, over the view that asked for it
     juce::Rectangle<int> from {};           // on the screen: what was clicked, to open beside it
     std::function<void()> onClosed {};      // whatever came of it
 };

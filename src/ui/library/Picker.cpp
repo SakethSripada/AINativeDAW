@@ -279,7 +279,7 @@ void Picker::addSound (const LibraryItem& chosen, bool shouldStay)
     auto& w = workspace;
     host.kept.noteUse (item.id());
     if (! shouldStay) setVisible (false);
-    if (! adding::run (w, plan.label, plan.script, shouldStay)) { setVisible (true); return; }
+    if (! adding::run (w, plan.label, plan.script, shouldStay ? adding::Then::stay : goal.keepsView() ? adding::Then::openWindow : adding::Then::go)) { setVisible (true); return; }
     if (! shouldStay) return close();
     added = plan.label.replace ("Add ", "Added ").replace ("Change ", "Changed ");
     listPlaces();

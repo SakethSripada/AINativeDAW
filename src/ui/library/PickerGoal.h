@@ -30,6 +30,7 @@ public:
 
     bool isForEffects() const               { return request.what == What::effect || ! device.empty(); }
     bool isChange() const                   { return request.what == What::changeSound || request.drum.has_value(); }
+    bool keepsView() const                  { return request.keepsView; }
 
     /** The first one is what is meant without choosing. */
     enum class Target { newTrack, drums, track };

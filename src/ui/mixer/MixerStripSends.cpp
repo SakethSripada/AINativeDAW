@@ -79,23 +79,39 @@ juce::String MixerStrip::returnScript (const std::vector<int>& from, const juce:
 
 void MixerStrip::showNewSendMenu()
 {
-    juce::PopupMenu menu;
+    juce::PopupMenu menu, others;
+    const auto from = group.tracksWith (channel);
+    const auto& returns = workspace.scene.receivers();
+    const auto isReturn = [&] (int number) { return std::find (returns.begin(), returns.end(), number) != returns.end(); };
+    const auto add = [&] (juce::PopupMenu& to, const juce::String& name, int number)
+    {
+        to.addItem (name, [this, number]
+        {
+            group.beginChange ("Add send");
+            group.setSend (channel, number, -12.0);
+            group.endChange (true);
+        });
+    };
+
+    // The returns that are there come first. Any other track can receive as well, but that is rarely meant.
+    bool hasReturns = false;
+    for (auto& t : workspace.scene.trackList())
+    {
+        if (std::find (from.begin(), from.end(), t.number) != from.end() || sendTo (t.number) != nullptr) continue;
+        if (! isReturn (t.number)) { add (others, juce::String::repeatedString ("   ", t.depth) + t.name, t.number); continue; }
+        if (! std::exchange (hasReturns, true)) menu.addSectionHeader ("Send to");
+        add (menu, t.name, t.number);
+    }
+
     menu.addSectionHeader ("New return");
     struct Kind { const char* label; const char* name; const char* device; };
     for (auto& k : { Kind { "Reverb", "Reverb", "reverb" }, Kind { "Delay", "Delay", "delay" }, Kind { "Empty", "Bus", "" } })
         menu.addItem (k.label, [this, k] { workspace.run ("Add return", returnScript (group.tracksWith (channel), k.name, k.device)); });
-    menu.addSectionHeader ("Send to");
 
-    for (auto& t : workspace.scene.trackList())
+    if (others.getNumItems() > 0)
     {
-        const auto from = group.tracksWith (channel);
-        if (std::find (from.begin(), from.end(), t.number) != from.end() || sendTo (t.number) != nullptr) continue;
-        menu.addItem (juce::String::repeatedString ("   ", t.depth) + t.name, [this, to = t.number]
-        {
-            group.beginChange ("Add send");
-            group.setSend (channel, to, -12.0);
-            group.endChange (true);
-        });
+        menu.addSeparator();
+        menu.addSubMenu ("Send to another track", others);
     }
 
     menu.showMenuAsync (juce::PopupMenu::Options().withDeletionCheck (*this).withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
