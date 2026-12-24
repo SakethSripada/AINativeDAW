@@ -5,6 +5,7 @@
 #include "mcp/AgentAccess.h"
 #include "mcp/protocol/Address.h"
 #include "platform/MessageThread.h"
+#include "plugins/PluginLibrary.h"
 #include "sampled/Packs.h"
 #include <csignal>
 #include <iostream>
@@ -47,6 +48,14 @@ int fail (const std::string& message)
 
 int main (int argc, char** argv)
 {
+    daw::MessageThread messageThread;
+
+    if (daw::plugins::startScanProcess (juce::StringArray (argv + 1, argc - 1).joinIntoString (" ")))
+    {
+        messageThread.run();
+        return 0;
+    }
+
     std::string address = daw::mcp::defaultAddress(), script;
     std::vector<juce::File> sampleFolders, exportFolders;
     juce::File presetFolder;
@@ -96,7 +105,6 @@ int main (int argc, char** argv)
     if (daw::sampled::packFolder().empty())
         daw::sampled::setApplicationPackFolder (daw::sampled::packsThatCameWith (juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName().toStdString()));
 
-    daw::MessageThread messageThread;
     if (presetFolder != juce::File()) daw::presets::setUserFolder (presetFolder);
     const auto engine = daw::createEngine ("AINativeDAW-headless");
     daw::commands::Session session (daw::createProject (*engine));
