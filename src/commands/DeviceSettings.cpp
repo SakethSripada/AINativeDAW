@@ -4,6 +4,8 @@
 #include "commands/DeviceCommands.h"
 #include "commands/Properties.h"
 #include "devices/DevicePlugin.h"
+#include "dsp/sample/SliceEdits.h"
+#include "model/AudioClips.h"
 
 namespace daw::commands
 {
@@ -20,6 +22,21 @@ const char* kindOf (const dsp::DataInfo& info)
     }
 
     return "text";
+}
+
+/** Changes to slices that nothing plays are allowed, because another sample may follow, but not without a word. */
+void noticeSlicesPastEnd (Transaction& t, const te::Plugin& device, const std::string& text)
+{
+    std::string error;
+    const auto edits = dsp::SliceEdits::parse (text, error);
+    const juce::String path = device.state[ids::sample].toString();
+    if (edits == nullptr || ! juce::File::isAbsolutePath (path)) return;
+    const auto sample = audioclips::examine (device.engine, juce::File (path));
+    if (! sample) return;
+
+    const auto isPast = [&] (double seconds) { return seconds >= sample->seconds; };
+    const auto count = std::ranges::count_if (edits->added, isPast) + std::ranges::count_if (edits->removed, isPast) + std::ranges::count_if (edits->tweaks, isPast, &dsp::SliceEdits::Tweak::seconds);
+    if (count > 0) t.notice (std::to_string (count) + " of these places " + (count > 1 ? "are" : "is") + " past the end and won't be heard; the sample is only " + printNumber (std::round (sample->seconds * 1000.0) / 1000.0, Unit::seconds) + " long");
 }
 }
 
@@ -49,7 +66,10 @@ PropertyInfo textSetting (const dsp::DataInfo& info, std::size_t index)
                 text = file->getFullPathName().toStdString();
             }
 
-            return deviceOf (t.project, ref)->setDataText (index, text, t.project.undo());
+            auto* device = deviceOf (t.project, ref);
+            if (const auto status = device->setDataText (index, text, t.project.undo()); ! status) return status;
+            if (info.id == "slices") noticeSlicesPastEnd (t, *device, text);
+            return Ok {};
         });
 }
 

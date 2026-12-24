@@ -17,7 +17,7 @@ struct AudioChop
 
     static constexpr auto args = std::tuple {
         arg ("clip", &Args::clip, "Audio clip"),
-        arg ("by",   &Args::by,   "hits, or a note length from the clip's start: 1/1, 1/2, 1/4, 1/8, 1/16 or 1/32")
+        arg ("by",   &Args::by,   "hits, or a note length from the clip's start: 1/1, 1/2, 1/4, 1/8, 1/16 or 1/32. 1/4 is a quarter note here, one beat")
     };
 
     static Result<Out> run (Transaction&, const Args&);

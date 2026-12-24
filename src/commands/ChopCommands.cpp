@@ -17,7 +17,8 @@ namespace
 {
 using notation::Ticks;
 
-constexpr int firstKey = 36;                            // the slicer's own first note
+constexpr int usualFirstKey = 36;                       // the slicer's own first note
+constexpr std::size_t mostSlices = dsp::SliceList::capacity - 1;       // one more is what comes before the first cut
 
 /** A place in the file that starts a slice, and when the clip gets there, from its start. */
 struct Hit { Ticks at = 0; double seconds = 0; };
@@ -108,18 +109,30 @@ Result<ClipRef> AudioChop::run (Transaction& t, const Args& a)
     else
     {
         const auto source = dsp::SliceSource::analyse (*sample);
+        const auto lines = timing.lines (clip.start, clip.end());
+
+        // A slicer has a key for each slice, so hits elsewhere in a long file must not use them up.
+        double from = std::numeric_limits<double>::max(), to = 0;
+        for (std::size_t i = 0; i < lines.size(); ++i)
+        {
+            const auto stop = i + 1 < lines.size() ? lines[i + 1].at : clip.end();
+            from = std::min (from, lines[i].seconds);
+            to = std::max (to, lines[i].seconds + (double) (stop - lines[i].at) * lines[i].perTick);
+        }
+        std::erase_if (source->rhythm.onsets, [&, rate = (*sample)->sampleRate()] (auto& o) { return (double) o.frame < from * rate || (double) o.frame > to * rate; });
+
         for (auto& slice : dsp::findSlices (*source, {})) places.push_back ((double) slice.start / (*sample)->sampleRate());
-        hits = hitsIn (timing.lines (clip.start, clip.end()), clip.start, clip.end(), places);
+        hits = hitsIn (lines, clip.start, clip.end(), places);
     }
 
     dsp::SliceEdits edits;
     edits.added = cutsFor (hits, timing, clip.start, (*sample)->sampleRate());
 
-    // The slicer has one more slice, from the start of the file to the first cut.
-    if (edits.added.size() >= dsp::SliceEdits::mostOfEach - 1)
-        return Error { "that makes " + std::to_string (edits.added.size()) + " slices, and there are only keys for 127; split the clip first, or cut longer notes" };
+    if (edits.added.size() > mostSlices)
+        return Error { "that makes " + std::string (spacing ? "" : "at least ") + std::to_string (edits.added.size()) + " slices, and there are only keys for " + std::to_string (mostSlices) + "; split the clip first, or cut longer notes" };
 
     const auto slices = dsp::findSlices ({ .audio = *sample }, { .mode = dsp::SliceMode::manual }, edits);
+    const int firstKey = std::min (usualFirstKey, 128 - (int) slices.size());
     const auto keyOf = [&] (double seconds)
     {
         const auto frame = std::llround (seconds * (*sample)->sampleRate());
@@ -131,7 +144,7 @@ Result<ClipRef> AudioChop::run (Transaction& t, const Args& a)
     for (std::size_t i = 0; i < hits.size(); ++i)
     {
         const auto end = i + 1 < hits.size() ? hits[i + 1].at : clip.length;
-        if (const int key = keyOf (hits[i].seconds); key < 128 && end > hits[i].at) notes.push_back ({ .start = hits[i].at, .pitch = key, .length = end - hits[i].at, .velocity = 127 });
+        if (end > hits[i].at) notes.push_back ({ .start = hits[i].at, .pitch = keyOf (hits[i].seconds), .length = end - hits[i].at, .velocity = 127 });
     }
 
     const auto name = clips::nameOf (clip) + " chops";
@@ -142,6 +155,7 @@ Result<ClipRef> AudioChop::run (Transaction& t, const Args& a)
 
     std::vector<std::pair<std::string_view, std::string>> settings {
         { "sample", file.getFullPathName().toStdString() }, { "slices", edits.toString() }, { "sliceMode", "Manual" }, { "playMode", "Gate" }, { "fadeOut", "1ms" } };
+    if (firstKey != usualFirstKey) settings.push_back ({ "baseNote", std::to_string (firstKey) });
     if (reading.pitch != 0) settings.push_back ({ "pitch", printNumber (reading.pitch, Unit::semitones) });
     if (const auto gain = clip.audio->getGainDB(); gain != 0) settings.push_back ({ "level", printNumber (std::min (12.0f, gain), Unit::decibels) });
 

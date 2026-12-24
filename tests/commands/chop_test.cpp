@@ -149,3 +149,53 @@ TEST_CASE_METHOD (Fixture, "a sampler finds the root of its sample", "[chop]")
     CHECK (contains (errorFrom ("sampler.findRoot(d1)"), "no clear pitch"));
     CHECK (contains (errorFrom ("d = device.add(t1, 'utility'); sampler.findRoot(d)"), "not a sampler"));
 }
+
+TEST_CASE_METHOD (Fixture, "a later part of a long recording is chopped at its own hits", "[chop]")
+{
+    // Forty seconds of sixteenths are 320 hits, far more than a slicer has keys.
+    std::vector<float> audio (40 * 44100);
+    juce::Random random (4);
+    for (int hit = 0; hit < 320; ++hit)
+        for (int i = 0; i < 4000; ++i) audio[(std::size_t) (hit * 5512 + i)] += 0.6f * std::exp (-(float) i / 500.0f) * (random.nextFloat() * 2.0f - 1.0f);
+
+    run ("song.tempo = 120; t = track.add('Song'); c = audio.add(t, '" + write ("song.wav", audio) + "', at=1); clip.split(c, at=17)");
+    run ("clip.trim(c2, end=18)");
+    run ("audio.chop(c2)");
+    const auto notes = notesOf (session.project(), 3);
+    CHECK (notes.size() >= 15);
+    CHECK (notes.size() <= 18);
+    CHECK (notes.front().pitch >= 36);
+}
+
+TEST_CASE_METHOD (Fixture, "a clip with more slices than keys above C2 starts lower down", "[chop]")
+{
+    std::vector<float> audio (65 * 44100);
+    for (std::size_t i = 0; i < audio.size(); ++i) audio[i] = 0.3f * std::sin ((float) i * 0.05f);
+    const auto path = write ("tone.wav", audio);
+    run ("song.tempo = 120; t = track.add('Song'); audio.add(t, '" + path + "', at=1, len=30bar)");
+    const auto outcome = run ("audio.chop(c1, by='1/4')");
+    REQUIRE (outcome.notices.size() == 1);
+    INFO (outcome.notices.front());
+    CHECK (contains (outcome.notices.front(), "120 slices on "));
+
+    const auto notes = notesOf (session.project(), 2);
+    REQUIRE (notes.size() == 120);
+    CHECK (notes.back().start == 119 * beat);
+    CHECK (notes.back().pitch == 127);
+    CHECK (contains (get ("d1.baseNote"), "=8"));
+    CHECK (contains (get ("c2"), "c2 1..31"));
+
+    // And both ends of it are heard as they were.
+    REQUIRE (session.undo());
+    CHECK (contains (errorFrom ("c1.len = 32bar; audio.chop(c1, by='1/4')"), "only keys for 127"));
+}
+
+TEST_CASE_METHOD (Fixture, "slice changes past the end of the sample are pointed out", "[chop]")
+{
+    run ("song.tempo = 120; t = track.add('Loop'); c = audio.add(t, '" + loop() + "', at=1, tempo=120); audio.chop(c, by='1/4')");
+    CHECK (run ("d1.slices = '+0.5 0.6:gain=-3'").notices.empty());
+    const auto notices = run ("d1.slices = '+0.5 +99 99:reverse'").notices;
+    REQUIRE (notices.size() == 1);
+    CHECK (contains (notices.front(), "2 of these places are past the end"));
+    CHECK (contains (notices.front(), "only 4s long"));
+}
