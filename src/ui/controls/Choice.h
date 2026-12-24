@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/controls/Button.h"
+#include "ui/support/WheelTurn.h"
 
 namespace daw::ui
 {
@@ -76,7 +77,7 @@ private:
     juce::String textWhenNone;
     int selected = 0;
     bool isOpen = false, isStrong = false;
-    juce::uint32 lastWheel = 0;
+    WheelSteps wheel;
 
     const Item* current() const;
     TextStyle style() const                 { return isStrong ? TextStyle::strong : TextStyle::body; }

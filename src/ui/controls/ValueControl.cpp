@@ -1,5 +1,7 @@
 #include "ValueControl.h"
 #include "ui/controls/LevelScale.h"
+#include "ui/support/FrameClock.h"
+#include "ui/support/WheelTurn.h"
 
 namespace daw::ui
 {
@@ -37,6 +39,27 @@ ValueSpec ValueSpec::pan (juce::String name)
     return s;
 }
 
+/** Ends the edit when the wheel has rested for a moment. One turn of it is one undo step. */
+class ValueControl::WheelEdit final : public FrameClock::Client
+{
+public:
+    explicit WheelEdit (ValueControl& c) : control (c)  { clock->add (*this); }
+    ~WheelEdit() override                               { clock->remove (*this); }
+
+    void turned()                                       { lastTurn.reset(); }
+
+private:
+    ValueControl& control;
+    juce::SharedResourcePointer<FrameClock> clock;
+    std::optional<double> lastTurn;                     // by the clock's time, known from the next frame on
+
+    void frame (double seconds) override
+    {
+        if (! lastTurn) lastTurn = seconds;
+        else if (seconds - *lastTurn >= 0.4) control.finishWheel();
+    }
+};
+
 ValueControl::ValueControl (ValueSpec s) : details (std::move (s)), value (details.initial)
 {
     setTitle (details.name);
@@ -65,7 +88,7 @@ bool ValueControl::cancelDrag()
 
 void ValueControl::setValue (double v)
 {
-    if (dragging || wheeling || v == value) return;
+    if (dragging || wheelEdit != nullptr || v == value) return;
     value = v;
     repaint();
 }
@@ -157,25 +180,24 @@ void ValueControl::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseW
     if (! isEnabled() || dragging || juce::Time::getMillisecondCounter() - enteredAt < 150)
         return juce::Component::mouseWheelMove (e, wheel);
 
-    if (! wheeling)
+    if (wheelEdit == nullptr)
     {
         finishWheelEdit();
-        wheeling = true;
+        wheelEdit = std::make_unique<WheelEdit> (*this);
         wheelOwner = this;
         if (onBegin) onBegin();
     }
 
-    const double notches = (wheel.isReversed ? -1.0 : 1.0) * (std::abs (wheel.deltaY) > std::abs (wheel.deltaX) ? wheel.deltaY : wheel.deltaX) * 4.0;
+    const double notches = WheelTurn (wheel).up * 4.0;
     const double by = juce::jmax (0.01, details.range.interval / (details.range.end - details.range.start)) * (e.mods.isShiftDown() ? 0.1 : 1.0);
     change (details.range.convertFrom0to1 (juce::jlimit (0.0, 1.0, fraction() + notches * by)));
-    startTimer (400);       // one turn of the wheel is one undo step
+    if (wheelEdit != nullptr) wheelEdit->turned();
 }
 
 void ValueControl::finishWheel()
 {
-    stopTimer();
     if (wheelOwner == this) wheelOwner = nullptr;
-    if (std::exchange (wheeling, false) && onEnd) onEnd (true);
+    if (const auto finished = std::move (wheelEdit); finished != nullptr && onEnd) onEnd (true);
 }
 
 bool ValueControl::keyPressed (const juce::KeyPress& key)

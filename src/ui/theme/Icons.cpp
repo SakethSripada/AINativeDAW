@@ -56,6 +56,21 @@ Source sourceOf (Icon icon)
         case Icon::package:         return { lucide::package, 24 };
         case Icon::cable:           return { lucide::cable, 24 };
 
+        case Icon::library:         return { lucide::library, 24 };
+        case Icon::star:            return { lucide::star, 24 };
+        case Icon::heart:           return { lucide::heart, 24 };
+        case Icon::history:         return { lucide::history, 24 };
+        case Icon::plug:            return { lucide::plug, 24 };
+        case Icon::audioFile:       return { lucide::fileHeadphone, 24 };
+        case Icon::emptyTrack:      return { lucide::squareDashed, 24 };
+        case Icon::pulse:           return { lucide::activity, 24 };
+        case Icon::guitar:          return { lucide::guitar, 24 };
+        case Icon::wind:            return { lucide::wind, 24 };
+        case Icon::singer:          return { lucide::micVocal, 24 };
+        case Icon::sparkles:        return { lucide::sparkles, 24 };
+        case Icon::pause:           return { lucide::pause, 24 };
+        case Icon::volume:          return { lucide::volume, 24 };
+
         case Icon::steps:           return { "M1.5 4.5h3v3h-3zM6.5 4.5h3v3h-3zM11.5 4.5h3v3h-3zM1.5 10.5h3M6.5 10.5h3M11.5 10.5h3", 16 };
         case Icon::notes:           return { "M1.5 4.5h5M8 8h6.5M4 11.5h5", 16 };
         case Icon::mixer:           return { "M3.5 2v12M8 2v12M12.5 2v12M2 9.5h3v1h-3zM6.5 4.5h3v1h-3zM11 7.5h3v1h-3z", 16 };
@@ -63,6 +78,8 @@ Source sourceOf (Icon icon)
         case Icon::arrange:         return { "M1.5 4h6M9.5 4h5M4 8h7M1.5 12h4M8 12h6.5", 16 };
         case Icon::metronome:       return { "M5.5 2.5h5l2.5 11H3zM8 10.5l4.5-6", 16 };
         case Icon::automation:      return { "M1.5 11.5h3l5-7h5M4 10h2v2h-2zM8.5 3.5h2v2h-2z", 16 };
+        case Icon::bassWave:        return { "M1 8c1.2-6.5 3-6.5 4.7 0s3 6.5 4.7 0 2.9-6 4.6-1.5", 16 };
+        case Icon::more:            return { "M3 5l3 3-3 3M8 5l3 3-3 3", 16 };
         case Icon::none:            break;
     }
 
@@ -102,6 +119,21 @@ void drawIcon (juce::Graphics& g, Icon icon, juce::Rectangle<float> area, float 
     if (icon == Icon::none) return;
     const auto corner = area.getCentre() - juce::Point (size / 2.0f, size / 2.0f);
     g.fillPath (outlineOf (icon, size, filled), juce::AffineTransform::translation (corner));
+}
+
+void drawGlyph (juce::Graphics& g, const char* path, juce::Point<float> center, float size, float stroke)
+{
+    static std::map<std::tuple<const char*, float, float>, juce::Path> cache;
+    const auto [entry, isNew] = cache.try_emplace ({ path, size, stroke });
+
+    if (isNew)
+    {
+        auto shape = juce::Drawable::parseSVGPath (path);
+        shape.applyTransform (juce::AffineTransform::scale (size / 24.0f));
+        juce::PathStrokeType (stroke * size / 24.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded).createStrokedPath (entry->second, shape, {}, 4.0f);
+    }
+
+    g.fillPath (entry->second, juce::AffineTransform::translation (center.x - size / 2.0f, center.y - size / 2.0f));
 }
 
 std::unique_ptr<juce::Drawable> iconDrawable (Icon icon, juce::Colour c)
