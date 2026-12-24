@@ -64,6 +64,7 @@ inline const juce::Identifier startsPresetChain { "dawStartsPresetChain" };    /
 // On audio clips, beside what the engine keeps itself.
 inline const juce::Identifier fileTempo   { "dawFileTempo" };    // beats per minute
 inline const juce::Identifier keepsPitch  { "dawKeepsPitch" };   // when the speed changes
+inline const juce::Identifier sendsMuted  { "dawSendsMuted" };   // on a send, while only what it goes to is rendered
 inline const juce::Identifier loops       { "dawLoops" };
 inline const juce::Identifier fileBeats   { "dawFileBeats" };    // markers, as text
 inline const juce::Identifier loopFrom    { "dawLoopFrom" };     // the part of the file that repeats, in seconds

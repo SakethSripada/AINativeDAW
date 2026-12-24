@@ -22,6 +22,7 @@ public:
 private:
     juce::Array<te::EditItemID> heardTracks, mutedTracks;
     std::vector<te::Plugin::Ptr> silencers;
+    std::vector<juce::ValueTree> sends;                 // of the tracks that aren't heard themselves
 
     static void addSourcesOf (te::Track&, std::vector<te::Track*>& found);
 };

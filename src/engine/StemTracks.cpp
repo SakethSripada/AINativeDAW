@@ -1,4 +1,5 @@
 #include "StemTracks.h"
+#include "model/Ids.h"
 #include "modulation/Modulator.h"
 
 namespace daw
@@ -30,6 +31,7 @@ StemTracks::StemTracks (te::Track& target)
         else if (dynamic_cast<te::AudioTrack*> (track) != nullptr)
         {
             mutedTracks.add (track->itemID);
+            for (auto* send : track->pluginList.getPluginsOfType<te::AuxSendPlugin>()) sends.push_back (send->state.setProperty (ids::sendsMuted, true, nullptr));
         }
         else
         {
@@ -46,6 +48,7 @@ StemTracks::StemTracks (te::Track& target)
 StemTracks::~StemTracks()
 {
     for (auto& silencer : silencers) silencer->deleteFromParent();
+    for (auto& send : sends) send.removeProperty (ids::sendsMuted, nullptr);
 }
 
 void StemTracks::addSourcesOf (te::Track& track, std::vector<te::Track*>& found)
