@@ -79,6 +79,22 @@ TEST_CASE_METHOD (Fixture, "part of a proposal brings the parts it uses", "[prop
     CHECK (session.project().tracks().size() == 3);
 }
 
+TEST_CASE_METHOD (Fixture, "part of a proposal brings the parts whose settings it moves", "[proposals]")
+{
+    const auto script = "## sound\nk = track.add('Bass')\nf = device.add(k, 'filter')\n"
+                        "## movement\nm = mod.add(k, lfo)\nmod.route(m, f.cutoff, 40%)\n"
+                        "## build\nautomation.set(f.resonance, '1=0% 5=50%')\n"
+                        "## hat\ntrack.add('Hat')";
+
+    for (const auto* part : { "movement", "build" })
+    {
+        const auto outcome = proposals.accept (propose (script), { part });
+        if (! outcome) FAIL (outcome.error().message);
+        CHECK (session.project().tracks().size() == 1);
+        REQUIRE (session.undo());
+    }
+}
+
 TEST_CASE_METHOD (Fixture, "a proposal doesn't overwrite what the user did since", "[proposals]")
 {
     run ("track.add('Kick'); track.add('Hat')");

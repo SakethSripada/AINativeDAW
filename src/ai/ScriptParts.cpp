@@ -9,7 +9,8 @@ namespace
 {
 void collectWords (const script::Expression& e, std::set<std::string>& words)
 {
-    if (e.type == script::Expression::Type::word) words.insert (e.text);
+    // The object of "f.cutoff" is f.
+    if (e.type == script::Expression::Type::word) words.insert (e.text.substr (0, e.text.find ('.')));
     for (auto& item : e.items) collectWords (item, words);
 }
 
