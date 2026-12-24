@@ -55,7 +55,7 @@ struct Opened : UiFixture
     {
         StepLayout layout;
         layout.length = scene().pattern (target().pattern)->length;
-        const auto place = juce::Point<int> (StepsCanvas::headerWidth + layout.xOf (step) + 4, row * StepLayout::rowHeight + StepLayout::rowHeight / 2);
+        const auto place = juce::Point<int> (StepsCanvas::headerWidth + layout.xOf (step) + 4, row * steps().rowHeight() + steps().rowHeight() / 2);
         click (steps(), place);
     }
 
