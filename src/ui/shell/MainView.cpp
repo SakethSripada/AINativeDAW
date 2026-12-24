@@ -25,7 +25,6 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     dock.setEditor (Editor::steps, std::move (steps));
     auto notes = std::make_unique<NotesView> (workspace);
     notes->onContentChanged = [this] (bool isAudio) { dock.setLabel (Editor::notes, isAudio ? "Audio" : "Notes"); };
-    workspace.onLookAt = [view = notes.get()] (Ticks t) { view->lookAt (t); };
     dock.setEditor (Editor::notes, std::move (notes));
 
     auto mixer = std::make_unique<MixerView> (workspace);
@@ -36,8 +35,7 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
 
     workspace.onProblem = [this] (juce::String text) { hints.say (text); };
     workspace.onDone = [this] (juce::String text) { hints.say (text, false); };
-    workspace.onOpenEditor = [this] (Editor e) { dock.show (e); focus (dock.currentPane()); };
-    workspace.onReveal = [this] (TimeRange range) { arrangement.reveal (range); };
+    workspace.onGo = [this] (const Destination& d, bool toFront) { go (d, toFront); };
     workspace.onShowAutomation = [this] (AutomationKey key) { arrangement.showAutomation (key); };
     hints.onStatusClicked = [this] { perform (Action::settings); };
 
@@ -174,9 +172,32 @@ void MainView::dockChanged()
     const bool isLost = focused != &arrangement && focused != dock.currentPane() && focused != browserView.get();
     if (isLost || (dock.isMaximizedNow() && focused == &arrangement)) focus (dock.currentPane());
     dock.setPaneHasFocus (focused == dock.currentPane());
-    workspace.hints.setEditor (dock.isOpenNow() ? std::optional (dock.current()) : std::nullopt);
+    workspace.hints.setViews (dock.isOpenNow() ? std::vector { std::array { View::steps, View::notes, View::mixer, View::sound }[(std::size_t) dock.current()] } : std::vector<View>());
     hints.refresh();
     commands.commandStatusChanged();
+}
+
+/** The song is always there, so it shows the track and time of a place wherever that is. */
+void MainView::go (const Destination& d, bool toFront)
+{
+    const std::array editors { View::steps, View::notes, View::mixer, View::sound };
+    const auto place = std::find (editors.begin(), editors.end(), d.view);
+    Pane* pane = &arrangement;
+
+    if (place != editors.end())
+    {
+        const auto e = (Editor) (place - editors.begin());
+        if (toFront) dock.show (e);
+        pane = dock.current() == e ? dock.currentPane() : nullptr;
+
+        // The song shows it too, where it is and what it belongs to.
+        const auto* clip = workspace.scene.clip (d.clip);
+        arrangement.reveal ({ .track = d.track, .range = clip != nullptr ? std::optional (TimeRange { clip->start, clip->end() }) : std::nullopt });
+    }
+
+    if (pane == nullptr) return;
+    if (toFront) focus (pane);
+    pane->reveal (d);
 }
 
 void MainView::showEditor (Editor e, bool shouldMaximize)

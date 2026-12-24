@@ -6,6 +6,7 @@
 #include "model/SongTime.h"
 #include "notation/Notes.h"
 #include "ui/support/Automation.h"
+#include "ui/support/Selection.h"
 #include "ui/support/TimeAxis.h"
 #include <set>
 #include <unordered_map>
@@ -133,6 +134,10 @@ public:
     const ClipItem* clip (int number) const;
     const SectionItem* section (int number) const;
 
+    /** A clip that isn't in the project, for the editors to write in. It and its pattern are found as
+        newNumber, but no list has them. */
+    void setNew (std::optional<std::pair<ClipItem, PatternItem>> made)      { added = std::move (made); }
+
     /** The clip of a pattern that plays at this time, or nullptr. */
     const ClipItem* clipAt (int pattern, Ticks) const;
 
@@ -172,6 +177,7 @@ private:
     juce::String songMeter, songKey;
     int editions = 0;
     Ticks songEnd = 0;
+    std::optional<std::pair<ClipItem, PatternItem>> added;
 
     bool isSend (int device) const;
     void readTracks();

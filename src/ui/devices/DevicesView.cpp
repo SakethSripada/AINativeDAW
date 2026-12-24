@@ -1,6 +1,6 @@
 #include "DevicesView.h"
 #include "ui/devices/DeviceActions.h"
-#include "ui/devices/DevicePicker.h"
+#include "ui/support/WindowServices.h"
 
 namespace daw::ui
 {
@@ -26,8 +26,7 @@ DevicesView::DevicesView (Workspace& w) : workspace (w), pane (w, *this)
         if (m == nullptr) return;
         const auto home = commands::channelOf (workspace.session.project(), *m);
         const int channel = home.kind == Kind::master ? masterChannel : home.number;
-        if (workspace.selection.track() != channel) workspace.selectTrack (channel);
-        if (workspace.onOpenEditor) workspace.onOpenEditor (Editor::devices);
+        workspace.open ({ .view = View::sound, .track = channel });
 
         // The control that was just connected stays where the pointer is, although the modulator opens in front of it.
         const auto* control = moved ? controlFor (*moved) : nullptr;
@@ -61,7 +60,8 @@ DevicePanel* DevicesView::panel (int device) const
 
 void DevicesView::pick()
 {
-    showDevicePicker (workspace, empty.isVisible() ? (juce::Component&) empty : add, (empty.isVisible() ? empty.getLocalBounds().withSizeKeepingCentre (4, 40) : add.getLocalBounds()), workspace.selection.track());
+    const auto from = empty.isVisible() ? empty.localAreaToGlobal (empty.getLocalBounds().withSizeKeepingCentre (4, 40)) : add.getScreenBounds();
+    servicesOf (*this).pick ({ .what = PickerRequest::What::effect, .track = workspace.selection.track(), .from = from });
 }
 
 //==============================================================================

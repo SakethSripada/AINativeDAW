@@ -43,6 +43,7 @@ public:
 
     /** Scrolls, and zooms out if needed, until a part of the song is in view. */
     void reveal (TimeRange);
+    void reveal (const Destination&) override;
 
     /** Shows or hides the automation of a track, a group or the master. */
     void toggleAutomation (int channel);
@@ -90,6 +91,7 @@ private:
     void updateGrids();
 
     void sceneChanged (int parts) override;
+    void targetChanged() override           { canvas.repaint(); }
     void toolChanged() override;
     void marksChanged() override;
     void selectionChanged() override;

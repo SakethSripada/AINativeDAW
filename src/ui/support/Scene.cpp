@@ -463,12 +463,14 @@ int Scene::channelOf (int number) const
 
 const PatternItem* Scene::pattern (int number) const
 {
+    if (number == newNumber) return added ? &added->second : nullptr;
     const auto place = patternPlaces.find (number);
     return place != patternPlaces.end() ? &patternItems[place->second] : nullptr;
 }
 
 const ClipItem* Scene::clip (int number) const
 {
+    if (number == newNumber) return added ? &added->first : nullptr;
     const auto place = clipPlaces.find (number);
     return place != clipPlaces.end() ? &clipItems[place->second] : nullptr;
 }
@@ -481,6 +483,8 @@ const SectionItem* Scene::section (int number) const
 
 const ClipItem* Scene::clipAt (int patternNumber, Ticks t) const
 {
+    if (const auto* c = clip (newNumber); patternNumber == newNumber) return c != nullptr && c->start <= t && t < c->end() ? c : nullptr;
+
     for (auto& c : clipItems)
         if (c.pattern == patternNumber && c.start <= t && t < c.end())
             return &c;
@@ -490,7 +494,9 @@ const ClipItem* Scene::clipAt (int patternNumber, Ticks t) const
 
 notation::BarMap Scene::barsIn (int pattern) const
 {
-    const auto first = pattern != 0 ? std::find_if (clipItems.begin(), clipItems.end(), [=] (auto& c) { return c.pattern == pattern; }) : clipItems.end();
-    return notation::BarMap ({ { 1, barMap.at (first != clipItems.end() ? first->start : 0).meter } });
+    const auto* first = pattern == newNumber ? clip (newNumber) : nullptr;
+    if (first == nullptr && pattern != 0)
+        if (const auto found = std::ranges::find (clipItems, pattern, &ClipItem::pattern); found != clipItems.end()) first = &*found;       // they are by start
+    return notation::BarMap ({ { 1, barMap.at (first != nullptr ? first->start : 0).meter } });
 }
 }

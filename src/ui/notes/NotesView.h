@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ui/audio/AudioView.h"
-#include "ui/controls/EmptyState.h"
+#include "ui/controls/EmptyEditor.h"
 #include "ui/controls/PatternBar.h"
 #include "ui/controls/SwingButton.h"
 #include "ui/controls/ToolRow.h"
@@ -31,8 +31,7 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
 
-    /** Brings a time into view, if it isn't: at a quarter of the width, with notes to be seen. */
-    void lookAt (Ticks);
+    void reveal (const Destination&) override;
 
     std::function<void (bool isAudio)> onContentChanged;
 
@@ -63,7 +62,7 @@ private:
     juce::ScrollBar vertical { true }, horizontal { false };
     EmptyState empty;
     AudioView audio;
-    int shownPattern = -1, shownTrack = -1;
+    int shownPattern = 0, shownTrack = 0;
     Ticks shownEnd = -1;
 
     /** Where each lane of each pattern was looked at last, by pattern and track. */
@@ -87,6 +86,7 @@ private:
     void rebuildRows();
     NotesToShow whatToShow() const;
     void look (NotesPlace);
+    void lookAt (Ticks);
     void setTool (NoteTool);
     bool isLaneOpen() const                 { return chosenOpen.value_or (getHeight() >= roomForLane); }
     void openLane (bool);
@@ -102,6 +102,7 @@ private:
     void locate (Ticks);
 
     void sceneChanged (int parts) override;
+    void targetChanged() override           { update(); }
     void marksChanged() override            { canvas.repaint(); }
     void selectionChanged() override;
     void scrollBarMoved (juce::ScrollBar*, double) override;

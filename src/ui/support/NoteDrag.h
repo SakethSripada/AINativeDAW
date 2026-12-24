@@ -2,6 +2,7 @@
 
 #include "commands/ClipCommands.h"
 #include "commands/NoteCommands.h"
+#include "commands/PatternCommands.h"
 #include "commands/Properties.h"
 #include "ui/support/ShownNotes.h"
 
@@ -10,11 +11,18 @@ namespace daw::ui
 /** Several commands as one, for a gesture: each of its updates replaces the one before it. */
 struct WriteNotes
 {
-    struct Args { int pattern = 0; std::optional<Growth> growth; notation::ChannelNotes notes; };
+    struct Args
+    {
+        int pattern = 0;
+        std::optional<Growth> growth;
+        notation::ChannelNotes notes;
+        std::optional<NewClip> added {};            // which the first note makes, instead of the pattern
+    };
     using Out = Ok;
 
     static Result<Out> run (commands::Transaction& t, const Args& a)
     {
+        if (a.added) return add (t, a);
         const Ref pattern { Kind::pattern, a.pattern };
 
         if (a.growth)
@@ -29,9 +37,19 @@ struct WriteNotes
 
         return commands::NotesSet::run (t, { { pattern }, { {}, a.notes } });
     }
+
+private:
+    static Result<Out> add (commands::Transaction& t, const Args& a)
+    {
+        if (std::all_of (a.notes.begin(), a.notes.end(), [] (auto& lane) { return lane.second.empty(); })) return Ok {};
+        const auto& c = *a.added;
+        const auto loop = a.growth ? a.growth->length : c.loop, end = a.growth && a.growth->clip != 0 ? a.growth->clipEnd : c.end();
+        const auto made = commands::ClipAdd::run (t, { { c.track }, t.project.toPosition (c.start), commands::Beats { end - c.start }, commands::Notes { {}, a.notes }, {}, commands::Beats { loop } });
+        return made ? Result<Out> (Ok {}) : Result<Out> (made.error());
+    }
 };
 
-/** A drag that changes the notes of one pattern. Notes are worked out from how they were
+/** A drag that changes the notes of one pattern, or makes the new clip of the editors with them. Notes are worked out from how they were
     when it began, so going back to the start of the drag changes nothing. */
 class NoteDrag
 {
@@ -43,6 +61,7 @@ public:
             before = p->notes;
             length = p->length;
         }
+        if (pattern == newNumber) added = w.target().added;
     }
 
     /** Makes the pattern longer. The new part begins with what was repeated there, so the song sounds as before. */
@@ -67,7 +86,7 @@ public:
     {
         if (growth)
             for (auto& [channel, notes] : before) changed.try_emplace (channel, notes);
-        const auto done = change.update<WriteNotes> ({ pattern, growth, std::move (changed) });
+        const auto done = change.update<WriteNotes> ({ pattern, growth, std::move (changed), added });
         return done ? Status (Ok {}) : Status (done.error());
     }
 
@@ -78,6 +97,7 @@ private:
     ProjectDrag change;
     notation::ChannelNotes before;
     std::optional<Growth> growth;
+    std::optional<NewClip> added;
     Ticks length = 0;
 };
 

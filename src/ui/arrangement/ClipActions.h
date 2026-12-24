@@ -31,9 +31,6 @@ public:
     bool canHandOver() const;
     void handOver();
 
-    /** Steps for a clip of a group, notes for any other. */
-    void openEditor (int clip) const;
-
     /** The first and last tick covered by the selected clips. */
     std::optional<TimeRange> extent() const;
 

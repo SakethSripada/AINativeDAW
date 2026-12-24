@@ -170,6 +170,21 @@ NoteList without (NoteList notes, int index, Ticks step)
     return notes;
 }
 
+NoteList atPitch (const NoteList& all, std::optional<int> pitch)
+{
+    if (! pitch) return all;
+    NoteList found;
+    for (auto& n : all) if (n.pitch == *pitch) found.push_back (n);
+    return found;
+}
+
+NoteList withPitch (const NoteList& all, std::optional<int> pitch, NoteList changed)
+{
+    if (! pitch) return changed;
+    for (auto& n : all) if (n.pitch != *pitch) changed.push_back (n);
+    return edits::tidy (std::move (changed));
+}
+
 NoteList with (NoteList notes, int index, Ticks step, int pitch, int velocity)
 {
     Note n;

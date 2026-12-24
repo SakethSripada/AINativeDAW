@@ -37,7 +37,8 @@ PresetPicker::PresetPicker (Workspace& w, int d) : workspace (w), device (d)
     setTitle ("Presets");
     if (const auto* item = workspace.scene.device (device)) deviceType = item->type;
     const auto* plugin = workspace.session.project().device (device);
-    isInstrument = plugin != nullptr && const_cast<te::Plugin*> (plugin)->isSynth();
+    isInstrument = plugin == nullptr || const_cast<te::Plugin*> (plugin)->isSynth();
+    save.setVisible (plugin != nullptr);
 
     search.onTextChange = [this] { searchChanged(); };
     search.onReturnKey = [this] { useSelected(); };
@@ -66,7 +67,8 @@ PresetPicker::PresetPicker (Workspace& w, int d) : workspace (w), device (d)
 
     use.onClick = [this] { useSelected(); };
     save.onClick = [this] { if (onSave) onSave(); };
-    for (auto* c : std::initializer_list<juce::Component*> { &search, &groupList, &presetList, &use, &save }) addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<juce::Component*> { &search, &groupList, &presetList, &use }) addAndMakeVisible (c);
+    addChildComponent (save);
 
     makeGroups();
     setSize (540, 440);
@@ -78,6 +80,15 @@ PresetPicker::PresetPicker (Workspace& w, int d) : workspace (w), device (d)
     const auto home = start >= 0 ? presets::categoryOf (shelf[start].preset) : std::string();
     chooseCategory (std::ranges::any_of (groups, [&] (auto& g) { return g.id == home; }) ? home : groups.front().id);
     select (now);
+}
+
+void PresetPicker::setOther (const juce::String& text, std::function<void()> run)
+{
+    save.setLabel (text);
+    save.setButtonText (text);
+    save.onClick = std::move (run);
+    save.setVisible (true);
+    resized();
 }
 
 PresetPicker::~PresetPicker()       { if (workspace.onAudition) workspace.onAudition (nullptr); }
@@ -281,7 +292,7 @@ bool PresetPicker::keyPressed (const juce::KeyPress& key)
 void PresetPicker::useSelected()
 {
     const int entry = selected();
-    if (entry < 0 || ! usePreset (workspace, device, shelf[entry])) return;
+    if (entry < 0 || ! (onUse ? onUse (shelf[entry]) : usePreset (workspace, device, shelf[entry]))) return;
     if (onClose) onClose();
 }
 
@@ -346,7 +357,7 @@ void PresetPicker::drawPreset (int row, juce::Graphics& g, juce::Rectangle<int> 
     drawText (g, e.name, TextStyle::body, text.withTrimmedRight (6));
 }
 
-void showPresetPicker (Workspace& w, int device, juce::Component& below)
+void showPresetPicker (Workspace& w, int device, juce::Component& below, std::optional<juce::Rectangle<int>> part)
 {
     if (w.scene.device (device) == nullptr) return;
     auto picker = std::make_unique<PresetPicker> (w, device);
@@ -359,6 +370,6 @@ void showPresetPicker (Workspace& w, int device, juce::Component& below)
     };
 
     auto* window = below.getTopLevelComponent();
-    juce::CallOutBox::launchAsynchronously (std::move (picker), window->getLocalArea (&below, below.getLocalBounds()), window);
+    juce::CallOutBox::launchAsynchronously (std::move (picker), window->getLocalArea (&below, part.value_or (below.getLocalBounds())), window);
 }
 }

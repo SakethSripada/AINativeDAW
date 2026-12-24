@@ -20,7 +20,7 @@ public:
     explicit AudioView (Workspace&);
     ~AudioView() override;
 
-    /** The one selected clip if it is audio, else nullptr. */
+    /** What the editors show if it is audio, else nullptr. */
     static const ClipItem* clipIn (const Workspace& w)      { return AudioState::selectedClip (w); }
 
     void paint (juce::Graphics&) override;

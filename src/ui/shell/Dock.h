@@ -6,6 +6,8 @@
 
 namespace daw::ui
 {
+enum class Editor { steps, notes, mixer, devices };
+
 /** The lower part of the window: one editor at a time behind a row of tabs. The editor of
     each tab is given with setEditor. */
 class Dock final : public juce::Component

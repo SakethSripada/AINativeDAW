@@ -27,6 +27,17 @@ void NotesView::look (NotesPlace place)
     state.scrollY = place.scrollY;
 }
 
+void NotesView::reveal (const Destination& d)
+{
+    if (audio.isVisible() || state.shown.item() == nullptr) return;
+    if (d.range) lookAt (d.range->start);
+    if (! d.pitch || ! state.rows.isShown (*d.pitch) || canvas.getWidth() < 50) return;
+
+    const double y = state.rows.yOf (*d.pitch);
+    if (y < state.scrollY || y + state.rows.height > state.scrollY + canvas.getHeight()) canvas.timeline.travel (state.axis, y - canvas.getHeight() / 2.0);
+}
+
+/** Brings a time into view, if it isn't: at a quarter of the width, with notes to be seen. */
 void NotesView::lookAt (Ticks t)
 {
     // Not laid out yet, or a pattern that wasn't open before: resized() has the size to place it.

@@ -33,8 +33,7 @@ bool AudioState::read (int number, Keep keep)
 
 const ClipItem* AudioState::selectedClip (const Workspace& w)
 {
-    const auto& clips = w.selection.clips();
-    const auto* clip = clips.size() == 1 ? w.scene.clip (clips.front()) : nullptr;
+    const auto* clip = w.scene.clip (w.target().clip);
     return clip != nullptr && clip->audio ? clip : nullptr;
 }
 

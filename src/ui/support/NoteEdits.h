@@ -68,6 +68,10 @@ std::vector<StepCell> cells (const NoteList&, Ticks step, Ticks patternLength);
 /** Whether the row is a melody, which steps can't show. */
 bool isMelodic (const NoteList&);
 
+/** The notes of one drum of a kit, and the whole list with others in their place. Without a pitch it is all of them. */
+NoteList atPitch (const NoteList&, std::optional<int> pitch);
+NoteList withPitch (const NoteList& all, std::optional<int> pitch, NoteList changed);
+
 NoteList with (NoteList, int index, Ticks step, int pitch, int velocity);
 NoteList without (NoteList, int index, Ticks step);
 NoteList withVelocity (NoteList, int index, Ticks step, int velocity);

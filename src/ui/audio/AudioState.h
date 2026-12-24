@@ -35,7 +35,7 @@ struct AudioState
     /** Reads the clip again. False if it is gone or its file can't be read. */
     bool read (int number, Keep);
 
-    /** The one selected clip if it is audio, else null. */
+    /** What the editors show if it is audio, else null. */
     static const ClipItem* selectedClip (const Workspace&);
 
     const ClipItem* item() const                                { return workspace.scene.clip (clip); }

@@ -20,7 +20,6 @@ public:
 
     std::function<void (int clip, Ticks at)> onClipMenu;
     std::function<void (int clip)> onTakeMenu;
-    std::function<void (int clip)> onOpenClip;              // in an editor
 
     Workspace& workspace;
     ArrangementState& state;
@@ -122,8 +121,10 @@ private:
     void paintStamp (juce::Graphics&, juce::Rectangle<int> visible);
     juce::Rectangle<float> areaOf (const Stamp&) const;
     void placeOffer();
+    std::optional<juce::Rectangle<float>> newClipArea() const;      // of the clip that the editors offer, if its row is there
     void paintGrid (juce::Graphics&, juce::Rectangle<int> visible) const;
     void paintRow (juce::Graphics&, const ArrangementLayout::Row&, juce::Rectangle<int> visible);
+    void paintNewClip (juce::Graphics&) const;
     void paintMarks (juce::Graphics&) const;
     void paintRecording (juce::Graphics&) const;
     void paintEmptyState (juce::Graphics&) const;

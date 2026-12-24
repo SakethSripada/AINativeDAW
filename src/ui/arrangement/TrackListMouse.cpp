@@ -1,8 +1,8 @@
 #include "TrackList.h"
-#include "ui/devices/DevicePicker.h"
 #include "ui/support/Actions.h"
 #include "ui/support/TrackActions.h"
 #include "ui/support/TrackMenu.h"
+#include "ui/support/WindowServices.h"
 #include "ui/support/timeline/OwnDrag.h"
 #include "ui/theme/Text.h"
 
@@ -246,8 +246,8 @@ void TrackList::cure (int number)
 
     switch (why.cause)
     {
-        case Cause::noInstrument:   showDevicePicker (workspace, *this, placesOf (*row, *t).silence, number); break;
-        case Cause::pluginMissing:  if (workspace.onOpenEditor) workspace.onOpenEditor (Editor::devices); break;
+        case Cause::noInstrument:   servicesOf (*this).pick ({ .what = PickerRequest::What::changeSound, .track = number, .from = localAreaToGlobal (placesOf (*row, *t).silence) }); break;
+        case Cause::pluginMissing:  workspace.open ({ .view = View::sound }); break;
         case Cause::muted:          workspace.setProperty (trackRef (why.by != 0 ? why.by : number), "mute", "off"); break;
         case Cause::otherSoloed:    trackactions::unsoloAll (workspace); break;
         case Cause::levelDown:      workspace.setProperty (trackRef (number), "vol", "0"); break;
@@ -262,8 +262,8 @@ juce::String TrackList::cureOf (int number) const
 
     switch (workspace.scene.silenceOf (number).cause)
     {
-        case Cause::noInstrument:   return "Choose a sound";
-        case Cause::pluginMissing:  return "Show its devices";
+        case Cause::noInstrument:   servicesOf (*this).pick ({ .what = PickerRequest::What::changeSound, .track = number, .from = localAreaToGlobal (placesOf (*row, *t).silence) }); break;
+        case Cause::pluginMissing:  workspace.open ({ .view = View::sound }); break;
         case Cause::muted:          return "Unmute";
         case Cause::otherSoloed:    return "Hear all tracks";
         case Cause::levelDown:      return "0 dB";

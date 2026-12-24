@@ -382,24 +382,26 @@ void ArrangementCanvas::mouseDoubleClick (const juce::MouseEvent& e)
 
     if (const auto hit = layout.hitTest (p, state.axis))
     {
-        const auto* clip = workspace.scene.clip (hit.block->clip);
-        if (clip != nullptr && ! clip->audio && workspace.onLookAt)
+        Destination to { .view = workspace.viewFor (row->track), .track = row->track, .clip = hit.block->clip };
+        if (const auto* clip = workspace.scene.clip (hit.block->clip); clip != nullptr && ! clip->audio)
         {
             // Where the pointer is in the clip, or what is heard while it plays.
-            const auto playing = workspace.positionInPattern (clip->pattern);
-            workspace.onLookAt (playing.value_or (state.axis.toTicks (e.x) - clip->start + clip->offset));
+            const auto at = workspace.positionInPattern (clip->pattern).value_or (state.axis.toTicks (e.x) - clip->start + clip->offset);
+            to.range = { at, at };
         }
-
-        if (onOpenClip) onOpenClip (hit.block->clip);
-        return;
+        return workspace.open (to);
     }
 
-    if (const auto place = stampAt (e.position, e.mods, true))
+    // The clip that the editors offer is made by its first note.
+    const auto offered = newClipArea();
+    if (const auto place = offered && offered->contains (e.position) ? std::nullopt : stampAt (e.position, e.mods, true))
     {
         const auto added = makePaintDrag (*this, *place);
         added->move (e);
         added->finish();
     }
+
+    workspace.open ({ .view = workspace.viewFor (row->track) });
 }
 
 //==============================================================================

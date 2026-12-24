@@ -311,15 +311,7 @@ void ClipActions::makeBarDifferent (int clip, Ticks at)
     if (! done) return;
     const auto made = done->bindings.find ("middle");
     const auto* own = workspace.scene.clip (made != done->bindings.end() ? made->second.number : clip);
-    workspace.selection.selectClip (own->number, own->owner, own->pattern);
-    openEditor (own->number);
-}
-
-void ClipActions::openEditor (int clip) const
-{
-    const auto* c = workspace.scene.clip (clip);
-    const auto* owner = c != nullptr ? workspace.scene.track (c->owner) : nullptr;
-    if (workspace.onOpenEditor) workspace.onOpenEditor (owner != nullptr && owner->isGroup ? Editor::steps : Editor::notes);     // audio is in the notes editor too
+    workspace.open ({ .view = workspace.viewFor (own->owner), .track = own->owner, .clip = own->number });
 }
 
 juce::String ClipActions::positionText (Ticks t) const      { return toJuce (notation::printPosition (workspace.session.project().toPosition (t))); }

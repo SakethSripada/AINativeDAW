@@ -74,7 +74,7 @@ void toggleSolo (Workspace& w, const std::vector<int>& tracks)
 
 void group (Workspace& w, const std::vector<int>& tracks)
 {
-    if (const auto added = w.perform<commands::TrackGroup> ({ "Group", refsOf (outermost (w.scene, tracks)) }, plural ("Group", tracks.size()))) w.selectTrack (added->number);
+    if (const auto added = w.perform<commands::TrackGroup> ({ "Group", refsOf (outermost (w.scene, tracks)) }, plural ("Group", tracks.size()))) w.open ({ .track = added->number });
 }
 
 void ungroup (Workspace& w, const std::vector<int>& tracks)
@@ -102,7 +102,7 @@ void duplicate (Workspace& w, const std::vector<int>& tracks)
     if (! done) return;
     std::vector<int> copies;
     for (int n : list) copies.push_back (done->bindings.at ("copy" + std::to_string (n) + "x").number);
-    w.selectTrack (copies.front());
+    w.open ({ .track = copies.front() });
     w.selection.setTracks (copies, copies.front());
 }
 

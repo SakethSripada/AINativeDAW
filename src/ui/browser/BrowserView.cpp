@@ -451,7 +451,7 @@ std::optional<BrowserItem> BrowserView::itemAt (int row) const
     return item;
 }
 
-/** The same as dropping it on the current track's header, except that loops go on the timeline. */
+/** Whatever is added this way takes the place of nothing. */
 void BrowserView::place (int row)
 {
     const auto item = itemAt (row);
@@ -460,13 +460,7 @@ void BrowserView::place (int row)
     if (const auto* entry = tree.rows()[(std::size_t) row].preset; entry != nullptr && entry->missing.isNotEmpty())
         return workspace.report ({ entry->missing.toStdString() });
 
-    const int track = workspace.selection.track();
-    const auto* t = workspace.scene.track (track);
-    const bool isLoop = item->kind == BrowserItem::Kind::sound && item->facts.isLoop;
-    const auto at = workspace.scene.bars().snapDown (workspace.transport.position(), workspace.scene.bar());
-    const auto script = isLoop ? placing::asClips (workspace, t != nullptr && ! t->isGroup ? track : 0, at, { *item })
-                      : t != nullptr ? placing::onTrack (workspace, track, { *item }) : placing::onNewTracks (workspace, { *item });
-
+    const auto script = placing::anywhere (workspace, *item);
     if (script) placing::run (workspace, "Add " + item->name, *script);
     else        workspace.report ({ "choose a track for the effect first" });
 }
@@ -488,7 +482,7 @@ void BrowserView::showMenu (int number)
 {
     const auto row = tree.rows()[(std::size_t) number];
     juce::PopupMenu menu;
-    if (tree.itemAt (number)) menu.addItem ("Add to current track", [this, number] { place (number); });
+    if (tree.itemAt (number)) menu.addItem ("Add", [this, number] { place (number); });
 
     const auto file = row.sound != nullptr ? row.sound->file() : row.file;
     if (file != juce::File()) menu.addItem ("Show in folder", [file] { file.revealToUser(); });

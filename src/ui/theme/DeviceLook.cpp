@@ -22,6 +22,7 @@ const std::map<std::string_view, DeviceLook>& DeviceLook::all()
         { "wavetable",  { rgb (0xa68cff), 0.09f, Cap::slate, Texture::plain, "M2 17c2.5 0 2.5-10 5-10s2.5 10 5 10 2.5-10 5-10 2.5 5 5 5M4 21h16" } },
         { "bass808",    { rgb (0xff6a48), 0.09f, Cap::scallop, Texture::weight, "M2 12c1-9 3-9 4 0s3 7 4 0 2.5-5 3.3 0 2 3 2.7 0h6" } },
         { "drum",       { rgb (0xf0cd4c), 0.07f, Cap::candy, Texture::plain, "M3 8a9 4 0 1 0 18 0a9 4 0 1 0 -18 0zM3 8v8a9 4 0 0 0 18 0V8" } },
+        { "kit",        { rgb (0xf2b84f), 0.07f, Cap::candy, Texture::plain, "M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM16 17a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0z" } },
         { "sampler",    { rgb (0xff86a8), 0.08f, Cap::slate, Texture::plain, "M3 10v4M6.6 6v12M10.2 9v6M13.8 3v18M17.4 8v8M21 11v2" } },
         { "slicer",     { rgb (0xf77f95), 0.08f, Cap::slate, Texture::plain, "M8 3v18M16 3v18M3.5 10v4M12 7v10M20.5 9v6" } },
         { "instrument", { rgb (0xdcb27c), 0.10f, Cap::bone, Texture::wood, "M4 20V9c0-4 3-6 6.5-6S16 6 16 9s4 2 4 6v5zM4 15h16M8 15v5M12 15v5M16 15v5" } },

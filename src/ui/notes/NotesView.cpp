@@ -17,7 +17,7 @@ std::vector<Segmented::Option> toolOptions()
 }
 
 NotesView::NotesView (Workspace& w)
-    : workspace (w), patternActions (w), noteActions (w, state), patternBar (w), tools ("Tool", toolOptions()), swing (w), canvas (w, state), ruler (w.scene, canvas.timeline, state.axis),
+    : workspace (w), patternActions (w), noteActions (w, state), patternBar (w, state.shown), tools ("Tool", toolOptions()), swing (w, state.shown), canvas (w, state), ruler (w.scene, canvas.timeline, state.axis),
       keys (w, state, canvas.timeline), velocity (w, state.shown, canvas.timeline, [this] (Ticks t) { return (float) state.axis.toX (t) + 3.0f + (float) laneLead; }), audio (w)
 {
     setTitle ("Notes");
@@ -119,11 +119,13 @@ void NotesView::updateAudio()
 void NotesView::update()
 {
     updateAudio();
-    const int patternBefore = std::exchange (shownPattern, workspace.selection.pattern()), trackBefore = std::exchange (shownTrack, workspace.currentLane());
-    const bool isOther = shownPattern != patternBefore || shownTrack != trackBefore;
+    state.shown.update();
+    const int patternBefore = std::exchange (shownPattern, state.shown.pattern()), trackBefore = std::exchange (shownTrack, state.shown.track());
+
+    // The first note makes the clip, and that must not move anything.
+    const bool isOther = ! workspace.isSameClip (patternBefore, shownPattern) || shownTrack != trackBefore;
     if (isOther && patternBefore > 0 && ! needsPlace) places[{ patternBefore, trackBefore }] = { canvas.timeline.view.target(), state.scrollY };
 
-    state.shown.update();
     const auto* p = state.shown.item();
     const bool isOpen = p != nullptr, wasOpen = canvas.isVisible();
     state.key = MusicalKey::parse (workspace.scene.key());
@@ -147,7 +149,7 @@ void NotesView::update()
     }
     else if (const auto* t = workspace.scene.track (workspace.selection.track()))
     {
-        empty.show (t->name + " has no pattern yet", "New pattern", [this] { patternActions.perform (Action::newPattern, *this); });
+        showEmpty (empty, workspace, *t);
     }
     else
     {
@@ -253,7 +255,7 @@ void NotesView::selectionChanged()
     updateAudio();
     const int clip = state.shown.clip();
     state.shown.update();
-    if (workspace.selection.pattern() != shownPattern || workspace.currentLane() != shownTrack || state.shown.clip() != clip) return update();
+    if (state.shown.pattern() != shownPattern || state.shown.track() != shownTrack || state.shown.clip() != clip) return update();
     notesChanged();
 }
 

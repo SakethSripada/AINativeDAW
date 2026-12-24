@@ -15,12 +15,13 @@
 #include "ui/shell/TransportBar.h"
 #include "ui/shell/TypingKeys.h"
 #include "ui/steps/StepsView.h"
+#include "ui/support/WindowServices.h"
 
 namespace daw::ui
 {
 /** Everything in the main window for one open project. It decides which pane has the keyboard
     and sends every action, from a key, menu or button, to whoever performs it. */
-class MainView final : public juce::Component, public juce::ApplicationCommandTarget, public juce::DragAndDropContainer,
+class MainView final : public juce::Component, public juce::ApplicationCommandTarget, public juce::DragAndDropContainer, public WindowServices,
                        public juce::DragAndDropTarget, public juce::FileDragAndDropTarget, private FrameClock::Client, private Review::Listener,
                        private Hints::Listener
 {
@@ -58,6 +59,8 @@ public:
 
     void paint (juce::Graphics& g) override     { g.fillAll (color::ground); }
     void resized() override;
+    void hint (const juce::String& text, bool isProblem) override       { hints.say (text, isProblem); }
+    void pick (const PickerRequest&) override;
 
     /** Gives the keyboard to the pane that had it last. */
     void takeFocus()                                    { focus (focused); }
@@ -174,6 +177,8 @@ private:
     bool isBrowserShown() const;
     void dockChanged();
     void showEditor (Editor, bool shouldMaximize);
+    void go (const Destination&, bool toFront);
+    void pickSound (const PickerRequest&, juce::Rectangle<int> from);
     bool canPerform (Action) const;
     bool performTransport (Action);
     bool performView (Action);
