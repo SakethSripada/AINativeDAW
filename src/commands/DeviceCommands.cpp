@@ -9,6 +9,7 @@
 #include "DeviceText.h"
 #include "PluginCommands.h"
 #include "PresetCommands.h"
+#include "TrackSound.h"
 #include "devices/DevicePlugin.h"
 #include "sampled/InstrumentDevice.h"
 
@@ -81,18 +82,18 @@ PropertyInfo sampleSetting()
         },
         [] (Transaction& t, Ref ref, const std::string& text) -> Status
         {
-            auto& state = t.project.device (ref.number)->state;
+            auto& device = *t.project.device (ref.number);
 
-            if (text == "none")
+            if (text == "none") device.state.removeProperty (ids::sample, &t.project.undo());
+            else
             {
-                state.removeProperty (ids::sample, &t.project.undo());
-                return Ok {};
+                const auto file = readFilePath (t, text);
+                if (! file) return file.error();
+                if (auto status = devices::checkSampleFile (*file); ! status) return status;
+                device.state.setProperty (ids::sample, file->getFullPathName(), &t.project.undo());
             }
 
-            const auto file = readFilePath (t, text);
-            if (! file) return file.error();
-            if (auto status = devices::checkSampleFile (*file); ! status) return status;
-            state.setProperty (ids::sample, file->getFullPathName(), &t.project.undo());
+            rememberWhatPlays (t, device);
             return Ok {};
         });
 }

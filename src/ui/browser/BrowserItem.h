@@ -40,13 +40,6 @@ struct DraggedItems final : juce::ReferenceCountedObject
     }
 };
 
-/** What dropping something on a track's header or step row does, in words. */
-inline juce::String describeUse (const BrowserItem& item, const juce::String& track, bool isGroup)
-{
-    const bool isEffect = item.kind != BrowserItem::Kind::sound && ! item.isInstrument;
-    return isEffect || isGroup ? "Add " + item.name + " to " + track : "Play " + track + " with " + item.name;
-}
-
 /** What would happen if items were let go at a place. */
 struct Drop
 {

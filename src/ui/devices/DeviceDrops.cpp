@@ -23,9 +23,8 @@ std::optional<Drop> dropOn (const Workspace& w, const Target& to, const BrowserI
 
     auto script = placing::inChain (w, to.channel, to.after, items);
     if (! script) return {};
-    const auto* t = w.scene.track (to.channel);
     const bool isEffect = item.kind != BrowserItem::Kind::sound && ! item.isInstrument;
-    return Drop { isEffect ? to.gap : to.whole, describeUse (item, t != nullptr ? t->name : juce::String ("Master"), t == nullptr || t->isGroup), std::move (*script) };
+    return Drop { isEffect ? to.gap : to.whole, placing::describeUse (w, to.channel, item), std::move (*script) };
 }
 
 int numberBefore (const std::vector<DeviceItem>& chain, int index)      { return index > 0 ? chain[(std::size_t) index - 1].number : 0; }

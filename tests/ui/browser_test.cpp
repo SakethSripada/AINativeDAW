@@ -1,5 +1,6 @@
 #include "EngineFixture.h"
 #include "UiFixture.h"
+#include "base/Text.h"
 #include "commands/Query.h"
 #include "devices/DevicePlugin.h"
 #include "sampled/Packs.h"
@@ -363,6 +364,46 @@ TEST_CASE ("a sound added by hand is the same as one that a script adds", "[ui][
         return copy.toXmlString();
     };
     CHECK (text (byHand) == text (byScript));
+}
+
+TEST_CASE ("a sample is a sound for a track like any other", "[ui][browser][sounds]")
+{
+    BrowserFixture f ("p = sound.add('Glass Bell')\nv = track.add('Vox')\nr = track.add('Echo')\nsend.add(p, to=r)\n");
+    const auto loop = f.folder.getChildFile ("Loops/keys_loop_120_Fm.wav").getFullPathName();
+    REQUIRE (f.session.run ("audio.add(t2, " + quoteText (loop.toStdString()) + ", at=1)", {}));
+    const auto nameOf = [&] (int track) { return f.session.project().nameOf (trackRef (track)); };
+    const auto use = [&] (int track, const BrowserItem& item)
+    {
+        const auto script = placing::onTrack (f.view->state(), track, { item });
+        REQUIRE (script);
+        REQUIRE (placing::run (f.view->state(), "Drop", *script));
+    };
+
+    auto half = f.item ("snare_tight");
+    half.seconds = 2;
+    half.part = { 1.0, 2.0 };
+    REQUIRE (nameOf (1) == "Bell");
+    CHECK (placing::describeUse (f.view->state(), 1, half) == "Play Bell with snare_tight");
+    use (1, half);
+    CHECK (nameOf (1) == "Snare");
+    CHECK (f.get ("t1").find ("sound=\"snare_tight\"") != std::string::npos);
+    const auto device = Ref { Kind::device, Project::numberOf (f.session.project().devicesOn (trackRef (1)).front()->state) }.toString();
+    CHECK (f.get (device + ".start") == "50%");
+
+    // Recordings and what others send to stay as they are, and a new track plays it.
+    for (int track : { 2, 3 })
+    {
+        const auto before = f.session.project().tracks().size();
+        CHECK (placing::describeUse (f.view->state(), track, half) == "Add snare_tight on a new track");
+        use (track, half);
+        CHECK (f.session.project().tracks().size() == before + 1);
+        CHECK (f.instruments (track).empty());
+    }
+
+    const int added = Project::numberOf (f.session.project().tracks().back()->state);
+    CHECK (nameOf (added) == "Snare 3");
+    CHECK (f.instruments (added) == std::vector<std::string> { "sampler" });
+    CHECK (f.get (Ref { Kind::device, Project::numberOf (f.session.project().devicesOn (trackRef (added)).front()->state) }.toString() + ".start") == "50%");
 }
 
 TEST_CASE ("files from outside can be dropped, and folders join the browser", "[ui][browser]")

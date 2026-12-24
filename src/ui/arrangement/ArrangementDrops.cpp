@@ -23,7 +23,7 @@ std::optional<Drop> onHeader (const Workspace& w, const TrackItem* t, juce::Rect
 {
     const auto& item = items.front();
     if (t == nullptr) return withHint (placing::onNewTracks (w, items), area, "Add " + item.name + " on a new track");
-    return withHint (placing::onTrack (w, t->number, items), area, describeUse (item, t->name, t->isGroup));
+    return withHint (placing::onTrack (w, t->number, items), area, placing::describeUse (w, t->number, item));
 }
 }
 

@@ -8,7 +8,7 @@ namespace daw::commands
 struct SoundAdd
 {
     static constexpr std::string_view id = "sound.add";
-    static constexpr std::string_view doc = "Add a track that plays a sound: a preset, a recording, a built-in instrument or a plugin. Its name and color come from the kind of sound. "
+    static constexpr std::string_view doc = "Add a track that plays a sound: a preset, a recording, a built-in instrument, a plugin or a sample. Its name and color come from the kind of sound. "
                                              "read(\"sounds('warm piano', kind=keys)\") finds sounds.";
     static constexpr std::string_view example = "b = sound.add('Pure Sub'); clip.add(b, at=1, len=8bar, loop=4bar, notes='C2@1 | E2@1')";
 
@@ -16,7 +16,7 @@ struct SoundAdd
     using Out = TrackRef;
 
     static constexpr auto args = std::tuple {
-        arg ("sound", &Args::sound, "Its name, or its id if several have that name"),
+        arg ("sound", &Args::sound, "Its name, its id if several have that name, or the whole path of a sample"),
         arg ("after", &Args::after, "Track to put it below; for one in a group it goes below the group. Otherwise it goes last"),
         arg ("in",    &Args::in,    "Group to put it in"),
         arg ("name",  &Args::name,  "Name of the track, which then stays; otherwise it follows the sound, such as Bass or Piano 2")
@@ -28,7 +28,7 @@ struct SoundAdd
 struct SoundUse
 {
     static constexpr std::string_view id = "sound.use";
-    static constexpr std::string_view doc = "Let a track play another sound. It takes the place of the track's first instrument and of what came with that one's preset. Notes stay, and so does whatever else was added. "
+    static constexpr std::string_view doc = "Let a track play another sound. It takes the place of the track's first instrument and of what came with that one's preset. Notes stay, and so does whatever else was added; only the hits of a single drum move to its key in a kit. "
                                              "A track that nobody named is called after its new sound. Returns the instrument.";
     static constexpr std::string_view example = "b = sound.add('Glass Bell'); sound.use('Clean 808', on=b)";
 
@@ -36,7 +36,7 @@ struct SoundUse
     using Out = DeviceRef;
 
     static constexpr auto args = std::tuple {
-        arg ("sound",   &Args::sound,   "Its name, or its id if several have that name"),
+        arg ("sound",   &Args::sound,   "Its name, its id if several have that name, or the whole path of a sample"),
         arg ("on",      &Args::on,      "Track that plays it"),
         arg ("instead", &Args::instead, "Which of the track's instruments it replaces, if there are several; the first without it")
     };

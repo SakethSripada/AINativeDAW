@@ -265,7 +265,7 @@ std::optional<Drop> StepsCanvas::dropAt (juce::Point<int> p, const BrowserItems&
         const auto* t = workspace.scene.track (rows[(std::size_t) row].track);
         const auto script = t != nullptr ? placing::onTrack (workspace, t->number, items) : std::nullopt;
         if (! script) return {};
-        return Drop { boundsOf (row), describeUse (items.front(), t->name, t->isGroup), *script };
+        return Drop { boundsOf (row), placing::describeUse (workspace, t->number, items.front()), *script };
     }
 
     if (! canAdd()) return {};

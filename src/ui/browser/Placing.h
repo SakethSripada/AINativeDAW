@@ -12,8 +12,11 @@ BrowserItems itemsFrom (const juce::StringArray& paths);
 bool canPlace (const juce::String& path);
 
 /** The track plays the sound or instrument from now on, or gets the effect. A group has no
-    instrument, so it gets a track that does. */
+    instrument, so it gets a track that does. Beside recordings and returns comes a new track too. */
 std::optional<juce::String> onTrack (const Workspace&, int track, const BrowserItems&);
+
+/** What that does, in words. */
+juce::String describeUse (const Workspace&, int track, const BrowserItem&);
 
 /** A sound goes into this sampler or slicer, or a preset into a device of its kind. Nothing for anything else. */
 std::optional<juce::String> intoDevice (const Workspace&, int device, const BrowserItems&);
