@@ -4,6 +4,7 @@
 #include "library/SoundKinds.h"
 #include "model/Patterns.h"
 #include "model/SongTime.h"
+#include <set>
 
 namespace daw::commands
 {
@@ -41,7 +42,13 @@ PhraseFit fitFor (const Project& project, notation::Ticks at)
     std::map<int, Voice> voices;
     std::optional<int> lowest;
 
+    // Patterns that no clip plays any more say nothing about the song.
+    std::set<int> played;
+    for (auto& p : patterns::placements (project)) played.insert (Project::numberOf (p.pattern));
+
     for (auto& pattern : patterns::all (project))
+    {
+        if (! played.contains (Project::numberOf (pattern))) continue;
         for (auto& [number, notes] : patterns::notesIn (project, pattern))
         {
             const auto* track = project.track (number);
@@ -57,6 +64,7 @@ PhraseFit fitFor (const Project& project, notation::Ticks at)
                 lowest = std::min (note.pitch, lowest.value_or (note.pitch));
             }
         }
+    }
 
     if (! lowest) return fit;
     Amounts all {};
