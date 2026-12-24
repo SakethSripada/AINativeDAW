@@ -163,9 +163,6 @@ TEST_CASE_METHOD (Mix, "inserts show the sign of their device in its hue", "[ui]
     CHECK (reach (1, "eq") > 8);
     CHECK (reach (2, "saturator") > 8);
 }
-    CHECK (reach (1, "eq") > 8);
-    CHECK (reach (2, "saturator") > 8);
-}
 
 TEST_CASE ("the mixer copes with no tracks and with very little room", "[ui][mixer]")
 {
