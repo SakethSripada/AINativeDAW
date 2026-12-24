@@ -58,6 +58,12 @@ TEST_CASE_METHOD (Hosted, "a plugin shows its parameters as bars, and those that
 {
     CHECK (panel().shownParameters() == juce::StringArray { "Gain", "Cutoff", "Mode", "Level", "Level (2)", "Bypass" });
 
+    const auto children = panel().getChildren();
+    const auto presets = std::find_if (children.begin(), children.end(), [] (auto* c) { return c->getName() == "Presets"; });
+    REQUIRE (presets != children.end());
+    CHECK ((*presets)->isEnabled());
+    CHECK (panel().getLocalBounds().contains ((*presets)->getBounds()));
+
     auto& gain = *panel().bar (0);
     const auto revision = session.revision();
     drag (gain, { 100, 10 }, { 40, 10 });
