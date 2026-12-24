@@ -4,8 +4,8 @@
 
 namespace daw::ui
 {
-/** A part of a drawing that rarely changes, kept as a picture by the view that draws it. Copying it takes a tenth
-    of the time that glass, a grid and labels take to draw. Unlike what is in ImageCache it goes with its view. */
+/** A part of a drawing that rarely changes, kept as a picture by the view that draws it, because copying is
+    quicker than drawing glass, a grid and labels anew. Unlike what is in ImageCache it goes with its view. */
 class PictureLayer
 {
 public:

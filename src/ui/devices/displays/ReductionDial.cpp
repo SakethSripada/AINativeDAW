@@ -50,7 +50,8 @@ void ReductionDial::drawGround (juce::Graphics& g)
         g.drawLine ({ center.getPointOnCircumference (r * 1.13f, angle), center.getPointOnCircumference (r * 1.20f, angle) }, 1.0f);
         if (db != 0 && db != 3 && db != 7 && db != 20 && ! (isLarge && db == 10)) continue;
         g.setColour (color::text2);
-        drawText (g, juce::String (db), TextStyle::small, juce::Rectangle<int> (22, 13).withCentre (center.getPointOnCircumference (r * 1.2f + 9.0f, angle).roundToInt()), juce::Justification::centred);
+        const auto place = juce::Rectangle<int> (14, 13).withCentre (center.getPointOnCircumference (r * 1.2f + 9.0f, angle).roundToInt());
+        drawText (g, juce::String (db), TextStyle::small, place.constrainedWithin (getLocalBounds().reduced (3)), juce::Justification::centred);
     }
 
     if (! isLarge) return;

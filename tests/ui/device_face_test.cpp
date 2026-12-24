@@ -18,12 +18,12 @@ using Catch::Approx;
 TEST_CASE ("a device is switched between two states in one undo step", "[ui][devices][faces]")
 {
     Bench b ("compressor");
-    b.run ("device.set(d1, 'ratio=8; attack=30 ms')");
+    b.run ("d1.ratio = 8\nd1.attack = 30ms");
     b.run ("device.compare(d1, 'B')");
     CHECK (commands::comparedState (b.plugin()) == 'B');
     CHECK (b.value ("ratio") == Approx (8));                        // B begins as A was
 
-    b.run ("device.set(d1, 'ratio=2')");
+    b.run ("d1.ratio = 2");
     const auto revision = b.session.revision();
     auto& compare = *b.frame->top().compare();
     UiFixture::click (compare, { 5, 10 });
@@ -44,7 +44,7 @@ TEST_CASE ("copying to the other state leaves this one alone", "[ui][devices][fa
 {
     Bench b ("compressor");
     b.run ("device.compare(d1, 'B')");
-    b.run ("device.set(d1, 'ratio=12')");
+    b.run ("d1.ratio = 12");
     const auto revision = b.session.revision();
     UiFixture::click (*b.frame->top().compare(), { 5, 10 }, juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::altModifier);
     CHECK (b.session.revision() == revision + 1);
@@ -71,7 +71,7 @@ TEST_CASE ("both states keep the name of their preset", "[ui][devices][faces]")
     CHECK (b.frame->top().presets()->name() == juce::String (preset->name));
     CHECK_FALSE (b.frame->top().presets()->isChanged());
 
-    b.run ("device.set(d1, 'hold=90 ms')");
+    b.run ("d1.hold = 40ms");
     CHECK (b.frame->top().presets()->isChanged());
 }
 
@@ -124,9 +124,9 @@ TEST_CASE ("a dot on Full says that something there was changed", "[ui][devices]
 {
     Bench b ("compressor");
     CHECK_FALSE (b.frame->bottom().hasMore());
-    b.run ("device.set(d1, 'ratio=8')");                             // which the simple page shows
+    b.run ("d1.ratio = 8");                             // which the simple page shows
     CHECK_FALSE (b.frame->bottom().hasMore());
-    b.run ("device.set(d1, 'hold=90 ms')");
+    b.run ("d1.hold = 40ms");
     CHECK (b.frame->bottom().hasMore());
 }
 
@@ -149,7 +149,7 @@ TEST_CASE ("the controls of the compressor keep inside its pages and apart from 
 TEST_CASE ("the line in the compressor's history is its threshold", "[ui][devices][faces]")
 {
     Bench b ("compressor");
-    b.run ("device.set(d1, 'threshold=-20 dB')");
+    b.run ("d1.threshold = -20dB");
     auto& history = *UiFixture::find<CompressorHistory> (*b.frame);
     CHECK (history.isExample());
     const auto yOf = [&] (float db) { return juce::roundToInt ((3.0f - db) / 63.0f * (float) (history.getHeight() - 18)); };
