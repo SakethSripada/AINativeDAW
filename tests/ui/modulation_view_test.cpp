@@ -26,8 +26,8 @@ TEST_CASE ("modulation shows the controls of its type and no others", "[ui][devi
     REQUIRE (ui.problem.empty());
     ui.view->setSize (1600, 1000);
     ui.view->state().selectTrack (1);
-    ui.view->editors().show (Editor::devices);
-    auto& panel = *dynamic_cast<DevicesView&> (*ui.view->editors().currentPane()).panel (1);
+    ui.view->views().open (View::sound);
+    auto& panel = *dynamic_cast<DevicesView&> (*ui.view->views().pane (View::sound)).panel (1);
 
     for (bool isSynced : { false, true })
         for (auto [type, expected] : types)

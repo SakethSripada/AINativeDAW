@@ -10,7 +10,7 @@ namespace daw::ui
 class MacroKnob final : public ParameterControl
 {
 public:
-    static constexpr int cellWidth = 84, cellHeight = 88;
+    static constexpr int cellWidth = 84, cellHeight = 94;
 
     explicit MacroKnob (std::unique_ptr<ShownDevice>);
 

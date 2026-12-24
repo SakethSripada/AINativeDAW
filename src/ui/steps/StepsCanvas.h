@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/browser/BrowserItem.h"
+#include "ui/library/LibraryItem.h"
 #include "ui/controls/ValueControl.h"
 #include "ui/steps/StepLayout.h"
 #include "ui/support/NoteDrag.h"
@@ -10,13 +10,13 @@
 namespace daw::ui
 {
 /** The rows of the step sequencer: one for each track that the pattern plays, with its name
-    and levels on the left. */
+    and levels on the left. A track that plays a kit has one for each of its drums. */
 class StepsCanvas final : public juce::Component, public HintSource, public DropReceiver, private Hints::Listener
 {
 public:
     static constexpr int headerWidth = 212;
 
-    StepsCanvas (Workspace&, StepLayout&, TimeAxis&, double& scrollY);
+    StepsCanvas (Workspace&, const ShownNotes&, StepLayout&, TimeAxis&, double& scrollY);
     ~StepsCanvas() override                 { workspace.hints.removeListener (this); }
 
     StepShape shape;                        // which the timeline measures by, so before it
@@ -42,7 +42,7 @@ public:
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override      { timeline.wheel (e, w); }
     void mouseMagnify (const juce::MouseEvent& e, float factor) override                            { timeline.magnify (e, factor); }
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
-    std::optional<Drop> dropAt (juce::Point<int>, const BrowserItems&) override;
+    std::optional<Drop> dropAt (juce::Point<int>, const LibraryItems&) override;
 
 private:
     enum class Part { none, mute, name, pan, level, cell, add };
@@ -51,6 +51,8 @@ private:
     struct Row
     {
         int track = 0;
+        std::optional<int> pitch;               // of one drum of a kit
+        juce::String name;
         bool isMelodic = false;
         std::vector<StepCell> cells;
     };
@@ -64,6 +66,7 @@ private:
     };
 
     Workspace& workspace;
+    const ShownNotes& shown;
     StepLayout& layout;
     TimeAxis& axis;
     double& scrollY;
@@ -78,14 +81,17 @@ private:
     ValueSpec levelSpec = ValueSpec::level ("Level"), panSpec = ValueSpec::pan ("Pan");
     int startVelocity = 100, playingStep = -1;
     bool hasSeveralColors = false;
+    std::map<std::string, std::map<int, std::string>> kits;         // the names of their drums, by sound
 
-    const PatternItem* pattern() const      { return workspace.scene.pattern (workspace.selection.pattern()); }
+    const PatternItem* pattern() const      { return shown.item(); }
     bool canAdd() const;
     Spot spotAt (juce::Point<int>) const;
     juce::Rectangle<int> boundsOf (int row) const       { return { 0, row * StepLayout::rowHeight - juce::roundToInt (scrollY), getWidth(), StepLayout::rowHeight }; }
     juce::Rectangle<int> cellAt (int row, int step) const;
     juce::Rectangle<int> columnAt (int step) const;
-    int pitchFor (int track) const;
+    int pitchFor (const Row&) const;
+    const std::map<int, std::string>& drumsOf (int track);          // empty if it plays no kit
+    void addRows (const PatternItem&, int track);
 
     void paintHeader (juce::Graphics&, int row);
     void paintCells (juce::Graphics&, int row, juce::Rectangle<int> visible);
@@ -96,6 +102,6 @@ private:
     void dragTo (const juce::MouseEvent&);
     void endDrag();
     void showMenu (int row);
-    void setLane (int track, const juce::String& label, NoteList);
+    void setRow (const Row&, const juce::String& label, NoteList);
 };
 }

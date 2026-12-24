@@ -15,7 +15,10 @@
 #include "commands/Silence.h"
 #include "commands/Selection.h"
 #include "commands/SoundQueryText.h"
+#include "commands/SoundUse.h"
+#include "commands/TrackSound.h"
 #include "commands/WarpCommands.h"
+#include "library/Catalog.h"
 #include "library/Presets.h"
 #include "model/ClipTakes.h"
 #include "model/Patterns.h"
@@ -54,6 +57,8 @@ std::string trackLine (const Project& p, const te::Track& track, const std::map<
     std::string text = ref.toString() + " " + quoteText (p.nameOf (ref));
     if (Project::isGroup (track)) text += " group";
     if (auto* parent = track.getParentTrack()) text += " in=" + Ref { Kind::track, Project::numberOf (parent->state) }.toString();
+    if (const auto kind = kindOf (p, track); kind != TrackKind::group) text += " kind=" + std::string (nameOf (kind));
+    if (const auto sound = soundOf (p, track)) text += " sound=" + quoteText (sound->name);
     text += " vol=" + value (p, ref, "vol");
     if (const auto pan = value (p, ref, "pan"); pan != "0") text += " pan=" + pan;
     if (value (p, ref, "mute") == "on") text += " mute";
@@ -343,6 +348,7 @@ Result<std::string> readItem (const Session& session, const std::string& item, c
     if (name == "history") return historyText (session.log(), words);
     if (name == "plugins") return listInstalledPlugins (p.edit().engine, words);
     if (name == "presets") return listPresets (words);
+    if (name == "sounds")  return listCatalog (inside);
     if (name == "library") return options.sounds != nullptr ? listSounds (*options.sounds, inside, options.mayUseFile) : Error { "there is no library of sounds here" };
     if (const auto whole = p.find (name)) return describe (session, *whole);
 
@@ -509,7 +515,9 @@ std::string help (const std::string& topic)
     {
         std::string types;
         for (auto& t : library::soundTypes()) types += std::string (", ") + t.id;
-        return "read(\"library('dusty kick', type=kick, tempo=80..100, key=Fm)\") lists sounds in the user's folders; every part is optional\n"
+        return "read(\"sounds('warm piano', kind=keys)\") lists what a track can play: presets, recordings, instruments and plugins. sound.add(name) adds a track with it, sound.use(name, on=t1) changes a track\n"
+               "kinds: " + library::Catalog::kindNames() + "\n"
+               "read(\"library('dusty kick', type=kick, tempo=80..100, key=Fm)\") lists audio files in the user's folders; every part is optional\n"
                "types: loop, one shot" + types + "\n"
                "Use a path it gives with audio.add(track, path, at=1) or sampler.sample = path";
     }
@@ -566,6 +574,7 @@ std::string help (const std::string& topic)
 
     std::string all;
     for (auto& c : registry.commands()) all += (all.empty() ? "" : " ") + c.id;
-    return "nothing about '" + topic + "'. Topics: notes, automation, modulation, tempo, remix, knobs, library, song, track, pattern, clip, device, devices. Commands: " + all;
+    return "nothing about '" + topic + "'. Topics: notes, automation, modulation, tempo, remix, knobs, sounds, song, track, pattern, clip, device, devices.\n"
+           "People see patterns as clips, and devices as instruments and effects.\nCommands: " + all;
 }
 }

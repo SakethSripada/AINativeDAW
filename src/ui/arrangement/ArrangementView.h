@@ -20,6 +20,7 @@ public:
 
     bool canPerform (Action) const override;
     void performAction (Action) override;
+    juce::Rectangle<int> titleArea() const override;
     bool stepBack() override;
 
     /** What is covered by the range set in the ruler, or else by the selected clips. */
@@ -41,6 +42,7 @@ public:
 
     /** Scrolls, and zooms out if needed, until a part of the song is in view. */
     void reveal (TimeRange);
+    void reveal (const Destination&) override;
 
     /** Shows or hides the automation of a track, a group or the master. */
     void toggleAutomation (int channel);
@@ -61,7 +63,7 @@ private:
 
     Segmented tools;
     Dropdown snapChoice { "Grid" };
-    Button addTrack { "New track", Icon::plus, "Track", Button::Face::solid };
+    Button addTrack { "Add sound", Icon::plus, "Add sound", Button::Face::solid };
     Button zoomOut { "Zoom out", Icon::zoomOut }, zoomIn { "Zoom in", Icon::zoomIn };
     juce::ScrollBar vertical { true }, horizontal { false };
     juce::Rectangle<int> magnetArea;
@@ -80,6 +82,7 @@ private:
     void updateGrids();
 
     void sceneChanged (int parts) override;
+    void targetChanged() override           { canvas.repaint(); }
     void toolChanged() override;
     void marksChanged() override;
     void selectionChanged() override;

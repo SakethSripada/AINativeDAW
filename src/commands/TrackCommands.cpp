@@ -264,6 +264,7 @@ Result<TrackRef> TrackCopy::run (Transaction& t, const Args& a)
 
     separateCopy (t, **source, *copy);
     copy->setName (a.name ? juce::String (juce::CharPointer_UTF8 (a.name->c_str())) : (*source)->getName() + " copy");
+    if (a.name) copy->state.removeProperty (ids::namedBySound, &t.project.undo());
     const TrackRef ref { Project::numberOf (copy->state) };
     t.added (ref);
     return ref;
@@ -336,7 +337,9 @@ void addTrackCommands (Registry& r)
         [] (const Project& p, Ref ref) { return p.nameOf (ref); },
         [] (Transaction& t, Ref ref, const std::string& name) -> Status
         {
-            t.project.track (ref.number)->setName (juce::String (juce::CharPointer_UTF8 (name.c_str())));
+            auto* track = t.project.track (ref.number);
+            track->setName (juce::String (juce::CharPointer_UTF8 (name.c_str())));
+            track->state.removeProperty (ids::namedBySound, &t.project.undo());         // it was chosen, so it stays
             return Ok {};
         }));
 

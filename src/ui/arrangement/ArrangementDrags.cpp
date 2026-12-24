@@ -204,7 +204,7 @@ public:
     DrawDrag (ArrangementCanvas& c, int t, Ticks at, bool reusePattern) : ArrangementDrag (c), track (t), clicked (at)
     {
         const auto* current = scene().pattern (workspace.selection.pattern());
-        if (reusePattern && current != nullptr && current->owner == track) pattern = current->number;
+        if (reusePattern && current != nullptr && current->number != newNumber && current->owner == track) pattern = current->number;
     }
 
     void move (const juce::MouseEvent& e) override

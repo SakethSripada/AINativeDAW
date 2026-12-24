@@ -61,7 +61,7 @@ void MixerStrip::showSendMenu (int receiver)
         menu.addSeparator();
     }
 
-    if (const auto* to = workspace.scene.track (receiver)) menu.addItem ("Go to " + to->name, [this, receiver] { workspace.selectTrack (receiver); });
+    if (const auto* to = workspace.scene.track (receiver)) menu.addItem ("Go to " + to->name, [this, receiver] { workspace.open ({ .view = View::mixer, .track = receiver }); });
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
 }
 

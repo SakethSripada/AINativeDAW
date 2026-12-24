@@ -39,6 +39,7 @@ Inputs::Inputs (const Project& p) : project (p)
 
 Inputs::~Inputs()
 {
+    stopLevels();
     armed.clear();
     keyboard = 0;
     connect();
@@ -89,6 +90,36 @@ std::vector<AudioInput> Inputs::audioInputs() const
     for (auto* device : project.edit().engine.getDeviceManager().getWaveInputDevices())
         if (isSoundCard (*device)) list.push_back ({ device->getDeviceID(), device->getName() });
     return list;
+}
+
+std::map<juce::String, float> Inputs::audioLevels()
+{
+    std::map<juce::String, float> levels;
+
+    for (auto* device : project.edit().engine.getDeviceManager().getWaveInputDevices())
+    {
+        if (! isSoundCard (*device)) continue;
+        auto& client = meters[device->getDeviceID()];
+        if (client == nullptr) client = std::make_unique<te::LevelMeasurer::Client>();
+
+        float highest = 0;
+        for (int c = 0; c < client->getNumChannelsUsed(); ++c) highest = std::max (highest, juce::Decibels::decibelsToGain (client->getAndClearAudioLevel (c).dB));
+        levels[device->getDeviceID()] = highest;
+
+        // The engine makes its devices anew when the sound card changes, and those don't know who listened before.
+        device->levelMeasurer.removeClient (*client);
+        device->levelMeasurer.addClient (*client);
+    }
+
+    std::erase_if (meters, [&] (auto& m) { return ! levels.contains (m.first); });
+    return levels;
+}
+
+void Inputs::stopLevels()
+{
+    for (auto* device : project.edit().engine.getDeviceManager().getWaveInputDevices())
+        if (const auto known = meters.find (device->getDeviceID()); known != meters.end()) device->levelMeasurer.removeClient (*known->second);
+    meters.clear();
 }
 
 //==============================================================================

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/support/TimeAxis.h"
+#include <functional>
 #include <juce_core/juce_core.h>
 #include <optional>
 #include <vector>
@@ -26,6 +27,9 @@ struct TimeRange
 
 /** Stands for the master where a track is current. Tracks count from 1. */
 inline constexpr int masterChannel = -1;
+
+/** The number that a clip and its pattern have while only the editors know them. */
+inline constexpr int newNumber = -1;
 
 /** What is selected, shared by every view: selecting something anywhere selects it everywhere.
 
@@ -72,15 +76,22 @@ public:
     void setRange (std::optional<TimeRange>);
     void clear();                                   // clips, notes and range
 
-    /** Forgets what no longer exists, after an edit or undo. */
-    template <class TrackExists, class PatternExists, class ClipExists, class DeviceExists>
-    void prune (TrackExists&& trackExists, PatternExists&& patternExists, ClipExists&& clipExists, DeviceExists&& deviceExists)
+    /** Says which pattern the editors show, whenever another track or clips are about to be selected or a
+        pattern is asked for. It hears of that before any listener, so that all of them see both together. */
+    std::function<int (int track, const std::vector<int>& clips, int pattern)> patternFor;
+
+    /** Forgets what no longer exists, after an edit or undo. The pattern is the one that the editors show now;
+        if it was new before, its notes stay selected. */
+    template <class TrackExists, class ClipExists, class DeviceExists>
+    void prune (int pattern, TrackExists&& trackExists, ClipExists&& clipExists, DeviceExists&& deviceExists)
     {
         auto next = state();
         std::erase_if (next.tracks, [&] (int t) { return ! trackExists (t); });
         if (! trackExists (next.track)) next.track = next.tracks.empty() ? 0 : next.tracks.front();
         if (! deviceExists (next.device)) next.device = 0;
-        if (! patternExists (next.pattern)) next.pattern = 0;
+        if (next.pattern == newNumber) for (auto& key : next.notes) key.pattern = pattern;
+        else if (next.pattern != pattern) next.notes.clear();
+        next.pattern = pattern;
         std::erase_if (next.clips, [&] (int c) { return ! clipExists (c); });
         apply (std::move (next));
     }

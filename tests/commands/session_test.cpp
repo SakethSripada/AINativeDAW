@@ -69,7 +69,7 @@ TEST_CASE_METHOD (Fixture, "every documented example works and undoes completely
     for (auto& command : Registry::get().commands())
     {
         INFO (command.id);
-        if (command.id.starts_with ("sound.")) continue;        // they read and write sound packs, not the project; sounds_test.cpp has them
+        if (command.id == "sound.list" || command.id == "sound.import") continue;        // they read and write sound packs, not the project; sounds_test.cpp has them
         Session fresh (newProject());
         fresh.project().edit().flushState();                    // as some take a state, in which the engine leaves notes of its own
         const auto before = saved (fresh.project());

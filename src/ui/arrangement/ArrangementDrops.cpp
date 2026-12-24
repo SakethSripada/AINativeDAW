@@ -1,59 +1,66 @@
 #include "ArrangementCanvas.h"
 #include "ui/arrangement/TrackList.h"
-#include "ui/browser/Placing.h"
+#include "ui/library/Placing.h"
+#include "ui/support/WindowServices.h"
 
 /** What can be dropped on the timeline and on the track headers beside it. */
 namespace daw::ui
 {
 namespace
 {
-/** The row under a point, or the space below the last one, where a new track would be. */
-juce::Rectangle<int> dropArea (const ArrangementLayout& layout, const ArrangementLayout::Row* row, int scrollY, int width)
+constexpr int edgeHeight = 6, stripHeight = 30;
+
+/** Under the last row, or over the bottom of the view if the rows go on below it. */
+juce::Rectangle<int> stripFor (const ArrangementLayout& layout, int scrollY, juce::Rectangle<int> view)
 {
-    return { 0, (row != nullptr ? row->y : layout.totalHeight()) - scrollY, width, row != nullptr ? row->height : ArrangementState::trackHeight };
+    const int y = juce::jlimit (0, juce::jmax (0, view.getHeight() - stripHeight), layout.totalHeight() - scrollY);
+    return { 0, y, view.getWidth(), stripHeight };
 }
 
-std::optional<Drop> withHint (std::optional<juce::String> script, juce::Rectangle<int> area, const juce::String& hint)
+/** What is under a point, for headers and lanes alike. */
+struct Spot
 {
-    return script ? std::optional (Drop { area, hint, std::move (*script) }) : std::nullopt;
+    placing::Place place;
+    juce::Rectangle<int> row, gap;
+
+    Spot (const ArrangementLayout& layout, juce::Point<int> p, int scrollY, juce::Rectangle<int> view, placing::Place::Where onRow)
+    {
+        const auto strip = stripFor (layout, scrollY, view);
+        const auto* at = strip.contains (p) ? nullptr : layout.rowOrLanesAt (p.y + scrollY);
+        row = gap = strip;
+        if (at == nullptr) return;
+
+        row = { 0, at->y - scrollY, view.getWidth(), at->height };
+        const bool isBetween = p.y > row.getBottom() - edgeHeight && p.y <= at->end() - scrollY;
+        place = { isBetween ? placing::Place::Where::below : onRow, at->track };
+        gap = { 0, at->end() - scrollY - 3, view.getWidth(), 6 };
+    }
+};
 }
 
-/** For devices, presets and sounds that a track plays by notes. */
-std::optional<Drop> onHeader (const Workspace& w, const TrackItem* t, juce::Rectangle<int> area, const BrowserItems& items)
+juce::Rectangle<int> TrackList::newTrackStrip() const           { return stripFor (layout, state.top(), getLocalBounds()); }
+juce::Rectangle<int> ArrangementCanvas::newTrackStrip() const   { return stripFor (layout, state.top(), getLocalBounds()); }
+
+std::optional<Drop> TrackList::dropAt (juce::Point<int> p, const LibraryItems& items)
 {
-    const auto& item = items.front();
-    if (t == nullptr) return withHint (placing::onNewTracks (w, items), area, "Add " + item.name + " on a new track");
-    return withHint (placing::onTrack (w, t->number, items), area, describeUse (item, t->name, t->isGroup));
-}
+    const Spot spot (layout, p, state.top(), getLocalBounds(), placing::Place::Where::header);
+    return placing::toDrop (placing::plan (workspace, items, spot.place), spot.row, spot.gap);
 }
 
-std::optional<Drop> TrackList::dropAt (juce::Point<int> p, const BrowserItems& items)
+std::optional<Drop> ArrangementCanvas::dropAt (juce::Point<int> p, const LibraryItems& items)
 {
-    const auto* row = layout.rowOrLanesAt (p.y + state.top());
-    return onHeader (workspace, row != nullptr ? workspace.scene.track (row->track) : nullptr, dropArea (layout, row, state.top(), getWidth()), items);
-}
-
-std::optional<Drop> ArrangementCanvas::dropAt (juce::Point<int> p, const BrowserItems& items)
-{
-    const auto* row = layout.rowOrLanesAt (p.y + state.top());
-    const auto* t = row != nullptr ? workspace.scene.track (row->track) : nullptr;
-    auto area = dropArea (layout, row, state.top(), getWidth());
-    const auto& item = items.front();
-    if (item.kind != BrowserItem::Kind::sound && item.kind != BrowserItem::Kind::midi) return onHeader (workspace, t, area, items);
+    Spot spot (layout, p, state.top(), getLocalBounds(), placing::Place::Where::lane);
+    spot.place.at = std::max<Ticks> (0, snapped (state.axis.toTicks (p.x), juce::ModifierKeys::getCurrentModifiers()));
 
     // Files from outside come as they are, unless Shift is held.
-    auto sounds = items;
-    const bool isFromOutside = ! juce::DragAndDropContainer::findParentDragContainerFor (this)->isDragAndDropActive();
-    if (isFromOutside && juce::ModifierKeys::getCurrentModifiersRealtime().isShiftDown())
-        for (auto& sound : sounds) sound.isSynced = true;
+    auto dropped = items;
+    if (! servicesOf (*this).isCarrying() && juce::ModifierKeys::getCurrentModifiersRealtime().isShiftDown())
+        for (auto& item : dropped) item.isSynced = true;
 
-    const auto at = std::max<Ticks> (0, snapped (state.axis.toTicks (p.x), juce::ModifierKeys::getCurrentModifiers()));
-    const auto length = placing::clipLength (workspace, item, at);
-    area.setLeft (juce::roundToInt (state.axis.toX (at)));
-    area.setWidth (juce::jmax (4, juce::roundToInt (state.axis.pixels (length > 0 ? length : workspace.scene.bar()))));
-    const bool isMidi = item.kind == BrowserItem::Kind::midi;
-    return withHint (placing::asClips (workspace, t != nullptr ? t->number : 0, at, sounds), area,
-                     (t != nullptr ? "Add " + item.name + " to " + t->name : "Add " + item.name + (isMidi ? " on new tracks" : " on a new track"))
-                         + (sounds.front().isSynced && ! isMidi ? ", in the song's tempo and key" : ""));
+    const auto plan = placing::plan (workspace, dropped, spot.place);
+    const bool isOnRow = plan.script.contains ("track1") == false;
+    const auto clip = (isOnRow ? spot.row : spot.gap.withHeight (juce::jmax (spot.gap.getHeight(), stripHeight)))
+                          .withX (juce::roundToInt (state.axis.toX (plan.start))).withWidth (juce::jmax (4, juce::roundToInt (state.axis.pixels (plan.length))));
+    return placing::toDrop (plan, spot.row, spot.gap, plan.length > 0 ? clip : juce::Rectangle<int>());
 }
 }

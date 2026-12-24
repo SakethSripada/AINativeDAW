@@ -3,6 +3,7 @@
 #include "dsp/devices/multiband/MultibandDevice.h"
 #include "notation/Pitch.h"
 #include "sampled/InstrumentDevice.h"
+#include "sampled/KitKeys.h"
 
 namespace daw::commands
 {
@@ -11,10 +12,6 @@ namespace
 using sampled::InstrumentDevice;
 
 const InstrumentDevice* instrumentOf (const devices::DevicePlugin& device)      { return dynamic_cast<const InstrumentDevice*> (device.processor()); }
-
-/** Where kits have what people ask for most, by the General MIDI drum map. */
-constexpr std::pair<int, const char*> drums[] { { 36, "kick" }, { 38, "snare" }, { 40, "snare 2" }, { 37, "rim" }, { 39, "clap" }, { 42, "closed hat" }, { 44, "pedal hat" }, { 46, "open hat" },
-                                                { 41, "low tom" }, { 45, "mid tom" }, { 48, "high tom" }, { 49, "crash" }, { 51, "ride" }, { 54, "tambourine" }, { 56, "cowbell" }, { 70, "maracas" } };
 
 bool isDrumSound (const std::string& text)
 {
@@ -33,12 +30,8 @@ std::string rangeOf (const sampled::SfzSound& sound, bool isKit)
 {
     auto text = " plays " + notation::printPitch (sound.lowestKey) + " to " + notation::printPitch (sound.highestKey);
 
-    // Marching drums and orchestral ones have other maps, and lack some of these.
-    const auto has = [&] (int key) { return sound.ownKeys[(std::size_t) key]; };
-    if (! isKit || ! has (36) || ! has (38) || ! has (42) || ! has (46)) return text;
-
     std::string names;
-    for (auto [key, name] : drums) if (has (key)) names += (names.empty() ? ": " : ", ") + std::string (name) + " " + notation::printPitch (key);
+    if (isKit) for (auto& [key, name] : sampled::kitKeys (sound)) names += (names.empty() ? ": " : ", ") + name + " " + notation::printPitch (key);
     return text + names;
 }
 

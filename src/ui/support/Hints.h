@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/support/Destination.h"
 #include "ui/support/FrameClock.h"
 #include "ui/support/Selection.h"
 #include <array>
@@ -7,7 +8,6 @@
 namespace daw::ui
 {
 class Workspace;
-enum class Editor;
 
 /** Decides which one hint the window shows, from what the project and the editors are like.
 
@@ -36,8 +36,8 @@ public:
     /** What it says, in the words of a musician. */
     static const char* textOf (Topic);
 
-    /** The editor that can be seen, or nothing. */
-    void setEditor (std::optional<Editor>);
+    /** The views that can be seen. */
+    void setViews (std::vector<View>);
 
     /** A note was clicked without moving it. Twice the same one looks like a try to remove it. */
     void noteClicked (const NoteKey&);
@@ -58,7 +58,7 @@ private:
     juce::ListenerList<Listener> listeners;
     Topic current = Topic::none;
     std::array<int, count> followed {};
-    std::optional<Editor> editor;
+    std::vector<View> views;
     std::pair<NoteKey, int> clicked;                // and how often in a row
     bool wasPlayed = false;
     int revisionAtStart;
@@ -68,6 +68,7 @@ private:
     State last;
 
     State read() const;
+    bool isSeen (View v) const              { return std::find (views.begin(), views.end(), v) != views.end(); }
     bool applies (Topic, const State&) const;
     void finish (Topic);
     void choose();

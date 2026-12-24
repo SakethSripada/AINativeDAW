@@ -425,22 +425,40 @@ void drawStep (juce::Graphics& g, juce::Rectangle<float> cell, const StepLook& l
 }
 
 //==============================================================================
+namespace
+{
+constexpr float curveWidth = 1.8f;
+
+/** The area under a curve, fading downward. */
+void fillUnder (juce::Graphics& g, const juce::Path& path, juce::Colour c, float top, float bottom)
+{
+    auto area = path;
+    area.lineTo (path.getCurrentPosition().x, bottom);
+    area.lineTo (path.getBounds().getX(), bottom);
+    area.closeSubPath();
+    g.setGradientFill (juce::ColourGradient::vertical (c.withAlpha (0.40f), top, c.withAlpha (0.08f), bottom));
+    g.fillPath (area);
+}
+
+void strokeCurve (juce::Graphics& g, const juce::Path& path, juce::Colour c, float width)
+{
+    g.setColour (c);
+    g.strokePath (path, juce::PathStrokeType (width, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+}
+}
+
 void drawCurve (juce::Graphics& g, const juce::Path& path, juce::Colour c, float top, float bottom, bool isFilled)
 {
     if (path.isEmpty()) return;
+    if (isFilled) fillUnder (g, path, c, top, bottom);
+    strokeCurve (g, path, c.interpolatedWith (juce::Colours::white, 0.25f), curveWidth);
+}
 
-    if (isFilled)
-    {
-        auto area = path;
-        const auto bounds = path.getBounds();
-        area.lineTo (path.getCurrentPosition().x, bottom);
-        area.lineTo (bounds.getX(), bottom);
-        area.closeSubPath();
-        g.setGradientFill (juce::ColourGradient::vertical (c.withAlpha (0.40f), top, c.withAlpha (0.08f), bottom));
-        g.fillPath (area);
-    }
-
-    g.setColour (c.interpolatedWith (juce::Colours::white, 0.25f));
-    g.strokePath (path, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+void drawLitCurve (juce::Graphics& g, const juce::Path& path, juce::Colour c, float top, float bottom, bool isFilled)
+{
+    if (path.isEmpty()) return;
+    if (isFilled) fillUnder (g, path, c, top, bottom);
+    strokeCurve (g, path, c.withAlpha (0.16f), curveWidth * 3.6f);
+    strokeCurve (g, path, c.interpolatedWith (juce::Colours::white, 0.12f), curveWidth);
 }
 }

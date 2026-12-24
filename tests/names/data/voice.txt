@@ -2,7 +2,7 @@ song.tempo = 120
 song.key = 'C minor'
 # What came with presets, macros and the devices for voices, moving settings that were spelled the British way.
 a = track.add('Swept')
-s = preset.use(a, 'Old Sweep', device='humanise'); automation.set(s.level, '1=0dB 2=-6dB')
+s = sound.use('humanise/Old Sweep', on=a); automation.set(s.level, '1=0dB 2=-6dB')
 clip.add(a, at=1, len=1bar, notes='C3@1:2 | G3@3:2')
 b = track.add('Reach')
 o = device.add(b, 'wavetable'); o.osc1.randomPhase = 0

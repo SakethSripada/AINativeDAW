@@ -87,7 +87,7 @@ std::optional<Ref> copy (Project& project, const Clip& clip, Ticks start)
     return ref;
 }
 
-void moveToTrack (Project& project, te::WaveAudioClip& clip, te::AudioTrack& track)
+void moveToTrack (Project& project, te::Clip& clip, te::AudioTrack& track)
 {
     auto* undo = &project.undo();
     if (clip.state.hasProperty (ids::restsFrozen)) clip.state.setProperty (te::IDs::mute, false, undo);

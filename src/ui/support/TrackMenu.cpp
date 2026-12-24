@@ -3,6 +3,7 @@
 #include "commands/RenderCommands.h"
 #include "commands/TrackCommands.h"
 #include "ui/support/Actions.h"
+#include "ui/support/Prompt.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/TrackColors.h"
 
@@ -68,6 +69,12 @@ juce::PopupMenu automationMenu (Workspace& workspace, int channel)
     }
 
     return menu;
+}
+
+void askForTrackName (Workspace& workspace, juce::Component& owner, int number)
+{
+    if (const auto* t = workspace.scene.track (number))
+        askForText (owner, "Rename track", t->name, [&workspace, number] (juce::String name) { workspace.setProperty (trackRef (number), "name", name); });
 }
 
 void showSourceMenu (Workspace& workspace, int number)

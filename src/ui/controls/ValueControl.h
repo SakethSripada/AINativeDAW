@@ -49,7 +49,7 @@ struct Movement
 
     Every edit is reported as begin, some changes, then end, so the owner can make it one
     undo step. */
-class ValueControl : public juce::Component, public HintSource, public juce::SettableTooltipClient, private juce::Timer
+class ValueControl : public juce::Component, public HintSource, public juce::SettableTooltipClient
 {
 public:
     explicit ValueControl (ValueSpec);
@@ -107,8 +107,10 @@ protected:
 private:
     ValueSpec details;
     double value, valueBeforeDrag = 0.0;
-    bool dragging = false, wheeling = false, automated = false;
+    bool dragging = false, automated = false;
     std::optional<Movement> movement;
+    class WheelEdit;
+    std::unique_ptr<WheelEdit> wheelEdit;           // while a turn of the wheel is open
     static inline ValueControl* wheelOwner = nullptr;
     static inline ValueControl* dragOwner = nullptr;
     juce::uint32 enteredAt = 0;
@@ -121,7 +123,6 @@ private:
     void step (double fractionBy);
     void finishDrag (bool shouldKeep);
     void finishWheel();
-    void timerCallback() override           { finishWheel(); }
     void closeEditor (bool shouldKeep);
 };
 }

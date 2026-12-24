@@ -216,6 +216,11 @@ juce::File fileOf (const te::WaveAudioClip& clip)       { return juce::File (cli
 bool isMissing (const te::WaveAudioClip& clip)          { return ! fileOf (clip).existsAsFile(); }
 double fileSeconds (const te::WaveAudioClip& clip)      { return clip.getSourceLength().inSeconds(); }
 
+Ticks lengthOf (const te::Edit& edit, Ticks start, const Reading& reading, double total)
+{
+    return wholeTicks (Timing (edit, start, reading, total).ticksAt (reading.loops ? loopOf (reading, total).second : total) - (double) start);
+}
+
 te::WaveAudioClip* add (Project& project, te::AudioTrack& track, const juce::File& file, const juce::String& name,
                         Ticks start, std::optional<Ticks> length, const Reading& reading)
 {
@@ -233,7 +238,7 @@ te::WaveAudioClip* add (Project& project, te::AudioTrack& track, const juce::Fil
     configure (*clip, reading);
 
     const double total = fileSeconds (*clip);
-    const auto rest = wholeTicks (Timing (edit, start, reading, total).ticksAt (reading.loops ? loopOf (reading, total).second : total) - (double) start);
+    const auto rest = lengthOf (edit, start, reading, total);
     setRange (*clip, start, reading.loops ? length.value_or (rest) : std::min (rest, length.value_or (rest)), reading);
     return clip.get();
 }

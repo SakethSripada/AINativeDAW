@@ -1,12 +1,11 @@
 #pragma once
 
 #include "UiFixture.h"
-#include "ui/browser/PresetPicker.h"
 #include "ui/devices/DevicesView.h"
 
 namespace daw::test
 {
-/** Pictures of what a sound is made of: macros, what moves it, and choosing another. */
+/** Pictures of what a sound is made of: macros, and what moves it. */
 struct SoundShots
 {
     using Save = std::function<void (juce::Component&, const juce::String& name, float scale)>;
@@ -27,7 +26,7 @@ automation.set(f.mix, '1=20% 5=100%')
 b = track.add('Bass')
 device.add(b, 'bass808', preset='Warehouse Rumble')
 n = track.add('Arp')
-preset.use(n, 'Neon Runner')
+sound.use('Neon Runner', on=n)
 v = track.add('Voice')
 device.add(v, 'tune')
 device.add(v, 'harmony')
@@ -38,7 +37,7 @@ device.add(v, 'vocoder'))" };
         view.setVisible (true);
         view.setSize (1600, 900);
         view.state().selectTrack (1);
-        view.editors().show (ui::Editor::devices);
+        view.views().open (ui::View::sound);
         auto& devices = *UiFixture::find<ui::DevicesView> (view);
         auto& pane = devices.modulation();
         const auto both = [&] (juce::Component& c, const juce::String& name) { save (c, name, 1.0f); save (c, name + "-200", 2.0f); };
@@ -71,14 +70,6 @@ device.add(v, 'vocoder'))" };
         both (devices, "sound-drag");
         pane.cancelDrag();
 
-        ui::PresetPicker picker (view.state(), 1);
-        both (picker, "presets");
-        picker.chooseCategory ("bass");
-        picker.keyPressed (juce::KeyPress (juce::KeyPress::downKey));
-        both (picker, "presets-bass");
-        picker.searchFor ("dark pad");
-        both (picker, "presets-search");
-
         for (auto [track, name] : { std::pair (3, "sound-notes"), std::pair (4, "sound-voice") })
         {
             view.state().selectTrack (track);
@@ -86,10 +77,6 @@ device.add(v, 'vocoder'))" };
             pane.refresh();
             both (devices, name);
         }
-
-        const auto voice = view.state().scene.devicesOn (4).front().number;
-        ui::PresetPicker tune (view.state(), voice);
-        both (tune, "presets-tune");
     }
 };
 }

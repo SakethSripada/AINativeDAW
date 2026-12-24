@@ -66,6 +66,9 @@ inline const juce::Colour meterLow      { 0xffa7b3a8 };
 inline const juce::Colour meterMid      { 0xffe3c45e };
 inline const juce::Colour meterHigh     { 0xfff0804f };
 
+inline const juce::Colour modulation    { 0xffffb48a };     // what moves a value besides the hand, in every device
+inline const juce::Colour reduction     { 0xffffb27a };     // by how much a device turns down
+
 inline const juce::Colour lineRow       { 0xff141517 };     // under the rows of the timeline
 inline const juce::Colour lineBar       { 0xff232528 };     // timeline grid, faintest first
 inline const juce::Colour lineSection   { 0xff2c2f32 };

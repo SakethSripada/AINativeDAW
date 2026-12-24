@@ -87,6 +87,9 @@ juce::File fileOf (const te::WaveAudioClip&);
 /** The length of the file in seconds, or 0 if it can't be read. */
 double fileSeconds (const te::WaveAudioClip&);
 
+/** How long a clip is that plays the rest of its file, or one round of its loop. */
+Ticks lengthOf (const te::Edit&, Ticks start, const Reading&, double fileSeconds);
+
 /** The clip gets a new ref. Without a length it is as long as the rest of the file. */
 te::WaveAudioClip* add (Project&, te::AudioTrack&, const juce::File&, const juce::String& name, Ticks start, std::optional<Ticks> length, const Reading&);
 

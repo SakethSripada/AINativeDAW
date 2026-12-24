@@ -49,9 +49,39 @@ own latest change.
 own devices do, so the shares are close rather than exact. Masking is an estimate from levels in
 third octaves, not a model of hearing. Only tracks with at least 1 % of the energy count as covered.
 
-## Sounds and movement
+## Choosing sounds
 
-`presets('trap bell')` finds presets by any words. `genre=trap`, `category=bell`, `character=dark`
+```
+b = sound.add('Clean 808')                                # a new track that plays it, with a name and color that fit
+clip.add(b, at=1, len=8bar, loop=1bar, notes='C2@1:0.5 C2@3:0.5')
+k = sound.add('Glass Bell', after=b, name='Bells')        # a name of one's own stays
+sound.use('Pure Sub', on=b)                               # another sound for the track; its notes and added effects stay
+```
+
+`read("sounds('warm piano', kind=keys)")` finds everything a track can play: presets, recordings, instruments and
+plugins, the best first. Kinds are drums, bass, keys, synth, strings, brass, voice, textures and effects. A name is
+enough wherever only one sound has it; the list shows the id of the others, such as `wavetable/Glass Bell`.
+`sound.use` returns the instrument, and `instead=` says which one goes if a track has several. An effect goes on a
+track with `device.add(t1, 'reverb', preset='...')`.
+
+`read('song')` says for each track what `kind` it is (drums, melodic, audio, return, empty) and which `sound` it plays.
+
+## Clips
+
+```
+p = clip.add(t1, at=1, len=8bar, loop=2bar, notes='C4@1:4')  # two bars of notes, played four times
+q = clip.split(p, at=5)                                   # both halves play the same notes
+r = clip.split(q, at=7, own=on)                           # the second half has its own from here on
+pattern.repeat(r, to=4bar)                                # writes the notes out again, to vary them
+clip.move(r, to=9, track=t2)                              # another track plays it
+```
+
+A clip that moves to another track takes its notes along. If other clips that stay behind play the same ones, it
+gets a copy, and the reply says so.
+
+## Movement
+
+`presets('trap bell')` finds presets by any words, for effects too. `genre=trap`, `category=bell`, `character=dark`
 and `device=reverb` ask for one field, and `page=2` shows more.
 
 ```
@@ -63,12 +93,10 @@ mod.route(m, d.filter1.cutoff, 40%)                       # up to 40 % of the kn
 mod.route(m, d.osc1.pan, 30%, from=-10%)                  # from 10 % below the knob to 30 % above it
 mod.route(m, t1.vol, to=-12dB)                            # or the value to reach
 preset.save(d, 'My bell', category='bell fm', character='dark')
-b = preset.use(t1, 'Clean 808')                           # another sound for the track; effects that were added stay
 ```
 
-`preset.use` returns the instrument; `device=` tells two presets of the same name apart. `preset.load(d, ...)`
-changes one device and what came with it. A device's text has `preset="..."` for what was loaded, also if it was changed
-since.
+`preset.load(d, ...)` changes one device and what came with it. A device's text has `preset="..."` for what
+was loaded, also if it was changed since.
 
 `help('devices')` lists the instruments and effects by what they are for. The synth has too many settings
 for one answer: `help('wavetable osc1')` tells about one part. `device.connect(d, 'LFO 1', 'filter1.cutoff', 2oct)`

@@ -2,7 +2,7 @@
 
 #include "ui/arrangement/ClipPainter.h"
 #include "ui/arrangement/LaneEditor.h"
-#include "ui/browser/BrowserItem.h"
+#include "ui/library/LibraryItem.h"
 #include "ui/support/Pane.h"
 #include "ui/support/Workspace.h"
 #include "ui/support/timeline/SnapPlaces.h"
@@ -60,7 +60,8 @@ public:
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     void mouseMagnify (const juce::MouseEvent& e, float factor) override        { timeline.magnify (e, factor); }
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
-    std::optional<Drop> dropAt (juce::Point<int>, const BrowserItems&) override;
+    std::optional<Drop> dropAt (juce::Point<int>, const LibraryItems&) override;
+    juce::Rectangle<int> newTrackStrip() const override;
 
 private:
     ClipPainter painter;
@@ -85,8 +86,10 @@ private:
     void repaintBlock (const ArrangementLayout::Row&, const ArrangementLayout::Block&);
     template <class Wanted> void repaintBlocks (Wanted&&);
     juce::Rectangle<float> areaOf (const ArrangementLayout::Row&, const ArrangementLayout::Block&) const;
+    std::optional<juce::Rectangle<float>> newClipArea() const;      // of the clip that the editors offer, if its row is there
     void paintGrid (juce::Graphics&, juce::Rectangle<int> visible) const;
     void paintRow (juce::Graphics&, const ArrangementLayout::Row&, juce::Rectangle<int> visible);
+    void paintNewClip (juce::Graphics&) const;
     void paintMarks (juce::Graphics&) const;
     void paintRecording (juce::Graphics&) const;
     void paintEmptyState (juce::Graphics&) const;

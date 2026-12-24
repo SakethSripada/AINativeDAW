@@ -18,6 +18,8 @@ inline const juce::Identifier section     { "DAW_SECTION" };
 
 inline const juce::Identifier ref         { "dawRef" };         // on tracks, devices, patterns and clips
 inline const juce::Identifier patternRef  { "dawPattern" };     // on clips
+inline const juce::Identifier chanceLength { "dawChanceLength" };   // on patterns that were lengthened: their chances fall alike every so many ticks
+inline const juce::Identifier chanceClip  { "dawChanceClip" };     // on clips cut off another: the clip whose chances they go on with
 inline const juce::Identifier rootPitch   { "dawRoot" };        // on tracks
 inline const juce::Identifier chokedBy    { "dawChoke" };       // on tracks: the id of the track that cuts them off
 
@@ -47,6 +49,13 @@ inline const juce::Identifier macroNumber     { "dawMacro" };       // its place
 inline const juce::Identifier sample      { "dawSample" };       // on devices that play a file: its whole path
 
 inline const juce::Identifier presetName  { "dawPresetName" };    // on devices: what was loaded, also if it was changed since
+
+// On instruments: the sound they play, as the catalog has it. Kept beside the preset's name, because a recording can be
+// a sound too, and because the preset or the pack may be missing where the project is opened. See commands/TrackSound.h.
+inline const juce::Identifier soundId     { "dawSound" };
+inline const juce::Identifier soundName   { "dawSoundName" };
+inline const juce::Identifier soundKind   { "dawSoundKind" };     // "keys", or with what is said more closely "keys/organ"
+inline const juce::Identifier namedBySound { "dawNamedBySound" }; // on tracks whose name nobody chose, so that it follows the sound
 
 // On devices that a preset with several set up, so that they can be replaced and saved together.
 inline const juce::Identifier presetChain       { "dawPresetChain" };          // the same number on each of them

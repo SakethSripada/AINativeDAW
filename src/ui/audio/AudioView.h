@@ -26,6 +26,9 @@ public:
     void resized() override;
     bool keyPressed (const juce::KeyPress&) override;
 
+    bool canPerform (Action) const;
+    void perform (Action);
+
     AudioCanvas wave;
 
     // For tests.

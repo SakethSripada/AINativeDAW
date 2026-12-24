@@ -2,7 +2,7 @@
 
 namespace daw::ui
 {
-ControlGroup::ControlGroup (ShownDevice& d) : device (d), arcColor (d.color())       { setOpaque (true); }
+ControlGroup::ControlGroup (ShownDevice& d) : device (d), arcColor (d.color())       {}
 ControlGroup::~ControlGroup() = default;
 
 void ControlGroup::refresh()
@@ -15,9 +15,8 @@ void ControlGroup::refresh()
 
 void ControlGroup::paint (juce::Graphics& g)
 {
-    g.fillAll (color::panel);
-    g.setColour (color::text3);
-    for (auto& h : headings) drawText (g, h.text, TextStyle::small, h.area);
+    g.setColour (device.look().heading());
+    for (auto& h : headings) drawText (g, h.text, TextStyle::smallStrong, h.area);
 }
 
 bool DeviceView::cancelDrag()

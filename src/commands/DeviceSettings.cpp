@@ -3,8 +3,10 @@
 #include "commands/AudioCommands.h"
 #include "commands/DeviceCommands.h"
 #include "commands/Properties.h"
+#include "commands/TrackSound.h"
 #include "devices/DevicePlugin.h"
 #include "dsp/sample/SliceEdits.h"
+#include "library/Catalog.h"
 #include "model/AudioClips.h"
 
 namespace daw::commands
@@ -70,6 +72,14 @@ PropertyInfo textSetting (const dsp::DataInfo& info, std::size_t index)
             auto* device = deviceOf (t.project, ref);
             if (const auto status = device->setDataText (index, text, t.project.undo()); ! status) return status;
             if (info.id == "slices") noticeSlicesPastEnd (t, *device, text);
+
+            // The recording it was told to play is its sound from now on, whatever preset it had.
+            if (info.kind == dsp::DataInfo::Kind::installed)
+            {
+                const auto sound = library::Catalog::get().find (text.empty() ? std::string (device->type()->id) : text).value_or (library::SoundEntry { .name = text, .kind = "synth" });
+                rememberSound (t, *device, { sound.id, sound.name, sound.kind, sound.second });
+            }
+
             return Ok {};
         });
 }

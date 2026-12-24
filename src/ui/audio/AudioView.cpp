@@ -1,4 +1,5 @@
 #include "AudioView.h"
+#include "commands/RenderJobs.h"
 #include "commands/Properties.h"
 #include "ui/audio/MashupPanel.h"
 #include "model/Clips.h"
@@ -120,18 +121,20 @@ void AudioView::connectButtons()
     };
 }
 
-/** Some of these take a second or two. */
+/** What has to be recorded goes on in the background; the others take a second at most. */
 void AudioView::runOnClip (const char* label, const char* command, const char* arguments)
 {
     if (state.item() == nullptr) return;
+    const auto script = juce::String (command) + "(" + toJuce (Ref { Kind::clip, state.clip }.toString()) + arguments + ")";
+    if (commands::RenderJobs::isNeededFor (script.toStdString())) return workspace.render (label, script);
     juce::MouseCursor::showWaitCursor();
-    workspace.run (label, juce::String (command) + "(" + toJuce (Ref { Kind::clip, state.clip }.toString()) + arguments + ")");
+    workspace.run (label, script);
     juce::MouseCursor::hideWaitCursor();
 }
 
 void AudioView::add (const char* property, commands::Unit unit, juce::String name, juce::NormalisableRange<double> range, double initial, bool startsInMiddle)
 {
-    auto& s = *settings.emplace_back (new Setting { property, unit, Knob (specFor (std::move (name), std::move (range), initial, unit), Knob::Size::large, startsInMiddle), {}, {} });
+    auto& s = *settings.emplace_back (new Setting { property, unit, Knob (specFor (std::move (name), std::move (range), initial, unit), Knob::Size::normal, startsInMiddle), {}, {} });
     addAndMakeVisible (s.knob);
 
     s.knob.onBegin = [this, &s] { change.emplace (workspace, "Change " + s.knob.spec().name.toLowerCase()); };
@@ -141,6 +144,32 @@ void AudioView::add (const char* property, commands::Unit unit, juce::String nam
         if (state.item() == nullptr || ! change) return;
         if (const auto done = change->update ({ { { Kind::clip, state.clip }, s.property, commands::printNumber (rounded (v, s.unit), s.unit) } }); ! done) workspace.report (done.error());
     };
+}
+
+bool AudioView::canPerform (Action a) const
+{
+    const auto known = { Action::zoomIn, Action::zoomOut, Action::zoomToFit, Action::zoomToSelection, Action::finerGrid, Action::coarserGrid, Action::pointerTool, Action::sliceTool };
+    return state.item() != nullptr && std::ranges::find (known, a) != known.end();
+}
+
+void AudioView::perform (Action a)
+{
+    switch (a)
+    {
+        case Action::zoomIn:            return wave.timeline.zoomAround (wave.getWidth() / 2.0, 1.5);
+        case Action::zoomOut:           return wave.timeline.zoomAround (wave.getWidth() / 2.0, 1.0 / 1.5);
+        case Action::zoomToFit:         return wave.showWhole();
+        case Action::zoomToSelection:   return wave.zoomToPart();
+        case Action::pointerTool:       return workspace.setTool (Tool::pointer);
+        case Action::sliceTool:         return workspace.setTool (Tool::slice);
+        case Action::finerGrid:
+        case Action::coarserGrid:
+            state.grid = steppedGrid (state.step(), a == Action::finerGrid, workspace.scene.bar());
+            grid.setSelected (gridId (state.grid));
+            wave.repaint();
+            return repaint (magnetArea);
+        default: return;
+    }
 }
 
 /** Takes back what a knob or the tempo is just being turned to. */

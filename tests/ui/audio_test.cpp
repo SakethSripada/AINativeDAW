@@ -148,11 +148,10 @@ TEST_CASE_METHOD (Song, "copied audio clips keep their settings when pasted", "[
     CHECK (copy.audio->name == "It's mine");
 }
 
-TEST_CASE_METHOD (Song, "a selected audio clip opens in place of the notes", "[ui][audio]")
+TEST_CASE_METHOD (Song, "a recording opens in place of the notes", "[ui][audio]")
 {
-    view->editors().show (Editor::notes);
-    auto& notes = dynamic_cast<NotesView&> (*view->editors().currentPane());
-    CHECK_FALSE (notes.audioView().isVisible());
+    view->views().open (View::notes);
+    auto& notes = dynamic_cast<NotesView&> (*view->views().pane (View::notes));
     canvas().mouseDoubleClick (event (canvas(), body (bar + beat), body (bar + beat), juce::ModifierKeys::leftButtonModifier, 2));
     click (canvas(), body (bar + beat));
     REQUIRE (notes.audioView().isVisible());
@@ -177,7 +176,7 @@ TEST_CASE_METHOD (Song, "a selected audio clip opens in place of the notes", "[u
     CHECK (juce::Decibels::gainToDecibels (clip().audio->gain) == Approx (gain.getValue()).margin (0.06));
 
     click (canvas(), body (5 * bar));
-    CHECK_FALSE (audio.isVisible());
+    CHECK (audio.isVisible());                          // it is still the clip that its track plays
 }
 
 TEST_CASE ("a song is matched, leads and is chopped with one click each", "[ui][audio]")

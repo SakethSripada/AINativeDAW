@@ -52,9 +52,10 @@ void Recording::ended (Result<std::vector<Ref>> clips)
     }
     else if (! clips->empty())
     {
-        // Shows what was played in the editors.
-        if (const auto* clip = scene.clip (clips->front().number); clip != nullptr && clips->size() == 1)
-            selection.selectClip (clip->number, clip->owner, clip->pattern);
+        if (clips->size() == 1)
+        {
+            if (onRecorded) onRecorded (clips->front().number);
+        }
         else
         {
             std::vector<int> numbers;

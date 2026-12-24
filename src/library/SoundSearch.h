@@ -7,6 +7,13 @@
 /** Finding sounds among all that were indexed. */
 namespace daw::library
 {
+/** How a loop counts. */
+struct LoopFacts { double tempo = 0, beats = 0; };
+
+/** From the tempo in its name and its length, or from the length alone, as loops are nearly always 1, 2, 4 or 8 bars.
+    Nothing for what isn't a loop, or if its length isn't known yet. */
+std::optional<LoopFacts> loopFacts (const SoundFacts&, double seconds);
+
 /** One audio file in a folder that the user added. */
 struct Sound
 {

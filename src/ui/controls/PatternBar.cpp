@@ -2,7 +2,7 @@
 
 namespace daw::ui
 {
-PatternBar::PatternBar (Workspace& w) : workspace (w), actions (w)
+PatternBar::PatternBar (Workspace& w, const ShownNotes& s) : workspace (w), shown (s), actions (w)
 {
     for (auto* c : std::initializer_list<juce::Component*> { &patterns, &add, &copy }) addAndMakeVisible (c);
     patterns.setStrong (true);
@@ -14,6 +14,7 @@ PatternBar::PatternBar (Workspace& w) : workspace (w), actions (w)
 
     patterns.onChange = [this] (int number)
     {
+        if (number == newNumber) return workspace.addClip();
         workspace.selection.clear();
         workspace.selection.setPattern (number);
 
@@ -36,20 +37,22 @@ void PatternBar::update()
         const auto* owner = workspace.scene.track (p.owner);
         items.push_back ({ p.number, p.name, owner != nullptr ? owner->color : juce::Colour() });
     }
+    items.push_back ({ newNumber, "New clip", {}, ! items.empty() });
 
     patterns.setItems (std::move (items));
-    patterns.setSelected (workspace.selection.pattern());
+    patterns.setSelected (shown.pattern());
     copy.setEnabled (actions.canPerform (Action::duplicatePattern));
     add.setEnabled (actions.canPerform (Action::newPattern));
-    repaint();
+
+    const auto* p = shown.item();
+    const auto* owner = p != nullptr ? workspace.scene.track (p->owner) : nullptr;
+    const auto now = p == nullptr ? std::nullopt : std::optional (owner != nullptr ? owner->color : color::thumb);
+    if (std::exchange (mark, now) != now) repaint();
 }
 
 void PatternBar::paint (juce::Graphics& g)
 {
-    const auto* p = workspace.scene.pattern (workspace.selection.pattern());
-    if (p == nullptr) return;
-    const auto* owner = workspace.scene.track (p->owner);
-    fillRounded (g, juce::Rectangle<int> (0, (getHeight() - 8) / 2, 8, 8).toFloat(), owner != nullptr ? owner->color : color::thumb, size::radiusNote);
+    if (mark) fillRounded (g, juce::Rectangle<int> (0, (getHeight() - 8) / 2, 8, 8).toFloat(), *mark, size::radiusNote);
 }
 
 void PatternBar::resized()

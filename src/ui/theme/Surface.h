@@ -100,4 +100,6 @@ void drawStep (juce::Graphics&, juce::Rectangle<float> cell, const StepLook&);
 /** The curve of a graph and the fading area under it. `path` goes from left to right; the area
     reaches down to `bottom`. */
 void drawCurve (juce::Graphics&, const juce::Path&, juce::Colour, float top, float bottom, bool isFilled = true);
+/** The same on the glass of a device, where the line shines: a wide faint one lies under it. */
+void drawLitCurve (juce::Graphics&, const juce::Path&, juce::Colour, float top, float bottom, bool isFilled = true);
 }

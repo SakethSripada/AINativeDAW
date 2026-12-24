@@ -18,6 +18,7 @@ public:
         busy (loop, save);
         takes (save);
         empty (save);
+        docking (save);
     }
 
 private:
@@ -53,10 +54,12 @@ private:
         const auto cache = juce::File::createTempFile ("sounds");
         library::SoundLibrary sounds { cache };
         SoundPlayer player { ui.engine->getDeviceManager().deviceManager };
-        ui::BrowserView::State browser;
+        ui::LibraryView::State browser;
+        library::KeptSounds kept;
+        ui::MadePhrases phrases;
         ui.view.reset();
         ui::MainView::Host host;
-        host.browser.emplace (ui::BrowserView::Host { sounds, player, browser, {}, {} });
+        host.browser.emplace (ui::LibraryView::Host { sounds, kept, player, phrases, browser, {}, {} });
         ui.view = std::make_unique<ui::MainView> (ui.session, ui.transport, std::move (host));
 
         auto& view = *ui.view;
@@ -118,11 +121,57 @@ private:
         save (*ui.view, "takes", 1.5f);
     }
 
+    /** The usual layout at three sizes, and what moving views looks like. */
+    static void docking (const Save& save)
+    {
+        using ui::View;
+        UiFixture ui { demoSong };
+        ui::Layouts kept;
+        ui.view.reset();
+        ui::MainView::Host host;
+        host.proposals = &ui.proposals;
+        host.layouts = &kept;
+        ui.view = std::make_unique<ui::MainView> (ui.session, ui.transport, std::move (host));
+        auto& view = *ui.view;
+        auto& views = view.views();
+        view.setVisible (true);
+        view.state().selectTrack (1);
+        const auto shot = [&] (const char* name) { view.frameClock().tick (1.0); save (view, name, 1.0f); };
+
+        for (const auto [width, height] : { std::pair (1100, 700), std::pair (1440, 900), std::pair (1920, 1080) })
+        {
+            view.setSize (width, height);
+            shot (("window-" + std::to_string (width)).c_str());
+        }
+
+        view.setSize (1440, 900);
+        views.open (View::history);
+        auto& tabs = view.layoutHost().groupOf (View::mixer)->tabs();
+        const auto from = tabs.placeOf (3).getCentre();
+        const auto to = [&] (juce::Point<int> p) { return tabs.getLocalPoint (&view.layoutHost(), p); };
+        const auto song = view.layoutHost().groupOf (View::song)->getBounds();
+        UiFixture::drag (tabs, from, to ({ song.getRight() - 60, 200 }), juce::ModifierKeys::leftButtonModifier, false);
+        shot ("dock-beside");
+        tabs.mouseDrag (UiFixture::event (tabs, to ({ view.layoutHost().getWidth() - 100, 14 }), from));
+        shot ("dock-tab");
+        tabs.mouseDrag (UiFixture::event (tabs, to ({ song.getRight() - 60, 200 }), from));
+        tabs.mouseUp (UiFixture::event (tabs, {}, from));
+        shot ("dock-dropped");
+        views.fold (View::steps, true);
+        views.fold (View::history, true);
+        shot ("dock-folded");
+        for (auto* name : { "Writing", "Mixing", "Sound design" })
+        {
+            views.choose (name);
+            shot (("layout-" + juce::String (name).toLowerCase().replaceCharacter (' ', '-').toStdString()).c_str());
+        }
+    }
+
     static void empty (const Save& save)
     {
         UiFixture ui { "track.add('Kick')" };
         ui.view->setSize (1280, 800);
-        ui.view->editors().setOpen (false);
+        ui.view->views().fold (ui::View::steps, true);
         ui.view->frameClock().tick (1.0);
         save (*ui.view, "empty", 1.0f);
     }

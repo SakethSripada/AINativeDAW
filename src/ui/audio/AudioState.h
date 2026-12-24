@@ -39,7 +39,7 @@ struct AudioState
     /** Has the file analyzed while the view is shown. True once something new is known. */
     bool listen();
 
-    /** The one selected clip if it is audio, else null. */
+    /** The clip that the editors show if it is audio, else null. */
     static const ClipItem* selectedClip (const Workspace&);
 
     const ClipItem* item() const                                { return workspace.scene.clip (clip); }
