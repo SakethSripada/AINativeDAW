@@ -3,6 +3,7 @@
 #include "plugins/PluginCode.h"
 #include <condition_variable>
 #include <csignal>
+#include <cstdlib>
 #include <mutex>
 #include <thread>
 
@@ -34,6 +35,10 @@ void crashQuietly()
    #if JUCE_WINDOWS
     SetErrorMode (SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
     SetUnhandledExceptionFilter ([] (EXCEPTION_POINTERS*) -> LONG { TerminateProcess (GetCurrentProcess(), 1); return EXCEPTION_EXECUTE_HANDLER; });
+
+    // A plugin that gives up by itself doesn't get there. The system would first write a report, and hold the process open meanwhile.
+    _set_abort_behavior (0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+    std::signal (SIGABRT, [] (int) { TerminateProcess (GetCurrentProcess(), 1); });
    #else
     for (const int signal : { SIGFPE, SIGILL, SIGSEGV, SIGBUS, SIGABRT }) std::signal (signal, [] (int) { _exit (1); });
    #endif
