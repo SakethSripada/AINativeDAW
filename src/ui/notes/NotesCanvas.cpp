@@ -127,7 +127,7 @@ void NotesCanvas::paintNotes (juce::Graphics& g, juce::Rectangle<int> visible) c
 
         drawNote (g, area, isSelected ? colors.selected : n.mute ? color::mutedClip : hovered == key ? colors.hover : colors.forVelocity (n.velocity), isSelected);
 
-        if (area.getWidth() >= 30.0f && area.getHeight() >= 10.0f)
+        if (area.getWidth() >= 28.0f && area.getHeight() >= 10.0f)
         {
             // The name stays in view while a long note scrolls past the edge.
             g.setColour (n.mute && ! isSelected ? color::mutedName : color::ink);
@@ -399,15 +399,13 @@ void NotesCanvas::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWh
 {
     if (timeline.wheel (e, wheel)) return;
 
-    // The height of the rows, a pixel for a notch of a wheel or 12 points of a touchpad.
-    const float both = wheel.deltaY != 0.0f ? wheel.deltaY : wheel.deltaX;
-    heightRest += wheel.isSmooth ? both * 512.0 / 12.0 : both > 0.0f ? 1.0 : both < 0.0f ? -1.0 : 0.0;
-    const int by = (int) heightRest;
-    heightRest -= by;
+    // The height of the rows, a pixel for each step.
+    const int by = heightSteps.next (wheel);
     if (by == 0) return;
 
     const double at = (e.y + state.scrollY) / state.rows.height;
-    state.rows.height = juce::jlimit (PitchRows::smallest, PitchRows::largest, state.rows.height + (wheel.isReversed ? -by : by));
+    state.rows.height = juce::jlimit (PitchRows::smallest, PitchRows::largest, state.rows.height + by);
+    state.rows.isHeightChosen = true;
     state.scrollY = at * state.rows.height - e.y;
     repaint();
     if (timeline.onMoved) timeline.onMoved();

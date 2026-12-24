@@ -258,7 +258,7 @@ Hint StepsCanvas::hintAt (juce::Point<int> p, juce::ModifierKeys mods)
 
 std::optional<Drop> StepsCanvas::dropAt (juce::Point<int> p, const BrowserItems& items)
 {
-    const int row = (p.y + juce::roundToInt (scrollY)) / StepLayout::rowHeight;
+    const int row = (p.y + juce::roundToInt (scrollY)) / layout.rowHeight;
 
     if (row < (int) rows.size())
     {

@@ -1,4 +1,5 @@
 #include "TrackList.h"
+#include "ui/theme/Kinds.h"
 #include "commands/TrackCommands.h"
 #include "ui/controls/Button.h"
 #include "ui/controls/Fader.h"
@@ -21,10 +22,13 @@ Icon iconFor (const TrackItem& t)
 {
     const auto name = t.name.toLowerCase();
     const auto has = [&] (std::initializer_list<const char*> words) { return std::any_of (words.begin(), words.end(), [&] (auto* w) { return name.contains (w); }); };
-    if (has ({ "beat", "drum", "kick", "snare", "clap", "hat", "perc", "rim", "tom", "crash", "ride" })) return Icon::drum;
-    if (has ({ "vox", "vocal", "voice", "adlib", "ad-lib", "double" }))                                  return Icon::mic;
-    if (has ({ "piano", "keys", "chord", "rhodes", "organ", "pad" }))                                    return Icon::piano;
-    if (has ({ "808", "bass", "sub", "lead", "synth", "arp", "pluck" }))                                 return Icon::waveform;
+    if (has ({ "beat", "drum", "kick", "snare", "clap", "hat", "perc", "rim", "tom", "crash", "ride" })) return kindLook ("drums").icon;
+    if (has ({ "vox", "vocal", "voice", "adlib", "ad-lib", "double", "choir" }))                         return kindLook ("voice").icon;
+    if (has ({ "808", "bass", "sub" }))                                                                  return kindLook ("bass").icon;
+    if (has ({ "guitar", "string", "violin", "cello" }))                                                 return kindLook ("guitar").icon;
+    if (has ({ "brass", "trumpet", "sax", "flute", "horn" }))                                            return kindLook ("brass").icon;
+    if (has ({ "piano", "keys", "chord", "rhodes", "organ" }))                                           return kindLook ("keys").icon;
+    if (has ({ "lead", "synth", "arp", "pluck", "pad" }))                                                return kindLook ("synth").icon;
     return t.isGroup ? Icon::folder : Icon::music;
 }
 
@@ -42,8 +46,10 @@ TrackList::Places::Places (const ArrangementLayout::Row& r, const TrackItem& t, 
     content.setRight (meter.getX() - 4);
     content.removeFromLeft (14 + juce::jmin (t.depth, 4) * indent);
 
+    // The two lines are in the middle of a row, until there is room for a third.
     const bool isShort = r.height < 40;
-    auto top = isShort ? content : content.withTrimmedTop (4).withHeight (22);
+    if (! isShort) content.removeFromTop (r.height < 62 ? (row.getHeight() - 36) / 2 : 4);
+    auto top = isShort ? content : content.withHeight (22);
     icon = top.removeFromLeft (14);
     top.removeFromLeft (size::relatedGap);
     solo = top.removeFromRight (20);
@@ -52,7 +58,7 @@ TrackList::Places::Places (const ArrangementLayout::Row& r, const TrackItem& t, 
     name = top.withTrimmedRight (2);
     if (isShort) return;
 
-    auto below = content.withTrimmedTop (26).withHeight (14).withTrimmedLeft (20);
+    auto below = content.withTrimmedTop (22).withHeight (14).withTrimmedLeft (20);
     level = below.removeFromRight (34);
     fader = below.withTrimmedRight (6);
     automation = juce::Rectangle<int> (icon.getX() - 1, below.getY() - 1, 16, 16);
@@ -62,10 +68,10 @@ TrackList::Places::Places (const ArrangementLayout::Row& r, const TrackItem& t, 
     using Cause = commands::Silence::Cause;
     const bool lacksSound = why.cause == Cause::noInstrument || why.cause == Cause::pluginMissing;
     if (lacksSound)                                           silence = std::exchange (fader, {}).withRight (level.getRight());
-    else if (why.cause != Cause::none && r.height >= 62)      silence = content.withTrimmedTop (44).withHeight (16).withTrimmedLeft (20);
+    else if (why.cause != Cause::none && r.height >= 62)      silence = content.withTrimmedTop (40).withHeight (16).withTrimmedLeft (20);
     if (lacksSound) level = {};
 
-    if (t.isGroup) fold = r.height >= 62 ? content.withTrimmedTop (44).withHeight (16).withTrimmedLeft (20) : icon;
+    if (t.isGroup) fold = r.height >= 62 ? content.withTrimmedTop (40).withHeight (16).withTrimmedLeft (20) : icon;
 }
 
 TrackList::Part TrackList::Places::at (juce::Point<int> p) const

@@ -22,9 +22,21 @@ NotesView::NotesView (Workspace& w)
     setTitle ("Notes");
     setOpaque (true);
 
-    for (auto* c : std::initializer_list<juce::Component*> { &patternBar, &laneChoice, &tools, &snapChoice, &keyChoice, &fold, &ghosts, &swing, &noteTools, &quantize,
-                                                            &ruler, &keys, &canvas, &velocity, &vertical, &horizontal })
-        addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<juce::Component*> { &toolRow, &ruler, &keys, &canvas, &velocity, &vertical, &horizontal }) addAndMakeVisible (c);
+
+    toolRow.add (patternBar, { .group = 0, .importance = 9 });
+    toolRow.add (laneChoice, { .group = 1, .importance = 3, .width = 116 });
+    toolRow.add (tools,      { .group = 2, .importance = 8 });
+    toolRow.add (snapChoice, { .group = 3, .importance = 7 });
+    toolRow.add (keyChoice,  { .group = 4, .importance = 5, .width = 92 });
+    toolRow.add (fold,       { .group = 4, .importance = 2 });
+    toolRow.add (ghosts,     { .group = 4, .importance = 1 });
+    toolRow.add (quantize,   { .group = 5, .importance = 4, .side = ToolRow::Side::right });
+    toolRow.add (noteTools,  { .group = 5, .importance = 4, .side = ToolRow::Side::right });
+    toolRow.add (swing,      { .group = 5, .importance = 3, .side = ToolRow::Side::right });
+    snapChoice.setIcon (Icon::magnet);
+    laneChoice.setReasonWhenDisabled ("Only one track plays this pattern");
+    ghosts.setReasonWhenDisabled ("Only one track plays this pattern");
     addChildComponent (empty);
     addChildComponent (audio);
 
@@ -47,7 +59,7 @@ NotesView::NotesView (Workspace& w)
     quantize.onClick = [this] { if (canPerform (Action::quantize)) performAction (Action::quantize); };
 
     noteTools.setTooltip ("Tools\t\nStrum, flam, chop, chords and more, for the selected notes or all");
-    noteTools.onClick = [this] { noteActions.toolsMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&noteTools).withMinimumWidth (170).withStandardItemHeight (24)); };
+    noteTools.setMenu ([this] { return noteActions.toolsMenu(); });
     keyChoice.extendMenu = [this] (juce::PopupMenu& menu) { menu.addSeparator(); addOtherScales (menu, workspace); };
 
     std::vector<Dropdown::Item> keyItems { { noKeyId, "No key" } };
@@ -93,15 +105,15 @@ void NotesView::update()
     const int number = isOpen ? p->number : 0;
     const bool isOtherPattern = number != shownPattern, isOther = isOtherPattern || workspace.currentLane() != shownChannel;
     if (isOther && shownPattern > 0 && ! needsFit) places[{ shownPattern, shownChannel }] = { canvas.timeline.view.target(), state.scrollY };
-    const bool hadLanes = laneChoice.isVisible(), wasOpen = canvas.isVisible();
+    const bool wasOpen = canvas.isVisible();
     shownPattern = number;
     shownChannel = state.channel = workspace.currentLane();
     state.key = MusicalKey::parse (workspace.scene.key());
 
-    for (auto* c : std::initializer_list<juce::Component*> { &laneChoice, &tools, &snapChoice, &keyChoice, &fold, &ghosts, &swing, &noteTools, &quantize, &ruler, &keys, &canvas, &velocity, &vertical, &horizontal })
+    for (auto* c : std::initializer_list<juce::Component*> { &toolRow, &ruler, &keys, &canvas, &velocity, &vertical, &horizontal })
         c->setVisible (isOpen);
-    laneChoice.setVisible (isOpen && p->channels.size() > 1);
-    ghosts.setVisible (isOpen && p->channels.size() > 1);
+    laneChoice.setEnabled (isOpen && p->channels.size() > 1);
+    ghosts.setEnabled (isOpen && p->channels.size() > 1);
 
     if (isOpen)
     {
@@ -152,7 +164,8 @@ void NotesView::update()
         else needsFit = true;
     }
 
-    if (isOther || laneChoice.isVisible() != hadLanes || isOpen != wasOpen || empty.isVisible())
+    toolRow.refit();        // the swing and its amount take more or less room
+    if (isOther || isOpen != wasOpen || empty.isVisible())
     {
         resized();
         repaint();
@@ -172,7 +185,6 @@ void NotesView::showGrid()
 {
     snapChoice.setSelected (gridId (state.grid));
     canvas.repaint();
-    repaint (magnetArea);
 }
 
 /** Which pitches have a row. The pitch in the middle stays where it is, to the pixel. */
@@ -247,8 +259,6 @@ void NotesView::paint (juce::Graphics& g)
 
     g.setColour (color::recess);
     g.fillRect (area.removeFromTop (rulerHeight).withWidth (keysWidth));
-    g.setColour (state.grid == 0 ? color::textOff : color::text2);
-    drawIcon (g, Icon::magnet, magnetArea.toFloat(), 14.0f);
 
     const auto lane = area.removeFromBottom (laneHeight).withWidth (keysWidth);
     g.setColour (color::panel);
@@ -261,41 +271,18 @@ void NotesView::resized()
 {
     auto area = getLocalBounds();
     audio.setBounds (area);
-    auto bar = area.removeFromTop (size::toolbar).withSizeKeepingCentre (getWidth() - 2 * size::inset, size::controlHeight);
+    toolRow.setBounds (area.removeFromTop (size::toolbar).reduced (size::inset, 0));
     empty.setBounds (area);
-    patternBar.setBounds (bar.removeFromLeft (PatternBar::idealWidth));
-    bar.removeFromLeft (size::groupGap);
-
-    if (laneChoice.isVisible())
-    {
-        laneChoice.setBounds (bar.removeFromLeft (116));
-        bar.removeFromLeft (8);
-    }
-
-    tools.setBounds (bar.removeFromLeft (tools.idealWidth()));
-    bar.removeFromLeft (size::groupGap);
-    magnetArea = bar.removeFromLeft (14);
-    bar.removeFromLeft (6);
-    snapChoice.setBounds (bar.removeFromLeft (80));
-    bar.removeFromLeft (size::groupGap);
-    keyChoice.setBounds (bar.removeFromLeft (86));
-    bar.removeFromLeft (size::relatedGap);
-    fold.setBounds (bar.removeFromLeft (fold.idealWidth()));
-    bar.removeFromLeft (size::relatedGap);
-    if (ghosts.isVisible()) ghosts.setBounds (bar.removeFromLeft (ghosts.idealWidth()));
-    quantize.setBounds (bar.removeFromRight (quantize.idealWidth()));
-    bar.removeFromRight (size::relatedGap);
-    noteTools.setBounds (bar.removeFromRight (noteTools.idealWidth()));
-    bar.removeFromRight (size::relatedGap);
-    swing.setBounds (bar.removeFromRight (swing.idealWidth()));
 
     auto top = area.removeFromTop (rulerHeight);
     ruler.setBounds (top.withTrimmedLeft (keysWidth));
     velocity.setBounds (area.removeFromBottom (laneHeight).withTrimmedLeft (keysWidth - laneLead));
     keys.setBounds (area.removeFromLeft (keysWidth));
 
-    // What was in the middle stays there when the view grows or shrinks.
-    state.scrollY += (canvas.getHeight() - area.getHeight()) / 2.0;
+    // What was in the middle stays there when the view grows or shrinks, and with it the rows.
+    const double middle = (state.scrollY + canvas.getHeight() / 2.0) / state.rows.height;
+    state.rows.fitHeight (area.getHeight());
+    state.scrollY = middle * state.rows.height - area.getHeight() / 2.0;
     canvas.setBounds (area);
     vertical.setBounds (area.removeFromRight (12));
     horizontal.setBounds (area.removeFromBottom (12));
