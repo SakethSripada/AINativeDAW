@@ -30,7 +30,7 @@ decay = 3s
 b2.on = On
 
 [m1 lfo]
-rate = 1/8D
+length = 1/8D
 route = wavetable.filter1.cutoff 40%
 route = eq2.b2.gain 10%
 )";

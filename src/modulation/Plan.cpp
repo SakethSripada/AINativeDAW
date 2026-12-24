@@ -30,7 +30,7 @@ double Plan::movingSetting (const Setting& s, const Moment& moment) const
     float level = s.points.empty() ? s.level : automatedLevel (s.points, moment.seconds);
 
     for (auto& route : s.routes)
-        level += te::AutomatableParameter::mapModifierValue ((float) valueOf (sources[route.source], moment), 0.0f, route.amount, route.bend);
+        level += te::AutomatableParameter::mapModifierValue ((float) valueOf (sources[route.source], moment), route.offset, route.amount, route.bend);
 
     return s.range.snapToLegalValue (s.range.convertFrom0to1 (juce::jlimit (0.0f, 1.0f, level)));
 }

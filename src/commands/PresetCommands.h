@@ -8,7 +8,7 @@ struct PresetLoad
 {
     static constexpr std::string_view id = "preset.load";
     static constexpr std::string_view doc = "Load a preset into a built-in device. read(\"presets('dark bell')\") finds them. "
-                                             "One that is a chain adds the other devices behind this one, in place of those from the last chain.";
+                                             "One that is a chain adds the other devices behind this one, and its macros and modulators to the track, in place of what the last one brought.";
     static constexpr std::string_view example = "b = track.add('Bell'); d = device.add(b, 'wavetable'); preset.load(d, 'Glass Bell')";
 
     struct Args { DeviceRef device; std::string preset; };
@@ -25,7 +25,7 @@ struct PresetLoad
 struct PresetSave
 {
     static constexpr std::string_view id = "preset.save";
-    static constexpr std::string_view doc = "Save built-in devices with their settings as a preset for every project. Undo doesn't delete it.";
+    static constexpr std::string_view doc = "Save built-in devices with their settings, and the macros and modulators on their track that move them, as a preset for every project. Undo doesn't delete it.";
     static constexpr std::string_view example = "s = track.add('Snare'); d = device.add(s, 'drum'); r = device.add(s, 'reverb'); preset.save([d, r], 'My snare', category='drum snare', genres='trap')";
 
     struct Args { std::vector<DeviceRef> devices; std::string name, tags, category, character, genres, note; };

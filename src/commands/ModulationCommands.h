@@ -1,6 +1,7 @@
 #pragma once
 
 #include "commands/Registry.h"
+#include "modulation/Modulator.h"
 
 namespace daw::commands
 {
@@ -72,6 +73,18 @@ struct ModDelete
 
     static Result<Out> run (Transaction&, const Args&);
 };
+
+/** The track, group or master a modulator is on. */
+Ref channelOf (const Project&, const modulation::Modulator&);
+
+using Assignment = te::AutomatableParameter::ModifierAssignment;
+
+/** How a modulator moves a setting, or null if it doesn't. */
+Assignment::Ptr assignmentOf (const te::AutomatableParameter& target, const te::Modifier&);
+
+/** Lets a modulator that doesn't move a setting yet move it. The bend is the engine's, from -0.5 to 0.5.
+    Null if the engine refuses. */
+Assignment::Ptr connect (te::AutomatableParameter& target, modulation::Modulator&, float offset, float amount, float bend);
 
 /** What a modulator has besides its name: the parameters of its type, and its source, curve or values. */
 std::vector<PropertyInfo> modulatorProperties (const Project&, Ref);

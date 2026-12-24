@@ -80,7 +80,7 @@ private:
 
             // Commands refuse loops. A project from elsewhere could still have one.
             if (source != nullptr && std::ranges::count (open, source->itemID) == 0)
-                setting.routes.push_back ({ add (*source), assignment->value, assignment->curve });
+                setting.routes.push_back ({ add (*source), assignment->offset, assignment->value, assignment->curve });
         }
 
         return setting;

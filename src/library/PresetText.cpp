@@ -1,5 +1,6 @@
 #include "PresetText.h"
 #include "devices/Catalog.h"
+#include "modulation/Parameters.h"
 #include <map>
 #include <optional>
 
@@ -91,7 +92,7 @@ struct Parser
 
         if (header.size() == 2 && header[0].size() >= 2 && header[0].size() <= 3 && header[0][0] == 'm' && std::isdigit ((unsigned char) header[0][1]))
         {
-            if (std::find (std::begin (modulatorTypes), std::end (modulatorTypes), header[1]) == std::end (modulatorTypes)) return wrong ("is a modulator that this version doesn't have");
+            if (modulation::findType (header[1]) == nullptr) return wrong ("is a modulator that this version doesn't have");
             if (std::any_of (preset.modulators.begin(), preset.modulators.end(), [&] (auto& m) { return m.name == header[0]; })) return wrong ("is there twice");
             section = &preset.modulators.emplace_back (Preset::Modulator { header[0], header[1], {} }).settings;
             return Ok {};
@@ -141,7 +142,9 @@ struct Parser
     /** Macros and modulators may only point at devices that are there. */
     Status checkNames() const
     {
-        const auto names = preset.deviceNames();
+        auto names = preset.deviceNames();
+        for (auto& m : preset.modulators) names.push_back (m.name);
+
         const auto check = [&] (const std::string& device, const std::string& by) -> Status
         {
             if (std::find (names.begin(), names.end(), device) != names.end()) return Ok {};
@@ -151,6 +154,8 @@ struct Parser
         for (auto& m : preset.macros)
             for (auto& t : m.targets)
                 if (auto status = check (t.device, m.name); ! status) return status;
+
+        for (auto& m : preset.macros) names.push_back ("macro" + std::to_string (m.number));
 
         for (auto& m : preset.modulators)
             for (auto& [setting, value] : m.settings)
@@ -175,7 +180,9 @@ std::vector<std::string> Preset::deviceNames() const
 
 std::string Preset::toString() const
 {
-    std::string text = isChain() ? "chain\n" : "device = " + device + "\n";
+    // Outside a chain, a macro called "808" would be read as the value of a synth's own macro.
+    const bool asChain = isChain() || std::any_of (macros.begin(), macros.end(), [] (auto& m) { return isNumber (m.name); });
+    std::string text = asChain ? "chain\n" : "device = " + device + "\n";
     if (! category.empty())   text += "category = " + category + "\n";
     if (! characters.empty()) text += "character = " + joined (characters) + "\n";
     if (! genres.empty())     text += "genres = " + joined (genres) + "\n";
@@ -190,7 +197,7 @@ std::string Preset::toString() const
         text += "\n";
     }
 
-    if (! isChain()) return text + "\n" + settingsText (settings);
+    if (! asChain) return text + "\n" + settingsText (settings);
 
     const auto names = deviceNames();
     const auto section = [&] (const std::string& header, const Settings& s) { text += "\n[" + header + "]\n" + settingsText (s); };

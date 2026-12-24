@@ -30,7 +30,7 @@ class Plan
 {
 public:
     struct Point { double seconds = 0; float level = 0, bend = 0; };
-    struct Route { std::size_t source = 0; float amount = 0, bend = 0; };
+    struct Route { std::size_t source = 0; float offset = 0, amount = 0, bend = 0; };
 
     /** A setting of a modulator, which can be automated and driven by other modulators. */
     struct Setting

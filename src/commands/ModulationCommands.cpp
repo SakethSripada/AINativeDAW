@@ -4,7 +4,6 @@
 #include "commands/PluginCommands.h"
 #include "commands/Properties.h"
 #include "commands/Routing.h"
-#include "modulation/Modulator.h"
 
 namespace daw::commands
 {
@@ -18,26 +17,10 @@ Error noSuch (Ref ref)      { return { "there is no " + ref.toString() }; }
 Modulator* find (const Project& p, Ref ref)     { return dynamic_cast<Modulator*> (p.modulator (ref.number)); }
 Ref refOf (const te::Modifier& m)               { return { Kind::modulator, Project::numberOf (m.state) }; }
 
-Ref placeOf (const Project& p, const Modulator& m)
-{
-    auto* track = m.track();
-    return track == nullptr || track == p.edit().getMasterTrack() ? Ref { Kind::master } : Ref { Kind::track, Project::numberOf (track->state) };
-}
-
-using Assignment = te::AutomatableParameter::ModifierAssignment;
-
-Assignment::Ptr assignmentOf (const te::AutomatableParameter& target, const te::Modifier& m)
-{
-    for (auto& a : target.getAssignments())
-        if (a->isForModifierSource (m)) return a;
-
-    return {};
-}
-
 std::string printAmount (const Assignment& a)
 {
-    const auto amount = printNumber (std::round (a.value.get() * 1000.0) / 10.0, Unit::percent);
-    return (a.value.get() >= 0 ? "+" : "") + amount + (a.curve.get() != 0 ? " curve=" + printNumber (std::round (a.curve.get() * 200.0) / 100.0) : "");
+    const auto print = [] (float amount) { return (amount >= 0 ? "+" : "") + printNumber (std::round (amount * 1000.0) / 10.0, Unit::percent); };
+    return (a.offset.get() != 0 ? print (a.offset) + ".." : "") + print (a.offset + a.value) + (a.curve.get() != 0 ? " curve=" + printNumber (std::round (a.curve.get() * 200.0) / 100.0) : "");
 }
 
 /** The object and property that people know a parameter by. */
@@ -122,6 +105,30 @@ void removeRoute (te::AutomatableParameter& target, Modulator& m)
 }
 
 //==============================================================================
+Ref channelOf (const Project& p, const Modulator& m)
+{
+    auto* track = m.track();
+    return track == nullptr || track == p.edit().getMasterTrack() ? Ref { Kind::master } : Ref { Kind::track, Project::numberOf (track->state) };
+}
+
+Assignment::Ptr assignmentOf (const te::AutomatableParameter& target, const te::Modifier& m)
+{
+    for (auto& a : target.getAssignments())
+        if (a->isForModifierSource (m)) return a;
+
+    return {};
+}
+
+Assignment::Ptr connect (te::AutomatableParameter& target, Modulator& m, float offset, float amount, float bend)
+{
+    auto assignment = target.addModifier (m, amount, offset, bend);
+
+    // The engine takes 0.5 for its default and doesn't store it, but then reads it as 0.
+    if (assignment != nullptr) assignment->state.setProperty (te::IDs::curve, bend, nullptr);
+    return assignment;
+}
+
+//==============================================================================
 Result<ModulatorRef> ModAdd::run (Transaction& t, const Args& a)
 {
     const auto* type = modulation::findType (a.type);
@@ -172,12 +179,13 @@ Result<Ok> ModRoute::run (Transaction& t, const Args& a)
     if (assignment == nullptr)
     {
         if (modulator == dynamic_cast<Modulator*> (t.project.parameterOwner (a.target.ref))) return Error { Ref (a.modulator).toString() + " can't move itself" };
-        assignment = parameter.addModifier (*modulator, amount, 0.0f, curve);
+        assignment = connect (parameter, *modulator, 0.0f, amount, curve);
         if (assignment == nullptr) return Error { a.target.ref.toString() + "." + a.target.name + " can't be moved by a modulator" };
     }
     else
     {
         assignment->state.setProperty (te::IDs::value, amount, &t.project.undo());
+        assignment->state.setProperty (te::IDs::offset, 0.0f, &t.project.undo());
         assignment->state.setProperty (te::IDs::curve, curve, &t.project.undo());
     }
 
@@ -307,7 +315,7 @@ std::vector<PropertyInfo> modulatorProperties (const Project& p, Ref ref)
 std::string describeModulator (const Project& p, Ref ref)
 {
     auto& m = *find (p, ref);
-    auto text = ref.toString() + " " + std::string (m.typeInfo().id) + " on=" + placeOf (p, m).toString();
+    auto text = ref.toString() + " " + std::string (m.typeInfo().id) + " on=" + channelOf (p, m).toString();
     if (m.state.hasProperty (ids::name)) text += " " + quoteText (p.nameOf (ref));
 
     for (auto& other : otherProperties (m.type()))
@@ -352,6 +360,7 @@ std::string helpForModulation (const std::string& topic)
         return text + "help('lfo') lists the settings of one. Every modulator also has a name.\n"
                "m = mod.add(t1, lfo); mod.route(m, d2.cutoff, 40%) moves the cutoff by up to 40% of the knob around where it is set; to=4kHz sets how far by the value it reaches\n"
                "Several can move one value, and modulators can move each other: mod.route(m1, m2.length, 20%)\n"
+               "The macros of a preset reach to both sides: -10%..+30% is from 10% below the knob to 30% above it\n"
                "read('m1') shows what one moves, read('modulators') shows all\n"
                "Values are worked out some hundred times a second. For movement faster than about 30 Hz, use a device's own LFO.";
     }

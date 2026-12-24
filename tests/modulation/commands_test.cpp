@@ -29,6 +29,10 @@ TEST_CASE_METHOD (Fixture, "routes are read from both ends", "[modulation]")
     CHECK (get ("modulators") == get ("m1"));
     CHECK (get ("Wobble") == get ("m1"));
 
+    run ("mod.route(m1, d1.resonance, 10%, curve=1)");
+    CHECK_THAT (get ("m1"), ContainsSubstring ("d1.resonance +10% curve=1"));
+    run ("mod.clear(m1, d1.resonance)");
+
     run ("mod.route(m1, d1.cutoff, -10%)");
     CHECK_THAT (get ("m1"), ContainsSubstring ("d1.cutoff -10%"));
     run ("mod.clear(m1, d1.cutoff)");

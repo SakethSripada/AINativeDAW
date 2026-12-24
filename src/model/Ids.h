@@ -36,12 +36,13 @@ inline const juce::Identifier bendRange   { "dawBendRange" };    // semitones
 inline const juce::Identifier modulatorType   { "dawModulator" };   // on modulators: which one it is
 inline const juce::Identifier modulatorCurve  { "dawCurve" };       // the cycle of a custom LFO, as text
 inline const juce::Identifier modulatorValues { "dawSteps" };       // the values of steps, as text
+inline const juce::Identifier macroNumber     { "dawMacro" };       // its place in the preset it came with, from 1
 
 inline const juce::Identifier sample      { "dawSample" };       // on devices that play a file: its whole path
 
 // On devices that a preset with several set up, so that they can be replaced and saved together.
-inline const juce::Identifier presetChain    { "dawPresetChain" };       // the same number on each of them
-inline const juce::Identifier presetControls { "dawPresetControls" };    // on the first: its macros and modulators
+inline const juce::Identifier presetChain       { "dawPresetChain" };          // the same number on each of them
+inline const juce::Identifier startsPresetChain { "dawStartsPresetChain" };    // on the first
 
 // On audio clips, beside what the engine keeps itself.
 inline const juce::Identifier fileTempo   { "dawFileTempo" };    // beats per minute
