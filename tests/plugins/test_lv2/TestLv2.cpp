@@ -9,7 +9,7 @@
 /** Plugins that answer with plain numbers, so that tests can tell what reached them.
 
     Test Gain multiplies by its port Gain and by Depth, a parameter that has no port. It is late by 32 samples,
-    and says so only while it runs. Test Voice plays 0.25 while a key is held.
+    and says so only while it runs. Switched off it is silent. Count does nothing. Test Voice plays 0.25 while a key is held.
     Test Muddle adds two inputs that its description takes for the same channel. */
 namespace
 {
@@ -17,7 +17,7 @@ constexpr std::uint32_t lateness = 32;
 
 struct Plugin
 {
-    void* ports[5] {};
+    void* ports[6] {};
     float line[lateness] {};
     std::uint32_t place = 0;
     float depth = 1.0f;
@@ -71,9 +71,11 @@ void runGain (LV2_Handle handle, std::uint32_t samples)
     LV2_ATOM_SEQUENCE_FOREACH (static_cast<const LV2_Atom_Sequence*> (p.ports[4]), event) takeDepth (p, event->body);
     *static_cast<float*> (p.ports[3]) = (float) lateness;
 
+    const bool isOn = *static_cast<const float*> (p.ports[5]) > 0;
+
     for (std::uint32_t i = 0; i < samples; ++i)
     {
-        const float now = in[i] * *static_cast<const float*> (p.ports[2]) * p.depth;
+        const float now = in[i] * *static_cast<const float*> (p.ports[2]) * p.depth * (isOn ? 1.0f : 0.0f);
         out[i] = p.line[p.place];
         p.line[p.place] = now;
         p.place = (p.place + 1) % lateness;

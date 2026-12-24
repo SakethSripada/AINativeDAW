@@ -1540,7 +1540,7 @@ index 58f610f..d158a75 100644
  
          valueChangedByPlugin();
 diff --git a/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp b/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp
-index 9b10781..f2273cf 100644
+index 9b10781..993be12 100644
 --- a/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp
 +++ b/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp
 @@ -70,6 +70,22 @@ private:
@@ -1755,7 +1755,7 @@ index 9b10781..f2273cf 100644
 +    if (pi.getPluginDescription().pluginFormatName == "LV2")
 +        for (auto parameter : pi.getParameters())
 +            if (auto hosted = dynamic_cast<juce::HostedAudioProcessorParameter*> (parameter))
-+                if (hosted->getParameterID().containsChar (':'))
++                if (hosted->getParameterID().startsWith ("des:"))
 +                    found.add (hosted);
 +
 +    return found;

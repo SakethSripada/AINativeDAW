@@ -79,7 +79,8 @@ TEST_CASE_METHOD (Fixture, "the delay of an LV2 plugin is made up for from the f
 TEST_CASE_METHOD (Fixture, "values of an LV2 plugin that never played are saved, also those without a port", "[plugins][lv2]")
 {
     addEffect ("Test Gain");
-    run ("d1.Gain = '@0.25'; d1.Depth = '@0.5'");
+    run ("d1.Gain = '@0.25'; d1.Depth = '@0.5'; d1.Count = 64");
+    CHECK (read (session, "d1.Count") == "d1.Count=64");
     juce::TemporaryFile file (projectfile::extension);
     REQUIRE (projectfile::save (session.project(), file.getFile()));
 
@@ -87,6 +88,8 @@ TEST_CASE_METHOD (Fixture, "values of an LV2 plugin that never played are saved,
     REQUIRE (opened);
     const commands::Session again (std::move (*opened));
     CHECK (read (again, "d1.Gain") == read (session, "d1.Gain"));
+    CHECK (read (again, "d1.Count") == "d1.Count=64");
+    CHECK (read (again, "d1.Bypass") == "d1.Bypass=Off");
     CHECK (read (again, "d1.Depth") == read (session, "d1.Depth"));
     CHECK (valueAt (session.project(), 0.5) == Approx (0.125f).margin (0.001));
     CHECK (valueAt (again.project(), 0.5) == Approx (0.125f).margin (0.001));
