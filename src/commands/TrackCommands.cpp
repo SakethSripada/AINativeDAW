@@ -3,6 +3,7 @@
 #include "commands/ModulationCommands.h"
 #include "commands/Routing.h"
 #include "commands/SendCommands.h"
+#include "commands/SoloCommands.h"
 #include "model/Patterns.h"
 #include "notation/Pitch.h"
 
@@ -329,7 +330,13 @@ void addTrackCommands (Registry& r)
     addChannelProperties (r, Kind::track);
     addChannelProperties (r, Kind::master);
     r.add (stateToggle ("mute", "Silence the track", te::IDs::mute));
-    r.add (stateToggle ("solo", "Hear only soloed tracks", te::IDs::solo));
+    auto solo = stateToggle ("solo", "Hear only soloed tracks", te::IDs::solo);
+    solo.set = [set = solo.set] (Transaction& t, Ref ref, const std::string& value)
+    {
+        forgetIsolation (t);            // what is soloed now was chosen
+        return set (t, ref, value);
+    };
+    r.add (std::move (solo));
 
     r.add (textProperty (Kind::track, "name", "Name of the track",
         [] (const Project& p, Ref ref) { return p.nameOf (ref); },

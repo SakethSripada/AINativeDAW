@@ -263,3 +263,25 @@ TEST_CASE_METHOD (Tracks, "a held row stays at the pointer while the others make
     for (int i = 0; i < 5; ++i) frame();
     CHECK (marks.isEmpty());
 }
+
+TEST_CASE_METHOD (Tracks, "rows chosen apart are put together", "[ui][tracks][gesture]")
+{
+    selection().setTracks ({ a, d }, a);
+    drag (list(), name (a), name (a).translated (0, 6));
+    CHECK (order() == "A D G .B .C E ");
+}
+
+TEST_CASE_METHOD (test::UiFixture, "a group doesn't fold while something is dragged out of it", "[ui][tracks][gesture]")
+{
+    REQUIRE (session.run ("k = track.add('Kick'); b = track.add('808'); g = track.group('Beat', [k, b]); p = track.add('Pad'); l = track.add('Lead'); clip.add(g, at=1, notes='Kick: 1')", {}));
+    view->setSize (1600, 1000);
+    view->editors().setOpen (false);
+    auto& layout = view->song().timeline().layout;
+    REQUIRE_FALSE (layout.isFolded (3));
+    const juce::Point<int> from (60, layout.rowOf (2)->y + 14), to (60, layout.rowOf (4)->y + 14);
+    drag (view->song().trackList(), from, to.translated (-60, 0));
+    CHECK_FALSE (layout.isFolded (3));
+    std::vector<int> order;
+    for (auto& t : view->state().scene.trackList()) order.push_back (t.number);
+    CHECK (order == std::vector { 3, 1, 4, 2, 5 });
+}

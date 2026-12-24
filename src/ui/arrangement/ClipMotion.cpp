@@ -38,9 +38,14 @@ std::pair<Block, double> ClipMotion::Moving::shown() const
     return { b, off };
 }
 
-void ClipMotion::begin (const std::vector<Change>& changes, double seconds)
+void ClipMotion::begin (const std::vector<Change>& changes, double seconds, const std::function<void (const Moving&)>& onStopped)
 {
-    if (changes.size() > most) return clear();
+    if (changes.size() > most)
+    {
+        for (auto& [key, m] : moving) onStopped (m);
+        return clear();
+    }
+
     std::set<Key> still;
 
     for (auto& part : changes)
@@ -55,7 +60,16 @@ void ClipMotion::begin (const std::vector<Change>& changes, double seconds)
     for (auto& c : changes)
     {
         const auto key = Key::of (c.now != nullptr ? *c.now : *c.before);
-        if (still.count (key) > 0) { moving.erase (key); continue; }
+
+        if (still.count (key) > 0)
+        {
+            if (const auto known = moving.find (key); known != moving.end())
+            {
+                onStopped (known->second);
+                moving.erase (known);
+            }
+            continue;
+        }
 
         const auto [entry, isNew] = moving.try_emplace (key);
         auto& m = entry->second;

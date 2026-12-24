@@ -96,6 +96,8 @@ private:
     int drawnTrack = 0;
     juce::Rectangle<int> marquee;
     int hoveredClip = 0, hoveredPattern = 0;
+    std::map<int, motion::Glide> lights;            // of the clip under the pointer, and of those it has just left
+    void stepLights (double seconds);
     static constexpr int playheadGlow = 3;          // pixels on each side of the line
     int playheadX = -1;
     std::optional<BladeLine> blade;

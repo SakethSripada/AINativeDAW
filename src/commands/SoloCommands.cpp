@@ -40,12 +40,12 @@ void setSolos (Transaction& t, const std::set<int>& wanted)
 }
 
 juce::ValueTree memoryOf (const Project& p)     { return p.edit().state.getChildWithName (ids::project); }
+}
 
-void forget (Transaction& t)
+void forgetIsolation (Transaction& t)
 {
     auto memory = memoryOf (t.project);
     for (auto& name : { ids::isolated, ids::solosBefore }) memory.removeProperty (name, &t.project.undo());
-}
 }
 
 Result<Ok> TrackIsolate::run (Transaction& t, const Args& a)
@@ -58,7 +58,6 @@ Result<Ok> TrackIsolate::run (Transaction& t, const Args& a)
         wanted.insert (ref.number);
     }
 
-    // Solos that were set by hand since then are what there was before.
     auto memory = memoryOf (t.project);
     const auto now = soloed (t.project);
     const bool isIsolated = memory.hasProperty (ids::isolated) && fromText (memory[ids::isolated].toString()) == now;
@@ -66,7 +65,7 @@ Result<Ok> TrackIsolate::run (Transaction& t, const Args& a)
     if (isIsolated && wanted == now)
     {
         const auto before = fromText (memory[ids::solosBefore].toString());
-        forget (t);
+        forgetIsolation (t);
         setSolos (t, before);
         return Ok {};
     }
@@ -79,7 +78,7 @@ Result<Ok> TrackIsolate::run (Transaction& t, const Args& a)
 
 Result<Ok> TrackUnsolo::run (Transaction& t, const Args&)
 {
-    forget (t);
+    forgetIsolation (t);
     setSolos (t, {});
     return Ok {};
 }

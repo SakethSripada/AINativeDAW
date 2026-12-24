@@ -25,44 +25,41 @@ std::vector<te::Clip*> ClipIndex::find (int number) const
             // The engine's cache can still know an object that was deleted, or have lost the one that undo made in its place.
             auto* clip = edit.clipCache.findItem (id);
             if (clip == nullptr || clip->getTrack() == nullptr) clip = te::findClipForID (edit, id);
-            if (clip != nullptr) clips.push_back (clip);
+            if (clip != nullptr && (int) clip->state[ids::ref] == number) clips.push_back (clip);
         }
 
     return clips;
 }
 
-void ClipIndex::put (te::EditItemID id, int number)
-{
-    take (id);
-    if (number == 0) return;
-    numbers[id] = number;
-    byNumber[number].push_back (id);
-}
-
-void ClipIndex::take (te::EditItemID id)
-{
-    const auto known = numbers.find (id);
-    if (known == numbers.end()) return;
-    const auto place = byNumber.find (known->second);
-    std::erase (place->second, id);
-    if (place->second.empty()) byNumber.erase (place);
-    numbers.erase (known);
-}
-
 void ClipIndex::add (const juce::ValueTree& tree)
 {
-    if (te::Clip::isClipState (tree)) return put (te::EditItemID::fromID (tree), tree[ids::ref]);
+    if (te::Clip::isClipState (tree))
+    {
+        if (const int number = tree[ids::ref]; number != 0) byNumber[number].push_back (te::EditItemID::fromID (tree));
+        return;
+    }
+
     if (mayHoldClips (tree)) for (const auto& child : tree) add (child);
 }
 
 void ClipIndex::remove (const juce::ValueTree& tree)
 {
-    if (te::Clip::isClipState (tree)) return take (te::EditItemID::fromID (tree));
+    if (te::Clip::isClipState (tree))
+    {
+        const auto place = byNumber.find (tree[ids::ref]);
+        if (place == byNumber.end()) return;
+        std::erase (place->second, te::EditItemID::fromID (tree));
+        if (place->second.empty()) byNumber.erase (place);
+        return;
+    }
+
     if (mayHoldClips (tree)) for (const auto& child : tree) remove (child);
 }
 
 void ClipIndex::valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property)
 {
-    if (property == ids::ref && te::Clip::isClipState (tree)) put (te::EditItemID::fromID (tree), tree[ids::ref]);
+    if (property != ids::ref || ! te::Clip::isClipState (tree)) return;
+    remove (tree);              // it may be set to what it was
+    add (tree);
 }
 }

@@ -303,6 +303,12 @@ TEST_CASE_METHOD (Sectioned, "dragging a section's edge leaves the clips alone",
     drag (strip(), on (4 * bar).translated (2, 0), on (3 * bar).translated (2, 0));
     CHECK (order() == "Verse 1..4 Hook 4..7 ");
     CHECK (scene().clip (2)->start == 4 * bar);
+
+    // Never past its neighbor.
+    REQUIRE (session.run ("section.add('End', at=6)", {}));
+    drag (strip(), on (3 * bar).translated (2, 0), on (8 * bar));
+    CHECK (scene().sectionList()[1].name == "Hook");
+    CHECK (scene().sectionList()[1].start == 5 * bar - beat);
 }
 
 TEST_CASE_METHOD (Sectioned, "clicking a section selects its bars, and Escape gives a drag up", "[ui][arrangement][sections]")

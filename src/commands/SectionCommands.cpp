@@ -118,7 +118,7 @@ void addSectionCommands (Registry& r)
         [] (const Project& p, Ref ref) { const auto color = sections::find (p, ref.number)->color; return color.empty() ? std::string ("none") : color; },
         [] (Transaction& t, Ref ref, const std::string& text) -> Status
         {
-            const auto digits = juce::String (text).trimCharactersAtStart ("#");
+            const auto digits = juce::String (text.starts_with ("#") ? text.substr (1) : text);
             if (text != "none" && (digits.length() != 6 || ! digits.containsOnly ("0123456789abcdefABCDEF"))) return Error { "'" + text + "' is not a color; write #e06c4f" };
             sections::setColor (t.project, ref.number, text == "none" ? std::string() : "#" + digits.toLowerCase().toStdString());
             return Ok {};

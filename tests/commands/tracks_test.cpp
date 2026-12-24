@@ -1,4 +1,5 @@
 #include "SessionFixture.h"
+#include "commands/ClipCommands.h"
 #include "model/Patterns.h"
 
 using namespace daw;
@@ -94,4 +95,31 @@ TEST_CASE_METHOD (Fixture, "tracks go to the top or the bottom of a group", "[tr
     CHECK (order() == "G .C .A .B ");
     run ("track.move(t4, in=t3)");
     CHECK (order() == "G .A .B .C ");
+}
+
+TEST_CASE_METHOD (Fixture, "a solo set by hand is what there was before, also if it was the isolated one", "[tracks]")
+{
+    run ("a = track.add('A'); b = track.add('B'); b.solo = on");
+    run ("track.isolate(t1)");
+    run ("t1.solo = off");
+    run ("t1.solo = on");
+    run ("track.isolate(t1)");
+    run ("track.isolate(t1)");
+    CHECK (solos() == "A");
+}
+
+TEST_CASE_METHOD (Fixture, "a clip that undo brought back is still found after others came and went", "[tracks]")
+{
+    // From a file, because the engine only chooses where its numbers start when it needs the first one.
+    run ("g = track.add('Beat'); clip.add(g, at=1, len=4bar, notes='1 3')");
+    commands::Session opened (session.project().createCopyForChecking());
+    REQUIRE (opened.run ("track.delete(t1)", {}));
+    REQUIRE (opened.run ("t = track.add('New'); clip.add(t, at=1, notes='1')", {}));
+    while (opened.canUndo()) REQUIRE (opened.undo());
+
+    REQUIRE (opened.beginGesture ("Paint"));
+    for (int i = 0; i < 8; ++i) REQUIRE (opened.updateGesture<commands::ClipCopy> ({ { { 1 } }, { 9 }, 1 + i }));
+    opened.cancelGesture();
+    REQUIRE (opened.project().clipsNumbered (1).size() == 1);
+    CHECK (opened.run ("clip.move(c1, to=2)", {}));
 }

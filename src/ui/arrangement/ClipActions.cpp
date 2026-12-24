@@ -67,6 +67,7 @@ bool ClipActions::canPerform (Action a) const
 
 void ClipActions::perform (Action a)
 {
+    if (! canPerform (a)) return;           // chosen in a menu, and gone since
     const auto step = juce::jmax<Ticks> (state.step (workspace.scene.bar()), notation::ticksPerBeat / 4);
 
     switch (a)
@@ -230,23 +231,38 @@ void ClipActions::toggleMute()
     workspace.run (mute ? "Mute clips" : "Unmute clips", script);
 }
 
-/** The right-hand pieces are what is worked on next, so they get notes of their own and are selected. */
 void ClipActions::splitAt (Ticks t)
 {
+    std::vector<const ClipItem*> crossed;
+    for (auto& c : workspace.scene.clipList())
+        if (c.start < t && t < c.end() && (workspace.selection.clips().empty() || workspace.selection.hasClip (c.number))) crossed.push_back (&c);
+
+    if (crossed.empty()) return workspace.report ({ "no clip crosses the playhead" });
+    split (crossed, t);
+}
+
+/** From a menu, which may be open while an agent changes the song. */
+void ClipActions::split (int clip, Ticks t)
+{
+    const auto* c = workspace.scene.clip (clip);
+    if (c == nullptr || t <= c->start || t >= c->end()) return workspace.report ({ "the clip has changed since" });
+    split (std::vector { c }, t);
+}
+
+/** The right-hand pieces are what is worked on next, so they get notes of their own and are selected. */
+void ClipActions::split (const std::vector<const ClipItem*>& clips, Ticks t)
+{
     const auto position = positionText (t);
-    const auto& chosen = workspace.selection.clips();
     juce::String script;
     int n = 0;
 
-    for (auto& c : workspace.scene.clipList())
-        if (c.start < t && t < c.end() && (chosen.empty() || workspace.selection.hasClip (c.number)))
-        {
-            const auto piece = "piece" + juce::String (++n);
-            script << piece << " = clip.split(c" << c.number << ", at=" << position << ")\n";
-            if (! c.audio) script << "clip.unique(" << piece << ")\n";
-        }
+    for (const auto* c : clips)
+    {
+        const auto piece = "piece" + juce::String (++n);
+        script << piece << " = clip.split(c" << c->number << ", at=" << position << ")\n";
+        if (! c->audio) script << "clip.unique(" << piece << ")\n";
+    }
 
-    if (script.isEmpty()) return workspace.report ({ "no clip crosses the playhead" });
     if (const auto done = workspace.run ("Slice clips", script)) select (*done);
 }
 

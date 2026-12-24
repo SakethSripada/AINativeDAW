@@ -61,6 +61,7 @@ private:
     const SectionItem* sectionAt (int x) const;
     bool isOnEdge (const SectionItem&, int x) const;
     Ticks dropFor (Ticks, bool isFree) const;
+    Ticks betweenNeighbors (Ticks) const;
     void dragTo (const juce::MouseEvent&);
     void apply (Ticks at);
     void endDrag (bool shouldKeep, int clicks);
