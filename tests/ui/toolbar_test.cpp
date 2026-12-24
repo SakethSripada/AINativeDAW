@@ -219,8 +219,8 @@ TEST_CASE ("the tools of an editor stay on show, and each that can do nothing sa
         REQUIRE (bar != nullptr);
         REQUIRE (swing != nullptr);
 
-        // A pattern without notes, then a track without one, whose first note would make a clip that swings as the
-        // song does. The other pattern can still be chosen from there.
+        // A pattern without notes, then a track that nothing can be written for before it has a sound, from which the
+        // other pattern can still be chosen.
         ui.view->state().selectTrack (1);
         REQUIRE (selection.pattern() == 1);
         check (*row);
@@ -229,7 +229,7 @@ TEST_CASE ("the tools of an editor stay on show, and each that can do nothing sa
         ui.view->state().selectTrack (2);
         REQUIRE (selection.pattern() == 0);
         check (*row);
-        CHECK (swing->isEnabled());
+        CHECK_FALSE (swing->isEnabled());
         auto* patterns = test::UiFixture::find<Dropdown> (*bar);
         REQUIRE (patterns != nullptr);
         CHECK (patterns->isEnabled());

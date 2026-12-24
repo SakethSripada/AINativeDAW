@@ -70,7 +70,7 @@ const std::map<std::string_view, DeviceLook>& DeviceLook::all()
         { "steps",      { rgb (0xe99ac6), 0.08f, Cap::candy, Texture::plain, "M3 20v-5h4.5v5M7.5 20V9H12v11M12 20v-8h4.5v8M16.5 20V4H21v16" } },
         { "timegate",   { rgb (0x6cb0f4), 0.08f, Cap::disc, Texture::plain, "M3 18V7h4v11M10 18v-5h4v5M17 18V4h4v14" } },
         { "reverb",     { rgb (0xb4c4ee), 0.08f, Cap::halo, Texture::dusk, "M3 21V10a9 7 0 0 1 18 0v11M7.5 21v-9a4.5 4 0 0 1 9 0v9M11 21v-6h2v6" } },
-        { "convolution", { rgb (0xc7bfe6), 0.08f, Cap::halo, Texture::dusk, "M3 20V4M7.5 20V9M12 20v-8M16.5 20v-5M21 20v-2.5" } },
+        { "convolution", { rgb (0xc7bfe6), 0.08f, Cap::halo, Texture::dusk, "M3 3v18M7.5 6.5v11M12 9v6M16.5 10.5v3M21 11.5v1" } },
         { "utility",    { rgb (0xaeb0ae), 0.00f, Cap::slate, Texture::plain, "M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0zM12 12l4.5-4.5" } }
     };
 
