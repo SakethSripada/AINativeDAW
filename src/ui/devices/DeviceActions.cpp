@@ -93,9 +93,9 @@ void openDevice (Workspace& w, int device)
         if (window == nullptr) return w.report (Error { plugin->getName().toStdString() + " has no window of its own" });
         window->toFront (true);
     }
-    else if (w.onOpenEditor)
+    else
     {
-        w.onOpenEditor (Editor::devices);
+        w.open ({ .view = View::sound, .track = w.scene.channelOf (device), .device = device });
     }
 }
 

@@ -317,14 +317,14 @@ void ArrangementCanvas::mouseDoubleClick (const juce::MouseEvent& e)
     {
         const auto* pattern = workspace.scene.pattern (hit.block->pattern);     // none for audio, which the notes editor shows too
         const auto* owner = pattern != nullptr ? workspace.scene.track (pattern->owner) : nullptr;
-        if (const auto* clip = workspace.scene.clip (hit.block->clip); clip != nullptr && pattern != nullptr && workspace.onLookAt)
+        Destination to { .view = owner != nullptr && owner->isGroup ? View::steps : View::notes, .track = row->track, .clip = hit.block->clip };
+        if (const auto* clip = workspace.scene.clip (hit.block->clip); clip != nullptr && pattern != nullptr)
         {
             // Where the pointer is in the clip, or what is heard while it plays.
-            const auto playing = workspace.positionInPattern (pattern->number);
-            workspace.onLookAt (playing.value_or (state.axis.toTicks (e.x) - clip->start + clip->offset));
+            const auto at = workspace.positionInPattern (pattern->number).value_or (state.axis.toTicks (e.x) - clip->start + clip->offset);
+            to.range = { at, at };
         }
-        if (workspace.onOpenEditor) workspace.onOpenEditor (owner != nullptr && owner->isGroup ? Editor::steps : Editor::notes);
-        return;
+        return workspace.open (to);
     }
 
     if (auto added = makeDrawDrag (*this, row->track, state.axis.toTicks (e.x), false))

@@ -30,8 +30,7 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
 
-    /** Brings a time into view, if it isn't: at a quarter of the width, with notes to be seen. */
-    void lookAt (Ticks);
+    void reveal (const Destination&) override;
 
     std::function<void (bool isAudio)> onContentChanged;
 
@@ -86,6 +85,7 @@ private:
     void rebuildRows();
     NotesToShow whatToShow() const;
     void look (NotesPlace);
+    void lookAt (Ticks);
     void setTool (NoteTool);
     bool isLaneOpen() const                 { return chosenOpen.value_or (getHeight() >= roomForLane); }
     void openLane (bool);

@@ -23,6 +23,7 @@ public:
 
     bool canPerform (Action) const override;
     void performAction (Action) override;
+    void reveal (const Destination&) override       { showCurrent(); }
     bool stepBack() override;
 
     void paint (juce::Graphics&) override;

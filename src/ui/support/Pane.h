@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/support/Actions.h"
+#include "ui/support/Destination.h"
 #include "ui/theme/Theme.h"
 
 namespace daw::ui
@@ -18,6 +19,9 @@ public:
 
     virtual bool canPerform (Action) const      { return false; }
     virtual void performAction (Action) {}
+
+    /** Scrolls until a place in this view can be seen, if it can't be already. */
+    virtual void reveal (const Destination&) {}
 
     /** Escape goes here first. Returns false when there was nothing to step back from. */
     virtual bool stepBack()                     { return false; }

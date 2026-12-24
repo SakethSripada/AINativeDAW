@@ -221,6 +221,19 @@ void ArrangementView::reveal (TimeRange range)
     canvas.timeline.travel (axis, state.scrollY);
 }
 
+void ArrangementView::reveal (const Destination& d)
+{
+    // A track in a folded group has no row until the group is open.
+    if (const auto* t = workspace.scene.track (d.track); t != nullptr && layout.rowOf (d.track) == nullptr)
+    {
+        for (; t != nullptr; t = workspace.scene.track (t->parent)) state.folded.erase (t->parent);
+        refresh();
+    }
+
+    if (const auto* row = layout.rowOf (d.track)) scrollTo (row->y, row->bottom());
+    if (d.range) reveal (*d.range);
+}
+
 void ArrangementView::toggleAutomation (int channel)
 {
     if (state.openLanes.erase (channel) > 0) return refresh();

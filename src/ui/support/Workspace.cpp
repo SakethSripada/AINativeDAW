@@ -12,7 +12,7 @@ Workspace::Workspace (commands::Session& s, Transport& t, FrameClock& c)
     session.addListener (this);
     selection.addListener (this);
     clock.add (levels);
-    transport.onJump = [this] (Ticks t) { if (onReveal) onReveal ({ t, t }); };
+    transport.onJump = [this] (Ticks t) { reveal ({ .range = TimeRange { t, t } }); };
     recording.onProblem = [this] (const Error& e) { report (e); };
     recording.onChange = [this] { listeners.call ([] (Listener& l) { l.recordingChanged(); }); };
     library::Catalog::get().setPlugins (commands::pluginSounds (session.project().edit().engine));
@@ -139,6 +139,15 @@ void Workspace::selectTrack (int number)
     const int pattern = number == masterChannel ? selection.pattern() : patternFor (number);
     selection.setTrack (number);
     selection.setPattern (pattern);
+}
+
+void Workspace::open (const Destination& d)
+{
+    if (const auto* c = scene.clip (d.clip)) selection.selectClip (c->number, d.track != 0 ? d.track : c->owner, c->pattern);
+    else if (d.track != 0 && d.track != selection.track()) selectTrack (d.track);
+    if (scene.pattern (d.pattern) != nullptr) selection.setPattern (d.pattern);
+    if (scene.device (d.device) != nullptr) selection.setDevice (d.device);
+    if (onGo) onGo (d, true);
 }
 
 std::optional<Ticks> Workspace::positionInPattern (int number) const
