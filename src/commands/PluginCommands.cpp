@@ -2,6 +2,7 @@
 #include "Registry.h"
 #include "Values.h"
 #include "base/Text.h"
+#include "library/SoundKinds.h"
 #include "plugins/PluginLibrary.h"
 #include "plugins/PluginParameters.h"
 
@@ -96,6 +97,26 @@ std::string listPluginParameters (const te::ExternalPlugin& plugin, std::string_
         text += (i == 0 ? "" : "\n") + quote (found[i]->getParameterName()) + "=" + quoteUnlessWord (plugins::displayedValue (plugin, *found[i]));
 
     return text + more (found.size());
+}
+
+std::vector<library::SoundEntry> pluginSounds (te::Engine& engine)
+{
+    std::vector<library::SoundEntry> sounds;
+
+    for (auto& d : plugins::installed (engine))
+    {
+        library::SoundEntry e;
+        e.type = library::SoundEntry::Type::plugin;
+        e.id = d.createIdentifierString().toStdString();
+        e.name = e.track = d.name.toStdString();
+        e.kind = d.isInstrument ? "synth" : library::effectKind;
+        e.words = { d.manufacturerName.toStdString() };
+        e.canHear = false;
+        e.whyNot = "a plugin is heard once a track plays it";
+        sounds.push_back (std::move (e));
+    }
+
+    return sounds;
 }
 
 std::string listInstalledPlugins (te::Engine& engine, std::string_view words)

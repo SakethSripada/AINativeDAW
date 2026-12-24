@@ -341,6 +341,30 @@ TEST_CASE ("devices and presets go where they can be used", "[ui][browser]")
     CHECK (f.instruments (1) == std::vector<std::string> { "wavetable" });
 }
 
+TEST_CASE ("a sound added by hand is the same as one that a script adds", "[ui][browser][sounds]")
+{
+    BrowserItem bell { BrowserItem::Kind::preset, "Glass Bell" };
+    bell.device = "wavetable";
+    bell.isInstrument = true;
+
+    BrowserFixture byHand, byScript;
+    const auto script = placing::onNewTracks (byHand.view->state(), { bell });
+    REQUIRE (script);
+    REQUIRE (placing::run (byHand.view->state(), "Add Glass Bell", *script));
+    REQUIRE (byScript.session.run ("sound.add('Glass Bell')", {}));
+
+    const auto text = [] (BrowserFixture& f)
+    {
+        auto copy = f.session.project().edit().state.createCopy();
+        copy.removeChild (copy.getChildWithName (ids::project), nullptr);
+        copy.removeProperty (te::IDs::lastSignificantChange, nullptr);
+        copy.removeProperty (te::IDs::projectID, nullptr);
+        copy.removeProperty (te::IDs::creationTime, nullptr);
+        return copy.toXmlString();
+    };
+    CHECK (text (byHand) == text (byScript));
+}
+
 TEST_CASE ("files from outside can be dropped, and folders join the browser", "[ui][browser]")
 {
     BrowserFixture f;
@@ -496,7 +520,7 @@ TEST_CASE ("a preset without its sound pack says so in the browser", "[ui][brows
         f.said.clear();
         f.browser().rows().keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
         CHECK (f.said.startsWithIgnoreCase (found->missing.substring (0, 10)));
-        CHECK_FALSE (f.said.contains ("preset.use"));
+        CHECK_FALSE (f.said.contains ("sound.use"));
     }
     sampled::setPackFolder (before);
 }

@@ -1,6 +1,6 @@
 #include "PresetShelf.h"
-#include "commands/PresetSound.h"
 #include "devices/Catalog.h"
+#include "library/PresetFacts.h"
 #include "library/PresetWords.h"
 
 namespace daw::ui
@@ -27,7 +27,7 @@ PresetShelf::PresetShelf()
         if (type == nullptr) continue;
         juce::StringArray words;
         for (auto& c : p.characters) words.add (shown (c));
-        Entry e { {}, fromUtf8 (p.name), words.isEmpty() ? fromUtf8 (type->name) : words.joinIntoString (", "), commands::playsNotes (p), fromUtf8 (commands::missingSound (p)) };
+        Entry e { {}, fromUtf8 (p.name), words.isEmpty() ? fromUtf8 (type->name) : words.joinIntoString (", "), presets::playsNotes (p), fromUtf8 (presets::missingSound (p)) };
         e.preset = std::move (p);
         list.push_back (std::move (e));
     }

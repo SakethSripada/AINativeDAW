@@ -21,6 +21,13 @@ std::vector<juce::ValueTree> all (const Project&);
 te::Track* ownerOf (const Project&, const juce::ValueTree& pattern);
 void setLength (Project&, juce::ValueTree pattern, Ticks);
 
+/** Makes the pattern longer by filling the new part with what was there, so that a clip that repeats it
+    goes on sounding the same. Notes that were past the end, and didn't play, are dropped. */
+void repeatTo (Project&, juce::ValueTree pattern, Ticks length);
+
+/** Lets another track play the pattern of one track. Its clips have to be moved there too. */
+void setOwner (Project&, juce::ValueTree pattern, te::AudioTrack&);
+
 /** Copies the pattern's notes and settings under a new ref. */
 juce::ValueTree duplicate (Project&, const juce::ValueTree& pattern);
 
@@ -68,6 +75,9 @@ Ticks ticksPerBar (const Project&, const juce::ValueTree& pattern);
 void setPosition (Project&, const Placement&, Ticks start, Ticks length, Ticks offset);
 void setMute (Project&, const Placement&, bool);
 void removePlacement (Project&, const Placement&);
+
+/** Notes with a chance fall in this clip as they do in the other, of which it was a part. */
+void sharesChances (Project&, const Placement&, const Placement& other);
 
 /** Points the clip at another pattern of the same track or group. */
 void setPattern (Project&, const Placement&, const juce::ValueTree& pattern);

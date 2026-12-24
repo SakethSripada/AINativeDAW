@@ -269,7 +269,15 @@ private:
 
 struct SourceLine { std::string_view text; int number; };
 
-/** Splits at line ends and semicolons that aren't inside quotes or brackets. */
+/** Whether a # starts a comment here: "a.vol = -4  # louder". Notes and colors have theirs right before
+    something, as in F# and #e06c4f. */
+bool startsComment (std::string_view script, std::size_t at)
+{
+    const auto isSpace = [&] (std::size_t i) { return std::isspace ((unsigned char) script[i]) != 0; };
+    return script[at] == '#' && at > 0 && isSpace (at - 1) && (at + 1 == script.size() || isSpace (at + 1));
+}
+
+/** Splits at line ends and semicolons that aren't inside quotes or brackets, and before comments. */
 std::vector<SourceLine> splitLines (std::string_view script)
 {
     std::vector<SourceLine> lines;
@@ -293,6 +301,13 @@ std::vector<SourceLine> splitLines (std::string_view script)
         }
         else if (c == '\'' || c == '"')         { quote = c; continue; }
         else if (c == '#' && script.substr (start, i - start).find_first_not_of (" \t\r") == std::string_view::npos) { comment = true; continue; }
+        else if (! atEnd && depth == 0 && startsComment (script, i))
+        {
+            lines.push_back ({ script.substr (start, i - start), startNumber });
+            start = i;
+            comment = true;
+            continue;
+        }
         else if (c == '(' || c == '[')          { ++depth; continue; }
         else if (c == ')' || c == ']')          { --depth; continue; }
 

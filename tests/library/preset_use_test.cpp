@@ -5,6 +5,7 @@
 #include "devices/Catalog.h"
 #include "devices/DevicePlugin.h"
 #include "dsp/pitch/VoicePitchTracker.h"
+#include "library/PresetFacts.h"
 #include "library/Presets.h"
 #include "modulation/Modulator.h"
 #include <chrono>
@@ -41,7 +42,7 @@ struct UseFixture : test::SessionFixture
 TEST_CASE_METHOD (UseFixture, "using a preset of the same instrument keeps the device", "[commands][presets]")
 {
     REQUIRE (run ("a = track.add('A'); device.add(a, 'wavetable')").empty());
-    REQUIRE (run ("preset.use(t1, 'Pure Sub')").empty());
+    REQUIRE (run ("sound.use('Pure Sub', on=t1)").empty());
     CHECK (chain().starts_with ("wavetable1"));
     CHECK (about ("d1").find ("preset=\"Pure Sub\"") != std::string::npos);
     REQUIRE (session.undo());
@@ -56,7 +57,7 @@ TEST_CASE_METHOD (UseFixture, "using a preset of another instrument takes away w
     REQUIRE (run ("e = device.add(t1, 'gate')").empty());
 
     const auto before = state();
-    REQUIRE (run ("preset.use(t1, 'Clean 808')").empty());
+    REQUIRE (run ("sound.use('Clean 808', on=t1)").empty());
     const auto now = chain();
     CHECK (now.starts_with ("bass808"));
     CHECK (now.find ("gate") != std::string::npos);
@@ -75,21 +76,21 @@ TEST_CASE_METHOD (UseFixture, "using a preset of another instrument takes away w
 TEST_CASE_METHOD (UseFixture, "a track without an instrument gets one, and effects are turned away", "[commands][presets]")
 {
     REQUIRE (run ("track.add('A')").empty());
-    REQUIRE (run ("preset.use(t1, 'glass bell')").empty());
+    REQUIRE (run ("sound.use('glass bell', on=t1)").empty());
     CHECK (chain().starts_with ("wavetable"));
 
-    CHECK (run ("preset.use(t1, 'No Such Sound')").find ("there is no preset") != std::string::npos);
+    CHECK (run ("sound.use('No Such Sound', on=t1)").find ("there is no sound") != std::string::npos);
     const auto all = presets::all();
     const auto effect = std::ranges::find_if (all, [] (auto& p) { return p.device == "reverb"; });
     REQUIRE (effect != all.end());
-    CHECK (run ("preset.use(t1, '" + effect->name + "', device='reverb')").find ("device.add(t1, 'reverb'") != std::string::npos);
+    CHECK (run ("sound.use('reverb/" + effect->name + "', on=t1)").find ("device.add(t1, 'reverb'") != std::string::npos);
 }
 
 TEST_CASE_METHOD (UseFixture, "a sound that starts with note effects is used and replaced as a whole", "[commands][presets][noteeffect]")
 {
     REQUIRE (run ("a = track.add('A'); device.add(a, 'humanize'); device.add(a, 'wavetable', preset='Pure Sub'); device.add(a, 'gate')").empty());
     const auto before = chain();
-    REQUIRE (run ("i = preset.use(t1, 'Neon Runner'); i.level = -3dB").empty());
+    REQUIRE (run ("i = sound.use('Neon Runner', on=t1); i.level = -3dB").empty());
     CHECK (chain() == "humanize1 arp5 wavetable6 delay7 gate4");
     for (auto* ref : { "d5", "d6" }) CHECK (about (ref).find ("preset=\"Neon Runner\"") != std::string::npos);
     CHECK (devicesOfPreset (session.project(), { 7 }).size() == 3);
@@ -103,7 +104,7 @@ TEST_CASE_METHOD (UseFixture, "a sound that starts with note effects is used and
     CHECK (about ("d6").find ("preset=\"Neon Runner\"") != std::string::npos);
     CHECK (about ("modulators").find ("Movement") != std::string::npos);
 
-    REQUIRE (run ("preset.use(t1, 'Pure Sub')").empty());
+    REQUIRE (run ("sound.use('Pure Sub', on=t1)").empty());
     CHECK (chain().starts_with ("humanize1 wavetable"));
     CHECK (chain().find ("arp") == std::string::npos);
     CHECK (chain().find ("delay") == std::string::npos);
@@ -111,7 +112,7 @@ TEST_CASE_METHOD (UseFixture, "a sound that starts with note effects is used and
     for (int i = 0; i < 3; ++i) REQUIRE (session.undo());
     CHECK (chain() == before);
 
-    CHECK (run ("preset.use(t1, 'Gallop')").find ("device.add(t1, 'arp'") != std::string::npos);
+    CHECK (run ("sound.use('Gallop', on=t1)").find ("device.add(t1, 'arp'") != std::string::npos);
 }
 
 TEST_CASE ("a preset is heard with what it is for", "[commands][presets][audition]")
@@ -190,26 +191,26 @@ TEST_CASE ("every preset that sounds without a pack is heard soon", "[commands][
 TEST_CASE_METHOD (UseFixture, "using a preset leaves instruments that were added to play along", "[commands][presets]")
 {
     REQUIRE (run ("a = track.add('A'); device.add(a, 'wavetable'); device.add(a, 'drum'); device.add(a, 'eq')").empty());
-    const auto done = session.run ("preset.use(t1, 'Clean 808')", {});
+    const auto done = session.run ("sound.use('Clean 808', on=t1)", {});
     REQUIRE (done);
     CHECK (chain().starts_with ("bass8084 "));           // in the place of the first
     CHECK (chain().ends_with ("drum2 eq3"));
     CHECK (std::ranges::any_of (done->notices, [] (auto& n) { return n.find ("d2") != std::string::npos; }));
 
-    REQUIRE (run ("preset.use(t1, 'Glass Bell', instead=d2)").empty());
+    REQUIRE (run ("sound.use('Glass Bell', on=t1, instead=d2)").empty());
     CHECK (chain().starts_with ("bass8084 "));
     CHECK (chain().find ("wavetable") != std::string::npos);
     CHECK (chain().find ("drum") == std::string::npos);
-    CHECK (run ("preset.use(t1, 'Glass Bell', instead=d3)").find ("not an instrument") != std::string::npos);
+    CHECK (run ("sound.use('Glass Bell', on=t1, instead=d3)").find ("not an instrument") != std::string::npos);
 }
 
 TEST_CASE_METHOD (UseFixture, "a preset of a recorded instrument doesn't say that its sound is still to be set", "[commands][presets][sampled]")
 {
     const auto all = presets::all();
-    const auto found = std::ranges::find_if (all, [] (auto& p) { return p.device == "instrument" && missingSound (p).empty(); });
+    const auto found = std::ranges::find_if (all, [] (auto& p) { return p.device == "instrument" && presets::missingSound (p).empty(); });
     if (found == all.end()) SKIP ("no sound pack is installed");
     REQUIRE (run ("track.add('A')").empty());
-    const auto done = session.run ("preset.use(t1, '" + found->name + "')", {});
+    const auto done = session.run ("sound.use('instrument/" + found->name + "', on=t1)", {});
     REQUIRE (done);
     CHECK (std::ranges::none_of (done->notices, [] (auto& n) { return n.find ("silent") != std::string::npos; }));
 }
