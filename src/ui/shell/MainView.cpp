@@ -64,6 +64,8 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     commands.setFirstCommandTarget (this);
     addKeyListener (commands.getKeyMappings());
     addKeyListener (&typing);                           // the last one is asked first
+    menus.templates = host.templates;
+    menus.onTemplate = host.newFromTemplate;
     menuBar.setModel (&menus);
 
     setPluginWindowFactory (session.project().edit().engine, [this] (te::Plugin& plugin)

@@ -1,0 +1,60 @@
+# A soft, worn beat with an upright bass, warm keys and a music box
+song.tempo = 80
+song.key = 'D'
+
+d = sound.add('Rainy Window Kit', name='Drums')
+pattern.use('Lo-fi Beat', at=1, len=4bar, on=d)
+pattern.use('Lo-fi Beat Variation', at=5, len=3bar, on=d)
+pattern.use('Lo-fi Fill', at=8, len=1bar, on=d)
+d.vol = -2.4dB
+
+b = sound.add('Upright Bass', name='Bass')
+pattern.use('Lo-fi Bass Line', at=1, len=8bar, on=b)
+b.vol = -5dB
+
+h = sound.add('Worn Keys', name='Keys')
+pattern.use('Lo-fi Chords', at=1, len=8bar, on=h)
+h_a = device.add(h, 'eq')
+device.set(h_a, 'b1.on=On; b1.type=Low cut; b1.freq=150Hz')
+h_b = device.add(h, 'modulation', preset='Worn Pitch')
+h.vol = -1.6dB
+
+m = sound.add('Attic Music Box', name='Music box')
+pattern.use('Lo-fi Melody', at=1, len=8bar, on=m)
+m_a = device.add(m, 'eq')
+device.set(m_a, 'b1.on=On; b1.type=Low cut; b1.freq=300Hz')
+m.pan = 16
+m.vol = -6.9dB
+
+g = sound.add('Sad Nylon', name='Guitar')
+clip.add(g, at=1, len=8bar, loop=4bar, notes='D4@2.5:.5 F#4@3:1 A4@4:.75 | C#4@2.5:.5 E4@3:1 A4@4:.75 | B3@2.5:.5 E4@3:1 G4@4:.75 | A3@2.5:.5 D4@3:1 F#4@4:.75')
+g_a = device.add(g, 'eq')
+device.set(g_a, 'b1.on=On; b1.type=Low cut; b1.freq=200Hz')
+g.pan = -24
+g.vol = -6.7dB
+
+v = sound.add('Record Crackle', name='Crackle')
+clip.add(v, at=1, len=8bar, loop=4bar, notes='C4@1:4 | C4@1:4 | C4@1:4 | C4@1:4')
+v_a = device.add(v, 'utility', preset='Extra Wide')
+v.vol = -14.8dB
+
+g = track.group('Music', [h, m, g, v])
+
+# What several share: a room and an echo
+r = track.add('Room')
+rd = device.add(r, 'reverb', preset='Wooden Room')
+rd.mix = 100%
+e = track.add('Echo')
+ed = device.add(e, 'delay', preset='Worn Tape Echo')
+ed.mix = 100%
+send.add(d, to=r, level=-18dB)
+send.add(h, to=r, level=-14dB)
+send.add(m, to=r, level=-8dB)
+send.add(m, to=e, level=-12dB)
+send.add(g, to=r, level=-10dB)
+
+# The master, with a ceiling that nothing gets over
+device.add(master, 'saturator', preset='Soft Tape')
+device.add(master, 'compressor', preset='Mix Glue')
+l = device.add(master, 'limiter')
+device.set(l, 'gain=3dB; ceiling=-1dB')

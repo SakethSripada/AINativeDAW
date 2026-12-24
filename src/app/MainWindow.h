@@ -7,6 +7,7 @@
 #include "SettingsStore.h"
 #include "ToolWindow.h"
 #include "engine/Exporter.h"
+#include "engine/Templates.h"
 #include "mcp/AgentAccess.h"
 #include "ui/shell/MainView.h"
 
@@ -37,6 +38,7 @@ private:
     ui::Settings settings;
     FileWorker files;
     Recovery recovery;
+    Templates templates;
     std::unique_ptr<Document> document;
     std::unique_ptr<Autosave> autosave;
     Exporter exporter;
@@ -71,6 +73,8 @@ private:
     void save (bool shouldAskWhere, std::function<void()> afterward = {});
     void write (const juce::File&, const std::function<void()>& afterward);
     void afterSavingChanges (std::function<void()>);
+    void startFrom (const juce::String& templateName);
+    void saveAsTemplate();
     void collectFiles();
     void useCopies (const std::vector<Replacement>&);
     void locateFiles();

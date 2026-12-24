@@ -1,0 +1,62 @@
+# A bright beat, piano chords, a picked bass, keys and a wide pad
+song.tempo = 112
+song.key = 'G'
+
+d = sound.add('Daylight Pop Kit', name='Drums')
+pattern.use('Pop Beat', at=1, len=4bar, on=d)
+pattern.use('Pop Beat Variation', at=5, len=3bar, on=d)
+pattern.use('Pop Fill', at=8, len=1bar, on=d)
+d.vol = 5.4dB
+
+b = sound.add('Picked Bass', name='Bass')
+pattern.use('Pop Bass Line', at=1, len=8bar, on=b)
+b_a = device.add(b, 'compressor', preset='Steady Bass')
+b.vol = -0.5dB
+
+h = sound.add('Stage Grand', name='Piano')
+pattern.use('Pop Chords', at=1, len=8bar, on=h)
+h_a = device.add(h, 'eq')
+device.set(h_a, 'b1.on=On; b1.type=Low cut; b1.freq=150Hz')
+h.vol = -2.3dB
+
+m = sound.add('Crystal Keys', name='Keys')
+pattern.use('Pop Melody', at=1, len=8bar, on=m)
+m_a = device.add(m, 'eq')
+device.set(m_a, 'b1.on=On; b1.type=Low cut; b1.freq=260Hz')
+m.pan = 14
+m.vol = -3.7dB
+
+g = sound.add('Nylon', name='Guitar')
+clip.add(g, at=1, len=8bar, loop=4bar, notes='G3@1:.5 D4@1.5:.5 B3@2:.5 D4@2.5:.5 G3@3:.5 D4@3.5:.5 B3@4:.5 D4@4.5:.5 | D3@1:.5 A3@1.5:.5 F#3@2:.5 A3@2.5:.5 D3@3:.5 A3@3.5:.5 F#3@4:.5 A3@4.5:.5 | E3@1:.5 B3@1.5:.5 G3@2:.5 B3@2.5:.5 E3@3:.5 B3@3.5:.5 G3@4:.5 B3@4.5:.5 | C3@1:.5 G3@1.5:.5 E3@2:.5 G3@2.5:.5 C3@3:.5 G3@3.5:.5 E3@4:.5 G3@4.5:.5')
+g_a = device.add(g, 'eq')
+device.set(g_a, 'b1.on=On; b1.type=Low cut; b1.freq=180Hz')
+g.pan = -30
+g.vol = -11.8dB
+
+p = sound.add('Air Pad', name='Pad')
+clip.add(p, at=1, len=8bar, loop=4bar, notes='[D4 G4 B4]@1:4 | [D4 F#4 A4]@1:4 | [E4 G4 B4]@1:4 | [E4 G4 C5]@1:4')
+p_a = device.add(p, 'eq')
+device.set(p_a, 'b1.on=On; b1.type=Low cut; b1.freq=300Hz')
+p_b = device.add(p, 'utility', preset='Extra Wide')
+p.vol = -14.2dB
+
+g = track.group('Music', [h, m, g, p])
+
+# What several share: a room and an echo
+r = track.add('Room')
+rd = device.add(r, 'reverb', preset='Vocal Plate')
+rd.mix = 100%
+e = track.add('Echo')
+ed = device.add(e, 'delay', preset='Quarter Echo')
+ed.mix = 100%
+send.add(d, to=r, level=-22dB)
+send.add(h, to=r, level=-14dB)
+send.add(m, to=r, level=-12dB)
+send.add(m, to=e, level=-12dB)
+send.add(g, to=r, level=-14dB)
+send.add(p, to=r, level=-10dB)
+
+# The master, with a ceiling that nothing gets over
+device.add(master, 'compressor', preset='Mix Glue')
+l = device.add(master, 'limiter')
+device.set(l, 'gain=6dB; ceiling=-1dB')

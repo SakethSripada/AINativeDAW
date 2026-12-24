@@ -101,6 +101,12 @@ lies elsewhere takes over when the round ends. An agent's loop is only borrowed 
 with playback. The end of the song is the end of its last clip, rounded up to a bar; a clip that reaches
 less than a quarter beat into a bar doesn't count for it.
 
+**Templates.** File > New from Template opens a project to start from; nothing asks for one when the
+application starts. Those that come with it are scripts of commands in `assets/templates` and are run when they
+are chosen (`src/engine/Templates.h`). "Save as template..." keeps a project file in the folder `Templates` beside
+the settings. `tests/engine/templates_test.cpp` renders each and checks that every track is heard within two bars
+and that the mix is level and below its ceiling.
+
 **Takes** (`ClipTakes.h`). An audio clip keeps a list of whole recordings, each with its own start, length
 and settings, and a window: the part of the song that the clip fills. Choosing a take shows the recording
 through that window, so shorter and longer takes don't change each other. A note clip keeps a list of

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/support/Actions.h"
+#include <array>
 
 namespace daw::ui
 {
@@ -9,6 +10,11 @@ class Menus final : public juce::MenuBarModel
 {
 public:
     explicit Menus (juce::ApplicationCommandManager& m) : manager (m)       { setApplicationCommandManagerToWatch (&manager); }
+
+    /** What "New from Template" offers, asked for each time: the ones that come with the application, then the
+        user's own. Without it the row isn't there. */
+    std::function<std::array<juce::StringArray, 2>()> templates;
+    std::function<void (const juce::String& name)> onTemplate;
 
     juce::StringArray getMenuBarNames() override
     {
@@ -36,6 +42,7 @@ public:
                 item.isTicked = (info.flags & juce::ApplicationCommandInfo::isTicked) != 0;
                 item.shortcutKeyDescription = shortcutText (a.action);
                 menu.addItem (std::move (item));
+                if (a.action == Action::newProject && templates != nullptr) menu.addSubMenu ("New from Template", templateMenu());
             }
 
         return menu;
@@ -45,5 +52,16 @@ public:
 
 private:
     juce::ApplicationCommandManager& manager;
+
+    juce::PopupMenu templateMenu() const
+    {
+        juce::PopupMenu menu;
+        for (auto& names : templates())
+        {
+            if (menu.getNumItems() > 0 && ! names.isEmpty()) menu.addSeparator();
+            for (auto& name : names) menu.addItem (name, [run = onTemplate, name] { run (name); });
+        }
+        return menu;
+    }
 };
 }

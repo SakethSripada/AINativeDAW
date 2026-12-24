@@ -14,6 +14,7 @@ const std::vector<ActionInfo>& allActions()
         { Action::openProject,       "Open...",              "File",    { key ('o', ctrl) } },
         { Action::save,              "Save",                 "File",    { key ('s', ctrl) }, true },
         { Action::saveAs,            "Save as...",           "File",    { key ('s', ctrl | shift) } },
+        { Action::saveAsTemplate,    "Save as template...",  "File",    {} },
         { Action::collectFiles,      "Copy audio into project folder", "File", {}, true },
         { Action::locateFiles,       "Locate missing files...", "File", {} },
         { Action::exportAudio,       "Export...",            "File",    { key ('e', ctrl | shift) }, true },

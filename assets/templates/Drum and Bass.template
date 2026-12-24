@@ -1,0 +1,65 @@
+# A rolling break over a moving bass, with an air pad and a lead
+song.tempo = 174
+song.key = 'Gm'
+
+d = sound.add('Rolling Break Kit', name='Drums')
+pattern.use('Drum and Bass Beat', at=1, len=4bar, on=d)
+pattern.use('Drum and Bass Beat Variation', at=5, len=3bar, on=d)
+pattern.use('Drum and Bass Fill', at=8, len=1bar, on=d)
+d.vol = 5.1dB
+
+b = sound.add('Beating Bass', name='Bass')
+pattern.use('Drum and Bass Bass Line', at=1, len=8bar, on=b)
+b_a = device.add(b, 'compressor')
+device.set(b_a, 'threshold=-18dB; ratio=4:1; attack=2ms; release=90ms')
+b_a.sidechain = d
+b.vol = 0.6dB
+
+u = sound.add('Pure Sub', name='Sub')
+clip.add(u, at=1, len=8bar, loop=4bar, notes='G1@1:3.9 | Eb1@1:3.9 | Bb1@1:3.9 | F1@1:3.9')
+u_a = device.add(u, 'compressor')
+device.set(u_a, 'threshold=-20dB; ratio=4:1; attack=2ms; release=90ms')
+u_a.sidechain = d
+u.vol = -2.7dB
+
+h = sound.add('Air Pad', name='Pad')
+pattern.use('Drum and Bass Chords', at=1, len=8bar, on=h)
+h_a = device.add(h, 'eq')
+device.set(h_a, 'b1.on=On; b1.type=Low cut; b1.freq=260Hz')
+h_b = device.add(h, 'utility', preset='Extra Wide')
+h.vol = -7.9dB
+
+m = sound.add('Soft Square', name='Lead')
+pattern.use('Drum and Bass Melody', at=1, len=8bar, on=m)
+m_a = device.add(m, 'eq')
+device.set(m_a, 'b1.on=On; b1.type=Low cut; b1.freq=300Hz')
+m.pan = 10
+m.vol = -8.4dB
+
+p = sound.add('Two Bells Far', name='Bells')
+clip.add(p, at=1, len=8bar, loop=4bar, notes='D5@1:.5 G5@2.5:.5 F5@4:.5 | Eb5@1:.5 G5@2.5:.5 D5@4:.5 | D5@1:.5 F5@2.5:.5 Bb4@4:.5 | C5@1:.5 F5@2.5:.5 A4@4:.5')
+p_a = device.add(p, 'eq')
+device.set(p_a, 'b1.on=On; b1.type=Low cut; b1.freq=350Hz')
+p.pan = -25
+p.vol = -10.9dB
+
+g = track.group('Music', [h, m, p])
+
+# What several share: a room and an echo
+r = track.add('Room')
+rd = device.add(r, 'reverb', preset='Vocal Plate')
+rd.mix = 100%
+e = track.add('Echo')
+ed = device.add(e, 'delay', preset='Dotted Pair')
+ed.mix = 100%
+send.add(d, to=r, level=-22dB)
+send.add(h, to=r, level=-10dB)
+send.add(m, to=r, level=-10dB)
+send.add(m, to=e, level=-9dB)
+send.add(p, to=r, level=-8dB)
+send.add(p, to=e, level=-10dB)
+
+# The master, with a ceiling that nothing gets over
+device.add(master, 'compressor', preset='Mix Glue')
+l = device.add(master, 'limiter')
+device.set(l, 'gain=2dB; ceiling=-1dB')

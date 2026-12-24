@@ -35,11 +35,14 @@ public:
         std::optional<BrowserView::Host> browser;           // without it there is no browser
         juce::String learnedHints;                          // of earlier sessions
         std::function<void (const juce::String&)> hintsLearned;
+        std::function<std::array<juce::StringArray, 2>()> templates;        // see Menus
+        std::function<void (const juce::String&)> newFromTemplate;
     };
 
     MainView (commands::Session&, Transport&, Host);
     ~MainView() override;
 
+    juce::MenuBarModel& menuModel()             { return menus; }
     Workspace& state()                          { return workspace; }
     FrameClock& frameClock()                    { return clock; }
     Dock& editors()                             { return dock; }

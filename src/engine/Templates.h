@@ -1,0 +1,28 @@
+#pragma once
+
+#include "engine/ProjectFile.h"
+#include <array>
+
+namespace daw
+{
+/** Projects to start from: those that come with the application, and the user's own, which are project files in a
+    folder. A project that is made from one has no file yet. Message thread. */
+class Templates
+{
+public:
+    explicit Templates (juce::File f) : folder (std::move (f)) {}
+
+    /** The application's, then the user's. */
+    std::array<juce::StringArray, 2> names() const;
+
+    Result<std::unique_ptr<Project>> create (te::Engine&, const juce::String& name) const;
+
+    /** Keeps the project with what is in it. One of the user's with this name is replaced only if that was agreed to. */
+    Status save (const projectfile::Snapshot&, const juce::String& name, bool mayReplace) const;
+    bool isUsers (const juce::String& name) const       { return fileFor (name).existsAsFile(); }
+
+private:
+    const juce::File folder;
+    juce::File fileFor (const juce::String& name) const { return folder.getChildFile (name + projectfile::extension); }
+};
+}
