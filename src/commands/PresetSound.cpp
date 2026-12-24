@@ -359,6 +359,8 @@ void PresetSound::run (StereoAudio& audio, std::span<const dsp::NoteEvent> event
             block.events = i == 0 || devices[i]->takesNotes() ? std::span<const dsp::NoteEvent> (here) : std::span<const dsp::NoteEvent>();
             devices[i]->process (block);
         }
+
+        if (onBlock && ! onBlock (audio, start, (std::size_t) n)) return;
     }
 
     lastCost = (double) (std::clock() - began) / CLOCKS_PER_SEC / ((double) audio.left.size() / sampleRate);

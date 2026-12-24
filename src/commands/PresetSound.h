@@ -53,6 +53,9 @@ public:
     StereoAudio play (const Phrase&, bool withEffects = true);
     StereoAudio process (StereoAudio);
 
+    /** Told about each piece as soon as it is made. Returning false leaves the rest silent. */
+    std::function<bool (const StereoAudio&, std::size_t start, std::size_t count)> onBlock;
+
     /** How much of one core the last playing took. */
     double cost() const                                 { return lastCost; }
 

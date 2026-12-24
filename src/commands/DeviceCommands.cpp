@@ -310,6 +310,8 @@ std::string describeDevice (const Project& project, Ref ref)
     if (! plugin.isEnabled()) text += " active=off";
     if (const auto source = Registry::get().findProperty (Kind::device, "sidechain")->get (project, ref); source != "none") text += " sidechain=" + source;
 
+    if (plugin.state.hasProperty (ids::presetName)) text += " preset=" + quoteText (plugin.state[ids::presetName].toString().toStdString());
+
     for (auto [name, id] : { std::pair ("bendRange", ids::bendRange), std::pair ("mpe", ids::sensesFingers) })
         if (plugin.state.hasProperty (id)) text += std::string (" ") + name + "=" + Registry::get().findProperty (Kind::device, name)->get (project, ref);
 

@@ -40,6 +40,8 @@ inline const juce::Identifier macroNumber     { "dawMacro" };       // its place
 
 inline const juce::Identifier sample      { "dawSample" };       // on devices that play a file: its whole path
 
+inline const juce::Identifier presetName  { "dawPresetName" };    // on devices: what was loaded, also if it was changed since
+
 // On devices that a preset with several set up, so that they can be replaced and saved together.
 inline const juce::Identifier presetChain       { "dawPresetChain" };          // the same number on each of them
 inline const juce::Identifier startsPresetChain { "dawStartsPresetChain" };    // on the first
