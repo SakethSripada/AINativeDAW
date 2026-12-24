@@ -1,0 +1,8 @@
+device = shifter
+category = modulation shift
+character = deep
+tags = drum
+
+mode = Shift
+shift = -45Hz
+output = 1.9dB

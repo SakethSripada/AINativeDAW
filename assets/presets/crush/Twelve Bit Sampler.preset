@@ -1,0 +1,10 @@
+device = crush
+category = drive crush
+character = vintage warm
+tags = drum
+
+bits = 12
+rate = 26kHz
+drive = 3dB
+smooth = 60%
+output = -2.7dB

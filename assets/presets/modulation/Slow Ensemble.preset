@@ -1,0 +1,12 @@
+device = modulation
+category = modulation ensemble
+character = soft evolving
+tags = vocal pad
+
+type = Ensemble
+rate = 0.2Hz
+depth = 40%
+delay = 16ms
+lowCut = 120Hz
+mix = 70%
+output = 2.9dB

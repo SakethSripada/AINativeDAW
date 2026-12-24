@@ -1,0 +1,11 @@
+device = crush
+category = drive crush
+character = noisy lofi
+tags = vocal
+
+bits = 5
+dither = 100%
+rate = 11kHz
+jitter = 60%
+mix = 65%
+output = 0.4dB

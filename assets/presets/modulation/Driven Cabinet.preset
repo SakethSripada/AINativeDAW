@@ -1,0 +1,11 @@
+device = modulation
+category = modulation rotary
+character = dirty vintage hard
+tags = keys organ guitar
+
+type = Rotary
+speed = Fast
+drive = 100%
+spread = 30%
+highCut = 3kHz
+output = 3.1dB

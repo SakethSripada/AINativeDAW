@@ -1,0 +1,9 @@
+device = crush
+category = drive crush
+character = noisy
+tags = mix
+
+bits = 4
+scale = Logarithmic
+rate = 24kHz
+mix = 50%

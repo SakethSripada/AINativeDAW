@@ -1,0 +1,15 @@
+device = modulation
+category = modulation phaser
+character = digital pulsing
+tags = synth keys
+
+type = Phaser
+sync = On
+division = 1/8
+shape = Random
+centre = 900Hz
+range = 4
+stages = 6
+feedback = 70%
+spread = 0%
+output = 1.9dB

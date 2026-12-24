@@ -1,0 +1,12 @@
+device = modulation
+category = modulation chorus
+character = glassy
+tags = guitar pluck
+
+type = Chorus
+rate = 1.8Hz
+depth = 60%
+voices = 1
+delay = 3ms
+lowCut = 400Hz
+output = -0.6dB

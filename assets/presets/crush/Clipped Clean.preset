@@ -1,0 +1,9 @@
+device = crush
+category = drive hard
+character = hard digital
+tags = drum
+
+bits = 16
+rate = 48kHz
+drive = 22dB
+output = -16.9dB

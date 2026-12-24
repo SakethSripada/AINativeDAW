@@ -1,0 +1,13 @@
+device = modulation
+category = modulation chorus
+character = thick deep
+tags = bass
+
+type = Chorus
+rate = 0.7Hz
+depth = 90%
+voices = 2
+delay = 9ms
+lowCut = 70Hz
+spread = 60%
+output = -1.0dB

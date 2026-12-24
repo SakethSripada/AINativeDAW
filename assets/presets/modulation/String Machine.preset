@@ -1,0 +1,12 @@
+device = modulation
+category = modulation ensemble
+character = vintage wide analog
+tags = keys strings pad
+
+type = Ensemble
+rate = 0.6Hz
+depth = 70%
+delay = 8ms
+spread = 50%
+age = 30%
+output = 0.5dB

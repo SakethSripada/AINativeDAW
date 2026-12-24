@@ -1,0 +1,11 @@
+device = modulation
+category = echo doubler
+character = vintage mono
+tags = vocal
+
+type = Doubler
+throughZero = On
+detune = 12ct
+age = 40%
+spread = 0%
+output = -1.6dB

@@ -1,0 +1,12 @@
+device = modulation
+category = modulation chorus
+character = wide warm
+tags = keys pad guitar
+
+type = Chorus
+rate = 0.5Hz
+depth = 60%
+voices = 4
+delay = 14ms
+lowCut = 150Hz
+output = -0.6dB

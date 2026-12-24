@@ -1,0 +1,11 @@
+device = modulation
+category = modulation flanger
+character = metallic evolving
+tags = drum guitar
+
+type = Flanger
+rate = 0.1Hz
+depth = 85%
+flangerDelay = 1.2ms
+feedback = 60%
+output = -1.7dB

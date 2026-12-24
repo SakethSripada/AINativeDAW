@@ -1,0 +1,9 @@
+device = modulation
+category = modulation rotary
+character = vintage pulsing
+tags = keys organ
+
+type = Rotary
+speed = Fast
+drive = 30%
+output = 3.4dB

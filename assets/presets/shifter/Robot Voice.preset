@@ -1,0 +1,10 @@
+device = shifter
+category = modulation ring
+character = metallic digital
+tags = vocal
+
+mode = Ring
+shift = 70Hz
+carrier = Square
+mix = 75%
+output = 2.3dB

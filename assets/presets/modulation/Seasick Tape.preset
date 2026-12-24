@@ -1,0 +1,14 @@
+device = modulation
+category = modulation chorus
+character = lofi detuned
+tags = keys lofi
+
+type = Chorus
+rate = 0.35Hz
+shape = Random
+depth = 100%
+voices = 1
+delay = 20ms
+age = 80%
+highCut = 4kHz
+output = -0.3dB

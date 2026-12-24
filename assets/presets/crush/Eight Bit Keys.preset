@@ -1,0 +1,8 @@
+device = crush
+category = drive crush
+character = digital lofi
+tags = keys
+
+bits = 8
+rate = 16kHz
+smooth = 50%

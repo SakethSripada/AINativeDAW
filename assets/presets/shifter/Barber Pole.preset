@@ -1,0 +1,12 @@
+device = shifter
+category = modulation shift
+character = evolving
+tags = keys pad
+
+mode = Shift
+shift = 0Hz
+fine = 0.25Hz
+feedback = 65%
+delay = 1.5ms
+mix = 50%
+output = 1.5dB

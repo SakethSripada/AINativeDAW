@@ -1,0 +1,11 @@
+device = modulation
+category = echo doubler
+character = wide thick
+tags = vocal choir
+
+type = Doubler
+detune = 18ct
+delay = 22ms
+pairs = 4
+lowCut = 120Hz
+output = -0.3dB

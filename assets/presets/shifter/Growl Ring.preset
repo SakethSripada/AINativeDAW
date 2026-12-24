@@ -1,0 +1,11 @@
+device = shifter
+category = modulation ring
+character = dirty hard
+tags = bass
+
+mode = Ring
+shift = 55Hz
+carrier = Triangle
+drive = 60%
+mix = 60%
+output = 0.4dB
