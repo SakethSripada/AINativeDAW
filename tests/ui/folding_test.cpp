@@ -1,4 +1,5 @@
 #include "Docking.h"
+#include "ui/controls/ToolRow.h"
 
 using namespace daw;
 using namespace daw::ui;
@@ -173,6 +174,39 @@ TEST_CASE_METHOD (Docking, "every view draws at its smallest size", "[ui][dockin
         const auto picture = pane->createComponentSnapshot (pane->getLocalBounds());
         CHECK (picture.getPixelAt (info.smallestWidth - 2, info.smallestHeight - 2).isOpaque());
     }
+}
+
+TEST_CASE_METHOD (Docking, "every tool of a view can be reached at its smallest size", "[ui][docking]")
+{
+    views().open (View::notes);
+    for (auto v : { View::song, View::steps, View::notes })
+    {
+        INFO (layout::infoOf (v).title);
+        auto* pane = views().pane (v);
+        auto* tools = find<ToolRow> (*pane);
+        REQUIRE (tools != nullptr);
+        const auto namesIn = [] (const juce::PopupMenu& menu) { int n = 0; for (juce::PopupMenu::MenuItemIterator i (menu); i.next();) n += ! i.getItem().isSeparator; return n; };
+
+        for (int width : { 2000, 860, 640, layout::infoOf (v).smallestWidth })
+        {
+            INFO (width);
+            pane->setSize (width, layout::infoOf (v).smallestHeight);
+            int hidden = 0;
+            for (auto* tool : tools->getChildren())
+            {
+                if (tool->isVisible()) CHECK (tools->getLocalBounds().contains (tool->getBounds()));
+                else if (tool != &tools->moreButton()) { CHECK (tools->isInMenu (*tool)); ++hidden; }
+            }
+            CHECK (tools->moreButton().isVisible() == (hidden > 0));
+            CHECK (namesIn (tools->menu()) >= hidden);
+        }
+    }
+
+    // The piano roll at a side of the window.
+    views().move (View::notes, { layout::Place::Kind::edge, {}, layout::Side::left, -1, 480 }, false);
+    auto* tools = find<ToolRow> (*views().pane (View::notes));
+    CHECK (tools->moreButton().isVisible());
+    CHECK (item (tools->menu(), "Quantize").action != nullptr);
 }
 
 TEST_CASE_METHOD (Docking, "a proposal opens nothing that folded for want of room", "[ui][docking][review]")

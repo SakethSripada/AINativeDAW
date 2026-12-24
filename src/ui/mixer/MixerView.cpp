@@ -10,7 +10,9 @@ MixerView::MixerView (Workspace& w) : workspace (w), master (w, *this, masterCha
 {
     setTitle ("Mixer");
     setOpaque (true);
-    for (auto* c : std::initializer_list<juce::Component*> { &widths, &addGroup, &viewport, &master, &loudness }) addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<juce::Component*> { &toolRow, &viewport, &master, &loudness }) addAndMakeVisible (c);
+    toolRow.add (widths,   { .group = 0, .importance = 1 });
+    toolRow.add (addGroup, { .group = 1, .importance = 2 });
     viewport.setViewedComponent (&content, false);
     viewport.setScrollBarsShown (false, true);
     viewport.setScrollBarThickness (12);
@@ -130,10 +132,7 @@ juce::Rectangle<int> MixerView::stripArea() const   { return getLocalBounds().wi
 void MixerView::resized()
 {
     auto area = stripArea();
-    auto bar = getLocalBounds().removeFromTop (size::toolbar).reduced (size::inset, 0).withSizeKeepingCentre (juce::jmax (0, getWidth() - 2 * size::inset), size::controlHeight);
-    widths.setBounds (bar.removeFromLeft (widths.idealWidth()));
-    bar.removeFromLeft (size::groupGap);
-    addGroup.setBounds (bar.removeFromLeft (addGroup.idealWidth()));
+    toolRow.setBounds (getLocalBounds().removeFromTop (size::toolbar).reduced (size::inset, 0));
 
     area.removeFromRight (4);
     auto right = area.removeFromRight (masterWidth);

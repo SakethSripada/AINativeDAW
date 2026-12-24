@@ -3,6 +3,8 @@
 #include "commands/ProjectFiles.h"
 #include "ui/browser/Placing.h"
 #include "ui/support/WindowServices.h"
+#include "ui/theme/DeviceLook.h"
+#include "ui/theme/Icons.h"
 #include "ui/theme/Surface.h"
 
 namespace daw::ui
@@ -288,7 +290,15 @@ void BrowserView::paintListBoxItem (int number, juce::Graphics& g, int width, in
     if (row.icon != Icon::none)
     {
         g.setColour (isItem && ! isSelected ? color::text3 : color::text2);
-        drawIcon (g, row.icon, area.removeFromLeft (18).toFloat(), 13.0f);
+        const auto place = area.removeFromLeft (18).toFloat();
+        if (row.device != nullptr)
+        {
+            // Devices and their presets are known by the device's own sign.
+            const auto& look = DeviceLook::of (row.device->id);
+            g.setColour (look.accent);
+            drawGlyph (g, look.glyph, place.getCentre(), 13.0f);
+        }
+        else drawIcon (g, row.icon, place, 13.0f);
         area.removeFromLeft (4);
     }
 

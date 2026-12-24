@@ -1,5 +1,5 @@
 #include "LevelHistory.h"
-#include "ui/theme/Surface.h"
+#include "ui/theme/DeviceSurface.h"
 
 namespace daw::ui
 {
@@ -22,7 +22,7 @@ void LevelHistory::refresh()
 
 void LevelHistory::paint (juce::Graphics& g)
 {
-    g.fillAll (color::well);
+    drawGlass (g, getLocalBounds(), device.look());
     const float height = (float) getHeight();
 
     const PixelGrid grid (g);
@@ -43,7 +43,7 @@ void LevelHistory::paint (juce::Graphics& g)
 
     g.setColour (color::thumb);
     g.fillRectList (levels);
-    g.setColour (color::meterMid.withAlpha (0.85f));
+    g.setColour (color::reduction.withAlpha (0.85f));
     g.fillRectList (reductions);
 
     const auto text = getLocalBounds().reduced (6, 4);
@@ -51,6 +51,6 @@ void LevelHistory::paint (juce::Graphics& g)
     drawText (g, "Reduction", TextStyle::small, text.withHeight (14).withY (text.getBottom() - 14));
     g.setColour (color::text);
     drawText (g, (shownReduction < 0.05f ? juce::String ("0.0") : decibelText (-shownReduction)) + " dB", TextStyle::small, text.withHeight (14).withY (text.getBottom() - 14), juce::Justification::centredRight);
-    finishWell (g, getLocalBounds().toFloat(), color::panel);
+    finishGlass (g, getLocalBounds(), colorBehind (*this, 0), colorBehind (*this, getHeight() - 1));
 }
 }
