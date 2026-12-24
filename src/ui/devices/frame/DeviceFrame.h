@@ -43,7 +43,6 @@ private:
     std::unique_ptr<DeviceView> view;
     std::unique_ptr<FullPage> full;                     // made when it is asked for, and only for a device without a face
     Page shownPage = Page::simple;
-    std::vector<std::string> onSimplePage;
     std::vector<float> values;
 
     DeviceFace* face() const                            { return dynamic_cast<DeviceFace*> (view.get()); }

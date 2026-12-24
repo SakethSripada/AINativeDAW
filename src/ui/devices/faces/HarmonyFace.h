@@ -12,7 +12,8 @@ public:
     explicit HarmonyFace (std::unique_ptr<ShownDevice>);
 
     juce::Point<int> windowSize() const override        { return { 840, 560 }; }
-    int dockedWidth() const override                    { return 600; }
+    int dockedWidth() const override                    { return 680; }
+    bool isOnSimplePage (std::string_view id, const std::vector<std::string>& shown) const override;
     void refresh() override;
 
 private:

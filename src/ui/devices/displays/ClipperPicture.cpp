@@ -55,7 +55,7 @@ void ClipperCurve::valuesChanged()
 
 std::vector<DeviceDisplay::Handle> ClipperCurve::handles() const
 {
-    // The corner is where the input reaches the ceiling, and the knee how far below that it begins.
+    // The corner is where the input reaches the ceiling.
     const float ceiling = juce::Decibels::decibelsToGain (value ("ceiling")), gain = juce::Decibels::decibelsToGain (value ("input"));
     const float corner = xOf (ceiling / gain);
     const auto inputAt = [this, ceiling] (float x) { return (double) juce::Decibels::gainToDecibels (ceiling / juce::jmax (0.001f, x / (float) getWidth() * most)); };

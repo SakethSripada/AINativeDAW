@@ -19,7 +19,7 @@ public:
     void setHasLabels (bool l)                              { if (std::exchange (hasLabels, l) != l) resized(); }
     ArpSteps& pattern()                                     { return steps; }
     const std::vector<NoteOut>& notes() const               { return result; }
-    /** How many steps go into a beat, or per second if it runs freely. */
+    /** How many steps go into a beat, also while it runs freely. */
     static double stepsPerBeat (const ShownDevice&, double tempo);
 
 private:

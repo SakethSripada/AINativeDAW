@@ -301,8 +301,8 @@ void ReverbDevice::process (Block& block)
         done += span.count;
     }
 
-    bypassFade.apply (block.left, block.right, block.numSamples);
     levels.measureOutput (block);
+    bypassFade.apply (block.left, block.right, block.numSamples);
 }
 
 double ReverbDevice::tailSeconds() const

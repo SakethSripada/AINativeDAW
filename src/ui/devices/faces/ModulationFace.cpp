@@ -31,7 +31,10 @@ ModulationFace::ModulationFace (std::unique_ptr<ShownDevice> d) : DeviceFace (st
     addAndMakeVisible (display);
     addAndMakeVisible (typeMenu);
     addSegments ("type");
-    for (auto* id : { "shape", "division", "pulseDivision", "speed" }) addChoice (id);
+    addChoice ("shape", "Shape");
+    addChoice ("division", "Length");
+    addChoice ("pulseDivision", "Pulse");
+    addChoice ("speed", "Rotor");
     addSwitch ("sync", "In time");
     addSwitch ("throughZero", "Through zero");
     for (auto* id : { "sync", "throughZero" }) dynamic_cast<ParameterSwitch&> (control (id)).setOnColor (device.color());
@@ -62,6 +65,8 @@ bool ModulationFace::uses (std::string_view id) const
 void ModulationFace::layOut (Page page, juce::Point<int> size)
 {
     arranged = arrangement();
+    // Side by side with others of their kind they need their names.
+    for (auto* id : { "shape", "division", "pulseDivision", "speed" }) dynamic_cast<ParameterChoice&> (control (id)).setLabelWidth (page == Page::full ? 48 : 0);
     if (page == Page::full) return layOutAll();
 
     const bool isDocked = page == Page::docked;

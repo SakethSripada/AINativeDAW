@@ -295,8 +295,8 @@ void DelayDevice::process (Block& block)
         block.right[i] = echo.right;
     }
 
-    bypassFade.apply (block.left, block.right, block.numSamples);
     levels.measureOutput (block);
+    bypassFade.apply (block.left, block.right, block.numSamples);
 }
 
 double DelayDevice::tailSeconds() const

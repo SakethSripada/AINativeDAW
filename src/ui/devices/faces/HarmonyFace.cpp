@@ -54,12 +54,11 @@ void HarmonyFace::layOut (Page page, juce::Point<int> size)
         put ("follow", { size.x - 252, 37, 78, 22 });
         put ("root", { size.x - 168, 37, 50, 22 });
         put ("scale", { size.x - 112, 37, 104, 22 });
-        putComponent (stage, { 8, 66, 264, 144 + more });
-        putKnobs ({ 8, 270 + more, 264, 0 }, Knob::Size::medium, { "lead", "retune", "loosen", "consonants" });
+        putComponent (stage, { 8, 66, 264, 226 + more });
         layOutVoices ({ 276, 70, size.x - 280, 130 }, { interval, level, pan });
-        putGroup ({ 280, 176 + more, size.x - 288, 116 }, "Tuning");
-        putKnobs ({ 284, 262 + more, 150, 0 }, Knob::Size::medium, { "amount" });
-        put ("range", { 440, 228 + more, 144, 22 });
+        putGroup ({ 280, 176 + more, size.x - 288, 116 }, "All voices");
+        putKnobs ({ 284, 266 + more, size.x - 296, 0 }, Knob::Size::medium, { "lead", "retune", "amount", "loosen", "consonants" });
+        put ("range", { size.x - 172, 182 + more, 158, 22 });
         return;
     }
 
@@ -83,6 +82,12 @@ void HarmonyFace::layOut (Page page, juce::Point<int> size)
     layOutVoices ({ 12, 230, 816, 180 }, { interval, level, pan, formant, detune, dsp::harmony::delay });
     putGroup ({ 14, 420, 812, 96 }, "All voices");
     putKnobs ({ 16, 488, 808, 0 }, Knob::Size::normal, { "lead", "retune", "amount", "loosen", "consonants" });
+}
+
+/** Some are set in the picture. */
+bool HarmonyFace::isOnSimplePage (std::string_view id, const std::vector<std::string>& shown) const
+{
+    return id.ends_with (".pan") || DeviceFace::isOnSimplePage (id, shown);
 }
 
 void HarmonyFace::refresh()

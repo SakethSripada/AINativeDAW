@@ -15,7 +15,9 @@ void VocoderBands::refresh()
 
     const bool isPlaying = device.workspace.transport.isPlaying();
     const float loud = isPlaying ? juce::jlimit (0.0f, 1.0f, 1.0f + (device.meter (0) + 6.0f) / 36.0f) : 0.0f, eased = loudness + (loud - loudness) * 0.4f;
-    if (std::abs (std::exchange (loudness, std::abs (eased - loud) < 0.004f ? loud : eased) - loudness) > 0.0f) hasMoved = ! usesBands();
+    const float before = loudness;
+    loudness = std::abs (eased - loud) < 0.004f ? loud : eased;
+    if (loudness != before) hasMoved = ! usesBands();
 
     for (int b = 0; b < mostBands && usesBands(); ++b)
     {

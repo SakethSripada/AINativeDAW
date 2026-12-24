@@ -24,7 +24,8 @@ public:
     int latencySamples() const override                         { return engines[0].latencySamples(); }
     std::span<const MeterInfo> meters() const override;
     float meterValue (std::size_t) const override;
-    /** The sound that came in on the left and the one that goes out on the right, both in mono. */
+    /** The sound that came in on the left and the one that goes out on the right, both in mono. The first is
+        as early as it came, before the latency of the oversampling. */
     AudioTap& waveTap() override                                { return waves; }
 
 private:

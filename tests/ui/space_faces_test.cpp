@@ -115,6 +115,11 @@ TEST_CASE ("echoes are dragged to note lengths in time, and to any time without"
 
         b.dragHandle (hops, "Feedback", { 0, -20 });
         CHECK (b.value ("feedback") == Approx (70).margin (3));
+
+        // From nothing it can be pulled up again.
+        b.run ("device.set(d1, 'feedback=0')");
+        b.dragHandle (hops, "Feedback", { 0, -20 });
+        CHECK (b.value ("feedback") > 15.0f);
     }
 }
 

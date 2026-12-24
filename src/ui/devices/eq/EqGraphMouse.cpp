@@ -65,6 +65,7 @@ void EqGraph::startNewBand (double hz, double gain, double q, juce::Point<float>
 
 void EqGraph::addBand()
 {
+    ValueControl::finishWheelEdit();
     // The ends count as neighbors, but a new band shouldn't sit on one of them.
     std::vector<float> places { axis().xOf (40.0), axis().xOf (12000.0) };
     for (int b : usedBands()) places.push_back (axis().xOf (values[dsp::eq::indexOf (b, dsp::eq::PerBand::frequency)]));

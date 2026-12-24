@@ -124,7 +124,11 @@ void LimiterPicture::draw (juce::Graphics& g)
 void LoudnessPanel::refresh()
 {
     DeviceDisplay::refresh();
-    const std::array<float, 4> now { device.meter (3), device.meter (4), device.meter (5), device.meter (1) };
+    // The meter falls back after each peak, and what counts here is the highest.
+    const bool isPlaying = device.workspace.transport.isPlaying(), hasBegun = isPlaying && ! wasPlaying;
+    wasPlaying = isPlaying;
+    const float highest = ! isPlaying ? shown[peak] : hasBegun ? device.meter (1) : juce::jmax (shown[peak], device.meter (1));
+    const std::array<float, 4> now { device.meter (3), device.meter (4), device.meter (5), highest };
     bool hasMoved = false;
     for (std::size_t i = 0; i < now.size(); ++i) hasMoved = hasMoved || std::abs (now[i] - shown[i]) > 0.04f;
     if (! hasMoved) return;

@@ -13,6 +13,14 @@ TEST_CASE ("the lines of the limiter are its ceiling and its gain", "[ui][device
     FaceBench b ("limiter");
     b.run ("device.set(d1, 'gain=6 dB; ceiling=-1 dB')");
     auto& picture = b.display<LimiterPicture>();
+
+    // Without gain both lines lie in one place: from above it is the ceiling, and from below the gain.
+    b.run ("device.set(d1, 'gain=0 dB')");
+    CHECK (FaceBench::handle (picture, "Ceiling").has_value());
+    b.dragHandle (picture, "Gain", { 0, 30 });
+    CHECK (b.value ("gain") > 3.0f);
+    b.run ("device.set(d1, 'gain=6 dB')");
+
     b.dragHandle (picture, "Gain", { 0, 30 });                      // down is louder
     CHECK (b.value ("gain") > 9.0f);
     CHECK (b.value ("ceiling") == Approx (-1.0f));

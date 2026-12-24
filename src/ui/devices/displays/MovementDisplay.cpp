@@ -30,7 +30,7 @@ double MovementDisplay::cyclesPerSecond() const
 {
     const bool isPulse = usesPulse (type());
     if (! device.isOn ("sync")) return value (isPulse ? "pulseRate" : "rate");
-    return device.workspace.scene.tempo() / 60.0 / dsp::LfoLength::beats (device.choice (isPulse ? "pulseDivision" : "division"));
+    return device.workspace.scene.tempoAt (device.workspace.transport.position()) / 60.0 / dsp::LfoLength::beats (device.choice (isPulse ? "pulseDivision" : "division"));
 }
 
 double MovementDisplay::shapeAt (double cycles) const   { return dsp::modulation::shapeAt ((Shape) device.choice ("shape"), cycles); }
@@ -70,7 +70,7 @@ void MovementDisplay::valuesChanged()
 
 void MovementDisplay::refresh()
 {
-    if (const double now = device.workspace.scene.tempo(); std::exchange (shownTempo, now) != now) renewShape();
+    if (const double now = device.workspace.scene.tempoAt (device.workspace.transport.position()); std::exchange (shownTempo, now) != now) renewShape();
     DeviceDisplay::refresh();
 
     const bool isPlaying = device.workspace.transport.isPlaying() && type() != Type::doubler;

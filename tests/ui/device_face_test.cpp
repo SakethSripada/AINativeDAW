@@ -179,6 +179,19 @@ TEST_CASE ("a dot on Full says that something there was changed", "[ui][devices]
     CHECK (b.frame->bottom().hasMore());
 }
 
+TEST_CASE ("the dot on Full follows a simple page that changes with its settings", "[ui][devices][faces]")
+{
+    Bench delay ("delay");
+    delay.run ("device.set(d1, 'sync=Off; leftTime=200 ms')");
+    CHECK_FALSE (delay.frame->bottom().hasMore());
+    delay.run ("d1.drive = 20");
+    CHECK (delay.frame->bottom().hasMore());
+
+    Bench multiband ("multiband");
+    multiband.run ("d1.b3.threshold = -30");                // as near as that of the band shown
+    CHECK_FALSE (multiband.frame->bottom().hasMore());
+}
+
 TEST_CASE ("the controls of every face keep inside its pages and apart from each other", "[ui][devices][faces]")
 {
     int numFaces = 0;
