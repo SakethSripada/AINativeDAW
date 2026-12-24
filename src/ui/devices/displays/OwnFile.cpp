@@ -17,14 +17,7 @@ bool OwnFile::refresh()
 void OwnFile::showMenu (juce::Component& owner)
 {
     juce::PopupMenu menu;
-    menu.addItem ("Open a file...", [this]
-    {
-        chooser = std::make_unique<juce::FileChooser> (title, juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
-        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& c)
-        {
-            if (const auto chosen = c.getResult(); chosen != juce::File()) set (chosen.getFullPathName());
-        });
-    });
+    menu.addItem ("Open a file...", [this] { fileDialog.open (title, FileDialog::Kind::samples, FileDialog::audioFiles, [this] (juce::File file) { set (file.getFullPathName()); }); });
     menu.addItem ("Back to the built-in " + juce::String (builtIn), shown.isNotEmpty(), false, [this] { set ("none"); });
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24).withDeletionCheck (owner));
 }

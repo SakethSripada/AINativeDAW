@@ -66,26 +66,20 @@ void TableDisplay::use (const juce::String& file, const juce::String& formula)
 
 void TableDisplay::showMenu()
 {
-    const auto choose = [this] (const char* title, int flags, std::function<void (juce::File)> done)
-    {
-        chooser = std::make_unique<juce::FileChooser> (title, juce::File(), (flags & juce::FileBrowserComponent::saveMode) != 0 ? "*.wav" : "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
-        chooser->launchAsync (flags | juce::FileBrowserComponent::canSelectFiles, [done = std::move (done)] (const juce::FileChooser& c)
-        {
-            if (const auto file = c.getResult(); file != juce::File()) done (file);
-        });
-    };
-
     juce::PopupMenu menu;
-    menu.addItem ("Open audio file...", [this, choose] { choose ("Choose a table or a held note", juce::FileBrowserComponent::openMode, [this] (juce::File f) { use (f.getFullPathName(), {}); }); });
+    menu.addItem ("Open audio file...", [this]
+    {
+        fileDialog.open ("Choose a table or a held note", FileDialog::Kind::samples, FileDialog::audioFiles, [this] (juce::File f) { use (f.getFullPathName(), {}); });
+    });
     menu.addItem ("Write formula...", [this]
     {
         const auto now = textOfDevice (device, prefix + "formula");
         askForText (*this, "Formula, of partials (x, h) or a wave (x, p)", now.isNotEmpty() ? now : "wave: tanh((1+9*x)*sine(p))",
                     [safe = juce::Component::SafePointer (this)] (const juce::String& text) { if (safe != nullptr) safe->use ({}, text); }, 420);
     });
-    menu.addItem ("Save table as file...", [this, choose]
+    menu.addItem ("Save table as file...", [this]
     {
-        choose ("Save table", juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [this] (juce::File f)
+        fileDialog.save ("Save table", FileDialog::Kind::samples, LastFolders::get().of (FileDialog::Kind::samples).getChildFile ("Table.wav"), "*.wav", [this] (juce::File f)
             { device.workspace.perform<commands::DeviceSaveTable> ({ { device.number }, f.withFileExtension ("wav").getFullPathName().toStdString(), number }); });
     });
     menu.addSeparator();

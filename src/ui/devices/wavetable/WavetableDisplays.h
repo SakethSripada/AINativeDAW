@@ -4,6 +4,7 @@
 #include "dsp/synth/Wavetable.h"
 #include "ui/devices/displays/DeviceDisplay.h"
 #include "ui/devices/displays/MeasuredResponse.h"
+#include "ui/support/FileDialog.h"
 
 namespace daw::ui
 {
@@ -36,7 +37,7 @@ private:
     std::shared_ptr<const dsp::Wavetable> own;
     juce::String caption;                           // where the user's table comes from, or what is wrong with it
     bool isDropTarget = false;
-    std::unique_ptr<juce::FileChooser> chooser;
+    FileDialog fileDialog;
 
     const dsp::Wavetable& table() const;
     void use (const juce::String& file, const juce::String& formula);

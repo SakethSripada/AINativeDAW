@@ -3,6 +3,7 @@
 #include "DeviceDisplay.h"
 #include "SampleOutline.h"
 #include "ui/controls/Button.h"
+#include "ui/support/FileDialog.h"
 #include "devices/SampleLoader.h"
 
 namespace daw::ui
@@ -45,7 +46,7 @@ private:
     juce::String problem;
     float playhead = 0.0f;
     bool isDropTarget = false;
-    std::unique_ptr<juce::FileChooser> chooser;
+    FileDialog fileDialog;
 };
 
 /** The name of the sample, and buttons to load another one or to take it out. */

@@ -1,4 +1,5 @@
 #include "Actions.h"
+#include <map>
 
 namespace daw::ui
 {
@@ -103,6 +104,7 @@ const std::vector<ActionInfo>& allActions()
         { Action::zoomToSelection,   "Zoom to selection",    "View",    { key ('z') } },
         { Action::zoomToFit,         "Zoom to fit",          "View",    { key ('z', shift) } },
 
+        { Action::showShortcuts,     "Keyboard shortcuts...", "Help", onMac ? std::vector { key ('/', ctrl), key (K::F1Key) } : std::vector { key (K::F1Key), key ('/', ctrl) } },
         { Action::showHints,         "Show hints again",     "Help",    {} },
         { Action::openDemo,          "Open the demo song",   "Help",    {} },
         { Action::soundCredits,      "Sound credits...",     "Help",    {} },
@@ -144,20 +146,35 @@ const ActionInfo* findAction (Action a)
     return nullptr;
 }
 
+const char* areaOf (const ActionInfo& info)
+{
+    if (*info.menu != 0) return info.menu;
+
+    switch ((int) info.action & 0xff00)
+    {
+        case 0x1400: return "Tools";
+        case 0x1700: return "Clips and notes";
+        case 0x1800: return "Proposals";
+        default:     return "View";
+    }
+}
+
+juce::StringArray keyWords (const juce::KeyPress& key)
+{
+    static const std::map<juce::String, juce::String> names { { "command", "Cmd" }, { "spacebar", "Space" }, { "cursor left", "Left" }, { "cursor right", "Right" }, { "cursor up", "Up" }, { "cursor down", "Down" } };
+    auto words = juce::StringArray::fromLines (key.getTextDescription().replace (" + ", "\n"));
+
+    for (auto& word : words)
+        if (const auto name = names.find (word); name != names.end()) word = name->second;
+        else word = word.substring (0, 1).toUpperCase() + word.substring (1);
+
+    return words;
+}
+
 juce::String shortcutText (Action a)
 {
     const auto* info = findAction (a);
-    if (info == nullptr || info->keys.empty()) return {};
-
-    juce::StringArray words;
-    for (auto word : juce::StringArray::fromTokens (info->keys.front().getTextDescription(), "+", ""))
-    {
-        word = word.trim();
-        if (word.isEmpty()) continue;
-        words.add (word.length() > 1 ? word.substring (0, 1).toUpperCase() + word.substring (1) : word.toUpperCase());
-    }
-
-    return words.joinIntoString (" ");
+    return info != nullptr && ! info->keys.empty() ? keyWords (info->keys.front()).joinIntoString (" ") : juce::String();
 }
 
 juce::String tooltipFor (Action a)

@@ -3,13 +3,14 @@
 #include "Autosave.h"
 #include "CollectFiles.h"
 #include "Document.h"
-#include "FileDialog.h"
+#include "RecentSongs.h"
 #include "SettingsStore.h"
 #include "ToolWindow.h"
 #include "engine/Exporter.h"
 #include "commands/Templates.h"
 #include "mcp/AgentAccess.h"
 #include "ui/shell/MainView.h"
+#include "ui/support/FileDialog.h"
 
 namespace daw::app
 {
@@ -21,6 +22,7 @@ public:
     ~MainWindow() override;
 
     void open (const juce::File&);
+    void openInstead (const juce::File&);               // of the project that is open, once its changes are dealt with
     void closeButtonPressed() override                  { quit(); }
 
     /** Shortcuts only reach what is inside the view, but the system gives the focus to the window. */
@@ -42,15 +44,16 @@ private:
     FileWorker files;
     Recovery recovery;
     Templates templates;
+    RecentSongs recentSongs;
     std::unique_ptr<Document> document;
     std::unique_ptr<Autosave> autosave;
     Exporter exporter;
     mcp::AgentAccess agents { exporter };               // after the document, which must outlive it
     bool isRecoveryPostponed = false;                   // until the next start
     std::optional<Error> connectionProblem;             // why agents can't connect
-    std::unique_ptr<ToolWindow> settingsWindow, exportWindow, creditsWindow;
+    std::unique_ptr<ToolWindow> settingsWindow, exportWindow, creditsWindow, shortcutsWindow;
     ExportOptions exportOptions;                        // as last used
-    FileDialog fileDialog;
+    ui::FileDialog fileDialog;
     std::atomic<bool> isClosing { false };              // stops a search through folders
     FileWorker soundFiles;                              // apart from the project's own files, because it can take long
     library::SoundLibrary sounds;
@@ -75,7 +78,9 @@ private:
     void letAgentsConnect (bool);
     void showExport();
     void showCredits();
+    void showShortcuts();
     void exportMidi();
+    juce::File exportFolder() const;
     void chooseFileToOpen();
     void save (bool shouldAskWhere, std::function<void()> afterward = {});
     void write (const juce::File&, const std::function<void()>& afterward);

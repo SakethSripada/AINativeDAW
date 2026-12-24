@@ -8,6 +8,7 @@
 #include "ui/shell/ExportPanel.h"
 #include "ui/shell/CreditsPanel.h"
 #include "ui/shell/SettingsPanel.h"
+#include "ui/shell/ShortcutsPanel.h"
 
 namespace daw::test
 {
@@ -175,6 +176,11 @@ struct PanelShots
             panel.showPage (page);
             save (panel, page == ui::SettingsPanel::agents ? "settings-agents" : page == ui::SettingsPanel::playback ? "settings-playback" : "settings-general");
         }
+
+        ui::ShortcutsPanel shortcuts;
+        save (shortcuts, "shortcuts");
+        shortcuts.searchFor ("loop");
+        save (shortcuts, "shortcuts-search");
 
         ui::CreditsPanel credits;
         save (credits, "credits");

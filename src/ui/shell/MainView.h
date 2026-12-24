@@ -40,6 +40,7 @@ public:
         std::function<void (const juce::String&)> deviceWindowsChanged;
         std::function<std::array<juce::StringArray, 2>()> templates;        // see Menus
         std::function<void (const juce::String&)> newFromTemplate;
+        std::function<juce::PopupMenu()> recentSongs;
     };
 
     MainView (commands::Session&, Transport&, Host);

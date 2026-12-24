@@ -47,6 +47,13 @@ public:
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
     }
 
+    /** On a Mac, a song that was chosen in the Finder or among the recent documents. */
+    void anotherInstanceStarted (const juce::String& files) override
+    {
+        const auto first = juce::StringArray::fromTokens (files, true)[0].unquoted();
+        if (window != nullptr && juce::File::isAbsolutePath (first)) window->openInstead (juce::File (first));
+    }
+
     void systemRequestedQuit() override                     { if (window != nullptr) window->quit(); else quit(); }
 
 private:

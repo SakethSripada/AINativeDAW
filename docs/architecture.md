@@ -199,6 +199,15 @@ make a project unsaved.
 removes it for good; how often each was followed is kept in the settings. Help > Show hints again
 brings them back.
 
+**Actions and shortcuts.** `allActions` (`src/ui/support/Actions.h`) is the only list of what has a menu row or a
+key. Menus, tooltips and Help > Keyboard shortcuts (`ShortcutsPanel`) are made from it, so a new action needs
+nothing else to be found there. What the mouse does with a thing depends on where and when; each view answers
+that for the bar at the bottom (`HintSource`).
+
+**Choosing files.** Everything that asks for a file uses `FileDialog`, which begins in the last folder for songs,
+exports or samples (`LastFolders`). `RecentSongs` asks for each file on a thread of its own when its menu opens,
+because a network drive can take minutes to say that it is gone.
+
 **Silence.** `silentTracks` (`src/commands/Silence.h`) says for each track why it cannot be heard. The
 track list, the hint bar and `read` (`| silent: ...`) use it.
 

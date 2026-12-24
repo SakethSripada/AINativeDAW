@@ -13,12 +13,12 @@ target_sources(AINativeDAW PRIVATE
     CollectFiles.h
     Document.cpp
     Document.h
-    FileDialog.cpp
-    FileDialog.h
     Main.cpp
     MainWindow.cpp
     MainWindow.h
     MainWindowFiles.cpp
+    RecentSongs.cpp
+    RecentSongs.h
     SettingsStore.cpp
     SettingsStore.h
     Starter.cpp
