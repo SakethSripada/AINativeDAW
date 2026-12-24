@@ -49,11 +49,30 @@ struct FaceShots
                 juce::Thread::sleep (juce::jmax (1, (int) (25.0 - (juce::Time::getMillisecondCounterHiRes() - start))));
             }
             saveState (id + "-playing", panel, frame);
+
+            // What looks quite different with another setting.
+            int variant = 0;
+            for (auto& [device, script] : variants())
+            {
+                if (device != id) continue;
+                if (const auto done = ui.session.run (script, {}); ! done) { std::cerr << id << ": " << done.error().message << "\n"; return 1; }
+                for (int i = 0; i < shown.numParameters(); ++i) shown.processor<dsp::Processor>()->setParameter ((std::size_t) i, shown.value (i));
+                for (int i = 0; i < 40; ++i) { play (shown, random, (120 + i) * 1200); refresh(); runMessages(); juce::Thread::sleep (15); }
+                save (frame, juce::String (id) + "-variant" + juce::String (++variant), 1.0f);
+            }
         }
         return 0;
     }
 
 private:
+    static std::vector<std::pair<std::string, std::string>> variants()
+    {
+        return { { "tape", "device.set(d1, 'medium=Reel; speed=15 ips')" }, { "tape", "device.set(d1, 'medium=Record; crackle=60')" },
+                 { "amp", "device.set(d1, 'cabinet=8x10 Bass; model=High Gain; room=70; spread=80; micDistance=60; micPosition=80')" }, { "amp", "device.set(d1, 'cabinet=2x12 Open; model=Clean')" }, { "amp", "device.set(d1, 'cabinet=Off')" },
+                 { "deesser", "device.set(d1, 'mode=Spectral; range=16; threshold=-20')" }, { "graindelay", "device.set(d1, 'freeze=On')" },
+                 { "convolution", "device.set(d1, 'length=45; attack=120')" }, { "character", "device.set(d1, 'model=Variable Mu')" } };
+    }
+
     void saveState (const std::string& name, ui::DevicePanel& panel, ui::DeviceFrame& frame)
     {
         for (const float scale : { 1.0f, 2.0f })

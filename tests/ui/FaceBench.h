@@ -2,6 +2,7 @@
 
 #include "UiFixture.h"
 #include "ui/devices/SidechainChoice.h"
+#include "ui/devices/displays/ReductionDial.h"
 #include "ui/devices/displays/StepRows.h"
 #include "ui/devices/frame/DeviceWindow.h"
 #include <catch2/catch_test_macros.hpp>
@@ -100,6 +101,7 @@ inline void collectControls (juce::Component& root, juce::Component& parent, std
         if (! child->isVisible()) continue;
         const auto area = root.getLocalArea (child, child->getLocalBounds());
         if (auto* control = dynamic_cast<ui::ParameterControl*> (child)) placed.push_back ({ control->id, area });
+        else if (dynamic_cast<ui::ReductionDial*> (child) != nullptr)    placed.push_back ({ "the dial", area });
         else if (dynamic_cast<ui::DeviceDisplay*> (child) != nullptr)    placed.push_back ({ "a display", area });
         else if (dynamic_cast<ui::StepRows*> (child) != nullptr)         placed.push_back ({ "the steps", area });
         else if (dynamic_cast<ui::SidechainChoice*> (child) != nullptr)  placed.push_back ({ "sidechain", area });
@@ -119,7 +121,8 @@ inline void checkPlaces (juce::Component& root)
         CHECK (root.getLocalBounds().contains (placed[i].area));
         for (std::size_t k = i + 1; k < placed.size(); ++k)
         {
-            if (placed[i].id == "a display" && placed[k].id == "style") continue;        // stands on the glass of the dial
+            const auto& dial = placed[k].id == "the dial" ? placed[k] : placed[i];
+            if (dial.id == "the dial" && dial.area.contains (placed[&dial == &placed[k] ? i : k].area)) continue;       // what is chosen below its number stands on its glass
             INFO ("and " << placed[k].id << " at " << placed[k].area.toString());
             CHECK_FALSE (placed[i].area.intersects (placed[k].area));
         }
