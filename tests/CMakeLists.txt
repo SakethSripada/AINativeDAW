@@ -22,7 +22,7 @@ add_subdirectory(plugins/test_lv2)
 file(GLOB test_sources CONFIGURE_DEPENDS *.cpp *.h ai/*.cpp ai/*.h commands/*.cpp commands/*.h devices/*.cpp devices/*.h engine/*.cpp engine/*.h
     library/*.cpp library/*.h mcp/*.cpp mcp/*.h modulation/*.cpp modulation/*.h names/*.cpp plugins/*.cpp plugins/*.h projects/*.cpp recording/*.cpp recording/*.h)
 list(FILTER test_sources EXCLUDE REGEX "mcp/server_test.cpp$")
-add_executable(daw_tests ${test_sources} ui/PendingMessages.cpp ui/PendingMessages.h)
+add_executable(daw_tests ${test_sources})
 
 target_include_directories(daw_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
@@ -81,6 +81,6 @@ target_include_directories(daw_preset_gates PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(daw_preset_gates PRIVATE daw_commands)
 
 # For whoever changes how plugins are hosted: puts installed ones through their paces.
-add_executable(daw_plugin_check plugins/check/main.cpp plugins/check/PluginCheck.cpp ui/PendingMessages.cpp)
+add_executable(daw_plugin_check plugins/check/main.cpp plugins/check/PluginCheck.cpp PendingMessages.cpp)
 target_link_libraries(daw_plugin_check PRIVATE daw_ui)
 daw_use_precompiled_headers(daw_plugin_check)

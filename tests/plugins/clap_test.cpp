@@ -3,7 +3,7 @@
 #include "engine/Export.h"
 #include "engine/ProjectFile.h"
 #include "plugins/PluginLibrary.h"
-#include "ui/PendingMessages.h"
+#include "PendingMessages.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <thread>

@@ -45,6 +45,19 @@ TEST_CASE_METHOD (Roll, "a note is there with the press, and follows up and down
     CHECK (notes().size() == 4);
 }
 
+TEST_CASE_METHOD (Roll, "a note that is drawn ends where the pointer is, whatever length the last one had", "[ui][notes][roll][gesture]")
+{
+    state().nextLength = 3 * beat;
+    drag (grid(), at (4 * beat, 65).translated (3, 0), at (5 * beat, 65));
+    REQUIRE (notes().size() == 4);
+    CHECK (notes().back().start == 4 * beat);
+    CHECK (notes().back().length == beat);
+
+    // A click takes that length.
+    click (grid(), at (6 * beat, 67).translated (3, 0));
+    CHECK (notes().back().length == beat);
+}
+
 TEST_CASE_METHOD (Roll, "two quick presses on an empty place add one note and open nothing", "[ui][notes][roll]")
 {
     int opened = 0;

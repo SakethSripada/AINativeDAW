@@ -344,8 +344,8 @@ TEST_CASE_METHOD (Keys, "a hand that shakes doesn't change the length of a new n
     REQUIRE (notes().size() == 4);
     CHECK (notes().back().length == beat);
 
-    // From its own end: a step to the right makes it a step longer, wherever it was pressed.
-    drag (grid(), at (8 * beat, 67).translated (2, 0), at (8 * beat, 67).translated (22, 0), left);
+    // A drag decides where it ends.
+    drag (grid(), at (8 * beat, 67).translated (2, 0), at (9 * beat, 67).translated (22, 0), left);
     REQUIRE (notes().size() == 5);
     CHECK (notes().back().length == beat + beat / 4);
 }

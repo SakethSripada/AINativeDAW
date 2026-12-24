@@ -168,7 +168,7 @@ index 3d96b8c..d3835f1 100644
      if (stream.getDataSize() > 0)
          elementState.setProperty (IDs::parameters, stream.getMemoryBlock(), um);
 diff --git a/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp b/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
-index 41afe84..c2e7725 100644
+index 41afe84..fb40b5c 100644
 --- a/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
 +++ b/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
 @@ -61,6 +61,11 @@ namespace AutomationScaleHelpers
@@ -356,7 +356,24 @@ index 41afe84..c2e7725 100644
          .visitSources ([&assignments] (AutomationModifierSource& s) { assignments.addIfNotAlreadyThere (s.assignment); });
  
      return assignments;
-@@ -1420,9 +1455,6 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
+@@ -1260,9 +1295,14 @@ void AutomatableParameter::valueTreeChildAdded (juce::ValueTree& parent, juce::V
+     if (parent == getCurve().state || parent == modifiersState)
+         curveHasChanged();
+     else if (parent == getCurve().parentState)
++    {
++        // DAW: Redoing the first points of a curve brings back the state of the curve they were
++        // set on. If the parameter was made anew since then, its own curve is another one.
++        if (newChild.hasType (IDs::AUTOMATIONCURVE) && newChild[IDs::paramID] == paramID && newChild != getCurve().state)
++            getCurve().setState (newChild);
++
+         curveHasChanged();
+-    else if (parent == parentState && newChild[IDs::name] == paramID)
+-        getCurve().setState (newChild);
++    }
+ }
+ 
+ void AutomatableParameter::valueTreeChildRemoved (juce::ValueTree& parent, juce::ValueTree&, int)
+@@ -1420,9 +1460,6 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
          if (isFollowingCurve)
          {
              ed.getParameterChangeHandler().parameterChanged (*this, true);
@@ -366,7 +383,7 @@ index 41afe84..c2e7725 100644
          }
          else
          {
-@@ -1449,12 +1481,12 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
+@@ -1449,12 +1486,12 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
                              listeners.call (&Listener::recordingStatusChanged, *this);
                          }
  
@@ -381,7 +398,7 @@ index 41afe84..c2e7725 100644
                      }
                  }
              }
-@@ -1462,7 +1494,7 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
+@@ -1462,7 +1499,7 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
              if (attachedValue != nullptr)
              {
                  attachedValue->cancelPendingUpdate();

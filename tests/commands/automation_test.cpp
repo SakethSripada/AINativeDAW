@@ -152,3 +152,27 @@ TEST_CASE_METHOD (AutomationFixture, "automation is copied to other bars and oth
     CHECK (contains (errorFrom ("automation.copy(t1.pan, bars=1..3, to=5)"), "t1.pan has no automation"));
     CHECK (contains (errorFrom ("automation.copy(t1.vol, bars=1..3)"), "needs to or on"));
 }
+
+TEST_CASE_METHOD (AutomationFixture, "a curve comes back when even the making of its track is undone and redone", "[automation]")
+{
+    const auto first = session.undoableSteps().size();
+    for (auto* step : { "a = track.add('Pad'); device.add(a, 'utility')", "automation.set(t1.vol, '1=-20dB')", "automation.set(t1.vol, '1=-20dB 9=0dB')", "automation.set(d1.gain, '1=-20dB 9=0dB')" })
+    {
+        run (step);
+        runMessages();
+    }
+
+    const auto level = get ("t1.vol.automation"), gain = get ("d1.gain.automation");
+
+    while (session.undoableSteps().size() > first) REQUIRE (session.undo());
+    runMessages (2500);     // by then the engine has let go of what the track had
+    while (session.canRedo())
+    {
+        REQUIRE (session.redo());
+        runMessages();
+    }
+
+    CHECK (contains (level, "9=0dB"));
+    CHECK (get ("t1.vol.automation") == level);
+    CHECK (get ("d1.gain.automation") == gain);
+}

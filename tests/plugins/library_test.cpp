@@ -3,7 +3,7 @@
 #include "commands/Query.h"
 #include "plugins/LoadGuard.h"
 #include "plugins/PluginLibrary.h"
-#include "ui/PendingMessages.h"
+#include "PendingMessages.h"
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 using namespace daw;
