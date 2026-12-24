@@ -69,3 +69,13 @@ jobs:
           path: AINativeDAW-mac.zip
           retention-days: 7
           if-no-files-found: error
+      - name: Pack the application for Linux
+        if: runner.os == 'Linux' && !cancelled() && steps.build.outcome == 'success'
+        run: tar -C build/src -cf AINativeDAW-linux.tar app/AINativeDAW_artefacts/Release mcp/daw-mcp
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux' && !cancelled() && steps.build.outcome == 'success'
+        with:
+          name: AINativeDAW-linux
+          path: AINativeDAW-linux.tar
+          retention-days: 7
+          if-no-files-found: error
