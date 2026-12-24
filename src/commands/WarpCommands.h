@@ -48,6 +48,9 @@ struct Fit
     bool isFound = false;                               // it has a beat or a key
 };
 
+/** 2 counts a tempo twice as fast, 0.5 half as fast: whichever needs the least stretching to the song's. */
+double levelFor (double tempo, double song);
+
 Result<Fit> fitTo (const Project&, const juce::File&, notation::Ticks at, bool withKey, audioclips::Reading current = {});
 
 /** The same reading with the beats that are found in the file, starting on one of them, for a clip whose

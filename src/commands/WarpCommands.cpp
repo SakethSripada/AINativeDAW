@@ -40,11 +40,7 @@ std::string nameSays (const std::optional<MusicalKey>& named, const audio::FileA
 }
 }
 
-namespace
-{
-/** Counts a tempo twice as fast or half as fast, whichever needs the least stretching. */
 double levelFor (double tempo, double song)     { return std::exp2 (std::round (juce::jlimit (-1.0, 1.0, std::log2 (song / tempo)))); }
-}
 
 Reading withFoundBeats (const Project& project, const te::WaveAudioClip& clip, Reading r)
 {
