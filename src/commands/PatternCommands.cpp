@@ -199,6 +199,23 @@ Result<ClipRef> ClipPlace::run (Transaction& t, const Args& a)
     return placePattern (t, *pattern, a.at, a.len, a.over, a.offset ? a.offset->ticks % lengthOf (*pattern) : 0);
 }
 
+void renamePatternsWith (Transaction& t, const te::Track& track, const std::string& before, const std::string& now)
+{
+    const auto old = toJuce (before);
+    if (old.isEmpty() || before == now) return;
+
+    for (auto pattern : patterns::all (t.project))
+    {
+        const auto name = pattern[ids::name].toString();
+        const auto number = name.fromFirstOccurrenceOf (old + " ", false, false);
+        const bool isNamedLikeIt = name == old || (name.startsWith (old + " ") && number.isNotEmpty() && number.containsOnly ("0123456789"));
+        if (! isNamedLikeIt || patterns::ownerOf (t.project, pattern) != &track) continue;
+        const auto next = unusedName (t.project, toJuce (now));
+        pattern.setProperty (ids::name, next, &t.project.undo());
+        t.changed ({ Kind::pattern, Project::numberOf (pattern) }, "name", name.toStdString(), next.toStdString());
+    }
+}
+
 //==============================================================================
 void addPatternCommands (Registry& r)
 {

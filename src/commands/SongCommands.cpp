@@ -1,5 +1,7 @@
 #include "SongCommands.h"
+#include "base/Text.h"
 #include "commands/Properties.h"
+#include "model/MusicalKey.h"
 
 namespace daw::commands
 {
@@ -182,7 +184,9 @@ void addSongCommands (Registry& r)
         [] (const Project& p, Ref) { return p.edit().state.getChildWithName (ids::project)["key"].toString().toStdString(); },
         [] (Transaction& t, Ref, const std::string& text) -> Status
         {
-            t.project.edit().state.getChildWithName (ids::project).setProperty ("key", juce::String (text), &t.project.undo());
+            const auto key = juce::String::fromUTF8 (text.c_str()).trim();
+            if (key.isNotEmpty() && ! MusicalKey::parse (key)) return Error { quoteText (text) + " is not a key; write C, F#m, Bb minor or D dorian, or '' for none" };
+            t.project.edit().state.getChildWithName (ids::project).setProperty ("key", key, &t.project.undo());
             return Ok {};
         }));
 }

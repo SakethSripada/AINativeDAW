@@ -176,7 +176,22 @@ void SectionStrip::endDrag (bool shouldKeep, int clicks)
     const auto* s = workspace.scene.section (std::exchange (pressed, 0));
     const bool isClick = std::exchange (drag, Drag::none) == Drag::none;
     repaint();
-    if (isClick && shouldKeep && clicks == 1 && s != nullptr && onSelect) onSelect ({ s->start, s->end });
+    if (! isClick || ! shouldKeep || clicks != 1 || s == nullptr) return;
+    clicked = s->number;
+    if (onSelect) onSelect ({ s->start, s->end });
+}
+
+const SectionItem* SectionStrip::chosen() const
+{
+    const auto* s = workspace.scene.section (clicked);
+    const auto range = workspace.selection.range();
+    return s != nullptr && range && range->start == s->start && range->end == s->end && workspace.selection.clips().empty() ? s : nullptr;
+}
+
+/** Its clips stay. Taking them along is in the menu, where it says so. */
+void SectionStrip::deleteChosen()
+{
+    if (const auto* s = chosen()) workspace.perform<commands::SectionDelete> ({ { { s->number } } });
 }
 
 void SectionStrip::mouseDoubleClick (const juce::MouseEvent& e)
@@ -272,6 +287,6 @@ Hint SectionStrip::hintAt (juce::Point<int> p, juce::ModifierKeys)
     if (s == nullptr) return { "Bar " + barText (workspace.scene, state.axis.toTicks (p.x)), { { "Double click", "New section" } } };
     if (isOnEdge (*s, p.x)) return { s->name, { { "Drag", "Move the border, not the clips" } } };
     return { s->name + ", " + lengthText (workspace.scene, s->end - s->start),
-             { { "Click", "Select its bars" }, { "Drag", "Move with its clips" }, { "Shift drag", "Copy" }, { "Double click", "Rename" }, { "Right click", "Color and more" } } };
+             { { "Click", "Select its bars" }, { "Drag", "Move with its clips" }, { "Shift drag", "Copy" }, { "Double click", "Rename" }, { "Delete", "Remove its name" }, { "Right click", "Color and more" } } };
 }
 }

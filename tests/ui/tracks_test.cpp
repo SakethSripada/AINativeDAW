@@ -161,7 +161,7 @@ TEST_CASE_METHOD (Tracks, "the menu of a track acts on all that are selected", "
     const auto texts = [&] (int track)
     {
         juce::StringArray found;
-        const auto menu = trackMenu (view->state(), track, [] {});
+        const auto menu = trackMenu (view->state(), list(), track, [] {});
         for (juce::PopupMenu::MenuItemIterator i (menu); i.next();) found.add (i.getItem().text);
         return found;
     };
@@ -171,7 +171,17 @@ TEST_CASE_METHOD (Tracks, "the menu of a track acts on all that are selected", "
     CHECK (texts (a).contains ("Hear only these tracks"));
     CHECK (texts (e).contains ("Hear only this track"));
 
-    const auto menu = trackMenu (view->state(), a, [] {});
+    const auto canChangeSound = [&] (int track)
+    {
+        const auto menu = trackMenu (view->state(), list(), track, [] {});
+        for (juce::PopupMenu::MenuItemIterator i (menu); i.next();) if (i.getItem().text == "Change sound...") return i.getItem().isEnabled;
+        return false;
+    };
+    CHECK (canChangeSound (e));
+    CHECK_FALSE (canChangeSound (a));                   // two are selected
+    CHECK_FALSE (canChangeSound (scene().track (b)->parent));
+
+    const auto menu = trackMenu (view->state(), list(), a, [] {});
     for (juce::PopupMenu::MenuItemIterator i (menu); i.next();)
         if (auto* swatches = i.getItem().customComponent.get())
         {

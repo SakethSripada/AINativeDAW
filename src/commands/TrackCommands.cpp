@@ -2,6 +2,7 @@
 #include "commands/ChannelWidth.h"
 #include "commands/Properties.h"
 #include "commands/ModulationCommands.h"
+#include "commands/PatternCommands.h"
 #include "commands/Routing.h"
 #include "commands/SendCommands.h"
 #include "commands/SoloCommands.h"
@@ -394,7 +395,9 @@ void addTrackCommands (Registry& r)
         [] (Transaction& t, Ref ref, const std::string& name) -> Status
         {
             auto* track = t.project.track (ref.number);
+            const auto before = t.project.nameOf (ref);
             track->setName (juce::String (juce::CharPointer_UTF8 (name.c_str())));
+            renamePatternsWith (t, *track, before, name);
             track->state.removeProperty (ids::namedBySound, &t.project.undo());         // it was chosen, so it stays
             return Ok {};
         }));

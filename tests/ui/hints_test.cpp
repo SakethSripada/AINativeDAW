@@ -186,6 +186,42 @@ TEST_CASE_METHOD (Beginner, "what was learned is remembered", "[ui][hints]")
     CHECK (hints().learned() == "0 2 0 0 0");
 }
 
+TEST_CASE_METHOD (Beginner, "the hint bar follows a drag to its end, and then speaks of what is under the pointer", "[ui][hints]")
+{
+    struct Source final : juce::Component, HintSource
+    {
+        juce::String text;
+        Hint hintAt (juce::Point<int>, juce::ModifierKeys) override     { return { text, {} }; }
+    } source;
+
+    HintBar bar (source);
+    source.setSize (200, 100);
+    source.setVisible (true);
+    source.text = "Bar 2";
+    bar.follow (event (source, { 50, 50 }, { 10, 50 }));
+    CHECK (bar.shown().subject == "Bar 2");
+    source.text = "Bar 3";                              // the canvas has followed the pointer
+    bar.frame();
+    CHECK (bar.shown().subject == "Bar 3");
+    source.text = "A clip";
+    bar.release (event (source, { 50, 50 }, { 10, 50 }));
+    CHECK (bar.shown().subject == "A clip");
+    source.text = "Something else";
+    bar.frame();
+    CHECK (bar.shown().subject == "A clip");
+}
+
+TEST_CASE_METHOD (Beginner, "a new song begins with its steps, unless the editors are folded away", "[ui][layout]")
+{
+    view->views().open (View::mixer);
+    view->beginNew();
+    CHECK (view->views().isInFront (View::steps));
+    view->views().open (View::mixer);
+    view->views().fold (View::mixer, true);
+    view->beginNew();
+    CHECK_FALSE (view->views().isInFront (View::steps));
+}
+
 TEST_CASE_METHOD (Beginner, "the hint bar forgets what the pointer has left", "[ui][hints]")
 {
     HintBar& bar = *find<HintBar> (*view);
