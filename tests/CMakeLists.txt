@@ -37,6 +37,11 @@ catch_discover_tests(daw_mcp_server_tests)
 find_package(Python3 COMPONENTS Interpreter)
 
 if(Python3_FOUND)
+    # Looks at the source with git, so it can't say anything about an unpacked archive.
+    if(EXISTS ${PROJECT_SOURCE_DIR}/.git)
+        add_test(NAME american_spelling COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/spelling/american.py --check)
+    endif()
+
     add_test(NAME mcp_end_to_end
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/mcp/end_to_end.py $<TARGET_FILE:daw-headless> $<TARGET_FILE:daw-mcp>)
     set_tests_properties(mcp_end_to_end PROPERTIES TIMEOUT 120)
