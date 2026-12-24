@@ -213,7 +213,7 @@ TEST_CASE ("a sound added by hand is the same as one that a script adds", "[ui][
 {
     LibraryFixture byHand, byScript;
     auto& picker = byHand.pick ({ .what = PickerRequest::What::sound });
-    picker.searchField().setText ("Glass Bell");
+    LibraryFixture::type (picker.searchField(), "Glass Bell");
     REQUIRE (picker.sounds().chooseFirst (false));
     REQUIRE (picker.sounds().chosen()->name == "Glass Bell");
     const auto id = picker.sounds().chosen()->id();

@@ -79,7 +79,7 @@ TEST_CASE ("the plus button asks for a sound, and what is chosen goes below the 
     CHECK (f.numTracks() == 2);                             // nothing is added before it is chosen
     auto* picker = f.view->picker();
     REQUIRE (picker != nullptr);
-    picker->searchField().setText ("Glass Bell");
+    LibraryFixture::type (picker->searchField(), "Glass Bell");
     REQUIRE (picker->sounds().chooseFirst (false));
     picker->addChosen (false);
     REQUIRE (f.numTracks() == 3);
@@ -96,6 +96,7 @@ TEST_CASE ("the picker is worked with the keyboard alone, and the song hears non
     // Letters start a search, from the list as well as from anywhere else in the picker.
     for (auto c : juce::String ("piano")) CHECK (picker.keyPressed (juce::KeyPress (c, {}, c)));
     CHECK (picker.searchField().getText() == "piano");
+    picker.searchField().onTextChange();                    // which comes with the next messages otherwise
     REQUIRE (picker.sounds().chosen() != nullptr);
     CHECK (picker.sounds().chosen()->entry.kind == "keys");
 
@@ -150,7 +151,7 @@ TEST_CASE_METHOD (Beat, "a drum added from Steps becomes a row of its beat", "[u
     auto& picker = *view->picker();
     CHECK (picker.getTitle() == "Add a drum");
     CHECK (picker.kinds().chosen() == "drums");
-    picker.searchField().setText ("Crack Snare");
+    LibraryFixture::type (picker.searchField(), "Crack Snare");
     REQUIRE (picker.sounds().choose ("drum/Crack Snare", false));
     CHECK (picker.addButton().getTitle() == "Add to Drums");
     picker.addChosen (false);
@@ -164,7 +165,7 @@ TEST_CASE_METHOD (Beat, "a drum added with the usual button joins the drums of t
 {
     w().selectTrack (drums);
     auto& picker = pick ({ .what = What::sound, .track = drums });
-    picker.searchField().setText ("Crack Snare");
+    LibraryFixture::type (picker.searchField(), "Crack Snare");
     REQUIRE (picker.sounds().choose ("drum/Crack Snare", false));
     CHECK (picker.goesTo().isVisible());
     const int before = numTracks();
@@ -196,7 +197,7 @@ TEST_CASE_METHOD (Beat, "changing a sound starts at the one that plays and keeps
     CHECK (picker.sounds().chosen()->name == "Clean 808");
     CHECK (picker.addButton().getTitle() == "Use");
 
-    picker.searchField().setText ("Pure Sub");
+    LibraryFixture::type (picker.searchField(), "Pure Sub");
     REQUIRE (picker.sounds().chooseFirst (false));
     const auto before = content();
     picker.addChosen (false);
@@ -246,7 +247,7 @@ TEST_CASE ("an example can come along as the first clip, for as long as the sect
     LibraryFixture f ("song.key = Am\nsection.add('Verse', at=1)\nsection.add('Hook', at=5)\nb = track.add('Bass')\n");
     f.state.addsPhrase = true;
     auto& picker = f.pick ({ .what = What::sound });
-    picker.searchField().setText ("Glass Bell");
+    LibraryFixture::type (picker.searchField(), "Glass Bell");
     REQUIRE (picker.sounds().chooseFirst (false));
     REQUIRE (picker.withPhrase().isVisible());
     CHECK (picker.withPhrase().getToggleState());
