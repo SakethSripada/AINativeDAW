@@ -43,8 +43,10 @@ void HitStretcher::Alone::read (std::int64_t start, int count, float* const* des
     }
 }
 
+/** The next hit can be a little earlier than it was found, which is only heard if this one comes to it too soon. One
+    that keeps its length goes into the next as it was recorded. */
 HitStretcher::Hit::Hit (Recording& r, TimeMap m, int n, std::int64_t in, std::int64_t nextIn, std::int64_t out, std::int64_t nextOut, int overlap)
-    : map (std::move (m)), sound (r, in - overlap, nextIn - overlap / 4, in + (nextIn - in) / 2), vocoder (sound, map, n, out - overlap), end (nextOut) {}
+    : map (std::move (m)), sound (r, in - overlap, nextOut - out == nextIn - in ? nextIn : nextIn - overlap / 4, in + (nextIn - in) / 2), vocoder (sound, map, n, out - overlap), end (nextOut) {}
 
 HitStretcher::HitStretcher (Recording& s, const TimeMap& m, std::vector<double> frames)
     : source (s), attacks (std::move (frames)), map (m), size (sizeFor (s.sampleRate())), overlap ((int) (s.sampleRate() * overlapSeconds))
