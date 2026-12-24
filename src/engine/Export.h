@@ -93,6 +93,9 @@ public:
     /** By how many decibels it is quieter than what was asked for, because of its peaks. */
     float missingLoudness() const                       { return missing; }
 
+    /** True if a loudness was asked for and there was none to go by: no mix, or one that is too short or too quiet. */
+    bool lacksLoudness() const                          { return isUnmeasured; }
+
 private:
     Export (std::unique_ptr<Project>, const ExportOptions&, ReversedFiles);
 
@@ -105,6 +108,7 @@ private:
     double length = 0;
     std::optional<float> mixLoudness;
     float missing = 0;
+    bool isUnmeasured = false;
 
     /** Rendered, but not yet in the file that was asked for. */
     struct Waiting

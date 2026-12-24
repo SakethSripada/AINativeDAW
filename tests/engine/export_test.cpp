@@ -336,6 +336,44 @@ TEST_CASE_METHOD (Fixture, "a soloed return plays what is sent to it and nothing
     CHECK (level ("t1.mute = off; t4.solo = off; t2.solo = on") == Approx (0.4f).margin (0.005));      // a track keeps its returns
 }
 
+TEST_CASE_METHOD (Fixture, "a group of returns can be soloed, and files for tracks still add up to that", "[export][solo]")
+{
+    run (hit ("a", "Keys", 0.5f, 3 * 44100)
+         + "r = track.add('Room'); e = track.add('Echo'); send.add(a, to=r, level=-6.0206dB); send.add(a, to=e, level=0); g = track.group('FX', [r]); g.solo = on");
+    auto options = optionsFor ("solo.wav");
+    options.bitDepth = 32;
+    options.files = ExportOptions::Files::both;
+    const auto files = render (options);
+    REQUIRE (files.size() == 2);                    // the echo isn't heard, so it has no file
+    CHECK (load (files[0]).getSample (0, 30000) == Approx (0.25f).margin (0.005));
+    CHECK (load (files[1]).getSample (0, 30000) == Approx (0.25f).margin (0.005));
+}
+
+TEST_CASE_METHOD (Fixture, "what a follower listens to works behind a solo, but not while it is muted", "[export][solo]")
+{
+    run (hit ("a", "Kick", 0.5f, 3 * 44100) + hit ("b", "Pad", 0.2f, 3 * 44100)
+         + "u = device.add(b, 'utility'); f = mod.add(b, follower); f.source = a; mod.route(f, u.gain, -50%); b.solo = on");
+    auto options = optionsFor ("followed.wav");
+    options.bitDepth = 32;
+    CHECK (std::abs (load (render (options).front()).getSample (0, 60000)) < 0.15f);
+    run ("t1.mute = on");
+    CHECK (load (render (options).front()).getSample (0, 60000) == Approx (0.2f).margin (0.005));
+}
+
+TEST_CASE_METHOD (Fixture, "an export says when there was no loudness to go by", "[export]")
+{
+    run (hit ("a", "Click", 0.1f, 8000));
+    auto options = optionsFor ("short.wav");
+    options.level = ExportOptions::Level::loudness;
+    options.ending = ExportOptions::Ending::cut;
+    options.range = { 0, session.project().ticksPerBar() / 8 };
+    const auto job = Export::create (session.project(), options);
+    REQUIRE (job);
+    REQUIRE ((*job)->renderNow());
+    CHECK ((*job)->lacksLoudness());
+    CHECK_FALSE ((*job)->loudness());
+}
+
 TEST_CASE_METHOD (Fixture, "a canceled export leaves nothing behind", "[export]")
 {
     run (hit ("k", "Kick", 0.5f, 44100));

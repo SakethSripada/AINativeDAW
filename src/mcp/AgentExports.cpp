@@ -56,7 +56,7 @@ Result<std::string> AgentExports::start (const Project& project, const Request& 
     }
     else if (auto s = choose (options.level, request.level, "level", { { "mixed", Level::asMixed }, { "full", Level::fullPeak }, { "streaming", Level::loudness }, { "headroom", Level::headroom } }); ! s)
     {
-        return s.error();
+        return Error { s.error().message + ", or a loudness in LUFS such as '-14'" };
     }
 
     if (auto status = exporter.start (project, options); ! status) return status.error();
@@ -73,6 +73,7 @@ std::string AgentExports::status() const
     if (const auto loudness = exporter.loudness()) text += ", " + juce::String (*loudness, 1).toStdString() + " LUFS";
     if (exporter.missingLoudness() >= 0.1f)
         text += ", " + juce::String (exporter.missingLoudness(), 1).toStdString() + " dB short of the target, since louder would take true peaks above -1 dB; a limiter on the master gets closer";
+    if (exporter.lacksLoudness()) text += "; there was no loudness to go by, which takes a mix that is long and loud enough, so files were only kept below a true peak of -1 dB";
     for (auto& file : **exporter.latest())
     {
         text += "\n" + nameOf (file);

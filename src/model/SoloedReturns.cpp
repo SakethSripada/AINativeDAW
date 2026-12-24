@@ -1,4 +1,6 @@
 #include "SoloedReturns.h"
+#include "modulation/Modulator.h"
+#include <algorithm>
 
 namespace daw::solo
 {
@@ -16,7 +18,7 @@ bool feedsSoloedReturn (te::AuxSendPlugin& send)
     const auto* from = send.getOwnerTrack();
     if (from == nullptr || ! send.isEnabled() || from->isMuted (true) || ! send.edit.areAnyTracksSolo()) return false;
     for (auto* track : te::getAllTracks (send.edit))
-        if (track->isSolo (false))
+        if (track->isSolo (true))
             if (const auto* bus = returnOn (*track); bus != nullptr && bus->busNumber == send.getBusNumber()) return true;
     return false;
 }
@@ -27,10 +29,17 @@ bool feedsSoloedReturn (te::Track& track)
     return false;
 }
 
-bool concernsReturns (te::Edit& edit, const juce::ValueTree& state)
+bool changesWhatWorks (te::Edit& edit, const juce::ValueTree& state, const juce::Identifier& property)
 {
-    for (auto* track : te::getAllTracks (edit))
-        if ((track->state == state || track->isSolo (false)) && returnOn (*track) != nullptr) return true;
-    return false;
+    const bool isSolo = property == te::IDs::solo;
+    if (! isSolo && property != te::IDs::mute) return false;
+
+    // What a group is set to goes for the tracks in it.
+    const auto isMeant = [&] (te::Track& track) { return track.state == state || track.state.isAChildOf (state); };
+    return std::ranges::any_of (te::getAllTracks (edit), [&] (te::Track* track)
+    {
+        if (returnOn (*track) != nullptr && (track->isSolo (true) || (isSolo && isMeant (*track)))) return true;
+        return ! isSolo && isMeant (*track) && modulation::isFollowed (*track);
+    });
 }
 }

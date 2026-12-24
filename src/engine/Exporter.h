@@ -26,6 +26,7 @@ public:
             length = job->seconds();
             mixLoudness = job->loudness();
             missing = job->missingLoudness();
+            isUnmeasured = job->lacksLoudness();
             last = status ? Result<Files> (job->files()) : Result<Files> (status.error());
             job.reset();
             if (done) done (*last);
@@ -51,6 +52,7 @@ public:
     double seconds() const                              { return length; }
     std::optional<float> loudness() const               { return mixLoudness; }
     float missingLoudness() const                       { return missing; }
+    bool lacksLoudness() const                          { return isUnmeasured; }
 
 private:
     std::unique_ptr<Export> job;
@@ -59,5 +61,6 @@ private:
     double length = 0;
     std::optional<float> mixLoudness;
     float missing = 0;
+    bool isUnmeasured = false;
 };
 }

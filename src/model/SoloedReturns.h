@@ -12,6 +12,7 @@ namespace te = tracktion::engine;
 bool feedsSoloedReturn (te::AuxSendPlugin&);
 bool feedsSoloedReturn (te::Track&);
 
-/** Whether changing solo or mute on this track's state changes what feeds a soloed return. The graph is made for that. */
-bool concernsReturns (te::Edit&, const juce::ValueTree& track);
+/** Whether a change of solo or mute on this track's or group's state changes which tracks go on working while they aren't
+    heard: those that feed a soloed return, and those that a follower listens to. The graph is made for that. */
+bool changesWhatWorks (te::Edit&, const juce::ValueTree& track, const juce::Identifier& property);
 }

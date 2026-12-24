@@ -215,6 +215,8 @@ void ExportPanel::tellResult()
         problem << cut.size() << " files clip, by up to " << juce::String (std::ranges::max_element (cut, {}, &Clipping::over)->over, 1) << " dB";
     else if (exporter.missingLoudness() >= 0.1f)
         problem << juce::String (exporter.missingLoudness(), 1) << " dB too quiet, or peaks would go above -1 dB. A limiter gets closer";
+    else if (exporter.lacksLoudness())
+        problem << (done.size() == 1 ? "Too short or too quiet to bring to a loudness" : "There was no loudness to go by. Only peaks were brought below -1 dB");
     say (std::move (text), false, std::move (problem));
 }
 

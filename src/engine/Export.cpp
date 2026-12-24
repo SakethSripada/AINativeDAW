@@ -159,8 +159,8 @@ Status Export::renderNow()
     return writeWaiting();
 }
 
-/** Renders without cutting anything off, and then writes the file. For one amount that fits all of them, files
-    wait until the last has been measured. Without a destination, only the length is wanted. */
+/** Renders without cutting anything off. The files wait until the last has been measured, for one amount that fits all of
+    them, and so that canceling leaves what was there before. Without a destination, only the length is wanted. */
 Status Export::renderFile (te::RenderSpecification spec, const juce::File& destination, te::Track* only)
 {
     spec.format = te::RenderFormat::wav;
@@ -180,7 +180,7 @@ Status Export::renderFile (te::RenderSpecification spec, const juce::File& desti
     if (destination == juce::File()) return Ok {};
 
     waiting.push_back ({ std::move (audio), destination, *reading });
-    return options.level == ExportOptions::Level::asMixed ? writeWaiting() : Status (Ok {});
+    return Ok {};
 }
 
 /** What to turn all waiting files up or down by: one amount, so that tracks still add up to the mix. No true peak of any
@@ -199,7 +199,8 @@ float Export::gainForAll()
     // Tracks by themselves have no loudness that means anything for the song.
     const auto& mix = waiting.front();
     float gain = std::min (1.0f, atCeiling), now = mix.destination == options.file ? rendered::loudnessAt (mix.audio->getFile(), gain) : dsp::LoudnessMeter::silence;
-    if (now <= dsp::LoudnessMeter::silence) return gain;
+    isUnmeasured = now <= dsp::LoudnessMeter::silence;
+    if (isUnmeasured) return gain;
 
     for (int i = 0; i < 5 && std::abs (options.loudness - now) > 0.03f && ! isCanceled; ++i)
     {
@@ -208,6 +209,7 @@ float Export::gainForAll()
         now = rendered::loudnessAt (mix.audio->getFile(), gain);
     }
 
+    mixLoudness = now;
     missing = gain == atCeiling ? std::max (0.0f, options.loudness - now) : 0.0f;
     return gain;
 }
@@ -216,7 +218,7 @@ Status Export::writeWaiting()
 {
     if (waiting.empty()) return Ok {};
     const float gain = gainForAll();
-    if (waiting.front().destination == options.file)
+    if (! mixLoudness && waiting.front().destination == options.file)
         if (const float loudness = rendered::loudnessAt (waiting.front().audio->getFile(), gain); loudness > dsp::LoudnessMeter::silence) mixLoudness = loudness;
 
     for (auto& w : waiting)

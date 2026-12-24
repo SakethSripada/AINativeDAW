@@ -613,7 +613,7 @@ index 27fe1c3..c09122f 100644
  
      typeIndex = typeNameToIndex (typeName);
 diff --git a/modules/tracktion_engine/model/tracks/tracktion_AudioTrack.cpp b/modules/tracktion_engine/model/tracks/tracktion_AudioTrack.cpp
-index 9739dd3..838f99e 100644
+index 9739dd3..23fbcf3 100644
 --- a/modules/tracktion_engine/model/tracks/tracktion_AudioTrack.cpp
 +++ b/modules/tracktion_engine/model/tracks/tracktion_AudioTrack.cpp
 @@ -190,16 +190,7 @@ void AudioTrack::initialise()
@@ -639,8 +639,8 @@ index 9739dd3..838f99e 100644
              return true;
  
 -    return false;
-+    // DAW: the same for what the application listens to. Another track's solo doesn't stop its sound for that
-+    return edit.engine.getEngineBehaviour().isHeardByModulators (const_cast<AudioTrack&> (*this));
++    // DAW: the same for what the application listens to, until the track itself is muted
++    return ! isMuted (true) && edit.engine.getEngineBehaviour().isHeardByModulators (const_cast<AudioTrack&> (*this));
  }
  
  juce::Array<Track*> AudioTrack::findSidechainSourceTracks() const
