@@ -1,6 +1,7 @@
 #include "Rearrange.h"
 #include "model/Clips.h"
 #include "model/Sections.h"
+#include "model/SongTime.h"
 
 namespace daw::commands
 {
@@ -29,7 +30,7 @@ std::vector<Placed> placeAll (const std::vector<Piece>& pieces)
 }
 
 //==============================================================================
-Status moveClips (Transaction& t, const std::vector<Placed>& pieces)
+Status moveClips (Transaction& t, const std::vector<Placed>& pieces, const notation::BarMap& newBars)
 {
     auto& project = t.project;
 
@@ -68,7 +69,7 @@ Status moveClips (Transaction& t, const std::vector<Placed>& pieces)
 
         put (clip.number, parts.front());
 
-        if (parts.front().to != clip.start) t.changed (ref, "start", notation::printPosition (project.toPosition (clip.start)), notation::printPosition (project.toPosition (parts.front().to)));
+        if (parts.front().to != clip.start) t.changed (ref, "start", notation::printPosition (project.toPosition (clip.start)), notation::printPosition (newBars.toPosition (parts.front().to)));
         if (parts.front().end - parts.front().from != clip.length) t.changed (ref, "len");
     }
 
@@ -76,11 +77,11 @@ Status moveClips (Transaction& t, const std::vector<Placed>& pieces)
 }
 
 //==============================================================================
-struct Point { Ticks at; float value, curve; bool isJoint = false; };
+struct Point { Ticks at; double value; float curve; bool isJoint = false; };
 
 /** A curve on the new timeline. At a joint it jumps from the value that the part before had
     reached to the value that the next one starts with. */
-std::vector<Point> moveCurve (const std::vector<Point>& points, const std::vector<Placed>& pieces, const std::function<float (Ticks)>& valueAt)
+std::vector<Point> moveCurve (const std::vector<Point>& points, const std::vector<Placed>& pieces, const std::function<double (Ticks)>& valueAt)
 {
     std::vector<Point> result;
 
@@ -147,14 +148,64 @@ void moveAutomation (Transaction& t, const std::vector<Placed>& pieces)
         // A constant value is the same in every order.
         if (std::all_of (points.begin(), points.end(), [&] (auto& p) { return p.value == points.front().value; })) continue;
 
-        const auto moved = moveCurve (points, pieces, [&] (Ticks at) { return te::getValueAt (*parameter, timeOf (at)); });
+        const auto moved = moveCurve (points, pieces, [&] (Ticks at) { return (double) te::getValueAt (*parameter, timeOf (at)); });
         for (int i = curve.getNumPoints(); --i >= 0;) curve.removePoint (i, &t.project.undo());
-        for (auto& p : moved) curve.addPoint (timeOf (p.at), p.value, p.curve, &t.project.undo());
+        for (auto& p : moved) curve.addPoint (timeOf (p.at), (float) p.value, p.curve, &t.project.undo());
     }
 }
 
+std::vector<songtime::TempoChange> moveTempos (const te::Edit& edit, const std::vector<Placed>& pieces)
+{
+    std::vector<Point> points;
+    for (auto& c : songtime::temposOf (edit)) points.push_back ({ c.at, c.bpm, c.glides ? 0.0f : 1.0f });
+    const auto moved = moveCurve (points, pieces, [&] (Ticks at) { return songtime::tempoAt (edit, at); });
+    std::vector<songtime::TempoChange> result;
+
+    for (auto& p : moved)
+    {
+        // Where a glide is cut off, it still gets as far as it had come.
+        if (! result.empty() && result.back().at == p.at)
+        {
+            if (result.size() > 1 && result[result.size() - 2].glides && result.back().bpm != p.value) result.back().at -= 1;
+            else result.pop_back();
+        }
+
+        const bool glides = p.curve < 1.0f;
+        if (result.empty() || result.back().bpm != p.value || result.back().glides || glides) result.push_back ({ p.at, p.value, glides });
+    }
+
+    return result;
+}
+
+notation::BarMap moveMeters (const notation::BarMap& bars, const std::vector<Placed>& pieces)
+{
+    if (bars.changes().size() == 1) return bars;
+    std::vector<notation::BarMap::Change> result;
+    Ticks lastStart = 0;
+
+    const auto add = [&] (Ticks at, const notation::Meter& meter)
+    {
+        if (! result.empty() && result.back().meter == meter) return;
+
+        // A cut in the middle of a bar leaves no line there; the nearest one has to do.
+        const auto bar = result.empty() ? 1 : result.back().bar + (int) std::llround ((double) (at - lastStart) / (double) result.back().meter.bar());
+        if (! result.empty() && bar == result.back().bar) { result.back().meter = meter; return; }
+        lastStart = result.empty() ? 0 : lastStart + (bar - result.back().bar) * result.back().meter.bar();
+        result.push_back ({ bar, meter });
+    };
+
+    for (auto& p : pieces)
+    {
+        add (p.to, bars.at (p.from).meter);
+        for (auto& c : bars.changes())
+            if (c.start > p.from && c.start < p.end) add (p.to + c.start - p.from, c.meter);
+    }
+
+    return notation::BarMap (std::move (result));
+}
+
 //==============================================================================
-Status moveSections (Transaction& t, const std::vector<Placed>& pieces)
+Status moveSections (Transaction& t, const std::vector<Placed>& pieces, const notation::BarMap& newBars)
 {
     struct New { int from; std::string name; Ticks start; bool isCopy; };
     std::vector<New> wanted;
@@ -183,7 +234,7 @@ Status moveSections (Transaction& t, const std::vector<Placed>& pieces)
         {
             if (auto status = sections::setStart (t.project, w.from, w.start); ! status) return status;
             const auto old = std::find_if (before.begin(), before.end(), [&] (auto& s) { return s.number == w.from; })->start;
-            if (old != w.start) t.changed ({ Kind::section, w.from }, "start", notation::printPosition (t.project.toPosition (old)), notation::printPosition (t.project.toPosition (w.start)));
+            if (old != w.start) t.changed ({ Kind::section, w.from }, "start", notation::printPosition (t.project.toPosition (old)), notation::printPosition (newBars.toPosition (w.start)));
         }
         else
         {
@@ -200,8 +251,14 @@ Status moveSections (Transaction& t, const std::vector<Placed>& pieces)
 Status rearrange (Transaction& t, const std::vector<Piece>& pieces)
 {
     const auto placed = placeAll (pieces);
-    if (auto status = moveClips (t, placed); ! status) return status;
+    const auto newBars = moveMeters (t.project.bars(), placed);
+    if (auto status = moveClips (t, placed, newBars); ! status) return status;
     moveAutomation (t, placed);
-    return moveSections (t, placed);
+    if (auto status = moveSections (t, placed, newBars); ! status) return status;
+
+    // Last, because everything has just been put on the beats where it belongs.
+    if (! songtime::hasOneTempo (t.project.edit())) songtime::setTempos (t.project, moveTempos (t.project.edit(), placed));
+    if (newBars.changes() != t.project.bars().changes()) songtime::setMeters (t.project, newBars);
+    return Ok {};
 }
 }

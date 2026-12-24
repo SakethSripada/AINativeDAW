@@ -69,7 +69,7 @@ void NotesCanvas::paintGrid (juce::Graphics& g, juce::Rectangle<int> visible) co
         else if (state.isFolded && state.key)       line (bottom, colour::canvas);
     }
 
-    const auto bar = workspace.scene.bar();
+    const auto bar = workspace.scene.barIn (workspace.selection.pattern());
     const auto step = visibleGrid (state.grid, state.axis, bar);
 
     for (Ticks t = snap::down (state.axis.toTicks (visible.getX() - 1), step); ; t += step)
@@ -373,13 +373,13 @@ Hint NotesCanvas::hintAt (juce::Point<int> p, juce::ModifierKeys mods)
 
     if (! hit)
     {
-        const auto place = pitchName (pitchAt ((float) p.y), state.key) + ", " + barText (workspace.scene, juce::jmax<Ticks> (0, timeAt ((float) p.x)));
+        const auto place = pitchName (pitchAt ((float) p.y), state.key) + ", " + barText (workspace.scene.barsIn (workspace.selection.pattern()), juce::jmax<Ticks> (0, timeAt ((float) p.x)));
         if (mods.isCommandDown())   return { place, { { "Drag", "Select" }, { "Wheel", "Zoom" } } };
         if (tool == Tool::draw)     return { place, { { "Click", "Add note" }, { "Drag", "Set length" }, { "Right drag", "Delete" } } };
         return { place, { { "Click", workspace.selection.notes().empty() ? "Add note" : "Select none" }, { "Drag", "Select" }, { "Ctrl wheel", "Zoom" }, { "Middle drag", "Pan" } } };
     }
 
-    const auto subject = pitchName (hit.note->pitch, state.key) + ", velocity " + juce::String (hit.note->velocity) + ", " + lengthText (workspace.scene, hit.note->length);
+    const auto subject = pitchName (hit.note->pitch, state.key) + ", velocity " + juce::String (hit.note->velocity) + ", " + lengthText (workspace.scene.barsIn (workspace.selection.pattern()), hit.note->length);
     if (tool == Tool::slice)        return { subject, { { "Click", "Cut" }, { "Alt", "Ignore grid" } } };
     if (tool == Tool::mute)         return { subject, { { "Click", hit.note->mute ? "Unmute" : "Mute" } } };
     if (mods.isShiftDown())         return { subject, { { "Drag", "Copy" } } };

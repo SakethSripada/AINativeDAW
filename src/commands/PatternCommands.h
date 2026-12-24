@@ -99,7 +99,7 @@ notation::NotesContext notesContext (const Project&, const juce::ValueTree& patt
 
 /** The notes meant for a pattern. If they are written as text and a lane is wrong, the error
     names the lanes it has. */
-Result<notation::ChannelNotes> readNotes (const Project&, const juce::ValueTree& pattern, const Notes&);
+Result<notation::ChannelNotes> readNotes (const Project&, const juce::ValueTree& pattern, const Notes&, std::optional<notation::Ticks> ticksPerBar = {});
 
 void addPatternCommands (Registry&);
 }

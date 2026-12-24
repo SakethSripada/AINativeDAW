@@ -1,6 +1,7 @@
 #include "EngineHost.h"
 #include "devices/DevicePlugin.h"
 #include "engine/TrackTap.h"
+#include "model/AudioClips.h"
 #include "model/Patterns.h"
 #include "modulation/FollowerNode.h"
 
@@ -31,6 +32,9 @@ public:
 
     bool canScanPluginsOutOfProcess() override { return true; }
 
+    // Notes, clips and files keep their speed when the meter changes from 4/4 to 6/8.
+    bool lengthOfOneBeatDependsOnTimeSignature() override { return false; }
+
     std::optional<std::chrono::milliseconds> getPluginScanTimeout() override
     {
         return std::chrono::seconds (60);
@@ -59,6 +63,12 @@ public:
             return patterns::createPlaybackSequence (clip);
 
         return EngineBehaviour::createPlaybackMidiSequence (list, clip, timeBase, generateMPE);
+    }
+
+    std::vector<te::tempo::TempoChange> getTemposOfFile (te::AudioClipBase& clip) override
+    {
+        const auto* wave = dynamic_cast<const te::WaveAudioClip*> (&clip);
+        return wave != nullptr ? audioclips::temposOf (*wave) : std::vector<te::tempo::TempoChange> {};
     }
 
     te::Modifier* createModulator (te::Edit& edit, const juce::ValueTree& state) override   { return new modulation::Modulator (edit, state); }

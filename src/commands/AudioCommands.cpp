@@ -1,7 +1,9 @@
 #include "AudioCommands.h"
 #include "base/Text.h"
+#include "commands/WarpCommands.h"
 #include "commands/Properties.h"
 #include "model/Clips.h"
+#include "model/SongTime.h"
 
 namespace daw::commands
 {
@@ -77,9 +79,36 @@ std::vector<PropertyInfo> makeProperties()
         [] (const Project& p, Ref ref) { return readingAt (p, ref).followsTempo; },
         [] (Transaction& t, Ref ref, bool on) { changeReading (t, ref, [=] (Reading& r) { r.followsTempo = on; }); }));
 
-    list.push_back (numberProperty (Kind::clip, "tempo", "The file's own tempo, for follow", { 20, 400, Unit::beatsPerMinute },
+    list.push_back (numberProperty (Kind::clip, "tempo", "The file's own tempo, for follow. Setting it takes the place of warp markers, except for the first", { 20, 400, Unit::beatsPerMinute },
         [] (const Project& p, Ref ref) { return readingAt (p, ref).fileTempo; },
-        [] (Transaction& t, Ref ref, double tempo) { changeReading (t, ref, [=] (Reading& r) { r.fileTempo = tempo; }); }));
+        [] (Transaction& t, Ref ref, double tempo) { changeReading (t, ref, [=] (Reading& r) { r.fileTempo = tempo; if (r.markers.size() > 1) r.markers.resize (1); }); }));
+
+    list.push_back (textProperty (Kind::clip, "warp", "Where beats are in the file, counted from 1: '0.41s=1 21.05s=33'. Empty when the tempo is the same all through and starts with the file",
+        [] (const Project& p, Ref ref) { return printMarkers (readingAt (p, ref).markers); },
+        [] (Transaction& t, Ref ref, const std::string& text) -> Status
+        {
+            const auto markers = parseMarkers (text);
+            if (! markers) return markers.error();
+            const double seconds = audioclips::fileSeconds (clipAt (t.project, ref));
+            if (! markers->empty() && markers->back().seconds > seconds) return Error { "the file is only " + printNumber (seconds, Unit::seconds) + " long" };
+
+            changeReading (t, ref, [&] (Reading& r)
+            {
+                r.markers = *markers;
+                r.fileTempo = r.beats().tempo();
+                if (! markers->empty()) r.followsTempo = true;
+            });
+
+            return Ok {};
+        }));
+
+    list.push_back (numberProperty (Kind::clip, "loopFrom", "Start of the part of the file that loops", { 0, 36000, Unit::seconds },
+        [] (const Project& p, Ref ref) { return readingAt (p, ref).loopFrom; },
+        [] (Transaction& t, Ref ref, double seconds) { changeReading (t, ref, [=] (Reading& r) { r.loopFrom = seconds; }); }));
+
+    list.push_back (numberProperty (Kind::clip, "loopTo", "End of the part of the file that loops; 0 for the end of the file", { 0, 36000, Unit::seconds },
+        [] (const Project& p, Ref ref) { return readingAt (p, ref).loopTo; },
+        [] (Transaction& t, Ref ref, double seconds) { changeReading (t, ref, [=] (Reading& r) { r.loopTo = seconds; }); }));
 
     auto speed = numberProperty (Kind::clip, "speed", "Speed of a clip that doesn't follow the song", { 25, 400, Unit::percent },
         [] (const Project& p, Ref ref) { return readingAt (p, ref).speed * 100.0; },
@@ -111,6 +140,7 @@ std::vector<PropertyInfo> makeProperties()
 /** Whether a new clip would have this value, so that lists can leave it out. */
 bool isUsual (const PropertyInfo& property, const std::string& value)
 {
+    if (property.name == "warp")      return value.empty();
     if (property.name == "keepPitch") return value == "on";
     if (property.name == "speed")     return value == "100%";
     if (property.type == PropertyInfo::Type::toggle) return value == "off";
@@ -142,13 +172,24 @@ Result<ClipRef> AudioAdd::run (Transaction& t, const Args& a)
     if (! info) return info.error();
 
     const auto start = t.project.toTicks (a.at);
-    auto& tempo = t.project.edit().tempoSequence;
     Reading reading;
-    reading.followsTempo = reading.loops = a.tempo || info->tempo;
-    reading.fileTempo = reading.followsTempo ? wholeBeats (a.tempo ? *a.tempo : *info->tempo, info->seconds)
-                                             : tempo.getBpmAt (tempo.toTime (te::BeatPosition::fromBeats (notation::toBeats (start))));
 
-    const auto* clip = audioclips::add (t.project, *track, *file, file->getFileNameWithoutExtension(), start, a.len ? std::optional (a.len->ticks) : std::nullopt, reading);
+    const bool isFitted = a.fit.value_or (false);
+
+    if (isFitted)
+    {
+        auto fit = fitTo (t.project, *file, start, true);
+        if (! fit) return fit.error();
+        if (! fit->isFound) fit->reading.fileTempo = songtime::tempoAt (t.project.edit(), start);      // as it is; not every sound has a beat
+        reading = std::move (fit->reading);
+        t.notice (file->getFileName().toStdString() + ": " + fit->summary);
+    }
+    else reading.followsTempo = reading.loops = a.tempo || info->tempo;
+
+    if (! isFitted) reading.fileTempo = reading.followsTempo ? wholeBeats (a.tempo ? *a.tempo : *info->tempo, info->seconds)
+                                             : songtime::tempoAt (t.project.edit(), start);
+
+    const auto* clip = audioclips::add (t.project, *track, *file, file->getFileNameWithoutExtension(), start, a.len ? std::optional (a.len->from (t.project.bars(), start)) : std::nullopt, reading);
     if (clip == nullptr) return Error { "the clip could not be added" };
 
     const ClipRef ref { Project::numberOf (clip->state) };
@@ -171,7 +212,12 @@ std::string describeAudioClip (const Project& p, Ref ref)
     for (auto& property : audioClipProperties())
     {
         if (property.name == "name" || property.name == "file" || (property.name == "tempo" && ! clip.audio->getAutoTempo())) continue;
-        if (const auto current = property.get (p, ref); ! isUsual (property, current)) text += " " + property.name + "=" + current;
+        const auto current = property.get (p, ref);
+        if (isUsual (property, current)) continue;
+
+        // A song that wasn't played to a click has hundreds of markers.
+        const auto markers = property.name == "warp" ? std::count (current.begin(), current.end(), '=') : 0;
+        text += " " + property.name + "=" + (markers > 4 ? std::to_string (markers) + " markers" : markers > 0 ? "'" + current + "'" : current);
     }
 
     return text + (clip.mute ? " mute" : "") + (audioclips::isMissing (*clip.audio) ? " (file is missing)" : "");

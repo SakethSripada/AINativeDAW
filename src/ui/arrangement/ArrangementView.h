@@ -3,6 +3,7 @@
 #include "ui/arrangement/ArrangementCanvas.h"
 #include "ui/arrangement/ClipActions.h"
 #include "ui/arrangement/SectionStrip.h"
+#include "ui/arrangement/SongTimeStrip.h"
 #include "ui/arrangement/TrackList.h"
 #include "ui/controls/Choice.h"
 #include "ui/controls/TimeRuler.h"
@@ -36,6 +37,8 @@ public:
     ArrangementCanvas& timeline()           { return canvas; }
     TrackList& trackList()                  { return list; }
     SectionStrip& sectionStrip()            { return sections; }
+    SongTimeStrip& songTimeStrip()          { return songTime; }
+
     /** Scrolls, and zooms out if needed, until a part of the song is in view. */
     void reveal (TimeRange);
 
@@ -53,6 +56,7 @@ private:
     ArrangementCanvas canvas;
     TrackList list;
     SectionStrip sections;
+    SongTimeStrip songTime;
     TimeRuler ruler;
 
     Segmented tools;
@@ -67,7 +71,7 @@ private:
     void zoom (double factor);
     void showClipMenu (int clip, Ticks at);
     void showRulerMenu (Ticks at);
-    int rulersHeight() const;
+    int sectionsHeight() const, rulersHeight() const;
     void askForPatternName (int pattern);
     void updateGrids();
 

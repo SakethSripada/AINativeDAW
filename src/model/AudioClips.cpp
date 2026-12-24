@@ -1,27 +1,40 @@
 #include "AudioClips.h"
+#include "SongTime.h"
 
 namespace daw::audioclips
 {
 namespace
 {
-double tempoAt (const te::WaveAudioClip& clip)      { return clip.edit.tempoSequence.getBpmAt (clip.getPosition().getStart()); }
-
 /** Rounded up, so that the last samples aren't cut off. */
-Ticks ticksFor (double seconds, double secondsPerBeat)
-{
-    return std::max<Ticks> (1, (Ticks) std::ceil (seconds / secondsPerBeat * (double) notation::ticksPerBeat - 0.5));
-}
-
-te::TimePosition timeAt (const te::Edit& edit, Ticks t)     { return edit.tempoSequence.toTime (te::BeatPosition::fromBeats (notation::toBeats (t))); }
+Ticks wholeTicks (double ticks)                             { return std::max<Ticks> (1, (Ticks) std::ceil (ticks - 0.5)); }
 
 Ticks startOf (const te::WaveAudioClip& clip)               { return notation::fromBeats (clip.getStartBeat().inBeats()); }
-Ticks lengthOf (const te::WaveAudioClip& clip)              { return notation::fromBeats (clip.getEndBeat().inBeats()) - startOf (clip); }
+Ticks endOf (const te::WaveAudioClip& clip)                 { return notation::fromBeats (clip.getEndBeat().inBeats()); }
 
-void setRange (te::WaveAudioClip& clip, Ticks start, Ticks length, double offset, const Reading& r)
+/** The part that repeats, in the file as the clip reads it. */
+std::pair<double, double> loopOf (const Reading& r, double total)
 {
-    const te::TimeRange range { timeAt (clip.edit, start), timeAt (clip.edit, start + length) };
-    const double songTempo = clip.edit.tempoSequence.getBpmAt (range.getStart());
-    clip.setPosition ({ range, te::TimeDuration::fromSeconds (offset / r.secondsPerBeat (songTempo) * 60.0 / songTempo) });
+    const double from = juce::jlimit (0.0, total, r.loopFrom), to = r.loopTo > from ? std::min (r.loopTo, total) : total;
+    return r.reversed ? std::pair (total - to, total - from) : std::pair (from, to);
+}
+
+FileBeats beatsHeard (const Reading& r, double total)       { return r.reversed ? r.beats().reversed (total) : r.beats(); }
+
+/** Whether two readings go through the file at the same rate. */
+bool isSameRate (const Reading& a, const Reading& b)
+{
+    if (a.followsTempo != b.followsTempo) return false;
+    return a.followsTempo ? a.fileTempo == b.fileTempo && a.markers == b.markers : a.speed == b.speed;
+}
+
+void setRange (te::WaveAudioClip& clip, Ticks start, Ticks length, const Reading& r)
+{
+    const auto range = songtime::toTimeRange (clip.edit, start, length);
+    const double total = fileSeconds (clip), from = r.loops ? loopOf (r, total).first : 0.0;        // the engine counts from there
+    const auto beats = beatsHeard (r, total);
+
+    clip.setPosition ({ range, r.followsTempo ? songtime::offsetTime (clip.edit, range.getStart(), beats.beatsAt (r.offset) - beats.beatsAt (from))
+                                              : te::TimeDuration::fromSeconds ((r.offset - from) / r.speed) });
 }
 
 /** Tells the engine how to read the file, without moving the clip. */
@@ -29,11 +42,16 @@ void configure (te::WaveAudioClip& clip, const Reading& r)
 {
     auto* undo = &clip.edit.getUndoManager();
     const double seconds = fileSeconds (clip);
+    const auto beats = beatsHeard (r, seconds);
 
     // Looping is measured in beats or in time, depending on the rest, so it is set last.
     clip.disableLooping();
     clip.state.setProperty (ids::fileTempo, r.fileTempo, undo);
-    if (seconds > 0) clip.getLoopInfo().setNumBeats (seconds * r.fileTempo / 60.0);
+    const auto set = [&] (const juce::Identifier& id, const juce::var& value, bool isUsual) { if (isUsual) clip.state.removeProperty (id, undo); else clip.state.setProperty (id, value, undo); };
+    set (ids::fileBeats, juce::String (printMarkers (r.markers)), r.markers.empty());
+    set (ids::loopFrom, r.loopFrom, r.loopFrom <= 0);
+    set (ids::loopTo, r.loopTo, r.loopTo <= 0);
+    if (seconds > 0) clip.getLoopInfo().setNumBeats (beats.beatsAt (seconds));
 
     clip.setAutoTempo (r.followsTempo);
     if (! r.followsTempo) clip.setSpeedRatio (r.speed);
@@ -48,13 +66,107 @@ void configure (te::WaveAudioClip& clip, const Reading& r)
 
     if (r.loops && seconds > 0)
     {
-        if (r.followsTempo) clip.setLoopRangeBeats ({ te::BeatPosition(), te::BeatDuration::fromBeats (clip.getLoopInfo().getNumBeats()) });
-        else                clip.setLoopRange ({ te::TimePosition(), te::TimeDuration::fromSeconds (seconds / r.speed) });
+        const auto [from, to] = loopOf (r, seconds);
+        const double first = beats.beatsAt (from);
+        if (r.followsTempo) clip.setLoopRangeBeats ({ te::BeatPosition::fromBeats (first), te::BeatDuration::fromBeats (beats.beatsAt (to) - first) });
+        else                clip.setLoopRange ({ te::TimePosition::fromSeconds (from / r.speed), te::TimeDuration::fromSeconds ((to - from) / r.speed) });
     }
 
     clip.state.setProperty (ids::loops, r.loops, undo);
 }
+
+/** The offset has to be in the file, and in its loop if it has one. */
+Reading withOffset (Reading r, double offset, double total)
+{
+    if (total <= 0) return r;
+    const auto [from, to] = loopOf (r, total);
+    r.offset = r.loops ? from + std::fmod (std::fmod (offset - from, to - from) + to - from, to - from) : juce::jlimit (0.0, total * 0.999, offset);
+    return r;
 }
+}
+
+//==============================================================================
+Timing::Timing (const te::Edit& e, Ticks clipStart, const Reading& r, double fileSeconds)
+    : edit (e), reading (r), beats (beatsHeard (r, fileSeconds)), total (fileSeconds), startBeats (notation::toBeats (clipStart))
+{
+    startSeconds = songtime::toTime (edit, clipStart).inSeconds();
+    offset = measure (r.offset);
+
+    if (r.loops && total > 0)
+    {
+        const auto [from, to] = loopOf (r, total);
+        loopStart = measure (from);
+        loopLength = measure (to) - loopStart;
+    }
+}
+
+double Timing::measure (double seconds) const               { return reading.followsTempo ? beats.beatsAt (seconds) : seconds; }
+double Timing::secondsOf (double measured) const            { return reading.followsTempo ? beats.secondsAt (measured) : measured; }
+double Timing::wrapped (double m) const                     { return loopLength > 0 && m >= loopStart + loopLength ? loopStart + std::fmod (m - loopStart, loopLength) : m; }
+
+double Timing::measuredAt (double songBeats) const
+{
+    if (reading.followsTempo) return offset + songBeats - startBeats;
+    return offset + (edit.tempoSequence.toTime (te::BeatPosition::fromBeats (songBeats)).inSeconds() - startSeconds) * reading.speed;
+}
+
+double Timing::secondsAt (Ticks t) const                    { return secondsOf (wrapped (measuredAt (notation::toBeats (t)))); }
+
+double Timing::ticksAt (double seconds) const
+{
+    const double passed = measure (seconds) - offset;
+    const double songBeats = reading.followsTempo ? startBeats + passed
+                                                  : edit.tempoSequence.toBeats (te::TimePosition::fromSeconds (startSeconds + passed / reading.speed)).inBeats();
+    return songBeats * (double) notation::ticksPerBeat;
+}
+
+std::vector<Timing::Line> Timing::lines (Ticks from, Ticks end) const
+{
+    // Everything bends where the song's tempo changes, the file's does, or a loop starts again.
+    std::vector<double> bends { notation::toBeats (from), notation::toBeats (end) };
+    const double first = bends[0], last = bends[1];
+    const auto add = [&] (double b) { if (b > first && b < last) bends.push_back (b); };
+
+    if (! reading.followsTempo)
+        for (auto position = te::createPosition (edit.tempoSequence); position.next();) add (position.getBeats().inBeats());
+
+    const auto addPlace = [&] (double measured)
+    {
+        const double at = reading.followsTempo ? startBeats + measured - offset
+                                               : edit.tempoSequence.toBeats (te::TimePosition::fromSeconds (startSeconds + (measured - offset) / reading.speed)).inBeats();
+        add (at);
+        return at < last;
+    };
+
+    // The first pass counts from the offset; later ones from the start of the loop.
+    constexpr int mostPasses = 4000;
+    const int passes = loopLength > 0 ? std::min (mostPasses, (int) std::ceil ((measuredAt (last) - loopStart) / loopLength)) : 1;
+
+    for (int pass = 0; pass < passes; ++pass)
+    {
+        if (pass > 0 && ! addPlace (loopStart + pass * loopLength)) break;
+        if (reading.followsTempo)
+            for (auto& part : beats.parts())
+                if (part.beats > 0 && (loopLength <= 0 || (part.beats > loopStart && part.beats < loopStart + loopLength))) addPlace (part.beats + pass * loopLength);
+    }
+
+    std::ranges::sort (bends);
+    std::vector<Line> result;
+
+    for (std::size_t i = 0; i + 1 < bends.size(); ++i)
+    {
+        const double length = bends[i + 1] - bends[i];
+        if (length < 1.0e-6) continue;
+
+        // Read inside the line, because its ends can be the end of the loop as well as its start.
+        const double a = secondsOf (wrapped (measuredAt (bends[i] + length * 0.25))), b = secondsOf (wrapped (measuredAt (bends[i] + length * 0.75)));
+        const double perBeat = (b - a) / (length * 0.5);
+        result.push_back ({ notation::fromBeats (bends[i]), a - perBeat * length * 0.25, perBeat / (double) notation::ticksPerBeat });
+    }
+
+    return result;
+}
+
 
 Result<FileInfo> examine (te::Engine& engine, const juce::File& file)
 {
@@ -88,7 +200,7 @@ te::WaveAudioClip* add (Project& project, te::AudioTrack& track, const juce::Fil
                         Ticks start, std::optional<Ticks> length, const Reading& reading)
 {
     auto& edit = project.edit();
-    const te::ClipPosition oneBeat { { timeAt (edit, start), timeAt (edit, start + notation::ticksPerBeat) }, {} };
+    const te::ClipPosition oneBeat { songtime::toTimeRange (edit, start, notation::ticksPerBeat), {} };
     const auto clip = track.insertWaveClip (name, file, oneBeat, false);
     if (clip == nullptr) return nullptr;
 
@@ -97,12 +209,12 @@ te::WaveAudioClip* add (Project& project, te::AudioTrack& track, const juce::Fil
     clip->setUsesProxy (false);
     clip->setFadeIn ({});                       // the engine's own would soften a drum's attack
     clip->setFadeOut ({});
+    if (reading.reversed) clip->setIsReversed (true);
     configure (*clip, reading);
 
-    const auto secondsPerBeat = reading.secondsPerBeat (tempoAt (*clip));
-    const auto rest = ticksFor (fileSeconds (*clip) - reading.offset, secondsPerBeat);
-    setRange (*clip, start, reading.loops ? length.value_or (rest) : std::min (rest, length.value_or (rest)), reading.offset, reading);
-    if (reading.reversed) clip->setIsReversed (true);
+    const double total = fileSeconds (*clip);
+    const auto rest = wholeTicks (Timing (edit, start, reading, total).ticksAt (reading.loops ? loopOf (reading, total).second : total) - (double) start);
+    setRange (*clip, start, reading.loops ? length.value_or (rest) : std::min (rest, length.value_or (rest)), reading);
     return clip.get();
 }
 
@@ -111,52 +223,106 @@ Reading readingOf (const te::WaveAudioClip& clip)
     Reading r;
     r.followsTempo = clip.getAutoTempo();
     r.fileTempo = clip.state.getProperty (ids::fileTempo, r.fileTempo);
+    if (const auto markers = parseMarkers (clip.state[ids::fileBeats].toString().toStdString())) r.markers = *markers;
     r.speed = clip.getAutoTempo() ? 1.0 : clip.getSpeedRatio();
     r.keepsPitch = clip.state.getProperty (ids::keepsPitch, true);
     r.pitch = clip.getPitchChange();
     if (! r.followsTempo && ! r.keepsPitch && clip.getTimeStretchMode() != te::TimeStretcher::disabled) r.pitch -= 12.0 * std::log2 (r.speed);
     r.loops = clip.state[ids::loops];
+    r.loopFrom = clip.state[ids::loopFrom];
+    r.loopTo = clip.state[ids::loopTo];
     r.reversed = clip.getIsReversed();
 
-    const double tempo = tempoAt (clip);
-    r.offset = clip.getPosition().getOffset().inSeconds() * tempo / 60.0 * r.secondsPerBeat (tempo);
+    const auto position = clip.getPosition();
+    const double total = fileSeconds (clip), from = r.loops ? loopOf (r, total).first : 0.0;
+    const auto beats = beatsHeard (r, total);
+    r.offset = r.followsTempo ? beats.secondsAt (beats.beatsAt (from) + position.getOffset().inSeconds() * clip.edit.tempoSequence.getBpmAt (position.getStart()) / 60.0)
+                              : from + position.getOffset().inSeconds() * r.speed;
     return r;
+}
+
+Timing timingOf (const te::WaveAudioClip& clip)             { return Timing (clip.edit, startOf (clip), readingOf (clip), fileSeconds (clip)); }
+
+Place placeOf (const te::WaveAudioClip& clip)
+{
+    Place p { endOf (clip) - startOf (clip), readingOf (clip) };
+    p.keepsSeconds = ! p.reading.followsTempo && ! p.reading.loops;
+    if (p.keepsSeconds) p.lastSecond = Timing (clip.edit, startOf (clip), p.reading, fileSeconds (clip)).secondsAt (endOf (clip));
+    return p;
+}
+
+void put (te::WaveAudioClip& clip, Ticks start, const Place& p)
+{
+    auto length = p.length;
+
+    if (p.keepsSeconds)
+    {
+        // Rounding must not creep in when a clip is only moved.
+        const Timing there (clip.edit, start, p.reading, fileSeconds (clip));
+        const auto wanted = there.ticksAt (p.lastSecond) - (double) start;
+        if (std::abs (wanted - (double) length) > 1.0) length = wholeTicks (wanted);
+    }
+
+    setRange (clip, start, length, p.reading);
 }
 
 void setReading (Project&, te::WaveAudioClip& clip, const Reading& next)
 {
     const auto before = readingOf (clip);
-    const auto start = startOf (clip), length = lengthOf (clip);
-    const double tempo = tempoAt (clip), secondsPerBeat = next.secondsPerBeat (tempo), total = fileSeconds (clip);
-    auto wanted = next;
+    const auto start = startOf (clip), length = endOf (clip) - start;
+    const double total = fileSeconds (clip);
+    const double played = Timing (clip.edit, start, before, total).secondsAt (start + length) - before.offset;
     configure (clip, next);
 
-    if (total > 0) wanted.offset = next.loops ? std::fmod (next.offset, total) : juce::jlimit (0.0, total * 0.999, next.offset);
+    const auto wanted = withOffset (next, next.offset, total);
     auto newLength = length;
 
     if (! next.loops)
     {
-        const double played = notation::toBeats (length) * before.secondsPerBeat (tempo);
-        if (secondsPerBeat != before.secondsPerBeat (tempo)) newLength = ticksFor (played, secondsPerBeat);
-        if (total > 0) newLength = std::min (newLength, ticksFor (total - wanted.offset, secondsPerBeat));
+        const Timing timing (clip.edit, start, wanted, total);
+        if (! before.loops && ! isSameRate (before, next)) newLength = wholeTicks (timing.ticksAt (wanted.offset + played) - (double) start);
+        if (total > 0) newLength = std::min (newLength, wholeTicks (timing.ticksAt (total) - (double) start));
     }
 
-    setRange (clip, start, newLength, wanted.offset, next);
+    setRange (clip, start, newLength, wanted);
+}
+
+void trim (Project&, te::WaveAudioClip& clip, Ticks start, Ticks end)
+{
+    const auto [first, last] = limitsOf (clip);
+    start = std::max (start, first);
+    end = std::max (start + 1, std::min (end, last));
+
+    const auto before = startOf (clip);
+    auto reading = readingOf (clip);
+    const double total = fileSeconds (clip);
+
+    if (start != before)
+    {
+        // Before the start of a loop comes its end.
+        const Timing timing (clip.edit, before, reading, total);
+        auto from = start;
+        if (reading.loops && start < before)
+            if (const auto once = (Ticks) std::llround (timing.ticksAt (loopOf (reading, total).second) - timing.ticksAt (loopOf (reading, total).first)); once > 0)
+                from += ((before - start) / once + 1) * once;
+        reading = withOffset (reading, timing.secondsAt (from), total);
+    }
+
+    setRange (clip, start, end - start, reading);
 }
 
 void setReversed (Project&, te::WaveAudioClip& clip, bool reversed)
 {
     auto r = readingOf (clip);
     if (r.reversed == reversed) return;
-    const auto start = startOf (clip), length = lengthOf (clip);
+    const auto start = startOf (clip), length = endOf (clip) - start;
+    const double total = fileSeconds (clip), last = Timing (clip.edit, start, r, total).secondsAt (start + length);
 
-    const double total = fileSeconds (clip), played = notation::toBeats (length) * r.secondsPerBeat (tempoAt (clip));
-    const double last = r.offset + played;
-    r.offset = total <= 0 ? 0 : r.loops ? std::fmod (total - std::fmod (last, total), total) : std::max (0.0, total - last);
-
+    r.reversed = reversed;
+    r = withOffset (r, total - last, total);
     clip.setIsReversed (reversed);
     configure (clip, r);                        // the engine has moved the offset, the end and the loop too
-    setRange (clip, start, length, r.offset, r);
+    setRange (clip, start, length, r);
 }
 
 void setFile (Project& project, te::WaveAudioClip& clip, const juce::File& file)
@@ -169,10 +335,20 @@ void setFile (Project& project, te::WaveAudioClip& clip, const juce::File& file)
 std::pair<Ticks, Ticks> limitsOf (const te::WaveAudioClip& clip)
 {
     const auto r = readingOf (clip);
-    const double total = fileSeconds (clip), secondsPerBeat = r.secondsPerBeat (tempoAt (clip));
+    const double total = fileSeconds (clip);
     if (r.loops || total <= 0) return { 0, std::numeric_limits<Ticks>::max() };
 
     const auto start = startOf (clip);
-    return { std::max<Ticks> (0, start - (Ticks) std::floor (r.offset / secondsPerBeat * (double) notation::ticksPerBeat + 0.5)), start + ticksFor (total - r.offset, secondsPerBeat) };
+    const Timing timing (clip.edit, start, r, total);
+    return { std::max<Ticks> (0, (Ticks) std::ceil (timing.ticksAt (0) - 0.5)), start + wholeTicks (timing.ticksAt (total) - (double) start) };
+}
+
+std::vector<te::tempo::TempoChange> temposOf (const te::WaveAudioClip& clip)
+{
+    if (! clip.state.hasProperty (ids::fileBeats)) return {};
+    const auto beats = beatsHeard (readingOf (clip), fileSeconds (clip));
+    std::vector<te::tempo::TempoChange> tempos;
+    for (auto& part : beats.parts()) tempos.push_back ({ te::BeatPosition::fromBeats (part.beats), part.tempo, 1.0f });
+    return tempos;
 }
 }

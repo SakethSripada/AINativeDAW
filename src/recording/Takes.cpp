@@ -2,6 +2,7 @@
 #include "commands/PatternCommands.h"
 #include "model/AudioClips.h"
 #include "model/Patterns.h"
+#include "model/SongTime.h"
 
 namespace daw::recording
 {
@@ -53,16 +54,17 @@ Ref overdub (Transaction& t, const patterns::Placement& clip, const NoteTake& ta
 
 Result<Ref> newClip (Transaction& t, const NoteTake& take)
 {
+    const auto map = t.project.bars();
     const auto bar = t.project.ticksPerBar();
-    const auto start = take.start / bar * bar;
-    auto end = take.isLoop ? take.end : start + bar;
+    const auto start = map.snapDown (take.start, bar);
+    auto end = take.isLoop ? take.end : map.next (start, bar);
     notation::ChannelNotes notes;
 
     for (auto note : take.notes)
     {
         // A note that is let go a little after the bar line doesn't make the pattern a bar longer.
         const auto lastUse = std::max (note.start + 1, note.start + note.length - notation::ticksPerBeat / 2);
-        if (! take.isLoop) end = std::max (end, start + (lastUse - start + bar - 1) / bar * bar);
+        if (! take.isLoop) end = std::max (end, map.snapUp (lastUse, bar));
         note.start -= start;
         notes[take.track].push_back (note);
     }
@@ -83,7 +85,7 @@ Result<Ref> newClip (Transaction& t, const AudioTake& take)
 
     // Should the clip be told to follow the song's tempo later, it starts from this one.
     audioclips::Reading reading;
-    reading.fileTempo = track->edit.tempoSequence.getBpmAt (track->edit.tempoSequence.toTime (te::BeatPosition::fromBeats (notation::toBeats (take.start))));
+    reading.fileTempo = songtime::tempoAt (track->edit, take.start);
 
     const auto* clip = audioclips::add (t.project, *track, take.files.back(), track->getName(), take.start, take.length, reading);
     if (clip == nullptr) return Error { "the recording could not be read: " + take.files.back().getFullPathName().toStdString() };

@@ -25,6 +25,9 @@ struct MusicalKey
     bool prefersFlats() const;
 };
 
+/** The shortest way from one key to another, in semitones. A minor key fits where its relative major does. */
+int semitonesToFit (MusicalKey from, MusicalKey to);
+
 /** "C4" for 60, with the flats or sharps that suit the key. */
 juce::String pitchName (int pitch, const std::optional<MusicalKey>& = {});
 

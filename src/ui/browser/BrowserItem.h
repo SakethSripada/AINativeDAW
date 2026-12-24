@@ -18,6 +18,7 @@ struct BrowserItem
     library::SoundFacts facts;
     double seconds = 0;                         // 0 if it isn't known yet
     juce::Range<double> part;                   // seconds; empty for the whole file
+    bool isSynced = false;                      // brought to the song's tempo and key when it is placed as a clip
 
     // Of a device or preset.
     std::string device;                         // the device's type, or the name of a plugin

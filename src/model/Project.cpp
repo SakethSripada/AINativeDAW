@@ -1,4 +1,5 @@
 #include "Project.h"
+#include "SongTime.h"
 #include "Clips.h"
 #include "Patterns.h"
 #include "Sections.h"
@@ -387,27 +388,8 @@ te::AutomatableEditItem* Project::parameterOwner (Ref ref) const
 }
 
 //==============================================================================
-notation::Ticks Project::ticksPerBar() const
-{
-    return content->tempoSequence.getTimeSig (0)->numerator.get() * notation::ticksPerBeat;
-}
-
-notation::Ticks Project::toTicks (const notation::Position& p) const
-{
-    te::tempo::BarsAndBeats position;
-    position.bars = p.bar - 1;
-    return notation::fromBeats (content->tempoSequence.toBeats (position).inBeats()) + p.beat - notation::ticksPerBeat;
-}
-
-notation::Position Project::toPosition (notation::Ticks ticks) const
-{
-    auto& tempo = content->tempoSequence;
-
-    // Nudge past the bar line before truncating: the conversion goes through seconds.
-    const auto nudged = te::BeatPosition::fromBeats (notation::toBeats (ticks) + 0.25 / (double) notation::ticksPerBeat);
-    notation::Position position { tempo.toBarsAndBeats (tempo.toTime (nudged)).bars + 1 };
-    position.beat = notation::ticksPerBeat;
-    position.beat += ticks - toTicks (position);
-    return position;
-}
+notation::BarMap Project::bars() const                                      { return songtime::barsOf (*content); }
+notation::Ticks Project::ticksPerBar() const                                { return bars().changes().front().meter.bar(); }
+notation::Ticks Project::toTicks (const notation::Position& p) const        { return bars().toTicks (p); }
+notation::Position Project::toPosition (notation::Ticks ticks) const        { return bars().toPosition (ticks); }
 }

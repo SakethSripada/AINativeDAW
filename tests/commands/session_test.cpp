@@ -1,3 +1,4 @@
+#include "dsp/SyntheticSong.h"
 #include "SessionFixture.h"
 #include "commands/DeviceCommands.h"
 #include "commands/PatternCommands.h"
@@ -57,6 +58,11 @@ TEST_CASE_METHOD (Fixture, "every documented example works and undoes completely
     const auto samples = juce::File::createTempFile ("samples");
     REQUIRE (samples.createDirectory());
     daw::test::writeConstant (samples.getChildFile ("break 120bpm.wav"), 0.5f, 88200);
+    const auto song = daw::dsp::test::SyntheticSong::make ({ .bars = 4 });
+    daw::test::writeAudio (samples.getChildFile ("song.wav"), song.audio);
+    std::vector<float> tone (44100);
+    for (std::size_t i = 0; i < tone.size(); ++i) tone[i] = 0.5f * std::sin ((float) i * 220.0f * juce::MathConstants<float>::twoPi / 44100.0f);
+    daw::test::writeAudio (samples.getChildFile ("tone.wav"), tone);
 
     for (auto& command : Registry::get().commands())
     {

@@ -57,4 +57,10 @@ std::vector<MusicalKey> allKeys()
         for (bool isMinor : { true, false }) keys.push_back ({ root, isMinor });
     return keys;
 }
+
+int semitonesToFit (MusicalKey from, MusicalKey to)
+{
+    const auto major = [] (MusicalKey k) { return k.isMinor ? (k.root + 3) % 12 : k.root; };
+    return (major (to) - major (from) + 17) % 12 - 5;
+}
 }

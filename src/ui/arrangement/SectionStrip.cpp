@@ -39,7 +39,7 @@ bool SectionStrip::isOnEdge (const SectionItem& s, int x) const
 /** Between two sections, or with Alt wherever the grid allows, which cuts what is there. */
 Ticks SectionStrip::dropFor (Ticks t, bool isFree) const
 {
-    if (isFree) return std::max<Ticks> (0, snap::nearest (t, state.grid));
+    if (isFree) return std::max<Ticks> (0, workspace.scene.bars().snap (t, state.grid));
 
     const auto& sections = workspace.scene.sectionList();
     Ticks best = 0;
@@ -96,7 +96,7 @@ void SectionStrip::mouseDrag (const juce::MouseEvent& e)
         drag = isOnEdge (*s, e.getMouseDownX()) ? Drag::edge : e.mods.isShiftDown() ? Drag::copy : Drag::move;
 
     const auto t = state.axis.toTicks (e.x);
-    drop = drag == Drag::edge ? std::max<Ticks> (0, snap::nearest (t, e.mods.isAltDown() ? 0 : state.grid)) : dropFor (t, e.mods.isAltDown());
+    drop = drag == Drag::edge ? std::max<Ticks> (0, workspace.scene.bars().snap (t, e.mods.isAltDown() ? 0 : state.grid)) : dropFor (t, e.mods.isAltDown());
     if (onDropMoved) onDropMoved (drop);
     repaint();
 }
@@ -158,7 +158,7 @@ void SectionStrip::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseW
 //==============================================================================
 void SectionStrip::add (Ticks at)
 {
-    const auto start = snap::down (std::max<Ticks> (0, at), workspace.scene.bar());
+    const auto start = workspace.scene.bars().snapDown (std::max<Ticks> (0, at), workspace.scene.bar());
     const auto name = "Section " + juce::String (workspace.scene.sectionList().size() + 1);
 
     if (const auto added = workspace.perform<commands::SectionAdd> ({ name.toStdString(), workspace.session.project().toPosition (start) }))
@@ -191,8 +191,10 @@ void SectionStrip::showMenu (const SectionItem& s)
     };
 
     const int number = s.number;
-    const auto bars = "bars=" + juce::String (s.start / workspace.scene.bar() + 1) + ".." + juce::String (s.end / workspace.scene.bar() + 1);
-    const bool isWholeBars = s.start % workspace.scene.bar() == 0 && s.end % workspace.scene.bar() == 0;
+    const auto& map = workspace.scene.bars();
+    const int first = map.barAt (s.start), end = map.barAt (s.end);
+    const auto bars = "bars=" + juce::String (first) + ".." + juce::String (end);
+    const bool isWholeBars = map.startOf (first) == s.start && map.startOf (end) == s.end;
 
     add ("Rename", Icon::pencil, [this, number] { rename (number); });
     add ("Duplicate", Icon::copy, [this, number] { copy (number, {}); });

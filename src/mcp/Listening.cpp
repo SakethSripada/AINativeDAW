@@ -65,13 +65,13 @@ std::string differences (const MixReport& now, const MixReport& before, bool wit
 
 BarRange busiestBars (const Project& project, int count)
 {
-    const auto bar = project.ticksPerBar();
+    const auto map = project.bars();
     std::vector<int> playing;
 
     for (auto& clip : clips::all (project))
     {
         if (clip.mute) continue;
-        const auto first = (std::size_t) (clip.start / bar), end = (std::size_t) ((clip.end() + bar - 1) / bar);
+        const auto first = (std::size_t) (map.barAt (clip.start) - 1), end = (std::size_t) map.barAt (clip.end() - 1);
         if (playing.size() < end) playing.resize (end);
         for (auto i = first; i < end; ++i) ++playing[i];
     }

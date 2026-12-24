@@ -28,6 +28,7 @@ public:
 
     /** The sound with the part that is chosen, or nothing. */
     const std::optional<BrowserItem>& item() const      { return shown; }
+    bool isSynced() const                               { return settings.isSynced; }
     void stop()                                         { player.stop(); }
 
     void paint (juce::Graphics&) override;

@@ -156,7 +156,7 @@ public:
         const auto moved = timeAt (e) - canvas.state.axis.toTicks (e.mouseDownPosition.x);
         const auto& audio = *original.audio;
         const auto fade = juce::jlimit<Ticks> (0, original.length - (isOut ? audio.fadeIn : audio.fadeOut), isOut ? audio.fadeOut - moved : audio.fadeIn + moved);
-        const int ms = juce::roundToInt ((double) fade / (double) notation::ticksPerBeat * 60000.0 / scene().tempo());
+        const int ms = juce::roundToInt ((double) fade / (double) notation::ticksPerBeat * 60000.0 / scene().tempoAt (original.start));
         begin (isOut ? "Fade out" : "Fade in");
         check (change->update ({ { { Kind::clip, number }, isOut ? "fadeOut" : "fadeIn", std::to_string (ms) + "ms" } }));
         text = (isOut ? "Fade out " : "Fade in ") + juce::String (ms) + " ms";
@@ -204,18 +204,19 @@ public:
 
     void move (const juce::MouseEvent& e) override
     {
-        const auto grid = canvas.grid (e.mods), bar = scene().bar();
+        const auto grid = canvas.grid (e.mods);
+        const auto& bars = scene().bars();
 
         if (! change)
         {
-            start = snap::down (clicked, grid);
+            start = bars.snapDown (clicked, grid);
             begin ("Add clip");
         }
 
         // A click gives the usual length; dragging sets it.
-        const auto usual = pattern != 0 ? scene().pattern (pattern)->length : std::max (grid, bar);
+        const auto usual = pattern != 0 ? scene().pattern (pattern)->length : std::max (grid, bars.at (start).meter.bar());
         auto length = usual;
-        if (isRealDrag (e)) length = std::max (snap::up (timeAt (e) - start, grid), std::max<Ticks> (grid, notation::ticksPerBeat / 8));
+        if (isRealDrag (e)) length = std::max (bars.snapUp (timeAt (e), grid) - start, std::max<Ticks> (grid, notation::ticksPerBeat / 8));
         if (length == lastLength) return;
         lastLength = length;
 

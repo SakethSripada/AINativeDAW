@@ -1,0 +1,122 @@
+#include "FileAnalysis.h"
+#include "dsp/analysis/BeatTracker.h"
+#include "dsp/analysis/KeyDetector.h"
+#include <juce_audio_formats/juce_audio_formats.h>
+#include <list>
+#include <mutex>
+
+namespace daw::audio
+{
+namespace
+{
+constexpr double longestMinutes = 20;
+constexpr std::size_t mostRemembered = 64;
+
+struct Memory
+{
+    struct Entry { juce::String path; juce::int64 changed = 0; std::shared_ptr<const FileAnalysis> analysis; };
+
+    std::mutex mutex;
+    std::list<Entry> entries;                           // the newest first
+    std::mutex working;                                 // one at a time, as two would mostly be at the same file
+};
+
+Memory& memory()
+{
+    static Memory shared;
+    return shared;
+}
+
+std::shared_ptr<const FileAnalysis> remembered (const juce::File& file)
+{
+    const std::scoped_lock hold (memory().mutex);
+    auto& entries = memory().entries;
+    const auto found = std::find_if (entries.begin(), entries.end(), [&, changed = file.getLastModificationTime().toMilliseconds()] (auto& e) { return e.path == file.getFullPathName() && e.changed == changed; });
+    if (found == entries.end()) return nullptr;
+    entries.splice (entries.begin(), entries, found);
+    return entries.front().analysis;
+}
+
+/** Both channels together, which is all that finding beats and a key needs. */
+Result<std::shared_ptr<const dsp::SampleBuffer>> readMono (const juce::File& file)
+{
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    const std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
+    const auto name = "'" + file.getFileName().toStdString() + "'";
+    if (reader == nullptr || reader->lengthInSamples <= 0 || reader->sampleRate <= 0) return Error { name + " is missing or can't be read as audio" };
+    if ((double) reader->lengthInSamples > reader->sampleRate * 60.0 * longestMinutes) return Error { name + " is longer than " + std::to_string ((int) longestMinutes) + " minutes, too long to look for its beats" };
+
+    juce::AudioBuffer<float> audio (juce::jlimit (1, 2, (int) reader->numChannels), (int) reader->lengthInSamples);
+    if (! reader->read (&audio, 0, audio.getNumSamples(), 0, true, true)) return Error { name + " could not be read to the end" };
+    if (audio.getNumChannels() > 1) audio.addFrom (0, 0, audio, 1, 0, audio.getNumSamples());
+    return dsp::SampleBuffer::create ({ audio.getReadPointer (0), (std::size_t) audio.getNumSamples() }, {}, reader->sampleRate);
+}
+
+/** Runs what was started when the program ends, so nothing is left hanging. */
+struct Worker
+{
+    juce::ThreadPool pool { juce::ThreadPoolOptions().withNumberOfThreads (1).withThreadName ("Audio analysis").withDesiredThreadPriority (juce::Thread::Priority::low) };
+};
+}
+
+std::vector<FileBeats::Marker> FileAnalysis::markers (double level) const
+{
+    std::vector<FileBeats::Marker> result;
+    if (beats.size() < 2) return result;
+    const auto numberOf = [&] (std::size_t i) { return ((double) i - firstDownbeat) * level + 1.0; };
+
+    if (isSteady)
+    {
+        const auto last = beats.size() - 1, first = std::min ((std::size_t) firstDownbeat, last - 1);
+        return { { beats[first], numberOf (first) }, { beats[last], numberOf (last) } };
+    }
+
+    for (auto i = (std::size_t) (firstDownbeat % 4); i < beats.size(); i += 4) result.push_back ({ beats[i], numberOf (i) });
+    if (result.empty() || result.back().seconds < beats.back()) result.push_back ({ beats.back(), numberOf (beats.size() - 1) });
+    return result;
+}
+
+Result<std::shared_ptr<const FileAnalysis>> analyse (const juce::File& file)
+{
+    if (auto known = remembered (file)) return known;
+    const std::scoped_lock hold (memory().working);
+    if (auto known = remembered (file)) return known;       // someone else was at it
+
+    const auto changed = file.getLastModificationTime().toMilliseconds();
+    const auto buffer = readMono (file);
+    if (! buffer) return buffer.error();
+
+    auto result = std::make_shared<FileAnalysis>();
+    result->seconds = (double) (*buffer)->numFrames() / (*buffer)->sampleRate();
+    auto found = dsp::trackBeats (**buffer, dsp::analyseRhythm (**buffer));
+
+    // Sounds without a beat have onsets as well, but they don't agree on one.
+    if (found.beatsPerMinute > 0 && found.confidence > 0.35f)
+    {
+        result->tempo = found.beatsPerMinute;
+        result->isSteady = found.isSteady;
+        result->beats = std::move (found.beats);
+        result->firstDownbeat = found.firstDownbeat;
+    }
+
+    if (const auto key = dsp::detectKey (**buffer); key && key->confidence > 0.05f)
+    {
+        result->key = MusicalKey { key->root, key->isMinor };
+        result->tuning = key->tuning;
+    }
+
+    const std::scoped_lock holdEntries (memory().mutex);
+    auto& entries = memory().entries;
+    entries.push_front ({ file.getFullPathName(), changed, result });
+    if (entries.size() > mostRemembered) entries.pop_back();
+    return std::shared_ptr<const FileAnalysis> (std::move (result));
+}
+
+void analyseSoon (const juce::File& file)
+{
+    if (remembered (file) != nullptr) return;
+    static juce::SharedResourcePointer<Worker> worker;
+    worker->pool.addJob ([file] { (void) analyse (file); });
+}
+}

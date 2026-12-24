@@ -68,7 +68,11 @@ Result<Ok> TimeInsert::run (Transaction& t, const Args& a)
 {
     if (a.len.ticks <= 0) return Error { "len has to be more than 0" };
     const auto at = t.project.toTicks (a.at);
-    return rearrange (t, { { 0, at, a.len.ticks }, { at, restOfSong } });
+
+    // The silence is in the meter of what comes before it.
+    const auto bar = t.project.bars().at (std::max<Ticks> (0, at - 1)).meter.bar();
+    const auto length = a.len.bars > 0 ? a.len.bars * bar : a.len.ticks;
+    return rearrange (t, { { 0, at, length }, { at, restOfSong } });
 }
 
 Result<Ok> TimeDelete::run (Transaction& t, const Args& a)

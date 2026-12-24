@@ -10,7 +10,7 @@ using dsp::delay::Mode;
 void Echoes::refresh()
 {
     // Synced echoes follow the song.
-    if (const double now = device.workspace.scene.tempo(); std::exchange (tempo, now) != now) repaint();
+    if (const double now = device.workspace.scene.tempoAt (device.workspace.transport.position()); std::exchange (tempo, now) != now) repaint();
     DeviceDisplay::refresh();
 }
 

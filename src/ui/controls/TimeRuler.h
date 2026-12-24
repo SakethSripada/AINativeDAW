@@ -22,6 +22,7 @@ public:
     Ticks grid = 0;                                 // what dragging sticks to
     Ticks end = 0;                                  // shades everything after this; 0 for no end
 
+    std::optional<notation::BarMap> ownBars;        // instead of the song's, for a pattern
     bool showsLoop = true;                          // false where dragging has nothing to set
 
     void setLoop (TimeRange, bool isOn);
@@ -39,6 +40,9 @@ public:
 private:
     const Scene& scene;
     const TimeAxis& axis;
+
+    const notation::BarMap& bars() const            { return ownBars ? *ownBars : scene.bars(); }
+
     TimeRange loop;
     std::optional<TimeRange> proposed;
     bool isLoopOn = false, isDragging = false;

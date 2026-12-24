@@ -1,4 +1,5 @@
 #include "Patterns.h"
+#include "SongTime.h"
 #include "model/NoteExpression.h"
 #include <set>
 #include <unordered_map>
@@ -10,7 +11,6 @@ namespace
 using notation::Note;
 using notation::toBeats;
 
-te::BeatPosition positionOf (Ticks t)      { return te::BeatPosition::fromBeats (toBeats (t)); }
 te::BeatDuration durationOf (Ticks t)      { return te::BeatDuration::fromBeats (toBeats (t)); }
 
 Ticks ticksIn (const juce::ValueTree& tree, const juce::Identifier& property)
@@ -60,8 +60,7 @@ Note toNote (const juce::ValueTree& tree)
 bool addClip (te::AudioTrack& track, const juce::ValueTree& pattern, int number, Ticks start, Ticks length, Ticks offset, bool mute)
 {
     auto& edit = track.edit;
-    const te::BeatRange range { positionOf (start), durationOf (length) };
-    auto clip = track.insertMIDIClip (pattern[ids::name].toString(), edit.tempoSequence.toTime (range), nullptr);
+    auto clip = track.insertMIDIClip (pattern[ids::name].toString(), songtime::toTimeRange (edit, start, length), nullptr);
 
     if (clip == nullptr)
         return false;
@@ -73,7 +72,7 @@ bool addClip (te::AudioTrack& track, const juce::ValueTree& pattern, int number,
     clip->setLoopRangeBeats ({ te::BeatPosition(), durationOf (ticksIn (pattern, ids::length)) });
 
     if (offset != 0)
-        clip->setOffset (edit.tempoSequence.toTime (positionOf (start + offset)) - edit.tempoSequence.toTime (range.getStart()));
+        clip->setOffset (songtime::offsetTime (edit, clip->getPosition().getStart(), toBeats (offset)));
 
     if (mute)
         clip->setMuted (true);
@@ -297,6 +296,15 @@ std::vector<Placement> placements (const Project& project, int patternNumber)
     return result;
 }
 
+Ticks ticksPerBar (const Project& project, const juce::ValueTree& pattern)
+{
+    const auto bars = project.bars();
+    if (bars.changes().size() == 1) return project.ticksPerBar();
+    const auto placed = placements (project, Project::numberOf (pattern));
+    const auto first = std::min_element (placed.begin(), placed.end(), [] (auto& a, auto& b) { return a.start < b.start; });
+    return bars.at (first == placed.end() ? 0 : first->start).meter.bar();
+}
+
 std::vector<Placement> findPlacements (const Project& project, const std::vector<int>& numbers)
 {
     std::unordered_map<int, Placement> found;
@@ -322,14 +330,10 @@ std::optional<Placement> findPlacement (const Project& project, int number)
 
 void setPosition (Project& project, const Placement& p, Ticks start, Ticks length, Ticks offset)
 {
-    auto& tempo = project.edit().tempoSequence;
-    const auto range = tempo.toTime (te::BeatRange { positionOf (start), durationOf (length) });
-
-    // The offset is a length of time at the clip's own position, where the tempo may differ.
-    const auto offsetTime = tempo.toTime (positionOf (start + offset)) - range.getStart();
+    const auto range = songtime::toTimeRange (project.edit(), start, length);
 
     for (auto* clip : p.clips)
-        clip->setPosition ({ range, offsetTime });
+        clip->setPosition ({ range, songtime::offsetTime (project.edit(), range.getStart(), toBeats (offset)) });
 }
 
 void setMute (Project& project, const Placement& p, bool mute)

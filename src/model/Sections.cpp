@@ -48,9 +48,10 @@ std::vector<Section> all (const Project& project)
     for (std::size_t i = 0; i + 1 < result.size(); ++i) result[i].end = result[i + 1].start;
 
     // A section without anything in it yet is still a bar long.
+    const auto bars = project.bars();
     const auto bar = project.ticksPerBar();
     auto& last = result.back();
-    last.end = std::max ((endOfSong (project) + bar - 1) / bar * bar, (last.start / bar + 1) * bar);
+    last.end = std::max (bars.snapUp (endOfSong (project), bar), bars.next (bars.snapDown (last.start, bar), bar));
     return result;
 }
 

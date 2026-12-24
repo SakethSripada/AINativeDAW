@@ -105,10 +105,10 @@ int Scene::update (const std::vector<commands::Change>& changes)
 //==============================================================================
 void Scene::readSong()
 {
-    auto& tempoTrack = project.edit().tempoSequence;
-    ticksPerBar = project.ticksPerBar();
-    songTempo = tempoTrack.getTempo (0)->getBpm();
-    songMeter = tempoTrack.getTimeSig (0)->getStringTimeSig();
+    barMap = project.bars();
+    ticksPerBar = barMap.changes().front().meter.bar();
+    tempoList = daw::songtime::temposOf (project.edit());
+    songMeter = barMap.changes().front().meter.toString();
     songKey = project.edit().state.getChildWithName (ids::project)["key"].toString();
 }
 
@@ -304,7 +304,8 @@ AudioItem toAudio (const te::WaveAudioClip& clip)
     item.name = clip.getName();
     item.offset = reading.offset;
     item.total = daw::audioclips::fileSeconds (clip);
-    item.secondsPerBeat = reading.secondsPerBeat (tempo);
+    const auto start = notation::fromBeats (clip.getStartBeat().inBeats()), end = notation::fromBeats (clip.getEndBeat().inBeats());
+    item.lines = daw::audioclips::timingOf (clip).lines (start, end);
     item.loops = reading.loops;
     item.reversed = reading.reversed;
     item.gain = juce::Decibels::decibelsToGain (clip.getGainDB());
@@ -420,5 +421,12 @@ Ticks Scene::length() const
     Ticks end = 0;
     for (auto& c : clipItems) end = std::max (end, c.end());
     return end;
+}
+
+notation::BarMap Scene::barsIn (int pattern) const
+{
+    const ClipItem* first = nullptr;
+    for (auto& c : clipItems) if (c.pattern == pattern && pattern != 0 && (first == nullptr || c.start < first->start)) first = &c;
+    return notation::BarMap ({ { 1, barMap.at (first != nullptr ? first->start : 0).meter } });
 }
 }

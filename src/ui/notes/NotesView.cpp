@@ -104,6 +104,7 @@ void NotesView::update()
         laneChoice.setSelected (state.channel);
         empty.setVisible (false);
         ruler.end = p->length;
+        ruler.ownBars = workspace.scene.barsIn (p->number);
     }
     else if (const auto* t = workspace.scene.track (workspace.selection.track()))
     {
@@ -145,7 +146,7 @@ void NotesView::showWholePattern()
     const auto* p = pattern();
     if (p == nullptr || canvas.getWidth() < 50) return;
     needsFit = false;
-    state.axis.fit (0, juce::jmax (p->length, workspace.scene.bar()), canvas.getWidth() - 40.0, NotesState::finest, NotesState::coarsest);
+    state.axis.fit (0, juce::jmax (p->length, workspace.scene.barIn (workspace.selection.pattern())), canvas.getWidth() - 40.0, NotesState::finest, NotesState::coarsest);
 
     // Centred on the notes, or on the pitch the track's sound starts from.
     int low = 60, high = 60;
@@ -315,7 +316,7 @@ void NotesView::performAction (Action a)
 
         case Action::finerGrid:
         case Action::coarserGrid:
-            state.grid = juce::jlimit (notation::ticksPerBeat / 8, workspace.scene.bar(), a == Action::finerGrid ? state.grid / 2 : state.grid * 2);
+            state.grid = juce::jlimit (notation::ticksPerBeat / 8, workspace.scene.barIn (workspace.selection.pattern()), a == Action::finerGrid ? state.grid / 2 : state.grid * 2);
             snapChoice.setSelected ((int) state.grid);
             ruler.grid = state.grid;
             return canvas.repaint();

@@ -5,13 +5,6 @@ namespace daw::ui
 {
 namespace
 {
-/** The shortest way from one key to another. A minor key fits where its relative major does. */
-int semitonesBetween (MusicalKey from, MusicalKey to)
-{
-    const auto major = [] (MusicalKey k) { return k.isMinor ? (k.root + 3) % 12 : k.root; };
-    return (major (to) - major (from) + 17) % 12 - 5;
-}
-
 constexpr float shownHeight = 0.92f;
 }
 
@@ -20,12 +13,13 @@ SoundPlayer::Request requestFor (const Workspace& w, const BrowserItem& item, bo
     SoundPlayer::Request request { item.file, item.part };
     if (! isSynced) return request;
 
-    if (item.facts.tempo) request.stretch = *item.facts.tempo / w.scene.tempo();
-    if (const auto key = MusicalKey::parse (w.scene.key()); key && item.facts.key) request.pitch = semitonesBetween (*item.facts.key, *key);
+    const double tempo = w.scene.tempoAt (w.transport.position());
+    if (item.facts.tempo) request.stretch = *item.facts.tempo / tempo;
+    if (const auto key = MusicalKey::parse (w.scene.key()); key && item.facts.key) request.pitch = semitonesToFit (*item.facts.key, *key);
 
     if (w.transport.isPlaying())
     {
-        request.beatLength = 60000.0 / w.scene.tempo();
+        request.beatLength = 60000.0 / tempo;
         const auto intoBeat = notation::toBeats (w.transport.position() % notation::ticksPerBeat);
         request.beatAt = now + (1.0 - intoBeat) * request.beatLength;
     }
@@ -43,8 +37,13 @@ PreviewStrip::PreviewStrip (Workspace& w, SoundPlayer& p, Settings& s)
     play.onClick = [this] { if (player.isPlaying()) player.stop(); else start(); };
     sync.setClickingTogglesState (true);
     sync.setToggleState (settings.isSynced, juce::dontSendNotification);
-    sync.setTooltip ("Sync\t\nPlays in the song's tempo and key, from the next beat");
-    sync.onClick = [this] { settings.isSynced = sync.getToggleState(); start(); };
+    sync.setTooltip ("Sync\t\nPlays in the song's tempo and key, from the next beat. Loops and songs also get them when you place them");
+    sync.onClick = [this]
+    {
+        settings.isSynced = sync.getToggleState();
+        if (shown) shown->isSynced = settings.isSynced;
+        start();
+    };
     volume.setValue (settings.volume);
     volume.onChange = [this] (double v) { settings.volume = v; player.setGain ((float) v); };
     player.setGain ((float) settings.volume);
@@ -57,6 +56,7 @@ PreviewStrip::~PreviewStrip()       { workspace.clock.remove (*this); }
 void PreviewStrip::audition (const BrowserItem& item)
 {
     shown = item;
+    shown->isSynced = settings.isSynced;
     start();
     repaint();
 }

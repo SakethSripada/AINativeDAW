@@ -59,6 +59,9 @@ std::vector<Placement> findPlacements (const Project&, const std::vector<int>& n
 /** All clips in the project, or those of one pattern, in timeline order. */
 std::vector<Placement> placements (const Project&, int patternNumber = 0);
 
+/** How long a bar is where the pattern plays first, which is how its notes are written. */
+Ticks ticksPerBar (const Project&, const juce::ValueTree& pattern);
+
 void setPosition (Project&, const Placement&, Ticks start, Ticks length, Ticks offset);
 void setMute (Project&, const Placement&, bool);
 void removePlacement (Project&, const Placement&);

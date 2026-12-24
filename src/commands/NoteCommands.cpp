@@ -95,7 +95,7 @@ Result<Ok> NotesPut::run (Transaction& t, const Args& a)
     const auto notes = readNotes (t.project, *pattern, a.notes);
     if (! notes) return notes.error();
 
-    const auto bar = t.project.ticksPerBar();
+    const auto bar = patterns::ticksPerBar (t.project, *pattern);
     const Ticks from = (a.bars.first - 1) * bar, to = (a.bars.end - 1) * bar;
     const auto before = patterns::notesIn (t.project, *pattern);
     auto after = before;

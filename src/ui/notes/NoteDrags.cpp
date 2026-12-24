@@ -124,7 +124,7 @@ public:
         NoteList one { grabbed };
         edits::resize (one, by, isEnd, shortest, length);
         canvas.state.nextLength = one.front().length;
-        text = nameOf (grabbed.pitch) + ", " + lengthText (workspace.scene, one.front().length);
+        text = nameOf (grabbed.pitch) + ", " + lengthText (workspace.scene.barsIn (workspace.selection.pattern()), one.front().length);
         workspace.selection.setNotes (edits::keysOf (changed, channel));
         set (edits::join ({ std::move (changed), parts.others }));
     }
@@ -173,7 +173,7 @@ public:
         notes.push_back (drawn);
         set (edits::tidy (std::move (notes)));
         workspace.selection.setNotes ({});
-        text = nameOf (drawn.pitch) + ", " + lengthText (workspace.scene, drawn.length);
+        text = nameOf (drawn.pitch) + ", " + lengthText (workspace.scene.barsIn (workspace.selection.pattern()), drawn.length);
     }
 
 private:
@@ -221,7 +221,7 @@ public:
         second.length = note.start + note.length - cut;
         parts.chosen.push_back (second);
         set (edits::join (std::move (parts)));
-        text = "Cut at " + barText (workspace.scene, cut);
+        text = "Cut at " + barText (workspace.scene.barsIn (workspace.selection.pattern()), cut);
     }
 
 private:

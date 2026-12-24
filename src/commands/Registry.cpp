@@ -12,6 +12,7 @@
 #include "commands/SendCommands.h"
 #include "commands/SongCommands.h"
 #include "commands/TrackCommands.h"
+#include "commands/WarpCommands.h"
 
 namespace daw::commands
 {
@@ -25,6 +26,7 @@ const Registry& Registry::get()
         addPatternCommands (r);
         addClipCommands (r);
         addAudioCommands (r);
+        addWarpCommands (r);
         addNoteCommands (r);
         addDeviceCommands (r);
         addPresetCommands (r);

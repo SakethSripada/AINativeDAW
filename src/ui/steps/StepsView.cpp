@@ -76,16 +76,17 @@ void StepsView::update()
     shownPattern = p != nullptr ? p->number : 0;
     const bool isOpen = p != nullptr;
     layout.length = isOpen ? p->length : 0;
-    layout.bar = workspace.scene.bar();
+    layout.bar = workspace.scene.barIn (shownPattern);
 
     for (auto* c : std::initializer_list<juce::Component*> { &lengthChoice, &stepChoice, &viewport, &velocity, &horizontal }) c->setVisible (isOpen);
 
     if (isOpen)
     {
         const auto bar = layout.bar;
-        std::vector<Dropdown::Item> lengths { { (int) bar / 2, lengthText (workspace.scene, bar / 2) } };
-        for (int bars : { 1, 2, 4, 8, 16 }) lengths.push_back ({ (int) bar * bars, lengthText (workspace.scene, bar * bars) });
-        if (std::none_of (lengths.begin(), lengths.end(), [&] (auto& i) { return i.id == p->length; })) lengths.push_back ({ (int) p->length, lengthText (workspace.scene, p->length), {}, true });
+        const auto bars = workspace.scene.barsIn (shownPattern);
+        std::vector<Dropdown::Item> lengths { { (int) bar / 2, lengthText (bars, bar / 2) } };
+        for (int count : { 1, 2, 4, 8, 16 }) lengths.push_back ({ (int) bar * count, lengthText (bars, bar * count) });
+        if (std::none_of (lengths.begin(), lengths.end(), [&] (auto& i) { return i.id == p->length; })) lengths.push_back ({ (int) p->length, lengthText (bars, p->length), {}, true });
         lengthChoice.setItems (std::move (lengths));
         lengthChoice.setSelected ((int) p->length);
         stepChoice.setSelected ((int) layout.step);

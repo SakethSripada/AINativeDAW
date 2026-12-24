@@ -32,19 +32,20 @@ juce::String unusedName (const Project& project, const juce::String& stem)
 }
 
 Result<juce::ValueTree> addPattern (Transaction& t, TrackRef trackRef, std::optional<Beats> length,
-                                    const std::optional<Notes>& notes, const std::optional<std::string>& name)
+                                    const std::optional<Notes>& notes, const std::optional<std::string>& name, Ticks start = 0)
 {
     auto* track = t.project.track (trackRef.number);
     if (track == nullptr) return missing (trackRef);
     if (Project::channelsOf (*track).empty()) return Error { Ref (trackRef).toString() + " is a group with no tracks; add a track to it first" };
 
-    const auto bar = t.project.ticksPerBar();
+    const auto map = t.project.bars();
+    const auto bar = map.at (start).meter.bar();
     auto pattern = patterns::create (t.project, *track, name ? toJuce (*name) : unusedName (t.project, track->getName()), bar);
     Ticks end = bar;
 
     if (notes)
     {
-        const auto parsed = readNotes (t.project, pattern, *notes);
+        const auto parsed = readNotes (t.project, pattern, *notes, bar);
         if (! parsed) return parsed.error();
 
         for (auto& [channel, list] : *parsed)
@@ -58,7 +59,7 @@ Result<juce::ValueTree> addPattern (Transaction& t, TrackRef trackRef, std::opti
         end = std::max (end, bars * bar);
     }
 
-    const auto wanted = length ? length->ticks : (end + bar - 1) / bar * bar;
+    const auto wanted = length ? length->from (map, start) : (end + bar - 1) / bar * bar;
     if (wanted != lengthOf (pattern)) patterns::setLength (t.project, pattern, wanted);
     t.added ({ Kind::pattern, Project::numberOf (pattern) });
     return pattern;
@@ -66,7 +67,9 @@ Result<juce::ValueTree> addPattern (Transaction& t, TrackRef trackRef, std::opti
 
 Result<ClipRef> placePattern (Transaction& t, const juce::ValueTree& pattern, notation::Position at, std::optional<Beats> length, Ticks offset = 0)
 {
-    const auto ref = patterns::place (t.project, pattern, t.project.toTicks (at), length ? length->ticks : lengthOf (pattern), offset);
+    const auto map = t.project.bars();
+    const auto start = map.toTicks (at);
+    const auto ref = patterns::place (t.project, pattern, start, length ? length->from (map, start) : lengthOf (pattern), offset);
     if (! ref) return Error { "the pattern has no tracks to play on" };
     t.added (*ref);
     return ClipRef { ref->number };
@@ -78,7 +81,7 @@ notation::NotesContext notesContext (const Project& project, const juce::ValueTr
 {
     notation::NotesContext context;
     context.lanes = lanes;
-    context.ticksPerBar = project.ticksPerBar();
+    context.ticksPerBar = patterns::ticksPerBar (project, pattern);
     context.defaultChannel = -1;
 
     // Notes of a plain track don't need its name in front of them.
@@ -91,7 +94,7 @@ notation::NotesContext notesContext (const Project& project, const juce::ValueTr
     return context;
 }
 
-Result<notation::ChannelNotes> readNotes (const Project& project, const juce::ValueTree& pattern, const Notes& notes)
+Result<notation::ChannelNotes> readNotes (const Project& project, const juce::ValueTree& pattern, const Notes& notes, std::optional<Ticks> ticksPerBar)
 {
     if (notes.values)
     {
@@ -102,7 +105,9 @@ Result<notation::ChannelNotes> readNotes (const Project& project, const juce::Va
 
     const auto& text = notes.text;
     const auto lanes = patterns::lanesOf (project, pattern);
-    auto parsed = notation::parseNotes (text, notesContext (project, pattern, lanes));
+    auto context = notesContext (project, pattern, lanes);
+    if (ticksPerBar) context.ticksPerBar = *ticksPerBar;
+    auto parsed = notation::parseNotes (text, context);
 
     if (parsed && parsed->count (-1) > 0)
     {
@@ -149,7 +154,7 @@ Result<Ok> PatternDelete::run (Transaction& t, const Args& a)
 Result<ClipRef> ClipAdd::run (Transaction& t, const Args& a)
 {
     // Without notes the pattern takes the clip's length, ready to be filled in.
-    const auto pattern = addPattern (t, a.track, a.notes ? std::nullopt : a.len, a.notes, a.name);
+    const auto pattern = addPattern (t, a.track, a.notes ? std::nullopt : a.len, a.notes, a.name, t.project.toTicks (a.at));
     if (! pattern) return pattern.error();
     return placePattern (t, *pattern, a.at, a.len);
 }
@@ -189,7 +194,8 @@ void addPatternCommands (Registry& r)
         {
             const auto length = readLength (t, text);
             if (! length) return length.error();
-            patterns::setLength (t.project, patterns::find (t.project, ref.number), length->ticks);
+            const auto pattern = patterns::find (t.project, ref.number);
+            patterns::setLength (t.project, pattern, length->bars > 0 ? length->bars * patterns::ticksPerBar (t.project, pattern) : length->ticks);
             return Ok {};
         }));
 }
