@@ -64,7 +64,7 @@ void StemTracks::addSourcesOf (te::Track& track, std::vector<te::Track*>& found)
         if (plugin->getSidechainSourceID().isValid()) add (te::findTrackForID (track.edit, plugin->getSidechainSourceID()));
 
         if (const auto* output = dynamic_cast<PluginOutput*> (plugin))
-            if (auto* source = output->findSource().plugin) add (source->getOwnerTrack(), true);
+            add (output->findSourceTrack(), true);
 
         for (auto& follower : modulation::followersOf (*plugin))
             if (auto* source = te::findTrackForID (track.edit, follower->sourceTrack()); source != &track) add (source);
