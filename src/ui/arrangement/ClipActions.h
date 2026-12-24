@@ -23,6 +23,13 @@ public:
     /** Cuts that bar out, gives it notes of its own and opens them. */
     void makeBarDifferent (int clip, Ticks at);
 
+    /** Turns the selected clips into audio, on a new track or, without the effects, in place. */
+    void bounce (bool withEffects);
+
+    /** Two audio clips on different tracks can go over into each other, as in a DJ mix. */
+    bool canHandOver() const;
+    void handOver();
+
     /** Steps for a clip of a group, notes for any other. */
     void openEditor (int clip) const;
 

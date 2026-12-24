@@ -81,6 +81,10 @@ void ArrangementView::showClipMenu (int clip, Ticks at)
     }
     else add ("Rename pattern", {}, Icon::pencil, [this, number] { askForPatternName (number); });
     menu.addSeparator();
+    add ("Bounce to a new track", {}, Icon::waveform, [this] { actions.bounce (true); });
+    if (actions.canHandOver()) add ("Hand over from the first to the second", {}, Icon::none, [this] { actions.handOver(); });
+    if (item->audio) add ("Make a new file", {}, Icon::none, [this] { actions.bounce (false); });
+    menu.addSeparator();
     add ("Delete", shortcutText (Action::remove), Icon::bin, run (Action::remove));
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (220).withStandardItemHeight (24));
 }

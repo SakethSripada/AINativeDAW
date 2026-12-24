@@ -1,5 +1,6 @@
 #include "EngineFixture.h"
 #include "UiFixture.h"
+#include "commands/AudioCommands.h"
 #include "commands/Query.h"
 #include "dsp/SyntheticSong.h"
 #include "ui/audio/AudioView.h"
@@ -146,6 +147,64 @@ TEST_CASE_METHOD (Song, "copied audio clips keep their settings when pasted", "[
     CHECK (copy.audio->gain == Approx (before.audio->gain));
     CHECK (copy.audio->reversed);
     CHECK (copy.audio->name == "It's mine");
+}
+
+TEST_CASE_METHOD (Song, "a pasted audio clip has every setting of the copied one", "[ui][audio]")
+{
+    REQUIRE (session.run ("c1.warp = '0.1s=1 0.6s=2 1.2s=3'; c1.follow = on; c1.stretch = drums; c1.loop = on; c1.loopFrom = 0.2s; c1.loopTo = 1.5s; "
+                          "c1.fadeIn = 100ms; c1.fadeOut = 200ms; c1.fadeInCurve = round; c1.fadeOutCurve = hollow; c1.len = 3bar", {}));
+    REQUIRE (session.run ("audio.add(t1, '" + file.getFullPathName().toStdString() + "', at=9); c2.warp = '0.1s=1 0.6s=2'; c2.follow = off; c2.keepPitch = off; c2.speed = 150", {}));
+
+    for (int original : { 1, 2 })
+    {
+        view->state().selection.selectClip (original, 1, 0);
+        view->song().performAction (Action::copy);
+        transport.setPosition (20 * bar);
+        view->song().performAction (Action::paste);
+        const int copy = view->state().selection.clips().at (0);
+        REQUIRE (copy != original);
+
+        for (auto& property : commands::audioClipProperties())
+        {
+            INFO (original << " " << property.name);
+            CHECK (property.get (session.project(), { Kind::clip, copy }) == property.get (session.project(), { Kind::clip, original }));
+        }
+
+        CHECK (clip (copy).length == clip (original).length);
+        REQUIRE (session.undo());
+    }
+}
+
+TEST_CASE_METHOD (Song, "keys zoom the audio editor and Escape takes its drag back", "[ui][audio]")
+{
+    view->editors().show (Editor::notes);
+    canvas().mouseDoubleClick (event (canvas(), body (bar + beat), body (bar + beat), juce::ModifierKeys::leftButtonModifier, 2));
+    auto& notes = dynamic_cast<NotesView&> (*view->editors().currentPane());
+    auto& audio = notes.audioView();
+    REQUIRE (audio.isVisible());
+    CHECK_FALSE (notes.canPerform (Action::foldToScale));
+
+    const double before = audio.viewState().axis.ticksPerPixel;
+    notes.performAction (Action::zoomIn);
+    for (int i = 0; i < 30; ++i) frame();
+    CHECK (audio.viewState().axis.ticksPerPixel < before);
+    notes.performAction (Action::zoomToFit);
+    for (int i = 0; i < 30; ++i) frame();
+    CHECK (audio.viewState().placeOf (audio.viewState().total) < audio.viewState().axis.origin + audio.wave.getWidth() * audio.viewState().axis.ticksPerPixel);
+
+    const auto grid = audio.viewState().step();
+    notes.performAction (Action::coarserGrid);
+    CHECK (audio.viewState().step() == 2 * grid);
+
+    const auto start = clip().start;
+    const juce::Point<int> edge { juce::roundToInt (audio.viewState().xOf (audio.viewState().part().first)), audio.wave.waveArea().getCentreY() + 40 };
+    audio.wave.mouseDown (event (audio.wave, edge, edge));
+    audio.wave.mouseDrag (event (audio.wave, edge.translated (120, 0), edge));
+    for (int i = 0; i < 30; ++i) frame();
+    REQUIRE (clip().start != start);
+    CHECK (notes.stepBack());
+    CHECK (clip().start == start);
+    CHECK_FALSE (notes.stepBack());
 }
 
 TEST_CASE_METHOD (Song, "a selected audio clip opens in place of the notes", "[ui][audio]")
