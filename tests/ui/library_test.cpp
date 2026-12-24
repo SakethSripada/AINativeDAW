@@ -72,12 +72,18 @@ TEST_CASE ("searching finds sounds, files and effects, and Escape goes back", "[
 TEST_CASE ("sounds that cannot play are not listed, and rough ones come last", "[ui][library]")
 {
     LibraryFixture f;
+    std::set<juce::String> open;
     for (auto& place : f.library().contents().places (Page::sounds))
     {
         if (place.id == "plugins" || place.id == "favorites" || place.id == "recent") continue;
         bool wasRough = false;
-        for (auto& e : library::Catalog::get().search ({}, place.id))
+        SoundRows rows (f.kept, open);
+        rows.query.place = place.id;
+        rows.listPlace();
+        for (int i = 0, count = (int) rows.rows().size(); i < count; ++i)
         {
+            if (rows.itemAt (i) == nullptr) continue;
+            const auto& e = rows.itemAt (i)->entry;
             INFO (e.id);
             CHECK ((e.canHear || e.type == library::SoundEntry::Type::plugin || presets::needsSound (e.id)));
             CHECK (e.isRough >= wasRough);
@@ -89,7 +95,7 @@ TEST_CASE ("sounds that cannot play are not listed, and rough ones come last", "
     const auto before = sampled::packFolder();
     const juce::TemporaryFile none;
     sampled::setPackFolder (none.getFile().getFullPathName().toStdString());
-    for (auto& e : library::Catalog::get().search ({})) if (e.type != library::SoundEntry::Type::plugin && ! presets::needsSound (e.id)) { INFO (e.id); CHECK (e.canHear); }
+    for (auto& e : library::Catalog::get().search ({})) if (e.id.find ('/') != std::string::npos) { INFO (e.id); CHECK (e.canHear); }
     sampled::setPackFolder (before);
 }
 
@@ -258,7 +264,6 @@ TEST_CASE ("the library makes room in a narrow window until it is asked for", "[
     CHECK (f.library().isVisible());
     f.view->setSize (1100, 700);
     CHECK_FALSE (f.library().isVisible());
-
     f.view->perform (Action::toggleBrowser);
     CHECK (f.library().isVisible());
     f.view->setSize (1600, 1000);
@@ -279,7 +284,7 @@ TEST_CASE ("nothing in the library takes something away by Enter or a double cli
         f.library().searchFor (name);
         const auto before = f.content();
         REQUIRE (list.chooseFirst());
-        CHECK (f.content() == before);               // a click only plays it
+        CHECK (f.content() == before);                              // a click only plays it
 
         for (bool isEnter : { true, false })
         {

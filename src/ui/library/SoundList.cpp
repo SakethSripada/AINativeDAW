@@ -289,8 +289,9 @@ void SoundList::paintListBoxItem (int number, juce::Graphics& g, int width, int 
                 const auto button = addArea (width);
                 drawRaised (g, button.toFloat(), shade::onFace, size::radiusItem);
                 g.setColour (color::ink);
-                drawIcon (g, Icon::plus, button.withWidth (18).toFloat(), 11.0f);
-                drawText (g, addWord, TextStyle::smallStrong, button.withTrimmedLeft (18));
+                const bool isNew = addWord == "Add";
+                if (isNew) drawIcon (g, Icon::plus, button.withWidth (18).toFloat(), 11.0f);
+                drawText (g, addWord, TextStyle::smallStrong, button.withTrimmedLeft (isNew ? 18 : 0), isNew ? juce::Justification::centredLeft : juce::Justification::centred);
             }
             area.setRight (star.getX());
         }

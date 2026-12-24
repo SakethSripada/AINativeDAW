@@ -73,13 +73,6 @@ struct LibraryFixture : UiFixture
         return found != rows.end() ? (int) (found - rows.begin()) : -1;
     }
 
-    /** Types into a field that is searched. JUCE tells of new text only later, once messages are handled. */
-    static void type (juce::TextEditor& field, const juce::String& text)
-    {
-        field.setText (text, false);
-        field.onTextChange();
-    }
-
     bool lists (const juce::String& text)       { return rowIn (library().contents().rows(), text) >= 0; }
     int rowOf (const juce::String& text)
     {

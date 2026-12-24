@@ -8,10 +8,9 @@ using Shape = placing::Plan::Shape;
 
 namespace
 {
-/** t1 Drums with t2 Kick and t3 Snare, t4 Bass with notes, t5 an audio track, t6 an empty one. */
-const std::string song = "d = track.group('Drums')\n"
-                         "k = track.add('Kick', in=d)\ndevice.add(k, 'drum', preset='Clean Kick')\n"
-                         "s = track.add('Snare', in=d)\ndevice.add(s, 'drum', preset='Crack Snare')\n"
+/** Drums with a kick and a snare, a bass with notes, an audio track and an empty one. */
+const std::string song = "k = track.add('Kick')\ndevice.add(k, 'drum', preset='Clean Kick')\n"
+                         "s = track.add('Snare')\ndevice.add(s, 'drum', preset='Crack Snare')\nd = track.group('Drums', [k, s])\n"
                          "b = track.add('Bass')\ndevice.add(b, 'bass808', preset='Clean 808')\nclip.add(b, at=1, len=1bar, notes='C2@1')\n"
                          "a = track.add('Vocals')\ntrack.add('Empty')\n";
 
@@ -181,8 +180,8 @@ TEST_CASE ("a loop dropped on the timeline comes in the song's tempo, and in its
 
 TEST_CASE ("a file dropped on a row of Steps replaces what it plays, and below the rows it becomes one", "[ui][library][placing]")
 {
-    LibraryFixture f ("d = track.group('Beat')\nk = track.add('Kick', in=d)\ndevice.add(k, 'drum', preset='Clean Kick')\ndevice.add(k, 'eq')\nclip.add(d, at=1, len=1bar, notes='Kick: 1 2 3 4')\n");
-    const int group = f.w().scene.trackList().front().parent == 0 ? f.w().scene.trackList().front().number : 0;
+    LibraryFixture f ("k = track.add('Kick')\ndevice.add(k, 'drum', preset='Clean Kick')\ndevice.add(k, 'eq')\nd = track.group('Beat', [k])\nclip.add(d, at=1, len=1bar, notes='Kick: 1 2 3 4')\n");
+    const int group = std::ranges::find (f.w().scene.trackList(), juce::String ("Beat"), &TrackItem::name)->number;
     const auto kick = std::ranges::find (f.w().scene.trackList(), juce::String ("Kick"), &TrackItem::name)->number;
     REQUIRE (group > 0);
     f.view->views().open (View::steps);
@@ -213,7 +212,7 @@ TEST_CASE ("a sound added by hand is the same as one that a script adds", "[ui][
 {
     LibraryFixture byHand, byScript;
     auto& picker = byHand.pick ({ .what = PickerRequest::What::sound });
-    LibraryFixture::type (picker.searchField(), "Glass Bell");
+    picker.searchFor ("Glass Bell");
     REQUIRE (picker.sounds().chooseFirst (false));
     REQUIRE (picker.sounds().chosen()->name == "Glass Bell");
     const auto id = picker.sounds().chosen()->id();

@@ -15,6 +15,7 @@ void Picker::placeBeside (juce::Rectangle<int> f, juce::Rectangle<int> keepClear
     from = f;
     clear = keepClear;
     resized();
+    if (list.chosenRow() >= 0) list.box().scrollToEnsureRowIsOnscreen (list.chosenRow());
 }
 
 void Picker::resized()
@@ -42,8 +43,12 @@ void Picker::resized()
     if (save.isVisible()) save.setBounds (footer.removeFromLeft (save.idealWidth()).withSizeKeepingCentre (save.idealWidth(), size::controlHeight));
     if (phrase.isVisible()) phrase.setBounds (footer.removeFromLeft (juce::jmin (footer.getWidth(), phrase.idealWidth())).withSizeKeepingCentre (juce::jmin (footer.getWidth(), phrase.idealWidth()), size::controlHeight));
 
-    places.setBounds (area.removeFromLeft (placesWidth).withTrimmedBottom (8));
-    area.removeFromLeft (margin);
+    places.setVisible (rows.query.device.empty());      // the presets of one device need no kinds
+    if (places.isVisible())
+    {
+        places.setBounds (area.removeFromLeft (placesWidth).withTrimmedBottom (8));
+        area.removeFromLeft (margin);
+    }
     inputList.setBounds (area);
 
     const bool hasWords = ! showsInputs() && rows.query.page != SoundRows::Page::samples && rows.query.words().isEmpty() && rows.query.device.empty();
