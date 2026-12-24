@@ -52,6 +52,14 @@ void MatrixConvolver::loadPartition (int path, int partition, const float* sourc
     fft->forwardUnordered (taps.data(), spectra.data() + 2 * size * partition);
 }
 
+void MatrixConvolver::copyPartition (int fromPath, int toPath, int partition)
+{
+    auto& spectra = kernels[(std::size_t) (1 - current)].spectra;
+    const int block = 2 * size;
+    std::copy_n (spectra[(std::size_t) fromPath].begin() + block * partition, block,
+                 spectra[(std::size_t) toPath].begin() + block * partition);
+}
+
 void MatrixConvolver::fadeToLoaded (bool hasCrossPaths)
 {
     kernels[(std::size_t) (1 - current)].hasCrossPaths = hasCrossPaths;

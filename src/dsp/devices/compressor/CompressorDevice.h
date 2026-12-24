@@ -3,8 +3,7 @@
 #include "dsp/control/Bypass.h"
 #include "dsp/control/Meter.h"
 #include "dsp/devices/compressor/CompressorParameters.h"
-#include "dsp/dynamics/Ballistics.h"
-#include "dsp/dynamics/SlidingMax.h"
+#include "dsp/dynamics/DynamicsCore.h"
 
 namespace daw::dsp
 {
@@ -30,7 +29,7 @@ public:
 
 private:
     using Parameters = CompressorParameters;
-    static constexpr int maxChunk = 64;
+    static constexpr int maxChunk = DynamicsCore::maxChunk;
 
     struct Ramp
     {
@@ -43,44 +42,24 @@ private:
 
     struct Smoothers
     {
-        LinearSmoother threshold, slope, knee, range, rmsShare, stereoLink, makeup, mix, output, listen;
+        LinearSmoother makeup, mix, output, listen;
 
-        std::array<LinearSmoother*, 10> all()
+        std::array<LinearSmoother*, 4> all()
         {
-            return { &threshold, &slope, &knee, &range, &rmsShare, &stereoLink, &makeup, &mix, &output, &listen };
-        }
-    };
-
-    struct Channel
-    {
-        double meanSquare = 0;
-        SlidingMax<float> hold;
-        Ballistics ballistics;
-
-        void copyGainState (const Channel& other)       // doesn't allocate, as both queues are the same size
-        {
-            hold = other.hold;
-            ballistics = other.ballistics;
+            return { &makeup, &mix, &output, &listen };
         }
     };
 
     void applyParameters();
     void processChunk (float* const* audio, const float* const* sidechain, int numSamples);
-    /** Returns true if both channels come out the same. */
-    bool measure (float* const* levels, const float* const* detected, int numSamples);
-    void computeGains (float* const* levels, int numSamples);
-    void updateSharing (bool isFullyLinked);
 
     std::array<float, Parameters::count> values {};
     double sampleRate = 48000;
-    int latency = 0, holdWindow = 1;
-    double rmsCoefficient = 1;
+    int latency = 0;
 
     Smoothers smooth;
     SidechainFilter filter;
-    Ballistics::Settings ballistics;
-    std::array<Channel, 2> channels;
-    bool isSharingGain = true;              // the second channel's state is unused and stale
+    DynamicsCore dynamics;
     Bypass bypass;
     BlockDelay listenDelay;                 // lines the sidechain up with the output
     PeakMeter reduction, inputLevel, outputLevel;

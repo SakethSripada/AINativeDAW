@@ -90,10 +90,8 @@ double worstStopbandDb (const std::vector<double>& coefficients, double passband
 }
 }
 
-std::vector<double> designHalfbandIir (double passband, double attenuationDb)
+std::vector<double> designHalfbandIir (double passband, double attenuationDb, int mostSections)
 {
-    constexpr int mostSections = 12;
-
     for (int count = 2; count < mostSections; count += 2)
         if (auto result = ellipticHalfband (passband, count); worstStopbandDb (result, passband) <= -attenuationDb)
             return result;

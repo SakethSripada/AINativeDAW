@@ -15,6 +15,7 @@ namespace daw::dsp
 std::vector<float> designHalfbandFir (double passband, double attenuationDb);
 
 /** Returns the all-pass coefficients of an elliptic filter in ascending order. Even-numbered
-    entries form the first chain and odd-numbered ones the second. The count is even and at most 12. */
-std::vector<double> designHalfbandIir (double passband, double attenuationDb);
+    entries form the first chain and odd-numbered ones the second. The count is even, and
+    the filter falls short of the attenuation if that would take more than the given number. */
+std::vector<double> designHalfbandIir (double passband, double attenuationDb, int mostSections = 12);
 }
