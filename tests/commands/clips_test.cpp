@@ -283,5 +283,5 @@ TEST_CASE_METHOD (Fixture, "over=cut takes away what a clip covers on its track,
     CHECK (all() == "1:0..4 3:0..16 6:4..8 7:8..16 2:20..24 ");
     run ("clip.copy(c2, to=2.3, over=cut)");
     CHECK (clip (6).end() == 6 * beat);
-    CHECK (contains (errorFrom ("clip.move(c2, to=2, over=both)"), "over is cut or keep"));
+    CHECK (contains (errorFrom ("clip.move(c2, to=2, over=both)"), "over is cut, fade or keep"));
 }
