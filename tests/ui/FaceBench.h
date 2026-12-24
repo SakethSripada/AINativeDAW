@@ -79,7 +79,17 @@ struct FaceBench : UiFixture
         {
             for (std::size_t n = 0; n < left.size(); ++n) left[n] = right[n] = amplitude * std::sin (step * (float) (position + (int) n));
             dsp::Block block { .left = left.data(), .right = right.data(), .numSamples = 512, .transport = { .beatsPerMinute = 120.0, .beatPosition = position / 24000.0, .isPlaying = transport.isPlaying() } };
-            processor.process (block);
+            // A note effect passes the sound by, so it gets a chord that is held from the start.
+            if (processor.changesNotes())
+            {
+                using Type = dsp::NoteEvent::Type;
+                const std::array chord { dsp::NoteEvent { .type = Type::on, .noteId = 1, .pitch = 60, .velocity = 0.8f }, dsp::NoteEvent { .type = Type::on, .noteId = 2, .pitch = 64, .velocity = 0.8f } };
+                if (i == 0 && transport.isPlaying()) block.events = chord;
+                std::array<dsp::NoteEvent, 256> written;
+                dsp::NoteOutput output (written);
+                processor.processNotes (block, output);
+            }
+            else processor.process (block);
             position += 512;
             frame->refresh();
             if (afterEach) afterEach();

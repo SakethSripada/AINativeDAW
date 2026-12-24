@@ -14,6 +14,8 @@ public:
     void refresh() override;
     void setBelow (const juce::String& text);
     void setLabel (const juce::String& text);
+    /** How many choices an arrow goes on, such as past the dotted and the triplet length to the next even one. */
+    void setArrowStep (int s)                               { arrowStep = s; }
     void resized() override                                 { field.setBounds (getLocalBounds()); }
     void enablementChanged() override                       { field.setEnabled (isEnabled()); }
     std::optional<AutomationKey> modulationKey() const override     { return keyIfMovable(); }
@@ -43,5 +45,6 @@ private:
     };
 
     Field field;
+    int arrowStep = 1;
 };
 }

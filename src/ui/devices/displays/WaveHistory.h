@@ -18,6 +18,7 @@ public:
         float mostDb = 24.0f;                           // of change; fills the height, or half of it if it goes both ways
         bool goesBothWays = false;
         std::optional<std::size_t> reductionMeter {};   // otherwise the change is read off the waves
+        juce::Colour beforeColor = color::thumb;        // of what was there before
     };
 
     WaveHistory (ShownDevice&, Options);

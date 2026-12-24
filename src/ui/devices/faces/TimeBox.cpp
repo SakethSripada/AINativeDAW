@@ -62,8 +62,8 @@ TimeBox::TimeBox (ShownDevice& d, std::string_view parameter, juce::String l) : 
         // The next choice, or a hundredth of the way for a time.
         const auto& p = info();
         const auto range = parameterSpec (p, {}).range;
-        const double now = value(), next = p.choices.empty() ? range.convertFrom0to1 (juce::jlimit (0.0, 1.0, range.convertTo0to1 (now) + direction * 0.01)) : juce::jlimit ((double) p.min, (double) p.max, now + direction);
-        if (next != now) device.set (id, next);
+        const double now = value(), next = p.choices.empty() ? range.convertFrom0to1 (juce::jlimit (0.0, 1.0, range.convertTo0to1 (now) + direction * 0.01)) : now + direction * arrowStep;
+        if (next != now && next >= p.min && next <= p.max) device.set (id, next);
     };
     refresh();
 }

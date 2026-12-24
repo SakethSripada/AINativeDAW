@@ -26,7 +26,8 @@ using Catch::Approx;
 
 namespace
 {
-constexpr const char* effects[] { "convolution", "tape", "character", "amp", "resonance", "steps", "graindelay", "deesser", "eq", "reverb", "delay", "limiter", "saturator", "multiband", "tune" };
+constexpr const char* effects[] { "convolution", "tape", "character", "amp", "resonance", "steps", "graindelay", "deesser", "eq", "reverb", "delay", "limiter", "saturator", "multiband", "tune", "arp",
+                                    "gate", "clipper", "filter", "modulation", "harmony", "vocoder" };
 }
 
 TEST_CASE ("the controls of every effect with a face keep inside its pages and apart from each other", "[ui][devices][faces]")
@@ -58,6 +59,7 @@ TEST_CASE ("nothing is painted while the song stands still, also if the device g
         INFO (type);
         FaceBench b (type);
         b.frame->setPage (Page::full);
+        if (type == std::string_view ("filter")) b.run ("device.set(d1, 'lfoAmount=12')");         // else nothing moves in it
         b.prepare();
         for (int i = 0; i < 40; ++i) { b.frame->refresh(); juce::Thread::sleep (5); }           // until a worker has made what it shows
         daw::test::PaintMarks marks (*b.frame);
