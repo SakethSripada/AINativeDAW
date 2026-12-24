@@ -19,6 +19,7 @@ target_compile_definitions(daw_platform
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
         JUCE_PLUGINHOST_VST3=1
+        JUCE_PLUGINHOST_LV2=1
         $<$<PLATFORM_ID:Darwin>:JUCE_PLUGINHOST_AU=1>
         $<$<AND:$<PLATFORM_ID:Darwin>,$<BOOL:${DAW_MAC_PAINT_PARTS}>>:JUCE_COREGRAPHICS_RENDER_WITH_MULTIPLE_PAINT_CALLS=1>
         JUCE_MODAL_LOOPS_PERMITTED=0
@@ -35,6 +36,11 @@ target_compile_definitions(daw_platform
 
 target_include_directories(daw_platform SYSTEM
     INTERFACE $<TARGET_PROPERTY:daw_platform,INCLUDE_DIRECTORIES>)
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    # JUCE links this for a host of Audio Units only if its own CMake functions set PLUGINHOST_AU.
+    target_link_libraries(daw_platform PUBLIC "-framework CoreAudioKit")
+endif()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # The engine uses atomics wider than the CPU supports natively.
