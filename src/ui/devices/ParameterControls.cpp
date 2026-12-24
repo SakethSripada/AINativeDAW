@@ -145,6 +145,17 @@ ParameterSwitch::ParameterSwitch (ShownDevice& d, std::string_view name, juce::S
     refresh();
 }
 
+void ParameterSwitch::refresh()
+{
+    const bool isOn = value() > 0.5f;
+    button.setToggleState (isOn, juce::dontSendNotification);
+    if (const juce::String word (isOn ? "On" : "Off"); saysState && word != label)
+    {
+        label = word;
+        button.setLabel (word);
+    }
+}
+
 //==============================================================================
 void SliderBar::paint (juce::Graphics& g)
 {

@@ -73,6 +73,79 @@ TEST_CASE ("the faces of instruments stand still until a note is played", "[ui][
     }
 }
 
+TEST_CASE ("notes from while a drawing was hidden don't move it when it is back", "[ui][devices][faces]")
+{
+    FaceBench b ("kit");
+    ShownDevice device (b.view->state(), 1);
+    SoundingNotes notes (0.6);
+    notes.update (device, 1.0);
+    playNotes (device, { 36 });
+    notes.update (device, 1.02);
+    CHECK (notes.hasNew());
+    playNotes (device, { 38 });
+    CHECK_FALSE ((notes.update (device, 9.0) && notes.hasNew()));
+    CHECK (std::ranges::none_of (notes.all(), [] (auto& n) { return n.key == 38; }));
+    playNotes (device, { 38 });
+    notes.update (device, 9.02);
+    CHECK (notes.hasNew());
+}
+
+TEST_CASE ("each of several quick clicks reaches a drawing that is played", "[ui][devices][faces][kit]")
+{
+    FaceBench b ("kit");
+    auto& pads = b.display<KitPads>();
+    for (int clicks : { 1, 2, 3 })
+    {
+        const auto at = pads.areaOf (clicks).getCentre();
+        pads.mouseDown (UiFixture::event (pads, at, at, juce::ModifierKeys::leftButtonModifier, clicks));
+        CHECK (pads.chosen() == clicks);
+        pads.mouseUp (UiFixture::event (pads, at, at));
+    }
+}
+
+//==============================================================================
+TEST_CASE ("only what a frame marks has to be painted", "[ui][devices][faces]")
+{
+    // With the settings that make things move furthest.
+    const std::vector<std::pair<std::string, std::string>> cases { { "epiano", "d1.hardness = 0" }, { "epiano", "d1.model = 'Reed'\nd1.hardness = 100" }, { "mallet", "d1.hardness = 0" }, { "mallet", "d1.model = 'Vibraphone'\nd1.hardness = 100" },
+        { "mallet", "d1.model = 'Kalimba'\nd1.position = 100" }, { "mallet", "d1.model = 'Church Bell'\nd1.position = 100" }, { "mallet", "d1.model = 'Harp'" }, { "mallet", "d1.model = 'Steel Drum'" }, { "kit", "" }, { "fm", "" }, { "organ", "" }, { "rotary", "" } };
+    for (auto& [type, settings] : cases)
+    {
+        INFO (type << " " << settings);
+        FaceBench b (type);
+        if (! settings.empty()) b.run (settings);
+        ShownDevice device (b.view->state(), 1);
+        Running running (device);
+        b.frame->refresh();
+        auto shown = pictureOf (*b.frame, 1.0f);
+        PaintMarks marks (*b.frame);
+        if (type == "kit") playNotes (device, { 36, 42, 49 }, 1.0f); else playNotes (device, { 60 }, 1.0f);
+
+        bool hasMoved = false;
+        for (int i = 0; i < 14; ++i)
+        {
+            running.next (2);
+            b.frame->refresh();
+            juce::Graphics g (shown);
+            const auto area = marks.take();
+            hasMoved = hasMoved || ! area.isEmpty();
+            if (! area.isEmpty() && g.reduceClipRegion (area)) b.frame->paintEntireComponent (g, true);
+            juce::Thread::sleep (13);
+        }
+
+        CHECK (hasMoved);
+        const auto right = pictureOf (*b.frame, 1.0f);
+        int wrong = 0;
+        for (int y = 0; y < right.getHeight(); ++y)
+            for (int x = 0; x < right.getWidth(); ++x)
+            {
+                const auto p = shown.getPixelAt (x, y), q = right.getPixelAt (x, y);
+                if (std::abs (p.getRed() - q.getRed()) + std::abs (p.getGreen() - q.getGreen()) + std::abs (p.getBlue() - q.getBlue()) > 12) ++wrong;
+            }
+        CHECK (wrong == 0);
+    }
+}
+
 //==============================================================================
 TEST_CASE ("a drawbar is pulled by its grip", "[ui][devices][faces][organ]")
 {
@@ -244,6 +317,14 @@ TEST_CASE ("the lever of the rotary speaker has a place for each speed", "[ui][d
         UiFixture::click (lever, lever.placeOf (choice));
         CHECK (b.value ("speed") == (float) choice);
     }
+    // A pull from one end to the other is one step.
+    const auto revision = b.session.revision();
+    UiFixture::drag (lever, lever.placeOf (0), lever.placeOf (1));
+    CHECK (b.value ("speed") == 1.0f);
+    CHECK (b.session.revision() == revision + 1);
+    CHECK (lever.keyPressed (juce::KeyPress (juce::KeyPress::leftKey)));
+    CHECK (b.value ("speed") == 2.0f);
+
     CHECK (lever.placeOf (0).x < lever.placeOf (2).x);      // slow, stop, fast
     CHECK (lever.placeOf (2).x < lever.placeOf (1).x);
 }
@@ -255,10 +336,10 @@ TEST_CASE ("the microphones of the rotary speaker stay under the mouse", "[ui][d
     auto& cabinet = b.display<CabinetDisplay>();
     for (juce::Point<int> way : { juce::Point<int> (10, 0), { -10, 60 }, { -40, 20 } })
     {
-        const auto from = placeOf (cabinet, "Microphones"), to = from + way;
+        const auto from = placeOf (cabinet, "Right microphone"), to = from + way;
         INFO ("from " << from.toString() << " by " << way.toString());
         UiFixture::drag (cabinet, from, to);
         b.frame->refresh();
-        CHECK (placeOf (cabinet, "Microphones").getDistanceFrom (to) <= 2);
+        CHECK (placeOf (cabinet, "Right microphone").getDistanceFrom (to) <= 2);
     }
 }

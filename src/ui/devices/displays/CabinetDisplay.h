@@ -21,6 +21,7 @@ private:
     std::array<float, numMeters> turning {};
     SoundingNotes notes { 4.0 };
     double movesUntil = 0.0;
+    int chosen = -1;                        // the speed that was last seen
 
     // Where things are, worked out in resized().
     juce::Rectangle<float> cabinet, upper, lower;
@@ -40,5 +41,6 @@ private:
     void drawHorn (juce::Graphics&) const;
     void drawDrum (juce::Graphics&) const;
     void drawFromAbove (juce::Graphics&) const;
+    void drawMicrophone (juce::Graphics&, float side) const;
 };
 }

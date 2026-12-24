@@ -8,7 +8,7 @@ RotaryFace::RotaryFace (std::unique_ptr<ShownDevice> d) : DeviceFace (std::move 
     addAndMakeVisible (lever);
     addSwitch ("wheel", "Wheel switches speed");
     addKnobs ({ { "hornSlow", "Slow" }, { "hornFast", "Fast" }, { "hornRise", "Rise" }, { "drumSlow", "Slow" }, { "drumFast", "Fast" }, { "drumRise", "Rise" },
-                { "drive", "Drive" }, { "balance", "Drum / Horn" }, { "highCut", "High cut" }, { "distance", "Distance" }, { "width", "Width" }, { "room", "Room" }, { "mix", "Mix" } });
+                { "drive", "Drive" }, { "balance", "Balance" }, { "highCut", "High cut" }, { "distance", "Distance" }, { "width", "Width" }, { "room", "Room" }, { "mix", "Mix" } });
     dynamic_cast<ParameterSwitch&> (control ("wheel")).setOnColor (device.color());
 }
 
@@ -34,7 +34,7 @@ void RotaryFace::layOut (Page page, juce::Point<int> size)
         put ("wheel", { 575, 214, 160, 22 });
         putGroup ({ 542, 254, 226, 196 }, "Cabinet");
         putKnobs ({ 546, 350, 218, 0 }, Knob::Size::large, { "drive", "room" });
-        putKnobs ({ 546, 426, 218, 0 }, Knob::Size::medium, { "balance", "highCut", "distance" });
+        putKnobs ({ 546, 426, 218, 0 }, Knob::Size::medium, { "balance", "highCut", "distance", "width" });
         return;
     }
 
@@ -43,16 +43,17 @@ void RotaryFace::layOut (Page page, juce::Point<int> size)
     putComponent (lever, { 552, 70, 206, 170 });
     put ("wheel", { 575, 258, 160, 22 });
 
-    struct Part { const char* title; std::initializer_list<std::string_view> ids; };
     int x = 12;
-    for (auto& [title, ids] : { Part { "Horn", { "hornSlow", "hornFast", "hornRise" } }, Part { "Drum", { "drumSlow", "drumFast", "drumRise" } },
-                                Part { "Cabinet", { "drive", "balance", "highCut" } }, Part { "Microphones", { "distance", "room" } } })
+    const auto part = [&] (const char* title, std::initializer_list<std::string_view> ids)
     {
-        const juce::Rectangle<int> area (x, 304, 182, 146);
-        putGroup (area, title);
-        putKnobs ({ area.getX() + 4, 404, area.getWidth() - 8, 0 }, Knob::Size::medium, ids);
-        x = area.getRight() + 9;
-    }
+        putGroup ({ x, 304, 182, 146 }, title);
+        putKnobs ({ x + 4, 416, 174, 0 }, Knob::Size::large, ids);
+        x += 191;
+    };
+    part ("Horn", { "hornSlow", "hornFast", "hornRise" });
+    part ("Drum", { "drumSlow", "drumFast", "drumRise" });
+    part ("Cabinet", { "drive", "balance", "highCut" });
+    part ("Microphones", { "distance", "width", "room" });
 }
 
 void RotaryFace::refresh()

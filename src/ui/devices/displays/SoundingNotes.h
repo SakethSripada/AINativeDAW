@@ -8,7 +8,8 @@ namespace daw::ui
 class SoundingNotes
 {
 public:
-    /** Forgets a note this many seconds after its key was struck, or let go if that comes later. */
+    /** Forgets a note this many seconds after its key was struck, or let go if that comes later. Notes that began while nobody
+        looked, because the drawing was hidden, are left out. */
     explicit SoundingNotes (double secondsKept) : longest (secondsKept) {}
 
     struct Note
@@ -34,6 +35,8 @@ private:
     std::vector<Note> notes;
     std::vector<std::uint32_t> strikes;             // of each key, as last seen; empty before the first look
     bool isAnyNew = false;
+    const void* source = nullptr;                   // the engine's object, which undo can replace
+    double lastLook = 0.0;
 };
 
 /** Plays a key of the device from its drawing, until the mouse is let go. */

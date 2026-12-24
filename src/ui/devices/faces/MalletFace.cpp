@@ -20,7 +20,7 @@ MalletFace::MalletFace (std::unique_ptr<ShownDevice> d) : DeviceFace (std::move 
     addSwitch ("ring", "Let ring");
     addKnobs ({ { "hardness", "Hardness" }, { "position", "Position" }, { "noise", "Noise" },
                 { "decay", "Decay" }, { "tone", "Tone" }, { "stiffness", "Stiffness" }, { "body", "Body" }, { "release", "Release" },
-                { "motorRate", "Rate" }, { "motorDepth", "Depth" },
+                { "motorRate", "Motor rate" }, { "motorDepth", "Motor" },
                 { "velocity", "Dynamics" }, { "touch", "Touch" }, { "transpose", "Transpose" }, { "tune", "Tune" }, { "width", "Width" }, { "level", "Level" } });
     dynamic_cast<ParameterSwitch&> (control ("ring")).setOnColor (device.color());
     addSlider ("voices", "Voices");
@@ -43,16 +43,16 @@ void MalletFace::layOut (Page page, juce::Point<int> size)
     if (page == Page::simple)
     {
         putComponent (display, { 12, 48, 796, 256 });
-        putGroup ({ 12, 314, 390, 160 }, "What is struck");
-        putComponent (models, { 22, 354, 370, ChoiceGrid::heightFor (4) });
+        putGroup ({ 12, 314, 390, 160 }, "Instrument");
+        putComponent (models, { 22, 350, 370, ChoiceGrid::heightFor (4) });
         putGroup ({ 412, 314, 396, 160 }, "Sound");
         put ("ring", { 722, 320, 76, 22 });
-        putKnobs ({ 416, 440, 388, 0 }, Knob::Size::large, { "hardness", "noise", "decay", "tone", "stiffness", "body" });
+        putKnobs ({ 416, 440, 388, 0 }, Knob::Size::large, { "hardness", "decay", "tone", "body", "motorDepth", "motorRate" });
         return;
     }
 
     putComponent (display, { 12, 48, 796, 180 });
-    putGroup ({ 12, 238, 390, 130 }, "What is struck");
+    putGroup ({ 12, 238, 390, 130 }, "Instrument");
     putComponent (models, { 22, 264, 370, ChoiceGrid::heightFor (4) });
     putGroup ({ 412, 238, 193, 130 }, "Stroke");
     putKnobs ({ 416, 336, 185, 0 }, Knob::Size::medium, { "hardness", "position", "noise" });

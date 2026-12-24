@@ -32,6 +32,9 @@ private:
     float bodyY() const                             { return scene.getY() + scene.getHeight() * (stands() ? 0.44f : 0.60f); }
     float middle() const                            { return scene.getCentreX(); }
     float reach() const                             { return scene.getWidth() * (stands() ? 0.16f : 0.40f); }
+    static constexpr float lowestLift = 34.0f;      // of the mallet over the body, for a soft one
+    float liftRange() const                         { return stands() ? 0.20f : 0.42f; }       // for each percent that it is harder
+    bool hasTubes() const;                          // of a marimba or a vibraphone, under the bar
     bool stands() const;                            // higher than it is wide: a bell or a glass
     float surfaceAt (float x) const;                // where a stroke from above ends
 
@@ -61,6 +64,7 @@ private:
     void drawRound (juce::Graphics&) const;
     void drawBell (juce::Graphics&) const;
     void drawTubularBell (juce::Graphics&) const;
+    void drawSoundbox (juce::Graphics&) const;
     void drawString (juce::Graphics&) const;
     void drawMallet (juce::Graphics&) const;
     void drawTubes (juce::Graphics&) const;

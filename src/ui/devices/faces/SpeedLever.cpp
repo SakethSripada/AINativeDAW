@@ -2,6 +2,7 @@
 #include "dsp/devices/rotary/RotaryParameters.h"
 #include "ui/theme/DeviceSurface.h"
 #include "ui/theme/Text.h"
+#include <algorithm>
 
 namespace daw::ui
 {
@@ -18,6 +19,7 @@ float placeFor (int choice)     { return (float) (std::ranges::find (order, (Spe
 SpeedLever::SpeedLever (ShownDevice& d) : ParameterControl (d, "speed", "Speed")
 {
     setTitle ("Speed");
+    setWantsKeyboardFocus (true);
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
     shown = juce::roundToInt (value());
     angle.jump ((double) placeFor (shown));
@@ -28,7 +30,7 @@ juce::Point<int> SpeedLever::placeOf (int choice) const               { return a
 
 void SpeedLever::refresh()
 {
-    if (const int now = juce::roundToInt (value()); std::exchange (shown, now) != now)
+    if (const int now = held.value_or (juce::roundToInt (value())); std::exchange (shown, now) != now)
     {
         angle.to ((double) placeFor (now), motion::time::release);
         steps.rest();
@@ -93,14 +95,45 @@ void SpeedLever::paint (juce::Graphics& g)
     drawFocusRing (g, *this, getLocalBounds().toFloat());
 }
 
-void SpeedLever::choose (juce::Point<float> p)
+int SpeedLever::nearestTo (juce::Point<float> p) const
 {
-    const auto nearest = std::ranges::min (order, {}, [&] (Speed s) { return p.getDistanceFrom (at (placeFor ((int) s), reach() * 0.85f)); });
-    if (nearest != (Speed) juce::roundToInt (value())) device.set (id, (double) nearest);
+    const auto nearest = std::ranges::min_element (order, {}, [&] (Speed s) { return p.getDistanceFrom (at (placeFor ((int) s), reach() * 0.85f)); });
+    return (int) *nearest;
 }
 
-void SpeedLever::mouseDown (const juce::MouseEvent& e)      { if (e.mods.isPopupMenu()) showMenu ({}); else choose (e.position); }
-void SpeedLever::mouseDrag (const juce::MouseEvent& e)      { if (e.mods.isLeftButtonDown()) choose (e.position); }
+void SpeedLever::choose (int choice)
+{
+    if (choice != juce::roundToInt (value())) device.set (id, choice);
+}
 
-Hint SpeedLever::hintAt (juce::Point<int>, juce::ModifierKeys)     { return { "Speed", { { "Click", "Slow, stop or fast" } } }; }
+void SpeedLever::mouseDown (const juce::MouseEvent& e)
+{
+    if (e.mods.isPopupMenu()) return showMenu ({});
+    held = nearestTo (e.position);
+    refresh();
+}
+
+void SpeedLever::mouseDrag (const juce::MouseEvent& e)
+{
+    if (! held) return;
+    held = nearestTo (e.position);
+    refresh();
+}
+
+/** Only now, so that a pull past the middle doesn't stop the speaker on its way. */
+void SpeedLever::mouseUp (const juce::MouseEvent&)
+{
+    if (const auto choice = std::exchange (held, std::nullopt)) choose (*choice);
+}
+
+bool SpeedLever::keyPressed (const juce::KeyPress& key)
+{
+    const int way = key == juce::KeyPress::rightKey ? 1 : key == juce::KeyPress::leftKey ? -1 : 0;
+    if (way == 0) return false;
+    const int now = juce::roundToInt (placeFor (juce::roundToInt (value()))) + 1;
+    choose ((int) order[(std::size_t) juce::jlimit (0, 2, now + way)]);
+    return true;
+}
+
+Hint SpeedLever::hintAt (juce::Point<int>, juce::ModifierKeys)     { return { "Speed", { { "Click or drag", "Slow, stop or fast" } } }; }
 }

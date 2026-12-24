@@ -32,7 +32,7 @@ private:
 class OperatorTable final : public ControlGroup
 {
 public:
-    enum class Drawing { wave, envelope };
+    enum class Drawing { wave, envelope, keys };
     struct Row { const char* name; const char* label; };
 
     OperatorTable (ShownDevice&, Drawing, std::vector<Row>);
@@ -42,6 +42,7 @@ public:
 
     static std::unique_ptr<OperatorTable> ofTones (ShownDevice&);
     static std::unique_ptr<OperatorTable> ofEnvelopes (ShownDevice&);
+    static std::unique_ptr<OperatorTable> ofKeys (ShownDevice&);
 
 private:
     static constexpr int headerHeight = 20, labelWidth = 92, rowHeight = 20;
@@ -75,6 +76,7 @@ public:
     void resized() override;
 
 private:
+    ModulationMap& map;
     ModulationList list;
 };
 }

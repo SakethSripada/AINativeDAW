@@ -16,7 +16,7 @@ bool has (const ShownDevice& d, std::string_view id)
 std::vector<std::string_view> DeviceFooter::settingsOf (const ShownDevice& d)
 {
     std::vector<std::string_view> ids;
-    if (has (d, "width") && has (d, "mix")) ids.push_back ("width");            // elsewhere it is the width of something else
+    if (has (d, "width") && has (d, "mix") && ! has (d, "distance")) ids.push_back ("width");      // elsewhere it is the width of something else, such as a pair of microphones
     if (has (d, "output")) ids.push_back ("output");
     if (has (d, "level"))  ids.push_back ("level");
     if (has (d, "mix"))    ids.push_back ("mix");

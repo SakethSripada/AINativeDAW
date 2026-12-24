@@ -19,7 +19,9 @@ OperatorPanel::OperatorPanel (ShownDevice& d, int i)
     addAndMakeVisible (wave);
     addAndMakeVisible (envelope);
     addSwitch (id ("on"), "On");
-    dynamic_cast<ParameterSwitch&> (control (id ("on"))).setOnColor (tint);
+    auto& button = dynamic_cast<ParameterSwitch&> (control (id ("on")));
+    button.setOnColor (tint);
+    button.setSaysState();
     addChoice (id ("wave"));
     addChoice (id ("tuning"));
     for (auto [name, label] : { std::pair { "ratio", "Ratio" }, std::pair { "hertz", "Frequency" }, std::pair { "detune", "Detune" }, std::pair { "level", "Level" },
@@ -108,14 +110,19 @@ void OperatorPanel::paint (juce::Graphics& g)
 std::unique_ptr<OperatorTable> OperatorTable::ofTones (ShownDevice& d)
 {
     return std::make_unique<OperatorTable> (d, Drawing::wave, std::vector<Row> { { "on", "On" }, { "wave", "Wave" }, { "tuning", "Pitch" }, { "ratio", "Ratio" }, { "hertz", "Fixed frequency" },
-        { "detune", "Detune" }, { "offset", "Offset" }, { "level", "Level" }, { "output", "Heard" }, { "pan", "Pan" }, { "route", "Goes to" }, { "velocity", "Velocity" }, { "keyCenter", "Key center" },
-        { "keyBelow", "Level below" }, { "keyAbove", "Level above" }, { "phase", "Phase" }, { "randomPhase", "Random phase" } });
+        { "detune", "Detune" }, { "offset", "Offset" }, { "level", "Level" }, { "output", "Heard" }, { "pan", "Pan" }, { "route", "Goes to" }, { "phase", "Phase" }, { "randomPhase", "Random phase" } });
 }
 
 std::unique_ptr<OperatorTable> OperatorTable::ofEnvelopes (ShownDevice& d)
 {
     return std::make_unique<OperatorTable> (d, Drawing::envelope, std::vector<Row> { { "start", "Start level" }, { "delay", "Delay" }, { "attack", "Attack" }, { "hold", "Hold" }, { "decay", "Decay" },
-        { "break", "Break level" }, { "slope", "Slope" }, { "sustain", "Sustain" }, { "release", "Release" }, { "attackCurve", "Attack curve" }, { "decayCurve", "Decay curve" }, { "loop", "Loop" }, { "keyTimes", "Faster up high" } });
+        { "break", "Break level" }, { "slope", "Slope" }, { "sustain", "Sustain" }, { "release", "Release" }, { "attackCurve", "Attack curve" }, { "decayCurve", "Decay curve" }, { "loop", "Loop" } });
+}
+
+std::unique_ptr<OperatorTable> OperatorTable::ofKeys (ShownDevice& d)
+{
+    return std::make_unique<OperatorTable> (d, Drawing::keys, std::vector<Row> { { "keyCenter", "Center" }, { "keyBelow", "Octave below" }, { "keyAbove", "Octave above" },
+        { "keyTimes", "Faster up high" }, { "velocity", "Velocity" } });
 }
 
 OperatorTable::OperatorTable (ShownDevice& d, Drawing kind, std::vector<Row> r) : ControlGroup (d), rows (std::move (r))
@@ -123,8 +130,10 @@ OperatorTable::OperatorTable (ShownDevice& d, Drawing kind, std::vector<Row> r) 
     for (int i = 0; i < fm::numOperators; ++i)
     {
         const auto tint = AlgorithmDisplay::colorOf (i);
-        if (kind == Drawing::wave) drawings.push_back (std::make_unique<OperatorWave> (device, i, tint));
-        else                       drawings.push_back (std::make_unique<OperatorEnvelope> (device, "op" + std::to_string (i + 1) + ".", tint));
+        const auto prefix = idOf (i, "");
+        if (kind == Drawing::wave)          drawings.push_back (std::make_unique<OperatorWave> (device, i, tint));
+        else if (kind == Drawing::envelope) drawings.push_back (std::make_unique<OperatorEnvelope> (device, prefix, tint));
+        else                                drawings.push_back (std::make_unique<KeyScaling> (device, prefix, tint));
         addAndMakeVisible (*drawings.back());
 
         for (auto& row : rows)
@@ -139,7 +148,9 @@ OperatorTable::OperatorTable (ShownDevice& d, Drawing kind, std::vector<Row> r) 
             else if (choices.size() == 2 && choices[1] == "On")
             {
                 addSwitch (id, "On");
-                dynamic_cast<ParameterSwitch&> (control (id)).setOnColor (tint);
+                auto& button = dynamic_cast<ParameterSwitch&> (control (id));
+                button.setOnColor (tint);
+                button.setSaysState();
             }
             else addChoice (id);
         }
@@ -160,8 +171,9 @@ void OperatorTable::refresh()
         for (auto& row : rows)
         {
             const std::string_view name (row.name);
-            const bool fixed = isFixed (device, i);
-            setUsed (idOf (i, row.name), name == "on" || (device.isOn (idOf (i, "on")) && (name != "ratio" || ! fixed) && (name != "hertz" || fixed)));
+            const bool fixed = isFixed (device, i), isHeard = device.value (idOf (i, "output")) > 0.0f;
+            const bool applies = name == "ratio" ? ! fixed : name == "hertz" ? fixed : name == "pan" || name == "route" ? isHeard : true;
+            setUsed (idOf (i, row.name), name == "on" || (device.isOn (idOf (i, "on")) && applies));
         }
 }
 
@@ -264,7 +276,7 @@ void MatrixPage::paint (juce::Graphics& g)
 }
 
 //==============================================================================
-ConnectionsPage::ConnectionsPage (ShownDevice& d, ModulationMap& map) : ControlGroup (d), list (d, map)
+ConnectionsPage::ConnectionsPage (ShownDevice& d, ModulationMap& m) : ControlGroup (d), map (m), list (d, m)
 {
     addAndMakeVisible (list);
     for (int i = 0; i < dsp::polysynth::numModSlots; ++i) addSlider (ModulationMap::scaleId (i), std::to_string (i + 1).c_str());
@@ -274,6 +286,7 @@ void ConnectionsPage::refresh()
 {
     ControlGroup::refresh();
     list.refresh();
+    for (int i = 0; i < dsp::polysynth::numModSlots; ++i) setUsed (ModulationMap::scaleId (i), std::ranges::any_of (map.list(), [i] (auto& used) { return used.slot == i; }));
 }
 
 void ConnectionsPage::resized()

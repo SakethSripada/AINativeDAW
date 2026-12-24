@@ -136,7 +136,8 @@ void KeyScaling::draw (juce::Graphics& g)
     for (int key = 0; key < 128; ++key)
         if (juce::MidiMessage::isMidiNoteBlack (key)) g.fillRect (xOf ((float) key) - 0.9f, keyboard, 1.8f, 5.0f);
     g.setColour (color::text3);
-    for (int key = 24; key < 120; key += 24) drawText (g, "C" + juce::String (key / 12 - 1), TextStyle::small, juce::Rectangle<int> (30, 12).withPosition ((int) xOf ((float) key) - 1, (int) keyboard - 13));
+    for (int key = 24; key < 120; key += 24)
+        if (getWidth() >= 160 || key == 72) drawText (g, "C" + juce::String (key / 12 - 1), TextStyle::small, juce::Rectangle<int> (30, 12).withPosition ((int) xOf ((float) key) - 1, (int) keyboard - 13));
 
     g.setColour (color::line);
     g.fillRect (PixelGrid (g).across (0.0f, yOf (0), (float) getWidth()));
@@ -256,6 +257,9 @@ juce::Path smallEnvelope (const ShownDevice& d, int index, juce::Rectangle<float
     path.lineTo (x += 0.4f * each, levelAt ("sustain"));
     path.lineTo (x += share ("release") * each, area.getBottom());
     path.closeSubPath();
+
+    // Short stages would leave most of the area empty.
+    path.applyTransform (juce::AffineTransform::scale (area.getWidth() / juce::jmax (1.0f, x - area.getX()), 1.0f, area.getX(), 0.0f));
     return path;
 }
 }

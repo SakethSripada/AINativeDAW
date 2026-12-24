@@ -5,6 +5,7 @@ namespace daw::ui
 {
 namespace
 {
+constexpr float leastSwing = 0.003f;                            // that can be seen
 constexpr double blowSeconds = 0.16, shownHertz = 7.0;          // slow enough to be seen
 const juce::Colour steel (0xffc3c9cf), darkSteel (0xff5d646b), felt (0xff8f3b35), copper (0xffb8743f);
 
@@ -35,8 +36,8 @@ void TineDisplay::repaintMoved (const Movement& before)
 {
     const float u = unit();
     const auto mark = [this] (juce::Rectangle<float> r) { repaint (r.getSmallestIntegerContainer()); };
-    mark (juce::Rectangle<float>::leftTopRightBottom (blockX(), restY() - 34.0f * u, tipX() + 4.0f, restY() + 25.0f * u));
-    if (before.blow != now.blow) mark (juce::Rectangle<float>::leftTopRightBottom (hammerX() - 20.0f * u, restY(), hammerX() + 128.0f * u, parts.getBottom() - 14.0f * u));
+    mark (juce::Rectangle<float>::leftTopRightBottom (blockX(), restY() - 38.0f * u, tipX() + 4.0f, restY() + 31.0f * u));
+    if (before.blow != now.blow) mark (juce::Rectangle<float>::leftTopRightBottom (hammerX() - 20.0f * u, restY(), hammerX() + 128.0f * u, parts.getBottom() - 9.0f * u));
     if (before.isHeld != now.isHeld) mark (damper().expanded (2.0f));
 }
 
@@ -82,6 +83,7 @@ TineDisplay::Movement TineDisplay::movement() const
     // As in the device: low notes ring longer, and the felt stops them once the key is let go.
     const double seconds = (isReed() ? 1.6 : 3.2) * value ("decay") * 0.01 * std::exp2 ((60 - note->key) / 24.0), stop = value ("damper") * 0.001;
     m.swing = note->velocity * (float) (std::exp (-note->age / juce::jmax (0.05, seconds * 0.4)) * std::exp (-5.0 * note->sinceRelease / juce::jmax (0.02, stop)));
+    if (m.swing < leastSwing) m.swing = 0.0f;
     m.offset = m.swing * (float) std::sin (juce::MathConstants<double>::twoPi * shownHertz * note->age);
     m.blow = note->age < blowSeconds ? (float) (1.0 - note->age / blowSeconds) : 0.0f;
     m.isHeld = note->isHeld;
@@ -193,7 +195,7 @@ void TineDisplay::drawHolder (juce::Graphics& g) const
         g.drawLine ({ at.translated (-3.0f * u, -1.5f * u), at.translated (3.0f * u, 1.5f * u) }, 1.2f);
     }
 
-    if (parts.getHeight() < 180.0f) return;
+    if (parts.getHeight() < 140.0f) return;
     const auto pad = damper();
     g.setColour (color::text2);
     if (! isReed()) drawText (g, "Tone bar", TextStyle::small, { juce::roundToInt (from), juce::roundToInt (y - 58.0f * u) - 4, 90, 14 });
@@ -232,7 +234,7 @@ void TineDisplay::drawHammer (juce::Graphics& g) const
     fillShaded (g, { rest.x - wide * 0.5f, top, wide, 15.0f * u }, juce::Colour (0xffe8dcc6).interpolatedWith (juce::Colour (0xff2c2e31), hard), (7.5f - 5.0f * hard) * u);
     drawHandle (g, { rest.x, top + 25.0f * u }, color::select, currentHandle() == "Hammer" ? 10.0f : 8.0f);
 
-    if (parts.getHeight() < 180.0f) return;
+    if (parts.getHeight() < 140.0f) return;
     g.setColour (color::text2);
     drawText (g, hard < 0.34f ? "Soft hammer" : hard > 0.66f ? "Hard hammer" : "Hammer", TextStyle::small, juce::Rectangle<int> (90, 14).withPosition (juce::roundToInt (rest.x - 18.0f * u) - 90, juce::roundToInt (rest.y + 18.0f * u)), juce::Justification::centredRight);
 }
@@ -274,7 +276,7 @@ void TineDisplay::drawPickup (juce::Graphics& g) const
         for (float x : { coil.getX() - 3.0f * u, coil.getRight() - 1.0f * u }) fillShaded (g, { x, coil.getY() - 4.0f * u, 4.0f * u, coil.getHeight() + 8.0f * u }, juce::Colour (0xff24272a), 1.0f);
     }
 
-    if (parts.getHeight() < 180.0f) return;
+    if (parts.getHeight() < 140.0f) return;
     g.setColour (color::text2);
     drawText (g, "Pickup", TextStyle::small, juce::Rectangle<int> (60, 14).withCentre (juce::Point<float> (at.x + (isReed() ? 14.0f : 40.0f) * u, at.y - (isReed() ? 58.0f : 34.0f) * u).roundToInt()), juce::Justification::centred);
 }
