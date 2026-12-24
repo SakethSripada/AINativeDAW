@@ -41,7 +41,7 @@ TEST_CASE ("the round corners of the window's parts don't take the mouse", "[ui]
 
     for (const auto corner : { song.getTopLeft(), song.getBottomRight().translated (-1, -1) })
     {
-        CHECK (picture.getPixelAt (corner.x, corner.y) == color::ground);
+        CHECK (picture.getPixelAt (corner.x, corner.y).toString() == color::ground.toString());
         auto* hit = view.getComponentAt (corner);
         REQUIRE (hit != nullptr);
         CHECK ((hit == &view.song() || view.song().isParentOf (hit)));

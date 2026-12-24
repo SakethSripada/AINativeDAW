@@ -1,9 +1,9 @@
 #include "commands/SessionFixture.h"
+#include "Distributions.h"
 #include "NoteDoubler.h"
 #include "devices/Catalog.h"
 #include "dsp/SampleTests.h"
 #include <catch2/catch_approx.hpp>
-#include <random>
 
 using namespace daw;
 using namespace daw::devices;
@@ -270,7 +270,7 @@ TEST_CASE_METHOD (Fixture, "ten thousand random notes with seeks and switches le
         INFO ("ordinary MIDI " << isPlain);
         if (isPlain) run ("device.delete(d1)");
         std::mt19937 random (7);
-        const auto pick = [&] (int low, int high) { return std::uniform_int_distribution<int> (low, high) (random); };
+        const auto pick = [&] (int low, int high) { return test::between (random, low, high); };
         std::set<int> held;
         PlainNotes plain;
         std::size_t most = 0;

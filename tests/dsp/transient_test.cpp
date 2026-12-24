@@ -1,10 +1,10 @@
+#include "../Distributions.h"
 #include "LevelTools.h"
 #include "PinnedDevice.h"
 #include "Spectrum.h"
 #include "dsp/devices/transient/TransientDevice.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
-#include <random>
 
 using namespace daw::dsp;
 using namespace daw::dsp::test;
@@ -20,11 +20,10 @@ Stereo snare (float gain)
 {
     Stereo s (48000);
     std::mt19937 random (3);
-    std::uniform_real_distribution<float> hiss (-1, 1);
     for (std::size_t i = 4800; i < s.size(); ++i)
     {
         const double t = (double) (i - 4800) / 48000;
-        s.left[i] = s.right[i] = gain * (float) (0.5 * std::exp (-t * 25) * std::sin (twoPi * 190 * t) + 0.35 * std::exp (-t * 18) * hiss (random));
+        s.left[i] = s.right[i] = gain * (float) (0.5 * std::exp (-t * 25) * std::sin (twoPi * 190 * t) + 0.35 * std::exp (-t * 18) * daw::test::between (random, -1.0f, 1.0f));
     }
     return s;
 }

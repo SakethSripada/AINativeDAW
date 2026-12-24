@@ -1,5 +1,6 @@
 #pragma once
 
+#include "PendingMessages.h"
 #include "DemoSong.h"
 #include "UiFixture.h"
 
@@ -85,7 +86,7 @@ private:
         canvas.mouseMove (UiFixture::event (canvas, { 60, row->y + 20 }, { 60, row->y + 20 }, 0));
         save (view, "playing", 2.0f);
         juce::Thread::sleep (300);                          // painting asked for the waveforms
-        while (juce::detail::dispatchNextMessageOnSystemQueue (true)) {}
+        handlePendingMessages();
         save (view, "playing", 2.0f);
 
         workspace.transport.stop();
