@@ -313,3 +313,23 @@ TEST_CASE_METHOD (Fixture, "a file that a clip plays is no more open to agents t
     CHECK (contains (done.error().message, "may not use files there"));
     CHECK_FALSE (tone.existsAsFile());
 }
+
+TEST_CASE_METHOD (Fixture, "a return is rendered with what is sent to it", "[render]")
+{
+    run ("t1.mute = on; r = track.add('Return'); send.add(t2, to=r)");
+    const auto together = song();
+    run ("track.render(t3)");
+    run ("t2.mute = on; t3.mute = on");
+    const auto alone = song();
+    CHECK (alone.getMagnitude (0, alone.getNumSamples()) > 0.1f);
+    CHECK (together.getMagnitude (0, together.getNumSamples()) > 1.5f * alone.getMagnitude (0, alone.getNumSamples()));
+
+    // What the user has muted sends nothing.
+    CHECK (contains (errorFrom ("track.render(t3)"), "silent"));
+}
+
+TEST_CASE_METHOD (Fixture, "notes of a frozen track aren't bounced", "[render]")
+{
+    run ("t1.frozen = on");
+    CHECK (contains (errorFrom ("clip.bounce(c1)"), "is frozen"));
+}

@@ -55,7 +55,7 @@ public:
         return folder.getNonexistentChildFile (juce::File::createLegalFileName (name + " " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H.%M.%S")), extension, false);
     }
 
-    bool shouldProcessAuxSendWhenTrackIsMuted (te::AuxSendPlugin&) override { return false; }
+    bool shouldProcessAuxSendWhenTrackIsMuted (te::AuxSendPlugin& send) override { return send.state.hasProperty (ids::sendsMuted); }
     bool autoAddClipEdgeFades() override          { return true; }
 
     juce::MidiMessageSequence createPlaybackMidiSequence (const te::MidiList& list, te::MidiClip& clip,

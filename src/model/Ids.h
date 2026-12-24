@@ -59,6 +59,7 @@ inline const juce::Identifier keepsPitch  { "dawKeepsPitch" };   // when the spe
 inline const juce::Identifier stretch     { "dawStretch" };      // drums, voice or song; found out without it
 inline const juce::Identifier handOver    { "dawHandOver" };     // on the equalizer of a handover; see MashupCommands
 inline const juce::Identifier isFreeze    { "dawIsFreeze" };     // plays in place of what the track has; see RenderCommands
+inline const juce::Identifier sendsMuted  { "dawSendsMuted" };   // on a send, while only what it goes to is rendered
 inline const juce::Identifier isFrozen    { "dawIsFrozen" };     // on the track
 inline const juce::Identifier restsFrozen { "dawRestsFrozen" };  // on clips and devices that a frozen track goes without
 inline const juce::Identifier loops       { "dawLoops" };
