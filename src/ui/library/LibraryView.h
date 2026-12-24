@@ -56,7 +56,6 @@ private:
     SoundList list;
     PreviewBar bar;
     std::optional<std::vector<juce::File>> projectFiles;
-    bool saysPluginStatus = false;
     juce::ThreadPool worker { juce::ThreadPoolOptions().withNumberOfThreads (1).withThreadName ("Library files").withDesiredThreadPriority (juce::Thread::Priority::low) };
 
     bool pressInSearch (const juce::KeyPress&);

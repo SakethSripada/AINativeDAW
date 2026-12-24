@@ -1,7 +1,6 @@
 #include "LibraryFixture.h"
 #include "PendingMessages.h"
 #include "library/PresetFacts.h"
-#include "plugins/PluginLibrary.h"
 #include "sampled/Packs.h"
 #include "ui/support/Actions.h"
 
@@ -354,20 +353,4 @@ TEST_CASE ("in a narrow library the name keeps its room beside the words about i
     bool isSame = true;
     for (int x = 0; x < 80; ++x) for (int y = 0; y < SoundList::rowHeight; ++y) isSame = isSame && wide.getPixelAt (x, y) == narrow.getPixelAt (x, y);
     CHECK (isSame);
-}
-
-TEST_CASE ("while plugins are looked for the status line says so, and then it is empty again", "[ui][library][plugins]")
-{
-    LibraryFixture f;
-    juce::StringArray texts;
-    f.w().onDone = [&] (const juce::String& text) { texts.add (text); };
-    auto& library = plugins::PluginLibrary::of (*f.engine);
-    plugins::ScanOptions options;
-    options.folders = juce::FileSearchPath (f.folder.getFullPathName());
-    options.includeUsualFolders = false;
-    library.startScan (options);
-    for (int i = 0; i < 2000 && (library.isScanning() || texts.isEmpty() || texts[texts.size() - 1].isNotEmpty()); ++i) { test::handlePendingMessages(); juce::Thread::sleep (5); }
-    REQUIRE (texts.size() >= 2);
-    CHECK (texts[0].startsWith ("Looking for plugins, "));
-    CHECK (texts[texts.size() - 1].isEmpty());
 }
