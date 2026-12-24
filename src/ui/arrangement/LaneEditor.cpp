@@ -272,7 +272,7 @@ void LaneEditor::showLineMenu (const AutomationKey& key, int index, Ticks at)
     }
 
     const auto stretch = stretchAt (key, at);
-    const auto name = [this] (TimeRange r) { return "bar " + barText (workspace.scene, r.start) + " to " + barText (workspace.scene, r.end); };
+    const auto name = [this] (TimeRange r) { return "bars " + barText (workspace.scene, r.start) + " to " + barText (workspace.scene, r.end); };
     const auto& copied = canvas.state.copiedCurve;
     menu.addItem ("Copy " + name (stretch), ! points.empty(), false, [this, key, stretch] { canvas.state.copiedCurve = ArrangementState::CopiedCurve { key, stretch }; });
     menu.addItem (copied ? "Paste " + name (copied->range) + " here" : juce::String ("Paste here"), copied.has_value(), false, [this, key, at = canvas.snapped (at, {})] { paste (key, at); });

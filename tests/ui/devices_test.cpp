@@ -1,5 +1,6 @@
 #include "devices/Catalog.h"
 #include "EngineFixture.h"
+#include "PaintMarks.h"
 #include "UiFixture.h"
 #include "commands/PresetCommands.h"
 #include "commands/Properties.h"
@@ -218,6 +219,25 @@ TEST_CASE ("devices are added, reordered, copied, deleted and switched from the 
 
     toggleDevice (w, 1);
     CHECK_FALSE (w.scene.device (1)->isActive);
+}
+
+TEST_CASE ("the number under a knob follows the hand that turns it", "[ui][devices]")
+{
+    Rack rack ("d = device.add(a, 'saturator')");
+    auto* knob = UiFixture::find<ParameterKnob> (rack.body (1));
+    REQUIRE (knob != nullptr);
+    const juce::Point<int> middle = knob->face().getLocalBounds().getCentre();
+    daw::test::PaintMarks marks (*knob);
+
+    knob->face().mouseDown (UiFixture::event (knob->face(), middle, middle));
+    for (int i = 1; i <= 2; ++i)
+    {
+        (void) marks.take();
+        knob->face().mouseDrag (UiFixture::event (knob->face(), middle.translated (0, -15 * i), middle));
+        rack.frame();
+        CHECK (marks.take().containsRectangle (knob->getLocalBounds().withTrimmedTop (knob->face().getBottom())));
+    }
+    knob->face().mouseUp (UiFixture::event (knob->face(), middle.translated (0, -30), middle));
 }
 
 TEST_CASE ("the knobs of a device have its own color, whatever the track has", "[ui][devices]")

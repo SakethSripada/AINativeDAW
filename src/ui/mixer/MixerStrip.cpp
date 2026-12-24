@@ -71,10 +71,15 @@ void MixerStrip::update()
 void MixerStrip::showValues()
 {
     const auto now = ChannelValues::now (workspace, channel);
+    const std::pair before (fader.getValue(), pan.getValue());
     fader.setAutomated (now.hasLevelCurve);
     pan.setAutomated (now.hasPanCurve);
     if (! fader.isMouseButtonDown() || ! now.hasLevelCurve) fader.setValue (juce::jlimit (-100.0, 6.0, now.volume));
     if (! isMaster() && (! pan.isMouseButtonDown() || ! now.hasPanCurve)) pan.setValue (now.pan);
+    if (before == std::pair (fader.getValue(), pan.getValue())) return;
+    const auto l = layout();
+    repaint (l.level);
+    repaint (l.pan);
 }
 
 void MixerStrip::resized()

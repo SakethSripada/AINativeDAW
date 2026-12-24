@@ -81,7 +81,12 @@ void group (Workspace& w, const std::vector<int>& tracks)
 {
     const auto list = outermost (w.scene, tracks);
     if (list.empty()) return;               // gone while a menu was open
-    if (const auto added = w.perform<commands::TrackGroup> ({ "Group", refsOf (list) }, plural ("Group", tracks.size()))) show (w, added->number);
+
+    // A track without a color of its own takes that of its group, but these are known by the ones they have.
+    juce::String script;
+    for (int n : list) script << "t" << n << ".color = '#" << w.scene.track (n)->color.toDisplayString (false) << "'\n";
+    script << "made = track.group('Group', " << listOf (list) << ")\n";
+    if (const auto done = w.run (plural ("Group", tracks.size()), script)) show (w, done->bindings.at ("made").number);
 }
 
 void ungroup (Workspace& w, const std::vector<int>& tracks)

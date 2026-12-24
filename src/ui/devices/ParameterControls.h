@@ -65,6 +65,7 @@ public:
 private:
     const int faceHeight;
     Knob knob;
+    juce::String shownText;
 
     juce::Rectangle<int> textArea() const       { return getLocalBounds().withTrimmedTop (faceHeight); }
 };

@@ -1,3 +1,4 @@
+#include "PaintMarks.h"
 #include "UiFixture.h"
 #include "commands/Properties.h"
 #include "ui/controls/EmptyState.h"
@@ -158,7 +159,7 @@ TEST_CASE_METHOD (Automated, "the draw tool draws over what was there", "[ui][au
     drag (canvas(), at (bar, 0.0f), at (3 * bar, 1.0f));
     CHECK (points().front() == before.front());
     CHECK (points().back() == before.back());
-    CHECK (points().size() > 20);
+    CHECK (points().size() <= 12);                      // a straight stroke needs few
     for (std::size_t i = 1; i + 1 < points().size(); ++i) CHECK (points()[i - 1].at < points()[i].at);
     CHECK (levelAt (points(), 2 * bar) == Approx (0.5).margin (0.05));
 }
@@ -440,6 +441,14 @@ TEST_CASE_METHOD (Automated, "faders and pans show where automation has them", "
     CHECK (shownAt (bar).pan == Approx (-50).margin (0.5));
     CHECK (shownAt (5 * bar).volume == Approx (-6).margin (0.1));
     CHECK (shownAt (5 * bar).pan == Approx (50).margin (0.5));
+
+    // The number below the fader goes with it.
+    auto& strip = *strips.strip (bass);
+    test::PaintMarks marks (strip);
+    transport.setPosition (bar);
+    strip.showValues();
+    CHECK (marks.take().getBounds().getBottom() > find<Fader> (strip)->getBottom());
+
     CHECK (find<Fader> (*strips.strip (bass))->isAutomated());
     CHECK (ChannelValues::now (view->state(), keys).volume == Approx (-3).margin (0.01));       // a fader without a curve is where it was set
     CHECK_FALSE (find<Fader> (*strips.strip (keys))->isAutomated());

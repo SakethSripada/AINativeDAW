@@ -1,5 +1,6 @@
 #include "LaneDrag.h"
 #include "LaneDrags.h"
+#include "ui/support/AutomationWriter.h"
 #include "ui/support/Snap.h"
 #include "ui/support/TimeText.h"
 
@@ -127,7 +128,11 @@ public:
         std::vector<AutomationPoint> points;
         const auto start = drawn.begin()->first, end = drawn.rbegin()->first;
         for (auto& p : before) if (p.at < start) points.push_back (p);
-        for (auto& [at, level] : drawn) points.push_back ({ at, level, 0.0f });
+
+        // Only the points that the shape needs, so that it can be worked on afterward.
+        std::vector<AutomationPoint> stroke;
+        for (auto& [at, level] : drawn) stroke.push_back ({ at, level, 0.0f });
+        for (auto& p : simplified (stroke, 0.01f)) points.push_back (p);
         for (auto& p : before) if (p.at > end) points.push_back (p);
         show (points);
         describe (last);
