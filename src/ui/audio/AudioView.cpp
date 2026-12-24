@@ -1,4 +1,5 @@
 #include "AudioView.h"
+#include "audio/FileAnalysis.h"
 #include "commands/Properties.h"
 #include "ui/theme/Surface.h"
 
@@ -43,7 +44,7 @@ AudioView::AudioView (Workspace& w) : workspace (w)
     using commands::Unit;
     setOpaque (true);
     setTitle ("Audio");
-    for (auto* c : std::initializer_list<juce::Component*> { &follow, &loop, &reverse, &keepPitch, &replace }) addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<juce::Component*> { &follow, &loop, &reverse, &keepPitch, &fit, &lead, &chop, &replace }) addAndMakeVisible (c);
 
     add ("gain",    Unit::decibels,       "Gain",       rangeAround (-60, -6, 24), 0, false);
     add ("pitch",   Unit::semitones,      "Pitch",      { -24, 24 }, 0, true);
@@ -64,6 +65,20 @@ AudioView::AudioView (Workspace& w) : workspace (w)
     toggles (loop, "loop");
     toggles (reverse, "reverse");
     toggles (keepPitch, "keepPitch");
+    const auto runs = [this] (Button& button, const char* label, const char* command)
+    {
+        button.onClick = [this, label, command]
+        {
+            if (const auto* clip = clipIn (workspace)) workspace.run (label, command + ("(" + toJuce (Ref { Kind::clip, clip->number }.toString()) + ")"));
+        };
+    };
+
+    fit.setTooltip ("Match the song\t\nFinds the beat and the key of this clip and brings both to the song's");
+    lead.setTooltip ("Lead the song\t\nGives the song the tempo and the key of this clip");
+    chop.setTooltip ("Chop\t\nCuts the clip at its hits and puts each slice on its own key, on a new track");
+    runs (fit, "Match song", "audio.fit");
+    runs (lead, "Lead song", "audio.lead");
+    runs (chop, "Chop clip", "audio.chop");
     replace.onClick = [this] { chooseFile(); };
     waveforms.onLoaded = [this] { repaint (wave); };
 
@@ -114,6 +129,7 @@ void AudioView::update()
 {
     const auto* clip = clipIn (workspace);
     if (clip == nullptr) return;
+    if (isShowing()) audio::analyseSoon (clip->audio->file);       // so that matching it doesn't have to wait
     const auto& project = workspace.session.project();
     const Ref ref { Kind::clip, clip->number };
 
@@ -170,6 +186,14 @@ void AudioView::resized()
     title = header;
 
     auto row = area.removeFromTop (knobRow).reduced (size::inset, 0);
+    auto actions = row.withTrimmedTop (16).withHeight (size::controlHeight);
+    for (auto* b : { &chop, &lead, &fit })
+    {
+        b->setBounds (actions.removeFromRight (b->idealWidth()));
+        actions.removeFromRight (size::gap);
+    }
+    row.setRight (actions.getRight());
+
     for (auto& s : settings)
     {
         if (! s->knob.isVisible()) continue;
@@ -224,10 +248,21 @@ void AudioView::paintFile (juce::Graphics& g, const ClipItem& clip)
     }
 
     const auto& waveform = *entry.waveform;
-    const double total = waveform.seconds(), played = notation::toBeats (clip.length) * audio.secondsPerBeat;
+    const double total = waveform.seconds();
     const auto* track = workspace.scene.track (clip.owner);
     const auto tint = track != nullptr ? track->colour : colour::text;
-    const double end = audio.offset + played;
+
+    // A clip that loops goes over parts of the file more than once.
+    std::vector<bool> isPlayed ((std::size_t) wave.getWidth(), false);
+
+    for (std::size_t i = 0; i < audio.lines.size(); ++i)
+    {
+        const auto& line = audio.lines[i];
+        const auto until = i + 1 < audio.lines.size() ? audio.lines[i + 1].at : clip.end();
+        const auto columnOf = [&] (double seconds) { return juce::jlimit (0, wave.getWidth(), juce::roundToInt (seconds / total * wave.getWidth())); };
+        for (int x = columnOf (line.seconds), end = columnOf (line.seconds + line.perTick * (double) (until - line.at)); x < end; ++x) isPlayed[(std::size_t) x] = true;
+    }
+
     juce::RectangleList<float> on, off;
 
     for (int x = 0; x < wave.getWidth(); ++x)
@@ -237,9 +272,7 @@ void AudioView::paintFile (juce::Graphics& g, const ClipItem& clip)
         const float half = area.getHeight() / 2.0f - 3.0f;
         const float top = (float) peak.high / 127.0f * half, bottom = (float) peak.low / 127.0f * half;
 
-        // A clip that loops past the end of the file goes on from its beginning.
-        const bool isPlayed = (at >= audio.offset && at < end) || (audio.loops && at < end - total);
-        (isPlayed ? on : off).addWithoutMerging ({ area.getX() + (float) x, area.getCentreY() - top - 0.25f, 1.0f, juce::jmax (0.5f, top - bottom + 0.5f) });
+        (isPlayed[(std::size_t) x] ? on : off).addWithoutMerging ({ area.getX() + (float) x, area.getCentreY() - top - 0.25f, 1.0f, juce::jmax (0.5f, top - bottom + 0.5f) });
     }
 
     g.setColour (colour::thumb);

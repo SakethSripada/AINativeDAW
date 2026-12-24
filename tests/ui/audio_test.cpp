@@ -1,4 +1,7 @@
+#include "EngineFixture.h"
 #include "UiFixture.h"
+#include "commands/Query.h"
+#include "dsp/SyntheticSong.h"
 #include "ui/audio/AudioView.h"
 #include "ui/notes/NotesView.h"
 #include <catch2/catch_approx.hpp>
@@ -157,7 +160,7 @@ TEST_CASE_METHOD (Song, "a selected audio clip opens in place of the notes", "[u
     auto& audio = notes.audioView();
     CHECK (audio.knob ("speed").isVisible());
     audio.toggle ("follow").onClick();
-    CHECK (clip().audio->secondsPerBeat == Approx (0.5));
+    CHECK (clip().audio->lines.front().perTick * beat == Approx (0.5));
     CHECK (audio.toggle ("follow").getToggleState());
     CHECK_FALSE (audio.knob ("speed").isVisible());
 
@@ -175,4 +178,32 @@ TEST_CASE_METHOD (Song, "a selected audio clip opens in place of the notes", "[u
 
     click (canvas(), body (5 * bar));
     CHECK_FALSE (audio.isVisible());
+}
+
+TEST_CASE ("a song is matched, leads and is chopped with one click each", "[ui][audio]")
+{
+    Folder folder;
+    const auto file = folder.path.getChildFile ("song.wav");
+    test::writeAudio (file, dsp::test::SyntheticSong::make ({ .tempo = 100, .root = 9, .isMinor = true, .bars = 12 }).audio);
+    test::UiFixture f ("song.tempo = 120; song.key = 'Cm'; a = track.add('Song'); audio.add(a, '" + file.getFullPathName().toStdString() + "', at=1)");
+    f.view->setSize (1600, 1000);
+    f.view->state().selection.selectClip (1, 1, 0);
+    AudioView audio (f.view->state());
+    audio.setSize (1000, 260);
+    const auto get = [&] (const char* query) { return *commands::read (f.session, query); };
+
+    audio.matchButton().onClick();
+    CHECK (get ("c1.follow").find ("on") != std::string::npos);
+    CHECK (get ("c1.pitch").find ("3st") != std::string::npos);
+
+    audio.leadButton().onClick();
+    CHECK (get ("song.key").find ("Am") != std::string::npos);
+    CHECK (std::abs (juce::String (get ("song.tempo")).fromLastOccurrenceOf ("=", false, false).getDoubleValue() - 100.0) < 0.1);
+
+    // Whole songs have more hits than there are keys.
+    REQUIRE (f.session.run ("c1.len = 4bar", {}));
+    audio.chopButton().onClick();
+    CHECK (f.view->state().scene.track (2) != nullptr);
+    for (int i = 0; i < 4; ++i) REQUIRE (f.session.undo());
+    CHECK (get ("song.tempo").find ("120") != std::string::npos);
 }

@@ -1,6 +1,7 @@
 #include "Registry.h"
 #include "commands/AudioCommands.h"
 #include "commands/AutomationCommands.h"
+#include "commands/ChopCommands.h"
 #include "commands/ClipCommands.h"
 #include "commands/DeviceCommands.h"
 #include "commands/ModulationCommands.h"
@@ -27,6 +28,7 @@ const Registry& Registry::get()
         addClipCommands (r);
         addAudioCommands (r);
         addWarpCommands (r);
+        addChopCommands (r);
         addNoteCommands (r);
         addDeviceCommands (r);
         addPresetCommands (r);

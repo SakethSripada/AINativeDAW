@@ -24,6 +24,9 @@ public:
     // For tests.
     Knob& knob (juce::StringRef property);
     Button& toggle (juce::StringRef property);
+    Button& matchButton()       { return fit; }
+    Button& leadButton()        { return lead; }
+    Button& chopButton()        { return chop; }
 
 private:
     struct Setting { const char* property; commands::Unit unit; Knob knob; juce::Rectangle<int> label, value; };
@@ -35,6 +38,9 @@ private:
            loop { "Loop", Icon::loop, "Loop", Button::Face::solid },
            reverse { "Play backwards", Icon::none, "Reverse", Button::Face::solid },
            keepPitch { "Keep the pitch when the speed changes", Icon::none, "Keep pitch", Button::Face::solid },
+           fit { "Match the song", Icon::none, "Match song", Button::Face::solid },
+           lead { "Let the song take this clip's tempo and key", Icon::none, "Lead song", Button::Face::solid },
+           chop { "Chop into slices", Icon::none, "Chop", Button::Face::solid },
            replace { "Use another file", Icon::folder, "Replace", Button::Face::solid };
     juce::Colour arcColour;                     // of the clip's track
     std::optional<ProjectDrag> change;
