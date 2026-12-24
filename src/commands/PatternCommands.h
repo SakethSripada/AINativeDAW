@@ -122,5 +122,8 @@ notation::NotesContext notesContext (const Project&, const juce::ValueTree& patt
     names the lanes it has. */
 Result<notation::ChannelNotes> readNotes (const Project&, const juce::ValueTree& pattern, const Notes&, std::optional<notation::Ticks> ticksPerBar = {});
 
+/** Patterns that were called like their track go on being called like it. Others keep the names they were given. */
+void renamePatternsWith (Transaction&, const te::Track&, const std::string& before, const std::string& now);
+
 void addPatternCommands (Registry&);
 }
