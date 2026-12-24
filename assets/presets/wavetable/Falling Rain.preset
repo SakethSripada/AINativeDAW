@@ -1,0 +1,24 @@
+chain
+category = texture noise
+character = noisy soft airy
+genres = lofi ambient film
+
+[wavetable]
+osc1.on = Off
+noise.type = Pink
+noise.level = -6dB
+filter1.on = On
+filter1.type = High pass 12
+filter1.cutoff = 900Hz
+lfo1.rate = 0.4Hz
+lfo1.shape = Smooth random
+lfo2.rate = 9Hz
+lfo2.shape = Smooth random
+connections = LFO 1 > filter1.cutoff .8oct, LFO 2 > noise.level 3dB
+env1.attack = 1.2s
+env1.release = 2.5s
+
+[reverb]
+mode = Room
+decay = 1.5s
+mix = 30%

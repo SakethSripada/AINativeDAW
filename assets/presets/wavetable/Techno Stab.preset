@@ -1,0 +1,40 @@
+chain
+category = chords stab
+character = short dark metallic
+genres = techno dnb
+macro1 = Tone: wavetable.filter1.cutoff 270Hz..1.8kHz
+macro3 = Shape: wavetable.env1.decay 0.14s..0.875s
+macro4 = Space: delay.mix 0%..38%, reverb.mix 0%..38%
+
+[wavetable]
+osc1.table = FM metal
+osc1.position = 30%
+osc2.on = On
+osc2.fine = 8ct
+osc2.table = Resonant square
+osc2.position = 40%
+osc2.level = -6dB
+filter1.on = On
+filter1.type = Ladder 24
+filter1.cutoff = 600Hz
+filter1.resonance = 35%
+filter1.drive = 8dB
+env1.decay = 0.35s
+env1.sustain = -18dB
+env1.release = 0.12s
+env2.decay = 0.12s
+connections = Envelope 2 > filter1.cutoff 2.6oct
+
+[saturator]
+curve = Tanh
+drive = 8dB
+
+[delay]
+mix = 20%
+feedback = 45%
+
+[reverb]
+mode = Hall
+decay = 2.4s
+mix = 20%
+output = 4.1dB

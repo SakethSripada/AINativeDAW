@@ -1,0 +1,29 @@
+chain
+category = vocal choir
+character = airy soft long
+genres = film ambient trance
+macro1 = Tone: wavetable.osc1.position 0%..100%
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.attack 0.04s..1s, wavetable.env1.release 0.75s..4.5s
+macro4 = Space: reverb.mix 0%..72.2%
+
+[wavetable]
+osc1.table = Choir high
+osc1.position = 20%
+osc1.unison = 6
+osc1.detune = 16ct
+osc1.octave = 1
+noise.type = Breath
+noise.level = -30dB
+env1.attack = 0.4s
+env1.release = 1.5s
+lfo1.rate = 5Hz
+lfo1.rise = 1s
+lfo2.rate = 0.21Hz
+connections = LFO 2 > osc1.position 50%, LFO 1 > pitch .3st
+
+[reverb]
+mode = Ambient
+decay = 6s
+mix = 38%
+output = -10.2dB

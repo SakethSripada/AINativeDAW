@@ -1,0 +1,37 @@
+chain
+category = lead mono
+character = warm analog mono
+genres = gfunk trap hiphop
+macro1 = Tone: wavetable.filter1.cutoff 495Hz..3.3kHz
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.05s..0.4s
+macro4 = Space: reverb.mix 0%..30.4%
+
+[wavetable]
+osc1.table = Brass
+osc1.position = 50%
+osc2.on = On
+osc2.table = Saw to square
+osc2.fine = 6ct
+osc2.level = -9dB
+mode = Legato
+glideTime = 45ms
+filter1.on = On
+filter1.type = Ladder 24
+filter1.cutoff = 1.1kHz
+filter1.keyTracking = 60%
+filter1.drive = 4dB
+env1.attack = 0.02s
+env1.release = 0.1s
+env2.attack = 0.06s
+env2.decay = 0.4s
+env2.sustain = -8dB
+lfo1.rate = 5.2Hz
+lfo1.delay = 0.15s
+connections = LFO 1 > filter1.cutoff 2oct, Envelope 2 > filter1.cutoff 1.8oct
+
+[reverb]
+mode = Room
+decay = 1.2s
+mix = 16%
+output = -3.6dB

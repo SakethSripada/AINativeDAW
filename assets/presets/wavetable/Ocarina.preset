@@ -1,0 +1,31 @@
+chain
+category = lead whistle
+character = soft clean woody
+genres = plugg afro film
+macro1 = Tone: wavetable.osc1.position 0%..100%
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.06s..0.48s
+macro4 = Space: reverb.mix 0%..45.6%
+
+[wavetable]
+osc1.table = Bottle
+osc1.position = 25%
+osc1.octave = 1
+noise.type = Breath
+noise.level = -32dB
+noise.keyTracking = 50%
+mode = Legato
+glideTime = 40ms
+env1.attack = 0.03s
+env1.release = 0.12s
+env2.decay = 0.06s
+lfo1.rate = 5.5Hz
+lfo1.delay = 0.3s
+lfo1.rise = 0.5s
+connections = LFO 1 > pitch .7st, Envelope 2 > noise.level 10dB, Envelope 2 > pitch -1st
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 24%
+output = -5dB

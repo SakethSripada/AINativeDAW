@@ -1,0 +1,28 @@
+chain
+category = fx downer
+character = noisy dark long
+genres = techno house dnb
+
+[wavetable]
+osc1.table = Fold triangle
+osc1.position = 70%
+osc1.unison = 3
+osc1.detune = 20ct
+osc1.level = -10dB
+noise.type = Pink
+noise.level = -8dB
+filter1.on = On
+filter1.type = Ladder 24
+filter1.cutoff = 150Hz
+filter1.resonance = 40%
+env1.decay = 3.2s
+env1.sustain = -60dB
+env1.release = 0.5s
+env2.decay = 3s
+connections = Envelope 2 > filter1.cutoff 6oct, Envelope 2 > osc1.pitch 36st
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 26%
+output = 7.7dB

@@ -1,0 +1,32 @@
+chain
+category = pad warm
+character = warm soft evolving
+genres = ambient lofi rnb
+macro1 = Tone: wavetable.filter1.cutoff 540Hz..3.6kHz
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.attack 0.12s..3s, wavetable.env1.release 1.1s..6.6s
+macro4 = Space: reverb.mix 0%..60.8%
+
+[wavetable]
+osc1.table = Horn
+osc1.position = 60%
+osc1.unison = 4
+osc1.detune = 11ct
+osc2.on = On
+osc2.table = Bowed string
+osc2.position = 40%
+osc2.unison = 3
+osc2.level = -10dB
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 1.2kHz
+env1.attack = 1.2s
+env1.release = 2.2s
+lfo1.rate = 0.3Hz
+connections = LFO 1 > filter1.cutoff 2.6oct, LFO 1 > osc1.position 60%
+
+[reverb]
+mode = Hall
+decay = 4s
+mix = 32%
+output = -9.6dB

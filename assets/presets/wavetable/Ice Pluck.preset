@@ -1,0 +1,31 @@
+chain
+category = pluck digital
+character = glassy bright plucky
+genres = futurebass hyperpop dnb
+macro1 = Tone: wavetable.osc1.position 10%..80%
+macro3 = Shape: wavetable.env1.decay 0.2s..1.25s
+macro4 = Space: delay.mix 0%..38%, reverb.mix 0%..38%
+
+[wavetable]
+osc1.table = FM glassy
+osc1.position = 50%
+osc1.randomPhase = 0%
+osc2.on = On
+osc2.table = Glass
+osc2.octave = 1
+osc2.position = 40%
+osc2.level = -12dB
+env1.decay = 0.5s
+env1.sustain = -60dB
+env1.release = 0.35s
+env2.decay = 0.1s
+connections = Envelope 2 > osc1.position 45%
+
+[delay]
+mix = 20%
+feedback = 35%
+
+[reverb]
+mode = Plate
+decay = 2.2s
+mix = 20%

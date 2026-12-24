@@ -1,0 +1,32 @@
+chain
+category = keys organ
+character = warm dirty vintage
+genres = gfunk rnb hiphop
+macro1 = Tone: wavetable.osc1.position 0%..90%
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro4 = Space: reverb.mix 0%..49.4%
+macro5 = Dirt: saturator.drive 1.6dB..16dB
+
+[wavetable]
+osc1.table = Theatre organ
+osc1.position = 40%
+osc2.on = On
+osc2.table = Drawbars
+osc2.position = 60%
+osc2.level = -7dB
+env1.attack = 0.004s
+env1.release = 0.06s
+env2.decay = 0.06s
+lfo1.rate = 6.4Hz
+connections = LFO 1 > osc2.position 80%, LFO 1 > level 4dB, Envelope 2 > osc2.position 30%
+velocity = 75%
+
+[saturator]
+curve = Tube
+drive = 8dB
+
+[reverb]
+mode = Hall
+decay = 1.8s
+mix = 26%
+output = -7.3dB

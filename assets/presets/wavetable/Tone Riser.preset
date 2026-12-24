@@ -1,0 +1,25 @@
+chain
+category = fx riser
+character = bright tense evolving
+genres = trance house pop
+
+[wavetable]
+osc1.table = Sync lead
+osc1.position = 0%
+osc1.unison = 6
+osc1.detune = 22ct
+osc1.octave = -1
+noise.type = White
+noise.level = -30dB
+env1.attack = 0.5s
+env1.release = 0.06s
+env2.attack = 3.8s
+env2.attackCurve = -10%
+env2.sustain = 0dB
+connections = Envelope 2 > osc1.position 80%, Envelope 2 > pitch 24st, Envelope 2 > noise.level 12dB
+
+[reverb]
+mode = Hall
+decay = 2.5s
+mix = 24%
+output = -6dB

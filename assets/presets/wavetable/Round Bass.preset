@@ -1,0 +1,27 @@
+device = wavetable
+category = bass analog
+character = warm deep analog
+genres = house rnb hiphop
+macro1 = Tone: wavetable.filter1.cutoff 189Hz..1.26kHz
+macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.03s..0.24s
+
+osc1.table = Triangle to saw
+osc1.position = 35%
+osc2.on = On
+osc2.table = Sine to square
+osc2.position = 55%
+osc2.level = -13dB
+osc2.fine = 4ct
+sub.level = -12dB
+mode = Mono
+filter1.on = On
+filter1.type = Ladder 24
+filter1.cutoff = 420Hz
+filter1.resonance = 20%
+filter1.drive = 5dB
+env1.decay = 0.5s
+env1.sustain = -7dB
+env1.release = 0.06s
+env2.decay = 0.2s
+connections = Envelope 2 > filter1.cutoff 1.6oct
+level = 2.9dB

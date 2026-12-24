@@ -1,0 +1,37 @@
+chain
+category = lead rave
+character = detuned vintage hard
+genres = techno dnb trance
+macro1 = Tone: wavetable.filter1.cutoff 1.8kHz..12kHz
+macro2 = Movement: wavetable.osc1.detune 4.8ct..70.4ct
+macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.075s..0.6s
+macro4 = Space: reverb.mix 0%..34.2%
+
+[wavetable]
+osc1.table = Pulse width
+osc1.position = 50%
+osc1.unison = 6
+osc1.detune = 32ct
+osc2.on = On
+osc2.octave = -1
+osc2.table = Saw and octave
+osc2.position = 40%
+osc2.unison = 4
+osc2.detune = 22ct
+osc2.level = -4dB
+mode = Legato
+glideTime = 90ms
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 4kHz
+lfo1.rate = 4.4Hz
+env2.attack = 0.02s
+env2.decay = 0.2s
+connections = LFO 1 > osc1.position 60%, Envelope 2 > pitch 5st
+env1.release = 0.15s
+
+[reverb]
+mode = Hall
+decay = 1.8s
+mix = 18%
+output = -7.6dB

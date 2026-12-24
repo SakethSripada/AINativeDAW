@@ -1,0 +1,33 @@
+chain
+category = brass section
+character = warm soft wide
+genres = film rnb ambient
+macro1 = Tone: wavetable.osc1.position 0%..100%
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.attack 0.009s..0.225s, wavetable.env1.release 0.175s..1.05s
+macro4 = Space: reverb.mix 0%..53.2%
+
+[wavetable]
+osc1.table = Horn
+osc1.position = 50%
+osc1.unison = 3
+osc1.detune = 8ct
+osc2.on = On
+osc2.table = Horn
+osc2.position = 70%
+osc2.octave = -1
+osc2.level = -8dB
+env1.attack = 0.09s
+env1.release = 0.35s
+env2.attack = 0.2s
+env2.decay = 1s
+env2.sustain = -6dB
+lfo1.rate = 1.2Hz
+lfo1.shape = Triangle
+connections = LFO 1 > osc1.position 100%, Envelope 2 > osc1.position 40%
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 28%
+output = -10.2dB

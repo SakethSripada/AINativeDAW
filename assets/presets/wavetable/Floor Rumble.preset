@@ -1,0 +1,34 @@
+chain
+category = bass rumble
+character = warm deep pulsing
+genres = techno
+macro1 = Tone: wavetable.filter1.cutoff 72Hz..480Hz
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+
+[wavetable]
+osc1.table = Saturated sub
+osc1.position = 40%
+mode = Mono
+filter1.on = On
+filter1.type = Low pass 24
+filter1.cutoff = 160Hz
+env1.attack = 0.03s
+env1.release = 0.2s
+lfo1.sync = Tempo
+lfo1.length = 1/4
+lfo1.shape = Saw up
+lfo1.smoothing = 12ms
+connections = LFO 1 > level 9dB, LFO 1 > filter1.cutoff .8oct
+
+[reverb]
+mode = Room
+decay = 1.2s
+lowCut = 20Hz
+highCut = 1000Hz
+mix = 35%
+width = 0%
+
+[saturator]
+curve = Tanh
+drive = 9dB
+output = -2.2dB

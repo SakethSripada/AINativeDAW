@@ -1,0 +1,28 @@
+chain
+category = bell chime
+character = bright clean long
+genres = pop plugg pluggnb
+macro1 = Tone: wavetable.osc1.position 0%..90%
+macro3 = Shape: wavetable.env1.decay 0.72s..4.5s
+macro4 = Space: reverb.mix 0%..45.6%
+
+[wavetable]
+osc1.table = Bell
+osc1.position = 20%
+osc1.octave = 1
+osc1.randomPhase = 0%
+osc2.on = On
+osc2.position = 100%
+osc2.fine = 3ct
+osc2.level = -8dB
+env1.decay = 1.8s
+env1.sustain = -60dB
+env1.release = 1.2s
+env2.decay = 0.25s
+connections = Envelope 2 > osc1.position 40%, Envelope 2 > osc1.level 4dB
+
+[reverb]
+mode = Hall
+decay = 2.6s
+mix = 24%
+output = -6.1dB

@@ -1,0 +1,30 @@
+chain
+category = keys digital
+character = clean digital short
+genres = house garage pop
+macro1 = Tone: wavetable.osc1.modAmount 5%..55%
+macro3 = Shape: wavetable.env1.decay 0.44s..2.75s
+macro4 = Space: reverb.mix 0%..41.8%
+
+[wavetable]
+osc1.table = FM tine
+osc1.position = 40%
+osc1.randomPhase = 0%
+osc2.on = On
+osc2.position = 100%
+osc2.octave = 1
+osc2.level = -16dB
+osc2.randomPhase = 0%
+osc1.modMode = Phase
+osc1.modAmount = 16%
+env1.decay = 1.1s
+env1.sustain = -60dB
+env1.release = 0.12s
+env2.decay = 0.12s
+connections = Envelope 2 > osc1.modAmount 20% via Velocity
+
+[reverb]
+mode = Plate
+decay = 1.8s
+mix = 22%
+output = -5.9dB

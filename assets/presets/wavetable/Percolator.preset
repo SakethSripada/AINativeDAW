@@ -1,0 +1,27 @@
+chain
+category = pluck digital
+character = short digital hollow
+genres = techno house garage
+macro1 = Tone: wavetable.osc1.position 0%..80%
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.decay 0.056s..0.35s
+macro4 = Space: delay.mix 0%..41.8%
+
+[wavetable]
+osc1.table = Random partials
+osc1.position = 20%
+osc1.randomPhase = 0%
+filter1.on = On
+filter1.type = Band pass 12
+filter1.cutoff = 900Hz
+filter1.resonance = 40%
+filter1.keyTracking = 60%
+env1.decay = 0.14s
+env1.sustain = -60dB
+env1.release = 0.08s
+connections = Random > filter1.cutoff 1.5oct, Random 2 > osc1.position 40%
+
+[delay]
+mix = 22%
+feedback = 45%
+output = 20.4dB
