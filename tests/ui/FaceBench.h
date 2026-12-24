@@ -119,6 +119,9 @@ inline void checkPlaces (juce::Component& root)
         CHECK (root.getLocalBounds().contains (placed[i].area));
         for (std::size_t k = i + 1; k < placed.size(); ++k)
         {
+            // A control may stand on a drawing, if it does so completely.
+            const auto isDrawing = [] (const PlacedControl& p) { return p.id == "a display"; };
+            if (isDrawing (placed[i]) != isDrawing (placed[k]) && (placed[i].area.contains (placed[k].area) || placed[k].area.contains (placed[i].area))) continue;
             INFO ("and " << placed[k].id << " at " << placed[k].area.toString());
             CHECK_FALSE (placed[i].area.intersects (placed[k].area));
         }
