@@ -162,7 +162,7 @@ struct Planner
         if (role == Role::effect) return track != nullptr ? effect() : refuse ("drop an effect on a drum");
         if (role == Role::kit) return kitOnDrums (place.drums);
         if (role != Role::drum) return refuse (role == Role::instrument ? "drop a single drum" : "drop it on the song");
-        return track != nullptr && kitIn (track->number) == 0 ? replace() : intoDrums (place.drums);
+        return track != nullptr && ! track->isGroup && kitIn (track->number) == 0 ? replace() : intoDrums (place.drums);
     }
 
     Plan inChain() const
