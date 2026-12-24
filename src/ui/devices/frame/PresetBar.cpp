@@ -1,0 +1,112 @@
+#include "PresetBar.h"
+#include "ui/browser/PresetPicker.h"
+#include "ui/devices/ParameterText.h"
+
+namespace daw::ui
+{
+void stepPreset (Workspace& w, int number, int by)
+{
+    const auto* d = w.scene.device (number);
+    const auto* plugin = w.session.project().device (number);
+    if (d == nullptr || plugin == nullptr) return;
+
+    const PresetShelf shelf;
+    const auto fits = [d] (const PresetShelf::Entry& e) { return e.isInstrument == d->isInstrument && (d->isInstrument || e.preset.device == d->type); };
+    const auto* track = w.scene.track (w.scene.channelOf (number));
+    const int now = shelf.find (d->type, plugin->state[ids::presetName].toString().toStdString());
+    const int next = now >= 0 ? shelf.beside (now, by, fits) : shelf.startFor (d->type, track != nullptr ? track->name : juce::String(), fits);
+    if (next < 0 || ! usePreset (w, number, shelf[next])) return;
+    if (shelf[next].isInstrument && ! w.transport.isPlaying() && w.onAudition) w.onAudition (&shelf[next].preset);
+}
+
+PresetBar::PresetBar (ShownDevice& d, bool narrow) : device (d), isNarrow (narrow)
+{
+    setTitle ("Preset");
+    for (auto* b : { &before, &after }) { addAndMakeVisible (b); b->setIconSize (narrow ? 10.0f : 12.0f); }
+    before.onClick = [this] { stepPreset (device.workspace, device.number, -1); };
+    after.onClick = [this] { stepPreset (device.workspace, device.number, 1); };
+    refresh();
+}
+
+/** The settings that the preset has, in the order of the device's table. */
+void PresetBar::readPreset()
+{
+    preset.clear();
+    const auto* d = device.item();
+    if (d == nullptr || shownName.isEmpty()) return;
+    const auto found = presets::find (shownName.toStdString(), d->type);
+    if (! found || found->name != shownName.toStdString()) return;
+
+    for (int i = 0; i < device.numParameters(); ++i) preset.push_back (device.info (i).defaultValue);
+    for (auto& [id, text] : found->settings)
+        for (int i = 0; i < device.numParameters(); ++i)
+            if (device.info (i).id == id)
+                if (const auto v = parameterSpec (device.info (i), {}).read (toJuce (text))) preset[(std::size_t) i] = (float) *v;
+}
+
+void PresetBar::refresh()
+{
+    const auto* plugin = device.plugin();
+    if (plugin == nullptr) return;
+    const auto now = plugin->state[ids::presetName].toString();
+    bool isNew = ! std::exchange (isRead, true);
+
+    if (now != shownName)
+    {
+        shownName = now;
+        isNew = true;
+        repaint();
+    }
+
+    if (isNew) readPreset();
+    if (! device.read (values) && ! isNew) return;
+
+    bool differs = false;
+    for (std::size_t i = 0; i < preset.size() && ! differs; ++i)
+    {
+        const auto& info = device.info ((int) i);
+        const auto range = parameterSpec (info, {}).range;
+        differs = info.id != devices::bypassId && std::abs (range.convertTo0to1 (range.getRange().clipValue (values[i])) - range.convertTo0to1 (range.getRange().clipValue (preset[i]))) > 0.004;
+    }
+
+    if (std::exchange (hasChanged, differs) != differs) repaint();
+}
+
+void PresetBar::resized()
+{
+    auto area = getLocalBounds().reduced (1);
+    before.setBounds (area.removeFromLeft (isNarrow ? 20 : 21));
+    after.setBounds (isNarrow ? area.removeFromRight (20) : area.removeFromLeft (21));
+}
+
+void PresetBar::paint (juce::Graphics& g)
+{
+    drawSunk (g, getLocalBounds().toFloat(), isNarrow ? size::radiusControl : size::radiusGroup, isMouseOver() ? color::well : color::lineRow);
+
+    auto area = isNarrow ? getLocalBounds().reduced (22, 0) : getLocalBounds().withTrimmedLeft (43).withTrimmedRight (8);
+    if (! isNarrow)
+    {
+        g.setColour (juce::Colours::white.withAlpha (0.07f));
+        g.fillRect (area.getX(), 5, 1, getHeight() - 11);
+        area.removeFromLeft (11);
+    }
+
+    const auto style = isNarrow ? TextStyle::small : TextStyle::strong;
+    const auto text = shownName.isNotEmpty() ? shownName : juce::String ("Choose a preset");
+    const int extra = (hasChanged ? 9 : 0) + 15, wide = juce::jmin (area.getWidth() - extra, juce::roundToInt (textWidth (text, style)) + 2);
+    if (isNarrow) area = area.withSizeKeepingCentre (wide + extra, area.getHeight());
+
+    g.setColour (shownName.isNotEmpty() ? color::text : color::text2);
+    drawText (g, text, style, area.removeFromLeft (wide));
+    if (hasChanged) drawDot (g, area.removeFromLeft (9).toFloat().getCentre(), 4.0f, device.look().accent);
+    g.setColour (color::text3);
+    drawIcon (g, Icon::chevronDown, area.removeFromLeft (15).toFloat(), 10.0f);
+}
+
+void PresetBar::mouseDown (const juce::MouseEvent&)     { showPresetPicker (device.workspace, device.number, *this); }
+
+Hint PresetBar::hintAt (juce::Point<int>, juce::ModifierKeys)
+{
+    return { shownName.isEmpty() ? juce::String ("Preset") : shownName + (hasChanged ? ", changed" : ""), { { "Click", "Choose a preset" } } };
+}
+}

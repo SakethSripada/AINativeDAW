@@ -68,7 +68,7 @@ void CrushedWave::draw (juce::Graphics& g)
 
     g.setColour (color::outlineHover);
     g.strokePath (pathOf (before), juce::PathStrokeType (1.0f));
-    drawCurve (g, pathOf (after), device.color(), 0.0f, half, false);
+    drawLitCurve (g, pathOf (after), device.color(), 0.0f, half, false);
 }
 
 //==============================================================================

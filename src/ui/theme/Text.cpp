@@ -1,4 +1,5 @@
 #include "Text.h"
+#include "ui/theme/MusicSigns.h"
 #include <BinaryData.h>
 #include <array>
 #include <unordered_map>
@@ -9,8 +10,8 @@ namespace
 {
 struct Style { float size, weight, width; };
 
-constexpr std::array<Style, 7> styles {{ { 17, 500, 96 }, { 13, 600, 96 }, { 11, 400, 96 }, { 11, 600, 96 },
-                                         { 10, 400, 96 }, { 10, 600, 96 }, { 10, 400, 87 } }};
+constexpr std::array<Style, 9> styles {{ { 17, 500, 96 }, { 13, 600, 96 }, { 11, 400, 96 }, { 11, 600, 96 },
+                                         { 10, 400, 96 }, { 10, 600, 96 }, { 10, 400, 87 }, { 22, 500, 96 }, { 9, 500, 96 } }};
 constexpr float condensedWidth = 85.0f, narrowestCut = 24.0f;
 
 struct Key
@@ -26,7 +27,7 @@ struct KeyHash
     std::size_t operator() (const Key& k) const { return (std::size_t) k.text.hash() * 31 + (std::size_t) (k.style * 4096 + k.limit); }
 };
 
-struct Line { juce::GlyphArrangement glyphs; float width = 0; };
+struct Line { juce::GlyphArrangement glyphs; juce::Path signs; float width = 0; };
 
 /** Freed with JUCE, because typefaces can't outlive it. */
 class Typography final : private juce::DeletedAtShutdown
@@ -60,14 +61,16 @@ public:
     const Line& line (const juce::String& text, int style, int limit)
     {
         const Key key { text, style, limit };
-        if (const auto known = lines.find (key); known != lines.end()) return known->second;
+        if (const auto kept = lines.find (key); kept != lines.end()) return kept->second;
         if (lines.size() > 8000) lines.clear();
 
         auto& line = lines[key];
         const auto& font = (limit == 0 ? fonts : condensed)[(std::size_t) style];
-        if (limit > 1)  line.glyphs.addCurtailedLineOfText (font, text, 0.0f, 0.0f, (float) limit, true);
-        else            line.glyphs.addLineOfText (font, text, 0.0f, 0.0f);
+        const auto known = musicSigns::withStandIns (text);
+        if (limit > 1)  line.glyphs.addCurtailedLineOfText (font, known, 0.0f, 0.0f, (float) limit, true);
+        else            line.glyphs.addLineOfText (font, known, 0.0f, 0.0f);
         line.width = line.glyphs.getBoundingBox (0, -1, true).getRight();
+        if (known != text) line.signs = musicSigns::extractFrom (line.glyphs, styles[(std::size_t) style].size, styles[(std::size_t) style].weight);
         return line;
     }
 
@@ -116,6 +119,7 @@ void drawText (juce::Graphics& g, const juce::String& text, TextStyle style, juc
     const juce::Graphics::ScopedSaveState state (g);
     g.setOrigin (x, baseline);
     line->glyphs.draw (g);
+    if (! line->signs.isEmpty()) g.fillPath (line->signs);
 }
 
 juce::String decibelText (double db)

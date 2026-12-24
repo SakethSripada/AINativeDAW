@@ -81,7 +81,6 @@ void SampleView::chooseFile()
 //==============================================================================
 SampleBar::SampleBar (ShownDevice& d, SampleView& v) : device (d), view (v)
 {
-    setOpaque (true);
     for (auto* b : { &load, &clear }) addAndMakeVisible (b);
     load.onClick = [this] { view.chooseFile(); };
     clear.onClick = [this] { device.setProperty ("sample", "none"); };
@@ -104,7 +103,6 @@ void SampleBar::resized()
 
 void SampleBar::paint (juce::Graphics& g)
 {
-    g.fillAll (color::panel);
     g.setColour (shown.isEmpty() ? color::text3 : color::text);
     drawText (g, shown.isEmpty() ? "No sample" : shown, TextStyle::strong, getLocalBounds().withTrimmedRight (load.getWidth() + 26));
 }

@@ -54,7 +54,7 @@ Hint TransportBar::MasterMeter::hintAt (juce::Point<int>, juce::ModifierKeys)
 //==============================================================================
 TransportBar::TransportBar (Workspace& w, std::function<void (Action)> p)
     : workspace (w), perform (std::move (p)), readout (w),
-      meter (w), master (ValueSpec::level ("Master level"), Knob::Size::medium)
+      meter (w), master (ValueSpec::level ("Master level"), Knob::Size::bar)
 {
     setOpaque (true);
     setTitle ("Transport");

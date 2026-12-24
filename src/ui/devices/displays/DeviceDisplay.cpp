@@ -1,6 +1,6 @@
 #include "DeviceDisplay.h"
 #include "ui/support/CanvasDrag.h"
-#include "ui/theme/Surface.h"
+#include "ui/theme/DeviceSurface.h"
 
 namespace daw::ui
 {
@@ -10,6 +10,7 @@ void DeviceDisplay::refresh()
 {
     if (! device.read (values) && ! isStale) return;
     isStale = false;
+    shape.invalidate();
     valuesChanged();
     repaint();
 }
@@ -22,7 +23,7 @@ std::optional<DeviceDisplay::Handle> DeviceDisplay::handleAt (juce::Point<float>
     for (auto& h : handles())
     {
         // Points come before lines, which would otherwise cover them.
-        const float d = h.isLine ? std::abs (h.at.x - p.x) + 6.0f : h.at.getDistanceFrom (p);
+        const float d = h.isLine ? std::abs (h.at.x - p.x) + 6.0f : h.isLevel ? std::abs (h.at.y - p.y) + 4.0f : h.at.getDistanceFrom (p);
         if (d >= distance) continue;
         distance = d;
         nearest = h;
@@ -51,12 +52,19 @@ juce::String DeviceDisplay::describe (const Handle& h) const
 
 void DeviceDisplay::paint (juce::Graphics& g)
 {
-    g.fillAll (color::well);
+    if (hasLayers)
+    {
+        ground.paint (g, getLocalBounds(), true, [this] (juce::Graphics& to) { drawGlass (to, getLocalBounds(), device.look(), glow); drawGround (to); });
+        shape.paint (g, getLocalBounds(), false, [this] (juce::Graphics& to) { drawShape (to); });
+    }
+    else drawGlass (g, getLocalBounds(), device.look());
+
     draw (g);
 
-    const auto current = drag ? drag->start.name : hovered;
+    const auto current = currentHandle();
     for (auto& h : handles())
     {
+        if (h.isLevel) continue;
         const bool isCurrent = h.name == current;
         const auto tint = isCurrent ? color::select : device.color();
 
@@ -68,8 +76,8 @@ void DeviceDisplay::paint (juce::Graphics& g)
         }
         else
         {
-            drawHandle (g, h.at, tint);
-            if (isCurrent) g.drawEllipse (juce::Rectangle<float> (14.0f, 14.0f).withCentre (h.at), 1.5f);
+            drawDot (g, h.at, isCurrent ? 21.0f : 17.0f, device.color().withAlpha (isCurrent ? 0.26f : 0.16f));
+            drawHandle (g, h.at, color::select, isCurrent ? 10.0f : 8.0f);
         }
     }
 
@@ -83,7 +91,7 @@ void DeviceDisplay::paint (juce::Graphics& g)
         drawText (g, text, TextStyle::small, box, juce::Justification::centred);
     }
 
-    finishWell (g, getLocalBounds().toFloat(), color::panel);
+    finishGlass (g, getLocalBounds(), colorBehind (*this, 0), colorBehind (*this, getHeight() - 1));
 }
 
 //==============================================================================
@@ -153,5 +161,11 @@ Hint DeviceDisplay::hintAt (juce::Point<int> p, juce::ModifierKeys)
 {
     if (const auto found = handleAt (p.toFloat())) return { found->name, { { "Drag", "Change" }, { "Shift drag", "Fine" }, { "Double-click", "Reset" } } };
     return {};
+}
+
+void releaseDisplays (juce::Component& parent)
+{
+    if (auto* display = dynamic_cast<DeviceDisplay*> (&parent)) display->release();
+    for (auto* child : parent.getChildren()) releaseDisplays (*child);
 }
 }

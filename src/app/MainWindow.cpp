@@ -13,6 +13,7 @@ namespace
 const juce::String filePattern = juce::String ("*") + projectfile::extension;
 constexpr const char* placeSetting = "windowPlace";
 constexpr const char* hintsSetting = "hintsFollowed";
+constexpr const char* deviceWindowsSetting = "deviceWindows";
 
 juce::File recoveryFolder (const juce::PropertiesFile& settings)     { return settings.getFile().getSiblingFile ("Recovery"); }
 }
@@ -92,6 +93,8 @@ void MainWindow::show (std::unique_ptr<Document> next, std::optional<Recovery::C
                                                   [this] { locateFiles(); } });
     host.learnedHints = settingsFile.getValue (hintsSetting);
     host.hintsLearned = [this] (const juce::String& learned) { settingsFile.setValue (hintsSetting, learned); };
+    host.deviceWindows = settingsFile.getValue (deviceWindowsSetting);
+    host.deviceWindowsChanged = [this] (const juce::String& all) { settingsFile.setValue (deviceWindowsSetting, all); };
     setContentOwned (new ui::MainView (document->session(), document->transport(), std::move (host)), false);
     if (hasKeyboardFocus (false)) view()->takeFocus();
     updateTitle();

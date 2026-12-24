@@ -95,7 +95,7 @@ void MultibandGraph::draw (juce::Graphics& g)
 
         if (levels[i] > quietest && ! isOff)
         {
-            g.setColour (changes[i] < 0.0f ? color::meterMid.withAlpha (0.55f) : tint.withAlpha (0.65f));
+            g.setColour (changes[i] < 0.0f ? color::reduction.withAlpha (0.55f) : tint.withAlpha (0.65f));
             g.fillRect (changes[i] < 0.0f ? between (levels[i], levels[i] + changes[i]) : between (levels[i] + changes[i], levels[i]));
         }
 

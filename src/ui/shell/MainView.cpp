@@ -1,5 +1,6 @@
 #include "MainView.h"
 #include "engine/EngineHost.h"
+#include "ui/devices/frame/DeviceWindow.h"
 #include "ui/devices/plugins/PluginWindow.h"
 #include "ui/support/Prompt.h"
 
@@ -59,6 +60,8 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     workspace.hints.setLearned (host.learnedHints);
     workspace.hints.onLearned = [this] { if (host.hintsLearned) host.hintsLearned (workspace.hints.learned()); };
     workspace.hints.addListener (this);
+    if (host.deviceWindows.isNotEmpty()) WindowMemory::get().fromText (host.deviceWindows);
+    WindowMemory::get().onChanged = host.deviceWindowsChanged;
 
     commands.registerAllCommandsForTarget (this);
     commands.setFirstCommandTarget (this);
@@ -68,7 +71,8 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
 
     setPluginWindowFactory (session.project().edit().engine, [this] (te::Plugin& plugin)
     {
-        auto window = PluginWindow::create (plugin);
+        auto window = DeviceWindow::create (workspace, plugin);
+        if (window == nullptr) window = PluginWindow::create (plugin);
         if (window != nullptr) window->addKeyListener (commands.getKeyMappings());      // Space still plays
         return window;
     });

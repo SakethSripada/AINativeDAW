@@ -66,7 +66,7 @@ void ReverbTail::draw (juce::Graphics& g)
     juce::Path fall;
     fall.startNewSubPath (x (start), top);
     fall.lineTo (x (isFrozen ? seconds : start + decay), isFrozen ? top : height);
-    drawCurve (g, fall, device.color(), top, height);
+    drawLitCurve (g, fall, device.color(), top, height);
 
     if (! isFrozen)
     {

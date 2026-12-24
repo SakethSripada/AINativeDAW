@@ -235,7 +235,7 @@ TEST_CASE ("a sound dropped on a step row replaces what the row plays in one ste
     auto& steps = f.find<StepsCanvas>();
     REQUIRE (f.instruments (1) == std::vector<std::string> { "drum" });
 
-    f.dropOn (steps, { 40, StepLayout::rowHeight / 2 }, { sound });
+    f.dropOn (steps, { 40, StepLayout::lowRow / 2 }, { sound });
     CHECK (f.instruments (1) == std::vector<std::string> { "sampler" });
     CHECK (f.session.project().devicesOn (trackRef (1)).size() >= 2);        // the equalizer stayed
 
@@ -244,7 +244,7 @@ TEST_CASE ("a sound dropped on a step row replaces what the row plays in one ste
     CHECK (f.get (device + ".sample").find ("kick_dusty_01.wav") != std::string::npos);
 
     // Another one goes into the same sampler.
-    f.dropOn (steps, { 40, StepLayout::rowHeight / 2 }, { f.item ("snare_tight") });
+    f.dropOn (steps, { 40, StepLayout::lowRow / 2 }, { f.item ("snare_tight") });
     CHECK (f.session.project().devicesOn (trackRef (1)).front() == sampler);
     CHECK (f.get (device + ".sample").find ("snare_tight.wav") != std::string::npos);
 
@@ -258,7 +258,7 @@ TEST_CASE ("sounds dropped below the step rows become rows", "[ui][browser]")
     BrowserFixture f ("k = track.add('Kick')\ng = track.group('Beat', [k])\nclip.add(g, at=1, len=1bar)\n");
     auto& steps = f.find<StepsCanvas>();
     const auto before = f.session.project().tracks().size();
-    f.dropOn (steps, { 40, StepLayout::rowHeight + 4 }, { f.item ("snare_tight"), f.item ("kick_dusty_02") });
+    f.dropOn (steps, { 40, StepLayout::usualRow + 4 }, { f.item ("snare_tight"), f.item ("kick_dusty_02") });
     CHECK (f.session.project().tracks().size() == before + 2);
     REQUIRE (f.session.undo());
     CHECK (f.session.project().tracks().size() == before);

@@ -288,7 +288,6 @@ void ModulationList::resized()
 
 void ModulationList::paint (juce::Graphics& g)
 {
-    g.fillAll (color::panel);
     g.setColour (color::text3);
 
     if (rows.empty()) return drawText (g, "Drag a source onto a knob to move it", TextStyle::body, getLocalBounds(), juce::Justification::centred);

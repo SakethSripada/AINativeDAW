@@ -84,11 +84,11 @@ void drawMaybeCached (juce::Graphics& g, const PixelGrid& grid, Kind kind, juce:
 }
 
 /** Pictures of the four corners of a shape, or of what lies outside of them. */
-const ImageCache::Parts& cornersOf (Kind kind, juce::Colour c, float radius, int side, float scale)
+const ImageCache::Parts& cornersOf (juce::Graphics& target, Kind kind, juce::Colour c, float radius, int side, float scale)
 {
     return ImageCache::get().find ({ kind, side, side, scale, { c.getARGB(), packed (radius) } }, [&]
     {
-        auto image = ImageCache::blank (2 * side, 2 * side);
+        auto image = ImageCache::blank (target, 2 * side, 2 * side);
         juce::Graphics g (image);
         const auto all = image.getBounds().toFloat();
         auto shape = shapeOf (all, radius, allCorners);
@@ -137,13 +137,13 @@ void fillRounded (juce::Graphics& g, const PixelGrid& grid, juce::Rectangle<floa
     if (isTopRound)     strip (r.getY(), (corners & topLeft) != 0, (corners & topRight) != 0);
     if (isBottomRound)  strip (r.getBottom() - side, (corners & bottomLeft) != 0, (corners & bottomRight) != 0);
     g.fillRect (r.withTrimmedTop (isTopRound ? side : 0.0f).withTrimmedBottom (isBottomRound ? side : 0.0f));
-    copyCorners (g, grid, cornersOf (Kind::corners, c, radius, pixels, grid.scale()), r, side, corners);
+    copyCorners (g, grid, cornersOf (g, Kind::corners, c, radius, pixels, grid.scale()), r, side, corners);
 }
 
 void drawCornersOver (juce::Graphics& g, const PixelGrid& grid, juce::Rectangle<float> r, float radius, juce::Colour outside, juce::uint32 corners)
 {
     const int pixels = (int) std::ceil (radius * grid.scale() - 0.01f);
-    copyCorners (g, grid, cornersOf (Kind::masks, outside, radius * grid.scale(), pixels, grid.scale()), r, (float) pixels / grid.scale(), corners);
+    copyCorners (g, grid, cornersOf (g, Kind::masks, outside, radius * grid.scale(), pixels, grid.scale()), r, (float) pixels / grid.scale(), corners);
 }
 
 void drawRing (juce::Graphics& g, juce::Rectangle<float> area, float radius, float thickness, juce::Colour c)
@@ -215,7 +215,7 @@ void drawValue (juce::Graphics& g, juce::Rectangle<float> area, float width, juc
         if (end > r.getX() + side) g.fillRect (juce::Rectangle<float>::leftTopRightBottom (r.getX() + side, y, juce::jmin (end, right), y + side));
 
     // The pictures of the corners are cut where the value ends.
-    const auto& parts = cornersOf (Kind::corners, c, radius, pixels, grid.scale());
+    const auto& parts = cornersOf (g, Kind::corners, c, radius, pixels, grid.scale());
     for (std::size_t i = 0; i < parts.size(); ++i)
     {
         const juce::Point<float> corner { i % 2 == 0 ? r.getX() : right, i < 2 ? r.getY() : r.getBottom() - side };
@@ -295,7 +295,7 @@ void drawPill (juce::Graphics& g, juce::Rectangle<float> area, juce::Colour c)
 
     const auto& caps = ImageCache::get().find ({ Kind::caps, across, half, grid.scale(), { c.getARGB(), isLying } }, [&]
     {
-        auto image = ImageCache::blank (across, across);
+        auto image = ImageCache::blank (g, across, across);
         juce::Graphics to (image);
         to.setColour (c);
         to.fillEllipse (image.getBounds().toFloat());
@@ -425,22 +425,40 @@ void drawStep (juce::Graphics& g, juce::Rectangle<float> cell, const StepLook& l
 }
 
 //==============================================================================
+namespace
+{
+constexpr float curveWidth = 1.8f;
+
+/** The area under a curve, fading downward. */
+void fillUnder (juce::Graphics& g, const juce::Path& path, juce::Colour c, float top, float bottom)
+{
+    auto area = path;
+    area.lineTo (path.getCurrentPosition().x, bottom);
+    area.lineTo (path.getBounds().getX(), bottom);
+    area.closeSubPath();
+    g.setGradientFill (juce::ColourGradient::vertical (c.withAlpha (0.40f), top, c.withAlpha (0.08f), bottom));
+    g.fillPath (area);
+}
+
+void strokeCurve (juce::Graphics& g, const juce::Path& path, juce::Colour c, float width)
+{
+    g.setColour (c);
+    g.strokePath (path, juce::PathStrokeType (width, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+}
+}
+
 void drawCurve (juce::Graphics& g, const juce::Path& path, juce::Colour c, float top, float bottom, bool isFilled)
 {
     if (path.isEmpty()) return;
+    if (isFilled) fillUnder (g, path, c, top, bottom);
+    strokeCurve (g, path, c.interpolatedWith (juce::Colours::white, 0.25f), curveWidth);
+}
 
-    if (isFilled)
-    {
-        auto area = path;
-        const auto bounds = path.getBounds();
-        area.lineTo (path.getCurrentPosition().x, bottom);
-        area.lineTo (bounds.getX(), bottom);
-        area.closeSubPath();
-        g.setGradientFill (juce::ColourGradient::vertical (c.withAlpha (0.40f), top, c.withAlpha (0.08f), bottom));
-        g.fillPath (area);
-    }
-
-    g.setColour (c.interpolatedWith (juce::Colours::white, 0.25f));
-    g.strokePath (path, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+void drawLitCurve (juce::Graphics& g, const juce::Path& path, juce::Colour c, float top, float bottom, bool isFilled)
+{
+    if (path.isEmpty()) return;
+    if (isFilled) fillUnder (g, path, c, top, bottom);
+    strokeCurve (g, path, c.withAlpha (0.16f), curveWidth * 3.6f);
+    strokeCurve (g, path, c.interpolatedWith (juce::Colours::white, 0.12f), curveWidth);
 }
 }

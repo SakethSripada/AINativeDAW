@@ -145,7 +145,6 @@ void NoteKeys::refresh()
 
 void NoteKeys::paint (juce::Graphics& g)
 {
-    g.fillAll (color::panel);
     drawSunk (g, getLocalBounds().toFloat(), size::radiusControl);
 
     for (int n = 0; n < 12; ++n)

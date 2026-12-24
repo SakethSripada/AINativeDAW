@@ -1,4 +1,5 @@
 #include "DemoSong.h"
+#include "LookPage.h"
 #include "PanelShots.h"
 #include "PartsPage.h"
 #include "TimelineBench.h"
@@ -11,11 +12,13 @@
 #include "engine/ProjectFile.h"
 #include "platform/MessageThread.h"
 #include "sampled/Packs.h"
+#include "ui/devices/frame/DeviceFrame.h"
 #include "ui/devices/wavetable/WavetableView.h"
 #include <iostream>
 #include <numeric>
 
 /** daw_ui_bench shots <folder>     draws the views of a small song at twice the size
+    daw_ui_bench sizes <folder>     draws the window with each view at the sizes that views are checked at
     daw_ui_bench                    times painting of a large project at 1600 x 1000, in both pixel densities
     daw_ui_bench hand               times scrolling, zooming and dragging in that project, a frame at a time
     daw_ui_bench kit                times the shapes of Surface.h that views draw by the hundred
@@ -26,6 +29,7 @@
     Everything is drawn by JUCE's software renderer into an image, as on Linux. Times on a
     screen also have the copying of that image, which isn't measured here. */
 #include "ShellShots.h"
+#include "SizeShots.h"
 #include "SoundShots.h"
 
 namespace daw::test
@@ -408,17 +412,28 @@ int saveDeviceShots (UiFixture& ui, const juce::File& folder)
         // Views that aren't on a screen are never told to refresh.
         auto* panel = dynamic_cast<ui::DevicesView&> (*view.editors().currentPane()).panel (made->bindings.at ("d").number);
         ui::ShownDevice shown (w, made->bindings.at ("d").number);
+        ui::DeviceFrame frame (w, *w.scene.device (made->bindings.at ("d").number));
         juce::Random random (3);
         w.transport.play();
         for (int i = 0; i < 120; ++i)
         {
             playThrough (shown, random, i * 1200);
             panel->refresh();
+            frame.refresh();
             juce::Thread::sleep (2);
             handlePendingMessages();
         }
         save (view.editors(), folder.getChildFile ("device-" + id + ".png"));
         save (view.editors(), folder.getChildFile ("device-" + id + "-small.png"), 1.0f);
+        save (*panel, folder.getChildFile ("face-" + id + "-docked.png"));
+        for (auto page : { ui::Page::simple, ui::Page::full })
+        {
+            const auto name = "face-" + id + (page == ui::Page::simple ? "-simple" : "-full");
+            frame.setPage (page);
+            frame.refresh();
+            save (frame, folder.getChildFile (name + ".png"));
+            save (frame, folder.getChildFile (name + "-75.png"), 0.75f);
+        }
         w.transport.stop();
 
         if (auto* synth = dynamic_cast<ui::WavetableView*> (panel->body()))
@@ -464,6 +479,16 @@ int measureDevices()
         Painter painter (panel, 2.0f);
         painter.paint (panel.getLocalBounds());
         measure (id.c_str(), 60, painter, [&] { return panel.getLocalBounds(); }, [&] (int) { panel.refresh(); });
+
+        ui::DeviceFrame frame (view.state(), *view.state().scene.device (device));
+        for (auto page : { ui::Page::simple, ui::Page::full })
+        {
+            frame.setPage (page);
+            frame.refresh();
+            Painter window (frame, 2.0f);
+            window.paint (frame.getLocalBounds());
+            measure ((id + (page == ui::Page::simple ? ", simple page" : ", full page")).c_str(), 60, window, [&] { return frame.getLocalBounds(); }, [&] (int) { frame.refresh(); });
+        }
     }
 
     return 0;
@@ -529,6 +554,13 @@ int saveSoundShots (const juce::File& folder)
     return 0;
 }
 
+int saveSizeShots (const juce::File& folder)
+{
+    folder.createDirectory();
+    SizeShots::saveAll ([&] (juce::Component& c, const juce::String& name, float scale) { save (c, folder.getChildFile (name + ".png"), scale); });
+    return 0;
+}
+
 int saveShots (const juce::File& folder)
 {
     folder.createDirectory();
@@ -538,6 +570,8 @@ int saveShots (const juce::File& folder)
     {
         PartsPage parts;
         for (const float scale : { 1.0f, 1.25f, 1.5f, 2.0f }) save (parts, folder.getChildFile ("parts-" + juce::String (juce::roundToInt (scale * 100.0f)) + ".png"), scale);
+        LookPage look;
+        for (const float scale : { 1.0f, 2.0f }) save (look, folder.getChildFile ("look-" + juce::String (juce::roundToInt (scale * 100.0f)) + ".png"), scale);
     }
 
     auto& view = *ui.view;
@@ -623,6 +657,7 @@ int main (int argc, char** argv)
 {
     daw::MessageThread messageThread;
     if (argc == 3 && juce::String (argv[1]) == "shots") return daw::test::saveShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
+    if (argc == 3 && juce::String (argv[1]) == "sizes") return daw::test::saveSizeShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
     if (argc == 2 && juce::String (argv[1]) == "hand") return daw::test::measureByHand();
     if (argc == 3 && juce::String (argv[1]) == "sound") return daw::test::saveSoundShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
     if (argc == 2 && juce::String (argv[1]) == "auditions") return daw::test::measureAuditions();

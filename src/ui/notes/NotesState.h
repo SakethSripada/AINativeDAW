@@ -12,8 +12,12 @@ namespace daw::ui
 class PitchRows
 {
 public:
-    static constexpr int smallest = 7, largest = 28;
-    int height = 13;
+    static constexpr int smallest = 8, largest = 28, usual = 14, low = 12, fewest = 24;
+    int height = usual;
+    bool isHeightChosen = false;            // by the user, who keeps it from then on
+
+    /** The usual height, or a lower one where that would show too few rows. */
+    void fitHeight (int space)              { if (! isHeightChosen) height = space < fewest * usual ? low : usual; }
 
     PitchRows()     { rebuild ({}, {}); }
 

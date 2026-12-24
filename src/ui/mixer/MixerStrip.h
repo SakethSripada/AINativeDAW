@@ -70,7 +70,7 @@ private:
     StripGroup& group;
     StripWidth widthMode = StripWidth::normal;
     Fader fader;
-    Knob pan { ValueSpec::pan ("Pan"), Knob::Size::small, true };
+    Knob pan { ValueSpec::pan ("Pan"), Knob::Size::strip, true };
     Place hovered, pressed;
     int firstSlot = 0, firstSend = 0, insertion = -1;
     FineDrag sendDrag;

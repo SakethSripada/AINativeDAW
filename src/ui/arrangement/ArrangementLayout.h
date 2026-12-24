@@ -31,7 +31,7 @@ struct ArrangementState
     int top() const                                 { return (int) std::lround (scrollY); }     // drawn on whole pixels
     Ticks step (Ticks bar) const                    { return gridAt (grid, axis, bar, notation::ticksPerBeat / 4); }
 
-    static constexpr int trackHeight = 46, groupHeight = 80, masterHeight = 28, laneHeight = 40, smallest = 24, largest = 200;
+    static constexpr int trackHeight = 56, groupHeight = 80, masterHeight = 28, laneHeight = 80, smallest = 28, largest = 200;
     static constexpr double finest = 4.0, coarsest = 60000.0;       // ticks per pixel
 };
 
