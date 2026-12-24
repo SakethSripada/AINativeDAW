@@ -1,4 +1,5 @@
 #include "LibraryFixture.h"
+#include "audio/FileAnalysis.h"
 
 using namespace daw;
 using namespace daw::test;
@@ -107,6 +108,7 @@ TEST_CASE_METHOD (Song, "the clip that is shown while dragging is the one that l
     auto& lanes = in<ArrangementCanvas>();
     const auto* row = lanes.layout.rowOf (vocals);
     REQUIRE (row != nullptr);
+    REQUIRE (audio::analyze (loop.file));                       // as it is once it was heard
     for (const double tempo : { 60.0, 97.0, 120.0, 140.0 })
     {
         INFO (tempo);

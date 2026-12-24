@@ -1,4 +1,5 @@
 #include "Previews.h"
+#include "audio/FileAnalysis.h"
 #include "library/PresetFacts.h"
 
 namespace daw::ui
@@ -99,6 +100,9 @@ bool Previews::play (const LibraryItem& item)
     const bool canHear = item.kind == LibraryItem::Kind::audio || (item.kind == LibraryItem::Kind::catalog && item.entry.canHear);
     if (! canHear) { stop(); return false; }
     player.play (requestFor (item, juce::Time::getMillisecondCounterHiRes()));
+
+    // Whoever hears a loop may drag it next, and is shown then how long it gets.
+    if (item.kind == LibraryItem::Kind::audio && settings.isSynced) audio::analyzeSoon (item.file);
     return true;
 }
 

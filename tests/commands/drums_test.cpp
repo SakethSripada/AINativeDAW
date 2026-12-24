@@ -81,14 +81,14 @@ TEST_CASE_METHOD (Beat, "a drum added to a recorded kit leaves its beat as it wa
     const auto heard = renderAudio (session.project());
     REQUIRE (heard.getMagnitude (0, heard.getNumSamples()) > 0.02f);
 
+    run ("s = drum.add(t1, 'Crack Snare')");
+    CHECK (difference (heard, renderAudio (session.project())) < 1.0e-4f);
+    REQUIRE (session.undo());
+
     if (library::Catalog::get().find ("core-drums/Studio Kit"))
     {
         run ("sound.use('core-drums/Studio Kit', on=t1)");
         CHECK (notes().isEquivalentTo (written));
         CHECK (difference (heard, renderAudio (session.project())) > 0.01f);
-        REQUIRE (session.undo());
     }
-
-    run ("s = drum.add(t1, 'Crack Snare')");
-    CHECK (difference (heard, renderAudio (session.project())) < 1.0e-4f);
 }
