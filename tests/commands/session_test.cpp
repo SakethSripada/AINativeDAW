@@ -70,6 +70,8 @@ TEST_CASE_METHOD (Fixture, "every documented example works and undoes completely
     {
         INFO (command.id);
         if (command.id.starts_with ("sound.")) continue;        // they read and write sound packs, not the project; sounds_test.cpp has them
+        if (command.id.starts_with ("plugin.") || command.id == "device.favorite") continue;    // about the computer, not the project; library_test.cpp has them
+        if (command.id == "device.output") continue;    // needs a plugin that has several; clap_test.cpp has it
         Session fresh (newProject());
         const auto before = saved (fresh.project());
         const auto outcome = fresh.run (juce::String (command.example).replace ("/samples", samples.getFullPathName()).toStdString(), {});

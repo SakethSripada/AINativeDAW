@@ -57,12 +57,14 @@ Status checkPlace (const Project& project, Ref channel, const te::Plugin& device
     return Error { "it can't go there: note effects come first, then the instrument, then effects" };
 }
 
-PropertyInfo onlyForInstruments (PropertyInfo p)
+PropertyInfo onlyForInstruments (PropertyInfo p, bool canBePlugin = false)
 {
-    p.set = [set = std::move (p.set)] (Transaction& t, Ref ref, const std::string& text) -> Status
+    p.set = [canBePlugin, set = std::move (p.set)] (Transaction& t, Ref ref, const std::string& text) -> Status
     {
         const auto* device = dynamic_cast<devices::DevicePlugin*> (t.project.device (ref.number));
-        if (device == nullptr || ! device->takesNotes()) return Error { "only built-in devices that play notes have it" };
+        const auto* plugin = dynamic_cast<const te::ExternalPlugin*> (t.project.device (ref.number));
+        const bool isPluginWithIt = canBePlugin && plugin != nullptr && plugin->desc.isInstrument;
+        if (! isPluginWithIt && (device == nullptr || ! device->takesNotes())) return Error { canBePlugin ? "only devices that play notes have it" : "only built-in devices that play notes have it" };
         return set (t, ref, text);
     };
 
@@ -389,9 +391,9 @@ void addDeviceCommands (Registry& r)
         [=] (const Project& p, Ref ref) { return (double) p.device (ref.number)->state.getProperty (ids::bendRange, usual.bendRange); },
         [] (Transaction& t, Ref ref, double value) { t.project.device (ref.number)->state.setProperty (ids::bendRange, value, &t.project.undo()); })));
 
-    r.add (onlyForInstruments (toggleProperty (Kind::device, "mpe", "On for a keyboard that senses each finger and doesn't say so itself: every note bends on its own",
+    r.add (onlyForInstruments (toggleProperty (Kind::device, "mpe", "Every note bends on its own. For a built-in instrument: on for a keyboard that senses each finger and doesn't say so itself. For a plugin that understands MPE: on sends it slides, fine tuning and pan of single notes",
         [=] (const Project& p, Ref ref) { return (bool) p.device (ref.number)->state.getProperty (ids::sensesFingers, usual.sensesFingers); },
-        [] (Transaction& t, Ref ref, bool value) { t.project.device (ref.number)->state.setProperty (ids::sensesFingers, value, &t.project.undo()); })));
+        [] (Transaction& t, Ref ref, bool value) { t.project.device (ref.number)->state.setProperty (ids::sensesFingers, value, &t.project.undo()); }), true));
 
     auto sidechain = textProperty (Kind::device, "sidechain", "Track that a compressor or similar device listens to, or none",
         [] (const Project& p, Ref ref) -> std::string

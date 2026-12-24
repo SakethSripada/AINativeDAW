@@ -61,4 +61,7 @@ private:
 
 /** Sets a parameter as an undoable change. Tracktion's own setter bypasses undo. */
 void setParameter (Transaction&, te::AutomatableParameter&, float value);
+
+/** Makes a change undoable that has happened already, such as a knob turned in a plugin's own window. */
+void recordParameter (Transaction&, te::AutomatableParameter&, float before);
 }
