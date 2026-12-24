@@ -306,7 +306,8 @@ void MainWindow::reportMissingFiles()
 
 void MainWindow::chooseFileToOpen()
 {
-    fileDialog.open ("Open project", document->file(), filePattern, [this] (const juce::File& file) { open (file); });
+    const auto start = document->file() != juce::File() ? document->file() : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
+    fileDialog.open ("Open project", start, filePattern, [this] (const juce::File& file) { open (file); });
 }
 
 void MainWindow::save (bool shouldAskWhere, std::function<void()> afterward)
