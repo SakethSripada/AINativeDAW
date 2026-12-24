@@ -1,4 +1,5 @@
 #include "EngineFixture.h"
+#include "commands/PresetSound.h"
 #include "commands/Query.h"
 #include "devices/Catalog.h"
 #include "library/Presets.h"
@@ -45,6 +46,7 @@ TEST_CASE_METHOD (PresetFixture, "every factory preset loads", "[presets]")
         CHECK (names.insert (p.device + p.name).second);
         for (auto& [setting, value] : p.settings) if (p.device == "drum" && setting == "model") ++perModel[value];
 
+        if (! commands::missingSound (p).empty()) continue;     // its sound pack isn't on this machine
         REQUIRE (run ("device.add(t1, '" + p.device + "', preset='" + p.name + "')") == "");
         CHECK (session.project().devicesOn ({ Kind::track, 1 }).size() == p.following.size() + 1);
         REQUIRE (session.undo());

@@ -1,0 +1,17 @@
+chain
+category = strings ensemble
+character = wide warm long
+genres = film trap drill
+tags = orchestra
+macro1 = Tone: instrument.tone -80%..40%
+macro3 = Shape: instrument.attack 0ms..900ms
+macro4 = Space: reverb.mix 6%..45%
+
+[instrument]
+sound = gm-basic/Strings Slow
+level = -2.9dB
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 20%

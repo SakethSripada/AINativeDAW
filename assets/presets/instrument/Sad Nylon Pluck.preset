@@ -1,0 +1,20 @@
+chain
+category = pluck string
+character = sad soft plucky
+genres = trap drill plugg
+tags = guitar acoustic spanish
+macro1 = Tone: instrument.tone -70%..0%
+macro3 = Shape: instrument.attack 0ms..120ms
+macro4 = Space: reverb.mix 8%..50%
+
+[instrument]
+sound = core-guitars/Nylon Guitar
+transpose = 12st
+tone = -35%
+level = 9.2dB
+releaseScale = 2.5
+
+[reverb]
+mode = Plate
+decay = 2.6s
+mix = 28%

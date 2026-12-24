@@ -1,4 +1,5 @@
 #include "PresetGates.h"
+#include "commands/PresetSound.h"
 #include "library/Presets.h"
 #include "library/PresetWords.h"
 #include <catch2/catch_test_macros.hpp>
@@ -31,6 +32,13 @@ void checkFactory (const std::set<std::string>& categories)
     for (auto& p : presets::all())
         if (p.isFactory && categories.contains (presets::categoryOf (p)))
         {
+            // Sound packs are made by tools/sounds and named by DAW_SOUNDS, and most machines that run the tests have none.
+            if (const auto missing = commands::missingSound (p); ! missing.empty())
+            {
+                WARN (p.name << " isn't measured: " << missing);
+                continue;
+            }
+
             list.push_back (p);
             paths.insert (test::pathOf (p));
         }

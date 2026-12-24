@@ -1,0 +1,23 @@
+chain
+category = keys piano
+character = soft warm sad
+genres = lofi film ambient
+tags = grand acoustic felt
+macro1 = Tone: instrument.tone -90%..10%
+macro3 = Shape: instrument.attack 0ms..400ms
+macro4 = Space: reverb.mix 8%..45%
+
+[instrument]
+sound = core-piano/Concert Grand
+dynamics = 60%
+start = 12ms
+attack = 14ms
+releaseScale = 1.6
+tone = -45%
+level = 4.2dB
+
+[reverb]
+mode = Hall
+decay = 3.2s
+highCut = 5kHz
+mix = 24%
