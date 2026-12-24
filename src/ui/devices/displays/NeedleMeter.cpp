@@ -43,7 +43,13 @@ void NeedleMeter::refresh()
 {
     DeviceDisplay::refresh();
     const double now = juce::Time::getMillisecondCounterHiRes() * 0.001, step = juce::jlimit (0.0, 0.1, now - std::exchange (lastTime, now));
-    if (swing.step (step, device.workspace.transport.isPlaying() ? juce::jlimit (0.0f, most, device.meter (meter)) : 0.0f)) repaint();
+    const auto around = [this]
+    {
+        const float angle = angleOf ((float) swing.value());
+        return juce::Rectangle<float> (pivot().getPointOnCircumference (radius() * 0.15f, angle), pivot().getPointOnCircumference (radius() * 1.02f, angle)).expanded (6.0f).getSmallestIntegerContainer();
+    };
+    const auto before = around();
+    if (swing.step (step, device.workspace.transport.isPlaying() ? juce::jlimit (0.0f, most, device.meter (meter)) : 0.0f)) { repaint (before); repaint (around()); }
 }
 
 void NeedleMeter::drawGround (juce::Graphics& g)

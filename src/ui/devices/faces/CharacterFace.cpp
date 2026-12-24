@@ -80,7 +80,7 @@ void CharacterFace::layOut (Page page, juce::Point<int> size)
     putGroup ({ 12, 356, 776, 98 }, "What it listens to");
     sidechain.setWords ("Sound", "This track");
     putComponent (sidechain, { 24, 396, 230, 22 });
-    putKnobs ({ 280, 425, 200, 0 }, Knob::Size::normal, { "sidechainLowCut", "stereoLink" });
+    putKnobs ({ 300, 425, 480, 0 }, Knob::Size::normal, { "sidechainLowCut", "stereoLink" });
 }
 
 void CharacterFace::refresh()

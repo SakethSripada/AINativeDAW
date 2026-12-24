@@ -36,11 +36,13 @@ void TapeMachine::resized()
 
 bool TapeMachine::readMotion()
 {
-    if (columns.empty()) return false;
+    // The motor goes on turning inside the device while the song stands still, but nobody hears it.
+    const auto frames = motion.take();
+    if (columns.empty() || ! device.workspace.transport.isPlaying()) return false;
     const int perColumn = juce::jmax (1, juce::roundToInt (device.sampleRate() * seconds / dsp::TapeDevice::motionStep / (double) columns.size()));
     bool hasNew = false;
 
-    for (auto& frame : motion.take())
+    for (auto& frame : frames)
     {
         cents = frame.left;
         if (std::abs (cents) > std::abs (current.cents)) current.cents = cents;

@@ -23,10 +23,10 @@ double TapeTone::gainAt (double hz) const
 std::vector<DeviceDisplay::Handle> TapeTone::handles() const
 {
     const FrequencyAxis axis { (float) getWidth() };
-    const float y = (float) getHeight() * 0.5f;
+    const float low = axis.xOf (value ("lowCut")), high = axis.xOf (value ("highCut"));
     const auto at = [axis] (float x) { return axis.frequencyAt (x); };
-    return { { "Low cut", { juce::jmax (8.0f, axis.xOf (value ("lowCut"))), y }, { "lowCut", at }, {} },
-             { "High cut", { juce::jmin ((float) getWidth() - 8.0f, axis.xOf (value ("highCut"))), y }, { "highCut", at }, {} } };
+    return { { "Low cut", { juce::jmax (5.0f, low), 0.0f }, { "lowCut", at }, {}, true, false, juce::Point<float> { low, 0.0f } },
+             { "High cut", { juce::jmin ((float) getWidth() - 5.0f, high), 0.0f }, { "highCut", at }, {}, true, false, juce::Point<float> { high, 0.0f } } };
 }
 
 void TapeTone::drawGround (juce::Graphics& g)

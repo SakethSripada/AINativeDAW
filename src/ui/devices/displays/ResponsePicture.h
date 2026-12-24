@@ -2,6 +2,7 @@
 
 #include "dsp/impulse/ImpulseShaper.h"
 #include "ui/devices/displays/DeviceDisplay.h"
+#include "ui/devices/displays/LevelTrail.h"
 #include "ui/devices/displays/OwnFile.h"
 
 namespace daw::ui
@@ -34,15 +35,13 @@ private:
     static constexpr float quietest = -72.0f;
     static constexpr int barStep = 3;                       // pixels from one bar to the next
 
-    struct Heard { double at = 0.0; float level = 0.0f; };  // seconds, and how bright it is
-
     std::shared_ptr<const dsp::ImpulseOutline> outline;
     OwnFile file { device, "Choose the response of a space", "spaces" };
     bool isDropTarget = false, hasLabels = true, lit = false;
-    double tempo = 120.0, shownSpan = 1.0;
+    double tempo = 120.0, shownSpan = 1.0, audibleSeconds = 1.0;
 
-    std::array<Heard, 1024> heard;                          // a ring with the newest before `next`
-    std::size_t next = 0;
+    LevelTrail heard;                                       // how bright each moment is, from 0 to 1
+    double lastSound = -100.0;                              // seconds, when something was heard
 
     double predelay() const;                                // seconds
     double whole() const                                    { return outline != nullptr ? juce::jmax (0.01, outline->wholeSeconds) : 1.0; }
@@ -54,7 +53,9 @@ private:
     float reach() const                                     { return middle() - 8.0f; }
     /** The highest level of an ear within some pixels, from 0 to 1. */
     float heightAt (std::size_t ear, float fromX, float toX) const;
-    float levelOfSound (double secondsAgo) const;
+    /** Seconds until the end of the whole response has fallen below what the picture shows. */
+    double audible() const                                  { return audibleSeconds; }
+    double measureAudible() const;
     bool listen();
 
     std::vector<Handle> handles() const override;

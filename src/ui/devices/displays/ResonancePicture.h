@@ -20,7 +20,7 @@ public:
 
 private:
     static constexpr int numBins = dsp::SpectrumAnalyzer::numBins;
-    static constexpr float floor = -90.0f, mostCut = 24.0f;
+    static constexpr float floor = -90.0f, mostCut = 36.0f;
 
     TapReader waves;
     double analyzedRate = 0.0;
@@ -32,7 +32,8 @@ private:
     bool read();
     bool readCuts();
     float bottom() const                                    { return (float) getHeight() - 16.0f; }
-    float cutY (float db) const                             { return juce::jmin (db, mostCut) / mostCut * bottom() * 0.62f; }
+    /** The first decibels get the most room. */
+    float cutY (float db) const                             { return std::pow (juce::jlimit (0.0f, 1.0f, db / mostCut), 0.6f) * bottom() * 0.66f; }
     float focusY (float percent) const                      { return bottom() * (0.52f - 0.36f * percent * 0.01f); }
     float yOf (float db) const                              { return bottom() * juce::jlimit (0.0f, 1.0f, db / floor); }
     std::vector<Handle> handles() const override;

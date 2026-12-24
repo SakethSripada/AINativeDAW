@@ -13,9 +13,9 @@ ConvolutionFace::ConvolutionFace (std::unique_ptr<ShownDevice> d) : DeviceFace (
     addSwitch ("predelaySync", "In time");
     addChoice ("predelayNote");
     for (auto* id : { "reverse", "trueStereo", "predelaySync" }) dynamic_cast<ParameterSwitch&> (control (id)).setOnColor (device.color());
-    addKnobs ({ { "size", "Size" }, { "decay", "Decay" }, { "attack", "Fade in" }, { "length", "End" }, { "lowDecay", "Low decay" }, { "highDecay", "High decay" }, { "predelay", "Gap before" },
+    addKnobs ({ { "size", "Size" }, { "decay", "Decay" }, { "attack", "Fade in" }, { "length", "End" }, { "lowDecay", "Low decay" }, { "highDecay", "High decay" }, { "predelay", "Predelay" },
                 { "modulationRate", "Speed" }, { "modulationDepth", "Drift" }, { "lowCut", "Low cut" }, { "lowGain", "Lows" }, { "highGain", "Highs" }, { "highCut", "High cut" },
-                { "duck", "Ducking" }, { "duckRelease", "Back in" }, { "mix", "Mix" } });
+                { "duck", "Ducking" }, { "duckRelease", "Release" }, { "mix", "Mix" } });
 }
 
 void ConvolutionFace::layOut (Page page, juce::Point<int> size)
@@ -49,7 +49,7 @@ void ConvolutionFace::layOut (Page page, juce::Point<int> size)
     putComponent (picture, { 12, 80, 776, 150 });
     putGroup ({ 12, 240, 388, 100 }, "Space");
     putKnobs ({ 16, 311, 380, 0 }, Knob::Size::normal, { "size", "decay", "lowDecay", "highDecay", "attack", "length" });
-    putGroup ({ 410, 240, 186, 100 }, "Gap before the space");
+    putGroup ({ 410, 240, 186, 100 }, "Before the space");
     putKnobs ({ 414, 311, 84, 0 }, Knob::Size::normal, { "predelay" });
     put ("predelaySync", { 500, 270, 86, 22 });
     put ("predelayNote", { 500, 300, 86, 22 });

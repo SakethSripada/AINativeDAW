@@ -4,6 +4,9 @@
 #include "dsp/devices/deesser/DeesserParameters.h"
 #include "dsp/filter/StereoSection.h"
 #include "dsp/spectral/SpectralGain.h"
+#include <array>
+#include <atomic>
+#include <cmath>
 
 namespace daw::dsp
 {

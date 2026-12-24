@@ -2,6 +2,8 @@
 #include "dsp/devices/steps/StepsDevice.h"
 #include "ui/theme/DeviceSurface.h"
 #include "ui/theme/Text.h"
+#include <algorithm>
+#include <numeric>
 
 namespace daw::ui
 {
@@ -166,6 +168,25 @@ void StepRows::paint (juce::Graphics& g)
     if (hovered.row >= 0)
         fillRounded (g, (hovered.step < 0 ? rowArea (hovered.row).withWidth (nameWidth - 4) : cell (hovered.row, hovered.step)).toFloat(), juce::Colours::white.withAlpha (0.09f), size::radiusNote);
 
+    drawPlaying (g);
+    if (pressed) drawValue (g);
+}
+
+/** What is being drawn, beside its step. */
+void StepRows::drawValue (juce::Graphics& g) const
+{
+    const auto& values = rows[(std::size_t) pressed->row].values;
+    const auto text = describe (pressed->row, values[(std::size_t) pressed->step % values.size()]);
+    const auto box = cell (pressed->row, pressed->step);
+    const int width = juce::roundToInt (textWidth (text, TextStyle::strong)) + 14;
+    const auto label = juce::Rectangle<int> (width, 18).withCentre (box.getCentre()).withX (box.getRight() + 6 + width < getWidth() ? box.getRight() + 6 : box.getX() - 6 - width);
+    fillRounded (g, label.toFloat(), color::on, size::radiusItem);
+    g.setColour (color::ink);
+    drawText (g, text, TextStyle::strong, label, juce::Justification::centred);
+}
+
+void StepRows::drawPlaying (juce::Graphics& g) const
+{
     if (playing <= 0) return;
     for (int row = 0; row < numRows; ++row)
         if (const auto& values = rows[(std::size_t) row].values; ! values.empty())
@@ -179,15 +200,16 @@ void StepRows::paint (juce::Graphics& g)
     drawPill (g, lamp.withY (4.0f).withHeight (4.0f), color::select);
 }
 
-float StepRows::valueAt (int row, int y) const
+float StepRows::valueAt (int row, float y) const
 {
     const auto& info = infoOf (row);
     const auto area = rowArea (row).toFloat().reduced (0.0f, 1.0f);
-    const float share = juce::jlimit (0.0f, 1.0f, (area.getBottom() - (float) y) / area.getHeight());
+    const float share = juce::jlimit (0.0f, 1.0f, (area.getBottom() - y) / area.getHeight());
     const float v = std::round ((info.min + share * (info.max - info.min)) / info.step) * info.step;
 
-    // The middle is easy to hit, since it means that nothing happens.
-    return info.min < 0.0f && std::abs (v - info.neutral) < 0.06f * (info.max - info.min) ? info.neutral : v;
+    // The middle is easy to hit, since it means that nothing happens. In the pitch each semitone counts.
+    const float neutralY = area.getBottom() - (info.neutral - info.min) / (info.max - info.min) * area.getHeight();
+    return info.min < 0.0f && row != steps::pitch && std::abs (y - neutralY) <= 2.0f ? info.neutral : v;
 }
 
 void StepRows::apply (int row, const std::vector<float>& values, const juce::String& label)
@@ -201,10 +223,10 @@ void StepRows::apply (int row, const std::vector<float>& values, const juce::Str
 }
 
 /** Everything between two moments of a drag gets the value under the mouse. */
-void StepRows::drawAt (Cell from, Cell to, int y)
+void StepRows::drawAt (Cell from, Cell to)
 {
     auto values = rows[(std::size_t) from.row].values;
-    const float v = from.row == steps::reverse ? painted : valueAt (from.row, y);
+    const float v = from.row == steps::reverse ? painted : valueAt (from.row, penY);
     for (int step = juce::jmin (from.step, to.step); step <= juce::jmax (from.step, to.step); ++step) values[(std::size_t) step % values.size()] = v;
     apply (from.row, values, "Draw steps");
     refresh();
@@ -220,7 +242,8 @@ void StepRows::mouseDown (const juce::MouseEvent& e)
     painted = values[(std::size_t) at.step % values.size()] > 0.5f ? 0.0f : 1.0f;
     pressed = at;
     device.begin ("Draw steps");
-    drawAt (at, at, e.y);
+    penY = lastY = e.position.y;
+    drawAt (at, at);
 }
 
 void StepRows::mouseDrag (const juce::MouseEvent& e)
@@ -228,7 +251,9 @@ void StepRows::mouseDrag (const juce::MouseEvent& e)
     if (! pressed || ! device.isChanging()) return;
     const auto area = rowArea (pressed->row);
     const Cell now { pressed->row, cellAt ({ juce::jlimit (margin + nameWidth, getWidth() - margin - 1, e.x), area.getCentreY() }).step };
-    drawAt (*pressed, now, e.y);
+    const auto limits = area.toFloat();
+    penY = juce::jlimit (limits.getY(), limits.getBottom(), penY + (e.position.y - std::exchange (lastY, e.position.y)) * (e.mods.isShiftDown() ? 0.1f : 1.0f));
+    drawAt (*pressed, now);
     pressed = now;
     setHovered (now);
 }
@@ -236,6 +261,7 @@ void StepRows::mouseDrag (const juce::MouseEvent& e)
 void StepRows::mouseUp (const juce::MouseEvent&)
 {
     if (std::exchange (pressed, std::nullopt) && device.isChanging()) device.end (true);
+    repaint();
 }
 
 void StepRows::showMenu (int row)
@@ -288,6 +314,6 @@ Hint StepRows::hintAt (juce::Point<int> p, juce::ModifierKeys)
     const auto name = toJuce (infoOf (at.row).name);
     if (at.step < 0) return { name + ", " + juce::String ((int) values.size()) + " steps", { { "Click", "Length, random, clear" } } };
     const auto step = (std::size_t) at.step % values.size();
-    return { name + " " + juce::String ((int) step + 1) + ": " + describe (at.row, values[step]), { { at.row == steps::reverse ? "Click" : "Drag", at.row == steps::reverse ? "Turn around" : "Draw" }, { "Right click", "Length, random, clear" } } };
+    return { name + " " + juce::String ((int) step + 1) + ": " + describe (at.row, values[step]), { { at.row == steps::reverse ? "Click" : "Drag", at.row == steps::reverse ? "Turn around" : "Draw" }, { "Shift drag", "Fine" }, { "Right click", "Length, random, clear" } } };
 }
 }
