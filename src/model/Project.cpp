@@ -1,6 +1,7 @@
 #include "Project.h"
 #include "SongTime.h"
 #include "Clips.h"
+#include "PluginOutput.h"
 #include "Patterns.h"
 #include "Sections.h"
 
@@ -21,7 +22,8 @@ bool isPartOfTrack (const te::Plugin& plugin)
             || dynamic_cast<const te::LevelMeterPlugin*> (&plugin) != nullptr
             || dynamic_cast<const te::VCAPlugin*> (&plugin) != nullptr
             || dynamic_cast<const te::TextPlugin*> (&plugin) != nullptr
-            || dynamic_cast<const te::AuxReturnPlugin*> (&plugin) != nullptr;
+            || dynamic_cast<const te::AuxReturnPlugin*> (&plugin) != nullptr
+            || dynamic_cast<const PluginOutput*> (&plugin) != nullptr;
 }
 
 juce::Identifier counterFor (Kind kind)     { return "last" + juce::String (std::string (kindName (kind))); }
@@ -53,7 +55,8 @@ struct Project::PlaybackUpdater final : juce::ValueTree::Listener
     void valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property) override
     {
         const bool isFollowerSource = property == te::IDs::source && tree.hasType (te::IDs::DAW_MODULATOR);
-        if (property == ids::chokedBy || isFeel (property) || isFollowerSource || isNoteData (tree)) edit.restartPlayback();
+        const bool isForPluginNotes = property == ids::sensesFingers && tree[te::IDs::type].toString() == te::ExternalPlugin::xmlTypeName;
+        if (isForPluginNotes || property == ids::chokedBy || isFeel (property) || isFollowerSource || isNoteData (tree)) edit.restartPlayback();
     }
 
     void valueTreeChildAdded (juce::ValueTree&, juce::ValueTree& child) override            { if (isNoteData (child)) edit.restartPlayback(); }
