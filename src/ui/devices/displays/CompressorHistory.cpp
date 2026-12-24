@@ -83,7 +83,7 @@ void CompressorHistory::refresh()
 std::vector<DeviceDisplay::Handle> CompressorHistory::handles() const
 {
     const auto levelAt = [this] (float y) { return (double) (loudest - y / floor() * (loudest - quietest)); };
-    return { { "Threshold", { (float) getWidth() * 0.5f, yOf (value ("threshold")) }, {}, { "threshold", levelAt }, false, {}, true } };
+    return { { "Threshold", { (float) getWidth() * 0.5f, yOf (value ("threshold")) }, {}, { "threshold", levelAt }, false, true } };
 }
 
 void CompressorHistory::drawGround (juce::Graphics& g)

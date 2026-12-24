@@ -47,16 +47,16 @@ protected:
         juce::Point<float> at;
         Axis x, y;                          // either may be left out
         bool isLine = false;                // a marker as high as the drawing, instead of a point
+        bool isLevel = false;               // a line across the drawing, which the subclass draws
+
+        /** The place that stands for its value, if it is drawn beside it to keep it in reach. Drags count from there. */
+        std::optional<juce::Point<float>> exact {};
 
         /** Instead of the axes' own, where each of the two values depends on both directions. */
         std::function<juce::Point<double> (juce::Point<float>)> valuesAt {};
 
-        bool isLevel = false;               // a line across the drawing, which the subclass draws
         float reach = 12.0f;                // how far from it one can still take hold of it
         bool isDrawn = true;                // false if the subclass draws something else to take hold of
-
-        /** The place that stands for its value, if it is drawn beside it to keep it in reach. Drags count from there. */
-        std::optional<juce::Point<float>> exact {};
     };
 
     ShownDevice& device;
