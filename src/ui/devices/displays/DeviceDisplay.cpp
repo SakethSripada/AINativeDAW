@@ -55,12 +55,14 @@ void DeviceDisplay::paint (juce::Graphics& g)
 {
     if (hasLayers)
     {
-        // The shape is kept with the ground under it. Copying one opaque picture costs a third of blending a second over the first.
-        shape.paint (g, getLocalBounds(), true, [this] (juce::Graphics& onto)
+        const auto paintGround = [this] (juce::Graphics& to)
         {
-            ground.paint (onto, getLocalBounds(), true, [this] (juce::Graphics& to) { drawGlass (to, getLocalBounds(), device.look(), glow); drawGround (to); });
-            drawShape (onto);
-        });
+            ground.paint (to, getLocalBounds(), true, [this] (juce::Graphics& glass) { drawGlass (glass, getLocalBounds(), device.look(), glow); drawGround (glass); });
+        };
+
+        // The shape is kept with the ground under it. Copying one opaque picture costs a third of blending a second over the first.
+        if (hasShape) shape.paint (g, getLocalBounds(), true, [&] (juce::Graphics& to) { paintGround (to); drawShape (to); });
+        else          paintGround (g);
     }
     else drawGlass (g, getLocalBounds(), device.look());
 

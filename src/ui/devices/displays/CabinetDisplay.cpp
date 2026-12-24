@@ -26,7 +26,7 @@ void fillWood (juce::Graphics& g, juce::Rectangle<float> r, float radius)
 }
 }
 
-CabinetDisplay::CabinetDisplay (ShownDevice& d) : DeviceDisplay (d)     { keepLayers (0.10f); }
+CabinetDisplay::CabinetDisplay (ShownDevice& d) : DeviceDisplay (d)     { keepLayers (0.10f, false); }
 
 void CabinetDisplay::resized()
 {
@@ -151,9 +151,9 @@ void CabinetDisplay::drawGround (juce::Graphics& g)
     drawText (g, "From above", TextStyle::small, { juce::roundToInt (middle.x) - 60, juce::roundToInt (middle.y - radius * 1.17f) - 20, 120, 14 }, juce::Justification::centred);
 }
 
-void CabinetDisplay::drawShape (juce::Graphics& g)
+/** From where the sound comes out to each microphone. */
+void CabinetDisplay::drawPaths (juce::Graphics& g) const
 {
-    // From where the sound comes out to each microphone.
     for (float side : { -1.0f, 1.0f })
     {
         const auto place = microphone (side);
@@ -173,6 +173,7 @@ void CabinetDisplay::draw (juce::Graphics& g)
     }
 
     within (g, juce::Rectangle<float> (radius * 2.0f, radius * 2.0f).withCentre (middle), [&] { drawFromAbove (g); });
+    drawPaths (g);
     for (float side : { -1.0f, 1.0f }) within (g, juce::Rectangle<float> (30.0f, 44.0f).withCentre (microphone (side)), [&] { drawMicrophone (g, side); });
 }
 
