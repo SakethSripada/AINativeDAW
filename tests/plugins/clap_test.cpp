@@ -25,6 +25,7 @@ struct Fixture : test::EngineFixture
         library.forgetAll();
         const auto found = library.scanNow ({ juce::FileSearchPath (juce::File (DAW_TEST_CLAP).getParentDirectory().getFullPathName()), false });
         INFO (found.toString());
+        for (auto& b : library.blocked()) UNSCOPED_INFO (b.name << ": " << b.explanation());
         REQUIRE (library.installed().size() == 2);
     }
 
