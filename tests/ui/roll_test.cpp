@@ -218,7 +218,7 @@ TEST_CASE_METHOD (Roll, "Shift after the press keeps a drag straight, another ke
 
 TEST_CASE_METHOD (Roll, "Alt and the wheel change a note's velocity, and the row height beside it", "[ui][notes][roll]")
 {
-    const auto turn = [&] (juce::Point<int> p) { grid().mouseWheelMove (event (grid(), p, p, juce::ModifierKeys::altModifier), { 0.0f, 0.2f, false, false, false }); };
+    const auto turn = [&] (juce::Point<int> p) { grid().mouseWheelMove (event (grid(), p, p, juce::ModifierKeys::altModifier), { 0.0f, 0.25f, false, false, false }); };
     const int height = state().rows.height;
     turn (at (beat / 2, 60));
     CHECK (notes()[0].velocity == 104);
