@@ -108,7 +108,7 @@ TEST_CASE ("the selection forgets what was deleted", "[ui][selection]")
     s.setTrack (1);
     s.setPattern (7);
     s.setClips ({ 5, 3, 5 });
-    s.prune ([] (int) { return false; }, [] (int) { return true; }, [] (int c) { return c == 5; }, [] (int) { return true; });
+    s.prune (7, [] (int) { return false; }, [] (int c) { return c == 5; }, [] (int) { return true; });
     CHECK (s.track() == 0);
     CHECK (s.pattern() == 7);
     CHECK (s.clips() == std::vector { 5 });

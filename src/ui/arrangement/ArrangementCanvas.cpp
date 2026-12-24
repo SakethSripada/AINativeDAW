@@ -384,16 +384,20 @@ void ArrangementCanvas::mouseDoubleClick (const juce::MouseEvent& e)
 
     if (const auto hit = layout.hitTest (p, state.axis))
     {
-        if (onOpenClip) onOpenClip (hit.block->clip);
+        if (onOpenClip) onOpenClip (hit.block->clip, state.axis.toTicks (e.position.x));
         return;
     }
 
-    if (const auto place = stampAt (e.position, e.mods, true))
+    // The clip that the editors offer is written there, not drawn.
+    const auto offered = newClipArea();
+    if (const auto place = offered && offered->contains (e.position) ? std::nullopt : stampAt (e.position, e.mods, true))
     {
         const auto added = makePaintDrag (*this, *place);
         added->move (e);
         added->finish();
     }
+
+    workspace.open ({ .view = workspace.viewFor (row->track) });
 }
 
 //==============================================================================

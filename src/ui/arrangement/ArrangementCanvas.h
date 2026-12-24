@@ -4,7 +4,7 @@
 #include "ui/arrangement/ClipPainter.h"
 #include "ui/arrangement/LaneEditor.h"
 #include "ui/arrangement/LinkOffer.h"
-#include "ui/browser/BrowserItem.h"
+#include "ui/library/LibraryItem.h"
 #include "ui/support/Pane.h"
 #include "ui/support/Workspace.h"
 #include "ui/support/timeline/SnapPlaces.h"
@@ -20,7 +20,7 @@ public:
 
     std::function<void (int clip, Ticks at)> onClipMenu;
     std::function<void (int clip)> onTakeMenu;
-    std::function<void (int clip)> onOpenClip;              // in an editor
+    std::function<void (int clip, Ticks at)> onOpenClip;    // in an editor
 
     Workspace& workspace;
     ArrangementState& state;
@@ -82,7 +82,8 @@ public:
     void mouseMagnify (const juce::MouseEvent& e, float factor) override        { timeline.magnify (e, factor); }
     void modifierKeysChanged (const juce::ModifierKeys&) override;
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
-    std::optional<Drop> dropAt (juce::Point<int>, const BrowserItems&) override;
+    std::optional<Drop> dropAt (juce::Point<int>, const LibraryItems&) override;
+    juce::Rectangle<int> newTrackStrip() const override;
 
 private:
     ClipPainter painter;
@@ -113,6 +114,7 @@ private:
     void repaintBlock (const ArrangementLayout::Row&, const ArrangementLayout::Block&);
     template <class Wanted> void repaintBlocks (Wanted&&);
     juce::Rectangle<float> areaOf (const ArrangementLayout::Row&, const ArrangementLayout::Block&) const;
+    std::optional<juce::Rectangle<float>> newClipArea() const;      // of the clip that the editors offer, if its row is there
     void showWhatPressDoes (juce::Point<float>, juce::ModifierKeys);
     void aimAgain();
     ClipPainter::Style styleOf (const ArrangementLayout::Block&) const;
@@ -124,6 +126,7 @@ private:
     void placeOffer();
     void paintGrid (juce::Graphics&, juce::Rectangle<int> visible) const;
     void paintRow (juce::Graphics&, const ArrangementLayout::Row&, juce::Rectangle<int> visible);
+    void paintNewClip (juce::Graphics&) const;
     void paintMarks (juce::Graphics&) const;
     void paintRecording (juce::Graphics&) const;
     void paintEmptyState (juce::Graphics&) const;

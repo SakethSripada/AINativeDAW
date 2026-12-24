@@ -103,7 +103,7 @@ const Dropdown::Item* Dropdown::current() const
     return nullptr;
 }
 
-void Dropdown::setItems (std::vector<Item> i)       { items = std::move (i); repaint(); }
+void Dropdown::setItems (std::vector<Item> i)       { if (i != items) { items = std::move (i); repaint(); } }
 void Dropdown::setSelected (int id)                 { if (std::exchange (selected, id) != id) repaint(); }
 
 juce::String Dropdown::shownText() const
@@ -193,15 +193,15 @@ void Dropdown::choose (int id)
     if (onChange) onChange (id);
 }
 
-void Dropdown::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& wheel)
+void Dropdown::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& details)
 {
-    const auto now = juce::Time::getMillisecondCounter();
-    if (! isEnabled() || items.empty() || now - lastWheel < 60) return;
-    lastWheel = now;
+    if (! isEnabled() || items.empty()) return juce::Component::mouseWheelMove (e, details);
+    const int by = wheel.next (details);
+    if (by == 0) return;
 
     int index = 0;
     while (index < (int) items.size() && items[(std::size_t) index].id != selected) ++index;
-    index = juce::jlimit (0, (int) items.size() - 1, index + (wheel.deltaY > 0 ? -1 : 1));
+    index = juce::jlimit (0, (int) items.size() - 1, index - by);
     choose (items[(std::size_t) index].id);
 }
 

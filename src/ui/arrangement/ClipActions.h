@@ -24,8 +24,8 @@ public:
     /** Cuts that bar out, gives it notes of its own and opens them. */
     void makeBarDifferent (int clip, Ticks at);
 
-    /** Steps for a clip of a group, notes for any other. */
-    void openEditor (int clip) const;
+    /** Shows a clip in the editor for it, at what is heard of it, or else at this time in the song. */
+    void openEditor (int clip, Ticks at) const;
 
     /** The first and last tick covered by the selected clips. */
     std::optional<TimeRange> extent() const;

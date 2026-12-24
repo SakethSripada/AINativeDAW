@@ -182,6 +182,37 @@ Result<juce::File> readFilePath (const Transaction& t, const std::string& text)
     return file;
 }
 
+namespace
+{
+/** How a new clip reads its file. */
+Result<Reading> readingFor (const Project& project, const juce::File& file, notation::Ticks start, const audioclips::FileInfo& info, std::optional<double> tempo, bool isFitted, std::string& found)
+{
+    if (isFitted)
+    {
+        auto fit = fitTo (project, file, start, true);
+        if (! fit) return fit.error();
+        if (! fit->isFound) fit->reading.fileTempo = songtime::tempoAt (project.edit(), start);      // as it is; not every sound has a beat
+        found = fit->summary;
+        return std::move (fit->reading);
+    }
+
+    Reading reading;
+    reading.followsTempo = reading.loops = tempo || info.tempo;
+    reading.fileTempo = reading.followsTempo ? wholeBeats (tempo ? *tempo : *info.tempo, info.seconds) : songtime::tempoAt (project.edit(), start);
+    return reading;
+}
+}
+
+std::optional<notation::Ticks> lengthWhenAdded (const Project& project, const juce::File& file, notation::Ticks at, std::optional<double> tempo, bool fit)
+{
+    if (fit && ! audio::isAnalyzed (file)) return {};
+    const auto info = audioclips::examine (project.edit().engine, file);
+    if (! info) return {};
+    std::string found;
+    const auto reading = readingFor (project, file, at, *info, tempo, fit, found);
+    return reading ? std::optional (audioclips::lengthOf (project.edit(), at, *reading, info->seconds)) : std::nullopt;
+}
+
 Result<ClipRef> AudioAdd::run (Transaction& t, const Args& a)
 {
     auto* owner = t.project.track (a.track.number);
@@ -195,24 +226,12 @@ Result<ClipRef> AudioAdd::run (Transaction& t, const Args& a)
     if (! info) return info.error();
 
     const auto start = t.project.toTicks (a.at);
-    Reading reading;
+    std::string found;
+    const auto reading = readingFor (t.project, *file, start, *info, a.tempo, a.fit.value_or (false), found);
+    if (! reading) return reading.error();
+    if (! found.empty()) t.notice (file->getFileName().toStdString() + ": " + found);
 
-    const bool isFitted = a.fit.value_or (false);
-
-    if (isFitted)
-    {
-        auto fit = fitTo (t.project, *file, start, true);
-        if (! fit) return fit.error();
-        if (! fit->isFound) fit->reading.fileTempo = songtime::tempoAt (t.project.edit(), start);      // as it is; not every sound has a beat
-        reading = std::move (fit->reading);
-        t.notice (file->getFileName().toStdString() + ": " + fit->summary);
-    }
-    else reading.followsTempo = reading.loops = a.tempo || info->tempo;
-
-    if (! isFitted) reading.fileTempo = reading.followsTempo ? wholeBeats (a.tempo ? *a.tempo : *info->tempo, info->seconds)
-                                             : songtime::tempoAt (t.project.edit(), start);
-
-    const auto* clip = audioclips::add (t.project, *track, *file, file->getFileNameWithoutExtension(), start, a.len ? std::optional (a.len->from (t.project.bars(), start)) : std::nullopt, reading);
+    const auto* clip = audioclips::add (t.project, *track, *file, file->getFileNameWithoutExtension(), start, a.len ? std::optional (a.len->from (t.project.bars(), start)) : std::nullopt, *reading);
     if (clip == nullptr) return Error { "the clip could not be added" };
 
     const ClipRef ref { Project::numberOf (clip->state) };

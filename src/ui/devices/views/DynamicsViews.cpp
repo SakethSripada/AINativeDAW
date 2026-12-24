@@ -71,7 +71,7 @@ void GateCurve::draw (juce::Graphics& g)
         else        line.lineTo ((float) x, y);
     }
 
-    drawCurve (g, line, device.color(), 0.0f, (float) getHeight());
+    drawLitCurve (g, line, device.color(), 0.0f, (float) getHeight());
     if (shownInput > quietest) drawHandle (g, { xOf (shownInput), yOf (outputFor (shownInput)) }, color::on, 9.0f);
 }
 
@@ -262,7 +262,7 @@ void DeesserCurve::draw (juce::Graphics& g)
 
     g.setColour (color::outlineHover);
     g.strokePath (pathFor (value ("range")), juce::PathStrokeType (1.0f));
-    drawCurve (g, pathFor (shownReduction), device.color(), 0.0f, height, false);
+    drawLitCurve (g, pathFor (shownReduction), device.color(), 0.0f, height, false);
 }
 
 //==============================================================================

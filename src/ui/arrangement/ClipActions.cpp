@@ -259,8 +259,7 @@ void ClipActions::split (const std::vector<const ClipItem*>& clips, Ticks t)
     for (const auto* c : clips)
     {
         const auto piece = "piece" + juce::String (++n);
-        script << piece << " = clip.split(c" << c->number << ", at=" << position << ")\n";
-        if (! c->audio) script << "clip.unique(" << piece << ")\n";
+        script << piece << " = clip.split(c" << c->number << ", at=" << position << ", own=on)\n";
     }
 
     if (const auto done = workspace.run ("Slice clips", script)) select (*done);
@@ -293,15 +292,23 @@ void ClipActions::makeBarDifferent (int clip, Ticks at)
     if (! done) return;
     const auto made = done->bindings.find ("middle");
     const auto* own = workspace.scene.clip (made != done->bindings.end() ? made->second.number : clip);
-    workspace.selection.selectClip (own->number, own->owner, own->pattern);
-    openEditor (own->number);
+    openEditor (own->number, bar->start);
 }
 
-void ClipActions::openEditor (int clip) const
+void ClipActions::openEditor (int clip, Ticks at) const
 {
     const auto* c = workspace.scene.clip (clip);
-    const auto* owner = c != nullptr ? workspace.scene.track (c->owner) : nullptr;
-    if (workspace.onOpenEditor) workspace.onOpenEditor (owner != nullptr && owner->isGroup ? Editor::steps : Editor::notes);     // audio is in the notes editor too
+    if (c == nullptr) return;
+    const int track = workspace.selection.hasClip (clip) && workspace.selection.track() > 0 ? workspace.selection.track() : c->owner;
+    Destination to { .view = workspace.viewFor (track), .track = track, .clip = clip };
+
+    if (c->pattern != 0)
+    {
+        const auto shown = workspace.positionInPattern (c->pattern).value_or (at - c->start + c->offset);
+        to.range = { shown, shown };
+    }
+
+    workspace.open (to);
 }
 
 juce::String ClipActions::positionText (Ticks t) const      { return toJuce (notation::printPosition (workspace.session.project().toPosition (t))); }

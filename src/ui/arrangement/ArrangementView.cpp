@@ -1,10 +1,10 @@
 #include "ArrangementView.h"
 #include "commands/PatternCommands.h"
 #include "commands/Routing.h"
-#include "commands/TrackCommands.h"
 #include "model/SongView.h"
 #include "ui/support/Snap.h"
 #include "ui/support/TrackActions.h"
+#include "ui/support/WindowServices.h"
 
 namespace daw::ui
 {
@@ -22,7 +22,7 @@ ArrangementView::ArrangementView (Workspace& w)
     state.cutsBelow = kept.cutsBelow;
     state.folded = kept.folded;
 
-    setTitle ("Arrangement");
+    setTitle ("Song");
     setOpaque (true);
 
     for (auto* c : std::initializer_list<juce::Component*> { &canvas, &list, &sections, &songTime, &ruler, &tools, &snap, &snapChoice, &addTrack, &soloOff, &zoomOut, &zoomIn, &vertical, &horizontal })
@@ -31,7 +31,7 @@ ArrangementView::ArrangementView (Workspace& w)
     canvas.timeline.onMoved = [this] { viewMoved(); };
     canvas.onClipMenu = [this] (int clip, Ticks at) { showClipMenu (clip, at); };
     canvas.onTakeMenu = [this] (int clip) { takesMenu (clip).showMenuAsync (juce::PopupMenu::Options().withMousePosition().withStandardItemHeight (24)); };
-    canvas.onOpenClip = [this] (int clip) { actions.openEditor (clip); };
+    canvas.onOpenClip = [this] (int clip, Ticks at) { actions.openEditor (clip, at); };
     list.onLayoutChanged = [this] { layoutChanged(); list.repaint(); rememberView(); };
     list.onRowsMoved = [this] { rowsMoved(); };
     list.onToggleAutomation = [this] (int channel) { toggleAutomation (channel); };
@@ -120,13 +120,15 @@ void ArrangementView::paint (juce::Graphics& g)
     g.fillAll (color::panel);
     const auto header = getLocalBounds().removeFromTop (size::header);
     g.setColour (color::text);
-    drawText (g, "Arrangement", TextStyle::strong, header.withTrimmedLeft (size::inset).withWidth (80));
+    drawText (g, "Song", TextStyle::strong, titleArea());
 
     g.setColour (color::text3);
     drawText (g, "Sections", TextStyle::small, { size::inset, sections.getY(), size::trackHeader - 2 * size::inset, SectionStrip::height });
 
-    if (hasFocus) drawPill (g, juce::Rectangle<int> (size::inset, header.getBottom() - 5, 14, 2).toFloat(), color::on);         // as in the dock's tabs
+    if (hasFocus) drawPill (g, juce::Rectangle<int> (size::inset, header.getBottom() - 5, 14, 2).toFloat(), color::on);         // as in a row of tabs
 }
+
+juce::Rectangle<int> ArrangementView::titleArea() const     { return { size::inset, 0, 80, size::header }; }
 
 void ArrangementView::resized()
 {
@@ -256,6 +258,19 @@ void ArrangementView::reveal (TimeRange range)
     canvas.timeline.travel (axis, state.scrollY);
 }
 
+void ArrangementView::reveal (const Destination& d)
+{
+    // A track in a folded group has no row until the group is open.
+    if (const auto* t = workspace.scene.track (d.track); t != nullptr && layout.rowOf (d.track) == nullptr)
+    {
+        for (; t != nullptr; t = workspace.scene.track (t->parent)) state.folded.erase (t->parent);
+        refresh();
+    }
+
+    if (const auto* row = layout.rowOf (d.track)) scrollTo (row->y, row->bottom());
+    if (d.range) reveal (*d.range);
+}
+
 void ArrangementView::toggleAutomation (int channel)
 {
     if (state.openLanes.erase (channel) > 0) return refresh();
@@ -365,16 +380,7 @@ void ArrangementView::performAction (Action a)
 
         case Action::toggleSnap:        return setGrid (state.grid == 0 ? gridBeforeOff : 0);
 
-        case Action::addTrack:
-        {
-            const auto name = "Track " + juce::String (workspace.scene.trackList().size() + 1);
-            if (const auto added = workspace.perform<commands::TrackAdd> ({ name.toStdString(), {}, {} }))
-            {
-                workspace.selectTrack (added->number);
-                list.rename (added->number);
-            }
-            return;
-        }
+        case Action::addTrack:          return servicesOf (*this).pick ({ .what = PickerRequest::What::sound, .track = juce::jmax (0, workspace.selection.track()), .from = addTrack.getScreenBounds() });
 
         default: return actions.perform (a);
     }

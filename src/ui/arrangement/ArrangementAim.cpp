@@ -76,6 +76,7 @@ Hint ArrangementCanvas::hintAt (juce::Point<int> p, juce::ModifierKeys mods)
         const auto subject = (track != nullptr ? track->name + ", " : juce::String()) + "bar " + time;
         if (track == nullptr)                       return { subject, {} };
         if (mods.isCommandDown())                   return { subject, { { "Drag", "Select" }, { "Wheel", "Zoom" } } };
+        if (const auto offered = newClipArea(); offered && offered->contains (p.toFloat()) && workspace.tool() == Tool::pointer) return { subject, { { "Double click", "Write in it" } } };
         if (workspace.tool() == Tool::draw && stamp && stamp->source != 0) return { subject, { { "Click", "Place a linked copy" }, { "Drag", "Paint several" }, { "Esc", "New clip instead" } } };
         if (workspace.tool() == Tool::draw)         return { subject, { { "Click", "New clip" }, { "Drag", "Paint several" }, { "Alt", "Ignore grid" } } };
         return { subject, { { "Double click", "New clip" }, { "Drag", "Select" }, { "Ctrl wheel", "Zoom" }, { "Middle drag", "Pan" } } };

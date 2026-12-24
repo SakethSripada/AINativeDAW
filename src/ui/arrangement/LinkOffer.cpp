@@ -31,7 +31,7 @@ void LinkOffer::remember()
 
 void LinkOffer::selectionChanged()
 {
-    if (offered != 0 && workspace.currentClip() != offered) dismiss();
+    if (offered != 0 && workspace.target().clip != offered) dismiss();
     if (workspace.selection.pattern() != known.pattern) remember();
 }
 
@@ -45,7 +45,7 @@ void LinkOffer::sceneChanged (int parts)
     const auto steps = workspace.session.stepsSince (workspace.session.revision() - 1);
     const bool isByHand = ! steps.empty() && steps.back().author == "user" && ! steps.back().isReversal;
     const bool isSame = p->notes == known.notes && p->length == known.length;
-    const int clip = workspace.currentClip();
+    const int clip = workspace.target().clip;
     const auto* item = workspace.scene.clip (clip);
 
     if (isSame) answered.erase (offered);           // the change was taken back, so the next is the first again

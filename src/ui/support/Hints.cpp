@@ -43,10 +43,10 @@ bool Hints::applies (Topic t, const State& s) const
 
     switch (t)
     {
-        case Topic::nothingToHear:  return hasPattern && editor == Editor::steps && s.isPatternEmpty && s.isPlaying;
-        case Topic::placeHits:      return hasPattern && editor == Editor::steps && s.isPatternEmpty;
-        case Topic::addNote:        return hasPattern && editor == Editor::notes && s.isLaneEmpty;
-        case Topic::removeNote:     return editor == Editor::notes && clicked.second >= 2;
+        case Topic::nothingToHear:  return hasPattern && isSeen (View::steps) && s.isPatternEmpty && s.isPlaying;
+        case Topic::placeHits:      return hasPattern && isSeen (View::steps) && s.isPatternEmpty;
+        case Topic::addNote:        return hasPattern && isSeen (View::notes) && s.isLaneEmpty;
+        case Topic::removeNote:     return isSeen (View::notes) && clicked.second >= 2;
 
         // Only once something was made here. Whoever opens a song knows how to play it.
         case Topic::spacePlays:     return hasPattern && ! wasPlayed && ! s.isPatternEmpty && workspace.session.revision() != revisionAtStart;
@@ -63,7 +63,7 @@ void Hints::frame (double)
     const auto before = std::exchange (last, now);
 
     // Filled, and not only left for another pattern.
-    if (now.pattern == before.pattern)
+    if (workspace.isSameClip (before.pattern, now.pattern))
     {
         if (before.isPatternEmpty && ! now.isPatternEmpty) finish (current == Topic::nothingToHear ? Topic::nothingToHear : Topic::placeHits);
         if (now.channel == before.channel && before.isLaneEmpty && ! now.isLaneEmpty) finish (Topic::addNote);
@@ -95,9 +95,9 @@ void Hints::choose()
     if (std::exchange (current, next) != next) listeners.call ([] (Listener& l) { l.hintChanged(); });
 }
 
-void Hints::setEditor (std::optional<Editor> e)
+void Hints::setViews (std::vector<View> v)
 {
-    editor = e;
+    views = std::move (v);
     last = read();
     choose();
 }

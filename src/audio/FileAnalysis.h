@@ -27,6 +27,9 @@ struct FileAnalysis
     ones are remembered for as long as the file doesn't change. */
 Result<std::shared_ptr<const FileAnalysis>> analyze (const juce::File&);
 
+/** Whether analyze() would answer at once. */
+bool isAnalyzed (const juce::File&);
+
 /** Starts on it in the background, so that it is ready by the time it is needed. */
 void analyzeSoon (const juce::File&);
 }

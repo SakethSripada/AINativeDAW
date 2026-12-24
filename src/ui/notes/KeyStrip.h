@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/notes/HeldNote.h"
 #include "ui/notes/NotesState.h"
 #include "ui/support/Hint.h"
 #include "ui/support/Workspace.h"
@@ -29,7 +30,8 @@ private:
     NotesState& state;
     Timeline& timeline;
     int pressed = -1;
-    std::bitset<128> sounding;
+    std::bitset<128> lit;                       // what sounds, and the note that a press in the grid would add
+    HeldNote sound;
 
     void press (int pitch, int velocity);
 };

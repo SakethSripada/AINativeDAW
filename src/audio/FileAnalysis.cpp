@@ -113,6 +113,8 @@ Result<std::shared_ptr<const FileAnalysis>> analyze (const juce::File& file)
     return std::shared_ptr<const FileAnalysis> (std::move (result));
 }
 
+bool isAnalyzed (const juce::File& file)     { return remembered (file) != nullptr; }
+
 void analyzeSoon (const juce::File& file)
 {
     if (remembered (file) != nullptr) return;

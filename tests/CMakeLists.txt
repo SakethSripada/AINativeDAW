@@ -23,7 +23,8 @@ target_link_libraries(daw_tests PRIVATE daw_ai daw_commands daw_devices daw_mcp 
 add_dependencies(daw_tests daw_test_plugin_VST3)
 target_compile_definitions(daw_tests PRIVATE
     DAW_TEST_PLUGIN_FOLDER="$<TARGET_FILE_DIR:daw_test_plugin_VST3>/../../.."
-    DAW_NAMES_DATA="${CMAKE_CURRENT_SOURCE_DIR}/names/data")
+    DAW_NAMES_DATA="${CMAKE_CURRENT_SOURCE_DIR}/names/data"
+    DAW_AGENTS_GUIDE="${PROJECT_SOURCE_DIR}/docs/agents.md")
 
 daw_use_precompiled_headers(daw_tests)
 catch_discover_tests(daw_tests)

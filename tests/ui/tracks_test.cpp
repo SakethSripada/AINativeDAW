@@ -27,7 +27,7 @@ clip.add(b, at=1, notes='C4@1:4'))")
         INFO (problem);
         REQUIRE (problem.empty());
         view->setSize (1600, 1000);
-        view->editors().setOpen (false);
+        view->perform (Action::toggleDock);          // closes the editors
         view->song().refresh();
     }
 
@@ -123,6 +123,33 @@ TEST_CASE_METHOD (Tracks, "several tracks are selected and changed at once", "[u
     CHECK (order() == "Group .A .E G .B .C D ");
     trackactions::ungroup (w, { selection().track() });
     CHECK (order() == "A E G .B .C D ");
+}
+
+TEST_CASE_METHOD (Tracks, "keys and the menu bar act on all selected tracks in one step", "[ui][tracks]")
+{
+    const auto does = [&] (Action action, std::vector<int> tracks)
+    {
+        selection().setTracks (tracks, tracks.front());
+        const auto before = session.revision();
+        view->perform (action);
+        CHECK (session.revision() == before + 1);
+    };
+
+    does (Action::muteTrack, { a, d });
+    CHECK (scene().track (a)->mute);
+    CHECK (scene().track (d)->mute);
+    CHECK_FALSE (scene().track (e)->mute);
+    does (Action::soloTrack, { a, d });
+    CHECK (scene().track (a)->solo);
+    CHECK (scene().track (d)->solo);
+
+    does (Action::duplicateTrack, { a, d });
+    CHECK (order() == "A G .B .C D A copy D copy E ");
+    CHECK (selection().tracks().size() == 2);           // the copies, so that Delete takes them away again
+    view->perform (Action::deleteTrack);
+    CHECK (order() == "A G .B .C D E ");
+    does (Action::groupTracks, { a, e });
+    CHECK (order() == "Group .A .E G .B .C D ");
 }
 
 TEST_CASE_METHOD (Tracks, "the menu of a track acts on all that are selected", "[ui][tracks]")
@@ -275,7 +302,7 @@ TEST_CASE_METHOD (test::UiFixture, "a group doesn't fold while something is drag
 {
     REQUIRE (session.run ("k = track.add('Kick'); b = track.add('808'); g = track.group('Beat', [k, b]); p = track.add('Pad'); l = track.add('Lead'); clip.add(g, at=1, notes='Kick: 1')", {}));
     view->setSize (1600, 1000);
-    view->editors().setOpen (false);
+    view->perform (Action::toggleDock);          // closes the editors
     auto& layout = view->song().timeline().layout;
     REQUIRE_FALSE (layout.isFolded (3));
     const juce::Point<int> from (60, layout.rowOf (2)->y + 14), to (60, layout.rowOf (4)->y + 14);

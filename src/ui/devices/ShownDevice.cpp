@@ -4,7 +4,8 @@
 
 namespace daw::ui
 {
-ShownDevice::ShownDevice (Workspace& w, Ref r) : workspace (w), ref (r), number (r.number)
+ShownDevice::ShownDevice (Workspace& w, Ref r)
+    : workspace (w), ref (r), number (r.number), ownLook (DeviceLook::of (r.kind == Kind::device && item() != nullptr ? std::string_view (item()->type) : std::string_view()))
 {
     if (const auto* list = parameterList())
         for (auto* p : *list)
@@ -48,8 +49,9 @@ devices::DeviceParameter* ShownDevice::parameter (int index) const
 
 juce::Colour ShownDevice::color() const
 {
+    if (ref.kind == Kind::device) return ownLook.accent;
     const auto* m = modulator();
-    const auto* t = workspace.scene.track (m != nullptr ? commands::channelOf (workspace.session.project(), *m).number : workspace.scene.channelOf (number));
+    const auto* t = m != nullptr ? workspace.scene.track (commands::channelOf (workspace.session.project(), *m).number) : nullptr;
     return t != nullptr ? t->color : color::on;
 }
 

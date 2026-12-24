@@ -16,13 +16,13 @@ struct Keys : UiFixture
         REQUIRE (problem.empty());
         view->setSize (1600, 1000);
         view->state().selectTrack (1);
-        view->editors().show (Editor::notes);
-        view->editors().setMaximized (true);
+        view->views().open (View::notes);
+        view->views().maximize (View::notes, true);
         notesView().viewState().axis = { 48.0, 0.0 };       // a beat is 80 pixels
         notesView().viewState().grid = beat / 4;
     }
 
-    NotesView& notesView()                  { return dynamic_cast<NotesView&> (*view->editors().currentPane()); }
+    NotesView& notesView()                  { return dynamic_cast<NotesView&> (*view->views().pane (View::notes)); }
     NotesCanvas& grid()                     { return notesView().grid(); }
     const NoteList& notes()                 { return view->state().scene.pattern (1)->notes.at (1); }
     ui::Selection& selection()              { return view->state().selection; }
@@ -56,11 +56,11 @@ TEST_CASE_METHOD (Keys, "clicking empty space adds a note like the last one", "[
     CHECK (notes()[3].pitch == 67);
     CHECK (notes()[3].length == beat);
 
-    // With something selected a click only lets go of it.
+    // Whatever is selected, the next click adds again.
     selection().setNotes ({ { 1, 1, 0, 60 } });
     click (grid(), at (6 * beat, 67));
-    CHECK (notes().size() == 4);
-    CHECK (selection().notes().empty());
+    CHECK (notes().size() == 5);
+    CHECK (selection().notes() == std::vector { NoteKey { 1, 1, 6 * beat, 67 } });
 }
 
 TEST_CASE_METHOD (Keys, "dragging moves the selected notes in time and pitch", "[ui][notes][gesture]")
@@ -142,6 +142,11 @@ TEST_CASE_METHOD (Keys, "folded rows move notes along the scale", "[ui][notes]")
 
 TEST_CASE_METHOD (Keys, "a marquee selects what it touches", "[ui][notes]")
 {
-    drag (grid(), at (3 * beat + 300, 69), at (beat + 100, 63));
+    drag (grid(), at (3 * beat + 300, 69), at (beat + 100, 63), left | juce::ModifierKeys::commandModifier | juce::ModifierKeys::ctrlModifier);
     CHECK (selection().notes().size() == 2);
+    CHECK (notes().size() == 3);
+
+    view->perform (Action::pointerTool);
+    drag (grid(), at (3 * beat + 300, 69), at (100, 58));
+    CHECK (selection().notes().size() == 3);
 }

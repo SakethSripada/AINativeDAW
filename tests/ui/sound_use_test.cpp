@@ -101,23 +101,14 @@ TEST_CASE ("after Escape a drag that is still held does nothing more", "[ui][mod
     CHECK (s.session.revision() == revision + 1);
 }
 
-TEST_CASE ("the first preset for a track suits its device and its name", "[ui][presets]")
+TEST_CASE ("the next sound for a drum is another drum of its kind", "[ui][presets]")
 {
-    Sound s ("a = track.add('Kick')\ndevice.add(a, 'drum')");
+    Sound s ("a = track.add('Kick')\ndevice.add(a, 'drum', preset='Clean Kick')");
     s.pane().sound().stepPreset (1);
-    CHECK (s.state().scene.devicesOn (1).front().type == "drum");
-    const PresetShelf shelf;
-    const auto loaded = [&] { return s.session.project().device (s.state().scene.devicesOn (1).front().number)->state[ids::presetName].toString().toStdString(); };
-    REQUIRE (shelf.find ("drum", loaded()) >= 0);
-    CHECK (shelf[shelf.find ("drum", loaded())].preset.category == "drum kick");
-
-    const auto isInstrument = [] (auto& e) { return e.isInstrument; };
-    CHECK (shelf[shelf.startFor ("sampler", "kick_dusty_01", isInstrument)].preset.category == "drum kick");
-    CHECK (shelf[shelf.startFor ("drum", "Track 1", isInstrument)].preset.device == "drum");
-
-    Sound other ("a = track.add('Snare')\ndevice.add(a, 'drum')");
-    PresetPicker picker (other.state(), 1);
-    CHECK (std::ranges::all_of (picker.shown(), [&] (int i) { return i < 0 || picker.presets()[i].preset.category.starts_with ("drum"); }));
+    const auto now = commands::soundOf (s.session.project(), *s.session.project().track (1));
+    REQUIRE (now);
+    CHECK (now->name != "Clean Kick");
+    CHECK (now->second == "kick");
 }
 
 TEST_CASE ("a saved preset is confirmed and becomes the name of the sound", "[ui][presets]")
@@ -138,7 +129,7 @@ TEST_CASE ("a saved preset is confirmed and becomes the name of the sound", "[ui
     CHECK (said == "Saved the preset My warm 808");
     CHECK (s.session.project().device (1)->state[ids::presetName].toString() == "My warm 808");
     CHECK (lastStep (s) == "Save preset My warm 808");
-    CHECK (PresetShelf().find ("bass808", "My warm 808") >= 0);
+    CHECK (library::Catalog::get().find ("bass808/My warm 808"));
     for (auto& f : presets::userFolder().findChildFiles (juce::File::findFiles, true, "My warm 808*")) f.deleteFile();
 }
 
@@ -226,7 +217,7 @@ TEST_CASE ("controls are drawn again when they are enabled or disabled", "[ui]")
     mode.setSize (mode.idealWidth(), 24);
     CHECK (isDrawnAsItIs (mode, [&] { mode.setEnabled (false); }));
 
-    Knob knob (ValueSpec::level ("Level"), Knob::Size::large);
+    Knob knob (ValueSpec::level ("Level"), Knob::Size::normal);
     knob.setSize (40, 40);
     CHECK (isDrawnAsItIs (knob, [&] { knob.setEnabled (false); }));
 }
@@ -268,33 +259,10 @@ TEST_CASE ("the ring of a step modulator goes as far as its steps", "[ui][modula
     CHECK (reachOf (*findModulator (s.state(), 1)) == juce::Range<float> (0.0f, 0.8f));     // it waits at 0
 }
 
-TEST_CASE ("the first key down after a search plays what it selected", "[ui][presets]")
-{
-    Sound s ("a = track.add('A')\nd = device.add(a, 'wavetable')");
-    std::vector<std::string> heard;
-    s.state().onAudition = [&] (const presets::Preset* p) { if (p != nullptr) heard.push_back (p->name); };
-    PresetPicker picker (s.state(), 1);
-    picker.searchFor ("bell");
-    const auto first = picker.presets()[picker.selected()].name.toStdString();
-    CHECK (heard.empty());
-    picker.keyPressed (juce::KeyPress (juce::KeyPress::downKey));
-    REQUIRE (heard.size() == 1);
-    CHECK (heard.back() == first);
-    picker.keyPressed (juce::KeyPress (juce::KeyPress::downKey));
-    REQUIRE (heard.size() == 2);
-    CHECK (heard.back() != first);
-
-    // Words that nothing has together still lead somewhere, and the list says so.
-    picker.searchFor ("warm sub zither");
-    REQUIRE (picker.selected() >= 0);
-    CHECK (picker.shown().front() == -1);
-}
-
 TEST_CASE ("a preset replaces the instrument it was chosen for, and leaves the others", "[ui][presets]")
 {
     Sound s ("a = track.add('A')\ndevice.add(a, 'bass808')\ndevice.add(a, 'drum')");
-    const PresetShelf shelf;
-    REQUIRE (usePreset (s.state(), 2, shelf[shelf.find ("wavetable", "Pure Sub")]));
+    REQUIRE (s.run ("sound.use('Pure Sub', on=t1, instead=d2)").empty());
     const auto& devices = s.state().scene.devicesOn (1);
     CHECK (std::ranges::any_of (devices, [] (auto& d) { return d.number == 1 && d.type == "bass808"; }));
     CHECK (std::ranges::none_of (devices, [] (auto& d) { return d.type == "drum"; }));

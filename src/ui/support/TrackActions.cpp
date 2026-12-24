@@ -74,7 +74,7 @@ void group (Workspace& w, const std::vector<int>& tracks)
 {
     const auto list = outermost (w.scene, tracks);
     if (list.empty()) return;               // gone while a menu was open
-    if (const auto added = w.perform<commands::TrackGroup> ({ "Group", refsOf (list) }, plural ("Group", tracks.size()))) w.selectTrack (added->number);
+    if (const auto added = w.perform<commands::TrackGroup> ({ "Group", refsOf (list) }, plural ("Group", tracks.size()))) w.open ({ .track = added->number });
 }
 
 void ungroup (Workspace& w, const std::vector<int>& tracks)
@@ -104,7 +104,7 @@ void duplicate (Workspace& w, const std::vector<int>& tracks)
     if (! done) return;
     std::vector<int> copies;
     for (int n : list) copies.push_back (done->bindings.at ("copy" + std::to_string (n) + "x").number);
-    w.selectTrack (copies.front());
+    w.open ({ .track = copies.front() });
     w.selection.setTracks (copies, copies.front());
 }
 

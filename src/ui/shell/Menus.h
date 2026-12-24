@@ -38,8 +38,12 @@ public:
                 menu.addItem (std::move (item));
             }
 
+        if (onMenu) onMenu (menu, name);
         return menu;
     }
+
+    /** Adds what isn't in the list of actions to a menu that is about to open. */
+    std::function<void (juce::PopupMenu&, const juce::String& name)> onMenu;
 
     void menuItemSelected (int, int) override {}
 

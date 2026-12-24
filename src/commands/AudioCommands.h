@@ -27,6 +27,10 @@ struct AudioAdd
     static Result<Out> run (Transaction&, const Args&);
 };
 
+/** How long the clip will be that this adds, to show it before. Nothing for a file that can't be read, or whose beats
+    aren't found yet: that takes a moment, and audio::analyzeSoon does it beforehand. */
+std::optional<notation::Ticks> lengthWhenAdded (const Project&, const juce::File&, notation::Ticks at, std::optional<double> tempo, bool fit);
+
 /** The properties that only audio clips have. */
 const std::vector<PropertyInfo>& audioClipProperties();
 

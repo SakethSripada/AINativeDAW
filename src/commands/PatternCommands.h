@@ -56,13 +56,30 @@ struct PatternDelete
     static Result<Out> run (Transaction&, const Args&);
 };
 
+struct PatternRepeat
+{
+    static constexpr std::string_view id = "pattern.repeat";
+    static constexpr std::string_view doc = "Make a pattern longer by filling the new part with what is there, so that the song sounds the same and each round can be changed by itself.";
+    static constexpr std::string_view example = "k = track.add('Kick'); c = clip.add(k, at=1, len=4bar, notes='1 3'); pattern.repeat(c, to=4bar)";
+
+    struct Args { NoteSource pattern; Beats to; };
+    using Out = Ok;
+
+    static constexpr auto args = std::tuple {
+        arg ("pattern", &Args::pattern, "Pattern to lengthen, or a clip that doesn't share its pattern"),
+        arg ("to",      &Args::to,      "Its new length")
+    };
+
+    static Result<Out> run (Transaction&, const Args&);
+};
+
 struct ClipAdd
 {
     static constexpr std::string_view id = "clip.add";
     static constexpr std::string_view doc = "Add a clip with a new pattern. A clip longer than its pattern loops it.";
     static constexpr std::string_view example = "k = track.add('Kick'); c = clip.add(k, at=1, len=4bar, notes='1 2.75 | 1 2.5')";
 
-    struct Args { TrackRef track; notation::Position at; std::optional<Beats> len; std::optional<Notes> notes; std::optional<std::string> name; std::optional<std::string> over = {}; };
+    struct Args { TrackRef track; notation::Position at; std::optional<Beats> len; std::optional<Notes> notes; std::optional<std::string> name; std::optional<Beats> loop = {}; std::optional<std::string> over = {}; };
     using Out = ClipRef;
 
     static constexpr auto args = std::tuple {
@@ -71,7 +88,8 @@ struct ClipAdd
         arg ("len",   &Args::len,   "Length; otherwise one pass of the pattern"),
         arg ("notes", &Args::notes, "Note notation; the pattern is as long as its notes, rounded up to whole bars"),
         arg ("name",  &Args::name,  "Name of the pattern"),
-        arg ("over",  &Args::over,  overDoc)
+        arg ("over",  &Args::over,  overDoc),
+        arg ("loop",  &Args::loop,  "Length of the pattern, which repeats to the end of the clip, e.g. 4bar")
     };
 
     static Result<Out> run (Transaction&, const Args&);

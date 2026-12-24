@@ -1,7 +1,7 @@
 #include "EqGraph.h"
 #include "ui/devices/ParameterText.h"
 #include "dsp/devices/eq/EqCurve.h"
-#include "ui/theme/Surface.h"
+#include "ui/theme/DeviceSurface.h"
 #include "ui/theme/TrackColors.h"
 
 namespace daw::ui
@@ -212,7 +212,7 @@ juce::Path EqGraph::pathOf (const EqSpectrum::Levels& levels, bool isClosed) con
 
 void EqGraph::paint (juce::Graphics& g)
 {
-    g.fillAll (color::well);
+    drawGlass (g, getLocalBounds(), device.look());
     FrequencyAxis::drawGrid (g, getLocalBounds());
 
     const PixelGrid grid (g);
@@ -249,7 +249,7 @@ void EqGraph::paint (juce::Graphics& g)
         }
 
     // Bone, because the spectrum below has the color of the track and each band one of its own.
-    drawCurve (g, pathOf (total, false), color::on, 0.0f, (float) getHeight(), false);
+    drawLitCurve (g, pathOf (total, false), color::on, 0.0f, (float) getHeight(), false);
 
     if (! peaks.empty()) paintPeaks (g);
 
@@ -262,7 +262,7 @@ void EqGraph::paint (juce::Graphics& g)
         drawText (g, "Double-click to add a band", TextStyle::body, getLocalBounds().withTrimmedTop (getHeight() / 2 + 10).withHeight (20), juce::Justification::centred);
     }
 
-    finishWell (g, getLocalBounds().toFloat(), color::panel);
+    finishGlass (g, getLocalBounds(), colorBehind (*this, 0), colorBehind (*this, getHeight() - 1));
 }
 
 void EqGraph::paintHandle (juce::Graphics& g, int band) const

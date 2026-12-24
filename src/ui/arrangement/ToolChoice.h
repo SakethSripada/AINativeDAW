@@ -29,7 +29,7 @@ public:
     /** The notes editor has a tool for muting. Here that one points, and a key mutes what is selected. */
     void setSelected (Tool t)
     {
-        pointer.setToggleState (t == Tool::pointer || t == Tool::mute, juce::dontSendNotification);
+        pointer.setToggleState (t == Tool::pointer, juce::dontSendNotification);
         draw.setToggleState (t == Tool::draw, juce::dontSendNotification);
         slice.setToggleState (t == Tool::slice, juce::dontSendNotification);
     }

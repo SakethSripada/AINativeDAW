@@ -189,6 +189,7 @@ void ArrangementCanvas::paint (juce::Graphics& g)
 
     paintRows (g, visible);
 
+    paintNewClip (g);
     if (! motion.isEmpty()) paintMoving (g, visible);
     if (stamp) paintStamp (g, visible);
     if (blade) paintBlade (g);
@@ -213,6 +214,37 @@ void ArrangementCanvas::paint (juce::Graphics& g)
         g.setColour (color::select);
         g.fillRect ((float) playheadX, 0.0f, 1.5f, (float) getHeight());
     }
+}
+
+std::optional<juce::Rectangle<float>> ArrangementCanvas::newClipArea() const
+{
+    const auto& made = workspace.target().added;
+    const auto* row = made ? layout.rowOf (made->track) : nullptr;
+    if (row == nullptr) return {};
+    Block block;
+    block.start = made->start;
+    block.end = made->end();
+    return areaOf (*row, block);
+}
+
+/** Dashed, because the first note is what makes it. */
+void ArrangementCanvas::paintNewClip (juce::Graphics& g) const
+{
+    const auto area = newClipArea();
+    const auto* t = area ? workspace.scene.track (workspace.target().added->track) : nullptr;
+    if (t == nullptr || ! area->intersects (g.getClipBounds().toFloat())) return;
+
+    juce::Path outline, dashes;
+    outline.addRoundedRectangle (area->reduced (0.5f), size::radiusItem);
+    const float pattern[] { 5.0f, 4.0f };
+    juce::PathStrokeType (1.0f).createDashedStroke (dashes, outline, pattern, 2);
+    g.setColour (t->color.withAlpha (0.08f));
+    g.fillPath (outline);
+    g.setColour (t->color.withAlpha (0.8f));
+    g.fillPath (dashes);
+
+    g.setColour (color::text2);
+    if (area->getWidth() > 60.0f) drawText (g, "New clip. The first note makes it", TextStyle::small, area->getSmallestIntegerContainer().reduced (8, 3).withHeight (14));
 }
 
 /** What has been recorded so far. */
@@ -286,20 +318,13 @@ void ArrangementCanvas::paintMarks (juce::Graphics& g) const
     }
 }
 
+/** Unless the clip that the editors offer says what to do. */
 void ArrangementCanvas::paintEmptyState (juce::Graphics& g) const
 {
+    if (newClipArea()) return;
     const auto& rows = layout.rows();
-    const int y = rows.empty() ? 0 : rows.front().y - state.top();
-    const auto ghost = juce::Rectangle<int> (state.axis.pixelAt (0), y + 1, juce::roundToInt (state.axis.pixels (workspace.scene.bar() * 4)), 42).toFloat();
-
-    if (! rows.empty())
-    {
-        g.setColour (color::textOff);
-        drawDashed (g, ghost);
-    }
-
     g.setColour (color::text2);
     drawText (g, rows.empty() ? "Drag sounds here, or add a track" : "Drag sounds here, or double-click a lane to add a clip", TextStyle::body,
-              juce::Rectangle<int> (juce::jmax (12, (int) ghost.getRight() + 12), y, 300, 44));
+              juce::Rectangle<int> (12, rows.empty() ? 0 : rows.front().y - state.top(), 400, 44));
 }
 }

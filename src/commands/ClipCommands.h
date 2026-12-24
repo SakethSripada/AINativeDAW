@@ -28,7 +28,7 @@ struct ClipCopy
 struct ClipMove
 {
     static constexpr std::string_view id = "clip.move";
-    static constexpr std::string_view doc = "Move clips to another time, keeping their spacing. Audio clips can move to another track too.";
+    static constexpr std::string_view doc = "Move clips to another time, keeping their spacing, and to another track if one is given. A clip that shares its notes with others that stay gets its own copy of them.";
     static constexpr std::string_view example = "k = track.add('Kick'); c = clip.add(k, at=1, notes='1 3'); clip.move(c, to=5)";
 
     struct Args { std::vector<ClipRef> clips; notation::Position to; std::optional<TrackRef> track; std::optional<std::string> over = {}; };
@@ -37,7 +37,7 @@ struct ClipMove
     static constexpr auto args = std::tuple {
         arg ("clips", &Args::clips, "Clips to move"),
         arg ("to",    &Args::to,    "Where the first of them goes"),
-        arg ("track", &Args::track, "Another track, for audio clips only"),
+        arg ("track", &Args::track, "Another track for them"),
         arg ("over",  &Args::over,  overDoc)
     };
 
@@ -66,15 +66,16 @@ struct ClipTrim
 struct ClipSplit
 {
     static constexpr std::string_view id = "clip.split";
-    static constexpr std::string_view doc = "Cut a clip in two. Returns the second part.";
+    static constexpr std::string_view doc = "Cut a clip in two. Returns the second part. Both go on sharing their notes, unless the second gets its own.";
     static constexpr std::string_view example = "k = track.add('Kick'); c = clip.add(k, at=1, len=4bar, notes='1 3'); d = clip.split(c, at=3)";
 
-    struct Args { ClipRef clip; notation::Position at; };
+    struct Args { ClipRef clip; notation::Position at; bool own = false; };
     using Out = ClipRef;
 
     static constexpr auto args = std::tuple {
         arg ("clip", &Args::clip, "Clip to cut"),
-        arg ("at",   &Args::at,   "Song position of the cut")
+        arg ("at",   &Args::at,   "Song position of the cut"),
+        arg ("own",  &Args::own,  "on gives the second part its own notes, to change them there alone").optional()
     };
 
     static Result<Out> run (Transaction&, const Args&);

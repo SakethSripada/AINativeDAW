@@ -7,7 +7,6 @@
 #include "library/PresetWords.h"
 #include "modulation/Modulator.h"
 #include "notation/Pitch.h"
-#include "sampled/Packs.h"
 #include <cmath>
 #include <ctime>
 #include <map>
@@ -61,34 +60,6 @@ Result<std::shared_ptr<const dsp::PreparedData>> prepared (const dsp::Processor&
     auto result = device.prepareData (index, text);
     if (result.data == nullptr) return Error { std::string (device.data()[index].id) + ": " + result.error };
     return std::move (result.data);
-}
-
-struct TypeFacts
-{
-    bool isInstrument = false, changesNotes = false;
-    std::string soundSetting;                           // which names a recorded sound that has to be installed
-};
-
-/** Lists ask this of every preset, and making a device isn't cheap. */
-const TypeFacts& factsOf (const std::string& type)
-{
-    static const auto known = []
-    {
-        std::map<std::string, TypeFacts> all;
-        for (auto& t : devices::catalog())
-        {
-            const auto device = t.create();
-            auto& facts = all[std::string (t.id)];
-            facts.isInstrument = device->isInstrument();
-            facts.changesNotes = device->changesNotes();
-            for (auto& info : device->data()) if (info.kind == dsp::DataInfo::Kind::installed) facts.soundSetting = info.id;
-        }
-        return all;
-    }();
-
-    static const TypeFacts none;
-    const auto found = known.find (type);
-    return found != known.end() ? found->second : none;
 }
 
 Phrase hits (float pitch)       { return { { { 0, 0.5, pitch }, { 1, 0.5, pitch }, { 2, 0.5, pitch, 0.5f } } }; }
@@ -154,6 +125,7 @@ Phrase phraseOf (const std::string& category, const std::string& kind)
     if (category == "film")                             return kind == "hit" ? oneNote (29, 2) : bassLine();
     if (category == "notes")                            return kind == "chord" ? melody() : kind == "scale" ? everyKey() : heldChords();
     if (category == "drum" && kind == "kit")            return beat();
+    if (category == "guitar" || category == "winds" || category == "world") return melody();     // recordings
     if (category == "fx" && kind == "impact")           return hits (29);
     if (category == "fx" && kind != "zap")              return oneNote (60, 3.8);
     return hits (60);
@@ -275,32 +247,6 @@ std::vector<std::string> problemsOf (const Preset& p)
         }
 
     return problems;
-}
-
-bool playsNotes (const Preset& p)
-{
-    return factsOf (p.device).isInstrument || std::ranges::any_of (p.following, [] (auto& d) { return factsOf (d.type).isInstrument; });
-}
-
-bool isForNotes (const Preset& p)
-{
-    return factsOf (p.device).changesNotes && std::ranges::all_of (p.following, [] (auto& d) { return factsOf (d.type).changesNotes; });
-}
-
-std::string missingSound (const Preset& p)
-{
-    const auto check = [] (const std::string& type, const presets::Settings& settings) -> std::string
-    {
-        const auto& soundSetting = factsOf (type).soundSetting;
-        for (auto& [setting, value] : settings)
-            if (setting == soundSetting)
-                if (const auto sound = sampled::findSound (value); ! sound) return sound.error().message;
-        return {};
-    };
-
-    auto missing = check (p.device, p.settings);
-    for (auto& d : p.following) if (missing.empty()) missing = check (d.type, d.settings);
-    return missing;
 }
 
 //==============================================================================

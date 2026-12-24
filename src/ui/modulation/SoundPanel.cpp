@@ -1,7 +1,10 @@
 #include "SoundPanel.h"
-#include "ui/browser/PresetPicker.h"
+#include "commands/SoundUse.h"
+#include "commands/TrackSound.h"
+#include "library/Catalog.h"
 #include "ui/devices/DevicePanel.h"
 #include "ui/modulation/Movement.h"
+#include "ui/support/WindowServices.h"
 
 namespace daw::ui
 {
@@ -22,7 +25,7 @@ int instrumentOn (const Workspace& w, int channel)
 
 MacroKnob::MacroKnob (std::unique_ptr<ShownDevice> d)
     : ParameterControl (*d, "value", {}), shown (std::move (d)),
-      knob (parameterSpec (info(), "Macro"), Knob::Size::huge), chip (shown->number, {}, color::on)
+      knob (parameterSpec (info(), "Macro"), Knob::Size::large), chip (shown->number, {}, color::on)
 {
     addAndMakeVisible (knob);
     addAndMakeVisible (chip);
@@ -46,7 +49,7 @@ void MacroKnob::refresh()
 void MacroKnob::resized()
 {
     auto area = getLocalBounds();
-    knob.setBounds (area.removeFromTop ((int) Knob::Size::huge + 2));
+    knob.setBounds (area.removeFromTop ((int) Knob::Size::large + 2));
     chip.setBounds (area.removeFromTop (20));
 }
 
@@ -66,7 +69,7 @@ SoundPanel::SoundPanel (Workspace& w) : workspace (w)
     name.setHeading (true);
     name.setIconAfterLabel (true);
     name.setIconSize (12.0f);
-    name.onClick = [this] { showPresetPicker (workspace, instrument, name); };
+    name.onClick = [this] { servicesOf (*this).pick ({ .what = PickerRequest::What::changeSound, .track = channel, .afterDevice = instrument, .from = name.getScreenBounds() }); };
     before.onClick = [this] { stepPreset (-1); };
     after.onClick = [this] { stepPreset (1); };
     add.setTooltip ("Something that moves knobs: a macro, an LFO, an envelope and more");
@@ -168,17 +171,25 @@ void SoundPanel::refresh()
         }
 }
 
+/** Through the sounds of the same kind, as the library has them. */
 void SoundPanel::stepPreset (int by)
 {
-    const auto* device = workspace.scene.device (instrument);
-    if (device == nullptr) return;
-    const PresetShelf shelf;
-    const auto isInstrument = [] (auto& e) { return e.isInstrument; };
-    const auto* track = workspace.scene.track (channel);
-    const int now = shelf.find (device->type, presetName.toStdString());
-    const int next = now >= 0 ? shelf.beside (now, by, isInstrument) : shelf.startFor (device->type, track != nullptr ? track->name : juce::String(), isInstrument);
-    if (next < 0) return;
-    if (usePreset (workspace, instrument, shelf[next]) && ! workspace.transport.isPlaying() && workspace.onAudition) workspace.onAudition (&shelf[next].preset);
+    const auto& project = workspace.session.project();
+    const auto* track = project.track (channel);
+    const auto now = track != nullptr ? commands::soundOf (project, *track) : std::nullopt;
+    if (! now) return;
+
+    auto& catalog = library::Catalog::get();
+    auto all = catalog.neighbors (now->id);
+    if (all.empty()) all = catalog.search ({}, now->kind);
+    if (all.empty()) return;
+    const auto place = std::ranges::find (all, now->id, &library::SoundEntry::id);
+    const int size = (int) all.size(), next = place == all.end() ? 0 : ((int) (place - all.begin()) + by + size) % size;
+
+    const auto& sound = all[(std::size_t) next];
+    const auto preset = catalog.presetOf (sound.id);
+    const auto done = workspace.perform<commands::SoundUse> ({ sound.id, TrackRef { channel }, DeviceRef { instrument } }, "Change sound to " + toJuce (sound.name));
+    if (done && preset && ! workspace.transport.isPlaying() && workspace.onAudition) workspace.onAudition (&*preset);
 }
 
 void SoundPanel::showTypes()

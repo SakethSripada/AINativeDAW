@@ -1,4 +1,5 @@
 #include "Prompt.h"
+#include "ui/support/WindowServices.h"
 #include "ui/theme/Text.h"
 
 namespace daw::ui
@@ -47,7 +48,6 @@ void askForText (juce::Component& owner, const juce::String& title, const juce::
 {
     const auto pointer = juce::Desktop::getMousePosition();
     const auto area = owner.getScreenBounds().contains (pointer) ? juce::Rectangle<int> (pointer, pointer).expanded (2) : owner.getScreenBounds().withSizeKeepingCentre (4, 4);
-    auto* window = owner.getTopLevelComponent();
-    juce::CallOutBox::launchAsynchronously (std::make_unique<Prompt> (title, current, std::move (done), width), window->getLocalArea (nullptr, area), window);
+    servicesOf (owner).prompt (std::make_unique<Prompt> (title, current, std::move (done), width), area);
 }
 }
