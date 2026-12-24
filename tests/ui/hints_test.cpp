@@ -217,7 +217,7 @@ TEST_CASE_METHOD (Beginner, "a new song begins with its steps, unless the editor
     view->beginNew();
     CHECK (view->views().isInFront (View::steps));
     view->views().open (View::mixer);
-    view->views().fold (View::mixer, true);
+    view->views().fold (View::mixer);
     view->beginNew();
     CHECK_FALSE (view->views().isInFront (View::steps));
 }
