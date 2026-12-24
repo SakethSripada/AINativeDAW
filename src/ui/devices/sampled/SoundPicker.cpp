@@ -140,13 +140,11 @@ void SoundPicker::openMenu()
 
 void SoundPicker::openChooser (bool isImport)
 {
-    using Browser = juce::FileBrowserComponent;
-    chooser = std::make_unique<juce::FileChooser> (isImport ? "Import a SoundFont, or samples with one note each" : "Open an SFZ file", juce::File(), isImport ? importable : "*.sfz");
-    chooser->launchAsync (Browser::openMode | Browser::canSelectFiles | (isImport ? Browser::canSelectMultipleItems : 0), [this] (const juce::FileChooser& c)
+    fileDialog.openSeveral (isImport ? "Import a SoundFont, or samples with one note each" : "Open an SFZ file", FileDialog::Kind::samples, isImport ? importable : "*.sfz", [this] (auto& chosen)
     {
         juce::StringArray files;
-        for (auto& f : c.getResults()) files.add (f.getFullPathName());
-        if (! files.isEmpty()) use (files);
+        for (auto& f : chosen) files.add (f.getFullPathName());
+        use (files);
     });
 }
 

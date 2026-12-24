@@ -81,9 +81,7 @@ void MashupPanel::update()
 
 void MashupPanel::chooseFiles()
 {
-    chooser = std::make_unique<juce::FileChooser> ("Add songs or loops", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
-    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::canSelectMultipleItems,
-                          [safe = juce::Component::SafePointer (this)] (const juce::FileChooser& c) { if (safe != nullptr) for (auto& file : c.getResults()) safe->add (file); });
+    fileDialog.openSeveral ("Add songs or loops", FileDialog::Kind::samples, FileDialog::audioFiles, [this] (auto& files) { for (auto& file : files) add (file); });
 }
 
 void MashupPanel::run()

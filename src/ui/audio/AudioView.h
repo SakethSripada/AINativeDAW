@@ -6,6 +6,7 @@
 #include "ui/controls/Choice.h"
 #include "ui/controls/Knob.h"
 #include "ui/controls/ToolRow.h"
+#include "ui/support/FileDialog.h"
 #include "ui/support/Pane.h"
 
 namespace daw::ui
@@ -66,7 +67,7 @@ private:
            keepPitch { "Keep the pitch when the speed changes", Icon::none, "Keep pitch", Button::Face::solid };
     juce::Colour arcColor;                      // of the clip's track
     std::optional<ProjectDrag> change;
-    std::unique_ptr<juce::FileChooser> chooser;
+    FileDialog fileDialog;
     ToolRow toolRow;
     juce::Rectangle<int> stretchLabel;
 

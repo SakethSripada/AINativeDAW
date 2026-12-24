@@ -4,6 +4,7 @@
 #include "sampled/SfzText.h"
 #include "ui/controls/Button.h"
 #include "ui/devices/ShownDevice.h"
+#include "ui/support/FileDialog.h"
 
 namespace daw::ui
 {
@@ -42,7 +43,7 @@ private:
     juce::String name, about, problem, kind;
     std::shared_ptr<const sampled::SfzSound> sound;
     bool isFirst = true, hasPacks = true;
-    std::unique_ptr<juce::FileChooser> chooser;
+    FileDialog fileDialog;
 
     Button choose { "Choose a sound", Icon::chevronDown, "Choose a sound", Button::Face::solid };
     Button previous { "Previous sound", Icon::chevronLeft }, next { "Next sound", Icon::chevronRight };

@@ -17,7 +17,7 @@ void MainView::getCommandInfo (juce::CommandID id, juce::ApplicationCommandInfo&
     const auto action = (Action) id;
     const auto* details = findAction (action);
     if (details == nullptr) return;
-    info.setInfo (details->name, details->name, *details->menu != 0 ? details->menu : "Other", 0);
+    info.setInfo (details->name, details->name, areaOf (*details), 0);
     for (auto& key : details->keys) info.defaultKeypresses.add (key);
     info.setActive (canPerform (action));
 
@@ -104,7 +104,7 @@ void MainView::perform (Action a)
         return;
     }
 
-    if (group == 0x1000)            { if (app.perform) app.perform (a); }
+    if (group == 0x1000 || a == Action::openDemo) { if (app.perform) app.perform (a); }
     else if (a == Action::undo)     workspace.undo();
     else if (a == Action::redo)     workspace.redo();
     else if (const int bars = repeatedLength (a)) workspace.run ("Repeat the song", "song.repeat(to=" + juce::String (bars) + "bar)");

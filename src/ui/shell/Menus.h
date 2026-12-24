@@ -16,6 +16,9 @@ public:
     std::function<std::array<juce::StringArray, 2>()> templates;
     std::function<void (const juce::String& name)> onTemplate;
 
+    /** What "Open recent" opens, made each time. Without it the row isn't there. */
+    std::function<juce::PopupMenu()> recentSongs;
+
     juce::StringArray getMenuBarNames() override
     {
         juce::StringArray names;
@@ -43,6 +46,7 @@ public:
                 item.shortcutKeyDescription = shortcutText (a.action);
                 menu.addItem (std::move (item));
                 if (a.action == Action::newProject && templates != nullptr) menu.addSubMenu ("New from template", templateMenu());
+                if (a.action == Action::openProject && recentSongs != nullptr) menu.addSubMenu ("Open recent", recentSongs());
             }
 
         if (onMenu) onMenu (menu, name);

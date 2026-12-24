@@ -37,11 +37,7 @@ void SoundDisplay::showMenu()
     juce::PopupMenu menu;
     menu.addItem ("Open audio file...", [this]
     {
-        chooser = std::make_unique<juce::FileChooser> ("Choose a sound", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
-        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& c)
-        {
-            if (const auto file = c.getResult(); file != juce::File()) use (file.getFullPathName());
-        });
+        fileDialog.open ("Choose a sound", FileDialog::Kind::samples, FileDialog::audioFiles, [this] (juce::File file) { use (file.getFullPathName()); });
     });
     menu.addItem ("Back to built-in sounds", caption.isNotEmpty(), false, [this] { use ({}); });
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24).withDeletionCheck (*this));

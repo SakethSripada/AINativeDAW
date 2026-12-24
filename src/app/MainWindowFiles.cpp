@@ -53,7 +53,7 @@ void MainWindow::locateFiles()
     const auto missing = projectfile::missingFiles (document->session().project());
     if (missing.empty()) return view()->say ("No files are missing", false);
 
-    fileDialog.chooseFolder ("Find " + missing.front().getFileName() + (missing.size() > 1 ? " and the others" : ""), document->file().getParentDirectory(), [this, missing] (const juce::File& folder)
+    fileDialog.chooseFolder ("Find " + missing.front().getFileName() + (missing.size() > 1 ? " and the others" : ""), [this, missing] (const juce::File& folder)
     {
         view()->say ("Looking in " + folder.getFileName(), false);
 
@@ -64,7 +64,7 @@ void MainWindow::locateFiles()
             return Ok {};
         },
         [this, found, project = document.get()] (const Status&) { if (document.get() == project) useLocated (*found); });
-    });
+    }, document->file().getParentDirectory());
 }
 
 void MainWindow::useLocated (const std::vector<Replacement>& found)
@@ -128,9 +128,7 @@ void MainWindow::saveAsTemplate()
 //==============================================================================
 void MainWindow::chooseSoundFolder (std::function<void (juce::File)> chosen)
 {
-    // Not every Linux home has a music folder.
-    const auto music = juce::File::getSpecialLocation (juce::File::userMusicDirectory);
-    fileDialog.chooseFolder ("Add a folder of sounds", music.isDirectory() ? music : juce::File::getSpecialLocation (juce::File::userHomeDirectory), std::move (chosen));
+    fileDialog.chooseFolder ("Add a folder of sounds", std::move (chosen), ui::LastFolders::get().of (ui::LastFolders::Kind::samples));
 }
 
 void MainWindow::loadBrowser()

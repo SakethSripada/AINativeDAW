@@ -42,6 +42,7 @@ public:
         std::function<void (const juce::String&)> newFromTemplate;
         juce::String mixerChoices;                          // what it shows, also of earlier sessions
         std::function<void (const juce::String&)> mixerChosen;
+        std::function<juce::PopupMenu()> recentSongs;
     };
 
     MainView (commands::Session&, Transport&, Host);

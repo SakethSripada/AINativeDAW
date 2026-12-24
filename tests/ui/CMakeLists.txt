@@ -3,6 +3,7 @@ add_executable(daw_ui_tests ${ui_test_sources}
     ../PendingMessages.cpp
     ../../src/app/CollectFiles.cpp
     ../../src/app/Document.cpp
+    ../../src/app/RecentSongs.cpp
     ../../src/app/SettingsStore.cpp
     ../../src/app/Starter.cpp
     ../main.cpp)

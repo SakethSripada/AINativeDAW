@@ -82,11 +82,7 @@ void SampleView::filesDropped (const juce::StringArray& files, int, int)
 
 void SampleView::chooseFile()
 {
-    chooser = std::make_unique<juce::FileChooser> ("Choose a sample", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
-    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& c)
-    {
-        if (const auto file = c.getResult(); file != juce::File()) device.setProperty ("sample", file.getFullPathName());
-    });
+    fileDialog.open ("Choose a sample", FileDialog::Kind::samples, FileDialog::audioFiles, [this] (juce::File file) { device.setProperty ("sample", file.getFullPathName()); });
 }
 
 //==============================================================================

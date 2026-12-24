@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/devices/ShownDevice.h"
+#include "ui/support/FileDialog.h"
 
 namespace daw::ui
 {
@@ -31,6 +32,6 @@ private:
     const char* const builtIn;
     juce::String shown;
     bool wrong = false;
-    std::unique_ptr<juce::FileChooser> chooser;
+    FileDialog fileDialog;
 };
 }
