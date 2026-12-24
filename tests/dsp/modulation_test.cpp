@@ -93,7 +93,7 @@ TEST_CASE ("every type of modulation passes the common checks", "[dsp][modulatio
     for (int t = 1; t < (int) std::size (typeNames); ++t)
     {
         INFO (typeNames[(std::size_t) t]);
-        checkCommon (withDefaults (ModulationDevice::create, { { "type", (float) t }, { "feedback", 60 }, { "character", 40 }, { "lowCut", 150 } }));
+        checkCommon (withDefaults (ModulationDevice::create, { { "type", (float) t }, { "feedback", 60 }, { "age", 40 }, { "lowCut", 150 } }));
     }
 }
 
@@ -470,7 +470,7 @@ TEST_CASE ("an aged chorus is darker, and silent without sound", "[dsp][modulati
     for (std::size_t i = 0; i < values.size(); ++i) values[i] = table[i].defaultValue;
     const auto level = [&] (float age, double hz)
     {
-        values[character] = age;
+        values[modulation::age] = age;
         AgedInput input;
         input.prepare (rateOfTests);
         input.reset (values);
@@ -482,7 +482,7 @@ TEST_CASE ("an aged chorus is darker, and silent without sound", "[dsp][modulati
     CHECK (level (100, 200) == Approx (0.0).margin (0.5));
     CHECK (level (100, 10000) < -15.0);
 
-    auto d = device (Type::chorus, { { "character", 100 } });
+    auto d = device (Type::chorus, { { "age", 100 } });
     Stereo silence (48000);
     run (*d, silence, 512);
     CHECK (peakOf (silence) == 0.0f);
@@ -494,7 +494,7 @@ TEST_CASE ("what each type of modulation costs", "[dsp][modulation][cost]")
     {
         auto d = device ((Type) t, {});
         const double usual = cpuPercent (*d);
-        auto most = device ((Type) t, { { "voices", 8 }, { "pairs", 4 }, { "stages", 24 }, { "feedback", 90 }, { "character", 50 }, { "lowCut", 150 }, { "highCut", 8000 } });
+        auto most = device ((Type) t, { { "voices", 8 }, { "pairs", 4 }, { "stages", 24 }, { "feedback", 90 }, { "age", 50 }, { "lowCut", 150 }, { "highCut", 8000 } });
         const double full = cpuPercent (*most);
         std::cout << "modulation: " << typeNames[(std::size_t) t] << " " << usual << " % of a core, at most " << full << " %\n";
         CHECK (usual < 3.0);

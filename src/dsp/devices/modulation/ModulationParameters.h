@@ -11,7 +11,7 @@ enum Parameter : std::size_t
     type, sync, rate, division, pulseRate, pulseDivision, shape, depth, spread, panning,
     delay, voices, detune, pairs, flangerDelay, throughZero,
     centre, range, stages, feedback,
-    speed, drive, character, lowCut, highCut,
+    speed, drive, age, lowCut, highCut,
     mix, output, bypass,
     numParameters
 };
@@ -74,7 +74,7 @@ inline constexpr std::array<ParameterInfo, numParameters> table
     number ("feedback", "Feedback", -98, 98, 0, Unit::percent, Scale::linear, "Sharpens the flanger and phaser into a whistle; below zero they sound hollow instead."),
     common::choice ("speed", "Speed", speedNames, 0, "How fast the rotary speaker spins. It takes its time to change, the horn less than the drum."),
     percent ("drive", "Drive", 15, "Pushes the tube amplifier of the rotary speaker into a growl."),
-    percent ("character", "Age", 0, "Makes the copies darker, rounder and a little noisy, like old analog delay chips."),
+    percent ("age", "Age", 0, "Makes the copies darker, rounder and a little noisy, like old analog delay chips."),
     number ("lowCut", "Low Cut", lowCutOff, 1000, lowCutOff, Unit::hertz, Scale::logarithmic, "Leaves everything below this still, so that the bass stays solid; off at 20 Hz."),
     number ("highCut", "High Cut", 1000, highCutOff, highCutOff, Unit::hertz, Scale::logarithmic, "Takes the treble off what is moving; off at 20 kHz."),
     common::mix, common::output, common::bypass

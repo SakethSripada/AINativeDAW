@@ -37,7 +37,7 @@ public:
     /** Once per tick. */
     void set (const Values& values)
     {
-        amount.setTarget (values[character] * 0.01f);
+        amount.setTarget (values[modulation::age] * 0.01f);
         filter.setHighCut (values[highCut], values[highCut] < highCutOff);
     }
 

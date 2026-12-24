@@ -200,8 +200,12 @@ void ShifterDevice::processChunk (float* left, float* right, int numSamples)
     for (int n = 0; n < numSamples; ++n)
     {
         filter.process (left[n], right[n]);
-        channels[0].line.push ((float) channels[0].blocker.process (channels[0].saturator.process (left[n], 0.0f)));
-        channels[1].line.push ((float) channels[1].blocker.process (channels[1].saturator.process (right[n], 0.0f)));
+
+        // A tone moved by its own frequency stands still, and that is no sound.
+        left[n] = (float) channels[0].blocker.process (left[n]);
+        right[n] = (float) channels[1].blocker.process (right[n]);
+        channels[0].line.push (channels[0].saturator.process (left[n], 0.0f));
+        channels[1].line.push (channels[1].saturator.process (right[n], 0.0f));
     }
 }
 
