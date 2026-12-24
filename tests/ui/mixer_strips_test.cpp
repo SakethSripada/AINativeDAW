@@ -309,6 +309,18 @@ TEST_CASE_METHOD (Strips, "the clip light stays on through stopping and playing 
     CHECK_FALSE (levels.track (1).hasClipped);
 }
 
+TEST_CASE_METHOD (Strips, "peaks of the output from before a change of the master's level are forgotten", "[ui][mixer][master]")
+{
+    auto& s = view->state();
+    s.levels.hear (masterChannel, { 3.0f, 3.0f }, 1.0);
+    frame();
+    CHECK (s.levels.master().hasClipped);
+    run ("master.vol = -6");
+    frame();
+    CHECK_FALSE (s.levels.master().hasClipped);
+    CHECK (s.levels.master().highest < -90.0f);
+}
+
 TEST_CASE_METHOD (Strips, "a mastering chain is one step, keeps what is there and lands on the target", "[ui][mixer][master]")
 {
     // Dense enough to be a song, and too quiet.

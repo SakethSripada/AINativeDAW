@@ -13,7 +13,6 @@ constexpr int narrowWindow = 1200;    // below this everything only fits closer 
 TransportBar::MasterMeter::MasterMeter (Workspace& w) : workspace (w)
 {
     setTitle ("Output level");
-    text = decibelText (highest);
     workspace.clock.add (*this);
 }
 
@@ -27,7 +26,7 @@ void TransportBar::MasterMeter::paint (juce::Graphics& g)
     const auto& levels = workspace.levels.master();
     drawMeterBar (g, bars.removeFromTop (7.0f), levels.left.level, levels.left.peak, false);
     drawMeterBar (g, bars.removeFromBottom (7.0f), levels.right.level, levels.right.peak, false);
-    g.setColour (highest > 0.0f ? color::meterHigh : color::text2);
+    g.setColour (levels.highest > 0.0f ? color::meterHigh : color::text2);
     drawText (g, text, TextStyle::body, label, juce::Justification::centredRight);
 }
 
@@ -39,11 +38,7 @@ void TransportBar::MasterMeter::frame (double)
                                    meterPixels (levels.right.level, length), meterPixels (levels.right.peak, length) };
     if (std::exchange (drawn, now) != now) repaint (0, 0, length, getHeight());
 
-    if (const float peak = juce::jmax (levels.left.level, levels.right.level); peak > highest)
-    {
-        highest = peak;
-        if (const auto next = decibelText (peak); std::exchange (text, next) != next) repaint (length, 0, textWidth, getHeight());
-    }
+    if (const auto next = decibelText (levels.highest); std::exchange (text, next) != next) repaint (length, 0, textWidth, getHeight());
 }
 
 Hint TransportBar::MasterMeter::hintAt (juce::Point<int>, juce::ModifierKeys)

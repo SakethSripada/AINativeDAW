@@ -36,7 +36,12 @@ void MasterPanel::showLoudness()
 {
     if (auto now = masterSettings (workspace); now != measuredWith)
     {
-        if (! measuredWith.empty()) workspace.transport.restartLoudness();
+        if (! measuredWith.empty())
+        {
+            workspace.transport.restartLoudness();
+            workspace.levels.clearHighest (masterChannel);
+        }
+
         measuredWith = std::move (now);
     }
 

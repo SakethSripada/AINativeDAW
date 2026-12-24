@@ -175,7 +175,7 @@ void MixerStrip::paintText (juce::Graphics& g, const StripLayout& l)
     if (! showsSendLevel() || channel != group.sendOnFaders()) drawText (g, decibelText (fader.getValue()), TextStyle::small, l.level, align);
 
     const auto& levels = workspace.levels.track (channel);
-    g.setColour (levels.hasClipped ? color::meterHigh : levels.highest > -6.0f ? color::meterMid : color::text2);
+    g.setColour (levels.highest > 0.0f ? color::meterHigh : levels.highest > -6.0f ? color::meterMid : color::text2);
     drawText (g, decibelText (levels.highest), TextStyle::small, l.peak, isNarrow() ? align : juce::Justification::centredRight);
 
     if (t != nullptr)
