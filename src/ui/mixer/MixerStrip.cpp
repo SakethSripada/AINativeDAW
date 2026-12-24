@@ -185,7 +185,7 @@ void MixerStrip::mouseDown (const juce::MouseEvent& e)
         if (device != 0)
         {
             workspace.selection.setDevice (device);
-            showDeviceMenu (workspace, device);
+            showDeviceMenu (workspace, device, this);
         }
         else if (const auto over = find (e.getPosition()); over.part == Part::arm)
         {

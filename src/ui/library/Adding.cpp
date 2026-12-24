@@ -12,7 +12,7 @@ bool run (Workspace& w, const juce::String& label, const juce::String& script, b
     // A plugin is played from its own window.
     if (! shouldStay)
         for (auto& c : done->changes)
-            if (const auto* d = c.type == commands::Change::Type::added && c.object.kind == Kind::device ? w.scene.device (c.object.number) : nullptr; d != nullptr && d->type.empty())
+            if (const auto* d = c.type == commands::Change::Type::added && c.object.kind == Kind::device ? w.scene.device (c.object.number) : nullptr; d != nullptr && d->type.empty() && d->hasWindow)
             {
                 openDevice (w, d->number);
                 break;

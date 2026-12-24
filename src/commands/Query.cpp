@@ -7,6 +7,7 @@
 #include "commands/DeviceCommands.h"
 #include "commands/DrumLanes.h"
 #include "commands/PluginCommands.h"
+#include "commands/PluginLibraryCommands.h"
 #include "commands/ModulationCommands.h"
 #include "commands/PatternCommands.h"
 #include "commands/PresetCommands.h"
@@ -68,6 +69,7 @@ std::string trackLine (const Project& p, const te::Track& track, const std::map<
     if (! Project::isGroup (track))
         if (const auto swing = value (p, ref, "swing"); swing != "100%") text += " swing=" + swing;
     if (const auto choke = value (p, ref, "choke"); choke != "none") text += " choke=" + choke;
+    if (const auto output = value (p, ref, "output"); output != "none") text += " output=" + output;
     text += automatedNames (p, ref);
 
     std::string devices;
@@ -347,6 +349,8 @@ Result<std::string> readItem (const Session& session, const std::string& item, c
 
     const auto words = juce::String (juce::CharPointer_UTF8 (inside.c_str())).unquoted().toStdString();
     if (name == "history") return historyText (session.log(), words);
+    if (name == "plugins.blocked") return listBlockedPlugins (p.edit().engine);
+    if (name == "plugins.scan") return describePluginScan (p.edit().engine);
     if (name == "plugins") return listInstalledPlugins (p.edit().engine, words);
     if (name == "presets") return listPresets (words);
     if (name == "sounds")  return listCatalog (inside);
@@ -389,6 +393,9 @@ Result<std::string> readItem (const Session& session, const std::string& item, c
         if (const auto* plugin = dynamic_cast<const te::ExternalPlugin*> (p.device (ref->number))) return listPluginParameters (*plugin, words);
         return describeDevice (p, *ref);
     }
+
+    if (property == "presets" && ref->kind == Kind::device)
+        if (const auto* plugin = dynamic_cast<const te::ExternalPlugin*> (p.device (ref->number))) return listPluginPresets (*plugin, words);
 
     if (property == "automation")
     {

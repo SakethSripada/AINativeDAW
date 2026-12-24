@@ -241,6 +241,8 @@ centred(Left|Right|Top|Bottom)
 horizontallyCentred
 verticallyCentred
 (de)?initialise
+forceFullReinitialise
+initialiseFromCommandLine
 initialiseWithoutStopping
 initialiseNSApplication
 initialiseCachedValues
@@ -267,6 +269,7 @@ notifications/cancelled
 !cancelled\(\)
 _artefacts\b
 Backwards Bar
+"equaliser"
 
 [ours]
 # Files with names of our own that JUCE or the engine happens to have too.

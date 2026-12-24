@@ -15,6 +15,8 @@
 #include "commands/NoteCommands.h"
 #include "commands/NoteToolCommands.h"
 #include "commands/PatternCommands.h"
+#include "commands/PluginCommands.h"
+#include "commands/PluginLibraryCommands.h"
 #include "commands/PresetCommands.h"
 #include "commands/PrintNotesCommand.h"
 #include "commands/RenderCommands.h"
@@ -56,6 +58,8 @@ const Registry& Registry::get()
         addPrintNotesCommand (r);
         addCompareCommand (r);
         addPresetCommands (r);
+        addPluginLibraryCommands (r);
+        addPluginCommands (r);
         addSoundCommands (r);
         addSoundUseCommands (r);
         addDrumCommands (r);

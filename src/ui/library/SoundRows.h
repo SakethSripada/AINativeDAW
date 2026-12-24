@@ -62,7 +62,7 @@ public:
     SoundRows (const library::KeptSounds& k, std::set<juce::String>& openBranches) : kept (k), open (openBranches) {}
 
     static constexpr const char* addFolder = "addFolder";           // the ids of actions
-    static constexpr const char* findPlugins = "findPlugins";
+    static constexpr const char* findPlugins = "findPlugins", *pluginFolders = "pluginFolders";
 
     Query query;
 
@@ -113,6 +113,8 @@ private:
     void addSound (const library::Sound&, int depth);
     void addKept (const std::vector<std::string>& ids, Page, int depth);
     void addKind (const std::string& kind, int depth);
+    void addPlugins (const Entries&, const std::string& id, int depth);
+    void addPluginActions (bool isFirstSearch, int depth);
     void addDirectory (const library::Directory&, const std::string& id, int depth);
 
     void listSounds();

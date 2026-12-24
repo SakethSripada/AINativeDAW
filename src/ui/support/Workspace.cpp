@@ -1,5 +1,6 @@
 #include "Workspace.h"
 #include "commands/PluginCommands.h"
+#include "plugins/PluginLibrary.h"
 #include "ui/support/NoteEdits.h"
 
 namespace daw::ui
@@ -12,6 +13,7 @@ Workspace::Workspace (commands::Session& s, Transport& t, FrameClock& c)
     session.addListener (this);
     selection.patternFor = [this] (int track, const std::vector<int>& clips, int pattern) { return follow (track, clips, pattern); };
     selection.addListener (this);
+    plugins::PluginLibrary::of (session.project().edit().engine).addChangeListener (this);
     clock.add (levels);
     transport.onJump = [this] (Ticks t) { reveal ({ .range = TimeRange { t, t } }); };
     recording.onProblem = [this] (const Error& e) { report (e); };
@@ -27,6 +29,7 @@ Workspace::~Workspace()
 {
     transport.onJump = nullptr;
     clock.remove (levels);
+    plugins::PluginLibrary::of (session.project().edit().engine).removeChangeListener (this);
     selection.removeListener (this);
     session.removeListener (this);
 }
@@ -47,6 +50,24 @@ void Workspace::projectPreviewed (const std::vector<commands::Change>& changes)
     if (! placeBeforeDrag) placeBeforeDrag = Place { shown, selection.clips() };
     apply (changes);
     if (! session.isInGesture()) placeBeforeDrag.reset();           // it was canceled
+}
+
+void Workspace::changeListenerCallback (juce::ChangeBroadcaster*)
+{
+    const auto& library = plugins::PluginLibrary::of (session.project().edit().engine);
+    const bool hasFinished = std::exchange (wasLookingForPlugins, library.isScanning()) && ! wasLookingForPlugins;
+    if (! library.isScanning()) library::Catalog::get().setPlugins (commands::pluginSounds (session.project().edit().engine));
+    listeners.call ([] (Listener& l) { l.pluginsChanged(); });
+    if (library.isScanning()) return;
+    apply ({ { commands::Change::Type::changed, { Kind::device, 0 }, "place" } });
+    if (! hasFinished) return;
+
+    const auto& found = library.lastResult();
+    if (! found.blocked.isEmpty())
+        report (Error { (found.blocked.size() == 1 ? "the plugin " + found.blocked[0].toStdString() + " doesn't work" : std::to_string (found.blocked.size()) + " plugins don't work")
+                         + " and won't be used. The library tells why, below its plugins" });
+    else if (! found.added.isEmpty() && onDone)
+        onDone (found.added.size() == 1 ? "Found the plugin " + found.added[0] : "Found " + juce::String (found.added.size()) + " plugins");
 }
 
 void Workspace::apply (const std::vector<commands::Change>& changes)

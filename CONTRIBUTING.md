@@ -16,10 +16,11 @@ Read [docs/architecture.md](docs/architecture.md) first.
 | `src/devices` | Hosts the DSP library's instruments and effects in the engine | dsp, sampled, model |
 | `src/modulation` | LFOs, envelopes, followers and macros that move other settings | model, devices |
 | `src/library` | Presets, and the index of the user's sounds | devices, modulation |
-| `src/commands` | Every way of reading or changing a project | model, audio, devices, modulation, library, engine |
+| `src/plugins` | Third-party plugins: finding, examining, loading, their parameters and presets; hosts CLAP | model |
+| `src/commands` | Every way of reading or changing a project | model, audio, devices, modulation, library, engine, plugins |
 | `src/ai` | Proposals: changes that wait for the user's decision | commands |
 | `src/mcp` | The server for AI agents and `daw-mcp`. `src/mcp/protocol` uses no JUCE | ai |
-| `src/engine` | Engine setup, playback hooks and rendering | model, audio, devices, modulation |
+| `src/engine` | Engine setup, playback hooks and rendering | model, audio, devices, modulation, plugins |
 | `src/host` | `daw-headless`, a project without a window for agents and tests | mcp, engine |
 | `src/ui` | The interface: theme, controls, and a folder for each view | commands, engine, JUCE |
 | `src/app` | The program: windows, files, settings | ui |
@@ -61,6 +62,17 @@ is fine. Where code has to name an old spelling itself, it writes `formerly ("..
 leaves alone.
 
 Commit messages have an imperative subject under 72 characters and a body that says why.
+
+## Working on plugin hosting
+
+`daw_plugin_check` puts plugins that are installed on your machine through what a song asks of them:
+
+```bash
+build/tests/daw_plugin_check --scan
+build/tests/daw_plugin_check 'Surge XT' --window
+```
+
+The tests use only the two small plugins in `tests/plugins`. Never add plugins of others to the repository.
 
 ## Working on instruments and effects
 

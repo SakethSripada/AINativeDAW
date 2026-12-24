@@ -67,9 +67,9 @@ DeviceHeader::DeviceHeader (Workspace& w, const DeviceItem& d, Form f) : workspa
     if (isDocked())
     {
         for (auto* b : { &open, &menu }) addAndMakeVisible (b);
-        open.setVisible (! item.isBroken);
+        open.setVisible (item.hasWindow);
         open.onClick = [this] { openDevice (workspace, item.number); };
-        menu.onClick = [this] { showDeviceMenu (workspace, item.number); };
+        menu.onClick = [this] { showDeviceMenu (workspace, item.number, this); };
     }
     else
     {

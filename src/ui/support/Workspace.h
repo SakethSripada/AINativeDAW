@@ -9,7 +9,6 @@
 #include "ui/support/Hints.h"
 #include "ui/support/Levels.h"
 #include "ui/support/Marks.h"
-#include "ui/support/PluginScan.h"
 #include "ui/support/Recording.h"
 #include "ui/support/Scene.h"
 #include "ui/support/Selection.h"
@@ -21,7 +20,7 @@ enum class Tool { pointer, draw, slice };
 inline Ref channelRef (int number)          { return number == masterChannel ? Ref { Kind::master, 0 } : Ref { Kind::track, number }; }
 
 /** What the views of one open project share. */
-class Workspace final : private commands::Session::Listener, private Selection::Listener
+class Workspace final : private commands::Session::Listener, private Selection::Listener, private juce::ChangeListener
 {
 public:
     Workspace (commands::Session&, Transport&, FrameClock&);
@@ -33,7 +32,6 @@ public:
     Levels levels;
     Scene scene;
     Selection selection;
-    PluginScan pluginScan;
     Recording recording { session, transport, scene, selection };
     daw::recording::Knobs knobs { session, [this] { return channelRef (selection.track()); } };
 
@@ -46,6 +44,7 @@ public:
         virtual void toolChanged() {}
         virtual void marksChanged() {}
         virtual void recordingChanged() {}
+        virtual void pluginsChanged() {}                    // the catalog has those that are installed now, or a search goes on
     };
 
     void addListener (Listener* l)          { listeners.add (l); }
@@ -163,6 +162,8 @@ private:
     void projectPreviewed (const std::vector<commands::Change>&) override;
     void apply (const std::vector<commands::Change>&);
     void selectionChanged() override;
+    void changeListenerCallback (juce::ChangeBroadcaster*) override;    // a missing plugin may be back
+    bool wasLookingForPlugins = false;
 
     JUCE_DECLARE_WEAK_REFERENCEABLE (Workspace)
 

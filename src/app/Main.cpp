@@ -34,6 +34,8 @@ public:
         openAudioDevice (*engine);
         window = std::make_unique<MainWindow> (*engine, *settings.getUserSettings());
 
+        plugins::PluginLibrary::of (*engine).startScan ({});       // quick, unless there is something new
+
         if (const juce::File file (juce::File::getCurrentWorkingDirectory().getChildFile (commandLine.unquoted())); commandLine.isNotEmpty() && file.existsAsFile())
             window->open (file);
     }

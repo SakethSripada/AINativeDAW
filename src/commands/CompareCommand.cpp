@@ -29,6 +29,20 @@ Status writeState (Transaction& t, const te::Plugin& device, Ref ref, const juce
 
     return Ok {};
 }
+
+/** The sound that an instrument plays, as text. See ids::soundId. */
+juce::String soundIn (const juce::ValueTree& state)
+{
+    return state.hasProperty (ids::soundId) ? state[ids::soundId].toString() + "\n" + state[ids::soundName].toString() + "\n" + state[ids::soundKind].toString() : juce::String();
+}
+
+void setSound (juce::ValueTree& state, const juce::String& text, juce::UndoManager& undo)
+{
+    const auto lines = juce::StringArray::fromLines (text);
+    int i = 0;
+    for (auto* id : { &ids::soundId, &ids::soundName, &ids::soundKind })
+        if (text.isEmpty()) state.removeProperty (*id, &undo); else state.setProperty (*id, lines[i++], &undo);
+}
 }
 
 char comparedState (const te::Plugin& device)       { return device.state.hasProperty (ids::isInStateB) ? 'B' : 'A'; }
@@ -51,9 +65,11 @@ Result<Ok> DeviceCompare::run (Transaction& t, const Args& a)
     auto& undo = t.project.undo();
     const auto here = readState (t.project, *device, ref), other = state[ids::otherState].toString();
     const auto preset = state[ids::presetName], otherPreset = state[ids::otherPreset];
+    const auto sound = soundIn (state), otherSound = state[ids::otherSound].toString();
 
     state.setProperty (ids::otherState, here, &undo);
     state.setProperty (ids::otherPreset, preset, &undo);
+    if (sound.isNotEmpty()) state.setProperty (ids::otherSound, sound, &undo);
     if (a.copy)
     {
         t.changed (a.device, std::string ("state ") + next, "", std::string ("a copy of ") + now);
@@ -65,6 +81,7 @@ Result<Ok> DeviceCompare::run (Transaction& t, const Args& a)
     t.changed (a.device, "compare", std::string (1, now), std::string (1, next));
     if (other.isEmpty()) return Ok {};
 
+    if (otherSound.isNotEmpty() && otherSound != sound) setSound (state, otherSound, undo);
     if (preset != otherPreset)
     {
         const auto nameOf = [] (const juce::var& v) { return v.toString().isEmpty() ? std::string ("none") : v.toString().toStdString(); };

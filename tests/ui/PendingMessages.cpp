@@ -1,4 +1,6 @@
 #include "PendingMessages.h"
+#include <chrono>
+#include <thread>
 
 #ifdef __APPLE__
 #include <CoreFoundation/CoreFoundation.h>
@@ -15,3 +17,14 @@ void daw::test::handlePendingMessages()
     while (juce::detail::dispatchNextMessageOnSystemQueue (true)) {}
 }
 #endif
+
+void daw::test::handleMessagesFor (int milliseconds)
+{
+    const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds (milliseconds);
+    do
+    {
+        handlePendingMessages();
+        std::this_thread::sleep_for (std::chrono::milliseconds (2));
+    }
+    while (std::chrono::steady_clock::now() < end);
+}

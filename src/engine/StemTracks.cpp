@@ -1,4 +1,5 @@
 #include "StemTracks.h"
+#include "model/PluginOutput.h"
 #include "modulation/Modulator.h"
 
 namespace daw
@@ -53,10 +54,10 @@ StemTracks::~StemTracks()
 
 void StemTracks::addSourcesOf (te::Track& track, std::vector<te::Track*>& found)
 {
-    const auto add = [&] (te::Track* source)
+    const auto add = [&] (te::Track* source, bool evenIfMuted = false)
     {
-        // One that the user has muted feeds nothing in the mix either.
-        if (source == nullptr || ! (source->shouldBePlayed() || source->processAudioNodesWhileMuted())) return;
+        // One that the user has muted feeds nothing in the mix either, except with its plugins' other outputs.
+        if (source == nullptr || ! (evenIfMuted || source->shouldBePlayed() || source->processAudioNodesWhileMuted())) return;
         found.push_back (source);
         for (auto* child : source->getAllSubTracks (true)) found.push_back (child);
     };
@@ -64,6 +65,9 @@ void StemTracks::addSourcesOf (te::Track& track, std::vector<te::Track*>& found)
     for (auto* plugin : track.pluginList)
     {
         if (plugin->getSidechainSourceID().isValid()) add (te::findTrackForID (track.edit, plugin->getSidechainSourceID()));
+
+        if (const auto* output = dynamic_cast<PluginOutput*> (plugin))
+            if (auto* source = output->findSource().plugin) add (source->getOwnerTrack(), true);
 
         for (auto& follower : modulation::followersOf (*plugin))
             if (auto* source = te::findTrackForID (track.edit, follower->sourceTrack()); source != &track) add (source);

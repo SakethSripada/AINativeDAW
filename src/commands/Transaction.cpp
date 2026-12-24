@@ -8,8 +8,8 @@ namespace
 class ParameterChange final : public juce::UndoableAction
 {
 public:
-    ParameterChange (te::AutomatableParameter& p, float newValue)
-        : edit (p.getEdit()), owner (p.getOwnerID()), parameter (p.paramID), before (p.getCurrentExplicitValue()), after (newValue) {}
+    ParameterChange (te::AutomatableParameter& p, float oldValue, float newValue)
+        : edit (p.getEdit()), owner (p.getOwnerID()), parameter (p.paramID), before (oldValue), after (newValue) {}
 
     bool perform() override             { return apply (after); }
     bool undo() override                { return apply (before); }
@@ -94,6 +94,11 @@ void setParameter (Transaction& t, te::AutomatableParameter& parameter, float va
     value = parameter.snapToState (parameter.getValueRange().clipValue (value));
 
     if (value != parameter.getCurrentExplicitValue())
-        t.project.undo().perform (new ParameterChange (parameter, value));
+        t.project.undo().perform (new ParameterChange (parameter, parameter.getCurrentExplicitValue(), value));
+}
+
+void recordParameter (Transaction& t, te::AutomatableParameter& parameter, float before)
+{
+    t.project.undo().perform (new ParameterChange (parameter, before, parameter.getCurrentExplicitValue()));
 }
 }

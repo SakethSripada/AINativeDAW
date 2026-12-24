@@ -51,10 +51,9 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
 
     setPluginWindowFactory (session.project().edit().engine, [this] (te::Plugin& plugin)
     {
-        auto window = DeviceWindow::create (workspace, plugin, *this);
-        if (window == nullptr) window = PluginWindow::create (plugin);
-        if (window != nullptr) window->addKeyListener (commands.getKeyMappings());      // Space still plays
-        return window;
+        // Space still plays in both.
+        if (auto window = DeviceWindow::create (workspace, plugin, *this)) { window->addKeyListener (commands.getKeyMappings()); return window; }
+        return PluginWindow::create (plugin, &workspace.session, commands.getKeyMappings());
     });
 
     clock.add (*this);

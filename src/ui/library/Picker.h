@@ -15,7 +15,7 @@ namespace daw::ui
 /** The list of all sounds, open to add one or to change one. It lies over the whole window without darkening it,
     beside what was clicked, and goes when something was added, with Escape or with a click beside it. The song can
     play on, and the whole thing works without a mouse. */
-class Picker final : public juce::Component, private library::SoundLibrary::Listener, private juce::ChangeListener
+class Picker final : public juce::Component, private library::SoundLibrary::Listener, private Workspace::Listener
 {
 public:
     static constexpr int widest = 860, highest = 600;
@@ -99,6 +99,6 @@ private:
     void act (const SoundRow&);
 
     void soundsChanged() override;
-    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void pluginsChanged() override;
 };
 }
