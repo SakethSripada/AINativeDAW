@@ -54,6 +54,32 @@ TEST_CASE_METHOD (Fixture, "playing automation and modulation leaves the saved p
     CHECK ((float) session.project().device (2)->state.getChildWithName ("DAW_VALUES")["cutoff"] == Approx (2000.0f));
 }
 
+TEST_CASE_METHOD (Fixture, "a send that moves is smooth and the same in blocks of any size", "[modulation]")
+{
+    juce::TemporaryFile file (".wav");
+    test::writeConstant (file.getFile(), 0.5f, 44100);
+    run ("t = track.add('Tone'); audio.add(t, '" + file.getFile().getFullPathName().toStdString() + "', at=1); r = track.add('Room'); s = send.add(t, r); s.level = -6dB; t.vol = -100dB; s.pre = on\n");
+
+    // The first starts at the bottom at once, the second goes there within a beat, and the last jumps.
+    run (GENERATE ("m = mod.add(t1, lfo); m.length = 1/8; mod.route(m, d1.level, 40%)", "automation.set(d1.level, '1=0dB 1.3=-60dB 1.4=0dB')",
+                   "m = mod.add(t1, lfo); m.shape = Square; m.smooth = 0ms; mod.route(m, d1.level, 40%)"));
+
+    const auto expected = renderAudio (session.project(), { .blockSize = 64, .bitDepth = 32 });
+    CHECK (expected.getMagnitude (0, 0, 40000) > 0.2f);
+    float step = 0;
+    for (int i = 201; i < 40000; ++i) step = std::max (step, std::abs (expected.getSample (0, i) - expected.getSample (0, i - 1)));
+    CHECK (step < 0.002f);
+
+    for (const int blockSize : { 32, 441, 512, 2048 })
+    {
+        const auto audio = renderAudio (session.project(), { .blockSize = blockSize, .bitDepth = 32 });
+        float largest = 0;
+        for (int i = 0; i < 40000; ++i) largest = std::max (largest, std::abs (audio.getSample (0, i) - expected.getSample (0, i)));
+        INFO ("blocks of " << blockSize);
+        CHECK (largest < 3.16e-5f);
+    }
+}
+
 TEST_CASE_METHOD (Fixture, "an export with latency starts at the right place", "[modulation]")
 {
     juce::TemporaryFile file (".wav");

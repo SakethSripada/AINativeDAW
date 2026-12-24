@@ -11,24 +11,24 @@ struct Fixture : test::SessionFixture
 {
     juce::TemporaryFile file { ".wav" };
 
-    void addClicks (double seconds)
+    void addClicks (double seconds, int fileRate = 44100)
     {
-        juce::AudioBuffer<float> audio (1, juce::roundToInt (seconds * 44100.0));
+        juce::AudioBuffer<float> audio (1, juce::roundToInt (seconds * fileRate));
         audio.clear();
 
-        for (int start = 0; start + 100 < audio.getNumSamples(); start += 44100)
+        for (int start = 0; start + 100 < audio.getNumSamples(); start += fileRate)
             for (int i = 0; i < 100; ++i)
                 audio.setSample (0, start + i, 0.8f * std::exp (-(float) i / 15.0f) * ((i / 5) % 2 == 0 ? 1.0f : -1.0f));
 
-        write (audio);
+        write (audio, fileRate);
         run ("t = track.add('Clicks'); c = audio.add(t, '" + file.getFile().getFullPathName().toStdString() + "', at=1, tempo=60); c.loop = off");
     }
 
-    void write (const juce::AudioBuffer<float>& audio) const
+    void write (const juce::AudioBuffer<float>& audio, int fileRate) const
     {
         juce::WavAudioFormat wav;
         std::unique_ptr<juce::OutputStream> stream = file.getFile().createOutputStream();
-        const auto writer = wav.createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (44100).withNumChannels (1).withBitsPerSample (16));
+        const auto writer = wav.createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (fileRate).withNumChannels (1).withBitsPerSample (16));
         REQUIRE (writer != nullptr);
         REQUIRE (writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples()));
     }
@@ -39,14 +39,14 @@ struct Fixture : test::SessionFixture
     Error measure (double ratio, const test::RenderSettings& settings = {})
     {
         const auto audio = renderAudio (session.project(), settings);
-        const double beat = 1.0 / ratio;
+        const double beat = 1.0 / ratio, rate = settings.sampleRate;
         Error result;
 
         // The very first click has nothing before it to line up with.
         for (int n = std::max (1, (int) std::ceil (settings.from / beat)); ; ++n)
         {
             const double expected = n * beat - settings.from;
-            const auto from = (int) ((expected - 0.45 * beat) * 44100.0), to = (int) ((expected + 0.45 * beat) * 44100.0);
+            const auto from = (int) ((expected - 0.45 * beat) * rate), to = (int) ((expected + 0.45 * beat) * rate);
             if (from < 0) continue;
             if (to >= audio.getNumSamples()) break;
 
@@ -54,7 +54,7 @@ struct Fixture : test::SessionFixture
             for (int i = from; i < to; ++i)
                 if (std::abs (audio.getSample (0, i)) > std::abs (audio.getSample (0, loudest))) loudest = i;
 
-            const double error = (loudest / 44100.0 - expected) * 1000.0;
+            const double error = (loudest / rate - expected) * 1000.0;
             if (result.clicks++ == 0) result.first = error;
             result.last = error;
             if (std::abs (error) > std::abs (result.largest)) result.largest = error;
@@ -84,6 +84,30 @@ TEST_CASE_METHOD (Fixture, "stretched audio stays on the beat", "[stretch]")
 
     // Starting somewhere in the middle of the clip has to land on the same beats.
     CHECK (std::abs (measure (ratio, { .from = 7.3 }).largest) < 3.0);
+}
+
+TEST_CASE_METHOD (Fixture, "audio stays on the beat at any sample rate", "[stretch]")
+{
+    struct Case { int file; double song, ratio; };
+    const auto c = GENERATE (Case { 44100, 48000, 1 }, Case { 44100, 96000, 1 }, Case { 44100, 192000, 1 }, Case { 48000, 44100, 1 }, Case { 96000, 44100, 1 },
+                             Case { 44100, 48000, 0.9 }, Case { 48000, 44100, 1.077 }, Case { 44100, 96000, 1.5 });
+    const bool isLooped = GENERATE (false, true);
+    INFO ("a file at " << c.file << " in a song at " << c.song << (isLooped ? ", looped" : ""));
+    addClicks (isLooped ? 3.0 : 40.0, c.file);
+    if (isLooped) run ("c1.loop = on; c1.len = 40");
+    setRatio (c.ratio);
+
+    // Without stretching, what is left is the time between the click's own samples.
+    const double allowed = c.ratio == 1 ? 0.15 : 3.0;
+
+    for (int blockSize : { 64, 512, 2048 })
+    {
+        const auto error = measure (c.ratio, { .blockSize = blockSize, .sampleRate = c.song });
+        CHECK (error.clicks >= 38);
+        CHECK (std::abs (error.largest) < allowed);
+    }
+
+    CHECK (std::abs (measure (c.ratio, { .from = 7.3, .sampleRate = c.song }).largest) < allowed);
 }
 
 TEST_CASE_METHOD (Fixture, "stretched audio stays on the beat for ten minutes", "[.stretch-long]")
