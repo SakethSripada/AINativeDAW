@@ -1,5 +1,5 @@
 file(GLOB_RECURSE DSP_TEST_SOURCES CONFIGURE_DEPENDS *.h *.cpp)
-add_executable(daw_dsp_tests ${DSP_TEST_SOURCES})
+add_executable(daw_dsp_tests ${DSP_TEST_SOURCES} ../Allocations.h ../Allocations.cpp)
 target_link_libraries(daw_dsp_tests PRIVATE daw_dsp Catch2::Catch2WithMain)
 target_include_directories(daw_dsp_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 catch_discover_tests(daw_dsp_tests)

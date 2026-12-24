@@ -1,4 +1,5 @@
 #include "DeviceTests.h"
+#include "../Allocations.h"
 #include "dsp/core/Denormals.h"
 #include "dsp/core/Math.h"
 #include <catch2/catch_test_macros.hpp>
@@ -9,55 +10,6 @@
 #include <new>
 #include <random>
 #include <set>
-
-namespace
-{
-thread_local bool countAllocations = false;
-thread_local int allocationCount = 0;
-
-void* allocate (std::size_t size, std::size_t alignment = __STDCPP_DEFAULT_NEW_ALIGNMENT__)
-{
-    if (countAllocations)
-        ++allocationCount;
-
-    const auto rounded = (std::max<std::size_t> (size, 1) + alignment - 1) / alignment * alignment;
-   #ifdef _WIN32
-    void* p = _aligned_malloc (rounded, alignment);
-   #else
-    void* p = std::aligned_alloc (alignment, rounded);
-   #endif
-
-    if (p == nullptr)
-        throw std::bad_alloc();
-
-    return p;
-}
-
-void release (void* p) noexcept
-{
-    if (countAllocations && p != nullptr)
-        ++allocationCount;
-
-   #ifdef _WIN32
-    _aligned_free (p);
-   #else
-    std::free (p);
-   #endif
-}
-}
-
-void* operator new (std::size_t n)                                          { return allocate (n); }
-void* operator new[] (std::size_t n)                                        { return allocate (n); }
-void* operator new (std::size_t n, std::align_val_t a)                      { return allocate (n, (std::size_t) a); }
-void* operator new[] (std::size_t n, std::align_val_t a)                    { return allocate (n, (std::size_t) a); }
-void operator delete (void* p) noexcept                                     { release (p); }
-void operator delete[] (void* p) noexcept                                   { release (p); }
-void operator delete (void* p, std::size_t) noexcept                        { release (p); }
-void operator delete[] (void* p, std::size_t) noexcept                      { release (p); }
-void operator delete (void* p, std::align_val_t) noexcept                   { release (p); }
-void operator delete[] (void* p, std::align_val_t) noexcept                 { release (p); }
-void operator delete (void* p, std::size_t, std::align_val_t) noexcept      { release (p); }
-void operator delete[] (void* p, std::size_t, std::align_val_t) noexcept    { release (p); }
 
 namespace daw::dsp::test
 {
@@ -152,23 +104,23 @@ void checkRealtimeSafety (const Factory& create)
     Block block { input.audio.left.data(), input.audio.right.data(), 512 };
     block.events = std::span (events).first (events.empty() ? 0 : 1);
 
-    allocationCount = 0;
-    countAllocations = true;
-
-    for (std::size_t i = 0; i < device->parameters().size(); ++i)
-        if (device->parameters()[i].automatable)
-            device->setParameter (i, device->parameters()[i].max);
-
-    for (int i = 0; i < 20; ++i)
+    const auto work = [&]
     {
-        block.left = input.audio.left.data() + i * 512;
-        block.right = input.audio.right.data() + i * 512;
-        device->process (block);
-    }
+        for (std::size_t i = 0; i < device->parameters().size(); ++i)
+            if (device->parameters()[i].automatable)
+                device->setParameter (i, device->parameters()[i].max);
 
-    device->reset();
-    countAllocations = false;
-    CHECK (allocationCount == 0);
+        for (int i = 0; i < 20; ++i)
+        {
+            block.left = input.audio.left.data() + i * 512;
+            block.right = input.audio.right.data() + i * 512;
+            device->process (block);
+        }
+
+        device->reset();
+    };
+
+    CHECK (daw::test::allocationsIn (work) == 0);
 }
 
 void checkBadInput (const Factory& create)
