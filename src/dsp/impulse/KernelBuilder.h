@@ -3,25 +3,33 @@
 #include "dsp/impulse/ImpulseShaper.h"
 #include "dsp/spectral/StagedConvolver.h"
 #include <atomic>
+#include <functional>
 #include <mutex>
 
 namespace daw::dsp
 {
-/** Makes the response that a convolver plays from a space and what is to be done to it, on a thread that
-    all devices share. The audio thread only says what it wants. */
+/** Makes the response that a convolver plays, on a thread that all devices share. The audio thread only
+    says what it wants, as a few numbers, and the device says how to make a response of them. */
 class KernelBuilder
 {
 public:
-    explicit KernelBuilder (StagedConvolver&);
+    static constexpr std::size_t numValues = 9;
+    using Wish = std::array<float, numValues>;
+
+    /** Called by one thread at a time, never the audio thread. The impulse is null unless the user has one. */
+    using Make = std::function<ShapedImpulse (const Wish&, const ImpulsePtr& own, double sampleRate)>;
+
+    KernelBuilder (StagedConvolver&, Make);
     ~KernelBuilder();
 
-    /** Not the audio thread. Waits until the newest wish is fulfilled. */
-    void prepare (double sampleRate);
+    /** Not the audio thread. Waits until the newest wish is fulfilled. Offline nothing happens by itself after
+        that, only in buildNow(), so that a render is the same every time. */
+    void prepare (double sampleRate, bool isOffline);
 
     /** Any thread, one at a time. Never waits. What is wanted is ready some time later. */
-    void want (int space, const ImpulseShape&);
+    void want (const Wish&);
 
-    /** Any thread but the audio thread: takes the place of the built-in space until it is null again. */
+    /** Any thread but the audio thread: takes the place of what the device makes until it is null again. */
     void setOwn (ImpulsePtr);
 
     /** Offline: does the work at once. True if there was any. */
@@ -34,17 +42,16 @@ public:
     std::shared_ptr<const ImpulseOutline> outline() const;
 
 private:
-    struct Shape { std::array<std::atomic<float>, 9> values {}; };
-
     /** Outlives the device while the worker still has something to do for it. */
     struct State
     {
-        Shape wanted;
+        std::array<std::atomic<float>, numValues> wanted {};
         std::atomic<unsigned> version { 1 }, built { 0 };
+        std::atomic<bool> isOffline { false };
         std::atomic<double> rate { 0 }, seconds { 0 };                  // a rate of 0 means that nobody listens yet
 
         std::mutex building;                                    // held for as long as the work takes
-        ImpulseShaper shaper;
+        Make make;
 
         std::mutex mutex;                                       // held for a moment
         StagedConvolver* convolver = nullptr;
@@ -57,6 +64,7 @@ private:
 
     class Worker;
     static Worker& worker();
+    void ask();
 
     const std::shared_ptr<State> state = std::make_shared<State>();
 };

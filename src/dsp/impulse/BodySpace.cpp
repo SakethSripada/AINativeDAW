@@ -84,7 +84,7 @@ ImpulsePtr makeRinging (const RingingBody& body, unsigned seed)
     auto result = std::make_shared<Impulse>();
     result->sampleRate = rate;
 
-    for (std::size_t path = 0; path < result->paths.size(); ++path)
+    makePaths ([&] (std::size_t path)
     {
         // Each side sits elsewhere on the thing, so it hears every mode with another strength.
         Random random (seed * 16 + (unsigned) path);
@@ -118,7 +118,7 @@ ImpulsePtr makeRinging (const RingingBody& body, unsigned seed)
 
         const auto rise = (std::size_t) (body.riseSeconds * rate);
         for (std::size_t i = 0; i < std::min (rise, response.size()); ++i) response[i] *= 0.5f - 0.5f * (float) std::cos (pi * (double) i / (double) rise);
-    }
+    });
 
     balance (*result, 0.4);
     return result;
@@ -131,7 +131,7 @@ ImpulsePtr makeCloud (const NoiseCloud& cloud, unsigned seed)
     const auto numFrames = (std::size_t) (cloud.seconds * rate);
     const auto filter = cloud.filter ? minimumPhase (4096, rate, cloud.filter) : std::vector<float> {};
 
-    for (std::size_t path = 0; path < result->paths.size(); ++path)
+    makePaths ([&] (std::size_t path)
     {
         std::vector<float> response (numFrames);
         NoiseField noise;
@@ -160,7 +160,7 @@ ImpulsePtr makeCloud (const NoiseCloud& cloud, unsigned seed)
         }
 
         result->paths[path] = filter.empty() ? response : filtered (response, filter);
-    }
+    });
 
     balance (*result, 0.4);
     return result;

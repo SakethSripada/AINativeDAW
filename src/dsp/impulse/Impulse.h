@@ -5,6 +5,7 @@
 #include <memory>
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -29,6 +30,9 @@ struct Impulse
 };
 
 using ImpulsePtr = std::shared_ptr<const Impulse>;
+
+/** Calls make (path) for each path of a space, at the same time on several threads. */
+void makePaths (const std::function<void (std::size_t path)>& make);
 
 /** The channels of an audio file as they are stored. */
 struct ImpulseAudio

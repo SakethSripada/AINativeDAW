@@ -149,6 +149,13 @@ TEST_CASE ("every space is as loud as the sound that goes in", "[dsp][convolutio
     }
 }
 
+TEST_CASE ("a single click leaves the sound at its level", "[dsp][convolution]")
+{
+    auto device = wet ({}, 48000, makeWithFiles);
+    setText (*device, "file", "mono.wav");
+    CHECK (responseTo (*device, 0.5f, 0.5f, 0.1).left[10] == Approx (0.5f).epsilon (0.02));
+}
+
 TEST_CASE ("the spaces survive mono and lean to neither side", "[dsp][convolution]")
 {
     for (std::size_t space = 0; space < SpaceLibrary::names.size(); ++space)

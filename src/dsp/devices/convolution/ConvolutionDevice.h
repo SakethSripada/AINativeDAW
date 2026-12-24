@@ -5,7 +5,7 @@
 #include "dsp/delay/SincDelayLine.h"
 #include "dsp/devices/EffectFrame.h"
 #include "dsp/devices/convolution/ConvolutionParameters.h"
-#include "dsp/devices/convolution/KernelBuilder.h"
+#include "dsp/impulse/KernelBuilder.h"
 #include "dsp/dynamics/Ducker.h"
 #include "dsp/filter/BandLimiter.h"
 #include "dsp/filter/Shelf.h"
@@ -76,7 +76,7 @@ private:
     DelayTime predelayTime;
     BandLimiter cuts;
     StagedConvolver convolver;
-    KernelBuilder builder { convolver };
+    KernelBuilder builder;
     std::array<Shelf, 2> lowShelves, highShelves;
     Shelf::Settings lowShelf, highShelf;
     LinearSmoother lowDb, highDb, width;

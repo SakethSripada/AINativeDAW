@@ -93,8 +93,11 @@ double loudnessOf (const std::vector<float>& response)
         return x + y + z + in * 0.1848;
     };
 
-    for (const float in : response) { const double y = pink (a, b, c, in); sum += y * y; }
-    for (int i = 0; i < 20000; ++i) { const double y = pink (pa, pb, pc, i == 0 ? 1 : 0); own += y * y; }
+    // The filter rings on after a short response.
+    constexpr int ringing = 20000;
+    for (const float in : response)    { const double y = pink (a, b, c, in); sum += y * y; }
+    for (int i = 0; i < ringing; ++i)  { const double y = pink (a, b, c, 0); sum += y * y; }
+    for (int i = 0; i <= ringing; ++i) { const double y = pink (pa, pb, pc, i == 0 ? 1 : 0); own += y * y; }
     return sum / own;
 }
 
@@ -119,14 +122,14 @@ std::shared_ptr<const ImpulseOutline> outlineOf (const std::array<std::vector<fl
 }
 }
 
-void ImpulseShaper::load (const ImpulsePtr& wanted, double size, double sampleRate)
+void ImpulseShaper::load (const ImpulsePtr& wanted, double size, double sampleRate, double mostSeconds)
 {
     if (source == wanted && loadedSize == size && rate == sampleRate) return;
 
     source = wanted;
     loadedSize = size;
     rate = sampleRate;
-    for (std::size_t p = 0; p < loaded.size(); ++p) loaded[p] = stretched (source->paths[p], size * rate / source->sampleRate, (std::size_t) (longestSeconds * rate));
+    for (std::size_t p = 0; p < loaded.size(); ++p) loaded[p] = stretched (source->paths[p], size * rate / source->sampleRate, (std::size_t) (mostSeconds * rate));
     for (auto& band : bands) for (auto& path : band) path.clear();
 }
 
@@ -154,9 +157,9 @@ void ImpulseShaper::split()
     }
 }
 
-ShapedImpulse ImpulseShaper::shape (const ImpulsePtr& wanted, const ImpulseShape& s, double sampleRate)
+ShapedImpulse ImpulseShaper::shape (const ImpulsePtr& wanted, const ImpulseShape& s, double sampleRate, double mostSeconds)
 {
-    load (wanted, s.size, sampleRate);
+    load (wanted, s.size, sampleRate, mostSeconds);
     const bool isCrossed = s.isTrueStereo && source->hasCrossPaths();
     const std::size_t numPaths = isCrossed ? 4 : 2;
     Paths result;

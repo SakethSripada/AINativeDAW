@@ -61,8 +61,9 @@ KernelBuilder::Worker& KernelBuilder::worker()
     return instance;
 }
 
-KernelBuilder::KernelBuilder (StagedConvolver& c)
+KernelBuilder::KernelBuilder (StagedConvolver& c, Make m)
 {
+    state->make = std::move (m);
     state->convolver = &c;
     worker().add (state);
 }
@@ -79,23 +80,27 @@ KernelBuilder::~KernelBuilder()
     const std::scoped_lock wait (state->building);
 }
 
-void KernelBuilder::prepare (double sampleRate)
+void KernelBuilder::ask()
 {
+    if (state->rate > 0 && ! state->isOffline) worker().ask();
+}
+
+void KernelBuilder::prepare (double sampleRate, bool isOffline)
+{
+    state->isOffline = isOffline;
     if (state->rate.exchange (sampleRate) != sampleRate) ++state->version;
     state->build();
 }
 
-void KernelBuilder::want (int space, const ImpulseShape& s)
+void KernelBuilder::want (const Wish& values)
 {
-    const std::array values { (float) space, (float) s.size, (float) s.decay, (float) s.lowDecay, (float) s.highDecay, (float) s.attackSeconds, (float) s.length,
-                              s.isReversed ? 1.0f : 0.0f, s.isTrueStereo ? 1.0f : 0.0f };
     bool isNew = false;
-    for (std::size_t i = 0; i < values.size(); ++i) isNew |= state->wanted.values[i].exchange (values[i]) != values[i];
+    for (std::size_t i = 0; i < values.size(); ++i) isNew |= state->wanted[i].exchange (values[i]) != values[i];
     if (! isNew) return;
 
     // Whoever reads a mixture of old and new values finds this changed afterward and starts again.
     ++state->version;
-    if (state->rate > 0) worker().ask();
+    ask();
 }
 
 void KernelBuilder::setOwn (ImpulsePtr impulse)
@@ -106,7 +111,7 @@ void KernelBuilder::setOwn (ImpulsePtr impulse)
         state->own = std::move (impulse);
     }
     ++state->version;
-    if (state->rate > 0) worker().ask();
+    ask();
 }
 
 bool KernelBuilder::buildNow()          { return state->build(); }
@@ -125,8 +130,8 @@ bool KernelBuilder::State::build()
     while (isOutdated())
     {
         const unsigned now = version;
-        const auto value = [&] (std::size_t i) { return (double) wanted.values[i].load(); };
-        const ImpulseShape shape { value (1), value (2), value (3), value (4), value (5), value (6), value (7) > 0.5, value (8) > 0.5 };
+        Wish wish;
+        for (std::size_t i = 0; i < wish.size(); ++i) wish[i] = wanted[i];
         ImpulsePtr impulse;
         {
             const std::scoped_lock hold (mutex);
@@ -134,8 +139,7 @@ bool KernelBuilder::State::build()
             impulse = own;
         }
 
-        if (impulse == nullptr) impulse = SpaceLibrary::shared().space ((int) value (0));
-        auto made = shaper.shape (impulse, shape, rate);
+        auto made = make (wish, impulse, rate);
 
         const std::scoped_lock hold (mutex);
         if (convolver == nullptr) return false;

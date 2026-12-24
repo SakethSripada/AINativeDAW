@@ -1,0 +1,12 @@
+device = amp
+category = drive warm
+character = warm vintage
+tags = keys guitar
+
+model = Breakup
+gain = 30%
+middle = 60%
+cabinet = 1x12 Open
+sag = 60%
+room = 30%
+output = -1.5dB

@@ -112,11 +112,12 @@ ImpulsePtr makePlate (const PlateSpace& space, unsigned seed)
 
     auto result = std::make_shared<Impulse>();
     result->sampleRate = rate;
-    using P = ConvolutionKernel;
 
-    for (auto [path, from, to] : { std::array { (int) P::leftToLeft, 0, 0 }, { (int) P::leftToRight, 0, 1 }, { (int) P::rightToRight, 1, 1 }, { (int) P::rightToLeft, 1, 0 } })
+    makePaths ([&] (std::size_t path)
     {
-        auto& response = result->paths[(std::size_t) path];
+        using P = ConvolutionKernel;
+        const int from = path == P::leftToLeft || path == P::leftToRight ? 0 : 1, to = path == P::leftToLeft || path == P::rightToLeft ? 0 : 1;
+        auto& response = result->paths[path];
         response.assign (numFrames, 0.0f);
 
         WaveSum waves (Plate::size);
@@ -132,7 +133,7 @@ ImpulsePtr makePlate (const PlateSpace& space, unsigned seed)
             return density * plate.level.values[i] * (1 - Plate::fade (seconds)) * std::pow (10.0, -6 * seconds / plate.time.values[i]);
         };
         addNoise (response, rate, noise);
-    }
+    });
 
     return result;
 }

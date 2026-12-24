@@ -1,0 +1,14 @@
+device = amp
+category = drive hard
+character = dirty hard
+tags = keys guitar
+
+model = High Gain
+gain = 55%
+tight = 85%
+bass = 60%
+middle = 35%
+treble = 65%
+gate = 45%
+cabinet = 4x12 Closed
+output = -8.3dB

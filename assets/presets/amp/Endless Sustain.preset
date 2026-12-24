@@ -1,0 +1,13 @@
+device = amp
+category = drive hard
+character = dirty thick long
+tags = keys guitar
+
+model = High Gain
+gain = 100%
+middle = 90%
+treble = 30%
+sag = 60%
+cabinet = 4x12 Dark
+micPosition = 60%
+output = -4.5dB

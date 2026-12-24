@@ -40,13 +40,13 @@ class ImpulseShaper
 public:
     static constexpr double longestSeconds = 10;
 
-    ShapedImpulse shape (const ImpulsePtr&, const ImpulseShape&, double sampleRate);
+    ShapedImpulse shape (const ImpulsePtr&, const ImpulseShape&, double sampleRate, double mostSeconds = longestSeconds);
 
 private:
     static constexpr std::size_t numBands = 3;
     using Paths = std::array<std::vector<float>, ConvolutionKernel::numPaths>;
 
-    void load (const ImpulsePtr&, double size, double sampleRate);
+    void load (const ImpulsePtr&, double size, double sampleRate, double mostSeconds);
     void split();
 
     // Kept from one time to the next, as most changes need neither again.

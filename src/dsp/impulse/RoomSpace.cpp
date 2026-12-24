@@ -156,11 +156,12 @@ ImpulsePtr makeRoom (const RoomSpace& space, unsigned seed)
 
     auto result = std::make_shared<Impulse>();
     result->sampleRate = rate;
-    using P = ConvolutionKernel;
 
-    for (auto [path, from, to] : { std::array { (int) P::leftToLeft, 0, 0 }, { (int) P::leftToRight, 0, 1 }, { (int) P::rightToRight, 1, 1 }, { (int) P::rightToLeft, 1, 0 } })
+    makePaths ([&] (std::size_t path)
     {
-        auto& response = result->paths[(std::size_t) path];
+        using P = ConvolutionKernel;
+        const int from = path == P::leftToLeft || path == P::leftToRight ? 0 : 1, to = path == P::leftToLeft || path == P::rightToLeft ? 0 : 1;
+        auto& response = result->paths[path];
         response.assign (numFrames, 0.0f);
 
         if (space.swell == 0)
@@ -182,7 +183,7 @@ ImpulsePtr makeRoom (const RoomSpace& space, unsigned seed)
             return density * risen * box.powerAt (octave, seconds);
         };
         addNoise (response, rate, noise);
-    }
+    });
 
     return result;
 }

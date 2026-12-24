@@ -24,7 +24,11 @@ constexpr DataInfo texts[]
 };
 }
 
-ConvolutionDevice::ConvolutionDevice (ImpulseAudio::Reader reader) : readFile (reader)
+ConvolutionDevice::ConvolutionDevice (ImpulseAudio::Reader reader)
+    : readFile (reader), builder (convolver, [shaper = std::make_shared<ImpulseShaper>()] (const KernelBuilder::Wish& w, const ImpulsePtr& own, double rate)
+      {
+          return shaper->shape (own != nullptr ? own : SpaceLibrary::shared().space ((int) w[0]), { w[1], w[2], w[3], w[4], w[5], w[6], w[7] > 0.5f, w[8] > 0.5f }, rate);
+      })
 {
     for (auto& w : drifting.wander) w.reset (1);
     for (std::size_t i = 0; i < values.size(); ++i)
@@ -55,8 +59,8 @@ void ConvolutionDevice::setData (std::size_t, std::shared_ptr<const PreparedData
 void ConvolutionDevice::wantKernel()
 {
     using P = Parameters;
-    builder.want ((int) values[P::space], { values[P::size] * 0.01, values[P::decay] * 0.01, values[P::lowDecay], values[P::highDecay], values[P::attack] * 0.001,
-                                            values[P::length] * 0.01, isOn (P::reverse), isOn (P::trueStereo) });
+    builder.want ({ values[P::space], values[P::size] * 0.01f, values[P::decay] * 0.01f, values[P::lowDecay], values[P::highDecay], values[P::attack] * 0.001f,
+                    values[P::length] * 0.01f, values[P::reverse], values[P::trueStereo] });
 }
 
 void ConvolutionDevice::prepare (const Setup& setup)
@@ -70,7 +74,7 @@ void ConvolutionDevice::prepare (const Setup& setup)
     predelayTime.prepare (sampleRate, 0.03);
     cuts.prepare (sampleRate);
     convolver.prepare ((int) (ImpulseShaper::longestSeconds * sampleRate));
-    builder.prepare (sampleRate);
+    builder.prepare (sampleRate, isOffline);
 
     width.prepare (sampleRate, 0.03);
     lowDb.prepare (sampleRate, 0.1);

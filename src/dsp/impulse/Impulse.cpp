@@ -1,7 +1,15 @@
 #include "Impulse.h"
+#include <future>
 
 namespace daw::dsp
 {
+void makePaths (const std::function<void (std::size_t)>& make)
+{
+    std::array<std::future<void>, ConvolutionKernel::numPaths> parts;
+    for (std::size_t path = 0; path < parts.size(); ++path) parts[path] = std::async (std::launch::async, make, path);
+    for (auto& part : parts) part.get();
+}
+
 ImpulsePtr impulseFromAudio (const ImpulseAudio& audio, std::string& error)
 {
     using P = ConvolutionKernel;

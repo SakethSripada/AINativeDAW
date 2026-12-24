@@ -1,0 +1,13 @@
+device = amp
+category = drive parallel
+character = dirty wide
+tags = drum
+
+model = Crunch
+gain = 40%
+cabinet = 2x12 Open
+room = 90%
+micDistance = 90%
+spread = 100%
+mix = 45%
+output = 0.2dB

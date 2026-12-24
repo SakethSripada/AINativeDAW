@@ -131,6 +131,7 @@ struct Fields
         if (wants ("category") && isAmong (word, category))     return 8;
         if (wants ("character") && isAmong (word, characters))  return 6;
         if (wants ("genre") && isAmong (word, genres))          return 6;
+        if (wants ("device") && device.starts_with (word + " ")) return 7;       // "reverb" itself comes before other kinds of it
         if (wants ("device") && isAmong (word, device))         return 6;       // before those that only have one in their chain
         if (wants ("name") && isAmong (word, name))             return 5;
         if (wants ("name") && name.find (word) != std::string::npos) return 3;
