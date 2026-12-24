@@ -27,6 +27,7 @@
     screen also have the copying of that image, which isn't measured here. */
 // JUCE runs a message loop once or not at all, but slices and samples arrive as messages.
 namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoPendingMessages); }
+#include "RollShots.h"
 #include "ShellShots.h"
 #include "SoundShots.h"
 
@@ -610,6 +611,7 @@ int main (int argc, char** argv)
 {
     daw::MessageThread messageThread;
     if (argc == 3 && juce::String (argv[1]) == "shots") return daw::test::saveShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
+    if (argc == 3 && juce::String (argv[1]) == "roll") { daw::test::RollShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2])).saveAll(); return 0; }
     if (argc == 2 && juce::String (argv[1]) == "hand") return daw::test::measureByHand();
     if (argc == 3 && juce::String (argv[1]) == "sound") return daw::test::saveSoundShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
     if (argc == 2 && juce::String (argv[1]) == "auditions") return daw::test::measureAuditions();
