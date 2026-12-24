@@ -29,6 +29,9 @@ struct EditorTarget
     bool operator== (const EditorTarget&) const = default;
 };
 
+/** Whether a track is played by hits: one that is drums, or a row of a group of drums, whatever it plays. */
+bool isDrums (const Project&, int track);
+
 /** Of the clips that are meant, the one at the playhead, or else the nearest. Null if there is none. */
 const ClipItem* nearestClip (const Scene&, Ticks playhead, const std::function<bool (const ClipItem&)>& isMeant);
 

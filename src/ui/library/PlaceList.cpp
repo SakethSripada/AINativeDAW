@@ -18,7 +18,9 @@ void PlaceList::setEntries (std::vector<Entry> e)
 
 void PlaceList::setChosen (const std::string& id)
 {
-    if (std::exchange (current, id) != id) repaint();
+    if (current == id) return;          // which may be the same text, not only the same words
+    current = id;
+    repaint();
 }
 
 /** All of them are in sight, however low the window is. */
@@ -56,7 +58,8 @@ bool PlaceList::keyPressed (const juce::KeyPress& key)
     if (key == juce::KeyPress::rightKey || key == juce::KeyPress::returnKey) { if (onLeave) onLeave(); return true; }
     const int by = key == juce::KeyPress::upKey ? -1 : key == juce::KeyPress::downKey ? 1 : 0;
     if (by == 0) return false;
-    const int next = (int) (std::ranges::find (all, current, &Entry::id) - all.begin()) + by;
+    const auto now = std::ranges::find (all, current, &Entry::id);
+    const int next = now == all.end() ? 0 : (int) (now - all.begin()) + by;
     if (next >= 0 && next < (int) all.size()) choose (std::string (all[(std::size_t) next].id));
     return true;
 }

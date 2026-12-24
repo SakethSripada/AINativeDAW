@@ -54,6 +54,8 @@ int PickerGoal::deviceToSave() const
 SoundRows::Query PickerGoal::start (const std::string& lastPlace) const
 {
     SoundRows::Query q;
+    q.takesEffects = isForEffects();
+    q.takesSounds = ! q.takesEffects;
     if (isForEffects())
     {
         q.page = SoundRows::Page::effects;

@@ -83,7 +83,7 @@ TEST_CASE_METHOD (Beat, "a drum added to a recorded kit leaves its beat as it wa
 
     if (library::Catalog::get().find ("core-drums/Studio Kit"))
     {
-        run ("sound.use(t1, 'core-drums/Studio Kit')");
+        run ("sound.use('core-drums/Studio Kit', on=t1)");
         CHECK (notes().isEquivalentTo (written));
         CHECK (difference (heard, renderAudio (session.project())) > 0.01f);
         REQUIRE (session.undo());

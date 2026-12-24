@@ -50,6 +50,7 @@ public:
         std::string second;             // "electric piano"
         std::string feel, style;        // a character and a genre
         std::string device;             // only presets of this type of device
+        bool takesSounds = true, takesEffects = true;       // what a search may find on other pages
         library::SoundQuery files;      // its words are those for everything
 
         juce::String words() const      { return files.words.trim(); }

@@ -40,7 +40,7 @@ TEST_CASE ("the key of a few notes is found when they say enough", "[key]")
 TEST_CASE_METHOD (Song, "a phrase goes by the song's key, else by its notes", "[sounds][phrase]")
 {
     CHECK_FALSE (fitFor (session.project(), 0).key);
-    run ("song.tempo = 90; b = sound.add('Clean 808'); clip.add(b, at=1, len=2bar, notes='A1@1 C2@2 E2@3 G2@4 A1@5:2')");
+    run ("song.tempo = 90; b = sound.add('Clean 808'); clip.add(b, at=1, len=2bar, notes='A1@1 C2@2 E2@3 G2@4 | A1@1:2')");
     const auto fit = fitFor (session.project(), 0);
     REQUIRE (fit.key);
     CHECK (fit.key->toText() == "Am");

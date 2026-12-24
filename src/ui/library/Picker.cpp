@@ -25,12 +25,12 @@ Picker::Picker (Workspace& w, LibraryHost h, const PickerRequest& request)
     setFocusContainerType (FocusContainerType::keyboardFocusContainer);
 
     search.setIndents (26, 0);
-    search.onTextChange = [this] { rows.query.files.words = search.getText(); relist(); list.chooseFirst (false); };
+    search.onTextChange = [this] { searchFor (search.getText()); };
     search.onReturnKey = [this] { list.takeKeyboard(); if (list.chosen() == nullptr) list.chooseFirst(); else list.hear(); };
     search.onEscapeKey = [this] { if (search.isEmpty()) return close(); search.clear(); list.takeKeyboard(); };
     search.addKeyListener (&searchKeys);
 
-    places.onChoose = [this] (const std::string& id) { search.setText ({}, false); rows.query.files = {}; go (id); };
+    places.onChoose = [this] (const std::string& id) { search.setText ({}, false); rows.query.files = {}; before.clear(); go (id); };
     places.onLeave = [this] { if (showsInputs()) return addChosen (false); list.takeKeyboard(); if (list.chosen() == nullptr) list.chooseFirst(); };
 
     list.onList = [this] { rows.listPlace(); };
@@ -151,6 +151,23 @@ void Picker::go (const std::string& place)
     listSeconds();
     relist();
     show (nullptr);
+    (void) list.chooseFirst (false);
+}
+
+void Picker::searchFor (const juce::String& words)
+{
+    search.setText (words, false);
+    rows.query.files.words = words;
+
+    // Files have a search of their own, and only a drum can become a drum.
+    if (words.trim().isEmpty() && ! before.empty()) return go (std::exchange (before, {}));
+    if (words.trim().isNotEmpty() && before.empty() && places.chosen() != files && goal.what() != PickerGoal::What::drum)
+    {
+        before = places.chosen();
+        return go ({});
+    }
+
+    relist();
     (void) list.chooseFirst (false);
 }
 

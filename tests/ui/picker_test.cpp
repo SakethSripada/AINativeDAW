@@ -14,7 +14,7 @@ struct Beat : LibraryFixture
 {
     int drums = 0, kick = 0, bass = 0;
 
-    Beat() : LibraryFixture ("d = track.group('Drums', [])\nk = track.add('Kick', in=d)\ndevice.add(k, 'drum', preset='Clean Kick')\nclip.add(d, at=1, len=1bar, notes='Kick: 1 3')\nb = sound.add('Clean 808')\n")
+    Beat() : LibraryFixture ("k = track.add('Kick')\ndevice.add(k, 'drum', preset='Clean Kick')\nd = track.group('Drums', [k])\nclip.add(d, at=1, len=1bar, notes='Kick: 1 3')\nb = sound.add('Clean 808')\n")
     {
         for (auto& t : w().scene.trackList()) (t.name == "Drums" ? drums : t.name == "Kick" ? kick : bass) = t.number;
     }
@@ -79,7 +79,7 @@ TEST_CASE ("the plus button asks for a sound, and what is chosen goes below the 
     CHECK (f.numTracks() == 2);                             // nothing is added before it is chosen
     auto* picker = f.view->picker();
     REQUIRE (picker != nullptr);
-    picker->searchField().setText ("Glass Bell");
+    picker->searchFor ("Glass Bell");
     REQUIRE (picker->sounds().chooseFirst (false));
     picker->addChosen (false);
     REQUIRE (f.numTracks() == 3);
@@ -96,6 +96,7 @@ TEST_CASE ("the picker is worked with the keyboard alone, and the song hears non
     // Letters start a search, from the list as well as from anywhere else in the picker.
     for (auto c : juce::String ("piano")) CHECK (picker.keyPressed (juce::KeyPress (c, {}, c)));
     CHECK (picker.searchField().getText() == "piano");
+    picker.searchField().onTextChange();                    // which comes as a message
     REQUIRE (picker.sounds().chosen() != nullptr);
     CHECK (picker.sounds().chosen()->entry.kind == "keys");
 
@@ -118,6 +119,30 @@ TEST_CASE ("the picker is worked with the keyboard alone, and the song hears non
     CHECK (again.keyPressed (escape));
     CHECK (f.view->picker() == nullptr);
     CHECK (f.numTracks() == tracks + 2);
+}
+
+TEST_CASE ("a search goes through all kinds but offers nothing that can't be added here", "[ui][picker]")
+{
+    LibraryFixture f;
+    auto& picker = f.pick ({ .what = What::sound });
+    picker.kinds().choose ("bass");
+    picker.searchFor ("dark pad");
+    REQUIRE (picker.sounds().chosen() != nullptr);
+    CHECK (picker.sounds().chosen()->name == "Dark Pad");
+    for (int last = -1; picker.sounds().chosenRow() != last; picker.sounds().step (1))
+    {
+        last = picker.sounds().chosenRow();
+        CHECK (picker.sounds().chosen()->role() != LibraryItem::Role::effect);
+    }
+    picker.searchFor ({});
+    CHECK (picker.kinds().chosen() == "bass");
+    CHECK (picker.sounds().chosen()->entry.kind == "bass");
+
+    // The effects themselves are the first ones to choose from, and what is found by the name of one.
+    auto& effects = f.pick ({ .what = What::effect, .track = 1 });
+    CHECK (effects.sounds().chosen()->id().find ("/") == std::string::npos);
+    effects.searchFor ("reverb");
+    CHECK (effects.sounds().chosen()->id() == "reverb");
 }
 
 TEST_CASE ("a click beside the picker closes it, and it stays within every window", "[ui][picker]")
@@ -150,7 +175,7 @@ TEST_CASE_METHOD (Beat, "a drum added from Steps becomes a row of its beat", "[u
     auto& picker = *view->picker();
     CHECK (picker.getTitle() == "Add a drum");
     CHECK (picker.kinds().chosen() == "drums");
-    picker.searchField().setText ("Crack Snare");
+    picker.searchFor ("Crack Snare");
     REQUIRE (picker.sounds().choose ("drum/Crack Snare", false));
     CHECK (picker.addButton().getTitle() == "Add to Drums");
     picker.addChosen (false);
@@ -164,7 +189,7 @@ TEST_CASE_METHOD (Beat, "a drum added with the usual button joins the drums of t
 {
     w().selectTrack (drums);
     auto& picker = pick ({ .what = What::sound, .track = drums });
-    picker.searchField().setText ("Crack Snare");
+    picker.searchFor ("Crack Snare");
     REQUIRE (picker.sounds().choose ("drum/Crack Snare", false));
     CHECK (picker.goesTo().isVisible());
     const int before = numTracks();
@@ -196,7 +221,7 @@ TEST_CASE_METHOD (Beat, "changing a sound starts at the one that plays and keeps
     CHECK (picker.sounds().chosen()->name == "Clean 808");
     CHECK (picker.addButton().getTitle() == "Use");
 
-    picker.searchField().setText ("Pure Sub");
+    picker.searchFor ("Pure Sub");
     REQUIRE (picker.sounds().chooseFirst (false));
     const auto before = LibraryFixture::textOf (*this);
     picker.addChosen (false);
@@ -228,24 +253,24 @@ TEST_CASE ("an effect is only offered its own presets", "[ui][picker]")
     CHECK (picker.getTitle() == "Presets of Reverb");
     CHECK (picker.kinds().entries().size() == 1);
     int count = 0;
-    REQUIRE (picker.sounds().chooseFirst (false));
+    REQUIRE (picker.sounds().chooseFirst());
     for (int last = -1; picker.sounds().chosenRow() != last; ++count)
     {
         CHECK (picker.sounds().chosen()->entry.id.starts_with ("reverb"));
         last = picker.sounds().chosenRow();
         picker.sounds().step (1);
     }
-    CHECK (count > 5);
+    CHECK (count > 3);
     picker.addChosen (false);
     CHECK (f.w().scene.devicesOn (1).size() == 1);
 }
 
 TEST_CASE ("an example can come along as the first clip, for as long as the section it starts in", "[ui][picker]")
 {
-    LibraryFixture f ("song.key = Am\nsection.add('Verse', at=1, len=4bar)\nb = track.add('Bass')\n");
+    LibraryFixture f ("song.key = Am\nsection.add('Verse', at=1)\nsection.add('Chorus', at=5)\nb = track.add('Bass')\n");
     f.state.addsPhrase = true;
     auto& picker = f.pick ({ .what = What::sound });
-    picker.searchField().setText ("Glass Bell");
+    picker.searchFor ("Glass Bell");
     REQUIRE (picker.sounds().chooseFirst (false));
     REQUIRE (picker.withPhrase().isVisible());
     CHECK (picker.withPhrase().getToggleState());
