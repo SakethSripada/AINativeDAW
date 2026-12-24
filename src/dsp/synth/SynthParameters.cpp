@@ -15,7 +15,7 @@ constexpr std::string_view priorities[] { "Last", "Lowest", "Highest" };
 constexpr std::string_view glideModes[] { "Off", "Legato", "Always" };
 constexpr std::string_view glideScalings[] { "Fixed time", "Per octave" };
 constexpr std::string_view routings[] { "Serial", "Parallel" };
-constexpr std::string_view lfoShapes[] { "Sine", "Triangle", "Saw up", "Saw down", "Square", "Sample and hold", "Smooth random", "Steps", "Points" };
+constexpr std::string_view lfoShapes[] { "Sine", "Triangle", "Saw up", "Saw down", "Square", "Sample and hold", "Smooth random", "Curve" };
 constexpr std::string_view lfoModes[] { "Trigger", "Free", "One shot", "Envelope" };
 constexpr std::string_view lfoSyncs[] { "Hertz", "Tempo" };
 }
@@ -37,10 +37,15 @@ TableBuilder::TableBuilder()
     each (numFilters, "filter", "Filter ", [this] (int) { filter(); });
     each (numEnvelopes, "env", "Envelope ", [this] (int i) { envelope (i); });
     each (numLfos, "lfo", "LFO ", [this] (int) { lfo(); });
-    each (numModSlots, "mod", "Mod ", [this] (int) { modSlot(); });
+    each (numModSlots, "mod", "Connection ", [this] (int)
+    {
+        number ("amount", "amount", 0, 200, 100, Unit::percent, "How much of the connection with this number applies: 100 is as it is written.");
+    });
 
-    pitchDestination ("None");
-    pitchDestination ("Pitch");
+    section ({}, {});
+    texts();
+    pitchDestination ({}, "None");
+    pitchDestination ("pitch", "Pitch");
     destination (p::outputLevel);
 
     for (int i = 0; i < numFilters; ++i)
@@ -53,32 +58,9 @@ TableBuilder::TableBuilder()
 
     for (int i = 0; i < numLfos; ++i)
         destination (p::of (i, p::rate));
-
-    section ({}, {});
 }
 
-ParameterTable TableBuilder::finish()
-{
-    for (auto& d : table.destinations)
-        table.destinationNames.push_back (d.name);
-
-    for (int i = 0; i < numModSlots; ++i)
-    {
-        const auto setChoices = [&] (p::ModSlot which, std::span<const std::string_view> names)
-        {
-            auto& info = table.info[(std::size_t) p::of (i, which)];
-            info.choices = names;
-            info.max = (float) (names.size() - 1);
-        };
-
-        setChoices (p::source, table.sourceNames);
-        setChoices (p::via, table.sourceNames);
-        setChoices (p::destination, table.destinationNames);
-    }
-
-    return std::move (table);
-}
-
+ParameterTable TableBuilder::finish()       { return std::move (table); }
 std::string_view TableBuilder::keep (std::string text)      { return table.strings.emplace_back (std::move (text)); }
 
 void TableBuilder::section (const std::string& id, const std::string& name)
@@ -117,12 +99,20 @@ void TableBuilder::choice (std::string_view id, std::string_view name, std::span
 
 void TableBuilder::destination (int index)
 {
-    table.destinations.push_back ({ table.info[(std::size_t) index].name, index });
+    const auto& info = table.info[(std::size_t) index];
+    table.destinations.push_back ({ info.id, info.name, index });
 }
 
-void TableBuilder::pitchDestination (std::string_view name)
+void TableBuilder::pitchDestination (std::string_view id, std::string_view name)
 {
-    table.destinations.push_back ({ keep (std::string (name)), -1 });
+    table.destinations.push_back ({ keep (std::string (id)), keep (std::string (name)), -1 });
+}
+
+void TableBuilder::text (DataInfo info)
+{
+    info.id = keep (idPrefix + std::string (info.id));
+    info.name = keep (namePrefix + std::string (info.name));
+    table.data.push_back (info);
 }
 
 void TableBuilder::globals()
@@ -170,29 +160,27 @@ void TableBuilder::envelope (int index)
 
 void TableBuilder::lfo()
 {
-    choice ("shape", "shape", lfoShapes, 0, "The movement. Steps and Points draw it from the step values.");
+    choice ("shape", "shape", lfoShapes, 0, "The movement. Curve follows points of your own.");
     choice ("mode", "mode", lfoModes, 0, "Trigger restarts with each note, Free runs on, One shot and Envelope play once.");
     choice ("sync", "sync", lfoSyncs, 0, "Whether the speed is set in hertz or in note lengths.");
-    logarithmic ("rate", "rate", 0.01f, 100, 1, Unit::hertz, "Speed when not synced to the tempo.");
+    logarithmic ("rate", "rate", 0.01f, 100, 1, Unit::hertz, "Speed when not synced to the tempo. Connections to it move a synced speed as well, but not that of a free LFO.");
     choice ("length", "length", LfoLength::names, noteLengthIndex ("1/4"), "Length of one cycle when synced to the tempo.");
     number ("phase", "phase", 0, 360, 0, Unit::degrees, "Where in the shape it starts.");
     logarithmic ("delay", "delay", 0.001f, 10, 0.001f, Unit::seconds, "Wait before the movement starts. The lowest setting is none.");
     logarithmic ("rise", "rise", 0.001f, 10, 0.001f, Unit::seconds, "Time for the movement to reach full depth. The lowest setting is none.");
     number ("smoothing", "smoothing", 0, 200, 0, Unit::milliseconds, "Rounds off corners and jumps.");
-    whole ("steps", "step count", 1, numLfoSteps, 8, Unit::none, "How many step values one cycle uses.");
-
-    for (int i = 1; i <= numLfoSteps; ++i)
-        number ("step" + std::to_string (i), "step " + std::to_string (i), -100, 100, i % 2 == 1 ? 100.0f : -100.0f, Unit::percent,
-                "One value of the Steps and Points shapes.");
 }
 
-void TableBuilder::modSlot()
+void TableBuilder::texts()
 {
-    choice ("source", "source", {}, 0, "What moves the target.");
-    choice ("target", "target", {}, 0, "The setting being moved.");
-    number ("amount", "amount", -100, 100, 0, Unit::percent, "How far the source moves it, as a share of its whole range.");
-    number ("curve", "curve", -100, 100, 0, Unit::percent, "Bends the source: positive reacts early, negative late.");
-    choice ("via", "via", {}, 0, "A second source that scales the amount.");
+    text ({ "connections", "Connections", DataInfo::Kind::text,
+            "What moves what, and how far in the target's own unit, separated by commas. After the amount can follow via and a second source that scales it, and curve -100% to 100%.",
+            "LFO 1 > filter1.cutoff 2oct, Envelope 2 > pitch 12st via Velocity curve 30%" });
+    text ({ "macroNames", "Macro names", DataInfo::Kind::text, "What the eight macros are called, separated by commas.", "Tone, Movement" });
+
+    for (int i = 1; i <= numLfos; ++i)
+        text ({ keep ("lfo" + std::to_string (i) + ".curve"), keep ("LFO " + std::to_string (i) + " curve"), DataInfo::Kind::curve,
+                "One cycle of the shape Curve: places from 0 to 1 with values from -1 to 1. ~.5 bends the way to the next point, _ holds.", "0=1~-.5 1/2=-.2_ .75=1 1=-1" });
 }
 
 void TableBuilder::sources()
@@ -207,7 +195,8 @@ void TableBuilder::sources()
     numbered ("Envelope", numEnvelopes);
     numbered ("LFO", numLfos);
     numbered ("Macro", numMacros);
-    table.sourceNames.insert (table.sourceNames.end(), { "Velocity", "Note", "Random", "Pressure", "Timbre", "Mod wheel" });
+    table.sourceNames.insert (table.sourceNames.end(), { "Velocity", "Note", "Random", "Pressure", "Timbre", "Mod wheel",
+                                                         "Release velocity", "Random 2", "Alternate" });
 }
 
 float toNormal (const ParameterInfo& p, float value)

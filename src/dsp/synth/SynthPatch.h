@@ -2,7 +2,7 @@
 
 #include "dsp/control/Envelope.h"
 #include "dsp/control/Lfo.h"
-#include "dsp/synth/SynthParameters.h"
+#include "dsp/synth/Connections.h"
 #include <span>
 
 namespace daw::dsp::polysynth
@@ -30,6 +30,7 @@ public:
     void prepare (double sampleRate, int samplesPerTick);
 
     void set (std::size_t index, float value);
+    void setConnections (const ConnectionList& list)            { wanted = list.slots; }
 
     /** Finishes every movement now. For when nothing is sounding. */
     void settle();
@@ -62,13 +63,13 @@ public:
 private:
     struct Slot
     {
-        int source = 0, destination = 0, via = 0;
-        float fade = 0;                 // rises to 1 while the connection stays the same
+        Connection now;                 // its amount and curve follow those that are wanted
+        float fade = 0;                 // rises to 1 while the ends of the connection stay the same
     };
 
     int optionalSamples (int parameterIndex) const;
     void refresh (std::size_t index);
-    void updateSlots (float fadeStep);
+    void updateSlots (float fadeStep, float follow);
 
     const ParameterTable& table;
     std::vector<float> targets, values, normalTargets, followers, normals;     // one for each parameter
@@ -79,6 +80,7 @@ private:
     std::vector<int> destinationOf;             // for each parameter, or -1
     Destinations destinationValues {}, destinationNormals {};
 
+    std::array<Connection, numModSlots> wanted {};
     std::array<Slot, numModSlots> modSlots {};
     std::array<ActiveSlot, numModSlots> active {};
     std::size_t numActive = 0;

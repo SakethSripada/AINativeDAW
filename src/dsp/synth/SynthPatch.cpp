@@ -71,7 +71,7 @@ void Patch::settle()
     for (std::size_t i = 0; i < values.size(); ++i)
         refresh (i);
 
-    updateSlots (1.0f);
+    updateSlots (1.0f, 1.0f);
 }
 
 void Patch::tick()
@@ -102,47 +102,52 @@ void Patch::tick()
     }
 
     numMoving = kept;
-    updateSlots (slotFadeStep);
+    updateSlots (slotFadeStep, smoothing);
 }
 
-void Patch::updateSlots (float fadeStep)
+void Patch::updateSlots (float fadeStep, float follow)
 {
-    namespace p = parameter;
     numActive = numMoved = 0;
     usedSources.fill (false);
     isMoved.fill (false);
     movedEnvelopes.fill (false);
 
-    for (int i = 0; i < numModSlots; ++i)
+    for (std::size_t i = 0; i < modSlots.size(); ++i)
     {
-        auto& slot = modSlots[(std::size_t) i];
-        const int from = whole (p::of (i, p::source)), to = whole (p::of (i, p::destination)), via = whole (p::of (i, p::via));
+        auto& slot = modSlots[i];
+        auto& now = slot.now;
+        const auto& goal = wanted[i];
+        const auto isSame = [&] { return goal.source == now.source && goal.destination == now.destination && goal.via == now.via; };
 
         // A new connection waits until the old one has faded away.
-        if (from != slot.source || to != slot.destination || via != slot.via)
+        if (! isSame())
         {
             slot.fade -= fadeStep;
 
-            if (slot.fade <= 0.0f || slot.source == source::none || slot.destination == destination::none)
-                slot = { from, to, via, 0.0f };
+            if (slot.fade <= 0.0f || ! now.isUsed())
+                slot = { goal, 0.0f };
         }
 
-        if (from == slot.source && to == slot.destination && via == slot.via)
+        if (isSame())
+        {
             slot.fade = std::min (1.0f, slot.fade + fadeStep);
+            now.amount += (goal.amount - now.amount) * follow;
+            now.curve += (goal.curve - now.curve) * follow;
+        }
 
-        const float amount = value (p::of (i, p::amount)) * 0.01f * slot.fade;
+        const float amount = now.amount * value (parameter::amounts + (int) i) * 0.01f * slot.fade;
 
-        if (slot.source == source::none || slot.destination == destination::none || amount == 0.0f)
+        if (! now.isUsed() || amount == 0.0f)
             continue;
 
-        active[numActive++] = { slot.source, slot.destination, slot.via, amount, std::exp2 (-0.04f * value (p::of (i, p::curve))) };
-        usedSources[(std::size_t) slot.source] = usedSources[(std::size_t) slot.via] = true;
+        active[numActive++] = { now.source, now.destination, now.via, amount, std::exp2 (-0.04f * now.curve) };
+        usedSources[(std::size_t) now.source] = usedSources[(std::size_t) now.via] = true;
 
-        if (! std::exchange (isMoved[(std::size_t) slot.destination], true))
+        if (! std::exchange (isMoved[(std::size_t) now.destination], true))
         {
-            moved[numMoved++] = slot.destination;
+            moved[numMoved++] = now.destination;
 
-            if (const int e = slot.destination - destination::envelopeBase; e >= 0 && e < numEnvelopes * destination::numPerEnvelope)
+            if (const int e = now.destination - destination::envelopeBase; e >= 0 && e < numEnvelopes * destination::numPerEnvelope)
                 movedEnvelopes[(std::size_t) (e / destination::numPerEnvelope)] = true;
         }
     }
@@ -197,15 +202,11 @@ LfoSettings Patch::lfo (int i, double beatsPerMinute) const
     s.delay = optionalSamples (p::of (i, p::lfoDelay));
     s.rise = optionalSamples (p::of (i, p::rise));
     s.smoothing = (double) value (p::of (i, p::smoothing)) * 0.001 * rate;
-    s.numSteps = whole (p::of (i, p::numSteps));
 
     if (whole (p::of (i, p::sync)) == 1)
         s.cyclesPerSample = beatsPerMinute / 60.0 / LfoLength::beats (whole (p::of (i, p::length))) / rate;
     else
         s.cyclesPerSample = (double) value (p::of (i, p::rate)) / rate;
-
-    for (int step = 0; step < numLfoSteps; ++step)
-        s.steps[(std::size_t) step] = value (p::of (i, p::steps) + step) * 0.01f;
 
     return s;
 }

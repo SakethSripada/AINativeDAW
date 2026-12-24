@@ -12,7 +12,7 @@
 namespace daw::dsp::polysynth
 {
 constexpr int numFilters = 2, numEnvelopes = 4, numLfos = 6;
-constexpr int numMacros = 8, numModSlots = 64, numLfoSteps = 16, maxVoices = 64;
+constexpr int numMacros = 8, numModSlots = 64, maxVoices = 64;
 
 namespace parameter
 {
@@ -27,19 +27,17 @@ enum Global : int
 
 enum Filter : int { filterOn, filterType, cutoff, resonance, drive, morph, keyTracking, mix, numPerFilter };
 enum Envelope : int { delay, attack, hold, decay, sustain, release, attackCurve, decayCurve, numPerEnvelope };
-enum Lfo : int { shape, lfoMode, sync, rate, length, startPhase, lfoDelay, rise, smoothing, numSteps, steps, numPerLfo = steps + numLfoSteps };
-enum ModSlot : int { source, destination, amount, curve, via, numPerSlot };
+enum Lfo : int { shape, lfoMode, sync, rate, length, startPhase, lfoDelay, rise, smoothing, numPerLfo };
 
 constexpr int filterBase = numGlobals;
 constexpr int envelopeBase = filterBase + numFilters * numPerFilter;
 constexpr int lfoBase = envelopeBase + numEnvelopes * numPerEnvelope;
-constexpr int modBase = lfoBase + numLfos * numPerLfo;
-constexpr int numShared = modBase + numModSlots * numPerSlot;
+constexpr int amounts = lfoBase + numLfos * numPerLfo;           // one for each connection
+constexpr int numShared = amounts + numModSlots;
 
 constexpr int of (int i, Filter p)          { return filterBase + i * numPerFilter + p; }
 constexpr int of (int i, Envelope p)        { return envelopeBase + i * numPerEnvelope + p; }
 constexpr int of (int i, Lfo p)             { return lfoBase + i * numPerLfo + p; }
-constexpr int of (int i, ModSlot p)         { return modBase + i * numPerSlot + p; }
 }
 
 enum class PlayMode { poly, mono, legato };
@@ -49,12 +47,19 @@ enum class Routing { serial, parallel };
 
 inline constexpr std::string_view routeNames[] { "Both filters", "Filter 1", "Filter 2", "Direct" };
 
+/** The texts that every synth has, by their place in Processor::data(). An instrument's own follow. */
+namespace text
+{
+constexpr int connections = 0, macroNames = 1, lfoCurve = 2, numShared = lfoCurve + numLfos;
+}
+
 /** Where modulation comes from. */
 namespace source
 {
 constexpr int none = 0, envelope = 1, lfo = envelope + numEnvelopes, macro = lfo + numLfos;
 constexpr int velocity = macro + numMacros, note = velocity + 1, random = note + 1;
-constexpr int pressure = random + 1, timbre = pressure + 1, wheel = timbre + 1, count = wheel + 1;
+constexpr int pressure = random + 1, timbre = pressure + 1, wheel = timbre + 1;
+constexpr int releaseVelocity = wheel + 1, secondRandom = releaseVelocity + 1, alternate = secondRandom + 1, count = alternate + 1;
 }
 
 /** What modulation can move in every synth. An instrument adds its own after these. */
@@ -79,6 +84,9 @@ constexpr int of (int i, Envelope d)        { return envelopeBase + i * numPerEn
 constexpr float pitchRange = 48;
 }
 
+/** What the shape Curve plays until somebody draws one: a fall that starts fast. */
+inline constexpr std::string_view defaultLfoCurve = "0=1~-.4 1=-1";
+
 /** Decibel levels at or below this are silent. */
 constexpr float silentDb = -60;
 
@@ -87,13 +95,15 @@ struct ParameterTable
 {
     struct Destination
     {
-        std::string_view name;
+        std::string_view id, name;
         int parameter = -1;             // none for the pitches
     };
 
     std::vector<ParameterInfo> info;
     std::vector<char> isStepped;        // true for lists and whole numbers, which change at once instead of gliding
     std::vector<Destination> destinations;
+    std::vector<std::string_view> sourceNames;
+    std::vector<DataInfo> data;
 
     ParameterTable() = default;
     ParameterTable (ParameterTable&&) = default;
@@ -102,7 +112,6 @@ struct ParameterTable
 private:
     friend class TableBuilder;
     std::deque<std::string> strings;
-    std::vector<std::string_view> sourceNames, destinationNames;
 };
 
 /** Puts a table together: the shared controls first, then those that the instrument adds. */
@@ -120,7 +129,8 @@ public:
     void choice (std::string_view id, std::string_view name, std::span<const std::string_view> choices, int value, std::string_view text);
 
     void destination (int parameterIndex);
-    void pitchDestination (std::string_view name);
+    void pitchDestination (std::string_view id, std::string_view name);
+    void text (DataInfo);
 
     ParameterTable finish();
 
@@ -131,8 +141,8 @@ private:
     void filter();
     void envelope (int index);
     void lfo();
-    void modSlot();
     void sources();
+    void texts();
 
     ParameterTable table;
     std::string idPrefix, namePrefix;

@@ -16,7 +16,7 @@ public:
     static std::unique_ptr<Processor> create();
 
     std::string_view id() const override                                { return "wavetable"; }
-    std::string_view name() const override                              { return "Wavetable"; }
+    std::string_view name() const override                              { return "Synth"; }
     void prepare (const Setup&) override;
 
     /** Plays a table of the user's instead of the chosen built-in one. Null goes back. Safe while

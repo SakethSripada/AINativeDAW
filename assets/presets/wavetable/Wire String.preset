@@ -20,9 +20,6 @@ filter1.cutoff = 261.6Hz
 filter1.keyTracking = 100%
 filter1.resonance = 97%
 filter1.morph = 35%
-mod1.source = Envelope 2
-mod1.target = Noise level
-mod1.amount = 0%
 level = 4.9dB
 
 [utility]

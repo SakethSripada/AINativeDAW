@@ -40,25 +40,17 @@ private:
     void draw (juce::Graphics&) override;
 };
 
-/** One cycle of an LFO. Shapes made of steps are drawn with the pointer. */
+/** One cycle of an LFO with a fixed shape. */
 class LfoDisplay final : public DeviceDisplay
 {
 public:
     LfoDisplay (ShownDevice& d, int lfo) : DeviceDisplay (d), prefix ("lfo" + std::to_string (lfo) + ".") {}
 
-    void mouseDrag (const juce::MouseEvent&) override;
-    void mouseUp (const juce::MouseEvent&) override;
-    Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
+    Hint hintAt (juce::Point<int>, juce::ModifierKeys) override     { return { "LFO", { { "Shape: Curve", "Draw your own" } } }; }
 
 private:
     const std::string prefix;
-    std::map<int, double> drawn;            // steps set by this press, by number from 1
-
-    bool hasSteps() const;
-    void drawStep (juce::Point<float>);
-    dsp::LfoSettings settings() const;
 
     void draw (juce::Graphics&) override;
-    void press (const juce::MouseEvent&) override;
 };
 }

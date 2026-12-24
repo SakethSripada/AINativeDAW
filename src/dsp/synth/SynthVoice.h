@@ -128,6 +128,7 @@ public:
     {
         std::int32_t id = 0;
         float pitch = 60, velocity = 0.8f, pan = 0, bend = 0;
+        bool isOdd = false;                     // every other note is
     };
 
     /** The filters' delay memory: one span for each combination of slot, choice and channel. */
@@ -139,7 +140,7 @@ public:
     bool hasSound() const                       { return sound != nullptr; }
 
     void start (const Note&, double startPitch, std::uint64_t randomSeed);
-    void release();
+    void release (float releaseVelocity);
     void fadeOut (int samples)                  { fade.start (samples); }
 
     /** Silences the voice at once. */
@@ -207,7 +208,8 @@ private:
 
     State state = State::idle;
     std::int32_t noteNumber = 0;
-    float velocity = 0, pan = 0;
+    float velocity = 0, releaseVelocity = 0, pan = 0;
+    bool isOdd = false;
     Expression heard;                           // on its way to the expression
     std::uint64_t seed = 0;
     Random random;

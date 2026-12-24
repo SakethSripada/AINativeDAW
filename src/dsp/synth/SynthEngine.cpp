@@ -11,7 +11,7 @@ namespace p = parameter;
 namespace
 {
 constexpr double audibleHz = 20000, lowestCombHz = 27.5;
-constexpr double changeFadeSeconds = 0.010, bendSeconds = 0.004;
+constexpr double changeFadeSeconds = 0.010, bendSeconds = 0.004, curveChangeSeconds = 0.005;
 
 /** Divides what leaves the first filter between the second filter and the output. */
 void splitFirstFilter (VoiceBuffers& buffers, float outputShare, float shareStep, int numSamples)
@@ -83,6 +83,9 @@ void SynthEngine::reset()
     bendTarget = pressureTarget = wheelTarget = 0;
     context.bendSemitones = context.channelPressure = context.wheel = 0;
     freeCycles.fill (0.0);
+    isOddNote = false;
+    takeTexts();
+    curveFades.fill (0);
     patch.settle();
     refreshContext (false);
     playingVoices = 0;
@@ -195,7 +198,14 @@ void SynthEngine::updateFreeLfos (const Transport& transport, int position)
 
     for (std::size_t i = 0; i < context.lfos.size(); ++i)
     {
-        context.lfos[i] = patch.lfo ((int) i, transport.beatsPerMinute);
+        auto& lfo = context.lfos[i];
+        lfo = patch.lfo ((int) i, transport.beatsPerMinute);
+        const auto* drawn = curves[i].latest().get();
+        lfo.curve = drawn != nullptr ? &drawn->curve : nullptr;
+
+        if (curveFades[i] > 0 && lfo.shape == LfoShape::curve)
+            lfo.smoothing = std::max (lfo.smoothing, curveChangeSeconds * context.sampleRate);
+
         const bool isSynced = patch.whole (p::of ((int) i, p::sync)) == 1;
 
         if (isSynced && transport.isPlaying)
@@ -208,6 +218,8 @@ void SynthEngine::updateFreeLfos (const Transport& transport, int position)
 void SynthEngine::process (Block& block)
 {
     const ScopedNoDenormals noDenormals;
+
+    takeTexts();
 
     bool isSilent = true;
     voices.forEachActive ([&] (Voice&) { isSilent = false; });
@@ -275,6 +287,9 @@ void SynthEngine::process (Block& block)
 
         for (std::size_t i = 0; i < freeCycles.size(); ++i)
             freeCycles[i] += length * context.lfos[i].cyclesPerSample;
+
+        for (auto& fade : curveFades)
+            fade = std::max (0, fade - length);
 
         position += length;
         samplesToTick -= length;

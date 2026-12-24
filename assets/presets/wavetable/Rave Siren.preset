@@ -3,7 +3,7 @@ category = lead rave
 character = detuned dirty wide
 genres = techno hyperpop
 macro1 = Tone: wavetable.osc1.position 35%..70%
-macro2 = Movement: wavetable.mod1.amount 0%..87.5%
+macro2 = Movement: wavetable.mod1.amount 0%..100%
 macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.025s..0.2s
 
 [wavetable]
@@ -21,19 +21,12 @@ sub.level = -12dB
 glideMode = Always
 glideTime = 60ms
 mode = Legato
-mod1.source = LFO 1
-mod1.target = Osc 1 position
-mod1.amount = 35%
+connections = LFO 1 > osc1.position 87.5%, Envelope 2 > pitch 9.6st, LFO 1 > pitch .288st
+mod1.amount = 40%
 lfo1.rate = 7Hz
 lfo1.shape = Triangle
-mod2.source = Envelope 2
-mod2.target = Pitch
-mod2.amount = 20%
 env2.attack = 0.03s
 env2.decay = 0.25s
-mod3.source = LFO 1
-mod3.target = Pitch
-mod3.amount = 0.6%
 
 [delay]
 sync = Off

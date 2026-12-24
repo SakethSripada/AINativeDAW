@@ -21,7 +21,7 @@ public:
 protected:
     ShownDevice& device;
     const int index;
-    const juce::String label;
+    juce::String label;
 
     const dsp::ParameterInfo& info() const      { return device.info (index); }
     float value() const                         { return device.value (index); }
@@ -44,6 +44,8 @@ public:
 
     void refresh() override;
     void setArcColour (juce::Colour c)          { knob.setArcColour (c); }
+    const juce::String& name() const            { return label; }
+    void setLabel (const juce::String& l)       { if (label != l) { label = l; repaint(); } }
     Knob& face()                                { return knob; }
 
     /** Another row for the menu of the right mouse button. */

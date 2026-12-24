@@ -17,12 +17,7 @@ glideMode = Always
 glideTime = 45ms
 env2.attack = 0.01s
 env2.decay = 0.3s
-mod1.source = Envelope 2
-mod1.target = Osc 1 position
-mod1.amount = 35%
-mod2.source = Envelope 3
-mod2.target = Pitch
-mod2.amount = -25%
+connections = Envelope 2 > osc1.position 35%, Envelope 3 > pitch -12st
 env3.decay = 0.05s
 
 [saturator]

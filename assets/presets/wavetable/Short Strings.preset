@@ -19,16 +19,11 @@ env1.release = 0.14s
 noise.type = Breath
 noise.level = -60dB
 env3.decay = 0.04s
-mod1.source = Envelope 3
-mod1.target = Noise level
-mod1.amount = 34%
+connections = Envelope 3 > noise.level 22.44dB, Envelope 2 > filter1.cutoff 1.554oct
 filter1.on = On
 filter1.type = Low pass 12
 filter1.cutoff = 2.6kHz
 env2.decay = 0.12s
-mod2.source = Envelope 2
-mod2.target = Filter 1 cutoff
-mod2.amount = 14%
 
 [reverb]
 mode = Hall

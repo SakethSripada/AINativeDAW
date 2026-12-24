@@ -28,15 +28,8 @@ filter1.mix = 65%
 lfo1.sync = Tempo
 lfo1.length = 1/8
 lfo1.shape = Triangle
-mod1.source = LFO 1
-mod1.target = Osc 1 position
+connections = LFO 1 > osc1.position 100%, LFO 1 > filter1.morph 45%, LFO 1 > osc1.modAmount 20%
 mod1.amount = 45%
-mod2.source = LFO 1
-mod2.target = Filter 1 morph
-mod2.amount = 45%
-mod3.source = LFO 1
-mod3.target = Osc 1 modulation amount
-mod3.amount = 20%
 velocity = 100%
 
 [saturator]

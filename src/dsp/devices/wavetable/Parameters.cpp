@@ -19,9 +19,9 @@ void addOscillator (TableBuilder& b, bool isFirst)
     b.whole ("octave", "octave", -4, 4, 0, Unit::none, "Shifts the oscillator by octaves.");
     b.whole ("semitones", "semitones", -12, 12, 0, Unit::semitones, "Shifts the oscillator by semitones.");
     b.number ("fine", "fine tune", -100, 100, 0, Unit::cents, "Shifts the oscillator by less than a semitone.");
-    b.whole ("unison", "unison", 1, maxUnison, 1, Unit::none, "How many copies play together. More sounds thicker, at the same loudness.");
-    b.number ("detune", "detune", 0, 100, 15, Unit::cents, "How far apart in pitch the outermost copies are from the centre.");
-    b.number ("detuneCurve", "detune curve", 1, 2, 1, Unit::none, "Higher values gather the copies near the centre pitch.");
+    b.whole ("unison", "unison", 1, maxUnison, 1, Unit::none, "How many copies play together. More is thicker, not louder.");
+    b.number ("detune", "detune", 0, 100, 15, Unit::cents, "How far the outermost copies are out of tune.");
+    b.number ("detuneCurve", "detune curve", 1, 2, 1, Unit::none, "Higher gathers the copies near the centre pitch.");
     b.number ("blend", "blend", 0, 100, 75, Unit::percent, "Balance between the centre copies and the detuned ones. All are equal at 75.");
     b.number ("spread", "spread", 0, 100, 80, Unit::percent, "How widely the copies are placed in stereo.");
     b.number ("positionSpread", "position spread", 0, 100, 0, Unit::percent, "Gives each copy a different place in the table.");
@@ -29,7 +29,7 @@ void addOscillator (TableBuilder& b, bool isFirst)
     b.choice ("warpMode", "warp mode", warps, 0, "How warp reshapes the waveform.");
     b.number ("warp", "warp", 0, 100, 0, Unit::percent, "How strongly the waveform is reshaped.");
     b.choice ("modMode", "modulation mode", modModes, 0, "Lets another source modulate this oscillator's phase, frequency or amplitude.");
-    b.choice ("modSource", "modulation source", modInputs, 0, "What modulates this oscillator. The source is heard here even when its level is down.");
+    b.choice ("modSource", "modulation source", modInputs, 0, "What modulates this oscillator, also when its own level is down.");
     b.number ("modAmount", "modulation amount", 0, 100, 0, Unit::percent, "Depth of the modulation from the other source.");
     b.number ("phase", "phase", 0, 360, 0, Unit::degrees, "Where in the waveform a note starts.");
     b.number ("randomPhase", "random phase", 0, 100, 100, Unit::percent, "How much the starting point varies from note to note.");
@@ -65,7 +65,7 @@ ParameterTable build()
     addSubAndNoise (b);
 
     for (int i = 0; i < numOscillators; ++i)
-        b.pitchDestination ("Osc " + std::to_string (i + 1) + " pitch");
+        b.pitchDestination ("osc" + std::to_string (i + 1) + ".pitch", "Osc " + std::to_string (i + 1) + " pitch");
 
     for (int i = 0; i < numOscillators; ++i)
         for (auto d : { p::position, p::fine, p::detune, p::blend, p::spread, p::warp, p::modAmount, p::level, p::pan })

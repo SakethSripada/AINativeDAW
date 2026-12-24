@@ -194,7 +194,7 @@ TEST_CASE_METHOD (Mix, "effects from the browser go between the slots of a strip
     REQUIRE (session.run (onFader->script.toStdString(), {}));
     CHECK (scene().devicesOn (1).back().type == "reverb");
 
-    BrowserItem synth { .kind = BrowserItem::Kind::device, .name = "Wavetable" };
+    BrowserItem synth { .kind = BrowserItem::Kind::device, .name = "Synth" };
     synth.device = "wavetable";
     synth.isInstrument = true;
     CHECK_FALSE (strip (masterChannel).dropAt ({ 20, 100 }, { synth }));

@@ -1,6 +1,7 @@
 #include "EngineFixture.h"
 #include "UiFixture.h"
 #include "commands/PresetCommands.h"
+#include "commands/Properties.h"
 #include "commands/Query.h"
 #include "ui/devices/DeviceActions.h"
 #include "ui/devices/GenericView.h"
@@ -42,6 +43,11 @@ struct Rack : UiFixture
     {
         ShownDevice shown (view->state(), device);
         return shown.value (id);
+    }
+
+    std::string text (int device, const std::string& id)
+    {
+        return commands::findProperty (session.project(), deviceRef (device), id)->get (session.project(), deviceRef (device));
     }
 
     std::vector<std::string> chain (int track)
@@ -276,15 +282,95 @@ TEST_CASE ("dropping a source of modulation on a knob connects it once", "[ui][d
         INFO (times);
         UiFixture::drag (chip, { 5, 5 }, chip.getLocalPoint (cutoff, juce::Point<int> (20, 15)));
         CHECK (rack.session.revision() == revision + 1);
-        CHECK (rack.value (1, "mod1.source") == Approx (dsp::wavetable::source::lfo));
-        CHECK (rack.value (1, "mod1.target") == Approx (ModulationMap::targetFor ("filter1.cutoff")));
-        CHECK (rack.value (1, "mod1.amount") == Approx (50));
-        CHECK (rack.value (1, "mod2.source") == Approx (0));
+        CHECK (rack.text (1, "connections") == "LFO 1 > filter1.cutoff 2oct");
     }
 
     // Dropped beside every knob, nothing happens.
     UiFixture::drag (chip, { 5, 5 }, { 5, 100 });
     CHECK (rack.session.revision() == revision + 1);
+}
+
+TEST_CASE ("a connection is changed in its row, in the unit of what it moves", "[ui][devices][wavetable]")
+{
+    Rack rack ("d = device.add(a, 'wavetable')\ndevice.connect(d, 'LFO 1', 'pitch', 1st)\ndevice.connect(d, 'Envelope 2', 'filter1.cutoff', 2oct)");
+    auto& synth = dynamic_cast<WavetableView&> (rack.body (1));
+    synth.chip (dsp::wavetable::source::velocity)->onChoose();      // has nothing to set, so the list shows
+    rack.frame();
+
+    auto& list = *UiFixture::find<ModulationList> (synth);
+    std::vector<SliderBar*> bars;
+    const std::function<void (juce::Component&)> search = [&] (juce::Component& c)
+    {
+        for (auto* child : c.getChildren())
+        {
+            if (auto* bar = dynamic_cast<SliderBar*> (child)) bars.push_back (bar);
+            search (*child);
+        }
+    };
+    search (list);
+    REQUIRE (bars.size() == 4);             // amount and curve of each
+    CHECK (bars[0]->text() == "+1.0 st");
+    CHECK (bars[2]->text() == "+2.0 oct");
+    CHECK (*bars[2]->spec().read ("-3") == Approx (-3 / std::log2 (2200.0)));
+    CHECK (*bars[0]->spec().read ("12 st") == Approx (0.25));
+
+    const auto revision = rack.session.revision();
+    UiFixture::drag (*bars[0], { 40, 8 }, { 40 + bars[0]->getWidth() / 8, 8 });
+    CHECK (rack.session.revision() == revision + 1);
+    const auto after = rack.text (1, "connections");
+    CHECK (after.starts_with ("LFO 1 > pitch 12."));                // an eighth of the bar is a quarter of 48 semitones
+    CHECK (after.ends_with (", Envelope 2 > filter1.cutoff 2oct"));
+}
+
+TEST_CASE ("the shape Curve of an LFO is drawn with points", "[ui][devices][wavetable]")
+{
+    Rack rack ("d = device.add(a, 'wavetable')\nd.lfo1.shape = 'Curve'\nd.lfo1.curve = '0=1 1=-1'");
+    auto& synth = dynamic_cast<WavetableView&> (rack.body (1));
+    synth.chip (dsp::wavetable::source::lfo)->onChoose();
+    rack.frame();
+
+    CurveEditor* editor = nullptr;
+    const std::function<void (juce::Component&)> search = [&] (juce::Component& c)
+    {
+        for (auto* child : c.getChildren())
+        {
+            if (auto* e = dynamic_cast<CurveEditor*> (child); e != nullptr && e->isShowing()) editor = e;
+            if (auto* e = dynamic_cast<CurveEditor*> (child); e != nullptr && editor == nullptr && e->isVisible() && e->getParentComponent()->isVisible()) editor = e;
+            search (*child);
+        }
+    };
+    search (synth);
+    REQUIRE (editor != nullptr);
+
+    const auto end = editor->positionOf (1, -1).toInt();
+    const auto revision = rack.session.revision();
+    UiFixture::drag (*editor, end, editor->positionOf (1, 0).toInt());
+    CHECK (rack.text (1, "lfo1.curve") == "0=1 1=0");
+    CHECK (rack.session.revision() == revision + 1);
+    REQUIRE (rack.session.undo());
+    rack.frame();
+    CHECK (editor->curve().toString() == "0=1 1=-1");
+
+    // Escape takes the drag back, and moving on without letting go changes nothing.
+    UiFixture::drag (*editor, end, editor->positionOf (1, 0).toInt(), Rack::left, false);
+    CHECK (rack.body (1).cancelDrag());
+    rack.frame();
+    editor->mouseDrag (UiFixture::event (*editor, end.translated (0, -30), end));
+    editor->mouseUp (UiFixture::event (*editor, end.translated (0, -30), end));
+    CHECK (rack.text (1, "lfo1.curve") == "0=1 1=-1");
+}
+
+TEST_CASE ("macros carry the names that the sound gives them", "[ui][devices][wavetable]")
+{
+    Rack rack ("d = device.add(a, 'wavetable')\nd.macroNames = 'Tone, Movement'");
+    ShownDevice shown (rack.view->state(), 1);
+    MacroPage page (shown);
+    page.refresh();
+    std::vector<juce::String> names;
+    for (auto* c : page.getChildren()) names.push_back (dynamic_cast<ParameterKnob&> (*c).name());
+    REQUIRE (names.size() == 8);
+    CHECK (names[1] == "Movement");
+    CHECK (names[2] == "Macro 3");
 }
 
 TEST_CASE ("the compressor and limiter show how much they take away", "[ui][devices]")

@@ -114,7 +114,7 @@ TEST_CASE ("every gate stops the mistake it is there for", "[presets][gates]")
     CHECK (gatesFailedBy ("device = wavetable\n" + leadSettings + "level = -5.7dB\n") == "text");
 
     // A tone that falls until it hardly moves is DC, and a gate without a fade under a steady sound clicks.
-    CHECK (gatesFailedBy ("device = wavetable\ncategory = fx impact\n" + words + "osc1.position = 100%\nmod1.source = Envelope 1\nmod1.target = Pitch\nmod1.amount = -100%\n").starts_with ("dc"));
+    CHECK (gatesFailedBy ("device = wavetable\ncategory = fx impact\n" + words + "osc1.position = 100%\nconnections = Envelope 1 > pitch -48st\n").starts_with ("dc"));
     CHECK (gatesFailedBy ("device = timegate\ncategory = tone character\ncharacter = pulsing\npattern = 12\nfade = 0.2ms\n") == "clicks");
     CHECK (gatesFailedBy ("device = eq\ncategory = tone boost\ncharacter = clean\n") == "effect");
 }

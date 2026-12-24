@@ -22,13 +22,7 @@ env1.decay = 0.9s
 env1.sustain = -60dB
 env1.release = 0.03s
 env2.decay = 0.22s
-mod1.source = Envelope 2
-mod1.target = Filter 1 cutoff
-mod1.amount = 32%
-mod2.source = Envelope 2
-mod2.target = Filter 1 cutoff
-mod2.amount = 18%
-mod2.via = Velocity
+connections = Envelope 2 > filter1.cutoff 3.553oct, Envelope 2 > filter1.cutoff 1.999oct via Velocity
 
 [saturator]
 curve = Diode

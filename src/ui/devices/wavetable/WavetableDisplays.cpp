@@ -116,30 +116,15 @@ void SynthFilterCurve::draw (juce::Graphics& g)
 }
 
 //==============================================================================
-dsp::LfoSettings LfoDisplay::settings() const
+void LfoDisplay::draw (juce::Graphics& g)
 {
     dsp::LfoSettings s;
     s.shape = (dsp::LfoShape) device.choice (prefix + "shape");
-    s.numSteps = device.choice (prefix + "steps");
-    for (int i = 0; i < dsp::LfoSettings::maxSteps; ++i) s.steps[(std::size_t) i] = value (prefix + "step" + std::to_string (i + 1)) * 0.01f;
-    return s;
-}
-
-bool LfoDisplay::hasSteps() const
-{
-    const auto shape = (dsp::LfoShape) device.choice (prefix + "shape");
-    return shape == dsp::LfoShape::steps || shape == dsp::LfoShape::points;
-}
-
-void LfoDisplay::draw (juce::Graphics& g)
-{
-    const auto s = settings();
     const float width = (float) getWidth(), middle = (float) getHeight() * 0.5f, reach = middle - 8.0f;
-    const int divisions = hasSteps() ? s.numSteps : 4;
 
     const PixelGrid grid (g);
     g.setColour (colour::lineBar);
-    for (int i = 1; i < divisions; ++i) g.fillRect (grid.down (width * (float) i / (float) divisions, 0.0f, (float) getHeight()));
+    for (int i = 1; i < 4; ++i) g.fillRect (grid.down (width * (float) i / 4.0f, 0.0f, (float) getHeight()));
     g.setColour (colour::line);
     g.fillRect (grid.across (0.0f, middle, width));
 
@@ -156,41 +141,5 @@ void LfoDisplay::draw (juce::Graphics& g)
     }
 
     drawCurve (g, path, device.colour(), middle - reach, (float) getHeight());
-}
-
-void LfoDisplay::press (const juce::MouseEvent& e)
-{
-    if (! hasSteps() || e.mods.isPopupMenu()) return;
-    drawn.clear();
-    device.begin ("Draw LFO");
-    drawStep (e.position);
-}
-
-void LfoDisplay::drawStep (juce::Point<float> p)
-{
-    const int count = device.choice (prefix + "steps");
-    const double phase = std::fmod (juce::jlimit (0.0, 0.9999, (double) p.x / getWidth()) + value (prefix + "phase") / 360.0, 1.0);
-    const float middle = (float) getHeight() * 0.5f;
-    drawn[1 + juce::jlimit (0, count - 1, (int) (phase * count))] = juce::jlimit (-100.0, 100.0, 100.0 * (middle - p.y) / (middle - 8.0f));
-
-    std::vector<ShownDevice::Value> changes;
-    for (auto& [step, height] : drawn) changes.push_back ({ prefix + "step" + std::to_string (step), height });
-    device.change (changes);
-}
-
-void LfoDisplay::mouseDrag (const juce::MouseEvent& e)
-{
-    if (! drawn.empty() && device.isChanging()) drawStep (e.position);
-}
-
-void LfoDisplay::mouseUp (const juce::MouseEvent&)
-{
-    if (! drawn.empty() && device.isChanging()) device.end (true);
-    drawn.clear();
-}
-
-Hint LfoDisplay::hintAt (juce::Point<int>, juce::ModifierKeys)
-{
-    return hasSteps() ? Hint { "LFO", { { "Drag", "Draw the steps" } } } : Hint { "LFO", { { "Shape: Steps or Points", "Draw your own" } } };
 }
 }

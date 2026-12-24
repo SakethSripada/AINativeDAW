@@ -2,7 +2,9 @@
 #include "Spectrum.h"
 #include "dsp/control/TempoSync.h"
 #include "dsp/core/Math.h"
+#include "dsp/devices/wavetable/Parameters.h"
 #include "dsp/devices/wavetable/WavetableDevice.h"
+#include "dsp/synth/Connections.h"
 #include "dsp/synth/Wavetable.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -21,9 +23,10 @@ using Type = NoteEvent::Type;
 // Positions in the "Basic shapes" table.
 constexpr Setting playSine { "osc1.position", 100 };
 
-std::unique_ptr<Processor> synth (std::initializer_list<Setting> settings = {}, double rate = 48000)
+std::unique_ptr<Processor> synth (std::initializer_list<Setting> settings = {}, double rate = 48000, std::string_view connections = {})
 {
     auto device = prepared (WavetableDevice::create, { rate, 512 });
+    setText (*device, "connections", connections);
 
     for (auto& s : settings)
         set (*device, s.id, s.value);
@@ -289,9 +292,9 @@ TEST_CASE ("notes always end", "[dsp][wavetable]")
 TEST_CASE ("moving a parameter leaves no zipper noise", "[dsp][wavetable]")
 {
     // A 1 kHz sine has nothing above 8 kHz of its own, so whatever is there comes from the movement.
-    const auto noiseAbove8k = [] (std::string_view id, float from, float to, std::initializer_list<Setting> settings)
+    const auto noiseAbove8k = [] (std::string_view id, float from, float to, std::initializer_list<Setting> settings, std::string_view connections = {})
     {
-        auto device = synth (settings);
+        auto device = synth (settings, 48000, connections);
         set (*device, id, from);
         device->reset();
         Stereo audio (48000);
@@ -325,76 +328,126 @@ TEST_CASE ("moving a parameter leaves no zipper noise", "[dsp][wavetable]")
     CHECK (noiseAbove8k ("osc1.level", -60, -6, { playSine }) < -80.0);
     CHECK (noiseAbove8k ("filter1.cutoff", 200, 20000, { playSine, { "filter1.on", 1 } }) < -80.0);
     CHECK (noiseAbove8k ("filter1.resonance", 0, 100, { playSine, { "filter1.on", 1 }, { "filter1.type", 0 }, { "filter1.cutoff", 3000 } }) < -80.0);
-    CHECK (noiseAbove8k ("macro1", 0, 100, { playSine, { "mod1.source", 11 }, { "mod1.target", 44 }, { "mod1.amount", -50 } }) < -80.0);
+    CHECK (noiseAbove8k ("macro1", 0, 100, { playSine }, "Macro 1 > osc1.level -33dB") < -80.0);
+    CHECK (noiseAbove8k ("mod1.amount", 0, 100, { playSine, { "macro1", 100 } }, "Macro 1 > osc1.level -33dB") < -80.0);
 }
 
 TEST_CASE ("every modulation source and destination does something", "[dsp][wavetable]")
 {
-    const auto playWith = [] (std::initializer_list<Setting> extra)
+    const auto playWith = [] (const std::string& extra, std::initializer_list<Setting> settings = {})
     {
+        // The other envelopes and the LFOs have something to be heard through.
         auto device = synth ({ { "osc1.unison", 4 }, { "osc1.warpMode", 1 }, { "osc1.warp", 20 }, { "osc1.modMode", 1 }, { "osc1.modAmount", 20 },
                                { "osc2.on", 1 }, { "osc2.unison", 4 }, { "osc2.warpMode", 2 }, { "osc2.warp", 20 }, { "osc2.modMode", 2 }, { "osc2.modSource", 1 }, { "osc2.modAmount", 20 },
                                { "sub.level", -12 }, { "noise.level", -20 }, { "macro1", 60 }, { "osc1.randomPhase", 0 }, { "osc2.randomPhase", 0 },
                                { "filter1.on", 1 }, { "filter1.type", 8 }, { "filter1.cutoff", 2000 }, { "filter1.morph", 20 }, { "filter1.mix", 60 },
                                { "filter2.on", 1 }, { "filter2.type", 8 }, { "filter2.cutoff", 3000 }, { "filter2.morph", 20 }, { "filter2.mix", 60 },
                                { "env1.attack", 0.02f }, { "env1.decay", 0.05f }, { "env1.sustain", -6 },
+                               { "env2.sustain", -6 }, { "env3.sustain", -6 }, { "env4.sustain", -6 } }, 48000,
+                             "Env 2 > osc1.position 30%, Env 3 > osc2.position 30%, Env 4 > filter1.cutoff 3oct, LFO 1 > pitch .5st, LFO 2 > pitch .5st, "
+                             "LFO 3 > pitch .5st, LFO 4 > pitch .5st, LFO 5 > pitch .5st, LFO 6 > pitch .5st, " + extra);
 
-                               // Gives the other envelopes and the LFOs something to be heard through.
-                               { "mod60.source", 2 }, { "mod60.target", 37 }, { "mod60.amount", 30 },
-                               { "mod61.source", 3 }, { "mod61.target", 46 }, { "mod61.amount", 30 },
-                               { "mod62.source", 4 }, { "mod62.target", 3 }, { "mod62.amount", 30 },
-                               { "env2.sustain", -6 }, { "env3.sustain", -6 }, { "env4.sustain", -6 },
-                               { "mod50.source", 5 }, { "mod50.target", 1 }, { "mod50.amount", 1 },
-                               { "mod51.source", 6 }, { "mod51.target", 1 }, { "mod51.amount", 1 },
-                               { "mod52.source", 7 }, { "mod52.target", 1 }, { "mod52.amount", 1 },
-                               { "mod53.source", 8 }, { "mod53.target", 1 }, { "mod53.amount", 1 },
-                               { "mod54.source", 9 }, { "mod54.target", 1 }, { "mod54.amount", 1 },
-                               { "mod55.source", 10 }, { "mod55.target", 1 }, { "mod55.amount", 1 } });
-
-        for (auto& s : extra)
+        for (auto& s : settings)
             set (*device, s.id, s.value);
 
         device->reset();
         const auto touch = [] (Type type) { return NoteEvent { .type = type, .noteId = 1, .value = 0.8f }; };
-        return play (*device, 14400, std::array { on (0, 1, 50, 0.7f), touch (Type::pressure), touch (Type::timbre), touch (Type::wheel), off (9600, 1) });
+        return play (*device, 14400, std::array { on (0, 1, 50, 0.7f), touch (Type::pressure), touch (Type::timbre), touch (Type::wheel), NoteEvent { Type::off, 9600, 1, 50, 0.6f } });
     };
 
-    const auto table = WavetableDevice::create();
-    const auto choices = [&table] (std::string_view id) { return table->parameters()[indexOf (*table, id)].choices; };
+    const auto& table = wavetable::parameterTable();
     const auto plain = playWith ({});
 
-    for (std::size_t i = 1; i < choices ("mod1.target").size(); ++i)
+    for (std::size_t i = 1; i < table.destinations.size(); ++i)
     {
-        INFO ("destination " << choices ("mod1.target")[i]);
-        CHECK (differenceDb (plain, playWith ({ { "mod1.source", 11 }, { "mod1.target", (float) i }, { "mod1.amount", 40 } })) > -60.0);
+        INFO ("destination " << table.destinations[i].id);
+        CHECK (differenceDb (plain, playWith ("Macro 1 > " + std::string (table.destinations[i].id) + " " + polysynth::printAmount (table, (int) i, 0.4f))) > -60.0);
     }
 
-    for (std::size_t i = 1; i < choices ("mod1.source").size(); ++i)
+    for (std::size_t i = 1; i < table.sourceNames.size(); ++i)
     {
-        INFO ("source " << choices ("mod1.source")[i]);
+        INFO ("source " << table.sourceNames[i]);
         const auto macro = std::string ("macro") + std::to_string (std::clamp ((int) i - 10, 1, 8));
-        CHECK (differenceDb (plain, playWith ({ { macro, 60 }, { "mod1.source", (float) i }, { "mod1.target", 1 }, { "mod1.amount", 20 } })) > -40.0);
+        CHECK (differenceDb (plain, playWith (std::string (table.sourceNames[i]) + " > pitch 9.6st", { { macro, 60 } })) > -40.0);
     }
 
     // A second source of zero closes the connection.
-    CHECK (differenceDb (plain, playWith ({ { "mod1.source", 11 }, { "mod1.target", 1 }, { "mod1.amount", 20 }, { "mod1.via", 12 } })) < -100.0);
+    CHECK (differenceDb (plain, playWith ("Macro 1 > pitch 9.6st via Macro 2")) < -100.0);
 }
 
-TEST_CASE ("modulation covers the stated share of a range", "[dsp][wavetable]")
+TEST_CASE ("modulation moves its target by what is written", "[dsp][wavetable]")
 {
-    // A macro at half, driving pitch by half of its 48 semitones.
-    auto device = synth ({ playSine, { "macro1", 50 }, { "mod1.source", 11 }, { "mod1.target", 1 }, { "mod1.amount", 50 } });
-    CHECK (pitchOf (play (*device, 24000, std::array { on (0, 1, 60) }).left, 4800, 14400) == Approx (72.0).margin (0.001));
+    const auto pitchWith = [] (std::string_view connections, std::initializer_list<Setting> settings)
+    {
+        auto device = synth (settings, 48000, connections);
+        return pitchOf (play (*device, 24000, std::array { on (0, 1, 60) }).left, 4800, 14400);
+    };
+
+    CHECK (pitchWith ("Macro 1 > pitch 24st", { playSine, { "macro1", 50 } }) == Approx (72.0).margin (0.001));
+    CHECK (pitchWith ("Macro 1 > osc1.fine -30ct", { playSine, { "macro1", 50 } }) == Approx (59.85).margin (0.001));
+    CHECK (pitchWith ("Macro 1 > pitch 24st", { playSine, { "macro1", 50 }, { "mod1.amount", 25 } }) == Approx (63.0).margin (0.001));
+    CHECK (pitchWith (", Macro 1 > pitch 24st", { playSine, { "macro1", 50 }, { "mod1.amount", 25 } }) == Approx (72.0).margin (0.001));
+    CHECK (pitchWith ("Alternate > pitch 2st", { playSine }) == Approx (58.0).margin (0.001));
+}
+
+TEST_CASE ("the notes of a synth take turns with Alternate and end as fast as they are let go", "[dsp][wavetable]")
+{
+    auto device = synth ({ playSine }, 48000, "Alternate > pitch 2st");
+    const auto audio = play (*device, 48000, std::array { on (0, 1, 60), off (20000, 1), on (24000, 2, 60) }).left;
+    CHECK (pitchOf (audio, 4800, 14400) == Approx (58.0).margin (0.001));
+    CHECK (pitchOf (audio, 28800, 14400) == Approx (62.0).margin (0.001));
+
+    const auto tail = [] (float letGo)
+    {
+        auto released = synth ({ playSine, { "env1.release", 0.5f } }, 48000, "Release velocity > env1.release x.05");
+        return rms (play (*released, 24000, std::array { on (0, 1, 60), NoteEvent { Type::off, 9600, 1, 60, letGo } }).left, 14400, 19200);
+    };
+    CHECK (tail (1) < 0.01 * tail (0));
+}
+
+TEST_CASE ("a connection to the rate moves a synced LFO too", "[dsp][wavetable]")
+{
+    // Two beats for a cycle, twice as fast with the macro up: the square turns after half a beat instead of a whole one.
+    const auto turnsAt = [] (float macro)
+    {
+        auto device = synth ({ playSine, { "lfo1.shape", 4 }, { "lfo1.sync", 1 }, { "lfo1.length", (float) noteLengthIndex ("1/2") }, { "macro1", macro } }, 48000,
+                             "LFO 1 > pitch 12st, Macro 1 > lfo1.rate 1oct");
+        const auto audio = play (*device, 48000, std::array { on (0, 1, 60) }).left;
+        for (std::size_t at = 2400; at < 40000; at += 480) if (pitchOf (audio, at, 480) < 60) return at;
+        return std::size_t {};
+    };
+
+    CHECK ((double) turnsAt (0) == Approx (24000).margin (600));
+    CHECK ((double) turnsAt (100) == Approx (12000).margin (600));
+}
+
+TEST_CASE ("changing connections and curves while a note sounds gives no click", "[dsp][wavetable]")
+{
+    auto device = synth ({ playSine, { "lfo1.shape", 7 }, { "lfo1.rate", 0.5f } }, 48000, "LFO 1 > osc1.level 12dB");
+    std::vector<float> all;
+
+    for (int i = 0; i < 12; ++i)
+    {
+        if (i > 0) setText (*device, "lfo1.curve", i % 2 == 0 ? "0=1" : "0=-1");
+        if (i == 5) setText (*device, "connections", "LFO 1 > osc1.pan 100%");
+        if (i == 9) setText (*device, "connections", "");
+        const auto note = on (0, 1, 60);
+        const auto audio = play (*device, 4800, std::span (&note, i == 0 ? 1 : 0)).left;
+        all.insert (all.end(), audio.begin(), audio.end());
+    }
+
+    // The level falls by 24 dB at once. Without a glide that would be a jump of more than one.
+    CHECK (*std::max_element (all.begin(), all.end()) > 1.5f);
+    CHECK (largestBend (all, 480, all.size()) < 0.015f);
 }
 
 TEST_CASE ("a synced LFO follows the song", "[dsp][wavetable]")
 {
     // A square LFO of one beat on the level: loud in the first half of each beat, silent in the second.
-    const std::initializer_list<Setting> settings { playSine, { "lfo1.shape", 4 }, { "lfo1.sync", 1 }, { "lfo1.length", (float) noteLengthIndex ("1/4") }, { "lfo1.mode", 1 },
-                                                    { "mod1.source", 5 }, { "mod1.target", 44 }, { "mod1.amount", 100 } };
+    const std::initializer_list<Setting> settings { playSine, { "lfo1.shape", 4 }, { "lfo1.sync", 1 }, { "lfo1.length", (float) noteLengthIndex ("1/4") }, { "lfo1.mode", 1 } };
 
     // The note starts at a third of a beat, which must not shift the pattern. A beat is 24000 samples.
-    auto device = synth (settings);
+    auto device = synth (settings, 48000, "LFO 1 > osc1.level 66dB");
     const auto audio = play (*device, 72000, std::array { on (8000, 1, 60) }).left;
 
     for (std::size_t beat : { 24000, 48000 })

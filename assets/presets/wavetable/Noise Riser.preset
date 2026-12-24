@@ -19,12 +19,7 @@ env1.release = 0.05s
 env2.attack = 3.8s
 env2.attackCurve = -20%
 env2.sustain = 0dB
-mod1.source = Envelope 2
-mod1.target = Filter 1 cutoff
-mod1.amount = 50%
-mod2.source = Envelope 2
-mod2.target = Osc 1 pitch
-mod2.amount = 50%
+connections = Envelope 2 > filter1.cutoff 5.552oct, Envelope 2 > osc1.pitch 24st
 
 [reverb]
 mode = Hall

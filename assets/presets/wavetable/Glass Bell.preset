@@ -21,9 +21,7 @@ env1.decay = 2.6s
 env1.sustain = -60dB
 env1.release = 1.8s
 env2.decay = 0.8s
-mod1.source = Envelope 2
-mod1.target = Osc 1 modulation amount
-mod1.amount = 32%
+connections = Envelope 2 > osc1.modAmount 32%
 
 [reverb]
 mode = Hall

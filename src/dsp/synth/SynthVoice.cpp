@@ -21,6 +21,8 @@ void Voice::start (const Note& note, double startPitch, std::uint64_t randomSeed
     state = State::held;
     noteNumber = note.id;
     velocity = note.velocity;
+    releaseVelocity = 0;
+    isOdd = note.isOdd;
     pan = note.pan;
     expression = heard = { note.bend };
     seed = randomSeed;
@@ -33,12 +35,13 @@ void Voice::start (const Note& note, double startPitch, std::uint64_t randomSeed
     fade.reset();
 }
 
-void Voice::release()
+void Voice::release (float letGo)
 {
     if (state != State::held)
         return;
 
     state = State::released;
+    releaseVelocity = letGo;
     mustRelease = needsTick = true;
 }
 
@@ -79,8 +82,16 @@ LfoSettings Voice::lfoSettings (const VoiceContext& c, std::size_t i) const
 {
     LfoSettings settings = c.lfos[i];
 
-    if (settings.mode != LfoMode::free && c.patch->whole (p::of ((int) i, p::sync)) == 0)
-        settings.cyclesPerSample = (double) destinations[(std::size_t) d::lfoRate + i] / c.sampleRate;
+    // A free LFO is the same for every note, so what moves with the note can't change its speed.
+    if (settings.mode == LfoMode::free)
+        return settings;
+
+    const float rate = destinations[(std::size_t) d::lfoRate + i];
+
+    if (c.patch->whole (p::of ((int) i, p::sync)) == 0)
+        settings.cyclesPerSample = (double) rate / c.sampleRate;
+    else if (const float still = c.patch->value (p::of ((int) i, p::rate)); rate != still)
+        settings.cyclesPerSample *= (double) (rate / still);
 
     return settings;
 }
@@ -158,6 +169,8 @@ void Voice::begin (const VoiceContext& c)
     sourceValues.fill (0.0f);
     sourceValues[source::velocity] = velocity;
     sourceValues[source::random] = random.bipolar();
+    sourceValues[source::secondRandom] = Random::hash (seed, 1000);     // apart from the generator, which others follow
+    sourceValues[source::alternate] = isOdd ? 1.0f : -1.0f;
     destinations = patch.destinations();
 
     for (std::size_t i = 0; i < lfos.size(); ++i)
@@ -322,6 +335,7 @@ void Voice::followExpression (const VoiceContext& c)
     sourceValues[source::pressure] = heard.pressure;
     sourceValues[source::timbre] = heard.timbre;
     sourceValues[source::wheel] = c.wheel;
+    sourceValues[source::releaseVelocity] = releaseVelocity;
 }
 
 void Voice::updateFilters (const VoiceContext& c, bool hasArrived)

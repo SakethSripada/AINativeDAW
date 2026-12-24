@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dsp/Processor.h"
+#include "dsp/core/Handoff.h"
 #include "dsp/resample/Halfband.h"
 #include "dsp/synth/HeldNotes.h"
 #include "dsp/synth/SynthVoice.h"
@@ -15,6 +16,10 @@ class SynthEngine : public Processor
 public:
     bool isInstrument() const override                                  { return true; }
     std::span<const ParameterInfo> parameters() const override          { return controls.info; }
+    std::span<const DataInfo> data() const override                     { return controls.data; }
+    const ParameterTable& table() const                                 { return controls; }
+    DataResult prepareData (std::size_t index, std::string_view) const final;
+    void setData (std::size_t index, std::shared_ptr<const PreparedData>) final;
 
     void prepare (const Setup&) override;
     void reset() override;
@@ -35,6 +40,10 @@ protected:
     /** Before every control tick, after the settings have moved. When nothing sounds there is no
         need to fade from what was set before. */
     virtual void refreshSound() = 0;
+
+    /** The texts that the instrument adds, counted from its first. */
+    virtual DataResult prepareOwnData (int, std::string_view) const                 { return {}; }
+    virtual void setOwnData (int, std::shared_ptr<const PreparedData>)              {}
 
     /** Whether a route leads to each of the voice's buses, given the filters that are on. */
     std::array<bool, numBuses> busesFor (Route) const;
@@ -63,16 +72,26 @@ private:
     void runFilterSlot (std::size_t slot, std::span<Voice* const>, int samples);
     void runFilter (std::size_t slot, std::size_t choice, std::span<Voice* const>, std::span<StereoPiece* const>, int samples);
 
+    void takeTexts();
+
     int fadeSamples() const                     { return (int) std::lround (0.003 * context.sampleRate); }
 
     const ParameterTable& controls;
     VoicePool<Voice, maxVoices> voices;
     std::unique_ptr<float[]> combMemory;
 
+    // What the texts say, on its way to the audio thread.
+    struct CurveData final : PreparedData { PointCurve curve; };
+    Handoff<ConnectionList> connections;
+    std::array<Handoff<CurveData>, numLfos> curves;
+    std::array<int, numLfos> curveFades {};     // samples in which an LFO glides to its new curve
+
+
     HeldNotes heldNotes;
     Voice* soloVoice = nullptr;                 // the one that sounds in the single-voice modes
     double lastPitch = 60;
     Random random;
+    bool isOddNote = false;
 
     int samplesToTick = 0;
     float bendTarget = 0, pressureTarget = 0, wheelTarget = 0;  // of the whole keyboard

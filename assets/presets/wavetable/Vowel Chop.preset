@@ -20,9 +20,7 @@ env1.sustain = -10dB
 env1.release = 0.06s
 env2.attack = 0.03s
 env2.decay = 0.2s
-mod1.source = Envelope 2
-mod1.target = Filter 1 morph
-mod1.amount = 70%
+connections = Envelope 2 > filter1.morph 70%
 noise.type = Breath
 noise.level = -30dB
 

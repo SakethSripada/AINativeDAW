@@ -41,6 +41,22 @@ std::optional<std::size_t> indexOf (const dsp::Processor& device, std::string_vi
     return {};
 }
 
+/** The device's text of this name, such as a curve. */
+std::optional<std::size_t> textOf (const dsp::Processor& device, std::string_view setting)
+{
+    const auto table = device.data();
+    for (std::size_t i = 0; i < table.size(); ++i)
+        if (table[i].id == setting) return i;
+    return {};
+}
+
+Result<std::shared_ptr<const dsp::PreparedData>> prepared (const dsp::Processor& device, std::size_t index, const std::string& text)
+{
+    auto result = device.prepareData (index, text);
+    if (result.data == nullptr) return Error { std::string (device.data()[index].id) + ": " + result.error };
+    return std::move (result.data);
+}
+
 Phrase hits (float pitch)       { return { { { 0, 0.5, pitch }, { 1, 0.5, pitch }, { 2, 0.5, pitch, 0.5f } } }; }
 
 Phrase bassLine()               { return { { { 0, 0.9, 29 }, { 1, 0.4, 29 }, { 1.5, 0.9, 32 }, { 2.3, 0.9, 27 } } }; }
@@ -118,6 +134,11 @@ std::vector<std::string> problemsOf (const Preset& p)
             const auto index = indexOf (*device, setting);
             if (! seen.insert (setting).second)                                 problems.push_back (names[i] + "." + setting + " is there twice");
             if (! index && setting == "sample")                                 continue;
+            if (const auto text = textOf (*device, setting))
+            {
+                if (const auto data = prepared (*device, *text, value); ! data) problems.push_back (names[i] + "." + data.error().message);
+                continue;
+            }
             if (! index)                                                        problems.push_back (names[i] + " has no " + setting);
             else if (auto v = valueOf (device->parameters()[*index], value); ! v) problems.push_back (names[i] + "." + v.error().message);
         }
@@ -156,6 +177,7 @@ Result<PresetSound> PresetSound::create (const Preset& p)
     {
         auto device = devices::findType (i == 0 ? p.device : p.following[i - 1].type)->create();
         for (std::size_t k = 0; k < device->parameters().size(); ++k) device->setParameter (k, device->parameters()[k].defaultValue);
+        for (std::size_t k = 0; k < device->data().size(); ++k) device->setData (k, device->prepareData (k, {}).data);
         sound.devices.push_back (std::move (device));
 
         for (auto& [setting, value] : i == 0 ? p.settings : p.following[i - 1].settings)
@@ -173,6 +195,15 @@ Status PresetSound::set (const std::string& name, const std::string& setting, co
     const auto place = std::find (names.begin(), names.end(), name);
     if (place == names.end()) return Error { "the preset has no " + name };
     auto& device = *devices[(std::size_t) (place - names.begin())];
+
+    if (const auto index = textOf (device, setting))
+    {
+        auto data = prepared (device, *index, text);
+        if (! data) return data.error();
+        device.setData (*index, std::move (*data));
+        return Ok {};
+    }
+
     const auto index = indexOf (device, setting);
     if (! index) return Error { name + " has no " + setting };
     const auto value = valueOf (device.parameters()[*index], text);

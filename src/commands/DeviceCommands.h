@@ -103,7 +103,7 @@ std::vector<PropertyInfo> parameterProperties (const te::Plugin&);
 /** The device with the settings that differ from their defaults. */
 std::string describeDevice (const Project&, Ref);
 
-/** The list for "devices", or the parameters of one type. Empty if the topic is neither. */
+/** The list for "devices", the settings of one type, or a part of them: "wavetable osc1". Empty if the topic is none of these. */
 std::string helpForDevice (const std::string& topic);
 
 void addDeviceCommands (Registry&);

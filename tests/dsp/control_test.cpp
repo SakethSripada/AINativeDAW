@@ -211,13 +211,12 @@ TEST_CASE ("LFO shapes, modes, delay and rise", "[dsp][control]")
     CHECK (after (500) == Approx (0.5f));
     settings.mode = LfoMode::trigger;
 
-    settings.numSteps = 4;
-    settings.steps = { 1.0f, -1.0f, 0.5f, 0.0f };
-    settings.shape = LfoShape::steps;
+    const auto drawn = PointCurve::parse ("0=1_ .25=-1_ 1/2=.5 1=0").curve;
+    settings.curve = &drawn;
+    settings.shape = LfoShape::curve;
     CHECK (after (300) == -1.0f);
-    CHECK (after (600) == 0.5f);
-    settings.shape = LfoShape::points;
-    CHECK (after (125) == Approx (0.0f).margin (1.0e-5));
+    CHECK (after (500) == Approx (0.5f));
+    CHECK (after (750) == Approx (0.25f));
 
     settings.shape = LfoShape::sampleAndHold;
     CHECK (after (100) == after (900));

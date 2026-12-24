@@ -1,4 +1,5 @@
 #include "dsp/synth/SynthEngine.h"
+#include <utility>
 
 namespace daw::dsp::polysynth
 {
@@ -23,7 +24,7 @@ void SynthEngine::handle (const NoteEvent& e)
 
         case Type::allOff:
             heldNotes.clear();
-            voices.forEachSounding ([] (Voice& voice) { voice.release(); });
+            voices.forEachSounding ([] (Voice& voice) { voice.release (0); });
             return;
     }
 }
@@ -66,7 +67,7 @@ void SynthEngine::noteOff (const NoteEvent& e)
     voices.forEachSounding ([&] (Voice& voice)
     {
         if (voice.noteId() == e.noteId)
-            voice.release();
+            voice.release (e.velocity);
     });
 }
 
@@ -105,7 +106,7 @@ void SynthEngine::express (const NoteEvent& e)
 void SynthEngine::startVoice (const NoteEvent& e, double glideFrom)
 {
     auto& voice = voices.claim (patch.whole (p::voices), fadeSamples());
-    voice.start ({ e.noteId, e.pitch, e.velocity, e.pan, e.bendSemitones }, glideFrom, ((std::uint64_t) random.bits() << 32) | random.bits());
+    voice.start ({ e.noteId, e.pitch, e.velocity, e.pan, e.bendSemitones, std::exchange (isOddNote, ! isOddNote) }, glideFrom, ((std::uint64_t) random.bits() << 32) | random.bits());
     soloVoice = &voice;
 
     if (glideFrom != (double) e.pitch)
