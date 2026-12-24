@@ -126,7 +126,7 @@ TEST_CASE ("the piano roll's toolbar fits the narrowest window", "[ui][notes][wr
 
     std::vector<juce::Component*> controls;
     for (auto* c : f.notesView().getChildren()) if (c->isVisible() && c->getBottom() <= size::toolbar) controls.push_back (c);
-    REQUIRE (controls.size() == 10);
+    REQUIRE (controls.size() == 11);
 
     for (auto* c : controls)
         for (auto* other : controls)

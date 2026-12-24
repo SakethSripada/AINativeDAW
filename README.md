@@ -17,6 +17,15 @@ See [docs/architecture.md](docs/architecture.md) for how it fits together,
 
 ## Building
 
+On a Mac, this builds the program and puts it into the Applications folder. It names what
+has to be installed first. The first build takes a while; later ones only redo what changed.
+
+```bash
+tools/mac/build.sh
+```
+
+Everywhere else, or to work on it:
+
 Requires CMake 3.28, Ninja and a C++20 compiler. Dependencies are downloaded at
 pinned commits when you configure.
 

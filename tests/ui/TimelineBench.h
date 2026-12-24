@@ -143,6 +143,16 @@ private:
         const juce::Point<int> from { juce::roundToInt (state.axis.toX (first.start + first.length / 2)), juce::roundToInt (state.rows.yOf (first.pitch) - state.scrollY + state.rows.height / 2) };
         measure ("notes: hover", 100, 2.0, [&] (int i) { grid.mouseMove (UiFixture::event (grid, { from.x + i * 9, from.y }, { from.x + i * 9, from.y }, 0)); });
         drag ("notes: 12 notes dragged", grid, from, { 5, 1 }, 100, 2.0);
+
+        // What follows an action, from the action itself until all is still.
+        juce::Thread::sleep (400);                      // right after scrolling, the right button does nothing
+        auto free = from;
+        while (grid.hitTest (free.toFloat())) free.y -= state.rows.height;
+        const auto ends = from.translated (juce::roundToInt (state.axis.pixels (first.length) / 2.0) - 2, 0);
+        measure ("notes: add and undo, each in 20 frames", 100, 2.0, [&] (int i) { if (i % 40 == 0) UiFixture::click (grid, free); else if (i % 20 == 0) view.perform (ui::Action::undo); });
+        measure ("notes: delete and undo, each in 20 frames", 100, 2.0, [&] (int i) { if (i % 40 == 0) UiFixture::click (grid, from, juce::ModifierKeys::rightButtonModifier); else if (i % 20 == 0) view.perform (ui::Action::undo); });
+        view.state().selection.setNotes (keys);
+        drag ("notes: 12 notes resized", grid, ends, { 3, 0 }, 100, 2.0);
         measure ("at rest", 120, 0.0, [] (int) {});
         view.editors().setMaximized (false);
     }

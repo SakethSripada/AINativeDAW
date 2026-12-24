@@ -32,6 +32,19 @@ void resize (NoteList& chosen, Ticks by, bool isEnd, Ticks shortest, Ticks patte
 
 void quantize (NoteList& chosen, Ticks grid, Ticks patternLength);
 
+/** Where a note is cut that was hit at a time: the closest grid line inside it, or without one exactly there. */
+Ticks cutPlace (const Note&, Ticks at, Ticks grid);
+
+/** Cuts the note with this key in two. */
+void cut (NoteList&, const NoteKey&, Ticks at);
+
+/** The notes of a pattern when it is longer and sounds as if the shorter one repeated. */
+NoteList repeated (const NoteList&, Ticks length, Ticks longer);
+
+/** The length that a pattern gets so that a time after its end is in it: doubled until it is, or as long as
+    the clip that repeats it if that comes first. */
+Ticks lengthToReach (Ticks at, Ticks length, Ticks clipLength);
+
 std::vector<NoteKey> keysOf (const NoteList&, int pattern, int channel);
 }
 
