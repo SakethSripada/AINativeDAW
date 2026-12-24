@@ -26,7 +26,7 @@ public:
 private:
     using Mode = dsp::reverb::Mode;
 
-    struct Wall { double seconds; float strength; juce::Path outline; };
+    struct Wall { double seconds; float strength; juce::Path outline, light; };         // the light is its line as a shape to fill
 
     bool hasLabels = true, lit = false;
     double tempo = 120.0, now = 0.0, lastSound = -100.0, risen = 0.0, silentAfter = 2.0;

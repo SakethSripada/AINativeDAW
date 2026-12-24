@@ -197,9 +197,12 @@ void EchoHops::draw (juce::Graphics& g)
         const float sway = wobble * std::sin (juce::MathConstants<float>::twoPi * rate * (float) now + (float) b.round);
         const auto at = b.at.translated (0.0f, sway);
         const float r = juce::jmax (1.5f, radiusOf (b.level));
-        const auto halo = colorOf (b).interpolatedWith (juce::Colours::white, 0.4f);
-        g.setGradientFill (juce::ColourGradient (halo.withAlpha (0.55f * light), at, halo.withAlpha (0.0f), at.translated (r * 2.2f, 0.0f), true));
-        g.fillEllipse (juce::Rectangle<float> (r * 4.4f, r * 4.4f).withCentre (at));
+        if (light > 0.2f)
+        {
+            const auto halo = colorOf (b).interpolatedWith (juce::Colours::white, 0.4f);
+            g.setGradientFill (juce::ColourGradient (halo.withAlpha (0.6f * light), at, halo.withAlpha (0.0f), at.translated (r * 1.7f, 0.0f), true));
+            g.fillEllipse (juce::Rectangle<float> (r * 3.4f, r * 3.4f).withCentre (at));
+        }
         drawDot (g, at, r * 2.0f, juce::Colours::white.withAlpha (0.55f * light));
     }
 }

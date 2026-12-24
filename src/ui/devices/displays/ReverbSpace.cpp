@@ -91,7 +91,9 @@ void ReverbSpace::build()
     {
         const double left = isFrozen ? 1.0 : 1.0 - (at - start) / decay;
         if (left <= 0.03 || nearness (at) < smallest) break;
-        walls.push_back ({ at, (float) (left * left), outline (at) });
+        Wall wall { at, (float) (left * left), outline (at), {} };
+        juce::PathStrokeType (juce::jmax (0.8f, 3.4f * (float) nearness (at))).createStrokedPath (wall.light, wall.outline, {}, 2.0f);
+        walls.push_back (std::move (wall));
     }
 }
 
@@ -246,10 +248,10 @@ void ReverbSpace::draw (juce::Graphics& g)
         for (auto& wall : walls)
         {
             const float level = heard.at (wall.seconds) * wall.strength;
-            if (level < 0.03f) continue;
-            const float s = (float) nearness (wall.seconds), sway = depth * std::sin (juce::MathConstants<float>::twoPi * rate * (float) risen + (float) wall.seconds * 4.0f);
+            if (level < 0.06f) continue;
+            const float sway = depth * std::sin (juce::MathConstants<float>::twoPi * rate * (float) risen + (float) wall.seconds * 4.0f);
             g.setColour (colorAt (wall.seconds).interpolatedWith (juce::Colours::white, 0.6f).withAlpha (0.85f * level));
-            g.strokePath (wall.outline, juce::PathStrokeType (juce::jmax (0.8f, 3.4f * s)), juce::AffineTransform::translation (sway, sway * 0.4f));
+            g.fillPath (wall.light, juce::AffineTransform::translation (sway, sway * 0.4f));
         }
 
     drawShimmer (g);

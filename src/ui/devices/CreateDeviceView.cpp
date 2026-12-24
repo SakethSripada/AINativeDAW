@@ -7,10 +7,14 @@
 #include "ui/devices/faces/DelayFace.h"
 #include "ui/devices/faces/EqualizerFace.h"
 #include "ui/devices/faces/GrainDelayFace.h"
+#include "ui/devices/faces/LimiterFace.h"
+#include "ui/devices/faces/MultibandFace.h"
 #include "ui/devices/faces/ResonanceFace.h"
 #include "ui/devices/faces/ReverbFace.h"
+#include "ui/devices/faces/SaturatorFace.h"
 #include "ui/devices/faces/StepsFace.h"
 #include "ui/devices/faces/TapeFace.h"
+#include "ui/devices/faces/TuneFace.h"
 #include "ui/devices/plugins/PluginView.h"
 #include "ui/devices/sampled/InstrumentView.h"
 #include "ui/devices/views/Bass808View.h"
@@ -19,15 +23,13 @@
 #include "ui/devices/views/DynamicsViews.h"
 #include "ui/devices/views/FilterView.h"
 #include "ui/devices/views/HarmonyView.h"
-#include "ui/devices/views/LevelViews.h"
+#include "ui/devices/views/UtilityView.h"
 #include "ui/devices/views/ModulationView.h"
-#include "ui/devices/views/MultibandView.h"
 #include "ui/devices/views/NoteEffectViews.h"
 #include "ui/devices/views/SamplerView.h"
 #include "ui/devices/views/ShifterView.h"
 #include "ui/devices/views/SlicerView.h"
 #include "ui/devices/views/TimeGateView.h"
-#include "ui/devices/views/TuneView.h"
 #include "ui/devices/views/VocoderView.h"
 #include "ui/devices/wavetable/WavetableView.h"
 
@@ -58,7 +60,7 @@ std::unique_ptr<DeviceView> createDeviceView (Workspace& workspace, const Device
     if (type == "steps") return std::make_unique<StepsFace> (std::move (device));
     if (type == "timegate") return std::make_unique<TimeGateView> (std::move (device));
     if (type == "slicer") return std::make_unique<SlicerView> (std::move (device));
-    if (type == "multiband") return std::make_unique<MultibandView> (std::move (device));
+    if (type == "multiband") return std::make_unique<MultibandFace> (std::move (device));
     if (type == "gate") return std::make_unique<GateView> (std::move (device));
     if (type == "transient") return std::make_unique<TransientView> (std::move (device));
     if (type == "deesser") return std::make_unique<DeesserFace> (std::move (device));
@@ -67,11 +69,11 @@ std::unique_ptr<DeviceView> createDeviceView (Workspace& workspace, const Device
     if (type == "tape") return std::make_unique<TapeFace> (std::move (device));
     if (type == "crush") return std::make_unique<CrushView> (std::move (device));
     if (type == "shifter") return std::make_unique<ShifterView> (std::move (device));
-    if (type == "tune") return std::make_unique<TuneView> (std::move (device));
+    if (type == "tune") return std::make_unique<TuneFace> (std::move (device));
     if (type == "harmony") return std::make_unique<HarmonyView> (std::move (device));
     if (type == "vocoder") return std::make_unique<VocoderView> (std::move (device));
-    if (type == "limiter") return std::make_unique<LimiterView> (std::move (device));
-    if (type == "saturator") return std::make_unique<SaturatorView> (std::move (device));
+    if (type == "limiter") return std::make_unique<LimiterFace> (std::move (device));
+    if (type == "saturator") return std::make_unique<SaturatorFace> (std::move (device));
     if (type == "arp") return std::make_unique<ArpView> (std::move (device));
     if (type == "chord") return std::make_unique<ChordView> (std::move (device));
     if (type == "scale") return std::make_unique<ScaleView> (std::move (device));

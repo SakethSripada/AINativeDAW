@@ -8,7 +8,7 @@
 namespace daw::ui
 {
 /** The curve of an equalizer over the live spectrum, with a handle for every band and what the ranges are called.
-    The grid and the curves are kept as pictures, because while it plays only the spectrum changes. */
+    The grid and the bands are kept as a picture, because while it plays only the spectrum changes. */
 class EqGraph final : public juce::Component, public HintSource, public KeepsPictures
 {
 public:
@@ -81,6 +81,7 @@ private:
     bool isStale = true, isSmall = false;
     std::optional<Grab> grab;
     PictureLayer ground, curves;
+    juce::Path sumLine, sumLight;                       // of all bands together, as outlines to fill
 
     std::optional<juce::Point<float>> restingAt;        // the pointer, over the spectrum
     double restingSince = 0.0;

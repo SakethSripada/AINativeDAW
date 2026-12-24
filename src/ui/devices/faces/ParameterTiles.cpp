@@ -39,8 +39,16 @@ void ParameterTiles::paint (juce::Graphics& g)
         drawRaised (g, area.toFloat(), isChosen ? (isEnabled() ? device.look().face() : Shade (color::onButOff (device.color()))) : i == hovered && isEnabled() ? shade::faceHover : resting, size::radiusGroup);
 
         g.setColour (isChosen ? color::ink : ! isEnabled() ? color::textOff : i == hovered ? color::text : color::text2);
+        const auto name = toJuce (info().choices[(std::size_t) i]);
+        if (area.getWidth() * 2 > area.getHeight() * 3)
+        {
+            // A wide tile has the name beside the picture.
+            picture (g, i, { (float) area.getX() + 28.0f, (float) area.getCentreY() });
+            drawText (g, name, isChosen ? TextStyle::strong : TextStyle::body, area.withTrimmedLeft (56).withTrimmedRight (4));
+            continue;
+        }
         picture (g, i, { (float) area.getCentreX(), (float) area.getY() + (float) area.getHeight() * 0.38f });
-        drawText (g, toJuce (info().choices[(std::size_t) i]), isChosen ? TextStyle::smallStrong : TextStyle::small, area.withTrimmedTop (area.getHeight() - 19).withHeight (15).reduced (2, 0), juce::Justification::centred);
+        drawText (g, name, isChosen ? TextStyle::smallStrong : TextStyle::small, area.withTrimmedTop (area.getHeight() - 19).withHeight (15).reduced (2, 0), juce::Justification::centred);
     }
 }
 

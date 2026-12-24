@@ -158,6 +158,10 @@ void EqGraph::updateCurves()
 
     total.resize (count);
     dsp::eq::responseDb (moving, rate, current >= 0 ? bands[(std::size_t) current].channel : dsp::eq::ChannelMode::stereo, frequencies, total);
+
+    const auto sum = pathOf (total, false);
+    juce::PathStrokeType (7.0f).createStrokedPath (sumLight, sum);
+    juce::PathStrokeType (2.1f).createStrokedPath (sumLine, sum, {}, 2.0f);
 }
 
 /** The loudest places of the spectrum, at least a third of an octave apart. */
@@ -277,18 +281,16 @@ void EqGraph::paintCurves (juce::Graphics& g) const
         g.setColour (colorOf (b).withAlpha (0.8f));
         g.strokePath (pathOf (curve, false), juce::PathStrokeType (1.1f));
     }
-
-    // White, because each band has a color of its own and the spectrum below has that of the device.
-    const auto sum = pathOf (total, false);
-    g.setColour (juce::Colours::white.withAlpha (0.12f));
-    g.strokePath (sum, juce::PathStrokeType (7.0f));
-    g.setColour (juce::Colours::white);
-    g.strokePath (sum, juce::PathStrokeType (2.1f, juce::PathStrokeType::curved));
 }
 
 void EqGraph::paint (juce::Graphics& g)
 {
-    ground.paint (g, getLocalBounds(), true, [this] (juce::Graphics& onto) { paintGround (onto); });
+    // The bands are kept with the ground under them: copying one opaque picture is much quicker than blending a second.
+    curves.paint (g, getLocalBounds(), true, [this] (juce::Graphics& onto)
+    {
+        ground.paint (onto, getLocalBounds(), true, [this] (juce::Graphics& to) { paintGround (to); });
+        paintCurves (onto);
+    });
 
     const auto loudest = [] (const SpectrumLevels& levels) { return *std::ranges::max_element (levels); };
     const auto accent = device.color();
@@ -312,7 +314,11 @@ void EqGraph::paint (juce::Graphics& g)
         g.strokePath (pathOf (behind), juce::PathStrokeType (isComparing ? 1.5f : 1.0f));
     }
 
-    curves.paint (g, getLocalBounds(), false, [this] (juce::Graphics& onto) { paintCurves (onto); });
+    // White, because each band has a color of its own and the spectrum has that of the device.
+    g.setColour (juce::Colours::white.withAlpha (0.12f));
+    g.fillPath (sumLight);
+    g.setColour (juce::Colours::white);
+    g.fillPath (sumLine);
 
     if (! peaks.empty()) paintPeaks (g);
 

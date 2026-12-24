@@ -7,16 +7,16 @@
 #include "ui/devices/DeviceActions.h"
 #include "ui/devices/GenericView.h"
 #include "ui/devices/ParameterText.h"
-#include "ui/devices/displays/LevelHistory.h"
+#include "ui/devices/displays/LimiterPicture.h"
 #include "ui/devices/displays/ReductionDial.h"
 #include "ui/devices/displays/WaveHistory.h"
 #include "ui/devices/eq/EqGraph.h"
-#include "ui/devices/views/LevelViews.h"
-#include "ui/devices/views/MultibandView.h"
+#include "ui/devices/views/UtilityView.h"
+#include "ui/devices/displays/MultibandGraph.h"
 #include "ui/devices/views/SlicerView.h"
 #include "ui/devices/views/HarmonyView.h"
 #include "ui/devices/views/TimeGateView.h"
-#include "ui/devices/views/TuneView.h"
+#include "ui/devices/displays/PitchTrace.h"
 #include "devices/TableFile.h"
 #include "dsp/devices/wavetable/WavetableDevice.h"
 #include "ui/devices/displays/StepRows.h"
@@ -551,7 +551,7 @@ TEST_CASE ("the compressor and limiter show how much they take away", "[ui][devi
 
         const auto reduction = [&]
         {
-            if (auto* history = UiFixture::find<LevelHistory> (rack.body (1))) { history->refresh(); return (double) history->reduction(); }
+            if (auto* history = UiFixture::find<LimiterPicture> (rack.body (1))) { history->refresh(); return (double) history->reduction(); }
             auto& dial = *UiFixture::find<ReductionDial> (rack.body (1));
             dial.refresh();
             return dial.shown();
