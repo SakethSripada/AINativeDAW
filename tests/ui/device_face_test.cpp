@@ -3,6 +3,7 @@
 #include "commands/PresetCommands.h"
 #include "commands/TrackSound.h"
 #include "devices/Catalog.h"
+#include "library/Presets.h"
 #include "ui/devices/DeviceActions.h"
 #include "ui/devices/displays/CompressorHistory.h"
 #include <catch2/catch_approx.hpp>
