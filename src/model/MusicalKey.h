@@ -25,7 +25,8 @@ struct MusicalKey
     bool prefersFlats() const;
 };
 
-/** The shortest way from one key to another, in semitones. A minor key fits where its relative major does. */
+/** The shortest way from one key to another, in semitones. Keys with the same notes, such as
+    A minor, C major and D dorian, fit as they are. */
 int semitonesToFit (MusicalKey from, MusicalKey to);
 
 /** How far the notes of a chord are from a pitch. `chord` is a name such as "m7". In a key, the chord is

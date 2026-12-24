@@ -38,6 +38,8 @@ public:
 
 private:
     /** Turns samples of this block into beats and back. */
+    /** Beats of the song or, while it stands still, since the first key. A free arpeggiator counts its
+        steps instead, so that nothing jumps when the tempo or its speed changes. */
     struct Clock
     {
         double start = 0, perSample = 0;
@@ -74,14 +76,14 @@ private:
     int lastPlace = -1;
     bool wasSong = false, isLost = true, wasLastStepHeard = false;
 
-    double stepBeats (double beatsPerMinute) const;
+    double stepBeats() const;
     double swungBeat (std::int64_t step, double length) const;
     Clock clockFor (const Transport&, NoteOutput&);
     void skipToNow (const Clock&, double stepLength);
     void handle (const NoteEvent&, Clock&, double stepLength, NoteOutput&);
     void press (const NoteEvent&, Clock&, double stepLength, NoteOutput&);
     void play (std::int64_t step, double beat, double stepLength);
-    void add (const NoteEvent& key, const arp::Step&, float pitch, float loudness, double beat, double stepLength, double length);
+    void add (const NoteEvent& key, const arp::Step&, float pitch, float strength, double beat, double stepLength, double length);
     float loudnessOf (const NoteEvent&, double place) const;
     void startVoice (Voice&, int sample, NoteOutput&);
     void endVoices (int sample, NoteOutput&);

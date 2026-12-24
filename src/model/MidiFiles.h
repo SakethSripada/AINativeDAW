@@ -23,7 +23,7 @@ struct MeterChange { Ticks at = 0; int top = 4, bottom = 4; };
 struct Content
 {
     std::vector<Track> tracks;                  // only those with notes
-    std::vector<TempoChange> tempos;            // empty if the file doesn't say
+    std::vector<TempoChange> tempos;            // empty if the file doesn't say; otherwise the first is at 0
     std::vector<MeterChange> meters;
     Ticks length = 0;                           // to the end of the last note
 };
@@ -37,6 +37,6 @@ Status write (const juce::File&, const Content&);
 /** The whole song. With `isPlayed`, notes are where swing and grooves put them. */
 Content contentOf (const Project&, bool isPlayed);
 
-/** One pattern from its start, on its own. */
-Content contentOf (const Project&, const juce::ValueTree& pattern);
+/** One pattern from its start, on its own, with the tempo and meter that the song has at a time. */
+Content contentOf (const Project&, const juce::ValueTree& pattern, Ticks where);
 }

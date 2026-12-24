@@ -103,7 +103,17 @@ std::vector<MusicalKey> allKeys()
 
 int semitonesToFit (MusicalKey from, MusicalKey to)
 {
-    const auto major = [] (MusicalKey k) { return k.isMinor ? (k.root + 3) % 12 : k.root; };
+    // The major key with the most notes in common, so that D dorian is C. If several share as many, as
+    // with five notes, it is the one that major and minor would have.
+    const auto major = [] (const MusicalKey& k)
+    {
+        const auto shared = [&] (int root) { int n = 0; for (int p = 0; p < 12; ++p) n += k.contains (p) && dsp::findScale ("major")->contains (p, root); return n; };
+        int best = k.isMinor ? (k.root + 3) % 12 : k.root;
+        if (k.otherScale != nullptr)
+            for (int root = 0; root < 12; ++root) if (shared (root) > shared (best)) best = root;
+        return best;
+    };
+
     return (major (to) - major (from) + 17) % 12 - 5;
 }
 }

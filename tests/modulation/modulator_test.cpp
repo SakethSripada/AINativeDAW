@@ -149,6 +149,24 @@ TEST_CASE_METHOD (Fixture, "changes to a modulator are heard after an undo as we
     CHECK (play (0.1)[1000] == Approx (0.7f));
 }
 
+TEST_CASE_METHOD (Fixture, "an envelope starts with the note when swing or the tempo changes", "[modulation][swing]")
+{
+    run ("song.tempo = 120; n = track.add('Notes'); clip.add(n, at=1, notes='C4@1.25:1')\n"
+         "p = track.add('Probe'); d = device.add(p, 'valueprobe'); m = mod.add(p, envelope); m.source = n; m.attack = 0.1ms; m.sustain = 100%; mod.route(m, d.value, 40%)");
+    const auto start = [&]
+    {
+        const auto audio = play (1.0);
+        return (double) (std::find_if (audio.begin(), audio.end(), [] (float v) { return v > 0.8f; }) - audio.begin()) / sampleRate;
+    };
+    CHECK (start() == Approx (0.125).margin (0.004));
+    run ("song.swing = 100");
+    CHECK (start() == Approx (0.1875).margin (0.004));
+    run ("pat1.groove = '0 -20'");
+    CHECK (start() == Approx (0.1).margin (0.004));
+    run ("tempo.set(at=1.2, bpm=60); clip.move(c1, to=1.2)");
+    CHECK (start() == Approx (0.7).margin (0.004));
+}
+
 TEST_CASE_METHOD (Fixture, "modulators keep moving while the song stands still", "[modulation]")
 {
     run ("t = track.add('Probe'); d = device.add(t, 'valueprobe'); m = mod.add(t, lfo); m.sync = off; m.rate = 20Hz; mod.route(m, d.value, 40%)");

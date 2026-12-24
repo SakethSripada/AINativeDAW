@@ -32,10 +32,10 @@ notation::Ticks swingStepOf (const te::Edit& edit)
     return (juce::int64) edit.state.getChildWithName (ids::project).getProperty (ids::swingStep, (juce::int64) sixteenth);
 }
 
-Groove feelOf (const te::Track& track, const juce::ValueTree& pattern)
+Groove feelOf (const te::Track& track, const juce::ValueTree& pattern, notation::Ticks bar)
 {
     auto feel = ownFeel (track.edit, pattern);
     if (! feel) feel = ownFeel (track.edit, track.edit.state.getChildWithName (ids::project));
-    return feel ? feel->scaled (shareOfSwing (track) * 0.01) : Groove();
+    return feel ? feel->inBars (bar).scaled (shareOfSwing (track) * 0.01) : Groove();
 }
 }

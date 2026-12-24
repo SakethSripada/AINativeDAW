@@ -24,12 +24,17 @@ bool Groove::isStraight() const
     return std::all_of (steps.begin(), steps.end(), [] (auto& s) { return s == Step(); });
 }
 
+const Groove::Step& Groove::stepAt (Ticks index) const
+{
+    return steps[(std::size_t) (restart > 0 ? index % restart : index) % steps.size()];
+}
+
 double Groove::played (Ticks at) const
 {
     if (steps.empty()) return (double) at;
     const auto step = at / length;
     const double along = (double) (at % length) / (double) length;
-    const auto lateAt = [&] (Ticks i) { return steps[(std::size_t) i % steps.size()].late; };
+    const auto lateAt = [&] (Ticks i) { return stepAt (i).late; };
     return ((double) step + lateAt (step) + along * (1.0 + lateAt (step + 1) - lateAt (step))) * (double) length;
 }
 
@@ -52,8 +57,17 @@ Ticks Groove::written (double time) const
 int Groove::velocity (Ticks at, int written) const
 {
     if (steps.empty()) return written;
-    const auto nearest = (std::size_t) ((at + length / 2) / length);
-    return std::clamp ((int) std::lround (written * steps[nearest % steps.size()].loudness * 0.01), 1, 127);
+    return std::clamp ((int) std::lround (written * stepAt ((at + length / 2) / length).loudness * 0.01), 1, 127);
+}
+
+Groove Groove::inBars (Ticks bar) const
+{
+    auto result = *this;
+    const auto stepsInBar = (int) (bar / length);
+
+    // One of several bars keeps as many as are whole.
+    if (stepsInBar > 0 && bar % length == 0) result.restart = std::max (1, (int) steps.size() / stepsInBar) * stepsInBar;
+    return result;
 }
 
 Groove Groove::scaled (double amount) const

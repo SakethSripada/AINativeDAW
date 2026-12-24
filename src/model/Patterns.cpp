@@ -313,13 +313,17 @@ std::vector<Placement> placements (const Project& project, int patternNumber)
     return result;
 }
 
+Ticks firstUse (const Project& project, const juce::ValueTree& pattern)
+{
+    const auto placed = placements (project, Project::numberOf (pattern));
+    return placed.empty() ? 0 : placed.front().start;
+}
+
 Ticks ticksPerBar (const Project& project, const juce::ValueTree& pattern)
 {
     const auto bars = project.bars();
     if (bars.changes().size() == 1) return project.ticksPerBar();
-    const auto placed = placements (project, Project::numberOf (pattern));
-    const auto first = std::min_element (placed.begin(), placed.end(), [] (auto& a, auto& b) { return a.start < b.start; });
-    return bars.at (first == placed.end() ? 0 : first->start).meter.bar();
+    return bars.at (firstUse (project, pattern)).meter.bar();
 }
 
 std::vector<Placement> findPlacements (const Project& project, const std::vector<int>& numbers)
@@ -386,6 +390,7 @@ bool isPlacement (const te::MidiClip& clip)
 static std::vector<SongNote> collectNotes (const te::AudioTrack& track, bool withFeel)
 {
     std::vector<SongNote> notes;
+    const auto bars = songtime::barsOf (track.edit);
 
     for (auto* clip : track.getClips())
     {
@@ -396,7 +401,7 @@ static std::vector<SongNote> collectNotes (const te::AudioTrack& track, bool wit
         const Ticks passLength = ticksIn (pattern, ids::length), start = notation::fromBeats (midi->getStartBeat().inBeats());
         const Ticks end = notation::fromBeats (midi->getEndBeat().inBeats()), firstPass = start - notation::fromBeats (midi->getOffsetInBeats().inBeats());
         if (passLength <= 0) continue;
-        const auto feel = withFeel ? feelOf (track, pattern) : notation::Groove();
+        const auto feel = withFeel ? feelOf (track, pattern, bars.at (start).meter.bar()) : notation::Groove();
 
         for (const auto& tree : laneFor (pattern, track.itemID))
             if (const auto note = toNote (tree); ! note.mute && ! note.slide && note.start < passLength && plays (note, Project::numberOf (midi->state)))
@@ -460,7 +465,7 @@ juce::MidiMessageSequence createPlaybackSequence (const te::MidiClip& clip)
     const int clipNumber = Project::numberOf (clip.state);
 
     const auto lane = laneFor (pattern, track->itemID);
-    const auto feel = feelOf (*track, pattern);
+    const auto feel = feelOf (*track, pattern, songtime::barsOf (clip.edit).at (notation::fromBeats (clip.getStartBeat().inBeats())).meter.bar());
     const auto toBeats = [] (double ticks) { return ticks / (double) notation::ticksPerBeat; };
     const bool usesExpression = hasBuiltInInstrument (*track);
     const bool hasPanOrFine = std::any_of (lane.begin(), lane.end(), [] (auto tree) { return tree.hasProperty (ids::pan) || tree.hasProperty (ids::fine); });

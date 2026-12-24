@@ -93,9 +93,9 @@ int ArpDevice::Clock::sampleAfter (double beat) const
     return sample > 1.0e9 ? never : (int) std::max (sample, -1.0e9);
 }
 
-double ArpDevice::stepBeats (double beatsPerMinute) const
+double ArpDevice::stepBeats() const
 {
-    return values[isFree] > 0.5f ? beatsPerMinute / 60.0 / values[hertz] : noteLengthBeats (whole (values[rate]));
+    return values[isFree] > 0.5f ? 1.0 : noteLengthBeats (whole (values[rate]));
 }
 
 double ArpDevice::swungBeat (std::int64_t step, double length) const
@@ -105,9 +105,9 @@ double ArpDevice::swungBeat (std::int64_t step, double length) const
 
 ArpDevice::Clock ArpDevice::clockFor (const Transport& transport, NoteOutput& output)
 {
-    const double tempo = 60.0 * sampleRate / samplesPerBeat (transport.beatsPerMinute, sampleRate);
-    const bool isSong = transport.isPlaying && values[isFree] < 0.5f;
-    const Clock clock { isSong ? transport.beatPosition : ownBeat, tempo / (60.0 * sampleRate), isSong };
+    const bool countsSteps = values[isFree] > 0.5f, isSong = transport.isPlaying && ! countsSteps;
+    const double perSample = countsSteps ? values[hertz] / sampleRate : 1.0 / samplesPerBeat (transport.beatsPerMinute, sampleRate);
+    const Clock clock { isSong ? transport.beatPosition : ownBeat, perSample, isSong };
 
     // A change of tempo within the last block leaves a small difference, which the next steps make up for.
     if (isSong != wasSong || std::abs (clock.start - expectedBeat) > 0.5)
@@ -137,7 +137,7 @@ void ArpDevice::skipToNow (const Clock& clock, double stepLength)
 void ArpDevice::processNotes (Block& block, NoteOutput& output)
 {
     pattern.update();
-    const double stepLength = stepBeats (std::clamp (block.transport.beatsPerMinute, 10.0, 999.0));
+    const double stepLength = stepBeats();
     auto clock = clockFor (block.transport, output);
 
     // With another rate the next step is one that is still to come, not one that the old rate would have missed.
@@ -306,7 +306,7 @@ void ArpDevice::play (std::int64_t step, double beat, double stepLength)
 }
 
 /** The notes start when their beat comes, which for the first of them is at once. */
-void ArpDevice::add (const NoteEvent& key, const arp::Step& what, float pitch, float loudness, double beat, double stepLength, double length)
+void ArpDevice::add (const NoteEvent& key, const arp::Step& what, float pitch, float strength, double beat, double stepLength, double length)
 {
     if (pitch < 0 || pitch > 127) return;
     const double part = stepLength / what.times;
@@ -315,7 +315,7 @@ void ArpDevice::add (const NoteEvent& key, const arp::Step& what, float pitch, f
     {
         auto note = key;
         note.pitch = pitch;
-        note.velocity = std::clamp (loudness * what.velocity, 1.0f / 127.0f, 1.0f);
+        note.velocity = std::clamp (strength * what.velocity, 1.0f / 127.0f, 1.0f);
         const double start = beat + i * part, share = what.times > 1 ? std::min (1.0, length / stepLength) * part : length;
         const double heard = std::max (start, notBefore);
         voices[numVoices++] = { 0, note, heard, std::max (start + share, heard + 0.1 * share) };

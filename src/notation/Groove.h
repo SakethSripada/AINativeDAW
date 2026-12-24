@@ -21,6 +21,7 @@ struct Groove
 
     Ticks length = ticksPerBeat / 4;    // of a step
     std::vector<Step> steps;            // from the start of the pattern, over and over; none is straight
+    int restart = 0;                    // the steps after which they start again; 0 is when they are through
 
     bool isStraight() const;
 
@@ -31,10 +32,17 @@ struct Groove
     Ticks written (double time) const;
     int velocity (Ticks, int written) const;
 
+    /** The same for a pattern with bars of this length: the first step always falls on a bar line, where
+        it would drift in a bar of seven eighths or when the groove is from a longer bar. */
+    Groove inBars (Ticks bar) const;
+
     /** Less or more of the same: 0 is straight, 1 leaves it. */
     Groove scaled (double amount) const;
 
     bool operator== (const Groove&) const = default;
+
+private:
+    const Step& stepAt (Ticks index) const;
 };
 
 /** An amount of 1 delays every second step by half a step, 2/3 plays triplets. */

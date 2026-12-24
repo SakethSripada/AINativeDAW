@@ -11,8 +11,8 @@ namespace te = tracktion;
     swing. Each track takes as much of that as it is told to, so that a kick can stay on the grid. */
 namespace daw
 {
-/** How a track plays a pattern. */
-notation::Groove feelOf (const te::Track&, const juce::ValueTree& pattern);
+/** How a track plays a pattern where bars have this length. */
+notation::Groove feelOf (const te::Track&, const juce::ValueTree& pattern, notation::Ticks bar);
 
 /** In percent. Nothing for a pattern that follows the song. */
 std::optional<double> swingOf (const juce::ValueTree& songOrPattern);

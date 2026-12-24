@@ -1,5 +1,6 @@
 #include "MidiFiles.h"
 #include "model/Patterns.h"
+#include "model/SongTime.h"
 #include <map>
 
 namespace daw::midifiles
@@ -37,6 +38,44 @@ std::vector<Note> withoutOverlaps (std::vector<Note> notes)
     return notes;
 }
 
+/** For every time only what counts there, and what counts before the first one in a file. */
+template <typename Change>
+void tidy (std::vector<Change>& changes)
+{
+    if (! changes.empty() && changes.front().at > 0) changes.insert (changes.begin(), Change {});
+    std::vector<Change> kept;
+
+    for (auto& c : changes)
+    {
+        if (! kept.empty() && kept.back().at == c.at) kept.pop_back();
+        kept.push_back (c);
+    }
+
+    changes = std::move (kept);
+}
+
+/** Files know only tempos that stay until the next one. A glide becomes sixteenths that each last as
+    long as they do here. */
+std::vector<TempoChange> steps (const te::Edit& edit)
+{
+    constexpr Ticks sixteenth = notation::ticksPerBeat / 4;
+    const auto tempos = songtime::temposOf (edit);
+    std::vector<TempoChange> result;
+
+    for (std::size_t i = 0; i < tempos.size(); ++i)
+    {
+        if (! tempos[i].glides) { result.push_back ({ tempos[i].at, tempos[i].bpm }); continue; }
+
+        for (Ticks at = tempos[i].at, next; at < tempos[i + 1].at; at = next)
+        {
+            next = std::min (at + sixteenth, tempos[i + 1].at);
+            result.push_back ({ at, notation::toBeats (next - at) * 60.0 / (songtime::toTime (edit, next) - songtime::toTime (edit, at)).inSeconds() });
+        }
+    }
+
+    return result;
+}
+
 void readTempos (const juce::MidiFile& file, Content& content, const std::function<Ticks (double)>& toTicks)
 {
     juce::MidiMessageSequence events;
@@ -55,6 +94,9 @@ void readTempos (const juce::MidiFile& file, Content& content, const std::functi
         e->message.getTimeSignatureInfo (top, bottom);
         content.meters.push_back ({ toTicks (e->message.getTimeStamp()), top, bottom });
     }
+
+    tidy (content.tempos);
+    tidy (content.meters);
 }
 }
 
@@ -113,7 +155,9 @@ Status write (const juce::File& file, const Content& content)
     juce::MidiMessageSequence song;
     for (auto& t : content.tempos) song.addEvent (MidiMessage::tempoMetaEvent (juce::roundToInt (60000000.0 / t.beatsPerMinute)), (double) t.at);
     for (auto& m : content.meters) song.addEvent (MidiMessage::timeSignatureMetaEvent (m.top, m.bottom), (double) m.at);
-    song.addEvent (MidiMessage::endOfTrack(), (double) content.length);
+
+    // Tempo and meter may still change after the last note, and nothing is read behind the end of a track.
+    song.addEvent (MidiMessage::endOfTrack(), std::max ((double) content.length, song.getEndTime()));
     midi.addTrack (song);
     int channel = 0;
 
@@ -154,9 +198,9 @@ Status write (const juce::File& file, const Content& content)
 Content contentOf (const Project& project, bool isPlayed)
 {
     Content content;
-    auto& tempo = project.edit().tempoSequence;
-    for (auto* t : tempo.getTempos())   content.tempos.push_back ({ notation::fromBeats (t->getStartBeat().inBeats()), t->getBpm() });
-    for (auto* m : tempo.getTimeSigs()) content.meters.push_back ({ notation::fromBeats (m->getStartBeat().inBeats()), m->numerator, m->denominator });
+    content.tempos = steps (project.edit());
+    const auto bars = project.bars();
+    for (auto& c : bars.changes()) content.meters.push_back ({ c.start, c.meter.top, c.meter.bottom });
 
     for (auto* track : te::getAudioTracks (project.edit()))
     {
@@ -179,12 +223,12 @@ Content contentOf (const Project& project, bool isPlayed)
     return content;
 }
 
-Content contentOf (const Project& project, const juce::ValueTree& pattern)
+Content contentOf (const Project& project, const juce::ValueTree& pattern, Ticks where)
 {
     Content content;
-    auto& tempo = project.edit().tempoSequence;
-    content.tempos.push_back ({ 0, tempo.getTempo (0)->getBpm() });
-    content.meters.push_back ({ 0, tempo.getTimeSig (0)->numerator, tempo.getTimeSig (0)->denominator });
+    const auto meter = project.bars().at (where).meter;
+    content.tempos.push_back ({ 0, songtime::tempoAt (project.edit(), where) });
+    content.meters.push_back ({ 0, meter.top, meter.bottom });
     content.length = (juce::int64) pattern[ids::length];
 
     for (auto& [channel, list] : patterns::notesIn (project, pattern))

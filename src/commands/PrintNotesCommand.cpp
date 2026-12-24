@@ -6,6 +6,7 @@
 #include "devices/DevicePlugin.h"
 #include "model/Feel.h"
 #include "model/Patterns.h"
+#include "model/SongTime.h"
 
 namespace daw::commands
 {
@@ -104,9 +105,9 @@ Result<Ok> DevicePrintNotes::run (Transaction& t, const Args& a)
     }
 
     auto& edit = t.project.edit();
-    dsp::Transport transport { .beatsPerMinute = edit.tempoSequence.getTempo (0)->getBpm(), .isPlaying = true };
+    const auto tempos = songtime::temposOf (edit);
+    dsp::Transport transport { .isPlaying = true };
     devices::setKey (transport, edit);
-    const dsp::Setup setup { transport.beatsPerMinute / 60 * (double) (notation::ticksPerBeat * samplesPerTick), 4096, true };
     bool hasPatterns = false, hasSlides = false;
 
     for (const auto& tree : edit.state.getChildWithName (ids::patterns))
@@ -118,12 +119,16 @@ Result<Ok> DevicePrintNotes::run (Transaction& t, const Args& a)
 
         const Ticks length = (juce::int64) pattern[ids::length];
         if (length > std::numeric_limits<int>::max() / samplesPerTick) return Error { t.project.nameOf ({ Kind::pattern, Project::numberOf (pattern) }) + " is too long" };
+
+        // Some effects count in seconds, so the tempo matters: the one where the pattern plays first.
+        transport.beatsPerMinute = songtime::tempoAt (tempos, patterns::firstUse (t.project, pattern));
+        const dsp::Setup setup { transport.beatsPerMinute / 60 * (double) (notation::ticksPerBeat * samplesPerTick), 4096, true };
         std::vector<std::unique_ptr<dsp::Processor>> copies;
         std::vector<dsp::Processor*> effects;
         for (auto* d : chain) copies.push_back (copyForNotes (*d, setup, false));
         for (auto& c : copies) effects.push_back (c.get());
 
-        const auto feel = feelOf (*track, pattern);
+        const auto feel = feelOf (*track, pattern, patterns::ticksPerBar (t.project, pattern));
         auto printed = notesOf (runNoteEffects (effects, eventsOf (own->second, feel, length), setup, transport, (int) length * samplesPerTick), feel, length);
 
         // Slides aren't notes that an effect plays, and muted notes stay for whoever muted them.

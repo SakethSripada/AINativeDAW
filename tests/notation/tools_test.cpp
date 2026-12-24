@@ -56,6 +56,25 @@ TEST_CASE ("swing delays every second step", "[notation][groove]")
     CHECK (Groove().played (1234) == 1234);
 }
 
+TEST_CASE ("a groove starts again with the bar", "[notation][groove]")
+{
+    // Seven eighths: the first of the second bar isn't the late one.
+    const auto eighths = swing (1, beat / 2).inBars (7 * beat / 2);
+    CHECK (eighths.played (beat / 2) == 0.75 * beat);
+    CHECK (eighths.played (7 * beat / 2) == 3.5 * beat);
+    CHECK (eighths.played (4 * beat) == 4.25 * beat);
+    for (Ticks at : { 0 * beat, beat / 2, 3 * beat, 7 * beat / 2, 5 * beat }) CHECK (eighths.written (eighths.played (at)) == at);
+
+    Groove two;
+    two.steps.resize (32);
+    two.steps[0].late = 0.1;
+    two.steps[16].loudness = 50;
+    CHECK (two.inBars (bar).played (bar) == bar);                               // two bars stay two bars
+    CHECK (two.inBars (bar).velocity (bar, 100) == 50);
+    CHECK (two.inBars (3 * beat).played (6 * beat) > 6.0 * beat);               // two bars of a waltz are shorter
+    CHECK (two.inBars (sixteenth / 2).restart == 0);                            // steps that don't fit just go on
+}
+
 TEST_CASE ("a groove is taken from notes and written as text", "[notation][groove]")
 {
     // Two bars: the second sixteenth is late by 10 and 14 % and soft, the fourth beat early.

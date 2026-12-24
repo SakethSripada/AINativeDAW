@@ -155,6 +155,12 @@ TEST_CASE_METHOD (Writing, "MIDI files are dropped on tracks and beside them", "
     CHECK (view->state().scene.trackList().size() == tracks);
     REQUIRE (view->state().run ("Drop", *placing::asClips (view->state(), 0, 0, items)));
     CHECK (view->state().scene.trackList().size() == tracks + 1);
+
+    // Behind a change of meter it still lands on the bar where it was let go.
+    REQUIRE (session.run ("meter.set(at=5, meter='3/4'); tempo.set(at=5, bpm=90)", {}));
+    REQUIRE (view->state().run ("Drop", *placing::asClips (view->state(), 0, view->state().scene.bars().startOf (7), items)));
+    CHECK (view->state().scene.clipList().back().start == 22 * beat);
+    CHECK (view->state().scene.tempoAt (22 * beat) == 90);
     file.deleteFile();
 }
 

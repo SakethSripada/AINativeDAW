@@ -23,6 +23,7 @@ private:
     std::vector<Shown> result;
     juce::String context;                               // what the notes depend on besides the parameters
 
+    double tempo() const;
     void valuesChanged() override;
     void draw (juce::Graphics&) override;
 };

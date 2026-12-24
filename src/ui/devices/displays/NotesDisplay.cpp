@@ -9,13 +9,16 @@ using Type = dsp::NoteEvent::Type;
 NotesDisplay::NotesDisplay (ShownDevice& d, std::vector<commands::PlayedNote> notes, double length)
     : DeviceDisplay (d), example (std::move (notes)), beats (length) {}
 
+/** Where the song is now. */
+double NotesDisplay::tempo() const      { return device.workspace.scene.tempoAt (device.workspace.transport.position()); }
+
 void NotesDisplay::refresh()
 {
     DeviceDisplay::refresh();
     auto* plugin = device.builtIn();
     if (plugin == nullptr || plugin->processor() == nullptr) return;
 
-    auto now = device.workspace.scene.key() + " " + juce::String (plugin->edit.tempoSequence.getTempo (0)->getBpm());
+    auto now = device.workspace.scene.key() + " " + juce::String (tempo());
     if (! plugin->processor()->data().empty()) now += " " + toJuce (plugin->dataText (0));
     if (std::exchange (context, now) == now) return;
     valuesChanged();
@@ -29,7 +32,7 @@ void NotesDisplay::valuesChanged()
     if (plugin == nullptr || plugin->processor() == nullptr) return;
 
     const dsp::Setup setup { 48000, 1024, true };
-    dsp::Transport transport { .beatsPerMinute = plugin->edit.tempoSequence.getTempo (0)->getBpm(), .isPlaying = true };
+    dsp::Transport transport { .beatsPerMinute = tempo(), .isPlaying = true };
     devices::setKey (transport, plugin->edit);
     const double samplesPerBeat = setup.sampleRate * 60 / transport.beatsPerMinute;
     std::vector<dsp::NoteEvent> events;

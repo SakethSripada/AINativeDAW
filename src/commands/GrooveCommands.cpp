@@ -70,7 +70,7 @@ Result<Ok> GrooveTake::run (Transaction& t, const Args& a)
 
     const Ref to = a.to ? Ref (*a.to) : Ref { Kind::song };
     if (a.to && ! t.project.exists (to)) return Error { "there is no " + to.toString() };
-    const auto groove = notation::takeGroove (notes, t.project.ticksPerBar());
+    const auto groove = notation::takeGroove (notes, patterns::ticksPerBar (t.project, from));
     return setProperty (t, to, *Registry::get().findProperty (to.kind, "groove"), notation::printGroove (groove)) ? Result<Ok> (Ok {}) : Error { "the groove can't be used" };
 }
 
