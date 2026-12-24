@@ -36,6 +36,8 @@ public:
     /** Empty until openAudioInputs, which may ask the user for the microphone. */
     std::vector<recording::AudioInput> audioInputs() const      { return inputs.audioInputs(); }
     bool openAudioInputs();
+    std::map<juce::String, float> audioLevels()         { return inputs.audioLevels(); }
+    void stopLevels()                                   { inputs.stopLevels(); }
 
     bool isMonitoring() const                           { return inputs.isMonitoring(); }
     void setMonitoring (bool);

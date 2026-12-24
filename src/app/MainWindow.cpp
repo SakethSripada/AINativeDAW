@@ -19,7 +19,7 @@ juce::File recoveryFolder (const juce::PropertiesFile& settings)     { return se
 
 MainWindow::MainWindow (te::Engine& e, juce::PropertiesFile& s)
     : DocumentWindow ("AINativeDAW", ui::color::ground, DocumentWindow::allButtons), engine (e), settingsFile (s), settings (loadSettings (s)), recovery (recoveryFolder (s), files),
-      sounds (s.getFile().getSiblingFile ("Sounds.index")), player (e.getDeviceManager().deviceManager)
+      sounds (s.getFile().getSiblingFile ("Sounds.index")), player (e.getDeviceManager().deviceManager), phrases (s.getFile().getSiblingFile ("Examples"))
 {
     ui::motion::apply (settings.motion);
     loadBrowser();
@@ -87,7 +87,7 @@ void MainWindow::show (std::unique_ptr<Document> next, std::optional<Recovery::C
     host.audioStatus = [this] { return audioDeviceStatus (engine); };
     host.proposals = agents.proposals();
     host.exportProgress = [this] { return exporter.progress(); };
-    host.browser.emplace (ui::BrowserView::Host { sounds, player, browser,
+    host.browser.emplace (ui::LibraryView::Host { sounds, keptSounds, player, phrases, browser,
                                                   [this] (std::function<void (juce::File)> chosen) { chooseSoundFolder (std::move (chosen)); },
                                                   [this] { locateFiles(); } });
     host.learnedHints = settingsFile.getValue (hintsSetting);

@@ -1,6 +1,6 @@
 #include "DevicesView.h"
 #include "ui/devices/DeviceActions.h"
-#include "ui/devices/DevicePicker.h"
+#include "ui/support/WindowServices.h"
 
 namespace daw::ui
 {
@@ -61,7 +61,8 @@ DevicePanel* DevicesView::panel (int device) const
 
 void DevicesView::pick()
 {
-    showDevicePicker (workspace, empty.isVisible() ? (juce::Component&) empty : add, (empty.isVisible() ? empty.getLocalBounds().withSizeKeepingCentre (4, 40) : add.getLocalBounds()), workspace.selection.track());
+    const auto from = empty.isVisible() ? empty.localAreaToGlobal (empty.getLocalBounds().withSizeKeepingCentre (4, 40)) : add.getScreenBounds();
+    servicesOf (*this).pick ({ .what = PickerRequest::What::effect, .track = workspace.selection.track(), .from = from });
 }
 
 //==============================================================================

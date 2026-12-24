@@ -1,5 +1,7 @@
 #include "MainView.h"
 #include "engine/EngineHost.h"
+#include "ui/library/Adding.h"
+#include "ui/library/Picker.h"
 #include "ui/devices/plugins/PluginWindow.h"
 #include "ui/support/Prompt.h"
 
@@ -53,7 +55,7 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     if (host.browser) addBrowser();
     addAndMakeVisible (corners);
     addAndMakeVisible (dropGuide);
-    dropGuide.onHint = [this] (const juce::String& text) { hints.say (text, false); };
+    dropGuide.onDrop = [this] (const Drop& drop) { return adding::run (workspace, drop.label, drop.script); };
 
     addChildComponent (playTip);
     workspace.hints.setLearned (host.learnedHints);
@@ -99,6 +101,7 @@ void MainView::resized()
     auto area = getLocalBounds();
     corners.setBounds (area);
     dropGuide.setBounds (area);
+    if (openPicker != nullptr) openPicker->setBounds (area);
     menuBar.setBounds (area.removeFromTop (size::menuBar).withTrimmedLeft (size::gap));
     transportBar.setBounds (area.removeFromTop (size::transport));
     hints.setBounds (area.removeFromBottom (size::hintBar));

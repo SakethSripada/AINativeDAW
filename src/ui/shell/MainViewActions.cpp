@@ -1,6 +1,5 @@
 #include "MainView.h"
 #include "commands/TrackCommands.h"
-#include "ui/devices/DevicePicker.h"
 
 /** Who performs each action. MainView.cpp has the layout and focus. */
 namespace daw::ui
@@ -242,7 +241,7 @@ bool MainView::performTrack (Action a)
     if (a == Action::addDevice)
     {
         const int device = workspace.selection.device();
-        showDevicePicker (workspace, dock, juce::Rectangle<int> (0, 0, dock.getWidth(), Dock::tabHeight).withSizeKeepingCentre (4, Dock::tabHeight), number, device);
+        pick ({ .what = PickerRequest::What::effect, .track = number, .afterDevice = device, .from = dock.localAreaToGlobal (dock.getLocalBounds().withHeight (Dock::tabHeight).withWidth (0)) });
         return true;
     }
 

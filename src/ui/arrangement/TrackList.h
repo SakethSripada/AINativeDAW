@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ui/arrangement/LaneValues.h"
-#include "ui/browser/BrowserItem.h"
+#include "ui/library/LibraryItem.h"
 #include "ui/controls/ValueControl.h"
 #include "ui/support/Workspace.h"
 #include "ui/support/timeline/Timeline.h"
@@ -35,7 +35,8 @@ public:
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     void mouseMagnify (const juce::MouseEvent& e, float factor) override        { timeline.magnify (e, factor); }
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
-    std::optional<Drop> dropAt (juce::Point<int>, const BrowserItems&) override;
+    std::optional<Drop> dropAt (juce::Point<int>, const LibraryItems&) override;
+    juce::Rectangle<int> newTrackStrip() const override;
 
 private:
     enum class Part { none, name, arm, mute, solo, fader, fold, edge, automation, silence };

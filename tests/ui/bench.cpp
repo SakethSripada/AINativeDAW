@@ -11,6 +11,7 @@
 #include "engine/Export.h"
 #include "engine/ProjectFile.h"
 #include "library/PresetFacts.h"
+#include "library/Presets.h"
 #include "platform/MessageThread.h"
 #include "sampled/Packs.h"
 #include "ui/devices/wavetable/WavetableView.h"

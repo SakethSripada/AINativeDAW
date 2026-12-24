@@ -600,12 +600,12 @@ TEST_CASE ("values show no more digits than matter", "[ui][devices]")
     CHECK (parameterSpec (root, "Root").read (parameterText (root, 61)) == 61.0);
 }
 
-TEST_CASE ("things from the browser go to the place in the chain where they are dropped", "[ui][devices][browser]")
+TEST_CASE ("things from the library go to the place in the chain where they are dropped", "[ui][devices][library]")
 {
     Rack rack ("device.add(a, 'drum')\ndevice.add(a, 'eq')\ndevice.add(a, 'slicer')\ndevice.add(b, 'sampler')");
     auto& view = rack.devices();
     const auto leftEdgeOf = [&] (int device) { return view.getLocalPoint (&rack.panel (device), juce::Point<int> (4, 100)); };
-    const auto drop = [&] (juce::Point<int> at, const BrowserItem& item)
+    const auto drop = [&] (juce::Point<int> at, const LibraryItem& item)
     {
         const auto found = view.dropAt (at, { item });
         REQUIRE (found);
@@ -614,29 +614,29 @@ TEST_CASE ("things from the browser go to the place in the chain where they are 
         return found->hint;
     };
 
-    BrowserItem reverb { .kind = BrowserItem::Kind::device, .name = "Reverb" };
-    reverb.device = "reverb";
-    CHECK (drop (leftEdgeOf (2), reverb) == "Add Reverb to Lead");
+    const auto reverb = LibraryItem::of (*library::Catalog::get().find ("reverb"));
+    CHECK (drop (leftEdgeOf (2), reverb) == "Adds Reverb to Lead");
     CHECK (rack.chain (1)[2] == "reverb");          // behind both instruments
     CHECK (rack.chain (1)[3] == "eq");
     REQUIRE (rack.session.undo());
 
-    BrowserItem snare { .kind = BrowserItem::Kind::preset, .name = "Tight Snare" };
-    snare.device = "drum";
-    snare.isInstrument = true;
-    CHECK (drop (leftEdgeOf (1), snare) == "Load Tight Snare in Drum Synth");
+    const auto snare = LibraryItem::of (*library::Catalog::get().find ("drum/Tight Snare"));
+    CHECK (drop (leftEdgeOf (1), snare) == "Tight Snare in Drum Synth");
     CHECK (rack.value (1, "model") == 1.0f);
 
     juce::TemporaryFile file (".wav");
     test::writeConstant (file.getFile(), 0.5f, 4800);
-    BrowserItem sound { .name = "Loop", .file = file.getFile() };
+    const auto sound = LibraryItem::of (file.getFile());
     const auto before = rack.chain (1);
     drop (leftEdgeOf (3), sound);
     CHECK (rack.chain (1) == before);
     CHECK (commands::read (rack.session, "d3.sample", {})->find (file.getFile().getFileName().toStdString()) != std::string::npos);
 
     rack.view->state().selectTrack (masterChannel);
-    CHECK_FALSE (view.dropAt ({ 40, 40 }, { sound }));
+    const auto refused = view.dropAt ({ 40, 40 }, { sound });
+    REQUIRE (refused);
+    CHECK (refused->script.isEmpty());
+    CHECK (refused->hint.startsWith ("Not here: "));
     drop ({ 40, 40 }, reverb);
     CHECK (rack.chain (masterChannel) == std::vector<std::string> { "reverb" });
 }

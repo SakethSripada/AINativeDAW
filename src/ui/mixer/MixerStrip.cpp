@@ -1,6 +1,6 @@
 #include "MixerStrip.h"
 #include "ui/devices/DeviceActions.h"
-#include "ui/devices/DevicePicker.h"
+#include "ui/support/WindowServices.h"
 #include "ui/support/Prompt.h"
 #include "ui/support/TrackMenu.h"
 
@@ -286,7 +286,7 @@ void MixerStrip::mouseUp (const juce::MouseEvent& e)
     if (was != find (e.getPosition())) return;
     if (was.part == Part::addSend) return showNewSendMenu();
     if (was.part == Part::output) return showOutputMenu();
-    if (was.part == Part::add) return showDevicePicker (workspace, *this, layout().slot (was.slot - firstSlot), channel);
+    if (was.part == Part::add) return servicesOf (*this).pick ({ .what = PickerRequest::What::effect, .track = channel, .from = localAreaToGlobal (layout().slot (was.slot - firstSlot)) });
     if (was.part == Part::slot) openDevice (workspace, devices()[(std::size_t) was.slot].number);
 }
 

@@ -28,6 +28,9 @@ void repeatTo (Project&, juce::ValueTree pattern, Ticks length);
 /** Lets another track play the pattern of one track. Its clips have to be moved there too. */
 void setOwner (Project&, juce::ValueTree pattern, te::AudioTrack&);
 
+/** Lets a group have the pattern of one of its tracks, which goes on playing what it did. */
+void giveToGroup (Project&, juce::ValueTree pattern, te::Track& group);
+
 /** Copies the pattern's notes and settings under a new ref. */
 juce::ValueTree duplicate (Project&, const juce::ValueTree& pattern);
 

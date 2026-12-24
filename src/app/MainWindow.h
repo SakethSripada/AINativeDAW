@@ -50,7 +50,9 @@ private:
     FileWorker soundFiles;                              // apart from the project's own files, because it can take long
     library::SoundLibrary sounds;
     SoundPlayer player;
-    ui::BrowserView::State browser;
+    library::KeptSounds keptSounds;
+    ui::MadePhrases phrases;
+    ui::LibraryView::State browser;
     juce::ScopedMessageBox question;
 
     ui::MainView* view() const                          { return static_cast<ui::MainView*> (getContentComponent()); }

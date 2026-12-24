@@ -90,9 +90,12 @@ void MainWindow::loadBrowser()
     if (const auto saved = juce::JSON::parse (settingsFile.getValue (browserSetting)); saved.isObject())
     {
         browser.isOpen = saved.getProperty ("open", true);
-        browser.width = juce::jlimit (ui::BrowserView::narrowest, ui::BrowserView::widest, (int) saved.getProperty ("width", ui::BrowserView::usualWidth));
+        browser.width = juce::jlimit (ui::LibraryView::narrowest, ui::LibraryView::widest, (int) saved.getProperty ("width", ui::LibraryView::usualWidth));
         browser.preview.isSynced = saved.getProperty ("sync", true);
         browser.preview.volume = saved.getProperty ("volume", browser.preview.volume);
+        browser.lastPlace = saved.getProperty ("lastKind", {}).toString().toStdString();
+        browser.addsPhrase = saved.getProperty ("addsExample", false);
+        keptSounds.read (saved.getProperty ("kept", {}).toString());
     }
 
     std::vector<library::SoundLibrary::Folder> folders;
@@ -111,6 +114,9 @@ void MainWindow::saveBrowser()
     saved->setProperty ("width", browser.width);
     saved->setProperty ("sync", browser.preview.isSynced);
     saved->setProperty ("volume", browser.preview.volume);
+    saved->setProperty ("lastKind", ui::toJuce (browser.lastPlace));
+    saved->setProperty ("addsExample", browser.addsPhrase);
+    saved->setProperty ("kept", keptSounds.toText());
     settingsFile.setValue (browserSetting, juce::JSON::toString (juce::var (saved.release()), true));
 }
 

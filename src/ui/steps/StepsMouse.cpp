@@ -1,7 +1,8 @@
 #include "StepsCanvas.h"
 #include "commands/TrackCommands.h"
-#include "ui/browser/Placing.h"
+#include "ui/library/Placing.h"
 #include "ui/support/TimeText.h"
+#include "ui/support/WindowServices.h"
 #include "ui/support/timeline/OwnDrag.h"
 
 /** Pointer handling of the step rows. StepsCanvas.cpp draws them. */
@@ -28,13 +29,8 @@ void StepsCanvas::mouseDown (const juce::MouseEvent& e)
 
     if (pressed.part == Part::add)
     {
-        const auto* p = pattern();
-        if (const auto added = workspace.perform<commands::TrackAdd> ({ ("Track " + juce::String (rows.size() + 1)).toStdString(), TrackRef { p->owner }, {} }))
-        {
-            workspace.selection.setTrack (added->number);
-            if (onRename) onRename (added->number);
-        }
-        return;
+        const auto from = localAreaToGlobal (boundsOf (pressed.row).withWidth (headerWidth));
+        return servicesOf (*this).pick ({ .what = PickerRequest::What::drum, .track = pattern()->owner, .from = from });
     }
 
     if (pressed.row < 0) return;
@@ -225,7 +221,7 @@ void StepsCanvas::showMenu (int index)
 Hint StepsCanvas::hintAt (juce::Point<int> p, juce::ModifierKeys mods)
 {
     const auto spot = pressed.row >= 0 && edit != Edit::paint && edit != Edit::erase ? pressed : spotAt (p);
-    if (spot.part == Part::add) return { "Add a track to this group", {} };
+    if (spot.part == Part::add) return { "Add a drum", {} };
     const auto* t = spot.row >= 0 && spot.row < (int) rows.size() ? workspace.scene.track (rows[(std::size_t) spot.row].track) : nullptr;
     if (t == nullptr) return { "Steps", {} };
 
@@ -256,20 +252,12 @@ Hint StepsCanvas::hintAt (juce::Point<int> p, juce::ModifierKeys mods)
     return { t->name, {} };
 }
 
-std::optional<Drop> StepsCanvas::dropAt (juce::Point<int> p, const BrowserItems& items)
+std::optional<Drop> StepsCanvas::dropAt (juce::Point<int> p, const LibraryItems& items)
 {
-    const int row = (p.y + juce::roundToInt (scrollY)) / StepLayout::rowHeight;
-
-    if (row < (int) rows.size())
-    {
-        const auto* t = workspace.scene.track (rows[(std::size_t) row].track);
-        const auto script = t != nullptr ? placing::onTrack (workspace, t->number, items) : std::nullopt;
-        if (! script) return {};
-        return Drop { boundsOf (row), describeUse (items.front(), t->name, t->isGroup), *script };
-    }
-
-    if (! canAdd()) return {};
-    const auto script = placing::onNewTracks (workspace, items, pattern()->owner);
-    return script ? std::optional (Drop { boundsOf ((int) rows.size()), "Add " + items.front().name + " as a new row", *script }) : std::nullopt;
+    using Where = placing::Place::Where;
+    const int row = std::min ((p.y + juce::roundToInt (scrollY)) / StepLayout::rowHeight, (int) rows.size()), owner = pattern() != nullptr ? pattern()->owner : 0;
+    placing::Place to { Where::steps, row < (int) rows.size() ? rows[(std::size_t) row].track : 0, -1, 0, 0, owner };
+    if (to.track == 0 && placing::kindOf (workspace, owner) != commands::TrackKind::drums) to = { Where::header, owner };
+    return placing::toDrop (placing::plan (workspace, items, to), boundsOf (row), boundsOf (row));
 }
 }

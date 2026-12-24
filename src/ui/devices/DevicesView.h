@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/browser/BrowserItem.h"
+#include "ui/library/LibraryItem.h"
 #include "ui/controls/EmptyState.h"
 #include "ui/devices/DevicePanel.h"
 #include "ui/modulation/ModulationPane.h"
@@ -30,7 +30,7 @@ public:
     void resized() override;
     void visibilityChanged() override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
-    std::optional<Drop> dropAt (juce::Point<int>, const BrowserItems&) override;
+    std::optional<Drop> dropAt (juce::Point<int>, const LibraryItems&) override;
 
 private:
     /** Holds the panels and draws where a dragged one would go. */

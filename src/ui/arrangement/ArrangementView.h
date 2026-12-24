@@ -61,7 +61,7 @@ private:
 
     Segmented tools;
     Dropdown snapChoice { "Grid" };
-    Button addTrack { "New track", Icon::plus, "Track", Button::Face::solid };
+    Button addTrack { "Add sound", Icon::plus, "Add sound", Button::Face::solid };
     Button zoomOut { "Zoom out", Icon::zoomOut }, zoomIn { "Zoom in", Icon::zoomIn };
     juce::ScrollBar vertical { true }, horizontal { false };
     juce::Rectangle<int> magnetArea;

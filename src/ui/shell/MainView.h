@@ -2,8 +2,8 @@
 
 #include "engine/AudioDevice.h"
 #include "ui/arrangement/ArrangementView.h"
-#include "ui/browser/BrowserView.h"
-#include "ui/browser/DropGuide.h"
+#include "ui/library/LibraryView.h"
+#include "ui/library/DropGuide.h"
 #include "ui/devices/DevicesView.h"
 #include "ui/mixer/MixerView.h"
 #include "ui/notes/NotesView.h"
@@ -15,14 +15,17 @@
 #include "ui/shell/TransportBar.h"
 #include "ui/shell/TypingKeys.h"
 #include "ui/steps/StepsView.h"
+#include "ui/support/WindowServices.h"
 
 namespace daw::ui
 {
+class Picker;
+
 /** Everything in the main window for one open project. It decides which pane has the keyboard
     and sends every action, from a key, menu or button, to whoever performs it. */
 class MainView final : public juce::Component, public juce::ApplicationCommandTarget, public juce::DragAndDropContainer,
                        public juce::DragAndDropTarget, public juce::FileDragAndDropTarget, private FrameClock::Client, private Review::Listener,
-                       private Hints::Listener
+                       private Hints::Listener, public WindowServices
 {
 public:
     /** What only the application can do. */
@@ -32,7 +35,7 @@ public:
         std::function<AudioDeviceStatus()> audioStatus;
         std::function<std::optional<float>()> exportProgress;
         ai::Proposals* proposals = nullptr;                 // must outlive the view
-        std::optional<BrowserView::Host> browser;           // without it there is no browser
+        std::optional<LibraryView::Host> browser;           // without it there is no library, and nothing to choose from
         juce::String learnedHints;                          // of earlier sessions
         std::function<void (const juce::String&)> hintsLearned;
     };
@@ -44,7 +47,7 @@ public:
     FrameClock& frameClock()                    { return clock; }
     Dock& editors()                             { return dock; }
     ArrangementView& song()                     { return arrangement; }
-    BrowserView* browser() const                { return browserView.get(); }
+    LibraryView* browser() const                { return browserView.get(); }
     void perform (Action);
     void say (const juce::String& message, bool isProblem)      { hints.say (message, isProblem); }
 
@@ -69,11 +72,21 @@ public:
     void getCommandInfo (juce::CommandID, juce::ApplicationCommandInfo&) override;
     bool perform (const InvocationInfo&) override;
 
+    void startDrag (const juce::var&, juce::Component&, const juce::ScaledImage&) override;
+    bool isCarrying() const override                            { return isDragAndDropActive(); }
+    void hint (const juce::String& text, bool isProblem) override       { hints.say (text, isProblem); }
+    void prompt (std::unique_ptr<juce::Component>, juce::Rectangle<int>) override;
+    void pick (const PickerRequest&) override;
+    const DropGuide& guide() const                              { return dropGuide; }
+    Picker* picker() const                                      { return openPicker.get(); }        // null while it is closed
+
     // Things from the browser, and files from outside. The views in the window say what they do with them.
     bool isInterestedInDragSource (const SourceDetails& d) override     { return DraggedItems::in (d.description) != nullptr; }
     void itemDragMove (const SourceDetails& d) override                 { dropGuide.move (d.localPosition, *DraggedItems::in (d.description)); }
     void itemDragExit (const SourceDetails&) override                   { dropGuide.end(); }
-    void itemDropped (const SourceDetails& d) override                  { dropGuide.drop (d.localPosition, *DraggedItems::in (d.description)); }
+    void itemDropped (const SourceDetails&) override;
+    void dragOperationStarted (const SourceDetails&) override;
+    void dragOperationEnded (const SourceDetails&) override;
     bool shouldDrawDragImageWhenOver() override                         { return true; }
     bool isInterestedInFileDrag (const juce::StringArray&) override;
     void fileDragMove (const juce::StringArray&, int x, int y) override;
@@ -153,10 +166,11 @@ private:
     juce::TooltipWindow tooltips { this, 500 };
     FocusWatcher focusWatcher { *this };
     PatternActions patternActions { workspace };
-    std::unique_ptr<BrowserView> browserView;
-    Splitter browserEdge { "Browser width", true, 1, BrowserView::usualWidth, [this] { return host.browser->state.width; }, [this] (int w) { setBrowserWidth (w); } };
+    std::unique_ptr<LibraryView> browserView;
+    Splitter browserEdge { "Library width", true, 1, LibraryView::usualWidth, [this] { return host.browser->state.width; }, [this] (int w) { setBrowserWidth (w); } };
     bool isBrowserOverNarrow = false;                   // opened although the window has little room for it
-    DropGuide dropGuide { workspace };
+    std::unique_ptr<Picker> openPicker, closedPicker;
+    DropGuide dropGuide;
     std::unique_ptr<Review> review;
     std::unique_ptr<ReviewPanel> panel;                 // after the review
     SheetCorners corners { [this] { return std::vector<juce::Component*> { &arrangement, &dock, browserView.get(), panel.get(), &deviceBar, &questionBar }; } };
@@ -170,6 +184,7 @@ private:
     void setDockHeight (int);
     void setBrowserWidth (int);
     void addBrowser();
+    void closePicker();
     void showBrowser (bool shouldShow);
     bool isBrowserShown() const;
     void dockChanged();

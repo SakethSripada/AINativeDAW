@@ -1,9 +1,9 @@
 #include "ArrangementView.h"
 #include "commands/PatternCommands.h"
 #include "commands/Routing.h"
-#include "commands/TrackCommands.h"
 #include "ui/support/Prompt.h"
 #include "ui/support/Snap.h"
+#include "ui/support/WindowServices.h"
 
 namespace daw::ui
 {
@@ -313,16 +313,7 @@ void ArrangementView::performAction (Action a)
             state.grid = steppedGrid (state.step (workspace.scene.bar()), a == Action::finerGrid, workspace.scene.bar() * 4);
             return showGrid();
 
-        case Action::addTrack:
-        {
-            const auto name = "Track " + juce::String (workspace.scene.trackList().size() + 1);
-            if (const auto added = workspace.perform<commands::TrackAdd> ({ name.toStdString(), {}, {} }))
-            {
-                workspace.selectTrack (added->number);
-                list.rename (added->number);
-            }
-            return;
-        }
+        case Action::addTrack:          return servicesOf (*this).pick ({ .what = PickerRequest::What::sound, .track = juce::jmax (0, workspace.selection.track()), .from = addTrack.getScreenBounds() });
 
         default: return actions.perform (a);
     }

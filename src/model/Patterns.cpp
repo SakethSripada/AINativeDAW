@@ -194,6 +194,11 @@ void setOwner (Project& project, juce::ValueTree pattern, te::AudioTrack& track)
     for (auto lane : pattern) lane.setProperty (ids::channel, track.itemID.toVar(), &project.undo());
 }
 
+void giveToGroup (Project& project, juce::ValueTree pattern, te::Track& group)
+{
+    pattern.setProperty (ids::owner, group.itemID.toVar(), &project.undo());
+}
+
 void setLength (Project& project, juce::ValueTree pattern, Ticks length)
 {
     pattern.setProperty (ids::length, (juce::int64) length, &project.undo());
