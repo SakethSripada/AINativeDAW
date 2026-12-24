@@ -1,0 +1,11 @@
+device = character
+category = dynamics control
+character = warm soft
+tags = vocal
+
+model = Optical
+threshold = -30dB
+ratio = 4:1
+attack = 40%
+color = 60%
+output = -3.8dB

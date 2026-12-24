@@ -147,3 +147,21 @@ damage, noises. Its latency is about 6 ms, because pitch can only waver around a
   round again with it.
 - Noise Fades lets hiss, crackle and rumble stop a second after the sound, so that a track ends. Off, the
   device never becomes silent.
+
+## Character Compressor
+
+The id is `character`. Four models of old circuits, each with its own times, knee and harmonics (`GainCell`,
+and `circuits` in `CharacterDevice.cpp`). They are named for the kind of part that turns the level down, and
+imitate the behavior of that kind, not one unit. The Compressor is the one to take for exact times and clean
+sound.
+
+- Attack and Release go from the fastest to the slowest that the model can do, so 40 % is 87 microseconds with
+  FET and 10 ms with Optical. The drawing says the times.
+- All models listen to their own output. That loop is solved for each sample, without the delay that makes a
+  real loop unstable at high ratios.
+- Optical always lets go in two steps, and the second takes longer after a long loud passage. Auto Release
+  gives the others something similar.
+- Color adds harmonics that grow with the reduction. It leaves the reduction itself alone.
+
+The Limiter is the one for masters: it measures true peaks, and shows short-term and integrated loudness and
+the loudness range.

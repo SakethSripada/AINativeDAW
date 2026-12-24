@@ -66,6 +66,7 @@ void Magnetics::reset (const Values& v)
     oversampler.reset();
     plays = {};
     saturator.reset();
+    (void) saturator.process (now[6]);                       // as if silence had gone through it for ever
     for (auto* shelves : { &before, &after, &sheen }) for (auto& s : *shelves) s.reset();
     loss.reset();
     bump.reset();

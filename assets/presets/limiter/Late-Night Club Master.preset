@@ -1,0 +1,9 @@
+device = limiter
+category = dynamics loud
+character = hard thick
+tags = mix master
+
+gain = 9dB
+ceiling = -1dB
+clipAmount = 80%
+lookahead = 1ms

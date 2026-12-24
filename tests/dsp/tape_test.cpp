@@ -231,6 +231,13 @@ TEST_CASE ("more crackle means more and louder clicks", "[dsp][tape]")
     CHECK (many > 3 * some);
 }
 
+TEST_CASE ("a silent record makes no sound of its own", "[dsp][tape]")
+{
+    Stereo silence (4800);
+    run (*prepared (withDefaults (TapeDevice::create, { { "medium", record }, { "drive", 24 } })), silence, 512);
+    for (const float x : silence.left) REQUIRE (std::abs (x) < 1.0e-5f);
+}
+
 TEST_CASE ("tape survives mono and costs little", "[dsp][tape]")
 {
     auto audio = noise (0.2f, 96000);

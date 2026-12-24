@@ -1,0 +1,13 @@
+device = character
+category = dynamics glue
+character = clean
+tags = mix
+
+model = Bus
+threshold = -22dB
+ratio = 4:1
+attack = 55%
+release = 30%
+autoRelease = On
+sidechainLowCut = 60Hz
+output = 1.4dB

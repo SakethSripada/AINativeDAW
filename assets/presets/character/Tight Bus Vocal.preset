@@ -1,0 +1,12 @@
+device = character
+category = dynamics control
+character = clean hard
+tags = vocal
+
+model = Bus
+threshold = -30dB
+ratio = 10:1
+attack = 30%
+release = 25%
+color = 20%
+output = -4.0dB

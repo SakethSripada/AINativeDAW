@@ -1,0 +1,12 @@
+device = character
+category = dynamics punch
+character = bright hard
+tags = keys
+
+model = FET
+threshold = -28dB
+ratio = 8:1
+attack = 90%
+release = 20%
+color = 85%
+output = -1.1dB

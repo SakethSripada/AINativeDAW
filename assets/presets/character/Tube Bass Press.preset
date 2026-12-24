@@ -1,0 +1,12 @@
+device = character
+category = dynamics glue
+character = warm deep
+tags = bass
+
+model = Variable Mu
+threshold = -34dB
+ratio = 8:1
+attack = 80%
+release = 30%
+color = 100%
+output = -5.1dB

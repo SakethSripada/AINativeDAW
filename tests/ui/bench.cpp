@@ -318,6 +318,9 @@ std::string settingsFor (const std::string& device)
     if (device == "clipper") return "d.input = 6\nd.ceiling = -3\n";
     if (device == "modulation") return "d.type = 'Phaser'\nd.feedback = 50\nd.range = 3\n";
     if (device == "crush") return "d.rate = 3000\nd.bits = 4\n";
+    if (device == "convolution") return "d.predelay = 60\nd.space = 'Drum Room'\n";
+    if (device == "character") return "d.model = 'FET'\nd.threshold = -26\n";
+    if (device == "tape") return "d.medium = 'Cassette'\nd.speed = '1.875 ips'\nd.wow = 50\nd.flutter = 40\nd.dropouts = 70\nd.bump = 80\nd.hiss = 40\n";
     if (device == "shifter") return "d.shift = 180\nd.feedback = 40\n";
     if (device == "tune") return "d.follow = off\nd.root = 'A'\nd.scale = 'Minor'\nd.retune = 5\nd.vibrato = 20\n";
     if (device == "harmony") return "d.voice3.on = on\nd.voice3.pan = 80\nd.voice3.level = -16\n";

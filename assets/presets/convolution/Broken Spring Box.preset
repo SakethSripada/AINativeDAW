@@ -1,0 +1,10 @@
+device = convolution
+category = space spring
+character = lofi metallic
+tags = vocal
+
+space = Loose Spring
+modulationDepth = 40%
+modulationRate = 0.9Hz
+mix = 45%
+output = 0.4dB

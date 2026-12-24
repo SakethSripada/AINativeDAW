@@ -1,0 +1,13 @@
+device = character
+category = dynamics crush
+character = dirty thick
+tags = drum parallel
+
+model = FET
+threshold = -46dB
+ratio = 12:1
+attack = 0%
+release = 10%
+color = 80%
+mix = 55%
+output = -0.5dB

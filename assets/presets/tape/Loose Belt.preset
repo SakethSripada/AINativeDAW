@@ -1,0 +1,12 @@
+device = tape
+category = tone character
+character = lofi detuned vintage
+tags = keys
+
+speed = 7.5 ips
+wow = 85%
+flutter = 90%
+drive = 10dB
+dropouts = 15%
+highCut = 12kHz
+output = -0.8dB

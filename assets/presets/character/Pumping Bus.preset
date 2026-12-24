@@ -1,0 +1,13 @@
+device = character
+category = dynamics punch
+character = pulsing hard
+tags = drum
+
+model = Bus
+threshold = -36dB
+ratio = 6:1
+attack = 15%
+release = 30%
+color = 30%
+mix = 75%
+output = -1.4dB

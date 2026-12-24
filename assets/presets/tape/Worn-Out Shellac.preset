@@ -1,0 +1,14 @@
+device = tape
+category = tone character
+character = thin lofi noisy
+tags = vocal
+
+medium = Record
+drive = 16dB
+wow = 45%
+flutter = 20%
+crackle = 95%
+hiss = 55%
+lowCut = 350Hz
+highCut = 4kHz
+output = -1.9dB

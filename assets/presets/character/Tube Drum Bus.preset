@@ -1,0 +1,13 @@
+device = character
+category = dynamics glue
+character = warm thick
+tags = drum
+
+model = Variable Mu
+threshold = -28dB
+ratio = 4:1
+attack = 0%
+release = 5%
+color = 100%
+mix = 75%
+output = -1.2dB

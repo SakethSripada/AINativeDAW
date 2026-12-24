@@ -1,0 +1,11 @@
+device = convolution
+category = space room
+character = bright short
+tags = vocal
+
+space = Tiled Bathroom
+size = 80%
+decay = 60%
+lowCut = 200Hz
+mix = 28%
+output = 2.2dB

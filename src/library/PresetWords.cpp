@@ -210,7 +210,7 @@ const std::vector<Category>& categories()
         { "tone",     { "cut", "boost", "character", "vowel" }, "Tone", true },
         { "dynamics", { "control", "punch", "glue", "crush", "loud" }, "Dynamics", true },
         { "drive",    { "warm", "tape", "hard", "fold", "crush", "parallel" }, "Drive", true },
-        { "space",    { "room", "hall", "plate", "ambient", "special" }, "Space", true },
+        { "space",    { "room", "hall", "plate", "spring", "speaker", "ambient", "special" }, "Space", true },
         { "echo",     { "slap", "rhythm", "wide", "dub", "wash", "doubler" }, "Echoes", true },
         { "motion",   { "gate", "pump", "repeat", "halftime", "tape", "sweep" }, "Motion", true },
         { "modulation", { "chorus", "ensemble", "flanger", "phaser", "vibrato", "tremolo", "rotary", "shift", "ring" }, "Modulation", true },

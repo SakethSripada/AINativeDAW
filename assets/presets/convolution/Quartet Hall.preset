@@ -1,0 +1,9 @@
+device = convolution
+category = space hall
+character = warm wide
+tags = keys strings
+
+space = Chamber Hall
+predelay = 15ms
+mix = 36%
+output = 2.8dB

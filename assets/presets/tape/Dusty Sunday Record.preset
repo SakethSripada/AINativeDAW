@@ -1,0 +1,13 @@
+device = tape
+category = tone character
+character = lofi warm vintage
+tags = keys
+
+medium = Record
+drive = 12dB
+wow = 45%
+crackle = 45%
+hiss = 25%
+rumble = 25%
+highCut = 5.5kHz
+output = -1.5dB

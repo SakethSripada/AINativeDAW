@@ -1,0 +1,10 @@
+device = limiter
+category = dynamics loud
+character = clean deep
+tags = bass
+
+gain = 5dB
+autoRelease = Off
+release = 350ms
+lookahead = 5ms
+ceiling = -1dB

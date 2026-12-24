@@ -1,0 +1,12 @@
+device = character
+category = dynamics control
+character = soft clean
+tags = keys
+
+model = Optical
+threshold = -32dB
+ratio = 3:1
+attack = 100%
+release = 90%
+color = 30%
+output = -5.3dB

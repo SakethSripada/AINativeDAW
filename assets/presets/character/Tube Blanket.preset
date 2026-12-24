@@ -1,0 +1,13 @@
+device = character
+category = dynamics glue
+character = warm soft
+tags = mix
+
+model = Variable Mu
+threshold = -22dB
+ratio = 3:1
+attack = 0%
+release = 15%
+color = 100%
+mix = 50%
+output = 1.0dB

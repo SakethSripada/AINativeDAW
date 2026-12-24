@@ -1,0 +1,9 @@
+device = convolution
+category = space speaker
+character = lofi vintage
+tags = mix
+
+space = Pocket Radio
+lowCut = 20Hz
+mix = 100%
+output = 0.3dB
