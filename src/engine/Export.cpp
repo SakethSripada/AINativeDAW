@@ -142,22 +142,16 @@ Status Export::renderNow()
     // Files for tracks have to be equally long, or they don't line up in another program. How long
     // the whole song rings is only known once it has been rendered.
     const bool needsMix = wantsMix || options.ending == ExportOptions::Ending::ring;
-    passes = (needsMix ? 1 : 0) + (wantsTracks ? (int) audibleTracks().size() : 0);
+    passes = (needsMix ? 1 : 0) + (needsMix && options.level == ExportOptions::Level::headroom ? 1 : 0) + (wantsTracks ? (int) audibleTracks().size() : 0);
 
     if (needsMix)
     {
-        auto mix = spec;
-        mix.normalise = options.level == ExportOptions::Level::fullPeak;
-        mix.normaliseByLUFS = options.level == ExportOptions::Level::streaming;
-        mix.normaliseToLevelDb = mix.normalise ? ExportOptions::peakDecibels : ExportOptions::streamingLoudness;
-        mix.truePeakCeilingDb = ExportOptions::streamingPeak;
-
         const juce::TemporaryFile temporary (options.file);
-        if (const auto rendered = render (mix, temporary.getFile()); ! rendered) return rendered.error();
+        if (const auto rendered = renderMix (spec, temporary.getFile()); ! rendered) return rendered.error();
 
         if (options.ending == ExportOptions::Ending::ring)
         {
-            const std::unique_ptr<juce::AudioFormatReader> reader (writerFor (copy->edit().engine, spec.format).createReaderFor (temporary.getFile().createInputStream().release(), true));
+            const auto reader = read (temporary.getFile());
             if (reader == nullptr) return Error { temporary.getFile().getFullPathName().toStdString() + " could not be read back" };
             range = { range.getStart(), te::TimeDuration::fromSeconds ((double) reader->lengthInSamples / reader->sampleRate) };
         }
@@ -170,6 +164,73 @@ Status Export::renderNow()
     }
 
     return wantsTracks ? renderTracks (range) : Status (Ok {});
+}
+
+Status Export::renderMix (te::RenderSpecification mix, const juce::File& destination)
+{
+    using Level = ExportOptions::Level;
+    mix.normalise = options.level == Level::fullPeak;
+    mix.normaliseByLUFS = options.level == Level::streaming;
+    mix.normaliseToLevelDb = mix.normalise ? ExportOptions::peakDecibels : ExportOptions::streamingLoudness;
+    mix.truePeakCeilingDb = ExportOptions::streamingPeak;
+
+    auto peak = render (mix, destination);
+    if (! peak) return peak.error();
+
+    if (options.level == Level::headroom)
+    {
+        if (*peak <= juce::Decibels::decibelsToGain (ExportOptions::headroomPeak))
+        {
+            ++passesDone;
+        }
+        else
+        {
+            mix.normalise = true;
+            mix.normaliseToLevelDb = ExportOptions::headroomPeak;
+            if (! destination.deleteFile()) return Error { destination.getFullPathName().toStdString() + " could not be written" };
+            if (peak = render (mix, destination); ! peak) return peak.error();
+        }
+    }
+
+    if (const auto reader = read (destination)) length = (double) reader->lengthInSamples / reader->sampleRate;
+    if (options.level == Level::asMixed && options.files != ExportOptions::Files::tracks) noteClipping (destination, options.file, *peak);
+    return Ok {};
+}
+
+std::unique_ptr<juce::AudioFormatReader> Export::read (const juce::File& file) const
+{
+    return std::unique_ptr<juce::AudioFormatReader> (writerFor (copy->edit().engine, *formatFor (options.file)).createReaderFor (file.createInputStream().release(), true));
+}
+
+/** The peak is from before the samples were cut to their size. Where that happened is seen in the file: it stays at the
+    end of its range there. */
+void Export::noteClipping (const juce::File& rendered, const juce::File& destination, float peak)
+{
+    const float over = juce::Decibels::gainToDecibels (peak);
+    if (options.bitDepth == 32 || over < 0.05f) return;
+    const auto reader = read (rendered);
+    if (reader == nullptr) return;
+
+    constexpr float highest = 0.9999f;
+    const auto apart = (juce::int64) (reader->sampleRate / 100);
+    juce::AudioBuffer<float> audio (2, 1 << 14);
+    juce::int64 last = -apart - 1;
+    int places = 0;
+
+    for (juce::int64 at = 0; at < reader->lengthInSamples; at += audio.getNumSamples())
+    {
+        const int count = (int) std::min<juce::int64> (audio.getNumSamples(), reader->lengthInSamples - at);
+        reader->read (&audio, 0, count, at, true, true);
+
+        for (int i = 0; i < count; ++i)
+        {
+            if (std::max (std::abs (audio.getSample (0, i)), std::abs (audio.getSample (1, i))) < highest) continue;
+            if (at + i - last > apart) ++places;
+            last = at + i;
+        }
+    }
+
+    clippings.push_back ({ destination, over, places });
 }
 
 Status Export::renderTracks (te::TimeRange range)
@@ -200,8 +261,15 @@ Status Export::renderTracks (te::TimeRange range)
         }
 
         constexpr float silence = 0.0001f;      // Tracktion reports no less than this
-        if (*peak <= silence) file.deleteFile();
-        else                  written.push_back (file);
+        if (*peak <= silence)
+        {
+            file.deleteFile();
+            continue;
+        }
+
+        written.push_back (file);
+        noteClipping (file, file, *peak);
+        if (length == 0) if (const auto reader = read (file)) length = (double) reader->lengthInSamples / reader->sampleRate;
     }
 
     if (folder.getNumberOfChildFiles (juce::File::findFiles) == 0) folder.deleteFile();

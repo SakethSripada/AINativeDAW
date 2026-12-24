@@ -22,6 +22,8 @@ public:
 
         job->start ([this, done = std::move (done)] (const Status& status)
         {
+            clippings = job->clipped();
+            length = job->seconds();
             last = status ? Result<Files> (job->files()) : Result<Files> (status.error());
             job.reset();
             if (done) done (*last);
@@ -42,8 +44,14 @@ public:
     /** How the latest one ended, until the next starts. */
     const std::optional<Result<Files>>& latest() const  { return last; }
 
+    /** Of that one. */
+    const std::vector<Clipping>& clipped() const        { return clippings; }
+    double seconds() const                              { return length; }
+
 private:
     std::unique_ptr<Export> job;
     std::optional<Result<Files>> last;
+    std::vector<Clipping> clippings;
+    double length = 0;
 };
 }

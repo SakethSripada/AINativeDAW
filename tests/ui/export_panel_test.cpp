@@ -53,3 +53,51 @@ TEST_CASE ("the export panel offers what there is and starts what was chosen", "
     CHECK (started[0].range == std::pair<notation::Ticks, notation::Ticks> { 15360, 2 * 15360 });
     CHECK (started[0].files == ExportOptions::Files::mix);
 }
+
+TEST_CASE ("a mix that clips is told, with a way to export it below", "[ui][export]")
+{
+    test::UiFixture ui { "k = track.add('Kick'); device.add(k, 'drum', preset='Clean Kick'); clip.add(k, at=1, len=1bar, notes='1 3')\nu = device.add(master, 'utility'); u.gain = 20dB" };
+    REQUIRE (ui.problem.empty());
+    const auto folder = juce::File::createTempFile ("export");
+    Exporter exporter;
+    ExportPanel::Host host;
+    std::vector<ExportOptions> started;
+    host.start = [&] (const ExportOptions& o) { started.push_back (o); return exporter.start (ui.session.project(), o); };
+    ExportOptions options;
+    options.file = folder.getChildFile ("Loud.wav");
+    ExportPanel panel (exporter, std::move (host), options, ExportPanel::rangesIn (ui.view->state(), {}), 0);
+    auto* again = findControl<Button> (panel, "Export again below -1 dB");
+    REQUIRE (again != nullptr);
+    CHECK_FALSE (again->isVisible());
+
+    const auto waitFor = [&] (std::function<bool()> isDone)
+    {
+        struct Until final : juce::Timer
+        {
+            std::function<bool()> isDone;
+            void timerCallback() override { if (isDone()) juce::MessageManager::getInstance()->stopDispatchLoop(); }
+        } until;
+        until.isDone = [isDone, start = juce::Time::getMillisecondCounter()] { return isDone() || juce::Time::getMillisecondCounter() - start > 20000; };
+        until.startTimer (20);
+        juce::MessageManager::getInstance()->runDispatchLoop();
+        REQUIRE (isDone());
+    };
+
+    findControl<Button> (panel, "Export")->onClick();
+    auto* show = findControl<Button> (panel, "Show in folder");
+    waitFor ([&] { return show->isVisible(); });
+    CHECK (panel.result().contains ("Exported Loud.wav, 0:0"));
+    CHECK (panel.result().contains (folder.getFullPathName()));
+    CHECK (panel.result().contains ("dB over in 2 places"));
+    REQUIRE (again->isVisible());
+    for (auto* b : { show, again }) CHECK (b->getRight() < findControl<Button> (panel, "Close")->getX());
+
+    // What that writes is tested with the exports themselves.
+    again->onClick();
+    REQUIRE (started.size() == 2);
+    CHECK (started[1].level == ExportOptions::Level::headroom);
+    CHECK (started[1].file == options.file);
+    CHECK_FALSE (again->isVisible());
+    exporter.stop();
+    folder.deleteRecursively();
+}

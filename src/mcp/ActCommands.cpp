@@ -149,7 +149,7 @@ struct StartExport
         arg ("range",  &Args::range,  "Bars, instead of the whole song"),
         arg ("files",  &Args::files,  "mix, tracks or both").optional(),
         arg ("ending", &Args::ending, "ring, cut or loop").optional(),
-        arg ("level",  &Args::level,  "mixed, full or streaming").optional(),
+        arg ("level",  &Args::level,  "mixed, full, streaming, or headroom to turn a mix down that goes above -1 dB").optional(),
         arg ("bits",   &Args::bits,   "16, 24 or 32"),
         arg ("rate",   &Args::rate,   "Samples per second")
     };

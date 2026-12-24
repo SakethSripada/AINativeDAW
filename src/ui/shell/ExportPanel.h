@@ -34,6 +34,9 @@ public:
     static constexpr int idealWidth = 520;
     int idealHeight() const;
 
+    /** What it says about the last export, in lines. */
+    juce::String result() const                 { return message + (warning.isNotEmpty() ? "\n" + warning : juce::String()); }
+
     void paint (juce::Graphics&) override;
     void resized() override;
 
@@ -49,16 +52,20 @@ private:
     Dropdown depth { "Bit depth" }, rate { "Sample rate" }, range { "Range" }, ending { "End" }, level { "Loudness" };
     int fileRow = 0, filesRow = 0, levelRow = 0;
     Button exportButton { "Export", Icon::none, "Export", Button::Face::solid }, cancelButton { "Cancel the export", Icon::none, "Cancel", Button::Face::solid },
-           closeButton { "Close", Icon::none, "Close", Button::Face::solid }, showButton { "Show in folder", Icon::none, "Show in folder" };
+           closeButton { "Close", Icon::none, "Close", Button::Face::solid }, showButton { "Show in folder", Icon::none, "Show in folder" },
+           againButton { "Export again below -1 dB", Icon::none, "Export again below -1 dB", Button::Face::solid };
 
     bool wasRunning = false, isProblem = false;
     float shownProgress = 0;
-    juce::String message;
+    juce::String message;                   // one line or more
+    juce::String warning;                   // under it
 
+    bool isMixClipped() const;
     void setFile (juce::File);
     void update();
     void start();
-    void say (juce::String, bool isAProblem);
+    void say (juce::String, bool isAProblem, juce::String warningBelow = {});
+    void tellResult();
     juce::Rectangle<int> statusArea() const;
     void timerCallback() override;
 };
