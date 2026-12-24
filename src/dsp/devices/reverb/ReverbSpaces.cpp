@@ -6,10 +6,10 @@ namespace
 {
 constexpr std::array<Space, 4> spaces
 {{
-    { 1.00, { 0.003, 0.006, 0.012, 0.018 }, 0.0020, 0.028, 0.8, 1.0, 0.0014 },
-    { 1.60, { 0.006, 0.012, 0.024, 0.048 }, 0.0070, 0.080, 0.5, 1.4, 0.0018 },
-    { 1.00, {},                             0.0012, 0.022, 0.3, 0.6, 0.0004 },
-    { 2.20, { 0.012, 0.025, 0.050, 0.090 }, 0.0200, 0.140, 0.5, 1.8, 0.0028 },
+    { 1.00, { 0.003, 0.006, 0.012, 0.018 }, 0.0020, 0.028, 0.8, 1.0, 0.0014, 0.22 },
+    { 1.60, { 0.006, 0.012, 0.024, 0.048 }, 0.0070, 0.080, 0.5, 1.4, 0.0018, 0.12 },
+    { 1.00, {},                             0.0012, 0.022, 0.3, 0.6, 0.0004, 0.95 },
+    { 2.20, { 0.012, 0.025, 0.050, 0.090 }, 0.0200, 0.140, 0.5, 1.8, 0.0028, 0.075 },
 }};
 
 /** A repeatable stand-in for random placement, 0 to 1. */
@@ -22,6 +22,14 @@ double scatter (unsigned n)
 }
 
 const Space& spaceFor (Mode mode)       { return spaces[(std::size_t) mode]; }
+
+/** In steps, which saves constant small changes. */
+double shorteningFor (double decaySeconds)     { return std::ceil (std::clamp (decaySeconds / 1.2, 0.3, 1.0) * 20.0) / 20.0; }
+
+double tailPower (Mode mode, double size, double decaySeconds)
+{
+    return spaceFor (mode).tailPower * decaySeconds * std::pow (std::min (1.0, size * shorteningFor (decaySeconds)), -1.2);
+}
 
 int primeFrom (int n)
 {
@@ -44,9 +52,7 @@ TailLengths tailLengths (Mode mode, double size, double decaySeconds, double sam
     const auto& space = spaceFor (mode);
     TailLengths lengths;
 
-    // A tail that is gone within a few trips round the longest line fades in audible steps,
-    // so short decays get shorter lines. Moving in steps saves constant small changes.
-    const double shortening = std::ceil (std::clamp (decaySeconds / 1.2, 0.3, 1.0) * 20.0) / 20.0;
+    const double shortening = shorteningFor (decaySeconds);
 
     for (std::size_t i = 0; i < numLanes; ++i)
     {

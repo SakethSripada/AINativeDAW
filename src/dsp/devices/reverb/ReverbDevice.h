@@ -6,6 +6,7 @@
 #include "dsp/devices/reverb/EarlyReflections.h"
 #include "dsp/devices/reverb/PlateTail.h"
 #include "dsp/devices/reverb/RoomTail.h"
+#include "dsp/devices/reverb/Shimmer.h"
 #include "dsp/dynamics/Ducker.h"
 #include "dsp/filter/BandLimiter.h"
 
@@ -14,7 +15,8 @@ namespace daw::dsp
 /** Room, hall, plate and ambient reverb.
 
     Input goes through predelay and the low and high cut, then to the early reflections and
-    to one of two tails: a 16-lane feedback network for the spaces, or a plate. */
+    to one of two tails: a 16-lane feedback network for the spaces, or a plate. Shimmer takes
+    what the tail gives out back to its input at another pitch. */
 class ReverbDevice final : public Processor
 {
 public:
@@ -50,7 +52,7 @@ private:
     double predelaySamples (double beatsPerMinute) const;
     void applySettings();
     void beginGrid();
-    void prepareInput (const float* left, const float* right, StereoGrid& dry, StereoGrid& wet, int count);
+    void prepareInput (const float* left, const float* right, StereoGrid& dry, StereoGrid& wet, GridSpan);
     void processGrid (float* left, float* right, GridSpan);
 
     std::array<float, reverb::numParameters> values {};
@@ -65,6 +67,8 @@ private:
     reverb::EarlyReflections early;
     Engine<reverb::RoomTail> room;
     Engine<reverb::PlateTail> plate;
+    reverb::Shimmer shimmer;
+    StereoGrid returning {}, returned {};       // what the shimmer gives back, now and in the grid period before
     Ducker ducker;
     DryWet dryWet;
     Bypass bypassFade;

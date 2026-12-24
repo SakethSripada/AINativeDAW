@@ -1,0 +1,12 @@
+device = reverb
+category = space special
+character = bright long
+tags = drum
+
+mode = Plate
+decay = 2.2s
+shimmer = 70%
+shimmerTone = 10kHz
+lowCut = 500Hz
+mix = 28%
+output = 2.8dB

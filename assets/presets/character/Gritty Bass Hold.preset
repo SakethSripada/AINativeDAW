@@ -1,0 +1,12 @@
+device = character
+category = dynamics control
+character = dirty thick
+tags = bass
+
+model = FET
+threshold = -32dB
+ratio = 12:1
+attackTime = 70%
+releaseTime = 40%
+color = 90%
+output = -4.5dB

@@ -1,0 +1,13 @@
+device = reverb
+category = space ambient
+character = dark deep long
+tags = keys drone
+
+mode = Ambient
+decay = 7s
+shimmer = 85%
+shimmerPitch = Octave down
+shimmerTone = 3kHz
+lowCut = 60Hz
+mix = 45%
+output = 3.0dB

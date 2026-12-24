@@ -5,7 +5,7 @@
 
 namespace daw::ui
 {
-/** How the tail fades: the middle filled, lows and highs as lines of their own. */
+/** How the tail fades: the middle filled, lows, highs and what shimmer adds as lines of their own. */
 class ReverbTail final : public DeviceDisplay
 {
 public:
@@ -27,7 +27,7 @@ class ReverbView final : public DeviceView
 public:
     explicit ReverbView (std::unique_ptr<ShownDevice>);
 
-    int idealWidth() const override         { return 768; }
+    int idealWidth() const override         { return 896; }
     void refresh() override;
     void resized() override;
 

@@ -1,0 +1,11 @@
+device = convolution
+category = space hall
+character = deep long airy
+tags = keys pad
+
+space = Cathedral
+decay = 85%
+predelay = 50ms
+lowCut = 150Hz
+mix = 45%
+output = 2.8dB

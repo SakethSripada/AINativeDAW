@@ -1,0 +1,9 @@
+device = resonance
+category = tone cut
+character = soft clean
+tags = vocal
+
+depth = 60%
+tolerance = 2dB
+lowEdge = 200Hz
+output = 3.0dB

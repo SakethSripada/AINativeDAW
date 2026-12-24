@@ -1,0 +1,14 @@
+device = tape
+category = tone character
+character = lofi detuned dark
+tags = keys
+
+medium = Cassette
+speed = 1.875 ips
+drive = 14dB
+wow = 95%
+flutter = 60%
+dropouts = 35%
+highCut = 6kHz
+hiss = 30%
+output = -0.9dB

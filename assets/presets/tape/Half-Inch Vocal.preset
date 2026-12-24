@@ -1,0 +1,13 @@
+device = tape
+category = drive tape
+character = warm soft
+tags = vocal
+
+speed = 15 ips
+drive = 12dB
+bias = 35%
+bump = 20%
+wow = 5%
+flutter = 5%
+lowCut = 60Hz
+output = -1.1dB

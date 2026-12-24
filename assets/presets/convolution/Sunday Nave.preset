@@ -1,0 +1,11 @@
+device = convolution
+category = space hall
+character = deep long dark
+tags = vocal choir
+
+space = Church
+predelay = 20ms
+lowCut = 160Hz
+highGain = -4dB
+mix = 40%
+output = 3.5dB

@@ -1,11 +1,15 @@
 #include "Catalog.h"
 #include "base/OldNames.h"
+#include "devices/ImpulseFile.h"
 #include "devices/TableFile.h"
+#include "dsp/devices/amp/AmpDevice.h"
 #include "dsp/devices/arp/ArpDevice.h"
 #include "dsp/devices/bass808/Bass808.h"
+#include "dsp/devices/character/CharacterDevice.h"
 #include "dsp/devices/chord/ChordDevice.h"
 #include "dsp/devices/clipper/ClipperDevice.h"
 #include "dsp/devices/compressor/CompressorDevice.h"
+#include "dsp/devices/convolution/ConvolutionDevice.h"
 #include "dsp/devices/crush/CrushDevice.h"
 #include "dsp/devices/deesser/DeesserDevice.h"
 #include "dsp/devices/delay/DelayDevice.h"
@@ -19,12 +23,14 @@
 #include "dsp/devices/modulation/ModulationDevice.h"
 #include "dsp/devices/multiband/MultibandDevice.h"
 #include "dsp/devices/noteecho/NoteEchoDevice.h"
+#include "dsp/devices/resonance/ResonanceDevice.h"
 #include "dsp/devices/reverb/ReverbDevice.h"
 #include "dsp/devices/sampler/Sampler.h"
 #include "dsp/devices/saturator/SaturatorDevice.h"
 #include "dsp/devices/scale/ScaleDevice.h"
 #include "dsp/devices/shifter/ShifterDevice.h"
 #include "dsp/devices/slicer/Slicer.h"
+#include "dsp/devices/tape/TapeDevice.h"
 #include "dsp/devices/timegate/TimeGateDevice.h"
 #include "dsp/devices/transient/TransientDevice.h"
 #include "dsp/devices/tune/TuneDevice.h"
@@ -58,6 +64,8 @@ SampleLoader::Install prepareForSlicer (SamplePtr sample)
 }
 
 std::unique_ptr<dsp::Processor> makeSynth()     { return std::make_unique<dsp::WavetableDevice> (readTableFile); }
+std::unique_ptr<dsp::Processor> makeConvolution()       { return std::make_unique<dsp::ConvolutionDevice> (readImpulseFile); }
+std::unique_ptr<dsp::Processor> makeAmp()               { return std::make_unique<dsp::AmpDevice> (readImpulseFile); }
 
 /** In the order that lists show them, with the types of a category together. */
 std::vector<DeviceType>& types()
@@ -78,21 +86,26 @@ std::vector<DeviceType>& types()
         { "eq", "Parametric EQ", "Shapes tone with up to 24 bands, which can also react to level", make<dsp::EqDevice>, "EQ and filter", "equalizer tone low cut high shelf" },
         { "filter", "Filter", "Low-pass, high-pass, comb and vowel filters that can move by themselves", make<dsp::FilterDevice>, "EQ and filter", "lowpass highpass wah vowel sweep" },
         { "compressor", "Compressor", "Evens out level, adds punch or glue, or ducks to a sidechain", make<dsp::CompressorDevice>, "Dynamics", "glue punch sidechain ducking pump" },
+        { "character", "Character Compressor", "Four kinds of old circuits: slow light, fast transistors, warm tubes and a clean bus", make<dsp::CharacterDevice>, "Dynamics", "optical opto fet variable mu vari-mu tube vca bus glue vintage analog leveler compressor" },
         { "multiband", "Multiband", "Evens out lows, mids and highs separately, or lifts quiet detail in each", make<dsp::MultibandDevice>, "Dynamics", "multiband compressor upward loud master" },
         { "limiter", "Limiter", "Raises loudness while keeping peaks under a ceiling", make<dsp::LimiterDevice>, "Dynamics", "loudness master maximizer brickwall" },
         { "clipper", "Clipper", "Cuts peaks off at a ceiling, for loud drums, 808s and masters", make<dsp::ClipperDevice>, "Dynamics", "hard clip soft clip loudness drums master" },
         { "gate", "Gate", "Mutes what is quieter than a threshold, expands, or opens to notes", make<dsp::GateDevice>, "Dynamics", "noise gate expander ducker trance" },
         { "transient", "Transient Shaper", "Gives hits more or less attack and ring, however loud they are", make<dsp::TransientDevice>, "Dynamics", "punch attack sustain snap drums designer" },
         { "deesser", "De-esser", "Turns down S sounds and leaves the rest of the voice alone", make<dsp::DeesserDevice>, "Dynamics", "vocal sibilance hiss harsh" },
+        { "resonance", "Resonance Suppressor", "Turns down harsh notes, rings and whistles for as long as they stick out", make<dsp::ResonanceDevice>, "Dynamics", "resonance smooth harsh cymbals vocal spectral dynamic eq ring whistle mud" },
         { "tune", "Tune", "Brings a voice in tune with the song's key, gently or as the hard modern effect", make<dsp::TuneDevice>, "Vocal", "vocal pitch correction tuning autotune auto-tune singer rap robot voice" },
         { "harmony", "Harmony", "Adds up to four voices that sing along in the song's key, or the notes you play", make<dsp::HarmonyDevice>, "Vocal", "vocal harmonizer choir backing vocals double thirds octave voice" },
         { "vocoder", "Vocoder", "Makes a synth or another track speak with the voice that comes in", make<dsp::VocoderDevice>, "Vocal", "vocal robot talkbox talk box choir voice synth" },
         { "saturator", "Saturator", "Adds warmth, harmonics or heavy distortion", make<dsp::SaturatorDevice>, "Distortion", "overdrive fuzz tube tape warmth" },
+        { "amp", "Amplifier", "Guitar and bass amplifiers from clean to high gain, with speaker cabinets and a microphone", makeAmp, "Distortion", "guitar amp bass cabinet cab speaker tube overdrive distortion crunch metal" },
+        { "tape", "Tape", "Tape machines, cassettes and records: warmth, wavering pitch, dropouts, hiss and crackle", make<dsp::TapeDevice>, "Distortion", "saturation wow flutter hiss vinyl crackle noise cassette record lofi lo-fi warmth vintage worn" },
         { "crush", "Crush", "Lowers the bits and the sample rate, from a soft grain to broken toys", make<dsp::CrushDevice>, "Distortion", "bitcrusher bit crusher downsample decimator sample rate reduction lofi 8-bit 12-bit retro" },
         { "modulation", "Modulation", "Chorus, ensemble, flanger, phaser, vibrato, tremolo, rotary speaker and doubler", make<dsp::ModulationDevice>, "Modulation", "chorus ensemble dimension flanger phaser vibrato tremolo harmonic autopan auto-pan pan rotary organ speaker doubler adt widen" },
         { "shifter", "Shifter", "Moves all tones by the same number of hertz, or rings them like a bell", make<dsp::ShifterDevice>, "Modulation", "frequency shifter ring modulator ringmod metallic robot barber pole" },
         { "delay", "Delay", "Stereo, ping-pong and mid/side echoes in time with the song", make<dsp::DelayDevice>, "Space", "echo dub ping-pong" },
         { "reverb", "Reverb", "Rooms, halls, plates and long ambient spaces", make<dsp::ReverbDevice>, "Space", "room hall plate ambience" },
+        { "convolution", "Convolution Reverb", "Real rooms, plates, springs, small speakers and stranger spaces, or an impulse file of your own", makeConvolution, "Space", "impulse response ir room hall plate spring speaker cabinet reverb ambience" },
         { "timegate", "Time Gate", "Half-time, reverse, stutter, tape stop and gating in time with the song", make<dsp::TimeGateDevice>, "Rhythm", "halftime stutter gate tape stop reverse glitch" },
         { "utility", "Utility", "Gain, stereo width, bass to mono, phase and channel swap", make<dsp::UtilityDevice>, "Utility", "gain width mono stereo phase" }
     };

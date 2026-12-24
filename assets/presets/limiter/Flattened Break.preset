@@ -1,0 +1,11 @@
+device = limiter
+category = dynamics loud
+character = dirty hard
+tags = drum
+
+gain = 12dB
+autoRelease = Off
+release = 5ms
+clipAmount = 100%
+stereoLink = 50%
+ceiling = -1dB

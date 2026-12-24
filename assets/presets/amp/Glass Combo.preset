@@ -1,0 +1,13 @@
+device = amp
+category = tone character
+character = clean bright
+tags = keys guitar
+
+model = Clean
+gain = 25%
+bright = On
+treble = 65%
+middle = 35%
+cabinet = 2x12 Open
+room = 25%
+output = -6.8dB

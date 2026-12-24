@@ -1,0 +1,13 @@
+device = amp
+category = drive hard
+character = bright dirty hard
+tags = keys guitar
+
+model = High Gain
+gain = 80%
+treble = 100%
+presence = 100%
+bright = On
+cabinet = 2x12 Open
+micPosition = 0%
+output = -13.1dB

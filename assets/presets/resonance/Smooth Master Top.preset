@@ -1,0 +1,12 @@
+device = resonance
+category = tone cut
+character = soft clean
+tags = mix master
+
+depth = 80%
+tolerance = 0dB
+lowEdge = 1kHz
+attack = 10ms
+release = 100ms
+maxCut = 9dB
+output = 1.1dB

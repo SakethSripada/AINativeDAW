@@ -1,0 +1,10 @@
+device = limiter
+category = dynamics loud
+character = soft clean
+tags = keys
+
+gain = 7dB
+autoRelease = Off
+release = 700ms
+lookahead = 5ms
+ceiling = -1dB

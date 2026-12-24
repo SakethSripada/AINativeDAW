@@ -1,0 +1,11 @@
+device = tape
+category = drive tape
+character = dark soft
+tags = mix
+
+speed = 7.5 ips
+bias = 90%
+drive = 8dB
+wow = 8%
+flutter = 5%
+output = 0.6dB

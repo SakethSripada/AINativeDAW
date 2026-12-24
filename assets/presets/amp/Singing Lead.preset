@@ -1,0 +1,14 @@
+device = amp
+category = drive hard
+character = dirty warm
+tags = keys guitar
+
+model = Crunch
+gain = 85%
+middle = 80%
+treble = 40%
+master = 60%
+cabinet = 4x12 Closed
+room = 35%
+spread = 30%
+output = -7.1dB

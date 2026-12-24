@@ -148,6 +148,7 @@ std::optional<juce::String> intoDevice (const Workspace& w, int device, const Br
     }
 
     if (item.kind != BrowserItem::Kind::sound) return {};
+    if (d->type == "convolution" || d->type == "amp") return name + ".file = " + quoted (item.file.getFullPathName()) + "\n";
     if (d->type == "slicer") return name + ".sample = " + quoted (item.file.getFullPathName()) + "\n";
     const auto* t = w.scene.track (w.scene.channelOf (device));
     return d->type == "sampler" && t != nullptr ? std::optional (samplerSettings (name, item, t->root)) : std::nullopt;

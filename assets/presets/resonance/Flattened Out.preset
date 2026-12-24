@@ -1,0 +1,15 @@
+device = resonance
+category = tone character
+character = digital hollow
+tags = mix
+
+depth = 100%
+tolerance = 0dB
+lowEdge = 20Hz
+maxCut = 36dB
+attack = 1ms
+release = 10ms
+detail = Fine
+focus = 100%
+focusFreq = 1kHz
+output = 2.5dB

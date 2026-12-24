@@ -434,8 +434,9 @@ struct Checker
         macros (play, p.loudness);
         macrosTogether (play, p.loudness);
 
-        // Clicks are looked for under a steady sound, where there is nothing to confuse them with.
-        if (category != "motion")
+        // Clicks are looked for under a steady sound, where there is nothing to confuse them with. The crackle of
+        // a worn record is meant to be there, and such a preset says that it is noisy.
+        if (category != "motion" && ! has (preset.characters, "noisy"))
         {
             StereoAudio steady { std::vector<float> ((std::size_t) (3 * rate)), {} };
             for (std::size_t i = 0; i < steady.left.size(); ++i)

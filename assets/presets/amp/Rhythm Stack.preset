@@ -1,0 +1,12 @@
+device = amp
+category = drive hard
+character = dirty thick
+tags = keys guitar
+
+model = Crunch
+gain = 45%
+tight = 45%
+bass = 55%
+middle = 60%
+cabinet = 4x12 Closed
+output = -7.0dB
