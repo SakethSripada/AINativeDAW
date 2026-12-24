@@ -141,6 +141,8 @@ TEST_CASE ("a search goes through all kinds but offers nothing that can't be add
     // The effects themselves are the first ones to choose from, and what is found by the name of one.
     auto& effects = f.pick ({ .what = What::effect, .track = 1 });
     CHECK (effects.sounds().chosen()->id().find ("/") == std::string::npos);
+    f.library().searchFor ("reverb");
+    CHECK (f.library().contents().rows()[(std::size_t) f.rowOf ("Reverb")].detail.length() > 10);     // it says what it is for
     effects.searchFor ("reverb");
     CHECK (effects.sounds().chosen()->id() == "reverb");
 }

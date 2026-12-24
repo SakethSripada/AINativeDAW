@@ -1,4 +1,5 @@
 #include "SoundRows.h"
+#include "devices/Catalog.h"
 #include "library/PresetWords.h"
 #include "library/SoundKinds.h"
 #include "ui/support/Workspace.h"
@@ -176,6 +177,9 @@ void SoundRows::addEntry (const library::SoundEntry& e, int depth, bool showsKin
     else if (showsKind && ! e.second.empty()) words.add (nameOfSecond (isEffect (e) ? Page::effects : Page::sounds, e.second));
     for (auto& w : e.words) if (words.size() < (showsKind ? 2 : 3)) words.addIfNotAlreadyThere (toJuce (presets::shownWord (w)), true);
     row.detail = words.joinIntoString (", ");
+
+    // Nothing says better what an effect is for.
+    if (const auto* type = isPlain ? devices::findType (e.id) : nullptr) row.detail = toJuce (type->description);
     list.push_back (std::move (row));
 }
 
