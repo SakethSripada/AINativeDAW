@@ -145,7 +145,7 @@ void CompressorHistory::draw (juce::Graphics& g)
 
     // 24 decibels reach the floor, so that the first few can be seen well.
     trace ([&] (const Point& p) { return juce::jlimit (0.0f, bottom, p.reduction / 24.0f * bottom); }, 0.0f);
-    fill (juce::Colour (0x2effa65c), 0.0f, juce::Colour (0x9eff9650), bottom * 0.5f);
+    fill (juce::Colour (0x20ffa65c), 0.0f, juce::Colour (0x70ff9650), bottom * 0.5f);
     g.setColour (color::reduction.withMultipliedAlpha (strength));
     g.strokePath (line, juce::PathStrokeType (1.6f));
 

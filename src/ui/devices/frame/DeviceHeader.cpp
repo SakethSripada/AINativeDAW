@@ -125,7 +125,7 @@ void DeviceHeader::resized()
         power.setBounds (row.removeFromLeft (26).withTrimmedLeft (4));
         menu.setBounds (row.removeFromRight (28).withTrimmedRight (4));
         if (open.isVisible()) open.setBounds (row.removeFromRight (22));
-        if (presetBar != nullptr) presetBar->setBounds (row.withLeft (juce::jmin (nameEnd() + 12, row.getRight() - 70)).withTrimmedRight (2).withHeight (21));
+        if (presetBar != nullptr) presetBar->setBounds (row.withLeft (juce::jmin (nameEnd() + 12, row.getRight() - 70)).withTrimmedRight (2).reduced (0, 1));
         return;
     }
 

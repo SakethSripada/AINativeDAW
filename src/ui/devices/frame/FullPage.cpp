@@ -5,7 +5,7 @@ namespace daw::ui
 {
 namespace
 {
-constexpr int gapBetween = 10, titleHeight = 24, cell = 62, choiceHeight = 38, lineGap = 6, inset = 8;
+constexpr int gapBetween = 10, titleHeight = 24, cell = 62, widestCell = 96, choiceHeight = 38, lineGap = 6, inset = 8;
 
 juce::StringArray wordsOf (std::string_view name)       { return juce::StringArray::fromTokens (toJuce (name), " ", {}); }
 std::string partOf (std::string_view id)                { return std::string (id.substr (0, id.find ('.') == std::string_view::npos ? 0 : id.find ('.'))); }
@@ -54,7 +54,11 @@ std::vector<FullPage::Group> FullPage::groupsOf (const ShownDevice& d, const std
         for (auto* info : part.settings) names.push_back (info->name);
         const auto shared = part.key.empty() ? juce::String() : sharedStart (names);
         Group group { part.key.empty() ? juce::String (d.item() != nullptr ? d.item()->name : juce::String ("Settings")) : shared.isNotEmpty() ? shared : toJuce (part.key), {} };
-        for (auto* info : part.settings) group.entries.push_back ({ std::string (info->id), toJuce (info->name).substring (shared.isEmpty() ? 0 : shared.length() + 1) });
+        for (auto* info : part.settings)
+        {
+            const auto rest = toJuce (info->name).substring (shared.isEmpty() ? 0 : shared.length() + 1);
+            group.entries.push_back ({ std::string (info->id), rest.substring (0, 1).toUpperCase() + rest.substring (1) });
+        }
         groups.push_back (std::move (group));
     }
 
@@ -75,45 +79,62 @@ FullPage::Content::Content (ShownDevice& d, std::vector<Group> g) : ControlGroup
         }
 }
 
-/** Groups fill the width from the left; within one, knobs come first and what is chosen from a list or switched below them. */
+/** Groups stand in rows that fill the width; within one, knobs come first and what is chosen from a list or switched below them. */
 int FullPage::Content::arrange (int width)
 {
-    areas.clear();
-    int x = 0, y = 0, rowHeight = 0;
+    struct Box { std::vector<std::string_view> knobs, others; int width = 0, perRow = 1, knobRows = 0, height = 0; };
+    const int most = juce::jmax (1, (width - 2 * inset) / cell);
+    std::vector<Box> boxes;
 
     for (auto& group : groups)
     {
-        std::vector<std::string_view> knobs, others;
-        for (auto& e : group.entries)
-            (device.info (device.indexOf (e.id)).choices.empty() ? knobs : others).push_back (e.id);
-
-        const int most = juce::jmax (1, (width - 2 * inset) / cell);
-        const int perRow = juce::jlimit (1, most, juce::jmax ((int) knobs.size() <= most ? (int) knobs.size() : most, juce::jmin (most, 2 * (int) others.size()), 2));
-        const int own = perRow == most ? width : perRow * cell + 2 * inset;
-        const int perLine = juce::jmax (1, perRow / 2), knobRows = ((int) knobs.size() + perRow - 1) / perRow, otherRows = ((int) others.size() + perLine - 1) / perLine;
-        const int height = titleHeight + knobRows * (ParameterKnob::cellHeight + lineGap) + otherRows * (choiceHeight + lineGap) + inset - lineGap;
-
-        if (x > 0 && x + own > width) { x = 0; y += rowHeight + gapBetween; rowHeight = 0; }
-        areas.push_back ({ x, y, own, height });
-
-        const auto inner = areas.back().withTrimmedTop (titleHeight).reduced (inset, 0);
-        for (int i = 0; i < (int) knobs.size(); ++i)
-            place (knobs[(std::size_t) i], { inner.getX() + i % perRow * inner.getWidth() / perRow, inner.getY() + i / perRow * (ParameterKnob::cellHeight + lineGap), inner.getWidth() / perRow, ParameterKnob::cellHeight });
-
-        const int below = inner.getY() + knobRows * (ParameterKnob::cellHeight + lineGap);
-        for (int i = 0; i < (int) others.size(); ++i)
-        {
-            const juce::Rectangle<int> area (inner.getX() + i % perLine * inner.getWidth() / perLine, below + i / perLine * (choiceHeight + lineGap), inner.getWidth() / perLine, choiceHeight);
-            place (others[(std::size_t) i], area.withTrimmedTop (choiceHeight - size::controlHeight).withTrimmedRight (6));
-        }
-
-        x += own + gapBetween;
-        rowHeight = juce::jmax (rowHeight, height);
+        Box box;
+        for (auto& e : group.entries) (device.info (device.indexOf (e.id)).choices.empty() ? box.knobs : box.others).push_back (e.id);
+        const int knobs = (int) box.knobs.size(), others = (int) box.others.size();
+        box.perRow = juce::jlimit (juce::jmin (2, most), most, juce::jmax (knobs, 2 * others));
+        box.width = box.perRow == most ? width : box.perRow * cell + 2 * inset;
+        box.knobRows = (knobs + box.perRow - 1) / box.perRow;
+        const int perLine = juce::jmax (1, box.perRow / 2), otherRows = (others + perLine - 1) / perLine;
+        box.height = titleHeight + box.knobRows * (ParameterKnob::cellHeight + lineGap) + otherRows * (choiceHeight + lineGap) + inset - lineGap;
+        boxes.push_back (std::move (box));
     }
 
-    const int height = y + rowHeight;
-    setSize (width, juce::jmax (1, height));
-    return height;
+    areas.clear();
+    int y = 0;
+    for (std::size_t first = 0; first < boxes.size();)
+    {
+        int used = boxes[first].width, height = boxes[first].height;
+        std::size_t end = first + 1;
+        for (; end < boxes.size() && used + gapBetween + boxes[end].width <= width; ++end)
+        {
+            used += gapBetween + boxes[end].width;
+            height = juce::jmax (height, boxes[end].height);
+        }
+
+        int x = 0;
+        const int count = (int) (end - first), left = width - used;
+        for (int i = 0; i < count; ++i)
+        {
+            const auto& box = boxes[first + (std::size_t) i];
+            areas.push_back ({ x, y, box.width + (i + 1) * left / count - i * left / count, height });
+            x = areas.back().getRight() + gapBetween;
+
+            const auto inner = areas.back().withTrimmedTop (titleHeight).reduced (inset, 0);
+            const int step = juce::jmin (widestCell, inner.getWidth() / box.perRow), perLine = juce::jmax (1, box.perRow / 2);
+            for (int k = 0; k < (int) box.knobs.size(); ++k)
+                place (box.knobs[(std::size_t) k], { inner.getX() + k % box.perRow * step, inner.getY() + k / box.perRow * (ParameterKnob::cellHeight + lineGap), step, ParameterKnob::cellHeight });
+
+            const int below = inner.getY() + box.knobRows * (ParameterKnob::cellHeight + lineGap);
+            for (int k = 0; k < (int) box.others.size(); ++k)
+                place (box.others[(std::size_t) k], { inner.getX() + k % perLine * 2 * step, below + k / perLine * (choiceHeight + lineGap) + choiceHeight - size::controlHeight, 2 * step - 6, size::controlHeight });
+        }
+
+        y += height + gapBetween;
+        first = end;
+    }
+
+    setSize (width, juce::jmax (1, y - gapBetween));
+    return y - gapBetween;
 }
 
 void FullPage::Content::refreshIn (juce::Rectangle<int> visible)
