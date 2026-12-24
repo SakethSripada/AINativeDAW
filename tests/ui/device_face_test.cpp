@@ -192,6 +192,15 @@ TEST_CASE ("the controls of every face keep inside its pages and apart from each
     CHECK (numFaces >= 7);
 }
 
+TEST_CASE ("a wide device can be dragged by its header beside the preset", "[ui][devices][faces]")
+{
+    Bench b ("wavetable");
+    DevicePanel docked (b.view->state(), *b.view->state().scene.device (1));
+    docked.setSize (docked.idealWidth(), DevicePanel::headerHeight + DeviceView::height);
+    docked.setVisible (true);
+    CHECK (docked.getComponentAt (docked.getWidth() - 100, DevicePanel::headerHeight / 2) == &docked);
+}
+
 TEST_CASE ("the line in the compressor's history is its threshold", "[ui][devices][faces]")
 {
     Bench b ("compressor");
