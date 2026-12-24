@@ -162,7 +162,7 @@ void ClipPainter::drawChain (juce::Graphics& g, juce::Point<int> corner, juce::C
     if (picture.isNull())
     {
         const int pixels = juce::jmax (1, grid.count (width));
-        picture = ImageCache::blank (pixels, pixels);
+        picture = ImageCache::blank (g, pixels, pixels);
         juce::Graphics inner (picture);
         inner.addTransform (juce::AffineTransform::scale (grid.scale()));
         inner.setColour (c);
