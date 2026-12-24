@@ -6,13 +6,13 @@ Plugins of others work beside the built-in devices: in the library, in commands 
 
 | Format | Linux | macOS | Windows |
 | --- | --- | --- | --- |
-| VST3 | tried | not tried | not tried |
-| CLAP | tried | not tried | not tried |
-| Audio Unit 2 and 3 | | not tried | |
-| LV2 | tried | not tried | not tried |
+| VST3 | tried | tests | tests |
+| CLAP | tried | tests | tests |
+| Audio Unit 2 and 3 | | tests, with two of Apple's own | |
+| LV2 | tried | tests | tests |
 
-"Not tried" means that the code is there and was checked against the documentation, but nobody has run it with
-real plugins. [Below](#what-is-not-proven) is what to look at first. VST2 is not supported, since its license is no longer given out.
+"Tried" means with many real plugins. "Tests" means that only the project's own tests ran there, with small plugins made for them.
+[Below](#what-is-not-proven) is what to look at first. VST2 is not supported, since its license is no longer given out.
 
 - **Parameters** by the plugin's own names and texts, also for automation and modulation.
 - **Windows** of the plugin's own. What is done in them becomes steps that can be undone.
@@ -101,12 +101,14 @@ Nearly all did everything. What was left:
 
 ## What is not proven
 
-Nobody has run these yet. Whoever has the system should try them first:
+The tests pass on all three systems, but nobody has used plugins of other makers on macOS or Windows. Whoever has the system
+should try these first:
 
-- **macOS:** everything. Above all Audio Units, which the second copy of the program examines (version 3 on a thread of its own);
-  the Cocoa window of CLAP plugins; and loading plugins into the signed application, which needs the entitlements in
-  `tools/mac/application.entitlements`.
-- **Windows:** everything. Above all the window of CLAP plugins on a screen with scaling, and that a plugin that crashes while it is
-  examined shows no box of the system. `VST3_PATH` can't hold a drive letter there, because JUCE splits it at each colon.
+- **macOS:** Audio Units and VST3 plugins of other makers, above all Audio Units of version 3; the window of a CLAP plugin; and loading
+  plugins into the signed application, which needs the entitlements in `tools/mac/application.entitlements`.
+- **Windows:** the window of a CLAP plugin, above all on a screen with scaling and when it moves to another one; and that a plugin that
+  crashes while it is examined shows no box of the system. `VST3_PATH` can't hold a drive letter there, because JUCE splits it at
+  each colon.
+- **On both:** the tests that use the whole application, among them the one in which a plugin takes it down, only run on Linux.
 - **Plugins with a dongle or a license window**, which may take longer than the minute a search waits.
 - Freezing tracks, which the program doesn't have yet.
