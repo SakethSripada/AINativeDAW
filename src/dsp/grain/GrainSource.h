@@ -10,7 +10,7 @@
 
         Speed speedFor (double framesPerSample)         how to read at a speed
         StereoFrame read (double position, Speed)
-        double limitStart (...), longestGrain (...)     see LiveRecording */
+        double limitStart (...), longestGrain (...), samplesLeft (...)      see LiveRecording */
 namespace daw::dsp
 {
 /** The last seconds of what was played into it. Positions count every frame ever written. */
@@ -23,7 +23,7 @@ public:
         narrow = &FixedSincTable<8>::shared();
         wide = &FixedSincTable<maxTaps>::shared();
         kept = framesToKeep;
-        const auto size = std::bit_ceil ((std::size_t) (framesToKeep + maxBlockSize + 2 * reach));
+        const auto size = std::bit_ceil ((std::size_t) (framesToKeep + maxBlockSize + 2 * reach + fade));
         mask = (std::int64_t) size - 1;
 
         for (auto& channel : data)
@@ -57,6 +57,13 @@ public:
     /** One past the newest frame. */
     std::int64_t written() const                        { return count; }
 
+    /** One that is still kept, as it was written. */
+    StereoFrame frame (std::int64_t position) const
+    {
+        const auto index = (std::size_t) (position & mask);
+        return { data[0][index], data[1][index] };
+    }
+
     using Speed = int;
     Speed speedFor (double framesPerSample) const       { return wide->cutoffFor (framesPerSample); }
 
@@ -88,8 +95,19 @@ public:
         return (kept - reach) / std::max (1.0e-9, std::abs (speed - growth));
     }
 
+    /** How many samples from now a grain at this position can still be read, if it isn't stopped by its length. */
+    double samplesLeft (double position, double speed, double growth, int samplesAgo) const
+    {
+        const double now = (double) count - growth * samplesAgo;
+        return speed > growth ? (now - reach - position) / (speed - growth)
+                              : (position - (now - kept - fade)) / std::max (1.0e-9, growth - speed);
+    }
+
     /** Frames that a position must stay behind the newest one. */
     static constexpr int reach = 8;
+
+    /** Frames that live grains keep free on both sides, to fade in when the recording is frozen or goes on. */
+    static constexpr int fade = 256;
 
 private:
     static constexpr int maxTaps = 16;
@@ -114,10 +132,7 @@ private:
         const double fraction = position - (double) before;
 
         if (fraction == 0.0 && cutoff == 0)
-        {
-            const auto index = (std::size_t) (before & mask);
-            return { data[0][index], data[1][index] };
-        }
+            return frame (before);
 
         constexpr int older = numTaps / 2 - 1;
         const auto first = (std::size_t) ((before - older) & mask);
@@ -143,6 +158,7 @@ public:
     StereoFrame read (double position, const Speed& speed) const                { return reader.readSource (position, speed); }
     double limitStart (double position, double, double, double, int) const      { return position; }
     double longestGrain (double, double) const          { return 1.0e9; }
+    double samplesLeft (double, double, double, int) const                      { return 1.0e9; }
 
 private:
     SampleReader reader;

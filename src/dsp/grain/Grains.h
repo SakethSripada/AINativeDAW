@@ -40,17 +40,44 @@ template <typename Source>
 class Grains
 {
 public:
-    /** Allocates. */
-    void prepare (int maxGrains)                        { active.clear(); active.reserve ((std::size_t) maxGrains); }
+    /** Allocates. There is room for twice as many, because follow() can put another in the place of each. */
+    void prepare (int maxGrains)                        { limit = (std::size_t) maxGrains; active.clear(); active.reserve (2 * limit); }
     void reset()                                        { active.clear(); }
     int numActive() const                               { return (int) active.size(); }
 
     /** Adds a grain unless the limit is reached. */
     void add (const Grain& grain)
     {
-        if (active.size() < active.capacity() && grain.length > 0)
+        if (active.size() < limit && grain.length > 0)
             active.push_back ({ grain, 0, 1.0f / std::max (1.0f, grain.window.attack * (float) grain.length),
                                 1.0f / std::max (1.0f, grain.window.release * (float) grain.length) });
+    }
+
+    /** Call when a recording stops growing or goes on. Grains that began before would then run into
+        its end, or into what is overwritten. Those fade over to a place from where they can finish. */
+    void follow (const Source& source, double growth, int samplesAgo)
+    {
+        for (std::size_t i = active.size(); i-- > 0;)
+        {
+            auto& a = active[i];
+            const int remaining = a.grain.length - a.age;
+            const double place = source.limitStart (a.grain.position, a.grain.speed, growth, remaining, samplesAgo);
+            if (place == a.grain.position) continue;
+
+            const bool isLeaving = a.fadeStep < 0.0f;
+            const int left = std::clamp ((int) source.samplesLeft (a.grain.position, a.grain.speed, growth, samplesAgo), 1, remaining);
+            const int length = isLeaving ? std::min (left, (int) std::ceil (a.faded / -a.fadeStep)) : left;
+
+            if (! isLeaving && active.size() < active.capacity())
+            {
+                active.push_back (a);
+                active.back().grain.position = place;
+                active.back().faded = 0;
+                active.back().fadeStep = 1.0f / (float) length;
+            }
+
+            a.fadeStep = -a.faded / (float) length;
+        }
     }
 
     /** Adds the grains to the outputs. */
@@ -77,6 +104,7 @@ private:
         Grain grain;
         int age;
         float rise, fall;                               // of the window for each sample
+        float faded = 1, fadeStep = 0;                  // see follow()
     };
 
     static void render (Active& a, const Source& source, float* left, float* right, int numSamples)
@@ -89,7 +117,20 @@ private:
         for (int n = first; n < first + count; ++n, ++a.age)
         {
             const float before = ((float) a.age + 0.5f) * a.rise, after = ((float) (grain.length - a.age) - 0.5f) * a.fall;
-            const float level = GrainWindow::ramp (std::min (1.0f, std::min (before, after)));
+            float level = GrainWindow::ramp (std::min (1.0f, std::min (before, after)));
+
+            if (a.fadeStep != 0.0f)
+            {
+                a.faded = std::clamp (a.faded + a.fadeStep, 0.0f, 1.0f);
+                level *= GrainWindow::ramp (a.faded);
+
+                if (a.faded == 0.0f)
+                {
+                    a.age = grain.length;
+                    return;
+                }
+            }
+
             const auto frame = source.read (grain.position, speed);
             left[n] += level * grain.left * frame.left;
             right[n] += level * grain.right * frame.right;
@@ -98,5 +139,6 @@ private:
     }
 
     std::vector<Active> active;
+    std::size_t limit = 0;
 };
 }

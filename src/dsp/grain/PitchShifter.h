@@ -26,26 +26,44 @@ public:
     StereoFrame process (float left, float right);
 
 private:
-    struct Match
+    /** Looks for the place where the next grain should start. That is a lot of work, so it is done
+        a little for each sample and begins some time ahead. */
+    struct Search
     {
-        double position = 0;
-        float likeness = 0;                             // 1 when the waves agree, 0 when unrelated
+        enum class Stage { idle, gather, rough, close, exact, later, earlier };
+
+        Stage stage = Stage::idle;
+        int step = 0;                                   // within the stage
+        std::int64_t first = 0, reference = 0;          // the newest place allowed, and what it should be like
+        int centre = 0, bestLag = 0;                    // how much earlier than the first
+        float best = -1, later = 0;
+        double distance = 0;                            // the result: how far ahead of the reference
     };
 
+    void beginSearch();
+    void continueSearch();
+    void enter (Search::Stage);
+    void gather();
+    void compareRoughly();
+    void tryLag (int lag);
+    void finishSearch (float earlier);
     void beginNextGrain();
-    Match findMatch (double newest, double reference);
-    int findRoughLag (std::int64_t first, std::int64_t reference);
-    float compare (std::int64_t a, std::int64_t b) const;
+    float likenessAt (int lag) const;
+    double newestStart (int samplesAhead) const;
     double nextPosition (double from) const;
-    StereoFrame at (std::int64_t frame) const           { return recording.readFinely ((double) frame, 0); }
 
     LiveRecording recording;
     LiveRecording::Speed cutoff = 0;
-    std::array<std::vector<float>, 2> past;             // room for findRoughLag()
+    static constexpr int roughCount = 128;
+    std::array<std::array<float, roughCount>, 2> wanted {};     // what gather() found
+    std::array<std::vector<float>, 2> past;
+    Search search;
+    int scale = 1;                                      // frames there are for each one at 48 kHz
     double speed = 1, wantedSpeed = 1, glide = 1;
-    int stepLength = 1, fadeLength = 1, longestLag = 0; // a grain lasts for a step and a fade
+    int stepLength = 1, fadeLength = 1;                 // a grain lasts for a step and a fade
+    int longestLag = 0, searchLength = 0;
     int age = 0;                                        // of the newer reader
     double position = 0, fadingPosition = 0;
-    float likeness = 1;
+    float likeness = 1;                                 // of the two readers: 1 when the waves agree, 0 when unrelated
 };
 }
