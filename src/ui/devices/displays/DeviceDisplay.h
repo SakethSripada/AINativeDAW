@@ -64,7 +64,8 @@ protected:
 
     virtual void valuesChanged()                            {}
     virtual std::vector<Handle> handles() const             { return {}; }
-    void keepLayers (float glowOfGlass = 0.15f)             { hasLayers = true; glow = glowOfGlass; }
+    /** One without a shape saves copying an empty picture in each frame. */
+    void keepLayers (float glowOfGlass = 0.15f, bool withShape = true)      { hasLayers = true; hasShape = withShape; glow = glowOfGlass; }
     virtual void drawGround (juce::Graphics&)               {}
     virtual void drawShape (juce::Graphics&)                {}
     virtual void draw (juce::Graphics&) = 0;                // below the handles
@@ -85,7 +86,7 @@ protected:
 
 private:
     std::vector<float> values;
-    bool isStale = true, hasLayers = false;
+    bool isStale = true, hasLayers = false, hasShape = true;
     float glow = 0.15f;
     PictureLayer ground, shape;
     juce::String hovered;

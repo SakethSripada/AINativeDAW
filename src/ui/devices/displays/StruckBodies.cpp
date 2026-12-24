@@ -303,8 +303,7 @@ void StrikeDisplay::drawSoundbox (juce::Graphics& g) const
             shell.cubicTo (at (0.0f, 0.62f), at (0.12f, 0.80f), at (0.24f, 0.78f));
             shell.cubicTo (at (0.36f, 0.76f), at (0.36f, 0.52f), at (0.46f, 0.55f));
             shell.cubicTo (at (0.54f, 0.58f), at (0.52f, 1.0f), at (0.74f, 1.0f));
-            shell.cubicTo (at (0.94f, 1.0f), at (1.0f, 0.60f), at (1.0f, 0.0f));
-            shell.closeSubPath();
+            shell.cubicTo (at (0.94f, 1.0f), at (1.0f, 0.60f), at (1.0f, 0.0f));         // left open, so that no line runs along the middle
         }
         g.setGradientFill (shaded (wood, y - wide, y + wide * 1.6f));
         g.fillPath (shell);

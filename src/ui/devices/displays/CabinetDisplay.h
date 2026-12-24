@@ -36,7 +36,7 @@ private:
 
     std::vector<Handle> handles() const override;
     void drawGround (juce::Graphics&) override;
-    void drawShape (juce::Graphics&) override;
+    void drawPaths (juce::Graphics&) const;
     void draw (juce::Graphics&) override;
     void drawHorn (juce::Graphics&) const;
     void drawDrum (juce::Graphics&) const;

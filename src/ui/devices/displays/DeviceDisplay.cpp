@@ -56,7 +56,7 @@ void DeviceDisplay::paint (juce::Graphics& g)
     if (hasLayers)
     {
         ground.paint (g, getLocalBounds(), true, [this] (juce::Graphics& to) { drawGlass (to, getLocalBounds(), device.look(), glow); drawGround (to); });
-        shape.paint (g, getLocalBounds(), false, [this] (juce::Graphics& to) { drawShape (to); });
+        if (hasShape) shape.paint (g, getLocalBounds(), false, [this] (juce::Graphics& to) { drawShape (to); });
     }
     else drawGlass (g, getLocalBounds(), device.look());
 
