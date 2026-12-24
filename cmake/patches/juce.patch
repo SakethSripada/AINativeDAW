@@ -1,0 +1,24 @@
+diff --git a/modules/juce_core/threads/juce_ThreadPool.cpp b/modules/juce_core/threads/juce_ThreadPool.cpp
+index 6716795..e5cfe85 100644
+--- a/modules/juce_core/threads/juce_ThreadPool.cpp
++++ b/modules/juce_core/threads/juce_ThreadPool.cpp
+@@ -83,7 +83,9 @@ ThreadPool::ThreadPool (int numberOfThreads,
+ 
+ ThreadPool::~ThreadPool()
+ {
+-    removeAllJobs (true, 5000);
++    // DAW: waits for as long as it takes. JUCE kills the thread of a job that takes longer than a few
++    // seconds, and a lock that this thread holds is then never released: on Windows the program never ends.
++    removeAllJobs (true, -1);
+     stopThreads();
+ }
+ 
+@@ -93,7 +95,7 @@ void ThreadPool::stopThreads()
+         t->signalThreadShouldExit();
+ 
+     for (auto* t : threads)
+-        t->stopThread (500);
++        t->stopThread (-1);         // DAW: was 500
+ }
+ 
+ void ThreadPool::addJob (ThreadPoolJob* job, bool deleteJobWhenFinished)

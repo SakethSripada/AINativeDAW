@@ -2,6 +2,7 @@
 
 #include "ui/devices/displays/DeviceDisplay.h"
 #include "ui/devices/displays/SampleOutline.h"
+#include "ui/support/FileDialog.h"
 
 namespace daw::ui
 {
@@ -34,7 +35,7 @@ private:
     juce::String caption;
     bool isDropTarget = false;
     SampleOutline outline;
-    std::unique_ptr<juce::FileChooser> chooser;
+    FileDialog fileDialog;
 
     void use (const juce::String& file);
     float xOf (double percent) const                        { return (float) (percent * 0.01 * getWidth()); }

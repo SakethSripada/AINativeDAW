@@ -1,5 +1,6 @@
 #include "SampleLoader.h"
 #include <map>
+#include <juce_events/juce_events.h>
 
 namespace daw::devices
 {
@@ -7,8 +8,13 @@ namespace
 {
 constexpr double longestMinutes = 10;
 
-struct Workers
+/** Ends with JUCE, before the tables and caches that its jobs use: those are made when first needed,
+    so after a static pool, and would go before it. */
+struct Workers final : juce::DeletedAtShutdown
 {
+    ~Workers() override     { clearSingletonInstance(); }
+    JUCE_DECLARE_SINGLETON_INLINE (Workers, false)
+
     juce::ThreadPool pool { juce::ThreadPoolOptions().withNumberOfThreads (2).withThreadName ("Loader") };
 };
 
@@ -48,8 +54,7 @@ Status checkReader (const juce::File& file, const juce::AudioFormatReader* reade
 
 juce::ThreadPool& loaderThreads()
 {
-    static juce::SharedResourcePointer<Workers> shared;
-    return shared->pool;
+    return Workers::getInstance()->pool;
 }
 
 Status checkSampleFile (const juce::File& file)

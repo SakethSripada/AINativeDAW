@@ -214,6 +214,15 @@ make a project unsaved.
 removes it for good; how often each was followed is kept in the settings. Help > Show hints again
 brings them back.
 
+**Actions and shortcuts.** `allActions` (`src/ui/support/Actions.h`) is the only list of what has a menu row or a
+key. Menus, tooltips and Help > Keyboard shortcuts (`ShortcutsPanel`) are made from it, so a new action needs
+nothing else to be found there. What the mouse does with a thing depends on where and when; each view answers
+that for the bar at the bottom (`HintSource`).
+
+**Choosing files.** Everything that asks for a file uses `FileDialog`, which begins in the last folder for songs,
+exports or samples (`LastFolders`). `RecentSongs` asks for each file on a thread of its own when its menu opens,
+because a network drive can take minutes to say that it is gone.
+
 **Silence.** `silentTracks` (`src/commands/Silence.h`) says for each track why it cannot be heard. The
 track list, the hint bar and `read` (`| silent: ...`) use it.
 
@@ -547,9 +556,9 @@ to level, the files add up to the mix. Files for tracks leave the master's devic
 | Catch2 | BSL-1.0 | Tests |
 
 JUCE and Tracktion are pinned to a commit in `cmake/Dependencies.cmake`, because Tracktion
-follows JUCE's development branch. Changes we need inside Tracktion are in
-`cmake/patches/tracktion.patch` and those inside sfizz in `cmake/patches/sfizz.patch`, which are
-applied when you configure. Keep them few, mark each with "DAW:" and say why.
+follows JUCE's development branch. Changes we need inside JUCE, Tracktion and sfizz are in
+`cmake/patches`, one patch for each, and are applied when you configure. Keep them few, mark each
+with "DAW:" and say why.
 
 To build without a network, point `FETCHCONTENT_SOURCE_DIR_<NAME>` at local copies. Local copies of
-Tracktion and sfizz must already have their patch applied.
+JUCE, Tracktion and sfizz must already have their patch applied.

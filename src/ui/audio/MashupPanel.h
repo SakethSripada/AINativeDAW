@@ -2,6 +2,7 @@
 
 #include "commands/MashupCommands.h"
 #include "ui/controls/Choice.h"
+#include "ui/support/FileDialog.h"
 #include "ui/support/Workspace.h"
 
 namespace daw::ui
@@ -40,7 +41,7 @@ private:
     Button addFile { "Add a song or loop", Icon::plus, "Add song...", Button::Face::solid }, make { "Put them on tracks", Icon::none, "Put them on tracks", Button::Face::solid };
     Segmented order { "Order", { { Icon::none, "Together", "All start on the same bar" }, { Icon::none, "One after another", "Each hands over to the next" } } };
     Dropdown over { "Handover" };
-    std::unique_ptr<juce::FileChooser> chooser;
+    FileDialog fileDialog;
 
     static constexpr int rowHeight = 44, top = 34;
 

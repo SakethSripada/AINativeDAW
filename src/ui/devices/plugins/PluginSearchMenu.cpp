@@ -1,6 +1,7 @@
 #include "PluginSearchMenu.h"
 #include "commands/PluginLibraryCommands.h"
 #include "plugins/PluginLibrary.h"
+#include "ui/support/FileDialog.h"
 
 namespace daw::ui
 {
@@ -24,11 +25,10 @@ void showPluginSearchMenu (Workspace& w)
 
     menu.addItem ("Also look in a folder...", [&w]
     {
-        auto chooser = std::make_shared<juce::FileChooser> ("A folder with plugins");
-        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, [safe = juce::WeakReference (&w), chooser] (const juce::FileChooser& c)
+        auto dialog = std::make_shared<FileDialog>();           // which goes with its answer
+        dialog->chooseFolder ("A folder with plugins", [safe = juce::WeakReference (&w), dialog] (juce::File folder)
         {
-            if (safe == nullptr || c.getResult() == juce::File()) return;
-            if (safe->perform<commands::PluginFolder> ({ c.getResult().getFullPathName().toStdString() })) safe->perform<commands::PluginScan> ({});
+            if (safe != nullptr && safe->perform<commands::PluginFolder> ({ folder.getFullPathName().toStdString() })) safe->perform<commands::PluginScan> ({});
         });
     });
 

@@ -256,12 +256,10 @@ void AudioView::chooseFile()
 {
     const auto* clip = state.item();
     if (clip == nullptr) return;
-    chooser = std::make_unique<juce::FileChooser> ("Use another file", clip->audio->file, "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
-    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-                          [this, number = clip->number] (const juce::FileChooser& c)
-                          {
-                              if (c.getResult() != juce::File()) workspace.setProperty ({ Kind::clip, number }, "file", c.getResult().getFullPathName());
-                          });
+    fileDialog.open ("Use another file", FileDialog::Kind::samples, FileDialog::audioFiles, [this, number = clip->number] (juce::File file)
+    {
+        workspace.setProperty ({ Kind::clip, number }, "file", file.getFullPathName());
+    }, clip->audio->file);
 }
 
 //==============================================================================

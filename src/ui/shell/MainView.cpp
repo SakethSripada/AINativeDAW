@@ -52,6 +52,7 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     addKeyListener (&typing);                           // the last one is asked first
     menus.templates = app.templates;
     menus.onTemplate = app.newFromTemplate;
+    menus.recentSongs = app.recentSongs;
     menuBar.setModel (&menus);
 
     setPluginWindowFactory (session.project().edit().engine, [this] (te::Plugin& plugin)

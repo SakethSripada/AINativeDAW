@@ -3,6 +3,7 @@
 #include "dsp/synth/Wavetable.h"
 #include "ui/devices/displays/DeviceDisplay.h"
 #include "ui/devices/wavetable/ModulatedValue.h"
+#include "ui/support/FileDialog.h"
 
 namespace daw::ui
 {
@@ -48,7 +49,7 @@ private:
     const dsp::Wavetable* drawnTable = nullptr;
     juce::String caption;                           // where the user's table comes from, or what is wrong with it
     bool isDropTarget = false;
-    std::unique_ptr<juce::FileChooser> chooser;
+    FileDialog fileDialog;
     PictureLayer landscape;                         // kept while anything but the table changes
     std::array<float, points> wave {};
     float shownPosition = -1.0f;

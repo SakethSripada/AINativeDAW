@@ -23,6 +23,12 @@ public:
     /** Later, because closing deletes this window. */
     void closeButtonPressed() override      { juce::MessageManager::callAsync ([window = SafePointer (this)] { if (window != nullptr) window->onClose(); }); }
 
+    /** The system gives the keyboard to the window, where typing does nothing. */
+    void focusGained (FocusChangeType) override
+    {
+        if (auto* content = getContentComponent(); content->getWantsKeyboardFocus()) content->grabKeyboardFocus();
+    }
+
     bool keyPressed (const juce::KeyPress& key) override
     {
         if (key != juce::KeyPress (juce::KeyPress::escapeKey)) return DocumentWindow::keyPressed (key);

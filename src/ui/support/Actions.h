@@ -10,7 +10,7 @@ enum class Action : int
 {
     none = 0,
 
-    newProject = 0x1001, openProject, save, saveAs, settings, quit, exportAudio, collectFiles, locateFiles, exportMidi, soundCredits, saveAsTemplate,
+    newProject = 0x1001, openProject, save, saveAs, settings, quit, exportAudio, collectFiles, locateFiles, exportMidi, soundCredits, saveAsTemplate, showShortcuts,
     undo = 0x1101, redo, cut, copy, paste, duplicate, remove, selectAll, selectNone, repeatTo16, repeatTo32, repeatTo64,
     play = 0x1201, playFromSelection, returnToStart, loop, loopClip, metronome, record, countIn, typingKeyboard, loopSong, keepPasses,
     showArrangement = 0x1301, showSteps, showNotes, showMixer, showDevices, maximizeSteps, maximizeNotes, maximizeMixer, maximizeDevices, toggleDock,
@@ -37,7 +37,13 @@ struct ActionInfo
 const std::vector<ActionInfo>& allActions();
 const ActionInfo* findAction (Action);
 
-/** "Ctrl+Shift+U", or the Command symbol's name on macOS. Empty without a shortcut. */
+/** What the action is about: its menu, or for those in no menu one of a few more. */
+const char* areaOf (const ActionInfo&);
+
+/** The keys to press together, by the names on the user's keyboard: "Ctrl", "Shift", "U", or on a Mac "Shift", "Cmd", "U". */
+juce::StringArray keyWords (const juce::KeyPress&);
+
+/** The first shortcut, such as "Ctrl Shift U". Empty without one. */
 juce::String shortcutText (Action);
 
 /** A tooltip with the action's name and shortcut. */

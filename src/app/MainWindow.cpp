@@ -4,6 +4,7 @@
 #include "engine/ProjectFile.h"
 #include "ui/shell/CreditsPanel.h"
 #include "ui/shell/ExportPanel.h"
+#include "ui/shell/ShortcutsPanel.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 
 namespace daw::app
@@ -16,6 +17,8 @@ constexpr const char* layoutSetting = "layout";
 constexpr const char* hintsSetting = "hintsFollowed";
 constexpr const char* deviceWindowsSetting = "deviceWindows";
 constexpr const char* mixerSetting = "mixer";
+constexpr const char* recentSetting = "recentSongs";
+constexpr const char* lastFoldersSetting = "lastFolders";
 
 juce::File recoveryFolder (const juce::PropertiesFile& settings)     { return settings.getFile().getSiblingFile ("Recovery"); }
 }
@@ -29,6 +32,10 @@ MainWindow::MainWindow (te::Engine& e, juce::PropertiesFile& s)
     keptSounds.setOfUser();
     layouts.read (settingsFile.getValue (layoutSetting));
     layouts.onChange = [this] { settingsFile.setValue (layoutSetting, layouts.toText()); };
+    recentSongs.fromText (settingsFile.getValue (recentSetting));
+    recentSongs.onChanged = [this] (const juce::String& all) { settingsFile.setValue (recentSetting, all); };
+    ui::LastFolders::get().fromText (settingsFile.getValue (lastFoldersSetting));
+    ui::LastFolders::get().onChanged = [this] (const juce::String& all) { settingsFile.setValue (lastFoldersSetting, all); };
     sounds.addListener (this);
     agents.setSounds (&sounds);
     setUsingNativeTitleBar (true);
@@ -58,6 +65,7 @@ MainWindow::MainWindow (te::Engine& e, juce::PropertiesFile& s)
 MainWindow::~MainWindow()
 {
     isClosing = true;
+    ui::LastFolders::get().onChanged = {};
     saveBrowser();
     sounds.removeListener (this);
     if (document != nullptr) document->session().removeListener (this);
@@ -104,6 +112,13 @@ void MainWindow::show (std::unique_ptr<Document> next, std::optional<Recovery::C
     host.newFromTemplate = [window = SafePointer (this)] (const juce::String& name)
     {
         juce::MessageManager::callAsync ([window, name] { if (window != nullptr) window->startFrom (name); });
+    };
+    host.recentSongs = [this]
+    {
+        return recentSongs.menu ([window = SafePointer (this)] (juce::File song)
+        {
+            juce::MessageManager::callAsync ([window, song] { if (window != nullptr) window->openInstead (song); });
+        });
     };
     host.learnedHints = settingsFile.getValue (hintsSetting);
     host.mixerChoices = settingsFile.getValue (mixerSetting);
@@ -169,6 +184,7 @@ void MainWindow::perform (ui::Action a)
         case ui::Action::exportMidi:    return exportMidi();
         case ui::Action::settings:      return showSettings();
         case ui::Action::soundCredits:  return showCredits();
+        case ui::Action::showShortcuts: return showShortcuts();
         case ui::Action::openDemo:      return openDemo();
         default:                        return;
     }
@@ -178,6 +194,12 @@ void MainWindow::showCredits()
 {
     if (creditsWindow != nullptr) return creditsWindow->toFront (true);
     creditsWindow = std::make_unique<ToolWindow> ("Sound credits", std::make_unique<ui::CreditsPanel>(), this, [this] { creditsWindow.reset(); });
+}
+
+void MainWindow::showShortcuts()
+{
+    if (shortcutsWindow != nullptr) return shortcutsWindow->toFront (true);
+    shortcutsWindow = std::make_unique<ToolWindow> ("Keyboard shortcuts", std::make_unique<ui::ShortcutsPanel>(), this, [this] { shortcutsWindow.reset(); });
 }
 
 void MainWindow::showSettings()
@@ -219,10 +241,15 @@ void MainWindow::letAgentsConnect (bool mayConnect)
     if (const auto status = agents.start(); ! status) connectionProblem = status.error();
 }
 
+/** Beside the song, until something was exported to another place. */
+juce::File MainWindow::exportFolder() const
+{
+    return ui::LastFolders::get().of (ui::LastFolders::Kind::exports, document->file() != juce::File() ? document->file().getParentDirectory() : juce::File());
+}
+
 void MainWindow::exportMidi()
 {
-    const auto folder = document->file() != juce::File() ? document->file().getParentDirectory() : juce::File::getSpecialLocation (juce::File::userMusicDirectory);
-    fileDialog.save ("Export notes to", folder.getChildFile (document->name() + ".mid"), "*.mid", [this] (const juce::File& file)
+    fileDialog.save ("Export notes to", ui::LastFolders::Kind::exports, exportFolder().getChildFile (document->name() + ".mid"), "*.mid", [this] (const juce::File& file)
     {
         const auto written = document->session().perform<commands::MidiExport> ({ file.withFileExtension ("mid").getFullPathName().toStdString() });
         view()->say (written ? "Wrote " + file.withFileExtension ("mid").getFileName() : ui::toJuce (written.error().message), ! written);
@@ -234,19 +261,17 @@ void MainWindow::showExport()
     if (exportWindow != nullptr) return exportWindow->toFront (true);
 
     // The folder of the last export stays, but the name follows the project.
-    const auto folder = exportOptions.file != juce::File() ? exportOptions.file.getParentDirectory()
-                      : document->file() != juce::File()  ? document->file().getParentDirectory()
-                                                          : juce::File::getSpecialLocation (juce::File::userMusicDirectory);
     const auto extension = exportOptions.file != juce::File() ? exportOptions.file.getFileExtension() : juce::String (".wav");
-    exportOptions.file = folder.getChildFile (document->name() + extension);
+    exportOptions.file = exportFolder().getChildFile (document->name() + extension);
 
     ui::ExportPanel::Host host;
     host.start = [this] (const ExportOptions& options)
     {
         exportOptions = options;
+        ui::LastFolders::get().set (ui::LastFolders::Kind::exports, options.file.getParentDirectory());
         return exporter.start (document->session().project(), options);
     };
-    host.chooseFile = [this] (const juce::File& suggestion, std::function<void (juce::File)> chosen) { fileDialog.save ("Export to", suggestion, "*.wav;*.aiff;*.aif;*.flac", std::move (chosen)); };
+    host.chooseFile = [this] (const juce::File& suggestion, std::function<void (juce::File)> chosen) { fileDialog.save ("Export to", ui::LastFolders::Kind::exports, suggestion, "*.wav;*.aiff;*.aif;*.flac", std::move (chosen)); };
     host.close = [this] { exportWindow->closeButtonPressed(); };
 
     auto ranges = ui::ExportPanel::rangesIn (view()->state(), view()->song().selectedRange());
@@ -291,10 +316,14 @@ void MainWindow::open (const juce::File& file)
     // Saving an old version should ask where, rather than replace the project or the backup.
     Document::Origin origin { file };
     if (backups::isBackup (file)) origin = { {}, file.getFileNameWithoutExtension(), true };
+    else                          recentSongs.add (file);
+    ui::LastFolders::get().set (ui::LastFolders::Kind::songs, (backups::isBackup (file) ? backups::projectOf (file) : file).getParentDirectory());
     origin.history = history;
     show (std::make_unique<Document> (std::move (*project), origin, nextRevision()));
     reportMissingFiles();
 }
+
+void MainWindow::openInstead (const juce::File& file)       { afterSavingChanges ([this, file] { open (file); }); }
 
 void MainWindow::reportMissingFiles()
 {
@@ -306,8 +335,7 @@ void MainWindow::reportMissingFiles()
 
 void MainWindow::chooseFileToOpen()
 {
-    const auto start = document->file() != juce::File() ? document->file() : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
-    fileDialog.open ("Open project", start, filePattern, [this] (const juce::File& file) { open (file); });
+    fileDialog.open ("Open project", ui::LastFolders::Kind::songs, filePattern, [this] (const juce::File& file) { open (file); });
 }
 
 void MainWindow::save (bool shouldAskWhere, std::function<void()> afterward)
@@ -315,8 +343,8 @@ void MainWindow::save (bool shouldAskWhere, std::function<void()> afterward)
     if (! shouldAskWhere && document->file() != juce::File()) return write (document->file(), afterward);
 
     const auto suggestion = document->file() != juce::File() ? document->file()
-                                                             : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (document->name() + projectfile::extension);
-    fileDialog.save ("Save project", suggestion, filePattern, [this, afterward] (const juce::File& file)
+                                                             : ui::LastFolders::get().of (ui::LastFolders::Kind::songs).getChildFile (document->name() + projectfile::extension);
+    fileDialog.save ("Save project", ui::LastFolders::Kind::songs, suggestion, filePattern, [this, afterward] (const juce::File& file)
     {
         // Adds the extension rather than replacing one: "Beat 1.2" is a whole name.
         write (file.hasFileExtension (projectfile::extension) ? file : file.getSiblingFile (file.getFileName() + projectfile::extension), afterward);
@@ -328,6 +356,7 @@ void MainWindow::write (const juce::File& file, const std::function<void()>& aft
     document->save (file, files, [this, file, afterward] (const Result<juce::String>& result)
     {
         if (! result) return view()->say (ui::toJuce (result.error().message), true);
+        recentSongs.add (file);
         updateTitle();
         allowSampleFolders();
         autosave->documentSaved();

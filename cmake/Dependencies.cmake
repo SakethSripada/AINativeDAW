@@ -116,6 +116,7 @@ set(TE_ADD_EXAMPLES OFF CACHE BOOL "" FORCE)
 
 if(NOT DAW_DSP_ONLY)
     FetchContent_MakeAvailable(JUCE tracktion nlohmann_json asio clap)
+    daw_apply_patch(juce ${juce_SOURCE_DIR} ${CMAKE_CURRENT_LIST_DIR}/patches/juce.patch)
     daw_apply_patch(tracktion ${tracktion_SOURCE_DIR} ${CMAKE_CURRENT_LIST_DIR}/patches/tracktion.patch)
 
     foreach(option ENABLE_LTO SFIZZ_JACK SFIZZ_RENDER SFIZZ_UNRANDOMIZE SFIZZ_SHARED SFIZZ_INSTALL)
