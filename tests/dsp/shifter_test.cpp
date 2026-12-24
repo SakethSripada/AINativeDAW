@@ -29,6 +29,13 @@ Stereo processed (std::initializer_list<Setting> settings, double hz, std::size_
     return audio;
 }
 
+double rms (std::span<const float> x)
+{
+    double sum = 0;
+    for (float y : x) sum += (double) y * (double) y;
+    return std::sqrt (sum / (double) x.size());
+}
+
 /** The mean frequency of a tone over a time, from how far its phase turns. */
 double frequencyOf (const std::vector<float>& x, double near, double rate)
 {
@@ -148,6 +155,26 @@ TEST_CASE ("full feedback of the shifter stays bounded and dies away", "[dsp][sh
         const auto peak = [] (const std::vector<float>& x, long from) { return std::abs (*std::max_element (x.begin() + from, x.end(), [] (float a, float b) { return std::abs (a) < std::abs (b); })); };
         CHECK (peak (audio.left, 0) < 5.0f);
         CHECK (peak (silence.left, 48000 * 3) < 1.0e-3f);
+    }
+}
+
+TEST_CASE ("feedback dies away by the time the shifter reports, whatever the drive and mode", "[dsp][shifter]")
+{
+    struct Case { float mode, shift, carrier, drive, feedback, delay; };
+    for (auto& c : { Case { shiftMode, 80, 0, 100, 40, 30 }, Case { shiftMode, 80, 0, 50, 60, 30 }, Case { shiftMode, 80, 0, 50, 90, 30 }, Case { shiftMode, 0, 0, 7, 90, 30 },
+                     Case { ringMode, 1000, 0, 0, 90, 30 }, Case { ringMode, 1000, 1, 100, 90, 30 }, Case { ringMode, 100, 2, 0, 80, 5 } })
+    {
+        auto d = shifterWith ({ { "mode", c.mode }, { "shift", c.shift }, { "carrier", c.carrier }, { "drive", c.drive }, { "feedback", c.feedback }, { "delay", c.delay } });
+        auto audio = noise (0.1f, 48000);
+        run (*d, audio, 512);
+        const double before = rms (audio.left);
+        const auto tail = (std::size_t) (d->tailSeconds() * 48000);
+        Stereo silence (tail + 4800);
+        run (*d, silence, 512);
+        const std::vector<float> after (silence.left.end() - 4800, silence.left.end());
+        INFO ("mode " << c.mode << " carrier " << c.carrier << " drive " << c.drive << " feedback " << c.feedback << ": " << 20 * std::log10 (rms (after) / before) << " dB after " << d->tailSeconds() << " s");
+        CHECK (rms (after) < 0.002 * before);
+        CHECK (tail < 60 * 48000);
     }
 }
 

@@ -51,6 +51,8 @@ private:
     };
 
     double wantedHertz() const;
+    double mostGain() const;
+    double loopGain() const;
     void updateDelay (const Transport&);
     void beginTick();
     void processChunk (float* left, float* right, int numSamples);
