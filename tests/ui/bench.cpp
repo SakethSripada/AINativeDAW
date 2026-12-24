@@ -529,7 +529,7 @@ int saveShots (const juce::File& folder)
     auto& w = view.state();
     view.setSize (1600, 1000);
     view.song().viewState().axis = { 57.0 * 15360 / view.song().timeline().getWidth(), 0.0 };
-    view.song().viewState().folded.insert (8);
+    view.song().viewState().folded[8] = true;
     view.song().refresh();
     ui.transport.setPosition (15360 * 26 + 3840 * 2);
     view.frameClock().tick (1.0);
@@ -545,7 +545,7 @@ int saveShots (const juce::File& folder)
 f = device.add(t9, 'filter')
 automation.set(f.cutoff, '1=300Hz~.4 9=6kHz_ 17=900Hz 25=9kHz~-.7 33=1.2kHz 57=4kHz')
 automation.set(master.vol, '1=0dB 53=0dB~.3 57=-60dB'))", {}); ! done) { std::cerr << done.error().message << "\n"; return 1; }
-    view.song().viewState().folded.insert (8);
+    view.song().viewState().folded[8] = true;
     view.song().toggleAutomation (9);
     view.song().showAutomation ({ ui::trackRef (9), "pan" });
     view.song().toggleAutomation (ui::masterChannel);

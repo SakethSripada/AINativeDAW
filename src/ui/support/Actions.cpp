@@ -34,7 +34,7 @@ const std::vector<ActionInfo>& allActions()
         { Action::repeatTo32,        "Repeat the song to 32 bars", "Edit", {} },
         { Action::repeatTo64,        "Repeat the song to 64 bars", "Edit", {} },
         { Action::split,             "Slice at playhead",    "Edit",    { key ('e', ctrl) }, true },
-        { Action::muteSelection,     "Mute clips or notes",  "Edit",    { key ('0') } },
+        { Action::muteSelection,     "Mute clips or notes",  "Edit",    { key ('0'), key ('x') } },
         { Action::quantize,          "Quantize notes",       "Edit",    { key ('q') } },
 
         { Action::addTrack,          "New track",            "Track",   { key ('t', ctrl | shift) } },
@@ -97,7 +97,8 @@ const std::vector<ActionInfo>& allActions()
         { Action::pointerTool,       "Pointer",              "",        { key ('v') } },
         { Action::drawTool,          "Draw",                 "",        { key ('p') } },
         { Action::sliceTool,         "Slice",                "",        { key ('k') } },
-        { Action::muteTool,          "Mute",                 "",        { key ('x') } },
+        { Action::toggleSnap,        "Snap to the grid",     "",        { key ('g') } },
+        { Action::muteTool,          "Mute notes",           "",        {} },
         { Action::nudgeLeft,         "Move left",            "",        { key (K::leftKey) } },
         { Action::nudgeRight,        "Move right",           "",        { key (K::rightKey) } },
         { Action::nudgeUp,           "Move up",              "",        { key (K::upKey) } },

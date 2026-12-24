@@ -104,6 +104,18 @@ Swing, grooves and note effects change what is heard and leave the notes alone; 
 change the notes, or only some of them with `where`. `midi.import` takes the file's tempo and meter if
 the song is empty, or with `tempo=on`.
 
+## Clips and tracks
+
+```
+clip.move(c3, to=5, over=cut)                             # takes away what it covers on its track; without it both play
+clip.cutUnder([c3, c4])                                   # the same for clips that are there already
+d = clip.split(c1, at=8); clip.unique(d)                  # the last bar gets notes of its own
+track.isolate(t2)                                         # hear only this track, and again to bring back the solos before
+track.unsolo()
+track.ungroup(t5)                                         # its clips become clips of the tracks in it
+s2.color = '#62b0c4'
+```
+
 ## Length, loop and takes
 
 ```

@@ -62,20 +62,27 @@ private:
     Segmented tools;
     Dropdown snapChoice { "Grid" };
     Button addTrack { "New track", Icon::plus, "Track", Button::Face::solid };
+    Button soloOff { "Hear all tracks", Icon::none, "Solo off", Button::Face::solid };
+    motion::Steps rowSteps;
     Button zoomOut { "Zoom out", Icon::zoomOut }, zoomIn { "Zoom in", Icon::zoomIn };
     juce::ScrollBar vertical { true }, horizontal { false };
-    juce::Rectangle<int> magnetArea;
+    Button snap { "Snap to the grid", Icon::magnet };
+    Ticks gridBeforeOff = adaptiveGrid;
 
     void layoutChanged();
     void updateLimits();
     void viewMoved();
     void showGrid();
+    void showSolo();
+    void rowsMoved();
+    void setGrid (Ticks);
     void scrollTo (int y, int bottom);
     void zoom (double factor);
     juce::PopupMenu takesMenu (int clip);
+    void addOverlapChoices (juce::PopupMenu&);
     void showClipMenu (int clip, Ticks at);
     void showRulerMenu (Ticks at);
-    int sectionsHeight() const, rulersHeight() const;
+    int rulersHeight() const;
     void askForPatternName (int pattern);
     void updateGrids();
 

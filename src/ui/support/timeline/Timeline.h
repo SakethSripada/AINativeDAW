@@ -38,6 +38,9 @@ public:
     bool cancel();
     const CanvasDrag* current() const                   { return held.get(); }
 
+    /** Says something beside the pointer while nothing is dragged, such as what a press would do. Empty to stop. */
+    void say (const juce::String&, juce::Point<int> at);
+
     /** Turns the page when the playhead leaves the view, until the user looks elsewhere. */
     void follow (std::optional<double> playheadX, bool isPlaying);
     void frame (double seconds);
