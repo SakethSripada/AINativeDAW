@@ -14,6 +14,8 @@ Workspace::Workspace (commands::Session& s, Transport& t, FrameClock& c)
     transport.onJump = [this] (Ticks t) { if (onReveal) onReveal ({ t, t }); };
     recording.onProblem = [this] (const Error& e) { report (e); };
     recording.onChange = [this] { listeners.call ([] (Listener& l) { l.recordingChanged(); }); };
+    knobs.onProblem = [this] (const Error& e) { report (e); };
+    knobs.onConnected = [this] (juce::String text) { if (onDone) onDone (std::move (text)); };
     if (! scene.trackList().empty()) selectTrack (scene.trackList().front().number);
 }
 

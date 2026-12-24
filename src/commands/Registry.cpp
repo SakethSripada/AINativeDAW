@@ -5,6 +5,7 @@
 #include "commands/AutomationCommands.h"
 #include "commands/ChopCommands.h"
 #include "commands/ClipCommands.h"
+#include "commands/ControllerCommands.h"
 #include "commands/DeviceCommands.h"
 #include "commands/GrooveCommands.h"
 #include "commands/MashupCommands.h"
@@ -40,6 +41,7 @@ const Registry& Registry::get()
         addAudioEditCommands (r);
         addRenderCommands (r);
         addMashupCommands (r);
+        addControllerCommands (r);
         addChopCommands (r);
         addNoteCommands (r);
         addNoteToolCommands (r);

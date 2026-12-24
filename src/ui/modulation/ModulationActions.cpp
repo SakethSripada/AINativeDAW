@@ -2,6 +2,7 @@
 #include "base/Text.h"
 #include "commands/Properties.h"
 #include "ui/modulation/Movement.h"
+#include "ui/support/KnobMenu.h"
 #include "ui/support/Prompt.h"
 #include "ui/theme/TrackColors.h"
 
@@ -143,6 +144,8 @@ void addMovementTo (juce::PopupMenu& menu, Workspace& w, const AutomationKey& ke
         one.addItem ("Remove", [&w, key, number = numberOf (*m)] { stopMoving (w, number, key); });
         menu.addSubMenu ("Moved by " + m->getName(), one);
     }
+
+    addKnobTo (menu, w, key);
 }
 
 void renameModulator (Workspace& w, int number, juce::Component& owner)

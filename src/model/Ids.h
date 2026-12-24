@@ -71,6 +71,12 @@ inline const juce::Identifier take        { "DAW_TAKE" };
 inline const juce::Identifier takeClip    { "DAW_TAKE_CLIP" };   // its settings
 inline const juce::Identifier takePatterns { "dawTakes" };       // on note clips: the patterns, as text
 
+// Knobs of a MIDI controller, on the project. See model/ControlLinks.h.
+inline const juce::Identifier controlLink  { "DAW_CONTROL" };
+inline const juce::Identifier linkKnob     { "knob" };
+inline const juce::Identifier linkTarget   { "target" };
+inline const juce::Identifier linkProperty { "property" };
+
 // What playback goes around, on the project. See model/SongLoop.h.
 inline const juce::Identifier loopOn      { "loopOn" };
 inline const juce::Identifier loopMode    { "loopMode" };
