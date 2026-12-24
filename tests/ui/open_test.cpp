@@ -33,7 +33,6 @@ struct Opened : UiFixture
     const EditorTarget& target()            { return state().target(); }
     NotesView& roll()                       { return dynamic_cast<NotesView&> (*view->views().pane (View::notes)); }
     StepsCanvas& steps()                    { return dynamic_cast<StepsView&> (*view->views().pane (View::steps)).rows(); }
-    std::string text()                      { return session.project().edit().state.toXmlString().toStdString(); }
 
     /** As every way of adding does it. */
     void add (const juce::String& script)
@@ -95,7 +94,7 @@ TEST_CASE ("one click after adding a bass to an empty project makes it sound", "
 TEST_CASE ("one click after adding drums to an empty project makes them sound", "[ui][open]")
 {
     Opened f;
-    f.add ("sound.add('Clean 808')");
+    f.add ("sound.add('Clean Kick')");
     REQUIRE (f.view->views().isInFront (View::steps));
     f.clickStep (0, 0);
     REQUIRE (f.scene().clipList().size() == 1);
@@ -116,13 +115,13 @@ TEST_CASE ("a file that is added is shown as what it is, and heard without a cli
 TEST_CASE ("undo after adding gives the exact state before", "[ui][open]")
 {
     Opened f ("k = track.add('Keys'); device.add(k, 'wavetable'); clip.add(k, at=1, len=4bar, notes='C4@1')");
-    const auto before = f.text();
+    const auto before = f.content();
     const auto shown = f.target();
     f.add ("sound.add('Glass Bell', after=t1)");
     REQUIRE (f.state().selection.track() == 2);
 
     f.state().undo();
-    CHECK (f.text() == before);
+    CHECK (f.content() == before);
     CHECK (f.state().selection.track() == 1);
     CHECK (f.target() == shown);
 

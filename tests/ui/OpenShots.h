@@ -14,7 +14,7 @@ public:
     static void saveAll (const Save& save)
     {
         add ("sound.add('Glass Bell', after=t1)", "open-melody", save);
-        add ("sound.add('Clean 808', after=t1)", "open-drums", save);
+        add ("sound.add('Clean Kick', after=t1)", "open-drums", save);
         add ("track.add('Track 3', after=t1)", "open-empty", save);
         ask (save);
     }

@@ -552,27 +552,26 @@ TEST_CASE ("nothing in the browser takes something away by Enter or a double cli
 {
     BrowserFixture f ("b = track.add('Bass'); device.add(b, 'wavetable'); clip.add(b, at=1, len=1bar, notes='C2@1')");
     auto& list = f.browser().rows();
-    const auto state = [&] { return f.session.project().edit().state.toXmlString(); };
 
     for (auto* name : { "Glass Bell", "kick_dusty_01", "keys_loop", "Reverb" })
     {
         INFO (name);
         f.item (name);
-        const auto before = state();
+        const auto before = f.content();
         auto* model = list.getListBoxModel();
         list.selectRow (0);
-        CHECK (state() == before);                      // a click only plays it
+        CHECK (f.content() == before);                      // a click only plays it
 
         for (bool isEnter : { true, false })
         {
             if (isEnter) model->returnKeyPressed (0); else model->listBoxItemDoubleClicked (0, f.event (list, {}, {}, juce::ModifierKeys::leftButtonModifier, 2));
             INFO (f.said);
             CHECK (f.said.isEmpty());
-            CHECK (state() != before);
+            CHECK (f.content() != before);
             CHECK (f.instruments (1) == std::vector<std::string> { "wavetable" });
             CHECK (f.clipsOn (1) == 1);
             f.view->perform (Action::undo);
-            CHECK (state() == before);
+            CHECK (f.content() == before);
         }
     }
 }

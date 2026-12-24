@@ -206,7 +206,18 @@ void Workspace::openAdded (const std::vector<commands::Change>& changes)
     }
 
     const int instrument = firstAdded (Kind::device, [&] (int n) { const auto* d = scene.device (n); return d != nullptr && d->isInstrument; });
-    if (instrument != 0) return open ({ .view = viewFor (scene.channelOf (instrument)), .track = scene.channelOf (instrument), .device = instrument });
+    if (instrument != 0)
+    {
+        const int owner = scene.channelOf (instrument);
+        const bool isInPlace = std::any_of (changes.begin(), changes.end(), [] (auto& c) { return c.type == commands::Change::Type::removed && c.object.kind == Kind::device; });
+        if (! isInPlace) return open ({ .view = viewFor (owner), .track = owner, .device = instrument });
+
+        // Another sound for what is there already is judged where one is, and the hits or notes stay.
+        if (selection.track() != owner) selectTrack (owner);
+        selection.setDevice (instrument);
+        return reveal ({ .track = owner });
+    }
+
     if (const int effect = firstAdded (Kind::device, [&] (int n) { return scene.device (n) != nullptr; })) open ({ .view = View::sound, .track = scene.channelOf (effect), .device = effect });
 }
 
