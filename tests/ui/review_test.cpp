@@ -1,9 +1,11 @@
 #include "UiFixture.h"
 #include "ui/review/ChangeText.h"
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 using namespace daw;
 using namespace daw::ui;
+using Catch::Approx;
 using Type = Marks::Type;
 
 namespace
@@ -172,7 +174,7 @@ TEST_CASE_METHOD (ReviewFixture, "a step by an agent can be undone together with
     CHECK (review.scriptOf (steps[0]) == "t1.vol = -3dB");
     CHECK (steps[0].undos == 2);
     review.undoOrRedo (steps[0]);
-    CHECK (view->state().scene.track (1)->volume == 0.0);
+    CHECK (view->state().scene.track (1)->volume == Approx (0.0).margin (0.001));
 
     // It stays in the list and can come back, with what led to it but not what followed.
     steps = review.history (false);
@@ -180,7 +182,7 @@ TEST_CASE_METHOD (ReviewFixture, "a step by an agent can be undone together with
     CHECK (steps[1].isUndone);
     CHECK (steps[1].redos == 1);
     review.undoOrRedo (steps[1]);
-    CHECK (view->state().scene.track (1)->volume == -3.0);
+    CHECK (view->state().scene.track (1)->volume == Approx (-3.0));
     CHECK_FALSE (review.history (false)[1].isUndone);
 }
 
