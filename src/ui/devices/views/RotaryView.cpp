@@ -27,7 +27,7 @@ std::vector<DeviceDisplay::Handle> CabinetDisplay::handles() const
         const float angle = std::atan2 (std::abs (away.x), away.y) / juce::MathConstants<float>::halfPi;
         return juce::Point<double> (juce::jlimit (0.0, 100.0, 100.0 * (double) angle), juce::jlimit (0.0, 100.0, 100.0 * (double) ((away.getDistanceFromOrigin() - nearest) / reach)));
     };
-    return { { "Microphones", microphone (1.0f), { "width", {} }, { "distance", {} }, false, valuesAt } };
+    return { { .name = "Microphones", .at = microphone (1.0f), .x = { "width", {} }, .y = { "distance", {} }, .valuesAt = valuesAt } };
 }
 
 void CabinetDisplay::draw (juce::Graphics& g)
