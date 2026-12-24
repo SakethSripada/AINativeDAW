@@ -1,4 +1,4 @@
-#include "UiFixture.h"
+#include "FaceBench.h"
 #include "commands/CompareCommand.h"
 #include "commands/PresetCommands.h"
 #include "devices/Catalog.h"
@@ -12,75 +12,22 @@
 using namespace daw;
 using namespace daw::ui;
 using daw::test::UiFixture;
+using Bench = daw::test::FaceBench;
+using daw::test::Placed;
+using daw::test::checkPlaces;
+using daw::test::collect;
 using Catch::Approx;
-
-namespace
-{
-struct Bench : UiFixture
-{
-    explicit Bench (const std::string& type) : UiFixture ("t = track.add('One')\ndevice.add(t, '" + type + "')")
-    {
-        INFO (problem);
-        REQUIRE (problem.empty());
-        frame = std::make_unique<DeviceFrame> (view->state(), *view->state().scene.device (1));
-        frame->setSize (frame->idealSize().x, frame->idealSize().y);
-        frame->refresh();
-    }
-
-    ~Bench()                                { frame.reset(); }
-
-    float value (std::string_view id)       { ShownDevice d (view->state(), 1); return d.value (id); }
-    te::Plugin& plugin()                    { return *session.project().device (1); }
-    void run (const std::string& script)    { const auto done = session.run (script, {}); INFO ((done ? std::string() : done.error().message)); REQUIRE (done); frame->refresh(); }
-
-    std::unique_ptr<DeviceFrame> frame;
-};
-
-struct Placed { std::string id; juce::Rectangle<int> area; };
-
-/** The controls that can be seen, in the coordinates of `root`. */
-void collect (juce::Component& root, juce::Component& parent, std::vector<Placed>& placed)
-{
-    for (auto* child : parent.getChildren())
-    {
-        if (! child->isVisible()) continue;
-        const auto area = root.getLocalArea (child, child->getLocalBounds());
-        if (auto* control = dynamic_cast<ParameterControl*> (child)) placed.push_back ({ control->id, area });
-        else if (dynamic_cast<DeviceDisplay*> (child) != nullptr)    placed.push_back ({ "a display", area });
-        else if (dynamic_cast<SidechainChoice*> (child) != nullptr)  placed.push_back ({ "sidechain", area });
-        else collect (root, *child, placed);
-    }
-}
-
-void checkPlaces (juce::Component& root)
-{
-    std::vector<Placed> placed;
-    collect (root, root, placed);
-    REQUIRE_FALSE (placed.empty());
-    for (std::size_t i = 0; i < placed.size(); ++i)
-    {
-        INFO (placed[i].id << " at " << placed[i].area.toString());
-        CHECK_FALSE (placed[i].area.isEmpty());
-        CHECK (root.getLocalBounds().contains (placed[i].area));
-        for (std::size_t k = i + 1; k < placed.size(); ++k)
-        {
-            INFO ("and " << placed[k].id << " at " << placed[k].area.toString());
-            CHECK_FALSE (placed[i].area.intersects (placed[k].area));
-        }
-    }
-}
-}
 
 //==============================================================================
 TEST_CASE ("a device is switched between two states in one undo step", "[ui][devices][faces]")
 {
     Bench b ("compressor");
-    b.run ("device.set(1, ratio='8', attack='30 ms')");
-    b.run ("device.compare(1, 'B')");
+    b.run ("d1.ratio = 8\nd1.attack = 30ms");
+    b.run ("device.compare(d1, 'B')");
     CHECK (commands::comparedState (b.plugin()) == 'B');
     CHECK (b.value ("ratio") == Approx (8));                        // B begins as A was
 
-    b.run ("device.set(1, ratio='2')");
+    b.run ("d1.ratio = 2");
     const auto revision = b.session.revision();
     auto& compare = *b.frame->top().compare();
     UiFixture::click (compare, { 5, 10 });
@@ -100,14 +47,14 @@ TEST_CASE ("a device is switched between two states in one undo step", "[ui][dev
 TEST_CASE ("copying to the other state leaves this one alone", "[ui][devices][faces]")
 {
     Bench b ("compressor");
-    b.run ("device.compare(1, 'B')");
-    b.run ("device.set(1, ratio='12')");
+    b.run ("device.compare(d1, 'B')");
+    b.run ("d1.ratio = 12");
     const auto revision = b.session.revision();
     UiFixture::click (*b.frame->top().compare(), { 5, 10 }, juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::altModifier);
     CHECK (b.session.revision() == revision + 1);
     CHECK (commands::comparedState (b.plugin()) == 'B');
 
-    b.run ("device.compare(1, 'A')");
+    b.run ("device.compare(d1, 'A')");
     CHECK (b.value ("ratio") == Approx (12));
 }
 
@@ -117,18 +64,18 @@ TEST_CASE ("both states keep the name of their preset", "[ui][devices][faces]")
     const auto all = presets::all();
     const auto preset = std::ranges::find (all, std::string ("compressor"), &presets::Preset::device);
     REQUIRE (preset != all.end());
-    b.run ("device.compare(1, 'B')");
-    b.run ("preset.load(1, '" + preset->name + "')");
+    b.run ("device.compare(d1, 'B')");
+    b.run ("preset.load(d1, '" + preset->name + "')");
     CHECK (b.frame->top().presets()->name() == juce::String (preset->name));
     CHECK_FALSE (b.frame->top().presets()->isChanged());
 
-    b.run ("device.compare(1, 'A')");
+    b.run ("device.compare(d1, 'A')");
     CHECK (b.frame->top().presets()->name().isEmpty());
-    b.run ("device.compare(1, 'B')");
+    b.run ("device.compare(d1, 'B')");
     CHECK (b.frame->top().presets()->name() == juce::String (preset->name));
     CHECK_FALSE (b.frame->top().presets()->isChanged());
 
-    b.run ("device.set(1, hold='90 ms')");
+    b.run ("d1.hold = 40ms");
     CHECK (b.frame->top().presets()->isChanged());
 }
 
@@ -140,13 +87,22 @@ TEST_CASE ("the full page of every device has each setting exactly once", "[ui][
         INFO (type.id);
         Bench b { std::string (type.id) };
         b.frame->setPage (Page::full);
-        auto shown = b.frame->settingsShown();
-        std::ranges::sort (shown);
 
         ShownDevice device (b.view->state(), 1);
         std::vector<std::string> all;
         for (int i = 0; i < device.numParameters(); ++i) if (device.info (i).id != devices::bypassId) all.emplace_back (device.info (i).id);
         std::ranges::sort (all);
+
+        // Parts of a page take turns, and only what is in the frame is on each of them.
+        auto* face = dynamic_cast<DeviceFace*> (b.frame->simplePage());
+        const auto inFrame = DeviceFooter::settingsOf (device);
+        std::vector<std::string> shown;
+        for (int part = 0; part < (face != nullptr ? face->numParts() : 1); ++part)
+        {
+            if (face != nullptr) face->showPart (part);
+            for (auto& id : b.frame->settingsShown()) if (part == 0 || std::ranges::count (inFrame, std::string_view (id)) == 0) shown.push_back (id);
+        }
+        std::ranges::sort (shown);
         CHECK (shown == all);
     }
 }
@@ -181,32 +137,50 @@ TEST_CASE ("a dot on Full says that something there was changed", "[ui][devices]
 {
     Bench b ("compressor");
     CHECK_FALSE (b.frame->bottom().hasMore());
-    b.run ("device.set(1, ratio='8')");                             // which the simple page shows
+    b.run ("d1.ratio = 8");                             // which the simple page shows
     CHECK_FALSE (b.frame->bottom().hasMore());
-    b.run ("device.set(1, hold='90 ms')");
+    b.run ("d1.hold = 40ms");
     CHECK (b.frame->bottom().hasMore());
 }
 
-TEST_CASE ("the controls of the compressor keep inside its pages and apart from each other", "[ui][devices][faces]")
+TEST_CASE ("the controls of every face keep inside its pages and apart from each other", "[ui][devices][faces]")
 {
-    Bench b ("compressor");
-    for (auto page : { Page::simple, Page::full })
+    int numFaces = 0;
+    for (auto& type : devices::catalog())
     {
-        INFO ((page == Page::simple ? "simple" : "full"));
-        b.frame->setPage (page);
-        checkPlaces (*b.frame);
-    }
+        INFO (type.id);
+        Bench b { std::string (type.id) };
+        auto* face = dynamic_cast<DeviceFace*> (b.frame->simplePage());
+        if (face == nullptr) continue;
+        ++numFaces;
 
-    DevicePanel docked (b.view->state(), *b.view->state().scene.device (1));
-    docked.setSize (docked.idealWidth(), DevicePanel::headerHeight + DeviceView::height);
-    INFO ("docked");
-    checkPlaces (docked);
+        for (auto page : { Page::simple, Page::full })
+        {
+            b.frame->setPage (page);
+            for (int part = 0; part < (page == Page::full ? face->numParts() : 1); ++part)
+            {
+                INFO ((page == Page::simple ? "simple" : "full") << " " << part);
+                if (page == Page::full) face->showPart (part);
+                checkPlaces (*b.frame);
+            }
+        }
+
+        // As low as it gets, and higher, where only the drawings grow.
+        DevicePanel docked (b.view->state(), *b.view->state().scene.device (1));
+        for (int height : { DeviceView::height, DeviceView::height + 140 })
+        {
+            docked.setSize (docked.idealWidth(), DevicePanel::headerHeight + height);
+            INFO ("docked, " << height);
+            checkPlaces (docked);
+        }
+    }
+    CHECK (numFaces >= 7);
 }
 
 TEST_CASE ("the line in the compressor's history is its threshold", "[ui][devices][faces]")
 {
     Bench b ("compressor");
-    b.run ("device.set(1, threshold='-20 dB')");
+    b.run ("d1.threshold = -20dB");
     auto& history = *UiFixture::find<CompressorHistory> (*b.frame);
     CHECK (history.isExample());
     const auto yOf = [&] (float db) { return juce::roundToInt ((3.0f - db) / 63.0f * (float) (history.getHeight() - 18)); };
@@ -257,7 +231,7 @@ TEST_CASE ("the window of a device opens again where it was, on the same page", 
     CHECK (window->content().page() == Page::full);
     CHECK (window->zoom() == Approx (0.75));
 
-    REQUIRE (ui.session.run ("device.delete(1)", {}));
+    REQUIRE (ui.session.run ("device.delete(d1)", {}));
     CHECK (ui.session.project().device (1) == nullptr);
     WindowMemory::get().fromText ({});
 }

@@ -9,7 +9,7 @@ void PrefixedPage::placeRow (juce::Rectangle<int> row, std::initializer_list<con
     for (auto* name : names)
     {
         const auto cell = row.removeFromLeft (each);
-        place (id (name), cell.withSizeKeepingCentre (juce::jmax (ParameterKnob::cellWidth, juce::jmin (each, 72)), ParameterKnob::cellHeight).withY (row.getY()));
+        place (id (name), cell.withSizeKeepingCentre (juce::jmin (each, 72), ParameterKnob::cellHeight).withY (row.getY()));
     }
 }
 
@@ -130,7 +130,7 @@ void SynthFilterPage::resized()
 }
 
 //==============================================================================
-VoicePage::VoicePage (ShownDevice& d) : ControlGroup (d)
+VoicePage::VoicePage (ShownDevice& d, bool withLevel) : ControlGroup (d), hasLevel (withLevel)
 {
     addChoice ("mode", "Play");
     addChoice ("priority", "Priority");
@@ -138,7 +138,8 @@ VoicePage::VoicePage (ShownDevice& d) : ControlGroup (d)
     addChoice ("glideMode", "Glide");
     addChoice ("glideScaling", "Time is");
     addSlider ("voices", "Voices");
-    addKnobs ({ { "glideTime", "Glide" }, { "glideCurve", "Curve" }, { "velocity", "Velocity" }, { "level", "Level" } });
+    addKnobs ({ { "glideTime", "Glide" }, { "glideCurve", "Curve" }, { "velocity", "Velocity" } });
+    if (hasLevel) addKnobs ({ { "level", "Level" } });
 }
 
 void VoicePage::refresh()
@@ -161,7 +162,9 @@ void VoicePage::resized()
         place (id, area.removeFromTop (size::controlHeight));
         area.removeFromTop (3);
     }
-    placeKnobs (area.removeFromTop (ParameterKnob::cellHeight), { "glideTime", "glideCurve", "velocity", "level" });
+    const auto knobs = area.removeFromTop (ParameterKnob::cellHeight);
+    if (hasLevel) placeKnobs (knobs, { "glideTime", "glideCurve", "velocity", "level" });
+    else          placeKnobs (knobs, { "glideTime", "glideCurve", "velocity" });
 }
 
 //==============================================================================
@@ -249,12 +252,23 @@ void SynthLfoPage::resized()
     placeRow (area.removeFromBottom (ParameterKnob::cellHeight), { "rate", "phase", "delay", "rise", "smoothing" });
     area.removeFromBottom (6);
     auto choices = area.removeFromBottom (size::controlHeight);
+
+    if (choices.getWidth() < 320)
+    {
+        // Words that are cut say nothing, so there are two rows.
+        area.removeFromBottom (size::gap);
+        shareRow (area.removeFromBottom (size::controlHeight), { id ("shape"), id ("mode") });
+        shareRow (choices, { id ("sync"), id ("length") });
+    }
+    else
+    {
+        place (id ("shape"), choices.removeFromLeft ((choices.getWidth() - 40) / 4 + 40).withTrimmedRight (size::gap));
+        shareRow (choices, { id ("mode"), id ("sync"), id ("length") });
+    }
+
     area.removeFromBottom (6);
     display.setBounds (area);
     curve.setBounds (area);
-
-    place (id ("shape"), choices.removeFromLeft ((choices.getWidth() - 40) / 4 + 40).withTrimmedRight (size::gap));
-    shareRow (choices, { id ("mode"), id ("sync"), id ("length") });
 }
 
 //==============================================================================

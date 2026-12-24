@@ -148,6 +148,15 @@ knows; without one it gets a list of its parameters. Drawings read what the audi
 publishes through the device's meters and `AudioTap`, only while they are showing. The engine
 owns the windows of plugins (`PluginWindow.h`) and closes them before it deletes the plugin.
 
+A `DeviceFace` (`src/ui/devices/faces`) lays out the same controls and drawings three times: in the chain, on
+the simple page of the device's window and on its full page, which has every setting. One with very many
+settings, such as the FM synth, divides its full page into parts with tabs. Drawings are `DeviceDisplay`s in
+three layers, of which only the last is painted while a note plays. Which keys an instrument is given comes
+from `DevicePlugin::playedKeys()`, and `SoundingNotes` turns that into notes with their age. The drawings
+work out from the settings what a note does to them; they never ask the sound.
+`daw_ui_bench faces <folder>` draws the faces of the instruments, quiet and playing, and `daw_ui_bench faces`
+times each frame while a chord plays.
+
 The devices view starts with a `ModulationPane` (`src/ui/modulation`). `SoundPanel` shows the preset of
 the track's instrument and the macros, and `ModulatorPanel` edits one modulator. A control that can be
 moved is a `ModulationTarget`; `targetsIn()` finds those on screen, and `RouteOverlay` outlines them

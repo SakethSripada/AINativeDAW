@@ -1,8 +1,10 @@
 #pragma once
 
-#include "ui/devices/wavetable/WavetablePages.h"
+#include "dsp/devices/fm/FmParameters.h"
+#include "ui/devices/displays/DeviceDisplay.h"
+#include "ui/devices/displays/SoundingNotes.h"
 
-/** What the FM synth's view shows of one operator, one page at a time, and of all together. */
+/** Drawings of one operator of the FM synth. */
 namespace daw::ui
 {
 /** The envelope of an operator, with a point for the end of every stage. Those between attack and
@@ -12,12 +14,16 @@ class OperatorEnvelope final : public DeviceDisplay
 public:
     OperatorEnvelope (ShownDevice& d, std::string p, juce::Colour c) : DeviceDisplay (d), prefix (std::move (p)), tint (c) {}
 
+    /** The line as it is drawn, in the display's coordinates. */
+    juce::Path line() const;
+
 private:
     const std::string prefix;
     const juce::Colour tint;
 
     struct Shape { float start, attack, hold, decay, slope, held, release, startY, breakY, sustainY; };
     Shape shape() const;
+    bool isNarrow() const                   { return getWidth() < 160; }
     float top() const                       { return 10.0f; }
     float bottom() const                    { return (float) getHeight() - 7.0f; }
     float stageWidth() const                { return ((float) getWidth() - 34.0f) / 6.0f; }
@@ -64,38 +70,9 @@ private:
     void draw (juce::Graphics&) override;
 };
 
-/** One operator: its name and switches above, and below a page of settings. */
-class OperatorPages final : public PrefixedPage
-{
-public:
-    OperatorPages (ShownDevice&, int index);
+/** How far open the envelope of an operator is for a note: 1 at its full level and 0 when it is silent, in decibels. */
+float operatorLevel (const ShownDevice&, int index, const SoundingNotes::Note&);
 
-    enum Page { tone, envelope, keys, inputs, numPages };
-    void show (Page);
-
-    void refresh() override;
-    void resized() override;
-    void paint (juce::Graphics&) override;
-
-private:
-    const int index;
-    const juce::Colour tint;
-    Page page = tone;
-    OperatorWave wave;
-    OperatorEnvelope shape;
-    KeyScaling scaling;
-
-    std::vector<std::pair<Page, std::string>> placed;       // which controls belong to a page
-    juce::Colour knobColor() const override     { return tint; }
-    void own (Page, std::initializer_list<const char*> names);
-};
-
-/** What all operators have in common. */
-class CommonPage final : public ControlGroup
-{
-public:
-    explicit CommonPage (ShownDevice&);
-    void refresh() override;
-    void resized() override;
-};
+/** The envelope of an operator in a small area, without anything to take hold of. */
+juce::Path smallEnvelope (const ShownDevice&, int index, juce::Rectangle<float> area);
 }

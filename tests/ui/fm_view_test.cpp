@@ -1,5 +1,5 @@
 #include "Rack.h"
-#include "ui/devices/fm/FmView.h"
+#include "ui/devices/faces/FmFace.h"
 
 using namespace daw;
 using namespace daw::ui;
@@ -12,7 +12,7 @@ struct FmRack : Rack
 {
     FmRack() : Rack ("d = device.add(a, 'fm')\ndevice.algorithm(d, 'Two pairs')") {}
 
-    FmView& synth()                         { return dynamic_cast<FmView&> (body (1)); }
+    FmFace& synth()                         { return dynamic_cast<FmFace&> (body (1)); }
     AlgorithmDisplay& picture()             { return synth().algorithm(); }
     juce::Point<int> at (int number)        { return picture().placeOf (number - 1).toInt(); }
 };
@@ -82,4 +82,31 @@ TEST_CASE_METHOD (FmRack, "operators in one line keep outputs of their own", "[u
         for (int i = 1; i <= 3; ++i)
             if (picture().hintAt ({ x, y }, {}).subject == "Output of " + juce::String (i)) seen.insert (i);
     CHECK (seen == std::set<int> { 1, 2, 3 });
+}
+
+TEST_CASE_METHOD (FmRack, "an operator is as large as it is strong, and its rim sets that", "[ui][devices][fm]")
+{
+    REQUIRE (session.run ("d1.op1.level = 0\nd1.op2.level = -40", {}));
+    frame();
+    CHECK (picture().sizeOf (1) < picture().sizeOf (0) - 4.0f);
+
+    const auto rim = picture().placeOf (1).getPointOnCircumference (picture().sizeOf (1) * 0.5f + 1.5f, 0.85f).toInt();
+    REQUIRE (picture().hintAt (rim, {}).subject == "Level of 2");
+    drag (picture(), rim, rim.translated (0, -40));
+    frame();
+    CHECK (value (1, "op2.level") > -30.0f);
+    CHECK (value (1, "op2.feedback") == 0.0f);                 // which taking hold of the middle would have made
+}
+
+TEST_CASE ("an operator is as open as its envelope", "[ui][devices][fm]")
+{
+    UiFixture ui ("t = track.add('One')\nd = device.add(t, 'fm')\nd.op1.attack = 0.1\nd.op1.decay = 1\nd.op1.break = -30\nd.op1.slope = 1\nd.op1.sustain = -60\nd.op1.release = 2");
+    REQUIRE (ui.problem.empty());
+    ShownDevice device (ui.view->state(), 1);
+    const auto at = [&] (double age, double sinceRelease = 0.0) { return operatorLevel (device, 0, { .key = 60, .velocity = 1.0f, .age = age, .sinceRelease = sinceRelease }); };
+    CHECK (at (0.0) < 0.05f);
+    CHECK (at (0.11) > 0.95f);
+    CHECK (std::abs (at (1.10) - 0.5f) < 0.05f);
+    CHECK (at (3.0) < 0.01f);
+    CHECK (at (1.6, 1.4) < at (0.2));                       // let go early on
 }
