@@ -52,16 +52,12 @@ jobs:
         run: cmake --build build --target ${{ inputs.tests && 'all' || 'AINativeDAW daw-mcp' }} -- -k 0
       - run: ctest --test-dir build --output-on-failure --timeout 300
         if: inputs.tests
-      # Signed only for the machine it runs on, so macOS asks before opening it the first time.
       - name: Pack the application for macOS
         if: runner.os == 'macOS' && !cancelled() && steps.build.outcome == 'success'
         run: |
-          app=build/src/app/AINativeDAW_artefacts/Release/AINativeDAW.app
-          cp build/src/mcp/daw-mcp "$app/Contents/MacOS/"
-          test -f "$app/Contents/Resources/Sounds/core-piano/pack.json"
-          codesign --force --deep --sign - "$app"
-          codesign --verify --deep --strict "$app"
-          ditto -c -k --keepParent "$app" AINativeDAW-mac.zip
+          tools/mac/pack.sh build AINativeDAW.app
+          test -f AINativeDAW.app/Contents/Resources/Sounds/core-piano/pack.json
+          ditto -c -k --keepParent AINativeDAW.app AINativeDAW-mac.zip
       - uses: actions/upload-artifact@v4
         if: runner.os == 'macOS' && !cancelled() && steps.build.outcome == 'success'
         with:
