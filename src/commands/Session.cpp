@@ -272,6 +272,7 @@ void Session::addToHistory (Step step)
 Status Session::undo (const Author& author)
 {
     if (gesture) return gestureInProgress (gesture->author);
+    listeners.call ([] (Listener& l) { l.aboutToUndo(); });
 
     if (isTrialLast() && tried->didSomething)
     {
@@ -301,6 +302,7 @@ Status Session::undo (const Author& author)
 Status Session::redo (const Author& author)
 {
     if (gesture) return gestureInProgress (gesture->author);
+    listeners.call ([] (Listener& l) { l.aboutToUndo(); });
     if (redoSteps.empty()) return Error { "there is nothing to redo" };
     const auto step = redoSteps.back();
     if (author != "user" && step.author != author) return Error { "the change to redo, " + quoteText (step.label) + ", was made by " + step.author };

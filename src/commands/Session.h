@@ -177,6 +177,9 @@ public:
         virtual ~Listener() = default;
         virtual void projectChanged (const Step&) = 0;
 
+        /** Undo or redo is next. Whoever has a change that isn't a step yet makes it one now. */
+        virtual void aboutToUndo() {}
+
         /** A gesture moved on. The changes include taking back its previous update. */
         virtual void projectPreviewed (const std::vector<Change>&) {}
     };

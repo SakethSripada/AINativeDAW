@@ -104,3 +104,34 @@ TEST_CASE_METHOD (Hosted, "a knob that a modulator moves can still be turned in 
     CHECK (valueOf ("Gain") == Approx (0.4f));
     CHECK (session.undoableSteps().back().label == "Test Plugin: Gain");
 }
+
+TEST_CASE_METHOD (Hosted, "undo right after a knob was turned undoes just that", "[ui][plugins]")
+{
+    REQUIRE (session.run ("d1.Level = '@0.2'", {}));
+    PluginEdits edits (session, plugin());
+    turn ("Gain", { 0.4f, 0.3f });
+    REQUIRE (session.undo());
+    CHECK (valueOf ("Gain") == Approx (60.0f / 72.0f).margin (0.001));
+    CHECK (valueOf ("Level") == Approx (0.2f));
+    REQUIRE (session.redo());
+    CHECK (valueOf ("Gain") == Approx (0.3f));
+}
+
+TEST_CASE_METHOD (Hosted, "a change by somebody else while a knob is turned leaves the knob's way whole", "[ui][plugins]")
+{
+    PluginEdits edits (session, plugin());
+    auto& gain = knob ("Gain");
+    const float before = valueOf ("Gain");
+    gain.beginChangeGesture();
+    gain.setValueNotifyingHost (0.5f);
+    wait (30);
+    REQUIRE (session.run ("d1.Level = '@0.2'", {}));
+    gain.setValueNotifyingHost (0.3f);
+    gain.endChangeGesture();
+    wait (700);
+
+    REQUIRE (session.undoableSteps().back().label == "Test Plugin: Gain");
+    REQUIRE (session.undo());
+    CHECK (valueOf ("Gain") == Approx (before));
+    CHECK (valueOf ("Level") == Approx (0.2f));
+}
