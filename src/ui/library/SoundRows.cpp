@@ -133,9 +133,10 @@ std::vector<SoundRows::Place> SoundRows::seconds (Page page, const std::string& 
         else result.push_back ({ e.second, nameOfSecond (page, e.second), 1 });
     }
 
-    // Effects as they are come first, and those that only change notes last. Among sounds, what has no name of its own is a rest.
+    // Effects as they are come first, and those that only change notes last. Among sounds, what most people look for comes first,
+    // and what has no name of its own is a rest.
     if (page == Page::effects) std::ranges::stable_sort (result, {}, [] (auto& p) { return p.id.empty() ? 0 : p.id == "notes" ? 2 : 1; });
-    else std::ranges::stable_partition (result, [] (auto& p) { return ! p.id.empty(); });
+    else std::ranges::stable_sort (result, {}, [] (auto& p) { return p.id == "kit" || p.id == "piano" || p.id == "guitar" ? 0 : p.id.empty() ? 2 : 1; });
     return result;
 }
 

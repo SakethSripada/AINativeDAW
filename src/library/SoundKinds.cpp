@@ -21,7 +21,7 @@ struct Named { std::string_view word, kind, second, track; };
 constexpr Named instruments[]
 {
     { "electric piano", "keys", "electric piano", "Electric piano" }, { "electric grand", "keys", "electric piano", "Electric piano" }, { "ep", "keys", "electric piano", "Electric piano" },
-    { "harpsichord", "keys", "harpsichord", "Harpsichord" }, { "clavinet", "keys", "clav", "Clav" }, { "piano", "keys", "piano", "Piano" }, { "grand", "keys", "piano", "Piano" },
+    { "thumb piano", "keys", "mallet", "Thumb piano" }, { "harpsichord", "keys", "harpsichord", "Harpsichord" }, { "clavinet", "keys", "clav", "Clav" }, { "piano", "keys", "piano", "Piano" }, { "grand", "keys", "piano", "Piano" },
     { "accordion", "keys", "accordion", "Accordion" }, { "bandoneon", "keys", "accordion", "Bandoneon" }, { "harmonica", "brass", "winds", "Harmonica" },
     { "choir", "voice", "choir", "Choir" }, { "oohs", "voice", "choir", "Choir" }, { "vox", "voice", "solo", "Voice" }, { "voice", "voice", "solo", "Voice" },
     { "steel drums", "keys", "mallet", "Steel drums" }, { "tinker bell", "keys", "bell", "Bell" }, { "timpani", "drums", "perc", "Timpani" },
