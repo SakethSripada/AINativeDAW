@@ -54,6 +54,19 @@ TEST_CASE ("no setting of crush clicks", "[dsp][crush]")
     checkNoClicks (CrushDevice::create, excluded);
 }
 
+TEST_CASE ("coarse steps with dither stay within full scale", "[dsp][crush]")
+{
+    for (float scale : { 0.0f, 1.0f })
+        for (float bits : { 1.0f, 2.0f, 4.0f })
+        {
+            auto d = crusher ({ { "scale", scale }, { "bits", bits }, { "dither", 100 }, { "rate", 48000 } });
+            auto audio = sine (440, 0.5f, 48000, 48000);
+            run (*d, audio, 512);
+            INFO ("scale " << scale << " bits " << bits);
+            CHECK (std::ranges::max (audio.left, {}, [] (float x) { return std::abs (x); }) < 1.5f);        // full scale, and the ripple of a clean step
+        }
+}
+
 TEST_CASE ("crush at full rate and 16 bits is the sound itself", "[dsp][crush]")
 {
     auto d = crusher ({ { "bits", 16 }, { "rate", 48000 } });

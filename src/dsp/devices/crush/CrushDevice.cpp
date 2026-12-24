@@ -99,7 +99,9 @@ float CrushDevice::quantise (float x, Channel& channel, float ditherNoise) const
 
     // Two random numbers make the noise the same everywhere between two steps.
     if (ditherNoise > 0) y += ditherNoise * 0.5f * quantum * (channel.random.bipolar() + channel.random.bipolar());
-    y = quantum * std::round (y / quantum);
+
+    // Neither the dither nor rounding may pass full scale, which logarithmic steps would turn into a blast.
+    y = std::clamp (quantum * std::round (y / quantum), -1.0f, 1.0f);
     return isLogarithmic ? expand (y) : y;
 }
 
