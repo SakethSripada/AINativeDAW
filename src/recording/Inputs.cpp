@@ -95,7 +95,7 @@ std::vector<AudioInput> Inputs::audioInputs() const
 
     // The name of the microphone says more than "Input 1", and with several both are needed.
     if (const auto card = project.edit().engine.getDeviceManager().deviceManager.getAudioDeviceSetup().inputDeviceName; card.isNotEmpty())
-        for (auto& input : list) input.name = list.size() == 1 ? card : input.name + ", " + card;
+        for (auto& input : list) input.name = list.size() == 1 ? card : input.name.substring (0, 1).toUpperCase() + input.name.substring (1) + ", " + card;
     return list;
 }
 
