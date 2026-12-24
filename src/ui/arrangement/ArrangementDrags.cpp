@@ -14,19 +14,20 @@ class MoveDrag final : public ArrangementDrag
 {
 public:
     MoveDrag (ArrangementCanvas& c, int clip, const juce::MouseEvent& e)
-        : ArrangementDrag (c), clips (c.workspace.selection.clips()), isCopy (e.mods.isShiftDown()), grabbedAt (timeAt (e))
+        : ArrangementDrag (c), held (clip), clips (c.workspace.selection.clips()), isCopy (e.mods.isShiftDown()), grabbedAt (timeAt (e))
     {
         first = grabbedStart = scene().clip (clip)->start;
         for (int n : clips) if (const auto* item = scene().clip (n)) first = std::min (first, item->start);
         for (auto& item : scene().clipList()) before.insert (item.number);
 
-        // Audio can go to another track, unless that would put clips of several tracks on one.
-        // Notes stay, because their pattern belongs to the track.
+        // They can go to another track, unless that would put clips of several tracks on one.
+        // Those of a group stay, because they play on all of its tracks.
         homeTrack = lastTrack = scene().clip (clip)->owner;
-        canChangeTrack = ! isCopy && std::all_of (clips.begin(), clips.end(), [&] (int n)
+        const auto* home = scene().track (homeTrack);
+        canChangeTrack = ! isCopy && home != nullptr && ! home->isGroup && std::all_of (clips.begin(), clips.end(), [&] (int n)
         {
             const auto* item = scene().clip (n);
-            return item == nullptr || (item->audio && item->owner == homeTrack);
+            return item == nullptr || item->owner == homeTrack;
         });
     }
 
@@ -52,7 +53,16 @@ public:
     void finish() override
     {
         ArrangementDrag::finish();
-        if (! isCopy || ! change) return;
+        if (! change) return;
+
+        if (! isCopy)
+        {
+            // On another track it can have got notes of its own.
+            const auto* c = scene().clip (held);
+            if (c == nullptr || lastTrack == homeTrack) return;
+            workspace.selection.selectClip (held, c->owner, c->pattern);
+            return workspace.selection.setClips (clips);
+        }
 
         std::vector<int> copies;
         for (auto& c : scene().clipList()) if (before.count (c.number) == 0) copies.push_back (c.number);
@@ -60,6 +70,7 @@ public:
     }
 
 private:
+    int held;
     std::vector<int> clips;
     std::set<int> before;
     bool isCopy, canChangeTrack = false;

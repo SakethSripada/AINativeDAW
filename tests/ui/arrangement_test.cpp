@@ -129,6 +129,31 @@ TEST_CASE_METHOD (Song, "tools draw, slice, mute and erase", "[ui][arrangement][
     CHECK (scene().clip (drawn)->mute);
 }
 
+TEST_CASE_METHOD (Song, "note clips are dragged to other tracks, and those of a group stay on it", "[ui][arrangement][gesture]")
+{
+    REQUIRE (session.run ("other = track.add('Other'); clip.place(pat2, at=7)", {}));
+    const int other = scene().trackList().back().number, moved = 3;
+    REQUIRE (scene().clip (moved)->owner == lead);
+    REQUIRE (scene().clip (moved)->pattern == 2);
+    const auto revision = session.revision();
+
+    // Another clip plays the same notes and stays, so this one gets its own copy of them.
+    click (canvas(), at (bar + beat, lead));
+    drag (canvas(), at (bar + beat, lead), at (2 * bar + beat, other));
+    CHECK (scene().clip (moved)->owner == other);
+    CHECK (scene().clip (moved)->start == 2 * bar);
+    CHECK (scene().clip (moved)->pattern != 2);
+    CHECK (selection().track() == other);
+    CHECK (selection().pattern() == scene().clip (moved)->pattern);
+    CHECK (session.revision() == revision + 1);
+    REQUIRE (session.undo());
+    CHECK (scene().clip (moved)->owner == lead);
+    CHECK (scene().clip (moved)->pattern == 2);
+
+    drag (canvas(), at (beat, group), at (beat, other));
+    CHECK (scene().clip (1)->owner == group);
+}
+
 TEST_CASE_METHOD (Song, "a double click adds a clip once", "[ui][arrangement]")
 {
     const auto spot = at (5 * bar + 10, lead);
