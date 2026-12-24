@@ -3,6 +3,7 @@
 #include "ui/controls/Button.h"
 #include "ui/controls/SearchField.h"
 #include "ui/devices/DeviceActions.h"
+#include "ui/support/WindowServices.h"
 #include "ui/theme/Surface.h"
 
 namespace daw::ui
@@ -227,6 +228,6 @@ private:
 
 void showDevicePicker (Workspace& w, juce::Component& window, juce::Rectangle<int> beside, int channel, int after, Pane* openedFrom)
 {
-    if (channel != 0) juce::CallOutBox::launchAsynchronously (std::make_unique<Picker> (w, channel, after, openedFrom), beside, &window);
+    if (channel != 0) servicesOf (window).prompt (std::make_unique<Picker> (w, channel, after, openedFrom), window.localAreaToGlobal (beside));
 }
 }

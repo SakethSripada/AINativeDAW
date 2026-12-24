@@ -177,10 +177,10 @@ TEST_CASE_METHOD (Song, "a pasted audio clip has every setting of the copied one
 
 TEST_CASE_METHOD (Song, "keys zoom the audio editor and Escape takes its drag back", "[ui][audio]")
 {
-    view->editors().show (Editor::notes);
+    view->views().open (View::notes);
     canvas().mouseDoubleClick (event (canvas(), body (bar + beat), body (bar + beat), juce::ModifierKeys::leftButtonModifier, 2));
     click (canvas(), body (bar + beat));
-    auto& notes = dynamic_cast<NotesView&> (*view->editors().currentPane());
+    auto& notes = dynamic_cast<NotesView&> (*view->views().pane (View::notes));
     auto& audio = notes.audioView();
     REQUIRE (audio.isVisible());
     CHECK_FALSE (notes.canPerform (Action::foldToScale));
@@ -210,8 +210,8 @@ TEST_CASE_METHOD (Song, "keys zoom the audio editor and Escape takes its drag ba
 
 TEST_CASE_METHOD (Song, "a selected audio clip opens in place of the notes", "[ui][audio]")
 {
-    view->editors().show (Editor::notes);
-    auto& notes = dynamic_cast<NotesView&> (*view->editors().currentPane());
+    view->views().open (View::notes);
+    auto& notes = dynamic_cast<NotesView&> (*view->views().pane (View::notes));
     CHECK_FALSE (notes.audioView().isVisible());
     canvas().mouseDoubleClick (event (canvas(), body (bar + beat), body (bar + beat), juce::ModifierKeys::leftButtonModifier, 2));
     click (canvas(), body (bar + beat));

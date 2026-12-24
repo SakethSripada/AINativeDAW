@@ -32,7 +32,7 @@ clip.place(b, at=1))")
 
 TEST_CASE_METHOD (Beginner, "a hint goes when its action is done and stays away after the second time", "[ui][hints]")
 {
-    view->editors().show (Editor::steps);
+    view->views().open (View::steps);
     frame();
     CHECK (hints().shows (Topic::placeHits));
     fill (1);
@@ -51,13 +51,13 @@ TEST_CASE_METHOD (Beginner, "a hint goes when its action is done and stays away 
 
 TEST_CASE_METHOD (Beginner, "each editor has its own hint, and none is left over", "[ui][hints]")
 {
-    view->editors().show (Editor::notes);
+    view->views().open (View::notes);
     view->state().selectTrack (2);
     frame();
     CHECK (hints().shows (Topic::addNote));
-    view->editors().show (Editor::mixer);
+    view->views().open (View::mixer);
     CHECK (hints().shows (Topic::none));
-    view->editors().show (Editor::notes);
+    view->views().open (View::notes);
     fill (2);
     CHECK_FALSE (hints().shows (Topic::addNote));
 
@@ -74,7 +74,7 @@ TEST_CASE_METHOD (Beginner, "each editor has its own hint, and none is left over
 
 TEST_CASE_METHOD (Beginner, "clicking the same note again and again tells how to remove it", "[ui][hints]")
 {
-    view->editors().show (Editor::notes);
+    view->views().open (View::notes);
     fill (1);
     transport.play();
     frame();
@@ -91,7 +91,7 @@ TEST_CASE_METHOD (Beginner, "clicking the same note again and again tells how to
 TEST_CASE_METHOD (Beginner, "what was learned is remembered", "[ui][hints]")
 {
     hints().setLearned ("0 2 0 0 0");
-    view->editors().show (Editor::steps);
+    view->views().open (View::steps);
     frame();
     CHECK_FALSE (hints().shows (Topic::placeHits));
     CHECK (hints().learned() == "0 2 0 0 0");

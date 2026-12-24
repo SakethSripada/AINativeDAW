@@ -18,8 +18,8 @@ TEST_CASE ("the first click on a new project makes a sound", "[ui][starter]")
     UiFixture ui;
     app::addStarterTracks (ui.session);
     ui.view->setSize (1600, 1000);
-    ui.view->editors().show (Editor::steps);
-    auto& rows = dynamic_cast<StepsView&> (*ui.view->editors().currentPane()).rows();
+    ui.view->views().open (View::steps);
+    auto& rows = dynamic_cast<StepsView&> (*ui.view->views().pane (View::steps)).rows();
     REQUIRE (ui.view->state().scene.pattern (1) != nullptr);
 
     // The third step of the kick, which is the first row.

@@ -22,6 +22,7 @@ public:
 
     bool canPerform (Action) const override;
     void performAction (Action) override;
+    juce::Rectangle<int> titleArea() const override;
     bool stepBack() override;
 
     /** What is covered by the range set in the ruler, or else by the selected clips. */

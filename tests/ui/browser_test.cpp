@@ -54,7 +54,7 @@ struct BrowserFixture : test::UiFixture
         return file;
     }
 
-    BrowserView& browser()      { return *view->browser(); }
+    BrowserView& browser()      { return *view->library(); }
 
     int rowOf (const juce::String& text)
     {
@@ -274,7 +274,7 @@ TEST_CASE ("a loop dropped on the timeline becomes a clip in the song's tempo", 
     SECTION ("on a track")
     {
         f.dropOn (lanes, { 4, 20 }, { loop });
-        REQUIRE (f.view->browser() != nullptr);
+        REQUIRE (f.view->library() != nullptr);
         CHECK (f.clipsOn (1) == 1);
         CHECK (f.get ("c1.follow") == "on");
         CHECK (f.get ("c1.len") == "4");            // two seconds at 120
@@ -416,7 +416,7 @@ TEST_CASE ("previews follow the song's tempo and key", "[ui][browser]")
     CHECK (requestFor (w, loop, true, 0).pitch == 0);
 }
 
-TEST_CASE ("the browser makes room in a narrow window until it is asked for", "[ui][browser]")
+TEST_CASE ("the library is open at first where there is room, and then stays as it was left", "[ui][browser]")
 {
     BrowserFixture f;
     CHECK (f.browser().isVisible());
@@ -427,9 +427,12 @@ TEST_CASE ("the browser makes room in a narrow window until it is asked for", "[
     CHECK (f.browser().isVisible());
     f.view->setSize (1600, 1000);
     CHECK (f.browser().isVisible());
+    f.view->setSize (1100, 700);
+    CHECK (f.browser().isVisible());
     f.view->perform (Action::toggleBrowser);
     CHECK_FALSE (f.browser().isVisible());
-    CHECK_FALSE (f.state.isOpen);
+    f.view->setSize (1600, 1000);
+    CHECK_FALSE (f.browser().isVisible());
 }
 
 TEST_CASE ("the browser says that files of the project are missing", "[ui][browser]")
@@ -594,5 +597,5 @@ TEST_CASE ("a drum from the browser joins the drums, and an instrument goes to a
     const auto* added = w.scene.track (w.selection.track());
     REQUIRE (added != nullptr);
     CHECK (added->parent == 2);
-    CHECK (f.view->editors().current() == Editor::steps);
+    CHECK (f.view->views().isInFront (View::steps));
 }

@@ -16,7 +16,7 @@ void MainView::pick (const PickerRequest& request)
     {
         case What::sound:
         case What::drum:        return pickSound (request, from);
-        case What::effect:      return showDevicePicker (workspace, *this, from, request.track, request.afterDevice, focused);
+        case What::effect:      return showDevicePicker (workspace, *this, from, request.track, request.afterDevice, &focusedPane());
         case What::input:       workspace.recording.setArmed (request.track, true); return;
 
         case What::changeSound:

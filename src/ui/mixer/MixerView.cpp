@@ -2,6 +2,7 @@
 #include "commands/SendCommands.h"
 #include "commands/TrackCommands.h"
 #include "ui/devices/DeviceActions.h"
+#include "ui/support/TrackMenu.h"
 
 namespace daw::ui
 {
@@ -63,7 +64,7 @@ void MixerView::rebuild()
         }
 
         next.push_back (std::make_unique<MixerStrip> (workspace, *this, t.number));
-        next.back()->onRename = [this] (int track) { if (onRenameTrack) onRenameTrack (track); };
+        next.back()->onRename = [this] (int track) { askForTrackName (workspace, *this, track); };
         content.addAndMakeVisible (*next.back());
     }
 

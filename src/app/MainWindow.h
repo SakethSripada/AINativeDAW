@@ -28,6 +28,9 @@ public:
     /** The system's own setting for motion may have changed while another program was in front. */
     void activeWindowStatusChanged() override           { DocumentWindow::activeWindowStatusChanged(); ui::motion::apply (settings.motion); }
 
+    void moved() override;
+    void resized() override;
+
     /** Quits, once unsaved work has been dealt with. */
     void quit();
 
@@ -51,6 +54,8 @@ private:
     library::SoundLibrary sounds;
     SoundPlayer player;
     ui::BrowserView::State browser;
+    ui::Layouts layouts;
+    bool isPlaced = false;                              // after the start, when a place is worth keeping
     juce::ScopedMessageBox question;
 
     ui::MainView* view() const                          { return static_cast<ui::MainView*> (getContentComponent()); }
@@ -76,6 +81,7 @@ private:
     void locateFiles();
     void useLocated (const std::vector<Replacement>&);
     void chooseSoundFolder (std::function<void (juce::File)> chosen);
+    void keepPlace();
     void loadBrowser();
     void saveBrowser();
     void soundsChanged() override;

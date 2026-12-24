@@ -1,6 +1,7 @@
 #include "StepsView.h"
 #include "ui/support/Snap.h"
 #include "ui/support/TimeText.h"
+#include "ui/support/TrackMenu.h"
 
 namespace daw::ui
 {
@@ -23,7 +24,7 @@ StepsView::StepsView (Workspace& w)
         bar->addListener (this);
     }
     canvas.timeline.onMoved = [this] { viewMoved(); };
-    canvas.onRename = [this] (int track) { if (onRenameTrack) onRenameTrack (track); };
+    canvas.onRename = [this] (int track) { askForTrackName (workspace, *this, track); };
 
     stepChoice.setItems ({ { 1920, "1/8" }, { 1280, "1/8T" }, { 960, "1/16" }, { 640, "1/16T" }, { 480, "1/32" } });
     stepChoice.onChange = [this] (int ticks) { layout.step = ticks; update(); };

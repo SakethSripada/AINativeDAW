@@ -22,10 +22,10 @@ b.vol = -6)")
     {
         REQUIRE (problem.empty());
         view->setSize (1600, 1000);
-        view->editors().show (Editor::mixer);
+        view->views().open (View::mixer);
     }
 
-    MixerView& mixer()                      { return dynamic_cast<MixerView&> (*view->editors().currentPane()); }
+    MixerView& mixer()                      { return dynamic_cast<MixerView&> (*view->views().pane (View::mixer)); }
     MixerStrip& strip (int channel)         { return *mixer().strip (channel); }
     Scene& scene()                          { return view->state().scene; }
     double level (int track)                { return scene().track (track)->volume; }
@@ -114,7 +114,7 @@ TEST_CASE_METHOD (Mix, "slots are reordered, copied and moved between strips by 
 
 TEST_CASE_METHOD (Mix, "dragging in a send row makes the send and sets its level", "[ui][mixer][sends]")
 {
-    view->editors().setMaximized (true);        // a low dock leaves the sends out
+    view->views().maximize (View::mixer, true);        // a low mixer leaves the sends out
     REQUIRE (session.run ("send.add(t1, to=t3, level=-12)", {}));
     REQUIRE (scene().track (1)->sends.size() == 1);
     const auto revision = session.revision();
@@ -138,8 +138,8 @@ TEST_CASE ("the mixer copes with no tracks and with very little room", "[ui][mix
 {
     UiFixture empty;
     empty.view->setSize (1100, 700);
-    empty.view->editors().show (Editor::mixer);
-    auto& mixer = dynamic_cast<MixerView&> (*empty.view->editors().currentPane());
+    empty.view->views().open (View::mixer);
+    auto& mixer = dynamic_cast<MixerView&> (*empty.view->views().pane (View::mixer));
     CHECK (mixer.strip (masterChannel) != nullptr);
     CHECK (mixer.strip (1) == nullptr);
 
@@ -219,7 +219,7 @@ TEST_CASE_METHOD (Mix, "the first switch of a strip gets its track ready to reco
 
 TEST_CASE_METHOD (Mix, "a low strip shows nothing of its hidden sends", "[ui][mixer]")
 {
-    view->setSize (1100, 700);
+    view->views().change ([] (auto& l) { l.group (View::mixer)->size = 290; });
     auto& low = strip (1);
     REQUIRE (low.layout().sends.isEmpty());
     REQUIRE (view->state().selection.track() != 1);

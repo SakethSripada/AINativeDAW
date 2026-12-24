@@ -9,14 +9,14 @@ namespace daw::ui
 {
 namespace
 {
-constexpr int rulerHeight = 28, scrollBarSize = 14, titleWidth = 86;
+constexpr int rulerHeight = 28, scrollBarSize = 14, titleWidth = 48;
 }
 
 ArrangementView::ArrangementView (Workspace& w)
     : workspace (w), actions (w, state), canvas (w, state, layout, laneValues), list (w, state, layout, laneValues, canvas.timeline), sections (w, state, canvas.timeline), songTime (w, state, canvas.timeline),
       ruler (w.scene, canvas.timeline, state.axis)
 {
-    setTitle ("Arrangement");
+    setTitle ("Song");
     setOpaque (true);
 
     for (auto* c : std::initializer_list<juce::Component*> { &canvas, &list, &sections, &songTime, &ruler, &toolRow, &addTrack, &soloOff, &vertical, &horizontal })
@@ -115,13 +115,15 @@ void ArrangementView::paint (juce::Graphics& g)
     g.fillAll (color::panel);
     const auto header = getLocalBounds().removeFromTop (size::header);
     g.setColour (color::text);
-    drawText (g, "Arrangement", TextStyle::strong, header.withTrimmedLeft (size::inset).withWidth (titleWidth));
+    drawText (g, "Song", TextStyle::strong, titleArea());
 
     g.setColour (color::text3);
     drawText (g, "Sections", TextStyle::small, { size::inset, sections.getY(), size::trackHeader - 2 * size::inset, SectionStrip::height });
 
-    if (hasFocus) drawPill (g, juce::Rectangle<int> (size::inset, header.getBottom() - 5, 14, 2).toFloat(), color::on);         // as in the dock's tabs
+    if (hasFocus) drawPill (g, juce::Rectangle<int> (size::inset, header.getBottom() - 5, 14, 2).toFloat(), color::on);         // as in a row of tabs
 }
+
+juce::Rectangle<int> ArrangementView::titleArea() const     { return { size::inset, 0, titleWidth, size::header }; }
 
 void ArrangementView::resized()
 {

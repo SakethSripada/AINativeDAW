@@ -66,11 +66,11 @@ clip.add(b, at=1, len=2bar, notes='C2@1:4'))")
         REQUIRE (problem.empty());
         view->setSize (1600, 1000);
         view->state().selectTrack (1);
-        view->editors().show (Editor::notes);
-        view->editors().setMaximized (true);
+        view->views().open (View::notes);
+        view->views().maximize (View::notes, true);
     }
 
-    NotesView& pane()                       { return dynamic_cast<NotesView&> (*view->editors().currentPane()); }
+    NotesView& pane()                       { return dynamic_cast<NotesView&> (*view->views().pane (View::notes)); }
     NotesState& state()                     { return pane().viewState(); }
     NotesCanvas& grid()                     { return pane().grid(); }
     const NoteList& notes()                 { return view->state().scene.pattern (1)->notes.at (1); }
@@ -385,7 +385,7 @@ TEST_CASE_METHOD (Keys, "what is kept while scrolling is what would be painted a
     };
 
     REQUIRE (session.run ("clip.place(pat1, at=7, len=9bar); clip.add(t2, at=4, len=3bar, notes='C2@1 D2@2.5')", {}));
-    view->editors().setMaximized (false);
+    view->views().maximize (View::notes, false);
     view->song().viewState().axis = { 173.0, 0.0 };
     state().axis = { 37.0, 0.0 };
 
@@ -430,7 +430,7 @@ TEST_CASE_METHOD (Keys, "nothing is painted a second after things have moved", "
 
 TEST_CASE_METHOD (Keys, "the upper half of the ruler sets the loop and the lower half takes the playhead", "[ui][timeline]")
 {
-    view->editors().setMaximized (false);
+    view->views().maximize (View::notes, false);
     view->song().viewState().axis = { 96.0, 0.0 };
     view->song().viewState().grid = bar;
     auto& ruler = *find<TimeRuler> (view->song());
@@ -462,7 +462,7 @@ TEST_CASE_METHOD (Keys, "the upper half of the ruler sets the loop and the lower
 
 TEST_CASE_METHOD (Keys, "a clip sticks to the edges of others where the grid has no line", "[ui][arrangement][timeline]")
 {
-    view->editors().setMaximized (false);
+    view->views().maximize (View::notes, false);
     REQUIRE (session.run ("clip.add(t2, at=6.3, len=1bar, notes='C2@1')", {}));
     auto& song = view->song();
     song.viewState().axis = { 96.0, 0.0 };

@@ -162,8 +162,8 @@ TEST_CASE ("rows of steps are lower only where that is needed to show them", "[u
     INFO (ui.problem);
     REQUIRE (ui.problem.empty());
     ui.view->setSize (1440, 900);
-    ui.view->editors().show (Editor::steps);
-    auto* steps = test::UiFixture::find<StepsView> (ui.view->editors());
+    ui.view->views().open (View::steps);
+    auto* steps = test::UiFixture::find<StepsView> (*ui.view);
     REQUIRE (steps != nullptr);
 
     steps->setSize (1200, 900);

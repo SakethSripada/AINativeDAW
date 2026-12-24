@@ -226,8 +226,8 @@ TEST_CASE ("a panel in the chain has its device's plate, and displays round thei
     test::UiFixture ui { "a = track.add('A'); device.add(a, 'filter')" };
     ui.view->setSize (1440, 900);
     ui.view->state().selectTrack (1);
-    ui.view->editors().show (Editor::devices);
-    auto* panel = test::UiFixture::find<DevicePanel> (ui.view->editors());
+    ui.view->views().open (View::sound);
+    auto* panel = test::UiFixture::find<DevicePanel> (*ui.view);
     REQUIRE (panel != nullptr);
 
     juce::Component inside;
@@ -235,7 +235,7 @@ TEST_CASE ("a panel in the chain has its device's plate, and displays round thei
     panel->addChildComponent (inside);
     const auto& look = DeviceLook::of ("filter");
     CHECK (colorBehind (inside, 10) == look.plateAt (110.5f / (float) panel->getHeight()));
-    CHECK (colorBehind (ui.view->editors(), 10) == color::panel);
+    CHECK (colorBehind (*ui.view->layoutHost().groupOf (View::sound), 10) == color::panel);
     CHECK (look.plateAt (0.0f) != color::panel);
     panel->removeChildComponent (&inside);
 }

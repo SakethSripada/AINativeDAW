@@ -497,9 +497,9 @@ TEST_CASE ("the waves of a device show how it changed them", "[ui][devices]")
         // The device stops sending when nobody looks.
         auto& tap = shown.processor<dsp::HasWaves>()->waveTap();
         CHECK (tap.isActive());
-        rack.view->editors().show (Editor::mixer);
+        rack.view->views().open (View::mixer);
         rack.view->state().selectTrack (2);
-        rack.view->editors().show (Editor::devices);
+        rack.view->views().open (View::sound);
         rack.frame();
         CHECK_FALSE (tap.isActive());
     }

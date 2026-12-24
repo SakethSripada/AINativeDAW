@@ -1,4 +1,4 @@
-#include "ReviewPanel.h"
+#include "ProposalsView.h"
 #include "ui/theme/Surface.h"
 
 namespace daw::ui
@@ -119,21 +119,19 @@ void ChangeList::step (int by)
 }
 
 //==============================================================================
-ReviewPanel::ReviewPanel (Review& r, FrameClock& c, std::function<void (Action)> perform)
-    : review (r), clock (c), changeList (r), historyList (r),
-      pages ("Review", { { Icon::none, "Proposals", "What agents propose" }, { Icon::none, "History", "What was done, and by whom", shortcutText (Action::showHistory) } }),
-      authors ("Whose changes", { { Icon::none, "Everyone", "All changes" }, { Icon::none, "Agents", "Only what agents did" } }),
+ProposalsView::ProposalsView (Review& r, FrameClock& c, std::function<void (Action)> perform)
+    : review (r), clock (c), changeList (r),
       heard ("Listen to", { { Icon::none, "A  Original", "Hear the project as it is", shortcutText (Action::hearProposal) }, { Icon::none, "B  Proposed", "Hear it with the ticked changes", shortcutText (Action::hearProposal) } })
 {
-    setTitle ("Review");
+    setTitle ("Proposals");
     setOpaque (true);
 
-    for (auto* child : std::initializer_list<juce::Component*> { &changeView, &historyView, &pages, &authors, &previous, &next, &close, &heard, &matchLoudness, &acceptButton, &rejectButton, &renewButton, &empty })
+    for (auto* child : std::initializer_list<juce::Component*> { &changeView, &previous, &next, &heard, &matchLoudness, &acceptButton, &rejectButton, &renewButton, &empty })
         addAndMakeVisible (child);
 
     changeView.setViewedComponent (&changeList, false);
-    historyView.setViewedComponent (&historyList, false);
-    for (auto* view : { &changeView, &historyView }) { view->setScrollBarsShown (true, false); view->setScrollBarThickness (8); }
+    changeView.setScrollBarsShown (true, false);
+    changeView.setScrollBarThickness (8);
 
     acceptButton.setOnColor (color::proposal);
     acceptButton.setToggleState (true, juce::dontSendNotification);
@@ -141,12 +139,8 @@ ReviewPanel::ReviewPanel (Review& r, FrameClock& c, std::function<void (Action)>
     rejectButton.setTooltip ("Reject\t" + shortcutText (Action::rejectProposal));
     renewButton.setTooltip ("Tries the changes again on the project as it is now");
 
-    pages.setQuiet (true);
-    pages.onChange = [this] (int i) { show (i == 0 ? Page::proposals : Page::history); };
-    authors.onChange = [this] (int i) { historyList.setOnlyAgents (i == 1); resized(); repaint(); };
     previous.onClick = [this] { review.showNext (-1); };
     next.onClick = [this] { review.showNext (1); };
-    close.onClick = [perform] { perform (Action::showReview); };
     acceptButton.onClick = [perform] { perform (Action::acceptProposal); };
     rejectButton.onClick = [perform] { perform (Action::rejectProposal); };
     renewButton.onClick = [this] { review.renew(); };
@@ -165,41 +159,20 @@ ReviewPanel::ReviewPanel (Review& r, FrameClock& c, std::function<void (Action)>
     reviewChanged();
 }
 
-ReviewPanel::~ReviewPanel()
+ProposalsView::~ProposalsView()
 {
     clock.remove (*this);
     review.removeListener (this);
 }
 
-void ReviewPanel::show (Page page)
+void ProposalsView::reviewChanged()
 {
-    shownPage = page;
-    reviewChanged();
-}
-
-/** The list can be long, so it is only kept up to date while it shows. */
-void ReviewPanel::updateHistory()
-{
-    if (! isVisible() || shownPage != Page::history) return;
-    historyList.update (getWidth());
-}
-
-void ReviewPanel::reviewChanged()
-{
-    // A new proposal asks for a decision, so it comes to the front.
-    const int waiting = review.waiting();
-    if (waiting > std::exchange (lastWaiting, waiting)) shownPage = Page::proposals;
-    const bool isHistory = shownPage == Page::history;
-    pages.setSelected (isHistory ? 1 : 0);
-    for (auto* c : std::initializer_list<juce::Component*> { &historyView, &authors }) c->setVisible (isHistory);
-
-    const auto* p = isHistory ? nullptr : review.shown();
+    const auto* p = review.shown();
     const int count = review.chosenCount();
     const bool isOutOfDate = review.isOutOfDate(), hasProblem = review.problem().isNotEmpty();
 
-    titleLines = p != nullptr ? wrapText (toJuce (p->label).isEmpty() ? juce::String ("Proposal") : toJuce (p->label), TextStyle::title, width - 2 * size::inset, 2) : juce::StringArray();
     for (auto* c : std::initializer_list<juce::Component*> { &changeView, &heard, &matchLoudness, &rejectButton }) c->setVisible (p != nullptr);
-    for (auto* b : { &previous, &next }) b->setVisible (! isHistory && waiting > 1);
+    for (auto* b : { &previous, &next }) b->setVisible (review.waiting() > 1);
     acceptButton.setVisible (p != nullptr && ! isOutOfDate && ! hasProblem);
     renewButton.setVisible (p != nullptr && (isOutOfDate || hasProblem));
     acceptButton.setLabel (review.rows().size() == 1 ? juce::String ("Accept") : "Accept " + juce::String (count) + (count == 1 ? " change" : " changes"));
@@ -208,91 +181,73 @@ void ReviewPanel::reviewChanged()
     heard.setEnabled (! hasProblem);
     matchLoudness.setToggleState (review.matchesLoudness(), juce::dontSendNotification);
 
-    updateHistory();
-    if (isHistory && historyList.isEmpty()) empty.show ("Nothing has been done yet");
-    else if (! isHistory && p == nullptr)   empty.show ("No proposals are waiting");
-    else                                    empty.setVisible (false);
+    if (p == nullptr) empty.show ("No proposals are waiting"); else empty.setVisible (false);
     resized();
     repaint();
 }
 
-void ReviewPanel::frame (double)
+void ProposalsView::frame (double)
 {
     const auto difference = review.loudnessDifference();
     const auto text = ! difference ? juce::String() : (*difference > 0 ? "+" : "") + decibelText (*difference) + " LU";
     if (std::exchange (loudnessText, text) != text) repaint (loudnessArea);
 }
 
-void ReviewPanel::paint (juce::Graphics& g)
+void ProposalsView::paint (juce::Graphics& g)
 {
     g.fillAll (color::panel);
-    const bool isHistory = shownPage == Page::history;
+    const auto* p = review.shown();
+    if (p == nullptr) return;
 
-    if (! isHistory && review.waiting() > 1)
-    {
-        g.setColour (color::text3);
-        drawText (g, juce::String (review.position() + 1) + "/" + juce::String (review.waiting()), TextStyle::small, { previous.getX() - 28, 0, 26, size::header }, juce::Justification::centredRight);
-    }
+    auto area = titleArea;
+    g.setColour (color::text);
+    for (auto& line : titleLines) drawText (g, line, TextStyle::title, area.removeFromTop (18));
+    g.setColour (review.problem().isNotEmpty() ? color::mute : color::text3);
+    drawText (g, review.problem().isNotEmpty() ? "No longer works: " + review.problem() : "by " + toJuce (p->author), TextStyle::small, area);
 
-    if (const auto* p = isHistory ? nullptr : review.shown())
-    {
-        auto area = titleArea;
-        g.setColour (color::text);
-        for (auto& line : titleLines) drawText (g, line, TextStyle::title, area.removeFromTop (18));
-        g.setColour (review.problem().isNotEmpty() ? color::mute : color::text3);
-        drawText (g, review.problem().isNotEmpty() ? "No longer works: " + review.problem() : "by " + toJuce (p->author), TextStyle::small, area);
+    g.setColour (color::text3);
+    if (review.waiting() > 1) drawText (g, juce::String (review.position() + 1) + "/" + juce::String (review.waiting()), TextStyle::small, countArea, juce::Justification::centredRight);
+    drawText (g, loudnessText, TextStyle::small, loudnessArea, juce::Justification::centredRight);
 
-        g.setColour (color::text3);
-        drawText (g, loudnessText, TextStyle::small, loudnessArea, juce::Justification::centredRight);
-
-        // Space is enough until the list goes on behind its edges.
-        if (changeList.getHeight() <= changeView.getHeight()) return;
-        drawGroove (g, getLocalBounds().withBottom (changeView.getY()));
-        drawGroove (g, getLocalBounds().withBottom (changeView.getBottom() + 1));
-    }
+    // Space is enough until the list goes on behind its edges.
+    if (changeList.getHeight() <= changeView.getHeight()) return;
+    drawGroove (g, getLocalBounds().withBottom (changeView.getY()));
+    drawGroove (g, getLocalBounds().withBottom (changeView.getBottom() + 1));
 }
 
-void ReviewPanel::resized()
+void ProposalsView::resized()
 {
     auto area = getLocalBounds();
-    auto header = area.removeFromTop (size::header).withTrimmedRight (4);
-    for (auto* b : { &close, &next, &previous }) b->setBounds (header.removeFromRight (24).withSizeKeepingCentre (24, size::controlHeight));
+    const auto* p = review.shown();
+    if (p == nullptr) return empty.setBounds (area.withHeight (juce::jmin (90, area.getHeight())));
 
-    pages.setBounds (header.withTrimmedLeft (size::inset).withSizeKeepingCentre (header.getWidth() - size::inset, size::controlHeight).withWidth (pages.idealWidth()));
-
-    if (shownPage == Page::history)
+    // The way through several of them stands beside the title.
+    area.removeFromTop (8);
+    auto beside = area.withHeight (18).withTrimmedRight (4);
+    if (review.waiting() > 1)
     {
-        authors.setBounds (area.removeFromTop (size::toolbar).withTrimmedLeft (size::inset).withSizeKeepingCentre (area.getWidth() - size::inset, size::controlHeight).withWidth (authors.idealWidth()));
-        empty.setBounds (area.withHeight (juce::jmin (90, area.getHeight())));
-        historyView.setBounds (area);
-        updateHistory();
-        return;
+        for (auto* b : { &next, &previous }) b->setBounds (beside.removeFromRight (24).withSizeKeepingCentre (24, size::controlHeight));
+        countArea = beside.removeFromRight (28);
     }
 
-    if (review.shown() != nullptr)
-    {
-        area.removeFromTop (8);
-        titleArea = area.removeFromTop (titleLines.size() * 18 + 16).reduced (size::inset, 0);
-        area.removeFromTop (8);
-        heard.setBounds (area.removeFromTop (size::controlHeight).withTrimmedLeft (size::inset).withWidth (heard.idealWidth()));
-        area.removeFromTop (6);
-        loudnessArea = area.removeFromTop (18).reduced (size::inset, 0);
-        matchLoudness.setBounds (loudnessArea.withWidth (matchLoudness.idealWidth()));
-        loudnessArea = loudnessArea.withTrimmedLeft (matchLoudness.getWidth() + 8);
-        area.removeFromTop (9);
+    const int titleWidth = juce::jmax (60, beside.getWidth() - size::inset - 4);
+    titleLines = wrapText (p->label.empty() ? juce::String ("Proposal") : toJuce (p->label), TextStyle::title, titleWidth, 2);
+    titleArea = area.removeFromTop (titleLines.size() * 18 + 16).withTrimmedLeft (size::inset).withWidth (titleWidth);
+    area.removeFromTop (8);
+    heard.setBounds (area.removeFromTop (size::controlHeight).withTrimmedLeft (size::inset).withWidth (juce::jmin (area.getWidth() - 2 * size::inset, heard.idealWidth())));
+    area.removeFromTop (6);
+    loudnessArea = area.removeFromTop (18).reduced (size::inset, 0);
+    matchLoudness.setBounds (loudnessArea.withWidth (matchLoudness.idealWidth()));
+    loudnessArea = loudnessArea.withTrimmedLeft (matchLoudness.getWidth() + 8);
+    area.removeFromTop (9);
 
-        changeList.update (getWidth());
-        constexpr int buttons = 46;
-        changeView.setBounds (area.removeFromTop (juce::jmin (changeList.getHeight() + 6, juce::jmax (60, area.getHeight() - buttons))));
-        auto bar = area.removeFromTop (buttons).reduced (size::inset, 10);
-        rejectButton.setBounds (bar.removeFromRight (60));
-        bar.removeFromRight (6);
-        acceptButton.setBounds (bar);
-        renewButton.setBounds (bar);
-    }
-    else
-    {
-        empty.setBounds (area.withHeight (juce::jmin (90, area.getHeight())));
-    }
+    changeList.update (getWidth());
+    constexpr int buttons = 46;
+    changeView.setBounds (area.removeFromTop (juce::jmin (changeList.getHeight() + 6, juce::jmax (60, area.getHeight() - buttons))));
+    auto bar = area.removeFromTop (buttons).reduced (size::inset, 10);
+    rejectButton.setBounds (bar.removeFromRight (60));
+    bar.removeFromRight (6);
+    acceptButton.setBounds (bar);
+    renewButton.setBounds (bar);
 }
 }

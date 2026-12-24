@@ -9,6 +9,15 @@ const std::vector<ActionInfo>& allActions()
     constexpr auto shift = juce::ModifierKeys::shiftModifier;
     const auto key = [] (int code, int mods = 0) { return K (code, mods, 0); };
 
+    // The first key is the one that is shown. On a Mac's own keyboard the F keys belong to the
+    // system unless Fn is held, and a few of the others are taken by it too.
+   #if JUCE_MAC
+    constexpr bool onMac = true;
+   #else
+    constexpr bool onMac = false;
+   #endif
+    const auto view = [&] (int functionKey, int digit) { return onMac ? std::vector { key (digit, ctrl), key (functionKey) } : std::vector { key (functionKey), key (digit, ctrl) }; };
+
     static const std::vector<ActionInfo> actions {
         { Action::newProject,        "New",                  "File",    { key ('n', ctrl) } },
         { Action::openProject,       "Open...",              "File",    { key ('o', ctrl) } },
@@ -40,9 +49,9 @@ const std::vector<ActionInfo>& allActions()
         { Action::addTrack,          "New track",            "Track",   { key ('t', ctrl | shift) } },
         { Action::addGroup,          "New group",            "Track",   {} },
         { Action::groupTracks,       "Group tracks",         "Track",   { key ('g', ctrl) } },
-        { Action::addDevice,         "Add device...",        "Track",   { key (K::F8Key) }, true },
+        { Action::addDevice,         "Add device...",        "Track",   onMac ? std::vector { key ('f', ctrl | shift), key (K::F8Key) } : std::vector { key (K::F8Key), key ('f', ctrl | shift) }, true },
         { Action::duplicateTrack,    "Duplicate tracks",     "Track",   {}, true },
-        { Action::renameTrack,       "Rename track",         "Track",   { key (K::F2Key) } },
+        { Action::renameTrack,       "Rename track",         "Track",   onMac ? std::vector { key ('r', ctrl | shift), key (K::F2Key) } : std::vector { key (K::F2Key) } },
         { Action::deleteTrack,       "Delete tracks",        "Track",   {} },
         { Action::muteTrack,         "Mute",                 "Track",   { key ('m') }, true },
         { Action::soloTrack,         "Solo",                 "Track",   { key ('s') } },
@@ -63,7 +72,7 @@ const std::vector<ActionInfo>& allActions()
         { Action::deletePattern,     "Delete pattern",       "Pattern", {}, true },
 
         { Action::play,              "Play or stop",         "Play",    { key (K::spaceKey) } },
-        { Action::playFromSelection, "Play from selection",  "Play",    { key (K::spaceKey, ctrl) } },
+        { Action::playFromSelection, "Play from selection",  "Play",    { onMac ? key (K::returnKey, shift) : key (K::spaceKey, ctrl) } },
         { Action::returnToStart,     "Return to start",      "Play",    { key (K::returnKey) } },
         { Action::record,            "Record",               "Play",    { key ('r'), key (K::spaceKey, shift) } },
         { Action::loop,              "Loop selection",       "Play",    { key ('l') }, true },
@@ -74,16 +83,18 @@ const std::vector<ActionInfo>& allActions()
         { Action::keepPasses,        "Keep passes as takes", "Play",    {} },
         { Action::typingKeyboard,    "Typing keyboard",      "Play",    { key ('t', ctrl) } },
 
-        { Action::showArrangement,   "Arrangement",          "View",    { key (K::F5Key), key ('1', ctrl) } },
-        { Action::showSteps,         "Steps",                "View",    { key (K::F6Key), key ('2', ctrl) } },
-        { Action::showNotes,         "Notes",                "View",    { key (K::F7Key), key ('3', ctrl) } },
-        { Action::showMixer,         "Mixer",                "View",    { key (K::F9Key), key ('4', ctrl) } },
-        { Action::showDevices,       "Devices",              "View",    { key (K::F10Key), key ('5', ctrl) } },
-        { Action::toggleBrowser,     "Browser",              "View",    { key ('b', ctrl) }, true },
-        { Action::findInBrowser,     "Search the browser",   "View",    { key ('f', ctrl) } },
-        { Action::toggleDock,        "Editor dock",          "View",    {}, true },
-        { Action::showReview,        "Review",               "View",    { key ('r', ctrl) } },
-        { Action::showHistory,       "History",              "View",    { key ('h', ctrl) } },
+        { Action::showArrangement,   "Song",                 "View",    view (K::F5Key, '1') },
+        { Action::showSteps,         "Steps",                "View",    view (K::F6Key, '2') },
+        { Action::showNotes,         "Piano roll",           "View",    view (K::F7Key, '3') },
+        { Action::showMixer,         "Mixer",                "View",    view (K::F9Key, '4') },
+        { Action::showDevices,       "Sound and effects",    "View",    view (K::F10Key, '5') },
+        { Action::toggleBrowser,     "Library",              "View",    { key ('b', ctrl) }, true },
+        { Action::findInBrowser,     "Search the library",   "View",    { key ('f', ctrl) } },
+        { Action::showReview,        "Proposals",            "View",    { key ('r', ctrl) } },
+        { Action::showHistory,       "History",              "View",    { onMac ? key ('h', ctrl | shift) : key ('h', ctrl) } },
+        { Action::toggleDock,        "Editors",              "View",    {}, true },
+        { Action::nextView,          "Next view",            "View",    { key (K::tabKey, juce::ModifierKeys::ctrlModifier) } },
+        { Action::previousView,      "Previous view",        "View",    { key (K::tabKey, juce::ModifierKeys::ctrlModifier | shift) } },
         { Action::zoomIn,            "Zoom in",              "View",    { key ('=', ctrl), key ('+', ctrl) }, true },
         { Action::zoomOut,           "Zoom out",             "View",    { key ('-', ctrl) } },
         { Action::zoomToSelection,   "Zoom to selection",    "View",    { key ('z') } },
@@ -94,9 +105,9 @@ const std::vector<ActionInfo>& allActions()
 
         { Action::motionPace,        "Pace of motion",       "",        { key ('m', ctrl | juce::ModifierKeys::altModifier) } },
         { Action::maximizeSteps,     "Maximize steps",       "",        { key (K::F6Key, shift) } },
-        { Action::maximizeNotes,     "Maximize notes",       "",        { key (K::F7Key, shift) } },
+        { Action::maximizeNotes,     "Maximize piano roll",  "",        { key (K::F7Key, shift) } },
         { Action::maximizeMixer,     "Maximize mixer",       "",        { key (K::F9Key, shift) } },
-        { Action::maximizeDevices,   "Maximize devices",     "",        { key (K::F10Key, shift) } },
+        { Action::maximizeDevices,   "Maximize sound and effects", "",        { key (K::F10Key, shift) } },
         { Action::pointerTool,       "Pointer",              "",        { key ('v') } },
         { Action::drawTool,          "Draw",                 "",        { key ('p') } },
         { Action::paintTool,         "Paint",                "",        { key ('p', shift) } },

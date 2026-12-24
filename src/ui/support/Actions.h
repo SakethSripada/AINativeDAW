@@ -14,7 +14,7 @@ enum class Action : int
     undo = 0x1101, redo, cut, copy, paste, duplicate, remove, selectAll, selectNone, repeatTo16, repeatTo32, repeatTo64,
     play = 0x1201, playFromSelection, returnToStart, loop, loopClip, metronome, record, countIn, typingKeyboard, loopSong, keepPasses,
     showArrangement = 0x1301, showSteps, showNotes, showMixer, showDevices, maximizeSteps, maximizeNotes, maximizeMixer, maximizeDevices, toggleDock,
-    zoomIn, zoomOut, zoomToSelection, zoomToFit, showReview, showHistory, toggleBrowser, findInBrowser, mixSongs,
+    zoomIn, zoomOut, zoomToSelection, zoomToFit, showReview, showHistory, toggleBrowser, findInBrowser, nextView, previousView, mixSongs,
     pointerTool = 0x1401, drawTool, sliceTool, toggleSnap = 0x1405, paintTool,
     addTrack = 0x1501, addGroup, groupTracks, duplicateTrack, deleteTrack, renameTrack, muteTrack, soloTrack, previousTrack, nextTrack, addDevice, newSection, armTrack, showAutomation, freezeTrack, renderTrack,
     newPattern = 0x1601, duplicatePattern, renamePattern, deletePattern, makeUnique, split, muteSelection,

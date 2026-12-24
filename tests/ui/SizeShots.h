@@ -38,13 +38,13 @@ struct SizeShots
             };
 
             view.state().selectTrack (9);
-            for (const auto& [editor, what] : { std::pair (ui::Editor::steps, "steps"), std::pair (ui::Editor::notes, "notes"), std::pair (ui::Editor::mixer, "mixer"), std::pair (ui::Editor::devices, "devices") })
+            for (const auto& [editor, what] : { std::pair (ui::View::steps, "steps"), std::pair (ui::View::notes, "notes"), std::pair (ui::View::mixer, "mixer"), std::pair (ui::View::sound, "devices") })
             {
-                view.editors().show (editor);
+                view.views().open (editor);
                 both (what);
             }
 
-            view.editors().show (ui::Editor::notes);
+            view.views().open (ui::View::notes);
             view.perform (ui::Action::toggleBrowser);
             both ("browser");
             view.perform (ui::Action::toggleBrowser);

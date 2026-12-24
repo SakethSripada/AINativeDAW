@@ -2,7 +2,11 @@
 
 #include "ai/Proposals.h"
 #include "engine/EngineHost.h"
+#include "ui/devices/DevicesView.h"
+#include "ui/mixer/MixerView.h"
+#include "ui/notes/NotesView.h"
 #include "ui/shell/MainView.h"
+#include "ui/steps/StepsView.h"
 #include "ui/theme/LookAndFeel.h"
 
 namespace daw::test
