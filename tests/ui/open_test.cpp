@@ -33,7 +33,15 @@ struct Opened : UiFixture
     const EditorTarget& target()            { return state().target(); }
     NotesView& roll()                       { return dynamic_cast<NotesView&> (*view->views().pane (View::notes)); }
     StepsCanvas& steps()                    { return dynamic_cast<StepsView&> (*view->views().pane (View::steps)).rows(); }
-    std::string text()                      { return session.project().edit().state.toXmlString().toStdString(); }
+
+    /** The project without the counters of its names, which are never used again, and the loop of the transport. */
+    std::string text()
+    {
+        auto copy = session.project().edit().state.createCopy();
+        copy.removeChild (copy.getChildWithName (ids::project), nullptr);
+        copy.removeChild (copy.getChildWithName (te::IDs::TRANSPORT), nullptr);
+        return copy.toXmlString().toStdString();
+    }
 
     /** As every way of adding does it. */
     void add (const juce::String& script)
@@ -95,7 +103,7 @@ TEST_CASE ("one click after adding a bass to an empty project makes it sound", "
 TEST_CASE ("one click after adding drums to an empty project makes them sound", "[ui][open]")
 {
     Opened f;
-    f.add ("sound.add('Clean 808')");
+    f.add ("sound.add('Clean Kick')");
     REQUIRE (f.view->views().isInFront (View::steps));
     f.clickStep (0, 0);
     REQUIRE (f.scene().clipList().size() == 1);

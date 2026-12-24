@@ -134,9 +134,6 @@ public:
     /** Goes around the clip in the editors, and from then on around whichever is shown there. */
     void loopCurrentClip();
 
-    /** The clip in the editors: the selected one, or else the one of its pattern at the playhead. 0 for none. */
-    int currentClip() const;
-
 private:
     juce::ListenerList<Listener> listeners;
     Tool currentTool = Tool::pointer;
