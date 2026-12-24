@@ -1,0 +1,59 @@
+chain
+category = keys digital
+character = bright plucky thin
+genres = film boombap
+macro1 = Tone: fm.brightness 0%..200%
+macro3 = Shape: fm.times 30%..200%
+macro4 = Space: reverb.mix 0%..41%
+
+[fm]
+op1.wave = Pulse
+op1.output = 80%
+op1.keyTimes = 30%
+op1.decay = 0.2s
+op1.break = -9dB
+op1.slope = 2.2s
+op1.sustain = -60dB
+op1.release = 0.06s
+op1.from2 = 25.2%
+op2.on = On
+op2.ratio = 8
+op2.velocity = 6dB
+op2.decay = 0.2s
+op2.break = -60dB
+op2.sustain = -60dB
+op2.release = 0.1s
+op3.on = On
+op3.wave = Pulse
+op3.ratio = 2
+op3.detune = 3ct
+op3.output = 70%
+op3.keyTimes = 30%
+op3.decay = 0.15s
+op3.break = -10dB
+op3.slope = 1.6s
+op3.sustain = -60dB
+op3.release = 0.06s
+op3.from4 = 23.6%
+op4.on = On
+op4.ratio = 6
+op4.velocity = 6dB
+op4.decay = 0.15s
+op4.break = -60dB
+op4.sustain = -60dB
+op4.release = 0.075s
+op5.on = On
+op5.wave = Noise
+op5.tuning = Fixed
+op5.hertz = 4000Hz
+op5.output = 22%
+op5.decay = 0.01s
+op5.break = -60dB
+op5.sustain = -60dB
+op5.release = 0.005s
+level = 0dB
+
+[reverb]
+mode = Room
+decay = 0.9s
+mix = 15%

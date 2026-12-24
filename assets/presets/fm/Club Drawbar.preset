@@ -1,0 +1,60 @@
+chain
+category = keys organ
+character = hard digital short
+genres = house garage
+macro1 = Tone: fm.brightness 0%..200%
+macro3 = Shape: fm.times 35%..300%
+macro4 = Space: reverb.mix 0%..38.8%
+
+[fm]
+op1.attack = 0.001s
+op1.decay = 0.25s
+op1.break = -5dB
+op1.sustain = -5dB
+op1.release = 0.05s
+op1.from3 = 23.6%
+op2.on = On
+op2.ratio = 2
+op2.output = 48%
+op2.attack = 0.001s
+op2.decay = 0.12s
+op2.break = -14dB
+op2.sustain = -14dB
+op2.release = 0.05s
+op3.on = On
+op3.velocity = 8dB
+op3.attack = 0.001s
+op3.decay = 0.2s
+op3.break = -6dB
+op3.sustain = -6dB
+op3.release = 0.05s
+op4.on = On
+op4.ratio = 3
+op4.output = 62%
+op4.velocity = 4dB
+op4.decay = 0.13s
+op4.break = -60dB
+op4.sustain = -60dB
+op4.release = 0.065s
+op4.from5 = 21.9%
+op5.on = On
+op5.ratio = 3
+op5.velocity = 8dB
+op5.decay = 0.09s
+op5.break = -60dB
+op5.sustain = -60dB
+op5.release = 0.045s
+op6.on = On
+op6.ratio = 0.5
+op6.output = 48%
+op6.attack = 0.001s
+op6.decay = 0.3s
+op6.break = -6dB
+op6.sustain = -6dB
+op6.release = 0.05s
+level = 0dB
+
+[reverb]
+mode = Room
+decay = 0.9s
+mix = 14%

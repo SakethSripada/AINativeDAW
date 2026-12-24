@@ -1,0 +1,56 @@
+chain
+category = pad moving
+character = metallic evolving pulsing
+genres = techno ambient
+macro1 = Tone: fm.brightness 15%..170%
+macro2 = Movement: fm.mod1.amount 0%..160%, fm.mod2.amount 0%..160%
+macro4 = Space: reverb.mix 0%..65.2%
+
+[fm]
+op1.output = 90%
+op1.randomPhase = 100%
+op1.attack = 0.7s
+op1.decay = 1s
+op1.break = 0dB
+op1.sustain = 0dB
+op1.release = 1.5s
+op1.from2 = 35.7%
+op2.on = On
+op2.ratio = 1.41
+op2.randomPhase = 100%
+op2.attack = 1.5s
+op2.decay = 1s
+op2.break = 0dB
+op2.sustain = 0dB
+op2.release = 1.5s
+op3.on = On
+op3.ratio = 2
+op3.output = 50%
+op3.randomPhase = 100%
+op3.attack = 0.9s
+op3.decay = 1s
+op3.break = 0dB
+op3.sustain = 0dB
+op3.release = 1.5s
+op3.from4 = 35.7%
+op4.on = On
+op4.ratio = 3.53
+op4.randomPhase = 100%
+op4.attack = 2s
+op4.decay = 1s
+op4.break = 0dB
+op4.sustain = 0dB
+op4.release = 1.5s
+unison = 2
+unisonDetune = 12ct
+connections = LFO 1 > op1.from2 -22%, LFO 2 > op3.from4 -24%
+lfo1.sync = Tempo
+lfo1.length = 1/4D
+lfo2.sync = Tempo
+lfo2.length = 1/2
+level = 0dB
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 26%

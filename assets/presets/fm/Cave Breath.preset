@@ -1,0 +1,55 @@
+chain
+category = pad dark
+character = dark airy long
+genres = ambient film
+macro1 = Tone: fm.brightness 0%..200%
+macro3 = Breath: fm.op3.level -30dB..12dB
+macro4 = Space: reverb.mix 0%..82.8%
+
+[fm]
+op1.randomPhase = 100%
+op1.attack = 1.5s
+op1.decay = 1s
+op1.break = 0dB
+op1.sustain = 0dB
+op1.release = 2.5s
+op1.from2 = 30.9%
+op2.on = On
+op2.ratio = 0.5
+op2.randomPhase = 100%
+op2.attack = 2.5s
+op2.decay = 1s
+op2.break = 0dB
+op2.sustain = 0dB
+op2.release = 2.5s
+op3.on = On
+op3.wave = Noise
+op3.ratio = 2
+op3.output = 14%
+op3.attack = 2s
+op3.decay = 1s
+op3.break = 0dB
+op3.sustain = 0dB
+op3.release = 2.5s
+op4.on = On
+op4.ratio = 1.5
+op4.detune = -5ct
+op4.output = 26%
+op4.randomPhase = 100%
+op4.attack = 2.5s
+op4.decay = 1s
+op4.break = 0dB
+op4.sustain = 0dB
+op4.release = 2.5s
+unison = 3
+unisonDetune = 13ct
+connections = LFO 1 > filter1.cutoff 0.8oct
+lfo1.rate = 0.09Hz
+filter1.on = On
+filter1.cutoff = 750Hz
+level = 0dB
+
+[reverb]
+mode = Ambient
+decay = 7s
+mix = 34%

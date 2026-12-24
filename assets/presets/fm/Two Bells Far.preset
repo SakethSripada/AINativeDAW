@@ -1,0 +1,61 @@
+chain
+category = bell fm
+character = glassy long wide
+genres = ambient plugg
+note = C5
+macro1 = Tone: fm.brightness 40%..175%
+macro3 = Shape: fm.times 45%..260%
+macro4 = Space: reverb.mix 0%..74%
+
+[fm]
+op1.pan = -35%
+op1.decay = 4.5s
+op1.break = -60dB
+op1.sustain = -60dB
+op1.release = 1.5s
+op1.from2 = 43.7%
+op2.on = On
+op2.ratio = 3.5
+op2.velocity = 10dB
+op2.decay = 3.2s
+op2.break = -60dB
+op2.sustain = -60dB
+op2.release = 1.5s
+op3.on = On
+op3.detune = 6ct
+op3.output = 80%
+op3.pan = 35%
+op3.decay = 5s
+op3.break = -60dB
+op3.sustain = -60dB
+op3.release = 1.5s
+op3.from4 = 35.7%
+op4.on = On
+op4.ratio = 3.51
+op4.velocity = 10dB
+op4.decay = 2s
+op4.break = -60dB
+op4.sustain = -60dB
+op4.release = 1.5s
+op5.on = On
+op5.ratio = 2
+op5.detune = -4ct
+op5.output = 36%
+op5.decay = 3s
+op5.break = -60dB
+op5.sustain = -60dB
+op5.release = 1.2s
+op5.from6 = 28.2%
+op6.on = On
+op6.ratio = 7
+op6.velocity = 12dB
+op6.decay = 1s
+op6.break = -60dB
+op6.sustain = -60dB
+op6.release = 1s
+level = 0dB
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 30%

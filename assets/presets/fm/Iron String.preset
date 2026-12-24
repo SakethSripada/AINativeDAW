@@ -1,0 +1,42 @@
+chain
+category = bass fm
+character = metallic hard
+genres = techno rage
+macro1 = Tone: fm.brightness 20%..185%
+macro3 = Shape: fm.times 35%..280%
+
+[fm]
+op1.decay = 0.3s
+op1.break = -5dB
+op1.slope = 2.2s
+op1.sustain = -60dB
+op1.release = 0.07s
+op1.from2 = 35.7%
+op1.from3 = 23.6%
+op2.on = On
+op2.velocity = 8dB
+op2.decay = 0.4s
+op2.break = -7dB
+op2.slope = 1.8s
+op2.sustain = -60dB
+op2.release = 0.07s
+op2.from4 = 23.6%
+op3.on = On
+op3.ratio = 7.02
+op3.velocity = 14dB
+op3.decay = 0.05s
+op3.break = -14dB
+op3.slope = 0.6s
+op3.sustain = -60dB
+op3.release = 0.4s
+op4.on = On
+op4.ratio = 3.01
+op4.decay = 0.6s
+op4.break = -60dB
+op4.sustain = -60dB
+op4.release = 0.3s
+mode = Mono
+level = 0dB
+
+[saturator]
+drive = 5dB

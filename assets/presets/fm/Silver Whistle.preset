@@ -1,0 +1,44 @@
+chain
+category = lead whistle
+character = clean airy soft
+genres = rnb gfunk
+macro1 = Tone: fm.brightness 0%..200%
+macro2 = Vibrato: fm.mod1.amount 0%..200%
+macro3 = Breath: fm.op3.level -30dB..12dB
+macro4 = Space: reverb.mix 0%..43.2%
+
+[fm]
+op1.attack = 0.03s
+op1.decay = 0.2s
+op1.break = -1dB
+op1.sustain = -1dB
+op1.release = 0.12s
+op1.from2 = 14.1%
+op2.on = On
+op2.velocity = 8dB
+op2.attack = 0.03s
+op2.decay = 0.3s
+op2.break = -6dB
+op2.sustain = -6dB
+op2.release = 0.12s
+op3.on = On
+op3.wave = Noise
+op3.ratio = 5
+op3.output = 12%
+op3.attack = 0.02s
+op3.decay = 0.1s
+op3.break = -4dB
+op3.sustain = -4dB
+op3.release = 0.1s
+mode = Legato
+glideTime = 80ms
+connections = LFO 1 > pitch 0.35st
+lfo1.rate = 5.3Hz
+lfo1.delay = 0.2s
+lfo1.rise = 0.4s
+level = 0dB
+
+[reverb]
+mode = Plate
+decay = 1.8s
+mix = 16%

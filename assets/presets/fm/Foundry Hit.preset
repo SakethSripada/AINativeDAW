@@ -1,0 +1,39 @@
+chain
+category = drum perc
+character = metallic hard digital
+genres = techno garage
+macro1 = Tone: fm.brightness 15%..170%
+macro3 = Shape: fm.op1.decay 0.06s..0.7s
+macro4 = Space: reverb.mix 0%..43.2%
+macro5 = Pitch: fm.op1.hertz 200Hz..900Hz
+
+[fm]
+op1.tuning = Fixed
+op1.hertz = 410Hz
+op1.attack = 0.0005s
+op1.decay = 0.2s
+op1.break = -60dB
+op1.sustain = -60dB
+op1.release = 0.12s
+op1.from2 = 56.4%
+op2.on = On
+op2.tuning = Fixed
+op2.hertz = 733Hz
+op2.decay = 0.14s
+op2.break = -60dB
+op2.sustain = -60dB
+op2.release = 0.07s
+op2.from3 = 39.9%
+op3.on = On
+op3.tuning = Fixed
+op3.hertz = 1187Hz
+op3.decay = 0.08s
+op3.break = -60dB
+op3.sustain = -60dB
+op3.release = 0.04s
+level = 0dB
+
+[reverb]
+mode = Room
+decay = 0.9s
+mix = 16%

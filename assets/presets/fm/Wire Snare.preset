@@ -1,0 +1,50 @@
+chain
+category = drum snare
+character = bright noisy digital
+genres = trap drill
+macro1 = Tone: fm.op3.level -16dB..6dB
+macro3 = Shape: fm.op3.decay 0.07s..0.6s
+macro4 = Space: reverb.mix 0%..34.4%
+
+[fm]
+op1.tuning = Fixed
+op1.hertz = 185Hz
+op1.output = 80%
+op1.attack = 0.0005s
+op1.decay = 0.16s
+op1.break = -60dB
+op1.sustain = -60dB
+op1.release = 0.08s
+op1.from2 = 35.7%
+op2.on = On
+op2.tuning = Fixed
+op2.hertz = 331Hz
+op2.decay = 0.08s
+op2.break = -60dB
+op2.sustain = -60dB
+op2.release = 0.04s
+op3.on = On
+op3.wave = Noise
+op3.tuning = Fixed
+op3.hertz = 6000Hz
+op3.output = 64%
+op3.decay = 0.22s
+op3.break = -60dB
+op3.sustain = -60dB
+op3.release = 0.15s
+op4.on = On
+op4.tuning = Fixed
+op4.hertz = 280Hz
+op4.output = 40%
+op4.decay = 0.09s
+op4.break = -60dB
+op4.sustain = -60dB
+op4.release = 0.045s
+connections = Envelope 2 > op1.pitch 9st
+env2.decay = 0.03s
+level = 0dB
+
+[reverb]
+mode = Room
+decay = 0.9s
+mix = 12%

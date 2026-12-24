@@ -1,0 +1,42 @@
+chain
+category = drum tom
+character = deep warm short
+genres = afro techno
+macro1 = Tone: fm.op3.level -26dB..14dB, fm.brightness 10%..200%
+macro3 = Shape: fm.op1.decay 0.15s..1.2s
+macro4 = Space: reverb.mix 0%..34.4%
+macro5 = Pitch: fm.op1.hertz 70Hz..165Hz
+
+[fm]
+op1.tuning = Fixed
+op1.hertz = 98Hz
+op1.attack = 0.0005s
+op1.decay = 0.5s
+op1.break = -60dB
+op1.sustain = -60dB
+op1.release = 0.3s
+op1.from2 = 26.8%
+op2.on = On
+op2.tuning = Fixed
+op2.hertz = 157Hz
+op2.decay = 0.16s
+op2.break = -60dB
+op2.sustain = -60dB
+op2.release = 0.08s
+op3.on = On
+op3.wave = Noise
+op3.tuning = Fixed
+op3.hertz = 1800Hz
+op3.output = 26%
+op3.decay = 0.02s
+op3.break = -60dB
+op3.sustain = -60dB
+op3.release = 0.01s
+connections = Envelope 2 > op1.pitch 8st
+env2.decay = 0.07s
+level = 0dB
+
+[reverb]
+mode = Room
+decay = 0.9s
+mix = 12%

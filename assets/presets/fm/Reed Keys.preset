@@ -1,0 +1,47 @@
+chain
+category = keys electric piano
+character = nasal warm vintage
+genres = boombap lofi
+macro1 = Tone: fm.brightness 10%..200%
+macro2 = Movement: modulation.depth 0%..100%
+macro3 = Shape: fm.times 30%..200%
+
+[fm]
+op1.wave = Odd pair
+op1.keyTimes = 25%
+op1.decay = 0.4s
+op1.break = -7dB
+op1.slope = 2.6s
+op1.sustain = -60dB
+op1.release = 0.12s
+op1.from2 = 23.6%
+op2.on = On
+op2.ratio = 2
+op2.velocity = 16dB
+op2.keyTimes = 25%
+op2.decay = 0.35s
+op2.break = -9dB
+op2.slope = 2.2s
+op2.sustain = -60dB
+op2.release = 0.12s
+op3.on = On
+op3.detune = 4ct
+op3.output = 40%
+op3.decay = 1.2s
+op3.break = -60dB
+op3.sustain = -60dB
+op3.release = 0.12s
+op3.from4 = 25.2%
+op4.on = On
+op4.ratio = 5
+op4.velocity = 14dB
+op4.decay = 0.12s
+op4.break = -60dB
+op4.sustain = -60dB
+op4.release = 0.06s
+level = 0dB
+
+[modulation]
+type = Tremolo
+pulseRate = 5.6Hz
+depth = 40%

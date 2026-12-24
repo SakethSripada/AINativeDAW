@@ -1,0 +1,28 @@
+chain
+category = bass sub
+character = deep clean mono
+genres = trap drill
+macro1 = Tone: fm.brightness 0%..200%
+macro3 = Shape: fm.op1.sustain -40dB..0dB, fm.op1.decay 0.2s..2s
+macro5 = Dirt: saturator.drive 0dB..14dB
+
+[fm]
+op1.attack = 0.004s
+op1.decay = 0.4s
+op1.break = -2dB
+op1.sustain = -2dB
+op1.release = 0.09s
+op1.from2 = 20.9%
+op2.on = On
+op2.velocity = 10dB
+op2.attack = 0.004s
+op2.decay = 0.5s
+op2.break = -8dB
+op2.sustain = -8dB
+op2.release = 0.09s
+mode = Mono
+glideTime = 60ms
+level = 0dB
+
+[saturator]
+drive = 3dB

@@ -1,0 +1,57 @@
+chain
+category = brass section
+character = bright hard digital
+genres = pop house
+macro1 = Tone: fm.brightness 15%..170%
+macro3 = Shape: fm.op2.attack 0.01s..0.7s, fm.op4.attack 0.01s..0.8s
+macro4 = Space: reverb.mix 0%..47.6%
+
+[fm]
+op1.attack = 0.03s
+op1.decay = 0.4s
+op1.break = -2dB
+op1.sustain = -2dB
+op1.release = 0.12s
+op1.from2 = 42.8%
+op2.on = On
+op2.velocity = 12dB
+op2.attack = 0.07s
+op2.decay = 0.5s
+op2.break = -5dB
+op2.sustain = -5dB
+op2.release = 0.14s
+op3.on = On
+op3.detune = 9ct
+op3.output = 80%
+op3.attack = 0.04s
+op3.decay = 0.4s
+op3.break = -2dB
+op3.sustain = -2dB
+op3.release = 0.12s
+op3.from4 = 37.8%
+op4.on = On
+op4.velocity = 12dB
+op4.attack = 0.09s
+op4.decay = 0.5s
+op4.break = -5dB
+op4.sustain = -5dB
+op4.release = 0.14s
+op5.on = On
+op5.ratio = 2
+op5.output = 30%
+op5.attack = 0.04s
+op5.decay = 0.4s
+op5.break = -3dB
+op5.sustain = -3dB
+op5.release = 0.12s
+op5.from4 = 28.2%
+connections = Envelope 2 > pitch -0.5st
+env2.decay = 0.06s
+unison = 2
+unisonDetune = 8ct
+level = 0dB
+
+[reverb]
+mode = Plate
+decay = 1.8s
+mix = 18%

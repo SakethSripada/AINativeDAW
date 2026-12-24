@@ -1,4 +1,5 @@
 #include "FmTests.h"
+#include "dsp/devices/fm/FmAlgorithms.h"
 #include "dsp/devices/fm/FmGraph.h"
 #include "dsp/devices/fm/FmWaves.h"
 #include <catch2/catch_test_macros.hpp>
@@ -217,4 +218,39 @@ TEST_CASE ("copies of a unison are wide, detuned and no louder", "[dsp][fm]")
         right += (double) (eight.right[i] * eight.right[i]);
     }
     CHECK (same / std::sqrt (left * right) < 0.8);
+}
+
+TEST_CASE ("ready algorithms connect what they say and keep amounts", "[dsp][fm]")
+{
+    namespace p = fm::parameter;
+    std::vector<float> now;
+    for (auto& info : fm::parameterTable().info) now.push_back (info.defaultValue);
+
+    for (auto& algorithm : fm::algorithms())
+    {
+        INFO (algorithm.name);
+        CHECK (fm::findAlgorithm (algorithm.name) == &algorithm);
+        CHECK (! algorithm.heard.empty());
+
+        auto values = now;
+        for (auto& change : fm::changesFor (algorithm, values)) values[(std::size_t) change.index] = change.value;
+        CHECK (fm::changesFor (algorithm, values).empty());
+
+        // Everything that is on can be heard, by itself or through others.
+        fm::Graph::Inputs inputs {};
+        std::uint8_t heard = 0, on = 0;
+        for (int to = 0; to < fm::numOperators; ++to)
+        {
+            if (values[(std::size_t) p::of (to, p::isOn)] == 0.0f) continue;
+            on = (std::uint8_t) (on | 1u << to);
+            if (values[(std::size_t) p::of (to, p::output)] > 0.0f) heard = (std::uint8_t) (heard | 1u << to);
+            for (int by = 0; by < fm::numOperators; ++by)
+                if (values[(std::size_t) p::modulation (to, by)] > 0.0f) inputs[(std::size_t) to] = (std::uint8_t) (inputs[(std::size_t) to] | 1u << by);
+        }
+        CHECK (fm::Graph::of (inputs, heard).needed == on);
+    }
+
+    now[(std::size_t) p::of (1, p::isOn)] = 1;
+    now[(std::size_t) p::modulation (0, 1)] = 71;
+    for (auto& change : fm::changesFor (*fm::findAlgorithm ("two pairs"), now)) CHECK (change.index != p::modulation (0, 1));
 }

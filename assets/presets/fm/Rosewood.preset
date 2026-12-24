@@ -1,0 +1,48 @@
+chain
+category = pluck mallet
+character = woody short warm
+genres = afro house
+macro1 = Tone: fm.op2.level -26dB..8dB, fm.op3.level -26dB..8dB
+macro3 = Shape: fm.times 35%..300%
+macro4 = Space: reverb.mix 0%..47.6%
+
+[fm]
+op1.keyTimes = 45%
+op1.decay = 0.75s
+op1.break = -60dB
+op1.sustain = -60dB
+op1.release = 0.4s
+op2.on = On
+op2.ratio = 4
+op2.output = 44%
+op2.velocity = 7dB
+op2.keyTimes = 45%
+op2.decay = 0.2s
+op2.break = -60dB
+op2.sustain = -60dB
+op2.release = 0.15s
+op3.on = On
+op3.ratio = 10.1
+op3.output = 30%
+op3.velocity = 12dB
+op3.keyTimes = 45%
+op3.decay = 0.055s
+op3.break = -60dB
+op3.sustain = -60dB
+op3.release = 0.0275s
+op4.on = On
+op4.wave = Noise
+op4.tuning = Fixed
+op4.hertz = 1200Hz
+op4.output = 24%
+op4.velocity = 8dB
+op4.decay = 0.012s
+op4.break = -60dB
+op4.sustain = -60dB
+op4.release = 0.006s
+level = 0dB
+
+[reverb]
+mode = Room
+decay = 0.9s
+mix = 18%

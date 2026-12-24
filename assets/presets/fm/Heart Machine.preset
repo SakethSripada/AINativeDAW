@@ -1,0 +1,44 @@
+chain
+category = film pulse
+character = deep pulsing dark
+genres = film techno
+note = C3
+macro1 = Tone: fm.brightness 15%..200%
+macro3 = Shape: fm.times 50%..200%
+macro4 = Space: reverb.mix 0%..60.8%
+
+[fm]
+op1.ratio = 0.5
+op1.attack = 0.004s
+op1.decay = 0.28s
+op1.break = -60dB
+op1.slope = 0.22s
+op1.sustain = -60dB
+op1.release = 0.3s
+op1.loop = On
+op1.from2 = 35.7%
+op2.on = On
+op2.ratio = 0.5
+op2.attack = 0.004s
+op2.decay = 0.12s
+op2.break = -60dB
+op2.slope = 0.38s
+op2.sustain = -60dB
+op2.release = 0.3s
+op2.loop = On
+op3.on = On
+op3.output = 40%
+op3.attack = 0.004s
+op3.decay = 0.2s
+op3.break = -60dB
+op3.slope = 0.3s
+op3.sustain = -60dB
+op3.release = 0.3s
+op3.loop = On
+op3.from2 = 33.4%
+level = 0dB
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 24%

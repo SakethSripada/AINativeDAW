@@ -1,0 +1,73 @@
+chain
+category = keys piano
+character = lofi soft dark
+genres = lofi boombap
+macro1 = Tone: fm.brightness 25%..200%
+macro3 = Shape: fm.times 30%..200%
+macro4 = Space: reverb.mix 0%..34.4%
+macro5 = Dust: crush.rate 4kHz..30kHz
+
+[fm]
+op1.keyTimes = 45%
+op1.decay = 0.4s
+op1.break = -9dB
+op1.slope = 3.4s
+op1.sustain = -60dB
+op1.release = 0.15s
+op1.from2 = 29.6%
+op1.from3 = 16.7%
+op2.on = On
+op2.velocity = 14dB
+op2.keyTimes = 45%
+op2.decay = 0.3s
+op2.break = -10dB
+op2.slope = 2.4s
+op2.sustain = -60dB
+op2.release = 0.15s
+op2.from4 = 17.8%
+op3.on = On
+op3.ratio = 3
+op3.velocity = 12dB
+op3.decay = 0.5s
+op3.break = -60dB
+op3.sustain = -60dB
+op3.release = 0.25s
+op4.on = On
+op4.ratio = 2
+op4.decay = 0.8s
+op4.break = -60dB
+op4.sustain = -60dB
+op4.release = 0.4s
+op5.on = On
+op5.detune = 5ct
+op5.output = 52%
+op5.keyTimes = 45%
+op5.decay = 0.5s
+op5.break = -10dB
+op5.slope = 3s
+op5.sustain = -60dB
+op5.release = 0.15s
+op5.from2 = 25.2%
+op6.on = On
+op6.wave = Noise
+op6.tuning = Fixed
+op6.hertz = 900Hz
+op6.output = 30%
+op6.velocity = 8dB
+op6.decay = 0.03s
+op6.break = -60dB
+op6.sustain = -60dB
+op6.release = 0.015s
+filter1.on = On
+filter1.cutoff = 2400Hz
+filter1.keyTracking = 30%
+level = 0dB
+
+[crush]
+rate = 12kHz
+bits = 11
+
+[reverb]
+mode = Room
+decay = 0.9s
+mix = 12%

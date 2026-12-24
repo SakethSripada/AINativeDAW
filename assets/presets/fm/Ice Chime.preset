@@ -1,0 +1,46 @@
+chain
+category = bell chime
+character = bright glassy short
+genres = trap hyperpop
+note = C5
+macro1 = Tone: fm.brightness 20%..170%
+macro3 = Shape: fm.times 45%..260%
+macro4 = Space: reverb.mix 0%..65.2%
+
+[fm]
+op1.ratio = 2
+op1.output = 90%
+op1.decay = 1.1s
+op1.break = -60dB
+op1.sustain = -60dB
+op1.release = 0.5s
+op1.from2 = 36.8%
+op2.on = On
+op2.ratio = 5.4
+op2.velocity = 12dB
+op2.decay = 0.5s
+op2.break = -60dB
+op2.sustain = -60dB
+op2.release = 0.25s
+op3.on = On
+op3.ratio = 4
+op3.detune = 5ct
+op3.output = 52%
+op3.decay = 0.7s
+op3.break = -60dB
+op3.sustain = -60dB
+op3.release = 0.4s
+op3.from4 = 29.6%
+op4.on = On
+op4.ratio = 9.7
+op4.velocity = 14dB
+op4.decay = 0.25s
+op4.break = -60dB
+op4.sustain = -60dB
+op4.release = 0.125s
+level = 0dB
+
+[reverb]
+mode = Plate
+decay = 1.8s
+mix = 26%

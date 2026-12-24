@@ -4,13 +4,11 @@
 
 namespace daw::ui
 {
-namespace wavetable = dsp::wavetable;
 namespace polysynth = dsp::polysynth;
-namespace source = dsp::wavetable::source;
+namespace source = dsp::polysynth::source;
 
-int ModulationMap::targetFor (std::string_view id)
+int ModulationMap::targetFor (std::string_view id) const
 {
-    const auto& table = wavetable::parameterTable();
     for (std::size_t target = 1; target < table.destinations.size(); ++target)
         if (const int p = table.destinations[target].parameter; p >= 0 && table.info[(std::size_t) p].id == id) return (int) target;
     return 0;
@@ -23,13 +21,13 @@ juce::Colour ModulationMap::colorOf (int s)
     return color::on;
 }
 
-juce::String ModulationMap::nameOfSource (int s)                { return toJuce (wavetable::parameterTable().sourceNames[(std::size_t) s]); }
-juce::String ModulationMap::nameOfTarget (int t)                { return t == 0 ? juce::String ("None") : toJuce (wavetable::parameterTable().destinations[(std::size_t) t].name); }
+juce::String ModulationMap::nameOfSource (int s) const           { return toJuce (table.sourceNames[(std::size_t) s]); }
+juce::String ModulationMap::nameOfTarget (int t) const           { return t == 0 ? juce::String ("None") : toJuce (table.destinations[(std::size_t) t].name); }
 
-juce::String ModulationMap::amountText (const Connection& c)
+juce::String ModulationMap::amountText (const Connection& c) const
 {
     if (c.destination == 0) return {};
-    const auto scale = polysynth::amountScale (wavetable::parameterTable(), c.destination);
+    const auto scale = polysynth::amountScale (table, c.destination);
     const double amount = scale.amountOf (c.amount);
     const auto number = juce::String (amount, std::abs (amount) < 0.995 ? 2 : std::abs (amount) < 9.95 ? 1 : 0);
     return scale.isFactor() ? juce::String (juce::CharPointer_UTF8 ("\xc3\x97 ")) + number : (amount > 0 ? "+" : "") + number + " " + toJuce (scale.unit);
@@ -44,7 +42,7 @@ bool ModulationMap::update()
     if (auto now = builtIn->dataText (polysynth::text::connections); now != text)
     {
         text = std::move (now);
-        const auto parsed = polysynth::parseConnections (wavetable::parameterTable(), text);
+        const auto parsed = polysynth::parseConnections (table, text);
         connections = parsed.list != nullptr ? *parsed.list : polysynth::ConnectionList();
         isNew = true;
     }
@@ -52,7 +50,7 @@ bool ModulationMap::update()
     std::vector<Used> now;
     for (std::size_t slot = 0; slot < connections.slots.size(); ++slot)
         if (connections.slots[slot].isUsed())
-            now.push_back ({ (int) slot, connections.slots[slot], device.value (wavetable::parameter::amounts + (int) slot) * 0.01f });
+            now.push_back ({ (int) slot, connections.slots[slot], device.value (polysynth::parameter::amounts + (int) slot) * 0.01f });
 
     isNew = isNew || ! std::equal (now.begin(), now.end(), used.begin(), used.end(), [] (auto& a, auto& b) { return a.scale == b.scale; });
     used = std::move (now);
@@ -64,7 +62,7 @@ void ModulationMap::change (int slot, const Connection& c)
     update();
     auto changed = connections;
     changed.slots[(std::size_t) slot] = c;
-    device.changeProperties ({ { deviceRef (device.number), "connections", polysynth::printConnections (wavetable::parameterTable(), changed) } });
+    device.changeProperties ({ { deviceRef (device.number), "connections", polysynth::printConnections (table, changed) } });
 }
 
 void ModulationMap::set (int slot, const Connection& c, const juce::String& label)
@@ -84,7 +82,7 @@ void ModulationMap::connect (int from, int target)
     const auto slot = connections.freeSlot();
     if (! slot) return device.workspace.report (Error { "all 64 connections are in use" });
 
-    const auto scale = polysynth::amountScale (wavetable::parameterTable(), target);
+    const auto scale = polysynth::amountScale (table, target);
     const double amount = scale.unit == "oct" ? 2.0 : scale.unit == "x" ? 4.0 : scale.unit == "%" ? 0.5 * scale.full : 12.0;
     set (*slot, { from, target, source::none, (float) juce::jmin (1.0, scale.shareOf (amount)), 0.0f }, "Add modulation");
 }
@@ -131,9 +129,9 @@ public:
     Row (ShownDevice& d, ModulationMap& m, int s) : slot (s), device (d), map (m), amount (amountSpec()), curve (curveSpec())
     {
         std::vector<Dropdown::Item> sources, targets;
-        const auto& table = wavetable::parameterTable();
-        for (int i = 1; i < source::count; ++i)                         sources.push_back ({ i, ModulationMap::nameOfSource (i) });
-        for (int i = 1; i < (int) table.destinations.size(); ++i)       targets.push_back ({ i, ModulationMap::nameOfTarget (i) });
+        const auto& table = map.parameters();
+        for (int i = 1; i < source::count; ++i)                         sources.push_back ({ i, map.nameOfSource (i) });
+        for (int i = 1; i < (int) table.destinations.size(); ++i)       targets.push_back ({ i, map.nameOfTarget (i) });
         from.setItems (sources);
         to.setItems (std::move (targets));
         sources.insert (sources.begin(), { none, "None" });
@@ -208,11 +206,11 @@ private:
             auto c = now.connection;
             c.amount = (float) v;
             const auto scale = juce::roundToInt (now.scale * 100.0f);
-            return ModulationMap::amountText (c) + (scale == 100 ? juce::String() : ", " + juce::String (scale) + " %");
+            return map.amountText (c) + (scale == 100 ? juce::String() : ", " + juce::String (scale) + " %");
         };
         s.read = [this] (const juce::String& typed) -> std::optional<double>
         {
-            const auto& table = wavetable::parameterTable();
+            const auto& table = map.parameters();
             const auto scale = polysynth::amountScale (table, now.connection.destination);
             auto written = typed.removeCharacters (" +").upToFirstOccurrenceOf (",", false, false);
             if (written.isNotEmpty() && written.containsOnly ("-.0123456789")) written = scale.isFactor() ? "x" + written : written + toJuce (scale.unit);

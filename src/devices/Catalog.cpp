@@ -12,6 +12,7 @@
 #include "dsp/devices/drum/DrumDevice.h"
 #include "dsp/devices/eq/EqDevice.h"
 #include "dsp/devices/filter/FilterDevice.h"
+#include "dsp/devices/fm/FmDevice.h"
 #include "dsp/devices/gate/GateDevice.h"
 #include "dsp/devices/harmony/HarmonyDevice.h"
 #include "dsp/devices/humanize/HumanizeDevice.h"
@@ -70,6 +71,7 @@ std::vector<DeviceType>& types()
         { "slicer", "Slicer", "Cuts a loop into slices and puts each on its own key", make<dsp::SlicerDevice>, "Sampled", "chop loop break", prepareForSlicer },
         { "instrument", "Recorded Instrument", "Plays recorded pianos, guitars, basses, drum kits and orchestras from sound packs", make<sampled::InstrumentDevice>, "Sampled", "recorded multisample piano keys guitar strings brass sfz soundfont" },
         { "wavetable", "Synth", "Two unison wavetable oscillators, a sub and noise through two filters, with envelopes, LFOs and connections between them", makeSynth, "Synth", "synthesizer lead pad bass pluck keys" },
+        { "fm", "FM Synth", "Eight operators that modulate each other in any way, each with its own envelope, for bells, electric pianos, basses and plucks", make<dsp::FmDevice>, "Synth", "frequency phase modulation operator digital bell synthesizer electric piano" },
         { "arp", "Arpeggiator", "Plays the notes of held chords one after the other, in time with the song", make<dsp::ArpDevice>, "Notes", "arpeggio pattern sequence note effect midi" },
         { "chord", "Chord", "Turns single notes into chords, also those of the song's key, and strums them", make<dsp::ChordDevice>, "Notes", "chords harmony strum note effect midi" },
         { "scale", "Scale", "Keeps notes in a key and moves them by its steps", make<dsp::ScaleDevice>, "Notes", "key quantize transpose pitch note effect midi" },

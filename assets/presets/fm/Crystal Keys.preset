@@ -1,0 +1,62 @@
+chain
+category = keys digital
+character = bright glassy wide
+genres = pop hyperpop
+macro1 = Tone: fm.brightness 10%..190%
+macro3 = Shape: fm.times 30%..200%
+macro4 = Space: reverb.mix 0%..52%
+
+[fm]
+op1.decay = 0.7s
+op1.break = -10dB
+op1.slope = 3.4s
+op1.sustain = -60dB
+op1.release = 0.25s
+op1.from2 = 21.9%
+op2.on = On
+op2.ratio = 2
+op2.velocity = 12dB
+op2.decay = 1.6s
+op2.break = -60dB
+op2.sustain = -60dB
+op2.release = 0.6s
+op3.on = On
+op3.ratio = 2
+op3.detune = 5ct
+op3.output = 56%
+op3.pan = -40%
+op3.decay = 1.9s
+op3.break = -60dB
+op3.sustain = -60dB
+op3.release = 0.3s
+op3.from4 = 26.8%
+op4.on = On
+op4.ratio = 7
+op4.velocity = 14dB
+op4.decay = 0.4s
+op4.break = -60dB
+op4.sustain = -60dB
+op4.release = 0.2s
+op5.on = On
+op5.ratio = 2
+op5.detune = -5ct
+op5.output = 50%
+op5.pan = 40%
+op5.decay = 1.6s
+op5.break = -60dB
+op5.sustain = -60dB
+op5.release = 0.3s
+op5.from6 = 23.6%
+op6.on = On
+op6.ratio = 9
+op6.velocity = 14dB
+op6.decay = 0.3s
+op6.break = -60dB
+op6.sustain = -60dB
+op6.release = 0.15s
+level = 0dB
+
+[reverb]
+mode = Plate
+decay = 1.8s
+mix = 20%

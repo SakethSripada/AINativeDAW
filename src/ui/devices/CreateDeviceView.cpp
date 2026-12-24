@@ -1,5 +1,6 @@
 #include "ui/devices/GenericView.h"
 #include "ui/devices/eq/EqView.h"
+#include "ui/devices/fm/FmView.h"
 #include "ui/devices/plugins/PluginView.h"
 #include "ui/devices/sampled/InstrumentView.h"
 #include "ui/devices/views/Bass808View.h"
@@ -39,6 +40,7 @@ std::unique_ptr<DeviceView> createDeviceView (Workspace& workspace, const Device
     if (type == "compressor") return std::make_unique<CompressorView> (std::move (device));
     if (type == "drum") return std::make_unique<DrumView> (std::move (device));
     if (type == "wavetable") return std::make_unique<WavetableView> (std::move (device));
+    if (type == "fm") return std::make_unique<FmView> (std::move (device));
     if (type == "reverb") return std::make_unique<ReverbView> (std::move (device));
     if (type == "delay") return std::make_unique<DelayView> (std::move (device));
     if (type == "filter") return std::make_unique<FilterView> (std::move (device));

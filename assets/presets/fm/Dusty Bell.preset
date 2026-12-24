@@ -1,0 +1,53 @@
+chain
+category = bell fm
+character = dark lofi noisy
+genres = lofi boombap
+note = C5
+macro1 = Tone: fm.brightness 25%..185%
+macro3 = Shape: fm.times 45%..260%
+macro4 = Space: reverb.mix 0%..56.4%
+macro5 = Dust: crush.rate 4kHz..32kHz
+
+[fm]
+op1.decay = 2.4s
+op1.break = -60dB
+op1.sustain = -60dB
+op1.release = 0.8s
+op1.from2 = 34.5%
+op2.on = On
+op2.ratio = 3
+op2.velocity = 10dB
+op2.decay = 1s
+op2.break = -60dB
+op2.sustain = -60dB
+op2.release = 0.5s
+op3.on = On
+op3.ratio = 2
+op3.detune = 9ct
+op3.output = 40%
+op3.decay = 1.4s
+op3.break = -60dB
+op3.sustain = -60dB
+op3.release = 0.6s
+op3.from4 = 25.2%
+op4.on = On
+op4.ratio = 4.98
+op4.decay = 0.4s
+op4.break = -60dB
+op4.sustain = -60dB
+op4.release = 0.2s
+connections = LFO 1 > pitch 0.25st
+lfo1.rate = 0.8Hz
+lfo1.shape = Smooth random
+filter1.on = On
+filter1.cutoff = 3800Hz
+level = 0dB
+
+[crush]
+rate = 14kHz
+bits = 10
+
+[reverb]
+mode = Room
+decay = 0.9s
+mix = 22%

@@ -34,6 +34,26 @@ and plays the previous table until the new one is ready. Offline rendering waits
 **DC.** Each voice loses its DC before its envelope, and the sum loses it once more, both at 2 Hz so
 that the level and phase of a sub stay as they are.
 
+## FM Synth
+
+The id is `fm`. Eight operators turn each other's phase: `op1.from2` says how much operator 2 modulates 1,
+`op1.feedback` how much 1 modulates itself, and `op1.output` how much of 1 is heard. Any of them can be
+connected to any other, also in circles. `device.algorithm` and the menu above the picture connect them in
+one of the usual ways and keep amounts that are set. In the picture, sound runs from left to right.
+
+An amount is squared: 100 % turns the phase by up to two cycles (an index of 12.6), 50 % by half a cycle.
+Feedback of 56 % is a saw, and more becomes noise. `brightness` scales all amounts and `times` all operator
+envelopes after the attack, which makes both good for macros.
+
+Each operator has an envelope with two falls: to the break level in the decay time and from there to the
+sustain in the slope time. A note ends when all operators that are heard have faded. Envelope 1 of the
+engine lies over everything and stays open until it is used.
+
+An operator that modulates one with a higher number, or that is in a circle, arrives one and a half samples
+late, always, so that opening and closing a circle makes no jump (`FmGraph`, `FmRender.cpp`). Where
+sidebands would fold back into what one hears, the modulation is held back (`limitModulation`), so very high
+notes are purer than the settings say.
+
 ## Recorded Instrument
 
 The id is `instrument`. It plays a sound of a pack (`sound = core-piano/Concert Grand`) or an SFZ file
