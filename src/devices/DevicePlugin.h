@@ -3,6 +3,7 @@
 #include "devices/Catalog.h"
 #include "devices/DataLoader.h"
 #include "devices/NoteOutlet.h"
+#include "devices/SongKey.h"
 #include "dsp/core/Handoff.h"
 
 namespace daw::devices
@@ -139,6 +140,7 @@ private:
     std::unique_ptr<SampleLoader> loader;               // after the device, which it writes to
 
     std::unique_ptr<DataLoader> dataLoader;             // null for devices without texts
+    std::unique_ptr<SongKey> songKey;                   // for devices that follow it
 
     void loadSample();
     void loadText (const juce::Identifier&);

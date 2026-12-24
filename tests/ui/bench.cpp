@@ -305,6 +305,8 @@ std::string settingsFor (const std::string& device)
     if (device == "modulation") return "d.type = 'Phaser'\nd.feedback = 50\nd.range = 3\n";
     if (device == "crush") return "d.rate = 3000\nd.bits = 4\n";
     if (device == "shifter") return "d.shift = 180\nd.feedback = 40\n";
+    if (device == "tune") return "d.follow = off\nd.root = 'A'\nd.scale = 'Minor'\nd.retune = 5\nd.vibrato = 20\n";
+    if (device == "harmony") return "d.voice3.on = on\nd.voice3.pan = 80\nd.voice3.level = -16\n";
     if (device == "saturator") return "d.drive = 14\nd.curve = 'Tube'\n";
     return {};
 }
@@ -319,7 +321,17 @@ void save (juce::Component& c, const juce::File& file, float scale = 2.0f)
     std::cout << file.getFullPathName() << "\n";
 }
 
-/** Sends drums through an effect, so that its drawings have something to show. */
+/** A buzz that sings half-second notes a little beside their pitch, with vibrato. */
+float singAt (int position, double& phase)
+{
+    constexpr double notes[] { 57.35, 60.3, 61.75, 64.4, 62.2, 59.7 };
+    const double seconds = position / 48000.0, note = notes[(int) (seconds * 2.0) % 6] + 0.35 * std::sin (34.0 * seconds);
+    phase += 440.0 * std::exp2 ((note - 69.0) / 12.0) / 48000.0;
+    const double cycle = phase - std::floor (phase);
+    return std::fmod (seconds, 0.5) > 0.45 ? 0.0f : (float) (0.5 * std::exp (-6.0 * cycle) * std::sin (6.2832 * 5.0 * cycle) + 0.1 * (1.0 - 2.0 * cycle));
+}
+
+/** Sends drums through an effect, or a voice, so that its drawings have something to show. */
 void playThrough (const ui::ShownDevice& shown, juce::Random& random, int position)
 {
     auto& processor = *shown.processor<dsp::Processor>();
@@ -333,9 +345,17 @@ void playThrough (const ui::ShownDevice& shown, juce::Random& random, int positi
         processor.reset();
     }
 
+    static double phase = 0;
+    const bool isForVoices = devices::findType (processor.id())->category == "Vocal";
     std::array<float, 1200> left {};
     for (int i = 0; i < (int) left.size(); ++i)
     {
+        if (isForVoices)
+        {
+            left[(std::size_t) i] = singAt (position + i, phase);
+            continue;
+        }
+
         const int since = (position + i) % 12000;
         const bool isKick = (position + i) / 12000 % 2 == 0;
         left[(std::size_t) i] = std::exp (-(float) since / 2500.0f) * (isKick ? 0.9f * std::sin (0.009f * (float) since) : 0.7f * random.nextFloat() - 0.35f);
