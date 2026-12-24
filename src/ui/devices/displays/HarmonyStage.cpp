@@ -72,8 +72,8 @@ void HarmonyStage::drawSinger (juce::Graphics& g, juce::Point<float> at, const j
     const bool isSinging = pitch > 0.0f;
     if (isSinging)
     {
-        g.setGradientFill (juce::ColourGradient (tint.withAlpha (0.34f), at, tint.withAlpha (0.0f), at.translated (size * 2.6f, 0.0f), true));
-        g.fillEllipse (juce::Rectangle<float> (size * 5.2f, size * 5.2f).withCentre (at));
+        g.setGradientFill (juce::ColourGradient (tint.withAlpha (0.34f), at, tint.withAlpha (0.0f), at.translated (size * 1.9f, 0.0f), true));
+        g.fillEllipse (juce::Rectangle<float> (size * 3.8f, size * 3.8f).withCentre (at));
     }
 
     juce::Path shoulders;

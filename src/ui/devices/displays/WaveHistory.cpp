@@ -91,8 +91,20 @@ void WaveHistory::draw (juce::Graphics& g)
             const float top = juce::jmax (0.0f, middle() - heightOf (r.high)), bottom = juce::jmin (height, middle() - heightOf (r.low));
             return juce::Rectangle<float> (x, top, columnWidth, juce::jmax (0.0f, bottom - top));
         };
-        if (c.before.peak() > 0.002f) before.addWithoutMerging (bar (c.before));
-        if (c.after.peak() > 0.002f) after.addWithoutMerging (bar (c.after));
+        // What was there before only shows above and below what is left, so only that is filled.
+        const bool isLeft = c.after.peak() > 0.002f;
+        const auto left = bar (c.after);
+        if (isLeft) after.addWithoutMerging (left);
+        if (c.before.peak() > 0.002f)
+        {
+            const auto was = bar (c.before);
+            if (! isLeft) before.addWithoutMerging (was);
+            else
+            {
+                if (was.getY() < left.getY()) before.addWithoutMerging (was.withBottom (left.getY()));
+                if (was.getBottom() > left.getBottom()) before.addWithoutMerging (was.withTop (left.getBottom()));
+            }
+        }
 
         const float y = zero - juce::jlimit (-options.mostDb, options.mostDb, c.change) * perDb;
         if (i == 0) line.startNewSubPath (x, y);
