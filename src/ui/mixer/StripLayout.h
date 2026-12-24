@@ -7,17 +7,30 @@ namespace daw::ui
 {
 enum class StripWidth { narrow = 40, normal = 72, wide = 104 };
 
+/** What strips show, the same for all of them: as many rows as the fullest one uses, and only the
+    sections that the user wants to see. */
+struct StripRows
+{
+    int slots = 0, sends = 0;           // in use
+    bool hasInserts = true, hasSends = true, hasRouting = true;
+    bool isPeakBelow = false;           // the level: narrow strips have no room for it beside
+
+    bool operator== (const StripRows&) const = default;
+};
+
 /** Where the parts of a strip are. All strips and the labels beside them have the same height
-    and so the same rows. When there is little room, parts go in the order of how much they
-    are missed: the fader and mute stay to the end. */
+    and so the same rows. Lists take the rows that are in use, below a plus that stays where it is, and
+    everything else goes to the fader. When there is little room, parts go in the order of how much
+    they are missed: the fader and mute stay to the end. */
 struct StripLayout
 {
-    static constexpr int slotHeight = 20, slotStep = 22, mostSlots = 5, sendHeight = 15, sendStep = 17, visibleSends = 3;
+    static constexpr int addHeight = 18, slotHeight = 20, slotStep = 21, sendHeight = 15, sendStep = 17, sectionGap = 5;
+    static constexpr int lowestFader = 70, usualFader = 104;
 
-    juce::Rectangle<int> plate, color, name, slots, sends, pan, toggles, fader, level, peak, output;
-    int visibleSlots = 0;
+    juce::Rectangle<int> plate, color, name, addSlot, slots, addSend, sends, pan, toggles, fader, level, peak, output;
+    int visibleSlots = 0, visibleSends = 0;
 
-    StripLayout (juce::Rectangle<int> area, StripWidth width)
+    StripLayout (juce::Rectangle<int> area, StripWidth width, const StripRows& rows)
     {
         // Strips stand one pixel apart, and their texts start in line with the color mark.
         const bool isNarrow = width == StripWidth::narrow;
@@ -25,41 +38,67 @@ struct StripLayout
         const auto text = [&] (juce::Rectangle<int> row) { return row.withTrimmedLeft (textLeft).withTrimmedRight (isNarrow ? 2 : 1); };
         area.removeFromRight (1);
         plate = area.withTrimmedTop (1).withTrimmedBottom (1);
-        int spare = area.getHeight() - 4 - 22 - 70;
+
+        int spare = area.getHeight() - 4 - 22 - lowestFader;
         const auto take = [&] (int wanted) { const bool fits = spare >= wanted; if (fits) spare -= wanted; return fits; };
 
-        const bool hasToggles = take (22), hasLevel = take (18), hasPan = take (28), hasPeak = take (15);
-        int faderHeight = 70;
-        const auto growFader = [&] (int to) { const int by = juce::jlimit (0, juce::jmax (0, spare), to - faderHeight); faderHeight += by; spare -= by; };
-        const auto addSlots = [&] (int to) { while (visibleSlots < to && take (visibleSlots == 0 ? slotStep + 6 : slotStep)) ++visibleSlots; };
+        const bool hasToggles = take (22), hasLevel = take (18), hasPan = take (28), hasPeakRow = rows.isPeakBelow && take (14);
+        const bool showsInserts = rows.hasInserts && take (addHeight + sectionGap);
+        if (showsInserts && rows.slots > 0 && take (slotStep)) visibleSlots = 1;
+        int faderHeight = lowestFader + juce::jlimit (0, juce::jmax (0, spare), usualFader - lowestFader);
+        spare -= faderHeight - lowestFader;
+        const bool hasOutput = rows.hasRouting && take (19);
+        const bool showsSends = rows.hasSends && take (addHeight + sectionGap);
 
-        addSlots (2);
-        growFader (110);
-        const bool hasOutput = take (20);
-        const bool hasSends = take (visibleSends * sendStep + 6);
-        addSlots (3);
-        growFader (150);
-        addSlots (mostSlots);
+        // In a low mixer the lists take a little more than half of what is left, in turns.
+        for (int left = spare * 11 / 20;;)
+        {
+            const auto grow = [&] (int& visible, int wanted, int step)
+            {
+                if (visible >= wanted || left < step) return false;
+                ++visible;
+                left -= step;
+                spare -= step;
+                return true;
+            };
+
+            const bool hasSend = showsSends && grow (visibleSends, rows.sends, sendStep);
+            const bool hasSlot = showsInserts && grow (visibleSlots, rows.slots, slotStep);
+            if (! hasSend && ! hasSlot) break;
+        }
+
         faderHeight += juce::jmax (0, spare);
 
         color = area.removeFromTop (4).withTrimmedTop (3).withHeight (3).reduced (textLeft, 0);
         name = text (area.removeFromTop (22));
-        if (visibleSlots > 0)
+        const auto row = [&] (int height) { return area.removeFromTop (height).reduced (side, 0); };
+
+        if (showsInserts)
         {
-            slots = area.removeFromTop (visibleSlots * slotStep).reduced (side, 0);
-            area.removeFromTop (6);
+            addSlot = row (addHeight).withTrimmedBottom (2);
+            slots = row (visibleSlots * slotStep);
+            area.removeFromTop (sectionGap);
         }
-        if (hasSends)
+
+        if (showsSends)
         {
-            sends = area.removeFromTop (visibleSends * sendStep).reduced (side, 0);
-            area.removeFromTop (6);
+            addSend = row (addHeight).withTrimmedBottom (2);
+            sends = row (visibleSends * sendStep);
+            area.removeFromTop (sectionGap);
         }
-        if (hasPan) pan = area.removeFromTop (28).reduced (side, 0);
+
+        if (hasPan)     pan = row (28);
         if (hasToggles) toggles = area.removeFromTop (22).withTrimmedBottom (4).reduced (side + 1, 0);
-        fader = area.removeFromTop (faderHeight).reduced (side, 0);
-        if (hasLevel) level = text (area.removeFromTop (18).withTrimmedTop (3));
-        if (hasPeak) peak = text (area.removeFromTop (15));
-        if (hasOutput) output = text (area.removeFromTop (20));
+        fader = row (faderHeight);
+
+        if (hasLevel)
+        {
+            level = text (area.removeFromTop (18).withTrimmedTop (3));
+            if (! rows.isPeakBelow) peak = level.removeFromRight (level.getWidth() / 2).withTrimmedRight (3);
+        }
+
+        if (hasPeakRow) peak = text (area.removeFromTop (14));
+        if (hasOutput)  output = text (area.removeFromTop (19));
     }
 
     /** Fader caps travel between the middles of their end positions, and scale and meter with them. */
@@ -73,6 +112,12 @@ struct StripLayout
     {
         const int top = juce::roundToInt (yOf (6.0));
         return fader.withTop (top).withBottom (juce::jmax (top + 1, juce::roundToInt (yOf (-60.0))));
+    }
+
+    /** The marks of the scale that have room for a number. */
+    std::vector<int> marks() const
+    {
+        return fader.getHeight() < 150 ? std::vector { 6, 0, -6, -12, -24, -36 } : std::vector { 6, 3, 0, -3, -6, -9, -12, -18, -24, -30, -36, -48 };
     }
 
     juce::Rectangle<int> send (int row) const       { return sends.withHeight (sendHeight).translated (0, row * sendStep); }

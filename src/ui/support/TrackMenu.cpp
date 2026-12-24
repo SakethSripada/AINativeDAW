@@ -64,6 +64,17 @@ void showSourceMenu (Workspace& workspace, int number)
     sourceMenu (workspace, number).showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (220).withStandardItemHeight (24));
 }
 
+void setTrackColor (Workspace& workspace, int number, juce::Colour color)
+{
+    const auto hex = "#" + color.toDisplayString (false);
+    const auto& selected = workspace.selection.tracks();
+    if (selected.size() < 2 || ! workspace.selection.hasTrack (number)) return workspace.setProperty (trackRef (number), "color", hex);
+
+    juce::String script;
+    for (int n : selected) if (n > 0) script << toJuce (trackRef (n).toString()) << ".color = '" << hex << "'\n";
+    workspace.run ("Color of " + juce::String (selected.size()) + " tracks", script);
+}
+
 void showTrackMenu (Workspace& workspace, int number, std::function<void()> rename)
 {
     const auto* t = workspace.scene.track (number);
@@ -78,7 +89,7 @@ void showTrackMenu (Workspace& workspace, int number, std::function<void()> rena
         swatch->setFill (c.color);
         juce::PopupMenu::Item item (c.name);
         item.image = std::move (swatch);
-        item.action = [&workspace, number, hex = "#" + c.color.toDisplayString (false)] { workspace.setProperty (trackRef (number), "color", hex); };
+        item.action = [&workspace, number, color = c.color] { setTrackColor (workspace, number, color); };
         colors.addItem (std::move (item));
     }
 

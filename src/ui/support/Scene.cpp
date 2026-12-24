@@ -1,5 +1,7 @@
 #include "Scene.h"
+#include "commands/ChannelWidth.h"
 #include "commands/Properties.h"
+#include "commands/TrackSound.h"
 #include "devices/DevicePlugin.h"
 #include "model/Clips.h"
 #include "model/Patterns.h"
@@ -45,7 +47,7 @@ int Scene::update (const std::vector<commands::Change>& changes)
         switch (c.object.kind)
         {
             case Kind::track:
-                if (isValue && (c.property == "vol" || c.property == "pan")) { parts |= mixer; break; }
+                if (isValue && (c.property == "vol" || c.property == "pan" || c.property == "width")) { parts |= mixer; break; }
                 parts |= tracks | mixer;
                 if (! isValue || c.property == "place" || c.property == "group") allPatterns = allClips = true;
                 if (! isValue) parts |= devices;
@@ -71,8 +73,8 @@ int Scene::update (const std::vector<commands::Change>& changes)
 
             // Controls read the parameters they show; only what the lists say is kept here.
             case Kind::device:
-                if (! isValue || isSend (c.object.number)) parts |= mixer;
-                if (! isValue || c.property == "place" || c.property == "active" || c.property == "preset") parts |= devices;
+                if (! isValue || c.property == "width" || isSend (c.object.number)) parts |= mixer;
+                if (! isValue || c.property == "place" || c.property == "active" || c.property == "preset" || c.property == "sidechain") parts |= devices;
                 break;
         }
     }
@@ -205,7 +207,10 @@ void Scene::readTracks()
             item.volume = Project::levelOf (*v);
             item.isDown = commands::isDown (*v);
             item.pan = Project::panOf (*v) * 100.0;
+            item.width = commands::widthOf (project, { Kind::track, item.number });
         }
+
+        item.isDrums = ! item.isGroup && commands::kindOf (project, *t) == commands::TrackKind::drums;
 
         const auto plugins = t->pluginList.getPlugins();
         const int faderPlace = plugins.indexOf (fader);
@@ -234,6 +239,11 @@ void Scene::readTracks()
         trackPlaces[item.number] = trackItems.size();
         trackItems.push_back (std::move (item));
     }
+
+    // From the last up, so that the groups in a group are known before it.
+    for (auto& t : trackItems) if (t.isGroup) t.isDrums = t.children > 0;
+    for (auto t = trackItems.rbegin(); t != trackItems.rend(); ++t)
+        if (t->parent != 0 && ! t->isDrums) trackItems[trackPlaces[t->parent]].isDrums = false;
 
     receiverList.clear();
     for (auto& t : trackItems) if (receiving.count (t.number) > 0) receiverList.push_back (t.number);
@@ -268,6 +278,10 @@ void Scene::readDevices()
             item.isInstrument = plugin->isSynth();
             item.isActive = bypass != nullptr ? bypass->getCurrentExplicitValue() < 0.5f : plugin->isEnabled();
             item.isBroken = external != nullptr && external->getAudioPluginInstance() == nullptr;
+            item.canListen = plugin->canSidechain();
+            if (const auto source = plugin->getSidechainSourceID(); source.isValid())
+                if (const auto* track = te::findTrackForID (plugin->edit, source)) item.listensTo = Project::numberOf (track->state);
+            item.showsReduction = device != nullptr && device->showsReduction();
             deviceItems[number].push_back (std::move (item));
         }
     };

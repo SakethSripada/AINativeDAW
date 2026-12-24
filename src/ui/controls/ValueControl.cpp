@@ -162,7 +162,11 @@ void ValueControl::mouseDrag (const juce::MouseEvent& e)
 }
 
 void ValueControl::mouseUp (const juce::MouseEvent&)            { finishDrag (true); }
-void ValueControl::mouseDoubleClick (const juce::MouseEvent& e) { if (isEnabled() && ! e.mods.isAltDown()) showEditor(); }
+void ValueControl::mouseDoubleClick (const juce::MouseEvent& e) 
+{
+    if (! isEnabled() || e.mods.isAltDown()) return;
+    if (details.resetsOnDoubleClick) changeOnce (details.initial); else showEditor();
+}
 
 void ValueControl::finishDrag (bool shouldKeep)
 {
@@ -277,6 +281,7 @@ Hint ValueControl::hintAt (juce::Point<int>, juce::ModifierKeys mods)
 {
     if (mods.isShiftDown() && ! dragging) return { details.name + ", " + text(), { { "Drag", "Fine" }, { "Wheel", "Fine" } } };
     if (mods.isAltDown() && ! dragging)   return { details.name + ", " + text(), { { "Click", "Reset" } } };
+    if (details.resetsOnDoubleClick)      return { details.name + ", " + text(), { { "Drag", "Change" }, { "Shift drag", "Fine" }, { "Double click", "Reset" }, { "Right click", "Menu" } } };
     return { details.name + ", " + text(), { { "Drag", "Change" }, { "Shift drag", "Fine" }, { "Double click", "Type" }, { "Alt click", "Reset" } } };
 }
 

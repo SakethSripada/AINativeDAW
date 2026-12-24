@@ -1,27 +1,28 @@
 #include "MixerView.h"
-#include "commands/SendCommands.h"
 #include "commands/TrackCommands.h"
 #include "ui/devices/DeviceActions.h"
 #include "ui/support/TrackMenu.h"
 
+/** Which strips there are and where. MixerGestures.cpp has what they change together. */
 namespace daw::ui
 {
-MixerView::MixerView (Workspace& w) : workspace (w), master (w, *this, masterChannel), loudness (w)
+MixerView::MixerView (Workspace& w) : workspace (w), labels (w, *this), master (w, *this, masterChannel), masterPanel (w)
 {
     setTitle ("Mixer");
     setOpaque (true);
-    for (auto* c : std::initializer_list<juce::Component*> { &widths, &addGroup, &viewport, &master, &loudness }) addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<juce::Component*> { &widths, &inserts, &sends, &routing, &addGroup, &sendLevels, &labels, &viewport, &master, &masterPanel }) addAndMakeVisible (c);
     viewport.setViewedComponent (&content, false);
     viewport.setScrollBarsShown (false, true);
     viewport.setScrollBarThickness (12);
 
-    widths.setSelected (1);
-    widths.onChange = [this] (int i)
-    {
-        widthMode = std::array { StripWidth::narrow, StripWidth::normal, StripWidth::wide }[(std::size_t) i];
-        resized();
-        showCurrent();
-    };
+    widths.onChange = [this] (int i) { choose ([i] (auto& c) { c.width = std::array { StripWidth::narrow, StripWidth::normal, StripWidth::wide }[(std::size_t) i]; }); };
+    inserts.onClick = [this] { choose ([] (auto& c) { c.showsInserts = ! c.showsInserts; }); };
+    sends.onClick = [this] { choose ([] (auto& c) { c.showsSends = ! c.showsSends; }); };
+    routing.onClick = [this] { choose ([] (auto& c) { c.showsRouting = ! c.showsRouting; }); };
+    labels.onTurnsWidth = [this] { choose ([] (auto& c) { c.turnsWidth = ! c.turnsWidth; }); };
+    masterPanel.onTarget = [this] (int target) { choose ([target] (auto& c) { c.target = target; }); };
+    sendLevels.onClick = [this] { setSendOnFaders (0); };
+
     addGroup.onClick = [this]
     {
         // Selected strips go into it; the master can't.
@@ -35,6 +36,7 @@ MixerView::MixerView (Workspace& w) : workspace (w), master (w, *this, masterCha
     workspace.addListener (this);
     workspace.selection.addListener (this);
     workspace.clock.add (*this);
+    showChoices();
     rebuild();
 }
 
@@ -46,14 +48,64 @@ MixerView::~MixerView()
 }
 
 //==============================================================================
+void MixerView::setChoices (const MixerChoices& c)
+{
+    chosen = c;
+    showChoices();
+    resized();
+}
+
+void MixerView::choose (const std::function<void (MixerChoices&)>& change)
+{
+    change (chosen);
+    showChoices();
+    resized();
+    showCurrent();
+    if (onChoices) onChoices (chosen);
+}
+
+void MixerView::showChoices()
+{
+    widths.setSelected (chosen.width == StripWidth::narrow ? 0 : chosen.width == StripWidth::normal ? 1 : 2);
+    inserts.setToggleState (chosen.showsInserts, juce::dontSendNotification);
+    sends.setToggleState (chosen.showsSends, juce::dontSendNotification);
+    routing.setToggleState (chosen.showsRouting, juce::dontSendNotification);
+    masterPanel.setTarget (chosen.target);
+}
+
+/** Whether a group that it is in, however deep, shows as one strip. */
+bool MixerView::isHidden (const TrackItem& t) const
+{
+    for (const auto* p = workspace.scene.track (t.parent); p != nullptr; p = workspace.scene.track (p->parent)) if (folded.contains (p->number)) return true;
+    return false;
+}
+
+std::vector<int> MixerView::shownTracks() const
+{
+    std::vector<int> shown;
+    for (auto& t : workspace.scene.trackList()) if (! isHidden (t)) shown.push_back (t.number);
+    return shown;
+}
+
+void MixerView::setFolded (int number, bool shouldFold)
+{
+    if (shouldFold) folded.insert (number); else folded.erase (number);
+
+    // The strip that was clicked is still on the stack, but it is a group's own, which stays.
+    rebuild();
+}
+
 void MixerView::rebuild()
 {
-    const auto& tracks = workspace.scene.trackList();
+    // Drums are one strip until someone wants to see them all.
+    for (auto& t : workspace.scene.trackList())
+        if (t.isGroup && t.isDrums && t.children > 0 && seenDrums.insert (t.number).second) folded.insert (t.number);
+
     std::vector<std::unique_ptr<MixerStrip>> next;
 
-    for (auto& t : tracks)
+    for (int number : shownTracks())
     {
-        const auto old = std::find_if (strips.begin(), strips.end(), [&] (auto& s) { return s != nullptr && s->channel == t.number; });
+        const auto old = std::find_if (strips.begin(), strips.end(), [&] (auto& s) { return s != nullptr && s->channel == number; });
 
         if (old != strips.end())
         {
@@ -61,7 +113,7 @@ void MixerView::rebuild()
             continue;
         }
 
-        next.push_back (std::make_unique<MixerStrip> (workspace, *this, t.number));
+        next.push_back (std::make_unique<MixerStrip> (workspace, *this, number));
         next.back()->onRename = [this] (int track) { askForTrackName (workspace, *this, track); };
         content.addAndMakeVisible (*next.back());
     }
@@ -71,15 +123,41 @@ void MixerView::rebuild()
     resized();
 }
 
+StripRows MixerView::rowsNow() const
+{
+    StripRows r;
+    r.slots = (int) workspace.scene.devicesOn (masterChannel).size();
+    for (auto& s : strips) r.slots = juce::jmax (r.slots, (int) workspace.scene.devicesOn (s->channel).size());
+    r.sends = (int) workspace.scene.receivers().size();
+    r.hasInserts = chosen.showsInserts;
+    r.hasSends = chosen.showsSends;
+    r.hasRouting = chosen.showsRouting;
+    r.isPeakBelow = chosen.width == StripWidth::narrow;
+    return r;
+}
+
 void MixerView::sceneChanged (int parts)
 {
     if ((parts & (Scene::tracks | Scene::mixer | Scene::devices)) == 0) return;
 
-    const auto& tracks = workspace.scene.trackList();
-    const bool isSame = strips.size() == tracks.size() && std::equal (strips.begin(), strips.end(), tracks.begin(), [] (auto& s, auto& t) { return s->channel == t.number; });
-    if (! isSame) rebuild();
+    if (workspace.scene.track (receiverOnFaders) == nullptr) receiverOnFaders = 0;
+    const auto shown = shownTracks();
+    const bool isSame = std::equal (strips.begin(), strips.end(), shown.begin(), shown.end(), [] (auto& s, int number) { return s->channel == number; });
+    const bool hasNewDrums = std::any_of (workspace.scene.trackList().begin(), workspace.scene.trackList().end(), [&] (auto& t) { return t.isGroup && t.isDrums && t.children > 0 && ! seenDrums.contains (t.number); });
+    if (! isSame || hasNewDrums) rebuild();
+    else if (rowsNow() != shownRows) resized();
+    updateStrips();
+}
+
+void MixerView::updateStrips()
+{
     for (auto& s : strips) s->update();
     master.update();
+    masterPanel.update();
+    labels.repaint();
+    const auto* to = workspace.scene.track (receiverOnFaders);
+    sendLevels.setLabel (to != nullptr ? "Faders send to " + to->name : juce::String());
+    if (sendLevels.isVisible() != (to != nullptr)) resized();
 }
 
 void MixerView::selectionChanged()
@@ -91,10 +169,21 @@ void MixerView::selectionChanged()
 
 void MixerView::visibilityChanged()     { if (isVisible()) showCurrent(); }
 
+/** A track that was asked for by name comes out of its folded group. */
+void MixerView::reveal (const Destination& to)
+{
+    bool wasHidden = false;
+    for (const auto* t = workspace.scene.track (to.track); t != nullptr; t = workspace.scene.track (t->parent)) wasHidden = folded.erase (t->parent) > 0 || wasHidden;
+    if (wasHidden) rebuild();
+    showCurrent();
+}
+
 void MixerView::showCurrent()
 {
-    const auto* s = strip (workspace.selection.track());
-    if (s == nullptr || s == &master || isMouseButtonDown (true)) return;
+    // A track in a folded group shows as the group.
+    const MixerStrip* s = nullptr;
+    for (const auto* t = workspace.scene.track (workspace.selection.track()); t != nullptr && s == nullptr; t = workspace.scene.track (t->parent)) s = strip (t->number);
+    if (s == nullptr || isMouseButtonDown (true)) return;
     const auto shown = viewport.getViewArea();
     if (s->getX() < shown.getX())               viewport.setViewPosition (s->getX(), 0);
     else if (s->getRight() > shown.getRight())  viewport.setViewPosition (s->getRight() - shown.getWidth(), 0);
@@ -106,7 +195,7 @@ void MixerView::frame (double)
     const auto shown = viewport.getViewArea();
     for (auto& s : strips) if (s->getBounds().intersects (shown)) s->showLevels();
     master.showLevels();
-    loudness.showLoudness();
+    masterPanel.showLoudness();
 }
 
 MixerStrip* MixerView::strip (int channel) const
@@ -131,32 +220,43 @@ void MixerView::resized()
 {
     auto area = stripArea();
     auto bar = getLocalBounds().removeFromTop (size::toolbar).reduced (size::inset, 0).withSizeKeepingCentre (juce::jmax (0, getWidth() - 2 * size::inset), size::controlHeight);
-    widths.setBounds (bar.removeFromLeft (widths.idealWidth()));
-    bar.removeFromLeft (size::groupGap);
-    addGroup.setBounds (bar.removeFromLeft (addGroup.idealWidth()));
+    const auto place = [&] (juce::Component& c, int width, int gap)
+    {
+        c.setVisible (width <= bar.getWidth());
+        if (c.isVisible()) c.setBounds (bar.removeFromLeft (width));
+        bar.removeFromLeft (gap);
+    };
+    place (widths, widths.idealWidth(), size::groupGap);
+    place (inserts, inserts.idealWidth(), size::gap);
+    place (sends, sends.idealWidth(), size::gap);
+    place (routing, routing.idealWidth(), size::groupGap);
+    place (addGroup, addGroup.idealWidth(), size::groupGap);
+    if (receiverOnFaders != 0) place (sendLevels, sendLevels.idealWidth(), 0); else sendLevels.setVisible (false);
 
     area.removeFromRight (4);
     auto right = area.removeFromRight (masterWidth);
     area.removeFromRight (2);
-    area.removeFromLeft (labelWidth);
+    const auto left = area.removeFromLeft (MixerLabels::width);
 
-    const int each = (int) widthMode, total = each * (int) strips.size();
-    const int height = area.getHeight() - (total > area.getWidth() ? viewport.getScrollBarThickness() : 0);
+    shownRows = rowsNow();
+    const int each = (int) chosen.width, total = each * (int) strips.size();
+    const int height = juce::jmax (1, area.getHeight() - (total > area.getWidth() ? viewport.getScrollBarThickness() : 0));
     viewport.setBounds (area);
-    content.setSize (juce::jmax (1, total), juce::jmax (1, height));
+    content.setSize (juce::jmax (1, total), height);
 
     for (int x = 0; auto& s : strips)
     {
-        s->setWidthMode (widthMode);
-        s->setBounds (x, 0, each, height);
+        const juce::Rectangle<int> bounds (x, 0, each, height);
+        if (s->getBounds() == bounds) s->arrange(); else s->setBounds (bounds);
         x += each;
     }
 
-    master.setBounds (right.withHeight (height));
+    labels.setBounds (left.withHeight (height));
+    right.setHeight (height);
+    if (master.getBounds() == right) master.arrange(); else master.setBounds (right);
     const auto l = master.layout();
-    const auto space = l.sends.getUnion (l.pan).getUnion (l.toggles);
-    loudness.setVisible (space.getHeight() >= 22);
-    loudness.setBounds (space.translated (right.getX(), right.getY()).reduced (4, 0));
+    masterPanel.setBounds (l.addSend.getUnion (l.pan).getUnion (l.toggles).getUnion (l.fader).withTrimmedLeft (72).withTrimmedRight (4).translated (right.getX(), right.getY()));
+    scrollSends (0);
     repaint();
 }
 
@@ -165,124 +265,6 @@ void MixerView::paint (juce::Graphics& g)
     g.fillAll (color::panel);
     g.setColour (color::raised);
     g.fillRect (getLocalBounds().removeFromTop (size::toolbar));
-
-    const auto area = stripArea();
-    const StripLayout l (area.withHeight (master.getHeight()).withWidth (labelWidth), StripWidth::normal);
-    const auto label = [&] (const char* text, juce::Rectangle<int> row) { if (! row.isEmpty()) drawText (g, text, TextStyle::small, row.withX (size::inset).withWidth (labelWidth - size::inset - 2)); };
-    g.setColour (color::text3);
-    label ("Inserts", l.slots.withHeight (juce::jmin (l.slots.getHeight(), StripLayout::slotHeight)));
-    label ("Sends", l.sends.withHeight (juce::jmin (l.sends.getHeight(), StripLayout::sendHeight)));
-    label ("Pan", l.pan);
-    label ("Level", l.level);
-    label ("Peak", l.peak);
-    label ("Output", l.output);
-
-    for (int db : { 6, 0, -6, -12, -24, -36 })
-        drawText (g, db > 0 ? "+6" : juce::String (std::abs (db)), TextStyle::small, juce::Rectangle<int> (labelWidth - 32, juce::roundToInt (l.yOf (db)) - 7, 24, 14), juce::Justification::centredRight);
-}
-
-//==============================================================================
-void MixerView::beginChange (const juce::String& label)
-{
-    ValueControl::finishWheelEdit();
-    values.clear();
-    levelsBefore.clear();
-    for (int n : workspace.selection.tracks())
-        if (const auto* t = workspace.scene.track (n)) levelsBefore.push_back ({ n, t->volume });
-    sendBefore.reset();
-    change.emplace (workspace, label);
-}
-
-void MixerView::setLevel (int channel, double db)
-{
-    if (! change) return;
-    const auto* t = workspace.scene.track (channel);
-    const auto text = [] (double v) { return juce::String (juce::jlimit (-100.0, 6.0, v), 2).toStdString(); };
-    values = { { channelRef (channel), "vol", text (db) } };
-
-    const auto own = std::find_if (levelsBefore.begin(), levelsBefore.end(), [&] (auto& l) { return l.first == channel; });
-    if (t != nullptr && own != levelsBefore.end())
-        for (auto& [number, before] : levelsBefore)
-            if (number != channel) values.push_back ({ trackRef (number), "vol", text (before + db - own->second) });
-
-    if (const auto status = change->update (values); ! status) workspace.report (status.error());
-}
-
-void MixerView::setPan (int channel, double v)
-{
-    if (! change) return;
-    if (const auto status = change->update ({ { channelRef (channel), "pan", juce::String (juce::roundToInt (v)).toStdString() } }); ! status) workspace.report (status.error());
-}
-
-void MixerView::setSend (int from, int to, double db)
-{
-    if (! change) return;
-
-    // Looked up at the start: a send that this drag makes is made again by every step of it.
-    if (! sendBefore)
-    {
-        sendBefore = 0;
-        if (const auto* t = workspace.scene.track (from))
-            for (auto& s : t->sends) if (s.to == to) sendBefore = s.number;
-    }
-
-    const auto status = *sendBefore != 0 ? change->update ({ { deviceRef (*sendBefore), "level", juce::String (db, 2).toStdString() } })
-                                         : Status (Ok {});
-    if (! status) return workspace.report (status.error());
-    if (*sendBefore != 0) return;
-
-    if (const auto added = change->update<commands::SendAdd> ({ TrackRef { from }, TrackRef { to }, db, false }); ! added) workspace.report (added.error());
-}
-
-void MixerView::endChange (bool shouldKeep)
-{
-    toggled.clear();
-    toggleTo.clear();
-    if (change && shouldKeep) change->commit();
-    change.reset();
-}
-
-void MixerView::toggle (MixerStrip& s, bool isSolo)
-{
-    const auto* t = workspace.scene.track (s.channel);
-    if (t == nullptr || std::find (toggled.begin(), toggled.end(), s.channel) != toggled.end()) return;
-
-    if (toggled.empty())
-    {
-        beginChange (isSolo ? "Solo" : "Mute");
-        toggleTo = (isSolo ? t->solo : t->mute) ? "off" : "on";
-
-        // The button of one selected strip speaks for all of them.
-        if (workspace.selection.hasTrack (s.channel)) toggled = workspace.selection.tracks();
-    }
-
-    if (std::find (toggled.begin(), toggled.end(), s.channel) == toggled.end()) toggled.push_back (s.channel);
-    values.clear();
-    for (int n : toggled) if (n > 0) values.push_back ({ trackRef (n), isSolo ? "solo" : "mute", toggleTo.toStdString() });
-    if (const auto status = change->update (values); ! status) workspace.report (status.error());
-}
-
-void MixerView::dragSlot (int device, juce::Point<int> screenPosition)
-{
-    auto* over = stripAt (screenPosition);
-    if (slotDrag.over != nullptr && slotDrag.over != over) slotDrag.over->showInsertion (-1);
-    slotDrag = { device, over, over != nullptr ? over->insertionAt (over->getLocalPoint (nullptr, screenPosition)) : 0 };
-    if (over != nullptr) over->showInsertion (slotDrag.index);
-}
-
-void MixerView::dropSlot (juce::ModifierKeys mods)
-{
-    const auto drop = std::exchange (slotDrag, {});
-    if (drop.over == nullptr) return;
-    drop.over->showInsertion (-1);
-    placeDevice (workspace, drop.device, drop.over->channel, drop.index, mods.isAltDown());
-}
-
-bool MixerView::cancelSlotDrag()
-{
-    const auto drag = std::exchange (slotDrag, {});
-    if (drag.over != nullptr) drag.over->showInsertion (-1);
-    return drag.device != 0;
 }
 
 //==============================================================================
@@ -353,6 +335,12 @@ bool MixerView::stepBack()
     if (change)
     {
         endChange (false);
+        return true;
+    }
+
+    if (receiverOnFaders != 0)
+    {
+        setSendOnFaders (0);
         return true;
     }
 

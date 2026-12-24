@@ -71,7 +71,10 @@ void MainView::addViews()
     allViews.add (View::notes, std::move (notes));
     allViews.add (View::steps, std::make_unique<StepsView> (workspace));
     allViews.add (View::sound, std::make_unique<DevicesView> (workspace));
-    allViews.add (View::mixer, std::make_unique<MixerView> (workspace));
+    auto mixer = std::make_unique<MixerView> (workspace);
+    mixer->setChoices (MixerChoices::fromText (app.mixerChoices));
+    mixer->onChoices = [this] (const MixerChoices& c) { if (app.mixerChosen) app.mixerChosen (c.toText()); };
+    allViews.add (View::mixer, std::move (mixer));
 
     if (app.proposals != nullptr)
     {

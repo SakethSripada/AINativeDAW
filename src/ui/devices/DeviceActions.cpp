@@ -100,6 +100,27 @@ void openDevice (Workspace& w, int device)
     }
 }
 
+static juce::PopupMenu listenMenu (Workspace& w, int device)
+{
+    juce::PopupMenu menu;
+    const auto* d = w.scene.device (device);
+    if (d == nullptr) return menu;
+    const int own = w.scene.channelOf (device);
+    menu.addItem ("None", true, d->listensTo == 0, [&w, device] { w.setProperty (deviceRef (device), "sidechain", "none"); });
+    menu.addSeparator();
+
+    for (auto& t : w.scene.trackList())
+        if (t.number != own)
+            menu.addItem (juce::String::repeatedString ("   ", t.depth) + t.name, true, d->listensTo == t.number,
+                          [&w, device, source = toJuce (trackRef (t.number).toString())] { w.setProperty (deviceRef (device), "sidechain", source); });
+    return menu;
+}
+
+void showListenMenu (Workspace& w, int device)
+{
+    listenMenu (w, device).showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
+}
+
 void showDeviceMenu (Workspace& w, int device)
 {
     const auto* d = w.scene.device (device);
@@ -117,6 +138,7 @@ void showDeviceMenu (Workspace& w, int device)
 
     if (d->type.empty() && ! d->isBroken) add ("Open window", Icon::openWindow, {}, [&w, device] { openDevice (w, device); });
     add (d->isActive ? "Turn off" : "Turn on", Icon::power, {}, [&w, device] { toggleDevice (w, device); });
+    if (d->canListen) menu.addSubMenu ("Sidechain", listenMenu (w, device));
     if (const auto* type = devices::findType (d->type); type != nullptr && type->create()->changesNotes())
         add ("Write into patterns", Icon::none, {}, [&w, device] { w.perform<commands::DevicePrintNotes> ({ DeviceRef { device } }); });
     menu.addSeparator();

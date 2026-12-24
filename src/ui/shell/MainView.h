@@ -36,6 +36,8 @@ public:
         Layouts* layouts = nullptr;                         // must outlive the view; without it the layout ends with the view
         juce::String learnedHints;                          // of earlier sessions
         std::function<void (const juce::String&)> hintsLearned;
+        juce::String mixerChoices;                          // what it shows, also of earlier sessions
+        std::function<void (const juce::String&)> mixerChosen;
     };
 
     MainView (commands::Session&, Transport&, Host);

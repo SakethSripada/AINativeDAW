@@ -21,6 +21,9 @@ void openDevice (Workspace&, int device);
 
 void showDeviceMenu (Workspace&, int device);
 
+/** The tracks that a device can listen to in place of its own input. */
+void showListenMenu (Workspace&, int device);
+
 /** Saves what a built-in device is set to, and asks first if that takes the place of a preset of the user's. */
 void savePreset (Workspace&, int device, const juce::String& name, std::function<void()> onFailed = {});
 

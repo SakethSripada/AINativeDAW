@@ -14,6 +14,7 @@ const juce::String filePattern = juce::String ("*") + projectfile::extension;
 constexpr const char* placeSetting = "windowPlace";
 constexpr const char* layoutSetting = "layout";
 constexpr const char* hintsSetting = "hintsFollowed";
+constexpr const char* mixerSetting = "mixer";
 
 juce::File recoveryFolder (const juce::PropertiesFile& settings)     { return settings.getFile().getSiblingFile ("Recovery"); }
 }
@@ -97,6 +98,8 @@ void MainWindow::show (std::unique_ptr<Document> next, std::optional<Recovery::C
                                                   [this] { locateFiles(); } });
     host.layouts = &layouts;
     host.learnedHints = settingsFile.getValue (hintsSetting);
+    host.mixerChoices = settingsFile.getValue (mixerSetting);
+    host.mixerChosen = [this] (const juce::String& chosen) { settingsFile.setValue (mixerSetting, chosen); };
     host.hintsLearned = [this] (const juce::String& learned) { settingsFile.setValue (hintsSetting, learned); };
     setContentOwned (new ui::MainView (document->session(), document->transport(), std::move (host)), false);
     if (hadKeyboard) view()->takeFocus();

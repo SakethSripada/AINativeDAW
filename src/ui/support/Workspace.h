@@ -178,6 +178,7 @@ public:
     Result<typename Command::Out> update (const typename Command::Args& args)       { return workspace.session.updateGesture<Command> (args); }
 
     Status update (const std::vector<commands::Session::PropertyValue>& values)     { return workspace.session.updateGesture (values); }
+    Status update (const std::function<Status (commands::Transaction&)>& body)      { return workspace.session.updateGesture (body); }
 
     void commit()                           { if (std::exchange (isOpen, false)) workspace.session.commitGesture(); }
     void cancel()                           { if (std::exchange (isOpen, false)) workspace.session.cancelGesture(); }

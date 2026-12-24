@@ -166,6 +166,25 @@ raised things to press, sunk things that hold a value, sheets with gutters betwe
 draw only with these. What is drawn by the hundred is copied from small pictures in a bounded
 cache (`ImageCache.h`), and `PixelGrid` keeps lines on whole pixels at 125 and 150 %.
 
+### The mixer
+
+`StripLayout` places the parts of a strip, the same for all of them, from the height and from what is in use:
+the rows of the fullest strip, below a plus that never moves. The fader gets everything else, and at least 100
+pixels in a docked mixer. In a low one the lists scroll. `MixerChoices` (width, sections, loudness target) are
+kept as words in the settings; which groups are folded isn't kept, and groups of drums begin folded.
+
+- `MixerView` owns the strips and implements `StripGroup`, through which a strip does what others take part in.
+  A drag of a fader or a send moves every selected strip, as one gesture and so one undo step.
+- A row of sends stands for the same return in every strip, and `MixerLabels` names it once at the left. A click
+  on the name lets the faders set the sends to that return; Escape or the button above goes back.
+- Stereo width is the property `width` of a channel. It is that of its last Utility, and setting it adds one.
+- A slot shows what its device turns down (`DevicePlugin::reduction`), and a ring in the color of the track
+  that it listens to. Only slots and bars that differ by a pixel are painted again.
+- `matchLoudness` moves the limiter's gain, and once that is at zero the master's fader, by what the measured
+  loudness is away from the target. Limiting makes a song less loud than the gain says, so a second time gets closer.
+
+`daw_ui_bench mixer` times it with 100 strips whose meters all move, and with a folder draws it.
+
 `daw_ui_bench` times painting with 100 tracks and 5000 clips, and `daw_ui_bench shots
 <folder>` draws the views and a page with every control to images, neither of which needs a
 display. `daw_ui_bench kit` times single shapes, and `daw_ui_bench hand` measures scrolling, zooming,

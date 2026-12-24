@@ -14,6 +14,7 @@ struct ValueSpec
     std::function<std::optional<double> (const juce::String&)> read;    // for typing; plain numbers when empty
     double travel = 200.0;                                              // pixels of drag for the whole range
     std::optional<double> detent;                                       // a value that a drag rests at for a few pixels
+    bool resetsOnDoubleClick = false;                                   // where the value is typed somewhere else, as on its number
 
     static ValueSpec level (juce::String name);                         // a fader in decibels
     static ValueSpec pan (juce::String name);
