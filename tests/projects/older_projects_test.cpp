@@ -35,6 +35,13 @@ struct OlderProjects : test::SessionFixture
         return std::move (*project);
     }
 
+    /** The old answers, with the path of the file as this system writes it and in the quotes of an answer. */
+    juce::String answers() const
+    {
+        const auto path = work.getChildFile ("Tone.wav").getFullPathName().replace ("\\", "\\\\");
+        return dataFolder.getChildFile ("song.answers").loadFileAsString().replace ("@FOLDER@/Tone.wav", path);
+    }
+
     /** The answers of a project to the questions, which begin with ## in the file of the old ones. */
     static void compare (commands::Session& opened, const juce::String& answers)
     {
@@ -64,17 +71,17 @@ TEST_CASE_METHOD (OlderProjects, "a project of an older version opens with every
     const auto file = work.getChildFile ("Older.song"), again = work.getChildFile ("Again.song");
     REQUIRE (file.replaceWithText (text ("song.song")));
     commands::Session opened (open (file));
-    compare (opened, text ("song.answers"));
+    compare (opened, answers());
 
     // Clips that lay over others before go on playing with them.
     const auto script = [&] (const std::string& line) { const auto done = opened.run (line, {}); INFO (line); if (! done) FAIL (done.error().message); };
     script ("clip.move(c4, to=13); c3.mute = on; clip.copy(c1, to=20, over=cut); track.ungroup(t3)");
     REQUIRE (opened.undo());
-    compare (opened, text ("song.answers"));
+    compare (opened, answers());
 
     REQUIRE (projectfile::save (opened.project(), again));
     commands::Session reopened (open (again));
-    compare (reopened, text ("song.answers"));
+    compare (reopened, answers());
 }
 
 TEST_CASE_METHOD (OlderProjects, "a project of an older version sounds as if it had just been made", "[projects]")
