@@ -92,7 +92,11 @@ void PresetPicker::setOther (const juce::String& text, std::function<void()> run
     resized();
 }
 
-PresetPicker::~PresetPicker()       { if (workspace.onAudition) workspace.onAudition (nullptr); }
+PresetPicker::~PresetPicker()
+{
+    // The project may have been closed under the open picker.
+    if (safeWorkspace != nullptr && workspace.onAudition) workspace.onAudition (nullptr);
+}
 
 bool PresetPicker::canTakePlace (const PresetShelf::Entry& e) const     { return e.isInstrument == isInstrument && (isInstrument || e.preset.device == deviceType); }
 

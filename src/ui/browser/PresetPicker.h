@@ -69,6 +69,7 @@ private:
     };
 
     Workspace& workspace;
+    juce::WeakReference<Workspace> safeWorkspace { &workspace };
     const int device;
     const PresetShelf shelf;
     std::string deviceType;
