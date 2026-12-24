@@ -2,7 +2,6 @@
 #include "commands/Query.h"
 #include "engine/Export.h"
 #include "engine/ProjectFile.h"
-#include "engine/Transport.h"
 #include "plugins/PluginLibrary.h"
 #include "ui/PendingMessages.h"
 #include <catch2/catch_approx.hpp>
@@ -270,37 +269,29 @@ TEST_CASE_METHOD (Fixture, "parameters that a plugin gets later can be used", "[
     CHECK_THAT (read ("d1.Level.automation"), ContainsSubstring ("50 %"));
 }
 
-TEST_CASE_METHOD (Fixture, "a plugin can get other parameters while automation plays", "[plugins][clap]")
+TEST_CASE_METHOD (Fixture, "a plugin's parameters are never replaced while sound is worked out", "[plugins][clap]")
 {
-    auto& device = engine->getDeviceManager().getHostedAudioDeviceInterface();
-    device.initialise ({});
-    device.prepareToPlay (44100, 512);
-    engine->getDeviceManager().dispatchPendingUpdates();
+    run ("k = track.add('Keys'); device.add(k, 'Test Tone')");
+    auto& instance = *dynamic_cast<te::ExternalPlugin&> (*session.project().device (1)).getAudioPluginInstance();
+    CHECK (instance.getParameters().size() == 2);
 
-    run ("k = track.add('Keys'); d = device.add(k, 'Test Tone'); clip.add(k, at=1, len=16bar, notes='C4@1:16'); automation.set(d.Level, '1=\"0 %\" 16=\"200 %\"')");
-    Transport transport (session.project());
-    session.project().edit().getTransport().ensureContextAllocated (true);
-    transport.play();
-
-    std::atomic<bool> shouldStop { false };
-    std::atomic<int> blocks { 0 };
+    // Stands in for a long block, in which automation sets the parameters.
+    std::atomic<bool> hasBegun { false };
+    std::atomic<int> atTheEnd { 0 };
     std::thread audio ([&]
     {
-        juce::AudioBuffer<float> block (2, 512);
-        for (juce::MidiBuffer notes; ! shouldStop; ++blocks) { block.clear(); device.processBlock (block, notes); }
+        const juce::ScopedLock block (engine->getDeviceManager().deviceManager.getAudioCallbackLock());
+        hasBegun = true;
+        juce::Thread::sleep (500);
+        atTheEnd = instance.getParameters().size();
     });
 
-    for (int i = 0; i < 12; ++i)
-    {
-        run (i % 2 == 0 ? "d1.shape = square" : "d1.shape = sine");
-        test::handleMessagesFor (100);
-    }
-
-    shouldStop = true;
+    while (! hasBegun) juce::Thread::sleep (1);
+    run ("d1.shape = square");
+    test::handleMessagesFor (800);
     audio.join();
-    transport.stop();
-    CHECK (blocks > 0);
-    CHECK_THAT (read ("d1.Level.automation"), ContainsSubstring ("200 %"));
+    CHECK (atTheEnd == 2);
+    CHECK (instance.getParameters().size() == 3);
 }
 
 TEST_CASE_METHOD (Fixture, "a value that a CLAP plugin sets itself arrives", "[plugins][clap]")
