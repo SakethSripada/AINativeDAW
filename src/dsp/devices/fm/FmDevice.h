@@ -18,13 +18,18 @@ public:
     void prepare (const Setup&) override;
     void setParameter (std::size_t index, float value) override;
     double tailSeconds() const override;
+    std::span<const MeterInfo> meters() const override;
+    float meterValue (std::size_t) const override;
 
 private:
     std::unique_ptr<polysynth::VoiceSound> createSound() override;
     void refreshSound() override;
     void updateTail() override;
+    int voiceLimit() const override                                     { return affordable.load (std::memory_order_relaxed); }
+    void updateVoiceLimit();
 
     std::shared_ptr<fm::SharedState> shared;
     std::atomic<float> operatorRelease { 0.1f };
+    std::atomic<int> affordable { polysynth::maxVoices };
 };
 }

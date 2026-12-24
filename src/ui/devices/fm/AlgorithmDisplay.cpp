@@ -34,6 +34,9 @@ void AlgorithmDisplay::refresh()
     DeviceDisplay::refresh();
     notes.update (device, secondsNow());
 
+    const int most = juce::roundToInt (device.meter (1)), limit = most > 0 && (float) most < device.value ("voices") ? most : 0;
+    if (std::exchange (fewerNotes, limit) != limit) repaint();
+
     for (int i = 0; i < numOperators; ++i)
     {
         const float now = notes.latest() != nullptr && isOn[(std::size_t) i] ? operatorLevel (device, i, *notes.latest()) : 0.0f;
@@ -369,6 +372,13 @@ void AlgorithmDisplay::drawShape (juce::Graphics& g)
 
 void AlgorithmDisplay::draw (juce::Graphics& g)
 {
+    if (fewerNotes > 0)
+    {
+        g.setColour (color::text);
+        drawText (g, "At most " + juce::String (fewerNotes) + " notes at once", TextStyle::small,
+                  juce::Rectangle<int>::leftTopRightBottom ((int) outputEdge() - 160, 8, (int) outputEdge() - 8, 24), juce::Justification::centredRight);
+    }
+
     // Rings of light while an envelope is open.
     for (int i = 0; i < numOperators; ++i)
         if (const float bright = open[(std::size_t) i]; bright > 0.0f)

@@ -78,6 +78,11 @@ A circle is so sensitive that the last bit of a gain changes its waveform after 
 is therefore counted from the start of its ramp, not from where the host's block happens to begin. Once a note
 that was let go has ended, what a filter still gives out fades within two seconds, even if it whistles.
 
+**Notes at once.** Operators in a circle go sample by sample, which costs the most. So that no setting
+takes more than a core, many connections allow fewer notes than `voices` asks for (`voiceLimit()`), and the
+picture then says how many. The limit follows from the settings and the sample rate, never from the load, so a song
+sounds the same everywhere. No preset comes near it.
+
 ## Drum Kit
 
 The id is `kit`: a drum synth on each of 20 keys, those of the General MIDI drum map, so that a whole kit is

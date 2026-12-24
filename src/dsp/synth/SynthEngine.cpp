@@ -199,6 +199,7 @@ void SynthEngine::sharedTick()
     samplesToTick = samplesPerTick;
     patch.tick();
     refreshContext (true);
+    if (voiceLimit() < maxVoices) voices.limitTo (voiceLimit(), fadeSamples());
 
     const float follow = (float) onePoleCoefficient (bendSeconds, context.sampleRate / samplesPerTick);
 

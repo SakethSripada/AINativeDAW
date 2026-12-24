@@ -115,7 +115,7 @@ void SynthEngine::startVoice (const NoteEvent& e, double glideFrom)
     // Nobody hears a bend on its way while nothing sounds.
     if (! isPlaying()) jumpToTargets();
 
-    auto& voice = voices.claim (patch.whole (p::voices), fadeSamples());
+    auto& voice = voices.claim (std::min (patch.whole (p::voices), voiceLimit()), fadeSamples());
     voice.start ({ e.noteId, e.pitch, e.velocity, e.pan, e.bendSemitones, std::exchange (isOddNote, ! isOddNote) }, glideFrom, ((std::uint64_t) random.bits() << 32) | random.bits());
     soloVoice = &voice;
 

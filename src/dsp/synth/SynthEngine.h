@@ -41,6 +41,10 @@ protected:
         need to fade from what was set before. */
     virtual void refreshSound() = 0;
 
+    /** The most voices that one core can work out with these settings, which come before the wish for more. It
+        has to follow from the settings alone, so that a song sounds the same on every machine. */
+    virtual int voiceLimit() const                                                  { return maxVoices; }
+
     /** After a change of what decides how long notes can take to fade. */
     virtual void updateTail();
 

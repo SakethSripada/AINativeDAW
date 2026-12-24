@@ -166,3 +166,30 @@ TEST_CASE ("a source of the FM synth is dragged onto a knob, and a click shows i
     const auto shown = b.frame->settingsShown();
     CHECK (std::ranges::count (shown, std::string ("lfo1.rate")) == 1);
 }
+
+TEST_CASE_METHOD (FmRack, "the picture says when many connections allow fewer notes than are set", "[ui][devices][fm]")
+{
+    auto& device = dynamic_cast<devices::DevicePlugin&> (*session.project().device (1));
+    const auto limit = [&]
+    {
+        // Preparing gives the device its settings, as playing would.
+        device.baseClassInitialise ({ {}, 48000.0, 512 });
+        picture().refresh();
+        device.baseClassDeinitialise();
+        return picture().noteLimit();
+    };
+
+    REQUIRE (session.run ("d1.voices = 32", {}));
+    CHECK (limit() == 0);
+
+    std::string script;
+    for (int to = 1; to <= 8; ++to)
+    {
+        const auto op = "d1.op" + std::to_string (to);
+        script += op + ".on = On\n" + op + ".feedback = 20\n";
+        for (int by = 1; by <= 8; ++by) if (by != to) script += op + ".from" + std::to_string (by) + " = 20\n";
+    }
+    REQUIRE (session.run (script, {}));
+    CHECK (limit() > 6);
+    CHECK (limit() < 32);
+}
