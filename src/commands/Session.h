@@ -159,6 +159,9 @@ public:
     Status undo (const Author& author = "user");
     Status redo (const Author& author = "user");
 
+    /** Makes steps of changes that wait to become one, such as of a knob in a plugin's window. Undo and redo do so themselves. */
+    void finishChanges()                                { listeners.call ([] (Listener& l) { l.aboutToUndo(); }); }
+
     /** What undo would take back, oldest first. */
     const std::vector<Step>& undoableSteps() const      { return undoSteps; }
 

@@ -272,7 +272,7 @@ void Session::addToHistory (Step step)
 Status Session::undo (const Author& author)
 {
     if (gesture) return gestureInProgress (gesture->author);
-    listeners.call ([] (Listener& l) { l.aboutToUndo(); });
+    finishChanges();
 
     if (isTrialLast() && tried->didSomething)
     {
@@ -284,6 +284,8 @@ Status Session::undo (const Author& author)
     if (undoSteps.empty()) return Error { "there is nothing to undo" };
     const auto step = undoSteps.back();
     if (author != "user" && step.author != author) return Error { "the last change, " + quoteText (step.label) + ", was made by " + step.author };
+
+    if (! content->undo().canUndo()) return Error { "the change can't be undone any more" };
 
     if (tried && tried->revision == step.revision) tried.reset();
     content->edit().undo();
@@ -302,11 +304,13 @@ Status Session::undo (const Author& author)
 Status Session::redo (const Author& author)
 {
     if (gesture) return gestureInProgress (gesture->author);
-    listeners.call ([] (Listener& l) { l.aboutToUndo(); });
+    finishChanges();
     if (redoSteps.empty()) return Error { "there is nothing to redo" };
     const auto step = redoSteps.back();
     if (author != "user" && step.author != author) return Error { "the change to redo, " + quoteText (step.label) + ", was made by " + step.author };
     if (isTrialLast()) return withoutTrialMeanwhile ([&] { return redo (author); });
+
+    if (! content->undo().canRedo()) return Error { "the change can't be redone any more" };
 
     content->edit().redo();
     redoSteps.pop_back();
