@@ -1,0 +1,12 @@
+device = compressor
+category = dynamics control
+character = warm soft
+tags = vocal bass
+
+style = Opto
+threshold = -42dB
+ratio = 8:1
+attack = 45ms
+release = 500ms
+makeup = 7dB
+output = 11.8dB

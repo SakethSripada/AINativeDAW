@@ -1,0 +1,14 @@
+device = delay
+category = echo rhythm
+character = long airy
+tags = vocal duck
+
+leftNote = 1/2
+rightNote = 1/2
+feedback = 35%
+highCut = 4.5kHz
+lowCut = 300Hz
+duck = 14dB
+duckRelease = 350ms
+mix = 40%
+output = 4.4dB

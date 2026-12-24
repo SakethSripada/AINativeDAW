@@ -1,0 +1,10 @@
+device = saturator
+category = drive warm
+character = thick deep
+tags = bass 808 phone
+
+curve = Tube
+drive = 22dB
+lowLimit = 110Hz
+bias = 30%
+output = -1dB

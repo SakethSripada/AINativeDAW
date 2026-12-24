@@ -1,0 +1,38 @@
+chain
+category = pluck synth
+character = plucky bright wide
+genres = trance house
+macro1 = Tone: wavetable.filter1.cutoff 160Hz..1.4kHz
+macro2 = Movement: wavetable.osc1.detune 3.2ct..40ct
+macro3 = Shape: wavetable.env1.decay 0.18s..1.12s
+macro4 = Space: delay.mix 0%..44%, reverb.mix 0%..36%
+
+[wavetable]
+osc1.unison = 5
+osc1.detune = 16ct
+osc2.on = On
+osc2.position = 33.3%
+osc2.level = -10dB
+filter1.on = On
+filter1.type = Low pass 24
+filter1.cutoff = 400Hz
+filter1.resonance = 15%
+filter1.keyTracking = 50%
+env1.decay = 0.45s
+env1.sustain = -60dB
+env1.release = 0.3s
+env2.decay = 0.16s
+mod1.source = Envelope 2
+mod1.target = Filter 1 cutoff
+mod1.amount = 42%
+
+[delay]
+leftNote = 1/8D
+rightNote = 1/4
+mix = 22%
+feedback = 40%
+
+[reverb]
+mode = Hall
+mix = 18%
+output = 2.1dB

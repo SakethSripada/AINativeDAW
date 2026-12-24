@@ -1,4 +1,8 @@
 device = drum
-tags = rim acoustic
+category = drum rim
+character = clean woody
+genres = pop hiphop
+tags = acoustic
 
 model = Rim
+level = 3dB

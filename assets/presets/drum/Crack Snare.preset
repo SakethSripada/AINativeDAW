@@ -1,5 +1,7 @@
 device = drum
-tags = snare drill bright
+category = drum snare
+character = hard bright short
+genres = drill trap
 
 model = Snare
 transpose = 5st
@@ -8,3 +10,4 @@ snap = 95%
 body = 45%
 brightness = 35%
 drive = 8dB
+level = -4.1dB

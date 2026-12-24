@@ -1,0 +1,31 @@
+chain
+category = mix synth
+character = wide bright thick
+tags = synth lead
+
+[saturator]
+curve = Soft
+drive = 12dB
+
+[delay]
+sync = Off
+leftTime = 12ms
+rightTime = 19ms
+feedback = 0%
+modulationRate = 0.8Hz
+modulationDepth = 40%
+mix = 40%
+
+[eq]
+b1.on = On
+b1.type = High shelf
+b1.freq = 5kHz
+b1.gain = 4dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+lowCut = 250Hz
+duck = 5dB
+mix = 20%
+output = 3.4dB

@@ -1,0 +1,26 @@
+device = wavetable
+category = lead chip
+character = digital thin short
+genres = hyperpop pop
+macro1 = Tone: wavetable.osc1.position 40%..75%
+macro2 = Movement: wavetable.macro1 0%..100%
+macro3 = Shape: wavetable.env1.decay 0.1s..0.625s
+
+osc1.table = Pulse width
+osc1.position = 55%
+osc1.randomPhase = 0%
+mode = Mono
+env1.decay = 0.25s
+env1.sustain = -12dB
+lfo1.shape = Steps
+lfo1.sync = Tempo
+lfo1.length = 1/16
+lfo1.steps = 3
+lfo1.step1 = 0%
+lfo1.step2 = 33.3%
+lfo1.step3 = 58.3%
+mod1.source = LFO 1
+mod1.target = Pitch
+mod1.amount = 25%
+mod1.via = Macro 1
+level = -0.2dB

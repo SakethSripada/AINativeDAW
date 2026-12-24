@@ -1,0 +1,18 @@
+device = eq
+category = tone boost
+character = clean hard
+tags = bass 808 phone
+
+b1.on = On
+b1.type = Low shelf
+b1.freq = 55Hz
+b1.gain = -3dB
+b2.on = On
+b2.freq = 220Hz
+b2.gain = 8dB
+b2.q = 0.7
+b3.on = On
+b3.freq = 900Hz
+b3.gain = 9dB
+b3.q = 0.6
+output = -1.4dB

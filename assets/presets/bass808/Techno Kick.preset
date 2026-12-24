@@ -1,0 +1,19 @@
+device = bass808
+category = drum kick
+character = hard deep dirty
+genres = techno
+note = C2
+
+mode = One-shot
+decay = 380ms
+punch = 36st
+punchTime = 8ms
+drop = 4st
+dropTime = 70ms
+drive = 14dB
+driveCurve = Tube
+click = 35%
+clickTone = 2.5kHz
+tone = 7kHz
+harmonics = 0%
+level = -6.6dB

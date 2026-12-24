@@ -1,0 +1,18 @@
+device = eq
+category = tone character
+character = vintage lofi nasal
+tags = keys sample
+
+b1.on = On
+b1.type = Low cut
+b1.freq = 260Hz
+b1.slope = 24 dB/oct
+b2.on = On
+b2.freq = 900Hz
+b2.gain = 5dB
+b2.q = 1
+b3.on = On
+b3.type = High cut
+b3.freq = 4.5kHz
+b3.slope = 24 dB/oct
+output = -0.2dB

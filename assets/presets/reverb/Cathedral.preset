@@ -1,0 +1,13 @@
+device = reverb
+category = space hall
+character = deep long airy
+tags = vocal choir
+
+mode = Hall
+decay = 8s
+size = 200%
+predelay = 60ms
+lowDecay = 1.4:1
+highDecay = 0.6:1
+mix = 42%
+output = 4.3dB

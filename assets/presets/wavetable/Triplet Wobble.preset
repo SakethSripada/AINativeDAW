@@ -1,0 +1,27 @@
+device = wavetable
+category = bass wobble
+character = pulsing deep analog
+genres = dubstep
+macro1 = Tone: wavetable.filter1.cutoff 104Hz..910Hz
+macro2 = Movement: wavetable.mod1.amount 0%..60%
+macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.025s..0.2s
+
+osc1.table = Basic shapes
+osc1.position = 33.3%
+osc2.on = On
+osc2.fine = 9ct
+sub.octave = 0
+sub.level = -7dB
+mode = Legato
+filter1.on = On
+filter1.type = Ladder 24
+filter1.cutoff = 260Hz
+filter1.resonance = 35%
+filter1.drive = 10dB
+lfo1.sync = Tempo
+lfo1.length = 1/8T
+lfo1.shape = Sine
+mod1.source = LFO 1
+mod1.target = Filter 1 cutoff
+mod1.amount = 24%
+level = -5dB

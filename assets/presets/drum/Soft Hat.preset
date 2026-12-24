@@ -1,8 +1,11 @@
 device = drum
-tags = hat closed soft lofi
+category = drum hat
+character = soft lofi
+genres = lofi rnb
 
 model = Closed hat
 length = 90%
 snap = 20%
 brightness = -45%
 variation = 35%
+level = 9.7dB

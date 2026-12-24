@@ -1,0 +1,33 @@
+chain
+category = fx riser
+character = noisy bright long
+genres = trance techno trap
+
+[wavetable]
+osc1.level = -18dB
+osc1.unison = 5
+osc1.detune = 30ct
+noise.type = White
+noise.level = -6dB
+filter1.on = On
+filter1.type = Band pass 12
+filter1.cutoff = 250Hz
+filter1.resonance = 25%
+env1.attack = 3.6s
+env1.attackCurve = -60%
+env1.release = 0.05s
+env2.attack = 3.8s
+env2.attackCurve = -20%
+env2.sustain = 0dB
+mod1.source = Envelope 2
+mod1.target = Filter 1 cutoff
+mod1.amount = 50%
+mod2.source = Envelope 2
+mod2.target = Osc 1 pitch
+mod2.amount = 50%
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 30%
+output = 8dB

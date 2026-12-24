@@ -1,0 +1,7 @@
+device = timegate
+category = motion repeat
+character = evolving
+tags = drum reverse
+
+pattern = 7
+length = 1 Bar

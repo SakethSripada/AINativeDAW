@@ -1,8 +1,11 @@
 device = drum
-tags = hat closed short
+category = drum hat
+character = short clean
+genres = trap plugg
 
 model = Closed hat
 length = 30%
 snap = 80%
 body = 35%
 noise = 40%
+level = 7.7dB

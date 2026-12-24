@@ -1,8 +1,12 @@
 device = bass808
-tags = 808 bass drill glide
+category = bass 808
+character = long deep
+genres = drill
+tags = glide
 
 decay = 2600ms
 glideMode = Always
 glideTime = 140ms
 drive = 10dB
 harmonics = 30%
+level = -10dB

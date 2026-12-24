@@ -1,8 +1,11 @@
 device = drum
-tags = tom trap hard
+category = drum tom
+character = hard dirty
+genres = trap
 
 model = Tom
 transpose = 2st
 length = 70%
 snap = 80%
 drive = 10dB
+level = 2.1dB

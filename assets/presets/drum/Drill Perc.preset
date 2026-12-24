@@ -1,0 +1,12 @@
+device = drum
+category = drum perc
+character = woody short hard
+genres = drill afro
+
+model = Perc
+transpose = 7st
+length = 45%
+snap = 70%
+brightness = 20%
+drive = 6dB
+level = 4dB

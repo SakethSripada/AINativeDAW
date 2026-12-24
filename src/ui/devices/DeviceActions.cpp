@@ -126,7 +126,7 @@ void savePreset (Workspace& w, int device, const juce::String& name)
 {
     const auto* d = w.scene.device (device);
     if (d == nullptr) return;
-    const auto save = [safe = juce::WeakReference (&w), device, name] { if (safe != nullptr) safe->perform<commands::PresetSave> ({ DeviceRef { device }, name.toStdString(), {} }); };
+    const auto save = [safe = juce::WeakReference (&w), device, name] { if (safe != nullptr) safe->perform<commands::PresetSave> ({ { DeviceRef { device } }, name.toStdString() }); };
 
     const auto all = presets::all();
     const bool isTaken = std::any_of (all.begin(), all.end(), [&] (auto& p) { return p.device == d->type && ! p.isFactory && toJuce (p.name).equalsIgnoreCase (name); });

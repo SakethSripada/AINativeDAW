@@ -1,0 +1,43 @@
+chain
+category = mix vocal
+character = airy soft wide
+tags = vocal rnb
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 110Hz
+b2.on = On
+b2.freq = 2.8kHz
+b2.gain = -3dB
+b2.q = 1
+b3.on = On
+b3.type = High shelf
+b3.freq = 8kHz
+b3.gain = 7dB
+
+[compressor]
+style = Opto
+threshold = -34dB
+ratio = 3:1
+attack = 12ms
+release = 200ms
+makeup = 6dB
+
+[delay]
+leftNote = 1/4
+rightNote = 1/8D
+feedback = 30%
+highCut = 5kHz
+lowCut = 300Hz
+duck = 12dB
+mix = 20%
+
+[reverb]
+mode = Hall
+decay = 2.8s
+predelay = 45ms
+lowCut = 300Hz
+duck = 6dB
+mix = 24%
+output = 12.6dB

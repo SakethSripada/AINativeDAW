@@ -1,0 +1,11 @@
+device = saturator
+category = drive warm
+character = dirty warm
+tags = vocal
+
+curve = Soft
+drive = 16dB
+tone = 35%
+lowLimit = 250Hz
+mix = 70%
+output = -0.4dB

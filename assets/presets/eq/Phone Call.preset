@@ -1,0 +1,30 @@
+chain
+category = mix vocal
+character = nasal lofi dirty
+tags = vocal telephone
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 500Hz
+b1.slope = 36 dB/oct
+b2.on = On
+b2.freq = 1.7kHz
+b2.gain = 6dB
+b2.q = 1.2
+b3.on = On
+b3.type = High cut
+b3.freq = 3kHz
+b3.slope = 36 dB/oct
+
+[saturator]
+curve = Diode
+drive = 18dB
+
+[compressor]
+threshold = -30dB
+ratio = 8:1
+attack = 1ms
+release = 50ms
+makeup = 6dB
+output = 3.9dB

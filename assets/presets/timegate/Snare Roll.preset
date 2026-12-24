@@ -1,0 +1,8 @@
+device = timegate
+category = motion repeat
+character = digital hard pulsing
+tags = drum fill
+
+pattern = 17
+fade = 1ms
+output = -0.3dB

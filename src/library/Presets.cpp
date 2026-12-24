@@ -1,6 +1,6 @@
 #include "Presets.h"
 #include "FactoryPresets.h"
-#include "devices/Catalog.h"
+#include "PresetWords.h"
 
 namespace daw::presets
 {
@@ -57,36 +57,6 @@ std::vector<Preset>::iterator findUserPreset (const Preset& p)
 }
 }
 
-std::string Preset::toString() const
-{
-    auto text = "device = " + device + "\n";
-    if (! tags.empty()) text += "tags = " + tags + "\n";
-    text += "\n";
-    for (auto& [setting, value] : settings) text += setting + " = " + value + "\n";
-    return text;
-}
-
-Result<Preset> parse (std::string name, const juce::String& text)
-{
-    Preset preset;
-    preset.name = std::move (name);
-
-    for (const auto& line : juce::StringArray::fromLines (text))
-    {
-        if (line.trim().isEmpty() || line.trimStart().startsWithChar ('#')) continue;
-        const auto key = line.upToFirstOccurrenceOf ("=", false, false).trim().toStdString();
-        const auto value = line.fromFirstOccurrenceOf ("=", false, false).trim().toStdString();
-        if (key.empty() || value.empty()) return Error { "'" + line.toStdString() + "' is not a setting" };
-
-        if (key == "device")    preset.device = value;
-        else if (key == "tags") preset.tags = value;
-        else                    preset.settings.emplace_back (key, value);
-    }
-
-    if (devices::findType (preset.device) == nullptr) return Error { "it is for a device that this version doesn't have" };
-    return preset;
-}
-
 std::vector<Preset> readFolder (const juce::File& folder)
 {
     constexpr juce::int64 largest = 64 * 1024;          // anything bigger isn't a preset
@@ -109,15 +79,15 @@ std::vector<Preset> all()
 
 std::vector<Preset> search (std::string_view words)
 {
-    const auto wanted = juce::StringArray::fromTokens (toJuce (words), false);
-    auto presets = all();
+    std::vector<std::pair<int, Preset>> found;
 
-    std::erase_if (presets, [&] (const Preset& p)
-    {
-        const auto text = toJuce (p.name + " " + p.device + " " + std::string (devices::findType (p.device)->name) + " " + p.tags);
-        return std::any_of (wanted.begin(), wanted.end(), [&] (auto& word) { return ! text.containsIgnoreCase (word); });
-    });
+    for (auto& p : all())
+        if (const int fits = fit (p, words); fits > 0) found.emplace_back (fits, std::move (p));
 
+    std::stable_sort (found.begin(), found.end(), [] (auto& a, auto& b) { return a.first > b.first; });
+
+    std::vector<Preset> presets;
+    for (auto& [fits, preset] : found) presets.push_back (std::move (preset));
     return presets;
 }
 

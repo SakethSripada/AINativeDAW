@@ -1,0 +1,32 @@
+chain
+category = bell fm
+character = digital glassy long
+genres = plugg trap ambient
+macro1 = Tone: wavetable.osc1.modAmount 4.8%..42%
+macro3 = Shape: wavetable.env1.decay 1.04s..6.5s
+macro4 = Space: reverb.mix 0%..56%
+
+[wavetable]
+osc1.position = 100%
+osc1.randomPhase = 0%
+osc1.modMode = Phase
+osc1.modAmount = 12%
+osc2.on = On
+osc2.position = 100%
+osc2.octave = 1
+osc2.semitones = 10st
+osc2.fine = -20ct
+osc2.level = -60dB
+env1.decay = 2.6s
+env1.sustain = -60dB
+env1.release = 1.8s
+env2.decay = 0.8s
+mod1.source = Envelope 2
+mod1.target = Osc 1 modulation amount
+mod1.amount = 32%
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 28%
+output = -3.5dB

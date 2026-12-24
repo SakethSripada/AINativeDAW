@@ -1,0 +1,43 @@
+chain
+category = vocal choir
+character = vocal wide airy
+genres = drill trap film
+macro1 = Tone: wavetable.filter1.cutoff 1.68kHz..14.7kHz
+macro2 = Movement: wavetable.mod1.amount 0%..30%
+macro3 = Shape: wavetable.env1.attack 0.025s..0.625s, wavetable.env1.release 0.4s..3.2s
+macro4 = Space: reverb.mix 0%..49%
+
+[wavetable]
+osc1.table = Vowels
+osc1.position = 25%
+osc1.unison = 6
+osc1.detune = 14ct
+osc1.spread = 100%
+osc2.on = On
+osc2.table = Vowels
+osc2.position = 45%
+osc2.octave = 1
+osc2.level = -14dB
+osc2.unison = 4
+noise.type = Breath
+noise.level = -32dB
+env1.attack = 0.25s
+env1.release = 0.8s
+mod1.source = LFO 1
+mod1.target = Osc 1 position
+mod1.amount = 12%
+lfo1.rate = 0.2Hz
+mod2.source = LFO 2
+mod2.target = Pitch
+mod2.amount = 0.35%
+lfo2.rate = 5.1Hz
+lfo2.rise = 0.8s
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 4.2kHz
+
+[reverb]
+mode = Hall
+decay = 4s
+mix = 35%
+output = -9.2dB

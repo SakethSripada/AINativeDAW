@@ -1,6 +1,9 @@
 device = drum
-tags = tom high
+category = drum tom
+character = clean thin
+genres = pop film
 
 model = Tom
 transpose = 7st
 length = 80%
+level = -1dB

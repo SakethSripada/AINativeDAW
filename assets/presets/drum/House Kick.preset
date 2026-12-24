@@ -1,0 +1,13 @@
+device = drum
+category = drum kick
+character = hard deep short
+genres = house techno
+
+model = Kick
+transpose = 0st
+length = 105%
+snap = 60%
+noise = 30%
+drive = 10dB
+brightness = 10%
+level = 0.7dB

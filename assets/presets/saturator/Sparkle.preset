@@ -1,0 +1,11 @@
+device = saturator
+category = drive parallel
+character = bright airy
+tags = vocal exciter
+
+curve = Tanh
+drive = 24dB
+lowLimit = 2kHz
+mix = 60%
+tone = 40%
+output = -1.9dB

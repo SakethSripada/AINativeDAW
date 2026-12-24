@@ -1,7 +1,11 @@
 device = drum
-tags = perc conga latin high
+category = drum perc
+character = woody plucky
+genres = afro house
+tags = conga latin
 
 model = Perc
 transpose = 5st
 length = 80%
 snap = 65%
+level = 1.9dB

@@ -1,0 +1,14 @@
+device = reverb
+category = space special
+character = metallic short lofi
+tags = drum
+
+mode = Room
+decay = 0.7s
+size = 25%
+diffusion = 10%
+early = 100%
+highCut = 5kHz
+lowCut = 300Hz
+mix = 50%
+output = 4.8dB

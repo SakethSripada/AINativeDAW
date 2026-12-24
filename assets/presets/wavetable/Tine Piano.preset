@@ -1,0 +1,36 @@
+chain
+category = keys electric piano
+character = warm soft vintage
+genres = rnb lofi
+macro1 = Tone: wavetable.osc1.modAmount 4%..40%
+macro3 = Shape: wavetable.env1.decay 1s..6.25s
+macro5 = Dirt: saturator.drive 1dB..15dB
+
+[wavetable]
+osc1.position = 100%
+osc1.modMode = Phase
+osc1.modAmount = 10%
+osc2.on = On
+osc2.position = 100%
+osc2.octave = 3
+osc2.semitones = 10st
+osc2.fine = -31ct
+osc2.level = -60dB
+env1.decay = 2.5s
+env1.sustain = -60dB
+env1.release = 0.2s
+env2.decay = 0.16s
+mod1.source = Envelope 2
+mod1.target = Osc 1 modulation amount
+mod1.amount = 18%
+mod2.source = Envelope 2
+mod2.target = Osc 1 modulation amount
+mod2.amount = 12%
+mod2.via = Velocity
+sub.octave = 0
+sub.level = -12dB
+
+[saturator]
+curve = Tube
+drive = 5dB
+output = -7dB

@@ -1,0 +1,11 @@
+device = reverb
+category = space special
+character = detuned evolving
+tags = keys
+
+mode = Plate
+decay = 3s
+modulationRate = 2.4Hz
+modulationDepth = 100%
+mix = 60%
+output = 4dB

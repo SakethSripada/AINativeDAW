@@ -1,0 +1,13 @@
+device = reverb
+category = space ambient
+character = soft airy
+tags = vocal
+
+mode = Ambient
+decay = 3.5s
+size = 70%
+lowCut = 400Hz
+highDecay = 0.8:1
+modulationDepth = 45%
+mix = 30%
+output = 2.7dB

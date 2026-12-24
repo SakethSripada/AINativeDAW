@@ -1,0 +1,32 @@
+chain
+category = mix drum
+character = hard clean
+tags = drum
+
+[eq]
+b1.on = On
+b1.freq = 60Hz
+b1.gain = 3dB
+b1.q = 1
+b2.on = On
+b2.freq = 400Hz
+b2.gain = -5dB
+b2.q = 0.9
+b3.on = On
+b3.type = High shelf
+b3.freq = 8kHz
+b3.gain = 3dB
+
+[compressor]
+style = Punch
+threshold = -28dB
+ratio = 4:1
+attack = 20ms
+release = 70ms
+makeup = 4dB
+
+[saturator]
+curve = Clip
+drive = 8dB
+softness = 40%
+output = 1.7dB

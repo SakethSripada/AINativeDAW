@@ -1,0 +1,51 @@
+chain
+category = chords dub
+character = hollow evolving vintage
+genres = techno
+macro1 = Tone: wavetable.filter1.cutoff 400Hz..1.3kHz
+macro2 = Movement: wavetable.mod1.amount 0%..35%
+macro3 = Shape: wavetable.env1.decay 0.12s..0.75s
+macro4 = Space: delay.mix 20%..60%, reverb.mix 10%..40%
+macro5 = Dirt: saturator.drive 2.4dB..22dB
+
+[wavetable]
+osc1.position = 0%
+osc2.on = On
+osc2.position = 33.3%
+osc2.fine = 6ct
+filter1.on = On
+filter1.type = Band pass 24
+filter1.cutoff = 600Hz
+filter1.resonance = 30%
+env1.decay = 0.3s
+env1.sustain = -60dB
+env1.release = 0.2s
+mod1.source = LFO 1
+mod1.target = Filter 1 cutoff
+mod1.amount = 14%
+lfo1.rate = 0.07Hz
+lfo1.mode = Free
+noise.type = Pink
+noise.level = -30dB
+
+[saturator]
+curve = Tape
+drive = 12dB
+
+[delay]
+leftNote = 1/8D
+rightNote = 1/4
+mix = 45%
+feedback = 78%
+drive = 35%
+lowCut = 250Hz
+highCut = 2.5kHz
+diffusion = 35%
+modulationDepth = 20%
+
+[reverb]
+mode = Hall
+decay = 5s
+mix = 30%
+highCut = 5kHz
+output = 15.2dB

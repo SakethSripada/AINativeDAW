@@ -1,0 +1,6 @@
+device = limiter
+category = dynamics loud
+character = clean
+tags = mix master
+
+gain = 4dB

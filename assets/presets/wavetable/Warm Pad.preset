@@ -1,0 +1,38 @@
+chain
+category = pad warm
+character = warm analog long
+genres = rnb ambient pop
+macro1 = Tone: wavetable.filter1.cutoff 280Hz..2.45kHz
+macro2 = Movement: wavetable.mod1.amount 0%..37.5%
+macro3 = Shape: wavetable.env1.attack 0.07s..1.75s, wavetable.env1.release 0.9s..7.2s
+macro4 = Space: reverb.mix 0%..56%
+
+[wavetable]
+osc1.unison = 3
+osc1.detune = 10ct
+osc2.on = On
+osc2.table = Pulse width
+osc2.position = 30%
+osc2.unison = 3
+osc2.detune = 9ct
+osc2.level = -9dB
+filter1.on = On
+filter1.type = Low pass 24
+filter1.cutoff = 700Hz
+filter1.resonance = 8%
+env1.attack = 0.7s
+env1.release = 1.8s
+mod1.source = LFO 1
+mod1.target = Osc 2 position
+mod1.amount = 15%
+lfo1.rate = 0.3Hz
+mod2.source = LFO 2
+mod2.target = Filter 1 cutoff
+mod2.amount = 8%
+lfo2.rate = 0.08Hz
+
+[reverb]
+mode = Hall
+decay = 3.5s
+mix = 28%
+output = -11.2dB

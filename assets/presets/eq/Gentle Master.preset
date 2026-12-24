@@ -1,0 +1,29 @@
+chain
+category = mix master
+character = clean warm
+tags = master
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 25Hz
+b2.on = On
+b2.freq = 300Hz
+b2.gain = -1.5dB
+b2.q = 0.7
+b3.on = On
+b3.type = High shelf
+b3.freq = 9kHz
+b3.gain = 2dB
+
+[compressor]
+style = Glue
+threshold = -26dB
+ratio = 2:1
+attack = 30ms
+autoRelease = On
+sidechainLowCut = 100Hz
+makeup = 2dB
+
+[limiter]
+gain = 6dB

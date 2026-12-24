@@ -1,0 +1,34 @@
+chain
+category = mix vocal
+character = clean bright
+tags = vocal pop
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 90Hz
+b2.on = On
+b2.freq = 300Hz
+b2.gain = -3dB
+b2.q = 1.1
+b3.on = On
+b3.type = High shelf
+b3.freq = 9kHz
+b3.gain = 5dB
+
+[compressor]
+threshold = -30dB
+ratio = 3.5:1
+attack = 6ms
+release = 80ms
+knee = 8dB
+makeup = 6dB
+
+[reverb]
+mode = Plate
+decay = 1.4s
+predelay = 35ms
+lowCut = 250Hz
+duck = 5dB
+mix = 14%
+output = 7.4dB

@@ -1,0 +1,13 @@
+device = delay
+category = echo wash
+character = dark long evolving
+tags = keys pad
+
+leftNote = 1/4
+rightNote = 1/8D
+feedback = 70%
+diffusion = 90%
+highCut = 2.5kHz
+modulationDepth = 30%
+mix = 45%
+output = 3.1dB

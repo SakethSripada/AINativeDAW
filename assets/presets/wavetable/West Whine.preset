@@ -1,0 +1,32 @@
+chain
+category = lead mono
+character = thin clean vintage
+genres = gfunk hiphop
+macro1 = Tone: wavetable.filter1.cutoff 1.4kHz..12.2kHz
+macro2 = Movement: wavetable.mod1.amount 0%..2.8%
+macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.025s..0.2s
+macro4 = Space: delay.mix 0%..32%
+
+[wavetable]
+osc1.position = 100%
+osc2.on = On
+osc2.position = 0%
+osc2.level = -22dB
+mode = Legato
+glideMode = Always
+glideTime = 90ms
+filter1.on = On
+filter1.type = Low pass 24
+filter1.cutoff = 3.5kHz
+mod1.source = LFO 1
+mod1.target = Pitch
+mod1.amount = 0.7%
+lfo1.rate = 5.5Hz
+lfo1.delay = 0.25s
+lfo1.rise = 0.4s
+env1.attack = 0.01s
+
+[delay]
+mix = 16%
+feedback = 30%
+output = -4.8dB

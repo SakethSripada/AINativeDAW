@@ -1,0 +1,36 @@
+chain
+category = pluck mallet
+character = woody soft short
+genres = plugg lofi afro
+macro1 = Tone: wavetable.osc1.modAmount 0%..30%
+macro3 = Shape: wavetable.env1.decay 0.28s..1.75s
+macro4 = Space: reverb.mix 0%..36%
+
+[wavetable]
+osc1.position = 100%
+osc1.modMode = Phase
+osc1.modAmount = 0%
+osc2.on = On
+osc2.position = 100%
+osc2.octave = 2
+osc2.semitones = 5st
+osc2.level = -60dB
+env1.decay = 0.7s
+env1.sustain = -60dB
+env1.release = 0.5s
+env2.decay = 0.05s
+mod1.source = Envelope 2
+mod1.target = Osc 1 modulation amount
+mod1.amount = 38%
+noise.type = Breath
+noise.level = -60dB
+mod2.source = Envelope 3
+mod2.target = Noise level
+mod2.amount = 45%
+env3.decay = 0.012s
+
+[reverb]
+mode = Room
+decay = 0.9s
+mix = 18%
+output = 0.6dB

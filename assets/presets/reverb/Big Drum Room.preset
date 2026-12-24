@@ -1,0 +1,12 @@
+device = reverb
+category = space room
+character = thick wide long
+tags = drum
+
+mode = Room
+decay = 1.8s
+size = 150%
+early = 70%
+lowCut = 120Hz
+mix = 35%
+output = 3.5dB

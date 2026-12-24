@@ -1,6 +1,9 @@
 device = drum
-tags = hat open short drill
+category = drum open hat
+character = short
+genres = drill trap
 
 model = Open hat
 length = 40%
 snap = 65%
+level = 5.8dB

@@ -1,4 +1,8 @@
 device = drum
-tags = kick acoustic soft
+category = drum kick
+character = clean soft
+genres = pop hiphop
+tags = acoustic
 
 model = Kick
+level = -0.5dB

@@ -1,0 +1,32 @@
+chain
+category = texture chime
+character = glassy airy evolving
+genres = ambient plugg
+
+[wavetable]
+osc1.table = Glass
+osc1.position = 60%
+osc1.octave = 1
+mod1.source = LFO 1
+mod1.target = Osc 1 pitch
+mod1.amount = 25%
+lfo1.shape = Sample and hold
+lfo1.rate = 7Hz
+mod2.source = LFO 2
+mod2.target = Osc 1 level
+mod2.amount = 60%
+lfo2.shape = Saw down
+lfo2.rate = 7Hz
+env1.attack = 0.5s
+env1.release = 2s
+
+[delay]
+mix = 35%
+feedback = 60%
+diffusion = 50%
+
+[reverb]
+mode = Ambient
+decay = 8s
+mix = 50%
+output = -11.4dB

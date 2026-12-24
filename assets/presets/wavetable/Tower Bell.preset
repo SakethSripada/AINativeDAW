@@ -1,0 +1,34 @@
+chain
+category = bell tubular
+character = metallic long tense
+genres = film drill
+macro1 = Tone: wavetable.osc1.modAmount 8.8%..52%
+macro3 = Shape: wavetable.env1.decay 1.6s..10s
+macro4 = Space: reverb.mix 0%..60%
+
+[wavetable]
+osc1.position = 100%
+osc1.octave = 1
+osc1.modMode = Phase
+osc1.modAmount = 22%
+osc2.on = On
+osc2.position = 100%
+osc2.octave = 2
+osc2.semitones = 6st
+osc2.level = -60dB
+env1.decay = 4s
+env1.sustain = -60dB
+env1.release = 3s
+env2.decay = 2s
+mod1.source = Envelope 2
+mod1.target = Osc 1 modulation amount
+mod1.amount = 18%
+sub.wave = Sine
+sub.octave = 0
+sub.level = -14dB
+
+[reverb]
+mode = Hall
+decay = 4s
+mix = 30%
+output = -6.4dB

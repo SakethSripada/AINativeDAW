@@ -1,0 +1,16 @@
+device = bass808
+category = bass 808
+character = long warm deep
+genres = trap plugg
+macro1 = Tone: bass808.tone 250Hz..12.5kHz, bass808.harmonics 0%..90%
+macro3 = Shape: bass808.decay 1050ms..7000ms
+
+decay = 3500ms
+punch = 18st
+punchTime = 15ms
+drive = 12dB
+driveCurve = Soft
+harmonics = 35%
+tone = 5kHz
+glideTime = 90ms
+level = -11.6dB

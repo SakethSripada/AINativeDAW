@@ -1,0 +1,9 @@
+device = saturator
+category = drive fold
+character = dirty thick
+tags = bass 808
+
+curve = Fold
+drive = 18dB
+lowLimit = 80Hz
+output = -1dB

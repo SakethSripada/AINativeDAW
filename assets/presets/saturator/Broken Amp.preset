@@ -1,0 +1,11 @@
+device = saturator
+category = drive hard
+character = dirty lofi noisy
+tags = bass
+
+curve = Fold
+drive = 30dB
+bias = 60%
+lowLimit = 90Hz
+highLimit = 6kHz
+output = -3.8dB

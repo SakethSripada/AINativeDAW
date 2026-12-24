@@ -1,0 +1,11 @@
+device = filter
+category = tone character
+character = metallic hollow
+tags = drum resonator
+
+model = Comb
+cutoff = 220Hz
+resonance = 75%
+damping = 30%
+mix = 55%
+output = 3.1dB

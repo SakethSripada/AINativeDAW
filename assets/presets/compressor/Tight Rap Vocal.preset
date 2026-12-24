@@ -1,0 +1,12 @@
+device = compressor
+category = dynamics control
+character = hard mono
+tags = vocal
+
+threshold = -42dB
+ratio = 12:1
+attack = 0.5ms
+release = 25ms
+knee = 6dB
+makeup = 10dB
+output = 15.3dB

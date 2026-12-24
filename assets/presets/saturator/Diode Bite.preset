@@ -1,0 +1,10 @@
+device = saturator
+category = drive hard
+character = dirty nasal
+tags = keys guitar
+
+curve = Diode
+drive = 28dB
+tone = 30%
+bias = 40%
+output = -5.2dB

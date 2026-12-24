@@ -1,0 +1,37 @@
+chain
+category = lead sync
+character = bright digital hard
+genres = hyperpop
+macro2 = Movement: wavetable.osc1.detune 3.6ct..45ct
+macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.025s..0.2s
+macro4 = Space: delay.mix 0%..36%
+macro5 = Dirt: saturator.drive 1.8dB..19dB
+
+[wavetable]
+osc1.table = Sync lead
+osc1.position = 35%
+osc1.unison = 5
+osc1.detune = 18ct
+mode = Legato
+glideMode = Always
+glideTime = 45ms
+env2.attack = 0.01s
+env2.decay = 0.3s
+mod1.source = Envelope 2
+mod1.target = Osc 1 position
+mod1.amount = 35%
+mod2.source = Envelope 3
+mod2.target = Pitch
+mod2.amount = -25%
+env3.decay = 0.05s
+
+[saturator]
+curve = Clip
+drive = 9dB
+softness = 30%
+
+[delay]
+leftNote = 1/8
+rightNote = 1/8D
+mix = 18%
+output = -5.8dB

@@ -1,0 +1,20 @@
+chain
+category = drum snare
+character = hard bright short
+genres = drill
+
+[drum]
+model = Snare
+transpose = 2st
+length = 80%
+snap = 95%
+body = 75%
+brightness = 35%
+drive = 8dB
+noise = 65%
+
+[reverb]
+mode = Room
+decay = 0.7s
+mix = 40%
+output = -0.5dB

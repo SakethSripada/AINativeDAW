@@ -1,0 +1,11 @@
+device = delay
+category = echo wide
+character = wide bright
+tags = keys lead ping-pong
+
+mode = Ping-pong
+leftNote = 1/8
+rightNote = 1/8
+feedback = 50%
+mix = 32%
+output = 3.2dB

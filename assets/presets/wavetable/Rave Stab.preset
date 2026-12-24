@@ -1,0 +1,38 @@
+chain
+category = chords rave
+character = hard short dirty
+genres = dnb hyperpop
+macro1 = Tone: wavetable.filter1.cutoff 280Hz..2.45kHz
+macro2 = Movement: wavetable.osc1.detune 2.8ct..35ct
+macro3 = Shape: wavetable.env1.decay 0.14s..0.875s
+macro4 = Space: reverb.mix 0%..36%
+macro5 = Dirt: saturator.drive 1.6dB..18dB
+
+[wavetable]
+osc1.unison = 3
+osc1.detune = 14ct
+osc2.on = On
+osc2.position = 33.3%
+osc2.semitones = 7st
+osc2.level = -9dB
+filter1.on = On
+filter1.type = Low pass 24
+filter1.cutoff = 700Hz
+filter1.resonance = 30%
+env1.decay = 0.35s
+env1.sustain = -60dB
+env1.release = 0.12s
+env2.decay = 0.2s
+mod1.source = Envelope 2
+mod1.target = Filter 1 cutoff
+mod1.amount = 34%
+
+[saturator]
+curve = Clip
+drive = 8dB
+
+[reverb]
+mode = Plate
+decay = 1.2s
+mix = 18%
+output = 0.4dB

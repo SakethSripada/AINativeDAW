@@ -1,0 +1,28 @@
+chain
+category = mix vocal
+character = wide thick
+tags = vocal double hook
+
+[compressor]
+threshold = -32dB
+ratio = 4:1
+attack = 4ms
+release = 80ms
+makeup = 7dB
+
+[delay]
+sync = Off
+leftTime = 17ms
+rightTime = 26ms
+feedback = 0%
+modulationRate = 0.6Hz
+modulationDepth = 40%
+mix = 50%
+lowCut = 200Hz
+
+[reverb]
+mode = Plate
+decay = 1.8s
+lowCut = 300Hz
+mix = 20%
+output = 11dB

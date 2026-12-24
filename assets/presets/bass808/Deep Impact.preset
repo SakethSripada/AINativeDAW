@@ -1,0 +1,22 @@
+chain
+category = fx impact
+character = deep long hard
+genres = film trap
+
+[bass808]
+mode = One-shot
+decay = 3500ms
+punch = 36st
+punchTime = 40ms
+drop = 8st
+dropTime = 300ms
+drive = 16dB
+click = 60%
+clickTime = 12ms
+
+[reverb]
+mode = Hall
+decay = 5s
+mix = 35%
+lowCut = 40Hz
+output = -7.8dB

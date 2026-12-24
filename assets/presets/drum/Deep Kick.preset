@@ -1,5 +1,7 @@
 device = drum
-tags = kick house long
+category = drum kick
+character = deep long soft
+genres = house
 
 model = Kick
 transpose = -3st

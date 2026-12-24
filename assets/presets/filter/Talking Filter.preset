@@ -1,0 +1,13 @@
+device = filter
+category = tone vowel
+character = vocal evolving
+tags = keys lead vowel
+
+model = Formant
+cutoff = 1kHz
+resonance = 50%
+morph = 20%
+lfoAmount = 7st
+lfoDivision = 1/2
+mix = 80%
+output = 11.4dB

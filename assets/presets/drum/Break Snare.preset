@@ -1,0 +1,22 @@
+chain
+category = drum snare
+character = hard thick long
+genres = dnb
+
+[drum]
+model = Snare
+transpose = 1st
+length = 95%
+body = 80%
+snap = 80%
+noise = 70%
+drive = 9dB
+
+[compressor]
+style = Punch
+threshold = -18dB
+ratio = 4:1
+attack = 8ms
+release = 70ms
+makeup = 3dB
+output = -7.2dB

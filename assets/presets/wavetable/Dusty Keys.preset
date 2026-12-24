@@ -1,0 +1,43 @@
+chain
+category = keys lofi
+character = lofi noisy vintage
+genres = lofi boombap
+macro1 = Tone: wavetable.filter1.cutoff 400Hz..6kHz, wavetable.osc2.level -40dB..-10dB
+macro2 = Movement: wavetable.mod1.amount 0%..1.2%
+macro3 = Shape: wavetable.env1.decay 0.64s..4s
+macro5 = Dirt: saturator.drive 1.6dB..18dB
+
+[wavetable]
+osc1.position = 66.7%
+osc2.on = On
+osc2.position = 100%
+osc2.octave = 1
+osc2.level = -18dB
+env1.decay = 1.6s
+env1.sustain = -60dB
+env1.release = 0.2s
+mod1.source = LFO 1
+mod1.target = Pitch
+mod1.amount = 0.3%
+lfo1.rate = 0.7Hz
+lfo1.shape = Smooth random
+lfo1.mode = Free
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 1.7kHz
+noise.type = Crackle
+noise.level = -30dB
+noise.route = Direct
+
+[saturator]
+curve = Tape
+drive = 8dB
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 120Hz
+b2.on = On
+b2.type = High cut
+b2.freq = 5kHz
+output = -4.8dB

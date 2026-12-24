@@ -1,0 +1,18 @@
+chain
+category = bass sub
+character = deep clean mono
+genres = trap drill dnb
+macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.04s..0.32s
+macro5 = Dirt: saturator.drive 0.8dB..14dB
+
+[wavetable]
+osc1.position = 100%
+mode = Legato
+glideTime = 60ms
+env1.sustain = 0dB
+env1.release = 0.08s
+
+[saturator]
+curve = Tube
+drive = 4dB
+output = -1.6dB

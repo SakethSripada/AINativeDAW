@@ -1,0 +1,21 @@
+device = wavetable
+category = bass square
+character = hollow deep mono
+genres = drill
+macro1 = Tone: wavetable.filter1.cutoff 192Hz..1.68kHz
+macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.025s..0.2s
+
+osc1.position = 33.3%
+mode = Legato
+glideMode = Always
+glideTime = 110ms
+sub.octave = 0
+sub.level = -8dB
+filter1.on = On
+filter1.type = Low pass 24
+filter1.cutoff = 480Hz
+env2.decay = 0.25s
+mod1.source = Envelope 2
+mod1.target = Filter 1 cutoff
+mod1.amount = 16%
+level = -3.4dB

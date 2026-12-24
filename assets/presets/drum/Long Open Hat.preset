@@ -1,8 +1,11 @@
 device = drum
-tags = hat open long
+category = drum open hat
+character = long wide
+genres = house techno
 
 model = Open hat
 length = 180%
 snap = 40%
 noise = 60%
 width = 70%
+level = 5dB

@@ -1,0 +1,12 @@
+device = filter
+category = motion sweep
+character = digital pulsing
+tags = keys sample and hold
+
+type = Low pass
+cutoff = 900Hz
+resonance = 45%
+lfoShape = Random
+lfoDivision = 1/16
+lfoAmount = 22st
+output = -2.6dB

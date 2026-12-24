@@ -1,0 +1,8 @@
+device = timegate
+category = motion tape
+character = vintage noisy
+tags = drum
+
+pattern = 21
+length = 1 Bar
+output = -1.7dB

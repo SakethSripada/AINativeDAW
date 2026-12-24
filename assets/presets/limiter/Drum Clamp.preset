@@ -1,0 +1,11 @@
+device = limiter
+category = dynamics loud
+character = hard short
+tags = drum
+
+gain = 8dB
+autoRelease = Off
+release = 30ms
+lookahead = 0.5ms
+clipAmount = 60%
+ceiling = -1dB

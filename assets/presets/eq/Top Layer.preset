@@ -1,0 +1,10 @@
+device = eq
+category = tone cut
+character = thin airy
+tags = keys sample
+
+b1.on = On
+b1.type = Low cut
+b1.freq = 420Hz
+b1.slope = 24 dB/oct
+output = 4.2dB

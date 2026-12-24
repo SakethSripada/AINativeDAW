@@ -1,0 +1,34 @@
+chain
+category = bass detuned
+character = deep thick evolving detuned
+genres = dnb garage techno
+macro1 = Tone: wavetable.filter1.cutoff 260Hz..2.27kHz
+macro2 = Movement: wavetable.mod1.amount 0%..20%
+macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.06s..0.48s
+macro5 = Dirt: saturator.drive 1.6dB..18dB
+
+[wavetable]
+osc1.table = Basic shapes
+osc1.fine = -18ct
+osc2.on = On
+osc2.table = Basic shapes
+osc2.fine = 18ct
+mode = Legato
+glideTime = 70ms
+sub.octave = 0
+sub.level = -10dB
+filter1.on = On
+filter1.type = Low pass 24
+filter1.cutoff = 650Hz
+filter1.resonance = 14%
+env1.release = 0.12s
+mod1.source = LFO 1
+mod1.target = Filter 1 cutoff
+mod1.amount = 8%
+lfo1.rate = 0.2Hz
+
+[saturator]
+curve = Tube
+drive = 8dB
+lowLimit = 120Hz
+output = -8.3dB

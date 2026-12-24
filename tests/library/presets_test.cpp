@@ -31,9 +31,10 @@ struct PresetFixture : test::EngineFixture
 bool contains (const std::string& text, const std::string& part)    { return text.find (part) != std::string::npos; }
 }
 
-TEST_CASE_METHOD (PresetFixture, "every factory preset loads and sounds", "[presets]")
+TEST_CASE_METHOD (PresetFixture, "every factory preset loads", "[presets]")
 {
-    REQUIRE (run ("t = track.add('T'); clip.add(t, at=1, len=2bar, notes='1:4')") == "");
+    // How they sound is up to the gates. This is about the way into a project.
+    REQUIRE (run ("t = track.add('T')") == "");
     std::set<std::string> names;
     std::map<std::string, int> perModel;
 
@@ -42,19 +43,28 @@ TEST_CASE_METHOD (PresetFixture, "every factory preset loads and sounds", "[pres
         if (! p.isFactory) continue;                    // saved by another test
         INFO (p.device << " " << p.name);
         CHECK (names.insert (p.device + p.name).second);
-        CHECK (! p.tags.empty());
-        for (auto& [setting, value] : p.settings) if (setting == "model") ++perModel[value];
+        for (auto& [setting, value] : p.settings) if (p.device == "drum" && setting == "model") ++perModel[value];
 
         REQUIRE (run ("device.add(t1, '" + p.device + "', preset='" + p.name + "')") == "");
-        const auto audio = renderAudio (session.project());
-        const auto peak = audio.getMagnitude (0, audio.getNumSamples());
-        CHECK (peak > 0.05f);
-        CHECK (peak < 1.0f);
+        CHECK (session.project().devicesOn ({ Kind::track, 1 }).size() == p.following.size() + 1);
         REQUIRE (session.undo());
+        REQUIRE (session.project().devicesOn ({ Kind::track, 1 }).empty());
     }
 
+    CHECK (names.size() >= 200);
     CHECK (perModel.size() == 9);
     for (auto& [model, count] : perModel) CHECK (count >= 4);
+}
+
+TEST_CASE_METHOD (PresetFixture, "a long list of presets comes in pages", "[presets]")
+{
+    const auto first = get ("presets('drum')"), second = get ("presets('drum', page=2)");
+    CHECK (std::count (first.begin(), first.end(), '\n') == 30);
+    CHECK (contains (first, ", page 1 of "));
+    CHECK (contains (first, "presets('drum', page=2) has more"));
+    CHECK (contains (second, ", page 2 of "));
+    CHECK (first.substr (0, first.find ('\n')) != second.substr (0, second.find ('\n')));
+    CHECK (contains (get ("presets('drum', page=99)"), "page 3 of 3"));
 }
 
 TEST_CASE_METHOD (PresetFixture, "a preset replaces the settings in one step", "[presets]")
@@ -85,7 +95,7 @@ TEST_CASE_METHOD (PresetFixture, "a saved preset is a text file that brings the 
 
     REQUIRE (run ("e = device.add(t1, 'utility'); device.delete(d1); device.add(t1, 'drum', preset='My crack')") == "");
     CHECK (get ("d3.drive") == "d3.drive=12dB");
-    CHECK (contains (get ("presets('crack loud')"), "\"My crack\" drum (user's)"));
+    CHECK (contains (get ("presets('crack loud')"), "\"My crack\" drum (user's): \"snare"));
 
     // The user may save over it, an agent may not, and nobody over a factory preset.
     CHECK (run ("d3.drive = 3dB; preset.save(d3, 'My crack')") == "");
@@ -110,6 +120,14 @@ TEST_CASE_METHOD (PresetFixture, "presets can be found without knowing their nam
 {
     CHECK (contains (get ("presets('trap snare')"), "\"Tight Snare\" drum"));
     CHECK (! contains (get ("presets('trap snare')"), "Clap"));
+    CHECK (get ("presets('hihat')") == get ("presets('hat')"));
+    CHECK (contains (get ("presets('hihat')"), "\"Crisp Hat\" drum"));
+    CHECK (contains (get ("presets('teapot')"), "no preset"));
+
+    // The name itself comes first, whatever else has the word in its tags.
+    CHECK (get ("presets('Tight Snare')").starts_with ("\"Tight Snare\" drum"));
+    CHECK (get ("presets('category=bell genre=trap')").find ("drum") == std::string::npos);
+    CHECK (contains (get ("presets('device=reverb')"), "reverb"));
     CHECK (contains (help ("drum"), "Bongo Tap, "));
     CHECK (contains (help ("cowbell"), "\"Phonk Cowbell\" drum"));
 }

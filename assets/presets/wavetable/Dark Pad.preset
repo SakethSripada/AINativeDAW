@@ -1,0 +1,37 @@
+chain
+category = pad dark
+character = dark deep evolving
+genres = drill trap film
+macro1 = Tone: wavetable.filter1.cutoff 220Hz..1.93kHz
+macro2 = Movement: wavetable.mod1.amount 0%..30%
+macro3 = Shape: wavetable.env1.attack 0.12s..3s, wavetable.env1.release 1.25s..10s
+macro4 = Space: reverb.mix 0%..56%
+
+[wavetable]
+osc1.table = Hollow
+osc1.position = 35%
+osc1.unison = 4
+osc1.detune = 14ct
+osc1.octave = -1
+noise.type = Brown
+noise.level = -28dB
+filter1.on = On
+filter1.type = Low pass 24
+filter1.cutoff = 550Hz
+env1.attack = 1.2s
+env1.release = 2.5s
+mod1.source = LFO 1
+mod1.target = Filter 1 cutoff
+mod1.amount = 12%
+lfo1.rate = 0.05Hz
+mod2.source = LFO 2
+mod2.target = Pitch
+mod2.amount = 0.25%
+lfo2.rate = 0.4Hz
+lfo2.shape = Smooth random
+
+[reverb]
+mode = Ambient
+decay = 8s
+mix = 40%
+output = -8.2dB

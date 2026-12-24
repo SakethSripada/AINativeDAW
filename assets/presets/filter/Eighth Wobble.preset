@@ -1,0 +1,11 @@
+device = filter
+category = motion sweep
+character = pulsing dark
+tags = keys bass
+
+model = Ladder
+cutoff = 600Hz
+resonance = 30%
+lfoAmount = 24st
+lfoDivision = 1/8
+output = 2.7dB

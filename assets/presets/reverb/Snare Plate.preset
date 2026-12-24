@@ -1,0 +1,12 @@
+device = reverb
+category = space plate
+character = short bright
+tags = drum snare
+
+mode = Plate
+decay = 0.8s
+predelay = 5ms
+lowCut = 350Hz
+highDecay = 0.8:1
+mix = 30%
+output = 3dB

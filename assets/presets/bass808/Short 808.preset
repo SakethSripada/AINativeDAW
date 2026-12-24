@@ -1,8 +1,11 @@
 device = bass808
-tags = 808 bass short drill
+category = bass 808
+character = short hard
+genres = drill trap
 
 mode = Gate
 decay = 700ms
 release = 40ms
 punch = 24st
 click = 35%
+level = -3.7dB

@@ -1,8 +1,11 @@
 device = drum
-tags = rim dark
+category = drum rim
+character = dark woody
+genres = hiphop lofi
 
 model = Rim
 transpose = -7st
 length = 140%
 snap = 40%
 brightness = -20%
+level = 3.4dB

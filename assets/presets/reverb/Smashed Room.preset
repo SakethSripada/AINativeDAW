@@ -1,0 +1,24 @@
+chain
+category = mix drum
+character = dirty wide thick
+tags = drum parallel
+
+[reverb]
+mode = Room
+decay = 0.9s
+size = 110%
+early = 80%
+mix = 35%
+
+[compressor]
+threshold = -46dB
+ratio = 15:1
+attack = 0.5ms
+release = 60ms
+makeup = 20dB
+mix = 60%
+
+[saturator]
+curve = Tanh
+drive = 18dB
+output = 3.9dB

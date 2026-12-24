@@ -1,8 +1,11 @@
 device = drum
-tags = kick trap hard
+category = drum kick
+character = hard
+genres = trap
 
 model = Kick
 length = 80%
 snap = 70%
 drive = 8dB
 noise = 60%
+level = -0.4dB

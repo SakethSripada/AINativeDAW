@@ -1,5 +1,7 @@
 device = drum
-tags = kick rage loud
+category = drum kick
+character = hard dirty
+genres = rage hyperpop
 
 model = Kick
 length = 110%
@@ -7,4 +9,4 @@ snap = 85%
 drive = 24dB
 noise = 55%
 brightness = 25%
-level = -1dB
+level = -3.9dB

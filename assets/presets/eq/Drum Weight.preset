@@ -1,0 +1,18 @@
+device = eq
+category = tone boost
+character = thick deep
+tags = drum kick
+
+b1.on = On
+b1.freq = 62Hz
+b1.gain = 5dB
+b1.q = 1.1
+b2.on = On
+b2.freq = 380Hz
+b2.gain = -7dB
+b2.q = 1
+b3.on = On
+b3.freq = 4.5kHz
+b3.gain = 4dB
+b3.q = 0.8
+output = -2.4dB

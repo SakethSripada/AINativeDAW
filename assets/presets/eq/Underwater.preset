@@ -1,0 +1,11 @@
+device = eq
+category = tone character
+character = dark deep soft
+tags = keys sample breakdown
+
+b1.on = On
+b1.type = High cut
+b1.freq = 420Hz
+b1.slope = 48 dB/oct
+b1.q = 1.3
+output = 1.1dB

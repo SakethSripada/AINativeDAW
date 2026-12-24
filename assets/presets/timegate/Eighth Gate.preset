@@ -1,0 +1,8 @@
+device = timegate
+category = motion gate
+character = pulsing hard
+tags = keys pad
+
+pattern = 23
+smooth = 10%
+output = 1.5dB

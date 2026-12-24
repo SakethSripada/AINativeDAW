@@ -1,0 +1,40 @@
+chain
+category = mix vocal
+character = hard clean mono
+tags = vocal trap
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 100Hz
+b2.on = On
+b2.freq = 350Hz
+b2.gain = -4dB
+b2.q = 1
+b3.on = On
+b3.freq = 4kHz
+b3.gain = 4dB
+b3.q = 0.8
+
+[compressor]
+threshold = -36dB
+ratio = 6:1
+attack = 1ms
+release = 45ms
+makeup = 9dB
+
+[saturator]
+curve = Soft
+drive = 14dB
+lowLimit = 200Hz
+mix = 50%
+
+[delay]
+leftNote = 1/16
+rightNote = 1/8
+feedback = 12%
+highCut = 4kHz
+lowCut = 400Hz
+duck = 10dB
+mix = 14%
+output = 11.3dB

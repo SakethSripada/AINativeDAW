@@ -1,0 +1,14 @@
+device = filter
+category = motion sweep
+character = nasal plucky
+tags = keys funk envelope
+
+type = Band pass
+slope = 12 dB/oct
+cutoff = 350Hz
+resonance = 35%
+envAmount = 60st
+envAttack = 8ms
+envRelease = 180ms
+mix = 85%
+output = 8.2dB

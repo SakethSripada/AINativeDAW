@@ -1,0 +1,21 @@
+device = eq
+category = tone boost
+character = bright clean
+tags = vocal
+
+b1.on = On
+b1.type = Low cut
+b1.freq = 95Hz
+b2.on = On
+b2.freq = 300Hz
+b2.gain = -4dB
+b2.q = 1.2
+b3.on = On
+b3.freq = 3.5kHz
+b3.gain = 4dB
+b3.q = 0.9
+b4.on = On
+b4.type = High shelf
+b4.freq = 10kHz
+b4.gain = 5dB
+output = -1.8dB

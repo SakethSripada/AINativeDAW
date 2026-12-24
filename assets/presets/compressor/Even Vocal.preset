@@ -1,0 +1,12 @@
+device = compressor
+category = dynamics control
+character = clean soft
+tags = vocal
+
+threshold = -30dB
+ratio = 3:1
+attack = 8ms
+release = 90ms
+knee = 10dB
+makeup = 5dB
+output = 5.4dB

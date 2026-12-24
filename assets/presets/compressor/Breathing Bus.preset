@@ -1,0 +1,11 @@
+device = compressor
+category = dynamics crush
+character = pulsing thick
+tags = mix pump
+
+threshold = -26dB
+ratio = 3:1
+attack = 0.1ms
+release = 280ms
+makeup = 5dB
+output = 9.3dB

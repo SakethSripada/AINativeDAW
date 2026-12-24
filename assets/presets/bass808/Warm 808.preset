@@ -1,9 +1,13 @@
 device = bass808
-tags = 808 bass tube
+category = bass 808
+character = warm analog
+genres = trap rnb
+tags = tube
 
 decay = 2400ms
 drive = 14dB
 driveCurve = Tube
 shape = 30%
-harmonics = 30%
-tone = 2500Hz
+harmonics = 70%
+tone = 700Hz
+level = -11.8dB

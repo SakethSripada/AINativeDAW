@@ -1,8 +1,12 @@
 device = drum
-tags = clap wide loud
+category = drum clap
+character = long thick
+genres = pop house
+tags = wide
 
 model = Clap
-length = 130%
-snap = 50%
-body = 60%
-width = 100%
+length = 170%
+snap = 25%
+body = 90%
+width = 80%
+level = -1.5dB

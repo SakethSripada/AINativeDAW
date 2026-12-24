@@ -1,7 +1,10 @@
 device = bass808
-tags = 808 bass long trap
+category = bass 808
+character = long deep
+genres = trap plugg
 
 mode = One-shot
 decay = 5000ms
 punch = 12st
 drive = 8dB
+level = -10dB

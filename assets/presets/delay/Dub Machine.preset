@@ -1,0 +1,15 @@
+device = delay
+category = echo dub
+character = dirty warm long
+tags = keys feedback
+
+leftNote = 1/8D
+rightNote = 1/8D
+feedback = 78%
+drive = 55%
+lowCut = 220Hz
+highCut = 2.2kHz
+modulationDepth = 25%
+modulationRate = 0.4Hz
+mix = 40%
+output = 3.4dB

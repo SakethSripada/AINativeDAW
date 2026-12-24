@@ -1,5 +1,7 @@
 device = drum
-tags = snare boom bap loud
+category = drum snare
+character = thick dirty
+genres = boombap hiphop
 
 model = Snare
 transpose = -3st
@@ -7,3 +9,4 @@ length = 120%
 body = 70%
 noise = 50%
 drive = 10dB
+level = -1.7dB

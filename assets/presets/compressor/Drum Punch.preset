@@ -1,0 +1,12 @@
+device = compressor
+category = dynamics punch
+character = hard clean
+tags = drum
+
+style = Punch
+threshold = -30dB
+ratio = 5:1
+attack = 25ms
+release = 70ms
+makeup = 5dB
+output = 0.2dB

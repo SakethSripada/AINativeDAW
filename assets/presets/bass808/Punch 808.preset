@@ -1,5 +1,8 @@
 device = bass808
-tags = 808 bass punch trap
+category = bass 808
+character = hard short
+genres = trap
+tags = punch
 
 decay = 1500ms
 punch = 30st
@@ -8,3 +11,4 @@ click = 45%
 clickTone = 4500Hz
 drive = 12dB
 harmonics = 35%
+level = -9.9dB

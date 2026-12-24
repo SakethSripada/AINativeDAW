@@ -1,0 +1,12 @@
+device = reverb
+category = space room
+character = warm woody
+tags = keys
+
+mode = Room
+decay = 0.9s
+size = 80%
+highDecay = 0.3:1
+highCut = 6kHz
+mix = 32%
+output = 2.8dB

@@ -1,0 +1,11 @@
+device = reverb
+category = space hall
+character = long wide
+tags = keys strings
+
+mode = Hall
+decay = 4.5s
+size = 140%
+predelay = 25ms
+mix = 36%
+output = 3.5dB

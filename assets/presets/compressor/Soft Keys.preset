@@ -1,0 +1,12 @@
+device = compressor
+category = dynamics control
+character = soft clean
+tags = keys
+
+threshold = -44dB
+ratio = 4:1
+attack = 5ms
+release = 150ms
+detector = 100%
+makeup = 6dB
+output = 11.4dB

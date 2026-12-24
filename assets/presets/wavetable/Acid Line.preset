@@ -1,0 +1,36 @@
+chain
+category = bass acid
+character = dirty plucky analog
+genres = techno house
+macro1 = Tone: wavetable.filter1.cutoff 128Hz..1.12kHz
+macro3 = Shape: wavetable.env1.decay 0.36s..2.25s
+macro5 = Dirt: saturator.drive 1.8dB..19dB
+
+[wavetable]
+osc1.table = Basic shapes
+osc1.position = 0%
+mode = Legato
+glideMode = Legato
+glideTime = 60ms
+velocity = 70%
+filter1.on = On
+filter1.type = Ladder 24
+filter1.cutoff = 320Hz
+filter1.resonance = 82%
+filter1.drive = 8dB
+env1.decay = 0.9s
+env1.sustain = -60dB
+env1.release = 0.03s
+env2.decay = 0.22s
+mod1.source = Envelope 2
+mod1.target = Filter 1 cutoff
+mod1.amount = 32%
+mod2.source = Envelope 2
+mod2.target = Filter 1 cutoff
+mod2.amount = 18%
+mod2.via = Velocity
+
+[saturator]
+curve = Diode
+drive = 9dB
+output = 2.6dB

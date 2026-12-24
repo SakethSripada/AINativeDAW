@@ -1,0 +1,13 @@
+device = compressor
+category = dynamics crush
+character = dirty thick
+tags = drum parallel
+
+threshold = -48dB
+ratio = 20:1
+attack = 0.05ms
+release = 35ms
+hold = 0ms
+makeup = 16dB
+mix = 65%
+output = 6.9dB

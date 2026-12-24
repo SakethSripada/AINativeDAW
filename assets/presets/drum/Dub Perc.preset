@@ -1,5 +1,8 @@
 device = drum
-tags = perc dub dark
+category = drum perc
+character = dark deep long
+genres = house techno
+tags = dub
 
 model = Perc
 transpose = -9st
@@ -7,3 +10,4 @@ length = 170%
 snap = 30%
 brightness = -30%
 drive = 6dB
+level = 4.2dB

@@ -1,0 +1,36 @@
+chain
+category = texture drone
+character = dark deep evolving tense
+genres = film techno
+
+[wavetable]
+osc1.table = FM reese
+osc1.octave = -2
+osc1.unison = 6
+osc1.detune = 18ct
+osc1.positionSpread = 40%
+osc2.on = On
+osc2.table = Phaser
+osc2.octave = -1
+osc2.level = -10dB
+osc2.unison = 4
+filter1.on = On
+filter1.type = Morph
+filter1.cutoff = 500Hz
+mod1.source = LFO 1
+mod1.target = Osc 1 position
+mod1.amount = 30%
+lfo1.rate = 0.05Hz
+mod2.source = LFO 2
+mod2.target = Osc 2 position
+mod2.amount = 40%
+lfo2.rate = 0.03Hz
+env1.attack = 2s
+env1.release = 4s
+
+[reverb]
+mode = Ambient
+decay = 12s
+mix = 35%
+lowCut = 20Hz
+output = -5.8dB

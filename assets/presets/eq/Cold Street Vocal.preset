@@ -1,0 +1,40 @@
+chain
+category = mix vocal
+character = dark tense
+tags = vocal drill
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 120Hz
+b2.on = On
+b2.freq = 1.5kHz
+b2.gain = 3dB
+b2.q = 0.8
+b3.on = On
+b3.type = High cut
+b3.freq = 9kHz
+
+[compressor]
+threshold = -34dB
+ratio = 5:1
+attack = 2ms
+release = 60ms
+makeup = 8dB
+
+[delay]
+mode = Ping-pong
+leftNote = 1/8T
+rightNote = 1/8T
+feedback = 35%
+highCut = 2.5kHz
+lowCut = 350Hz
+mix = 20%
+
+[reverb]
+mode = Hall
+decay = 3.2s
+highCut = 3kHz
+lowCut = 250Hz
+mix = 26%
+output = 10.9dB

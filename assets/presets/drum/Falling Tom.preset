@@ -1,0 +1,11 @@
+device = drum
+category = drum tom
+character = hard deep dirty
+genres = trap techno
+
+model = Tom
+transpose = -4st
+length = 140%
+snap = 90%
+drive = 14dB
+level = 2.7dB
