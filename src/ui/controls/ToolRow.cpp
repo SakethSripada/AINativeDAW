@@ -43,7 +43,7 @@ int ToolRow::widthOfAll() const
             isAnyInMenu = isAnyInMenu || i.isInMenu;
             if (i.place.side != side || i.isInMenu) continue;
             if (before != nullptr) width += before->place.group == i.place.group ? size::gap : size::groupGap;
-            width += widthOf (i);
+            width += i.width;
             before = &i;
         }
 
@@ -53,9 +53,14 @@ int ToolRow::widthOfAll() const
     return width + (isAnyInMenu ? moreWidth + size::gap : 0);
 }
 
+void ToolRow::refit()
+{
+    if (std::ranges::any_of (items, [] (auto& i) { return i.width != widthOf (i); })) resized();
+}
+
 void ToolRow::resized()
 {
-    for (auto& i : items) i.isInMenu = false;
+    for (auto& i : items) { i.isInMenu = false; i.width = widthOf (i); }
 
     while (widthOfAll() > getWidth())
     {
@@ -84,7 +89,7 @@ void ToolRow::resized()
 
             const int gap = before == nullptr ? 0 : before->place.group == i.place.group ? size::gap : size::groupGap;
             if (side == Side::left) area.removeFromLeft (gap); else area.removeFromRight (gap);
-            auto place = side == Side::left ? area.removeFromLeft (widthOf (i)) : area.removeFromRight (widthOf (i));
+            auto place = side == Side::left ? area.removeFromLeft (i.width) : area.removeFromRight (i.width);
             i.labelArea = place.removeFromLeft (labelWidth (i.place.label));
             i.component->setBounds (place);
             before = &i;

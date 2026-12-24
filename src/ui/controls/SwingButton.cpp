@@ -34,12 +34,14 @@ juce::String labelFor (const juce::String& amount)      { return amount == "0%" 
 SwingButton::SwingButton (Workspace& w, const ShownNotes& s) : Button ("Swing", Icon::none, "Swing", Face::solid), workspace (w), shown (s)
 {
     setTooltip ("Swing\t\nPlays every second step late, without changing the notes");
+    setReasonWhenDisabled ("Choose a track with a sound first");
     setMenu ([this] { return menu(); });
 }
 
 void SwingButton::update()
 {
-    if (shown.item() == nullptr) return;
+    setEnabled (shown.item() != nullptr);
+    if (shown.item() == nullptr) return setLabel ("Swing");
 
     // A new clip will swing as the song does.
     const Ref pattern { Kind::pattern, shown.pattern() };

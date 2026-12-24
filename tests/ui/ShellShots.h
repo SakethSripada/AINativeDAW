@@ -174,6 +174,16 @@ private:
         ui.view->views().fold (ui::View::steps);
         ui.view->frameClock().tick (1.0);
         save (*ui.view, "empty", 1.0f);
+
+        // A track without a pattern: the tools stay on show, dimmed.
+        ui.view->editors().setOpen (true);
+        ui.view->state().selectTrack (1);
+        for (const auto editor : { ui::Editor::steps, ui::Editor::notes })
+        {
+            ui.view->editors().show (editor);
+            ui.view->frameClock().tick (1.0);
+            save (*ui.view, editor == ui::Editor::steps ? "empty-steps" : "empty-notes", 1.25f);
+        }
     }
 };
 }

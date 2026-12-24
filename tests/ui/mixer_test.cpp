@@ -1,4 +1,5 @@
 #include "UiFixture.h"
+#include "ui/theme/DeviceLook.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -132,6 +133,38 @@ TEST_CASE_METHOD (Mix, "dragging in a send row makes the send and sets its level
     REQUIRE (session.undo());
     REQUIRE (session.undo());
     CHECK (scene().track (2)->sends.empty());
+}
+
+TEST_CASE_METHOD (Mix, "inserts show the hue of their device, and its sign where a strip has the room", "[ui][mixer]")
+{
+    REQUIRE (session.run ("device.add(master, 'limiter')", {}));
+
+    // How far to the right the color of the device before its name reaches, 0 if there is none.
+    const auto reach = [&] (int channel, const char* device)
+    {
+        auto& s = strip (channel);
+        const auto slot = s.layout().slot (0);
+        const auto hue = DeviceLook::of (device).accent;
+        juce::Image picture (juce::Image::ARGB, s.getWidth(), s.getHeight(), true, juce::SoftwareImageType());
+        juce::Graphics g (picture);
+        s.paintEntireComponent (g, true);
+        int right = 0;
+        for (int y = slot.getY(); y < slot.getBottom(); ++y)
+            for (int x = slot.getX(); x < slot.getX() + 18; ++x)
+            {
+                const auto c = picture.getPixelAt (x, y);
+                if (std::abs (c.getHue() - hue.getHue()) < 0.03f && c.getSaturation() > 0.6f * hue.getSaturation() && c.getBrightness() > 0.5f * hue.getBrightness()) right = juce::jmax (right, x + 1 - slot.getX());
+            }
+        return right;
+    };
+
+    view->state().selectTrack (3);
+    CHECK (reach (masterChannel, "limiter") > 8);
+    CHECK (reach (1, "eq") > 0);
+    CHECK (reach (1, "eq") <= 4);           // a line, because the name needs the rest
+    for (auto* s : { &strip (1), &strip (2) }) { s->setSize ((int) StripWidth::wide, s->getHeight()); s->setWidthMode (StripWidth::wide); }
+    CHECK (reach (1, "eq") > 8);
+    CHECK (reach (2, "saturator") > 8);
 }
 
 TEST_CASE ("the mixer copes with no tracks and with very little room", "[ui][mixer]")

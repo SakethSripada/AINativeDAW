@@ -93,6 +93,7 @@ void Segmented::mouseMove (const juce::MouseEvent& e)
 
 juce::String Segmented::getTooltip()
 {
+    if (! isEnabled() && reason.isNotEmpty()) return getTitle() + "\n" + reason;
     if (hovered < 0 || options[(std::size_t) hovered].label.isNotEmpty()) return {};
     const auto& o = options[(std::size_t) hovered];
     return o.name + (o.shortcut.isEmpty() ? "" : "\t" + o.shortcut);
@@ -100,6 +101,7 @@ juce::String Segmented::getTooltip()
 
 Hint Segmented::hintAt (juce::Point<int> p, juce::ModifierKeys)
 {
+    if (! isEnabled() && reason.isNotEmpty()) return { getTitle() + ": " + reason, {} };
     const auto& o = options[(std::size_t) optionAt (p.x)];
     Hint hint { o.name, { { "Click", "Choose" } } };
     if (o.shortcut.isNotEmpty()) hint.actions.push_back ({ o.shortcut, "Shortcut" });

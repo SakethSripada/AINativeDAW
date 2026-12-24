@@ -27,8 +27,8 @@ public:
     template <class T>
     void add (T& tool, Place place)     { add (tool, tool, std::move (place)); }
 
-    /** After a tool has got another width. */
-    void refit()                        { resized(); }
+    /** After a tool may have got another width. Moves and paints nothing if none has. */
+    void refit();
 
     /** Between the tools of the left and those of the right side, for a name or a note. */
     juce::Rectangle<int> freeArea() const       { return middle; }
@@ -48,6 +48,7 @@ private:
         Place place;
         bool isInMenu = false;
         juce::Rectangle<int> labelArea {};
+        int width = 0;                  // that it was placed with, or left out for
     };
 
     std::vector<Item> items;
