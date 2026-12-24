@@ -82,9 +82,22 @@ public:
         bool isFirst = false;                   // since start(): there is nothing to move from
         bool hasArrived = false;                // the previous ramp was played to its end
         Random& random;
+        float velocity = 1;
     };
 
     virtual void start (const VoiceContext&, Random&) = 0;
+
+    /** Just before the setTarget() of the same moment, for sounds with envelopes of their own. */
+    virtual void retrigger()                                {}
+    virtual void release()                                  {}
+
+    /** Whether nothing is left to hear, and nothing will be unless the note starts again. A voice that
+        was let go ends with this. */
+    virtual bool isSilent() const                           { return false; }
+
+    /** How loud its own envelopes leave it, 0 to 1. */
+    virtual float level() const                             { return 1; }
+
     virtual void setTarget (const VoiceContext&, const Target&) = 0;
 
     /** Adds to the buses, at the voices' rate. The samples are counted at the output's. */

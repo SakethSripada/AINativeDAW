@@ -57,7 +57,7 @@ void Voice::moveTo (double pitch, std::int64_t samples, double curve)
 
 float Voice::level() const
 {
-    return isNew || envelopes[0].isRising() ? 1.0f : (float) envelopes[0].level();
+    return isNew ? 1.0f : (envelopes[0].isRising() ? 1.0f : (float) envelopes[0].level()) * sound->level();
 }
 
 float LevelGain::operator() (float newDb)
@@ -224,11 +224,17 @@ void Voice::tick (const VoiceContext& c, int samplesToSharedTick)
                 lfos[i].start (random.bits());
                 lfoSleep[i] = 0;
             }
+
+        sound->retrigger();
     }
 
     if (mustRelease)
+    {
         for (std::size_t i = 0; i < envelopes.size(); ++i)
             envelopes[i].release (*envelopeSettings[i]);
+
+        sound->release();
+    }
 
     if (mustMove)
         glide.glideTo (targetPitchInSemitones, moveSamples, moveCurve);
@@ -287,8 +293,6 @@ void Voice::tick (const VoiceContext& c, int samplesToSharedTick)
 
     evaluate (c);
 
-    isResting = envelopes[0].hasEnded (*envelopeSettings[0]);
-
     const float softness = patch.value (p::velocityAmount) * 0.01f;
     const float loudness = (1.0f - softness + softness * velocity * velocity) * volumeGain (destinations[d::volume]);
     const float angle = (pan + 1.0f) * (float) (pi / 4);
@@ -307,7 +311,8 @@ void Voice::tick (const VoiceContext& c, int samplesToSharedTick)
     }
 
     const double pitch = glide.valueAfter (planned) + (double) (c.bendSemitones + heard.bend + destinations[d::pitch]);
-    sound->setTarget (c, { destinations, pitch, planned, wasNew, hasArrived, random });
+    sound->setTarget (c, { destinations, pitch, planned, wasNew, hasArrived, random, velocity });
+    isResting = envelopes[0].hasEnded (*envelopeSettings[0]) || sound->isSilent();
     updateFilters (c, hasArrived);
 }
 
@@ -367,7 +372,7 @@ void Voice::finishPiece (int samples)
 
     sound->finishPiece (samples);
 
-    if (fade.isFinished() || ! envelopes[0].isActive())
+    if (fade.isFinished() || ! envelopes[0].isActive() || (state == State::released && isResting && sound->isSilent()))
         kill();
 }
 

@@ -18,6 +18,17 @@ struct EnvelopeSettings
 
     int delay = 0, attack = 1, hold = 0, decay = 1, release = 1;
     double sustain = 1;
+
+    /** Where the first attack starts from. */
+    double start = 0;
+
+    /** With a knee, the decay falls to that level only, and the slope leads from there to the sustain
+        in a time of its own. Below zero there is none. */
+    double knee = -1;
+    int slope = 1;
+
+    /** Instead of resting at the sustain level, attack again. */
+    bool isLooped = false;
     double attackBend = analogAttack, fallBend = analogFall;
 
     /** Per sample; how quickly the level follows a moving sustain knob. */
@@ -41,16 +52,19 @@ struct EnvelopeSettings
     }
 };
 
-/** Delay, attack, hold, decay, sustain and release. Every stage starts from the current level,
+/** Delay, attack, hold, decay, slope, sustain and release. Every stage starts from the current level,
     so a retrigger or an early release never jumps. The state is small and copyable: copy it
     and advance the copy to look ahead. */
 class Envelope
 {
 public:
-    enum class Stage : std::uint8_t { idle, delay, attack, hold, decay, sustain, release };
+    enum class Stage : std::uint8_t { idle, delay, attack, hold, decay, slope, sustain, release };
 
     void reset()                            { *this = {}; }
     void start (const EnvelopeSettings&);
+
+    /** Starts from the settings' start level instead of the current one. For a new note. */
+    void startAfresh (const EnvelopeSettings& settings)     { current = settings.start; start (settings); }
     void release (const EnvelopeSettings&);
 
     /** Moves on by a number of samples. */
@@ -79,7 +93,7 @@ public:
     bool hasEnded (const EnvelopeSettings& settings) const
     {
         return current == 0.0 && (currentStage == Stage::idle || currentStage == Stage::release
-                                   || (currentStage == Stage::sustain && settings.sustain == 0.0));
+                                   || (currentStage == Stage::sustain && settings.sustain == 0.0 && ! settings.isLooped));
     }
 
 private:

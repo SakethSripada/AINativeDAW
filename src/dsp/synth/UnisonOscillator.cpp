@@ -8,23 +8,6 @@ namespace
 constexpr double cycle = 4294967296.0;
 
 std::uint32_t toPhase (double cycles)       { return (std::uint32_t) (std::int64_t) ((cycles - std::floor (cycles)) * cycle); }
-
-/** Place of a copy between -1 and 1. Copies come center first, then in pairs moving outward. */
-double placeOf (int copy, int count)
-{
-    if (count == 1)
-        return 0;
-
-    const bool isOdd = count % 2 == 1;
-
-    if (isOdd && copy == 0)
-        return 0;
-
-    const int pair = isOdd ? (copy + 1) / 2 : copy / 2;
-    const bool isUpper = isOdd ? copy % 2 == 1 : copy % 2 == 0;
-    const double distance = (isOdd ? 2.0 * pair : 2.0 * pair + 1.0) / (count - 1);
-    return isUpper ? distance : -distance;
-}
 }
 
 void UnisonOscillator::start (const Config& config, float phase, float randomAmount, Random& random)
@@ -49,42 +32,12 @@ void UnisonOscillator::startFrom (const UnisonOscillator& other, const Config& c
 void UnisonOscillator::updateSpread (const Spread& wanted)
 {
     spread = wanted;
-    const int count = settings.copies;
-    const int numCenter = count % 2 == 1 ? 1 : count == 2 ? 0 : 2;
-    const float centerGain = std::min (1.0f, (1.0f - spread.blend) * 4.0f);
-    const float sideGain = count == 2 ? 1.0f : std::min (1.0f, spread.blend / 0.75f);
-    float power = 0;
-
-    for (int i = 0; i < count; ++i)
-    {
-        const auto n = (std::size_t) i;
-        const double place = placeOf (i, count);
-        const float gain = count == 1 || i < numCenter ? (count == 1 ? 1.0f : centerGain) : sideGain;
-        power += gain * gain;
-
-        const double cents = std::copysign (std::pow (std::abs (place), (double) spread.detuneCurve), place) * (double) spread.detuneCents;
-        ratio[n] = (float) std::exp2 (cents / 1200.0);
-        offset[n] = (float) place;
-
-        // Every other pair is swapped, so that neither side holds all the sharp copies.
-        const bool isSwapped = (count % 2 == 1 ? (i + 1) / 2 : i / 2) % 2 == 1;
-        const double pan = (isSwapped ? -place : place) * (double) spread.stereo;
-        left[n] = gain * (float) (std::cos ((pan + 1.0) * pi / 4.0) * std::numbers::sqrt2);
-        right[n] = gain * (float) (std::sin ((pan + 1.0) * pi / 4.0) * std::numbers::sqrt2);
-    }
+    layout.arrange (settings.copies, wanted);
 
     if (const auto c = center(); c > 0)
     {
-        ratio[c] = 1;
-        left[c] = right[c] = offset[c] = 0;
-    }
-
-    const float scale = 1.0f / std::sqrt (power);
-
-    for (std::size_t n = 0; n < (std::size_t) count; ++n)
-    {
-        left[n] *= scale;
-        right[n] *= scale;
+        layout.ratio[c] = 1;
+        layout.left[c] = layout.right[c] = layout.place[c] = 0;
     }
 }
 
@@ -121,14 +74,14 @@ void UnisonOscillator::setTarget (const Target& target, double sampleRate, doubl
     for (std::size_t n = 0; n < count; ++n)
     {
         auto& aim = targets[n];
-        const double cyclesPerSample = std::min (0.45, target.hz * (double) ratio[n] / sampleRate);
-        const float warp = std::clamp (target.warp + target.spread.warp * offset[n] * 0.5f, 0.0f, 1.0f);
+        const double cyclesPerSample = std::min (0.45, target.hz * (double) layout.ratio[n] / sampleRate);
+        const float warp = std::clamp (target.warp + target.spread.warp * layout.place[n] * 0.5f, 0.0f, 1.0f);
 
         aim = {};
         aim.increment = (std::uint32_t) std::llround (cyclesPerSample * cycle);
-        aim.gainLeft = target.gainLeft * left[n];
-        aim.gainRight = target.gainRight * right[n];
-        aim.position = std::clamp (target.position + target.spread.position * offset[n] * 0.5f, 0.0f, 1.0f) * (float) lastFrame;
+        aim.gainLeft = target.gainLeft * layout.left[n];
+        aim.gainRight = target.gainRight * layout.right[n];
+        aim.position = std::clamp (target.position + target.spread.position * layout.place[n] * 0.5f, 0.0f, 1.0f) * (float) lastFrame;
         aim.shape = warpShape (settings.warp, warp, limitHz / std::max (1.0, cyclesPerSample * sampleRate));
 
         fastest = std::max (fastest, cyclesPerSample);
