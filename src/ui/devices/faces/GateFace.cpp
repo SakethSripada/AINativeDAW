@@ -27,9 +27,10 @@ void GateFace::layOut (Page page, juce::Point<int> size)
     if (page == Page::docked)
     {
         const int more = size.y - 300;
-        const auto beside = putPair (history, curve, { 8, 38, size.x - 16, 160 + more }, { 162, 192 });
-        putComponent (curve, beside.withTrimmedBottom (32));
-        put ("mode", beside.withTop (beside.getBottom() - ParameterSegments::height));
+        put ("mode", { 8, 36, 210, ParameterSegments::height });
+        sidechain.setWords ("Listens to", "This track");
+        putComponent (sidechain, { 230, 37, size.x - 238, 22 });
+        putPair (history, curve, { 8, 66, size.x - 16, 132 + more }, { 162, 160 });
         putKnob ("threshold", 46, 270 + more, Knob::Size::large, 76);
         putKnobs ({ 86, 270 + more, size.x - 94, 0 }, Knob::Size::medium, { second, amount, "attack", "hold", "release", "mix" });
         return;

@@ -87,11 +87,13 @@ void CompressorFace::layOut (Page page, juce::Point<int> size)
     if (page == Page::docked)
     {
         // A higher panel is for the displays.
-        const int h = 156 + size.y - 300, names = 272 + size.y - 300;
+        const int h = 128 + size.y - 300, names = 272 + size.y - 300;
         history.setHasLabels (false);
-        const auto second = putPair (history, dial, { 8, 38, size.x - 16, h }, { 122, 156 });
-        dial.setScale ({ second.getWidth() / 2, 80 }, 37, false);
-        putComponent (styleMenu, juce::Rectangle<int> (102, 22).withCentre ({ second.getCentreX(), second.getBottom() - 21 }));
+        const auto second = putPair (history, dial, { 8, 66, size.x - 16, h }, { 122, 128 });
+        dial.setScale ({ second.getWidth() / 2, 74 }, 37, false);
+        sidechain.setWords ("Ducks to", "Nothing");
+        putComponent (sidechain, { 10, 36, 250, 22 });
+        putComponent (styleMenu, { size.x - 130, 36, 122, 22 });
         putKnob ("threshold", 46, names, Knob::Size::large, 80);
         putKnobs ({ 86, names, size.x - 94, 0 }, Knob::Size::medium, { "ratio", "attack", "release", "makeup", "mix" });
         return;

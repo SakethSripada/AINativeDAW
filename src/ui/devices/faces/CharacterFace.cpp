@@ -42,7 +42,9 @@ void CharacterFace::layOut (Page page, juce::Point<int> size)
     {
         const int more = size.y - 300;
         history.setHasLabels (false);
-        put ("model", { 8, 36, size.x - 16, ParameterSegments::height });
+        put ("model", { 8, 36, 270, ParameterSegments::height });
+        sidechain.setWords ("Ducks to", "Nothing");
+        putComponent (sidechain, { 290, 37, size.x - 298, 22 });
         putPair (history, needle, { 8, 66, size.x - 16, 144 + more }, { 192, 176 });
         putKnobs ({ 8, 270 + more, size.x - 16, 0 }, Knob::Size::medium, { "threshold", "ratio", "attackTime", "releaseTime", "color", "makeup", "mix" });
         return;

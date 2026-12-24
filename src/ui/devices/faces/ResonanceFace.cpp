@@ -22,6 +22,8 @@ void ResonanceFace::layOut (Page page, juce::Point<int> size)
         const int more = size.y - 300;
         put ("detail", { 8, 36, 210, ParameterSegments::height });
         put ("removed", { size.x - 142, 37, 134, 22 });
+        sidechain.setWords ("Listens to", "This track");
+        putComponent (sidechain, { 228, 37, size.x - 380, 22 });
         putComponent (picture, { 8, 66, size.x - 16, 144 + more });
         putKnobs ({ 8, 270 + more, size.x - 16, 0 }, Knob::Size::medium, { "depth", "tolerance", "maxCut", "attack", "release", "focus", "mix" });
         return;

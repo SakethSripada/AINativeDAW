@@ -13,7 +13,7 @@ public:
     explicit FilterFace (std::unique_ptr<ShownDevice>);
 
     juce::Point<int> windowSize() const override        { return { 800, 480 }; }
-    int dockedWidth() const override                    { return 560; }
+    int dockedWidth() const override                    { return 660; }
     void refresh() override;
 
 private:
