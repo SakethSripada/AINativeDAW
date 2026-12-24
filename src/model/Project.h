@@ -1,6 +1,7 @@
 #pragma once
 
 #include "base/Result.h"
+#include "model/ClipIndex.h"
 #include "model/Ids.h"
 #include "model/Ref.h"
 #include "notation/BarMap.h"
@@ -77,6 +78,9 @@ public:
 
     te::Plugin* device (int number) const;
 
+    /** The engine's clips with this number: one of audio, or one for each lane of a note clip. */
+    std::vector<te::Clip*> clipsNumbered (int number) const     { return clipIndex->find (number); }
+
     /** The LFOs, envelopes and so on that sit on a track, group or master. */
     std::vector<te::Modifier*> modulatorsOn (Ref) const;
     std::vector<te::Modifier*> modulators() const;
@@ -99,6 +103,7 @@ private:
 
     struct PlaybackUpdater;
     std::unique_ptr<PlaybackUpdater> playbackUpdater;
+    std::unique_ptr<ClipIndex> clipIndex;
 
     void assignMissingRefs();
 };

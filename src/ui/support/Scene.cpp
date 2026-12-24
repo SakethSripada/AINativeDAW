@@ -29,7 +29,7 @@ int Scene::update (const std::vector<commands::Change>& changes)
     using Type = commands::Change::Type;
     int parts = 0;
     bool allPatterns = false, allClips = false;
-    std::set<int> movedClips, editedPatterns;
+    std::set<int> movedClips, otherClips, editedPatterns, otherPatterns;       // the others came or went
     std::vector<AutomationKey> editedCurves;
 
     for (auto& c : changes)
@@ -52,11 +52,11 @@ int Scene::update (const std::vector<commands::Change>& changes)
                 break;
 
             case Kind::pattern:
-                if (isValue) editedPatterns.insert (c.object.number); else allPatterns = true;
+                (isValue ? editedPatterns : otherPatterns).insert (c.object.number);
                 break;
 
             case Kind::clip:
-                if (isValue && c.property != "pattern") movedClips.insert (c.object.number); else allClips = true;
+                (isValue && c.property != "pattern" ? movedClips : otherClips).insert (c.object.number);
                 break;
 
             case Kind::song:    parts |= song; break;
@@ -98,6 +98,7 @@ int Scene::update (const std::vector<commands::Change>& changes)
     }
     else
     {
+        if (! otherPatterns.empty()) readPatterns (otherPatterns);
         for (int number : editedPatterns)
             if (const auto place = patternPlaces.find (number); place != patternPlaces.end())
                 readPattern (patternItems[place->second], daw::patterns::find (project, number));
@@ -107,14 +108,16 @@ int Scene::update (const std::vector<commands::Change>& changes)
     if (parts & (tracks | devices | sections | song)) { readAutomation(); parts |= automation; }
     else if (! editedCurves.empty()) { readAutomation (editedCurves); parts |= automation; }
 
+    const bool hasOtherClips = allClips || ! otherClips.empty();
+    movedClips.insert (otherClips.begin(), otherClips.end());
     if (allClips) readClips();
-    else if (! movedClips.empty()) readClips ({ movedClips.begin(), movedClips.end() });
+    else if (! movedClips.empty() || ! otherPatterns.empty()) readClips ({ movedClips.begin(), movedClips.end() });
 
-    if (allPatterns || ! editedPatterns.empty()) parts |= patterns;
+    if (allPatterns || ! editedPatterns.empty() || ! otherPatterns.empty()) parts |= patterns;
     if (allClips || ! movedClips.empty()) parts |= clips;
 
-    // It looks through every clip, so not for each step of dragging notes, clips or a fader.
-    if ((parts & (tracks | devices)) || allPatterns || allClips || before != whatPlays()) if (readSilence()) parts |= tracks;
+    // It looks at every device, so not for each step of dragging notes, clips or a fader.
+    if ((parts & (tracks | devices)) || allPatterns || hasOtherClips || before != whatPlays()) if (readSilence()) parts |= tracks;
 
     // The last section ends with the last clip.
     if ((parts & sections) || ((parts & clips) && ! sectionItems.empty())) readSections();
@@ -139,7 +142,11 @@ bool Scene::isSend (int number) const
 void Scene::readSections()
 {
     sectionItems.clear();
-    for (auto& s : daw::sections::all (project)) sectionItems.push_back ({ s.number, juce::String::fromUTF8 (s.name.c_str()), s.start, s.end });
+    for (auto& s : daw::sections::all (project, length())) 
+    {
+        const auto color = s.color.empty() ? defaultTrackColor (s.number) : juce::Colour (0xff000000u | (juce::uint32) juce::String (s.color).getHexValue32());
+        sectionItems.push_back ({ s.number, juce::String::fromUTF8 (s.name.c_str()), s.start, s.end, color });
+    }
 }
 
 void Scene::readAutomation()
@@ -245,7 +252,12 @@ void Scene::readTracks()
 /** Returns whether anything differs. */
 bool Scene::readSilence()
 {
-    auto now = commands::silentTracks (project);
+    std::map<int, commands::Content> content;
+    for (auto& c : clipItems) if (c.audio) content[c.owner].audio = true;
+    for (auto& p : patternItems)
+        if (p.uses > 0) for (auto& [channel, notes] : p.notes) if (! notes.empty()) content[channel].notes = true;
+
+    auto now = commands::silentTracks (project, content);
     return std::exchange (silent, now) != now;
 }
 
@@ -288,6 +300,23 @@ void Scene::readPatterns()
         patternPlaces[item.number] = patternItems.size();
         patternItems.push_back (std::move (item));
     }
+}
+
+/** Those that came or went, which leaves the others as they are. */
+void Scene::readPatterns (const std::set<int>& numbers)
+{
+    std::erase_if (patternItems, [&] (auto& p) { return numbers.count (p.number) > 0; });
+
+    // In the order of the project, so that each finds the ones before it in their places.
+    std::size_t place = 0;
+    for (const auto& tree : daw::patterns::all (project))
+    {
+        if (numbers.count (Project::numberOf (tree)) > 0) readPattern (*patternItems.emplace (patternItems.begin() + (std::ptrdiff_t) place), tree);
+        ++place;
+    }
+
+    patternPlaces.clear();
+    for (std::size_t i = 0; i < patternItems.size(); ++i) patternPlaces[patternItems[i].number] = i;
 }
 
 void Scene::readPattern (PatternItem& item, const juce::ValueTree& tree)
@@ -355,13 +384,19 @@ void Scene::readClips()
 
 void Scene::readClips (const std::vector<int>& numbers)
 {
-    for (auto& c : daw::clips::find (project, numbers))
-        if (const auto place = clipPlaces.find (c.number); place != clipPlaces.end() && c.number != 0)
-        {
-            clipItems[place->second] = toItem (project, *this, c);
-            clipItems[place->second].edition = ++editions;
-        }
+    std::set<int> gone (numbers.begin(), numbers.end());
 
+    for (auto& c : daw::clips::find (project, numbers))
+    {
+        if (c.number == 0) continue;
+        gone.erase (c.number);
+        const auto place = clipPlaces.find (c.number);
+        auto& item = place != clipPlaces.end() ? clipItems[place->second] : clipItems.emplace_back();
+        item = toItem (project, *this, c);
+        item.edition = ++editions;
+    }
+
+    if (! gone.empty()) std::erase_if (clipItems, [&] (auto& c) { return gone.count (c.number) > 0; });
     std::stable_sort (clipItems.begin(), clipItems.end(), [] (auto& a, auto& b) { return std::pair (a.start, a.number) < std::pair (b.start, b.number); });
     indexClips();
 }
@@ -383,6 +418,14 @@ const TrackItem* Scene::track (int number) const
 {
     const auto place = trackPlaces.find (number);
     return place != trackPlaces.end() ? &trackItems[place->second] : nullptr;
+}
+
+bool Scene::isHeard (int number) const
+{
+    const auto* t = track (number);
+    if (t != nullptr && t->isSilenced) return false;
+    for (; t != nullptr; t = track (t->parent)) if (t->mute) return false;
+    return true;
 }
 
 const std::vector<DeviceItem>& Scene::devicesOn (int track) const

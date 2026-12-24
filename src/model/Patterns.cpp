@@ -328,17 +328,13 @@ Ticks ticksPerBar (const Project& project, const juce::ValueTree& pattern)
 
 std::vector<Placement> findPlacements (const Project& project, const std::vector<int>& numbers)
 {
-    std::unordered_map<int, Placement> found;
-    for (auto n : numbers) found[n];
+    std::vector<Placement> result (numbers.size());
 
-    forEachClip (project, [&] (te::MidiClip& clip, int number)
-    {
-        if (const auto wanted = found.find (number); wanted != found.end())
-            addTo (wanted->second, project, clip, number);
-    });
+    for (std::size_t i = 0; i < numbers.size(); ++i)
+        for (auto* clip : project.clipsNumbered (numbers[i]))
+            if (auto* midi = dynamic_cast<te::MidiClip*> (clip); midi != nullptr && isPlacement (*midi))
+                addTo (result[i], project, *midi, numbers[i]);
 
-    std::vector<Placement> result;
-    for (auto n : numbers) result.push_back (found[n]);
     return result;
 }
 

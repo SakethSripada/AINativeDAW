@@ -207,14 +207,14 @@ notation::BarMap moveMeters (const notation::BarMap& bars, const std::vector<Pla
 //==============================================================================
 Status moveSections (Transaction& t, const std::vector<Placed>& pieces, const notation::BarMap& newBars)
 {
-    struct New { int from; std::string name; Ticks start; bool isCopy; };
+    struct New { int from; std::string name, color; Ticks start; bool isCopy; };
     std::vector<New> wanted;
     const auto before = sections::all (t.project);
 
     for (auto& p : pieces)
         for (auto& s : before)
             if (s.start >= p.from && s.start < p.end)
-                wanted.push_back ({ s.number, s.name, p.to + s.start - p.from, p.isCopy });
+                wanted.push_back ({ s.number, s.name, s.color, p.to + s.start - p.from, p.isCopy });
 
     for (auto& s : before)
         if (std::none_of (wanted.begin(), wanted.end(), [&] (auto& w) { return w.from == s.number && ! w.isCopy; }))
@@ -240,6 +240,7 @@ Status moveSections (Transaction& t, const std::vector<Placed>& pieces, const no
         {
             const auto added = sections::add (t.project, w.name, w.start);
             if (! added) return added.error();
+            if (! w.color.empty()) sections::setColor (t.project, added->number, w.color);
             t.added (*added);
         }
     }
