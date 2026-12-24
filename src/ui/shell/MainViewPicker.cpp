@@ -18,6 +18,7 @@ void MainView::pick (const PickerRequest& request)
     const bool isSongShown = allViews.isInFront (View::song);
     const auto from = request.from.isEmpty() ? (isSongShown ? song : getLocalBounds()).withHeight (0).withWidth (0) : getLocalArea (nullptr, request.from);
     openPicker->placeBeside (from, isSongShown ? song.withWidth (size::trackHeader) : juce::Rectangle<int>());
+    if (auto* window = getTopLevelComponent(); window->isOnDesktop()) window->toFront (true);       // a device's window may have asked
     openPicker->takeKeyboard();
 }
 

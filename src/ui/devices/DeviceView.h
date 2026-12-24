@@ -25,9 +25,11 @@ protected:
     void addKnobs (std::initializer_list<Named>);
     void addChoice (std::string_view id, const char* label = "");
     void addSwitch (std::string_view id, const char* label);
+    void addSegments (std::string_view id);
     void addSlider (std::string_view id, const char* label);
 
     ParameterControl& control (std::string_view id) const;
+    const std::vector<std::unique_ptr<ParameterControl>>& all() const       { return controls; }
     ParameterKnob& knob (std::string_view id) const     { return dynamic_cast<ParameterKnob&> (control (id)); }
     void setUsed (std::string_view id, bool isUsed)     { control (id).setEnabled (isUsed); }
 

@@ -3,6 +3,7 @@
 #include "ui/library/Adding.h"
 #include "ui/library/Picker.h"
 #include "ui/devices/DevicesView.h"
+#include "ui/devices/frame/DeviceWindow.h"
 #include "ui/devices/plugins/PluginWindow.h"
 #include "ui/mixer/MixerView.h"
 #include "ui/notes/NotesView.h"
@@ -39,6 +40,8 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     workspace.hints.setLearned (app.learnedHints);
     workspace.hints.onLearned = [this] { if (app.hintsLearned) app.hintsLearned (workspace.hints.learned()); };
     workspace.hints.addListener (this);
+    if (app.deviceWindows.isNotEmpty()) WindowMemory::get().fromText (app.deviceWindows);
+    WindowMemory::get().onChanged = app.deviceWindowsChanged;
 
     commands.registerAllCommandsForTarget (this);
     commands.setFirstCommandTarget (this);
@@ -48,7 +51,8 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
 
     setPluginWindowFactory (session.project().edit().engine, [this] (te::Plugin& plugin)
     {
-        auto window = PluginWindow::create (plugin);
+        auto window = DeviceWindow::create (workspace, plugin, *this);
+        if (window == nullptr) window = PluginWindow::create (plugin);
         if (window != nullptr) window->addKeyListener (commands.getKeyMappings());      // Space still plays
         return window;
     });

@@ -8,6 +8,7 @@
 #include "ui/devices/GenericView.h"
 #include "ui/devices/ParameterText.h"
 #include "ui/devices/displays/LevelHistory.h"
+#include "ui/devices/displays/ReductionDial.h"
 #include "ui/devices/displays/WaveHistory.h"
 #include "ui/devices/eq/EqGraph.h"
 #include "ui/devices/views/LevelViews.h"
@@ -456,11 +457,16 @@ TEST_CASE ("the compressor and limiter show how much they take away", "[ui][devi
             processor.process (block);
         }
 
-        auto& history = *UiFixture::find<LevelHistory> (rack.body (1));
-        CHECK (history.reduction() == 0.0f);
+        const auto reduction = [&]
+        {
+            if (auto* history = UiFixture::find<LevelHistory> (rack.body (1))) { history->refresh(); return (double) history->reduction(); }
+            auto& dial = *UiFixture::find<ReductionDial> (rack.body (1));
+            dial.refresh();
+            return dial.shown();
+        };
+        CHECK (reduction() == 0.0);
         rack.transport.play();
-        history.refresh();
-        CHECK (history.reduction() > 3.0f);
+        CHECK (reduction() > 3.0);
     }
 }
 

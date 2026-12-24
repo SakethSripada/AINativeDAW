@@ -22,6 +22,11 @@ public:
     /** For one that chooses a page, so that it doesn't outweigh what is on the page. */
     void setQuiet (bool q)                  { isQuiet = q; repaint(); }
 
+    /** For one that chooses the character of a device. The face of the chosen option, with ink on it. */
+    void setChosenFace (const Shade& s)     { chosenFace = s; repaint(); }
+    /** Shares the whole width among the options, each with as much more as the others. */
+    void setFillsWidth (bool f)             { fillsWidth = f; repaint(); }
+
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override;
@@ -33,7 +38,8 @@ public:
 private:
     std::vector<Option> options;
     int selected = 0, hovered = -1;
-    bool isQuiet = false;
+    bool isQuiet = false, fillsWidth = false;
+    Shade chosenFace = shade::onFace;
 
     int widthOf (const Option&) const;
     int optionAt (int x) const;

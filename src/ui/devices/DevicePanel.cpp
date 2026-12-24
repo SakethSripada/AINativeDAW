@@ -1,6 +1,7 @@
 #include "DevicePanel.h"
 #include "commands/PluginCommands.h"
 #include "ui/devices/DeviceActions.h"
+#include "ui/devices/displays/DeviceDisplay.h"
 #include "ui/support/Actions.h"
 #include "ui/support/WindowServices.h"
 
@@ -8,21 +9,13 @@ namespace daw::ui
 {
 namespace
 {
-constexpr int emptyWidth = 220, emblemX = 27, emblemSize = 18, nameX = 51;
+constexpr int emptyWidth = 220;
 }
 
-DevicePanel::DevicePanel (Workspace& w, const DeviceItem& d) : number (d.number), workspace (w), item (d), look (DeviceLook::of (d.type))
+DevicePanel::DevicePanel (Workspace& w, const DeviceItem& d) : number (d.number), workspace (w), item (d), look (DeviceLook::of (d.type)), header (w, d, DeviceHeader::Form::docked)
 {
     setTitle (item.name);
-    for (auto* b : { &power, &open, &presets, &menu }) { addAndMakeVisible (b); b->setIconSize (12.0f); }
-    presets.setIconAfterLabel (true);
-    open.setVisible (item.type.empty() && ! item.isBroken);
-    presets.setVisible (! item.type.empty() && ! item.isBroken);
-    power.onClick = [this] { toggleDevice (workspace, number); };
-    open.onClick = [this] { openDevice (workspace, number); };
-    presets.onClick = [this] { servicesOf (*this).pick ({ .what = PickerRequest::What::changeSound, .track = workspace.scene.channelOf (number), .afterDevice = number, .from = presets.getScreenBounds() }); };
-    menu.onClick = [this] { showDeviceMenu (workspace, number); };
-
+    addAndMakeVisible (header);
     if (! item.isBroken) view = createDeviceView (workspace, item);
     if (view != nullptr) addAndMakeVisible (*view);
     addMouseListener (&presses, true);
@@ -33,9 +26,13 @@ void DevicePanel::update()
 {
     if (const auto* now = workspace.scene.device (number)) item = *now;
     isSelected = workspace.selection.device() == number;
-    power.setIconColor (item.isActive ? look.accent : color::textOff);
-    power.setTooltip (item.isActive ? "Turn off" : "Turn on");
+    header.setItem (item);
     repaint();
+}
+
+void DevicePanel::rest()
+{
+    if (! std::exchange (isResting, true)) releaseDisplays (*this);
 }
 
 void DevicePanel::select()
@@ -48,28 +45,16 @@ bool DevicePanel::cancelDrag()          { return drag.cancel() || (view != nullp
 
 void DevicePanel::resized()
 {
-    auto header = getLocalBounds().removeFromTop (headerHeight);
-    header = header.reduced (0, (headerHeight - size::controlHeight) / 2);
-    power.setBounds (header.removeFromLeft (emblemX - 1).withTrimmedLeft (4));
-    menu.setBounds (header.removeFromRight (28).withTrimmedRight (4));
-    if (open.isVisible()) open.setBounds (header.removeFromRight (24));
-    if (presets.isVisible()) presets.setBounds (header.removeFromRight (presets.idealWidth()));
+    header.setBounds (getLocalBounds().removeFromTop (headerHeight));
     if (view != nullptr) view->setBounds (getLocalBounds().withTrimmedTop (headerHeight));
 }
 
 void DevicePanel::paint (juce::Graphics& g)
 {
-    const auto header = getLocalBounds().removeFromTop (headerHeight);
-
     {
         const juce::Graphics::ScopedSaveState state (g);
         if (g.reduceClipRegion (getLocalBounds().withTrimmedTop (headerHeight))) drawPlate (g, getLocalBounds(), look);
     }
-
-    drawRaised (g, header.toFloat(), look.header(), size::radiusSheet, topCorners);
-    drawEmblem (g, juce::Rectangle<int> (emblemX, (headerHeight - emblemSize) / 2, emblemSize, emblemSize).toFloat(), look, item.isActive && ! item.isBroken);
-    g.setColour (item.isActive && ! item.isBroken ? color::text : color::text2);
-    drawText (g, displayName (item), TextStyle::strong, header.withTrimmedLeft (nameX).withRight (open.isVisible() ? open.getX() : presets.isVisible() ? presets.getX() : menu.getX()));
 
     if (view != nullptr) return;
     auto area = getLocalBounds().withTrimmedTop (headerHeight).reduced (DeviceView::margin);
@@ -117,12 +102,12 @@ void DevicePanel::mouseUp (const juce::MouseEvent& e)
 
 void DevicePanel::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (e.y < headerHeight && open.isVisible()) openDevice (workspace, number);
+    if (e.y < headerHeight && ! item.isBroken) openDevice (workspace, number);
 }
 
 Hint DevicePanel::hintAt (juce::Point<int> p, juce::ModifierKeys)
 {
     if (p.y >= headerHeight) return { displayName (item), {} };
-    return { displayName (item), { { "Drag", "Move" }, { "Alt drag", "Copy" }, { "Right click", "Menu" }, { shortcutText (Action::remove), "Delete" } } };
+    return { displayName (item), { { "Double click", "Open window" }, { "Drag", "Move" }, { "Alt drag", "Copy" }, { "Right click", "Menu" }, { shortcutText (Action::remove), "Delete" } } };
 }
 }

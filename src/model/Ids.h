@@ -61,6 +61,11 @@ inline const juce::Identifier soundName   { "dawSoundName" };
 inline const juce::Identifier soundKind   { "dawSoundKind" };     // "keys", or with what is said more closely "keys/organ"
 inline const juce::Identifier namedBySound { "dawNamedBySound" }; // on tracks whose name nobody chose, so that it follows the sound
 
+// On devices with a second state to compare with. See device.compare.
+inline const juce::Identifier isInStateB  { "dawIsInStateB" };
+inline const juce::Identifier otherState  { "dawOtherState" };    // the settings of the one that isn't heard, as JSON
+inline const juce::Identifier otherPreset { "dawOtherPreset" };   // and its preset
+
 // On devices that a preset with several set up, so that they can be replaced and saved together.
 inline const juce::Identifier presetChain       { "dawPresetChain" };          // the same number on each of them
 inline const juce::Identifier startsPresetChain { "dawStartsPresetChain" };    // on the first

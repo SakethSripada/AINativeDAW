@@ -10,7 +10,13 @@ Segmented::Segmented (juce::String name, std::vector<Option> o) : options (std::
 int Segmented::widthOf (const Option& o) const
 {
     const int text = o.label.isEmpty() ? 0 : juce::roundToInt (textWidth (o.label, TextStyle::strong));
-    return 16 + text + (o.icon != Icon::none ? 13 : 0);
+    const int needed = 16 + text + (o.icon != Icon::none ? 13 : 0);
+    if (! fillsWidth) return needed;
+
+    int all = 0;
+    for (auto& other : options) all += 16 + (other.label.isEmpty() ? 0 : juce::roundToInt (textWidth (other.label, TextStyle::strong))) + (other.icon != Icon::none ? 13 : 0);
+    const int left = getWidth() - 4 - ((int) options.size() - 1) - all, place = (int) (&o - options.data()), count = (int) options.size();
+    return needed + (place + 1) * left / count - place * left / count;
 }
 
 int Segmented::idealWidth() const
@@ -49,7 +55,7 @@ void Segmented::paint (juce::Graphics& g)
 
         const auto flat = cell.toFloat().withTrimmedBottom (1.0f);
         if (i == selected && ! isEnabled()) fillRounded (g, flat, color::onButOff (color::on), size::radiusNote);
-        else if (i == selected)             drawRaised (g, cell.toFloat(), isQuiet ? shade::face : shade::onFace, size::radiusNote);
+        else if (i == selected)             drawRaised (g, cell.toFloat(), isQuiet ? shade::face : chosenFace, size::radiusNote);
         else if (i == hovered)              fillRounded (g, flat, color::control, size::radiusNote);
 
         g.setColour (i == selected ? (isQuiet && isEnabled() ? color::text : color::ink) : ! isEnabled() ? color::textOff : i == hovered ? color::text : color::text2);
