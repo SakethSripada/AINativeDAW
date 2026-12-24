@@ -22,7 +22,7 @@ struct ImpulseOutline
 {
     static constexpr std::size_t numColumns = 400;
 
-    double seconds = 0;
+    double seconds = 0, wholeSeconds = 0;               // whole is without anything cut off its end
     std::array<std::array<float, numColumns>, 2> levels {};
 };
 

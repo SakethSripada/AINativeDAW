@@ -98,10 +98,11 @@ double loudnessOf (const std::vector<float>& response)
     return sum / own;
 }
 
-std::shared_ptr<const ImpulseOutline> outlineOf (const std::array<std::vector<float>, 4>& paths, std::size_t length, double sampleRate)
+std::shared_ptr<const ImpulseOutline> outlineOf (const std::array<std::vector<float>, 4>& paths, std::size_t length, std::size_t whole, double sampleRate)
 {
     auto outline = std::make_shared<ImpulseOutline>();
     outline->seconds = (double) length / sampleRate;
+    outline->wholeSeconds = (double) whole / sampleRate;
     constexpr std::array<std::size_t, 4> ear { 0, 1, 0, 1 };
     float highest = 1.0e-9f;
 
@@ -189,7 +190,7 @@ ShapedImpulse ImpulseShaper::shape (const ImpulsePtr& wanted, const ImpulseShape
 
     // What ends by itself needs no help. Something that is cut off fades out.
     const bool isCut = s.length < 1 || length == loaded[0].size();
-    const auto shortest = (std::size_t) (0.005 * rate);
+    const auto shortest = (std::size_t) (0.005 * rate), whole = length;
     length = std::max (std::min (length, shortest), (std::size_t) ((double) length * s.length));
     const auto fade = isCut ? std::min (length, std::max ((std::size_t) (0.002 * rate), length / 25)) : 0, rise = std::min (length, (std::size_t) (s.attackSeconds * rate));
     double power = 0;
@@ -208,6 +209,6 @@ ShapedImpulse ImpulseShaper::shape (const ImpulsePtr& wanted, const ImpulseShape
     for (auto& path : result) for (auto& x : path) x *= gain;
 
     const std::array<std::span<const float>, 4> spans { result[0], result[1], result[2], result[3] };
-    return { std::make_shared<ConvolutionKernel> (spans), outlineOf (result, length, rate) };
+    return { std::make_shared<ConvolutionKernel> (spans), outlineOf (result, length, whole, rate) };
 }
 }

@@ -16,6 +16,7 @@ struct Space
     double firstReflection, lastReflection;                     // seconds
     double earlyLevel, tailLevel;                               // at the default settings
     double modulationSeconds;                                   // at full depth
+    double tailPower;                                           // that the tail makes of steady sound, for each second of decay
 };
 
 const Space& spaceFor (Mode);

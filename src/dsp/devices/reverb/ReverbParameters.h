@@ -10,6 +10,7 @@ enum Parameter : std::size_t
 {
     mode, decay, freeze, size, predelay, predelaySync, predelayNote, diffusion,
     lowDecay, lowFrequency, highDecay, highFrequency, modulationRate, modulationDepth, early,
+    shimmer, shimmerInterval, shimmerTone,
     lowCut, highCut, width, duck, duckRelease, mix, output, bypass,
     numParameters
 };
@@ -18,6 +19,8 @@ enum class Mode { room, hall, plate, ambient };
 
 inline constexpr std::string_view switchNames[] { "Off", "On" };
 inline constexpr std::string_view modeNames[] { "Room", "Hall", "Plate", "Ambient" };
+
+inline constexpr std::string_view intervalNames[] { "Octave up", "Fifth up", "Octave and fifth", "Two octaves up", "Octave down" };
 
 inline constexpr float lowCutOff = 20, highCutOff = 20000;
 
@@ -38,6 +41,9 @@ inline constexpr std::array<ParameterInfo, numParameters> table
     { "modulationRate", "Mod Rate", 0.05f, 3, 0.5f, Unit::hertz, Scale::logarithmic, {}, "Speed of the slow movement inside the tail." },
     { "modulationDepth", "Mod Depth", 0, 100, 25, Unit::percent, Scale::linear, {}, "Amount of movement in the tail; more sounds lusher and less metallic." },
     { "early", "Early Level", 0, 100, 40, Unit::percent, Scale::linear, {}, "Level of the first reflections, which place the sound in a room." },
+    { "shimmer", "Shimmer", 0, 100, 0, Unit::percent, Scale::linear, {}, "Sends the tail round again at another pitch, so that chords grow a halo above them." },
+    { "shimmerPitch", "Shimmer Pitch", 0, 4, 0, Unit::none, Scale::linear, intervalNames, "How far the pitch of the tail moves on each round." },
+    { "shimmerTone", "Shimmer Tone", 800, 16000, 6000, Unit::hertz, Scale::logarithmic, {}, "Softens the highs of the moved tail; lower sounds like strings, higher like glass." },
     { "lowCut", "Low Cut", lowCutOff, 1000, 80, Unit::hertz, Scale::logarithmic, {}, "Keeps low end out of the reverb; off at 20 Hz." },
     { "highCut", "High Cut", 1000, highCutOff, 12000, Unit::hertz, Scale::logarithmic, {}, "Keeps high end out of the reverb; off at 20 kHz." },
     { "width", "Width", 0, 150, 100, Unit::percent, Scale::linear, {}, "Narrows the reverb to mono or spreads it wider." },
