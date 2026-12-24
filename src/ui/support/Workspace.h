@@ -98,6 +98,10 @@ public:
     /** Several changes as one undo step. */
     std::optional<commands::Session::Outcome> run (const juce::String& label, const juce::String& script);
 
+    /** The same for what has to be recorded first, such as a freeze. It goes on in the background, and the bottom
+        line says how far it is. */
+    void render (const juce::String& label, const juce::String& script);
+
     void report (const Error&);
 
     /** Undo goes back to the track and clip that were shown when the step was made, and redo to what it changes. What

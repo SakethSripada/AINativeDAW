@@ -3,8 +3,6 @@
 #include "devices/DevicePlugin.h"
 #include "engine/EngineHost.h"
 #include "engine/ProjectFile.h"
-#include "engine/ReversedFiles.h"
-#include "engine/StemTracks.h"
 #include "model/AudioClips.h"
 
 namespace daw
@@ -151,65 +149,109 @@ Result<double> cutSilence (const juce::File& file, double least)
 }
 }
 
-Result<RenderedTrack> renderTracks (const Project& project, const TrackRenderRequest& request, const juce::File& destination)
+Result<std::unique_ptr<TrackRenderJob>> TrackRenderJob::create (const Project& project, const TrackRenderRequest& request)
 {
+    if (request.to <= request.from) return Error { "there is nothing to render" };
     const auto state = projectfile::capture (project).state;
-    auto& engine = project.edit().engine;
     ReversedFiles reversed (state);
-    te::Edit::Options loading { engine, state, te::ProjectItemID::createNewID (te::ProjectID {}) };
+    te::Edit::Options loading { project.edit().engine, state, te::ProjectItemID::createNewID (te::ProjectID {}) };
     loading.role = te::Edit::forRendering;
     loading.numAudioTracks = 0;
+    loading.editFileRetriever = project.edit().editFileRetriever;
     auto edit = te::Edit::createEdit (loading);
     if (edit == nullptr) return Error { "the project could not be copied for rendering" };
-    const Project copy (std::move (edit));
 
-    const auto timeOf = [&] (notation::Ticks t) { return copy.edit().tempoSequence.toTime (te::BeatPosition::fromBeats (notation::toBeats (t))); };
-    const auto targets = audioTracksIn (copy, request.tracks);
-    if (targets.empty()) return Error { "there is no track to render" };
-    if (request.to <= request.from) return Error { "there is nothing to render" };
+    std::unique_ptr<TrackRenderJob> render (new TrackRenderJob (std::make_unique<Project> (std::move (edit)), request, std::move (reversed)));
+    if (render->targets.empty()) return Error { "there is no track to render" };
+    return render;
+}
 
-    keepClips (copy, targets, request, timeOf (request.to));
-    listenAt (copy, targets, request.tap);
-    const StemTracks stems (targets);
-    keepTracks (copy.edit(), stems);
+TrackRenderJob::TrackRenderJob (std::unique_ptr<Project> p, const TrackRenderRequest& r, ReversedFiles files)
+    : request (r), reversed (std::move (files)), copy (std::move (p)), targets (audioTracksIn (*copy, r.tracks))
+{
+    keepClips (*copy, targets, request, timeOf (request.to));
+    listenAt (*copy, targets, request.tap);
+    stems = std::make_unique<StemTracks> (targets);
+    keepTracks (copy->edit(), *stems);
+    renderStatus = std::make_unique<te::Edit::ScopedRenderStatus> (copy->edit(), false);
+    for (auto* track : te::getAllTracks (copy->edit()))
+        if (stems->heard().contains (track->itemID) || stems->muted().contains (track->itemID)) numbers.push_back (Project::numberOf (track->state));
+}
 
-    const std::atomic<bool> isCanceled { false };
-    if (auto status = reversed.write (engine, isCanceled); ! status) return status.error();
-    if (const auto missing = missingFile (targets)) return Error { "the file of '" + missing->toStdString() + "' is missing" };
-    leaveOutMissingFiles (copy.edit());
-    devices::waitForSamples (copy.edit());
-    prepareStretchedClips (copy.edit(), isCanceled);
+TrackRenderJob::~TrackRenderJob() = default;
+
+te::TimePosition TrackRenderJob::timeOf (notation::Ticks t) const      { return copy->edit().tempoSequence.toTime (te::BeatPosition::fromBeats (notation::toBeats (t))); }
+
+Result<RenderedTrack> TrackRenderJob::run (const juce::File& destination, const std::atomic<bool>& isCanceled, std::atomic<float>& progress)
+{
+    auto& edit = copy->edit();
+    const Error canceled { "canceled" };
+    juce::String problem;
+    if (auto status = reversed.write (edit.engine, isCanceled); ! status) return status.error();
+
+    // The engine's own waits for the message thread end the same way when this thread has to exit.
+    if (! te::callBlockingCatching ([&]
+    {
+        if (const auto missing = missingFile (targets)) problem = "the file of '" + *missing + "' is missing";
+        leaveOutMissingFiles (edit);
+    })) return canceled;
+    if (problem.isNotEmpty()) return Error { problem.toStdString() };
+
+    devices::waitForSamples (edit);
+    prepareStretchedClips (edit, isCanceled);
+    if (isCanceled) return canceled;
     if (destination.getParentDirectory().createDirectory().failed()) return Error { destination.getParentDirectory().getFullPathName().toStdString() + " can't be written to" };
 
-    const te::Edit::ScopedRenderStatus renderStatus (copy.edit(), false);
+    // The engine stops at the first silence, which can lie between two echoes, so the rest is cut off here.
+    const auto start = timeOf (request.from), end = timeOf (request.to);
     te::RenderSpecification spec;
     spec.format = te::RenderFormat::wav;
     spec.sampleRate = request.sampleRate;
     spec.bitDepth = 32;
     spec.channelLayout = "stereo";
     spec.useMasterPlugins = false;
-
-    // The engine stops at the first silence, which can lie between two echoes, so the rest is cut off here.
-    const auto start = timeOf (request.from), end = timeOf (request.to);
     spec.includeTails = false;
     spec.time = te::TimeRange { start, request.ringsOut ? end + te::TimeDuration::fromSeconds (te::renderTailAllowanceSeconds) : end };
-    spec.tracks = stems.heard();
-    spec.mutedTracks = stems.muted();
+    spec.tracks = stems->heard();
+    spec.mutedTracks = stems->muted();
     spec.destination = destination;
 
-    if (const auto valid = te::validateRenderSpecification (copy.edit(), spec); valid.failed()) return Error { valid.getErrorMessage().toStdString() };
-    auto job = te::createRenderJob (copy.edit(), spec);
-    if (! job) return Error { "the render could not be prepared" };
-    job->params.checkNodesForAudio = false;
+    std::unique_ptr<te::ScopedTrackMuter> muter;
+    std::unique_ptr<te::Renderer::RenderTask> task;
+    const bool isPrepared = te::callBlockingCatching ([&]
+    {
+        problem = te::validateRenderSpecification (edit, spec).getErrorMessage();
+        auto job = problem.isEmpty() ? te::createRenderJob (edit, spec) : std::nullopt;
+        if (! job) return;
+        job->params.checkNodesForAudio = false;
+        muter = std::make_unique<te::ScopedTrackMuter> (edit, job->tracksToMute);
+        task = std::make_unique<te::Renderer::RenderTask> ("Render", job->params, &progress, nullptr);
+        task->setCancellationCheck ([&] { return isCanceled.load(); });
+    });
 
-    const te::ScopedTrackMuter muter (copy.edit(), job->tracksToMute);
-    std::atomic<float> progress { 0 };
-    te::Renderer::RenderTask task ("Render", job->params, &progress, nullptr);
-    while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {}
-    if (task.errorMessage.isNotEmpty()) return Error { task.errorMessage.toStdString() };
+    if (task != nullptr)
+    {
+        while (! isCanceled && task->runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {}
+        problem = task->errorMessage;
+    }
+    else if (problem.isEmpty()) problem = "the render could not be prepared";
+
+    const float peak = task != nullptr ? task->params.resultMagnitude : 0.0f;
+    const bool isTidied = te::callBlockingCatching ([&] { task.reset(); muter.reset(); });
+    if (isCanceled || ! isPrepared || ! isTidied) return canceled;
+    if (problem.isNotEmpty()) return Error { problem.toStdString() };
 
     const auto seconds = cutSilence (destination, (end - start).inSeconds());
     if (! seconds) return seconds.error();
-    return RenderedTrack { *seconds, task.params.resultMagnitude };
+    return RenderedTrack { *seconds, peak };
+}
+
+Result<RenderedTrack> renderTracks (const Project& project, const TrackRenderRequest& request, const juce::File& destination)
+{
+    const auto render = TrackRenderJob::create (project, request);
+    if (! render) return render.error();
+    const std::atomic<bool> isCanceled { false };
+    std::atomic<float> progress { 0 };
+    return (*render)->run (destination, isCanceled, progress);
 }
 }

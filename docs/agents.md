@@ -169,6 +169,11 @@ track.render([t1, t2], bars=5..9)                         # several tracks as on
 
 `audio.split` works without a trained model. It separates kinds of sound, not instruments.
 
+What has to be recorded first (`audio.split`, `clip.bounce`, `track.render` and `frozen = on`) goes on in the background,
+and the whole script applies as one step once that is done. `edit` answers then, or after 20 seconds that it still
+goes on. `rendering()` in `act` says how far it is or how it ended, and `rendering(cancel=on)` stops it. If the tracks that are
+recorded change meanwhile, nothing is applied and the answer says so. One script can be rendered at a time.
+
 `read('tempo')` lists the changes and `read('c4.analysis')` the tempo, first bar, key and tuning that were
 found. A tempo or key in the file's name counts for more than what is heard. `c4.warp = '0.41s=1 21.05s=33'`
 says by hand which beat is where.

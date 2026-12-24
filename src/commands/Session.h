@@ -9,6 +9,9 @@
 
 namespace daw::commands
 {
+class Renders;
+class RenderJobs;
+
 /** An open project that can be changed. All changes go through here, whoever makes them:
     each one becomes a named undo step and a new revision, or leaves no trace if it fails.
 
@@ -19,6 +22,7 @@ public:
     /** When one project replaces another, its revisions can continue from the old one's. An agent
         that hasn't noticed can't then mistake one project for the other. */
     explicit Session (std::unique_ptr<Project>, int firstRevision = 0);
+    ~Session();
 
     const Project& project() const          { return *content; }
     int revision() const                    { return currentRevision; }
@@ -47,6 +51,9 @@ public:
         /** Which files the script may use. Unset means any. */
         std::function<bool (const juce::File&)> mayUseFile;
         std::function<bool (const juce::File&)> mayWriteFile;       // see Transaction
+
+        /** Where recordings of the song come from. Without it they are made while the script runs. */
+        Renders* renders = nullptr;
     };
 
     struct Outcome
@@ -181,11 +188,15 @@ public:
         virtual void projectPreviewed (const std::vector<Change>&) {}
     };
 
+    /** For scripts that record parts of the song. */
+    RenderJobs& renderJobs();
+
     void addListener (Listener* l)          { listeners.add (l); }
     void removeListener (Listener* l)       { listeners.remove (l); }
 
 private:
     std::unique_ptr<Project> content;
+    std::unique_ptr<RenderJobs> jobs;           // once there was one
     const int firstRevision;
     int currentRevision;
     std::vector<Step> undoSteps, redoSteps;     // mirrors the edit's undo manager

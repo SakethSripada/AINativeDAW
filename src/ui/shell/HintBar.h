@@ -20,6 +20,10 @@ public:
     void setStatus (const Status&);
     std::function<void()> onStatusClicked;
 
+    /** What goes on in the background and how far it is, in place of the status. Empty when nothing does. A click cancels it. */
+    void setWork (const juce::String& what, float progress);
+    std::function<void()> onCancelWork;
+
     /** Shows a message, such as why something couldn't be done. After long enough to read it,
         it goes when the pointer moves to something else, and later when it moves at all. */
     void say (juce::String message, bool isProblem = true);
@@ -56,7 +60,8 @@ private:
     juce::Component& window;
     Watcher watcher { *this };
     Hint hint;
-    juce::String message, status, load;
+    juce::String message, status, load, work;
+    int percent = 0;
     juce::uint32 messageTime = 0;
     bool isProblem = false, isLoadHigh = false;
 

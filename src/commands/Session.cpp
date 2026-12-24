@@ -1,6 +1,7 @@
 #include "Session.h"
 #include "base/Text.h"
 #include "commands/Properties.h"
+#include "commands/RenderJobs.h"
 #include "commands/ScriptRunner.h"
 
 namespace daw::commands
@@ -19,6 +20,13 @@ Error gestureInProgress (const Author& author)      { return { author + " is in 
 }
 
 Session::Session (std::unique_ptr<Project> p, int first) : content (std::move (p)), firstRevision (first), currentRevision (first) {}
+Session::~Session() = default;
+
+RenderJobs& Session::renderJobs()
+{
+    if (jobs == nullptr) jobs = std::make_unique<RenderJobs> (*this);
+    return *jobs;
+}
 
 std::string Session::Outcome::toString() const
 {
@@ -66,6 +74,7 @@ Result<Session::Outcome> Session::run (const std::string& source, const ScriptOp
                              {
                                  t.mayUseFile = options.mayUseFile;
                                  t.mayWriteFile = options.mayWriteFile;
+                                 t.renders = options.renders;
                                  return runScript (t, *statements, bindings, deadline);
                              }, whatRan (source, options.groups));
     if (outcome) outcome->bindings = std::move (bindings);

@@ -1,6 +1,7 @@
 #include "RenderCommands.h"
 #include "audio/AudioFiles.h"
 #include "commands/Properties.h"
+#include "commands/Renders.h"
 #include "commands/TrackCommands.h"
 #include "dsp/stretch/PartSplitter.h"
 #include "engine/EngineHost.h"
@@ -25,29 +26,78 @@ double sampleRateOf (te::Engine& engine)
     return rate >= 44100 ? rate : 48000.0;
 }
 
-/** A name for a new file beside the project that no other has. */
-juce::File newFile (const te::Edit& edit, const std::string& name)
+/** Makes a file: at once, or in a copy that only checks a script not at all, or in the background if there is
+    someone to do that. It goes beside the project, with a name that no other has. */
+Result<Renders::Sound> make (Transaction& t, const std::string& name, double seconds, Renders::Order order)
 {
-    return recordingFolder (edit).getSiblingFile ("Rendered").getNonexistentChildFile (juce::File::createLegalFileName (juce::String::fromUTF8 (name.c_str())), ".wav", true);
+    const Renders unshared;
+    const auto& renders = t.renders != nullptr ? *t.renders : unshared;
+    if (t.renders != nullptr && ! t.renders->isCollecting())
+    {
+        const auto sound = t.renders->take (order.what);
+        if (! sound) return sound.error();
+        t.madeFile (sound->file);
+        return *sound;
+    }
+
+    auto& sound = order.sound;
+    sound = { renders.nameIn (recordingFolder (t.project.edit()).getSiblingFile ("Rendered"), juce::File::createLegalFileName (juce::String::fromUTF8 (name.c_str()))), seconds, 1.0f };
+
+    if (t.renders != nullptr)
+    {
+        const auto expected = sound;
+        t.renders->collect (std::move (order));
+        return expected;
+    }
+
+    if (t.project.isCopyForChecking()) return sound;
+    t.madeFile (sound.file);
+    const std::atomic<bool> isCanceled { false };
+    std::atomic<float> progress { 0 };
+    if (auto status = order.work (isCanceled, progress, sound); ! status) return status.error();
+    return sound;
 }
 
-/** Renders into a new file beside the project. A copy that only checks a script gets a clip without one. */
+/** Renders into a new file beside the project. */
 Result<Sound> render (Transaction& t, TrackRenderRequest request, const std::string& name)
 {
-    if (t.project.isCopyForChecking()) return Sound { {}, request.to - request.from };
-
     auto& edit = t.project.edit();
     request.sampleRate = sampleRateOf (edit.engine);
-    const auto file = newFile (edit, name);
-    t.madeFile (file);
-    const auto rendered = renderTracks (t.project, request, file);
-    if (! rendered) return rendered.error();
+    const auto start = songtime::toTime (edit, request.from);
+    Renders::Order order;
+    order.what = std::to_string (request.from) + ".." + std::to_string (request.to) + " " + std::to_string ((int) request.tap) + (request.ringsOut ? " rings" : "");
+    for (int n : request.tracks) order.what += " t" + std::to_string (n);
+    for (int n : request.clips)  order.what += " c" + std::to_string (n);
 
-    constexpr float silence = 0.0001f;                  // the engine reports no less than this
-    if (rendered->peak <= silence) return Error { "nothing would be heard: '" + name + "' is silent" };
+    // The copy is made now, so that it has what the script has done before this. Its file is only known in there.
+    const auto shared = std::make_shared<std::unique_ptr<TrackRenderJob>>();
+    const bool isNeeded = ! t.project.isCopyForChecking() || t.renders != nullptr;
 
-    const auto end = songtime::toTime (edit, request.from) + te::TimeDuration::fromSeconds (rendered->seconds);
-    return Sound { file, std::max (request.to - request.from, songtime::toTicks (edit, end) - request.from) };
+    if (isNeeded && (t.renders == nullptr || t.renders->isCollecting()))
+    {
+        auto job = TrackRenderJob::create (t.project, request);
+        if (! job) return job.error();
+        *shared = std::move (*job);
+        order.tracks = (*shared)->involved();
+        if (request.tap != Tap::mix)
+            for (int n : request.tracks)
+                for (const te::Track* track = t.project.track (n); track != nullptr; track = track->getParentFolderTrack()) order.neutral.push_back (Project::numberOf (track->state));
+    }
+
+    order.work = [shared, name] (const std::atomic<bool>& isCanceled, std::atomic<float>& progress, Renders::Sound& sound) -> Status
+    {
+        const auto rendered = (*shared)->run (sound.file, isCanceled, progress);
+        if (! rendered) return rendered.error();
+        constexpr float silence = 0.0001f;              // the engine reports no less than this
+        if (rendered->peak <= silence) return Error { "nothing would be heard: '" + name + "' is silent" };
+        sound.seconds = rendered->seconds;
+        sound.peak = rendered->peak;
+        return Ok {};
+    };
+
+    const auto sound = make (t, name, (songtime::toTime (edit, request.to) - start).inSeconds(), std::move (order));
+    if (! sound) return sound.error();
+    return Sound { sound->file, std::max (request.to - request.from, songtime::toTicks (edit, start + te::TimeDuration::fromSeconds (sound->seconds)) - request.from) };
 }
 
 /** Puts a sound where it was recorded. It goes along when the tempo changes, unless it has several. */
@@ -105,46 +155,48 @@ Result<ClipRef> flatten (Transaction& t, const clips::Clip& clip)
     return refOf (**placed);
 }
 
-/** The part of a file that a clip plays, and enough around it to trim the clip later. */
+/** A part of a file. */
 class Piece final : public dsp::Recording
 {
 public:
-    Piece (const te::WaveAudioClip& clip, dsp::Recording& file) : Piece (rangeOf (clip, file), file) {}
-
-    const double from, to;                              // seconds in the file as it is
-    const bool isWhole;
-
+    using Range = std::pair<std::int64_t, std::int64_t>;
+    Piece (Range range, dsp::Recording& file) : Recording (file.channels(), range.second - range.first, file.sampleRate()), source (file), first (range.first) {}
     void read (std::int64_t start, int count, float* const* destination) override    { source.read (first + start, count, destination); }
 
 private:
-    using Range = std::pair<std::int64_t, std::int64_t>;
     dsp::Recording& source;
     const std::int64_t first;
-
-    Piece (Range range, dsp::Recording& file)
-        : Recording (file.channels(), range.second - range.first, file.sampleRate()), from ((double) range.first / file.sampleRate()), to ((double) range.second / file.sampleRate()),
-          isWhole (range.first == 0 && range.second == file.frames()), source (file), first (range.first) {}
-
-    static Range rangeOf (const te::WaveAudioClip& clip, const dsp::Recording& file)
-    {
-        constexpr double margin = 5;
-        const double total = audioclips::fileSeconds (clip);
-        auto [begin, end] = audioclips::partPlayed (clip);
-        if (audioclips::readingOf (clip).reversed) begin = total - std::exchange (end, total - begin);
-        const auto frameAt = [&] (double seconds) { return std::clamp<std::int64_t> (std::llround (seconds * file.sampleRate()), 0, file.frames()); };
-        return { frameAt (begin - margin), frameAt (end + margin) };
-    }
 };
 
-/** Copies one part of a split into a file. */
-Status write (dsp::Recording& part, const juce::File& destination)
+/** What a clip plays, and enough around it to trim the clip later. */
+Piece::Range pieceFor (const te::WaveAudioClip& clip, const dsp::Recording& file)
 {
+    constexpr double margin = 5;
+    const double total = audioclips::fileSeconds (clip);
+    auto [begin, end] = audioclips::partPlayed (clip);
+    if (audioclips::readingOf (clip).reversed) begin = total - std::exchange (end, total - begin);
+    const auto frameAt = [&] (double seconds) { return std::clamp<std::int64_t> (std::llround (seconds * file.sampleRate()), 0, file.frames()); };
+    return { frameAt (begin - margin), frameAt (end + margin) };
+}
+
+/** Writes the tones or the hits of a piece, or its center or its sides. */
+Status split (const juce::File& source, Piece::Range range, bool isCenter, bool isFirst, const juce::File& destination, const std::atomic<bool>& isCanceled, std::atomic<float>& progress)
+{
+    const auto recording = audio::FileRecording::open (source);
+    if (! recording) return recording.error();
+    Piece piece (range, **recording);
+    std::unique_ptr<dsp::SpectralSplitter> splitter;
+    if (isCenter) splitter = std::make_unique<dsp::CenterSplitter> (piece); else splitter = std::make_unique<dsp::PartSplitter> (piece);
+    auto& part = isFirst ? splitter->first() : splitter->rest();
+
     auto file = audio::NewFile::create (destination, part.channels(), part.sampleRate());
     if (! file) return file.error();
     juce::AudioBuffer<float> block (part.channels(), 16384);
 
     for (std::int64_t at = 0; at < part.frames(); at += block.getNumSamples())
     {
+        if (isCanceled) return Error { "canceled" };
+        progress = (float) at / (float) part.frames();
         const auto n = (int) std::min<std::int64_t> (block.getNumSamples(), part.frames() - at);
         part.read (at, n, block.getArrayOfWritePointers());
         if (! (*file)->add (block.getArrayOfReadPointers(), n)) break;
@@ -382,10 +434,9 @@ Result<Ok> AudioSplit::run (Transaction& t, const Args& a)
     if (isCenter && (*recording)->channels() < 2) return Error { "its file has one channel, so everything is in the center" };
 
     // Not all of a long file for a bar of it.
-    Piece piece (*clip.audio, **recording);
-    std::unique_ptr<dsp::SpectralSplitter> splitter;
-    if (isCenter) splitter = std::make_unique<dsp::CenterSplitter> (piece); else splitter = std::make_unique<dsp::PartSplitter> (piece);
-
+    const auto file = audioclips::fileOf (*clip.audio);
+    const auto range = pieceFor (*clip.audio, **recording);
+    const double rate = (*recording)->sampleRate(), seconds = (double) (range.second - range.first) / rate;
     const TrackRef source { Project::numberOf (clip.audio->getClipTrack()->state) };
     const auto name = clips::nameOf (clip);
     TrackRef below = source;
@@ -393,12 +444,13 @@ Result<Ok> AudioSplit::run (Transaction& t, const Args& a)
     for (const bool isFirst : { true, false })
     {
         const auto partName = name + (isCenter ? isFirst ? " center" : " sides" : isFirst ? " tones" : " hits");
-        const auto file = t.project.isCopyForChecking() ? audioclips::fileOf (*clip.audio) : newFile (t.project.edit(), partName);
-        if (! t.project.isCopyForChecking())
+        const auto sound = make (t, partName, seconds,
         {
-            t.madeFile (file);
-            if (auto status = write (isFirst ? splitter->first() : splitter->rest(), file); ! status) return status.error();
-        }
+            .what = file.getFullPathName().toStdString() + " " + a.into + (isFirst ? " 1 " : " 2 ") + std::to_string (range.first) + ".." + std::to_string (range.second),
+            .sound = {},
+            .work = [=] (const std::atomic<bool>& isCanceled, std::atomic<float>& progress, Renders::Sound& s) { return split (file, range, isCenter, isFirst, s.file, isCanceled, progress); }
+        });
+        if (! sound) return sound.error();
 
         // The second goes below the first, which has the fader of the source already.
         const auto track = trackBelow (t, below, partName, true);
@@ -411,8 +463,8 @@ Result<Ok> AudioSplit::run (Transaction& t, const Args& a)
         auto* part = clips::find (t.project, copied->number).audio;
         clips::moveToTrack (t.project, *part, **track);
         part = clips::find (t.project, copied->number).audio;
-        if (piece.isWhole) audioclips::setFile (t.project, *part, file);
-        else audioclips::setPiece (t.project, *part, file, piece.from, piece.to);
+        if (range.first == 0 && range.second == (*recording)->frames()) audioclips::setFile (t.project, *part, sound->file);
+        else audioclips::setPiece (t.project, *part, sound->file, (double) range.first / rate, (double) range.second / rate);
         part->setName (juce::String::fromUTF8 (partName.c_str()));
         t.added (*copied);
     }

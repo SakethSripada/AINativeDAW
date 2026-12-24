@@ -1,4 +1,5 @@
 #include "commands/SessionFixture.h"
+#include "commands/RenderJobs.h"
 #include "engine/TrackRender.h"
 #include "model/Clips.h"
 #include <catch2/catch_approx.hpp>
@@ -35,20 +36,30 @@ struct Fixture : test::SessionFixture
     static double difference (const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float>& b, int from = 0)
     {
         float worst = 0, loudest = 1.0e-9f;
-        int place = 0;
-        for (int c = 0; c < a.getNumChannels(); ++c)
-            for (int i = from; i < std::min (a.getNumSamples(), b.getNumSamples()); ++i)
+        int place = 0, first = -1, last = -1, number = 0;
+        for (int c = 0; c < a.getNumChannels(); ++c) loudest = std::max (loudest, a.getMagnitude (c, from, a.getNumSamples() - from));
+        for (int i = from; i < std::min (a.getNumSamples(), b.getNumSamples()); ++i)
+            for (int c = 0; c < a.getNumChannels(); ++c)
             {
-                if (const float off = std::abs (a.getSample (c, i) - b.getSample (c, i)); off > worst) { worst = off; place = i; }
-                loudest = std::max (loudest, std::abs (a.getSample (c, i)));
+                const float off = std::abs (a.getSample (c, i) - b.getSample (c, i));
+                if (off > worst) { worst = off; place = i; }
+                if (off > loudest * 0.0001f) { if (first < 0) first = i; last = i; ++number; }
             }
-        UNSCOPED_INFO ("the most at sample " << place << ", " << a.getSample (0, place) << " became " << b.getSample (0, place));
+        UNSCOPED_INFO ("the most at sample " << place << ", " << a.getSample (0, place) << " became " << b.getSample (0, place)
+                        << "; " << number << " samples are off, from " << first << " to " << last);
         return juce::Decibels::gainToDecibels ((double) worst / loudest);
     }
 
     juce::AudioBuffer<float> song()     { return renderAudio (session.project(), { .to = 12, .bitDepth = 24 }); }
     int files() const                   { return folder.getChildFile ("Rendered").getNumberOfChildFiles (juce::File::findFiles); }
 };
+}
+
+TEST_CASE_METHOD (Fixture, "a song is rendered the same every time", "[render]")
+{
+    const auto first = song(), second = song(), third = song();
+    CHECK (difference (first, second) < -90);
+    CHECK (difference (second, third) < -90);
 }
 
 TEST_CASE_METHOD (Fixture, "a frozen track sounds the same, and is itself again after that", "[render]")
@@ -332,4 +343,80 @@ TEST_CASE_METHOD (Fixture, "notes of a frozen track aren't bounced", "[render]")
 {
     run ("t1.frozen = on");
     CHECK (contains (errorFrom ("clip.bounce(c1)"), "is frozen"));
+}
+
+namespace
+{
+struct Background : Fixture
+{
+    std::optional<Result<commands::Session::Outcome>> over;
+
+    Status start (const std::string& script)
+    {
+        over.reset();
+        return session.renderJobs().start (script, { "Record", "user" }, [this] (auto& outcome) { over = outcome; juce::MessageManager::getInstance()->stopDispatchLoop(); });
+    }
+
+    /** Once in a test, as the message loop runs only once. */
+    void wait()
+    {
+        juce::TimedCallback limit ([] { juce::MessageManager::getInstance()->stopDispatchLoop(); });
+        limit.startTimer (60000);
+        juce::MessageManager::getInstance()->runDispatchLoop();
+        REQUIRE (over);
+    }
+};
+}
+
+TEST_CASE_METHOD (Background, "parts of the song are recorded in the background and come as one step", "[render]")
+{
+    const auto before = song();
+    const auto revision = session.revision();
+    const auto started = start ("t1.vol = -6dB; b = clip.bounce(c1); b.gain = 6dB; audio.split(c2, into=hits)");
+    INFO ((started ? std::string() : started.error().message));
+    REQUIRE (started);
+    CHECK (session.renderJobs().isBusy());
+    CHECK (session.revision() == revision);
+    CHECK (valueOf ("t1.vol") == "-3dB");
+    CHECK (contains (errorFrom ("t1.vol = loud"), "loud"));                     // others go on meanwhile
+    CHECK_FALSE (start ("t2.frozen = on"));
+
+    // What doesn't matter for the recording can change.
+    run ("t2.vol = -1dB; t1.name = 'Boom'");
+    wait();
+    INFO ((*over ? std::string() : over->error().message));
+    REQUIRE (*over);
+    CHECK_FALSE (session.renderJobs().isBusy());
+    CHECK (contains (session.renderJobs().status(), "finished"));
+    CHECK (session.revision() == revision + 2);
+    CHECK (valueOf ("t1.vol") == "-6dB");
+    CHECK (files() == 3);
+    REQUIRE (session.undo());
+    REQUIRE (session.undo());
+    CHECK (difference (before, song()) < -90);
+}
+
+TEST_CASE_METHOD (Background, "a recording of tracks that have changed meanwhile isn't used", "[render]")
+{
+    REQUIRE (start ("t1.frozen = on"));
+    run ("l1 = device.add(t1, 'saturator')");
+    wait();
+    REQUIRE (! *over);
+    CHECK (contains (over->error().message, "have changed"));
+    CHECK (valueOf ("t1.frozen") == "off");
+    CHECK (files() == 0);
+}
+
+TEST_CASE_METHOD (Background, "a recording can be canceled, and nothing is left of it", "[render]")
+{
+    REQUIRE (start ("t1.frozen = on"));
+    session.renderJobs().cancel();
+    wait();
+    REQUIRE (! *over);
+    CHECK (contains (over->error().message, "canceled"));
+    CHECK (files() == 0);
+    CHECK (contains (start ("clip.bounce(c9)").error().message, "no c9"));
+
+    // Closing the project does it too.
+    REQUIRE (start ("t1.frozen = on"));
 }

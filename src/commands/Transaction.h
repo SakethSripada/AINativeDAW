@@ -35,6 +35,9 @@ public:
         unless this allows it. */
     std::function<bool (const juce::File&)> mayWriteFile;
 
+    /** Null if recordings of the song are to be made at once. */
+    class Renders* renders = nullptr;
+
     /** The "## title" that the script is at, which every change is recorded under. */
     std::string part;
 

@@ -160,6 +160,34 @@ TEST_CASE ("a message goes once it has been read, also while the pointer stays o
     CHECK (bar.said().isEmpty());
 }
 
+TEST_CASE ("the bottom line says what is being recorded, and a click cancels it", "[ui]")
+{
+    juce::Component window;
+    window.setSize (800, 600);
+    HintBar bar (window);
+    bar.setSize (800, 24);
+    int canceled = 0, opened = 0;
+    bar.onCancelWork = [&] { ++canceled; };
+    bar.onStatusClicked = [&] { ++opened; };
+    const auto picture = [&] { return bar.createComponentSnapshot (bar.getLocalBounds(), true, 1.0f); };
+    const auto differs = [] (const juce::Image& a, const juce::Image& b) { for (int x = 550; x < a.getWidth(); ++x) for (int y = 0; y < a.getHeight(); ++y) if (a.getPixelAt (x, y) != b.getPixelAt (x, y)) return true; return false; };
+
+    const auto idle = picture();
+    bar.setWork ("Freeze track", 0.2f);
+    const auto early = picture();
+    CHECK (differs (idle, early));
+    bar.setWork ("Freeze track", 0.8f);
+    CHECK (differs (early, picture()));
+    test::UiFixture::click (bar, { 780, 12 });
+    CHECK (canceled == 1);
+    CHECK (opened == 0);
+
+    bar.setWork ({}, 0);
+    CHECK_FALSE (differs (idle, picture()));
+    test::UiFixture::click (bar, { 780, 12 });
+    CHECK (opened == 1);
+}
+
 TEST_CASE ("a shorter chain of devices leaves no scroll bars that nothing needs", "[ui]")
 {
     std::string script = "a = track.add('A')\nd = device.add(a, 'wavetable')\n";

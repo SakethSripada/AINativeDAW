@@ -1,4 +1,5 @@
 #include "ActCommands.h"
+#include "commands/RenderJobs.h"
 #include "mcp/ProposalText.h"
 
 namespace daw::mcp
@@ -166,6 +167,22 @@ struct ExportStatus
     static Result<std::string> run (const Args&, const ActContext& c)       { return c.exports.status(); }
 };
 
+struct RenderStatus
+{
+    static constexpr const char* name = "rendering";
+    struct Args { std::optional<bool> cancel; };
+    static constexpr auto args = std::tuple { arg ("cancel", &Args::cancel, "on stops it") };
+
+    static Result<std::string> run (const Args& a, const ActContext& c)
+    {
+        auto& jobs = c.session.renderJobs();
+        if (! a.cancel.value_or (false) || ! jobs.isBusy()) return jobs.status();
+        if (jobs.author() != c.client) return Error { jobs.author() + " started it; only they and the user can cancel it" };
+        jobs.cancel();
+        return std::string ("canceled");
+    }
+};
+
 struct Act
 {
     std::string name;
@@ -187,7 +204,7 @@ Act makeAct()
 const std::vector<Act>& acts()
 {
     static const std::vector<Act> list { makeAct<Play>(), makeAct<Stop>(), makeAct<Loop>(), makeAct<Undo>(), makeAct<Redo>(), makeAct<Accept>(), makeAct<Reject>(),
-                                         makeAct<StartExport>(), makeAct<ExportStatus>() };
+                                         makeAct<StartExport>(), makeAct<ExportStatus>(), makeAct<RenderStatus>() };
     return list;
 }
 
@@ -210,7 +227,7 @@ ActOutcome runActs (const std::string& source, const ActContext& context)
     for (auto& s : *statements)
         if (findAct (s.command) == nullptr)
             return { {}, "line " + std::to_string (s.line) + (s.command.empty() ? ": changes to the project go through edit"
-                                                                                : ": there is no '" + s.command + "' here; use play, stop, loop, undo, redo, accept, reject, export or exporting. Commands go through edit") };
+                                                                                : ": there is no '" + s.command + "' here; use play, stop, loop, undo, redo, accept, reject, export, exporting or rendering. Commands go through edit") };
 
     ActOutcome outcome;
 

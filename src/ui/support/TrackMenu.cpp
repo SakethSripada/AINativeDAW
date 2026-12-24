@@ -1,6 +1,5 @@
 #include "TrackMenu.h"
 #include "commands/Properties.h"
-#include "commands/RenderCommands.h"
 #include "commands/TrackCommands.h"
 #include "ui/support/Actions.h"
 #include "ui/support/Prompt.h"
@@ -40,11 +39,11 @@ void addSoundActions (juce::PopupMenu& menu, Workspace& workspace, const TrackIt
     const auto& project = workspace.session.project();
     const auto frozen = commands::findProperty (project, trackRef (t.number), "frozen");
     const bool isFrozen = frozen && frozen->get (project, trackRef (t.number)) == "on";
-    const auto busy = [] (auto&& work) { juce::MouseCursor::showWaitCursor(); work(); juce::MouseCursor::hideWaitCursor(); };
+    const auto ref = toJuce (trackRef (t.number).toString());
 
-    if (! t.isGroup)
-        menu.addItem (isFrozen ? "Unfreeze" : "Freeze", [&workspace, busy, number = t.number, isFrozen] { busy ([&] { workspace.setProperty (trackRef (number), "frozen", isFrozen ? "off" : "on"); }); });
-    menu.addItem ("Render to a new track", [&workspace, busy, number = t.number] { busy ([&] { workspace.perform<commands::TrackRender> ({ { TrackRef { number } }, {}, {} }, "Render track"); }); });
+    if (isFrozen)       menu.addItem ("Unfreeze", [&workspace, ref] { workspace.run ("Unfreeze track", ref + ".frozen = off"); });
+    else if (! t.isGroup) menu.addItem ("Freeze", [&workspace, ref] { workspace.render ("Freeze track", ref + ".frozen = on"); });
+    menu.addItem ("Render to a new track", [&workspace, ref] { workspace.render ("Render track", "track.render(" + ref + ")"); });
 }
 }
 
