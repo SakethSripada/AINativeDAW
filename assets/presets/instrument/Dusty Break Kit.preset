@@ -3,7 +3,7 @@ category = drum kit
 character = dirty lofi
 genres = boombap lofi hiphop
 tags = acoustic vinyl sampled
-macro1 = Tone: saturator.tone -60%..60%
+macro1 = Tone: saturator.tone -60%..60%, crush.rate 5kHz..20kHz
 
 [instrument]
 sound = core-drums/Studio Kit
