@@ -33,6 +33,18 @@ std::vector<float> designHalfbandFir (double passband, double attenuationDb)
 
 namespace
 {
+double arithmeticGeometricMean (double a, double b)
+{
+    for (int i = 0; i < 40 && std::abs (a - b) > 1.0e-15 * a; ++i)
+    {
+        const double mean = 0.5 * (a + b);
+        b = std::sqrt (a * b);
+        a = mean;
+    }
+
+    return a;
+}
+
 /** The closed-form elliptic halfband solution, from the theta function series in Valenzuela
     and Constantinides, "Digital signal processing schemes for efficient interpolation and
     decimation", 1983. */
@@ -40,10 +52,8 @@ std::vector<double> ellipticHalfband (double passband, int count)
 {
     const double edge = std::tan (pi * passband);
     const double k = edge * edge;
-    const double root = std::pow (1.0 - k * k, 0.25);
-    const double e = 0.5 * (1.0 - root) / (1.0 + root);
-    const double e4 = e * e * e * e;
-    const double q = e * (1.0 + e4 * (2.0 + e4 * (15.0 + e4 * 150.0)));
+    // The nome. The paper's own series for it falls short where the passband ends close to a quarter of the rate.
+    const double q = std::exp (-pi * arithmeticGeometricMean (1.0, std::sqrt (1.0 - k * k)) / arithmeticGeometricMean (1.0, k));
     const int order = 2 * count + 1;
     std::vector<double> result;
 
