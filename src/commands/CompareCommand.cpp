@@ -40,8 +40,7 @@ void setSound (juce::ValueTree& state, const juce::String& text, juce::UndoManag
 {
     const auto lines = juce::StringArray::fromLines (text);
     int i = 0;
-    for (auto* id : { &ids::soundId, &ids::soundName, &ids::soundKind })
-        if (text.isEmpty()) state.removeProperty (*id, &undo); else state.setProperty (*id, lines[i++], &undo);
+    for (auto* id : { &ids::soundId, &ids::soundName, &ids::soundKind }) state.setProperty (*id, lines[i++], &undo);
 }
 }
 

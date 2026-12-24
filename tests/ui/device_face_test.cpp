@@ -1,6 +1,7 @@
 #include "UiFixture.h"
 #include "commands/CompareCommand.h"
 #include "commands/PresetCommands.h"
+#include "commands/TrackSound.h"
 #include "devices/Catalog.h"
 #include "ui/devices/DeviceActions.h"
 #include "ui/devices/SidechainChoice.h"
@@ -130,6 +131,23 @@ TEST_CASE ("both states keep the name of their preset", "[ui][devices][faces]")
 
     b.run ("device.set(1, hold='90 ms')");
     CHECK (b.frame->top().presets()->isChanged());
+}
+
+TEST_CASE ("the two states of an instrument are two sounds", "[ui][devices][faces]")
+{
+    const auto all = presets::all();
+    const auto second = std::ranges::find_if (all, [] (auto& p) { return p.device == "wavetable" && p.name != "Glass Bell"; });
+    REQUIRE (second != all.end());
+
+    UiFixture ui ("sound.add('Glass Bell')");
+    const auto sound = [&] { return commands::soundOf (ui.session.project(), *ui.session.project().device (1)).name; };
+    REQUIRE (ui.session.run ("device.compare(1, 'B')", {}));
+    REQUIRE (ui.session.run ("preset.load(1, '" + second->name + "')", {}));
+    CHECK (sound() == second->name);
+    REQUIRE (ui.session.run ("device.compare(1, 'A')", {}));
+    CHECK (sound() == "Glass Bell");
+    REQUIRE (ui.session.run ("device.compare(1, 'B')", {}));
+    CHECK (sound() == second->name);
 }
 
 //==============================================================================
