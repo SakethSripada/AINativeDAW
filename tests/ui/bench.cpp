@@ -293,6 +293,9 @@ std::string settingsFor (const std::string& device)
                                       "d.mod1.source = 'Envelope 2'\nd.mod1.target = 'Filter 1 cutoff'\nd.mod1.amount = 40\n";
     if (device == "sampler" || device == "slicer") return "d.sample = '" + drumLoop().getFullPathName().toStdString() + "'\n";
     if (device == "timegate") return "d.pattern = 24\n";
+    if (device == "modulation") return "d.type = 'Phaser'\nd.feedback = 50\nd.range = 3\n";
+    if (device == "crush") return "d.rate = 3000\nd.bits = 4\n";
+    if (device == "shifter") return "d.shift = 180\nd.feedback = 40\n";
     if (device == "saturator") return "d.drive = 14\nd.curve = 'Tube'\n";
     return {};
 }

@@ -1,14 +1,17 @@
 #include "Catalog.h"
 #include "dsp/devices/bass808/Bass808.h"
 #include "dsp/devices/compressor/CompressorDevice.h"
+#include "dsp/devices/crush/CrushDevice.h"
 #include "dsp/devices/delay/DelayDevice.h"
 #include "dsp/devices/drum/DrumDevice.h"
 #include "dsp/devices/eq/EqDevice.h"
 #include "dsp/devices/filter/FilterDevice.h"
 #include "dsp/devices/limiter/LimiterDevice.h"
+#include "dsp/devices/modulation/ModulationDevice.h"
 #include "dsp/devices/reverb/ReverbDevice.h"
 #include "dsp/devices/sampler/Sampler.h"
 #include "dsp/devices/saturator/SaturatorDevice.h"
+#include "dsp/devices/shifter/ShifterDevice.h"
 #include "dsp/devices/slicer/Slicer.h"
 #include "dsp/devices/timegate/TimeGateDevice.h"
 #include "dsp/devices/utility/UtilityDevice.h"
@@ -52,6 +55,9 @@ std::vector<DeviceType>& types()
         { "limiter", "Limiter", "Raises loudness while keeping peaks under a ceiling", make<dsp::LimiterDevice>, "dynamics", "loudness master maximizer brickwall" },
         { "saturator", "Saturator", "Adds warmth, harmonics or heavy distortion", make<dsp::SaturatorDevice>, "distortion", "overdrive fuzz tube tape warmth" },
         { "filter", "Filter", "Low-pass, high-pass, comb and vowel filters that can move by themselves", make<dsp::FilterDevice>, "eq and filter", "lowpass highpass wah vowel sweep" },
+        { "crush", "Crush", "Lowers the bits and the sample rate, from a soft grain to broken toys", make<dsp::CrushDevice>, "distortion", "bitcrusher bit crusher downsample decimator sample rate reduction lofi 8-bit 12-bit retro" },
+        { "modulation", "Modulation", "Chorus, ensemble, flanger, phaser, vibrato, tremolo, rotary speaker and doubler", make<dsp::ModulationDevice>, "modulation", "chorus ensemble dimension flanger phaser vibrato tremolo harmonic autopan auto-pan pan rotary organ speaker doubler adt widen" },
+        { "shifter", "Shifter", "Moves all tones by the same number of hertz, or rings them like a bell", make<dsp::ShifterDevice>, "modulation", "frequency shifter ring modulator ringmod metallic robot barber pole" },
         { "delay", "Delay", "Stereo, ping-pong and mid/side echoes in time with the song", make<dsp::DelayDevice>, "space", "echo dub ping-pong" },
         { "reverb", "Reverb", "Rooms, halls, plates and long ambient spaces", make<dsp::ReverbDevice>, "space", "room hall plate ambience" },
         { "timegate", "Time Gate", "Half-time, reverse, stutter, tape stop and gating in time with the song", make<dsp::TimeGateDevice>, "rhythm", "halftime stutter gate tape stop reverse glitch" },

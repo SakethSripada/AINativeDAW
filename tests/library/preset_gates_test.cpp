@@ -83,7 +83,7 @@ TEST_CASE ("factory basses, leads and brass pass the gates", "[presets][gates]")
 TEST_CASE ("factory plucks, bells and keys pass the gates", "[presets][gates]")             { checkFactory ({ "pluck", "bell", "keys", "chords" }); }
 TEST_CASE ("factory pads, textures and effect sounds pass the gates", "[presets][gates]")   { checkFactory ({ "pad", "strings", "texture", "film", "fx" }); }
 TEST_CASE ("factory drums pass the gates", "[presets][gates]")                              { checkFactory ({ "drum" }); }
-TEST_CASE ("factory effects pass the gates", "[presets][gates]")                            { checkFactory ({ "mix", "tone", "dynamics", "drive", "space", "echo", "motion", "stereo" }); }
+TEST_CASE ("factory effects pass the gates", "[presets][gates]")                            { checkFactory ({ "mix", "tone", "dynamics", "drive", "space", "echo", "motion", "modulation", "stereo" }); }
 
 TEST_CASE ("no preset is without a category that the gates look at", "[presets][gates]")
 {

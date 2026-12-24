@@ -3,12 +3,15 @@
 #include "ui/devices/plugins/PluginView.h"
 #include "ui/devices/views/Bass808View.h"
 #include "ui/devices/views/CompressorView.h"
+#include "ui/devices/views/CrushView.h"
 #include "ui/devices/views/DelayView.h"
 #include "ui/devices/views/DrumView.h"
 #include "ui/devices/views/FilterView.h"
 #include "ui/devices/views/LevelViews.h"
+#include "ui/devices/views/ModulationView.h"
 #include "ui/devices/views/ReverbView.h"
 #include "ui/devices/views/SamplerView.h"
+#include "ui/devices/views/ShifterView.h"
 #include "ui/devices/views/SlicerView.h"
 #include "ui/devices/views/TimeGateView.h"
 #include "ui/devices/wavetable/WavetableView.h"
@@ -33,6 +36,9 @@ std::unique_ptr<DeviceView> createDeviceView (Workspace& workspace, const Device
     if (type == "filter") return std::make_unique<FilterView> (std::move (device));
     if (type == "timegate") return std::make_unique<TimeGateView> (std::move (device));
     if (type == "slicer") return std::make_unique<SlicerView> (std::move (device));
+    if (type == "modulation") return std::make_unique<ModulationView> (std::move (device));
+    if (type == "crush") return std::make_unique<CrushView> (std::move (device));
+    if (type == "shifter") return std::make_unique<ShifterView> (std::move (device));
     if (type == "limiter") return std::make_unique<LimiterView> (std::move (device));
     if (type == "saturator") return std::make_unique<SaturatorView> (std::move (device));
     if (type == "utility") return std::make_unique<UtilityView> (std::move (device));
