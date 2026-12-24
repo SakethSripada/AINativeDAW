@@ -4,7 +4,7 @@
 #include "ui/devices/SidechainChoice.h"
 #include "ui/devices/displays/WaveHistory.h"
 
-/** The devices that work on single hits and pauses: gate and transient shaper. */
+/** The devices that work on single hits, pauses and peaks: gate, transient shaper and clipper. */
 namespace daw::ui
 {
 /** What a gate or an expander lets out for what goes in, with a dot where the sound is now. */
@@ -53,5 +53,34 @@ public:
 
 private:
     WaveHistory waves { device, { "Change", 18.0f, true } };
+};
+
+/** The waves of a clipper, with its ceiling to drag. */
+class ClipperWaves final : public WaveHistory
+{
+public:
+    explicit ClipperWaves (ShownDevice& d) : WaveHistory (d, { "Removed", 24.0f }) {}
+
+private:
+    bool isMatched() const                  { return device.isOn ("levelMatch"); }
+    float outputGain() const                { return juce::Decibels::decibelsToGain (value ("output")); }
+    float inputGain() const override        { return outputGain() * (isMatched() ? 1.0f : juce::Decibels::decibelsToGain (value ("input"))); }
+    float ceilingHeight() const;            // from the middle, as it comes out
+
+    std::vector<Handle> handles() const override;
+    void draw (juce::Graphics&) override;
+};
+
+class ClipperView final : public DeviceView
+{
+public:
+    explicit ClipperView (std::unique_ptr<ShownDevice>);
+
+    int idealWidth() const override         { return 560; }
+    void refresh() override;
+    void resized() override;
+
+private:
+    ClipperWaves waves { device };
 };
 }

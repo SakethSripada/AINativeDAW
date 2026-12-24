@@ -1,4 +1,4 @@
-#include "MovementDisplay.h"
+#include "ModulationView.h"
 #include "dsp/devices/modulation/Copies.h"
 #include "dsp/devices/modulation/ModulationDevice.h"
 #include "ui/theme/Surface.h"
@@ -11,11 +11,29 @@ namespace
 {
 constexpr double doublerSpan = 6.0;                     // seconds
 constexpr float edge = 12.0f;                           // above and below curves
+
+std::vector<std::string_view> knobsFor (Type type)
+{
+    switch (type)
+    {
+        case Type::chorus:          return { "rate", "depth", "delay", "voices", "spread" };
+        case Type::ensemble:
+        case Type::dimension:       return { "rate", "depth", "delay", "spread" };
+        case Type::flanger:         return { "rate", "depth", "flangerDelay", "feedback", "spread" };
+        case Type::phaser:          return { "rate", "center", "range", "stages", "feedback", "spread" };
+        case Type::vibrato:         return { "pulseRate", "depth" };
+        case Type::tremolo:
+        case Type::harmonicTremolo: return { "pulseRate", "depth", "panning" };
+        case Type::rotary:          return { "drive", "spread" };
+        case Type::doubler:         return { "detune", "delay", "pairs", "spread" };
+    }
+
+    return {};
+}
 }
 
 MovementDisplay::MovementDisplay (ShownDevice& d) : DeviceDisplay (d), spare (dsp::ModulationDevice::create())
 {
-    keepLayers (0.12f);
     spare->prepare ({ d.sampleRate(), 512 });
 }
 
@@ -70,7 +88,6 @@ void MovementDisplay::valuesChanged()
 
 void MovementDisplay::refresh()
 {
-    if (const double now = device.workspace.scene.tempo(); std::exchange (shownTempo, now) != now) renewShape();
     DeviceDisplay::refresh();
 
     const bool isPlaying = device.workspace.transport.isPlaying() && type() != Type::doubler;
@@ -123,64 +140,13 @@ std::vector<DeviceDisplay::Handle> MovementDisplay::handles() const
     return {};
 }
 
-void MovementDisplay::drawShape (juce::Graphics& g)
-{
-    if (isNotches())                    return drawNotches (g);
-    if (isCopies())                     return drawCopies (g);
-    if (type() != Type::rotary)         return drawLevels (g);
-
-    // The cabinet from above, with the microphones in front of it.
-    for (bool isDrum : { false, true })
-    {
-        const auto r = rotor (isDrum);
-        const auto disc = juce::Rectangle<float> (2.0f * r.radius, 2.0f * r.radius).withCentre (r.center);
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff5a4030), disc.getTopLeft(), juce::Colour (0xff2c1f18), disc.getBottomRight(), false));
-        g.fillRoundedRectangle (disc.expanded (r.radius * 0.26f), 8.0f);
-        g.setColour (juce::Colour (0xff100d0c));
-        g.fillEllipse (disc.expanded (r.radius * 0.06f));
-        g.setColour (juce::Colours::white.withAlpha (0.10f));
-        g.drawEllipse (disc, 1.0f);
-        for (float side : { -0.5f, 0.5f })
-        {
-            const float turns = side * 0.5f * value ("spread") * 0.01f * juce::MathConstants<float>::twoPi;
-            drawDot (g, r.center + juce::Point<float> (std::sin (turns), std::cos (turns)) * (r.radius * 1.42f), 9.0f, side < 0.0f ? device.color() : color::text2);
-        }
-        g.setColour (color::text2);
-        drawText (g, isDrum ? "Drum, for the lows" : "Horn, for the highs", TextStyle::small, juce::Rectangle<float> (140.0f, 14.0f).withCentre ({ r.center.x, (float) getHeight() - 12.0f }).toNearestInt(), juce::Justification::centred);
-    }
-}
-
 void MovementDisplay::draw (juce::Graphics& g)
 {
-    if (type() == Type::rotary)
-    {
-        for (bool isDrum : { false, true }) drawRotor (g, isDrum);
-        return;
-    }
-    if (position <= 0.0f) return;
-
-    float x = position * (float) getWidth();
-    if (isNotches())
-    {
-        const auto sweep = swept();
-        if (! sweep) return;
-        x = xOf (sweep->middle * std::exp2 (sweep->octaves * shapeAt (position) * (type() == Type::phaser ? 1.0 : -1.0)));
-    }
-    g.setGradientFill (juce::ColourGradient::horizontal (color::select.withAlpha (0.0f), x - 16.0f, color::select.withAlpha (0.16f), x));
-    g.fillRect (juce::Rectangle<float> (x - 16.0f, 0.0f, 16.0f, (float) getHeight()));
-    g.setColour (color::select);
-    g.fillRect (PixelGrid (g).down (x, 0.0f, (float) getHeight()));
+    if (isNotches())                    drawNotches (g);
+    else if (isCopies())                drawCopies (g);
+    else if (type() == Type::rotary)    drawSpeakers (g);
+    else                                drawLevels (g);
 }
-
-std::optional<MovementDisplay::Sweep> MovementDisplay::swept() const
-{
-    // The middle of the phaser, or the lowest notch of the flanger.
-    if (type() == Type::phaser) return Sweep { value ("center"), value ("range") * 0.5 };
-    if (type() == Type::flanger && ! device.isOn ("throughZero")) return Sweep { 500.0 / value ("flangerDelay"), value ("depth") * 0.025 };
-    return {};
-}
-
-float MovementDisplay::xOf (double hz) const            { return FrequencyAxis { (float) getWidth() }.xOf (juce::jlimit (20.0, 20000.0, hz)); }
 
 /** Time to the right, lateness downward. */
 void MovementDisplay::drawCopies (juce::Graphics& g)
@@ -192,7 +158,7 @@ void MovementDisplay::drawCopies (juce::Graphics& g)
     const auto yOf = [&] (double seconds) { return edge + height * (float) (canOvertake ? 0.5 + 0.5 * seconds / span : seconds / span); };
 
     const PixelGrid grid (g);
-    g.setColour (juce::Colours::white.withAlpha (0.05f));
+    g.setColour (color::lineBar);
     for (int i = 1; i <= 4; ++i) g.fillRect (grid.across (0.0f, edge + height * (float) i * 0.25f, width));
     g.setColour (color::outlineHover);
     g.fillRect (grid.across (0.0f, yOf (0.0), width));
@@ -213,14 +179,14 @@ void MovementDisplay::drawCopies (juce::Graphics& g)
                 if (x == 0.0f) path.startNewSubPath (x, y);
                 else           path.lineTo (x, y);
             }
-            if (side == 0)
-            {
-                g.setColour (device.color().withAlpha (0.16f));
-                g.strokePath (path, juce::PathStrokeType (5.0f));
-                g.setColour (device.color());
-            }
-            g.strokePath (path, juce::PathStrokeType (side == 0 ? 1.7f : 1.3f));
+            g.strokePath (path, juce::PathStrokeType (1.5f));
         }
+    }
+
+    if (position > 0.0f)
+    {
+        g.setColour (color::select);
+        g.fillRect (grid.down (position * width, 0.0f, (float) getHeight()));
     }
 
     g.setColour (color::text3);
@@ -239,17 +205,33 @@ void MovementDisplay::drawCopies (juce::Graphics& g)
 
 void MovementDisplay::drawNotches (juce::Graphics& g)
 {
-    if (const auto sweep = swept())
+    const FrequencyAxis axis { (float) getWidth() };
+    const bool isPhaser = type() == Type::phaser;
+
+    // What is swept: the middle of the phaser, or the lowest notch of the flanger.
+    const double middle = isPhaser ? value ("center") : 500.0 / value ("flangerDelay");
+    const double octaves = isPhaser ? value ("range") * 0.5 : value ("depth") * 0.025;
+    const bool isSwept = isPhaser || ! device.isOn ("throughZero");
+    const auto xOf = [&] (double hz) { return axis.xOf (juce::jlimit (20.0, 20000.0, hz)); };
+
+    if (isSwept)
     {
-        const float from = xOf (sweep->middle * std::exp2 (-sweep->octaves)), to = xOf (sweep->middle * std::exp2 (sweep->octaves));
-        g.setColour (device.color().withAlpha (0.10f));
+        g.setColour (device.color().withAlpha (0.1f));
+        const float from = xOf (middle * std::exp2 (-octaves)), to = xOf (middle * std::exp2 (octaves));
         g.fillRect (from, 0.0f, to - from, (float) getHeight());
     }
 
     FrequencyAxis::drawGrid (g, getLocalBounds());
-    g.setColour (juce::Colours::white.withAlpha (0.12f));
+    g.setColour (color::line);
     g.fillRect (PixelGrid (g).across (0.0f, (float) getHeight() * 0.35f, (float) getWidth()));
     drawLitCurve (g, line, device.color(), 0.0f, (float) getHeight());
+
+    if (position > 0.0f && isSwept)
+    {
+        const double moved = octaves * shapeAt (position) * (isPhaser ? 1.0 : -1.0);
+        g.setColour (color::select);
+        g.fillRect (PixelGrid (g).down (xOf (middle * std::exp2 (moved)), 0.0f, (float) getHeight()));
+    }
 }
 
 /** One cycle, from the beat. */
@@ -257,7 +239,7 @@ void MovementDisplay::drawLevels (juce::Graphics& g)
 {
     const auto width = (float) getWidth(), height = (float) getHeight() - 2.0f * edge;
     const PixelGrid grid (g);
-    g.setColour (juce::Colours::white.withAlpha (0.05f));
+    g.setColour (color::lineBar);
     for (int i = 0; i < 5; ++i) g.fillRect (grid.across (0.0f, edge + height * (float) i * 0.25f, width));
     for (int i = 1; i < 4; ++i) g.fillRect (grid.down (width * (float) i * 0.25f, 0.0f, (float) getHeight()));
 
@@ -287,6 +269,12 @@ void MovementDisplay::drawLevels (juce::Graphics& g)
     }
     drawLitCurve (g, curve (false), device.color(), 0.0f, (float) getHeight());
 
+    if (position > 0.0f)
+    {
+        g.setColour (color::select);
+        g.fillRect (grid.down (position * width, 0.0f, (float) getHeight()));
+    }
+
     if (turn == 0.0) return;
     g.setColour (device.color());
     drawText (g, isHarmonic ? "Lows" : "Left", TextStyle::small, { 4, getHeight() - 15, 40, 14 });
@@ -294,45 +282,117 @@ void MovementDisplay::drawLevels (juce::Graphics& g)
     drawText (g, isHarmonic ? "Highs" : "Right", TextStyle::small, { 36, getHeight() - 15, 40, 14 });
 }
 
-MovementDisplay::Rotor MovementDisplay::rotor (bool isDrum) const
+/** The horn and the drum from above, with the microphones in front of them. */
+void MovementDisplay::drawSpeakers (juce::Graphics& g)
 {
-    const float size = juce::jmin ((float) getHeight() * 0.27f, (float) getWidth() * 0.14f);
-    return { { (float) getWidth() * (isDrum ? 0.70f : 0.30f), (float) getHeight() * 0.44f }, isDrum ? size * 0.86f : size };
+    const auto width = (float) getWidth(), height = (float) getHeight();
+    const float radius = height * 0.27f, apart = 0.5f * value ("spread") * 0.01f;
+
+    const auto rotor = [&] (float x, float size, float angle, const char* name)
+    {
+        const juce::Point<float> center (x, height * 0.47f);
+        const auto at = [&] (float turns, float far) { return center + juce::Point<float> (std::sin (turns * juce::MathConstants<float>::twoPi), std::cos (turns * juce::MathConstants<float>::twoPi)) * far; };
+
+        g.setColour (color::outline);
+        g.drawEllipse (juce::Rectangle<float> (2.0f * size, 2.0f * size).withCentre (center), 1.0f);
+
+        juce::Path mouth;
+        mouth.startNewSubPath (center);
+        for (int i = -6; i <= 6; ++i) mouth.lineTo (at (angle + (float) i * 0.012f, size * 0.94f));
+        mouth.closeSubPath();
+        g.setColour (device.color());
+        g.fillPath (mouth);
+        drawDot (g, center, 7.0f, device.color());
+
+        for (float side : { -0.5f, 0.5f }) drawDot (g, at (side * apart, radius + 14.0f), 7.0f, color::text2);
+
+        g.setColour (color::text3);
+        drawText (g, name, TextStyle::small, juce::Rectangle<float> (80.0f, 14.0f).withCentre ({ x, height - 9.0f }).toNearestInt(), juce::Justification::centred);
+    };
+
+    rotor (width * 0.3f, radius, position, "Horn");
+    rotor (width * 0.7f, radius * 0.8f, drum, "Drum");
 }
 
-/** What turns: a horn with its mouth and the closed end across from it, or a drum with an opening. */
-void MovementDisplay::drawRotor (juce::Graphics& g, bool isDrum) const
+//==============================================================================
+ModulationView::ModulationView (std::unique_ptr<ShownDevice> d) : DeviceView (std::move (d))
 {
-    const auto r = rotor (isDrum);
-    const float turns = (isDrum ? drum : position) * juce::MathConstants<float>::twoPi;
-    const auto turned = juce::AffineTransform::rotation (juce::MathConstants<float>::pi - turns).translated (r.center);
-    const float s = r.radius;
-    juce::Path body;
+    addAndMakeVisible (display);
+    for (auto* id : { "type", "shape", "division", "pulseDivision", "speed" }) addChoice (id);
+    addSwitch ("sync", "Sync");
+    addSwitch ("throughZero", "Through zero");
+    addKnobs ({ { "rate", "Rate" }, { "pulseRate", "Rate" }, { "depth", "Depth" }, { "delay", "Delay" }, { "flangerDelay", "Delay" }, { "voices", "Voices" },
+                { "detune", "Detune" }, { "pairs", "Pairs" }, { "center", "Center" }, { "range", "Octaves" }, { "stages", "Stages" }, { "feedback", "Feedback" },
+                { "spread", "Spread" }, { "panning", "Panning" }, { "drive", "Drive" },
+                { "lowCut", "Low cut" }, { "highCut", "High cut" }, { "age", "Age" }, { "mix", "Mix" }, { "output", "Output" } });
+}
 
-    // The light that comes out of its mouth falls to where it points.
-    juce::Path beam;
-    beam.addPieSegment (-s * 1.42f, -s * 1.42f, 2.84f * s, 2.84f * s, -0.36f, 0.36f, 0.45f);
-    g.setGradientFill (juce::ColourGradient (device.color().withAlpha (0.38f), r.center, device.color().withAlpha (0.0f), r.center.translated (s * 1.42f, 0.0f), true));
-    g.fillPath (beam, turned);
+int ModulationView::arrangement() const                     { return 4 * device.choice ("type") + 2 * (int) device.isOn ("sync") + (int) device.isOn ("throughZero"); }
 
-    if (isDrum)
-    {
-        body.addPieSegment (-s * 0.92f, -s * 0.92f, 1.84f * s, 1.84f * s, 0.55f, juce::MathConstants<float>::twoPi - 0.55f, 0.55f);
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xffa9825c), r.center.translated (-s, -s), juce::Colour (0xff5c4230), r.center.translated (s, s), false));
-    }
-    else
-    {
-        body.startNewSubPath (-s * 0.10f, 0.0f);
-        body.quadraticTo (-s * 0.12f, -s * 0.55f, -s * 0.36f, -s * 0.92f);
-        body.lineTo (s * 0.36f, -s * 0.92f);
-        body.quadraticTo (s * 0.12f, -s * 0.55f, s * 0.10f, 0.0f);
-        body.lineTo (s * 0.17f, s * 0.80f);
-        body.lineTo (-s * 0.17f, s * 0.80f);
-        body.closeSubPath();
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xffd9d6cf), r.center.translated (-s, -s), juce::Colour (0xff77746e), r.center.translated (s, s), false));
-    }
-    g.fillPath (body, turned);
-    drawDot (g, r.center, s * 0.26f, juce::Colour (0xff2b2725));
-    drawDot (g, r.center, s * 0.12f, device.color());
+bool ModulationView::uses (std::string_view id) const
+{
+    const auto type = (Type) device.choice ("type");
+    const bool hasRate = type != Type::rotary && type != Type::doubler;
+    if (id == "type" || id == "mix" || id == "output")      return true;
+    if (id == "sync")                                       return hasRate;
+    if (id == "division" || id == "pulseDivision")          return hasRate && device.isOn ("sync") && usesPulse (type) == (id == "pulseDivision");
+    if (id == "shape")                                      return hasRate && type != Type::ensemble && type != Type::dimension;
+    if (id == "speed")                                      return type == Type::rotary;
+    if (id == "throughZero")                                return type == Type::flanger || type == Type::doubler;
+    if (id == "lowCut")                                     return type != Type::rotary;
+    if (id == "highCut")                                    return type != Type::tremolo && type != Type::harmonicTremolo;
+    if (id == "age")                                  return hasCopies (type) || type == Type::flanger;
+    const auto knobs = knobsFor (type);
+    return std::find (knobs.begin(), knobs.end(), id) != knobs.end();
+}
+
+void ModulationView::refresh()
+{
+    if (arrangement() != arranged) resized();
+    DeviceView::refresh();
+    display.refresh();
+
+    // One voice in the middle has neither a time of its own nor a partner.
+    const bool isAlone = device.isOn ("throughZero") && device.choice ("type") == (int) Type::doubler;
+    for (auto* id : { "rate", "pulseRate" }) setUsed (id, ! device.isOn ("sync"));
+    for (auto* id : { "delay", "detune", "pairs", "spread" }) setUsed (id, ! isAlone);
+}
+
+void ModulationView::resized()
+{
+    arranged = arrangement();
+    for (int i = 0; i < device.numParameters(); ++i)
+        if (const auto& id = device.info (i).id; id != "bypass") control (id).setVisible (uses (id));
+
+    clearHeadings();
+    auto area = getLocalBounds().reduced (margin);
+    auto right = area.removeFromRight (180).withHeight (DeviceView::height - 2 * margin);
+    area.removeFromRight (columnGap);
+
+    auto choices = area.removeFromTop (size::controlHeight);
+    place ("type", choices.removeFromLeft (142));
+    choices.removeFromLeft (size::gap);
+    place ("speed", choices.withWidth (92));
+    if (uses ("throughZero")) place ("throughZero", choices.removeFromRight (96));
+    if (uses ("shape")) place ("shape", choices.removeFromLeft (92));
+    choices.removeFromLeft (size::gap);
+    place ("sync", choices.removeFromLeft (46));
+    choices.removeFromLeft (size::gap);
+    for (auto* id : { "division", "pulseDivision" }) place (id, choices.withWidth (juce::jmin (72, choices.getWidth())));
+
+    area.removeFromTop (6);
+    auto row = area.removeFromBottom (ParameterKnob::cellHeight);
+    const int each = row.getWidth() / 6;                    // the most there are, so that they keep their places
+    for (auto id : knobsFor ((Type) device.choice ("type"))) placeKnobs (row.removeFromLeft (each), { id });
+    area.removeFromBottom (8);
+    display.setBounds (area);
+
+    addHeading ("Tone", right.removeFromTop (headingHeight));
+    auto tone = right.removeFromTop (ParameterKnob::cellHeight);
+    for (auto* id : { "lowCut", "highCut", "age" })
+        if (uses (id)) placeKnobs (tone.removeFromLeft (60), { id });
+    right.removeFromTop (12);
+    addHeading ("Level", right.removeFromTop (headingHeight));
+    placeKnobs (right.removeFromTop (ParameterKnob::cellHeight).withWidth (120), { "mix", "output" });
 }
 }

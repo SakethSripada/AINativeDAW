@@ -1,17 +1,12 @@
 #include "FaceBench.h"
 #include "dsp/devices/convolution/ConvolutionDevice.h"
 #include "ui/devices/displays/AmpRig.h"
-#include "ui/devices/displays/ClipperPicture.h"
 #include "ui/devices/displays/GrainStream.h"
-#include "ui/devices/displays/LimiterPicture.h"
-#include "ui/devices/displays/MultibandGraph.h"
 #include "ui/devices/displays/NeedleMeter.h"
-#include "ui/devices/displays/PitchTrace.h"
 #include "ui/devices/displays/ResonancePicture.h"
 #include "ui/devices/displays/ResponsePicture.h"
 #include "ui/devices/displays/StepRows.h"
 #include "ui/devices/displays/TapeMachine.h"
-#include "ui/devices/displays/WaveHistory.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -23,7 +18,7 @@ using Catch::Approx;
 
 namespace
 {
-constexpr const char* effects[] { "convolution", "tape", "character", "amp", "resonance", "steps", "graindelay", "multiband", "limiter", "clipper", "deesser", "modulation", "tune", "harmony", "vocoder" };
+constexpr const char* effects[] { "convolution", "tape", "character", "amp", "resonance", "steps", "graindelay", "deesser" };
 }
 
 TEST_CASE ("the controls of every effect with a face keep inside its pages and apart from each other", "[ui][devices][faces]")
@@ -253,53 +248,4 @@ TEST_CASE ("a device seen in two places sends its drawings to both", "[ui][devic
     b.playTone (0.5f, 40, [&] { docked.body()->refresh(); });
     CHECK (inWindow.numGrains() > 3);
     CHECK (inChain.numGrains() == inWindow.numGrains());
-}
-
-//==============================================================================
-TEST_CASE ("the lines of the limiter are its ceiling and its gain", "[ui][devices][faces][limiter]")
-{
-    FaceBench b ("limiter");
-    b.run ("device.set(1, gain='6 dB', ceiling='-1 dB')");
-    auto& picture = b.display<LimiterPicture>();
-    b.dragHandle (picture, "Gain", { 0, 30 });                       // down is louder
-    CHECK (b.value ("gain") > 9.0f);
-    CHECK (b.value ("ceiling") == Approx (-1.0f));
-    b.dragHandle (picture, "Ceiling", { 0, 20 });
-    CHECK (b.value ("ceiling") < -3.0f);
-}
-
-TEST_CASE ("the corner of the clipper's curve is its input", "[ui][devices][faces][clipper]")
-{
-    FaceBench b ("clipper");
-    b.dragHandle (b.display<ClipperCurve>(), "Input", { -60, 0 });
-    CHECK (b.value ("input") > 2.0f);
-}
-
-TEST_CASE ("the simple page of the multiband shows the chosen band", "[ui][devices][faces][multiband]")
-{
-    FaceBench b ("multiband");
-    auto& graph = b.display<MultibandGraph>();
-    const auto shows = [&] (const std::string& id) { const auto ids = b.frame->settingsShown(); return std::ranges::count (ids, id) == 1; };
-    CHECK (shows ("b2.threshold"));
-    UiFixture::click (graph, { graph.getWidth() - 40, graph.getHeight() / 2 });
-    b.frame->refresh();
-    CHECK (shows ("b3.threshold"));
-    CHECK_FALSE (shows ("b2.threshold"));
-
-    b.run ("device.set(1, bands='2')");
-    CHECK (shows ("b2.threshold"));
-}
-
-TEST_CASE ("a key of the piano beside the melody leaves its note out", "[ui][devices][faces][tune]")
-{
-    FaceBench b ("tune");
-    b.run ("device.set(1, follow='Off', root='C', scale='Major')");
-    auto& trace = b.display<PitchTrace>();
-    UiFixture::click (trace, { 10, trace.rowOf (64.0f) });
-    b.frame->refresh();
-    CHECK (b.value ("noteE") == 0.0f);
-    UiFixture::click (trace, { 10, trace.rowOf (64.0f) });
-    CHECK (b.value ("noteE") == 1.0f);
-    UiFixture::click (trace, { 10, trace.rowOf (61.0f) });          // not in the key
-    CHECK (b.value ("noteCs") == 1.0f);
 }

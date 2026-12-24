@@ -1,7 +1,6 @@
 #pragma once
 
 #include "DeviceDisplay.h"
-#include "TapReader.h"
 #include "dsp/devices/EffectFrame.h"
 
 namespace daw::ui
@@ -17,10 +16,10 @@ public:
         float mostDb = 24.0f;                           // of change; fills the height, or half of it if it goes both ways
         bool goesBothWays = false;
         std::optional<std::size_t> reductionMeter {};   // otherwise the change is read off the waves
-        juce::Colour beforeColor = color::thumb;        // of what was there before
     };
 
-    WaveHistory (ShownDevice&, Options);
+    WaveHistory (ShownDevice& d, Options o) : DeviceDisplay (d), options (o)     {}
+    ~WaveHistory() override                             { connect (false); }
 
     void refresh() override;
     void resized() override;
@@ -49,12 +48,14 @@ private:
     static constexpr float seconds = 3.0f, columnWidth = 2.0f;
 
     const Options options;
-    TapReader waves;
+    dsp::AudioTap* tap = nullptr;
+    std::vector<dsp::AudioTap::Frame> frames;
     std::vector<Column> columns;                        // a ring with the oldest at `next`
     std::size_t next = 0;
     Column current;
     int numInColumn = 0, quietColumns = 0;
 
+    void connect (bool shouldListen);
     bool read();
     bool finishColumn();
 };

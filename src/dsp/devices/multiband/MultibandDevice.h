@@ -9,7 +9,7 @@
 namespace daw::dsp
 {
 /** Up to six bands that are each turned down when loud, and lifted or lowered when quiet. */
-class MultibandDevice final : public Processor, public HasWaves
+class MultibandDevice final : public Processor
 {
 public:
     MultibandDevice();
@@ -25,7 +25,6 @@ public:
     std::span<const MeterInfo> meters() const override          { return multiband::meterTable(); }
     int latencySamples() const override                         { return latency; }
     float meterValue (std::size_t) const override;
-    AudioTap& waveTap() override                                { return frame.waveTap(); }
 
 private:
     using Ramp = EffectFrame::Ramp;

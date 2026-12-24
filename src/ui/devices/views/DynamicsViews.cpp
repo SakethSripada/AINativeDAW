@@ -169,4 +169,62 @@ void TransientView::resized()
     choices.removeFromLeft (10);
     place ("lookahead", choices.removeFromLeft (150));
 }
+
+//==============================================================================
+float ClipperWaves::ceilingHeight() const
+{
+    const float matched = isMatched() ? value ("input") : 0.0f;
+    return heightOf (juce::Decibels::decibelsToGain (value ("ceiling") - matched) * outputGain());
+}
+
+std::vector<DeviceDisplay::Handle> ClipperWaves::handles() const
+{
+    const float full = heightOf (outputGain() * juce::Decibels::decibelsToGain (isMatched() ? -value ("input") : 0.0f));
+    const auto ceilingAt = [this, full] (float y) { return (double) juce::Decibels::gainToDecibels (juce::jmax (0.001f, (middle() - y) / full)); };
+    return { { "Ceiling", { (float) getWidth() - 8.0f, juce::jmax (0.0f, middle() - ceilingHeight()) }, {}, { "ceiling", ceilingAt } } };
+}
+
+void ClipperWaves::draw (juce::Graphics& g)
+{
+    WaveHistory::draw (g);
+    const PixelGrid grid (g);
+    g.setColour (color::on.withAlpha (0.6f));
+    for (float side : { -1.0f, 1.0f }) g.fillRect (grid.across (0.0f, middle() + side * ceilingHeight(), (float) getWidth()));
+}
+
+ClipperView::ClipperView (std::unique_ptr<ShownDevice> d) : DeviceView (std::move (d))
+{
+    addAndMakeVisible (waves);
+    addKnobs ({ { "input", "Input" }, { "ceiling", "Ceiling" }, { "knee", "Knee" }, { "link", "Link" }, { "lowSplit", "Low split" }, { "highSplit", "High split" }, { "mix", "Mix" }, { "output", "Output" } });
+    addChoice ("bands", "Bands");
+    addChoice ("quality", "Oversampling");
+    addSwitch ("levelMatch", "Level match");
+    addSwitch ("strict", "Strict");
+}
+
+void ClipperView::refresh()
+{
+    DeviceView::refresh();
+    waves.refresh();
+    setUsed ("lowSplit", device.choice ("bands") > 0);
+    setUsed ("highSplit", device.choice ("bands") > 1);
+}
+
+void ClipperView::resized()
+{
+    auto area = getLocalBounds().reduced (margin);
+    auto choices = area.removeFromBottom (size::controlHeight);
+    area.removeFromBottom (8);
+    placeKnobs (area.removeFromBottom (ParameterKnob::cellHeight), { "input", "ceiling", "knee", "link", "lowSplit", "highSplit", "mix", "output" });
+    area.removeFromBottom (8);
+    waves.setBounds (area);
+
+    place ("strict", choices.removeFromRight (56));
+    choices.removeFromRight (10);
+    place ("levelMatch", choices.removeFromRight (86));
+    choices.removeFromRight (10);
+    place ("bands", choices.removeFromLeft (100));
+    choices.removeFromLeft (10);
+    place ("quality", choices.removeFromLeft (150));
+}
 }
