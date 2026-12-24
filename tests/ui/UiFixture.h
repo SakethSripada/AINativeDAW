@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ai/Proposals.h"
-#include "engine/EngineHost.h"
+#include "../TestEngine.h"
 #include "ui/shell/MainView.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -12,7 +12,7 @@ namespace daw::test
 struct UiFixture
 {
     explicit UiFixture (const std::string& script = {})
-        : engine (createEngine ("AINativeDAW-tests")), session (createProject (*engine)), transport (session.project())
+        : engine (createTestEngine()), session (createProject (*engine)), transport (session.project())
     {
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
         ui::motion::isReduced = true;
