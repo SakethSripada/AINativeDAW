@@ -1,4 +1,5 @@
 #include "TrackCommands.h"
+#include "commands/ChannelWidth.h"
 #include "commands/Properties.h"
 #include "commands/ModulationCommands.h"
 #include "commands/Routing.h"
@@ -310,6 +311,10 @@ void addChannelProperties (Registry& r, Kind kind)
         }),
         [] (const Project& p, Ref ref) { auto* v = p.volumeOf (ref); return v != nullptr ? v->panParam.get() : nullptr; },
         [] (double pan) { return pan * 100.0; }, [] (double percent) { return percent / 100.0; }));
+
+    r.add (numberProperty (kind, "width", "Stereo width, set by a Utility behind the other devices: 0% is mono, 100% as it is", { 0, 200, Unit::percent },
+        [] (const Project& p, Ref ref) { return widthOf (p, ref); },
+        [] (Transaction& t, Ref ref, double value) { (void) setWidth (t, ref, value); }));      // a Utility goes on any channel, so it can't fail
 }
 
 PropertyInfo stateToggle (std::string name, std::string doc, juce::Identifier property)

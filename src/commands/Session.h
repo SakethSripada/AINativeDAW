@@ -117,6 +117,9 @@ public:
     struct PropertyValue { Ref object; std::string property, value; };
     Status updateGesture (const std::vector<PropertyValue>&);
 
+    /** For steps that no single command makes. */
+    Status updateGesture (const std::function<Status (Transaction&)>& body)     { return previewGesture (body); }
+
     void commitGesture();
     void cancelGesture();
     bool isInGesture() const                { return gesture.has_value(); }
