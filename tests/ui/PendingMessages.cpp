@@ -28,3 +28,9 @@ void daw::test::handleMessagesFor (int milliseconds)
     }
     while (std::chrono::steady_clock::now() < end);
 }
+
+bool daw::test::handleMessagesUntil (const std::function<bool()>& hasHappened)
+{
+    for (int waited = 0; waited < 10000 && ! hasHappened(); waited += 20) handleMessagesFor (20);
+    return hasHappened();
+}
