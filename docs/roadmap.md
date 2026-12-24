@@ -54,12 +54,14 @@ that can be used.
 - [x] Freeze and bounce, and MIDI controller mapping
 - [ ] Synth: a third oscillator, sample and grain oscillators, analog filters
 - [x] Bit reduction and frequency shifting
-- [ ] Convolution, shimmer and tape wear
+- [x] Convolution, shimmer and tape wear
 
 ## 4. Mixing, remixing and a first release
 
-- [ ] Compressors and limiters with character, resonance suppression, matched comparison, meters
-- [ ] Electric piano, organ, mallets, strings and an FM synth, all modeled
+- [x] A compressor with character, resonance suppression, and amplifiers for guitar and bass
+- [ ] Limiters with character, matched comparison, meters
+- [x] Electric piano, organ, mallets, plucked strings and an FM synth, all modeled
+- [ ] Bowed strings and winds, modeled
 - [x] Mashups: matching key and beat, handing over, and splitting without a model
 - [ ] Stem separation by instrument, if a model with suitable licensing can be found
 - [ ] Sound packs to download
@@ -67,7 +69,7 @@ that can be used.
 
 ## 5. Later
 
-- [ ] Step effects, live grains, spectral effects, amp and tape models
+- [ ] Step effects, live grains, spectral effects
 - [ ] Editing the notes of a recorded voice
 - [ ] Mixes with transitions between songs, and working to picture
 - [ ] Finding a preset or settings that match a given sound
