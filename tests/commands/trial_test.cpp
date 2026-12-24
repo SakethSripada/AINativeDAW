@@ -120,6 +120,7 @@ TEST_CASE_METHOD (Trying, "a sound that is kept is one step with its name", "[co
 TEST_CASE_METHOD (Trying, "canceling a sound leaves what an agent did meanwhile", "[commands][trial]")
 {
     const auto before = flushed();
+    const auto header = session.project().edit().state.getChildWithName (ids::project).createCopy();
     tryNumber (0);
     const auto work = "t2.vol = -7; t1.mute = on; d2.b1.gain = 4; clip.add(t2, at=5, len=1bar, notes='G4@1:2'); f = track.add('Pad')";
     run (work, agent);
@@ -136,7 +137,7 @@ TEST_CASE_METHOD (Trying, "canceling a sound leaves what an agent did meanwhile"
     CHECK (contains (get ("t1.mute"), "on"));
 
     // Exactly what the agent would have made of the project without the trial.
-    Session other { openProject (session.project().edit().engine, [&] { auto s = before.createCopy(); s.getOrCreateChildWithName (ids::project, nullptr); return s; }()) };
+    Session other { openProject (session.project().edit().engine, [&] { auto s = before.createCopy(); s.appendChild (header, nullptr); return s; }()) };
     REQUIRE (other.run (work, agent));
     REQUIRE (other.run ("t2.pan = 20", agent));
     const auto withoutRevision = [] (const Session& from, const char* what) { const auto text = *read (from, what); return text.substr (text.find ('\n')); };
