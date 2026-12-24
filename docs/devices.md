@@ -107,3 +107,43 @@ less alike, and Consonants keeps S sounds from piling up. It delays by 26 ms.
 follows the resonances of the voice, like a talk box, and delays by 16 ms. Until the first note arrives,
 the built-in synth plays a chord in the song's key (Without Notes). Even Out lifts what is weak in the
 played sound, and Consonants decides whether words are understood.
+
+## Convolution Reverb
+
+The id is `convolution`. A click sent through a space comes back as its response, and the device plays every
+sound through that, with no latency. The spaces are not recordings: `src/dsp/impulse` works them out from the
+size and walls of a room, the thickness of a metal sheet, the winding of a coil or the curve of a small
+speaker. Each takes up to a second the first time it is used, away from the audio thread, and
+`SpaceLibrary.h` lists them. Projects save places in that list, so add only at the end.
+
+`file` plays an audio file instead: mono, stereo, or true stereo with four channels (left to left, left to
+right, right to left, right to right). At most 10 seconds are used. Drop it on the drawing, which shows the
+response as it is heard, one ear above the middle and the other below.
+
+- Size stretches the response, so half the size is half as long and an octave brighter. Decay changes how fast
+  it falls and leaves its start alone. Where a recording ends in noise, a longer decay doesn't lift the noise.
+- `ImpulseShaper` gives every response the same loudness, measured with noise that has as much energy in each
+  octave, so spaces can be compared at one setting of Mix.
+- What changes the response itself (Space, Size, the decays, Attack, Length, Reverse) is worked out again on a
+  worker and fades in within a tenth of a second or so. An export waits for it, so it always sounds the same.
+- Drift makes the space up to 5 ms late, because it moves around a delay.
+
+## Shimmer
+
+Part of the Reverb. The tail is moved in pitch and goes through the reverb again, so each round is higher than
+the one before. The reverb knows how much power its tail makes of steady sound (`Space::tailPower`) and turns
+each round down by that: at 100 % a round comes back with 80 % of the power it left with, at any decay, and
+nothing can run away. The dashed line in the drawing shows how long the tail lasts at most.
+
+## Tape
+
+Reel, Cassette and Record are three sets of constants of one signal path: record and play back, motor and
+damage, noises. Its latency is about 6 ms, because pitch can only waver around a delay.
+
+- Slower tape lifts the highs more before it records them, so they saturate first. Bias below 0 makes the
+  particles stick, which roughens quiet sound; above 0 it erases highs and lowers distortion.
+- Drive keeps a tone at -12 dBFS at its level.
+- Wow at 100 % is 1.5 % of the speed, or 26 cents. A record turns 33 times a minute, and its scratches come
+  round again with it.
+- Noise Fades lets hiss, crackle and rumble stop a second after the sound, so that a track ends. Off, the
+  device never becomes silent.
