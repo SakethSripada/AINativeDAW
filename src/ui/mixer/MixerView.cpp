@@ -106,8 +106,9 @@ void MixerView::frame (double)
 {
     if (! isShowing()) return;
     const auto shown = viewport.getViewArea();
-    for (auto& s : strips) if (s->getBounds().intersects (shown)) s->showLevels();
+    for (auto& s : strips) if (s->getBounds().intersects (shown)) { s->showLevels(); s->showValues(); }
     master.showLevels();
+    master.showValues();
     loudness.showLoudness();
 }
 

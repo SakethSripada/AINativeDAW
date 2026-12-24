@@ -5,11 +5,14 @@
 /** The menus of clips, their takes, the ruler and the grid. */
 namespace daw::ui
 {
-void ArrangementView::addOverlapChoices (juce::PopupMenu& menu)
+void ArrangementView::addClipChoices (juce::PopupMenu& menu)
 {
     menu.addSectionHeader ("When clips overlap");
     menu.addItem ("Cut the one below", true, state.cutsBelow, [this] { state.cutsBelow = true; rememberView(); });
     menu.addItem ("Keep both", true, ! state.cutsBelow, [this] { state.cutsBelow = false; rememberView(); });
+    menu.addSectionHeader ("When clips are moved or copied");
+    menu.addItem ("Automation goes along", true, state.movesAutomation, [this] { state.movesAutomation = true; rememberView(); });
+    menu.addItem ("Automation stays", true, ! state.movesAutomation, [this] { state.movesAutomation = false; rememberView(); });
 }
 
 void ArrangementView::askForPatternName (int number)

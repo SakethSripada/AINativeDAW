@@ -186,7 +186,7 @@ void ClipActions::duplicate()
     // Clips that fill whole bars repeat after them, even when the last one ends early.
     const auto range = *extent();
     const auto end = std::max (workspace.scene.bars().snapUp (range.end, state.step (workspace.scene.bar())), range.start + snap::up (range.end - range.start, state.step (workspace.scene.bar())));
-    if (! workspace.perform<commands::ClipCopy> ({ refs(), workspace.session.project().toPosition (end), 1, state.over() })) return;
+    if (! workspace.perform<commands::ClipCopy> ({ refs(), workspace.session.project().toPosition (end), 1, state.over(), state.movesAutomation })) return;
 
     std::vector<int> copies;
     for (auto& c : workspace.scene.clipList()) if (before.count (c.number) == 0) copies.push_back (c.number);
@@ -196,7 +196,7 @@ void ClipActions::duplicate()
 void ClipActions::nudge (Ticks by)
 {
     const auto start = extent()->start;
-    workspace.perform<commands::ClipMove> ({ refs(), workspace.session.project().toPosition (std::max<Ticks> (0, start + by)), {}, state.over() });
+    workspace.perform<commands::ClipMove> ({ refs(), workspace.session.project().toPosition (std::max<Ticks> (0, start + by)), {}, state.over(), state.movesAutomation });
 }
 
 void ClipActions::resize (Ticks by)
@@ -315,7 +315,23 @@ void ClipActions::makeBarDifferent (int clip, Ticks at)
     if (! done) return;
     const auto made = done->bindings.find ("middle");
     const auto* own = workspace.scene.clip (made != done->bindings.end() ? made->second.number : clip);
-    workspace.open ({ .view = workspace.viewFor (own->owner), .track = own->owner, .clip = own->number });
+    openEditor (own->number, bar->start);
+}
+
+void ClipActions::openEditor (int clip, Ticks at) const
+{
+    const auto* c = workspace.scene.clip (clip);
+    if (c == nullptr) return;
+    const int track = workspace.selection.hasClip (clip) && workspace.selection.track() > 0 ? workspace.selection.track() : c->owner;
+    Destination to { .view = workspace.viewFor (track), .track = track, .clip = clip };
+
+    if (c->pattern != 0)
+    {
+        const auto shown = workspace.positionInPattern (c->pattern).value_or (at - c->start + c->offset);
+        to.range = { shown, shown };
+    }
+
+    workspace.open (to);
 }
 
 juce::String ClipActions::positionText (Ticks t) const      { return toJuce (notation::printPosition (workspace.session.project().toPosition (t))); }

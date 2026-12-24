@@ -79,6 +79,8 @@ private:
     std::unique_ptr<CanvasDrag> held;
     std::optional<juce::MouseEvent> pointer;            // of the drag, at its latest place
     bool hasPointerMoved = false;
+    double restingFor = 0.0;                            // seconds since it moved
+    static constexpr double restTime = 0.1;
     EdgeScroll edge;
     PointerReadout readout;
     KeptPicture* picture = nullptr;                     // belongs to the canvas

@@ -286,6 +286,7 @@ assets/icons/*
 cmake/patches/*
 src/base/OldNames.h
 tests/names/*
+tests/projects/data/*
 tools/spelling/*
 
 [american]

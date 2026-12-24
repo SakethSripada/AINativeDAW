@@ -21,7 +21,7 @@ public:
             for (auto& block : c.layout.blocks (c.layout.indexOf (row)))
             {
                 const auto [top, bottom] = ArrangementLayout::heightsOf (row, block);
-                pieces.push_back ({ block.clip, block.start, block.end, top, bottom, block.isAudio });
+                pieces.push_back ({ block.clip, block.start, block.end, top, bottom });
                 if (&block == hit.block) pressed = pieces.back();
             }
     }
@@ -37,23 +37,23 @@ public:
 
         const int y = canvas.toContent (e.getPosition()).y, from = std::min (pressedY, y), to = std::max (pressedY, y);
         ArrangementCanvas::BladeLine line { *at, pressed.top, pressed.bottom };
-        std::set<std::pair<int, bool>> crossed { { pressed.clip, pressed.isAudio } };
-        const auto add = [&] (int clip, Ticks start, Ticks end, bool isAudio)
+        std::set<int> crossed { pressed.clip };
+        const auto add = [&] (int clip, Ticks start, Ticks end)
         {
             const bool isCut = *at >= start + blade::shortest && *at <= end - blade::shortest;
-            if (isCut) crossed.insert ({ clip, isAudio });
+            if (isCut) crossed.insert (clip);
             return isCut;
         };
 
         if (e.mods.isShiftDown())
         {
             line = { *at, 0, canvas.layout.totalHeight() };
-            for (auto& c : before) add (c.number, c.start, c.end(), c.audio.has_value());
+            for (auto& c : before) add (c.number, c.start, c.end());
         }
         else if (isRealDrag (e))
         {
             for (auto& p : pieces)
-                if (p.top <= to && p.bottom >= from && add (p.clip, p.start, p.end, p.isAudio))
+                if (p.top <= to && p.bottom >= from && add (p.clip, p.start, p.end))
                 {
                     line.top = std::min (line.top, p.top);
                     line.bottom = std::max (line.bottom, p.bottom);
@@ -78,7 +78,7 @@ public:
     }
 
 private:
-    struct Piece { int clip = 0; Ticks start = 0, end = 0; int top = 0, bottom = 0; bool isAudio = false; };
+    struct Piece { int clip = 0; Ticks start = 0, end = 0; int top = 0, bottom = 0; };
 
     const std::vector<ClipItem> before = scene().clipList();    // the gesture starts from here each time
     std::vector<Piece> pieces;
@@ -86,12 +86,12 @@ private:
     int pressedY;
     juce::Point<float> latest;
     Ticks lastAt = -1;
-    std::set<std::pair<int, bool>> lastCrossed;
+    std::set<int> lastCrossed;
 
-    static Status cut (commands::Transaction& t, const std::set<std::pair<int, bool>>& clips, notation::Position at)
+    static Status cut (commands::Transaction& t, const std::set<int>& clips, notation::Position at)
     {
-        for (auto& cut : clips)
-            if (const auto second = commands::ClipSplit::run (t, { { cut.first }, at, true }); ! second) return second.error();
+        for (int clip : clips)
+            if (const auto second = commands::ClipSplit::run (t, { { clip }, at, true }); ! second) return second.error();
 
         return Ok {};
     }

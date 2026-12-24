@@ -1,5 +1,7 @@
 #include "UiFixture.h"
 #include "commands/Properties.h"
+#include "ui/controls/EmptyState.h"
+#include "ui/support/ChannelValues.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -229,4 +231,166 @@ TEST_CASE_METHOD (Automated, "the scene follows automation through every kind of
     }
 
     while (session.canUndo()) { REQUIRE (session.undo()); check(); }
+}
+
+TEST_CASE_METHOD (Automated, "what a hand does while the song plays becomes a curve, and the one from before goes on after it", "[ui][automation]")
+{
+    const AutomationKey level { trackRef (bass), "vol" };
+    const auto minus = juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92"));
+    Ticks now = 2 * bar;
+    std::optional<Transport::Range> loop;
+    const auto text = [&] (Ticks t) { return AutomatedValue::find (session.project(), level)->textFor (levelAt (scene().curve (level)->points, t)); };
+
+    AutomationWriter writer (session.project(), { [&] { return now; }, [&] { return loop; } });
+    REQUIRE (session.beginGesture ("Level"));
+    const auto set = [&] (Ticks at, const char* value)
+    {
+        now = at;
+        writer.write ({ { level.ref, level.property, value } });
+        REQUIRE (session.updateGestureWith ([&] (commands::Transaction& t) { return writer.draw (t, false); }));
+    };
+    const auto letGo = [&] (Ticks at)
+    {
+        now = at;
+        writer.finish();
+        REQUIRE (session.updateGestureWith ([&] (commands::Transaction& t) { return writer.draw (t, true); }));
+        session.commitGesture();
+        REQUIRE (scene().curve (level) != nullptr);
+    };
+
+    SECTION ("once")
+    {
+        set (2 * bar, "-6");
+        CHECK (text (9 * bar) == minus + "6.0 dB");             // it holds as long as the hand is there
+        set (3 * bar, "-20");
+        letGo (4 * bar);
+        CHECK (text (bar) == "0.0 dB");                         // where it was, before and after
+        CHECK (text (2 * bar) == minus + "6.0 dB");
+        CHECK (text (3 * bar) == minus + "20.0 dB");
+        CHECK (text (4 * bar - 10) == minus + "20.0 dB");
+        CHECK (text (4 * bar + 10) == "0.0 dB");
+        CHECK (scene().curve (level)->points.size() <= 6);
+    }
+
+    SECTION ("around a loop")
+    {
+        loop = Transport::Range { bar, 5 * bar };
+        set (4 * bar, "-6");
+        set (2 * bar, "-20");
+        letGo (3 * bar);
+        CHECK (text (bar / 2) == "0.0 dB");
+        CHECK (text (bar + 10) == minus + "6.0 dB");            // held from the end on through the start
+        CHECK (text (3 * bar - 10) == minus + "20.0 dB");
+        CHECK (text (3 * bar + 10) == "0.0 dB");
+        CHECK (text (4 * bar + 10) == minus + "6.0 dB");
+        CHECK (text (5 * bar + 10) == "0.0 dB");
+    }
+
+    REQUIRE (session.undo());
+    CHECK (scene().curve (level) == nullptr);
+}
+
+TEST_CASE_METHOD (Automated, "controls write automation only when asked, and while the song plays", "[ui][automation][gesture]")
+{
+    auto& w = view->state();
+    const AutomationKey level { trackRef (bass), "vol" };
+    const auto move = [&]
+    {
+        ProjectDrag drag (w, "Level");
+        CHECK (drag.update ({ { level.ref, level.property, "-6" } }));
+        drag.commit();
+    };
+
+    transport.play();
+    REQUIRE (transport.isPlaying());
+    move();
+    CHECK (scene().curve (level) == nullptr);
+    CHECK (scene().track (bass)->volume == Approx (-6).margin (0.05));
+    REQUIRE (session.undo());
+
+    view->perform (Action::writeAutomation);
+    REQUIRE (w.writesAutomation());
+    const auto before = session.undoableSteps().size();
+    move();
+    CHECK (scene().curve (level) != nullptr);
+    CHECK (session.undoableSteps().size() == before + 1);
+    REQUIRE (session.undo());
+    CHECK (scene().curve (level) == nullptr);
+
+    transport.stop();
+    move();
+    CHECK (scene().curve (level) == nullptr);
+}
+
+TEST_CASE_METHOD (Automated, "the control that was moved last is automated with one key", "[ui][automation]")
+{
+    view->state().setProperty (trackRef (bass), "pan", "20");
+    view->perform (Action::showTouched);
+    const auto& lanes = canvas().layout.lanes();
+    CHECK (std::any_of (lanes.begin(), lanes.end(), [&] (auto& l) { return l.key == AutomationKey { trackRef (bass), "pan" }; }));
+}
+
+TEST_CASE_METHOD (Automated, "a stretch of a lane is copied to another place and another lane", "[ui][automation]")
+{
+    const AutomationKey level { trackRef (bass), "vol" };
+    auto& lanes = canvas().laneEditor();
+    state().copiedCurve = ArrangementState::CopiedCurve { cutoff, { 0, 2 * bar } };
+    const auto before = points();
+    lanes.paste (cutoff, 8 * bar);
+    CHECK (levelAt (points(), 9 * bar) == Approx (levelAt (before, bar)).margin (0.001));
+    CHECK (levelAt (points(), bar) == Approx (levelAt (before, bar)).margin (0.001));
+    lanes.paste (level, 0);
+    REQUIRE (scene().curve (level) != nullptr);
+    CHECK (levelAt (scene().curve (level)->points, bar) == Approx (levelAt (before, bar)).margin (0.01));
+}
+
+TEST_CASE_METHOD (Automated, "automation goes along with a clip that is dragged, unless it is to stay", "[ui][automation][gesture]")
+{
+    const auto before = points();
+    const auto* row = canvas().layout.rowOf (keys);
+    const auto on = [&] (Ticks t) { return juce::Point<int> (juce::roundToInt (state().axis.toX (t)), row->y + 25 - state().top()); };
+    drag (canvas(), on (bar), on (3 * bar));
+    CHECK (levelAt (points(), 4 * bar) == Approx (levelAt (before, 2 * bar)).margin (0.001));
+    REQUIRE (session.undo());
+
+    state().movesAutomation = false;
+    drag (canvas(), on (bar), on (3 * bar));
+    CHECK (points() == before);
+}
+
+TEST_CASE_METHOD (Automated, "faders and pans show where automation has them", "[ui][automation][mixer]")
+{
+    REQUIRE (session.run ("t1.vol = -3; t2.vol = -3; automation.set(t2.vol, '1=-24dB_ 5=-6dB'); automation.set(t2.pan, '1=-50_ 5=50')", {}));
+    view->views().open (View::mixer);
+    auto& strips = dynamic_cast<MixerView&> (*view->views().pane (View::mixer));
+
+    const auto shownAt = [&] (Ticks t)
+    {
+        const auto& project = session.project();
+        const auto* fader = project.volumeOf (trackRef (bass));
+        for (auto& parameter : { fader->volParam, fader->panParam }) parameter->updateToFollowCurve (project.edit().tempoSequence.toTime (te::BeatPosition::fromBeats (notation::toBeats (t))));
+        strips.strip (bass)->showValues();
+        const auto now = ChannelValues::now (view->state(), bass);
+        CHECK (find<Fader> (*strips.strip (bass))->getValue() == Approx (now.volume).margin (0.01));
+        return now;
+    };
+
+    CHECK (shownAt (bar).volume == Approx (-24).margin (0.1));
+    CHECK (shownAt (bar).pan == Approx (-50).margin (0.5));
+    CHECK (shownAt (5 * bar).volume == Approx (-6).margin (0.1));
+    CHECK (shownAt (5 * bar).pan == Approx (50).margin (0.5));
+    CHECK (find<Fader> (*strips.strip (bass))->isAutomated());
+    CHECK (ChannelValues::now (view->state(), keys).volume == Approx (-3).margin (0.01));       // a fader without a curve is where it was set
+    CHECK_FALSE (find<Fader> (*strips.strip (keys))->isAutomated());
+}
+
+TEST_CASE_METHOD (Automated, "the editors say what is missing on the track that is selected", "[ui][steps]")
+{
+    REQUIRE (session.run ("track.add('Silent')", {}));
+    view->views().open (View::steps);
+    view->state().selectTrack (3);
+    auto* empty = find<EmptyState> (*view->views().pane (View::steps));
+    REQUIRE (empty != nullptr);
+    CHECK (empty->isVisible());
+    CHECK (empty->shownText() == "Silent has no sound yet");
 }

@@ -10,6 +10,7 @@ struct Settings
 {
     notation::Ticks grid = -1;          // a distance, 0 for none, or below that the one that fits the zoom
     bool cutsBelow = true;              // whether a clip that is put over others by hand cuts them
+    bool movesAutomation = true;        // whether automation goes along with clips that are moved by hand
     std::map<int, bool> folded;         // by group, where that was chosen by hand
 
     bool operator== (const Settings&) const = default;

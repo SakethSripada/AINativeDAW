@@ -518,6 +518,8 @@ std::string help (const std::string& topic)
                "5=8kHz~.5 bends the way to the next point: .1..1 starts slowly, -.1..-1 starts fast; 5=8kHz_ holds the value until the next point\n"
                "Frequencies move evenly in pitch, and choices and switches always hold. Quote values with spaces: 1=\"Low Pass\"\n"
                "automation.set(d2.cutoff, '5=200Hz 9=8kHz') draws a whole curve; with bars=5..9 it replaces only those bars\n"
+               "automation.copy(d2.cutoff, bars=1..5, to=9) repeats bars; with on=d5.cutoff another value does the same\n"
+               "clip.move and clip.copy leave automation where it is, unless they are given automation=on\n"
                "automation.clear(d2.cutoff, bars=5..9) removes points. read('d2.cutoff.automation'), read('t1.automation') show them";
 
     if (topic == "tempo" || topic == "meter")

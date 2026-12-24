@@ -39,6 +39,7 @@ public:
 
     void setWidthMode (StripWidth);
     void update();                          // after the project or selection changed
+    void showValues();                      // of level and pan, which automation may move
     void showLevels();                      // once per frame
     void rename();
 

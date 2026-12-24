@@ -124,9 +124,26 @@ TrackList::Hovered TrackList::find (juce::Point<int> p) const
     return { track->number, placesOf (*row, *track).at (p) };
 }
 
+/** Where automation has the fader and pan, unless a hand has them. */
+ChannelValues TrackList::valuesOf (const TrackItem& t) const
+{
+    if (change && pressed.track == t.number) return { t.volume, t.pan };
+    return ChannelValues::now (workspace, t.number);
+}
+
 void TrackList::frame (double)
 {
     const auto visible = getLocalBounds();
+
+    for (auto& row : layout.rows())
+    {
+        const auto* t = workspace.scene.isAutomated (row.track) ? workspace.scene.track (row.track) : nullptr;
+        if (t == nullptr || row.y - state.top() >= visible.getBottom() || row.bottom() <= state.top()) continue;
+        const auto now = valuesOf (*t);
+        if (auto& drawn = drawnValuesOf[row.track]; std::exchange (drawn, now) == now) continue;
+        const auto p = placesOf (row, *t);
+        repaint (p.fader.getUnion (p.level).getUnion (p.pan).expanded (2));
+    }
 
     for (auto& row : layout.rows())
     {
@@ -241,10 +258,11 @@ void TrackList::paintTrack (juce::Graphics& g, const TrackItem& t, const Places&
 
         if (! p.fader.isEmpty())
         {
-            drawRailFader (g, p.fader, levelFraction (t.volume), partHovered (Part::fader));
+            const auto now = valuesOf (t);
+            drawRailFader (g, p.fader, levelFraction (now.volume), partHovered (Part::fader));
             g.setColour (color::text2);
-            drawText (g, decibelText (t.volume), TextStyle::small, p.level, juce::Justification::centredRight);
-            drawKnob (g, p.pan.toFloat(), (t.pan + 100.0) / 200.0, 0.5, color::on, partHovered (Part::pan));
+            drawText (g, decibelText (now.volume), TextStyle::small, p.level, juce::Justification::centredRight);
+            drawKnob (g, p.pan.toFloat(), (now.pan + 100.0) / 200.0, 0.5, color::on, partHovered (Part::pan));
         }
 
         if (! p.silence.isEmpty())

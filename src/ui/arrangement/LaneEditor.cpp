@@ -176,7 +176,7 @@ std::unique_ptr<CanvasDrag> LaneEditor::beginDrag (const juce::MouseEvent& e)
     if (e.mods.isPopupMenu())
     {
         if (hit.part == Part::point || workspace.tool() == Tool::draw) return makePointEraseDrag (*this, hit.key);
-        if (! pointsOf (hit.key).empty()) showLineMenu (hit.key, hit.index);
+        showLineMenu (hit.key, hit.index, std::max<Ticks> (0, canvas.state.axis.toTicks (e.position.x)));
         return nullptr;
     }
 
@@ -219,7 +219,17 @@ void LaneEditor::askForValue (const AutomationKey& key, int index)
     });
 }
 
-void LaneEditor::showLineMenu (const AutomationKey& key, int index)
+/** What the menu copies: the range that is selected, or else the section, or else the four bars around a place. */
+TimeRange LaneEditor::stretchAt (Ticks t) const
+{
+    if (const auto range = workspace.selection.range(); range && range->start <= t && t < range->end) return *range;
+    const auto& bars = workspace.scene.bars();
+    for (auto& s : workspace.scene.sectionList()) if (s.start <= t && t < s.end) return { s.start, s.end };
+    const int bar = (bars.barAt (t) - 1) / 4 * 4 + 1;
+    return { bars.startOf (bar), bars.startOf (bar + 4) };
+}
+
+void LaneEditor::showLineMenu (const AutomationKey& key, int index, Ticks at)
 {
     const auto& points = pointsOf (key);
     const auto* value = values.find (key);
@@ -241,8 +251,23 @@ void LaneEditor::showLineMenu (const AutomationKey& key, int index)
         menu.addSeparator();
     }
 
-    menu.addItem ("Clear automation", [this, key] { setCurve (workspace, key, {}); });
+    const auto stretch = stretchAt (at);
+    const auto name = [this] (TimeRange r) { return "bar " + barText (workspace.scene, r.start) + " to " + barText (workspace.scene, r.end); };
+    const auto& copied = canvas.state.copiedCurve;
+    menu.addItem ("Copy " + name (stretch), ! points.empty(), false, [this, key, stretch] { canvas.state.copiedCurve = ArrangementState::CopiedCurve { key, stretch }; });
+    menu.addItem (copied ? "Paste " + name (copied->range) + " here" : juce::String ("Paste here"), copied.has_value(), false, [this, key, at = canvas.snapped (at, {})] { paste (key, at); });
+    menu.addSeparator();
+    menu.addItem ("Clear automation", ! points.empty(), false, [this, key] { setCurve (workspace, key, {}); });
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
+}
+
+void LaneEditor::paste (const AutomationKey& key, Ticks at)
+{
+    const auto& copied = canvas.state.copiedCurve;
+    if (! copied) return;
+    const auto done = workspace.session.apply ("Paste automation", "user", [&] (commands::Transaction& t)
+        { return commands::copyAutomation (t, { copied->key.ref, copied->key.property }, copied->range.start, copied->range.end, { key.ref, key.property }, at); });
+    if (! done) workspace.report (done.error());
 }
 
 //==============================================================================

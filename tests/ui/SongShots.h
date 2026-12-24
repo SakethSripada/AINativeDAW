@@ -84,6 +84,14 @@ private:
         ui::motion::isReduced = true;
         for (int i = 0; i < 3; ++i) UiFixture::frame();
 
+        run ("automation.set(t11.vol, '1=-24dB 5=-6dB~.5 9=-6dB_ 10=-18dB'); automation.set(t11.pan, '1=-40 9=40')");
+        view.state().selectTrack (11);
+        view.perform (Action::showAutomation);
+        view.perform (Action::writeAutomation);
+        shot ("automation");
+        view.perform (Action::writeAutomation);
+        view.perform (Action::showAutomation);
+
         state.folded.clear();
         song.refresh();
         view.views().fold (ui::View::steps);

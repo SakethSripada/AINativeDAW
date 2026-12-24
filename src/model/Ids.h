@@ -114,6 +114,7 @@ inline const juce::Identifier loopAt      { "loopAt" };
 // How the song is looked at, on the project. See model/SongView.h.
 inline const juce::Identifier songGrid    { "songGrid" };
 inline const juce::Identifier cutsBelow   { "cutsBelow" };
+inline const juce::Identifier movesAutomation { "movesAutomation" };
 inline const juce::Identifier foldedGroups { "foldedGroups" };
 
 inline const juce::Identifier name        { "name" };

@@ -108,40 +108,75 @@ void ClipPainter::paintMarks (juce::Graphics& g, const ClipOverview& overview, c
     g.fillRectList (rectangles);
 }
 
+/** A picture of the wave on the body of the clip, column by column. Filling a shape with thousands of steps
+    would take ten times as long. */
 void ClipPainter::paintWaveform (juce::Graphics& g, const AudioItem& audio, const Waveform& waveform, const ArrangementLayout::Block& block,
-                                 juce::Rectangle<float> content, const TimeAxis& axis, juce::Rectangle<int> visible)
+                                 juce::Rectangle<float> content, const TimeAxis& axis, juce::Rectangle<int> visible, juce::Colour body, juce::Colour mark)
 {
     const double total = waveform.seconds();
-    if (total <= 0 || content.getHeight() < 3.0f) return;
-    rectangles.clear();
+    if (total <= 0 || content.getHeight() < 3.0f || audio.lines.empty()) return;
 
     // One column for each pixel of the screen, which is finer than ours on some displays.
-    const double column = 1.0 / juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
-    if (audio.lines.empty()) return;
-    const double left = axis.toX (block.start);
-    const double from = std::floor (juce::jmax ((double) content.getX(), (double) visible.getX()) / column) * column;
-    const double to = juce::jmin ((double) content.getRight(), (double) visible.getRight());
-    const float middle = content.getCentreY(), half = content.getHeight() / 2.0f;
-    const double fadeIn = axis.pixels (block.fadeIn), fadeOut = axis.pixels (block.fadeOut), right = axis.toX (block.end);
+    const PixelGrid grid (g);
+    const float left = grid.x (juce::jmax (content.getX(), (float) visible.getX())), right = grid.x (juce::jmin (content.getRight(), (float) visible.getRight())), top = grid.y (content.getY());
+    const int width = grid.count (right - left), height = grid.count (grid.y (content.getBottom()) - top);
+    if (width <= 0 || height <= 0) return;
 
+    const double column = 1.0 / grid.scale(), start = axis.toX (block.start), end = axis.toX (block.end), fadeIn = axis.pixels (block.fadeIn), fadeOut = axis.pixels (block.fadeOut);
+    const float half = (float) height / 2.0f, thinnest = 0.25f * grid.scale();
+    waveTops.assign ((std::size_t) width, (float) height);
+    waveBottoms.assign ((std::size_t) width, 0.0f);
     auto line = audio.lines.begin();
 
-    for (double x = from; x < to; x += column)
+    for (int i = 0; i < width; ++i)
     {
-        const double ticks = std::max ((double) block.start, axis.origin + x * axis.ticksPerPixel);
+        const double x = left + i * column, ticks = std::max ((double) block.start, axis.origin + x * axis.ticksPerPixel);
         while (line + 1 != audio.lines.end() && (double) (line + 1)->at <= ticks) ++line;
-        const double at = line->seconds + (ticks - (double) line->at) * line->perTick, width = line->perTick * axis.ticksPerPixel * column;
+        const double at = line->seconds + (ticks - (double) line->at) * line->perTick, length = line->perTick * axis.ticksPerPixel * column;
         if (at >= total) continue;
-        const auto peak = audio.reversed ? waveform.between (total - at - width, total - at) : waveform.between (at, at + width);
+        const auto peak = audio.reversed ? waveform.between (total - at - length, total - at) : waveform.between (at, at + length);
 
         float scale = audio.gain * half / 127.0f;
-        if (fadeIn > 0 && x < left + fadeIn)    scale *= te::AudioFadeCurve::alphaToGainForType (audio.fadeInCurve, (float) juce::jlimit (0.0, 1.0, (x - left) / fadeIn));
-        if (fadeOut > 0 && x > right - fadeOut) scale *= te::AudioFadeCurve::alphaToGainForType (audio.fadeOutCurve, (float) juce::jlimit (0.0, 1.0, (right - x) / fadeOut));
-        const float top = juce::jmin (half, (float) peak.high * scale), bottom = juce::jmax (-half, (float) peak.low * scale);
-        rectangles.addWithoutMerging ({ (float) x, middle - top - 0.25f, (float) column, juce::jmax (0.5f, top - bottom + 0.5f) });
+        if (fadeIn > 0 && x < start + fadeIn)    scale *= te::AudioFadeCurve::alphaToGainForType (audio.fadeInCurve, (float) juce::jlimit (0.0, 1.0, (x - start) / fadeIn));
+        if (fadeOut > 0 && x > end - fadeOut) scale *= te::AudioFadeCurve::alphaToGainForType (audio.fadeOutCurve, (float) juce::jlimit (0.0, 1.0, (end - x) / fadeOut));
+        waveTops[(std::size_t) i] = half - juce::jmin (half, (float) peak.high * scale) - thinnest;
+        waveBottoms[(std::size_t) i] = half - juce::jmax (-half, (float) peak.low * scale) + thinnest;
     }
 
-    g.fillRectList (rectangles);
+    auto picture = ImageCache::blank (g, width, height, true);
+
+    {
+        // How much of each pixel the wave covers, in steps that nobody can tell apart.
+        constexpr int shades = 32;
+        std::array<juce::Colour, shades + 1> colors;
+        for (int i = 0; i <= shades; ++i) colors[(std::size_t) i] = body.overlaidWith (mark.withMultipliedAlpha ((float) i / shades));
+        juce::Image::BitmapData pixels (picture, juce::Image::BitmapData::writeOnly);
+        waveShades.resize ((std::size_t) width);
+
+        const auto fill = [&]<class Pixel> (Pixel)
+        {
+            std::array<Pixel, shades + 1> known;
+            for (std::size_t i = 0; i < known.size(); ++i) known[i].set (colors[i].getPixelARGB());
+
+            for (int y = 0; y < height; ++y)
+            {
+                const auto from = (float) y, to = from + 1.0f;
+                for (std::size_t x = 0; x < waveShades.size(); ++x)
+                    waveShades[x] = (int) (juce::jmax (0.0f, juce::jmin (to, waveBottoms[x]) - juce::jmax (from, waveTops[x])) * (float) shades + 0.5f);
+
+                auto* place = pixels.getLinePointer (y);
+                for (const int shade : waveShades)
+                {
+                    *reinterpret_cast<Pixel*> (place) = known[(std::size_t) shade];
+                    place += pixels.pixelStride;
+                }
+            }
+        };
+
+        if (pixels.pixelFormat == juce::Image::RGB) fill (juce::PixelRGB()); else fill (juce::PixelARGB());
+    }
+
+    copyImage (g, grid, picture, { left, top });
 }
 
 void ClipPainter::paintFades (juce::Graphics& g, const AudioItem& audio, const ArrangementLayout::Block& block, juce::Rectangle<float> area, juce::Rectangle<float> content, const TimeAxis& axis, bool showHandles)
@@ -198,6 +233,31 @@ void ClipPainter::paintTakes (juce::Graphics& g, const ArrangementLayout::Block&
     drawText (g, "Take " + juce::String (block.take.chosen) + " of " + juce::String (block.take.count), TextStyle::small, takes, juce::Justification::centred);
 }
 
+/** One that is cut off has only some widths, so that it stays the same picture while the view zooms. */
+void ClipPainter::drawName (juce::Graphics& g, const juce::String& text, juce::Rectangle<int> area, juce::Colour c)
+{
+    constexpr int step = 8;
+    if (text.isEmpty() || area.isEmpty()) return;
+    const int whole = (int) std::ceil (textWidth (text, TextStyle::smallStrong)) + 1;
+    const int width = whole <= area.getWidth() ? whole : area.getWidth() / step * step;
+    if (width == 0) return;
+
+    const PixelGrid grid (g);
+    if (names.size() > mostNames) names.clear();
+    auto& picture = names[{ text, width, area.getHeight(), grid.scale(), c.getARGB() }];
+
+    if (picture.isNull())
+    {
+        picture = ImageCache::blank (g, juce::jmax (1, grid.count ((float) width)), juce::jmax (1, grid.count ((float) area.getHeight())));
+        juce::Graphics inner (picture);
+        inner.addTransform (juce::AffineTransform::scale (grid.scale()));
+        inner.setColour (c);
+        drawText (inner, text, TextStyle::smallStrong, { width, area.getHeight() });
+    }
+
+    copyImage (g, grid, picture, { grid.x ((float) area.getX()), grid.y ((float) area.getY()) });
+}
+
 void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const ArrangementLayout::Block& block, juce::Rectangle<float> area,
                          const TimeAxis& axis, juce::Rectangle<int> visible, Style style)
 {
@@ -232,7 +292,11 @@ void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const Arrangemen
         {
             const auto entry = waveforms.get (clip->audio->file);
             if (entry.state == Waveforms::State::unreadable)                         title = "File missing: " + title;
-            else if (entry.waveform != nullptr && area.getHeight() >= (float) clipHeightForBody) paintWaveform (g, *clip->audio, *entry.waveform, block, content, axis, visible);
+            else if (entry.waveform != nullptr && area.getHeight() >= (float) clipHeightForBody)
+            {
+                paintWaveform (g, *clip->audio, *entry.waveform, block, content, axis, visible, body, mark);
+                g.setColour (mark);
+            }
             if (area.getHeight() >= 32.0f) paintFades (g, *clip->audio, block, area, content, axis, showsHandles);
         }
         else if (pattern != nullptr && (area.getHeight() >= (float) clipHeightForBody || isPart))
@@ -259,7 +323,7 @@ void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const Arrangemen
 
             if (const auto control = ArrangementLayout::takeControl (block, axis)) name.setRight (juce::jlimit (name.getX(), name.getRight(), (int) control->first - 4));
             if (block.isLinked && name.getWidth() >= 30) drawChain (g, name.removeFromLeft (13).withSizeKeepingCentre (13, 10).getTopLeft(), block.mute ? color::mutedName : color::ink);
-            if (name.getRight() > visible.getX() && name.getX() < visible.getRight()) drawText (g, title, TextStyle::smallStrong, name);
+            if (name.getRight() > visible.getX() && name.getX() < visible.getRight()) drawName (g, title, name, block.mute ? color::mutedName : color::ink);
         }
     }
 

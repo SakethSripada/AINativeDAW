@@ -178,7 +178,9 @@ the song is empty, or with `tempo=on`.
 ```
 clip.move(c3, to=5, over=cut)                             # takes away what it covers on its track; without it both play
 clip.cutUnder([c3, c4])                                   # the same for clips that are there already
-d = clip.split(c1, at=8); clip.unique(d)                  # the last bar gets notes of its own
+d = clip.split(c1, at=8, own=on)                          # the last bar gets notes of its own
+clip.move(c3, to=9, automation=on)                        # with what the track's automation does meanwhile; clip.copy too
+automation.copy(t1.vol, bars=1..5, to=9)                  # repeats a curve; on=t2.vol copies it to another value
 track.isolate(t2)                                         # hear only this track, and again to bring back the solos before
 track.unsolo()
 track.ungroup(t5)                                         # its clips become clips of the tracks in it

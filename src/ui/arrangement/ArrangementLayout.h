@@ -19,12 +19,17 @@ struct ArrangementState
     double scrollY = 0.0;
     Ticks grid = adaptiveGrid;
     bool cutsBelow = true;              // what a clip that is put over others by hand does to them
+    bool movesAutomation = true;        // whether automation goes along with clips
     std::map<int, bool> folded;         // whether a group hides its tracks, where that was chosen by hand
     std::map<int, int> heights;         // only of tracks that differ from the default
 
     /** Channels that show their automation: every curve they have, then the values that were
         asked for and have none yet. The master has a row only while it is one of them. */
     std::map<int, std::vector<AutomationKey>> openLanes;
+
+    /** What was copied from a lane: a stretch of this value, wherever it is pasted. */
+    struct CopiedCurve { AutomationKey key; TimeRange range; };
+    std::optional<CopiedCurve> copiedCurve;
 
     /** Keeps a lane open that has nothing in it. */
     void keepLane (int channel, const AutomationKey& key)

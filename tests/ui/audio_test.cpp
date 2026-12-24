@@ -108,6 +108,40 @@ TEST_CASE_METHOD (Song, "audio clips are dragged like note clips, and to other t
     CHECK (view->state().scene.clipList().size() == 2);
 }
 
+TEST_CASE_METHOD (Song, "a wave is as high as it is loud, on every kind of screen", "[ui][audio][paint]")
+{
+    canvas().clipPainter().waveforms.get (clip().audio->file);
+    canvas().clipPainter().waveforms.waitUntilLoaded();
+
+    const auto heightAt = [&] (float scale, juce::Point<int> p)
+    {
+        juce::Image image (juce::Image::RGB, juce::roundToInt ((float) canvas().getWidth() * scale), juce::roundToInt ((float) canvas().getHeight() * scale), true, juce::SoftwareImageType());
+        juce::Graphics g (image);
+        g.addTransform (juce::AffineTransform::scale (scale));
+        canvas().paint (g);
+        const auto body = TrackColors::of (view->state().scene.track (1)->color).body;
+        const auto* row = canvas().layout.rowOf (1);
+        int count = 0;
+        for (int y = juce::roundToInt ((float) (row->y + 2 + clipBandHeight + 3) * scale); y < juce::roundToInt ((float) (row->bottom() - 6) * scale); ++y)
+            if (image.getPixelAt (juce::roundToInt ((float) p.x * scale), y) != body) ++count;
+        return (float) count / scale;
+    };
+
+    const auto place = body (bar + 3 * beat);          // in the loud half
+    const auto content = (float) (canvas().layout.rowOf (1)->height - 2 - 3 - clipBandHeight - 6);
+
+    for (const float scale : { 1.0f, 1.5f, 2.0f })
+    {
+        INFO ("scale " << scale);
+        REQUIRE (session.run ("c1.gain = 0", {}));
+        const float loud = heightAt (scale, place);
+        CHECK (loud > 2.0f);
+        CHECK (loud <= content + 1.0f);
+        REQUIRE (session.run ("c1.gain = -12", {}));
+        CHECK (heightAt (scale, place) < loud * 0.6f);
+    }
+}
+
 TEST_CASE_METHOD (Song, "edges, fades and gain are dragged on the clip", "[ui][audio][gesture]")
 {
     const int top = canvas().layout.rowOf (1)->y;

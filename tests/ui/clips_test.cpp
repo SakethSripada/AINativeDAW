@@ -697,3 +697,82 @@ TEST_CASE_METHOD (Loop, "a bar of a longer pattern is opened alone when it is ma
     std::sort (expected.begin(), expected.end());
     CHECK (hits() == expected);
 }
+
+TEST_CASE_METHOD (test::UiFixture, "many clips that are dragged move as pictures until the pointer rests", "[ui][arrangement][gesture]")
+{
+    REQUIRE (session.run ("a = track.add('Keys'); p = pattern.add(a, len=1bar, notes='C4@1'); c = clip.place(p, at=1); clip.copy(c, to=2, times=19)", {}));
+    view->setSize (1600, 1000);
+    auto& state = view->song().viewState();
+    state.axis = { 192.0, 0.0 };
+    state.grid = bar;
+    view->song().refresh();
+    auto& canvas = view->song().timeline();
+    const auto& scene = view->state().scene;
+    view->perform (Action::selectAll);
+    REQUIRE (view->state().selection.clips().size() == 20);
+    const auto at = [&] (Ticks t) { return juce::Point<int> (juce::roundToInt (state.axis.toX (t)), 20); };
+    const auto first = [&] { Ticks t = scene.clipList().front().start; for (auto& c : scene.clipList()) t = std::min (t, c.start); return t; };
+    const auto steps = session.undoableSteps().size();
+    const int shift = juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::shiftModifier;
+
+    drag (canvas, at (beat), at (2 * bar + beat), juce::ModifierKeys::leftButtonModifier, false);
+    CHECK (canvas.isCarrying());
+    CHECK (first() == 0);
+    for (int i = 0; i < 20; ++i) frame();
+    CHECK (first() == 2 * bar);                     // the pointer rests, so the song hears of it
+    CHECK (canvas.isCarrying());
+
+    SECTION ("let go")
+    {
+        canvas.mouseDrag (event (canvas, at (3 * bar + beat), at (beat)));
+        canvas.mouseUp (event (canvas, at (3 * bar + beat), at (beat)));
+        CHECK (first() == 3 * bar);
+        CHECK (session.undoableSteps().size() == steps + 1);
+    }
+
+    SECTION ("given up")
+    {
+        REQUIRE (canvas.cancelDrag());
+        CHECK (first() == 0);
+        CHECK (session.undoableSteps().size() == steps);
+    }
+
+    SECTION ("as copies")
+    {
+        REQUIRE (canvas.cancelDrag());
+        drag (canvas, at (beat), at (24 * bar + beat), shift);
+        CHECK (scene.clipList().size() == 40);
+        CHECK (first() == 0);
+        CHECK (view->state().selection.clips().size() == 20);
+        CHECK (session.undoableSteps().size() == steps + 1);
+    }
+
+    CHECK_FALSE (canvas.isCarrying());
+}
+
+TEST_CASE_METHOD (Song, "every pixel of the timeline is painted, however far it is zoomed", "[ui][arrangement][paint]")
+{
+    REQUIRE (session.run ("clip.place(pat1, at=9, len=1.5); clip.place(pat1, at=9.3, len=2bar); automation.set(t4.vol, '1=0dB 5=-6dB')", {}));
+    view->song().toggleAutomation (lead);
+
+    const auto picture = [&] (float scale, juce::Colour before)
+    {
+        juce::Image image (juce::Image::RGB, juce::roundToInt ((float) canvas().getWidth() * scale), juce::roundToInt ((float) canvas().getHeight() * scale), false, juce::SoftwareImageType());
+        juce::Graphics g (image);
+        g.fillAll (before);
+        g.addTransform (juce::AffineTransform::scale (scale));
+        canvas().paint (g);
+        return image;
+    };
+
+    for (const float scale : { 1.0f, 1.5f, 2.0f })
+        for (const TimeAxis axis : { TimeAxis { 96.0, 0.0 }, TimeAxis { 37.3, 5000.0 }, TimeAxis { 700.0, 100.0 }, TimeAxis { 5000.0, 0.0 } })
+        {
+            INFO ("scale " << scale << ", " << axis.ticksPerPixel << " ticks for a pixel");
+            state().axis = axis;
+            const auto a = picture (scale, juce::Colours::black), b = picture (scale, juce::Colours::white);
+            int different = 0;
+            for (int y = 0; y < a.getHeight(); ++y) for (int x = 0; x < a.getWidth(); ++x) different += a.getPixelAt (x, y) != b.getPixelAt (x, y);
+            CHECK (different == 0);
+        }
+}

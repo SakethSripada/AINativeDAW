@@ -40,6 +40,28 @@ struct AutomationClear
     static Result<Out> run (Transaction&, const Args&);
 };
 
+struct AutomationCopy
+{
+    static constexpr std::string_view id = "automation.copy";
+    static constexpr std::string_view doc = "Copy what a value does in some bars to other bars, or to another value, where it takes the place of what was there.";
+    static constexpr std::string_view example = "k = track.add('Kick'); b = track.add('Bass'); automation.set(k.vol, '1=-60dB 5=-6dB'); automation.copy(k.vol, bars=1..5, to=9, on=b.vol)";
+
+    struct Args { PropertyRef value; BarRange bars; std::optional<notation::Position> to; std::optional<PropertyRef> on; };
+    using Out = Ok;
+
+    static constexpr auto args = std::tuple {
+        arg ("value", &Args::value, "What to copy: d2.cutoff, t1.vol"),
+        arg ("bars",  &Args::bars,  "From these bars: 3..5 for bars 3 and 4"),
+        arg ("to",    &Args::to,    "Where it begins; otherwise at the same place"),
+        arg ("on",    &Args::on,    "Another value, which goes as far up its own scale; otherwise the same")
+    };
+
+    static Result<Out> run (Transaction&, const Args&);
+};
+
+/** The same for any stretch of time. */
+Status copyAutomation (Transaction&, const PropertyRef& from, notation::Ticks start, notation::Ticks end, const PropertyRef& on, notation::Ticks to);
+
 /** A point as the engine has it. Text rounds a value, so an editor that moves one point of many
     uses these. */
 struct AutomationPoint

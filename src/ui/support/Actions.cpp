@@ -60,6 +60,8 @@ const std::vector<ActionInfo>& allActions()
         { Action::showAutomation,    "Automation",           "Track",   { key ('a') } },
         { Action::freezeTrack,       "Freeze",               "Track",   {}, true },
         { Action::renderTrack,       "Render to a new track", "Track",  {} },
+        { Action::showTouched,       "Automate the last control", "Track", { key ('a', shift) } },
+        { Action::writeAutomation,   "Write automation while playing", "Track", { key ('w') } },
         { Action::previousTrack,     "Previous track",       "Track",   { key (K::upKey, ctrl) }, true },
         { Action::nextTrack,         "Next track",           "Track",   { key (K::downKey, ctrl) } },
 

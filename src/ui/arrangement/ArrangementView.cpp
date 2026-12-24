@@ -20,6 +20,7 @@ ArrangementView::ArrangementView (Workspace& w)
     const auto kept = songview::read (w.session.project());
     state.grid = kept.grid;
     state.cutsBelow = kept.cutsBelow;
+    state.movesAutomation = kept.movesAutomation;
     state.folded = kept.folded;
 
     setTitle ("Song");
@@ -31,12 +32,14 @@ ArrangementView::ArrangementView (Workspace& w)
     toolRow.add (tools,      { .group = 0, .importance = 3 });
     toolRow.add (snap,       { .group = 1, .importance = 2 });
     toolRow.add (snapChoice, { .group = 1, .importance = 2 });
-    toolRow.add (zoomIn,     { .group = 2, .importance = 1, .side = ToolRow::Side::right });
-    toolRow.add (zoomOut,    { .group = 2, .importance = 1, .side = ToolRow::Side::right });
+    toolRow.add (write,      { .group = 2, .importance = 1 });
+    toolRow.add (zoomIn,     { .group = 3, .importance = 1, .side = ToolRow::Side::right });
+    toolRow.add (zoomOut,    { .group = 3, .importance = 1, .side = ToolRow::Side::right });
 
     canvas.timeline.onMoved = [this] { viewMoved(); };
     canvas.onClipMenu = [this] (int clip, Ticks at) { showClipMenu (clip, at); };
     canvas.onTakeMenu = [this] (int clip) { takesMenu (clip).showMenuAsync (juce::PopupMenu::Options().withMousePosition().withStandardItemHeight (24)); };
+    canvas.onOpenClip = [this] (int clip, Ticks at) { actions.openEditor (clip, at); };
     list.onLayoutChanged = [this] { layoutChanged(); list.repaint(); rememberView(); };
     list.onRowsMoved = [this] { rowsMoved(); };
     list.onToggleAutomation = [this] (int channel) { toggleAutomation (channel); };
@@ -65,7 +68,10 @@ ArrangementView::ArrangementView (Workspace& w)
     snapChoice.onChange = [this] (int id) { setGrid (gridOf (id)); };
     snap.setTooltip (tooltipFor (Action::toggleSnap));
     snap.onClick = [this] { performAction (Action::toggleSnap); };
-    snapChoice.extendMenu = [this] (juce::PopupMenu& menu) { addOverlapChoices (menu); };
+    snapChoice.extendMenu = [this] (juce::PopupMenu& menu) { addClipChoices (menu); };
+    write.setOnColor (color::record);
+    write.setTooltip (tooltipFor (Action::writeAutomation));
+    write.onClick = [this] { performAction (Action::writeAutomation); };
     soloOff.setOnColor (color::solo);
     soloOff.setReasonWhenDisabled ("No track is soloed");
     soloOff.onClick = [this] { trackactions::unsoloAll (workspace); };
@@ -117,7 +123,7 @@ void ArrangementView::setGrid (Ticks grid)
 }
 
 /** So that the project opens the way it was left. */
-void ArrangementView::rememberView()    { songview::write (workspace.session.project(), { state.grid, state.cutsBelow, state.folded }); }
+void ArrangementView::rememberView()    { songview::write (workspace.session.project(), { state.grid, state.cutsBelow, state.movesAutomation, state.folded }); }
 
 //==============================================================================
 void ArrangementView::paint (juce::Graphics& g)
@@ -295,6 +301,7 @@ void ArrangementView::showAutomation (const AutomationKey& key)
 void ArrangementView::toolChanged()             
 {
     tools.setSelected (workspace.tool());
+    write.setToggleState (workspace.writesAutomation(), juce::dontSendNotification);
     canvas.toolChanged();
 }
 
@@ -345,7 +352,9 @@ bool ArrangementView::canPerform (Action a) const
         case Action::newSection:
         case Action::finerGrid:
         case Action::coarserGrid:
+        case Action::writeAutomation:
         case Action::toggleSnap:        return true;
+        case Action::showTouched:       return workspace.lastTouched() != nullptr;
         case Action::zoomToSelection:   return actions.extent().has_value();
         default:                        return actions.canPerform (a);
     }
@@ -374,6 +383,9 @@ void ArrangementView::performAction (Action a)
             return setGrid (steppedGrid (state.step (workspace.scene.bar()), a == Action::finerGrid, workspace.scene.bar() * 4));
 
         case Action::toggleSnap:        return setGrid (state.grid == 0 ? gridBeforeOff : 0);
+
+        case Action::writeAutomation:   return workspace.setWritesAutomation (! workspace.writesAutomation());
+        case Action::showTouched:       if (const auto* key = workspace.lastTouched()) showAutomation (*key); return;
 
         case Action::addTrack:          return servicesOf (*this).pick ({ .what = PickerRequest::What::sound, .track = juce::jmax (0, workspace.selection.track()), .from = addTrack.getScreenBounds() });
 
