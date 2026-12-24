@@ -56,6 +56,7 @@ inline const juce::Identifier keepsPitch  { "dawKeepsPitch" };   // when the spe
 inline const juce::Identifier loops       { "dawLoops" };
 inline const juce::Identifier fileBeats   { "dawFileBeats" };    // markers, as text
 inline const juce::Identifier loopFrom    { "dawLoopFrom" };     // the part of the file that repeats, in seconds
+inline const juce::Identifier playsReversedFile { "dawPlaysReversedFile" };     // only while exporting; see ReversedFiles
 inline const juce::Identifier loopTo      { "dawLoopTo" };       // 0 for the end of the file
 
 inline const juce::Identifier name        { "name" };

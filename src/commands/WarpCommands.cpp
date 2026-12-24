@@ -1,9 +1,9 @@
 #include "WarpCommands.h"
 #include "base/Text.h"
 #include "commands/Properties.h"
+#include "commands/SongCommands.h"
 #include "library/SoundName.h"
 #include "model/Clips.h"
-#include "model/SongTime.h"
 
 namespace daw::commands
 {
@@ -29,6 +29,12 @@ std::string describe (const audio::FileAnalysis& a)
     text += a.key ? ", " + keyText (*a.key) : ", no key found";
     if (const auto cents = std::round (a.tuning); a.key && std::abs (cents) >= 5) text += ", " + printNumber (std::abs (cents), Unit::none) + (cents < 0 ? " cents flat" : " cents sharp");
     return text;
+}
+
+/** The key in a file's name counts more than what was heard, so it is said when they differ. */
+std::string nameSays (const std::optional<MusicalKey>& named, const audio::FileAnalysis& a)
+{
+    return named && a.key && keyText (*named) != keyText (*a.key) ? "; the file's name says " + keyText (*named) + ", which is what counts" : "";
 }
 }
 
@@ -91,6 +97,7 @@ Result<Fit> fitTo (const Project& project, const juce::File& file, notation::Tic
 
     const auto named = library::factsFrom (file.getFileNameWithoutExtension()).key;
     const auto key = named ? named : a.key;
+    fit.summary += nameSays (named, a);
     const auto songKey = MusicalKey::parse (project.edit().state.getChildWithName (ids::project)["key"].toString());
 
     if (withKey && key && songKey)
@@ -165,17 +172,22 @@ Result<Ok> AudioLead::run (Transaction& t, const Args& a)
     if (tempo <= 0) return Error { "'" + file.getFileName().toStdString() + "' has no beat that could be found; set song.tempo yourself" };
 
     const auto set = [&] (std::string_view name, const std::string& value) { return setProperty (t, { Kind::song }, *findProperty (t.project, { Kind::song }, name), value); };
+    noticeRemoved (t, songtime::temposOf (t.project.edit()), 1, std::numeric_limits<notation::Ticks>::max());
     songtime::setTempos (t.project, {});
     if (auto status = set ("tempo", tempoText (tempo)); ! status) return status;
 
     const auto named = library::factsFrom (file.getFileNameWithoutExtension()).key;
-    if (const auto key = named ? named : (*found)->key)
+    const auto key = named ? named : (*found)->key;
+    if (key)
         if (auto status = set ("key", keyText (*key)); ! status) return status;
 
-    const auto fit = fitTo (t.project, file, clips::find (t.project, a.clip.number).start, false, audioclips::readingOf (**clip));
+    // A shift into the key that the song had so far would leave the clip out of tune with the one it gives.
+    const auto before = audioclips::readingOf (**clip);
+    const auto fit = fitTo (t.project, file, clips::find (t.project, a.clip.number).start, key.has_value(), before);
     if (! fit) return fit.error();
     read (t, **clip, a.clip, fit->reading);
-    t.notice (Ref (a.clip).toString() + " leads: " + describe (**found));
+    t.notice (Ref (a.clip).toString() + " leads: " + describe (**found) + nameSays (named, **found)
+                  + (fit->reading.pitch != before.pitch ? "; its pitch is " + printNumber (fit->reading.pitch, Unit::semitones) + " now" : ""));
     return Ok {};
 }
 

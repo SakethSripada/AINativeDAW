@@ -81,6 +81,19 @@ double tempoAt (const std::vector<TempoChange>& tempos, Ticks t)
     return now.bpm + (after->bpm - now.bpm) * (double) (t - now.at) / (double) (after->at - now.at);
 }
 
+void cutAt (std::vector<TempoChange>& tempos, Ticks at)
+{
+    const auto next = std::ranges::lower_bound (tempos, at, {}, &TempoChange::at);
+    if (next == tempos.begin()) return;
+    const auto before = *(next - 1);
+    const bool isThere = next != tempos.end() && next->at == at;
+    const double bpm = isThere ? next->bpm : tempoAt (tempos, at);
+    std::vector<TempoChange> added;
+    if (before.glides && before.at < at - 1) added.push_back ({ at - 1, bpm });
+    if (! isThere) added.push_back ({ at, bpm, before.glides });
+    tempos.insert (next, added.begin(), added.end());
+}
+
 void setTempos (Project& project, std::vector<TempoChange> wanted)
 {
     std::stable_sort (wanted.begin(), wanted.end(), [] (auto& a, auto& b) { return a.at < b.at; });
@@ -145,6 +158,6 @@ te::TimeRange toTimeRange (const te::Edit& edit, Ticks start, Ticks length)
 
 te::TimeDuration offsetTime (const te::Edit& edit, te::TimePosition clipStart, double beats)
 {
-    return te::TimeDuration::fromSeconds (beats * 60.0 / edit.tempoSequence.getBpmAt (clipStart));
+    return clipStart - edit.tempoSequence.toTime (edit.tempoSequence.toBeats (clipStart) - te::BeatDuration::fromBeats (beats));
 }
 }

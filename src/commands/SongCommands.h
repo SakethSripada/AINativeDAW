@@ -1,6 +1,7 @@
 #pragma once
 
 #include "commands/Registry.h"
+#include "model/SongTime.h"
 
 namespace daw::commands
 {
@@ -73,6 +74,9 @@ struct MeterClear
 /** "tempo: 1=120 33..41=128 | meter: 1=4/4 9=3/4". Nothing if the song keeps to one of each,
     unless it was asked for. */
 std::string describeSongTime (const Project&, bool isAskedFor = false);
+
+/** Says which tempo changes between two times are about to go, if there are any. */
+void noticeRemoved (Transaction&, const std::vector<songtime::TempoChange>&, notation::Ticks from, notation::Ticks end);
 
 void addSongCommands (Registry&);
 }

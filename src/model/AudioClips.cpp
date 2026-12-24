@@ -14,7 +14,8 @@ Ticks endOf (const te::WaveAudioClip& clip)                 { return notation::f
 /** The part that repeats, in the file as the clip reads it. */
 std::pair<double, double> loopOf (const Reading& r, double total)
 {
-    const double from = juce::jlimit (0.0, total, r.loopFrom), to = r.loopTo > from ? std::min (r.loopTo, total) : total;
+    // Another file can be too short for the part that was chosen.
+    const double from = r.loopFrom < total - shortestLoop ? std::max (0.0, r.loopFrom) : 0.0, to = r.loopTo > from ? std::min (r.loopTo, total) : total;
     return r.reversed ? std::pair (total - to, total - from) : std::pair (from, to);
 }
 
@@ -231,13 +232,12 @@ Reading readingOf (const te::WaveAudioClip& clip)
     r.loops = clip.state[ids::loops];
     r.loopFrom = clip.state[ids::loopFrom];
     r.loopTo = clip.state[ids::loopTo];
-    r.reversed = clip.getIsReversed();
+    r.reversed = clip.getIsReversed() || clip.state[ids::playsReversedFile];
 
-    const auto position = clip.getPosition();
     const double total = fileSeconds (clip), from = r.loops ? loopOf (r, total).first : 0.0;
     const auto beats = beatsHeard (r, total);
-    r.offset = r.followsTempo ? beats.secondsAt (beats.beatsAt (from) + position.getOffset().inSeconds() * clip.edit.tempoSequence.getBpmAt (position.getStart()) / 60.0)
-                              : from + position.getOffset().inSeconds() * r.speed;
+    r.offset = r.followsTempo ? beats.secondsAt (beats.beatsAt (from) + clip.getOffsetInBeats().inBeats())
+                              : from + clip.getPosition().getOffset().inSeconds() * r.speed;
     return r;
 }
 

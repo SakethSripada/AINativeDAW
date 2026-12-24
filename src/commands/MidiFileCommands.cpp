@@ -1,10 +1,11 @@
 #include "MidiFileCommands.h"
+#include "base/Text.h"
 #include "commands/AudioCommands.h"
+#include "commands/SongCommands.h"
 #include "commands/TrackCommands.h"
 #include "model/Clips.h"
 #include "model/MidiFiles.h"
 #include "model/Patterns.h"
-#include "model/SongTime.h"
 
 namespace daw::commands
 {
@@ -31,11 +32,12 @@ notation::BarMap barsIn (const midifiles::Content& content)
     return bars;
 }
 
-/** Changes that change nothing would only be in the way. */
-template <typename Change, typename Value>
-void leaveOutRepeats (std::vector<Change>& changes, Value Change::* value)
+/** As many whole bars as it takes, which may differ in length. */
+Ticks lengthInBars (const notation::BarMap& bars, Ticks start, Ticks length)
 {
-    changes.erase (std::unique (changes.begin(), changes.end(), [&] (auto& a, auto& b) { return a.*value == b.*value; }), changes.end());
+    const int count = std::max (1, bars.barAt (start + length - 1) - bars.barAt (start));
+    const auto whole = bars.addBars (start, count) - start;
+    return whole >= length ? whole : bars.addBars (start, count + 1) - start;
 }
 
 /** Takes over the file's tempos and meters from the bar where it is put until it ends. What the song has
@@ -49,37 +51,68 @@ void takeTempo (Transaction& t, const midifiles::Content& content, notation::Pos
         const auto file = barsIn (content);
         const int first = at.bar + (at.beat != notation::ticksPerBeat ? 1 : 0), end = first + file.barAt (std::max<Ticks> (0, content.length - 1));
         auto changes = project.bars().changes();
+        const auto after = std::ranges::upper_bound (changes, end, {}, &notation::BarMap::Change::bar) - 1;
+        const notation::BarMap::Change goesOn { end, after->meter };
         std::erase_if (changes, [=] (auto& c) { return isSongEmpty || (c.bar >= first && c.bar < end); });
         if (isSongEmpty) changes.push_back (file.changes().front());
-        for (auto& c : file.changes()) changes.push_back ({ first + c.bar - 1, c.meter });
+        for (auto& c : file.changes())
+            if (const int bar = first + c.bar - 1; isSongEmpty || bar < end) changes.push_back ({ bar, c.meter });
+        if (! isSongEmpty && std::ranges::none_of (changes, [=] (auto& c) { return c.bar == end; })) changes.push_back (goesOn);
         std::stable_sort (changes.begin(), changes.end(), [] (auto& a, auto& b) { return a.bar < b.bar; });
-        leaveOutRepeats (changes, &notation::BarMap::Change::meter);
+        changes.erase (std::unique (changes.begin(), changes.end(), [] (auto& a, auto& b) { return a.meter == b.meter; }), changes.end());
         songtime::setMeters (project, notation::BarMap (std::move (changes)));
     }
 
     if (! content.tempos.empty())
     {
-        const auto start = project.toTicks (at), end = start + content.length;
+        const auto start = project.toTicks (at), end = start + lengthInBars (project.bars(), start, content.length);
         auto tempos = songtime::temposOf (project.edit());
+
+        if (! isSongEmpty)
+        {
+            noticeRemoved (t, tempos, std::max<Ticks> (1, start), end);
+            songtime::cutAt (tempos, start);
+            songtime::cutAt (tempos, end);
+        }
+
         std::erase_if (tempos, [=] (auto& c) { return isSongEmpty || (c.at >= start && c.at < end); });
         if (isSongEmpty) tempos.push_back ({ 0, content.tempos.front().beatsPerMinute });
-        for (auto& c : content.tempos) tempos.push_back ({ start + c.at, c.beatsPerMinute });
-        if (isSongEmpty) leaveOutRepeats (tempos, &songtime::TempoChange::bpm);
+        for (auto& c : content.tempos)
+            if (isSongEmpty || start + c.at < end) tempos.push_back ({ start + c.at, c.beatsPerMinute });
+        std::ranges::stable_sort (tempos, {}, &songtime::TempoChange::at);
+        tempos.erase (std::unique (tempos.begin(), tempos.end(), [] (auto& a, auto& b) { return a.bpm == b.bpm && ! a.glides && ! b.glides; }), tempos.end());
         songtime::setTempos (project, std::move (tempos));
     }
 
     t.changed ({ Kind::song }, "tempo");
 }
 
-/** As many whole bars as it takes, which may differ in length. */
-Ticks lengthInBars (const notation::BarMap& bars, Ticks start, Ticks length)
+/** What the file says about tempo and meter where the song goes differently, or nothing. */
+std::string timeLeftOut (const Project& project, const midifiles::Content& content, Ticks start)
 {
-    const int count = std::max (1, bars.barAt (start + length - 1) - bars.barAt (start));
-    const auto whole = bars.addBars (start, count) - start;
-    return whole >= length ? whole : bars.addBars (start, count + 1) - start;
+    std::string text;
+    const auto add = [&] (const std::string& value) { text += (text.empty() ? "" : " ") + value; };
+    const auto countMore = [&] (std::size_t size) { if (size > 1) add ("and " + std::to_string (size - 1) + (size > 2 ? " more changes" : " more change")); };
+    const auto& tempos = content.tempos;
+    const auto file = barsIn (content);
+    const auto& meters = file.changes();
+
+    if (tempos.size() > 1 || (! tempos.empty() && std::abs (tempos.front().beatsPerMinute - songtime::tempoAt (project.edit(), start)) > 0.01))
+    {
+        add (printNumber (std::round (tempos.front().beatsPerMinute * 100.0) / 100.0, Unit::beatsPerMinute));
+        countMore (tempos.size());
+    }
+
+    if (! content.meters.empty() && (meters.size() > 1 || meters.front().meter != project.bars().at (start).meter))
+    {
+        add (meters.front().meter.toString());
+        countMore (meters.size());
+    }
+
+    return text;
 }
 
-Status place (Transaction& t, te::Track& track, const std::string& name, const std::vector<notation::Note>& notes, Ticks start)
+Result<Ref> place (Transaction& t, te::Track& track, const std::string& name, const std::vector<notation::Note>& notes, Ticks start)
 {
     Ticks end = 1;
     for (auto& n : notes) end = std::max (end, n.start + n.length);
@@ -91,7 +124,7 @@ Status place (Transaction& t, te::Track& track, const std::string& name, const s
     const auto clip = patterns::place (t.project, pattern, start, (juce::int64) pattern[ids::length]);
     if (! clip) return Error { "the notes have no track to play on" };
     t.added (*clip);
-    return Ok {};
+    return *clip;
 }
 }
 
@@ -113,25 +146,36 @@ Result<Ok> MidiImport::run (Transaction& t, const Args& a)
 
     const auto at = a.at.value_or (notation::Position { 1 });
     const bool isSongEmpty = clips::all (t.project).empty();
-    if (a.tempo.value_or (isSongEmpty)) takeTempo (t, *content, at, isSongEmpty);
+    const bool takesTempo = a.tempo.value_or (isSongEmpty);
+    if (takesTempo) takeTempo (t, *content, at, isSongEmpty);
     const auto start = t.project.toTicks (at);
+
+    if (! takesTempo)
+        if (const auto left = timeLeftOut (t.project, *content, start); ! left.empty()) t.notice ("the file's " + left + " is left out; tempo=on takes the tempo and meter too");
 
     if (target != nullptr)
     {
         std::vector<notation::Note> all;
         for (auto& track : content->tracks) all.insert (all.end(), track.notes.begin(), track.notes.end());
         std::sort (all.begin(), all.end());
-        const auto status = place (t, *target, file->getFileNameWithoutExtension().toStdString(), all, start);
-        return status ? Result<Ok> (Ok {}) : status.error();
+        const auto clip = place (t, *target, file->getFileNameWithoutExtension().toStdString(), all, start);
+        if (! clip) return clip.error();
+        t.notice (clip->toString() + " on " + Ref (*a.track).toString() + " has " + std::to_string (all.size()) + " notes");
+        return Ok {};
     }
+
+    std::string made;
 
     for (auto& part : content->tracks)
     {
         const auto added = TrackAdd::run (t, { part.name, {}, {} });
         if (! added) return added.error();
-        if (const auto status = place (t, *t.project.track (added->number), part.name, part.notes, start); ! status) return status.error();
+        const auto clip = place (t, *t.project.track (added->number), part.name, part.notes, start);
+        if (! clip) return clip.error();
+        made += (made.empty() ? "" : ", ") + Ref (*added).toString() + " " + quoteText (part.name) + " with " + clip->toString();
     }
 
+    t.notice (made + "; add an instrument to hear " + (content->tracks.size() > 1 ? "them" : "it"));
     return Ok {};
 }
 

@@ -108,3 +108,34 @@ TEST_CASE_METHOD (Fixture, "agents write MIDI files only where they may", "[comm
     CHECK (juce::File (pathFor ("agent.mid")).exists());
     CHECK (contains (errorFrom (script, options), "can't replace files"));
 }
+
+TEST_CASE_METHOD (Fixture, "a MIDI file's tempo and meter end where it does", "[commands][midi]")
+{
+    midifiles::Content content { { { "Keys", {} }, { "Bass", {} } }, { { 0, 90 } }, { { 0, 3, 4 } }, 12 * notation::ticksPerBeat };
+    for (auto& track : content.tracks)
+        for (int i = 0; i < 12; ++i) { notation::Note n; n.start = i * notation::ticksPerBeat; n.length = notation::ticksPerBeat; track.notes.push_back (n); }
+    REQUIRE (midifiles::write (juce::File (pathFor ("part.mid")), content));
+    run ("k = track.add('Kick'); clip.add(k, at=1, len=16bar, notes='1')");
+
+    SECTION ("in a steady song")
+    {
+        run ("midi.import('" + pathFor ("part.mid") + "', at=5, tempo=on)");
+        CHECK (get ("tempo") == "tempo: 1=120 5=90 9=120 | meter: 1=4/4 5=3/4 9=4/4");
+    }
+
+    SECTION ("inside a glide, which goes on from where it would be")
+    {
+        run ("tempo.set(at=3, bpm=160, over=8bar)");
+        run ("midi.import('" + pathFor ("part.mid") + "', at=5, tempo=on)");
+        CHECK (get ("tempo") == "tempo: 1=120 3..5=130 5=90 9=145 9..12=160 | meter: 1=4/4 5=3/4 9=4/4");
+    }
+
+    SECTION ("and it says what it made and what it left out")
+    {
+        const auto notices = run ("midi.import('" + pathFor ("part.mid") + "', at=5)").notices;
+        REQUIRE (notices.size() == 2);
+        CHECK (notices[0] == "the file's 90bpm 3/4 is left out; tempo=on takes the tempo and meter too");
+        CHECK (notices[1] == "t2 \"Keys\" with c2, t3 \"Bass\" with c3; add an instrument to hear them");
+        CHECK (get ("tempo") == "tempo: 1=120 | meter: 1=4/4");
+    }
+}

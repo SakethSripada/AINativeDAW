@@ -1,6 +1,5 @@
 #include "SongCommands.h"
 #include "commands/Properties.h"
-#include "model/SongTime.h"
 
 namespace daw::commands
 {
@@ -20,13 +19,16 @@ std::string printTempos (const Project& p, const BarMap& bars)
     for (std::size_t i = 0; i < tempos.size(); ++i)
     {
         const auto& c = tempos[i];
+
+        // A glide that another tempo cuts off ends a tick before it.
+        const auto endOf = [&] (std::size_t goal) { return tempos[goal].at + (goal + 1 < tempos.size() && tempos[goal + 1].at == tempos[goal].at + 1 ? 1 : 0); };
         if (last != c.bpm) text += (text.empty() ? "" : " ") + place (c.at) + "=" + printNumber (c.bpm);
         last = c.bpm;
 
         if (c.glides)
         {
             last = tempos[i + 1].bpm;
-            text += " " + place (c.at) + ".." + place (tempos[i + 1].at) + "=" + printNumber (*last);
+            text += " " + place (c.at) + ".." + place (endOf (i + 1)) + "=" + printNumber (*last);
         }
     }
 
@@ -55,6 +57,19 @@ void setMeters (Transaction& t, const BarMap& bars)
 }
 }
 
+void noticeRemoved (Transaction& t, const std::vector<songtime::TempoChange>& tempos, Ticks from, Ticks end)
+{
+    const auto bars = t.project.bars();
+    std::vector<std::string> places;
+    for (std::size_t i = 0; i < tempos.size(); ++i)
+        if (const auto at = tempos[i].at; at >= from && at < end && ! (i + 1 < tempos.size() && tempos[i + 1].at == at + 1)) places.push_back (notation::printPosition (bars.toPosition (at)));
+    if (places.empty()) return;
+
+    std::string text = "removed the tempo change" + std::string (places.size() > 1 ? "s" : "") + " at ";
+    for (std::size_t i = 0; i < places.size(); ++i) text += (i == 0 ? "" : i + 1 == places.size() ? " and " : ", ") + places[i];
+    t.notice (text);
+}
+
 Result<Ok> TempoSet::run (Transaction& t, const Args& a)
 {
     auto tempos = songtime::temposOf (t.project.edit());
@@ -62,6 +77,8 @@ Result<Ok> TempoSet::run (Transaction& t, const Args& a)
     const auto at = bars.toTicks (a.at), end = at + (a.over ? a.over->from (bars, at) : 0);
     const double before = songtime::tempoAt (t.project.edit(), at);
 
+    if (std::ranges::none_of (tempos, [=] (auto& c) { return c.at == at; }) && ! a.over) songtime::cutAt (tempos, at);
+    noticeRemoved (t, tempos, at + 1, end);
     std::erase_if (tempos, [&] (auto& c) { return c.at >= at && c.at <= end; });
     if (a.over) tempos.push_back ({ at, before, true });
     tempos.push_back ({ end, a.bpm });
@@ -80,7 +97,14 @@ Result<Ok> TempoClear::run (Transaction& t, const Args& a)
 
     for (auto& c : songtime::temposOf (t.project.edit()))
     {
-        if (c.at >= from && c.at < end) { isGoalGone = true; continue; }
+        if (c.at >= from && c.at < end)
+        {
+            // A glide that this one cut off still gets as far, and stays there.
+            if (! kept.empty() && kept.back().at == c.at - 1 && ! kept.back().glides) kept.back().at = c.at;
+            else isGoalGone = true;
+            continue;
+        }
+
         if (isGoalGone && ! kept.empty()) kept.back().glides = false;       // there is nothing left to go to
         isGoalGone = false;
         kept.push_back (c);

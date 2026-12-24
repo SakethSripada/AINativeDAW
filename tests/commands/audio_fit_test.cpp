@@ -138,3 +138,26 @@ TEST_CASE_METHOD (Fixture, "a warped clip plays each beat on the song's beat", "
     INFO (worst * 1000.0 << " ms over " << clicks.size() << " clicks");
     CHECK (worst < 0.006);
 }
+
+TEST_CASE_METHOD (Fixture, "a clip that leads is in the key it gives the song", "[fit]")
+{
+    const auto path = write ({ .tempo = 100, .root = 9, .isMinor = true, .bars = 24, .seed = 3 });
+    run ("song.tempo = 104; song.key = 'Gm'; tempo.set(at=9, bpm=140); t = track.add('Song'); audio.add(t, '" + path + "', at=1, fit=on)");
+    REQUIRE (audioclips::readingOf (*clip (1).audio).pitch == Approx (-2));
+
+    const auto notices = run ("audio.lead(c1)").notices;
+    CHECK (get ("song.key") == "song.key=Am");
+    CHECK (std::abs (audioclips::readingOf (*clip (1).audio).pitch) < 0.1);
+    REQUIRE (notices.size() == 2);
+    CHECK (notices[0] == "removed the tempo change at 9");
+    CHECK (contains (notices[1], "; its pitch is 0st now"));
+}
+
+TEST_CASE_METHOD (Fixture, "a fit says when the key in the file's name goes first", "[fit]")
+{
+    const auto path = write ({ .tempo = 100, .root = 5, .isMinor = true, .bars = 12, .seed = 3 }, "Mix 100bpm Am.wav");
+    const auto outcome = run ("song.tempo = 100; song.key = 'Am'; t = track.add('Song'); audio.add(t, '" + path + "', at=1, fit=on)");
+    INFO (outcome.notices.front());
+    CHECK (contains (outcome.notices.front(), "Fm"));
+    CHECK (contains (outcome.notices.front(), "the file's name says Am"));
+}

@@ -15,6 +15,8 @@ namespace daw::audioclips
 {
 using notation::Ticks;
 
+constexpr double shortestLoop = 0.02;           // seconds; less is a buzz rather than a loop
+
 /** How a clip reads its file. */
 struct Reading
 {

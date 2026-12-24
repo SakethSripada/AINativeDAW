@@ -12,6 +12,7 @@ void ReversedFiles::redirect (juce::ValueTree tree)
 
         tree.setProperty (te::IDs::source, file->result->getFile().getFullPathName(), nullptr);
         tree.removeProperty (te::IDs::isReversed, nullptr);
+        tree.setProperty (ids::playsReversedFile, true, nullptr);       // its markers count from the other end
     }
 
     for (auto child : tree) redirect (child);

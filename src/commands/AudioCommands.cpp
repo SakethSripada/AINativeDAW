@@ -41,6 +41,33 @@ PropertyInfo fadeProperty (std::string name, std::string doc, te::TimeDuration (
                            [set] (Transaction& t, Ref ref, double ms) { (clipAt (t.project, ref).*set) (te::TimeDuration::fromSeconds (ms / 1000.0)); });
 }
 
+PropertyInfo loopProperty (std::string name, std::string doc, double Reading::* place)
+{
+    auto property = numberProperty (Kind::clip, std::move (name), std::move (doc), { 0, 36000, Unit::seconds },
+        [place] (const Project& p, Ref ref) { return readingAt (p, ref).*place; },
+        [place] (Transaction& t, Ref ref, double seconds) { changeReading (t, ref, [=] (Reading& r) { r.*place = seconds; }); });
+
+    property.set = [place, set = property.set] (Transaction& t, Ref ref, const std::string& text) -> Status
+    {
+        const double total = audioclips::fileSeconds (clipAt (t.project, ref));
+        const bool isStart = place == &Reading::loopFrom;
+
+        if (const auto seconds = parseNumber (text, Unit::seconds); seconds && *seconds > 0 && total > 0)
+        {
+            if (*seconds > total + 0.001) return Error { "the file is only " + printNumber (total, Unit::seconds) + " long" };
+
+            // The other end may be about to change too, so it only counts when it makes a part with this one.
+            const auto r = readingAt (t.project, ref);
+            const double from = isStart ? *seconds : r.loopFrom, to = isStart ? (r.loopTo > from ? std::min (r.loopTo, total) : total) : *seconds;
+            if (to >= from && to - from < audioclips::shortestLoop) return Error { "that leaves nothing to loop; the part has to last " + printNumber (audioclips::shortestLoop, Unit::seconds) + " or more" };
+        }
+
+        return set (t, ref, text);
+    };
+
+    return property;
+}
+
 std::vector<PropertyInfo> makeProperties()
 {
     std::vector<PropertyInfo> list;
@@ -102,13 +129,9 @@ std::vector<PropertyInfo> makeProperties()
             return Ok {};
         }));
 
-    list.push_back (numberProperty (Kind::clip, "loopFrom", "Start of the part of the file that loops", { 0, 36000, Unit::seconds },
-        [] (const Project& p, Ref ref) { return readingAt (p, ref).loopFrom; },
-        [] (Transaction& t, Ref ref, double seconds) { changeReading (t, ref, [=] (Reading& r) { r.loopFrom = seconds; }); }));
+    list.push_back (loopProperty ("loopFrom", "Start of the part of the file that loops", &Reading::loopFrom));
 
-    list.push_back (numberProperty (Kind::clip, "loopTo", "End of the part of the file that loops; 0 for the end of the file", { 0, 36000, Unit::seconds },
-        [] (const Project& p, Ref ref) { return readingAt (p, ref).loopTo; },
-        [] (Transaction& t, Ref ref, double seconds) { changeReading (t, ref, [=] (Reading& r) { r.loopTo = seconds; }); }));
+    list.push_back (loopProperty ("loopTo", "End of the part of the file that loops; 0 for the end of the file", &Reading::loopTo));
 
     auto speed = numberProperty (Kind::clip, "speed", "Speed of a clip that doesn't follow the song", { 25, 400, Unit::percent },
         [] (const Project& p, Ref ref) { return readingAt (p, ref).speed * 100.0; },

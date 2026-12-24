@@ -28,6 +28,10 @@ double tempoAt (const std::vector<TempoChange>&, Ticks);
 double tempoAt (const te::Edit&, Ticks);
 bool hasOneTempo (const te::Edit&);
 
+/** Makes sure that there is a change at this place, without changing how the song goes. A glide across
+    it is over just before, so that what comes from there on can be replaced on its own. */
+void cutAt (std::vector<TempoChange>&, Ticks);
+
 /** Takes the place of all tempos there were. */
 void setTempos (Project&, std::vector<TempoChange>);
 
@@ -42,7 +46,7 @@ Ticks toTicks (const te::Edit&, te::TimePosition);
 /** The times between two beats, for a clip there. */
 te::TimeRange toTimeRange (const te::Edit&, Ticks start, Ticks length);
 
-/** The engine keeps how far into its content a clip starts as a time at the tempo of its start,
-    whatever the tempo does after that. */
+/** The engine keeps how far into its content a clip starts as a time, and counts the beats in it
+    back from the start of the clip, through whatever the tempo did before. */
 te::TimeDuration offsetTime (const te::Edit&, te::TimePosition clipStart, double beats);
 }

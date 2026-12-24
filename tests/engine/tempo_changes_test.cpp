@@ -207,3 +207,28 @@ TEST_CASE ("bars are counted through changes of meter", "[tempo]")
     CHECK (bars.snap (12 * beat - 1, beat) == 11 * beat + beat / 2);        // beats start again with each bar
     CHECK (bars.next (11 * beat, beat) == 11 * beat + beat / 2);
 }
+
+TEST_CASE_METHOD (test::SessionFixture, "a new tempo inside a glide leaves the way up to it alone", "[tempo]")
+{
+    const auto tempoAt = [&] (int bar) { return songtime::tempoAt (session.project().edit(), session.project().toTicks ({ bar })); };
+    run ("song.tempo = 100; tempo.set(at=5, bpm=90, over=4bar)");
+    const auto sixth = songtime::toTime (session.project().edit(), 20 * beat).inSeconds();
+    run ("tempo.set(at=7, bpm=140)");
+    CHECK (contains (get ("tempo"), "tempo: 1=100 5..7=95 7=140 9=90 |"));
+    CHECK (tempoAt (6) == Approx (97.5).margin (0.01));
+    CHECK (songtime::toTime (session.project().edit(), 20 * beat).inSeconds() == Approx (sixth).margin (0.005));       // a glide is played in steps, which fall a little differently now
+
+    run ("tempo.clear(at=7)");
+    CHECK (contains (get ("tempo"), "tempo: 1=100 5..7=95 9=90 |"));
+
+    // Where a glide arrives, the tempo is what it goes to.
+    run ("tempo.clear(); tempo.set(at=5, bpm=90, over=4bar); tempo.set(at=9, bpm=80)");
+    CHECK (contains (get ("tempo"), "tempo: 1=100 5..9=80 |"));
+}
+
+TEST_CASE_METHOD (test::SessionFixture, "a glide says which tempo changes it replaces", "[tempo]")
+{
+    run ("song.tempo = 100; tempo.set(at=9, bpm=140); tempo.set(at=17, bpm=90)");
+    CHECK (run ("tempo.set(at=5, bpm=120, over=20bar)").notices == std::vector<std::string> { "removed the tempo changes at 9 and 17" });
+    CHECK (run ("tempo.set(at=30, bpm=100)").notices.empty());
+}
