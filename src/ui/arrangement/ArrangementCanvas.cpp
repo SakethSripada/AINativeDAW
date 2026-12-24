@@ -333,8 +333,10 @@ void ArrangementCanvas::placeOffer()
 {
     const auto* clip = workspace.scene.clip (offer.clip());
     const auto* row = clip != nullptr ? layout.rowOf (clip->owner) : nullptr;
-    offer.setVisible (row != nullptr);
-    if (row == nullptr) return;
+    const auto shown = row != nullptr ? juce::Rectangle<int>::leftTopRightBottom (state.axis.pixelAt (clip->start), row->y - state.top(), state.axis.pixelAt (clip->end()), row->bottom() - state.top()) : juce::Rectangle<int>();
+    const bool isInView = shown.intersects (getLocalBounds());       // elsewhere it would seem to be about another clip
+    offer.setVisible (isInView);
+    if (! isInView) return;
 
     const int below = row->bottom() - state.top() + 2, above = row->y - state.top() - LinkOffer::height - 2;
     const juce::Rectangle<int> wanted (state.axis.pixelAt (clip->start) + 4, below + LinkOffer::height <= getHeight() ? below : above, offer.idealWidth(), LinkOffer::height);

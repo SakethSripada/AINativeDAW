@@ -2,6 +2,7 @@
 #include "commands/TrackCommands.h"
 #include "ui/support/CanvasDrag.h"
 #include "ui/support/TrackActions.h"
+#include <algorithm>
 
 /** Dragging rows to another place in the list, or into and out of groups. The project follows at once,
     so the others make room while the ones that are held stay at the pointer. */

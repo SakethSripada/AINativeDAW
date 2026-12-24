@@ -138,9 +138,18 @@ Result<PatternRef> ClipUnique::run (Transaction& t, const Args& a)
         if (c.notes.pattern != found->front().notes.pattern) return Error { "the clips use different patterns; call this once for each pattern" };
     }
 
+    if (a.crop.value_or (false))
+    {
+        if (found->size() != 1) return Error { "crop works for one clip at a time" };
+        const auto& notes = found->front().notes;
+        if (notes.offset % patterns::ticksPerBar (t.project, notes.pattern) != 0) return Error { "the clip starts within a bar of its pattern, where swing would fall on other notes; leave out crop" };
+    }
+
     std::vector<patterns::Placement> places;
     for (auto& c : *found) places.push_back (c.notes);
-    return givePattern (t, places, patterns::duplicate (t.project, places.front().pattern));
+    const auto copy = givePattern (t, places, patterns::duplicate (t.project, places.front().pattern));
+    if (a.crop.value_or (false)) cropPattern (t, found->front().number);
+    return copy;
 }
 
 Result<Ok> ClipDelete::run (Transaction& t, const Args& a)

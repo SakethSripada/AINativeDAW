@@ -8,8 +8,8 @@ namespace daw::ui
 void ArrangementView::addOverlapChoices (juce::PopupMenu& menu)
 {
     menu.addSectionHeader ("When clips overlap");
-    menu.addItem ("Cut the one below", true, state.cutsBelow, [this] { state.cutsBelow = true; });
-    menu.addItem ("Keep both", true, ! state.cutsBelow, [this] { state.cutsBelow = false; });
+    menu.addItem ("Cut the one below", true, state.cutsBelow, [this] { state.cutsBelow = true; rememberView(); });
+    menu.addItem ("Keep both", true, ! state.cutsBelow, [this] { state.cutsBelow = false; rememberView(); });
 }
 
 void ArrangementView::askForPatternName (int number)

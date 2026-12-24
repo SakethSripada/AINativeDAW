@@ -2,6 +2,8 @@
 
 #include "ui/support/TimeAxis.h"
 #include "notation/BarMap.h"
+#include <algorithm>
+#include <cstdlib>
 #include <optional>
 
 /** Where the slice tool cuts. The line that is shown and the cut that follows both come from here. */

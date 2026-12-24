@@ -71,7 +71,7 @@ TrackList::Places::Places (const ArrangementLayout::Row& r, const TrackItem& t, 
     pan = below.removeFromRight (16).expanded (0, 1);
     level = below.removeFromRight (37).withTrimmedRight (5);
     fader = below.withTrimmedRight (6);
-    automation = juce::Rectangle<int> (icon.getX() - 1, below.getY() - 1, 16, 16);
+    automation = juce::Rectangle<int> (content.getX() - 1, below.getY() - 1, 16, 16);
 
     // Without an instrument the level means nothing yet. Whatever else is wrong has a line of its
     // own where there is room; in a low row the hint bar says it.

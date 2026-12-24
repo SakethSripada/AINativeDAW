@@ -48,6 +48,7 @@ void LinkOffer::sceneChanged (int parts)
     const int clip = workspace.target().clip;
     const auto* item = workspace.scene.clip (clip);
 
+    if (isSame) answered.erase (offered);           // the change was taken back, so the next is the first again
     if (isSame || p->uses < 2 || item == nullptr || item->pattern != p->number || ! isByHand)
     {
         dismiss();

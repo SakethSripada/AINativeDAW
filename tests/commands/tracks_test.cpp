@@ -123,3 +123,28 @@ TEST_CASE_METHOD (Fixture, "a clip that undo brought back is still found after o
     REQUIRE (opened.project().clipsNumbered (1).size() == 1);
     CHECK (opened.run ("clip.move(c1, to=2)", {}));
 }
+
+TEST_CASE_METHOD (Fixture, "a copy of a track in a group plays what the group's clips have for it", "[tracks]")
+{
+    run ("k = track.add('Kick'); h = track.add('Hat'); g = track.group('Beat', [k, h]); g.color = '#123456'; clip.add(g, at=1, len=2bar, notes='Kick: 1 3\nHat: 2')");
+    const auto kick = notes ("Kick");
+    run ("track.copy(t1, name='Kick 2')");
+    CHECK (notes ("Kick 2") == kick);
+    CHECK (notes ("Hat").size() == 2);
+    REQUIRE (session.undo());
+    CHECK (notes ("Kick") == kick);
+
+    run ("track.ungroup(t3)");
+    CHECK (get ("t1.color") == "t1.color=#123456");
+}
+
+TEST_CASE_METHOD (Fixture, "a clip's own pattern can be cropped to what it plays", "[tracks]")
+{
+    run ("k = track.add('Kick'); clip.add(k, at=1, len=6bar, notes='1 | 2 | 3 | 4')");
+    const auto before = notes ("Kick");
+    run ("p = clip.split(c1, at=4); clip.unique(p, crop=on)");
+    CHECK (notes ("Kick") == before);
+    CHECK (get ("pat2.len") == "pat2.len=12");
+    run ("q = clip.split(c1, at=2.2)");
+    CHECK (contains (errorFrom ("clip.unique(c3, crop=on)"), "leave out crop"));
+}

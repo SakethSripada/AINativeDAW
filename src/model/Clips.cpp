@@ -1,5 +1,6 @@
 #include "Clips.h"
 #include "ClipTakes.h"
+#include <algorithm>
 #include <set>
 
 namespace daw::clips

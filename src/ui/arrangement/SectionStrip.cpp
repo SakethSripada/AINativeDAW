@@ -8,6 +8,7 @@
 #include "ui/theme/Surface.h"
 #include "ui/theme/Text.h"
 #include "ui/theme/TrackColors.h"
+#include <algorithm>
 
 namespace daw::ui
 {
