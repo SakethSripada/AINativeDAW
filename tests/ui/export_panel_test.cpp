@@ -73,7 +73,7 @@ TEST_CASE ("a mix that clips is told, with a way to export it below", "[ui][expo
     host.start = [&] (const ExportOptions& o) { started.push_back (o); return exporter.start (ui.session.project(), o); };
     ExportOptions options;
     options.file = folder.getChildFile ("Loud.wav");
-    ExportPanel panel (exporter, std::move (host), options, ExportPanel::rangesIn (ui.view->state(), {}), 0);
+    ExportPanel panel (exporter, std::move (host), options, ExportPanel::rangesIn (ui.view->state(), {}));
     auto* again = findControl<Button> (panel, "Export again below -1 dB");
     REQUIRE (again != nullptr);
     CHECK_FALSE (again->isVisible());

@@ -46,7 +46,18 @@ Result<std::string> AgentExports::start (const Project& project, const Request& 
     using Level = ExportOptions::Level;
     if (auto s = choose (options.files, request.files, "files", { { "mix", Files::mix }, { "tracks", Files::tracks }, { "both", Files::both } }); ! s) return s.error();
     if (auto s = choose (options.ending, request.ending, "ending", { { "ring", Ending::ring }, { "cut", Ending::cut }, { "loop", Ending::wrap } }); ! s) return s.error();
-    if (auto s = choose (options.level, request.level, "level", { { "mixed", Level::asMixed }, { "full", Level::fullPeak }, { "streaming", Level::streaming }, { "headroom", Level::headroom } }); ! s) return s.error();
+
+    // A loudness is written as a number.
+    if (const auto wanted = juce::String (request.level).trim(); wanted.startsWithChar ('-') && wanted.containsAnyOf ("0123456789"))
+    {
+        options.level = Level::loudness;
+        options.loudness = wanted.getFloatValue();
+        if (options.loudness < -40 || options.loudness > -5) return Error { "a loudness goes from -40 to -5 LUFS" };
+    }
+    else if (auto s = choose (options.level, request.level, "level", { { "mixed", Level::asMixed }, { "full", Level::fullPeak }, { "streaming", Level::loudness }, { "headroom", Level::headroom } }); ! s)
+    {
+        return s.error();
+    }
 
     if (auto status = exporter.start (project, options); ! status) return status.error();
     return "exporting " + nameOf (options.file) + "; exporting() says when it is done";
@@ -59,6 +70,9 @@ std::string AgentExports::status() const
     if (! *exporter.latest()) return "the last export failed: " + exporter.latest()->error().message;
 
     std::string text = "finished, " + juce::String (exporter.seconds(), 1).toStdString() + " s long";
+    if (const auto loudness = exporter.loudness()) text += ", " + juce::String (*loudness, 1).toStdString() + " LUFS";
+    if (exporter.missingLoudness() >= 0.1f)
+        text += ", " + juce::String (exporter.missingLoudness(), 1).toStdString() + " dB short of the target, since louder would take true peaks above -1 dB; a limiter on the master gets closer";
     for (auto& file : **exporter.latest())
     {
         text += "\n" + nameOf (file);

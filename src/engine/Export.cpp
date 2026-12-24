@@ -1,5 +1,6 @@
 #include "Export.h"
 #include "devices/DevicePlugin.h"
+#include "dsp/dynamics/LoudnessMeter.h"
 #include "engine/EngineHost.h"
 #include "engine/ProjectFile.h"
 #include "engine/StemTracks.h"
@@ -148,10 +149,7 @@ Status Export::renderNow()
 
     if (needsMix)
     {
-        using Level = ExportOptions::Level;
-        const bool isLeveled = wantsMix && (options.level == Level::fullPeak || options.level == Level::streaming);
-        const auto status = isLeveled ? renderLeveled (spec) : renderPlain (spec, wantsMix ? options.file : juce::File());
-        if (! status) return status;
+        if (auto status = renderFile (spec, wantsMix ? options.file : juce::File()); ! status) return status;
         if (options.ending == ExportOptions::Ending::ring) range = { range.getStart(), te::TimeDuration::fromSeconds (length) };
     }
 
@@ -161,31 +159,9 @@ Status Export::renderNow()
     return writeWaiting();
 }
 
-/** A mix whose level is part of rendering it. */
-Status Export::renderLeveled (te::RenderSpecification mix)
-{
-    mix.normalise = options.level == ExportOptions::Level::fullPeak;
-    mix.normaliseByLUFS = ! mix.normalise;
-    mix.normaliseToLevelDb = mix.normalise ? ExportOptions::peakDecibels : ExportOptions::streamingLoudness;
-    mix.truePeakCeilingDb = ExportOptions::streamingPeak;
-
-    const juce::TemporaryFile temporary (options.file);
-    if (const auto done = render (mix, temporary.getFile()); ! done) return done.error();
-
-    {
-        const std::unique_ptr<juce::AudioFormatReader> reader (writerFor (copy->edit().engine, mix.format).createReaderFor (temporary.getFile().createInputStream().release(), true));
-        if (reader == nullptr) return Error { temporary.getFile().getFullPathName().toStdString() + " could not be read back" };
-        length = (double) reader->lengthInSamples / reader->sampleRate;
-    }
-
-    if (! temporary.overwriteTargetFileWithTemporary()) return Error { options.file.getFullPathName().toStdString() + " could not be written" };
-    written.push_back (options.file);
-    return Ok {};
-}
-
 /** Renders without cutting anything off, and then writes the file. For one amount that fits all of them, files
     wait until the last has been measured. Without a destination, only the length is wanted. */
-Status Export::renderPlain (te::RenderSpecification spec, const juce::File& destination, te::Track* only)
+Status Export::renderFile (te::RenderSpecification spec, const juce::File& destination, te::Track* only)
 {
     spec.format = te::RenderFormat::wav;
     spec.bitDepth = 32;
@@ -204,15 +180,44 @@ Status Export::renderPlain (te::RenderSpecification spec, const juce::File& dest
     if (destination == juce::File()) return Ok {};
 
     waiting.push_back ({ std::move (audio), destination, *reading });
-    return options.level == ExportOptions::Level::headroom ? Status (Ok {}) : writeWaiting();
+    return options.level == ExportOptions::Level::asMixed ? writeWaiting() : Status (Ok {});
 }
 
-/** All by the same amount, so that tracks still add up to the mix. */
+/** What to turn all waiting files up or down by: one amount, so that tracks still add up to the mix. No true peak of any
+    of them goes above the ceiling for it. Nothing here limits, so a loudness can be out of reach. */
+float Export::gainForAll()
+{
+    using Level = ExportOptions::Level;
+    float peak = 0;
+    for (auto& w : waiting) peak = std::max (peak, w.reading.peak);
+    if (options.level == Level::asMixed || peak < 1.0e-4f) return 1;
+
+    const float atCeiling = juce::Decibels::decibelsToGain (ExportOptions::ceiling) / peak;
+    if (options.level == Level::fullPeak) return atCeiling;
+    if (options.level == Level::headroom) return std::min (1.0f, atCeiling);
+
+    // Tracks by themselves have no loudness that means anything for the song.
+    const auto& mix = waiting.front();
+    float gain = std::min (1.0f, atCeiling), now = mix.destination == options.file ? rendered::loudnessAt (mix.audio->getFile(), gain) : dsp::LoudnessMeter::silence;
+    if (now <= dsp::LoudnessMeter::silence) return gain;
+
+    for (int i = 0; i < 5 && std::abs (options.loudness - now) > 0.03f && ! isCanceled; ++i)
+    {
+        const float next = std::min (atCeiling, gain * juce::Decibels::decibelsToGain (options.loudness - now));
+        if (std::exchange (gain, next) == next) break;
+        now = rendered::loudnessAt (mix.audio->getFile(), gain);
+    }
+
+    missing = gain == atCeiling ? std::max (0.0f, options.loudness - now) : 0.0f;
+    return gain;
+}
+
 Status Export::writeWaiting()
 {
-    const bool keepsHeadroom = options.level == ExportOptions::Level::headroom;
-    float gain = 1;
-    if (keepsHeadroom) for (auto& w : waiting) gain = std::min (gain, juce::Decibels::decibelsToGain (ExportOptions::headroomPeak) / std::max (w.reading.peak, 1.0e-6f));
+    if (waiting.empty()) return Ok {};
+    const float gain = gainForAll();
+    if (waiting.front().destination == options.file)
+        if (const float loudness = rendered::loudnessAt (waiting.front().audio->getFile(), gain); loudness > dsp::LoudnessMeter::silence) mixLoudness = loudness;
 
     for (auto& w : waiting)
     {
@@ -222,7 +227,7 @@ Status Export::writeWaiting()
         written.push_back (w.destination);
 
         const float over = juce::Decibels::gainToDecibels (w.reading.peak);
-        if (! keepsHeadroom && options.bitDepth < 32 && over >= 0.05f) clippings.push_back ({ w.destination, over, w.reading.places });
+        if (options.level == ExportOptions::Level::asMixed && options.bitDepth < 32 && over >= 0.05f) clippings.push_back ({ w.destination, over, w.reading.places });
     }
 
     waiting.clear();
@@ -248,7 +253,7 @@ Status Export::renderTracks (te::TimeRange range)
     for (auto* track : tracks)
     {
         const auto name = juce::String (++number).paddedLeft ('0', juce::jmax (2, digits)) + " " + juce::File::createLegalFileName (track->getName());
-        if (status = renderPlain (spec, folder.getChildFile (name + options.file.getFileExtension()), track); ! status) break;
+        if (status = renderFile (spec, folder.getChildFile (name + options.file.getFileExtension()), track); ! status) break;
     }
 
     if (status) status = writeWaiting();

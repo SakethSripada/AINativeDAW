@@ -1,4 +1,5 @@
 #include "RenderedAudio.h"
+#include "dsp/dynamics/LoudnessMeter.h"
 #include "dsp/dynamics/TruePeak.h"
 #include <tracktion_engine/tracktion_engine.h>
 
@@ -45,6 +46,25 @@ Result<Reading> measure (const juce::File& wav)
     }
 
     return reading;
+}
+
+float loudnessAt (const juce::File& wav, float gain)
+{
+    dsp::LoudnessMeter meter;
+    const auto reader = open (wav);
+    if (reader == nullptr) return dsp::LoudnessMeter::silence;
+    meter.prepare (reader->sampleRate);
+    juce::AudioBuffer<float> audio (2, blockSize);
+
+    for (juce::int64 at = 0; at < reader->lengthInSamples; at += blockSize)
+    {
+        const int count = (int) std::min<juce::int64> (blockSize, reader->lengthInSamples - at);
+        reader->read (&audio, 0, count, at, true, true);
+        audio.applyGain (0, count, gain);
+        meter.process (audio.getReadPointer (0), audio.getReadPointer (1), count);
+    }
+
+    return meter.integrated();
 }
 
 Status write (const juce::File& wav, const juce::File& destination, juce::AudioFormat& format, int bitDepth, float gain)
