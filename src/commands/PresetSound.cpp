@@ -1,4 +1,5 @@
 #include "PresetSound.h"
+#include "base/OldNames.h"
 #include "commands/DeviceCommands.h"
 #include "commands/NoteRun.h"
 #include "commands/Values.h"
@@ -26,7 +27,9 @@ Result<float> valueOf (const dsp::ParameterInfo& info, const std::string& text)
     {
         for (std::size_t i = 0; i < info.choices.size(); ++i)
             if (juce::String (info.choices[i].data(), info.choices[i].size()).equalsIgnoreCase (juce::String::fromUTF8 (text.c_str()))) return (float) i;
-        return wrong();
+
+        const auto now = currentName (text);
+        return now != text ? valueOf (info, now) : wrong();
     }
 
     const auto value = parseNumber (text, toUnit (info.unit));

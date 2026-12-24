@@ -25,11 +25,11 @@ juce::NormalisableRange<float> rangeOf (const dsp::ParameterInfo& p)
 
 //==============================================================================
 DeviceParameter::DeviceParameter (te::AutomatableEditItem& owner, const dsp::ParameterInfo& p, juce::ValueTree values)
-    : AutomatableParameter (toString (p.id), toString (p.name), owner, rangeOf (p)), info (p)
+    : AutomatableParameter (toString (p.storedId()), toString (p.name), owner, rangeOf (p)), info (p)
 {
     // Not undoable here: commands record parameter changes themselves. Only values that differ
     // from the default are saved, so a released device's defaults must never change.
-    stored.referTo (values, juce::Identifier (toString (p.id)), nullptr, p.defaultValue);
+    stored.referTo (values, juce::Identifier (toString (p.storedId())), nullptr, p.defaultValue);
     attachToCurrentValue (stored);
     setParameter (allowed (stored), juce::dontSendNotification);
 }
@@ -70,7 +70,8 @@ const char* DevicePlugin::xmlTypeName = ids::devicePluginType;
 
 juce::ValueTree DevicePlugin::createState (std::string_view deviceType)
 {
-    return { te::IDs::PLUGIN, { { te::IDs::type, xmlTypeName }, { ids::deviceType, toString (deviceType) } } };
+    const auto* known = findType (deviceType);
+    return { te::IDs::PLUGIN, { { te::IDs::type, xmlTypeName }, { ids::deviceType, toString (known != nullptr ? known->storedId() : deviceType) } } };
 }
 
 DevicePlugin::DevicePlugin (te::PluginCreationInfo info)
@@ -316,13 +317,15 @@ void DevicePlugin::restorePluginStateFromValueTree (const juce::ValueTree& sourc
         if (dataLoader != nullptr) state.getOrCreateChildWithName (type, nullptr).copyPropertiesFrom (source.getChildWithName (type), nullptr);
 }
 
-DeviceParameter* DevicePlugin::bypassParameter() const
+DeviceParameter* DevicePlugin::parameter (std::string_view id) const
 {
     for (auto* p : parameterList)
-        if (p->info.id == bypassId) return p;
+        if (p->info.id == id) return p;
 
     return nullptr;
 }
+
+DeviceParameter* DevicePlugin::bypassParameter() const      { return parameter (bypassId); }
 
 //==============================================================================
 void DevicePlugin::applyParameters (bool includingFixed)

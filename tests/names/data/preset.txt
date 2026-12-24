@@ -1,0 +1,4 @@
+song.tempo = 120
+a = track.add('Sweep')
+h = device.add(a, 'humanise'); preset.load(h, 'Old Sweep')
+clip.add(a, at=1, len=3bar, notes='C3@1:4 | E3@1:4 | G2@1:4')

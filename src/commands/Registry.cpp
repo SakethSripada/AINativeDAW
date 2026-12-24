@@ -1,4 +1,5 @@
 #include "Registry.h"
+#include "base/OldNames.h"
 #include "commands/AudioCommands.h"
 #include "commands/AutomationCommands.h"
 #include "commands/ChopCommands.h"
@@ -64,7 +65,8 @@ const CommandInfo* Registry::findCommand (std::string_view id) const
         if (c.id == id)
             return &c;
 
-    return nullptr;
+    const auto now = currentName (id);
+    return now != id ? findCommand (now) : nullptr;
 }
 
 const PropertyInfo* Registry::findProperty (Kind kind, std::string_view name) const
@@ -73,7 +75,8 @@ const PropertyInfo* Registry::findProperty (Kind kind, std::string_view name) co
         if (p.kind == kind && p.name == name)
             return &p;
 
-    return nullptr;
+    const auto now = currentName (name);
+    return now != name ? findProperty (kind, now) : nullptr;
 }
 
 std::string CommandInfo::signature() const

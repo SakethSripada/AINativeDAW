@@ -1,0 +1,20 @@
+chain
+category = lead mono
+macro1 = Sweep: modulation.centre 300Hz..4kHz, humanise.time 0ms..30ms
+
+[humanise]
+time = 20ms
+
+[wavetable]
+osc1.randomPhase = 0%
+osc1.table = Theatre organ
+
+[modulation]
+type = Phaser
+centre = 700Hz
+feedback = 70%
+mix = 100%
+
+[m1 lfo]
+length = 1/2
+route = modulation.centre 30%

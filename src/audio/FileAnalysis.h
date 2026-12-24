@@ -23,7 +23,7 @@ struct FileAnalysis
     std::vector<FileBeats::Marker> markers (double level = 1) const;
 };
 
-/** Reads and analyses a file, a few hundred times faster than it plays. Any thread. The last
+/** Reads a file and measures it, a few hundred times faster than it plays. Any thread. The last
     ones are remembered for as long as the file doesn't change. */
 Result<std::shared_ptr<const FileAnalysis>> analyse (const juce::File&);
 

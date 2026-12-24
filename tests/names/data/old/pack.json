@@ -1,0 +1,10 @@
+{
+  "name": "Old",
+  "version": "1",
+  "sounds": [
+    { "name": "Sine", "file": "Sine.sfz", "category": "keys", "words": "pure" }
+  ],
+  "credits": [
+    { "work": "Sine", "author": "Nobody", "licence": "CC0-1.0", "source": "none", "licenceFile": "LICENCES/sine.txt" }
+  ]
+}

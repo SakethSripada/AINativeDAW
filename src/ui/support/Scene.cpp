@@ -257,7 +257,7 @@ void Scene::readDevices()
 
             DeviceItem item;
             item.number = Project::numberOf (plugin->state);
-            item.type = external == nullptr ? plugin->state[ids::deviceType].toString().toStdString() : std::string();
+            item.type = device != nullptr && device->type() != nullptr ? std::string (device->type()->id) : std::string();
             item.name = plugin->getName();
             item.isInstrument = plugin->isSynth();
             item.isActive = bypass != nullptr ? bypass->getCurrentExplicitValue() < 0.5f : plugin->isEnabled();

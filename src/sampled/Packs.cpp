@@ -1,4 +1,5 @@
 #include "Packs.h"
+#include "base/OldNames.h"
 #include "sampled/SfzText.h"
 #include <algorithm>
 #include <cstdlib>
@@ -26,21 +27,16 @@ std::string lowerCase (std::string_view text)
     return result;
 }
 
-/** One line of an entry. Anyone may have written it, so it is kept short and free of control characters. */
-std::string textIn (const json& entry, const char* name)
+/** One line of an entry. Anyone may have written it, so it is kept short and free of control characters.
+    The old name is for packs that were made while it was spelled that way. */
+std::string textIn (const json& entry, const char* name, const char* oldName = nullptr)
 {
     if (! entry.is_object()) return {};
-    const auto found = entry.find (name);
+    const auto found = entry.find (oldName != nullptr && ! entry.contains (name) ? oldName : name);
     if (found == entry.end() || ! found->is_string()) return {};
     auto text = found->get<std::string>().substr (0, 500);
     std::erase_if (text, [] (unsigned char c) { return c < 0x20; });
     return text;
-}
-
-/** For packs that were made while these names had their British spelling. */
-std::string textIn (const json& entry, const char* name, const char* formerName)
-{
-    return textIn (entry, entry.is_object() && entry.contains (name) ? name : formerName);
 }
 
 /** An empty list if there is none. */
@@ -189,8 +185,8 @@ Result<Pack> readPack (const fs::path& folder)
 
     for (auto& entry : listIn (content, "credits"))
     {
-        Credit credit { textIn (entry, "work"), textIn (entry, "author"), textIn (entry, "license", "licence"), textIn (entry, "source"), {} };
-        const auto file = findInside (folder, folder, textIn (entry, "licenseFile", "licenceFile"));
+        Credit credit { textIn (entry, "work"), textIn (entry, "author"), textIn (entry, "license", formerly ("licence")), textIn (entry, "source"), {} };
+        const auto file = findInside (folder, folder, textIn (entry, "licenseFile", formerly ("licenceFile")));
         if (! file) return wrong (file.error().message);
         credit.licenceFile = *file;
         pack.credits.push_back (std::move (credit));

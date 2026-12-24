@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<EDIT appVersion="Unknown" projectID="0/3e26e06" creationTime="1798101597313"
+      modifiedBy="root">
+  <TRANSPORT/>
+  <PITCHSEQUENCE>
+    <PITCH startBeat="0.0" pitch="60"/>
+  </PITCHSEQUENCE>
+  <TEMPOSEQUENCE>
+    <TEMPO startBeat="0.0" bpm="120.0" curve="1.0"/>
+    <TIMESIG numerator="4" denominator="4" startBeat="0.0"/>
+  </TEMPOSEQUENCE>
+  <VIDEO/>
+  <CLICKTRACK level="0.6000000238418579"/>
+  <MASTERVOLUME>
+    <PLUGIN type="volume" id="1001" enabled="1">
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+  </MASTERVOLUME>
+  <RACKS/>
+  <MASTERPLUGINS/>
+  <TRACKCOMPS/>
+  <ARRANGERTRACK name="Arranger" id="1003"/>
+  <CHORDTRACK name="Chord" id="1005"/>
+  <MARKERTRACK id="1002" name="Marker"/>
+  <TEMPOTRACK name="Global" id="1004">
+    <MODIFIERS/>
+  </TEMPOTRACK>
+  <MASTERTRACK name="Master" id="1006">
+    <MODIFIERS/>
+  </MASTERTRACK>
+  <TRACK id="1007" name="Set" dawRef="1">
+    <MODIFIERS/>
+    <OUTPUTDEVICES>
+      <DEVICE name="(default audio output)"/>
+    </OUTPUTDEVICES>
+    <CLIPSLOTS/>
+    <PLUGIN type="dawDevice" dawDeviceType="sampler" id="1010" enabled="1"
+            remapOnTempoChange="1" dawRef="1" dawSample="Quiet.wav">
+      <DAW_VALUES normalise="1.0"/>
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+    <PLUGIN type="volume" id="1008" enabled="1" remapOnTempoChange="1">
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+    <PLUGIN type="level" id="1009" enabled="1"/>
+    <MIDICLIP name="Set" start="0.0" length="2.0" offset="0.0" id="1011" sync="0"
+              currentTake="0" speed="1.0" colour="ff55ff00" dawRef="1" dawPattern="1"
+              proxyAllowed="0" originalLength="4.0" loopStartBeats="0.0" loopLengthBeats="4.0">
+      <AUTOMATIONCURVES/>
+      <QUANTISATION/>
+      <GROOVE/>
+      <SEQUENCE ver="1" channelNumber="1"/>
+    </MIDICLIP>
+  </TRACK>
+  <TRACK id="1012" name="Automated" dawRef="2">
+    <MODIFIERS/>
+    <OUTPUTDEVICES>
+      <DEVICE name="(default audio output)"/>
+    </OUTPUTDEVICES>
+    <CLIPSLOTS/>
+    <PLUGIN type="dawDevice" dawDeviceType="sampler" id="1015" enabled="1"
+            remapOnTempoChange="1" dawRef="2" dawSample="Quiet.wav">
+      <DAW_VALUES/>
+      <MODIFIERASSIGNMENTS/>
+      <AUTOMATIONCURVE paramID="normalise">
+        <POINT t="2.0" v="0.0" c="1.0"/>
+        <POINT t="3.0" v="1.0" c="1.0"/>
+      </AUTOMATIONCURVE>
+    </PLUGIN>
+    <PLUGIN type="volume" id="1013" enabled="1" remapOnTempoChange="1">
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+    <PLUGIN type="level" id="1014" enabled="1"/>
+    <MIDICLIP name="Automated" start="2.0" length="2.0" offset="0.0" id="1016"
+              sync="0" currentTake="0" speed="1.0" colour="ff00ff00" dawRef="2"
+              dawPattern="2" proxyAllowed="0" originalLength="4.0" loopStartBeats="0.0"
+              loopLengthBeats="4.0">
+      <AUTOMATIONCURVES/>
+      <QUANTISATION/>
+      <GROOVE/>
+      <SEQUENCE ver="1" channelNumber="1"/>
+    </MIDICLIP>
+  </TRACK>
+  <TRACK id="1017" name="Modulated" dawRef="3">
+    <MODIFIERS>
+      <DAW_MODULATOR dawModulator="macro" name="Loud" id="1021" remapOnTempoChange="1"
+                     dawRef="1">
+        <MODIFIERASSIGNMENTS/>
+        <DAW_VALUES value="100.0"/>
+      </DAW_MODULATOR>
+    </MODIFIERS>
+    <OUTPUTDEVICES>
+      <DEVICE name="(default audio output)"/>
+    </OUTPUTDEVICES>
+    <CLIPSLOTS/>
+    <PLUGIN type="dawDevice" dawDeviceType="sampler" id="1020" enabled="1"
+            remapOnTempoChange="1" dawRef="3" dawSample="Quiet.wav">
+      <DAW_VALUES/>
+      <MODIFIERASSIGNMENTS>
+        <DAW_MODULATOR source="1021" paramID="normalise" value="1.0" curve="0.0"/>
+      </MODIFIERASSIGNMENTS>
+    </PLUGIN>
+    <PLUGIN type="volume" id="1018" enabled="1" remapOnTempoChange="1">
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+    <PLUGIN type="level" id="1019" enabled="1"/>
+    <MIDICLIP name="Modulated" start="4.0" length="2.0" offset="0.0" id="1022"
+              sync="0" currentTake="0" speed="1.0" colour="ff00ff55" dawRef="3"
+              dawPattern="3" proxyAllowed="0" originalLength="4.0" loopStartBeats="0.0"
+              loopLengthBeats="4.0">
+      <AUTOMATIONCURVES/>
+      <QUANTISATION/>
+      <GROOVE/>
+      <SEQUENCE ver="1" channelNumber="1"/>
+    </MIDICLIP>
+  </TRACK>
+  <SCENES/>
+  <DAW_PROJECT lasttrack="3" lastdevice="3" lastpattern="3" lastclip="3" lastmodulator="1"
+               formatVersion="1"/>
+  <DAW_PATTERNS>
+    <DAW_PATTERN dawRef="1" name="Set" owner="1007" length="15360">
+      <DAW_LANE channel="1007">
+        <DAW_NOTE start="0" length="960" pitch="60" velocity="100"/>
+        <DAW_NOTE start="3840" length="960" pitch="60" velocity="100"/>
+        <DAW_NOTE start="7680" length="960" pitch="60" velocity="100"/>
+        <DAW_NOTE start="11520" length="960" pitch="60" velocity="100"/>
+      </DAW_LANE>
+    </DAW_PATTERN>
+    <DAW_PATTERN dawRef="2" name="Automated" owner="1012" length="15360">
+      <DAW_LANE channel="1012">
+        <DAW_NOTE start="0" length="960" pitch="60" velocity="100"/>
+        <DAW_NOTE start="3840" length="960" pitch="60" velocity="100"/>
+        <DAW_NOTE start="7680" length="960" pitch="60" velocity="100"/>
+        <DAW_NOTE start="11520" length="960" pitch="60" velocity="100"/>
+      </DAW_LANE>
+    </DAW_PATTERN>
+    <DAW_PATTERN dawRef="3" name="Modulated" owner="1017" length="15360">
+      <DAW_LANE channel="1017">
+        <DAW_NOTE start="0" length="960" pitch="60" velocity="100"/>
+        <DAW_NOTE start="3840" length="960" pitch="60" velocity="100"/>
+        <DAW_NOTE start="7680" length="960" pitch="60" velocity="100"/>
+        <DAW_NOTE start="11520" length="960" pitch="60" velocity="100"/>
+      </DAW_LANE>
+    </DAW_PATTERN>
+  </DAW_PATTERNS>
+  <DAW_SECTIONS/>
+</EDIT>

@@ -316,7 +316,7 @@ TEST_CASE_METHOD (Fixture, "every factory macro keeps the sound of its preset an
             for (auto* p : te::getAllParametersBeingModifiedBy (session.project().edit(), macro))
             {
                 const auto& targets = preset.macros[i].targets;
-                const auto target = std::ranges::find_if (targets, [&] (auto& t) { return t.setting == p->paramID.toStdString() && t.device == nameOf (p->getOwnerID()); });
+                const auto target = std::ranges::find_if (targets, [&] (auto& t) { return t.setting == dynamic_cast<devices::DeviceParameter&> (*p).info.id && t.device == nameOf (p->getOwnerID()); });
                 REQUIRE (target != targets.end());
                 const auto level = [&] (const std::string& text)
                 {

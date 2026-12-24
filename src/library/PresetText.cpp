@@ -1,4 +1,5 @@
 #include "PresetText.h"
+#include "base/OldNames.h"
 #include "devices/Catalog.h"
 #include "modulation/Parameters.h"
 #include <map>
@@ -34,16 +35,59 @@ std::string settingsText (const Settings& settings)
 /** "eq2" as the second of "eq". The id of a type can end in a digit itself. */
 std::optional<std::pair<std::string, int>> typeAndNumber (const std::string& name)
 {
-    if (devices::findType (name) != nullptr) return std::pair { name, 1 };
+    if (const auto* type = devices::findType (name)) return std::pair { std::string (type->id), 1 };
 
     for (auto digits = name.size(); digits > 1 && std::isdigit ((unsigned char) name[digits - 1]) && name.size() - digits < 3;)
     {
         --digits;
-        if (name[digits] != '0' && devices::findType (std::string_view (name).substr (0, digits)) != nullptr)
-            return std::pair { name.substr (0, digits), std::stoi (name.substr (digits)) };
+        if (const auto* type = devices::findType (std::string_view (name).substr (0, digits)); name[digits] != '0' && type != nullptr)
+            return std::pair { std::string (type->id), std::stoi (name.substr (digits)) };
     }
 
     return {};
+}
+
+/** The names that a device, its setting and the choice made there have now, if the preset is from before
+    they changed. What isn't known stays as it is and is reported when the preset is used. */
+void useCurrentNames (std::string& device, std::string& setting, std::string* value = nullptr)
+{
+    const auto found = typeAndNumber (device);
+    if (! found) return;
+    device = found->first + (found->second > 1 ? std::to_string (found->second) : "");
+
+    const auto nameNow = currentName (setting), valueNow = value != nullptr ? currentName (*value) : std::string();
+    if (nameNow == setting && (value == nullptr || valueNow == *value)) return;
+    const auto processor = devices::findType (found->first)->create();
+
+    for (auto& p : processor->parameters())
+        if (p.id == setting || p.id == nameNow)
+        {
+            setting = p.id;
+            if (value != nullptr && std::ranges::find (p.choices, valueNow) != p.choices.end()) *value = valueNow;
+            return;
+        }
+}
+
+/** The same for everything in a preset. */
+void useCurrentNames (Preset& preset)
+{
+    for (auto& [setting, value] : preset.settings) useCurrentNames (preset.device, setting, &value);
+
+    for (auto& next : preset.following)
+        for (auto& [setting, value] : next.settings) useCurrentNames (next.type, setting, &value);
+
+    for (auto& macro : preset.macros)
+        for (auto& target : macro.targets) useCurrentNames (target.device, target.setting);
+
+    for (auto& modulator : preset.modulators)
+        for (auto& [name, value] : modulator.settings)
+        {
+            const auto dot = value.find ('.'), end = std::min (value.find (' '), value.size());
+            if (name != "route" || dot >= end) continue;
+            std::string part = value.substr (0, dot), setting = value.substr (dot + 1, end - dot - 1);
+            useCurrentNames (part, setting);
+            value = part + "." + setting + value.substr (end);
+        }
 }
 
 int macroNumber (const std::string& key)
@@ -244,7 +288,10 @@ Result<Preset> parse (std::string name, const juce::String& text)
     }
 
     if (parser.isChain && parser.numDevices == 0) return Error { "it has no devices" };
-    if (devices::findType (parser.preset.device) == nullptr) return Error { "it is for a device that this version doesn't have" };
+    const auto* type = devices::findType (parser.preset.device);
+    if (type == nullptr) return Error { "it is for a device that this version doesn't have" };
+    parser.preset.device = type->id;
+    useCurrentNames (parser.preset);
     if (auto status = parser.checkNames(); ! status) return status.error();
     return std::move (parser.preset);
 }

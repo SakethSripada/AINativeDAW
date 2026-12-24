@@ -1,4 +1,5 @@
 #include "Catalog.h"
+#include "base/OldNames.h"
 #include "devices/TableFile.h"
 #include "dsp/devices/arp/ArpDevice.h"
 #include "dsp/devices/bass808/Bass808.h"
@@ -69,7 +70,7 @@ std::vector<DeviceType>& types()
         { "arp", "Arpeggiator", "Plays the notes of held chords one after the other, in time with the song", make<dsp::ArpDevice>, "Notes", "arpeggio pattern sequence note effect midi" },
         { "chord", "Chord", "Turns single notes into chords, also those of the song's key, and strums them", make<dsp::ChordDevice>, "Notes", "chords harmony strum note effect midi" },
         { "scale", "Scale", "Keeps notes in a key and moves them by its steps", make<dsp::ScaleDevice>, "Notes", "key quantize transpose pitch note effect midi" },
-        { "humanise", "Humanise", "Makes timing, velocity and length of notes a little uneven, as if played by hand", make<dsp::HumaniseDevice>, "Notes", "humanize random feel groove velocity chance note effect midi" },
+        DeviceType { "humanise", "Humanise", "Makes timing, velocity and length of notes a little uneven, as if played by hand", make<dsp::HumaniseDevice>, "Notes", "humanize random feel groove velocity chance note effect midi" }.storedAs ("humanise"),
         { "noteecho", "Note Echo", "Repeats notes in time with the song, softer or at other pitches each time", make<dsp::NoteEchoDevice>, "Notes", "delay repeat ratchet note effect midi" },
         { "eq", "Parametric EQ", "Shapes tone with up to 24 bands, which can also react to level", make<dsp::EqDevice>, "EQ and filter", "equalizer tone low cut high shelf" },
         { "filter", "Filter", "Low-pass, high-pass, comb and vowel filters that can move by themselves", make<dsp::FilterDevice>, "EQ and filter", "lowpass highpass wah vowel sweep" },
@@ -100,7 +101,7 @@ void addType (const DeviceType& type)       { types().push_back (type); }
 const DeviceType* findType (std::string_view id)
 {
     for (auto& type : types())
-        if (type.id == id) return &type;
+        if (type.id == id || type.storedId() == id) return &type;
 
     return nullptr;
 }
@@ -123,6 +124,7 @@ const DeviceType* findTypeByName (std::string_view text)
         }
     }
 
+    if (const auto now = currentName (text); numPartial == 0 && now != text) return findTypeByName (now);
     return numPartial == 1 ? partial : nullptr;
 }
 
@@ -135,12 +137,12 @@ std::vector<const DeviceType*> findTypesFor (std::string_view text)
         return words;
     };
 
-    const auto wanted = wordsIn (text);
+    const auto wanted = wordsIn (currentName (text));
     std::vector<const DeviceType*> found;
 
     for (auto& type : types())
     {
-        const auto known = wordsIn (std::string (type.name) + " " + std::string (type.description) + " " + std::string (type.searchWords));
+        const auto known = wordsIn (currentName (std::string (type.name) + " " + std::string (type.description) + " " + std::string (type.searchWords)));
         const auto isKnown = [&] (const juce::String& word) { return std::any_of (known.begin(), known.end(), [&] (auto& k) { return word.length() > 2 ? k.startsWith (word) : k == word; }); };
         if (! wanted.isEmpty() && std::all_of (wanted.begin(), wanted.end(), isKnown)) found.push_back (&type);
     }

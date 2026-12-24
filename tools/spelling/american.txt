@@ -1,0 +1,292 @@
+# What american.py goes by. A line that starts with # is a comment.
+
+[words]
+# British and American, in small letters. Every form of a word stands here, because a rule would also
+# hit words such as "advertise" and "analysis". Names in code are taken apart first, so that "colour"
+# also covers trackColour and TRACK_COLOUR.
+aeroplane airplane
+afterwards afterward
+ageing aging
+aluminium aluminum
+analogue analog
+analyse analyze
+analysed analyzed
+analyser analyzer
+analysers analyzers
+analysing analyzing
+armour armor
+artefact artifact
+artefacts artifacts
+backwards backward
+behaviour behavior
+behaviours behaviors
+cancelled canceled
+cancelling canceling
+capitalise capitalize
+capitalised capitalized
+catalogue catalog
+catalogues catalogs
+categorise categorize
+categorised categorized
+centre center
+centred centered
+centres centers
+centring centering
+characterise characterize
+characterised characterized
+cheque check
+colour color
+coloured colored
+colourful colorful
+colouring coloring
+colourless colorless
+colours colors
+crystallise crystallize
+customise customize
+customised customized
+defence defense
+deinitialise deinitialize
+deserialise deserialize
+dialled dialed
+dialling dialing
+dialogue dialog
+digitise digitize
+digitised digitized
+downwards downward
+emphasise emphasize
+emphasised emphasized
+emphasises emphasizes
+enrol enroll
+equalise equalize
+equalised equalized
+equaliser equalizer
+equalisers equalizers
+factorise factorize
+factorised factorized
+favour favor
+favours favors
+favourite favorite
+favourites favorites
+fibre fiber
+finalise finalize
+finalised finalized
+flavour flavor
+flavours flavors
+forwards forward
+fulfil fulfill
+grey gray
+greyed grayed
+greys grays
+harmonise harmonize
+harmonised harmonized
+harmoniser harmonizer
+honour honor
+honours honors
+humanisation humanization
+humanise humanize
+humanised humanized
+humanises humanizes
+humanising humanizing
+initialisation initialization
+initialise initialize
+initialised initialized
+initialiser initializer
+initialisers initializers
+initialises initializes
+initialising initializing
+inwards inward
+italicise italicize
+jewellery jewelry
+judgement judgment
+labelled labeled
+labelling labeling
+learnt learned
+levelled leveled
+leveller leveler
+levelling leveling
+licence license
+licences licenses
+litre liter
+localise localize
+localised localized
+marvellous marvelous
+maths math
+maximisation maximization
+maximise maximize
+maximised maximized
+maximiser maximizer
+maximises maximizes
+maximising maximizing
+memorise memorize
+metre meter
+metres meters
+minimise minimize
+minimised minimized
+minimises minimizes
+misspelt misspelled
+mobilise mobilize
+modelled modeled
+modelling modeling
+modernise modernize
+mould mold
+moulded molded
+neighbour neighbor
+neighbourhood neighborhood
+neighbouring neighboring
+neighbours neighbors
+normalisable normalizable
+normalisation normalization
+normalise normalize
+normalised normalized
+normaliser normalizer
+normalises normalizes
+normalising normalizing
+offence offense
+optimisation optimization
+optimisations optimizations
+optimise optimize
+optimised optimized
+organisation organization
+organise organize
+organised organized
+organiser organizer
+organises organizes
+organising organizing
+outwards outward
+parameterise parameterize
+penalise penalize
+personalise personalize
+polarisation polarization
+polarise polarize
+polarised polarized
+practise practice
+practised practiced
+prioritise prioritize
+programme program
+programmes programs
+quantisation quantization
+quantise quantize
+quantised quantized
+quantiser quantizer
+quantises quantizes
+quantising quantizing
+randomisation randomization
+randomise randomize
+randomised randomized
+randomises randomizes
+realise realize
+realised realized
+realises realizes
+recognisable recognizable
+recognise recognize
+recognised recognized
+recognises recognizes
+rumour rumor
+serialise serialize
+serialised serialized
+signalled signaled
+signalling signaling
+specialise specialize
+specialised specialized
+spelt spelled
+stabilise stabilize
+summarise summarize
+summarised summarized
+synchronisation synchronization
+synchronise synchronize
+synchronised synchronized
+synchronises synchronizes
+synthesise synthesize
+synthesised synthesized
+synthesiser synthesizer
+synthesisers synthesizers
+theatre theater
+totalled totaled
+towards toward
+travelled traveled
+travelling traveling
+tuneable tunable
+tyre tire
+uninitialised uninitialized
+unnormalised unnormalized
+upwards upward
+utilise utilize
+vectorise vectorize
+vectorised vectorized
+vectorises vectorizes
+vectorising vectorizing
+visualise visualize
+visualised visualized
+whilst while
+
+[theirs]
+# Names that belong to JUCE or the engine, as patterns for a whole name.
+\w*ColourId
+textColour(On|Off)Id
+(get|set|find|add|remove|has|is)Colour(s|Scheme|Specified)?
+ColourGradient
+ColourSelector
+getPixelColour
+setColourScheme
+get(Relative)?Centre(X|Y)?
+(with|set)Centre
+withSizeKeepingCentre
+withCentre\w*
+centre(WithSize|AroundComponent)
+setSkewForCentre
+addCentredArc
+centred(Left|Right|Top|Bottom)
+horizontallyCentred
+verticallyCentred
+(de)?initialise
+initialiseWithoutStopping
+initialiseNSApplication
+initialiseCachedValues
+baseClass(NeedsInitialising|Initialise|Deinitialise)
+doAdditionalInitialisation
+\w*InitialisationInfo?
+setOptimisations
+normaliseByLUFS
+ScopedJuceInitialiser_GUI
+(get)?(UI|Engine)Behaviour
+tracktion_\w+
+QuantisationType
+\w*NormalisableRange
+createNormalisedCurve
+getCurrentNormalisedValue
+
+[theirs in text]
+# The same for stretches of a line: names behind JUCE's or the engine's namespace, and texts that others laid down.
+\b(juce|te|tracktion)::(\w+::)*\w+
+\b(storedAs|formerly) \("[^"]*"\)
+\bmix\.normalise(ToLevelDb)?\b
+\bmenuItem\.colour\b
+notifications/cancelled
+!cancelled\(\)
+_artefacts\b
+Backwards Bar
+
+[ours]
+# Files with names of our own that JUCE or the engine happens to have too.
+src/mcp/protocol/Protocol.cpp initialise
+src/mcp/protocol/Protocol.h initialise
+tests/mcp/protocol_test.cpp initialise
+src/ui/controls/CurveEditor.h setColour
+src/ui/devices/wavetable/WavetablePages.cpp setColour
+
+[skip]
+# Not written by us, or about old spellings.
+assets/fonts/*
+assets/icons/*
+cmake/patches/*
+src/base/OldNames.h
+tests/names/*
+tools/spelling/*
+
+[american]
+# American words that look British to the search for forgotten ones.
+advertise advise aisle arise bruise circumcise compromise concise cruise demise despise devise disguise enterprise excise exercise
+expertise franchise improvise likewise merchandise noise otherwise paradise piecewise praise precise premise promise raise revise rise
+sunrise supervise surprise televise treatise wise clockwise stepwise pairwise bitwise elementwise samplewise cheese denoise appraise poise turquoise
+four hour our your pour sour tour contour detour devour glamour velour hours tours contours pours yours ours fours
+genre acre ogre timbre macabre

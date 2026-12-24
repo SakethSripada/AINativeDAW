@@ -105,7 +105,7 @@ double exact (float limit)      { return juce::String (limit, 6).getDoubleValue(
 
 PropertyInfo parameterProperty (Kind kind, const dsp::ParameterInfo& info)
 {
-    const ParameterAccess access { juce::String (info.id.data(), info.id.size()) };
+    const ParameterAccess access { juce::String (info.storedId().data(), info.storedId().size()) };
     const std::string name (info.id), doc = std::string (info.name) + (info.description.empty() ? "" : ". " + std::string (info.description));
 
     const auto withAutomation = [&] (PropertyInfo p)
@@ -335,7 +335,7 @@ std::string describeDevice (const Project& project, Ref ref)
     for (auto& p : parameterProperties (plugin))
     {
         if (std::any_of (texts.begin(), texts.end(), [&] (auto& info) { return info.id == p.name; })) continue;
-        const auto* parameter = device != nullptr ? dynamic_cast<devices::DeviceParameter*> (plugin.getAutomatableParameterByID (p.name).get()) : nullptr;
+        const auto* parameter = device != nullptr ? device->parameter (p.name) : nullptr;
         if (parameter != nullptr && parameter->getCurrentExplicitValue() == parameter->info.defaultValue) ++atDefault;
         else if (const auto current = p.get (project, ref); p.name == "sample") text += current == "none" ? " no sample" : " sample=" + quoteText (current);
         else text += " " + p.name + "=" + current;

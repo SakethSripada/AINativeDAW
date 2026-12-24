@@ -12,7 +12,7 @@ add_subdirectory(plugins/test_plugin)
 
 # The folders with programs of their own are left out: dsp, notation, ui, bench.
 file(GLOB test_sources CONFIGURE_DEPENDS *.cpp *.h ai/*.cpp ai/*.h commands/*.cpp commands/*.h devices/*.cpp devices/*.h engine/*.cpp engine/*.h
-    library/*.cpp library/*.h mcp/*.cpp mcp/*.h modulation/*.cpp modulation/*.h plugins/*.cpp plugins/*.h recording/*.cpp recording/*.h)
+    library/*.cpp library/*.h mcp/*.cpp mcp/*.h modulation/*.cpp modulation/*.h names/*.cpp plugins/*.cpp plugins/*.h recording/*.cpp recording/*.h)
 list(FILTER test_sources EXCLUDE REGEX "mcp/server_test.cpp$")
 add_executable(daw_tests ${test_sources})
 
@@ -22,7 +22,8 @@ target_link_libraries(daw_tests PRIVATE daw_ai daw_commands daw_devices daw_mcp 
 
 add_dependencies(daw_tests daw_test_plugin_VST3)
 target_compile_definitions(daw_tests PRIVATE
-    DAW_TEST_PLUGIN_FOLDER="$<TARGET_FILE_DIR:daw_test_plugin_VST3>/../../..")
+    DAW_TEST_PLUGIN_FOLDER="$<TARGET_FILE_DIR:daw_test_plugin_VST3>/../../.."
+    DAW_NAMES_DATA="${CMAKE_CURRENT_SOURCE_DIR}/names/data")
 
 daw_use_precompiled_headers(daw_tests)
 catch_discover_tests(daw_tests)
@@ -36,6 +37,11 @@ catch_discover_tests(daw_mcp_server_tests)
 find_package(Python3 COMPONENTS Interpreter)
 
 if(Python3_FOUND)
+    # Looks at the source with git, so it can't say anything about an unpacked archive.
+    if(EXISTS ${PROJECT_SOURCE_DIR}/.git)
+        add_test(NAME american_spelling COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/spelling/american.py --check)
+    endif()
+
     add_test(NAME mcp_end_to_end
         COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/mcp/end_to_end.py $<TARGET_FILE:daw-headless> $<TARGET_FILE:daw-mcp>)
     set_tests_properties(mcp_end_to_end PROPERTIES TIMEOUT 120)

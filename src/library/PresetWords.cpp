@@ -1,4 +1,5 @@
 #include "PresetWords.h"
+#include "base/OldNames.h"
 #include "devices/Catalog.h"
 #include <algorithm>
 
@@ -28,7 +29,7 @@ constexpr std::pair<std::string_view, std::string_view> otherNames[]
     { "trumpet", "brass" }, { "horn", "brass" }, { "vox", "vocal" }, { "voice", "vocal" }, { "vocals", "vocal" }, { "singer", "vocal" }, { "choir", "vocal" },
     { "atmosphere", "texture" }, { "soundscape", "texture" }, { "uplifter", "riser" }, { "sweep", "riser" }, { "downlifter", "downer" }, { "boom", "impact" }, { "laser", "zap" },
     { "stab", "chords" }, { "chord", "chords" }, { "echo", "delay" }, { "verb", "reverb" }, { "distortion", "drive" }, { "overdrive", "drive" }, { "fuzz", "drive hard" },
-    { "bitcrusher", "crush" }, { "mastering", "master" }, { "equalizer", "eq" }, { "equaliser", "eq" }, { "stutter", "motion" }, { "sidechain", "pump" },
+    { "bitcrusher", "crush" }, { "mastering", "master" }, { "equalizer", "eq" }, { "stutter", "motion" }, { "sidechain", "pump" },
     { "fat", "thick" }, { "muffled", "dark" }, { "punchy", "hard" }, { "gritty", "dirty" }, { "distorted", "dirty" }, { "dreamy", "airy" }, { "retro", "vintage" },
     { "mellow", "soft" }, { "scary", "tense" }, { "horror", "tense" }, { "chill", "lofi" }, { "cinematic", "film" }, { "edm", "house" }, { "hop", "hiphop" }
 };
@@ -221,7 +222,8 @@ int fit (const Preset& p, std::string_view query)
         const auto field = equals == std::string::npos ? std::string() : plain (part.substr (0, equals));
         const auto word = plain (equals == std::string::npos ? part : part.substr (equals + 1));
         if (word.empty() || (field.empty() && std::find (std::begin (fillers), std::end (fillers), word) != std::end (fillers))) continue;
-        const int here = fields.bestFit (word, field == "genres" ? "genre" : field);
+        const auto best = [&, in = field == "genres" ? "genre" : field] (const std::string& w) { return fields.bestFit (w, in); };
+        const int here = std::max (best (word), best (currentName (word)));
         if (here == 0) return 0;
         total += here;
     }

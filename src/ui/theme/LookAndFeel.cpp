@@ -118,9 +118,9 @@ void LookAndFeel::getIdealPopupMenuItemSizeWithOptions (const juce::String& text
     width = isSeparator ? 50 : juce::jmax (120, juce::roundToInt (textWidth (text, TextStyle::body)) + 60);
 }
 
-void LookAndFeel::drawPopupMenuItemWithOptions (juce::Graphics& g, const juce::Rectangle<int>& area, bool isHighlighted, const juce::PopupMenu::Item& item, const juce::PopupMenu::Options&)
+void LookAndFeel::drawPopupMenuItemWithOptions (juce::Graphics& g, const juce::Rectangle<int>& area, bool isHighlighted, const juce::PopupMenu::Item& menuItem, const juce::PopupMenu::Options&)
 {
-    if (item.isSeparator)
+    if (menuItem.isSeparator)
     {
         const PixelGrid grid (g);
         g.setColour (colour::separator);
@@ -128,36 +128,36 @@ void LookAndFeel::drawPopupMenuItemWithOptions (juce::Graphics& g, const juce::R
         return;
     }
 
-    const bool isLit = isHighlighted && item.isEnabled;
+    const bool isLit = isHighlighted && menuItem.isEnabled;
 
     if (isLit) drawRaised (g, area.toFloat(), shade::onFace, size::radiusItem);
     auto content = area.reduced (9, 0);
-    const auto text = ! item.isEnabled ? colour::textOff : isLit ? colour::ink : colour::text;
+    const auto text = ! menuItem.isEnabled ? colour::textOff : isLit ? colour::ink : colour::text;
     const auto iconArea = content.removeFromLeft (14).withSizeKeepingCentre (14, 14).toFloat();
     content.removeFromLeft (8);
 
-    if (item.image != nullptr)
-        item.image->drawAt (g, iconArea.getX(), iconArea.getY(), item.isEnabled ? 1.0f : 0.4f);
-    else if (item.isTicked)
+    if (menuItem.image != nullptr)
+        menuItem.image->drawAt (g, iconArea.getX(), iconArea.getY(), menuItem.isEnabled ? 1.0f : 0.4f);
+    else if (menuItem.isTicked)
     {
         g.setColour (text);
         drawIcon (g, Icon::check, iconArea, 14.0f);
     }
 
-    if (item.subMenu != nullptr)
+    if (menuItem.subMenu != nullptr)
     {
         g.setColour (isLit ? colour::ink : colour::text3);
         drawIcon (g, Icon::chevronRight, content.removeFromRight (12).toFloat(), 12.0f);
     }
 
-    if (item.shortcutKeyDescription.isNotEmpty())
+    if (menuItem.shortcutKeyDescription.isNotEmpty())
     {
         g.setColour (isLit ? colour::ink : colour::text3);
-        drawText (g, item.shortcutKeyDescription, TextStyle::body, content, juce::Justification::centredRight);
+        drawText (g, menuItem.shortcutKeyDescription, TextStyle::body, content, juce::Justification::centredRight);
     }
 
-    g.setColour (item.colour.isTransparent() || isLit || ! item.isEnabled ? text : item.colour);
-    drawText (g, item.text, TextStyle::body, content);
+    g.setColour (menuItem.colour.isTransparent() || isLit || ! menuItem.isEnabled ? text : menuItem.colour);
+    drawText (g, menuItem.text, TextStyle::body, content);
 }
 
 //==============================================================================

@@ -1,0 +1,11 @@
+song.tempo = 120
+a = track.add('Set')
+s = device.add(a, 'sampler'); s.sample = '@FOLDER@/Quiet.wav'; s.normalise = on
+clip.add(a, at=1, len=1bar, notes='1 2 3 4')
+b = track.add('Automated')
+synth2 = device.add(b, 'sampler'); synth2.sample = '@FOLDER@/Quiet.wav'; automation.set(synth2.normalise, '2=off 2.3=on')
+clip.add(b, at=2, len=1bar, notes='1 2 3 4')
+c = track.add('Modulated')
+synth3 = device.add(c, 'sampler'); synth3.sample = '@FOLDER@/Quiet.wav'
+m = mod.add(c, macro, name='Loud'); m.value = 100%; mod.route(m, synth3.normalise, 100%)
+clip.add(c, at=3, len=1bar, notes='1 2 3 4')

@@ -27,7 +27,7 @@ Stereo roundTrip (const Oversampler::Options& options, Stereo audio, int blockSi
 }
 }
 
-TEST_CASE ("fast maths stays close to the standard library", "[dsp]")
+TEST_CASE ("fast math stays close to the standard library", "[dsp]")
 {
     double logError = 0, expError = 0, tanhError = 0;
 

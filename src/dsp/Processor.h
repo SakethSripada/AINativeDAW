@@ -20,7 +20,7 @@ enum class Scale { linear, logarithmic };
 
 struct ParameterInfo
 {
-    std::string_view id;                                // stable: saved in projects, never reused
+    std::string_view id;                                // stable: scripts and presets use it, and projects unless oldId is set
     std::string_view name;
     float min = 0, max = 1, defaultValue = 0;
     Unit unit = Unit::none;
@@ -28,6 +28,19 @@ struct ParameterInfo
     std::span<const std::string_view> choices {};       // when set, the value is an index into this
     std::string_view description {};                    // one sentence: what a user hears
     bool automatable = true;                            // false for anything that changes latency
+    std::string_view oldId {};                          // see storedAs
+
+    /** Gives a setting that got a better id the one that projects go on being saved with, so that old
+        ones keep their values, automation and modulation without being converted. */
+    constexpr ParameterInfo storedAs (std::string_view old) const
+    {
+        auto info = *this;
+        info.oldId = old;
+        return info;
+    }
+
+    /** What projects and the engine know the setting by. */
+    constexpr std::string_view storedId() const         { return oldId.empty() ? id : oldId; }
 };
 
 /** Something that shapes a device's sound but isn't a number: a drawn curve, a step pattern, a

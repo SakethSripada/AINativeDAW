@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<EDIT appVersion="Unknown" projectID="0/4c8e57" creationTime="1798101600953"
+      modifiedBy="root">
+  <TRANSPORT/>
+  <PITCHSEQUENCE>
+    <PITCH startBeat="0.0" pitch="60"/>
+  </PITCHSEQUENCE>
+  <TEMPOSEQUENCE>
+    <TEMPO startBeat="0.0" bpm="120.0" curve="1.0"/>
+    <TIMESIG numerator="4" denominator="4" startBeat="0.0"/>
+  </TEMPOSEQUENCE>
+  <VIDEO/>
+  <CLICKTRACK level="0.6000000238418579"/>
+  <MASTERVOLUME>
+    <PLUGIN type="volume" id="1001" enabled="1">
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+  </MASTERVOLUME>
+  <RACKS/>
+  <MASTERPLUGINS/>
+  <TRACKCOMPS/>
+  <ARRANGERTRACK name="Arranger" id="1003"/>
+  <CHORDTRACK name="Chord" id="1005"/>
+  <MARKERTRACK id="1002" name="Marker"/>
+  <TEMPOTRACK name="Global" id="1004">
+    <MODIFIERS/>
+  </TEMPOTRACK>
+  <MASTERTRACK name="Master" id="1006">
+    <MODIFIERS/>
+  </MASTERTRACK>
+  <TRACK id="1007" name="Sweep" dawRef="1">
+    <MODIFIERS>
+      <DAW_MODULATOR dawModulator="macro" name="Sweep" id="1013" remapOnTempoChange="1"
+                     dawRef="1" dawMacro="1">
+        <MODIFIERASSIGNMENTS/>
+        <DAW_VALUES value="49.70000076293945"/>
+      </DAW_MODULATOR>
+      <DAW_MODULATOR dawModulator="lfo" id="1014" remapOnTempoChange="1" dawRef="2">
+        <MODIFIERASSIGNMENTS/>
+        <DAW_VALUES length="16.0"/>
+      </DAW_MODULATOR>
+    </MODIFIERS>
+    <OUTPUTDEVICES>
+      <DEVICE name="(default audio output)"/>
+    </OUTPUTDEVICES>
+    <CLIPSLOTS/>
+    <PLUGIN type="dawDevice" dawDeviceType="humanise" id="1010" enabled="1"
+            remapOnTempoChange="1" dawRef="1" dawPresetChain="1" dawStartsPresetChain="1">
+      <DAW_VALUES time="20.0"/>
+      <MODIFIERASSIGNMENTS>
+        <DAW_MODULATOR source="1013" paramID="time" value="0.6000000238418579" offset="-0.4000000059604645"
+                       curve="-0.339345395565033"/>
+      </MODIFIERASSIGNMENTS>
+    </PLUGIN>
+    <PLUGIN type="dawDevice" dawDeviceType="wavetable" id="1011" enabled="1"
+            remapOnTempoChange="1" dawRef="2" dawPresetChain="1">
+      <DAW_VALUES osc1.table="48.0" osc1.randomPhase="0.0"/>
+      <MODIFIERASSIGNMENTS/>
+      <DAW_TEXTS/>
+      <DAW_FILES/>
+    </PLUGIN>
+    <PLUGIN type="dawDevice" dawDeviceType="modulation" id="1012" enabled="1"
+            remapOnTempoChange="1" dawRef="3" dawPresetChain="1">
+      <DAW_VALUES type="4.0" centre="700.0" feedback="70.0"/>
+      <MODIFIERASSIGNMENTS>
+        <DAW_MODULATOR source="1013" paramID="centre" value="0.4541315138339996" offset="-0.1485501825809479"
+                       curve="0.3397956788539886"/>
+        <DAW_MODULATOR source="1014" paramID="centre" value="0.300000011920929" curve="0.0"/>
+      </MODIFIERASSIGNMENTS>
+    </PLUGIN>
+    <PLUGIN type="volume" id="1008" enabled="1" remapOnTempoChange="1">
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+    <PLUGIN type="level" id="1009" enabled="1"/>
+    <MIDICLIP name="Sweep" start="0.0" length="6.0" offset="0.0" id="1015"
+              sync="0" currentTake="0" speed="1.0" colour="ff55ff00" dawRef="1"
+              dawPattern="1" proxyAllowed="0" originalLength="12.0" loopStartBeats="0.0"
+              loopLengthBeats="12.0">
+      <AUTOMATIONCURVES/>
+      <QUANTISATION/>
+      <GROOVE/>
+      <SEQUENCE ver="1" channelNumber="1"/>
+    </MIDICLIP>
+  </TRACK>
+  <SCENES/>
+  <DAW_PROJECT lasttrack="1" lastdevice="3" lastmodulator="2" lastpattern="1"
+               lastclip="1" formatVersion="1"/>
+  <DAW_PATTERNS>
+    <DAW_PATTERN dawRef="1" name="Sweep" owner="1007" length="46080">
+      <DAW_LANE channel="1007">
+        <DAW_NOTE start="0" length="15360" pitch="48" velocity="100"/>
+        <DAW_NOTE start="15360" length="15360" pitch="52" velocity="100"/>
+        <DAW_NOTE start="30720" length="15360" pitch="43" velocity="100"/>
+      </DAW_LANE>
+    </DAW_PATTERN>
+  </DAW_PATTERNS>
+  <DAW_SECTIONS/>
+</EDIT>
