@@ -12,8 +12,11 @@
         daw_plugin_check <name> [--window]      checks one; with --window also its own window */
 int main (int count, char** arguments)
 {
+    // What JUCE asks to see whether it may handle errors of the X server, which would end this program otherwise.
+    juce::JUCEApplicationBase::createInstance = []() -> juce::JUCEApplicationBase* { return nullptr; };
     daw::MessageThread messageThread;
-    const juce::StringArray all (arguments + 1, count - 1);
+    juce::StringArray all;
+    for (int i = 1; i < count; ++i) all.add (juce::String::fromUTF8 (arguments[i]));
 
     if (daw::plugins::startScanProcess (all.joinIntoString (" ")))
     {

@@ -1,8 +1,8 @@
 #pragma once
 
 #include "ai/Proposals.h"
+#include "../TestEngine.h"
 #include "devices/Catalog.h"
-#include "engine/EngineHost.h"
 #include "ui/devices/DevicesView.h"
 #include "ui/mixer/MixerView.h"
 #include "ui/notes/NotesView.h"
@@ -17,7 +17,7 @@ namespace daw::test
 struct UiFixture
 {
     explicit UiFixture (const std::string& script = {})
-        : engine (createEngine ("AINativeDAW-tests")), session (createProject (*engine)), transport (session.project())
+        : engine (createTestEngine()), session (createProject (*engine)), transport (session.project())
     {
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
         ui::motion::isReduced = true;

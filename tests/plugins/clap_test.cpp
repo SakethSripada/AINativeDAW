@@ -6,6 +6,7 @@
 #include "ui/PendingMessages.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
+#include <thread>
 
 using namespace daw;
 using Catch::Approx;
@@ -172,6 +173,53 @@ TEST_CASE_METHOD (Fixture, "an output of a plugin gets a track of its own", "[pl
     }
 }
 
+TEST_CASE_METHOD (Fixture, "outputs are copied with their plugin, and make no loop behind its back", "[plugins][clap][outputs]")
+{
+    run ("k = track.add('Keys'); d = device.add(k, 'Test Tone'); low = device.output(d, 'Low'); track.group('Kit', [k, low])");
+
+    SECTION ("the copy of a group plays its own plugin")
+    {
+        run ("track.copy(t3)");
+        CHECK_THAT (read ("tracks"), ContainsSubstring ("output=d1:2") && ContainsSubstring ("output=d2:2"));
+    }
+
+    SECTION ("a plugin that is missing is still part of the way that the sound takes")
+    {
+        juce::TemporaryFile file (projectfile::extension);
+        REQUIRE (projectfile::save (session.project(), file.getFile()));
+        plugins::PluginLibrary::of (*engine).refuse (*plugins::PluginLibrary::of (*engine).find ("Test Tone"));
+        auto opened = projectfile::open (*engine, file.getFile());
+        REQUIRE (opened);
+        commands::Session without (std::move (*opened));
+        const auto looped = without.run ("send.add(t2, to=t1)", {});
+        REQUIRE_FALSE (looped);
+        CHECK_THAT (looped.error().message, ContainsSubstring ("feedback loop"));
+    }
+}
+
+TEST_CASE_METHOD (Fixture, "presets are kept by maker and name, and mistakes are explained", "[plugins][clap][presets]")
+{
+    run ("k = track.add('Keys'); d = device.add(k, 'Test Echo'); d.Level = 30%");
+    auto& plugin = dynamic_cast<te::ExternalPlugin&> (*session.project().device (1));
+
+    // A plugin can leave out its maker, or call itself anything.
+    plugin.desc.manufacturerName = "";
+    plugin.desc.name = "../../Elsewhere";
+    const auto root = engine->getPropertyStorage().getPropertiesFile().getFile().getSiblingFile ("Plugin presets");
+    run ("plugin.savePreset(d1, 'Quiet')");
+    const auto saved = root.findChildFiles (juce::File::findFiles, true, "Quiet.pluginpreset");
+    REQUIRE (saved.size() == 1);
+
+    run ("d1.Level = 80%; plugin.preset(d1, 'quiet')");
+    CHECK (read ("d1.Level") == "d1.Level=\"30 %\"");
+
+    REQUIRE (saved[0].replaceWithText ("xx"));
+    CHECK_THAT (errorFrom ("plugin.preset(d1, 'quiet')"), ContainsSubstring ("may be damaged"));
+    CHECK_THAT (errorFrom ("plugin.savePreset(d1, 'A/B')"), ContainsSubstring ("can't be the name of a file"));
+    CHECK_THAT (errorFrom ("plugin.savePreset(d1, '~x')"), ContainsSubstring ("can't be the name of a file"));
+    saved[0].getParentDirectory().getParentDirectory().deleteRecursively();
+}
+
 TEST_CASE_METHOD (Fixture, "what a CLAP plugin saves comes back, also what no parameter shows", "[plugins][clap]")
 {
     run ("k = track.add('Keys'); e = device.add(k, 'Test Echo'); e.Level = 30%; e.'Next secret' = '100 %'");
@@ -219,6 +267,42 @@ TEST_CASE_METHOD (Fixture, "parameters that a plugin gets later can be used", "[
     run ("d1.width = 50%");
     CHECK (read ("d1.width") == "d1.width=\"50 %\"");
     CHECK_THAT (read ("d1.Level.automation"), ContainsSubstring ("50 %"));
+}
+
+TEST_CASE_METHOD (Fixture, "a plugin's parameters are never replaced while sound is worked out", "[plugins][clap]")
+{
+    run ("k = track.add('Keys'); device.add(k, 'Test Tone')");
+    auto& instance = *dynamic_cast<te::ExternalPlugin&> (*session.project().device (1)).getAudioPluginInstance();
+    CHECK (instance.getParameters().size() == 2);
+
+    // Stands in for a long block, in which automation sets the parameters.
+    std::atomic<bool> hasBegun { false };
+    std::atomic<int> atTheEnd { 0 };
+    std::thread audio ([&]
+    {
+        const juce::ScopedLock block (engine->getDeviceManager().deviceManager.getAudioCallbackLock());
+        hasBegun = true;
+        juce::Thread::sleep (500);
+        atTheEnd = instance.getParameters().size();
+    });
+
+    while (! hasBegun) juce::Thread::sleep (1);
+    run ("d1.shape = square");
+    test::handleMessagesFor (800);
+    audio.join();
+    CHECK (atTheEnd == 2);
+    CHECK (instance.getParameters().size() == 3);
+}
+
+TEST_CASE_METHOD (Fixture, "a value that a CLAP plugin sets itself arrives", "[plugins][clap]")
+{
+    run ("k = track.add('Keys'); d = device.add(k, 'Test Tone'); d.shape = square");
+    test::handleMessagesFor (300);
+    CHECK (read ("d1.Level") == "d1.Level=\"100 %\"");
+    run ("d1.width = 100%");
+    session.project().edit().flushState();
+    test::handleMessagesFor (300);
+    CHECK (read ("d1.Level") == "d1.Level=\"50 %\"");
 }
 
 TEST_CASE_METHOD (Fixture, "a plugin knows where it is in the song", "[plugins][clap]")

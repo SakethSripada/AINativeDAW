@@ -2,11 +2,6 @@
 #include "clap/ClapFormat.h"
 #include <juce_audio_processors_headless/format_types/juce_LV2Resources.h>
 
-#if JUCE_LINUX || JUCE_BSD
- #include <dlfcn.h>
- #include <link.h>
-#endif
-
 namespace daw::plugins
 {
 namespace
@@ -57,19 +52,6 @@ std::unique_ptr<juce::AudioPluginFormat> createFormat (const juce::String& name)
     if (name == "AudioUnit") return std::make_unique<juce::AudioUnitPluginFormat>();
    #endif
     return {};
-}
-
-void keepLv2CodeLoaded()
-{
-   #if JUCE_LINUX || JUCE_BSD
-    std::vector<std::string> files;
-    dl_iterate_phdr ([] (dl_phdr_info* info, size_t, void* list)
-    {
-        if (const std::string file (info->dlpi_name); file.find (".lv2/") != std::string::npos) static_cast<std::vector<std::string>*> (list)->push_back (file);
-        return 0;
-    }, &files);
-    for (auto& file : files) dlopen (file.c_str(), RTLD_NOW | RTLD_NOLOAD | RTLD_NODELETE);
-   #endif
 }
 
 void readLv2Kinds (juce::AudioPluginFormat& format)

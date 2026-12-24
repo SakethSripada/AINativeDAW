@@ -38,6 +38,19 @@ void crashQuietly()
    #endif
 }
 
+/** JUCE takes each byte of an LV2 plugin's texts for a letter, which breaks every accent. */
+juce::String readAgain (const juce::String& text)
+{
+    std::string bytes;
+    for (auto c = text.getCharPointer(); ! c.isEmpty(); ++c)
+    {
+        if (*c > 0xff) return text;
+        bytes += (char) *c;
+    }
+
+    return juce::CharPointer_UTF8::isValidString (bytes.c_str(), (int) bytes.size()) ? juce::String::fromUTF8 (bytes.c_str(), (int) bytes.size()) : text;
+}
+
 int processNumber()
 {
    #if JUCE_WINDOWS
@@ -138,7 +151,12 @@ private:
             if (examined != nullptr) examined->findAllTypesForFile (found, file);
             juce::XmlElement answer (foundTag);
             answer.setAttribute ("id", id);
-            for (auto* d : found) answer.addChildElement (d->createXml().release());
+            for (auto* d : found)
+            {
+                if (d->pluginFormatName == "LV2") d->manufacturerName = readAgain (d->manufacturerName);
+                answer.addChildElement (d->createXml().release());
+            }
+
             sendMessageToCoordinator (toMessage (answer));
         };
 

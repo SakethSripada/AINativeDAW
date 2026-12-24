@@ -7,22 +7,30 @@ juce::ValueTree PluginOutput::createState (int device, int bus)
     return te::createValueTree (te::IDs::PLUGIN, te::IDs::type, xmlTypeName, ids::outputOf, device, ids::outputNumber, bus);
 }
 
-PluginOutput::Source PluginOutput::findSource() const
+te::ExternalPlugin* PluginOutput::findPlugin() const
 {
-    const int wanted = device();
-
     for (auto* track : te::getAllTracks (edit))
         for (auto* plugin : track->pluginList)
-            if (auto* external = dynamic_cast<te::ExternalPlugin*> (plugin); external != nullptr && Project::numberOf (external->state) == wanted)
-            {
-                auto* instance = external->getAudioPluginInstance();
-                if (instance == nullptr || bus() < 0 || bus() >= instance->getBusCount (false)) return {};
-                Source source { external, 0, instance->getChannelCountOfBus (false, bus()) };
-                for (int i = 0; i < bus(); ++i) source.firstChannel += instance->getChannelCountOfBus (false, i);
-                return source;
-            }
+            if (auto* external = dynamic_cast<te::ExternalPlugin*> (plugin); external != nullptr && Project::numberOf (external->state) == device()) return external;
 
-    return {};
+    return nullptr;
+}
+
+te::Track* PluginOutput::findSourceTrack() const
+{
+    auto* plugin = findPlugin();
+    return plugin != nullptr ? plugin->getOwnerTrack() : nullptr;
+}
+
+PluginOutput::Source PluginOutput::findSource() const
+{
+    auto* plugin = findPlugin();
+    auto* instance = plugin != nullptr ? plugin->getAudioPluginInstance() : nullptr;
+    if (instance == nullptr || bus() < 0 || bus() >= instance->getBusCount (false)) return {};
+
+    Source source { plugin, 0, instance->getChannelCountOfBus (false, bus()) };
+    for (int i = 0; i < bus(); ++i) source.firstChannel += instance->getChannelCountOfBus (false, i);
+    return source;
 }
 
 namespace outputs

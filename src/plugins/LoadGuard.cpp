@@ -1,35 +1,79 @@
 #include "LoadGuard.h"
+#include <map>
 
 namespace daw::plugins
 {
 namespace
 {
+/** Programs that run at the same time each have a number of their own in the names of their notes, and a lock on
+    it. The system lets go of the lock however a program ends, which tells a note that was left behind. */
+constexpr int numNumbers = 16;
+
+struct Number
+{
+    int number = 0;
+    std::unique_ptr<juce::InterProcessLock> lock;
+};
+
 juce::File folderOf (te::Engine& engine)        { return engine.getPropertyStorage().getPropertiesFile().getFile().getSiblingFile ("Loading"); }
-juce::String lockNameOf (const juce::File& note) { return "AINativeDAW-" + juce::String::toHexString (note.getFullPathName().hashCode64()); }
+
+std::unique_ptr<juce::InterProcessLock> tryLock (const juce::File& folder, int number)
+{
+    auto lock = std::make_unique<juce::InterProcessLock> ("AINativeDAW-" + juce::String::toHexString (folder.getFullPathName().hashCode64()) + "-" + juce::String (number));
+    return lock->enter (0) ? std::move (lock) : nullptr;
+}
+
+/** The numbers of this program, one for each folder of settings. They are kept until it ends. */
+std::map<juce::String, Number>& ownNumbers()
+{
+    static std::map<juce::String, Number> numbers;
+    return numbers;
+}
+
+const Number* ownNumber (const juce::File& folder)
+{
+    auto& own = ownNumbers()[folder.getFullPathName()];
+    for (int i = 0; own.lock == nullptr && i < numNumbers; ++i) own = { i, tryLock (folder, i) };
+    return own.lock != nullptr ? &own : nullptr;
+}
 }
 
 LoadGuard::LoadGuard (te::Engine& engine, const juce::PluginDescription& d)
-    : note (folderOf (engine).getChildFile (juce::Uuid().toString() + ".xml")), lock (lockNameOf (note))
 {
-    // The system lets go of the lock however the program ends, which tells a note that was left behind.
-    if (lock.enter (0) && folderOf (engine).createDirectory()) d.createXml()->writeTo (note);
+    const auto folder = folderOf (engine);
+    const auto* own = ownNumber (folder);
+    if (own == nullptr || ! folder.createDirectory()) return;
+
+    static int count = 0;
+    note = folder.getChildFile (juce::String (own->number) + "-" + juce::String (++count) + ".xml");
+    juce::FileOutputStream out (note);
+    if (out.openedOk()) d.createXml()->writeTo (out);
 }
 
 LoadGuard::~LoadGuard()                         { note.deleteFile(); }
 
 std::vector<juce::PluginDescription> LoadGuard::takeCulprits (te::Engine& engine)
 {
+    const auto folder = folderOf (engine);
     std::vector<juce::PluginDescription> found;
 
-    for (auto& file : folderOf (engine).findChildFiles (juce::File::findFiles, false, "*.xml"))
+    for (int number = 0; number < numNumbers; ++number)
     {
-        juce::InterProcessLock left (lockNameOf (file));
-        if (! left.enter (0)) continue;
+        const auto notes = folder.findChildFiles (juce::File::findFiles, false, juce::String (number) + "-*.xml");
+        if (notes.isEmpty()) continue;
 
-        if (const auto xml = juce::parseXML (file))
-            if (juce::PluginDescription d; d.loadFromXml (*xml)) found.push_back (d);
+        // This program could lock its own number again, and would let go of it afterward.
+        const auto own = ownNumbers().find (folder.getFullPathName());
+        if (own != ownNumbers().end() && own->second.lock != nullptr && own->second.number == number) continue;
+        const auto lock = tryLock (folder, number);
+        if (lock == nullptr) continue;
 
-        file.deleteFile();
+        for (auto& file : notes)
+        {
+            if (const auto xml = juce::parseXML (file))
+                if (juce::PluginDescription d; d.loadFromXml (*xml)) found.push_back (d);
+            file.deleteFile();
+        }
     }
 
     return found;

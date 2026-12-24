@@ -119,6 +119,53 @@ TEST_CASE_METHOD (Fixture, "plugins that were uninstalled go, and a search in th
     CHECK_FALSE (names().contains ("Test Tone"));
 }
 
+TEST_CASE_METHOD (Fixture, "two copies of the program keep each other's changes", "[plugins]")
+{
+    PluginLibrary other (*engine);
+    library.setUserFolders (juce::FileSearchPath (folder.getFullPathName()));
+
+    juce::PluginDescription crashed;
+    crashed.name = "Old Reverb";
+    crashed.pluginFormatName = "VST3";
+    crashed.fileOrIdentifier = folder.getChildFile ("Old Reverb.vst3").getFullPathName();
+    other.refuse (crashed);
+    CHECK (other.userFolders().getNumPaths() == 1);
+
+    const PluginLibrary next (*engine);
+    CHECK (next.userFolders().getNumPaths() == 1);
+    CHECK (next.blocked().size() == 1);
+}
+
+TEST_CASE_METHOD (Fixture, "plugins go with their folder, and when nobody recorded where they were", "[plugins][scan]")
+{
+    put ("good.clap");
+    library.setUserFolders (juce::FileSearchPath (folder.getFullPathName()));
+    juce::PluginDescription old;
+    old.name = "Gone Synth";
+    old.pluginFormatName = "VST3";
+    old.fileOrIdentifier = "/nowhere/Gone Synth.vst3";
+    engine->getPluginManager().knownPluginList.addType (old);
+
+    library.scanNow ({ .limit = std::chrono::seconds (5) });
+    CHECK (names().contains ("Test Tone"));
+    CHECK_FALSE (names().contains ("Gone Synth"));
+
+    library.setUserFolders ({});
+    CHECK_FALSE (names().contains ("Test Tone"));
+}
+
+#if ! JUCE_WINDOWS
+TEST_CASE_METHOD (Fixture, "links in plugin folders are followed once", "[plugins][scan]")
+{
+    const auto inner = folder.getChildFile ("inner");
+    REQUIRE (inner.createDirectory());
+    REQUIRE (folder.createSymbolicLink (inner.getChildFile ("again"), false));
+    REQUIRE (folder.getChildFile ("noise.clap").replaceWithText ("this is not a program"));
+    CHECK (scan().blocked.size() == 1);
+    CHECK (library.blocked().size() == 1);
+}
+#endif
+
 TEST_CASE_METHOD (Fixture, "a search is started, watched and stopped by commands", "[plugins][scan]")
 {
     put ("hang.clap");
@@ -151,9 +198,17 @@ TEST_CASE_METHOD (Fixture, "a plugin that took the program down isn't loaded aga
         REQUIRE (note.isNotEmpty());
     }
 
-    REQUIRE (notes.getChildFile ("left.xml").replaceWithText (note));
+    REQUIRE (notes.getChildFile ("15-1.xml").replaceWithText (note));
     PluginLibrary next (*engine);
-    CHECK_FALSE (notes.getChildFile ("left.xml").exists());
+    CHECK_FALSE (notes.getChildFile ("15-1.xml").exists());
+
+    // What this program is loading itself is nobody's fault yet.
+    {
+        const LoadGuard guard (*engine, tone);
+        CHECK (LoadGuard::takeCulprits (*engine).empty());
+        CHECK (notes.getNumberOfChildFiles (juce::File::findFiles, "*.xml") == 1);
+    }
+
     REQUIRE (next.blocked().size() == 1);
     CHECK (next.blocked().front().name == "Test Tone");
     CHECK_THAT (next.blocked().front().explanation(), ContainsSubstring ("while it was loaded"));

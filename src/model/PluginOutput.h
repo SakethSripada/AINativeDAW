@@ -25,6 +25,9 @@ public:
     struct Source { te::ExternalPlugin* plugin = nullptr; int firstChannel = 0, numChannels = 0; };
     Source findSource() const;
 
+    /** The track that the plugin is on, also when it isn't loaded. */
+    te::Track* findSourceTrack() const;
+
     juce::String getName() const override                       { return "Plugin output"; }
     juce::String getPluginType() override                       { return xmlTypeName; }
     juce::String getSelectableDescription() override            { return getName(); }
@@ -35,6 +38,9 @@ public:
     void initialise (const te::PluginInitialisationInfo&) override {}
     void deinitialise() override {}
     void applyToBuffer (const te::PluginRenderContext&) override {}
+
+private:
+    te::ExternalPlugin* findPlugin() const;
 };
 
 namespace outputs

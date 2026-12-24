@@ -1564,7 +1564,7 @@ index 58f610f..d158a75 100644
  
          valueChangedByPlugin();
 diff --git a/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp b/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp
-index 9b10781..b0cc7aa 100644
+index 9b10781..993be12 100644
 --- a/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp
 +++ b/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp
 @@ -70,6 +70,22 @@ private:
@@ -1590,18 +1590,43 @@ index 9b10781..b0cc7aa 100644
      void updateFromPlugin()
      {
          TRACKTION_ASSERT_MESSAGE_THREAD
-@@ -104,6 +120,10 @@ private:
-                     p->registerAsListener();
-                 }
+@@ -92,17 +108,27 @@ private:
+                 plugin.edit.getTransport().triggerClearDevicesOnStop(); // This will fully re-initialise plugins
              }
+ 
+-            pi->refreshParameterList();
+-
+-            // refreshParameterList can delete the AudioProcessorParameter that our ExternalAutomatableParameters
+-            // are listening too so re-attach any possibly deleted listeners here
+-            for (auto p : plugin.autoParamForParamNumbers)
+             {
+-                if (p != nullptr)
++                // DAW: automation sets values from the audio callback, which mustn't meet a list that is being replaced
++                const juce::ScopedLock noCallback (plugin.engine.getDeviceManager().deviceManager.getAudioCallbackLock());
++                const juce::ScopedLock noBlock (plugin.processMutex);
 +
-+            // DAW: a plugin can get other parameters while it runs, such as those of a patch it loads
-+            if (! hasSameParameters (*pi))
-+                plugin.buildParameterList();
++                pi->refreshParameterList();
++
++                // refreshParameterList can delete the AudioProcessorParameter that our ExternalAutomatableParameters
++                // are listening too so re-attach any possibly deleted listeners here
++                for (auto p : plugin.autoParamForParamNumbers)
+                 {
+-                    p->unregisterAsListener();
+-                    p->registerAsListener();
++                    if (p != nullptr)
++                    {
++                        p->unregisterAsListener();
++                        p->registerAsListener();
++                    }
+                 }
++
++                // DAW: a plugin can get other parameters while it runs, such as those of a patch it loads
++                if (! hasSameParameters (*pi))
++                    plugin.buildParameterList();
+             }
          }
          else
-         {
-@@ -679,6 +699,8 @@ ExternalPlugin::ExternalPlugin (PluginCreationInfo info)  : Plugin (info)
+@@ -679,6 +705,8 @@ ExternalPlugin::ExternalPlugin (PluginCreationInfo info)  : Plugin (info)
      setEnabled (state.getProperty (IDs::enabled, true));
      desc.name = state[IDs::name];
      desc.manufacturerName = state[IDs::manufacturer];
@@ -1610,7 +1635,7 @@ index 9b10781..b0cc7aa 100644
      identiferString = createIdentifierString (desc);
  
      initialiseFully();
-@@ -694,6 +716,8 @@ juce::ValueTree ExternalPlugin::create (Engine&, const juce::PluginDescription&
+@@ -694,6 +722,8 @@ juce::ValueTree ExternalPlugin::create (Engine&, const juce::PluginDescription&
                                IDs::name, desc.name,
                                IDs::manufacturer, desc.manufacturerName);
  
@@ -1619,7 +1644,7 @@ index 9b10781..b0cc7aa 100644
      return v;
  }
  
-@@ -722,6 +746,23 @@ void ExternalPlugin::initialiseFully()
+@@ -722,6 +752,22 @@ void ExternalPlugin::initialiseFully()
      }
  }
  
@@ -1636,14 +1661,13 @@ index 9b10781..b0cc7aa 100644
 +    pi.prepareToPlay (sampleRate, blockSize);
 +
 +    for (size_t i = 0; i < values.size(); ++i)
-+        if (auto parameter = pi.getParameters()[(int) i]; parameter->getValue() != values[i])
-+            parameter->setValue (values[i]);
++        pi.getParameters()[(int) i]->setValue (values[i]);
 +}
 +
  void ExternalPlugin::forceFullReinitialise()
  {
      TransportControl::ScopedPlaybackRestarter restarter (edit.getTransport());
-@@ -745,7 +786,7 @@ void ExternalPlugin::forceFullReinitialise()
+@@ -745,7 +791,7 @@ void ExternalPlugin::forceFullReinitialise()
  
      if (isInstancePrepared)
          if (auto pi = getAudioPluginInstance(); pi->getSampleRate() > 0 && pi->getBlockSize() > 0)
@@ -1652,7 +1676,7 @@ index 9b10781..b0cc7aa 100644
  
      edit.restartPlayback();
      SelectionManager::refreshAllPropertyPanelsShowing (*this);
-@@ -765,6 +806,7 @@ void ExternalPlugin::buildParameterList()
+@@ -765,6 +811,7 @@ void ExternalPlugin::buildParameterList()
      autoParamForParamNumbers.clear();
      clearParameterList();
      std::unordered_map<std::string, int> alreadyUsedParamNames;
@@ -1660,7 +1684,7 @@ index 9b10781..b0cc7aa 100644
  
      addAutomatableParameter (dryGain);
      addAutomatableParameter (wetGain);
-@@ -803,15 +845,15 @@ void ExternalPlugin::buildParameterList()
+@@ -803,15 +850,15 @@ void ExternalPlugin::buildParameterList()
                  // Just use the index for the ID for now until this has been added to JUCE
                  auto parameterID = juce::String (i);
  
@@ -1684,7 +1708,7 @@ index 9b10781..b0cc7aa 100644
                  }
                  else if (auto paramWithID = dynamic_cast<juce::AudioProcessorParameterWithID*> (parameter))
                  {
-@@ -920,6 +962,25 @@ std::unique_ptr<juce::PluginDescription> ExternalPlugin::findMatchingPlugin() co
+@@ -920,6 +967,25 @@ std::unique_ptr<juce::PluginDescription> ExternalPlugin::findMatchingPlugin() co
          return "";
      };
  
@@ -1710,7 +1734,7 @@ index 9b10781..b0cc7aa 100644
      // If that fails, retry with format inferred from file extension
      {
          auto descWithFormat = desc;
-@@ -1049,11 +1110,45 @@ void ExternalPlugin::selectableAboutToBeDeleted()
+@@ -1049,11 +1115,95 @@ void ExternalPlugin::selectableAboutToBeDeleted()
  }
  
  //==============================================================================
@@ -1746,6 +1770,56 @@ index 9b10781..b0cc7aa 100644
 +    pi->processBlock (silence, noNotes);
 +}
 +
++/** DAW: JUCE's LV2 host reads back the plugin's ports after restoring its settings, but not the parameters
++    that a plugin has besides, which are named by an address. They would show, and save, something else. */
++static juce::Array<juce::HostedAudioProcessorParameter*> getParametersWithoutPorts (juce::AudioPluginInstance& pi)
++{
++    juce::Array<juce::HostedAudioProcessorParameter*> found;
++
++    if (pi.getPluginDescription().pluginFormatName == "LV2")
++        for (auto parameter : pi.getParameters())
++            if (auto hosted = dynamic_cast<juce::HostedAudioProcessorParameter*> (parameter))
++                if (hosted->getParameterID().startsWith ("des:"))
++                    found.add (hosted);
++
++    return found;
++}
++
++static const juce::Identifier valuesWithoutPorts ("valuesWithoutPorts");
++
++static void saveValuesWithoutPorts (juce::AudioPluginInstance& pi, juce::ValueTree& state)
++{
++    juce::StringArray lines;
++
++    for (auto parameter : getParametersWithoutPorts (pi))
++        lines.add (juce::String (parameter->getValue()) + " " + parameter->getParameterID());
++
++    if (lines.isEmpty())
++        state.removeProperty (valuesWithoutPorts, nullptr);
++    else
++        state.setProperty (valuesWithoutPorts, lines.joinIntoString ("\n"), nullptr);
++}
++
++static void restoreValuesWithoutPorts (juce::AudioPluginInstance& pi, const juce::ValueTree& state)
++{
++    std::map<juce::String, float> values;
++
++    for (auto& line : juce::StringArray::fromLines (state[valuesWithoutPorts].toString()))
++        values[line.fromFirstOccurrenceOf (" ", false, false)] = line.getFloatValue();
++
++    for (auto parameter : getParametersWithoutPorts (pi))
++        if (auto value = values.find (parameter->getParameterID()); value != values.end())
++        {
++            auto position = value->second;
++
++            // Whole numbers are cut off on their way to the plugin, so that 63.99999 would become 63
++            if (const auto last = (float) parameter->getNumSteps() - 1.0f; parameter->isDiscrete() && last > 0.0f)
++                position = std::min (1.0f, (std::round (position * last) + 0.25f) / last);
++
++            parameter->setValue (position);
++        }
++}
++
  void ExternalPlugin::flushPluginStateToValueTree()
  {
      Plugin::flushPluginStateToValueTree();
@@ -1757,7 +1831,7 @@ index 9b10781..b0cc7aa 100644
  
      if (desc.fileOrIdentifier.isNotEmpty())
      {
-@@ -1062,6 +1157,8 @@ void ExternalPlugin::flushPluginStateToValueTree()
+@@ -1062,6 +1212,8 @@ void ExternalPlugin::flushPluginStateToValueTree()
          itemID.writeID (state, um);
          state.setProperty (IDs::uid, getPluginUID(), um);
          state.setProperty (IDs::filename, desc.fileOrIdentifier, um);
@@ -1766,7 +1840,7 @@ index 9b10781..b0cc7aa 100644
      }
  
      if (auto pi = getAudioPluginInstance())
-@@ -1072,6 +1169,7 @@ void ExternalPlugin::flushPluginStateToValueTree()
+@@ -1072,6 +1224,7 @@ void ExternalPlugin::flushPluginStateToValueTree()
          TRACKTION_ASSERT_MESSAGE_THREAD
          juce::MemoryBlock chunk;
  
@@ -1774,7 +1848,15 @@ index 9b10781..b0cc7aa 100644
          pi->suspendProcessing (true);
          pi->getStateInformation (chunk);
          saveChangedParametersToState();
-@@ -1095,7 +1193,7 @@ void ExternalPlugin::flushBusesLayoutToValueTree()
+@@ -1084,6 +1237,7 @@ void ExternalPlugin::flushPluginStateToValueTree()
+         else
+             state.removeProperty (IDs::state, um);
+ 
++        saveValuesWithoutPorts (*pi, state);        // DAW
+         flushBusesLayoutToValueTree();
+     }
+ }
+@@ -1095,7 +1249,7 @@ void ExternalPlugin::flushBusesLayoutToValueTree()
      // Save buses layout
      if (auto ap = getAudioPluginInstance())
      {
@@ -1783,7 +1865,18 @@ index 9b10781..b0cc7aa 100644
  
          auto mb = createBusesLayoutProperty (ap->getBusesLayout());
  
-@@ -1195,14 +1293,28 @@ void ExternalPlugin::initialise (const PluginInitialisationInfo& info)
+@@ -1140,6 +1294,10 @@ void ExternalPlugin::restorePluginStateFromValueTree (const juce::ValueTree& v)
+ 
+         if (chunk.getSize() > 0)
+             callBlockingCatching ([&pi, &chunk] { pi->setStateInformation (chunk.getData(), (int) chunk.getSize()); });
++
++        // DAW: some plugins take their settings in with the next block, and would save the old ones until then
++        restoreValuesWithoutPorts (*pi, v);
++        setHasNewValues();
+     }
+ }
+ 
+@@ -1195,14 +1353,28 @@ void ExternalPlugin::initialise (const PluginInitialisationInfo& info)
          // However, with VST3, releaseResources() shuts down the MIDI
          // input buses and then there is no way to get them back, which
          // breaks all synths.
@@ -1815,7 +1908,7 @@ index 9b10781..b0cc7aa 100644
          }
  
          lastSampleRate = info.sampleRate;
-@@ -1400,6 +1512,9 @@ void ExternalPlugin::applyToBuffer (const PluginRenderContext& fc)
+@@ -1400,6 +1572,9 @@ void ExternalPlugin::applyToBuffer (const PluginRenderContext& fc)
      if (playhead != nullptr)
          playhead->setCurrentContext (&fc);
  
@@ -1825,7 +1918,7 @@ index 9b10781..b0cc7aa 100644
      midiBuffer.clear();
  
      if (fc.bufferForMidiMessages != nullptr)
-@@ -1863,6 +1978,7 @@ void ExternalPlugin::startPluginInstanceCreation (const juce::PluginDescription&
+@@ -1863,6 +2038,7 @@ void ExternalPlugin::startPluginInstanceCreation (const juce::PluginDescription&
     #endif
  
      auto& dm = engine.getDeviceManager();
@@ -1833,6 +1926,15 @@ index 9b10781..b0cc7aa 100644
  
      if (requiresAsyncInstantiation (engine, description))
      {
+@@ -1871,7 +2047,7 @@ void ExternalPlugin::startPluginInstanceCreation (const juce::PluginDescription&
+         // The plugin might be deleted before the instance is created so use a weak-ref
+         engine.getPluginManager().pluginFormatManager
+             .createPluginInstanceAsync (description, dm.getSampleRate(), dm.getBlockSize(),
+-                                        [ep = makeSafeRef (*this)]
++                                        [ep = makeSafeRef (*this), guard]     // DAW: and is being loaded until then
+                                         (auto instance, auto err)
+                                         {
+                                             if (! ep)
 diff --git a/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.h b/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.h
 index 4ecc96d..5c308d7 100644
 --- a/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.h

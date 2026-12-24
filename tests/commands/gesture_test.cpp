@@ -87,7 +87,7 @@ TEST_CASE_METHOD (Fixture, "a canceled gesture leaves no trace, and redo still w
 
 TEST_CASE ("updates of a gesture reuse the first refs of a project too", "[commands][gesture]")
 {
-    const auto engine = createEngine ("AINativeDAW-tests");
+    const auto engine = test::createTestEngine();
     Session session (createProject (*engine));
     REQUIRE (session.run ("track.add('A')", {}));
     REQUIRE (session.beginGesture ("Draw clip"));

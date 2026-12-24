@@ -21,7 +21,7 @@ private:
     te::ExternalPlugin& plugin;
     juce::AudioPluginInstance* const instance;
 
-    std::vector<float> values;                          // of the parameters, as the history knows them
+    std::map<juce::String, float> values;               // of the parameters by their ids, as the history knows them
     juce::MemoryBlock settings;
     bool isSteady = false;                              // two looks at the settings give the same bytes
 
@@ -35,13 +35,14 @@ private:
 
     void remember();
     void ignoreForAWhile();
-    std::vector<int> movedParameters() const;
+    std::vector<te::AutomatableParameter*> movedParameters() const;
 
     void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override;
     void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override;
     void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor*, int) override;
     void audioProcessorParameterChangeGestureEnd (juce::AudioProcessor*, int) override;
     void projectChanged (const commands::Step&) override;
+    void aboutToUndo() override                         { finish(); }
     void timerCallback() override;
 };
 }

@@ -5,6 +5,7 @@
 #include "commands/SendCommands.h"
 #include "commands/SoloCommands.h"
 #include "model/Patterns.h"
+#include "model/PluginOutput.h"
 #include "notation/Pitch.h"
 
 namespace daw::commands
@@ -87,7 +88,7 @@ void removeLanes (Transaction& t, const te::Track& deleted)
 void separateCopy (Transaction& t, te::Track& source, te::Track& copy)
 {
     std::map<juce::String, te::Track*> copies;
-    std::map<int, int> numbers;             // of the tracks, from old to new
+    std::map<int, int> numbers, devices;    // of the tracks and their devices, from old to new
     std::vector<te::Track*> sources { &source }, targets { &copy };
 
     for (auto* child : source.getAllSubTracks (true)) sources.push_back (child);
@@ -100,7 +101,12 @@ void separateCopy (Transaction& t, te::Track& source, te::Track& copy)
         copies[sources[i]->itemID.toString()] = &target;
 
         const auto ref = t.project.assignRef (target.state, Kind::track);
-        for (auto* device : t.project.devicesOn (ref)) t.project.assignRef (device->state, Kind::device);
+        for (auto* device : t.project.devicesOn (ref))
+        {
+            const int old = Project::numberOf (device->state);
+            devices[old] = t.project.assignRef (device->state, Kind::device).number;
+        }
+
         for (auto* send : t.project.sendsOn (ref))     t.project.assignRef (send->state, Kind::device);
         for (auto* m : t.project.modulatorsOn (ref))   t.project.assignRef (m->state, Kind::modulator);
         numbers[Project::numberOf (sources[i]->state)] = ref.number;
@@ -119,6 +125,12 @@ void separateCopy (Transaction& t, te::Track& source, te::Track& copy)
     for (auto* target : targets)
         if (const auto source = copies.find (target->state[ids::chokedBy].toString()); source != copies.end())
             target->state.setProperty (ids::chokedBy, source->second->itemID.toVar(), nullptr);
+
+    // A track that plays an output of a plugin follows the plugin that was copied with it.
+    for (auto* target : targets)
+        if (auto* output = outputs::playedBy (*target))
+            if (const auto number = devices.find (output->device()); number != devices.end())
+                output->state.setProperty (ids::outputOf, number->second, nullptr);
 
     // Sends between tracks that were copied together stay between the copies. Others still go to
     // the original, and nothing is sent to a copy that wasn't sent to it before.
