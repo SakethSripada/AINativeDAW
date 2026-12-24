@@ -325,7 +325,7 @@ void ClipperWaves::draw (juce::Graphics& g)
 ClipperView::ClipperView (std::unique_ptr<ShownDevice> d) : DeviceView (std::move (d))
 {
     addAndMakeVisible (waves);
-    addKnobs ({ { "input", "Input" }, { "ceiling", "Ceiling" }, { "knee", "Knee" }, { "lowSplit", "Low split" }, { "highSplit", "High split" }, { "mix", "Mix" }, { "output", "Output" } });
+    addKnobs ({ { "input", "Input" }, { "ceiling", "Ceiling" }, { "knee", "Knee" }, { "link", "Link" }, { "lowSplit", "Low split" }, { "highSplit", "High split" }, { "mix", "Mix" }, { "output", "Output" } });
     addChoice ("bands", "Bands");
     addChoice ("quality", "Oversampling");
     addSwitch ("levelMatch", "Level match");
@@ -345,7 +345,7 @@ void ClipperView::resized()
     auto area = getLocalBounds().reduced (margin);
     auto choices = area.removeFromBottom (size::controlHeight);
     area.removeFromBottom (8);
-    placeKnobs (area.removeFromBottom (ParameterKnob::cellHeight), { "input", "ceiling", "knee", "lowSplit", "highSplit", "mix", "output" });
+    placeKnobs (area.removeFromBottom (ParameterKnob::cellHeight), { "input", "ceiling", "knee", "link", "lowSplit", "highSplit", "mix", "output" });
     area.removeFromBottom (8);
     waves.setBounds (area);
 

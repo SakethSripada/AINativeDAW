@@ -12,12 +12,14 @@ namespace daw::dsp::polysynth
 enum class FilterType
 {
     lowPass12, lowPass24, bandPass12, bandPass24, highPass12, highPass24, notch, peak, morph,
-    ladder24, ladder12, ladderBand, ladderHigh, combPlus, combMinus, formant
+    ladder24, ladder12, ladderBand, ladderHigh, combPlus, combMinus, formant,
+    diodeLow, diodeBand, analogLow12, analogLow24, analogBand, analogHigh
 };
 
 inline constexpr std::string_view filterTypeNames[] {
     "Low pass 12", "Low pass 24", "Band pass 12", "Band pass 24", "High pass 12", "High pass 24", "Notch", "Peak", "Morph",
-    "Ladder 24", "Ladder 12", "Ladder band", "Ladder high", "Comb +", "Comb -", "Formant" };
+    "Ladder 24", "Ladder 12", "Ladder band", "Ladder high", "Comb +", "Comb -", "Formant",
+    "Diode low pass", "Diode band pass", "Analog low pass 12", "Analog low pass 24", "Analog band pass", "Analog high pass" };
 
 struct FilterSettings
 {

@@ -104,9 +104,9 @@ TEST_CASE ("help on the synth is told in parts that are short", "[commands][synt
     const auto whole = commands::helpForDevice ("wavetable");
     INFO (whole);
     CHECK (whole.size() < 2500);
-    CHECK (whole.find ("parts: main, connections, filter, filter1 to filter2, env1 to env4, lfo1 to lfo6, osc1 to osc2, sub, noise") != std::string::npos);
+    CHECK (whole.find ("parts: main, connections, filter, filter1 to filter2, env1 to env4, lfo1 to lfo6, osc1 to osc2, sub, noise, osc3, sample, grain") != std::string::npos);
 
-    for (auto* part : { "main", "connections", "osc1", "osc2", "sub", "noise", "filter1", "env1", "lfo1", "osc1.table", "osc1.formula", "filter1.type" })
+    for (auto* part : { "main", "connections", "osc1", "osc2", "osc3", "sample", "grain", "sub", "noise", "filter1", "env1", "lfo1", "osc1.table", "osc1.formula", "filter1.type" })
     {
         const auto text = commands::helpForDevice (std::string ("wavetable ") + part);
         INFO (text << "\n" << text.size());

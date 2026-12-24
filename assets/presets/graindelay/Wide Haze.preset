@@ -1,0 +1,14 @@
+device = graindelay
+category = echo wide
+character = wide airy soft
+tags = vocal
+
+sync = Off
+time = 60ms
+scatter = 120ms
+grainSize = 200ms
+grainRate = 30Hz
+feedback = 25%
+spread = 100%
+mix = 35%
+output = 2.3dB

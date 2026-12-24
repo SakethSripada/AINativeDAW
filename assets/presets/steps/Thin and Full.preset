@@ -1,0 +1,8 @@
+device = steps
+category = motion sweep
+character = pulsing thin
+tags = drum mix
+
+filter = . . 55 . . . 70 .
+rate = 1/8
+smoothing = 15ms

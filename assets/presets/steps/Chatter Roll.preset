@@ -1,0 +1,8 @@
+device = steps
+category = motion repeat
+character = digital short
+tags = drum
+
+repeat = . 2 . 4 . 2 . 3
+rate = 1/8
+fade = 2ms

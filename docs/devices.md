@@ -31,6 +31,26 @@ Built-in tables are listed in `TableFormulas.h`. Projects save places in that li
 the end. Each table is built when it is first needed. The audio thread never waits: it asks a worker
 and plays the previous table until the new one is ready. Offline rendering waits.
 
+**Recorded sounds.** Next to its three oscillators the synth has two sources that play a sound: the
+sample (`sample.*`), once, in a loop or back and forth, and the grains (`grain.*`), which cut short
+pieces out of a place in the sound and lay them over each other. Each has a list of built-in sounds,
+made in code by `FactorySounds` at middle C, so that presets need no files; `sample.file` and
+`grain.file` take one of your own, whose original key is the `root`. Dropping a file on the drawing
+does the same. With `grain.scan` at 0 the place stands still, which freezes a sound; an LFO on
+`grain.position` wanders through it. Both run at the voices' rate, and their start, place, size,
+density, pitch and level can be modulated for each note.
+
+**Later parts.** Oscillator 3, the sample and the grains came after presets and projects existed. Their
+settings, texts and modulation targets stand behind the older ones, and their random numbers come from
+a branch of the voice's own, so that whatever doesn't use them sounds exactly as it did.
+
+**Filters.** The state-variable types are clean. The ladder types saturate at their input, and whistle
+in tune from about 95 % resonance. The diode types are ladders whose stages load each other: a softer
+knee, and a resonance that comes late and squelches. The analog types are state-variable filters whose
+loop gains energy near the top of the resonance; a saturation in the first integrator holds the whistle
+at one level and squashes the resonance under loud notes. All of them are solved without a delay in
+the loop, so a whistle is within 3 cents of the cutoff from 50 Hz to 10 kHz.
+
 **DC.** Each voice loses its DC before its envelope, and the sum loses it once more, both at 2 Hz so
 that the level and phase of a sub stay as they are.
 
@@ -123,6 +143,13 @@ Compressor, Multiband, Limiter, Clipper, Gate, Transient Shaper and De-esser.
   writes its `processChunk`.
 - A device that is a `HasWaves` can be drawn with `WaveHistory` (`src/ui/devices/displays`): the sound
   before in gray and after in color, with the change in level as a line.
+- The Multiband's `kind` says how it takes the sound apart. Filters have no delay and turn the phase
+  around the splits. Linear phase uses long symmetrical filters, whose bands add up to the sound itself,
+  53 to 58 ms late. Splits below 40 Hz are gentler there. Dynamic EQ doesn't cut at all: a shelf at each split follows the difference between its
+  neighbors, so at rest nothing is touched. It is gentler, and a solo there isn't complete.
+- The Clipper's `link` turns both sides down by what the louder one loses.
+- The De-esser's Spectral mode shares `SpectralGain` with the Resonance Suppressor. It takes out only the
+  whistling tones between Low and High, and only while there is an S.
 - Multiband and Clipper blend their own dry sound, because their crossovers turn the phase.
 - The Clipper lets peaks pass the ceiling a little unless `strict` is on, which brings aliases back.
 - The De-esser compares the highs with the whole sound, so it works the same at any level. Its filter
@@ -149,6 +176,24 @@ Lowers the bits and the sample rate. Smooth at 100 % adds only the overtones tha
 rate; lower values add harsher ones. Clean Input first removes what is too high for the rate.
 Logarithmic steps keep quiet sound. Follow Notes moves the rate with the notes, from middle C. A rate
 of 48 kHz switches the sampling off. The latency is 10 samples.
+
+## Step Effects
+
+The id is `steps`. Six rows of numbers act in the song's time: volume, filter, pan, pitch, repeat and reverse.
+Each row is a text, such as `volume = 100 0 60 .`, where a dot leaves a step alone. A row has 1 to 32 steps, and
+rows of different lengths drift against each other. Which step plays follows from the song's position alone, so
+a bar sounds the same after a seek and in a render. While the song stands still the sound passes unchanged.
+
+Repeat plays the beginning of a step again within it. Reverse plays backward what came just before the step,
+since what comes in it isn't known yet. Both read the same history of the song as the Time Gate, whose curves are
+the tool for anything that bends time more freely. The device is 12 samples late, for its pitch shifter.
+
+## Grain Delay
+
+The id is `graindelay`. Echoes are made of short grains. `scatter` moves each a little further back and makes
+their beat uneven; at 0 the rhythm of the sound stays. With `feedback` the grains are recorded again, so a pitch
+of 12 semitones climbs an octave with every round. `freeze` stops the recording and goes on around one moment of
+it. The loop saturates, so more than 100 % builds up without running away.
 
 ## Shifter
 

@@ -20,6 +20,7 @@
 #include "dsp/devices/fm/FmDevice.h"
 #include "dsp/devices/gate/GateDevice.h"
 #include "dsp/devices/harmony/HarmonyDevice.h"
+#include "dsp/devices/graindelay/GrainDelayDevice.h"
 #include "dsp/devices/humanize/HumanizeDevice.h"
 #include "dsp/devices/kit/KitDevice.h"
 #include "dsp/devices/limiter/LimiterDevice.h"
@@ -37,6 +38,7 @@
 #include "dsp/devices/shifter/ShifterDevice.h"
 #include "dsp/devices/slicer/Slicer.h"
 #include "dsp/devices/tape/TapeDevice.h"
+#include "dsp/devices/steps/StepsDevice.h"
 #include "dsp/devices/timegate/TimeGateDevice.h"
 #include "dsp/devices/transient/TransientDevice.h"
 #include "dsp/devices/tune/TuneDevice.h"
@@ -69,7 +71,7 @@ SampleLoader::Install prepareForSlicer (SamplePtr sample)
     return [source] (dsp::Processor& device) { static_cast<dsp::SlicerDevice&> (device).setSource (source); };
 }
 
-std::unique_ptr<dsp::Processor> makeSynth()     { return std::make_unique<dsp::WavetableDevice> (readTableFile); }
+std::unique_ptr<dsp::Processor> makeSynth()     { return std::make_unique<dsp::WavetableDevice> (readTableFile, readSoundFile); }
 std::unique_ptr<dsp::Processor> makeConvolution()       { return std::make_unique<dsp::ConvolutionDevice> (readImpulseFile); }
 std::unique_ptr<dsp::Processor> makeAmp()               { return std::make_unique<dsp::AmpDevice> (readImpulseFile); }
 
@@ -84,7 +86,7 @@ std::vector<DeviceType>& types()
         { "sampler", "Sampler", "Plays one sample across the keys: one-shots, 808s and loops", make<dsp::SamplerDevice>, "Sampled", "sample one-shot", prepareForSampler },
         { "slicer", "Slicer", "Cuts a loop into slices and puts each on its own key", make<dsp::SlicerDevice>, "Sampled", "chop loop break", prepareForSlicer },
         { "instrument", "Recorded Instrument", "Plays recorded pianos, guitars, basses, drum kits and orchestras from sound packs", make<sampled::InstrumentDevice>, "Sampled", "recorded multisample piano keys guitar strings brass sfz soundfont" },
-        { "wavetable", "Synth", "Two unison wavetable oscillators, a sub and noise through two filters, with envelopes, LFOs and connections between them", makeSynth, "Synth", "synthesizer lead pad bass pluck keys" },
+        { "wavetable", "Synth", "Three unison wavetable oscillators, a sample, grains, a sub and noise through two filters, with envelopes, LFOs and connections between them", makeSynth, "Synth", "synthesizer lead pad bass pluck keys" },
         { "fm", "FM Synth", "Eight operators that modulate each other in any way, each with its own envelope, for bells, electric pianos, basses and plucks", make<dsp::FmDevice>, "Synth", "frequency phase modulation operator digital bell synthesizer electric piano" },
         { "epiano", "Electric Piano", "Tines or reeds struck by hammers in front of pickups, modeled up to the amplifier and its tremolo", make<dsp::EpianoDevice>, "Keys", "electric piano ep tine reed stage suitcase keys rnb soul modeled" },
         { "organ", "Organ", "Tonewheels mixed by nine drawbars, with percussion, key click, vibrato and drive", make<dsp::OrganDevice>, "Keys", "tonewheel drawbar organ gospel jazz rock church keys modeled" },
@@ -115,9 +117,11 @@ std::vector<DeviceType>& types()
         { "modulation", "Modulation", "Chorus, ensemble, flanger, phaser, vibrato, tremolo, rotary speaker and doubler", make<dsp::ModulationDevice>, "Modulation", "chorus ensemble dimension flanger phaser vibrato tremolo harmonic autopan auto-pan pan rotary organ speaker doubler adt widen" },
         { "rotary", "Rotary Speaker", "A cabinet for organs in which a horn and a drum turn, each at its own speed, in front of two microphones", make<dsp::RotaryDevice>, "Modulation", "rotary rotating speaker organ horn drum doppler swirl cabinet amplifier" },
         { "shifter", "Shifter", "Moves all tones by the same number of hertz, or rings them like a bell", make<dsp::ShifterDevice>, "Modulation", "frequency shifter ring modulator ringmod metallic robot barber pole" },
+        { "graindelay", "Grain Delay", "Echoes in short grains with a pitch, place and direction of their own, and a freeze that holds a moment", make<dsp::GrainDelayDevice>, "Space", "granular freeze cloud shimmer texture echo glitch" },
         { "delay", "Delay", "Stereo, ping-pong and mid/side echoes in time with the song", make<dsp::DelayDevice>, "Space", "echo dub ping-pong" },
         { "reverb", "Reverb", "Rooms, halls, plates and long ambient spaces", make<dsp::ReverbDevice>, "Space", "room hall plate ambience" },
         { "convolution", "Convolution Reverb", "Real rooms, plates, springs, small speakers and stranger spaces, or an impulse file of your own", makeConvolution, "Space", "impulse response ir room hall plate spring speaker cabinet reverb ambience" },
+        { "steps", "Step Effects", "Volume, filter, pan, pitch, repeats and reverse in steps that you draw, in time with the song", make<dsp::StepsDevice>, "Rhythm", "sequencer trance gate stutter glitch repeat pattern slicer" },
         { "timegate", "Time Gate", "Half-time, reverse, stutter, tape stop and gating in time with the song", make<dsp::TimeGateDevice>, "Rhythm", "halftime stutter gate tape stop reverse glitch" },
         { "utility", "Utility", "Gain, stereo width, bass to mono, phase and channel swap", make<dsp::UtilityDevice>, "Utility", "gain width mono stereo phase" }
     };

@@ -1,0 +1,8 @@
+device = steps
+category = motion repeat
+character = digital
+tags = drum mix
+
+repeat = . . . . . . . . . . . . 4 4 8 8
+volume = . . . . . . . . . . . . 90 80 70 60
+rate = 1/16

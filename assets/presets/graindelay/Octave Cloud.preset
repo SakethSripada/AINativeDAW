@@ -1,0 +1,16 @@
+device = graindelay
+category = space ambient
+character = airy evolving long
+tags = vocal
+
+sync = Off
+time = 280ms
+pitch = 12st
+scatter = 500ms
+grainSize = 350ms
+grainRate = 22Hz
+feedback = 65%
+spread = 100%
+mix = 40%
+highCut = 7000Hz
+output = 2.7dB

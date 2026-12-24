@@ -1,0 +1,41 @@
+chain
+category = lead supersaw
+character = wide thick
+genres = trance futurebass hyperpop
+macro1 = Tone: wavetable.filter1.cutoff 1.2kHz..18kHz
+macro2 = Spread: wavetable.osc1.detune 4ct..40ct, wavetable.osc3.detune 6ct..45ct
+macro3 = Shape: wavetable.env1.attack 0.001s..0.4s, wavetable.env1.release 0.05s..1.2s
+macro4 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = On
+osc1.table = Basic shapes
+osc1.level = -11dB
+osc1.unison = 7
+osc1.detune = 18ct
+osc2.on = On
+osc2.table = Basic shapes
+osc2.level = -13dB
+osc2.unison = 5
+osc2.detune = 11ct
+osc2.octave = 1
+osc3.on = On
+osc3.table = Basic shapes
+osc3.level = -14dB
+osc3.unison = 5
+osc3.detune = 25ct
+osc3.octave = -1
+filter1.on = On
+filter1.type = Analog low pass 12
+filter1.cutoff = 9kHz
+filter1.resonance = 5%
+env1.attack = 0.005s
+env1.decay = 0.4s
+env1.sustain = -2dB
+env1.release = 0.1174s
+level = -2.6dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 16%

@@ -13,6 +13,9 @@ public:
     void refresh() override;
     void resized() override;
 
+    /** The page of a sound source: three oscillators, the sample, the grains, then sub and noise. */
+    void showSound (int page)                               { oscillators.show (page); }
+
 private:
     Stack oscillators;
 };

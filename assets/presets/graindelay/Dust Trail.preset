@@ -1,0 +1,12 @@
+device = graindelay
+category = echo wash
+character = airy evolving
+tags = vocal
+
+delayNote = 1/8D
+scatter = 180ms
+grainSize = 90ms
+grainRate = 35Hz
+feedback = 55%
+mix = 32%
+output = 2.4dB

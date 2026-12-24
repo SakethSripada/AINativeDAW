@@ -3,6 +3,7 @@
 #include "dsp/devices/EffectFrame.h"
 #include "dsp/devices/deesser/DeesserParameters.h"
 #include "dsp/filter/StereoSection.h"
+#include "dsp/spectral/SpectralGain.h"
 
 namespace daw::dsp
 {
@@ -55,6 +56,7 @@ private:
 
     void applyParameters();
     void processChunk (EffectFrame::Chunk&);
+    const float* const* findTones (EffectFrame::Chunk&);
     double findReduction (double highs, double all);
     void updateFilters (double reductionDb);
 
@@ -67,12 +69,21 @@ private:
     Follower highPower, allPower, reductionDb;
     double powerAttack = 1, powerRelease = 1, attack = 1, release = 1;
     LinearSmoother threshold, range, listen;
-    std::array<LinearSmoother, 3> modeShares;                   // of the reduction, so that modes blend into each other
+    std::array<LinearSmoother, 4> modeShares;                   // of the reduction, so that modes blend into each other
     FrequencySmoother lowHz, highHz;
     double shelfG = 0, bandG = 0, bandK = 0;                    // 0 until they are worked out
     GlidingFilter shelf, band;
     bool usesShelf = false, usesBand = false;
     double wholeGain = 1, nextWholeGain = 1;
+
+    // For Spectral: the sound without its whistling tones, and how much of that is let through.
+    SpectralGain tones;
+    Ramp smoothed[2];
+    const float* smoothedChannels[2] { smoothed[0].data(), smoothed[1].data() };
+    bool usesTones = false, haveTonesChanged = true;
+    int sinceTonesChanged = 0;
+    double toneShare = 0, nextToneShare = 0;
+
     int phase = 0;                                              // of updateInterval
     PeakMeter reduction;
     std::atomic<float> shownShare { -60 };

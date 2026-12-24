@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DeviceTests.h"
+#include <string>
 #include <complex>
 
 /** Finer measurements of effects than the checks every device shares. */
@@ -12,9 +13,9 @@ struct Preset
     float value;
 };
 
-/** A factory for the same device with other default values, so the common checks can be run
+/** A factory for the same device with other default values and texts, so the common checks can be run
     on a mode that isn't the default. */
-Factory withDefaults (Factory, std::vector<Preset>);
+Factory withDefaults (Factory, std::vector<Preset>, std::vector<std::pair<std::string, std::string>> texts = {});
 
 /** The complex gain of the left channel at each frequency, from an impulse in both channels.
     The device must be linear at its present settings and quiet after the given time. */

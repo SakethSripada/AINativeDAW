@@ -87,7 +87,8 @@ public:
 
     virtual void start (const VoiceContext&, Random&) = 0;
 
-    /** Just before the setTarget() of the same moment, for sounds with envelopes of their own. */
+    /** A note of the mono mode has taken over, so what has a beginning begins again: envelopes of the sound's own, or
+        a sample. Just before the setTarget() of the same moment. */
     virtual void retrigger()                                {}
     virtual void release()                                  {}
 

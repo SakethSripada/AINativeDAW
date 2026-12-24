@@ -1,0 +1,15 @@
+device = graindelay
+category = space special
+character = evolving long
+tags = keys pad
+
+sync = Off
+time = 250ms
+scatter = 700ms
+grainSize = 700ms
+grainRate = 20Hz
+feedback = 95%
+spread = 90%
+highCut = 4500Hz
+mix = 42%
+output = 0.8dB

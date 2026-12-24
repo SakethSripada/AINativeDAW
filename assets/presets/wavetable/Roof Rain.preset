@@ -1,0 +1,42 @@
+chain
+category = texture noise
+character = dark
+genres = ambient lofi film
+macro1 = Tone: wavetable.filter1.cutoff 650Hz..960Hz
+macro2 = Drops: wavetable.grain.level -40dB..-1dB, wavetable.sample.level -5dB..-12dB
+macro3 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = Off
+sample.on = On
+sample.sound = Rain
+sample.mode = Loop
+sample.level = -11.82dB
+sample.loopFade = 50%
+sample.keyTracking = 0%
+sample.octave = -1
+grain.on = On
+grain.sound = Rain
+grain.level = -2dB
+grain.position = 40%
+grain.size = 60ms
+grain.density = 30Hz
+grain.scatter = 900ms
+grain.width = 100%
+grain.keyTracking = 0%
+grain.octave = -1
+filter1.on = On
+filter1.type = Low pass 24
+filter1.cutoff = 900Hz
+filter1.resonance = 0%
+filter1.drive = 16dB
+env1.attack = 0.5s
+env1.decay = 1s
+env1.sustain = 0dB
+env1.release = 1.5s
+level = -5.8dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 22%

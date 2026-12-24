@@ -313,7 +313,7 @@ std::string settingsFor (const std::string& device)
     if (device == "eq") return "d.b1.on = on\nd.b1.type = 'Low cut'\nd.b1.freq = 60\nd.b2.on = on\nd.b2.freq = 240\nd.b2.gain = -4\nd.b3.on = on\nd.b3.freq = 1100\nd.b3.gain = 1.5\nd.b4.on = on\n"
                                "d.b4.freq = 3400\nd.b4.gain = -4.8\nd.b4.q = 3.2\nd.b5.on = on\nd.b5.type = 'High shelf'\nd.b5.freq = 9500\nd.b5.gain = 3\n";
     if (device == "compressor") return "d.threshold = -24\nd.ratio = 4\n";
-    if (device == "wavetable") return "d.osc1.formula = 'wave: tanh((1+9*x)*sine(p))'\nd.osc1.position = 60\nd.osc1.unison = 5\nd.filter1.on = on\nd.filter1.cutoff = 1200\nd.filter1.resonance = 45\nd.env2.sustain = -18\n"
+    if (device == "wavetable") return "d.osc1.formula = 'wave: tanh((1+9*x)*sine(p))'\nd.osc1.position = 60\nd.osc1.unison = 5\nd.sample.on = on\nd.sample.mode = 'Loop'\nd.sample.sound = 'Choir'\nd.sample.start = 10\nd.grain.on = on\nd.grain.sound = 'Talking voice'\nd.filter1.on = on\nd.filter1.cutoff = 1200\nd.filter1.resonance = 45\nd.env2.sustain = -18\n"
                                       "device.connect(d, 'Envelope 2', 'filter1.cutoff', 4oct)\ndevice.connect(d, 'LFO 1', 'osc1.position', 30%, via='Macro 1')\ndevice.connect(d, 'Envelope 3', 'env2.decay', x.5, curve=-40)\n"
                                       "d.macroNames = 'Tone, Movement, Shape, Space'\nd.lfo1.shape = 'Curve'\nd.lfo1.curve = '0=-1 .25=1~.5 .5=.2_ .75=-.4 1=-1'\n";
     if (device == "fm") return "device.algorithm(d, 'Fork into one')\nd.op1.feedback = 20\nd.op2.ratio = 2\nd.op3.ratio = 5\nd.op4.ratio = 1.41\nd.op1.decay = .3\nd.op1.break = -12\nd.op1.slope = 3\nd.op1.sustain = -60\nd.op1.keyAbove = -4\n";
@@ -325,6 +325,8 @@ std::string settingsFor (const std::string& device)
     if (device == "noteecho") return "d.pitch = 3\nd.repeats = 6\n";
     if (device == "instrument")
         if (const auto packs = sampled::installedPacks(); ! packs.empty()) return "d.sound = '" + packs.front().sounds.front().id + "'\n";
+    if (device == "graindelay") return "d.scatter = 220\nd.pitch = 7\nd.pitchSpread = 5\nd.backward = 30\n";
+    if (device == "steps") return "d.volume = '100 60 0 80 100 0 60 80 100 60 0 80 100 40 20 0'\nd.filter = '-70 -50 -30 -10 . 20 40 60'\nd.pan = '-60 60 0 30 -30 0'\nd.pitch = '. . . . 12 . . . . . . . -5 . 7 .'\nd.repeat = '. . . 4 . . . . . . . 2 . . . 8'\nd.reverse = '. . . . . . 1 . . . . . . 1 . .'\n";
     if (device == "timegate") return "d.pattern = 24\n";
     if (device == "multiband") return "d.b1.ratio = 4\nd.b2.threshold = -36\nd.b2.lowRatio = 3\nd.b3.ratio = 6\n";
     if (device == "gate") return "d.threshold = -18\n";
@@ -442,6 +444,14 @@ int saveDeviceShots (UiFixture& ui, const juce::File& folder)
             save (frame, folder.getChildFile (name + "-75.png"), 0.75f);
         }
         w.transport.stop();
+
+        if (auto* synth = dynamic_cast<ui::WavetableView*> (panel->body()))
+            for (auto [name, page] : { std::pair ("sample", 3), std::pair ("grains", 4), std::pair ("sub", 5) })
+            {
+                synth->showSound (page);
+                for (int i = 0; i < 100; ++i) { panel->refresh(); juce::Thread::sleep (10); }        // built-in sounds are made meanwhile
+                save (*panel, folder.getChildFile ("synth-" + juce::String (name) + "-200.png"), 2.0f);
+            }
 
         // The pages of the synth's modulation, which take turns in one place.
         if (auto* synth = dynamic_cast<ui::WavetableView*> (panel->body()))

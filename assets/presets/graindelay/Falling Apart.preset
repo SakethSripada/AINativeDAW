@@ -1,0 +1,15 @@
+device = graindelay
+category = motion tape
+character = digital evolving
+tags = drum mix
+
+delayNote = 1/8
+pitch = -5st
+pitchSpread = 7st
+scatter = 120ms
+grainSize = 120ms
+grainRate = 24Hz
+backward = 30%
+feedback = 75%
+mix = 45%
+output = 5.0dB

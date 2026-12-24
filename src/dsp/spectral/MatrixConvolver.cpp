@@ -33,13 +33,13 @@ void MatrixConvolver::prepare (int partitionSize, int numPartitions)
     reset();
 }
 
-void MatrixConvolver::reset()
+void MatrixConvolver::reset (int startPosition)
 {
     for (auto* buffers : { &input, &history, &output })
         for (auto& buffer : *buffers)
             std::fill (buffer.begin(), buffer.end(), 0.0f);
 
-    position = 0;
+    position = startPosition;
     newest = 0;
     fadePending = false;
 }

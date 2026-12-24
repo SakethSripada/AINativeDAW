@@ -7,13 +7,16 @@ namespace daw::dsp::multiband
 inline constexpr int maxBands = 6;
 
 /** Parameters that apply to the whole device, in table order. The bands follow. */
-enum class Global { bands, split1, split2, split3, split4, split5, input, amount, downward, upward, time, stereoLink, mix, output, bypass, count };
+enum class Global { bands, split1, split2, split3, split4, split5, input, amount, downward, upward, time, stereoLink, mix, output, bypass, kind, count };
 
 /** Every band's parameters, in table order. */
 enum class PerBand { threshold, ratio, lowThreshold, lowRatio, lowMode, attack, release, knee, range, gain, sidechain, solo, mute, count };
 
 /** What happens to sound below the low threshold. */
 enum class LowMode { lift, lower };
+
+/** How the sound is taken apart, or that it isn't. */
+enum class Kind { filters, linear, equalizer };
 
 inline constexpr int numGlobals = (int) Global::count;
 inline constexpr int numPerBand = (int) PerBand::count;

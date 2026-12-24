@@ -66,6 +66,8 @@ const std::map<std::string_view, DeviceLook>& DeviceLook::all()
         { "rotary",     { rgb (0x9c8df0), 0.08f, Cap::disc, Texture::wood, "M4 3h16v18H4zM12 8 8 5.5v5zM12 8l4-2.5v5zM8 16.5a4 1.8 0 1 0 8 0a4 1.8 0 1 0 -8 0z" } },
         { "shifter",    { rgb (0x7c86e8), 0.08f, Cap::disc, Texture::plain, "M7 20V5M3.5 8.5 7 5l3.5 3.5M17 4v15M13.5 15.5 17 19l3.5-3.5" } },
         { "delay",      { rgb (0x5f9dff), 0.08f, Cap::disc, Texture::plain, "M2.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0zM12.5 12a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0zM20 12a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0z" } },
+        { "graindelay", { rgb (0x74a4f0), 0.08f, Cap::disc, Texture::plain, "M3 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0zM9.5 15a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0zM11 6a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0zM16.5 11a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0zM20 17h.01M20.5 6h.01M6 19h.01" } },
+        { "steps",      { rgb (0x58b0ff), 0.08f, Cap::disc, Texture::plain, "M2.5 20v-6h4v6M7.5 20V5h4v15M12.5 20v-9h4v9M17.5 20V8h4v12" } },
         { "timegate",   { rgb (0x6cb0f4), 0.08f, Cap::disc, Texture::plain, "M3 18V7h4v11M10 18v-5h4v5M17 18V4h4v14" } },
         { "reverb",     { rgb (0xb4c4ee), 0.08f, Cap::halo, Texture::dusk, "M3 21V10a9 7 0 0 1 18 0v11M7.5 21v-9a4.5 4 0 0 1 9 0v9M11 21v-6h2v6" } },
         { "convolution", { rgb (0xa5b8f2), 0.08f, Cap::halo, Texture::dusk, "M4 21V4M4 6l3 0v15M10 21V10M13 21v-8M16 21v-5M19 21v-3M21.5 21v-1.5" } },

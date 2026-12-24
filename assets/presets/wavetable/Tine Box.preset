@@ -1,0 +1,31 @@
+chain
+category = bell music box
+character = metallic thin
+genres = pluggnb plugg lofi
+macro1 = Tone: wavetable.osc3.level -50dB..-17dB
+macro2 = Strike: wavetable.sample.start 0%..5%
+macro3 = Shape: wavetable.env1.decay 0.5s..4s, wavetable.env1.release 0.3s..2s
+macro4 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = Off
+sample.on = On
+sample.sound = Kalimba
+sample.mode = Once
+sample.level = -6dB
+sample.octave = 1
+osc3.on = On
+osc3.table = Basic shapes
+osc3.level = -22dB
+osc3.position = 100%
+osc3.octave = 3
+env1.attack = 0.0005s
+env1.decay = 1.6s
+env1.sustain = -60dB
+env1.release = 0.8669s
+level = 6.2dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 24%

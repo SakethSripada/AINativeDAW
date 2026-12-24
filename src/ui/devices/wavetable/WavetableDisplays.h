@@ -7,6 +7,9 @@
 
 namespace daw::ui
 {
+/** A text of a built-in device, and what is wrong with it. */
+juce::String textOfDevice (const ShownDevice&, const std::string& id, std::string* error = nullptr);
+
 /** The table of an oscillator as a stack of waves, and the one that plays, warped as it is heard.
     An audio file can be dropped on it to become a table. */
 class TableDisplay final : public DeviceDisplay, public juce::FileDragAndDropTarget
@@ -36,7 +39,6 @@ private:
     std::unique_ptr<juce::FileChooser> chooser;
 
     const dsp::Wavetable& table() const;
-    juce::String textOf (const char* name, std::string* error = nullptr) const;
     void use (const juce::String& file, const juce::String& formula);
 
     static constexpr int points = 128;

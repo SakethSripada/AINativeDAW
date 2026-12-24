@@ -127,3 +127,30 @@ TEST_CASE ("deesser: costs little", "[deesser][.cost]")
 {
     WARN ("deesser " << 100 * costOf (*preparedWith (create, { { "threshold", -24 } })) << " %");
 }
+
+TEST_CASE ("deesser: Spectral takes the whistle out of an S and leaves its breath", "[deesser]")
+{
+    checkCommon (pinned (create, { { "mode", (float) P::spectral }, { "lookahead", 5.0f } }));
+
+    // The hiss of the word with a tone in it that sticks out.
+    auto input = word (1);
+    for (std::size_t i = 24000; i < 48000; ++i)
+        for (auto* side : { &input.left, &input.right }) (*side)[i] += 0.05f * (float) std::sin (twoPi * 7300.0 * (double) i / 48000);
+
+    auto output = input;
+    auto device = preparedWith (create, { { "mode", (float) P::spectral }, { "range", 12 }, { "lookahead", 5 } });
+    run (*device, output, 512);
+    const auto late = device->latencySamples();
+    const auto part = [&] (const Stereo& s, int from) { return std::vector<float> (s.left.begin() + from, s.left.begin() + from + 16384); };
+    const auto before = part (input, 28000), after = part (output, 28000 + late);
+    const double whistle = levelAt (after, 7300, 48000) - levelAt (before, 7300, 48000);
+    INFO ("whistle " << whistle);
+    CHECK (whistle < -7);
+
+    // The breath stays within a few dB, and the vowels are untouched.
+    CHECK (std::abs (rmsDb (output, 1.05 + late / 48000.0, 1.45 + late / 48000.0) - rmsDb (input, 1.05, 1.45)) < 0.1);
+    const auto plain = changeOf ({ { "mode", (float) P::spectral }, { "range", 12 }, { "lookahead", 5 } }, 1);
+    INFO ("breath " << plain.hiss);
+    CHECK (plain.hiss < 0);
+    CHECK (plain.hiss > -6);
+}

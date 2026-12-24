@@ -76,6 +76,13 @@ public:
         grains.process (source, left, right, numSamples);
     }
 
+    /** The gain of sound that is alike in all grains, such as the lows of a hum that they are cut from at
+        nearly the same place, when the level is right for sound that differs from grain to grain. */
+    static float gainOfLikeSound (const Settings& s)
+    {
+        return levelFor (s) * (float) std::max (1.0, s.grainsPerSecond * s.lengthSeconds * s.window.mean());
+    }
+
 private:
     void start (const Source& source, const Settings& s, int offset, int numSamples)
     {

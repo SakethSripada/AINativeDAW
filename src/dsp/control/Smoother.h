@@ -14,6 +14,9 @@ public:
         snap (target);
     }
 
+    /** For the ramps that begin from now on. */
+    void setLength (double sampleRate, double seconds)     { rampLength = std::max (1, (int) std::lround (sampleRate * seconds)); }
+
     void snap (float value)     { current = target = value; remaining = 0; }
 
     void setTarget (float value)

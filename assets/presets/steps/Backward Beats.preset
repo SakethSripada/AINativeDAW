@@ -1,0 +1,8 @@
+device = steps
+category = motion repeat
+character = evolving
+tags = drum
+
+reverse = . . . 1 . . 1 .
+rate = 1/8
+fade = 4ms

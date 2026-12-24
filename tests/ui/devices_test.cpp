@@ -20,6 +20,7 @@
 #include "devices/TableFile.h"
 #include "dsp/devices/wavetable/Parameters.h"
 #include "dsp/devices/wavetable/WavetableDevice.h"
+#include "ui/devices/displays/StepRows.h"
 #include "ui/devices/wavetable/WavetableView.h"
 #include "ui/theme/FocusShape.h"
 #include <catch2/catch_approx.hpp>
@@ -93,7 +94,7 @@ TEST_CASE_METHOD (Equalizer, "the wheel over a band changes its Q", "[ui][device
 //==============================================================================
 TEST_CASE ("every built-in device has a view whose controls keep inside it", "[ui][devices]")
 {
-    for (const char* type : { "eq", "sampler", "instrument", "bass808", "compressor", "multiband", "gate", "transient", "deesser", "clipper", "drum", "wavetable", "reverb", "delay",
+    for (const char* type : { "eq", "sampler", "instrument", "bass808", "compressor", "multiband", "gate", "transient", "deesser", "clipper", "drum", "wavetable", "steps", "reverb", "delay", "graindelay",
                               "filter", "timegate", "slicer", "limiter", "saturator", "crush", "utility", "modulation", "shifter", "arp", "chord", "scale", "humanize", "noteecho",
                               "tune", "harmony", "vocoder", "convolution", "tape", "character", "resonance", "amp",
                               "fm", "epiano", "organ", "mallet", "rotary", "kit" })
@@ -422,6 +423,69 @@ TEST_CASE ("audio dropped on an oscillator becomes its table", "[ui][devices][wa
     REQUIRE (rack.session.undo());
     arrive();
     CHECK (synth.userTable (0)->numFrames() == 32);
+}
+
+TEST_CASE ("audio dropped on the synth's sample or grains is what they play", "[ui][devices][wavetable]")
+{
+    const juce::TemporaryFile file (".wav");
+    REQUIRE (devices::writeTableFile (*dsp::tableFromFormula ("partials 7: 1/h^(1+x)").table, file.getFile()));
+    const auto path = file.getFile().getFullPathName();
+    Rack rack ("d = device.add(a, 'wavetable')\nd.sample.on = on\nd.grain.on = on");
+    auto& view = dynamic_cast<WavetableView&> (rack.body (1));
+    ShownDevice shown (rack.view->state(), 1);
+    const auto& synth = *shown.processor<dsp::WavetableDevice>();
+
+    for (auto [page, source, id] : { std::tuple (3, 0, "sample.file"), std::tuple (4, 1, "grain.file") })
+    {
+        INFO (id);
+        view.showSound (page);
+        rack.frame();
+        SoundDisplay* display = nullptr;
+        for (auto* p : view.getChildren()) if (p->isVisible() && display == nullptr) display = UiFixture::find<SoundDisplay> (*p);
+        REQUIRE (display != nullptr);
+        CHECK_FALSE (display->isOwn());
+        REQUIRE (display->isInterestedInFileDrag ({ path }));
+        CHECK_FALSE (display->isInterestedInFileDrag ({ "/notes.txt" }));
+
+        const auto revision = rack.session.revision();
+        display->filesDropped ({ path }, 10, 10);
+        devices::waitForSamples (rack.session.project().edit());
+        rack.frame();
+        CHECK (rack.text (1, id) == path.toStdString());
+        CHECK (rack.session.revision() == revision + 1);
+        CHECK (display->isOwn());
+        REQUIRE (synth.userSound (source) != nullptr);
+        CHECK (synth.userSound (source)->numFrames() == 7 * dsp::exportedCycle);
+
+        REQUIRE (rack.session.undo());
+        devices::waitForSamples (rack.session.project().edit());
+        rack.frame();
+        CHECK_FALSE (display->isOwn());
+    }
+}
+
+TEST_CASE ("steps are drawn with a drag as one change, and rows keep their own length", "[ui][devices][steps]")
+{
+    Rack rack ("d = device.add(a, 'steps')\nd.pan = '-50 50 0'");
+    auto& rows = *UiFixture::find<StepRows> (rack.body (1));
+    rows.refresh();
+    const auto revision = rack.session.revision();
+    const auto at = [&] (int row, int step, float height) { const auto c = rows.cell (row, step); return juce::Point<int> (c.getCentreX(), c.getY() + juce::roundToInt (height * (float) c.getHeight())); };
+
+    UiFixture::drag (rows, at (0, 0, 0.9f), at (0, 3, 1.5f));
+    rack.frame();
+    CHECK (rack.text (1, "volume").ends_with (" 0 . . . . . . . . . . . ."));
+    CHECK_FALSE (rack.text (1, "volume").starts_with ("."));
+    CHECK (rack.session.revision() == revision + 1);
+
+    // The third row goes round after three steps, so the fifth cell is its second step.
+    UiFixture::drag (rows, at (2, 4, 0.01f), at (2, 4, 0.01f));
+    rack.frame();
+    CHECK (rack.text (1, "pan") == "-50 100 .");
+
+    REQUIRE (rack.session.undo());
+    rack.frame();
+    CHECK (rack.text (1, "pan") == "-50 50 0");
 }
 
 TEST_CASE ("macros carry the names that the sound gives them", "[ui][devices][wavetable]")
