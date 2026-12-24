@@ -33,40 +33,21 @@ struct Lengths
 {
     std::vector<int> sizes, least;
     std::vector<bool> folded;
-    bool fits = true;
 };
 
-/** Shares a length among the children of a row or column. */
+/** Shares a length among the children of a row or column, of which at least one is open. */
 Lengths share (const Node& n, int length)
 {
     const bool isRow = n.kind == Node::Kind::row;
     const auto count = n.children.size();
     length -= gutter * ((int) count - 1);
     Lengths out;
-    auto& [sizes, least, folded, fits] = out;
+    auto& [sizes, least, folded] = out;
 
     for (auto& c : n.children)
     {
-        folded.push_back (c.isFolded);
-        least.push_back (c.isFolded ? tabRow : along (smallestSize (c), isRow));
-    }
-
-    // Without room for all, the side panels fold first, then the editors. Never the song.
-    // This isn't written into the tree, so they open again when the window grows.
-    while (sum (least) > length)
-    {
-        fits = false;
-        int best = -1, bestRank = -1;
-        for (std::size_t i = 0; i < count; ++i)
-        {
-            const auto& c = n.children[i];
-            if (folded[i] || ! canFold (c)) continue;
-            const int rank = (int) *std::max_element (c.views.begin(), c.views.end());
-            if (rank > bestRank) { best = (int) i; bestRank = rank; }
-        }
-        if (best < 0) break;
-        folded[(std::size_t) best] = true;
-        least[(std::size_t) best] = tabRow;
+        folded.push_back (c.isAllFolded());
+        least.push_back (folded.back() ? tabRow : along (smallestSize (c), isRow));
     }
 
     const auto flex = flexible (n, folded);
@@ -122,8 +103,7 @@ Lengths share (const Node& n, int length)
             given -= less;
         }
 
-    // With all of them folded, the last strip takes the rest.
-    sizes[last >= 0 ? (std::size_t) last : count - 1] += left - given;
+    sizes[(std::size_t) last] += left - given;
     return out;
 }
 
@@ -139,31 +119,62 @@ void divide (const Node& n, juce::Rectangle<int> area, const Lengths& lengths, V
     }
 }
 
-void solveInto (const Node& n, juce::Rectangle<int> area, std::vector<int>& path, bool isFolded, bool isUpright, Solved& out)
+/** What is folded as a whole is one strip as high or wide as a row of tabs, with its groups one after another. */
+void placeFolded (const Node& n, juce::Rectangle<int> area, bool isUpright, Solved& out)
 {
-    if (n.kind == Node::Kind::tabs)
+    std::vector<const Node*> groups;
+    int tabs = 0;
+    visitGroups (n, [&] (const Node& g) { groups.push_back (&g); tabs += (int) g.views.size(); });
+    const int length = lengthOf (area, ! isUpright) - gutter * ((int) groups.size() - 1);
+
+    for (auto* g : groups)
     {
-        out.groups.push_back ({ n.front(), area, isFolded, isUpright });
-        const auto least = smallestSize (n);
-        if (! isFolded && (area.getWidth() < least.x || area.getHeight() < least.y)) out.fits = false;
-        return;
+        const int part = g == groups.back() ? lengthOf (area, ! isUpright) : length * (int) g->views.size() / tabs;
+        out.groups.push_back ({ g->front(), isUpright ? area.removeFromTop (part) : area.removeFromLeft (part), true, isUpright });
+        if (isUpright) area.removeFromTop (gutter); else area.removeFromLeft (gutter);
     }
+}
+
+void solveInto (const Node& n, juce::Rectangle<int> area, std::vector<int>& path, bool isUpright, Solved& out)
+{
+    if (n.isAllFolded()) return placeFolded (n, area, isUpright, out);
+    if (n.kind == Node::Kind::tabs) return out.groups.push_back ({ n.front(), area, false, isUpright });
 
     const bool isRow = n.kind == Node::Kind::row;
     const auto lengths = share (n, lengthOf (area, isRow));
-    out.fits = out.fits && lengths.fits;
-
     divide (n, area, lengths, [&] (std::size_t i, juce::Rectangle<int> part, juce::Rectangle<int> between)
     {
         path.push_back ((int) i);
-        solveInto (n.children[i], part, path, lengths.folded[i], isRow, out);
+        solveInto (n.children[i], part, path, isRow, out);
         path.pop_back();
         if (i + 1 < n.children.size() && ! (lengths.folded[i] && lengths.folded[i + 1])) out.edges.push_back ({ path, (int) i, isRow, between });
     });
 }
 
+/** The tree with those folded that have no room. */
+Node withRoom (Node root, juce::Rectangle<int> area, std::optional<View> asked)
+{
+    if (fits (root, area)) return root;
+    std::vector<Node*> order;                           // the first folds first
+    visitGroups (root, [&] (Node& g) { if (! g.isFolded && ! g.contains (View::song)) order.push_back (&g); });
+    const auto rank = [&] (const Node* g) { return asked && g->contains (*asked) ? -1 : (int) *std::max_element (g->views.begin(), g->views.end()); };
+    std::sort (order.begin(), order.end(), [&] (auto* a, auto* b) { return rank (a) > rank (b); });
+    if (! order.empty()) order.pop_back();              // one stays open in any case
+
+    std::size_t count = 0;
+    while (count < order.size() && ! fits (root, area)) order[count++]->isFolded = true;
+
+    // Only width may be missing, say. What didn't help opens again, beginning with what matters most.
+    while (count-- > 0)
+    {
+        order[count]->isFolded = false;
+        if (! fits (root, area)) order[count]->isFolded = true;
+    }
+    return root;
+}
+
 /** The row or column of an edge, and the area that it got. */
-std::pair<Node*, juce::Rectangle<int>> find (Node& root, juce::Rectangle<int> area, const std::vector<int>& path)
+std::pair<const Node*, juce::Rectangle<int>> find (const Node& root, juce::Rectangle<int> area, const std::vector<int>& path)
 {
     auto* n = &root;
     for (int step : path)
@@ -174,6 +185,27 @@ std::pair<Node*, juce::Rectangle<int>> find (Node& root, juce::Rectangle<int> ar
         n = &n->children[(std::size_t) step];
     }
     return { n, area };
+}
+
+Node& nodeAt (Node& root, const std::vector<int>& path)
+{
+    auto* n = &root;
+    for (int step : path) n = &n->children[(std::size_t) step];
+    return *n;
+}
+
+void unfold (Node& n)       { visitGroups (n, [] (Node& g) { g.isFolded = false; }); }
+
+void settleInto (Node& n, const Node& seen, juce::Rectangle<int> area)
+{
+    if (n.kind == Node::Kind::tabs || seen.isAllFolded()) return;
+    const bool isRow = n.kind == Node::Kind::row;
+    const auto lengths = share (seen, lengthOf (area, isRow));
+    divide (seen, area, lengths, [&] (std::size_t i, juce::Rectangle<int> part, auto)
+    {
+        settleInto (n.children[i], seen.children[i], part);
+        if (! lengths.folded[i]) n.children[i].size = lengthOf (part, isRow);
+    });
 }
 
 View firstViewOf (const Node& n)
@@ -200,19 +232,30 @@ juce::Point<int> smallestSize (const Node& n)
     for (auto& c : n.children)
     {
         auto s = smallestSize (c);
-        if (c.isFolded) s = isRow ? juce::Point<int> (tabRow, 0) : juce::Point<int> (0, tabRow);
+        if (c.isAllFolded()) s = isRow ? juce::Point<int> (tabRow, 0) : juce::Point<int> (0, tabRow);
         size = isRow ? juce::Point<int> (size.x + s.x, std::max (size.y, s.y)) : juce::Point<int> (std::max (size.x, s.x), size.y + s.y);
     }
     (isRow ? size.x : size.y) += gutter * ((int) n.children.size() - 1);
     return size;
 }
 
-Solved solve (const Node& root, juce::Rectangle<int> area)
+bool fits (const Node& n, juce::Rectangle<int> area)
+{
+    const auto least = smallestSize (n);
+    return least.x <= area.getWidth() && least.y <= area.getHeight();
+}
+
+Solved solve (const Node& root, juce::Rectangle<int> area, std::optional<View> asked)
 {
     Solved out;
     std::vector<int> path;
-    solveInto (root, area, path, false, false, out);
+    solveInto (withRoom (root, area, asked), area, path, false, out);
     return out;
+}
+
+void ask (Layout& l, View v, juce::Rectangle<int> area)
+{
+    if (const auto solved = solve (l.main, area, l.asked); solved.groupOf (l.main, v)->isFolded) l.asked = v;
 }
 
 const Placed* Solved::groupOf (const Node& root, View v) const
@@ -223,13 +266,23 @@ const Placed* Solved::groupOf (const Node& root, View v) const
     return nullptr;
 }
 
-void moveEdge (Node& root, juce::Rectangle<int> area, const Edge& edge, int by)
+void moveEdge (Layout& l, juce::Rectangle<int> area, const Edge& edge, int by)
 {
     if (by == 0) return;
-    const auto [n, own] = find (root, area, edge.path);
-    const bool isRow = n->kind == Node::Kind::row;
-    auto [sizes, least, folded, fits] = share (*n, lengthOf (own, isRow));
+    const auto root = withRoom (l.main, area, l.asked);
+    const auto [seen, own] = find (root, area, edge.path);
+    auto& n = nodeAt (l.main, edge.path);
+    auto [sizes, least, folded] = share (*seen, lengthOf (own, n.kind == Node::Kind::row));
     const int count = (int) sizes.size(), step = by > 0 ? 1 : -1, taker = by > 0 ? edge.index : edge.index + 1;
+
+    if (folded[(std::size_t) taker])
+    {
+        if (std::abs (by) < openAfter) return;
+        auto& c = n.children[(std::size_t) taker];
+        if (! c.isAllFolded()) { l.asked = firstViewOf (c); return; }       // it only had no room
+        folded[(std::size_t) taker] = false;
+        unfold (c);
+    }
 
     // What is ahead gives, the nearest first; the one behind takes it.
     int wanted = std::abs (by), got = 0;
@@ -241,17 +294,11 @@ void moveEdge (Node& root, juce::Rectangle<int> area, const Edge& edge, int by)
         wanted -= give;
     }
 
-    if (folded[(std::size_t) taker])
-    {
-        if (std::abs (by) < openAfter) return;
-        folded[(std::size_t) taker] = false;
-        n->children[(std::size_t) taker].isFolded = false;
-    }
-    else if (wanted > foldAfter)
+    if (wanted > foldAfter && ! seen->children[(std::size_t) taker].isAllFolded())
     {
         for (int i = taker + step; i >= 0 && i < count; i += step)
         {
-            auto& c = n->children[(std::size_t) i];
+            auto& c = n.children[(std::size_t) i];
             if (folded[(std::size_t) i] || ! canFold (c)) continue;
             c.isFolded = folded[(std::size_t) i] = true;                    // it keeps the size it had for when it opens
             got += sizes[(std::size_t) i] - tabRow;
@@ -260,28 +307,19 @@ void moveEdge (Node& root, juce::Rectangle<int> area, const Edge& edge, int by)
     }
 
     sizes[(std::size_t) taker] += got;
-    for (std::size_t i = 0; i < sizes.size(); ++i) if (! folded[i]) n->children[i].size = sizes[i];
+    for (std::size_t i = 0; i < sizes.size(); ++i) if (! folded[i]) n.children[i].size = sizes[i];
 }
 
-void resetEdge (Node& root, juce::Rectangle<int> area, const Edge& edge)
+void resetEdge (Layout& l, juce::Rectangle<int> area, const Edge& edge)
 {
-    auto& n = *find (root, area, edge.path).first;
-    settle (root, area);
+    settle (l, area);
+    auto& n = nodeAt (l.main, edge.path);
     auto& before = n.children[(std::size_t) edge.index];
     auto& c = before.contains (View::song) ? n.children[(std::size_t) edge.index + 1] : before;
     const auto& usual = infoOf (firstViewOf (c));
     c.size = n.kind == Node::Kind::row ? usual.usualWidth : usual.home == Side::bottom ? usualHeight (area) : usual.usualHeight;
-    c.isFolded = false;
+    if (c.isAllFolded()) unfold (c);
 }
 
-void settle (Node& n, juce::Rectangle<int> area)
-{
-    if (n.kind == Node::Kind::tabs) return;
-    const auto lengths = share (n, lengthOf (area, n.kind == Node::Kind::row));
-    divide (n, area, lengths, [&] (std::size_t i, juce::Rectangle<int> part, auto)
-    {
-        settle (n.children[i], part);
-        if (! lengths.folded[i]) n.children[i].size = n.kind == Node::Kind::row ? part.getWidth() : part.getHeight();
-    });
-}
+void settle (Layout& l, juce::Rectangle<int> area)      { settleInto (l.main, withRoom (l.main, area, l.asked), area); }
 }

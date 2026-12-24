@@ -14,28 +14,33 @@ ViewGroup::ViewGroup (Views& v, Host h) : views (v), host (std::move (h))
     strip.onDrag = [this] (int i, const juce::MouseEvent& e) { host.drag (viewAt (i), i < 0, e); };
     strip.onDrop = [this] { host.drop(); };
     maximize.onClick = [this] { toggleMaximized (front()); };
-    fold.onClick = [this] { views.fold (front(), ! isFolded); };
+    fold.onClick = [this] { if (state.isFolded) host.choose (front()); else views.fold (front()); };
+    fold.setReasonWhenDisabled ("Nothing else is open");
 }
 
 bool ViewGroup::holds (View v) const        { return node.contains (v); }
 
 void ViewGroup::show (const layout::Node& n, const layout::Placed& placed)
 {
+    const State next { n.views, n.current, placed.isFolded, placed.isUpright, views.layout().canFold (n.front()), views.isMaximized(),
+                       placed.area.getCentreX() < views.area().getCentreX() };
+    auto& pane = *views.pane (n.front());
+    const bool isShown = next.isFolded || (pane.getParentComponent() == this && pane.isVisible());
     node = n;
-    isFolded = placed.isFolded;
-    isUpright = placed.isUpright;
+    if (std::exchange (state, next) == next && isShown) return;         // painting it again is what costs
 
+    const bool isFolded = state.isFolded, isUpright = state.isUpright;
     const bool hasTabs = tabsHeight() > 0, hasRow = hasTabs && ! (isFolded && isUpright);
     strip.setVisible (hasTabs);
     maximize.setVisible (hasRow && ! isFolded);
-    fold.setVisible (hasRow && ! holds (View::song) && ! views.isMaximized());
-    maximize.setTooltip (views.isMaximized() ? "Restore\tEsc" : "Maximize\tDouble click");
-    fold.setIcon (! isUpright ? Icon::panelBottom : placed.area.getCentreX() < views.area().getCentreX() ? Icon::panelLeft : Icon::panelRight);
+    fold.setVisible (hasRow && ! holds (View::song) && ! state.isMaximized);
+    fold.setEnabled (isFolded || state.canFold);
+    maximize.setTooltip (state.isMaximized ? "Restore\tEsc" : "Maximize\tDouble click");
+    fold.setIcon (! isUpright ? Icon::panelBottom : state.isAtLeft ? Icon::panelLeft : Icon::panelRight);
     fold.setTooltip (isFolded ? "Show the view" : "Fold to its tabs");
 
     if (! isFolded)
     {
-        auto& pane = *views.pane (front());
         pane.onCaptionChanged = [this] { resized(); repaint (captionArea()); };
         addAndMakeVisible (pane);
         pane.toBack();
@@ -58,7 +63,7 @@ void ViewGroup::updateTitles()
 
     setTitle (names.joinIntoString (", "));
     strip.setTitle (getTitle());
-    strip.setTabs (std::move (tabs), ! isFolded ? TabStrip::Form::row : isUpright ? TabStrip::Form::foldedColumn : TabStrip::Form::foldedRow);
+    strip.setTabs (std::move (tabs), ! state.isFolded ? TabStrip::Form::row : state.isUpright ? TabStrip::Form::foldedColumn : TabStrip::Form::foldedRow);
     strip.setSelected (node.current);
 }
 
@@ -72,7 +77,8 @@ void ViewGroup::showMenu (View v)
 //==============================================================================
 void ViewGroup::place (juce::Rectangle<int> area, bool shouldGlide)
 {
-    if (area == goal && shouldGlide) return;
+    const bool isThere = getBounds() == area && contentSize == juce::Point<int> (area.getWidth(), area.getHeight());
+    if (area == goal && (shouldGlide || isThere)) return;
     goal = area;
     const auto from = getBounds();
     shouldGlide = shouldGlide && ! motion::isReduced && isVisible() && ! from.isEmpty();
@@ -101,7 +107,7 @@ void ViewGroup::resized()
 {
     if (node.views.empty()) return;
 
-    if (isFolded && isUpright) strip.setBounds (getLocalBounds());
+    if (state.isFolded && state.isUpright) strip.setBounds (getLocalBounds());
     else
     {
         auto top = getLocalBounds().removeFromTop (tabsHeight());
@@ -109,12 +115,12 @@ void ViewGroup::resized()
         for (auto* b : { &fold, &maximize }) if (b->isVisible()) b->setBounds (top.removeFromRight (24).withSizeKeepingCentre (24, size::controlHeight));
 
         // The caption gets what is free. Without one, all of it is there to drag the group by.
-        const bool hasCaption = ! isFolded && views.pane (front())->caption().has_value();
+        const bool hasCaption = ! state.isFolded && views.pane (front())->caption().has_value();
         strip.setBounds (hasCaption ? top.withWidth (juce::jmin (top.getWidth(), strip.idealWidth())) : top);
     }
 
-    title.setVisible (! isFolded && (tabsHeight() == 0 || views.pane (front())->caption().has_value()));
-    if (isFolded) return;
+    title.setVisible (! state.isFolded && (tabsHeight() == 0 || views.pane (front())->caption().has_value()));
+    if (state.isFolded) return;
     auto& pane = *views.pane (front());
     pane.setBounds (0, tabsHeight(), contentSize.x, juce::jmax (0, contentSize.y - tabsHeight()));
     title.setBounds (tabsHeight() == 0 ? pane.titleArea() : captionArea());
@@ -129,7 +135,7 @@ juce::Rectangle<int> ViewGroup::captionArea() const
 void ViewGroup::paint (juce::Graphics& g)
 {
     g.fillAll (color::panel);
-    const auto caption = isFolded ? std::nullopt : views.pane (front())->caption();
+    const auto caption = state.isFolded ? std::nullopt : views.pane (front())->caption();
     auto area = captionArea();
     if (! caption || area.getWidth() < 80 || tabsHeight() == 0) return;
 

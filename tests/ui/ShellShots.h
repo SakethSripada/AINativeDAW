@@ -154,8 +154,8 @@ private:
         tabs.mouseDrag (UiFixture::event (tabs, to ({ song.getRight() - 60, 200 }), from));
         tabs.mouseUp (UiFixture::event (tabs, {}, from));
         shot ("dock-dropped");
-        views.fold (View::steps, true);
-        views.fold (View::history, true);
+        views.fold (View::steps);
+        views.fold (View::history);
         shot ("dock-folded");
         for (auto* name : { "Writing", "Mixing", "Sound design" })
         {
@@ -168,7 +168,7 @@ private:
     {
         UiFixture ui { "track.add('Kick')" };
         ui.view->setSize (1280, 800);
-        ui.view->views().fold (ui::View::steps, true);
+        ui.view->views().fold (ui::View::steps);
         ui.view->frameClock().tick (1.0);
         save (*ui.view, "empty", 1.0f);
     }

@@ -22,7 +22,7 @@ struct Attempts
     const View dragged;
     const bool wholeGroup;
     const juce::Rectangle<int> area;
-    const Solved solved = solve (layout.main, area);
+    const Solved solved = solve (layout.main, area, layout.asked);
 
     std::optional<DropTarget> operator() (Place place, std::string words) const
     {
@@ -32,9 +32,9 @@ struct Attempts
         auto after = layout;
         after.maximized.reset();
         if (! after.move (dragged, place, wholeGroup) || hasSameShape (after.main, layout.main)) return {};
-        const auto result = solve (after.main, area);
-        if (isNew && solved.fits && ! result.fits) return {};
-        return DropTarget { place, result.groupOf (after.main, dragged)->area, std::move (words) };
+        if (isNew && fits (layout.main, area) && ! fits (after.main, area)) return {};
+        ask (after, dragged, area);
+        return DropTarget { place, solve (after.main, area, after.asked).groupOf (after.main, dragged)->area, std::move (words) };
     }
 
     /** Half of what it goes beside at most, so that it never takes over. */

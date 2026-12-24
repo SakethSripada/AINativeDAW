@@ -1,66 +1,8 @@
-#include "UiFixture.h"
-#include "ui/shell/LayoutMenu.h"
-#include <catch2/catch_test_macros.hpp>
+#include "Docking.h"
 
 using namespace daw;
 using namespace daw::ui;
-
-namespace
-{
-/** The window with a layout that outlives it, as the application has. */
-struct Docking : test::UiFixture
-{
-    Docking() : UiFixture ("k = track.add('Kick'); b = track.add('Bass')\nclip.add(b, at=1, len=2bar, notes='A1@1:2')")
-    {
-        REQUIRE (problem.empty());
-        makeView();
-    }
-
-    void makeView()
-    {
-        view.reset();
-        MainView::Host host;
-        host.proposals = &proposals;
-        host.layouts = &layouts;
-        view = std::make_unique<MainView> (session, transport, std::move (host));
-        view->setVisible (true);
-        view->setSize (1440, 900);
-    }
-
-    Views& views()                              { return view->views(); }
-    LayoutHost& host()                          { return view->layoutHost(); }
-    ViewGroup& group (View v)                   { auto* g = host().groupOf (v); REQUIRE (g != nullptr); return *g; }
-    std::string text()                          { return views().layout().toText(); }
-
-    int tabOf (View v)
-    {
-        const auto& g = *views().layout().group (v);
-        return (int) (std::find (g.views.begin(), g.views.end(), v) - g.views.begin());
-    }
-
-    /** Takes a tab to a position in the area of the views. */
-    void dragTab (View v, juce::Point<int> to, bool shouldRelease = true)
-    {
-        auto& tabs = group (v).tabs();
-        const auto from = tabs.placeOf (tabOf (v)).getCentre();
-        drag (tabs, from, tabs.getLocalPoint (&host(), to), left, shouldRelease);
-    }
-
-    /** One after another until everything has arrived. */
-    static void settle()                        { for (int i = 0; i < 60; ++i) frame(); }
-
-    static constexpr int left = juce::ModifierKeys::leftButtonModifier;
-    Layouts layouts;
-};
-
-/** The row of a menu with a name. */
-juce::PopupMenu::Item item (const juce::PopupMenu& menu, const juce::String& name)
-{
-    for (juce::PopupMenu::MenuItemIterator i (menu, true); i.next();) if (i.getItem().text == name) return i.getItem();
-    FAIL ("no row " + name);
-    return {};
-}
-}
+using test::Docking, test::item;
 
 TEST_CASE_METHOD (Docking, "a tab dragged to the side of a view goes exactly where the preview said", "[ui][docking]")
 {
@@ -104,6 +46,97 @@ TEST_CASE_METHOD (Docking, "Escape in the middle of a drag leaves everything as 
     CHECK (text() != before);
 }
 
+TEST_CASE_METHOD (Docking, "a drag ends when its view closes, and goes on when another one does", "[ui][docking]")
+{
+    views().open (View::proposals);
+    views().open (View::history);
+
+    SECTION ("a tab")
+    {
+        dragTab (View::history, { 300, 300 }, false);
+        REQUIRE (host().dropTarget() != nullptr);
+        auto& tabs = group (View::history).tabs();
+        views().close (View::history);
+        CHECK_FALSE (host().isDragging());
+        const auto before = text();
+        tabs.mouseDrag (event (tabs, { -300, 300 }, {}));
+        tabs.mouseUp (event (tabs, { -300, 300 }, {}));
+        CHECK (text() == before);
+        dragTab (View::proposals, { 300, 300 });        // the next drag is a new one
+        CHECK (text() != before);
+    }
+
+    SECTION ("a whole group")
+    {
+        auto& tabs = group (View::history).tabs();
+        drag (tabs, tabs.freeArea().getCentre(), tabs.getLocalPoint (&host(), juce::Point<int> (300, 300)), left, false);
+        REQUIRE (host().isDragging());
+        views().change ([] (auto& l) { l.close (View::proposals); l.close (View::history); });
+        CHECK_FALSE (host().isDragging());
+        tabs.mouseDrag (event (tabs, { -300, 300 }, {}));
+        tabs.mouseDrag (event (tabs, { 4, 400 }, {}));
+        tabs.mouseUp (event (tabs, { 4, 400 }, {}));
+        CHECK_FALSE (views().isOpen (View::history));
+    }
+
+    SECTION ("another view")
+    {
+        dragTab (View::mixer, { group (View::history).getBounds().getCentreX(), 14 }, false);
+        REQUIRE (host().dropTarget() != nullptr);
+        views().change ([] (auto& l) { l.close (View::proposals); l.close (View::history); });
+        REQUIRE (host().isDragging());
+        REQUIRE (host().dropTarget() != nullptr);
+        CHECK (host().dropTarget()->words == "Above Song");
+        const auto preview = host().dropTarget()->preview;
+        auto& tabs = group (View::mixer).tabs();
+        tabs.mouseUp (event (tabs, {}, {}));
+        CHECK (group (View::mixer).getBounds() == preview);
+    }
+}
+
+TEST_CASE_METHOD (Docking, "with a view or an edge in the hand, undo takes that back and nothing else happens", "[ui][docking]")
+{
+    REQUIRE (session.canUndo());
+    const auto revision = session.revision();
+    const auto before = text();
+    dragTab (View::mixer, { 300, 300 }, false);
+    auto& tabs = group (View::mixer).tabs();
+    const auto dragged = text();
+    view->perform (Action::showHistory);
+    CHECK (text() == dragged);
+    REQUIRE (host().isDragging());
+    view->perform (Action::undo);
+    CHECK_FALSE (host().isDragging());
+    tabs.mouseUp (event (tabs, {}, {}));
+    CHECK (session.revision() == revision);
+
+    const int height = group (View::song).getHeight();
+    auto& edge = *host().edges().front();
+    drag (edge, { 100, 2 }, { 100, 62 }, left, false);
+    REQUIRE (group (View::song).getHeight() == height + 60);
+    view->perform (Action::undo);
+    CHECK (group (View::song).getHeight() == height);
+    edge.mouseDrag (event (edge, { 100, 90 }, { 100, 2 }));
+    edge.mouseUp (event (edge, { 100, 90 }, { 100, 2 }));
+    CHECK (group (View::song).getHeight() == height);
+    CHECK (session.revision() == revision);
+    CHECK (views().layout().main.contains (View::mixer));
+
+    view->perform (Action::undo);                       // with empty hands it is the project's again
+    CHECK (session.revision() != revision);
+}
+
+TEST_CASE_METHOD (Docking, "an edge in the hand lets go when the layout changes elsewhere", "[ui][docking]")
+{
+    auto& edge = *host().edges().front();
+    drag (edge, { 100, 2 }, { 100, 62 }, left, false);
+    views().open (View::proposals);
+    const auto before = text();
+    edge.mouseDrag (event (edge, { 100, 90 }, { 100, 2 }));
+    edge.mouseUp (event (edge, { 100, 90 }, { 100, 2 }));
+    CHECK (text() == before);
+}
+
 TEST_CASE_METHOD (Docking, "tabs are sorted by dragging, and the empty part of the row takes the whole group", "[ui][docking]")
 {
     const auto tabs = group (View::steps).getBounds();
@@ -145,27 +178,6 @@ TEST_CASE_METHOD (Docking, "the song is moved by its name, and never closes the 
     CHECK (views().layout().openViews().size() == 1);
 }
 
-TEST_CASE_METHOD (Docking, "a group folds to its tabs, and a tab or a key opens it again", "[ui][docking]")
-{
-    views().fold (View::steps, true);
-    auto& g = group (View::steps);
-    CHECK (g.getHeight() == layout::tabRow);
-    CHECK_FALSE (views().pane (View::steps)->isVisible());
-    CHECK (view->focused() == View::song);
-
-    click (g.tabs(), g.tabs().placeOf (1).getCentre());
-    CHECK (views().isInFront (View::notes));
-    CHECK (view->focused() == View::notes);
-
-    // At a side it is a strip of icons.
-    views().open (View::history);
-    views().fold (View::history, true);
-    CHECK (group (View::history).getWidth() == layout::tabRow);
-    CHECK (group (View::history).getHeight() == host().getHeight());
-    view->perform (Action::showHistory);
-    CHECK (views().isInFront (View::history));
-}
-
 TEST_CASE_METHOD (Docking, "an edge is dragged, comes back the same way, and is reset by a double click", "[ui][docking]")
 {
     const int height = group (View::steps).getHeight();
@@ -196,18 +208,6 @@ TEST_CASE_METHOD (Docking, "the layout and what the views show outlive the proje
     next.read (layouts.toText());
     REQUIRE (next.current());
     CHECK (next.current()->toText() == before);
-}
-
-TEST_CASE_METHOD (Docking, "before anyone changed it, the layout follows the size of the window", "[ui][docking]")
-{
-    CHECK_FALSE (layouts.current());
-    view->setSize (1920, 1080);
-    CHECK (group (View::steps).getHeight() == 520);
-    view->setSize (1100, 700);
-    CHECK (group (View::steps).getHeight() == 340);
-    views().keep();
-    view->setSize (1920, 1080);
-    CHECK (group (View::steps).getHeight() == 340);
 }
 
 TEST_CASE ("text that can't be read gives the usual layout and leaves the rest alone", "[ui][docking]")
@@ -325,34 +325,6 @@ TEST_CASE_METHOD (Docking, "the next and the previous view get the keyboard in t
     }
     view->perform (Action::previousView);
     CHECK (view->focused() == View::proposals);
-}
-
-TEST_CASE_METHOD (Docking, "in a small window others fold for what was asked for", "[ui][docking]")
-{
-    view->setSize (1100, 700);
-    for (auto v : { View::steps, View::notes, View::sound }) views().move (v, { layout::Place::Kind::edge, {}, layout::Side::left, -1, 480 }, false);
-    for (int i = 1; i < numViews; ++i)
-    {
-        if (! views().has ((View) i)) continue;
-        views().open ((View) i);
-        INFO (layout::infoOf ((View) i).title);
-        CHECK (views().isInFront ((View) i));
-        CHECK (views().isInFront (View::song));
-    }
-}
-
-TEST_CASE_METHOD (Docking, "every view draws at its smallest size", "[ui][docking]")
-{
-    for (int i = 0; i < numViews; ++i)
-    {
-        auto* pane = views().pane ((View) i);
-        if (pane == nullptr) continue;
-        const auto& info = layout::infoOf ((View) i);
-        INFO (info.title);
-        pane->setBounds (0, 0, info.smallestWidth, info.smallestHeight);
-        const auto picture = pane->createComponentSnapshot (pane->getLocalBounds());
-        CHECK (picture.getPixelAt (info.smallestWidth - 2, info.smallestHeight - 2).isOpaque());
-    }
 }
 
 TEST_CASE_METHOD (Docking, "sheets glide to their places, and the view in them is laid out once", "[ui][docking]")

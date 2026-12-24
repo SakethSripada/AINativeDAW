@@ -101,6 +101,16 @@ void LayoutHost::apply (bool shouldGlide)
     for (std::size_t i = 0; i < bars.size(); ++i) bars[i]->setVisible (isUsed[i]);
 }
 
+/** The layout may also change under a drag, by an agent's proposal or another size of the window. */
+void LayoutHost::viewsChanged (bool shouldGlide)
+{
+    apply (shouldGlide);
+    if (! drag) return;
+    if (views.isOpen (drag->view)) return findTarget();
+    endDrag();
+    isCalledOff = true;
+}
+
 void LayoutHost::viewTitleChanged (View v)      { if (auto* g = groupOf (v)) g->updateTitles(); }
 
 void LayoutHost::setFocused (View v)
@@ -117,9 +127,9 @@ void LayoutHost::frame (double seconds)
 }
 
 //==============================================================================
-void LayoutHost::begin (View v, bool wholeGroup)
+void LayoutHost::begin (View v, bool wholeGroup, juce::Point<int> p)
 {
-    drag = Drag { v, wholeGroup, views.layout(), {} };
+    drag = Drag { v, wholeGroup, views.layout(), p, {} };
     guide.picture = pictureOf (v);
     guide.name = views.title (v);
     if (views.isMaximized()) views.change ([] (auto& l) { l.maximized.reset(); });
@@ -131,11 +141,18 @@ void LayoutHost::begin (View v, bool wholeGroup)
 void LayoutHost::dragTo (View v, bool wholeGroup, juce::Point<int> p)
 {
     if (isCalledOff) return;
-    if (! drag) begin (v, wholeGroup);
+    if (! drag) begin (v, wholeGroup, p);
+    drag->pointer = p;
+    findTarget();
+}
+
+void LayoutHost::findTarget()
+{
+    const auto p = drag->pointer;
 
     // With the sizes that are seen, as the drop itself will find them.
     auto l = views.layout();
-    layout::settle (l.main, views.area());
+    layout::settle (l, views.area());
     drag->target = layout::dropTargetAt (l, drag->view, drag->wholeGroup, views.area(), p,
                                          [this] (View front, int x) { auto* g = groupOf (front); return g != nullptr ? g->tabs().insertionAt (x) : -1; });
 
@@ -159,15 +176,18 @@ void LayoutHost::drop()
             const auto* from = l.group (done.view);
             const bool isUncovered = ! done.wholeGroup && covered != done.view && from->contains (covered);
             l.move (done.view, done.target->place, done.wholeGroup);
+            layout::ask (l, done.view, views.area());
             if (auto* g = l.group (covered); isUncovered && ! g->contains (done.view)) g->current = (int) (std::find (g->views.begin(), g->views.end(), covered) - g->views.begin());
         });
     else if (done.before.maximized)     views.change ([&] (auto& l) { l = done.before; });
     if (onChosen) onChosen (done.view);
 }
 
+bool LayoutHost::isBusy() const      { return drag || std::any_of (bars.begin(), bars.end(), [] (auto& b) { return b->isHeld; }); }
+
 bool LayoutHost::cancelDrag()
 {
-    if (! drag) return false;
+    if (! drag) return std::any_of (bars.begin(), bars.end(), [] (auto& b) { return b->cancel(); });
     const auto left = *drag;
     endDrag();
     isCalledOff = true;
@@ -258,7 +278,7 @@ void LayoutHost::EdgeBar::paint (juce::Graphics& g)
 
 void LayoutHost::EdgeBar::mouseDown (const juce::MouseEvent&)
 {
-    before = host.views.layout();
+    before = latest = host.views.layout();
     isHeld = true;
     repaint();
 }
@@ -273,7 +293,18 @@ void LayoutHost::EdgeBar::apply()
 {
     if (! pulledTo) return;
     const int by = *std::exchange (pulledTo, {});
-    host.views.change ([&] (layout::Layout& l) { l = before; layout::moveEdge (l.main, host.views.area(), edge, by); }, false);
+    if (host.views.layout() != latest) isHeld = false;      // changed from elsewhere, which going on would undo
+    if (! isHeld) return;
+    host.views.change ([&] (layout::Layout& l) { l = before; layout::moveEdge (l, host.views.area(), edge, by); }, false);
+    latest = host.views.layout();
+}
+
+bool LayoutHost::EdgeBar::cancel()
+{
+    if (! std::exchange (isHeld, false)) return false;
+    pulledTo.reset();
+    host.views.change ([this] (layout::Layout& l) { l = before; }, false);
+    return true;
 }
 
 void LayoutHost::EdgeBar::mouseUp (const juce::MouseEvent&)
@@ -285,7 +316,7 @@ void LayoutHost::EdgeBar::mouseUp (const juce::MouseEvent&)
 
 void LayoutHost::EdgeBar::mouseDoubleClick (const juce::MouseEvent&)
 {
-    host.views.change ([this] (layout::Layout& l) { layout::resetEdge (l.main, host.views.area(), edge); });
+    host.views.change ([this] (layout::Layout& l) { layout::resetEdge (l, host.views.area(), edge); });
 }
 
 Hint LayoutHost::EdgeBar::hintAt (juce::Point<int>, juce::ModifierKeys)
