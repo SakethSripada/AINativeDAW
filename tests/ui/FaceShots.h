@@ -70,7 +70,10 @@ private:
         return { { "tape", "device.set(d1, 'medium=Reel; speed=15 ips')" }, { "tape", "device.set(d1, 'medium=Record; crackle=60')" },
                  { "amp", "device.set(d1, 'cabinet=8x10 Bass; model=High Gain; room=70; spread=80; micDistance=60; micPosition=80')" }, { "amp", "device.set(d1, 'cabinet=2x12 Open; model=Clean')" }, { "amp", "device.set(d1, 'cabinet=Off')" },
                  { "deesser", "device.set(d1, 'mode=Spectral; range=16; threshold=-20')" }, { "graindelay", "device.set(d1, 'freeze=On')" },
-                 { "convolution", "device.set(d1, 'length=45; attack=120')" }, { "character", "device.set(d1, 'model=Variable Mu')" } };
+                 { "convolution", "device.set(d1, 'length=45; attack=120')" }, { "character", "device.set(d1, 'model=Variable Mu')" },
+                 { "reverb", "device.set(d1, 'shimmer=70; decay=6; early=80')" }, { "reverb", "device.set(d1, 'mode=Plate; decay=3; shimmer=0')" }, { "reverb", "device.set(d1, 'mode=Ambient; decay=12; shimmer=40; highDecay=0.2')" },
+                 { "reverb", "device.set(d1, 'mode=Room; size=40; decay=0.6; shimmer=0')" }, { "delay", "device.set(d1, 'mode=Ping-pong; feedback=70; highCut=3000; diffusion=40')" }, { "delay", "device.set(d1, 'mode=Mid/side; sync=off; leftTime=90 ms; rightTime=60 ms; freeze=off; feedback=80; diffusion=0')" },
+                 { "eq", "device.set(d1, 'b4.dynamicRange=-6; b4.type=Notch; b3.gain=9; b3.dynamicRange=-8')" } };
     }
 
     void saveState (const std::string& name, ui::DevicePanel& panel, ui::DeviceFrame& frame)

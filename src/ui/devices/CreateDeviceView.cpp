@@ -1,19 +1,20 @@
 #include "ui/devices/GenericView.h"
-#include "ui/devices/eq/EqView.h"
 #include "ui/devices/faces/AmpFace.h"
 #include "ui/devices/faces/CharacterFace.h"
 #include "ui/devices/faces/CompressorFace.h"
 #include "ui/devices/faces/ConvolutionFace.h"
 #include "ui/devices/faces/DeesserFace.h"
+#include "ui/devices/faces/DelayFace.h"
+#include "ui/devices/faces/EqualizerFace.h"
 #include "ui/devices/faces/GrainDelayFace.h"
 #include "ui/devices/faces/ResonanceFace.h"
+#include "ui/devices/faces/ReverbFace.h"
 #include "ui/devices/faces/StepsFace.h"
 #include "ui/devices/faces/TapeFace.h"
 #include "ui/devices/plugins/PluginView.h"
 #include "ui/devices/sampled/InstrumentView.h"
 #include "ui/devices/views/Bass808View.h"
 #include "ui/devices/views/CrushView.h"
-#include "ui/devices/views/DelayView.h"
 #include "ui/devices/views/DrumView.h"
 #include "ui/devices/views/DynamicsViews.h"
 #include "ui/devices/views/FilterView.h"
@@ -22,7 +23,6 @@
 #include "ui/devices/views/ModulationView.h"
 #include "ui/devices/views/MultibandView.h"
 #include "ui/devices/views/NoteEffectViews.h"
-#include "ui/devices/views/ReverbView.h"
 #include "ui/devices/views/SamplerView.h"
 #include "ui/devices/views/ShifterView.h"
 #include "ui/devices/views/SlicerView.h"
@@ -40,7 +40,7 @@ std::unique_ptr<DeviceView> createDeviceView (Workspace& workspace, const Device
     if (device->builtIn() == nullptr || device->builtIn()->type() == nullptr) return nullptr;
 
     const auto type = item.type;
-    if (type == "eq") return std::make_unique<EqView> (std::move (device));
+    if (type == "eq") return std::make_unique<EqualizerFace> (std::move (device));
     if (type == "sampler") return std::make_unique<SamplerView> (std::move (device));
     if (type == "instrument") return std::make_unique<InstrumentView> (std::move (device));
     if (type == "bass808") return std::make_unique<Bass808View> (std::move (device));
@@ -48,11 +48,11 @@ std::unique_ptr<DeviceView> createDeviceView (Workspace& workspace, const Device
     if (type == "character") return std::make_unique<CharacterFace> (std::move (device));
     if (type == "drum") return std::make_unique<DrumView> (std::move (device));
     if (type == "wavetable") return std::make_unique<WavetableView> (std::move (device));
-    if (type == "reverb") return std::make_unique<ReverbView> (std::move (device));
+    if (type == "reverb") return std::make_unique<ReverbFace> (std::move (device));
     if (type == "convolution") return std::make_unique<ConvolutionFace> (std::move (device));
     if (type == "resonance") return std::make_unique<ResonanceFace> (std::move (device));
     if (type == "amp") return std::make_unique<AmpFace> (std::move (device));
-    if (type == "delay") return std::make_unique<DelayView> (std::move (device));
+    if (type == "delay") return std::make_unique<DelayFace> (std::move (device));
     if (type == "filter") return std::make_unique<FilterView> (std::move (device));
     if (type == "graindelay") return std::make_unique<GrainDelayFace> (std::move (device));
     if (type == "steps") return std::make_unique<StepsFace> (std::move (device));

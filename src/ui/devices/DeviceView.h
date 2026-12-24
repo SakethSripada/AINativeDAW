@@ -27,6 +27,7 @@ protected:
     void addSwitch (std::string_view id, const char* label);
     void addSegments (std::string_view id);
     void addSlider (std::string_view id, const char* label);
+    void add (std::unique_ptr<ParameterControl>);       // one of the device's own
 
     ParameterControl& control (std::string_view id) const;
     const std::vector<std::unique_ptr<ParameterControl>>& all() const       { return controls; }
@@ -52,8 +53,6 @@ private:
     juce::Colour arcColor;
     struct Heading { const char* text; juce::Rectangle<int> area; };
     std::vector<Heading> headings;
-
-    void add (std::unique_ptr<ParameterControl>);
 };
 
 /** The body of a device in the chain. */

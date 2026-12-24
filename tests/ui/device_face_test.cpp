@@ -4,6 +4,7 @@
 #include "devices/Catalog.h"
 #include "ui/devices/DeviceActions.h"
 #include "ui/devices/displays/CompressorHistory.h"
+#include "ui/devices/eq/EqGraph.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -76,6 +77,25 @@ TEST_CASE ("both states keep the name of their preset", "[ui][devices][faces]")
 }
 
 //==============================================================================
+/** What the page has, sorted. One with bands shows the settings of the chosen one, so each is chosen in turn. */
+static std::vector<std::string> settingsOnPage (Bench& b)
+{
+    auto shown = b.frame->settingsShown();
+    if (auto* graph = daw::test::UiFixture::find<EqGraph> (*b.frame))
+    {
+        for (int band = 0; band < dsp::eq::numBands; ++band) graph->addBand();
+        for (int band = 0; band < dsp::eq::numBands; ++band)
+        {
+            graph->setCurrentBand (band);
+            b.frame->refresh();
+            for (auto& id : b.frame->settingsShown()) if (id.starts_with (EqGraph::idOf (band, ""))) shown.push_back (id);
+        }
+    }
+
+    std::ranges::sort (shown);
+    return shown;
+}
+
 TEST_CASE ("the full page of every device has each setting exactly once", "[ui][devices][faces]")
 {
     for (auto& type : devices::catalog())
@@ -83,8 +103,7 @@ TEST_CASE ("the full page of every device has each setting exactly once", "[ui][
         INFO (type.id);
         Bench b { std::string (type.id) };
         b.frame->setPage (Page::full);
-        auto shown = b.frame->settingsShown();
-        std::ranges::sort (shown);
+        const auto shown = settingsOnPage (b);
 
         ShownDevice device (b.view->state(), 1);
         std::vector<std::string> all;

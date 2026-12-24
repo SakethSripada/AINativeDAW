@@ -85,7 +85,7 @@ void DeviceFrame::lookForMore()
 
     bool found = false;
     for (int i = 0; i < device.numParameters() && ! found; ++i)
-        found = device.info (i).id != devices::bypassId && std::abs (device.value (i) - device.info (i).defaultValue) > 1.0e-4f && std::ranges::count (onSimplePage, device.info (i).id) == 0;
+        found = device.info (i).id != devices::bypassId && std::abs (device.value (i) - device.info (i).defaultValue) > 1.0e-4f && ! face()->isOnSimplePage (device.info (i).id, onSimplePage);
     footer->setHasMore (found);
 }
 

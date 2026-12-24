@@ -26,7 +26,7 @@ using Catch::Approx;
 
 namespace
 {
-constexpr const char* effects[] { "convolution", "tape", "character", "amp", "resonance", "steps", "graindelay", "deesser" };
+constexpr const char* effects[] { "convolution", "tape", "character", "amp", "resonance", "steps", "graindelay", "deesser", "eq", "reverb", "delay" };
 }
 
 TEST_CASE ("the controls of every effect with a face keep inside its pages and apart from each other", "[ui][devices][faces]")
