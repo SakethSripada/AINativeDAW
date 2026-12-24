@@ -4,8 +4,11 @@
 #include "ui/support/Scene.h"
 #include "ui/support/Snap.h"
 #include <juce_graphics/juce_graphics.h>
+#include <algorithm>
 #include <map>
+#include <optional>
 #include <set>
+#include <vector>
 
 namespace daw::ui
 {

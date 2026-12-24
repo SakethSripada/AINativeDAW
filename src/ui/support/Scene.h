@@ -7,8 +7,11 @@
 #include "notation/Notes.h"
 #include "ui/support/Automation.h"
 #include "ui/support/TimeAxis.h"
+#include <map>
+#include <optional>
 #include <set>
 #include <unordered_map>
+#include <vector>
 
 namespace daw::ui
 {

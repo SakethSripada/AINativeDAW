@@ -79,6 +79,11 @@ inline const juce::Identifier loopEnd     { "loopEnd" };
 inline const juce::Identifier loopClip    { "loopClip" };        // the clip, and a place in the pass of it
 inline const juce::Identifier loopAt      { "loopAt" };
 
+// How the song is looked at, on the project. See model/SongView.h.
+inline const juce::Identifier songGrid    { "songGrid" };
+inline const juce::Identifier cutsBelow   { "cutsBelow" };
+inline const juce::Identifier foldedGroups { "foldedGroups" };
+
 inline const juce::Identifier name        { "name" };
 inline const juce::Identifier color       { "color" };           // on sections
 inline const juce::Identifier owner       { "owner" };

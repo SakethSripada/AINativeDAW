@@ -192,7 +192,7 @@ void TrackList::finishDrag (bool shouldKeep)
     if (std::exchange (moving, {}))
     {
         layout.lift ({}, 0);
-        if (onRowsMoved) onRowsMoved();
+        if (onLayoutChanged) onLayoutChanged();     // which groups are folded was settled when it began
     }
     else if (shouldKeep && isSelectingOnRelease && pressed.part == Part::name) workspace.selectTrack (pressed.track);
 

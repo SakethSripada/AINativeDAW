@@ -100,10 +100,13 @@ struct ClipUnique
     static constexpr std::string_view doc = "Give clips their own copy of their pattern, so they can be edited without changing other clips.";
     static constexpr std::string_view example = "k = track.add('Kick'); p = pattern.add(k, notes='1 3'); c = clip.place(p, at=1); clip.place(p, at=2); q = clip.unique(c)";
 
-    struct Args { std::vector<ClipRef> clips; };
+    struct Args { std::vector<ClipRef> clips; std::optional<bool> crop = {}; };
     using Out = PatternRef;
 
-    static constexpr auto args = std::tuple { arg ("clips", &Args::clips, "Clips of one pattern; they will share the new one") };
+    static constexpr auto args = std::tuple {
+        arg ("clips", &Args::clips, "Clips of one pattern; they will share the new one"),
+        arg ("crop",  &Args::crop,  "On makes it only as long as the clip, with the notes that play in it. For one clip that starts on a bar of its pattern")
+    };
 
     static Result<Out> run (Transaction&, const Args&);
 };

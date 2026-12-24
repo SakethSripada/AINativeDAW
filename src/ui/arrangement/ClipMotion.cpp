@@ -1,4 +1,5 @@
 #include "ClipMotion.h"
+#include <algorithm>
 #include <set>
 
 namespace daw::ui

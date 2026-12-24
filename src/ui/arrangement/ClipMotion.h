@@ -2,6 +2,9 @@
 
 #include "ui/arrangement/ArrangementLayout.h"
 #include "ui/support/Motion.h"
+#include <functional>
+#include <map>
+#include <vector>
 
 namespace daw::ui
 {

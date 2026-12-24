@@ -146,6 +146,10 @@ interface does for clips that are put somewhere by hand (`settleOver` in `ClipEd
 clips that overlap a share of the row's height each, and those of folded groups a strip, so that nothing
 plays unseen. Recordings have rules of their own, see below.
 
+**What is kept of the view.** The grid, what a clip does to others below it and which groups are folded are
+saved with the project (`SongView.h`), like the loop. They aren't part of undo, and changing them doesn't
+make a project unsaved.
+
 **Finding a clip.** `Project::clipsNumbered` looks a clip up in an index that follows the state
 (`ClipIndex.h`). Going through all clips for each step of a drag takes far too long in a large song.
 

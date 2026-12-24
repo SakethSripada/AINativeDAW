@@ -283,7 +283,11 @@ void ClipActions::makeBarDifferent (int clip, Ticks at)
     juce::String name = "c" + juce::String (clip), script;
     if (bar->start > c->start) { script << "middle = clip.split(" << name << ", at=" << positionText (bar->start) << ")\n"; name = "middle"; }
     if (bar->end < c->end())     script << "rest = clip.split(" << name << ", at=" << positionText (bar->end) << ")\n";
-    script << "clip.unique(" << name << ")\n";
+
+    // Only that bar is opened, unless its notes begin within a bar of the pattern and can't be cut out.
+    const auto* pattern = workspace.scene.pattern (c->pattern);
+    const bool isOnBar = (c->offset + bar->start - c->start) % workspace.scene.barIn (pattern->number) == 0;
+    script << "clip.unique(" << name << (isOnBar ? ", crop=on" : "") << ")\n";
 
     const auto done = workspace.run ("Make a bar different", script);
     if (! done) return;

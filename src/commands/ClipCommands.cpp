@@ -126,6 +126,13 @@ Result<PatternRef> ClipUnique::run (Transaction& t, const Args& a)
         if (c.notes.pattern != found->front().notes.pattern) return Error { "the clips use different patterns; call this once for each pattern" };
     }
 
+    if (a.crop.value_or (false))
+    {
+        if (found->size() != 1) return Error { "crop works for one clip at a time" };
+        const auto& notes = found->front().notes;
+        if (notes.offset % patterns::ticksPerBar (t.project, notes.pattern) != 0) return Error { "the clip starts within a bar of its pattern, where swing would fall on other notes; leave out crop" };
+    }
+
     auto copy = patterns::duplicate (t.project, found->front().notes.pattern);
     const PatternRef ref { Project::numberOf (copy) };
     t.added (ref);
@@ -135,6 +142,8 @@ Result<PatternRef> ClipUnique::run (Transaction& t, const Args& a)
         patterns::setPattern (t.project, c.notes, copy);
         t.changed ({ Kind::clip, c.number }, "pattern", Ref { Kind::pattern, Project::numberOf (c.notes.pattern) }.toString(), Ref (ref).toString());
     }
+
+    if (a.crop.value_or (false)) cropPattern (t, found->front().number);
 
     return ref;
 }

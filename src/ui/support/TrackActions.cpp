@@ -1,6 +1,7 @@
 #include "TrackActions.h"
 #include "commands/SoloCommands.h"
 #include "commands/TrackCommands.h"
+#include <algorithm>
 
 namespace daw::ui::trackactions
 {
@@ -71,7 +72,9 @@ void toggleSolo (Workspace& w, const std::vector<int>& tracks)
 
 void group (Workspace& w, const std::vector<int>& tracks)
 {
-    if (const auto added = w.perform<commands::TrackGroup> ({ "Group", refsOf (outermost (w.scene, tracks)) }, plural ("Group", tracks.size()))) w.selectTrack (added->number);
+    const auto list = outermost (w.scene, tracks);
+    if (list.empty()) return;               // gone while a menu was open
+    if (const auto added = w.perform<commands::TrackGroup> ({ "Group", refsOf (list) }, plural ("Group", tracks.size()))) w.selectTrack (added->number);
 }
 
 void ungroup (Workspace& w, const std::vector<int>& tracks)
@@ -85,10 +88,12 @@ void duplicate (Workspace& w, const std::vector<int>& tracks)
 {
     juce::String script;
     const auto list = outermost (w.scene, tracks);
+    if (list.empty()) return;
     for (int n : list) script << "copy" << n << "x = track.copy(t" << n << ")\n";
 
-    // Together behind the last one, as they stand.
-    if (list.size() > 1)
+    // Together behind the last one, as they stand. Those of different groups stay in theirs.
+    const bool areTogether = std::all_of (list.begin(), list.end(), [&] (int n) { return w.scene.track (n)->parent == w.scene.track (list.front())->parent; });
+    if (list.size() > 1 && areTogether)
     {
         juce::StringArray names;
         for (int n : list) names.add ("copy" + juce::String (n) + "x");

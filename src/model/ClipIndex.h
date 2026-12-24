@@ -3,6 +3,7 @@
 #include "model/Ids.h"
 #include <tracktion_engine/tracktion_engine.h>
 #include <unordered_map>
+#include <vector>
 
 namespace daw
 {

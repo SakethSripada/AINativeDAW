@@ -134,7 +134,19 @@ void separateCopy (Transaction& t, te::Track& source, te::Track& copy)
     for (auto& pattern : patterns::all (t.project))
     {
         const auto owner = copies.find (pattern[ids::owner].toString());
-        if (owner == copies.end()) continue;
+
+        if (owner == copies.end())
+        {
+            // The clips of a group around it play on the copy as well.
+            const auto notes = patterns::notesIn (t.project, pattern);
+            for (std::size_t i = 0; i < std::min (sources.size(), targets.size()); ++i)
+                if (const auto lane = notes.find (Project::numberOf (sources[i]->state)); lane != notes.end() && ! lane->second.empty())
+                {
+                    patterns::setNotes (t.project, pattern, Project::numberOf (targets[i]->state), lane->second);
+                    t.changed ({ Kind::pattern, Project::numberOf (pattern) }, "notes");
+                }
+            continue;
+        }
 
         const auto clips = patterns::placements (t.project, Project::numberOf (pattern));
         auto duplicate = patterns::duplicate (t.project, pattern);

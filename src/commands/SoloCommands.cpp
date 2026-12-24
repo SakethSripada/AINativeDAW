@@ -1,5 +1,6 @@
 #include "SoloCommands.h"
 #include "commands/Properties.h"
+#include <set>
 
 namespace daw::commands
 {

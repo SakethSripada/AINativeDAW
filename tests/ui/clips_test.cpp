@@ -414,7 +414,19 @@ TEST_CASE_METHOD (Loop, "the offer to change only one clip goes with the change,
     CHECK (offer.clip() == 2);
     REQUIRE (session.undo());
     CHECK (offer.clip() == 0);
-    addHit (beat);
+    addHit (beat);                      // the first change again
+    CHECK (offer.clip() == 2);
+
+    // It is about a clip that can be seen, and goes with it.
+    CHECK (offer.isVisible());
+    state().axis.origin = 40.0 * bar;
+    view->song().refresh();
+    CHECK_FALSE (offer.isVisible());
+    state().axis.origin = 0.0;
+    view->song().refresh();
+    CHECK (offer.isVisible());
+    offer.dismiss();
+    addHit (3 * beat);
     CHECK (offer.clip() == 0);
 
     selection().selectClip (1, 1, 1);
@@ -648,4 +660,40 @@ TEST_CASE_METHOD (Loop, "slicing from a menu cuts no other clip if its own is go
     ClipActions (view->state(), state()).split (2, 4 * bar);
     ClipActions (view->state(), state()).perform (Action::duplicate);
     CHECK (session.revision() == revision);
+}
+
+TEST_CASE ("the grid, what clips do to others and folding are kept with the project, not in its history", "[ui][arrangement][fold]")
+{
+    test::UiFixture first { "k = track.add('Kick'); g = track.group('Beat', [k]); clip.add(k, at=1, notes='1')" };
+    first.view->setSize (1600, 1000);
+    const auto revision = first.session.revision();
+    first.view->song().performAction (Action::coarserGrid);
+    const auto grid = first.view->song().viewState().grid;
+    test::UiFixture::click (first.view->song().trackList(), { 20, 14 });
+    REQUIRE (first.view->song().timeline().layout.isFolded (2));
+    CHECK (first.session.revision() == revision);
+
+    commands::Session opened (openProject (*first.engine, first.session.project().edit().state.createCopy()));
+    Transport transport (opened.project());
+    ui::MainView view (opened, transport, {});
+    CHECK (view.song().timeline().layout.isFolded (2));
+    CHECK (view.song().viewState().grid == grid);
+}
+
+TEST_CASE_METHOD (Loop, "a bar of a longer pattern is opened alone when it is made different", "[ui][blade]")
+{
+    REQUIRE (session.run ("notes.set(pat1, '1 | 2 | 3 | 4'); pat1.len = 4bar", {}));
+    const auto before = hits();
+    ClipActions (view->state(), state()).makeBarDifferent (1, 5 * bar + beat);
+    const auto& own = *scene().pattern (selection().pattern());
+    CHECK (own.length == bar);
+    REQUIRE (own.notes.at (1).size() == 1);
+    CHECK (own.notes.at (1)[0].start == beat);
+    CHECK (scene().clip (selection().clips().at (0))->offset == 0);
+    CHECK (hits() == before);
+    addHit (0);
+    auto expected = before;
+    expected.push_back (5 * 4);
+    std::sort (expected.begin(), expected.end());
+    CHECK (hits() == expected);
 }

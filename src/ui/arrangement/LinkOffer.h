@@ -3,6 +3,8 @@
 #include "ui/controls/Button.h"
 #include "ui/support/Motion.h"
 #include "ui/support/Workspace.h"
+#include <functional>
+#include <set>
 
 namespace daw::ui
 {

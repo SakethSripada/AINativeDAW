@@ -1,4 +1,6 @@
 #include "ClipEdits.h"
+#include <algorithm>
+#include <map>
 
 namespace daw::commands
 {
@@ -72,6 +74,37 @@ Result<ClipRef> splitClip (Transaction& t, const clips::Clip& clip, Ticks at)
 
     t.added (*second);
     return ClipRef { second->number };
+}
+
+void cropPattern (Transaction& t, int number)
+{
+    const auto clip = clips::find (t.project, number);
+    const auto& placed = clip.notes;
+    const auto pass = (Ticks) (juce::int64) placed.pattern[ids::length];
+    if (pass <= 0) return;
+
+    for (auto& [channel, notes] : patterns::notesIn (t.project, placed.pattern))
+    {
+        std::vector<notation::Note> kept;
+
+        for (Ticks passStart = -placed.offset; passStart < clip.length; passStart += pass)
+            for (auto note : notes)
+            {
+                if (note.start >= pass) continue;
+                note.length = std::min (note.length, pass - note.start);
+                note.start += passStart;
+                if (note.start >= 0 && note.start < clip.length) kept.push_back (note);
+            }
+
+        std::sort (kept.begin(), kept.end());
+        patterns::setNotes (t.project, placed.pattern, channel, kept);
+    }
+
+    patterns::setLength (t.project, placed.pattern, clip.length);
+    patterns::setPosition (t.project, *patterns::findPlacement (t.project, number), clip.start, clip.length, 0);
+    const Ref pattern { Kind::pattern, Project::numberOf (placed.pattern) };
+    t.changed (pattern, "notes");
+    t.changed (pattern, "len", notation::printTicks (pass), notation::printTicks (clip.length));
 }
 
 Status settleOver (Transaction& t, const std::vector<ClipRef>& refs, const std::optional<std::string>& over)

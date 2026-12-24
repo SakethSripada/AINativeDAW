@@ -76,6 +76,7 @@ private:
     void showGrid();
     void showSolo();
     void rowsMoved();
+    void rememberView();
     void setGrid (Ticks);
     void scrollTo (int y, int bottom);
     void zoom (double factor);

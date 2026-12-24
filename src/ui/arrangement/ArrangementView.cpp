@@ -2,6 +2,7 @@
 #include "commands/PatternCommands.h"
 #include "commands/Routing.h"
 #include "commands/TrackCommands.h"
+#include "model/SongView.h"
 #include "ui/support/Snap.h"
 #include "ui/support/TrackActions.h"
 
@@ -16,6 +17,11 @@ ArrangementView::ArrangementView (Workspace& w)
     : workspace (w), actions (w, state), canvas (w, state, layout, laneValues), list (w, state, layout, laneValues, canvas.timeline), sections (w, state, canvas.timeline), songTime (w, state, canvas.timeline),
       ruler (w.scene, canvas.timeline, state.axis)
 {
+    const auto kept = songview::read (w.session.project());
+    state.grid = kept.grid;
+    state.cutsBelow = kept.cutsBelow;
+    state.folded = kept.folded;
+
     setTitle ("Arrangement");
     setOpaque (true);
 
@@ -26,7 +32,7 @@ ArrangementView::ArrangementView (Workspace& w)
     canvas.onClipMenu = [this] (int clip, Ticks at) { showClipMenu (clip, at); };
     canvas.onTakeMenu = [this] (int clip) { takesMenu (clip).showMenuAsync (juce::PopupMenu::Options().withMousePosition().withStandardItemHeight (24)); };
     canvas.onOpenClip = [this] (int clip) { actions.openEditor (clip); };
-    list.onLayoutChanged = [this] { layoutChanged(); list.repaint(); };
+    list.onLayoutChanged = [this] { layoutChanged(); list.repaint(); rememberView(); };
     list.onRowsMoved = [this] { rowsMoved(); };
     list.onToggleAutomation = [this] (int channel) { toggleAutomation (channel); };
     ruler.grid = [this] { return state.step (workspace.scene.bar()); };
@@ -102,7 +108,11 @@ void ArrangementView::setGrid (Ticks grid)
     if (grid == 0 && state.grid != 0) gridBeforeOff = state.grid;
     state.grid = grid;
     showGrid();
+    rememberView();
 }
+
+/** So that the project opens the way it was left. */
+void ArrangementView::rememberView()    { songview::write (workspace.session.project(), { state.grid, state.cutsBelow, state.folded }); }
 
 //==============================================================================
 void ArrangementView::paint (juce::Graphics& g)
@@ -266,6 +276,7 @@ void ArrangementView::showAutomation (const AutomationKey& key)
 
     state.keepLane (channel, key);
     refresh();
+    rememberView();
 
     for (auto& lane : layout.lanes())
         if (lane.key == key) scrollTo (lane.y, lane.bottom());

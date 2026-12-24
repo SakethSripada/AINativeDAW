@@ -2,6 +2,7 @@
 #include "commands/ModulationCommands.h"
 #include "commands/SendCommands.h"
 #include "model/Patterns.h"
+#include <vector>
 
 namespace daw::commands
 {
@@ -59,8 +60,17 @@ Result<Ok> TrackUngroup::run (Transaction& t, const Args& a)
         std::vector<int> children;
         for (auto* track : project.tracks()) if (track->getParentTrack() == group) children.push_back (Project::numberOf (track->state));
 
+        const auto color = group->getColour();
+
         for (int number : children)
         {
+            // Without a color of its own a track has the one of its group.
+            if (auto* track = project.track (number); track->getColour().isTransparent() && ! color.isTransparent())
+            {
+                track->setColour (color);
+                t.changed ({ Kind::track, number }, "color");
+            }
+
             project.edit().moveTrack (project.track (number), te::TrackInsertPoint (parent, above));
             above = project.track (number)->itemID;
             t.changed ({ Kind::track, number }, "group", Ref (ref).toString(), {});
