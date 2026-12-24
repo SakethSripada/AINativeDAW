@@ -223,11 +223,11 @@ void HarmonyDevice::processChunk (EffectFrame::Chunk& chunk)
     for (int done = 0; done < chunk.numSamples;)
     {
         takeEvents (chunk.start + done + 1);
-        int count = std::min (chunk.numSamples - done, input.untilReading());
-        if (! events.empty()) count = std::min (count, events.front().sampleOffset - chunk.start - done);
-        input.write (chunk.audio[0] + done, chunk.audio[1] + done, count);
-        render (chunk, done, count);
-        done += count;
+        int length = std::min (chunk.numSamples - done, input.untilReading());
+        if (! events.empty()) length = std::min (length, events.front().sampleOffset - chunk.start - done);
+        input.write (chunk.audio[0] + done, chunk.audio[1] + done, length);
+        render (chunk, done, length);
+        done += length;
 
         if (input.update (settings, {})) updateVoices (false);
     }
