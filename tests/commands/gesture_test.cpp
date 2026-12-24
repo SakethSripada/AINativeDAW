@@ -94,7 +94,7 @@ TEST_CASE ("updates of a gesture reuse the first refs of a project too", "[comma
 
     for (int beats = 1; beats < 5; ++beats)
     {
-        const auto clip = session.updateGesture<ClipAdd> ({ TrackRef { 1 }, bar (1), Beats { beats * notation::ticksPerBeat }, {}, {} });
+        const auto clip = session.updateGesture<ClipAdd> ({ TrackRef { 1 }, Fixture::bar (1), Beats { beats * notation::ticksPerBeat }, {}, {} });
         REQUIRE (clip);
         CHECK (clip->number == 1);
     }
