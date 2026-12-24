@@ -1,5 +1,6 @@
 #include "PatternCommands.h"
 #include "base/Text.h"
+#include "commands/DrumLanes.h"
 #include "commands/NoteCommands.h"
 #include "commands/Properties.h"
 #include "model/Patterns.h"
@@ -111,7 +112,7 @@ Result<notation::ChannelNotes> readNotes (const Project& project, const juce::Va
     }
 
     const auto& text = notes.text;
-    const auto lanes = patterns::lanesOf (project, pattern);
+    const auto lanes = lanesFor (project, pattern);
     auto context = notesContext (project, pattern, lanes);
     if (ticksPerBar) context.ticksPerBar = *ticksPerBar;
     auto parsed = notation::parseNotes (text, context);

@@ -97,6 +97,7 @@ void NotesView::update()
     shownPattern = number;
     shownChannel = state.channel = workspace.currentLane();
     state.key = MusicalKey::parse (workspace.scene.key());
+    keys.readNames();
 
     for (auto* c : std::initializer_list<juce::Component*> { &laneChoice, &tools, &snapChoice, &keyChoice, &fold, &ghosts, &swing, &noteTools, &quantize, &ruler, &keys, &canvas, &velocity, &vertical, &horizontal })
         c->setVisible (isOpen);

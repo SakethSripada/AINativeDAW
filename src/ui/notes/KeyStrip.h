@@ -15,6 +15,9 @@ public:
     KeyStrip (Workspace&, NotesState&, Timeline&);
     ~KeyStrip() override;
 
+    /** Looks up the drums on the keys if the track plays a kit. */
+    void readNames();
+
     void paint (juce::Graphics&) override;
     void frame (double) override;
     void mouseDown (const juce::MouseEvent&) override;
@@ -30,6 +33,8 @@ private:
     Timeline& timeline;
     int pressed = -1;
     std::bitset<128> sounding;
+    std::string named;                          // the kit whose drums these are
+    std::map<int, std::string> names;
 
     void press (int pitch, int velocity);
 };
