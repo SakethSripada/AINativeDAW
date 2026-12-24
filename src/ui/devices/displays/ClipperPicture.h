@@ -8,7 +8,7 @@ namespace daw::ui
 class ClipperWaves final : public WaveHistory
 {
 public:
-    explicit ClipperWaves (ShownDevice& d) : WaveHistory (d, { "Cut off", 24.0f, false, {}, color::reduction }) {}
+    explicit ClipperWaves (ShownDevice& d) : WaveHistory (d, { "Cut off", 24.0f, false, {}, color::reduction, color::select }) {}
 
 private:
     bool isMatched() const                  { return device.isOn ("levelMatch"); }

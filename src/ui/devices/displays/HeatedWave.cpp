@@ -51,12 +51,46 @@ void HeatedWave::work (std::vector<float> input)
     repaint();
 }
 
+bool HeatedWave::isDense() const
+{
+    // How often it goes all the way from the ceiling to the other side.
+    float way = 0.0f;
+    for (std::size_t i = 1; i < after.size(); ++i) way += std::abs (after[i] - after[i - 1]);
+    return way > 60.0f * juce::jmax (0.05f, ceiling());
+}
+
+juce::RectangleList<float> HeatedWave::barsOf (const std::vector<float>& wave) const
+{
+    constexpr float step = 2.0f;
+    const auto yOf = [this] (float v) { return middle() - juce::jlimit (-SaturatorModel::tallest, SaturatorModel::tallest, v) * unit(); };
+    const int columns = juce::roundToInt ((float) getWidth() / step);
+    juce::RectangleList<float> bars;
+    bars.ensureStorageAllocated (columns);
+    for (int c = 0; c < columns; ++c)
+    {
+        // Each begins with the last of the one before, so that they are joined.
+        const auto from = (std::size_t) c * (wave.size() - 1) / (std::size_t) columns, to = juce::jmin (wave.size() - 1, (std::size_t) (c + 1) * (wave.size() - 1) / (std::size_t) columns);
+        float low = wave[from], high = wave[from];
+        for (auto i = from; i <= to; ++i) { low = juce::jmin (low, wave[i]); high = juce::jmax (high, wave[i]); }
+        bars.addWithoutMerging (juce::Rectangle<float>::leftTopRightBottom ((float) c * step, yOf (high) - 1.0f, (float) (c + 1) * step, yOf (low) + 1.0f));
+    }
+    return bars;
+}
+
 void HeatedWave::buildPaths()
 {
     beforeLine.clear();
     afterLine.clear();
     afterBody.clear();
+    beforeBars.clear();
+    afterBars.clear();
     if (before.empty() || getWidth() <= 0) return;
+    if (isDense())
+    {
+        beforeBars = barsOf (before);
+        afterBars = barsOf (after);
+        return;
+    }
 
     const auto line = [&] (juce::Path& p, const std::vector<float>& wave)
     {
@@ -160,10 +194,16 @@ void HeatedWave::draw (juce::Graphics& g)
     heat.addColour (0.14, warm);
     heat.addColour (0.5, ember);
     heat.addColour (0.86, warm);
-    g.setColour (juce::Colour (0xffff7828).withAlpha (0.16f));
-    g.strokePath (afterLine, juce::PathStrokeType (8.0f));
+    if (afterBars.isEmpty())
+    {
+        g.setColour (juce::Colour (0xffff7828).withAlpha (0.16f));
+        g.strokePath (afterLine, juce::PathStrokeType (8.0f));
+    }
     g.setGradientFill (heat);
     g.strokePath (afterLine, juce::PathStrokeType (2.4f));
+    g.fillRectList (afterBars);
+    g.setColour (juce::Colour (0xff1c120a).withAlpha (0.35f));
+    g.fillRectList (beforeBars);                            // within the other, so as a shade on it
 
     if (currentHandle() != "Ceiling") return;
     g.setColour (color::select);
@@ -218,7 +258,7 @@ void SaturatorCurve::drawShape (juce::Graphics& g)
 
     if (getWidth() < 140) return;
     g.setColour (color::text3);
-    drawText (g, "In", TextStyle::small, { getWidth() - 34, getHeight() / 2 - 16, 24, 14 }, juce::Justification::centredRight);
+    drawText (g, "In", TextStyle::small, { juce::jmin (getWidth() - 26, juce::roundToInt (right.x) + 6), getHeight() / 2 - 7, 20, 14 });
     drawText (g, "Out", TextStyle::small, { getWidth() / 2 + 6, 5, 30, 14 });
 }
 

@@ -19,6 +19,7 @@ public:
         bool goesBothWays = false;
         std::optional<std::size_t> reductionMeter {};   // otherwise the change is read off the waves
         juce::Colour beforeColor = color::thumb;        // of what was there before
+        juce::Colour lineColor = color::reduction;      // of the change
     };
 
     WaveHistory (ShownDevice&, Options);

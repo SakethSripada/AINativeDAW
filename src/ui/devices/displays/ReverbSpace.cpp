@@ -85,7 +85,8 @@ void ReverbSpace::build()
     if (getWidth() <= 0) return;
 
     const bool isFrozen = device.isOn ("freeze");
-    const double start = predelay(), decay = value ("decay"), apart = 0.36 - 0.0024 * value ("diffusion");
+    const double start = predelay(), decay = value ("decay"), longer = juce::jmax (1.0, decay / 4.0), apart = (0.36 - 0.0024 * value ("diffusion")) * longer;
+    depth = 1.8 / longer;
     double at = start;
     for (int i = 0; i < 48; ++i, at += apart * (1.0 + 0.045 * i))
     {
@@ -120,7 +121,7 @@ std::vector<DeviceDisplay::Handle> ReverbSpace::handles() const
     std::vector<Handle> result;
 
     // The wall at the side, a little into the space where it is in sight at every size.
-    const double sideNear = nearness (start + 0.25);
+    const double sideNear = nearness (start + 0.25 * 1.8 / depth);
     const float width = (float) getWidth(), shape = mode() == Mode::room ? 0.92f : mode() == Mode::plate ? 0.80f : mode() == Mode::ambient ? 0.90f : 1.0f;
     const juce::Point<float> wall { c.x + reach().x * shape * (float) sideNear, c.y };
     result.push_back ({ "Size", { juce::jmin (right, wall.x), wall.y },
@@ -133,7 +134,7 @@ std::vector<DeviceDisplay::Handle> ReverbSpace::handles() const
         const auto end = corner (start + value ("decay"));
         const double span = reach().x * 0.62;
         result.push_back ({ "Decay", { juce::jmax (edge, end.x), juce::jmin (low, end.y) },
-                            { "decay", [=] (float x) { return juce::jmax (0.1, secondsAt (juce::jlimit (0.005, 1.0, (double) (c.x - x) / span)) - start); } }, {}, false, false, end });
+                            { "decay", [=, perSecond = depth] (float x) { return juce::jmax (0.1, (1.0 / juce::jlimit (0.005, 1.0, (double) (c.x - x) / span) - 1.0) / perSecond - start); } }, {}, false, false, end });
     }
 
     return result;
@@ -183,10 +184,10 @@ void ReverbSpace::drawShape (juce::Graphics& g)
     const int points = juce::roundToInt (value ("early") * 0.6f);
     for (int i = 0; i < points; ++i)
     {
-        const double at = predelay() + 0.05 + 0.75 * random.nextDouble();
+        const double at = predelay() + (0.05 + 0.75 * random.nextDouble()) * 1.8 / depth;
         const float s = (float) nearness (at), side = random.nextBool() ? 1.0f : -1.0f;
         const juce::Point<float> p { c.x + side * reach().x * s * 0.93f, c.y + reach().y * s * (-0.35f + 0.8f * random.nextFloat()) };
-        drawDot (g, p, 5.2f * s + 1.4f, juce::Colours::white.withAlpha ((float) (0.75 * std::exp (-1.6 * at))));
+        drawDot (g, p, 5.2f * s + 1.4f, juce::Colours::white.withAlpha ((float) (0.75 * std::exp (-0.9 * depth * at))));
     }
 
     // It is darker behind what is written in the corner.
@@ -198,7 +199,7 @@ void ReverbSpace::drawShape (juce::Graphics& g)
 
     if (! hasLabels) return;
     float last = width;
-    for (const double seconds : { 0.25, 0.5, 1.0, 2.0, 4.0 })
+    for (const double seconds : { 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0 })
     {
         const float s = (float) nearness (seconds);
         if (walls.empty() || seconds > walls.back().seconds || seconds < predelay()) break;
@@ -228,7 +229,7 @@ void ReverbSpace::drawShimmer (juce::Graphics& g) const
     const int voices = 6 + juce::roundToInt (42.0f * amount);
     for (int i = 0; i < voices; ++i)
     {
-        const double at = predelay() + 0.15 + 2.2 * random.nextDouble();
+        const double at = predelay() + (0.15 + 2.2 * random.nextDouble()) * 1.8 / depth;
         const float s = (float) nearness (at), across = random.nextFloat() * 1.7f - 0.85f, speed = 0.10f + 0.10f * random.nextFloat();
         const float way = (float) std::fmod (random.nextDouble() + risen * speed, 1.0), light = std::sin (way * juce::MathConstants<float>::pi);
         const float x = eye().x + across * reach().x * s, from = eye().y + reach().y * s * 0.30f, y = from + direction * way * height * (float) getHeight() * (0.45f + 0.55f * s);
@@ -243,13 +244,13 @@ void ReverbSpace::drawShimmer (juce::Graphics& g) const
 void ReverbSpace::draw (juce::Graphics& g)
 {
     // Movement in the tail lets the lit walls sway, by two pixels at most.
-    const float depth = value ("modulationDepth") * 0.02f, rate = value ("modulationRate");
+    const float swing = value ("modulationDepth") * 0.02f, rate = value ("modulationRate");
     if (lit)
         for (auto& wall : walls)
         {
             const float level = heard.at (wall.seconds) * wall.strength;
             if (level < 0.06f) continue;
-            const float sway = depth * std::sin (juce::MathConstants<float>::twoPi * rate * (float) risen + (float) wall.seconds * 4.0f);
+            const float sway = swing * std::sin (juce::MathConstants<float>::twoPi * rate * (float) risen + (float) wall.seconds * 4.0f);
             g.setColour (colorAt (wall.seconds).interpolatedWith (juce::Colours::white, 0.6f).withAlpha (0.85f * level));
             g.fillPath (wall.light, juce::AffineTransform::translation (sway, sway * 0.4f));
         }

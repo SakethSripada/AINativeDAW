@@ -116,10 +116,10 @@ void PitchTrace::drawShape (juce::Graphics& g)
         }
 
         const auto key = row.withWidth (isDark ? keys * 0.66f : keys - 2.0f).reduced (0.0f, 0.5f);
-        const auto body = isDark ? juce::Colour (0xff2a2b2e) : juce::Colour (0xffd8d4ca);
+        const auto body = isDark ? juce::Colour (0xff4a4c51) : juce::Colour (0xffd8d4ca);
         fillRounded (g, key.withTrimmedLeft (-4.0f), (inKey >> n & 1) == 0 ? body.withMultipliedAlpha (isDark ? 0.8f : 0.28f) : body, size::radiusNote, rightCorners);
         if (isTarget) fillRounded (g, key.withLeft (key.getRight() - 5.0f), device.color(), size::radiusNote, rightCorners);
-        if (isDark || rowHeight < 11.0f) continue;
+        if (isDark || rowHeight < 11.0f || row.getY() < 0.0f || row.getBottom() > (float) getHeight()) continue;       // no name is cut in half
         g.setColour ((inKey >> n & 1) == 0 ? color::text3 : color::ink);
         drawText (g, pitchName (note), TextStyle::tiny, key.withTrimmedLeft (5.0f).toNearestInt());
     }

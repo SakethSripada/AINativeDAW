@@ -130,6 +130,13 @@ void LoudnessPanel::refresh()
     const float highest = ! isPlaying ? shown[peak] : hasBegun ? device.meter (1) : juce::jmax (shown[peak], device.meter (1));
     const std::array<float, 4> now { device.meter (3), device.meter (4), device.meter (5), highest };
     bool hasMoved = false;
+    if (const double time = juce::Time::getMillisecondCounterHiRes() * 0.001; isPlaying && time - lastTaken >= 0.25)
+    {
+        lastTaken = time;
+        course[nextInCourse] = now[shortTerm];
+        nextInCourse = (nextInCourse + 1) % course.size();
+        hasMoved = ! courseArea().isEmpty();
+    }
     for (std::size_t i = 0; i < now.size(); ++i) hasMoved = hasMoved || std::abs (now[i] - shown[i]) > 0.04f;
     if (! hasMoved) return;
     shown = now;
@@ -164,8 +171,37 @@ void LoudnessPanel::drawGround (juce::Graphics& g)
     }
 }
 
+juce::Rectangle<int> LoudnessPanel::courseArea() const
+{
+    const auto area = getLocalBounds().reduced (12, 8);
+    const int top = area.getY() + 76, bottom = area.getBottom() - 3 * (isTall() ? 26 : 19) - 10;
+    return bottom - top < 40 ? juce::Rectangle<int>() : juce::Rectangle<int>::leftTopRightBottom (area.getX(), top, area.getRight(), bottom);
+}
+
+void LoudnessPanel::drawCourse (juce::Graphics& g) const
+{
+    const auto area = courseArea().toFloat();
+    if (area.isEmpty()) return;
+    const float each = area.getWidth() / (float) course.size();
+    juce::RectangleList<float> bars, tips;
+    for (std::size_t i = 0; i < course.size(); ++i)
+    {
+        const float lufs = course[(nextInCourse + i) % course.size()], height = juce::jlimit (0.0f, 1.0f, 1.0f - lufs / quietest) * area.getHeight();
+        if (height < 1.0f) continue;
+        bars.addWithoutMerging ({ area.getX() + (float) i * each, area.getBottom() - height, each, height });
+        tips.addWithoutMerging ({ area.getX() + (float) i * each, area.getBottom() - height, each, 1.5f });
+    }
+    g.setGradientFill (juce::ColourGradient::vertical (device.color().withAlpha (0.32f), area.getY(), device.color().withAlpha (0.06f), area.getBottom()));
+    g.fillRectList (bars);
+    g.setColour (device.color());
+    g.fillRectList (tips);
+    g.setColour (color::text3);
+    drawText (g, "The last minute", TextStyle::tiny, courseArea().withHeight (12));
+}
+
 void LoudnessPanel::draw (juce::Graphics& g)
 {
+    drawCourse (g);
     const auto area = getLocalBounds().reduced (12, 8);
     const auto text = [] (float v) { return v > -70.0f ? decibelText (v) : decibelText (-100.0); };
     g.setColour (color::text);

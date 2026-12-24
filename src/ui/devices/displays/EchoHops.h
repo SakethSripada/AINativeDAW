@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dsp/devices/delay/DelayParameters.h"
+#include "notation/BarMap.h"
 #include "ui/devices/displays/DeviceDisplay.h"
 #include "ui/devices/displays/LevelTrail.h"
 
@@ -22,6 +23,8 @@ public:
     void setHasLabels (bool l)                              { if (std::exchange (hasLabels, l) != l) resized(); }
     bool isLit() const                                      { return lit; }
 
+    /** A place in the song, such as "2.3", that many quarter notes after the start of a bar. */
+    static juce::String placeText (int quarters, const notation::Meter&);
     /** The note length that is nearest to a time. */
     static int nearestNote (double seconds, double tempo);
 
