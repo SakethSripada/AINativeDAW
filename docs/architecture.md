@@ -248,6 +248,9 @@ Devices are built from shared blocks in `src/dsp`, which are tested by themselve
   latency is the same for every type, and the device must report it.
 - `spectral/StagedConvolver` plays long responses without delay. Make its `ConvolutionKernel` on the
   message thread or a worker. `spectral/MatrixConvolver` is for filters that change all the time.
+- `impulse` makes the responses of rooms, plates, springs, speakers and cabinets in code (`SpaceLibrary`,
+  `CabinetBody`), shapes them (`ImpulseShaper`), and works them out on a thread that all devices share
+  (`KernelBuilder`).
 - `spectral/SpectralFrames` lets a function change the spectrum of overlapping frames and delays by
   one frame. `spectral/SpectralGain` turns down what sticks out of the spectrum, without delay.
   `spectral/MinimumPhaseFilter` applies any changing curve of gain.
