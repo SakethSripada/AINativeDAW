@@ -24,10 +24,10 @@ struct Writing : UiFixture
         REQUIRE (problem.empty());
         view->setSize (1600, 1000);
         view->state().selectTrack (1);
-        view->editors().show (Editor::notes);
+        view->views().open (View::notes);
     }
 
-    NotesView& notesView()                  { return dynamic_cast<NotesView&> (*view->editors().currentPane()); }
+    NotesView& notesView()                  { return dynamic_cast<NotesView&> (*view->views().pane (View::notes)); }
     const NoteList& notes()                 { return view->state().scene.pattern (1)->notes.at (1); }
     std::string value (Ref ref, std::string_view property)      { return commands::Registry::get().findProperty (ref.kind, property)->get (session.project(), ref); }
 
@@ -169,8 +169,8 @@ TEST_CASE_METHOD (Writing, "MIDI files are dropped on tracks and beside them", "
 TEST_CASE ("steps of an arpeggiator are drawn with the mouse", "[ui][devices][writing]")
 {
     Writing f ("k = track.add('Keys'); d = device.add(k, 'arp'); d.pattern = 'x x x x'");
-    f.view->editors().show (Editor::devices);
-    auto* shown = dynamic_cast<DevicesView&> (*f.view->editors().currentPane()).panel (1);
+    f.view->views().open (View::sound);
+    auto* shown = dynamic_cast<DevicesView&> (*f.view->views().pane (View::sound)).panel (1);
     REQUIRE (shown != nullptr);
     auto& panel = *shown;
     panel.refresh();

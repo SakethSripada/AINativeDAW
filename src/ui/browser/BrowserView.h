@@ -12,13 +12,9 @@ namespace daw::ui
 class BrowserView final : public Pane, private juce::ListBoxModel, private library::SoundLibrary::Listener, private commands::Session::Listener
 {
 public:
-    static constexpr int usualWidth = 232, narrowest = 180, widest = 400;
-
     /** What stays when another project is opened. */
     struct State
     {
-        bool isOpen = true;
-        int width = usualWidth;
         std::set<juce::String> openBranches { "sounds", "folders" };
         PreviewStrip::Settings preview;
     };
@@ -58,7 +54,7 @@ private:
     Workspace& workspace;
     Host host;
     BrowserTree tree;
-    SearchField search { "Search the browser", "Search sounds, devices, files" };
+    SearchField search { "Search the library", "Search sounds, devices, files" };
 
     struct SearchKeys final : public juce::KeyListener
     {

@@ -4,6 +4,7 @@
 #include "library/PresetWords.h"
 #include "ui/browser/Placing.h"
 #include "ui/devices/DeviceActions.h"
+#include "ui/support/WindowServices.h"
 #include "ui/theme/Surface.h"
 
 namespace daw::ui
@@ -357,19 +358,18 @@ void PresetPicker::drawPreset (int row, juce::Graphics& g, juce::Rectangle<int> 
     drawText (g, e.name, TextStyle::body, text.withTrimmedRight (6));
 }
 
-void showPresetPicker (Workspace& w, int device, juce::Component& below, std::optional<juce::Rectangle<int>> part)
+void showPresetPicker (Workspace& w, int device, juce::Component& window, juce::Rectangle<int> screenArea)
 {
     if (w.scene.device (device) == nullptr) return;
     auto picker = std::make_unique<PresetPicker> (w, device);
     const auto close = [p = juce::Component::SafePointer (picker.get())] { if (p != nullptr) if (auto* box = p->findParentComponentOfClass<juce::CallOutBox>()) box->dismiss(); };
     picker->onClose = close;
-    picker->onSave = [&w, device, close, safe = juce::Component::SafePointer (&below)]
+    picker->onSave = [&w, device, close, safe = juce::Component::SafePointer (&window)]
     {
         close();
         if (safe != nullptr) askToSavePreset (w, device, *safe);
     };
 
-    auto* window = below.getTopLevelComponent();
-    juce::CallOutBox::launchAsynchronously (std::move (picker), window->getLocalArea (&below, part.value_or (below.getLocalBounds())), window);
+    servicesOf (window).prompt (std::move (picker), screenArea);
 }
 }

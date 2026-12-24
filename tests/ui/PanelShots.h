@@ -68,15 +68,16 @@ struct PanelShots
 
         w.selectTrack (2);
         w.selection.setDevice (1);
-        view.editors().show (ui::Editor::devices);
+        view.views().open (ui::View::sound);
+        view.views().open (ui::View::library);
         runMessages();
-        view.browser()->rows().updateContent();
+        view.library()->rows().updateContent();
         for (int device : { 1, 2 }) UiFixture::find<ui::DevicesView> (view)->panel (device)->refresh();
         save (view, "browser");
 
-        view.browser()->searchFor ("dusty");
-        view.browser()->rows().selectRow (3);
-        for (int i = 0; i < 2; ++i) { save (*view.browser(), "browser-search"); runMessages(); }
+        view.library()->searchFor ("dusty");
+        view.library()->rows().selectRow (3);
+        for (int i = 0; i < 2; ++i) { save (*view.library(), "browser-search"); runMessages(); }
 
         auto& devices = *UiFixture::find<ui::DevicesView> (view);
         view.pick ({ .what = ui::PickerRequest::What::effect, .track = 2, .from = devices.localAreaToGlobal (juce::Rectangle<int> (500, 100, 34, 100)) });
@@ -86,11 +87,11 @@ struct PanelShots
         runMessages();
 
         w.selection.selectClip (w.scene.clipList().front().number, 1, 0);
-        view.editors().show (ui::Editor::notes);
+        view.views().open (ui::View::notes);
         runMessages();
 
         // Files are read once something shows them.
-        for (int i = 0; i < 2; ++i) { save (view.editors(), "audio"); runMessages(); }
+        for (int i = 0; i < 2; ++i) { save (*view.layoutHost().groupOf (ui::View::notes), "audio"); runMessages(); }
 
         if (! run ("section.add('Verse', at=1)\nmeter.set(at=5, meter='3/4')\ntempo.set(at=3, bpm=96)\ntempo.set(at=5, bpm=140, over=2bar)\ntempo.set(at=9, bpm=90)\ntempo.set(at=10, bpm=66)\nmeter.set(at=10, meter='7/8')\ntempo.set(at=10.2, bpm=77)\nmeter.set(at=11, meter='4/4')")) return false;
         runMessages();

@@ -40,14 +40,14 @@ struct Roll : test::UiFixture
         REQUIRE (problem.empty());
         view->setSize (1600, 1000);
         view->state().selectTrack (1);
-        view->editors().show (Editor::notes);
-        view->editors().setMaximized (true);
+        view->views().open (View::notes);
+        view->views().maximize (View::notes, true);
         state().axis = { 48.0, 0.0 };       // a beat is 80 pixels
         state().grid = beat / 4;
         settle();
     }
 
-    NotesView& pane()                       { return dynamic_cast<NotesView&> (*view->editors().currentPane()); }
+    NotesView& pane()                       { return dynamic_cast<NotesView&> (*view->views().pane (View::notes)); }
     NotesState& state()                     { return pane().viewState(); }
     NotesCanvas& grid()                     { return pane().grid(); }
     const NoteList& notes()                 { return grid().notes(); }

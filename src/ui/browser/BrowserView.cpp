@@ -2,6 +2,7 @@
 #include "audio/FileAnalysis.h"
 #include "commands/ProjectFiles.h"
 #include "ui/browser/Placing.h"
+#include "ui/support/WindowServices.h"
 #include "ui/theme/Surface.h"
 
 namespace daw::ui
@@ -36,7 +37,7 @@ BrowserView::BrowserView (Workspace& w, Host h)
     : workspace (w), host (std::move (h)), tree (w.session.project().edit().engine, host.state.openBranches), preview (w, host.player, host.state.preview)
 {
     setOpaque (true);
-    setTitle ("Browser");
+    setTitle ("Library");
 
     search.setIndents (26, 0);
     search.onTextChange = [this] { queryChanged(); };
@@ -152,7 +153,7 @@ void BrowserView::readProjectFiles()
 void BrowserView::addFolder (const juce::File& folder)
 {
     auto folders = host.sounds.folders();
-    if (std::any_of (folders.begin(), folders.end(), [&] (auto& f) { return f.file == folder; })) return workspace.report ({ folder.getFileName().toStdString() + " is in the browser already" });
+    if (std::any_of (folders.begin(), folders.end(), [&] (auto& f) { return f.file == folder; })) return workspace.report ({ folder.getFileName().toStdString() + " is in the library already" });
     folders.push_back ({ folder });
     host.sounds.setFolders (std::move (folders));
 }
@@ -464,8 +465,7 @@ juce::var BrowserView::getDragSourceDescription (const juce::SparseSet<int>& sel
 
 void BrowserView::beginDrag (const BrowserItem& item)
 {
-    if (auto* container = juce::DragAndDropContainer::findParentDragContainerFor (this))
-        container->startDragging (juce::var (new DraggedItems ({ item })), &preview, dragImage (item.name), true);
+    servicesOf (*this).startDrag (juce::var (new DraggedItems ({ item })), preview, dragImage (item.name));
 }
 
 void BrowserView::showMenu (int number)
@@ -486,7 +486,7 @@ void BrowserView::showMenu (int number)
         menu.addSeparator();
         menu.addItem ("Let agents use these sounds", true, folder->mayAgentsUse, [this, folders, place] () mutable { folders[(std::size_t) place].mayAgentsUse ^= true; host.sounds.setFolders (std::move (folders)); });
         menu.addItem ("Read again", [this] { host.sounds.readAgain(); });
-        menu.addItem ("Remove from browser", [this, folders, place] () mutable { folders.erase (folders.begin() + place); host.sounds.setFolders (std::move (folders)); });
+        menu.addItem ("Remove from library", [this, folders, place] () mutable { folders.erase (folders.begin() + place); host.sounds.setFolders (std::move (folders)); });
     }
 
     if (menu.getNumItems() > 0) menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24).withDeletionCheck (*this));

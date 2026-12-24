@@ -38,7 +38,7 @@ device.add(v, 'vocoder'))" };
         view.setVisible (true);
         view.setSize (1600, 900);
         view.state().selectTrack (1);
-        view.editors().show (ui::Editor::devices);
+        view.views().open (ui::View::sound);
         auto& devices = *UiFixture::find<ui::DevicesView> (view);
         auto& pane = devices.modulation();
         const auto both = [&] (juce::Component& c, const juce::String& name) { save (c, name, 1.0f); save (c, name + "-200", 2.0f); };

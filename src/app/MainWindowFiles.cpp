@@ -89,8 +89,6 @@ void MainWindow::loadBrowser()
 {
     if (const auto saved = juce::JSON::parse (settingsFile.getValue (browserSetting)); saved.isObject())
     {
-        browser.isOpen = saved.getProperty ("open", true);
-        browser.width = juce::jlimit (ui::BrowserView::narrowest, ui::BrowserView::widest, (int) saved.getProperty ("width", ui::BrowserView::usualWidth));
         browser.preview.isSynced = saved.getProperty ("sync", true);
         browser.preview.volume = saved.getProperty ("volume", browser.preview.volume);
     }
@@ -107,8 +105,6 @@ void MainWindow::loadBrowser()
 void MainWindow::saveBrowser()
 {
     auto saved = std::make_unique<juce::DynamicObject>();
-    saved->setProperty ("open", browser.isOpen);
-    saved->setProperty ("width", browser.width);
     saved->setProperty ("sync", browser.preview.isSynced);
     saved->setProperty ("volume", browser.preview.volume);
     settingsFile.setValue (browserSetting, juce::JSON::toString (juce::var (saved.release()), true));

@@ -23,13 +23,13 @@ clip.add(b, at=1, len=2bar, notes='C2@1:4'))") : UiFixture (script)
         REQUIRE (problem.empty());
         view->setSize (1600, 1000);
         view->state().selectTrack (1);
-        view->editors().show (Editor::notes);
-        view->editors().setMaximized (true);
+        view->views().open (View::notes);
+        view->views().maximize (View::notes, true);
         state().axis = { 96.0, 0.0 };       // a beat is 40 pixels
         state().grid = beat / 4;
     }
 
-    NotesView& pane()                       { return dynamic_cast<NotesView&> (*view->editors().currentPane()); }
+    NotesView& pane()                       { return dynamic_cast<NotesView&> (*view->views().pane (View::notes)); }
     NotesState& state()                     { return pane().viewState(); }
     NotesCanvas& grid()                     { return pane().grid(); }
     const NoteList& notes()                 { return grid().notes(); }
@@ -372,7 +372,7 @@ TEST_CASE ("a first look has a note in view and arrows to the others", "[ui][not
 {
     Roll f ("a = track.add('Keys'); clip.add(a, at=1, len=1bar, notes='C2@1:1 C2@2:1 C6@3:1')");
     const auto isInView = [&] (int pitch) { const int y = f.at (0, pitch).y; return y > 0 && y < f.grid().getHeight(); };
-    f.view->editors().setMaximized (false);
+    f.view->views().maximize (View::notes, false);
     f.view->setSize (1100, 700);
     f.view->perform (Action::zoomToFit);
     CHECK (isInView (36));
@@ -424,7 +424,7 @@ TEST_CASE ("where a pattern is looked at first", "[ui][notes][roll][place]")
 TEST_CASE_METHOD (Roll, "a double-click on a bar of a clip shows that bar", "[ui][notes][roll][place]")
 {
     REQUIRE (session.run ("p = pattern.add(t1, len=32bar, notes='C4@1:1'); clip.place(p, at=20)", {}));
-    view->editors().setMaximized (false);
+    view->views().maximize (View::notes, false);
     auto& song = view->song().timeline();
     view->song().viewState().axis = { 800.0, 18.0 * bar };
     const juce::Point<int> place { juce::roundToInt (view->song().viewState().axis.toX (19 * bar + 25 * bar + beat)), 20 };

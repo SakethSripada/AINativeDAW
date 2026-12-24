@@ -3,26 +3,23 @@
 #include "engine/AudioDevice.h"
 #include "ui/arrangement/ArrangementView.h"
 #include "ui/browser/BrowserView.h"
-#include "ui/browser/DropGuide.h"
-#include "ui/devices/DevicesView.h"
-#include "ui/mixer/MixerView.h"
-#include "ui/notes/NotesView.h"
-#include "ui/review/ReviewPanel.h"
-#include "ui/shell/Dock.h"
+#include "ui/review/HistoryView.h"
+#include "ui/review/ProposalsView.h"
 #include "ui/shell/HintBar.h"
+#include "ui/shell/LayoutHost.h"
 #include "ui/shell/Menus.h"
 #include "ui/shell/NoticeBar.h"
 #include "ui/shell/TransportBar.h"
 #include "ui/shell/TypingKeys.h"
-#include "ui/steps/StepsView.h"
-#include "ui/support/WindowServices.h"
+#include "ui/shell/WindowRoot.h"
+#include "ui/support/PatternActions.h"
 
 namespace daw::ui
 {
-/** Everything in the main window for one open project. It decides which pane has the keyboard
-    and sends every action, from a key, menu or button, to whoever performs it. */
-class MainView final : public juce::Component, public juce::ApplicationCommandTarget, public juce::DragAndDropContainer, public WindowServices,
-                       public juce::DragAndDropTarget, public juce::FileDragAndDropTarget, private FrameClock::Client, private Review::Listener,
+/** The main window for one open project: the bars at its top and bottom, and between them the
+    views, which it makes. It decides which of them has the keyboard and sends every action, from
+    a key, menu or button, to whoever performs it. */
+class MainView final : public WindowRoot, public juce::ApplicationCommandTarget, private Views::Listener, private FrameClock::Client, private Review::Listener,
                        private Hints::Listener
 {
 public:
@@ -32,8 +29,9 @@ public:
         std::function<void (Action)> perform;               // new, open, save, save as, export, audio settings, quit
         std::function<AudioDeviceStatus()> audioStatus;
         std::function<std::optional<float>()> exportProgress;
-        ai::Proposals* proposals = nullptr;                 // must outlive the view
-        std::optional<BrowserView::Host> browser;           // without it there is no browser
+        ai::Proposals* proposals = nullptr;                 // must outlive the view; without it there is no history either
+        std::optional<BrowserView::Host> browser;           // without it there is no library
+        Layouts* layouts = nullptr;                         // must outlive the view; without it the layout ends with the view
         juce::String learnedHints;                          // of earlier sessions
         std::function<void (const juce::String&)> hintsLearned;
     };
@@ -43,27 +41,29 @@ public:
 
     Workspace& state()                          { return workspace; }
     FrameClock& frameClock()                    { return clock; }
-    Dock& editors()                             { return dock; }
-    ArrangementView& song()                     { return arrangement; }
-    BrowserView* browser() const                { return browserView.get(); }
+    Views& views()                              { return allViews; }
+    LayoutHost& layoutHost()                    { return host; }
+    ArrangementView& song()                     { return *arrangement; }
+    BrowserView* library() const                { return static_cast<BrowserView*> (allViews.pane (View::library)); }       // null without one, as are the next two
+    ProposalsView* proposals() const            { return static_cast<ProposalsView*> (allViews.pane (View::proposals)); }
+    HistoryView* history() const                { return static_cast<HistoryView*> (allViews.pane (View::history)); }
     void perform (Action);
     void say (const juce::String& message, bool isProblem)      { hints.say (message, isProblem); }
+    void hint (const juce::String& text, bool isProblem) override       { hints.say (text, isProblem); }
+    void pick (const PickerRequest&) override;
 
-    /** Null without a list of proposals. */
-    ReviewPanel* reviewPanel()                  { return panel.get(); }
     TypingKeys& typingKeys()                    { return typing; }
     Review* currentReview()                     { return review.get(); }
 
-    /** A question that can wait, in a bar above the arrangement. */
+    /** A question that can wait, in a bar above the views. */
     NoticeBar& question()                       { return questionBar; }
 
     void paint (juce::Graphics& g) override     { g.fillAll (color::ground); }
     void resized() override;
-    void hint (const juce::String& text, bool isProblem) override       { hints.say (text, isProblem); }
-    void pick (const PickerRequest&) override;
 
     /** Gives the keyboard to the pane that had it last. */
-    void takeFocus()                                    { focus (focused); }
+    void takeFocus()                                    { focus (focused()); }
+    View focused() const                                { return lastFocused.front(); }
     bool keyPressed (const juce::KeyPress&) override;
     void modifierKeysChanged (const juce::ModifierKeys&) override       { hints.refresh(); }
 
@@ -72,74 +72,11 @@ public:
     void getCommandInfo (juce::CommandID, juce::ApplicationCommandInfo&) override;
     bool perform (const InvocationInfo&) override;
 
-    // Things from the browser, and files from outside. The views in the window say what they do with them.
-    bool isInterestedInDragSource (const SourceDetails& d) override     { return DraggedItems::in (d.description) != nullptr; }
-    void itemDragMove (const SourceDetails& d) override                 { dropGuide.move (d.localPosition, *DraggedItems::in (d.description)); }
-    void itemDragExit (const SourceDetails&) override                   { dropGuide.end(); }
-    void itemDropped (const SourceDetails& d) override                  { dropGuide.drop (d.localPosition, *DraggedItems::in (d.description)); }
-    bool shouldDrawDragImageWhenOver() override                         { return true; }
-    bool isInterestedInFileDrag (const juce::StringArray&) override;
-    void fileDragMove (const juce::StringArray&, int x, int y) override;
-    void fileDragExit (const juce::StringArray&) override               { dropGuide.end(); }
-    void filesDropped (const juce::StringArray&, int x, int y) override;
-
 private:
-    /** The gap between two sheets, dragged to give one of them more room. */
-    struct Splitter final : public juce::Component, public HintSource
-    {
-        /** The direction is 1 if the size grows to the right or downward, and -1 if the other way. */
-        Splitter (const juce::String& n, bool upright, int d, int usualSize, std::function<int()> g, std::function<void (int)> s)
-            : name (n), isUpright (upright), direction (d), usual (usualSize), get (std::move (g)), set (std::move (s))
-        {
-            setMouseCursor (isUpright ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::UpDownResizeCursor);
-            setOpaque (true);
-        }
-
-        void paint (juce::Graphics& g) override
-        {
-            g.fillAll (color::ground);
-            if (! isMouseOverOrDragging()) return;
-            const auto handle = getLocalBounds().withSizeKeepingCentre (isUpright ? 3 : 40, isUpright ? 40 : 3);
-            drawPill (g, handle.toFloat(), isMouseButtonDown() ? color::on : color::outlineHover);
-        }
-
-        void mouseEnter (const juce::MouseEvent&) override      { repaint(); }
-        void mouseExit (const juce::MouseEvent&) override       { repaint(); }
-        void mouseDown (const juce::MouseEvent&) override       { before = get(); repaint(); }
-        void mouseUp (const juce::MouseEvent&) override         { repaint(); }
-        void mouseDrag (const juce::MouseEvent& e) override     { set (before + direction * (isUpright ? e.getDistanceFromDragStartX() : e.getDistanceFromDragStartY())); }
-        void mouseDoubleClick (const juce::MouseEvent&) override    { set (usual); }
-        Hint hintAt (juce::Point<int>, juce::ModifierKeys) override { return { name, { { "Drag", "Change" }, { "Double click", "Usual size" } } }; }
-
-        const juce::String name;
-        const bool isUpright;
-        const int direction, usual;
-        std::function<int()> get;
-        std::function<void (int)> set;
-        int before = 0;
-    };
-
-    /** Rounds the corners of the sheets, which their opaque contents fill squarely. It lies over
-        them but below tooltips and whatever is dragged. */
-    struct SheetCorners final : public juce::Component
-    {
-        explicit SheetCorners (std::function<std::vector<juce::Component*>()> s) : sheets (std::move (s)) { setInterceptsMouseClicks (false, false); }
-        void paint (juce::Graphics& g) override     { for (auto* sheet : sheets()) if (sheet != nullptr && sheet->isVisible()) drawSheetCorners (g, sheet->getBounds()); }
-        std::function<std::vector<juce::Component*>()> sheets;
-    };
-
-    /** Gives the keyboard to the pane that is clicked, wherever in it the click lands. */
-    struct FocusWatcher final : public juce::MouseListener
-    {
-        explicit FocusWatcher (MainView& v) : view (v) {}
-        void mouseDown (const juce::MouseEvent&) override;
-        MainView& view;
-    };
-
     FrameClock::Window window { *this };
     FrameClock& clock { window.frames() };
     Workspace workspace;
-    Host host;
+    Host app;
     juce::ApplicationCommandManager commands;
     Menus menus { commands };
 
@@ -148,49 +85,47 @@ private:
     juce::MenuBarComponent menuBar;
     TransportBar transportBar;
     NoticeBar deviceBar, questionBar;
-    ArrangementView arrangement;
-    Splitter splitter { "Editor height", false, -1, Dock::usual, [this] { return dockHeight; }, [this] (int h) { setDockHeight (h); } };
-    Dock dock;
     HintBar hints { *this };
     PointerReadout playTip;                             // the hint at the button that plays
-    juce::TooltipWindow tooltips { this, 500 };
-    FocusWatcher focusWatcher { *this };
     PatternActions patternActions { workspace };
-    std::unique_ptr<BrowserView> browserView;
-    Splitter browserEdge { "Browser width", true, 1, BrowserView::usualWidth, [this] { return host.browser->state.width; }, [this] (int w) { setBrowserWidth (w); } };
-    bool isBrowserOverNarrow = false;                   // opened although the window has little room for it
-    DropGuide dropGuide { workspace };
     std::unique_ptr<Review> review;
-    std::unique_ptr<ReviewPanel> panel;                 // after the review
-    SheetCorners corners { [this] { return std::vector<juce::Component*> { &arrangement, &dock, browserView.get(), panel.get(), &deviceBar, &questionBar }; } };
-    int proposalsSeen = 0, revisionSeen = 0;
 
-    Pane* focused = &arrangement;
-    int dockHeight = Dock::usual;
+    Layouts ownLayouts;                                 // for when the application has none
+    Views allViews;                                     // after what the panes use
+    LayoutHost host { allViews, clock };
+    ArrangementView* arrangement;
+    std::vector<View> lastFocused;                      // the one with the keyboard, and those before it
+    View lastEditor = View::steps;
+
+    int proposalsSeen = 0, waitingSeen = 0, revisionSeen = 0;
     double lastStatus = -10.0;
 
-    void focus (Pane*);
-    void setDockHeight (int);
-    void setBrowserWidth (int);
-    void addBrowser();
-    void showBrowser (bool shouldShow);
-    bool isBrowserShown() const;
-    void dockChanged();
-    void showEditor (Editor, bool shouldMaximize);
+    void addViews();
+    Pane& focusedPane() const                           { return *allViews.pane (focused()); }
+    void focus (View);
+    void show (View);
     void go (const Destination&, bool toFront);
-    void pickSound (const PickerRequest&, juce::Rectangle<int> from);
+    void pickSound (const PickerRequest&);
+    void toggle (View, bool shouldClose);
+    void toggleMaximized (View);
+    void toggleEditors();
+    View neighborOf (View, int by) const;
+    bool stepBackAnywhere();
+    void viewsChanged (bool) override;
+    void paneClicked (Pane&) override;
+    std::function<void (juce::File)> folderReceiver() override;
+
     bool canPerform (Action) const;
     bool performTransport (Action);
     bool performView (Action);
     bool performTrack (Action);
     bool performReview (Action);
-    void showPanel (bool);
+    void addToMenu (juce::PopupMenu&, const juce::String& name);
     void reviewChanged() override;
     void hintChanged() override;
     void showPaceMenu();
     void loopSelection();
     static int repeatedLength (Action);
-    void renameTrack (int track);
     void frame (double seconds) override;
 };
 }

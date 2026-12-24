@@ -31,8 +31,8 @@ struct Opened : UiFixture
     Workspace& state()                      { return view->state(); }
     const Scene& scene()                    { return state().scene; }
     const EditorTarget& target()            { return state().target(); }
-    NotesView& roll()                       { return dynamic_cast<NotesView&> (*view->editors().currentPane()); }
-    StepsCanvas& steps()                    { return dynamic_cast<StepsView&> (*view->editors().currentPane()).rows(); }
+    NotesView& roll()                       { return dynamic_cast<NotesView&> (*view->views().pane (View::notes)); }
+    StepsCanvas& steps()                    { return dynamic_cast<StepsView&> (*view->views().pane (View::steps)).rows(); }
     std::string text()                      { return session.project().edit().state.toXmlString().toStdString(); }
 
     /** As every way of adding does it. */
@@ -83,7 +83,7 @@ TEST_CASE ("one click after adding a bass to an empty project makes it sound", "
     Opened f;
     f.add ("sound.add('Pure Sub')");
     CHECK (f.state().selection.track() == 1);
-    REQUIRE (f.view->editors().current() == Editor::notes);
+    REQUIRE (f.view->views().isInFront (View::notes));
     REQUIRE (f.target().added);
     CHECK (f.scene().clipList().empty());               // the clip isn't there before the first note
 
@@ -96,7 +96,7 @@ TEST_CASE ("one click after adding drums to an empty project makes them sound", 
 {
     Opened f;
     f.add ("sound.add('Clean 808')");
-    REQUIRE (f.view->editors().current() == Editor::steps);
+    REQUIRE (f.view->views().isInFront (View::steps));
     f.clickStep (0, 0);
     REQUIRE (f.scene().clipList().size() == 1);
     CHECK (loudest (f.session.project()) > 0.01f);
@@ -108,7 +108,7 @@ TEST_CASE ("a file that is added is shown as what it is, and heard without a cli
     test::writeConstant (file.getFile(), 0.5f, 44100);
     Opened f;
     f.add ("track1 = track.add('Voice')\naudio.add(track1, " + toJuce (quoteText (file.getFile().getFullPathName().toStdString())) + ", at=1)");
-    CHECK (f.view->editors().current() == Editor::notes);
+    CHECK (f.view->views().isInFront (View::notes));
     CHECK (f.target().clip == f.scene().clipList().front().number);
     CHECK (loudest (f.session.project()) > 0.1f);
 }
@@ -240,7 +240,7 @@ TEST_CASE ("the plus button asks for a sound, and what is chosen goes below the 
     picker->useSelected();
     REQUIRE (f.scene().trackList().size() == 3);
     CHECK (f.scene().trackList()[1].number == f.state().selection.track());
-    CHECK (f.view->editors().current() == Editor::notes);
+    CHECK (f.view->views().isInFront (View::notes));
 }
 
 TEST_CASE ("each drum of a recorded kit has a row that plays it", "[ui][open][sampled]")
@@ -252,7 +252,7 @@ TEST_CASE ("each drum of a recorded kit has a row that plays it", "[ui][open][sa
 
     Opened f;
     f.add ("sound.add(" + toJuce (quoteText (kit->id)) + ")");
-    REQUIRE (f.view->editors().current() == Editor::steps);
+    REQUIRE (f.view->views().isInFront (View::steps));
     f.clickStep (0, 0);
     f.clickStep (1, 0);
     REQUIRE (f.scene().clipList().size() == 1);

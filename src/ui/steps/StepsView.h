@@ -17,8 +17,6 @@ public:
     explicit StepsView (Workspace&);
     ~StepsView() override;
 
-    std::function<void (int track)> onRenameTrack;
-
     bool canPerform (Action) const override;
     void performAction (Action) override;
     bool stepBack() override;

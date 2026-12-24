@@ -21,7 +21,7 @@ DevicePanel::DevicePanel (Workspace& w, const DeviceItem& d) : number (d.number)
     presets.setVisible (! item.type.empty() && ! item.isBroken);
     power.onClick = [this] { toggleDevice (workspace, number); };
     open.onClick = [this] { openDevice (workspace, number); };
-    presets.onClick = [this] { showPresetPicker (workspace, number, presets); };
+    presets.onClick = [this] { showPresetPicker (workspace, number, presets, presets.getScreenBounds()); };
     menu.onClick = [this] { showDeviceMenu (workspace, number); };
 
     if (! item.isBroken) view = createDeviceView (workspace, item);
