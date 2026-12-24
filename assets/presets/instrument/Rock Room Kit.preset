@@ -1,0 +1,16 @@
+chain
+category = drum kit
+character = hard bright
+genres = pop hyperpop
+tags = rock loud live
+macro1 = Tone: instrument.tone -60%..30%
+macro4 = Space: reverb.mix 0%..90%
+
+[instrument]
+sound = gm-basic/Power Kit
+level = 1.6dB
+
+[reverb]
+mode = Room
+decay = 1.2s
+mix = 25%

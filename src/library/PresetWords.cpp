@@ -164,7 +164,7 @@ const std::vector<Category>& categories()
         { "texture", { "drone", "noise", "chime", "pulse" } },
         { "film",    { "hit", "pulse" } },
         { "fx",      { "riser", "downer", "impact", "zap", "siren", "reverse" } },
-        { "drum",    { "kick", "snare", "clap", "snap", "hat", "open hat", "rim", "tom", "perc", "cowbell", "cymbal" } },
+        { "drum",    { "kick", "snare", "clap", "snap", "hat", "open hat", "rim", "tom", "perc", "cowbell", "cymbal", "kit" } },
 
         { "mix",      { "vocal", "drum", "bass", "keys", "synth", "master", "lofi", "special" }, true },
         { "tone",     { "cut", "boost", "character", "vowel" }, true },

@@ -1,6 +1,6 @@
 chain
 category = brass section
-character = bright hard wide
+character = bright hard
 genres = trap hiphop film
 tags = orchestra horns
 macro1 = Tone: instrument.tone -80%..30%

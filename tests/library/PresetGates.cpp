@@ -124,6 +124,7 @@ struct Checker
         auto& p = report.profile = profile (audio, edgesOf (phrase));
         common();
         level (p);
+        wide (0.08f);
         if (category != "texture" && ! p.clicks.empty()) fail ("clicks", std::to_string (p.clicks.size()) + ", the first at " + number (p.clicks[0], 3) + " s");
         if (category == "bass" && p.lowCorrelation < 0.9f) fail ("mono", "the lows are out of phase: correlation " + number (p.lowCorrelation, 2));
 
@@ -138,6 +139,12 @@ struct Checker
         macros (phrase, p.loudness);
         macrosTogether (phrase, p.loudness);
         if (shouldKeepAudio) report.audio = std::move (audio);
+    }
+
+    /** Whoever asks for a wide sound means one that isn't the same on both sides. */
+    void wide (float least)
+    {
+        if (has (preset.characters, "wide") && report.profile.side < least) fail ("wide", "only " + number (report.profile.side * 100) + " % of it differs between the sides");
     }
 
     void level (const SoundProfile& p)
@@ -302,6 +309,7 @@ struct Checker
         report.cost = sound.cost();
         auto& p = report.profile = profile (audio);
         common();
+        wide (std::min (0.08f, before.side + 0.015f));
 
         // Something that plays with time or makes things loud on purpose may change the level.
         const float change = p.loudness - before.loudness;

@@ -113,6 +113,7 @@ TEST_CASE ("every gate stops the mistake it is there for", "[presets][gates]")
     CHECK (gatesFailedBy (lead + "macro1 = Tone: wavetable.level -20dB..0dB\n") == "macros");              // only louder
     CHECK (gatesFailedBy ("chain\n" + leadWords + "macro1 = Tone: wavetable.osc1.position 0%..100%, wavetable.level -10dB..0.8dB\nmacro2 = Dirt: saturator.drive 0dB..20dB, saturator.output -5dB..4dB\n[wavetable]\n"
                           + leadSettings + "level = -5.7dB\n[saturator]\ndrive = 6dB\n") == "together");       // each is fine by itself
+    CHECK (gatesFailedBy ("device = wavetable\ncategory = lead mono\ncharacter = wide\ngenres = trap\n" + leadSettings + "level = -5.7dB\n") == "wide");
     CHECK (gatesFailedBy (lead + "osc1.teapot = 3\n") == "text");
     CHECK (gatesFailedBy ("device = wavetable\n" + leadSettings + "level = -5.7dB\n") == "text");
 
