@@ -1,3 +1,4 @@
+#include "../Distributions.h"
 #include "DeviceTests.h"
 #include "PeakMeasurement.h"
 #include "Spectrum.h"
@@ -5,7 +6,6 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
-#include <random>
 
 using namespace daw::dsp;
 using namespace daw::dsp::test;
@@ -127,7 +127,7 @@ TEST_CASE ("limiter: true peaks stay under the ceiling", "[limiter]")
 TEST_CASE ("limiter: sample peaks never pass the ceiling whatever the input", "[limiter]")
 {
     std::mt19937 random (3);
-    const auto pick = [&] (float low, float high) { return std::uniform_real_distribution<float> (low, high) (random); };
+    const auto pick = [&] (float low, float high) { return daw::test::between (random, low, high); };
     auto device = prepared (create);
     double worst = -200;
 

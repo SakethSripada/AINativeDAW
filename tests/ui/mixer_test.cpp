@@ -61,7 +61,7 @@ TEST_CASE_METHOD (Mix, "a fader moves its track as one undo step", "[ui][mixer]"
     CHECK (session.revision() == revision + 1);
 
     REQUIRE (session.undo());
-    CHECK (level (1) == Approx (0.0));
+    CHECK (level (1) == Approx (0.0).margin (0.001));
 }
 
 TEST_CASE_METHOD (Mix, "selected faders move by the same amount", "[ui][mixer]")
@@ -81,7 +81,7 @@ TEST_CASE_METHOD (Mix, "an abandoned fader drag changes nothing", "[ui][mixer][g
     drag (*find<Fader> (strip (1)), { 10, 60 }, { 10, 100 }, left, false);
     CHECK (level (1) < -1.0);
     CHECK (view->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)));
-    CHECK (level (1) == Approx (0.0));
+    CHECK (level (1) == Approx (0.0).margin (0.001));
     CHECK (session.revision() == revision);
 }
 

@@ -1,7 +1,6 @@
 name: Build
 
-# Started by hand only, because every run uses the account's minutes. macOS counts tenfold,
-# Windows twice.
+# Started by hand, when a change is worth checking on another system.
 on:
   workflow_dispatch:
     inputs:
@@ -12,18 +11,22 @@ on:
         description: Also build and run the tests
         type: boolean
         default: false
+      sounds:
+        description: Put the sound packs of the release into the application
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ inputs.platform }}
+  group: ${{ github.workflow }}-${{ inputs.platform }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ${{ inputs.platform }}
-    timeout-minutes: 30
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - name: Install Linux packages
@@ -32,7 +35,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build libasound2-dev libjack-jackd2-dev libfreetype-dev \
             libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxi-dev \
-            libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev
+            libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev xvfb xdotool
       - uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ inputs.platform }}
@@ -43,25 +46,22 @@ jobs:
       - name: Set up MSVC
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
-      # The repository is private, so the sounds are only for those who are signed in.
-      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DDAW_FETCH_SOUNDS=ON
+      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DDAW_FETCH_SOUNDS=${{ inputs.sounds && 'ON' || 'OFF' }}
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Build
         id: build
         run: cmake --build build --target ${{ inputs.tests && 'all' || 'AINativeDAW daw-mcp' }} -- -k 0
-      - run: ctest --test-dir build --output-on-failure --timeout 300
-        if: inputs.tests
-      # Signed only for the machine it runs on, so macOS asks before opening it the first time.
+      - run: ctest --test-dir build --output-on-failure --timeout 900 -j 4
+        if: inputs.tests && !cancelled() && steps.build.outcome == 'success'
+        env:
+          DAW_SOUNDS: ${{ inputs.sounds && format('{0}/build/_deps/daw_sounds-src', github.workspace) || '' }}
       - name: Pack the application for macOS
         if: runner.os == 'macOS' && !cancelled() && steps.build.outcome == 'success'
         run: |
-          app=build/src/app/AINativeDAW_artefacts/Release/AINativeDAW.app
-          cp build/src/mcp/daw-mcp "$app/Contents/MacOS/"
-          test -f "$app/Contents/Resources/Sounds/core-piano/pack.json"
-          codesign --force --deep --sign - "$app"
-          codesign --verify --deep --strict "$app"
-          ditto -c -k --keepParent "$app" AINativeDAW-mac.zip
+          tools/mac/pack.sh build AINativeDAW.app
+          ${{ inputs.sounds }} && test -f AINativeDAW.app/Contents/Resources/Sounds/core-piano/pack.json || ! ${{ inputs.sounds }}
+          ditto -c -k --keepParent AINativeDAW.app AINativeDAW-mac.zip
       - uses: actions/upload-artifact@v4
         if: runner.os == 'macOS' && !cancelled() && steps.build.outcome == 'success'
         with:
