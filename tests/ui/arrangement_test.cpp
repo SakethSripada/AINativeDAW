@@ -384,6 +384,19 @@ TEST_CASE_METHOD (TimedSong, "tempo and meter changes are moved by dragging", "[
     CHECK (times() == "tempo: 1=100 3=105 | meter: 1=4/4 5=3/4");
 }
 
+TEST_CASE_METHOD (TimedSong, "a tempo mark without room for its text is left out", "[ui][arrangement][tempo]")
+{
+    REQUIRE (session.run ("tempo.set(at=7, bpm=66); tempo.set(at=7.1.5, bpm=77)", {}));
+    const auto at = scene().bars().startOf (7);
+    const auto textAt = [&] (Ticks t) { return strip().hintAt (on (t), {}).subject; };
+    CHECK (textAt (at) == "Tempo 66 bpm");
+    CHECK_FALSE (textAt (at + beat / 2) == "Tempo 77 bpm");
+
+    state().axis.ticksPerPixel /= 16;
+    CHECK (textAt (at) == "Tempo 66 bpm");
+    CHECK (textAt (at + beat / 2) == "Tempo 77 bpm");
+}
+
 TEST_CASE_METHOD (TimedSong, "a glide survives moving its ends", "[ui][arrangement][tempo]")
 {
     state().grid = bar;

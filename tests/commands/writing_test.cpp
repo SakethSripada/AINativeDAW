@@ -137,3 +137,21 @@ TEST_CASE_METHOD (Fixture, "keys know the shared scales", "[model][scales]")
     CHECK (chordIntervals (60, seventh, MusicalKey { 0, false }) == std::vector { 0, 4, 7, 11 });
     CHECK (chordIntervals (61, seventh, MusicalKey { 0, false }) == std::vector { -1, 3, 6, 10 });
 }
+
+TEST_CASE_METHOD (Fixture, "a second strum says why nothing happens", "[commands][writing]")
+{
+    run ("k = track.add('Keys'); p = pattern.add(k, notes='[A3 C4 E4]@1:4')");
+    CHECK (run ("notes.strum(pat1, time=1/8)").notices.empty());
+    const auto notices = run ("notes.strum(pat1, time=1)").notices;
+    REQUIRE (notices.size() == 1);
+    CHECK (contains (notices.front(), "undo first"));
+}
+
+TEST_CASE_METHOD (Fixture, "swing is found in help and has to be heard", "[commands][swing]")
+{
+    CHECK (contains (errorFrom ("song.swing = 0.67"), "write 67"));
+    for (auto* name : { "song.swing", "song.swingStep", "pattern.swing", "track.swing" }) CHECK (contains (commands::help ("swing"), name));
+    CHECK (contains (commands::help ("track.swing"), "track.swing: How much"));
+    CHECK_FALSE (contains (commands::help ("track.swing"), "song.swing:"));
+    CHECK (contains (commands::help ("arp"), "The song's swing"));
+}

@@ -199,6 +199,15 @@ std::string headerName (const std::string& name)
     return plain ? name : quoteText (name);
 }
 
+/** The defaults of a lane that aren't the usual ones, as they stand behind its name. */
+std::string settings (Ticks length, int velocity)
+{
+    std::string text;
+    if (length != ticksPerBeat / 4) text += printTicks (length);
+    if (velocity != 100)            text += (text.empty() ? "v" : " v") + std::to_string (velocity);
+    return text.empty() ? "" : "(" + text + ")";
+}
+
 std::vector<std::vector<Note>> splitIntoBars (const std::vector<Note>& notes, Ticks ticksPerBar)
 {
     std::vector<std::vector<Note>> bars (notes.empty() ? 1 : (std::size_t) (notes.back().start / ticksPerBar) + 1);
@@ -229,25 +238,39 @@ std::string printNotes (const ChannelNotes& channels, const NotesContext& contex
 
             const auto length = own.empty() ? ticksPerBeat / 4 : mostCommon<Ticks> (own, [] (const Note& n) { return n.length; });
             const auto velocity = own.empty() ? 100 : mostCommon<int> (own, [] (const Note& n) { return n.velocity; });
-            std::string settings;
-            if (length != ticksPerBeat / 4) settings += printTicks (length);
-            if (velocity != 100)            settings += (settings.empty() ? "v" : " v") + std::to_string (velocity);
-
             const LinePrinter printer (length, velocity, context.ticksPerBar);
             std::vector<std::string> bars;
             for (auto& bar : splitIntoBars (own, context.ticksPerBar)) bars.push_back (printer.hits (bar));
-            lines.push_back (headerName (lane.name) + (settings.empty() ? "" : "(" + settings + ")") + ": " + joinBars (bars));
+            lines.push_back (headerName (lane.name) + settings (length, velocity) + ": " + joinBars (bars));
             std::erase_if (notes, [&] (const Note& n) { return n.pitch == lane.pitch; });
         }
 
         if (notes.empty()) continue;
 
-        const LinePrinter printer (ticksPerBeat / 4, 100, context.ticksPerBar);
-        std::vector<std::string> bars;
-        for (auto& bar : splitIntoBars (notes, context.ticksPerBar)) bars.push_back (printer.chords (bar));
+        const auto melody = [&, &played = notes] (Ticks length, int velocity)
+        {
+            const LinePrinter printer (length, velocity, context.ticksPerBar);
+            std::vector<std::string> bars;
+            for (auto& bar : splitIntoBars (played, context.ticksPerBar)) bars.push_back (printer.chords (bar));
+            return joinBars (bars);
+        };
 
         const auto lane = std::find_if (context.lanes.begin(), context.lanes.end(), [&, c = channel] (const Lane& l) { return l.channel == c; });
-        lines.push_back ((lane != context.lanes.end() && channel != context.defaultChannel ? headerName (lane->name) + ": " : "") + joinBars (bars));
+        const bool hasLane = lane != context.lanes.end();
+        auto line = (hasLane && channel != context.defaultChannel ? headerName (lane->name) + ": " : "") + melody (ticksPerBeat / 4, 100);
+
+        // What most notes share is said once, in front, where that is shorter.
+        if (hasLane)
+        {
+            const auto length = mostCommon<Ticks> (notes, [] (const Note& n) { return n.length; });
+            const auto velocity = mostCommon<int> (notes, [] (const Note& n) { return n.velocity; });
+
+            for (auto [l, v] : { std::pair (ticksPerBeat / 4, velocity), std::pair (length, 100), std::pair (length, velocity) })
+                if (const auto header = settings (l, v); ! header.empty())
+                    if (const auto other = headerName (lane->name) + header + ": " + melody (l, v); other.size() < line.size()) line = other;
+        }
+
+        lines.push_back (line);
     }
 
     std::string text;

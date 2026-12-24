@@ -81,7 +81,7 @@ struct NotesChop
 
     static constexpr auto args = std::tuple {
         arg ("pattern", &Args::pattern, notesArgument),
-        arg ("len",     &Args::len,     "Beats that each piece lasts"),
+        arg ("len",     &Args::len,     "Beats that each piece lasts: 1/4 is a quarter of a beat, a sixteenth note"),
         arg ("where",   &Args::where,   whereArgument)
     };
 

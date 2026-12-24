@@ -27,7 +27,7 @@ constexpr ParameterInfo table[]
       .description = "Steps in a second when Free is on." },
     { .id = "gate", .name = "Gate", .min = 1, .max = 200, .defaultValue = 80, .unit = Unit::percent, .description = "How much of its step a note lasts; over 100 notes run into each other." },
     { .id = "octaves", .name = "Octaves", .min = 1, .max = 5, .defaultValue = 1, .description = "Over how many octaves the chord is repeated." },
-    { .id = "swing", .name = "Swing", .max = 100, .unit = Unit::percent, .description = "Delays every second step, at 100 by half a step." },
+    { .id = "swing", .name = "Swing", .max = 100, .unit = Unit::percent, .description = "Delays every second step, at 100 by half a step. The song's swing doesn't reach the steps, so set the same here." },
     common::toggle ("hold", "Hold", false, "Goes on after the keys are let go, until the next chord."),
     common::choice ("restart", "Restart", restartNames, 0, "When the pattern starts again from its first step."),
     common::choice ("velocity", "Velocity", velocityNames, 0, "Where the loudness of the notes comes from."),
@@ -169,7 +169,7 @@ void ArpDevice::processNotes (Block& block, NoteOutput& output)
         else if (voiceAt <= stepAt)
         {
             if (voice->id == 0) { startVoice (*voice, voiceAt, output); continue; }
-            output.add ({ NoteEvent::Type::off, voiceAt, voice->id });
+            output.add (NoteEvent::end (voiceAt, voice->id));
             *voice = voices[--numVoices];
         }
         else
@@ -336,7 +336,7 @@ void ArpDevice::startVoice (Voice& voice, int sample, NoteOutput& output)
     {
         auto& v = voices[i];
         if (v.id == 0 || v.id == id || v.note.pitch != pitch) { ++i; continue; }
-        output.add ({ NoteEvent::Type::off, sample, v.id });
+        output.add (NoteEvent::end (sample, v.id));
         v = voices[--numVoices];
     }
 
@@ -346,7 +346,7 @@ void ArpDevice::startVoice (Voice& voice, int sample, NoteOutput& output)
 void ArpDevice::endVoices (int sample, NoteOutput& output)
 {
     for (auto& v : std::span (voices).first (numVoices))
-        if (v.id != 0) output.add ({ NoteEvent::Type::off, sample, v.id });
+        if (v.id != 0) output.add (NoteEvent::end (sample, v.id));
     numVoices = 0;
 }
 }

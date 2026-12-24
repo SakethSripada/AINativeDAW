@@ -100,6 +100,19 @@ struct NoteEvent
     float slideSeconds = 0;             // time to reach the target pitch
     float bendSemitones = 0;            // pitchBend and noteBend; for an on, where the note's own bend starts
     float value = 0;                    // 0 to 1: pressure, timbre, channelPressure and wheel
+
+    static constexpr float usualRelease = 64.0f / 127.0f;
+
+    /** The end of a note that nobody let go of a key for. */
+    static NoteEvent end (int sampleOffset, std::int32_t noteId)
+    {
+        NoteEvent e;
+        e.type = Type::off;
+        e.sampleOffset = sampleOffset;
+        e.noteId = noteId;
+        e.velocity = usualRelease;
+        return e;
+    }
 };
 
 /** Stereo, processed in place. Instruments receive silence and add their output. */

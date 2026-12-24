@@ -283,6 +283,12 @@ std::vector<PropertyInfo> parameterProperties (const te::Plugin& plugin)
     return result;
 }
 
+bool isActive (const Project& p, Ref ref)
+{
+    auto* bypass = bypassOf (*p.device (ref.number));
+    return bypass != nullptr ? bypass->getCurrentExplicitValue() < 0.5f : p.device (ref.number)->isEnabled();
+}
+
 std::string describeDevice (const Project& project, Ref ref)
 {
     const auto& plugin = *project.device (ref.number);
@@ -293,7 +299,7 @@ std::string describeDevice (const Project& project, Ref ref)
 
     const auto* external = dynamic_cast<const te::ExternalPlugin*> (&plugin);
     if (external != nullptr) text += " " + quoteText (project.nameOf (ref)) + describePlugin (*external);
-    if (! plugin.isEnabled()) text += " active=off";
+    if (! isActive (project, ref)) text += " active=off";
     if (const auto source = Registry::get().findProperty (Kind::device, "sidechain")->get (project, ref); source != "none") text += " sidechain=" + source;
 
     for (auto [name, id] : { std::pair ("bendRange", ids::bendRange), std::pair ("mpe", ids::sensesFingers) })
@@ -385,11 +391,7 @@ void addDeviceCommands (Registry& r)
     r.add<DeviceDelete>();
 
     r.add (automatable (toggleProperty (Kind::device, "active", "Off bypasses the device",
-        [] (const Project& p, Ref ref)
-        {
-            auto* bypass = bypassOf (*p.device (ref.number));
-            return bypass != nullptr ? bypass->getCurrentExplicitValue() < 0.5f : p.device (ref.number)->isEnabled();
-        },
+        isActive,
         [] (Transaction& t, Ref ref, bool value)
         {
             auto& device = *t.project.device (ref.number);

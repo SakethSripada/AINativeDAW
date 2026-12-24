@@ -101,7 +101,7 @@ void NoteScheduler::startNow (const NoteEvent& event, NoteOutput& output)
             return;
         }
 
-        output.add ({ Type::off, event.sampleOffset, same->sentAs });
+        output.add (NoteEvent::end (event.sampleOffset, same->sentAs));
         *same = sounding[--numSounding];
     }
 
@@ -126,7 +126,7 @@ void NoteScheduler::endNow (const NoteEvent& event, NoteOutput& output)
 void NoteScheduler::endAll (int sampleOffset, NoteOutput& output)
 {
     sendUntil (position + sampleOffset, output);
-    while (numSounding > 0) endNow ({ Type::off, sampleOffset, sounding[0].id }, output);
+    while (numSounding > 0) endNow (NoteEvent::end (sampleOffset, sounding[0].id), output);
     output.add ({ Type::allOff, sampleOffset });
     numQueued = numOpen = 0;
 }

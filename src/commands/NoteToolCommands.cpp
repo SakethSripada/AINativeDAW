@@ -33,7 +33,16 @@ Result<Ok> NotesStrum::run (Transaction& t, const Args& a)
 {
     const auto stroke = a.stroke == "up" ? tools::Stroke::up : a.stroke == "down" ? tools::Stroke::down : tools::Stroke::alternate;
     if (stroke == tools::Stroke::alternate && a.stroke != "alternate") return Error { "stroke: '" + a.stroke + "' should be up, down or alternate" };
-    return done (editNotes (t, a.pattern, a.where, [&] (List& notes, Ticks) { tools::strum (notes, beatsOr (a.time, ticksPerBeat / 16), stroke, a.tilt * 0.01); }));
+    bool hasChords = false, hasNotes = false;
+
+    const auto status = editNotes (t, a.pattern, a.where, [&] (List& notes, Ticks)
+    {
+        hasNotes = true;
+        hasChords = tools::strum (notes, beatsOr (a.time, ticksPerBeat / 16), stroke, a.tilt * 0.01) || hasChords;
+    });
+
+    if (status && hasNotes && ! hasChords) t.notice ("no notes start together, so there is no chord to strum; to strum one again, undo first or bring its notes together with notes.quantise");
+    return done (status);
 }
 
 Result<Ok> NotesFlam::run (Transaction& t, const Args& a)

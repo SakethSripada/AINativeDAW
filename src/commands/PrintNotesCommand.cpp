@@ -147,16 +147,20 @@ Result<Ok> DevicePrintNotes::run (Transaction& t, const Args& a)
     if (! hasPatterns) return Error { channel.toString() + " has no notes to play through it" };
     if (hasSlides) t.notice ("slides stay where they are and may no longer meet the note they bend");
 
+    std::string switchedOff;
+
     for (auto* device : chain)
     {
         const Ref ref { Kind::device, Project::numberOf (device->state) };
         const auto active = findProperty (t.project, ref, "active");
         if (! active) return active.error();
         if (auto status = setProperty (t, ref, *active, "off"); ! status) return status.error();
+        switchedOff += (switchedOff.empty() ? "" : device == chain.back() ? " and " : ", ") + ref.toString();
         for (auto* p : device->parameters())
             if (p->getCurve().getNumPoints() > 0) { t.notice (ref.toString() + " has automation, which isn't in the notes"); break; }
     }
 
+    t.notice ("the notes have it now, so " + switchedOff + (chain.size() > 1 ? " are" : " is") + " switched off");
     return Ok {};
 }
 

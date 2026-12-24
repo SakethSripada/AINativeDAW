@@ -25,7 +25,8 @@ bool SongTimeStrip::isNeeded() const        { return workspace.scene.tempos().si
 const std::vector<daw::songtime::TempoChange>& SongTimeStrip::tempos() const       { return dragged.empty() ? workspace.scene.tempos() : dragged; }
 juce::String SongTimeStrip::position (Ticks t) const       { return toJuce (notation::printPosition (workspace.scene.bars().toPosition (t))); }
 
-/** Meters stand behind a tempo at the same place. */
+/** Meters stand behind a tempo at the same place. A mark that others leave no room for is left out,
+    until the view is closer; the one in the hand never is. */
 std::vector<SongTimeStrip::Mark> SongTimeStrip::marks() const
 {
     std::vector<Mark> result;
@@ -38,6 +39,8 @@ std::vector<SongTimeStrip::Mark> SongTimeStrip::marks() const
         result.push_back (std::move (m));
     };
 
+    const auto isHeld = [&] (const Mark& m) { return pressed && pressed->isMeter == m.isMeter && pressed->index == m.index; };
+
     for (std::size_t i = 0; i < tempos().size(); ++i)
         add ({ false, i, tempos()[i].at, tempoText (tempos()[i].bpm), {} });
 
@@ -45,7 +48,19 @@ std::vector<SongTimeStrip::Mark> SongTimeStrip::marks() const
     for (std::size_t i = 0; i < meters.size(); ++i)
         add ({ true, i, pressed && pressed->isMeter && pressed->index == i && way != Way::none ? meterDrop : meters[i].start, toJuce (meters[i].meter.toString()), {} });
 
-    return result;
+    // From the left, because the first of a crowd says what the song is at when it gets there.
+    std::ranges::stable_sort (result, {}, [] (const Mark& m) { return m.area.getX(); });
+    std::vector<Mark> shown;
+
+    for (auto& m : result)
+    {
+        const auto isInTheWay = [&] (const Mark& other) { return other.area.intersects (m.area); };
+        if (isHeld (m)) std::erase_if (shown, isInTheWay);
+        else if (std::ranges::any_of (shown, isInTheWay)) continue;
+        shown.push_back (m);
+    }
+
+    return shown;
 }
 
 std::optional<SongTimeStrip::Mark> SongTimeStrip::markAt (juce::Point<int> p) const

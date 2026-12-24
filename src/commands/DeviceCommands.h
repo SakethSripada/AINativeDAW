@@ -104,6 +104,9 @@ PropertyInfo parameterProperty (Kind, const dsp::ParameterInfo&);
 std::vector<PropertyInfo> parameterProperties (const te::Plugin&);
 
 /** The device with the settings that differ from their defaults. */
+/** Off is what bypasses it. */
+bool isActive (const Project&, Ref device);
+
 std::string describeDevice (const Project&, Ref);
 
 /** The list for "devices", or the parameters of one type. Empty if the topic is neither. */

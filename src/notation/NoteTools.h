@@ -22,8 +22,8 @@ void quantise (NoteList&, const Quantise&, Ticks patternLength);
 enum class Stroke { up, down, alternate };      // up starts with the lowest note
 
 /** Spreads the notes of each chord over some time. Their ends stay. `tilt` from -1 to 1 makes the
-    first notes softer or, below 0, the last. */
-void strum (NoteList&, Ticks time, Stroke, double tilt);
+    first notes softer or, below 0, the last. False if no notes start together, as after a strum. */
+bool strum (NoteList&, Ticks time, Stroke, double tilt);
 
 /** Puts softer notes before each one: 1 is a flam, 2 a drag. Those that would be before the start
     of the pattern are left out. */

@@ -90,7 +90,11 @@ TEST_CASE_METHOD (Fixture, "what a note effect plays can be written as notes", "
     const auto before = byPitch (heard());
     const auto written = get ("pat1.notes");
     REQUIRE (before.size() > 20);
-    run ("device.printNotes(d2)");
+    const auto notices = run ("device.printNotes(d2)").notices;
+    CHECK (std::ranges::find (notices, "the notes have it now, so d1 and d2 are switched off") != notices.end());
+    CHECK (contains (get ("d2"), "d2 arp on=t1 active=off "));
+    CHECK (contains (get ("t1"), "d2 Arpeggiator (off) >"));
+    CHECK_FALSE (contains (get ("pat1.notes"), "u102"));
     CHECK (get ("d1.active") == "d1.active=off");
     CHECK (get ("d2.active") == "d2.active=off");
     CHECK (get ("d3.active") == "d3.active=on");

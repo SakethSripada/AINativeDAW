@@ -29,7 +29,10 @@ juce::PopupMenu NoteActions::toolsMenu()
     const std::pair<const char*, tools::Stroke> strokes[] { { "Up", tools::Stroke::up }, { "Down", tools::Stroke::down }, { "Up and down", tools::Stroke::alternate } };
     for (auto& [name, stroke] : strokes)
         for (auto& [speed, time] : { std::pair ("fast", ticksPerBeat / 16), std::pair ("slow", ticksPerBeat / 6) })
-            add (strum, juce::String (name) + ", " + speed, "Strum", [stroke = stroke, time = time] (NoteList& n) { tools::strum (n, time, stroke, 0.15); });
+            add (strum, juce::String (name) + ", " + speed, "Strum", [this, stroke = stroke, time = time] (NoteList& n)
+            {
+                if (! tools::strum (n, time, stroke, 0.15)) workspace.report ({ "no notes start together, so there is no chord to strum; undo an earlier strum or quantise first" });
+            });
 
     add (flam, "Flam", "Flam", [] (NoteList& n) { tools::flam (n, ticksPerBeat / 16, 1, 0.5); });
     add (flam, "Drag", "Drag", [] (NoteList& n) { tools::flam (n, ticksPerBeat / 16, 2, 0.5); });

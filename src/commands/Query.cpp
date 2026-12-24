@@ -61,7 +61,7 @@ std::string trackLine (const Project& p, const te::Track& track)
     text += automatedNames (p, ref);
 
     std::string devices;
-    for (auto* d : p.devicesOn (ref)) devices += (devices.empty() ? " | " : " > ") + Ref { Kind::device, Project::numberOf (d->state) }.toString() + " " + quoteUnlessWord (d->getName().toStdString());
+    for (auto* d : p.devicesOn (ref)) devices += (devices.empty() ? " | " : " > ") + Ref { Kind::device, Project::numberOf (d->state) }.toString() + " " + quoteUnlessWord (d->getName().toStdString()) + (isActive (p, { Kind::device, Project::numberOf (d->state) }) ? "" : " (off)");
     const auto sends = describeSends (p, ref);
     std::string modulators;
     for (auto* m : p.modulatorsOn (ref)) modulators += " " + Ref { Kind::modulator, Project::numberOf (m->state) }.toString() + " " + quoteUnlessWord (m->getName().toStdString());
@@ -429,7 +429,7 @@ std::string help (const std::string& topic)
                "event = [>][pitch@]beat[:length][vN][*rolls]; length in beats, default .25\n"
                "1..4.5/.5 repeats every .5 beat; 1+1/3 is a triplet; *6 splits the length into 6 hits; v60-110 ramps them\n"
                "> slides the sounding note; [C4 E4]@1:4 or {F#m9,o3}@1:4 is a chord; % repeats the bar, %*3 three times; - is empty\n"
-               "%50 is a 50% chance; p-30 pan; f10 cents; m muted. Defaults for a lane: Hat(v90 .5): ...\n"
+               "%50 is a 50% chance; p-30 pan; f10 cents; m muted; u90 how fast the key is let go. Defaults for a lane: Hat(v90 .5): ...\n"
                "example: 'Kick: 1 2.75 | 1 2.5; Hat(v90): 1..4.5/.5 | 1..3.5/.5 4:1v110-50*8'";
 
     if (topic == "automation")
@@ -477,7 +477,22 @@ std::string help (const std::string& topic)
         for (auto& p : audioClipProperties()) properties += "\n  " + p.name + ": " + p.doc + (printRange (p).empty() ? "" : ", " + printRange (p));
     }
 
-    std::string matches;
+    std::string matches, named;
+
+    // "swing" finds song.swing, pattern.swing and more; "track.swing" only that one.
+    if (properties.empty() && ! topic.empty())
+    {
+        const auto find = [&] (const std::vector<PropertyInfo>& list)
+        {
+            for (auto& p : list)
+                if (const auto whole = std::string (kindName (p.kind)) + "." + p.name; juce::String (whole).equalsIgnoreCase (juce::String (topic)) || juce::String (p.name).containsIgnoreCase (juce::String (topic)))
+                    named += "\n  " + whole + ": " + p.doc + (printRange (p).empty() ? "" : ", " + printRange (p));
+        };
+
+        find (registry.properties());
+        find (audioClipProperties());
+    }
+
     for (auto& c : registry.commands())
         if (juce::String (c.id + " " + c.doc).containsIgnoreCase (juce::String (topic)))
             matches += "\n" + c.signature() + "\n  " + c.doc;
@@ -486,6 +501,7 @@ std::string help (const std::string& topic)
         matches += "\npresets:\n" + listPresets (topic);
 
     if (! properties.empty()) return topic + " properties:" + properties + (matches.empty() ? "" : "\ncommands:" + matches);
+    if (! named.empty())      return "properties:" + named + (matches.empty() ? "" : "\ncommands:" + matches);
     if (! matches.empty())    return "commands:" + matches;
 
     std::string all;

@@ -179,3 +179,20 @@ TEST_CASE ("random text never crashes the parser", "[notation]")
         (void) parseNotes (text, {});
     }
 }
+
+TEST_CASE ("what the notes of a melody share is written once", "[notation]")
+{
+    NotesContext context;
+    const std::vector<Lane> keys { { "Keys", 0, 60 } };
+    context.lanes = keys;
+    const auto parsed = parseNotes ("Keys(v127 .5): C2@1 D2@1.5 E2@2 F2@2.5:1 G2@4v90", context);
+    REQUIRE (parsed);
+    const auto text = printNotes (*parsed, context);
+    CHECK (text == "Keys(.5 v127): C2@1 D2@1.5 E2@2 F2@2.5:1 G2@4v90");
+    CHECK (*parseNotes (text, context) == *parsed);
+
+    // One or two notes are shorter without.
+    const auto few = parseNotes ("C2@1v90 D2@2", context);
+    REQUIRE (few);
+    CHECK (printNotes (*few, context) == "C2@1v90 D2@2");
+}

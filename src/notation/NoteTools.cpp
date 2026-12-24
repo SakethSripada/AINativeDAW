@@ -53,15 +53,16 @@ void quantise (NoteList& notes, const Quantise& q, Ticks patternLength)
     std::sort (notes.begin(), notes.end());
 }
 
-void strum (NoteList& notes, Ticks time, Stroke stroke, double tilt)
+bool strum (NoteList& notes, Ticks time, Stroke stroke, double tilt)
 {
     std::sort (notes.begin(), notes.end());
-    bool isDown = stroke == Stroke::down;
+    bool isDown = stroke == Stroke::down, hasChords = false;
 
     forEachChord (notes, [&] (auto first, auto end)
     {
         const auto count = end - first;
         if (count < 2) return;
+        hasChords = true;
 
         for (auto n = first; n != end; ++n)
         {
@@ -77,6 +78,7 @@ void strum (NoteList& notes, Ticks time, Stroke stroke, double tilt)
     });
 
     std::sort (notes.begin(), notes.end());
+    return hasChords;
 }
 
 void flam (NoteList& notes, Ticks apart, int count, double loudness)

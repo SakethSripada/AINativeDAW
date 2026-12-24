@@ -33,6 +33,7 @@ Status setSwing (Transaction& t, Ref ref, const std::string& text)
     const auto amount = parseNumber (text, Unit::percent);
     if (! amount) return ref.kind == Kind::song ? amount.error() : Error { amount.error().message + ", or song" };
     if (*amount < 0 || *amount > 100) return Error { "'" + text + "' is outside 0..100%" };
+    if (*amount > 0 && *amount < 1) return Error { "'" + text + "' can't be heard; swing is in percent, so write " + printNumber (*amount * 100.0) + " for " + printNumber (*amount * 100.0, Unit::percent) };
     tree.setProperty (ids::swing, *amount, &t.project.undo());
     return Ok {};
 }
@@ -78,7 +79,7 @@ void addGrooveCommands (Registry& r)
 {
     r.add<GrooveTake>();
 
-    r.add (textProperty (Kind::song, "swing", "How late every second step plays: 100% is half a step, 67% triplets. The notes don't change", swingText, setSwing));
+    r.add (textProperty (Kind::song, "swing", "How late every second step plays: 100% is half a step, 67% triplets. The notes don't change, and an arp has a swing of its own", swingText, setSwing));
     r.add (textProperty (Kind::pattern, "swing", "Swing of this pattern in percent, or song for the song's", swingText, setSwing));
 
     r.add (choiceProperty (Kind::song, "swingStep", "Which steps swing, in notes of this length", { "1/16", "1/8" },
