@@ -161,7 +161,7 @@ TEST_CASE ("a needle takes a third of a second, goes a little too far and comes 
 TEST_CASE ("the needle shows how much is turned down", "[ui][devices][faces][character]")
 {
     FaceBench b ("character");
-    b.run ("device.set(1, threshold='-40 dB', ratio='10')");
+    b.run ("device.set(d1, 'threshold=-40 dB; ratio=10')");
     auto& needle = b.display<NeedleMeter>();
     b.prepare();
     b.transport.play();
@@ -182,7 +182,7 @@ TEST_CASE ("the microphone is moved in front of the cabinet", "[ui][devices][fac
     CHECK (b.value ("micDistance") > distance + 15.0f);
     CHECK (b.session.revision() == revision + 1);
 
-    b.run ("device.set(1, cabinet='Off')");
+    b.run ("device.set(d1, 'cabinet=Off')");
     CHECK_FALSE (b.handle (rig, "Microphone").has_value());
 }
 
@@ -190,7 +190,7 @@ TEST_CASE ("the microphone is moved in front of the cabinet", "[ui][devices][fac
 TEST_CASE ("resonances that stick out show as cuts", "[ui][devices][faces][resonance]")
 {
     FaceBench b ("resonance");
-    b.run ("device.set(1, depth='100 %', tolerance='0 dB')");
+    b.run ("device.set(d1, 'depth=100 %; tolerance=0 dB')");
     auto& picture = b.display<ResonancePicture>();
     CHECK (picture.mostTaken() == 0.0f);
     b.prepare();
@@ -229,7 +229,7 @@ TEST_CASE ("grains are drawn as they are played, and frozen sound stands still",
     juce::Thread::sleep (15);
     b.frame->refresh();
     CHECK (stream.recorded() > before);
-    b.run ("device.set(1, freeze='On')");
+    b.run ("device.set(d1, 'freeze=On')");
     const double frozen = stream.recorded();
     juce::Thread::sleep (15);
     b.frame->refresh();
@@ -255,7 +255,7 @@ TEST_CASE ("a device seen in two places sends its drawings to both", "[ui][devic
 TEST_CASE ("the spectral de-esser shows the tones that it takes out", "[ui][devices][faces][deesser]")
 {
     FaceBench b ("deesser");
-    b.run ("device.set(1, mode='Spectral', threshold='-24 dB', range='12 dB', low='4 kHz')");
+    b.run ("device.set(d1, 'mode=Spectral; threshold=-24 dB; range=12 dB; low=4 kHz')");
     auto& curve = b.display<DeesserCurve>();
     CHECK (curve.mostOfTones() == 0.0f);
     b.prepare();

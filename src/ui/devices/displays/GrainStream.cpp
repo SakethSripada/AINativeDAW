@@ -95,7 +95,7 @@ void GrainStream::drawGround (juce::Graphics& g)
         g.fillRect (grid.down (xOf (seconds), 0.0f, bottom()));
         if (! hasLabels) continue;
         g.setColour (color::text3);
-        drawText (g, (seconds < 0.1 ? juce::String (juce::roundToInt (seconds * 1000.0)) + " ms" : juce::String (seconds, seconds < 0.2 ? 3 : seconds < 1.0 ? 2 : 1) + " s") + " ago", TextStyle::small, { juce::roundToInt (xOf (seconds)) - 30, getHeight() - 15, 60, 14 }, juce::Justification::centred);
+        drawText (g, (seconds < 1.0 ? juce::String (juce::roundToInt (seconds * 1000.0)) + " ms" : juce::String (seconds, 0) + " s") + " ago", TextStyle::small, { juce::roundToInt (xOf (seconds)) - 30, getHeight() - 15, 60, 14 }, juce::Justification::centred);
     }
 
     for (int semitones : { -24, -12, 0, 12, 24 })
