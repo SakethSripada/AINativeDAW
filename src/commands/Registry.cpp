@@ -1,6 +1,7 @@
 #include "Registry.h"
 #include "base/OldNames.h"
 #include "commands/AudioCommands.h"
+#include "commands/AudioEditCommands.h"
 #include "commands/AutomationCommands.h"
 #include "commands/ChopCommands.h"
 #include "commands/ClipCommands.h"
@@ -34,6 +35,7 @@ const Registry& Registry::get()
         addClipCommands (r);
         addAudioCommands (r);
         addWarpCommands (r);
+        addAudioEditCommands (r);
         addChopCommands (r);
         addNoteCommands (r);
         addNoteToolCommands (r);
