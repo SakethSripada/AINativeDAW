@@ -61,9 +61,9 @@ void ArpNotes::work()
 /** The pattern can be shorter than what is shown, so the light goes on to where it comes again. */
 void ArpNotes::followSounding()
 {
-    const int size = (int) steps.pattern().size(), now = steps.sounding();
+    const int size = (int) steps.pattern().size(), now = steps.sounding();      // the device can still be at a step that has just been removed
     int column = -1;
-    if (now >= 0 && size > 0 && device.workspace.transport.isPlaying())
+    if (now >= 0 && now < size && device.workspace.transport.isPlaying())
     {
         column = litColumn;
         if (column < 0 || column % size != now)

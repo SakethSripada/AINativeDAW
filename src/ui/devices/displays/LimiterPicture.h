@@ -42,7 +42,7 @@ private:
     void draw (juce::Graphics&) override;
 };
 
-/** How loud the result is: now, over the whole song and in how wide a range, and its highest peak. */
+/** How loud the result is: now, over the whole song and in how wide a range, and its highest peak since playback began. */
 class LoudnessPanel final : public DeviceDisplay
 {
 public:
@@ -52,6 +52,7 @@ public:
 private:
     static constexpr float quietest = -36.0f;
     enum Shown { shortTerm, integrated, range, peak };
+    bool wasPlaying = false;
     std::array<float, 4> shown { -100.0f, -100.0f, 0.0f, -100.0f };
 
     bool isTall() const                                 { return getHeight() > 190; }

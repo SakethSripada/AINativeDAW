@@ -7,7 +7,7 @@
 namespace daw::ui
 {
 /** A few cycles of the wave: gray as it comes in, and glowing as the saturator makes it, white-hot where it is pressed
-    flat. It lies between two red zones that begin at the ceiling and are dragged by their edge. While nothing plays a
+    flat. It lies between two red zones that begin at the ceiling and are dragged by the upper edge. While nothing plays a
     tone stands in for the sound. */
 class HeatedWave final : public DeviceDisplay
 {

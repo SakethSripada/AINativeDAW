@@ -54,6 +54,7 @@ void EqGraph::setCurrentBand (int band)
 {
     if (std::exchange (current, band) == band) return;
     isStale = true;                                                 // the curve is the one of its channel
+    if (onBandChosen) onBandChosen();
 }
 
 /** A band that is switched off stays as long as it has been set to something. */

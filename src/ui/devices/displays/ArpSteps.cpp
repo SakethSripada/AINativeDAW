@@ -134,7 +134,7 @@ void ArpSteps::paint (juce::Graphics& g)
 
             if (box.getWidth() >= 14)
             {
-                g.setColour ((s.velocity > 0.35f ? color::ink : color::text).withAlpha (faint));
+                g.setColour (isRepeat ? color::text3 : s.velocity > 0.35f ? color::ink : color::text);
                 const auto word = s.kind == Kind::chord ? juce::String ("C") : s.kind == Kind::key ? juce::String (s.key + 1) : juce::String();
                 drawText (g, word, TextStyle::smallStrong, box.withTrimmedTop (box.getHeight() - 15), juce::Justification::centred);
                 if (s.octave != 0) drawText (g, (s.octave > 0 ? "+" : "") + juce::String (s.octave), TextStyle::tiny, box.withTrimmedTop (box.getHeight() - (word.isEmpty() ? 15 : 27)).withHeight (13), juce::Justification::centred);

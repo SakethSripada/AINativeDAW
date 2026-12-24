@@ -30,7 +30,7 @@ public:
     explicit MultibandFace (std::unique_ptr<ShownDevice>);
 
     juce::Point<int> windowSize() const override        { return { 880, 560 }; }
-    int dockedWidth() const override                    { return 620; }
+    int dockedWidth() const override                    { return 680; }
     bool isOnSimplePage (std::string_view id, const std::vector<std::string>& shown) const override;
     void refresh() override;
     void paint (juce::Graphics&) override;

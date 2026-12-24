@@ -17,18 +17,18 @@ constexpr std::array<std::pair<std::string_view, const char*>, 10> rows
 MultibandPanel::MultibandPanel (ShownDevice& d, int b, bool row) : ControlGroup (d), band (b), isRow (row)
 {
     addKnobs ({ { idOf ("threshold"), "Threshold" }, { idOf ("ratio"), "Ratio" }, { idOf ("lowThreshold"), isRow ? "Low thresh." : "Threshold" }, { idOf ("lowRatio"), isRow ? "Low ratio" : "Ratio" }, { idOf ("gain"), "Gain" } });
+    addSwitch (idOf ("solo"), "Solo");
+    addSwitch (idOf ("mute"), "Mute");
+    dynamic_cast<ParameterSwitch&> (control (idOf ("solo"))).setOnColor (color::solo);
+    dynamic_cast<ParameterSwitch&> (control (idOf ("mute"))).setOnColor (color::mute);
     if (! isRow)
     {
         addKnobs ({ { idOf ("knee"), "Knee" }, { idOf ("range"), "At most" }, { idOf ("attack"), "Attack" }, { idOf ("release"), "Release" } });
         addChoice (idOf ("lowMode"));
         addSwitch (idOf ("sidechain"), "Sidechain");
-        addSwitch (idOf ("solo"), "Solo");
-        addSwitch (idOf ("mute"), "Mute");
-        dynamic_cast<ParameterSwitch&> (control (idOf ("solo"))).setOnColor (color::solo);
-        dynamic_cast<ParameterSwitch&> (control (idOf ("mute"))).setOnColor (color::mute);
     }
     for (auto& c : all()) if (auto* k = dynamic_cast<ParameterKnob*> (c.get())) k->setArcColor (knobColor());
-    if (isRow) for (auto& c : all()) dynamic_cast<ParameterKnob&> (*c).setFaceSize (Knob::Size::medium);
+    if (isRow) for (auto& c : all()) if (auto* k = dynamic_cast<ParameterKnob*> (c.get())) k->setFaceSize (Knob::Size::medium);
     refresh();
 }
 
@@ -44,9 +44,11 @@ void MultibandPanel::resized()
 {
     if (isRow)
     {
-        const int each = getWidth() / 5;
+        place (idOf ("solo"), { 0, 8, 50, 22 });
+        place (idOf ("mute"), { 0, 36, 50, 22 });
+        const int each = (getWidth() - 56) / 5;
         int i = 0;
-        for (auto* id : { "threshold", "ratio", "lowThreshold", "lowRatio", "gain" }) place (idOf (id), { each * i++, 0, each, ParameterKnob::heightFor (Knob::Size::medium) });
+        for (auto* id : { "threshold", "ratio", "lowThreshold", "lowRatio", "gain" }) place (idOf (id), { 56 + each * i++, 0, each, ParameterKnob::heightFor (Knob::Size::medium) });
         return;
     }
 
@@ -125,6 +127,7 @@ void MultibandFace::showPanel (Page page)
     if (band == shownBand && page == shownPage) return;
     shownBand = band;
     shownPage = page;
+    ValueControl::finishWheelEdit();                    // a knob that goes away can't end it anymore
     panel = page == Page::full ? nullptr : std::make_unique<MultibandPanel> (device, band, page == Page::docked);
 }
 
@@ -139,8 +142,8 @@ void MultibandFace::layOut (Page page, juce::Point<int> size)
         put ("kind", { 130, 36, 170, 22 });
         putComponent (sidechain, { size.x - 228, 36, 220, 22 });
         putComponent (graph, { 8, 64, size.x - 16, 148 + more });
-        putComponent (*panel, { 8, 219 + more, 350, 73 });
-        putKnobs ({ 366, 270 + more, size.x - 374, 0 }, Knob::Size::medium, { "amount", "time", "input", "mix" });
+        putComponent (*panel, { 8, 219 + more, 406, 73 });
+        putKnobs ({ 422, 270 + more, size.x - 430, 0 }, Knob::Size::medium, { "amount", "time", "input", "mix" });
         return;
     }
 
@@ -191,6 +194,7 @@ void MultibandFace::refresh()
     if (page() != Page::full && graph.currentBand() != shownBand) resized();            // the chosen one may be gone
     if (panel != nullptr) panel->refresh();
 
+    if (page() != Page::full) return;
     const int used = graph.numBands();
     for (int i = 1; i < maxBands; ++i) setUsed ("split" + std::to_string (i), i < used);
     for (int band = 0; band < maxBands; ++band)

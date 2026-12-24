@@ -84,3 +84,36 @@ TEST_CASE ("the speed goes on by even lengths and can be dotted or a triplet", "
     CHECK (ArpNotes::stepsPerBeat (b.device(), 120.0) == Approx (4.0));
     CHECK_FALSE (box->isVisible());
 }
+
+TEST_CASE ("steps can be removed while a later one sounds", "[ui][devices][faces][arp]")
+{
+    FaceBench b ("arp");
+    b.run ("device.set(d1, 'pattern=x x x x; rate=1/16')");
+    b.prepare();
+    b.transport.play();
+    int block = 0;
+    while (b.device().meter (0) < 4.0f && ++block < 200) b.playTone (0.0f, 1);
+    REQUIRE (b.device().meter (0) == 4.0f);
+    b.run ("device.set(d1, 'pattern=x x')");                // the device is still at the fourth
+    CHECK (b.display<ArpNotes>().pattern().pattern().size() == 2);
+}
+
+TEST_CASE ("every setting of a step can be written in the pattern", "[ui][devices][faces][arp]")
+{
+    FaceBench b ("arp");
+    b.run ("device.set(d1, 'pattern=1 x')");
+    b.frame->setPage (Page::full);
+    b.frame->refresh();
+    auto& row = *UiFixture::find<ArpStepRow> (*b.frame);
+    for (int i = 1; i <= 5; ++i)
+        for (int by : { -400, 400 })
+        {
+            INFO (i << " by " << by);
+            auto* bar = dynamic_cast<SliderBar*> (row.getChildComponent (i));
+            REQUIRE (bar != nullptr);
+            UiFixture::drag (*bar, { bar->getWidth() / 2, 10 }, { bar->getWidth() / 2 + by, 10 });
+            b.frame->refresh();
+            const auto range = bar->spec().range;
+            CHECK (bar->getValue() == Approx (by < 0 ? range.start : range.end));
+        }
+}

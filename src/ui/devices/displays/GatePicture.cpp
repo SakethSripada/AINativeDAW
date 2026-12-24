@@ -74,12 +74,14 @@ void GateHistory::refresh()
     column.input = juce::jmax (column.input, device.meter (dsp::GateDevice::inputMeter));
     column.output = juce::jmax (column.output, column.input - reduced);
     held = juce::jmax (reduced, held * (float) std::exp (-1.8 * passed) - (float) passed);
+    bool isDone = false;
     for (sinceColumn += passed; sinceColumn >= columnTime; sinceColumn -= columnTime)
     {
         points[next] = column;
         next = (next + 1) % points.size();
+        isDone = true;
     }
-    column = {};
+    if (isDone) column = {};
     repaint();
 }
 
@@ -157,7 +159,7 @@ void GateHistory::draw (juce::Graphics& g)
     }
 
     const auto text = hasPlayed ? (held >= 0.05f ? decibelText (-held) + " dB" : juce::String()) : juce::String ("Play to see your sound");
-    if (text.isEmpty() || (! hasPlayed && ! hasLabels)) return;
+    if (text.isEmpty()) return;
     const int w = juce::roundToInt (textWidth (text, TextStyle::small)) + 14;
     const juce::Rectangle<int> label (8, 12, w, 17);
     fillRounded (g, label.toFloat(), juce::Colour (0xd00c0d0f), size::radiusItem);

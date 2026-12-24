@@ -54,7 +54,6 @@ juce::Point<int> DeviceFrame::idealSize() const
 
 void DeviceFrame::setPage (Page p, bool shouldGlide)
 {
-    if (shownPage == Page::simple && onSimplePage.empty()) onSimplePage = settingsShown();
     shownPage = p;
     footer->setPage (p);
 
@@ -85,7 +84,7 @@ std::vector<std::string> DeviceFrame::settingsShown() const
 void DeviceFrame::lookForMore()
 {
     if (shownPage != Page::simple || face() == nullptr) return;
-    if (onSimplePage.empty()) onSimplePage = settingsShown();
+    const auto onSimplePage = settingsShown();         // anew, since what a page has can follow its settings
 
     bool found = false;
     for (int i = 0; i < device.numParameters() && ! found; ++i)
@@ -104,9 +103,9 @@ void DeviceFrame::refresh()
 
     header.refresh();
     footer->refresh();
-    if (device.read (values)) lookForMore();
     if (shownPage == Page::full && full != nullptr) full->refresh();
     else if (view != nullptr) view->refresh();
+    if (device.read (values)) lookForMore();
 }
 
 bool DeviceFrame::cancelDrag()              { return (view != nullptr && view->cancelDrag()) || (full != nullptr && full->cancelDrag()); }

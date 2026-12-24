@@ -153,3 +153,21 @@ TEST_CASE_METHOD (Equalizer, "the dot on Full doesn't light for what each band h
     for (auto* id : { "b1.on", "b7.freq", "b24.dynamicRange", "mix" }) CHECK (face.isOnSimplePage (id, shown));
     for (auto* id : { "b1.slope", "b7.threshold", "phase", "gainScale" }) CHECK_FALSE (face.isOnSimplePage (id, shown));
 }
+
+TEST_CASE_METHOD (Equalizer, "the wheel turns the band under the pointer, and ends its change also if another band is chosen", "[ui][devices][faces][eq]")
+{
+    run ("device.set(d1, 'b1.on=on; b1.freq=100; b1.gain=4; b2.on=on; b2.freq=4000; b2.gain=-6')");
+    graph().setCurrentBand (0);
+    frame->refresh();
+    const float first = value ("b1.q"), second = value ("b2.q");
+    const auto p = at (4000, -6);
+    graph().mouseWheelMove (event (graph(), p, p, 0), { 0.0f, 0.25f, false, false, false });
+    CHECK (value ("b1.q") == first);
+    CHECK (value ("b2.q") != second);
+
+    // Nothing may stay open once its knob is gone, or no other change would be let in.
+    graph().setCurrentBand (0);
+    frame->refresh();
+    run ("d1.b1.gain = 2");
+    CHECK (value ("b1.gain") == Approx (2));
+}

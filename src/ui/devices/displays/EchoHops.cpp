@@ -33,7 +33,7 @@ double EchoHops::span() const
 
 void EchoHops::build()
 {
-    balls.clear();
+    balls.clear();                                          // the first ones are there even in silence, since they are dragged
     const double all = span(), first = secondsOf (false), second = secondsOf (true);
     const float feedback = device.isOn ("freeze") ? 1.0f : value ("feedback") * 0.01f;
     const auto add = [&] (double at, float level, bool isRight, int round) { balls.push_back ({ at, level, isRight, round, { xOf (at), yOf (isRight) } }); };
@@ -42,7 +42,7 @@ void EchoHops::build()
     {
         double at = first;
         float level = 1.0f;
-        for (int i = 0; i < 64 && at < all && level > 0.01f; ++i, level *= feedback)
+        for (int i = 0; i < 64 && at < all && (level > 0.01f || i < 3); ++i, level *= feedback)
         {
             add (at, level, i % 2 == 1, i);
             at += i % 2 == 1 ? first : second;
@@ -54,7 +54,7 @@ void EchoHops::build()
     {
         const double each = isRight ? second : first;
         float level = 1.0f;
-        for (int i = 1; i < 64 && i * each < all && level > 0.01f; ++i, level *= feedback) add (i * each, level, isRight, i - 1);
+        for (int i = 1; i < 64 && i * each < all && (level > 0.01f || i < 3); ++i, level *= feedback) add (i * each, level, isRight, i - 1);
     }
     std::ranges::stable_sort (balls, {}, &Ball::seconds);
 }

@@ -18,7 +18,7 @@ TuneFace::TuneFace (std::unique_ptr<ShownDevice> d) : DeviceFace (std::move (d))
     addChoice ("engine", "Engine");
     addChoice ("range", "Voice");
     addChoice ("played", "Played notes");
-    for (auto& [id, name] : notes) addSwitch (id, name);
+    for (auto& [id, name] : notes) addSwitch (id, juce::String (name).replace ("#", juce::String::fromUTF8 ("\xe2\x99\xaf")).toRawUTF8());
     for (auto& c : all()) if (auto* s = dynamic_cast<ParameterSwitch*> (c.get())) s->setOnColor (device.color());
     addKnobs ({ { "retune", "Retune" }, { "amount", "Amount" }, { "humanize", "Humanize" }, { "flex", "Leaves alone" },
                 { "transpose", "Transpose" }, { "formant", "Throat" }, { "reference", "A is at" }, { "mix", "Mix" },
@@ -67,6 +67,12 @@ void TuneFace::layOut (Page page, juce::Point<int> size)
     putKnobs ({ 16, 470, 442, 0 }, Knob::Size::normal, { "transpose", "formant", "reference" });
     putGroup ({ 472, 402, 356, 92 }, "Notes that are held");
     put ("played", { 484, 438, 230, 24 });
+}
+
+/** Some are set in the picture. */
+bool TuneFace::isOnSimplePage (std::string_view id, const std::vector<std::string>& shown) const
+{
+    return id.starts_with ("note") || DeviceFace::isOnSimplePage (id, shown);
 }
 
 void TuneFace::refresh()

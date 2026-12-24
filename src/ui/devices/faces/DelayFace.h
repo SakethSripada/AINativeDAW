@@ -13,7 +13,7 @@ public:
     explicit DelayFace (std::unique_ptr<ShownDevice>);
 
     juce::Point<int> windowSize() const override        { return { 760, 480 }; }
-    int dockedWidth() const override                    { return 480; }
+    int dockedWidth() const override                    { return 540; }
     void refresh() override;
 
 private:

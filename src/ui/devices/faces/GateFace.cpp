@@ -7,7 +7,7 @@ using Parameters = dsp::GateParameters;
 GateFace::GateFace (std::unique_ptr<ShownDevice> d) : DeviceFace (std::move (d))
 {
     for (auto* c : std::initializer_list<juce::Component*> { &history, &curve, &sidechain }) addAndMakeVisible (c);
-    addKnobs ({ { "threshold", "Opens at" }, { "hysteresis", "Shuts below" }, { "ratio", "Ratio" }, { "range", "Shuts out" }, { "boost", "Boost" }, { "attack", "Attack" }, { "hold", "Hold" }, { "release", "Release" },
+    addKnobs ({ { "threshold", "Opens at" }, { "hysteresis", "Shuts lower" }, { "ratio", "Ratio" }, { "range", "Shuts out" }, { "boost", "Boost" }, { "attack", "Attack" }, { "hold", "Hold" }, { "release", "Release" },
                 { "mix", "Mix" }, { "sidechainLowCut", "Low cut" }, { "sidechainHighCut", "High cut" } });
     addSegments ("mode");
     addChoice ("trigger", "Opens to");

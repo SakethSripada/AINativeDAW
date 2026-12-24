@@ -37,12 +37,13 @@ void DelayFace::layOut (Page page, juce::Point<int> size)
     {
         const int more = size.y - 300, names = 270 + more;
         putComponent (hops, { 8, 38, size.x - 16, 158 + more });
-        putComponent (left, { 8, 206 + more, 62, 46 });
-        putComponent (right, { 74, 206 + more, 62, 46 });
+        putComponent (left, { 8, 206 + more, 98, 46 });
+        putComponent (right, { 110, 206 + more, 98, 46 });
         put ("sync", { 8, 262 + more, 52, 22 });
-        put ("mode", { 64, 262 + more, 84, 22 });
-        putKnob ("feedback", 188, names, Knob::Size::large, 76);
-        putKnobs ({ 228, names, size.x - 234, 0 }, Knob::Size::medium, { "highCut", "diffusion", "duck", "mix" });
+        put ("freeze", { 64, 262 + more, 52, 22 });
+        put ("mode", { 120, 262 + more, 88, 22 });
+        putKnob ("feedback", 250, names, Knob::Size::large, 76);
+        putKnobs ({ 290, names, size.x - 296, 0 }, Knob::Size::medium, { "highCut", "diffusion", "duck", "mix" });
         return;
     }
 

@@ -85,7 +85,9 @@ void EqBandCard::refresh()
                                    : ! hasGain (type) ? "This shape has no gain to move"
                                    : ! reacts ? "Reacts moves the gain when it is loud"
                                    : (range < 0.0f ? "Goes down by up to " : "Goes up by up to ") + juce::String (std::abs (range), 1) + " dB when it is loud";
-    if (nowZone == zone && nowEffect == effect && nowReaction == reaction) return;
+    const bool nowOn = device.isOn (idOf ("on"));
+    if (nowZone == zone && nowEffect == effect && nowReaction == reaction && nowOn == isOn) return;
+    isOn = nowOn;
     zone = nowZone;
     effect = nowEffect;
     reaction = nowReaction;
@@ -163,7 +165,7 @@ void EqBandCard::paint (juce::Graphics& g)
     }
 
     const juce::Point<int> badge { page == Page::docked ? 18 : 22, page == Page::docked ? 20 : 22 };
-    drawDot (g, badge.toFloat(), 18.0f, device.isOn (idOf ("on")) ? EqGraph::colorOf (band) : color::thumb);
+    drawDot (g, badge.toFloat(), 18.0f, isOn ? EqGraph::colorOf (band) : color::thumb);
     g.setColour (color::ink);
     drawText (g, juce::String (band + 1), TextStyle::smallStrong, juce::Rectangle<int> (24, 18).withCentre (badge), juce::Justification::centred);
     g.setColour (color::text);
