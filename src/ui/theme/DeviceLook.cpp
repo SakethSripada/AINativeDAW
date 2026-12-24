@@ -23,7 +23,7 @@ const std::map<std::string_view, DeviceLook>& DeviceLook::all()
         { "bass808",    { rgb (0xff6a48), 0.09f, Cap::scallop, Texture::weight, "M2 12c1-9 3-9 4 0s3 7 4 0 2.5-5 3.3 0 2 3 2.7 0h6" } },
         { "drum",       { rgb (0xf0cd4c), 0.07f, Cap::candy, Texture::plain, "M3 8a9 4 0 1 0 18 0a9 4 0 1 0 -18 0zM3 8v8a9 4 0 0 0 18 0V8" } },
         { "sampler",    { rgb (0xff86a8), 0.08f, Cap::slate, Texture::plain, "M3 10v4M6.6 6v12M10.2 9v6M13.8 3v18M17.4 8v8M21 11v2" } },
-        { "slicer",     { rgb (0xf77f95), 0.08f, Cap::slate, Texture::plain, "M8 3v18M16 3v18M3.5 10v4M12 7v10M20.5 9v6" } },
+        { "slicer",     { rgb (0xf77f95), 0.08f, Cap::slate, Texture::plain, lucide::slice } },
         { "instrument", { rgb (0xdcb27c), 0.10f, Cap::bone, Texture::wood, "M4 20V9c0-4 3-6 6.5-6S16 6 16 9s4 2 4 6v5zM4 15h16M8 15v5M12 15v5M16 15v5" } },
 
         // What plays notes in another way
@@ -81,10 +81,16 @@ Shade DeviceLook::glass() const     { return { rgb (0x0d0e10).interpolatedWith (
 Shade DeviceLook::face() const      { return { accent.interpolatedWith (juce::Colours::white, 0.10f), accent.interpolatedWith (juce::Colours::black, 0.07f) }; }
 juce::Colour DeviceLook::heading() const    { return color::text2.interpolatedWith (accent, 0.35f); }
 
-juce::Colour DeviceLook::plateAt (float fraction) const
+juce::Colour DeviceLook::plateAt (float fraction) const     { return plateAt (plate(), fraction); }
+
+juce::Colour DeviceLook::plateAt (const Shade& s, float fraction) const
 {
-    const auto s = plate();
     const auto c = s.top.interpolatedWith (s.bottom, juce::jlimit (0.0f, 1.0f, fraction));
-    return texture == Texture::weight ? c.interpolatedWith (juce::Colours::black, 0.20f * juce::jlimit (0.0f, 1.0f, (fraction - 0.4f) / 0.6f)) : c;
+    if (texture == Texture::weight) return c.interpolatedWith (juce::Colours::black, 0.20f * juce::jlimit (0.0f, 1.0f, (fraction - 0.4f) / 0.6f));
+    if (texture != Texture::dusk) return c;
+
+    // Cool light from above and warm light from below.
+    const float side = juce::jlimit (-1.0f, 1.0f, 2.0f * fraction - 1.0f);
+    return c.interpolatedWith (rgb (side < 0.0f ? 0xb4c4ee : 0xffd9b0), 0.05f * std::abs (side));
 }
 }

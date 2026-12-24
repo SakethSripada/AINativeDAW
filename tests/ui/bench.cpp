@@ -536,7 +536,7 @@ int saveShots (const juce::File& folder)
         PartsPage parts;
         for (const float scale : { 1.0f, 1.25f, 1.5f, 2.0f }) save (parts, folder.getChildFile ("parts-" + juce::String (juce::roundToInt (scale * 100.0f)) + ".png"), scale);
         LookPage look;
-        for (const float scale : { 1.0f, 2.0f }) save (look, folder.getChildFile ("look-" + juce::String (juce::roundToInt (scale * 100.0f)) + ".png"), scale);
+        for (const float scale : { 1.0f, 1.25f, 1.75f, 2.0f }) save (look, folder.getChildFile ("look-" + juce::String (juce::roundToInt (scale * 100.0f)) + ".png"), scale);
     }
 
     auto& view = *ui.view;
