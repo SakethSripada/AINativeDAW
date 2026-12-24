@@ -44,12 +44,12 @@ private:
         void reset();
 
         /** Before the curve, which delays the sound by a few samples. */
-        void remember (const float* const* signals, int numSamples);
-        void apply (float* const* signals, const float* softness, const float* amounts, int numSamples) const;
+        void listen (const float* const* signals, const float* softness, const float* amounts, int numSamples);
+        void apply (float* const* signals, int numSamples) const;
 
     private:
         int factor = 1, delay = 0;
-        std::array<std::vector<float>, 2> past;                 // the last `delay` samples, then the block
+        std::array<std::vector<float>, 2> gains;                // for the last 2 * delay samples, then for the block
         int lastBlock = 0;
     };
 

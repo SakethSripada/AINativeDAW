@@ -20,7 +20,7 @@ env1.attack = 0.0005s
 env1.decay = 0.3s
 env1.sustain = -60dB
 env1.release = 0.1s
-level = 8.1dB
+level = 7.4dB
 
 [reverb]
 mode = Hall

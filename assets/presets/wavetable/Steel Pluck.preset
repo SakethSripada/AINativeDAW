@@ -20,8 +20,8 @@ filter1.resonance = 0%
 env1.attack = 0.0005s
 env1.decay = 1.8s
 env1.sustain = -60dB
-env1.release = 0.25s
-level = 3.8dB
+env1.release = 0.3171s
+level = 3.1dB
 
 [reverb]
 mode = Hall

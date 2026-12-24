@@ -2,9 +2,9 @@ chain
 category = film hit
 character = metallic deep long
 genres = film trap drill
-macro1 = Tone: wavetable.filter1.cutoff 150Hz..4kHz
-macro2 = Weight: wavetable.osc3.level -40dB..-10.5dB, wavetable.osc3.octave -2..-1
-macro3 = Shape: wavetable.env1.attack 0.001s..0.9s, wavetable.env1.decay 3s..7s
+macro1 = Tone: wavetable.filter1.cutoff 150Hz..3.2kHz
+macro2 = Weight: wavetable.osc3.level -40dB..-10dB
+macro3 = Shape: wavetable.env1.attack 0.8s..0.003s, wavetable.env1.decay 3.5s..5.2s
 macro4 = Space: reverb.mix 0%..70%
 
 [wavetable]

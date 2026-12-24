@@ -70,6 +70,8 @@ private:
     static constexpr int shelfInterval = 8;                     // samples; the shelves glide in between
     std::array<std::array<Shelf, multiband::maxBands - 1>, 2> shelves;
     std::array<double, 2> lowestGain { 1, 1 }, nextLowestGain { 1, 1 };
+    std::array<std::array<float, multiband::maxBands>, 2> shelfGains {};
+    bool isFirstShelf = true;
     std::array<std::array<Ramp, 2>, multiband::maxBands> bandGains;
     std::array<FrequencySmoother, multiband::maxBands - 1> corners;
     int shelfPhase = 0;

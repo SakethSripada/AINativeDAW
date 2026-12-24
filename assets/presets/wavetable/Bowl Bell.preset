@@ -24,8 +24,8 @@ grain.scatter = 150ms
 env1.attack = 0.002s
 env1.decay = 5s
 env1.sustain = -60dB
-env1.release = 1.5s
-level = 5.0dB
+env1.release = 2.544s
+level = 4.3dB
 
 [reverb]
 mode = Hall

@@ -16,8 +16,8 @@ class LinearCrossover
 public:
     static constexpr int maxBands = 6, maxSplits = maxBands - 1;
 
-    /** Allocates. */
-    void prepare (double sampleRate, int maxBlockSize, int numBands);
+    /** Allocates. Two that work side by side take turns if one is told that it is the second. */
+    void prepare (double sampleRate, int maxBlockSize, int numBands, bool isSecond = false);
     void reset();
 
     static int latencyFor (double sampleRate);
@@ -41,7 +41,7 @@ private:
     void load (Split&);
 
     double sampleRate = 48000;
-    int partition = 512, numSplits = 0, untilNext = 0, next = 0;
+    int partition = 512, firstTurn = 0, numSplits = 0, untilNext = 0, next = 0;
     std::array<Split, maxSplits> splits;
     std::unique_ptr<Fft> fft;
     AlignedVector spectrum, kernel;

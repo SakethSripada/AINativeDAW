@@ -93,6 +93,43 @@ TEST_CASE ("no feedback of the grain delay runs away", "[dsp][graindelay]")
     }
 }
 
+TEST_CASE ("feedback below 100 % dies away, also in the lows", "[dsp][graindelay]")
+{
+    for (float size : { 300.0f, 1000.0f })
+        for (float scatter : { 0.0f, 5.0f, 60.0f })
+        {
+            INFO ("size " << size << ", scatter " << scatter);
+            Stereo audio (48000 * 30);
+            const auto start = noise (0.1f, 96000);
+            std::copy (start.left.begin(), start.left.end(), audio.left.begin());
+            std::copy (start.right.begin(), start.right.end(), audio.right.begin());
+            run (*prepared (with ({ { "mix", 100 }, { "feedback", 80 }, { "grainSize", size }, { "scatter", scatter }, { "lowCut", 20 } })), audio, 512);
+            CHECK (levelBetween (audio, 28, 30) < -50);
+        }
+}
+
+TEST_CASE ("a frozen recording goes on without a click", "[dsp][graindelay]")
+{
+    auto device = prepared (with ({ { "mix", 100 }, { "feedback", 0 }, { "scatter", 0 } }));
+    auto audio = sine (200, 0.5f, 48000, 48000 * 4);
+    const auto play = [&] (int from, int to)
+    {
+        for (int at = from; at < to; at += 480)
+        {
+            Block block { audio.left.data() + at, audio.right.data() + at, std::min (480, to - at) };
+            device->process (block);
+        }
+    };
+    play (0, 48000);
+    set (*device, "freeze", 1);
+    play (48000, 78061);
+    set (*device, "freeze", 0);
+    play (78061, 48000 * 4);
+    float worst = 0;
+    for (std::size_t i = 48000; i < audio.size(); ++i) worst = std::max (worst, std::abs (audio.left[i] - 3 * audio.left[i - 1] + 3 * audio.left[i - 2] - audio.left[i - 3]));
+    CHECK (worst < 0.002f);
+}
+
 TEST_CASE ("cost of the grain delay", "[graindelay][.cost]")
 {
     auto device = prepared (with ({ { "grainRate", 100 }, { "grainSize", 600 } }));

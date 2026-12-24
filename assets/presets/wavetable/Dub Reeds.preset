@@ -1,6 +1,6 @@
 chain
 category = chords dub
-character = warm dark analog
+character = warm analog
 genres = techno house ambient
 macro1 = Tone: wavetable.filter1.cutoff 900Hz..3kHz
 macro2 = Whistle: wavetable.filter1.resonance 30%..55%
@@ -25,7 +25,7 @@ filter1.resonance = 42%
 env1.attack = 0.003s
 env1.decay = 0.6s
 env1.sustain = -60dB
-env1.release = 0.15s
+env1.release = 0.2183s
 env2.attack = 0.001s
 env2.decay = 0.3s
 env2.sustain = -60dB

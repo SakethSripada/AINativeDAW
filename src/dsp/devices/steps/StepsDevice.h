@@ -42,10 +42,10 @@ public:
     float meterValue (std::size_t) const override               { return shownStep.load (std::memory_order_relaxed); }
 
     /** A number of steps in which rows of most lengths come round together. */
-    static constexpr int stepCycle = 720720;
+    static constexpr int stepCycle = 1441440;
 
 private:
-    static constexpr int latency = 12;                          // of the pitch shifter at rest
+    static constexpr int latency = PitchShifter::delayAtRest;
 
     /** A step of the song, and where in it a beat is. */
     struct Step
@@ -57,6 +57,7 @@ private:
     Step stepAt (double beat) const;
     timegate::ReadHeads::Target placeFor (const Step&, double beat, double beatsPerSample) const;
     void setTargets (const Step*);
+    StereoFrame transpose (StereoFrame);
     StereoFrame shape (StereoFrame);
     float laneAt (steps::Lane lane, std::int64_t step) const    { return handoffs[lane].latest()->at (step); }
 
@@ -68,6 +69,10 @@ private:
     timegate::SongHistory history;
     timegate::ReadHeads heads;
     PitchShifter shifter;
+    LinearSmoother shifted;                                     // how much of it is heard, instead of the sound as it is
+    float shift = 0;                                            // semitones it is set to
+    std::array<StereoFrame, latency> late {};
+    int latePosition = 0;
 
     LinearSmoother volume, tone, side;                          // what the rows make of the sound, on their way to the next step
     float shownTone = 0, shownResonance = -1;                   // that the filters are set for

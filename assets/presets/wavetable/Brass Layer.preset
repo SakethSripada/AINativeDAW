@@ -16,7 +16,7 @@ osc1.detune = 8ct
 sample.on = On
 sample.sound = Low brass
 sample.mode = Loop
-sample.level = -5dB
+sample.level = -12.33dB
 sample.start = 3%
 filter1.on = On
 filter1.type = Analog low pass 12
@@ -31,7 +31,7 @@ env2.decay = 0.5s
 env2.sustain = -14dB
 env2.release = 0.2s
 connections = Envelope 2 > filter1.cutoff 1.2oct
-level = -4.7dB
+level = -2.9dB
 
 [reverb]
 mode = Hall

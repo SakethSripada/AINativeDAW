@@ -11,13 +11,14 @@ macro4 = Space: reverb.mix 0%..45%
 osc1.on = On
 osc1.table = Vowels
 osc1.level = -18dB
+osc1.position = 12%
 osc1.unison = 3
 osc1.detune = 8ct
 grain.on = On
 grain.sound = Talking voice
 grain.level = -5dB
 grain.position = 10%
-grain.size = 180ms
+grain.size = 224.5ms
 grain.density = 25Hz
 grain.scatter = 30ms
 grain.scan = 12%
@@ -25,8 +26,8 @@ grain.width = 70%
 env1.attack = 0.5s
 env1.decay = 1s
 env1.sustain = 0dB
-env1.release = 1.2s
-level = -1.4dB
+env1.release = 1.558s
+level = -1.5dB
 
 [reverb]
 mode = Hall

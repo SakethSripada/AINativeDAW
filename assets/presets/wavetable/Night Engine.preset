@@ -10,7 +10,7 @@ macro4 = Space: reverb.mix 0%..45%
 [wavetable]
 osc1.on = On
 osc1.table = Basic shapes
-osc1.level = -20dB
+osc1.level = -25.28dB
 osc1.position = 33.3%
 osc1.octave = -1
 osc1.unison = 3
@@ -34,7 +34,7 @@ env1.sustain = 0dB
 env1.release = 1.5s
 lfo1.rate = 0.1Hz
 connections = LFO 1 > filter1.cutoff .8oct
-level = 2.5dB
+level = 3.1dB
 
 [reverb]
 mode = Hall

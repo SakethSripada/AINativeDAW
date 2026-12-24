@@ -12,7 +12,7 @@ grain.on = On
 grain.sound = Sparks
 grain.level = -3dB
 grain.position = 40%
-grain.size = 200ms
+grain.size = 136ms
 grain.density = 30Hz
 grain.scatter = 1000ms
 grain.width = 100%
@@ -26,7 +26,7 @@ env1.attack = 0.05s
 env1.decay = 1s
 env1.sustain = 0dB
 env1.release = 1.5s
-level = 3.8dB
+level = 2.6dB
 
 [reverb]
 mode = Hall

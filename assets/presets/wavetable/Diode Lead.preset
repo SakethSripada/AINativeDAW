@@ -3,7 +3,7 @@ category = lead mono
 character = analog nasal
 genres = techno gfunk trance
 macro1 = Tone: wavetable.filter1.cutoff 700Hz..4.5kHz
-macro2 = Whine: wavetable.filter1.resonance 35%..68%, wavetable.filter1.drive 0dB..9dB
+macro2 = Whine: wavetable.filter1.resonance 30%..72%
 macro3 = Space: reverb.mix 0%..45%
 
 [wavetable]
@@ -29,7 +29,7 @@ glideTime = 70ms
 lfo1.rate = 5.2Hz
 lfo1.rise = 0.5s
 connections = LFO 1 > pitch .12st
-level = -6.3dB
+level = -7.0dB
 
 [reverb]
 mode = Hall

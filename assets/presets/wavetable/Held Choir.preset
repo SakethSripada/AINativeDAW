@@ -29,7 +29,7 @@ filter2.cutoff = 1.1kHz
 filter2.morph = 60%
 filter2.resonance = 25%
 filter2.mix = 20%
-level = -1.8dB
+level = -2.5dB
 
 [reverb]
 mode = Hall

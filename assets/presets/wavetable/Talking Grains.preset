@@ -15,6 +15,7 @@ grain.level = -4dB
 grain.position = 25%
 grain.size = 70ms
 grain.density = 45Hz
+grain.shape = 11.86%
 grain.scatter = 15ms
 grain.width = 50%
 env1.attack = 0.004s
@@ -26,7 +27,7 @@ env2.decay = 0.25s
 env2.sustain = -60dB
 env2.release = 0.1s
 connections = Envelope 2 > grain.position 25%
-level = 8.6dB
+level = 7.9dB
 
 [reverb]
 mode = Hall

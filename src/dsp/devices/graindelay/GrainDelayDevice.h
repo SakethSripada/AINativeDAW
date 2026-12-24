@@ -47,6 +47,11 @@ private:
     LiveRecording recording;
     GrainCloud<LiveRecording> grains;
     BandLimiter filter;
+    std::array<Svf, 2> lows;                                        // that all grains have in common
+    Svf::Coefficients lowCorrection;
+    LinearSmoother lowGain, lowCorner;                              // that is made for
+    bool isCorrectionNew = true;                                    // so that it doesn't glide from nothing
+    LinearSmoother recordGain;                                      // no hard cut where a frozen recording goes on
     DcBlocker<double> dcBlockers[2];
     LinearSmoother feedbackGain;
     std::array<std::array<float, loopDelay>, 2> loop {};

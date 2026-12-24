@@ -3,7 +3,7 @@ category = texture drone
 character = deep evolving wide
 genres = ambient film
 macro1 = Surf: wavetable.sample.level -9dB..-4dB, wavetable.grain.level -3dB..-16dB
-macro2 = Bowls: wavetable.grain.pitchSpread 0st..14st, wavetable.grain.octave -2..1, wavetable.grain.level -13dB..-5dB
+macro2 = Bowls: wavetable.grain.octave -2..1
 macro3 = Space: reverb.mix 0%..70%
 
 [wavetable]

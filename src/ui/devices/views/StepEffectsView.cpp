@@ -32,10 +32,10 @@ void StepEffectsView::resized()
     placeKnobs (right.removeFromTop (ParameterKnob::cellHeight), { "swing", "gate", "smoothing" });
     placeKnobs (right.removeFromTop (ParameterKnob::cellHeight), { "fade", "resonance", "mix" });
 
-    auto bottom = right.removeFromBottom (ParameterKnob::cellHeight + 14);
-    place ("output", bottom.removeFromRight (ParameterKnob::cellWidth).withTrimmedTop (14));
+    auto bottom = right.removeFromBottom (headingHeight + 4 * 18);
+    place ("output", bottom.removeFromRight (ParameterKnob::cellWidth).withTrimmedTop (headingHeight));
     bottom.removeFromRight (size::gap);
     addHeading ("Depth", bottom.removeFromTop (headingHeight));
-    for (auto* id : { "volumeDepth", "filterDepth", "panDepth", "pitchDepth" }) place (id, bottom.removeFromTop (15).withTrimmedBottom (1));
+    for (auto* id : { "volumeDepth", "filterDepth", "panDepth", "pitchDepth" }) place (id, bottom.removeFromTop (18).withTrimmedBottom (1));
 }
 }

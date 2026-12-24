@@ -21,12 +21,12 @@ filter1.drive = 3dB
 filter2.on = On
 filter2.type = High pass 12
 filter2.cutoff = 450Hz
-filter2.mix = 20%
+filter2.mix = 33.33%
 env1.attack = 0.002s
 env1.decay = 0.8s
 env1.sustain = -60dB
-env1.release = 0.15s
-level = 1.7dB
+env1.release = 0.2674s
+level = 3.1dB
 
 [reverb]
 mode = Hall

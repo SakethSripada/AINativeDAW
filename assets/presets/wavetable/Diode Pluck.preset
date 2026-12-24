@@ -26,11 +26,11 @@ env1.decay = 0.5s
 env1.sustain = -60dB
 env1.release = 0.12s
 env2.attack = 0.0005s
-env2.decay = 0.16s
+env2.decay = 0.2062s
 env2.sustain = -60dB
 env2.release = 0.1s
 connections = Envelope 2 > filter1.cutoff 3oct
-level = 7.2dB
+level = 6.5dB
 
 [reverb]
 mode = Hall

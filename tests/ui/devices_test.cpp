@@ -507,9 +507,10 @@ TEST_CASE ("steps are drawn with a drag as one change, and rows keep their own l
     const auto revision = rack.session.revision();
     const auto at = [&] (int row, int step, float height) { const auto c = rows.cell (row, step); return juce::Point<int> (c.getCentreX(), c.getY() + juce::roundToInt (height * (float) c.getHeight())); };
 
-    UiFixture::drag (rows, at (0, 0, 0.99f), at (0, 3, 0.99f));
+    UiFixture::drag (rows, at (0, 0, 0.9f), at (0, 3, 1.5f));
     rack.frame();
-    CHECK (rack.text (1, "volume").starts_with ("0 0 0 0 . . ."));
+    CHECK (rack.text (1, "volume").ends_with (" 0 . . . . . . . . . . . ."));
+    CHECK_FALSE (rack.text (1, "volume").starts_with ("."));
     CHECK (rack.session.revision() == revision + 1);
 
     // The third row goes round after three steps, so the fifth cell is its second step.

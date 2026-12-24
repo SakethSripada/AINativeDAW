@@ -3,18 +3,18 @@ category = pluck synth
 character = plucky airy
 genres = futurebass pop ambient
 macro1 = Tone: wavetable.filter1.cutoff 1.8kHz..6kHz
-macro2 = Grains: wavetable.grain.scatter 0ms..220ms, wavetable.grain.level -14dB..-3dB, wavetable.osc1.level -8dB..-24dB
+macro2 = Grains: wavetable.grain.scatter 0ms..220ms, wavetable.grain.level -14dB..-5dB, wavetable.osc1.level -9dB..-24dB
 macro3 = Shape: wavetable.env1.decay 0.5s..1s, wavetable.env1.release 0.1s..0.5s
 macro4 = Space: reverb.mix 0%..45%
 
 [wavetable]
 osc1.on = On
 osc1.table = Basic shapes
-osc1.level = -14dB
+osc1.level = -11.05dB
 osc1.position = 30%
 grain.on = On
 grain.sound = Steel string
-grain.level = -5dB
+grain.level = -12.77dB
 grain.position = 6%
 grain.size = 60ms
 grain.density = 40Hz
@@ -27,13 +27,13 @@ filter1.resonance = 18%
 env1.attack = 0.001s
 env1.decay = 0.6s
 env1.sustain = -60dB
-env1.release = 0.3s
+env1.release = 0.1527s
 env2.attack = 0.0005s
 env2.decay = 0.3s
 env2.sustain = -60dB
 env2.release = 0.2s
 connections = Envelope 2 > filter1.cutoff 2oct
-level = 6.8dB
+level = 5.5dB
 
 [reverb]
 mode = Hall

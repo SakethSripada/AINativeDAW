@@ -11,11 +11,11 @@ macro4 = Space: reverb.mix 0%..45%
 osc1.on = On
 osc1.table = Drawbars
 osc1.level = -16dB
-osc1.position = 40%
+osc1.position = 85.71%
 sample.on = On
 sample.sound = Reed organ
 sample.mode = Loop
-sample.level = -5dB
+sample.level = -12.57dB
 sample.start = 6%
 filter1.on = On
 filter1.type = Analog low pass 12
@@ -25,9 +25,9 @@ env1.attack = 0.01s
 env1.decay = 0.3s
 env1.sustain = 0dB
 env1.release = 0.08s
-lfo1.rate = 5.5Hz
+lfo1.rate = 2.739Hz
 connections = LFO 1 > filter1.cutoff .5oct, LFO 1 > osc1.level 3dB
-level = -6.3dB
+level = -4.0dB
 
 [reverb]
 mode = Hall

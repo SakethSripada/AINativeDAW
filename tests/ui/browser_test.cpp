@@ -414,7 +414,7 @@ TEST_CASE ("the browser says that files of the project are missing", "[ui][brows
 TEST_CASE ("presets are listed by category, and choosing one plays it without a trace in the project", "[ui][browser][presets]")
 {
     BrowserFixture f;
-    f.state.openBranches = { "presets", "presets/bass", "presets/bell", "presets/bell/Glass" };
+    f.state.openBranches = { "presets", "presets/bass", "presets/bell", "presets/bell/FM" };
     f.makeView();
     const auto& rows = f.browser().contents().rows();
     const auto bells = f.rowOf ("Bells"), bell = f.rowOf ("Glass Bell");

@@ -152,3 +152,20 @@ TEST_CASE ("rows are checked and printed as they were written", "[dsp][steps]")
     CHECK (printLane (filter, std::span (row->values).first (4)) == "-20 . 40 100");
     CHECK (printLane (filter, std::array { 0.0f, 0.0f, 0.0f }) == ". . .");
 }
+
+TEST_CASE ("steps without a shift are in time again after one with it", "[dsp][steps]")
+{
+    const auto input = noise (0.4f, step * 16);
+    const auto output = through (withRows ({ { "pitch", ". 12 . . . -7 . ." } }), input);
+    double worst = 0;
+    for (int s : { 2, 3, 4, 6, 7, 8, 10 })
+        for (int i = 300; i < step - 20; ++i) worst = std::max (worst, (double) std::abs (output.left[(std::size_t) (s * step + i + 12)] - input.left[(std::size_t) (s * step + i)]));
+    CHECK (worst < 1.0e-6);
+
+    // And one with it is the same wherever playing began.
+    Stereo twice (192000);
+    const auto bar = noise (0.4f, 96000);
+    for (std::size_t i = 0; i < twice.size(); ++i) { twice.left[i] = bar.left[i % 96000]; twice.right[i] = bar.right[i % 96000]; }
+    const auto rows = withRows ({ { "pitch", ". . 12 . . . -7 ." } });
+    CHECK (differenceDb (through (rows, twice), through (rows, twice, 32), 24000) < -90);
+}

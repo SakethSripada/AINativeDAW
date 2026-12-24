@@ -22,8 +22,8 @@ osc3.octave = 3
 env1.attack = 0.0005s
 env1.decay = 1.6s
 env1.sustain = -60dB
-env1.release = 0.6s
-level = 6.9dB
+env1.release = 0.8669s
+level = 6.2dB
 
 [reverb]
 mode = Hall

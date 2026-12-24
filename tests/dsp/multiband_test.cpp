@@ -241,3 +241,22 @@ TEST_CASE ("multiband: cost", "[multiband][.cost]")
         WARN (bands + 1 << " bands, lifting too: " << 100 * costOf (*device) << " %; only down: " << 100 * costOf (*preparedWith (create, { { "bands", bands } })) << " %");
     }
 }
+
+TEST_CASE ("multiband: muting and solo in the dynamic equalizer never make it louder", "[multiband]")
+{
+    for (const char* id : { "b1.mute", "b2.mute", "b2.solo", "b3.solo" })
+        for (double hz : { 60.0, 700.0, 6000.0 })
+        {
+            INFO (id << " under " << hz << " Hz");
+            auto device = prepared (pinned (create, { { "kind", 2.0f }, { "b1.ratio", 1.0f }, { "b2.ratio", 1.0f }, { "b3.ratio", 1.0f } }));
+            for (float value : { 0.0f, 1.0f, 0.0f, 1.0f })
+            {
+                set (*device, id, value);
+                auto audio = sine (hz, 0.3f, 48000, 9600);
+                run (*device, audio, 512);
+                float peak = 0;
+                for (std::size_t n = 0; n < audio.size(); ++n) peak = std::max (peak, std::abs (audio.left[n]));
+                CHECK (peak < 0.36f);
+            }
+        }
+}

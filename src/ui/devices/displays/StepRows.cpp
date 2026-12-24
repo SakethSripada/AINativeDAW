@@ -140,7 +140,7 @@ void StepRows::paint (juce::Graphics& g)
 
         if (playing > 0)
         {
-            const auto box = cell (row, (playing - 1) % numColumns()).toFloat();
+            const auto box = cell (row, (playing - 1) % (int) values.size()).toFloat();
             drawSolidRing (g, box, size::radiusItem);
         }
     }

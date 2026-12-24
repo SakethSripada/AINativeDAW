@@ -25,11 +25,11 @@ env1.attack = 2.5s
 env1.decay = 1s
 env1.sustain = 0dB
 env1.release = 0.4s
-env2.attack = 3.5s
+env2.attack = 3s
 env2.sustain = 0dB
 env2.release = 0.4s
 connections = Envelope 2 > grain.position 85%, Envelope 2 > pitch 12st, Envelope 2 > grain.density 2oct
-level = 8.5dB
+level = 8.4dB
 
 [reverb]
 mode = Hall

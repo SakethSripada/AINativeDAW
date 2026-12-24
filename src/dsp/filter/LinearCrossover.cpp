@@ -16,11 +16,12 @@ int partitionFor (double sampleRate)
 
 int LinearCrossover::latencyFor (double sampleRate)     { return partitionFor (sampleRate) * (1 + numPartitions / 2); }
 
-void LinearCrossover::prepare (double rate, int maxBlockSize, int numBands)
+void LinearCrossover::prepare (double rate, int maxBlockSize, int numBands, bool isSecond)
 {
     sampleRate = rate;
     partition = partitionFor (rate);
     numSplits = numBands - 1;
+    firstTurn = isSecond ? partition / (2 * std::max (1, numSplits)) : 0;
     const int length = partition * numPartitions;
     fft = std::make_unique<Fft> (length);
     spectrum.assign ((std::size_t) length, 0.0f);
@@ -40,7 +41,7 @@ void LinearCrossover::reset()
     for (int i = 0; i < numSplits; ++i)
     {
         auto& s = splits[(std::size_t) i];
-        s.lows.reset();
+        s.lows.reset (firstTurn + i * partition / numSplits);
         load (s);
         s.lows.switchToLoaded (false);
     }

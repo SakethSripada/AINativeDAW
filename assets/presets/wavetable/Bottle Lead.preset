@@ -2,7 +2,7 @@ chain
 category = lead flute
 character = airy soft
 genres = lofi ambient film
-macro1 = Tone: wavetable.osc1.position 100%..60%, wavetable.filter1.cutoff 2kHz..12kHz
+macro1 = Tone: wavetable.osc1.position 100%..60%, wavetable.filter1.cutoff 2kHz..10kHz
 macro2 = Breath: wavetable.sample.level -26dB..0dB
 macro3 = Shape: wavetable.env1.attack 0.005s..0.5s, wavetable.env1.release 0.05s..1.2s
 macro4 = Space: reverb.mix 0%..45%
@@ -19,7 +19,7 @@ sample.level = -4dB
 sample.loopFade = 40%
 filter1.on = On
 filter1.type = Low pass 12
-filter1.cutoff = 5kHz
+filter1.cutoff = 2446Hz
 filter1.resonance = 0%
 env1.attack = 0.03s
 env1.decay = 0.4s
@@ -27,7 +27,7 @@ env1.sustain = -2dB
 env1.release = 0.2s
 mode = Legato
 glideTime = 40ms
-level = 0.0dB
+level = -0.2dB
 
 [reverb]
 mode = Hall

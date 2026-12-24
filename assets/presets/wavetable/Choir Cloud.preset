@@ -27,7 +27,7 @@ env1.sustain = 0dB
 env1.release = 1.8s
 lfo1.rate = 0.08Hz
 connections = LFO 1 > grain.position 25%
-level = -1.4dB
+level = -2.1dB
 
 [reverb]
 mode = Hall

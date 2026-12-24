@@ -1,9 +1,9 @@
 chain
-category = strings ensemble
+category = pad dark
 character = warm wide
 genres = film pop rnb
 macro1 = Tone: wavetable.filter1.cutoff 1.1kHz..12kHz
-macro2 = Section: wavetable.grain.level -16dB..-8dB, wavetable.osc3.level -34dB..-11dB
+macro2 = Section: wavetable.grain.level -13dB..-8dB, wavetable.osc3.level -30dB..-14dB
 macro3 = Shape: wavetable.env1.attack 0.01s..1s, wavetable.env1.release 0.1s..2s
 macro4 = Space: reverb.mix 0%..45%
 
@@ -37,7 +37,7 @@ filter1.resonance = 0%
 env1.attack = 0.12s
 env1.decay = 0.5s
 env1.sustain = 0dB
-env1.release = 0.35s
+env1.release = 0.5035s
 level = -5.2dB
 
 [reverb]

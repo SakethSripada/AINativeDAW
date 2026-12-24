@@ -267,6 +267,14 @@ void DeesserDevice::processChunk (EffectFrame::Chunk& chunk)
         chunk.audio[1][n] = (float) wet.second();
     }
 
+    // Of Spectral, what it finds counts and not how loud the S is.
+    if (withoutTones != nullptr)
+    {
+        const float low = values[Parameters::low], high = std::max (values[Parameters::high], low * Parameters::narrowest);
+        const double share = (double) modeShares[Parameters::spectral].targetValue();
+        most = (1.0 - share) * most + nextToneShare * (double) tones.mostReductionBetween (low, high);
+    }
+
     reduction.update ((float) most, chunk.numSamples);
 }
 }

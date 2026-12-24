@@ -1,6 +1,7 @@
 #include "dsp/devices/steps/StepsDevice.h"
 #include "dsp/control/TempoSync.h"
 #include "dsp/devices/CommonParameters.h"
+#include <utility>
 
 namespace daw::dsp
 {
@@ -72,6 +73,7 @@ void StepsDevice::prepare (const Setup& setup)
     sampleRate = setup.sampleRate;
     history.prepare (sampleRate);
     shifter.prepare (sampleRate, 0.05);
+    shifted.prepare (sampleRate, 0.004);
     frame.prepare (sampleRate, latency);
     for (auto& h : handoffs) h.update();
     reset();
@@ -81,8 +83,12 @@ void StepsDevice::reset()
 {
     history.clear();
     heads.reset();
+    shift = 0;
     shifter.setSemitones (0);
     shifter.reset();
+    shifted.snap (0);
+    late.fill ({});
+    latePosition = 0;
     volume.snap (1);
     tone.snap (0);
     side.snap (0);
@@ -128,7 +134,7 @@ timegate::ReadHeads::Target StepsDevice::placeFor (const Step& step, double beat
 /** Heads for what the rows ask for, or for no change while the song stands still. */
 void StepsDevice::setTargets (const Step* step)
 {
-    float level = 1, color = 0, place = 0, shift = 0;
+    float level = 1, color = 0, place = 0, wantedShift = 0;
 
     if (step != nullptr)
     {
@@ -137,13 +143,31 @@ void StepsDevice::setTargets (const Step* step)
         level = 1.0f + values[volumeDepth] * 0.01f * (level - 1.0f);
         color = laneAt (steps::filter, step->index) * values[filterDepth] * 0.0001f;
         place = laneAt (steps::pan, step->index) * values[panDepth] * 0.0001f;
-        shift = laneAt (steps::pitch, step->index) * values[pitchDepth] * 0.01f;
+        wantedShift = laneAt (steps::pitch, step->index) * values[pitchDepth] * 0.01f;
     }
 
     volume.setTarget (level);
     tone.setTarget (color);
     side.setTarget (place);
-    shifter.setSemitones (shift);
+
+    if (wantedShift != 0.0f && wantedShift != shift)
+    {
+        shifter.setSemitones (shift = wantedShift);
+        if (shifted.targetValue() == 0.0f) shifter.restart();
+    }
+    shifted.setTarget (wantedShift != 0.0f ? 1.0f : 0.0f);
+    if (wantedShift == 0.0f && ! shifted.isMoving()) shift = 0;
+}
+
+/** Steps without a shift are the sound itself, as late as the shifter is at least. Coming from a shifted
+    one there is no telling where in the sound the shifter is, so it isn't used for them. */
+StereoFrame StepsDevice::transpose (StereoFrame x)
+{
+    const auto plain = std::exchange (late[(std::size_t) latePosition], x);
+    latePosition = (latePosition + 1) % latency;
+    const auto moved = shifter.process (x.left, x.right);
+    const float share = shifted.next();
+    return { plain.left + share * (moved.left - plain.left), plain.right + share * (moved.right - plain.right) };
 }
 
 StereoFrame StepsDevice::shape (StereoFrame x)
@@ -227,7 +251,7 @@ void StepsDevice::process (Block& block)
             }
 
             const auto heard = heads.next (history, target, entry, std::max (4, (int) fadeLength));
-            const auto shaped = shape (shifter.process (heard.left, heard.right));
+            const auto shaped = shape (transpose ({ heard.left, heard.right }));
             chunk.audio[0][n] = shaped.left;
             chunk.audio[1][n] = shaped.right;
         }

@@ -3,7 +3,7 @@ category = fx reverse
 character = metallic long
 genres = film trap hyperpop
 macro1 = Tone: wavetable.filter1.cutoff 600Hz..16kHz
-macro2 = Place: wavetable.sample.start 42%..68%, wavetable.sample.octave 0..-1
+macro2 = Place: wavetable.sample.start 42%..68%
 macro3 = Space: reverb.mix 0%..45%
 
 [wavetable]
@@ -22,7 +22,7 @@ env1.attack = 0.4s
 env1.decay = 1s
 env1.sustain = 0dB
 env1.release = 0.3s
-level = 4.1dB
+level = 3.6dB
 
 [reverb]
 mode = Hall

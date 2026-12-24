@@ -13,7 +13,7 @@ osc1.table = Basic shapes
 osc1.level = -18dB
 grain.on = On
 grain.sound = Talking voice
-grain.level = -4dB
+grain.level = -8.4dB
 grain.position = 0%
 grain.size = 110ms
 grain.density = 30Hz
@@ -29,7 +29,7 @@ env1.sustain = -2dB
 env1.release = 0.15s
 mode = Legato
 glideTime = 60ms
-level = 4.7dB
+level = 6.0dB
 
 [reverb]
 mode = Hall

@@ -77,7 +77,7 @@ Compressor, Multiband, Limiter, Clipper, Gate, Transient Shaper and De-esser.
   before in gray and after in color, with the change in level as a line.
 - The Multiband's `kind` says how it takes the sound apart. Filters have no delay and turn the phase
   around the splits. Linear phase uses long symmetrical filters, whose bands add up to the sound itself,
-  53 ms late. Dynamic EQ doesn't cut at all: a shelf at each split follows the difference between its
+  53 to 58 ms late. Splits below 40 Hz are gentler there. Dynamic EQ doesn't cut at all: a shelf at each split follows the difference between its
   neighbors, so at rest nothing is touched. It is gentler, and a solo there isn't complete.
 - The Clipper's `link` turns both sides down by what the louder one loses.
 - The De-esser's Spectral mode shares `SpectralGain` with the Resonance Suppressor. It takes out only the

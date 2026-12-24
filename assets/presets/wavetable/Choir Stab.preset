@@ -3,14 +3,14 @@ category = chords rave
 character = vocal wide
 genres = house techno trance
 macro1 = Tone: wavetable.filter1.cutoff 1.5kHz..3.4kHz
-macro2 = Voices: wavetable.sample.level -16dB..-4dB, wavetable.osc1.level -11.5dB..-28dB
+macro2 = Voices: wavetable.sample.level -16dB..-4dB, wavetable.osc1.level -15.5dB..-28dB
 macro3 = Shape: wavetable.env1.decay 0.3s..0.55s, wavetable.env1.release 0.08s..0.3s
 macro4 = Space: reverb.mix 0%..45%
 
 [wavetable]
 osc1.on = On
 osc1.table = Basic shapes
-osc1.level = -12dB
+osc1.level = -26.96dB
 osc1.unison = 5
 osc1.detune = 14ct
 sample.on = On
@@ -25,8 +25,8 @@ filter1.resonance = 12%
 env1.attack = 0.002s
 env1.decay = 0.5s
 env1.sustain = -60dB
-env1.release = 0.15s
-level = 1.3dB
+env1.release = 0.2437s
+level = 5.9dB
 
 [reverb]
 mode = Hall

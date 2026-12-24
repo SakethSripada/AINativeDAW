@@ -34,7 +34,7 @@ constexpr std::array<ParameterInfo, numGlobals> globals
     common::mix,
     common::output,
     common::bypass,
-    common::choice ("kind", "Bands Are", kinds, 0, "Filters cut without delay, but turn the phase around the splits. Linear phase leaves it alone and delays by 53 ms; "
+    common::choice ("kind", "Bands Are", kinds, 0, "Filters cut without delay, but turn the phase around the splits. Linear phase leaves it alone and delays by 53 to 58 ms; "
                                                      "before hard hits lows can begin early. Dynamic EQ doesn't cut the sound at all: gentle shelves move with the bands, and at rest it passes untouched.", false)
 };
 

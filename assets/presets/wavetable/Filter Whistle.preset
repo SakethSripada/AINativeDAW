@@ -2,7 +2,7 @@ chain
 category = lead whistle
 character = clean thin
 genres = gfunk trap rnb
-macro1 = Breath: wavetable.noise.level -40dB..-2dB, wavetable.filter1.resonance 100%..93%
+macro1 = Breath: wavetable.noise.level -40dB..-2dB
 macro2 = Shape: wavetable.env1.attack 0.004s..0.5s, wavetable.env1.release 0.05s..1.2s
 macro3 = Space: reverb.mix 0%..45%
 
@@ -24,7 +24,7 @@ glideTime = 80ms
 lfo1.rate = 5.6Hz
 lfo1.rise = 0.4s
 connections = LFO 1 > filter1.cutoff .012oct
-level = -0.9dB
+level = -1.4dB
 
 [reverb]
 mode = Hall
