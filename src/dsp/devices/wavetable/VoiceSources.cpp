@@ -76,7 +76,7 @@ void Voice::startSources (const VoiceContext& c)
 UnisonOscillator::Target Voice::sourceTarget (const VoiceContext& c, std::size_t index)
 {
     const auto& patch = *c.patch;
-    const double pitch = glide.valueAfter (planned) + (double) (c.bendSemitones + destinations[d::pitch]);
+    const double pitch = glide.valueAfter (planned) + (double) (c.bendSemitones + heard.bend + destinations[d::pitch]);
     auto& levelGain = sourceGains[index];
     UnisonOscillator::Target t;
 

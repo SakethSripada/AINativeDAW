@@ -90,6 +90,15 @@ DevicePlugin::DevicePlugin (te::PluginCreationInfo info)
     appliedValues.resize (parameterList.size(), std::numeric_limits<float>::quiet_NaN());
 
     isSidechainRouted = state.hasProperty (te::IDs::sidechainSourceID);
+    writtenNotes.resize (changesNotes() ? NoteInput::maxEvents : 0);
+    readKeyboard();
+
+    if (! device->data().empty())
+    {
+        dataLoader = std::make_unique<DataLoader> (device);
+        for (std::size_t i = 0; i < device->data().size(); ++i)
+            if (const auto text = dataText (i); ! text.empty()) dataLoader->load (i, text);
+    }
 
     if (deviceType->prepareSample != nullptr)
     {
@@ -111,10 +120,60 @@ void DevicePlugin::loadSample()
     else                loader->load (juce::File (path));
 }
 
+const juce::Identifier& placeOf (const dsp::DataInfo& info)
+{
+    return info.kind == dsp::DataInfo::Kind::file ? ids::deviceFiles : ids::deviceTexts;
+}
+
+std::string DevicePlugin::dataText (std::size_t index) const
+{
+    const auto& info = device->data()[index];
+    return state.getChildWithName (placeOf (info))[juce::Identifier (toString (info.id))].toString().toStdString();
+}
+
+Status DevicePlugin::setDataText (std::size_t index, const std::string& text, juce::UndoManager& undo)
+{
+    if (auto status = dataLoader->check (index, text); ! status) return status;
+
+    const auto& info = device->data()[index];
+    const juce::Identifier id (toString (info.id));
+    auto texts = state.getOrCreateChildWithName (placeOf (info), &undo);
+    if (text.empty()) texts.removeProperty (id, &undo);
+    else              texts.setProperty (id, juce::String::fromUTF8 (text.c_str()), &undo);
+    return Ok {};
+}
+
+std::string DevicePlugin::dataError (std::size_t index) const       { return dataLoader->error (index); }
+
+void DevicePlugin::loadText (const juce::Identifier& id)
+{
+    for (std::size_t i = 0; i < device->data().size(); ++i)
+        if (id == juce::StringRef (toString (device->data()[i].id))) dataLoader->load (i, dataText (i));
+}
+
+void DevicePlugin::readKeyboard()
+{
+    const NoteInput::Keyboard usual;
+    sensesFingers = state.getProperty (ids::sensesFingers, usual.sensesFingers);
+    bendRange = state.getProperty (ids::bendRange, usual.bendRange);
+}
+
+void DevicePlugin::waitUntilLoaded() const
+{
+    if (loader != nullptr)     loader->waitUntilLoaded();
+    if (dataLoader != nullptr) dataLoader->waitUntilLoaded();
+}
+
 void DevicePlugin::valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property)
 {
     if (tree == state && property == ids::sample && loader != nullptr)
         loadSample();
+
+    if (dataLoader != nullptr && tree.getParent() == state && (tree.hasType (ids::deviceTexts) || tree.hasType (ids::deviceFiles)))
+        loadText (property);
+
+    if (tree == state && (property == ids::sensesFingers || property == ids::bendRange))
+        readKeyboard();
 
     if (tree == state && property == te::IDs::sidechainSourceID)
         isSidechainRouted = state.hasProperty (te::IDs::sidechainSourceID);
@@ -125,8 +184,8 @@ void DevicePlugin::valueTreePropertyChanged (juce::ValueTree& tree, const juce::
 void waitForSamples (te::Edit& edit)
 {
     for (auto* plugin : edit.getPluginCache().getPlugins())
-        if (auto* device = dynamic_cast<DevicePlugin*> (plugin); device != nullptr && device->sampleLoader() != nullptr)
-            device->sampleLoader()->waitUntilLoaded();
+        if (const auto* device = dynamic_cast<DevicePlugin*> (plugin))
+            device->waitUntilLoaded();
 }
 
 juce::String DevicePlugin::getName() const
@@ -159,6 +218,44 @@ void DevicePlugin::initialise (const te::PluginInitialisationInfo& info)
     maxBlockSize = juce::jmax (1, info.blockSizeSamples);
     prepareDevice();
     updateChokes();
+    updateNextPlugin();
+}
+
+void DevicePlugin::initialiseWithoutStopping (const te::PluginInitialisationInfo&)
+{
+    updateChokes();
+    updateNextPlugin();
+}
+
+/** Finds out who gets the notes, which any change to the chain can alter. */
+void DevicePlugin::updateNextPlugin()
+{
+    if (! takesNotes()) return;
+
+    te::Plugin* thirdParty = nullptr;
+    auto to = NoteOutlet::To::plugin;
+
+    if (auto* list = getOwnerList())
+        for (int i = list->indexOf (this) + 1; i > 0 && i < list->size(); ++i)
+        {
+            if (const auto* next = dynamic_cast<DevicePlugin*> ((*list)[i]); next != nullptr && next->takesNotes()) { to = NoteOutlet::To::builtIn; break; }
+            if (dynamic_cast<te::ExternalPlugin*> ((*list)[i]) != nullptr) { thirdParty = (*list)[i]; break; }
+        }
+
+    notesGoTo = to;
+
+    // It would never hear the end of notes it got directly until now.
+    if (changesNotes() && thirdParty != nullptr && thirdParty != nextPlugin.get()) thirdParty->midiPanic();
+    nextPlugin = thirdParty;
+}
+
+void DevicePlugin::valueTreeParentChanged (juce::ValueTree& tree)
+{
+    // Nor of those that this one started. Built-in devices notice by themselves.
+    if (tree == state && ! state.getParent().isValid() && changesNotes())
+        if (auto* next = nextPlugin.get()) next->midiPanic();
+
+    Plugin::valueTreeParentChanged (tree);
 }
 
 /** Called whenever playback is built, which any change to the notes brings about. */
@@ -177,9 +274,8 @@ void DevicePlugin::prepareDevice()
 
     const juce::SpinLock::ScopedLockType hold (deviceLock);
     applyParameters (true);
-    device->prepare ({ sampleRate, maxBlockSize });
-    device->reset();
-    noteInput.reset();
+    device->prepare ({ sampleRate, maxBlockSize, edit.isRendering() });
+    silenceDevice();
     latencySamples = device->latencySamples();
 }
 
@@ -194,12 +290,23 @@ void DevicePlugin::fixedValueChanged()
         edit.restartPlayback();                         // other tracks are delayed to match
 }
 
+/** Audio thread, or while it can't process. */
+void DevicePlugin::silenceDevice()
+{
+    device->reset();
+    noteInput.reset();
+    mustEndNotes = true;
+}
+
 void DevicePlugin::reset()                              { resetRequested = true; }
 
 void DevicePlugin::restorePluginStateFromValueTree (const juce::ValueTree& source)
 {
     const auto values = source.getChildWithName (valuesId);
     for (auto* p : parameterList) p->loadFrom (values);
+
+    for (auto type : { ids::deviceTexts, ids::deviceFiles })
+        if (dataLoader != nullptr) state.getOrCreateChildWithName (type, nullptr).copyPropertiesFrom (source.getChildWithName (type), nullptr);
 }
 
 DeviceParameter* DevicePlugin::bypassParameter() const
@@ -253,17 +360,22 @@ void DevicePlugin::applyToBuffer (const te::PluginRenderContext& context)
 
     // Only taken while a setting that needs preparing changes, when a gap is expected.
     const juce::SpinLock::ScopedTryLockType hold (deviceLock);
-    if (! hold.isLocked()) return;
+    if (! hold.isLocked())
+    {
+        if (changesNotes() && context.bufferForMidiMessages != nullptr) context.bufferForMidiMessages->clear();
+        return;
+    }
 
     const juce::ScopedNoDenormals noDenormals;
 
-    if (resetRequested.exchange (false))
-    {
-        device->reset();
-        noteInput.reset();
-    }
-
+    if (resetRequested.exchange (false)) silenceDevice();
     applyParameters (false);
+
+    if (const bool bypassed = isBypassed(); changesNotes() && bypassed != wasBypassed)
+    {
+        wasBypassed = bypassed;
+        silenceDevice();
+    }
 
     songPosition.set (context.editTime.getStart());
     const dsp::Transport transport { songPosition.getTempo(), songPosition.getPPQTime(), context.isPlaying };
@@ -271,15 +383,68 @@ void DevicePlugin::applyToBuffer (const te::PluginRenderContext& context)
     std::array<int, 64> chokes;
     const auto numChokes = findChokes (context, chokes);
 
-    if (context.bufferForMidiMessages != nullptr && device->takesNotes())
-        events = noteInput.read (*context.bufferForMidiMessages,
-                                 { sampleRate, 60.0 / transport.beatsPerMinute, context.midiBufferOffset, context.bufferNumSamples,
-                                   { chokes.data(), numChokes } });
+    if (context.bufferForMidiMessages != nullptr && takesNotes())
+    {
+        auto& midi = *context.bufferForMidiMessages;
+        const NoteInput::Timing timing { sampleRate, 60.0 / transport.beatsPerMinute, context.midiBufferOffset, context.bufferNumSamples,
+                                         { chokes.data(), numChokes }, maxBlockSize };
+        noteInput.setKeyboard ({ sensesFingers.load (std::memory_order_relaxed), bendRange.load (std::memory_order_relaxed) });
+        events = noteInput.read (midi, timing);
 
-    processInChunks (context, transport, events);
+        if (changesNotes())
+        {
+            midi.isAllNotesOff = std::exchange (mustEndNotes, false) || midi.isAllNotesOff;
+            noteOutlet.send (wasBypassed ? events : runNoteEffect (context, transport, events), midi, noteInput, timing, notesGoTo.load());
+            return;
+        }
+
+        // What a note effect sent here is no use to a plugin that comes later.
+        if (noteInput.isLinked() && notesGoTo.load() == NoteOutlet::To::plugin)
+            noteOutlet.send (events, midi, noteInput, timing, NoteOutlet::To::plugin);
+    }
+
+    processInChunks (context, transport, events, [this] (dsp::Block& block, int) { device->process (block); });
+
+    for (int channel = 2; channel < context.destBuffer->getNumChannels(); ++channel)
+        context.destBuffer->clear (channel, context.bufferStartSample, context.bufferNumSamples);
 }
 
-void DevicePlugin::processInChunks (const te::PluginRenderContext& context, dsp::Transport transport, std::span<const dsp::NoteEvent> events)
+bool DevicePlugin::isBypassed() const
+{
+    const auto* bypass = bypassParameter();
+    return bypass != nullptr && bypass->getCurrentValue() >= 0.5f;
+}
+
+/** The result is valid until the next call. */
+std::span<const dsp::NoteEvent> DevicePlugin::runNoteEffect (const te::PluginRenderContext& context, dsp::Transport transport,
+                                                             std::span<const dsp::NoteEvent> events)
+{
+    const std::span room (writtenNotes);
+    std::size_t count = 0;
+
+    processInChunks (context, transport, events, [&] (dsp::Block& block, int firstSample)
+    {
+        dsp::NoteOutput output (room.subspan (count));
+        device->processNotes (block, output);
+        int earliest = 0;
+
+        for (auto& event : room.subspan (count, output.written().size()))
+        {
+            earliest = std::clamp (event.sampleOffset, earliest, std::max (earliest, block.numSamples - 1));
+            event.sampleOffset = firstSample + earliest;
+        }
+
+        count += output.written().size();
+    });
+
+    // The end of a note may have been among what didn't fit.
+    if (count == room.size()) resetRequested = true;
+    return room.first (count);
+}
+
+template <typename Process>
+void DevicePlugin::processInChunks (const te::PluginRenderContext& context, dsp::Transport transport, std::span<const dsp::NoteEvent> events,
+                                    Process&& process)
 {
     auto& buffer = *context.destBuffer;
     const bool hasSidechain = isSidechainRouted && device->hasSidechain() && buffer.getNumChannels() >= 4;
@@ -317,11 +482,8 @@ void DevicePlugin::processInChunks (const te::PluginRenderContext& context, dsp:
             block.events = { shifted.data(), count };
         }
 
-        device->process (block);
+        process (block, done);
         done += block.numSamples;
     }
-
-    for (int channel = 2; channel < buffer.getNumChannels(); ++channel)
-        buffer.clear (channel, context.bufferStartSample, context.bufferNumSamples);
 }
 }

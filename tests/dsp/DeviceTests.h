@@ -26,7 +26,10 @@ struct Stereo
 std::size_t indexOf (const Processor&, std::string_view parameterId);
 void set (Processor&, std::string_view parameterId, float value);
 
-/** Creates, sets every parameter to its default, prepares and resets. */
+/** What the calls allocate and free, in both cases counted. */
+int allocationsDuring (const std::function<void()>&);
+
+/** Creates, sets every parameter and text to its default, prepares and resets. */
 std::unique_ptr<Processor> prepared (const Factory&, Setup = {});
 
 /** Runs audio through in blocks at 120 BPM. Event offsets are absolute and may be in any block. */

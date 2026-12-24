@@ -17,8 +17,25 @@ struct DeviceAdd
     static constexpr auto args = std::tuple {
         arg ("on",    &Args::on,    "Track, group or master"),
         arg ("type",  &Args::type,  "Which device"),
-        arg ("after", &Args::after, "Device to put it behind; otherwise instruments go first and effects last"),
+        arg ("after", &Args::after, "Device to put it behind; otherwise note effects go first, then instruments, then effects"),
         arg ("preset", &Args::preset, "Name of a preset to load, for a built-in device")
+    };
+
+    static Result<Out> run (Transaction&, const Args&);
+};
+
+struct DeviceSet
+{
+    static constexpr std::string_view id = "device.set";
+    static constexpr std::string_view doc = "Change several settings of a device in one step: all of them, or none if one is wrong.";
+    static constexpr std::string_view example = "k = track.add('Kick'); d = device.add(k, 'utility'); device.set(d, 'gain=-3dB; width=50%')";
+
+    struct Args { DeviceRef device; std::string settings; };
+    using Out = Ok;
+
+    static constexpr auto args = std::tuple {
+        arg ("device",   &Args::device,   "Device to change"),
+        arg ("settings", &Args::settings, "name=value; name=value. A value with a semicolon goes in quotes of the other kind")
     };
 
     static Result<Out> run (Transaction&, const Args&);

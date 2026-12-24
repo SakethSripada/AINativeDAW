@@ -157,12 +157,16 @@ void SamplerDevice::handle (const NoteEvent& event)
             updateControls();
             break;
 
+        case NoteEvent::Type::noteBend:
+            held.bend (event);
+            voices.forEachSounding ([&] (Voice& v) { if (v.noteId() == event.noteId) v.bendTo (event.bendSemitones); });
+            break;
+
         case NoteEvent::Type::allOff:
             held.clear();
             voices.forEachSounding ([&] (Voice& v) { v.fadeOut (fadeSamples()); });
             break;
 
-        case NoteEvent::Type::noteBend:
         case NoteEvent::Type::pressure:
         case NoteEvent::Type::timbre:
         case NoteEvent::Type::channelPressure:
@@ -193,6 +197,7 @@ void SamplerDevice::noteOn (const NoteEvent& event)
 
             v.glideTo (event.pitch, shouldGlide ? values[glideTime] * 0.001 : 0.0, sampleRate, values[glideCurve] * 0.01f);
             v.setNoteId (event.noteId);
+            v.bendTo (event.bendSemitones);
             bent = true;
         });
 
@@ -247,6 +252,7 @@ void SamplerDevice::startZone (const SampleZone& zone, const NoteEvent& event, b
     note.root = zone.root.value_or (values[root]);
     note.pitch = shouldGlide ? previousPitch : event.pitch;
     note.tuning = zone.tuning;
+    note.bend = event.bendSemitones;
     note.gain = zone.gain * normal * (1.0f - amount * (1.0f - event.velocity * event.velocity));
     note.pan = zone.pan + event.pan;
 
@@ -297,6 +303,7 @@ void SamplerDevice::noteOff (std::int32_t noteId)
             const double seconds = choice<GlideMode> (glideMode) == GlideMode::off ? 0.0 : values[glideTime] * 0.001;
             v.glideTo (held.latest().pitch, seconds, sampleRate, values[glideCurve] * 0.01f);
             v.setNoteId (held.latest().noteId);
+            v.bendTo (held.latest().bendSemitones);
             previousPitch = held.latest().pitch;
         }
         else if (playing != PlayMode::toggle)

@@ -1,7 +1,8 @@
 #pragma once
 
 #include "devices/Catalog.h"
-#include "devices/NoteInput.h"
+#include "devices/DataLoader.h"
+#include "devices/NoteOutlet.h"
 #include "dsp/core/Handoff.h"
 
 namespace daw::devices
@@ -39,7 +40,7 @@ private:
 /** The parameter that switches a device off without a click. People and scripts see it as "active". */
 inline constexpr std::string_view bypassId = "bypass";
 
-/** Waits for every sample in the project. Call before rendering. */
+/** Waits for every sample and every other file or text that devices prepare. Call before rendering. */
 void waitForSamples (te::Edit&);
 
 /** Hosts any dsp::Processor in Tracktion. Which one is a property of its state, so there
@@ -65,6 +66,22 @@ public:
         without one, which use the engine's own switch. */
     DeviceParameter* bypassParameter() const;
 
+    /** The device's texts as they are in the project, empty where it has its default. See dsp::DataInfo. */
+    std::string dataText (std::size_t index) const;
+
+    /** Undoable. Fails with what is wrong with the text and then changes nothing. */
+    Status setDataText (std::size_t index, const std::string&, juce::UndoManager&);
+
+    /** What is wrong with a text that is in the project, such as a file that has gone. */
+    std::string dataError (std::size_t index) const;
+
+    void waitUntilLoaded() const;
+
+    bool takesNotes() const                                     { return device != nullptr && device->takesNotes(); }
+
+    /** True for a note effect, which has its place before the instrument. */
+    bool changesNotes() const                                   { return device != nullptr && device->changesNotes(); }
+
     /** Null for devices that don't play files. */
     const SampleLoader* sampleLoader() const                    { return loader.get(); }
 
@@ -74,7 +91,7 @@ public:
     juce::String getVendor() override                           { return {}; }
 
     bool isSynth() override                                     { return device != nullptr && device->isInstrument(); }
-    bool takesMidiInput() override                              { return device != nullptr && device->takesNotes(); }
+    bool takesMidiInput() override                              { return takesNotes(); }
     bool producesAudioWhenNoAudioInput() override;
     bool noTail() override                                      { return getTailLength() <= 0.0; }
     double getTailLength() const override                       { return device != nullptr ? device->tailSeconds() : 0.0; }
@@ -84,7 +101,7 @@ public:
     int getNumOutputChannelsGivenInputs (int) override          { return 2; }
 
     void initialise (const te::PluginInitialisationInfo&) override;
-    void initialiseWithoutStopping (const te::PluginInitialisationInfo&) override   { updateChokes(); }
+    void initialiseWithoutStopping (const te::PluginInitialisationInfo&) override;
     void deinitialise() override {}
     void reset() override;
     void midiPanic() override                                   { reset(); }
@@ -93,13 +110,20 @@ public:
 
 private:
     const DeviceType* deviceType = nullptr;
-    std::unique_ptr<dsp::Processor> device;
+    std::shared_ptr<dsp::Processor> device;             // shared with workers that prepare its texts
     std::vector<DeviceParameter*> parameterList;        // owned by the base class
     std::vector<float> appliedValues;                   // what the device was last given; NaN before the first time
 
     /** Held while the device is processing or being prepared. The audio thread only ever tries. */
     juce::SpinLock deviceLock;
     NoteInput noteInput;
+    NoteOutlet noteOutlet;
+    std::vector<dsp::NoteEvent> writtenNotes;           // room for what a note effect plays
+    bool wasBypassed = false, mustEndNotes = false;     // audio thread, for note effects
+    std::atomic<NoteOutlet::To> notesGoTo { NoteOutlet::To::plugin };
+    te::SafeSelectable<te::Plugin> nextPlugin;          // the one behind a note effect, if it isn't built in
+    std::atomic<bool> sensesFingers { false };
+    std::atomic<float> bendRange { NoteInput::Keyboard().bendRange };
     dsp::Handoff<std::vector<double>> chokeBeats;       // when another track cuts this one off, in song order
     te::tempo::Sequence::Position songPosition;
     double sampleRate = 44100;
@@ -110,13 +134,25 @@ private:
     std::atomic<bool> isSidechainRouted { false };      // otherwise a device listens to its own input
     std::unique_ptr<SampleLoader> loader;               // after the device, which it writes to
 
+    std::unique_ptr<DataLoader> dataLoader;             // null for devices without texts
+
     void loadSample();
+    void loadText (const juce::Identifier&);
+    void readKeyboard();
     void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier&) override;
+    void valueTreeParentChanged (juce::ValueTree&) override;
     void prepareDevice();
+    void updateNextPlugin();
     void updateChokes();
     void fixedValueChanged();
     void applyParameters (bool includingFixed);
     std::size_t findChokes (const te::PluginRenderContext&, std::span<int> samples);
-    void processInChunks (const te::PluginRenderContext&, dsp::Transport, std::span<const dsp::NoteEvent>);
+    void silenceDevice();
+    bool isBypassed() const;
+
+    /** Calls process (dsp::Block&, int firstSample) for parts that are no longer than the device was prepared for. */
+    template <typename Process>
+    void processInChunks (const te::PluginRenderContext&, dsp::Transport, std::span<const dsp::NoteEvent>, Process&&);
+    std::span<const dsp::NoteEvent> runNoteEffect (const te::PluginRenderContext&, dsp::Transport, std::span<const dsp::NoteEvent>);
 };
 }

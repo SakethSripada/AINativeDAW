@@ -24,6 +24,15 @@ inline const juce::Identifier chokedBy    { "dawChoke" };       // on tracks: th
 inline constexpr const char* devicePluginType = "dawDevice";       // Tracktion plugin type of every built-in device
 inline const juce::Identifier deviceType  { "dawDeviceType" };   // which one it is
 
+// Settings of a device that are text. Those that name a file are kept apart, so that whoever moves files
+// finds them without knowing the device. Children of the device, with a property for each.
+inline const juce::Identifier deviceTexts { "DAW_TEXTS" };
+inline const juce::Identifier deviceFiles { "DAW_FILES" };      // whole paths
+
+// On devices that take notes.
+inline const juce::Identifier sensesFingers { "dawMpe" };        // the keyboard gives each note a channel of its own
+inline const juce::Identifier bendRange   { "dawBendRange" };    // semitones
+
 inline const juce::Identifier sample      { "dawSample" };       // on devices that play a file: its whole path
 
 // On audio clips, beside what the engine keeps itself.

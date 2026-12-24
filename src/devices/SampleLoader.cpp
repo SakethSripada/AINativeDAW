@@ -9,14 +9,8 @@ constexpr double longestMinutes = 10;
 
 struct Workers
 {
-    juce::ThreadPool pool { juce::ThreadPoolOptions().withNumberOfThreads (2).withThreadName ("Sample loader") };
+    juce::ThreadPool pool { juce::ThreadPoolOptions().withNumberOfThreads (2).withThreadName ("Loader") };
 };
-
-juce::ThreadPool& workers()
-{
-    static juce::SharedResourcePointer<Workers> shared;
-    return shared->pool;
-}
 
 /** Samples in memory, by file and modification time. Weak, so unused ones go. */
 struct Cache
@@ -50,6 +44,12 @@ Status checkReader (const juce::File& file, const juce::AudioFormatReader* reade
 
     return Ok {};
 }
+}
+
+juce::ThreadPool& loaderThreads()
+{
+    static juce::SharedResourcePointer<Workers> shared;
+    return shared->pool;
 }
 
 Status checkSampleFile (const juce::File& file)
@@ -114,7 +114,7 @@ void SampleLoader::clear()
 
 void SampleLoader::load (const juce::File& file)
 {
-    workers().addJob ([shared = shared, prepare = prepare, file, generation = begin (State::loading)]
+    loaderThreads().addJob ([shared = shared, prepare = prepare, file, generation = begin (State::loading)]
     {
         const auto isWanted = [&] { return shared->generation == generation && shared->device != nullptr; };
 

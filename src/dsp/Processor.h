@@ -89,12 +89,12 @@ struct NoteEvent
 
     Type type = Type::on;
     int sampleOffset = 0;               // within the block; events arrive sorted by this
-    std::int32_t noteId = 0;            // pairs an off or slide with its on
+    std::int32_t noteId = 0;            // pairs an off, slide or change of one note with its on
     float pitch = 60;                   // semitones, may be fractional; the target for a slide
     float velocity = 0.8f;              // 0 to 1; for an off, how fast the key was let go
     float pan = 0;                      // -1 to 1
     float slideSeconds = 0;             // time to reach the target pitch
-    float bendSemitones = 0;            // pitchBend and noteBend
+    float bendSemitones = 0;            // pitchBend and noteBend; for an on, where the note's own bend starts
     float value = 0;                    // 0 to 1: pressure, timbre, channelPressure and wheel
 };
 
@@ -141,7 +141,7 @@ public:
     virtual std::string_view id() const = 0;
     virtual std::string_view name() const = 0;
     virtual bool isInstrument() const                           { return false; }
-    virtual bool takesNotes() const                             { return isInstrument(); }
+    virtual bool takesNotes() const                             { return isInstrument() || changesNotes(); }
     virtual bool hasSidechain() const                           { return false; }
 
     /** True for a note effect. It stands before the instrument, gets processNotes() instead of
@@ -158,7 +158,8 @@ public:
         It may take its time. An empty text means the default. */
     virtual DataResult prepareData (std::size_t, std::string_view) const    { return {}; }
 
-    /** Message thread. The device takes it over at its next block (see Handoff) without a click. */
+    /** One thread at a time, never the audio thread. The device takes it over at its next block (see
+        Handoff) without a click. Its default arrives this way too, before the first block. */
     virtual void setData (std::size_t, std::shared_ptr<const PreparedData>) {}
 
     /** Clears all sound and jumps smoothed values to their targets. Must not allocate. */
@@ -171,8 +172,10 @@ public:
     /** Audio thread. Must not allocate, lock, or make system calls. */
     virtual void process (Block&) = 0;
 
-    /** Audio thread. Reads block.events and writes everything the instrument should get. When playback
-        stops or jumps, each note it started has to be ended. */
+    /** Audio thread. Reads block.events and writes everything the instrument should get. Notes that come
+        in have positive ids; those the effect starts itself need negative ones. An allOff, which is what
+        arrives when playback stops or jumps, has to end them. The table needs common::bypass: whoever
+        hosts the effect sees to that switch and to the notes that are sounding when it is used. */
     virtual void processNotes (Block&, NoteOutput&) {}
 
     /** Fixed between calls to prepare(). */

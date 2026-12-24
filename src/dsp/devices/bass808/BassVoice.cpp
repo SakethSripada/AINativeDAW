@@ -23,10 +23,11 @@ double triangleOfTurns (double phase, double increment)
 }
 }
 
-void BassVoice::start (std::int32_t noteId, double pitch, float newGain, double startPhase, const Controls& controls)
+void BassVoice::start (std::int32_t noteId, double pitch, float startBend, float newGain, double startPhase, const Controls& controls)
 {
     phase = startPhase;
     smoothed = controls.values;
+    bend = bendTarget = startBend;
     amplitude.reset();
     fade.reset();
     distortion.reset();
@@ -71,7 +72,7 @@ void BassVoice::glideTo (double pitch, double seconds, double sampleRate, float 
 BassVoice::Targets BassVoice::computeTargets (const Controls& controls) const
 {
     Targets t;
-    const double pitch = glide.value() + smoothed[tuning];
+    const double pitch = glide.value() + smoothed[tuning] + bend;
     const double hz = pitchToHz (pitch + smoothed[punch] * punchLevel + smoothed[drop] * dropLevel);
     t.increment = std::min (hz, 0.25 * controls.sampleRate) / controls.sampleRate;
     t.triangle = smoothed[triangle];
@@ -113,11 +114,16 @@ void BassVoice::beginStep (const Controls& controls)
 
     const float follow = std::min (1.0f, (float) (seconds / 0.01));
 
-    for (std::size_t i = 0; i < smoothed.size(); ++i)
+    const auto approach = [=] (float& value, float goal)
     {
-        const float distance = controls.values[i] - smoothed[i];
-        smoothed[i] = std::abs (distance) < 1.0e-4f ? controls.values[i] : smoothed[i] + distance * follow;
-    }
+        const float distance = goal - value;
+        value = std::abs (distance) < 1.0e-4f ? goal : value + distance * follow;
+    };
+
+    for (std::size_t i = 0; i < smoothed.size(); ++i)
+        approach (smoothed[i], controls.values[i]);
+
+    approach (bend, bendTarget);
 
     target = computeTargets (controls);
     const double scale = 1.0 / stepLeft;

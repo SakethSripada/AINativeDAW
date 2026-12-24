@@ -189,7 +189,7 @@ void Builder::modulationLists()
     for (int i = 0; i < numEnvelopes; ++i)      sourceNames.push_back (numbered ("Envelope", i));
     for (int i = 0; i < numLfos; ++i)           sourceNames.push_back (numbered ("LFO", i));
     for (int i = 0; i < numMacros; ++i)         sourceNames.push_back (numbered ("Macro", i));
-    sourceNames.insert (sourceNames.end(), { "Velocity", "Note", "Random" });
+    sourceNames.insert (sourceNames.end(), { "Velocity", "Note", "Random", "Pressure", "Timbre", "Mod wheel" });
 
     namespace p = parameter;
     auto& parameters = result.destinationParameter;

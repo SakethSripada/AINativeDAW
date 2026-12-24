@@ -131,11 +131,14 @@ void SlicerDevice::handle (const NoteEvent& event)
             updateControls();
             break;
 
+        case NoteEvent::Type::noteBend:
+            voices.forEachSounding ([&] (Voice& v) { if (v.noteId() == event.noteId) v.bendTo (event.bendSemitones); });
+            break;
+
         case NoteEvent::Type::allOff:
             voices.forEachSounding ([&] (Voice& v) { v.fadeOut (fadeSamples()); });
             break;
 
-        case NoteEvent::Type::noteBend:
         case NoteEvent::Type::pressure:
         case NoteEvent::Type::timbre:
         case NoteEvent::Type::channelPressure:
@@ -175,6 +178,7 @@ void SlicerDevice::noteOn (const NoteEvent& event)
     note.root = (double) key;
     note.pitch = event.pitch;                                   // a fractional part detunes the slice
     note.tuning = tweak.semitones;
+    note.bend = event.bendSemitones;
     note.gain = tweak.gain * (1.0f - amount * (1.0f - event.velocity * event.velocity));
     note.pan = tweak.pan + event.pan;
     note.fadeInSeconds = tweak.fadeInSeconds.value_or (values[fadeIn] * 0.001f);

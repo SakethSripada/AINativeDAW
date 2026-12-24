@@ -22,6 +22,7 @@ void Voice::start (const Note& note, double startPitch, std::uint64_t randomSeed
     noteNumber = note.id;
     velocity = note.velocity;
     pan = note.pan;
+    expression = heard = { note.bend };
     seed = randomSeed;
     random = Random (randomSeed);
     isNew = needsTick = true;
@@ -185,6 +186,7 @@ void Voice::begin (const VoiceContext& c)
     for (std::size_t i = 0; i < (std::size_t) numMacros; ++i)
         sourceValues[source::macro + i] = patch.value (p::macros + (int) i) * 0.01f;
 
+    followExpression (c);
     evaluate (c);
 
     for (std::size_t i = 0; i < envelopes.size(); ++i)
@@ -287,6 +289,7 @@ void Voice::tick (const VoiceContext& c, int samplesToSharedTick)
         sourceValues[source::macro + i] = patch.value (p::macros + (int) i) * 0.01f;
 
     sourceValues[source::note] = std::clamp ((float) (glide.valueAfter (planned) - 60.0) / 60.0f, -1.0f, 1.0f);
+    followExpression (c);
 
     evaluate (c);
 
@@ -313,10 +316,30 @@ void Voice::tick (const VoiceContext& c, int samplesToSharedTick)
     updateFilters (c, hasArrived);
 }
 
+/** Moves the note's own bend, pressure and timbre to where they are at the end of the ramp. */
+void Voice::followExpression (const VoiceContext& c)
+{
+    constexpr double seconds = 0.004;
+    const float share = planned > 0 ? (float) onePoleCoefficient (seconds, c.sampleRate / planned) : 1.0f;
+
+    const auto approach = [=] (float& value, float goal)
+    {
+        const float distance = goal - value;
+        value = std::abs (distance) < 1.0e-4f ? goal : value + distance * share;
+    };
+
+    approach (heard.bend, expression.bend);
+    approach (heard.pressure, std::max (expression.pressure, c.channelPressure));
+    approach (heard.timbre, expression.timbre);
+    sourceValues[source::pressure] = heard.pressure;
+    sourceValues[source::timbre] = heard.timbre;
+    sourceValues[source::wheel] = c.wheel;
+}
+
 void Voice::updateFilters (const VoiceContext& c, bool hasArrived)
 {
     const auto& patch = *c.patch;
-    const double octaves = (glide.valueAfter (planned) + (double) c.bendSemitones - 60.0) / 12.0;
+    const double octaves = (glide.valueAfter (planned) + (double) (c.bendSemitones + heard.bend) - 60.0) / 12.0;
 
     for (std::size_t slot = 0; slot < filters.size(); ++slot)
     {

@@ -4,6 +4,7 @@
 #include "commands/Properties.h"
 #include "commands/Routing.h"
 #include "commands/SendCommands.h"
+#include "DeviceSettings.h"
 #include "PluginCommands.h"
 #include "PresetCommands.h"
 #include "devices/DevicePlugin.h"
@@ -14,8 +15,11 @@ namespace
 {
 Error noSuch (Ref ref)      { return { "there is no " + ref.toString() }; }
 
-int endOf (const Project& project, Ref channel, bool instrumentsOnly)
+/** Where a device goes if nobody says: behind the last of its sort. */
+int usualPlace (const Project& project, Ref channel, te::Plugin& device)
 {
+    if (changesNotes (device)) return std::numeric_limits<int>::max();          // see insertDevice
+    const bool instrumentsOnly = device.isSynth();
     int index = 0;
     for (auto* d : project.devicesOn (channel))
         if (! instrumentsOnly || d->isSynth()) index = project.deviceListOf (channel)->indexOf (d) + 1;
@@ -41,6 +45,25 @@ te::AutomatableParameter* bypassOf (te::Plugin& plugin)
 {
     auto* device = dynamic_cast<devices::DevicePlugin*> (&plugin);
     return device != nullptr ? device->bypassParameter() : nullptr;
+}
+
+Status checkPlace (const Project& project, Ref channel, const te::Plugin& device, const te::Plugin& previous)
+{
+    auto& list = *project.deviceListOf (channel);
+    if (list.indexOf (&device) == list.indexOf (&previous) + 1) return Ok {};
+    return Error { "it can't go there: note effects come first, then the instrument, then effects" };
+}
+
+PropertyInfo onlyForInstruments (PropertyInfo p)
+{
+    p.set = [set = std::move (p.set)] (Transaction& t, Ref ref, const std::string& text) -> Status
+    {
+        const auto* device = dynamic_cast<devices::DevicePlugin*> (t.project.device (ref.number));
+        if (device == nullptr || ! device->takesNotes()) return Error { "only built-in devices that play notes have it" };
+        return set (t, ref, text);
+    };
+
+    return p;
 }
 
 PropertyInfo sampleProperty()
@@ -101,17 +124,20 @@ Result<DeviceRef> DeviceAdd::run (Transaction& t, const Args& a)
                                       : cache.createNewPlugin (devices::DevicePlugin::createState (a.type.id));
     if (plugin == nullptr) return Error { "the device could not be created" };
 
-    int index = endOf (t.project, a.on.ref, plugin->isSynth());
+    int index = usualPlace (t.project, a.on.ref, *plugin);
+    te::Plugin* previous = nullptr;
 
     if (a.after)
     {
-        auto* previous = t.project.device (a.after->number);
+        previous = t.project.device (a.after->number);
         if (previous == nullptr) return noSuch (*a.after);
         if (channelOf (t.project, *previous) != a.on.ref) return Error { Ref (*a.after).toString() + " is not on " + a.on.ref.toString() };
         index = t.project.deviceListOf (a.on.ref)->indexOf (previous) + 1;
     }
 
     if (auto status = insertDevice (t, *plugin, a.on.ref, index); ! status) return status.error();
+    if (previous != nullptr)
+        if (auto status = checkPlace (t.project, a.on.ref, *plugin, *previous); ! status) return status.error();
     const auto ref = t.project.assignRef (plugin->state, Kind::device);
     t.added (ref);
     if (a.preset)
@@ -150,6 +176,8 @@ Result<Ok> DeviceMove::run (Transaction& t, const Args& a)
     if (t.project.deviceListOf (channel) == nullptr) return noSuch (channel);
     device->removeFromParent();
     if (auto status = insertDevice (t, *device, channel, previous != nullptr ? t.project.deviceListOf (channel)->indexOf (previous) + 1 : 0); ! status) return status;
+    if (previous != nullptr)
+        if (auto status = checkPlace (t.project, channel, *device, *previous); ! status) return status;
     t.changed (a.device, "place");
     return Ok {};
 }
@@ -168,7 +196,7 @@ Result<DeviceRef> DeviceCopy::run (Transaction& t, const Args& a)
     if (plugin == nullptr) return Error { "the device could not be copied" };
 
     const auto channel = a.on ? a.on->ref : channelOf (t.project, *source);
-    const int index = a.on ? endOf (t.project, channel, plugin->isSynth()) : t.project.deviceListOf (channel)->indexOf (source) + 1;
+    const int index = a.on ? usualPlace (t.project, channel, *plugin) : t.project.deviceListOf (channel)->indexOf (source) + 1;
     auto* send = dynamic_cast<te::AuxSendPlugin*> (plugin.get());
     const auto placed = send != nullptr ? placeSend (t, *send, channel, findProperty (t.project, a.device, "pre")->get (t.project, a.device) == "on")
                                         : insertDevice (t, *plugin, channel, index);
@@ -220,6 +248,9 @@ std::vector<PropertyInfo> parameterProperties (const te::Plugin& plugin)
     if (auto* device = dynamic_cast<const devices::DevicePlugin*> (&plugin))
     {
         if (device->sampleLoader() != nullptr) result.push_back (sampleProperty());
+        if (device->processor() != nullptr)
+            for (std::size_t i = 0; i < device->processor()->data().size(); ++i) result.push_back (textSetting (device->processor()->data()[i], i));
+
         for (auto* p : device->parameters())
             if (p != device->bypassParameter()) result.push_back (describe (p->info));      // that one is "active"
 
@@ -254,11 +285,25 @@ std::string describeDevice (const Project& project, Ref ref)
     if (! plugin.isEnabled()) text += " active=off";
     if (const auto source = Registry::get().findProperty (Kind::device, "sidechain")->get (project, ref); source != "none") text += " sidechain=" + source;
 
+    for (auto [name, id] : { std::pair ("bendRange", ids::bendRange), std::pair ("mpe", ids::sensesFingers) })
+        if (plugin.state.hasProperty (id)) text += std::string (" ") + name + "=" + Registry::get().findProperty (Kind::device, name)->get (project, ref);
+
     if (external != nullptr) return text;
     int atDefault = 0;
 
+    const auto texts = device != nullptr && device->processor() != nullptr ? device->processor()->data() : std::span<const dsp::DataInfo> {};
+
+    for (std::size_t i = 0; i < texts.size(); ++i)
+    {
+        const auto current = device->dataText (i);
+        if (current.empty()) { ++atDefault; continue; }
+        text += " " + std::string (texts[i].id) + "=" + quoteUnlessWord (shortened (current));
+        if (const auto error = device->dataError (i); ! error.empty()) text += " (not in use: " + error + ")";
+    }
+
     for (auto& p : parameterProperties (plugin))
     {
+        if (std::any_of (texts.begin(), texts.end(), [&] (auto& info) { return info.id == p.name; })) continue;
         const auto* parameter = device != nullptr ? dynamic_cast<devices::DeviceParameter*> (plugin.getAutomatableParameterByID (p.name).get()) : nullptr;
         if (parameter != nullptr && parameter->getCurrentExplicitValue() == parameter->info.defaultValue) ++atDefault;
         else if (const auto current = p.get (project, ref); p.name == "sample") text += current == "none" ? " no sample" : " sample=" + quoteText (current);
@@ -277,6 +322,14 @@ bool isRepeat (std::string_view property)
     return digits != std::string_view::npos && property.substr (digits, dot - digits) != "1";
 }
 
+namespace
+{
+std::string sortOf (const dsp::Processor& device)
+{
+    return device.isInstrument() ? " (instrument)" : device.changesNotes() ? " (note effect, goes before the instrument)" : "";
+}
+}
+
 std::string helpForDevice (const std::string& topic)
 {
     std::string text;
@@ -284,7 +337,7 @@ std::string helpForDevice (const std::string& topic)
     if (topic == "devices")
     {
         for (auto& type : devices::catalog())
-            text += (text.empty() ? "" : "\n") + std::string (type.id) + (type.create()->isInstrument() ? " (instrument)" : "") + ": " + std::string (type.description);
+            text += (text.empty() ? "" : "\n") + std::string (type.id) + sortOf (*type.create()) + ": " + std::string (type.description);
         return text + "\nInstalled plugins can be added by name too; read(\"plugins('reverb')\") finds them";
     }
 
@@ -295,6 +348,9 @@ std::string helpForDevice (const std::string& topic)
     text = std::string (type->id) + ": " + std::string (type->description);
 
     if (type->prepareSample != nullptr) text += "\n  sample: " + sampleProperty().doc;
+
+    for (std::size_t i = 0; i < device->data().size(); ++i)
+        text += "\n  " + std::string (device->data()[i].id) + ": " + textSetting (device->data()[i], i).doc;
 
     for (auto& info : device->parameters())
     {
@@ -314,6 +370,7 @@ std::string helpForDevice (const std::string& topic)
 void addDeviceCommands (Registry& r)
 {
     r.add<DeviceAdd>();
+    r.add<DeviceSet>();
     r.add<DeviceMove>();
     r.add<DeviceCopy>();
     r.add<DeviceDelete>();
@@ -332,6 +389,16 @@ void addDeviceCommands (Registry& r)
         }),
         [] (const Project& p, Ref ref) { return bypassOf (*p.device (ref.number)); },
         [] (double bypass) { return 1.0 - bypass; }, [] (double active) { return 1.0 - active; }));
+
+    const devices::NoteInput::Keyboard usual;
+
+    r.add (onlyForInstruments (numberProperty (Kind::device, "bendRange", "How far a pitch wheel bends a built-in instrument", { 0, 96, Unit::semitones },
+        [=] (const Project& p, Ref ref) { return (double) p.device (ref.number)->state.getProperty (ids::bendRange, usual.bendRange); },
+        [] (Transaction& t, Ref ref, double value) { t.project.device (ref.number)->state.setProperty (ids::bendRange, value, &t.project.undo()); })));
+
+    r.add (onlyForInstruments (toggleProperty (Kind::device, "mpe", "On for a keyboard that senses each finger and doesn't say so itself: every note bends on its own",
+        [=] (const Project& p, Ref ref) { return (bool) p.device (ref.number)->state.getProperty (ids::sensesFingers, usual.sensesFingers); },
+        [] (Transaction& t, Ref ref, bool value) { t.project.device (ref.number)->state.setProperty (ids::sensesFingers, value, &t.project.undo()); })));
 
     auto sidechain = textProperty (Kind::device, "sidechain", "Track that a compressor or similar device listens to, or none",
         [] (const Project& p, Ref ref) -> std::string

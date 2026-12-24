@@ -31,6 +31,7 @@ void SampleVoice::start (const Note& newNote, const Controls& controls)
     fade.reset();
     glide.jumpTo (note.pitch);
     smoothed = controls.values;
+    bend = note.bend;
 
     for (auto* envelope : { &amplitude, &filterShape, &pitchShape })
         envelope->reset();
@@ -137,7 +138,7 @@ SampleVoice::Targets SampleVoice::computeTargets (const Controls& controls) cons
     };
 
     const double pitch = glide.value();
-    const double semitones = pitch - note.root + note.tuning + smoothed[tuning] + smoothed[pitchEnvelope] * pitchShape.level() + lfoSum (lfoPitch);
+    const double semitones = pitch - note.root + note.tuning + smoothed[tuning] + bend + smoothed[pitchEnvelope] * pitchShape.level() + lfoSum (lfoPitch);
 
     Targets t;
     t.increment = note.buffer->sampleRate() / controls.sampleRate * controls.speed * std::exp2 (std::min (semitones, 72.0) / 12.0);
@@ -171,11 +172,16 @@ void SampleVoice::beginStep (const Controls& controls)
 
     const float follow = std::min (1.0f, (float) (stepLeft / (0.01 * controls.sampleRate)));
 
-    for (std::size_t i = 0; i < smoothed.size(); ++i)
+    const auto approach = [=] (float& value, float goal)
     {
-        const float distance = controls.values[i] - smoothed[i];
-        smoothed[i] = std::abs (distance) < 1.0e-4f ? controls.values[i] : smoothed[i] + distance * follow;
-    }
+        const float distance = goal - value;
+        value = std::abs (distance) < 1.0e-4f ? goal : value + distance * follow;
+    };
+
+    for (std::size_t i = 0; i < smoothed.size(); ++i)
+        approach (smoothed[i], controls.values[i]);
+
+    approach (bend, note.bend);
 
     target = computeTargets (controls);
     const float scale = 1.0f / (float) stepLeft;

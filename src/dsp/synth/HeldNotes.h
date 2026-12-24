@@ -36,6 +36,13 @@ public:
         count = (std::size_t) (std::remove_if (notes.begin(), end, [=] (auto& n) { return n.noteId == noteId; }) - notes.begin());
     }
 
+    /** For a key that is down but not heard, which comes back with its bend. */
+    void bend (const NoteEvent& e)
+    {
+        if (auto* note = find (e.noteId))
+            note->bendSemitones = e.bendSemitones;
+    }
+
     /** Null when the key isn't down. */
     NoteEvent* find (std::int32_t noteId)
     {

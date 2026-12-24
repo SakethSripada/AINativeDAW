@@ -15,8 +15,17 @@ std::vector<FileUse> filesUsed (const Project& project)
 
     for (auto place : places)
         for (auto* device : project.devicesOn (place))
+        {
+            const Ref ref { Kind::device, Project::numberOf (device->state) };
+            const auto files = device->state.getChildWithName (ids::deviceFiles);
+
+            for (int i = 0; i < files.getNumProperties(); ++i)
+                if (const auto name = files.getPropertyName (i); juce::File::isAbsolutePath (files[name].toString()))
+                    uses.push_back ({ ref, name.toString().toStdString(), juce::File (files[name].toString()) });
+
             if (const auto path = device->state[ids::sample].toString(); juce::File::isAbsolutePath (path))
-                uses.push_back ({ { Kind::device, Project::numberOf (device->state) }, "sample", juce::File (path) });
+                uses.push_back ({ ref, "sample", juce::File (path) });
+        }
 
     return uses;
 }

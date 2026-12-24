@@ -62,7 +62,8 @@ enum class ModInput { otherOscillator, sub, noise };
 namespace source
 {
 constexpr int none = 0, envelope = 1, lfo = envelope + numEnvelopes, macro = lfo + numLfos;
-constexpr int velocity = macro + numMacros, note = velocity + 1, random = note + 1, count = random + 1;
+constexpr int velocity = macro + numMacros, note = velocity + 1, random = note + 1;
+constexpr int pressure = random + 1, timbre = pressure + 1, wheel = timbre + 1, count = wheel + 1;
 }
 
 /** What modulation can move. Projects save these numbers: add new ones at the end. */

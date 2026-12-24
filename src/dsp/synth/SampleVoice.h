@@ -54,7 +54,8 @@ public:
         double root = 60;                               // the pitch that plays at original speed
         double pitch = 60;
         double tuning = 0;                              // semitones on top of the controls
-        float gain = 1, pan = 0;                        // likewise
+        float bend = 0;                                 // semitones; see bendTo()
+        float gain = 1, pan = 0;                        // on top of the controls
         float fadeInSeconds = 0;
         float fadeOutSeconds = 0;                       // before the end of the region
     };
@@ -63,6 +64,9 @@ public:
 
     /** Moves to a new pitch over an exact time, from wherever the pitch is, without restarting. */
     void glideTo (double pitch, double seconds, double sampleRate, float curve);
+
+    /** Bends this note alone, smoothly, on top of its pitch. */
+    void bendTo (float semitones)       { note.bend = semitones; }
 
     /** Lets the note go. Either the release stage starts, or a loop ends and the rest plays out. */
     void release (bool leaveLoop, const Controls&);
@@ -126,6 +130,7 @@ private:
     FadeOut fade;
 
     std::array<float, numSmoothed> smoothed {};
+    float bend = 0;                                     // follows the note's
     Targets now, target;
     double incrementStep = 0;
     float leftStep = 0, rightStep = 0;

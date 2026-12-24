@@ -355,7 +355,8 @@ TEST_CASE ("every modulation source and destination does something", "[dsp][wave
             set (*device, s.id, s.value);
 
         device->reset();
-        return play (*device, 14400, std::array { on (0, 1, 50, 0.7f), off (9600, 1) });
+        const auto touch = [] (Type type) { return NoteEvent { .type = type, .noteId = 1, .value = 0.8f }; };
+        return play (*device, 14400, std::array { on (0, 1, 50, 0.7f), touch (Type::pressure), touch (Type::timbre), touch (Type::wheel), off (9600, 1) });
     };
 
     const auto table = WavetableDevice::create();
