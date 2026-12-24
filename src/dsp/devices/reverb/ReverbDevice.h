@@ -32,7 +32,7 @@ public:
     void reset() override;
     void setParameter (std::size_t index, float value) override;
     void process (Block&) override;
-    double settleSeconds() const override                       { return 0; }
+    double settleSeconds() const override;
     void skip (int samples) override;
     double tailSeconds() const override;
     std::span<const MeterInfo> meters() const override              { return LevelMeters::table; }
