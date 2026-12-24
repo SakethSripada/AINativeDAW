@@ -41,6 +41,10 @@ void trim (Project&, const Clip&, Ticks start, Ticks end);
 /** Nothing if the clip can't be placed. */
 std::optional<Ref> copy (Project&, const Clip&, Ticks start);
 
+/** To another track, where it is a clip like any other also if the track it comes from is frozen. The engine
+    may make a new object for it. */
+void moveToTrack (Project&, te::WaveAudioClip&, te::AudioTrack&);
+
 void setMute (Project&, const Clip&, bool);
 void remove (Project&, const Clip&);
 }

@@ -119,6 +119,12 @@ void setReversed (Project&, te::WaveAudioClip&, bool);
 
 void setFile (Project&, te::WaveAudioClip&, const juce::File&);
 
+/** The first and the last second of the file that the clip plays, or goes around, as the clip reads it. */
+std::pair<double, double> partPlayed (const te::WaveAudioClip&);
+
+/** Another file that is a piece of the one it has, between two times of it. It sounds the same. */
+void setPiece (Project&, te::WaveAudioClip&, const juce::File&, double from, double to);
+
 /** How the clip is to be stretched, or nothing to go by what its file sounds like. */
 std::optional<dsp::Material> materialOf (const te::WaveAudioClip&);
 void setMaterial (Project&, te::WaveAudioClip&, std::optional<dsp::Material>);

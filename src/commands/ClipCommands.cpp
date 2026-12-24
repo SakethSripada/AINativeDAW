@@ -76,7 +76,7 @@ Result<Ok> ClipMove::run (Transaction& t, const Args& a)
             if (c.audio == nullptr) return Error { Ref { Kind::clip, c.number }.toString() + " is a note clip; its pattern belongs to its track" };
             if (c.audio->getClipTrack() == track) continue;
             const auto before = Ref { Kind::track, Project::numberOf (c.audio->getClipTrack()->state) }.toString();
-            c.audio->moveTo (*track);
+            clips::moveToTrack (t.project, *c.audio, *track);
             t.changed ({ Kind::clip, c.number }, "track", before, Ref (*a.track).toString());
         }
 

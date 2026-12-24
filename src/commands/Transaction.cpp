@@ -80,6 +80,8 @@ void Transaction::changed (Ref ref, std::string property, std::string before, st
 
 void Transaction::notice (std::string text)     { noticeList.push_back (std::move (text)); }
 
+void Transaction::madeFile (juce::File file)                     { files.push_back (std::move (file)); }
+void Transaction::deleteFiles() const                           { for (auto& file : files) file.deleteFile(); }
 void Transaction::whenDone (std::function<Status()> work)       { lastWork.push_back (std::move (work)); }
 
 Status Transaction::finish() const

@@ -111,6 +111,7 @@ Result<Session::Outcome> Session::transact (const std::string& label, const Auth
     {
         // This also brings back the steps that could be redone, which the first change had set aside.
         if (didSomething) manager.undoCurrentTransactionOnly();
+        t.deleteFiles();
         forgetDroppedSteps();
         return Error { status.error().message };
     }

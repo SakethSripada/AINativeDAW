@@ -50,6 +50,10 @@ public:
     void whenDone (std::function<Status()>);
     Status finish() const;
 
+    /** A file that was made for the project, and goes again if the step fails. */
+    void madeFile (juce::File);
+    void deleteFiles() const;
+
     const std::vector<Change>& changes() const          { return changeList; }
     const std::vector<std::string>& notices() const     { return noticeList; }
 
@@ -57,6 +61,7 @@ private:
     std::vector<Change> changeList;
     std::vector<std::string> noticeList;
     std::vector<std::function<Status()>> lastWork;
+    std::vector<juce::File> files;
 };
 
 /** Sets a parameter as an undoable change. Tracktion's own setter bypasses undo. */

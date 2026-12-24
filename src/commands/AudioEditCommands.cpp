@@ -43,17 +43,6 @@ Status readWith (Transaction& t, te::WaveAudioClip& clip, ClipRef ref, const Rea
     if (const auto now = clips::find (t.project, ref.number).length; now != length) t.changed (ref, "len", notation::printTicks (length), notation::printTicks (now));
     return Ok {};
 }
-
-/** The first and the last second of the file that the clip plays, or goes around. */
-std::pair<double, double> partPlayed (const te::WaveAudioClip& clip)
-{
-    const auto r = audioclips::readingOf (clip);
-    const double total = audioclips::fileSeconds (clip);
-    if (r.loops) return audioclips::loopOf (r, total);
-    const auto place = audioclips::placeOf (clip);
-    const auto start = notation::fromBeats (clip.getStartBeat().inBeats());
-    return { r.offset, std::min (total, audioclips::timingOf (clip).secondsAt (start + place.length)) };
-}
 }
 
 Result<Ok> AudioPin::run (Transaction& t, const Args& a)
@@ -77,7 +66,7 @@ Result<Ok> AudioPin::run (Transaction& t, const Args& a)
     std::erase_if (markers, [&] (auto& m) { return std::abs (m.seconds - at) < samePlace; });
 
     // Only what is beside the pin gives way: the clip begins and ends on the beats that it did.
-    const auto [first, last] = partPlayed (**clip);
+    const auto [first, last] = audioclips::partPlayed (**clip);
     const auto hold = [&] (double seconds) { markers.push_back ({ seconds, beats.numberAt (seconds) }); };
     if (first < at - samePlace && std::ranges::none_of (markers, [&] (auto& m) { return m.seconds < at; })) hold (first);
     if (last > at + samePlace && std::ranges::none_of (markers, [&] (auto& m) { return m.seconds > at; }))  hold (last);
@@ -143,7 +132,7 @@ Result<Ok> AudioNormalize::run (Transaction& t, const Args& a)
         const std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
         if (reader == nullptr) return Error { "'" + file.getFileName().toStdString() + "' is missing or can't be read as audio" };
 
-        auto [from, to] = partPlayed (**clip);
+        auto [from, to] = audioclips::partPlayed (**clip);
         const double total = audioclips::fileSeconds (**clip);
         if (audioclips::readingOf (**clip).reversed) { const double end = total - from; from = total - to; to = end; }
 

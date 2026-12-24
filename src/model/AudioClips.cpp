@@ -352,6 +352,47 @@ void setFile (Project& project, te::WaveAudioClip& clip, const juce::File& file)
     setReading (project, clip, readingOf (clip));
 }
 
+std::pair<double, double> partPlayed (const te::WaveAudioClip& clip)
+{
+    const auto r = readingOf (clip);
+    const double total = fileSeconds (clip);
+    if (r.loops) return loopOf (r, total);
+    return { r.offset, std::min (total, Timing (clip.edit, startOf (clip), r, total).secondsAt (endOf (clip))) };
+}
+
+void setPiece (Project& project, te::WaveAudioClip& clip, const juce::File& file, double from, double to)
+{
+    const auto start = startOf (clip);
+    const double total = fileSeconds (clip);
+    auto place = placeOf (clip);
+    auto& r = place.reading;
+
+    // The beats stay where they are, also where the pins beside the piece are gone.
+    if (! r.markers.empty() || r.followsTempo)
+    {
+        const auto beats = r.beats();
+        std::vector<FileBeats::Marker> markers { { 0, beats.numberAt (from) } };
+        for (auto& m : r.markers) if (m.seconds > from + 0.01 && m.seconds < to - 0.01) markers.push_back ({ m.seconds - from, m.beat });
+        markers.push_back ({ to - from, beats.numberAt (to) });
+        r.markers = std::move (markers);
+        r.fileTempo = r.beats().tempo();
+    }
+
+    if (r.loops)
+    {
+        r.loopTo = (r.loopTo > 0 ? r.loopTo : total) - from;
+        r.loopFrom -= from;
+    }
+
+    const double cut = r.reversed ? total - to : from;
+    r.offset = std::max (0.0, r.offset - cut);
+    place.lastSecond -= cut;
+    clip.state.setProperty (te::IDs::source, file.getFullPathName(), &project.undo());
+    clip.sourceMediaChanged();
+    configure (clip, r);
+    put (clip, start, place);
+}
+
 std::optional<dsp::Material> materialOf (const te::WaveAudioClip& clip)
 {
     const auto text = clip.state[ids::stretch].toString();
