@@ -1,6 +1,8 @@
 #include "MainView.h"
 #include "commands/TrackCommands.h"
+#include "ui/audio/MashupPanel.h"
 #include "ui/devices/DevicePicker.h"
+#include "ui/support/TrackActions.h"
 
 /** Who performs each action. MainView.cpp has the layout and focus. */
 namespace daw::ui
@@ -26,6 +28,7 @@ void MainView::getCommandInfo (juce::CommandID id, juce::ApplicationCommandInfo&
     if (action == Action::keepPasses)   info.setTicked (workspace.recording.keepsPassesAsTakes());
     if (action == Action::metronome)    info.setTicked (workspace.transport.isMetronomeOn());
     if (action == Action::toggleBrowser) info.setTicked (isBrowserShown());
+    if (action == Action::freezeTrack)  info.setTicked (canPerform (action) && trackactions::areFrozen (workspace, trackactions::chosen (workspace, workspace.selection.track())));
     if (action == Action::toggleDock)   info.setTicked (dock.isOpenNow());
 }
 
@@ -60,8 +63,10 @@ bool MainView::canPerform (Action a) const
         case Action::muteTrack:
         case Action::soloTrack:
         case Action::armTrack:
+        case Action::renderTrack:
         case Action::previousTrack:
         case Action::nextTrack:         return hasTrack;
+        case Action::freezeTrack:       return hasTrack && trackactions::canFreeze (workspace.scene, trackactions::chosen (workspace, workspace.selection.track()));
         case Action::showAutomation:
         case Action::addDevice:         return workspace.selection.track() != 0;
         case Action::newSection:
@@ -181,6 +186,8 @@ bool MainView::performView (Action a)
         case Action::sliceTool:         workspace.setTool (Tool::slice); break;
         case Action::muteTool:          workspace.setTool (Tool::mute); break;
 
+        case Action::mixSongs:          showMashup (workspace, *this); break;
+
         case Action::zoomIn:
         case Action::zoomOut:
         case Action::zoomToFit:         (focused->canPerform (a) ? *focused : (Pane&) arrangement).performAction (a); break;
@@ -259,15 +266,18 @@ bool MainView::performTrack (Action a)
     }
 
     if (t == nullptr) return false;
+    const auto chosen = trackactions::chosen (workspace, number);
 
     switch (a)
     {
-        case Action::groupTracks:       workspace.perform<commands::TrackGroup> ({ "Group", std::vector { TrackRef { number } } }); break;
-        case Action::duplicateTrack:    if (const auto copy = workspace.perform<commands::TrackCopy> ({ TrackRef { number }, {} })) workspace.selectTrack (copy->number); break;
-        case Action::deleteTrack:       workspace.perform<commands::TrackDelete> ({ { TrackRef { number } } }); break;
+        case Action::groupTracks:       trackactions::group (workspace, chosen); break;
+        case Action::duplicateTrack:    trackactions::duplicate (workspace, chosen); break;
+        case Action::deleteTrack:       trackactions::remove (workspace, chosen); break;
         case Action::renameTrack:       renameTrack (number); break;
-        case Action::muteTrack:         workspace.setProperty (trackRef (number), "mute", t->mute ? "off" : "on"); break;
-        case Action::soloTrack:         workspace.setProperty (trackRef (number), "solo", t->solo ? "off" : "on"); break;
+        case Action::muteTrack:         trackactions::toggleMute (workspace, chosen); break;
+        case Action::soloTrack:         trackactions::toggleSolo (workspace, chosen); break;
+        case Action::freezeTrack:       trackactions::toggleFreeze (workspace, chosen); break;
+        case Action::renderTrack:       trackactions::render (workspace, chosen); break;
         case Action::armTrack:          workspace.recording.setArmed (number, ! workspace.recording.isArmed (number)); break;
 
         case Action::previousTrack:

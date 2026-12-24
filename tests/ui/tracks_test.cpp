@@ -263,3 +263,42 @@ TEST_CASE_METHOD (Tracks, "a held row stays at the pointer while the others make
     for (int i = 0; i < 5; ++i) frame();
     CHECK (marks.isEmpty());
 }
+
+TEST_CASE_METHOD (Tracks, "the keys and the main menu act on all selected tracks", "[ui][tracks]")
+{
+    const auto choose = [&] { selection().setTracks ({ a, d }, a); };
+    choose();
+    view->perform (Action::muteTrack);
+    CHECK (scene().track (a)->mute);
+    CHECK (scene().track (d)->mute);
+    CHECK_FALSE (scene().track (e)->mute);
+    REQUIRE (session.undo());
+    CHECK_FALSE (scene().track (a)->mute);
+    CHECK_FALSE (scene().track (d)->mute);
+
+    choose();
+    view->perform (Action::soloTrack);
+    CHECK (scene().track (a)->solo);
+    CHECK (scene().track (d)->solo);
+    REQUIRE (session.undo());
+
+    const auto before = order();
+    choose();
+    view->perform (Action::duplicateTrack);
+    CHECK (scene().trackList().size() == 8);
+    REQUIRE (session.undo());
+    CHECK (order() == before);
+
+    choose();
+    view->perform (Action::groupTracks);
+    CHECK (scene().track (a)->parent != 0);
+    CHECK (scene().track (a)->parent == scene().track (d)->parent);
+    REQUIRE (session.undo());
+
+    choose();
+    view->perform (Action::deleteTrack);
+    CHECK (scene().track (a) == nullptr);
+    CHECK (scene().track (d) == nullptr);
+    REQUIRE (session.undo());
+    CHECK (order() == before);
+}

@@ -3,6 +3,7 @@
 #include "commands/RenderCommands.h"
 #include "commands/SoloCommands.h"
 #include "commands/TrackCommands.h"
+#include "ui/support/BusyCursor.h"
 
 namespace daw::ui::trackactions
 {
@@ -21,13 +22,6 @@ juce::String listOf (const std::vector<int>& tracks)
     for (int n : tracks) names.add ("t" + juce::String (n));
     return "[" + names.joinIntoString (", ") + "]";
 }
-
-/** The wait cursor while something takes a moment. */
-struct BusyCursor
-{
-    BusyCursor()                                                { juce::MouseCursor::showWaitCursor(); }
-    ~BusyCursor()                                               { juce::MouseCursor::hideWaitCursor(); }
-};
 
 juce::String plural (const char* verb, std::size_t count)       { return juce::String (verb) + (count == 1 ? " track" : " tracks"); }
 }
@@ -116,6 +110,11 @@ void remove (Workspace& w, const std::vector<int>& tracks)
 {
     const auto list = outermost (w.scene, tracks);
     w.perform<commands::TrackDelete> ({ refsOf (list) }, plural ("Delete", list.size()));
+}
+
+bool canFreeze (const Scene& scene, const std::vector<int>& tracks)
+{
+    return std::none_of (tracks.begin(), tracks.end(), [&] (int n) { const auto* t = scene.track (n); return t == nullptr || t->isGroup; });
 }
 
 bool areFrozen (const Workspace& w, const std::vector<int>& tracks)

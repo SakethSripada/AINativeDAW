@@ -161,7 +161,7 @@ juce::PopupMenu trackMenu (Workspace& workspace, int number, std::function<void(
 
     menu.addSubMenu ("Automate", automationMenu (workspace, number), isOne);
     if (! t->isGroup) menu.addSubMenu ("Record from", sourceMenu (workspace, number), isOne);
-    if (! hasGroup) add (actions::areFrozen (workspace, chosen) ? "Unfreeze" : "Freeze", {}, Icon::none, [&workspace, chosen] { actions::toggleFreeze (workspace, chosen); });
+    if (actions::canFreeze (scene, chosen)) add (actions::areFrozen (workspace, chosen) ? "Unfreeze" : "Freeze", {}, Icon::none, [&workspace, chosen] { actions::toggleFreeze (workspace, chosen); });
     add (isOne ? "Render to a new track" : "Render together to a new track", {}, Icon::none, [&workspace, chosen] { actions::render (workspace, chosen); });
     menu.addSeparator();
     add ("Delete", shortcutText (Action::deleteTrack), Icon::bin, [&workspace, chosen] { actions::remove (workspace, chosen); });
