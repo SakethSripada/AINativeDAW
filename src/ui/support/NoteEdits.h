@@ -24,8 +24,9 @@ Parts take (const NoteList&, std::span<const NoteKey>);
 /** Puts changed notes back among the others. */
 NoteList join (Parts);
 
-/** Moves notes together, by as much as keeps all of them inside the pattern and in range. */
-void move (NoteList& chosen, Ticks by, int semitones, Ticks patternLength);
+/** Moves notes together, by as much as keeps all of them in range and starting inside the pattern: at the last grid
+    step at most, so that something of each can be heard. Returns by how much of the time that was. */
+Ticks move (NoteList& chosen, Ticks by, int semitones, Ticks patternLength, Ticks grid);
 
 /** Moves the ends (or the starts) of notes, leaving each at least this long. */
 void resize (NoteList& chosen, Ticks by, bool isEnd, Ticks shortest, Ticks patternLength);
@@ -37,6 +38,9 @@ Ticks cutPlace (const Note&, Ticks at, Ticks grid);
 
 /** Cuts the note with this key in two. */
 void cut (NoteList&, const NoteKey&, Ticks at);
+
+/** Whether a note of this pitch sounds during a step already, so that painting leaves the step alone. */
+bool isTaken (const NoteList&, int pitch, Ticks step, Ticks length);
 
 /** The notes of a pattern when it is longer and sounds as if the shorter one repeated. */
 NoteList repeated (const NoteList&, Ticks length, Ticks longer);

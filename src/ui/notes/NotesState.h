@@ -5,6 +5,7 @@
 #include "ui/support/ShownNotes.h"
 #include "ui/support/Snap.h"
 #include <array>
+#include <bitset>
 #include <vector>
 
 namespace daw::ui
@@ -19,13 +20,13 @@ public:
 
     PitchRows()     { rebuild ({}, {}); }
 
-    void rebuild (const std::optional<MusicalKey>& onlyKey, const std::vector<int>& alwaysShown)
+    void rebuild (const std::optional<MusicalKey>& onlyKey, const std::bitset<128>& alwaysShown)
     {
         list.clear();
         places.fill (-1);
 
         for (int pitch = 127; pitch >= 0; --pitch)
-            if (! onlyKey || onlyKey->contains (pitch) || std::find (alwaysShown.begin(), alwaysShown.end(), pitch) != alwaysShown.end())
+            if (! onlyKey || onlyKey->contains (pitch) || alwaysShown.test ((std::size_t) pitch))
             {
                 places[(std::size_t) pitch] = (int) list.size();
                 list.push_back (pitch);
@@ -44,15 +45,25 @@ public:
     }
 
     /** The pitch this many rows higher, so that a folded grid moves notes along the scale. */
-    int above (int pitch, int rows) const
+    int above (int pitch, int rows) const       { return list[(std::size_t) std::clamp (rowBelow (pitch) - rows, 0, (int) list.size() - 1)]; }
+
+    /** Moves notes together by whole rows, as far as there are rows for all of them. */
+    void raise (NoteList& notes, int by) const
     {
-        if (! isShown (pitch)) return std::clamp (pitch + rows, 0, 127);
-        return list[(std::size_t) std::clamp (rowOf (pitch) - rows, 0, (int) list.size() - 1)];
+        for (auto& n : notes) by = std::clamp (by, rowBelow (n.pitch) - (int) list.size() + 1, rowBelow (n.pitch));
+        if (by != 0) for (auto& n : notes) n.pitch = above (n.pitch, by);
     }
 
 private:
     std::vector<int> list;
     std::array<int, 128> places {};
+
+    /** Of the pitch, or of the next lower one that has a row. */
+    int rowBelow (int pitch) const
+    {
+        while (pitch > 0 && ! isShown (pitch)) --pitch;
+        return isShown (pitch) ? rowOf (pitch) : (int) list.size() - 1;
+    }
 };
 
 /** The tools of the note editor, in the order of their buttons. */
@@ -80,6 +91,6 @@ struct NotesState
     int top() const                             { return (int) std::lround (scrollY); }     // drawn on whole pixels
     Ticks step (Ticks bar) const                { return gridAt (grid, axis, bar, notation::ticksPerBeat / 8); }
 
-    static constexpr double finest = 2.0, coarsest = 800.0;
+    static constexpr double finest = 2.0, coarsest = 4000.0;
 };
 }
