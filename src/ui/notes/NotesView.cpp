@@ -8,6 +8,7 @@ namespace daw::ui
 namespace
 {
 constexpr int noKeyId = 100;
+constexpr auto* noPattern = "Choose a pattern first";
 
 std::vector<Segmented::Option> toolOptions()
 {
@@ -42,8 +43,9 @@ NotesView::NotesView (Workspace& w)
     toolRow.add (listen,     { .group = 5, .importance = 2, .side = Side::right });
     toolRow.add (swing,      { .group = 5, .importance = 3, .side = Side::right });
     snapChoice.setIcon (Icon::magnet);
-    laneChoice.setReasonWhenDisabled ("Only one track plays this pattern");
-    ghosts.setReasonWhenDisabled ("Only one track plays this pattern");
+    laneChoice.setTextWhenNone ("Track");
+    tools.setReasonWhenDisabled (noPattern);
+    snapChoice.setReasonWhenDisabled (noPattern);
 
     canvas.timeline.onMoved = [this] { viewMoved(); };
     ruler.grid = [this] { return state.step (state.shown.bar()); };
@@ -131,10 +133,9 @@ void NotesView::update()
     state.key = MusicalKey::parse (workspace.scene.key());
     keys.readNames();
 
-    for (auto* c : std::initializer_list<juce::Component*> { &toolRow, &ruler, &keys, &canvas, &velocity, &velocityHeader, &vertical, &horizontal })
+    for (auto* c : std::initializer_list<juce::Component*> { &ruler, &keys, &canvas, &velocity, &velocityHeader, &vertical, &horizontal })
         c->setVisible (isOpen);
-    laneChoice.setEnabled (isOpen && p->channels.size() > 1);
-    ghosts.setEnabled (isOpen && p->channels.size() > 1);
+    updateTools();
 
     if (isOpen)
     {
@@ -156,6 +157,8 @@ void NotesView::update()
         empty.show ("Add a track, then write its notes here");
     }
 
+    if (! isOpen) laneChoice.setItems ({});
+
     int keyId = noKeyId;
     if (state.key)
         for (int i = 0; auto& k : allKeys())
@@ -163,13 +166,10 @@ void NotesView::update()
     if (state.key && state.key->otherScale != nullptr) keyId = 0;
     keyChoice.setTextWhenNone (state.key ? state.key->name() : juce::String());
     keyChoice.setSelected (keyId);
-    fold.setEnabled (state.key.has_value());
-    fold.setReasonWhenDisabled ("Choose a key first");
     fold.setToggleState (state.isFolded && state.key, juce::dontSendNotification);
 
     patternBar.update();
     swing.update();
-    noteTools.setEnabled (isOpen && ! canvas.notes().empty());
     rebuildRows();
 
     if (isOther)
@@ -196,6 +196,26 @@ void NotesView::update()
     const std::pair ends (state.shown.length(), state.shown.playedTo());
     if (std::exchange (shownEnds, ends) != ends) { updateLimits(); ruler.repaint(); }
     notesChanged();
+}
+
+/** Every tool stays in its place. One that has nothing to work on is dimmed and says why. */
+void NotesView::updateTools()
+{
+    const auto* p = state.shown.item();
+    const bool isOpen = p != nullptr, isShared = isOpen && p->channels.size() > 1, hasNotes = isOpen && ! canvas.notes().empty();
+    const auto allow = [&] (auto& tool, bool isUseful, const char* reason)
+    {
+        tool.setEnabled (isUseful);
+        tool.setReasonWhenDisabled (isOpen ? reason : noPattern);
+    };
+
+    tools.setEnabled (isOpen);
+    snapChoice.setEnabled (isOpen);
+    allow (laneChoice, isShared, "Only one track plays this pattern");
+    allow (ghosts, isShared, "Only one track plays this pattern");
+    allow (fold, isOpen && state.key, "Choose a key first");
+    allow (quantize, hasNotes, "Write some notes first");
+    allow (noteTools, hasNotes, "Write some notes first");
 }
 
 void NotesView::notesChanged()

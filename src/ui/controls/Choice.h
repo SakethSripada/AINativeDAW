@@ -21,6 +21,8 @@ public:
 
     /** For one that chooses a page, so that it doesn't outweigh what is on the page. */
     void setQuiet (bool q)                  { isQuiet = q; repaint(); }
+    /** Why none of them can be chosen, shown in its tooltip and in the hint bar while it is disabled. */
+    void setReasonWhenDisabled (juce::String r)     { reason = std::move (r); }
 
     /** For one that chooses the character of a device. The face of the chosen option, with ink on it. */
     void setChosenFace (const Shade& s)     { chosenFace = s; repaint(); }
@@ -37,6 +39,7 @@ public:
 
 private:
     std::vector<Option> options;
+    juce::String reason;
     int selected = 0, hovered = -1;
     bool isQuiet = false, fillsWidth = false;
     Shade chosenFace = shade::onFace;

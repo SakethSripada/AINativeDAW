@@ -28,16 +28,28 @@ struct WheelTurn
 class WheelSteps
 {
 public:
-    explicit WheelSteps (double pointsForStep = 12.0) : each (pointsForStep) {}
+    /** What a turn that isn't smooth says. Windows measures how far the wheel went, and sends parts of a notch for fine
+        wheels and touchpads. Elsewhere each is a notch, and its size only tells how fast it was. */
+    enum class Notches { whole, measured };
+
+   #if JUCE_WINDOWS
+    static constexpr auto ofSystem = Notches::measured;
+   #else
+    static constexpr auto ofSystem = Notches::whole;
+   #endif
+
+    static constexpr double notch = 120.0 * 0.5 / 256.0;        // as JUCE passes on the 120 units that Windows has for one
+
+    explicit WheelSteps (double pointsForStep = 12.0, Notches n = ofSystem) : each (pointsForStep), notches (n) {}
 
     /** Up is positive. What a touchpad sends after the fingers have left it doesn't count. */
     int next (const juce::MouseWheelDetails& details)
     {
         const WheelTurn turn (details);
         if (details.isInertial || turn.up == 0.0) return 0;
-        if (! turn.isSmooth) return turn.up > 0.0 ? 1 : -1;
+        if (! turn.isSmooth && notches == Notches::whole) return turn.up > 0.0 ? 1 : -1;
 
-        rest += turn.up * WheelTurn::points / each;
+        rest += turn.isSmooth ? turn.up * WheelTurn::points / each : turn.up / notch;
         const int whole = (int) rest;
         rest -= whole;
         return whole;
@@ -45,5 +57,6 @@ public:
 
 private:
     double each, rest = 0.0;
+    Notches notches;
 };
 }

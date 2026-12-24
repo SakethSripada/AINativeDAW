@@ -7,6 +7,7 @@
 #include "ui/theme/Kinds.h"
 #include "ui/theme/TrackColors.h"
 #include <catch2/catch_test_macros.hpp>
+#include <numeric>
 #include <set>
 
 using namespace daw;
@@ -151,25 +152,72 @@ TEST_CASE ("sharps, flats and naturals are drawn although the typeface has none"
     CHECK (textWidth (utf8 ("C\xe2\x99\xaf minor"), TextStyle::body) > textWidth ("C minor", TextStyle::body));
 }
 
-TEST_CASE ("glass is drawn once for its size, and pictures of many sizes stay within a budget", "[ui][look]")
+TEST_CASE ("devices of nearly the same hue have signs that can be told apart where they are small", "[ui][look]")
+{
+    constexpr int side = 16;        // around a sign of 13 points, as the browser shows them
+    struct Sign { std::string_view id; juce::Colour hue; std::vector<float> ink; };
+    std::vector<Sign> signs;
+
+    for (auto& [id, look] : DeviceLook::all())
+    {
+        const auto picture = pictureOf (side, side, [&, glyph = look.glyph] (juce::Graphics& g) { g.setColour (juce::Colours::white); drawGlyph (g, glyph, { 8.0f, 8.0f }, 13.0f); });
+        Sign sign { id, look.accent, {} };
+        for (int i = 0; i < side * side; ++i) sign.ink.push_back (picture.getPixelAt (i % side, i / side).getFloatAlpha());
+        signs.push_back (std::move (sign));
+    }
+
+    const auto shared = [] (const Sign& a, const Sign& b) { return std::inner_product (a.ink.begin(), a.ink.end(), b.ink.begin(), 0.0); };
+    const auto distance = [] (juce::Colour a, juce::Colour b)
+    {
+        return std::abs (a.getRed() - b.getRed()) + std::abs (a.getGreen() - b.getGreen()) + std::abs (a.getBlue() - b.getBlue());
+    };
+
+    for (auto& a : signs)
+        for (auto& b : signs)
+        {
+            if (a.id >= b.id || distance (a.hue, b.hue) >= 80) continue;
+            INFO (a.id << " and " << b.id);
+            CHECK (shared (a, b) / std::sqrt (shared (a, a) * shared (b, b)) < 0.7);
+        }
+}
+
+TEST_CASE ("plates and glass cover all pixels at every density, and are not copied from pictures", "[ui][look]")
 {
     LookAndFeel theme;
-    const auto& look = DeviceLook::of ("filter");
-    auto& cache = ImageCache::get();
-    cache.clear();
+    ImageCache::get().clear();
 
-    const auto draw = [&] (int width) { return pictureOf (width, 400, [&] (juce::Graphics& g) { drawGlass (g, { 0, 0, width, 400 }, look); }); };
-    const auto first = draw (300);
-    const int kept = cache.size();
-    CHECK (isSame (first, draw (300)));
-    CHECK (cache.size() == kept);
+    for (auto* id : { "filter", "bass808", "instrument", "compressor", "reverb", "saturator" })
+        for (const float scale : { 1.0f, 1.25f, 1.5f, 1.75f, 2.0f })
+            for (const bool isGlass : { false, true })
+            {
+                INFO (id << (isGlass ? ", glass, " : ", plate, ") << scale);
+                const auto& look = DeviceLook::of (id);
+                const juce::Rectangle<int> area (0, 0, 60, 231);
+                const auto over = [&] (juce::Colour behind)
+                {
+                    return pictureOf (130, 470, [&] (juce::Graphics& g)
+                    {
+                        g.fillAll (behind);
+                        g.addTransform (juce::AffineTransform::translation (3.0f, 1.0f).scaled (scale));
+                        g.reduceClipRegion (area);
+                        if (isGlass) drawGlass (g, area, look); else drawPlate (g, area, look);
+                    });
+                };
 
-    // As while a window is made larger, one pixel after another.
-    for (int i = 0; i < 160; ++i) draw (300 + i);
-    CHECK (cache.pixels() <= ImageCache::mostPixels);
-    CHECK (cache.size() > 20);
-    cache.clear();
-    CHECK (cache.pixels() == 0);
+                // What lies behind would show wherever two rows meet inside a pixel.
+                const auto light = over (juce::Colours::white), dark = over (juce::Colours::black);
+                const auto pixels = (area.translated (3, 1).toFloat() * scale).getSmallestIntegerContainer();
+                int seen = 0, jumps = 0;
+                for (int y = pixels.getY(); y < pixels.getBottom(); ++y)
+                {
+                    for (int x : { pixels.getX(), 40, pixels.getRight() - 1 }) seen += light.getPixelAt (x, y) != dark.getPixelAt (x, y);
+                    if (y > pixels.getY()) jumps += std::abs (light.getPixelAt (40, y).getGreen() - light.getPixelAt (40, y - 1).getGreen()) > 8;
+                }
+                CHECK (seen == 0);
+                if (isGlass || (look.texture != Texture::wood && look.texture != Texture::grille)) CHECK (jumps == 0);
+            }
+
+    CHECK (ImageCache::get().size() == 0);
 }
 
 TEST_CASE ("glass is dark, lit from below by its device", "[ui][look]")
@@ -186,24 +234,30 @@ TEST_CASE ("glass is dark, lit from below by its device", "[ui][look]")
 TEST_CASE ("a plate painted in parts is the same as in one go", "[ui][look]")
 {
     LookAndFeel theme;
-    for (auto* id : { "filter", "wavetable", "delay", "reverb", "eq", "compressor", "drum" })
-    {
-        INFO (id);
-        const auto& look = DeviceLook::of (id);
-        const juce::Rectangle<int> all (0, 0, 120, 90);
-        const auto whole = pictureOf (120, 90, [&] (juce::Graphics& g) { drawPlate (g, all, look); });
-        const auto parts = pictureOf (120, 90, [&] (juce::Graphics& g)
+    for (auto* id : { "filter", "wavetable", "delay", "reverb", "eq", "compressor", "drum", "instrument", "saturator" })
+        for (const float scale : { 1.0f, 1.25f, 1.5f, 2.0f })
         {
-            for (int y = 0; y < 90; y += 17)
+            INFO (id << " at " << scale);
+            const auto& look = DeviceLook::of (id);
+            const juce::Rectangle<int> all (0, 0, 120, 90);
+            const auto draw = [&] (const std::function<void (juce::Graphics&)>& paint)
             {
-                const juce::Graphics::ScopedSaveState state (g);
-                g.reduceClipRegion (0, y, 120, 17);
-                drawPlate (g, all, look);
-            }
-        });
-        CHECK (isSame (whole, parts));
-        CHECK (whole.getPixelAt (60, 45).isOpaque());
-    }
+                return pictureOf ((int) (120.0f * scale), (int) (90.0f * scale), [&] (juce::Graphics& g) { g.addTransform (juce::AffineTransform::scale (scale)); paint (g); });
+            };
+
+            const auto whole = draw ([&] (juce::Graphics& g) { drawPlate (g, all, look); });
+            const auto parts = draw ([&] (juce::Graphics& g)
+            {
+                for (int y = 0; y < 90; y += 17)
+                {
+                    const juce::Graphics::ScopedSaveState state (g);
+                    g.reduceClipRegion (0, y, 120, 17);
+                    drawPlate (g, all, look);
+                }
+            });
+            CHECK (isSame (whole, parts));
+            CHECK (whole.getPixelAt (60, 45).isOpaque());
+        }
 }
 
 TEST_CASE ("a knob's cap differs by its device, and its arc is as long as its value", "[ui][look]")

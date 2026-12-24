@@ -84,6 +84,7 @@ private:
 
     void update();
     void updateAudio();
+    void updateTools();
     void rebuildRows();
     NotesToShow whatToShow() const;
     void look (NotesPlace);

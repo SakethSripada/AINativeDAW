@@ -25,7 +25,7 @@ const std::map<std::string_view, DeviceLook>& DeviceLook::all()
         { "drum",       { rgb (0xf0cd4c), 0.07f, Cap::candy, Texture::plain, "M3 8a9 4 0 1 0 18 0a9 4 0 1 0 -18 0zM3 8v8a9 4 0 0 0 18 0V8" } },
         { "kit",        { rgb (0xe9c463), 0.07f, Cap::metal, Texture::plain, "M6 15a6 6 0 1 0 12 0a6 6 0 1 0 -12 0zM2 5h6M16 5h6M5 5v15M19 5v15M12 12v6M9 15h6" } },
         { "sampler",    { rgb (0xff86a8), 0.08f, Cap::slate, Texture::plain, "M3 10v4M6.6 6v12M10.2 9v6M13.8 3v18M17.4 8v8M21 11v2" } },
-        { "slicer",     { rgb (0xf77f95), 0.08f, Cap::slate, Texture::plain, "M8 3v18M16 3v18M3.5 10v4M12 7v10M20.5 9v6" } },
+        { "slicer",     { rgb (0xf77f95), 0.08f, Cap::slate, Texture::plain, lucide::slice } },
         { "instrument", { rgb (0xdcb27c), 0.10f, Cap::bone, Texture::wood, "M4 20V9c0-4 3-6 6.5-6S16 6 16 9s4 2 4 6v5zM4 15h16M8 15v5M12 15v5M16 15v5" } },
         { "epiano",     { rgb (0xf5c08a), 0.08f, Cap::bone, Texture::plain, "M3 5h4v6H3zM7 8h9M16 5c1 2 1 4 0 6M20.5 5.5v5M8 20l3-7" } },
         { "mallet",     { rgb (0xdcae5c), 0.10f, Cap::bone, Texture::wood, "M3 14h18v4H3zM7 18v3M17 18v3M12.5 9 19 3M8.5 9.5a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0z" } },
@@ -95,10 +95,16 @@ Shade DeviceLook::glass() const     { return { rgb (0x0d0e10).interpolatedWith (
 Shade DeviceLook::face() const      { return { accent.interpolatedWith (juce::Colours::white, 0.10f), accent.interpolatedWith (juce::Colours::black, 0.07f) }; }
 juce::Colour DeviceLook::heading() const    { return color::text2.interpolatedWith (accent, 0.35f); }
 
-juce::Colour DeviceLook::plateAt (float fraction) const
+juce::Colour DeviceLook::plateAt (float fraction) const     { return plateAt (plate(), fraction); }
+
+juce::Colour DeviceLook::plateAt (const Shade& s, float fraction) const
 {
-    const auto s = plate();
     const auto c = s.top.interpolatedWith (s.bottom, juce::jlimit (0.0f, 1.0f, fraction));
-    return texture == Texture::weight ? c.interpolatedWith (juce::Colours::black, 0.20f * juce::jlimit (0.0f, 1.0f, (fraction - 0.4f) / 0.6f)) : c;
+    if (texture == Texture::weight) return c.interpolatedWith (juce::Colours::black, 0.20f * juce::jlimit (0.0f, 1.0f, (fraction - 0.4f) / 0.6f));
+    if (texture != Texture::dusk) return c;
+
+    // Cool light from above and warm light from below.
+    const float side = juce::jlimit (-1.0f, 1.0f, 2.0f * fraction - 1.0f);
+    return c.interpolatedWith (rgb (side < 0.0f ? 0xb4c4ee : 0xffd9b0), 0.05f * std::abs (side));
 }
 }

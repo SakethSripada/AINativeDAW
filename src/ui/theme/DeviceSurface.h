@@ -7,7 +7,7 @@
 namespace daw::ui
 {
 /** Fills an area with the plate and its texture. Only what has to be painted costs anything, so controls on the
-    plate don't need to know its color. */
+    plate don't need to know its color. The area has to be the same for all parts of a plate that are painted. */
 void drawPlate (juce::Graphics&, juce::Rectangle<int> whole, const DeviceLook&);
 
 /** The ground of a display: nearly black, lit from below, with a dark rim on top and a light lip at the bottom.

@@ -17,6 +17,11 @@ StepsView::StepsView (Workspace& w)
     toolRow.add (lengthChoice, { .group = 1, .importance = 3, .width = 70, .label = "Length" });
     toolRow.add (stepChoice,   { .group = 2, .importance = 2, .width = 62, .label = "Step" });
     toolRow.add (swing,        { .group = 3, .importance = 1 });
+    for (auto* choice : { &lengthChoice, &stepChoice })
+    {
+        choice->setReasonWhenDisabled ("Choose a pattern first");
+        choice->setTextWhenNone ("None");
+    }
     addChildComponent (empty);
     for (auto* bar : { &vertical, &horizontal })
     {
@@ -91,7 +96,9 @@ void StepsView::update()
     layout.length = isOpen ? p->length : 0;
     layout.bar = workspace.scene.barIn (shownPattern);
 
-    for (auto* c : std::initializer_list<juce::Component*> { &toolRow, &canvas, &velocity, &vertical, &horizontal }) c->setVisible (isOpen);
+    for (auto* c : std::initializer_list<juce::Component*> { &canvas, &velocity, &vertical, &horizontal }) c->setVisible (isOpen);
+    for (auto* choice : { &lengthChoice, &stepChoice }) choice->setEnabled (isOpen);
+    if (! isOpen) lengthChoice.setItems ({});
 
     if (isOpen)
     {
@@ -116,6 +123,7 @@ void StepsView::update()
 
     patternBar.update();
     swing.update();
+    toolRow.refit();        // the swing and its amount take more or less room
     canvas.rebuild();
     velocity.repaint();
     resized();

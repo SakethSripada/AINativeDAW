@@ -33,5 +33,7 @@ struct DeviceLook
 
     /** The plate's color at a place between its top (0) and its bottom (1). */
     juce::Colour plateAt (float fraction) const;
+    /** For many places, with what plate() returns. */
+    juce::Colour plateAt (const Shade&, float fraction) const;
 };
 }
