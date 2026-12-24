@@ -14,8 +14,10 @@ enum class NotePriority { last, low, high };
 class HeldNotes
 {
 public:
+    /** The pitch wheel stays where it is. */
     void clear()                    { count = 0; }
     bool isEmpty() const            { return count == 0; }
+    std::size_t size() const        { return count; }
 
     /** There must be one. */
     const NoteEvent& latest() const { return notes[count - 1]; }
@@ -46,6 +48,7 @@ public:
                 case NoteEvent::Type::off:      release (e.noteId); break;
                 case NoteEvent::Type::allOff:   clear(); break;
                 case NoteEvent::Type::noteBend: bend (e); break;
+                case NoteEvent::Type::pitchBend: wheel = e.bendSemitones; break;
                 case NoteEvent::Type::slide:    if (auto* note = find (e.noteId)) note->pitch = e.pitch; break;
                 default:                        break;
             }
@@ -57,6 +60,9 @@ public:
         if (auto* note = find (e.noteId))
             note->bendSemitones = e.bendSemitones;
     }
+
+    /** Where a key is now, with everything that bends it. Knows the pitch wheel only through take(). */
+    double pitchOf (const NoteEvent& note) const    { return (double) note.pitch + note.bendSemitones + wheel; }
 
     /** Null when the key isn't down. */
     NoteEvent* find (std::int32_t noteId)
@@ -93,5 +99,6 @@ public:
 private:
     std::array<NoteEvent, 128> notes;
     std::size_t count = 0;
+    float wheel = 0;                // in semitones
 };
 }

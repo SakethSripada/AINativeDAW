@@ -11,6 +11,52 @@ constexpr double early = 3.0;
 
 /** The most by which a pitch can move, either way. */
 constexpr double mostSemitones = 36;
+
+/** The most by which grains are made louder or softer, in power: 20 dB. */
+constexpr double mostGain = 100;
+
+/** How loud a stretch of audio becomes when grains of it follow each other at a distance. All in frames of the
+    reduced audio. */
+class GrainPower
+{
+public:
+    /** A grain around a place, with halves of a length, read at a speed. */
+    GrainPower (const VoicePitchTracker::Measured& audio, double centre, double half, double speed)
+        : reach (std::min ((int) half, (int) samples.size() / 2 - 1)), count (2 * reach + 1)
+    {
+        for (int n = -reach; n <= reach; ++n)
+        {
+            const double at = centre + n * speed;
+            const auto whole = (std::int64_t) std::floor (at);
+            samples[(std::size_t) (n + reach)] = GrainWindow::ramp ((float) (1.0 - std::abs (n) / half))
+                                                   * std::lerp (audio.at (whole), audio.at (whole + 1), (float) (at - (double) whole));
+        }
+    }
+
+    double at (double distance) const
+    {
+        // Each grain meets those before and after it.
+        double sum = likeness (0);
+        for (double lag = distance; lag < count; lag += distance)
+        {
+            const auto whole = (int) lag;
+            sum += 2.0 * std::lerp (likeness (whole), likeness (whole + 1), lag - whole);
+        }
+
+        return std::max (0.0, sum) / distance;
+    }
+
+private:
+    double likeness (int lag) const
+    {
+        float sum = 0;
+        for (int i = lag; i < count; ++i) sum += samples[(std::size_t) i] * samples[(std::size_t) (i - lag)];
+        return sum;
+    }
+
+    std::array<float, 2048> samples;
+    int reach, count;
+};
 }
 
 int PsolaVoice::latency (const VoicePitchTracker& tracker)
@@ -79,20 +125,34 @@ std::int64_t PsolaVoice::nearestMark (const PitchMarks& marks) const
     return nearest;
 }
 
-void PsolaVoice::launch (const LiveRecording& input, const PitchMarks& marks, const PitchHistory& history, const Motion& motion,
-                         std::int64_t mark, double before, double now)
+void PsolaVoice::launch (const SungInput& input, const Motion& motion, std::int64_t mark, double before, double now)
 {
+    const auto& marks = input.marks();
+    const auto& history = input.history();
     const double source = marks[mark].time, period = std::exp2 (history.at (source).octaves);
     const double midway = centre + 0.5 * period, ratio = ratioAt (history, motion, midway);
     const double speed = motion.formantSemitones == 0.0 ? 1.0 : std::exp2 (motion.formantSemitones / 12.0);
     const double shorter = std::max (1.0, speed);
     before = std::clamp (before / shorter, 1.0, std::max (1.0, centre - now));
 
-    // With more grains in each second the voice would get louder, and with shorter ones softer.
-    const auto gain = (float) std::sqrt (shorter / ratio);
+    float gain = 1;
+
+    if (ratio != 1.0 || speed != 1.0)
+    {
+        // The end of the grain may not have been sung yet. The periods before it are much the same.
+        const auto audio = input.pitch().measured();
+        const double length = period / audio.samplesPerFrame, latest = (now + latency (input.pitch())) / audio.samplesPerFrame - 2.0;
+        double middle = audio.frameAt (source);
+        middle -= length * std::ceil (std::max (0.0, middle + length - latest) / length);
+
+        const GrainPower sung (audio, middle, length, 1.0);
+        const double wanted = sung.at (length) + 1.0e-12;
+        const double moved = (speed == 1.0 ? sung : GrainPower (audio, middle, length / shorter, speed)).at (length / ratio) + 1.0e-12;
+        gain = (float) std::sqrt (std::clamp (wanted / moved, 1.0 / mostGain, mostGain));
+    }
 
     if (numGrains < grains.size())
-        grains[numGrains++] = { centre, source, before, period / shorter, speed, gain, mark, input.speedFor (speed) };
+        grains[numGrains++] = { centre, source, before, period / shorter, speed, gain, mark, input.sound().speedFor (speed) };
 
     if (std::exchange (isFirst, false)) fadeRest (0.0f, centre - before, before);
     lastMark = mark;
@@ -101,22 +161,25 @@ void PsolaVoice::launch (const LiveRecording& input, const PitchMarks& marks, co
     start = centre - period / shorter - early;
 }
 
-void PsolaVoice::launchDue (const LiveRecording& input, const PitchMarks& marks, const PitchHistory& history, const Motion& motion, double now)
+void PsolaVoice::launchDue (const SungInput& input, const Motion& motion, double now)
 {
+    const auto& marks = input.marks();
+    const auto& history = input.history();
+
     // The number of rounds has a limit only to be safe.
     for (int round = 0; round < 64; ++round)
     {
         if ((! isSinging && ! begin (marks, history, now)) || start > now) return;
 
         const double period = std::exp2 (history.at (centre).octaves);
-        if (isFirst) { launch (input, marks, history, motion, lastMark, period, now); continue; }
+        if (isFirst) { launch (input, motion, lastMark, period, now); continue; }
 
         // Without a shift, grains return to the places they came from.
         if (const auto next = lastMark + 1; next < marks.end() && marks[next].run == run && motion.formantSemitones == 0.0 && ratioAt (history, motion, centre) == 1.0)
         {
             const double before = marks[next].time - marks[lastMark].time;
             centre = lastCentre + before;
-            launch (input, marks, history, motion, next, before, now);
+            launch (input, motion, next, before, now);
             continue;
         }
 
@@ -130,7 +193,7 @@ void PsolaVoice::launchDue (const LiveRecording& input, const PitchMarks& marks,
             continue;
         }
 
-        launch (input, marks, history, motion, nearest, period, now);
+        launch (input, motion, nearest, period, now);
     }
 }
 
@@ -150,10 +213,11 @@ void PsolaVoice::renderGrain (Grain& g, const LiveRecording& input, double time,
     }
 }
 
-void PsolaVoice::render (const LiveRecording& input, const PitchMarks& marks, const PitchHistory& history, const Motion& motion,
-                         double time, int numSamples, float* left, float* right, float* rest)
+void PsolaVoice::render (const SungInput& input, const Motion& motion, double time, int numSamples, float* left, float* right, float* rest)
 {
-    if (history.isEmpty())
+    const auto& marks = input.marks();
+
+    if (input.history().isEmpty())
     {
         std::fill_n (rest, numSamples, 1.0f);
         return;
@@ -162,7 +226,7 @@ void PsolaVoice::render (const LiveRecording& input, const PitchMarks& marks, co
     // Short steps, so that the size of a chunk doesn't decide when a grain begins.
     for (int n = 0; n < numSamples; ++n)
     {
-        launchDue (input, marks, history, motion, time + n);
+        launchDue (input, motion, time + n);
         rest[n] = restAt (time + n);
     }
 
@@ -178,7 +242,7 @@ void PsolaVoice::render (const LiveRecording& input, const PitchMarks& marks, co
             g.isWhole = true;
         }
 
-        renderGrain (g, input, time, numSamples, left, right);
+        renderGrain (g, input.sound(), time, numSamples, left, right);
 
         if (g.centre + g.after <= time + numSamples) g = grains[--numGrains];
         else                                         ++i;

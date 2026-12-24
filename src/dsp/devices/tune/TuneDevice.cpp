@@ -54,7 +54,7 @@ void TuneDevice::reset()
     voice.reset();
     natural.reset();
     live.reset();
-    held.clear();
+    held = {};
 }
 
 void TuneDevice::setParameter (std::size_t index, float value)
@@ -121,7 +121,7 @@ void TuneDevice::render (const EffectFrame::Chunk& chunk, int start, int numSamp
     EffectFrame::Ramp rest;
     std::fill_n (left, numSamples, 0.0f);
     std::fill_n (right, numSamples, 0.0f);
-    natural.render (voice.sound(), voice.marks(), voice.history(), motion, time, numSamples, left, right, rest.data());
+    natural.render (voice, motion, time, numSamples, left, right, rest.data());
 
     for (int n = 0; n < numSamples; ++n)
     {

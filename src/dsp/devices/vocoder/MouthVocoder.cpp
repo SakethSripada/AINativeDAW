@@ -16,7 +16,7 @@ constexpr double usualLevel = 0.17;
 
 void MouthVocoder::prepare (double sampleRate)
 {
-    halvings = sampleRate > 120000 ? 2 : sampleRate > 60000 ? 2 : 1;
+    halvings = sampleRate > 120000 ? 3 : sampleRate > 60000 ? 2 : 1;
     rate = sampleRate / (1 << halvings);
     double delay = 0;
 

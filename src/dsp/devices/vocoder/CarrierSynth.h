@@ -66,7 +66,7 @@ private:
     std::array<UnisonOscillator::Config, 3> configs;    // for each wave
     std::array<float, 3> positions {};                  // in the tables
     VoicePool<Voice, maxNotes> voices;
-    Random random { 3 };
+    Random phases { 3 }, hiss { 7 };                    // two, as the phase of a note must not depend on when the noise was drawn
     double lastPitch = -1;
     float wheel = 0;
     bool hasPlayed = false;

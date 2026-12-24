@@ -157,6 +157,7 @@ TEST_CASE ("tune sings what the key and the played notes allow", "[dsp][tune]")
     CHECK (end ({}, inC, { low }) == Approx (67).margin (0.03));                          // the nearest G
     CHECK (end ({}, inC, { low, high }) == Approx (57).margin (0.03));                    // A is nearer than G
     CHECK (end ({ { "played", 2 } }, inC, { high }) == Approx (69).margin (0.03));
+    CHECK (end ({ { "played", 2 } }, inC, { high, { .type = NoteEvent::Type::pitchBend, .bendSemitones = -2 } }) == Approx (67).margin (0.03));
     CHECK (end ({ { "played", 0 } }, inC, { high }) == Approx (62).margin (0.03));
     CHECK (end ({ { "reference", 452.9f } }) == Approx (61.5).margin (0.03));
 }

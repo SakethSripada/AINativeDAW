@@ -34,13 +34,13 @@ double PitchCorrector::choose (double pitch, const Settings& s, const HeldNotes&
     };
 
     if (! held.isEmpty() && s.played == Played::exact)
-        return held.latest().pitch + held.latest().bendSemitones;
+        return held.pitchOf (held.latest());
 
     if (! held.isEmpty() && s.played == Played::anyOctave)
     {
         held.forEach ([&] (const NoteEvent& e)
         {
-            const double note = e.pitch + e.bendSemitones, octave = 12.0 * std::round ((pitch - note) / 12.0);
+            const double note = held.pitchOf (e), octave = 12.0 * std::round ((pitch - note) / 12.0);
             for (double other : { -12.0, 0.0, 12.0 }) consider (note + octave + other);
         });
         return nearest;

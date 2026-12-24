@@ -32,7 +32,8 @@ void CarrierSynth::prepare (double rate)
 void CarrierSynth::reset()
 {
     voices.reset();
-    random = Random (3);
+    phases = Random (3);
+    hiss = Random (7);
     lastPitch = -1;
     wheel = 0;
     hasPlayed = false;
@@ -45,7 +46,7 @@ CarrierSynth::Voice& CarrierSynth::start (double pitch, float velocity, const Se
     v = {};
     v.isOn = v.isHeld = true;
     v.velocity = velocity;
-    v.oscillator.start (configs[(std::size_t) s.wave], 0.0f, 1.0f, random);
+    v.oscillator.start (configs[(std::size_t) s.wave], 0.0f, 1.0f, phases);
     v.pitch.jumpTo (s.glideSeconds > 0 && lastPitch >= 0 ? lastPitch : pitch);
     v.pitch.glideTo (pitch, (std::int64_t) (s.glideSeconds * sampleRate), 0);
     lastPitch = pitch;
@@ -97,7 +98,7 @@ void CarrierSynth::beginTick (Voice& v, const Settings& s)
     {
         // Another wave that goes on at the same phase.
         const auto old = v.oscillator;
-        v.oscillator.startFrom (old, config, random);
+        v.oscillator.startFrom (old, config, phases);
     }
 
     const float wanted = v.isHeld ? v.velocity : 0.0f;
@@ -153,7 +154,7 @@ void CarrierSynth::render (const Settings& s, float* left, float* right, int wit
     if (s.noise > 0.0f && loudest > 0.0f)
         for (int n = 0; n < numSamples; ++n)
         {
-            const float x = random.bipolar() * loudest * s.noise * noteGain * 1.7f;
+            const float x = hiss.bipolar() * loudest * s.noise * noteGain * 1.7f;
             left[n] += x;
             right[n] += x;
         }

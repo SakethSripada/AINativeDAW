@@ -13,8 +13,21 @@ constexpr double silence = 0.0004;                      // -68 dBFS
 // How alike two periods must be to begin and to go on as a note.
 constexpr double clearEnough = 0.84, stillClear = 0.65;
 
+/** A rough voice stumbles over single periods without ending. For so many seconds it goes on at the pitch it had,
+    as long as two periods are a little alike and about as long as before. */
+constexpr double barelyClear = 0.1, roughness = 0.06, longestDoubt = 0.05;
+
 /** Every pitch halves or doubles far less often than it is measured wrongly. */
 constexpr double farJump = 7.0 / 12.0;
+
+/** Where the mouth lifts the second harmonic far above the first, a voice nearly repeats after half a period.
+    Noise and movement make two periods less alike, never much more, so a clear gain gives the whole period away.
+    A pitch that has been going on is given up less easily. */
+bool isTruePeriod (SelfSimilarity::Summit longer, SelfSimilarity::Summit shorter, bool isShorterKnown)
+{
+    const double times = longer.lag / shorter.lag, unlike = 1.0 - shorter.height, rest = 1.0 - longer.height;
+    return times < 3.2 && std::abs (times - std::round (times)) < 0.04 * times && unlike - rest > 0.012 && rest < (isShorterKnown ? 0.2 : 0.35) * unlike;
+}
 }
 
 void VoicePitchTracker::prepare (double sampleRate, VoiceRange range)
@@ -56,7 +69,7 @@ void VoicePitchTracker::reset()
     untilHop = hopLength;
     frames = samples = 0;
     period = 0;
-    jumps = 0;
+    jumps = unclear = 0;
     latest = {};
 }
 
@@ -104,16 +117,18 @@ std::optional<double> VoicePitchTracker::findPeriod() const
     // The first that is nearly as high as the highest, as later ones are multiples of the period. One
     // that goes on where the voice was needs less, and wins if it is clearer than the first.
     double chosen = 0, height = 0;
+    bool isKnown = false;
 
     similarity->forEachPeak (shortestLag, longestLag, [&] (std::size_t lag)
     {
         const auto top = similarity->exactSummit (lag);
         const bool goesOn = latest.isVoiced && std::abs (std::log2 (top.lag / period)) < 0.12;
 
-        if (top.height >= (goesOn ? 0.8 : 0.9) * highest && (chosen == 0.0 || (goesOn && top.height > height + 0.03)))
+        if (top.height >= (goesOn ? 0.8 : 0.9) * highest && (chosen == 0.0 || (goesOn && top.height > height + 0.03) || isTruePeriod (top, { chosen, height }, isKnown)))
         {
             chosen = top.lag;
             height = top.height;
+            isKnown = goesOn;
         }
     });
 
@@ -142,11 +157,13 @@ VoicePitchTracker::Fine VoicePitchTracker::refine (double lag) const
         return 2.0 * both / (here + there);
     };
 
-    auto nearest = (std::int64_t) std::lround (lag);
+    auto nearest = (int) std::lround (lag);
     double before = likeness (nearest - 1), middle = likeness (nearest), after = likeness (nearest + 1);
 
-    // The pitch may have moved since the middle of the long window.
-    for (int step = 0; step < 6 && (before > middle || after > middle) && nearest > 3; ++step)
+    // The pitch may have moved since the middle of the long window, and no period of a rough voice is quite like the next.
+    const int most = std::max (6, nearest / 25);
+
+    for (int step = 0; step < most && (before > middle || after > middle) && nearest > 3; ++step)
     {
         if (after > before)
         {
@@ -177,19 +194,27 @@ void VoicePitchTracker::analyse()
     PitchReading next { std::max (latest.time + 1.0, now - 0.5 * (double) factor * period), latest.period, 0, false };
 
     if (similarity->measure (recent.data()) && similarity->level() > silence)
-        if (const auto found = findPeriod())
+    {
+        // The periods in the long window can differ too much when a voice is rough. Then the last one is tried again.
+        const auto found = findPeriod();
+
+        if (found || latest.isVoiced)
         {
-            const auto fine = refine (*found);
+            const auto fine = refine (found.value_or (period));
             const bool isFar = latest.isVoiced && std::abs (std::log2 (fine.lag / period)) > farJump;
             jumps = isFar ? jumps + 1 : 0;
 
-            if (fine.clarity > (latest.isVoiced ? stillClear : clearEnough))
+            const bool isClear = found && fine.clarity > (latest.isVoiced ? stillClear : clearEnough);
+            unclear = isClear ? 0 : unclear + 1;
+
+            if (isClear || (latest.isVoiced && fine.clarity > barelyClear && std::abs (fine.lag / period - 1.0) < roughness && unclear * hopLength < longestDoubt * rate * factor))
             {
                 // A single reading that jumps is a mistake; the second one is a new note.
-                if (jumps != 1) period = fine.lag;
+                if (jumps != 1 && isClear) period = fine.lag;
                 next = { std::max (latest.time + 1.0, fine.centre * factor - filterDelay()), period * factor, (float) std::min (1.0, fine.clarity), true };
             }
         }
+    }
 
     if (! next.isVoiced) jumps = 0;
     latest = next;

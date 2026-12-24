@@ -76,5 +76,6 @@ private:
     PitchReading latest;
     double period = 0;                                  // in frames
     int jumps = 0;                                      // readings in a row that were far from the last pitch
+    int unclear = 0;                                    // readings in a row that were hardly alike
 };
 }

@@ -68,9 +68,7 @@ void HarmonyDevice::prepare (const Setup& setup)
 
 void HarmonyDevice::reset()
 {
-    for (auto& v : voices)
-        v.heldNote = 0;
-
+    held = {};
     applyParameters();
     frame.reset();
     input.reset();
@@ -113,6 +111,7 @@ void HarmonyDevice::applyParameters()
     leadGain.setTarget (gainOf (values[lead]));
     speechGain.setTarget (values[consonants] * 0.01f);
     frame.setParameters (100.0f, values[output], values[bypass] >= 0.5f);
+    shareNotes();
 
     for (std::size_t i = 0; i < numVoices; ++i)
     {
@@ -125,39 +124,48 @@ void HarmonyDevice::applyParameters()
     }
 }
 
-/** Held notes go to the voices that are on, one each. */
 void HarmonyDevice::takeEvents (int before)
 {
-    bool hasChanged = false;
+    if (events.empty() || events.front().sampleOffset >= before) return;
+    held.take (events, before);
+    applyParameters();
+}
 
-    for (; ! events.empty() && events.front().sampleOffset < before; events = events.subspan (1))
+/** The keys that were pressed last go to the voices that are on, one each. A key keeps its voice for as long as it
+    is among them, and an earlier one sounds again when there is room for it. */
+void HarmonyDevice::shareNotes()
+{
+    std::array<std::int32_t, numVoices> wanted {};
+    std::size_t numOn = 0, numWanted = 0, tooMany = 0;
+    for (std::size_t i = 0; i < numVoices; ++i) numOn += setting (i, on) >= 0.5f;
+    if (held.size() > numOn) tooMany = held.size() - numOn;
+
+    held.forEach ([&] (const NoteEvent& e)
     {
-        const auto& e = events.front();
+        if (tooMany > 0) --tooMany;
+        else             wanted[numWanted++] = e.noteId;
+    });
 
-        for (std::size_t i = 0; i < numVoices; ++i)
-        {
-            auto& v = voices[i];
-            const bool isOurs = v.heldNote != 0 && v.heldNote == e.noteId;
-
-            if (e.type == NoteEvent::Type::on && v.heldNote == 0 && setting (i, on) >= 0.5f)
-            {
-                v.heldNote = e.noteId;
-                v.heldPitch = e.pitch + e.bendSemitones;
-                hasChanged = true;
-                break;
-            }
-
-            if (e.type == NoteEvent::Type::slide && isOurs) v.heldPitch = e.pitch;
-
-            if (e.type == NoteEvent::Type::allOff || (e.type == NoteEvent::Type::off && isOurs))
-            {
-                v.heldNote = 0;
-                hasChanged = true;
-            }
-        }
+    for (std::size_t i = 0; i < numVoices; ++i)
+    {
+        const auto kept = std::find (wanted.begin(), wanted.end(), voices[i].heldNote);
+        if (voices[i].heldNote == 0 || kept == wanted.end() || setting (i, on) < 0.5f) voices[i].heldNote = 0;
+        else                                                                           *kept = 0;
     }
 
-    if (hasChanged) applyParameters();
+    for (const auto id : wanted)
+        if (id != 0)
+            for (std::size_t i = 0; i < numVoices; ++i)
+                if (voices[i].heldNote == 0 && setting (i, on) >= 0.5f)
+                {
+                    voices[i].heldNote = id;
+                    break;
+                }
+
+    // A voice that has lost its key fades away on the last pitch it had.
+    for (auto& v : voices)
+        if (const auto* note = held.find (v.heldNote))
+            v.heldPitch = held.pitchOf (*note);
 }
 
 /** Semitones between the note the singer means and the one that a voice should sing. */
@@ -214,8 +222,9 @@ void HarmonyDevice::processChunk (EffectFrame::Chunk& chunk)
 {
     for (int done = 0; done < chunk.numSamples;)
     {
-        const int count = std::min (chunk.numSamples - done, input.untilReading());
         takeEvents (chunk.start + done + 1);
+        int count = std::min (chunk.numSamples - done, input.untilReading());
+        if (! events.empty()) count = std::min (count, events.front().sampleOffset - chunk.start - done);
         input.write (chunk.audio[0] + done, chunk.audio[1] + done, count);
         render (chunk, done, count);
         done += count;
@@ -261,7 +270,7 @@ void HarmonyDevice::render (const EffectFrame::Chunk& chunk, int start, int numS
         rest.values.fill (0);
         sungLeft.values.fill (0);
         sungRight.values.fill (0);
-        if (! isSilent) v.singer.render (input.sound(), input.marks(), input.history(), v.motion, time, numSamples, sungLeft.data(), sungRight.data(), rest.data());
+        if (! isSilent) v.singer.render (input, v.motion, time, numSamples, sungLeft.data(), sungRight.data(), rest.data());
 
         for (int n = 0; n < numSamples; ++n)
         {

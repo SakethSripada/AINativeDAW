@@ -30,7 +30,7 @@ public:
 private:
     /** Everything goes in pieces of this size, so that halving the rate always comes out even. */
     static constexpr int piece = 16;
-    static constexpr int mostHalvings = 2;
+    static constexpr int mostHalvings = 3;
 
     void processPiece (const Settings&);
     void processFrame (float voice, float& left, float& right, const Settings&);

@@ -55,6 +55,7 @@ private:
 
     void applyParameters();
     void takeEvents (int before);
+    void shareNotes();
     void updateVoices (bool isFirst);
     double intervalFor (std::size_t voice, double note) const;
     void processChunk (EffectFrame::Chunk&);
@@ -70,7 +71,8 @@ private:
     keysetting::Key key;
     std::array<Voice, numVoices> voices;
     LinearSmoother leadGain, speechGain;
-    std::span<const NoteEvent> events;
+    HeldNotes held;
+    std::span<const NoteEvent> events;                          // of this block that are still to come
     Transport song;
 };
 }

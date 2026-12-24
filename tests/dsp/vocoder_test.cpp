@@ -145,6 +145,43 @@ TEST_CASE ("vowels stay the same when a synth sings them", "[dsp][vocoder]")
         }
 }
 
+TEST_CASE ("the mouth sounds the same at every sample rate", "[dsp][vocoder]")
+{
+    const auto levels = [] (double sampleRate, Vowel vowel)
+    {
+        const SungNote note { .start = 0.1, .length = 0.9, .pitch = 45, .vowel = vowel };
+        const auto sung = Singer { .sampleRate = sampleRate }.sing (std::span (&note, 1), 1.1);
+        const NoteEvent key { .noteId = 1, .pitch = 33 };
+        auto device = prepared (withDefaults (create, { { "engine", 1 }, { "detune", 0 }, { "noise", 0 }, { "consonants", 0 } }), { sampleRate, 512 });
+        const auto out = inTime (*device, sung.audio, std::span (&key, 1));
+        const std::vector<float> middle (out.left.begin() + (long) (0.4 * sampleRate), out.left.begin() + (long) (0.9 * sampleRate));
+        std::vector<double> found;
+
+        for (double hertz : { 300.0, 700.0, 1220.0, 2300.0, 3600.0 })
+        {
+            double energy = 1.0e-12;
+            for (int h = (int) (hertz * 0.88 / 55.0); h <= (int) (hertz * 1.12 / 55.0); ++h) energy += std::pow (10.0, levelAt (middle, h * 55.0, sampleRate) / 10.0);
+            found.push_back (10.0 * std::log10 (energy));
+        }
+
+        return found;
+    };
+
+    for (auto vowel : { vowelAh, vowelOo })
+    {
+        const auto usual = levels (48000, vowel);
+        for (double sampleRate : { 44100.0, 96000.0, 176400.0, 192000.0 })
+        {
+            const auto other = levels (sampleRate, vowel);
+            for (std::size_t i = 0; i < usual.size(); ++i)
+            {
+                INFO ("F1 " << vowel.formants[0] << " at " << sampleRate << ", band " << i);
+                CHECK (other[i] == Approx (usual[i]).margin (3.5));
+            }
+        }
+    }
+}
+
 TEST_CASE ("the mouth can be made bigger and smaller", "[dsp][vocoder]")
 {
     const auto shifted = [] (const Factory& engine, float semitones)

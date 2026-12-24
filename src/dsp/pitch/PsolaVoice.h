@@ -1,7 +1,6 @@
 #pragma once
 
-#include "dsp/grain/GrainSource.h"
-#include "dsp/pitch/PitchMarks.h"
+#include "dsp/pitch/SungInput.h"
 
 namespace daw::dsp
 {
@@ -9,7 +8,8 @@ namespace daw::dsp
     overlap and add. A grain of two periods is cut around each mark, and the grains are laid down
     at the new distance. Sound without a pitch, such as breath and consonants, isn't touched.
 
-    Where the pitch is left alone, the grains add up to exactly what they were cut from. */
+    Where the pitch is left alone, the grains add up to exactly what they were cut from. Elsewhere they are
+    as loud as the singer was, although the vowel may be weak where the new harmonics fall. */
 class PsolaVoice
 {
 public:
@@ -28,7 +28,7 @@ public:
 
     /** Adds up to maxChunk samples to the outputs, the first of them at a time in the recording. Fills
         `rest` with how much of the unchanged sound belongs beside it. */
-    void render (const LiveRecording&, const PitchMarks&, const PitchHistory&, const Motion&,
+    void render (const SungInput&, const Motion&,
                  double time, int numSamples, float* left, float* right, float* rest);
 
 private:
@@ -44,10 +44,10 @@ private:
     };
 
     double ratioAt (const PitchHistory&, const Motion&, double time) const;
-    void launchDue (const LiveRecording&, const PitchMarks&, const PitchHistory&, const Motion&, double until);
+    void launchDue (const SungInput&, const Motion&, double until);
     bool begin (const PitchMarks&, const PitchHistory&, double now);
     std::int64_t nearestMark (const PitchMarks&) const;
-    void launch (const LiveRecording&, const PitchMarks&, const PitchHistory&, const Motion&, std::int64_t mark, double before, double now);
+    void launch (const SungInput&, const Motion&, std::int64_t mark, double before, double now);
     void renderGrain (Grain&, const LiveRecording&, double time, int numSamples, float* left, float* right) const;
     void fadeRest (float target, double from, double length);
 

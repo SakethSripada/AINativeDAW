@@ -145,3 +145,47 @@ TEST_CASE ("four harmony voices cost little", "[dsp][harmony]")
     std::cout << "harmony: delay " << 1000.0 * device->latencySamples() / rate << " ms, four voices cost " << cost << " %\n";
     CHECK (cost < 8.0);
 }
+
+TEST_CASE ("harmony follows keys that overlap, and bends", "[dsp][harmony]")
+{
+    using Type = NoteEvent::Type;
+    const SungNote long1 { .start = 0.1, .length = 2.7, .pitch = 57 };
+    const auto sung = Singer {}.sing (std::span (&long1, 1), 3.0);
+    const auto levelIn = [&] (const Stereo& out, double from, double to) { return 10.0 * std::log10 (powerOf (std::span (out.left).subspan ((std::size_t) (from * rate), (std::size_t) ((to - from) * rate))) / ((to - from) * rate)); };
+
+    // The new chord goes down 10 ms before the old one is let go.
+    const NoteEvent chords[] { { .noteId = 1, .pitch = 60 }, { .noteId = 2, .pitch = 64 }, { .sampleOffset = 48000, .noteId = 3, .pitch = 62 }, { .sampleOffset = 48000, .noteId = 4, .pitch = 65 },
+                               { .type = Type::off, .sampleOffset = 48480, .noteId = 1 }, { .type = Type::off, .sampleOffset = 48480, .noteId = 2 } };
+    auto two = prepared (withDefaults (create, { { "mode", 2 }, { "lead", -60 } }));
+    const auto out = inTime (*two, sung.audio, chords);
+    CHECK (levelIn (out, 1.4, 2.4) == Approx (levelIn (out, 0.4, 0.9)).margin (2));
+
+    const auto after = [&] (std::vector<NoteEvent> notes)
+    {
+        auto one = prepared (withDefaults (create, alone));
+        set (*one, "mode", 2);
+        return meanOf (pitchesOf (inTime (*one, sung.audio, notes).left, rate, 2.0, 2.7));
+    };
+
+    const NoteEvent first { .noteId = 1, .pitch = 60 }, second { .sampleOffset = 24000, .noteId = 2, .pitch = 64 };
+    CHECK (after ({ first, second }) == Approx (64).margin (0.04));
+    CHECK (after ({ first, second, { .type = Type::off, .sampleOffset = 60000, .noteId = 2 } }) == Approx (60).margin (0.04));      // the first is still down
+    CHECK (after ({ first, { .type = Type::pitchBend, .sampleOffset = 24000, .bendSemitones = 2 } }) == Approx (62).margin (0.04));
+    CHECK (after ({ first, { .type = Type::noteBend, .sampleOffset = 24000, .noteId = 1, .bendSemitones = -1 } }) == Approx (59).margin (0.04));
+}
+
+TEST_CASE ("a harmony voice is as loud as the singer at every interval", "[dsp][harmony]")
+{
+    for (auto vowel : { vowelAh, vowelEe, vowelOo })
+        for (double pitch : { 45.0, 60.0, 64.0, 72.0, 76.0 })
+            for (float interval : { -12.0f, 4.0f, 7.0f, 12.0f })
+            {
+                const SungNote note { .start = 0.05, .length = 0.9, .pitch = pitch, .vibratoCents = 30, .vowel = vowel };
+                const auto sung = Singer {}.sing (std::span (&note, 1), 1.0);
+                auto device = prepared (withDefaults (create, alone));
+                set (*device, "mode", 1);
+                set (*device, "voice1.interval", interval);
+                INFO ("F1 " << vowel.formants[0] << ", sung " << pitch << ", interval " << interval);
+                CHECK (levelChange (sung.audio.left, inTime (*device, sung.audio).left) == Approx (-3.01).margin (1.0));        // the pan law in the middle
+            }
+}
