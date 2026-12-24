@@ -38,6 +38,7 @@ private:
     double scale = 1.0;                         // pixels of the screen for one of ours
     juce::Point<float> origin;                  // of the canvas after a whole pixel of the screen
     Place place;                                // that is in the picture
+    bool isZooming = false;                     // the picture would be of no use for the next paint
     juce::RectangleList<int> stale;             // parts that have to be painted again
 
     juce::Rectangle<int> onScreen (juce::Rectangle<int>) const;

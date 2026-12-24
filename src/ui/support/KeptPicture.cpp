@@ -33,6 +33,7 @@ std::optional<juce::Point<int>> KeptPicture::follow()
 {
     const auto now = placeNow();
     const auto before = std::exchange (place, now);
+    if (before.axis.ticksPerPixel != now.axis.ticksPerPixel) isZooming = true;
     const auto area = canvas.getLocalBounds();
     const double across = (before.axis.origin - now.axis.origin) / now.axis.ticksPerPixel;
     const juce::Point<int> by (juce::roundToInt (across), before.top - now.top), byOnScreen (juce::roundToInt (by.x * scale), juce::roundToInt (by.y * scale));
@@ -67,6 +68,11 @@ std::optional<juce::Point<int>> KeptPicture::follow()
 void KeptPicture::paint (juce::Graphics& g)
 {
     const auto area = canvas.getLocalBounds();
+
+    // At another scale all of it is new, and in the middle of a zoom so will be the next one. It is
+    // painted straight to the screen, and into the picture once it stands still.
+    if (std::exchange (isZooming, false) && stale.containsRectangle (area)) return canvas.paintEntireComponent (g, true);
+
     const PixelGrid grid (g);
     const double wanted = grid.scale();
     const int width = juce::jmax (1, (int) std::ceil (area.getWidth() * wanted + grid.origin().x)), height = juce::jmax (1, (int) std::ceil (area.getHeight() * wanted + grid.origin().y));

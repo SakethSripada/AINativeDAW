@@ -397,13 +397,19 @@ void Scene::readClips (const std::vector<int>& numbers)
     }
 
     if (! gone.empty()) std::erase_if (clipItems, [&] (auto& c) { return gone.count (c.number) > 0; });
-    std::stable_sort (clipItems.begin(), clipItems.end(), [] (auto& a, auto& b) { return std::pair (a.start, a.number) < std::pair (b.start, b.number); });
+    // Nearly all are in order, so each is only taken back to its place, which moves far fewer of them than sorting.
+    const auto isLess = [] (const ClipItem& a, const ClipItem& b) { return std::pair (a.start, a.number) < std::pair (b.start, b.number); };
+    for (auto c = clipItems.begin(); c != clipItems.end(); ++c)
+        if (c != clipItems.begin() && isLess (*c, *std::prev (c)))
+            std::rotate (std::upper_bound (clipItems.begin(), c, *c, isLess), c, std::next (c));
     indexClips();
 }
 
 void Scene::indexClips()
 {
     clipPlaces.clear();
+    songEnd = 0;
+    for (auto& c : clipItems) songEnd = std::max (songEnd, c.end());
     for (auto& p : patternItems) p.uses = 0;
 
     for (std::size_t i = 0; i < clipItems.size(); ++i)
@@ -480,17 +486,9 @@ const ClipItem* Scene::clipAt (int patternNumber, Ticks t) const
     return nullptr;
 }
 
-Ticks Scene::length() const
-{
-    Ticks end = 0;
-    for (auto& c : clipItems) end = std::max (end, c.end());
-    return end;
-}
-
 notation::BarMap Scene::barsIn (int pattern) const
 {
-    const ClipItem* first = nullptr;
-    for (auto& c : clipItems) if (c.pattern == pattern && pattern != 0 && (first == nullptr || c.start < first->start)) first = &c;
-    return notation::BarMap ({ { 1, barMap.at (first != nullptr ? first->start : 0).meter } });
+    const auto first = pattern != 0 ? std::find_if (clipItems.begin(), clipItems.end(), [=] (auto& c) { return c.pattern == pattern; }) : clipItems.end();
+    return notation::BarMap ({ { 1, barMap.at (first != clipItems.end() ? first->start : 0).meter } });
 }
 }

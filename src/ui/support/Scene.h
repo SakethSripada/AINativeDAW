@@ -136,7 +136,7 @@ public:
     const ClipItem* clipAt (int pattern, Ticks) const;
 
     /** Where the last clip ends. */
-    Ticks length() const;
+    Ticks length() const                                    { return songEnd; }
 
     /** The first bar's length, which grids are measured in. */
     Ticks bar() const                                       { return ticksPerBar; }
@@ -170,6 +170,7 @@ private:
     std::vector<daw::songtime::TempoChange> tempoList { {} };
     juce::String songMeter, songKey;
     int editions = 0;
+    Ticks songEnd = 0;
 
     bool isSend (int device) const;
     void readTracks();
