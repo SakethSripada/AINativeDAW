@@ -3,6 +3,7 @@
 #include "devices/SampleLoader.h"
 #include "devices/TableFile.h"
 #include "dsp/synth/TableSource.h"
+#include "sampled/Packs.h"
 #include "ui/devices/faces/Bass808Face.h"
 #include "ui/devices/faces/DrumFace.h"
 #include "ui/devices/faces/InstrumentFace.h"
@@ -159,4 +160,39 @@ TEST_CASE ("the controls that a recorded sound doesn't have are gray", "[ui][dev
             ++seen;
         }
     CHECK (seen == 8);
+}
+
+TEST_CASE ("the strings of a recorded guitar light up where they are played", "[ui][devices][faces][instrument]")
+{
+    const juce::TemporaryFile packs ("packs");
+    const auto folder = packs.getFile().getChildFile ("mine");
+    REQUIRE (folder.createDirectory());
+    REQUIRE (devices::writeTableFile (*dsp::tableFromFormula ("partials 7: 1/h^(1+x)").table, folder.getChildFile ("a.wav")));
+    REQUIRE (folder.getChildFile ("Guitar.sfz").replaceWithText ("<region> sample=a.wav lokey=40 hikey=88 pitch_keycenter=60\n"));
+    REQUIRE (folder.getChildFile ("pack.json").replaceWithText (R"({ "name": "Mine", "version": "1", "sounds": [ { "name": "Guitar", "file": "Guitar.sfz", "category": "guitar" } ] })"));
+    const auto before = sampled::packFolder();
+    sampled::setPackFolder (packs.getFile().getFullPathName().toStdString());
+
+    {
+        FaceBench b ("instrument");
+        b.run ("d1.sound = 'mine/Guitar'");
+        devices::waitForSamples (b.session.project().edit());
+        b.frame->refresh();
+        auto& stage = b.display<StageDisplay>();
+        CHECK (dynamic_cast<InstrumentFace&> (b.face()).sounds().keyRange() == "E2 to E6");
+        CHECK (stage.litStrings().empty());
+
+        test::playNotes (b.device(), { 40, 57 });                       // the open lowest string, and the third from above at a fret
+        b.frame->refresh();
+        juce::Thread::sleep (20);
+        b.frame->refresh();
+        REQUIRE (stage.litStrings().size() == 2);
+        CHECK (stage.litStrings()[0].string == 0);
+        CHECK (stage.litStrings()[0].from == 0.0f);
+        CHECK (stage.litStrings()[1].string == 3);
+        CHECK (stage.litStrings()[1].from > 0.1f);
+    }
+
+    sampled::setPackFolder (before);
+    packs.getFile().deleteRecursively();
 }
