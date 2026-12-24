@@ -64,7 +64,7 @@ struct LibraryFixture : UiFixture
     }
 
     Workspace& w()              { return view->state(); }
-    LibraryView& library()      { return *view->browser(); }
+    LibraryView& library()      { return *view->library(); }
     juce::ListBox& list()       { return library().sounds().box(); }
 
     static int rowIn (const std::vector<SoundRow>& rows, const juce::String& text)

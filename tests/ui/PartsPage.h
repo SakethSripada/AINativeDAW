@@ -5,7 +5,7 @@
 #include "ui/controls/Fader.h"
 #include "ui/controls/Knob.h"
 #include "ui/controls/Meter.h"
-#include "ui/controls/TabBar.h"
+#include "ui/controls/TabStrip.h"
 #include "ui/devices/ParameterControls.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/TrackColors.h"
@@ -237,6 +237,6 @@ private:
     ui::Fader fader { named ("Level"), ui::Fader::Direction::vertical }, rail { named ("Level"), ui::Fader::Direction::horizontal };
     ui::CheckBox check { "Keep the tempo" }, unchecked { "Loop" };
     juce::TextEditor field;
-    ui::TabBar tabs { { { ui::Icon::steps, "Steps", "F6" }, { ui::Icon::notes, "Notes", "F7" }, { ui::Icon::mixer, "Mixer", "F9" } } };
+    ui::TabStrip tabs { { { ui::Icon::steps, "Steps", "F6" }, { ui::Icon::notes, "Notes", "F7" }, { ui::Icon::mixer, "Mixer", "F9" } } };
 };
 }

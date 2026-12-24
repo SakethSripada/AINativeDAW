@@ -3,6 +3,8 @@
 #include "commands/Session.h"
 #include "engine/Transport.h"
 #include "library/PresetText.h"
+#include "ui/support/Destination.h"
+#include "ui/support/EditorTarget.h"
 #include "ui/support/Hints.h"
 #include "ui/support/Levels.h"
 #include "ui/support/Marks.h"
@@ -14,7 +16,6 @@
 namespace daw::ui
 {
 enum class Tool { pointer, draw, slice, mute };
-enum class Editor { steps, notes, mixer, devices };
 
 /** What the views of one open project share. */
 class Workspace final : private commands::Session::Listener, private Selection::Listener
@@ -37,6 +38,7 @@ public:
     {
         virtual ~Listener() = default;
         virtual void sceneChanged (int /*parts*/) {}        // a set of Scene::Part
+        virtual void targetChanged() {}                     // after the scene and the selection, which it follows from
         virtual void toolChanged() {}
         virtual void marksChanged() {}
         virtual void recordingChanged() {}
@@ -52,10 +54,22 @@ public:
     const Marks& marks() const              { return currentMarks; }
     void setMarks (Marks);
 
-    std::function<void (Editor)> onOpenEditor;
-    std::function<void (TimeRange)> onReveal;               // brings a part of the song into view
+    /** The editor for what a track plays: Steps for drums, and Notes for melodies and recordings.
+        For one that plays nothing itself there is only the song. */
+    View viewFor (int track) const;
+
+    /** Goes to a place: selects what it names, brings its view to the front and shows it there. */
+    void open (const Destination&);
+
+    /** Goes to what a step has just added: a track or clip in the editor for it, an effect in its chain. */
+    void openAdded (const std::vector<commands::Change>&);
+
+    /** Shows a place if its view is open anyway. Nothing comes to the front and nothing is selected. */
+    void reveal (const Destination& d)      { if (onGo) onGo (d, false); }
+
+    std::function<void (const Destination&, bool toFront)> onGo;        // how the window does both
     std::function<void (AutomationKey)> onShowAutomation;   // opens its lane in the arrangement
-    std::function<void (int modulator, const std::optional<AutomationKey>& moved)> onShowModulator;     // in the Devices editor, with a control it moves
+    std::function<void (int modulator, const std::optional<AutomationKey>& moved)> onShowModulator;     // in the Sound and effects view, with a control it moves
     std::function<void (const presets::Preset*)> onAudition;    // plays a preset next to the project; null stops it
     std::function<void (juce::String)> onProblem;           // a sentence for the hint bar
     std::function<void (juce::String)> onDone;              // the same for something that can't be seen otherwise
@@ -81,13 +95,27 @@ public:
 
     void report (const Error&);
 
-    //==============================================================================
-    /** Makes a track or the master current, and shows a pattern that it plays. */
-    void selectTrack (int number);
+    /** Undo goes back to the track and clip that were shown when the step was made, and redo to what it changes. What
+        is taken back or brought back comes into view in the song. */
+    void undo();
+    void redo();
 
-    /** The pattern to show for a track: the current one if it plays the track, else the one
-        under the playhead, else any of them, else 0. */
-    int patternFor (int track) const;
+    //==============================================================================
+    /** What the editors show. The pattern of the selection is that of this. */
+    const EditorTarget& target() const      { return shown; }
+
+    /** Whether a pattern is what became of another, because the first note was written or taken back.
+        For an editor that stays as it is then. */
+    bool isSameClip (int pattern, int other) const;
+
+    /** Makes a track or the master current, and shows a clip that it plays, or a new one. */
+    void selectTrack (int number)           { selection.setTrack (number); }
+
+    /** Offers a new clip on the track of the one that is shown, at the next free place from the playhead on. */
+    void addClip();
+
+    /** Of the new clip that is shown. */
+    void setLoopOfNewClip (Ticks);
 
     /** The lane of the current pattern to edit: the current track's, or if a group is current
         the first melody (or the first lane) in it. 0 without a pattern. */
@@ -105,14 +133,31 @@ private:
     juce::ListenerList<Listener> listeners;
     Tool currentTool = Tool::pointer;
     Marks currentMarks;
+    EditorTarget shown, announced;
+
+    struct Place { EditorTarget target; std::vector<int> clips; };
+    std::map<int, Place> placesBefore;      // each step that can be undone, by its revision
+    std::optional<Place> placeBeforeDrag;
+
+    void goBackTo (const Place&);
+    void revealChanged (const std::vector<commands::Change>&, bool shouldSelect);
+
+    struct Written { NewClip from; int clip = 0, pattern = 0; };
+    std::optional<Written> written;         // the new clip that got its first note last, and what it became
+
+    int follow (int track, const std::vector<int>& clips, int pattern);
+    void show (EditorTarget);
+    void announce();
+    EditorTarget targetOn (int track) const;
+    EditorTarget targetOf (const ClipItem&, int track) const;
+    EditorTarget targetOf (const NewClip&, int track) const;
+    EditorTarget targetNow (int parts);
+    std::optional<NewClip> newClipOn (int track, Ticks at) const;
 
     void projectChanged (const commands::Step&) override;
     void projectPreviewed (const std::vector<commands::Change>&) override;
     void apply (const std::vector<commands::Change>&);
     void selectionChanged() override;
-
-    /** The clip in the editors: the selected one, or else the one of its pattern at the playhead. 0 for none. */
-    int currentClip() const;
 
     JUCE_DECLARE_WEAK_REFERENCEABLE (Workspace)
 

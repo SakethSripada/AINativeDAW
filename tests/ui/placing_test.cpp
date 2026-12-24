@@ -185,7 +185,7 @@ TEST_CASE ("a file dropped on a row of Steps replaces what it plays, and below t
     const int group = f.w().scene.trackList().front().parent == 0 ? f.w().scene.trackList().front().number : 0;
     const auto kick = std::ranges::find (f.w().scene.trackList(), juce::String ("Kick"), &TrackItem::name)->number;
     REQUIRE (group > 0);
-    f.view->editors().show (Editor::steps);
+    f.view->views().open (View::steps);
     f.w().selection.selectClip (1, group, 0);
     auto& steps = f.in<StepsCanvas>();
     const auto hits = f.get ("p1");

@@ -24,10 +24,10 @@ struct Writing : UiFixture
         REQUIRE (problem.empty());
         view->setSize (1600, 1000);
         view->state().selectTrack (1);
-        view->editors().show (Editor::notes);
+        view->views().open (View::notes);
     }
 
-    NotesView& notesView()                  { return dynamic_cast<NotesView&> (*view->editors().currentPane()); }
+    NotesView& notesView()                  { return dynamic_cast<NotesView&> (*view->views().pane (View::notes)); }
     const NoteList& notes()                 { return view->state().scene.pattern (1)->notes.at (1); }
     std::string value (Ref ref, std::string_view property)      { return commands::Registry::get().findProperty (ref.kind, property)->get (session.project(), ref); }
 
@@ -89,7 +89,9 @@ TEST_CASE_METHOD (Writing, "chords from the menu keep to the key", "[ui][notes][
 
 TEST_CASE_METHOD (Writing, "swing is chosen for the song, a pattern and a track", "[ui][writing][swing]")
 {
-    SwingButton button (view->state());
+    ShownNotes shown (view->state());
+    shown.update();
+    SwingButton button (view->state(), shown);
     REQUIRE (choose (button.menu(), "Song>67 %, triplets"));
     CHECK (value ({ Kind::song, 0 }, "swing") == "67%");
     REQUIRE (choose (button.menu(), "This pattern>30 %"));
@@ -126,7 +128,7 @@ TEST_CASE ("the piano roll's toolbar fits the narrowest window", "[ui][notes][wr
 
     std::vector<juce::Component*> controls;
     for (auto* c : f.notesView().getChildren()) if (c->isVisible() && c->getBottom() <= size::toolbar) controls.push_back (c);
-    REQUIRE (controls.size() == 10);
+    REQUIRE (controls.size() == 11);
 
     for (auto* c : controls)
         for (auto* other : controls)
@@ -171,8 +173,8 @@ TEST_CASE_METHOD (Writing, "MIDI files are dropped on tracks and beside them", "
 TEST_CASE ("steps of an arpeggiator are drawn with the mouse", "[ui][devices][writing]")
 {
     Writing f ("k = track.add('Keys'); d = device.add(k, 'arp'); d.pattern = 'x x x x'");
-    f.view->editors().show (Editor::devices);
-    auto* shown = dynamic_cast<DevicesView&> (*f.view->editors().currentPane()).panel (1);
+    f.view->views().open (View::sound);
+    auto* shown = dynamic_cast<DevicesView&> (*f.view->views().pane (View::sound)).panel (1);
     REQUIRE (shown != nullptr);
     auto& panel = *shown;
     panel.refresh();

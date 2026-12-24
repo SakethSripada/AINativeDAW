@@ -23,7 +23,7 @@ struct Beat : LibraryFixture
     {
         w().selectTrack (drums);
         w().selection.selectClip (1, drums, w().scene.clip (1)->pattern);
-        view->editors().show (Editor::steps);
+        view->views().open (View::steps);
     }
 
     std::vector<int> rowsOfSteps() const
@@ -63,13 +63,28 @@ TEST_CASE ("adding a sound: it is chosen, heard, added, selected and open, in on
     const auto sound = commands::soundOf (f.session.project(), *f.session.project().track (made));
     REQUIRE (sound);
     CHECK (toJuce (sound->name) == name);
-    CHECK (f.view->editors().isOpenNow());
-    CHECK (f.view->editors().current() == Editor::notes);
+    CHECK (f.view->views().isInFront (View::notes));
     CHECK (f.kept.recent().size() == 1);
     CHECK (f.state.lastPlace == "bass");
 
     REQUIRE (f.session.undo());
     CHECK (LibraryFixture::textOf (f) == before);
+}
+
+TEST_CASE ("the plus button asks for a sound, and what is chosen goes below the current track", "[ui][picker]")
+{
+    LibraryFixture f ("track.add('A'); track.add('B')");
+    f.w().selectTrack (1);
+    f.view->perform (Action::addTrack);
+    CHECK (f.numTracks() == 2);                             // nothing is added before it is chosen
+    auto* picker = f.view->picker();
+    REQUIRE (picker != nullptr);
+    picker->searchField().setText ("Glass Bell");
+    REQUIRE (picker->sounds().chooseFirst (false));
+    picker->addChosen (false);
+    REQUIRE (f.numTracks() == 3);
+    CHECK (f.w().scene.trackList()[1].number == f.w().selection.track());
+    CHECK (f.view->views().isInFront (View::notes));
 }
 
 TEST_CASE ("the picker is worked with the keyboard alone, and the song hears none of it", "[ui][picker]")
@@ -141,7 +156,7 @@ TEST_CASE_METHOD (Beat, "a drum added from Steps becomes a row of its beat", "[u
     picker.addChosen (false);
 
     REQUIRE (rowsOfSteps().size() == 2);
-    CHECK (view->editors().current() == Editor::steps);
+    CHECK (view->views().isInFront (View::steps));
     CHECK (w().selection.track() == rowsOfSteps().back());
 }
 
@@ -203,7 +218,7 @@ TEST_CASE ("an effect goes behind the device it was asked for", "[ui][picker]")
     REQUIRE (chain.size() == 4);
     CHECK (chain[2].type == "reverb");
     CHECK (f.w().selection.device() == chain[2].number);
-    CHECK (f.view->editors().current() == Editor::devices);
+    CHECK (f.view->views().isInFront (View::sound));
 }
 
 TEST_CASE ("an effect is only offered its own presets", "[ui][picker]")

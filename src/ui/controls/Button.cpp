@@ -17,6 +17,28 @@ int Button::idealWidth() const
     return 16 + juce::roundToInt (textWidth (label, isHeading ? TextStyle::strong : TextStyle::body)) + (icon != Icon::none ? juce::roundToInt (iconSize) + 5 : 0);
 }
 
+void Button::setMenu (std::function<juce::PopupMenu()> make)
+{
+    makeMenu = std::move (make);
+    onClick = [this] { makeMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (170).withStandardItemHeight (24)); };
+}
+
+void Button::addTo (juce::PopupMenu& menu)
+{
+    const auto name = label.isNotEmpty() ? label : getName();
+    if (makeMenu) return menu.addSubMenu (name, makeMenu(), isEnabled());
+
+    juce::PopupMenu::Item row (name);
+    row.setEnabled (isEnabled()).setTicked (getToggleState()).setAction ([safe = juce::Component::SafePointer (this)] { if (safe != nullptr) safe->triggerClick(); });
+    menu.addItem (std::move (row));
+}
+
+juce::String Button::getTooltip()
+{
+    const auto tip = juce::Button::getTooltip();
+    return isEnabled() || reason.isEmpty() ? tip : (tip.isNotEmpty() ? tip.upToFirstOccurrenceOf ("\n", false, false) : getName()) + "\n" + reason;
+}
+
 void Button::paintButton (juce::Graphics& g, bool isOver, bool isDown)
 {
     const auto area = getLocalBounds().toFloat();

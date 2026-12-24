@@ -41,6 +41,9 @@ public:
     /** How a thing is heard at a time of the computer's clock, in milliseconds. */
     SoundPlayer::Request requestFor (const LibraryItem&, double now) const;
 
+    /** A preset by itself, made while it plays. */
+    static SoundPlayer::Request requestFor (const presets::Preset&, const commands::PhraseFit&);
+
 private:
     Workspace& workspace;
     SoundPlayer& player;

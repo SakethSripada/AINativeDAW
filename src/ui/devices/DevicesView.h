@@ -24,6 +24,7 @@ public:
     std::optional<Caption> caption() const override;
     bool canPerform (Action) const override;
     void performAction (Action) override;
+    void reveal (const Destination& d) override     { showDevice (d.device); }
     bool stepBack() override;
 
     void paint (juce::Graphics&) override;

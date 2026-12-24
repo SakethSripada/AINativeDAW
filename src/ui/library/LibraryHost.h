@@ -8,13 +8,9 @@
 
 namespace daw::ui
 {
-inline constexpr int libraryWidth = 280;
-
 /** What the library and the picker look like when they are opened again, also in another project. */
 struct LibraryState
 {
-    bool isOpen = true;
-    int width = libraryWidth;
     std::set<juce::String> openBranches { "drums" };
     Previews::Settings preview;
     std::string lastPlace;                      // the kind that was picked from last

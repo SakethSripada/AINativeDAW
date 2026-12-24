@@ -26,8 +26,7 @@ DevicesView::DevicesView (Workspace& w) : workspace (w), pane (w, *this)
         if (m == nullptr) return;
         const auto home = commands::channelOf (workspace.session.project(), *m);
         const int channel = home.kind == Kind::master ? masterChannel : home.number;
-        if (workspace.selection.track() != channel) workspace.selectTrack (channel);
-        if (workspace.onOpenEditor) workspace.onOpenEditor (Editor::devices);
+        workspace.open ({ .view = View::sound, .track = channel });
 
         // The control that was just connected stays where the pointer is, although the modulator opens in front of it.
         const auto* control = moved ? controlFor (*moved) : nullptr;

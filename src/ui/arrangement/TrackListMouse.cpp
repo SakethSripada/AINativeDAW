@@ -221,7 +221,7 @@ void TrackList::cure (int number)
     switch (why.cause)
     {
         case Cause::noInstrument:   servicesOf (*this).pick ({ .what = PickerRequest::What::changeSound, .track = number, .from = localAreaToGlobal (placesOf (*row, *t).silence) }); break;
-        case Cause::pluginMissing:  if (workspace.onOpenEditor) workspace.onOpenEditor (Editor::devices); break;
+        case Cause::pluginMissing:  workspace.open ({ .view = View::sound }); break;
         case Cause::muted:          workspace.setProperty (trackRef (why.by != 0 ? why.by : number), "mute", "off"); break;
         case Cause::otherSoloed:    unsoloAll(); break;
         case Cause::levelDown:      workspace.setProperty (trackRef (number), "vol", "0"); break;

@@ -23,11 +23,11 @@ struct Sound : UiFixture
         view->setVisible (true);
         view->setSize (1600, 1000);
         view->state().selectTrack (1);
-        view->editors().show (Editor::devices);
+        view->views().open (View::sound);
         frame();
     }
 
-    DevicesView& devices()          { return dynamic_cast<DevicesView&> (*view->editors().currentPane()); }
+    DevicesView& devices()          { return dynamic_cast<DevicesView&> (*view->views().pane (View::sound)); }
     ModulationPane& pane()          { return devices().modulation(); }
     Workspace& state()              { return view->state(); }
 

@@ -12,9 +12,10 @@ TEST_CASE ("the parts of the window lie apart, also in the smallest one", "[ui][
     for (const auto [width, height] : { std::pair (1600, 1000), std::pair (1100, 700) })
     {
         view.setSize (width, height);
-        CHECK (view.song().getX() == size::gutter);
-        CHECK (view.getWidth() - view.song().getRight() == size::gutter);
-        CHECK (view.editors().getY() - view.song().getBottom() == size::gutter);
+        const auto areaOf = [&] (View v) { auto* g = view.layoutHost().groupOf (v); return view.getLocalArea (g->getParentComponent(), g->getBounds()); };
+        CHECK (areaOf (View::song).getX() == size::gutter);
+        CHECK (view.getWidth() - areaOf (View::song).getRight() == size::gutter);
+        CHECK (areaOf (View::steps).getY() - areaOf (View::song).getBottom() == size::gutter);
 
         auto* bar = test::UiFixture::find<TransportBar> (view);
         REQUIRE (bar != nullptr);
@@ -35,7 +36,7 @@ TEST_CASE ("the round corners of the window's parts don't take the mouse", "[ui]
     auto& view = *window.view;
     view.setSize (1600, 1000);
     view.setVisible (true);
-    const auto song = view.song().getBounds();
+    const auto song = view.getLocalArea (&view.song(), view.song().getLocalBounds());
     const auto picture = view.createComponentSnapshot (view.getLocalBounds(), true, 1.0f);
 
     for (const auto corner : { song.getTopLeft(), song.getBottomRight().translated (-1, -1) })

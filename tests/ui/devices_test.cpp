@@ -37,11 +37,11 @@ struct Rack : UiFixture
         REQUIRE (problem.empty());
         view->setSize (1600, 1000);
         view->state().selectTrack (1);
-        view->editors().show (Editor::devices);
+        view->views().open (View::sound);
         frame();
     }
 
-    DevicesView& devices()                  { return dynamic_cast<DevicesView&> (*view->editors().currentPane()); }
+    DevicesView& devices()                  { return dynamic_cast<DevicesView&> (*view->views().pane (View::sound)); }
     DevicePanel& panel (int device)         { return *devices().panel (device); }
     DeviceView& body (int device)           { return *panel (device).body(); }
     void frame()                            { for (auto& d : view->state().scene.devicesOn (1)) if (auto* p = devices().panel (d.number)) p->refresh(); }
@@ -531,9 +531,9 @@ TEST_CASE ("the waves of a device show how it changed them", "[ui][devices]")
         // The device stops sending when nobody looks.
         auto& tap = shown.processor<dsp::HasWaves>()->waveTap();
         CHECK (tap.isActive());
-        rack.view->editors().show (Editor::mixer);
+        rack.view->views().open (View::mixer);
         rack.view->state().selectTrack (2);
-        rack.view->editors().show (Editor::devices);
+        rack.view->views().open (View::sound);
         rack.frame();
         CHECK_FALSE (tap.isActive());
     }

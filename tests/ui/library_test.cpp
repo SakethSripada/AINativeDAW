@@ -251,20 +251,63 @@ TEST_CASE ("an example is in the key that the song's notes are in, and says so",
     CHECK (previews.describe (LibraryFixture::sound ("Glass Bell")).contains ("D minor"));
 }
 
-TEST_CASE ("the library makes room in a narrow window until it is asked for", "[ui][library]")
+TEST_CASE ("the library is open at first where there is room, and then stays as it was left", "[ui][library]")
 {
     LibraryFixture f;
     CHECK (f.library().isVisible());
     f.view->setSize (1100, 700);
-    CHECK_FALSE (f.library().isVisible());
-
-    f.view->perform (Action::toggleBrowser);
     CHECK (f.library().isVisible());
+    f.view->perform (Action::toggleBrowser);
+    CHECK_FALSE (f.library().isVisible());
     f.view->setSize (1600, 1000);
-    CHECK (f.library().isVisible());
-    f.view->perform (Action::toggleBrowser);
     CHECK_FALSE (f.library().isVisible());
-    CHECK_FALSE (f.state.isOpen);
+}
+
+TEST_CASE ("nothing in the library takes something away by Enter or a double click", "[ui][library]")
+{
+    LibraryFixture f ("b = track.add('Bass'); device.add(b, 'wavetable'); clip.add(b, at=1, len=1bar, notes='C2@1')");
+    auto& list = f.library().sounds();
+
+    for (auto* name : { "Glass Bell", "kick_dusty_01", "keys_loop", "Reverb" })
+    {
+        INFO (name);
+        f.library().searchFor (name);
+        const auto before = LibraryFixture::textOf (f);
+        REQUIRE (list.chooseFirst());
+        CHECK (LibraryFixture::textOf (f) == before);               // a click only plays it
+
+        for (bool isEnter : { true, false })
+        {
+            const int row = list.chosenRow();
+            if (isEnter) f.list().keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
+            else f.list().getListBoxModel()->listBoxItemDoubleClicked (row, f.event (f.list(), { 40, 4 }, { 40, 4 }, juce::ModifierKeys::leftButtonModifier, 2));
+            INFO (f.said);
+            CHECK (f.said.isEmpty());
+            CHECK (LibraryFixture::textOf (f) != before);
+            CHECK (f.instruments (1) == std::vector<std::string> { "wavetable" });
+            CHECK (f.clipsOn (1) == 1);
+            f.view->perform (Action::undo);
+            CHECK (LibraryFixture::textOf (f) == before);
+        }
+    }
+}
+
+TEST_CASE ("a drum from the library joins the drums, and an instrument goes to an empty track", "[ui][library]")
+{
+    LibraryFixture f ("k = track.add('Kick'); device.add(k, 'drum'); g = track.group('Drums', [k]); track.add('Lead')");
+    f.w().selectTrack (3);
+    f.library().searchFor ("Glass Bell");
+    REQUIRE (f.library().sounds().chooseFirst());
+    f.library().sounds().addChosen (false);
+    CHECK (f.instruments (3) == std::vector<std::string> { "wavetable" });
+
+    f.library().searchFor ("snare_tight");
+    REQUIRE (f.library().sounds().chooseFirst());
+    f.library().sounds().addChosen (false);
+    const auto* added = f.w().scene.track (f.w().selection.track());
+    REQUIRE (added != nullptr);
+    CHECK (added->parent == 2);
+    CHECK (f.view->views().isInFront (View::steps));
 }
 
 TEST_CASE ("the library says that files of the project are missing", "[ui][library]")

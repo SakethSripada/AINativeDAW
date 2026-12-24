@@ -282,7 +282,7 @@ void Picker::addInput (const recording::AudioInput& input)
 
     inputList.close();
     workspace.recording.setSource (track, input.id);
-    adding::go (workspace, { .view = View::notes, .track = track });
+    workspace.open ({ .view = View::notes, .track = track });
     close();
 }
 

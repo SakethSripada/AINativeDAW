@@ -14,7 +14,6 @@ namespace daw::ui
 class LibraryView final : public Pane, private library::SoundLibrary::Listener, private commands::Session::Listener, private juce::ChangeListener
 {
 public:
-    static constexpr int usualWidth = libraryWidth, narrowest = 220, widest = 460;
     using State = LibraryState;
     using Host = LibraryHost;
 
