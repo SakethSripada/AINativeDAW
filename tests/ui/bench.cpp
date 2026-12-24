@@ -2,6 +2,7 @@
 #include "FaceShots.h"
 #include "InstrumentFaceShots.h"
 #include "LookPage.h"
+#include "MixerShots.h"
 #include "PaintMarks.h"
 #include "PanelShots.h"
 #include "PartsPage.h"
@@ -36,6 +37,7 @@
     daw_ui_bench chords <folder> [device]   draws the faces of the instruments, quiet and while a chord plays
     daw_ui_bench chords              times each frame of those faces while a chord plays
     daw_ui_bench areas              times painting each editor, the arrangement and the window by themselves
+    daw_ui_bench mixer              times the mixer with 100 strips whose meters move, and with a folder draws it
     daw_ui_bench autosave           times what an autosave and starting an export cost with 100 tracks and 2000 clips
 
     Everything is drawn by JUCE's software renderer into an image, as on Linux. Times on a
@@ -652,6 +654,77 @@ int measureAuditions()
     return 0;
 }
 
+int saveMixerShots (const juce::File& folder)
+{
+    folder.createDirectory();
+    MixerShots::saveAll ([&] (juce::Component& c, const juce::String& name, float scale) { save (c, folder.getChildFile (name + ".png"), scale); });
+    return 0;
+}
+
+/** Only what each frame marks is painted, as a window does. */
+int measureMixer()
+{
+    juce::String script;
+    for (int t = 1; t <= 100; ++t)
+        script << "t" << t << "x = track.add('Track " << t << "')\ndevice.add(t" << t << "x, 'compressor')\ndevice.add(t" << t << "x, 'eq')\n";
+    script << "r = track.add('Reverb')\ndevice.add(r, 'reverb')\n";
+    for (int t = 1; t <= 100; t += 2) script << "send.add(t" << t << "x, to=r, level=-12dB)\n";
+    UiFixture ui { script.toStdString() };
+    if (! ui.problem.empty()) { std::cerr << ui.problem << "\n"; return 1; }
+    auto& view = *ui.view;
+    auto& levels = view.state().levels;
+    view.setSize (1600, 1000);
+    view.views().open (ui::View::mixer);
+    view.views().maximize (ui::View::mixer, true);
+    auto& mixer = dynamic_cast<ui::MixerView&> (*view.views().pane (ui::View::mixer));
+
+    for (const float scale : { 1.0f, 2.0f })
+        for (const auto width : { ui::StripWidth::narrow, ui::StripWidth::normal })
+        {
+            ui::MixerChoices choices;
+            choices.width = width;
+            mixer.setChoices (choices);
+            std::cout << "\nat " << scale << "x, strips of " << (int) width << "\n" << juce::String().paddedRight (' ', 44) << "   median      95%      max\n";
+            Painter painter (mixer, scale);
+            painter.paint (mixer.getLocalBounds());
+            PaintMarks marks (mixer);
+            Times update { "frame with every meter moving, update", {} }, paint { "frame with every meter moving, paint", {} };
+
+            for (int i = 0; i < 120; ++i)
+            {
+                const double now = 10.0 + i / 60.0;
+                for (int t = 1; t <= 101; ++t)
+                {
+                    const float level = -14.0f + 11.0f * (float) std::sin (i * 0.31 + t);
+                    levels.hear (t, { level, level - 1.5f }, now);
+                }
+                update.values.push_back (milliseconds ([&] { for (auto& t : view.state().scene.trackList()) if (auto* s = mixer.strip (t.number)) s->showLevels(); }));
+
+                // One pass for all that was marked, clipped to it.
+                const auto marked = marks.take();
+                paint.values.push_back (milliseconds ([&]
+                {
+                    // In the pixels of the screen, as a window gets it.
+                    auto pixels = marked;
+                    pixels.transformAll (juce::AffineTransform::scale (scale));
+                    juce::Graphics g (painter.image);
+                    g.reduceClipRegion (pixels);
+                    g.addTransform (juce::AffineTransform::scale (scale));
+                    mixer.paintEntireComponent (g, true);
+                }));
+            }
+
+            update.print();
+            paint.print();
+            measure ("whole mixer", 40, painter, [&] { return mixer.getLocalBounds(); }, [] (int) {});
+            if (! ui.session.beginGesture ("Level")) return 1;
+            measure ("fader drag", 30, painter, [&] { return mixer.strip (1)->getBounds(); }, [&] (int i) { (void) ui.session.updateGesture ({ { { Kind::track, 1 }, "vol", std::to_string (-i) } }); });
+            ui.session.cancelGesture();
+        }
+
+    return 0;
+}
+
 int saveSoundShots (const juce::File& folder)
 {
     folder.createDirectory();
@@ -782,6 +855,8 @@ int main (int argc, char** argv)
     if (argc >= 3 && juce::String (argv[1]) == "chords") return daw::test::saveInstrumentFaces (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), argc > 3 ? argv[3] : "", daw::test::settingsFor);
     if (argc == 2 && juce::String (argv[1]) == "chords") return daw::test::measureFaces (daw::test::settingsFor);
     if (argc == 2 && juce::String (argv[1]) == "areas") return daw::test::measureAreas();
+    if (argc == 2 && juce::String (argv[1]) == "mixer") return daw::test::measureMixer();
+    if (argc == 3 && juce::String (argv[1]) == "mixer") return daw::test::saveMixerShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
     if (argc == 2 && juce::String (argv[1]) == "autosave") return daw::test::measureAutosave();
     return daw::test::runBenchmark();
 }

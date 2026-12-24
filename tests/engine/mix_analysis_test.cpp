@@ -59,3 +59,23 @@ TEST_CASE_METHOD (Fixture, "one render measures the mix and every track after th
 
     CHECK (session.project().devicesOn ({ Kind::track, 1 }).size() == 1);
 }
+
+TEST_CASE_METHOD (Fixture, "the strips of the mixer are measured with groups, master and what turns down", "[analysis][mixer]")
+{
+    run ("a = track.add('Bass'); device.add(a, 'bass808'); clip.add(a, at=1, len=8bar, notes='A1@1:4')\n"
+         "g = track.group('Low', [a]); c = device.add(g, 'compressor'); c.threshold = -40dB; c.ratio = 4:1\n"
+         "g.vol = -6dB; device.add(master, 'limiter')\n"
+         "s = track.add('Silent')");
+
+    const auto r = measure();
+    REQUIRE (r.strips.size() == 3);
+    CHECK (r.strips[0].name == "Low");
+    CHECK (r.strips[0].fader == Approx (-6.0f).margin (0.01));
+    CHECK (r.strips[1].name == "Bass");
+    CHECK (r.strips[2].channel.kind == Kind::master);
+    CHECK (r.strips[2].truePeak == r.truePeak);
+    CHECK (r.strips[0].truePeak < r.strips[1].truePeak - 5.0f);         // turned down, then by its fader
+    REQUIRE (r.reductions.size() == 1);                                 // the limiter had nothing to do
+    CHECK (r.reductions[0].channel == r.strips[0].channel);
+    CHECK (r.reductions[0].most > 5.0f);
+}

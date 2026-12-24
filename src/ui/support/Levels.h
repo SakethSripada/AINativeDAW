@@ -22,7 +22,7 @@ public:
     {
         Ballistics left, right;
         float highest = -100.0f;            // since play began, or since it was cleared
-        bool hasClipped = false;
+        bool hasClipped = false;            // until it is cleared
     };
 
     /** A track, or the master for masterChannel. */
@@ -47,11 +47,17 @@ public:
     void frame (double seconds) override
     {
         const bool isPlaying = source->isPlaying();
-        if (isPlaying && ! wasPlaying) clearAllHighest();
+        if (isPlaying && ! wasPlaying) forgetPeaks();
         wasPlaying = isPlaying;
 
-        for (auto& [number, level] : source->takeTrackLevels()) update (channels[number], level, seconds);
-        update (masterChannelLevels, source->takeMasterLevel(), seconds);
+        for (auto& [number, level] : source->takeTrackLevels()) hear (number, level, seconds);
+        hear (masterChannel, source->takeMasterLevel(), seconds);
+    }
+
+    /** The loudest of a channel since the frame before. */
+    void hear (int number, Transport::Level level, double seconds)
+    {
+        update (number == masterChannel ? masterChannelLevels : channels[number], level, seconds);
     }
 
 private:
@@ -59,6 +65,13 @@ private:
     std::unordered_map<int, Channel> channels;
     Channel masterChannelLevels;
     bool wasPlaying = false;
+
+    /** What clipped stays marked until someone has seen it. */
+    void forgetPeaks()
+    {
+        for (auto& [number, c] : channels) c.highest = -100.0f;
+        masterChannelLevels.highest = -100.0f;
+    }
 
     static void forget (Channel& c)     { c.highest = -100.0f; c.hasClipped = false; }
 

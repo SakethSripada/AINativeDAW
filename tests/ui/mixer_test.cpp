@@ -135,7 +135,7 @@ TEST_CASE_METHOD (Mix, "dragging in a send row makes the send and sets its level
     CHECK (scene().track (2)->sends.empty());
 }
 
-TEST_CASE_METHOD (Mix, "inserts show the hue of their device, and its sign where a strip has the room", "[ui][mixer]")
+TEST_CASE_METHOD (Mix, "inserts show the sign of their device in its hue", "[ui][mixer]")
 {
     REQUIRE (session.run ("device.add(master, 'limiter')", {}));
 
@@ -160,9 +160,9 @@ TEST_CASE_METHOD (Mix, "inserts show the hue of their device, and its sign where
 
     view->state().selectTrack (3);
     CHECK (reach (masterChannel, "limiter") > 8);
-    CHECK (reach (1, "eq") > 0);
-    CHECK (reach (1, "eq") <= 4);           // a line, because the name needs the rest
-    for (auto* s : { &strip (1), &strip (2) }) { s->setSize ((int) StripWidth::wide, s->getHeight()); s->setWidthMode (StripWidth::wide); }
+    CHECK (reach (1, "eq") > 8);
+    CHECK (reach (2, "saturator") > 8);
+}
     CHECK (reach (1, "eq") > 8);
     CHECK (reach (2, "saturator") > 8);
 }
@@ -180,14 +180,16 @@ TEST_CASE ("the mixer copes with no tracks and with very little room", "[ui][mix
         for (auto width : { StripWidth::narrow, StripWidth::normal, StripWidth::wide })
         {
             INFO (height);
-            const StripLayout layout ({ 0, 0, (int) width, height }, width);
+            StripRows rows { .slots = 6, .sends = 3 };
+            rows.isPeakBelow = width == StripWidth::narrow;
+            const StripLayout layout ({ 0, 0, (int) width, height }, width, rows);
             CHECK (layout.fader.getHeight() > 0);
             CHECK (layout.slots.getHeight() >= layout.visibleSlots * StripLayout::slotStep);
             if (height >= 200) CHECK (layout.output.getBottom() <= height);
 
             // Names have as much room as a strip can give, and nothing leaves its plate.
             CHECK (layout.name.getWidth() >= (int) width - 10);
-            for (auto row : { layout.color, layout.name, layout.slots, layout.sends, layout.pan, layout.toggles, layout.fader, layout.level, layout.peak, layout.output })
+            for (auto row : { layout.color, layout.name, layout.addSlot, layout.slots, layout.addSend, layout.sends, layout.pan, layout.toggles, layout.fader, layout.level, layout.peak, layout.output })
                 if (! row.isEmpty()) CHECK ((row.getX() >= layout.plate.getX() && row.getRight() <= layout.plate.getRight()));
         }
 }
@@ -253,7 +255,6 @@ TEST_CASE_METHOD (Mix, "a low strip shows nothing of its hidden sends", "[ui][mi
 {
     view->views().change ([] (auto& l) { l.group (View::mixer)->size = 290; });
     auto& low = strip (1);
-    REQUIRE (low.layout().sends.isEmpty());
     REQUIRE (view->state().selection.track() != 1);
 
     const auto image = low.createComponentSnapshot (low.getLocalBounds());

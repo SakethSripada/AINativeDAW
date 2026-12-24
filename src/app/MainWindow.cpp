@@ -15,6 +15,7 @@ constexpr const char* placeSetting = "windowPlace";
 constexpr const char* layoutSetting = "layout";
 constexpr const char* hintsSetting = "hintsFollowed";
 constexpr const char* deviceWindowsSetting = "deviceWindows";
+constexpr const char* mixerSetting = "mixer";
 
 juce::File recoveryFolder (const juce::PropertiesFile& settings)     { return settings.getFile().getSiblingFile ("Recovery"); }
 }
@@ -104,6 +105,8 @@ void MainWindow::show (std::unique_ptr<Document> next, std::optional<Recovery::C
         juce::MessageManager::callAsync ([window, name] { if (window != nullptr) window->startFrom (name); });
     };
     host.learnedHints = settingsFile.getValue (hintsSetting);
+    host.mixerChoices = settingsFile.getValue (mixerSetting);
+    host.mixerChosen = [this] (const juce::String& chosen) { settingsFile.setValue (mixerSetting, chosen); };
     host.hintsLearned = [this] (const juce::String& learned) { settingsFile.setValue (hintsSetting, learned); };
     host.deviceWindows = settingsFile.getValue (deviceWindowsSetting);
     host.deviceWindowsChanged = [this] (const juce::String& all) { settingsFile.setValue (deviceWindowsSetting, all); };

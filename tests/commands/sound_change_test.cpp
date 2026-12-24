@@ -250,9 +250,16 @@ TEST_CASE_METHOD (Fixture, "Drums stay Drums while samples are added to them", "
 
     SECTION ("a bass isn't a drum")
     {
-        run ("sound.add('" + wav ("loose/Deep 808.wav") + "', in=t3)");
+        run ("sound.add('" + wav ("loose/Round Bass.wav") + "', in=t3)");
         CHECK (kind (4) == "melodic");
         CHECK (kind (3) == "group");
+    }
+
+    SECTION ("an 808 plays melodies, and is written with the beat")
+    {
+        run ("sound.add('" + wav ("loose/Deep 808.wav") + "', in=t3)");
+        CHECK (kind (4) == "melodic");
+        CHECK (kind (3) == "drums");
     }
 
     // By itself, or among others like it, nothing says yet what it is.

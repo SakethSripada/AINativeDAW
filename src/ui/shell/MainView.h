@@ -40,6 +40,8 @@ public:
         std::function<void (const juce::String&)> deviceWindowsChanged;
         std::function<std::array<juce::StringArray, 2>()> templates;        // see Menus
         std::function<void (const juce::String&)> newFromTemplate;
+        juce::String mixerChoices;                          // what it shows, also of earlier sessions
+        std::function<void (const juce::String&)> mixerChosen;
     };
 
     MainView (commands::Session&, Transport&, Host);
