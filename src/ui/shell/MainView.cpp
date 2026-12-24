@@ -279,7 +279,7 @@ void MainView::hintChanged()
 {
     if (! workspace.hints.shows (Hints::Topic::spacePlays)) return playTip.hide();
     const auto play = getLocalArea (&transportBar, transportBar.playArea());
-    playTip.show (Hints::textOf (Hints::Topic::spacePlays), { play.getX() - 8, play.getBottom() + 30 });       // below the button
+    playTip.show (Hints::textOf (Hints::Topic::spacePlays), { play.getX() - 8, play.getBottom() + 24 });       // below the button, clear of the tools
 }
 
 /** For one round of listening to how fast the interface feels. One of these becomes the table. */

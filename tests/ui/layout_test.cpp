@@ -76,7 +76,7 @@ TEST_CASE ("a layout is written as text and read again", "[ui][layout]")
 TEST_CASE ("the layouts of the program fill windows of every size", "[ui][layout]")
 {
     // The lower part has more than half of the height, within limits. The library is open from 1500.
-    CHECK (areaOf (Layout::usual (smallWindow), View::steps, smallWindow).getHeight() == 340);
+    CHECK (areaOf (Layout::usual (smallWindow), View::steps, smallWindow).getHeight() == 356);
     CHECK (areaOf (Layout::usual ({ 6, 74, 1428, 800 }), View::steps, { 6, 74, 1428, 800 }).getHeight() == 440);
     CHECK (areaOf (Layout::usual ({ 6, 74, 1908, 980 }), View::steps, { 6, 74, 1908, 980 }).getHeight() == 520);
     CHECK_FALSE (Layout::usual ({ 0, 0, 1428, 800 }).isOpen (View::library));

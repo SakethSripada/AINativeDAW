@@ -18,7 +18,7 @@ constexpr ViewInfo infos[] {
 
 constexpr int libraryNeeds = 1500;      // the width of a window in which the library is open at first
 constexpr double lowerPart = 0.55;      // of the height, for the editors
-constexpr int lowestPart = 340, highestPart = 520;
+constexpr int lowestPart = 356, highestPart = 520;      // the lowest shows a device whole, with a bar to scroll its chain
 
 /** Drops empty nodes, replaces a row of one by what is in it, and joins a row inside a row. */
 void tidyNode (Node& n)

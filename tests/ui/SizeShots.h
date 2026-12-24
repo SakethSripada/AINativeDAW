@@ -31,6 +31,7 @@ struct SizeShots
         for (const auto size : { juce::Point<int> (1100, 700), juce::Point<int> (1440, 900), juce::Point<int> (1920, 1080) })
         {
             view.setSize (size.x, size.y);
+            view.views().reset();                   // the usual layout for this size
             const auto name = juce::String (size.x) + "x" + juce::String (size.y) + "-";
             const auto both = [&] (const char* what)
             {

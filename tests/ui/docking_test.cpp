@@ -204,10 +204,10 @@ TEST_CASE_METHOD (Docking, "before anyone changed it, the layout follows the siz
     view->setSize (1920, 1080);
     CHECK (group (View::steps).getHeight() == 520);
     view->setSize (1100, 700);
-    CHECK (group (View::steps).getHeight() == 340);
+    CHECK (group (View::steps).getHeight() == 356);
     views().keep();
     view->setSize (1920, 1080);
-    CHECK (group (View::steps).getHeight() == 340);
+    CHECK (group (View::steps).getHeight() == 356);
 }
 
 TEST_CASE ("text that can't be read gives the usual layout and leaves the rest alone", "[ui][docking]")
