@@ -1,6 +1,7 @@
 #include "commands/SessionFixture.h"
 #include "model/Clips.h"
 #include <catch2/catch_approx.hpp>
+#include <complex>
 
 using namespace daw;
 using Catch::Approx;
@@ -150,4 +151,76 @@ TEST_CASE_METHOD (Fixture, "what can't be heard isn't rendered", "[render]")
     CHECK (files() == 0);
     run ("t1.frozen = on", { .mode = commands::Session::Mode::check });
     CHECK (files() == 0);
+}
+
+TEST_CASE_METHOD (Fixture, "a clip is split into tones and hits that are the clip again together", "[render]")
+{
+    // A tone with a click every half second.
+    auto file = folder.getChildFile ("both.wav");
+    std::vector<float> samples (2 * 44100);
+    juce::Random random (3);
+    for (int i = 0; i < (int) samples.size(); ++i)
+        samples[(std::size_t) i] = 0.2f * std::sin ((float) i * 0.05f) + 0.5f * (random.nextFloat() - 0.5f) * std::exp (-(float) (i % 22050) / 100.0f);
+    test::writeAudio (file, samples);
+    run ("t1.mute = on; clip.delete(c2); b = audio.add(t2, '" + file.getFullPathName().toStdString() + "', at=1); b.follow = off; t2.vol = -3dB");
+    const auto before = song();
+    const auto stateBefore = saved (session.project());
+
+    run ("audio.split(c3, into=hits)");
+    CHECK (contains (get ("t3"), "tones"));
+    CHECK (contains (get ("t4"), "hits"));
+    CHECK (valueOf ("t4.vol") == "-3dB");
+    CHECK (valueOf ("c3.mute") == "on");
+    CHECK (difference (before, song()) < -60);
+
+    // The tone is on one track and the clicks are on the other.
+    const auto energy = [] (const juce::AudioBuffer<float>& audio, int from) { return audio.getRMSLevel (0, from, 400); };
+    run ("t4.mute = on");
+    CHECK (energy (song(), 30000) > 0.9f * energy (before, 30000));
+    run ("t4.mute = off; t3.mute = on");
+    CHECK (energy (song(), 22050) > 0.3f * energy (before, 22050));        // of which the click is less than half
+    CHECK (energy (song(), 30000) < 0.1f * energy (before, 30000));
+
+    for (int i = 0; i < 3; ++i) REQUIRE (session.undo());
+    CHECK (firstDifference (saved (session.project()), stateBefore) == "");
+    CHECK (contains (errorFrom ("audio.split(c3, into=center)"), "one channel"));
+    CHECK (contains (errorFrom ("audio.split(c3, into=voice)"), "hits or center"));
+    CHECK (contains (errorFrom ("audio.split(c1, into=hits)"), "has notes"));
+}
+
+TEST_CASE_METHOD (Fixture, "a clip is split into its center and its sides", "[render]")
+{
+    auto file = folder.getChildFile ("wide.wav");
+    juce::AudioBuffer<float> audio (2, 2 * 44100);
+    for (int i = 0; i < audio.getNumSamples(); ++i)
+    {
+        const float middle = 0.2f * std::sin ((float) i * 0.05f);
+        audio.setSample (0, i, middle + 0.2f * std::sin ((float) i * 0.21f));
+        audio.setSample (1, i, middle + 0.2f * std::sin ((float) i * 0.33f));
+    }
+    {
+        std::unique_ptr<juce::OutputStream> stream = file.createOutputStream();
+        const auto writer = juce::WavAudioFormat().createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (44100).withNumChannels (2).withBitsPerSample (24));
+        REQUIRE (writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples()));
+    }
+
+    run ("t1.mute = on; clip.delete(c2); b = audio.add(t2, '" + file.getFullPathName().toStdString() + "', at=1); b.follow = off");
+    const auto before = song();
+    run ("audio.split(c3, into=center)");
+    CHECK (contains (get ("t3"), "center"));
+    CHECK (contains (get ("t4"), "sides"));
+    CHECK (difference (before, song()) < -60);
+
+    // Correlates each side with the tone in the middle.
+    const auto middleIn = [] (const juce::AudioBuffer<float>& a, int channel)
+    {
+        std::complex<double> sum;
+        for (int i = 20000; i < 60000; ++i) sum += (double) a.getSample (channel, i) * std::polar (1.0, -0.05 * i);
+        return std::abs (sum) / 20000.0;
+    };
+    run ("t4.mute = on");
+    CHECK (middleIn (song(), 0) > 0.7 * middleIn (before, 0));
+    run ("t4.mute = off; t3.mute = on");
+    CHECK (middleIn (song(), 0) < 0.3 * middleIn (before, 0));
+    CHECK (song().getRMSLevel (1, 20000, 40000) > 0.1f);
 }
