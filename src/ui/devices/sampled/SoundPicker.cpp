@@ -19,7 +19,7 @@ std::vector<sampled::Sound> soundsByCategory()
 {
     std::vector<sampled::Sound> sounds;
     for (auto& pack : sampled::installedPacks()) sounds.insert (sounds.end(), pack.sounds.begin(), pack.sounds.end());
-    std::stable_sort (sounds.begin(), sounds.end(), [] (auto& a, auto& b) { return a.category < b.category; });
+    std::stable_sort (sounds.begin(), sounds.end(), [] (auto& a, auto& b) { return a.category != b.category ? a.category < b.category : a.isRough < b.isRough; });
     return sounds;
 }
 
@@ -112,6 +112,7 @@ void SoundPicker::openMenu()
     {
         const bool isCurrent = file.empty() && sounds[i].id == soundId;
         hasCurrent = hasCurrent || isCurrent;
+        if (sounds[i].isRough && (group.getNumItems() == 0 || ! sounds[i - 1].isRough)) group.addSectionHeader ("More, less polished");
         group.addItem (toJuce (sounds[i].name), true, isCurrent, [safe = SafePointer (this), id = sounds[i].id] { if (safe != nullptr) safe->pick (id, {}); });
         if (i + 1 < sounds.size() && sounds[i + 1].category == sounds[i].category) continue;
         menu.addSubMenu (heading (sounds[i].category), std::exchange (group, {}), true, nullptr, std::exchange (hasCurrent, false));

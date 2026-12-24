@@ -1,6 +1,7 @@
 #include "TestSounds.h"
 #include "dsp/core/Random.h"
 #include "sampled/Engine.h"
+#include "sampled/PackWriter.h"
 #include "sampled/Packs.h"
 #include <catch2/catch_test_macros.hpp>
 
@@ -153,5 +154,74 @@ TEST_CASE ("Packs are found with their credits, and wrong ones left out", "[samp
     CHECK (listSounds ("sine") == "'tones/Tones': keys, pure sine");
     CHECK (listSounds ("violin") == "no installed sound has these words");
     CHECK (creditsText().find ("Tones by Nobody, CC0-1.0") != std::string::npos);
+    setPackFolder ({});
+}
+
+TEST_CASE ("The application's packs and a person's own are read together, and only the own ones can be written", "[sampled]")
+{
+    const Folder application ("application-packs"), own ("own-packs");
+    const auto packOf = [] (const std::string& first, const std::string& second)
+    {
+        return R"({ "name": "Tones", "sounds": [ { "name": ")" + first + R"(", "file": "Tones.sfz", "category": "keys", "rough": true }, { "name": ")" + second + R"(", "file": "Tones.sfz", "category": "keys" } ],
+                    "credits": [ { "work": "Tones", "author": "Somebody", "license": "MIT", "licenseFile": "LICENCE.txt" } ] })";
+    };
+    writeTonePack (application);
+    writeTonePack (own);
+    application.write ("tones/pack.json", packOf ("Rusty", "Clear"));
+    own.write ("tones/pack.json", packOf ("Clear", "Dropped"));
+    std::filesystem::copy (own.path / "tones", own.path / "mine", std::filesystem::copy_options::recursive);
+    setPackFolder (own.path);
+    setApplicationPackFolder (application.path);
+
+    const auto packs = installedPacks();
+    REQUIRE (packs.size() == 2);
+    const auto& tones = packs[0].id == "tones" ? packs[0] : packs[1];
+    CHECK (tones.folder == application.path / "tones");
+    CHECK (tones.credits[0].licence == "MIT");
+
+    // An older copy still has what the application's pack no longer does, and projects may use it.
+    CHECK (findSound ("tones/Clear")->folder == application.path / "tones");
+    CHECK (findSound ("tones/Dropped")->folder == own.path / "tones");
+    CHECK (findSound ("tones/Nothing").error().message == "the sound pack Tones has no Nothing");
+    CHECK (searchSounds ("tones/").size() == 2);
+    CHECK (searchSounds ("tones/").back().name == "Rusty");
+    CHECK (listSounds ("rusty") == "'tones/Rusty': keys, less polished");
+
+    CHECK (packFolder() == own.path);
+    CHECK_FALSE (PackWriter::create (packFolder(), "tones", true));
+    CHECK (PackWriter::create (packFolder(), "mine", true));
+
+    setApplicationPackFolder ({});
+    CHECK (installedPacks().size() == 2);
+    CHECK (findSound ("tones/Dropped"));
+    setPackFolder ({});
+}
+
+TEST_CASE ("Packs that came with the application are beside the program or in its bundle", "[sampled]")
+{
+    const Folder folder ("application");
+    CHECK (packsThatCameWith (folder.path / "program").empty());
+    folder.write ("Contents/Resources/Sounds/tones/pack.json", "{}");
+    CHECK (packsThatCameWith (folder.path / "Contents" / "MacOS" / "program") == folder.path / "Contents" / "Resources" / "Sounds");
+    folder.write ("Sounds/tones/pack.json", "{}");
+    CHECK (packsThatCameWith (folder.path / "program") == folder.path / "Sounds");
+}
+
+TEST_CASE ("A pack is read once, and again when it has changed", "[sampled]")
+{
+    const Folder folder ("kept-packs");
+    writeTonePack (folder);
+    setPackFolder (folder.path);
+    REQUIRE (findSound ("tones/Tones"));
+
+    // The recording's file isn't looked for again, which shows that nothing was read.
+    std::filesystem::remove (folder.path / "tones" / "Tones.sfz");
+    CHECK (findSound ("tones/Tones"));
+    folder.write ("tones/Other.sfz", "<region> sample=*sine");
+    folder.write ("tones/pack.json", R"({ "name": "Tones", "sounds": [ { "name": "Other", "file": "Other.sfz" } ] })");
+    CHECK (findSound ("tones/Other"));
+    CHECK_FALSE (findSound ("tones/Tones"));
+    std::filesystem::remove_all (folder.path / "tones");
+    CHECK (installedPacks().empty());
     setPackFolder ({});
 }

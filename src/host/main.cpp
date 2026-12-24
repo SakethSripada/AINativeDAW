@@ -18,7 +18,7 @@ constexpr const char* usage =
     "  --samples <folder>   let agents find and use the audio files in it; may be repeated\n"
     "  --exports <folder>   let agents export into it; may be repeated\n"
     "  --presets <folder>   where presets are saved and found; without it only the factory ones\n"
-    "  --sound-packs <folder>  where recorded instruments are installed\n"
+    "  --sound-packs <folder>  where recorded instruments are, if not the ones beside the program\n"
     "  --propose-only       agents may only make proposals\n";
 
 volatile std::sig_atomic_t shouldQuit = 0;
@@ -91,6 +91,9 @@ int main (int argc, char** argv)
             return option == "--help" ? 0 : 2;
         }
     }
+
+    if (daw::sampled::packFolder().empty())
+        daw::sampled::setApplicationPackFolder (daw::sampled::packsThatCameWith (juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName().toStdString()));
 
     daw::MessageThread messageThread;
     if (presetFolder != juce::File()) daw::presets::setUserFolder (presetFolder);
