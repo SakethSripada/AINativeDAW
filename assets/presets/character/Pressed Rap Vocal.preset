@@ -1,0 +1,12 @@
+device = character
+category = dynamics control
+character = hard dirty
+tags = vocal
+
+model = FET
+threshold = -30dB
+ratio = 4:1
+attackTime = 55%
+releaseTime = 15%
+color = 60%
+output = -4.7dB

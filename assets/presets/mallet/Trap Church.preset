@@ -1,0 +1,22 @@
+chain
+category = bell glass
+character = metallic short glassy
+genres = trap drill
+note = C5
+tags = church bell
+macro1 = Tone: mallet.hardness 5%..95%, mallet.tone 25%..80%
+macro3 = Shape: mallet.decay 12%..52%
+macro4 = Space: reverb.mix 0%..60%
+
+[mallet]
+model = Church Bell
+hardness = 88%
+decay = 22%
+tone = 70%
+stiffness = 62%
+level = -2.7dB
+
+[reverb]
+mode = Plate
+decay = 1.8s
+mix = 22%

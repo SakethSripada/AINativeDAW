@@ -42,7 +42,7 @@ Ticks lengthInBars (const notation::BarMap& bars, Ticks start, Ticks length)
 
 /** Takes over the file's tempos and meters from the bar where it is put until it ends. What the song has
     before and after that stays. An empty song has them from its start. */
-void takeTempo (Transaction& t, const midifiles::Content& content, notation::Position at, bool isSongEmpty)
+Status takeTempo (Transaction& t, const midifiles::Content& content, notation::Position at, bool isSongEmpty)
 {
     auto& project = t.project;
 
@@ -81,10 +81,11 @@ void takeTempo (Transaction& t, const midifiles::Content& content, notation::Pos
             if (isSongEmpty || start + c.at < end) tempos.push_back ({ start + c.at, c.beatsPerMinute });
         std::ranges::stable_sort (tempos, {}, &songtime::TempoChange::at);
         tempos.erase (std::unique (tempos.begin(), tempos.end(), [] (auto& a, auto& b) { return a.bpm == b.bpm && ! a.glides && ! b.glides; }), tempos.end());
-        songtime::setTempos (project, std::move (tempos));
+        if (auto status = songtime::setTempos (project, std::move (tempos)); ! status) return status;
     }
 
     t.changed ({ Kind::song }, "tempo");
+    return Ok {};
 }
 
 /** What the file says about tempo and meter where the song goes differently, or nothing. */
@@ -147,7 +148,8 @@ Result<Ok> MidiImport::run (Transaction& t, const Args& a)
     const auto at = a.at.value_or (notation::Position { 1 });
     const bool isSongEmpty = clips::all (t.project).empty();
     const bool takesTempo = a.tempo.value_or (isSongEmpty);
-    if (takesTempo) takeTempo (t, *content, at, isSongEmpty);
+    if (takesTempo)
+        if (const auto taken = takeTempo (t, *content, at, isSongEmpty); ! taken) return taken.error();
     const auto start = t.project.toTicks (at);
 
     if (! takesTempo)

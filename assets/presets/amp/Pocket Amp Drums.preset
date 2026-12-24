@@ -1,0 +1,11 @@
+device = amp
+category = drive hard
+character = dirty lofi
+tags = drum
+
+model = Breakup
+gain = 70%
+cabinet = 1x8 Practice
+room = 60%
+master = 70%
+output = -4.6dB

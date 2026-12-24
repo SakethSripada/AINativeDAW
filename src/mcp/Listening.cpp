@@ -157,11 +157,11 @@ Status Listening::start (const Json& arguments)
     for (auto& file : projectfile::missingFiles (project)) missing += "\nnot heard: " + quoteUnlessWord (file.getFileName().toStdString()) + " is missing";
     for (auto& sound : projectfile::missingSounds (project)) missing += "\nnot heard: " + sound;
 
-    analysis->start ([this, name, bars, missing, among = std::move (among)] (const Result<MixReport>& report)
+    analysis->start ([this, name, bars, missing, showsStrips = arguments.value ("show", std::string()) == "mixer", among = std::move (among)] (const Result<MixReport>& report)
     {
         if (! report) return finish ({ "error: " + report.error().message, true });
         Heard heard { name, bars, among, *report };
-        const auto text = describe (heard) + missing;
+        const auto text = (showsStrips ? describeStrips (heard) : describe (heard)) + missing;
         last = std::move (heard);
         finish ({ text });
     });
@@ -184,6 +184,44 @@ void Listening::timerCallback()
 {
     if (analysis == nullptr) return startNext();
     if (*jobs.front().call.isCanceled) finish ({});
+}
+
+/** What the mixer shows, on one line. */
+std::string Listening::describeStrips (const Heard& heard)
+{
+    constexpr std::size_t maxStrips = 40;
+    const auto& r = heard.report;
+    const auto nameOf = [] (Ref channel) { return channel.kind == Kind::master ? std::string ("master") : channel.toString(); };
+    std::string text = heard.name + " bars " + std::to_string (heard.bars.first) + ".." + std::to_string (heard.bars.end) + ": ";
+    if (r.strips.empty()) return text + "silent";
+    text += oneDecimal (r.loudness) + " LUFS, short-term max " + oneDecimal (r.loudestShortTerm) + ", true peak " + oneDecimal (r.truePeak) + " | fader/peak/LUFS:";
+
+    for (std::size_t i = 0; i < r.strips.size(); ++i)
+    {
+        const auto& s = r.strips[i];
+        const bool isMaster = s.channel.kind == Kind::master;
+        if (i < maxStrips || isMaster)
+            text += " " + nameOf (s.channel) + (isMaster ? "" : " " + quoteUnlessWord (s.name)) + " " + oneDecimal (s.fader) + "/" + oneDecimal (s.truePeak) + "/" + oneDecimal (s.loudness) + (isMaster ? "" : ";");
+    }
+
+    if (r.strips.size() > maxStrips + 1) text += " (" + std::to_string (r.strips.size() - maxStrips - 1) + " more left out)";
+
+    // The worst first, and only as many as someone would act on.
+    std::vector<std::pair<float, std::string>> clipping, turnedDown;
+    for (auto& s : r.strips) if (s.truePeak >= 0.05f) clipping.emplace_back (s.truePeak, nameOf (s.channel) + " +" + oneDecimal (s.truePeak));
+    for (auto& d : r.reductions) turnedDown.emplace_back (d.most, Ref { Kind::device, d.device }.toString() + " " + quoteUnlessWord (d.name) + " on " + nameOf (d.channel) + " -" + oneDecimal (d.most));
+
+    const auto worst = [] (std::vector<std::pair<float, std::string>>& list)
+    {
+        constexpr std::size_t most = 10;
+        std::stable_sort (list.begin(), list.end(), [] (auto& a, auto& b) { return a.first > b.first; });
+        std::string result;
+        for (std::size_t i = 0; i < std::min (most, list.size()); ++i) result += (i == 0 ? " " : ", ") + list[i].second;
+        if (list.size() > most) result += " and " + std::to_string (list.size() - most) + " more";
+        return result.empty() ? " none" : result;
+    };
+
+    return text + " | reduction, most:" + worst (turnedDown) + " | over 0 dB:" + worst (clipping);
 }
 
 std::string Listening::describe (const Heard& heard) const

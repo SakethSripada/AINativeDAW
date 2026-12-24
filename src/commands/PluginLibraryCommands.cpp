@@ -1,6 +1,5 @@
 #include "PluginLibraryCommands.h"
 #include "base/Text.h"
-#include "devices/Catalog.h"
 #include "plugins/PluginLibrary.h"
 
 namespace daw::commands
@@ -15,11 +14,10 @@ PluginLibrary& libraryOf (Transaction& t)       { return PluginLibrary::of (t.pr
 juce::String toJuce (std::string_view text)     { return juce::String::fromUTF8 (text.data(), (int) text.size()); }
 
 /** "Hall" by "Some Maker", Reverb, VST3. */
-std::string line (const PluginLibrary& library, const juce::PluginDescription& d)
+std::string line (const juce::PluginDescription& d)
 {
     return quoteText (d.name.toStdString()) + " by " + quoteUnlessWord (d.manufacturerName.toStdString()) + ", " + (d.isInstrument ? "instrument, " : "")
-             + (plugins::kindOf (d) == plugins::PluginKind::instrument ? "" : plugins::nameOf (plugins::kindOf (d)).toLowerCase().toStdString() + ", ") + d.pluginFormatName.toStdString()
-             + (library.isFavorite (d) ? ", favorite" : "");
+             + (plugins::kindOf (d) == plugins::PluginKind::instrument ? "" : plugins::nameOf (plugins::kindOf (d)).toLowerCase().toStdString() + ", ") + d.pluginFormatName.toStdString();
 }
 }
 
@@ -78,14 +76,6 @@ Result<Ok> PluginFolder::run (Transaction& t, const Args& a)
     return Ok {};
 }
 
-Result<Ok> DeviceFavorite::run (Transaction& t, const Args& a)
-{
-    auto& library = libraryOf (t);
-    const auto id = a.type.plugin ? PluginLibrary::favoriteId (*a.type.plugin) : PluginLibrary::favoriteId (a.type.id);
-    t.whenDone ([&library, id, on = a.on]() -> Status { library.setFavorite (id, on); return Ok {}; });
-    return Ok {};
-}
-
 //==============================================================================
 std::string listInstalledPlugins (te::Engine& engine, std::string_view words)
 {
@@ -96,9 +86,9 @@ std::string listInstalledPlugins (te::Engine& engine, std::string_view words)
 
     for (auto& d : library.installed())
     {
-        const auto about = d.manufacturerName + " " + d.name + " " + plugins::nameOf (plugins::kindOf (d)) + " " + d.category + " " + d.pluginFormatName + (d.isInstrument ? " instrument" : " effect") + (library.isFavorite (d) ? " favorite" : "");
+        const auto about = d.manufacturerName + " " + d.name + " " + plugins::nameOf (plugins::kindOf (d)) + " " + d.category + " " + d.pluginFormatName + (d.isInstrument ? " instrument" : " effect");
         if (std::all_of (wanted.begin(), wanted.end(), [&] (auto& w) { return about.containsIgnoreCase (w); }) && ++count <= longestList)
-            text += (text.empty() ? "" : "\n") + line (library, d);
+            text += (text.empty() ? "" : "\n") + line (d);
     }
 
     if (count == 0) return "no installed plugin matches" + std::string (library.installed().empty() ? "; plugin.scan() looks for plugins" : "");
@@ -111,17 +101,6 @@ std::string listBlockedPlugins (te::Engine& engine)
     for (auto& b : PluginLibrary::of (engine).blocked())
         text += (text.empty() ? "" : "\n") + quoteText (b.name.toStdString()) + ", " + b.format.toStdString() + ": " + b.explanation() + ". " + quoteText (b.file.toStdString());
     return text.empty() ? "no plugin is blocked" : text + "\nplugin.retry('name') uses one again";
-}
-
-std::string listFavorites (te::Engine& engine)
-{
-    const auto& library = PluginLibrary::of (engine);
-    std::string text;
-    for (auto& type : devices::catalog())
-        if (library.isFavorite (PluginLibrary::favoriteId (type.id))) text += (text.empty() ? "" : "\n") + std::string (type.id);
-    for (auto& d : library.installed())
-        if (library.isFavorite (d)) text += (text.empty() ? "" : "\n") + line (library, d);
-    return text.empty() ? "none" : text;
 }
 
 std::string describePluginScan (te::Engine& engine)
@@ -143,6 +122,5 @@ void addPluginLibraryCommands (Registry& r)
     r.add<PluginScan>();
     r.add<PluginRetry>();
     r.add<PluginFolder>();
-    r.add<DeviceFavorite>();
 }
 }

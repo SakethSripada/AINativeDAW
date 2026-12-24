@@ -21,6 +21,16 @@ std::vector<juce::ValueTree> all (const Project&);
 te::Track* ownerOf (const Project&, const juce::ValueTree& pattern);
 void setLength (Project&, juce::ValueTree pattern, Ticks);
 
+/** Makes the pattern longer by filling the new part with what was there, so that a clip that repeats it
+    goes on sounding the same. Notes that were past the end, and didn't play, are dropped. */
+void repeatTo (Project&, juce::ValueTree pattern, Ticks length);
+
+/** Lets another track play the pattern of one track. Its clips have to be moved there too. */
+void setOwner (Project&, juce::ValueTree pattern, te::AudioTrack&);
+
+/** Lets a group have the pattern of one of its tracks, which goes on playing what it did. */
+void giveToGroup (Project&, juce::ValueTree pattern, te::Track& group);
+
 /** Copies the pattern's notes and settings under a new ref. */
 juce::ValueTree duplicate (Project&, const juce::ValueTree& pattern);
 
@@ -52,8 +62,7 @@ struct Placement
 std::optional<Ref> place (Project&, const juce::ValueTree& pattern, Ticks start, Ticks length, Ticks offset = 0);
 std::optional<Placement> findPlacement (const Project&, int number);
 
-/** Looks up many clips in one pass. The result is in the order asked for, and a clip that
-    doesn't exist has no te clips. */
+/** The result is in the order asked for, and a clip that doesn't exist has no te clips. */
 std::vector<Placement> findPlacements (const Project&, const std::vector<int>& numbers);
 
 /** All clips in the project, or those of one pattern, in timeline order. */
@@ -68,6 +77,9 @@ Ticks ticksPerBar (const Project&, const juce::ValueTree& pattern);
 void setPosition (Project&, const Placement&, Ticks start, Ticks length, Ticks offset);
 void setMute (Project&, const Placement&, bool);
 void removePlacement (Project&, const Placement&);
+
+/** Notes with a chance fall in this clip as they do in the other, of which it was a part. */
+void sharesChances (Project&, const Placement&, const Placement& other);
 
 /** Points the clip at another pattern of the same track or group. */
 void setPattern (Project&, const Placement&, const juce::ValueTree& pattern);

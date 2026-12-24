@@ -3,6 +3,7 @@
 #include "devices/Catalog.h"
 #include "devices/DataLoader.h"
 #include "devices/NoteOutlet.h"
+#include "devices/PlayedKeys.h"
 #include "devices/SongKey.h"
 #include "dsp/core/Handoff.h"
 
@@ -21,6 +22,9 @@ public:
     std::function<void()> onFixedValueChanged;          // for parameters that can't be automated
 
     void loadFrom (const juce::ValueTree& values);
+
+    /** Takes a value back out of the project that is the default again. */
+    void saveOnlyIfDifferent()                          { if (getCurrentExplicitValue() == info.defaultValue) stored.resetToDefault(); }
 
     bool isDiscrete() const override                    { return ! info.choices.empty(); }
     int getNumberOfStates() const override              { return (int) info.choices.size(); }
@@ -69,6 +73,15 @@ public:
 
     /** For displays, which switch a device's audio taps on and off. Everything else goes through parameters. */
     dsp::Processor* processor()                                 { return device.get(); }
+
+    /** The notes that reach it, for displays. */
+    PlayedKeys& playedKeys()                                    { return keys; }
+
+    /** Whether it has a meter that says by how much it turns down. */
+    bool showsReduction() const;
+
+    /** That amount now, in decibels from 0 up. In several bands it is that of the band that is turned down most. */
+    float reduction() const;
 
     /** Switches the device off without a click or a change of latency. Null for devices
         without one, which use the engine's own switch. */
@@ -125,6 +138,7 @@ private:
     /** Held while the device is processing or being prepared. The audio thread only ever tries. */
     juce::SpinLock deviceLock;
     NoteInput noteInput;
+    PlayedKeys keys;
     NoteOutlet noteOutlet;
     std::vector<dsp::NoteEvent> writtenNotes;           // room for what a note effect plays
     std::array<dsp::NoteEvent, NoteInput::maxEvents> chunkEvents;      // for processInChunks; too large to clear in every block

@@ -1,4 +1,9 @@
 #include "DemoSong.h"
+#include "FaceShots.h"
+#include "InstrumentShots.h"
+#include "LookPage.h"
+#include "MixerShots.h"
+#include "PaintMarks.h"
 #include "PanelShots.h"
 #include "PartsPage.h"
 #include "TimelineBench.h"
@@ -9,23 +14,38 @@
 #include "devices/DevicePlugin.h"
 #include "engine/Export.h"
 #include "engine/ProjectFile.h"
+#include "library/PresetFacts.h"
+#include "library/Presets.h"
+#include "library/SoundKinds.h"
 #include "platform/MessageThread.h"
 #include "sampled/Packs.h"
-#include "ui/devices/wavetable/WavetableView.h"
+#include "dsp/devices/wavetable/Parameters.h"
+#include "ui/devices/displays/CompressorHistory.h"
+#include "ui/devices/frame/DeviceFrame.h"
 #include <iostream>
 #include <numeric>
 
 /** daw_ui_bench shots <folder>     draws the views of a small song at twice the size
+    daw_ui_bench song <folder>      draws the song view while something is done in it, at three sizes
+    daw_ui_bench sizes <folder>     draws the window with each view at the sizes that views are checked at
     daw_ui_bench                    times painting of a large project at 1600 x 1000, in both pixel densities
-    daw_ui_bench hand               times scrolling, zooming and dragging in that project, a frame at a time
+    daw_ui_bench hand [words]       times scrolling, zooming and dragging in that project, a frame at a time, or only what has these words
     daw_ui_bench kit                times the shapes of Surface.h that views draw by the hundred
-    daw_ui_bench devices            times painting the view of each built-in device
+    daw_ui_bench faces <folder> [ids]   draws the faces of all or some devices, still and playing
+    daw_ui_bench devices [ids]      times painting the view of each built-in device
+    daw_ui_bench instruments <folder> [id]     draws the faces of the instruments, quiet and with a chord, on every part and in other looks
+    daw_ui_bench instruments        times each frame of those faces while a chord plays
     daw_ui_bench areas              times painting each editor, the arrangement and the window by themselves
+    daw_ui_bench mixer              times the mixer with 100 strips whose meters move, and with a folder draws it
     daw_ui_bench autosave           times what an autosave and starting an export cost with 100 tracks and 2000 clips
 
     Everything is drawn by JUCE's software renderer into an image, as on Linux. Times on a
     screen also have the copying of that image, which isn't measured here. */
+#include "RollShots.h"
+#include "OpenShots.h"
 #include "ShellShots.h"
+#include "SizeShots.h"
+#include "SongShots.h"
 #include "SoundShots.h"
 
 namespace daw::test
@@ -38,7 +58,7 @@ struct Painter
         : component (c), scale (pixels), image (juce::Image::ARGB, juce::roundToInt ((float) c.getWidth() * scale), juce::roundToInt ((float) c.getHeight() * scale), true, juce::SoftwareImageType()) {}
 
     /** Paints one area, as a window does with what was marked for repainting. */
-    void paint (juce::Rectangle<int> area)
+    void paint (const juce::RectangleList<int>& area)
     {
         juce::Graphics g (image);
         g.addTransform (juce::AffineTransform::scale (scale));
@@ -73,14 +93,15 @@ double milliseconds (Work&& work)
     return juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - start) * 1000.0;
 }
 
-/** Times what `prepare` causes: its own work is measured apart from the painting. */
+/** Times what `prepare` causes: its own work is measured apart from the painting. What `before` does isn't measured. */
 template <class Prepare>
-void measure (const char* name, int runs, Painter& painter, std::function<juce::Rectangle<int>()> area, Prepare&& prepare)
+void measure (const char* name, int runs, Painter& painter, std::function<juce::RectangleList<int>()> area, Prepare&& prepare, const std::function<void()>& before = {})
 {
     Times update { std::string (name) + ", update", {} }, paint { std::string (name) + ", paint", {} };
 
     for (int i = 0; i < runs; ++i)
     {
+        if (before) before();
         update.values.push_back (milliseconds ([&] { prepare (i); }));
         paint.values.push_back (milliseconds ([&] { painter.paint (area()); }));
     }
@@ -123,7 +144,7 @@ bool measureAll (UiFixture& ui, float scale)
 {
     auto& view = *ui.view;
     view.setSize (1600, 1000);
-    view.editors().show (ui::Editor::steps);
+    view.views().open (ui::View::steps);
     auto& song = view.song();
     auto& canvas = song.timeline();
     auto& state = song.viewState();
@@ -170,8 +191,7 @@ bool measureAll (UiFixture& ui, float scale)
              [&] (int i) { (void) ui.session.updateGesture ({ { { Kind::track, 1 }, "vol", std::to_string (-i) } }); });
     ui.session.cancelGesture();
 
-    auto& dock = view.editors();
-    measure ("switch between Steps and Notes", 10, painter, all, [&] (int i) { dock.show (i % 2 == 0 ? ui::Editor::notes : ui::Editor::steps); });
+    measure ("switch between Steps and Notes", 10, painter, all, [&] (int i) { view.views().open (i % 2 == 0 ? ui::View::notes : ui::View::steps); });
     return true;
 }
 
@@ -184,12 +204,41 @@ int runBenchmark()
     return measureAll (*ui, 1.0f) && measureAll (*ui, 2.0f) ? 0 : 1;
 }
 
-int measureByHand()
+/** Tracks full of recordings, whose waves take the longest to draw. */
+std::string recordings (const juce::File& file)
 {
-    UiFixture ui { largeSong (100, 5000) };
-    if (! ui.problem.empty()) { std::cerr << ui.problem << "\n"; return 1; }
-    ui.view->setSize (1600, 1000);
-    TimelineBench (ui).run();
+    juce::Random random (1);
+    std::vector<float> samples (44100 * 8);
+    for (std::size_t i = 0; i < samples.size(); ++i) samples[i] = (random.nextFloat() * 2.0f - 1.0f) * 0.8f * std::abs (std::sin ((float) i * 0.0002f));
+
+    juce::AudioBuffer<float> audio (1, (int) samples.size());
+    audio.copyFrom (0, 0, samples.data(), (int) samples.size());
+    std::unique_ptr<juce::OutputStream> stream = file.createOutputStream();
+    if (const auto writer = juce::WavAudioFormat().createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (44100).withNumChannels (1).withBitsPerSample (16)))
+        writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples());
+
+    juce::String script;
+    for (int t = 0; t < 12; ++t)
+    {
+        script << "r" << t << "x = track.add('Take " << t << "')\n";
+        for (int c = 0; c < 40; ++c) script << "audio.add(r" << t << "x, '" << file.getFullPathName() << "', at=" << (1 + c * 4) << ")\n";
+    }
+    return script.toStdString();
+}
+
+int measureByHand (const juce::String& only)
+{
+    const juce::TemporaryFile file (".wav");
+
+    for (const bool isAudio : { false, true })
+    {
+        UiFixture ui { isAudio ? recordings (file.getFile()) : largeSong (100, 5000) };
+        if (! ui.problem.empty()) { std::cerr << ui.problem << "\n"; return 1; }
+        ui.view->setSize (1600, 1000);
+        TimelineBench bench (ui, only);
+        if (isAudio) bench.recordings(); else bench.run();
+    }
+
     return 0;
 }
 
@@ -302,15 +351,20 @@ std::string settingsFor (const std::string& device)
     if (device == "eq") return "d.b1.on = on\nd.b1.type = 'Low cut'\nd.b1.freq = 60\nd.b2.on = on\nd.b2.freq = 240\nd.b2.gain = -4\nd.b3.on = on\nd.b3.freq = 1100\nd.b3.gain = 1.5\nd.b4.on = on\n"
                                "d.b4.freq = 3400\nd.b4.gain = -4.8\nd.b4.q = 3.2\nd.b5.on = on\nd.b5.type = 'High shelf'\nd.b5.freq = 9500\nd.b5.gain = 3\n";
     if (device == "compressor") return "d.threshold = -24\nd.ratio = 4\n";
-    if (device == "wavetable") return "d.osc1.formula = 'wave: tanh((1+9*x)*sine(p))'\nd.osc1.position = 60\nd.osc1.unison = 5\nd.filter1.on = on\nd.filter1.cutoff = 1200\nd.filter1.resonance = 45\nd.env2.sustain = -18\n"
+    if (device == "wavetable") return "d.osc1.formula = 'wave: tanh((1+9*x)*sine(p))'\nd.osc1.position = 60\nd.osc1.unison = 5\nd.sample.on = on\nd.sample.mode = 'Loop'\nd.sample.sound = 'Choir'\nd.sample.start = 10\nd.grain.on = on\nd.grain.sound = 'Talking voice'\nd.filter1.on = on\nd.filter1.cutoff = 1200\nd.filter1.resonance = 45\nd.env2.sustain = -18\nd.macro1 = 60\n"
                                       "device.connect(d, 'Envelope 2', 'filter1.cutoff', 4oct)\ndevice.connect(d, 'LFO 1', 'osc1.position', 30%, via='Macro 1')\ndevice.connect(d, 'Envelope 3', 'env2.decay', x.5, curve=-40)\n"
                                       "d.macroNames = 'Tone, Movement, Shape, Space'\nd.lfo1.shape = 'Curve'\nd.lfo1.curve = '0=-1 .25=1~.5 .5=.2_ .75=-.4 1=-1'\n";
+    if (device == "fm") return "device.algorithm(d, 'Fork into one')\nd.op1.feedback = 20\nd.op2.ratio = 2\nd.op3.ratio = 5\nd.op4.ratio = 1.41\nd.op1.decay = .3\nd.op1.break = -12\nd.op1.slope = 3\nd.op1.sustain = -60\nd.op1.keyAbove = -4\n";
+    if (device == "organ") return "d.drawbar1 = 8\nd.drawbar2 = 6\nd.drawbar4 = 5\nd.drawbar6 = 3\nd.drawbar9 = 7\nd.vibrato = 'Chorus 3'\n";
+    if (device == "mallet") return "d.model = 'Vibraphone'\nd.motorDepth = 40\n";
     if (device == "sampler" || device == "slicer") return "d.sample = '" + drumLoop().getFullPathName().toStdString() + "'\n";
     if (device == "arp") return "d.octaves = 2\nd.pattern = 'x x c x*3 1v x _ - x!60 x^?50'\n";
     if (device == "chord") return "d.type = 'Minor Seventh'\nd.inKey = on\nd.strum = 120\nd.tilt = 40\n";
     if (device == "noteecho") return "d.pitch = 3\nd.repeats = 6\n";
     if (device == "instrument")
         if (const auto packs = sampled::installedPacks(); ! packs.empty()) return "d.sound = '" + packs.front().sounds.front().id + "'\n";
+    if (device == "graindelay") return "d.scatter = 220\nd.pitch = 7\nd.pitchSpread = 5\nd.backward = 30\n";
+    if (device == "steps") return "d.volume = '100 60 0 80 100 0 60 80 100 60 0 80 100 40 20 0'\nd.filter = '-70 -50 -30 -10 . 20 40 60'\nd.pan = '-60 60 0 30 -30 0'\nd.pitch = '. . . . 12 . . . . . . . -5 . 7 .'\nd.repeat = '. . . 4 . . . . . . . 2 . . . 8'\nd.reverse = '. . . . . . 1 . . . . . . 1 . .'\n";
     if (device == "timegate") return "d.pattern = 24\n";
     if (device == "multiband") return "d.b1.ratio = 4\nd.b2.threshold = -36\nd.b2.lowRatio = 3\nd.b3.ratio = 6\n";
     if (device == "gate") return "d.threshold = -18\n";
@@ -318,6 +372,11 @@ std::string settingsFor (const std::string& device)
     if (device == "clipper") return "d.input = 6\nd.ceiling = -3\n";
     if (device == "modulation") return "d.type = 'Phaser'\nd.feedback = 50\nd.range = 3\n";
     if (device == "crush") return "d.rate = 3000\nd.bits = 4\n";
+    if (device == "convolution") return "d.predelay = 60\nd.space = 'Drum Room'\n";
+    if (device == "character") return "d.model = 'FET'\nd.threshold = -26\n";
+    if (device == "resonance") return "d.depth = 90\nd.tolerance = 1\nd.focus = 40\n";
+    if (device == "amp") return "d.model = 'Crunch'\nd.cabinet = '4x12 Closed'\nd.treble = 65\n";
+    if (device == "tape") return "d.medium = 'Cassette'\nd.speed = '1.875 ips'\nd.wow = 50\nd.flutter = 40\nd.dropouts = 70\nd.bump = 80\nd.hiss = 40\n";
     if (device == "shifter") return "d.shift = 180\nd.feedback = 40\n";
     if (device == "tune") return "d.follow = off\nd.root = 'A'\nd.scale = 'Minor'\nd.retune = 5\nd.vibrato = 20\n";
     if (device == "harmony") return "d.voice3.on = on\nd.voice3.pan = 80\nd.voice3.level = -16\n";
@@ -376,17 +435,16 @@ void playThrough (const ui::ShownDevice& shown, juce::Random& random, int positi
     }
 
     auto right = left;
-    dsp::Block block { .left = left.data(), .right = right.data(), .numSamples = (int) left.size() };
+    dsp::Block block { .left = left.data(), .right = right.data(), .numSamples = (int) left.size(), .transport = { .beatsPerMinute = 120.0, .beatPosition = position / 24000.0, .isPlaying = true } };
     processor.process (block);
 }
 
-/** Every built-in device on a track of its own, in the dock. */
+/** Every built-in device on a track of its own, in its usual place. */
 int saveDeviceShots (UiFixture& ui, const juce::File& folder)
 {
     auto& view = *ui.view;
     auto& w = view.state();
-    view.editors().show (ui::Editor::devices);
-    view.editors().setMaximized (false);
+    view.views().open (ui::View::sound);
 
     for (auto& type : devices::catalog())
     {
@@ -399,56 +457,96 @@ int saveDeviceShots (UiFixture& ui, const juce::File& folder)
         devices::waitForSamples (ui.session.project().edit());
 
         // Views that aren't on a screen are never told to refresh.
-        auto* panel = dynamic_cast<ui::DevicesView&> (*view.editors().currentPane()).panel (made->bindings.at ("d").number);
+        auto* panel = dynamic_cast<ui::DevicesView&> (*view.views().pane (ui::View::sound)).panel (made->bindings.at ("d").number);
         ui::ShownDevice shown (w, made->bindings.at ("d").number);
+        ui::DeviceFrame frame (w, *w.scene.device (made->bindings.at ("d").number));
         juce::Random random (3);
         w.transport.play();
         for (int i = 0; i < 120; ++i)
         {
             playThrough (shown, random, i * 1200);
             panel->refresh();
+            frame.refresh();
             juce::Thread::sleep (2);
             handlePendingMessages();
         }
-        save (view.editors(), folder.getChildFile ("device-" + id + ".png"));
-        save (view.editors(), folder.getChildFile ("device-" + id + "-small.png"), 1.0f);
+        save (*view.layoutHost().groupOf (ui::View::sound), folder.getChildFile ("device-" + id + ".png"));
+        save (*view.layoutHost().groupOf (ui::View::sound), folder.getChildFile ("device-" + id + "-small.png"), 1.0f);
+        save (*panel, folder.getChildFile ("face-" + id + "-docked.png"));
+        for (auto page : { ui::Page::simple, ui::Page::full })
+        {
+            const auto name = "face-" + id + (page == ui::Page::simple ? "-simple" : "-full");
+            frame.setPage (page);
+            frame.refresh();
+            save (frame, folder.getChildFile (name + ".png"));
+            save (frame, folder.getChildFile (name + "-75.png"), 0.75f);
+        }
         w.transport.stop();
-
-        // The pages of the synth's modulation, which take turns in one place.
-        if (auto* synth = dynamic_cast<ui::WavetableView*> (panel->body()))
-            for (auto [name, source] : { std::pair ("curve", dsp::wavetable::source::lfo), std::pair ("macros", dsp::wavetable::source::macro), std::pair ("list", dsp::wavetable::source::velocity) })
-            {
-                synth->chip (source)->onChoose();
-                panel->refresh();
-                for (float scale : { 1.0f, 2.0f }) save (*panel, folder.getChildFile ("synth-" + juce::String (name) + juce::String (scale == 1.0f ? "" : "-200") + ".png"), scale);
-            }
     }
 
     return 0;
 }
 
-int measureDevices()
+int saveFaces (const juce::File& folder, const juce::StringArray& ids)
+{
+    folder.createDirectory();
+    return FaceShots { settingsFor, playThrough, [&] (juce::Component& c, const juce::String& name, float scale) { save (c, folder.getChildFile (name + ".png"), scale); }, handlePendingMessages }.saveAll (ids);
+}
+
+/** While they play, which is when their drawings move. */
+int measureDevices (const juce::StringArray& ids)
 {
     UiFixture ui { "track.add('Main')" };
     auto& view = *ui.view;
     view.setSize (1600, 1000);
-    view.editors().show (ui::Editor::devices);
+    view.views().open (ui::View::sound);
     std::cout << juce::String().paddedRight (' ', 44) << "   median      95%      max\n";
 
     for (auto& type : devices::catalog())
     {
         const auto id = std::string (type.id);
+        if (! ids.isEmpty() && ! ids.contains (juce::String (id))) continue;
         const auto made = ui.session.run ("t = track.add('" + id + "')\nd = device.add(t, '" + id + "')\n" + settingsFor (id), {});
         if (! made) { std::cerr << id << ": " << made.error().message << "\n"; return 1; }
         const int device = made->bindings.at ("d").number;
         view.state().selectTrack (made->bindings.at ("t").number);
         devices::waitForSamples (ui.session.project().edit());
 
-        auto& panel = *dynamic_cast<ui::DevicesView&> (*view.editors().currentPane()).panel (device);
+        auto& panel = *dynamic_cast<ui::DevicesView&> (*view.views().pane (ui::View::sound)).panel (device);
+        ui::ShownDevice shown (view.state(), device);
+        juce::Random random (3);
+        int position = 0;
+        const auto play = [&] { playThrough (shown, random, position); position += 1200; };
+        view.state().transport.play();
         panel.refresh();
         Painter painter (panel, 2.0f);
         painter.paint (panel.getLocalBounds());
-        measure (id.c_str(), 60, painter, [&] { return panel.getLocalBounds(); }, [&] (int) { panel.refresh(); });
+        measure (id.c_str(), 60, painter, [&] { return panel.getLocalBounds(); }, [&] (int) { panel.refresh(); }, play);
+
+        ui::DeviceFrame frame (view.state(), *view.state().scene.device (device));
+
+        // What kept pictures save, in the display that moves most.
+        if (auto* history = UiFixture::find<ui::CompressorHistory> (frame))
+        {
+            Painter moving (*history, 2.0f);
+            const auto all = [&] { return history->getLocalBounds(); };
+            measure ("history of the compressor", 60, moving, all, [] (int) {});
+            measure ("history of the compressor, nothing kept", 60, moving, all, [&] (int) { history->resized(); });
+        }
+
+        for (auto page : { ui::Page::simple, ui::Page::full })
+        {
+            frame.setPage (page);
+            frame.refresh();
+            Painter window (frame, 2.0f);
+            window.paint (frame.getLocalBounds());
+            measure ((id + (page == ui::Page::simple ? ", simple page" : ", full page")).c_str(), 60, window, [&] { return frame.getLocalBounds(); }, [&] (int) { frame.refresh(); }, play);
+
+            // What a frame costs while the song plays: only what the frame has marked is painted.
+            PaintMarks marks (frame);
+            measure ((id + (page == ui::Page::simple ? ", simple, one frame" : ", full, one frame")).c_str(), 60, window, [&] { return marks.take(); }, [&] (int) { frame.refresh(); }, [&] { juce::Thread::sleep (8); play(); });
+        }
+        view.state().transport.stop();
     }
 
     return 0;
@@ -473,27 +571,37 @@ int measureAreas()
             measure (name, 80, painter, [&] { return c.getLocalBounds(); }, [] (int) {});
         };
 
-        for (const auto& [name, editor] : { std::pair { "steps", ui::Editor::steps }, std::pair { "notes", ui::Editor::notes }, std::pair { "mixer", ui::Editor::mixer } })
+        for (const auto& [name, editor] : { std::pair { "steps", ui::View::steps }, std::pair { "notes", ui::View::notes }, std::pair { "mixer", ui::View::mixer } })
         {
-            view.editors().show (editor);
-            time (name, *view.editors().currentPane());
+            view.views().open (editor);
+            time (name, *view.views().pane (editor));
         }
 
         time ("track list and timeline", view.song());
         time ("whole window", view);
+
+        Painter window (view, scale);
+        const auto all = [&] { return view.getLocalBounds(); };
+        measure ("edge above the editors dragged", 80, window, all, [&] (int i)
+        {
+            view.views().change ([&] (auto& l) { l.group (ui::View::mixer)->size = 380 + i; });
+            view.frameClock().tick (1.0);
+        });
+        measure ("another tab in front", 80, window, all, [&] (int i) { view.views().open (i % 2 == 0 ? ui::View::steps : ui::View::notes); });
     }
 
     return 0;
 }
 
-/** The time from choosing a preset until enough of it is made to be heard, for all of them. */
+/** The time from choosing a preset until enough of it is made to be heard, for all of them, and for some whose
+    example was made before the program started. */
 int measureAuditions()
 {
     std::vector<std::pair<double, std::string>> times;
 
     for (auto& p : presets::all())
     {
-        if (! commands::missingSound (p).empty()) continue;
+        if (! presets::missingSound (p).empty()) continue;
         const auto start = juce::Time::getMillisecondCounterHiRes();
         std::size_t made = 0;
         const auto status = commands::auditionPreset (p, [&] (auto left, auto) { made += left.size(); return made < 2400; });
@@ -501,9 +609,101 @@ int measureAuditions()
         times.emplace_back (juce::Time::getMillisecondCounterHiRes() - start, p.device + "/" + p.name);
     }
 
+    const auto folder = juce::File::createTempFile ("examples");
+    double slowest = 0;
+    int numMade = 0;
+    for (auto& kind : library::soundKinds())
+    {
+        auto sounds = library::Catalog::get().search ({}, kind.id);
+        if (sounds.size() > 3) sounds.resize (3);
+        for (auto& e : sounds)
+            if (const auto preset = library::Catalog::get().presetOf (e.id))
+            {
+                const ui::MadePhrases::Wanted wanted { e.id, *preset, {} };
+                { ui::MadePhrases phrases (folder); (void) phrases.make (wanted); }
+                ui::MadePhrases phrases (folder);
+                const auto start = juce::Time::getMillisecondCounterHiRes();
+                if (phrases.load (wanted) == nullptr) continue;
+                slowest = std::max (slowest, juce::Time::getMillisecondCounterHiRes() - start);
+                ++numMade;
+            }
+    }
+    folder.deleteRecursively();
+    std::cout << numMade << " examples made ahead, read again within " << slowest << " ms\n";
     std::ranges::sort (times, std::greater());
-    std::cout << times.size() << " presets, half of them within " << times[times.size() / 2].first << " ms. The slowest:\n";
+    std::cout << times.size() << " presets, half of them within " << times[times.size() / 2].first << " ms, " << std::ranges::count_if (times, [] (auto& t) { return t.first > 250; }) << " over 250 ms. The slowest:\n";
     for (std::size_t i = 0; i < std::min<std::size_t> (8, times.size()); ++i) std::cout << "  " << times[i].first << " ms  " << times[i].second << "\n";
+    return 0;
+}
+
+int saveMixerShots (const juce::File& folder)
+{
+    folder.createDirectory();
+    MixerShots::saveAll ([&] (juce::Component& c, const juce::String& name, float scale) { save (c, folder.getChildFile (name + ".png"), scale); });
+    return 0;
+}
+
+/** Only what each frame marks is painted, as a window does. */
+int measureMixer()
+{
+    juce::String script;
+    for (int t = 1; t <= 100; ++t)
+        script << "t" << t << "x = track.add('Track " << t << "')\ndevice.add(t" << t << "x, 'compressor')\ndevice.add(t" << t << "x, 'eq')\n";
+    script << "r = track.add('Reverb')\ndevice.add(r, 'reverb')\n";
+    for (int t = 1; t <= 100; t += 2) script << "send.add(t" << t << "x, to=r, level=-12dB)\n";
+    UiFixture ui { script.toStdString() };
+    if (! ui.problem.empty()) { std::cerr << ui.problem << "\n"; return 1; }
+    auto& view = *ui.view;
+    auto& levels = view.state().levels;
+    view.setSize (1600, 1000);
+    view.views().open (ui::View::mixer);
+    view.views().maximize (ui::View::mixer, true);
+    auto& mixer = dynamic_cast<ui::MixerView&> (*view.views().pane (ui::View::mixer));
+
+    for (const float scale : { 1.0f, 2.0f })
+        for (const auto width : { ui::StripWidth::narrow, ui::StripWidth::normal })
+        {
+            ui::MixerChoices choices;
+            choices.width = width;
+            mixer.setChoices (choices);
+            std::cout << "\nat " << scale << "x, strips of " << (int) width << "\n" << juce::String().paddedRight (' ', 44) << "   median      95%      max\n";
+            Painter painter (mixer, scale);
+            painter.paint (mixer.getLocalBounds());
+            PaintMarks marks (mixer);
+            Times update { "frame with every meter moving, update", {} }, paint { "frame with every meter moving, paint", {} };
+
+            for (int i = 0; i < 120; ++i)
+            {
+                const double now = 10.0 + i / 60.0;
+                for (int t = 1; t <= 101; ++t)
+                {
+                    const float level = -14.0f + 11.0f * (float) std::sin (i * 0.31 + t);
+                    levels.hear (t, { level, level - 1.5f }, now);
+                }
+                update.values.push_back (milliseconds ([&] { for (auto& t : view.state().scene.trackList()) if (auto* s = mixer.strip (t.number)) s->showLevels(); }));
+
+                // One pass for all that was marked, clipped to it.
+                const auto marked = marks.take();
+                paint.values.push_back (milliseconds ([&]
+                {
+                    // In the pixels of the screen, as a window gets it.
+                    auto pixels = marked;
+                    pixels.transformAll (juce::AffineTransform::scale (scale));
+                    juce::Graphics g (painter.image);
+                    g.reduceClipRegion (pixels);
+                    g.addTransform (juce::AffineTransform::scale (scale));
+                    mixer.paintEntireComponent (g, true);
+                }));
+            }
+
+            update.print();
+            paint.print();
+            measure ("whole mixer", 40, painter, [&] { return mixer.getLocalBounds(); }, [] (int) {});
+            if (! ui.session.beginGesture ("Level")) return 1;
+            measure ("fader drag", 30, painter, [&] { return mixer.strip (1)->getBounds(); }, [&] (int i) { (void) ui.session.updateGesture ({ { { Kind::track, 1 }, "vol", std::to_string (-i) } }); });
+            ui.session.cancelGesture();
+        }
+
     return 0;
 }
 
@@ -511,6 +711,20 @@ int saveSoundShots (const juce::File& folder)
 {
     folder.createDirectory();
     SoundShots::saveAll ([&] (juce::Component& c, const juce::String& name, float scale) { save (c, folder.getChildFile (name + ".png"), scale); });
+    return 0;
+}
+
+int saveSongShots (const juce::File& folder)
+{
+    folder.createDirectory();
+    SongShots ([&] (juce::Component& c, const juce::String& name) { save (c, folder.getChildFile (name + ".png"), 1.0f); }).saveAll();
+    return 0;
+}
+
+int saveSizeShots (const juce::File& folder)
+{
+    folder.createDirectory();
+    SizeShots::saveAll ([&] (juce::Component& c, const juce::String& name, float scale) { save (c, folder.getChildFile (name + ".png"), scale); });
     return 0;
 }
 
@@ -523,13 +737,15 @@ int saveShots (const juce::File& folder)
     {
         PartsPage parts;
         for (const float scale : { 1.0f, 1.25f, 1.5f, 2.0f }) save (parts, folder.getChildFile ("parts-" + juce::String (juce::roundToInt (scale * 100.0f)) + ".png"), scale);
+        LookPage look;
+        for (const float scale : { 1.0f, 1.25f, 1.75f, 2.0f }) save (look, folder.getChildFile ("look-" + juce::String (juce::roundToInt (scale * 100.0f)) + ".png"), scale);
     }
 
     auto& view = *ui.view;
     auto& w = view.state();
     view.setSize (1600, 1000);
     view.song().viewState().axis = { 57.0 * 15360 / view.song().timeline().getWidth(), 0.0 };
-    view.song().viewState().folded.insert (8);
+    view.song().viewState().folded[8] = true;
     view.song().refresh();
     ui.transport.setPosition (15360 * 26 + 3840 * 2);
     view.frameClock().tick (1.0);
@@ -545,7 +761,7 @@ int saveShots (const juce::File& folder)
 f = device.add(t9, 'filter')
 automation.set(f.cutoff, '1=300Hz~.4 9=6kHz_ 17=900Hz 25=9kHz~-.7 33=1.2kHz 57=4kHz')
 automation.set(master.vol, '1=0dB 53=0dB~.3 57=-60dB'))", {}); ! done) { std::cerr << done.error().message << "\n"; return 1; }
-    view.song().viewState().folded.insert (8);
+    view.song().viewState().folded[8] = true;
     view.song().toggleAutomation (9);
     view.song().showAutomation ({ ui::trackRef (9), "pan" });
     view.song().toggleAutomation (ui::masterChannel);
@@ -556,26 +772,26 @@ automation.set(master.vol, '1=0dB 53=0dB~.3 57=-60dB'))", {}); ! done) { std::ce
     view.song().refresh();
 
     w.selectTrack (9);
-    view.editors().show (ui::Editor::notes);
+    view.views().open (ui::View::notes);
     save (view, folder.getChildFile ("notes-docked.png"));
-    view.editors().setMaximized (true);
+    view.views().maximize (ui::View::notes, true);
     std::vector<ui::NoteKey> chord;
     for (auto& n : w.scene.pattern (w.selection.pattern())->notes.at (9)) if (n.start == 15360 * 2) chord.push_back ({ w.selection.pattern(), 9, n.start, n.pitch });
     w.selection.setNotes (chord);
     save (view, folder.getChildFile ("notes.png"));
-    view.editors().setMaximized (false);
-    view.editors().show (ui::Editor::mixer);
+    view.views().maximize (ui::View::notes, false);
+    view.views().open (ui::View::mixer);
     save (view, folder.getChildFile ("mixer-docked.png"));
-    view.editors().setMaximized (true);
+    view.views().maximize (ui::View::mixer, true);
     save (view, folder.getChildFile ("mixer.png"));
-    view.editors().setMaximized (false);
+    view.views().maximize (ui::View::mixer, false);
 
     if (const auto p = ui.proposals.create ("## Hat rolls\nclip.unique('c" + std::to_string (beat->number) + "')\nnotes.add('c" + std::to_string (beat->number) + "', 'Hat closed: 4.75')\n"
                                             "## Louder beat\nt8.vol = -4", "Build tension into the second hook", "agent"); ! p) { std::cerr << p.error().message << "\n"; return 1; }
     w.selection.selectClip (beat->number, 8, 1);
-    view.editors().show (ui::Editor::steps);
+    view.views().open (ui::View::steps);
     view.perform (ui::Action::showReview);
-    view.reviewPanel()->changes().step (1);
+    view.proposals()->changes().step (1);
     save (view, folder.getChildFile ("review.png"));
 
     // What was done, with the script of one step.
@@ -583,11 +799,12 @@ automation.set(master.vol, '1=0dB 53=0dB~.3 57=-60dB'))", {}); ! done) { std::ce
     if (const auto done = ui.session.run ("t9.vol = -8dB", { "Rhodes up", "claude" }); ! done) std::cout << done.error().message << "\n";
     if (const auto done = ui.session.run ("t9.pan = -12", { "Pan" }); ! done) std::cout << done.error().message << "\n";
     juce::ignoreUnused (ui.session.undo());
-    view.reviewPanel()->show (ui::ReviewPanel::Page::history);
-    test::UiFixture::click (view.reviewPanel()->history(), { 60, 90 });
+    view.perform (ui::Action::showHistory);
+    test::UiFixture::click (view.history()->steps(), { 60, 90 });
     save (view, folder.getChildFile ("history.png"));
-    view.perform (ui::Action::showReview);
+    for (auto v : { ui::View::proposals, ui::View::history }) view.views().close (v);
     ShellShots::saveAll (drumLoop(), [&] (juce::Component& c, const juce::String& name, float scale) { save (c, folder.getChildFile (name + ".png"), scale); });
+    OpenShots::saveAll ([&] (juce::Component& c, const juce::String& name, float scale) { save (c, folder.getChildFile (name + ".png"), scale); });
     saveSoundShots (folder);
     if (const int failed = saveDeviceShots (ui, folder); failed != 0) return failed;
 
@@ -608,12 +825,20 @@ int main (int argc, char** argv)
 {
     daw::MessageThread messageThread;
     if (argc == 3 && juce::String (argv[1]) == "shots") return daw::test::saveShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
-    if (argc == 2 && juce::String (argv[1]) == "hand") return daw::test::measureByHand();
+    if (argc == 3 && juce::String (argv[1]) == "roll") { daw::test::RollShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2])).saveAll(); return 0; }
+    if (argc == 3 && juce::String (argv[1]) == "sizes") return daw::test::saveSizeShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
+    if ((argc == 2 || argc == 3) && juce::String (argv[1]) == "hand") return daw::test::measureByHand (argc == 3 ? argv[2] : "");
     if (argc == 3 && juce::String (argv[1]) == "sound") return daw::test::saveSoundShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
+    if (argc == 3 && juce::String (argv[1]) == "song") return daw::test::saveSongShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
     if (argc == 2 && juce::String (argv[1]) == "auditions") return daw::test::measureAuditions();
     if (argc == 2 && juce::String (argv[1]) == "kit") return daw::test::measureKit();
-    if (argc == 2 && juce::String (argv[1]) == "devices") return daw::test::measureDevices();
+    if (argc >= 3 && juce::String (argv[1]) == "faces") return daw::test::saveFaces (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), juce::StringArray (argv + 3, argc - 3));
+    if (argc >= 2 && juce::String (argv[1]) == "devices") return daw::test::measureDevices (juce::StringArray (argv + 2, argc - 2));
+    if (argc >= 3 && juce::String (argv[1]) == "instruments") return daw::test::saveInstruments (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), argc > 3 ? argv[3] : "", daw::test::settingsFor);
+    if (argc == 2 && juce::String (argv[1]) == "instruments") return daw::test::measureInstruments (daw::test::settingsFor);
     if (argc == 2 && juce::String (argv[1]) == "areas") return daw::test::measureAreas();
+    if (argc == 2 && juce::String (argv[1]) == "mixer") return daw::test::measureMixer();
+    if (argc == 3 && juce::String (argv[1]) == "mixer") return daw::test::saveMixerShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
     if (argc == 2 && juce::String (argv[1]) == "autosave") return daw::test::measureAutosave();
     return daw::test::runBenchmark();
 }

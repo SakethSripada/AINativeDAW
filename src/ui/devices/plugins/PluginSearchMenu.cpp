@@ -4,7 +4,15 @@
 
 namespace daw::ui
 {
-void showPluginSearchMenu (Workspace& w, juce::Component& beside)
+juce::String pluginStatus (Workspace& w)
+{
+    const auto& library = plugins::PluginLibrary::of (w.session.project().edit().engine);
+    if (! library.isScanning()) return {};
+    const auto now = library.progress();
+    return juce::String (juce::roundToInt (now.done * 100.0f)) + "% " + juce::File::createFileWithoutCheckingPath (now.current).getFileNameWithoutExtension();
+}
+
+void showPluginSearchMenu (Workspace& w)
 {
     auto& library = plugins::PluginLibrary::of (w.session.project().edit().engine);
     juce::PopupMenu menu;
@@ -41,6 +49,6 @@ void showPluginSearchMenu (Workspace& w, juce::Component& beside)
         menu.addSubMenu (juce::String (blocked.size()) + " blocked", list);
     }
 
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (beside).withMinimumWidth (200).withStandardItemHeight (24));
+    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (200).withStandardItemHeight (24));
 }
 }

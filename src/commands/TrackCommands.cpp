@@ -1,8 +1,10 @@
 #include "TrackCommands.h"
+#include "commands/ChannelWidth.h"
 #include "commands/Properties.h"
 #include "commands/ModulationCommands.h"
 #include "commands/Routing.h"
 #include "commands/SendCommands.h"
+#include "commands/SoloCommands.h"
 #include "model/Patterns.h"
 #include "model/PluginOutput.h"
 #include "notation/Pitch.h"
@@ -145,7 +147,19 @@ void separateCopy (Transaction& t, te::Track& source, te::Track& copy)
     for (auto& pattern : patterns::all (t.project))
     {
         const auto owner = copies.find (pattern[ids::owner].toString());
-        if (owner == copies.end()) continue;
+
+        if (owner == copies.end())
+        {
+            // The clips of a group around it play on the copy as well.
+            const auto notes = patterns::notesIn (t.project, pattern);
+            for (std::size_t i = 0; i < std::min (sources.size(), targets.size()); ++i)
+                if (const auto lane = notes.find (Project::numberOf (sources[i]->state)); lane != notes.end() && ! lane->second.empty())
+                {
+                    patterns::setNotes (t.project, pattern, Project::numberOf (targets[i]->state), lane->second);
+                    t.changed ({ Kind::pattern, Project::numberOf (pattern) }, "notes");
+                }
+            continue;
+        }
 
         const auto clips = patterns::placements (t.project, Project::numberOf (pattern));
         auto duplicate = patterns::duplicate (t.project, pattern);
@@ -246,7 +260,7 @@ Result<Ok> TrackMove::run (Transaction& t, const Args& a)
         const auto found = groupFor (t, *a.in);
         if (! found) return found.error();
         group = *found;
-        previous = lastTrackIn (t.project, group);
+        previous = a.top.value_or (false) ? nullptr : lastTrackIn (t.project, group);
     }
 
     for (auto ref : a.tracks)
@@ -276,9 +290,28 @@ Result<TrackRef> TrackCopy::run (Transaction& t, const Args& a)
 
     separateCopy (t, **source, *copy);
     copy->setName (a.name ? juce::String (juce::CharPointer_UTF8 (a.name->c_str())) : (*source)->getName() + " copy");
+    if (a.name) copy->state.removeProperty (ids::namedBySound, &t.project.undo());
     const TrackRef ref { Project::numberOf (copy->state) };
     t.added (ref);
     return ref;
+}
+
+namespace
+{
+/** This track, or one of a group's. */
+bool isRecording (te::Track& track)
+{
+    auto* context = track.edit.getTransport().getCurrentPlaybackContext();
+    if (context == nullptr) return false;
+    auto tracks = track.getAllSubTracks (true);
+    tracks.add (&track);
+
+    for (auto* input : context->getAllInputs())
+        for (auto* t : tracks)
+            if (input->isRecording (t->itemID)) return true;
+
+    return false;
+}
 }
 
 Result<Ok> TrackDelete::run (Transaction& t, const Args& a)
@@ -287,6 +320,7 @@ Result<Ok> TrackDelete::run (Transaction& t, const Args& a)
     {
         const auto track = trackFor (t, ref);
         if (! track) return track.error();
+        if (isRecording (**track)) return Error { Ref (ref).toString() + " is being recorded; stop that first" };
         t.removed (ref);
         removeLanes (t, **track);
         removeSendsTo (t, **track);
@@ -321,6 +355,10 @@ void addChannelProperties (Registry& r, Kind kind)
         }),
         [] (const Project& p, Ref ref) { auto* v = p.volumeOf (ref); return v != nullptr ? v->panParam.get() : nullptr; },
         [] (double pan) { return pan * 100.0; }, [] (double percent) { return percent / 100.0; }));
+
+    r.add (numberProperty (kind, "width", "Stereo width, set by a Utility behind the other devices: 0% is mono, 100% as it is", { 0, 200, Unit::percent },
+        [] (const Project& p, Ref ref) { return widthOf (p, ref); },
+        [] (Transaction& t, Ref ref, double value) { (void) setWidth (t, ref, value); }));      // a Utility goes on any channel, so it can't fail
 }
 
 PropertyInfo stateToggle (std::string name, std::string doc, juce::Identifier property)
@@ -335,6 +373,7 @@ void addTrackCommands (Registry& r)
 {
     r.add<TrackAdd>();
     r.add<TrackGroup>();
+    r.add<TrackUngroup>();
     r.add<TrackMove>();
     r.add<TrackCopy>();
     r.add<TrackDelete>();
@@ -342,13 +381,21 @@ void addTrackCommands (Registry& r)
     addChannelProperties (r, Kind::track);
     addChannelProperties (r, Kind::master);
     r.add (stateToggle ("mute", "Silence the track", te::IDs::mute));
-    r.add (stateToggle ("solo", "Hear only soloed tracks", te::IDs::solo));
+    auto solo = stateToggle ("solo", "Hear only soloed tracks", te::IDs::solo);
+    solo.set = [set = solo.set] (Transaction& t, Ref ref, const std::string& value)
+    {
+        forgetIsolation (t);            // what is soloed now was chosen
+        return set (t, ref, value);
+    };
+    r.add (std::move (solo));
 
     r.add (textProperty (Kind::track, "name", "Name of the track",
         [] (const Project& p, Ref ref) { return p.nameOf (ref); },
         [] (Transaction& t, Ref ref, const std::string& name) -> Status
         {
-            t.project.track (ref.number)->setName (juce::String (juce::CharPointer_UTF8 (name.c_str())));
+            auto* track = t.project.track (ref.number);
+            track->setName (juce::String (juce::CharPointer_UTF8 (name.c_str())));
+            track->state.removeProperty (ids::namedBySound, &t.project.undo());         // it was chosen, so it stays
             return Ok {};
         }));
 

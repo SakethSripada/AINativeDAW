@@ -1,0 +1,51 @@
+chain
+category = pluck mallet
+character = warm plucky
+genres = lofi afro
+macro1 = Tone: fm.op3.level -28dB..6dB, fm.brightness 20%..200%
+macro3 = Shape: fm.times 35%..300%
+macro4 = Space: reverb.mix 0%..47.6%
+
+[fm]
+op1.keyTimes = 30%
+op1.decay = 1.1s
+op1.break = -60dB
+op1.sustain = -60dB
+op1.release = 0.4s
+op1.from2 = 19.9%
+op2.on = On
+op2.decay = 0.4s
+op2.break = -60dB
+op2.sustain = -60dB
+op2.release = 0.2s
+op3.on = On
+op3.ratio = 5.8
+op3.output = 34%
+op3.velocity = 8dB
+op3.decay = 0.16s
+op3.break = -60dB
+op3.sustain = -60dB
+op3.release = 0.08s
+op4.on = On
+op4.wave = Noise
+op4.tuning = Fixed
+op4.hertz = 2600Hz
+op4.output = 26%
+op4.velocity = 8dB
+op4.decay = 0.009s
+op4.break = -60dB
+op4.sustain = -60dB
+op4.release = 0.0045s
+op5.on = On
+op5.ratio = 2.01
+op5.output = 22%
+op5.decay = 0.5s
+op5.break = -60dB
+op5.sustain = -60dB
+op5.release = 0.25s
+level = -0.4dB
+
+[reverb]
+mode = Room
+decay = 0.9s
+mix = 18%

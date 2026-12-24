@@ -4,6 +4,7 @@
 #include "TrackCommands.h"
 #include "Values.h"
 #include "base/Text.h"
+#include "library/SoundKinds.h"
 #include "model/PluginOutput.h"
 #include "plugins/PluginLibrary.h"
 #include "plugins/PluginParameters.h"
@@ -147,6 +148,27 @@ std::string listPluginParameters (const te::ExternalPlugin& plugin, std::string_
         text += (i == 0 ? "" : "\n") + quote (found[i]->getParameterName()) + "=" + quoteUnlessWord (plugins::displayedValue (plugin, *found[i]));
 
     return text + more (found.size());
+}
+
+std::vector<library::SoundEntry> pluginSounds (te::Engine& engine)
+{
+    std::vector<library::SoundEntry> sounds;
+
+    for (auto& d : plugins::PluginLibrary::of (engine).installed())
+    {
+        library::SoundEntry e;
+        e.type = library::SoundEntry::Type::plugin;
+        e.id = d.createIdentifierString().toStdString();
+        e.name = e.track = d.name.toStdString();
+        e.kind = d.isInstrument ? "synth" : library::effectKind;
+        e.words = { d.manufacturerName.toStdString() };
+        if (const auto kind = plugins::kindOf (d); kind != plugins::PluginKind::instrument && kind != plugins::PluginKind::other) e.words.push_back (plugins::nameOf (kind).toLowerCase().toStdString());
+        e.canHear = false;
+        e.whyNot = "a plugin is heard once a track plays it";
+        sounds.push_back (std::move (e));
+    }
+
+    return sounds;
 }
 
 void recordPluginSettings (Transaction& t, Ref device, juce::MemoryBlock before, juce::MemoryBlock after)

@@ -1,0 +1,11 @@
+device = resonance
+category = tone cut
+character = soft clean
+tags = drum
+
+depth = 100%
+tolerance = 0dB
+lowEdge = 3kHz
+attack = 2ms
+detail = Fine
+output = 0.3dB

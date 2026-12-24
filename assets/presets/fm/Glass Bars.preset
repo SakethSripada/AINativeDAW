@@ -1,0 +1,58 @@
+chain
+category = bell glass
+character = glassy clean
+genres = rnb pop
+note = C5
+macro1 = Tone: fm.op2.level -20dB..5dB, fm.op3.level -20dB..6dB, fm.op4.level -20dB..6dB, fm.brightness 20%..180%
+macro3 = Shape: fm.times 40%..200%
+macro4 = Space: reverb.mix 0%..52%
+
+[fm]
+op1.decay = 2.6s
+op1.break = -60dB
+op1.sustain = -60dB
+op1.release = 0.9s
+op2.on = On
+op2.ratio = 2.756
+op2.output = 56%
+op2.velocity = 6dB
+op2.decay = 1.5s
+op2.break = -60dB
+op2.sustain = -60dB
+op2.release = 0.7s
+op3.on = On
+op3.ratio = 5.404
+op3.output = 46%
+op3.velocity = 10dB
+op3.decay = 0.7s
+op3.break = -60dB
+op3.sustain = -60dB
+op3.release = 0.5s
+op4.on = On
+op4.ratio = 8.933
+op4.output = 34%
+op4.velocity = 14dB
+op4.decay = 0.3s
+op4.break = -60dB
+op4.sustain = -60dB
+op4.release = 0.15s
+op5.on = On
+op5.detune = 7ct
+op5.output = 52%
+op5.decay = 1.8s
+op5.break = -60dB
+op5.sustain = -60dB
+op5.release = 0.8s
+op5.from6 = 26.8%
+op6.on = On
+op6.ratio = 11
+op6.decay = 0.35s
+op6.break = -60dB
+op6.sustain = -60dB
+op6.release = 0.175s
+level = -5.2dB
+
+[reverb]
+mode = Plate
+decay = 1.8s
+mix = 20%

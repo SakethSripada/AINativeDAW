@@ -1,9 +1,9 @@
 #include "DevicePanel.h"
 #include "commands/PluginCommands.h"
-#include "ui/browser/PresetPicker.h"
 #include "ui/devices/DeviceActions.h"
+#include "ui/devices/displays/DeviceDisplay.h"
 #include "ui/support/Actions.h"
-#include "ui/theme/Surface.h"
+#include "ui/support/WindowServices.h"
 
 namespace daw::ui
 {
@@ -12,18 +12,10 @@ namespace
 constexpr int emptyWidth = 220;
 }
 
-DevicePanel::DevicePanel (Workspace& w, const DeviceItem& d) : number (d.number), workspace (w), item (d)
+DevicePanel::DevicePanel (Workspace& w, const DeviceItem& d) : number (d.number), workspace (w), item (d), look (DeviceLook::of (d.type)), header (w, d, DeviceHeader::Form::docked)
 {
     setTitle (item.name);
-    for (auto* b : { &power, &open, &presets, &menu }) { addAndMakeVisible (b); b->setIconSize (12.0f); }
-    presets.setIconAfterLabel (true);
-    open.setVisible (item.hasWindow);
-    presets.setVisible (! item.type.empty() && ! item.isBroken);
-    power.onClick = [this] { toggleDevice (workspace, number); };
-    open.onClick = [this] { openDevice (workspace, number); };
-    presets.onClick = [this] { showPresetPicker (workspace, number, presets); };
-    menu.onClick = [this] { showDeviceMenu (workspace, number, this); };
-
+    addAndMakeVisible (header);
     if (! item.isBroken) view = createDeviceView (workspace, item);
     if (view != nullptr) addAndMakeVisible (*view);
     addMouseListener (&presses, true);
@@ -34,10 +26,13 @@ void DevicePanel::update()
 {
     if (const auto* now = workspace.scene.device (number)) item = *now;
     isSelected = workspace.selection.device() == number;
-    const auto* track = workspace.scene.track (workspace.scene.channelOf (number));
-    power.setIconColor (! item.isActive ? color::textOff : track != nullptr ? track->color : color::on);
-    power.setTooltip (item.isActive ? "Turn off" : "Turn on");
+    header.setItem (item);
     repaint();
+}
+
+void DevicePanel::rest()
+{
+    if (! std::exchange (isResting, true)) releaseDisplays (*this);
 }
 
 void DevicePanel::select()
@@ -50,23 +45,16 @@ bool DevicePanel::cancelDrag()          { return drag.cancel() || (view != nullp
 
 void DevicePanel::resized()
 {
-    auto header = getLocalBounds().removeFromTop (headerHeight);
-    power.setBounds (header.removeFromLeft (30).withTrimmedLeft (4).reduced (0, 2));
-    menu.setBounds (header.removeFromRight (30).withTrimmedRight (4).reduced (0, 2));
-    if (open.isVisible()) open.setBounds (header.removeFromRight (24).reduced (0, 2));
-    if (presets.isVisible()) presets.setBounds (header.removeFromRight (presets.idealWidth()).reduced (0, 2));
+    header.setBounds (getLocalBounds().removeFromTop (headerHeight));
     if (view != nullptr) view->setBounds (getLocalBounds().withTrimmedTop (headerHeight));
 }
 
 void DevicePanel::paint (juce::Graphics& g)
 {
-    const auto header = getLocalBounds().removeFromTop (headerHeight);
-    g.setColour (color::panel);
-    g.fillRect (getLocalBounds().withTrimmedTop (headerHeight));
-    drawRaised (g, header.toFloat(), shade::header, size::radiusSheet, topCorners);
-
-    g.setColour (item.isActive && ! item.isBroken ? color::text : color::text2);
-    drawText (g, displayName (item), TextStyle::strong, header.withTrimmedLeft (32).withRight (open.isVisible() ? open.getX() : presets.isVisible() ? presets.getX() : menu.getX()));
+    {
+        const juce::Graphics::ScopedSaveState state (g);
+        if (g.reduceClipRegion (getLocalBounds().withTrimmedTop (headerHeight))) drawPlate (g, getLocalBounds(), look);
+    }
 
     if (view != nullptr) return;
     auto area = getLocalBounds().withTrimmedTop (headerHeight).reduced (DeviceView::margin);
@@ -114,12 +102,12 @@ void DevicePanel::mouseUp (const juce::MouseEvent& e)
 
 void DevicePanel::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (e.y < headerHeight && open.isVisible()) openDevice (workspace, number);
+    if (e.y < headerHeight && item.hasWindow) openDevice (workspace, number);
 }
 
 Hint DevicePanel::hintAt (juce::Point<int> p, juce::ModifierKeys)
 {
     if (p.y >= headerHeight) return { displayName (item), {} };
-    return { displayName (item), { { "Drag", "Move" }, { "Alt drag", "Copy" }, { "Right click", "Menu" }, { shortcutText (Action::remove), "Delete" } } };
+    return { displayName (item), { { "Double click", "Open window" }, { "Drag", "Move" }, { "Alt drag", "Copy" }, { "Right click", "Menu" }, { shortcutText (Action::remove), "Delete" } } };
 }
 }

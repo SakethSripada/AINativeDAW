@@ -1,6 +1,5 @@
 #pragma once
 
-#include "dsp/devices/wavetable/Parameters.h"
 #include "dsp/synth/Connections.h"
 #include "ui/devices/DeviceView.h"
 #include "ui/modulation/SourceChip.h"
@@ -12,7 +11,7 @@ namespace daw::ui
 class ModulationMap
 {
 public:
-    explicit ModulationMap (ShownDevice& d) : device (d) {}
+    ModulationMap (ShownDevice& d, const dsp::polysynth::ParameterTable& t) : device (d), table (t) {}
 
     using Connection = dsp::polysynth::Connection;
     struct Used { int slot = 0; Connection connection; float scale = 1.0f; };      // the scale is a parameter of its own, for automation
@@ -22,11 +21,11 @@ public:
     const std::vector<Used>& list() const                   { return used; }
 
     /** What moves this parameter, or 0 if nothing can. */
-    static int targetFor (std::string_view parameterId);
+    int targetFor (std::string_view parameterId) const;
     static juce::Colour colorOf (int source);
-    static juce::String nameOfSource (int source);
-    static juce::String nameOfTarget (int target);
-    static juce::String amountText (const Connection&);
+    juce::String nameOfSource (int source) const;
+    juce::String nameOfTarget (int target) const;
+    juce::String amountText (const Connection&) const;
 
     /** One undo step. Nothing happens if there is already such a connection. */
     void connect (int source, int target);
@@ -43,8 +42,11 @@ public:
     void attach (ParameterKnob&);
     void show (ParameterKnob&) const;
 
+    const dsp::polysynth::ParameterTable& parameters() const    { return table; }
+
 private:
     ShownDevice& device;
+    const dsp::polysynth::ParameterTable& table;
     std::string text;
     dsp::polysynth::ConnectionList connections;
     std::vector<Used> used;

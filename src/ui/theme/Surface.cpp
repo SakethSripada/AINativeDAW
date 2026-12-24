@@ -51,28 +51,47 @@ void setShade (juce::Graphics& g, const Shade& s, juce::Rectangle<float> area)
     else                   g.setGradientFill (juce::ColourGradient::vertical (s.top, area.getY(), s.bottom, area.getBottom()));
 }
 
-/** A shape too large to copy. A gradient is slow to fill but has only a few tones, so between the
-    round ends each tone is a plain rectangle. */
+/** A shape too large to copy. A gradient is slow to fill but has only a few tones, so all but the round corners is
+    plain rectangles, one for each tone. */
 void fillLarge (juce::Graphics& g, const PixelGrid& grid, juce::Rectangle<float> area, const Shade& s, float radius, juce::uint32 corners)
 {
-    const float side = (float) (int) std::ceil (radius * grid.scale() - 0.01f) / grid.scale();
+    const int cap = (int) std::ceil (radius * grid.scale() - 0.01f), rows = grid.count (area.getHeight());
+    const float side = (float) cap / grid.scale();
     setShade (g, s, area);
-    if (area.getHeight() < 6.0f * side + 1.0f) return g.fillPath (shapeOf (area, radius, corners));
+    if (rows < 2 * cap || area.getWidth() < 2.0f * side) return g.fillPath (shapeOf (area, radius, corners));
 
-    g.fillPath (shapeOf (area.withHeight (2.0f * side), radius, corners & topCorners));
-    g.fillPath (shapeOf (area.withTop (area.getBottom() - 2.0f * side), radius, corners & bottomCorners));
-
-    const auto middle = area.reduced (0.0f, side);
-    const int rows = grid.count (middle.getHeight());
-    const auto toneOf = [&] (int row) { return s.top.interpolatedWith (s.bottom, (side + ((float) row + 0.5f) / grid.scale()) / area.getHeight()); };
-
-    for (int from = 0, to = 0; from < rows; from = to)
+    for (const auto corner : { topLeft, topRight, bottomLeft, bottomRight })
     {
-        const auto tone = toneOf (from);
-        while (to < rows && toneOf (to) == tone) ++to;
-        g.setColour (tone);
-        g.fillRect (middle.withY (middle.getY() + (float) from / grid.scale()).withHeight ((float) (to - from) / grid.scale()));
+        if ((corners & corner) == 0) continue;
+        const float x = (corner & (topLeft | bottomLeft)) != 0 ? area.getX() : area.getRight(), right = x == area.getX() ? 1.0f : -1.0f;
+        const float y = (corner & topCorners) != 0 ? area.getY() : area.getBottom(), down = y == area.getY() ? 1.0f : -1.0f;
+
+        juce::Path path;
+        path.startNewSubPath (x, y + down * side);
+        path.lineTo (x, y + down * radius);
+        path.cubicTo (x, y + down * radius * 0.45f, x + right * radius * 0.45f, y, x + right * radius, y);     // as JUCE rounds a rectangle
+        path.lineTo (x + right * side, y);
+        path.lineTo (x + right * side, y + down * side);
+        path.closeSubPath();
+        g.fillPath (path);
     }
+
+    const auto toneOf = [&] (int row) { return s.top.interpolatedWith (s.bottom, ((float) row + 0.5f) / (float) rows); };
+    const auto fill = [&] (int from, int to, bool isLeftRound, bool isRightRound)
+    {
+        const auto part = area.withTrimmedLeft (isLeftRound ? side : 0.0f).withTrimmedRight (isRightRound ? side : 0.0f);
+        for (int next = from; from < to; from = next)
+        {
+            const auto tone = toneOf (from);
+            while (next < to && toneOf (next) == tone) ++next;
+            g.setColour (tone);
+            g.fillRect (part.withY (area.getY() + (float) from / grid.scale()).withHeight ((float) (next - from) / grid.scale()));
+        }
+    };
+
+    fill (0, cap, (corners & topLeft) != 0, (corners & topRight) != 0);
+    fill (cap, rows - cap, false, false);
+    fill (rows - cap, rows, (corners & bottomLeft) != 0, (corners & bottomRight) != 0);
 }
 
 template <class Draw>
@@ -425,22 +444,39 @@ void drawStep (juce::Graphics& g, juce::Rectangle<float> cell, const StepLook& l
 }
 
 //==============================================================================
+namespace
+{
+constexpr float curveWidth = 1.8f;
+
+/** The area under a curve, fading downward. */
+void fillUnder (juce::Graphics& g, const juce::Path& path, juce::Colour c, float top, float bottom)
+{
+    auto area = path;
+    area.lineTo (path.getCurrentPosition().x, bottom);
+    area.lineTo (path.getBounds().getX(), bottom);
+    area.closeSubPath();
+    g.setGradientFill (juce::ColourGradient::vertical (c.withAlpha (0.40f), top, c.withAlpha (0.08f), bottom));
+    g.fillPath (area);
+}
+
+void strokeCurve (juce::Graphics& g, const juce::Path& path, juce::Colour c, float width)
+{
+    g.setColour (c);
+    g.strokePath (path, juce::PathStrokeType (width, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+}
+}
+
 void drawCurve (juce::Graphics& g, const juce::Path& path, juce::Colour c, float top, float bottom, bool isFilled)
 {
     if (path.isEmpty()) return;
+    if (isFilled) fillUnder (g, path, c, top, bottom);
+    strokeCurve (g, path, c.interpolatedWith (juce::Colours::white, 0.25f), curveWidth);
+}
 
-    if (isFilled)
-    {
-        auto area = path;
-        const auto bounds = path.getBounds();
-        area.lineTo (path.getCurrentPosition().x, bottom);
-        area.lineTo (bounds.getX(), bottom);
-        area.closeSubPath();
-        g.setGradientFill (juce::ColourGradient::vertical (c.withAlpha (0.40f), top, c.withAlpha (0.08f), bottom));
-        g.fillPath (area);
-    }
-
-    g.setColour (c.interpolatedWith (juce::Colours::white, 0.25f));
-    g.strokePath (path, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+void drawLitCurve (juce::Graphics& g, const juce::Path& path, juce::Colour c, float top, float bottom, bool isFilled)
+{
+    if (path.isEmpty()) return;
+    if (isFilled) fillUnder (g, path, c, top, bottom);
+    strokeCurve (g, path, c.interpolatedWith (juce::Colours::white, 0.12f), curveWidth);
 }
 }

@@ -1,0 +1,26 @@
+chain
+category = pluck arp
+character = airy wide clean
+genres = ambient lofi
+tags = kalimba
+macro1 = Tone: mallet.hardness 5%..95%, mallet.tone 25%..80%
+macro2 = Echo: delay.mix 0%..60%
+macro4 = Space: reverb.mix 0%..75%
+
+[mallet]
+model = Kalimba
+hardness = 50%
+noise = 10%
+body = 40%
+tone = 70%
+level = -4.5dB
+
+[delay]
+diffusion = 70%
+feedback = 45%
+mix = 30%
+
+[reverb]
+mode = Ambient
+decay = 7s
+mix = 24%

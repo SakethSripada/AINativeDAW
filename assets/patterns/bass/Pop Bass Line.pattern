@@ -1,0 +1,8 @@
+kind = bass
+style = pop radio
+tempo = 112
+sound = Picked Bass
+key = C
+chords = C G Am F
+
+C2@1:.9 C2@2.5:.4 C2@3:.9 G1@4.5:.4 | G1@1:.9 G1@2.5:.4 G1@3:.9 B1@4.5:.4 | A1@1:.9 A1@2.5:.4 A1@3:.9 G1@4.5:.4 | F1@1:.9 F1@2.5:.4 F1@3:.9 G1@4.5:.4

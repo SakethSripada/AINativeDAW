@@ -1,0 +1,9 @@
+device = convolution
+category = space room
+character = short clean
+tags = vocal
+
+space = Vocal Booth
+lowCut = 150Hz
+mix = 30%
+output = 2.4dB

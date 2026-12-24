@@ -1,0 +1,9 @@
+kind = chords
+style = funk soul syncopated
+tempo = 104
+swing = 10%
+sound = Glass Harpsi
+key = C dorian
+chords = Cm7 F7 Cm7 F7
+
+[Eb3 G3 Bb3 D4]@1.5:.2v92 [Eb3 G3 Bb3 D4]@2.25:.2v70 [Eb3 G3 Bb3 D4]@3:.2v86 [Eb3 G3 Bb3 D4]@3.75:.2v74 | [Eb3 G3 A3 D4]@1.5:.2v92 [Eb3 G3 A3 D4]@2.25:.2v70 [Eb3 G3 A3 C4]@3:.2v86 [Eb3 G3 A3 C4]@4.5:.2v74 | [Eb3 G3 Bb3 D4]@1.5:.2v92 [Eb3 G3 Bb3 D4]@2.25:.2v70 [Eb3 G3 Bb3 D4]@3:.2v86 [Eb3 G3 Bb3 D4]@3.75:.2v74 | [Eb3 G3 A3 D4]@1.5:.2v92 [Eb3 G3 A3 D4]@2.25:.2v70 [Eb3 G3 A3 C4]@3:.2v86 [Eb3 F3 A3 C4]@4.25:.4v88

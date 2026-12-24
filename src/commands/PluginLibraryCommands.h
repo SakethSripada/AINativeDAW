@@ -53,28 +53,10 @@ struct PluginFolder
     static Result<Out> run (Transaction&, const Args&);
 };
 
-struct DeviceFavorite
-{
-    static constexpr std::string_view id = "device.favorite";
-    static constexpr std::string_view doc = "Mark a device or plugin as a favorite of the user, or no longer. read('favorites') lists them.";
-    static constexpr std::string_view example = "device.favorite('reverb')";
-
-    struct Args { DeviceTypeId type; bool on = true; };
-    using Out = Ok;
-
-    static constexpr auto args = std::tuple {
-        arg ("type", &Args::type, "Built-in device or installed plugin"),
-        arg ("on",   &Args::on,   "off takes the mark away").optional()
-    };
-
-    static Result<Out> run (Transaction&, const Args&);
-};
-
 /** Installed plugins that have all these words in their name, maker, kind or format. */
 std::string listInstalledPlugins (te::Engine&, std::string_view words);
 
 std::string listBlockedPlugins (te::Engine&);
-std::string listFavorites (te::Engine&);
 
 /** How far the search is, or what the last one found. */
 std::string describePluginScan (te::Engine&);

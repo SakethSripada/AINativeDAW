@@ -4,9 +4,12 @@
 #include "ui/arrangement/ClipActions.h"
 #include "ui/arrangement/SectionStrip.h"
 #include "ui/arrangement/SongTimeStrip.h"
+#include "ui/arrangement/ToolChoice.h"
 #include "ui/arrangement/TrackList.h"
 #include "ui/controls/Choice.h"
 #include "ui/controls/TimeRuler.h"
+#include "ui/controls/ToolRow.h"
+#include "ui/support/PatternActions.h"
 
 namespace daw::ui
 {
@@ -20,6 +23,7 @@ public:
 
     bool canPerform (Action) const override;
     void performAction (Action) override;
+    juce::Rectangle<int> titleArea() const override;
     bool stepBack() override;
 
     /** What is covered by the range set in the ruler, or else by the selected clips. */
@@ -41,6 +45,7 @@ public:
 
     /** Scrolls, and zooms out if needed, until a part of the song is in view. */
     void reveal (TimeRange);
+    void reveal (const Destination&) override;
 
     /** Shows or hides the automation of a track, a group or the master. */
     void toggleAutomation (int channel);
@@ -49,6 +54,7 @@ public:
 
 private:
     Workspace& workspace;
+    PatternActions patternActions { workspace };
     ArrangementState state;
     ArrangementLayout layout;
     LaneValues laneValues;
@@ -59,27 +65,39 @@ private:
     SongTimeStrip songTime;
     TimeRuler ruler;
 
-    Segmented tools;
+    ToolChoice tools;
     Dropdown snapChoice { "Grid" };
-    Button addTrack { "New track", Icon::plus, "Track", Button::Face::solid };
+    Button write { "Write automation while playing", Icon::automation, "Write" };
+    Button addTrack { "Add sound", Icon::plus, "Add sound", Button::Face::solid };
+    Button soloOff { "Hear all tracks", Icon::none, "Solo off", Button::Face::solid };
+    motion::Steps rowSteps;
     Button zoomOut { "Zoom out", Icon::zoomOut }, zoomIn { "Zoom in", Icon::zoomIn };
+    ToolRow toolRow;
     juce::ScrollBar vertical { true }, horizontal { false };
-    juce::Rectangle<int> magnetArea;
+    Button snap { "Snap to the grid", Icon::magnet };
+    Ticks gridBeforeOff = adaptiveGrid;
 
     void layoutChanged();
     void updateLimits();
     void viewMoved();
     void showGrid();
+    void showSolo();
+    void rowsMoved();
+    void rememberView();
+    void setGrid (Ticks);
     void scrollTo (int y, int bottom);
     void zoom (double factor);
+    bool performOnPoints (Action);
     juce::PopupMenu takesMenu (int clip);
+    void addClipChoices (juce::PopupMenu&);
     void showClipMenu (int clip, Ticks at);
     void showRulerMenu (Ticks at);
-    int sectionsHeight() const, rulersHeight() const;
+    int rulersHeight() const;
     void askForPatternName (int pattern);
     void updateGrids();
 
     void sceneChanged (int parts) override;
+    void targetChanged() override           { canvas.repaint(); }
     void toolChanged() override;
     void marksChanged() override;
     void selectionChanged() override;

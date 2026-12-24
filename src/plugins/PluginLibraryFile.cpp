@@ -36,15 +36,13 @@ void PluginLibrary::read()
     if (xml == nullptr) return;
 
     const std::scoped_lock hold (mutex);
-    favorites.clear();
     folders = juce::FileSearchPath();
     refused.clear();
     files.clear();
 
     for (auto* e : xml->getChildIterator())
     {
-        if (e->hasTagName ("FAVORITE")) favorites.insert (e->getStringAttribute ("id"));
-        else if (e->hasTagName ("FOLDER")) folders.add (juce::File (e->getStringAttribute ("path")));
+        if (e->hasTagName ("FOLDER")) folders.add (juce::File (e->getStringAttribute ("path")));
         else if (e->hasTagName ("REFUSED"))
         {
             Refused r { {}, e->getStringAttribute ("stamp").getLargeIntValue(), juce::Time (e->getStringAttribute ("when").getLargeIntValue()) };
@@ -70,7 +68,6 @@ void PluginLibrary::write()
 {
     juce::XmlElement xml ("PLUGINS");
     const std::scoped_lock hold (mutex);
-    for (auto& id : favorites) xml.createNewChildElement ("FAVORITE")->setAttribute ("id", id);
     for (int i = 0; i < folders.getNumPaths(); ++i) xml.createNewChildElement ("FOLDER")->setAttribute ("path", folders[i].getFullPathName());
 
     for (auto& [key, f] : files)

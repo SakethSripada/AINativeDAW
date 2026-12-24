@@ -5,7 +5,13 @@ namespace daw::ui
 Recording::Recording (commands::Session& s, Transport& t, const Scene& sc, Selection& sel)
     : session (s), transport (t), scene (sc), selection (sel), inputs (s.project()), recorder (s, t, inputs)
 {
-    recorder.onEnded = [this] (Result<std::vector<Ref>> clips) { ended (std::move (clips)); };
+    recorder.onEnded = [this] (Result<std::vector<Ref>> clips, recording::Recorder::Ending why)
+    {
+        const bool isKept = clips && ! clips->empty();
+        ended (std::move (clips));
+        if (why == recording::Recorder::Ending::soundCard && onProblem)
+            onProblem (Error { std::string ("the sound card changed, which ended the recording") + (isKept ? "; it is kept up to there" : "") });
+    };
     selection.addListener (this);
     session.project().edit().engine.getDeviceManager().addChangeListener (this);
     for (auto& t : scene.trackList()) tracksSeen.push_back (t.number);
@@ -52,9 +58,10 @@ void Recording::ended (Result<std::vector<Ref>> clips)
     }
     else if (! clips->empty())
     {
-        // Shows what was played in the editors.
-        if (const auto* clip = scene.clip (clips->front().number); clip != nullptr && clips->size() == 1)
-            selection.selectClip (clip->number, clip->owner, clip->pattern);
+        if (clips->size() == 1)
+        {
+            if (onRecorded) onRecorded (clips->front().number);
+        }
         else
         {
             std::vector<int> numbers;
@@ -68,7 +75,8 @@ void Recording::ended (Result<std::vector<Ref>> clips)
 
 Ticks Recording::start() const
 {
-    return transport.isLooping() ? transport.loopRange().start : startedAt;
+    const auto loop = transport.playingLoop();
+    return loop ? loop->start : startedAt;
 }
 
 //==============================================================================

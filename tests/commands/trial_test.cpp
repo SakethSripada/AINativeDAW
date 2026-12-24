@@ -1,5 +1,6 @@
 #include "commands/SessionFixture.h"
 #include "commands/PresetCommands.h"
+#include "commands/SoundUse.h"
 #include "commands/TrackCommands.h"
 #include "devices/Catalog.h"
 #include "devices/DevicePlugin.h"
@@ -20,7 +21,7 @@ std::function<Status (Transaction&)> sound (std::string device, std::string pres
 {
     return [=] (Transaction& t) -> Status
     {
-        if (const auto used = PresetUse::run (t, { { 1 }, preset, device, {} }); ! used) return used.error();
+        if (const auto used = SoundUse::run (t, { device + "/" + preset, { 1 }, {} }); ! used) return used.error();
         t.changed ({ Kind::track, 1 }, "name", t.project.nameOf ({ Kind::track, 1 }), name);
         t.project.track (1)->state.setProperty (te::IDs::name, juce::String (name), &t.project.undo());
         return Ok {};
@@ -173,6 +174,33 @@ TEST_CASE_METHOD (Trying, "a sound can be kept after someone else changed the pr
     REQUIRE (session.undo());
     REQUIRE (session.undo());
     CHECK (contains (get ("t1"), "Piano"));
+}
+
+TEST_CASE_METHOD (Trying, "keeping a sound after the project was saved is a change to save", "[commands][trial]")
+{
+    tryNumber (0);
+    run ("t2.vol = -7", agent);
+    const int saved = session.revision();               // as a document remembers it; the file has the sound from before
+    REQUIRE (session.keepTrial());
+    CHECK (session.revision() != saved);
+}
+
+TEST_CASE_METHOD (Trying, "a trial ends with its track", "[commands][trial]")
+{
+    const bool isSettled = GENERATE (false, true);
+    CAPTURE (isSettled);
+    tryNumber (0);
+    if (isSettled) run ("t2.vol = -7", agent);
+    run ("track.delete(t1)", agent);
+    CHECK (session.trial() == nullptr);
+    CHECK_FALSE (session.keepTrial());
+
+    // It comes back with the sound that was chosen, not the one that was tried.
+    REQUIRE (session.undo());
+    CHECK (contains (get ("t1"), "Piano"));
+    CHECK (session.trial() == nullptr);
+    REQUIRE (session.redo());
+    CHECK (session.project().track (1) == nullptr);
 }
 
 TEST_CASE_METHOD (Trying, "an agent isn't told of a conflict with a sound that was only tried", "[commands][trial]")

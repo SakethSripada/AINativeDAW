@@ -3,6 +3,8 @@
 #include "dsp/core/MusicalScale.h"
 #include "dsp/core/Random.h"
 #include "dsp/grain/Grains.h"
+#include <array>
+#include <span>
 
 namespace daw::dsp
 {
@@ -47,6 +49,17 @@ public:
 
     int numActive() const                               { return grains.numActive(); }
 
+    /** A grain that has just begun, for drawing it. */
+    struct Started
+    {
+        float secondsBack = 0;                          // from the settings' position to the oldest sound that it plays
+        float semitones = 0, seconds = 0, side = 0;
+        bool isReversed = false;
+    };
+
+    /** Those that began in the last block; of very many, the first. */
+    std::span<const Started> lastStarted() const        { return std::span (begun).first (numBegun); }
+
     /** Adds to the outputs. With a LiveRecording, write the block's input into it first. */
     void process (const Source& source, const Settings& s, float* left, float* right, int numSamples)
     {
@@ -54,6 +67,7 @@ public:
             grains.follow (source, s.growth, numSamples);
 
         growth = s.growth;
+        numBegun = 0;
         const double perSample = std::clamp (s.grainsPerSecond, 0.0, sampleRate) / sampleRate;
 
         for (int offset = 0; perSample > 0.0;)
@@ -74,6 +88,13 @@ public:
         }
 
         grains.process (source, left, right, numSamples);
+    }
+
+    /** The gain of sound that is alike in all grains, such as the lows of a hum that they are cut from at
+        nearly the same place, when the level is right for sound that differs from grain to grain. */
+    static float gainOfLikeSound (const Settings& s)
+    {
+        return levelFor (s) * (float) std::max (1.0, s.grainsPerSecond * s.lengthSeconds * s.window.mean());
     }
 
 private:
@@ -109,6 +130,12 @@ private:
         grain.left = level * std::sqrt (1.0f - side);
         grain.right = level * std::sqrt (1.0f + side);
         grains.add (grain);
+
+        if (numBegun < begun.size())
+        {
+            const double oldest = grain.position - (isReversed ? speed * length : 0.0);
+            begun[numBegun++] = { (float) ((s.position + s.advance * offset - oldest) / sampleRate), s.pitch + shift, (float) (length / sampleRate), side, isReversed };
+        }
     }
 
     /** Keeps the loudness while the number of grains at a time changes. Grains that repeat the
@@ -127,5 +154,7 @@ private:
     double waited = 0, interval = 0;                    // since the last grain and until the next, in mean intervals
     Random random;
     Grains<Source> grains;
+    std::array<Started, 16> begun;
+    std::size_t numBegun = 0;
 };
 }

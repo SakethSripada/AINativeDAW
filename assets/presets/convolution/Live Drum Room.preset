@@ -1,0 +1,9 @@
+device = convolution
+category = space room
+character = hard wide
+tags = drum
+
+space = Drum Room
+lowCut = 60Hz
+mix = 32%
+output = 2.8dB

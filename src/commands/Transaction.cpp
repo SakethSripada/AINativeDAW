@@ -1,5 +1,6 @@
 #include "Transaction.h"
 #include "base/Text.h"
+#include "devices/DevicePlugin.h"
 
 namespace daw::commands
 {
@@ -33,6 +34,7 @@ private:
             return false;
 
         target->setParameter (value, juce::sendNotificationSync);
+        if (auto* own = dynamic_cast<devices::DeviceParameter*> (target.get())) own->saveOnlyIfDifferent();
         return true;
     }
 };
@@ -80,6 +82,8 @@ void Transaction::changed (Ref ref, std::string property, std::string before, st
 
 void Transaction::notice (std::string text)     { noticeList.push_back (std::move (text)); }
 
+void Transaction::madeFile (juce::File file)                     { files.push_back (std::move (file)); }
+void Transaction::deleteFiles() const                           { for (auto& file : files) file.deleteFile(); }
 void Transaction::whenDone (std::function<Status()> work)       { lastWork.push_back (std::move (work)); }
 
 Status Transaction::finish() const

@@ -1,0 +1,15 @@
+device = graindelay
+category = space special
+character = airy evolving wide
+tags = keys pad
+
+sync = Off
+time = 200ms
+pitch = 7st
+scatter = 350ms
+grainSize = 260ms
+grainRate = 25Hz
+feedback = 75%
+spread = 100%
+mix = 45%
+output = 0.6dB

@@ -12,6 +12,7 @@ Status TransportPlayback::play (std::optional<notation::Position> from, std::opt
     if (project.edit().engine.getDeviceManager().getDefaultWaveOutDevice() == nullptr)
         return Error { "there is no audio output to play through" };
 
+    if (project.edit().getTransport().isRecording()) return Error { "a recording is running, which playing would end" };
     if (transport.isPlaying()) transport.stop();
     transport.refreshLoop();
     if (loop && ! from) from = notation::Position { loop->first };

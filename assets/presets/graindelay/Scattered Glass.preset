@@ -1,0 +1,17 @@
+device = graindelay
+category = space special
+character = thin evolving
+tags = keys pad
+
+sync = Off
+time = 400ms
+pitch = 12st
+pitchSpread = 12st
+scatter = 900ms
+grainSize = 45ms
+grainRate = 40Hz
+shape = 40%
+feedback = 40%
+lowCut = 500Hz
+mix = 48%
+output = 4.2dB

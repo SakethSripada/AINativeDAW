@@ -1,0 +1,14 @@
+device = resonance
+category = tone cut
+character = clean
+tags = mix
+
+depth = 90%
+tolerance = 0dB
+lowEdge = 120Hz
+highEdge = 700Hz
+detail = Broad
+attack = 40ms
+release = 400ms
+maxCut = 10dB
+output = 0.5dB

@@ -250,12 +250,6 @@ void PluginLibrary::refuse (const juce::PluginDescription& d)
 }
 
 //==============================================================================
-void PluginLibrary::setFavorite (const juce::String& id, bool isWanted)
-{
-    change ([&] { if (isWanted) favorites.insert (id); else favorites.erase (id); });
-    sendChangeMessage();
-}
-
 void PluginLibrary::setUserFolders (const juce::FileSearchPath& paths)
 {
     auto& known = engine.getPluginManager().knownPluginList;
@@ -288,7 +282,6 @@ void PluginLibrary::forgetAll()
         const std::scoped_lock hold (mutex);
         files.clear();
         refused.clear();
-        favorites.clear();
         folders = juce::FileSearchPath();
     });
 

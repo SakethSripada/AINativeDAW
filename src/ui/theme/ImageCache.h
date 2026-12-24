@@ -13,7 +13,7 @@ namespace daw::ui
 class ImageCache final : private juce::DeletedAtShutdown
 {
 public:
-    enum class Kind { corners, masks, caps, raised, sunk, step, dot, knob, faderCap };
+    enum class Kind { corners, masks, caps, raised, sunk, step, dot, knob, faderCap, emblem, glow };
     using Look = std::array<juce::uint32, 5>;       // colors and states, whatever tells two apart
     using Parts = std::array<juce::Image, 4>;       // most kinds use the first only
 
@@ -42,8 +42,9 @@ public:
     int size() const                        { return (int) entries.size(); }
     void clear()                            { entries.clear(); }        // when the theme changes
 
-    /** An empty picture of the type that these graphics can copy without a conversion. */
-    static juce::Image blank (juce::Graphics&, int width, int height);
+    /** An empty picture of the type that these graphics can copy without a conversion. One that is opaque all over
+        is copied much faster, which counts for large ones. */
+    static juce::Image blank (juce::Graphics&, int width, int height, bool isOpaque = false);
 
 private:
     struct Hash { std::size_t operator() (const Key&) const; };

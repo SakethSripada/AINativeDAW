@@ -24,6 +24,7 @@ public:
         options.folderName = settingsFolder();
         options.filenameSuffix = ".settings";
         options.osxLibrarySubFolder = "Application Support";
+        options.millisecondsBeforeSaving = 1000;            // after the last change, so that little is lost if the program is killed
         settings.setStorageParameters (options);
 
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);

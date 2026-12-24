@@ -182,7 +182,11 @@ void Reader::endRegion()
     if (all.high && *all.high < 0) return;              // started by a controller, not by a key
     sound.lowestKey = std::min (sound.lowestKey, low);
     sound.highestKey = std::max (sound.highestKey, high);
-    if (high - low < 2) for (int key = low; key <= high; ++key) sound.ownKeys.set ((std::size_t) key);
+    for (int key = low; key <= high; ++key)
+    {
+        sound.keys.set ((std::size_t) key);
+        if (high - low < 2) sound.ownKeys.set ((std::size_t) key);
+    }
 }
 
 Status Reader::setHeader (const std::string& name)
@@ -333,7 +337,7 @@ Result<SfzSound> Reader::finish()
 {
     endRegion();
     if (sound.numRegions == 0) return Error { "there is no sound in it" };
-    if (sound.lowestKey > sound.highestKey) { sound.lowestKey = 0; sound.highestKey = 127; }
+    if (sound.lowestKey > sound.highestKey) { sound.lowestKey = 0; sound.highestKey = 127; sound.keys.set(); }
     sound.samples.assign (samples.begin(), samples.end());
 
     for (auto& [number, name] : names)

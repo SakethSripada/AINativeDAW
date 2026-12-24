@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/notes/HeldNote.h"
 #include "ui/notes/NotesState.h"
 #include "ui/support/Hint.h"
 #include "ui/support/Workspace.h"
@@ -15,6 +16,9 @@ public:
     KeyStrip (Workspace&, NotesState&, Timeline&);
     ~KeyStrip() override;
 
+    /** Looks up the drums on the keys if the track plays a kit. */
+    void readNames();
+
     void paint (juce::Graphics&) override;
     void frame (double) override;
     void mouseDown (const juce::MouseEvent&) override;
@@ -29,7 +33,10 @@ private:
     NotesState& state;
     Timeline& timeline;
     int pressed = -1;
-    std::bitset<128> sounding;
+    std::bitset<128> lit;                       // what sounds, and the note that a press in the grid would add
+    HeldNote sound;
+    std::string named;                          // the kit whose drums these are
+    std::map<int, std::string> names;
 
     void press (int pitch, int velocity);
 };

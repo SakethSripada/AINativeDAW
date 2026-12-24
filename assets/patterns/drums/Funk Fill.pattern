@@ -1,0 +1,12 @@
+kind = drums
+role = fill
+style = funk soul syncopated
+tempo = 104
+swing = 10%
+sound = Dry Funk Kit
+
+kick(v106): 1 1.75 2.5 4.75
+snare(v110): 2 3 3.75v96 4.25 4.5v100
+snare2(v54): 2.25 2.75 3.25 3.5 4
+highTom(v84): 2.5
+hat(v78): 1 1.5 2

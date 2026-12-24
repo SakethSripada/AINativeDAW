@@ -1,0 +1,41 @@
+chain
+category = fx siren
+character = tense digital hard
+genres = rage hyperpop
+macro1 = Tone: fm.brightness 15%..170%
+macro2 = Movement: fm.lfo1.rate 0.4Hz..7Hz
+macro4 = Space: reverb.mix 0%..52%
+
+[fm]
+op1.attack = 0.01s
+op1.decay = 0.1s
+op1.break = 0dB
+op1.sustain = 0dB
+op1.release = 0.15s
+op1.from2 = 41.8%
+op2.on = On
+op2.ratio = 1.5
+op2.attack = 0.01s
+op2.decay = 0.1s
+op2.break = 0dB
+op2.sustain = 0dB
+op2.release = 0.15s
+op3.on = On
+op3.ratio = 2
+op3.output = 40%
+op3.attack = 0.01s
+op3.decay = 0.1s
+op3.break = 0dB
+op3.sustain = 0dB
+op3.release = 0.15s
+op3.from2 = 28.2%
+mode = Mono
+connections = LFO 1 > pitch 5st
+lfo1.rate = 1.7Hz
+lfo1.shape = Triangle
+level = -5.1dB
+
+[reverb]
+mode = Plate
+decay = 1.8s
+mix = 20%

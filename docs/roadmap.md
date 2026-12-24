@@ -10,7 +10,7 @@ that can be used.
 - [x] Commands, scripts, compact reading of a project, and an MCP server for agents ([agents.md](agents.md))
 - [x] Sampler, slicer, 808, drum synth and wavetable synth
 - [x] EQ, filter, compressor, limiter, saturator, delay, reverb and time gate
-- [x] Arrangement, step sequencer, piano roll, mixer, device views and browser
+- [x] Arrangement, step sequencer, piano roll, mixer, device views and library
 - [x] Recording audio and MIDI, and playing from the computer's keyboard
 - [x] Automation, sends, buses and sections
 - [x] VST3, CLAP, Audio Unit and LV2 plugins with their windows, scanned in a separate process ([plugins.md](plugins.md))
@@ -38,7 +38,7 @@ that can be used.
 - [x] Swing and grooves, chords, strumming, flams, and MIDI files in and out
 - [x] Arpeggiator, chord, scale and other effects on notes
 - [ ] Dragging notes out as a MIDI file, grooves from audio, and scales of one's own
-- [x] Hearing presets before they are loaded, in the browser and the preset picker
+- [x] Hearing presets before they are loaded, in the library and the picker
 - [ ] Agents measuring a sound against another
 - [x] Macros and modulators in the interface: knobs, dragging a source onto a setting, live values
 - [ ] Drawn patterns for the time gate
@@ -47,26 +47,29 @@ that can be used.
 
 - [x] Finding key, tempo and beats in audio, fitting it to the song, and chopping
 - [x] Changes of tempo and meter
-- [ ] Warp markers on the waveform, bars of three beats, and stretching for drums and voice
+- [x] Warp markers on the waveform, bars of three beats, and stretching for drums and voice
 - [x] Pitch correction, harmonies and vocoder
 - [ ] Vocal devices tried on recorded voices, and less delay in the mouth of the vocoder
 - [x] Recording in takes, and choosing between them
-- [ ] Freeze and bounce, and MIDI controller mapping
+- [x] Freeze and bounce, and MIDI controller mapping
 - [ ] Synth: a third oscillator, sample and grain oscillators, analog filters
 - [x] Bit reduction and frequency shifting
-- [ ] Convolution, shimmer and tape wear
+- [x] Convolution, shimmer and tape wear
 
 ## 4. Mixing, remixing and a first release
 
-- [ ] Compressors and limiters with character, resonance suppression, matched comparison, meters
-- [ ] Electric piano, organ, mallets, strings and an FM synth, all modeled
-- [ ] Mashups: matching key and beat, and stem separation if a model with suitable licensing can be found
+- [x] A compressor with character, resonance suppression, and amplifiers for guitar and bass
+- [ ] Limiters with character, matched comparison, meters
+- [x] Electric piano, organ, mallets, plucked strings and an FM synth, all modeled
+- [ ] Bowed strings and winds, modeled
+- [x] Mashups: matching key and beat, handing over, and splitting without a model
+- [ ] Stem separation by instrument, if a model with suitable licensing can be found
 - [ ] Sound packs to download
 - [ ] Installers, connecting an agent from inside the application, templates, and MP3
 
 ## 5. Later
 
-- [ ] Step effects, live grains, spectral effects, amp and tape models
+- [ ] Step effects, live grains, spectral effects
 - [ ] Editing the notes of a recorded voice
 - [ ] Mixes with transitions between songs, and working to picture
 - [ ] Finding a preset or settings that match a given sound

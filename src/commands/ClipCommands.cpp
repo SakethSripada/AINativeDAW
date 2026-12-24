@@ -1,5 +1,6 @@
 #include "ClipCommands.h"
 #include "commands/AudioCommands.h"
+#include "commands/ClipTracks.h"
 #include "commands/Properties.h"
 #include "model/ClipTakes.h"
 
@@ -30,16 +31,19 @@ Ticks firstStart (const std::vector<clips::Clip>& list)
     return std::min_element (list.begin(), list.end(), [] (auto& a, auto& b) { return a.start < b.start; })->start;
 }
 
-/** Trims and records what changed. An audio clip may stop short of what was asked. */
-void trim (Transaction& t, const clips::Clip& clip, Ticks start, Ticks end)
+/** Makes these clips play a pattern that was just made for them. */
+PatternRef givePattern (Transaction& t, const std::vector<patterns::Placement>& clips, const juce::ValueTree& pattern)
 {
-    clips::trim (t.project, clip, start, end);
-    const auto now = clips::find (t.project, clip.number);
-    const Ref ref { Kind::clip, clip.number };
+    const PatternRef ref { Project::numberOf (pattern) };
+    t.added (ref);
 
-    if (now.start != clip.start)   t.changed (ref, "start", printAt (t.project, clip.start), printAt (t.project, now.start));
-    if (now.length != clip.length) t.changed (ref, "len", notation::printTicks (clip.length), notation::printTicks (now.length));
-    if (now.start != start || now.end() != end) t.notice (ref.toString() + " stops where its file does, from " + printAt (t.project, now.start) + " to " + printAt (t.project, now.end()));
+    for (auto& c : clips)
+    {
+        patterns::setPattern (t.project, c, pattern);
+        t.changed ({ Kind::clip, c.number }, "pattern", Ref { Kind::pattern, Project::numberOf (c.pattern) }.toString(), Ref (ref).toString());
+    }
+
+    return ref;
 }
 }
 
@@ -52,12 +56,18 @@ Result<Ok> ClipCopy::run (Transaction& t, const Args& a)
     Ticks end = 0;
     for (auto& c : *found) end = std::max (end, c.end());
 
+    std::vector<ClipRef> copies;
+
     for (int i = 0; i < a.times; ++i)
         for (auto& c : *found)
             if (const auto ref = clips::copy (t.project, c, target + c.start - first + i * (end - first)))
+            {
                 t.added (*ref);
+                copies.push_back ({ ref->number });
+            }
 
-    return Ok {};
+    if (a.automation.value_or (false)) takeAutomationAlong (t, *found, { target - first, true, a.times, end - first });
+    return settleOver (t, copies, a.over);
 }
 
 Result<Ok> ClipMove::run (Transaction& t, const Args& a)
@@ -66,20 +76,16 @@ Result<Ok> ClipMove::run (Transaction& t, const Args& a)
     if (! found) return found.error();
     const auto distance = t.project.toTicks (a.to) - firstStart (*found);
 
+    if (a.automation.value_or (false))
+    {
+        auto staying = *found;
+        if (a.track) std::erase_if (staying, [&] (auto& c) { return clips::ownerOf (t.project, c) != a.track->number; });
+        takeAutomationAlong (t, staying, { distance });
+    }
+
     if (a.track)
     {
-        auto* track = dynamic_cast<te::AudioTrack*> (t.project.track (a.track->number));
-        if (track == nullptr) return Error { Ref (*a.track).toString() + " is not a track that can hold audio" };
-
-        for (auto& c : *found)
-        {
-            if (c.audio == nullptr) return Error { Ref { Kind::clip, c.number }.toString() + " is a note clip; its pattern belongs to its track" };
-            if (c.audio->getClipTrack() == track) continue;
-            const auto before = Ref { Kind::track, Project::numberOf (c.audio->getClipTrack()->state) }.toString();
-            c.audio->moveTo (*track);
-            t.changed ({ Kind::clip, c.number }, "track", before, Ref (*a.track).toString());
-        }
-
+        if (auto status = moveToTrack (t, *found, *a.track); ! status) return status;
         found = clipsFor (t, a.clips);          // the engine may have made new objects
         if (! found) return found.error();
     }
@@ -90,7 +96,7 @@ Result<Ok> ClipMove::run (Transaction& t, const Args& a)
         t.changed ({ Kind::clip, c.number }, "start", printAt (t.project, c.start), printAt (t.project, c.start + distance));
     }
 
-    return Ok {};
+    return settleOver (t, a.clips, a.over);
 }
 
 Result<Ok> ClipTrim::run (Transaction& t, const Args& a)
@@ -102,8 +108,8 @@ Result<Ok> ClipTrim::run (Transaction& t, const Args& a)
     const auto start = a.start ? t.project.toTicks (*a.start) : clip.start;
     const auto end = a.end ? t.project.toTicks (*a.end) : clip.end();
     if (end <= start) return Error { "the end must be after the start" };
-    trim (t, clip, start, end);
-    return Ok {};
+    trimClip (t, clip, start, end);
+    return settleOver (t, { a.clip }, a.over);
 }
 
 Result<ClipRef> ClipSplit::run (Transaction& t, const Args& a)
@@ -113,20 +119,21 @@ Result<ClipRef> ClipSplit::run (Transaction& t, const Args& a)
     const auto cut = t.project.toTicks (a.at);
     if (cut <= clip.start || cut >= clip.end()) return Error { "the cut is outside " + Ref (a.clip).toString() };
 
-    const auto second = clips::copy (t.project, clip, clip.start);
-    if (! second) return Error { "the clip has no track to play on" };
-    clips::trim (t.project, clips::find (t.project, second->number), cut, clip.end());
-    trim (t, clip, clip.start, cut);
+    const auto second = splitClip (t, clip, cut);
 
-    // Sound that goes on across the cut mustn't fade there.
-    if (clip.audio != nullptr)
+    if (second && a.own && clip.audio == nullptr)
     {
-        clip.audio->setFadeOut ({});
-        clips::find (t.project, second->number).audio->setFadeIn ({});
+        const auto cutOff = clips::find (t.project, second->number).notes;
+        givePattern (t, { cutOff }, patterns::duplicate (t.project, cutOff.pattern));
     }
 
-    t.added (*second);
-    return ClipRef { second->number };
+    return second;
+}
+
+Result<Ok> ClipCutUnder::run (Transaction& t, const Args& a)
+{
+    if (const auto found = clipsFor (t, a.clips); ! found) return found.error();
+    return settleOver (t, a.clips, "cut");
 }
 
 Result<PatternRef> ClipUnique::run (Transaction& t, const Args& a)
@@ -140,16 +147,17 @@ Result<PatternRef> ClipUnique::run (Transaction& t, const Args& a)
         if (c.notes.pattern != found->front().notes.pattern) return Error { "the clips use different patterns; call this once for each pattern" };
     }
 
-    auto copy = patterns::duplicate (t.project, found->front().notes.pattern);
-    const PatternRef ref { Project::numberOf (copy) };
-    t.added (ref);
+    std::vector<patterns::Placement> places;
+    for (auto& c : *found) places.push_back (c.notes);
 
-    for (auto& c : *found)
+    if (a.crop.value_or (false))
     {
-        patterns::setPattern (t.project, c.notes, copy);
-        t.changed ({ Kind::clip, c.number }, "pattern", Ref { Kind::pattern, Project::numberOf (c.notes.pattern) }.toString(), Ref (ref).toString());
+        if (places.size() != 1) return Error { "crop works for one clip at a time" };
+        if (places.front().offset % patterns::ticksPerBar (t.project, places.front().pattern) != 0) return Error { "the clip starts within a bar of its pattern, where swing would fall on other notes; leave out crop" };
     }
 
+    const auto ref = givePattern (t, places, patterns::duplicate (t.project, places.front().pattern));
+    if (a.crop.value_or (false)) cropPattern (t, found->front().number);
     return ref;
 }
 
@@ -188,6 +196,7 @@ void addClipCommands (Registry& r)
     r.add<ClipMove>();
     r.add<ClipTrim>();
     r.add<ClipSplit>();
+    r.add<ClipCutUnder>();
     r.add<ClipUnique>();
     r.add<ClipDelete>();
     r.add<TakeFile>();

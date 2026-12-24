@@ -1,0 +1,28 @@
+chain
+category = chords stab
+character = hard short
+genres = house techno
+tags = stab rave
+macro1 = Tone: organ.treble -12dB..6dB, organ.drawbar9 0..8, organ.level -4.2dB..-8.2dB
+macro4 = Space: reverb.mix 0%..60%
+macro5 = Dirt: organ.drive 0dB..26dB
+
+[organ]
+click = 40%
+drive = 10dB
+drawbar1 = 6
+drawbar2 = 8
+drawbar3 = 8
+drawbar4 = 6
+drawbar5 = 5
+drawbar6 = 4
+drawbar7 = 3
+drawbar8 = 2
+drawbar9 = 1
+velocity = 68%
+level = -5.2dB
+
+[reverb]
+mode = Plate
+decay = 1.8s
+mix = 22%

@@ -1,17 +1,27 @@
 #include "StepsView.h"
 #include "ui/support/Snap.h"
 #include "ui/support/TimeText.h"
+#include "ui/support/TrackMenu.h"
 
 namespace daw::ui
 {
 StepsView::StepsView (Workspace& w)
-    : workspace (w), patternActions (w), patternBar (w), swing (w), canvas (w, layout, axis, scrollY),
-      velocity (w, canvas.timeline, [this] (Ticks t) { return stemOf (t); })
+    : workspace (w), patternActions (w), patternBar (w, laneNotes), swing (w, laneNotes), canvas (w, laneNotes, layout, axis, scrollY),
+      velocity (w, laneNotes, canvas.timeline, [this] (Ticks t) { return stemOf (t); })
 {
     setTitle ("Steps");
     setOpaque (true);
 
-    for (auto* c : std::initializer_list<juce::Component*> { &patternBar, &lengthChoice, &stepChoice, &swing, &canvas, &velocity, &vertical, &horizontal }) addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<juce::Component*> { &toolRow, &canvas, &velocity, &vertical, &horizontal }) addAndMakeVisible (c);
+    toolRow.add (patternBar,   { .group = 0, .importance = 4 });
+    toolRow.add (lengthChoice, { .group = 1, .importance = 3, .width = 70, .label = "Length" });
+    toolRow.add (stepChoice,   { .group = 2, .importance = 2, .width = 62, .label = "Step" });
+    toolRow.add (swing,        { .group = 3, .importance = 1 });
+    for (auto* choice : { &lengthChoice, &stepChoice })
+    {
+        choice->setReasonWhenDisabled ("Choose a track with a sound first");
+        choice->setTextWhenNone ("None");
+    }
     addChildComponent (empty);
     for (auto* bar : { &vertical, &horizontal })
     {
@@ -19,11 +29,14 @@ StepsView::StepsView (Workspace& w)
         bar->addListener (this);
     }
     canvas.timeline.onMoved = [this] { viewMoved(); };
-    canvas.onRename = [this] (int track) { if (onRenameTrack) onRenameTrack (track); };
+    canvas.onRename = [this] (int track) { askForTrackName (workspace, *this, track); };
 
     stepChoice.setItems ({ { 1920, "1/8" }, { 1280, "1/8T" }, { 960, "1/16" }, { 640, "1/16T" }, { 480, "1/32" } });
     stepChoice.onChange = [this] (int ticks) { layout.step = ticks; update(); };
-    lengthChoice.onChange = [this] (int ticks) { workspace.setProperty ({ Kind::pattern, workspace.selection.pattern() }, "len", toJuce (notation::printTicks (ticks))); };
+    lengthChoice.onChange = [this] (int ticks) { 
+        if (shownPattern == newNumber) workspace.setLoopOfNewClip (ticks);
+        else workspace.setProperty ({ Kind::pattern, shownPattern }, "len", toJuce (notation::printTicks (ticks)));
+    };
 
     workspace.addListener (this);
     workspace.selection.addListener (this);
@@ -44,8 +57,8 @@ float StepsView::stemOf (Ticks t) const
     const int step = steps::indexOf (t, layout.step);
     int repeats = 1;
 
-    if (const auto* p = workspace.scene.pattern (shownPattern))
-        if (const auto lane = p->notes.find (workspace.currentLane()); lane != p->notes.end())
+    if (const auto* p = laneNotes.item())
+        if (const auto lane = p->notes.find (laneNotes.track()); lane != p->notes.end())
             repeats = juce::jmax (1, (int) std::count_if (lane->second.begin(), lane->second.end(), [&] (auto& n) { return steps::indexOf (n.start, layout.step) == step; }));
 
     const auto within = (float) (t - step * layout.step) / (float) layout.step + 0.5f / (float) repeats;
@@ -67,8 +80,8 @@ void StepsView::sceneChanged (int parts)
 
 void StepsView::selectionChanged()
 {
-    if (workspace.selection.pattern() != shownPattern) return update();
-    velocity.setChannel (workspace.currentLane());
+    laneNotes.update();
+    if (laneNotes.pattern() != shownPattern) return update();
     velocity.repaint();
     canvas.repaint();
     repaint (laneHeader);
@@ -76,13 +89,16 @@ void StepsView::selectionChanged()
 
 void StepsView::update()
 {
-    const auto* p = workspace.scene.pattern (workspace.selection.pattern());
+    laneNotes.update();
+    const auto* p = laneNotes.item();
     shownPattern = p != nullptr ? p->number : 0;
     const bool isOpen = p != nullptr;
     layout.length = isOpen ? p->length : 0;
     layout.bar = workspace.scene.barIn (shownPattern);
 
-    for (auto* c : std::initializer_list<juce::Component*> { &lengthChoice, &stepChoice, &swing, &canvas, &velocity, &vertical, &horizontal }) c->setVisible (isOpen);
+    for (auto* c : std::initializer_list<juce::Component*> { &canvas, &velocity, &vertical, &horizontal }) c->setVisible (isOpen);
+    for (auto* choice : { &lengthChoice, &stepChoice }) choice->setEnabled (isOpen);
+    if (! isOpen) lengthChoice.setItems ({});
 
     if (isOpen)
     {
@@ -102,14 +118,13 @@ void StepsView::update()
     }
     else
     {
-        const auto* t = workspace.scene.track (workspace.selection.track());
-        empty.show ((t != nullptr ? t->name : juce::String ("This track")) + " has no pattern yet", "New pattern", [this] { patternActions.perform (Action::newPattern, *this); });
+        showEmpty (empty, workspace, *workspace.scene.track (workspace.selection.track()));
     }
 
     patternBar.update();
     swing.update();
+    toolRow.refit();        // the swing and its amount take more or less room
     canvas.rebuild();
-    velocity.setChannel (workspace.currentLane());
     velocity.repaint();
     resized();
     repaint();
@@ -118,7 +133,7 @@ void StepsView::update()
 void StepsView::paint (juce::Graphics& g)
 {
     auto body = getLocalBounds();
-    const auto toolbar = body.removeFromTop (size::toolbar);
+    body.removeFromTop (size::toolbar);
     g.fillAll (color::raised);
     g.setColour (color::grouped);
 
@@ -126,19 +141,17 @@ void StepsView::paint (juce::Graphics& g)
     if (shownPattern == 0) return g.fillRect (body);
     g.fillRect (body.withLeft (canvas.getRight()));
     g.setColour (color::text2);
-    drawText (g, "Length", TextStyle::body, lengthLabel);
-    drawText (g, "Step", TextStyle::body, stepLabel);
     shownUsage = usageText (workspace, shownPattern);
-    drawText (g, shownUsage, TextStyle::body, toolbar.withTrimmedRight (size::inset).withLeft (swing.getRight() + 12), juce::Justification::centredRight);
+    drawText (g, shownUsage, TextStyle::body, toolRow.freeArea() + toolRow.getPosition(), juce::Justification::centredRight);
 
     g.setColour (color::grouped);
-    g.fillRect (toolbar.withY (canvas.getBottom()).withHeight (laneGap).withLeft (laneHeader.getRight()));
+    g.fillRect (body.withY (canvas.getBottom()).withHeight (laneGap).withLeft (laneHeader.getRight()));
     g.setColour (color::panel);
     g.fillRect (laneHeader.withTop (canvas.getBottom()));
     g.setColour (color::text);
     drawText (g, "Velocity", TextStyle::body, laneHeader.reduced (size::inset, 0).withHeight (26));
 
-    if (const auto* t = workspace.scene.track (workspace.currentLane()))
+    if (const auto* t = workspace.scene.track (laneNotes.track()))
     {
         g.setColour (color::text2);
         drawText (g, t->name, TextStyle::small, laneHeader.reduced (size::inset, 0).withHeight (26).withTrimmedLeft (60), juce::Justification::centredRight);
@@ -148,21 +161,16 @@ void StepsView::paint (juce::Graphics& g)
 void StepsView::resized()
 {
     auto area = getLocalBounds();
-    auto bar = area.removeFromTop (size::toolbar).reduced (size::inset, 0).withSizeKeepingCentre (getWidth() - 2 * size::inset, size::controlHeight);
-    patternBar.setBounds (bar.removeFromLeft (PatternBar::idealWidth));
-    bar.removeFromLeft (size::groupGap);
-    lengthLabel = bar.removeFromLeft (42);
-    lengthChoice.setBounds (bar.removeFromLeft (70));
-    bar.removeFromLeft (size::groupGap);
-    stepLabel = bar.removeFromLeft (30);
-    stepChoice.setBounds (bar.removeFromLeft (62));
-    bar.removeFromLeft (size::groupGap);
-    swing.setBounds (bar.removeFromLeft (swing.idealWidth()));
+    toolRow.setBounds (area.removeFromTop (size::toolbar).reduced (size::inset, 0));
     empty.setBounds (area);
 
-    // If the rows don't all fit, the lane takes what is left below the last whole one.
+    // Low rows are for when that shows more of them.
     int laneSpace = juce::jmin (laneHeight, area.getHeight() / 2);
-    if (const int forRows = area.getHeight() - laneSpace - laneGap; forRows > StepLayout::rowHeight && forRows < canvas.idealHeight()) laneSpace += forRows % StepLayout::rowHeight;
+    layout.rowHeight = StepLayout::usualRow;
+    if (canvas.idealHeight() > area.getHeight() - laneSpace - laneGap) layout.rowHeight = StepLayout::lowRow;
+
+    // If the rows don't all fit, the lane takes what is left below the last whole one.
+    if (const int forRows = area.getHeight() - laneSpace - laneGap; forRows > layout.rowHeight && forRows < canvas.idealHeight()) laneSpace += forRows % layout.rowHeight;
     auto lane = area.removeFromBottom (laneSpace);
     laneHeader = lane.removeFromLeft (StepsCanvas::headerWidth);
     velocity.setBounds (lane);
@@ -232,9 +240,7 @@ bool StepsView::canPerform (Action a) const
     if (a == Action::zoomIn || a == Action::zoomOut || a == Action::zoomToFit) return shownPattern != 0;
     if (a == Action::remove || a == Action::nudgeLeft || a == Action::nudgeRight)
     {
-        const auto* p = workspace.scene.pattern (shownPattern);
-        const auto lane = p != nullptr ? p->notes.find (workspace.currentLane()) : notation::ChannelNotes::const_iterator();
-        return p != nullptr && lane != p->notes.end() && ! lane->second.empty();
+        return ! laneNotes.notes().empty();
     }
 
     return patternActions.canPerform (a);
@@ -242,8 +248,8 @@ bool StepsView::canPerform (Action a) const
 
 void StepsView::performAction (Action a)
 {
-    const int track = workspace.currentLane();
-    const auto* p = workspace.scene.pattern (shownPattern);
+    const int track = laneNotes.track();
+    const auto* p = laneNotes.item();
 
     if (a == Action::finerGrid || a == Action::coarserGrid)
     {
@@ -267,7 +273,7 @@ void StepsView::performAction (Action a)
     }
     else if ((a == Action::nudgeLeft || a == Action::nudgeRight) && p != nullptr)
     {
-        setNotes (workspace, shownPattern, "Shift steps", { { track, steps::rotated (p->notes.at (track), a == Action::nudgeLeft ? -layout.step : layout.step, p->length) } });
+        setNotes (workspace, shownPattern, "Shift steps", { { track, steps::rotated (laneNotes.notes(), a == Action::nudgeLeft ? -layout.step : layout.step, p->length) } });
     }
     else
     {

@@ -1,0 +1,12 @@
+kind = drums
+role = variation
+style = pop radio
+tempo = 112
+sound = Daylight Pop Kit
+
+kick(v108): 1 1.75 3 3.75 | 1 1.75 3 4.75v84
+snare(v108): 2 4 | 2 4
+clap(v84): 2 4 | 2 4
+hat(v70): 1..4.5/.5 | 1..4/.5
+openHat(v74): - | 4.5
+shaker(v56): 1..4.75/.25 | 1..4.75/.25

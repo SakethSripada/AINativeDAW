@@ -1,0 +1,8 @@
+kind = chords
+style = 80s eighties synthwave retro
+tempo = 118
+sound = Warm Operators
+key = Cm
+chords = Cm Ab Eb Bb
+
+[C3 Eb3 G3 C4]@1:1.4v86 [C3 Eb3 G3 C4]@2.5:2.3v80 | [C3 Eb3 Ab3 C4]@1:1.4v86 [C3 Eb3 Ab3 C4]@2.5:2.3v80 | [Bb2 Eb3 G3 Bb3]@1:1.4v86 [Bb2 Eb3 G3 Bb3]@2.5:2.3v80 | [Bb2 D3 F3 Bb3]@1:1.4v86 [Bb2 D3 F3 Bb3]@2.5:2.3v80

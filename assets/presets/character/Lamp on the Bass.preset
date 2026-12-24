@@ -1,0 +1,11 @@
+device = character
+category = dynamics control
+character = warm thick
+tags = bass
+
+model = Optical
+threshold = -28dB
+ratio = 6:1
+attackTime = 60%
+color = 80%
+output = -4.7dB

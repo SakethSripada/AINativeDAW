@@ -1,0 +1,12 @@
+device = tape
+category = drive tape
+character = hard warm
+tags = drum
+
+speed = 7.5 ips
+drive = 22dB
+bias = 20%
+wow = 0%
+flutter = 0%
+highCut = 14kHz
+output = -3.3dB

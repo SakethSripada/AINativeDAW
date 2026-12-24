@@ -1,46 +1,37 @@
-#include "ui/browser/Placing.h"
 #include "ui/devices/DevicesView.h"
+#include "ui/library/Placing.h"
+#include "ui/library/Scripts.h"
 #include "ui/mixer/MixerStrip.h"
 
-/** What can be dropped from the browser on a strip of the mixer and on a chain of devices. */
+/** What can be dropped from the library on a strip of the mixer and on a chain of devices. */
 namespace daw::ui
 {
 namespace
 {
-/** Where a thing goes if it is let go: into the device under it, between two devices, or to the track. */
-struct Target
-{
-    int channel = 0, device = 0, after = 0;
-    juce::Rectangle<int> deviceArea, gap, whole;
-};
-
-std::optional<Drop> dropOn (const Workspace& w, const Target& to, const BrowserItems& items)
-{
-    const auto& item = items.front();
-
-    if (auto script = placing::intoDevice (w, to.device, items))
-        return Drop { to.deviceArea, (item.kind == BrowserItem::Kind::sound ? "Play " : "Load ") + item.name + " in " + w.scene.device (to.device)->name, std::move (*script) };
-
-    auto script = placing::inChain (w, to.channel, to.after, items);
-    if (! script) return {};
-    const auto* t = w.scene.track (to.channel);
-    const bool isEffect = item.kind != BrowserItem::Kind::sound && ! item.isInstrument;
-    return Drop { isEffect ? to.gap : to.whole, describeUse (item, t != nullptr ? t->name : juce::String ("Master"), t == nullptr || t->isGroup), std::move (*script) };
-}
+using Where = placing::Place::Where;
 
 int numberBefore (const std::vector<DeviceItem>& chain, int index)      { return index > 0 ? chain[(std::size_t) index - 1].number : 0; }
+
+/** Into the device under the pointer, between two of them, or to the track. */
+Drop dropOn (const Workspace& w, const LibraryItems& items, const placing::Place& to, juce::Rectangle<int> device, juce::Rectangle<int> gap, juce::Rectangle<int> whole)
+{
+    const auto plan = placing::plan (w, items, to);
+    const bool isInDevice = to.where == Where::device && scripts::intoDevice (w, items.front(), to.device).has_value();
+    const bool isEffect = items.front().role() == LibraryItem::Role::effect;
+    return placing::toDrop (plan, isInDevice ? device : isEffect ? gap : whole, whole);
+}
 }
 
-std::optional<Drop> MixerStrip::dropAt (juce::Point<int> p, const BrowserItems& items)
+std::optional<Drop> MixerStrip::dropAt (juce::Point<int> p, const LibraryItems& items)
 {
-    Target to;
-    to.channel = channel;
-    to.gap = to.whole = getLocalBounds();
+    placing::Place to { Where::chain, channel };
+    juce::Rectangle<int> device, gap = getLocalBounds();
 
     if (const auto over = find (p); over.part == Part::slot || over.part == Part::power)
     {
+        to.where = Where::device;
         to.device = devices()[(std::size_t) over.slot].number;
-        to.deviceArea = layout().slot (over.slot - firstSlot);
+        device = layout().slot (over.slot - firstSlot);
     }
 
     // Anywhere but on the slots, an effect goes to the end.
@@ -48,36 +39,33 @@ std::optional<Drop> MixerStrip::dropAt (juce::Point<int> p, const BrowserItems& 
     const bool isOnSlots = slots.contains (p);
     const int index = isOnSlots ? insertionAt (p) : (int) devices().size();
     to.after = numberBefore (devices(), index);
-    if (isOnSlots) to.gap = slots.withHeight (6).translated (0, (index - firstSlot) * StripLayout::slotStep - 4);
-    return dropOn (workspace, to, items);
+    if (isOnSlots) gap = slots.withHeight (6).translated (0, (index - firstSlot) * StripLayout::slotStep - 4);
+    return dropOn (workspace, items, to, device, gap, getLocalBounds());
 }
 
-std::optional<Drop> DevicesView::dropAt (juce::Point<int> p, const BrowserItems& items)
+std::optional<Drop> DevicesView::dropAt (juce::Point<int> p, const LibraryItems& items)
 {
-    if (shownTrack == 0)
+    placing::Place to { Where::chain, shownTrack };
+    juce::Rectangle<int> device, gap = getLocalBounds();
+
+    if (! panels.empty())
     {
-        auto script = placing::onNewTracks (workspace, items);
-        return script ? std::optional (Drop { getLocalBounds(), "Add " + items.front().name + " on a new track", std::move (*script) }) : std::nullopt;
+        const auto inChain = chain.getLocalPoint (this, p);
+        const auto toView = [&] (juce::Rectangle<int> r) { return getLocalArea (&chain, r); };
+
+        for (auto& panel : panels)
+            if (panel->getBounds().contains (inChain))
+            {
+                to.where = Where::device;
+                to.device = panel->number;
+                device = toView (panel->getBounds());
+            }
+
+        const int index = insertionAt (inChain.x);
+        to.after = index > 0 ? panels[(std::size_t) index - 1]->number : 0;
+        gap = toView ({ insertionX (index) - 4, padding, 8, chain.getHeight() - 2 * padding });
     }
 
-    Target to;
-    to.channel = shownTrack;
-    to.gap = to.whole = getLocalBounds();
-    if (panels.empty()) return dropOn (workspace, to, items);
-
-    const auto inChain = chain.getLocalPoint (this, p);
-    const auto toView = [&] (juce::Rectangle<int> r) { return getLocalArea (&chain, r); };
-
-    for (auto& panel : panels)
-        if (panel->getBounds().contains (inChain))
-        {
-            to.device = panel->number;
-            to.deviceArea = toView (panel->getBounds());
-        }
-
-    const int index = insertionAt (inChain.x);
-    to.after = index > 0 ? panels[(std::size_t) index - 1]->number : 0;
-    to.gap = toView ({ insertionX (index) - 4, padding, 8, chain.getHeight() - 2 * padding });
-    return dropOn (workspace, to, items);
+    return dropOn (workspace, items, to, device, gap, getLocalBounds());
 }
 }

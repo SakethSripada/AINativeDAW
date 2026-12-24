@@ -1,4 +1,5 @@
 #include "EngineFixture.h"
+#include "commands/PluginCommands.h"
 #include "commands/Query.h"
 #include "engine/ProjectFile.h"
 #include "plugins/PluginLibrary.h"
@@ -70,6 +71,25 @@ TEST_CASE_METHOD (Fixture, "a plugin is found, added and controlled in its own w
 
     run ("d1.'Level (2)' = 0.25");
     CHECK_THAT (read ("d1.params('level')"), ContainsSubstring ("\"Level\"=0.5") && ContainsSubstring ("\"Level (2)\"=0.25"));
+}
+
+TEST_CASE_METHOD (Fixture, "a plugin is a sound like any other", "[plugins][sounds]")
+{
+    auto list = commands::pluginSounds (*engine);
+    REQUIRE (list.size() == 1);
+    CHECK (list.front().kind == "effects");
+    auto& catalog = library::Catalog::get();
+    catalog.setPlugins (list);
+    CHECK_THAT (errorFrom ("sound.add('Test Plugin')"), ContainsSubstring ("device.add(t1, 'Test Plugin')"));
+
+    // It only passes sound on, but what happens to an instrument is the same.
+    list.front().kind = "synth";
+    catalog.setPlugins (list);
+    CHECK_THAT (read ("sounds('test company')"), ContainsSubstring ("\"Test Plugin\" synth: Test Company (plugin)"));
+    run ("sound.add('Test Plugin')");
+    CHECK_THAT (read ("d1"), ContainsSubstring ("Test Company"));
+    CHECK_THAT (read ("t1"), ContainsSubstring ("\"Test Plugin\""));
+    catalog.setPlugins ({});
 }
 
 TEST_CASE_METHOD (Fixture, "plugin mistakes are explained", "[plugins]")

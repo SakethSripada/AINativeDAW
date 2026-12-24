@@ -41,14 +41,28 @@ Result<std::unique_ptr<MixAnalysis>> MixAnalysis::create (const Project& project
     auto& copy = analysis->render->renderedProject();
     const auto start = copy.edit().tempoSequence.toTime (te::BeatPosition::fromBeats (notation::toBeats (range.first)));
 
-    for (auto* track : te::getAudioTracks (copy.edit()))
+    const auto listen = [&] (Ref ref, const std::string& name) -> te::Plugin::Ptr
     {
-        if (! track->shouldBePlayed()) continue;
-        Source source { Project::numberOf (track->state), track->getName().toStdString(), 1.0f, copy.edit().getPluginCache().createNewPlugin (TrackTap::xmlTypeName, {}) };
-        auto* tap = dynamic_cast<TrackTap*> (source.tap.get());
-        if (tap == nullptr) return Error { "the tracks could not be measured" };
+        auto plugin = copy.edit().getPluginCache().createNewPlugin (TrackTap::xmlTypeName, {});
+        auto* tap = dynamic_cast<TrackTap*> (plugin.get());
+        if (tap == nullptr) return nullptr;
         tap->setStart (start);
-        track->pluginList.insertPlugin (source.tap, -1, nullptr);
+        for (auto* d : copy.devicesOn (ref)) if (auto* device = dynamic_cast<devices::DevicePlugin*> (d)) tap->watch (*device);
+        const auto* fader = copy.volumeOf (ref);
+        copy.deviceListOf (ref)->insertPlugin (plugin, -1, nullptr);
+        analysis->channels.push_back ({ ref, name, fader != nullptr ? fader->getVolumeDb() : 0.0f, plugin });
+        return plugin;
+    };
+
+    for (auto* any : copy.tracks())
+    {
+        const Ref ref { Kind::track, Project::numberOf (any->state) };
+        auto* track = dynamic_cast<te::AudioTrack*> (any);
+        if (track != nullptr && ! track->shouldBePlayed()) continue;
+        const auto tap = listen (ref, any->getName().toStdString());
+        if (tap == nullptr) return Error { "the tracks could not be measured" };
+        if (track == nullptr) continue;
+        Source source { ref.number, any->getName().toStdString(), 1.0f, tap };
 
         for (auto* group = track->getParentFolderTrack(); group != nullptr; group = group->getParentFolderTrack())
             if (auto* fader = group->getVolumePlugin()) source.groupGain *= te::dbToGain (fader->getVolumeDb());
@@ -56,6 +70,7 @@ Result<std::unique_ptr<MixAnalysis>> MixAnalysis::create (const Project& project
         analysis->sources.push_back (std::move (source));
     }
 
+    if (listen ({ Kind::master }, "Master") == nullptr) return Error { "the master could not be measured" };
     return analysis;
 }
 
@@ -77,6 +92,7 @@ Result<MixReport> MixAnalysis::runNow()
     MixReport report;
     if (const auto done = measureMix (report); ! done) return done.error();
     measureTracks (report);
+    measureStrips (report);
     return report;
 }
 
@@ -154,5 +170,22 @@ void MixAnalysis::measureTracks (MixReport& report) const
         }
 
     std::sort (report.covers.begin(), report.covers.end(), [] (auto& a, auto& b) { return a.share > b.share; });
+}
+
+/** After measureTracks, which finishes the measurements of the tracks. */
+void MixAnalysis::measureStrips (MixReport& report) const
+{
+    for (auto& c : channels)
+    {
+        auto& tap = static_cast<TrackTap&> (*c.tap);
+        // The master's fader comes after everything that can listen there, so for it the whole mix counts.
+        const bool isMaster = c.ref.kind == Kind::master;
+        const float peak = isMaster ? report.truePeak : tap.measurement().truePeak();
+        if (peak < -70.0f) continue;
+        report.strips.push_back ({ c.ref, c.name, c.fader, peak, isMaster ? report.loudness : tap.measurement().loudness() });
+
+        for (auto& r : tap.reductions())
+            if (r.most >= 0.05f) report.reductions.push_back ({ Project::numberOf (r.device->state), c.ref, r.device->getName().toStdString(), r.most });
+    }
 }
 }

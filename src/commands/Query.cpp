@@ -3,19 +3,25 @@
 #include "base/Text.h"
 #include "commands/AudioCommands.h"
 #include "commands/AutomationCommands.h"
+#include "commands/ControllerCommands.h"
 #include "commands/DeviceCommands.h"
+#include "commands/DrumLanes.h"
 #include "commands/PluginCommands.h"
 #include "commands/PluginLibraryCommands.h"
 #include "commands/ModulationCommands.h"
 #include "commands/PatternCommands.h"
 #include "commands/PresetCommands.h"
 #include "commands/Properties.h"
+#include "commands/ReadyPatternCommands.h"
 #include "commands/SongCommands.h"
 #include "commands/SendCommands.h"
 #include "commands/Silence.h"
 #include "commands/Selection.h"
 #include "commands/SoundQueryText.h"
+#include "commands/SoundUse.h"
+#include "commands/TrackSound.h"
 #include "commands/WarpCommands.h"
+#include "library/Catalog.h"
 #include "library/Presets.h"
 #include "model/ClipTakes.h"
 #include "model/Patterns.h"
@@ -54,6 +60,8 @@ std::string trackLine (const Project& p, const te::Track& track, const std::map<
     std::string text = ref.toString() + " " + quoteText (p.nameOf (ref));
     if (Project::isGroup (track)) text += " group";
     if (auto* parent = track.getParentTrack()) text += " in=" + Ref { Kind::track, Project::numberOf (parent->state) }.toString();
+    if (const auto kind = kindOf (p, track); kind != TrackKind::group) text += " kind=" + std::string (nameOf (kind));
+    if (const auto sound = soundOf (p, track)) text += " sound=" + quoteText (sound->name);
     text += " vol=" + value (p, ref, "vol");
     if (const auto pan = value (p, ref, "pan"); pan != "0") text += " pan=" + pan;
     if (value (p, ref, "mute") == "on") text += " mute";
@@ -165,7 +173,7 @@ Result<std::string> notesText (const Project& p, const juce::ValueTree& pattern,
 
     std::erase_if (notes, [] (auto& lane) { return lane.second.empty(); });
     if (notes.empty()) return std::string ("-");
-    const auto lanes = patterns::lanesOf (p, pattern);
+    const auto lanes = lanesFor (p, pattern);
     return notation::printNotes (notes, notesContext (p, pattern, lanes));
 }
 
@@ -182,7 +190,7 @@ std::string songText (const Session& session)
     for (auto& c : clips::all (p)) end = std::max (end, c.end());
     text += end > 0 ? " ends " + place (p, end) : " empty";
 
-    if (const auto loop = songloop::describe (p); loop != "song") text += " loop=" + loop;
+    text += " loop=" + songloop::describe (p);
 
     if (const auto changes = describeSongTime (p); ! changes.empty()) text += "\n" + changes;
     if (const auto sections = sectionsLine (p); ! sections.empty()) text += "\n" + sections;
@@ -330,6 +338,7 @@ Result<std::string> readItem (const Session& session, const std::string& item, c
     }
 
     if (name == "tempo" || name == "meter") return describeSongTime (p, true);
+    if (name == "knobs") return describeKnobs (p);
 
     if (name == "modulators")
     {
@@ -361,9 +370,10 @@ Result<std::string> readItem (const Session& session, const std::string& item, c
     if (name == "history") return historyText (session.log(), words);
     if (name == "plugins.blocked") return listBlockedPlugins (p.edit().engine);
     if (name == "plugins.scan") return describePluginScan (p.edit().engine);
-    if (name == "favorites") return listFavorites (p.edit().engine);
     if (name == "plugins") return listInstalledPlugins (p.edit().engine, words);
     if (name == "presets") return listPresets (words);
+    if (name == "sounds")  return listCatalog (inside, options.mayUseFile);
+    if (name == "ready")   return listReadyPatterns (inside);
     if (name == "library") return options.sounds != nullptr ? listSounds (*options.sounds, inside, options.mayUseFile) : Error { "there is no library of sounds here" };
     if (const auto whole = p.find (name)) return describe (session, *whole);
 
@@ -508,6 +518,8 @@ std::string help (const std::string& topic)
                "5=8kHz~.5 bends the way to the next point: .1..1 starts slowly, -.1..-1 starts fast; 5=8kHz_ holds the value until the next point\n"
                "Frequencies move evenly in pitch, and choices and switches always hold. Quote values with spaces: 1=\"Low Pass\"\n"
                "automation.set(d2.cutoff, '5=200Hz 9=8kHz') draws a whole curve; with bars=5..9 it replaces only those bars\n"
+               "automation.copy(d2.cutoff, bars=1..5, to=9) repeats bars; with on=d5.cutoff another value does the same\n"
+               "clip.move and clip.copy leave automation where it is, unless they are given automation=on\n"
                "automation.clear(d2.cutoff, bars=5..9) removes points. read('d2.cutoff.automation'), read('t1.automation') show them";
 
     if (topic == "tempo" || topic == "meter")
@@ -518,16 +530,25 @@ std::string help (const std::string& topic)
     if (topic == "remix" || topic == "warp")
         return "audio.add(t1, path, at=1, fit=on) brings a loop or a song to the song's tempo and key in one step; audio.fit(c4) does it to a clip that is there\n"
                "audio.lead(c4) does the opposite: the song takes the clip's tempo and key. audio.chop(c4) puts slices of it on keys\n"
+               "mashup.make([file, file]) puts songs together in the tempo and key that change them least; order=after lets them follow each other, and mashup.handOver(c1, c2, over=8bar) goes from one to the next\n"
+               "audio.pin(c4, at=2.05s, beat=5) moves one beat; audio.recount(c4, by=half); c4.stretch = drums|voice|song; audio.split(c4, into=hits|center); clip.bounce(c4); t1.frozen = on\n"
                "read(c4.analysis) tells its tempo, first bar, key and tuning. song.tempo and song.key are what clips are fitted to\n"
                "c4.warp = '0.41s=1 21.05s=33' says where beats are in the file, counted from 1; between markers the tempo is even\n"
                "c4.take = 2 plays another recording of the same place; read(c4) lists them. take=2/5 is the second of five\n"
                "c4.offset, c4.loopFrom and c4.loopTo choose the part in seconds";
 
+    if (topic == "knobs" || topic == "controllers")
+        return "knob.connect(d2.cutoff, cc=74) lets a knob of a MIDI controller move a value, saved with the project; everywhere=on is for all projects and the track being worked on\n"
+               "knob.disconnect(d2.cutoff) takes it away again. read(knobs) lists them";
+
     if (topic == "library" || topic == "sounds")
     {
         std::string types;
         for (auto& t : library::soundTypes()) types += std::string (", ") + t.id;
-        return "read(\"library('dusty kick', type=kick, tempo=80..100, key=Fm)\") lists sounds in the user's folders; every part is optional\n"
+        return "read(\"sounds('warm piano', kind=keys)\") lists what a track can play: presets, recordings, instruments and plugins. sound.add(name) adds a track with it, sound.use(name, on=t1) changes a track\n"
+               "read(\"ready('trap', kind=drums)\") lists beats, fills, bass lines, chords and melodies; pattern.use(name, at=1) adds one\n"
+               "kinds: " + library::Catalog::kindNames() + "\n"
+               "read(\"library('dusty kick', type=kick, tempo=80..100, key=Fm)\") lists audio files in the user's folders; every part is optional\n"
                "types: loop, one shot" + types + "\n"
                "Use a path it gives with audio.add(track, path, at=1) or sampler.sample = path";
     }
@@ -584,6 +605,7 @@ std::string help (const std::string& topic)
 
     std::string all;
     for (auto& c : registry.commands()) all += (all.empty() ? "" : " ") + c.id;
-    return "nothing about '" + topic + "'. Topics: notes, automation, modulation, tempo, remix, library, song, track, pattern, clip, device, devices. Commands: " + all;
+    return "nothing about '" + topic + "'. Topics: notes, automation, modulation, tempo, remix, knobs, sounds, song, track, pattern, clip, device, devices.\n"
+           "People see patterns as clips, and devices as instruments and effects.\nCommands: " + all;
 }
 }

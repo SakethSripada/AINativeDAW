@@ -1,0 +1,10 @@
+device = steps
+category = motion repeat
+character = evolving dark
+tags = keys pad
+
+reverse = . 1 . . 1 . 1 .
+filter = . -45 . . -30 . -60 .
+rate = 1/8
+smoothing = 20ms
+fade = 12ms

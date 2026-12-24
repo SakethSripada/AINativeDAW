@@ -1,0 +1,38 @@
+chain
+category = texture drone
+character = dark evolving noisy
+genres = film ambient
+note = C3
+tags = drone
+macro1 = Tone: organ.treble -15dB..3dB, organ.drawbar9 0..8, organ.level 9.2dB..5.2dB
+macro2 = Movement: rotary.hornSlow 0.2Hz..3Hz, rotary.drumSlow 0.2Hz..3Hz
+macro4 = Space: reverb.mix 0%..90%
+
+[organ]
+leakage = 100%
+click = 10%
+drive = 14dB
+velocity = 90%
+treble = -6dB
+vibrato = Chorus 3
+vibratoRate = 3.4Hz
+drawbar1 = 8
+drawbar2 = 3
+drawbar3 = 0
+drawbar4 = 2
+drawbar5 = 0
+drawbar6 = 0
+drawbar7 = 0
+drawbar8 = 1
+drawbar9 = 0
+level = 8.2dB
+
+[rotary]
+speed = Slow
+drive = 14dB
+mix = 100%
+
+[reverb]
+mode = Ambient
+decay = 7s
+mix = 45%

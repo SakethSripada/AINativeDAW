@@ -2,6 +2,7 @@
 
 #include "dsp/core/Random.h"
 #include "dsp/synth/OscillatorKernel.h"
+#include "dsp/synth/UnisonLayout.h"
 #include "dsp/synth/Wavetable.h"
 #include <array>
 
@@ -14,7 +15,7 @@ namespace daw::dsp
 class UnisonOscillator
 {
 public:
-    static constexpr int maxCopies = 16;
+    static constexpr int maxCopies = UnisonLayout::maxCopies;
 
     /** What can't be ramped. The owner crossfades between two oscillators to change it. */
     struct Config
@@ -26,14 +27,9 @@ public:
         bool operator== (const Config&) const = default;
     };
 
-    /** How the copies differ. Shares are 0 to 1. */
-    struct Spread
+    struct Spread : UnisonSpread
     {
-        float detuneCents = 0;                  // of the outermost copies
-        float detuneCurve = 1;
-        float blend = 0.75f;                    // 0 is the center only, 0.75 all alike, 1 the sides only
-        float stereo = 0;
-        float position = 0, warp = 0;
+        float position = 0, warp = 0;           // how far apart the copies are in these
 
         bool operator== (const Spread&) const = default;
     };
@@ -92,7 +88,7 @@ private:
     std::array<Copy, maxCopies + 1> targets {};
 
     // Copies' own differences from the center, from the spread.
-    std::array<float, maxCopies + 1> ratio {}, left {}, right {}, offset {};
+    UnisonLayout layout;
     Spread spread {};
 
     // While the bandwidth changes, the old table level fades out under the new one.

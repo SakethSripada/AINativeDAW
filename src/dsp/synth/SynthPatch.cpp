@@ -183,9 +183,8 @@ float Patch::modulated (int d, float share) const
     return fromNormal (table.info[(std::size_t) p], std::clamp (destinationNormals[index] + share, 0.0f, 1.0f));
 }
 
-float Patch::longestRelease() const
+float Patch::highest (int index, int to) const
 {
-    const int index = parameter::of (0, parameter::release), to = destination::of (0, destination::release);
     float normal = normalTargets[(std::size_t) index];
 
     for (std::size_t i = 0; i < wanted.size(); ++i)

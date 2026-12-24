@@ -3,9 +3,11 @@
 #include "commands/AudioCommands.h"
 #include "commands/DeviceCommands.h"
 #include "commands/Properties.h"
+#include "commands/TrackSound.h"
 #include "devices/DevicePlugin.h"
 #include "dsp/sample/SliceEdits.h"
 #include "model/AudioClips.h"
+#include "sampled/InstrumentDevice.h"
 
 namespace daw::commands
 {
@@ -70,6 +72,8 @@ PropertyInfo textSetting (const dsp::DataInfo& info, std::size_t index)
             auto* device = deviceOf (t.project, ref);
             if (const auto status = device->setDataText (index, text, t.project.undo()); ! status) return status;
             if (info.id == "slices") noticeSlicesPastEnd (t, *device, text);
+
+            if (dynamic_cast<const sampled::InstrumentDevice*> (device->processor()) != nullptr) rememberWhatPlays (t, *device);
             return Ok {};
         });
 }

@@ -1,0 +1,66 @@
+chain
+category = bell glass
+character = deep long clean
+genres = ambient film
+note = C4
+macro1 = Tone: fm.op3.level -20dB..6dB, fm.op4.level -24dB..6dB, fm.op5.level -24dB..6dB, fm.op6.level -20dB..6dB
+macro3 = Shape: fm.times 25%..120%
+macro4 = Space: reverb.mix 0%..56.4%
+
+[fm]
+op1.offset = 0.15Hz
+op1.attack = 0.02s
+op1.decay = 12s
+op1.break = -60dB
+op1.sustain = -60dB
+op1.release = 3s
+op2.on = On
+op2.offset = -0.2Hz
+op2.output = 60%
+op2.attack = 0.02s
+op2.decay = 11s
+op2.break = -60dB
+op2.sustain = -60dB
+op2.release = 3s
+op3.on = On
+op3.ratio = 2.83
+op3.offset = 0.6Hz
+op3.output = 62%
+op3.velocity = 5dB
+op3.attack = 0.012s
+op3.decay = 7s
+op3.break = -60dB
+op3.sustain = -60dB
+op3.release = 2.5s
+op4.on = On
+op4.ratio = 5.4
+op4.output = 46%
+op4.velocity = 10dB
+op4.attack = 0.006s
+op4.decay = 4s
+op4.break = -60dB
+op4.sustain = -60dB
+op4.release = 2s
+op5.on = On
+op5.ratio = 8.6
+op5.output = 34%
+op5.velocity = 14dB
+op5.attack = 0.003s
+op5.decay = 2s
+op5.break = -60dB
+op5.sustain = -60dB
+op5.release = 1.5s
+op6.on = On
+op6.ratio = 2.83
+op6.offset = -1.2Hz
+op6.output = 40%
+op6.decay = 6s
+op6.break = -60dB
+op6.sustain = -60dB
+op6.release = 2.5s
+level = -8.8dB
+
+[reverb]
+mode = Ambient
+decay = 7s
+mix = 22%

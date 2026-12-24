@@ -18,8 +18,9 @@ void addDevice (Workspace& w, int channel, const commands::DeviceTypeId& type, i
     if (after != 0) args.after = DeviceRef { after };
     const auto added = w.perform<commands::DeviceAdd> (args);
     if (! added) return;
-    if (w.selection.track() != channel) w.selectTrack (channel);
-    w.selection.setDevice (added->number);
+    const auto* d = w.scene.device (added->number);
+    const bool isPlayed = d != nullptr && d->isInstrument;
+    w.open ({ .view = isPlayed ? w.viewFor (channel) : View::sound, .track = channel, .device = added->number });
 }
 
 void placeDevice (Workspace& w, int device, int channel, int index, bool shouldCopy)
@@ -87,7 +88,8 @@ void openDevice (Workspace& w, int device)
     const auto* d = w.scene.device (device);
     if (d == nullptr) return;
 
-    if (d->type.empty() && ! d->isBroken)
+    // There is no window without a screen, and none for what couldn't be loaded.
+    if (! d->isBroken && ! juce::Desktop::getInstance().getDisplays().displays.isEmpty())
     {
         auto* plugin = w.session.project().device (device);
         if (plugin == nullptr) return;
@@ -96,9 +98,9 @@ void openDevice (Workspace& w, int device)
         if (window == nullptr) return w.report (Error { plugin->getName().toStdString() + " has no window of its own" });
         window->toFront (true);
     }
-    else if (w.onOpenEditor)
+    else
     {
-        w.onOpenEditor (Editor::devices);
+        w.open ({ .view = View::sound, .track = w.scene.channelOf (device), .device = device });
     }
 }
 
@@ -144,6 +146,27 @@ juce::PopupMenu pluginPresetMenu (Workspace& w, int device, const te::ExternalPl
     if (count == 0) menu.addItem ("None to choose from here", false, false, nullptr);
     return menu;
 }
+
+juce::PopupMenu listenMenu (Workspace& w, int device)
+{
+    juce::PopupMenu menu;
+    const auto* d = w.scene.device (device);
+    if (d == nullptr) return menu;
+    const int own = w.scene.channelOf (device);
+    menu.addItem ("None", true, d->listensTo == 0, [&w, device] { w.setProperty (deviceRef (device), "sidechain", "none"); });
+    menu.addSeparator();
+
+    for (auto& t : w.scene.trackList())
+        if (t.number != own)
+            menu.addItem (juce::String::repeatedString ("   ", t.depth) + t.name, true, d->listensTo == t.number,
+                          [&w, device, source = toJuce (trackRef (t.number).toString())] { w.setProperty (deviceRef (device), "sidechain", source); });
+    return menu;
+}
+}
+
+void showListenMenu (Workspace& w, int device)
+{
+    listenMenu (w, device).showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
 }
 
 void askToSavePluginPreset (Workspace& w, int device, juce::Component& owner)
@@ -171,6 +194,7 @@ void showDeviceMenu (Workspace& w, int device, juce::Component* owner)
 
     if (d->hasWindow) add ("Open window", Icon::openWindow, {}, [&w, device] { openDevice (w, device); });
     add (d->isActive ? "Turn off" : "Turn on", Icon::power, {}, [&w, device] { toggleDevice (w, device); });
+    if (d->canListen) menu.addSubMenu ("Sidechain", listenMenu (w, device));
     if (const auto* type = devices::findType (d->type); type != nullptr && type->create()->changesNotes())
         add ("Write into patterns", Icon::none, {}, [&w, device] { w.perform<commands::DevicePrintNotes> ({ DeviceRef { device } }); });
 

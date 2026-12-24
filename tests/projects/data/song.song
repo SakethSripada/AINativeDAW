@@ -1,0 +1,269 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<EDIT appVersion="Unknown" projectID="0/3d57e61" creationTime="1798141298807"
+      lastSignificantChange="1a2a992c8bf" modifiedBy="root">
+  <TRANSPORT start="0.0" loopPoint1="0.0" loopPoint2="0.0"/>
+  <PITCHSEQUENCE>
+    <PITCH startBeat="0.0" pitch="60"/>
+  </PITCHSEQUENCE>
+  <TEMPOSEQUENCE>
+    <TEMPO startBeat="0.0" bpm="100.0" curve="1.0"/>
+    <TIMESIG numerator="4" denominator="4" startBeat="0.0"/>
+    <TEMPO startBeat="32.0" bpm="120.0" curve="1.0"/>
+    <TIMESIG startBeat="64.0" numerator="3" denominator="4"/>
+  </TEMPOSEQUENCE>
+  <VIDEO/>
+  <CLICKTRACK level="0.6000000238418579"/>
+  <MASTERVOLUME>
+    <PLUGIN type="volume" id="1001" enabled="1">
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+  </MASTERVOLUME>
+  <RACKS/>
+  <MASTERPLUGINS/>
+  <TRACKCOMPS/>
+  <ARRANGERTRACK name="Arranger" id="1003"/>
+  <CHORDTRACK name="Chord" id="1005"/>
+  <MARKERTRACK id="1002" name="Marker"/>
+  <TEMPOTRACK name="Global" id="1004">
+    <MODIFIERS/>
+  </TEMPOTRACK>
+  <MASTERTRACK name="Master" id="1006">
+    <MODIFIERS/>
+  </MASTERTRACK>
+  <FOLDERTRACK id="1013" name="Drums" dawRef="3">
+    <MODIFIERS/>
+    <TRACK id="1007" name="Kick" dawRef="1" mute="1">
+      <MODIFIERS/>
+      <OUTPUTDEVICES>
+        <DEVICE name="(default audio output)"/>
+      </OUTPUTDEVICES>
+      <CLIPSLOTS/>
+      <PLUGIN type="dawDevice" dawDeviceType="drum" id="1025" enabled="1" remapOnTempoChange="1"
+              dawRef="1">
+        <DAW_VALUES/>
+        <MODIFIERASSIGNMENTS/>
+      </PLUGIN>
+      <PLUGIN type="volume" id="1008" enabled="1" remapOnTempoChange="1">
+        <MODIFIERASSIGNMENTS/>
+      </PLUGIN>
+      <PLUGIN type="level" id="1009" enabled="1"/>
+      <MIDICLIP name="Drums" start="0.0" length="9.6" offset="0.0" id="1029"
+                sync="0" currentTake="0" speed="1.0" colour="ff00ff00" dawRef="1"
+                dawPattern="1" proxyAllowed="0" originalLength="16.0" loopStartBeats="0.0"
+                loopLengthBeats="4.0">
+        <AUTOMATIONCURVES/>
+        <QUANTISATION/>
+        <GROOVE/>
+        <SEQUENCE ver="1" channelNumber="1"/>
+      </MIDICLIP>
+      <MIDICLIP name="Drums" start="9.6" length="4.799999999999999" offset="0.0"
+                id="1031" sync="0" currentTake="0" speed="1.0" colour="ff00ff00"
+                dawRef="2" dawPattern="1" proxyAllowed="0" originalLength="8.0"
+                loopStartBeats="0.0" loopLengthBeats="4.0">
+        <AUTOMATIONCURVES/>
+        <QUANTISATION/>
+        <GROOVE/>
+        <SEQUENCE ver="1" channelNumber="1"/>
+      </MIDICLIP>
+    </TRACK>
+    <TRACK id="1010" name="Hat" dawRef="2">
+      <MODIFIERS/>
+      <OUTPUTDEVICES>
+        <DEVICE name="(default audio output)"/>
+      </OUTPUTDEVICES>
+      <CLIPSLOTS/>
+      <PLUGIN type="dawDevice" dawDeviceType="drum" id="1026" enabled="1" remapOnTempoChange="1"
+              dawRef="2">
+        <DAW_VALUES/>
+        <MODIFIERASSIGNMENTS/>
+      </PLUGIN>
+      <PLUGIN type="volume" id="1011" enabled="1" remapOnTempoChange="1" pan="0.300000011920929">
+        <MODIFIERASSIGNMENTS/>
+      </PLUGIN>
+      <PLUGIN type="level" id="1012" enabled="1"/>
+      <MIDICLIP name="Drums" start="0.0" length="9.6" offset="0.0" id="1030"
+                sync="0" currentTake="0" speed="1.0" colour="ff00ff55" dawRef="1"
+                dawPattern="1" proxyAllowed="0" originalLength="16.0" loopStartBeats="0.0"
+                loopLengthBeats="4.0">
+        <AUTOMATIONCURVES/>
+        <QUANTISATION/>
+        <GROOVE/>
+        <SEQUENCE ver="1" channelNumber="1"/>
+      </MIDICLIP>
+      <MIDICLIP name="Drums" start="9.6" length="4.799999999999999" offset="0.0"
+                id="1032" sync="0" currentTake="0" speed="1.0" colour="ff00ff55"
+                dawRef="2" dawPattern="1" proxyAllowed="0" originalLength="8.0"
+                loopStartBeats="0.0" loopLengthBeats="4.0">
+        <AUTOMATIONCURVES/>
+        <QUANTISATION/>
+        <GROOVE/>
+        <SEQUENCE ver="1" channelNumber="1"/>
+      </MIDICLIP>
+    </TRACK>
+    <PLUGIN type="volume" id="1014" enabled="1" remapOnTempoChange="1">
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+    <PLUGIN type="level" id="1015" enabled="1"/>
+  </FOLDERTRACK>
+  <TRACK id="1016" name="Bass" dawRef="4">
+    <MODIFIERS/>
+    <OUTPUTDEVICES>
+      <DEVICE name="(default audio output)"/>
+    </OUTPUTDEVICES>
+    <CLIPSLOTS/>
+    <PLUGIN type="dawDevice" dawDeviceType="wavetable" id="1027" enabled="1"
+            remapOnTempoChange="1" dawRef="3">
+      <DAW_VALUES/>
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+    <PLUGIN type="dawDevice" dawDeviceType="filter" id="1028" enabled="1"
+            remapOnTempoChange="1" dawRef="4">
+      <DAW_VALUES cutoff="800.0"/>
+      <MODIFIERASSIGNMENTS/>
+      <AUTOMATIONCURVE paramID="cutoff">
+        <POINT t="0.0" v="200.0" c="0.0"/>
+        <POINT t="9.6" v="2000.0" c="0.0"/>
+      </AUTOMATIONCURVE>
+    </PLUGIN>
+    <PLUGIN type="volume" id="1017" enabled="1" remapOnTempoChange="1" volume="0.6065306663513184">
+      <MODIFIERASSIGNMENTS/>
+      <AUTOMATIONCURVE paramID="volume">
+        <POINT t="0.0" v="0.2231301665306091" c="0.0"/>
+        <POINT t="9.6" v="0.5488116145133972" c="0.5"/>
+        <POINT t="19.2" v="0.740818202495575" c="1.0"/>
+      </AUTOMATIONCURVE>
+    </PLUGIN>
+    <PLUGIN type="auxsend" busNum="6" id="1043" enabled="1" quickParamName="send level"
+            remapOnTempoChange="1" dawRef="5">
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+    <PLUGIN type="level" id="1018" enabled="1"/>
+    <MIDICLIP name="Bass" start="0.0" length="4.8" offset="0.0" id="1033" sync="0"
+              currentTake="0" speed="1.0" colour="ff00ffaa" dawRef="3" dawPattern="2"
+              proxyAllowed="0" originalLength="16.0" loopStartBeats="0.0" loopLengthBeats="8.0">
+      <AUTOMATIONCURVES/>
+      <QUANTISATION/>
+      <GROOVE/>
+      <SEQUENCE ver="1" channelNumber="1"/>
+    </MIDICLIP>
+    <MIDICLIP name="Bass 2" start="4.8" length="4.8" offset="0.0" id="1034"
+              sync="0" currentTake="0" speed="1.0" colour="ff00ffaa" dawRef="4"
+              dawPattern="3" proxyAllowed="0" originalLength="16.0" loopStartBeats="0.0"
+              loopLengthBeats="8.0">
+      <AUTOMATIONCURVES/>
+      <QUANTISATION/>
+      <GROOVE/>
+      <SEQUENCE ver="1" channelNumber="1"/>
+    </MIDICLIP>
+    <MIDICLIP name="Bass 2" start="19.20000001" length="3.999999989999999"
+              offset="0.0" id="1035" sync="0" currentTake="0" speed="1.0" colour="ff00ffaa"
+              dawRef="5" dawPattern="3" proxyAllowed="0" originalLength="7.999999979999998"
+              loopStartBeats="0.0" loopLengthBeats="8.0">
+      <AUTOMATIONCURVES/>
+      <QUANTISATION/>
+      <GROOVE/>
+      <SEQUENCE ver="1" channelNumber="1"/>
+    </MIDICLIP>
+    <MIDICLIP name="Bass 2" start="23.2" length="4.0" offset="0.0" id="1036"
+              sync="0" currentTake="0" speed="1.0" colour="ff00ffaa" dawRef="6"
+              dawPattern="3" proxyAllowed="0" originalLength="8.0" loopStartBeats="0.0"
+              loopLengthBeats="8.0">
+      <AUTOMATIONCURVES/>
+      <QUANTISATION/>
+      <GROOVE/>
+      <SEQUENCE ver="1" channelNumber="1"/>
+    </MIDICLIP>
+    <MIDICLIP name="Bass 3" start="2.4" length="4.799999999999999" offset="0.0"
+              id="1037" sync="0" currentTake="0" speed="1.0" colour="ff00ffaa"
+              dawRef="7" dawPattern="4" proxyAllowed="0" originalLength="8.0"
+              loopStartBeats="0.0" loopLengthBeats="4.0" mute="1">
+      <AUTOMATIONCURVES/>
+      <QUANTISATION/>
+      <GROOVE/>
+      <SEQUENCE ver="1" channelNumber="1"/>
+    </MIDICLIP>
+  </TRACK>
+  <TRACK id="1019" name="Vox" dawRef="5" colour="ffe06c4f">
+    <MODIFIERS/>
+    <OUTPUTDEVICES>
+      <DEVICE name="(default audio output)"/>
+    </OUTPUTDEVICES>
+    <CLIPSLOTS/>
+    <PLUGIN type="volume" id="1020" enabled="1" remapOnTempoChange="1">
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+    <PLUGIN type="level" id="1021" enabled="1"/>
+    <AUDIOCLIP name="Tone" start="4.8" length="2.0" offset="0.0" id="1039" source="Tone.wav"
+               sync="0" elastiqueMode="15" pan="0.0" colour="ff00ffff" fadeIn="0.1"
+               fadeOut="0.0" proxyAllowed="0" resamplingQuality="lagrange" dawRef="8"
+               dawFileTempo="100.0" autoTempo="0" dawKeepsPitch="1" pitchChange="0.0"
+               dawLoops="0" gain="-3.0">
+      <LOOPINFO rootNote="-1" numBeats="3.333333333333333" oneShot="0" denominator="4"
+                numerator="4" bpm="0.0" inMarker="0" outMarker="-1"/>
+      <AUTOMATIONCURVES/>
+    </AUDIOCLIP>
+    <AUDIOCLIP name="Tone" start="6.0" length="2.0" offset="0.0" id="1041" source="Tone.wav"
+               sync="0" elastiqueMode="15" pan="0.0" colour="ff00ffff" fadeIn="0.0"
+               fadeOut="0.0" proxyAllowed="0" resamplingQuality="lagrange" dawRef="9"
+               dawFileTempo="100.0" autoTempo="0" dawKeepsPitch="1" pitchChange="0.0"
+               dawLoops="0">
+      <LOOPINFO rootNote="-1" numBeats="3.333333333333333" oneShot="0" denominator="4"
+                numerator="4" bpm="0.0" inMarker="0" outMarker="-1"/>
+      <AUTOMATIONCURVES/>
+    </AUDIOCLIP>
+  </TRACK>
+  <TRACK id="1022" name="Room" dawRef="6" soloIsolate="1">
+    <MODIFIERS/>
+    <OUTPUTDEVICES>
+      <DEVICE name="(default audio output)"/>
+    </OUTPUTDEVICES>
+    <CLIPSLOTS/>
+    <PLUGIN type="auxreturn" busNum="6" id="1042" enabled="1" remapOnTempoChange="1"/>
+    <PLUGIN type="volume" id="1023" enabled="1" remapOnTempoChange="1">
+      <MODIFIERASSIGNMENTS/>
+    </PLUGIN>
+    <PLUGIN type="level" id="1024" enabled="1"/>
+  </TRACK>
+  <SCENES/>
+  <DAW_PROJECT loopMode="song" loopOn="1" loopStart="0" loopEnd="0" loopClip="0"
+               loopAt="0" key="Am" lasttrack="6" lastdevice="5" lastpattern="4"
+               lastclip="9" lastsection="2" formatVersion="1"/>
+  <DAW_PATTERNS>
+    <DAW_PATTERN dawRef="1" name="Drums" owner="1013" length="15360">
+      <DAW_LANE channel="1007">
+        <DAW_NOTE start="0" length="960" pitch="60" velocity="100"/>
+        <DAW_NOTE start="7680" length="960" pitch="60" velocity="100"/>
+      </DAW_LANE>
+      <DAW_LANE channel="1010">
+        <DAW_NOTE start="1920" length="960" pitch="60" velocity="100"/>
+        <DAW_NOTE start="5760" length="960" pitch="60" velocity="100"/>
+        <DAW_NOTE start="9600" length="960" pitch="60" velocity="100"/>
+        <DAW_NOTE start="13440" length="960" pitch="60" velocity="100"/>
+      </DAW_LANE>
+    </DAW_PATTERN>
+    <DAW_PATTERN dawRef="2" name="Bass" owner="1016" length="30720">
+      <DAW_LANE channel="1016">
+        <DAW_NOTE start="0" length="7680" pitch="45" velocity="100"/>
+        <DAW_NOTE start="7680" length="3840" pitch="48" velocity="100"/>
+        <DAW_NOTE start="15360" length="15360" pitch="52" velocity="100"/>
+      </DAW_LANE>
+    </DAW_PATTERN>
+    <DAW_PATTERN dawRef="3" name="Bass 2" owner="1016" length="30720">
+      <DAW_LANE channel="1016">
+        <DAW_NOTE start="0" length="7680" pitch="45" velocity="100"/>
+        <DAW_NOTE start="7680" length="3840" pitch="48" velocity="100"/>
+        <DAW_NOTE start="15360" length="15360" pitch="52" velocity="100"/>
+      </DAW_LANE>
+    </DAW_PATTERN>
+    <DAW_PATTERN dawRef="4" name="Bass 3" owner="1016" length="15360">
+      <DAW_LANE channel="1016">
+        <DAW_NOTE start="0" length="3840" pitch="57" velocity="100"/>
+      </DAW_LANE>
+    </DAW_PATTERN>
+  </DAW_PATTERNS>
+  <DAW_SECTIONS>
+    <DAW_SECTION name="Verse" start="0" dawRef="1"/>
+    <DAW_SECTION name="Chorus" start="61440" dawRef="2"/>
+  </DAW_SECTIONS>
+</EDIT>

@@ -226,6 +226,8 @@ textColour(On|Off)Id
 (get|set|find|add|remove|has|is)Colour(s|Scheme|Specified)?
 ColourGradient
 ColourSelector
+dialogBackgroundColour
+componentToCentreAround
 getPixelColour
 setColourScheme
 get(Relative)?Centre(X|Y)?
@@ -284,6 +286,7 @@ assets/icons/*
 cmake/patches/*
 src/base/OldNames.h
 tests/names/*
+tests/projects/data/*
 tools/spelling/*
 
 [american]

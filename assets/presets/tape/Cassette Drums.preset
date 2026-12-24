@@ -1,0 +1,13 @@
+device = tape
+category = tone character
+character = lofi thick
+tags = drum
+
+medium = Cassette
+speed = 1.875 ips
+drive = 18dB
+wow = 15%
+flutter = 25%
+hiss = 25%
+bump = 80%
+output = -3.0dB

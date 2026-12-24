@@ -76,3 +76,36 @@ TEST_CASE ("the beats of songs from 60 to 200 bpm are found", "[analysis][beats]
     CHECK (exact >= numSteady * 9 / 10);
     CHECK (downbeats >= 45);
 }
+
+TEST_CASE ("bars of three beats are told from bars of four", "[analysis][beats]")
+{
+    int right = 0, downbeats = 0, tempos = 0;
+
+    for (unsigned n = 50; n < 70; ++n)
+    {
+        auto s = songNumber (n);
+        s.feel = SyntheticSong::Feel::straight;
+        s.beatsPerBar = 3;
+        s.bars = 16;
+        s.tempo = 80.0 + 5.0 * (n - 50);
+        const auto song = SyntheticSong::make (s);
+        const auto buffer = song.buffer();
+        const auto result = trackBeats (*buffer, analyzeRhythm (*buffer));
+        std::vector<double> bars;
+        for (std::size_t i = 0; i < song.beats.size(); i += 3) bars.push_back (song.beats[i]);
+        const bool isTempo = std::abs (result.beatsPerMinute / s.tempo - 1) < 0.02;
+        tempos += isTempo;
+        right += result.beatsPerBar == 3;
+        downbeats += ! result.beats.empty() && fMeasure ({ result.beats[(std::size_t) result.firstDownbeat] }, bars) > 0;
+        UNSCOPED_INFO (n << " " << s.tempo << " found " << result.beatsPerMinute << " in " << result.beatsPerBar);
+
+        s.beatsPerBar = 4;
+        const auto four = SyntheticSong::make (s).buffer();
+        CHECK (trackBeats (*four, analyzeRhythm (*four)).beatsPerBar == 4);
+    }
+
+    INFO ("in three " << right << ", downbeats " << downbeats << ", tempos " << tempos << " of 20");
+    CHECK (right >= 18);
+    CHECK (downbeats >= 17);
+    CHECK (tempos >= 17);
+}

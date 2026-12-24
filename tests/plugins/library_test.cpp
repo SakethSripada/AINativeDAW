@@ -3,7 +3,7 @@
 #include "commands/Query.h"
 #include "plugins/LoadGuard.h"
 #include "plugins/PluginLibrary.h"
-#include "ui/PendingMessages.h"
+#include "PendingMessages.h"
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 using namespace daw;
@@ -134,16 +134,18 @@ TEST_CASE_METHOD (Fixture, "plugins that were uninstalled go, and a search in th
 TEST_CASE_METHOD (Fixture, "two copies of the program keep each other's changes", "[plugins]")
 {
     PluginLibrary other (*engine);
-    library.setFavorite ("device:reverb", true);
     library.setUserFolders (juce::FileSearchPath (folder.getFullPathName()));
-    library.setUserFolders ({});
-    other.setFavorite ("device:delay", true);
 
-    CHECK (other.isFavorite ("device:reverb"));
-    CHECK (other.userFolders().getNumPaths() == 0);
+    juce::PluginDescription crashed;
+    crashed.name = "Old Reverb";
+    crashed.pluginFormatName = "VST3";
+    crashed.fileOrIdentifier = folder.getChildFile ("Old Reverb.vst3").getFullPathName();
+    other.refuse (crashed);
+    CHECK (other.userFolders().getNumPaths() == 1);
+
     const PluginLibrary next (*engine);
-    CHECK (next.isFavorite ("device:reverb"));
-    CHECK (next.isFavorite ("device:delay"));
+    CHECK (next.userFolders().getNumPaths() == 1);
+    CHECK (next.blocked().size() == 1);
 }
 
 TEST_CASE_METHOD (Fixture, "plugins go with their folder, and when nobody recorded where they were", "[plugins][scan]")
@@ -245,7 +247,7 @@ TEST_CASE_METHOD (Fixture, "a plugin that took the program down isn't loaded aga
     CHECK (*commands::read (opened, "d1.Level") == "r0\nd1.Level=\"50 %\"");
 }
 
-TEST_CASE_METHOD (Fixture, "plugins are listed by maker, kind and format, and favorites are kept", "[plugins]")
+TEST_CASE_METHOD (Fixture, "plugins are listed by maker, kind and format", "[plugins]")
 {
     put ("good.clap");
     commands::Session session (newProject());
@@ -254,11 +256,6 @@ TEST_CASE_METHOD (Fixture, "plugins are listed by maker, kind and format, and fa
 
     CHECK_THAT (*commands::read (session, "plugins('delay')"), ContainsSubstring ("\"Test Echo\" by \"Test Company\", delay, CLAP") && ! ContainsSubstring ("Tone"));
     CHECK_THAT (*commands::read (session, "plugins('company instrument')"), ContainsSubstring ("Test Tone") && ! ContainsSubstring ("Echo"));
-    REQUIRE (session.run ("device.favorite('Test Echo'); device.favorite('reverb')", {}));
-    CHECK (*commands::read (session, "favorites") == "r0\nreverb\n\"Test Echo\" by \"Test Company\", delay, CLAP, favorite");
-    CHECK (PluginLibrary (*engine).isFavorite ("device:reverb"));
-    REQUIRE (session.run ("device.favorite('reverb', on=off)", {}));
-    CHECK_THAT (*commands::read (session, "favorites"), ! ContainsSubstring ("reverb"));
 
     CHECK (library.find ("test tone clap")->pluginFormatName == "CLAP");
     CHECK (library.find ("company test tone")->name == "Test Tone");

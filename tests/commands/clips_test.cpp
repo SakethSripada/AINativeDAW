@@ -247,3 +247,41 @@ TEST_CASE_METHOD (Fixture, "copying a track gives its audio clips numbers of the
     CHECK (clip (1).start == 0);
     CHECK (clip (2).start == 8 * beat);
 }
+
+TEST_CASE_METHOD (Fixture, "over=cut takes away what a clip covers on its track, for notes and audio alike", "[clips][overlap]")
+{
+    const auto all = [&]
+    {
+        std::string text;
+        for (auto& c : clips::all (session.project()))
+            text += std::to_string (c.number) + ":" + std::to_string (c.start / beat) + ".." + std::to_string (c.end() / beat) + " ";
+        return text;
+    };
+
+    run ("t = track.add('Loop'); u = track.add('Other'); p = pattern.add(t, len=1bar, notes='1 3'); clip.place(p, at=1, len=4bar); clip.place(p, at=6, len=1bar); clip.add(u, at=1, len=4bar, notes='1')");
+    CHECK (all() == "1:0..16 3:0..16 2:20..24 ");
+
+    run ("clip.move(c2, to=2)");
+    CHECK (all() == "1:0..16 3:0..16 2:4..8 ");             // both play, unless it is asked for
+    REQUIRE (session.undo());
+
+    run ("clip.move(c2, to=2, over=cut)");
+    CHECK (all() == "1:0..4 3:0..16 2:4..8 4:8..16 ");      // the middle is taken out
+    CHECK (clip (4).notes.offset == 0);
+    REQUIRE (session.undo());
+    CHECK (all() == "1:0..16 3:0..16 2:20..24 ");
+
+    run ("clip.trim(c2, start=4, over=cut)");
+    CHECK (all() == "1:0..12 3:0..16 2:12..24 ");
+    REQUIRE (session.undo());
+
+    run ("clip.place(pat1, at=1, len=5bar, over=cut)");
+    CHECK (all() == "3:0..16 5:0..20 2:20..24 ");           // nothing of it is left
+    REQUIRE (session.undo());
+
+    run ("audio.add(t1, '" + ramp() + "', at=2, over=cut)");
+    CHECK (all() == "1:0..4 3:0..16 6:4..8 7:8..16 2:20..24 ");
+    run ("clip.copy(c2, to=2.3, over=cut)");
+    CHECK (clip (6).end() == 6 * beat);
+    CHECK (contains (errorFrom ("clip.move(c2, to=2, over=both)"), "over is cut or keep"));
+}

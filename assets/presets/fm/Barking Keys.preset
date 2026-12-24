@@ -1,0 +1,48 @@
+chain
+category = keys electric piano
+character = dirty hard vintage
+genres = gfunk hiphop
+macro1 = Tone: fm.brightness 20%..170%
+macro3 = Shape: fm.times 30%..200%
+macro5 = Dirt: saturator.drive 0dB..15dB
+
+[fm]
+op1.keyTimes = 30%
+op1.decay = 0.5s
+op1.break = -8dB
+op1.slope = 3.5s
+op1.sustain = -60dB
+op1.release = 0.14s
+op1.from2 = 37.8%
+op2.on = On
+op2.velocity = 22dB
+op2.keyTimes = 30%
+op2.decay = 0.35s
+op2.break = -9dB
+op2.slope = 3s
+op2.sustain = -60dB
+op2.release = 0.15s
+op2.from3 = 19.9%
+op3.on = On
+op3.ratio = 2
+op3.velocity = 10dB
+op3.decay = 0.2s
+op3.break = -14dB
+op3.slope = 1.5s
+op3.sustain = -60dB
+op3.release = 0.4s
+op4.on = On
+op4.wave = Noise
+op4.tuning = Fixed
+op4.hertz = 2500Hz
+op4.output = 20%
+op4.velocity = 12dB
+op4.decay = 0.015s
+op4.break = -60dB
+op4.sustain = -60dB
+op4.release = 0.0075s
+level = -6.6dB
+
+[saturator]
+curve = Tube
+drive = 7dB

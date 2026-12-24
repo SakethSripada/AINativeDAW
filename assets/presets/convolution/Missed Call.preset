@@ -1,0 +1,9 @@
+device = convolution
+category = space speaker
+character = lofi thin nasal
+tags = vocal
+
+space = Telephone
+lowCut = 20Hz
+mix = 100%
+output = -6.0dB

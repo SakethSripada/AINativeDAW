@@ -1,0 +1,11 @@
+device = convolution
+category = space special
+character = airy evolving
+tags = vocal
+
+space = Bright Plate
+reverse = On
+length = 30%
+lowCut = 250Hz
+mix = 40%
+output = 3.2dB

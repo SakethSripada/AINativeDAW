@@ -12,15 +12,15 @@ Read [docs/architecture.md](docs/architecture.md) first.
 | `src/base`, `src/notation` | Error type; the text form of notes and time | nothing |
 | `src/platform` | JUCE and Tracktion Engine, compiled once | |
 | `src/model` | Projects: what this application adds to Tracktion's edit | platform, notation, dsp |
-| `src/audio` | Analysis of audio files: beats, tempo, key | model, dsp |
+| `src/audio` | Audio files: beats, tempo, key, and stretching them | model, dsp |
 | `src/devices` | Hosts the DSP library's instruments and effects in the engine | dsp, sampled, model |
 | `src/modulation` | LFOs, envelopes, followers and macros that move other settings | model, devices |
 | `src/library` | Presets, and the index of the user's sounds | devices, modulation |
 | `src/plugins` | Third-party plugins: finding, examining, loading, their parameters and presets; hosts CLAP | model |
-| `src/commands` | Every way of reading or changing a project | model, audio, devices, modulation, library, plugins |
+| `src/commands` | Every way of reading or changing a project | model, audio, devices, modulation, library, engine, plugins |
 | `src/ai` | Proposals: changes that wait for the user's decision | commands |
 | `src/mcp` | The server for AI agents and `daw-mcp`. `src/mcp/protocol` uses no JUCE | ai |
-| `src/engine` | Engine setup and playback hooks | model, devices, modulation, plugins |
+| `src/engine` | Engine setup, playback hooks and rendering | model, audio, devices, modulation, plugins |
 | `src/host` | `daw-headless`, a project without a window for agents and tests | mcp, engine |
 | `src/ui` | The interface: theme, controls, and a folder for each view | commands, engine, JUCE |
 | `src/app` | The program: windows, files, settings | ui |

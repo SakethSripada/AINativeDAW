@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Properties.h"
+#include "library/Catalog.h"
 #include "Values.h"
 
 /** Third-party plugins in the command system. They are added, moved and deleted like any
@@ -18,6 +19,9 @@ std::string whyNotLoaded (const te::ExternalPlugin&);
 
 /** Parameters whose names contain all of these words, with their values. */
 std::string listPluginParameters (const te::ExternalPlugin&, std::string_view words);
+
+/** Every installed plugin as the catalog wants it. Their ids are the engine's own. */
+std::vector<library::SoundEntry> pluginSounds (te::Engine&);
 
 struct DeviceOutput
 {

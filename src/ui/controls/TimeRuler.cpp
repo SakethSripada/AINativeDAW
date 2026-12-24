@@ -25,7 +25,10 @@ public:
         const auto& bars = ruler.bars();
         const auto step = e.mods.isAltDown() || ! ruler.grid ? 0 : ruler.grid();
         const auto now = juce::jmax<Ticks> (0, ruler.axis.toTicks (e.position.x));
-        const TimeRange range { bars.snapDown (std::min (pressedAt, now), step), bars.snapUp (std::max (pressedAt, now), step) };
+        TimeRange range { bars.snap (std::min (pressedAt, now), step), bars.snap (std::max (pressedAt, now), step) };
+
+        // Both ends at one line would loop nothing, so it is what the pointer is in.
+        if (range.end <= range.start && step > 0) range = { bars.snapDown (now, step), bars.next (bars.snapDown (now, step), step) };
         if (range.end <= range.start || range == set) return;
         set = range;
         if (ruler.onLoopChanged) ruler.onLoopChanged (range);
@@ -137,6 +140,17 @@ void TimeRuler::paint (juce::Graphics& g)
         drawText (g, juce::String (bar + 1), TextStyle::small, { x + 5, getHeight() - 21, 40, 12 });
     }
 
+    // Said where there is room for it before the next number.
+    if (repeatsFrom > 0)
+        for (const char* text : { "Repeats to the end of the clip", "Repeats" })
+        {
+            const int x = juce::roundToInt (axis.toX (repeatsFrom)) + 26, width = juce::roundToInt (textWidth (text, TextStyle::small)) + 4;
+            if (width + 34 > axis.pixels (labelStep * usual)) continue;
+            g.setColour (color::text3);
+            drawText (g, text, TextStyle::small, { x, getHeight() - 21, width, 12 });
+            break;
+        }
+
     const auto drawRange = [&] (const TimeRange& range, float y, juce::Colour c) { drawPill (g, { (float) axis.toX (range.start), y, (float) axis.pixels (range.end - range.start), 3.0f }, c); };
     if (loop.end > loop.start) drawRange (loop, 2.0f, isLoopOn ? color::on : color::thumb);
     if (proposed) drawRange (*proposed, height - 4.0f, color::proposal);
@@ -166,6 +180,7 @@ void TimeRuler::paint (juce::Graphics& g)
 void TimeRuler::locate (Ticks t, juce::ModifierKeys mods) const
 {
     const auto at = juce::jmax<Ticks> (0, t);
+    timeline.followAgain();
     if (onLocate) onLocate (mods.isAltDown() || ! grid ? at : bars().snap (at, juce::jmin (grid(), notation::ticksPerBeat)));
 }
 

@@ -1,0 +1,13 @@
+kind = drums
+role = basic
+style = boombap hip hop
+tempo = 92
+swing = 34%
+sound = Corner Store Kit
+
+kick: 1 2.75 3.5 | 1 1.75 3.5
+snare(v110): 2 4 | 2 4
+snare2(v45): - | 2.75 4.75
+hat(v88): 1..4/1 | 1..4/1
+hat(v62): 1.5..4.5/1 | 1.5..3.5/1
+openHat(v78): - | 4.5

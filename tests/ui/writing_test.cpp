@@ -1,6 +1,6 @@
 #include "UiFixture.h"
 #include "commands/MidiFileCommands.h"
-#include "ui/browser/Placing.h"
+#include "ui/library/Placing.h"
 #include "ui/controls/SwingButton.h"
 #include "ui/devices/DevicesView.h"
 #include "ui/devices/displays/ArpSteps.h"
@@ -24,10 +24,10 @@ struct Writing : UiFixture
         REQUIRE (problem.empty());
         view->setSize (1600, 1000);
         view->state().selectTrack (1);
-        view->editors().show (Editor::notes);
+        view->views().open (View::notes);
     }
 
-    NotesView& notesView()                  { return dynamic_cast<NotesView&> (*view->editors().currentPane()); }
+    NotesView& notesView()                  { return dynamic_cast<NotesView&> (*view->views().pane (View::notes)); }
     const NoteList& notes()                 { return view->state().scene.pattern (1)->notes.at (1); }
     std::string value (Ref ref, std::string_view property)      { return commands::Registry::get().findProperty (ref.kind, property)->get (session.project(), ref); }
 
@@ -89,7 +89,9 @@ TEST_CASE_METHOD (Writing, "chords from the menu keep to the key", "[ui][notes][
 
 TEST_CASE_METHOD (Writing, "swing is chosen for the song, a pattern and a track", "[ui][writing][swing]")
 {
-    SwingButton button (view->state());
+    ShownNotes shown (view->state());
+    shown.update();
+    SwingButton button (view->state(), shown);
     REQUIRE (choose (button.menu(), "Song>67 %, triplets"));
     CHECK (value ({ Kind::song, 0 }, "swing") == "67%");
     REQUIRE (choose (button.menu(), "This pattern>30 %"));
@@ -124,9 +126,13 @@ TEST_CASE ("the piano roll's toolbar fits the narrowest window", "[ui][notes][wr
     f.view->state().selectTrack (2);
     f.view->setSize (1100, 700);
 
+    auto* row = test::UiFixture::find<ToolRow> (f.notesView());
+    REQUIRE (row != nullptr);
     std::vector<juce::Component*> controls;
-    for (auto* c : f.notesView().getChildren()) if (c->isVisible() && c->getBottom() <= size::toolbar) controls.push_back (c);
-    REQUIRE (controls.size() == 10);
+    int inMenu = 0;
+    for (auto* c : row->getChildren()) if (c->isVisible()) controls.push_back (c); else inMenu += row->isInMenu (*c);
+    REQUIRE (controls.size() + (std::size_t) inMenu >= 11);
+    REQUIRE (inMenu <= 3);
 
     for (auto* c : controls)
         for (auto* other : controls)
@@ -145,37 +151,41 @@ TEST_CASE_METHOD (Writing, "MIDI files are dropped on tracks and beside them", "
     const auto items = placing::itemsFrom ({ file.getFullPathName() });
     REQUIRE (items.size() == 1);
 
-    // It holds notes, so it isn't something that a track or a chain can play them with.
-    CHECK_FALSE (placing::onTrack (view->state(), 1, items));
-    CHECK_FALSE (placing::inChain (view->state(), 1, 0, items));
+    using Place = placing::Place;
+    auto& w = view->state();
+    const auto drop = [&] (int track, Ticks at)
+    {
+        const auto plan = placing::plan (w, items, { track != 0 ? Place::Where::lane : Place::Where::below, track, at });
+        REQUIRE (w.run (plan.label, plan.script));
+    };
 
-    const auto clips = view->state().scene.clipList().size(), tracks = view->state().scene.trackList().size();
-    REQUIRE (view->state().run ("Drop", *placing::asClips (view->state(), 1, 8 * beat, items)));
-    CHECK (view->state().scene.clipList().size() == clips + 1);
-    CHECK (view->state().scene.trackList().size() == tracks);
-    REQUIRE (view->state().run ("Drop", *placing::asClips (view->state(), 0, 0, items)));
-    CHECK (view->state().scene.trackList().size() == tracks + 1);
+    const auto clips = w.scene.clipList().size(), tracks = w.scene.trackList().size();
+    drop (1, 8 * beat);
+    CHECK (w.scene.clipList().size() == clips + 1);
+    CHECK (w.scene.trackList().size() == tracks);
+    drop (0, 0);
+    CHECK (w.scene.trackList().size() == tracks + 1);
 
     // Behind a change of meter it still lands on the bar where it was let go.
     REQUIRE (session.run ("meter.set(at=5, meter='3/4'); tempo.set(at=5, bpm=90)", {}));
-    REQUIRE (view->state().run ("Drop", *placing::asClips (view->state(), 0, view->state().scene.bars().startOf (7), items)));
-    CHECK (view->state().scene.clipList().back().start == 22 * beat);
-    CHECK (view->state().scene.tempoAt (22 * beat) == 90);
+    drop (0, w.scene.bars().startOf (7));
+    CHECK (w.scene.clipList().back().start == 22 * beat);
+    CHECK (w.scene.tempoAt (22 * beat) == 90);
     file.deleteFile();
 }
 
 TEST_CASE ("steps of an arpeggiator are drawn with the mouse", "[ui][devices][writing]")
 {
     Writing f ("k = track.add('Keys'); d = device.add(k, 'arp'); d.pattern = 'x x x x'");
-    f.view->editors().show (Editor::devices);
-    auto* shown = dynamic_cast<DevicesView&> (*f.view->editors().currentPane()).panel (1);
+    f.view->views().open (View::sound);
+    auto* shown = dynamic_cast<DevicesView&> (*f.view->views().pane (View::sound)).panel (1);
     REQUIRE (shown != nullptr);
     auto& panel = *shown;
     panel.refresh();
     REQUIRE (UiFixture::find<ArpSteps> (panel) != nullptr);
     auto& steps = *UiFixture::find<ArpSteps> (panel);
     const auto pattern = [&] { panel.refresh(); return ShownDevice (f.view->state(), 1).builtIn()->dataText (0); };
-    const auto step = [] (int index) { return juce::Point<int> (index * 44 + 10, 30); };
+    const auto step = [&] (int index) { return steps.cell (index).getCentre(); };
 
     UiFixture::click (steps, step (1));
     CHECK (pattern() == "x - x x");
@@ -184,7 +194,7 @@ TEST_CASE ("steps of an arpeggiator are drawn with the mouse", "[ui][devices][wr
     UiFixture::click (steps, step (4));
     CHECK (pattern() == "x x x x x");
 
-    UiFixture::drag (steps, step (2), step (2).translated (0, 27));
+    UiFixture::drag (steps, step (2), step (2).translated (0, steps.getHeight() / 2));
     CHECK (pattern() == "x x x!50 x x");
     f.view->perform (Action::undo);         // the drag is one step
     CHECK (pattern() == "x x x x x");

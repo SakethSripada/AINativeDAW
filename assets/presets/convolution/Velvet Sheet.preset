@@ -1,0 +1,10 @@
+device = convolution
+category = space plate
+character = dark warm
+tags = keys
+
+space = Dark Plate
+decay = 60%
+lowCut = 120Hz
+mix = 36%
+output = 2.6dB

@@ -1,0 +1,14 @@
+device = tape
+category = tone character
+character = lofi soft dark
+tags = mix
+
+medium = Record
+drive = 10dB
+wow = 45%
+flutter = 15%
+crackle = 50%
+hiss = 30%
+highCut = 7kHz
+lowCut = 40Hz
+output = 0.6dB

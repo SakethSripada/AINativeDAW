@@ -1,4 +1,5 @@
 #include "UiFixture.h"
+#include "ui/theme/DeviceLook.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -22,10 +23,10 @@ b.vol = -6)")
     {
         REQUIRE (problem.empty());
         view->setSize (1600, 1000);
-        view->editors().show (Editor::mixer);
+        view->views().open (View::mixer);
     }
 
-    MixerView& mixer()                      { return dynamic_cast<MixerView&> (*view->editors().currentPane()); }
+    MixerView& mixer()                      { return dynamic_cast<MixerView&> (*view->views().pane (View::mixer)); }
     MixerStrip& strip (int channel)         { return *mixer().strip (channel); }
     Scene& scene()                          { return view->state().scene; }
     double level (int track)                { return scene().track (track)->volume; }
@@ -114,7 +115,7 @@ TEST_CASE_METHOD (Mix, "slots are reordered, copied and moved between strips by 
 
 TEST_CASE_METHOD (Mix, "dragging in a send row makes the send and sets its level", "[ui][mixer][sends]")
 {
-    view->editors().setMaximized (true);        // a low dock leaves the sends out
+    view->views().maximize (View::mixer, true);        // a low mixer leaves the sends out
     REQUIRE (session.run ("send.add(t1, to=t3, level=-12)", {}));
     REQUIRE (scene().track (1)->sends.size() == 1);
     const auto revision = session.revision();
@@ -134,12 +135,41 @@ TEST_CASE_METHOD (Mix, "dragging in a send row makes the send and sets its level
     CHECK (scene().track (2)->sends.empty());
 }
 
+TEST_CASE_METHOD (Mix, "inserts show the sign of their device in its hue", "[ui][mixer]")
+{
+    REQUIRE (session.run ("device.add(master, 'limiter')", {}));
+
+    // How far to the right the color of the device before its name reaches, 0 if there is none.
+    const auto reach = [&] (int channel, const char* device)
+    {
+        auto& s = strip (channel);
+        const auto slot = s.layout().slot (0);
+        const auto hue = DeviceLook::of (device).accent;
+        juce::Image picture (juce::Image::ARGB, s.getWidth(), s.getHeight(), true, juce::SoftwareImageType());
+        juce::Graphics g (picture);
+        s.paintEntireComponent (g, true);
+        int right = 0;
+        for (int y = slot.getY(); y < slot.getBottom(); ++y)
+            for (int x = slot.getX(); x < slot.getX() + 18; ++x)
+            {
+                const auto c = picture.getPixelAt (x, y);
+                if (std::abs (c.getHue() - hue.getHue()) < 0.03f && c.getSaturation() > 0.6f * hue.getSaturation() && c.getBrightness() > 0.5f * hue.getBrightness()) right = juce::jmax (right, x + 1 - slot.getX());
+            }
+        return right;
+    };
+
+    view->state().selectTrack (3);
+    CHECK (reach (masterChannel, "limiter") > 8);
+    CHECK (reach (1, "eq") > 8);
+    CHECK (reach (2, "saturator") > 8);
+}
+
 TEST_CASE ("the mixer copes with no tracks and with very little room", "[ui][mixer]")
 {
     UiFixture empty;
     empty.view->setSize (1100, 700);
-    empty.view->editors().show (Editor::mixer);
-    auto& mixer = dynamic_cast<MixerView&> (*empty.view->editors().currentPane());
+    empty.view->views().open (View::mixer);
+    auto& mixer = dynamic_cast<MixerView&> (*empty.view->views().pane (View::mixer));
     CHECK (mixer.strip (masterChannel) != nullptr);
     CHECK (mixer.strip (1) == nullptr);
 
@@ -147,14 +177,16 @@ TEST_CASE ("the mixer copes with no tracks and with very little room", "[ui][mix
         for (auto width : { StripWidth::narrow, StripWidth::normal, StripWidth::wide })
         {
             INFO (height);
-            const StripLayout layout ({ 0, 0, (int) width, height }, width);
+            StripRows rows { .slots = 6, .sends = 3 };
+            rows.isPeakBelow = width == StripWidth::narrow;
+            const StripLayout layout ({ 0, 0, (int) width, height }, width, rows);
             CHECK (layout.fader.getHeight() > 0);
             CHECK (layout.slots.getHeight() >= layout.visibleSlots * StripLayout::slotStep);
             if (height >= 200) CHECK (layout.output.getBottom() <= height);
 
             // Names have as much room as a strip can give, and nothing leaves its plate.
             CHECK (layout.name.getWidth() >= (int) width - 10);
-            for (auto row : { layout.color, layout.name, layout.slots, layout.sends, layout.pan, layout.toggles, layout.fader, layout.level, layout.peak, layout.output })
+            for (auto row : { layout.color, layout.name, layout.addSlot, layout.slots, layout.addSend, layout.sends, layout.pan, layout.toggles, layout.fader, layout.level, layout.peak, layout.output })
                 if (! row.isEmpty()) CHECK ((row.getX() >= layout.plate.getX() && row.getRight() <= layout.plate.getRight()));
         }
 }
@@ -177,14 +209,13 @@ TEST_CASE ("the master's loudness and true peak are those of the output", "[ui][
     CHECK (meter.truePeak() < -60.0f);
 }
 
-TEST_CASE_METHOD (Mix, "effects from the browser go between the slots of a strip, instruments to its track", "[ui][mixer][browser]")
+TEST_CASE_METHOD (Mix, "effects from the library go between the slots of a strip, instruments to its track", "[ui][mixer][library]")
 {
-    BrowserItem reverb { .kind = BrowserItem::Kind::device, .name = "Reverb" };
-    reverb.device = "reverb";
+    const auto reverb = LibraryItem::of (*library::Catalog::get().find ("reverb"));
     const auto second = strip (1).layout().slot (1);
     const auto between = strip (1).dropAt ({ second.getCentreX(), second.getY() + 1 }, { reverb });
     REQUIRE (between);
-    CHECK (between->hint == "Add Reverb to Drums");
+    CHECK (between->hint == "Adds Reverb to Drums");
     REQUIRE (session.run (between->script.toStdString(), {}));
     CHECK (scene().devicesOn (1)[1].type == "reverb");
     CHECK (scene().devicesOn (1)[2].type == "compressor");
@@ -194,10 +225,10 @@ TEST_CASE_METHOD (Mix, "effects from the browser go between the slots of a strip
     REQUIRE (session.run (onFader->script.toStdString(), {}));
     CHECK (scene().devicesOn (1).back().type == "reverb");
 
-    BrowserItem synth { .kind = BrowserItem::Kind::device, .name = "Synth" };
-    synth.device = "wavetable";
-    synth.isInstrument = true;
-    CHECK_FALSE (strip (masterChannel).dropAt ({ 20, 100 }, { synth }));
+    const auto synth = LibraryItem::of (*library::Catalog::get().find ("wavetable/Glass Bell"));
+    const auto onMaster = strip (masterChannel).dropAt ({ 20, 100 }, { synth });
+    REQUIRE (onMaster);
+    CHECK (onMaster->script.isEmpty());
     const auto instrument = strip (2).dropAt ({ 20, 10 }, { synth });
     REQUIRE (instrument);
     REQUIRE (session.run (instrument->script.toStdString(), {}));
@@ -219,9 +250,8 @@ TEST_CASE_METHOD (Mix, "the first switch of a strip gets its track ready to reco
 
 TEST_CASE_METHOD (Mix, "a low strip shows nothing of its hidden sends", "[ui][mixer]")
 {
-    view->setSize (1100, 700);
+    view->views().change ([] (auto& l) { l.group (View::mixer)->size = 290; });
     auto& low = strip (1);
-    REQUIRE (low.layout().sends.isEmpty());
     REQUIRE (view->state().selection.track() != 1);
 
     const auto image = low.createComponentSnapshot (low.getLocalBounds());

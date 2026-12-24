@@ -75,7 +75,8 @@ std::vector<Change> Session::takeTrialBack()
 {
     auto& manager = content->undo();
 
-    // Someone else may have begun something that came to nothing. The transaction is closed then, and there was nothing to redo.
+    // Someone else may have begun something that came to nothing. The transaction is closed then, and there was nothing
+    // to redo, or the trial would have been set aside.
     if (manager.getNumActionsInCurrentTransaction() > 0) manager.undoCurrentTransactionOnly();
     else if (tried->didSomething)                        content->edit().undo();
     if (tried->didSomething) content->setRefCounters (tried->refCounters);
@@ -124,6 +125,9 @@ Status Session::keepTrial()
     rename (undoSteps);
     rename (history);
     record.rename (kept.revision, kept.what.sound);
+
+    // A file from meanwhile holds the sound from before, so it isn't the same project any more.
+    ++currentRevision;
     listeners.call ([&] (Listener& l) { l.projectPreviewed (kept.changes); });
     return Ok {};
 }
@@ -150,6 +154,31 @@ Status Session::cancelTrial()
         return Ok {};
     }, {}, true);
     return done ? Status (Ok {}) : Status (done.error());
+}
+
+void Session::setTrialAside()
+{
+    Aside trial { tried->what, tried->change };
+    if (cancelTrial()) aside = std::move (trial);
+}
+
+void Session::bringTrialBack()
+{
+    if (const auto trial = std::exchange (aside, {}))
+        [[maybe_unused]] const auto again = tryOut (trial->what, trial->change);        // if it no longer can, the trial is over
+}
+
+void Session::beginPassingWork()
+{
+    cancelGesture();
+    if (isTrialLast() && ! redoSteps.empty()) setTrialAside();
+    content->undo().beginNewTransaction();
+}
+
+void Session::endPassingWork()
+{
+    content->undo().undoCurrentTransactionOnly();
+    bringTrialBack();
 }
 
 juce::ValueTree Session::withoutTrial (juce::ValueTree state) const

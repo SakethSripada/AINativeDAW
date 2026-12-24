@@ -1,0 +1,28 @@
+chain
+category = pluck muted
+character = short warm
+genres = rnb trap plugg
+macro1 = Tone: wavetable.filter1.cutoff 1.8kHz..9kHz
+macro2 = Shape: wavetable.env1.decay 0.2s..0.7s, wavetable.env1.release 0.05s..0.3s
+macro3 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = Off
+sample.on = On
+sample.sound = Nylon pluck
+sample.mode = Once
+sample.level = 2dB
+filter1.on = On
+filter1.type = Diode low pass
+filter1.cutoff = 4kHz
+filter1.resonance = 10%
+env1.attack = 0.0005s
+env1.decay = 0.3s
+env1.sustain = -60dB
+env1.release = 0.1s
+level = 7.4dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 14%

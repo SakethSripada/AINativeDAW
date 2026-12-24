@@ -45,13 +45,75 @@ address.
 the same things since, and otherwise says what else they changed. An agent can undo only its
 own latest change.
 
+`listen` with `show='mixer'` answers with one line, for a quick check while mixing:
+
+```text
+r12 bars 9..17: -13.8 LUFS, short-term max -11.9, true peak -1.0 | fader/peak/LUFS: t1 Kick -3.0/-6.2/-18.1; t2 Bass -4.0/0.8/-17.0; master 0.0/-1.0/-13.8 | reduction, most: d9 Limiter on master -3.1 | over 0 dB: t2 +0.8
+```
+
+`width` is a property of tracks, groups and the master, as in `t2.width = 60%`; a Utility does it.
+
 `listen` measures tracks after their faders and those of their groups. It leaves out what a group's
 own devices do, so the shares are close rather than exact. Masking is an estimate from levels in
 third octaves, not a model of hearing. Only tracks with at least 1 % of the energy count as covered.
 
-## Sounds and movement
+## Choosing sounds
 
-`presets('trap bell')` finds presets by any words. `genre=trap`, `category=bell`, `character=dark`
+```
+b = sound.add('Clean 808')                                # a new track that plays it, with a name and color that fit
+clip.add(b, at=1, len=8bar, loop=1bar, notes='C2@1:0.5 C2@3:0.5')
+k = sound.add('Glass Bell', after=b, name='Bells')        # a name of one's own stays
+sound.use('Pure Sub', on=b)                               # another sound for the track; its notes and added effects stay
+```
+
+`read("sounds('warm piano', kind=keys)")` finds everything a track can play: presets, recordings, instruments and
+plugins, the best first. Kinds are drums, bass, keys, synth, strings, brass, voice, textures and effects. A name is
+enough wherever only one sound has it; the list shows the id of the others, such as `wavetable/Glass Bell`.
+`sound.favorite('Glass Bell')` marks what the user likes, plugins, effects and files too, and `sounds(kind=favorites)` lists it.
+`sound.use` returns the instrument, and `instead=` says which one goes if a track has several. An effect goes on a
+track with `device.add(t1, 'reverb', preset='...')`.
+
+A drum kit is one sound too, and its notes go by the names of its drums:
+
+```
+k = sound.add('Dry Funk Kit')                             # sounds('trap kit', kind=drums) finds others
+clip.add(k, at=1, len=8bar, loop=1bar, notes='kick: 1 2.75 3.5; snare(v110): 2 4; hat(v80): 1..4.5/.5')
+```
+
+`read('song')` says for each track what `kind` it is (drums, melodic, audio, return, empty) and which `sound` it plays.
+
+## Ready patterns
+
+```
+k = sound.add('Warehouse Sunday Kit')
+pattern.use('House Beat', at=1, len=8bar, on=k)           # on a track that is there, or a group of drums
+pattern.use('House Fill', at=8, on=k)                     # in place of the beat in this bar
+pattern.use('House Bass Line', at=1, len=8bar)            # on a new track that suits it, in the song's key
+```
+
+`read("ready('house')")` lists them: 14 styles, each with a beat, a variation of it, a fill, a bass line, chords and a
+melody that fit each other. `kind=drums`, `bass`, `chords` or `melody` asks for one of these. The notes are ordinary
+notes from then on. They are text files in `assets/patterns`, described in `src/library/ReadyPatterns.h`.
+
+For a whole project written this way, with sections, automation, sends and a master, see `assets/demo` and
+`assets/templates`. `daw-headless --script <file>` opens one.
+
+## Clips
+
+```
+p = clip.add(t1, at=1, len=8bar, loop=2bar, notes='C4@1:4')  # two bars of notes, played four times
+q = clip.split(p, at=5)                                   # both halves play the same notes
+r = clip.split(q, at=7, own=on)                           # the second half has its own from here on
+pattern.repeat(r, to=4bar)                                # writes the notes out again, to vary them
+clip.move(r, to=9, track=t2)                              # another track plays it
+```
+
+A clip that moves to another track takes its notes along. If other clips that stay behind play the same ones, it
+gets a copy, and the reply says so.
+
+## Movement
+
+`presets('trap bell')` finds presets by any words, for effects too. `genre=trap`, `category=bell`, `character=dark`
 and `device=reverb` ask for one field, and `page=2` shows more.
 
 ```
@@ -63,12 +125,10 @@ mod.route(m, d.filter1.cutoff, 40%)                       # up to 40 % of the kn
 mod.route(m, d.osc1.pan, 30%, from=-10%)                  # from 10 % below the knob to 30 % above it
 mod.route(m, t1.vol, to=-12dB)                            # or the value to reach
 preset.save(d, 'My bell', category='bell fm', character='dark')
-b = preset.use(t1, 'Clean 808')                           # another sound for the track; effects that were added stay
 ```
 
-`preset.use` returns the instrument; `device=` tells two presets of the same name apart. `preset.load(d, ...)`
-changes one device and what came with it. A device's text has `preset="..."` for what was loaded, also if it was changed
-since.
+`preset.load(d, ...)` changes one device and what came with it. A device's text has `preset="..."` for what
+was loaded, also if it was changed since.
 
 `help('devices')` lists the instruments and effects by what they are for. The synth has too many settings
 for one answer: `help('wavetable osc1')` tells about one part. `device.connect(d, 'LFO 1', 'filter1.cutoff', 2oct)`
@@ -98,7 +158,6 @@ mod.route(m, d.'Filter 1 Cutoff', 30%)                    # the same name for au
 plugin.preset(d, 'Warm Pad')                              # a program or a saved preset; read('d1.presets') lists them
 device.output(d, 'Snare')                                 # one of its outputs on a track of its own
 d.mpe = on                                                # slides, fine tuning and pan of single notes, if the plugin understands MPE
-device.favorite('surge xt')
 ```
 
 `read("plugins('reverb')")` finds installed plugins by name, maker, kind (`dynamics`, `delay`, `drums`) or format, and
@@ -121,6 +180,20 @@ midi.import('/samples/verse.mid', at=5)
 Swing, grooves and note effects change what is heard and leave the notes alone; the `notes` commands
 change the notes, or only some of them with `where`. `midi.import` takes the file's tempo and meter if
 the song is empty, or with `tempo=on`.
+
+## Clips and tracks
+
+```
+clip.move(c3, to=5, over=cut)                             # takes away what it covers on its track; without it both play
+clip.cutUnder([c3, c4])                                   # the same for clips that are there already
+d = clip.split(c1, at=8, own=on)                          # the last bar gets notes of its own
+clip.move(c3, to=9, automation=on)                        # with what the track's automation does meanwhile; clip.copy too
+automation.copy(t1.vol, bars=1..5, to=9)                  # repeats a curve; on=t2.vol copies it to another value
+track.isolate(t2)                                         # hear only this track, and again to bring back the solos before
+track.unsolo()
+track.ungroup(t5)                                         # its clips become clips of the tracks in it
+s2.color = '#62b0c4'
+```
 
 ## Length, loop and takes
 
@@ -146,9 +219,38 @@ d2.slices = '+0.5 -1.25 0.7:pitch=2,gain=-6,reverse'      # add a cut, remove on
 sampler.findRoot(d3)
 ```
 
+```
+c4.stretch = drums                                        # or voice, song, auto: how it is stretched
+audio.pin(c4, at=2.05s, beat=5)                           # this moment of the file is on beat 5; the rest gives way
+audio.recount(c4, by=half)                                # 140 is really 70
+audio.normalize(c4)
+audio.split(c4, into=hits)                                # tones and hits, or center: the middle and the sides, on two tracks
+clip.bounce(c4)                                           # as audio with the track's effects, on a new track
+t1.frozen = on                                            # plays from a recording of itself
+track.render([t1, t2], bars=5..9)                         # several tracks as one clip
+```
+
+`audio.split` works without a trained model. It separates kinds of sound, not instruments.
+
 `read('tempo')` lists the changes and `read('c4.analysis')` the tempo, first bar, key and tuning that were
 found. A tempo or key in the file's name counts for more than what is heard. `c4.warp = '0.41s=1 21.05s=33'`
 says by hand which beat is where.
+
+## Mixing songs
+
+```
+mashup.make(['/samples/a.wav', '/samples/b.wav'])         # on two tracks, in the tempo and key that change them least
+mashup.make(['/samples/a.wav', '/samples/b.wav'], order=after, over=16bar)
+mashup.handOver(c1, c2, over=8bar)                        # as a DJ would: faders, and the basses change places halfway
+```
+
+With `mode` set to `check` the first says what it would do. Keys with the same notes, such as A minor and C major,
+count as one. A song that has clips keeps its tempo and key, and what is added is fitted to it.
+
+## Controllers
+
+`knob.connect(d2.cutoff, cc=74)` lets a knob of a MIDI controller move a value. With `everywhere=on` it is for all
+projects and moves the same thing on the track that the user works on. `read('knobs')` lists them.
 
 ## Proposals
 
@@ -187,7 +289,7 @@ agents can connect at all:
   guarantee that a model ignores them.
 - Scripts can load audio files into devices and clips, only from folders the user allows
   (`AgentAccess::setSampleFolders`). In the application those are the saved project's own folder and the ones added in Settings,
-  and the folders of the browser for which the user has chosen "Let agents use these sounds".
+  and the folders of the library for which the user has chosen "Let agents use these sounds".
   `read("library('dusty kick', type=kick)")` searches only those. Links that lead out of a folder are refused.
   They can add installed plugins, which are code from others. They can save presets, which are small
   text files in the user's preset folder, sound packs made of files in those folders, and wavetables into
@@ -195,6 +297,8 @@ agents can connect at all:
 - `export` and `midi.export` write only into folders the user has opened for it
   (`AgentAccess::setExportFolders`), which are none at first. They never replace a file, and one
   export of audio runs at a time.
+- `clip.bounce`, `track.render`, `audio.split` and `frozen` write new audio files into the folder `Rendered` beside the
+  project, and `knob.connect` with `everywhere=on` changes the user's list of controllers. None replaces a file of the user's.
 - Otherwise no tool reads or writes files, runs programs or uses the network.
 - Messages are limited to 1 MB, scripts to 64 KB and 2 seconds, clients to 16. The time limit is
   checked between lines, so a slow command can exceed it.

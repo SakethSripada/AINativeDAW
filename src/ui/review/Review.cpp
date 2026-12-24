@@ -265,7 +265,7 @@ void Review::go (const Row& row)
     if (! row.range) return;
     workspace.transport.setLoopRange ({ row.range->start, row.range->end });
     workspace.transport.setLooping (true);
-    if (workspace.onReveal) workspace.onReveal (*row.range);
+    workspace.reveal ({ .range = row.range });
 }
 
 void Review::accept()

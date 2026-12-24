@@ -1,7 +1,9 @@
 #include "MainWindow.h"
 #include "engine/ProjectFile.h"
+#include "library/TemplateScripts.h"
+#include "ui/support/Prompt.h"
 
-/** The sounds that the main window's project and browser use. */
+/** The sounds that the main window's project and library use. */
 namespace daw::app
 {
 namespace
@@ -78,6 +80,52 @@ void MainWindow::useLocated (const std::vector<Replacement>& found)
 }
 
 //==============================================================================
+void MainWindow::startFrom (const juce::String& name)
+{
+    afterSavingChanges ([this, name]
+    {
+        auto project = templates.create (engine, name);
+        if (! project) return view()->say (ui::toJuce (project.error().message), true);
+        show (std::make_unique<Document> (std::move (*project), Document::Origin(), nextRevision()));
+        reportMissingFiles();
+    });
+}
+
+void MainWindow::openDemo()
+{
+    afterSavingChanges ([this]
+    {
+        auto project = Templates::createDemo (engine);
+        if (! project) return view()->say (ui::toJuce (project.error().message), true);
+        Document::Origin origin;
+        origin.name = ui::toJuce (library::demoSong().name);
+        show (std::make_unique<Document> (std::move (*project), origin, nextRevision()));
+    });
+}
+
+void MainWindow::saveAsTemplate()
+{
+    ui::askForText (*view(), "Name of the template", document->file() != juce::File() ? document->name() : juce::String(), [this] (juce::String name)
+    {
+        const auto keep = [this, name] (bool mayReplace)
+        {
+            const auto saved = templates.save (document->snapshot(), name, mayReplace);
+            view()->say (saved ? name + " is in File > New from template now" : ui::toJuce (saved.error().message), ! saved);
+        };
+        if (! templates.isUsers (name)) return keep (false);
+
+        const auto options = juce::MessageBoxOptions()
+            .withIconType (juce::MessageBoxIconType::NoIcon)
+            .withTitle ("Replace the template " + name + "?")
+            .withMessage ("What it was before will be lost.")
+            .withButton ("Replace", 1)
+            .withButton ("Cancel", 0)
+            .withAssociatedComponent (this);
+        question = juce::AlertWindow::showScopedAsync (options, [keep] (int answer) { if (answer == 1) keep (true); });
+    });
+}
+
+//==============================================================================
 void MainWindow::chooseSoundFolder (std::function<void (juce::File)> chosen)
 {
     // Not every Linux home has a music folder.
@@ -89,10 +137,11 @@ void MainWindow::loadBrowser()
 {
     if (const auto saved = juce::JSON::parse (settingsFile.getValue (browserSetting)); saved.isObject())
     {
-        browser.isOpen = saved.getProperty ("open", true);
-        browser.width = juce::jlimit (ui::BrowserView::narrowest, ui::BrowserView::widest, (int) saved.getProperty ("width", ui::BrowserView::usualWidth));
         browser.preview.isSynced = saved.getProperty ("sync", true);
         browser.preview.volume = saved.getProperty ("volume", browser.preview.volume);
+        browser.lastPlace = saved.getProperty ("lastKind", {}).toString().toStdString();
+        browser.addsPhrase = saved.getProperty ("addsExample", false);
+        keptSounds.read (saved.getProperty ("kept", {}).toString());
     }
 
     std::vector<library::SoundLibrary::Folder> folders;
@@ -107,10 +156,11 @@ void MainWindow::loadBrowser()
 void MainWindow::saveBrowser()
 {
     auto saved = std::make_unique<juce::DynamicObject>();
-    saved->setProperty ("open", browser.isOpen);
-    saved->setProperty ("width", browser.width);
     saved->setProperty ("sync", browser.preview.isSynced);
     saved->setProperty ("volume", browser.preview.volume);
+    saved->setProperty ("lastKind", ui::toJuce (browser.lastPlace));
+    saved->setProperty ("addsExample", browser.addsPhrase);
+    saved->setProperty ("kept", keptSounds.toText());
     settingsFile.setValue (browserSetting, juce::JSON::toString (juce::var (saved.release()), true));
 }
 

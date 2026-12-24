@@ -3,7 +3,6 @@
 #include "base/Result.h"
 #include "plugins/PluginKinds.h"
 #include <tracktion_engine/tracktion_engine.h>
-#include <set>
 
 /** Third-party plugins: finding them, and what is known about them without loading them. */
 namespace daw::plugins
@@ -119,15 +118,6 @@ public:
     void refuse (const juce::PluginDescription&);
 
     //==============================================================================
-    /** Favorites are kept by maker and name, so they last when a plugin is updated or used in another format.
-        Built-in devices are marked by their id. */
-    bool isFavorite (const juce::PluginDescription& d) const    { return isFavorite (favoriteId (d)); }
-    bool isFavorite (const juce::String& id) const              { return favorites.count (id) > 0; }
-    bool hasFavorites() const                                   { return ! favorites.empty(); }
-    void setFavorite (const juce::String& id, bool);
-    static juce::String favoriteId (const juce::PluginDescription& d)   { return "plugin:" + d.manufacturerName + "/" + d.name; }
-    static juce::String favoriteId (std::string_view device)            { return "device:" + juce::String (device.data(), device.size()); }
-
     /** Folders that are searched as well as the usual ones. */
     const juce::FileSearchPath& userFolders() const     { return folders; }
     void setUserFolders (const juce::FileSearchPath&);
@@ -154,7 +144,6 @@ private:
     std::shared_ptr<Scan> scan;
     std::shared_ptr<bool> isAlive = std::make_shared<bool> (true);
     ScanResult result;
-    std::set<juce::String> favorites;
     juce::FileSearchPath folders;
 
     mutable std::mutex mutex;                           // for what a search changes on its thread

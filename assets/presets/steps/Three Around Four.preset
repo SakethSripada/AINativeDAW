@@ -1,0 +1,8 @@
+device = steps
+category = motion sweep
+character = wide evolving
+tags = keys pad
+
+pan = -90 0 90
+volume = 100 65 85 65
+smoothing = 20ms

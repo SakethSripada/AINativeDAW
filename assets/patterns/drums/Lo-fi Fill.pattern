@@ -1,0 +1,11 @@
+kind = drums
+role = fill
+style = lofi lo-fi chill study
+tempo = 80
+swing = 42%
+sound = Rainy Window Kit
+
+kick(v94): 1 2.5
+snare(v84): 2 3.5 4
+snare2(v52): 3 3.25 3.75 4.5 4.75v70
+hat(v60): 1 1.5 2 2.5

@@ -1,6 +1,7 @@
 #include "EngineHost.h"
 #include "devices/DevicePlugin.h"
 #include "engine/OutputNodes.h"
+#include "engine/StretchedClips.h"
 #include "engine/TrackTap.h"
 #include "model/AudioClips.h"
 #include "model/Patterns.h"
@@ -52,7 +53,7 @@ public:
         return folder.getNonexistentChildFile (juce::File::createLegalFileName (name + " " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H.%M.%S")), extension, false);
     }
 
-    bool shouldProcessAuxSendWhenTrackIsMuted (te::AuxSendPlugin&) override { return false; }
+    bool shouldProcessAuxSendWhenTrackIsMuted (te::AuxSendPlugin& send) override { return send.state.hasProperty (ids::sendsMuted); }
     bool autoAddClipEdgeFades() override          { return true; }
 
     juce::MidiMessageSequence createPlaybackMidiSequence (const te::MidiList& list, te::MidiClip& clip,
@@ -70,6 +71,13 @@ public:
         return wave != nullptr ? audioclips::temposOf (*wave) : std::vector<te::tempo::TempoChange> {};
     }
 
+    std::optional<StretchedAudio> getStretchedAudio (te::AudioClipBase& clip, bool isForRendering) override
+    {
+        auto* wave = dynamic_cast<te::WaveAudioClip*> (&clip);
+        const auto kept = wave != nullptr ? stretched->find (*wave, isForRendering) : std::nullopt;
+        return kept ? std::optional<StretchedAudio> ({ kept->file, kept->offset, kept->loop }) : std::nullopt;
+    }
+
     te::Modifier* createModulator (te::Edit& edit, const juce::ValueTree& state) override   { return new modulation::Modulator (edit, state); }
     bool isHeardByModulators (te::Track& track) override                                    { return modulation::isFollowed (track); }
 
@@ -81,6 +89,8 @@ public:
 
     bool usesMoreOutputs (te::Plugin& plugin) override      { return outputs::areUsed (plugin); }
     std::unique_ptr<te::graph::Node> createOutputNodeForPlugin (te::Plugin& plugin, std::unique_ptr<te::graph::Node> node) override     { return outputs::send (plugin, std::move (node)); }
+
+    std::unique_ptr<StretchedClips> stretched;          // for as long as there is an engine
 };
 
 class UI final : public te::UIBehaviour
@@ -121,6 +131,11 @@ void setAudioThreads (te::Engine& engine, int number)
     dynamic_cast<Behavior&> (engine.getEngineBehaviour()).audioThreads = number;
 }
 
+void prepareStretchedClips (te::Edit& edit, const std::atomic<bool>& isCanceled)
+{
+    dynamic_cast<Behavior&> (edit.engine.getEngineBehaviour()).stretched->prepare (edit, isCanceled);
+}
+
 juce::File recordingFolder (const te::Edit& edit)
 {
     const auto project = edit.editFileRetriever ? edit.editFileRetriever() : juce::File();
@@ -132,6 +147,7 @@ juce::File recordingFolder (const te::Edit& edit)
 std::unique_ptr<te::Engine> createEngine (const juce::String& applicationName)
 {
     auto engine = std::make_unique<te::Engine> (applicationName, std::make_unique<UI>(), std::make_unique<Behavior>());
+    dynamic_cast<Behavior&> (engine->getEngineBehaviour()).stretched = std::make_unique<StretchedClips> (engine->getPropertyStorage().getAppCacheFolder().getChildFile ("Stretched"));
     engine->getPluginManager().createBuiltInType<devices::DevicePlugin>();
     engine->getPluginManager().createBuiltInType<TrackTap>();
     engine->getPluginManager().createBuiltInType<PluginOutput>();

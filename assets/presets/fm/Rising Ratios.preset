@@ -1,0 +1,45 @@
+chain
+category = fx riser
+character = evolving tense wide
+genres = trance house
+macro1 = Tone: fm.brightness 10%..170%
+macro3 = Shape: fm.env2.attack 0.8s..4s
+macro4 = Space: reverb.mix 0%..65.2%
+
+[fm]
+op1.output = 90%
+op1.randomPhase = 100%
+op1.attack = 1.6s
+op1.decay = 1s
+op1.break = 0dB
+op1.sustain = 0dB
+op1.release = 0.3s
+op1.from2 = 48.9%
+op2.on = On
+op2.ratio = 1.01
+op2.randomPhase = 100%
+op2.attack = 2.4s
+op2.decay = 1s
+op2.break = 0dB
+op2.sustain = 0dB
+op2.release = 0.3s
+op3.on = On
+op3.wave = Noise
+op3.ratio = 8
+op3.output = 26%
+op3.attack = 2s
+op3.decay = 1s
+op3.break = 0dB
+op3.sustain = 0dB
+op3.release = 0.3s
+connections = Envelope 2 > pitch 24st, Envelope 2 > op3.pitch 12st
+env2.attack = 2.4s
+env2.sustain = 0dB
+unison = 5
+unisonDetune = 20ct
+level = -5.7dB
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 26%

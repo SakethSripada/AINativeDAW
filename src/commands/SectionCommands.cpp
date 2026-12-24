@@ -1,6 +1,7 @@
 #include "SectionCommands.h"
 #include "commands/Properties.h"
 #include "commands/Rearrange.h"
+#include "model/Clips.h"
 #include "model/Sections.h"
 #include "model/SongLoop.h"
 
@@ -90,6 +91,14 @@ Result<Ok> SongRepeat::run (Transaction& t, const Args& a)
     if (to <= end) return Error { "the song has " + std::to_string (bars.barAt (end - 1)) + " bars already; make to longer than that" };
     if (bars.barAt (to - 1) > longest) return Error { "a song can be repeated to " + std::to_string (longest) + " bars" };
 
+    // What a recording has just behind the last bar line would be a scrap of its own after the last repeat.
+    for (auto& clip : clips::all (t.project))
+        if (clip.start < end && clip.end() > end)
+        {
+            clips::trim (t.project, clip, clip.start, end);
+            t.changed ({ Kind::clip, clip.number }, "len");
+        }
+
     std::vector<Piece> pieces { { 0, end } };
     for (auto at = end; at < to; at += end) pieces.push_back ({ 0, std::min (end, to - at), 0, true });
     pieces.push_back ({ end, restOfSong });
@@ -111,6 +120,16 @@ void addSectionCommands (Registry& r)
         [] (Transaction& t, Ref ref, const std::string& name) -> Status
         {
             sections::setName (t.project, ref.number, name);
+            return Ok {};
+        }));
+
+    r.add (textProperty (Kind::section, "color", "Color as #rrggbb, or none for the usual one",
+        [] (const Project& p, Ref ref) { const auto color = sections::find (p, ref.number)->color; return color.empty() ? std::string ("none") : color; },
+        [] (Transaction& t, Ref ref, const std::string& text) -> Status
+        {
+            const auto digits = juce::String (text.starts_with ("#") ? text.substr (1) : text);
+            if (text != "none" && (digits.length() != 6 || ! digits.containsOnly ("0123456789abcdefABCDEF"))) return Error { "'" + text + "' is not a color; write #e06c4f" };
+            sections::setColor (t.project, ref.number, text == "none" ? std::string() : "#" + digits.toLowerCase().toStdString());
             return Ok {};
         }));
 

@@ -1,0 +1,20 @@
+chain
+category = bell tubular
+character = long metallic
+genres = film trap
+note = C4
+tags = tubular bells
+macro1 = Tone: mallet.hardness 25%..95%, mallet.tone 30%..75%
+macro3 = Shape: mallet.decay 40%..160%
+macro4 = Space: reverb.mix 0%..75%
+
+[mallet]
+model = Tubular Bells
+hardness = 62%
+decay = 120%
+level = -5.3dB
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 30%

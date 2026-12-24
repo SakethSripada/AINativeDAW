@@ -1,0 +1,193 @@
+# First Light, the demo song: what the instruments and effects that come with the application can do together
+song.tempo = 116
+song.key = 'Am'
+
+section.add(at=1, name='Intro')
+section.add(at=9, name='Verse')
+section.add(at=17, name='Build')
+section.add(at=21, name='Chorus')
+section.add(at=37, name='Break')
+section.add(at=45, name='Last chorus')
+section.add(at=53, name='Outro')
+
+# Drums: a house kit, hand drums, and what leads from one part to the next
+d = sound.add('Warehouse Sunday Kit', name='Kit')
+clip.add(d, at=9, len=6bar, loop=2bar, name='Kit verse', notes='kick(v104): 1 2.75 3.5 | 1 2.25 3.5; clap(v84): 2 4 | 2 4; hat(v72): 1..4.5/.5 | 1..4/.5; hat(v44): 1.75 2.75 3.75 | 1.75 3.25 3.75; openHat(v66): - | 4.5; rim(v54): 3.25 | 2.75')
+clip.add(d, at=15, len=2bar, name='Kit verse end', notes='kick(v104): 1 2.75 3.5 | 1 2.5; clap(v84): 2 4 | 2 4v96 4.5v88 4.75v100; hat(v72): 1..4.5/.5 | 1..3.5/.5; snare(v70): - | 3 3.5 3.75')
+clip.add(d, at=17, len=4bar, name='Kit build', notes='kick(v90): 1 3 | 1 3 | 1 2 3 4 | 1 2; snare: 2:.5v44 4:.5v48 | 2:.5v52 4:.5v56 | 1:4v58-84*8 | 1:2v84-100*8 3:1v96-114*4; hat(v58): 1..4.5/.5 | 1..4.5/.5')
+clip.add(d, at=21, len=14bar, loop=2bar, name='Kit chorus', notes='kick(v114): 1..4/1 | 1..4/1 4.75v76; clap(v104): 2 4 | 2 4; snare(v70): 2 4 | 2 4; openHat(v86): 1.5..4.5/1 | 1.5..4.5/1; hat(v56): 1.25..4.25/1 1.75..4.75/1 | 1.25..4.25/1 1.75..3.75/1')
+clip.add(d, at=35, len=2bar, name='Kit chorus end', notes='kick(v114): 1..4/1 | 1 2; clap(v104): 2 4 | 2; openHat(v86): 1.5..4.5/1 | 1.5; snare(v92): - | 2.75 3.25 3.5 3.75 4 4.25; highTom(v96): - | 3; midTom(v98): - | 3.5 4; lowTom(v104): - | 4.5 4.75')
+clip.add(d, at=43, len=2bar, name='Kit break end', notes='kick(v88): 1 3 | 1 2 3; snare: 1:4v26-52*8 | 1:2v54-72*8 3:1.5v74-98*6')
+clip.add(d, at=45, len=8bar, loop=2bar, name='Kit last chorus', notes='kick(v114): 1..4/1 | 1..4/1 4.75v76; clap(v106): 2 4 | 2 4 4.75v62; snare(v74): 2 4 | 2 4; openHat(v88): 1.5..4.5/1 | 1.5..4.5/1; hat(v58): 1.25..4.25/1 1.75..4.75/1 | 1.25..4.25/1 1.75..3.75/1; ride(v60): 1..4/1 | 1..4/1')
+clip.add(d, at=21, len=1bar, name='Crash 1', notes='crash(v88): 1')
+clip.add(d, at=45, len=1bar, name='Crash 2', notes='crash(v92): 1')
+clip.add(d, at=53, len=1bar, name='Last hit', notes='kick(v104): 1; crash(v80): 1')
+
+p = sound.add('Golden Hour Afro Kit', name='Percussion')
+clip.add(p, at=5, len=4bar, loop=1bar, name='Shaker', notes='shaker(v46): 1..4/1; shaker(v30): 1.5..4.5/1 1.75..4.75/1')
+clip.add(p, at=9, len=8bar, loop=2bar, name='Hands verse', notes='shaker(v72): 1..4/1 | 1..4/1; shaker(v48): 1.5..4.5/1 1.75..4.75/1 | 1.5..4.5/1 1.75..4.75/1; highConga(v66): 1.75 3.25 | 1.75 4.25; lowConga(v72): 2.5 4.5 | 2.5 3.75')
+clip.add(p, at=21, len=16bar, loop=2bar, name='Hands chorus', notes='shaker(v78): 1..4/1 | 1..4/1; shaker(v54): 1.25..4.75/.5 1.5..4.5/1 | 1.25..4.75/.5 1.5..4.5/1; highConga(v80): 1.75 3.25 4.25 | 1.75 3.25; lowConga(v84): 2.5 4.75 | 2.5 3.75 4.5; bongo(v62): 2.25 3.75 | 1.25 2.75 4.75; clave(v58): 1 1.75 2.5 3.5 4 | -')
+clip.add(p, at=45, len=8bar, loop=2bar, name='Hands last chorus', notes='shaker(v80): 1..4/1 | 1..4/1; shaker(v56): 1.25..4.75/.5 1.5..4.5/1 | 1.25..4.75/.5 1.5..4.5/1; highConga(v82): 1.75 3.25 4.25 | 1.75 3.25; lowConga(v86): 2.5 4.75 | 2.5 3.75 4.5; bongo(v64): 2.25 3.75 | 1.25 2.75 4.75; cowbell(v52): 1.5 2.5 3.5 4.5 | 1.5 2.5 3.5 4.5')
+clip.add(p, at=53, len=3bar, loop=1bar, name='Shaker end', notes='shaker(v42): 1..4/1; shaker(v28): 1.5..4.5/1')
+p.pan = 12
+
+# Low end
+b = sound.add('Round Bass', name='Bass')
+clip.add(b, at=9, len=8bar, loop=4bar, name='Bass verse', notes='F1@1:1.4 F1@2.75:.5 C2@3.5:.75 E2@4.5:.4v84 | G1@1:1.4 G1@2.75:.5 D2@3.5:.75 B1@4.5:.4v84 | A1@1:1.4 A1@2.75:.5 E2@3.5:.75 G2@4.5:.4v84 | E1@1:1.4 E1@2.75:.5 B1@3.5:.75 E1@4.5:.4v84')
+clip.add(b, at=17, len=4bar, name='Bass build', notes='F1@1:3.8v90 | G1@1:3.8v92 | A1@1:3.8v96 | B1@1:1.9v100 E1@3:1v104')
+clip.add(b, at=21, len=16bar, loop=4bar, name='Bass chorus', notes='F1@1:.45 F1@1.75:.25v84 F2@2.25:.25v88 F1@2.75:.45 F1@3.5:.45 C2@4:.4 E2@4.5:.4v88 | G1@1:.45 G1@1.75:.25v84 G2@2.25:.25v88 G1@2.75:.45 G1@3.5:.45 D2@4:.4 B1@4.5:.4v88 | A1@1:.45 A1@1.75:.25v84 A2@2.25:.25v88 A1@2.75:.45 A1@3.5:.45 E2@4:.4 G2@4.5:.4v88 | E1@1:.45 E1@1.75:.25v84 E2@2.25:.25v88 E1@2.75:.45 E1@3.5:.45 B1@4:.4 D2@4.5:.4v88')
+clip.add(b, at=41, len=4bar, name='Bass break', notes='D2@1:3.8v44 | E2@1:3.8v34 | F2@1:3.8v50 | G2@1:1.9v54 G1@3:1.4v64')
+clip.add(b, at=45, len=8bar, loop=4bar, name='Bass last chorus', notes='F1@1:.45 F1@1.75:.25v84 F2@2.25:.25v88 F1@2.75:.45 F1@3.5:.45 C2@4:.4 E2@4.5:.4v88 | G1@1:.45 G1@1.75:.25v84 G2@2.25:.25v88 G1@2.75:.45 G1@3.5:.45 D2@4:.4 B1@4.5:.4v88 | A1@1:.45 A1@1.75:.25v84 A2@2.25:.25v88 A1@2.75:.45 A1@3.5:.45 E2@4:.4 G2@4.5:.4v88 | E1@1:.45 E1@1.75:.25v84 E2@2.25:.25v88 E1@2.75:.45 E1@3.5:.45 B1@4:.4 D2@4.5:.4v88')
+clip.add(b, at=53, len=1bar, name='Bass end', notes='F1@1:3.5v84')
+clip.add(b, at=55, len=1bar, name='Bass last', notes='A1@1:3.8v56')
+bc = device.add(b, 'compressor')
+device.set(bc, 'threshold=-16dB; ratio=4:1; attack=2ms; release=140ms')
+bc.sidechain = d
+
+# Chords
+h = sound.add('Stage Seventy', name='Electric piano')
+clip.add(h, at=1, len=8bar, loop=4bar, name='Keys intro', notes='[A3 C4 E4 G4]@1:3.5v66 G4@4.5:.5v50 | [B3 D4 E4 G4]@1:3.8v64 | [G3 C4 E4 A4]@1:3.5v66 B4@4.5:.5v50 | [G3 B3 D4 E4]@1:3.8v62')
+clip.add(h, at=9, len=12bar, loop=4bar, name='Keys verse', notes='[A3 C4 E4 G4]@1:1.5v78 [A3 C4 E4]@2.75:.5v60 [A3 C4 E4 G4]@3.5:1.4v72 | [B3 D4 E4 G4]@1:1.5v78 [B3 D4 G4]@2.75:.5v60 [B3 D4 E4 G4]@3.5:1.4v72 | [G3 C4 E4 A4]@1:1.5v78 [G3 C4 E4]@2.75:.5v60 [G3 C4 E4 A4]@3.5:1.4v72 | [G3 B3 D4 E4]@1:1.5v78 [G3 B3 E4]@2.75:.5v60 [G3 B3 D4 E4]@3.5:1.4v72')
+clip.add(h, at=21, len=16bar, loop=4bar, name='Keys chorus', notes='[A3 C4 E4 G4]@1.5:.4v90 [A3 C4 E4 G4]@2.25:.4v78 [A3 C4 E4 G4]@3:.4v88 [A3 C4 E4 G4]@3.75:.75v84 | [B3 D4 E4 G4]@1.5:.4v90 [B3 D4 E4 G4]@2.25:.4v78 [B3 D4 E4 G4]@3:.4v88 [B3 D4 E4 G4]@3.75:.75v84 | [G3 C4 E4 A4]@1.5:.4v90 [G3 C4 E4 A4]@2.25:.4v78 [G3 C4 E4 A4]@3:.4v88 [G3 C4 E4 A4]@3.75:.75v84 | [G3 B3 D4 E4]@1.5:.4v90 [G3 B3 D4 E4]@2.25:.4v78 [G3 B3 D4 E4]@3:.4v88 [G3 B3 D4 E4]@3.75:.75v84')
+clip.add(h, at=37, len=8bar, loop=4bar, name='Keys break', notes='[A3 C4 D4 F4]@1:2v66 F4@3:.5v52 A4@3.5:1.4v56 | [G3 B3 D4 E4]@1:2v66 E4@3:.5v52 G4@3.5:1.4v56 | [A3 C4 E4 G4]@1:2v68 E4@3:.5v54 C5@3.5:1.4v58 | [B3 D4 G4]@1:2v70 [C4 D4 G4]@3:1.9v64')
+clip.add(h, at=45, len=8bar, loop=4bar, name='Keys last chorus', notes='[A3 C4 E4 G4]@1.5:.4v92 [A3 C4 E4 G4]@2.25:.4v80 [A3 C4 E4 G4]@3:.4v90 [A3 C4 E4 G4]@3.75:.75v86 | [B3 D4 E4 G4]@1.5:.4v92 [B3 D4 E4 G4]@2.25:.4v80 [B3 D4 E4 G4]@3:.4v90 [B3 D4 E4 G4]@3.75:.75v86 | [G3 C4 E4 A4]@1.5:.4v92 [G3 C4 E4 A4]@2.25:.4v80 [G3 C4 E4 A4]@3:.4v90 [G3 C4 E4 A4]@3.75:.75v86 | [G3 B3 D4 E4]@1.5:.4v92 [G3 B3 D4 E4]@2.25:.4v80 [G3 B3 D4 E4]@3:.4v90 [G3 B3 D4 E4]@3.75:.75v86')
+clip.add(h, at=53, len=4bar, name='Keys end', notes='[A3 C4 E4 G4]@1:3.8v64 | [B3 D4 E4 G4]@1:3.8v58 | [A3 C4 E4 G4 B4]@1:7v56 | -')
+hf = device.add(h, 'filter')
+automation.set(hf.cutoff, '1=1kHz 5=2.6kHz~.3 9=9kHz 17=9kHz 20.4=16kHz 37=16kHz 53=16kHz 56=1.2kHz')
+hq = device.add(h, 'eq')
+device.set(hq, 'b1.on=On; b1.type=Low cut; b1.freq=150Hz; b2.on=On; b2.freq=320Hz; b2.gain=-3.5dB; b2.q=0.8')
+device.add(h, 'modulation', preset='Studio Dimension')
+hc = device.add(h, 'compressor')
+device.set(hc, 'threshold=-20dB; ratio=3:1; attack=2ms; release=160ms')
+hc.sidechain = d
+
+a = sound.add('Air Pad', name='Pad')
+clip.add(a, at=5, len=16bar, loop=4bar, name='Pad verse', notes='[C4 E4 A4]@1:4 | [D4 G4 B4]@1:4 | [C4 E4 A4]@1:4 | [B3 E4 G4]@1:4')
+clip.add(a, at=21, len=16bar, loop=4bar, name='Pad chorus', notes='[C4 E4 A4]@1:4 | [D4 G4 B4]@1:4 | [C4 E4 A4]@1:4 | [B3 E4 G4]@1:4')
+clip.add(a, at=37, len=8bar, loop=4bar, name='Pad break', notes='[D4 F4 A4]@1:4 | [D4 E4 B4]@1:4 | [C4 F4 A4]@1:4 | [D4 G4 B4]@1:4')
+clip.add(a, at=45, len=10bar, loop=4bar, name='Pad last chorus', notes='[C4 E4 A4]@1:4 | [D4 G4 B4]@1:4 | [C4 E4 A4]@1:4 | [B3 E4 G4]@1:4')
+aq = device.add(a, 'eq')
+device.set(aq, 'b1.on=On; b1.type=Low cut; b1.freq=280Hz; b2.on=On; b2.freq=450Hz; b2.gain=-2.5dB; b2.q=0.8')
+af = device.add(a, 'filter')
+automation.set(af.cutoff, '5=900Hz 17=2.5kHz~.3 20.4.9=14kHz 21=9kHz 37=3kHz 41=3kHz~.4 44.4.9=16kHz 45=10kHz 53=10kHz 55=800Hz')
+ac = device.add(a, 'compressor')
+device.set(ac, 'threshold=-20dB; ratio=4:1; attack=2ms; release=220ms')
+ac.sidechain = d
+device.add(a, 'utility', preset='Extra Wide')
+
+s = sound.add('String Machine', name='Strings')
+clip.add(s, at=21, len=16bar, loop=4bar, name='Strings chorus', notes='[A4 C5 E5]@1:4 | [B4 D5 G5]@1:4 | [A4 C5 E5]@1:2 [A4 E5 A5]@3:2 | [B4 E5 G5]@1:4')
+clip.add(s, at=41, len=4bar, name='Strings break', notes='[D4 F4 A4]@1:4v60 | [E4 G4 B4]@1:4v68 | [F4 A4 C5]@1:4v76 | [G4 B4 D5]@1:2v84 [G4 C5 D5]@3:2v90')
+clip.add(s, at=45, len=8bar, loop=4bar, name='Strings last chorus', notes='[A4 C5 E5]@1:4 | [B4 D5 G5]@1:4 | [A4 C5 E5]@1:2 [A4 E5 A5]@3:2 | [B4 E5 G5]@1:4')
+sq = device.add(s, 'eq')
+device.set(sq, 'b1.on=On; b1.type=Low cut; b1.freq=350Hz')
+sc = device.add(s, 'compressor')
+device.set(sc, 'threshold=-20dB; ratio=4:1; attack=2ms; release=220ms')
+sc.sidechain = d
+
+# Melodies: a kalimba has the tune, a lead sings it longer, a vibraphone answers in the break
+k = sound.add('Porch Kalimba', name='Kalimba')
+clip.add(k, at=5, len=12bar, loop=4bar, name='Tune', notes='E5@1:.75 D5@1.75:.25 C5@2:.5 A4@3:.5 C5@3.5:.5 D5@4:.75 | D5@1:.75 C5@1.75:.25 B4@2:.5 G4@3:.5 B4@3.5:.5 D5@4:.75 | C5@1:.75 B4@1.75:.25 A4@2:.5 E4@3:.5 A4@3.5:.5 B4@4:.75 | B4@1:1 G4@2:.5 E4@2.5:1 G4@4:.5v84 A4@4.5:.5v88')
+clip.add(k, at=17, len=4bar, name='Tune build', notes='E5@1:.5 C5@1.5:.5 E5@2.5:.5 C5@3:.5 E5@4:.5 | D5@1:.5 B4@1.5:.5 D5@2.5:.5 B4@3:.5 D5@4:.5 | E5@1:.25 C5@1.5:.25 E5@2:.25 C5@2.5:.25 E5@3:.25 C5@3.5:.25 E5@4:.25 C5@4.5:.25 | E5@1:.25 G5@1.25:.25 E5@1.5:.25 G5@1.75:.25 E5@2:.25 G5@2.25:.25 E5@2.5:.25 G5@2.75:.25')
+clip.add(k, at=29, len=8bar, loop=4bar, name='Tune chorus', notes='E5@1:.75 D5@1.75:.25 C5@2:.5 A4@3:.5 C5@3.5:.5 D5@4:.75 | D5@1:.75 C5@1.75:.25 B4@2:.5 G4@3:.5 B4@3.5:.5 D5@4:.75 | C5@1:.75 B4@1.75:.25 A4@2:.5 E4@3:.5 A4@3.5:.5 B4@4:.75 | B4@1:1 G4@2:.5 E4@2.5:1 G4@4:.5v84 A4@4.5:.5v88')
+clip.add(k, at=45, len=8bar, loop=4bar, name='Tune last chorus', notes='E5@1:.75 D5@1.75:.25 C5@2:.5 A4@3:.5 C5@3.5:.5 D5@4:.75 | D5@1:.75 C5@1.75:.25 B4@2:.5 G4@3:.5 B4@3.5:.5 D5@4:.75 | C5@1:.75 B4@1.75:.25 A4@2:.5 E4@3:.5 A4@3.5:.5 B4@4:.75 | B4@1:1 G4@2:.5 E4@2.5:1 G4@4:.5v84 A4@4.5:.5v88')
+clip.add(k, at=53, len=3bar, name='Tune end', notes='E5@1:.75v84 D5@1.75:.25v74 C5@2:.5v78 A4@3:.5v70 C5@3.5:.5v72 D5@4:.75v74 | D5@1:.75v72 C5@1.75:.25v64 B4@2:.5v66 G4@3:1.5v60 | E5@1:3v58')
+kq = device.add(k, 'eq')
+device.set(kq, 'b1.on=On; b1.type=Low cut; b1.freq=260Hz')
+k.pan = -16
+
+m = sound.add('Neon Saws', name='Lead')
+clip.add(m, at=21, len=16bar, loop=8bar, name='Lead chorus', notes='E5@1:1.4 G5@2.5:.45 E5@3:.95 C5@4:.9 | D5@1:1.4 E5@2.5:.45 D5@3:.95 B4@4:.9 | C5@1:1.4 D5@2.5:.45 E5@3:1.4 A4@4.5:.45 | B4@1:1.9 G4@3:.9 A4@4:.45 B4@4.5:.45 | E5@1:1.4 G5@2.5:.45 A5@3:.95 G5@4:.9 | G5@1:1.4 E5@2.5:.45 D5@3:.95 B4@4:.9 | C5@1:.95 D5@2:.45 E5@2.5:.95 G5@3.5:.45 E5@4:.9 | D5@1:1.4 B4@2.5:.45 G4@3:1.8')
+clip.add(m, at=45, len=8bar, name='Lead last chorus', notes='E5@1:1.4 G5@2.5:.45 E5@3:.95 C5@4:.9 | D5@1:1.4 E5@2.5:.45 D5@3:.95 B4@4:.9 | C5@1:1.4 D5@2.5:.45 E5@3:1.4 A4@4.5:.45 | B4@1:1.9 G4@3:.9 A4@4:.45 B4@4.5:.45 | E5@1:1.4 G5@2.5:.45 A5@3:.95 G5@4:.9 | G5@1:1.4 A5@2.5:.45 B5@3:.95 G5@4:.9 | A5@1:.95 G5@2:.45 E5@2.5:.95 G5@3.5:.45 E5@4:.9 | D5@1:1.4 E5@2.5:.45 B4@3:1.8')
+mq = device.add(m, 'eq')
+device.set(mq, 'b1.on=On; b1.type=Low cut; b1.freq=300Hz')
+
+v = sound.add('Still Vibes', name='Vibraphone')
+clip.add(v, at=37, len=8bar, name='Vibes break', notes='A4@1:1 F5@2:1 E5@3:1.5 D5@4.5:.5 | B4@1:1 G5@2:1 E5@3:2 | C5@1:1 A5@2:1 G5@3:1.5 E5@4.5:.5 | D5@1:2 B4@3:1 G4@4:1 | A4@1:1 F5@2:1 E5@3:1.5 D5@4.5:.5 | B4@1:1 G5@2:1 B5@3:2 | C6@1:1 A5@2:1 G5@3:1.5 E5@4.5:.5 | D5@1:1 E5@2:.5 G5@2.5:.5 D5@3:1.5')
+vq = device.add(v, 'eq')
+device.set(vq, 'b1.on=On; b1.type=Low cut; b1.freq=240Hz')
+v.pan = 14
+
+r = sound.add('Concert Harp', name='Harp')
+clip.add(r, at=13, len=4bar, name='Harp verse', notes='E5@2.5:.5v66 G5@4:.5v70 E5@4.5:.5v62 | D5@2.5:.5v66 G5@4:.5v70 D5@4.5:.5v62 | E5@2.5:.5v68 A5@4:.5v72 G5@4.5:.5v64 | E5@2.5:.5v68 G5@4:.5v72 B5@4.5:.5v66')
+clip.add(r, at=29, len=8bar, loop=4bar, name='Harp chorus', notes='F4@1:.5 A4@1.5:.5 C5@2:.5 E5@2.5:.5 G5@3:.5 E5@3.5:.5 C5@4:.5 A4@4.5:.5 | G4@1:.5 B4@1.5:.5 D5@2:.5 E5@2.5:.5 G5@3:.5 E5@3.5:.5 D5@4:.5 B4@4.5:.5 | A4@1:.5 C5@1.5:.5 E5@2:.5 G5@2.5:.5 A5@3:.5 G5@3.5:.5 E5@4:.5 C5@4.5:.5 | E4@1:.5 G4@1.5:.5 B4@2:.5 D5@2.5:.5 E5@3:.5 D5@3.5:.5 B4@4:.5 G4@4.5:.5')
+clip.add(r, at=37, len=4bar, name='Harp break', notes='D4@1:.5v70 A4@1.5:.5v64 D5@2:.5v66 F5@2.5:1.5v70 | E4@1:.5v70 B4@1.5:.5v64 D5@2:.5v66 G5@2.5:1.5v70 | F4@1:.5v72 C5@1.5:.5v66 E5@2:.5v68 A5@2.5:1.5v72 | G4@1:.5v74 D5@1.5:.5v68 G5@2:.5v70 B5@2.5:1.5v74')
+clip.add(r, at=45, len=8bar, loop=4bar, name='Harp last chorus', notes='F4@1:.5 A4@1.5:.5 C5@2:.5 E5@2.5:.5 G5@3:.5 E5@3.5:.5 C5@4:.5 A4@4.5:.5 | G4@1:.5 B4@1.5:.5 D5@2:.5 E5@2.5:.5 G5@3:.5 E5@3.5:.5 D5@4:.5 B4@4.5:.5 | A4@1:.5 C5@1.5:.5 E5@2:.5 G5@2.5:.5 A5@3:.5 G5@3.5:.5 E5@4:.5 C5@4.5:.5 | E4@1:.5 G4@1.5:.5 B4@2:.5 D5@2.5:.5 E5@3:.5 D5@3.5:.5 B4@4:.5 G4@4.5:.5')
+clip.add(r, at=55, len=2bar, name='Harp end', notes='A3@1:.5v60 E4@1.5:.5v58 G4@2:.5v60 B4@2.5:.5v62 C5@3:.5v64 E5@3.5:.5v66 G5@4:.5v68 B5@4.5:3v70')
+rq = device.add(r, 'eq')
+device.set(rq, 'b1.on=On; b1.type=Low cut; b1.freq=240Hz')
+r.pan = 32
+
+c = sound.add('High Choir', name='Choir')
+clip.add(c, at=45, len=8bar, loop=4bar, name='Choir last chorus', notes='[C5 E5]@1:4 | [D5 G5]@1:4 | [C5 E5]@1:4 | [B4 E5]@1:4')
+clip.add(c, at=43, len=2bar, name='Choir break', notes='[C5 F5]@1:4v64 | [D5 G5]@1:4v80')
+cq = device.add(c, 'eq')
+device.set(cq, 'b1.on=On; b1.type=Low cut; b1.freq=400Hz')
+
+# From one part to the next
+u = sound.add('Noise Riser', name='Riser')
+clip.add(u, at=19, len=2bar, name='Riser 1', notes='C4@1:7.5')
+clip.add(u, at=43, len=2bar, name='Riser 2', notes='C4@1:7.5')
+i = sound.add('Deep Impact', name='Impact')
+clip.add(i, at=21, len=1bar, name='Impact 1', notes='C3@1:3')
+clip.add(i, at=37, len=1bar, name='Impact 2', notes='C3@1:3v90')
+clip.add(i, at=45, len=1bar, name='Impact 3', notes='C3@1:3')
+
+# Groups
+dg = track.group('Drums', [d, p])
+mg = track.group('Music', [h, a, s, r])
+tg = track.group('Melody', [k, m, v, c])
+fg = track.group('Effects', [u, i])
+device.add(dg, 'compressor', preset='Drum Glue')
+
+# What several share
+rv = track.add('Hall')
+rd = device.add(rv, 'reverb', preset='Long Hall')
+device.set(rd, 'mix=100%; lowCut=300Hz; decay=2.6s')
+ro = track.add('Room')
+od = device.add(ro, 'reverb', preset='Wooden Room')
+device.set(od, 'mix=100%; lowCut=250Hz')
+e = track.add('Echo')
+ed = device.add(e, 'delay', preset='Dotted Pair')
+ed.mix = 100%
+send.add(d, to=ro, level=-20dB)
+send.add(p, to=ro, level=-12dB)
+send.add(h, to=rv, level=-18dB)
+send.add(a, to=rv, level=-12dB)
+send.add(s, to=rv, level=-12dB)
+send.add(k, to=rv, level=-11dB)
+send.add(k, to=e, level=-13dB)
+send.add(m, to=rv, level=-13dB)
+me = send.add(m, to=e, level=-16dB)
+send.add(v, to=rv, level=-8dB)
+send.add(v, to=e, level=-12dB)
+send.add(r, to=rv, level=-10dB)
+send.add(c, to=rv, level=-8dB)
+send.add(u, to=rv, level=-12dB)
+send.add(i, to=rv, level=-14dB)
+automation.set(me.level, '21=-16dB 28=-16dB 28.3=-7dB 29=-16dB 36=-16dB 36.3=-6dB 37=-16dB 52=-16dB 52.3=-5dB 53=-16dB')
+
+# Mix. The groups carry the arc of the song: quiet at first, everything in the choruses, and back
+automation.set(mg.vol, '1=-7dB 8.4.9=-7dB 9=-5dB 17=-5dB~.4 20.4.9=-3dB 21=-2dB 28.4.9=-2dB 29=-1.5dB 36.4.9=-1.5dB 37=-8dB 41=-8dB~.4 44.4.9=-4dB 45=-1dB 52.4.9=-1dB 53=-6dB 56=-8dB')
+automation.set(tg.vol, '1=-3dB 8.4.9=-3dB 9=-1dB 20.4.9=-1dB 21=0dB 36.4.9=0dB 37=-2dB 44.4.9=-2dB 45=.5dB 52.4.9=.5dB 53=-5dB')
+d.vol = 1.5dB
+p.vol = -4.3dB
+b.vol = -4.8dB
+h.vol = 3.8dB
+a.vol = -2.8dB
+s.vol = -2.2dB
+k.vol = -7.6dB
+m.vol = -4.4dB
+r.vol = -9.7dB
+c.vol = -11.3dB
+v.vol = -7.6dB
+u.vol = 2.7dB
+i.vol = -11.9dB
+
+# Master
+mg2 = device.add(master, 'compressor')
+device.set(mg2, 'style=Glue; threshold=-14dB; ratio=2:1; attack=30ms; release=200ms; makeup=1dB')
+mm = device.add(master, 'eq')
+device.set(mm, 'b1.on=On; b1.type=High shelf; b1.freq=7kHz; b1.gain=2.5dB')
+l = device.add(master, 'limiter')
+device.set(l, 'gain=3dB; ceiling=-1dB')

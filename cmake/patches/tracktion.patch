@@ -168,7 +168,7 @@ index 3d96b8c..d3835f1 100644
      if (stream.getDataSize() > 0)
          elementState.setProperty (IDs::parameters, stream.getMemoryBlock(), um);
 diff --git a/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp b/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
-index 41afe84..c2e7725 100644
+index 41afe84..fb40b5c 100644
 --- a/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
 +++ b/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
 @@ -61,6 +61,11 @@ namespace AutomationScaleHelpers
@@ -356,7 +356,24 @@ index 41afe84..c2e7725 100644
          .visitSources ([&assignments] (AutomationModifierSource& s) { assignments.addIfNotAlreadyThere (s.assignment); });
  
      return assignments;
-@@ -1420,9 +1455,6 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
+@@ -1260,9 +1295,14 @@ void AutomatableParameter::valueTreeChildAdded (juce::ValueTree& parent, juce::V
+     if (parent == getCurve().state || parent == modifiersState)
+         curveHasChanged();
+     else if (parent == getCurve().parentState)
++    {
++        // DAW: Redoing the first points of a curve brings back the state of the curve they were
++        // set on. If the parameter was made anew since then, its own curve is another one.
++        if (newChild.hasType (IDs::AUTOMATIONCURVE) && newChild[IDs::paramID] == paramID && newChild != getCurve().state)
++            getCurve().setState (newChild);
++
+         curveHasChanged();
+-    else if (parent == parentState && newChild[IDs::name] == paramID)
+-        getCurve().setState (newChild);
++    }
+ }
+ 
+ void AutomatableParameter::valueTreeChildRemoved (juce::ValueTree& parent, juce::ValueTree&, int)
+@@ -1420,9 +1460,6 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
          if (isFollowingCurve)
          {
              ed.getParameterChangeHandler().parameterChanged (*this, true);
@@ -366,7 +383,7 @@ index 41afe84..c2e7725 100644
          }
          else
          {
-@@ -1449,12 +1481,12 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
+@@ -1449,12 +1486,12 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
                              listeners.call (&Listener::recordingStatusChanged, *this);
                          }
  
@@ -381,7 +398,7 @@ index 41afe84..c2e7725 100644
                      }
                  }
              }
-@@ -1462,7 +1494,7 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
+@@ -1462,7 +1499,7 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
              if (attachedValue != nullptr)
              {
                  attachedValue->cancelPendingUpdate();
@@ -643,6 +660,21 @@ index dfb2045..6665015 100644
  }
  
  juce::String FolderTrack::getName() const
+diff --git a/modules/tracktion_engine/playback/devices/tracktion_InputDevice.h b/modules/tracktion_engine/playback/devices/tracktion_InputDevice.h
+index b10abc6..832aab9 100644
+--- a/modules/tracktion_engine/playback/devices/tracktion_InputDevice.h
++++ b/modules/tracktion_engine/playback/devices/tracktion_InputDevice.h
+@@ -373,6 +373,10 @@ public:
+     /** Base classes should override this to remove the Consumer internally. */
+     virtual void removeConsumer (Consumer*) = 0;
+ 
++    /** DAW: Carries out changes of the targets now. Otherwise they reach a recording that begins right
++        after them, which then starts anew in the middle of its count-in. */
++    void dispatchPendingUpdates()       { recordStatusUpdater.handleUpdateNowIfNeeded(); }
++
+ protected:
+     void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier&) override;
+     void valueTreeChildAdded (juce::ValueTree&, juce::ValueTree&) override;
 diff --git a/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp b/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp
 index 55cefed..9a25647 100644
 --- a/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp
@@ -795,7 +827,7 @@ index 8bfb1d8..c25180b 100644
      bool isPrepared = false;
      bool isInitialised = false;
 diff --git a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
-index e379bf5..30df606 100644
+index e379bf5..2dfb9ba 100644
 --- a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
 +++ b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
 @@ -96,7 +96,7 @@ namespace
@@ -826,8 +858,32 @@ index e379bf5..30df606 100644
  std::unique_ptr<tracktion::graph::Node> createNodeForAudioClip (AudioClipBase& clip, EditItemID idToUse, EditTimeRange clipTimeRangeToUse,
                                                                  bool includeARA, const CreateNodeParams& params, ClipRole role)
  {
-@@ -513,7 +525,8 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioClip (AudioClipBase& c
+@@ -511,9 +523,32 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioClip (AudioClipBase& c
+                                                          params.forRendering ? nullptr : clip.getPlayhead());
+         }
      }
++    else if (const auto stretched = role != ClipRole::launcher ? clip.edit.engine.getEngineBehaviour().getStretchedAudio (clip, params.forRendering)
++                                                               : std::optional<EngineBehaviour::StretchedAudio>())
++    {
++        // DAW: the application has stretched it already
++        node = makeNode<WaveNodeRealTime> (AudioFile (clip.edit.engine, stretched->file),
++                                           toTime (clipTimeRangeToUse, clip.edit.tempoSequence),
++                                           stretched->offset,
++                                           stretched->loop,
++                                           clip.getLiveClipLevel(),
++                                           1.0,
++                                           clip.getActiveChannelConfiguration(),
++                                           ChannelConfiguration::discreteChannels (clip.getActiveChannelConfiguration().getNumChannels()),
++                                           params.processState,
++                                           idToUse,
++                                           params.forRendering,
++                                           clip.getResamplingQuality(),
++                                           SpeedFadeDescription(), std::optional<tempo::Sequence::Position>(),
++                                           TimeStretcher::disabled, TimeStretcher::ElastiqueProOptions(),
++                                           0.0f,
++                                           WaveNodeRealTime::ReadAhead::no,
++                                           params.forRendering ? nullptr : clip.getPlayhead());
++    }
      else
      {
 -        const auto timeStretcherMode = clip.getActualTimeStretchMode();
@@ -836,7 +892,7 @@ index e379bf5..30df606 100644
          const auto timeStretcherOpts = clip.elastiqueProOptions.get();
          const auto readAhead = params.readAheadTimeStretchNodes ? WaveNodeRealTime::ReadAhead::yes
                                                                  : WaveNodeRealTime::ReadAhead::no;
-@@ -536,7 +549,11 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioClip (AudioClipBase& c
+@@ -536,7 +571,11 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioClip (AudioClipBase& c
  
              if (clip.getAutoTempo() && li.getNumBeats() > 0 && wi.hashCode != 0)
              {
@@ -849,7 +905,7 @@ index e379bf5..30df606 100644
                  timeSigs.push_back ({ 0_bp, li.getNumerator(), li.getDenominator(), false });
                  syncTempo = WaveNodeRealTime::SyncTempo::yes;
              }
-@@ -1297,6 +1314,20 @@ std::unique_ptr<tracktion::graph::Node> createSidechainInputNodeForPlugin (Plugi
+@@ -1297,6 +1336,20 @@ std::unique_ptr<tracktion::graph::Node> createSidechainInputNodeForPlugin (Plugi
      return sumNode;
  }
  
@@ -870,7 +926,7 @@ index e379bf5..30df606 100644
  std::unique_ptr<tracktion::graph::Node> createNodeForPlugin (Plugin& plugin, const TrackMuteState* trackMuteState, std::unique_ptr<Node> node,
                                                               const CreateNodeParams& params)
  {
-@@ -1334,7 +1365,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForPlugin (Plugin& plugin, con
+@@ -1334,7 +1387,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForPlugin (Plugin& plugin, con
      int maxNumChannels = -1;
      const bool usesSidechain = plugin.getSidechainSourceID().isValid();
  
@@ -882,7 +938,7 @@ index e379bf5..30df606 100644
          if (plugin.getOwnerTrack() != nullptr || plugin.getOwnerClip() != nullptr)
              maxNumChannels = effectivePluginChannels;
  
-@@ -1350,6 +1384,8 @@ std::unique_ptr<tracktion::graph::Node> createNodeForPlugin (Plugin& plugin, con
+@@ -1350,6 +1406,8 @@ std::unique_ptr<tracktion::graph::Node> createNodeForPlugin (Plugin& plugin, con
                                                                   ChannelMap::conversion (incomingChannels, pluginInputChannels));
      }
  
@@ -891,7 +947,7 @@ index e379bf5..30df606 100644
      node = createSidechainInputNodeForPlugin (plugin, std::move (node));
  
      // Create the PluginNode
-@@ -1360,6 +1396,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForPlugin (Plugin& plugin, con
+@@ -1360,6 +1418,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForPlugin (Plugin& plugin, con
                                                                params.forRendering, params.includeBypassedPlugins,
                                                                maxNumChannels);
  
@@ -902,7 +958,7 @@ index e379bf5..30df606 100644
      // If input has more channels than the plugin handles, wrap output in passthrough mode
      // so extra channels pass through unprocessed
      if (incomingChannels > effectivePluginChannels
-@@ -1458,11 +1498,14 @@ std::unique_ptr<tracktion::graph::Node> createPluginNodeForList (PluginList& lis
+@@ -1458,11 +1520,14 @@ std::unique_ptr<tracktion::graph::Node> createPluginNodeForList (PluginList& lis
          else if (auto sendPlugin = dynamic_cast<AuxSendPlugin*> (p))
          {
              if (sendPlugin->isEnabled())
@@ -917,7 +973,7 @@ index e379bf5..30df606 100644
          }
          else if (auto returnPlugin = dynamic_cast<AuxReturnPlugin*> (p))
          {
-@@ -1584,6 +1627,16 @@ std::unique_ptr<tracktion::graph::Node> createTrackCompNode (AudioTrack& at, std
+@@ -1584,6 +1649,16 @@ std::unique_ptr<tracktion::graph::Node> createTrackCompNode (AudioTrack& at, std
      return node;
  }
  
@@ -934,7 +990,7 @@ index e379bf5..30df606 100644
  std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at, const CreateNodeParams& params)
  {
      CRASH_TRACER
-@@ -1598,7 +1651,7 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
+@@ -1598,7 +1673,7 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
      auto clipsMuteState = std::make_unique<TrackMuteState> (at, true, processMidiWhenMuted);
      auto trackMuteState = std::make_unique<TrackMuteState> (at, false, processMidiWhenMuted);
  
@@ -943,7 +999,7 @@ index e379bf5..30df606 100644
      {
          clipsMuteState->setKeepProcessingWhileMuted();
          trackMuteState->setKeepProcessingWhileMuted();
-@@ -1627,15 +1680,13 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
+@@ -1627,15 +1702,13 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
      if (node && ! at.getListeners().isEmpty())
          node = makeNode<LiveMidiOutputNode> (at, std::move (node));
  
@@ -961,7 +1017,7 @@ index e379bf5..30df606 100644
              {
                  node = makeNode<SilentNode> (2);
                  break;
-@@ -1661,6 +1712,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
+@@ -1661,6 +1734,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
          }
      }
  
@@ -972,7 +1028,7 @@ index e379bf5..30df606 100644
      if (! inputTracks.isEmpty())
      {
          auto sumNode = std::make_unique<SummingNode>();
-@@ -1755,11 +1810,15 @@ std::unique_ptr<tracktion::graph::Node> createNodeForSubmixTrack (FolderTrack& s
+@@ -1755,11 +1832,15 @@ std::unique_ptr<tracktion::graph::Node> createNodeForSubmixTrack (FolderTrack& s
      std::unique_ptr<Node> node = std::move (sumNode);
      auto trackMuteState = std::make_unique<TrackMuteState> (submixTrack, false, false);
  
@@ -989,7 +1045,7 @@ index e379bf5..30df606 100644
      node = makeNode<TrackMutingNode> (std::move (trackMuteState), std::move (node), false);
  
      return node;
-@@ -2247,6 +2306,18 @@ std::unique_ptr<tracktion::graph::Node> createGeneratorPluginNode (const Plugin:
+@@ -2247,6 +2328,18 @@ std::unique_ptr<tracktion::graph::Node> createGeneratorPluginNode (const Plugin:
      return makeSummingNode ({ output.release(), generator.release() });
  }
  
@@ -1482,11 +1538,80 @@ index 1993f02..d32e90e 100644
          int outputDiscarded = 0;
  
          while (outputDiscarded < numToDiscard)
+diff --git a/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp b/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp
+index a75ca78..96236d0 100644
+--- a/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp
++++ b/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp
+@@ -242,6 +242,12 @@ struct EditPlaybackContext::NodePlaybackContext
+         playPending.store (true, std::memory_order_release);
+     }
+ 
++    // DAW
++    void cancelPendingPlay()
++    {
++        playPending.store (false, std::memory_order_release);
++    }
++
+     bool isPlayPending() const
+     {
+         return playPending.load (std::memory_order_acquire);
+@@ -641,8 +647,11 @@ void EditPlaybackContext::clearNodes()
+         mo->stop();
+ 
+     {
++        // DAW: the sound card can go or change its rate during a recording. What it has recorded is kept.
+         InputDeviceInstance::StopRecordingParameters params;
+-        params.discardRecordings = true;
++        params.unloopedTimeToEndRecording = getUnloopedPosition();
++        params.isLooping = transport.looping;
++        params.markedRange = transport.getLoopRange();
+ 
+         for (auto mi : midiInputs)
+             mi->prepareToStopRecording (params.targetsToStop);
+@@ -1187,6 +1196,13 @@ void EditPlaybackContext::postPlay()
+         nodePlaybackContext->postPlay();
+ }
+ 
++// DAW
++void EditPlaybackContext::cancelPendingPlay()
++{
++    if (nodePlaybackContext)
++        nodePlaybackContext->cancelPendingPlay();
++}
++
+ bool EditPlaybackContext::isPlayPending() const
+ {
+     if (nodePlaybackContext)
+diff --git a/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.h b/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.h
+index a852ebf..e6a8b47 100644
+--- a/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.h
++++ b/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.h
+@@ -133,6 +133,8 @@ public:
+     void postPlay();
+     /** Returns true if a play message has been posted but not dispatched. */
+     bool isPlayPending() const;
++    /** DAW: Takes back a play message that has been posted but not dispatched. */
++    void cancelPendingPlay();
+ 
+     /** Returns the last reference sample position and the edit time and beat that it corresponded to. */
+     std::optional<SyncPoint> getSyncPoint() const;
 diff --git a/modules/tracktion_engine/playback/tracktion_TransportControl.cpp b/modules/tracktion_engine/playback/tracktion_TransportControl.cpp
-index 879e3a6..0af3c88 100644
+index 879e3a6..7101325 100644
 --- a/modules/tracktion_engine/playback/tracktion_TransportControl.cpp
 +++ b/modules/tracktion_engine/playback/tracktion_TransportControl.cpp
-@@ -1480,7 +1480,8 @@ std::optional<std::pair<SyncPoint, std::optional<TimeRange>>> TransportControl::
+@@ -585,7 +585,11 @@ struct TransportControl::PlayHeadWrapper
+     void stop()
+     {
+         if (auto ph = getNodePlayHead())
++        {
++            // DAW: when a device takes a while to run, playback that was stopped meanwhile would begin after all
++            transport.playbackContext->cancelPendingPlay();
+             ph->stop();
++        }
+     }
+ 
+     bool isPlaying() const
+@@ -1480,7 +1484,8 @@ std::optional<std::pair<SyncPoint, std::optional<TimeRange>>> TransportControl::
  
                  if (looping)
                  {
@@ -2230,10 +2355,10 @@ index d15012d..00c93e3 100644
  }
  
 diff --git a/modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h b/modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h
-index 1b66737..a76e5cc 100644
+index 1b66737..35d30be 100644
 --- a/modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h
 +++ b/modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h
-@@ -48,6 +48,37 @@ public:
+@@ -48,6 +48,48 @@ public:
      /// This will be called if the PluginManager doesn't know how to create a Plugin for the given info.
      virtual Plugin::Ptr createCustomPlugin (PluginCreationInfo)                     { return {}; }
  
@@ -2264,6 +2389,17 @@ index 1b66737..a76e5cc 100644
 +        clip's LoopInfo when the clip follows the Edit's tempo.
 +    */
 +    virtual std::vector<tempo::TempoChange> getTemposOfFile (AudioClipBase&)         { return {}; }
++
++    /** DAW: What a clip sounds like when it is stretched, made by the application. It plays at its own speed. */
++    struct StretchedAudio
++    {
++        juce::File file;
++        TimeDuration offset;    // from the start of the loop if there is one
++        TimeRange loop;         // empty without
++    };
++
++    /** DAW: Lets the application stretch a clip rather than the engine, which does it if this returns nothing. */
++    virtual std::optional<StretchedAudio> getStretchedAudio (AudioClipBase&, bool /*isForRendering*/)   { return {}; }
 +
 +    /** DAW: True if a track's sound is wanted by createInputNodeForPlugin(). */
 +    virtual bool isHeardByModulators (Track&)                                       { return false; }

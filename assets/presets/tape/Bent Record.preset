@@ -1,0 +1,12 @@
+device = tape
+category = tone character
+character = lofi detuned noisy
+tags = mix
+
+medium = Record
+drive = 8dB
+wow = 90%
+crackle = 40%
+rumble = 40%
+hiss = 25%
+output = 0.1dB

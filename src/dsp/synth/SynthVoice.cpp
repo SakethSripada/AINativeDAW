@@ -22,6 +22,9 @@ void Voice::start (const Note& note, double startPitch, std::uint64_t randomSeed
     random = Random (randomSeed);
     isNew = needsTick = true;
     mustRetrigger = mustRelease = mustMove = isResting = false;
+    leftOver = 1;
+    quietFor = 0;
+    ringOut.reset();
     planned = remaining = 0;
     targetPitchInSemitones = startPitch;
     glide.jumpTo (startPitch);
@@ -57,7 +60,7 @@ void Voice::moveTo (double pitch, std::int64_t samples, double curve)
 
 float Voice::level() const
 {
-    return isNew || envelopes[0].isRising() ? 1.0f : (float) envelopes[0].level();
+    return isNew ? 1.0f : (envelopes[0].isRising() ? 1.0f : (float) envelopes[0].level()) * sound->level();
 }
 
 float LevelGain::operator() (float newDb)
@@ -224,11 +227,17 @@ void Voice::tick (const VoiceContext& c, int samplesToSharedTick)
                 lfos[i].start (random.bits());
                 lfoSleep[i] = 0;
             }
+
+        sound->retrigger();
     }
 
     if (mustRelease)
+    {
         for (std::size_t i = 0; i < envelopes.size(); ++i)
             envelopes[i].release (*envelopeSettings[i]);
+
+        sound->release();
+    }
 
     if (mustMove)
         glide.glideTo (targetPitchInSemitones, moveSamples, moveCurve);
@@ -287,8 +296,6 @@ void Voice::tick (const VoiceContext& c, int samplesToSharedTick)
 
     evaluate (c);
 
-    isResting = envelopes[0].hasEnded (*envelopeSettings[0]);
-
     const float softness = patch.value (p::velocityAmount) * 0.01f;
     const float loudness = (1.0f - softness + softness * velocity * velocity) * volumeGain (destinations[d::volume]);
     const float angle = (pan + 1.0f) * (float) (pi / 4);
@@ -307,7 +314,15 @@ void Voice::tick (const VoiceContext& c, int samplesToSharedTick)
     }
 
     const double pitch = glide.valueAfter (planned) + (double) (c.bendSemitones + heard.bend + destinations[d::pitch]);
-    sound->setTarget (c, { destinations, pitch, planned, wasNew, hasArrived, random });
+    sound->setTarget (c, { destinations, pitch, planned, wasNew, hasArrived, random, velocity });
+
+    // When the sound ends by itself, the filters and the DC blocker still give out what they hold.
+    constexpr float inaudible = 2.0e-5f;
+    constexpr double longestEcho = 0.05;
+    quietFor = leftOver < inaudible ? quietFor + planned : 0;
+    isResting = envelopes[0].hasEnded (*envelopeSettings[0]) || (sound->isSilent() && quietFor > longestEcho * c.sampleRate);
+    if (state == State::released && sound->hasEnded()) ringOut.start ((int) (longestRing * c.sampleRate));
+    leftOver = 0;
     updateFilters (c, hasArrived);
 }
 
@@ -364,10 +379,11 @@ void Voice::finishPiece (int samples)
 
     remaining -= samples;
     fade.advance (samples);
+    ringOut.advance (samples);
 
     sound->finishPiece (samples);
 
-    if (fade.isFinished() || ! envelopes[0].isActive())
+    if (fade.isFinished() || ringOut.isFinished() || ! envelopes[0].isActive() || (ringOut.isActive() && isResting))
         kill();
 }
 
@@ -375,14 +391,17 @@ void Voice::mix (const VoiceContext& c, StereoPiece& input, StereoPiece& output,
 {
     dcBlocker.process (input.left, input.right, samples * c.oversampling);
 
+    for (int i = 0; i < samples * c.oversampling; ++i)
+        leftOver = std::max ({ leftOver, std::abs (input.left[i]), std::abs (input.right[i]) });
 
     float envelope[samplesPerTick + 1];
     envelopes[0].render (envelope, samples, *envelopeSettings[0]);
     envelope[samples] = (float) envelopes[0].level();
 
-    if (isFading())
-        for (int i = 0; i <= samples; ++i)
-            envelope[i] *= fade.gainAfter (i);
+    for (const auto* f : { &fade, &ringOut })
+        if (f->isActive())
+            for (int i = 0; i <= samples; ++i)
+                envelope[i] *= f->gainAfter (i);
 
     const int factor = c.oversampling;
     float gains[pieceRoom];

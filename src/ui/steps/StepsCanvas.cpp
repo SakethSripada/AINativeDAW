@@ -1,4 +1,7 @@
 #include "StepsCanvas.h"
+#include "commands/TrackSound.h"
+#include "library/Catalog.h"
+#include "notation/Pitch.h"
 #include "ui/controls/Knob.h"
 #include "ui/review/MarkPainter.h"
 #include "ui/theme/Surface.h"
@@ -13,8 +16,8 @@ juce::Rectangle<int> panArea (juce::Rectangle<int> row)         { return row.wit
 juce::Rectangle<int> levelArea (juce::Rectangle<int> row)       { return row.withLeft (StepsCanvas::headerWidth - knobWidth - 4).withWidth (knobWidth); }
 }
 
-StepsCanvas::StepsCanvas (Workspace& w, StepLayout& l, TimeAxis& a, double& top)
-    : shape (l), timeline (*this, a, top, 1.0, 1.0e6, shape), workspace (w), layout (l), axis (a), scrollY (top)
+StepsCanvas::StepsCanvas (Workspace& w, const ShownNotes& s, StepLayout& l, TimeAxis& a, double& top)
+    : shape (l), timeline (*this, a, top, 1.0, 1.0e6, shape), workspace (w), shown (s), layout (l), axis (a), scrollY (top)
 {
     setOpaque (true);
     setTitle ("Steps");
@@ -29,33 +32,56 @@ bool StepsCanvas::canAdd() const
     return owner != nullptr && owner->isGroup;
 }
 
-int StepsCanvas::idealHeight() const        { return ((int) rows.size() + (canAdd() || workspace.hints.shows (Hints::Topic::placeHits) || workspace.hints.shows (Hints::Topic::nothingToHear) ? 1 : 0)) * StepLayout::rowHeight; }
+int StepsCanvas::idealHeight() const        { return ((int) rows.size() + (canAdd() || workspace.hints.shows (Hints::Topic::placeHits) || workspace.hints.shows (Hints::Topic::nothingToHear) ? 1 : 0)) * layout.rowHeight; }
 
 void StepsCanvas::rebuild()
 {
     rows.clear();
 
     if (const auto* p = pattern())
-        for (int track : p->channels)
-        {
-            const auto lane = p->notes.find (track);
-            Row row { track, false, {} };
-            static const NoteList none;
-            const auto& laneNotes = lane != p->notes.end() ? lane->second : none;
-            row.isMelodic = steps::isMelodic (laneNotes);
-            row.cells = steps::cells (laneNotes, layout.step, p->length);
-            rows.push_back (std::move (row));
-        }
+        for (int track : p->channels) addRows (*p, track);
 
     const auto colorOf = [this] (const Row& row) { const auto* t = workspace.scene.track (row.track); return t != nullptr ? t->color : juce::Colour(); };
     hasSeveralColors = std::adjacent_find (rows.begin(), rows.end(), [&] (auto& a, auto& b) { return colorOf (a) != colorOf (b); }) != rows.end();
     repaint();
 }
 
+const std::map<int, std::string>& StepsCanvas::drumsOf (int number)
+{
+    static const std::map<int, std::string> none;
+    const auto* t = workspace.session.project().track (number);
+    const auto sound = t != nullptr ? commands::soundOf (workspace.session.project(), *t) : std::nullopt;
+    if (! sound || sound->id.empty()) return none;
+
+    // Reading them opens the files of the kit, so once is enough.
+    auto found = kits.find (sound->id);
+    if (found == kits.end()) found = kits.emplace (sound->id, library::Catalog::get().keyNames (sound->id)).first;
+    return found->second;
+}
+
+void StepsCanvas::addRows (const PatternItem& p, int track)
+{
+    const auto lane = p.notes.find (track);
+    const auto list = lane != p.notes.end() ? lane->second : NoteList();
+    const auto& drums = drumsOf (track);
+
+    if (drums.empty())
+    {
+        const auto* t = workspace.scene.track (track);
+        rows.push_back ({ track, {}, t != nullptr ? t->name : juce::String(), steps::isMelodic (list), steps::cells (list, layout.step, p.length) });
+        return;
+    }
+
+    // Notes that the kit has no drum for keep a row, or they couldn't be seen.
+    auto names = drums;
+    for (auto& n : list) names.try_emplace (n.pitch, notation::printPitch (n.pitch));
+    for (auto& [pitch, name] : names) rows.push_back ({ track, pitch, toJuce (name), false, steps::cells (steps::atPitch (list, pitch), layout.step, p.length) });
+}
+
 //==============================================================================
 juce::Rectangle<int> StepsCanvas::cellAt (int row, int step) const
 {
-    return { headerWidth + layout.xOf (step) - scrollX(), boundsOf (row).getY() + 4, layout.cellWidth, StepLayout::cellHeight };
+    return { headerWidth + layout.xOf (step) - scrollX(), boundsOf (row).getY() + 4, layout.cellWidth, layout.cellHeight() };
 }
 
 juce::Rectangle<int> StepsCanvas::columnAt (int step) const
@@ -66,15 +92,16 @@ juce::Rectangle<int> StepsCanvas::columnAt (int step) const
 StepsCanvas::Spot StepsCanvas::spotAt (juce::Point<int> p) const
 {
     const int y = p.y + juce::roundToInt (scrollY);
-    Spot spot { y >= 0 ? y / StepLayout::rowHeight : -1, Part::none, -1 };
+    Spot spot { y >= 0 ? y / layout.rowHeight : -1, Part::none, -1 };
     if (spot.row == (int) rows.size() && canAdd() && p.x < headerWidth) return { spot.row, Part::add, -1 };
     if (spot.row < 0 || spot.row >= (int) rows.size()) return {};
     const auto bounds = boundsOf (spot.row);
+    const bool isDrumOfKit = rows[(std::size_t) spot.row].pitch.has_value();            // its levels are those of the kit
 
     if (p.x < 0)                                                                spot.part = Part::none;
-    else if (p.x < dotWidth)                                                    spot.part = Part::mute;
-    else if (panArea (bounds).contains (p))                                     spot.part = Part::pan;
-    else if (levelArea (bounds).contains (p))                                   spot.part = Part::level;
+    else if (p.x < dotWidth && ! isDrumOfKit)                                   spot.part = Part::mute;
+    else if (panArea (bounds).contains (p) && ! isDrumOfKit)                    spot.part = Part::pan;
+    else if (levelArea (bounds).contains (p) && ! isDrumOfKit)                  spot.part = Part::level;
     else if (p.x < headerWidth)                                                 spot.part = Part::name;
     else if ((spot.step = layout.indexAt (p.x - headerWidth + scrollX())) >= 0)   spot.part = Part::cell;
     return spot;
@@ -83,7 +110,7 @@ StepsCanvas::Spot StepsCanvas::spotAt (juce::Point<int> p) const
 void StepsCanvas::frame (double seconds)
 {
     const auto* p = pattern();
-    const auto position = p != nullptr && isShowing() ? workspace.positionInPattern (p->number) : std::nullopt;
+    const auto position = p != nullptr && isShowing() ? workspace.playedPosition (p->number) : std::nullopt;
     timeline.follow (position ? std::optional (layout.xOfTime (*position) - scrollX()) : std::nullopt, workspace.transport.isPlaying());
     timeline.frame (seconds);
 
@@ -102,7 +129,7 @@ void StepsCanvas::paint (juce::Graphics& g)
     g.setColour (color::panel);
     g.fillRect (getLocalBounds().withWidth (headerWidth));
 
-    for (int row = juce::jmax (0, (visible.getY() + juce::roundToInt (scrollY)) / StepLayout::rowHeight); row < (int) rows.size() && boundsOf (row).getY() < visible.getBottom(); ++row)
+    for (int row = juce::jmax (0, (visible.getY() + juce::roundToInt (scrollY)) / layout.rowHeight); row < (int) rows.size() && boundsOf (row).getY() < visible.getBottom(); ++row)
     {
         if (visible.getRight() > headerWidth)
         {
@@ -122,7 +149,7 @@ void StepsCanvas::paint (juce::Graphics& g)
         if (isOver) fillRounded (g, row.reduced (3, 2).toFloat(), color::control, size::radiusControl);
         g.setColour (isOver ? color::text : color::text3);
         drawIcon (g, Icon::plus, row.withX (6).withWidth (12).toFloat(), 12.0f);
-        drawText (g, "Add track", TextStyle::body, row.withTrimmedLeft (nameX));
+        drawText (g, "Add a drum", TextStyle::body, row.withTrimmedLeft (nameX));
     }
 
     // Below the squares, where nothing is covered.
@@ -137,16 +164,17 @@ void StepsCanvas::paint (juce::Graphics& g)
     {
         juce::Graphics::ScopedSaveState state (g);
         g.reduceClipRegion (headerWidth, 0, getWidth() - headerWidth, getHeight());
-        fillRounded (g, columnAt (playingStep).withY (boundsOf (0).getY()).withHeight ((int) rows.size() * StepLayout::rowHeight).expanded (1, -1).toFloat(), color::on.withAlpha (0.1f), size::radiusControl);
+        fillRounded (g, columnAt (playingStep).withY (boundsOf (0).getY()).withHeight ((int) rows.size() * layout.rowHeight).expanded (1, -1).toFloat(), color::on.withAlpha (0.1f), size::radiusControl);
     }
 }
 
 void StepsCanvas::paintHeader (juce::Graphics& g, int index)
 {
-    const auto* t = workspace.scene.track (rows[(std::size_t) index].track);
+    const auto& shownRow = rows[(std::size_t) index];
+    const auto* t = workspace.scene.track (shownRow.track);
     if (t == nullptr) return;
     const auto row = boundsOf (index).withWidth (headerWidth);
-    const bool isCurrent = t->number == workspace.selection.track();
+    const bool isCurrent = ! shownRow.pitch && t->number == workspace.selection.track();
     const bool isSilent = t->mute || t->isSilenced;
     const auto over = [&] (Part part) { return (edit == Edit::knob ? pressed : hovered) == Spot { index, part, -1 }; };
 
@@ -160,7 +188,8 @@ void StepsCanvas::paintHeader (juce::Graphics& g, int index)
     if (isSilent) g.drawEllipse (juce::Rectangle<float> (5.8f, 5.8f).withCentre (center), 1.2f); else drawDot (g, center, 7.0f, dot);
 
     g.setColour (isSilent ? faint : color::text);
-    drawText (g, t->name, isCurrent ? TextStyle::strong : TextStyle::body, row.withLeft (nameX).withRight (panArea (row).getX() - 4));
+    drawText (g, shownRow.name, isCurrent ? TextStyle::strong : TextStyle::body, row.withLeft (nameX).withRight (panArea (row).getX() - 4));
+    if (shownRow.pitch) return;
 
     const auto knobIn = [] (juce::Rectangle<int> area) { return area.withSizeKeepingCentre (22, 22).toFloat(); };
     drawKnob (g, knobIn (panArea (row)), panSpec.range.convertTo0to1 (t->pan), 0.5, color::on, over (Part::pan));
@@ -190,7 +219,7 @@ void StepsCanvas::paintMarks (juce::Graphics& g, int index)
 {
     using Type = Marks::Type;
     const auto& row = rows[(std::size_t) index];
-    const auto* marks = workspace.marks().notesIn (workspace.selection.pattern(), workspace.selection);
+    const auto* marks = workspace.marks().notesIn (shown.pattern(), workspace.selection);
     if (marks == nullptr) return;
     const auto lane = marks->find (row.track);
     if (lane == marks->end()) return;
@@ -213,6 +242,7 @@ void StepsCanvas::paintMarks (juce::Graphics& g, int index)
 
     for (auto& m : lane->second)
     {
+        if (row.pitch && m.shown().pitch != *row.pitch) continue;
         auto& cell = cells[steps::indexOf (m.shown().start, layout.step)];
         (m.type == Type::removed ? cell.isRemoved : cell.isAdded) = true;
         cell.isChosen = cell.isChosen && m.isChosen;

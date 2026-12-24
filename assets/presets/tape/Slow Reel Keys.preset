@@ -1,0 +1,11 @@
+device = tape
+category = drive tape
+character = warm dark
+tags = keys
+
+speed = 3.75 ips
+drive = 10dB
+wow = 40%
+flutter = 25%
+bump = 60%
+output = -0.7dB

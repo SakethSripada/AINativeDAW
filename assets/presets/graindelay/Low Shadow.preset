@@ -1,0 +1,16 @@
+device = graindelay
+category = space ambient
+character = dark deep long
+tags = vocal
+
+sync = Off
+time = 350ms
+pitch = -12st
+scatter = 400ms
+grainSize = 400ms
+grainRate = 18Hz
+feedback = 55%
+lowCut = 60Hz
+highCut = 3000Hz
+mix = 38%
+output = 3.6dB

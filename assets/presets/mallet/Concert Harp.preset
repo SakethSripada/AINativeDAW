@@ -1,0 +1,18 @@
+chain
+category = strings plucked
+character = warm long clean
+genres = film rnb
+tags = harp
+macro1 = Tone: mallet.hardness 5%..95%, mallet.position 5%..85%
+macro3 = Shape: mallet.decay 40%..220%
+macro4 = Space: reverb.mix 0%..65%
+
+[mallet]
+model = Harp
+hardness = 40%
+level = -4.6dB
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 24%

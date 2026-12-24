@@ -1,0 +1,9 @@
+kind = bass
+style = garage 2step two step skippy
+tempo = 132
+swing = 40%
+sound = Organ Bass
+key = Cm
+chords = Cm7 Fm7 Abmaj7 Gm7
+
+C2@1:.4 C2@1.75:.25 Eb2@2.75:.4 G1@3.5:.4 Bb1@4.25:.4 | F2@1:.4 F2@1.75:.25 C2@2.75:.4 Ab1@3.5:.4 C2@4.25:.4 | Ab1@1:.4 Ab1@1.75:.25 C2@2.75:.4 Eb2@3.5:.4 C2@4.25:.4 | G1@1:.4 G1@1.75:.25 Bb1@2.75:.4 D2@3.5:.4 F2@4.25:.4

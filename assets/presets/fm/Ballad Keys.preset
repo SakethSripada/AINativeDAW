@@ -1,0 +1,59 @@
+chain
+category = keys digital
+character = soft wide long
+genres = pop rnb
+macro1 = Tone: fm.brightness 20%..200%
+macro2 = Movement: fm.op5.level -30dB..5dB
+macro3 = Shape: fm.times 30%..200%
+macro4 = Space: reverb.mix 0%..60.8%
+
+[fm]
+op1.keyTimes = 30%
+op1.decay = 0.9s
+op1.break = -9dB
+op1.slope = 5s
+op1.sustain = -60dB
+op1.release = 0.35s
+op1.from2 = 26.8%
+op2.on = On
+op2.velocity = 14dB
+op2.decay = 0.8s
+op2.break = -12dB
+op2.slope = 4s
+op2.sustain = -60dB
+op2.release = 0.35s
+op3.on = On
+op3.ratio = 3
+op3.detune = 4ct
+op3.output = 30%
+op3.decay = 2.2s
+op3.break = -60dB
+op3.sustain = -60dB
+op3.release = 0.3s
+op3.from4 = 17.8%
+op4.on = On
+op4.ratio = 3
+op4.decay = 1s
+op4.break = -60dB
+op4.sustain = -60dB
+op4.release = 0.5s
+op5.on = On
+op5.wave = Soft saw
+op5.detune = 6ct
+op5.level = -6dB
+op5.output = 42%
+op5.attack = 0.35s
+op5.decay = 3s
+op5.break = -12dB
+op5.slope = 3s
+op5.sustain = -24dB
+op5.release = 0.7s
+unison = 2
+unisonDetune = 7ct
+unisonSpread = 70%
+level = -6.3dB
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 24%

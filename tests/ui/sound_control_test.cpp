@@ -2,7 +2,8 @@
 #include "PaintMarks.h"
 #include "SoundFixture.h"
 #include "sampled/Packs.h"
-#include "ui/devices/sampled/InstrumentView.h"
+#include "ui/devices/frame/PresetBar.h"
+#include "ui/devices/sampled/SoundPicker.h"
 #include "ui/modulation/ShapeView.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -191,134 +192,33 @@ TEST_CASE ("a modulator leaves the devices room in a narrow window", "[ui][modul
 }
 
 //==============================================================================
-TEST_CASE ("presets are sorted into categories with counts, and none is lost", "[ui][presets]")
+TEST_CASE ("a sound that starts with note effects is one sound beside its name", "[ui][presets][noteeffect]")
 {
-    const PresetShelf shelf;
-    REQUIRE (shelf.entries().size() > 400);
-    std::set<int> seen;
-    for (auto& c : shelf.categories())
-    {
-        const auto all = c.all();
-        CHECK ((int) all.size() == c.count);
-        CHECK_FALSE (all.empty());
-        if (c.id != PresetShelf::own) for (int i : all) CHECK (seen.insert (i).second);
-    }
-    for (std::size_t i = 0; i < shelf.entries().size(); ++i)
-        if (shelf.entries()[i].preset.isFactory) CHECK (seen.contains ((int) i));
-
-    const auto found = shelf.search ("dark pad");
-    REQUIRE_FALSE (found.empty());
-    CHECK (shelf[found.front()].name == "Dark Pad");
-
-    const auto isInstrument = [] (auto& e) { return e.isInstrument; };
-    const int first = shelf.find ("bass808", "Clean 808");
-    REQUIRE (first >= 0);
-    const int next = shelf.beside (first, 1, isInstrument);
-    REQUIRE (next >= 0);
-    CHECK (next != first);
-    CHECK (shelf[next].missing.isEmpty());
-    CHECK (shelf.beside (next, -1, isInstrument) == first);
-}
-
-TEST_CASE ("the list of presets is heard with the arrow keys and leaves the project alone", "[ui][presets]")
-{
-    Sound s ("a = track.add('A')\nd = device.add(a, 'wavetable', preset='Glass Bell')");
-    std::vector<std::string> heard;
-    s.state().onAudition = [&] (const presets::Preset* p) { if (p != nullptr) heard.push_back (p->name); };
-    const auto revision = s.session.revision();
-    const auto before = s.session.project().edit().state.toXmlString();
-
-    {
-        PresetPicker picker (s.state(), 1);
-        bool isClosed = false;
-        picker.onClose = [&] { isClosed = true; };
-        REQUIRE (picker.selected() >= 0);
-        CHECK (picker.presets()[picker.selected()].name == "Glass Bell");       // opens where one is
-        REQUIRE (picker.categories().size() > 8);
-        CHECK (picker.categories().front().first == "All");
-
-        picker.chooseCategory ("bass");
-        const auto rows = picker.shown();
-        CHECK (std::ranges::count (rows, -1) > 2);              // headings
-        const juce::KeyPress down (juce::KeyPress::downKey), up (juce::KeyPress::upKey);
-        for (int i = 0; i < 3; ++i) CHECK (picker.keyPressed (down));
-        CHECK (picker.keyPressed (up));
-        REQUIRE (heard.size() == 4);
-        CHECK (heard[3] == heard[1]);
-        CHECK (heard[0] != heard[1]);
-
-        // The keys go through categories too, and a search looks in all of them.
-        CHECK (picker.keyPressed (juce::KeyPress (juce::KeyPress::rightKey)));
-        CHECK (picker.shown() != rows);
-        picker.searchFor ("clean 808");
-        REQUIRE (picker.selected() >= 0);
-        CHECK (picker.presets()[picker.selected()].name == "Clean 808");
-        CHECK (s.session.revision() == revision);
-        CHECK (s.session.project().edit().state.toXmlString() == before);
-
-        picker.useSelected();
-        CHECK (isClosed);
-    }
-
-    CHECK (s.session.revision() == revision + 1);
-    CHECK (s.state().scene.devicesOn (1).front().type == "bass808");
-    REQUIRE (s.session.undo());
-    CHECK (s.state().scene.devicesOn (1).front().type == "wavetable");
-}
-
-TEST_CASE ("an effect is only offered its own presets", "[ui][presets]")
-{
-    Sound s ("a = track.add('A')\nd = device.add(a, 'reverb')");
-    PresetPicker picker (s.state(), 1);
-    int count = 0;
-    for (int i : picker.shown()) if (i >= 0) { CHECK (picker.presets()[i].preset.device == "reverb"); ++count; }
-    CHECK (count == picker.categories().front().second);
-}
-
-TEST_CASE ("a sound that starts with note effects is one sound in the list and beside its name", "[ui][presets][noteeffect]")
-{
-    Sound s ("a = track.add('A')\npreset.use(a, 'Neon Runner')");
+    Sound s ("a = track.add('A')\nsound.use('Neon Runner', on=a)");
     REQUIRE (s.state().scene.devicesOn (1).size() == 3);
-    const PresetShelf shelf;
-    CHECK (shelf[shelf.find ("wavetable", "Neon Runner")].isInstrument);
 
     // Its macro moves the arpeggiator, whose knob shows that.
     CHECK (Sound::find<Knob> (s.knob (1, "gate"))->getMovement());
 
-    {
-        PresetPicker picker (s.state(), 2);
-        REQUIRE (picker.selected() >= 0);
-        CHECK (picker.presets()[picker.selected()].name == "Neon Runner");
-    }
-
-    // The arpeggiator is offered patterns, and one of them leaves the instrument.
-    {
-        PresetPicker picker (s.state(), 1);
-        for (int i : picker.shown()) if (i >= 0) CHECK_FALSE (picker.presets()[i].isInstrument);
-        REQUIRE (usePreset (s.state(), 1, picker.presets()[picker.presets().find ("arp", "Gallop")]));
-        CHECK (s.state().scene.devicesOn (1).size() == 3);
-    }
-
     // The next sound takes away all that this one brought, also when it is for the same instrument.
-    REQUIRE (usePreset (s.state(), 2, shelf[shelf.find ("wavetable", "Pure Sub")]));
+    REQUIRE (s.run ("sound.use('Pure Sub', on=t1, instead=d2)").empty());
     CHECK (s.state().scene.devicesOn (1).front().type == "wavetable");
     CHECK (modulatorsOn (s.state(), 1).size() <= 4);
 }
 
 TEST_CASE ("every device that came last has its presets and settings in the interface", "[ui][presets]")
 {
-    const PresetShelf shelf;
-    REQUIRE (shelf.category ("notes") != nullptr);
-    CHECK (shelf.category ("notes")->count > 40);
-    CHECK (shelf.category ("notes")->isEffect);
-    REQUIRE (shelf.category ("voice") != nullptr);
-    CHECK (shelf.category ("voice")->count >= 36);
-
     for (std::string type : { "arp", "chord", "scale", "humanize", "noteecho", "tune", "harmony", "vocoder" })
     {
         INFO (type);
         Sound s ("a = track.add('A')\nd = device.add(a, '" + type + "')");
-        CHECK (PresetPicker (s.state(), 1).categories().front().second >= 10);
+        library::KeptSounds kept;
+        std::set<juce::String> open;
+        SoundRows rows (kept, open);
+        rows.query.page = SoundRows::Page::effects;
+        rows.query.device = type;
+        rows.listPlace();
+        CHECK (std::ranges::count (rows.rows(), SoundRow::Type::item, &SoundRow::type) >= 10);
 
         const auto targets = targetsIn (*s.devices().panel (1));
         REQUIRE_FALSE (targets.empty());
@@ -342,11 +242,11 @@ TEST_CASE ("the arrows beside a preset's name load the next one, which is heard 
     std::string heard;
     s.state().onAudition = [&] (const presets::Preset* p) { heard = p != nullptr ? p->name : ""; };
     const auto revision = s.session.revision();
-    s.pane().sound().stepPreset (1);
+    stepPreset (s.state(), 1, 1);
     CHECK (s.session.revision() == revision + 1);
     CHECK_FALSE (heard.empty());
     CHECK (heard != "Clean 808");
-    s.pane().sound().stepPreset (-1);
+    stepPreset (s.state(), 1, -1);
     CHECK (heard == "Clean 808");
 }
 

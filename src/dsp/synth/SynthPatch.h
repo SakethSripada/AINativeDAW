@@ -17,6 +17,9 @@ float levelToGain (float db);
     reacts early, above 1 late. */
 float shaped (float x, float curve);
 
+/** What shaped() takes for the curve of a connection, which is in percent. */
+float curveOf (float percent);
+
 /** What the voices share: the parameters, smoothed, and the parts of the modulation matrix
     that are in use. Advances once per control tick. */
 class Patch
@@ -40,6 +43,8 @@ public:
     void settle();
     void tick();
 
+    /** Where a value is heading, as it was set. */
+    float goal (int parameterIndex) const                       { return targets[(std::size_t) parameterIndex]; }
     float value (int parameterIndex) const                      { return values[(std::size_t) parameterIndex]; }
     template <typename Choice> Choice choice (int index) const  { return (Choice) whole (index); }
 
@@ -48,8 +53,9 @@ public:
 
     const Destinations& destinations() const                    { return destinationValues; }
 
-    /** How long notes can take to fade at the present settings, in seconds, whatever moves the release. */
-    float longestRelease() const;
+    /** The highest value of a parameter that connections can reach at the present settings, by the
+        destination that moves it. For how long notes can take to fade. */
+    float highest (int parameter, int destination) const;
 
     /** Moves a destination by a share of its range. */
     float modulated (int destinationIndex, float share) const;

@@ -1,0 +1,16 @@
+device = rotary
+category = modulation rotary
+character = deep pulsing
+tags = keys organ
+macro1 = Tone: rotary.highCut 2.5kHz..18kHz, rotary.balance -40%..90%
+macro2 = Movement: rotary.hornSlow 0.3Hz..3Hz, rotary.drumSlow 0.25Hz..3Hz
+
+speed = Slow
+hornSlow = 2.9Hz
+drumSlow = 0.5Hz
+distance = 0%
+width = 100%
+balance = 35%
+highCut = 14kHz
+room = 0%
+output = 4.6dB

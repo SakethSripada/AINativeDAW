@@ -1,0 +1,13 @@
+device = reverb
+category = space ambient
+character = airy clean long
+tags = vocal pop
+
+mode = Hall
+decay = 4s
+shimmer = 75%
+duck = 14dB
+duckRelease = 350ms
+lowCut = 300Hz
+mix = 50%
+output = 5.9dB

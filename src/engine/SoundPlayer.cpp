@@ -136,6 +136,8 @@ void SoundPlayer::make (const Request& r, int number)
     const auto sound = std::make_shared<Sound>();
     sound->audio.setSize (2, juce::roundToInt (juce::jmin (longest, r.maker->seconds) * rate));
     sound->secondsPerSample = 1.0 / rate;
+    sound->beatAt = r.beatAt;
+    sound->beatLength = r.beatLength;
     const int length = sound->audio.getNumSamples(), enough = juce::jmin (length, juce::roundToInt (headStart * rate));
 
     // At another rate than the sound card's, the pieces go through a resampler that remembers where it was.

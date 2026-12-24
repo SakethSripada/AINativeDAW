@@ -1,7 +1,7 @@
 #pragma once
 
-#include "ui/PendingMessages.h"
 #include "EngineFixture.h"
+#include "PendingMessages.h"
 #include "commands/Query.h"
 
 namespace daw::test
@@ -32,6 +32,13 @@ struct SessionFixture : EngineFixture
         const auto text = commands::read (session, query);
         if (! text) FAIL (text.error().message);
         return text->substr (text->find ('\n') + 1);
+    }
+
+    /** Only the value of a property. */
+    std::string valueOf (const std::string& property)
+    {
+        const auto text = get (property);
+        return text.substr (text.find ('=') + 1);
     }
 
     /** The project as saved, without the counters and the time, which never go back. */

@@ -1,0 +1,43 @@
+# A voice with its double, set up for singing or rapping, over a quiet beat and chords to sing to
+song.tempo = 90
+song.key = 'Am'
+
+v = track.add('Voice')
+device.add(v, 'eq', preset='Vocal Clarity')
+device.add(v, 'deesser')
+device.add(v, 'compressor', preset='Even Vocal')
+w = track.add('Double')
+device.add(w, 'eq', preset='Vocal Clarity')
+device.add(w, 'deesser')
+device.add(w, 'compressor', preset='Even Vocal')
+w.vol = -9dB
+track.group('Voices', [v, w])
+
+d = sound.add('Corner Store Kit', name='Beat')
+pattern.use('RnB Beat', at=1, len=16bar, on=d)
+d.vol = -3dB
+b = sound.add('Round Bass', name='Bass')
+pattern.use('RnB Bass Line', at=1, len=16bar, on=b)
+b.vol = -5dB
+h = sound.add('Stage Seventy', name='Keys')
+pattern.use('RnB Chords', at=1, len=16bar, on=h)
+h.vol = -5dB
+gd = track.group('Guide', [d, b, h])
+gd.vol = -5dB
+
+# What the voices share: a plate and an echo
+r = track.add('Plate')
+rd = device.add(r, 'reverb', preset='Vocal Plate')
+rd.mix = 100%
+e = track.add('Echo')
+ed = device.add(e, 'delay', preset='Vocal Throw')
+ed.mix = 100%
+send.add(v, to=r, level=-14dB)
+send.add(v, to=e, level=-20dB)
+send.add(w, to=r, level=-10dB)
+send.add(h, to=r, level=-16dB)
+
+# The master, with a ceiling that nothing gets over
+device.add(master, 'compressor', preset='Mix Glue')
+l = device.add(master, 'limiter')
+device.set(l, 'gain=0dB; ceiling=-1dB')

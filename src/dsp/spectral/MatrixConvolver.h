@@ -24,8 +24,9 @@ public:
     /** Allocates. The partition size must be a power of two, at least 16. */
     void prepare (int partitionSize, int numPartitions);
 
-    /** Forgets past audio and drops any fade in progress. */
-    void reset();
+    /** Forgets past audio and drops any fade in progress. Convolvers that begin at different places in a
+        partition do their work at different times. */
+    void reset (int startPosition = 0);
 
     int partitionSize() const                       { return size; }
     int numPartitions() const                       { return partitions; }

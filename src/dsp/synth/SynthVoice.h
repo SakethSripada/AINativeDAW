@@ -82,9 +82,25 @@ public:
         bool isFirst = false;                   // since start(): there is nothing to move from
         bool hasArrived = false;                // the previous ramp was played to its end
         Random& random;
+        float velocity = 1;
     };
 
     virtual void start (const VoiceContext&, Random&) = 0;
+
+    /** A note of the mono mode has taken over, so what has a beginning begins again: envelopes of the sound's own, or
+        a sample. Just before the setTarget() of the same moment. */
+    virtual void retrigger()                                {}
+    virtual void release()                                  {}
+
+    /** Whether there is nothing to hear for now, so that the voice can rest. */
+    virtual bool isSilent() const                           { return false; }
+
+    /** Whether nothing will be heard unless the note starts again. A voice that was let go ends with this. */
+    virtual bool hasEnded() const                           { return false; }
+
+    /** How loud its own envelopes leave it, 0 to 1. */
+    virtual float level() const                             { return 1; }
+
     virtual void setTarget (const VoiceContext&, const Target&) = 0;
 
     /** Adds to the buses, at the voices' rate. The samples are counted at the output's. */
@@ -135,6 +151,9 @@ public:
     /** The filters' delay memory: one span for each combination of slot, choice and channel. */
     using CombMemory = std::array<std::span<float>, numFilters * 2 * 2>;
     void setMemory (const CombMemory& memory)   { combMemory = memory; }
+
+    /** How long filters can be heard after the sound itself has ended. Some would whistle forever. */
+    static constexpr double longestRing = 2.0;
 
     /** Before anything else. */
     void setSound (std::unique_ptr<VoiceSound> s)   { sound = std::move (s); }
@@ -221,6 +240,9 @@ private:
     std::int64_t moveSamples = 0;
 
     bool isResting = false;
+    float leftOver = 0;                         // the loudest since the last tick, with what the filters still give out
+    int quietFor = 0;                           // samples; echoes of a comb filter come this far apart
+    FadeOut ringOut;                            // of what the filters give out once the sound has ended
     int planned = 0, remaining = 0;             // samples in the current ramp, and left of it
     FadeOut fade;
 

@@ -83,6 +83,11 @@ Project::Project (std::unique_ptr<te::Edit> edit)
     content->state.getOrCreateChildWithName (ids::patterns, nullptr);
     content->state.getOrCreateChildWithName (ids::sections, nullptr);
 
+    // The engine starts its numbers above the highest when it first needs one. If something was deleted
+    // before that, new things would get its number, and undo would bring back the old owner beside them.
+    (void) content->createNewItemID();
+
+    clipIndex = std::make_unique<ClipIndex> (*content);
     assignMissingRefs();
     undo().clearUndoHistory();
     playbackUpdater = std::make_unique<PlaybackUpdater> (*content);
@@ -143,16 +148,16 @@ juce::NamedValueSet Project::refCounters() const
     const auto counters = content->state.getChildWithName (ids::project);
     juce::NamedValueSet values;
 
+    // One that hasn't been needed yet is there too, or else setting them back would leave it as it is by then.
     for (auto kind : { Kind::track, Kind::pattern, Kind::clip, Kind::device, Kind::section, Kind::modulator })
-        if (const auto name = counterFor (kind); counters.hasProperty (name))
-            values.set (name, counters[name]);
+        if (const auto name = counterFor (kind); ! values.contains (name))
+            values.set (name, counters.hasProperty (name) ? counters[name] : juce::var (highestRef (content->state, kind)));
 
     return values;
 }
 
 void Project::setRefCounters (const juce::NamedValueSet& values)
 {
-    // A counter that is missing here may be needed later, so it is left as it is.
     for (auto& [name, value] : values)
         content->state.getChildWithName (ids::project).setProperty (name, value, nullptr);
 }

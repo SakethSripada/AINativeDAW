@@ -6,7 +6,7 @@
 #include "engine/Export.h"
 #include "engine/ProjectFile.h"
 #include "plugins/PluginParameters.h"
-#include "../../ui/PendingMessages.h"
+#include "../../PendingMessages.h"
 #include "ui/devices/plugins/PluginWindow.h"
 #include <cmath>
 

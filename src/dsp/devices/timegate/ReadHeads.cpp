@@ -14,6 +14,26 @@ bool ReadHeads::continuesAt (double beat) const
     return std::abs (beat - current.target.nextBeat) < 1.0e-4;
 }
 
+ReadHeads::Target ReadHeads::aimed (Target target, const SongHistory& history, double samplesBehind, double fadeSamples) const
+{
+    target.place.runStart = history.currentRunStart();
+
+    if (samplesBehind < 1.0e-3)
+        return target;
+
+    // Reading backward toward the start of what is known has to fade to the live sound
+    // before it gets there.
+    const double runOut = target.speed < 0.0 ? 32.0 - target.speed * fadeSamples : 0.0;
+
+    if (const auto place = history.find (target.beat, std::max (32.0, runOut), runOut, recordingFor (target.beat)))
+    {
+        target.place = *place;
+        target.isLive = false;
+    }
+
+    return target;
+}
+
 SongHistory::Current ReadHeads::recordingFor (double beat) const
 {
     if (! continuesAt (beat))

@@ -1,11 +1,15 @@
 #include "Registry.h"
 #include "base/OldNames.h"
 #include "commands/AudioCommands.h"
+#include "commands/AudioEditCommands.h"
 #include "commands/AutomationCommands.h"
 #include "commands/ChopCommands.h"
 #include "commands/ClipCommands.h"
+#include "commands/CompareCommand.h"
+#include "commands/ControllerCommands.h"
 #include "commands/DeviceCommands.h"
 #include "commands/GrooveCommands.h"
+#include "commands/MashupCommands.h"
 #include "commands/MidiFileCommands.h"
 #include "commands/ModulationCommands.h"
 #include "commands/NoteCommands.h"
@@ -15,11 +19,16 @@
 #include "commands/PluginLibraryCommands.h"
 #include "commands/PresetCommands.h"
 #include "commands/PrintNotesCommand.h"
+#include "commands/RenderCommands.h"
 #include "commands/AutomationCommands.h"
 #include "commands/SectionCommands.h"
 #include "commands/SendCommands.h"
+#include "commands/SoloCommands.h"
 #include "commands/SongCommands.h"
 #include "commands/SoundCommands.h"
+#include "commands/DrumCommands.h"
+#include "commands/ReadyPatternCommands.h"
+#include "commands/SoundUse.h"
 #include "commands/TrackCommands.h"
 #include "commands/WarpCommands.h"
 
@@ -32,10 +41,15 @@ const Registry& Registry::get()
         Registry r;
         addSongCommands (r);
         addTrackCommands (r);
+        addSoloCommands (r);
         addPatternCommands (r);
         addClipCommands (r);
         addAudioCommands (r);
         addWarpCommands (r);
+        addAudioEditCommands (r);
+        addRenderCommands (r);
+        addMashupCommands (r);
+        addControllerCommands (r);
         addChopCommands (r);
         addNoteCommands (r);
         addNoteToolCommands (r);
@@ -43,10 +57,14 @@ const Registry& Registry::get()
         addMidiFileCommands (r);
         addDeviceCommands (r);
         addPrintNotesCommand (r);
+        addCompareCommand (r);
         addPresetCommands (r);
         addPluginLibraryCommands (r);
         addPluginCommands (r);
         addSoundCommands (r);
+        addSoundUseCommands (r);
+        addDrumCommands (r);
+        addReadyPatternCommands (r);
         addSendCommands (r);
         addAutomationCommands (r);
         addModulationCommands (r);

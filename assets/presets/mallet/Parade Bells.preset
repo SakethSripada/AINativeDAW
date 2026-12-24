@@ -1,0 +1,20 @@
+chain
+category = bell chime
+character = metallic clean
+genres = pop film
+note = C5
+tags = glockenspiel
+macro1 = Tone: mallet.hardness 5%..95%, mallet.tone 25%..80%
+macro3 = Shape: mallet.decay 40%..220%
+macro4 = Space: reverb.mix 0%..55%
+
+[mallet]
+model = Glockenspiel
+hardness = 62%
+decay = 70%
+level = -3.5dB
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 18%
