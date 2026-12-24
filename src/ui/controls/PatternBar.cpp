@@ -41,15 +41,16 @@ void PatternBar::update()
     patterns.setSelected (workspace.selection.pattern());
     copy.setEnabled (actions.canPerform (Action::duplicatePattern));
     add.setEnabled (actions.canPerform (Action::newPattern));
-    repaint();
+
+    const auto* p = workspace.scene.pattern (workspace.selection.pattern());
+    const auto* owner = p != nullptr ? workspace.scene.track (p->owner) : nullptr;
+    const auto now = p == nullptr ? juce::Colour() : owner != nullptr ? owner->color : color::thumb;
+    if (std::exchange (mark, now) != now) repaint();
 }
 
 void PatternBar::paint (juce::Graphics& g)
 {
-    const auto* p = workspace.scene.pattern (workspace.selection.pattern());
-    if (p == nullptr) return;
-    const auto* owner = workspace.scene.track (p->owner);
-    fillRounded (g, juce::Rectangle<int> (0, (getHeight() - 8) / 2, 8, 8).toFloat(), owner != nullptr ? owner->color : color::thumb, size::radiusNote);
+    if (! mark.isTransparent()) fillRounded (g, juce::Rectangle<int> (0, (getHeight() - 8) / 2, 8, 8).toFloat(), mark, size::radiusNote);
 }
 
 void PatternBar::resized()

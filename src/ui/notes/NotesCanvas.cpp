@@ -121,7 +121,8 @@ void NotesCanvas::paintNotes (juce::Graphics& g, juce::Rectangle<int> visible) c
     {
         if (! state.rows.isShown (n.pitch)) continue;
         const auto area = areaOf (n);
-        if (! area.intersects (clip)) continue;
+        // A few dragged notes are far apart, and most notes between them stay as they are.
+        if (! area.intersects (clip) || ! g.clipRegionIntersects (area.getSmallestIntegerContainer().expanded (2))) continue;
         const auto key = keyOf (n);
         const bool isSelected = workspace.selection.hasNote (key);
 

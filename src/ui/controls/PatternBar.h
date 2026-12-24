@@ -21,6 +21,7 @@ private:
     Workspace& workspace;
     PatternActions actions;
     Dropdown patterns { "Pattern" };
+    juce::Colour mark;          // of the track that the pattern is for
     Button add { "New pattern", Icon::plus }, copy { "Duplicate pattern", Icon::copy };
 };
 }
