@@ -114,9 +114,10 @@ bool isDrums (const Project& p, const te::Track& group)
         if (Project::isGroup (*child) || clipsOn (*child).own) return false;
         if (kindOf (p, *child) == TrackKind::drums) { hasDrum = true; continue; }
 
-        // A sample that has just been added has no hits yet that say what it is.
+        // An 808 is written with the beat as often as not, and a sample that has just been added has no hits yet that say what it is.
         const auto sound = soundOf (p, *child);
-        if (! sound || sound->id != "sampler" || keysOn (p, *child) != Keys::none) return false;
+        const bool is808 = sound && sound->kind == "bass" && sound->second == "808";
+        if (! sound || (! is808 && (sound->id != "sampler" || keysOn (p, *child) != Keys::none))) return false;
     }
 
     return hasDrum;
