@@ -51,7 +51,7 @@ void InstrumentFace::refresh()
 void InstrumentFace::putRow (juce::Rectangle<int> row, Knob::Size size)
 {
     std::vector<std::string_view> ids { "tone", "dynamics", "releaseScale", "attack", "humanize" };
-    for (std::size_t i = 0; i < juce::jmin<std::size_t> (3, controls.size()); ++i) ids.push_back (instrument::parameterTable[instrument::c1 + i].id);
+    for (std::size_t i = 0; i < std::min<std::size_t> (3, controls.size()); ++i) ids.push_back (instrument::parameterTable[instrument::c1 + i].id);
     if (controls.empty()) for (auto* id : { "vibrato", "transpose", "tune" }) ids.push_back (id);
     const int count = (int) ids.size();
     for (int i = 0; i < count; ++i) putKnob (ids[(std::size_t) i], row.getX() + row.getWidth() * (2 * i + 1) / (2 * count), row.getY(), size, juce::jmin (90, row.getWidth() / count));
