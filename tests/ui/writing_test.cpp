@@ -59,7 +59,7 @@ TEST_CASE_METHOD (Writing, "note tools change the selection, or everything witho
     view->perform (Action::undo);
     CHECK (notes()[1].start == 0);
 
-    view->state().selection.setNotes ({ { 1, 2 * beat, 67 } });
+    view->state().selection.setNotes ({ { view->state().selection.pattern(), 1, 2 * beat, 67 } });
     REQUIRE (choose (actions.toolsMenu(), "Chop>1/8"));
     CHECK (notes().size() == 4);
     CHECK (view->state().selection.notes().size() == 2);
@@ -79,7 +79,7 @@ TEST_CASE_METHOD (Writing, "half of a quantise goes half of the way", "[ui][note
 TEST_CASE_METHOD (Writing, "chords from the menu keep to the key", "[ui][notes][writing]")
 {
     REQUIRE (session.setProperty ({ Kind::song, 0 }, "key", "C"));
-    view->state().selection.setNotes ({ { 1, 2 * beat, 67 } });
+    view->state().selection.setNotes ({ { view->state().selection.pattern(), 1, 2 * beat, 67 } });
     NoteActions actions (view->state(), notesView().viewState());
     REQUIRE (choose (actions.toolsMenu(), "Chord>Seventh in the key"));
     std::vector<int> pitches;

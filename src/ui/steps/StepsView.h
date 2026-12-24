@@ -10,7 +10,8 @@
 namespace daw::ui
 {
 /** The step sequencer: rows of steps for the tracks that a pattern plays. */
-class StepsView final : public Pane, private Workspace::Listener, private Selection::Listener, private juce::ScrollBar::Listener
+class StepsView final : public Pane, private Workspace::Listener, private Selection::Listener, private juce::ScrollBar::Listener,
+                        private FrameClock::Client
 {
 public:
     explicit StepsView (Workspace&);
@@ -24,7 +25,6 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
-    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
     StepsCanvas& rows()                 { return canvas; }
 
@@ -32,21 +32,27 @@ private:
     Workspace& workspace;
     PatternActions patternActions;
     StepLayout layout;
-    int scrollX = 0, shownPattern = -1;
+    TimeAxis axis;                          // a cell is as many pixels wide as its step has on it
+    double scrollY = 0.0, shownScale = 0.0;
+    int shownPattern = -1;
+    bool isFitted = true;                   // as wide as the view, until the user zooms
+    juce::String shownUsage;
 
     PatternBar patternBar;
     Dropdown lengthChoice { "Length" }, stepChoice { "Step" };
     SwingButton swing;
     StepsCanvas canvas;
-    juce::Viewport viewport;
     VelocityLane velocity;
-    juce::ScrollBar horizontal { false };
+    juce::ScrollBar vertical { true }, horizontal { false };
     EmptyState empty;
     juce::Rectangle<int> lengthLabel, stepLabel, laneHeader;
 
-    static constexpr int laneHeight = 66, laneGap = 7;      // the gap is under the last row
+    static constexpr int laneHeight = 66, laneGap = 7, scrollBarSize = 12;      // the gap is under the last row
 
     void update();
+    void updateLimits();
+    void viewMoved();
+    void frame (double seconds) override        { canvas.frame (seconds); }
     void sceneChanged (int parts) override;
     void marksChanged() override            { canvas.repaint(); }
     float stemOf (Ticks) const;

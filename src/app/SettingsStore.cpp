@@ -11,6 +11,8 @@ constexpr const char* applyKey = "agentsMayApply";
 constexpr const char* sampleFoldersKey = "agentSampleFolders";
 constexpr const char* exportFoldersKey = "agentExportFolders";
 constexpr const char* staysKey = "staysWhereStopped";
+constexpr const char* motionKey = "motion";
+constexpr const char* motionNames[] { "system", "full", "reduced" };      // in the order of the setting
 
 /** A path each line. */
 std::vector<juce::File> foldersIn (const juce::String& text)
@@ -37,7 +39,8 @@ ui::Settings loadSettings (const juce::PropertiesFile& file)
              file.getBoolValue (applyKey, usual.agentsMayApply),
              foldersIn (file.getValue (sampleFoldersKey)),
              foldersIn (file.getValue (exportFoldersKey)),
-             file.getBoolValue (staysKey, usual.staysWhereStopped) };
+             file.getBoolValue (staysKey, usual.staysWhereStopped),
+             (ui::motion::Setting) juce::jmax (0, juce::StringArray (motionNames, 3).indexOf (file.getValue (motionKey))) };
 }
 
 void saveSettings (juce::PropertiesFile& file, const ui::Settings& settings)
@@ -48,6 +51,7 @@ void saveSettings (juce::PropertiesFile& file, const ui::Settings& settings)
     file.setValue (sampleFoldersKey, textFor (settings.sampleFolders));
     file.setValue (exportFoldersKey, textFor (settings.exportFolders));
     file.setValue (staysKey, settings.staysWhereStopped);
+    file.setValue (motionKey, motionNames[(int) settings.motion]);
     file.saveIfNeeded();
 }
 }

@@ -25,6 +25,7 @@ automation.set(f.cutoff, '1=200Hz 3=2kHz 5=2kHz 7=200Hz'))")
         REQUIRE (problem.empty());
         view->setSize (1600, 1000);
         state().axis = { 192.0, 0.0 };      // a beat is 20 pixels
+        state().grid = bar;
         view->song().toggleAutomation (keys);
     }
 
@@ -37,7 +38,7 @@ automation.set(f.cutoff, '1=200Hz 3=2kHz 5=2kHz 7=200Hz'))")
     {
         REQUIRE (lane < canvas().layout.lanes().size());
         const float low = (float) canvas().layout.lanes()[lane].bottom() - 7.0f;
-        return { juce::roundToInt (state().axis.toX (t)), juce::roundToInt (low - level * 27.0f) - state().scrollY };
+        return { juce::roundToInt (state().axis.toX (t)), juce::roundToInt (low - level * 27.0f) - state().top() };
     }
 
     void doubleClick (juce::Point<int> p)   { canvas().mouseDoubleClick (event (canvas(), p, p, juce::ModifierKeys::leftButtonModifier, 2)); }

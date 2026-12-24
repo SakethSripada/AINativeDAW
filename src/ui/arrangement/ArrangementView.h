@@ -45,7 +45,7 @@ public:
     /** Shows or hides the automation of a track, a group or the master. */
     void toggleAutomation (int channel);
     void showAutomation (const AutomationKey&);
-    void refresh()                          { layoutChanged(); }
+    void refresh()                          { layoutChanged(); viewMoved(); }
 
 private:
     Workspace& workspace;
@@ -67,7 +67,10 @@ private:
     juce::Rectangle<int> magnetArea;
 
     void layoutChanged();
+    void updateLimits();
     void viewMoved();
+    void showGrid();
+    void scrollTo (int y, int bottom);
     void zoom (double factor);
     juce::PopupMenu takesMenu (int clip);
     void showClipMenu (int clip, Ticks at);

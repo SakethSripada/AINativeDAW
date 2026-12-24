@@ -94,7 +94,7 @@ void FolderList::Rows::mouseUp (const juce::MouseEvent& e)
 //==============================================================================
 SettingsPanel::SettingsPanel (const Settings& s, Host h, std::unique_ptr<juce::Component> devicePage)
     : settings (s), host (std::move (h)),
-      pages ("Settings", { { Icon::none, "Audio", "Audio and MIDI devices" }, { Icon::none, "Agents", "What agents may do" }, { Icon::none, "Saving", "Recovery" }, { Icon::none, "Playback", "What stopping does" } }),
+      pages ("Settings", { { Icon::none, "Audio", "Audio and MIDI devices" }, { Icon::none, "Agents", "What agents may do" }, { Icon::none, "Playback", "What stopping does" }, { Icon::none, "General", "Motion and recovery" } }),
       devices (std::move (devicePage)),
       permission ("Changes by agents", { { Icon::none, "Apply directly", "Agents change the project themselves" }, { Icon::none, "Ask me first", "You decide about every change" } }),
       afterStop ("The playhead after stopping", { { Icon::none, "Playhead goes back", "To where playback began" }, { Icon::none, "Playhead stays", "Where it stopped" } }),
@@ -104,8 +104,8 @@ SettingsPanel::SettingsPanel (const Settings& s, Host h, std::unique_ptr<juce::C
     addAndMakeVisible (pages);
     addChildComponent (*devices);
     addChildComponent (agentForm);
-    addChildComponent (savingForm);
     addChildComponent (playbackForm);
+    addChildComponent (generalForm);
 
     connectRow = agentForm.addRow ("Connections", connect, connect.idealWidth());
     permissionRow = agentForm.addRow ("Changes", permission, permission.idealWidth());
@@ -114,8 +114,12 @@ SettingsPanel::SettingsPanel (const Settings& s, Host h, std::unique_ptr<juce::C
     agentForm.setNote (samplesRow, "Agents can use files in these folders, and in the folder of the project");
     agentForm.setNote (exportsRow, "Agents can add audio files there, but never replace one");
 
-    const int autosaveRow = savingForm.addRow ("Recovery copy", autosave, 160);
-    savingForm.setNote (autosaveRow, "Offered at the next start if the application stops unexpectedly. Your own file isn't touched");
+    const int autosaveRow = generalForm.addRow ("Recovery copy", autosave, 160);
+    generalForm.setNote (autosaveRow, "Offered at the next start if the application stops unexpectedly. Your own file isn't touched");
+
+    const int motionRow = generalForm.addRow ("Motion", movement, 160);
+    generalForm.setNote (motionRow, "Reduced puts everything in its place at once. Colors still fade");
+    movement.setItems ({ { 1 + (int) motion::Setting::system, "Same as the system" }, { 1 + (int) motion::Setting::full, "Full" }, { 1 + (int) motion::Setting::reduced, "Reduced" } });
 
     playbackForm.addRow ("When stopped", afterStop, afterStop.idealWidth());
 
@@ -130,11 +134,13 @@ SettingsPanel::SettingsPanel (const Settings& s, Host h, std::unique_ptr<juce::C
     exports.setFolders (settings.exportFolders);
     autosave.setSelected (settings.autosaveSeconds);
     afterStop.setSelected (settings.staysWhereStopped ? 1 : 0);
+    movement.setSelected (1 + (int) settings.motion);
 
     connect.onClick = [this] { changed(); };
     permission.onChange = [this] (int) { changed(); };
     autosave.onChange = [this] (int) { changed(); };
     afterStop.onChange = [this] (int) { changed(); };
+    movement.onChange = [this] (int) { changed(); };
     pages.onChange = [this] (int page) { showPage ((Page) page); };
 
     for (auto* folders : { &samples, &exports })
@@ -154,13 +160,13 @@ void SettingsPanel::showPage (Page page)
     pages.setSelected (page);
     devices->setVisible (page == audio);
     agentForm.setVisible (page == agents);
-    savingForm.setVisible (page == saving);
     playbackForm.setVisible (page == playback);
+    generalForm.setVisible (page == general);
 }
 
 void SettingsPanel::changed()
 {
-    settings = { autosave.getSelected(), connect.getToggleState(), permission.getSelected() == 0, samples.folders(), exports.folders(), afterStop.getSelected() == 1 };
+    settings = { autosave.getSelected(), connect.getToggleState(), permission.getSelected() == 0, samples.folders(), exports.folders(), afterStop.getSelected() == 1, (motion::Setting) (movement.getSelected() - 1) };
     host.changed (settings);
     updateNotes();
 }
@@ -193,7 +199,7 @@ void SettingsPanel::resized()
     area.removeFromTop (margin);
     devices->setBounds (area);
     agentForm.setBounds (area);
-    savingForm.setBounds (area);
     playbackForm.setBounds (area);
+    generalForm.setBounds (area);
 }
 }

@@ -15,6 +15,11 @@ struct TimeAxis
     double origin = 0.0;                        // ticks at x = 0
 
     double toX (Ticks t) const                  { return ((double) t - origin) / ticksPerPixel; }
+
+    /** The pixel where something at this time is drawn. Always rounded the same way, so that things
+        keep their distances when the view scrolls by whole pixels. */
+    int pixelAt (Ticks t) const                 { return (int) std::floor (toX (t) + 0.500001); }
+
     Ticks toTicks (double x) const              { return (Ticks) std::llround (origin + x * ticksPerPixel); }
     double pixels (Ticks length) const          { return (double) length / ticksPerPixel; }
 

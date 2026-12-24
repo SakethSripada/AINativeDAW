@@ -11,6 +11,7 @@ namespace
 {
 const juce::String filePattern = juce::String ("*") + projectfile::extension;
 constexpr const char* placeSetting = "windowPlace";
+constexpr const char* hintsSetting = "hintsFollowed";
 
 juce::File recoveryFolder (const juce::PropertiesFile& settings)     { return settings.getFile().getSiblingFile ("Recovery"); }
 }
@@ -19,6 +20,7 @@ MainWindow::MainWindow (te::Engine& e, juce::PropertiesFile& s)
     : DocumentWindow ("AINativeDAW", ui::colour::ground, DocumentWindow::allButtons), engine (e), settingsFile (s), settings (loadSettings (s)), recovery (recoveryFolder (s), files),
       sounds (s.getFile().getSiblingFile ("Sounds.index")), player (e.getDeviceManager().deviceManager)
 {
+    ui::motion::apply (settings.motion);
     loadBrowser();
     sounds.addListener (this);
     agents.setSounds (&sounds);
@@ -87,6 +89,8 @@ void MainWindow::show (std::unique_ptr<Document> next, std::optional<Recovery::C
     host.browser.emplace (ui::BrowserView::Host { sounds, player, browser,
                                                   [this] (std::function<void (juce::File)> chosen) { chooseSoundFolder (std::move (chosen)); },
                                                   [this] { locateFiles(); } });
+    host.learnedHints = settingsFile.getValue (hintsSetting);
+    host.hintsLearned = [this] (const juce::String& learned) { settingsFile.setValue (hintsSetting, learned); };
     setContentOwned (new ui::MainView (document->session(), document->transport(), std::move (host)), false);
     if (hasKeyboardFocus (false)) view()->takeFocus();
     updateTitle();
@@ -155,6 +159,7 @@ void MainWindow::applySettings (const ui::Settings& next)
 {
     const auto before = std::exchange (settings, next);
     saveSettings (settingsFile, settings);
+    ui::motion::apply (settings.motion);
     if (settings.autosaveSeconds != before.autosaveSeconds) autosave->setInterval (settings.autosaveSeconds);
     if (settings.agentsMayConnect != before.agentsMayConnect) letAgentsConnect (settings.agentsMayConnect);
     agents.setPermission (settings.agentsMayApply ? ai::Permission::applyDirectly : ai::Permission::proposeOnly);

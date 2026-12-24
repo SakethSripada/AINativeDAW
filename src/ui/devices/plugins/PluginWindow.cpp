@@ -40,10 +40,14 @@ PluginWindow::PluginWindow (te::Plugin& p, std::unique_ptr<te::Plugin::EditorCom
     setBounds (display != nullptr ? wanted.constrainedWithin (display->userBounds.getSmallestIntegerContainer()) : wanted);
     isPlaced = true;
     addToDesktop();
-    if (canChangeWhatIsOnTop()) startTimer (250);
+    if (canChangeWhatIsOnTop()) window.frames().add (*this);
 }
 
-PluginWindow::~PluginWindow()               { editor.reset(); }
+PluginWindow::~PluginWindow()
+{
+    window.frames().remove (*this);
+    editor.reset();
+}
 
 void PluginWindow::close()                  { plugin.windowState->closeWindowExplicitly(); }
 
@@ -88,5 +92,10 @@ void PluginWindow::mouseDown (const juce::MouseEvent& e)    { dragger.startDragg
 void PluginWindow::mouseDrag (const juce::MouseEvent& e)    { dragger.dragComponent (this, e, nullptr); }
 
 /** Above our main window, but not above other programs. */
-void PluginWindow::timerCallback()          { setAlwaysOnTop (juce::Process::isForegroundProcess()); }
+void PluginWindow::frame (double seconds)
+{
+    if (std::abs (seconds - lastLook) < 0.25) return;
+    lastLook = seconds;
+    setAlwaysOnTop (juce::Process::isForegroundProcess());
+}
 }

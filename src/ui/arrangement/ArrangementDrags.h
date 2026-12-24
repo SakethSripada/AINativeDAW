@@ -21,5 +21,4 @@ std::unique_ptr<CanvasDrag> makeSliceDrag (ArrangementCanvas&, int clip);
 std::unique_ptr<CanvasDrag> makeMuteDrag (ArrangementCanvas&, int clip);
 std::unique_ptr<CanvasDrag> makeEraseDrag (ArrangementCanvas&);
 std::unique_ptr<CanvasDrag> makeMarqueeDrag (ArrangementCanvas&, const juce::MouseEvent&);
-std::unique_ptr<CanvasDrag> makePanDrag (ArrangementCanvas&);
 }

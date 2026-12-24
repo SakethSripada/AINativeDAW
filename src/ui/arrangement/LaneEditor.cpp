@@ -41,7 +41,7 @@ float LaneEditor::xOf (Ticks t) const       { return (float) canvas.state.axis.t
 
 float LaneEditor::yOf (const Lane& lane, float level) const
 {
-    const auto bottom = (float) (lane.bottom() - canvas.state.scrollY) - margin - 1.0f;
+    const auto bottom = (float) (lane.bottom() - canvas.state.top()) - margin - 1.0f;
     return bottom - level * ((float) ArrangementState::laneHeight - 2.0f * margin - 1.0f);
 }
 
@@ -54,13 +54,13 @@ float LaneEditor::levelAt (const Lane& lane, float y) const
 void LaneEditor::paint (juce::Graphics& g, juce::Rectangle<int> visible) const
 {
     for (auto& lane : canvas.layout.lanes())
-        if (lane.bottom() - canvas.state.scrollY > visible.getY() && lane.y - canvas.state.scrollY < visible.getBottom())
+        if (lane.bottom() - canvas.state.top() > visible.getY() && lane.y - canvas.state.top() < visible.getBottom())
             paintLane (g, lane, visible);
 }
 
 void LaneEditor::paintLane (juce::Graphics& g, const Lane& lane, juce::Rectangle<int> visible) const
 {
-    const juce::Rectangle<int> area (visible.getX(), lane.y - canvas.state.scrollY, visible.getWidth(), ArrangementState::laneHeight);
+    const juce::Rectangle<int> area (visible.getX(), lane.y - canvas.state.top(), visible.getWidth(), ArrangementState::laneHeight);
     const auto* track = workspace.scene.track (lane.channel);
     const auto tint = track != nullptr ? track->colour : colour::on;
     const auto& points = pointsOf (lane.key);
@@ -130,7 +130,7 @@ void LaneEditor::paintValue (juce::Graphics& g, const Lane& lane, const Automati
 {
     const auto text = textFor (lane.key, p.level);
     const int width = juce::roundToInt (textWidth (text, TextStyle::small)) + 10, x = juce::roundToInt (xOf (p.at));
-    const int y = juce::jlimit (lane.y - canvas.state.scrollY + 2, lane.bottom() - canvas.state.scrollY - 18, juce::roundToInt (yOf (lane, p.level)) - 8);
+    const int y = juce::jlimit (lane.y - canvas.state.top() + 2, lane.bottom() - canvas.state.top() - 18, juce::roundToInt (yOf (lane, p.level)) - 8);
     const auto area = juce::Rectangle<int> (x + 9 + width <= canvas.getWidth() ? x + 9 : x - 9 - width, y, width, 16);
     drawFloating (g, area.toFloat(), colour::menu, size::radiusItem);
     g.setColour (colour::text);

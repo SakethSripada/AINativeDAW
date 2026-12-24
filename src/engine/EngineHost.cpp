@@ -97,7 +97,16 @@ public:
         return window != nullptr && createWindow ? createWindow (window->plugin) : nullptr;
     }
 
+    // The engine tells its own user things like "Converted to submix track" in balloons and boxes.
+    // Here they answer nothing that anybody asked, and commands report what goes wrong themselves.
+    void showWarningAlert (const juce::String& title, const juce::String& message) override     { log (title + ": " + message); }
+    void showInfoMessage (const juce::String& message) override                                 { log (message); }
+    void showWarningMessage (const juce::String& message) override                              { log (message); }
+
     PluginWindowFactory createWindow;
+
+private:
+    static void log (const juce::String& message)       { juce::Logger::writeToLog ("Engine: " + message); }
 };
 }
 

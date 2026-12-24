@@ -46,15 +46,20 @@ private:
            quantise { "Quantise", Icon::none, "Quantise", Button::Face::solid },
            noteTools { "Note tools", Icon::none, "Tools", Button::Face::solid };
     SwingButton swing;
+    NotesCanvas canvas;
     TimeRuler ruler;
     KeyStrip keys;
-    NotesCanvas canvas;
     VelocityLane velocity;
     juce::ScrollBar vertical { true }, horizontal { false };
     EmptyState empty;
     AudioView audio;
     juce::Rectangle<int> magnetArea;
     int shownPattern = -1, shownChannel = -1;
+    Ticks shownLength = -1;
+
+    /** Where each lane of each pattern was looked at last, by pattern and track. */
+    struct Place { TimeAxis axis; double scrollY = 0.0; };
+    std::map<std::pair<int, int>, Place> places;
     bool needsFit = true;
 
     static constexpr int keysWidth = 64, rulerHeight = 24, laneHeight = 84;
@@ -64,8 +69,11 @@ private:
     void update();
     void updateAudio();
     void rebuildRows();
-    void showWholePattern();
+    Place wholePattern() const;
+    void updateLimits();
     void viewMoved();
+    void showGrid();
+    void notesChanged();
     void locate (Ticks);
 
     void sceneChanged (int parts) override;

@@ -27,6 +27,7 @@ private:
 
     const PatternItem* pattern() const      { return workspace.scene.pattern (workspace.selection.pattern()); }
     const NoteList& notes() const;
+    std::vector<NoteKey> selected() const   { return workspace.selection.notesIn (workspace.selection.pattern(), state.channel); }
 
     /** Changes the selected notes, leaves the others, and selects the result. */
     void change (const juce::String& label, const std::function<void (NoteList&)>&);

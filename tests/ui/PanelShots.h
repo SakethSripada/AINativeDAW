@@ -101,13 +101,13 @@ struct PanelShots
     {
         ui::Settings settings;
         settings.exportFolders = { pack, root };
-        for (const auto page : { ui::SettingsPanel::agents, ui::SettingsPanel::saving, ui::SettingsPanel::playback })
+        for (const auto page : { ui::SettingsPanel::agents, ui::SettingsPanel::playback, ui::SettingsPanel::general })
         {
             ui::SettingsPanel::Host host;
             host.agents = [] { return std::vector<std::string> { "agent" }; };
             ui::SettingsPanel panel (settings, std::move (host), std::make_unique<juce::Component>());
             panel.showPage (page);
-            save (panel, page == ui::SettingsPanel::agents ? "settings-agents" : page == ui::SettingsPanel::saving ? "settings-saving" : "settings-playback");
+            save (panel, page == ui::SettingsPanel::agents ? "settings-agents" : page == ui::SettingsPanel::playback ? "settings-playback" : "settings-general");
         }
 
         Exporter exporter;

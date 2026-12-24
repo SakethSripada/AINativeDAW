@@ -4,6 +4,7 @@
 #include "ui/browser/BrowserItem.h"
 #include "ui/controls/ValueControl.h"
 #include "ui/support/Workspace.h"
+#include "ui/support/timeline/Timeline.h"
 #include "ui/theme/Icons.h"
 
 namespace daw::ui
@@ -13,13 +14,13 @@ class TrackList final : public juce::Component, public HintSource, public DropRe
                         private Workspace::Listener
 {
 public:
-    TrackList (Workspace&, ArrangementState&, ArrangementLayout&, const LaneValues&);
+    TrackList (Workspace&, ArrangementState&, ArrangementLayout&, const LaneValues&, Timeline&);
     ~TrackList() override;
 
     std::function<void()> onLayoutChanged;          // a group folded or a height changed
     std::function<void (int channel)> onToggleAutomation;
-    std::function<void (const juce::MouseEvent&, const juce::MouseWheelDetails&)> onWheel;
 
+    void viewMoved()                                { picture.follow(); }
     void rename (int track);
     bool cancelDrag();
 
@@ -32,17 +33,18 @@ public:
     void mouseExit (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    void mouseMagnify (const juce::MouseEvent& e, float factor) override        { timeline.magnify (e, factor); }
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
     std::optional<Drop> dropAt (juce::Point<int>, const BrowserItems&) override;
 
 private:
-    enum class Part { none, name, arm, mute, solo, fader, fold, edge, automation };
+    enum class Part { none, name, arm, mute, solo, fader, fold, edge, automation, silence };
 
     /** Where the parts of one header are, in this component's coordinates. */
     struct Places
     {
-        juce::Rectangle<int> row, icon, name, arm, mute, solo, fader, level, fold, automation, meter;
-        Places (const ArrangementLayout::Row&, const TrackItem&, int scrollY, int width);
+        juce::Rectangle<int> row, icon, name, arm, mute, solo, fader, level, fold, automation, silence, meter;
+        Places (const ArrangementLayout::Row&, const TrackItem&, commands::Silence, int scrollY, int width);
         static juce::Rectangle<int> meterOf (juce::Rectangle<int> row);
         Part at (juce::Point<int>) const;
     };
@@ -53,6 +55,8 @@ private:
     ArrangementState& state;
     ArrangementLayout& layout;
     const LaneValues& values;
+    Timeline& timeline;
+    KeptPicture& picture;                           // belongs to this component
     Hovered hovered, pressed;
     ValueSpec levelSpec = ValueSpec::level ("Level");
     FineDrag faderDrag;
@@ -67,6 +71,10 @@ private:
     std::map<int, juce::String> drawnValues;        // of the lanes, by height in the content
     AutomationKey hoveredLane;
 
+    Places placesOf (const ArrangementLayout::Row& r, const TrackItem& t) const     { return { r, t, workspace.scene.silenceOf (t.number), state.top(), getWidth() }; }
+    void cure (int track);
+    void unsoloAll();
+    juce::String cureOf (int track) const;
     Hovered find (juce::Point<int>) const;
     juce::Rectangle<int> areaOf (const ArrangementLayout::Lane&) const;
     void paintLane (juce::Graphics&, const ArrangementLayout::Lane&);

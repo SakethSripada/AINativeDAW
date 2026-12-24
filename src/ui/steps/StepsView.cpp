@@ -5,19 +5,20 @@
 namespace daw::ui
 {
 StepsView::StepsView (Workspace& w)
-    : workspace (w), patternActions (w), patternBar (w), swing (w), canvas (w, layout, scrollX),
-      velocity (w, [this] (Ticks t) { return stemOf (t); })
+    : workspace (w), patternActions (w), patternBar (w), swing (w), canvas (w, layout, axis, scrollY),
+      velocity (w, canvas.timeline, [this] (Ticks t) { return stemOf (t); })
 {
     setTitle ("Steps");
     setOpaque (true);
 
-    for (auto* c : std::initializer_list<juce::Component*> { &patternBar, &lengthChoice, &stepChoice, &swing, &viewport, &velocity, &horizontal }) addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<juce::Component*> { &patternBar, &lengthChoice, &stepChoice, &swing, &canvas, &velocity, &vertical, &horizontal }) addAndMakeVisible (c);
     addChildComponent (empty);
-    viewport.setViewedComponent (&canvas, false);
-    viewport.setScrollBarsShown (true, false);
-    viewport.setScrollBarThickness (12);
-    horizontal.setAutoHide (true);
-    horizontal.addListener (this);
+    for (auto* bar : { &vertical, &horizontal })
+    {
+        bar->setAutoHide (true);
+        bar->addListener (this);
+    }
+    canvas.timeline.onMoved = [this] { viewMoved(); };
     canvas.onRename = [this] (int track) { if (onRenameTrack) onRenameTrack (track); };
 
     stepChoice.setItems ({ { 1920, "1/8" }, { 1280, "1/8T" }, { 960, "1/16" }, { 640, "1/16T" }, { 480, "1/32" } });
@@ -26,11 +27,13 @@ StepsView::StepsView (Workspace& w)
 
     workspace.addListener (this);
     workspace.selection.addListener (this);
+    workspace.clock.add (*this);
     update();
 }
 
 StepsView::~StepsView()
 {
+    workspace.clock.remove (*this);
     workspace.selection.removeListener (this);
     workspace.removeListener (this);
 }
@@ -46,7 +49,7 @@ float StepsView::stemOf (Ticks t) const
             repeats = juce::jmax (1, (int) std::count_if (lane->second.begin(), lane->second.end(), [&] (auto& n) { return steps::indexOf (n.start, layout.step) == step; }));
 
     const auto within = (float) (t - step * layout.step) / (float) layout.step + 0.5f / (float) repeats;
-    return (float) (layout.xOf (step) - scrollX) + (float) layout.cellWidth * within;
+    return (float) (layout.xOf (step) - canvas.scrollX()) + (float) layout.cellWidth * within;
 }
 
 void StepsView::sceneChanged (int parts)
@@ -54,7 +57,8 @@ void StepsView::sceneChanged (int parts)
     if (parts == Scene::clips)
     {
         patternBar.update();
-        return repaint (getLocalBounds().removeFromTop (size::toolbar));    // how often it is used
+        if (usageText (workspace, shownPattern) != shownUsage) repaint (getLocalBounds().removeFromTop (size::toolbar));
+        return;
     }
 
     if (parts == Scene::mixer) return canvas.repaint();
@@ -78,7 +82,7 @@ void StepsView::update()
     layout.length = isOpen ? p->length : 0;
     layout.bar = workspace.scene.barIn (shownPattern);
 
-    for (auto* c : std::initializer_list<juce::Component*> { &lengthChoice, &stepChoice, &swing, &viewport, &velocity, &horizontal }) c->setVisible (isOpen);
+    for (auto* c : std::initializer_list<juce::Component*> { &lengthChoice, &stepChoice, &swing, &canvas, &velocity, &vertical, &horizontal }) c->setVisible (isOpen);
 
     if (isOpen)
     {
@@ -120,16 +124,17 @@ void StepsView::paint (juce::Graphics& g)
 
     // The rows cover their own place, which is most of the body.
     if (shownPattern == 0) return g.fillRect (body);
-    g.fillRect (body.withLeft (viewport.getX() + canvas.getWidth()));
+    g.fillRect (body.withLeft (canvas.getRight()));
     g.setColour (colour::text2);
     drawText (g, "Length", TextStyle::body, lengthLabel);
     drawText (g, "Step", TextStyle::body, stepLabel);
-    drawText (g, usageText (workspace, shownPattern), TextStyle::body, toolbar.withTrimmedRight (size::inset).withLeft (swing.getRight() + 12), juce::Justification::centredRight);
+    shownUsage = usageText (workspace, shownPattern);
+    drawText (g, shownUsage, TextStyle::body, toolbar.withTrimmedRight (size::inset).withLeft (swing.getRight() + 12), juce::Justification::centredRight);
 
     g.setColour (colour::grouped);
-    g.fillRect (toolbar.withY (viewport.getBottom()).withHeight (laneGap).withLeft (laneHeader.getRight()));
+    g.fillRect (toolbar.withY (canvas.getBottom()).withHeight (laneGap).withLeft (laneHeader.getRight()));
     g.setColour (colour::panel);
-    g.fillRect (laneHeader.withTop (viewport.getBottom()));
+    g.fillRect (laneHeader.withTop (canvas.getBottom()));
     g.setColour (colour::text);
     drawText (g, "Velocity", TextStyle::body, laneHeader.reduced (size::inset, 0).withHeight (26));
 
@@ -161,35 +166,70 @@ void StepsView::resized()
     auto lane = area.removeFromBottom (laneSpace);
     laneHeader = lane.removeFromLeft (StepsCanvas::headerWidth);
     velocity.setBounds (lane);
-    viewport.setBounds (area.withTrimmedBottom (laneGap));
+    area.removeFromBottom (laneGap);
 
-    layout.fitTo (juce::jmax (1, viewport.getMaximumVisibleWidth() - StepsCanvas::headerWidth));
-    const int shown = juce::jmax (1, viewport.getMaximumVisibleWidth() - StepsCanvas::headerWidth);
-    scrollX = juce::jlimit (0, juce::jmax (0, layout.totalWidth() - shown), scrollX);
-    horizontal.setRangeLimits (0.0, juce::jmax (shown, layout.totalWidth()), juce::dontSendNotification);
-    horizontal.setCurrentRange (scrollX, shown, juce::dontSendNotification);
-    horizontal.setBounds (area.removeFromBottom (12).withTrimmedLeft (StepsCanvas::headerWidth));
-    canvas.setSize (viewport.getMaximumVisibleWidth(), juce::jmax (canvas.idealHeight(), viewport.getHeight()));
-    canvas.repaint();
+    const bool needsBar = canvas.idealHeight() > area.getHeight();
+    vertical.setBounds (needsBar ? area.removeFromRight (scrollBarSize) : juce::Rectangle<int>());
+    canvas.setBounds (area);
+    horizontal.setBounds (area.removeFromBottom (scrollBarSize).withTrimmedLeft (StepsCanvas::headerWidth));
+    viewMoved();
 }
 
-void StepsView::scrollBarMoved (juce::ScrollBar*, double start)
+/** What the view may show, for steps of this length and as many rows as there are. */
+void StepsView::updateLimits()
 {
-    scrollX = juce::roundToInt (start);
+    auto& view = canvas.timeline.view;
+    const int width = juce::jmax (1, canvas.getWidth() - StepsCanvas::headerWidth);
+    const auto step = (double) layout.step;
+    view.finest = step / StepLayout::widestZoomed;
+    view.coarsest = step / StepLayout::narrowWidth;
+    view.maxY = juce::jmax (0, canvas.idealHeight() - canvas.getHeight());
+    view.end = ViewMotion::End { (double) layout.length, (double) StepLayout::inset, (double) width };
+
+    if (isFitted)
+    {
+        const double x = axis.origin / axis.ticksPerPixel;
+        layout.fitTo (width);
+        axis.ticksPerPixel = step / layout.cellWidth;
+        axis.origin = x * axis.ticksPerPixel;
+    }
+
+    const int most = juce::jmax (0, layout.totalWidth() - width);
+    if (canvas.scrollX() > most) axis.origin = most * axis.ticksPerPixel;
+    scrollY = juce::jlimit (0.0, view.maxY, scrollY);
+}
+
+void StepsView::viewMoved()
+{
+    // Only a zoom gives cells another width than the view has worked out for them.
+    if (canvas.timeline.view.isZooming() || axis.ticksPerPixel != (double) layout.step / layout.cellWidth)
+    {
+        if (shownScale > 0.0 && axis.ticksPerPixel != shownScale) isFitted = false;
+        layout.cellWidth = StepShape (layout).cellWidth (axis.ticksPerPixel);
+    }
+
+    updateLimits();
+    shownScale = axis.ticksPerPixel;
+    const int shown = juce::jmax (1, canvas.getWidth() - StepsCanvas::headerWidth);
+    horizontal.setRangeLimits (0.0, juce::jmax (shown, layout.totalWidth()), juce::dontSendNotification);
+    horizontal.setCurrentRange (canvas.scrollX(), shown, juce::dontSendNotification);
+    vertical.setRangeLimits (0.0, juce::jmax (canvas.getHeight(), canvas.idealHeight()), juce::dontSendNotification);
+    vertical.setCurrentRange (scrollY, canvas.getHeight(), juce::dontSendNotification);
     canvas.repaint();
     velocity.repaint();
 }
 
-void StepsView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
+void StepsView::scrollBarMoved (juce::ScrollBar* bar, double start)
 {
-    const auto across = wheel.deltaX != 0.0f ? wheel.deltaX : e.mods.isShiftDown() ? wheel.deltaY : 0.0f;
-    if (across != 0.0f) horizontal.setCurrentRangeStart (horizontal.getCurrentRangeStart() - across * 200.0);
+    if (bar == &vertical) scrollY = start; else axis.origin = start * axis.ticksPerPixel;
+    viewMoved();
 }
 
 //==============================================================================
 bool StepsView::canPerform (Action a) const
 {
     if (a == Action::finerGrid || a == Action::coarserGrid) return true;
+    if (a == Action::zoomIn || a == Action::zoomOut || a == Action::zoomToFit) return shownPattern != 0;
     if (a == Action::remove || a == Action::nudgeLeft || a == Action::nudgeRight)
     {
         const auto* p = workspace.scene.pattern (shownPattern);
@@ -210,6 +250,17 @@ void StepsView::performAction (Action a)
         layout.step = a == Action::finerGrid ? juce::jmax<Ticks> (480, layout.step / 2) : juce::jmin<Ticks> (1920, layout.step * 2);
         update();
     }
+    else if (a == Action::zoomIn || a == Action::zoomOut)
+    {
+        canvas.timeline.zoomAround ((canvas.getWidth() - StepsCanvas::headerWidth) / 2.0, a == Action::zoomIn ? 1.5 : 1.0 / 1.5);
+    }
+    else if (a == Action::zoomToFit)
+    {
+        isFitted = true;
+        canvas.timeline.view.stop();
+        updateLimits();
+        viewMoved();
+    }
     else if (a == Action::remove && p != nullptr)
     {
         setNotes (workspace, shownPattern, "Clear steps", { { track, {} } });
@@ -224,5 +275,5 @@ void StepsView::performAction (Action a)
     }
 }
 
-bool StepsView::stepBack()      { return canvas.cancelDrag() || velocity.cancelDrag(); }
+bool StepsView::stepBack()      { return canvas.cancelDrag(); }
 }

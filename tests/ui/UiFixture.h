@@ -8,13 +8,14 @@
 namespace daw::test
 {
 /** The whole interface on a project, without a window on the screen. Mouse events are given
-    to components directly and frames are run by hand. */
+    to components directly and frames are run by hand. Nothing glides, unless a test asks for it. */
 struct UiFixture
 {
     explicit UiFixture (const std::string& script = {})
         : engine (createEngine ("AINativeDAW-tests")), session (createProject (*engine)), transport (session.project())
     {
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        ui::motion::isReduced = true;
         if (! script.empty())
             if (const auto done = session.run (script, {}); ! done) problem = done.error().message;
         ui::MainView::Host host;
@@ -36,17 +37,26 @@ struct UiFixture
                  &c, &c, now, downAt.toFloat(), now, clicks, at != downAt };
     }
 
+    /** One refresh of the screen. */
+    static void frame (double length = 1.0 / 60.0)
+    {
+        static double now = 1000.0;
+        juce::SharedResourcePointer<ui::FrameClock> clock;
+        clock->tick (now += length);
+    }
+
     static void click (juce::Component& c, juce::Point<int> at, int modifiers = juce::ModifierKeys::leftButtonModifier)
     {
         c.mouseDown (event (c, at, at, modifiers));
         c.mouseUp (event (c, at, at, modifiers));
     }
 
+    /** Unless it is released, what it has come to is shown by the next frame, which is run here. */
     static void drag (juce::Component& c, juce::Point<int> from, juce::Point<int> to, int modifiers = juce::ModifierKeys::leftButtonModifier, bool shouldRelease = true)
     {
         c.mouseDown (event (c, from, from, modifiers));
         for (int i = 1; i <= 8; ++i) c.mouseDrag (event (c, from + (to - from) * i / 8, from, modifiers));
-        if (shouldRelease) c.mouseUp (event (c, to, from, modifiers));
+        if (shouldRelease) c.mouseUp (event (c, to, from, modifiers)); else frame();
     }
 
     /** The first component of a type inside another. */

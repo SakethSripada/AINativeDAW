@@ -1,6 +1,7 @@
 #include "DemoSong.h"
 #include "PanelShots.h"
 #include "PartsPage.h"
+#include "TimelineBench.h"
 #include "UiFixture.h"
 #include "commands/ClipCommands.h"
 #include "commands/PatternCommands.h"
@@ -15,6 +16,7 @@
 
 /** daw_ui_bench shots <folder>     draws the views of a small song at twice the size
     daw_ui_bench                    times painting of a large project at 1600 x 1000, in both pixel densities
+    daw_ui_bench hand               times scrolling, zooming and dragging in that project, a frame at a time
     daw_ui_bench kit                times the shapes of Surface.h that views draw by the hundred
     daw_ui_bench devices            times painting the view of each built-in device
     daw_ui_bench areas              times painting each editor, the arrangement and the window by themselves
@@ -180,6 +182,15 @@ int runBenchmark()
     if (! ui->problem.empty()) { std::cerr << ui->problem << "\n"; return 1; }
 
     return measureAll (*ui, 1.0f) && measureAll (*ui, 2.0f) ? 0 : 1;
+}
+
+int measureByHand()
+{
+    UiFixture ui { largeSong (100, 5000) };
+    if (! ui.problem.empty()) { std::cerr << ui.problem << "\n"; return 1; }
+    ui.view->setSize (1600, 1000);
+    TimelineBench (ui).run();
+    return 0;
 }
 
 /** An empty view of the usual size to draw on. */
@@ -501,7 +512,7 @@ automation.set(master.vol, '1=0dB 53=0dB~.3 57=-60dB'))", {}); ! done) { std::ce
     save (view, folder.getChildFile ("notes-docked.png"));
     view.editors().setMaximised (true);
     std::vector<ui::NoteKey> chord;
-    for (auto& n : w.scene.pattern (w.selection.pattern())->notes.at (9)) if (n.start == 15360 * 2) chord.push_back ({ 9, n.start, n.pitch });
+    for (auto& n : w.scene.pattern (w.selection.pattern())->notes.at (9)) if (n.start == 15360 * 2) chord.push_back ({ w.selection.pattern(), 9, n.start, n.pitch });
     w.selection.setNotes (chord);
     save (view, folder.getChildFile ("notes.png"));
     view.editors().setMaximised (false);
@@ -548,6 +559,7 @@ int main (int argc, char** argv)
 {
     daw::MessageThread messageThread;
     if (argc == 3 && juce::String (argv[1]) == "shots") return daw::test::saveShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
+    if (argc == 2 && juce::String (argv[1]) == "hand") return daw::test::measureByHand();
     if (argc == 2 && juce::String (argv[1]) == "kit") return daw::test::measureKit();
     if (argc == 2 && juce::String (argv[1]) == "devices") return daw::test::measureDevices();
     if (argc == 2 && juce::String (argv[1]) == "areas") return daw::test::measureAreas();

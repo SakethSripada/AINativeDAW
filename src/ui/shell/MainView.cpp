@@ -54,6 +54,11 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     addAndMakeVisible (dropGuide);
     dropGuide.onHint = [this] (const juce::String& text) { hints.say (text, false); };
 
+    addChildComponent (playTip);
+    workspace.hints.setLearned (host.learnedHints);
+    workspace.hints.onLearned = [this] { if (host.hintsLearned) host.hintsLearned (workspace.hints.learned()); };
+    workspace.hints.addListener (this);
+
     commands.registerAllCommandsForTarget (this);
     commands.setFirstCommandTarget (this);
     addKeyListener (commands.getKeyMappings());
@@ -75,6 +80,7 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
 
 MainView::~MainView()
 {
+    workspace.hints.removeListener (this);
     if (review != nullptr) review->removeListener (this);
     auto& edit = workspace.session.project().edit();
     for (auto* window : te::PluginWindowState::getAllWindows (edit)) window->closeWindowExplicitly();
@@ -166,6 +172,8 @@ void MainView::dockChanged()
     const bool isLost = focused != &arrangement && focused != dock.currentPane() && focused != browserView.get();
     if (isLost || (dock.isMaximisedNow() && focused == &arrangement)) focus (dock.currentPane());
     dock.setPaneHasFocus (focused == dock.currentPane());
+    workspace.hints.setEditor (dock.isOpenNow() ? std::optional (dock.current()) : std::nullopt);
+    hints.refresh();
     commands.commandStatusChanged();
 }
 
@@ -202,7 +210,7 @@ void MainView::frame (double seconds)
     hints.setStatus ({ status.sampleRate, status.latencyMs, status.load, status.blockSize });
 
     if (status.problem.isEmpty()) deviceBar.hide();
-    else                          deviceBar.show ("No sound: " + status.problem, { { "Choose device", [this] { perform (Action::settings); } } });
+    else                          deviceBar.show (status.problem, { { "Choose", [this] { perform (Action::settings); } } });
 }
 
 /** Says in the hint bar what an agent has just done or proposed, for when the panel is closed. */
@@ -217,6 +225,22 @@ void MainView::reviewChanged()
     const auto& steps = workspace.session.undoableSteps();
     if (const int now = workspace.session.revision(); std::exchange (revisionSeen, now) < now && ! steps.empty() && steps.back().revision == now && steps.back().author != "user")
         hints.say (toJuce (steps.back().author + ": " + steps.back().label), false);
+}
+
+void MainView::hintChanged()
+{
+    if (! workspace.hints.shows (Hints::Topic::spacePlays)) return playTip.hide();
+    const auto play = getLocalArea (&transportBar, transportBar.playArea());
+    playTip.show (Hints::textOf (Hints::Topic::spacePlays), { play.getX() - 8, play.getBottom() + 30 });       // below the button
+}
+
+/** For one round of listening to how fast the interface feels. One of these becomes the table. */
+void MainView::showPaceMenu()
+{
+    juce::PopupMenu menu;
+    for (const auto [name, pace] : { std::pair ("Quicker", 0.7), std::pair ("As designed", 1.0), std::pair ("Slower", 1.4) })
+        menu.addItem (name, true, motion::pace == pace, [pace = pace] { motion::pace = pace; });
+    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
 }
 
 void MainView::renameTrack (int number)

@@ -34,7 +34,7 @@ bool NoteActions::canPerform (Action a) const
         case Action::octaveUp:
         case Action::octaveDown:
         case Action::shorter:
-        case Action::longer:        return ! workspace.selection.notes().empty();
+        case Action::longer:        return ! selected().empty();
 
         default:                    return false;
     }
@@ -44,11 +44,11 @@ void NoteActions::change (const juce::String& label, const std::function<void (N
 {
     const auto* p = pattern();
     if (p == nullptr) return;
-    auto parts = edits::take (notes(), workspace.selection.notes());
+    auto parts = edits::take (notes(), selected());
     const bool hadSelection = ! parts.chosen.empty();
     if (! hadSelection) std::swap (parts.chosen, parts.others);
     edit (parts.chosen);
-    auto keys = edits::keysOf (parts.chosen, state.channel);
+    auto keys = edits::keysOf (parts.chosen, workspace.selection.pattern(), state.channel);
     if (setNotes (workspace, p->number, label, { { state.channel, edits::join (std::move (parts)) } }) && hadSelection) workspace.selection.setNotes (std::move (keys));
 }
 
@@ -58,7 +58,7 @@ void NoteActions::add (const juce::String& label, NoteList added)
     if (p == nullptr) return;
     std::erase_if (added, [&] (auto& n) { return n.start >= p->length; });
     if (added.empty()) return workspace.report ({ "there is no room for the notes before the end of the pattern" });
-    auto keys = edits::keysOf (added, state.channel);
+    auto keys = edits::keysOf (added, workspace.selection.pattern(), state.channel);
     if (setNotes (workspace, p->number, label, { { state.channel, edits::join ({ std::move (added), notes() }) } })) workspace.selection.setNotes (std::move (keys));
 }
 
@@ -76,8 +76,8 @@ void NoteActions::perform (Action a)
 {
     const auto* p = pattern();
     if (p == nullptr) return;
-    const auto step = juce::jmax<Ticks> (state.grid, notation::ticksPerBeat / 16), length = p->length;
-    const auto chosen = [&] { return edits::take (notes(), workspace.selection.notes()).chosen; };
+    const auto step = juce::jmax<Ticks> (state.step (workspace.scene.barIn (p->number)), notation::ticksPerBeat / 16), length = p->length;
+    const auto chosen = [&] { return edits::take (notes(), selected()).chosen; };
 
     // Folded to the key, up and down go to the next pitch of the scale.
     const auto shiftRows = [&] (int rows)
@@ -116,8 +116,13 @@ void NoteActions::perform (Action a)
 
         case Action::remove:
         {
-            auto kept = edits::take (notes(), workspace.selection.notes()).others;
-            if (setNotes (workspace, p->number, "Delete notes", { { state.channel, std::move (kept) } })) workspace.selection.setNotes ({});
+            auto kept = edits::take (notes(), selected()).others;
+            if (setNotes (workspace, p->number, "Delete notes", { { state.channel, std::move (kept) } }))
+            {
+                workspace.selection.setNotes ({});
+                workspace.hints.noteRemoved();
+            }
+
             break;
         }
 
@@ -130,7 +135,7 @@ void NoteActions::perform (Action a)
         }
 
         case Action::paste:         paste(); break;
-        case Action::selectAll:     workspace.selection.setNotes (edits::keysOf (notes(), state.channel)); break;
+        case Action::selectAll:     workspace.selection.setNotes (edits::keysOf (notes(), workspace.selection.pattern(), state.channel)); break;
         case Action::selectNone:    workspace.selection.setNotes ({}); break;
         case Action::nudgeLeft:     change ("Move notes", [=] (NoteList& list) { edits::move (list, -step, 0, length); }); break;
         case Action::nudgeRight:    change ("Move notes", [=] (NoteList& list) { edits::move (list, step, 0, length); }); break;

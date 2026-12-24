@@ -16,8 +16,8 @@ std::vector<Segmented::Option> toolOptions()
 }
 
 NotesView::NotesView (Workspace& w)
-    : workspace (w), patternActions (w), noteActions (w, state), patternBar (w), tools ("Tool", toolOptions()), swing (w), ruler (w.scene, state.axis),
-      keys (w, state), canvas (w, state), velocity (w, [this] (Ticks t) { return (float) state.axis.toX (t) + 3.0f + (float) laneLead; }), audio (w)
+    : workspace (w), patternActions (w), noteActions (w, state), patternBar (w), tools ("Tool", toolOptions()), swing (w), canvas (w, state), ruler (w.scene, canvas.timeline, state.axis),
+      keys (w, state, canvas.timeline), velocity (w, canvas.timeline, [this] (Ticks t) { return (float) state.axis.toX (t) + 3.0f + (float) laneLead; }), audio (w)
 {
     setTitle ("Notes");
     setOpaque (true);
@@ -28,14 +28,14 @@ NotesView::NotesView (Workspace& w)
     addChildComponent (empty);
     addChildComponent (audio);
 
-    canvas.onViewMoved = [this] { viewMoved(); };
-    ruler.onWheel = [this] (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) { canvas.mouseWheelMove (e.getEventRelativeTo (&canvas), wheel); };
+    canvas.timeline.onMoved = [this] { viewMoved(); };
+    ruler.grid = [this] { return state.step (canvas.bar()); };
     ruler.onLocate = [this] (Ticks t) { locate (t); };
     ruler.showsLoop = false;
 
     laneChoice.onChange = [this] (int track) { workspace.selection.setTrack (track); };
     tools.onChange = [this] (int i) { workspace.setTool ((Tool) i); };
-    snapChoice.onChange = [this] (int id) { state.grid = id == snapOffId ? 0 : id; ruler.grid = state.grid; canvas.repaint(); };
+    snapChoice.onChange = [this] (int id) { state.grid = gridOf (id); showGrid(); };
     keyChoice.onChange = [this] (int id) { workspace.setProperty ({ Kind::song, 0 }, "key", id == noKeyId ? juce::String() : allKeys()[(std::size_t) id - 1].toText()); };
     fold.setTooltip (tooltipFor (Action::foldToScale) + "\nHides the rows outside the key");
     fold.onClick = [this] { performAction (Action::foldToScale); };
@@ -53,11 +53,10 @@ NotesView::NotesView (Workspace& w)
     std::vector<Dropdown::Item> keyItems { { noKeyId, "No key" } };
     for (int i = 0; auto& k : allKeys()) keyItems.push_back ({ ++i, k.name(), {}, i == 1 });
     keyChoice.setItems (std::move (keyItems));
-    std::vector<Dropdown::Item> grids { { snapOffId, "Off" } };
-    for (auto& g : gridChoices (workspace.scene.bar())) if (g.ticks <= workspace.scene.bar()) grids.push_back ({ (int) g.ticks, g.name, {}, grids.size() == 1 });
+    std::vector<Dropdown::Item> grids { { snapOffId, "Off" }, { adaptiveId, "Adaptive" } };
+    for (auto& g : gridChoices (workspace.scene.bar())) if (g.ticks <= workspace.scene.bar()) grids.push_back ({ (int) g.ticks, g.name, {}, grids.size() == 2 });
     snapChoice.setItems (std::move (grids));
-    snapChoice.setSelected ((int) state.grid);
-    ruler.grid = state.grid;
+    snapChoice.setSelected (gridId (state.grid));
 
     vertical.addListener (this);
     horizontal.addListener (this);
@@ -91,8 +90,11 @@ void NotesView::update()
     updateAudio();
     const auto* p = pattern();
     const bool isOpen = p != nullptr;
-    const bool isOther = (isOpen ? p->number : 0) != shownPattern || workspace.currentLane() != shownChannel;
-    shownPattern = isOpen ? p->number : 0;
+    const int number = isOpen ? p->number : 0;
+    const bool isOtherPattern = number != shownPattern, isOther = isOtherPattern || workspace.currentLane() != shownChannel;
+    if (isOther && shownPattern > 0 && ! needsFit) places[{ shownPattern, shownChannel }] = { canvas.timeline.view.target(), state.scrollY };
+    const bool hadLanes = laneChoice.isVisible(), wasOpen = canvas.isVisible();
+    shownPattern = number;
     shownChannel = state.channel = workspace.currentLane();
     state.key = MusicalKey::parse (workspace.scene.key());
 
@@ -135,50 +137,99 @@ void NotesView::update()
     swing.update();
     noteTools.setEnabled (isOpen && ! canvas.notes().empty());
     velocity.setChannel (state.channel);
-    velocity.repaint();
     rebuildRows();
-    if (isOther) needsFit = true;
-    resized();
+
+    if (isOther)
+    {
+        canvas.timeline.cancel();
+        canvas.timeline.view.stop();
+        if (const auto seen = places.find ({ shownPattern, shownChannel }); seen != places.end())
+        {
+            state.axis = seen->second.axis;
+            state.scrollY = seen->second.scrollY;
+            needsFit = false;
+        }
+        else needsFit = true;
+    }
+
+    if (isOther || laneChoice.isVisible() != hadLanes || isOpen != wasOpen || empty.isVisible())
+    {
+        resized();
+        repaint();
+    }
+
+    const auto length = isOpen ? p->length : 0;
+    if (std::exchange (shownLength, length) != length) { updateLimits(); ruler.repaint(); }
+    notesChanged();
 }
 
+void NotesView::notesChanged()
+{
+    if (const auto width = canvas.notesChanged(); ! width.isEmpty()) velocity.repaint (width.getStart() + laneLead - 8, 0, width.getLength() + 16, velocity.getHeight());
+}
+
+void NotesView::showGrid()
+{
+    snapChoice.setSelected (gridId (state.grid));
+    canvas.repaint();
+    repaint (magnetArea);
+}
+
+/** Which pitches have a row. The pitch in the middle stays where it is, to the pixel. */
 void NotesView::rebuildRows()
 {
     std::vector<int> used;
     for (auto& n : canvas.notes()) used.push_back (n.pitch);
-    const int middle = state.rows.pitchAt (state.scrollY + canvas.getHeight() / 2);
-    state.rows.rebuild (state.isFolded ? state.key : std::nullopt, used);
-    if (state.rows.isShown (middle)) state.scrollY = state.rows.yOf (middle) - canvas.getHeight() / 2;
+    auto rows = state.rows;
+    rows.rebuild (state.isFolded ? state.key : std::nullopt, used);
+    if (rows.pitches() == state.rows.pitches()) return;
+
+    const double middle = state.scrollY + canvas.getHeight() / 2.0;
+    int pitch = state.rows.pitchAt ((int) middle);
+    const double inside = middle - state.rows.yOf (pitch);
+    while (! rows.isShown (pitch) && pitch > 0) --pitch;
+    if (rows.isShown (pitch)) state.scrollY = rows.yOf (pitch) + inside - canvas.getHeight() / 2.0;
+    state.rows = rows;
+    canvas.repaint();
+    viewMoved();
 }
 
-void NotesView::showWholePattern()
+NotesView::Place NotesView::wholePattern() const
 {
     const auto* p = pattern();
-    if (p == nullptr || canvas.getWidth() < 50) return;
-    needsFit = false;
-    state.axis.fit (0, juce::jmax (p->length, workspace.scene.barIn (workspace.selection.pattern())), canvas.getWidth() - 40.0, NotesState::finest, NotesState::coarsest);
+    if (p == nullptr) return { state.axis, state.scrollY };
+    Place place { state.axis, 0.0 };
+    place.axis.fit (0, juce::jmax (p->length, canvas.bar()), canvas.getWidth() - 40.0, NotesState::finest, NotesState::coarsest);
 
-    // Centred on the notes, or on the pitch the track's sound starts from.
+    // Centered on the notes, or on the pitch the track's sound starts from.
     int low = 60, high = 60;
     if (const auto* t = workspace.scene.track (state.channel)) low = high = t->root;
     const auto& list = canvas.notes();
     if (! list.empty()) low = 127, high = 0;
     for (auto& n : list) { low = juce::jmin (low, n.pitch); high = juce::jmax (high, n.pitch); }
-    const int middle = juce::jlimit (0, 127, (low + high) / 2);
-    int shown = middle;
+    int shown = juce::jlimit (0, 127, (low + high) / 2);
     while (! state.rows.isShown (shown) && shown > 0) --shown;
-    state.scrollY = state.rows.yOf (shown) + state.rows.height / 2 - canvas.getHeight() / 2;
+    place.scrollY = state.rows.yOf (shown) + (state.rows.height - canvas.getHeight()) / 2.0;
+    return place;
 }
 
-void NotesView::viewMoved()
+void NotesView::updateLimits()
 {
-    state.scrollY = juce::jlimit (0, juce::jmax (0, state.rows.totalHeight() - canvas.getHeight()), state.scrollY);
+    canvas.timeline.view.maxY = juce::jmax (0, state.rows.totalHeight() - canvas.getHeight());
+    state.scrollY = juce::jlimit (0.0, canvas.timeline.view.maxY, state.scrollY);
     vertical.setRangeLimits (0.0, state.rows.totalHeight(), juce::dontSendNotification);
     vertical.setCurrentRange (state.scrollY, canvas.getHeight(), juce::dontSendNotification);
     const auto* p = pattern();
     const double shown = canvas.getWidth() * state.axis.ticksPerPixel;
     horizontal.setRangeLimits (0.0, juce::jmax ((double) (p != nullptr ? p->length : 0) + 40.0 * state.axis.ticksPerPixel, state.axis.origin + shown), juce::dontSendNotification);
     horizontal.setCurrentRange (state.axis.origin, shown, juce::dontSendNotification);
-    for (auto* c : std::initializer_list<juce::Component*> { &canvas, &keys, &ruler, &velocity }) c->repaint();
+}
+
+void NotesView::viewMoved()
+{
+    updateLimits();
+    for (auto* c : std::initializer_list<juce::Component*> { &keys, &ruler, &velocity }) c->repaint();
+    canvas.viewMoved();
 }
 
 //==============================================================================
@@ -225,7 +276,7 @@ void NotesView::resized()
     bar.removeFromLeft (size::groupGap);
     magnetArea = bar.removeFromLeft (14);
     bar.removeFromLeft (6);
-    snapChoice.setBounds (bar.removeFromLeft (64));
+    snapChoice.setBounds (bar.removeFromLeft (80));
     bar.removeFromLeft (size::groupGap);
     keyChoice.setBounds (bar.removeFromLeft (86));
     bar.removeFromLeft (size::relatedGap);
@@ -244,13 +295,20 @@ void NotesView::resized()
     keys.setBounds (area.removeFromLeft (keysWidth));
 
     // What was in the middle stays there when the view grows or shrinks.
-    state.scrollY += (canvas.getHeight() - area.getHeight()) / 2;
+    state.scrollY += (canvas.getHeight() - area.getHeight()) / 2.0;
     canvas.setBounds (area);
     vertical.setBounds (area.removeFromRight (12));
     horizontal.setBounds (area.removeFromBottom (12));
-    if (needsFit) showWholePattern();
+
+    if (needsFit && pattern() != nullptr && canvas.getWidth() >= 50)
+    {
+        needsFit = false;
+        const auto place = wholePattern();
+        state.axis = place.axis;
+        state.scrollY = place.scrollY;
+    }
+
     viewMoved();
-    repaint();
 }
 
 //==============================================================================
@@ -259,6 +317,7 @@ void NotesView::sceneChanged (int parts)
     if (parts == Scene::mixer) return;
     updateAudio();
     if (parts == Scene::clips) return patternBar.update();
+    if ((parts & ~(Scene::clips | Scene::patterns | Scene::sections)) != 0) canvas.repaint();      // the key or a color, say
     update();
 }
 
@@ -268,21 +327,21 @@ void NotesView::selectionChanged()
 {
     updateAudio();
     if (workspace.selection.pattern() != shownPattern || workspace.currentLane() != shownChannel) return update();
-    canvas.repaint();
-    velocity.repaint();
+    notesChanged();
 }
 
 void NotesView::scrollBarMoved (juce::ScrollBar* bar, double start)
 {
-    if (bar == &vertical) state.scrollY = juce::roundToInt (start); else state.axis.origin = start;
+    auto& view = canvas.timeline.view;
+    if (bar == &vertical) view.set (state.axis.origin, state.axis.ticksPerPixel, start); else view.set (start, state.axis.ticksPerPixel, state.scrollY);
     viewMoved();
 }
 
-void NotesView::frame (double)
+void NotesView::frame (double seconds)
 {
-    if (! isShowing()) return;
-    const auto position = workspace.positionInPattern (shownPattern);
-    ruler.setPlayhead (position ? juce::roundToInt (state.axis.toX (*position)) : -100);
+    const int x = canvas.frame (seconds);
+    ruler.setPlayhead (x >= 0 ? x : -100);
+    if (audio.isVisible()) audio.wave.frame (seconds);
 }
 
 void NotesView::locate (Ticks t)
@@ -319,20 +378,19 @@ void NotesView::performAction (Action a)
     {
         case Action::zoomIn:
         case Action::zoomOut:
-            state.axis.zoomAround (canvas.getWidth() / 2.0, a == Action::zoomIn ? 1.5 : 1.0 / 1.5, NotesState::finest, NotesState::coarsest);
-            return viewMoved();
+            return canvas.timeline.zoomAround (canvas.getWidth() / 2.0, a == Action::zoomIn ? 1.5 : 1.0 / 1.5);
 
         case Action::zoomToFit:
         case Action::zoomToSelection:
-            showWholePattern();
-            return viewMoved();
+        {
+            const auto place = wholePattern();
+            return canvas.timeline.travel (place.axis, place.scrollY);
+        }
 
         case Action::finerGrid:
         case Action::coarserGrid:
-            state.grid = juce::jlimit (notation::ticksPerBeat / 8, workspace.scene.barIn (workspace.selection.pattern()), a == Action::finerGrid ? state.grid / 2 : state.grid * 2);
-            snapChoice.setSelected ((int) state.grid);
-            ruler.grid = state.grid;
-            return canvas.repaint();
+            state.grid = steppedGrid (state.step (canvas.bar()), a == Action::finerGrid, canvas.bar());
+            return showGrid();
 
         case Action::foldToScale:
             state.isFolded = ! state.isFolded;
@@ -348,8 +406,8 @@ void NotesView::performAction (Action a)
 
 bool NotesView::stepBack()
 {
-    if (canvas.cancelDrag() || velocity.cancelDrag()) return true;
-    if (workspace.selection.notes().empty()) return false;
+    if (canvas.cancelDrag()) return true;
+    if (canvas.selected().empty()) return false;
     workspace.selection.setNotes ({});
     return true;
 }

@@ -136,6 +136,7 @@ public:
     }
 
     juce::MouseCursor cursor() const override   { return juce::MouseCursor::LeftRightResizeCursor; }
+    Edges edges() const override                { return Edges::sideways; }
 
 private:
     int number;
@@ -152,8 +153,9 @@ public:
 
     void move (const juce::MouseEvent& e) override
     {
+        if (pressedAt < 0) pressedAt = timeAt (e);
         if (! change && ! isRealDrag (e)) return;
-        const auto moved = timeAt (e) - canvas.state.axis.toTicks (e.mouseDownPosition.x);
+        const auto moved = timeAt (e) - pressedAt;
         const auto& audio = *original.audio;
         const auto fade = juce::jlimit<Ticks> (0, original.length - (isOut ? audio.fadeIn : audio.fadeOut), isOut ? audio.fadeOut - moved : audio.fadeIn + moved);
         const int ms = juce::roundToInt ((double) fade / (double) notation::ticksPerBeat * 60000.0 / scene().tempoAt (original.start));
@@ -163,11 +165,13 @@ public:
     }
 
     juce::MouseCursor cursor() const override   { return juce::MouseCursor::LeftRightResizeCursor; }
+    Edges edges() const override                { return Edges::sideways; }
 
 private:
     int number;
     bool isOut;
     ClipItem original;
+    Ticks pressedAt = -1;
 };
 
 class GainDrag final : public ArrangementDrag
@@ -186,6 +190,7 @@ public:
     }
 
     juce::MouseCursor cursor() const override   { return juce::MouseCursor::UpDownResizeCursor; }
+    Edges edges() const override                { return Edges::none; }
 
 private:
     int number;
@@ -227,6 +232,8 @@ public:
         text = "Bar " + barText (scene(), start) + ", " + lengthText (scene(), length);
     }
 
+    Edges edges() const override                { return Edges::sideways; }
+
     void finish() override
     {
         ArrangementDrag::finish();
@@ -267,6 +274,8 @@ class MuteDrag final : public ArrangementDrag
 public:
     MuteDrag (ArrangementCanvas& c, int n) : ArrangementDrag (c), value (scene().clip (n)->mute ? "off" : "on") {}
 
+    void pass (const juce::MouseEvent& e) override      { move (e); }
+
     void move (const juce::MouseEvent& e) override
     {
         const auto hit = hitAt (e);
@@ -287,6 +296,8 @@ class EraseDrag final : public ArrangementDrag
 {
 public:
     using ArrangementDrag::ArrangementDrag;
+
+    void pass (const juce::MouseEvent& e) override      { move (e); }
 
     void move (const juce::MouseEvent& e) override
     {
@@ -338,27 +349,6 @@ private:
     bool isActive = false;
     std::vector<int> kept;
 };
-
-class PanDrag final : public CanvasDrag
-{
-public:
-    explicit PanDrag (ArrangementCanvas& c) : canvas (c), origin (c.state.axis.origin), scrollY (c.state.scrollY) {}
-
-    void move (const juce::MouseEvent& e) override
-    {
-        const auto moved = e.position - e.mouseDownPosition;
-        canvas.state.axis.origin = juce::jmax (0.0, origin - moved.x * canvas.state.axis.ticksPerPixel);
-        canvas.state.scrollY = scrollY - juce::roundToInt (moved.y);
-        if (canvas.onViewMoved) canvas.onViewMoved();
-    }
-
-    juce::MouseCursor cursor() const override   { return juce::MouseCursor::DraggingHandCursor; }
-
-private:
-    ArrangementCanvas& canvas;
-    double origin;
-    int scrollY;
-};
 }
 
 //==============================================================================
@@ -371,5 +361,4 @@ std::unique_ptr<CanvasDrag> makeSliceDrag (ArrangementCanvas& c, int clip)      
 std::unique_ptr<CanvasDrag> makeMuteDrag (ArrangementCanvas& c, int clip)                               { return std::make_unique<MuteDrag> (c, clip); }
 std::unique_ptr<CanvasDrag> makeEraseDrag (ArrangementCanvas& c)                                        { return std::make_unique<EraseDrag> (c); }
 std::unique_ptr<CanvasDrag> makeMarqueeDrag (ArrangementCanvas& c, const juce::MouseEvent& e)           { return std::make_unique<MarqueeDrag> (c, e); }
-std::unique_ptr<CanvasDrag> makePanDrag (ArrangementCanvas& c)                                          { return std::make_unique<PanDrag> (c); }
 }

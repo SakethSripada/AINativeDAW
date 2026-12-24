@@ -78,7 +78,7 @@ bool MainView::canPerform (Action a) const
         default:                        break;
     }
 
-    if (group == 0x1000 || group == 0x1200 || group == 0x1300 || group == 0x1400) return true;
+    if (group == 0x1000 || group == 0x1200 || group == 0x1300 || group == 0x1400 || group == 0x1900) return true;
     return focused->canPerform (a) || patternActions.canPerform (a);
 }
 
@@ -103,6 +103,7 @@ void MainView::perform (Action a)
     else if (focused->canPerform (a))           focused->performAction (a);
     else if (patternActions.canPerform (a))     patternActions.perform (a, *this);
 
+    hints.refresh();
     commands.commandStatusChanged();
 }
 
@@ -171,6 +172,8 @@ bool MainView::performView (Action a)
         case Action::maximiseMixer:     showEditor (Editor::mixer, true); break;
         case Action::maximiseDevices:   showEditor (Editor::devices, true); break;
         case Action::toggleDock:        dock.setOpen (! dock.isOpenNow()); break;
+        case Action::showHints:         workspace.hints.reset(); break;
+        case Action::motionPace:        showPaceMenu(); break;
         case Action::toggleBrowser:     showBrowser (! isBrowserShown()); break;
         case Action::findInBrowser:     showBrowser (true); focus (browserView.get()); browserView->startSearch(); break;
         case Action::pointerTool:       workspace.setTool (Tool::pointer); break;

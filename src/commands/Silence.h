@@ -1,0 +1,33 @@
+#pragma once
+
+#include "model/Project.h"
+#include <map>
+#include <set>
+
+namespace daw::commands
+{
+/** A fader at this many decibels or fewer is down. */
+inline constexpr double inaudible = -60.0;
+
+/** Why a track that has something to play can't be heard, the first cause in this order. */
+struct Silence
+{
+    enum class Cause { none, noInstrument, pluginMissing, muted, otherSoloed, levelDown };
+
+    Cause cause = Cause::none;
+    int by = 0;                         // the muted group, or the first track that is soloed
+
+    bool operator== (const Silence&) const = default;
+};
+
+/** The silent tracks of the project, and why. Those without a clip are new rather than broken,
+    so they are left out, as are groups, which only pass sound on. */
+std::map<int, Silence> silentTracks (const Project&);
+
+/** Whether each track is left out because another one is soloed. Soloing a group lets its tracks
+    through, and soloing a track lets its group through. Empty while nothing is soloed. */
+std::set<int> silencedBySolo (const Project&);
+
+/** In a few words, such as "Bass is soloed". */
+std::string describe (const Project&, const Silence&);
+}

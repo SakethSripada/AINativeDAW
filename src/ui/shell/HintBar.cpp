@@ -17,7 +17,7 @@ HintBar::~HintBar()     { window.removeMouseListener (&watcher); }
 
 void HintBar::setStatus (const Status& s)
 {
-    const auto device = s.sampleRate <= 0 ? juce::String ("No audio device")
+    const auto device = s.sampleRate <= 0 ? juce::String ("No speakers or headphones chosen")
                                           : juce::String (s.sampleRate / 1000.0, s.sampleRate == std::floor (s.sampleRate / 1000.0) * 1000.0 ? 0 : 1) + " kHz    "
                                               + juce::String (s.blockSize) + " smp  " + juce::String (s.latencyMs, 1) + " ms";
     const auto dsp = s.sampleRate <= 0 ? juce::String() : "DSP " + juce::String (juce::roundToInt (s.load * 100.0)) + "%";
@@ -36,16 +36,16 @@ void HintBar::say (juce::String m, bool problem)
     repaint();
 }
 
-void HintBar::refresh()
-{
-    if (! window.isShowing()) return;
-    const auto position = window.getMouseXYRelative();
-    if (! window.getLocalBounds().contains (position)) return;
+void HintBar::refresh()     { if (window.isShowing()) lookAt (window.getMouseXYRelative(), juce::ModifierKeys::getCurrentModifiers()); }
 
-    const auto mods = juce::ModifierKeys::getCurrentModifiers();
-    for (auto* c = window.getComponentAt (position); c != nullptr; c = c->getParentComponent())
-        if (auto* source = dynamic_cast<HintSource*> (c))
-            return show (source->hintAt (c->getLocalPoint (&window, position), mods));
+void HintBar::lookAt (juce::Point<int> position, juce::ModifierKeys mods)
+{
+    if (window.getLocalBounds().contains (position))
+        for (auto* c = window.getComponentAt (position); c != nullptr; c = c->getParentComponent())
+            if (auto* source = dynamic_cast<HintSource*> (c))
+                return show (source->hintAt (c->getLocalPoint (&window, position), mods));
+
+    show ({});
 }
 
 void HintBar::show (Hint h)

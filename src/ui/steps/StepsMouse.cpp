@@ -2,6 +2,7 @@
 #include "commands/TrackCommands.h"
 #include "ui/browser/Placing.h"
 #include "ui/support/TimeText.h"
+#include "ui/support/timeline/OwnDrag.h"
 
 /** Pointer handling of the step rows. StepsCanvas.cpp draws them. */
 namespace daw::ui
@@ -22,7 +23,7 @@ void StepsCanvas::setLane (int track, const juce::String& label, NoteList list)
 
 void StepsCanvas::mouseDown (const juce::MouseEvent& e)
 {
-    if (edit != Edit::none) return;
+    if (timeline.current() != nullptr) return;
     pressed = hovered = spotAt (e.getPosition());
 
     if (pressed.part == Part::add)
@@ -90,7 +91,20 @@ void StepsCanvas::mouseDown (const juce::MouseEvent& e)
     }
 
     repaint();
+    if (edit == Edit::none) return;
+
+    // Painting goes through every place on the way, and values need only the last one of a frame.
+    using Edges = CanvasDrag::Edges;
+    const bool isPainting = edit == Edit::paint || edit == Edit::erase;
+    const auto drag = [this] (const juce::MouseEvent& at) { dragTo (at); };
+    timeline.press (std::make_unique<OwnDrag> (OwnDrag::Parts { drag,
+        [this] { if (notes) notes->commit(); if (knob) knob->commit(); endDrag(); },
+        [this] { endDrag(); },
+        [isPainting] { return isPainting ? Edges::both : Edges::none; },
+        isPainting ? std::function<void (const juce::MouseEvent&)> (drag) : nullptr }), e);
 }
+
+void StepsCanvas::mouseDrag (const juce::MouseEvent& e)     { timeline.drag (e); }
 
 void StepsCanvas::applyTo (const Spot& spot)
 {
@@ -106,7 +120,7 @@ void StepsCanvas::applyTo (const Spot& spot)
     if (const auto status = notes->update (edited); ! status) workspace.report (status.error());
 }
 
-void StepsCanvas::mouseDrag (const juce::MouseEvent& e)
+void StepsCanvas::dragTo (const juce::MouseEvent& e)
 {
     if (edit == Edit::knob && knob)
     {
@@ -139,12 +153,8 @@ void StepsCanvas::mouseDrag (const juce::MouseEvent& e)
 
 void StepsCanvas::mouseUp (const juce::MouseEvent& e)
 {
-    const bool wasClick = e.mouseWasClicked() && edit == Edit::none;
-    if (notes) notes->commit();
-    if (knob) knob->commit();
-    notes.reset();
-    knob.reset();
-    edit = Edit::none;
+    const bool wasClick = e.mouseWasClicked() && timeline.current() == nullptr;
+    timeline.release (e);
 
     if (wasClick && pressed.part == Part::cell && ! e.mods.isAnyModifierKeyDown() && pressed.row < (int) rows.size()
          && rows[(std::size_t) pressed.row].isMelodic && workspace.onOpenEditor)
@@ -155,12 +165,16 @@ void StepsCanvas::mouseUp (const juce::MouseEvent& e)
     repaint();
 }
 
-bool StepsCanvas::cancelDrag()
+void StepsCanvas::endDrag()
 {
-    if (edit == Edit::none) return false;
     notes.reset();
     knob.reset();
     edit = Edit::none;
+}
+
+bool StepsCanvas::cancelDrag()
+{
+    if (! timeline.cancel()) return false;
     pressed = {};
     repaint();
     return true;
@@ -178,8 +192,7 @@ void StepsCanvas::mouseMove (const juce::MouseEvent& e)
 void StepsCanvas::mouseExit (const juce::MouseEvent&)
 {
     if (edit != Edit::none) return;
-    hovered = {};
-    repaint();
+    if (const auto left = std::exchange (hovered, Spot {}); left.row >= 0) repaint (boundsOf (left.row));
 }
 
 void StepsCanvas::mouseDoubleClick (const juce::MouseEvent& e)
@@ -245,7 +258,7 @@ Hint StepsCanvas::hintAt (juce::Point<int> p, juce::ModifierKeys mods)
 
 std::optional<Drop> StepsCanvas::dropAt (juce::Point<int> p, const BrowserItems& items)
 {
-    const int row = p.y / StepLayout::rowHeight;
+    const int row = (p.y + juce::roundToInt (scrollY)) / StepLayout::rowHeight;
 
     if (row < (int) rows.size())
     {

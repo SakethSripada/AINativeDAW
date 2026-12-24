@@ -7,10 +7,11 @@
 
 namespace daw::ui
 {
-/** Notes have no names of their own, so a selected one is known by where it is. */
+/** Notes have no names of their own, so a selected one is known by where it is. The pattern belongs
+    to that: two editors may show the same track, with notes at the same place in each. */
 struct NoteKey
 {
-    int channel = 0;
+    int pattern = 0, channel = 0;
     Ticks start = 0;
     int pitch = 0;
 
@@ -53,6 +54,7 @@ public:
 
     bool hasClip (int number) const;
     bool hasNote (const NoteKey&) const;
+    std::vector<NoteKey> notesIn (int pattern, int channel) const;      // what an editor of this lane may touch
 
     void setTrack (int);                            // and only this one
     void toggleTrack (int);                         // adds or removes it; one stays current

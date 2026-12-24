@@ -3,6 +3,7 @@
 #include "ui/notes/NotesState.h"
 #include "ui/support/Hint.h"
 #include "ui/support/Workspace.h"
+#include "ui/support/timeline/Timeline.h"
 #include <bitset>
 
 namespace daw::ui
@@ -11,7 +12,7 @@ namespace daw::ui
 class KeyStrip final : public juce::Component, public HintSource, public FrameClock::Client
 {
 public:
-    KeyStrip (Workspace&, NotesState&);
+    KeyStrip (Workspace&, NotesState&, Timeline&);
     ~KeyStrip() override;
 
     void paint (juce::Graphics&) override;
@@ -19,11 +20,14 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override      { timeline.wheel (e, w); }
+    void mouseMagnify (const juce::MouseEvent& e, float factor) override                            { timeline.magnify (e, factor); }
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
 
 private:
     Workspace& workspace;
     NotesState& state;
+    Timeline& timeline;
     int pressed = -1;
     std::bitset<128> sounding;
 

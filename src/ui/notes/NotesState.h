@@ -1,7 +1,7 @@
 #pragma once
 
 #include "model/MusicalKey.h"
-#include "ui/support/TimeAxis.h"
+#include "ui/support/Snap.h"
 #include <array>
 #include <vector>
 
@@ -57,13 +57,16 @@ struct NotesState
 {
     TimeAxis axis { 40.0, 0.0 };
     PitchRows rows;
-    int scrollY = 0;
-    Ticks grid = notation::ticksPerBeat / 4;
+    double scrollY = 0.0;
+    Ticks grid = adaptiveGrid;
     std::optional<MusicalKey> key;
     bool isFolded = false, showsGhosts = true;
     int channel = 0;                            // the track whose notes are edited
     Ticks nextLength = notation::ticksPerBeat / 4;
     int nextVelocity = 100;
+
+    int top() const                             { return (int) std::lround (scrollY); }     // drawn on whole pixels
+    Ticks step (Ticks bar) const                { return gridAt (grid, axis, bar, notation::ticksPerBeat / 8); }
 
     static constexpr double finest = 2.0, coarsest = 800.0;
 };

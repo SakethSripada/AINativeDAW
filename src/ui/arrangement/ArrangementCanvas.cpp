@@ -1,44 +1,54 @@
 #include "ArrangementCanvas.h"
 #include "commands/PatternCommands.h"
 #include "ui/arrangement/ArrangementDrags.h"
-#include "ui/review/MarkPainter.h"
 #include "ui/support/Snap.h"
 #include "ui/support/TimeText.h"
-#include "ui/theme/Surface.h"
-#include "ui/theme/Text.h"
 
 namespace daw::ui
 {
 using Block = ArrangementLayout::Block;
 using Zone = ArrangementLayout::Zone;
 
-namespace
-{
-constexpr int playheadGlow = 3;         // pixels on each side of the line
-}
-
 ArrangementCanvas::ArrangementCanvas (Workspace& w, ArrangementState& s, ArrangementLayout& l, const LaneValues& values)
-    : workspace (w), state (s), layout (l), lanes (*this, values)
+    : workspace (w), state (s), layout (l), timeline (*this, s.axis, s.scrollY, ArrangementState::finest, ArrangementState::coarsest), lanes (*this, values)
 {
     setOpaque (true);
+    timeline.keepPicture();
     setTitle ("Timeline");
-    painter.waveforms.onLoaded = [this] { repaint(); };
-    workspace.clock.add (*this);
+    painter.waveforms.onLoaded = [this] { repaintBlocks ([] (auto& b) { return b.isAudio; }); };
 }
 
-ArrangementCanvas::~ArrangementCanvas()     { workspace.clock.remove (*this); }
+Ticks ArrangementCanvas::grid (juce::ModifierKeys mods) const                   { return mods.isAltDown() ? 0 : state.step (workspace.scene.bar()); }
 
-Ticks ArrangementCanvas::grid (juce::ModifierKeys mods) const                   { return mods.isAltDown() ? 0 : state.grid; }
-Ticks ArrangementCanvas::snapped (Ticks t, juce::ModifierKeys mods) const       { return std::max<Ticks> (0, workspace.scene.bars().snap (t, grid (mods))); }
+Ticks ArrangementCanvas::snapped (Ticks t, juce::ModifierKeys mods) const
+{
+    const auto step = grid (mods);
+    if (step == 0) return std::max<Ticks> (0, t);
+    const auto line = std::max<Ticks> (0, workspace.scene.bars().snap (t, step));
+    const auto place = places.near (t, state.axis);
+    return place && std::abs (*place - t) < std::abs (line - t) ? *place : line;
+}
+
+/** What a drag may stick to besides the grid. The clips that it moves are selected by now. */
+void ArrangementCanvas::collectPlaces()
+{
+    places.clear();
+    for (auto& c : workspace.scene.clipList())
+        if (! workspace.selection.hasClip (c.number)) { places.add (c.start); places.add (c.end()); }
+    for (auto& s : workspace.scene.sectionList()) { places.add (s.start); places.add (s.end); }
+    const auto loop = workspace.transport.loopRange();
+    if (loop.end > loop.start) { places.add (loop.start); places.add (loop.end); }
+    if (! workspace.transport.isPlaying()) places.add (workspace.transport.position());
+}
 
 //==============================================================================
 juce::Rectangle<float> ArrangementCanvas::areaOf (const ArrangementLayout::Row& row, const Block& block) const
 {
     // Whole pixels: a soft edge on every clip costs time and looks blurred. The pixel between
     // two clips is the one of the grid line.
-    const auto left = (float) std::round (state.axis.toX (block.start)) + 1.0f, right = (float) std::round (state.axis.toX (block.end));
-    const auto area = juce::Rectangle<float>::leftTopRightBottom (left, (float) (row.y - state.scrollY) + 2.0f,
-                                                                  juce::jmax (left + 1.0f, right), (float) (row.bottom() - state.scrollY) - 3.0f);
+    const auto left = (float) state.axis.pixelAt (block.start) + 1.0f, right = (float) state.axis.pixelAt (block.end);
+    const auto area = juce::Rectangle<float>::leftTopRightBottom (left, (float) (row.y - state.top()) + 2.0f,
+                                                                  juce::jmax (left + 1.0f, right), (float) (row.bottom() - state.top()) - 3.0f);
 
     if (block.type == Block::Type::summary)
     {
@@ -50,221 +60,15 @@ juce::Rectangle<float> ArrangementCanvas::areaOf (const ArrangementLayout::Row& 
     return area;
 }
 
-void ArrangementCanvas::paintGrid (juce::Graphics& g, juce::Rectangle<int> visible) const
-{
-    constexpr int section = 8;
-    const auto& bars = workspace.scene.bars();
-    const auto& axis = state.axis;
-    const auto left = std::max<Ticks> (0, axis.toTicks (visible.getX() - 1));
-
-    for (int bar = (bars.barAt (left) - 1) / (section * 2) * section * 2 + 1; axis.toX (bars.startOf (bar)) < visible.getRight(); bar += section * 2)
-    {
-        g.setColour (juce::Colours::white.withAlpha (0.02f));
-        g.fillRect (juce::Rectangle<int>::leftTopRightBottom (juce::roundToInt (axis.toX (bars.startOf (bar))), visible.getY(), juce::roundToInt (axis.toX (bars.startOf (bar + section))), visible.getBottom()));
-    }
-
-    const Ticks step = visibleGrid (state.grid, axis, workspace.scene.bar());
-
-    for (Ticks t = bars.snapDown (left, step); ; t = bars.next (t, step))
-    {
-        const int x = juce::roundToInt (axis.toX (t));
-        if (x > visible.getRight()) break;
-        const int bar = bars.barAt (t);
-        const bool isBar = bars.startOf (bar) == t;
-        g.setColour (isBar && (bar - 1) % section == 0 ? colour::lineSection : isBar ? colour::lineBar : colour::recess);
-        g.fillRect (x, visible.getY(), 1, visible.getHeight());
-    }
-}
-
-void ArrangementCanvas::paintRow (juce::Graphics& g, const ArrangementLayout::Row& row, juce::Rectangle<int> visible)
-{
-    const auto from = state.axis.toTicks (visible.getX() - 2), to = state.axis.toTicks (visible.getRight() + 2);
-
-    if (row.track == workspace.selection.track())
-    {
-        g.setColour (juce::Colours::white.withAlpha (0.03f));
-        g.fillRect (visible.getX(), row.y - state.scrollY, visible.getWidth(), row.height);
-    }
-
-    Ticks lastEnd = 0;
-    for (auto& block : layout.blocks (layout.indexOf (row)))
-    {
-        if (block.start >= to) break;
-        const bool isOverlapping = block.type != Block::Type::summary && block.start < lastEnd;
-        lastEnd = std::max (lastEnd, block.end);
-        if (block.end <= from) continue;
-
-        if (isOverlapping)      // no grid line shows between the two, so one is drawn
-        {
-            const auto area = areaOf (row, block);
-            g.setColour (colour::canvas);
-            g.fillRect (area.withX (area.getX() - 1.0f).withWidth (1.0f));
-        }
-
-        painter.paint (g, workspace.scene, block, areaOf (row, block), state.axis, visible,
-                       { block.type != Block::Type::summary && workspace.selection.hasClip (block.clip), block.clip == hoveredClip,
-                         hoveredPattern != 0 && block.pattern == hoveredPattern && block.type == Block::Type::whole });
-    }
-
-    g.setColour (colour::lineRow);
-    g.fillRect (visible.getX(), row.bottom() - state.scrollY - 1, visible.getWidth(), 1);
-}
-
-void ArrangementCanvas::paint (juce::Graphics& g)
-{
-    const auto visible = g.getClipBounds();
-    g.fillAll (colour::canvas);
-    paintGrid (g, visible);
-
-    for (auto& row : layout.rows())
-    {
-        if (row.bottom() - state.scrollY <= visible.getY()) continue;
-        if (row.y - state.scrollY >= visible.getBottom()) break;
-        paintRow (g, row, visible);
-    }
-
-    lanes.paint (g, visible);
-    paintMarks (g);
-    if (workspace.recording.isRecording()) paintRecording (g);
-    if (workspace.scene.clipList().empty() && workspace.marks().clips.empty()) paintEmptyState (g);
-
-    if (! marquee.isEmpty())
-    {
-        const auto area = marquee.translated (0, -state.scrollY).toFloat();
-        g.setColour (colour::select.withAlpha (0.08f));
-        g.fillRect (area);
-        g.setColour (colour::select.withAlpha (0.8f));
-        g.drawRect (area, 1.0f);
-    }
-
-    if (dropLine)
-    {
-        g.setColour (colour::select);
-        g.fillRect (juce::roundToInt (state.axis.toX (*dropLine)) - 1, visible.getY(), 3, visible.getHeight());
-    }
-
-    if (playheadX >= visible.getX() - playheadGlow - 1 && playheadX <= visible.getRight() + playheadGlow)
-    {
-        g.setColour (colour::select.withAlpha (0.045f));
-        g.fillRect (playheadX - playheadGlow, 0, 2 * playheadGlow + 1, getHeight());
-        g.setColour (colour::select);
-        g.fillRect ((float) playheadX, 0.0f, 1.5f, (float) getHeight());
-    }
-}
-
-/** What has been recorded so far. */
-void ArrangementCanvas::paintRecording (juce::Graphics& g) const
-{
-    const auto left = (float) state.axis.toX (workspace.recording.start());
-    if ((float) playheadX <= left) return;
-
-    for (auto& row : layout.rows())
-    {
-        if (! workspace.recording.isArmed (row.track)) continue;
-        const auto area = juce::Rectangle<float>::leftTopRightBottom (std::round (left) + 1.0f, (float) (row.y - state.scrollY) + 2.0f, (float) playheadX, (float) (row.bottom() - state.scrollY) - 3.0f);
-        const auto& colours = TrackColours::of (colour::record);
-        drawClip (g, area, colours.base, colours.body, area.getHeight() >= (float) clipHeightForBody ? clipBandHeight : (int) area.getHeight());
-    }
-}
-
-/** Proposed changes, on the row of the track or group that owns the clip. */
-void ArrangementCanvas::paintMarks (juce::Graphics& g) const
-{
-    using Type = Marks::Type;
-
-    const auto areaFor = [&] (const ClipItem& clip) -> std::optional<juce::Rectangle<float>>
-    {
-        const auto* row = layout.rowOf (clip.owner);
-        if (row == nullptr) return {};
-        Block block;
-        block.start = clip.start;
-        block.end = clip.end();
-        const auto area = areaOf (*row, block);
-        return area.intersects (g.getClipBounds().toFloat()) ? std::optional (area) : std::nullopt;
-    };
-
-    for (auto& m : workspace.marks().clips)
-    {
-        // Where it was, for a clip that moves.
-        if (m.hasMoved())
-            if (const auto old = areaFor (m.before)) drawMarkOutline (g, *old, Type::removed, m.isChosen, size::radiusItem);
-
-        const auto area = areaFor (m.shown());
-        if (! area) continue;
-        const bool isNew = m.type == Type::added || m.hasMoved();
-
-        if (isNew)                          fillRounded (g, *area, colour::proposalDim.withAlpha (0.85f), size::radiusItem);
-        else if (m.type == Type::removed)   fillRounded (g, *area, colour::canvas.withAlpha (0.6f), size::radiusItem);
-        if (isNew || m.type == Type::removed) drawHatching (g, *area, (isNew ? colour::proposal : colour::text2).withAlpha (0.25f));
-        drawMarkOutline (g, *area, m.type, m.isChosen, size::radiusItem);
-
-        // The clip's own name would be half under the tab, so it is covered and written beside it.
-        const auto nameArea = area->toNearestInt().withHeight (clipBandHeight).withTrimmedLeft (15).withTrimmedRight (2);
-        const float nameWidth = juce::jmin ((float) nameArea.getWidth(), textWidth (m.name, TextStyle::smallStrong));
-        const bool showsName = nameArea.getWidth() >= 8;
-
-        if (showsName && ! isNew)
-        {
-            const auto* owner = workspace.scene.track (m.shown().owner);
-            g.setColour (m.type == Type::removed ? colour::raised : owner != nullptr ? owner->colour : colour::mutedClip);
-            g.fillRect (nameArea.withTrimmedTop (2).toFloat().withLeft (area->getX() + markTabSize - size::radiusItem).withRight ((float) nameArea.getX() + nameWidth + 4.0f));
-        }
-
-        if (showsName)
-        {
-            g.setColour (isNew ? colour::text : m.type == Type::removed ? colour::text2 : colour::ink);
-            drawText (g, m.name, TextStyle::smallStrong, nameArea);
-            if (m.type == Type::removed) g.fillRect ((float) nameArea.getX(), (float) nameArea.getCentreY(), nameWidth, 1.0f);
-        }
-
-        // Over the cover, which would show in the round corner of the tab.
-        if (area->getWidth() > markTabSize + 3.0f) drawMarkTab (g, *area, m.type);
-        if (workspace.selection.hasClip (m.shown().number)) drawSolidRing (g, *area, size::radiusItem);
-    }
-}
-
-void ArrangementCanvas::paintEmptyState (juce::Graphics& g) const
-{
-    const auto& rows = layout.rows();
-    const int y = rows.empty() ? 0 : rows.front().y - state.scrollY;
-    const auto ghost = juce::Rectangle<int> (juce::roundToInt (state.axis.toX (0)), y + 1, juce::roundToInt (state.axis.pixels (workspace.scene.bar() * 4)), 42).toFloat();
-
-    if (! rows.empty())
-    {
-        juce::Path outline, dashed;
-        outline.addRoundedRectangle (ghost.reduced (0.5f), size::radiusItem);
-        const float dashes[] { 4.0f, 3.0f };
-        juce::PathStrokeType (1.0f).createDashedStroke (dashed, outline, dashes, 2);
-        g.setColour (colour::textOff);
-        g.fillPath (dashed);
-    }
-
-    g.setColour (colour::text2);
-    drawText (g, rows.empty() ? "Drag sounds here, or add a track" : "Drag sounds here, or double-click a lane to add a clip", TextStyle::body,
-              juce::Rectangle<int> (juce::jmax (12, (int) ghost.getRight() + 12), y, 300, 44));
-}
-
 //==============================================================================
-void ArrangementCanvas::frame (double)
+int ArrangementCanvas::frame (double seconds)
 {
-    const bool isPlaying = workspace.transport.isPlaying();
-    const bool hasStopped = wasPlaying && ! isPlaying;
-    if (isPlaying && ! wasPlaying) isFollowing = true;
-    wasPlaying = isPlaying;
+    timeline.follow (state.axis.toX (workspace.transport.position()), workspace.transport.isPlaying());
+    timeline.frame (seconds);
 
-    int x = juce::roundToInt (state.axis.toX (workspace.transport.position()));
-
-    // Turns the page when the playhead leaves it, until the user scrolls away, and goes back
-    // with it when playing stops.
-    if ((isPlaying || hasStopped) && isFollowing && drag == nullptr && (x > getWidth() - 4 || x < 0))
-    {
-        state.axis.origin = juce::jmax (0.0, (double) workspace.transport.position() - 24.0 * state.axis.ticksPerPixel);
-        x = juce::roundToInt (state.axis.toX (workspace.transport.position()));
-        if (onViewMoved) onViewMoved();
-    }
-
+    const int x = state.axis.pixelAt (workspace.transport.position());
     if (const bool isRecording = workspace.recording.isRecording(); std::exchange (wasRecording, isRecording) != isRecording) repaint();
-    if (x == playheadX) return;
+    if (x == playheadX) return x;
 
     // While recording, everything between the two places has to be filled in, and what was the
     // rounded end before.
@@ -273,20 +77,108 @@ void ArrangementCanvas::frame (double)
     repaintPlayhead();
     playheadX = x;
     repaintPlayhead();
+    return x;
+}
+
+//==============================================================================
+void ArrangementCanvas::repaintBlock (const ArrangementLayout::Row& row, const Block& block)
+{
+    const auto area = areaOf (row, block);
+    if (area.getRight() >= 0.0f && area.getX() <= (float) getWidth()) repaint (area.getSmallestIntegerContainer().expanded (2));
+}
+
+template <class Wanted>
+void ArrangementCanvas::repaintBlocks (Wanted&& isWanted)
+{
+    for (auto& row : layout.rows())
+        if (row.bottom() > state.top() && row.y < state.top() + getHeight())
+            for (auto& block : layout.blocks (layout.indexOf (row)))
+                if (isWanted (block)) repaintBlock (row, block);
+}
+
+void ArrangementCanvas::viewMoved()
+{
+    const auto moved = timeline.movePicture();
+    if (! moved) return;
+    playheadX += moved->x;
+    if (workspace.scene.clipList().empty()) return repaint();
+    if (moved->x == 0) return;
+
+    // The name of a clip that begins before the view stays at the edge.
+    juce::Rectangle<int> names;
+    for (auto& row : layout.rows())
+        for (auto& block : layout.blocks (layout.indexOf (row)))
+        {
+            const int left = state.axis.pixelAt (block.start), right = state.axis.pixelAt (block.end), y = row.y - state.top();
+            if (left >= juce::jmax (0, moved->x)) break;
+            if (juce::jmax (right, right - moved->x) <= 0 || y >= getHeight() || y + row.height <= 0) continue;
+            names = names.getUnion ({ 0, y, juce::jmin (juce::jmax (right, right - moved->x), ClipPainter::widestName + std::abs (moved->x)), clipBandHeight + 4 });
+        }
+    repaint (names);
+}
+
+void ArrangementCanvas::clipsChanged()
+{
+    const auto before = std::exchange (drawnBlocks, layout.allBlocks());
+    if (std::exchange (drawnRows, layout.rows()) != drawnRows || before.size() != drawnBlocks.size()) return repaint();
+
+    const auto hasClips = [] (auto& lists) { return std::any_of (lists.begin(), lists.end(), [] (auto& l) { return ! l.empty(); }); };
+    if (hasClips (before) != hasClips (drawnBlocks)) return repaint();        // an empty song says so
+
+    std::vector<Block> changed;
+    for (std::size_t i = 0; i < before.size(); ++i)
+    {
+        if (before[i] == drawnBlocks[i]) continue;
+        auto old = before[i], now = drawnBlocks[i];
+        std::sort (old.begin(), old.end());
+        std::sort (now.begin(), now.end());
+        changed.clear();
+        std::set_symmetric_difference (old.begin(), old.end(), now.begin(), now.end(), std::back_inserter (changed));
+        for (auto& block : changed) repaintBlock (drawnRows[i], block);
+    }
+}
+
+void ArrangementCanvas::repaintLanes()
+{
+    for (auto& lane : layout.lanes()) repaint (0, lane.y - state.top(), getWidth(), ArrangementState::laneHeight);
+}
+
+void ArrangementCanvas::selectionChanged()
+{
+    const auto before = std::exchange (drawnSelection, workspace.selection.clips());
+
+    if (const int track = std::exchange (drawnTrack, workspace.selection.track()); track != drawnTrack)
+        for (int number : { track, drawnTrack })
+            if (const auto* row = layout.rowOf (number)) repaint (0, row->y - state.top(), getWidth(), row->height);
+
+    if (before == drawnSelection) return;
+    std::set<int> changed;
+    for (int n : before)            changed.insert (n);
+    for (int n : drawnSelection)    if (! changed.insert (n).second) changed.erase (n);
+    repaintBlocks ([&] (const Block& b) { return changed.count (b.clip) > 0; });
+}
+
+void ArrangementCanvas::setDropLine (std::optional<Ticks> t)
+{
+    const auto mark = [this] { if (dropLine) repaint (state.axis.pixelAt (*dropLine) - 1, 0, 3, getHeight()); };
+    if (t == dropLine) return;
+    mark();
+    dropLine = t;
+    mark();
 }
 
 void ArrangementCanvas::setMarquee (juce::Rectangle<int> area)
 {
     if (area == marquee) return;
-    repaint (marquee.translated (0, -state.scrollY).expanded (2));
+    repaint (marquee.translated (0, -state.top()).expanded (2));
     marquee = area;
-    repaint (marquee.translated (0, -state.scrollY).expanded (2));
+    repaint (marquee.translated (0, -state.top()).expanded (2));
 }
 
 //==============================================================================
 void ArrangementCanvas::mouseDown (const juce::MouseEvent& e)
 {
-    if (drag != nullptr) return;        // another button during a drag
+    if (timeline.current() != nullptr) return;        // another button during a drag
 
     if (e.mods.isPopupMenu() && ! isInLane (e.getPosition()) && workspace.tool() != Tool::draw)
     {
@@ -297,16 +189,16 @@ void ArrangementCanvas::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
-    drag = beginDrag (e);
+    auto drag = beginDrag (e);
     if (drag == nullptr) return;
-    drag->move (e);
-    setMouseCursor (drag->cursor());
-    beginDragAutoRepeat (30);           // so that a drag past the edge keeps scrolling
+    collectPlaces();
+    timeline.press (std::move (drag), e);
+    if (const auto* held = timeline.current()) setMouseCursor (held->cursor());
 }
 
 std::unique_ptr<CanvasDrag> ArrangementCanvas::beginDrag (const juce::MouseEvent& e)
 {
-    if (e.mods.isMiddleButtonDown()) return makePanDrag (*this);
+    if (e.mods.isMiddleButtonDown()) return timeline.makePanDrag (e);
     if (isInLane (e.getPosition())) return lanes.beginDrag (e);
     if (e.mods.isPopupMenu())        return makeEraseDrag (*this);
 
@@ -353,30 +245,19 @@ void ArrangementCanvas::stepTake (const Block& block, int by)
     workspace.setProperty ({ Kind::clip, block.clip }, "take", juce::String ((chosen - 1 + by + count) % count + 1));
 }
 
-void ArrangementCanvas::mouseDrag (const juce::MouseEvent& e)
-{
-    if (drag == nullptr) return;
-    const double beyond = e.x < 0 ? e.x : e.x > getWidth() ? e.x - getWidth() : 0.0;
-
-    if (beyond != 0.0 && isRealDrag (e) && ! e.mods.isMiddleButtonDown())
-    {
-        state.axis.scrollBy (juce::jlimit (-24.0, 24.0, beyond / 2.0));
-        if (onViewMoved) onViewMoved();
-    }
-
-    drag->move (e);
-}
+void ArrangementCanvas::mouseDrag (const juce::MouseEvent& e)        { timeline.drag (e); }
 
 void ArrangementCanvas::mouseUp (const juce::MouseEvent& e)
 {
-    if (auto finished = std::move (drag)) finished->finish();
+    timeline.release (e);
+    places.clear();
     mouseMove (e);
 }
 
 bool ArrangementCanvas::cancelDrag()
 {
-    if (drag == nullptr) return false;
-    drag.reset();
+    if (! timeline.cancel()) return false;
+    places.clear();
     setMouseCursor (juce::MouseCursor::NormalCursor);
     return true;
 }
@@ -385,15 +266,20 @@ void ArrangementCanvas::setHovered (const ArrangementLayout::Hit& hit)
 {
     const int clip = hit ? hit.block->clip : 0;
     if (clip == hoveredClip) return;
-    hoveredClip = clip;
-    hoveredPattern = hit ? hit.block->pattern : 0;
+    const int clipBefore = std::exchange (hoveredClip, clip), patternBefore = std::exchange (hoveredPattern, hit ? hit.block->pattern : 0);
     if (const auto* p = workspace.scene.pattern (hoveredPattern); p == nullptr || p->uses < 2) hoveredPattern = 0;
-    repaint();
+
+    // The two clips, and the others that play the same pattern as one of them.
+    repaintBlocks ([&] (const Block& b)
+    {
+        return b.clip == clipBefore || b.clip == hoveredClip
+                || (patternBefore != hoveredPattern && b.pattern != 0 && (b.pattern == patternBefore || b.pattern == hoveredPattern));
+    });
 }
 
 void ArrangementCanvas::mouseMove (const juce::MouseEvent& e)
 {
-    if (lanes.setHovered (lanes.hitTest (e.getPosition()))) repaint();
+    if (lanes.setHovered (lanes.hitTest (e.getPosition()))) repaintLanes();
     if (isInLane (e.getPosition())) { setHovered ({}); return setMouseCursor (lanes.cursorAt (e.getPosition())); }
 
     const auto hit = layout.hitTest (toContent (e.getPosition()), state.axis);
@@ -406,11 +292,11 @@ void ArrangementCanvas::mouseMove (const juce::MouseEvent& e)
                     : ! hit && tool == Tool::draw ? juce::MouseCursor::CrosshairCursor : juce::MouseCursor::NormalCursor);
 }
 
-void ArrangementCanvas::mouseExit (const juce::MouseEvent&)     
+void ArrangementCanvas::mouseExit (const juce::MouseEvent&)
 {
-    if (drag != nullptr) return;
+    if (timeline.current() != nullptr) return;
     setHovered ({});
-    if (lanes.setHovered ({})) repaint();
+    if (lanes.setHovered ({})) repaintLanes();
 }
 
 void ArrangementCanvas::mouseDoubleClick (const juce::MouseEvent& e)
@@ -443,40 +329,15 @@ void ArrangementCanvas::mouseDoubleClick (const juce::MouseEvent& e)
 }
 
 //==============================================================================
-bool scrollOrZoom (ArrangementState& state, const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
-{
-    const double direction = wheel.isReversed ? -1.0 : 1.0;
-    const double dx = wheel.deltaX * direction, dy = wheel.deltaY * direction;
-
-    if (e.mods.isCommandDown() && e.mods.isShiftDown()) return false;       // zooms the height, which the view does
-    if (e.mods.isCommandDown())     state.axis.zoomAround (e.position.x, std::pow (1.8, dy != 0.0 ? dy : dx), ArrangementState::finest, ArrangementState::coarsest);
-    else if (e.mods.isShiftDown())  state.axis.scrollBy (-(dy != 0.0 ? dy : dx) * 240.0);
-    else
-    {
-        state.scrollY -= juce::roundToInt (dy * 200.0);
-        state.axis.scrollBy (-dx * 240.0);
-    }
-
-    return true;
-}
-
 void ArrangementCanvas::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
-    if (! scrollOrZoom (state, e, wheel)) return juce::Component::mouseWheelMove (e, wheel);
-    isFollowing = false;
-    if (onViewMoved) onViewMoved();
-}
-
-void ArrangementCanvas::mouseMagnify (const juce::MouseEvent& e, float factor)
-{
-    state.axis.zoomAround (e.position.x, factor, ArrangementState::finest, ArrangementState::coarsest);
-    if (onViewMoved) onViewMoved();
+    if (! timeline.wheel (e, wheel)) juce::Component::mouseWheelMove (e, wheel);
 }
 
 //==============================================================================
 Hint ArrangementCanvas::hintAt (juce::Point<int> p, juce::ModifierKeys mods)
 {
-    if (drag != nullptr) return { drag->describe(), { { "Alt", "Ignore grid" }, { "Esc", "Cancel" } } };
+    if (const auto* drag = timeline.current()) return { drag->describe(), { { "Alt", "Ignore grid" }, { "Esc", "Cancel" } } };
 
     if (isInLane (p)) return lanes.hintAt (p, mods);
 

@@ -5,7 +5,57 @@
 
 namespace daw::ui
 {
-VelocityLane::VelocityLane (Workspace& w, std::function<float (Ticks)> x) : workspace (w), toX (std::move (x))
+/** Draws a line across the stems. Places are counted from the start of the pattern, so that the
+    line goes on where it was when the view scrolls below it. */
+class VelocityLane::Drawing final : public CanvasDrag
+{
+public:
+    Drawing (VelocityLane& l, const juce::MouseEvent& e)
+        : lane (l), change (l.workspace, l.workspace.selection.pattern(), "Draw velocity"), edited (change.notesBefore (l.channel)), last (placeOf (e)) {}
+
+    void pass (const juce::MouseEvent& e) override
+    {
+        const auto to = placeOf (e);
+        const auto& selection = lane.workspace.selection;
+        const int pattern = selection.pattern();
+        const bool onlySelected = ! selection.notesIn (pattern, lane.channel).empty();
+        const auto left = juce::jmin (last.x, to.x) - (float) reach, right = juce::jmax (last.x, to.x) + (float) reach, start = lane.toX (0);
+
+        for (auto& n : edited)
+        {
+            const float x = lane.toX (n.start) - start;
+            if (x < left || x > right || (onlySelected && ! selection.hasNote ({ pattern, lane.channel, n.start, n.pitch }))) continue;
+
+            // Notes the pointer jumped over follow the line between its last two places.
+            const float along = std::abs (to.x - last.x) < 1.0f ? 1.0f : juce::jlimit (0.0f, 1.0f, (x - last.x) / (to.x - last.x));
+            n.velocity = lane.velocityAt (last.y + (to.y - last.y) * along);
+        }
+
+        last = to;
+    }
+
+    void move (const juce::MouseEvent& e) override
+    {
+        pass (e);
+        if (const auto status = change.update ({ { lane.channel, edited } }); ! status) lane.workspace.report (status.error());
+        lane.repaint();
+    }
+
+    void finish() override                      { change.commit(); }
+    juce::String describe() const override      { return "Velocity " + juce::String (lane.velocityAt (last.y)); }
+    Edges edges() const override                { return Edges::sideways; }
+
+private:
+    VelocityLane& lane;
+    NoteDrag change;
+    NoteList edited;
+    juce::Point<float> last;
+
+    juce::Point<float> placeOf (const juce::MouseEvent& e) const    { return e.position.translated (-lane.toX (0), 0.0f); }
+};
+
+//==============================================================================
+VelocityLane::VelocityLane (Workspace& w, Timeline& t, std::function<float (Ticks)> x) : workspace (w), timeline (t), toX (std::move (x))
 {
     setOpaque (true);
     setTitle ("Velocity");
@@ -47,9 +97,10 @@ void VelocityLane::paint (juce::Graphics& g)
 
     const auto* t = workspace.scene.track (channel);
     if (t == nullptr) return;
-    const bool hasSelection = ! workspace.selection.notes().empty();
+    const int pattern = workspace.selection.pattern();
+    const bool hasSelection = ! workspace.selection.notesIn (pattern, channel).empty();
 
-    const auto isSelected = [&] (const Note& n) { return hasSelection && workspace.selection.hasNote ({ channel, n.start, n.pitch }); };
+    const auto isSelected = [&] (const Note& n) { return hasSelection && workspace.selection.hasNote ({ pattern, channel, n.start, n.pitch }); };
     const auto colourOf = [&] (const Note& n) { return isSelected (n) ? colour::select : n.mute ? colour::mutedClip : n.start == hovered ? TrackColours::of (t->colour).hover : t->colour; };
 
     // The dots of a chord stand on one stem from loud to quiet, each with a rim above the next.
@@ -80,12 +131,6 @@ void VelocityLane::paint (juce::Graphics& g)
             drawDot (g, { x, y }, 7.0f, c);
         }
     }
-
-    if (drag)
-    {
-        g.setColour (colour::text);
-        drawText (g, juce::String (lastVelocity), TextStyle::small, juce::Rectangle<int> ((int) last.x + 10, juce::jlimit (0, getHeight() - 14, (int) last.y - 7), 30, 14));
-    }
 }
 
 Ticks VelocityLane::noteNear (float x) const
@@ -102,51 +147,11 @@ void VelocityLane::mouseMove (const juce::MouseEvent& e)     { setHovered (noteN
 
 void VelocityLane::mouseDown (const juce::MouseEvent& e)
 {
-    if (drag || notes().empty() || ! e.mods.isLeftButtonDown()) return;
-    drag.emplace (workspace, workspace.selection.pattern(), "Draw velocity");
-    edited = drag->notesBefore (channel);
-    last = e.position;
-    drawTo (e.position);
+    if (timeline.current() == nullptr && ! notes().empty() && e.mods.isLeftButtonDown()) timeline.press (std::make_unique<Drawing> (*this, e), e);
 }
 
-void VelocityLane::drawTo (juce::Point<float> to)
-{
-    lastVelocity = velocityAt (to.y);
-    const auto& selection = workspace.selection;
-    const bool onlySelected = ! selection.notes().empty();
-    const auto left = juce::jmin (last.x, to.x) - (float) reach, right = juce::jmax (last.x, to.x) + (float) reach;
-
-    for (auto& n : edited)
-    {
-        const float x = toX (n.start);
-        if (x < left || x > right || (onlySelected && ! selection.hasNote ({ channel, n.start, n.pitch }))) continue;
-
-        // Notes the pointer jumped over follow the line between its last two places.
-        const float along = std::abs (to.x - last.x) < 1.0f ? 1.0f : juce::jlimit (0.0f, 1.0f, (x - last.x) / (to.x - last.x));
-        n.velocity = velocityAt (last.y + (to.y - last.y) * along);
-    }
-
-    last = to;
-    if (const auto status = drag->update ({ { channel, edited } }); ! status) workspace.report (status.error());
-    repaint();
-}
-
-void VelocityLane::mouseDrag (const juce::MouseEvent& e)     { if (drag) drawTo (e.position); }
-
-void VelocityLane::mouseUp (const juce::MouseEvent&)
-{
-    if (drag) drag->commit();
-    drag.reset();
-    repaint();
-}
-
-bool VelocityLane::cancelDrag()
-{
-    if (! drag) return false;
-    drag.reset();
-    repaint();
-    return true;
-}
+void VelocityLane::mouseDrag (const juce::MouseEvent& e)     { timeline.drag (e); }
+void VelocityLane::mouseUp (const juce::MouseEvent& e)       { timeline.release (e); }
 
 Hint VelocityLane::hintAt (juce::Point<int> p, juce::ModifierKeys)
 {

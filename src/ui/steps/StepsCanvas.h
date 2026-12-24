@@ -5,33 +5,42 @@
 #include "ui/steps/StepLayout.h"
 #include "ui/support/NoteDrag.h"
 #include "ui/support/NoteEdits.h"
+#include "ui/support/timeline/Timeline.h"
 
 namespace daw::ui
 {
 /** The rows of the step sequencer: one for each track that the pattern plays, with its name
     and levels on the left. */
-class StepsCanvas final : public juce::Component, public HintSource, public DropReceiver, public FrameClock::Client
+class StepsCanvas final : public juce::Component, public HintSource, public DropReceiver, private Hints::Listener
 {
 public:
     static constexpr int headerWidth = 212;
 
-    StepsCanvas (Workspace&, StepLayout&, int& scrollX);
-    ~StepsCanvas() override;
+    StepsCanvas (Workspace&, StepLayout&, TimeAxis&, double& scrollY);
+    ~StepsCanvas() override                 { workspace.hints.removeListener (this); }
+
+    StepShape shape;                        // which the timeline measures by, so before it
+    Timeline timeline;
 
     std::function<void (int track)> onRename;
 
     void rebuild();                         // after the pattern or the layout changed
     bool cancelDrag();
     int idealHeight() const;
+    int scrollX() const                     { return juce::roundToInt (axis.origin / axis.ticksPerPixel); }
+
+    /** Moves the view, the drag and the lit step on. */
+    void frame (double seconds);
 
     void paint (juce::Graphics&) override;
-    void frame (double) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override      { timeline.wheel (e, w); }
+    void mouseMagnify (const juce::MouseEvent& e, float factor) override                            { timeline.magnify (e, factor); }
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
     std::optional<Drop> dropAt (juce::Point<int>, const BrowserItems&) override;
 
@@ -56,7 +65,8 @@ private:
 
     Workspace& workspace;
     StepLayout& layout;
-    int& scrollX;
+    TimeAxis& axis;
+    double& scrollY;
     std::vector<Row> rows;
 
     Spot hovered, pressed;
@@ -72,7 +82,7 @@ private:
     const PatternItem* pattern() const      { return workspace.scene.pattern (workspace.selection.pattern()); }
     bool canAdd() const;
     Spot spotAt (juce::Point<int>) const;
-    juce::Rectangle<int> boundsOf (int row) const       { return { 0, row * StepLayout::rowHeight, getWidth(), StepLayout::rowHeight }; }
+    juce::Rectangle<int> boundsOf (int row) const       { return { 0, row * StepLayout::rowHeight - juce::roundToInt (scrollY), getWidth(), StepLayout::rowHeight }; }
     juce::Rectangle<int> cellAt (int row, int step) const;
     juce::Rectangle<int> columnAt (int step) const;
     int pitchFor (int track) const;
@@ -82,6 +92,9 @@ private:
     void paintMelody (juce::Graphics&, int row);
     void paintMarks (juce::Graphics&, int row);
     void applyTo (const Spot&);
+    void hintChanged() override             { repaint(); }
+    void dragTo (const juce::MouseEvent&);
+    void endDrag();
     void showMenu (int row);
     void setLane (int track, const juce::String& label, NoteList);
 };

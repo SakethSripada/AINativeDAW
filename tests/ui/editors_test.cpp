@@ -85,14 +85,12 @@ TEST_CASE_METHOD (Beat, "a melody opens in Notes instead of being overwritten", 
 TEST_CASE_METHOD (Beat, "a low step editor ends below a whole row", "[ui][steps]")
 {
     auto& pane = steps();
-    const auto* viewport = find<juce::Viewport> (pane);
-    REQUIRE (viewport != nullptr);
 
     for (int height = 160; height < 260; height += 7)
     {
         INFO (height);
         pane.setSize (1000, height);
-        CHECK ((viewport->getHeight() >= rows().idealHeight() || viewport->getHeight() % StepLayout::rowHeight == 0));
+        CHECK ((rows().getHeight() >= rows().idealHeight() || rows().getHeight() % StepLayout::rowHeight == 0));
     }
 }
 

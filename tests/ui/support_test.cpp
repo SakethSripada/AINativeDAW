@@ -77,9 +77,9 @@ TEST_CASE ("clips and notes are never selected together", "[ui][selection]")
     s.selectClip (3, 1, 2);
     CHECK (s.track() == 1);
     CHECK (s.pattern() == 2);
-    s.setNotes ({ { 1, 0, 60 } });
+    s.setNotes ({ { 1, 1, 0, 60 } });
     CHECK (s.clips().empty());
-    CHECK (s.hasNote ({ 1, 0, 60 }));
+    CHECK (s.hasNote ({ 1, 1, 0, 60 }));
     s.toggleClip (4, 1, 2);
     CHECK (s.notes().empty());
     s.toggleClip (3, 1, 2);
@@ -199,7 +199,7 @@ TEST_CASE ("notes keep their shape when they reach an edge", "[ui][notes]")
 TEST_CASE ("a note dropped on another replaces it", "[ui][notes]")
 {
     const NoteList notes { { 0, 60, beat, 50 }, { beat, 60, beat, 90 } };
-    const std::vector<NoteKey> key { { 1, beat, 60 } };
+    const std::vector<NoteKey> key { { 1, 1, beat, 60 } };
     auto parts = edits::take (notes, key);
     edits::move (parts.chosen, -beat, 0, bar);
     const auto joined = edits::join (std::move (parts));

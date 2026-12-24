@@ -19,21 +19,21 @@ std::vector<Segmented::Option> toolOptions()
 }
 
 ArrangementView::ArrangementView (Workspace& w)
-    : workspace (w), actions (w, state), canvas (w, state, layout, laneValues), list (w, state, layout, laneValues), sections (w, state), songTime (w, state), ruler (w.scene, state.axis), tools ("Tool", toolOptions())
+    : workspace (w), actions (w, state), canvas (w, state, layout, laneValues), list (w, state, layout, laneValues, canvas.timeline), sections (w, state, canvas.timeline), songTime (w, state, canvas.timeline),
+      ruler (w.scene, canvas.timeline, state.axis), tools ("Tool", toolOptions())
 {
     setTitle ("Arrangement");
     setOpaque (true);
-    state.grid = w.scene.bar();
 
     for (auto* c : std::initializer_list<juce::Component*> { &canvas, &list, &sections, &songTime, &ruler, &tools, &snapChoice, &addTrack, &zoomOut, &zoomIn, &vertical, &horizontal })
         addAndMakeVisible (c);
 
-    canvas.onViewMoved = [this] { viewMoved(); };
+    canvas.timeline.onMoved = [this] { viewMoved(); };
     canvas.onClipMenu = [this] (int clip, Ticks at) { showClipMenu (clip, at); };
     canvas.onTakeMenu = [this] (int clip) { takesMenu (clip).showMenuAsync (juce::PopupMenu::Options().withMousePosition().withStandardItemHeight (24)); };
-    list.onLayoutChanged = [this] { layoutChanged(); };
+    list.onLayoutChanged = [this] { layoutChanged(); list.repaint(); };
     list.onToggleAutomation = [this] (int channel) { toggleAutomation (channel); };
-    list.onWheel = sections.onWheel = songTime.onWheel = ruler.onWheel = [this] (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) { canvas.mouseWheelMove (e.getEventRelativeTo (&canvas), wheel); };
+    ruler.grid = [this] { return state.step (workspace.scene.bar()); };
 
     ruler.onLocate = [this] (Ticks t) { workspace.transport.setPosition (t); };
     ruler.onWholeSong = [this] { workspace.transport.setLoopMode (LoopMode::song); };
@@ -47,7 +47,7 @@ ArrangementView::ArrangementView (Workspace& w)
     };
 
     tools.onChange = [this] (int i) { workspace.setTool ((Tool) i); };
-    snapChoice.onChange = [this] (int id) { state.grid = id == snapOffId ? 0 : id; ruler.grid = state.grid; canvas.repaint(); };
+    snapChoice.onChange = [this] (int id) { state.grid = gridOf (id); showGrid(); };
     addTrack.onClick = [this] { performAction (Action::addTrack); };
     zoomIn.onClick = [this] { zoom (1.5); };
     zoomOut.onClick = [this] { zoom (1.0 / 1.5); };
@@ -72,11 +72,17 @@ ArrangementView::~ArrangementView()
 
 void ArrangementView::updateGrids()
 {
-    std::vector<Dropdown::Item> items { { snapOffId, "Off" } };
-    for (auto& g : gridChoices (workspace.scene.bar())) items.push_back ({ (int) g.ticks, g.name, {}, items.size() == 1 });
+    std::vector<Dropdown::Item> items { { snapOffId, "Off" }, { adaptiveId, "Adaptive" } };
+    for (auto& g : gridChoices (workspace.scene.bar())) items.push_back ({ (int) g.ticks, g.name, {}, items.size() == 2 });
     snapChoice.setItems (std::move (items));
-    snapChoice.setSelected (state.grid == 0 ? snapOffId : (int) state.grid);
-    ruler.grid = state.grid;
+    snapChoice.setSelected (gridId (state.grid));
+}
+
+void ArrangementView::showGrid()
+{
+    snapChoice.setSelected (gridId (state.grid));
+    canvas.repaint();
+    repaint (magnetArea);
 }
 
 //==============================================================================
@@ -101,7 +107,7 @@ void ArrangementView::resized()
     header.removeFromLeft (size::groupGap);
     magnetArea = header.removeFromLeft (14);
     header.removeFromLeft (size::relatedGap);
-    snapChoice.setBounds (header.removeFromLeft (68));
+    snapChoice.setBounds (header.removeFromLeft (80));
     header.removeFromRight (size::relatedGap);
     zoomIn.setBounds (header.removeFromRight (24));
     zoomOut.setBounds (header.removeFromRight (24));
@@ -122,12 +128,14 @@ void ArrangementView::layoutChanged()
 {
     layout.update (workspace.scene, state);
     laneValues.update (workspace.session.project(), layout.lanes());
-    viewMoved();
+    updateLimits();
+    canvas.clipsChanged();
 }
 
-void ArrangementView::viewMoved()
+void ArrangementView::updateLimits()
 {
-    state.scrollY = juce::jlimit (0, juce::jmax (0, layout.totalHeight() + 40 - canvas.getHeight()), state.scrollY);
+    canvas.timeline.view.maxY = juce::jmax (0, layout.totalHeight() + 40 - canvas.getHeight());
+    state.scrollY = juce::jlimit (0.0, canvas.timeline.view.maxY, state.scrollY);
     vertical.setRangeLimits (0.0, layout.totalHeight() + 40.0, juce::dontSendNotification);
     vertical.setCurrentRange (state.scrollY, canvas.getHeight(), juce::dontSendNotification);
 
@@ -135,12 +143,14 @@ void ArrangementView::viewMoved()
     const auto songEnd = (double) (workspace.scene.length() + workspace.scene.bar() * 16);
     horizontal.setRangeLimits (0.0, juce::jmax (songEnd, state.axis.origin + shown), juce::dontSendNotification);
     horizontal.setCurrentRange (state.axis.origin, shown, juce::dontSendNotification);
+}
 
-    canvas.repaint();
-    list.repaint();
-    ruler.repaint();
-    sections.repaint();
-    songTime.repaint();
+void ArrangementView::viewMoved()
+{
+    updateLimits();
+    for (auto* c : std::initializer_list<juce::Component*> { &ruler, &sections, &songTime }) c->repaint();
+    canvas.viewMoved();
+    list.viewMoved();
 }
 
 /** Sections and changes of tempo take no room until there are any. */
@@ -149,7 +159,8 @@ int ArrangementView::rulersHeight() const       { return rulerHeight + sectionsH
 
 void ArrangementView::scrollBarMoved (juce::ScrollBar* bar, double start)
 {
-    if (bar == &vertical) state.scrollY = juce::roundToInt (start); else state.axis.origin = start;
+    auto& view = canvas.timeline.view;
+    if (bar == &vertical) view.set (state.axis.origin, state.axis.ticksPerPixel, start); else view.set (start, state.axis.ticksPerPixel, state.scrollY);
     viewMoved();
 }
 
@@ -158,8 +169,7 @@ void ArrangementView::zoom (double factor)
     // Around the playhead when it is in view, because that is where the work is.
     const double playhead = state.axis.toX (workspace.transport.position());
     const bool isInView = playhead >= 0 && playhead < canvas.getWidth();
-    state.axis.zoomAround (isInView ? playhead : canvas.getWidth() / 2.0, factor, ArrangementState::finest, ArrangementState::coarsest);
-    viewMoved();
+    canvas.timeline.zoomAround (isInView ? playhead : canvas.getWidth() / 2.0, factor);
 }
 
 //==============================================================================
@@ -167,8 +177,24 @@ void ArrangementView::sceneChanged (int parts)
 {
     if (parts & Scene::song) updateGrids();
     if (parts == Scene::mixer) return list.repaint();
+    const double top = state.scrollY;
     if (sections.getHeight() != sectionsHeight() || sections.getHeight() + songTime.getHeight() != rulersHeight() - rulerHeight) resized();
     layoutChanged();
+
+    if (parts == Scene::automation)
+    {
+        canvas.repaintLanes();
+        return list.repaint();
+    }
+
+    // Moving clips and writing notes touch only the clips. Anything else may show anywhere.
+    if ((parts & ~(Scene::clips | Scene::patterns | Scene::sections)) != 0 || state.scrollY != top)
+    {
+        canvas.repaint();
+        viewMoved();
+        list.repaint();
+    }
+    if (parts & (Scene::sections | Scene::song)) sections.repaint();
 }
 
 void ArrangementView::marksChanged()
@@ -179,21 +205,22 @@ void ArrangementView::marksChanged()
 
 void ArrangementView::reveal (TimeRange range)
 {
-    const auto shown = (Ticks) (canvas.getWidth() * state.axis.ticksPerPixel);
-    if ((double) range.start >= state.axis.origin && (double) range.end <= state.axis.origin + (double) shown) return;
-    if (range.end - range.start > shown) state.axis.fit (range.start, range.end, canvas.getWidth() - 20.0, ArrangementState::finest, ArrangementState::coarsest);
-    else                                 state.axis.origin = juce::jmax (0.0, (double) range.start - 24.0 * state.axis.ticksPerPixel);
-    viewMoved();
+    auto axis = canvas.timeline.view.target();
+    const auto shown = (Ticks) (canvas.getWidth() * axis.ticksPerPixel);
+    if ((double) range.start >= axis.origin && (double) range.end <= axis.origin + (double) shown) return;
+    if (range.end - range.start > shown) axis.fit (range.start, range.end, canvas.getWidth() - 20.0, ArrangementState::finest, ArrangementState::coarsest);
+    else                                 axis.origin = juce::jmax (0.0, (double) range.start - 24.0 * axis.ticksPerPixel);
+    canvas.timeline.travel (axis, state.scrollY);
 }
 
 void ArrangementView::toggleAutomation (int channel)
 {
-    if (state.openLanes.erase (channel) > 0) return layoutChanged();
+    if (state.openLanes.erase (channel) > 0) return refresh();
 
     // Something to draw on for a track without any: its level is what is automated most.
     if (! workspace.scene.isAutomated (channel)) return showAutomation ({ channelRef (channel), "vol" });
     state.openLanes[channel];
-    layoutChanged();
+    refresh();
 }
 
 void ArrangementView::showAutomation (const AutomationKey& key)
@@ -205,34 +232,38 @@ void ArrangementView::showAutomation (const AutomationKey& key)
     for (const auto* t = workspace.scene.track (channel); t != nullptr; t = workspace.scene.track (t->parent)) state.folded.erase (t->parent);
 
     state.keepLane (channel, key);
-    layoutChanged();
+    refresh();
 
     for (auto& lane : layout.lanes())
-        if (lane.key == key) state.scrollY = juce::jlimit (juce::jmax (0, lane.bottom() - canvas.getHeight()), juce::jmax (0, lane.y), state.scrollY);
-    viewMoved();
+        if (lane.key == key) scrollTo (lane.y, lane.bottom());
 }
 
 void ArrangementView::toolChanged()             { tools.setSelected ((int) workspace.tool()); }
 
 void ArrangementView::selectionChanged()
 {
-    canvas.repaint();
+    canvas.selectionChanged();
     list.repaint();
     sections.repaint();
 
     if (const auto* row = layout.rowOf (workspace.selection.track()); row != nullptr && ! canvas.isMouseButtonDown() && ! list.isMouseButtonDown())
-    {
-        const int before = state.scrollY;
-        state.scrollY = juce::jlimit (row->bottom() - canvas.getHeight(), juce::jmax (0, row->y), state.scrollY);
-        if (state.scrollY != before) viewMoved();
-    }
+        scrollTo (row->y, row->bottom());
 }
 
-void ArrangementView::frame (double)
+/** As little as is needed to show these heights. */
+void ArrangementView::scrollTo (int y, int bottom)
 {
+    const double wanted = juce::jlimit ((double) juce::jmax (0, bottom - canvas.getHeight()), (double) juce::jmax (0, y, bottom - canvas.getHeight()), state.scrollY);
+    if (wanted != state.scrollY) canvas.timeline.travel (canvas.timeline.view.target(), wanted);
+}
+
+void ArrangementView::frame (double seconds)
+{
+    const int x = canvas.frame (seconds);
+
     const auto loop = workspace.transport.loopRange();
     ruler.setLoop ({ loop.start, loop.end }, workspace.transport.isLooping());
-    ruler.setPlayhead (juce::roundToInt (state.axis.toX (workspace.transport.position())));
+    ruler.setPlayhead (x);
 }
 
 //==============================================================================
@@ -255,8 +286,9 @@ void ArrangementView::performAction (Action a)
 {
     const auto fit = [&] (Ticks start, Ticks end)
     {
-        state.axis.fit (start, end, canvas.getWidth() - 20.0, ArrangementState::finest, ArrangementState::coarsest);
-        viewMoved();
+        auto axis = state.axis;
+        axis.fit (start, end, canvas.getWidth() - 20.0, ArrangementState::finest, ArrangementState::coarsest);
+        canvas.timeline.travel (axis, state.scrollY);
     };
 
     switch (a)
@@ -270,9 +302,8 @@ void ArrangementView::performAction (Action a)
 
         case Action::finerGrid:
         case Action::coarserGrid:
-            state.grid = juce::jlimit (notation::ticksPerBeat / 8, workspace.scene.bar() * 4, juce::jmax<Ticks> (1, a == Action::finerGrid ? state.grid / 2 : state.grid * 2));
-            updateGrids();
-            return canvas.repaint();
+            state.grid = steppedGrid (state.step (workspace.scene.bar()), a == Action::finerGrid, workspace.scene.bar() * 4);
+            return showGrid();
 
         case Action::addTrack:
         {
@@ -291,7 +322,7 @@ void ArrangementView::performAction (Action a)
 
 bool ArrangementView::stepBack()
 {
-    if (canvas.cancelDrag() || list.cancelDrag() || sections.cancelDrag() || songTime.cancelDrag()) return true;
+    if (canvas.cancelDrag() || list.cancelDrag()) return true;
     if (workspace.selection.clips().empty() && ! workspace.selection.range()) return false;
     workspace.selection.clear();
     return true;
@@ -343,7 +374,7 @@ void ArrangementView::showClipMenu (int clip, Ticks at)
     };
 
     const auto run = [this] (Action a) { return [this, a] { actions.perform (a); }; };
-    const auto cut = workspace.scene.bars().snap (at, state.grid);
+    const auto cut = workspace.scene.bars().snap (at, state.step (workspace.scene.bar()));
     add ("Slice here", {}, Icon::scissors, [this, cut] { actions.splitAt (cut); }, cut > item->start && cut < item->end());
     add ("Duplicate", shortcutText (Action::duplicate), Icon::copy, run (Action::duplicate));
     const bool isShared = pattern != nullptr && pattern->uses > 1;

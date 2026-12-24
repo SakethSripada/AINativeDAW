@@ -200,6 +200,8 @@ void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const Arrangemen
             auto name = area.toNearestInt().withHeight (bandHeight).withTrimmedLeft (6).withTrimmedRight (3);
             name.setLeft (juce::jmin (juce::jmax (name.getX(), 6), name.getRight()));
 
+            name.setWidth (juce::jmin (name.getWidth(), widestName - 12));
+
             // Clear of the handles that sit in the corners until there are fades.
             if (const auto [fadeIn, fadeOut] = ArrangementLayout::fadeHandles (block, axis); showsHandles)
             {

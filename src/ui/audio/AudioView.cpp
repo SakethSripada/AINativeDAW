@@ -39,7 +39,7 @@ juce::NormalisableRange<double> rangeAround (double low, double middle, double h
 }
 }
 
-AudioView::AudioView (Workspace& w) : workspace (w)
+AudioView::AudioView (Workspace& w) : wave (w), workspace (w)
 {
     using commands::Unit;
     setOpaque (true);
@@ -80,7 +80,7 @@ AudioView::AudioView (Workspace& w) : workspace (w)
     runs (lead, "Lead song", "audio.lead");
     runs (chop, "Chop clip", "audio.chop");
     replace.onClick = [this] { chooseFile(); };
-    waveforms.onLoaded = [this] { repaint (wave); };
+    addAndMakeVisible (wave);
 
     workspace.addListener (this);
     workspace.selection.addListener (this);
@@ -156,6 +156,7 @@ void AudioView::update()
     // Only one of the two does anything, so only that one is shown.
     knob ("speed").setVisible (! isFollowing);
     knob ("tempo").setVisible (isFollowing);
+    wave.setClip (clip);
     resized();
     repaint();
 }
@@ -203,7 +204,8 @@ void AudioView::resized()
         s->value = cell.removeFromTop (13);
     }
 
-    wave = area.reduced (size::inset, 8);
+    wave.setBounds (area.reduced (size::inset, 8));
+    wave.setVisible (wave.getHeight() > 16);
 }
 
 void AudioView::paint (juce::Graphics& g)
@@ -229,55 +231,5 @@ void AudioView::paint (juce::Graphics& g)
             g.setColour (colour::text);
             drawText (g, s->knob.text(), TextStyle::small, s->value, juce::Justification::centred);
         }
-
-    if (wave.getHeight() > 16) paintFile (g, *clip);
-}
-
-void AudioView::paintFile (juce::Graphics& g, const ClipItem& clip)
-{
-    const auto& audio = *clip.audio;
-    const auto area = wave.toFloat();
-    drawSunk (g, area, size::radiusControl);
-    const auto entry = waveforms.get (audio.file);
-
-    if (entry.waveform == nullptr)
-    {
-        g.setColour (colour::text2);
-        const bool isLoading = entry.state == Waveforms::State::loading;
-        return drawText (g, isLoading ? "Reading the file" : "The file is missing or can't be read. Use Replace to find it", TextStyle::body, wave, juce::Justification::centred);
-    }
-
-    const auto& waveform = *entry.waveform;
-    const double total = waveform.seconds();
-    const auto* track = workspace.scene.track (clip.owner);
-    const auto tint = track != nullptr ? track->colour : colour::text;
-
-    // A clip that loops goes over parts of the file more than once.
-    std::vector<bool> isPlayed ((std::size_t) wave.getWidth(), false);
-
-    for (std::size_t i = 0; i < audio.lines.size(); ++i)
-    {
-        const auto& line = audio.lines[i];
-        const auto until = i + 1 < audio.lines.size() ? audio.lines[i + 1].at : clip.end();
-        const auto columnOf = [&] (double seconds) { return juce::jlimit (0, wave.getWidth(), juce::roundToInt (seconds / total * wave.getWidth())); };
-        for (int x = columnOf (line.seconds), end = columnOf (line.seconds + line.perTick * (double) (until - line.at)); x < end; ++x) isPlayed[(std::size_t) x] = true;
-    }
-
-    juce::RectangleList<float> on, off;
-
-    for (int x = 0; x < wave.getWidth(); ++x)
-    {
-        const double at = total * x / wave.getWidth(), next = total * (x + 1) / wave.getWidth();
-        const auto peak = audio.reversed ? waveform.between (total - next, total - at) : waveform.between (at, next);
-        const float half = area.getHeight() / 2.0f - 3.0f;
-        const float top = (float) peak.high / 127.0f * half, bottom = (float) peak.low / 127.0f * half;
-
-        (isPlayed[(std::size_t) x] ? on : off).addWithoutMerging ({ area.getX() + (float) x, area.getCentreY() - top - 0.25f, 1.0f, juce::jmax (0.5f, top - bottom + 0.5f) });
-    }
-
-    g.setColour (colour::thumb);
-    g.fillRectList (off);
-    g.setColour (tint);
-    g.fillRectList (on);
 }
 }

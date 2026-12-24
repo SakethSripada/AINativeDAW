@@ -13,14 +13,14 @@ juce::Rectangle<int> panArea (juce::Rectangle<int> row)         { return row.wit
 juce::Rectangle<int> levelArea (juce::Rectangle<int> row)       { return row.withLeft (StepsCanvas::headerWidth - knobWidth - 4).withWidth (knobWidth); }
 }
 
-StepsCanvas::StepsCanvas (Workspace& w, StepLayout& l, int& scroll) : workspace (w), layout (l), scrollX (scroll)
+StepsCanvas::StepsCanvas (Workspace& w, StepLayout& l, TimeAxis& a, double& top)
+    : shape (l), timeline (*this, a, top, 1.0, 1.0e6, shape), workspace (w), layout (l), axis (a), scrollY (top)
 {
     setOpaque (true);
     setTitle ("Steps");
-    workspace.clock.add (*this);
+    timeline.left = headerWidth;
+    workspace.hints.addListener (this);
 }
-
-StepsCanvas::~StepsCanvas()     { workspace.clock.remove (*this); }
 
 bool StepsCanvas::canAdd() const
 {
@@ -29,7 +29,7 @@ bool StepsCanvas::canAdd() const
     return owner != nullptr && owner->isGroup;
 }
 
-int StepsCanvas::idealHeight() const        { return ((int) rows.size() + (canAdd() ? 1 : 0)) * StepLayout::rowHeight; }
+int StepsCanvas::idealHeight() const        { return ((int) rows.size() + (canAdd() || workspace.hints.shows (Hints::Topic::placeHits) || workspace.hints.shows (Hints::Topic::nothingToHear) ? 1 : 0)) * StepLayout::rowHeight; }
 
 void StepsCanvas::rebuild()
 {
@@ -55,7 +55,7 @@ void StepsCanvas::rebuild()
 //==============================================================================
 juce::Rectangle<int> StepsCanvas::cellAt (int row, int step) const
 {
-    return { headerWidth + layout.xOf (step) - scrollX, row * StepLayout::rowHeight + 4, layout.cellWidth, StepLayout::cellHeight };
+    return { headerWidth + layout.xOf (step) - scrollX(), boundsOf (row).getY() + 4, layout.cellWidth, StepLayout::cellHeight };
 }
 
 juce::Rectangle<int> StepsCanvas::columnAt (int step) const
@@ -65,7 +65,8 @@ juce::Rectangle<int> StepsCanvas::columnAt (int step) const
 
 StepsCanvas::Spot StepsCanvas::spotAt (juce::Point<int> p) const
 {
-    Spot spot { p.y >= 0 ? p.y / StepLayout::rowHeight : -1, Part::none, -1 };
+    const int y = p.y + juce::roundToInt (scrollY);
+    Spot spot { y >= 0 ? y / StepLayout::rowHeight : -1, Part::none, -1 };
     if (spot.row == (int) rows.size() && canAdd() && p.x < headerWidth) return { spot.row, Part::add, -1 };
     if (spot.row < 0 || spot.row >= (int) rows.size()) return {};
     const auto bounds = boundsOf (spot.row);
@@ -75,16 +76,18 @@ StepsCanvas::Spot StepsCanvas::spotAt (juce::Point<int> p) const
     else if (panArea (bounds).contains (p))                                     spot.part = Part::pan;
     else if (levelArea (bounds).contains (p))                                   spot.part = Part::level;
     else if (p.x < headerWidth)                                                 spot.part = Part::name;
-    else if ((spot.step = layout.indexAt (p.x - headerWidth + scrollX)) >= 0)   spot.part = Part::cell;
+    else if ((spot.step = layout.indexAt (p.x - headerWidth + scrollX())) >= 0)   spot.part = Part::cell;
     return spot;
 }
 
-void StepsCanvas::frame (double)
+void StepsCanvas::frame (double seconds)
 {
-    int now = -1;
-    if (const auto* p = pattern(); p != nullptr && isShowing())
-        if (const auto position = workspace.positionInPattern (p->number)) now = (int) (*position / layout.step);
+    const auto* p = pattern();
+    const auto position = p != nullptr && isShowing() ? workspace.positionInPattern (p->number) : std::nullopt;
+    timeline.follow (position ? std::optional (layout.xOfTime (*position) - scrollX()) : std::nullopt, workspace.transport.isPlaying());
+    timeline.frame (seconds);
 
+    const int now = position ? (int) (*position / layout.step) : -1;
     if (now == playingStep) return;
     if (playingStep >= 0) repaint (columnAt (playingStep).expanded (1, 0));
     playingStep = now;
@@ -99,7 +102,7 @@ void StepsCanvas::paint (juce::Graphics& g)
     g.setColour (colour::panel);
     g.fillRect (getLocalBounds().withWidth (headerWidth));
 
-    for (int row = visible.getY() / StepLayout::rowHeight; row < (int) rows.size() && boundsOf (row).getY() < visible.getBottom(); ++row)
+    for (int row = juce::jmax (0, (visible.getY() + juce::roundToInt (scrollY)) / StepLayout::rowHeight); row < (int) rows.size() && boundsOf (row).getY() < visible.getBottom(); ++row)
     {
         if (visible.getRight() > headerWidth)
         {
@@ -122,11 +125,19 @@ void StepsCanvas::paint (juce::Graphics& g)
         drawText (g, "Add track", TextStyle::body, row.withTrimmedLeft (nameX));
     }
 
+    // Below the squares, where nothing is covered.
+    for (auto topic : { Hints::Topic::nothingToHear, Hints::Topic::placeHits })
+        if (workspace.hints.shows (topic))
+        {
+            g.setColour (colour::text2);
+            drawText (g, Hints::textOf (topic), TextStyle::body, boundsOf ((int) rows.size()).withTrimmedLeft (headerWidth + 8));
+        }
+
     if (playingStep >= 0 && ! rows.empty())
     {
         juce::Graphics::ScopedSaveState state (g);
         g.reduceClipRegion (headerWidth, 0, getWidth() - headerWidth, getHeight());
-        fillRounded (g, columnAt (playingStep).withHeight ((int) rows.size() * StepLayout::rowHeight).expanded (1, -1).toFloat(), colour::on.withAlpha (0.1f), size::radiusControl);
+        fillRounded (g, columnAt (playingStep).withY (boundsOf (0).getY()).withHeight ((int) rows.size() * StepLayout::rowHeight).expanded (1, -1).toFloat(), colour::on.withAlpha (0.1f), size::radiusControl);
     }
 }
 
@@ -161,7 +172,7 @@ void StepsCanvas::paintCells (juce::Graphics& g, int index, juce::Rectangle<int>
     const auto& row = rows[(std::size_t) index];
     const auto* t = workspace.scene.track (row.track);
     if (t == nullptr) return;
-    const int first = juce::jmax (0, layout.indexAt (visible.getX() - headerWidth + scrollX));
+    const int first = juce::jmax (0, layout.indexAt (visible.getX() - headerWidth + scrollX()));
 
     for (int i = first; i < (int) row.cells.size(); ++i)
     {
@@ -190,7 +201,7 @@ void StepsCanvas::paintMarks (juce::Graphics& g, int index)
         for (auto& m : lane->second)
         {
             const auto left = layout.xOfTime (m.shown().start), right = layout.xOfTime (m.shown().start + m.shown().length - 1);
-            drawPill (g, { (float) (headerWidth - scrollX + left), (float) boundsOf (index).getBottom() - 7.0f, juce::jmax (2.0f, (float) (right - left)), 2.0f },
+            drawPill (g, { (float) (headerWidth - scrollX() + left), (float) boundsOf (index).getBottom() - 7.0f, juce::jmax (2.0f, (float) (right - left)), 2.0f },
                       m.type == Type::removed ? colour::text2 : colour::proposal);
         }
         return;
@@ -250,7 +261,7 @@ void StepsCanvas::paintMelody (juce::Graphics& g, int index)
     const auto& list = p->notes.at (t->number);
     const auto [low, high] = std::minmax_element (list.begin(), list.end(), [] (auto& a, auto& b) { return a.pitch < b.pitch; });
     const float span = (float) juce::jmax (1, high->pitch - low->pitch), top = (float) boundsOf (index).getY() + 6.0f;
-    const auto offset = (float) (headerWidth - scrollX);
+    const auto offset = (float) (headerWidth - scrollX());
 
     for (auto& n : list)
     {

@@ -13,6 +13,8 @@ public:
     explicit PixelGrid (juce::Graphics&);
 
     float scale() const         { return pixels; }
+    /** How far, in pixels of the screen, the view's origin lies after a whole one. */
+    juce::Point<float> origin() const   { return { originX, originY }; }
     /** One pixel, as a whole number of the screen's. */
     float line() const          { return thickness; }
 
