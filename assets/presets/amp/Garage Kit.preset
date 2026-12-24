@@ -10,4 +10,4 @@ room = 90%
 micDistance = 90%
 spread = 100%
 mix = 45%
-output = 0.2dB
+output = -0.3dB

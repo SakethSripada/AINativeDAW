@@ -28,7 +28,7 @@ public:
     void setParameter (std::size_t index, float value) override;
     void process (Block&) override;
     int latencySamples() const override                             { return core.latencySamples(); }
-    double tailSeconds() const override                             { return 0.2 + builder.length(); }
+    double tailSeconds() const override                             { return 0.5 + builder.length(); }
     std::span<const MeterInfo> meters() const override;
     float meterValue (std::size_t) const override;
     AudioTap& waveTap() override                                    { return frame.waveTap(); }
@@ -49,6 +49,7 @@ private:
     std::array<DcBlocker<double>, 2> blockers;
 
     float heard = 0, heardFall = 0, open = 1, opening = 0, closing = 0;
+    int held = 0, holding = 0;                                      // samples before it closes
     bool isGateOpen = true;
     LinearSmoother gateShare;
     EffectFrame frame;

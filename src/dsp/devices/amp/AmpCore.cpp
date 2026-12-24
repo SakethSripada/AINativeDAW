@@ -78,7 +78,7 @@ void AmpCore::set (const Values& v)
     values = v;
     wanted = { v[tight] * 0.01, v[bass] * 0.01, v[middle] * 0.01, v[treble] * 0.01, v[presence] * 0.01, v[depth] * 0.01 };
     areKnobsMoving = true;
-    if ((Model) (int) v[model] != active) fade.setTarget (0);
+    fade.setTarget ((Model) (int) v[model] == active ? 1.0f : 0.0f);
 
     // A tone goes through all the curves once, to know how loud it will be.
     const auto& a = voicings[(std::size_t) active];
@@ -165,7 +165,7 @@ void AmpCore::process (float* left, float* right, int numSamples)
                 updateFilters();
             }
 
-            if (active != (Model) (int) values[model] && ! fade.isMoving()) adoptModel();
+            if (active != (Model) (int) values[model] && ! fade.isMoving() && fade.targetValue() == 0) adoptModel();
         }
 
         const int count = std::min (untilTick, numSamples - start);
@@ -180,12 +180,13 @@ void AmpCore::processTick (float* left, float* right, int numSamples)
     const auto& a = voicings[(std::size_t) active];
     const auto high = oversampler.up (left, right, numSamples);
     const double offset = a.uneven, rest = curve (offset), slope = slopeFor (offset);
+    const float upright = a.numStages % 2 == 0 ? 1.0f : -1.0f;       // each tube turns the wave over
     std::array<float, tick> levels;
 
     for (int n = 0; n < numSamples; ++n)
     {
         const double each = fastDbToGain (stageGain.next()), push = fastDbToGain (powerGain.next()), give = sagAmount.next(), shine = brightShare.next();
-        levels[(std::size_t) n] = fastDbToGain (makeup.next()) * fade.next();
+        levels[(std::size_t) n] = upright * fastDbToGain (makeup.next()) * fade.next();
 
         for (int i = n * factor; i < (n + 1) * factor; ++i)
         {

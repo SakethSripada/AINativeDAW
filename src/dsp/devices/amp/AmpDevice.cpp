@@ -23,9 +23,10 @@ constexpr int lookEvery = 4096;
 constexpr double longestCabinet = 0.6;                  // seconds
 
 /** A single click, which leaves the sound as it is. */
-ImpulsePtr nothing()
+ImpulsePtr nothing (double sampleRate)
 {
     auto impulse = std::make_shared<Impulse>();
+    impulse->sampleRate = sampleRate;
     impulse->paths[0] = impulse->paths[1] = { 1.0f };
     return impulse;
 }
@@ -35,7 +36,7 @@ AmpDevice::AmpDevice (ImpulseAudio::Reader reader)
     : readFile (reader), builder (convolver, [shaper = std::make_shared<ImpulseShaper>()] (const KernelBuilder::Wish& w, const ImpulsePtr& own, double rate)
       {
           const CabinetBody body { (int) w[0], w[1], w[2], w[3] };
-          return shaper->shape (own != nullptr ? own : body.cabinet == 0 ? nothing() : makeCabinet (body, w[4]), {}, rate, longestCabinet);
+          return shaper->shape (own != nullptr ? own : body.cabinet == 0 ? nothing (rate) : makeCabinet (body, w[4]), {}, rate, longestCabinet);
       })
 {
     for (std::size_t i = 0; i < values.size(); ++i)
@@ -80,6 +81,7 @@ void AmpDevice::prepare (const Setup& setup)
     builder.prepare (sampleRate, isOffline);
     for (auto& b : blockers) b.prepare (sampleRate);
     heardFall = (float) std::exp (-1 / (0.02 * sampleRate));
+    holding = (int) (0.05 * sampleRate);
     opening = (float) onePoleCoefficient (0.001, sampleRate);
     closing = (float) onePoleCoefficient (0.05, sampleRate);
     gateShare.prepare (sampleRate, 0.03);
@@ -95,6 +97,7 @@ void AmpDevice::reset()
     core.reset (values);
     for (auto& b : blockers) b.reset();
     heard = 0;
+    held = holding;
     open = 1;
     isGateOpen = true;
     gateShare.setTarget (values[gate] > 0 ? 1.0f : 0.0f);
@@ -129,8 +132,9 @@ void AmpDevice::closeGate (const EffectFrame::Chunk& chunk)
     for (int n = 0; n < chunk.numSamples; ++n)
     {
         heard = std::max ({ std::abs (chunk.dry[0][n]), std::abs (chunk.dry[1][n]), heard * heardFall });
-        if (heard > threshold * 1.4f)   isGateOpen = true;
-        else if (heard < threshold)     isGateOpen = false;
+        if (heard > threshold * 2.0f)       isGateOpen = true;
+        if (heard > threshold)              held = holding;
+        else if (held > 0 && --held == 0)   isGateOpen = false;
 
         const float wanted = isGateOpen ? 1.0f : 0.0f;
         open += (wanted - open) * (isGateOpen ? opening : closing);

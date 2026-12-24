@@ -90,6 +90,9 @@ ImpulsePtr makeCabinet (const CabinetBody& body, double spread)
         addNoise (response, rate, noise);
     }
 
+    // The microphone at the edge hears less. Both sides are as loud, or the sound would lean over.
+    const double gain = std::sqrt (loudness (result->paths[0]) / loudness (result->paths[1]));
+    for (auto& x : result->paths[1]) x *= (float) gain;
     return result;
 }
 }

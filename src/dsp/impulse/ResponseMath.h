@@ -48,6 +48,9 @@ struct NoiseField
 
 void addNoise (std::vector<float>& to, double sampleRate, const NoiseField&);
 
+/** The mean square of what comes out for noise with as much energy in each octave as in the next, compared with what went in. */
+double loudness (const std::vector<float>& response);
+
 /** The next size of a transform that holds this many samples. */
 int transformSize (std::size_t length);
 }

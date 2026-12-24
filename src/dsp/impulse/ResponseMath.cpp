@@ -136,4 +136,24 @@ void addNoise (std::vector<float>& to, double sampleRate, const NoiseField& fiel
         }
     }
 }
+
+double loudness (const std::vector<float>& response)
+{
+    // Three poles that fall by 3 dB per octave together.
+    double a = 0, b = 0, c = 0, sum = 0, own = 0, pa = 0, pb = 0, pc = 0;
+    const auto pink = [] (double& x, double& y, double& z, double in)
+    {
+        x = 0.99765 * x + in * 0.0990460;
+        y = 0.96300 * y + in * 0.2965164;
+        z = 0.57000 * z + in * 1.0526913;
+        return x + y + z + in * 0.1848;
+    };
+
+    // The filter rings on after a short response.
+    constexpr int ringing = 20000;
+    for (const float in : response)    { const double y = pink (a, b, c, in); sum += y * y; }
+    for (int i = 0; i < ringing; ++i)  { const double y = pink (a, b, c, 0); sum += y * y; }
+    for (int i = 0; i <= ringing; ++i) { const double y = pink (pa, pb, pc, i == 0 ? 1 : 0); own += y * y; }
+    return sum / own;
+}
 }

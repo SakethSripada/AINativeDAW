@@ -2,6 +2,7 @@
 #include "dsp/core/Math.h"
 #include "dsp/delay/SincTable.h"
 #include "dsp/filter/Svf.h"
+#include "dsp/impulse/ResponseMath.h"
 
 namespace daw::dsp
 {
@@ -112,27 +113,6 @@ std::vector<double> gainsFor (const std::vector<double>& energy, const Fall& fal
     return gains;
 }
 
-/** The mean square of what comes out for noise with as much energy in each octave as in the next, compared with what went in. */
-double loudnessOf (const std::vector<float>& response)
-{
-    // Three poles that fall by 3 dB per octave together.
-    double a = 0, b = 0, c = 0, sum = 0, own = 0, pa = 0, pb = 0, pc = 0;
-    const auto pink = [] (double& x, double& y, double& z, double in)
-    {
-        x = 0.99765 * x + in * 0.0990460;
-        y = 0.96300 * y + in * 0.2965164;
-        z = 0.57000 * z + in * 1.0526913;
-        return x + y + z + in * 0.1848;
-    };
-
-    // The filter rings on after a short response.
-    constexpr int ringing = 20000;
-    for (const float in : response)    { const double y = pink (a, b, c, in); sum += y * y; }
-    for (int i = 0; i < ringing; ++i)  { const double y = pink (a, b, c, 0); sum += y * y; }
-    for (int i = 0; i <= ringing; ++i) { const double y = pink (pa, pb, pc, i == 0 ? 1 : 0); own += y * y; }
-    return sum / own;
-}
-
 std::shared_ptr<const ImpulseOutline> outlineOf (const std::array<std::vector<float>, 4>& paths, std::size_t length, std::size_t whole, double sampleRate)
 {
     auto outline = std::make_shared<ImpulseOutline>();
@@ -230,7 +210,7 @@ ShapedImpulse ImpulseShaper::shape (const ImpulsePtr& wanted, const ImpulseShape
         for (std::size_t i = 0; i < rise; ++i) path[i] *= 0.5f - 0.5f * (float) std::cos (pi * (double) i / (double) rise);
         for (std::size_t i = 0; i < fade; ++i) path[length - 1 - i] *= 0.5f - 0.5f * (float) std::cos (pi * ((double) i + 0.5) / (double) fade);
         if (s.isReversed) std::reverse (path.begin(), path.end());
-        power += 0.5 * loudnessOf (path);
+        power += 0.5 * response::loudness (path);
     }
 
     const auto gain = (float) (1 / std::sqrt (std::max (1.0e-20, power)));

@@ -139,6 +139,7 @@ TEST_CASE ("cabinets are as loud as no cabinet and survive mono when spread", "[
         INFO (CabinetBody::names[cabinet]);
         CHECK (loudness (mono) > 0.5 * (loudness (x.left) + loudness (x.right)) - 1.5);
         CHECK (correlation (x.left, x.right) < 0.999);
+        CHECK (std::abs (loudness (x.left) - loudness (x.right)) < 4.5);         // of white noise, which shows the difference in highs most
     }
 
     const auto together = play ({ { "spread", 0 } });
@@ -173,4 +174,67 @@ TEST_CASE ("the amplifier costs a few percent of a core", "[dsp][amp]")
     const double cost = cpuPercent (*prepared (withDefaults (AmpDevice::create, { { "model", 3 }, { "room", 50 } })));
     INFO (cost << " %");
     CHECK (cost < 12);                                          // about 5 when nothing else runs
+}
+
+TEST_CASE ("a model that is changed for a moment comes back", "[dsp][amp]")
+{
+    for (int gap : { 0, 64, 512, 4800 })
+    {
+        auto device = prepared (withDefaults (AmpDevice::create, { { "cabinet", 0 } }), { 48000, 512, true });
+        auto audio = sine (220, 0.2f, 48000, 24000), between = sine (220, 0.2f, 48000, (std::size_t) gap), after = audio;
+        run (*device, audio, 64);
+        set (*device, "model", 3);
+        run (*device, between, 64);
+        set (*device, "model", 1);
+        run (*device, after, 64);
+        INFO ("after " << gap << " samples");
+        CHECK (loudness (std::span (after.left).last (4800)) == Approx (loudness (std::span (audio.left).last (4800))).margin (0.5));
+    }
+}
+
+TEST_CASE ("without a cabinet the amplifier sounds the same at every rate, and the right way up", "[dsp][amp]")
+{
+    for (int model = 0; model < numModels; ++model)
+        for (double rate : { 44100.0, 96000.0, 192000.0 })
+        {
+            const auto level = [&] (double at, double hz)
+            {
+                auto device = prepared (withDefaults (AmpDevice::create, { { "model", (float) model }, { "gain", 20 }, { "cabinet", 0 } }), { at, 512, true });
+                auto audio = sine (hz, 0.02f, at, (std::size_t) at);
+                run (*device, audio, 512);
+                return levelAt ({ audio.left.begin() + (std::ptrdiff_t) (at / 2), audio.left.end() }, hz, at);
+            };
+            INFO (amp::modelNames[(std::size_t) model] << " at " << rate);
+            for (double hz : { 200.0, 5000.0, 15000.0 }) CHECK (level (rate, hz) == Approx (level (48000, hz)).margin (0.8));
+        }
+
+    for (int model = 0; model < numModels; ++model)
+    {
+        const auto play = [&] (float mix)
+        {
+            auto device = prepared (withDefaults (AmpDevice::create, { { "model", (float) model }, { "gain", 20 }, { "cabinet", 0 }, { "mix", mix } }), { 48000, 512, true });
+            return responseDb (*device, 440, 48000);
+        };
+        INFO (amp::modelNames[(std::size_t) model]);
+        CHECK (play (50) > std::min (0.0, play (100)) - 2);
+    }
+}
+
+TEST_CASE ("the gate doesn't chatter on noise near its threshold", "[dsp][amp]")
+{
+    for (float db : { -72.0f, -68.0f, -64.0f, -60.0f, -56.0f })
+    {
+        auto device = prepared (withDefaults (AmpDevice::create, { { "model", 3 }, { "gate", 50 }, { "cabinet", 0 } }), { 48000, 512, true });
+        auto audio = noise (dbToGain (db), 48000 * 6);
+        run (*device, audio, 512);
+        int changes = 0;
+        bool isOpen = true;
+        for (std::size_t i = 48000; i + 480 < audio.size(); i += 480)
+        {
+            const double level = loudness (std::span (audio.left).subspan (i, 480));
+            if (const bool now = level > -70; std::exchange (isOpen, now) != now) ++changes;
+        }
+        INFO (db << " dB");
+        CHECK (changes <= 2);
+    }
 }

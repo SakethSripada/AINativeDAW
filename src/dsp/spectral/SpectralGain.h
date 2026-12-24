@@ -42,6 +42,9 @@ public:
     /** For displays: the present reduction in dB, not negative, at a frequency. */
     float reductionAt (double hz) const;
 
+    /** The most between two frequencies, or the nearest if they lie closer together than what it works with. */
+    float mostReductionBetween (double lowHz, double highHz) const;
+
 private:
     /** The power spectrum of the last `size` samples, and how far each band sticks out of it. */
     struct Detector
@@ -76,6 +79,7 @@ private:
     static constexpr int binRatio = 4;                  // between the detectors
 
     void work (int step);
+    void updateTimes();
     void updateReductions();
     void updateCurve();
 

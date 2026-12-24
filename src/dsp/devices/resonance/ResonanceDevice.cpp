@@ -1,5 +1,6 @@
 #include "ResonanceDevice.h"
 #include "dsp/devices/CommonParameters.h"
+#include <utility>
 
 namespace daw::dsp
 {
@@ -10,7 +11,7 @@ const std::array<ParameterInfo, ResonanceParameters::count> ResonanceParameters:
       "How far a note may stick out of the octave around it before it is turned down. Lower touches more of the sound." },
     { "maxCut", "Most", 1, 36, 18, Unit::decibels, Scale::linear, {}, "The most that any frequency is turned down." },
     common::choice ("detail", "Detail", details, 1, "How narrow the cuts are. Fine takes out single notes, Broad calms whole regions.", false),
-    { "attack", "Attack", 1, 200, 5, Unit::milliseconds, Scale::logarithmic, {}, "How quickly something that sticks out is turned down. Low notes take longer." },
+    { "attack", "Attack", 1, 200, 5, Unit::milliseconds, Scale::logarithmic, {}, "How quickly something that sticks out is turned down, once it is noticed, which takes about 15 ms and longer for low notes." },
     { "release", "Release", 10, 1000, 60, Unit::milliseconds, Scale::logarithmic, {}, "How quickly the sound comes back. Low notes take longer." },
     { "lowEdge", "From", lowOff, 5000, 120, Unit::hertz, Scale::logarithmic, {}, "Leaves alone what is below this frequency; off at 20 Hz." },
     { "highEdge", "To", 500, highOff, highOff, Unit::hertz, Scale::logarithmic, {}, "Leaves alone what is above this frequency; off at 20 kHz." },
@@ -71,19 +72,28 @@ void ResonanceDevice::applySettings()
 {
     using P = Parameters;
     haveSettingsChanged = false;
+    sinceApplied = 0;
 
     // More than one for one, because the octave that a ring is compared with contains the ring too.
     gain.setSettings ({ values[P::depth] * 0.015f, values[P::tolerance], values[P::maxCut], values[P::attack] * 0.001, values[P::release] * 0.001 });
-    gain.setWeights ([this] (double hz) { return P::weightAt (values, hz); });
+    if (std::exchange (haveWeightsChanged, false)) gain.setWeights ([this] (double hz) { return P::weightAt (values, hz); });
+}
+
+/** What is taken away is heard by itself, whatever the mix is. */
+void ResonanceDevice::mixDown()
+{
+    using P = Parameters;
+    frame.setParameters (values[P::removed] >= 0.5f ? 100.0f : values[P::mix], values[P::output], values[P::bypass] >= 0.5f);
 }
 
 void ResonanceDevice::reset()
 {
     using P = Parameters;
+    haveWeightsChanged = true;
     applySettings();
     listen.setTarget (values[P::removed]);
     listen.snap (listen.targetValue());
-    frame.setParameters (values[P::mix], values[P::output], values[P::bypass] >= 0.5f);
+    mixDown();
     frame.reset();
     gain.reset();
     untilShown = 0;
@@ -98,20 +108,27 @@ void ResonanceDevice::setParameter (std::size_t index, float value)
 
     switch ((P::Index) index)
     {
-        case P::removed:                            listen.setTarget (value); break;
-        case P::mix: case P::output: case P::bypass: frame.setParameters (values[P::mix], values[P::output], values[P::bypass] >= 0.5f); break;
+        case P::removed:                            listen.setTarget (value); mixDown(); break;
+        case P::mix: case P::output: case P::bypass: mixDown(); break;
+        case P::lowEdge: case P::highEdge: case P::focusFrequency: case P::focus:
+            haveWeightsChanged = haveSettingsChanged = true;
+            break;
+
         default:                                    haveSettingsChanged = true; break;
     }
 }
 
 void ResonanceDevice::process (Block& block)
 {
-    if (haveSettingsChanged) applySettings();
     frame.process (block, [this] (const EffectFrame::Chunk& chunk) { processChunk (chunk); });
 }
 
 void ResonanceDevice::processChunk (const EffectFrame::Chunk& chunk)
 {
+    // Working out the weights takes a while, and the spectrum isn't looked at more often than this.
+    if (haveSettingsChanged && sinceApplied >= applyEvery) applySettings();
+    sinceApplied = std::min (applyEvery, sinceApplied + chunk.numSamples);
+
     gain.process (chunk.audio[0], chunk.audio[1], chunk.numSamples, chunk.sidechain[0], chunk.sidechain[1]);
 
     if (listen.isMoving() || listen.targetValue() > 0)
@@ -128,7 +145,8 @@ void ResonanceDevice::processChunk (const EffectFrame::Chunk& chunk)
 
     for (std::size_t i = 0; i < shown.size(); ++i)
     {
-        const float now = gain.reductionAt (SpectrumAnalyzer::frequencyOf ((int) i));
+        const double hz = SpectrumAnalyzer::frequencyOf ((int) i), half = std::exp2 (1.0 / 24);
+        const float now = gain.mostReductionBetween (hz / half, hz * half);
         shown[i].store (now, std::memory_order_relaxed);
         largest = std::max (largest, now);
     }

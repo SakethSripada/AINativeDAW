@@ -172,11 +172,12 @@ the loudness range.
 ## Resonance Suppressor
 
 The id is `resonance`. It compares each narrow band with the octave around it and turns down what sticks out,
-for as long as it does (`spectral/SpectralGain`). So it acts the same at any level, and has no latency; the
-first milliseconds of a harsh note pass before it reacts. Tolerance is how far something may stick out.
+for as long as it does (`spectral/SpectralGain`). So it acts the same at any level, and has no latency. The
+first 15 ms or so of a harsh note pass before it reacts, and up to a tenth of a second in the lows, where it
+has to listen longer to tell notes apart. Tolerance is how far something may stick out.
 Detail changes how narrow the bands are, which makes the device start afresh.
 
-Hear Removed plays exactly what is missing from the result. With a sidechain it listens to that track and
+Hear Removed plays exactly what is taken away, whatever Mix is. With a sidechain it listens to that track and
 turns down here what sticks out there, which makes room for a voice among chords. In the drawing the gray line
 is the sound that came in, the colored one what goes out, and what hangs from the top is taken away.
 
@@ -191,4 +192,4 @@ and where the microphone stands. The models are kinds of amplifier, not single p
 - Gain and Master change the distortion more than the loudness.
 - The tubes run at 384 kHz (at a song rate of 48 or 96 kHz), which is most of what the device costs.
 - `file` takes the place of the cabinet, up to 0.6 seconds of it. Cabinet at Off gives the bare amplifier.
-- Gate listens to what comes in and closes behind the tubes.
+- Gate listens to what comes in and closes behind the tubes, 50 ms after the sound has become too quiet.

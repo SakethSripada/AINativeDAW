@@ -36,6 +36,7 @@ public:
     void reset() override;
     void setParameter (std::size_t index, float value) override;
     void process (Block&) override;
+    double tailSeconds() const override                             { return 0.25; }
     std::span<const MeterInfo> meters() const override;
     float meterValue (std::size_t) const override;
     AudioTap& waveTap() override                                    { return frame.waveTap(); }
@@ -47,12 +48,14 @@ private:
     using Parameters = ResonanceParameters;
 
     void applySettings();
+    void mixDown();
     void processChunk (const EffectFrame::Chunk&);
 
-    static constexpr int showEvery = 1024;                          // samples
+    static constexpr int showEvery = 1024, applyEvery = 1024;       // samples
 
     std::array<float, Parameters::count> values {};
-    bool haveSettingsChanged = true;
+    bool haveSettingsChanged = true, haveWeightsChanged = true;
+    int sinceApplied = 0;                                           // samples
     SpectralGain gain;
     LinearSmoother listen;
     EffectFrame frame;
