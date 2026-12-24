@@ -65,6 +65,7 @@ private:
     void start();
     void say (juce::String, bool isAProblem, juce::String warningBelow = {});
     void tellResult();
+    juce::String noteOnLevel() const;
     juce::Rectangle<int> statusArea() const;
     void timerCallback() override;
 };

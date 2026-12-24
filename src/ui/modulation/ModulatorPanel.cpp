@@ -218,9 +218,9 @@ private:
         std::vector<Dropdown::Item> now { { own, type == Type::follower ? "Hears this track" : "Notes of this track" } };
         for (auto& t : scene.trackList())
             if (trackRef (t.number) != commands::channelOf (device.workspace.session.project(), m))
-                now.push_back ({ t.number, (type == Type::follower ? "Hears " : "Notes of ") + t.name, t.color, now.size() == 1 });
+                now.push_back ({ t.number, (type == Type::follower ? "Hears " : "Notes of ") + t.name, t.color, now.size() == 1, t.depth });
 
-        const bool isSame = std::equal (now.begin(), now.end(), sources.begin(), sources.end(), [] (auto& a, auto& b) { return a.id == b.id && a.text == b.text; });
+        const bool isSame = std::equal (now.begin(), now.end(), sources.begin(), sources.end(), [] (auto& a, auto& b) { return a.id == b.id && a.text == b.text && a.depth == b.depth; });
         if (! isSame) source.setItems (sources = std::move (now));
 
         const auto id = te::EditItemID::fromProperty (m.state, te::IDs::source);

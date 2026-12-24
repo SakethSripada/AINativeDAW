@@ -24,6 +24,9 @@ public:
         {
             clippings = job->clipped();
             length = job->seconds();
+            mixLoudness = job->loudness();
+            missing = job->missingLoudness();
+            isUnmeasured = job->lacksLoudness();
             last = status ? Result<Files> (job->files()) : Result<Files> (status.error());
             job.reset();
             if (done) done (*last);
@@ -47,11 +50,17 @@ public:
     /** Of that one. */
     const std::vector<Clipping>& clipped() const        { return clippings; }
     double seconds() const                              { return length; }
+    std::optional<float> loudness() const               { return mixLoudness; }
+    float missingLoudness() const                       { return missing; }
+    bool lacksLoudness() const                          { return isUnmeasured; }
 
 private:
     std::unique_ptr<Export> job;
     std::optional<Result<Files>> last;
     std::vector<Clipping> clippings;
     double length = 0;
+    std::optional<float> mixLoudness;
+    float missing = 0;
+    bool isUnmeasured = false;
 };
 }

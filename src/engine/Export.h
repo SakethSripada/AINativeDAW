@@ -22,12 +22,14 @@ struct ExportOptions
         wrap                // what rings on is mixed into the start, so the file repeats without a seam
     };
 
+    /** What is done to the level of all files, by one amount so that tracks still add up to the mix. Nothing is limited:
+        true peaks end up no higher than the ceiling, even if a loudness isn't reached then. */
     enum class Level
     {
         asMixed,
-        fullPeak,
-        streaming,
-        headroom            // as mixed, but all files turned down by one amount if a true peak is above the headroom
+        fullPeak,           // the highest peak at the ceiling
+        loudness,           // the mix at a loudness
+        headroom            // turned down only if a peak is above the ceiling
     };
 
     juce::File file;                                    // .wav, .aiff or .flac; names the mix
@@ -36,11 +38,12 @@ struct ExportOptions
     std::optional<std::pair<notation::Ticks, notation::Ticks>> range;   // the whole song otherwise
     Files files = Files::mix;
     Ending ending = Ending::ring;
-    Level level = Level::asMixed;                       // tracks keep theirs, except for headroom
+    Level level = Level::asMixed;
+    float loudness = -14.0f;                            // LUFS over the whole mix, for that level
 
     bool allowMissingSamples = false;
 
-    static constexpr float peakDecibels = -0.3f, streamingLoudness = -14.0f, streamingPeak = -1.0f, headroomPeak = -1.0f;
+    static constexpr float ceiling = -1.0f;             // decibels, of true peaks
 };
 
 /** What an exported file couldn't hold, because its numbers end at 0 dB. */
@@ -84,6 +87,15 @@ public:
     /** The length of the files. */
     double seconds() const                              { return length; }
 
+    /** The integrated loudness of the mix as it was written, if there is one and it is long enough to tell. */
+    std::optional<float> loudness() const               { return mixLoudness; }
+
+    /** By how many decibels it is quieter than what was asked for, because of its peaks. */
+    float missingLoudness() const                       { return missing; }
+
+    /** True if a loudness was asked for and there was none to go by: no mix, or one that is too short or too quiet. */
+    bool lacksLoudness() const                          { return isUnmeasured; }
+
 private:
     Export (std::unique_ptr<Project>, const ExportOptions&, ReversedFiles);
 
@@ -94,6 +106,9 @@ private:
     std::vector<juce::File> written;
     std::vector<Clipping> clippings;
     double length = 0;
+    std::optional<float> mixLoudness;
+    float missing = 0;
+    bool isUnmeasured = false;
 
     /** Rendered, but not yet in the file that was asked for. */
     struct Waiting
@@ -112,8 +127,8 @@ private:
     te::RenderSpecification specification() const;
     std::vector<te::Track*> audibleTracks() const;
     Status renderTracks (te::TimeRange);
-    Status renderLeveled (te::RenderSpecification);
-    Status renderPlain (te::RenderSpecification, const juce::File& destination, te::Track* only = nullptr);
+    Status renderFile (te::RenderSpecification, const juce::File& destination, te::Track* only = nullptr);
+    float gainForAll();
     Status writeWaiting();
 
     /** Returns the loudest sample, as a factor. Given a track, renders that one alone. */

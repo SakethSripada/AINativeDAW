@@ -258,7 +258,7 @@ void LibraryView::place (const LibraryItem& chosen, bool shouldStay)
     if (role == LibraryItem::Role::effect && to.track < 0) to.where = Where::chain, to.after = placing::lastDeviceOn (workspace, to.track);
     const auto plan = placing::plan (workspace, { item }, to);
     if (! plan.isPossible()) return workspace.report ({ plan.words.toStdString() });
-    if (adding::run (workspace, plan.label, plan.script, shouldStay)) host.kept.noteUse (item.id());
+    if (adding::run (workspace, plan.label, plan.script, shouldStay ? adding::Then::stay : adding::Then::go)) host.kept.noteUse (item.id());
 }
 
 void LibraryView::act (const SoundRow& row)

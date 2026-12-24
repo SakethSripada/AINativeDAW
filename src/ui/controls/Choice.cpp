@@ -203,7 +203,7 @@ juce::PopupMenu Dropdown::menu()
     for (auto& i : items)
     {
         if (i.startsGroup) result.addSeparator();
-        juce::PopupMenu::Item row (i.text);
+        juce::PopupMenu::Item row (juce::String::repeatedString ("   ", i.depth) + i.text);
         row.itemID = i.id;
         row.setTicked (i.id == selected).setAction ([safe = juce::Component::SafePointer (this), id = i.id] { if (safe != nullptr) safe->choose (id); });
 

@@ -1,10 +1,21 @@
 #include "StemTracks.h"
 #include "model/Ids.h"
 #include "model/PluginOutput.h"
+#include "model/SoloedReturns.h"
 #include "modulation/Modulator.h"
 
 namespace daw
 {
+namespace
+{
+/** A track that only works behind a solo, for a sidechain or a soloed return, sends nothing else in the mix. */
+bool isSending (te::AuxSendPlugin& send)
+{
+    const auto* from = send.getOwnerTrack();
+    return from != nullptr && (from->shouldBePlayed() || solo::feedsSoloedReturn (send));
+}
+}
+
 StemTracks::StemTracks (const std::vector<te::Track*>& targets)
 {
     std::set<te::Track*> included;
@@ -35,7 +46,7 @@ StemTracks::StemTracks (const std::vector<te::Track*>& targets)
         else if (dynamic_cast<te::AudioTrack*> (track) != nullptr)
         {
             mutedTracks.add (track->itemID);
-            for (auto* send : track->pluginList.getPluginsOfType<te::AuxSendPlugin>()) sends.push_back (send->state.setProperty (ids::sendsMuted, true, nullptr));
+            for (auto* send : track->pluginList.getPluginsOfType<te::AuxSendPlugin>()) if (isSending (*send)) sends.push_back (send->state.setProperty (ids::sendsMuted, true, nullptr));
         }
         else
         {
@@ -78,7 +89,7 @@ void StemTracks::addSourcesOf (te::Track& track, std::vector<te::Track*>& found)
         if (const auto* receiver = dynamic_cast<te::AuxReturnPlugin*> (plugin))
             for (auto* other : te::getAllTracks (track.edit))
                 for (auto* send : other->pluginList.getPluginsOfType<te::AuxSendPlugin>())
-                    if (send->getBusNumber() == receiver->busNumber) add (other);
+                    if (send->getBusNumber() == receiver->busNumber && isSending (*send)) add (other);
     }
 }
 }

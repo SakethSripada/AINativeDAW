@@ -54,7 +54,8 @@ private:
 class Dropdown final : public juce::Component, public HintSource, public juce::SettableTooltipClient, public ToolItem
 {
 public:
-    struct Item { int id = 0; juce::String text; juce::Colour swatch {}; bool startsGroup = false; bool operator== (const Item&) const = default; };
+    /** `depth` moves it in below the one it belongs to, in the menu only. */
+    struct Item { int id = 0; juce::String text; juce::Colour swatch {}; bool startsGroup = false; int depth = 0; bool operator== (const Item&) const = default; };
 
     explicit Dropdown (juce::String name);
 

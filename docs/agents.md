@@ -303,7 +303,9 @@ agents can connect at all:
   those folders, but never replace what is there.
 - `export` and `midi.export` write only into folders the user has opened for it
   (`AgentAccess::setExportFolders`), which are none at first. They never replace a file, and one
-  export of audio runs at a time.
+  export of audio runs at a time. `level` is `'mixed'`, `'headroom'` (true peaks no higher than -1 dB),
+  `'full'` (true peaks at -1 dB), `'streaming'` (-14 LUFS) or a loudness such as `'-9'`. No limiter is added:
+  `exporting()` says how far the peaks kept a file from its loudness.
 - `clip.bounce`, `track.render`, `audio.split` and `frozen` write new audio files into the folder `Rendered` beside the
   project, and `knob.connect` with `everywhere=on` changes the user's list of controllers. None replaces a file of the user's.
 - Otherwise no tool reads or writes files, runs programs or uses the network.

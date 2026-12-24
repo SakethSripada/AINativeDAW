@@ -44,8 +44,6 @@ private:
     ShownDevice& device;
     juce::String label, wordForNone;
     Dropdown dropdown { "Sidechain" };
-    std::vector<int> shownTracks;
-    std::vector<juce::String> shownNames { juce::String() };      // unlike any list, so that the menu is also filled without other tracks
     int shownSource = 0;
     struct Listening { std::string setting; int own = 0, heard = 0; } listening;
 

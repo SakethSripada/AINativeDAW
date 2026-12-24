@@ -38,14 +38,13 @@ private:
         ~MasterMeter() override;
         void paint (juce::Graphics&) override;
         void frame (double) override;
-        void mouseDown (const juce::MouseEvent&) override       { highest = -100.0f; repaint(); }
+        void mouseDown (const juce::MouseEvent&) override       { workspace.levels.clearHighest (masterChannel); }
         Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
 
     private:
         Workspace& workspace;
-        float highest = -100.0f;
         std::array<int, 4> drawn {};
-        juce::String text;
+        juce::String text { decibelText (-100.0f) };
 
         static constexpr int textWidth = 38;
     };

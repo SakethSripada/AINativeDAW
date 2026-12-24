@@ -1,4 +1,5 @@
 #include "Project.h"
+#include "model/SoloedReturns.h"
 #include "SongTime.h"
 #include "Clips.h"
 #include "PluginOutput.h"
@@ -57,6 +58,7 @@ struct Project::PlaybackUpdater final : juce::ValueTree::Listener
         const bool isFollowerSource = property == te::IDs::source && tree.hasType (te::IDs::DAW_MODULATOR);
         const bool isForPluginNotes = property == ids::sensesFingers && tree[te::IDs::type].toString() == te::ExternalPlugin::xmlTypeName;
         if (isForPluginNotes || property == ids::chokedBy || isFeel (property) || isFollowerSource || isNoteData (tree)) edit.restartPlayback();
+        else if (solo::changesWhatWorks (edit, tree, property)) edit.restartPlayback();
     }
 
     void valueTreeChildAdded (juce::ValueTree&, juce::ValueTree& child) override            { if (isNoteData (child)) edit.restartPlayback(); }

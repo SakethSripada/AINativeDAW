@@ -288,6 +288,9 @@ in a project that is opened, begins folded.
   A drag of a fader or a send moves every selected strip, as one gesture and so one undo step.
 - A row of sends stands for the same return in every strip, and `MixerLabels` names it once at the left. A click
   on the name lets the faders set the sends to that return; Escape or the button above goes back.
+- Adding an effect from a strip keeps the mixer in view, and the effect opens in its window.
+- A return that is soloed plays what is sent to it, though the tracks that send stay silent themselves
+  (`src/model/SoloedReturns.h`). What a group sends isn't heard then, as its tracks are silent inside it.
 - Stereo width is the property `width` of a channel. It is that of its last Utility, and setting it adds one.
 - A slot shows what its device turns down (`DevicePlugin::reduction`), and a ring in the color of the track
   that it listens to. Only slots and bars that differ by a pixel are painted again.
@@ -535,6 +538,11 @@ Exports render a copy of the project, so playback and editing continue. A file f
 rendered with the groups it is in and everything that feeds it through sends and sidechains,
 silenced (`src/engine/StemTracks.h`), so without devices on the master and in groups that react
 to level, the files add up to the mix. Files for tracks leave the master's devices out.
+
+What has to be measured before its level is known is rendered as 32-bit float first
+(`src/engine/RenderedAudio.h`). One gain is then applied to every file, so that they still add up. The
+ceiling is a true peak of -1 dB. A loudness target is an integrated loudness, reached with gain alone: when
+the peaks don't allow it, the export stops at the ceiling and says how much is missing.
 
 ## Dependencies
 

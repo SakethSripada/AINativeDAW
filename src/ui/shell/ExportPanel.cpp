@@ -1,4 +1,5 @@
 #include "ExportPanel.h"
+#include "ui/mixer/LoudnessTarget.h"
 #include "ui/support/TimeText.h"
 #include "ui/theme/Surface.h"
 #include <algorithm>
@@ -7,6 +8,7 @@ namespace daw::ui
 {
 namespace
 {
+constexpr int firstTarget = 100;                  // in the menu of levels, after what isn't a loudness
 constexpr int margin = 16, buttonHeight = 24, lineHeight = 18, statusHeight = 3 * lineHeight;
 const juce::StringArray extensions { ".wav", ".aiff", ".flac" };
 
@@ -52,7 +54,11 @@ ExportPanel::ExportPanel (Exporter& e, Host h, const ExportOptions& o, std::vect
 
     rate.setItems ({ { 44100, "44.1 kHz" }, { 48000, "48 kHz" }, { 88200, "88.2 kHz" }, { 96000, "96 kHz" } });
     ending.setItems ({ { idOf (ExportOptions::Ending::ring), "Until it is silent" }, { idOf (ExportOptions::Ending::cut), "Exactly at the end" }, { idOf (ExportOptions::Ending::wrap), "Repeats without a gap" } });
-    level.setItems ({ { idOf (ExportOptions::Level::asMixed), "As mixed" }, { idOf (ExportOptions::Level::fullPeak), "As loud as it goes unlimited" }, { idOf (ExportOptions::Level::streaming), "For streaming, -14 LUFS" }, { idOf (ExportOptions::Level::headroom), "As mixed, but below -1 dB" } });
+std::vector<Dropdown::Item> levels { { idOf (ExportOptions::Level::asMixed), "As mixed" }, { idOf (ExportOptions::Level::headroom), "As mixed, but below -1 dB" },
+                                         { idOf (ExportOptions::Level::fullPeak), "As loud as it goes unlimited" } };
+    for (int i = 0; auto& t : loudnessTargets())
+        levels.push_back ({ firstTarget + i++, juce::String (t.loudness, 0) + " LUFS, " + juce::String (t.name).toLowerCase(), {}, i == 1 });
+    level.setItems (std::move (levels));
 
     std::vector<Dropdown::Item> rangeItems;
     for (int i = 0; i < (int) ranges.size(); ++i) rangeItems.push_back ({ i + 1, ranges[(std::size_t) i].name });
@@ -62,6 +68,8 @@ ExportPanel::ExportPanel (Exporter& e, Host h, const ExportOptions& o, std::vect
     range.setSelected (1);
     ending.setSelected (idOf (options.ending));
     level.setSelected (idOf (options.level));
+    if (options.level == ExportOptions::Level::loudness)
+        for (int i = 0; auto& t : loudnessTargets()) { if (t.loudness == options.loudness) level.setSelected (firstTarget + i); ++i; }
     files.setSelected ((int) options.files);
 
     file.onClick = [this] { host.chooseFile (options.file, [panel = SafePointer (this)] (juce::File f) { if (panel != nullptr) panel->setFile (std::move (f)); }); };
@@ -114,7 +122,12 @@ void ExportPanel::update()
     options.sampleRate = rate.getSelected();
     options.range = ranges[(std::size_t) (range.getSelected() - 1)].ticks;
     options.ending = chosen<ExportOptions::Ending> (ending);
-    options.level = chosen<ExportOptions::Level> (level);
+    if (const int target = level.getSelected() - firstTarget; target >= 0)
+    {
+        options.level = ExportOptions::Level::loudness;
+        options.loudness = loudnessTargets()[(std::size_t) target].loudness;
+    }
+    else options.level = chosen<ExportOptions::Level> (level);
     options.files = (ExportOptions::Files) files.getSelected();
 
     // A blank note keeps the rows below from jumping when there is something to say.
@@ -122,12 +135,7 @@ void ExportPanel::update()
     form.setNote (filesRow, options.files == ExportOptions::Files::mix ? juce::String (" ")
                                                                        : "Tracks go to the folder \"" + options.file.getFileNameWithoutExtension() + " tracks\", without the master's devices");
     form.setNote (fileRow, hasMix && options.file.existsAsFile() ? "Replaces the file with that name" : "");
-    form.setNote (levelRow, options.level == ExportOptions::Level::headroom ? options.files == ExportOptions::Files::mix ? "Turned down if a peak is above -1 dB, and else as it is"
-                                                                                                             : "Files are turned down by one amount, so that tracks add up to the mix"
-                              : ! hasMix ? "Tracks keep their levels, so that they add up to the mix"
-                              : options.level == ExportOptions::Level::asMixed ? " "
-                              : options.level == ExportOptions::Level::fullPeak ? "Turned up or down until the highest peak is at -0.3 dB"
-                                                                                : "Turned up or down, but peaks stay under -1 dB, even if it ends up quieter");
+    form.setNote (levelRow, noteOnLevel());
 
     const bool isRunning = exporter.progress().has_value(), hasFiles = exporter.latest() && *exporter.latest() && message.isNotEmpty() && ! isProblem;
     exportButton.setVisible (! isRunning);
@@ -138,6 +146,24 @@ void ExportPanel::update()
     form.setEnabled (! isRunning);
     setSize (idealWidth, idealHeight());
     repaint();
+}
+
+juce::String ExportPanel::noteOnLevel() const
+{
+    using Level = ExportOptions::Level;
+    const bool isMixAlone = options.files == ExportOptions::Files::mix;
+    const juce::String all = isMixAlone ? "" : ", all files by one amount";
+
+    switch (options.level)
+    {
+        case Level::asMixed:    return " ";
+        case Level::headroom:   return "Turned down if a true peak is above -1 dB" + all;
+        case Level::fullPeak:   return "Turned up or down until the highest true peak is at -1 dB" + all;
+        case Level::loudness:   break;
+    }
+
+    if (options.files == ExportOptions::Files::tracks) return "Tracks have no loudness of the song, so they only stay below -1 dB";
+    return "Turned up or down, with true peaks below -1 dB. Nothing is limited" + all;
 }
 
 void ExportPanel::start()
@@ -178,6 +204,7 @@ void ExportPanel::tellResult()
     const int seconds = juce::roundToInt (exporter.seconds());
     auto text = "Exported " + (done.size() == 1 ? done.front().getFileName() : juce::String (done.size()) + " files") + ", "
               + juce::String (seconds / 60) + ":" + juce::String (seconds % 60).paddedLeft ('0', 2) + " long";
+    if (const auto loudness = exporter.loudness()) text << ", " << juce::String (*loudness, 1) << " LUFS";
     text << "\nin " << done.back().getParentDirectory().getFullPathName();
 
     juce::String problem;
@@ -186,6 +213,10 @@ void ExportPanel::tellResult()
                 << juce::String (cut.front().over, 1) << " dB over in " << cut.front().places << (cut.front().places == 1 ? " place" : " places");
     else if (! cut.empty())
         problem << cut.size() << " files clip, by up to " << juce::String (std::ranges::max_element (cut, {}, &Clipping::over)->over, 1) << " dB";
+    else if (exporter.missingLoudness() >= 0.1f)
+        problem << juce::String (exporter.missingLoudness(), 1) << " dB too quiet, or peaks would go above -1 dB. A limiter gets closer";
+    else if (exporter.lacksLoudness())
+        problem << (done.size() == 1 ? "Too short or too quiet to bring to a loudness" : "There was no loudness to go by. Only peaks were brought below -1 dB");
     say (std::move (text), false, std::move (problem));
 }
 

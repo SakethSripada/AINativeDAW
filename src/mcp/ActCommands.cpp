@@ -150,7 +150,7 @@ struct StartExport
         arg ("range",  &Args::range,  "Bars, instead of the whole song"),
         arg ("files",  &Args::files,  "mix, tracks or both").optional(),
         arg ("ending", &Args::ending, "ring, cut or loop").optional(),
-        arg ("level",  &Args::level,  "mixed, full, streaming, or headroom to turn all files down by one amount if a true peak is above -1 dB").optional(),
+        arg ("level",  &Args::level,  "mixed; headroom, turned down only if a true peak is above -1 dB; full, the highest at -1 dB; or a loudness in LUFS such as '-14', as far as peaks allow").optional(),
         arg ("bits",   &Args::bits,   "16, 24 or 32"),
         arg ("rate",   &Args::rate,   "Samples per second")
     };

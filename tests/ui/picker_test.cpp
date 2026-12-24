@@ -284,6 +284,24 @@ TEST_CASE ("an effect goes behind the device it was asked for", "[ui][picker]")
     CHECK (f.view->views().isInFront (View::sound));
 }
 
+TEST_CASE ("an effect that is added from the mixer opens in a window over it", "[ui][picker]")
+{
+    if (juce::Desktop::getInstance().getDisplays().displays.isEmpty()) SKIP ("needs a screen");
+    LibraryFixture f ("a = track.add('A')\ndevice.add(a, 'wavetable')\n");
+    f.view->views().open (View::mixer);
+    REQUIRE (f.view->views().isInFront (View::mixer));
+    auto& picker = f.pick ({ .what = What::effect, .track = 1, .keepsView = true });
+    REQUIRE (picker.sounds().choose ("reverb", false));
+    picker.addChosen (false);
+    const auto& chain = f.w().scene.devicesOn (1);
+    REQUIRE (chain.size() == 2);
+    CHECK (f.view->views().isInFront (View::mixer));
+    auto* device = f.session.project().device (chain[1].number);
+    REQUIRE (device != nullptr);
+    CHECK (device->windowState->isWindowShowing());
+    device->windowState->closeWindowExplicitly();
+}
+
 TEST_CASE ("an effect is only offered its own presets", "[ui][picker]")
 {
     LibraryFixture f ("a = track.add('A')\nd = device.add(a, 'reverb')\n");
