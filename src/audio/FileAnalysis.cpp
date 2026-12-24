@@ -1,6 +1,7 @@
 #include "FileAnalysis.h"
 #include "dsp/analysis/BeatTracker.h"
 #include "dsp/analysis/KeyDetector.h"
+#include "dsp/analysis/MaterialDetector.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <list>
 #include <mutex>
@@ -35,6 +36,16 @@ std::shared_ptr<const FileAnalysis> remembered (const juce::File& file)
     if (found == entries.end()) return nullptr;
     entries.splice (entries.begin(), entries, found);
     return entries.front().analysis;
+}
+
+/** What the name says counts for more than what is heard. */
+std::optional<dsp::Material> materialNamed (const juce::String& name)
+{
+    const auto words = juce::StringArray::fromTokens (name.toLowerCase(), " _-.()[]", {});
+    const auto has = [&] (std::initializer_list<const char*> list) { return std::ranges::any_of (list, [&] (auto* word) { return words.contains (word); }); };
+    if (has ({ "vocal", "vocals", "vox", "voice", "acapella", "acappella", "acapellas", "rap", "singer" }))  return dsp::Material::voice;
+    if (has ({ "drum", "drums", "break", "breakbeat", "drumloop", "percussion", "perc", "hats", "hihat" }))   return dsp::Material::drums;
+    return {};
 }
 
 /** Both channels together, which is all that finding beats and a key needs. */
@@ -72,7 +83,7 @@ std::vector<FileBeats::Marker> FileAnalysis::markers (double level) const
         return { { beats[first], numberOf (first) }, { beats[last], numberOf (last) } };
     }
 
-    for (auto i = (std::size_t) (firstDownbeat % 4); i < beats.size(); i += 4) result.push_back ({ beats[i], numberOf (i) });
+    for (auto i = (std::size_t) (firstDownbeat % beatsPerBar); i < beats.size(); i += (std::size_t) beatsPerBar) result.push_back ({ beats[i], numberOf (i) });
     if (result.empty() || result.back().seconds < beats.back()) result.push_back ({ beats.back(), numberOf (beats.size() - 1) });
     return result;
 }
@@ -89,7 +100,12 @@ Result<std::shared_ptr<const FileAnalysis>> analyze (const juce::File& file)
 
     auto result = std::make_shared<FileAnalysis>();
     result->seconds = (double) (*buffer)->numFrames() / (*buffer)->sampleRate();
-    auto found = dsp::trackBeats (**buffer, dsp::analyzeRhythm (**buffer));
+    const auto rhythm = dsp::analyzeRhythm (**buffer);
+    auto found = dsp::trackBeats (**buffer, rhythm);
+
+    constexpr float sensitivity = 50;
+    for (auto& onset : rhythm.onsets)
+        if (onset.strength >= dsp::minimumStrength (sensitivity)) result->attacks.push_back ((double) onset.frame / rhythm.sampleRate);
 
     // Sounds without a beat have onsets as well, but they don't agree on one.
     if (found.beatsPerMinute > 0 && found.confidence > 0.35f)
@@ -98,6 +114,7 @@ Result<std::shared_ptr<const FileAnalysis>> analyze (const juce::File& file)
         result->isSteady = found.isSteady;
         result->beats = std::move (found.beats);
         result->firstDownbeat = found.firstDownbeat;
+        result->beatsPerBar = found.beatsPerBar;
     }
 
     if (const auto key = dsp::detectKey (**buffer); key && key->confidence > 0.05f)
@@ -106,12 +123,17 @@ Result<std::shared_ptr<const FileAnalysis>> analyze (const juce::File& file)
         result->tuning = key->tuning;
     }
 
+    const auto named = materialNamed (file.getFileNameWithoutExtension());
+    result->material = named ? *named : dsp::detectMaterial (**buffer, result->key.has_value()).material;
+
     const std::scoped_lock holdEntries (memory().mutex);
     auto& entries = memory().entries;
     entries.push_front ({ file.getFullPathName(), changed, result });
     if (entries.size() > mostRemembered) entries.pop_back();
     return std::shared_ptr<const FileAnalysis> (std::move (result));
 }
+
+std::shared_ptr<const FileAnalysis> knownAnalysis (const juce::File& file)     { return remembered (file); }
 
 void analyzeSoon (const juce::File& file)
 {

@@ -71,6 +71,7 @@ TEST_CASE_METHOD (Fixture, "every documented example works and undoes completely
         INFO (command.id);
         if (command.id.starts_with ("sound.")) continue;        // they read and write sound packs, not the project; sounds_test.cpp has them
         Session fresh (newProject());
+        fresh.project().edit().flushState();                    // as some take a state, in which the engine leaves notes of its own
         const auto before = saved (fresh.project());
         const auto outcome = fresh.run (juce::String (command.example).replace ("/samples", samples.getFullPathName()).toStdString(), {});
         if (! outcome) FAIL (outcome.error().message);

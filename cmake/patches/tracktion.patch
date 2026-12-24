@@ -785,7 +785,7 @@ index 8bfb1d8..c25180b 100644
      bool isPrepared = false;
      bool isInitialised = false;
 diff --git a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
-index e379bf5..77bb1e9 100644
+index e379bf5..1ac07e4 100644
 --- a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
 +++ b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
 @@ -96,7 +96,7 @@ namespace
@@ -816,8 +816,32 @@ index e379bf5..77bb1e9 100644
  std::unique_ptr<tracktion::graph::Node> createNodeForAudioClip (AudioClipBase& clip, EditItemID idToUse, EditTimeRange clipTimeRangeToUse,
                                                                  bool includeARA, const CreateNodeParams& params, ClipRole role)
  {
-@@ -513,7 +525,8 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioClip (AudioClipBase& c
+@@ -511,9 +523,32 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioClip (AudioClipBase& c
+                                                          params.forRendering ? nullptr : clip.getPlayhead());
+         }
      }
++    else if (const auto stretched = role != ClipRole::launcher ? clip.edit.engine.getEngineBehaviour().getStretchedAudio (clip, params.forRendering)
++                                                               : std::optional<EngineBehaviour::StretchedAudio>())
++    {
++        // DAW: the application has stretched it already
++        node = makeNode<WaveNodeRealTime> (AudioFile (clip.edit.engine, stretched->file),
++                                           toTime (clipTimeRangeToUse, clip.edit.tempoSequence),
++                                           stretched->offset,
++                                           stretched->loop,
++                                           clip.getLiveClipLevel(),
++                                           1.0,
++                                           clip.getActiveChannelConfiguration(),
++                                           ChannelConfiguration::discreteChannels (clip.getActiveChannelConfiguration().getNumChannels()),
++                                           params.processState,
++                                           idToUse,
++                                           params.forRendering,
++                                           clip.getResamplingQuality(),
++                                           SpeedFadeDescription(), std::optional<tempo::Sequence::Position>(),
++                                           TimeStretcher::disabled, TimeStretcher::ElastiqueProOptions(),
++                                           0.0f,
++                                           WaveNodeRealTime::ReadAhead::no,
++                                           params.forRendering ? nullptr : clip.getPlayhead());
++    }
      else
      {
 -        const auto timeStretcherMode = clip.getActualTimeStretchMode();
@@ -826,7 +850,7 @@ index e379bf5..77bb1e9 100644
          const auto timeStretcherOpts = clip.elastiqueProOptions.get();
          const auto readAhead = params.readAheadTimeStretchNodes ? WaveNodeRealTime::ReadAhead::yes
                                                                  : WaveNodeRealTime::ReadAhead::no;
-@@ -536,7 +549,11 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioClip (AudioClipBase& c
+@@ -536,7 +571,11 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioClip (AudioClipBase& c
  
              if (clip.getAutoTempo() && li.getNumBeats() > 0 && wi.hashCode != 0)
              {
@@ -839,7 +863,7 @@ index e379bf5..77bb1e9 100644
                  timeSigs.push_back ({ 0_bp, li.getNumerator(), li.getDenominator(), false });
                  syncTempo = WaveNodeRealTime::SyncTempo::yes;
              }
-@@ -1297,6 +1314,20 @@ std::unique_ptr<tracktion::graph::Node> createSidechainInputNodeForPlugin (Plugi
+@@ -1297,6 +1336,20 @@ std::unique_ptr<tracktion::graph::Node> createSidechainInputNodeForPlugin (Plugi
      return sumNode;
  }
  
@@ -860,7 +884,7 @@ index e379bf5..77bb1e9 100644
  std::unique_ptr<tracktion::graph::Node> createNodeForPlugin (Plugin& plugin, const TrackMuteState* trackMuteState, std::unique_ptr<Node> node,
                                                               const CreateNodeParams& params)
  {
-@@ -1350,6 +1381,8 @@ std::unique_ptr<tracktion::graph::Node> createNodeForPlugin (Plugin& plugin, con
+@@ -1350,6 +1403,8 @@ std::unique_ptr<tracktion::graph::Node> createNodeForPlugin (Plugin& plugin, con
                                                                   ChannelMap::conversion (incomingChannels, pluginInputChannels));
      }
  
@@ -869,7 +893,7 @@ index e379bf5..77bb1e9 100644
      node = createSidechainInputNodeForPlugin (plugin, std::move (node));
  
      // Create the PluginNode
-@@ -1458,11 +1491,14 @@ std::unique_ptr<tracktion::graph::Node> createPluginNodeForList (PluginList& lis
+@@ -1458,11 +1513,14 @@ std::unique_ptr<tracktion::graph::Node> createPluginNodeForList (PluginList& lis
          else if (auto sendPlugin = dynamic_cast<AuxSendPlugin*> (p))
          {
              if (sendPlugin->isEnabled())
@@ -884,7 +908,7 @@ index e379bf5..77bb1e9 100644
          }
          else if (auto returnPlugin = dynamic_cast<AuxReturnPlugin*> (p))
          {
-@@ -1627,15 +1663,13 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
+@@ -1627,15 +1685,13 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
      if (node && ! at.getListeners().isEmpty())
          node = makeNode<LiveMidiOutputNode> (at, std::move (node));
  
@@ -902,7 +926,7 @@ index e379bf5..77bb1e9 100644
              {
                  node = makeNode<SilentNode> (2);
                  break;
-@@ -1661,6 +1695,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
+@@ -1661,6 +1717,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
          }
      }
  
@@ -913,7 +937,7 @@ index e379bf5..77bb1e9 100644
      if (! inputTracks.isEmpty())
      {
          auto sumNode = std::make_unique<SummingNode>();
-@@ -1760,6 +1798,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForSubmixTrack (FolderTrack& s
+@@ -1760,6 +1820,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForSubmixTrack (FolderTrack& s
  
      node = createPluginNodeForTrack (submixTrack, *trackMuteState, std::move (node), params.processState.playHeadState, params);
  
@@ -924,7 +948,7 @@ index e379bf5..77bb1e9 100644
      node = makeNode<TrackMutingNode> (std::move (trackMuteState), std::move (node), false);
  
      return node;
-@@ -2247,6 +2289,13 @@ std::unique_ptr<tracktion::graph::Node> createGeneratorPluginNode (const Plugin:
+@@ -2247,6 +2311,13 @@ std::unique_ptr<tracktion::graph::Node> createGeneratorPluginNode (const Plugin:
      return makeSummingNode ({ output.release(), generator.release() });
  }
  
@@ -1716,10 +1740,10 @@ index d15012d..00c93e3 100644
  }
  
 diff --git a/modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h b/modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h
-index 1b66737..82f54e2 100644
+index 1b66737..180935a 100644
 --- a/modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h
 +++ b/modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h
-@@ -48,6 +48,28 @@ public:
+@@ -48,6 +48,39 @@ public:
      /// This will be called if the PluginManager doesn't know how to create a Plugin for the given info.
      virtual Plugin::Ptr createCustomPlugin (PluginCreationInfo)                     { return {}; }
  
@@ -1741,6 +1765,17 @@ index 1b66737..82f54e2 100644
 +        clip's LoopInfo when the clip follows the Edit's tempo.
 +    */
 +    virtual std::vector<tempo::TempoChange> getTemposOfFile (AudioClipBase&)         { return {}; }
++
++    /** DAW: What a clip sounds like when it is stretched, made by the application. It plays at its own speed. */
++    struct StretchedAudio
++    {
++        juce::File file;
++        TimeDuration offset;    // from the start of the loop if there is one
++        TimeRange loop;         // empty without
++    };
++
++    /** DAW: Lets the application stretch a clip rather than the engine, which does it if this returns nothing. */
++    virtual std::optional<StretchedAudio> getStretchedAudio (AudioClipBase&, bool /*isForRendering*/)   { return {}; }
 +
 +    /** DAW: True if a track's sound is wanted by createInputNodeForPlugin(). */
 +    virtual bool isHeardByModulators (Track&)                                       { return false; }

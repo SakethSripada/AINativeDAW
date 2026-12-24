@@ -41,6 +41,13 @@ PropertyInfo fadeProperty (std::string name, std::string doc, te::TimeDuration (
                            [set] (Transaction& t, Ref ref, double ms) { (clipAt (t.project, ref).*set) (te::TimeDuration::fromSeconds (ms / 1000.0)); });
 }
 
+PropertyInfo fadeCurveProperty (std::string name, std::string doc, te::AudioFadeCurve::Type (te::AudioClipBase::*get)() const, void (te::AudioClipBase::*set) (te::AudioFadeCurve::Type))
+{
+    return choiceProperty (Kind::clip, std::move (name), std::move (doc), { "linear", "round", "hollow", "smooth" },
+                           [get] (const Project& p, Ref ref) { return (int) (clipAt (p, ref).*get)() - (int) te::AudioFadeCurve::linear; },
+                           [set] (Transaction& t, Ref ref, int index) { (clipAt (t.project, ref).*set) ((te::AudioFadeCurve::Type) (index + (int) te::AudioFadeCurve::linear)); });
+}
+
 PropertyInfo loopProperty (std::string name, std::string doc, double Reading::* place)
 {
     auto property = numberProperty (Kind::clip, std::move (name), std::move (doc), { 0, 36000, Unit::seconds },
@@ -93,6 +100,9 @@ std::vector<PropertyInfo> makeProperties()
 
     list.push_back (fadeProperty ("fadeIn", "Time the start takes to fade in", &te::AudioClipBase::getFadeIn, &te::AudioClipBase::setFadeIn));
     list.push_back (fadeProperty ("fadeOut", "Time the end takes to fade out", &te::AudioClipBase::getFadeOut, &te::AudioClipBase::setFadeOut));
+
+    list.push_back (fadeCurveProperty ("fadeInCurve", "How the level rises over the fade in: round is louder on the way, hollow quieter, smooth gentle at both ends", &te::AudioClipBase::getFadeInType, &te::AudioClipBase::setFadeInType));
+    list.push_back (fadeCurveProperty ("fadeOutCurve", "How the level falls over the fade out, in the same words", &te::AudioClipBase::getFadeOutType, &te::AudioClipBase::setFadeOutType));
 
     list.push_back (numberProperty (Kind::clip, "offset", "How far into the file it starts", { 0, 36000, Unit::seconds },
         [] (const Project& p, Ref ref) { return readingAt (p, ref).offset; },
@@ -153,6 +163,11 @@ std::vector<PropertyInfo> makeProperties()
         [] (const Project& p, Ref ref) { return readingAt (p, ref).pitch; },
         [] (Transaction& t, Ref ref, double semitones) { changeReading (t, ref, [=] (Reading& r) { r.pitch = semitones; }); }));
 
+    list.push_back (choiceProperty (Kind::clip, "stretch", "How it is stretched, for a new tempo or pitch: drums keep their attacks, a voice its vowels, a song both tones and hits. auto listens to the file",
+        { "auto", "drums", "voice", "song" },
+        [] (const Project& p, Ref ref) { const auto material = audioclips::materialOf (clipAt (p, ref)); return material ? (int) *material + 1 : 0; },
+        [] (Transaction& t, Ref ref, int index) { audioclips::setMaterial (t.project, clipAt (t.project, ref), index > 0 ? std::optional ((dsp::Material) (index - 1)) : std::nullopt); }));
+
     list.push_back (toggleProperty (Kind::clip, "reverse", "Play the clip backward",
         [] (const Project& p, Ref ref) { return readingAt (p, ref).reversed; },
         [] (Transaction& t, Ref ref, bool on) { audioclips::setReversed (t.project, clipAt (t.project, ref), on); }));
@@ -165,6 +180,8 @@ bool isUsual (const PropertyInfo& property, const std::string& value)
 {
     if (property.name == "warp")      return value.empty();
     if (property.name == "keepPitch") return value == "on";
+    if (property.name == "stretch")   return value == "auto";
+    if (property.type == PropertyInfo::Type::choice) return value == "linear";
     if (property.name == "speed")     return value == "100%";
     if (property.type == PropertyInfo::Type::toggle) return value == "off";
     return value == printNumber (0, property.unit);
