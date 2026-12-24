@@ -109,5 +109,8 @@ std::string describeDevice (const Project&, Ref);
 /** The list for "devices", the settings of one type, or a part of them: "wavetable osc1". Empty if the topic is none of these. */
 std::string helpForDevice (const std::string& topic);
 
+/** One line: "attack 0..100ms (5ms): Attack. Can't be moved". */
+std::string helpForParameter (Kind, const dsp::ParameterInfo&, const std::string& whatFixedOnesCant);
+
 void addDeviceCommands (Registry&);
 }

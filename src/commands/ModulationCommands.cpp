@@ -4,6 +4,7 @@
 #include "commands/PluginCommands.h"
 #include "commands/Properties.h"
 #include "commands/Routing.h"
+#include <set>
 
 namespace daw::commands
 {
@@ -12,19 +13,26 @@ using modulation::Type;
 
 namespace
 {
+/** Amounts are in the direction of the property, as "active" goes down when the bypass behind it goes up. */
+float signOf (const PropertyInfo& p)    { return p.automation && p.automation->isReversed ? -1.0f : 1.0f; }
+}
+
+std::string printAmount (const PropertyInfo& property, const Assignment& a)
+{
+    const auto print = [sign = signOf (property)] (float amount) { return (sign * amount >= 0 ? "+" : "") + printNumber (std::round (sign * amount * 1000.0) / 10.0, Unit::percent); };
+    const double curve = std::round (a.curve.get() * 200.0) / 100.0;
+    return (a.offset.get() != 0 ? print (a.offset) + ".." : "") + print (a.offset + a.value) + (curve != 0 ? " curve=" + printNumber (curve) : "");
+}
+
+namespace
+{
 Error noSuch (Ref ref)      { return { "there is no " + ref.toString() }; }
 
 Modulator* find (const Project& p, Ref ref)     { return dynamic_cast<Modulator*> (p.modulator (ref.number)); }
 Ref refOf (const te::Modifier& m)               { return { Kind::modulator, Project::numberOf (m.state) }; }
 
-std::string printAmount (const Assignment& a)
-{
-    const auto print = [] (float amount) { return (amount >= 0 ? "+" : "") + printNumber (std::round (amount * 1000.0) / 10.0, Unit::percent); };
-    return (a.offset.get() != 0 ? print (a.offset) + ".." : "") + print (a.offset + a.value) + (a.curve.get() != 0 ? " curve=" + printNumber (std::round (a.curve.get() * 200.0) / 100.0) : "");
-}
-
 /** The object and property that people know a parameter by. */
-struct Name { Ref ref; std::string property; };
+struct Name { Ref ref; PropertyInfo property; };
 
 std::optional<Name> nameOf (const Project& p, const te::AutomatableParameter& parameter)
 {
@@ -34,13 +42,8 @@ std::optional<Name> nameOf (const Project& p, const te::AutomatableParameter& pa
 
     const auto matching = [&] (Ref ref) -> std::optional<Name>
     {
-        if (const auto* plugin = dynamic_cast<const te::ExternalPlugin*> (ref.kind == Kind::device ? p.device (ref.number) : nullptr))
-            if (auto property = findPluginProperty (*plugin, parameter.paramID.toStdString())) return Name { ref, property->name };
-
-        for (auto& property : propertiesOf (p, ref))
-            if (parameterOf (p, ref, property) == &parameter) return Name { ref, property.name };
-
-        return {};
+        const auto property = propertyBehind (p, ref, parameter);
+        return property ? std::optional (Name { ref, *property }) : std::nullopt;
     };
 
     for (auto place : places)
@@ -55,18 +58,19 @@ std::optional<Name> nameOf (const Project& p, const te::AutomatableParameter& pa
     return {};
 }
 
-std::string print (const Name& name)            { return name.ref.toString() + "." + quoteUnlessWord (name.property); }
+std::string print (const Name& name)            { return name.ref.toString() + "." + quoteUnlessWord (name.property.name); }
 
 //==============================================================================
 /** Fails if a modulator moves itself, directly or through others. */
 Status checkForCycles (const Modulator& start)
 {
     std::vector<const Modulator*> path;
+    std::set<const Modulator*> seen;
 
     const std::function<bool (const Modulator&)> leadsBack = [&] (const Modulator& m)
     {
         if (! path.empty() && &m == &start) return true;
-        if (std::ranges::count (path, &m) > 0) return false;
+        if (! seen.insert (&m).second) return false;
         path.push_back (&m);
 
         for (auto* p : m.parameters())
@@ -162,7 +166,7 @@ Result<Ok> ModRoute::run (Transaction& t, const Args& a)
     const auto target = targetFor (t.project, a.target);
     if (! target) return target.error();
     auto& parameter = *target->parameter;
-    float amount = (float) (a.amount.value_or (0.0) / 100.0);
+    float amount = signOf (target->property) * (float) (a.amount.value_or (0.0) / 100.0);
 
     if (a.to)
     {
@@ -174,7 +178,7 @@ Result<Ok> ModRoute::run (Transaction& t, const Args& a)
     // The engine's bends go from -0.5 to 0.5.
     const auto curve = (float) (a.curve * 0.5);
     auto assignment = assignmentOf (parameter, *modulator);
-    const auto before = assignment != nullptr ? printAmount (*assignment) : std::string ("0%");
+    const auto before = assignment != nullptr ? printAmount (target->property, *assignment) : std::string ("0%");
 
     if (assignment == nullptr)
     {
@@ -191,7 +195,7 @@ Result<Ok> ModRoute::run (Transaction& t, const Args& a)
 
     if (auto status = checkForCycles (*modulator); ! status) return status.error();
     if (auto status = checkForLoops (t.project); ! status) return status.error();
-    t.changed (a.modulator, a.target.ref.toString() + "." + target->property.name, before, printAmount (*assignment));
+    t.changed (a.modulator, a.target.ref.toString() + "." + target->property.name, before, printAmount (target->property, *assignment));
     return Ok {};
 }
 
@@ -207,7 +211,7 @@ Result<Ok> ModClear::run (Transaction& t, const Args& a)
         const auto assignment = assignmentOf (*target->parameter, *modulator);
         const auto name = a.target->ref.toString() + "." + target->property.name;
         if (assignment == nullptr) return Error { Ref (a.modulator).toString() + " doesn't move " + name };
-        t.changed (a.modulator, name, printAmount (*assignment), "0%");
+        t.changed (a.modulator, name, printAmount (target->property, *assignment), "0%");
         removeRoute (*target->parameter, *modulator);
         return Ok {};
     }
@@ -248,6 +252,13 @@ PropertyInfo dataProperty (std::string name, std::string doc, juce::Identifier i
         [id] (const Project& p, Ref ref) { auto* m = p.modulator (ref.number); return m != nullptr ? m->state[id].toString().toStdString() : std::string(); },
         [id, check] (Transaction& t, Ref ref, const std::string& text) -> Status
         {
+            // Nothing is what a new one has.
+            if (juce::String (text).trim().isEmpty())
+            {
+                t.project.modulator (ref.number)->state.removeProperty (id, &t.project.undo());
+                return Ok {};
+            }
+
             if (const auto result = check (text); ! result) return result.error();
             t.project.modulator (ref.number)->state.setProperty (id, juce::String (text), &t.project.undo());
             return Ok {};
@@ -330,7 +341,7 @@ std::string describeModulator (const Project& p, Ref ref)
     std::string routes;
 
     for (auto* target : te::getAllParametersBeingModifiedBy (p.edit(), m))
-        if (const auto name = nameOf (p, *target)) routes += (routes.empty() ? " > " : ", ") + print (*name) + " " + printAmount (*assignmentOf (*target, m));
+        if (const auto name = nameOf (p, *target)) routes += (routes.empty() ? " > " : ", ") + print (*name) + " " + printAmount (name->property, *assignmentOf (*target, m));
 
     return text + (routes.empty() ? " moves nothing" : routes);
 }
@@ -346,7 +357,7 @@ std::string describeRoutesTo (const Project& p, Ref ref)
         if (parameter->hasActiveModifierAssignments())
             if (const auto name = nameOf (p, *parameter))
                 for (auto& m : modulation::modulatorsOf (*parameter))
-                    text += (text.empty() ? " moved: " : ", ") + quoteUnlessWord (name->property) + " by " + refOf (*m).toString() + " " + printAmount (*assignmentOf (*parameter, *m));
+                    text += (text.empty() ? " moved: " : ", ") + quoteUnlessWord (name->property.name) + " by " + refOf (*m).toString() + " " + printAmount (name->property, *assignmentOf (*parameter, *m));
 
     return text;
 }
@@ -360,6 +371,7 @@ std::string helpForModulation (const std::string& topic)
         return text + "help('lfo') lists the settings of one. Every modulator also has a name.\n"
                "m = mod.add(t1, lfo); mod.route(m, d2.cutoff, 40%) moves the cutoff by up to 40% of the knob around where it is set; to=4kHz sets how far by the value it reaches\n"
                "Several can move one value, and modulators can move each other: mod.route(m1, m2.length, 20%)\n"
+               "mod.clear(m, d2.cutoff) lets go of one setting, mod.clear(m) of all, and mod.delete(m) deletes the modulator\n"
                "The macros of a preset reach to both sides: -10%..+30% is from 10% below the knob to 30% above it\n"
                "read('m1') shows what one moves, read('modulators') shows all\n"
                "Values are worked out some hundred times a second. For movement faster than about 30 Hz, use a device's own LFO.";
@@ -368,9 +380,8 @@ std::string helpForModulation (const std::string& topic)
     const auto* type = modulation::findType (topic);
     if (type == nullptr) return {};
     auto text = topic + ": " + std::string (type->description);
-    const auto add = [&] (const PropertyInfo& p) { text += "\n  " + p.name + ": " + p.doc + (printRange (p).empty() ? "" : ", " + printRange (p)); };
-    for (auto& p : otherProperties (type->type)) add (p);
-    for (auto& info : type->parameters) add (parameterProperty (Kind::modulator, info));
+    for (auto& p : otherProperties (type->type)) text += "\n  " + p.name + ": " + p.doc + ". Can't be moved";
+    for (auto& info : type->parameters) text += "\n  " + helpForParameter (Kind::modulator, info, "moved");
     return text;
 }
 

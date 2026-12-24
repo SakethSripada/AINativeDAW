@@ -43,6 +43,8 @@ public:
 
     /** True if the change matters. The next update() then makes a new plan. */
     bool noteChange (const Change&);
+
+    /** Before a graph is built, and when a change is over. */
     void update();
 
     /** The followers it needs to hear, itself included. */
@@ -57,7 +59,8 @@ public:
     FollowerSettings followerSettingsAt (te::TimePosition, te::EditItemID device) const;
 
     //==============================================================================
-    void initialise() override;
+    /** The plan is made when it is first needed. Those that move this one may not be loaded yet. */
+    void initialise() override                                          {}
     juce::String getName() const override;
     juce::String getSelectableDescription() override                    { return getName(); }
     std::optional<float> getValueAtEditTime (te::TimePosition, const te::AutomatableParameter&) override;

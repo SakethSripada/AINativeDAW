@@ -20,7 +20,7 @@ public:
     static std::shared_ptr<ProjectWatcher> of (te::Edit&);
     ~ProjectWatcher() override;
 
-    void add (Modulator& m)             { modulators.push_back (&m); }
+    void add (Modulator& m)             { modulators.push_back (&m); triggerAsyncUpdate(); }
     void remove (Modulator& m)          { std::erase (modulators, &m); }
 
 private:

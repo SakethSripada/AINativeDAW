@@ -1,8 +1,11 @@
 #include "ModulationFixture.h"
 #include "Allocations.h"
+#include "commands/DeviceCommands.h"
+#include "commands/ModulationCommands.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/generators/catch_generators_range.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 #include <numbers>
 
 using namespace daw;
@@ -186,6 +189,77 @@ TEST_CASE_METHOD (SourceFixture, "modulators need no memory while they play", "[
     std::array<float, 512> sound;
     sound.fill (0.5f);
     CHECK (test::allocationsIn ([&] { tap.process (sound.data(), sound.data(), 512, 0, true, [] (auto) { return modulation::FollowerSettings { .lowCut = 100 }; }); }) == 0);
+}
+
+TEST_CASE_METHOD (Fixture, "a held note keeps its envelope up under shorter ones", "[modulation]")
+{
+    run ("n = track.add('Notes'); clip.add(n, at=1, len=2bar, notes='C2@1:8 E3@2:.2 G3@3:.2')\n"
+         "p = track.add('Probe'); d = device.add(p, 'valueprobe'); m = mod.add(p, envelope); m.source = n; m.sustain = 60%; m.decay = 50ms; m.release = 100ms; mod.route(m, d.value, 50%)");
+    const auto audio = play (5.0);
+    for (double seconds : { 0.45, 0.95, 1.5, 3.9 }) CHECK (audio[(std::size_t) (seconds * sampleRate)] == Approx (0.8f).margin (0.001));
+    CHECK (audio[(std::size_t) (4.2 * sampleRate)] == Approx (0.5f).margin (0.001));
+}
+
+TEST_CASE_METHOD (Fixture, "a modulator that moves another one does so in a project that was just opened", "[modulation]")
+{
+    // The one that is moved stands first, so the others aren't there yet when it is loaded.
+    run ("p = track.add('Probe'); d = device.add(p, 'valueprobe'); a = mod.add(p, macro); b = mod.add(p, macro); c = mod.add(p, macro)\n"
+         "mod.route(a, d.value, 40%); mod.route(b, a.value, 100%); mod.route(c, b.value, 50%); c.value = 100%");
+    CHECK (play (0.1)[2000] == Approx (0.7f));
+    const auto reopened = openProject (*engine, flushed());
+    REQUIRE (reopened != nullptr);
+    CHECK (renderAudio (*reopened, { .to = 0.1, .bitDepth = 32 }).getSample (0, 2000) == Approx (0.7f));
+}
+
+TEST_CASE_METHOD (Fixture, "modulators that share what moves them don't take longer and longer", "[modulation]")
+{
+    // Every one is moved by both of the layer before, so there are a billion ways through.
+    constexpr int numLayers = 30;
+    std::string script = "p = track.add('Probe'); d = device.add(p, 'valueprobe')\n";
+
+    for (int i = 0; i < numLayers; ++i)
+        for (const std::string side : { "a", "b" })
+        {
+            const auto name = side + std::to_string (i), before = std::to_string (i - 1);
+            script += name + " = mod.add(p, macro)\n";
+            if (i > 0) script += "mod.route(a" + before + ", " + name + ".value, 50%); mod.route(b" + before + ", " + name + ".value, 50%)\n";
+        }
+
+    run (script + "mod.route(a29, d.value, 40%); a0.value = 50%; b0.value = 100%");
+    CHECK (play (0.5)[20000] == Approx (0.5f + 0.4f * 0.75f));
+    CHECK (contains (errorFrom ("mod.route(m59, m1.value, 10%)"), "loop"));
+}
+
+TEST_CASE_METHOD (Fixture, "a project with impossible settings opens and plays", "[modulation]")
+{
+    const std::string type = GENERATE ("lfo", "steps", "random", "envelope", "notes");
+    const float wrong = GENERATE (40.0f, -3.0f, 1.0e9f, std::numeric_limits<float>::quiet_NaN());
+    INFO (type << " with " << wrong);
+    run ("t = track.add('Probe'); d = device.add(t, 'valueprobe'); f = device.add(t, 'filter'); m = mod.add(t, " + type + "); mod.route(m, d.value, 40%); k = mod.add(t, macro); k.value = 100%");
+
+    // Commands refuse to move these.
+    for (auto* parameter : dynamic_cast<modulation::Modulator&> (*session.project().modulator (1)).parameters())
+        if (! parameter->info.automatable)
+            commands::connect (*parameter, dynamic_cast<modulation::Modulator&> (*session.project().modulator (2)), 0.0f, 1.0f, 0.0f);
+
+    auto state = flushed();
+    const std::function<void (juce::ValueTree)> spoil = [&] (juce::ValueTree tree)
+    {
+        std::span<const dsp::ParameterInfo> parameters;
+        if (const auto* found = modulation::findType (tree[ids::modulatorType].toString().toStdString())) parameters = found->parameters;
+        const auto device = tree[ids::deviceType].toString() == "filter" ? devices::findType ("filter")->create() : nullptr;
+        if (device != nullptr) parameters = device->parameters();
+        for (auto& p : parameters) tree.getOrCreateChildWithName ("DAW_VALUES", nullptr).setProperty (juce::Identifier (juce::String (p.id.data(), p.id.size())), wrong, nullptr);
+        if (parameters.empty()) for (auto child : tree) spoil (child);
+    };
+    spoil (state);
+
+    const auto project = openProject (*engine, state);
+    REQUIRE (project != nullptr);
+    CHECK_THAT (commands::describeModulator (*project, { Kind::modulator, 1 }), Catch::Matchers::ContainsSubstring ("d1.value +40%"));
+    CHECK_THAT (commands::describeDevice (*project, { Kind::device, 2 }), Catch::Matchers::ContainsSubstring ("filter"));
+    const auto audio = renderAudio (*project, { .to = 0.5, .bitDepth = 32 });
+    CHECK (std::isfinite (audio.getRMSLevel (0, 0, audio.getNumSamples())));
 }
 
 TEST_CASE_METHOD (Fixture, "the time that many modulators take", "[.modulation-load]")

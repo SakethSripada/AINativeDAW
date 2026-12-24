@@ -2,6 +2,12 @@
 #include "dsp/control/Lfo.h"
 #include "dsp/core/Math.h"
 
+#ifdef _WIN32
+ #include <malloc.h>
+#else
+ #include <alloca.h>
+#endif
+
 namespace daw::modulation
 {
 namespace
@@ -25,17 +31,32 @@ double fadeIn (double age, double delay, double rise)
 }
 }
 
-double Plan::movingSetting (const Setting& s, const Moment& moment) const
+template <typename Function>
+auto Plan::with (const Moment& moment, Function&& function) const
+{
+    // The audio thread can't allocate, and a few hundred numbers fit on its stack.
+    const auto size = sources.size() - 1;
+    Now now { moment, { static_cast<float*> (alloca (sizeof (float) * (size + 1))), size } };
+    for (std::size_t i = 0; i < size; ++i) now.values[i] = (float) valueOf (sources[i], now);
+    return function (now);
+}
+
+float Plan::valueAt (const Moment& moment) const
+{
+    return with (moment, [this] (const Now& now) { return (float) valueOf (sources.back(), now); });
+}
+
+double Plan::movingSetting (const Setting& s, const Now& moment) const
 {
     float level = s.points.empty() ? s.level : automatedLevel (s.points, moment.seconds);
 
     for (auto& route : s.routes)
-        level += te::AutomatableParameter::mapModifierValue ((float) valueOf (sources[route.source], moment), route.offset, route.amount, route.bend);
+        level += te::AutomatableParameter::mapModifierValue (moment.values[route.source], route.offset, route.amount, route.bend);
 
     return s.range.snapToLegalValue (s.range.convertFrom0to1 (juce::jlimit (0.0f, 1.0f, level)));
 }
 
-double Plan::valueOf (const Source& source, const Moment& moment) const
+double Plan::valueOf (const Source& source, const Now& moment) const
 {
     switch (source.type)
     {
@@ -62,7 +83,7 @@ Plan::Cycles Plan::cyclesAt (const Clock& clock, const Moment& moment) const
 }
 
 //==============================================================================
-double Plan::lfo (const Source& s, const Moment& moment) const
+double Plan::lfo (const Source& s, const Now& moment) const
 {
     using P = LfoParameter;
     const auto get = [&] (int index) { return setting (s, index, moment); };
@@ -89,7 +110,7 @@ double Plan::lfo (const Source& s, const Moment& moment) const
     return amount * polarised (value, get (P::polarity) > 0.5);
 }
 
-double Plan::steps (const Source& s, const Moment& moment) const
+double Plan::steps (const Source& s, const Now& moment) const
 {
     using P = StepsParameter;
     const Clock clock { true, dsp::LfoLength::beats ((int) setting (s, P::length, moment)) };
@@ -105,7 +126,7 @@ double Plan::steps (const Source& s, const Moment& moment) const
     return stepValue (s.steps, cyclesAt (clock, moment).passed - start, setting (s, P::glide, moment) / 100.0);
 }
 
-double Plan::random (const Source& s, const Moment& moment) const
+double Plan::random (const Source& s, const Now& moment) const
 {
     using P = RandomParameter;
     const auto get = [&] (int index) { return setting (s, index, moment); };
@@ -114,7 +135,7 @@ double Plan::random (const Source& s, const Moment& moment) const
     return polarised (randomValue (settings, cyclesAt (clock, moment).passed), get (P::polarity) > 0.5);
 }
 
-double Plan::envelope (const Source& s, const Moment& moment) const
+double Plan::envelope (const Source& s, const Now& moment) const
 {
     using P = EnvelopeParameter;
     const auto get = [&] (int index) { return setting (s, index, moment); };
@@ -123,7 +144,7 @@ double Plan::envelope (const Source& s, const Moment& moment) const
     return envelopeValue (settings, *s.notes, moment.seconds);
 }
 
-double Plan::notes (const Source& s, const Moment& moment) const
+double Plan::notes (const Source& s, const Now& moment) const
 {
     using P = NotesParameter;
     const auto get = [&] (int index) { return setting (s, index, moment); };
@@ -145,10 +166,13 @@ double Plan::follower (const Source& s, const Moment& moment) const
 
 FollowerSettings Plan::followerSettingsAt (const Moment& moment) const
 {
-    using P = FollowerParameter;
-    const auto get = [&] (int index) { return setting (sources.front(), index, moment); };
-    return { .gain = juce::Decibels::decibelsToGain ((float) get (P::gain), -100.0f),
-             .attack = get (P::attack) / 1000.0, .hold = get (P::hold) / 1000.0, .release = get (P::release) / 1000.0,
-             .lowCut = (float) get (P::lowCut), .highCut = (float) get (P::highCut), .mode = (FollowerMode) (int) get (P::mode) };
+    return with (moment, [this] (const Now& now) -> FollowerSettings
+    {
+        using P = FollowerParameter;
+        const auto get = [&] (int index) { return setting (sources.back(), index, now); };
+        return { .gain = juce::Decibels::decibelsToGain ((float) get (P::gain), -100.0f),
+                 .attack = get (P::attack) / 1000.0, .hold = get (P::hold) / 1000.0, .release = get (P::release) / 1000.0,
+                 .lowCut = (float) get (P::lowCut), .highCut = (float) get (P::highCut), .mode = (FollowerMode) (int) get (P::mode) };
+    });
 }
 }

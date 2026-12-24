@@ -430,17 +430,100 @@ index 27fe1c3..c09122f 100644
  
      typeIndex = typeNameToIndex (typeName);
 diff --git a/modules/tracktion_engine/playback/graph/tracktion_AuxSendNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_AuxSendNode.cpp
-index b405084..aafb354 100644
+index b405084..1ddb668 100644
 --- a/modules/tracktion_engine/playback/graph/tracktion_AuxSendNode.cpp
 +++ b/modules/tracktion_engine/playback/graph/tracktion_AuxSendNode.cpp
-@@ -87,6 +87,7 @@ void AuxSendNode::process (ProcessContext& pc)
-     {
-         const auto editSamplePos = playHeadState.playHead.referenceSamplePositionToTimelinePosition (pc.referenceSampleRange.getStart());
-         const auto editTime = TimePosition::fromSamples (editSamplePos, sampleRate) + automationAdjustmentTime;
-+        sendPlugin.isSongMoving.store (playHeadState.playHead.isPlaying(), std::memory_order_relaxed);      // DAW
-         sendPlugin.updateParameterStreams (editTime);
-     }
+@@ -77,20 +77,57 @@ void AuxSendNode::prepareToPlay (const tracktion::graph::PlaybackInitialisationI
+     if (auto props = getNodeProperties(); props.latencyNumSamples > 0)
+         automationAdjustmentTime = TimeDuration::fromSamples (-props.latencyNumSamples, sampleRate);
  
++    // DAW
++    gains.resize ((size_t) info.blockSize);
++    smoothedGain.reset (sampleRate, 0.015);
++    smoothedGain.setCurrentAndTargetValue (gainNow());
++    sendPlugin.automationInterval = 64 * std::max (1, juce::roundToInt (sampleRate / 44100.0));
++
+     isPrepared = true;
+ }
+ 
+ void AuxSendNode::process (ProcessContext& pc)
+ {
+-    if (sendPlugin.isAutomationNeeded()
+-        && sendPlugin.edit.getAutomationRecordManager().isReadingAutomation())
++    // DAW
++    const auto editSamplePos = playHeadState.playHead.referenceSamplePositionToTimelinePosition (pc.referenceSampleRange.getStart());
++    updateGains (editSamplePos + toSamples (automationAdjustmentTime, sampleRate), pc.numSamples);
++
++    SendNode::process (pc);
++}
++
++void AuxSendNode::updateGains (int64_t startSample, size_t numSamples)
++{
++    jassert (numSamples <= gains.size());
++    const bool isPlaying = playHeadState.playHead.isPlaying();
++    const bool isAutomated = sendPlugin.isAutomationNeeded() && sendPlugin.edit.getAutomationRecordManager().isReadingAutomation();
++    const auto interval = (int64_t) sendPlugin.automationInterval;
++    sendPlugin.isSongMoving.store (isPlaying, std::memory_order_relaxed);
++
++    for (size_t done = 0; done < numSamples;)
+     {
+-        const auto editSamplePos = playHeadState.playHead.referenceSamplePositionToTimelinePosition (pc.referenceSampleRange.getStart());
+-        const auto editTime = TimePosition::fromSamples (editSamplePos, sampleRate) + automationAdjustmentTime;
+-        sendPlugin.updateParameterStreams (editTime);
++        // While the song stands still, there is only one position in the block
++        const auto position = isPlaying ? startSample + (int64_t) done : startSample;
++        const auto sinceUpdate = isPlaying ? juce::negativeAwareModulo (position, interval) : 0;
++
++        if (isAutomated)
++            sendPlugin.updateParameterStreams (TimePosition::fromSamples (position - sinceUpdate, sampleRate));
++
++        smoothedGain.setTargetValue (gainNow());
++
++        for (const auto end = std::min (numSamples, done + (size_t) (interval - sinceUpdate)); done < end; ++done)
++            gains[done] = smoothedGain.getNextValue();
+     }
++}
+ 
+-    SendNode::process (pc);
++tracktion::graph::GainNode::ApplyGainFunction AuxSendNode::getApplyGainFunction()
++{
++    return [this] (choc::buffer::ChannelArrayView<float> audio)
++    {
++        jassert (audio.getNumFrames() <= gains.size());
++
++        for (choc::buffer::ChannelCount i = 0; i < audio.getNumChannels(); ++i)
++            juce::FloatVectorOperations::multiply (audio.getChannel (i).data.data, gains.data(), (int) audio.getNumFrames());
++    };
+ }
+ 
+ } // namespace tracktion::inline engine
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_AuxSendNode.h b/modules/tracktion_engine/playback/graph/tracktion_AuxSendNode.h
+index 8bfb1d8..c25180b 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_AuxSendNode.h
++++ b/modules/tracktion_engine/playback/graph/tracktion_AuxSendNode.h
+@@ -33,6 +33,7 @@ public:
+     NodeProperties getNodeProperties() override;
+     void prepareToPlay (const tracktion::graph::PlaybackInitialisationInfo&) override;
+     void process (ProcessContext&) override;
++    tracktion::graph::GainNode::ApplyGainFunction getApplyGainFunction() override;      // DAW
+ 
+ private:
+     //==============================================================================
+@@ -44,6 +45,14 @@ private:
+     double sampleRate = 44100.0;
+     TimeDuration automationAdjustmentTime;
+ 
++    // DAW: the gain is read at the same positions as the parameters of plugins, and glides as
++    // that of a track does. See Plugin::automationInterval.
++    const std::function<float()> gainNow { getGainFunction() };
++    juce::SmoothedValue<float> smoothedGain;
++    std::vector<float> gains;           // one for each sample of the block
++
++    void updateGains (int64_t startSample, size_t numSamples);
++
+     std::optional<NodeProperties> cachedNodeProperties;
+     bool isPrepared = false;
+     bool isInitialised = false;
 diff --git a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
 index e379bf5..d3721c3 100644
 --- a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
@@ -594,10 +677,212 @@ index 2f55d8c..aef71fd 100644
              numSamplesDone += numSamplesThisBlock;
              numSamplesLeft -= numSamplesThisBlock;
 diff --git a/modules/tracktion_engine/playback/graph/tracktion_WaveNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_WaveNode.cpp
-index 1993f02..5f4476e 100644
+index 1993f02..d32e90e 100644
 --- a/modules/tracktion_engine/playback/graph/tracktion_WaveNode.cpp
 +++ b/modules/tracktion_engine/playback/graph/tracktion_WaveNode.cpp
-@@ -605,12 +605,7 @@ public:
+@@ -255,47 +255,43 @@ public:
+ };
+ 
+ 
++/** DAW: Reads exactly as many source frames as the interpolators use, which isn't the same
++    number for every block. Rounding it for each block made files with another sample rate than
++    the output drift away from the song.
++*/
+ class LagrangeResamplerReader final : public ResamplerReader
+ {
+ public:
+     LagrangeResamplerReader (std::unique_ptr<AudioReader> input, double sampleRateToConvertTo)
+-        : ResamplerReader (std::move (input)), destSampleRate (sampleRateToConvertTo)
++        : ResamplerReader (std::move (input)), destSampleRate (sampleRateToConvertTo),
++          resamplers ((size_t) source->getNumChannels())
+     {
+-        for (int i = (int) source->getNumChannels(); --i >= 0;)
+-        {
+-            resamplers.emplace_back();
+-            resamplers.back().reset();
+-        }
+     }
+ 
+     void reset() override
+     {
++        source->setPosition (static_cast<SampleCount> (std::floor (readPosition * sampleRatio + 0.5)));
++
+         for (auto& r : resamplers)
+             r.reset();
+ 
++        framesUntilNext = 1.0;
+         hasBeenReset = true;
+-        timeSourceIsAheadDueToLatency = {};
+     }
+ 
+     SampleCount getPosition() override
+     {
+-        const auto sourcePosition = TimePosition::fromSamples (source->getPosition(), source->getSampleRate());
+-        return toSamples (sourcePosition - timeSourceIsAheadDueToLatency, destSampleRate);
++        return static_cast<SampleCount> (std::floor (readPosition + 0.5));
+     }
+ 
+     void setPosition (SampleCount t) override
+     {
+-        setPosition (TimePosition::fromSamples (t, destSampleRate));
++        seek (static_cast<double> (t));
+     }
+ 
+     void setPosition (TimePosition t) override
+     {
+-        // If the position has jumped, reset so the interpolator doesn't blend in samples from the
+-        // old position. This also clears the latency offset so it's re-compensated on the next read
+-        if (std::abs (toSamples (t, destSampleRate) - getPosition()) > 1)
+-            reset();
+-
+-        source->setPosition (t + timeSourceIsAheadDueToLatency);
++        seek (t.inSeconds() * destSampleRate);
+     }
+ 
+     /** Sets a ratio to increase or decrease playback speed. */
+@@ -319,79 +315,95 @@ public:
+ 
+     bool readSamples (choc::buffer::ChannelArrayView<float>& destBuffer) override
+     {
+-        using namespace choc::buffer;
+         const auto numChannels = destBuffer.getNumChannels();
+-        assert (numChannels <= (ChannelCount) resamplers.size());
+-        assert (destBuffer.getNumChannels() == numChannels);
++        const auto numDestFrames = static_cast<int> (destBuffer.getNumFrames());
++        assert (numChannels <= (choc::buffer::ChannelCount) resamplers.size());
+ 
+         const auto ratio = sampleRatio * speedRatio;
+-        const auto numDestFrames = destBuffer.getNumFrames();
+-        const int numSourceFramesToRead = static_cast<int> ((numDestFrames * ratio) + 0.5);
++        const auto [numUsed, untilNext] = getFramesUsed (numDestFrames, ratio);
++
++        // After a reset, frames that only prime the interpolators make up for their latency
++        constexpr int latency = static_cast<int> (juce::LagrangeInterpolator::getBaseLatency());
++        const int numToPrime = std::exchange (hasBeenReset, false) ? latency : 0;
++        bool ok = true;
++
++        // One more than needed, as a scratch buffer can't be empty
++        AudioScratchBuffer fileData ((int) numChannels, numToPrime + numUsed + 1);
+ 
+-        if (std::exchange (hasBeenReset, false))
++        if (const int numToRead = numToPrime + numUsed; numToRead > 0)
+         {
+-            constexpr auto baseLatencyNumSamples = static_cast<FrameCount> (juce::LagrangeInterpolator::getBaseLatency());
+-            timeSourceIsAheadDueToLatency = TimeDuration::fromSamples (baseLatencyNumSamples, destSampleRate);
+-            const auto modifiedNumSourceFramesToRead = numSourceFramesToRead + static_cast<int> (baseLatencyNumSamples);
+-            const auto numFramesToDrop = static_cast<FrameCount> (std::lround (baseLatencyNumSamples / ratio));
+-            const auto modifiedNumDestFrames = numDestFrames + numFramesToDrop;
+-
+-            AudioScratchBuffer destDataScratch ((int) numChannels, static_cast<int> (modifiedNumDestFrames));
+-            auto destScratchView = toBufferView (destDataScratch.buffer);
+-            destScratchView.clear();
+-
+-            if (! readResampling (destScratchView, *source, modifiedNumSourceFramesToRead,
+-                                  resamplers, std::to_array (gains)))
+-                return false;
++            auto view = toBufferView (fileData.buffer).getStart ((choc::buffer::FrameCount) numToRead);
++            ok = source->readSamples (view);
++        }
+ 
+-            copy (destBuffer, destScratchView.fromFrame (numFramesToDrop));
+-            return true;
++        for (choc::buffer::ChannelCount channel = 0; channel < numChannels; ++channel)
++        {
++            if (channel < (choc::buffer::ChannelCount) resamplers.size())
++            {
++                const auto src = fileData.buffer.getReadPointer ((int) channel);
++                const auto dest = destBuffer.getChannel (channel).data.data;
++                auto& resampler = resamplers[(size_t) channel];
++
++                if (numToPrime > 0)
++                {
++                    float discarded[latency];
++                    resampler.process (1.0, src, discarded, latency);
++                }
++
++                [[ maybe_unused ]] const int used = resampler.processAdding (ratio, src + numToPrime, dest, numDestFrames, gains[channel & 1]);
++                assert (used == numUsed);
++            }
++            else
++            {
++                destBuffer.getChannel (channel).clear();
++            }
+         }
+ 
+-        return readResampling (destBuffer, *source, numSourceFramesToRead,
+-                               resamplers, std::to_array (gains));
++        framesUntilNext = untilNext;
++        readPosition += numDestFrames * speedRatio;
++        return ok;
+     }
+ 
++private:
+     const double destSampleRate;
+     const double sourceSampleRate { source->getSampleRate() };
+     const double sampleRatio { sourceSampleRate / destSampleRate  };
+     double speedRatio = 1.0;
+     std::vector<juce::LagrangeInterpolator> resamplers;
+     float gains[2] = { 1.0f, 1.0f };
+-    TimeDuration timeSourceIsAheadDueToLatency;
++
++    double readPosition = 0.0;          // in frames at the output's rate
++    double framesUntilNext = 1.0;       // the same as the interpolators have
+     bool hasBeenReset = true;
+ 
+-    static bool readResampling (choc::buffer::ChannelArrayView<float> destBuffer,
+-                                AudioReader& sourceReader, int numSourceFramesToRead,
+-                                std::vector<juce::LagrangeInterpolator>& resamplers_,
+-                                const std::array<float, 2> gains)
++    void seek (double newPosition)
+     {
+-        const auto numChannels = destBuffer.getNumChannels();
+-        const auto numDestFrames = destBuffer.getNumFrames();
++        // A read that goes on where the last one ended must not disturb the interpolators
++        if (std::abs (newPosition - readPosition) <= 1.0)
++            return;
+ 
+-        AudioScratchBuffer fileData ((int) numChannels, numSourceFramesToRead);
+-        auto fileDataView = toBufferView (fileData.buffer);
+-        const bool ok = sourceReader.readSamples (fileDataView);
++        readPosition = newPosition;
++        reset();
++    }
+ 
+-        const auto resamplerRatio = static_cast<double> (numSourceFramesToRead) / numDestFrames;
++    /** Counts in the same way as the interpolators, so that rounding errors are the same too. */
++    std::pair<int, double> getFramesUsed (int numDestFrames, double ratio) const
++    {
++        int numUsed = 0;
++        auto position = framesUntilNext;
+ 
+-        for (choc::buffer::ChannelCount channel = 0; channel < numChannels; ++channel)
++        for (int i = 0; i < numDestFrames; ++i)
+         {
+-            if (channel < (choc::buffer::ChannelCount) resamplers_.size())
++            while (position >= 1.0)
+             {
+-                const auto src = fileData.buffer.getReadPointer ((int) channel);
+-                const auto dest = destBuffer.getChannel (channel).data.data;
+-
+-                auto& resampler = resamplers_[(size_t) channel];
+-                resampler.processAdding (resamplerRatio, src, dest, (int) numDestFrames, gains[channel & 1]);
+-            }
+-            else
+-            {
+-                destBuffer.getChannel (channel).clear();
++                ++numUsed;
++                position -= 1.0;
+             }
++
++            position += ratio;
+         }
+ 
+-        return ok;
++        return { numUsed, position };
+     }
+ };
+ 
+@@ -605,12 +617,7 @@ public:
          inputFifo.setSize (numChannels, timeStretcher.getMaxFramesNeeded() + 1);
          outputFifo.setSize (numChannels, timeStretcher.getMaxFramesNeeded() + 1);
  
@@ -611,7 +896,7 @@ index 1993f02..5f4476e 100644
      }
  
      SampleCount getPosition() override
-@@ -625,12 +620,7 @@ public:
+@@ -625,12 +632,7 @@ public:
  
          readPosition = (double) t;
  
@@ -625,7 +910,7 @@ index 1993f02..5f4476e 100644
      }
  
      void setPosition (TimePosition t) override
-@@ -649,6 +639,10 @@ public:
+@@ -649,6 +651,10 @@ public:
  
          playbackSpeedRatio = speedRatio;
          setSpeedAndPitch (playbackSpeedRatio, semitonesShift);
@@ -636,7 +921,7 @@ index 1993f02..5f4476e 100644
      }
  
      void setPitch (double semitones) override
-@@ -660,6 +654,18 @@ public:
+@@ -660,6 +666,18 @@ public:
          setSpeedAndPitch (playbackSpeedRatio, semitonesShift);
      }
  
@@ -655,7 +940,7 @@ index 1993f02..5f4476e 100644
      void setSpeedAndPitch (double speedRatio, double semitones)
      {
          playbackSpeedRatio = speedRatio;
-@@ -672,6 +678,7 @@ public:
+@@ -672,6 +690,7 @@ public:
      bool readSamples (choc::buffer::ChannelArrayView<float>& destBuffer) override
      {
          assert (numChannels == (int) destBuffer.getNumChannels());
@@ -663,7 +948,7 @@ index 1993f02..5f4476e 100644
          const auto numFramesToDo = destBuffer.getNumFrames();
  
          for (;;)
-@@ -699,6 +706,7 @@ public:
+@@ -699,6 +718,7 @@ public:
      TimeStretcher timeStretcher;
      AudioFifo inputFifo { numChannels, chunkSize }, outputFifo { numChannels, chunkSize };
      double playbackSpeedRatio = 1.0, semitonesShift = 0.0, readPosition = 0.0;
@@ -671,7 +956,7 @@ index 1993f02..5f4476e 100644
  
      SampleCount getReadPosition() const
      {
-@@ -735,7 +743,7 @@ public:
+@@ -735,7 +755,7 @@ public:
      // to handle the stretcher's startup latency locally
      void primeStretcher()
      {
@@ -680,7 +965,7 @@ index 1993f02..5f4476e 100644
              return;
  
          // Back up the source to provide real audio context for the warmup
-@@ -743,10 +751,9 @@ public:
+@@ -743,10 +763,9 @@ public:
          const auto backupPos = std::max (SampleCount (0), position - latencySamples);
          source->setPosition (backupPos);
  
@@ -694,7 +979,7 @@ index 1993f02..5f4476e 100644
          int outputDiscarded = 0;
  
          while (outputDiscarded < numToDiscard)
-@@ -781,10 +788,7 @@ public:
+@@ -781,10 +800,7 @@ public:
                                    mode, elastiqueProOptions, true);
          latencySamples = timeStretcher.getLatencySamples();
  
@@ -706,7 +991,7 @@ index 1993f02..5f4476e 100644
      }
  
      SampleCount getPosition() override
-@@ -799,10 +803,7 @@ public:
+@@ -799,10 +815,7 @@ public:
  
          readPosition = (double) t;
  
@@ -718,7 +1003,7 @@ index 1993f02..5f4476e 100644
      }
  
      void setPosition (TimePosition t) override
-@@ -821,6 +822,10 @@ public:
+@@ -821,6 +834,10 @@ public:
  
          playbackSpeedRatio = speedRatio;
          setSpeedAndPitch (playbackSpeedRatio, semitonesShift);
@@ -729,7 +1014,7 @@ index 1993f02..5f4476e 100644
      }
  
      void setPitch (double semitones) override
-@@ -832,6 +837,16 @@ public:
+@@ -832,6 +849,16 @@ public:
          setSpeedAndPitch (playbackSpeedRatio, semitonesShift);
      }
  
@@ -746,7 +1031,7 @@ index 1993f02..5f4476e 100644
      void setSpeedAndPitch (double speedRatio, double semitones)
      {
          playbackSpeedRatio = speedRatio;
-@@ -844,6 +859,7 @@ public:
+@@ -844,6 +871,7 @@ public:
      bool readSamples (choc::buffer::ChannelArrayView<float>& destBuffer) override
      {
          assert (numChannels == (int) destBuffer.getNumChannels());
@@ -754,7 +1039,7 @@ index 1993f02..5f4476e 100644
          const auto numFramesToDo = static_cast<int> (destBuffer.getNumFrames());
          int startFrame = 0;
  
-@@ -886,6 +902,7 @@ public:
+@@ -886,6 +914,7 @@ public:
      int latencySamples = 0;
      ReadAheadTimeStretcher timeStretcher { 3 };
      double playbackSpeedRatio = 1.0, semitonesShift = 0.0, readPosition = 0.0;
@@ -762,7 +1047,7 @@ index 1993f02..5f4476e 100644
  
      SampleCount getReadPosition() const
      {
-@@ -912,17 +929,16 @@ public:
+@@ -912,17 +941,16 @@ public:
      // to handle the stretcher's startup latency locally
      void primeStretcher()
      {
@@ -1161,6 +1446,84 @@ index a6833bc..5ed35d4 100644
 +    std::unordered_map<std::type_index, std::any> nodesOfType;
  };
  
+ 
+diff --git a/modules/tracktion_graph/tracktion_graph/tracktion_TestNodes.h b/modules/tracktion_graph/tracktion_graph/tracktion_TestNodes.h
+index 9a282a6..91e74d9 100644
+--- a/modules/tracktion_graph/tracktion_graph/tracktion_TestNodes.h
++++ b/modules/tracktion_graph/tracktion_graph/tracktion_TestNodes.h
+@@ -375,6 +375,8 @@ static inline std::unique_ptr<Node> makeGainNode (std::unique_ptr<Node> input, f
+ class GainNode final : public Node
+ {
+ public:
++    using ApplyGainFunction = std::function<void (choc::buffer::ChannelArrayView<float>)>;      // DAW
++
+     /** Creates a GainNode that doesn't own its input. */
+     GainNode (Node* inputNode, std::function<float()> gainFunc, size_t nodeHashToUse = 0)
+         : input (inputNode), gainFunction (std::move (gainFunc)), nodeHash (nodeHashToUse)
+@@ -395,6 +397,14 @@ public:
+         lastGain = gainFunction();
+     }
+ 
++    /** DAW: Creates a GainNode whose gain can move within a block. It doesn't own its input. */
++    GainNode (Node* inputNode, ApplyGainFunction applyGain, size_t nodeHashToUse)
++        : input (inputNode), applyGainFunction (std::move (applyGain)), nodeHash (nodeHashToUse)
++    {
++        assert (input != nullptr);
++        assert (applyGainFunction);
++    }
++
+     NodeProperties getNodeProperties() override
+     {
+         auto props = input->getNodeProperties();
+@@ -428,6 +438,12 @@ public:
+         copy (pc.buffers.audio, input->getProcessedOutput().audio);
+         pc.buffers.midi.mergeFrom (input->getProcessedOutput().midi);
+ 
++        if (applyGainFunction)
++        {
++            applyGainFunction (pc.buffers.audio);
++            return;
++        }
++
+         float gain = gainFunction();
+ 
+         if (gain == lastGain)
+@@ -452,6 +468,7 @@ private:
+     std::unique_ptr<Node> ownedInput;
+     Node* input = nullptr;
+     std::function<float()> gainFunction;
++    ApplyGainFunction applyGainFunction;
+     float lastGain = 0.0f;
+     size_t nodeHash = 0;
+ };
+@@ -482,6 +499,14 @@ public:
+         return gainFunction;
+     }
+ 
++    /** DAW: For a send whose gain moves within a block. It's called with each block of the send's
++        output, after the send has been processed.
++    */
++    virtual GainNode::ApplyGainFunction getApplyGainFunction()
++    {
++        return {};
++    }
++
+     NodeProperties getNodeProperties() override
+     {
+         auto props = input->getNodeProperties();
+@@ -727,7 +752,12 @@ private:
+                 if (! gainFunction)
+                     continue;
+ 
+-                ownedNodes.push_back (makeNode<GainNode> (std::move (sends[(size_t) i]), std::move (gainFunction), returnNodeID));
++                // DAW
++                if (auto applyGain = sends[(size_t) i]->getApplyGainFunction())
++                    ownedNodes.push_back (makeNode<GainNode> (sends[(size_t) i], std::move (applyGain), returnNodeID));
++                else
++                    ownedNodes.push_back (makeNode<GainNode> (std::move (sends[(size_t) i]), std::move (gainFunction), returnNodeID));
++
+ 				sends.erase (std::find (sends.begin(), sends.end(), sends[(size_t) i]));
+ 			}
  
 diff --git a/modules/tracktion_graph/tracktion_graph/tracktion_Utility.h b/modules/tracktion_graph/tracktion_graph/tracktion_Utility.h
 index 1ed9ce1..603b1c2 100644

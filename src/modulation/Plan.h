@@ -56,27 +56,35 @@ public:
 
     explicit Plan (const te::tempo::Sequence& t) : tempo (t) {}
 
-    std::vector<Source> sources;                // the modulator itself is the first
+    /** The modulator itself is the last, and each comes after those that move it. */
+    std::vector<Source> sources;
 
-    float valueAt (const Moment& moment) const  { return (float) valueOf (sources.front(), moment); }
+    float valueAt (const Moment&) const;
     FollowerSettings followerSettingsAt (const Moment&) const;
 
 private:
-    double valueOf (const Source&, const Moment&) const;
-    double movingSetting (const Setting&, const Moment&) const;
+    /** A moment with the values that the sources have then, as far as they are worked out. Each is
+        worked out once, however many others it moves. */
+    struct Now : Moment { std::span<float> values; };
+
+    /** Calls a function with the values of all that move this modulator. */
+    template <typename Function>
+    auto with (const Moment&, Function&&) const;
+    double valueOf (const Source&, const Now&) const;
+    double movingSetting (const Setting&, const Now&) const;
 
     /** Read a dozen times for each value, and few settings ever move. */
-    double setting (const Source& source, int index, const Moment& moment) const
+    double setting (const Source& source, int index, const Now& moment) const
     {
         const auto& s = source.settings[(std::size_t) index];
         return s.moves() ? movingSetting (s, moment) : s.value;
     }
 
-    double lfo (const Source&, const Moment&) const;
-    double steps (const Source&, const Moment&) const;
-    double envelope (const Source&, const Moment&) const;
-    double random (const Source&, const Moment&) const;
-    double notes (const Source&, const Moment&) const;
+    double lfo (const Source&, const Now&) const;
+    double steps (const Source&, const Now&) const;
+    double envelope (const Source&, const Now&) const;
+    double random (const Source&, const Now&) const;
+    double notes (const Source&, const Now&) const;
     double follower (const Source&, const Moment&) const;
 
     /** How many cycles of a length or rate have passed since the start of the song. */

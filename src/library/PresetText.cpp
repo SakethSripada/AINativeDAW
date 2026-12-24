@@ -65,10 +65,14 @@ Result<Preset::Macro> parseMacro (int number, const juce::String& text)
     for (auto& part : juce::StringArray::fromTokens (text.fromFirstOccurrenceOf (":", false, false), ",", {}))
     {
         const auto target = part.trim();
-        const auto what = target.upToFirstOccurrenceOf (" ", false, false), range = target.fromFirstOccurrenceOf (" ", false, false);
+        const auto what = target.upToFirstOccurrenceOf (" ", false, false), rest = target.fromFirstOccurrenceOf (" ", false, false);
+        const auto range = rest.upToFirstOccurrenceOf (" curve=", false, false);
         Preset::Target t { what.upToFirstOccurrenceOf (".", false, false).toStdString(), what.fromFirstOccurrenceOf (".", false, false).toStdString(),
-                           range.upToFirstOccurrenceOf ("..", false, false).trim().toStdString(), range.fromFirstOccurrenceOf ("..", false, false).trim().toStdString() };
+                           range.upToFirstOccurrenceOf ("..", false, false).trim().toStdString(), range.fromFirstOccurrenceOf ("..", false, false).trim().toStdString(),
+                           rest.fromFirstOccurrenceOf (" curve=", false, false).trim().toStdString() };
         if (t.device.empty() || t.setting.empty() || t.from.empty() || t.to.empty()) return wrong (target);
+        if (std::any_of (macro.targets.begin(), macro.targets.end(), [&] (auto& other) { return other.device == t.device && other.setting == t.setting; }))
+            return Error { macro.name + " moves " + t.device + "." + t.setting + " twice" };
         macro.targets.push_back (std::move (t));
     }
 
@@ -193,7 +197,8 @@ std::string Preset::toString() const
     {
         text += "macro" + std::to_string (m.number) + " = " + m.name;
         for (std::size_t i = 0; i < m.targets.size(); ++i)
-            text += (i == 0 ? ": " : ", ") + m.targets[i].device + "." + m.targets[i].setting + " " + m.targets[i].from + ".." + m.targets[i].to;
+            text += (i == 0 ? ": " : ", ") + m.targets[i].device + "." + m.targets[i].setting + " " + m.targets[i].from + ".." + m.targets[i].to
+                        + (m.targets[i].curve.empty() ? "" : " curve=" + m.targets[i].curve);
         text += "\n";
     }
 

@@ -39,6 +39,27 @@ TEST_CASE ("the Hilbert pair shifts a tone without its mirror image", "[dsp][fil
         }
 }
 
+TEST_CASE ("the Hilbert pair is as exact at the lowest note of any rate", "[dsp][filter]")
+{
+    for (const double rate : { 44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0 })
+    {
+        HilbertPair pair;
+        pair.prepare (rate);
+        const auto tone = sine (20, 0.5f, rate, (std::size_t) (rate * 6));
+        std::vector<float> up;
+
+        for (std::size_t i = 0; i < tone.size(); ++i)
+        {
+            const double angle = twoPi * std::fmod (11.0 * (double) i / rate, 1.0);
+            up.push_back ((float) rotatePair (pair.process (tone.left[i]), std::cos (angle), std::sin (angle)));
+        }
+
+        const Spectrum shifted (up, rate, (std::size_t) rate);
+        INFO ("at " << rate);
+        CHECK (shifted.levelDb (9) - shifted.levelDb (31) < -79.9);
+    }
+}
+
 TEST_CASE ("the DC blocker takes away an offset and leaves the lows alone", "[dsp][filter]")
 {
     DcBlocker blocker;

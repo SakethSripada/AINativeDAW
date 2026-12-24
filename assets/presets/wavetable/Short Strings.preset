@@ -2,10 +2,10 @@ chain
 category = strings short
 character = short hard bright
 genres = drill film
-macro1 = Tone: wavetable.filter1.cutoff 1.04kHz..9.1kHz
+macro1 = Tone: wavetable.filter1.cutoff 1.04kHz..5.5kHz
 macro2 = Movement: wavetable.osc1.detune 2.2ct..27.5ct
-macro3 = Shape: wavetable.env1.decay 0.112s..0.7s
-macro4 = Space: reverb.mix 0%..48%
+macro3 = Shape: wavetable.env1.decay 0.112s..0.45s
+macro4 = Space: reverb.mix 18%..48%
 
 [wavetable]
 osc1.table = Strings

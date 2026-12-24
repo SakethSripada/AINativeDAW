@@ -30,9 +30,6 @@ public:
         if (const auto known = std::ranges::find (result.modulators, m.itemID); known != result.modulators.end())
             return (std::size_t) (known - result.modulators.begin());
 
-        const auto place = plan->sources.size();
-        result.modulators.push_back (m.itemID);
-        plan->sources.emplace_back();
         open.push_back (m.itemID);
 
         Plan::Source source;
@@ -43,8 +40,9 @@ public:
 
         if (m.type() == Type::follower) result.followers.push_back (m.itemID);
         open.pop_back();
-        plan->sources[place] = std::move (source);
-        return place;
+        plan->sources.push_back (std::move (source));
+        result.modulators.push_back (m.itemID);
+        return plan->sources.size() - 1;
     }
 
     BuiltPlan finish()
@@ -65,6 +63,8 @@ private:
         setting.value = p.getCurrentExplicitValue();
         setting.range = p.valueRange;
         setting.level = setting.range.convertTo0to1 (setting.value);
+        if (! p.info.automatable) return setting;           // though a project from elsewhere may try to move it
+
         auto& curve = p.getCurve();
 
         if (! curve.bypass.get())
@@ -94,6 +94,7 @@ private:
             auto* track = te::findTrackForID (edit, m.sourceTrack());
             auto notes = track != nullptr ? songNotes (*track) : std::vector<SongNote>();
             if (m.type() == Type::envelope && m.parameters()[EnvelopeParameter::retrigger]->getCurrentExplicitValue() < 0.5f) notes = joined (notes);
+            if (m.type() == Type::envelope) notes = heldTogether (std::move (notes));
             source.notes = std::make_shared<const std::vector<SongNote>> (std::move (notes));
         }
 

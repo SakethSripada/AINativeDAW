@@ -87,6 +87,13 @@ std::vector<te::Plugin*> restOfChain (const Project& project, const te::Plugin& 
     return rest;
 }
 
+/** True if the device still stands in the chain it came with, behind the first. */
+bool isInChain (const Project& project, const te::Plugin& device)
+{
+    if (! isInsideChain (device)) return false;
+    return std::ranges::any_of (project.devicesOn (channelOf (project, device)), [&] (auto* first) { return std::ranges::count (restOfChain (project, *first), &device) > 0; });
+}
+
 DeviceRef refOf (const te::Plugin& device)      { return { Project::numberOf (device.state) }; }
 }
 
@@ -100,10 +107,11 @@ Result<Ok> PresetLoad::run (Transaction& t, const Args& a)
 
     const auto channel = channelOf (t.project, *first);
     const auto rest = restOfChain (t.project, *first);
+    const bool isPart = isInChain (t.project, *first);
     DeviceChain chain { channel, { a.device } };
 
     // What moves a single device in a chain belongs to the chain, not to that device's preset.
-    if (! isInsideChain (*first))
+    if (! isPart)
     {
         for (auto* old : rest) chain.devices.push_back (refOf (*old));
         removeModulation (t, chain);
@@ -124,7 +132,7 @@ Result<Ok> PresetLoad::run (Transaction& t, const Args& a)
         first->state.setProperty (ids::presetChain, a.device.number, &undo);
         first->state.setProperty (ids::startsPresetChain, true, &undo);
     }
-    else if (! isInsideChain (*first))
+    else if (! isPart)
     {
         first->state.removeProperty (ids::presetChain, &undo);
         first->state.removeProperty (ids::startsPresetChain, &undo);
@@ -216,7 +224,7 @@ Result<Ok> PresetSave::run (Transaction& t, const Args& a)
     const bool mayReplace = ! t.mayUseFile;
     if (auto status = presets::checkCanSave (preset, mayReplace); ! status) return status;
     t.whenDone ([=] { return presets::save (preset, mayReplace); });
-    t.notice ("saved the preset '" + preset.name + "'" + (chain.size() > 1 ? " with " + std::to_string (chain.size()) + " devices" : ""));
+    t.notice ("saves the preset '" + preset.name + "'" + (chain.size() > 1 ? " with " + std::to_string (chain.size()) + " devices" : ""));
     return Ok {};
 }
 

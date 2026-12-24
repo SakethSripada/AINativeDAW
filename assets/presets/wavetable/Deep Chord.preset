@@ -2,10 +2,10 @@ chain
 category = chords stab
 character = warm short soft
 genres = house
-macro1 = Tone: wavetable.filter1.cutoff 140Hz..1.23kHz
+macro1 = Tone: wavetable.filter1.cutoff 160Hz..650Hz
 macro2 = Movement: wavetable.osc1.detune 1.4ct..17.5ct
-macro3 = Shape: wavetable.env1.decay 0.2s..1.25s
-macro4 = Space: delay.mix 0%..40%, reverb.mix 0%..40%
+macro3 = Shape: wavetable.env1.decay 0.2s..0.8s
+macro4 = Space: delay.mix 5%..40%, reverb.mix 10%..40%
 
 [wavetable]
 osc1.unison = 2

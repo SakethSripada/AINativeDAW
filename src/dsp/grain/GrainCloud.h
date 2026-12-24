@@ -50,6 +50,10 @@ public:
     /** Adds to the outputs. With a LiveRecording, write the block's input into it first. */
     void process (const Source& source, const Settings& s, float* left, float* right, int numSamples)
     {
+        if (s.growth != growth)
+            grains.follow (source, s.growth, numSamples);
+
+        growth = s.growth;
         const double perSample = std::clamp (s.grainsPerSecond, 0.0, sampleRate) / sampleRate;
 
         for (int offset = 0; perSample > 0.0;)
@@ -90,14 +94,16 @@ private:
 
         Grain grain;
         grain.speed = isReversed ? -speed : speed;
-        const double longest = std::min (30.0 * sampleRate, source.longestGrain (grain.speed, s.growth));
+        const double closing = std::max (1.0e-9, std::abs (grain.speed - s.growth));
+        const double longest = std::min (30.0 * sampleRate, source.longestGrain (grain.speed, s.growth) - LiveRecording::fade / closing);
         const double length = std::floor (std::clamp (s.lengthSeconds * sampleRate, 2.0, longest));
         grain.length = (int) length;
         grain.delay = offset;
         grain.window = s.window;
 
         const double from = s.position + s.advance * offset - spray * s.spraySeconds * sampleRate * s.speed + (isReversed ? speed * length : 0.0);
-        grain.position = source.limitStart (from, grain.speed, s.growth, length, numSamples - offset);
+        const auto limited = [&] (double position) { return source.limitStart (position, grain.speed, s.growth, length, numSamples - offset); };
+        grain.position = std::min (limited (from), limited (1.0e15) - LiveRecording::fade);
 
         const float level = levelFor (s), side = std::clamp (place * s.width, -1.0f, 1.0f);
         grain.left = level * std::sqrt (1.0f - side);
@@ -117,6 +123,7 @@ private:
     }
 
     double sampleRate = 48000;
+    double growth = 0;                                  // of the last block
     double waited = 0, interval = 0;                    // since the last grain and until the next, in mean intervals
     Random random;
     Grains<Source> grains;

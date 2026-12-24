@@ -5,6 +5,7 @@
 #include "commands/Routing.h"
 #include "modulation/Modulator.h"
 #include <numeric>
+#include <ranges>
 #include <set>
 
 namespace daw::commands
@@ -70,12 +71,23 @@ float bendFor (float position, float share)
     return 0.5f - std::clamp (middle, 0.0f, 1.0f);
 }
 
+/** The way of one target of a macro. */
+struct Way
+{
+    Target target {};
+    float from = 0, amount = 0;                         // from 0 to 1
+    float share = 0;                                    // of the way that lies behind the preset
+    std::optional<float> bend {};                       // if the preset gives it
+
+    float bendAt (float position) const     { return bend.value_or (bendFor (position, share)); }
+};
+
 /** Where a macro has to stand for all its targets to be where the preset has them, each some share of
     its own way. Bends make up for the differences; where they can't, the error is spread evenly. */
-float positionFor (const std::vector<float>& shares)
+float positionFor (const std::vector<Way>& ways)
 {
-    const auto [low, high] = std::ranges::minmax (shares);
-    if (high - low < 1.0e-4f) return shares.front();
+    const auto [low, high] = std::ranges::minmax (ways | std::views::transform (&Way::share));
+    if (high - low < 1.0e-4f && std::ranges::none_of (ways, [] (auto& way) { return way.bend.has_value(); })) return ways.front().share;
 
     float best = 0, leastCost = std::numeric_limits<float>::max();
     for (int i = 0; i <= 1000; ++i)
@@ -83,13 +95,13 @@ float positionFor (const std::vector<float>& shares)
         const float position = (float) i / 1000.0f;
         float error = 0, bending = 0;
 
-        for (float share : shares)
+        for (auto& way : ways)
         {
-            error = std::max (error, std::abs (shareAt (position, bendFor (position, share)) - share));
-            bending += (share - position) * (share - position);
+            error = std::max (error, std::abs (shareAt (position, way.bendAt (position)) - way.share));
+            if (! way.bend) bending += (way.share - position) * (way.share - position);
         }
 
-        if (const float cost = std::max (0.0f, error - 0.001f) * 100.0f + bending; cost < leastCost)
+        if (const float cost = std::max (0.0f, error - 0.001f) * 100.0f + error * 0.01f + bending; cost < leastCost)
         {
             leastCost = cost;
             best = position;
@@ -100,19 +112,18 @@ float positionFor (const std::vector<float>& shares)
 }
 
 //==============================================================================
-Result<Ref> addModulator (Transaction& t, Ref channel, const std::string& type)
+Result<Ref> addModulator (Transaction& t, Ref channel, const std::string& type, std::optional<std::string> name = {})
 {
-    const auto added = ModAdd::run (t, { { channel }, type, {} });
+    const auto added = ModAdd::run (t, { { channel }, type, std::move (name) });
     if (! added) return added.error();
     return Ref (*added);
 }
 
 Status connectMacro (Transaction& t, const Parts& parts, const Preset::Macro& macro)
 {
-    auto& modulator = *modulatorAt (t.project, std::ranges::find (parts, macroName (macro.number), &Parts::value_type::first)->second);
-    struct Way { te::AutomatableParameter* parameter; float now, from, amount; };
+    const auto ref = std::ranges::find (parts, macroName (macro.number), &Parts::value_type::first)->second;
+    auto& modulator = *modulatorAt (t.project, ref);
     std::vector<Way> ways;
-    std::vector<float> shares;
 
     for (auto& target : macro.targets)
     {
@@ -121,24 +132,29 @@ Status connectMacro (Transaction& t, const Parts& parts, const Preset::Macro& ma
         const auto from = found->property.automation->read (*found->parameter, target.from), to = found->property.automation->read (*found->parameter, target.to);
         if (! from) return from.error();
         if (! to) return to.error();
+        const auto curve = parseNumber (target.curve.empty() ? "0" : target.curve, Unit::none);
+        if (! curve) return curve.error();
+        if (std::abs (*curve) > 1) return Error { "the curve of " + target.device + "." + target.setting + " goes too far" };
 
         auto& p = *found->parameter;
-        const Way way { &p, levelOf (p, p.getCurrentExplicitValue()), levelOf (p, *from), levelOf (p, *to) - levelOf (p, *from) };
+        Way way { *found, levelOf (p, *from), levelOf (p, *to) - levelOf (p, *from) };
         if (way.amount == 0.0f) continue;
-        ways.push_back (way);
-        shares.push_back (std::clamp ((way.now - way.from) / way.amount, 0.0f, 1.0f));
+        way.share = std::clamp ((levelOf (p, p.getCurrentExplicitValue()) - way.from) / way.amount, 0.0f, 1.0f);
+        if (! target.curve.empty()) way.bend = (float) (*curve * 0.5);      // the engine's go from -0.5 to 0.5
+        ways.push_back (std::move (way));
     }
 
     if (ways.empty()) return Ok {};
-    const float position = positionFor (shares);
+    const float position = positionFor (ways);
     setParameter (t, *modulator.parameters()[modulation::MacroParameter::value], position * 100.0f);
 
     // Settings keep their values from the preset, so the way starts before them and goes beyond.
-    for (std::size_t i = 0; i < ways.size(); ++i)
+    for (auto& way : ways)
     {
-        const float bend = bendFor (position, shares[i]);
-        if (connect (*ways[i].parameter, modulator, -ways[i].amount * shareAt (position, bend), ways[i].amount, bend) == nullptr)
-            return Error { "it can't be connected" };
+        const float bend = way.bendAt (position);
+        const auto assignment = connect (*way.target.parameter, modulator, -way.amount * shareAt (position, bend), way.amount, bend);
+        if (assignment == nullptr) return Error { "it can't be connected" };
+        t.changed (ref, way.target.ref.toString() + "." + way.target.property.name, "0%", printAmount (way.target.property, *assignment));
     }
 
     return Ok {};
@@ -220,6 +236,7 @@ struct Writer
     Ref channel;
     Parts parts;
     bool leftOutTargets = false;
+    std::vector<std::string> tooSmall {};               // switches and choices that a macro moves, but not to another one
 
     /** The targets that are in the preset: what they are called there, and their properties. */
     template <typename Function>
@@ -228,8 +245,8 @@ struct Writer
         for (auto* parameter : te::getAllParametersBeingModifiedBy (project.edit(), m))
         {
             const auto part = std::ranges::find_if (parts, [&] (auto& known) { return idOf (project, known.second) == parameter->getOwnerID(); });
-            const auto property = part != parts.end() ? findProperty (project, part->second, parameter->paramID.toStdString()) : Result<PropertyInfo> (Error {});
-            if (! property || ! property->automation) { leftOutTargets = true; continue; }
+            const auto property = part != parts.end() ? propertyBehind (project, part->second, *parameter) : std::nullopt;
+            if (! property) { leftOutTargets = true; continue; }
             function (part->first, *property, *parameter, *assignmentOf (*parameter, m));
         }
     }
@@ -240,14 +257,26 @@ struct Writer
         const auto name = m.getName().replaceCharacters (":\r\n", "   ").trim();
         Preset::Macro result { number, name.isNotEmpty() ? name.toStdString() : "Macro", {} };
         const float position = positionOf (m, channel, project);
+        std::vector<Way> ways;
+        std::vector<float> bends;
 
         forEachTarget (m, [&] (const std::string& part, const PropertyInfo& property, te::AutomatableParameter& p, const auto& a)
         {
             const auto print = [&] (float level) { return printLevel (property, p, level); };
             const float now = levelOf (p, p.getCurrentExplicitValue()) + addedByMacros (p, channel, project);
             const float from = now - te::AutomatableParameter::mapModifierValue (position, 0.0f, a.value, a.curve);
+            if (print (from) == print (from + a.value)) { tooSmall.push_back (refOf (m).toString() + " > " + part + "." + property.name); return; }
             result.targets.push_back ({ part, property.name, print (from), print (from + a.value) });
+            ways.push_back ({ .amount = a.value, .share = shareAt (position, a.curve) });
+            bends.push_back (a.curve);
         });
+
+        // Loading finds bends by itself. They are only written down if it would find others.
+        const float found = ways.empty() ? 0.0f : positionFor (ways);
+        bool isFound = std::abs (found - position) < 0.002f;
+        for (std::size_t i = 0; i < ways.size(); ++i) isFound &= std::abs (ways[i].bendAt (found) - bends[i]) < 0.01f;
+        if (! isFound)
+            for (std::size_t i = 0; i < ways.size(); ++i) result.targets[i].curve = printNumber (bends[i] * 2.0);
 
         return result;
     }
@@ -256,7 +285,7 @@ struct Writer
     {
         Preset::Modulator result { name, std::string (m.typeInfo().id), {} };
         const auto ref = refOf (m);
-        if (m.state.hasProperty (ids::name)) result.settings.emplace_back ("name", m.getName().replaceCharacters ("\r\n", "  ").toStdString());
+        if (const auto title = m.state[ids::name].toString().replaceCharacters ("\r\n", "  ").trim(); title.isNotEmpty()) result.settings.emplace_back ("name", title.toStdString());
 
         std::set<std::string_view> atDefault { "source" };
         for (auto* p : m.parameters())
@@ -268,7 +297,7 @@ struct Writer
 
         forEachTarget (m, [&] (const std::string& part, const PropertyInfo& property, te::AutomatableParameter&, const auto& a)
         {
-            result.settings.emplace_back ("route", part + "." + property.name + " " + printNumber (a.value.get() * 100.0, Unit::percent)
+            result.settings.emplace_back ("route", part + "." + property.name + " " + printNumber (a.value.get() * (property.automation->isReversed ? -100.0 : 100.0), Unit::percent)
                                                      + (a.curve.get() != 0 ? " curve=" + printNumber (a.curve.get() * 2.0) : ""));
         });
 
@@ -287,11 +316,9 @@ Status addModulation (Transaction& t, const DeviceChain& chain, const Preset& pr
     // All of them first, because they can move each other.
     for (auto& macro : preset.macros)
     {
-        const auto ref = addModulator (t, chain.channel, "macro");
+        const auto ref = addModulator (t, chain.channel, "macro", macro.name);
         if (! ref) return ref.error();
-        auto& state = t.project.modulator (ref->number)->state;
-        state.setProperty (ids::name, juce::String::fromUTF8 (macro.name.c_str()), &t.project.undo());
-        state.setProperty (ids::macroNumber, macro.number, &t.project.undo());
+        t.project.modulator (ref->number)->state.setProperty (ids::macroNumber, macro.number, &t.project.undo());
         parts.emplace_back (macroName (macro.number), *ref);
     }
 
@@ -312,8 +339,9 @@ Status addModulation (Transaction& t, const DeviceChain& chain, const Preset& pr
         for (auto& [name, value] : modulator.settings)
         {
             if (name == "route") continue;
+            if (name == "source") { t.notice (ref.toString() + " follows the track it is on, because a preset can't choose another"); continue; }
             const auto property = findProperty (t.project, ref, name);
-            if (! property || name == "source") { t.notice ("the preset's " + modulator.name + " has a setting this version doesn't know: " + name); continue; }
+            if (! property) { t.notice ("the preset's " + modulator.name + " has a setting this version doesn't know: " + name); continue; }
             if (auto status = setProperty (t, ref, *property, value); ! status) return wrong (modulator.name, status);
         }
     }
@@ -356,6 +384,17 @@ void removeModulation (Transaction& t, const DeviceChain& chain)
             if (going.contains (target->getOwnerID())) target->removeModifier (*assignmentOf (*target, *m));
         t.changed (refOf (*m), "routes");
     }
+
+    // One on another track, where the device was before, stays there but has nothing to do with the new preset.
+    for (auto& m : modulation::modulatorsIn (t.project.edit()))
+        if (channelOf (t.project, *m) != chain.channel)
+        {
+            bool didLetGo = false;
+            for (auto d : chain.devices)
+                for (auto* parameter : t.project.parameterOwner (d)->getAutomatableParameters())
+                    if (const auto assignment = assignmentOf (*parameter, *m)) { parameter->removeModifier (*assignment); didLetGo = true; }
+            if (didLetGo) t.changed (refOf (*m), "routes");
+        }
 
     std::vector<te::Modifier::Ptr> last (unused.begin(), unused.end());
     for (auto& m : last)
@@ -422,6 +461,7 @@ void readModulation (Transaction& t, const DeviceChain& chain, Preset& preset)
     if (! leftOut.empty())
         t.notice ("left out " + std::accumulate (std::next (leftOut.begin()), leftOut.end(), leftOut.front(), [] (auto all, auto& name) { return all + ", " + name; })
                     + ", as a preset holds modulators of its own track, with up to 8 macros and " + std::to_string (mostModulators) + " others");
+    for (auto& route : writer.tooSmall) t.notice (route + " was left out, because it doesn't get as far as another choice");
     if (writer.leftOutTargets) t.notice ("some of the modulators also move something outside the preset; that was left out");
 }
 

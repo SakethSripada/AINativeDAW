@@ -4,6 +4,7 @@
 #include "dsp/grain/PitchShifter.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 
 using namespace daw::dsp;
 using namespace daw::dsp::test;
@@ -188,6 +189,130 @@ TEST_CASE ("a frozen recording and a sample can be held and scanned", "[dsp][gra
     for (std::size_t i = 4000; i < played.size(); ++i)
         worst = std::max (worst, (double) std::abs (played.left[i] - tone.left[i]));
     CHECK (worst < 0.0005);
+}
+
+TEST_CASE ("freezing a recording and letting it go on doesn't click", "[dsp][grain]")
+{
+    const auto input = sine (200, 0.5f, rate, 3 * 48000);
+
+    for (const double delay : { 0.0, 500.0, 40000.0 })
+        for (const float pitch : { 0.0f, 12.0f, -12.0f })
+            for (const float reverse : { 0.0f, 1.0f })
+            {
+                LiveRecording recording;
+                recording.prepare (48000, 256);
+                LiveCloud cloud;
+                cloud.prepare (rate, 64);
+                LiveCloud::Settings s;
+                s.pitch = pitch;
+                s.reverseShare = reverse;
+                Stereo output (input.size());
+                double worst = 0;
+                std::size_t recorded = 0;               // the tone waits while nothing is recorded, or it would jump by itself
+
+                for (std::size_t start = 0, block = 0; start < input.size(); start += 256, ++block)
+                {
+                    // At first for seconds, later for shorter than one grain.
+                    const auto n = std::min ((std::size_t) 256, input.size() - start);
+                    const bool isFrozen = start < 96000 ? start >= 48000 : block % 14 < 7;
+                    s.growth = s.advance = isFrozen ? 0 : 1;
+                    s.position = (double) recording.written() - delay;
+                    if (! isFrozen)
+                    {
+                        recording.write (input.left.data() + recorded, input.right.data() + recorded, (int) n);
+                        recorded += n;
+                    }
+
+                    cloud.process (recording, s, output.left.data() + start, output.right.data() + start, (int) n);
+                }
+
+                for (std::size_t i = 47000; i < output.size(); ++i)
+                    worst = std::max (worst, std::abs ((double) output.left[i] - 2.0 * output.left[i - 1] + output.left[i - 2]));
+
+                // The tone itself has 0.0014 when it is an octave higher. A jump by its peak would have 0.5.
+                INFO ("delay " << delay << " pitch " << pitch << " reverse " << reverse);
+                CHECK (worst < 0.004);
+            }
+}
+
+TEST_CASE ("the pitch shifter spreads its work", "[dsp][grain]")
+{
+    for (const double sampleRate : { 48000.0, 96000.0, 192000.0 })
+    {
+        const auto input = noise (0.5f, (std::size_t) (0.3 * sampleRate));
+        std::vector<double> times (input.size(), 1.0);
+
+        // The least of several runs is what the work takes, whatever else the computer does.
+        for (int run = 0; run < 9; ++run)
+        {
+            PitchShifter shifter;
+            shifter.prepare (sampleRate);
+            shifter.setSemitones (-5);
+
+            for (std::size_t i = 0; i < input.size(); ++i)
+            {
+                const auto start = std::chrono::steady_clock::now();
+                shifter.process (input.left[i], input.right[i]);
+                times[i] = std::min (times[i], std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count());
+            }
+        }
+
+        std::sort (times.begin(), times.end());
+        INFO (sampleRate << ": usually " << times[times.size() / 2] * 1.0e6 << " us, at most " << times.back() * 1.0e6 << " us");
+        CHECK (times.back() < 60 * times[times.size() / 2]);
+    }
+}
+
+TEST_CASE ("the pitch shifter keeps chords as steady at any rate", "[dsp][grain]")
+{
+    // How far the level of each note of a chord goes up and down, in dB.
+    const auto unsteadiness = [] (double sampleRate)
+    {
+        PitchShifter shifter;
+        shifter.prepare (sampleRate);
+        shifter.setSemitones (-12);
+        shifter.reset();
+        const std::array<double, 3> notes { 220, 277, 330 };
+        std::vector<float> output;
+
+        for (int i = 0; i < (int) (4 * sampleRate); ++i)
+        {
+            double x = 0;
+            for (double hz : notes) x += 0.2 * std::sin (twoPi * hz * i / sampleRate);
+            output.push_back (shifter.process ((float) x, (float) x).left);
+        }
+
+        double worst = 0;
+        const auto window = (std::size_t) (0.2 * sampleRate);
+
+        for (double hz : notes)
+        {
+            double lowest = 100, highest = -100;
+
+            for (auto start = (std::size_t) sampleRate; start + window < output.size(); start += window / 8)
+            {
+                std::complex<double> sum = 0;
+                for (std::size_t i = 0; i < window; ++i)
+                    sum += (double) output[start + i] * (1.0 - std::cos (twoPi * (double) i / (double) window)) * std::polar (1.0, -twoPi * 0.5 * hz * (double) i / sampleRate);
+                const double level = 20.0 * std::log10 (std::abs (sum));
+                lowest = std::min (lowest, level);
+                highest = std::max (highest, level);
+            }
+
+            worst = std::max (worst, highest - lowest);
+        }
+
+        return worst;
+    };
+
+    const double usual = unsteadiness (48000);
+    CHECK (usual < 3);
+
+    for (const double sampleRate : { 96000.0, 192000.0 })
+    {
+        INFO (sampleRate << ", and " << usual << " dB at 48 kHz");
+        CHECK (unsteadiness (sampleRate) < usual + 0.15);
+    }
 }
 
 TEST_CASE ("the pitch shifter shifts notes cleanly", "[dsp][grain]")

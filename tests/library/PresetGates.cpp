@@ -136,6 +136,7 @@ struct Checker
         velocity (root, held);
         if (! isOneOf ({ "drum", "fx", "film", "texture" }) && kind != "rumble") range (root, held);
         macros (phrase, p.loudness);
+        macrosTogether (phrase, p.loudness);
         if (shouldKeepAudio) report.audio = std::move (audio);
     }
 
@@ -259,6 +260,36 @@ struct Checker
             if (const float moved = distance (ends[0], ends[1]); moved < 1.5f) fail ("macros", m.name + " changes only " + number (moved) + " dB");
             sound = std::move (*PresetSound::create (preset));
         }
+    }
+
+    /** People turn several at once. Every corner that the macros can reach together may be loud, but
+        doesn't clip and doesn't jump out of the mix. */
+    void macrosTogether (const Phrase& phrase, float loudness)
+    {
+        const auto numCorners = 1u << preset.macros.size();
+        float highestPeak = -200, mostLouder = 0;
+        std::string peakAt, louderAt;
+
+        for (unsigned corner = 1; corner < numCorners; ++corner)
+        {
+            std::string turned;
+
+            for (std::size_t i = 0; i < preset.macros.size(); ++i)
+            {
+                const bool isUp = (corner >> i & 1) != 0;
+                for (auto& t : preset.macros[i].targets)
+                    if (auto status = sound.set (t.device, t.setting, isUp ? t.to : t.from); ! status) fail ("macros", status.error().message);
+                if (isUp) turned += (turned.empty() ? "" : " and ") + preset.macros[i].name;
+            }
+
+            const auto p = profile (sound.play (phrase));
+            if (p.truePeak > highestPeak)            { highestPeak = p.truePeak; peakAt = turned; }
+            if (p.loudness - loudness > mostLouder)  { mostLouder = p.loudness - loudness; louderAt = turned; }
+        }
+
+        if (highestPeak > 0) fail ("together", peakAt + " peak at " + number (highestPeak) + " dB with the others down");
+        if (mostLouder > 8)  fail ("together", louderAt + " make it " + number (mostLouder) + " dB louder with the others down");
+        sound = std::move (*PresetSound::create (preset));
     }
 
     void effect (bool shouldKeepAudio)

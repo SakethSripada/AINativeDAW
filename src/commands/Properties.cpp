@@ -68,7 +68,7 @@ PropertyInfo choiceProperty (Kind kind, std::string name, std::string doc, std::
                              std::function<int (const Project&, Ref)> get, std::function<void (Transaction&, Ref, int)> set)
 {
     PropertyInfo p { kind, std::move (name), std::move (doc), PropertyInfo::Type::choice, Unit::none, 0, 0, {}, {}, choices, {} };
-    p.get = [get = std::move (get), choices] (const Project& project, Ref ref) { return choices.at ((std::size_t) get (project, ref)); };
+    p.get = [get = std::move (get), choices] (const Project& project, Ref ref) { return choices[(std::size_t) juce::jlimit (0, (int) choices.size() - 1, get (project, ref))]; };
 
     p.set = [set = std::move (set), choices] (Transaction& t, Ref ref, const std::string& text) -> Status
     {
@@ -85,7 +85,7 @@ PropertyInfo automatable (PropertyInfo p, std::function<te::AutomatableParameter
                           std::function<double (double)> fromParameter, std::function<double (double)> toParameter)
 {
     using Type = PropertyInfo::Type;
-    AutomationInfo info { std::move (parameter), {}, {} };
+    AutomationInfo info { std::move (parameter), {}, {}, fromParameter && fromParameter (1) < fromParameter (0) };
 
     info.print = [type = p.type, unit = p.unit, choices = p.choices, fromParameter] (const te::AutomatableParameter&, float stored)
     {
@@ -128,6 +128,17 @@ PropertyInfo automatable (PropertyInfo p, std::function<te::AutomatableParameter
 te::AutomatableParameter* parameterOf (const Project& project, Ref ref, const PropertyInfo& p)
 {
     return p.automation ? p.automation->parameter (project, ref) : nullptr;
+}
+
+std::optional<PropertyInfo> propertyBehind (const Project& project, Ref ref, const te::AutomatableParameter& parameter)
+{
+    if (const auto* plugin = dynamic_cast<const te::ExternalPlugin*> (ref.kind == Kind::device ? project.device (ref.number) : nullptr))
+        if (auto property = findPluginProperty (*plugin, parameter.paramID.toStdString())) return *property;
+
+    for (auto& property : propertiesOf (project, ref))
+        if (parameterOf (project, ref, property) == &parameter) return property;
+
+    return {};
 }
 
 std::vector<PropertyInfo> propertiesOf (const Project& project, Ref ref)

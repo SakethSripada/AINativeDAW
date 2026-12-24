@@ -78,6 +78,16 @@ TEST_CASE ("a preset for one device can have its own macro settings and the pres
     CHECK (presets::parse ("x", juce::String (p->toString()))->toString() == p->toString());
 }
 
+TEST_CASE ("a macro can bend the way of each setting", "[presets]")
+{
+    const std::string text = "device = reverb\nmacro1 = Tone: reverb.mix 0%..60% curve=0.5, reverb.decay 1s..2s\n\nmix = 20%\n";
+    const auto p = presets::parse ("x", juce::String (text));
+    REQUIRE (p);
+    CHECK (p->macros[0].targets[0] == presets::Preset::Target { "reverb", "mix", "0%", "60%", "0.5" });
+    CHECK (p->macros[0].targets[1].curve.empty());
+    CHECK (p->toString() == text);
+}
+
 TEST_CASE ("a wrong preset says what is wrong", "[presets]")
 {
     CHECK (contains (errorOf ("chain\ncategory = bell fm\n"), "no devices"));
@@ -90,6 +100,7 @@ TEST_CASE ("a wrong preset says what is wrong", "[presets]")
     CHECK (contains (errorOf ("chain\n[reverb]\n[m1 lfo]\nroute = eq.b1.gain 10%\n"), "isn't in the preset"));
     CHECK (! errorOf ("chain\n[reverb]\n[m1 teapot]\n").empty());
     CHECK (! errorOf ("chain\nmacro1 = Tone\n[reverb]\n").empty());
+    CHECK (contains (errorOf ("chain\nmacro1 = Tone: reverb.mix 0%..60%, reverb.decay 1s..2s, reverb.mix 10%..20%\n[reverb]\n"), "Tone moves reverb.mix twice"));
 
     std::string many = "chain\n";
     for (int i = 1; i <= 17; ++i) many += "[eq" + (i > 1 ? std::to_string (i) : "") + "]\n";

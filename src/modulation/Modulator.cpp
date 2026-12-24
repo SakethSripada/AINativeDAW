@@ -58,8 +58,6 @@ Modulator::~Modulator()
     deleteAutomatableParameters();
 }
 
-void Modulator::initialise()        { update(); }
-
 juce::String Modulator::getName() const
 {
     const auto name = state[ids::name].toString();

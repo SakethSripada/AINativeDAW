@@ -2,10 +2,10 @@ chain
 category = bass rumble
 character = deep dirty long
 genres = techno
-macro1 = Tone: filter.cutoff 130Hz..800Hz
-macro3 = Shape: bass808.decay 126ms..840ms
+macro1 = Tone: filter.cutoff 130Hz..420Hz
+macro3 = Shape: bass808.decay 126ms..560ms
 macro4 = Space: reverb.mix 0%..77%
-macro5 = Dirt: saturator.drive 2.4dB..22dB
+macro5 = Dirt: saturator.drive 7.5dB..20dB
 
 [bass808]
 mode = One-shot

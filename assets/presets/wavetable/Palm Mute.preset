@@ -1,6 +1,6 @@
 chain
 category = pluck muted
-character = short dark plucky
+character = short plucky
 genres = pop hyperpop rnb
 macro1 = Tone: wavetable.filter1.cutoff 292Hz..1.95kHz
 macro3 = Shape: wavetable.env1.decay 0.072s..0.45s

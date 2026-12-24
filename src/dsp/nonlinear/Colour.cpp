@@ -6,6 +6,7 @@ namespace
 {
 constexpr float tubeBias = 0.35f, diodeRatio = 1.25f;
 constexpr double brightFromHz = 2500;
+const float referencePeak = dbToGain (-18.0f);
 constexpr int settlingTime = 64;                        // samples until fresh filters have caught up with the sound
 
 Curve curveOf (Colour::Type type)
@@ -23,22 +24,21 @@ template <typename Function>
 float gainOfReferenceTone (float gain, const Function& curve)
 {
     constexpr int points = 32;
-    const float level = dbToGain (-18.0f);
     double sum = 0;
 
     for (int i = 0; i < points; ++i)
     {
         const double sine = std::sin (twoPi * (i + 0.5) / points);
-        sum += sine * curve (gain * level * (float) sine);
+        sum += sine * curve (gain * referencePeak * (float) sine);
     }
 
-    return (float) (2.0 * sum / points) / level;
+    return (float) (2.0 * sum / points) / referencePeak;
 }
 
 float gainOfReferenceTone (Colour::Type type, float gain)
 {
     if (type == Colour::Type::iron)
-        return gain;                                    // too high a note to bend the flux
+        return gain;                                    // the core makes up for its own losses
 
     if (type == Colour::Type::bright)
         return gainOfReferenceTone (gain, [] (float x) { return x / std::sqrt (1.0f + x * x); });
@@ -193,7 +193,7 @@ void Colour::shapeOversampled (float* const* audio, const Ramp& gains, const Ram
     {
         const Double2 x (high.left[n], high.right[n]);
         const double drive = gains[(std::size_t) (n / factor)], level = makeups[(std::size_t) (n / factor)];
-        Double2 y = type == Type::iron ? iron.process (x * drive) * level : brighten (x, drive, level);
+        Double2 y = type == Type::iron ? iron.keepLevel (iron.process (x * drive), drive, referencePeak) * level : brighten (x, drive, level);
 
         if (factor > 1)
         {

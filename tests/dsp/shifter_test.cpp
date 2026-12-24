@@ -82,7 +82,7 @@ TEST_CASE ("a shift moves tones by exactly its hertz and leaves nothing else", "
             worst = std::max ({ worst, spectrum.levelDb (std::abs (hz - shift - 0.25)) - wanted, spectrum.levelDb (hz) - wanted });
         }
     std::cout << "shifter: other sideband and carrier at " << worst << " dB\n";
-    CHECK (worst < -55.0);
+    CHECK (worst < -75.0);
 }
 
 TEST_CASE ("what is shifted past the top doesn't come back", "[dsp][shifter]")

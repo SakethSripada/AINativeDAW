@@ -33,13 +33,12 @@ std::string sectionOf (std::string_view id)
 /** In a list of many, or in full. */
 std::string describeParameter (const dsp::ParameterInfo& info, const devices::DeviceType& type, bool isFull)
 {
-    const auto shownId = isFull ? info.id : info.id.substr (info.id.find ('.') + 1);
-    auto p = parameterProperty (Kind::device, info);
-    if (! info.description.empty() && ! isFull) p.doc = info.description;            // the name says no more than the id
-    const auto range = isFull || p.choices.size() <= mostChoices ? printRange (p)
-                                                                 : std::to_string (p.choices.size()) + " choices, see help('" + std::string (type.id) + " " + p.name + "')";
-    return "\n  " + std::string (shownId) + " " + range + " (" + (info.choices.empty() ? printNumber (info.defaultValue, p.unit) : p.choices[(std::size_t) info.defaultValue])
-             + "): " + p.doc + (info.automatable ? "" : ". Can't be automated");
+    if (isFull) return "\n  " + helpForParameter (Kind::device, info, "automated");
+
+    const auto p = parameterProperty (Kind::device, info);
+    const auto range = p.choices.size() <= mostChoices ? printRange (p) : std::to_string (p.choices.size()) + " choices, see help('" + std::string (type.id) + " " + p.name + "')";
+    return "\n  " + std::string (info.id.substr (info.id.find ('.') + 1)) + " " + range + " (" + (info.choices.empty() ? printNumber (info.defaultValue, p.unit) : p.choices[(std::size_t) info.defaultValue])
+             + "): " + std::string (info.description.empty() ? info.name : info.description) + (info.automatable ? "" : " Can't be automated");         // the name says no more than the id
 }
 
 std::string describeText (const dsp::Processor& device, std::size_t index, bool isFull = true)

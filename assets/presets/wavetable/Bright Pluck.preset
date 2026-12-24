@@ -2,10 +2,10 @@ chain
 category = pluck synth
 character = plucky bright wide
 genres = trance house
-macro1 = Tone: wavetable.filter1.cutoff 160Hz..1.4kHz
+macro1 = Tone: wavetable.filter1.cutoff 180Hz..900Hz
 macro2 = Movement: wavetable.osc1.detune 3.2ct..40ct
-macro3 = Shape: wavetable.env1.decay 0.18s..1.12s
-macro4 = Space: delay.mix 0%..44%, reverb.mix 0%..36%
+macro3 = Shape: wavetable.env1.decay 0.18s..0.8s
+macro4 = Space: delay.mix 8%..44%, reverb.mix 8%..36%
 
 [wavetable]
 osc1.unison = 5

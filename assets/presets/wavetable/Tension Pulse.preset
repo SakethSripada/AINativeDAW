@@ -2,9 +2,9 @@ chain
 category = film pulse
 character = tense dark pulsing
 genres = film techno drill
-macro1 = Tone: wavetable.filter1.cutoff 225Hz..1.5kHz
+macro1 = Tone: wavetable.filter1.cutoff 225Hz..620Hz
 macro2 = Movement: wavetable.mod1.amount 0%..100%
-macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.15s..1.2s
+macro3 = Shape: wavetable.env1.attack 0.0095s..0.35s, wavetable.env1.release 0.26s..1.2s
 
 [wavetable]
 osc1.table = Growl vowel

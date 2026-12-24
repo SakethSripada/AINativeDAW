@@ -31,14 +31,19 @@ DeviceParameter::DeviceParameter (te::AutomatableEditItem& owner, const dsp::Par
     // from the default are saved, so a released device's defaults must never change.
     stored.referTo (values, juce::Identifier (toString (p.id)), nullptr, p.defaultValue);
     attachToCurrentValue (stored);
-    updateFromAttachedValue();
+    setParameter (allowed (stored), juce::dontSendNotification);
 }
 
 DeviceParameter::~DeviceParameter()     { notifyListenersOfDeletion(); detachFromCurrentValue(); }
 
 void DeviceParameter::loadFrom (const juce::ValueTree& values)
 {
-    setParameter (values.getProperty (stored.getPropertyID(), info.defaultValue), juce::sendNotificationSync);
+    setParameter (allowed (values.getProperty (stored.getPropertyID(), info.defaultValue)), juce::sendNotificationSync);
+}
+
+float DeviceParameter::allowed (float value) const
+{
+    return std::isfinite (value) ? snapToState (valueRange.getRange().clipValue (value)) : info.defaultValue;
 }
 
 juce::String DeviceParameter::getLabelForValue (float value) const

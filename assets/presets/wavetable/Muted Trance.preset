@@ -2,10 +2,10 @@ chain
 category = pluck muted
 character = short soft analog
 genres = trance techno ambient
-macro1 = Tone: wavetable.filter1.cutoff 189Hz..1.26kHz
+macro1 = Tone: wavetable.filter1.cutoff 189Hz..870Hz
 macro2 = Movement: wavetable.mod1.amount 0%..100%
-macro3 = Shape: wavetable.env1.decay 0.088s..0.55s
-macro4 = Space: delay.mix 0%..53.2%
+macro3 = Shape: wavetable.env1.decay 0.088s..0.4s
+macro4 = Space: delay.mix 9%..53.2%
 
 [wavetable]
 osc1.table = Saw to square

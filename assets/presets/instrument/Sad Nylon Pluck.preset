@@ -3,9 +3,9 @@ category = pluck string
 character = sad soft plucky
 genres = trap drill plugg
 tags = guitar acoustic spanish
-macro1 = Tone: instrument.tone -70%..0%
+macro1 = Tone: instrument.tone -70%..-16%
 macro3 = Shape: instrument.attack 0ms..120ms
-macro4 = Space: reverb.mix 8%..50%
+macro4 = Space: reverb.mix 17%..50%
 
 [instrument]
 sound = core-guitars/Nylon Guitar

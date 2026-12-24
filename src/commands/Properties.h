@@ -35,6 +35,9 @@ inline double faderPosition (double decibels)      { return te::decibelsToVolume
 /** The parameter to automate, or null if there is none. */
 te::AutomatableParameter* parameterOf (const Project&, Ref, const PropertyInfo&);
 
+/** The property that people know a parameter of this object by. */
+std::optional<PropertyInfo> propertyBehind (const Project&, Ref, const te::AutomatableParameter&);
+
 /** Every property of an existing object, including a device's own parameters. */
 std::vector<PropertyInfo> propertiesOf (const Project&, Ref);
 Result<PropertyInfo> findProperty (const Project&, Ref, std::string_view name);

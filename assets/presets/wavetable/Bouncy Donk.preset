@@ -2,9 +2,9 @@ chain
 category = bass fm
 character = short hard digital
 genres = house garage hyperpop
-macro1 = Tone: wavetable.osc1.modAmount 3.2%..38%
-macro3 = Shape: wavetable.env1.decay 0.088s..0.55s
-macro5 = Dirt: saturator.drive 1.8dB..19dB
+macro1 = Tone: wavetable.osc1.modAmount 3.2%..32%
+macro3 = Shape: wavetable.env1.decay 0.088s..0.4s
+macro5 = Dirt: saturator.drive 5dB..19dB
 
 [wavetable]
 osc1.position = 100%

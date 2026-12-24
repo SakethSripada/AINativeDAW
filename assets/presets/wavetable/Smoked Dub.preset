@@ -2,10 +2,10 @@ chain
 category = chords dub
 character = warm vintage deep
 genres = dubstep techno lofi
-macro1 = Tone: wavetable.filter1.cutoff 202Hz..1.35kHz
-macro2 = Movement: wavetable.mod1.amount 0%..100%
-macro3 = Shape: wavetable.env1.decay 0.12s..0.75s
-macro4 = Space: delay.mix 0%..72.2%
+macro1 = Tone: wavetable.filter1.cutoff 330Hz..1.35kHz
+macro2 = Movement: wavetable.mod1.amount 30%..100%
+macro3 = Shape: wavetable.env1.decay 0.12s..0.42s
+macro4 = Space: delay.mix 21%..66%
 
 [wavetable]
 osc1.table = Reed organ

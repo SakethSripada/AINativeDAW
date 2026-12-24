@@ -7,9 +7,12 @@ namespace daw::dsp
 namespace
 {
 constexpr double lowestNoteHz = 50;                     // whose waves can still be lined up
-constexpr int coarseStep = 4, coarseCount = 128;
 constexpr double easing = 1.0 / 32;                     // how gently a reader slows down behind the present
-constexpr int fineStride = 3, fineCount = 192;
+constexpr int margin = 4;                               // of lags on both sides of the first and the rough one
+
+// Of the search, at 48 kHz. Higher rates skip more frames, so that the same time is compared with the same work.
+constexpr int roughStep = 4, fineStride = 3, fineCount = 192;
+constexpr int gatheredPerSample = 32, lagsPerSample = 4;
 constexpr float clearlyBetter = 1.0e-4f;                // or silence and noise would add delay
 }
 
@@ -19,14 +22,20 @@ void PitchShifter::prepare (double sampleRate, double grainSeconds)
     fadeLength = std::max (16, (int) (length / 3));
     stepLength = std::max (fadeLength + 1, (int) (length * 2 / 3));
     longestLag = (int) (sampleRate / lowestNoteHz);
+    scale = std::max (1, (int) std::lround (sampleRate / 48000.0));
+
+    const int numLags = longestLag / (scale * roughStep) + 1, toGather = roughCount + numLags - 1 + roughCount;
+    const int exactLags = scale > 1 ? 2 * scale - 1 : 0;
+    searchLength = (toGather + gatheredPerSample - 1) / gatheredPerSample + (numLags + lagsPerSample - 1) / lagsPerSample + 2 * margin - 1 + exactLags + 2;
+    stepLength = std::max (stepLength, searchLength + 1);
     glide = onePoleCoefficient (0.005, sampleRate);
 
     const double fastest = std::exp2 (mostSemitones / 12.0);
-    const int compared = std::max (coarseStep * coarseCount, fineStride * fineCount);
-    recording.prepare ((int) (fastest * (stepLength + fadeLength)) + 2 * longestLag + compared, 1);
+    const int compared = scale * std::max (roughStep * roughCount, fineStride * fineCount);
+    recording.prepare ((int) (fastest * (stepLength + fadeLength + searchLength)) + 2 * longestLag + compared, 1);
 
     for (auto& channel : past)
-        channel.assign ((std::size_t) (longestLag / coarseStep + coarseCount), 0.0f);
+        channel.assign ((std::size_t) (numLags - 1 + roughCount), 0.0f);
 
     reset();
 }
@@ -37,6 +46,7 @@ void PitchShifter::reset()
     speed = wantedSpeed;
     cutoff = recording.speedFor (speed);
     age = stepLength;                                   // begin with a fresh grain
+    search = {};
     position = fadingPosition = 0;
     likeness = 1;
 }
@@ -59,6 +69,12 @@ StereoFrame PitchShifter::process (float left, float right)
 
         cutoff = recording.speedFor (speed);
     }
+
+    if (age == stepLength - searchLength)
+        beginSearch();
+
+    if (search.stage != Search::Stage::idle)
+        continueSearch();
 
     if (age >= stepLength)
         beginNextGrain();
@@ -92,83 +108,104 @@ double PitchShifter::nextPosition (double from) const
 
 void PitchShifter::beginNextGrain()
 {
-    const int length = stepLength + fadeLength;
-    const double newest = recording.limitStart (1.0e15, speed, 1, length, 1) - std::max (0.0, speed - 1.0) / easing - coarseStep;
-    const bool isFirst = recording.written() == 1;          // when there is nothing to compare yet
+    if (recording.written() == 1)                       // when there is nothing to compare yet
+    {
+        position = newestStart (0);
+        search.distance = 0;
+    }
 
-    if (isFirst)
-        position = newest;
-
-    const auto match = isFirst ? Match { newest, 1.0f } : findMatch (newest, position);
+    // The reader and the place that was found have both moved on since, at the same speed.
     fadingPosition = position;
-    position = match.position;
-    likeness = match.likeness;
+    position += search.distance;
     age = 0;
 }
 
-/** Looks back from the newest place a grain should start, and coarseStep past it, for the one
-    whose recent past is most like that of the reference. */
-PitchShifter::Match PitchShifter::findMatch (double newest, double reference)
+/** From where a grain that begins after this many samples doesn't run into the present. */
+double PitchShifter::newestStart (int samplesAhead) const
 {
-    const auto whole = (std::int64_t) std::floor (reference);
-    const auto first = (std::int64_t) std::floor (newest);
-    const int centre = findRoughLag (first, whole);
-    int bestLag = centre;
-    float best = -1;
-
-    for (int lag = centre - coarseStep + 1; lag < centre + coarseStep; ++lag)
-        if (const float likenessThere = compare (first - lag, whole); likenessThere > best + clearlyBetter)
-        {
-            best = likenessThere;
-            bestLag = lag;
-        }
-
-    // The top of a parabola through the best and its neighbours is closer than a whole sample.
-    double offset = 0;
-
-    if (best < 0.99999f)
-    {
-        const float later = compare (first - bestLag + 1, whole), earlier = compare (first - bestLag - 1, whole);
-        const float curvature = later + earlier - 2.0f * best;
-
-        if (curvature < 0.0f)
-            offset = std::clamp (0.5 * (double) (earlier - later) / curvature, -0.5, 0.5);
-    }
-
-    return { (double) (first - bestLag) + offset + (reference - (double) whole), std::max (0.0f, best) };
+    return recording.limitStart (1.0e15, speed, 1, samplesAhead + stepLength + fadeLength, 1) - std::max (0.0, speed - 1.0) / easing - margin;
 }
 
-/** Compares every fourth sample at every fourth place. */
-int PitchShifter::findRoughLag (std::int64_t first, std::int64_t reference)
+//==============================================================================
+void PitchShifter::beginSearch()
 {
-    std::array<std::array<float, coarseCount>, 2> wanted;
+    search.first = (std::int64_t) std::floor (newestStart (searchLength));
+    search.reference = (std::int64_t) std::floor (position);
+    enter (Search::Stage::gather);
+}
 
-    for (int i = 0; i < coarseCount; ++i)
+/** Goes on with a comparison that starts from the best place so far. */
+void PitchShifter::enter (Search::Stage stage)
+{
+    search.stage = stage;
+    search.step = 0;
+    search.centre = search.bestLag;
+    search.best = -1;
+}
+
+void PitchShifter::continueSearch()
+{
+    using Stage = Search::Stage;
+    const int step = search.step++;
+
+    switch (search.stage)
     {
-        const auto frame = at (reference - i * coarseStep);
-        wanted[0][(std::size_t) i] = frame.left;
-        wanted[1][(std::size_t) i] = frame.right;
+        case Stage::idle:       return;
+        case Stage::gather:     return gather();
+        case Stage::rough:      return compareRoughly();
+
+        case Stage::close:
+            tryLag (search.centre + scale * (step - margin + 1));
+            if (step == 2 * margin - 2 && scale > 1) enter (Stage::exact);
+            else if (step == 2 * margin - 2)         search.stage = Stage::later;
+            return;
+
+        case Stage::exact:
+            tryLag (search.centre + step - scale + 1);
+            if (step == 2 * scale - 2) search.stage = Stage::later;
+            return;
+
+        case Stage::later:
+            search.later = likenessAt (search.bestLag - 1);
+            search.stage = Stage::earlier;
+            return;
+
+        case Stage::earlier:
+            return finishSearch (likenessAt (search.bestLag + 1));
+    }
+}
+
+/** Copies what compareRoughly() needs into one place: the past of the reference, then that of all lags. */
+void PitchShifter::gather()
+{
+    const int total = roughCount + (int) past[0].size(), from = (search.step - 1) * gatheredPerSample, to = std::min (total, from + gatheredPerSample);
+
+    for (int i = from; i < to; ++i)
+    {
+        const bool isWanted = i < roughCount;
+        const int place = isWanted ? i : i - roughCount;
+        const auto frame = recording.frame ((isWanted ? search.reference : search.first) - place * roughStep * scale);
+        (isWanted ? wanted[0].data() : past[0].data())[place] = frame.left;
+        (isWanted ? wanted[1].data() : past[1].data())[place] = frame.right;
     }
 
-    for (std::size_t i = 0; i < past[0].size(); ++i)
-    {
-        const auto frame = at (first - (std::int64_t) i * coarseStep);
-        past[0][i] = frame.left;
-        past[1][i] = frame.right;
-    }
+    if (to == total)
+        enter (Search::Stage::rough);
+}
 
-    int bestLag = 0;
-    float best = -1;
+void PitchShifter::compareRoughly()
+{
+    const int numLags = (int) past[0].size() - roughCount + 1, from = (search.step - 1) * lagsPerSample, to = std::min (numLags, from + lagsPerSample);
 
-    for (std::size_t lag = 0; lag + coarseCount <= past[0].size(); ++lag)
+    for (int lag = from; lag < to; ++lag)
     {
         std::array<float, 4> products {}, powers {};
 
         for (std::size_t c = 0; c < 2; ++c)
-            for (std::size_t i = 0; i < coarseCount; i += 4)
+            for (std::size_t i = 0; i < roughCount; i += 4)
                 for (std::size_t j = 0; j < 4; ++j)
                 {
-                    const float x = past[c][lag + i + j];
+                    const float x = past[c][(std::size_t) lag + i + j];
                     products[j] += x * wanted[c][i + j];
                     powers[j] += x * x;
                 }
@@ -177,24 +214,50 @@ int PitchShifter::findRoughLag (std::int64_t first, std::int64_t reference)
         const float power = powers[0] + powers[1] + powers[2] + powers[3] + 1.0e-12f;
 
         // The reference's own power is the same for all of them.
-        if (const float likenessThere = product / std::sqrt (power); likenessThere > best + clearlyBetter)
+        if (const float likenessThere = product / std::sqrt (power); likenessThere > search.best + clearlyBetter)
         {
-            best = likenessThere;
-            bestLag = (int) lag * coarseStep;
+            search.best = likenessThere;
+            search.bestLag = lag * roughStep * scale;
         }
     }
 
-    return bestLag;
+    if (to == numLags)
+        enter (Search::Stage::close);
 }
 
-/** The correlation between the stretches of audio before two frames, from -1 to 1. */
-float PitchShifter::compare (std::int64_t a, std::int64_t b) const
+void PitchShifter::tryLag (int lag)
+{
+    if (lag <= -margin) return;                         // isn't recorded yet
+
+    if (const float likenessThere = likenessAt (lag); likenessThere > search.best + clearlyBetter)
+    {
+        search.best = likenessThere;
+        search.bestLag = lag;
+    }
+}
+
+void PitchShifter::finishSearch (float earlier)
+{
+    // The top of a parabola through the best and its neighbours is closer than a whole sample.
+    double offset = 0;
+
+    if (const float curvature = search.later + earlier - 2.0f * search.best; search.best < 0.99999f && curvature < 0.0f)
+        offset = std::clamp (0.5 * (double) (earlier - search.later) / curvature, -0.5, 0.5);
+
+    search.distance = (double) (search.first - search.bestLag - search.reference) + offset;
+    likeness = std::max (0.0f, search.best);
+    search.stage = Search::Stage::idle;
+}
+
+/** The correlation between the audio before a place and before the reference, from -1 to 1. */
+float PitchShifter::likenessAt (int lag) const
 {
     float product = 0, powerA = 1.0e-12f, powerB = 1.0e-12f;
 
     for (int i = 0; i < fineCount; ++i)
     {
-        const auto x = at (a - i * fineStride), y = at (b - i * fineStride);
+        const auto before = i * fineStride * scale;
+        const auto x = recording.frame (search.first - lag - before), y = recording.frame (search.reference - before);
         product += x.left * y.left + x.right * y.right;
         powerA += x.left * x.left + x.right * x.right;
         powerB += y.left * y.left + y.right * y.right;
