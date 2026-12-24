@@ -60,7 +60,6 @@ private:
     juce::String message;                   // one line or more
     juce::String warning;                   // under it
 
-    bool isMixClipped() const;
     void setFile (juce::File);
     void update();
     void start();

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/RenderedAudio.h"
 #include "engine/ReversedFiles.h"
 #include "model/Project.h"
 
@@ -26,7 +27,7 @@ struct ExportOptions
         asMixed,
         fullPeak,
         streaming,
-        headroom            // as mixed, but turned down if a peak is above the headroom
+        headroom            // as mixed, but all files turned down by one amount if a true peak is above the headroom
     };
 
     juce::File file;                                    // .wav, .aiff or .flac; names the mix
@@ -35,7 +36,7 @@ struct ExportOptions
     std::optional<std::pair<notation::Ticks, notation::Ticks>> range;   // the whole song otherwise
     Files files = Files::mix;
     Ending ending = Ending::ring;
-    Level level = Level::asMixed;                       // of the mix; tracks keep their balance
+    Level level = Level::asMixed;                       // tracks keep theirs, except for headroom
 
     bool allowMissingSamples = false;
 
@@ -46,7 +47,7 @@ struct ExportOptions
 struct Clipping
 {
     juce::File file;
-    float over = 0;                                     // decibels, of the highest peak
+    float over = 0;                                     // decibels, of the highest true peak
     int places = 0;                                     // stretches of time, with more than a moment between them
 };
 
@@ -93,6 +94,15 @@ private:
     std::vector<juce::File> written;
     std::vector<Clipping> clippings;
     double length = 0;
+
+    /** Rendered, but not yet in the file that was asked for. */
+    struct Waiting
+    {
+        std::unique_ptr<juce::TemporaryFile> audio;
+        juce::File destination;
+        rendered::Reading reading;
+    };
+    std::vector<Waiting> waiting;
     std::atomic<float> passProgress { 0 };              // of the file that is being rendered
     std::atomic<int> passesDone { 0 }, passes { 1 };
     std::atomic<bool> isCanceled { false };
@@ -102,9 +112,9 @@ private:
     te::RenderSpecification specification() const;
     std::vector<te::Track*> audibleTracks() const;
     Status renderTracks (te::TimeRange);
-    Status renderMix (te::RenderSpecification, const juce::File& destination);
-    void noteClipping (const juce::File& rendered, const juce::File& destination, float peak);
-    std::unique_ptr<juce::AudioFormatReader> read (const juce::File&) const;
+    Status renderLeveled (te::RenderSpecification);
+    Status renderPlain (te::RenderSpecification, const juce::File& destination, te::Track* only = nullptr);
+    Status writeWaiting();
 
     /** Returns the loudest sample, as a factor. Given a track, renders that one alone. */
     Result<float> render (te::RenderSpecification, const juce::File& destination, te::Track* only = nullptr);

@@ -65,7 +65,7 @@ std::string AgentExports::status() const
         for (auto& c : exporter.clipped())
             if (c.file == file) text += " clips: " + juce::String (c.over, 1).toStdString() + " dB over in " + std::to_string (c.places) + (c.places == 1 ? " place" : " places");
     }
-    if (! exporter.clipped().empty()) text += "\nexport again with level='headroom' to keep the mix below -1 dB, or bits=32, which holds everything";
+    if (! exporter.clipped().empty()) text += "\nexport again with level='headroom' to turn all files down by one amount, to true peaks below -1 dB, or bits=32, which holds everything";
     return text;
 }
 }
