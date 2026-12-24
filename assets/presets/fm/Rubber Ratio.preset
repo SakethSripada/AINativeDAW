@@ -1,0 +1,23 @@
+device = fm
+category = bass fm
+character = warm mono plucky
+genres = house afro
+macro1 = Tone: fm.brightness 15%..200%
+macro3 = Shape: fm.times 30%..200%
+
+op1.attack = 0.002s
+op1.decay = 0.3s
+op1.break = -5dB
+op1.sustain = -5dB
+op1.release = 0.08s
+op1.from2 = 36.8%
+op2.on = On
+op2.ratio = 2
+op2.velocity = 14dB
+op2.decay = 0.22s
+op2.break = -60dB
+op2.sustain = -60dB
+op2.release = 0.08s
+mode = Legato
+glideTime = 45ms
+level = 0dB

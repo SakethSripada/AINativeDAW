@@ -3,6 +3,8 @@
 #include "commands/Properties.h"
 #include "devices/DevicePlugin.h"
 #include "devices/TableFile.h"
+#include "dsp/devices/fm/FmAlgorithms.h"
+#include "dsp/devices/fm/FmDevice.h"
 #include "dsp/devices/wavetable/WavetableDevice.h"
 #include "dsp/synth/FactoryTables.h"
 #include "dsp/synth/Connections.h"
@@ -120,6 +122,30 @@ Result<Ok> DeviceDisconnect::run (Transaction& t, const Args& a)
 
     if (numRemoved == 0) return Error { "there is no such connection" };
     return matrix->write (t);
+}
+
+Result<Ok> DeviceAlgorithm::run (Transaction& t, const Args& a)
+{
+    namespace fm = dsp::fm;
+    const Ref ref = a.device;
+    const auto* device = dynamic_cast<const devices::DevicePlugin*> (t.project.device (ref.number));
+    if (device == nullptr || dynamic_cast<const dsp::FmDevice*> (device->processor()) == nullptr) return Error { ref.toString() + " is not an FM synth" };
+
+    const auto* algorithm = fm::findAlgorithm (a.name);
+    if (algorithm == nullptr)
+    {
+        std::string all;
+        for (auto& each : fm::algorithms()) all += (all.empty() ? "" : ", ") + std::string (each.name);
+        return Error { "there is no algorithm '" + a.name + "'; there are " + all };
+    }
+
+    std::vector<float> now;
+    for (auto* p : device->parameters()) now.push_back (p->getCurrentExplicitValue());
+
+    for (auto& change : fm::changesFor (*algorithm, now))
+        setParameter (t, *device->parameters()[(std::size_t) change.index], change.value);
+
+    return Ok {};
 }
 
 Result<Ok> DeviceSaveTable::run (Transaction& t, const Args& a)

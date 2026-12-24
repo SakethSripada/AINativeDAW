@@ -1,0 +1,21 @@
+chain
+category = keys electric piano
+character = warm vintage soft
+genres = rnb hiphop
+tags = tine classic
+macro1 = Tone: epiano.bell 0%..95%, epiano.treble -6dB..7dB
+macro3 = Shape: epiano.decay 30%..260%
+macro4 = Space: reverb.mix 0%..40%
+
+[epiano]
+hardness = 45%
+bell = 62%
+pickupPosition = 48%
+pickupDistance = 55%
+wear = 20%
+level = -6dB
+
+[reverb]
+mode = Room
+decay = 0.9s
+mix = 12%

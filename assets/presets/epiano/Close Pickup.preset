@@ -1,0 +1,17 @@
+device = epiano
+category = keys electric piano
+character = dirty hard vintage
+genres = gfunk boombap
+tags = tine bark growl
+macro1 = Tone: epiano.pickupPosition 85%..15%, epiano.level -6.7dB..-10.7dB
+macro3 = Shape: epiano.decay 40%..200%
+macro5 = Dirt: epiano.drive 0dB..24dB
+
+hardness = 62%
+bell = 50%
+pickupPosition = 40%
+pickupDistance = 12%
+drive = 10dB
+treble = 2dB
+keyNoise = 35%
+level = -7.7dB

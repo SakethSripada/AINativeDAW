@@ -1,0 +1,67 @@
+chain
+category = texture chime
+character = glassy airy long
+genres = ambient film
+macro1 = Tone: fm.brightness 0%..100%
+macro3 = Shape: fm.times 55%..170%
+macro4 = Space: reverb.mix 0%..87.2%
+
+[fm]
+op1.ratio = 4
+op1.output = 70%
+op1.randomPhase = 100%
+op1.attack = 0.002s
+op1.decay = 0.6s
+op1.break = -60dB
+op1.slope = 0.35s
+op1.sustain = -60dB
+op1.release = 2s
+op1.loop = On
+op1.from2 = 28.2%
+op2.on = On
+op2.ratio = 7.1
+op2.attack = 0.01s
+op2.decay = 1s
+op2.break = 0dB
+op2.sustain = 0dB
+op2.release = 2s
+op3.on = On
+op3.ratio = 5.02
+op3.output = 60%
+op3.pan = -60%
+op3.randomPhase = 100%
+op3.delay = 0.23s
+op3.attack = 0.002s
+op3.decay = 0.8s
+op3.break = -60dB
+op3.slope = 0.57s
+op3.sustain = -60dB
+op3.release = 2s
+op3.loop = On
+op3.from4 = 28.2%
+op4.on = On
+op4.ratio = 9.3
+op4.attack = 0.01s
+op4.decay = 1s
+op4.break = 0dB
+op4.sustain = 0dB
+op4.release = 2s
+op5.on = On
+op5.ratio = 6.01
+op5.output = 56%
+op5.pan = 60%
+op5.delay = 0.5s
+op5.attack = 0.002s
+op5.decay = 0.7s
+op5.break = -60dB
+op5.slope = 0.86s
+op5.sustain = -60dB
+op5.release = 2s
+op5.loop = On
+op5.from2 = 28.2%
+level = 5.2dB
+
+[reverb]
+mode = Ambient
+decay = 7s
+mix = 36%

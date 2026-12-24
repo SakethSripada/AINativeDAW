@@ -1,0 +1,31 @@
+chain
+category = keys electric piano
+character = glassy bright clean
+genres = pop rnb
+tags = tine bell
+macro1 = Tone: epiano.bell 10%..85%, epiano.treble -4dB..4dB
+macro2 = Movement: modulation.mix 0%..75%
+macro3 = Shape: epiano.decay 30%..260%
+macro4 = Space: reverb.mix 0%..45%
+
+[epiano]
+hardness = 80%
+velocity = 70%
+bass = -8dB
+wear = 0%
+bell = 70%
+pickupPosition = 62%
+pickupDistance = 40%
+keyNoise = 10%
+treble = 0dB
+stretch = 40%
+level = -5dB
+
+[modulation]
+type = Chorus
+mix = 35%
+
+[reverb]
+mode = Plate
+decay = 1.8s
+mix = 16%

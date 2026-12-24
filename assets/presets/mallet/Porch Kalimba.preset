@@ -1,0 +1,14 @@
+device = mallet
+category = pluck mallet
+character = woody plucky warm
+genres = lofi afro
+tags = kalimba thumb piano
+macro1 = Tone: mallet.hardness 5%..95%, mallet.tone 25%..80%
+macro3 = Shape: mallet.decay 40%..220%
+macro5 = Body: mallet.body 0%..100%, mallet.noise 0%..100%, mallet.position 10%..90%
+
+model = Kalimba
+hardness = 48%
+body = 75%
+noise = 45%
+level = -6.5dB

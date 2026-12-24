@@ -1,0 +1,22 @@
+chain
+category = bell fm
+character = metallic dark long
+genres = dubstep film
+tags = metal bars
+macro1 = Tone: mallet.hardness 10%..100%, mallet.tone 40%..100%
+macro2 = Bend: mallet.stiffness 50%..100%
+macro3 = Shape: mallet.decay 40%..150%
+macro4 = Space: reverb.mix 0%..75%
+
+[mallet]
+model = Vibraphone
+hardness = 80%
+stiffness = 100%
+tone = 85%
+position = 75%
+level = 3.2dB
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 30%

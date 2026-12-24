@@ -11,6 +11,7 @@
 #include "engine/ProjectFile.h"
 #include "platform/MessageThread.h"
 #include "sampled/Packs.h"
+#include "dsp/devices/wavetable/Parameters.h"
 #include "ui/devices/wavetable/WavetableView.h"
 #include <iostream>
 #include <numeric>
@@ -305,6 +306,9 @@ std::string settingsFor (const std::string& device)
     if (device == "wavetable") return "d.osc1.formula = 'wave: tanh((1+9*x)*sine(p))'\nd.osc1.position = 60\nd.osc1.unison = 5\nd.filter1.on = on\nd.filter1.cutoff = 1200\nd.filter1.resonance = 45\nd.env2.sustain = -18\n"
                                       "device.connect(d, 'Envelope 2', 'filter1.cutoff', 4oct)\ndevice.connect(d, 'LFO 1', 'osc1.position', 30%, via='Macro 1')\ndevice.connect(d, 'Envelope 3', 'env2.decay', x.5, curve=-40)\n"
                                       "d.macroNames = 'Tone, Movement, Shape, Space'\nd.lfo1.shape = 'Curve'\nd.lfo1.curve = '0=-1 .25=1~.5 .5=.2_ .75=-.4 1=-1'\n";
+    if (device == "fm") return "device.algorithm(d, 'Fork into one')\nd.op1.feedback = 20\nd.op2.ratio = 2\nd.op3.ratio = 5\nd.op4.ratio = 1.41\nd.op1.decay = .3\nd.op1.break = -12\nd.op1.slope = 3\nd.op1.sustain = -60\nd.op1.keyAbove = -4\n";
+    if (device == "organ") return "d.drawbar1 = 8\nd.drawbar2 = 6\nd.drawbar4 = 5\nd.drawbar6 = 3\nd.drawbar9 = 7\nd.vibrato = 'Chorus 3'\n";
+    if (device == "mallet") return "d.model = 'Vibraphone'\nd.motorDepth = 40\n";
     if (device == "sampler" || device == "slicer") return "d.sample = '" + drumLoop().getFullPathName().toStdString() + "'\n";
     if (device == "arp") return "d.octaves = 2\nd.pattern = 'x x c x*3 1v x _ - x!60 x^?50'\n";
     if (device == "chord") return "d.type = 'Minor Seventh'\nd.inKey = on\nd.strum = 120\nd.tilt = 40\n";

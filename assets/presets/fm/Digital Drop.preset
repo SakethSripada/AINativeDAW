@@ -1,0 +1,44 @@
+chain
+category = pluck digital
+character = digital bright short
+genres = plugg pluggnb
+macro1 = Tone: fm.brightness 10%..190%
+macro3 = Shape: fm.times 35%..320%
+macro4 = Space: reverb.mix 0%..43.2%
+
+[fm]
+op1.decay = 0.55s
+op1.break = -60dB
+op1.sustain = -60dB
+op1.release = 0.25s
+op1.from2 = 37.8%
+op2.on = On
+op2.ratio = 4
+op2.velocity = 14dB
+op2.decay = 0.12s
+op2.break = -60dB
+op2.sustain = -60dB
+op2.release = 0.06s
+op3.on = On
+op3.ratio = 2
+op3.detune = 6ct
+op3.output = 42%
+op3.decay = 0.4s
+op3.break = -60dB
+op3.sustain = -60dB
+op3.release = 0.2s
+op3.from4 = 30.9%
+op4.on = On
+op4.decay = 0.2s
+op4.break = -60dB
+op4.sustain = -60dB
+op4.release = 0.1s
+level = 2.1dB
+
+[delay]
+mix = 20%
+
+[reverb]
+mode = Plate
+decay = 1.8s
+mix = 16%

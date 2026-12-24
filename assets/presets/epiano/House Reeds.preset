@@ -1,0 +1,25 @@
+chain
+category = chords stab
+character = hard short
+genres = house garage
+tags = reed stab
+macro1 = Tone: epiano.treble -8dB..9dB, epiano.pickupDistance 80%..10%, epiano.level -4.5dB..-8.5dB
+macro3 = Shape: epiano.decay 25%..200%
+macro4 = Space: reverb.mix 0%..50%
+
+[epiano]
+model = Reed
+hardness = 85%
+bell = 70%
+pickupPosition = 35%
+pickupDistance = 25%
+decay = 60%
+damper = 90ms
+drive = 12dB
+treble = 5dB
+level = -5.5dB
+
+[reverb]
+mode = Room
+decay = 0.9s
+mix = 20%

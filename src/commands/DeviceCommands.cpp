@@ -370,6 +370,7 @@ void addDeviceCommands (Registry& r)
     r.add<DeviceDelete>();
     r.add<DeviceConnect>();
     r.add<DeviceDisconnect>();
+    r.add<DeviceAlgorithm>();
     r.add<DeviceSaveTable>();
 
     r.add (automatable (toggleProperty (Kind::device, "active", "Off bypasses the device",

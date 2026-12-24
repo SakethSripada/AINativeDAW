@@ -1,0 +1,19 @@
+device = epiano
+category = keys electric piano
+character = nasal vintage hard
+genres = boombap gfunk
+tags = reed tremolo
+macro1 = Tone: epiano.pickupDistance 85%..18%, epiano.hardness 25%..80%, epiano.level -5.8dB..-9.8dB
+macro2 = Movement: epiano.tremoloDepth 0%..90%
+macro5 = Dirt: epiano.drive 0dB..24dB
+
+model = Reed
+hardness = 60%
+bell = 50%
+pickupPosition = 45%
+pickupDistance = 40%
+drive = 8dB
+tremolo = Mono
+tremoloRate = 5.6Hz
+tremoloDepth = 40%
+level = -6.8dB

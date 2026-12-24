@@ -1,0 +1,50 @@
+chain
+category = pluck string
+character = bright plucky woody
+genres = film boombap
+macro1 = Tone: fm.brightness 15%..200%
+macro3 = Shape: fm.times 35%..300%
+macro4 = Space: reverb.mix 0%..43.2%
+
+[fm]
+op1.keyTimes = 40%
+op1.decay = 0.12s
+op1.break = -6dB
+op1.slope = 1.5s
+op1.sustain = -60dB
+op1.release = 0.2s
+op1.from2 = 29.6%
+op1.from3 = 23.6%
+op2.on = On
+op2.velocity = 10dB
+op2.decay = 0.08s
+op2.break = -9dB
+op2.slope = 0.9s
+op2.sustain = -60dB
+op2.release = 0.4s
+op2.feedback = 35.7%
+op3.on = On
+op3.ratio = 3
+op3.velocity = 14dB
+op3.decay = 0.16s
+op3.break = -60dB
+op3.sustain = -60dB
+op3.release = 0.08s
+op4.on = On
+op4.wave = Noise
+op4.tuning = Fixed
+op4.hertz = 3800Hz
+op4.output = 26%
+op4.velocity = 8dB
+op4.decay = 0.01s
+op4.break = -60dB
+op4.sustain = -60dB
+op4.release = 0.005s
+connections = Envelope 2 > pitch 0.35st
+env2.decay = 0.06s
+level = 0.4dB
+
+[reverb]
+mode = Room
+decay = 0.9s
+mix = 16%

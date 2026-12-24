@@ -1,0 +1,33 @@
+chain
+category = keys organ
+character = soft wide long
+genres = film ambient
+tags = church chorale
+macro1 = Tone: organ.drawbar6 0..8, organ.drawbar7 0..7, organ.drawbar8 0..7, organ.level 0.6dB..-4.4dB
+macro2 = Movement: rotary.hornSlow 0.3Hz..3Hz, rotary.drumSlow 0.25Hz..2.6Hz
+macro4 = Space: reverb.mix 0%..90%
+
+[organ]
+click = 5%
+leakage = 10%
+velocity = 55%
+drawbar1 = 0
+drawbar2 = 0
+drawbar3 = 6
+drawbar4 = 8
+drawbar5 = 7
+drawbar6 = 6
+drawbar7 = 5
+drawbar8 = 4
+drawbar9 = 0
+level = -0.4dB
+
+[rotary]
+speed = Slow
+drive = 2dB
+mix = 60%
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 40%

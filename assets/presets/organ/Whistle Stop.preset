@@ -1,0 +1,28 @@
+chain
+category = keys organ
+character = thin airy vintage
+genres = ambient lofi
+tags = theater
+macro1 = Tone: organ.drawbar7 0..8, organ.drawbar8 0..8, organ.drawbar3 1..6, organ.level -2.6dB..-8.6dB
+macro3 = Vibrato: organ.vibratoRate 4Hz..9Hz
+macro4 = Space: reverb.mix 0%..75%
+
+[organ]
+click = 15%
+vibrato = Chorus 1
+drawbar1 = 8
+drawbar2 = 0
+drawbar3 = 3
+drawbar4 = 0
+drawbar5 = 0
+drawbar6 = 0
+drawbar7 = 4
+drawbar8 = 5
+drawbar9 = 6
+velocity = 68%
+level = -3.6dB
+
+[reverb]
+mode = Plate
+decay = 1.8s
+mix = 28%

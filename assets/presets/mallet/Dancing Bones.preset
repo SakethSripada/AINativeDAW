@@ -1,0 +1,20 @@
+chain
+category = pluck mallet
+character = bright hard short
+genres = film pop
+note = C5
+tags = xylophone
+macro1 = Tone: mallet.hardness 5%..95%, mallet.tone 25%..80%
+macro3 = Shape: mallet.decay 65%..260%
+macro4 = Space: reverb.mix 0%..50%
+
+[mallet]
+model = Xylophone
+hardness = 72%
+noise = 45%
+level = 1.5dB
+
+[reverb]
+mode = Room
+decay = 0.9s
+mix = 18%

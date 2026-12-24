@@ -1,0 +1,34 @@
+chain
+category = pluck muted
+character = dark short mono
+genres = techno trance
+macro1 = Tone: fm.brightness 10%..200%
+macro3 = Shape: fm.times 45%..380%
+
+[fm]
+op1.decay = 0.24s
+op1.break = -60dB
+op1.sustain = -60dB
+op1.release = 0.1s
+op1.from2 = 30.9%
+op2.on = On
+op2.velocity = 12dB
+op2.decay = 0.09s
+op2.break = -60dB
+op2.sustain = -60dB
+op2.release = 0.045s
+op2.feedback = 39.9%
+op3.on = On
+op3.ratio = 3
+op3.output = 26%
+op3.decay = 0.05s
+op3.break = -60dB
+op3.sustain = -60dB
+op3.release = 0.025s
+filter1.on = On
+filter1.cutoff = 1400Hz
+filter1.keyTracking = 50%
+level = 4.9dB
+
+[delay]
+mix = 16%

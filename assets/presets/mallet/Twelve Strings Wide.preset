@@ -1,0 +1,31 @@
+chain
+category = pluck string
+character = wide thick plucky
+genres = pop film
+note = C4
+tags = guitar twelve
+macro1 = Tone: mallet.hardness 10%..100%, mallet.position 20%..95%
+macro2 = Movement: modulation.mix 0%..85%
+macro4 = Space: reverb.mix 0%..60%
+
+[mallet]
+model = Steel String
+hardness = 72%
+position = 75%
+ring = On
+decay = 70%
+level = -3dB
+
+[modulation]
+type = Doubler
+detune = 12
+mix = 60%
+
+[modulation2]
+type = Chorus
+mix = 30%
+
+[reverb]
+mode = Plate
+decay = 1.8s
+mix = 18%

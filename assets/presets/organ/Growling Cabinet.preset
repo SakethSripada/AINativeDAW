@@ -1,0 +1,29 @@
+chain
+category = keys organ
+character = dirty hard thick
+genres = rage hiphop
+tags = rock overdrive
+macro1 = Tone: organ.treble -10dB..6dB, organ.drawbar9 0..8
+macro2 = Movement: rotary.hornFast 3Hz..9Hz, rotary.drumFast 2.5Hz..8Hz
+macro5 = Dirt: organ.drive 4dB..36dB
+
+[organ]
+drive = 20dB
+velocity = 100%
+click = 65%
+percussion = Second
+drawbar1 = 8
+drawbar2 = 8
+drawbar3 = 8
+drawbar4 = 6
+drawbar5 = 0
+drawbar6 = 0
+drawbar7 = 0
+drawbar8 = 0
+drawbar9 = 8
+level = -10.9dB
+
+[rotary]
+speed = Fast
+drive = 18dB
+mix = 100%

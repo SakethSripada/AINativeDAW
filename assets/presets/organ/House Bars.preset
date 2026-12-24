@@ -1,0 +1,31 @@
+chain
+category = keys organ
+character = hard short digital
+genres = house garage
+tags = club
+macro1 = Tone: organ.drawbar4 0..8, organ.drawbar6 0..8, organ.treble -6dB..6dB, organ.level -2dB..-6dB
+macro3 = Percussion: organ.percussionDecay 80ms..1500ms, organ.percussionLevel 0%..100%
+macro4 = Space: reverb.mix 0%..50%
+
+[organ]
+percussion = Third
+percussionLevel = 100%
+percussionDecay = 260ms
+click = 35%
+drive = 5dB
+drawbar1 = 8
+drawbar2 = 0
+drawbar3 = 8
+drawbar4 = 0
+drawbar5 = 3
+drawbar6 = 0
+drawbar7 = 0
+drawbar8 = 0
+drawbar9 = 0
+velocity = 68%
+level = -3dB
+
+[reverb]
+mode = Room
+decay = 0.9s
+mix = 14%

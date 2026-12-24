@@ -1,0 +1,34 @@
+chain
+category = keys organ
+character = dark lofi noisy
+genres = lofi trap
+tags = old
+macro1 = Tone: organ.treble -15dB..3dB, organ.drawbar4 0..7, organ.level -0.2dB..-4.2dB
+macro2 = Movement: rotary.hornSlow 0.3Hz..3Hz, rotary.drumSlow 0.25Hz..2.6Hz
+macro5 = Dust: crush.rate 4kHz..30kHz
+
+[organ]
+leakage = 100%
+click = 60%
+treble = -8dB
+drive = 10dB
+drawbar1 = 7
+drawbar2 = 0
+drawbar3 = 6
+drawbar4 = 3
+drawbar5 = 0
+drawbar6 = 0
+drawbar7 = 0
+drawbar8 = 0
+drawbar9 = 0
+velocity = 68%
+level = -1.2dB
+
+[rotary]
+speed = Slow
+drive = 6dB
+mix = 100%
+
+[crush]
+rate = 13kHz
+bits = 11

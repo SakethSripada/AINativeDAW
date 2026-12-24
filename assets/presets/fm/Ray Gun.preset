@@ -1,0 +1,28 @@
+chain
+category = fx zap
+character = digital short bright
+genres = hyperpop trap
+macro1 = Tone: fm.brightness 10%..180%
+macro3 = Shape: fm.env2.decay 0.04s..0.6s
+macro4 = Space: reverb.mix 0%..47.6%
+
+[fm]
+op1.decay = 0.42s
+op1.break = -60dB
+op1.sustain = -60dB
+op1.release = 0.1s
+op1.from2 = 44.6%
+op2.on = On
+op2.ratio = 1.7
+op2.decay = 0.3s
+op2.break = -60dB
+op2.sustain = -60dB
+op2.release = 0.15s
+connections = Envelope 2 > pitch 36st
+env2.decay = 0.2s
+level = 3.6dB
+
+[reverb]
+mode = Plate
+decay = 1.8s
+mix = 18%

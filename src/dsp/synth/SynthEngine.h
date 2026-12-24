@@ -41,6 +41,9 @@ protected:
         need to fade from what was set before. */
     virtual void refreshSound() = 0;
 
+    /** After a change of what decides how long notes can take to fade. */
+    virtual void updateTail();
+
     /** The texts that the instrument adds, counted from its first. */
     virtual DataResult prepareOwnData (int, std::string_view) const                 { return {}; }
     virtual void setOwnData (int, std::shared_ptr<const PreparedData>)              {}
@@ -63,6 +66,8 @@ private:
     void glideTo (Voice&, double pitch);
 
     // Sound (SynthEngine.cpp)
+    bool isPlaying();
+    void jumpToTargets();
     void sharedTick();
     void refreshContext (bool canFade);
     void refreshFilterSlots (bool canFade);
