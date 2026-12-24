@@ -180,7 +180,7 @@ std::string songText (const Session& session)
     for (auto& c : clips::all (p)) end = std::max (end, c.end());
     text += end > 0 ? " ends " + place (p, end) : " empty";
 
-    if (const auto loop = songloop::describe (p); loop != "song") text += " loop=" + loop;
+    text += " loop=" + songloop::describe (p);
 
     if (const auto changes = describeSongTime (p); ! changes.empty()) text += "\n" + changes;
     if (const auto sections = sectionsLine (p); ! sections.empty()) text += "\n" + sections;

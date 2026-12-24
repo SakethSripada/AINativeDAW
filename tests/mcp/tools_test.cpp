@@ -205,6 +205,13 @@ TEST_CASE_METHOD (Fixture, "agents choose what is looped", "[mcp]")
     CHECK (contains (actError ("loop(clip=c9)"), "there is no c9"));
     CHECK (contains (actError ("loop('song', bars=3..5)"), "say one of"));
     CHECK (contains (actError ("loop('twice')"), "isn't song, on or off"));
+
+    // Asking changes nothing.
+    playback.log.clear();
+    CHECK (contains (act ("loop()"), "loop=song"));
+    CHECK (playback.log.empty());
+    CHECK (call ("read", { { "q", "song" } }));
+    CHECK (contains ((*lastAnswer)->text, " loop=song"));
 }
 
 TEST_CASE_METHOD (Fixture, "play and stop drive the engine's transport", "[mcp]")

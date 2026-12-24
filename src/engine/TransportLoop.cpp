@@ -16,7 +16,7 @@ void Transport::readLoop()
 }
 
 bool Transport::isLooping() const                   { return wantedLoop().isOn; }
-LoopMode Transport::loopMode() const                { return songloop::read (project).mode; }
+LoopMode Transport::loopMode() const                { return songloop::modeOf (project, songloop::read (project)); }
 int Transport::loopedClip() const                   { return songloop::read (project).clip; }
 Transport::Range Transport::chosenRange() const     { return songloop::read (project).range; }
 Transport::Range Transport::loopRange() const       { return wantedLoop().range; }

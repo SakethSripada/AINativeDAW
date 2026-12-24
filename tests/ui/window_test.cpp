@@ -86,3 +86,16 @@ TEST_CASE ("the choice of what to loop names the bars", "[ui][window]")
     choice->onChange (2);
     CHECK (ui.transport.loopRange() == Transport::Range { 2 * 15360, 4 * 15360 });
 }
+
+TEST_CASE ("what is looped is named by what is there", "[ui][window]")
+{
+    test::UiFixture ui { "k = track.add('Kick'); clip.add(k, at=1, len=2bar, notes='1'); clip.add(k, at=5, len=2bar, notes='1')" };
+    ui.view->setSize (1600, 1000);
+    auto* choice = test::UiFixture::find<Dropdown> (*test::UiFixture::find<TransportBar> (*ui.view));
+    ui.transport.setLoopedClip (2);
+    ui.view->frameClock().tick (1.0);
+    CHECK (choice->shownText() == "This clip");
+    REQUIRE (ui.session.run ("clip.delete(c2)", {}));
+    ui.view->frameClock().tick (1.0);
+    CHECK (choice->shownText() == "Song");
+}
