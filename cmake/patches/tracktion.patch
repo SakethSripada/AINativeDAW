@@ -506,7 +506,7 @@ index 11cc5a6..e1aac53 100644
          {
              if (masterTrack != &t)
 diff --git a/modules/tracktion_engine/model/edit/tracktion_EditUtilities.cpp b/modules/tracktion_engine/model/edit/tracktion_EditUtilities.cpp
-index 92ae4ac..297ab37 100644
+index 92ae4ac..2abe649 100644
 --- a/modules/tracktion_engine/model/edit/tracktion_EditUtilities.cpp
 +++ b/modules/tracktion_engine/model/edit/tracktion_EditUtilities.cpp
 @@ -1071,6 +1071,14 @@ Plugin::Ptr findPluginForID (const Edit& edit, EditItemID id)
@@ -524,6 +524,16 @@ index 92ae4ac..297ab37 100644
      return findTrackForPredicate (edit, [p] (Track& t) { return t.containsPlugin (p); });
  }
  
+@@ -1335,7 +1343,8 @@ InputDeviceInstance::RecordingParameters getDefaultRecordingParameters (const Ed
+     }
+     else if (context.isLooping())
+     {
+-        params.punchRange = params.punchRange.withStart (context.getLoopTimes().getStart());
++        // DAW: a recording that starts while the song plays begins in the middle of the loop
++        params.punchRange = params.punchRange.withStart (std::max (punchIn, context.getLoopTimes().getStart()));
+     }
+ 
+     return params;
 diff --git a/modules/tracktion_engine/model/edit/tracktion_GrooveTemplate.cpp b/modules/tracktion_engine/model/edit/tracktion_GrooveTemplate.cpp
 index 65e03a7..bb94c4f 100644
 --- a/modules/tracktion_engine/model/edit/tracktion_GrooveTemplate.cpp
@@ -575,6 +585,110 @@ index 27fe1c3..c09122f 100644
      };
  
      typeIndex = typeNameToIndex (typeName);
+diff --git a/modules/tracktion_engine/model/tracks/tracktion_AudioTrack.cpp b/modules/tracktion_engine/model/tracks/tracktion_AudioTrack.cpp
+index 9739dd3..6365800 100644
+--- a/modules/tracktion_engine/model/tracks/tracktion_AudioTrack.cpp
++++ b/modules/tracktion_engine/model/tracks/tracktion_AudioTrack.cpp
+@@ -190,16 +190,7 @@ void AudioTrack::initialise()
+ 
+ void AudioTrack::sanityCheckName()
+ {
+-    auto n = ClipTrack::getName();
+-
+-    if ((n.startsWithIgnoreCase ("Track ")
+-          || n.startsWithIgnoreCase (TRANS("Track") + " "))
+-         && n.substring (6).trim().containsOnly ("0123456789"))
+-    {
+-        // For "Track 1" type names, leave the actual name empty.
+-        resetName();
+-        changed();
+-    }
++    // DAW: a name like "Track 7" stays, or it would change whenever a track above it comes or goes
+ 
+     // We need to update the alias here as it's the first time the name will be returned correctly upon track creation
+     // We also won't get a property change if the track order etc. changes as it will just be empty
+diff --git a/modules/tracktion_engine/model/tracks/tracktion_FolderTrack.cpp b/modules/tracktion_engine/model/tracks/tracktion_FolderTrack.cpp
+index dfb2045..6665015 100644
+--- a/modules/tracktion_engine/model/tracks/tracktion_FolderTrack.cpp
++++ b/modules/tracktion_engine/model/tracks/tracktion_FolderTrack.cpp
+@@ -43,20 +43,7 @@ bool FolderTrack::isFolderTrack() const
+ 
+ void FolderTrack::sanityCheckName()
+ {
+-    auto n = Track::getName();
+-
+-    auto checkName = [&n] (const juce::String& type)
+-    {
+-        return ((n.startsWithIgnoreCase ("Folder ")
+-                 || n.startsWithIgnoreCase (TRANS(type) + " "))
+-                && n.substring (6).trim().containsOnly ("0123456789"));
+-    };
+-
+-    if (checkName ("Folder") || checkName ("Submix"))
+-    {
+-        // For "Track 1" type names, leave the actual name empty.
+-        resetName();
+-    }
++    // DAW: a name like "Folder 7" stays, or it would change whenever a group above it comes or goes
+ }
+ 
+ juce::String FolderTrack::getName() const
+diff --git a/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp b/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp
+index 55cefed..9a25647 100644
+--- a/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp
++++ b/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp
+@@ -868,7 +868,7 @@ public:
+         filesCreated.add (recordedFile.getFile());
+ 
+         if (isLooping)
+-            if (! splitRecordingIntoMultipleTakes (context, recordedFile, projectItem, recordedFileLength, extraTakes, filesCreated))
++            if (! splitRecordingIntoMultipleTakes (context, recordedFile, projectItem, rc.punchTimes.getStart(), recordedFileLength, extraTakes, filesCreated))
+                 return tl::unexpected (TRANS("Couldn't create audio files for multiple takes"));
+ 
+         auto endPos = rc.punchTimes.getStart() + newClipLen;
+@@ -957,6 +957,7 @@ public:
+     static bool splitRecordingIntoMultipleTakes (EditPlaybackContext& epc,
+                                                  const AudioFile& recordedFile,
+                                                  const ProjectItem::Ptr& projectItem,
++                                                 TimePosition recordedStart,
+                                                  TimeDuration recordedFileLength,
+                                                  juce::ReferenceCountedArray<ProjectItem>& extraTakes,
+                                                  juce::Array<juce::File>& filesCreated)
+@@ -969,12 +970,17 @@ public:
+             extraTakes.add (projectItem);
+ 
+         int take = 1;
+-        auto loopLength = epc.transport.getLoopRange().getLength();
++        const auto loopRange = epc.transport.getLoopRange();
++        const auto loopLength = loopRange.getLength();
++
++        // DAW: a recording can begin in the middle of the loop or before it. The first take ends with
++        // the loop, so that the others begin with it.
++        const auto firstLength = loopRange.getEnd() - recordedStart;
+ 
+         for (;;)
+         {
+-            const auto takeStart    = toPosition (loopLength * take);
+-            const auto takeEnd      = toPosition (std::min (loopLength * (take + 1),
++            const auto takeStart    = toPosition (firstLength + loopLength * (take - 1));
++            const auto takeEnd      = toPosition (std::min (firstLength + loopLength * take,
+                                                             recordedFileLength));
+ 
+             if ((takeEnd - takeStart) < 0.1s)
+@@ -1015,11 +1021,10 @@ public:
+         // chop down the original wave file..
+         auto tempFile = recordedFile.getFile().getNonexistentSibling (false);
+ 
+-        if (AudioFileUtils::copySectionToNewFile (edit.engine, recordedFile.getFile(), tempFile, TimeRange (0.0s, loopLength)) > 0)
++        if (AudioFileUtils::copySectionToNewFile (edit.engine, recordedFile.getFile(), tempFile, TimeRange (0.0s, std::min (firstLength, recordedFileLength))) > 0)
+         {
+             afm.releaseFile (recordedFile);
+-            tempFile.moveFileTo (recordedFile.getFile());
+-            filesCreated.add (recordedFile.getFile());
++            tempFile.moveFileTo (recordedFile.getFile());       // DAW: which is the first in the list already
+             afm.forceFileUpdate (recordedFile);
+ 
+             if (projectItem != nullptr)
 diff --git a/modules/tracktion_engine/playback/graph/tracktion_AuxSendNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_AuxSendNode.cpp
 index b405084..1ddb668 100644
 --- a/modules/tracktion_engine/playback/graph/tracktion_AuxSendNode.cpp
@@ -671,7 +785,7 @@ index 8bfb1d8..c25180b 100644
      bool isPrepared = false;
      bool isInitialised = false;
 diff --git a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
-index e379bf5..071d656 100644
+index e379bf5..77bb1e9 100644
 --- a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
 +++ b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
 @@ -96,7 +96,7 @@ namespace
@@ -770,7 +884,36 @@ index e379bf5..071d656 100644
          }
          else if (auto returnPlugin = dynamic_cast<AuxReturnPlugin*> (p))
          {
-@@ -1760,6 +1796,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForSubmixTrack (FolderTrack& s
+@@ -1627,15 +1663,13 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
+     if (node && ! at.getListeners().isEmpty())
+         node = makeNode<LiveMidiOutputNode> (at, std::move (node));
+ 
+-    if (node)
+-        node = makeNode<LiveMidiInjectingNode> (at, std::move (node));
+-
+     if (node == nullptr && inputTracks.isEmpty() && liveInputNode == nullptr)
+     {
+         // If there are synths on the track, create a stub Node to feed them
+         for (auto plugin : at.pluginList)
+         {
+-            if (plugin->producesAudioWhenNoAudioInput())
++            // DAW: an instrument can be tried out before its track has a clip
++            if (plugin->producesAudioWhenNoAudioInput() || (plugin->isSynth() && ! params.forRendering))
+             {
+                 node = makeNode<SilentNode> (2);
+                 break;
+@@ -1661,6 +1695,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
+         }
+     }
+ 
++    // DAW: after the above, so that notes can be tried out on a track without clips
++    if (node)
++        node = makeNode<LiveMidiInjectingNode> (at, std::move (node));
++
+     if (! inputTracks.isEmpty())
+     {
+         auto sumNode = std::make_unique<SummingNode>();
+@@ -1760,6 +1798,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForSubmixTrack (FolderTrack& s
  
      node = createPluginNodeForTrack (submixTrack, *trackMuteState, std::move (node), params.processState.playHeadState, params);
  
@@ -781,7 +924,7 @@ index e379bf5..071d656 100644
      node = makeNode<TrackMutingNode> (std::move (trackMuteState), std::move (node), false);
  
      return node;
-@@ -2247,6 +2287,13 @@ std::unique_ptr<tracktion::graph::Node> createGeneratorPluginNode (const Plugin:
+@@ -2247,6 +2289,13 @@ std::unique_ptr<tracktion::graph::Node> createGeneratorPluginNode (const Plugin:
      return makeSummingNode ({ output.release(), generator.release() });
  }
  
@@ -795,6 +938,18 @@ index e379bf5..071d656 100644
  std::function<std::unique_ptr<tracktion::graph::Node> (std::unique_ptr<tracktion::graph::Node>)> EditNodeBuilder::insertOptionalLastStageNode
      = [] (std::unique_ptr<tracktion::graph::Node> input) { return input; };
  
+diff --git a/modules/tracktion_engine/playback/graph/tracktion_LiveMidiInjectingNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_LiveMidiInjectingNode.cpp
+index f19112d..e8123c2 100644
+--- a/modules/tracktion_engine/playback/graph/tracktion_LiveMidiInjectingNode.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_LiveMidiInjectingNode.cpp
+@@ -31,7 +31,6 @@ tracktion::graph::NodeProperties LiveMidiInjectingNode::getNodeProperties()
+ {
+     auto props = input->getNodeProperties();
+     props.hasMidi = true;
+-    assert (props.nodeID != 0);
+     hash_combine (props.nodeID, track->itemID.getRawID());
+ 
+     return props;
 diff --git a/modules/tracktion_engine/playback/graph/tracktion_NodeRenderContext.cpp b/modules/tracktion_engine/playback/graph/tracktion_NodeRenderContext.cpp
 index e0ca5a9..fb5480b 100644
 --- a/modules/tracktion_engine/playback/graph/tracktion_NodeRenderContext.cpp
