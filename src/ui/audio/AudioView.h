@@ -25,6 +25,7 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    bool keyPressed (const juce::KeyPress&) override;
 
     /** Zooming and the grid. The pane that it is shown in passes these on. */
     bool canPerform (Action) const;

@@ -179,8 +179,13 @@ bool isFrozen (const te::Track& track)     { return track.state.hasProperty (ids
 /** Clips of a frozen track are off, and their devices as well. */
 Status mustBeAwake (const clips::Clip& clip)
 {
-    if (clip.audio == nullptr || ! isFrozen (*clip.audio->getClipTrack())) return Ok {};
-    return Error { Ref { Kind::track, Project::numberOf (clip.audio->getClipTrack()->state) }.toString() + " is frozen; turn frozen off first" };
+    std::vector<const te::Track*> tracks;
+    if (clip.audio != nullptr) tracks.push_back (clip.audio->getTrack());
+    else for (auto* part : clip.notes.clips) tracks.push_back (part->getTrack());
+
+    for (auto* track : tracks)
+        if (track != nullptr && isFrozen (*track)) return Error { Ref { Kind::track, Project::numberOf (track->state) }.toString() + " is frozen; turn frozen off first" };
+    return Ok {};
 }
 
 Status freeze (Transaction& t, TrackRef ref)
@@ -338,9 +343,11 @@ Result<ClipRef> TrackRender::run (Transaction& t, const Args& a)
     }
     else
     {
+        // What a return plays can come from anywhere in the song.
+        const bool isReturn = std::ranges::any_of (request.tracks, [&] (int n) { return ! t.project.track (n)->pluginList.getPluginsOfType<te::AuxReturnPlugin>().isEmpty(); });
         request.from = std::numeric_limits<Ticks>::max();
         for (auto* track : t.project.tracks())
-            if (std::ranges::any_of (request.tracks, [&] (int n) { const auto* wanted = t.project.track (n); return track == wanted || track->isAChildOf (*wanted); }))
+            if (isReturn || std::ranges::any_of (request.tracks, [&] (int n) { const auto* wanted = t.project.track (n); return track == wanted || track->isAChildOf (*wanted); }))
                 if (auto* audio = dynamic_cast<te::AudioTrack*> (track))
                     for (auto* clip : audio->getClips())
                         if (! clip->isMuted())

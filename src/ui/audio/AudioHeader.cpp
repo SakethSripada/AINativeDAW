@@ -1,6 +1,8 @@
 #include "AudioHeader.h"
 #include "commands/AudioEditCommands.h"
 #include "library/SoundName.h"
+#include "model/Clips.h"
+#include "model/Ids.h"
 #include "ui/support/TimeText.h"
 
 namespace daw::ui
@@ -70,6 +72,9 @@ void AudioHeader::update()
         heard.root = ((heard.root + by) % 12 + 12) % 12;
         key << ", plays in " << heard.name();
     }
+
+    if (const auto found = daw::clips::find (state.workspace.session.project(), state.clip); found.audio != nullptr && found.audio->state.hasProperty (ids::restsFrozen))
+        key = "Its track is frozen; unfreeze it to hear changes";
 
     length = {};
     if (! state.file.empty())
