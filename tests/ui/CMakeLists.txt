@@ -1,6 +1,6 @@
 file(GLOB ui_test_sources CONFIGURE_DEPENDS *_test.cpp *.h)
 add_executable(daw_ui_tests ${ui_test_sources}
-    PendingMessages.cpp
+    ../PendingMessages.cpp
     ../../src/app/CollectFiles.cpp
     ../../src/app/Document.cpp
     ../../src/app/SettingsStore.cpp
@@ -17,7 +17,7 @@ catch_discover_tests(daw_ui_tests)
 
 # Draws the interface into images and measures how long painting takes.
 file(GLOB bench_headers CONFIGURE_DEPENDS *.h)
-add_executable(daw_ui_bench bench.cpp PendingMessages.cpp ${bench_headers})
+add_executable(daw_ui_bench bench.cpp ../PendingMessages.cpp ${bench_headers})
 target_include_directories(daw_ui_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
 target_link_libraries(daw_ui_bench PRIVATE daw_ui)
 daw_use_precompiled_headers(daw_ui_bench)

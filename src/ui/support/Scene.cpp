@@ -1,6 +1,9 @@
 #include "Scene.h"
+#include "commands/ChannelWidth.h"
 #include "commands/Properties.h"
+#include "commands/TrackSound.h"
 #include "devices/DevicePlugin.h"
+#include "model/ClipTakes.h"
 #include "model/Clips.h"
 #include "model/Patterns.h"
 #include "model/Sections.h"
@@ -17,6 +20,7 @@ void Scene::reload()
     readSong();
     readTracks();
     readDevices();
+    readDrums (true);
     readPatterns();
     readClips();
     readSections();
@@ -45,7 +49,7 @@ int Scene::update (const std::vector<commands::Change>& changes)
         switch (c.object.kind)
         {
             case Kind::track:
-                if (isValue && (c.property == "vol" || c.property == "pan")) { parts |= mixer; break; }
+                if (isValue && (c.property == "vol" || c.property == "pan" || c.property == "width")) { parts |= mixer; break; }
                 parts |= tracks | mixer;
                 if (! isValue || c.property == "place" || c.property == "group") allPatterns = allClips = true;
                 if (! isValue) parts |= devices;
@@ -56,7 +60,12 @@ int Scene::update (const std::vector<commands::Change>& changes)
                 break;
 
             case Kind::clip:
-                (isValue && c.property != "pattern" ? movedClips : otherClips).insert (c.object.number);
+                (isValue && c.property != "pattern" && c.property != "track" ? movedClips : otherClips).insert (c.object.number);
+
+                // Its notes went to the other track with it.
+                if (isValue && c.property == "track")
+                    if (const auto now = daw::clips::find (project, c.object.number); now.number != 0 && now.audio == nullptr)
+                        for (int number : daw::takes::patternsOf (project, now)) editedPatterns.insert (number);
                 break;
 
             case Kind::song:    parts |= song; break;
@@ -71,8 +80,8 @@ int Scene::update (const std::vector<commands::Change>& changes)
 
             // Controls read the parameters they show; only what the lists say is kept here.
             case Kind::device:
-                if (! isValue || isSend (c.object.number)) parts |= mixer;
-                if (! isValue || c.property == "place" || c.property == "active" || c.property == "preset") parts |= devices;
+                if (! isValue || c.property == "width" || c.property == "place" || c.property == "preset" || c.property == "active" || isSend (c.object.number)) parts |= mixer;
+                if (! isValue || c.property == "place" || c.property == "active" || c.property == "preset" || c.property == "sidechain") parts |= devices;
                 break;
         }
     }
@@ -90,6 +99,7 @@ int Scene::update (const std::vector<commands::Change>& changes)
     if (parts & song) { readSong(); allClips = true; }
     if (parts & (tracks | mixer)) readTracks();
     if (parts & devices) readDevices();
+    if ((parts & (tracks | devices)) != 0 || allPatterns) readDrums (allPatterns);
 
     if (allPatterns)
     {
@@ -212,7 +222,9 @@ void Scene::readTracks()
             item.volume = Project::levelOf (*v);
             item.isDown = commands::isDown (*v);
             item.pan = Project::panOf (*v) * 100.0;
+            item.width = commands::widthOf (project, { Kind::track, item.number });
         }
+
 
         const auto plugins = t->pluginList.getPlugins();
         const int faderPlace = plugins.indexOf (fader);
@@ -242,6 +254,8 @@ void Scene::readTracks()
         trackItems.push_back (std::move (item));
     }
 
+    for (auto& t : trackItems) t.isDrums = drumTracks.contains (t.number);
+
     receiverList.clear();
     for (auto& t : trackItems) if (receiving.count (t.number) > 0) receiverList.push_back (t.number);
 
@@ -259,6 +273,30 @@ bool Scene::readSilence()
 
     auto now = commands::silentTracks (project, content);
     return std::exchange (silent, now) != now;
+}
+
+/** Looks through the notes that samplers play, so only once there are other tracks or instruments. */
+void Scene::readDrums (bool isForced)
+{
+    std::vector<int> instruments;
+    for (auto& t : trackItems)
+    {
+        instruments.insert (instruments.end(), { -t.number, t.parent });
+        for (auto& d : devicesOn (t.number)) if (d.isInstrument) instruments.push_back (d.number);
+    }
+
+    if (std::exchange (drumsReadFrom, instruments) == instruments && ! isForced) return;
+    for (auto& t : trackItems)
+    {
+        const auto* track = project.track (t.number);
+        t.isDrums = t.isGroup ? t.children > 0 : track != nullptr && commands::kindOf (project, *track) == commands::TrackKind::drums;
+    }
+
+    // From the last up, so that the groups in a group are known before it.
+    for (auto t = trackItems.rbegin(); t != trackItems.rend(); ++t)
+        if (t->parent != 0 && ! t->isDrums) trackItems[trackPlaces[t->parent]].isDrums = false;
+    drumTracks.clear();
+    for (auto& t : trackItems) if (t.isDrums) drumTracks.insert (t.number);
 }
 
 void Scene::readDevices()
@@ -281,6 +319,10 @@ void Scene::readDevices()
             item.isActive = bypass != nullptr ? bypass->getCurrentExplicitValue() < 0.5f : plugin->isEnabled();
             item.isBroken = external != nullptr && external->getAudioPluginInstance() == nullptr;
             item.hasWindow = ! item.isBroken && (external == nullptr || external->getAudioPluginInstance()->hasEditor());
+            item.canListen = plugin->canSidechain();
+            if (const auto source = plugin->getSidechainSourceID(); source.isValid())
+                if (const auto* track = te::findTrackForID (plugin->edit, source)) item.listensTo = Project::numberOf (track->state);
+            item.showsReduction = device != nullptr && device->showsReduction();
             deviceItems[number].push_back (std::move (item));
         }
     };
@@ -368,12 +410,12 @@ ClipItem toItem (const Project& project, const Scene& scene, const daw::clips::C
     if (c.audio != nullptr)
     {
         const auto* track = c.audio->getTrack();
-        return { c.number, 0, track != nullptr ? Project::numberOf (track->state) : 0, c.start, c.length, 0, c.mute, take, toAudio (*c.audio) };
+        return { c.number, 0, track != nullptr ? Project::numberOf (track->state) : 0, c.start, c.length, 0, c.mute, take, daw::takes::windowOf (c), toAudio (*c.audio) };
     }
 
     const int pattern = Project::numberOf (c.notes.pattern);
     const auto* item = scene.pattern (pattern);
-    return { c.number, pattern, item != nullptr ? item->owner : 0, c.start, c.length, c.notes.offset, c.mute, take, {} };
+    return { c.number, pattern, item != nullptr ? item->owner : 0, c.start, c.length, c.notes.offset, c.mute, take, daw::takes::windowOf (c), {} };
 }
 }
 

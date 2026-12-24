@@ -77,88 +77,27 @@ Status moveClips (Transaction& t, const std::vector<Placed>& pieces, const notat
 }
 
 //==============================================================================
-struct Point { Ticks at; double value; float curve; bool isJoint = false; };
-
-/** A curve on the new timeline. At a joint it jumps from the value that the part before had
-    reached to the value that the next one starts with. */
-std::vector<Point> moveCurve (const std::vector<Point>& points, const std::vector<Placed>& pieces, const std::function<double (Ticks)>& valueAt)
+std::vector<Stretch> stretchesOf (const std::vector<Placed>& pieces, const Curve& curve)
 {
-    std::vector<Point> result;
-
-    const auto isPointAt = [&] (Ticks at) { return std::any_of (points.begin(), points.end(), [at] (auto& p) { return p.at == at; }); };
-
-    /** The bend of the way that crosses this place, or 0 outside the points. */
-    const auto curveThrough = [&] (Ticks at)
-    {
-        float curve = 0;
-        for (auto& p : points) if (p.at <= at) curve = p.curve;
-        return at >= points.back().at ? 0.0f : curve;
-    };
-
-    for (std::size_t i = 0; i < pieces.size(); ++i)
-    {
-        const auto& p = pieces[i];
-        const auto shift = p.to - p.from;
-        const bool isFirst = i == 0 && p.from == 0;
-
-        if (! isFirst && ! isPointAt (p.from))
-            result.push_back ({ p.to, valueAt (p.from), curveThrough (p.from), true });
-
-        for (auto& point : points)
-            if (point.at >= p.from && point.at < p.end)
-                result.push_back ({ point.at + shift, point.value, point.curve });
-
-        if (p.end >= restOfSong) continue;
-
-        // Just before the end, in case the curve jumps there.
-        const auto value = isPointAt (p.end) ? std::find_if (points.begin(), points.end(), [&] (auto& point) { return point.at == p.end; })->value : valueAt (p.end);
-        const bool holds = ! result.empty() && result.back().curve >= 1.0f;
-        result.push_back ({ p.end + shift, holds ? result.back().value : value, 1.0f, true });
-    }
-
-    // Joints within a flat stretch do nothing.
-    for (auto i = (std::ptrdiff_t) result.size(); --i > 0;)
-    {
-        const auto& point = result[(std::size_t) i];
-        const bool isLast = i + 1 == (std::ptrdiff_t) result.size();
-        if (point.isJoint && result[(std::size_t) i - 1].value == point.value && (isLast || result[(std::size_t) i + 1].value == point.value))
-            result.erase (result.begin() + i);
-    }
-
+    std::vector<Stretch> result;
+    for (auto& p : pieces) result.push_back ({ &curve, p.from, p.end, p.to });
     return result;
 }
 
 void moveAutomation (Transaction& t, const std::vector<Placed>& pieces)
 {
-    auto& edit = t.project.edit();
-    auto& tempo = edit.tempoSequence;
-    const auto timeOf = [&] (Ticks ticks) { return tempo.toTime (te::BeatPosition::fromBeats (notation::toBeats (ticks))); };
-
     std::vector<te::AutomatableParameter*> parameters;
-    edit.visitAllAutomatableParams (true, [&] (te::AutomatableParameter& p) { if (p.hasAutomationPoints()) parameters.push_back (&p); });
+    t.project.edit().visitAllAutomatableParams (true, [&] (te::AutomatableParameter& p) { if (p.hasAutomationPoints()) parameters.push_back (&p); });
 
     for (auto* parameter : parameters)
-    {
-        auto& curve = parameter->getCurve();
-        std::vector<Point> points;
-
-        for (int i = 0; i < curve.getNumPoints(); ++i)
-            points.push_back ({ notation::fromBeats (tempo.toBeats (curve.getPointTime (i)).inBeats()), curve.getPointValue (i), curve.getPointCurve (i) });
-
-        // A constant value is the same in every order.
-        if (std::all_of (points.begin(), points.end(), [&] (auto& p) { return p.value == points.front().value; })) continue;
-
-        const auto moved = moveCurve (points, pieces, [&] (Ticks at) { return (double) te::getValueAt (*parameter, timeOf (at)); });
-        for (int i = curve.getNumPoints(); --i >= 0;) curve.removePoint (i, &t.project.undo());
-        for (auto& p : moved) curve.addPoint (timeOf (p.at), (float) p.value, p.curve, &t.project.undo());
-    }
+        if (const auto curve = readCurve (t.project, *parameter); ! curve.isFlat()) writeCurve (t.project, *parameter, join (stretchesOf (pieces, curve)));
 }
 
 std::vector<songtime::TempoChange> moveTempos (const te::Edit& edit, const std::vector<Placed>& pieces)
 {
-    std::vector<Point> points;
-    for (auto& c : songtime::temposOf (edit)) points.push_back ({ c.at, c.bpm, c.glides ? 0.0f : 1.0f });
-    const auto moved = moveCurve (points, pieces, [&] (Ticks at) { return songtime::tempoAt (edit, at); });
+    Curve curve { {}, [&] (Ticks at) { return songtime::tempoAt (edit, at); } };
+    for (auto& c : songtime::temposOf (edit)) curve.points.push_back ({ c.at, c.bpm, c.glides ? 0.0f : 1.0f });
+    const auto moved = join (stretchesOf (pieces, curve));
     std::vector<songtime::TempoChange> result;
 
     for (auto& p : moved)
@@ -170,7 +109,7 @@ std::vector<songtime::TempoChange> moveTempos (const te::Edit& edit, const std::
             else result.pop_back();
         }
 
-        const bool glides = p.curve < 1.0f;
+        const bool glides = p.bend < 1.0f;
         if (result.empty() || result.back().bpm != p.value || result.back().glides || glides) result.push_back ({ p.at, p.value, glides });
     }
 
@@ -258,7 +197,8 @@ Status rearrange (Transaction& t, const std::vector<Piece>& pieces)
     if (auto status = moveSections (t, placed, newBars); ! status) return status;
 
     // Last, because everything has just been put on the beats where it belongs.
-    if (! songtime::hasOneTempo (t.project.edit())) songtime::setTempos (t.project, moveTempos (t.project.edit(), placed));
+    if (! songtime::hasOneTempo (t.project.edit()))
+        if (auto status = songtime::setTempos (t.project, moveTempos (t.project.edit(), placed)); ! status) return status;
     if (newBars.changes() != t.project.bars().changes()) songtime::setMeters (t.project, newBars);
     return Ok {};
 }

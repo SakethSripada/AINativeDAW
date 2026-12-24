@@ -99,6 +99,9 @@ TEST_CASE_METHOD (Player, "another clip is only looped once the round has ended"
     // Its clip goes: the whole song is what is left.
     edit ("clip.delete(c2)");
     CHECK (transport.loopRange() == Transport::Range { 0, 2 * bar });
+    CHECK (transport.loopMode() == LoopMode::song);
+    REQUIRE (session.undo());
+    CHECK (transport.loopMode() == LoopMode::clip);
 }
 
 TEST_CASE_METHOD (Player, "with the loop off playback ends with the song and goes back", "[engine][transport][loop]")

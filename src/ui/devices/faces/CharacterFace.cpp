@@ -72,15 +72,15 @@ void CharacterFace::layOut (Page page, juce::Point<int> size)
     putComponent (curve, { 630, 80, 158, 158 });
 
     putGroup ({ 12, 248, 383, 98 }, "Level");
-    putKnobs ({ 16, 317, 375, 0 }, Knob::Size::normal, { "threshold", "ratio", "makeup", "color" });
+    putKnobs ({ 16, 317, 256, 0 }, Knob::Size::normal, { "threshold", "ratio", "color", "makeup" });
+    put ("autoMakeup", { 278, 288, 108, 22 });
     putGroup ({ 405, 248, 383, 98 }, "Time");
     putKnobs ({ 409, 317, 230, 0 }, Knob::Size::normal, { "attackTime", "releaseTime" });
     put ("autoRelease", { 654, 288, 120, 22 });
     putGroup ({ 12, 356, 776, 98 }, "What it listens to");
     sidechain.setWords ("Sound", "This track");
     putComponent (sidechain, { 24, 396, 230, 22 });
-    putKnobs ({ 280, 425, 200, 0 }, Knob::Size::normal, { "sidechainLowCut", "stereoLink" });
-    put ("autoMakeup", { 654, 396, 120, 22 });
+    putKnobs ({ 300, 425, 480, 0 }, Knob::Size::normal, { "sidechainLowCut", "stereoLink" });
 }
 
 void CharacterFace::refresh()

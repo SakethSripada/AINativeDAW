@@ -182,7 +182,7 @@ struct PanelShots
         Exporter exporter;
         ExportOptions options;
         options.file = root.getChildFile ("Song.wav");
-        ui::ExportPanel panel (exporter, {}, options, ui::ExportPanel::rangesIn (ui.view->state(), {}), 0);
+        ui::ExportPanel panel (exporter, {}, options, ui::ExportPanel::rangesIn (ui.view->state(), {}));
         panel.setSize (ui::ExportPanel::idealWidth, panel.idealHeight());
         save (panel, "export");
         return true;

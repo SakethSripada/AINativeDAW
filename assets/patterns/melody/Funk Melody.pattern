@@ -1,0 +1,9 @@
+kind = melody
+style = funk soul syncopated
+tempo = 104
+swing = 10%
+sound = Synth Brass
+key = C dorian
+chords = Cm7 F7 Cm7 F7
+
+G4@1:.25 Bb4@1.5:.25 C5@2:.4 Bb4@2.75:.25 G4@3:.4 F4@3.75:.25 Eb4@4.25:.25 | C5@1:.25 A4@1.5:.25 C5@2:.4 Eb5@2.75:.25 C5@3:.75 | G4@1:.25 Bb4@1.5:.25 C5@2:.4 Bb4@2.75:.25 G4@3:.4 F4@3.75:.25 Eb4@4.25:.25 | F4@1:.25 A4@1.5:.25 C5@2:.4 A4@2.75:.25 F4@3:.75

@@ -43,11 +43,11 @@ void ArrangementCanvas::collectPlaces()
 }
 
 //==============================================================================
-juce::Rectangle<float> ArrangementCanvas::areaOf (const ArrangementLayout::Row& row, const Block& block) const
+juce::Rectangle<float> ArrangementCanvas::areaOf (const ArrangementLayout::Row& row, const Block& block, const TimeAxis& axis) const
 {
     // Whole pixels: a soft edge on every clip costs time and looks blurred. The pixel between
     // two clips is the one of the grid line.
-    const int left = state.axis.pixelAt (block.start) + 1, right = state.axis.pixelAt (block.end);
+    const int left = axis.pixelAt (block.start) + 1, right = axis.pixelAt (block.end);
     const auto [top, bottom] = ArrangementLayout::heightsOf (row, block);
     return juce::Rectangle<int>::leftTopRightBottom (left, top - state.top(), juce::jmax (left + 1, right), bottom - state.top()).toFloat();
 }
@@ -58,6 +58,14 @@ int ArrangementCanvas::frame (double seconds)
     timeline.follow (state.axis.toX (workspace.transport.position()), workspace.transport.isPlaying());
     timeline.frame (seconds);
     offer.frame (seconds);
+
+    if (carried && carried->distance.isMoving())
+    {
+        repaintCarried();
+        carried->distance.step (seconds > 0 ? carrySteps.next (seconds) : 0.0, state.axis.ticksPerPixel * 0.5);
+        repaintCarried();
+    }
+    else carrySteps.rest();
 
     const bool isAnyLit = std::any_of (lights.begin(), lights.end(), [] (auto& l) { return l.second.isMoving(); });
     if (motion.isEmpty() && ! isAnyLit) motionSteps.rest();
@@ -85,7 +93,9 @@ int ArrangementCanvas::frame (double seconds)
 //==============================================================================
 void ArrangementCanvas::repaintBlock (const ArrangementLayout::Row& row, const Block& block)
 {
-    const auto area = areaOf (row, block);
+    auto area = areaOf (row, block);
+    if (block.take.count > 1)       // which is said beside a short one
+        area = area.withLeft (juce::jmin (area.getX(), (float) state.axis.pixelAt (block.takesIn.start))).withRight (juce::jmax (area.getRight(), (float) state.axis.pixelAt (block.takesIn.end)));
     if (area.getRight() >= 0.0f && area.getX() <= (float) getWidth()) repaint (area.getSmallestIntegerContainer().expanded (2));
 }
 
@@ -156,6 +166,17 @@ void ArrangementCanvas::clipsChanged()
         };
         forOnly (old, now, [&] (const Block& b) { auto& c = changes[ClipMotion::Key::of (b)]; c.before = &b; c.rowBefore = &drawnRows[i]; });
         forOnly (now, old, [&] (const Block& b) { auto& c = changes[ClipMotion::Key::of (b)]; c.now = &b; c.rowNow = &drawnRows[i]; });
+    }
+
+    // What a drag carries is at its place already, whatever the project says about it.
+    if (carried)
+    {
+        for (auto& [key, c] : changes)
+        {
+            if (c.before != nullptr) repaintBlock (*c.rowBefore, *c.before);
+            if (c.now != nullptr)    repaintBlock (*c.rowNow, *c.now);
+        }
+        return;
     }
 
     std::vector<ClipMotion::Change> moved;
@@ -384,17 +405,11 @@ void ArrangementCanvas::mouseDoubleClick (const juce::MouseEvent& e)
 
     if (const auto hit = layout.hitTest (p, state.axis))
     {
-        Destination to { .view = workspace.viewFor (row->track), .track = row->track, .clip = hit.block->clip };
-        if (const auto* clip = workspace.scene.clip (hit.block->clip); clip != nullptr && ! clip->audio)
-        {
-            // Where the pointer is in the clip, or what is heard while it plays.
-            const auto at = workspace.positionInPattern (clip->pattern).value_or (state.axis.toTicks (e.x) - clip->start + clip->offset);
-            to.range = { at, at };
-        }
-        return workspace.open (to);
+        if (onOpenClip) onOpenClip (hit.block->clip, state.axis.toTicks (e.position.x));
+        return;
     }
 
-    // The clip that the editors offer is made by its first note.
+    // The clip that the editors offer is written there, not drawn.
     const auto offered = newClipArea();
     if (const auto place = offered && offered->contains (e.position) ? std::nullopt : stampAt (e.position, e.mods, true))
     {

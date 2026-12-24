@@ -18,7 +18,7 @@ inline const juce::Identifier section     { "DAW_SECTION" };
 
 inline const juce::Identifier ref         { "dawRef" };         // on tracks, devices, patterns and clips
 inline const juce::Identifier patternRef  { "dawPattern" };     // on clips
-inline const juce::Identifier chanceLength { "dawChanceLength" };   // on patterns that were lengthened: their chances fall alike every so many ticks
+inline const juce::Identifier chanceLength { "dawChanceLength" };   // on patterns that were lengthened: the lengths they had, the last one first. See Patterns.cpp
 inline const juce::Identifier chanceClip  { "dawChanceClip" };     // on clips cut off another: the clip whose chances they go on with
 inline const juce::Identifier rootPitch   { "dawRoot" };        // on tracks
 inline const juce::Identifier chokedBy    { "dawChoke" };       // on tracks: the id of the track that cuts them off
@@ -82,6 +82,7 @@ inline const juce::Identifier keepsPitch  { "dawKeepsPitch" };   // when the spe
 inline const juce::Identifier stretch     { "dawStretch" };      // drums, voice or song; found out without it
 inline const juce::Identifier handOver    { "dawHandOver" };     // on the equalizer of a handover; see MashupCommands
 inline const juce::Identifier isFreeze    { "dawIsFreeze" };     // plays in place of what the track has; see RenderCommands
+inline const juce::Identifier sendsMuted  { "dawSendsMuted" };   // on a send, while only what it goes to is rendered
 inline const juce::Identifier isFrozen    { "dawIsFrozen" };     // on the track
 inline const juce::Identifier restsFrozen { "dawRestsFrozen" };  // on clips and devices that a frozen track goes without
 inline const juce::Identifier loops       { "dawLoops" };
@@ -113,6 +114,7 @@ inline const juce::Identifier loopAt      { "loopAt" };
 // How the song is looked at, on the project. See model/SongView.h.
 inline const juce::Identifier songGrid    { "songGrid" };
 inline const juce::Identifier cutsBelow   { "cutsBelow" };
+inline const juce::Identifier movesAutomation { "movesAutomation" };
 inline const juce::Identifier foldedGroups { "foldedGroups" };
 
 inline const juce::Identifier name        { "name" };

@@ -19,8 +19,9 @@ void GrainDelayFace::layOut (Page page, juce::Point<int> size)
     const bool isDocked = page == Page::docked;
     const int edgeOf = isDocked ? 8 : 12, y = isDocked ? 36 : 48, h = isDocked ? 22 : 24;
     put ("sync", { edgeOf, y, 64, h });
-    put ("delayNote", { edgeOf + 74, y, 170, h });
-    put ("time", { edgeOf + 254, y + (h - ParameterSlider::height) / 2, 150, ParameterSlider::height });
+    wasSynced = device.isOn ("sync");
+    if (wasSynced || page == Page::full) put ("delayNote", { edgeOf + 74, y, 170, h });
+    if (! wasSynced || page == Page::full) put ("time", { edgeOf + (page == Page::full ? 254 : 74), y + (h - ParameterSlider::height) / 2, 170, ParameterSlider::height });
     put ("freeze", { size.x - edgeOf - 88, y, 88, h });
     stream.setHasLabels (! isDocked);
 
@@ -51,6 +52,7 @@ void GrainDelayFace::layOut (Page page, juce::Point<int> size)
 
 void GrainDelayFace::refresh()
 {
+    if (device.isOn ("sync") != wasSynced && getWidth() > 0) resized();
     DeviceFace::refresh();
     setUsed ("delayNote", device.isOn ("sync"));
     setUsed ("time", ! device.isOn ("sync"));

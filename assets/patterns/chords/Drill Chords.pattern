@@ -1,0 +1,8 @@
+kind = chords
+style = drill uk sliding
+tempo = 142
+sound = Human Pad
+key = Cm
+chords = Cm Ab Fm Gm
+
+[C3 G3 Eb4]@1:3.8v74 | [C3 Ab3 Eb4]@1:3.8v74 | [C3 Ab3 F4]@1:3.8v74 | [D3 G3 D4]@1:3.8v74

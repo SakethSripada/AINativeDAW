@@ -1,7 +1,9 @@
 #include "ScanProcess.h"
 #include "plugins/PluginFormats.h"
+#include "plugins/PluginCode.h"
 #include <condition_variable>
 #include <csignal>
+#include <cstdlib>
 #include <mutex>
 #include <thread>
 
@@ -33,9 +35,26 @@ void crashQuietly()
    #if JUCE_WINDOWS
     SetErrorMode (SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
     SetUnhandledExceptionFilter ([] (EXCEPTION_POINTERS*) -> LONG { TerminateProcess (GetCurrentProcess(), 1); return EXCEPTION_EXECUTE_HANDLER; });
+
+    // A plugin that gives up by itself doesn't get there. The system would first write a report, and hold the process open meanwhile.
+    _set_abort_behavior (0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+    std::signal (SIGABRT, [] (int) { TerminateProcess (GetCurrentProcess(), 1); });
    #else
     for (const int signal : { SIGFPE, SIGILL, SIGSEGV, SIGBUS, SIGABRT }) std::signal (signal, [] (int) { _exit (1); });
    #endif
+}
+
+/** JUCE takes each byte of an LV2 plugin's texts for a letter, which breaks every accent. */
+juce::String readAgain (const juce::String& text)
+{
+    std::string bytes;
+    for (auto c = text.getCharPointer(); ! c.isEmpty(); ++c)
+    {
+        if (*c > 0xff) return text;
+        bytes += (char) *c;
+    }
+
+    return juce::CharPointer_UTF8::isValidString (bytes.c_str(), (int) bytes.size()) ? juce::String::fromUTF8 (bytes.c_str(), (int) bytes.size()) : text;
 }
 
 int processNumber()
@@ -138,7 +157,13 @@ private:
             if (examined != nullptr) examined->findAllTypesForFile (found, file);
             juce::XmlElement answer (foundTag);
             answer.setAttribute ("id", id);
-            for (auto* d : found) answer.addChildElement (d->createXml().release());
+            if (examined != nullptr && found.isEmpty()) answer.setAttribute ("detail", whyNothingIn (*examined, file));
+            for (auto* d : found)
+            {
+                if (d->pluginFormatName == "LV2") d->manufacturerName = readAgain (d->manufacturerName);
+                answer.addChildElement (d->createXml().release());
+            }
+
             sendMessageToCoordinator (toMessage (answer));
         };
 
@@ -212,6 +237,7 @@ private:
     static Answer read (const juce::XmlElement& xml)
     {
         Answer result;
+        result.detail = xml.getStringAttribute ("detail");
         for (auto* e : xml.getChildIterator())
             if (juce::PluginDescription d; d.loadFromXml (*e)) result.found.push_back (d);
         return result;

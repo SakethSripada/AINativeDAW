@@ -11,7 +11,7 @@ using Catch::Approx;
 namespace
 {
 /** A plugin in which sound and settings live apart, as in most VST3 and LV2 plugins: a new value waits until
-    the next block of sound, and what is saved is what the sound has. */
+    the next block of sound, and so do restored settings. What is saved is what the sound has. */
 class LatePlugin final : public juce::AudioPluginInstance
 {
 public:
@@ -35,12 +35,13 @@ public:
 
     void processBlock (juce::AudioBuffer<float>& audio, juce::MidiBuffer&) override
     {
+        if (hasArrived.exchange (false)) heard = arrived;
         if (knob->isNew.exchange (false)) heard = knob->value;
         audio.applyGain (heard);
     }
 
     void getStateInformation (juce::MemoryBlock& data) override             { const float v = heard; data.replaceAll (&v, sizeof (v)); }
-    void setStateInformation (const void* data, int) override               { float v = 0; std::memcpy (&v, data, sizeof (v)); heard = v; knob->value = v; }
+    void setStateInformation (const void* data, int) override               { float v = 0; std::memcpy (&v, data, sizeof (v)); arrived = v; hasArrived = true; knob->value = v; }
 
     const juce::String getName() const override                             { return "Late"; }
     void fillInPluginDescription (juce::PluginDescription& d) const override { d = describe(); }
@@ -72,7 +73,8 @@ private:
     };
 
     Knob* knob = nullptr;
-    float heard = 1;
+    float heard = 1, arrived = 1;
+    std::atomic<bool> hasArrived { false };
 };
 
 struct Fixture : test::EngineFixture
@@ -112,6 +114,18 @@ TEST_CASE_METHOD (Fixture, "a value set while nothing plays is in the saved song
     CHECK (savedIn (session.project()) == Approx (0.25f));
 }
 
+TEST_CASE_METHOD (Fixture, "a song that is opened and saved without playing keeps its plugins' settings", "[plugins]")
+{
+    run ("d1.Amount = '@0.25'");
+    juce::TemporaryFile file (projectfile::extension);
+    REQUIRE (projectfile::save (session.project(), file.getFile()));
+
+    auto opened = projectfile::open (*engine, file.getFile());
+    REQUIRE (opened);
+    (*opened)->edit().flushState();
+    CHECK (savedIn (**opened) == Approx (0.25f));
+}
+
 TEST_CASE_METHOD (Fixture, "undo of a plugin's settings isn't overtaken by a value that still waits", "[plugins]")
 {
     auto& plugin = dynamic_cast<te::ExternalPlugin&> (*session.project().device (1));
@@ -125,7 +139,7 @@ TEST_CASE_METHOD (Fixture, "undo of a plugin's settings isn't overtaken by a val
     // Changed by automation or a modulator a moment ago, and not heard yet.
     plugin.getAutomatableParameterByID ("amount")->setParameter (0.1f, juce::sendNotificationSync);
     REQUIRE (session.undo());
-    juce::MemoryBlock settings = commands::settingsOf (plugin);
+    juce::MemoryBlock settings = plugin.getSettings();
     float now = 0;
     settings.copyTo (&now, 0, sizeof (now));
     CHECK (now == Approx (0.5f));

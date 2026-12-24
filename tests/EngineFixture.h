@@ -1,7 +1,7 @@
 #pragma once
 
 #include "devices/DevicePlugin.h"
-#include "engine/EngineHost.h"
+#include "TestEngine.h"
 #include "model/Project.h"
 #include <catch2/catch_test_macros.hpp>
 #include <mutex>
@@ -66,7 +66,7 @@ struct RenderSettings
 
 struct EngineFixture
 {
-    std::unique_ptr<te::Engine> engine = createEngine ("AINativeDAW-tests");
+    std::unique_ptr<te::Engine> engine = createTestEngine();
 
     EngineFixture()     { engine->getPluginManager().createBuiltInType<NoteProbe>(); }
 

@@ -1,0 +1,9 @@
+kind = melody
+style = rnb r&b slow soul
+tempo = 72
+swing = 20%
+sound = Still Vibes
+key = Cm
+chords = Abmaj7 Gm7 Cm7 Fm7
+
+Eb5@1:.5 D5@1.5:.25 C5@1.75:.75 Ab4@3:.5 Bb4@3.5:1 | D5@1:.5 C5@1.5:.25 Bb4@1.75:.75 G4@3:1.5 | Eb5@1:.5 D5@1.5:.25 C5@1.75:.75 G4@3:.5 Bb4@3.5:1 | C5@1:.5 Bb4@1.5:.25 Ab4@1.75:.75 F4@3:1.75

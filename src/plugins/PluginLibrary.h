@@ -28,6 +28,7 @@ struct Blocked
     juce::String name, file, format;
     Reason reason = Reason::crashed;
     juce::Time since;
+    juce::String detail {};                             // what the system said about it, if it said something
 
     /** "crashed while it was examined". */
     std::string explanation() const;
@@ -136,10 +137,12 @@ private:
         std::optional<Blocked::Reason> problem;
         juce::Time when;
         juce::StringArray plugins;                      // the identifiers of what is in it
+        juce::String detail {};                         // of the problem
     };
 
     te::Engine& engine;
     std::shared_ptr<Scan> scan;
+    std::shared_ptr<bool> isAlive = std::make_shared<bool> (true);
     ScanResult result;
     juce::FileSearchPath folders;
 
@@ -155,14 +158,21 @@ private:
     };
 
     std::map<juce::String, Refused> refused;            // by identifier
+
+    /** What a search found out and isn't in the file yet: records of files, none for one that is gone, and
+        plugins that were refused before their update. */
+    std::map<juce::String, std::optional<Examined>> news;
+    std::set<juce::String> pardoned;
     ScanProgress state;
 
     ScanResult search (const ScanOptions&, const juce::FileSearchPath& more, const std::function<bool()>& shouldStop);
     void finish (ScanResult);
-    void load();
-    void save() const;
+    juce::File file() const;
+    void change (const std::function<void()>& edit);
+    void read();
+    void write();
     std::unique_ptr<juce::AudioPluginInstance> create (const juce::PluginDescription&, double sampleRate, int blockSize, juce::String& error);
-    void reviveMissing();
+    void reviveMissing (bool alsoFailed);
 
     static juce::String keyOf (const Examined& e)       { return e.format + ":" + e.file; }
 };

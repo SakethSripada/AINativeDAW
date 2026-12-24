@@ -18,7 +18,7 @@ std::vector<te::Track*> sourcesOf (const Project& project, const te::Track& trac
             sources.push_back (source);
 
     if (const auto* output = outputs::playedBy (track))
-        if (auto* plugin = output->findSource().plugin; plugin != nullptr && plugin->getOwnerTrack() != nullptr) sources.push_back (plugin->getOwnerTrack());
+        if (auto* source = output->findSourceTrack()) sources.push_back (source);
 
     // A device moved by a follower hears what that listens to.
     for (auto* plugin : track.pluginList)

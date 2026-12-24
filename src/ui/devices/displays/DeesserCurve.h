@@ -12,7 +12,8 @@ public:
     explicit DeesserCurve (ShownDevice& d) : DeviceDisplay (d)      { keepLayers (0.10f); }
 
     void refresh() override;
-    void setHasLabels (bool l)              { if (std::exchange (hasLabels, l) != l) repaint(); }
+    float mostOfTones() const               { return *std::max_element (tones.begin(), tones.end()); }
+    void setHasLabels (bool l)              { if (std::exchange (hasLabels, l) != l) resized(); }
 
 private:
     static constexpr float deepest = -26.0f;
@@ -21,7 +22,12 @@ private:
 
     float xOf (double hz) const;
     float yOf (float db) const              { return juce::jlimit (0.0f, (float) getHeight(), 6.0f + db / deepest * ((float) getHeight() - 6.0f)); }
+    std::array<float, 96> tones {};         // taken out at each frequency, for the mode that looks for them
+
+    bool isSpectral() const;
+    bool readTones();
     juce::Path pathFor (float reduction) const;
+    juce::Path pathOfTones() const;
 
     std::vector<Handle> handles() const override;
     void drawGround (juce::Graphics&) override;

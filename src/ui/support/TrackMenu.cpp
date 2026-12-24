@@ -1,7 +1,7 @@
 #include "TrackMenu.h"
 #include "ui/support/Actions.h"
-#include "ui/support/TrackActions.h"
 #include "ui/support/Prompt.h"
+#include "ui/support/TrackActions.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/Surface.h"
 #include "ui/theme/TrackColors.h"

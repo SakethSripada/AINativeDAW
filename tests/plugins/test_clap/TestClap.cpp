@@ -8,6 +8,7 @@
 #include <cstring>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 /** Two plugins that answer with plain numbers, so that tests can tell what reached them.
@@ -19,7 +20,8 @@
     where it is in the song. It has both only after the host chose its second layout. Its state holds a
     number that no parameter shows, "secret".
 
-    With the shape Square, Test Tone gets a third parameter, "Width".
+    With the shape Square, Test Tone gets a third parameter, "Width". At its end the plugin sets its own Level
+    to 50 %, with zeros for the note in the event as some frameworks do.
 
     A file called crash..., hang... or fussy... misbehaves when it is opened, and with TEST_CLAP_CRASHES in the environment
     every plugin does when it is made. */
@@ -46,7 +48,7 @@ struct Plugin
 {
     clap_plugin plugin {};
     const clap_host* host = nullptr;
-    bool isTone = false, hasWidth = false, hasExtraPorts = false;
+    bool isTone = false, hasWidth = false, hasExtraPorts = false, wantsHalf = false;
     double values[3] {};
     int secret = 0;
     double tuning = 0;
@@ -72,6 +74,7 @@ struct Plugin
             const auto& p = reinterpret_cast<const clap_event_param_value&> (e);
             if (const int i = placeOf (p.param_id); i >= 0) values[i] = p.value;
             if (p.param_id == secretUp && p.value > 0.5) ++secret;
+            if (p.param_id == widthParam.id && p.value > 0.99) wantsHalf = true;
             if (p.param_id == shape && (p.value > 1.5) != hasWidth) host->request_callback (host);
         }
         else if (e.type == CLAP_EVENT_NOTE_ON)
@@ -90,6 +93,14 @@ struct Plugin
         }
     }
 };
+
+void tellLevel (Plugin& s, const clap_output_events* out)
+{
+    if (! std::exchange (s.wantsHalf, false)) return;
+    s.values[0] = 0.5;
+    const clap_event_param_value e { { sizeof (e), 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_PARAM_VALUE, 0 }, level, nullptr, 0, 0, 0, 0, 0.5 };
+    out->try_push (out, &e.header);
+}
 
 Plugin& self (const clap_plugin* p)         { return *static_cast<Plugin*> (p->plugin_data); }
 
@@ -144,6 +155,7 @@ clap_process_status CLAP_ABI process (const clap_plugin* p, const clap_process* 
     }
 
     for (; next < numEvents; ++next) s.take (*c->in_events->get (c->in_events, next));
+    tellLevel (s, c->out_events);
     return CLAP_PROCESS_CONTINUE;
 }
 
@@ -237,9 +249,10 @@ constexpr clap_plugin_params params
         *value = std::atof (text) / 100.0;
         return true;
     },
-    [] (const clap_plugin* p, const clap_input_events* in, const clap_output_events*)
+    [] (const clap_plugin* p, const clap_input_events* in, const clap_output_events* out)
     {
         for (std::uint32_t i = 0; i < in->size (in); ++i) self (p).take (*in->get (in, i));
+        tellLevel (self (p), out);
     }
 };
 

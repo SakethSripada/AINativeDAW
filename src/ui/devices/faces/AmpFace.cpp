@@ -40,9 +40,9 @@ void AmpFace::layOut (Page page, juce::Point<int> size)
 
     if (page == Page::simple)
     {
-        putComponent (rig, { 12, 80, 500, 266 });
-        putComponent (tubes, { 522, 80, 326, 128 });
-        putComponent (tone, { 522, 218, 326, 128 });
+        putComponent (rig, { 12, 80, 420, 266 });
+        putComponent (tubes, { 442, 80, 406, 128 });
+        putComponent (tone, { 442, 218, 406, 128 });
         panel = { 12, 356, 836, 138 };
         put ("bright", { 28, 456, 74, 22 });
         putKnobs ({ 116, 459, 724, 0 }, Knob::Size::large, { "gain", "bass", "middle", "treble", "presence", "master" });

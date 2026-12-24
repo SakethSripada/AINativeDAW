@@ -1,5 +1,6 @@
 #include "CompressorHistory.h"
 #include "dsp/dynamics/GainComputer.h"
+#include "ui/devices/displays/Ring.h"
 #include "ui/theme/DeviceSurface.h"
 
 namespace daw::ui
@@ -37,10 +38,7 @@ void CompressorHistory::resized()
     if (hasPlayed)
     {
         // The newest stay at the right edge while the page changes.
-        std::vector<Point> kept (count);
-        for (std::size_t i = 0; i < juce::jmin (count, points.size()); ++i) kept[count - 1 - i] = points[(next + points.size() - 1 - i) % points.size()];
-        points = std::move (kept);
-        next = 0;
+        keepNewest (points, next, count);
     }
     else
     {
@@ -150,7 +148,7 @@ void CompressorHistory::draw (juce::Graphics& g)
 
     // 24 decibels reach the floor, so that the first few can be seen well.
     trace ([&] (const Point& p) { return juce::jlimit (0.0f, bottom, p.reduction / 24.0f * bottom); }, 0.0f);
-    fill (juce::Colour (0x2effa65c), 0.0f, juce::Colour (0x9eff9650), bottom * 0.5f);
+    fill (juce::Colour (0x20ffa65c), 0.0f, juce::Colour (0x70ff9650), bottom * 0.5f);
     g.setColour (color::reduction.withMultipliedAlpha (strength));
     g.strokePath (line, juce::PathStrokeType (1.6f));
 

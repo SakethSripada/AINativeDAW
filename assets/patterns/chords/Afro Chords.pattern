@@ -1,0 +1,9 @@
+kind = chords
+style = afro afrobeats amapiano
+tempo = 110
+swing = 8%
+sound = Nylon
+key = C
+chords = F G Em Am
+
+[F3 A3 C4]@1.75:.4v80 [F3 A3 C4]@2.5:.4v74 [F3 A3 C4]@3.5:.4v80 [F3 A3 C4]@4.25:.4v72 | [D3 G3 B3]@1.75:.4v80 [D3 G3 B3]@2.5:.4v74 [D3 G3 B3]@3.5:.4v80 [D3 G3 B3]@4.25:.4v72 | [E3 G3 B3]@1.75:.4v80 [E3 G3 B3]@2.5:.4v74 [E3 G3 B3]@3.5:.4v80 [E3 G3 B3]@4.25:.4v72 | [E3 A3 C4]@1.75:.4v80 [E3 A3 C4]@2.5:.4v74 [E3 A3 C4]@3.5:.4v80 [E3 A3 C4]@4.25:.4v72

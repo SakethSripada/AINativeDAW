@@ -1,6 +1,7 @@
 #pragma once
 
 #include "EngineFixture.h"
+#include "PendingMessages.h"
 #include "commands/Query.h"
 
 namespace daw::test
@@ -50,11 +51,7 @@ struct SessionFixture : EngineFixture
     }
 
     /** Runs what the engine puts off, such as writing values back into the project. */
-    static void runMessages (int milliseconds = 60)
-    {
-        juce::Timer::callAfterDelay (milliseconds, [] { juce::MessageManager::getInstance()->stopDispatchLoop(); });
-        juce::MessageManager::getInstance()->runDispatchLoop();
-    }
+    static void runMessages (int milliseconds = 60)     { test::handleMessagesFor (milliseconds); }
 
     /** What would be saved now. */
     juce::ValueTree flushed()

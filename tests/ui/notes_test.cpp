@@ -33,7 +33,7 @@ struct Keys : UiFixture
         return { juce::roundToInt (s.axis.toX (t)), s.rows.yOf (pitch) - s.top() + s.rows.height / 2 };
     }
 
-    static constexpr int left = juce::ModifierKeys::leftButtonModifier, alt = left | juce::ModifierKeys::altModifier, shift = left | juce::ModifierKeys::shiftModifier;
+    static constexpr int left = juce::ModifierKeys::leftButtonModifier, shift = left | juce::ModifierKeys::shiftModifier;
 };
 }
 
@@ -88,7 +88,7 @@ TEST_CASE_METHOD (Keys, "canceling a drag gives the notes and the selection back
     CHECK (selection().hasNote ({ 1, 1, 0, 60 }));
 }
 
-TEST_CASE_METHOD (Keys, "Shift copies, an edge resizes, Alt changes velocity", "[ui][notes][gesture]")
+TEST_CASE_METHOD (Keys, "Shift copies, an edge resizes, another key changes velocity", "[ui][notes][gesture]")
 {
     drag (grid(), at (beat / 2, 60), at (4 * beat + beat / 2, 60), shift);
     REQUIRE (notes().size() == 4);
@@ -98,7 +98,7 @@ TEST_CASE_METHOD (Keys, "Shift copies, an edge resizes, Alt changes velocity", "
     drag (grid(), edge, edge.translated (40, 0));
     CHECK (notes()[0].length == beat + beat / 2);
 
-    drag (grid(), at (beat / 2, 60), at (beat / 2, 60).translated (0, 30), alt);
+    drag (grid(), at (beat / 2, 60), at (beat / 2, 60).translated (0, 30), leavesGrid);
     CHECK (notes()[0].velocity == 80);
     CHECK (notes()[0].start == 0);
 }
@@ -142,7 +142,7 @@ TEST_CASE_METHOD (Keys, "folded rows move notes along the scale", "[ui][notes]")
 
 TEST_CASE_METHOD (Keys, "a marquee selects what it touches", "[ui][notes]")
 {
-    drag (grid(), at (3 * beat + 300, 69), at (beat + 100, 63), left | juce::ModifierKeys::commandModifier | juce::ModifierKeys::ctrlModifier);
+    drag (grid(), at (3 * beat + 300, 69), at (beat + 100, 63), left | juce::ModifierKeys::commandModifier);
     CHECK (selection().notes().size() == 2);
     CHECK (notes().size() == 3);
 

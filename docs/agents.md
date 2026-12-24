@@ -45,6 +45,14 @@ address.
 the same things since, and otherwise says what else they changed. An agent can undo only its
 own latest change.
 
+`listen` with `show='mixer'` answers with one line, for a quick check while mixing:
+
+```text
+r12 bars 9..17: -13.8 LUFS, short-term max -11.9, true peak -1.0 | fader/peak/LUFS: t1 Kick -3.0/-6.2/-18.1; t2 Bass -4.0/0.8/-17.0; master 0.0/-1.0/-13.8 | reduction, most: d9 Limiter on master -3.1 | over 0 dB: t2 +0.8
+```
+
+`width` is a property of tracks, groups and the master, as in `t2.width = 60%`; a Utility does it.
+
 `listen` measures tracks after their faders and those of their groups. It leaves out what a group's
 own devices do, so the shares are close rather than exact. Masking is an estimate from levels in
 third octaves, not a model of hearing. Only tracks with at least 1 % of the energy count as covered.
@@ -61,6 +69,7 @@ sound.use('Pure Sub', on=b)                               # another sound for th
 `read("sounds('warm piano', kind=keys)")` finds everything a track can play: presets, recordings, instruments and
 plugins, the best first. Kinds are drums, bass, keys, synth, strings, brass, voice, textures and effects. A name is
 enough wherever only one sound has it; the list shows the id of the others, such as `wavetable/Glass Bell`.
+`sound.favorite('Glass Bell')` marks what the user likes, plugins, effects and files too, and `sounds(kind=favorites)` lists it.
 `sound.use` returns the instrument, and `instead=` says which one goes if a track has several. An effect goes on a
 track with `device.add(t1, 'reverb', preset='...')`.
 
@@ -72,6 +81,22 @@ clip.add(k, at=1, len=8bar, loop=1bar, notes='kick: 1 2.75 3.5; snare(v110): 2 4
 ```
 
 `read('song')` says for each track what `kind` it is (drums, melodic, audio, return, empty) and which `sound` it plays.
+
+## Ready patterns
+
+```
+k = sound.add('Warehouse Sunday Kit')
+pattern.use('House Beat', at=1, len=8bar, on=k)           # on a track that is there, or a group of drums
+pattern.use('House Fill', at=8, on=k)                     # in place of the beat in this bar
+pattern.use('House Bass Line', at=1, len=8bar)            # on a new track that suits it, in the song's key
+```
+
+`read("ready('house')")` lists them: 14 styles, each with a beat, a variation of it, a fill, a bass line, chords and a
+melody that fit each other. `kind=drums`, `bass`, `chords` or `melody` asks for one of these. The notes are ordinary
+notes from then on. They are text files in `assets/patterns`, described in `src/library/ReadyPatterns.h`.
+
+For a whole project written this way, with sections, automation, sends and a master, see `assets/demo` and
+`assets/templates`. `daw-headless --script <file>` opens one.
 
 ## Clips
 
@@ -129,6 +154,7 @@ track that move it; `preset.save([d1, d3], ...)` saves exactly those devices.
 plugin.scan()                                             # looks for plugins while work goes on; read('plugins.scan') says how far it is
 d = device.add(t1, 'surge xt')                            # by any part of the name; 'surge xt clap' asks for one format
 d.'Filter 1 Cutoff' = 800Hz                               # in the plugin's own words; '@0.5' is a position from 0 to 1
+mod.route(m, d.'Filter 1 Cutoff', 30%)                    # the same name for automation and modulation
 plugin.preset(d, 'Warm Pad')                              # a program or a saved preset; read('d1.presets') lists them
 device.output(d, 'Snare')                                 # one of its outputs on a track of its own
 d.mpe = on                                                # slides, fine tuning and pan of single notes, if the plugin understands MPE
@@ -160,7 +186,9 @@ the song is empty, or with `tempo=on`.
 ```
 clip.move(c3, to=5, over=cut)                             # takes away what it covers on its track; without it both play
 clip.cutUnder([c3, c4])                                   # the same for clips that are there already
-d = clip.split(c1, at=8); clip.unique(d)                  # the last bar gets notes of its own
+d = clip.split(c1, at=8, own=on)                          # the last bar gets notes of its own
+clip.move(c3, to=9, automation=on)                        # with what the track's automation does meanwhile; clip.copy too
+automation.copy(t1.vol, bars=1..5, to=9)                  # repeats a curve; on=t2.vol copies it to another value
 track.isolate(t2)                                         # hear only this track, and again to bring back the solos before
 track.unsolo()
 track.ungroup(t5)                                         # its clips become clips of the tracks in it

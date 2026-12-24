@@ -23,6 +23,7 @@ const std::vector<ActionInfo>& allActions()
         { Action::openProject,       "Open...",              "File",    { key ('o', ctrl) } },
         { Action::save,              "Save",                 "File",    { key ('s', ctrl) }, true },
         { Action::saveAs,            "Save as...",           "File",    { key ('s', ctrl | shift) } },
+        { Action::saveAsTemplate,    "Save as template...",  "File",    {} },
         { Action::collectFiles,      "Copy audio into project folder", "File", {}, true },
         { Action::locateFiles,       "Locate missing files...", "File", {} },
         { Action::exportAudio,       "Export...",            "File",    { key ('e', ctrl | shift) }, true },
@@ -59,6 +60,8 @@ const std::vector<ActionInfo>& allActions()
         { Action::showAutomation,    "Automation",           "Track",   { key ('a') } },
         { Action::freezeTrack,       "Freeze",               "Track",   {}, true },
         { Action::renderTrack,       "Render to a new track", "Track",  {} },
+        { Action::showTouched,       "Automate the last control", "Track", { key ('a', shift) } },
+        { Action::writeAutomation,   "Write automation while playing", "Track", { key ('w') } },
         { Action::previousTrack,     "Previous track",       "Track",   { key (K::upKey, ctrl) }, true },
         { Action::nextTrack,         "Next track",           "Track",   { key (K::downKey, ctrl) } },
 
@@ -101,6 +104,7 @@ const std::vector<ActionInfo>& allActions()
         { Action::zoomToFit,         "Zoom to fit",          "View",    { key ('z', shift) } },
 
         { Action::showHints,         "Show hints again",     "Help",    {} },
+        { Action::openDemo,          "Open the demo song",   "Help",    {} },
         { Action::soundCredits,      "Sound credits...",     "Help",    {} },
 
         { Action::motionPace,        "Pace of motion",       "",        { key ('m', ctrl | juce::ModifierKeys::altModifier) } },

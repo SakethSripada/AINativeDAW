@@ -5,11 +5,24 @@ namespace daw::dsp::fm
 {
 namespace
 {
-/** How many sidebands to a side are louder than -80 dB when a sine turns the phase of another. */
-double sidebandsOf (double radians)
+/** How far the sidebands reach that are louder than -80 dB. When a sine turns the phase of another by some
+    radians, there are radians + 4.3 * radians ^ 0.4 of them to a side. The two parts are kept apart, because
+    a weaker modulation then needs one power for all that modulate together. */
+struct Reach
 {
-    return radians < 1.0e-3 ? radians * 1000.0 : radians + 4.3 * std::pow (radians, 0.4);
-}
+    static double root (double x)               { return std::pow (x, sidebandPower); }
+
+    double straight = 0, bent = 0;
+
+    void add (double radians, double rootOfRadians, double hz)
+    {
+        // Next to nothing has no sidebands.
+        straight += hz * (radians < 1.0e-3 ? radians * 1000.0 : radians);
+        bent += radians < 1.0e-3 ? 0.0 : hz * 4.3 * rootOfRadians;
+    }
+
+    double at (double share, double rootOfShare) const      { return straight * share + bent * rootOfShare; }
+};
 
 /** The strongest feedback, in cycles, whose overtones are gone before they reach the limit. */
 double cleanFeedback (double harmonicsBelowLimit)
@@ -35,12 +48,16 @@ FmSound::Bandwidths FmSound::limitModulation (const VoiceContext& c, bool isFirs
     // How fast the phase of each operator runs at most, and how far up its spectrum reaches.
     std::array<double, numOperators> speeds, widths, depths;
     std::array<int, numOperators> waveOf, levels;
+    std::array<std::array<double, numOperators>, numOperators> roots {};         // of how deep each connection is
 
     for (std::size_t i = 0; i < speeds.size(); ++i)
     {
         speeds[i] = widths[i] = std::abs (operators[i].hz);
         waveOf[i] = shared.operators[i].wave;
         levels[i] = Wavetable::levelFor (speeds[i], limitFor (c, (int) i));
+
+        for (std::size_t by = 0; by < speeds.size(); ++by)
+            if (by != i && modulation[i][by].target > 0.0f) roots[i][by] = Reach::root (twoPi * (double) (modulation[i][by].target * peakOf (operators[by])));
     }
 
     // Overtones above this are the first to go where a waveform modulates another.
@@ -65,22 +82,23 @@ FmSound::Bandwidths FmSound::limitModulation (const VoiceContext& c, bool isFirs
         for (std::size_t by = 0; by < speeds.size(); ++by)
             depths[by] = by == i ? 0.0 : twoPi * (double) (to[by].target * peakOf (operators[by]));
 
-        const auto reachAt = [&] (double share)
+        const auto whole = [&]
         {
-            double sum = 0;
+            Reach sum;
             for (std::size_t by = 0; by < speeds.size(); ++by)
             {
                 if (depths[by] <= 0.0) continue;
                 const auto wave = waveReach (waveOf[by], levels[by]);
-                sum += sidebandsOf (depths[by] * share * wave.steepness / wave.highest) * speeds[by] * wave.highest;
+                sum.add (depths[by] * wave.steepness / wave.highest, roots[i][by] * wave.rootOfSteepness, speeds[by] * wave.highest);
             }
             return sum;
         };
 
-        double share = 1;
-        reach = reachAt (1);
+        double share = 1, rootOfShare = 1;
+        auto parts = whole();
+        reach = parts.at (1, 1);
 
-        for (bool isDuller = true; isDuller && reach > room; reach = reachAt (1))
+        for (bool isDuller = true; isDuller && reach > room; parts = whole(), reach = parts.at (1, 1))
         {
             isDuller = false;
             for (std::size_t by = 0; by < speeds.size(); ++by) if (depths[by] > 0.0) isDuller = makeDuller (by) || isDuller;
@@ -90,13 +108,16 @@ FmSound::Bandwidths FmSound::limitModulation (const VoiceContext& c, bool isFirs
         for (int round = 0; round < 4 && reach > room; ++round)
         {
             share *= room / reach;
-            reach = reachAt (share);
+            rootOfShare = Reach::root (share);
+            reach = parts.at (share, rootOfShare);
         }
 
         for (std::size_t by = 0; by < speeds.size(); ++by)
         {
             speed += depths[by] * share * speeds[by];
-            if (share < 1.0 && by != i) to[by].target *= (float) share;
+            if (share == 1.0 || by == i) continue;
+            to[by].target *= (float) share;
+            roots[i][by] *= rootOfShare;
         }
 
         if (auto& feedback = to[i]; feedback.target != 0.0f)

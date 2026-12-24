@@ -2,6 +2,7 @@
 
 #include "UiFixture.h"
 #include "ui/devices/SidechainChoice.h"
+#include "ui/devices/displays/ReductionDial.h"
 #include "ui/devices/displays/StepRows.h"
 #include "ui/devices/frame/DeviceWindow.h"
 #include <catch2/catch_test_macros.hpp>
@@ -69,16 +70,26 @@ struct FaceBench : UiFixture
         position = 0;
     }
 
-    /** Blocks of a steady tone, each followed by a refresh. */
-    void playTone (float amplitude, int blocks, const std::function<void()>& afterEach = {})
+    /** Blocks of a steady tone, each followed by a refresh. The device hears that the song plays if it does. `step` is the angle from one sample to the next. */
+    void playTone (float amplitude, int blocks, const std::function<void()>& afterEach = {}, float step = 0.05f)
     {
         auto& processor = *device().processor<dsp::Processor>();
         std::array<float, 512> left {}, right {};
         for (int i = 0; i < blocks; ++i)
         {
-            for (std::size_t n = 0; n < left.size(); ++n) left[n] = right[n] = amplitude * std::sin (0.05f * (float) (position + (int) n));
-            dsp::Block block { .left = left.data(), .right = right.data(), .numSamples = 512, .transport = { .beatsPerMinute = 120.0, .beatPosition = position / 24000.0, .isPlaying = true } };
-            processor.process (block);
+            for (std::size_t n = 0; n < left.size(); ++n) left[n] = right[n] = amplitude * std::sin (step * (float) (position + (int) n));
+            dsp::Block block { .left = left.data(), .right = right.data(), .numSamples = 512, .transport = { .beatsPerMinute = 120.0, .beatPosition = position / 24000.0, .isPlaying = transport.isPlaying() } };
+            // A note effect passes the sound by, so it gets a chord that is held from the start.
+            if (processor.changesNotes())
+            {
+                using Type = dsp::NoteEvent::Type;
+                const std::array chord { dsp::NoteEvent { .type = Type::on, .noteId = 1, .pitch = 60, .velocity = 0.8f }, dsp::NoteEvent { .type = Type::on, .noteId = 2, .pitch = 64, .velocity = 0.8f } };
+                if (i == 0 && transport.isPlaying()) block.events = chord;
+                std::array<dsp::NoteEvent, 256> written;
+                dsp::NoteOutput output (written);
+                processor.processNotes (block, output);
+            }
+            else processor.process (block);
             position += 512;
             frame->refresh();
             if (afterEach) afterEach();
@@ -102,6 +113,7 @@ inline void collectControls (juce::Component& root, juce::Component& parent, std
         if (! child->isVisible()) continue;
         const auto area = root.getLocalArea (child, child->getLocalBounds());
         if (auto* control = dynamic_cast<ui::ParameterControl*> (child)) placed.push_back ({ control->id, area });
+        else if (dynamic_cast<ui::ReductionDial*> (child) != nullptr)    placed.push_back ({ "the dial", area });
         else if (dynamic_cast<ui::DeviceDisplay*> (child) != nullptr)    placed.push_back ({ "a display", area });
         else if (dynamic_cast<ui::StepRows*> (child) != nullptr)         placed.push_back ({ "the steps", area });
         else if (dynamic_cast<ui::SidechainChoice*> (child) != nullptr)  placed.push_back ({ "sidechain", area });
@@ -122,7 +134,7 @@ inline void checkPlaces (juce::Component& root)
         for (std::size_t k = i + 1; k < placed.size(); ++k)
         {
             // A control may stand on a drawing, if it does so completely.
-            const auto isDrawing = [] (const PlacedControl& p) { return p.id == "a display"; };
+            const auto isDrawing = [] (const PlacedControl& p) { return p.id == "the dial" || p.id == "a display"; };
             if (isDrawing (placed[i]) != isDrawing (placed[k]) && (placed[i].area.contains (placed[k].area) || placed[k].area.contains (placed[i].area))) continue;
             INFO ("and " << placed[k].id << " at " << placed[k].area.toString());
             CHECK_FALSE (placed[i].area.intersects (placed[k].area));

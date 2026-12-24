@@ -3,6 +3,15 @@
 
 namespace daw::library
 {
+namespace
+{
+KeptSounds* theUsers = nullptr;
+}
+
+KeptSounds::~KeptSounds()                       { if (theUsers == this) theUsers = nullptr; }
+KeptSounds* KeptSounds::ofUser()                { return theUsers; }
+void KeptSounds::setOfUser()                    { theUsers = this; }
+
 bool KeptSounds::isFavorite (const std::string& id) const       { return std::ranges::find (marked, id) != marked.end(); }
 
 void KeptSounds::setFavorite (const std::string& id, bool shouldBe)

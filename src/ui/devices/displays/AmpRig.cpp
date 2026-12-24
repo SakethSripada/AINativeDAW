@@ -17,7 +17,7 @@ void AmpRig::refresh()
 
     const float now = device.workspace.transport.isPlaying() ? juce::jlimit (0.0f, 1.0f, 1.0f + (device.meter (1) + 6.0f) / 40.0f) : 0.0f;
     const float next = juce::jmax (now, loudness * 0.86f - 0.002f, 0.0f);
-    if (std::exchange (loudness, next) != next) repaint();
+    if (std::exchange (loudness, next) != next) repaint (cabinet().box.getSmallestIntegerContainer());
     DeviceDisplay::refresh();
 }
 
@@ -124,10 +124,12 @@ void AmpRig::drawShape (juce::Graphics& g)
     for (float x = middle.x; x < middle.x + c.radius; x += 6.0f) g.fillRect (juce::Rectangle<float> (x, middle.y - 0.5f, 3.0f, 1.0f));
 
     if (! hasLabels) return;
-    const auto line = getLocalBounds().reduced (10, 6).removeFromTop (14);
+    auto lines = getLocalBounds().reduced (10, 6);
+    g.setColour (color::text2);
+    drawText (g, "Microphone", TextStyle::small, lines.removeFromTop (14));
     g.setColour (color::text3);
-    drawText (g, "Right: mellow", TextStyle::small, line);
-    drawText (g, "Down: farther", TextStyle::small, line, juce::Justification::centredRight);
+    drawText (g, "right: mellow", TextStyle::small, lines.removeFromTop (14));
+    drawText (g, "down: farther", TextStyle::small, lines.removeFromTop (14));
 }
 
 void AmpRig::draw (juce::Graphics& g)

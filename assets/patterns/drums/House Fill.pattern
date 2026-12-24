@@ -1,0 +1,11 @@
+kind = drums
+role = fill
+style = house club four on the floor
+tempo = 124
+swing = 12%
+sound = Warehouse Sunday Kit
+
+kick(v112): 1 2 3
+clap(v104): 2 3 4 4.5 4.75
+snare(v80): 3 3.25 3.5 3.75 4:1v80-116*4
+openHat(v84): 1.5 2.5

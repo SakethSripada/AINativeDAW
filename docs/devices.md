@@ -116,7 +116,8 @@ fit it.
 **Organ** (`organ`). The 91 wheels turn all the time and are tuned as their gears make them, up to two cents
 off. A key joins its nine wheels wherever they are, one contact after the other, which is the click. A key
 that is bent leaves the wheels. Percussion only speaks when no other key is down. The numbers of drawbars
-are those that players write down: `888000000`.
+are those that players write down: `888000000`. One drawbar at full drive folds nothing back above -110 dB up to
+key 84; only the highest keys come up to -55 dB.
 
 **Rotary Speaker** (`rotary`) is the cabinet that belongs to it, and an effect like any other. Horn and drum
 turn the opposite way, and take their own time to change speed. The type Rotary of the Modulation device is

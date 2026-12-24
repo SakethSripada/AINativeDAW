@@ -1,4 +1,4 @@
-#include "engine/EngineHost.h"
+#include "../TestEngine.h"
 #include "engine/Transport.h"
 #include "commands/Session.h"
 #include <catch2/catch_test_macros.hpp>
@@ -13,7 +13,7 @@ constexpr notation::Ticks beat = notation::ticksPerBeat;
 
 struct Player
 {
-    std::unique_ptr<te::Engine> engine = createEngine ("AINativeDAW-tests");
+    std::unique_ptr<te::Engine> engine = test::createTestEngine();
     commands::Session session { createProject (*engine) };
     Transport transport { session.project() };
 };

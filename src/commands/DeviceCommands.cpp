@@ -4,11 +4,13 @@
 #include "commands/SynthCommands.h"
 #include "commands/Properties.h"
 #include "commands/Routing.h"
+#include "commands/TrackSound.h"
 #include "commands/SendCommands.h"
 #include "DeviceSettings.h"
 #include "DeviceText.h"
 #include "PluginCommands.h"
 #include "PresetCommands.h"
+#include "TrackSound.h"
 #include "devices/DevicePlugin.h"
 #include "sampled/InstrumentDevice.h"
 
@@ -83,18 +85,18 @@ PropertyInfo sampleSetting()
         },
         [] (Transaction& t, Ref ref, const std::string& text) -> Status
         {
-            auto& state = t.project.device (ref.number)->state;
+            auto& device = *t.project.device (ref.number);
 
-            if (text == "none")
+            if (text == "none") device.state.removeProperty (ids::sample, &t.project.undo());
+            else
             {
-                state.removeProperty (ids::sample, &t.project.undo());
-                return Ok {};
+                const auto file = readFilePath (t, text);
+                if (! file) return file.error();
+                if (auto status = devices::checkSampleFile (*file); ! status) return status;
+                device.state.setProperty (ids::sample, file->getFullPathName(), &t.project.undo());
             }
 
-            const auto file = readFilePath (t, text);
-            if (! file) return file.error();
-            if (auto status = devices::checkSampleFile (*file); ! status) return status;
-            state.setProperty (ids::sample, file->getFullPathName(), &t.project.undo());
+            rememberWhatPlays (t, device);
             return Ok {};
         });
 }
@@ -162,9 +164,26 @@ Result<DeviceRef> addDevice (Transaction& t, const DeviceAdd::Args& a, std::opti
     return DeviceRef { ref.number };
 }
 
+namespace
+{
+/** On a track that others send to, a reverb or an echo gives back only its own sound: the dry one is heard already. */
+Status makeWetOnReturn (Transaction& t, Ref ref)
+{
+    const auto* device = dynamic_cast<const devices::DevicePlugin*> (t.project.device (ref.number));
+    const auto channel = device != nullptr ? channelOf (t.project, *device) : Ref {};
+    const auto* track = channel.kind == Kind::track ? t.project.track (channel.number) : nullptr;
+    if (track == nullptr || device->type() == nullptr || device->type()->category != "Space" || device->parameter ("mix") == nullptr) return Ok {};
+    if (kindOf (t.project, *track) != TrackKind::returns) return Ok {};
+
+    const auto mix = findProperty (t.project, ref, "mix");
+    return mix ? setProperty (t, ref, *mix, "100%") : Status (mix.error());
+}
+}
+
 Result<DeviceRef> DeviceAdd::run (Transaction& t, const Args& a)
 {
     const auto added = addDevice (t, a);
+    if (added) if (const auto status = makeWetOnReturn (t, *added); ! status) return status.error();
     if (! added || a.preset) return added;
     if (const auto* device = dynamic_cast<const devices::DevicePlugin*> (t.project.device (added->number)); device != nullptr && dynamic_cast<const sampled::InstrumentDevice*> (device->processor()) != nullptr)
         t.notice (Ref (*added).toString() + " is silent until its sound is set; sound.list('piano') tells what there is");

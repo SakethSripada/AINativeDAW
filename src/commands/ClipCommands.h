@@ -12,14 +12,15 @@ struct ClipCopy
     static constexpr std::string_view doc = "Copy clips to another time, keeping their spacing. Copies of note clips share the same patterns.";
     static constexpr std::string_view example = "k = track.add('Kick'); c = clip.add(k, at=1, notes='1 3'); clip.copy(c, to=2, times=3)";
 
-    struct Args { std::vector<ClipRef> clips; notation::Position to; int times = 1; std::optional<std::string> over = {}; };
+    struct Args { std::vector<ClipRef> clips; notation::Position to; int times = 1; std::optional<std::string> over = {}; std::optional<bool> automation = {}; };
     using Out = Ok;
 
     static constexpr auto args = std::tuple {
         arg ("clips", &Args::clips, "Clips to copy"),
         arg ("to",    &Args::to,    "Where the first of them goes"),
         arg ("times", &Args::times, "Number of copies, end to end").range (1, 999).optional(),
-        arg ("over",  &Args::over,  overDoc)
+        arg ("over",  &Args::over,  overDoc),
+        arg ("automation", &Args::automation, automationDoc)
     };
 
     static Result<Out> run (Transaction&, const Args&);
@@ -31,14 +32,15 @@ struct ClipMove
     static constexpr std::string_view doc = "Move clips to another time, keeping their spacing, and to another track if one is given. A clip that shares its notes with others that stay gets its own copy of them.";
     static constexpr std::string_view example = "k = track.add('Kick'); c = clip.add(k, at=1, notes='1 3'); clip.move(c, to=5)";
 
-    struct Args { std::vector<ClipRef> clips; notation::Position to; std::optional<TrackRef> track; std::optional<std::string> over = {}; };
+    struct Args { std::vector<ClipRef> clips; notation::Position to; std::optional<TrackRef> track; std::optional<std::string> over = {}; std::optional<bool> automation = {}; };
     using Out = Ok;
 
     static constexpr auto args = std::tuple {
         arg ("clips", &Args::clips, "Clips to move"),
         arg ("to",    &Args::to,    "Where the first of them goes"),
         arg ("track", &Args::track, "Another track for them"),
-        arg ("over",  &Args::over,  overDoc)
+        arg ("over",  &Args::over,  overDoc),
+        arg ("automation", &Args::automation, automationDoc)
     };
 
     static Result<Out> run (Transaction&, const Args&);

@@ -19,12 +19,17 @@ struct ArrangementState
     double scrollY = 0.0;
     Ticks grid = adaptiveGrid;
     bool cutsBelow = true;              // what a clip that is put over others by hand does to them
+    bool movesAutomation = true;        // whether automation goes along with clips
     std::map<int, bool> folded;         // whether a group hides its tracks, where that was chosen by hand
     std::map<int, int> heights;         // only of tracks that differ from the default
 
     /** Channels that show their automation: every curve they have, then the values that were
         asked for and have none yet. The master has a row only while it is one of them. */
     std::map<int, std::vector<AutomationKey>> openLanes;
+
+    /** What was copied from a lane: a stretch of this value, wherever it is pasted. */
+    struct CopiedCurve { AutomationKey key; TimeRange range; };
+    std::optional<CopiedCurve> copiedCurve;
 
     /** Keeps a lane open that has nothing in it. */
     void keepLane (int channel, const AutomationKey& key)
@@ -91,6 +96,7 @@ public:
         bool isAudio = false, isLinked = false;         // others play the same notes
         Ticks fadeIn = 0, fadeOut = 0;                  // of audio
         daw::takes::Choice take;
+        daw::takes::Window takesIn;
         int edition = 0;                                // of what is drawn in it
 
         auto operator<=> (const Block&) const = default;
@@ -151,9 +157,11 @@ public:
     static std::pair<double, double> fadeHandles (const Block&, const TimeAxis&);
 
     /** Where a clip says which of its takes plays, from left to right with an arrow at both ends.
-        Nothing if it has only one, or no room. */
+        It stays at the end of the place that the takes share, also beside the clip while a short
+        take plays. Nothing if there is only one take, or no room. */
     static constexpr double takeArrow = 14.0;
     static std::optional<std::pair<double, double>> takeControl (const Block&, const TimeAxis&);
+    static bool isBesideClip (const Block&, const std::pair<double, double>& takeControl, const TimeAxis&);
 
     /** The clips that touch an area of the content. */
     std::vector<int> clipsIn (juce::Rectangle<int>, const TimeAxis&) const;
@@ -163,6 +171,7 @@ private:
     std::map<int, motion::Glide> glides;                // the heights of rows on their way
     std::vector<int> lifted;
     std::set<int> foldedGroups;
+    std::set<int> playing;                              // tracks and groups with clips of their own, if there are groups
     std::map<int, int> foldedInto;                      // a hidden track and the group whose row stands for it
     int liftedTop = 0;
     std::vector<std::vector<Block>> blockLists;         // by start

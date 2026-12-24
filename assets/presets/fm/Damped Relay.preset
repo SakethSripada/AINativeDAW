@@ -1,6 +1,6 @@
 chain
 category = pluck muted
-character = dark short mono
+character = short mono
 genres = techno trance
 macro1 = Tone: fm.brightness 10%..200%
 macro3 = Shape: fm.times 45%..380%

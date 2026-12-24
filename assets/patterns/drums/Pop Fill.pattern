@@ -1,0 +1,10 @@
+kind = drums
+role = fill
+style = pop radio
+tempo = 112
+sound = Daylight Pop Kit
+
+kick(v108): 1 2 3 4
+snare(v106): 2 3 3.5v88 4 4.25v96 4.5v104 4.75v112
+highTom(v92): 3.25
+midTom(v94): 3.75

@@ -171,6 +171,7 @@ TEST_CASE ("choosing a sound plays it without a trace in the project", "[ui][lib
     f.library().show (Page::samples);
     f.library().searchFor ({});
     f.list().selectRow (0);
+    for (int i = 0; i < 100 && f.player.isPlaying(); ++i) juce::Thread::sleep (5);       // a device fades it out
     CHECK_FALSE (f.player.isPlaying());
 }
 

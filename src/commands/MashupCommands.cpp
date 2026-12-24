@@ -155,6 +155,8 @@ Result<Ok> MashupMake::run (Transaction& t, const Args& a)
     if (plan.tempo <= 0) return Error { "none of these files has a beat that could be found, so there is nothing to bring together" };
 
     const auto start = t.project.toTicks (at);
+    if (first && (*first)->beatsPerBar == 3 && t.project.bars().at (start).meter.bar() != 3 * notation::ticksPerBeat)
+        t.notice ("'" + sources.front().file.getFileNameWithoutExtension().toStdString() + "' has bars of three beats and the song hasn't; set song.meter = 3/4 first to keep them together");
     t.notice (printNumber (std::round (plan.tempo * 100.0) / 100.0, Unit::beatsPerMinute) + (plan.key ? ", " + plan.key->toText().toStdString() : std::string()));
 
     std::vector<int> added;
@@ -182,7 +184,7 @@ Result<Ok> MashupMake::run (Transaction& t, const Args& a)
         if (order == "after" && i > 0)
         {
             const auto handed = MashupHandOver::run (t, { { added[i - 1] }, ref, {}, a.over, {} });
-            if (! handed) return handed.error();
+            if (! handed) return Error { "'" + name.toStdString() + "' can't take over: " + handed.error().message };
         }
 
         const auto placed = clips::find (t.project, ref.number);

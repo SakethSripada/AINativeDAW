@@ -66,9 +66,10 @@ ParameterKnob::ParameterKnob (ShownDevice& d, std::string_view name, juce::Strin
 
 void ParameterKnob::refresh()
 {
-    const double before = knob.getValue();
     show (knob);
-    if (knob.getValue() != before) repaint (textArea());
+
+    // While a hand turns it, the knob itself has the value already.
+    if (auto now = knob.text(); std::exchange (shownText, now) != now) repaint (textArea());
 }
 
 void ParameterKnob::setFaceSize (Knob::Size s)

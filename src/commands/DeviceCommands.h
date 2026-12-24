@@ -8,7 +8,7 @@ namespace daw::commands
 struct DeviceAdd
 {
     static constexpr std::string_view id = "device.add";
-    static constexpr std::string_view doc = "Add an instrument or effect to a track, group or the master. help('devices') lists them.";
+    static constexpr std::string_view doc = "Add an instrument or effect to a track, group or the master. help('devices') lists them. A reverb or delay on a track that others send to starts with mix=100%.";
     static constexpr std::string_view example = "k = track.add('Kick'); d = device.add(k, 'utility'); d.gain = -3dB";
 
     struct Args { ChannelRef on; DeviceTypeId type; std::optional<DeviceRef> after; std::optional<std::string> preset; };

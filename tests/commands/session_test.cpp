@@ -70,6 +70,7 @@ TEST_CASE_METHOD (Fixture, "every documented example works and undoes completely
     {
         INFO (command.id);
         if (command.id == "sound.list" || command.id == "sound.import") continue;        // they read and write sound packs, not the project; sounds_test.cpp has them
+        if (command.id == "sound.favorite") continue;       // about the user, not the project; sound_use_test.cpp has it
         if (command.id.starts_with ("plugin.")) continue;    // about the computer, not the project; library_test.cpp has them
         if (command.id == "device.output") continue;    // needs a plugin that has several; clap_test.cpp has it
         Session fresh (newProject());

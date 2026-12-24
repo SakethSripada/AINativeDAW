@@ -9,7 +9,7 @@ ResponsePicture::ResponsePicture (ShownDevice& d) : DeviceDisplay (d)       { ke
 
 void ResponsePicture::refresh()
 {
-    if (const double now = device.workspace.scene.tempoAt (device.workspace.transport.position()); std::exchange (tempo, now) != now) renewShape();
+    if (const double now = device.workspace.scene.tempoAt (device.workspace.transport.position()); std::exchange (tempo, now) != now && device.isOn ("predelaySync")) renewShape();
 
     const auto* reverb = device.processor<dsp::ConvolutionDevice>();
     if (auto now = reverb != nullptr ? reverb->outline() : nullptr; now != outline)
@@ -17,6 +17,8 @@ void ResponsePicture::refresh()
         outline = std::move (now);
         renewShape();
     }
+
+    audibleSeconds = measureAudible();
 
     // The ruler stays while an edge is dragged, so that the edge stays under the pointer.
     if (const double now = wantedSpan(); ! device.isChanging() && std::exchange (shownSpan, now) != now) renewShape();
@@ -30,20 +32,23 @@ bool ResponsePicture::listen()
 {
     const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
     const float level = device.workspace.transport.isPlaying() ? juce::jlimit (0.0f, 1.0f, 1.0f + (device.meter (0) + 3.0f) / 42.0f) : 0.0f;
-    heard[next] = { now, level };
-    next = (next + 1) % heard.size();
+    heard.add (now, level);
+    if (level > 0.0f) lastSound = now;
 
-    const bool wasLit = lit;
-    lit = std::ranges::any_of (heard, [&] (const Heard& h) { return h.level > 0.0f && now - h.at < shownSpan; });
+    const bool wasLit = std::exchange (lit, now - lastSound < predelay() + shownSpan);
     return lit || wasLit;
 }
 
-float ResponsePicture::levelOfSound (double secondsAgo) const
+double ResponsePicture::measureAudible() const
 {
-    const auto newest = heard[(next + heard.size() - 1) % heard.size()].at;
-    for (std::size_t i = 1; i <= heard.size(); ++i)
-        if (const auto& h = heard[(next + heard.size() - i) % heard.size()]; newest - h.at >= secondsAgo) return h.level;
-    return 0.0f;
+    if (outline == nullptr || outline->seconds <= 0.0 || device.isOn ("reverse")) return whole();
+
+    auto last = dsp::ImpulseOutline::numColumns;
+    while (last > 1 && juce::jmax (outline->levels[0][last - 1], outline->levels[1][last - 1]) <= quietest) --last;
+    if (last < dsp::ImpulseOutline::numColumns) return outline->seconds * (double) last / (double) dsp::ImpulseOutline::numColumns;
+
+    // It is cut off while it can still be seen. Its end lies 100 dB down, and most fall in a straight line.
+    return juce::jmax (outline->seconds, whole() * -quietest / 100.0);
 }
 
 double ResponsePicture::predelay() const
@@ -53,7 +58,7 @@ double ResponsePicture::predelay() const
 
 double ResponsePicture::wantedSpan() const
 {
-    const double wanted = 1.04 * (predelay() + whole());
+    const double wanted = 1.06 * (predelay() + audible());
     double seconds = 0.05;
     for (int step = 0; seconds < wanted; ++step) seconds *= step % 3 == 1 ? 2.5 : 2.0;             // 0.1, 0.25, 0.5, 1 ...
     return seconds * 0.8 >= wanted ? seconds * 0.8 : seconds;
@@ -72,26 +77,27 @@ float ResponsePicture::heightAt (std::size_t ear, float fromX, float toX) const
 
 std::vector<DeviceDisplay::Handle> ResponsePicture::handles() const
 {
-    const double start = predelay(), length = value ("length") * 0.01, all = whole(), size = value ("size"), decay = value ("decay");
+    const double start = predelay(), all = whole(), seen = audible(), size = value ("size"), decay = value ("decay"), end = juce::jmin (seen, all * value ("length") * 0.01);
     const auto seconds = [span = shownSpan, width = getWidth()] (float x) { return (double) x / width * span; };
-    const float end = xOf (start + all);
 
-    std::vector<Handle> result { { "End", { juce::jmin ((float) getWidth() - 2.0f, xOf (start + all * length)), 0.0f }, { "length", [=] (float x) { return 100.0 * (seconds (x) - start) / all; } }, {}, true },
-                                 { "Size", { juce::jmin ((float) getWidth() - 9.0f, end), bottom() - 8.0f }, { "size", [=] (float x) { return size * juce::jmax (0.01, seconds (x) - start) / all; } }, {} } };
+    // What lies behind the last that can be seen is as good as the whole.
+    std::vector<Handle> result { { "End", { xOf (start + end), 0.0f }, { "length", [=] (float x) { const double at = seconds (x) - start; return at >= seen ? 100.0 : 100.0 * at / all; } }, {}, true },
+                                 { "Size", { xOf (start + seen), bottom() - 8.0f }, { "size", [=] (float x) { return size * juce::jmax (0.01, seconds (x) - start) / seen; } }, {} } };
 
     // It softens the end of one that plays backward.
     if (! device.isOn ("reverse"))
     {
-        result.push_back ({ "Attack", { juce::jmax (8.0f, xOf (start + value ("attack") * 0.001)), 10.0f }, { "attack", [=] (float x) { return (seconds (x) - start) * 1000.0; } }, {} });
+        const float risen = xOf (start + value ("attack") * 0.001);
+        result.push_back ({ "Attack", { juce::jmax (9.0f, risen), 10.0f }, { "attack", [=] (float x) { return (seconds (x) - start) * 1000.0; } }, {}, false, false, juce::Point<float> { risen, 10.0f } });
 
         // On the tail, a third of the way along: twice as far below the top there is half the decay.
-        const float at = xOf (start + all * length * 0.33), level = juce::jlimit (0.08f, 0.94f, heightAt (0, at - 6.0f, at + 6.0f)), top = middle() - reach(), tall = reach();
+        const float at = xOf (start + end * 0.33), level = juce::jlimit (0.08f, 0.94f, heightAt (0, at - 6.0f, at + 6.0f)), top = middle() - reach(), tall = reach();
         const double fallen = 1.0 - level;
         result.push_back ({ "Decay", { at, middle() - reach() * level }, {}, { "decay", [=] (float y) { return decay * fallen / juce::jmax (0.02, (double) (y - top) / tall); } } });
     }
 
     if (! device.isOn ("predelaySync"))
-        result.push_back ({ "Predelay", { juce::jmax (8.0f, xOf (start)), middle() }, { "predelay", [=] (float x) { return seconds (x) * 1000.0; } }, {} });
+        result.push_back ({ "Predelay", { juce::jmax (9.0f, xOf (start)), middle() }, { "predelay", [=] (float x) { return seconds (x) * 1000.0; } }, {}, false, false, juce::Point<float> { xOf (start), middle() } });
     return result;
 }
 
@@ -185,7 +191,7 @@ void ResponsePicture::draw (juce::Graphics& g)
         const float mid = middle();
         for (int x = juce::jmax (0, (int) xOf (start) / barStep * barStep); x < getWidth(); x += barStep)
         {
-            const float level = levelOfSound (juce::jmax (0.0, secondsAt ((float) x) - start));
+            const float level = heard.at (juce::jmax (0.0, secondsAt ((float) x) - start));
             const int tone = juce::jmin (numTones, juce::roundToInt (level * numTones)) - 1;
             if (tone < 0) continue;
             const float up = heightAt (0, (float) x, (float) (x + barStep)) * reach() * level, down = heightAt (1, (float) x, (float) (x + barStep)) * reach() * level;
@@ -200,17 +206,17 @@ void ResponsePicture::draw (juce::Graphics& g)
         }
     }
 
-    const auto line = juce::Rectangle<int> (10, juce::roundToInt (bottom()) - 19, getWidth() - 100, 14);
-    if (file.isWrong())
+    if (outline == nullptr)
     {
-        g.setColour (color::meterMid);
-        drawText (g, "A built-in space plays: " + file.text(), TextStyle::small, line);
+        g.setColour (color::text2);
+        drawText (g, "The space is being worked out", TextStyle::body, getLocalBounds().withHeight (juce::roundToInt (bottom())), juce::Justification::centred);
     }
-    else if (file.isUsed() || hasLabels)
-    {
-        g.setColour (file.isUsed() ? color::text : color::text3);
-        drawText (g, file.isUsed() ? file.text() : juce::String ("Drop a recording of a space here to use your own"), TextStyle::small, line);
-    }
+
+    // On the right, where the tail has faded.
+    if (! file.isWrong() && ! file.isUsed()) return;
+    g.setColour (file.isWrong() ? color::meterMid : color::text);
+    drawText (g, file.isWrong() ? "A built-in space plays: " + file.text() : file.text(), TextStyle::small,
+              getLocalBounds().withTrimmedLeft (getWidth() / 3).withTrimmedRight (hasLabels ? 78 : 10).withY (juce::roundToInt (bottom()) - 34).withHeight (14), juce::Justification::centredRight);
 }
 
 void ResponsePicture::filesDropped (const juce::StringArray& files, int, int)

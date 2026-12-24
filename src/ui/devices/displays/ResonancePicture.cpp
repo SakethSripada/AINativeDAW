@@ -67,9 +67,9 @@ std::vector<DeviceDisplay::Handle> ResonancePicture::handles() const
 {
     const FrequencyAxis axis { (float) getWidth() };
     const auto at = [axis] (float x) { return axis.frequencyAt (x); };
-    const float middle = focusY (0.0f), reach = middle - focusY (100.0f);
-    return { { "From", { juce::jmax (1.0f, axis.xOf (value ("lowEdge"))), 0.0f }, { "lowEdge", at }, {}, true },
-             { "To", { juce::jmin ((float) getWidth() - 2.0f, axis.xOf (value ("highEdge"))), 0.0f }, { "highEdge", at }, {}, true },
+    const float low = axis.xOf (value ("lowEdge")), high = axis.xOf (value ("highEdge")), middle = focusY (0.0f), reach = middle - focusY (100.0f);
+    return { { "From", { juce::jmax (5.0f, low), 0.0f }, { "lowEdge", at }, {}, true, false, juce::Point<float> { low, 0.0f } },
+             { "To", { juce::jmin ((float) getWidth() - 5.0f, high), 0.0f }, { "highEdge", at }, {}, true, false, juce::Point<float> { high, 0.0f } },
              { "Focus", { axis.xOf (value ("focusFreq")), focusY (value ("focus")) }, { "focusFreq", at }, { "focus", [=] (float y) { return 100.0 * (middle - y) / reach; } } } };
 }
 
@@ -91,8 +91,17 @@ void ResonancePicture::drawShape (juce::Graphics& g)
         const float y = focusY (100.0f * (dsp::ResonanceParameters::weightAt (values, axis.frequencyAt (x)) - 1.0f));
         if (x == 0.0f) weight.startNewSubPath (x, y); else weight.lineTo (x, y);
     }
-    g.setColour (device.color().withAlpha (0.10f));
-    g.strokePath (weight, juce::PathStrokeType (5.0f));
+    auto field = weight;
+    field.lineTo ((float) getWidth(), focusY (0.0f));
+    field.lineTo (0.0f, focusY (0.0f));
+    field.closeSubPath();
+    g.setColour (color::select.withAlpha (0.10f));
+    g.fillPath (field);
+    if (hasLabels)
+    {
+        g.setColour (color::text2);
+        drawText (g, "How hard it works", TextStyle::small, { juce::roundToInt (juce::jmax (10.0f, axis.xOf (value ("lowEdge")) + 14.0f)), juce::roundToInt (focusY (0.0f)) - 18, 120, 14 });
+    }
     g.setColour (color::select.withAlpha (0.55f));
     g.strokePath (weight, juce::PathStrokeType (1.1f));
 
@@ -136,7 +145,7 @@ void ResonancePicture::draw (juce::Graphics& g)
     }
 
     if (! hasLabels && ! device.isOn ("removed")) return;
-    const auto text = getLocalBounds().reduced (10, 0).withTop (juce::roundToInt (low) - 18).withHeight (14);
+    const auto text = getLocalBounds().reduced (10, 0).withTop (22).withHeight (14);
     g.setColour (color::reduction);
     if (device.isOn ("removed"))    drawText (g, "You hear only what is taken away", TextStyle::smallStrong, text);
     else if (most > 0.05f)          drawText (g, "Taken away: up to " + decibelText (most) + " dB", TextStyle::small, text);

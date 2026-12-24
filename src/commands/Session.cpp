@@ -15,6 +15,7 @@ std::string whatRan (const std::string& source, const std::set<std::string>& gro
     return parts.empty() ? source : parts + "\n" + source;
 }
 
+const Error recordingInProgress { "a recording is running; stop it first" };
 Error gestureInProgress (const Author& author)      { return { author + " is in the middle of a change; try again when it is finished" }; }
 }
 
@@ -106,6 +107,14 @@ Result<Session::Outcome> Session::transact (const std::string& label, const Auth
     if (status) status = t.finish();
 
     const bool didSomething = manager.getNumActionsInCurrentTransaction() > 0;
+
+    // Without the trial then, so that undoing it doesn't bring back a track with a sound that nobody chose.
+    if (status && tried && content->track (tried->what.track) == nullptr)
+    {
+        manager.undoCurrentTransactionOnly();
+        if (auto over = cancelTrial(); ! over) return over.error();
+        return transact (label, author, base, body, script, isTrial);
+    }
 
     if (! status)
     {
@@ -270,9 +279,13 @@ void Session::addToHistory (Step step)
     listeners.call ([&] (Listener& l) { l.projectChanged (added); });
 }
 
+bool Session::isRecording() const     { return content->edit().getTransport().isRecording(); }
+
 Status Session::undo (const Author& author)
 {
     if (gesture) return gestureInProgress (gesture->author);
+    if (isRecording()) return recordingInProgress;
+    finishChanges();
 
     if (isTrialLast() && tried->didSomething)
     {
@@ -284,6 +297,8 @@ Status Session::undo (const Author& author)
     if (undoSteps.empty()) return Error { "there is nothing to undo" };
     const auto step = undoSteps.back();
     if (author != "user" && step.author != author) return Error { "the last change, " + quoteText (step.label) + ", was made by " + step.author };
+
+    if (! content->undo().canUndo()) return Error { "the change can't be undone any more" };
 
     if (tried && tried->revision == step.revision) tried.reset();
     content->edit().undo();
@@ -302,10 +317,14 @@ Status Session::undo (const Author& author)
 Status Session::redo (const Author& author)
 {
     if (gesture) return gestureInProgress (gesture->author);
+    if (isRecording()) return recordingInProgress;
+    finishChanges();
     if (redoSteps.empty()) return Error { "there is nothing to redo" };
     const auto step = redoSteps.back();
     if (author != "user" && step.author != author) return Error { "the change to redo, " + quoteText (step.label) + ", was made by " + step.author };
     if (isTrialLast()) return withoutTrialMeanwhile ([&] { return redo (author); });
+
+    if (! content->undo().canRedo()) return Error { "the change can't be redone any more" };
 
     content->edit().redo();
     redoSteps.pop_back();

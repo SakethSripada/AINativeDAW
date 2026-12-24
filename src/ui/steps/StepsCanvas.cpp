@@ -110,7 +110,7 @@ StepsCanvas::Spot StepsCanvas::spotAt (juce::Point<int> p) const
 void StepsCanvas::frame (double seconds)
 {
     const auto* p = pattern();
-    const auto position = p != nullptr && isShowing() ? workspace.positionInPattern (p->number) : std::nullopt;
+    const auto position = p != nullptr && isShowing() ? workspace.playedPosition (p->number) : std::nullopt;
     timeline.follow (position ? std::optional (layout.xOfTime (*position) - scrollX()) : std::nullopt, workspace.transport.isPlaying());
     timeline.frame (seconds);
 

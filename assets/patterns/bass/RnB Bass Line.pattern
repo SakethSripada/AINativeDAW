@@ -1,0 +1,9 @@
+kind = bass
+style = rnb r&b slow soul
+tempo = 72
+swing = 20%
+sound = Pure Sub
+key = Cm
+chords = Abmaj7 Gm7 Cm7 Fm7
+
+Ab1@1:1.4 Ab1@2.75:.25 C2@3.5:.75 Eb2@4.5:.4 | G1@1:1.4 G1@2.75:.25 Bb1@3.5:.75 D2@4.5:.4 | C2@1:1.4 C2@2.75:.25 Eb2@3.5:.75 G2@4.5:.4 | F2@1:1.4 F2@2.75:.25 C2@3.5:.75 Bb1@4.5:.4

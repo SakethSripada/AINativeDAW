@@ -1,0 +1,66 @@
+# An 808 with a kit, a dark pad, a bell and a choir
+song.tempo = 140
+song.key = 'F#m'
+
+d = sound.add('After Midnight Kit', name='Drums')
+pattern.use('Trap Beat', at=1, len=4bar, on=d)
+pattern.use('Trap Beat Variation', at=5, len=3bar, on=d)
+pattern.use('Trap Fill', at=8, len=1bar, on=d)
+d.vol = 1.5dB
+
+b = sound.add('Clean 808', name='808')
+pattern.use('Trap Bass Line', at=1, len=8bar, on=b)
+b_a = device.add(b, 'compressor')
+device.set(b_a, 'threshold=-16dB; ratio=4:1; attack=2ms; release=90ms')
+b_a.sidechain = d
+b.vol = 1dB
+
+m = sound.add('Glass Bell', name='Bell')
+pattern.use('Trap Melody', at=1, len=8bar, on=m)
+m_a = device.add(m, 'eq')
+device.set(m_a, 'b1.on=On; b1.type=Low cut; b1.freq=300Hz')
+m.pan = 12
+m.vol = -8dB
+
+h = sound.add('Dark Pad', name='Pad')
+pattern.use('Trap Chords', at=1, len=8bar, on=h)
+h_a = device.add(h, 'eq')
+device.set(h_a, 'b1.on=On; b1.type=Low cut; b1.freq=220Hz')
+h_b = device.add(h, 'utility', preset='Extra Wide')
+h.vol = -2.1dB
+
+c = sound.add('Human Pad', name='Choir')
+clip.add(c, at=1, len=8bar, loop=4bar, notes='[F#4 A4 C#5]@1:4 | [F#4 A4 C#5]@1:4 | [F#4 A4 D5]@1:4 | [E4 G#4 C#5]@1:4')
+c_a = device.add(c, 'eq')
+device.set(c_a, 'b1.on=On; b1.type=Low cut; b1.freq=320Hz')
+c_b = device.add(c, 'modulation', preset='Slow Ensemble')
+c.vol = -14.2dB
+
+p = sound.add('Pizzicato', name='Pizzicato')
+clip.add(p, at=1, len=8bar, loop=4bar, notes='C#5@1.5:.25 A4@2:.25 C#5@3.5:.25 F#4@4:.25 | C#5@1.5:.25 A4@2:.25 E5@3.5:.25 C#5@4:.25 | D5@1.5:.25 A4@2:.25 D5@3.5:.25 F#4@4:.25 | C#5@1.5:.25 G#4@2:.25 E5@3.5:.25 G#4@4:.25')
+p_a = device.add(p, 'eq')
+device.set(p_a, 'b1.on=On; b1.type=Low cut; b1.freq=300Hz')
+p.pan = -28
+p.vol = -11.4dB
+
+g = track.group('Music', [m, h, c, p])
+
+# What several share: a room and an echo
+r = track.add('Room')
+rd = device.add(r, 'reverb', preset='Vocal Plate')
+rd.mix = 100%
+e = track.add('Echo')
+ed = device.add(e, 'delay', preset='Dotted Pair')
+ed.mix = 100%
+send.add(d, to=r, level=-22dB)
+send.add(m, to=r, level=-10dB)
+send.add(m, to=e, level=-10dB)
+send.add(h, to=r, level=-14dB)
+send.add(c, to=r, level=-8dB)
+send.add(p, to=r, level=-12dB)
+send.add(p, to=e, level=-14dB)
+
+# The master, with a ceiling that nothing gets over
+device.add(master, 'compressor', preset='Mix Glue')
+l = device.add(master, 'limiter')
+device.set(l, 'gain=1.5dB; ceiling=-1dB')

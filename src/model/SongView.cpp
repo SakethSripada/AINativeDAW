@@ -13,6 +13,7 @@ Settings read (const Project& project)
     Settings s;
     s.grid = std::max<notation::Ticks> (-1, (juce::int64) tree.getProperty (ids::songGrid, (juce::int64) s.grid));
     s.cutsBelow = tree.getProperty (ids::cutsBelow, s.cutsBelow);
+    s.movesAutomation = tree.getProperty (ids::movesAutomation, s.movesAutomation);
 
     // "3=1 8=0": folded, and unfolded although it would fold by itself.
     for (auto& entry : juce::StringArray::fromTokens (tree[ids::foldedGroups].toString(), false))
@@ -32,6 +33,7 @@ void write (const Project& project, const Settings& s)
     auto tree = header (project);
     tree.setProperty (ids::songGrid, (juce::int64) s.grid, nullptr);
     tree.setProperty (ids::cutsBelow, s.cutsBelow, nullptr);
+    tree.setProperty (ids::movesAutomation, s.movesAutomation, nullptr);
     tree.setProperty (ids::foldedGroups, groups.joinIntoString (" "), nullptr);
 }
 }

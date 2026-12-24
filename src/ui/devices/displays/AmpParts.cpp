@@ -28,7 +28,7 @@ void AmpTubes::refresh()
 {
     const bool isPlaying = device.workspace.transport.isPlaying();
     const float loudness = isPlaying ? juce::jlimit (0.0f, 1.0f, 1.0f + (device.meter (0) + 4.0f) / 40.0f) : 0.0f;
-    const float wanted = isPlaying ? juce::jlimit (0.0f, 1.0f, 0.22f + loudness * (0.35f + 0.0055f * value ("gain") + 0.002f * value ("master"))) : 0.0f;
+    const float wanted = isPlaying ? juce::jlimit (0.0f, 1.0f, 0.34f + loudness * (0.42f + 0.0055f * value ("gain") + 0.002f * value ("master"))) : 0.0f;
     const float next = glow + (wanted - glow) * (wanted > glow ? 0.35f : 0.07f);
     const float shown = std::abs (next - wanted) < 0.004f ? wanted : next;
     if (std::exchange (glow, shown) != shown) repaint();
@@ -76,8 +76,8 @@ void AmpTubes::draw (juce::Graphics& g)
         const juce::Point<float> center { t.getCentreX(), t.getCentreY() + t.getHeight() * 0.04f };
         const auto light = t.withSizeKeepingCentre (t.getWidth() * 1.9f, t.getHeight() * 0.95f).withCentre (center);
         const juce::Colour hot (0xffff9436);
-        juce::ColourGradient halo (hot.withAlpha (0.62f * glow), center, hot.withAlpha (0.0f), center.translated (t.getWidth() * 0.95f, 0.0f), true);
-        halo.addColour (0.35, hot.withAlpha (0.32f * glow));
+        juce::ColourGradient halo (hot.withAlpha (0.80f * glow), center, hot.withAlpha (0.0f), center.translated (t.getWidth() * 0.95f, 0.0f), true);
+        halo.addColour (0.35, hot.withAlpha (0.46f * glow));
         g.setGradientFill (halo);
         g.fillEllipse (light);
         g.setColour (juce::Colour (0xffffd9a0).withAlpha (juce::jmin (1.0f, 0.25f + glow)));

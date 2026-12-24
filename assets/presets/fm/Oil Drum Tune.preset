@@ -1,6 +1,6 @@
 chain
 category = pluck mallet
-character = metallic bright
+character = metallic
 genres = afro pop
 macro1 = Tone: fm.op3.level -26dB..6dB, fm.op4.level -26dB..6dB, fm.brightness 20%..200%
 macro3 = Shape: fm.times 40%..300%

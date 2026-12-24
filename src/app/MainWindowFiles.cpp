@@ -1,5 +1,7 @@
 #include "MainWindow.h"
 #include "engine/ProjectFile.h"
+#include "library/TemplateScripts.h"
+#include "ui/support/Prompt.h"
 
 /** The sounds that the main window's project and library use. */
 namespace daw::app
@@ -75,6 +77,52 @@ void MainWindow::useLocated (const std::vector<Replacement>& found)
 
     const auto left = projectfile::missingFiles (document->session().project()).size();
     view()->say (left == 0 ? juce::String ("All files were found") : juce::String (left) + (left == 1 ? " file is still missing" : " files are still missing"), left > 0);
+}
+
+//==============================================================================
+void MainWindow::startFrom (const juce::String& name)
+{
+    afterSavingChanges ([this, name]
+    {
+        auto project = templates.create (engine, name);
+        if (! project) return view()->say (ui::toJuce (project.error().message), true);
+        show (std::make_unique<Document> (std::move (*project), Document::Origin(), nextRevision()));
+        reportMissingFiles();
+    });
+}
+
+void MainWindow::openDemo()
+{
+    afterSavingChanges ([this]
+    {
+        auto project = Templates::createDemo (engine);
+        if (! project) return view()->say (ui::toJuce (project.error().message), true);
+        Document::Origin origin;
+        origin.name = ui::toJuce (library::demoSong().name);
+        show (std::make_unique<Document> (std::move (*project), origin, nextRevision()));
+    });
+}
+
+void MainWindow::saveAsTemplate()
+{
+    ui::askForText (*view(), "Name of the template", document->file() != juce::File() ? document->name() : juce::String(), [this] (juce::String name)
+    {
+        const auto keep = [this, name] (bool mayReplace)
+        {
+            const auto saved = templates.save (document->snapshot(), name, mayReplace);
+            view()->say (saved ? name + " is in File > New from template now" : ui::toJuce (saved.error().message), ! saved);
+        };
+        if (! templates.isUsers (name)) return keep (false);
+
+        const auto options = juce::MessageBoxOptions()
+            .withIconType (juce::MessageBoxIconType::NoIcon)
+            .withTitle ("Replace the template " + name + "?")
+            .withMessage ("What it was before will be lost.")
+            .withButton ("Replace", 1)
+            .withButton ("Cancel", 0)
+            .withAssociatedComponent (this);
+        question = juce::AlertWindow::showScopedAsync (options, [keep] (int answer) { if (answer == 1) keep (true); });
+    });
 }
 
 //==============================================================================

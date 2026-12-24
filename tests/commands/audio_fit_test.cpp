@@ -4,6 +4,7 @@
 #include "model/Clips.h"
 #include "model/SongTime.h"
 #include <catch2/catch_approx.hpp>
+#include <ranges>
 
 using namespace daw;
 using dsp::test::SyntheticSong;
@@ -199,4 +200,59 @@ TEST_CASE_METHOD (Fixture, "a song in three gives its bars to the song", "[fit]"
     const auto four = write ({ .tempo = 120, .bars = 12, .seed = 3 }, "four.wav");
     run ("d = audio.add(t1, '" + four + "', at=40); audio.lead(d)");
     CHECK (valueOf ("song.meter") == "4/4");
+}
+
+TEST_CASE_METHOD (Fixture, "a clip that starts between beats keeps its beats on those of the song", "[fit]")
+{
+    const auto path = write ({ .tempo = 97.3, .lead = 0.37, .bars = 24, .seed = 3 });
+    const auto isOnBeats = [&] (int number)
+    {
+        for (int i = 8; i < 60; ++i)
+        {
+            const double at = audioclips::timingOf (*clip (number).audio).secondsAt (i * beat);
+            CHECK (std::ranges::any_of (beats, [&] (double b) { return std::abs (b - at) < 0.015; }));
+        }
+    };
+
+    run ("song.tempo = 104; t = track.add('Song'); c = audio.add(t, '" + path + "', at=1); clip.trim(c, start=2.2+400t); c.follow = on");
+    isOnBeats (1);
+    run ("audio.fit(c1)");
+    isOnBeats (1);
+    for (int bar = 3; bar < 12; ++bar) CHECK (std::ranges::any_of (std::views::iota (0, 24), [&] (int b) { return std::abs (beats[(std::size_t) b * 4] - heardAt (1, bar)) < 0.015; }));
+}
+
+TEST_CASE_METHOD (Fixture, "a loop that starts to follow goes round in whole bars", "[fit]")
+{
+    const auto path = write ({ .tempo = 110, .lead = 0.37, .bars = 4, .seed = 3 });
+    run ("song.tempo = 104; t = track.add('Song'); c = audio.add(t, '" + path + "', at=1); c.loop = on; c.follow = on");
+    const auto r = audioclips::readingOf (*clip (1).audio);
+    CHECK (r.loopFrom == Approx (beats.front()).margin (0.012));
+    CHECK (std::remainder (r.beats().beatsAt (r.loopTo) - r.beats().beatsAt (r.loopFrom), 4.0) == Approx (0).margin (0.01));
+    CHECK (r.offset == Approx (r.loopFrom).margin (0.001));
+}
+
+TEST_CASE_METHOD (Fixture, "pins and counting anew go by the beats that were found", "[fit]")
+{
+    const auto path = write ({ .tempo = 110, .lead = 0.37, .bars = 16, .seed = 3 });
+    run ("song.tempo = 75; t = track.add('Song'); c = audio.add(t, '" + path + "', at=1)");
+    run ("audio.pin(c1, at=" + std::to_string (beats[4]) + "s)");
+    CHECK (audioclips::readingOf (*clip (1).audio).fileTempo == Approx (55).margin (1));        // counted half as fast, which is nearer to 75
+    REQUIRE (session.undo());
+
+    run ("audio.recount(c1, by=half); c1.follow = on");
+    const auto r = audioclips::readingOf (*clip (1).audio);
+    CHECK (r.fileTempo == Approx (55).margin (0.1));
+    REQUIRE (r.markers.size() == 1);
+    CHECK (r.markers.front().seconds == Approx (beats.front()).margin (0.012));
+}
+
+TEST_CASE_METHOD (Fixture, "a song in three that leads stays on a bar", "[fit]")
+{
+    const auto path = write ({ .tempo = 120, .bars = 16, .seed = 4, .beatsPerBar = 3 });
+    run ("t = track.add('Waltz'); c = audio.add(t, '" + path + "', at=6); k = track.add('K'); d = clip.add(k, at=2, notes='1')");
+    const auto outcome = run ("audio.lead(c1)");
+    const auto bars = session.project().bars();
+    CHECK (bars.changes().front().meter.top == 3);
+    CHECK (bars.startOf (bars.barAt (clip (1).start)) == clip (1).start);
+    CHECK (contains (outcome.notices.front(), "1 other clip doesn't start on a bar"));
 }

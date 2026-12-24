@@ -73,7 +73,7 @@ struct Waves
                     sum += strength * (double) h;
                     if (strength * (double) h > faint) highest = (double) h;
                 }
-                reach[w][level] = { highest, sum };
+                reach[w][level] = { highest, sum, std::pow (sum / highest, sidebandPower) };
             }
     }
 };

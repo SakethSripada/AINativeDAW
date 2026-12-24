@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ui/support/Hint.h"
-#include "ui/support/Workspace.h"
+#include "ui/mixer/LoudnessTarget.h"
 
 namespace daw::ui
 {
@@ -12,6 +12,9 @@ class LoudnessReadout final : public juce::Component, public HintSource
 public:
     explicit LoudnessReadout (Workspace&);
 
+    static constexpr int height = 22 + 3 * 13;
+
+    void setTarget (const LoudnessTarget&);
     void showLoudness();                    // once per frame
 
     void paint (juce::Graphics&) override;
@@ -20,6 +23,7 @@ public:
 
 private:
     Workspace& workspace;
-    struct Texts { juce::String shortTerm, integrated, truePeak, range; bool isTooLoud = false; bool operator== (const Texts&) const = default; } shown;
+    LoudnessTarget target = loudnessTargets().front();
+    struct Texts { juce::String shortTerm, integrated, truePeak, range; enum class Fit { unknown, low, right, high } fit = Fit::unknown; bool isPeakTooHigh = false; bool operator== (const Texts&) const = default; } shown;
 };
 }

@@ -14,7 +14,7 @@ namespace daw::ui
       drawShape    what the settings look like. Kept until one of them changes
       draw         what moves, painted each time
     It asks for the first two with keepLayers(); one that stands still only needs draw(). */
-class DeviceDisplay : public juce::Component, public HintSource
+class DeviceDisplay : public juce::Component, public HintSource, public KeepsPictures
 {
 public:
     explicit DeviceDisplay (ShownDevice&);
@@ -28,8 +28,7 @@ public:
 
     void paint (juce::Graphics&) final;
     void resized() override                                 { isStale = true; ground.invalidate(); shape.invalidate(); }
-    /** Frees what it keeps while it can't be seen. */
-    virtual void release()                                  { ground.release(); shape.release(); }
+    void release() override                                 { ground.release(); shape.release(); }
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
     void mouseDown (const juce::MouseEvent&) override;
@@ -54,6 +53,9 @@ protected:
         bool isLine = false;                // a marker as high as the drawing, instead of a point
         bool isLevel = false;               // a line across the drawing, which the subclass draws
 
+        /** The place that stands for its value, if it is drawn beside it to keep it in reach. Drags count from there. */
+        std::optional<juce::Point<float>> exact {};
+
         /** Instead of the axes' own, where each of the two values depends on both directions. */
         std::function<juce::Point<double> (juce::Point<float>)> valuesAt {};
 
@@ -73,6 +75,9 @@ protected:
     virtual void drawGround (juce::Graphics&)               {}
     virtual void drawShape (juce::Graphics&)                {}
     virtual void draw (juce::Graphics&) = 0;                // below the handles
+    /** For a shape that also follows something besides the settings, once that has changed. */
+    void renewShape()                                       { shape.invalidate(); repaint(); }
+
     /** Draws a part that moves by itself. While several areas are painted at once, a shape takes as long as all of them
         together would, unless it is kept to its own. */
     template <class Draw>
@@ -82,8 +87,6 @@ protected:
         if (g.reduceClipRegion (area.getSmallestIntegerContainer())) drawPart();
     }
 
-    /** For a shape that also follows something besides the settings, once that has changed. */
-    void renewShape()                                       { shape.invalidate(); repaint(); }
     /** The handle that is held or under the pointer; empty without one. */
     juce::String currentHandle() const                      { return drag ? drag->start.name : hovered; }
 

@@ -1,6 +1,7 @@
 #include "ArrangementDrag.h"
 #include "ArrangementDrags.h"
 #include "commands/ClipCommands.h"
+#include "commands/TrackSound.h"
 #include "ui/support/Snap.h"
 #include "ui/support/TimeText.h"
 #include <set>
@@ -13,6 +14,9 @@ namespace
 class MoveDrag final : public ArrangementDrag
 {
 public:
+    /** More of them take longer to change than there is between two frames. */
+    static constexpr std::size_t mostAtOnce = 12;
+
     MoveDrag (ArrangementCanvas& c, int clip, const juce::MouseEvent& e)
         : ArrangementDrag (c), held (clip), clips (c.workspace.selection.clips()), isCopy (e.mods.isShiftDown()), grabbedAt (timeAt (e))
     {
@@ -20,14 +24,14 @@ public:
         for (int n : clips) if (const auto* item = scene().clip (n)) first = std::min (first, item->start);
         for (auto& item : scene().clipList()) before.insert (item.number);
 
-        // They can go to another track, unless that would put clips of several tracks on one.
-        // Those of a group stay, because they play on all of its tracks.
+        // Another track is possible unless that would put clips of several tracks on one, or the notes of a group on a track.
         homeTrack = lastTrack = scene().clip (clip)->owner;
-        const auto* home = scene().track (homeTrack);
-        canChangeTrack = ! isCopy && home != nullptr && ! home->isGroup && std::all_of (clips.begin(), clips.end(), [&] (int n)
+        areAudio = std::all_of (clips.begin(), clips.end(), [&] (int n) { const auto* item = scene().clip (n); return item == nullptr || item->audio; });
+        canChangeTrack = ! isCopy && std::all_of (clips.begin(), clips.end(), [&] (int n)
         {
             const auto* item = scene().clip (n);
-            return item == nullptr || item->owner == homeTrack;
+            const auto* owner = item != nullptr ? scene().track (item->owner) : nullptr;
+            return item == nullptr || (item->owner == homeTrack && owner != nullptr && ! owner->isGroup);
         });
     }
 
@@ -40,18 +44,24 @@ public:
         const auto distance = std::max (target - grabbedStart, -first);
         const int track = trackUnder (e);
         if (change && distance == lastDistance && track == lastTrack) return;
+        const bool isFirst = ! change;
         begin (isCopy ? "Copy clips" : "Move clips");
         lastDistance = distance;
         lastTrack = track;
-
-        const auto to = positionOf (first + distance);
-        if (isCopy) check (change->update<commands::ClipCopy> ({ refsOf (clips), to, 1, canvas.state.over() }));
-        else        check (change->update<commands::ClipMove> ({ refsOf (clips), to, track != homeTrack ? std::optional (TrackRef { track }) : std::nullopt, canvas.state.over() }));
         text = "Bar " + barText (scene(), grabbedStart + distance) + ", " + distanceText (scene(), distance);
+        if (clips.size() <= mostAtOnce) return apply();
+
+        if (isFirst) canvas.carry (clips, isCopy);
+        canvas.carryTo (distance, canChangeTrack ? track : 0);
+        isWaiting = true;
     }
+
+    void rest() override                        { if (isWaiting) apply(); }
 
     void finish() override
     {
+        if (isWaiting) apply();
+        canvas.endCarrying();
         ArrangementDrag::finish();
         if (! change) return;
 
@@ -64,23 +74,48 @@ public:
             return workspace.selection.setClips (clips);
         }
 
-        std::vector<int> copies;
-        for (auto& c : scene().clipList()) if (before.count (c.number) == 0) copies.push_back (c.number);
-        workspace.selection.setClips (std::move (copies));
+        workspace.selection.setClips (copies());
     }
+
+    ~MoveDrag() override                        { canvas.endCarrying(); }
 
 private:
     int held;
     std::vector<int> clips;
     std::set<int> before;
-    bool isCopy, canChangeTrack = false;
+    bool isCopy, canChangeTrack = false, areAudio = false, isWaiting = false;        // for the project to hear of the latest place
     int homeTrack = 0, lastTrack = 0;
     Ticks grabbedAt, grabbedStart = 0, first = 0, lastDistance = 0;
+
+    std::vector<int> copies() const
+    {
+        std::vector<int> numbers;
+        for (auto& c : scene().clipList()) if (before.count (c.number) == 0) numbers.push_back (c.number);
+        return numbers;
+    }
+
+    void apply()
+    {
+        const auto distance = lastDistance;
+        const int track = lastTrack;
+        isWaiting = false;
+        const auto to = positionOf (first + distance);
+        if (isCopy) check (change->update<commands::ClipCopy> ({ refsOf (clips), to, 1, canvas.state.over(), canvas.state.movesAutomation }));
+        else        check (change->update<commands::ClipMove> ({ refsOf (clips), to, track != homeTrack ? std::optional (TrackRef { track }) : std::nullopt, canvas.state.over(), canvas.state.movesAutomation }));
+        if (canvas.isCarrying()) canvas.carriedArrived (isCopy ? copies() : clips, distance);
+    }
 
     int trackUnder (const juce::MouseEvent& e) const
     {
         const auto* row = canChangeTrack ? canvas.layout.rowAt (canvas.toContent (e.getPosition()).y) : nullptr;
-        return row != nullptr && ! row->isGroup ? row->track : lastTrack;
+        if (row == nullptr || row->isGroup) return lastTrack;
+
+        // Notes need something that plays them.
+        const auto& project = workspace.session.project();
+        const auto* track = project.track (row->track);
+        const auto kind = track != nullptr ? commands::kindOf (project, *track) : commands::TrackKind::returns;
+        const bool takesNotes = kind != commands::TrackKind::audio && kind != commands::TrackKind::returns;
+        return takesNotes || areAudio ? row->track : lastTrack;
     }
 };
 

@@ -40,6 +40,7 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     workspace.hints.setLearned (app.learnedHints);
     workspace.hints.onLearned = [this] { if (app.hintsLearned) app.hintsLearned (workspace.hints.learned()); };
     workspace.hints.addListener (this);
+    workspace.addListener (this);                       // after the views, which show the change by then
     if (app.deviceWindows.isNotEmpty()) WindowMemory::get().fromText (app.deviceWindows);
     WindowMemory::get().onChanged = app.deviceWindowsChanged;
 
@@ -47,6 +48,8 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     commands.setFirstCommandTarget (this);
     addKeyListener (commands.getKeyMappings());
     addKeyListener (&typing);                           // the last one is asked first
+    menus.templates = app.templates;
+    menus.onTemplate = app.newFromTemplate;
     menuBar.setModel (&menus);
 
     setPluginWindowFactory (session.project().edit().engine, [this] (te::Plugin& plugin)
@@ -74,7 +77,10 @@ void MainView::addViews()
     allViews.add (View::notes, std::move (notes));
     allViews.add (View::steps, std::make_unique<StepsView> (workspace));
     allViews.add (View::sound, std::make_unique<DevicesView> (workspace));
-    allViews.add (View::mixer, std::make_unique<MixerView> (workspace));
+    auto mixer = std::make_unique<MixerView> (workspace);
+    mixer->setChoices (MixerChoices::fromText (app.mixerChoices));
+    mixer->onChoices = [this] (const MixerChoices& c) { if (app.mixerChosen) app.mixerChosen (c.toText()); };
+    allViews.add (View::mixer, std::move (mixer));
 
     if (app.proposals != nullptr)
     {
@@ -100,6 +106,7 @@ void MainView::addViews()
 MainView::~MainView()
 {
     allViews.removeListener (this);
+    workspace.removeListener (this);
     workspace.hints.removeListener (this);
     if (review != nullptr) review->removeListener (this);
     auto& edit = workspace.session.project().edit();
@@ -276,8 +283,9 @@ void MainView::reviewChanged()
 void MainView::hintChanged()
 {
     if (! workspace.hints.shows (Hints::Topic::spacePlays)) return playTip.hide();
-    const auto play = getLocalArea (&transportBar, transportBar.playArea());
-    playTip.show (Hints::textOf (Hints::Topic::spacePlays), { play.getX() - 8, play.getBottom() + 24 });       // below the button, clear of the tools
+
+    // Over the empty edge above the title and the tools of what lies below.
+    playTip.showBelow (Hints::textOf (Hints::Topic::spacePlays), getLocalArea (&transportBar, transportBar.playArea()), getWidth());
 }
 
 /** For one round of listening to how fast the interface feels. One of these becomes the table. */

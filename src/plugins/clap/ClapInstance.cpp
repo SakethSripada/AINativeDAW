@@ -1,12 +1,14 @@
 #include "ClapInstance.h"
 #include "ClapEditor.h"
 #include <bit>
+#include <map>
+#include <optional>
 
 namespace daw::plugins::clap
 {
 namespace
 {
-constexpr int ticksPerSecond = 40;
+constexpr int ticksPerSecond = 40, missedBytes = 8192;
 
 juce::String fromUtf8 (const char* text)        { return juce::String (juce::CharPointer_UTF8 (text)); }
 
@@ -50,6 +52,7 @@ ClapInstance::ClapInstance (std::unique_ptr<ClapHost> h, juce::PluginDescription
 
     readParameters();
     notesOut.ensureSize (8192);
+    missed.ensureSize (missedBytes);
     bendRanges.fill (2.0f);
     startTimerHz (ticksPerSecond);
 }
@@ -101,10 +104,18 @@ void ClapInstance::readParameters()
 
 void ClapInstance::refreshParameterList()
 {
-    if (! std::exchange (hasOtherParameters, false)) return;
+    if (! hasOtherParameters.exchange (false)) return;
     const juce::ScopedLock hold (getCallbackLock());
     toldPlaces.reset();
+
+    // What was set and hasn't reached the plugin yet.
+    std::map<clap_id, float> waiting;
+    for (std::size_t i = 0; i < parameters.size(); ++i)
+        if ((changed[i / 32].load() & (1u << (i % 32))) != 0) waiting[parameters[i]->info.id] = parameters[i]->getValue();
+
     readParameters();
+    for (auto& [id, position] : waiting)
+        if (const auto place = parameterPlaces.find (id); place != parameterPlaces.end()) parameters[(std::size_t) place->second]->setValue (position);
 }
 
 void ClapInstance::readValues()
@@ -120,11 +131,14 @@ void ClapInstance::parameterWasSet (int index)
 
 void ClapInstance::addChangedParameters()
 {
+    // The plugin's shortcuts to its parameters end with the list they came with.
+    const bool isListOld = hasOtherParameters || host->isAsking (ClapHost::rescanAll);
+
     for (std::size_t word = 0; word < changed.size(); ++word)
         for (auto bits = changed[word].exchange (0); bits != 0; bits &= bits - 1)
         {
             const auto& p = *parameters[word * 32 + (std::size_t) std::countr_zero (bits)];
-            events.add (clap_event_param_value { {}, p.info.id, p.info.cookie, -1, -1, -1, -1, p.plainValue() }, CLAP_EVENT_PARAM_VALUE, 0);
+            events.add (clap_event_param_value { {}, p.info.id, isListOld ? nullptr : p.info.cookie, -1, -1, -1, -1, p.plainValue() }, CLAP_EVENT_PARAM_VALUE, 0);
         }
 }
 
@@ -149,12 +163,15 @@ bool CLAP_ABI ClapInstance::pushEvent (const clap_output_events* list, const cla
         case CLAP_EVENT_PARAM_VALUE:
         {
             const auto& e = *reinterpret_cast<const clap_event_param_value*> (event);
-            if (const auto place = self.parameterPlaces.find (e.param_id); place != self.parameterPlaces.end() && e.note_id < 0 && e.key < 0)
-            {
-                auto& p = *self.parameters[(std::size_t) place->second];
-                p.takeFromPlugin (e.value);
-                tell (e.param_id, p.getValue());
-            }
+            const auto place = self.parameterPlaces.find (e.param_id);
+            if (place == self.parameterPlaces.end()) break;
+
+            // Some plugins fill in a note although the value isn't one of a note's own.
+            auto& p = *self.parameters[(std::size_t) place->second];
+            constexpr clap_param_info_flags forNotes = CLAP_PARAM_IS_AUTOMATABLE_PER_NOTE_ID | CLAP_PARAM_IS_AUTOMATABLE_PER_KEY;
+            if ((p.info.flags & forNotes) != 0 && (e.note_id >= 0 || e.key >= 0)) break;
+            p.takeFromPlugin (e.value);
+            tell (e.param_id, p.getValue());
             break;
         }
 
@@ -280,8 +297,25 @@ double ClapInstance::getTailLengthSeconds() const
 //==============================================================================
 void ClapInstance::processBlock (juce::AudioBuffer<float>& audio, juce::MidiBuffer& midi)
 {
+    lastBlock = juce::Time::getMillisecondCounter();
+
+    // An export has the time to wait, and may leave nothing out.
+    std::optional<juce::ScopedLock> wait;
+    if (isNonRealtime()) wait.emplace (getCallbackLock());
     const juce::ScopedTryLock hold (getCallbackLock());
-    if (! hold.isLocked() || ! isActivated) { audio.clear(); midi.clear(); return; }
+
+    if (! hold.isLocked())
+    {
+        // A note that ends meanwhile would hang. All at 0, or the buffer would sort one block's notes among another's.
+        if (takesNotes)
+            for (const auto entry : midi)
+                if (missed.data.size() + entry.numBytes + 16 < missedBytes) missed.addEvent (entry.data, entry.numBytes, 0);
+        audio.clear();
+        midi.clear();
+        return;
+    }
+
+    if (! isActivated) { audio.clear(); midi.clear(); return; }
 
     const ClapHost::AudioThread audioThread (*host);
     if (! isProcessing)
@@ -297,8 +331,8 @@ void ClapInstance::processBlock (juce::AudioBuffer<float>& audio, juce::MidiBuff
     for (blockStart = 0; blockStart < length; blockStart += longestBlock)
         processPart (audio, midi, juce::jmin (longestBlock, length - blockStart));
 
-    midi.swapWith (notesOut);
-    hasProcessed = true;
+    midi.clear();
+    midi.addEvents (notesOut, 0, length, 0);
 }
 
 void ClapInstance::processBlockBypassed (juce::AudioBuffer<float>& audio, juce::MidiBuffer& midi)

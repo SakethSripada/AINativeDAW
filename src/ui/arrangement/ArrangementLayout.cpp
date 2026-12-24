@@ -35,7 +35,7 @@ void ArrangementLayout::update (const Scene& scene, const ArrangementState& stat
 
     fold (scene, state);
 
-    // One row like any other is enough for a group whose own clips show all that it plays.
+    // One row like any other is enough for a group whose own clips show all that it plays, or that has none.
     std::set<int> hidesClips;
     if (! foldedInto.empty())
         for (auto& c : scene.clipList()) if (const auto group = foldedInto.find (c.owner); group != foldedInto.end()) hidesClips.insert (group->second);
@@ -44,8 +44,8 @@ void ArrangementLayout::update (const Scene& scene, const ArrangementState& stat
     {
         if (foldedInto.count (t.number) > 0) continue;
         const auto own = state.heights.find (t.number);
-        const bool isOneRow = isFolded (t.number) && ! hidesClips.contains (t.number);
-        const int height = own != state.heights.end() ? own->second : t.isGroup && ! isOneRow ? ArrangementState::groupHeight : ArrangementState::trackHeight;
+        const bool isTall = isFolded (t.number) ? hidesClips.contains (t.number) : t.isGroup && playing.contains (t.number);
+        const int height = own != state.heights.end() ? own->second : isTall ? ArrangementState::groupHeight : ArrangementState::trackHeight;
         addRow (scene, state, t.number, height, t.isGroup);
     }
 
@@ -74,6 +74,7 @@ void ArrangementLayout::update (const Scene& scene, const ArrangementState& stat
         Block whole { Block::Type::whole, c.number, c.pattern, 0, c.start, c.end(), c.offset, c.mute, 0.0f, 1.0f, c.owner };
         whole.take = c.take;
         whole.isLinked = pattern != nullptr && pattern->uses > 1;
+        whole.takesIn = c.takesIn;
         whole.edition = pattern != nullptr ? pattern->edition : c.edition;
         if (c.audio) { whole.isAudio = true; whole.fadeIn = c.audio->fadeIn; whole.fadeOut = c.audio->fadeOut; }
 
@@ -116,10 +117,10 @@ void ArrangementLayout::fold (const Scene& scene, const ArrangementState& state)
 {
     foldedGroups.clear();
     foldedInto.clear();
+    playing.clear();
 
     if (std::none_of (scene.trackList().begin(), scene.trackList().end(), [] (auto& t) { return t.isGroup; })) return;
 
-    std::set<int> playing;
     for (auto& c : scene.clipList()) playing.insert (c.owner);
 
     const auto isDrum = [&] (const TrackItem& t)
@@ -311,9 +312,14 @@ std::pair<double, double> ArrangementLayout::fadeHandles (const Block& b, const 
 std::optional<std::pair<double, double>> ArrangementLayout::takeControl (const Block& b, const TimeAxis& axis)
 {
     constexpr double width = 96.0, name = 40.0, handle = 17.0;      // the handle is that of the fade in the corner
-    const double left = axis.toX (b.start), right = axis.toX (b.end) - (b.isAudio ? handle : 4.0);
+    const double left = axis.toX (b.takesIn.start), right = axis.toX (b.takesIn.end) - (b.isAudio ? handle : 4.0);
     if (b.type != Block::Type::whole || b.take.count < 2 || right - width < left + name) return {};
     return std::pair (right - width, right);
+}
+
+bool ArrangementLayout::isBesideClip (const Block& b, const std::pair<double, double>& control, const TimeAxis& axis)
+{
+    return control.first < axis.toX (b.start) || control.second > axis.toX (b.end);
 }
 
 ArrangementLayout::Hit ArrangementLayout::hitTest (juce::Point<int> p, const TimeAxis& axis, bool withSummaries) const
@@ -322,10 +328,20 @@ ArrangementLayout::Hit ArrangementLayout::hitTest (juce::Point<int> p, const Tim
     if (row == nullptr) return {};
     const auto& list = blockLists[indexOf (*row)];
 
+    const auto onTakes = [&] (const Block& b) -> Hit
+    {
+        const auto control = takeControl (b, axis);
+        const int top = b.slots > 1.0f ? heightsOf (*row, b).first : row->y;
+        if (! control || p.y < top || p.y - top >= clipBandHeight + 2 || p.x < control->first || p.x >= control->second) return {};
+        return { &b, p.x < control->first + takeArrow ? Zone::previousTake : p.x >= control->second - takeArrow ? Zone::nextTake : Zone::takes };
+    };
+
     // The last one is drawn on top.
     for (auto b = list.rbegin(); b != list.rend(); ++b)
     {
         if (b->type == Block::Type::summary && ! withSummaries) continue;
+        const auto takes = onTakes (*b);
+        if (takes && isBesideClip (*b, *takeControl (*b, axis), axis)) return takes;
         const double x = p.x, left = axis.toX (b->start), right = axis.toX (b->end);
         if (x < left || x >= right) continue;
 
@@ -339,8 +355,7 @@ ArrangementLayout::Hit ArrangementLayout::hitTest (juce::Point<int> p, const Tim
         if (x < left + edge)   return { &*b, Zone::start };
         if (x >= right - edge) return { &*b, Zone::end };
 
-        if (const auto control = takeControl (*b, axis); control && fromTop < clipBandHeight + 2 && x >= control->first && x < control->second)
-            return { &*b, x < control->first + takeArrow ? Zone::previousTake : x >= control->second - takeArrow ? Zone::nextTake : Zone::takes };
+        if (takes) return takes;
 
         if (b->isAudio && height >= 36 && right - left >= 60.0)
         {

@@ -12,6 +12,7 @@
 #include "commands/PatternCommands.h"
 #include "commands/PresetCommands.h"
 #include "commands/Properties.h"
+#include "commands/ReadyPatternCommands.h"
 #include "commands/SongCommands.h"
 #include "commands/SendCommands.h"
 #include "commands/Silence.h"
@@ -189,7 +190,7 @@ std::string songText (const Session& session)
     for (auto& c : clips::all (p)) end = std::max (end, c.end());
     text += end > 0 ? " ends " + place (p, end) : " empty";
 
-    if (const auto loop = songloop::describe (p); loop != "song") text += " loop=" + loop;
+    text += " loop=" + songloop::describe (p);
 
     if (const auto changes = describeSongTime (p); ! changes.empty()) text += "\n" + changes;
     if (const auto sections = sectionsLine (p); ! sections.empty()) text += "\n" + sections;
@@ -305,11 +306,29 @@ Result<std::string> historyText (const HistoryLog& log, const std::string& words
     return lines.empty() ? "nothing in the history" : lines;
 }
 
+/** What comes before the bracket, and where that is. A name behind a dot can be quoted as in scripts: d2.'Mix (2)'.automation. */
+std::pair<std::string, std::size_t> takeName (const std::string& item)
+{
+    std::string name;
+    std::size_t i = 0;
+
+    while (i < item.size() && item[i] != '(')
+    {
+        const auto end = name.ends_with ('.') && (item[i] == '\'' || item[i] == '"') ? item.find (item[i], i + 1) : std::string::npos;
+        if (end == std::string::npos) { name += item[i++]; continue; }
+        name += item.substr (i + 1, end - i - 1);
+        i = end + 1;
+    }
+
+    return { name, i < item.size() ? i : std::string::npos };
+}
+
 Result<std::string> readItem (const Session& session, const std::string& item, const ReadOptions& options)
 {
     auto& p = session.project();
-    const auto open = item.find ('(');
-    const auto name = item.substr (0, open);
+    const auto taken = takeName (item);
+    const auto& name = taken.first;
+    const auto open = taken.second;
     const auto inside = open == std::string::npos ? std::string() : item.substr (open + 1, item.rfind (')') - open - 1);
 
     if (name == "sections")
@@ -353,7 +372,8 @@ Result<std::string> readItem (const Session& session, const std::string& item, c
     if (name == "plugins.scan") return describePluginScan (p.edit().engine);
     if (name == "plugins") return listInstalledPlugins (p.edit().engine, words);
     if (name == "presets") return listPresets (words);
-    if (name == "sounds")  return listCatalog (inside);
+    if (name == "sounds")  return listCatalog (inside, options.mayUseFile);
+    if (name == "ready")   return listReadyPatterns (inside);
     if (name == "library") return options.sounds != nullptr ? listSounds (*options.sounds, inside, options.mayUseFile) : Error { "there is no library of sounds here" };
     if (const auto whole = p.find (name)) return describe (session, *whole);
 
@@ -498,6 +518,8 @@ std::string help (const std::string& topic)
                "5=8kHz~.5 bends the way to the next point: .1..1 starts slowly, -.1..-1 starts fast; 5=8kHz_ holds the value until the next point\n"
                "Frequencies move evenly in pitch, and choices and switches always hold. Quote values with spaces: 1=\"Low Pass\"\n"
                "automation.set(d2.cutoff, '5=200Hz 9=8kHz') draws a whole curve; with bars=5..9 it replaces only those bars\n"
+               "automation.copy(d2.cutoff, bars=1..5, to=9) repeats bars; with on=d5.cutoff another value does the same\n"
+               "clip.move and clip.copy leave automation where it is, unless they are given automation=on\n"
                "automation.clear(d2.cutoff, bars=5..9) removes points. read('d2.cutoff.automation'), read('t1.automation') show them";
 
     if (topic == "tempo" || topic == "meter")
@@ -524,6 +546,7 @@ std::string help (const std::string& topic)
         std::string types;
         for (auto& t : library::soundTypes()) types += std::string (", ") + t.id;
         return "read(\"sounds('warm piano', kind=keys)\") lists what a track can play: presets, recordings, instruments and plugins. sound.add(name) adds a track with it, sound.use(name, on=t1) changes a track\n"
+               "read(\"ready('trap', kind=drums)\") lists beats, fills, bass lines, chords and melodies; pattern.use(name, at=1) adds one\n"
                "kinds: " + library::Catalog::kindNames() + "\n"
                "read(\"library('dusty kick', type=kick, tempo=80..100, key=Fm)\") lists audio files in the user's folders; every part is optional\n"
                "types: loop, one shot" + types + "\n"

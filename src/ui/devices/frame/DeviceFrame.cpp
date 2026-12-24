@@ -13,6 +13,16 @@ void collectSettings (const juce::Component& parent, std::vector<std::string>& i
         collectSettings (*child, ids);
     }
 }
+
+/** What the footer has isn't needed a second time in a view that was made for the chain. */
+void hideSettings (juce::Component& parent, const std::vector<std::string_view>& ids)
+{
+    for (auto* child : parent.getChildren())
+    {
+        if (const auto* control = dynamic_cast<const ParameterControl*> (child); control != nullptr && std::ranges::count (ids, control->id) > 0) child->setVisible (false);
+        hideSettings (*child, ids);
+    }
+}
 }
 
 DeviceFrame::DeviceFrame (Workspace& w, const DeviceItem& d)
@@ -30,6 +40,7 @@ DeviceFrame::DeviceFrame (Workspace& w, const DeviceItem& d)
         f->setPage (Page::simple);
         f->onPage = footer->onPage;
     }
+    else if (view != nullptr) hideSettings (*view, DeviceFooter::settingsOf (device));
 
     const auto wanted = idealSize();
     setSize (wanted.x, wanted.y);
@@ -78,7 +89,7 @@ void DeviceFrame::lookForMore()
 
     bool found = false;
     for (int i = 0; i < device.numParameters() && ! found; ++i)
-        found = device.info (i).id != devices::bypassId && std::abs (device.value (i) - device.info (i).defaultValue) > 1.0e-4f && std::ranges::count (onSimplePage, device.info (i).id) == 0;
+        found = device.info (i).id != devices::bypassId && std::abs (device.value (i) - device.info (i).defaultValue) > 1.0e-4f && ! face()->isOnSimplePage (device.info (i).id, onSimplePage);
     footer->setHasMore (found);
 }
 

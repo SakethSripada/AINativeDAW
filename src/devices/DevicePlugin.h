@@ -23,6 +23,9 @@ public:
 
     void loadFrom (const juce::ValueTree& values);
 
+    /** Takes a value back out of the project that is the default again. */
+    void saveOnlyIfDifferent()                          { if (getCurrentExplicitValue() == info.defaultValue) stored.resetToDefault(); }
+
     bool isDiscrete() const override                    { return ! info.choices.empty(); }
     int getNumberOfStates() const override              { return (int) info.choices.size(); }
     float getValueForState (int state) const override   { return (float) state; }
@@ -73,6 +76,12 @@ public:
 
     /** The notes that reach it, for displays. */
     PlayedKeys& playedKeys()                                    { return keys; }
+
+    /** Whether it has a meter that says by how much it turns down. */
+    bool showsReduction() const;
+
+    /** That amount now, in decibels from 0 up. In several bands it is that of the band that is turned down most. */
+    float reduction() const;
 
     /** Switches the device off without a click or a change of latency. Null for devices
         without one, which use the engine's own switch. */

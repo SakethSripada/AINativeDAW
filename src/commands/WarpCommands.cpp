@@ -42,18 +42,58 @@ std::string nameSays (const std::optional<MusicalKey>& named, const audio::FileA
 
 double levelFor (double tempo, double song)     { return std::exp2 (std::round (juce::jlimit (-1.0, 1.0, std::log2 (song / tempo)))); }
 
+namespace
+{
+/** How many beats the song is into a bar, or only into a beat if its bars have another length than those of the file. */
+double phaseAt (const Project& project, notation::Ticks at, int beatsPerBar)
+{
+    const auto bars = project.bars();
+    const auto into = at - bars.startOf (bars.barAt (at));
+    const bool isAlike = bars.at (at).meter.bar() == beatsPerBar * notation::ticksPerBeat;
+    return notation::toBeats (isAlike ? into : into % notation::ticksPerBeat);
+}
+
+/** Lets a loop repeat as many whole bars as there are, or beats if it is shorter than one. False if there is not even one beat. */
+bool loopBars (Reading& r, const audio::FileAnalysis& a, double from)
+{
+    const double bar = a.beatsPerBar;
+    const auto beats = r.beats();
+    const double whole = std::floor (beats.beatsAt (a.seconds) - beats.beatsAt (from) + 0.1), length = whole >= bar ? std::floor (whole / bar) * bar : whole;
+    if (length < 1) return false;
+    r.loopFrom = from;
+    r.loopTo = std::min (a.seconds, beats.secondsAt (beats.beatsAt (from) + length));
+    return true;
+}
+}
+
 Reading withFoundBeats (const Project& project, const te::WaveAudioClip& clip, Reading r)
 {
     const auto found = audio::analyze (audioclips::fileOf (clip));
     if (! found || (*found)->tempo <= 0) return r;
 
+    const auto& a = **found;
     const auto start = notation::fromBeats (clip.getStartBeat().inBeats());
-    r.markers = (*found)->markers (levelFor ((*found)->tempo, songtime::tempoAt (project.edit(), start)));
+    r.markers = a.markers (levelFor (a.tempo, songtime::tempoAt (project.edit(), start)));
     const auto beats = r.beats();
     r.fileTempo = beats.tempo();
+    if (r.reversed) return r;
 
-    // Within a hundredth of a beat it is on the beat already.
-    if (! r.reversed && ! r.loops) r.offset = std::max (r.offset, beats.secondsOfNumber (std::ceil (beats.numberAt (r.offset) - 0.01)));
+    if (r.loops && r.loopFrom <= 0 && r.loopTo <= 0 && loopBars (r, a, a.beats[(std::size_t) a.firstDownbeat]))
+    {
+        r.offset = beats.secondsAt (beats.beatsAt (r.loopFrom) + phaseAt (project, start, a.beatsPerBar));
+        return r;
+    }
+
+    if (r.loops) return r;
+
+    // The next place that is as far into a beat as the song is there, or into a bar if that is no further than a beat.
+    const auto next = [&] (double cycle)
+    {
+        const double into = std::fmod (phaseAt (project, start, a.beatsPerBar), cycle), number = beats.numberAt (r.offset) - 1.0 - into;
+        return beats.secondsOfNumber (std::ceil (number / cycle - 0.01) * cycle + 1.0 + into);      // it can be there already, nearly
+    };
+    const double onBeat = next (1.0), onBar = next (a.beatsPerBar);
+    r.offset = std::max (r.offset, onBar - r.offset <= 60.0 / a.tempo ? onBar : onBeat);
     return r;
 }
 
@@ -83,6 +123,7 @@ Result<Fit> fitTo (const Project& project, const juce::File& file, notation::Tic
 
         // Loops are cut to whole beats, and their names round the tempo.
         if (const double beats = a.seconds * r.fileTempo / 60.0; isShort && std::abs (beats - std::round (beats)) < 0.1 && beats >= 1) r.fileTempo = std::round (beats) * 60.0 / a.seconds;
+        r.offset = r.loops ? r.beats().secondsAt (std::fmod (phaseAt (project, at, 4), a.seconds * r.fileTempo / 60.0)) : 0;
         fit.summary = "named " + tempoText (*info->tempo) + ", " + fit.summary;
     }
     else if (a.tempo > 0)
@@ -91,24 +132,23 @@ Result<Fit> fitTo (const Project& project, const juce::File& file, notation::Tic
         r.markers = a.markers (level);
         r.fileTempo = r.beats().tempo();
 
-        // From the first bar, or from the bar that is nearest to where it started so far.
-        const double bar = a.beatsPerBar;
+        // From the first bar, or from the bar that is nearest to where it started so far, and as far into it as the
+        // song is there.
+        const double bar = a.beatsPerBar, phase = phaseAt (project, at, a.beatsPerBar);
         const auto beats = r.beats();
-        const double downbeat = beats.beatsAt (a.beats[(std::size_t) a.firstDownbeat]), away = r.offset > 0 ? std::round ((beats.beatsAt (r.offset) - downbeat) / bar) * bar : 0.0;
-        r.offset = std::max (0.0, beats.secondsAt (downbeat + away));
-
-        // A loop repeats as many whole bars as there are, or beats if it is shorter than one.
-        const double whole = std::floor (beats.beatsAt (a.seconds) - beats.beatsAt (r.offset) + 0.1), length = whole >= bar ? std::floor (whole / bar) * bar : whole;
-        r.loops = a.isSteady && isShort && length >= 1;
-        if (r.loops) r.loopTo = std::min (a.seconds, beats.secondsAt (beats.beatsAt (r.offset) + length));
+        double first = beats.beatsAt (a.beats[(std::size_t) a.firstDownbeat]);
+        if (r.offset > 0) first += std::round ((beats.beatsAt (r.offset) - phase - first) / bar) * bar;
+        while (first + phase < 0) first += bar;
+        r.offset = beats.secondsAt (first + phase);
+        while (first < 0) first += bar;
+        r.loops = a.isSteady && isShort && loopBars (r, a, beats.secondsAt (first));
     }
 
     if (level > 0)
     {
         r.followsTempo = true;
         r.speed = 1;
-        r.loopFrom = r.loops ? r.offset : 0;
-        if (! r.loops || r.markers.empty()) r.loopTo = 0;
+        if (! r.loops || r.markers.empty()) r.loopFrom = r.loopTo = 0;
         fit.summary += "; plays at " + tempoText (song) + (level == 1.0 ? "" : level > 1.0 ? ", counted twice as fast" : ", counted half as fast");
     }
 
@@ -184,7 +224,7 @@ Result<Ok> AudioFit::run (Transaction& t, const Args& a)
 
 Result<Ok> AudioLead::run (Transaction& t, const Args& a)
 {
-    const auto clip = fittable (t, a.clip);
+    auto clip = fittable (t, a.clip);
     if (! clip) return clip.error();
     const auto file = audioclips::fileOf (**clip);
     const auto found = audio::analyze (file);
@@ -196,12 +236,31 @@ Result<Ok> AudioLead::run (Transaction& t, const Args& a)
 
     const auto set = [&] (std::string_view name, const std::string& value) { return setProperty (t, { Kind::song }, *findProperty (t.project, { Kind::song }, name), value); };
     noticeRemoved (t, songtime::temposOf (t.project.edit()), 1, std::numeric_limits<notation::Ticks>::max());
-    songtime::setTempos (t.project, {});
+    if (const auto cleared = songtime::setTempos (t.project, {}); ! cleared) return cleared.error();
     if (auto status = set ("tempo", tempoText (tempo)); ! status) return status;
 
     // Bars that were chosen for the song by hand stay if the clip has as many beats.
     if (const auto beats = (*found)->tempo > 0 ? (*found)->beatsPerBar : 4; (beats == 3) != (songtime::barsOf (t.project.edit()).changes().front().meter.bar() == 3 * notation::ticksPerBeat))
+    {
+        const auto isOnBar = [&] (const clips::Clip& c) { const auto bars = t.project.bars(); return bars.startOf (bars.barAt (c.start)) == c.start; };
+        std::vector<int> onBars;
+        for (auto& c : clips::all (t.project)) if (isOnBar (c)) onBars.push_back (c.number);
         if (auto status = set ("meter", beats == 3 ? "3/4" : "4/4"); ! status) return status;
+
+        // The clip starts where a bar does now. What else stood on one stays at its time.
+        const auto own = clips::find (t.project, a.clip.number);
+        const auto bars = t.project.bars();
+        const int bar = bars.barAt (own.start);
+        const auto line = own.start - bars.startOf (bar) < bars.startOf (bar + 1) - own.start ? bars.startOf (bar) : bars.startOf (bar + 1);
+        if (line != own.start)
+        {
+            clips::move (t.project, own, line);
+            t.changed (a.clip, "at", notation::printPosition (bars.toPosition (own.start)), notation::printPosition (bars.toPosition (line)));
+        }
+
+        std::erase_if (onBars, [&] (int n) { return n == a.clip.number || isOnBar (clips::find (t.project, n)); });
+        if (! onBars.empty()) t.notice (std::to_string (onBars.size()) + (onBars.size() == 1 ? " other clip doesn't" : " other clips don't") + " start on a bar any more, as the bars have another length");
+    }
 
     const auto named = library::factsFrom (file.getFileNameWithoutExtension()).key;
     const auto key = named ? named : (*found)->key;

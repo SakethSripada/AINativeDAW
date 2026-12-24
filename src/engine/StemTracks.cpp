@@ -1,4 +1,5 @@
 #include "StemTracks.h"
+#include "model/Ids.h"
 #include "model/PluginOutput.h"
 #include "modulation/Modulator.h"
 
@@ -34,6 +35,7 @@ StemTracks::StemTracks (const std::vector<te::Track*>& targets)
         else if (dynamic_cast<te::AudioTrack*> (track) != nullptr)
         {
             mutedTracks.add (track->itemID);
+            for (auto* send : track->pluginList.getPluginsOfType<te::AuxSendPlugin>()) sends.push_back (send->state.setProperty (ids::sendsMuted, true, nullptr));
         }
         else
         {
@@ -50,6 +52,7 @@ StemTracks::StemTracks (const std::vector<te::Track*>& targets)
 StemTracks::~StemTracks()
 {
     for (auto& silencer : silencers) silencer->deleteFromParent();
+    for (auto& send : sends) send.removeProperty (ids::sendsMuted, nullptr);
 }
 
 void StemTracks::addSourcesOf (te::Track& track, std::vector<te::Track*>& found)
@@ -67,7 +70,7 @@ void StemTracks::addSourcesOf (te::Track& track, std::vector<te::Track*>& found)
         if (plugin->getSidechainSourceID().isValid()) add (te::findTrackForID (track.edit, plugin->getSidechainSourceID()));
 
         if (const auto* output = dynamic_cast<PluginOutput*> (plugin))
-            if (auto* source = output->findSource().plugin) add (source->getOwnerTrack(), true);
+            add (output->findSourceTrack(), true);
 
         for (auto& follower : modulation::followersOf (*plugin))
             if (auto* source = te::findTrackForID (track.edit, follower->sourceTrack()); source != &track) add (source);

@@ -8,6 +8,7 @@ namespace daw::ui
 namespace
 {
 constexpr int noKeyId = 100;
+constexpr auto* noPattern = "Choose a track with a sound first";
 
 std::vector<Segmented::Option> toolOptions()
 {
@@ -42,8 +43,9 @@ NotesView::NotesView (Workspace& w)
     toolRow.add (listen,     { .group = 5, .importance = 2, .side = Side::right });
     toolRow.add (swing,      { .group = 5, .importance = 3, .side = Side::right });
     snapChoice.setIcon (Icon::magnet);
-    laneChoice.setReasonWhenDisabled ("Only one track plays this pattern");
-    ghosts.setReasonWhenDisabled ("Only one track plays this pattern");
+    laneChoice.setTextWhenNone ("Track");
+    tools.setReasonWhenDisabled (noPattern);
+    snapChoice.setReasonWhenDisabled (noPattern);
 
     canvas.timeline.onMoved = [this] { viewMoved(); };
     ruler.grid = [this] { return state.step (state.shown.bar()); };
@@ -124,17 +126,16 @@ void NotesView::update()
 
     // The first note makes the clip, and that must not move anything.
     const bool isOther = ! workspace.isSameClip (patternBefore, shownPattern) || shownTrack != trackBefore;
-    if (isOther && patternBefore > 0 && ! needsPlace) places[{ patternBefore, trackBefore }] = { canvas.timeline.view.target(), state.scrollY };
+    if (isOther && patternBefore > 0 && ! needsPlace) places[{ patternBefore, trackBefore }] = placeNow();
 
     const auto* p = state.shown.item();
     const bool isOpen = p != nullptr, wasOpen = canvas.isVisible();
     state.key = MusicalKey::parse (workspace.scene.key());
     keys.readNames();
 
-    for (auto* c : std::initializer_list<juce::Component*> { &toolRow, &ruler, &keys, &canvas, &velocity, &velocityHeader, &vertical, &horizontal })
+    for (auto* c : std::initializer_list<juce::Component*> { &ruler, &keys, &canvas, &velocity, &velocityHeader, &vertical, &horizontal })
         c->setVisible (isOpen);
-    laneChoice.setEnabled (isOpen && p->channels.size() > 1);
-    ghosts.setEnabled (isOpen && p->channels.size() > 1);
+    updateTools();
 
     if (isOpen)
     {
@@ -143,7 +144,7 @@ void NotesView::update()
         laneChoice.setItems (std::move (lanes));
         laneChoice.setSelected (shownTrack);
         empty.setVisible (false);
-        ruler.end = state.shown.end();
+        ruler.end = state.shown.playedTo();
         ruler.repeatsFrom = ruler.end > p->length ? p->length : 0;
         ruler.ownBars = state.shown.bars();
     }
@@ -156,6 +157,8 @@ void NotesView::update()
         empty.show ("Add a track, then write its notes here");
     }
 
+    if (! isOpen) laneChoice.setItems ({});
+
     int keyId = noKeyId;
     if (state.key)
         for (int i = 0; auto& k : allKeys())
@@ -163,13 +166,10 @@ void NotesView::update()
     if (state.key && state.key->otherScale != nullptr) keyId = 0;
     keyChoice.setTextWhenNone (state.key ? state.key->name() : juce::String());
     keyChoice.setSelected (keyId);
-    fold.setEnabled (state.key.has_value());
-    fold.setReasonWhenDisabled ("Choose a key first");
     fold.setToggleState (state.isFolded && state.key, juce::dontSendNotification);
 
     patternBar.update();
     swing.update();
-    noteTools.setEnabled (isOpen && ! canvas.notes().empty());
     rebuildRows();
 
     if (isOther)
@@ -182,7 +182,7 @@ void NotesView::update()
         if (! needsPlace)
         {
             state.axis = seen->second.axis;
-            state.scrollY = seen->second.scrollY;
+            state.scrollY = scrollTo (seen->second);
         }
     }
 
@@ -193,15 +193,36 @@ void NotesView::update()
         repaint();
     }
 
-    const auto end = state.shown.end() + state.shown.length();      // either may change
-    if (std::exchange (shownEnd, end) != end) { updateLimits(); ruler.repaint(); }
+    const std::pair ends (state.shown.length(), state.shown.playedTo());
+    if (std::exchange (shownEnds, ends) != ends) { updateLimits(); ruler.repaint(); }
     notesChanged();
+}
+
+/** Every tool stays in its place. One that has nothing to work on is dimmed and says why. */
+void NotesView::updateTools()
+{
+    const auto* p = state.shown.item();
+    const bool isOpen = p != nullptr, isShared = isOpen && p->channels.size() > 1, hasNotes = isOpen && ! canvas.notes().empty();
+    const auto allow = [&] (auto& tool, bool isUseful, const char* reason)
+    {
+        tool.setEnabled (isUseful);
+        tool.setReasonWhenDisabled (isOpen ? reason : noPattern);
+    };
+
+    tools.setEnabled (isOpen);
+    snapChoice.setEnabled (isOpen);
+    allow (laneChoice, isShared, "Only one track plays this clip");
+    allow (ghosts, isShared, "Only one track plays this clip");
+    allow (fold, isOpen && state.key, "Choose a key first");
+    allow (quantize, hasNotes, "Write some notes first");
+    allow (noteTools, hasNotes, "Write some notes first");
 }
 
 void NotesView::notesChanged()
 {
     if (const auto width = canvas.notesChanged(); ! width.isEmpty()) velocity.repaint (width.getStart() + laneLead - 8, 0, width.getLength() + 16, velocity.getHeight());
     updateHidden();
+    canvas.pointAgain();
 }
 
 void NotesView::showGrid()
@@ -210,22 +231,36 @@ void NotesView::showGrid()
     canvas.repaint();
 }
 
+NotesView::Place NotesView::placeNow() const
+{
+    const double middle = state.scrollY + canvas.getHeight() / 2.0;
+    const int pitch = state.rows.pitchAt ((int) middle);
+    return { canvas.timeline.view.target(), pitch, middle - state.rows.yOf (pitch), state.rows.height };
+}
+
+double NotesView::scrollTo (const Place& place) const
+{
+    int pitch = place.pitch;
+    while (! state.rows.isShown (pitch) && pitch > 0) --pitch;
+    if (! state.rows.isShown (pitch)) pitch = state.rows.pitches().back();
+    return state.rows.yOf (pitch) + place.inside * state.rows.height / place.rowHeight - canvas.getHeight() / 2.0;
+}
+
 /** Which pitches have a row. The pitch in the middle stays where it is, to the pixel. */
 void NotesView::rebuildRows()
 {
-    std::vector<int> used;
-    for (auto& n : canvas.notes()) used.push_back (n.pitch);
+    rowsAreOld = canvas.timeline.current() != nullptr;
+    if (rowsAreOld) return;                     // what is held stays under the pointer
+    std::bitset<128> used;
+    for (auto& n : canvas.notes()) used.set ((std::size_t) n.pitch);
     auto rows = state.rows;
     rows.rebuild (state.isFolded ? state.key : std::nullopt, used);
     if (rows.pitches() == state.rows.pitches()) return;
 
-    const double middle = state.scrollY + canvas.getHeight() / 2.0;
-    int pitch = state.rows.pitchAt ((int) middle);
-    const double inside = middle - state.rows.yOf (pitch);
-    while (! rows.isShown (pitch) && pitch > 0) --pitch;
-    if (rows.isShown (pitch)) state.scrollY = rows.yOf (pitch) + inside - canvas.getHeight() / 2.0;
+    const auto place = placeNow();
     state.rows = rows;
     state.motion.clear();                       // its rows are others now
+    state.scrollY = scrollTo (place);
     canvas.repaint();
     viewMoved();
 }
@@ -234,6 +269,7 @@ void NotesView::setTool (NoteTool t)
 {
     state.tool = t;
     tools.setSelected ((int) t);
+    canvas.pointAgain();
 }
 
 void NotesView::showMenu()
@@ -261,8 +297,7 @@ void NotesView::selectionChanged()
 
 void NotesView::scrollBarMoved (juce::ScrollBar* bar, double start)
 {
-    auto& view = canvas.timeline.view;
-    if (bar == &vertical) view.set (state.axis.origin, state.axis.ticksPerPixel, start); else view.set (start, state.axis.ticksPerPixel, state.scrollY);
+    if (bar == &vertical) canvas.timeline.scrollTo (state.axis.origin, start); else canvas.timeline.scrollTo (start, state.scrollY);
     viewMoved();
 }
 
@@ -271,6 +306,7 @@ void NotesView::frame (double seconds)
     const int x = canvas.frame (seconds);
     ruler.setPlayhead (x >= 0 ? x : -100);
     if (audio.isVisible()) audio.wave.frame (seconds);
+    if (rowsAreOld && canvas.timeline.current() == nullptr) rebuildRows();
 
     if (! laneTop.isMoving()) return laneSteps.rest();
     if (! laneTop.step (laneSteps.next (seconds), 0.5) && std::exchange (laneSpace, juce::roundToInt (laneTop.value())) != laneSpace) placeGrid (false);
@@ -294,7 +330,6 @@ bool NotesView::canPerform (Action a) const
         case Action::zoomIn:
         case Action::zoomOut:
         case Action::zoomToFit:
-        case Action::zoomToSelection:
         case Action::finerGrid:
         case Action::coarserGrid:
         case Action::pointerTool:
@@ -302,6 +337,7 @@ bool NotesView::canPerform (Action a) const
         case Action::paintTool:
         case Action::sliceTool:     return shownPattern != 0;
         case Action::foldToScale:   return shownPattern != 0 && state.key.has_value();
+        case Action::zoomToSelection:   return ! state.shown.selected().empty();
         default:                    return patternActions.canPerform (a) || noteActions.canPerform (a);
     }
 }
@@ -319,7 +355,16 @@ void NotesView::performAction (Action a)
         case Action::zoomToFit:
         case Action::zoomToSelection:
         {
-            const auto place = placeFor (whatToShow());
+            const auto show = whatToShow();
+            const auto chosen = a == Action::zoomToFit ? show.notes : edits::take (show.notes, state.shown.selected()).chosen;
+            auto time = wholeOf (show);
+            if (a == Action::zoomToSelection && ! chosen.empty())
+            {
+                time = { chosen.front().start, 0 };
+                for (auto& n : chosen) time.end = std::max (time.end, n.start + n.length);
+                time.end = std::max (time.end, time.start + notation::ticksPerBeat);        // or one short note would fill the view
+            }
+            const auto place = placeToFit (show, time, chosen);
             return canvas.timeline.travel (place.axis, place.scrollY);
         }
 

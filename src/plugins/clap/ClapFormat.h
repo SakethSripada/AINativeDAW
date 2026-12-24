@@ -22,7 +22,12 @@ public:
     juce::FileSearchPath getDefaultLocationsToSearch() override;
     bool requiresUnblockedMessageThreadDuringCreation (const juce::PluginDescription&) const override     { return false; }
 
+    /** After findAllTypesForFile() found nothing. */
+    const juce::String& whyNothingWasFound() const                              { return lastError; }
+
 private:
+    juce::String lastError;
+
     void createPluginInstance (const juce::PluginDescription&, double sampleRate, int blockSize, PluginCreationCallback) override;
 };
 }

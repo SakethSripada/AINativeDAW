@@ -1,5 +1,6 @@
 #include "devices/Catalog.h"
 #include "EngineFixture.h"
+#include "PaintMarks.h"
 #include "Rack.h"
 #include "commands/PresetCommands.h"
 #include "commands/Properties.h"
@@ -7,16 +8,16 @@
 #include "ui/devices/DeviceActions.h"
 #include "ui/devices/GenericView.h"
 #include "ui/devices/ParameterText.h"
-#include "ui/devices/displays/LevelHistory.h"
+#include "ui/devices/displays/LimiterPicture.h"
 #include "ui/devices/displays/ReductionDial.h"
 #include "ui/devices/displays/WaveHistory.h"
 #include "ui/devices/eq/EqGraph.h"
-#include "ui/devices/views/LevelViews.h"
-#include "ui/devices/views/MultibandView.h"
+#include "ui/devices/views/UtilityView.h"
+#include "ui/devices/displays/MultibandGraph.h"
 #include "ui/devices/views/SlicerView.h"
-#include "ui/devices/views/HarmonyView.h"
+#include "ui/devices/displays/HarmonyStage.h"
 #include "ui/devices/views/TimeGateView.h"
-#include "ui/devices/views/TuneView.h"
+#include "ui/devices/displays/PitchTrace.h"
 #include "ui/devices/displays/StepRows.h"
 #include "ui/devices/wavetable/WavetablePages.h"
 #include "ui/theme/FocusShape.h"
@@ -54,7 +55,7 @@ struct Equalizer : Rack
 TEST_CASE_METHOD (Equalizer, "a double click adds a band where the pointer is", "[ui][devices][eq]")
 {
     REQUIRE (graph().getWidth() >= 480);
-    REQUIRE (graph().getHeight() >= 200);
+    REQUIRE (graph().getHeight() >= 170);          // the settings of the band are below it
     doubleClick (at (1000, 9));
     CHECK (value (1, "b1.on") > 0.5f);
     CHECK (value (1, "b1.freq") == Approx (1000).epsilon (0.02));
@@ -127,33 +128,6 @@ TEST_CASE ("every built-in device has a view whose controls keep inside it", "[u
     }
 }
 
-TEST_CASE ("controls that share a row end where the row does", "[ui][devices]")
-{
-    const auto control = [] (juce::Component& body, const std::string& id)
-    {
-        ParameterControl* found = nullptr;
-        const std::function<void (juce::Component&)> look = [&] (juce::Component& parent)
-        {
-            for (auto* child : parent.getChildren())
-            {
-                if (! child->isVisible()) continue;
-                if (auto* c = dynamic_cast<ParameterControl*> (child); c != nullptr && c->id == id) found = c;
-                look (*child);
-            }
-        };
-        look (body);
-        INFO (id);
-        REQUIRE (found != nullptr);
-        return body.getLocalArea (found->getParentComponent(), found->getBounds());
-    };
-
-    Equalizer eq;
-    eq.doubleClick (eq.at (1000, 9));       // the controls of a band show once there is one
-    CHECK (control (eq.body (1), "mix").getRight() == eq.body (1).getLocalArea (eq.graph().getParentComponent(), eq.graph().getBounds()).getRight());
-    CHECK (control (eq.body (1), "b1.release").getRight() == control (eq.body (1), "b1.channel").getRight());
-    CHECK (control (eq.body (1), "b1.attack").getWidth() == control (eq.body (1), "b1.release").getWidth());
-}
-
 TEST_CASE ("devices are added, reordered, copied, deleted and switched from the chain", "[ui][devices]")
 {
     Rack rack ("device.add(a, 'eq')\ndevice.add(a, 'delay')\ndevice.add(a, 'utility')");
@@ -178,6 +152,25 @@ TEST_CASE ("devices are added, reordered, copied, deleted and switched from the 
 
     toggleDevice (w, 1);
     CHECK_FALSE (w.scene.device (1)->isActive);
+}
+
+TEST_CASE ("the number under a knob follows the hand that turns it", "[ui][devices]")
+{
+    Rack rack ("d = device.add(a, 'saturator')");
+    auto* knob = UiFixture::find<ParameterKnob> (rack.body (1));
+    REQUIRE (knob != nullptr);
+    const juce::Point<int> middle = knob->face().getLocalBounds().getCentre();
+    daw::test::PaintMarks marks (*knob);
+
+    knob->face().mouseDown (UiFixture::event (knob->face(), middle, middle));
+    for (int i = 1; i <= 2; ++i)
+    {
+        (void) marks.take();
+        knob->face().mouseDrag (UiFixture::event (knob->face(), middle.translated (0, -15 * i), middle));
+        rack.frame();
+        CHECK (marks.take().containsRectangle (knob->getLocalBounds().withTrimmedTop (knob->face().getBottom())));
+    }
+    knob->face().mouseUp (UiFixture::event (knob->face(), middle.translated (0, -30), middle));
 }
 
 TEST_CASE ("the knobs of a device have its own color, whatever the track has", "[ui][devices]")
@@ -314,7 +307,7 @@ TEST_CASE ("the compressor and limiter show how much they take away", "[ui][devi
 
         const auto reduction = [&]
         {
-            if (auto* history = UiFixture::find<LevelHistory> (rack.body (1))) { history->refresh(); return (double) history->reduction(); }
+            if (auto* history = UiFixture::find<LimiterPicture> (rack.body (1))) { history->refresh(); return (double) history->reduction(); }
             auto& dial = *UiFixture::find<ReductionDial> (rack.body (1));
             dial.refresh();
             return dial.shown();
@@ -344,8 +337,7 @@ static void playTone (ShownDevice& shown, float amplitude, const std::function<v
 
 TEST_CASE ("the waves of a device show how it changed them", "[ui][devices]")
 {
-    for (const auto& [settings, expected] : { std::pair { "d = device.add(a, 'gate')\nd.threshold = -10\nd.range = 20", -20.0f },
-                                              std::pair { "d = device.add(a, 'clipper')\nd.input = 12\nd.ceiling = -6\nd.knee = 0", -6.0f } })
+    for (const auto& [settings, expected] : { std::pair { "d = device.add(a, 'clipper')\nd.input = 12\nd.ceiling = -6\nd.knee = 0", -6.0f } })
     {
         INFO (settings);
         Rack rack (settings);

@@ -110,16 +110,18 @@ void LaneEditor::paintLane (juce::Graphics& g, const Lane& lane, juce::Rectangle
 
     // A freehand curve is a line of points; they would hide it.
     const auto first = std::lower_bound (points.begin(), points.end(), canvas.state.axis.toTicks (left), [] (auto& p, Ticks t) { return p.at < t; });
+    const auto chosen = selectedOn (lane.key);
     float lastX = -100.0f;
 
     for (auto p = first; p != points.end() && xOf (p->at) < right; ++p)
     {
         const bool isHovered = hovered == Hit { lane.key, Part::point, (int) (p - points.begin()) };
         const float x = xOf (p->at), y = yOf (lane, p->level);
+        const bool isSelected = std::any_of (chosen.begin(), chosen.end(), [&] (auto& c) { return isSame (c, *p); });
         const bool isCrowded = x - lastX < 6.0f && std::abs (y - yOf (lane, (p != points.begin() ? std::prev (p) : p)->level)) < 6.0f;
-        if (isCrowded && ! isHovered) continue;
+        if (isCrowded && ! isHovered && ! isSelected) continue;
         lastX = x;
-        drawHandle (g, { x, y }, isHovered ? color::select : tint, isHovered ? 9.0f : 6.0f);
+        drawHandle (g, { x, y }, isHovered || isSelected ? color::select : tint, isHovered ? 9.0f : isSelected ? 8.0f : 6.0f);
     }
 
     if (hovered.key == lane.key && hovered.part == Part::point && hovered.index < (int) points.size()) paintValue (g, lane, points[(std::size_t) hovered.index]);
@@ -176,14 +178,31 @@ std::unique_ptr<CanvasDrag> LaneEditor::beginDrag (const juce::MouseEvent& e)
     if (e.mods.isPopupMenu())
     {
         if (hit.part == Part::point || workspace.tool() == Tool::draw) return makePointEraseDrag (*this, hit.key);
-        if (! pointsOf (hit.key).empty()) showLineMenu (hit.key, hit.index);
+        showLineMenu (hit.key, hit.index, std::max<Ticks> (0, canvas.state.axis.toTicks (e.position.x)));
         return nullptr;
     }
 
     if (workspace.tool() == Tool::draw && hit.part != Part::point) return makeFreehandDrag (*this, hit.key, e);
-    if (hit.part == Part::point) return makePointDrag (*this, hit.key, hit.index, e);
-    if (hit.part == Part::line)  return makeLineDrag (*this, hit.key, hit.index);
-    return nullptr;
+    if (hit.part == Part::point)
+    {
+        const auto point = pointsOf (hit.key)[(std::size_t) hit.index];
+        auto chosen = selectedOn (hit.key);
+        const auto place = std::find (chosen.begin(), chosen.end(), point);
+
+        if (e.mods.isCommandDown())
+        {
+            if (place != chosen.end()) chosen.erase (place); else chosen.insert (std::upper_bound (chosen.begin(), chosen.end(), point, [] (auto& a, auto& b) { return a.at < b.at; }), point);
+            select (hit.key, std::move (chosen));
+            return nullptr;
+        }
+
+        if (place != chosen.end() && chosen.size() > 1) return makePointsDrag (*this, hit.key, point, e);
+        clearSelection();
+        return makePointDrag (*this, hit.key, hit.index, e);
+    }
+
+    if (hit.part == Part::line && ! e.mods.isCommandDown()) return makeLineDrag (*this, hit.key, hit.index);
+    return hit ? makePointMarquee (*this, hit.key, e) : nullptr;
 }
 
 void LaneEditor::doubleClick (const juce::MouseEvent& e)
@@ -219,7 +238,18 @@ void LaneEditor::askForValue (const AutomationKey& key, int index)
     });
 }
 
-void LaneEditor::showLineMenu (const AutomationKey& key, int index)
+/** What the menu copies: what the selected points are around, or the range that is selected, or else the section, or else the four bars around a place. */
+TimeRange LaneEditor::stretchAt (const AutomationKey& key, Ticks t) const
+{
+    if (const auto chosen = selectedOn (key); chosen.size() > 1 && chosen.front().at <= t && t <= chosen.back().at) return { chosen.front().at, chosen.back().at };
+    if (const auto range = workspace.selection.range(); range && range->start <= t && t < range->end) return *range;
+    const auto& bars = workspace.scene.bars();
+    for (auto& s : workspace.scene.sectionList()) if (s.start <= t && t < s.end) return { s.start, s.end };
+    const int bar = (bars.barAt (t) - 1) / 4 * 4 + 1;
+    return { bars.startOf (bar), bars.startOf (bar + 4) };
+}
+
+void LaneEditor::showLineMenu (const AutomationKey& key, int index, Ticks at)
 {
     const auto& points = pointsOf (key);
     const auto* value = values.find (key);
@@ -241,8 +271,23 @@ void LaneEditor::showLineMenu (const AutomationKey& key, int index)
         menu.addSeparator();
     }
 
-    menu.addItem ("Clear automation", [this, key] { setCurve (workspace, key, {}); });
+    const auto stretch = stretchAt (key, at);
+    const auto name = [this] (TimeRange r) { return "bars " + barText (workspace.scene, r.start) + " to " + barText (workspace.scene, r.end); };
+    const auto& copied = canvas.state.copiedCurve;
+    menu.addItem ("Copy " + name (stretch), ! points.empty(), false, [this, key, stretch] { canvas.state.copiedCurve = ArrangementState::CopiedCurve { key, stretch }; });
+    menu.addItem (copied ? "Paste " + name (copied->range) + " here" : juce::String ("Paste here"), copied.has_value(), false, [this, key, at = canvas.snapped (at, {})] { paste (key, at); });
+    menu.addSeparator();
+    menu.addItem ("Clear automation", ! points.empty(), false, [this, key] { setCurve (workspace, key, {}); });
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
+}
+
+void LaneEditor::paste (const AutomationKey& key, Ticks at)
+{
+    const auto& copied = canvas.state.copiedCurve;
+    if (! copied) return;
+    const auto done = workspace.session.apply ("Paste automation", "user", [&] (commands::Transaction& t)
+        { return commands::copyAutomation (t, { copied->key.ref, copied->key.property }, copied->range.start, copied->range.end, { key.ref, key.property }, at); });
+    if (! done) workspace.report (done.error());
 }
 
 //==============================================================================
@@ -265,7 +310,7 @@ Hint LaneEditor::hintAt (juce::Point<int> p, juce::ModifierKeys) const
     const auto subject = name + ", bar " + barText (workspace.scene, t) + ", " + textFor (hit.key, level);
     if (workspace.tool() == Tool::draw) return { subject, { { "Drag", "Draw" }, { "Alt drag", "Ignore grid" }, { "Right drag", "Delete points" } } };
     if (hit.part == Part::line)         return { subject, { { "Drag", "Bend" }, { "Double click", "Add point" }, { "Right click", "Menu" } } };
-    return { subject, { { "Double click", "Add point" }, { shortcutText (Action::drawTool), "Draw" } } };
+    return { subject, { { "Double click", "Add point" }, { "Drag", "Select points" }, { shortcutText (Action::drawTool), "Draw" } } };
 }
 
 juce::MouseCursor LaneEditor::cursorAt (juce::Point<int> p) const

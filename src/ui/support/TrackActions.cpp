@@ -10,6 +10,13 @@ namespace daw::ui::trackactions
 {
 namespace
 {
+/** Without leaving the view that it was done in. */
+void show (Workspace& w, int track)
+{
+    w.selectTrack (track);
+    w.reveal ({ .track = track });
+}
+
 std::vector<TrackRef> refsOf (const std::vector<int>& tracks)
 {
     std::vector<TrackRef> refs;
@@ -77,7 +84,12 @@ void group (Workspace& w, const std::vector<int>& tracks)
 {
     const auto list = outermost (w.scene, tracks);
     if (list.empty()) return;               // gone while a menu was open
-    if (const auto added = w.perform<commands::TrackGroup> ({ "Group", refsOf (list) }, plural ("Group", tracks.size()))) w.open ({ .track = added->number });
+
+    // A track without a color of its own takes that of its group, but these are known by the ones they have.
+    juce::String script;
+    for (int n : list) script << "t" << n << ".color = '#" << w.scene.track (n)->color.toDisplayString (false) << "'\n";
+    script << "made = track.group('Group', " << listOf (list) << ")\n";
+    if (const auto done = w.run (plural ("Group", tracks.size()), script)) show (w, done->bindings.at ("made").number);
 }
 
 void ungroup (Workspace& w, const std::vector<int>& tracks)
@@ -107,7 +119,7 @@ void duplicate (Workspace& w, const std::vector<int>& tracks)
     if (! done) return;
     std::vector<int> copies;
     for (int n : list) copies.push_back (done->bindings.at ("copy" + std::to_string (n) + "x").number);
-    w.open ({ .track = copies.front() });
+    show (w, copies.front());
     w.selection.setTracks (copies, copies.front());
 }
 

@@ -9,6 +9,7 @@
 #include "ui/controls/Choice.h"
 #include "ui/controls/TimeRuler.h"
 #include "ui/controls/ToolRow.h"
+#include "ui/support/PatternActions.h"
 
 namespace daw::ui
 {
@@ -53,6 +54,7 @@ public:
 
 private:
     Workspace& workspace;
+    PatternActions patternActions { workspace };
     ArrangementState state;
     ArrangementLayout layout;
     LaneValues laneValues;
@@ -65,6 +67,7 @@ private:
 
     ToolChoice tools;
     Dropdown snapChoice { "Grid" };
+    Button write { "Write automation while playing", Icon::automation, "Write" };
     Button addTrack { "Add sound", Icon::plus, "Add sound", Button::Face::solid };
     Button soloOff { "Hear all tracks", Icon::none, "Solo off", Button::Face::solid };
     motion::Steps rowSteps;
@@ -84,8 +87,9 @@ private:
     void setGrid (Ticks);
     void scrollTo (int y, int bottom);
     void zoom (double factor);
+    bool performOnPoints (Action);
     juce::PopupMenu takesMenu (int clip);
-    void addOverlapChoices (juce::PopupMenu&);
+    void addClipChoices (juce::PopupMenu&);
     void showClipMenu (int clip, Ticks at);
     void showRulerMenu (Ticks at);
     int rulersHeight() const;

@@ -31,17 +31,18 @@ std::array<double, 2> TapeMachine::turnsPerSecond (Medium kind, int speed)
 void TapeMachine::resized()
 {
     DeviceDisplay::resized();
-    columns.assign ((std::size_t) juce::jmax (1, stripArea().getWidth() / 2), {});
-    next = 0;
+    keepNewest (columns, next, (std::size_t) juce::jmax (1, stripArea().getWidth() / 2));
 }
 
 bool TapeMachine::readMotion()
 {
-    if (columns.empty()) return false;
+    // The motor goes on turning inside the device while the song stands still, but nobody hears it.
+    const auto frames = motion.take();
+    if (columns.empty() || ! device.workspace.transport.isPlaying()) return false;
     const int perColumn = juce::jmax (1, juce::roundToInt (device.sampleRate() * seconds / dsp::TapeDevice::motionStep / (double) columns.size()));
     bool hasNew = false;
 
-    for (auto& frame : motion.take())
+    for (auto& frame : frames)
     {
         cents = frame.left;
         if (std::abs (cents) > std::abs (current.cents)) current.cents = cents;
@@ -139,7 +140,10 @@ void TapeMachine::drawGround (juce::Graphics& g)
         drawText (g, juce::String (db), TextStyle::small, { getWidth() - 27, juce::roundToInt (yOf ((float) db)) - 7, 20, 14 }, juce::Justification::centredRight);
     g.setColour (color::text2);
     drawText (g, "On tape", TextStyle::small, meterArea().removeFromBottom (18), juce::Justification::centred);
-    drawText (g, "Pitch", TextStyle::small, stripArea().reduced (10, 3).removeFromTop (14));
+    const auto words = stripArea().reduced (10, 3);
+    drawText (g, "Pitch", TextStyle::small, words.withHeight (14));
+    g.setColour (color::text3);
+    drawText (g, "Up: wow   Right: flutter", TextStyle::small, words.withTrimmedLeft (38).withHeight (14));
 }
 
 //==============================================================================
@@ -287,11 +291,6 @@ void TapeMachine::drawShape (juce::Graphics& g)
         case Medium::cassette:  drawCassette (g); break;
         case Medium::record:    drawRecord (g); break;
     }
-
-    if (! hasLabels) return;
-    const auto line = machineArea().reduced (10, 6).removeFromTop (14);
-    g.setColour (color::text3);
-    drawText (g, medium() == Medium::record ? juce::String ("33 turns a minute") : toJuce (dsp::tape::speedNames[(std::size_t) device.choice ("speed")]), TextStyle::small, line, juce::Justification::centredRight);
 }
 
 //==============================================================================
@@ -402,7 +401,7 @@ void TapeMachine::drawStrip (juce::Graphics& g) const
     drawText (g, juce::String (widest, 1) + " cents off", TextStyle::small, text.withHeight (14), juce::Justification::centredRight);
     if (value ("dropouts") <= 0.0f) return;
     g.setColour (color::reduction);
-    drawText (g, "Dropouts", TextStyle::small, text.withTrimmedTop (text.getHeight() - 14), juce::Justification::centredRight);
+    drawText (g, "Dropouts", TextStyle::small, text.withTrimmedRight (82).withHeight (14), juce::Justification::centredRight);
 }
 
 /** In blocks, as on the machines. From 0 dB up the tape is full and rounds off what is louder. */

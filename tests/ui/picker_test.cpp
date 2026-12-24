@@ -141,8 +141,21 @@ TEST_CASE ("a search goes through all kinds but offers nothing that can't be add
     // The effects themselves are the first ones to choose from, and what is found by the name of one.
     auto& effects = f.pick ({ .what = What::effect, .track = 1 });
     CHECK (effects.sounds().chosen()->id().find ("/") == std::string::npos);
+    f.library().searchFor ("reverb");
+    CHECK (f.library().contents().rows()[(std::size_t) f.rowOf ("Reverb")].detail.length() > 10);     // it says what it is for
     effects.searchFor ("reverb");
     CHECK (effects.sounds().chosen()->id() == "reverb");
+}
+
+TEST_CASE ("closing the project under the open picker does no harm", "[ui][picker]")
+{
+    LibraryFixture f;
+    auto& picker = f.pick ({ .what = What::sound });
+    picker.sounds().hear();
+    CHECK (f.player.isPlaying());
+    f.makeView();
+    CHECK (f.view->picker() == nullptr);
+    CHECK (f.pick ({ .what = What::sound }).sounds().chosen() != nullptr);
 }
 
 TEST_CASE ("a click beside the picker closes it, and it stays within every window", "[ui][picker]")
@@ -288,6 +301,29 @@ TEST_CASE ("an example can come along as the first clip, for as long as the sect
     for (auto& [track, notes] : patterns::notesIn (f.session.project(), patterns::all (f.session.project()).front()))
         for (auto& n : notes) { CHECK (fit.key->contains (n.pitch)); ++count; }
     CHECK (count == phrase.notes.size());
+}
+
+TEST_CASE ("an example can come along in a song or a section that is shorter than it", "[ui][picker]")
+{
+    for (const std::string start : { "clip.add(b, at=1, len=1bar, notes='C2@1')", "section.add('Hit', at=1); section.add('Verse', at=2)" })
+    {
+        LibraryFixture f ("b = track.add('Bass')\n" + start);
+        const auto before = f.w().scene.clipList().size();
+        const auto bar = f.w().scene.bar();
+        const bool isInSection = ! f.w().scene.sectionList().empty();
+        f.state.addsPhrase = true;
+        auto& picker = f.pick ({ .what = What::sound });
+        picker.searchFor ("Glass Bell");
+        REQUIRE (picker.sounds().chooseFirst (false));
+        picker.addChosen (false);
+        REQUIRE (f.w().scene.clipList().size() == before + 1);
+
+        const auto& clip = f.w().scene.clipList().back();
+        const auto* pattern = f.w().scene.pattern (clip.pattern);
+        REQUIRE (pattern != nullptr);
+        CHECK (pattern->length > bar);
+        CHECK (clip.length == (isInSection ? bar : pattern->length));
+    }
 }
 
 TEST_CASE ("the inputs are listed with their levels, and one becomes a track to record on", "[ui][picker]")

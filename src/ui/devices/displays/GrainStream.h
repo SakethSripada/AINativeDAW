@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/devices/displays/DeviceDisplay.h"
+#include "ui/devices/displays/LevelTrail.h"
 #include "ui/devices/displays/TapReader.h"
 
 namespace daw::ui
@@ -20,21 +21,23 @@ public:
     double recorded() const                                 { return clock; }
 
 private:
-    static constexpr double span = 6.0;                     // seconds across the drawing: the longest delay and scatter
-    static constexpr double mostSemitones = 28.0, afterglow = 0.25;
+    static constexpr double afterglow = 0.6;                // seconds that a grain can still be seen after its end
 
     struct Grain { double born; float back, semitones, seconds, side, strength; bool isReversed; };
-    struct Heard { double at = -100.0; float level = 0.0f; };
 
     TapReader started;
     std::vector<Grain> grains;
-    std::array<Heard, 720> heard;                           // of the recording, a ring with the newest before `next`
-    std::size_t next = 0;
+    LevelTrail heard;                                       // of the recording, by its own clock
+    double span = 2.0, mostSemitones = 28.0;                // seconds across the drawing, and up and down
     double tempo = 120.0, lastTime = 0.0, now = 0.0, clock = 0.0;
     bool hasLabels = true;
 
     bool isSynced() const                                   { return device.isOn ("sync"); }
     double delay() const;                                   // seconds
+    /** How far back a grain has to begin so that it never gets ahead of the recording: a fast one reads more than comes in. */
+    double headStart (double semitones) const               { return juce::jmax (0.0, std::exp2 (semitones / 12.0) - 1.0) * value ("grainSize") * 0.001; }
+    /** Where grains fall, from the newest and highest to the oldest and lowest. */
+    juce::Rectangle<float> zone() const;
     float bottom() const                                    { return (float) getHeight() - (hasLabels ? 16.0f : 0.0f); }
     float xOf (double seconds) const;
     double secondsAt (float x) const;
@@ -43,6 +46,8 @@ private:
 
     bool readGrains();
     bool record (double step);
+    bool fitRuler();
+    float halfHeight (float side) const;                    // of a grain: lower the farther it is to a side
     void drawGrain (juce::Graphics&, juce::Rectangle<float>, bool isReversed, float strength, bool isLit) const;
     void drawExample (juce::Graphics&) const;
     std::vector<Handle> handles() const override;

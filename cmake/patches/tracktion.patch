@@ -168,7 +168,7 @@ index 3d96b8c..d3835f1 100644
      if (stream.getDataSize() > 0)
          elementState.setProperty (IDs::parameters, stream.getMemoryBlock(), um);
 diff --git a/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp b/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
-index 41afe84..313ddbb 100644
+index 41afe84..fb40b5c 100644
 --- a/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
 +++ b/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
 @@ -61,6 +61,11 @@ namespace AutomationScaleHelpers
@@ -329,7 +329,17 @@ index 41afe84..313ddbb 100644
      float getValue() override                             { return value; }
      void setValue (float v) override                      { value = v != 0 ? true : false; }
      float getDefault() override                           { return value.getDefault() ? 1.0f : 0.0f; }
-@@ -1137,7 +1170,7 @@ void AutomatableParameter::automationCurveModifierCreated (EditItemID automation
+@@ -1016,7 +1049,8 @@ AutomatableParameter::AutomatableParameter (const juce::String& paramID_,
+         jassertfalse; // Unknown AutomatableEditItem type
+     }
+ 
+-    modifiersState = parentState.getOrCreateChildWithName (IDs::MODIFIERASSIGNMENTS, &owner.edit.getUndoManager());
++    // DAW: this isn't an edit. A plugin that gets other parameters after an undo would clear what can be redone.
++    modifiersState = parentState.getOrCreateChildWithName (IDs::MODIFIERASSIGNMENTS, nullptr);
+ 
+     curveSource = std::make_unique<AutomationCurveSource> (*this);
+ 
+@@ -1137,7 +1171,7 @@ void AutomatableParameter::automationCurveModifierCreated (EditItemID automation
  bool AutomatableParameter::hasActiveModifierAssignments() const
  {
      TRACKTION_ASSERT_MESSAGE_THREAD
@@ -338,7 +348,7 @@ index 41afe84..313ddbb 100644
  }
  
  juce::ReferenceCountedArray<AutomatableParameter::ModifierAssignment> AutomatableParameter::getAssignments() const
-@@ -1146,6 +1179,7 @@ juce::ReferenceCountedArray<AutomatableParameter::ModifierAssignment> Automatabl
+@@ -1146,6 +1180,7 @@ juce::ReferenceCountedArray<AutomatableParameter::ModifierAssignment> Automatabl
      juce::ReferenceCountedArray<ModifierAssignment> assignments;
  
      getAutomationSourceList()
@@ -346,7 +356,24 @@ index 41afe84..313ddbb 100644
          .visitSources ([&assignments] (AutomationModifierSource& s) { assignments.addIfNotAlreadyThere (s.assignment); });
  
      return assignments;
-@@ -1420,9 +1454,6 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
+@@ -1260,9 +1295,14 @@ void AutomatableParameter::valueTreeChildAdded (juce::ValueTree& parent, juce::V
+     if (parent == getCurve().state || parent == modifiersState)
+         curveHasChanged();
+     else if (parent == getCurve().parentState)
++    {
++        // DAW: Redoing the first points of a curve brings back the state of the curve they were
++        // set on. If the parameter was made anew since then, its own curve is another one.
++        if (newChild.hasType (IDs::AUTOMATIONCURVE) && newChild[IDs::paramID] == paramID && newChild != getCurve().state)
++            getCurve().setState (newChild);
++
+         curveHasChanged();
+-    else if (parent == parentState && newChild[IDs::name] == paramID)
+-        getCurve().setState (newChild);
++    }
+ }
+ 
+ void AutomatableParameter::valueTreeChildRemoved (juce::ValueTree& parent, juce::ValueTree&, int)
+@@ -1420,9 +1460,6 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
          if (isFollowingCurve)
          {
              ed.getParameterChangeHandler().parameterChanged (*this, true);
@@ -356,7 +383,7 @@ index 41afe84..313ddbb 100644
          }
          else
          {
-@@ -1449,12 +1480,12 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
+@@ -1449,12 +1486,12 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
                              listeners.call (&Listener::recordingStatusChanged, *this);
                          }
  
@@ -371,7 +398,7 @@ index 41afe84..313ddbb 100644
                      }
                  }
              }
-@@ -1462,7 +1493,7 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
+@@ -1462,7 +1499,7 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
              if (attachedValue != nullptr)
              {
                  attachedValue->cancelPendingUpdate();
@@ -633,6 +660,21 @@ index dfb2045..6665015 100644
  }
  
  juce::String FolderTrack::getName() const
+diff --git a/modules/tracktion_engine/playback/devices/tracktion_InputDevice.h b/modules/tracktion_engine/playback/devices/tracktion_InputDevice.h
+index b10abc6..832aab9 100644
+--- a/modules/tracktion_engine/playback/devices/tracktion_InputDevice.h
++++ b/modules/tracktion_engine/playback/devices/tracktion_InputDevice.h
+@@ -373,6 +373,10 @@ public:
+     /** Base classes should override this to remove the Consumer internally. */
+     virtual void removeConsumer (Consumer*) = 0;
+ 
++    /** DAW: Carries out changes of the targets now. Otherwise they reach a recording that begins right
++        after them, which then starts anew in the middle of its count-in. */
++    void dispatchPendingUpdates()       { recordStatusUpdater.handleUpdateNowIfNeeded(); }
++
+ protected:
+     void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier&) override;
+     void valueTreeChildAdded (juce::ValueTree&, juce::ValueTree&) override;
 diff --git a/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp b/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp
 index 55cefed..9a25647 100644
 --- a/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp
@@ -1496,11 +1538,80 @@ index 1993f02..d32e90e 100644
          int outputDiscarded = 0;
  
          while (outputDiscarded < numToDiscard)
+diff --git a/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp b/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp
+index a75ca78..96236d0 100644
+--- a/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp
++++ b/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp
+@@ -242,6 +242,12 @@ struct EditPlaybackContext::NodePlaybackContext
+         playPending.store (true, std::memory_order_release);
+     }
+ 
++    // DAW
++    void cancelPendingPlay()
++    {
++        playPending.store (false, std::memory_order_release);
++    }
++
+     bool isPlayPending() const
+     {
+         return playPending.load (std::memory_order_acquire);
+@@ -641,8 +647,11 @@ void EditPlaybackContext::clearNodes()
+         mo->stop();
+ 
+     {
++        // DAW: the sound card can go or change its rate during a recording. What it has recorded is kept.
+         InputDeviceInstance::StopRecordingParameters params;
+-        params.discardRecordings = true;
++        params.unloopedTimeToEndRecording = getUnloopedPosition();
++        params.isLooping = transport.looping;
++        params.markedRange = transport.getLoopRange();
+ 
+         for (auto mi : midiInputs)
+             mi->prepareToStopRecording (params.targetsToStop);
+@@ -1187,6 +1196,13 @@ void EditPlaybackContext::postPlay()
+         nodePlaybackContext->postPlay();
+ }
+ 
++// DAW
++void EditPlaybackContext::cancelPendingPlay()
++{
++    if (nodePlaybackContext)
++        nodePlaybackContext->cancelPendingPlay();
++}
++
+ bool EditPlaybackContext::isPlayPending() const
+ {
+     if (nodePlaybackContext)
+diff --git a/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.h b/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.h
+index a852ebf..e6a8b47 100644
+--- a/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.h
++++ b/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.h
+@@ -133,6 +133,8 @@ public:
+     void postPlay();
+     /** Returns true if a play message has been posted but not dispatched. */
+     bool isPlayPending() const;
++    /** DAW: Takes back a play message that has been posted but not dispatched. */
++    void cancelPendingPlay();
+ 
+     /** Returns the last reference sample position and the edit time and beat that it corresponded to. */
+     std::optional<SyncPoint> getSyncPoint() const;
 diff --git a/modules/tracktion_engine/playback/tracktion_TransportControl.cpp b/modules/tracktion_engine/playback/tracktion_TransportControl.cpp
-index 879e3a6..0af3c88 100644
+index 879e3a6..7101325 100644
 --- a/modules/tracktion_engine/playback/tracktion_TransportControl.cpp
 +++ b/modules/tracktion_engine/playback/tracktion_TransportControl.cpp
-@@ -1480,7 +1480,8 @@ std::optional<std::pair<SyncPoint, std::optional<TimeRange>>> TransportControl::
+@@ -585,7 +585,11 @@ struct TransportControl::PlayHeadWrapper
+     void stop()
+     {
+         if (auto ph = getNodePlayHead())
++        {
++            // DAW: when a device takes a while to run, playback that was stopped meanwhile would begin after all
++            transport.playbackContext->cancelPendingPlay();
+             ph->stop();
++        }
+     }
+ 
+     bool isPlaying() const
+@@ -1480,7 +1484,8 @@ std::optional<std::pair<SyncPoint, std::optional<TimeRange>>> TransportControl::
  
                  if (looping)
                  {
@@ -1564,10 +1675,10 @@ index 58f610f..d158a75 100644
  
          valueChangedByPlugin();
 diff --git a/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp b/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp
-index 9b10781..b0cc7aa 100644
+index 9b10781..7fa97d2 100644
 --- a/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp
 +++ b/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp
-@@ -70,6 +70,22 @@ private:
+@@ -70,11 +70,31 @@ private:
          return false;
      }
  
@@ -1590,18 +1701,52 @@ index 9b10781..b0cc7aa 100644
      void updateFromPlugin()
      {
          TRACKTION_ASSERT_MESSAGE_THREAD
-@@ -104,6 +120,10 @@ private:
-                     p->registerAsListener();
-                 }
-             }
+         bool wasLatencyChange = false;
+ 
++        // DAW: one that undo has just taken away
++        if (plugin.getOwnerList() == nullptr && plugin.getOwnerClip() == nullptr)
++            return;
 +
-+            // DAW: a plugin can get other parameters while it runs, such as those of a patch it loads
-+            if (! hasSameParameters (*pi))
-+                plugin.buildParameterList();
+         if (auto pi = plugin.getAudioPluginInstance())
+         {
+             if (plugin.latencySamples != pi->getLatencySamples())
+@@ -92,17 +112,27 @@ private:
+                 plugin.edit.getTransport().triggerClearDevicesOnStop(); // This will fully re-initialise plugins
+             }
+ 
+-            pi->refreshParameterList();
+-
+-            // refreshParameterList can delete the AudioProcessorParameter that our ExternalAutomatableParameters
+-            // are listening too so re-attach any possibly deleted listeners here
+-            for (auto p : plugin.autoParamForParamNumbers)
+             {
+-                if (p != nullptr)
++                // DAW: automation sets values from the audio callback, which mustn't meet a list that is being replaced
++                const juce::ScopedLock noCallback (plugin.engine.getDeviceManager().deviceManager.getAudioCallbackLock());
++                const juce::ScopedLock noBlock (plugin.processMutex);
++
++                pi->refreshParameterList();
++
++                // refreshParameterList can delete the AudioProcessorParameter that our ExternalAutomatableParameters
++                // are listening too so re-attach any possibly deleted listeners here
++                for (auto p : plugin.autoParamForParamNumbers)
+                 {
+-                    p->unregisterAsListener();
+-                    p->registerAsListener();
++                    if (p != nullptr)
++                    {
++                        p->unregisterAsListener();
++                        p->registerAsListener();
++                    }
+                 }
++
++                // DAW: a plugin can get other parameters while it runs, such as those of a patch it loads
++                if (! hasSameParameters (*pi))
++                    plugin.buildParameterList();
+             }
          }
          else
-         {
-@@ -679,6 +699,8 @@ ExternalPlugin::ExternalPlugin (PluginCreationInfo info)  : Plugin (info)
+@@ -679,6 +709,8 @@ ExternalPlugin::ExternalPlugin (PluginCreationInfo info)  : Plugin (info)
      setEnabled (state.getProperty (IDs::enabled, true));
      desc.name = state[IDs::name];
      desc.manufacturerName = state[IDs::manufacturer];
@@ -1610,7 +1755,7 @@ index 9b10781..b0cc7aa 100644
      identiferString = createIdentifierString (desc);
  
      initialiseFully();
-@@ -694,6 +716,8 @@ juce::ValueTree ExternalPlugin::create (Engine&, const juce::PluginDescription&
+@@ -694,6 +726,8 @@ juce::ValueTree ExternalPlugin::create (Engine&, const juce::PluginDescription&
                                IDs::name, desc.name,
                                IDs::manufacturer, desc.manufacturerName);
  
@@ -1619,7 +1764,7 @@ index 9b10781..b0cc7aa 100644
      return v;
  }
  
-@@ -722,6 +746,23 @@ void ExternalPlugin::initialiseFully()
+@@ -722,6 +756,22 @@ void ExternalPlugin::initialiseFully()
      }
  }
  
@@ -1636,14 +1781,13 @@ index 9b10781..b0cc7aa 100644
 +    pi.prepareToPlay (sampleRate, blockSize);
 +
 +    for (size_t i = 0; i < values.size(); ++i)
-+        if (auto parameter = pi.getParameters()[(int) i]; parameter->getValue() != values[i])
-+            parameter->setValue (values[i]);
++        pi.getParameters()[(int) i]->setValue (values[i]);
 +}
 +
  void ExternalPlugin::forceFullReinitialise()
  {
      TransportControl::ScopedPlaybackRestarter restarter (edit.getTransport());
-@@ -745,7 +786,7 @@ void ExternalPlugin::forceFullReinitialise()
+@@ -745,7 +795,7 @@ void ExternalPlugin::forceFullReinitialise()
  
      if (isInstancePrepared)
          if (auto pi = getAudioPluginInstance(); pi->getSampleRate() > 0 && pi->getBlockSize() > 0)
@@ -1652,7 +1796,7 @@ index 9b10781..b0cc7aa 100644
  
      edit.restartPlayback();
      SelectionManager::refreshAllPropertyPanelsShowing (*this);
-@@ -765,6 +806,7 @@ void ExternalPlugin::buildParameterList()
+@@ -765,6 +815,7 @@ void ExternalPlugin::buildParameterList()
      autoParamForParamNumbers.clear();
      clearParameterList();
      std::unordered_map<std::string, int> alreadyUsedParamNames;
@@ -1660,7 +1804,7 @@ index 9b10781..b0cc7aa 100644
  
      addAutomatableParameter (dryGain);
      addAutomatableParameter (wetGain);
-@@ -803,15 +845,15 @@ void ExternalPlugin::buildParameterList()
+@@ -803,15 +854,15 @@ void ExternalPlugin::buildParameterList()
                  // Just use the index for the ID for now until this has been added to JUCE
                  auto parameterID = juce::String (i);
  
@@ -1684,7 +1828,7 @@ index 9b10781..b0cc7aa 100644
                  }
                  else if (auto paramWithID = dynamic_cast<juce::AudioProcessorParameterWithID*> (parameter))
                  {
-@@ -920,6 +962,25 @@ std::unique_ptr<juce::PluginDescription> ExternalPlugin::findMatchingPlugin() co
+@@ -920,6 +971,25 @@ std::unique_ptr<juce::PluginDescription> ExternalPlugin::findMatchingPlugin() co
          return "";
      };
  
@@ -1710,7 +1854,7 @@ index 9b10781..b0cc7aa 100644
      // If that fails, retry with format inferred from file extension
      {
          auto descWithFormat = desc;
-@@ -1049,11 +1110,45 @@ void ExternalPlugin::selectableAboutToBeDeleted()
+@@ -1049,11 +1119,116 @@ void ExternalPlugin::selectableAboutToBeDeleted()
  }
  
  //==============================================================================
@@ -1746,6 +1890,77 @@ index 9b10781..b0cc7aa 100644
 +    pi->processBlock (silence, noNotes);
 +}
 +
++/** DAW: JUCE's LV2 host reads back the plugin's ports after restoring its settings, but not the parameters
++    that a plugin has besides, which are named by an address. They would show, and save, something else. */
++static juce::Array<juce::HostedAudioProcessorParameter*> getParametersWithoutPorts (juce::AudioPluginInstance& pi)
++{
++    juce::Array<juce::HostedAudioProcessorParameter*> found;
++
++    if (pi.getPluginDescription().pluginFormatName == "LV2")
++        for (auto parameter : pi.getParameters())
++            if (auto hosted = dynamic_cast<juce::HostedAudioProcessorParameter*> (parameter))
++                if (hosted->getParameterID().startsWith ("des:"))
++                    found.add (hosted);
++
++    return found;
++}
++
++juce::MemoryBlock ExternalPlugin::getSettings()
++{
++    juce::MemoryBlock settings;
++
++    if (auto pi = getAudioPluginInstance())
++    {
++        deliverNewValues();
++        pi->suspendProcessing (true);
++        pi->getStateInformation (settings);
++        pi->suspendProcessing (false);
++
++        // LV2 settings are text, in which this is a comment
++        for (auto parameter : getParametersWithoutPorts (*pi))
++        {
++            const auto line = "\n# " + juce::String (parameter->getValue()) + " " + parameter->getParameterID();
++            settings.append (line.toRawUTF8(), line.getNumBytesAsUTF8());
++        }
++    }
++
++    return settings;
++}
++
++void ExternalPlugin::setSettings (const juce::MemoryBlock& settings)
++{
++    auto pi = getAudioPluginInstance();
++
++    if (pi == nullptr)
++        return;
++
++    pi->setStateInformation (settings.getData(), (int) settings.getSize());
++    setHasNewValues();      // some plugins take their settings in with the next block, and would save the old ones until then
++
++    const auto parameters = getParametersWithoutPorts (*pi);
++
++    if (parameters.isEmpty())
++        return;
++
++    std::map<juce::String, float> values;
++
++    for (auto& line : juce::StringArray::fromLines (settings.toString()))
++        if (line.startsWith ("# "))
++            values[line.substring (2).fromFirstOccurrenceOf (" ", false, false)] = line.substring (2).getFloatValue();
++
++    for (auto parameter : parameters)
++        if (auto value = values.find (parameter->getParameterID()); value != values.end())
++        {
++            auto position = value->second;
++
++            // Whole numbers are cut off on their way to the plugin, so that 63.99999 would become 63
++            if (const auto last = (float) parameter->getNumSteps() - 1.0f; parameter->isDiscrete() && last > 0.0f)
++                position = std::min (1.0f, (std::round (position * last) + 0.25f) / last);
++
++            parameter->setValue (position);
++        }
++}
++
  void ExternalPlugin::flushPluginStateToValueTree()
  {
      Plugin::flushPluginStateToValueTree();
@@ -1757,7 +1972,7 @@ index 9b10781..b0cc7aa 100644
  
      if (desc.fileOrIdentifier.isNotEmpty())
      {
-@@ -1062,6 +1157,8 @@ void ExternalPlugin::flushPluginStateToValueTree()
+@@ -1062,6 +1237,8 @@ void ExternalPlugin::flushPluginStateToValueTree()
          itemID.writeID (state, um);
          state.setProperty (IDs::uid, getPluginUID(), um);
          state.setProperty (IDs::filename, desc.fileOrIdentifier, um);
@@ -1766,15 +1981,19 @@ index 9b10781..b0cc7aa 100644
      }
  
      if (auto pi = getAudioPluginInstance())
-@@ -1072,6 +1169,7 @@ void ExternalPlugin::flushPluginStateToValueTree()
-         TRACKTION_ASSERT_MESSAGE_THREAD
-         juce::MemoryBlock chunk;
+@@ -1070,10 +1247,8 @@ void ExternalPlugin::flushPluginStateToValueTree()
+             state.setProperty (IDs::programNum,  pi->getCurrentProgram(), um);
  
-+        deliverNewValues();     // DAW
+         TRACKTION_ASSERT_MESSAGE_THREAD
+-        juce::MemoryBlock chunk;
+-
++        const auto chunk = getSettings();       // DAW
          pi->suspendProcessing (true);
-         pi->getStateInformation (chunk);
+-        pi->getStateInformation (chunk);
          saveChangedParametersToState();
-@@ -1095,7 +1193,7 @@ void ExternalPlugin::flushBusesLayoutToValueTree()
+         pi->suspendProcessing (false);
+ 
+@@ -1095,7 +1270,7 @@ void ExternalPlugin::flushBusesLayoutToValueTree()
      // Save buses layout
      if (auto ap = getAudioPluginInstance())
      {
@@ -1783,7 +2002,16 @@ index 9b10781..b0cc7aa 100644
  
          auto mb = createBusesLayoutProperty (ap->getBusesLayout());
  
-@@ -1195,14 +1293,28 @@ void ExternalPlugin::initialise (const PluginInitialisationInfo& info)
+@@ -1139,7 +1314,7 @@ void ExternalPlugin::restorePluginStateFromValueTree (const juce::ValueTree& v)
+         chunk.fromBase64Encoding (s);
+ 
+         if (chunk.getSize() > 0)
+-            callBlockingCatching ([&pi, &chunk] { pi->setStateInformation (chunk.getData(), (int) chunk.getSize()); });
++            callBlockingCatching ([this, &chunk] { setSettings (chunk); });       // DAW
+     }
+ }
+ 
+@@ -1195,14 +1370,28 @@ void ExternalPlugin::initialise (const PluginInitialisationInfo& info)
          // However, with VST3, releaseResources() shuts down the MIDI
          // input buses and then there is no way to get them back, which
          // breaks all synths.
@@ -1815,7 +2043,7 @@ index 9b10781..b0cc7aa 100644
          }
  
          lastSampleRate = info.sampleRate;
-@@ -1400,6 +1512,9 @@ void ExternalPlugin::applyToBuffer (const PluginRenderContext& fc)
+@@ -1400,6 +1589,9 @@ void ExternalPlugin::applyToBuffer (const PluginRenderContext& fc)
      if (playhead != nullptr)
          playhead->setCurrentContext (&fc);
  
@@ -1825,7 +2053,7 @@ index 9b10781..b0cc7aa 100644
      midiBuffer.clear();
  
      if (fc.bufferForMidiMessages != nullptr)
-@@ -1863,6 +1978,7 @@ void ExternalPlugin::startPluginInstanceCreation (const juce::PluginDescription&
+@@ -1863,6 +2055,7 @@ void ExternalPlugin::startPluginInstanceCreation (const juce::PluginDescription&
     #endif
  
      auto& dm = engine.getDeviceManager();
@@ -1833,8 +2061,17 @@ index 9b10781..b0cc7aa 100644
  
      if (requiresAsyncInstantiation (engine, description))
      {
+@@ -1871,7 +2064,7 @@ void ExternalPlugin::startPluginInstanceCreation (const juce::PluginDescription&
+         // The plugin might be deleted before the instance is created so use a weak-ref
+         engine.getPluginManager().pluginFormatManager
+             .createPluginInstanceAsync (description, dm.getSampleRate(), dm.getBlockSize(),
+-                                        [ep = makeSafeRef (*this)]
++                                        [ep = makeSafeRef (*this), guard]     // DAW: and is being loaded until then
+                                         (auto instance, auto err)
+                                         {
+                                             if (! ep)
 diff --git a/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.h b/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.h
-index 4ecc96d..5c308d7 100644
+index 4ecc96d..6bef0b4 100644
 --- a/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.h
 +++ b/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.h
 @@ -50,6 +50,9 @@ public:
@@ -1847,7 +2084,7 @@ index 4ecc96d..5c308d7 100644
      /** Returns true if the plugin has started initialising but not completed yet.
          This happens in the case of some external formats like AUv3. You can use
          this to show an indicator in your UI.
-@@ -66,6 +69,14 @@ public:
+@@ -66,6 +69,18 @@ public:
      /** Writes the current bus layout to the plugin's ValueTree state. */
      void flushBusesLayoutToValueTree();
  
@@ -1859,10 +2096,14 @@ index 4ecc96d..5c308d7 100644
 +    /** DAW: For whoever changes a value of the plugin. Any thread. */
 +    void setHasNewValues() noexcept                  { hasNewValues = true; }
 +
++    /** DAW: Everything that the plugin has to be given back, and giving it back. Message thread. */
++    juce::MemoryBlock getSettings();
++    void setSettings (const juce::MemoryBlock&);
++
      void restorePluginStateFromValueTree (const juce::ValueTree&) override;
  
      /** Extracts the raw plugin state blob from the ValueTree. */
-@@ -208,6 +219,8 @@ private:
+@@ -208,6 +223,8 @@ private:
      class LoadedInstance;
      std::unique_ptr<LoadedInstance> loadedInstance;
      std::atomic<bool> hasLoadedInstance { false }, isInstancePrepared { false }, isAsyncInitialising { false };
@@ -1871,7 +2112,7 @@ index 4ecc96d..5c308d7 100644
      bool deleteInstanceSynchronously = false;
  
     #if TRACKTION_ENABLE_ARA
-@@ -255,8 +268,6 @@ private:
+@@ -255,8 +272,6 @@ private:
      void updateDebugName();
      void processPluginBlock (juce::AudioPluginInstance&, const PluginRenderContext&, bool processedBypass);
  

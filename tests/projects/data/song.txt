@@ -1,0 +1,37 @@
+song.tempo = 100
+song.key = 'Am'
+tempo.set(at=9, bpm=120)
+meter.set(at=17, meter='3/4')
+kick = track.add('Kick')
+hat = track.add('Hat')
+drums = track.group('Drums', [kick, hat])
+bass = track.add('Bass')
+vox = track.add('Vox')
+room = track.add('Room')
+device.add(kick, 'drum')
+device.add(hat, 'drum')
+synth = device.add(bass, 'wavetable')
+filter = device.add(bass, 'filter')
+filter.cutoff = 800
+beat = pattern.add(drums, len=1bar, notes='Kick: 1 3; Hat: 1.5 2.5 3.5 4.5')
+clip.place(beat, at=1, len=4bar)
+clip.place(beat, at=5, len=2bar)
+line = clip.add(bass, at=1, len=4bar, notes='A2@1:2 C3@3:1 | E3@1:4')
+second = clip.split(line, at=3)
+clip.unique(second)
+clip.copy(second, to=9, times=2)
+over = clip.add(bass, at=2, len=2bar, notes='A3@1:1')
+over.mute = on
+take = audio.add(vox, '@FOLDER@/Tone.wav', at=3)
+take.gain = -3
+take.fadeIn = 100ms
+audio.add(vox, '@FOLDER@/Tone.wav', at=3.3)
+send.add(bass, to=room)
+automation.set(bass.vol, '1=-24dB 5=-6dB~.5 9=0dB_')
+automation.set(filter.cutoff, '1=200Hz 5=2kHz')
+section.add('Verse', at=1)
+section.add('Chorus', at=5)
+kick.mute = on
+bass.vol = -4
+hat.pan = 30
+vox.color = #e06c4f

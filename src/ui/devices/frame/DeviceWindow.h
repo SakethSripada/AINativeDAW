@@ -19,8 +19,8 @@ public:
     double zoom() const                                 { return shownZoom; }
     void setZoom (double);
 
-    void hint (const juce::String& text, bool isProblem) override                                    { main.hint (text, isProblem); }
-    void prompt (std::unique_ptr<juce::Component> content, juce::Rectangle<int> screenArea) override { main.prompt (std::move (content), screenArea); }
+    void hint (const juce::String& text, bool isProblem) override       { main.hint (text, isProblem); }
+    void prompt (std::unique_ptr<juce::Component>, juce::Rectangle<int> screenArea) override;
     void pick (const PickerRequest&) override;
 
     void resized() override                             {}

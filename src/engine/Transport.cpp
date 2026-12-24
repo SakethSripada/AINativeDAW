@@ -69,8 +69,11 @@ bool Transport::record (int countInBars)
 {
     const bool wasPlaying = isPlaying();
     if (! wasPlaying) playedFrom = position();
-    if (songloop::read (project).mode == LoopMode::song || ! isLooping()) borrowLoop (std::nullopt);
+    if (loopMode() == LoopMode::song || ! isLooping()) borrowLoop (std::nullopt);
     else refreshLoop();
+
+    // Recorded is what is heard now, and not what the loop would go around after this round.
+    if (isLoopWaiting) { const auto now = control.getLoopRange(); borrowLoop (Range { toTicks (now.getStart()), toTicks (now.getEnd()) }); }
 
     // There is nothing to record behind the end of the loop.
     if (const auto loop = loopRange(); isLooping() && ! wasPlaying && playedFrom >= loop.end) setPosition (playedFrom = loop.start);
@@ -85,7 +88,13 @@ bool Transport::record (int countInBars)
 void Transport::stop()
 {
     const bool wasPlaying = isPlaying();
-    const auto here = playhead();
+
+    // While the clicks before a recording count, the playhead is still on its way there.
+    const auto* context = control.getCurrentPlaybackContext();
+    const bool isCounting = control.isRecording() && edit.getNumCountInBeats() > 0
+                              && context != nullptr && context->getUnloopedPosition() < control.getTimeWhenStarted();
+
+    const auto here = isCounting ? toTime (playedFrom) : playhead();
     control.stop (false, false);
     if (wasPlaying) control.setPosition (here);         // the engine's own is a little behind
     update();
@@ -95,7 +104,11 @@ bool Transport::isPlaying() const   { return control.isPlaying(); }
 
 void Transport::togglePlay()
 {
-    if (! isPlaying()) return play();
+    if (isPlaying()) stopAndReturn(); else play();
+}
+
+void Transport::stopAndReturn()
+{
     stop();
     if (! staysWhereStopped) setPosition (playedFrom);
 }
@@ -122,6 +135,7 @@ notation::Ticks Transport::position() const     { return toTicks (te::TimePositi
 void Transport::setPosition (notation::Ticks t)
 {
     t = std::max<notation::Ticks> (0, t);
+    if (control.isRecording()) stop();                  // or the engine would stay where the recording ended
     control.setPosition (toTime (t));
     stopsAtSongEnd = t < songEnd;
     if (onJump) onJump (t);

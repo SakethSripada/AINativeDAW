@@ -121,6 +121,15 @@ lies elsewhere takes over when the round ends. An agent's loop is only borrowed 
 with playback. The end of the song is the end of its last clip, rounded up to a bar; a clip that reaches
 less than a quarter beat into a bar doesn't count for it.
 
+**Templates.** File > New from template opens a project to start from; nothing asks for one when the
+application starts. Those that come with it are scripts of commands in `assets/templates` and are run when they
+are chosen (`src/commands/Templates.h`). "Save as template..." keeps a project file in the folder `Templates` beside
+the settings. `tests/engine/templates_test.cpp` renders each and checks that every track is heard within two bars
+and that the mix is level and below its ceiling.
+
+Help > Open the demo song makes "First Light" from `assets/demo` in the same way. To change it, edit the script
+and run `tests/engine/demo_song_test.cpp`, which measures every section: loudness, balance, width and peaks.
+
 **Takes** (`ClipTakes.h`). An audio clip keeps a list of whole recordings, each with its own start, length
 and settings, and a window: the part of the song that the clip fills. Choosing a take shows the recording
 through that window, so shorter and longer takes don't change each other. A note clip keeps a list of
@@ -160,12 +169,26 @@ was cut stays still. Rows glide inside the layout itself, so a point on a row is
 What a press will do is worked out by the function that does it: `blade::placeIn` gives the line of the
 slice tool and the cut, `ArrangementCanvas::stampAt` the outline of the draw tool and the clip.
 
+Names of clips are pictures too, and canvas and grid are only painted where no wide clip lies over them
+(`paintGround`): letters and pixels that are covered again cost more than all notes together. A drag of
+many clips moves their pictures (`ArrangementCanvas::carry`), and the project hears of the new place when the
+pointer rests (`CanvasDrag::rest`) or lets go.
+
+**Automation and hands.** `Curves.h` cuts curves into stretches and joins them again; sections, clips that
+take their automation along and `automation.copy` all use it. While Write is on and the song plays,
+`ProjectDrag` hands the values of any control to an `AutomationWriter`, which holds the last one from the
+playhead on and lets the old curve go on when the control is let go. So a control needs nothing of its own
+for it. Faders show `ChannelValues::now`, not the value in the scene, which is where they were set.
+
+Points of a lane have no numbers, so selected ones are known by where they are (`LaneEditor::selectedOn`), and
+a drag or key says where they went.
+
 **Clips that overlap** both play. Commands leave it at that unless they are given `over=cut`, which the
 interface does for clips that are put somewhere by hand (`settleOver` in `ClipEdits.h`). The layout gives
 clips that overlap a share of the row's height each, and those of folded groups a strip, so that nothing
 plays unseen. Recordings have rules of their own, see below.
 
-**What is kept of the view.** The grid, what a clip does to others below it and which groups are folded are
+**What is kept of the view.** The grid, what a clip does to others below it, whether automation goes along and which groups are folded are
 saved with the project (`SongView.h`), like the loop. They aren't part of undo, and changing them doesn't
 make a project unsaved.
 
@@ -231,6 +254,26 @@ loaded completely first.
 raised things to press, sunk things that hold a value, sheets with gutters between them. Views
 draw only with these. What is drawn by the hundred is copied from small pictures in a bounded
 cache (`ImageCache.h`), and `PixelGrid` keeps lines on whole pixels at 125 and 150 %.
+
+### The mixer
+
+`StripLayout` places the parts of a strip, the same for all of them, from the height and from what is in use:
+the rows of the fullest strip, below a plus that never moves. The fader gets everything else, and at least 100
+pixels in a docked mixer. In a low one the lists scroll. `MixerChoices` (width, sections, loudness target) are
+kept as words in the settings. Which groups are folded isn't kept: a group of drums that comes with all of its tracks, as
+in a project that is opened, begins folded.
+
+- `MixerView` owns the strips and implements `StripGroup`, through which a strip does what others take part in.
+  A drag of a fader or a send moves every selected strip, as one gesture and so one undo step.
+- A row of sends stands for the same return in every strip, and `MixerLabels` names it once at the left. A click
+  on the name lets the faders set the sends to that return; Escape or the button above goes back.
+- Stereo width is the property `width` of a channel. It is that of its last Utility, and setting it adds one.
+- A slot shows what its device turns down (`DevicePlugin::reduction`), and a ring in the color of the track
+  that it listens to. Only slots and bars that differ by a pixel are painted again.
+- `matchLoudness` moves the limiter's gain, and once that is at zero the master's fader, by what the measured
+  loudness is away from the target. Limiting makes a song less loud than the gain says, so a second time gets closer.
+
+`daw_ui_bench mixer` times it with 100 strips whose meters all move, and with a folder draws it.
 
 `daw_ui_bench` times painting with 100 tracks and 5000 clips, and `daw_ui_bench shots
 <folder>` draws the views and a page with every control to images, neither of which needs a
@@ -416,6 +459,10 @@ after it. An overlap of less than a quarter beat is only trimmed. In a loop of b
 round is a take, and the last one with at least 90% of the longest round's length plays. Going around
 the song, a recording plays on and the song grows. A recording begun while a loop plays starts where the
 playhead is.
+
+The engine hears of a track that is made ready, and of a newly opened microphone, by messages that arrive
+later. `Inputs` delivers them at once: one that arrived during the clicks before a recording made it begin
+there, and what was recorded was late by as much. Stopping during the clicks leaves nothing behind.
 
 ## Third-party plugins
 

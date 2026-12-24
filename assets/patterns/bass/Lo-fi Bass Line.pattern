@@ -1,0 +1,9 @@
+kind = bass
+style = lofi lo-fi chill study
+tempo = 80
+swing = 42%
+sound = Upright Bass
+key = C
+chords = Fmaj7 Em7 Dm7 Cmaj7
+
+F2@1:1.4 C2@2.75:.5 F2@3.5:1 | E2@1:1.4 B1@2.75:.5 E2@3.5:1 | D2@1:1.4 A1@2.75:.5 D2@3.5:1 | C2@1:1.4 G1@2.75:.5 C2@3.5:.75 E2@4.5:.4v76

@@ -2,6 +2,9 @@
 #include "ui/controls/Choice.h"
 #include "ui/controls/TabStrip.h"
 #include "ui/controls/ToolRow.h"
+#include "ui/notes/NotesView.h"
+#include "ui/controls/PatternBar.h"
+#include "ui/controls/SwingButton.h"
 #include "ui/steps/StepsView.h"
 #include <catch2/catch_test_macros.hpp>
 
@@ -163,7 +166,7 @@ TEST_CASE ("rows of steps are lower only where that is needed to show them", "[u
     REQUIRE (ui.problem.empty());
     ui.view->setSize (1440, 900);
     ui.view->views().open (View::steps);
-    auto* steps = test::UiFixture::find<StepsView> (*ui.view);
+    auto* steps = dynamic_cast<StepsView*> (ui.view->views().pane (View::steps));
     REQUIRE (steps != nullptr);
 
     steps->setSize (1200, 900);
@@ -171,4 +174,92 @@ TEST_CASE ("rows of steps are lower only where that is needed to show them", "[u
     steps->setSize (1200, 260);
     const int low = steps->rows().idealHeight();
     CHECK (tall * StepLayout::lowRow == low * StepLayout::usualRow);
+}
+
+TEST_CASE ("the tools of an editor stay on show, and each that can do nothing says why", "[ui][toolbar]")
+{
+    test::UiFixture ui { "a = track.add('Lead')\nb = track.add('Empty')\np = pattern.add(a, len=1bar)\nsong.key = 'none'" };
+    INFO (ui.problem);
+    REQUIRE (ui.problem.empty());
+    ui.view->setSize (1900, 900);
+    auto& selection = ui.view->state().selection;
+
+    const auto check = [&] (ToolRow& row)
+    {
+        CHECK (row.isVisible());
+        const std::function<void (juce::Component&)> visit = [&] (juce::Component& parent)
+        {
+            for (auto* c : parent.getChildren())
+            {
+                INFO (c->getTitle());
+                if (c == &row.moreButton()) continue;
+                CHECK (c->isVisible());
+                auto* hint = dynamic_cast<HintSource*> (c);
+                if (! c->isEnabled())
+                {
+                    REQUIRE (hint != nullptr);
+                    CHECK (hint->hintAt ({ 2, 2 }, {}).subject.contains (": "));
+                    CHECK (dynamic_cast<juce::TooltipClient&> (*c).getTooltip().contains ("\n"));
+                }
+                visit (*c);
+            }
+        };
+        visit (row);
+    };
+
+    for (const auto editor : { View::steps, View::notes })
+    {
+        INFO ((editor == View::steps ? "steps" : "notes"));
+        ui.view->views().open (editor);
+        auto& pane = *ui.view->views().pane (editor);
+        auto* row = test::UiFixture::find<ToolRow> (pane);
+        auto* bar = test::UiFixture::find<PatternBar> (pane);
+        auto* swing = test::UiFixture::find<SwingButton> (pane);
+        REQUIRE (row != nullptr);
+        REQUIRE (bar != nullptr);
+        REQUIRE (swing != nullptr);
+
+        // A pattern without notes, then a track that nothing can be written for before it has a sound, from which the
+        // other pattern can still be chosen.
+        ui.view->state().selectTrack (1);
+        REQUIRE (selection.pattern() == 1);
+        check (*row);
+        CHECK (swing->isEnabled());
+
+        ui.view->state().selectTrack (2);
+        REQUIRE (selection.pattern() == 0);
+        check (*row);
+        CHECK_FALSE (swing->isEnabled());
+        auto* patterns = test::UiFixture::find<Dropdown> (*bar);
+        REQUIRE (patterns != nullptr);
+        CHECK (patterns->isEnabled());
+        patterns->onChange (1);
+        CHECK (selection.pattern() == 1);
+        CHECK (swing->isEnabled());
+    }
+
+    // Nothing at all to work on.
+    test::UiFixture empty;
+    empty.view->setSize (1900, 900);
+    for (const auto editor : { View::steps, View::notes })
+    {
+        empty.view->views().open (editor);
+        auto& pane = *empty.view->views().pane (editor);
+        check (*test::UiFixture::find<ToolRow> (pane));
+        CHECK_FALSE (test::UiFixture::find<SwingButton> (pane)->isEnabled());
+    }
+}
+
+TEST_CASE ("the swing button has room for its amount", "[ui][toolbar][steps]")
+{
+    test::UiFixture ui { "a = track.add('Lead')\np = pattern.add(a, len=1bar)" };
+    REQUIRE (ui.problem.empty());
+    ui.view->setSize (1440, 900);
+    ui.view->state().selectTrack (1);
+    ui.view->views().open (View::steps);
+    auto* swing = test::UiFixture::find<SwingButton> (*ui.view->views().pane (View::steps));
+    REQUIRE (swing != nullptr);
+    REQUIRE (ui.session.run ("song.swing = 50", {}));
+    CHECK (swing->getTitle().contains ("50"));
+    CHECK (swing->getWidth() >= swing->idealWidth());
 }

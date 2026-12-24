@@ -66,6 +66,7 @@ Result<Ok> ClipCopy::run (Transaction& t, const Args& a)
                 copies.push_back ({ ref->number });
             }
 
+    if (a.automation.value_or (false)) takeAutomationAlong (t, *found, { target - first, true, a.times, end - first });
     return settleOver (t, copies, a.over);
 }
 
@@ -74,6 +75,13 @@ Result<Ok> ClipMove::run (Transaction& t, const Args& a)
     auto found = clipsFor (t, a.clips);
     if (! found) return found.error();
     const auto distance = t.project.toTicks (a.to) - firstStart (*found);
+
+    if (a.automation.value_or (false))
+    {
+        auto staying = *found;
+        if (a.track) std::erase_if (staying, [&] (auto& c) { return clips::ownerOf (t.project, c) != a.track->number; });
+        takeAutomationAlong (t, staying, { distance });
+    }
 
     if (a.track)
     {
@@ -112,6 +120,7 @@ Result<ClipRef> ClipSplit::run (Transaction& t, const Args& a)
     if (cut <= clip.start || cut >= clip.end()) return Error { "the cut is outside " + Ref (a.clip).toString() };
 
     const auto second = splitClip (t, clip, cut);
+
     if (second && a.own && clip.audio == nullptr)
     {
         const auto cutOff = clips::find (t.project, second->number).notes;
@@ -138,18 +147,18 @@ Result<PatternRef> ClipUnique::run (Transaction& t, const Args& a)
         if (c.notes.pattern != found->front().notes.pattern) return Error { "the clips use different patterns; call this once for each pattern" };
     }
 
-    if (a.crop.value_or (false))
-    {
-        if (found->size() != 1) return Error { "crop works for one clip at a time" };
-        const auto& notes = found->front().notes;
-        if (notes.offset % patterns::ticksPerBar (t.project, notes.pattern) != 0) return Error { "the clip starts within a bar of its pattern, where swing would fall on other notes; leave out crop" };
-    }
-
     std::vector<patterns::Placement> places;
     for (auto& c : *found) places.push_back (c.notes);
-    const auto copy = givePattern (t, places, patterns::duplicate (t.project, places.front().pattern));
+
+    if (a.crop.value_or (false))
+    {
+        if (places.size() != 1) return Error { "crop works for one clip at a time" };
+        if (places.front().offset % patterns::ticksPerBar (t.project, places.front().pattern) != 0) return Error { "the clip starts within a bar of its pattern, where swing would fall on other notes; leave out crop" };
+    }
+
+    const auto ref = givePattern (t, places, patterns::duplicate (t.project, places.front().pattern));
     if (a.crop.value_or (false)) cropPattern (t, found->front().number);
-    return copy;
+    return ref;
 }
 
 Result<Ok> ClipDelete::run (Transaction& t, const Args& a)

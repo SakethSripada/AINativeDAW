@@ -24,6 +24,9 @@ public:
     /** Cuts that bar out, gives it notes of its own and opens them. */
     void makeBarDifferent (int clip, Ticks at);
 
+    /** Shows a clip in the editor for it, at what is heard of it, or else at this time in the song. */
+    void openEditor (int clip, Ticks at) const;
+
     /** Turns the selected clips into audio, on a new track or, without the effects, in place. */
     void bounce (bool withEffects);
 

@@ -58,6 +58,9 @@ void ClapInstance::processPart (juce::AudioBuffer<float>& audio, const juce::Mid
 
 void ClapInstance::addNotes (const juce::MidiBuffer& midi, int length)
 {
+    for (const auto entry : missed) addMidi (entry.getMessage(), 0);
+    missed.clear();
+
     for (const auto entry : midi)
         if (entry.samplePosition >= blockStart && entry.samplePosition < blockStart + length)
             addMidi (entry.getMessage(), (std::uint32_t) (entry.samplePosition - blockStart));
@@ -155,11 +158,13 @@ clap_event_transport ClapInstance::transportNow() const
 }
 
 //==============================================================================
+bool ClapInstance::isPlayed() const         { return juce::Time::getMillisecondCounter() - lastBlock < 200; }
+
 /** Tells the plugin about changes while nothing is played, and hears of its own. */
 void ClapInstance::flush()
 {
-    const juce::ScopedTryLock hold (getCallbackLock());
-    if (! hold.isLocked() || host->params == nullptr) return;
+    if (host->params == nullptr) return;
+    const juce::ScopedLock hold (getCallbackLock());
     events.clear();
     addChangedParameters();
     std::optional<ClapHost::AudioThread> audioThread;
@@ -182,8 +187,7 @@ void ClapInstance::handleTold()
 
 void ClapInstance::timerCallback()
 {
-    const bool isPlayed = hasProcessed.exchange (false);
-    const auto requests = host->takeRequests();
+    auto requests = host->takeRequests();
     const auto wants = [&] (int what) { return (requests & what) != 0; };
 
     if (wants (ClapHost::callback)) host->plugin()->on_main_thread (host->plugin());
@@ -192,6 +196,7 @@ void ClapInstance::timerCallback()
     {
         const int before = getLatencySamples();
         prepareToPlay (rate, longestBlock);
+        requests |= host->takeRequests();       // a plugin may only change its list of parameters in between
         if (before == getLatencySamples()) updateHostDisplay (ChangeDetails());
     }
     else if (wants (ClapHost::latencyChanged) && host->latency != nullptr)
@@ -200,9 +205,14 @@ void ClapInstance::timerCallback()
     }
 
     // The engine then asks for the new ones, see refreshParameterList().
-    if (wants (ClapHost::rescanAll)) hasOtherParameters = true;
+    // An export runs on a thread of its own, so there this waits.
+    if (wants (ClapHost::rescanAll))
+    {
+        if (isNonRealtime())    { requests &= ~(int) ClapHost::rescanAll; host->request (ClapHost::rescanAll); }
+        else                    hasOtherParameters = true;
+    }
 
-    if (! isPlayed && (wants (ClapHost::flush) || std::any_of (changed.begin(), changed.end(), [] (auto& bits) { return bits.load() != 0; }))) flush();
+    if (! isPlayed() && (wants (ClapHost::flush) || std::any_of (changed.begin(), changed.end(), [] (auto& bits) { return bits.load() != 0; }))) flush();
     handleTold();
 
     if (wants (ClapHost::rescanValues))
@@ -221,7 +231,7 @@ void ClapInstance::timerCallback()
 void ClapInstance::getStateInformation (juce::MemoryBlock& data)
 {
     if (host->state == nullptr) return;
-    flush();                                    // so that the plugin knows the values it is asked for
+    if (! isPlayed()) flush();                  // so that the plugin knows the values it is asked for
     juce::MemoryOutputStream stream (data, false);
 
     const clap_ostream out { &stream, [] (const clap_ostream* s, const void* bytes, std::uint64_t size) -> std::int64_t
@@ -243,7 +253,7 @@ void ClapInstance::setStateInformation (const void* data, int size)
     } };
 
     for (auto& bits : changed) bits = 0;        // the state says what they are
-    host->state->load (host->plugin(), &in);
+    hasRefusedSettings = ! host->state->load (host->plugin(), &in);
     readValues();
 }
 

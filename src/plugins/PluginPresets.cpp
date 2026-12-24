@@ -1,4 +1,5 @@
 #include "PluginPresets.h"
+#include "clap/ClapInstance.h"
 
 namespace daw::plugins
 {
@@ -6,10 +7,16 @@ namespace
 {
 constexpr const char* vst3Extension = ".vstpreset", *ownExtension = ".pluginpreset";
 
-/** "Maker/Name", without what a file name can't have. */
-juce::String folderFor (const juce::PluginDescription& d)
+/** The folder for the plugin's maker and name in this one. Neither may lead anywhere else, whatever a plugin calls itself. */
+juce::File folderIn (const juce::File& parent, const juce::PluginDescription& d)
 {
-    return juce::File::createLegalFileName (d.manufacturerName) + "/" + juce::File::createLegalFileName (d.name);
+    const auto toName = [] (const juce::String& text)
+    {
+        const auto name = juce::File::createLegalFileName (text).trimCharactersAtStart (".~ ");
+        return name.isEmpty() ? juce::String ("Unknown") : name;
+    };
+
+    return parent.getChildFile (toName (d.manufacturerName)).getChildFile (toName (d.name));
 }
 
 /** Where VST3 presets are by convention, the user's own first. */
@@ -32,13 +39,13 @@ bool isVst3 (const te::ExternalPlugin& p)       { return p.desc.pluginFormatName
 /** Settings of other formats say nothing about whose they are, so each has a folder. */
 juce::File ownFolder (const te::ExternalPlugin& p)
 {
-    return p.engine.getPropertyStorage().getPropertiesFile().getFile().getSiblingFile ("Plugin presets").getChildFile (p.desc.pluginFormatName + "/" + folderFor (p.desc));
+    return folderIn (p.engine.getPropertyStorage().getPropertiesFile().getFile().getSiblingFile ("Plugin presets").getChildFile (p.desc.pluginFormatName), p.desc);
 }
 
 juce::File fileFor (const te::ExternalPlugin& p, const juce::String& name)
 {
-    const auto folder = isVst3 (p) ? vst3PresetFolders().front().getChildFile (folderFor (p.desc)) : ownFolder (p);
-    return folder.getChildFile (juce::File::createLegalFileName (name) + (isVst3 (p) ? vst3Extension : ownExtension));
+    const auto folder = isVst3 (p) ? folderIn (vst3PresetFolders().front(), p.desc) : ownFolder (p);
+    return folder.getChildFile (name + (isVst3 (p) ? vst3Extension : ownExtension));
 }
 }
 
@@ -53,7 +60,7 @@ std::vector<PluginPreset> presetsOf (const te::ExternalPlugin& plugin)
             if (const auto name = instance->getProgramName (i).trim(); name.isNotEmpty()) list.push_back ({ name, i });
 
     std::vector<juce::File> folders;
-    if (isVst3 (plugin)) for (auto& f : vst3PresetFolders()) folders.push_back (f.getChildFile (folderFor (plugin.desc)));
+    if (isVst3 (plugin)) for (auto& f : vst3PresetFolders()) folders.push_back (folderIn (f, plugin.desc));
     else                 folders.push_back (ownFolder (plugin));
 
     std::vector<PluginPreset> files;
@@ -94,6 +101,9 @@ Status loadPreset (te::ExternalPlugin& plugin, const PluginPreset& preset)
     if (instance == nullptr) return Error { plugin.getName().toStdString() + " isn't loaded" };
     plugin.deliverNewValues();
 
+    // Some plugins take what they load in with the next block.
+    const juce::ScopeGuard hasLoaded { [&] { plugin.setHasNewValues(); } };
+
     if (preset.program >= 0)
     {
         instance->setCurrentProgram (preset.program);
@@ -109,7 +119,9 @@ Status loadPreset (te::ExternalPlugin& plugin, const PluginPreset& preset)
         return Ok {};
     }
 
-    instance->setStateInformation (data.getData(), (int) data.getSize());
+    plugin.setSettings (data);
+    if (auto* clap = dynamic_cast<clap::ClapInstance*> (instance); clap != nullptr && ! clap->hasTakenSettings())
+        return Error { plugin.getName().toStdString() + " refused the preset " + preset.name.toStdString() + "; its file may be damaged" };
     return Ok {};
 }
 
@@ -118,11 +130,13 @@ Status savePreset (te::ExternalPlugin& plugin, const juce::String& name)
     auto* instance = plugin.getAudioPluginInstance();
     if (instance == nullptr) return Error { plugin.getName().toStdString() + " isn't loaded" };
     plugin.deliverNewValues();
-    if (juce::File::createLegalFileName (name).isEmpty()) return Error { "the preset needs a name" };
+    if (name.trim().isEmpty()) return Error { "the preset needs a name" };
+    if (juce::File::createLegalFileName (name) != name || name.startsWithChar ('.') || name.startsWithChar ('~') || name.length() > 100)
+        return Error { "'" + name.toStdString() + "' can't be the name of a file; leave out / \\ : * ? \" < > | and the like, and . or ~ at the start" };
 
     juce::MemoryBlock data;
     if (auto* vst3 = instance->getVST3Client()) data = vst3->getPreset();
-    else                                        instance->getStateInformation (data);
+    else                                        data = plugin.getSettings();
     if (data.isEmpty()) return Error { plugin.getName().toStdString() + " has nothing to save" };
 
     const auto file = fileFor (plugin, name);

@@ -2,6 +2,7 @@
 #include "audio/FileAnalysis.h"
 #include "base/Text.h"
 #include "commands/Properties.h"
+#include "commands/WarpCommands.h"
 #include "model/AudioClips.h"
 #include "model/Clips.h"
 
@@ -59,9 +60,11 @@ Result<Ok> AudioPin::run (Transaction& t, const Args& a)
             for (double attack : (*found)->attacks)
                 if (std::abs (attack - a.at) < reachOfAttack && (at == a.at || std::abs (attack - a.at) < std::abs (at - a.at))) at = attack;
 
+    // Between the pins it has to play at its own tempo, not at the one that the song happened to have.
     auto r = audioclips::readingOf (**clip);
+    if (r.isTempoAssumed) r = withFoundBeats (t.project, **clip, r);
     const auto beats = r.beats();
-    const double beat = a.beat.value_or (std::round (beats.numberAt (at)));
+    double beat = a.beat.value_or (std::round (beats.numberAt (at)));
     auto& markers = r.markers;
     std::erase_if (markers, [&] (auto& m) { return std::abs (m.seconds - at) < samePlace; });
 
@@ -71,6 +74,9 @@ Result<Ok> AudioPin::run (Transaction& t, const Args& a)
     if (first < at - samePlace && std::ranges::none_of (markers, [&] (auto& m) { return m.seconds < at; })) hold (first);
     if (last > at + samePlace && std::ranges::none_of (markers, [&] (auto& m) { return m.seconds > at; }))  hold (last);
 
+    // The nearest beat can be the one that the clip starts on.
+    if (! a.beat)
+        for (auto& m : markers) if (m.seconds < at && beat <= m.beat) beat = std::floor (m.beat) + 1;
     markers.push_back ({ at, beat });
     std::ranges::sort (markers, {}, &Marker::seconds);
     r.fileTempo = r.beats().tempo();
@@ -108,7 +114,7 @@ Result<Ok> AudioRecount::run (Transaction& t, const Args& a)
         if (! clip) return clip.error();
         auto r = audioclips::readingOf (**clip);
         if (r.isTempoAssumed)
-            if (const auto found = audio::analyze (audioclips::fileOf (**clip)); found && (*found)->tempo > 0) r.fileTempo = (*found)->tempo;
+            if (const auto found = audio::analyze (audioclips::fileOf (**clip)); found && (*found)->tempo > 0) { r.fileTempo = (*found)->tempo; r.markers = (*found)->markers(); if ((*found)->isSteady) r.markers.resize (1); }
         r.isTempoAssumed = false;
         r.fileTempo *= factor;
         if (r.fileTempo < 20 || r.fileTempo > 400) return Error { Ref (ref).toString() + " would be at " + printNumber (r.fileTempo, Unit::beatsPerMinute) + "; 20..400bpm is possible" };

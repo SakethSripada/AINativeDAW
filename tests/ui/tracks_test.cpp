@@ -125,6 +125,37 @@ TEST_CASE_METHOD (Tracks, "several tracks are selected and changed at once", "[u
     CHECK (order() == "A E G .B .C D ");
 }
 
+TEST_CASE_METHOD (Tracks, "keys and the menu bar act on all selected tracks in one step", "[ui][tracks]")
+{
+    const auto does = [&] (Action action, std::vector<int> tracks)
+    {
+        selection().setTracks (tracks, tracks.front());
+        const auto before = session.revision();
+        view->perform (action);
+        CHECK (session.revision() == before + 1);
+    };
+
+    does (Action::muteTrack, { a, d });
+    CHECK (scene().track (a)->mute);
+    CHECK (scene().track (d)->mute);
+    CHECK_FALSE (scene().track (e)->mute);
+    does (Action::soloTrack, { a, d });
+    CHECK (scene().track (a)->solo);
+    CHECK (scene().track (d)->solo);
+
+    does (Action::duplicateTrack, { a, d });
+    CHECK (order() == "A G .B .C D A copy D copy E ");
+    CHECK (selection().tracks().size() == 2);           // the copies, so that Delete takes them away again
+    view->perform (Action::deleteTrack);
+    CHECK (order() == "A G .B .C D E ");
+
+    const auto colors = std::pair (scene().track (a)->color, scene().track (e)->color);
+    does (Action::groupTracks, { a, e });
+    CHECK (order() == "Group .A .E G .B .C D ");
+    CHECK (std::pair (scene().track (a)->color, scene().track (e)->color) == colors);
+    CHECK (layout().rowOf (selection().track())->height == ArrangementState::trackHeight);      // it has no clips to show
+}
+
 TEST_CASE_METHOD (Tracks, "the menu of a track acts on all that are selected", "[ui][tracks]")
 {
     const auto texts = [&] (int track)

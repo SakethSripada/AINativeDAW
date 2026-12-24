@@ -76,6 +76,16 @@ TEST_CASE ("properties may contain dots, and so may quoted names", "[script]")
     CHECK ((*parsed)[1].target.property == "vol");
 }
 
+TEST_CASE ("names with spaces are quoted behind their dot, also as arguments", "[script]")
+{
+    const auto parsed = parse ("mod.route(m1, d7.'Filter 1 Freq', 20%); automation.set(d7.\"A, B\", '1=2'); d7.'Filter 1 Freq' = 3");
+    if (! parsed) FAIL (parsed.error().message);
+    CHECK ((*parsed)[0].arguments[1].value.text == "d7.Filter 1 Freq");
+    CHECK ((*parsed)[0].arguments.size() == 3);
+    CHECK ((*parsed)[1].arguments[0].value.text == "d7.A, B");
+    CHECK ((*parsed)[2].target.property == "Filter 1 Freq");
+}
+
 TEST_CASE ("a backslash only escapes quotes and itself", "[commands]")
 {
     const auto parsed = parse (R"(a.sample = 'C:\new\kick.wav'; b.name = 'Pi\'erre'; c.name = "one\\two")");

@@ -311,3 +311,30 @@ TEST_CASE_METHOD (Song, "a pin stops where the tempo beside it would be impossib
     CHECK (pins[1].beat > 8.5);
     CHECK (pins[1].beat < 9);
 }
+
+TEST_CASE_METHOD (Song, "Escape takes back the turn of a knob", "[ui][audio]")
+{
+    auto& pitch = audio->knob ("pitch");
+    pitch.onBegin();
+    pitch.onChange (5.0);
+    CHECK (valueOf ("c1.pitch") == "5st");
+    CHECK (audio->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)));
+    CHECK (valueOf ("c1.pitch") == "0st");
+    pitch.onChange (7.0);
+    pitch.onEnd (true);
+    CHECK (valueOf ("c1.pitch") == "0st");
+    CHECK_FALSE (audio->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)));
+}
+
+TEST_CASE_METHOD (Song, "an attack goes onto a beat also before the clip follows", "[ui][audio][gesture]")
+{
+    run ("song.tempo = 140; clip.delete(c1); c = audio.add(t1, '" + file.getFile().getFullPathName().toStdString() + "', at=3)");
+    view->state().selection.selectClip (2, 1, 0);
+    wave().timeline.view.set (0.0, 60.0, 0.0);
+    drag (wave(), inStrip (2.0), inStrip (2.0).translated (6, 0));
+    const auto& r = state().reading;
+    CHECK (r.followsTempo);
+    CHECK (r.fileTempo == Approx (120).margin (6));
+    const double place = state().placeOf (2.0) / beat;
+    CHECK (place == Approx (std::round (place * 4) / 4).margin (0.01));
+}

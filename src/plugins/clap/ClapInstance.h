@@ -48,13 +48,17 @@ public:
 
     ClapHost& clapHost() const                              { return *host; }
 
+    /** False if the plugin could do nothing with the settings it got last. */
+    bool hasTakenSettings() const                           { return ! hasRefusedSettings; }
+
 private:
     const std::unique_ptr<ClapHost> host;
     const juce::PluginDescription description;
     std::vector<ClapParameter*> parameters;                 // owned by the tree of parameters
     std::unordered_map<clap_id, int> parameterPlaces;
     ClapParameter* bypass = nullptr;
-    bool takesNotes = false, givesNotes = false, hasOtherParameters = false;
+    bool takesNotes = false, givesNotes = false, hasRefusedSettings = false;
+    std::atomic<bool> hasOtherParameters { false };         // than those that were read
     std::uint32_t noteDialects = 0, preferredDialect = 0;
     std::atomic<double> tailSamples { 0 };
 
@@ -65,10 +69,10 @@ private:
     std::int64_t steadyTime = 0;
     std::array<float, 16> bendRanges {};                    // semitones, as controllers have set them
     juce::MidiRPNDetector controllers;
-    std::atomic<bool> hasProcessed { false };
+    std::atomic<juce::uint32> lastBlock { 0 };              // when it was, in milliseconds
     EventList events;
     clap_output_events outgoing {};
-    juce::MidiBuffer notesOut;
+    juce::MidiBuffer notesOut, missed;                      // missed: of a block that had to be left out
     int blockStart = 0;                                     // of the part that is processed, when a block is longer than announced
 
     struct Port { std::vector<float*> channels; clap_audio_buffer buffer {}; };
@@ -94,6 +98,7 @@ private:
     void addMidi (const juce::MidiMessage&, std::uint32_t time);
     void processPart (juce::AudioBuffer<float>&, const juce::MidiBuffer&, int length);
     clap_event_transport transportNow() const;
+    bool isPlayed() const;
     void flush();
     void handleTold();
 

@@ -1,0 +1,62 @@
+# A dusty beat with a round bass, an electric piano and horns
+song.tempo = 92
+song.key = 'Cm'
+
+d = sound.add('Corner Store Kit', name='Drums')
+pattern.use('Hip Hop Beat', at=1, len=4bar, on=d)
+pattern.use('Hip Hop Beat Variation', at=5, len=3bar, on=d)
+pattern.use('Hip Hop Fill', at=8, len=1bar, on=d)
+d.vol = 0.2dB
+
+b = sound.add('Round Bass', name='Bass')
+pattern.use('Hip Hop Bass Line', at=1, len=8bar, on=b)
+b_a = device.add(b, 'compressor')
+device.set(b_a, 'threshold=-18dB; ratio=4:1; attack=2ms; release=120ms')
+b_a.sidechain = d
+b.vol = -2.3dB
+
+h = sound.add('Stage Seventy', name='Electric piano')
+pattern.use('Hip Hop Chords', at=1, len=8bar, on=h)
+h_a = device.add(h, 'eq')
+device.set(h_a, 'b1.on=On; b1.type=Low cut; b1.freq=140Hz')
+h_b = device.add(h, 'modulation', preset='Studio Dimension')
+h.vol = -4.5dB
+
+m = sound.add('Still Vibes', name='Vibes')
+pattern.use('Hip Hop Melody', at=1, len=8bar, on=m)
+m_a = device.add(m, 'eq')
+device.set(m_a, 'b1.on=On; b1.type=Low cut; b1.freq=220Hz')
+m.pan = 18
+m.vol = -7.9dB
+
+s = sound.add('Soft Horns', name='Horns')
+clip.add(s, at=1, len=8bar, loop=4bar, notes='[C4 Eb4 G4]@4:.75v88 | [C4 Eb4 Ab4]@4:.75v88 | [C4 Eb4 G4]@2.5:.4v84 [C4 Eb4 G4]@4:.75v92 | [Bb3 D4 G4]@4:.75v88')
+s_a = device.add(s, 'eq')
+device.set(s_a, 'b1.on=On; b1.type=Low cut; b1.freq=250Hz')
+s.pan = -22
+s.vol = -6.7dB
+
+v = sound.add('Record Crackle', name='Crackle')
+clip.add(v, at=1, len=8bar, loop=4bar, notes='C4@1:4 | C4@1:4 | C4@1:4 | C4@1:4')
+v_a = device.add(v, 'utility', preset='Extra Wide')
+v.vol = -15.7dB
+
+g = track.group('Music', [h, m, s, v])
+
+# What several share: a room and an echo
+r = track.add('Room')
+rd = device.add(r, 'reverb', preset='Wooden Room')
+rd.mix = 100%
+e = track.add('Echo')
+ed = device.add(e, 'delay', preset='Worn Tape Echo')
+ed.mix = 100%
+send.add(d, to=r, level=-22dB)
+send.add(h, to=r, level=-14dB)
+send.add(m, to=r, level=-10dB)
+send.add(m, to=e, level=-12dB)
+send.add(s, to=r, level=-10dB)
+
+# The master, with a ceiling that nothing gets over
+device.add(master, 'compressor', preset='Mix Glue')
+l = device.add(master, 'limiter')
+device.set(l, 'gain=3.2dB; ceiling=-1dB')

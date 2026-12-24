@@ -1,6 +1,6 @@
 device = fm
 category = drum hat
-character = metallic short bright
+character = metallic short
 genres = trap house
 macro1 = Tone: fm.filter1.cutoff 3kHz..11kHz
 macro3 = Shape: fm.op1.decay 0.03s..0.22s

@@ -1,0 +1,8 @@
+kind = melody
+style = 80s eighties synthwave retro
+tempo = 118
+sound = Neon Saws
+key = Cm
+chords = Cm Ab Eb Bb
+
+G4@1:1 C5@2:1 D5@3:.5 Eb5@3.5:1.25 | Eb5@1:1 D5@2:.5 C5@2.5:.5 Ab4@3:1.75 | G4@1:1 Bb4@2:1 Eb5@3:.5 F5@3.5:1.25 | D5@1:1 C5@2:.5 Bb4@2.5:.5 F4@3:1.75

@@ -99,6 +99,7 @@ void Segmented::mouseMove (const juce::MouseEvent& e)
 
 juce::String Segmented::getTooltip()
 {
+    if (! isEnabled() && reason.isNotEmpty()) return getTitle() + "\n" + reason;
     if (hovered < 0 || options[(std::size_t) hovered].label.isNotEmpty()) return {};
     const auto& o = options[(std::size_t) hovered];
     return o.name + (o.shortcut.isEmpty() ? "" : "\t" + o.shortcut);
@@ -106,6 +107,7 @@ juce::String Segmented::getTooltip()
 
 Hint Segmented::hintAt (juce::Point<int> p, juce::ModifierKeys)
 {
+    if (! isEnabled() && reason.isNotEmpty()) return { getTitle() + ": " + reason, {} };
     const auto& o = options[(std::size_t) optionAt (p.x)];
     Hint hint { o.name, { { "Click", "Choose" } } };
     if (o.shortcut.isNotEmpty()) hint.actions.push_back ({ o.shortcut, "Shortcut" });
@@ -128,7 +130,13 @@ const Dropdown::Item* Dropdown::current() const
     return nullptr;
 }
 
-void Dropdown::setItems (std::vector<Item> i)       { if (i != items) { items = std::move (i); repaint(); } }
+void Dropdown::setItems (std::vector<Item> i)
+{
+    if (items == i) return;         // set again with every step of a drag in an editor
+    items = std::move (i);
+    repaint();
+}
+
 void Dropdown::setSelected (int id)                 { if (std::exchange (selected, id) != id) repaint(); }
 
 juce::String Dropdown::shownText() const

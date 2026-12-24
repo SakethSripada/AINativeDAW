@@ -1,5 +1,6 @@
 #include "PluginLibrary.h"
 #include "LoadGuard.h"
+#include "PluginCode.h"
 #include "PluginFormats.h"
 #include "clap/ClapFormat.h"
 #include "scan/ScanProcess.h"
@@ -8,8 +9,6 @@ namespace daw::plugins
 {
 namespace
 {
-constexpr const char* settingName = "pluginLibrary";
-
 juce::String fullName (const juce::PluginDescription& d)    { return d.manufacturerName + " " + d.name; }
 
 /** "a, b and 3 more". */
@@ -18,12 +17,6 @@ std::string listNames (const juce::StringArray& names)
     constexpr int most = 8;
     return juce::StringArray (names.begin(), juce::jmin (most, names.size())).joinIntoString (", ").toStdString()
              + (names.size() > most ? " and " + std::to_string (names.size() - most) + " more" : "");
-}
-
-const juce::StringArray& reasonIds()
-{
-    static const juce::StringArray ids { "crashed", "hung", "unusable", "crashedHere" };
-    return ids;
 }
 
 juce::String nameOfFile (const juce::String& file)
@@ -40,7 +33,7 @@ std::string Blocked::explanation() const
     {
         case Reason::crashed:       return "crashed while it was examined";
         case Reason::hung:          return "didn't answer while it was examined";
-        case Reason::unusable:      return "could not be loaded; it may be damaged or made for another system";
+        case Reason::unusable:      return "could not be loaded" + (detail.isEmpty() ? "; it may be damaged or made for another system" : ": " + detail.toStdString());
         case Reason::crashedHere:   return "crashed this program while it was loaded";
     }
 
@@ -80,7 +73,7 @@ PluginLibrary::PluginLibrary (te::Engine& e) : engine (e)
     manager.pluginFormatManager.addFormat (std::make_unique<clap::ClapFormat>());
     for (auto* format : manager.pluginFormatManager.getFormats()) readLv2Kinds (*format);
     manager.createPluginInstance = [this] (const juce::PluginDescription& d, double rate, int block, juce::String& error) { return create (d, rate, block, error); };
-    load();
+    read();
 
     // What the program was loading when it ended without a word is to blame for that.
     for (auto& d : LoadGuard::takeCulprits (engine)) refuse (d);
@@ -189,7 +182,7 @@ std::vector<Blocked> PluginLibrary::blocked() const
     const std::scoped_lock hold (mutex);
     std::vector<Blocked> list;
     for (auto& [key, f] : files)
-        if (f.problem) list.push_back ({ nameOfFile (f.file), f.file, f.format, *f.problem, f.when });
+        if (f.problem) list.push_back ({ nameOfFile (f.file), f.file, f.format, *f.problem, f.when, f.detail });
     for (auto& [id, r] : refused) list.push_back ({ r.plugin.name, r.plugin.fileOrIdentifier, r.plugin.pluginFormatName, Blocked::Reason::crashedHere, r.since });
     std::sort (list.begin(), list.end(), [] (auto& a, auto& b) { return a.name.compareIgnoreCase (b.name) < 0; });
     return list;
@@ -230,101 +223,71 @@ Result<Blocked> PluginLibrary::unblock (std::string_view name)
     const auto& b = *found;
     std::vector<juce::PluginDescription> back;
 
+    change ([&]
     {
         const std::scoped_lock hold (mutex);
         if (b.reason != Blocked::Reason::crashedHere) files.erase (b.format + ":" + b.file);
         else for (auto& [id, r] : refused) if (r.plugin.fileOrIdentifier == b.file && r.plugin.name == b.name) back.push_back (r.plugin);
         for (auto& d : back) refused.erase (d.createIdentifierString());
-    }
+    });
 
     for (auto& d : back) engine.getPluginManager().knownPluginList.addType (d);
-    save();
-    reviveMissing();
+    reviveMissing (true);
     sendChangeMessage();
     return b;
 }
 
 void PluginLibrary::refuse (const juce::PluginDescription& d)
 {
-    { const std::scoped_lock hold (mutex); refused[d.createIdentifierString()] = { d, stampOf (d.fileOrIdentifier), juce::Time::getCurrentTime() }; }
+    change ([&]
+    {
+        const std::scoped_lock hold (mutex);
+        refused[d.createIdentifierString()] = { d, stampOf (d.fileOrIdentifier), juce::Time::getCurrentTime() };
+    });
+
     engine.getPluginManager().knownPluginList.removeType (d);
-    save();
     sendChangeMessage();
 }
 
 //==============================================================================
 void PluginLibrary::setUserFolders (const juce::FileSearchPath& paths)
 {
-    folders = paths;
-    folders.removeRedundantPaths();
-    save();
+    auto& known = engine.getPluginManager().knownPluginList;
+
+    change ([&]
+    {
+        const auto before = std::exchange (folders, paths);
+        folders.removeRedundantPaths();
+
+        // What is in a folder that isn't searched any more goes with it. The next search finds what is in others as well.
+        const std::scoped_lock hold (mutex);
+        std::erase_if (files, [&] (auto& each)
+        {
+            const auto& f = each.second;
+            const auto isIn = [&] (const juce::FileSearchPath& path) { return juce::File::isAbsolutePath (f.file) && path.isFileInPath (juce::File (f.file), true); };
+            if (! isIn (before) || isIn (folders)) return false;
+            for (auto& d : known.getTypes()) if (f.plugins.contains (d.createIdentifierString())) known.removeType (d);
+            return true;
+        });
+    });
+
     sendChangeMessage();
 }
 
 void PluginLibrary::forgetAll()
 {
     stopScan();
-    { const std::scoped_lock hold (mutex); files.clear(); refused.clear(); }
-    folders = juce::FileSearchPath();
-    result = {};
-    engine.getPluginManager().knownPluginList.clear();
-    save();
-    sendChangeMessage();
-}
-
-//==============================================================================
-void PluginLibrary::load()
-{
-    const auto xml = engine.getPropertyStorage().getPropertiesFile().getXmlValue (settingName);
-    if (xml == nullptr) return;
-
-    for (auto* e : xml->getChildIterator())
-    {
-        if (e->hasTagName ("FOLDER")) folders.add (juce::File (e->getStringAttribute ("path")));
-        else if (e->hasTagName ("REFUSED"))
-        {
-            Refused r { {}, e->getStringAttribute ("stamp").getLargeIntValue(), juce::Time (e->getStringAttribute ("when").getLargeIntValue()) };
-            if (const auto* d = e->getFirstChildElement(); d != nullptr && r.plugin.loadFromXml (*d)) refused[r.plugin.createIdentifierString()] = r;
-        }
-        else if (e->hasTagName ("FILE"))
-        {
-            Examined f { e->getStringAttribute ("path"), e->getStringAttribute ("format"), e->getStringAttribute ("stamp").getLargeIntValue(), {},
-                         juce::Time (e->getStringAttribute ("when").getLargeIntValue()), juce::StringArray::fromLines (e->getStringAttribute ("plugins")) };
-            if (const int reason = reasonIds().indexOf (e->getStringAttribute ("problem")); reason >= 0) f.problem = (Blocked::Reason) reason;
-            f.plugins.removeEmptyStrings();
-            files[keyOf (f)] = f;
-        }
-    }
-}
-
-void PluginLibrary::save() const
-{
-    juce::XmlElement xml ("PLUGINS");
-    for (int i = 0; i < folders.getNumPaths(); ++i) xml.createNewChildElement ("FOLDER")->setAttribute ("path", folders[i].getFullPathName());
-
+    change ([&]
     {
         const std::scoped_lock hold (mutex);
-        for (auto& [key, f] : files)
-        {
-            auto* e = xml.createNewChildElement ("FILE");
-            e->setAttribute ("path", f.file);
-            e->setAttribute ("format", f.format);
-            e->setAttribute ("stamp", juce::String (f.stamp));
-            e->setAttribute ("when", juce::String (f.when.toMilliseconds()));
-            if (f.problem) e->setAttribute ("problem", reasonIds()[(int) *f.problem]);
-            if (! f.plugins.isEmpty()) e->setAttribute ("plugins", f.plugins.joinIntoString ("\n"));
-        }
+        files.clear();
+        refused.clear();
+        folders = juce::FileSearchPath();
+    });
 
-        for (auto& [id, r] : refused)
-        {
-            auto* e = xml.createNewChildElement ("REFUSED");
-            e->setAttribute ("stamp", juce::String (r.stamp));
-            e->setAttribute ("when", juce::String (r.since.toMilliseconds()));
-            e->addChildElement (r.plugin.createXml().release());
-        }
-    }
-
-    engine.getPropertyStorage().getPropertiesFile().setValue (settingName, &xml);
+    result = {};
+    engine.getPluginManager().knownPluginList.clear();
+    sendChangeMessage();
 }
 
 //==============================================================================
@@ -348,17 +311,46 @@ std::unique_ptr<juce::AudioPluginInstance> PluginLibrary::create (const juce::Pl
             }
 
     auto made = formats.createPluginInstance (d, sampleRate, blockSize, error);
-    if (d.pluginFormatName == "LV2") keepLv2CodeLoaded();
-    return made;
+    // JUCE only says that it couldn't.
+    if (made == nullptr && d.pluginFormatName == "VST3")
+        for (auto* format : formats.getFormats())
+            if (format->getName() == d.pluginFormatName) error = whyNothingIn (*format, d.fileOrIdentifier);
+
+    if (made == nullptr || d.pluginFormatName != "LV2") return made;
+
+    // If a plugin describes its channels wrongly, JUCE leaves some of them unconnected, and it crashes with the first block.
+    const auto count = [&] (bool isInput)
+    {
+        int channels = 0;
+        for (int i = 0; i < made->getBusCount (isInput); ++i) channels += made->getBus (isInput, i)->getLastEnabledLayout().size();
+        return channels;
+    };
+
+    if (count (true) >= d.numInputChannels && count (false) >= d.numOutputChannels) return made;
+    error = d.name + " describes its channels wrongly, and would crash";
+    return {};
 }
 
-/** Plugins that weren't there when their project was opened, and are now. */
-void PluginLibrary::reviveMissing()
+/** Plugins that weren't there when their project was opened, and are now. Those that were there and could not be
+    loaded are only tried again when somebody asks for it. */
+void PluginLibrary::reviveMissing (bool alsoFailed)
 {
     for (auto* edit : engine.getActiveEdits().getEdits())
         if (edit->shouldLoadPlugins())
             for (auto* plugin : te::getAllPlugins (*edit, false))
-                if (auto* external = dynamic_cast<te::ExternalPlugin*> (plugin); external != nullptr && external->isMissing() && external->findMatchingPlugin() != nullptr)
-                    external->forceFullReinitialise();
+            {
+                auto* external = dynamic_cast<te::ExternalPlugin*> (plugin);
+                if (external == nullptr || ! external->isMissing() || external->findMatchingPlugin() == nullptr) continue;
+                if (! alsoFailed && external->getLoadError().isNotEmpty() && ! result.added.contains (external->desc.name)) continue;
+
+                // Loading one stops playback, and would end a recording.
+                if (edit->getTransport().isPlaying() || edit->getTransport().isRecording())
+                {
+                    juce::Timer::callAfterDelay (1000, [this, alsoFailed, alive = std::weak_ptr<bool> (isAlive)] { if (alive.lock() != nullptr) reviveMissing (alsoFailed); });
+                    break;
+                }
+
+                external->forceFullReinitialise();
+            }
 }
 }

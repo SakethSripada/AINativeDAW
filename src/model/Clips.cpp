@@ -83,7 +83,9 @@ void move (Project& project, const Clip& clip, Ticks start)
 {
     if (clip.audio == nullptr) return patterns::setPosition (project, clip.notes, start, clip.length, clip.notes.offset);
 
+    const auto takes = takes::alignmentOf (*clip.audio);
     audioclips::put (*clip.audio, start, audioclips::placeOf (*clip.audio));
+    takes::realign (project, *clip.audio, takes);
 }
 
 void trim (Project& project, const Clip& clip, Ticks start, Ticks end)

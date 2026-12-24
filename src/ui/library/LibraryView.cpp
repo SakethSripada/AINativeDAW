@@ -1,7 +1,6 @@
 #include "LibraryView.h"
 #include "commands/PluginLibraryCommands.h"
 #include "ui/devices/plugins/PluginSearchMenu.h"
-#include "audio/FileAnalysis.h"
 #include "commands/ProjectFiles.h"
 #include "ui/library/Adding.h"
 #include "ui/library/DropGuide.h"
@@ -41,7 +40,6 @@ LibraryView::LibraryView (Workspace& w, Host h)
     list.onDrag = [this] (LibraryItem& item)
     {
         item.isSynced = previews.isSynced();
-        if (item.kind == LibraryItem::Kind::audio && item.isSynced) audio::analyzeSoon (item.file);
         return true;
     };
 

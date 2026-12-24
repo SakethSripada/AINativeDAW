@@ -22,7 +22,7 @@ class Picker;
     views, which it makes. It decides which of them has the keyboard and sends every action, from
     a key, menu or button, to whoever performs it. */
 class MainView final : public WindowRoot, public juce::ApplicationCommandTarget, private Views::Listener, private FrameClock::Client, private Review::Listener,
-                       private Hints::Listener
+                       private Hints::Listener, private Workspace::Listener
 {
 public:
     /** What only the application can do. */
@@ -38,11 +38,16 @@ public:
         std::function<void (const juce::String&)> hintsLearned;
         juce::String deviceWindows;                         // the page and size that each kind of device had last
         std::function<void (const juce::String&)> deviceWindowsChanged;
+        std::function<std::array<juce::StringArray, 2>()> templates;        // see Menus
+        std::function<void (const juce::String&)> newFromTemplate;
+        juce::String mixerChoices;                          // what it shows, also of earlier sessions
+        std::function<void (const juce::String&)> mixerChosen;
     };
 
     MainView (commands::Session&, Transport&, Host);
     ~MainView() override;
 
+    juce::MenuBarModel& menuModel()             { return menus; }
     Workspace& state()                          { return workspace; }
     FrameClock& frameClock()                    { return clock; }
     Views& views()                              { return allViews; }
@@ -125,6 +130,8 @@ private:
     void paneClicked (Pane&) override;
     std::function<void (juce::File)> folderReceiver() override;
 
+    /** Something is in the hand: notes, a value, a view or an edge between views. */
+    bool isBusy() const                                 { return workspace.session.isInGesture() || host.isBusy(); }
     bool canPerform (Action) const;
     bool performTransport (Action);
     bool performView (Action);
@@ -133,6 +140,7 @@ private:
     void addToMenu (juce::PopupMenu&, const juce::String& name);
     void reviewChanged() override;
     void hintChanged() override;
+    void sceneChanged (int) override            { hints.lookAgain(); }
     void showPaceMenu();
     void loopSelection();
     static int repeatedLength (Action);

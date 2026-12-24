@@ -1,0 +1,14 @@
+kind = drums
+role = variation
+style = latin reggaeton dembow salsa
+tempo = 95
+sound = Street Corner Latin Kit
+
+kick(v108): 1 2.5 4 | 2.5 4
+clave(v92): 1 2.5 4 | 2 3
+highConga(v86): 2 4 | 2 4
+lowConga(v90): 4 4.5 | 4 4.5
+bongo(v64): 1 1.5 2.5 3 3.5 | 1 1.5 2.5 3 3.5
+cowbell(v76): 1 2 3 4 | 1 2 3 4
+rim(v66): 1 2 2.5 3.5 4.5 | 1.5 2 3 3.5 4.5
+shaker(v54): 1..4.5/.5 | 1..4.5/.5

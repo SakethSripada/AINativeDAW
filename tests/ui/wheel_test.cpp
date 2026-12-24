@@ -11,7 +11,7 @@ using Catch::Matchers::WithinAbs;
 
 namespace
 {
-constexpr float point = 1.0f / 512.0f;
+constexpr float point = 1.0f / 512.0f, oneNotch = (float) WheelSteps::notch;
 
 juce::MouseWheelDetails notch (float up, bool isReversed = false)       { return { 0.0f, isReversed ? -up : up, isReversed, false, false }; }
 juce::MouseWheelDetails touch (float points, bool isInertial = false)   { return { 0.0f, points * point, false, true, isInertial }; }
@@ -29,7 +29,7 @@ TEST_CASE ("a turn of the wheel has a side for content and one for values", "[ui
 
 TEST_CASE ("steps of a wheel are one for a notch and one for some points of a touchpad", "[ui][wheel]")
 {
-    WheelSteps steps (12.0);
+    WheelSteps steps (12.0, WheelSteps::Notches::whole);
     CHECK (steps.next (notch (0.05f)) == 1);
     CHECK (steps.next (notch (-0.8f)) == -1);
     CHECK (steps.next (notch (0.2f, true)) == 1);
@@ -40,6 +40,21 @@ TEST_CASE ("steps of a wheel are one for a notch and one for some points of a to
     CHECK (steps.next (touch (100.0f, true)) == 0);
 }
 
+TEST_CASE ("where the system measures the wheel, parts of a notch add up to one", "[ui][wheel]")
+{
+    // On Windows, fine wheels and touchpads send many small turns that aren't marked as smooth.
+    WheelSteps steps (12.0, WheelSteps::Notches::measured);
+    CHECK (steps.next (notch (oneNotch)) == 1);
+    CHECK (steps.next (notch (-2.0f * oneNotch)) == -2);
+
+    int sum = 0;
+    for (int i = 0; i < 10; ++i) sum += steps.next (notch (0.02f));
+    CHECK (sum == 0);
+    for (int i = 0; i < 40; ++i) sum += steps.next (notch (oneNotch / 20.0f));
+    CHECK (sum == 2);
+    CHECK (steps.next (touch (13.0f)) == 1);
+}
+
 TEST_CASE ("a dropdown goes one choice for a notch, and not on by itself after a touchpad was let go", "[ui][wheel]")
 {
     LookAndFeel theme;
@@ -48,11 +63,11 @@ TEST_CASE ("a dropdown goes one choice for a notch, and not on by itself after a
     choice.setSelected (1);
     const auto turn = [&] (juce::MouseWheelDetails d) { choice.mouseWheelMove (test::UiFixture::event (choice, {}, {}, 0), d); };
 
-    turn (notch (-0.2f));
+    turn (notch (-oneNotch));
     CHECK (choice.getSelected() == 2);
-    turn (notch (-0.2f));                       // at once, without a pause in between
+    turn (notch (-oneNotch));                       // at once, without a pause in between
     CHECK (choice.getSelected() == 3);
-    turn (notch (0.2f));
+    turn (notch (oneNotch));
     CHECK (choice.getSelected() == 2);
     for (int i = 0; i < 10; ++i) turn (touch (-40.0f, true));
     CHECK (choice.getSelected() == 2);

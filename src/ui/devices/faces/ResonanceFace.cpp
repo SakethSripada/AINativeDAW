@@ -7,7 +7,7 @@ ResonanceFace::ResonanceFace (std::unique_ptr<ShownDevice> d) : DeviceFace (std:
     addAndMakeVisible (picture);
     addAndMakeVisible (sidechain);
     addKnobs ({ { "depth", "Depth" }, { "tolerance", "Tolerance" }, { "maxCut", "At most" }, { "attack", "Attack" }, { "release", "Release" },
-                { "lowEdge", "From" }, { "highEdge", "To" }, { "focusFreq", "Focus" }, { "focus", "Works harder" }, { "mix", "Mix" } });
+                { "lowEdge", "From" }, { "highEdge", "To" }, { "focusFreq", "Focus at" }, { "focus", "Focus" }, { "mix", "Mix" } });
     addSegments ("detail");
     addSwitch ("removed", "Hear what is taken");
     dynamic_cast<ParameterSwitch&> (control ("removed")).setOnColor (color::reduction);

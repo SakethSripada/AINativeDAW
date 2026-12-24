@@ -1,8 +1,8 @@
 #pragma once
 
 #include "ai/Proposals.h"
+#include "../TestEngine.h"
 #include "devices/Catalog.h"
-#include "engine/EngineHost.h"
 #include "ui/devices/DevicesView.h"
 #include "ui/mixer/MixerView.h"
 #include "ui/notes/NotesView.h"
@@ -17,7 +17,7 @@ namespace daw::test
 struct UiFixture
 {
     explicit UiFixture (const std::string& script = {})
-        : engine (createEngine ("AINativeDAW-tests")), session (createProject (*engine)), transport (session.project())
+        : engine (createTestEngine()), session (createProject (*engine)), transport (session.project())
     {
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
         ui::motion::isReduced = true;
@@ -62,6 +62,13 @@ struct UiFixture
         return { juce::Desktop::getInstance().getMainMouseSource(), at.toFloat(), juce::ModifierKeys (modifiers), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
                  &c, &c, now, downAt.toFloat(), now, clicks, at != downAt };
     }
+
+    /** The left button with the key that leaves the grid and changes velocities: Cmd on a Mac, where Alt copies. */
+   #if JUCE_MAC
+    static constexpr int leavesGrid = juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::commandModifier;
+   #else
+    static constexpr int leavesGrid = juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::altModifier;
+   #endif
 
     /** One refresh of the screen. */
     static void frame (double length = 1.0 / 60.0)

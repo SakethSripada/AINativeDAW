@@ -1,5 +1,6 @@
 #include "ClapFormat.h"
 #include "ClapInstance.h"
+#include <set>
 
 namespace daw::plugins::clap
 {
@@ -31,7 +32,7 @@ void ClapFormat::findAllTypesForFile (juce::OwnedArray<juce::PluginDescription>&
 {
     if (! fileMightContainThisPluginType (path)) return;
     const juce::File file (path);
-    juce::String error;
+    auto& error = lastError = {};
     const auto library = ClapLibrary::open (file, error);
     if (library == nullptr) return;
 
@@ -55,9 +56,13 @@ void ClapFormat::findAllTypesForFile (juce::OwnedArray<juce::PluginDescription>&
 juce::StringArray ClapFormat::searchPathsForPlugins (const juce::FileSearchPath& folders, bool recursive, bool)
 {
     juce::StringArray files;
+    std::set<juce::String> visited;                 // or a link to a folder further up would lead round in circles
 
-    const std::function<void (const juce::File&)> look = [&] (const juce::File& folder)
+    const std::function<void (const juce::File&)> look = [&] (const juce::File& place)
     {
+        const auto folder = place.isSymbolicLink() ? place.getLinkedTarget() : place;
+        if (! visited.insert (folder.getFullPathName()).second) return;
+
         for (const auto& entry : juce::RangedDirectoryIterator (folder, false, "*", juce::File::findFilesAndDirectories))
         {
             const auto file = entry.getFile();
