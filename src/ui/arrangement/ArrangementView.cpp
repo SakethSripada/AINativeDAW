@@ -10,17 +10,11 @@ namespace daw::ui
 namespace
 {
 constexpr int rulerHeight = 28, scrollBarSize = 14;
-
-std::vector<Segmented::Option> toolOptions()
-{
-    const auto option = [] (Icon icon, const char* name, Action a) { return Segmented::Option { icon, shortcutText (a), name, shortcutText (a) }; };
-    return { option (Icon::pointer, "Pointer", Action::pointerTool), option (Icon::pencil, "Draw", Action::drawTool), option (Icon::scissors, "Slice", Action::sliceTool) };
-}
 }
 
 ArrangementView::ArrangementView (Workspace& w)
     : workspace (w), actions (w, state), canvas (w, state, layout, laneValues), list (w, state, layout, laneValues, canvas.timeline), sections (w, state, canvas.timeline), songTime (w, state, canvas.timeline),
-      ruler (w.scene, canvas.timeline, state.axis), tools ("Tool", toolOptions())
+      ruler (w.scene, canvas.timeline, state.axis)
 {
     setTitle ("Arrangement");
     setOpaque (true);
@@ -56,7 +50,7 @@ ArrangementView::ArrangementView (Workspace& w)
         workspace.transport.setLoopRange ({ r.start, r.end });
     };
 
-    tools.onChange = [this] (int i) { workspace.setTool ((Tool) i); };
+    tools.onChange = [this] (Tool t) { workspace.setTool (t); };
     snapChoice.onChange = [this] (int id) { setGrid (gridOf (id)); };
     snap.setTooltip (tooltipFor (Action::toggleSnap));
     snap.onClick = [this] { performAction (Action::toggleSnap); };
@@ -155,7 +149,9 @@ void ArrangementView::resized()
 
 void ArrangementView::layoutChanged()
 {
+    const auto before = layout.settledRows();
     layout.update (workspace.scene, state);
+    if (layout.settledRows() != before) list.repaint();
     laneValues.update (workspace.session.project(), layout.lanes());
     updateLimits();
     canvas.clipsChanged();
@@ -277,8 +273,7 @@ void ArrangementView::showAutomation (const AutomationKey& key)
 
 void ArrangementView::toolChanged()             
 {
-    // The notes editor has a tool for muting. Here it points, and a key mutes what is selected.
-    tools.setSelected (workspace.tool() == Tool::mute ? (int) Tool::pointer : (int) workspace.tool());
+    tools.setSelected (workspace.tool());
     canvas.toolChanged();
 }
 

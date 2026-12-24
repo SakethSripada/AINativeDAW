@@ -4,6 +4,7 @@
 #include "ui/arrangement/ClipActions.h"
 #include "ui/arrangement/SectionStrip.h"
 #include "ui/arrangement/SongTimeStrip.h"
+#include "ui/arrangement/ToolChoice.h"
 #include "ui/arrangement/TrackList.h"
 #include "ui/controls/Choice.h"
 #include "ui/controls/TimeRuler.h"
@@ -59,7 +60,7 @@ private:
     SongTimeStrip songTime;
     TimeRuler ruler;
 
-    Segmented tools;
+    ToolChoice tools;
     Dropdown snapChoice { "Grid" };
     Button addTrack { "New track", Icon::plus, "Track", Button::Face::solid };
     Button soloOff { "Hear all tracks", Icon::none, "Solo off", Button::Face::solid };

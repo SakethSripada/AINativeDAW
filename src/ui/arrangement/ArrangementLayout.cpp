@@ -112,6 +112,8 @@ void ArrangementLayout::fold (const Scene& scene, const ArrangementState& state)
     foldedGroups.clear();
     foldedInto.clear();
 
+    if (std::none_of (scene.trackList().begin(), scene.trackList().end(), [] (auto& t) { return t.isGroup; })) return;
+
     std::set<int> playing;
     for (auto& c : scene.clipList()) playing.insert (c.owner);
 

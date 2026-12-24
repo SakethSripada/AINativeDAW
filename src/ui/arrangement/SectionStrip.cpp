@@ -76,6 +76,10 @@ void SectionStrip::paint (juce::Graphics& g)
         g.setColour (isChosen || isHeld ? color::ink : color::text);
         if (text.getWidth() > 8 && ! (editor != nullptr && s.number == edited)) drawText (g, s.name, TextStyle::smallStrong, text);
     }
+
+    // The button stays in view, over the end of a section if need be.
+    g.setColour (color::recess);
+    g.fillRect (more.getBounds().withTop (0).withBottom (getHeight()).withLeft (more.getX() - 3));
 }
 
 //==============================================================================

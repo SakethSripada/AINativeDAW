@@ -54,17 +54,19 @@ std::vector<int> playingWith (const Project& project, const std::vector<Clip>& c
     // In the engine's own time, because reading every clip of a large song in ticks takes longer than a step of a drag may.
     std::vector<te::TimeRange> ranges;
     std::set<int> own, found;
+    std::set<te::Track*> tracks;
 
     for (auto& c : clips)
     {
         own.insert (c.number);
-        const te::Clip* any = c.audio;
-        if (any == nullptr && ! c.notes.clips.empty()) any = c.notes.clips.front();
-        if (any != nullptr) ranges.push_back (any->getEditTimeRange());
+        std::vector<te::Clip*> parts (c.notes.clips.begin(), c.notes.clips.end());
+        if (c.audio != nullptr) parts.push_back (c.audio);
+        for (auto* part : parts) tracks.insert (part->getTrack());
+        if (! parts.empty()) ranges.push_back (parts.front()->getEditTimeRange());
     }
 
     for (auto* track : te::getAudioTracks (project.edit()))
-        for (auto* clip : track->getClips())
+        for (auto* clip : tracks.count (track) > 0 ? track->getClips() : juce::Array<te::Clip*>())
             if (const auto range = clip->getEditTimeRange(); std::any_of (ranges.begin(), ranges.end(), [&] (auto& r) { return r.overlaps (range); }))
                 if (const int number = Project::numberOf (clip->state); number != 0 && own.count (number) == 0) found.insert (number);
 

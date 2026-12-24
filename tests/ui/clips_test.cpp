@@ -521,6 +521,7 @@ TEST_CASE_METHOD (test::UiFixture, "a group of drums is one row with every hit u
 
     // The arrow shows its tracks, and hides them again.
     auto& list = view->song().trackList();
+    look (list);
     click (list, { 20, 14 });
     CHECK (layout.rows().size() == 4);
     click (list, { 20, 14 });
@@ -528,8 +529,13 @@ TEST_CASE_METHOD (test::UiFixture, "a group of drums is one row with every hit u
 
     // A clip on one of them wouldn't be in that one clip, so then nothing is folded by itself.
     view->song().viewState().folded.clear();
+    view->song().refresh();
+    look (list);
     REQUIRE (session.run ("clip.add(t1, at=2, len=1bar, notes='2')", {}));
     CHECK (layout.rows().size() == 4);
+    const auto kept = look (list);
+    list.repaint();
+    CHECK (isSame (kept, look (list)));         // the headers followed
 
     // Folded by hand, its clip is in a strip below the one of the group.
     view->song().viewState().folded[3] = true;

@@ -63,7 +63,7 @@ TrackList::Places::Places (const ArrangementLayout::Row& r, const TrackItem& t, 
 
     auto below = content.withTrimmedTop (26).withHeight (14).withTrimmedLeft (20);
     pan = below.removeFromRight (16).expanded (0, 1);
-    level = below.removeFromRight (34).withTrimmedRight (2);
+    level = below.removeFromRight (37).withTrimmedRight (5);
     fader = below.withTrimmedRight (6);
     automation = juce::Rectangle<int> (icon.getX() - 1, below.getY() - 1, 16, 16);
 

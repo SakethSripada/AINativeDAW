@@ -36,7 +36,7 @@ Clip find (const Project&, int number);
 /** In the order asked for. */
 std::vector<Clip> find (const Project&, const std::vector<int>& numbers);
 
-/** The numbers of the clips that play at the same time as one of these, on whatever track. */
+/** The numbers of the clips that play at the same time as one of these and on a track of one of them. */
 std::vector<int> playingWith (const Project&, const std::vector<Clip>&);
 
 std::string nameOf (const Clip&);
