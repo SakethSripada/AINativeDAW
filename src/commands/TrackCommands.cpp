@@ -107,10 +107,12 @@ void separateCopy (Transaction& t, te::Track& source, te::Track& copy)
 
         if (auto* clipTrack = dynamic_cast<te::ClipTrack*> (&target))
             for (auto* clip : juce::Array<te::Clip*> (clipTrack->getClips()))
+            {
                 if (auto* midi = dynamic_cast<te::MidiClip*> (clip); midi != nullptr && patterns::isPlacement (*midi))
                     midi->removeFromParent();
                 else if (dynamic_cast<te::WaveAudioClip*> (clip) != nullptr)
                     t.project.assignRef (clip->state, Kind::clip);
+            }
     }
 
     // A copied kit's hats choke each other rather than the original's.

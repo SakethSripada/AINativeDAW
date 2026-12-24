@@ -20,7 +20,7 @@ public:
     std::function<void (juce::Point<int> screenPosition)> onDrag;
     std::function<void()> onDrop;
 
-    void setName (const juce::String& n)    { if (label != n) { label = n; repaint(); } }
+    void setLabel (const juce::String& n)    { if (label != n) { label = n; repaint(); } }
     void setColour (juce::Colour c)         { if (std::exchange (tint, c) != c) repaint(); }
     void setChosen (bool isNow)             { if (std::exchange (isChosen, isNow) != isNow) repaint(); }
     void setCount (int n)                   { if (std::exchange (count, n) != n) repaint(); }

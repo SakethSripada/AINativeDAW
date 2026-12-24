@@ -61,7 +61,15 @@ private:
 
     double filterDelay() const                          { return 0.5 * (double) (taps.size() - 1); }
     void analyze();
-    std::optional<double> findPeriod() const;
+
+    struct Found
+    {
+        double lag;                                     // 0 if there is none
+        double known;                                   // the period that was going on, if this one is a multiple that fits better
+    };
+
+    Found findPeriod() const;
+
     Fine refine (double lag) const;
 
     double rate = 48000;                                // of the reduced audio
@@ -76,6 +84,7 @@ private:
     PitchReading latest;
     double period = 0;                                  // in frames
     int jumps = 0;                                      // readings in a row that were far from the last pitch
+    int longer = 0;                                     // readings in a row where a multiple of the period fitted better
     int unclear = 0;                                    // readings in a row that were hardly alike
 };
 }
