@@ -1,5 +1,7 @@
 #include "UiFixture.h"
 #include "app/SettingsStore.h"
+#include "sampled/TestSounds.h"
+#include "ui/shell/CreditsPanel.h"
 #include <catch2/catch_test_macros.hpp>
 
 using namespace daw;
@@ -67,4 +69,17 @@ TEST_CASE ("a choice in the settings window takes effect at once", "[ui][setting
     }
 
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+TEST_CASE ("the window with the credits names who made each sound", "[ui][sounds]")
+{
+    const sampled::test::Folder folder ("credits");
+    sampled::test::writeTonePack (folder);
+    sampled::setPackFolder (folder.path);
+    CHECK (CreditsPanel::contents().contains ("Tones by Nobody, CC0-1.0"));
+    sampled::setPackFolder ({});
+
+    const auto* action = findAction (Action::soundCredits);
+    REQUIRE (action != nullptr);
+    CHECK (juce::String (action->menu) == "Help");
 }

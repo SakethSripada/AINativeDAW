@@ -2,6 +2,7 @@
 #include "commands/MidiFileCommands.h"
 #include "engine/Backups.h"
 #include "engine/ProjectFile.h"
+#include "ui/shell/CreditsPanel.h"
 #include "ui/shell/ExportPanel.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 
@@ -128,8 +129,15 @@ void MainWindow::perform (ui::Action a)
         case ui::Action::exportAudio:   return showExport();
         case ui::Action::exportMidi:    return exportMidi();
         case ui::Action::settings:      return showSettings();
+        case ui::Action::soundCredits:  return showCredits();
         default:                        return;
     }
+}
+
+void MainWindow::showCredits()
+{
+    if (creditsWindow != nullptr) return creditsWindow->toFront (true);
+    creditsWindow = std::make_unique<ToolWindow> ("Sound credits", std::make_unique<ui::CreditsPanel>(), this, [this] { creditsWindow.reset(); });
 }
 
 void MainWindow::showSettings()

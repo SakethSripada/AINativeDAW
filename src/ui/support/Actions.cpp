@@ -81,6 +81,8 @@ const std::vector<ActionInfo>& allActions()
         { Action::zoomToSelection,   "Zoom to selection",    "View",    { key ('z') } },
         { Action::zoomToFit,         "Zoom to fit",          "View",    { key ('z', shift) } },
 
+        { Action::soundCredits,      "Sound credits...",     "Help",    {} },
+
         { Action::maximiseSteps,     "Maximise steps",       "",        { key (K::F6Key, shift) } },
         { Action::maximiseNotes,     "Maximise notes",       "",        { key (K::F7Key, shift) } },
         { Action::maximiseMixer,     "Maximise mixer",       "",        { key (K::F9Key, shift) } },
