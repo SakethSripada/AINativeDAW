@@ -1,0 +1,16 @@
+song.tempo = 120
+# One bar each: a centre that is set, one that is automated, one that an LFO moves.
+a = track.add('Set'); a.colour = #62b0c4
+s = device.add(a, 'wavetable'); s.osc1.randomPhase = 0
+p = device.add(a, 'modulation'); device.set(p, 'type=Phaser; centre=3kHz; feedback=60%; mix=100%; sync=off; rate=1Hz')
+clip.add(a, at=1, len=1bar, notes='C3@1:4')
+b = track.add('Automated')
+synth2 = device.add(b, 'wavetable'); synth2.osc1.randomPhase = 0
+q = device.add(b, 'modulation'); device.set(q, 'type=Phaser; centre=500Hz; feedback=60%; mix=100%; range=0')
+automation.set(q.centre, '2=100Hz 3=8kHz')
+clip.add(b, at=2, len=1bar, notes='C3@1:4')
+c = track.add('Modulated')
+synth3 = device.add(c, 'wavetable'); synth3.osc1.randomPhase = 0
+r = device.add(c, 'modulation'); device.set(r, 'type=Phaser; centre=300Hz; feedback=60%; mix=100%; range=0')
+m = mod.add(c, lfo); m.length = 1/2; mod.route(m, r.centre, to=6kHz)
+clip.add(c, at=3, len=1bar, notes='C3@1:4')

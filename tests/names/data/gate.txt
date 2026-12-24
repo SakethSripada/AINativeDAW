@@ -1,0 +1,15 @@
+song.tempo = 120
+# The pattern changes in the middle of a beat, and the setting decides when that is heard.
+a = track.add('Set')
+s = device.add(a, 'wavetable'); s.osc1.randomPhase = 0
+g = device.add(a, 'timegate'); g.quantise = 1/2; automation.set(g.pattern, '1=1_ 1.1.3=23')
+clip.add(a, at=1, len=1bar, notes='C3@1:4')
+b = track.add('Automated')
+synth2 = device.add(b, 'wavetable'); synth2.osc1.randomPhase = 0
+h = device.add(b, 'timegate'); automation.set(h.pattern, '1=1_ 2.1.3=23'); automation.set(h.quantise, '1="1/2"')
+clip.add(b, at=2, len=1bar, notes='C3@1:4')
+c = track.add('Modulated')
+synth3 = device.add(c, 'wavetable'); synth3.osc1.randomPhase = 0
+i = device.add(c, 'timegate'); automation.set(i.pattern, '1=1_ 3.1.3=23')
+m = mod.add(c, macro, name='Wait'); m.value = 100%; mod.route(m, i.quantise, 70%)
+clip.add(c, at=3, len=1bar, notes='C3@1:4')

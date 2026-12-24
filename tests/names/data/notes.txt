@@ -1,0 +1,20 @@
+song.tempo = 120
+# The device, with a setting that is automated and one that is modulated.
+a = track.add('Loose'); a.colour = #abb65a
+h = device.add(a, 'humanise'); h.time = 40ms; h.velocity = 30; automation.set(h.chance, '1=100% 2.4=30%')
+m = mod.add(a, lfo); mod.route(m, h.velocity, 40%)
+s = device.add(a, 'wavetable'); device.set(s, 'osc1.randomPhase=0; osc1.table=Theatre organ; osc1.warpMode=Quantise; osc1.warp=60%')
+p = pattern.add(a, len=1bar, notes='1..4.75/.25')
+clip.place(p, at=1, len=2bar)
+# Values that are words, and the commands.
+b = track.add('Straight')
+r = device.add(b, 'arp'); r.order = Inwards
+synth2 = device.add(b, 'wavetable'); synth2.osc1.randomPhase = 0
+q = pattern.add(b, len=1bar, notes='C3@1:1.9 E3@1:1.9 G3@1:1.9 B3@1:1.9 C3@3:1.9 F3@3:1.9 A3@3:1.9 C4@3:1.9')
+clip.place(q, at=3)
+c = track.add('Commands')
+synth3 = device.add(c, 'wavetable'); synth3.osc1.randomPhase = 0
+x = pattern.add(c, len=1bar, notes='1.03 2.2 3.4 4.1')
+notes.quantise(x, grid=1/4, strength=50%)
+notes.humanise(x, time=1/32, vel=12)
+clip.place(x, at=4)

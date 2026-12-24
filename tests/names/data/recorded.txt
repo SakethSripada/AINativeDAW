@@ -1,0 +1,11 @@
+song.tempo = 120
+a = track.add('Set')
+i = device.add(a, 'instrument'); i.sound = 'old/Sine'; i.humanise = 100%
+clip.add(a, at=1, len=1bar, notes='1..4.5/.5')
+b = track.add('Automated')
+j = device.add(b, 'instrument'); j.sound = 'old/Sine'; automation.set(j.humanise, '2=0% 2.4=100%')
+clip.add(b, at=2, len=1bar, notes='1..4.5/.5')
+c = track.add('Modulated')
+k = device.add(c, 'instrument'); k.sound = 'old/Sine'; k.humanise = 0%
+m = mod.add(c, macro, name='Loose'); m.value = 100%; mod.route(m, k.humanise, 100%)
+clip.add(c, at=3, len=1bar, notes='1..4.5/.5')
