@@ -7,6 +7,7 @@
 #include "ui/devices/DeviceActions.h"
 #include "ui/devices/displays/CompressorHistory.h"
 #include "ui/devices/eq/EqGraph.h"
+#include "ui/devices/faces/DeviceFace.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 

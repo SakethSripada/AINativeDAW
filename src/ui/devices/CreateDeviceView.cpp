@@ -1,20 +1,23 @@
 #include "ui/devices/GenericView.h"
 #include "ui/devices/faces/AmpFace.h"
 #include "ui/devices/faces/ArpFace.h"
+#include "ui/devices/faces/Bass808Face.h"
 #include "ui/devices/faces/CharacterFace.h"
 #include "ui/devices/faces/ClipperFace.h"
 #include "ui/devices/faces/CompressorFace.h"
 #include "ui/devices/faces/ConvolutionFace.h"
 #include "ui/devices/faces/DeesserFace.h"
 #include "ui/devices/faces/DelayFace.h"
+#include "ui/devices/faces/DrumFace.h"
 #include "ui/devices/faces/EpianoFace.h"
 #include "ui/devices/faces/EqualizerFace.h"
-#include "ui/devices/faces/FmFace.h"
 #include "ui/devices/faces/FilterFace.h"
+#include "ui/devices/faces/FmFace.h"
 #include "ui/devices/faces/GateFace.h"
 #include "ui/devices/faces/GrainDelayFace.h"
-#include "ui/devices/faces/KitFace.h"
 #include "ui/devices/faces/HarmonyFace.h"
+#include "ui/devices/faces/InstrumentFace.h"
+#include "ui/devices/faces/KitFace.h"
 #include "ui/devices/faces/LimiterFace.h"
 #include "ui/devices/faces/MalletFace.h"
 #include "ui/devices/faces/ModulationFace.h"
@@ -23,24 +26,21 @@
 #include "ui/devices/faces/ResonanceFace.h"
 #include "ui/devices/faces/ReverbFace.h"
 #include "ui/devices/faces/RotaryFace.h"
+#include "ui/devices/faces/SamplerFace.h"
 #include "ui/devices/faces/SaturatorFace.h"
 #include "ui/devices/faces/StepsFace.h"
 #include "ui/devices/faces/TapeFace.h"
 #include "ui/devices/faces/TuneFace.h"
 #include "ui/devices/faces/VocoderFace.h"
+#include "ui/devices/faces/WavetableFace.h"
 #include "ui/devices/plugins/PluginView.h"
-#include "ui/devices/sampled/InstrumentView.h"
-#include "ui/devices/views/Bass808View.h"
 #include "ui/devices/views/CrushView.h"
-#include "ui/devices/views/DrumView.h"
 #include "ui/devices/views/NoteEffectViews.h"
-#include "ui/devices/views/SamplerView.h"
 #include "ui/devices/views/ShifterView.h"
 #include "ui/devices/views/SlicerView.h"
 #include "ui/devices/views/TimeGateView.h"
 #include "ui/devices/views/TransientView.h"
 #include "ui/devices/views/UtilityView.h"
-#include "ui/devices/wavetable/WavetableView.h"
 
 namespace daw::ui
 {
@@ -52,14 +52,14 @@ std::unique_ptr<DeviceView> createDeviceView (Workspace& workspace, const Device
 
     const auto type = item.type;
     if (type == "eq") return std::make_unique<EqualizerFace> (std::move (device));
-    if (type == "sampler") return std::make_unique<SamplerView> (std::move (device));
-    if (type == "instrument") return std::make_unique<InstrumentView> (std::move (device));
-    if (type == "bass808") return std::make_unique<Bass808View> (std::move (device));
+    if (type == "sampler") return std::make_unique<SamplerFace> (std::move (device));
+    if (type == "instrument") return std::make_unique<InstrumentFace> (std::move (device));
+    if (type == "bass808") return std::make_unique<Bass808Face> (std::move (device));
     if (type == "compressor") return std::make_unique<CompressorFace> (std::move (device));
     if (type == "character") return std::make_unique<CharacterFace> (std::move (device));
-    if (type == "drum") return std::make_unique<DrumView> (std::move (device));
+    if (type == "drum") return std::make_unique<DrumFace> (std::move (device));
     if (type == "kit") return std::make_unique<KitFace> (std::move (device));
-    if (type == "wavetable") return std::make_unique<WavetableView> (std::move (device));
+    if (type == "wavetable") return std::make_unique<WavetableFace> (std::move (device));
     if (type == "fm") return std::make_unique<FmFace> (std::move (device));
     if (type == "epiano") return std::make_unique<EpianoFace> (std::move (device));
     if (type == "organ") return std::make_unique<OrganFace> (std::move (device));

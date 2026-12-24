@@ -34,7 +34,7 @@ struct FrequencyAxis
 
         g.setColour (color::text3);
         for (int hz : { 50, 100, 200, 500, 1000, 2000, 5000, 10000 })
-            if (isWide || hz == 100 || hz == 1000 || hz == 10000)
+            if ((isWide || hz == 100 || hz == 1000 || hz == 10000) && axis.xOf (hz) + 24.0f < axis.width)
                 drawText (g, hz >= 1000 ? juce::String (hz / 1000) + "k" : juce::String (hz), TextStyle::small,
                           { area.getX() + juce::roundToInt (axis.xOf (hz)) + 4, area.getBottom() - 16, 30, 14 });
     }

@@ -3,7 +3,7 @@
 #include "SoundFixture.h"
 #include "sampled/Packs.h"
 #include "ui/devices/frame/PresetBar.h"
-#include "ui/devices/sampled/InstrumentView.h"
+#include "ui/devices/sampled/SoundPicker.h"
 #include "ui/modulation/ShapeView.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>

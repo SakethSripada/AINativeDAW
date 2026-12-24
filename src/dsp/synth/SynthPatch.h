@@ -17,6 +17,9 @@ float levelToGain (float db);
     reacts early, above 1 late. */
 float shaped (float x, float curve);
 
+/** What shaped() takes for the curve of a connection, which is in percent. */
+float curveOf (float percent);
+
 /** What the voices share: the parameters, smoothed, and the parts of the modulation matrix
     that are in use. Advances once per control tick. */
 class Patch

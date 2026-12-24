@@ -229,7 +229,7 @@ settings, such as the FM synth, divides its full page into parts with tabs. Draw
 three layers, of which only the last is painted while a note plays. Which keys an instrument is given comes
 from `DevicePlugin::playedKeys()`, and `SoundingNotes` turns that into notes with their age. The drawings
 work out from the settings what a note does to them; they never ask the sound.
-`daw_ui_bench faces <folder>` draws the faces of the instruments, quiet and playing, and `daw_ui_bench faces`
+`daw_ui_bench instruments <folder>` draws the faces of the instruments, quiet and playing, and without a folder it
 times each frame while a chord plays.
 
 The devices view starts with a `ModulationPane` (`src/ui/modulation`). `SoundPanel` shows the preset of

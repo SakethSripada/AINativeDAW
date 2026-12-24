@@ -16,6 +16,14 @@ void DeviceDisplay::refresh()
     repaint();
 }
 
+void DeviceDisplay::setTitle (const juce::String& name, const juce::String& now)
+{
+    if (title == name && subtitle == now) return;
+    title = name;
+    subtitle = now;
+    repaint();
+}
+
 std::optional<DeviceDisplay::Handle> DeviceDisplay::handleAt (juce::Point<float> p) const
 {
     std::optional<Handle> nearest;
@@ -67,6 +75,15 @@ void DeviceDisplay::paint (juce::Graphics& g)
     else drawGlass (g, getLocalBounds(), device.look());
 
     draw (g);
+
+    if (title.isNotEmpty())
+    {
+        auto line = getLocalBounds().withHeight (titleHeight).reduced (12, 0);
+        g.setColour (color::text);
+        drawText (g, title, TextStyle::strong, line);
+        g.setColour (color::text3);
+        drawText (g, subtitle, TextStyle::small, line.withTrimmedLeft (juce::roundToInt (textWidth (title, TextStyle::strong)) + 8));
+    }
 
     const auto current = currentHandle();
     for (auto& h : handles())

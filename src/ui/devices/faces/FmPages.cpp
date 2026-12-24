@@ -274,38 +274,4 @@ void MatrixPage::paint (juce::Graphics& g)
         g.drawRoundedRectangle (cellOf (i, i).toFloat().expanded (1.0f), size::radiusItem + 1.0f, 1.0f);
     }
 }
-
-//==============================================================================
-ConnectionsPage::ConnectionsPage (ShownDevice& d, ModulationMap& m) : ControlGroup (d), map (m), list (d, m)
-{
-    addAndMakeVisible (list);
-    for (int i = 0; i < dsp::polysynth::numModSlots; ++i) addSlider (ModulationMap::scaleId (i), std::to_string (i + 1).c_str());
-}
-
-void ConnectionsPage::refresh()
-{
-    ControlGroup::refresh();
-    list.refresh();
-    for (int i = 0; i < dsp::polysynth::numModSlots; ++i) setUsed (ModulationMap::scaleId (i), std::ranges::any_of (map.list(), [i] (auto& used) { return used.slot == i; }));
-}
-
-void ConnectionsPage::resized()
-{
-    clearHeadings();
-    auto area = getLocalBounds();
-    constexpr int perRow = 8, numRows = dsp::polysynth::numModSlots / perRow, rowHeight = 21;
-    auto amounts = area.removeFromBottom (numRows * rowHeight + headingHeight + 4);
-    area.removeFromBottom (8);
-    addHeading ("Amount of each connection, by its number", amounts.removeFromTop (headingHeight));
-    amounts.removeFromTop (4);
-    for (int r = 0; r < numRows; ++r)
-    {
-        std::vector<std::string> ids;
-        for (int i = 0; i < perRow; ++i) ids.push_back (ModulationMap::scaleId (r * perRow + i));
-        shareRow (amounts.removeFromTop (rowHeight).withTrimmedBottom (3), ids);
-    }
-
-    addHeading ("Connections", area.removeFromTop (headingHeight));
-    list.setBounds (area.withTrimmedTop (4));
-}
 }

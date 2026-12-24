@@ -13,7 +13,7 @@
 /** Pictures and times of the faces of devices, quiet and with a chord. */
 namespace daw::test
 {
-inline constexpr std::array instrumentFaces { "fm", "epiano", "mallet", "organ", "kit", "rotary" };
+inline constexpr std::array instrumentFaces { "wavetable", "bass808", "drum", "sampler", "instrument", "fm", "epiano", "mallet", "organ", "kit", "rotary" };
 
 /** What has reached the device, as if the audio thread had just handed it over. */
 inline void playNotes (ui::ShownDevice& device, std::initializer_list<int> keys, float velocity = 0.9f)
@@ -79,7 +79,7 @@ inline std::vector<std::string> otherLooks (const std::string& type)
 }
 
 /** The device in the chain and in its window, on each page and part. `settings` is the script that sets it up. */
-inline int saveInstrumentFaces (const juce::File& folder, const juce::String& only, const std::function<std::string (const std::string&)>& settings)
+inline int saveInstruments (const juce::File& folder, const juce::String& only, const std::function<std::string (const std::string&)>& settings)
 {
     folder.createDirectory();
     const auto save = [&] (juce::Component& c, const juce::String& name)
@@ -149,7 +149,7 @@ inline int saveInstrumentFaces (const juce::File& folder, const juce::String& on
 }
 
 /** Each frame of a face that moves with a chord, at double density: only what was marked is painted, as in a window. */
-inline int measureFaces (const std::function<std::string (const std::string&)>& settings)
+inline int measureInstruments (const std::function<std::string (const std::string&)>& settings)
 {
     std::cout << juce::String ("milliseconds a frame while a chord plays").paddedRight (' ', 44) << "   median      95%      max   frames painted\n";
     for (const std::string type : instrumentFaces)

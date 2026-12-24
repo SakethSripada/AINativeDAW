@@ -1,6 +1,6 @@
 #include "DemoSong.h"
 #include "FaceShots.h"
-#include "InstrumentFaceShots.h"
+#include "InstrumentShots.h"
 #include "LookPage.h"
 #include "MixerShots.h"
 #include "PaintMarks.h"
@@ -22,7 +22,6 @@
 #include "dsp/devices/wavetable/Parameters.h"
 #include "ui/devices/displays/CompressorHistory.h"
 #include "ui/devices/frame/DeviceFrame.h"
-#include "ui/devices/wavetable/WavetableView.h"
 #include <iostream>
 #include <numeric>
 
@@ -34,8 +33,8 @@
     daw_ui_bench kit                times the shapes of Surface.h that views draw by the hundred
     daw_ui_bench faces <folder> [ids]   draws the faces of all or some devices, still and playing
     daw_ui_bench devices [ids]      times painting the view of each built-in device
-    daw_ui_bench chords <folder> [device]   draws the faces of the instruments, quiet and while a chord plays
-    daw_ui_bench chords              times each frame of those faces while a chord plays
+    daw_ui_bench instruments <folder> [id]     draws the faces of the instruments, quiet and with a chord, on every part and in other looks
+    daw_ui_bench instruments        times each frame of those faces while a chord plays
     daw_ui_bench areas              times painting each editor, the arrangement and the window by themselves
     daw_ui_bench mixer              times the mixer with 100 strips whose meters move, and with a folder draws it
     daw_ui_bench autosave           times what an autosave and starting an export cost with 100 tracks and 2000 clips
@@ -483,23 +482,6 @@ int saveDeviceShots (UiFixture& ui, const juce::File& folder)
             save (frame, folder.getChildFile (name + "-75.png"), 0.75f);
         }
         w.transport.stop();
-
-        if (auto* synth = dynamic_cast<ui::WavetableView*> (panel->body()))
-            for (auto [name, page] : { std::pair ("sample", 3), std::pair ("grains", 4), std::pair ("sub", 5) })
-            {
-                synth->showSound (page);
-                for (int i = 0; i < 100; ++i) { panel->refresh(); juce::Thread::sleep (10); }        // built-in sounds are made meanwhile
-                save (*panel, folder.getChildFile ("synth-" + juce::String (name) + "-200.png"), 2.0f);
-            }
-
-        // The pages of the synth's modulation, which take turns in one place.
-        if (auto* synth = dynamic_cast<ui::WavetableView*> (panel->body()))
-            for (auto [name, source] : { std::pair ("curve", dsp::wavetable::source::lfo), std::pair ("macros", dsp::wavetable::source::macro), std::pair ("list", dsp::wavetable::source::velocity) })
-            {
-                synth->chip (source)->onChoose();
-                panel->refresh();
-                for (float scale : { 1.0f, 2.0f }) save (*panel, folder.getChildFile ("synth-" + juce::String (name) + juce::String (scale == 1.0f ? "" : "-200") + ".png"), scale);
-            }
     }
 
     return 0;
@@ -852,8 +834,8 @@ int main (int argc, char** argv)
     if (argc == 2 && juce::String (argv[1]) == "kit") return daw::test::measureKit();
     if (argc >= 3 && juce::String (argv[1]) == "faces") return daw::test::saveFaces (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), juce::StringArray (argv + 3, argc - 3));
     if (argc >= 2 && juce::String (argv[1]) == "devices") return daw::test::measureDevices (juce::StringArray (argv + 2, argc - 2));
-    if (argc >= 3 && juce::String (argv[1]) == "chords") return daw::test::saveInstrumentFaces (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), argc > 3 ? argv[3] : "", daw::test::settingsFor);
-    if (argc == 2 && juce::String (argv[1]) == "chords") return daw::test::measureFaces (daw::test::settingsFor);
+    if (argc >= 3 && juce::String (argv[1]) == "instruments") return daw::test::saveInstruments (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), argc > 3 ? argv[3] : "", daw::test::settingsFor);
+    if (argc == 2 && juce::String (argv[1]) == "instruments") return daw::test::measureInstruments (daw::test::settingsFor);
     if (argc == 2 && juce::String (argv[1]) == "areas") return daw::test::measureAreas();
     if (argc == 2 && juce::String (argv[1]) == "mixer") return daw::test::measureMixer();
     if (argc == 3 && juce::String (argv[1]) == "mixer") return daw::test::saveMixerShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
