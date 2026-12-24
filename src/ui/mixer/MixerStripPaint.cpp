@@ -1,5 +1,7 @@
 #include "MixerStrip.h"
 #include "ui/devices/DeviceActions.h"
+#include "ui/theme/DeviceLook.h"
+#include "ui/theme/Icons.h"
 
 namespace daw::ui
 {
@@ -119,6 +121,14 @@ void MixerStrip::paintSlots (juce::Graphics& g, const StripLayout& l)
         {
             drawIcon (g, Icon::power, box.withWidth (16).toFloat(), 11.0f);
             text = box.withTrimmedLeft (17).withTrimmedRight (1);
+        }
+        else if (widthMode == StripWidth::wide)
+        {
+            const auto& look = DeviceLook::of (d.type);
+            const juce::Graphics::ScopedSaveState state (g);
+            g.setColour (! d.isActive || d.isBroken ? color::text3 : isChosen ? color::ink : look.accent);
+            drawGlyph (g, look.glyph, box.withWidth (18).toFloat().getCentre(), 11.0f);
+            text = box.withTrimmedLeft (19).withTrimmedRight (1);
         }
 
         // The same space on the right as on the left, unless only that keeps the name whole.

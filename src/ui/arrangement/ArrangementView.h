@@ -8,6 +8,7 @@
 #include "ui/arrangement/TrackList.h"
 #include "ui/controls/Choice.h"
 #include "ui/controls/TimeRuler.h"
+#include "ui/controls/ToolRow.h"
 
 namespace daw::ui
 {
@@ -66,6 +67,7 @@ private:
     Button soloOff { "Hear all tracks", Icon::none, "Solo off", Button::Face::solid };
     motion::Steps rowSteps;
     Button zoomOut { "Zoom out", Icon::zoomOut }, zoomIn { "Zoom in", Icon::zoomIn };
+    ToolRow toolRow;
     juce::ScrollBar vertical { true }, horizontal { false };
     Button snap { "Snap to the grid", Icon::magnet };
     Ticks gridBeforeOff = adaptiveGrid;

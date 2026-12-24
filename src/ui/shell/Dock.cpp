@@ -8,6 +8,7 @@ Dock::Dock()
 {
     setOpaque (true);
     setTitle ("Editors");
+    tabs.setTitle ("Editors");
     for (auto* c : std::initializer_list<juce::Component*> { &tabs, &maximize, &collapse }) addAndMakeVisible (c);
 
     tabs.onChange = [this] (int i) { show ((Editor) i); };
@@ -88,6 +89,7 @@ void Dock::resized()
     top.removeFromRight (6);
     collapse.setBounds (top.removeFromRight (24).withSizeKeepingCentre (24, size::controlHeight));
     maximize.setBounds (top.removeFromRight (24).withSizeKeepingCentre (24, size::controlHeight));
+    top.removeFromRight (size::gap);
     tabs.setBounds (top.removeFromLeft (juce::jmin (top.getWidth(), tabs.idealWidth())));
     for (auto& e : editors) if (e != nullptr) e->setBounds (area);
 }

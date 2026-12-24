@@ -288,6 +288,7 @@ void NotesCanvas::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWh
 
     const double at = (e.y + state.scrollY) / state.rows.height;
     state.rows.height = juce::jlimit (PitchRows::smallest, PitchRows::largest, state.rows.height + by);
+    state.rows.isHeightChosen = true;
     state.scrollY = at * state.rows.height - e.y;
     repaint();
     if (timeline.onMoved) timeline.onMoved();

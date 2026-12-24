@@ -5,6 +5,7 @@
 #include "ui/audio/AudioRuler.h"
 #include "ui/controls/Choice.h"
 #include "ui/controls/Knob.h"
+#include "ui/controls/ToolRow.h"
 #include "ui/support/Pane.h"
 
 namespace daw::ui
@@ -65,7 +66,8 @@ private:
     juce::Colour arcColor;                      // of the clip's track
     std::optional<ProjectDrag> change;
     std::unique_ptr<juce::FileChooser> chooser;
-    juce::Rectangle<int> magnetArea, stretchLabel;
+    ToolRow toolRow;
+    juce::Rectangle<int> stretchLabel;
 
     void add (const char* property, commands::Unit, juce::String name, juce::NormalisableRange<double>, double initial, bool startsInMiddle);
     void connectButtons();

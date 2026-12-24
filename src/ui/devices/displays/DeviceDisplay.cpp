@@ -1,6 +1,6 @@
 #include "DeviceDisplay.h"
 #include "ui/support/CanvasDrag.h"
-#include "ui/theme/Surface.h"
+#include "ui/theme/DeviceSurface.h"
 
 namespace daw::ui
 {
@@ -51,7 +51,7 @@ juce::String DeviceDisplay::describe (const Handle& h) const
 
 void DeviceDisplay::paint (juce::Graphics& g)
 {
-    g.fillAll (color::well);
+    drawGlass (g, getLocalBounds(), device.look());
     draw (g);
 
     const auto current = drag ? drag->start.name : hovered;
@@ -68,8 +68,8 @@ void DeviceDisplay::paint (juce::Graphics& g)
         }
         else
         {
-            drawHandle (g, h.at, tint);
-            if (isCurrent) g.drawEllipse (juce::Rectangle<float> (14.0f, 14.0f).withCentre (h.at), 1.5f);
+            drawDot (g, h.at, isCurrent ? 21.0f : 17.0f, device.color().withAlpha (isCurrent ? 0.26f : 0.16f));
+            drawHandle (g, h.at, color::select, isCurrent ? 10.0f : 8.0f);
         }
     }
 
@@ -83,7 +83,7 @@ void DeviceDisplay::paint (juce::Graphics& g)
         drawText (g, text, TextStyle::small, box, juce::Justification::centred);
     }
 
-    finishWell (g, getLocalBounds().toFloat(), color::panel);
+    finishGlass (g, getLocalBounds(), colorBehind (*this, 0), colorBehind (*this, getHeight() - 1));
 }
 
 //==============================================================================

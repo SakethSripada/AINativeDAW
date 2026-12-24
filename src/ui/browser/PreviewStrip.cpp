@@ -42,7 +42,7 @@ SoundPlayer::Request requestFor (std::shared_ptr<const presets::Preset> preset)
 }
 
 PreviewStrip::PreviewStrip (Workspace& w, SoundPlayer& p, Settings& s)
-    : workspace (w), player (p), settings (s), volume (ValueSpec::level ("Preview level"), Knob::Size::small)
+    : workspace (w), player (p), settings (s), volume (ValueSpec::level ("Preview level"), Knob::Size::strip)
 {
     setTitle ("Preview");
     for (auto* c : std::initializer_list<juce::Component*> { &play, &sync, &volume }) addAndMakeVisible (c);
@@ -108,7 +108,7 @@ void PreviewStrip::resized()
     wave = area.withTrimmedBottom (7);
     play.setBounds (controls.removeFromLeft (24));
     sync.setBounds (controls.withTrimmedLeft (6).removeFromLeft (sync.idealWidth()));
-    volume.setBounds (controls.removeFromRight ((int) Knob::Size::small));
+    volume.setBounds (controls.removeFromRight ((int) Knob::Size::strip));
 }
 
 void PreviewStrip::paint (juce::Graphics& g)

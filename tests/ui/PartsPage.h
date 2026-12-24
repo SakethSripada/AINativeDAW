@@ -5,7 +5,7 @@
 #include "ui/controls/Fader.h"
 #include "ui/controls/Knob.h"
 #include "ui/controls/Meter.h"
-#include "ui/controls/TabBar.h"
+#include "ui/controls/TabStrip.h"
 #include "ui/devices/ParameterControls.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/TrackColors.h"
@@ -231,12 +231,12 @@ private:
                fixed { "Auto", ui::Icon::none, "Auto", ui::Button::Face::solid };
     ui::Dropdown length { "Length" }, off { "Off" };
     ui::Segmented mode { "Mode", { { ui::Icon::none, "Pattern", "Pattern", {} }, { ui::Icon::none, "Song", "Song", {} } } }, fixedMode { "Mode, fixed", { { ui::Icon::none, "Off", "Off", {} }, { ui::Icon::none, "On", "On", {} } } };
-    ui::Knob arc { named ("a"), ui::Knob::Size::large }, middle { named ("b"), ui::Knob::Size::large, true }, dead { named ("c"), ui::Knob::Size::large },
-             medium { named ("d"), ui::Knob::Size::medium }, panKnob { named ("e"), ui::Knob::Size::small, true }, levelKnob { named ("f"), ui::Knob::Size::small };
+    ui::Knob arc { named ("a"), ui::Knob::Size::normal }, middle { named ("b"), ui::Knob::Size::normal, true }, dead { named ("c"), ui::Knob::Size::normal },
+             medium { named ("d"), ui::Knob::Size::bar }, panKnob { named ("e"), ui::Knob::Size::strip, true }, levelKnob { named ("f"), ui::Knob::Size::strip };
     ui::SliderBar slider { named ("Pan") }, empty { named ("Phase") }, locked { named ("Attack") }, full { named ("Mix") };
     ui::Fader fader { named ("Level"), ui::Fader::Direction::vertical }, rail { named ("Level"), ui::Fader::Direction::horizontal };
     ui::CheckBox check { "Keep the tempo" }, unchecked { "Loop" };
     juce::TextEditor field;
-    ui::TabBar tabs { { { ui::Icon::steps, "Steps", "F6" }, { ui::Icon::notes, "Notes", "F7" }, { ui::Icon::mixer, "Mixer", "F9" } } };
+    ui::TabStrip tabs { { { ui::Icon::steps, "Steps", "F6" }, { ui::Icon::notes, "Notes", "F7" }, { ui::Icon::mixer, "Mixer", "F9" } } };
 };
 }

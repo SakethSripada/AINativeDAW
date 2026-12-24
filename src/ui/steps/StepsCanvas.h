@@ -27,6 +27,7 @@ public:
     void rebuild();                         // after the pattern or the layout changed
     bool cancelDrag();
     int idealHeight() const;
+    int rowHeight() const                   { return layout.rowHeight; }
     int scrollX() const                     { return juce::roundToInt (axis.origin / axis.ticksPerPixel); }
 
     /** Moves the view, the drag and the lit step on. */
@@ -82,7 +83,7 @@ private:
     const PatternItem* pattern() const      { return workspace.scene.pattern (workspace.selection.pattern()); }
     bool canAdd() const;
     Spot spotAt (juce::Point<int>) const;
-    juce::Rectangle<int> boundsOf (int row) const       { return { 0, row * StepLayout::rowHeight - juce::roundToInt (scrollY), getWidth(), StepLayout::rowHeight }; }
+    juce::Rectangle<int> boundsOf (int row) const       { return { 0, row * layout.rowHeight - juce::roundToInt (scrollY), getWidth(), layout.rowHeight }; }
     juce::Rectangle<int> cellAt (int row, int step) const;
     juce::Rectangle<int> columnAt (int step) const;
     int pitchFor (int track) const;

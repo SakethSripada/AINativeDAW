@@ -7,7 +7,7 @@
 namespace daw::ui
 {
 /** The tools of the timeline side by side, each with the key that takes it. */
-class ToolChoice final : public juce::Component
+class ToolChoice final : public juce::Component, public ToolItem
 {
 public:
     ToolChoice()
@@ -31,7 +31,8 @@ public:
         slice.setToggleState (t == Tool::slice, juce::dontSendNotification);
     }
 
-    int idealWidth() const                      { return pointer.idealWidth() + draw.idealWidth() + slice.idealWidth() + 6; }
+    int idealWidth() const override             { return pointer.idealWidth() + draw.idealWidth() + slice.idealWidth() + 6; }
+    void addTo (juce::PopupMenu& menu) override { for (auto* b : { &pointer, &draw, &slice }) b->addTo (menu); }
     void paint (juce::Graphics& g) override     { drawSunk (g, getLocalBounds().toFloat(), size::radiusControl); }
 
     void resized() override

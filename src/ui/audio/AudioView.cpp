@@ -46,7 +46,16 @@ AudioView::AudioView (Workspace& w) : state (w), wave (state), workspace (w), he
     using commands::Unit;
     setOpaque (true);
     setTitle ("Audio");
-    for (auto* c : std::initializer_list<juce::Component*> { &header, &tools, &grid, &follow, &lead, &fit, &chop, &mix, &stretch, &loop, &reverse, &normalize, &keepPitch, &ruler, &wave }) addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<juce::Component*> { &header, &toolRow, &stretch, &loop, &reverse, &normalize, &keepPitch, &ruler, &wave }) addAndMakeVisible (c);
+
+    toolRow.add (tools,  { .group = 0, .importance = 7 });
+    toolRow.add (grid,   { .group = 1, .importance = 6 });
+    toolRow.add (follow, { .group = 2, .importance = 5 });
+    toolRow.add (fit,    { .group = 2, .importance = 4 });
+    toolRow.add (lead,   { .group = 2, .importance = 3 });
+    toolRow.add (chop,   { .group = 2, .importance = 2 });
+    toolRow.add (mix,    { .group = 2, .importance = 1 });
+    grid.setIcon (Icon::magnet);
 
     add ("gain",    Unit::decibels,     "Gain",     rangeAround (-60, -6, 24), 0, false);
     add ("pitch",   Unit::semitones,    "Pitch",    { -24, 24 }, 0, true);
@@ -96,7 +105,6 @@ void AudioView::setGrid (Ticks ticks)
     state.grid = ticks;
     grid.setSelected (gridId (ticks));
     wave.repaint();
-    repaint (magnetArea);
 }
 
 bool AudioView::canPerform (Action a) const
@@ -166,7 +174,7 @@ void AudioView::runOnClip (const char* label, const char* command, const char* a
 
 void AudioView::add (const char* property, commands::Unit unit, juce::String name, juce::NormalisableRange<double> range, double initial, bool startsInMiddle)
 {
-    auto& s = *settings.emplace_back (new Setting { property, unit, Knob (specFor (std::move (name), std::move (range), initial, unit), Knob::Size::large, startsInMiddle), {}, {} });
+    auto& s = *settings.emplace_back (new Setting { property, unit, Knob (specFor (std::move (name), std::move (range), initial, unit), Knob::Size::normal, startsInMiddle), {}, {} });
     addAndMakeVisible (s.knob);
 
     s.knob.onBegin = [this, &s] { change.emplace (workspace, "Change " + s.knob.spec().name.toLowerCase()); };
@@ -251,12 +259,7 @@ void AudioView::resized()
         row.removeFromLeft (gap);
     };
 
-    auto actions = area.removeFromTop (actionRow).reduced (size::inset, 0);
-    place (actions, tools, tools.idealWidth(), size::groupGap);
-    magnetArea = actions.removeFromLeft (14);
-    actions.removeFromLeft (6);
-    place (actions, grid, 84, size::groupGap);
-    for (auto* b : { &follow, &fit, &lead, &chop, &mix }) place (actions, *b, b->idealWidth(), size::relatedGap);
+    toolRow.setBounds (area.removeFromTop (actionRow).reduced (size::inset, 0));
 
     // Without room for the waveform there would be nothing to edit, so the knobs go first.
     const bool showsKnobs = area.getHeight() >= knobRow + rulerHeight + shortestWave;
@@ -290,8 +293,6 @@ void AudioView::resized()
 void AudioView::paint (juce::Graphics& g)
 {
     g.fillAll (color::panel);
-    g.setColour (state.grid == 0 ? color::textOff : color::text2);
-    drawIcon (g, Icon::magnet, magnetArea.toFloat(), 14.0f);
 
     if (stretch.isVisible())
     {

@@ -3,6 +3,7 @@
 #include "ui/controls/EmptyState.h"
 #include "ui/controls/PatternBar.h"
 #include "ui/controls/SwingButton.h"
+#include "ui/controls/ToolRow.h"
 #include "ui/controls/VelocityLane.h"
 #include "ui/steps/StepsCanvas.h"
 #include "ui/support/Pane.h"
@@ -42,11 +43,12 @@ private:
     PatternBar patternBar;
     Dropdown lengthChoice { "Length" }, stepChoice { "Step" };
     SwingButton swing;
+    ToolRow toolRow;
     StepsCanvas canvas;
     VelocityLane velocity;
     juce::ScrollBar vertical { true }, horizontal { false };
     EmptyState empty;
-    juce::Rectangle<int> lengthLabel, stepLabel, laneHeader;
+    juce::Rectangle<int> laneHeader;
 
     static constexpr int laneHeight = 66, laneGap = 7, scrollBarSize = 12;      // the gap is under the last row
 

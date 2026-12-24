@@ -9,7 +9,7 @@ namespace daw::ui
 {
 namespace
 {
-constexpr int rulerHeight = 28, scrollBarSize = 14;
+constexpr int rulerHeight = 28, scrollBarSize = 14, titleWidth = 86;
 }
 
 ArrangementView::ArrangementView (Workspace& w)
@@ -19,8 +19,14 @@ ArrangementView::ArrangementView (Workspace& w)
     setTitle ("Arrangement");
     setOpaque (true);
 
-    for (auto* c : std::initializer_list<juce::Component*> { &canvas, &list, &sections, &songTime, &ruler, &tools, &snap, &snapChoice, &addTrack, &soloOff, &zoomOut, &zoomIn, &vertical, &horizontal })
+    for (auto* c : std::initializer_list<juce::Component*> { &canvas, &list, &sections, &songTime, &ruler, &toolRow, &addTrack, &soloOff, &vertical, &horizontal })
         addAndMakeVisible (c);
+
+    toolRow.add (tools,      { .group = 0, .importance = 3 });
+    toolRow.add (snap,       { .group = 1, .importance = 2 });
+    toolRow.add (snapChoice, { .group = 1, .importance = 2 });
+    toolRow.add (zoomIn,     { .group = 2, .importance = 1, .side = ToolRow::Side::right });
+    toolRow.add (zoomOut,    { .group = 2, .importance = 1, .side = ToolRow::Side::right });
 
     canvas.timeline.onMoved = [this] { viewMoved(); };
     canvas.onClipMenu = [this] (int clip, Ticks at) { showClipMenu (clip, at); };
@@ -110,7 +116,7 @@ void ArrangementView::paint (juce::Graphics& g)
     g.fillAll (color::panel);
     const auto header = getLocalBounds().removeFromTop (size::header);
     g.setColour (color::text);
-    drawText (g, "Arrangement", TextStyle::strong, header.withTrimmedLeft (size::inset).withWidth (80));
+    drawText (g, "Arrangement", TextStyle::strong, header.withTrimmedLeft (size::inset).withWidth (titleWidth));
 
     g.setColour (color::text3);
     drawText (g, "Sections", TextStyle::small, { size::inset, sections.getY(), size::trackHeader - 2 * size::inset, SectionStrip::height });
@@ -121,16 +127,7 @@ void ArrangementView::paint (juce::Graphics& g)
 void ArrangementView::resized()
 {
     auto area = getLocalBounds();
-    auto header = area.removeFromTop (size::header).withSizeKeepingCentre (getWidth(), size::controlHeight);
-    header.removeFromLeft (98);
-    tools.setBounds (header.removeFromLeft (tools.idealWidth()));
-    header.removeFromLeft (size::groupGap);
-    snap.setBounds (header.removeFromLeft (24));
-    header.removeFromLeft (size::gap);
-    snapChoice.setBounds (header.removeFromLeft (80));
-    header.removeFromRight (size::relatedGap);
-    zoomIn.setBounds (header.removeFromRight (24));
-    zoomOut.setBounds (header.removeFromRight (24));
+    toolRow.setBounds (area.removeFromTop (size::header).withTrimmedLeft (size::inset + titleWidth).withTrimmedRight (size::relatedGap));
 
     auto top = area.removeFromTop (rulersHeight());
     auto corner = top.removeFromLeft (size::trackHeader).reduced (size::inset, 0);

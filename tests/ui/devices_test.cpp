@@ -186,7 +186,7 @@ TEST_CASE ("devices are added, reordered, copied, deleted and switched from the 
     CHECK_FALSE (w.scene.device (1)->isActive);
 }
 
-TEST_CASE ("the knobs of a device have the color of its track, also when that changes", "[ui][devices]")
+TEST_CASE ("the knobs of a device have its own color, whatever the track has", "[ui][devices]")
 {
     Rack rack ("d = device.add(a, 'saturator')\nd.drive = 20\na.color = '#62b0c4'");
     const auto pixelsOf = [&] (juce::Colour c)
@@ -201,15 +201,13 @@ TEST_CASE ("the knobs of a device have the color of its track, also when that ch
         return found;
     };
 
-    const auto first = rack.view->state().scene.track (1)->color;
-    CHECK (pixelsOf (first) > 10);
+    const auto own = DeviceLook::of ("saturator").accent;
+    CHECK (pixelsOf (own) > 10);
 
     REQUIRE (rack.session.run ("t1.color = '#9294dc'", {}));
     rack.frame();
-    const auto second = rack.view->state().scene.track (1)->color;
-    REQUIRE (second != first);
-    CHECK (pixelsOf (first) == 0);
-    CHECK (pixelsOf (second) > 10);
+    CHECK (pixelsOf (own) > 10);
+    CHECK (pixelsOf (rack.view->state().scene.track (1)->color) == 0);
 }
 
 TEST_CASE ("a drag in a drawing changes the parameters under it", "[ui][devices]")

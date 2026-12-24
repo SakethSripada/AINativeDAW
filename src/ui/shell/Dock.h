@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/controls/TabBar.h"
+#include "ui/controls/TabStrip.h"
 #include "ui/support/Pane.h"
 #include "ui/support/Workspace.h"
 
@@ -11,7 +11,7 @@ namespace daw::ui
 class Dock final : public juce::Component
 {
 public:
-    static constexpr int tabHeight = size::header, smallest = 160, usual = 350;
+    static constexpr int tabHeight = size::header, smallest = 160, usual = 356;
 
     Dock();
 
@@ -33,7 +33,7 @@ public:
     void resized() override;
 
 private:
-    TabBar tabs;
+    TabStrip tabs;
     Button maximize { "Maximize", Icon::maximize }, collapse { "Hide editor", Icon::panelBottom };
     std::array<std::unique_ptr<Pane>, 4> editors;
     bool isOpen = true, isMaximized = false;

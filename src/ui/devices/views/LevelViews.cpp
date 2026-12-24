@@ -32,7 +32,7 @@ void LimiterCurve::draw (juce::Graphics& g)
     line.startNewSubPath (0.0f, yOf (juce::jmin (ceiling, quietest + gain)));
     line.lineTo (xOf (juce::jmax (quietest, ceiling - gain)), yOf (ceiling));
     line.lineTo ((float) getWidth(), yOf (ceiling));
-    drawCurve (g, line, device.color(), 0.0f, (float) getHeight());
+    drawLitCurve (g, line, device.color(), 0.0f, (float) getHeight());
 }
 
 LimiterView::LimiterView (std::unique_ptr<ShownDevice> d) : DeviceView (std::move (d))
@@ -149,7 +149,7 @@ void SaturatorCurve::draw (juce::Graphics& g)
         else        line.lineTo (p);
     }
 
-    drawCurve (g, line, device.color(), 0.0f, half, false);
+    drawLitCurve (g, line, device.color(), 0.0f, half, false);
     g.setColour (color::text3);
     drawText (g, "In", TextStyle::small, { getWidth() - 24, juce::roundToInt (half) + 2, 20, 14 }, juce::Justification::centredRight);
     drawText (g, "Out", TextStyle::small, { getWidth() / 2 + 4, 2, 30, 14 });
@@ -226,7 +226,7 @@ void StereoField::draw (juce::Graphics& g)
     shape.lineTo (middle - spread, floor - (floor - top) * left);
     shape.lineTo (middle + spread, floor - (floor - top) * right);
     shape.lineTo (middle + spread, floor);
-    drawCurve (g, shape, device.color(), top, floor);
+    drawLitCurve (g, shape, device.color(), top, floor);
 
     g.setColour (color::text3);
     drawText (g, "Left", TextStyle::small, { 6, 3, 40, 14 });

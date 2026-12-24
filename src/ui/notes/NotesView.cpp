@@ -23,13 +23,27 @@ NotesView::NotesView (Workspace& w)
     setTitle ("Notes");
     setOpaque (true);
 
-    for (auto* c : std::initializer_list<juce::Component*> { &patternBar, &laneChoice, &tools, &snapChoice, &keyChoice, &fold, &ghosts, &swing, &listen, &noteTools, &quantize,
-                                                            &ruler, &keys, &canvas, &vertical, &horizontal, &velocity, &velocityHeader })
-        addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<juce::Component*> { &toolRow, &ruler, &keys, &canvas, &vertical, &horizontal, &velocity, &velocityHeader }) addAndMakeVisible (c);
     addChildComponent (above);
     addChildComponent (below);
     addChildComponent (empty);
     addChildComponent (audio);
+
+    using Side = ToolRow::Side;
+    toolRow.add (patternBar, { .group = 0, .importance = 9 });
+    toolRow.add (laneChoice, { .group = 1, .importance = 3, .width = 116 });
+    toolRow.add (tools,      { .group = 2, .importance = 8 });
+    toolRow.add (snapChoice, { .group = 3, .importance = 7 });
+    toolRow.add (keyChoice,  { .group = 4, .importance = 5, .width = 92 });
+    toolRow.add (fold,       { .group = 4, .importance = 2 });
+    toolRow.add (ghosts,     { .group = 4, .importance = 1 });
+    toolRow.add (quantize,   { .group = 5, .importance = 4, .side = Side::right });
+    toolRow.add (noteTools,  { .group = 5, .importance = 4, .side = Side::right });
+    toolRow.add (listen,     { .group = 5, .importance = 2, .side = Side::right });
+    toolRow.add (swing,      { .group = 5, .importance = 3, .side = Side::right });
+    snapChoice.setIcon (Icon::magnet);
+    laneChoice.setReasonWhenDisabled ("Only one track plays this pattern");
+    ghosts.setReasonWhenDisabled ("Only one track plays this pattern");
 
     canvas.timeline.onMoved = [this] { viewMoved(); };
     ruler.grid = [this] { return state.step (state.shown.bar()); };
@@ -64,7 +78,7 @@ NotesView::NotesView (Workspace& w)
     quantize.onClick = [this] { if (canPerform (Action::quantize)) performAction (Action::quantize); };
 
     noteTools.setTooltip ("Tools\t\nStrum, flam, chop, chords and more, for the selected notes or all");
-    noteTools.onClick = [this] { noteActions.toolsMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&noteTools).withMinimumWidth (170).withStandardItemHeight (24)); };
+    noteTools.setMenu ([this] { return noteActions.toolsMenu(); });
     keyChoice.extendMenu = [this] (juce::PopupMenu& menu) { menu.addSeparator(); addOtherScales (menu, workspace); };
 
     std::vector<Dropdown::Item> keyItems { { noKeyId, "No key" } };
@@ -111,13 +125,13 @@ void NotesView::update()
 
     state.shown.update();
     const auto* p = state.shown.item();
-    const bool isOpen = p != nullptr, hadLanes = laneChoice.isVisible(), wasOpen = canvas.isVisible();
+    const bool isOpen = p != nullptr, wasOpen = canvas.isVisible();
     state.key = MusicalKey::parse (workspace.scene.key());
 
-    for (auto* c : std::initializer_list<juce::Component*> { &laneChoice, &tools, &snapChoice, &keyChoice, &fold, &ghosts, &swing, &listen, &noteTools, &quantize, &ruler, &keys, &canvas, &velocity, &velocityHeader, &vertical, &horizontal })
+    for (auto* c : std::initializer_list<juce::Component*> { &toolRow, &ruler, &keys, &canvas, &velocity, &velocityHeader, &vertical, &horizontal })
         c->setVisible (isOpen);
-    laneChoice.setVisible (isOpen && p->channels.size() > 1);
-    ghosts.setVisible (isOpen && p->channels.size() > 1);
+    laneChoice.setEnabled (isOpen && p->channels.size() > 1);
+    ghosts.setEnabled (isOpen && p->channels.size() > 1);
 
     if (isOpen)
     {
@@ -169,7 +183,8 @@ void NotesView::update()
         }
     }
 
-    if (isOther || laneChoice.isVisible() != hadLanes || isOpen != wasOpen || empty.isVisible())
+    toolRow.refit();        // the swing and its amount take more or less room
+    if (isOther || isOpen != wasOpen || empty.isVisible())
     {
         resized();
         repaint();
@@ -190,7 +205,6 @@ void NotesView::showGrid()
 {
     snapChoice.setSelected (gridId (state.grid));
     canvas.repaint();
-    repaint (magnetArea);
 }
 
 /** Which pitches have a row. The pitch in the middle stays where it is, to the pixel. */

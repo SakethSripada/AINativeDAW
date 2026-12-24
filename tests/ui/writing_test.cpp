@@ -124,9 +124,13 @@ TEST_CASE ("the piano roll's toolbar fits the narrowest window", "[ui][notes][wr
     f.view->state().selectTrack (2);
     f.view->setSize (1100, 700);
 
+    auto* row = test::UiFixture::find<ToolRow> (f.notesView());
+    REQUIRE (row != nullptr);
     std::vector<juce::Component*> controls;
-    for (auto* c : f.notesView().getChildren()) if (c->isVisible() && c->getBottom() <= size::toolbar) controls.push_back (c);
-    REQUIRE (controls.size() == 11);
+    int inMenu = 0;
+    for (auto* c : row->getChildren()) if (c->isVisible()) controls.push_back (c); else inMenu += row->isInMenu (*c);
+    REQUIRE (controls.size() + (std::size_t) inMenu >= 11);
+    REQUIRE (inMenu <= 3);
 
     for (auto* c : controls)
         for (auto* other : controls)
