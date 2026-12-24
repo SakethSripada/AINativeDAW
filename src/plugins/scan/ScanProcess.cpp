@@ -3,7 +3,6 @@
 #include "plugins/PluginCode.h"
 #include <condition_variable>
 #include <csignal>
-#include <cstdlib>
 #include <mutex>
 #include <thread>
 
@@ -35,10 +34,6 @@ void crashQuietly()
    #if JUCE_WINDOWS
     SetErrorMode (SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
     SetUnhandledExceptionFilter ([] (EXCEPTION_POINTERS*) -> LONG { TerminateProcess (GetCurrentProcess(), 1); return EXCEPTION_EXECUTE_HANDLER; });
-
-    // A plugin that gives up by itself doesn't get there. The system would first write a report, and hold the process open meanwhile.
-    _set_abort_behavior (0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
-    std::signal (SIGABRT, [] (int) { TerminateProcess (GetCurrentProcess(), 1); });
    #else
     for (const int signal : { SIGFPE, SIGILL, SIGSEGV, SIGBUS, SIGABRT }) std::signal (signal, [] (int) { _exit (1); });
    #endif
@@ -112,6 +107,9 @@ private:
 class ScanWorker final : public juce::ChildProcessWorker, private juce::AsyncUpdater, private juce::DeletedAtShutdown
 {
 public:
+    explicit ScanWorker (const juce::String& commandLine)
+        : pipe (commandLine.fromFirstOccurrenceOf (juce::String (commandLineId) + ":", false, false).upToFirstOccurrenceOf (" ", false, false)) {}
+
     ~ScanWorker() override                      { cancelPendingUpdate(); }
 
     void handleConnectionLost() override        { std::_Exit (0); }
@@ -120,10 +118,12 @@ public:
     {
         juce::XmlElement message (startedTag);
         message.setAttribute ("process", processNumber());
+        message.setAttribute ("pipe", pipe);
         sendMessageToCoordinator (toMessage (message));
     }
 
 private:
+    const juce::String pipe;
     std::mutex mutex;
     std::vector<std::unique_ptr<juce::XmlElement>> waiting;
     std::map<juce::String, std::unique_ptr<juce::AudioPluginFormat>> formats;
@@ -179,7 +179,7 @@ private:
 
 bool becomeScanProcess (const juce::String& commandLine)
 {
-    auto worker = std::make_unique<ScanWorker>();
+    auto worker = std::make_unique<ScanWorker> (commandLine);
     if (! worker->initialiseFromCommandLine (commandLine, commandLineId)) return false;
 
     crashQuietly();
@@ -195,7 +195,17 @@ bool becomeScanProcess (const juce::String& commandLine)
 class Examiner::Process final : private juce::ChildProcessCoordinator
 {
 public:
-    ~Process() override                     { killWorkerProcess(); }
+    ~Process() override
+    {
+       #if JUCE_WINDOWS
+        // JUCE says goodbye to the other process. If that has crashed, the pipe first waits for somebody
+        // else to connect, for all of its eight seconds, so somebody does.
+        juce::NamedPipe listener;
+        if (child != 0 && hasChildEnded (child)) listener.openExisting (pipe);
+       #endif
+
+        killWorkerProcess();
+    }
 
     bool start()                            { return launchWorkerProcess (juce::File::getSpecialLocation (juce::File::currentExecutableFile), commandLineId, 0, 0); }
 
@@ -233,6 +243,7 @@ private:
     std::unique_ptr<juce::XmlElement> answer;
     bool isLost = false;
     int lastId = 0, child = 0;
+    juce::String pipe;
 
     static Answer read (const juce::XmlElement& xml)
     {
@@ -250,8 +261,16 @@ private:
 
         {
             const std::scoped_lock hold (mutex);
-            if (xml->hasTagName (startedTag))       child = xml->getIntAttribute ("process");
-            else if (xml->hasTagName (foundTag))    answer = std::move (xml);
+
+            if (xml->hasTagName (startedTag))
+            {
+                child = xml->getIntAttribute ("process");
+                pipe = xml->getStringAttribute ("pipe");
+            }
+            else if (xml->hasTagName (foundTag))
+            {
+                answer = std::move (xml);
+            }
         }
 
         news.notify_all();
