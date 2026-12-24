@@ -37,8 +37,6 @@ private:
     ShownDevice& device;
     juce::String label, wordForNone;
     Dropdown dropdown { "Sidechain" };
-    std::vector<int> shownTracks;
-    std::vector<juce::String> shownNames;
     int shownSource = 0;
 
     int labelWidth() const                              { return label.isEmpty() ? 0 : juce::roundToInt (textWidth (label, TextStyle::body)) + 10; }
