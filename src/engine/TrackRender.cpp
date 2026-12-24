@@ -107,6 +107,14 @@ void keepTracks (te::Edit& edit, const StemTracks& stems)
             for (auto* clip : juce::Array<te::Clip*> (track->getClips())) clip->removeFromParent();
 }
 
+/** The engine would wait for a file that is gone at every block. */
+void leaveOutMissingFiles (te::Edit& edit)
+{
+    for (auto* track : te::getAudioTracks (edit))
+        for (auto* clip : juce::Array<te::Clip*> (track->getClips()))
+            if (const auto* wave = dynamic_cast<te::WaveAudioClip*> (clip); wave != nullptr && audioclips::isMissing (*wave)) clip->removeFromParent();
+}
+
 /** Shortens a file to what can be heard, but to no less than `least` seconds. */
 Result<double> cutSilence (const juce::File& file, double least)
 {

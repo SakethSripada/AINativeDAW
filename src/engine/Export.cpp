@@ -135,7 +135,6 @@ Status Export::renderNow()
 {
     if (auto status = reversed.write (copy->edit().engine, isCanceled); ! status) return status;
     devices::waitForSamples (copy->edit());
-    leaveOutMissingFiles (copy->edit());
     prepareStretchedClips (copy->edit(), isCanceled);
 
     const bool wantsMix = options.files != ExportOptions::Files::tracks, wantsTracks = options.files != ExportOptions::Files::mix;

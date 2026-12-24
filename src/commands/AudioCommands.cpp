@@ -193,15 +193,6 @@ bool isUsual (const PropertyInfo& property, const std::string& value)
 }
 }
 
-namespace
-{
-/** What a clip plays is in the song already, wherever it is. */
-bool isPlayed (const Project& project, const juce::File& file)
-{
-    return std::ranges::any_of (clips::all (project), [&] (auto& clip) { return clip.audio != nullptr && audioclips::fileOf (*clip.audio) == file; });
-}
-}
-
 Result<juce::File> readFilePath (const Transaction& t, const std::string& text)
 {
     const auto path = juce::String::fromUTF8 (text.c_str());
@@ -209,7 +200,7 @@ Result<juce::File> readFilePath (const Transaction& t, const std::string& text)
 
     // Asked first, so that the answer doesn't tell whether the file exists.
     const juce::File file (path);
-    if (t.mayUseFile && ! t.mayUseFile (file) && ! isPlayed (t.project, file)) return Error { "agents may not use files there; the user can allow the folder" };
+    if (t.mayUseFile && ! t.mayUseFile (file)) return Error { "agents may not use files there; the user can allow the folder" };
     return file;
 }
 
