@@ -64,6 +64,8 @@ void SoundPicker::refresh()
 void SoundPicker::describe()
 {
     name = about = {};
+    const auto packs = sampled::installedPacks();
+    hasPacks = ! packs.empty();
 
     if (! file.empty())
     {
@@ -73,7 +75,7 @@ void SoundPicker::describe()
     else if (! soundId.empty())
     {
         name = toJuce (soundId).fromLastOccurrenceOf ("/", false, false);
-        for (auto& pack : sampled::installedPacks())
+        for (auto& pack : packs)
             if (std::any_of (pack.sounds.begin(), pack.sounds.end(), [&] (auto& s) { return s.id == soundId; }))
             {
                 juce::StringArray authors;
@@ -102,8 +104,18 @@ void SoundPicker::step (int by)
     pick (sounds[(std::size_t) ((at + by + size) % size)].id, {});
 }
 
+/** The packs may have been put there since the last time. */
+void SoundPicker::openPackFolder()
+{
+    const juce::File folder (toJuce (sampled::packFolder().string()));
+    if (const auto made = folder.createDirectory(); ! made) return device.workspace.report (Error { "the folder for sound packs can't be made: " + made.getErrorMessage().toStdString() });
+    folder.revealToUser();
+}
+
 void SoundPicker::openMenu()
 {
+    describe();
+    repaint();
     juce::PopupMenu menu, group;
     const auto sounds = soundsByCategory();
     bool hasCurrent = false;
@@ -119,6 +131,7 @@ void SoundPicker::openMenu()
 
     if (sounds.empty()) menu.addItem ("No sound packs are installed", false, false, nullptr);
     menu.addSeparator();
+    if (! sampled::packFolder().empty()) menu.addItem ("Show the folder for sound packs", [safe = SafePointer (this)] { if (safe != nullptr) safe->openPackFolder(); });
     menu.addItem ("Open an SFZ file...", [safe = SafePointer (this)] { if (safe != nullptr) safe->openChooser (false); });
     menu.addItem ("Import a SoundFont or samples...", [safe = SafePointer (this)] { if (safe != nullptr) safe->openChooser (true); });
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (choose).withMinimumWidth (choose.getWidth()).withStandardItemHeight (24));
@@ -174,6 +187,13 @@ void SoundPicker::resized()
     choose.setBounds (top);
 }
 
+juce::String SoundPicker::text() const
+{
+    if (! hasPacks && sound == nullptr) return "This plays recorded pianos, guitars, drums and more, and none are installed yet. Put a sound pack into the folder for them, or drop a SoundFont, an SFZ file or your own recordings here.";
+    if (problem.isNotEmpty()) return problem;
+    return sound == nullptr ? juce::String ("Choose a sound, or drop files here") : about;
+}
+
 void SoundPicker::paint (juce::Graphics& g)
 {
     const auto area = display();
@@ -181,9 +201,8 @@ void SoundPicker::paint (juce::Graphics& g)
     auto inside = area.reduced (10, 8);
     const auto keys = inside.removeFromBottom (24);
 
-    const auto text = problem.isNotEmpty() ? problem : sound == nullptr ? juce::String ("Choose a sound, or drop files here") : about;
-    g.setColour (problem.isNotEmpty() ? colour::meterHigh : colour::text2);
-    for (auto& line : wrapText (text, TextStyle::body, inside.getWidth(), inside.getHeight() / 18)) drawText (g, line, TextStyle::body, inside.removeFromTop (18));
+    g.setColour (problem.isNotEmpty() && hasPacks ? colour::meterHigh : colour::text2);
+    for (auto& line : wrapText (text(), TextStyle::body, inside.getWidth(), inside.getHeight() / 18)) drawText (g, line, TextStyle::body, inside.removeFromTop (18));
     drawKeys (g, keys);
 }
 
