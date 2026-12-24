@@ -75,6 +75,10 @@ struct Transport
     double beatsPerMinute = 120;
     double beatPosition = 0;            // at the first sample of the block
     bool isPlaying = false;
+
+    /** The song's key, for note effects that follow it. No notes means that it has none. */
+    int keyRoot = 0;                    // 0 is C
+    std::uint16_t keyNotes = 0;         // bit n: the note n semitones above the root
 };
 
 struct NoteEvent
