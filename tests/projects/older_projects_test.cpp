@@ -45,14 +45,14 @@ struct OlderProjects : test::SessionFixture
             const auto answer = commands::read (opened, question.toStdString());
             INFO (question);
             if (! answer) { FAIL_CHECK (answer.error().message); continue; }
-            CHECK (withoutNewWords (toString (*answer)) == part.fromFirstOccurrenceOf ("\n", false, false).trim());
+            CHECK (withoutNewWords (toString (*answer)) == withoutNewWords (part.fromFirstOccurrenceOf ("\n", false, false).trim()));
         }
     }
 
-    /** Answers about tracks tell more now. */
+    /** Answers tell more now, and devices have more settings. */
     static juce::String withoutNewWords (const juce::String& answer)
     {
-        return juce::String (std::regex_replace (answer.toStdString(), std::regex (" kind=[a-z]+| sound=(\"[^\"]*\"|[^ \n]+)"), ""));
+        return juce::String (std::regex_replace (answer.toStdString(), std::regex (" loop=song| \\([0-9]+ more at default\\)| kind=[a-z]+| sound=(\"[^\"]*\"|[^ \n]+)"), ""));
     }
 
     static juce::String toString (const std::string& answer)    { return juce::String (juce::CharPointer_UTF8 (answer.c_str())).fromFirstOccurrenceOf ("\n", false, false).trim(); }
