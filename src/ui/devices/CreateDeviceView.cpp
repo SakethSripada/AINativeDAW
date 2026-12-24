@@ -13,8 +13,6 @@
 #include "ui/devices/plugins/PluginView.h"
 #include "ui/devices/sampled/InstrumentView.h"
 #include "ui/devices/views/Bass808View.h"
->>>>>>>>> Temporary merge branch 2
-=======
 #include "ui/devices/views/CrushView.h"
 #include "ui/devices/views/DelayView.h"
 #include "ui/devices/views/DrumView.h"
@@ -52,7 +50,6 @@ std::unique_ptr<DeviceView> createDeviceView (Workspace& workspace, const Device
     if (type == "sampler") return std::make_unique<SamplerView> (std::move (device));
     if (type == "instrument") return std::make_unique<InstrumentView> (std::move (device));
     if (type == "bass808") return std::make_unique<Bass808View> (std::move (device));
-=======
     if (type == "compressor") return std::make_unique<CompressorFace> (std::move (device));
     if (type == "character") return std::make_unique<CharacterFace> (std::move (device));
     if (type == "drum") return std::make_unique<DrumView> (std::move (device));
