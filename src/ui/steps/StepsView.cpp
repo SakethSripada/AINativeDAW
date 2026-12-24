@@ -5,13 +5,13 @@
 namespace daw::ui
 {
 StepsView::StepsView (Workspace& w)
-    : workspace (w), patternActions (w), patternBar (w), canvas (w, layout, scrollX),
+    : workspace (w), patternActions (w), patternBar (w), swing (w), canvas (w, layout, scrollX),
       velocity (w, [this] (Ticks t) { return stemOf (t); })
 {
     setTitle ("Steps");
     setOpaque (true);
 
-    for (auto* c : std::initializer_list<juce::Component*> { &patternBar, &lengthChoice, &stepChoice, &viewport, &velocity, &horizontal }) addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<juce::Component*> { &patternBar, &lengthChoice, &stepChoice, &swing, &viewport, &velocity, &horizontal }) addAndMakeVisible (c);
     addChildComponent (empty);
     viewport.setViewedComponent (&canvas, false);
     viewport.setScrollBarsShown (true, false);
@@ -78,7 +78,7 @@ void StepsView::update()
     layout.length = isOpen ? p->length : 0;
     layout.bar = workspace.scene.barIn (shownPattern);
 
-    for (auto* c : std::initializer_list<juce::Component*> { &lengthChoice, &stepChoice, &viewport, &velocity, &horizontal }) c->setVisible (isOpen);
+    for (auto* c : std::initializer_list<juce::Component*> { &lengthChoice, &stepChoice, &swing, &viewport, &velocity, &horizontal }) c->setVisible (isOpen);
 
     if (isOpen)
     {
@@ -103,6 +103,7 @@ void StepsView::update()
     }
 
     patternBar.update();
+    swing.update();
     canvas.rebuild();
     velocity.setChannel (workspace.currentLane());
     velocity.repaint();
@@ -123,7 +124,7 @@ void StepsView::paint (juce::Graphics& g)
     g.setColour (colour::text2);
     drawText (g, "Length", TextStyle::body, lengthLabel);
     drawText (g, "Step", TextStyle::body, stepLabel);
-    drawText (g, usageText (workspace, shownPattern), TextStyle::body, toolbar.withTrimmedRight (size::inset).withLeft (stepChoice.getRight() + 12), juce::Justification::centredRight);
+    drawText (g, usageText (workspace, shownPattern), TextStyle::body, toolbar.withTrimmedRight (size::inset).withLeft (swing.getRight() + 12), juce::Justification::centredRight);
 
     g.setColour (colour::grouped);
     g.fillRect (toolbar.withY (viewport.getBottom()).withHeight (laneGap).withLeft (laneHeader.getRight()));
@@ -150,6 +151,8 @@ void StepsView::resized()
     bar.removeFromLeft (size::groupGap);
     stepLabel = bar.removeFromLeft (30);
     stepChoice.setBounds (bar.removeFromLeft (62));
+    bar.removeFromLeft (size::groupGap);
+    swing.setBounds (bar.removeFromLeft (swing.idealWidth()));
     empty.setBounds (area);
 
     // If the rows don't all fit, the lane takes what is left below the last whole one.

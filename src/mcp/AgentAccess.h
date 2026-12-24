@@ -35,7 +35,7 @@ public:
     // The user's settings, which apply to every project.
     void setPermission (ai::Permission);
     void setSampleFolders (std::vector<juce::File>);
-    void setExportFolders (std::vector<juce::File> folders)     { exports.setFolders (std::move (folders)); }
+    void setExportFolders (std::vector<juce::File>);
 
     /** What agents can search, as far as it is in those folders. Must outlive this. */
     void setSounds (const library::SoundLibrary*);
@@ -51,7 +51,7 @@ private:
     };
 
     ai::Permission permission = ai::Permission::applyDirectly;
-    std::vector<juce::File> sampleFolders;
+    std::vector<juce::File> sampleFolders, exportFolders;
     const library::SoundLibrary* sounds = nullptr;
     AgentExports exports;
     std::unique_ptr<OpenProject> project;

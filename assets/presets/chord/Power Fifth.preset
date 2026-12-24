@@ -1,0 +1,8 @@
+device = chord
+category = notes chord
+character = hard thick
+tags = rock fifth octave
+
+type = Own Notes
+note1 = 7st
+note2 = 12st

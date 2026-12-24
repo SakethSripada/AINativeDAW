@@ -1,0 +1,8 @@
+device = arp
+category = notes arp
+character = plucky
+tags = house chords offbeat
+
+rate = 1/8
+pattern = - c
+gate = 40%

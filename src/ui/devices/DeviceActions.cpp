@@ -1,5 +1,7 @@
 #include "DeviceActions.h"
 #include "commands/PresetCommands.h"
+#include "commands/PrintNotesCommand.h"
+#include "devices/Catalog.h"
 #include "library/Presets.h"
 #include "ui/support/Actions.h"
 #include "ui/support/Prompt.h"
@@ -114,6 +116,8 @@ void showDeviceMenu (Workspace& w, int device)
 
     if (d->type.empty() && ! d->isBroken) add ("Open window", Icon::openWindow, {}, [&w, device] { openDevice (w, device); });
     add (d->isActive ? "Turn off" : "Turn on", Icon::power, {}, [&w, device] { toggleDevice (w, device); });
+    if (const auto* type = devices::findType (d->type); type != nullptr && type->create()->changesNotes())
+        add ("Write into patterns", Icon::none, {}, [&w, device] { w.perform<commands::DevicePrintNotes> ({ DeviceRef { device } }); });
     menu.addSeparator();
     add ("Duplicate", Icon::copy, shortcutText (Action::duplicate), [&w, device] { copyDevice (w, device); });
     add ("Delete", Icon::bin, shortcutText (Action::remove), [&w, device] { deleteDevice (w, device); });

@@ -2,6 +2,7 @@
 
 #include "ui/controls/EmptyState.h"
 #include "ui/controls/PatternBar.h"
+#include "ui/controls/SwingButton.h"
 #include "ui/controls/VelocityLane.h"
 #include "ui/steps/StepsCanvas.h"
 #include "ui/support/Pane.h"
@@ -35,6 +36,7 @@ private:
 
     PatternBar patternBar;
     Dropdown lengthChoice { "Length" }, stepChoice { "Step" };
+    SwingButton swing;
     StepsCanvas canvas;
     juce::Viewport viewport;
     VelocityLane velocity;

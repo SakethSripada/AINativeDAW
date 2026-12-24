@@ -1,0 +1,8 @@
+device = noteecho
+category = notes echo
+character = soft
+tags = quarter repeat
+
+time = 1/4
+repeats = 2
+velocity = 60%

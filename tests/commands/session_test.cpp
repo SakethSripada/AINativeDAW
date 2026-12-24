@@ -4,6 +4,7 @@
 #include "commands/PatternCommands.h"
 #include "commands/TrackCommands.h"
 #include "devices/Catalog.h"
+#include "model/MidiFiles.h"
 #include "model/Patterns.h"
 #include <catch2/catch_approx.hpp>
 
@@ -63,6 +64,7 @@ TEST_CASE_METHOD (Fixture, "every documented example works and undoes completely
     std::vector<float> tone (44100);
     for (std::size_t i = 0; i < tone.size(); ++i) tone[i] = 0.5f * std::sin ((float) i * 220.0f * juce::MathConstants<float>::twoPi / 44100.0f);
     daw::test::writeAudio (samples.getChildFile ("tone.wav"), tone);
+    REQUIRE (midifiles::write (samples.getChildFile ("verse.mid"), { { { "Keys", { {} } } }, {}, {}, 960 }));
 
     for (auto& command : Registry::get().commands())
     {

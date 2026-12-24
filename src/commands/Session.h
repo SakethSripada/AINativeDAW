@@ -45,6 +45,7 @@ public:
 
         /** Which files the script may use. Unset means any. */
         std::function<bool (const juce::File&)> mayUseFile;
+        std::function<bool (const juce::File&)> mayWriteFile;       // see Transaction
     };
 
     struct Outcome

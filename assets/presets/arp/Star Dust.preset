@@ -1,0 +1,11 @@
+device = arp
+category = notes arp
+character = airy digital
+tags = random sparkle ambient
+
+order = Random
+octaves = 3
+pattern = x?80 x?60 x!70?70 x?50
+gate = 40%
+velocity = Rising
+loudness = 40%

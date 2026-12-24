@@ -1,0 +1,7 @@
+device = arp
+category = notes arp
+character = plucky
+tags = trap roll ratchet drill
+
+pattern = x x x x*3 x x x*2 x*4
+gate = 50%

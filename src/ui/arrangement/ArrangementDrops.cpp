@@ -39,7 +39,7 @@ std::optional<Drop> ArrangementCanvas::dropAt (juce::Point<int> p, const Browser
     const auto* t = row != nullptr ? workspace.scene.track (row->track) : nullptr;
     auto area = dropArea (layout, row, state.scrollY, getWidth());
     const auto& item = items.front();
-    if (item.kind != BrowserItem::Kind::sound) return onHeader (workspace, t, area, items);
+    if (item.kind != BrowserItem::Kind::sound && item.kind != BrowserItem::Kind::midi) return onHeader (workspace, t, area, items);
 
     // Files from outside come as they are, unless Shift is held.
     auto sounds = items;
@@ -51,8 +51,9 @@ std::optional<Drop> ArrangementCanvas::dropAt (juce::Point<int> p, const Browser
     const auto length = placing::clipLength (workspace, item, at);
     area.setLeft (juce::roundToInt (state.axis.toX (at)));
     area.setWidth (juce::jmax (4, juce::roundToInt (state.axis.pixels (length > 0 ? length : workspace.scene.bar()))));
+    const bool isMidi = item.kind == BrowserItem::Kind::midi;
     return withHint (placing::asClips (workspace, t != nullptr ? t->number : 0, at, sounds), area,
-                     (t != nullptr ? "Add " + item.name + " to " + t->name : "Add " + item.name + " on a new track")
-                         + (sounds.front().isSynced ? ", in the song's tempo and key" : ""));
+                     (t != nullptr ? "Add " + item.name + " to " + t->name : "Add " + item.name + (isMidi ? " on new tracks" : " on a new track"))
+                         + (sounds.front().isSynced && ! isMidi ? ", in the song's tempo and key" : ""));
 }
 }

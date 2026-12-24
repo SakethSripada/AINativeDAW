@@ -1,5 +1,6 @@
 #include "PresetSound.h"
 #include "commands/DeviceCommands.h"
+#include "commands/NoteRun.h"
 #include "commands/Values.h"
 #include "devices/Catalog.h"
 #include "library/PresetWords.h"
@@ -42,6 +43,22 @@ std::optional<std::size_t> indexOf (const dsp::Processor& device, std::string_vi
     return {};
 }
 
+/** The device's text of this name, such as a curve. */
+std::optional<std::size_t> textOf (const dsp::Processor& device, std::string_view setting)
+{
+    const auto table = device.data();
+    for (std::size_t i = 0; i < table.size(); ++i)
+        if (table[i].id == setting) return i;
+    return {};
+}
+
+Result<std::shared_ptr<const dsp::PreparedData>> prepared (const dsp::Processor& device, std::size_t index, const std::string& text)
+{
+    auto result = device.prepareData (index, text);
+    if (result.data == nullptr) return Error { std::string (device.data()[index].id) + ": " + result.error };
+    return std::move (result.data);
+}
+
 Phrase hits (float pitch)       { return { { { 0, 0.5, pitch }, { 1, 0.5, pitch }, { 2, 0.5, pitch, 0.5f } } }; }
 
 Phrase bassLine()               { return { { { 0, 0.9, 29 }, { 1, 0.4, 29 }, { 1.5, 0.9, 32 }, { 2.3, 0.9, 27 } } }; }
@@ -64,11 +81,29 @@ Phrase twoChords()
 }
 
 Phrase melody()                 { return { { { 0, 0.23, 72 }, { 0.25, 0.23, 75 }, { 0.5, 0.45, 77 }, { 1, 0.23, 79 }, { 1.25, 0.7, 72 }, { 2, 0.9, 68 } } }; }
+Phrase everyKey()
+{
+    Phrase p;
+    for (int i = 0; i < 12; ++i) p.notes.push_back ({ i * 0.25, 0.23, 60.0f + (float) i });
+    return p;
+}
+
 Phrase drone()                  { return { { { 0, 3.5, 48 }, { 0, 3.5, 55 } } }; }
 Phrase oneNote (float pitch, double seconds)    { return { { { 0, seconds, pitch } }, 4 }; }
 
+/** Long enough for a pattern of two bars, and with a key that starts between two steps. */
+Phrase heldChords()
+{
+    Phrase p;
+    for (float pitch : { 60.0f, 63.0f, 67.0f }) p.notes.push_back ({ 0, 1.95, pitch });
+    for (float pitch : { 56.0f, 60.0f, 63.0f }) p.notes.push_back ({ 2, 1.2, pitch, 0.6f });
+    return p;
+}
+
 Phrase phraseOf (const std::string& category, const std::string& kind)
 {
+    if (kind == "arp")                                  return heldChords();
+    if (kind == "strum")                                return melody();
     if (category == "bass")                             return kind == "acid" ? sixteenths() : kind == "rumble" ? hits (36) : bassLine();
     if (category == "lead" || category == "pluck" || category == "bell") return melody();
     if (category == "keys" || category == "chords" || category == "pad" || category == "brass") return twoChords();
@@ -76,6 +111,7 @@ Phrase phraseOf (const std::string& category, const std::string& kind)
     if (category == "vocal")                            return kind == "choir" ? twoChords() : melody();
     if (category == "texture")                          return drone();
     if (category == "film")                             return kind == "hit" ? oneNote (29, 2) : bassLine();
+    if (category == "notes")                            return kind == "chord" ? melody() : kind == "scale" ? everyKey() : heldChords();
     if (category == "fx" && kind == "impact")           return hits (29);
     if (category == "fx" && kind != "zap")              return oneNote (60, 3.8);
     return hits (60);
@@ -106,11 +142,14 @@ std::vector<std::string> problemsOf (const Preset& p)
     std::map<std::string, std::unique_ptr<dsp::Processor>> devices;
     std::map<std::string, const presets::Settings*> settings;
     const auto names = p.deviceNames();
+    bool onlyNoteEffects = true;
 
     for (std::size_t i = 0; i < names.size(); ++i)
     {
         auto device = devices::findType (i == 0 ? p.device : p.following[i - 1].type)->create();
-        if (i > 0 && device->isInstrument()) problems.push_back (names[i] + " is an instrument behind another device");
+        if (device->isInstrument() && ! onlyNoteEffects) problems.push_back (names[i] + " is an instrument behind another device");
+        if (device->changesNotes() && ! onlyNoteEffects) problems.push_back (names[i] + " is a note effect behind another device");
+        onlyNoteEffects = onlyNoteEffects && device->changesNotes();
         settings[names[i]] = i == 0 ? &p.settings : &p.following[i - 1].settings;
         std::set<std::string> seen;
 
@@ -119,6 +158,11 @@ std::vector<std::string> problemsOf (const Preset& p)
             const auto index = indexOf (*device, setting);
             if (! seen.insert (setting).second)                                 problems.push_back (names[i] + "." + setting + " is there twice");
             if (! index && setting == "sample")                                 continue;
+            if (const auto text = textOf (*device, setting))
+            {
+                if (const auto data = prepared (*device, *text, value); ! data) problems.push_back (names[i] + "." + data.error().message);
+                continue;
+            }
             if (! index)                                                        problems.push_back (names[i] + " has no " + setting);
             else if (auto v = valueOf (device->parameters()[*index], value); ! v) problems.push_back (names[i] + "." + v.error().message);
         }
@@ -197,6 +241,7 @@ Result<PresetSound> PresetSound::create (const Preset& p)
     {
         auto device = devices::findType (i == 0 ? p.device : p.following[i - 1].type)->create();
         for (std::size_t k = 0; k < device->parameters().size(); ++k) device->setParameter (k, device->parameters()[k].defaultValue);
+        for (std::size_t k = 0; k < device->data().size(); ++k) device->setData (k, device->prepareData (k, {}).data);
         sound.devices.push_back (std::move (device));
 
         for (auto& [setting, value] : i == 0 ? p.settings : p.following[i - 1].settings)
@@ -204,6 +249,16 @@ Result<PresetSound> PresetSound::create (const Preset& p)
                 if (auto status = sound.set (sound.names[i], setting, value); ! status) return status.error();
 
         sound.devices.back()->prepare ({ sampleRate, blockSize, true });
+        sound.numNoteEffects += sound.devices.back()->changesNotes() ? 1 : 0;
+        sound.hasInstrument = sound.hasInstrument || sound.devices.back()->isInstrument();
+    }
+
+    if (sound.numNoteEffects == sound.devices.size())
+    {
+        static const auto plain = presets::parse ("Plain", "device = wavetable\nosc1.position = 66.7%\nenv1.decay = 0.4s\nenv1.sustain = -12dB\nenv1.release = 0.08s\nlevel = -12dB");
+        auto synth = create (*plain);
+        if (! synth) return synth.error();
+        sound.devices.push_back (std::move (synth->devices.front()));
     }
 
     return sound;
@@ -214,6 +269,15 @@ Status PresetSound::set (const std::string& name, const std::string& setting, co
     const auto place = std::find (names.begin(), names.end(), name);
     if (place == names.end()) return Error { "the preset has no " + name };
     auto& device = *devices[(std::size_t) (place - names.begin())];
+
+    if (const auto index = textOf (device, setting))
+    {
+        auto data = prepared (device, *index, text);
+        if (! data) return data.error();
+        device.setData (*index, std::move (*data));
+        return Ok {};
+    }
+
     const auto index = indexOf (device, setting);
     if (! index) return Error { name + " has no " + setting };
     const auto value = valueOf (device.parameters()[*index], text);
@@ -229,10 +293,11 @@ double PresetSound::tailSeconds() const
     return seconds;
 }
 
-StereoAudio PresetSound::play (const Phrase& phrase, bool withEffects)
+namespace
 {
-    const auto length = (std::size_t) (phrase.seconds * sampleRate);
-    StereoAudio audio { std::vector<float> (length), std::vector<float> (length) };
+std::vector<dsp::NoteEvent> eventsOf (const Phrase& phrase)
+{
+    constexpr double sampleRate = PresetSound::sampleRate;
     std::vector<dsp::NoteEvent> events;
     std::int32_t id = 0;
 
@@ -252,7 +317,23 @@ StereoAudio PresetSound::play (const Phrase& phrase, bool withEffects)
     // A note that ends where another begins ends first, unless they overlap on purpose.
     std::stable_sort (events.begin(), events.end(), [] (auto& a, auto& b)
         { return a.sampleOffset != b.sampleOffset ? a.sampleOffset < b.sampleOffset : a.type > b.type; });
-    run (audio, events, withEffects ? devices.size() : 1);
+    return events;
+}
+}
+
+std::vector<dsp::NoteEvent> PresetSound::notesOf (const Phrase& phrase)
+{
+    std::vector<dsp::Processor*> effects;
+    for (auto& d : std::span (devices).first (numNoteEffects)) effects.push_back (d.get());
+    for (auto* e : effects) e->reset();
+    return runNoteEffects (effects, eventsOf (phrase), { sampleRate, blockSize, true }, { .isPlaying = true }, (int) (phrase.seconds * sampleRate));
+}
+
+StereoAudio PresetSound::play (const Phrase& phrase, bool withEffects)
+{
+    const auto length = (std::size_t) (phrase.seconds * sampleRate);
+    StereoAudio audio { std::vector<float> (length), std::vector<float> (length) };
+    run (audio, numNoteEffects > 0 ? notesOf (phrase) : eventsOf (phrase), withEffects ? devices.size() : numNoteEffects + 1);
     return audio;
 }
 
@@ -281,9 +362,9 @@ void PresetSound::run (StereoAudio& audio, std::span<const dsp::NoteEvent> event
         dsp::Block block { audio.left.data() + start, audio.right.data() + start, n };
         block.transport = { 120, (double) start / sampleRate * 2.0, true };
 
-        for (std::size_t i = 0; i < numDevices; ++i)
+        for (std::size_t i = numNoteEffects; i < numDevices; ++i)
         {
-            block.events = i == 0 || devices[i]->takesNotes() ? std::span<const dsp::NoteEvent> (here) : std::span<const dsp::NoteEvent>();
+            block.events = i == numNoteEffects || devices[i]->takesNotes() ? std::span<const dsp::NoteEvent> (here) : std::span<const dsp::NoteEvent>();
             devices[i]->process (block);
         }
     }

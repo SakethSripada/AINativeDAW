@@ -1,0 +1,8 @@
+device = noteecho
+category = notes echo
+character = bright
+tags = octave up rise
+
+pitch = 12st
+repeats = 2
+velocity = 80%

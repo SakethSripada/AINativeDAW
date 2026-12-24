@@ -1,6 +1,7 @@
 #include "Placing.h"
 #include "base/Text.h"
 #include "devices/DevicePlugin.h"
+#include "model/MidiFiles.h"
 #include "notation/Time.h"
 
 namespace daw::ui::placing
@@ -57,9 +58,10 @@ juce::String addClip (const Workspace& w, const juce::String& track, Ticks at, c
 }
 }
 
-bool isAudio (const juce::String& path)
+bool canPlace (const juce::String& path)
 {
-    return juce::File (path).hasFileExtension ("wav;wave;aif;aiff;flac;ogg;mp3");
+    const juce::File file (path);
+    return file.hasFileExtension ("wav;wave;aif;aiff;flac;ogg;mp3") || midifiles::isMidiFile (file);
 }
 
 BrowserItems itemsFrom (const juce::StringArray& paths)
@@ -67,12 +69,13 @@ BrowserItems itemsFrom (const juce::StringArray& paths)
     BrowserItems items;
 
     for (auto& path : paths)
-        if (isAudio (path))
+        if (canPlace (path))
         {
             BrowserItem item;
             item.file = juce::File (path);
             item.name = item.file.getFileNameWithoutExtension();
-            item.facts = library::factsFrom (item.file.getParentDirectory().getFileName() + "/" + item.name);
+            if (midifiles::isMidiFile (item.file)) item.kind = BrowserItem::Kind::midi;
+            else item.facts = library::factsFrom (item.file.getParentDirectory().getFileName() + "/" + item.name);
             items.push_back (std::move (item));
         }
 
@@ -84,6 +87,7 @@ std::optional<juce::String> onTrack (const Workspace& w, int track, const Browse
     const auto* t = w.scene.track (track);
     if (t == nullptr || items.empty()) return {};
     const auto& item = items.front();
+    if (item.kind == BrowserItem::Kind::midi) return {};
     const auto name = toJuce (trackRef (track).toString());
 
     if (! makesSound (item)) return items.size() == 1 ? std::optional (addTo (name, item, t->root, "added")) : std::nullopt;
@@ -134,7 +138,7 @@ std::optional<juce::String> intoDevice (const Workspace& w, int device, const Br
 
 std::optional<juce::String> inChain (const Workspace& w, int channel, int after, const BrowserItems& items)
 {
-    if (items.size() != 1 || makesSound (items.front())) return onTrack (w, channel, items);
+    if (items.size() != 1 || makesSound (items.front()) || items.front().kind == BrowserItem::Kind::midi) return onTrack (w, channel, items);
     const auto name = toJuce (channelRef (channel).toString());
     const auto script = addTo (name, items.front(), 0, "added");
     return script + (after != 0 ? "device.move(added, after=" + toJuce (Ref { Kind::device, after }.toString()) + ")\n" : "device.move(added, on=" + name + ")\n");
@@ -159,7 +163,7 @@ std::optional<juce::String> onNewTracks (const Workspace& w, const BrowserItems&
 
 std::optional<juce::String> asClips (const Workspace& w, int track, Ticks at, const BrowserItems& items)
 {
-    if (items.empty() || ! std::all_of (items.begin(), items.end(), [] (auto& i) { return i.kind == BrowserItem::Kind::sound; })) return {};
+    if (items.empty() || ! std::all_of (items.begin(), items.end(), [] (auto& i) { return i.kind == BrowserItem::Kind::sound || i.kind == BrowserItem::Kind::midi; })) return {};
     if (const auto* t = w.scene.track (track); track != 0 && (t == nullptr || t->isGroup)) return {};
 
     juce::String script;
@@ -168,6 +172,15 @@ std::optional<juce::String> asClips (const Workspace& w, int track, Ticks at, co
     for (auto& item : items)
     {
         auto name = toJuce (trackRef (track).toString());
+
+        if (item.kind == BrowserItem::Kind::midi)
+        {
+            // Its parts need a track each, unless it is dropped on one.
+            script << "midi.import(" << quoted (item.file.getFullPathName()) << ", at=" << toJuce (notation::printPosition (w.scene.bars().toPosition (at)));
+            if (++n == 1 && track != 0) script << ", track=" << name;
+            script << ")\n";
+            continue;
+        }
 
         if (++n > 1 || track == 0)
         {

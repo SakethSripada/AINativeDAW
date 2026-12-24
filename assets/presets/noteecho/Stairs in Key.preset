@@ -1,0 +1,10 @@
+device = noteecho
+category = notes echo
+character = evolving
+tags = scale steps up melody
+
+time = 1/16
+pitch = 2st
+repeats = 5
+velocity = 88%
+inKey = On

@@ -1,0 +1,6 @@
+device = chord
+category = notes chord
+character = clean
+tags = diatonic in key triad
+
+inKey = On

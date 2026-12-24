@@ -8,12 +8,12 @@ namespace daw::ui
 /** Something that can be heard or placed: from the browser, or a file from outside. */
 struct BrowserItem
 {
-    enum class Kind { sound, device, preset };
+    enum class Kind { sound, device, preset, midi };
 
     Kind kind = Kind::sound;
     juce::String name;
 
-    // Of a sound.
+    // Of a sound; a MIDI file has only the first.
     juce::File file;
     library::SoundFacts facts;
     double seconds = 0;                         // 0 if it isn't known yet

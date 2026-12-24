@@ -96,6 +96,7 @@ DevicePlugin::DevicePlugin (te::PluginCreationInfo info)
 
     isSidechainRouted = state.hasProperty (te::IDs::sidechainSourceID);
     writtenNotes.resize (changesNotes() ? NoteInput::maxEvents : 0);
+    if (changesNotes()) songKey = std::make_unique<SongKey> (edit);
     readKeyboard();
 
     if (! device->data().empty())
@@ -383,7 +384,8 @@ void DevicePlugin::applyToBuffer (const te::PluginRenderContext& context)
     }
 
     songPosition.set (context.editTime.getStart());
-    const dsp::Transport transport { songPosition.getTempo(), songPosition.getPPQTime(), context.isPlaying };
+    dsp::Transport transport { .beatsPerMinute = songPosition.getTempo(), .beatPosition = songPosition.getPPQTime(), .isPlaying = context.isPlaying };
+    if (songKey != nullptr) songKey->writeTo (transport);
     std::span<const dsp::NoteEvent> events;
     std::array<int, 64> chokes;
     const auto numChokes = findChokes (context, chokes);

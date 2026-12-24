@@ -1,5 +1,6 @@
 #include "Readout.h"
 #include "model/MusicalKey.h"
+#include "ui/support/KeyMenu.h"
 #include "ui/support/TimeText.h"
 #include <numeric>
 
@@ -145,9 +146,11 @@ void Readout::showKeys()
     for (auto& k : allKeys())
     {
         if (++i == 13) menu.addColumnBreak();
-        menu.addItem (k.name(), true, now && now->root == k.root && now->isMinor == k.isMinor, [this, k] { workspace.setProperty ({ Kind::song, 0 }, "key", k.toText()); });
+        menu.addItem (k.name(), true, now && now->toText() == k.toText(), [this, k] { workspace.setProperty ({ Kind::song, 0 }, "key", k.toText()); });
     }
 
+    menu.addSeparator();
+    addOtherScales (menu, workspace);
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (areaOf (key))).withStandardItemHeight (24));
 }
 

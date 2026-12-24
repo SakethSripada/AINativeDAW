@@ -1,4 +1,5 @@
 #include "MusicalKey.h"
+#include <algorithm>
 
 namespace daw
 {
@@ -29,9 +30,37 @@ std::optional<MusicalKey> MusicalKey::parse (const juce::String& source)
     key.root = (root + 12) % 12;
 
     const auto rest = text.substring (at).trim();
-    if (rest == "m" || rest.startsWithIgnoreCase ("min")) key.isMinor = true;
-    else if (rest.isNotEmpty() && rest != "M" && ! rest.startsWithIgnoreCase ("maj")) return {};
+    if (rest == "m" || rest.equalsIgnoreCase ("min") || rest.equalsIgnoreCase ("minor")) key.isMinor = true;
+    else if (rest.isNotEmpty() && rest != "M" && ! rest.equalsIgnoreCase ("maj") && ! rest.equalsIgnoreCase ("major"))
+    {
+        const auto plain = [] (const juce::String& s) { return s.removeCharacters (" ").toLowerCase(); };
+        const auto scales = dsp::musicalScales();
+        const auto found = std::find_if (scales.begin(), scales.end(), [&] (auto& s) { return plain ({ s.id.data(), s.id.size() }) == plain (rest); });
+        if (found == scales.end()) return {};
+        key.otherScale = &*found;
+        key.isMinor = found->contains (3, 0) && ! found->contains (4, 0);
+    }
+
     return key;
+}
+
+const dsp::MusicalScale& MusicalKey::scale() const
+{
+    static const auto& major = *dsp::findScale ("major");
+    static const auto& minor = *dsp::findScale ("minor");
+    return otherScale != nullptr ? *otherScale : isMinor ? minor : major;
+}
+
+std::vector<int> chordIntervals (int pitch, const dsp::ChordShape& chord, const std::optional<MusicalKey>& key)
+{
+    // Only a scale of seven notes has a chord on each of them.
+    const bool usesKey = key && key->scale().size() == 7;
+    const int from = usesKey ? key->scale().nearest (pitch, key->root) : pitch;
+    const auto shape = usesKey ? dsp::chordInScale (key->scale(), key->root, from, chord.size) : chord;
+
+    std::vector<int> result;
+    for (int interval : shape.notes()) result.push_back (from - pitch + interval);
+    return result;
 }
 
 bool MusicalKey::prefersFlats() const
@@ -40,9 +69,23 @@ bool MusicalKey::prefersFlats() const
     return major == 5 || major == 10 || major == 3 || major == 8 || major == 1;
 }
 
-juce::String MusicalKey::toText() const     { return juce::String (prefersFlats() ? flats[root] : sharps[root]) + (isMinor ? "m" : ""); }
-juce::String MusicalKey::name() const       { return withSigns (prefersFlats() ? flats[root] : sharps[root]) + (isMinor ? " minor" : " major"); }
-juce::String MusicalKey::shortName() const  { return withSigns (prefersFlats() ? flats[root] : sharps[root]) + (isMinor ? "m" : ""); }
+juce::String MusicalKey::toText() const
+{
+    const juce::String rootName (prefersFlats() ? flats[root] : sharps[root]);
+    if (otherScale != nullptr) return rootName + " " + juce::String (otherScale->id.data(), otherScale->id.size());
+    return rootName + (isMinor ? "m" : "");
+}
+
+juce::String MusicalKey::name() const
+{
+    const auto& s = scale();
+    return withSigns (prefersFlats() ? flats[root] : sharps[root]) + " " + juce::String (s.name.data(), s.name.size()).toLowerCase();
+}
+
+juce::String MusicalKey::shortName() const
+{
+    return otherScale != nullptr ? name() : withSigns (prefersFlats() ? flats[root] : sharps[root]) + (isMinor ? "m" : "");
+}
 
 juce::String pitchName (int pitch, const std::optional<MusicalKey>& key)
 {

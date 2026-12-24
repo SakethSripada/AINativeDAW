@@ -18,6 +18,7 @@ void AgentAccess::open (commands::Session& session)
     project = std::make_unique<OpenProject> (session, exports);
     project->proposals.setPermission (permission);
     project->proposals.setSampleFolders (sampleFolders);
+    project->proposals.setExportFolders (exportFolders);
     project->tools.setSounds (sounds);
 }
 
@@ -33,6 +34,13 @@ void AgentAccess::setSampleFolders (std::vector<juce::File> folders)
 {
     sampleFolders = std::move (folders);
     if (project != nullptr) project->proposals.setSampleFolders (sampleFolders);
+}
+
+void AgentAccess::setExportFolders (std::vector<juce::File> folders)
+{
+    exportFolders = std::move (folders);
+    exports.setFolders (exportFolders);
+    if (project != nullptr) project->proposals.setExportFolders (exportFolders);
 }
 
 void AgentAccess::setSounds (const library::SoundLibrary* s)

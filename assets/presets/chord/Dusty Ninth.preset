@@ -1,0 +1,9 @@
+device = chord
+category = notes chord
+character = lofi warm
+tags = lofi ninth soul jazz
+
+type = Minor Ninth
+inversion = 1
+strum = 18ms
+tilt = 20%

@@ -1,0 +1,9 @@
+device = arp
+category = notes arp
+character = bright
+tags = up octaves fast trance
+
+octaves = 3
+gate = 45%
+velocity = Falling
+loudness = 55%

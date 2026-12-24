@@ -1,0 +1,9 @@
+device = arp
+category = notes arp
+character = soft long
+tags = pad legato slow
+
+order = Outwards
+rate = 1/4
+gate = 180%
+octaves = 2

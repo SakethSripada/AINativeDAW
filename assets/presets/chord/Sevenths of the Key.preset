@@ -1,0 +1,8 @@
+device = chord
+category = notes chord
+character = warm
+tags = diatonic jazz rnb neo soul
+
+type = Major Seventh
+inKey = On
+tilt = 15%

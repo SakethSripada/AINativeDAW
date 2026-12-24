@@ -4,10 +4,14 @@
 #include "commands/ChopCommands.h"
 #include "commands/ClipCommands.h"
 #include "commands/DeviceCommands.h"
+#include "commands/GrooveCommands.h"
+#include "commands/MidiFileCommands.h"
 #include "commands/ModulationCommands.h"
 #include "commands/NoteCommands.h"
+#include "commands/NoteToolCommands.h"
 #include "commands/PatternCommands.h"
 #include "commands/PresetCommands.h"
+#include "commands/PrintNotesCommand.h"
 #include "commands/AutomationCommands.h"
 #include "commands/SectionCommands.h"
 #include "commands/SendCommands.h"
@@ -30,7 +34,11 @@ const Registry& Registry::get()
         addWarpCommands (r);
         addChopCommands (r);
         addNoteCommands (r);
+        addNoteToolCommands (r);
+        addGrooveCommands (r);
+        addMidiFileCommands (r);
         addDeviceCommands (r);
+        addPrintNotesCommand (r);
         addPresetCommands (r);
         addSendCommands (r);
         addAutomationCommands (r);

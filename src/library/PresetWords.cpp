@@ -23,7 +23,7 @@ constexpr std::pair<std::string_view, std::string_view> otherNames[]
 {
     { "hihat", "hat" }, { "hh", "hat" }, { "bd", "kick" }, { "bassdrum", "kick" }, { "sd", "snare" }, { "rimshot", "rim" }, { "percussion", "perc" },
     { "drums", "drum" }, { "ep", "electric piano" }, { "epiano", "electric piano" }, { "keyboard", "keys" }, { "clavi", "clav" },
-    { "reese", "bass detuned" }, { "neuro", "bass growl" }, { "yoy", "bass vowel" }, { "arp", "pluck" }, { "guitar", "pluck string" }, { "harp", "pluck string" },
+    { "reese", "bass detuned" }, { "neuro", "bass growl" }, { "yoy", "bass vowel" }, { "guitar", "pluck string" }, { "harp", "pluck string" },
     { "kalimba", "pluck mallet" }, { "marimba", "pluck mallet" }, { "violin", "strings" }, { "cello", "strings" }, { "orchestra", "strings" }, { "pizzicato", "strings plucked" },
     { "trumpet", "brass" }, { "horn", "brass" }, { "vox", "vocal" }, { "voice", "vocal" }, { "vocals", "vocal" }, { "singer", "vocal" }, { "choir", "vocal" },
     { "atmosphere", "texture" }, { "soundscape", "texture" }, { "uplifter", "riser" }, { "sweep", "riser" }, { "downlifter", "downer" }, { "boom", "impact" }, { "laser", "zap" },
@@ -153,10 +153,10 @@ const std::vector<Category>& categories()
     {
         { "bass",    { "sub", "808", "detuned", "growl", "vowel", "wobble", "acid", "fm", "organ", "analog", "square", "rumble", "pluck" } },
         { "lead",    { "mono", "supersaw", "whistle", "flute", "sync", "chip", "rave", "distorted" } },
-        { "pluck",   { "synth", "mallet", "string", "muted", "digital" } },
+        { "pluck",   { "synth", "mallet", "string", "muted", "digital", "arp" } },
         { "bell",    { "fm", "music box", "tubular", "glass", "chime" } },
         { "keys",    { "electric piano", "organ", "clav", "lofi", "digital", "piano" } },
-        { "chords",  { "stab", "dub", "supersaw", "rave" } },
+        { "chords",  { "stab", "dub", "supersaw", "rave", "strum" } },
         { "pad",     { "warm", "dark", "bright", "moving", "gated", "choir" } },
         { "strings", { "ensemble", "short", "plucked" } },
         { "brass",   { "section", "hit" } },
@@ -166,6 +166,7 @@ const std::vector<Category>& categories()
         { "fx",      { "riser", "downer", "impact", "zap", "siren", "reverse" } },
         { "drum",    { "kick", "snare", "clap", "snap", "hat", "open hat", "rim", "tom", "perc", "cowbell", "cymbal" } },
 
+        { "notes",    { "arp", "chord", "scale", "feel", "echo" }, true },
         { "mix",      { "vocal", "drum", "bass", "keys", "synth", "master", "lofi", "special" }, true },
         { "tone",     { "cut", "boost", "character", "vowel" }, true },
         { "dynamics", { "control", "punch", "glue", "crush", "loud" }, true },

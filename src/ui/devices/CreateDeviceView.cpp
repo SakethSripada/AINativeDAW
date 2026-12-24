@@ -7,6 +7,7 @@
 #include "ui/devices/views/DrumView.h"
 #include "ui/devices/views/FilterView.h"
 #include "ui/devices/views/LevelViews.h"
+#include "ui/devices/views/NoteEffectViews.h"
 #include "ui/devices/views/ReverbView.h"
 #include "ui/devices/views/SamplerView.h"
 #include "ui/devices/views/SlicerView.h"
@@ -35,6 +36,11 @@ std::unique_ptr<DeviceView> createDeviceView (Workspace& workspace, const Device
     if (type == "slicer") return std::make_unique<SlicerView> (std::move (device));
     if (type == "limiter") return std::make_unique<LimiterView> (std::move (device));
     if (type == "saturator") return std::make_unique<SaturatorView> (std::move (device));
+    if (type == "arp") return std::make_unique<ArpView> (std::move (device));
+    if (type == "chord") return std::make_unique<ChordView> (std::move (device));
+    if (type == "scale") return std::make_unique<ScaleView> (std::move (device));
+    if (type == "humanise") return std::make_unique<HumaniseView> (std::move (device));
+    if (type == "noteecho") return std::make_unique<NoteEchoView> (std::move (device));
     if (type == "utility") return std::make_unique<UtilityView> (std::move (device));
     return std::make_unique<GenericView> (std::move (device));
 }

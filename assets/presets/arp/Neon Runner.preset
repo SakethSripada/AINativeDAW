@@ -1,0 +1,32 @@
+chain
+category = pluck arp
+character = plucky wide
+genres = trance house pop
+tags = arpeggio synthwave
+macro1 = Tone: wavetable.filter1.cutoff 900Hz..6kHz
+macro2 = Movement: arp.gate 25%..110%
+macro3 = Shape: wavetable.env1.decay 0.12s..0.9s
+macro4 = Space: delay.mix 0%..45%
+
+[arp]
+octaves = 2
+gate = 55%
+
+[wavetable]
+osc1.unison = 3
+osc1.detune = 10ct
+filter1.on = On
+filter1.type = Low pass 24
+filter1.cutoff = 2.6kHz
+filter1.resonance = 25%
+env1.decay = 0.35s
+env1.sustain = -24dB
+env1.release = 0.12s
+level = -1.0dB
+
+[delay]
+leftNote = 1/8D
+rightNote = 1/8D
+mode = Ping-pong
+mix = 20%
+feedback = 35%

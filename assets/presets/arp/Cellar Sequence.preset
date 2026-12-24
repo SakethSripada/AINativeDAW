@@ -1,0 +1,37 @@
+chain
+category = pluck arp
+character = dark dirty
+genres = techno house
+tags = sequence acid techno
+macro1 = Tone: wavetable.filter1.cutoff 160Hz..1.6kHz
+macro2 = Movement: arp.swing 0%..60%
+macro3 = Shape: wavetable.env1.decay 0.08s..0.5s
+macro4 = Space: delay.mix 0%..40%
+
+[arp]
+order = As Played
+pattern = 1v 1v x 1v - x 2 1v!70 1v x - 1v x x!80 1v 3
+gate = 60%
+
+[wavetable]
+osc1.position = 100%
+filter1.on = On
+filter1.type = Ladder 24
+filter1.cutoff = 650Hz
+filter1.resonance = 45%
+filter1.drive = 6dB
+env1.decay = 0.2s
+env1.sustain = -30dB
+env1.release = 0.06s
+level = 0.0dB
+
+[saturator]
+drive = 14dB
+output = 4.3dB
+
+[delay]
+leftNote = 1/8D
+rightNote = 1/8
+mix = 14%
+feedback = 30%
+highCut = 3kHz

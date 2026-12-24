@@ -1,0 +1,9 @@
+device = noteecho
+category = notes echo
+character = tense
+tags = build roll crescendo
+
+time = 1/16
+repeats = 6
+velocity = 112%
+length = 40%

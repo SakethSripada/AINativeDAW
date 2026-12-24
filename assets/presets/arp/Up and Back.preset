@@ -1,0 +1,8 @@
+device = arp
+category = notes arp
+character = clean
+tags = up down eighths
+
+order = Up Down
+rate = 1/8
+gate = 70%

@@ -1,0 +1,9 @@
+device = chord
+category = notes chord
+character = wide thick
+tags = octaves unison big
+
+type = Own Notes
+note1 = -12st
+note2 = 12st
+note3 = 24st

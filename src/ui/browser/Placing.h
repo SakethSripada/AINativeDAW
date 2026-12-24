@@ -7,9 +7,9 @@
     several items the first goes where it is meant to, and each of the others on a new track. */
 namespace daw::ui::placing
 {
-/** Files as items, as far as they are audio. */
+/** Files as items, as far as they are audio or MIDI files. */
 BrowserItems itemsFrom (const juce::StringArray& paths);
-bool isAudio (const juce::String& path);
+bool canPlace (const juce::String& path);
 
 /** The track plays the sound or instrument from now on, or gets the effect. A group has no
     instrument, so it gets a track that does. */
@@ -24,7 +24,7 @@ std::optional<juce::String> inChain (const Workspace&, int channel, int after, c
 /** New tracks that play the items, in a group if one is given. Nothing for effects. */
 std::optional<juce::String> onNewTracks (const Workspace&, const BrowserItems&, int group = 0);
 
-/** Audio clips at a time on a track, or on a new one if that is 0. Nothing if there is
+/** Clips of audio and MIDI files at a time on a track, or on new ones if that is 0. Nothing if there is
     anything else among the items, or the track is a group. */
 std::optional<juce::String> asClips (const Workspace&, int track, Ticks at, const BrowserItems&);
 

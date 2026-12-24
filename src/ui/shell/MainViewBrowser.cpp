@@ -38,7 +38,7 @@ void MainView::setBrowserWidth (int width)
 //==============================================================================
 bool MainView::isInterestedInFileDrag (const juce::StringArray& files)
 {
-    return std::any_of (files.begin(), files.end(), placing::isAudio) || (isBrowserShown() && std::any_of (files.begin(), files.end(), [] (auto& f) { return juce::File (f).isDirectory(); }));
+    return std::any_of (files.begin(), files.end(), placing::canPlace) || (isBrowserShown() && std::any_of (files.begin(), files.end(), [] (auto& f) { return juce::File (f).isDirectory(); }));
 }
 
 void MainView::fileDragMove (const juce::StringArray& files, int x, int y)

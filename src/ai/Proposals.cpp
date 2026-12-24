@@ -117,6 +117,7 @@ Session::ScriptOptions Proposals::optionsFor (const std::string& label, const co
     Session::ScriptOptions options { label, author };
     options.timeLimit = scriptTimeLimit;
     options.mayUseFile = [folders = sampleFolders] (const juce::File& file) { return isInAny (folders, file); };
+    options.mayWriteFile = [folders = exportFolders] (const juce::File& file) { return isInAny (folders, file); };
     return options;
 }
 
