@@ -22,10 +22,14 @@ public:
     /** Once per frame while it is showing. Repaints if a parameter has changed. */
     virtual void refresh();
 
+    /** What it shows, for one that stands among others: a word, and what is chosen there. */
+    void setTitle (const juce::String& name, const juce::String& now = {});
+    static constexpr int titleHeight = 24;
+
     void paint (juce::Graphics&) final;
     void resized() override                                 { isStale = true; ground.invalidate(); shape.invalidate(); }
     /** Frees what it keeps while it can't be seen. */
-    void release()                                          { ground.release(); shape.release(); }
+    virtual void release()                                  { ground.release(); shape.release(); }
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
     void mouseDown (const juce::MouseEvent&) override;
@@ -83,6 +87,8 @@ protected:
     /** The handle that is held or under the pointer; empty without one. */
     juce::String currentHandle() const                      { return drag ? drag->start.name : hovered; }
 
+    bool hasTitle() const                                   { return title.isNotEmpty(); }
+
     /** A press where there is no handle. */
     virtual void press (const juce::MouseEvent&)            {}
 
@@ -91,7 +97,7 @@ private:
     bool isStale = true, hasLayers = false, hasShape = true;
     float glow = 0.15f;
     PictureLayer ground, shape;
-    juce::String hovered;
+    juce::String hovered, title, subtitle;
 
     struct Drag { Handle start; juce::Point<float> last, moved; };
     std::optional<Drag> drag;

@@ -20,7 +20,12 @@ OscillatorPage::OscillatorPage (ShownDevice& d, int number) : PrefixedPage (d, "
     addAndMakeVisible (tableMenu);
     tableMenu.onClick = [this] { table.showMenu(); };
     addSwitch (id ("on"), "On");
-    for (auto* name : { "table", "warpMode", "modMode", "modSource" }) addChoice (id (name));
+    for (auto* name : { "table", "modSource" }) addChoice (id (name));
+    for (auto [name, label] : { std::pair { "warpMode", "Warp" }, std::pair { "modMode", "Mod" } })
+    {
+        addChoice (id (name), label);
+        dynamic_cast<ParameterChoice&> (control (id (name))).setLabelWidth (34);
+    }
     addChoice (id ("route"), "To");
     for (auto [name, label] : { std::pair { "position", "Position" }, std::pair { "warp", "Warp" }, std::pair { "modAmount", "Mod" }, std::pair { "level", "Level" },
                                 std::pair { "octave", "Octave" }, std::pair { "semitones", "Semi" }, std::pair { "fine", "Fine" },
@@ -42,31 +47,35 @@ void OscillatorPage::refresh()
     setUsed (id ("warpSpread"), isThick && isWarped);
 }
 
+/** In a column. */
 void OscillatorPage::resized()
 {
     auto area = getLocalBounds();
     auto top = area.removeFromTop (size::controlHeight);
     place (id ("on"), top.removeFromLeft (34));
     top.removeFromLeft (size::gap);
-    place (id ("table"), top.removeFromLeft (150));
-    tableMenu.setBounds (top.removeFromLeft (size::controlHeight + 4).withTrimmedLeft (4));
-    place (id ("route"), top.removeFromRight (140));
-    area.removeFromTop (6);
+    tableMenu.setBounds (top.removeFromRight (size::controlHeight + 4).withTrimmedLeft (4));
+    place (id ("table"), top);
+    area.removeFromTop (4);
 
-    auto middle = area.removeFromTop (88);
-    table.setBounds (middle.removeFromLeft (170));
-    middle.removeFromLeft (8);
-    placeRow (middle.removeFromTop (ParameterKnob::cellHeight), { "position", "warp", "modAmount", "level" });
-    middle.removeFromTop (size::gap);
-    shareRow (middle, { id ("warpMode"), id ("modMode"), id ("modSource") });
-
-    area.removeFromTop (size::gap);
-    placeRow (area.removeFromTop (ParameterKnob::cellHeight), { "octave", "semitones", "fine", "unison", "detune", "blend", "spread" });
-    area.removeFromTop (size::relatedGap);
-
-    shareRow (area.removeFromTop (16), { id ("pan"), id ("phase"), id ("randomPhase") });
-    area.removeFromTop (2);
-    shareRow (area.removeFromTop (16), { id ("detuneCurve"), id ("positionSpread"), id ("warpSpread") });
+    // From the bottom up, so that the drawing gets what is left.
+    for (auto [left, right] : { std::pair { "positionSpread", "warpSpread" }, std::pair { "randomPhase", "detuneCurve" }, std::pair { "pan", "phase" } })
+    {
+        shareRow (area.removeFromBottom (18).withTrimmedBottom (2), { id (left), id (right) });
+        area.removeFromBottom (1);
+    }
+    area.removeFromBottom (4);
+    placeRow (area.removeFromBottom (ParameterKnob::cellHeight), { "unison", "detune", "blend", "spread" });
+    area.removeFromBottom (2);
+    placeRow (area.removeFromBottom (ParameterKnob::cellHeight), { "octave", "semitones", "fine", "level" });
+    area.removeFromBottom (4);
+    shareRow (area.removeFromBottom (size::controlHeight), { id ("modMode"), id ("modSource") });
+    area.removeFromBottom (4);
+    shareRow (area.removeFromBottom (size::controlHeight), { id ("warpMode"), id ("route") });
+    area.removeFromBottom (4);
+    placeRow (area.removeFromBottom (ParameterKnob::cellHeight), { "position", "warp", "modAmount" });
+    area.removeFromBottom (4);
+    table.setBounds (area);
 }
 
 //==============================================================================
@@ -171,20 +180,20 @@ SubAndNoisePage::SubAndNoisePage (ShownDevice& d) : ControlGroup (d)
 void SubAndNoisePage::resized()
 {
     clearHeadings();
-    const auto section = [this] (const char* heading, juce::Rectangle<int> area, std::initializer_list<std::string_view> knobs, const char* choice, const char* route)
+    const auto row = [this] (juce::Rectangle<int> area, const char* heading, std::initializer_list<std::string_view> knobs, const char* choice, const char* route)
     {
-        addHeading (heading, area.removeFromTop (headingHeight + 4));
-        placeKnobs (area.removeFromLeft (140), knobs);
+        addHeading (heading, area.removeFromTop (headingHeight));
+        placeKnobs (area.removeFromLeft (150).withHeight (ParameterKnob::cellHeight), knobs);
         area.removeFromLeft (12);
         for (auto* id : { choice, route })
         {
             dynamic_cast<ParameterChoice&> (control (id)).setLabelWidth (50);
-            place (id, area.removeFromTop (size::controlHeight).withWidth (190));
+            place (id, area.removeFromTop (size::controlHeight).withWidth (210));
             area.removeFromTop (6);
         }
     };
-    section ("Sub", getLocalBounds().withHeight (90), { "sub.level", "sub.octave" }, "sub.wave", "sub.route");
-    section ("Noise", getLocalBounds().withTrimmedTop (104).withHeight (90), { "noise.level", "noise.keyTracking" }, "noise.type", "noise.route");
+    row (getLocalBounds().withWidth (getWidth() / 2), "Sub", { "sub.level", "sub.octave" }, "sub.wave", "sub.route");
+    row (getLocalBounds().withTrimmedLeft (getWidth() / 2), "Noise", { "noise.level", "noise.keyTracking" }, "noise.type", "noise.route");
 }
 
 //==============================================================================
@@ -219,7 +228,7 @@ void SynthFilterPage::resized()
 }
 
 //==============================================================================
-VoicePage::VoicePage (ShownDevice& d, bool withLevel) : ControlGroup (d), hasLevel (withLevel)
+VoicePage::VoicePage (ShownDevice& d) : ControlGroup (d)
 {
     addChoice ("mode", "Play");
     addChoice ("priority", "Priority");
@@ -228,7 +237,6 @@ VoicePage::VoicePage (ShownDevice& d, bool withLevel) : ControlGroup (d), hasLev
     addChoice ("glideScaling", "Time is");
     addSlider ("voices", "Voices");
     addKnobs ({ { "glideTime", "Glide" }, { "glideCurve", "Curve" }, { "velocity", "Velocity" } });
-    if (hasLevel) addKnobs ({ { "level", "Level" } });
 }
 
 void VoicePage::refresh()
@@ -251,9 +259,7 @@ void VoicePage::resized()
         place (id, area.removeFromTop (size::controlHeight));
         area.removeFromTop (3);
     }
-    const auto knobs = area.removeFromTop (ParameterKnob::cellHeight);
-    if (hasLevel) placeKnobs (knobs, { "glideTime", "glideCurve", "velocity", "level" });
-    else          placeKnobs (knobs, { "glideTime", "glideCurve", "velocity" });
+    placeKnobs (area.removeFromTop (ParameterKnob::cellHeight), { "glideTime", "glideCurve", "velocity" });
 }
 
 //==============================================================================
@@ -386,5 +392,39 @@ void MacroPage::resized()
 {
     placeKnobs (getLocalBounds().withTrimmedTop (16).withHeight (ParameterKnob::cellHeight), { "macro1", "macro2", "macro3", "macro4" });
     placeKnobs (getLocalBounds().withTrimmedTop (96).withHeight (ParameterKnob::cellHeight), { "macro5", "macro6", "macro7", "macro8" });
+}
+
+//==============================================================================
+ConnectionsPage::ConnectionsPage (ShownDevice& d, ModulationMap& m) : ControlGroup (d), map (m), list (d, m)
+{
+    addAndMakeVisible (list);
+    for (int i = 0; i < dsp::polysynth::numModSlots; ++i) addSlider (ModulationMap::scaleId (i), std::to_string (i + 1).c_str());
+}
+
+void ConnectionsPage::refresh()
+{
+    ControlGroup::refresh();
+    list.refresh();
+    for (int i = 0; i < dsp::polysynth::numModSlots; ++i) setUsed (ModulationMap::scaleId (i), std::ranges::any_of (map.list(), [i] (auto& used) { return used.slot == i; }));
+}
+
+void ConnectionsPage::resized()
+{
+    clearHeadings();
+    auto area = getLocalBounds();
+    constexpr int perRow = 8, numRows = dsp::polysynth::numModSlots / perRow, rowHeight = 21;
+    auto amounts = area.removeFromBottom (numRows * rowHeight + headingHeight + 4);
+    area.removeFromBottom (8);
+    addHeading ("Amount of each connection, by its number", amounts.removeFromTop (headingHeight));
+    amounts.removeFromTop (4);
+    for (int r = 0; r < numRows; ++r)
+    {
+        std::vector<std::string> ids;
+        for (int i = 0; i < perRow; ++i) ids.push_back (ModulationMap::scaleId (r * perRow + i));
+        shareRow (amounts.removeFromTop (rowHeight).withTrimmedBottom (3), ids);
+    }
+
+    addHeading ("Connections", area.removeFromTop (headingHeight));
+    list.setBounds (area.withTrimmedTop (4));
 }
 }

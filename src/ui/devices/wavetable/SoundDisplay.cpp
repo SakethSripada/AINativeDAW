@@ -1,5 +1,5 @@
 #include "SoundDisplay.h"
-#include "WavetableDisplays.h"
+#include "TableDisplay.h"
 #include "dsp/devices/wavetable/WavetableDevice.h"
 #include "dsp/synth/FactorySounds.h"
 #include "ui/theme/Surface.h"

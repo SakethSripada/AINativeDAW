@@ -1,7 +1,6 @@
 #pragma once
 
 #include "ui/devices/fm/OperatorDisplays.h"
-#include "ui/devices/wavetable/Modulation.h"
 #include "ui/devices/wavetable/WavetablePages.h"
 
 /** The settings of the FM synth: of one operator, of all of them side by side, and of what they have in common. */
@@ -65,18 +64,5 @@ public:
 private:
     static constexpr int headerHeight = 40, labelWidth = 104;
     juce::Rectangle<int> cellOf (int to, int by) const;
-};
-
-/** What modulates what in the synth: a row for each connection, and the amount of each by its number, for automation. */
-class ConnectionsPage final : public ControlGroup
-{
-public:
-    ConnectionsPage (ShownDevice&, ModulationMap&);
-    void refresh() override;
-    void resized() override;
-
-private:
-    ModulationMap& map;
-    ModulationList list;
 };
 }

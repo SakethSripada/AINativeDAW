@@ -24,6 +24,10 @@ std::vector<int> between (int from, int to)
     for (int s = from; s < to; ++s) all.push_back (s);
     return all;
 }
+
+/** The last one ends at the count of sources. */
+constexpr std::array firstOfBank { source::envelope, source::macro, source::velocity, source::count };
+constexpr int numBanks = (int) firstOfBank.size() - 1;
 }
 
 SourceStrip::SourceStrip (ModulationMap& m, juce::Component& p) : map (m), page (p)
@@ -37,6 +41,17 @@ SourceStrip::SourceStrip (ModulationMap& m, juce::Component& p) : map (m), page 
         c.onDrag = [this, s] (juce::Point<int> at) { drag (s, at); };
         c.onDrop = [this] { drop(); };
     }
+
+    addChildComponent (more);
+    more.onClick = [this] { bank = (bank + 1) % numBanks; resized(); repaint(); };
+}
+
+void SourceStrip::showBankOf (int s)
+{
+    bank = 0;
+    while (s >= firstOfBank[(std::size_t) bank + 1]) ++bank;
+    resized();
+    repaint();
 }
 
 SourceChip& SourceStrip::chip (int s) const         { return *chips[(std::size_t) (s - source::envelope)]; }
@@ -66,10 +81,16 @@ void SourceStrip::placeRow (juce::Rectangle<int> row, const std::vector<int>& so
 void SourceStrip::resized()
 {
     auto cells = group().withTrimmedBottom (1).reduced (2);
-    for (auto& c : chips) c->setVisible (hasAll() || c->id < source::macro);
+    const auto shown = between (firstOfBank[(std::size_t) bank], firstOfBank[(std::size_t) bank + 1]);
+    for (auto& c : chips) c->setVisible (hasAll() || std::ranges::count (shown, c->id) > 0);
+    more.setVisible (! hasAll());
+    if (! hasAll())
+    {
+        more.setBounds (cells.removeFromRight (20));
+        return placeRow (cells.withTrimmedRight (2), shown);
+    }
 
     auto first = between (source::envelope, source::macro);
-    if (! hasAll()) return placeRow (cells, first);
 
     for (int s : between (source::velocity, source::pressure)) first.push_back (s);
     auto second = between (source::macro, source::velocity);

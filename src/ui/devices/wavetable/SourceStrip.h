@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/controls/Button.h"
 #include "ui/devices/wavetable/Modulation.h"
 #include "ui/modulation/SourceChip.h"
 
@@ -23,8 +24,12 @@ public:
     void paintOver (juce::Graphics&) const;
     bool cancelDrag();
 
-    /** All sources in two rows under a heading, or envelopes and LFOs in one. */
+    /** All sources in two rows under a heading, or in one row that shows a third of them at a time: first envelopes and
+        LFOs, then macros, then what comes from the player and from chance. */
     static constexpr int fullHeight = 58, smallHeight = 24;
+
+    /** Of the small one, where a source is among those that show. */
+    void showBankOf (int source);
 
     void resized() override;
     void paint (juce::Graphics&) override;
@@ -34,6 +39,8 @@ private:
     ModulationMap& map;
     juce::Component& page;
     std::vector<std::unique_ptr<SourceChip>> chips;
+    Button more { "Other sources", Icon::chevronRight };
+    int bank = 0;
 
     struct Dragged { int source = 0; juce::Point<int> at; juce::Component::SafePointer<ParameterKnob> over; };
     std::optional<Dragged> dragged;

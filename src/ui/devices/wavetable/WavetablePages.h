@@ -1,12 +1,14 @@
 #pragma once
 
+#include "Modulation.h"
 #include "SoundDisplay.h"
+#include "TableDisplay.h"
 #include "WavetableDisplays.h"
 #include "ui/controls/CurveEditor.h"
 #include "ui/devices/DeviceView.h"
 #include "ui/devices/displays/EnvelopeEditor.h"
 
-/** The parts of the wavetable synth's view that take turns in one place. */
+/** The settings of the synth, by what they belong to. */
 namespace daw::ui
 {
 /** Controls whose ids share a prefix, such as "osc1.". */
@@ -67,16 +69,13 @@ private:
     SynthFilterCurve curve;
 };
 
+/** How notes are played. The level is in the frame. */
 class VoicePage final : public ControlGroup
 {
 public:
-    /** Without the level for a page whose frame has it. */
-    explicit VoicePage (ShownDevice&, bool withLevel = true);
+    explicit VoicePage (ShownDevice&);
     void refresh() override;
     void resized() override;
-
-private:
-    const bool hasLevel;
 };
 
 class SynthEnvelopePage final : public PrefixedPage
@@ -111,5 +110,18 @@ public:
     explicit MacroPage (ShownDevice&);
     void refresh() override;
     void resized() override;
+};
+
+/** What modulates what in the synth: a row for each connection, and the amount of each by its number, for automation. */
+class ConnectionsPage final : public ControlGroup
+{
+public:
+    ConnectionsPage (ShownDevice&, ModulationMap&);
+    void refresh() override;
+    void resized() override;
+
+private:
+    ModulationMap& map;
+    ModulationList list;
 };
 }

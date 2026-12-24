@@ -17,9 +17,7 @@
 #include "library/SoundKinds.h"
 #include "platform/MessageThread.h"
 #include "sampled/Packs.h"
-#include "dsp/devices/wavetable/Parameters.h"
 #include "ui/devices/frame/DeviceFrame.h"
-#include "ui/devices/wavetable/WavetableView.h"
 #include <iostream>
 #include <numeric>
 
@@ -450,23 +448,6 @@ int saveDeviceShots (UiFixture& ui, const juce::File& folder)
             save (frame, folder.getChildFile (name + "-75.png"), 0.75f);
         }
         w.transport.stop();
-
-        if (auto* synth = dynamic_cast<ui::WavetableView*> (panel->body()))
-            for (auto [name, page] : { std::pair ("sample", 3), std::pair ("grains", 4), std::pair ("sub", 5) })
-            {
-                synth->showSound (page);
-                for (int i = 0; i < 100; ++i) { panel->refresh(); juce::Thread::sleep (10); }        // built-in sounds are made meanwhile
-                save (*panel, folder.getChildFile ("synth-" + juce::String (name) + "-200.png"), 2.0f);
-            }
-
-        // The pages of the synth's modulation, which take turns in one place.
-        if (auto* synth = dynamic_cast<ui::WavetableView*> (panel->body()))
-            for (auto [name, source] : { std::pair ("curve", dsp::wavetable::source::lfo), std::pair ("macros", dsp::wavetable::source::macro), std::pair ("list", dsp::wavetable::source::velocity) })
-            {
-                synth->chip (source)->onChoose();
-                panel->refresh();
-                for (float scale : { 1.0f, 2.0f }) save (*panel, folder.getChildFile ("synth-" + juce::String (name) + juce::String (scale == 1.0f ? "" : "-200") + ".png"), scale);
-            }
     }
 
     return 0;

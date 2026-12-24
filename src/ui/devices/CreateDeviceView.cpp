@@ -15,6 +15,7 @@
 #include "ui/devices/faces/RotaryFace.h"
 #include "ui/devices/faces/StepsFace.h"
 #include "ui/devices/faces/TapeFace.h"
+#include "ui/devices/faces/WavetableFace.h"
 #include "ui/devices/plugins/PluginView.h"
 #include "ui/devices/sampled/InstrumentView.h"
 #include "ui/devices/views/Bass808View.h"
@@ -35,7 +36,6 @@
 #include "ui/devices/views/TimeGateView.h"
 #include "ui/devices/views/TuneView.h"
 #include "ui/devices/views/VocoderView.h"
-#include "ui/devices/wavetable/WavetableView.h"
 
 namespace daw::ui
 {
@@ -54,7 +54,7 @@ std::unique_ptr<DeviceView> createDeviceView (Workspace& workspace, const Device
     if (type == "character") return std::make_unique<CharacterFace> (std::move (device));
     if (type == "drum") return std::make_unique<DrumView> (std::move (device));
     if (type == "kit") return std::make_unique<KitFace> (std::move (device));
-    if (type == "wavetable") return std::make_unique<WavetableView> (std::move (device));
+    if (type == "wavetable") return std::make_unique<WavetableFace> (std::move (device));
     if (type == "fm") return std::make_unique<FmFace> (std::move (device));
     if (type == "epiano") return std::make_unique<EpianoFace> (std::move (device));
     if (type == "organ") return std::make_unique<OrganFace> (std::move (device));
