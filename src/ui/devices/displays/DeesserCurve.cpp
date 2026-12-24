@@ -1,5 +1,5 @@
 #include "DeesserCurve.h"
-#include "dsp/devices/deesser/DeesserParameters.h"
+#include "dsp/devices/deesser/DeesserDevice.h"
 #include "ui/devices/FrequencyAxis.h"
 #include "ui/theme/Surface.h"
 #include <complex>
@@ -16,8 +16,34 @@ float DeesserCurve::xOf (double hz) const
     return (float) getWidth() * (float) (std::log (hz / lowestShown) / std::log (FrequencyAxis::highest / lowestShown));
 }
 
+bool DeesserCurve::isSpectral() const                       { return device.choice ("mode") == dsp::DeesserParameters::spectral; }
+
+bool DeesserCurve::readTones()
+{
+    static_assert (std::tuple_size_v<decltype (tones)> == dsp::DeesserDevice::numTones);
+    const auto* deesser = device.processor<dsp::DeesserDevice>();
+    const bool isPlaying = device.workspace.transport.isPlaying() && isSpectral() && deesser != nullptr;
+    bool hasMoved = false;
+    for (std::size_t i = 0; i < tones.size(); ++i)
+    {
+        // They come and go too fast to be seen, so each falls slowly.
+        const float now = juce::jmax (isPlaying ? deesser->toneCut (i) : 0.0f, tones[i] * 0.88f - 0.02f, 0.0f);
+        hasMoved = hasMoved || std::abs (std::exchange (tones[i], now) - now) > 0.02f;
+    }
+    return hasMoved;
+}
+
+juce::Path DeesserCurve::pathOfTones() const
+{
+    juce::Path path;
+    path.startNewSubPath (0.0f, yOf (-tones.front()));
+    for (std::size_t i = 1; i < tones.size(); ++i) path.lineTo (xOf (dsp::DeesserDevice::toneHz (i)), yOf (-tones[i]));
+    return path;
+}
+
 void DeesserCurve::refresh()
 {
+    if (readTones()) repaint();
     const bool isPlaying = device.workspace.transport.isPlaying();
     const float reduction = isPlaying ? device.meter (0) : 0.0f, share = isPlaying ? device.meter (3) : -60.0f;
 
@@ -56,6 +82,13 @@ juce::Path DeesserCurve::pathFor (float reduction) const
     {
         const int mode = device.choice ("mode");
         if (mode == P::whole) return -(double) reduction;
+
+        // Any tone between the edges, each up to this much.
+        if (mode == P::spectral)
+        {
+            const auto within = [] (double octaves) { return juce::jlimit (0.0, 1.0, octaves * 3.0 + 0.5); };
+            return -(double) reduction * within (std::log2 (hz / low)) * (high >= 20000.0 ? 1.0 : within (std::log2 (high / hz)));
+        }
 
         const std::complex<double> s (0.0, hz / (mode == P::shelf ? low * P::shelfCorner * std::sqrt (a) : center));
         constexpr double flat = juce::MathConstants<double>::sqrt2;
@@ -125,9 +158,9 @@ void DeesserCurve::draw (juce::Graphics& g)
         g.fillRect (juce::Rectangle<float>::leftTopRightBottom (low, top, high, top + 1.5f));
     }
 
-    if (shownReduction > 0.05f)
+    if (const float most = isSpectral() ? mostOfTones() : shownReduction; most > 0.05f)
     {
-        auto taken = pathFor (shownReduction);
+        auto taken = isSpectral() ? pathOfTones() : pathFor (shownReduction);
         const auto edge = taken;
         taken.lineTo (width, 0.0f);
         taken.lineTo (0.0f, 0.0f);

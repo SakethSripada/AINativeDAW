@@ -2,6 +2,7 @@
 
 #include "dsp/devices/tape/TapeParameters.h"
 #include "ui/devices/displays/DeviceDisplay.h"
+#include "ui/devices/displays/Ring.h"
 #include "ui/devices/displays/TapReader.h"
 
 namespace daw::ui

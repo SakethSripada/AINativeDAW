@@ -67,14 +67,14 @@ struct FaceBench : UiFixture
         position = 0;
     }
 
-    /** Blocks of a steady tone, each followed by a refresh. */
-    void playTone (float amplitude, int blocks, const std::function<void()>& afterEach = {})
+    /** Blocks of a steady tone, each followed by a refresh. `step` is the angle from one sample to the next. */
+    void playTone (float amplitude, int blocks, const std::function<void()>& afterEach = {}, float step = 0.05f)
     {
         auto& processor = *device().processor<dsp::Processor>();
         std::array<float, 512> left {}, right {};
         for (int i = 0; i < blocks; ++i)
         {
-            for (std::size_t n = 0; n < left.size(); ++n) left[n] = right[n] = amplitude * std::sin (0.05f * (float) (position + (int) n));
+            for (std::size_t n = 0; n < left.size(); ++n) left[n] = right[n] = amplitude * std::sin (step * (float) (position + (int) n));
             dsp::Block block { .left = left.data(), .right = right.data(), .numSamples = 512, .transport = { .beatsPerMinute = 120.0, .beatPosition = position / 24000.0, .isPlaying = true } };
             processor.process (block);
             position += 512;

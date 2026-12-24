@@ -9,7 +9,7 @@ ConvolutionFace::ConvolutionFace (std::unique_ptr<ShownDevice> d) : DeviceFace (
     file.onClick = [this] { picture.ownFile().showMenu (*this); };
     addChoice ("space");
     addSwitch ("reverse", "Backward");
-    addSwitch ("trueStereo", "Sides mix");
+    addSwitch ("trueStereo", "True stereo");
     addSwitch ("predelaySync", "In time");
     addChoice ("predelayNote");
     for (auto* id : { "reverse", "trueStereo", "predelaySync" }) dynamic_cast<ParameterSwitch&> (control (id)).setOnColor (device.color());

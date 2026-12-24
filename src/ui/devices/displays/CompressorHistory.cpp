@@ -1,5 +1,6 @@
 #include "CompressorHistory.h"
 #include "dsp/dynamics/GainComputer.h"
+#include "ui/devices/displays/Ring.h"
 #include "ui/theme/DeviceSurface.h"
 
 namespace daw::ui
@@ -37,10 +38,7 @@ void CompressorHistory::resized()
     if (hasPlayed)
     {
         // The newest stay at the right edge while the page changes.
-        std::vector<Point> kept (count);
-        for (std::size_t i = 0; i < juce::jmin (count, points.size()); ++i) kept[count - 1 - i] = points[(next + points.size() - 1 - i) % points.size()];
-        points = std::move (kept);
-        next = 0;
+        keepNewest (points, next, count);
     }
     else
     {

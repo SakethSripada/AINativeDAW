@@ -43,6 +43,14 @@ void StepsFace::layOut (Page page, juce::Point<int> size)
     putKnobs ({ 449, 427, 415, 0 }, Knob::Size::normal, { "smoothing", "fade", "resonance" });
 }
 
+void StepsFace::paint (juce::Graphics& g)
+{
+    DeviceFace::paint (g);
+    if (page() == Page::docked) return;
+    g.setColour (color::text3);
+    drawText (g, "Draw into the rows. The name of a row opens its length, random steps and more.", TextStyle::small, juce::Rectangle<int> (240, 48 - windowTop, getWidth() - 252, 24), juce::Justification::centredRight);
+}
+
 void StepsFace::refresh()
 {
     DeviceFace::refresh();

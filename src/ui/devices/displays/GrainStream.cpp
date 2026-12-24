@@ -13,7 +13,7 @@ GrainStream::GrainStream (ShownDevice& d)
 
 double GrainStream::delay() const                       { return dsp::GrainDelayDevice::delayFor (isSynced(), value ("time"), device.choice ("delayNote"), tempo); }
 
-// The first second gets the most room.
+// What is near gets the most room.
 float GrainStream::xOf (double seconds) const           { return (float) (std::sqrt (juce::jlimit (0.0, 1.0, seconds / span)) * getWidth()); }
 double GrainStream::secondsAt (float x) const           { const double share = juce::jlimit (0.0, 1.0, (double) x / getWidth()); return share * share * span; }
 float GrainStream::yOf (double semitones) const         { return (float) (0.5 - 0.5 * juce::jlimit (-1.0, 1.0, semitones / mostSemitones)) * bottom(); }
@@ -46,10 +46,25 @@ bool GrainStream::record (double step)
     return true;
 }
 
+/** Wide and high enough for all grains that can come, and not much more. */
+bool GrainStream::fitRuler()
+{
+    const double latest = 1.25 * (delay() + (value ("scatter") + value ("grainSize")) * 0.001);
+    double wide = 0.5;
+    while (wide < latest) wide *= 2.0;
+    const double high = std::abs (value ("pitch")) + value ("pitchSpread") <= 13.0 ? 16.0 : 28.0;
+    const bool isNew = std::exchange (span, wide) != wide;
+    return std::exchange (mostSemitones, high) != high || isNew;
+}
+
+float GrainStream::halfHeight (float side) const        { return juce::jlimit (5.0f, 13.0f, (float) getHeight() * 0.05f) * (1.0f - 0.4f * std::abs (side)); }
+
 void GrainStream::refresh()
 {
     if (const double beats = device.workspace.scene.tempoAt (device.workspace.transport.position()); std::exchange (tempo, beats) != beats) renewShape();
 
+    // The ruler stays while a point is dragged, so that it stays under the pointer.
+    if (! device.isChanging() && fitRuler()) resized();
     now = juce::Time::getMillisecondCounterHiRes() * 0.001;
     const double step = juce::jlimit (0.0, 0.1, now - std::exchange (lastTime, now));
     const bool hasMoved = record (step), hasGrains = readGrains();
@@ -74,17 +89,18 @@ std::vector<DeviceDisplay::Handle> GrainStream::handles() const
 void GrainStream::drawGround (juce::Graphics& g)
 {
     const PixelGrid grid (g);
-    for (double seconds : { 0.1, 0.25, 0.5, 1.0, 2.0, 4.0 })
+    for (double seconds : { span / 16.0, span / 8.0, span / 4.0, span / 2.0 })
     {
         g.setColour (juce::Colours::white.withAlpha (0.05f));
         g.fillRect (grid.down (xOf (seconds), 0.0f, bottom()));
         if (! hasLabels) continue;
         g.setColour (color::text3);
-        drawText (g, juce::String (seconds) + " s ago", TextStyle::small, { juce::roundToInt (xOf (seconds)) - 30, getHeight() - 15, 60, 14 }, juce::Justification::centred);
+        drawText (g, (seconds < 0.1 ? juce::String (juce::roundToInt (seconds * 1000.0)) + " ms" : juce::String (seconds, seconds < 0.2 ? 3 : seconds < 1.0 ? 2 : 1) + " s") + " ago", TextStyle::small, { juce::roundToInt (xOf (seconds)) - 30, getHeight() - 15, 60, 14 }, juce::Justification::centred);
     }
 
     for (int semitones : { -24, -12, 0, 12, 24 })
     {
+        if (std::abs (semitones) > mostSemitones) continue;
         g.setColour (juce::Colours::white.withAlpha (semitones == 0 ? 0.12f : 0.045f));
         g.fillRect (grid.across (0.0f, yOf (semitones), (float) getWidth()));
         if (! hasLabels) continue;
@@ -97,7 +113,7 @@ void GrainStream::drawShape (juce::Graphics& g)
 {
     // Where grains can fall.
     const float left = xOf (delay()), right = juce::jmax (left + 3.0f, xOf (delay() + value ("scatter") * 0.001 + value ("grainSize") * 0.001));
-    const float top = yOf (value ("pitch") + value ("pitchSpread")) - 8.0f, low = yOf (value ("pitch") - value ("pitchSpread")) + 8.0f;
+    const float top = yOf (value ("pitch") + value ("pitchSpread")) - halfHeight (0.0f) - 3.0f, low = yOf (value ("pitch") - value ("pitchSpread")) + halfHeight (0.0f) + 3.0f;
     const auto zone = juce::Rectangle<float>::leftTopRightBottom (left, top, right, low);
     g.setColour (device.color().withAlpha (0.07f));
     g.fillRoundedRectangle (zone, 6.0f);
@@ -119,11 +135,11 @@ void GrainStream::drawGrain (juce::Graphics& g, juce::Rectangle<float> r, bool i
     grain.closeSubPath();
 
     const auto tone = isLit ? device.color().interpolatedWith (juce::Colours::white, 0.45f * strength) : device.color();
-    g.setColour (tone.withAlpha (strength * (isReversed ? 0.22f : 0.85f)));
+    g.setColour (tone.withAlpha (strength * (isReversed ? 0.25f : 0.90f)));
     g.fillPath (grain);
     if (! isReversed) return;
     g.setColour (tone.withAlpha (strength));
-    g.strokePath (grain, juce::PathStrokeType (1.2f));
+    g.strokePath (grain, juce::PathStrokeType (1.5f));
 }
 
 /** What one moment of the sound would leave behind, while nothing is played. */
@@ -135,7 +151,7 @@ void GrainStream::drawExample (juce::Graphics& g) const
     {
         const double back = delay() + (double) random.unipolar() * value ("scatter") * 0.001, pitch = value ("pitch") + (double) random.bipolar() * value ("pitchSpread");
         const bool isBackward = random.unipolar() < value ("backward") * 0.01f;
-        const float half = 5.0f - 2.5f * std::abs (random.bipolar() * value ("spread") * 0.01f), left = xOf (back), y = yOf (pitch);
+        const float half = halfHeight (random.bipolar() * value ("spread") * 0.01f), left = xOf (back), y = yOf (pitch);
         drawGrain (g, juce::Rectangle<float>::leftTopRightBottom (left, y - half, juce::jmax (left + 5.0f, xOf (back + value ("grainSize") * 0.001)), y + half), isBackward, 0.45f, false);
     }
 }
@@ -143,20 +159,28 @@ void GrainStream::drawExample (juce::Graphics& g) const
 void GrainStream::draw (juce::Graphics& g)
 {
     // The recording, seen back from now or from the moment it was frozen.
-    juce::RectangleList<float> sound;
-    const float middle = yOf (0.0);
-    float end = 0.0f;
+    juce::Path sound;
+    std::array<juce::Point<float>, 720> edge;
+    std::size_t numPoints = 0;
+    const float middle = bottom() * 0.5f;
+    float last = -2.0f, tallest = 0.0f;
     for (std::size_t i = 1; i <= heard.size(); ++i)
     {
         const auto& h = heard[(next + heard.size() - i) % heard.size()];
         const double age = clock - h.at;
         if (age > span) break;
-        const float from = std::exchange (end, xOf (age + 1.0 / 60.0)), tall = h.level * h.level * bottom() * 0.30f;
-        if (tall > 0.7f) sound.addWithoutMerging ({ from, middle - tall, juce::jmax (0.8f, end - from - (end - from > 3.0f ? 1.0f : 0.0f)), 2.0f * tall });
+        tallest = juce::jmax (tallest, h.level * h.level * bottom() * 0.34f);
+        const float x = xOf (age);
+        if (x - last < 1.5f) continue;                      // older ones lie closer than the screen can show
+        edge[numPoints++] = { last = x, std::exchange (tallest, 0.0f) };
     }
+    sound.startNewSubPath (0.0f, middle);
+    for (std::size_t i = 0; i < numPoints; ++i) sound.lineTo (edge[i].x, middle - edge[i].y);
+    for (std::size_t i = numPoints; i-- > 0;) sound.lineTo (edge[i].x, middle + edge[i].y);
+    sound.closeSubPath();
     const bool isFrozen = device.isOn ("freeze");
-    g.setColour ((isFrozen ? juce::Colour (0xffbfe4ff) : juce::Colours::white).withAlpha (isFrozen ? 0.22f : 0.13f));
-    g.fillRectList (sound);
+    g.setColour ((isFrozen ? juce::Colour (0xffbfe4ff) : juce::Colours::white).withAlpha (isFrozen ? 0.16f : 0.08f));
+    g.fillPath (sound);
 
     if (grains.empty() && ! device.workspace.transport.isPlaying()) drawExample (g);
 
@@ -164,10 +188,10 @@ void GrainStream::draw (juce::Graphics& g)
     {
         // As loud as it is just then, and gone soon after its end.
         const double age = now - grain.born, along = juce::jlimit (0.0, 1.0, age / juce::jmax (0.02, (double) grain.seconds));
-        const float window = along < 1.0 ? (float) std::sin (juce::MathConstants<double>::pi * juce::jlimit (0.12, 0.88, along)) : (float) juce::jmax (0.0, 0.4 * (1.0 - (age - grain.seconds) / afterglow));
-        const float half = 6.0f - 2.5f * std::abs (grain.side), left = xOf (delay() + grain.back), y = yOf (grain.semitones);
+        const float window = along < 1.0 ? (float) std::sin (juce::MathConstants<double>::pi * juce::jlimit (0.12, 0.88, along)) : (float) juce::jmax (0.0, 0.36 * (1.0 - (age - grain.seconds) / afterglow));
+        const float half = halfHeight (grain.side), left = xOf (delay() + grain.back), y = yOf (grain.semitones);
         const auto area = juce::Rectangle<float>::leftTopRightBottom (left, y - half, juce::jmax (left + 6.0f, xOf (delay() + grain.back + grain.seconds)), y + half);
-        drawGrain (g, area, grain.isReversed, juce::jmax (0.12f, window * (0.35f + 0.65f * grain.strength)), true);
+        drawGrain (g, area, grain.isReversed, juce::jmax (0.0f, window * (0.45f + 0.55f * grain.strength)), true);
         if (along >= 1.0) continue;
         g.setColour (color::select.withAlpha (0.9f * window));
         const float at = (float) (grain.isReversed ? 1.0 - along : along);
