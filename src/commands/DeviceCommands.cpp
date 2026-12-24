@@ -29,8 +29,8 @@ struct ParameterAccess
 
     te::AutomatableParameter* find (const Project& p, Ref ref) const
     {
-        auto* device = p.device (ref.number);
-        return device != nullptr ? device->getAutomatableParameterByID (id).get() : nullptr;
+        auto* owner = p.parameterOwner (ref);
+        return owner != nullptr ? owner->getAutomatableParameterByID (id).get() : nullptr;
     }
 
     double get (const Project& p, Ref ref) const                    { auto* a = find (p, ref); return a != nullptr ? (double) a->getCurrentExplicitValue() : 0.0; }
@@ -71,8 +71,9 @@ PropertyInfo sampleProperty()
 
 /** The limit as it was written: 0.1f is slightly more than 0.1, which would then be refused. */
 double exact (float limit)      { return juce::String (limit, 6).getDoubleValue(); }
+}
 
-PropertyInfo describe (const dsp::ParameterInfo& info)
+PropertyInfo parameterProperty (Kind kind, const dsp::ParameterInfo& info)
 {
     const ParameterAccess access { juce::String (info.id.data(), info.id.size()) };
     const std::string name (info.id), doc = std::string (info.name) + (info.description.empty() ? "" : ". " + std::string (info.description));
@@ -83,14 +84,13 @@ PropertyInfo describe (const dsp::ParameterInfo& info)
     };
 
     if (! info.choices.empty())
-        return withAutomation (choiceProperty (Kind::device, name, doc, { info.choices.begin(), info.choices.end() },
+        return withAutomation (choiceProperty (kind, name, doc, { info.choices.begin(), info.choices.end() },
                                                [access] (const Project& p, Ref ref) { return juce::roundToInt (access.get (p, ref)); },
                                                [access] (Transaction& t, Ref ref, int value) { access.set (t, ref, value); }));
 
-    return withAutomation (numberProperty (Kind::device, name, doc, { exact (info.min), exact (info.max), toUnit (info.unit) },
+    return withAutomation (numberProperty (kind, name, doc, { exact (info.min), exact (info.max), toUnit (info.unit) },
                            [access] (const Project& p, Ref ref) { return access.get (p, ref); },
                            [access] (Transaction& t, Ref ref, double value) { access.set (t, ref, value); }));
-}
 }
 
 //==============================================================================
@@ -221,7 +221,7 @@ std::vector<PropertyInfo> parameterProperties (const te::Plugin& plugin)
     {
         if (device->sampleLoader() != nullptr) result.push_back (sampleProperty());
         for (auto* p : device->parameters())
-            if (p != device->bypassParameter()) result.push_back (describe (p->info));      // that one is "active"
+            if (p != device->bypassParameter()) result.push_back (parameterProperty (Kind::device, p->info));      // that one is "active"
 
         return result;
     }
@@ -298,7 +298,7 @@ std::string helpForDevice (const std::string& topic)
 
     for (auto& info : device->parameters())
     {
-        const auto p = describe (info);
+        const auto p = parameterProperty (Kind::device, info);
         if (isRepeat (p.name) || p.name == devices::bypassId) continue;          // "active" is the way to bypass
         text += "\n  " + p.name + " " + printRange (p) + " (" + (info.choices.empty() ? printNumber (info.defaultValue, p.unit) : p.choices[(std::size_t) info.defaultValue])
                   + "): " + p.doc + (info.automatable ? "" : ". Can't be automated");

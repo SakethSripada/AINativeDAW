@@ -222,7 +222,7 @@ Result<PropertyRef> ValueType<PropertyRef>::read (const script::Expression& e, c
 
     for (auto dot = e.text.find ('.'); dot != std::string::npos; dot = e.text.find ('.', dot + 1))
     {
-        const auto ref = readRef ({ e.type, e.text.substr (0, dot), {} }, scope, { Kind::track, Kind::device, Kind::master });
+        const auto ref = readRef ({ e.type, e.text.substr (0, dot), {} }, scope, { Kind::track, Kind::device, Kind::master, Kind::modulator });
         if (ref) return PropertyRef { *ref, e.text.substr (dot + 1) };
         if (! firstError) firstError = ref.error();
     }
@@ -244,6 +244,7 @@ Result<ClipRef>    ValueType<ClipRef>::read    (const script::Expression& e, con
 Result<DeviceRef>  ValueType<DeviceRef>::read  (const script::Expression& e, const Scope& s, Unit) { return readRefOfKind<DeviceRef> (e, s); }
 
 Result<SectionRef> ValueType<SectionRef>::read (const script::Expression& e, const Scope& s, Unit) { return readRefOfKind<SectionRef> (e, s); }
+Result<ModulatorRef> ValueType<ModulatorRef>::read (const script::Expression& e, const Scope& s, Unit) { return readRefOfKind<ModulatorRef> (e, s); }
 
 Result<DeviceTypeId> ValueType<DeviceTypeId>::read (const script::Expression& e, const Scope& scope, Unit)
 {

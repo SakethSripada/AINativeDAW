@@ -24,7 +24,7 @@ juce::NormalisableRange<float> rangeOf (const dsp::ParameterInfo& p)
 }
 
 //==============================================================================
-DeviceParameter::DeviceParameter (te::Plugin& owner, const dsp::ParameterInfo& p, juce::ValueTree values)
+DeviceParameter::DeviceParameter (te::AutomatableEditItem& owner, const dsp::ParameterInfo& p, juce::ValueTree values)
     : AutomatableParameter (toString (p.id), toString (p.name), owner, rangeOf (p)), info (p)
 {
     // Not undoable here: commands record parameter changes themselves. Only values that differ

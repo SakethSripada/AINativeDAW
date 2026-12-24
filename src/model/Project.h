@@ -72,6 +72,14 @@ public:
 
     te::Plugin* device (int number) const;
 
+    /** The LFOs, envelopes and so on that sit on a track, group or master. */
+    std::vector<te::Modifier*> modulatorsOn (Ref) const;
+    std::vector<te::Modifier*> modulators() const;
+    te::Modifier* modulator (int number) const;
+
+    /** The device or modulator, as something with parameters. */
+    te::AutomatableEditItem* parameterOwner (Ref) const;
+
     //==============================================================================
     notation::Ticks ticksPerBar() const;
     notation::Ticks toTicks (const notation::Position&) const;

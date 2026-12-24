@@ -1,11 +1,12 @@
 #include "Routing.h"
+#include "modulation/Modulator.h"
 #include <set>
 
 namespace daw::commands
 {
 namespace
 {
-/** Tracks whose sound goes straight into this one. No track hears the master, so it can't be in a loop. */
+/** Tracks whose sound goes straight into this one. */
 std::vector<te::Track*> sourcesOf (const Project& project, const te::Track& track, const std::vector<te::Track*>& all)
 {
     std::vector<te::Track*> sources;
@@ -13,6 +14,12 @@ std::vector<te::Track*> sourcesOf (const Project& project, const te::Track& trac
     for (auto* plugin : track.pluginList)
         if (auto* source = te::findTrackForID (project.edit(), plugin->getSidechainSourceID()))
             sources.push_back (source);
+
+    // A device moved by a follower hears what that listens to.
+    for (auto* plugin : track.pluginList)
+        for (auto& follower : modulation::followersOf (*plugin))
+            if (auto* source = te::findTrackForID (project.edit(), follower->sourceTrack()); source != nullptr && source != &track)
+                sources.push_back (source);
 
     for (auto* other : all)
     {
@@ -41,6 +48,7 @@ Status checkForLoops (const Project& project)
 
     const std::function<Status (const te::Track&)> visit = [&] (const te::Track& track) -> Status
     {
+        if (&track == project.edit().getMasterTrack()) return Error { "this would make a feedback loop: a track can't follow the master, which hears every track" };
         if (finished.contains (&track)) return Ok {};
 
         if (const auto start = std::find (path.begin(), path.end(), &track); start != path.end())

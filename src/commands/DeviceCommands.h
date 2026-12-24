@@ -80,6 +80,9 @@ Unit toUnit (dsp::Unit);
     b1.freq. Lists leave these out, so they stay short. */
 bool isRepeat (std::string_view property);
 
+/** A parameter of a device or modulator as a property. */
+PropertyInfo parameterProperty (Kind, const dsp::ParameterInfo&);
+
 /** A device's own parameters as properties. */
 std::vector<PropertyInfo> parameterProperties (const te::Plugin&);
 

@@ -1,4 +1,5 @@
 #include "StemTracks.h"
+#include "modulation/Modulator.h"
 
 namespace daw
 {
@@ -60,6 +61,9 @@ void StemTracks::addSourcesOf (te::Track& track, std::vector<te::Track*>& found)
     for (auto* plugin : track.pluginList)
     {
         if (plugin->getSidechainSourceID().isValid()) add (te::findTrackForID (track.edit, plugin->getSidechainSourceID()));
+
+        for (auto& follower : modulation::followersOf (*plugin))
+            if (auto* source = te::findTrackForID (track.edit, follower->sourceTrack()); source != &track) add (source);
 
         if (const auto* receiver = dynamic_cast<te::AuxReturnPlugin*> (plugin))
             for (auto* other : te::getAllTracks (track.edit))

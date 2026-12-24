@@ -12,7 +12,7 @@ namespace te = tracktion;
 class DeviceParameter final : public te::AutomatableParameter
 {
 public:
-    DeviceParameter (te::Plugin&, const dsp::ParameterInfo&, juce::ValueTree values);
+    DeviceParameter (te::AutomatableEditItem&, const dsp::ParameterInfo&, juce::ValueTree values);
     ~DeviceParameter() override;
 
     const dsp::ParameterInfo& info;

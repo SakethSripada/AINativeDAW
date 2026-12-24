@@ -1,6 +1,7 @@
 #include "Properties.h"
 #include "commands/AudioCommands.h"
 #include "commands/DeviceCommands.h"
+#include "commands/ModulationCommands.h"
 #include "commands/PluginCommands.h"
 #include "model/Clips.h"
 
@@ -137,6 +138,9 @@ std::vector<PropertyInfo> propertiesOf (const Project& project, Ref ref)
     if (ref.kind == Kind::device)
         if (const auto* device = project.device (ref.number))
             for (auto& p : parameterProperties (*device)) result.push_back (std::move (p));
+
+    if (ref.kind == Kind::modulator)
+        for (auto& p : modulatorProperties (project, ref)) result.push_back (std::move (p));
 
     if (ref.kind == Kind::clip && clips::find (project, ref.number).audio != nullptr)
         result.insert (result.end(), audioClipProperties().begin(), audioClipProperties().end());

@@ -25,7 +25,9 @@ private:
     {
         const auto plugin = edit.getMasterVolumePlugin()->itemID == owner ? te::Plugin::Ptr (edit.getMasterVolumePlugin())
                                                                          : edit.getPluginCache().getPluginFor (owner);
-        const auto target = plugin != nullptr ? plugin->getAutomatableParameterByID (parameter) : nullptr;
+        const auto modulator = plugin == nullptr ? te::findModifierForID (edit, owner) : te::Modifier::Ptr();
+        const auto target = plugin != nullptr ? plugin->getAutomatableParameterByID (parameter)
+                          : modulator != nullptr ? modulator->getAutomatableParameterByID (parameter) : nullptr;
 
         if (target == nullptr)
             return false;
