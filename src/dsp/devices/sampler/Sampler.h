@@ -28,6 +28,7 @@ public:
     void reset() override;
     void setParameter (std::size_t index, float value) override;
     void process (Block&) override;
+    double settleSeconds() const override                       { return 0; }
 
     std::span<const MeterInfo> meters() const override;
     float meterValue (std::size_t) const override               { return playhead.load (std::memory_order_relaxed); }

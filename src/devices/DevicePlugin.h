@@ -5,6 +5,7 @@
 #include "devices/NoteOutlet.h"
 #include "devices/SongKey.h"
 #include "dsp/core/Handoff.h"
+#include "dsp/core/Rest.h"
 
 namespace daw::devices
 {
@@ -124,6 +125,8 @@ private:
 
     /** Held while the device is processing or being prepared. The audio thread only ever tries. */
     juce::SpinLock deviceLock;
+    dsp::Rest rest;
+    int heardTexts = 0;                                 // audio thread: how many the device had been given
     NoteInput noteInput;
     NoteOutlet noteOutlet;
     std::vector<dsp::NoteEvent> writtenNotes;           // room for what a note effect plays

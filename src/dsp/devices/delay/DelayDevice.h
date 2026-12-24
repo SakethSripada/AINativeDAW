@@ -28,6 +28,8 @@ public:
     void reset() override;
     void setParameter (std::size_t index, float value) override;
     void process (Block&) override;
+    double settleSeconds() const override                       { return 0; }
+    void skip (int samples) override;
     double tailSeconds() const override;
 
 private:

@@ -2,6 +2,7 @@
 
 #include "base/Result.h"
 #include "dsp/Processor.h"
+#include <atomic>
 #include <condition_variable>
 #include <mutex>
 #include <string>
@@ -27,6 +28,9 @@ public:
     /** What was wrong with the text that is in the project, such as a file that has gone. */
     std::string error (std::size_t index) const;
 
+    /** Goes up with every text the device is given. Any thread. */
+    int numLoaded() const                               { return shared->numLoaded.load (std::memory_order_acquire); }
+
     /** For rendering, which must not start before everything is there. */
     void waitUntilLoaded() const;
 
@@ -44,6 +48,7 @@ private:
         mutable std::mutex mutex;                       // held while installing, so one thread does so at a time
         mutable std::condition_variable finished;
         std::vector<Slot> slots;
+        std::atomic<int> numLoaded { 0 };
 
         void install (std::size_t index, int generation, dsp::DataResult);
     };

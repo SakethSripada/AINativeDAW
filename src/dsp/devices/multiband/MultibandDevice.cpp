@@ -243,4 +243,11 @@ void MultibandDevice::addBand (int index, EffectFrame::Chunk& chunk, const float
     band.level.update (peak, chunk.numSamples);
     band.gainChange.store (-reductions[0][chunk.numSamples - 1], std::memory_order_relaxed);
 }
+
+double MultibandDevice::settleSeconds() const
+{
+    float slowest = 0;
+    for (int band = 0; band < numBands; ++band) slowest = std::max (slowest, value (band, PerBand::release));
+    return settlingReleases * slowest * 0.001 * value (Global::time) * 0.01;
+}
 }

@@ -20,6 +20,7 @@ public:
     void reset() override;
     void setParameter (std::size_t index, float value) override;
     void process (Block&) override;
+    double settleSeconds() const override;
     bool hasSidechain() const override                          { return true; }
     std::span<const MeterInfo> meters() const override          { return multiband::meterTable(); }
     float meterValue (std::size_t) const override;
