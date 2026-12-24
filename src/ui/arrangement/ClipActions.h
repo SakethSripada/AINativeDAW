@@ -18,6 +18,14 @@ public:
     /** Cuts the selected clips at a time, or all clips there if none is selected. */
     void splitAt (Ticks);
 
+    /** The part of a note clip that lies in the bar at this time, or nothing for audio. */
+    std::optional<TimeRange> barIn (int clip, Ticks at) const;
+    /** Cuts that bar out, gives it notes of its own and opens them. */
+    void makeBarDifferent (int clip, Ticks at);
+
+    /** Steps for a clip of a group, notes for any other. */
+    void openEditor (int clip) const;
+
     /** The first and last tick covered by the selected clips. */
     std::optional<TimeRange> extent() const;
 
@@ -44,5 +52,8 @@ private:
     void nudge (Ticks);
     void resize (Ticks);
     void toggleMute();
+    void makeUnique();
+    juce::String positionText (Ticks) const;
+    void select (const commands::Session::Outcome&);
 };
 }

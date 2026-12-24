@@ -21,6 +21,10 @@ inline const juce::Identifier patternRef  { "dawPattern" };     // on clips
 inline const juce::Identifier rootPitch   { "dawRoot" };        // on tracks
 inline const juce::Identifier chokedBy    { "dawChoke" };       // on tracks: the id of the track that cuts them off
 
+// Hearing only some tracks for a while, on the project: the numbers of those, and of the ones that were soloed before.
+inline const juce::Identifier isolated    { "dawIsolated" };
+inline const juce::Identifier solosBefore { "dawSolosBefore" };
+
 // How notes are played off the grid. See model/Feel.h.
 inline const juce::Identifier swing       { "dawSwing" };        // percent: on the project and patterns, and on tracks how much of it they take
 inline const juce::Identifier swingStep   { "dawSwingStep" };    // on the project: ticks
@@ -76,6 +80,7 @@ inline const juce::Identifier loopClip    { "loopClip" };        // the clip, an
 inline const juce::Identifier loopAt      { "loopAt" };
 
 inline const juce::Identifier name        { "name" };
+inline const juce::Identifier color       { "color" };           // on sections
 inline const juce::Identifier owner       { "owner" };
 inline const juce::Identifier channel     { "channel" };
 inline const juce::Identifier start       { "start" };

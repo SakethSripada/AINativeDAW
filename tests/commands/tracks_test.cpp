@@ -1,0 +1,97 @@
+#include "SessionFixture.h"
+#include "model/Patterns.h"
+
+using namespace daw;
+
+namespace
+{
+struct Fixture : test::SessionFixture
+{
+    std::string solos()
+    {
+        std::string text;
+        for (auto* t : session.project().tracks()) if ((bool) t->state[te::IDs::solo]) text += t->getName().toStdString();
+        return text;
+    }
+
+    /** The names in the order of the list, with a dot for each group they are in. */
+    std::string order()
+    {
+        std::string text;
+        for (auto* t : session.project().tracks())
+        {
+            for (auto* p = t->getParentTrack(); p != nullptr; p = p->getParentTrack()) text += ".";
+            text += t->getName().toStdString() + " ";
+        }
+        return text;
+    }
+
+    /** When and how high everything on a track plays. */
+    std::vector<std::tuple<notation::Ticks, notation::Ticks, int, int>> notes (const char* name)
+    {
+        std::vector<std::tuple<notation::Ticks, notation::Ticks, int, int>> list;
+        auto* track = dynamic_cast<te::AudioTrack*> (session.project().track (session.project().find (name, { Kind::track })->number));
+        for (auto& n : patterns::notesOn (*track)) list.push_back ({ n.start, n.end, n.pitch, n.velocity });
+        return list;
+    }
+};
+}
+
+TEST_CASE_METHOD (Fixture, "isolating a track gives back exactly the solos there were", "[tracks]")
+{
+    run ("a = track.add('A'); b = track.add('B'); c = track.add('C'); a.solo = on; b.solo = on");
+    run ("track.isolate(t3)");
+    CHECK (solos() == "C");
+    run ("track.isolate(t3)");
+    CHECK (solos() == "AB");
+
+    // From one to the next, the solos from before the first are remembered.
+    run ("track.isolate(t3)");
+    run ("track.isolate(t1)");
+    CHECK (solos() == "A");
+    run ("track.isolate(t1)");
+    CHECK (solos() == "AB");
+
+    // Solos set by hand in between count.
+    run ("track.isolate(t3)");
+    run ("t2.solo = on");
+    run ("track.isolate(t3)");
+    CHECK (solos() == "C");
+    run ("track.isolate(t3)");
+    CHECK (solos() == "BC");
+
+    run ("track.unsolo()");
+    CHECK (solos().empty());
+    run ("track.isolate(t2)");
+    run ("track.isolate(t2)");
+    CHECK (solos().empty());
+    while (session.canUndo() && session.undoableSteps().size() > 1) REQUIRE (session.undo());
+    CHECK (solos() == "AB");
+}
+
+TEST_CASE_METHOD (Fixture, "ungrouping leaves every track playing what it played", "[tracks]")
+{
+    run ("a = track.add('Kick'); b = track.add('Hat'); g = track.group('Beat', [a, b]); l = track.add('Lead')\n"
+         "p = pattern.add(g, len=1bar, notes='Kick: 1 3\nHat: 1..4.5/.5'); p.swing = 60%\n"
+         "clip.place(p, at=1, len=4bar); m = clip.place(p, at=6, len=2bar, offset=2); clip.add(a, at=9, notes='2'); clip.add(l, at=1, notes='C4@1')");
+    const auto kick = notes ("Kick"), hat = notes ("Hat");
+    REQUIRE (kick.size() > 8);
+    const auto before = state();
+
+    run ("track.ungroup(t3)");
+    CHECK (order() == "Kick Hat Lead ");
+    CHECK (notes ("Kick") == kick);
+    CHECK (notes ("Hat") == hat);
+    REQUIRE (session.undo());
+    CHECK (state() == before);
+    CHECK (contains (errorFrom ("track.ungroup(t4)"), "is not a group"));
+}
+
+TEST_CASE_METHOD (Fixture, "tracks go to the top or the bottom of a group", "[tracks]")
+{
+    run ("a = track.add('A'); b = track.add('B'); g = track.group('G', [a, b]); c = track.add('C')");
+    run ("track.move(t4, in=t3, top=on)");
+    CHECK (order() == "G .C .A .B ");
+    run ("track.move(t4, in=t3)");
+    CHECK (order() == "G .A .B .C ");
+}

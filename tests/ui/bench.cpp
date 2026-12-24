@@ -17,6 +17,7 @@
 #include <numeric>
 
 /** daw_ui_bench shots <folder>     draws the views of a small song at twice the size
+    daw_ui_bench song <folder>      draws the song view while something is done in it, at three sizes
     daw_ui_bench                    times painting of a large project at 1600 x 1000, in both pixel densities
     daw_ui_bench hand               times scrolling, zooming and dragging in that project, a frame at a time
     daw_ui_bench kit                times the shapes of Surface.h that views draw by the hundred
@@ -27,6 +28,7 @@
     Everything is drawn by JUCE's software renderer into an image, as on Linux. Times on a
     screen also have the copying of that image, which isn't measured here. */
 #include "ShellShots.h"
+#include "SongShots.h"
 #include "SoundShots.h"
 
 namespace daw::test
@@ -523,6 +525,13 @@ int saveSoundShots (const juce::File& folder)
     return 0;
 }
 
+int saveSongShots (const juce::File& folder)
+{
+    folder.createDirectory();
+    SongShots ([&] (juce::Component& c, const juce::String& name) { save (c, folder.getChildFile (name + ".png"), 1.0f); }).saveAll();
+    return 0;
+}
+
 int saveShots (const juce::File& folder)
 {
     folder.createDirectory();
@@ -538,7 +547,7 @@ int saveShots (const juce::File& folder)
     auto& w = view.state();
     view.setSize (1600, 1000);
     view.song().viewState().axis = { 57.0 * 15360 / view.song().timeline().getWidth(), 0.0 };
-    view.song().viewState().folded.insert (8);
+    view.song().viewState().folded[8] = true;
     view.song().refresh();
     ui.transport.setPosition (15360 * 26 + 3840 * 2);
     view.frameClock().tick (1.0);
@@ -554,7 +563,7 @@ int saveShots (const juce::File& folder)
 f = device.add(t9, 'filter')
 automation.set(f.cutoff, '1=300Hz~.4 9=6kHz_ 17=900Hz 25=9kHz~-.7 33=1.2kHz 57=4kHz')
 automation.set(master.vol, '1=0dB 53=0dB~.3 57=-60dB'))", {}); ! done) { std::cerr << done.error().message << "\n"; return 1; }
-    view.song().viewState().folded.insert (8);
+    view.song().viewState().folded[8] = true;
     view.song().toggleAutomation (9);
     view.song().showAutomation ({ ui::trackRef (9), "pan" });
     view.song().toggleAutomation (ui::masterChannel);
@@ -619,6 +628,7 @@ int main (int argc, char** argv)
     if (argc == 3 && juce::String (argv[1]) == "shots") return daw::test::saveShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
     if (argc == 2 && juce::String (argv[1]) == "hand") return daw::test::measureByHand();
     if (argc == 3 && juce::String (argv[1]) == "sound") return daw::test::saveSoundShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
+    if (argc == 3 && juce::String (argv[1]) == "song") return daw::test::saveSongShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
     if (argc == 2 && juce::String (argv[1]) == "auditions") return daw::test::measureAuditions();
     if (argc == 2 && juce::String (argv[1]) == "kit") return daw::test::measureKit();
     if (argc == 2 && juce::String (argv[1]) == "devices") return daw::test::measureDevices();

@@ -1,5 +1,6 @@
 #include "Clips.h"
 #include "ClipTakes.h"
+#include <set>
 
 namespace daw::clips
 {
@@ -32,15 +33,45 @@ std::vector<Clip> find (const Project& project, const std::vector<int>& numbers)
     std::vector<Clip> clips;
     for (auto& p : patterns::findPlacements (project, numbers)) clips.push_back (fromNotes (std::move (p)));
 
-    if (std::any_of (clips.begin(), clips.end(), [] (auto& c) { return c.number == 0; }))
-        for (auto* audio : audioclips::all (project))
-            for (std::size_t i = 0; i < numbers.size(); ++i)
-                if (numbers[i] == Project::numberOf (audio->state)) clips[i] = fromAudio (*audio);
+    for (std::size_t i = 0; i < numbers.size(); ++i)
+        if (clips[i].number == 0)
+            for (auto* clip : project.clipsNumbered (numbers[i]))
+                if (auto* audio = dynamic_cast<te::WaveAudioClip*> (clip)) clips[i] = fromAudio (*audio);
 
     return clips;
 }
 
 Clip find (const Project& project, int number)      { return std::move (find (project, std::vector { number }).front()); }
+
+int ownerOf (const Project& project, const Clip& clip)
+{
+    const auto* owner = clip.audio != nullptr ? clip.audio->getTrack() : patterns::ownerOf (project, clip.notes.pattern);
+    return owner != nullptr ? Project::numberOf (owner->state) : 0;
+}
+
+std::vector<int> playingWith (const Project& project, const std::vector<Clip>& clips)
+{
+    // In the engine's own time, because reading every clip of a large song in ticks takes longer than a step of a drag may.
+    std::vector<te::TimeRange> ranges;
+    std::set<int> own, found;
+    std::set<te::Track*> tracks;
+
+    for (auto& c : clips)
+    {
+        own.insert (c.number);
+        std::vector<te::Clip*> parts (c.notes.clips.begin(), c.notes.clips.end());
+        if (c.audio != nullptr) parts.push_back (c.audio);
+        for (auto* part : parts) tracks.insert (part->getTrack());
+        if (! parts.empty()) ranges.push_back (parts.front()->getEditTimeRange());
+    }
+
+    for (auto* track : te::getAudioTracks (project.edit()))
+        for (auto* clip : tracks.count (track) > 0 ? track->getClips() : juce::Array<te::Clip*>())
+            if (const auto range = clip->getEditTimeRange(); std::any_of (ranges.begin(), ranges.end(), [&] (auto& r) { return r.overlaps (range); }))
+                if (const int number = Project::numberOf (clip->state); number != 0 && own.count (number) == 0) found.insert (number);
+
+    return { found.begin(), found.end() };
+}
 
 std::string nameOf (const Clip& clip)
 {

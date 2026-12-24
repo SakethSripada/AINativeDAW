@@ -1,0 +1,96 @@
+#include "ClipEdits.h"
+
+namespace daw::commands
+{
+namespace
+{
+using notation::Ticks;
+
+std::string printAt (const Project& p, Ticks t)     { return notation::printPosition (p.toPosition (t)); }
+
+struct Part { Ticks start = 0, end = 0; };
+
+/** Leaves of a clip only what none of these parts covers. They are in order. */
+Status cutOut (Transaction& t, clips::Clip clip, const std::vector<Part>& covered)
+{
+    for (auto& c : covered)
+    {
+        if (c.end - clip.start < clips::touching || clip.end() - c.start < clips::touching) continue;
+        const bool keepsStart = c.start - clip.start >= clips::touching, keepsEnd = clip.end() - c.end >= clips::touching;
+
+        if (! keepsStart && ! keepsEnd)
+        {
+            t.removed ({ Kind::clip, clip.number });
+            clips::remove (t.project, clip);
+            return Ok {};
+        }
+
+        int rest = clip.number;
+
+        if (keepsStart && keepsEnd)
+        {
+            const auto second = splitClip (t, clip, c.end);
+            if (! second) return second.error();
+            rest = second->number;
+            clip = clips::find (t.project, clip.number);
+        }
+
+        if (keepsStart) trimClip (t, clip, clip.start, c.start);
+        else            trimClip (t, clip, c.end, clip.end());
+        if (! keepsEnd) return Ok {};
+        clip = clips::find (t.project, rest);
+    }
+
+    return Ok {};
+}
+}
+
+void trimClip (Transaction& t, const clips::Clip& clip, Ticks start, Ticks end)
+{
+    clips::trim (t.project, clip, start, end);
+    const auto now = clips::find (t.project, clip.number);
+    const Ref ref { Kind::clip, clip.number };
+
+    if (now.start != clip.start)   t.changed (ref, "start", printAt (t.project, clip.start), printAt (t.project, now.start));
+    if (now.length != clip.length) t.changed (ref, "len", notation::printTicks (clip.length), notation::printTicks (now.length));
+    if (now.start != start || now.end() != end) t.notice (ref.toString() + " stops where its file does, from " + printAt (t.project, now.start) + " to " + printAt (t.project, now.end()));
+}
+
+Result<ClipRef> splitClip (Transaction& t, const clips::Clip& clip, Ticks at)
+{
+    const auto second = clips::copy (t.project, clip, clip.start);
+    if (! second) return Error { "the clip has no track to play on" };
+    clips::trim (t.project, clips::find (t.project, second->number), at, clip.end());
+    trimClip (t, clip, clip.start, at);
+
+    // Sound that goes on across the cut mustn't fade there.
+    if (clip.audio != nullptr)
+    {
+        clip.audio->setFadeOut ({});
+        clips::find (t.project, second->number).audio->setFadeIn ({});
+    }
+
+    t.added (*second);
+    return ClipRef { second->number };
+}
+
+Status settleOver (Transaction& t, const std::vector<ClipRef>& refs, const std::optional<std::string>& over)
+{
+    if (! over || *over == "keep") return Ok {};
+    if (*over != "cut") return Error { "over is cut or keep" };
+
+    std::vector<int> numbers;
+    for (auto ref : refs) numbers.push_back (ref.number);
+    const auto winners = clips::find (t.project, numbers);
+
+    std::map<int, std::vector<Part>> covered;       // by track
+    for (auto& w : winners) covered[clips::ownerOf (t.project, w)].push_back ({ w.start, w.end() });
+    for (auto& [owner, parts] : covered) std::sort (parts.begin(), parts.end(), [] (auto& a, auto& b) { return a.start < b.start; });
+
+    for (auto& clip : clips::find (t.project, clips::playingWith (t.project, winners)))
+        if (const auto parts = covered.find (clips::ownerOf (t.project, clip)); parts != covered.end())
+            if (auto status = cutOut (t, clip, parts->second); ! status) return status;
+
+    return Ok {};
+}
+}

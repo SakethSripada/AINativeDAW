@@ -80,6 +80,7 @@ Project::Project (std::unique_ptr<te::Edit> edit)
     content->state.getOrCreateChildWithName (ids::patterns, nullptr);
     content->state.getOrCreateChildWithName (ids::sections, nullptr);
 
+    clipIndex = std::make_unique<ClipIndex> (*content);
     assignMissingRefs();
     undo().clearUndoHistory();
     playbackUpdater = std::make_unique<PlaybackUpdater> (*content);

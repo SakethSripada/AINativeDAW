@@ -101,6 +101,9 @@ public:
     /** Goes around the clip in the editors, and from then on around whichever is shown there. */
     void loopCurrentClip();
 
+    /** The clip in the editors: the selected one, or else the one of its pattern at the playhead. 0 for none. */
+    int currentClip() const;
+
 private:
     juce::ListenerList<Listener> listeners;
     Tool currentTool = Tool::pointer;
@@ -110,9 +113,6 @@ private:
     void projectPreviewed (const std::vector<commands::Change>&) override;
     void apply (const std::vector<commands::Change>&);
     void selectionChanged() override;
-
-    /** The clip in the editors: the selected one, or else the one of its pattern at the playhead. 0 for none. */
-    int currentClip() const;
 
     JUCE_DECLARE_WEAK_REFERENCEABLE (Workspace)
 
@@ -132,6 +132,8 @@ public:
     Result<typename Command::Out> update (const typename Command::Args& args)       { return workspace.session.updateGesture<Command> (args); }
 
     Status update (const std::vector<commands::Session::PropertyValue>& values)     { return workspace.session.updateGesture (values); }
+
+    Status updateWith (const std::function<Status (commands::Transaction&)>& body)  { return workspace.session.updateGestureWith (body); }
 
     void commit()                           { if (std::exchange (isOpen, false)) workspace.session.commitGesture(); }
     void cancel()                           { if (std::exchange (isOpen, false)) workspace.session.cancelGesture(); }

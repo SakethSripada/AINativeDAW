@@ -30,6 +30,7 @@ instruments and effects, and the interface.
   becomes one named undo step and one revision, or it leaves no trace. The session records
   what changed and who changed it, so an agent can ask what happened since it last looked
   and can't overwrite the user's newer edits unnoticed.
+- A drag that needs several commands runs them in one update with `Session::updateGestureWith`.
 - The interface calls commands with typed arguments through `Session::perform`. Agents send
   a script, a short text with one call or assignment per line:
 
@@ -132,6 +133,21 @@ Scrolling moves those pixels and paints only the strip that came into view. So `
 repaint: whatever changes the content must call `repaint()` for its area. A canvas that uses it is
 opaque and draws at whole pixels (`TimeAxis::pixelAt`). Things that stay in place while the content
 scrolls, such as the name of a long clip, have to be repainted by the canvas.
+
+**The song view.** `ArrangementLayout` says where every row and clip belongs and is known at once after
+an edit. `ClipMotion` only holds the clips that aren't there yet, and `ClipMotion::begin` decides what
+moves, comes or goes from the difference of two layouts, so commands, undo and drags look the same. What
+was cut stays still. Rows glide inside the layout itself, so a point on a row is found where it is seen.
+What a press will do is worked out by the function that does it: `blade::placeIn` gives the line of the
+slice tool and the cut, `ArrangementCanvas::stampAt` the outline of the draw tool and the clip.
+
+**Clips that overlap** both play. Commands leave it at that unless they are given `over=cut`, which the
+interface does for clips that are put somewhere by hand (`settleOver` in `ClipEdits.h`). The layout gives
+clips that overlap a share of the row's height each, and those of folded groups a strip, so that nothing
+plays unseen. Recordings have rules of their own, see below.
+
+**Finding a clip.** `Project::clipsNumbered` looks a clip up in an index that follows the state
+(`ClipIndex.h`). Going through all clips for each step of a drag takes far too long in a large song.
 
 **Selected notes.** A `NoteKey` is pattern, channel, start and pitch. Editors take their notes with
 `Selection::notesIn (pattern, channel)`, never the whole list.

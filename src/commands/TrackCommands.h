@@ -39,19 +39,34 @@ struct TrackGroup
     static Result<Out> run (Transaction&, const Args&);
 };
 
+struct TrackUngroup
+{
+    static constexpr std::string_view id = "track.ungroup";
+    static constexpr std::string_view doc = "Take tracks out of their groups and remove the groups. Clips of a group become clips of each track in it; its fader and devices go.";
+    static constexpr std::string_view example = "a = track.add('Kick'); b = track.add('Clap'); g = track.group('Drums', [a, b]); clip.add(g, at=1, notes='Kick: 1 3'); track.ungroup(g)";
+
+    struct Args { std::vector<TrackRef> groups; };
+    using Out = Ok;
+
+    static constexpr auto args = std::tuple { arg ("groups", &Args::groups, "Groups to dissolve") };
+
+    static Result<Out> run (Transaction&, const Args&);
+};
+
 struct TrackMove
 {
     static constexpr std::string_view id = "track.move";
     static constexpr std::string_view doc = "Move tracks to another place in the list, or into or out of a group.";
     static constexpr std::string_view example = "a = track.add('Kick'); b = track.add('Clap'); track.move(a, after=b)";
 
-    struct Args { std::vector<TrackRef> tracks; std::optional<TrackRef> after, in; };
+    struct Args { std::vector<TrackRef> tracks; std::optional<TrackRef> after, in; std::optional<bool> top = {}; };
     using Out = Ok;
 
     static constexpr auto args = std::tuple {
         arg ("tracks", &Args::tracks, "Tracks to move"),
         arg ("after",  &Args::after,  "Put them below this track, in the same group as it"),
-        arg ("in",     &Args::in,     "Put them last in this group. With neither, they go to the top of the list")
+        arg ("in",     &Args::in,     "Put them last in this group. With neither, they go to the top of the list"),
+        arg ("top",    &Args::top,    "On with in puts them first in the group instead")
     };
 
     static Result<Out> run (Transaction&, const Args&);

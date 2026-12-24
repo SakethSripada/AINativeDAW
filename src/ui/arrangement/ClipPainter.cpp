@@ -69,9 +69,10 @@ void ClipPainter::paintMarks (juce::Graphics& g, const ClipOverview& overview, c
     // every pass would be slow, so passes are skipped.
     const double passWidth = axis.pixels (passLength);
     const Ticks stride = passWidth >= 6.0 ? 1 : (Ticks) std::ceil (6.0 / juce::jmax (0.01, passWidth));
-    const Ticks firstPass = (from - block.start + block.offset) / passLength;
+    const Ticks into = from - block.start + block.offset;           // below 0 while a start moves
+    const Ticks firstPass = into >= 0 ? into / passLength : -((passLength - 1 - into) / passLength);
 
-    for (Ticks pass = firstPass - firstPass % stride; ; pass += stride)
+    for (Ticks pass = firstPass - (firstPass % stride + stride) % stride; ; pass += stride)
     {
         const Ticks passStart = block.start - block.offset + pass * passLength;
         if (passStart >= to) break;
@@ -159,7 +160,7 @@ void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const Arrangemen
     const auto* pattern = scene.pattern (block.pattern);
     const auto* track = scene.track (block.colorOf);
     const auto* clip = block.isAudio ? scene.clip (block.clip) : nullptr;
-    if ((pattern == nullptr && clip == nullptr) || track == nullptr) return;
+    if ((pattern == nullptr && ! block.isAudio) || track == nullptr) return;
 
     const auto& colors = TrackColors::of (track->color);
     const bool isPart = block.type == Type::lane;
@@ -180,7 +181,7 @@ void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const Arrangemen
         g.setColour (mark);
         const auto content = area.withTrimmedTop ((float) bandHeight + 3.0f).withTrimmedBottom (3.0f);
         const bool showsHandles = clip != nullptr && style.isHovered && area.getHeight() >= 32.0f && area.getWidth() >= 60.0f;
-        juce::String title = clip != nullptr ? clip->audio->name : pattern->name;
+        juce::String title = clip != nullptr ? clip->audio->name : pattern != nullptr ? pattern->name : juce::String();      // audio that was just deleted
 
         if (clip != nullptr)
         {
@@ -189,7 +190,7 @@ void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const Arrangemen
             else if (entry.waveform != nullptr && area.getHeight() >= (float) clipHeightForBody) paintWaveform (g, *clip->audio, *entry.waveform, block, content, axis, visible);
             if (area.getHeight() >= 32.0f) paintFades (g, block, area, content, axis, showsHandles);
         }
-        else if (area.getHeight() >= (float) clipHeightForBody || isPart)
+        else if (pattern != nullptr && (area.getHeight() >= (float) clipHeightForBody || isPart))
         {
             paintMarks (g, overviewOf (*pattern, block.channel), block, pattern->length, content, axis, visible);
         }
@@ -220,6 +221,7 @@ void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const Arrangemen
                 drawText (g, "Take " + juce::String (block.take.chosen) + " of " + juce::String (block.take.count), TextStyle::small, takes, juce::Justification::centred);
             }
 
+            if (block.isLinked && name.getWidth() >= 30) drawIcon (g, Icon::link, name.removeFromLeft (13).withTrimmedRight (3).toFloat(), 10.0f);
             if (name.getRight() > visible.getX() && name.getX() < visible.getRight()) drawText (g, title, TextStyle::smallStrong, name);
         }
     }

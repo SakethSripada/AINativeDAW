@@ -6,9 +6,16 @@ namespace daw::commands
 {
 namespace
 {
-struct Content { bool notes = false, audio = false; };
+int numberOfParent (const te::Track& t)
+{
+    const auto* parent = t.getParentTrack();
+    return parent != nullptr ? Project::numberOf (parent->state) : 0;
+}
 
-/** What the clips play on each track. The clips of a group play on all of its lanes. */
+bool isMuted (const te::Track& t)       { return t.state[te::IDs::mute]; }
+bool isSoloed (const te::Track& t)      { return t.state[te::IDs::solo]; }
+}
+
 std::map<int, Content> contentOf (const Project& p)
 {
     std::map<int, Content> found;
@@ -25,16 +32,6 @@ std::map<int, Content> contentOf (const Project& p)
             if (! notes.empty()) found[channel].notes = true;
 
     return found;
-}
-
-int numberOfParent (const te::Track& t)
-{
-    const auto* parent = t.getParentTrack();
-    return parent != nullptr ? Project::numberOf (parent->state) : 0;
-}
-
-bool isMuted (const te::Track& t)       { return t.state[te::IDs::mute]; }
-bool isSoloed (const te::Track& t)      { return t.state[te::IDs::solo]; }
 }
 
 bool isDown (const te::VolumeAndPanPlugin& fader)
@@ -63,12 +60,11 @@ std::set<int> silencedBySolo (const Project& p)
     return silenced;
 }
 
-std::map<int, Silence> silentTracks (const Project& p)
+std::map<int, Silence> silentTracks (const Project& p, const std::map<int, Content>& content)
 {
     using Cause = Silence::Cause;
     const auto tracks = p.tracks();
     const auto silenced = silencedBySolo (p);
-    const auto content = contentOf (p);
     std::map<int, Silence> found;
 
     const auto soloed = std::find_if (tracks.begin(), tracks.end(), [] (auto* t) { return isSoloed (*t); });
