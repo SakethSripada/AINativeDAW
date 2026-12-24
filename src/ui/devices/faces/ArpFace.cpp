@@ -45,7 +45,7 @@ ArpStepRow::ArpStepRow (ShownDevice& d, ArpSteps& s)
     kinds.onChange = [this] (int kind) { steps.setChosen ([kind] (Step& step) { step.kind = (Kind) kind; }); };
 
     add (whole ("Key", 1, 16, 1), [] (Step& step, double v) { step.key = juce::roundToInt (v) - 1; });
-    add (whole ("Octave", -4, 4, 0), [] (Step& step, double v) { step.octave = juce::roundToInt (v); });
+    add (whole ("Octave", -3, 3, 0), [] (Step& step, double v) { step.octave = juce::roundToInt (v); });
     add (whole ("Velocity", 5, 127, 100, " %"), [] (Step& step, double v) { step.velocity = (float) v * 0.01f; });
     add (whole ("Strikes", 1, 8, 1), [] (Step& step, double v) { step.times = juce::roundToInt (v); });
     add (whole ("Chance", 1, 100, 100, " %"), [] (Step& step, double v) { step.chance = (float) v * 0.01f; });
@@ -117,8 +117,8 @@ ArpFace::ArpFace (std::unique_ptr<ShownDevice> d)
     {
         // Lengths come in threes: triplet, even and dotted.
         constexpr std::array places { 1, 2, 0 };
-        const int now = device.choice ("rate"), wanted = now - now % 3 + places[(std::size_t) kind];
-        device.set ("rate", juce::jmin ((double) wanted, (double) device.info (device.indexOf ("rate")).max));
+        const int now = device.choice ("rate"), wanted = now - now % 3 + places[(std::size_t) kind], longest = juce::roundToInt (device.info (device.indexOf ("rate")).max);
+        device.set ("rate", (double) (wanted > longest ? wanted - 3 : wanted));
     };
 }
 

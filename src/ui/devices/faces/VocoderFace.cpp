@@ -57,6 +57,12 @@ void VocoderFace::layOut (Page page, juce::Point<int> size)
     putKnobs ({ 240, 454, 580, 0 }, Knob::Size::normal, { "octave", "detune", "noise", "glide" });
 }
 
+/** Some are set in the picture. */
+bool VocoderFace::isOnSimplePage (std::string_view id, const std::vector<std::string>& shown) const
+{
+    return id == "low" || id == "high" || DeviceFace::isOnSimplePage (id, shown);
+}
+
 void VocoderFace::refresh()
 {
     DeviceFace::refresh();

@@ -86,6 +86,12 @@ void SaturatorFace::layOut (Page page, juce::Point<int> size)
     putKnobs ({ 456, 386, 288, 0 }, Knob::Size::medium, { "lowLimit", "highLimit" });
 }
 
+/** Some are set in the picture. */
+bool SaturatorFace::isOnSimplePage (std::string_view id, const std::vector<std::string>& shown) const
+{
+    return id == "ceiling" || DeviceFace::isOnSimplePage (id, shown);
+}
+
 void SaturatorFace::refresh()
 {
     DeviceFace::refresh();

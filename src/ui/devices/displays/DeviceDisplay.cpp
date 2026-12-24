@@ -24,7 +24,9 @@ std::optional<DeviceDisplay::Handle> DeviceDisplay::handleAt (juce::Point<float>
     {
         // Points come before lines, which would otherwise cover them.
         const float d = h.isLine ? std::abs (h.at.x - p.x) + 6.0f : h.isLevel ? std::abs (h.at.y - p.y) + 4.0f : h.at.getDistanceFrom (p);
-        if (d >= distance) continue;
+        // Of two levels in one place, the later one is taken from below.
+        const bool isBelow = h.isLevel && nearest && nearest->isLevel && std::abs (nearest->at.y - h.at.y) < 1.0f && p.y >= h.at.y;
+        if (d >= distance && ! (isBelow && d < 12.0f)) continue;
         distance = d;
         nearest = h;
     }

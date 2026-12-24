@@ -13,6 +13,7 @@ public:
 
     juce::Point<int> windowSize() const override        { return { 840, 540 }; }
     int dockedWidth() const override                    { return 540; }
+    bool isOnSimplePage (std::string_view id, const std::vector<std::string>& shown) const override;
     void refresh() override;
 
 private:

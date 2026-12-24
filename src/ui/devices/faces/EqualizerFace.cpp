@@ -5,6 +5,7 @@ namespace daw::ui
 EqualizerFace::EqualizerFace (std::unique_ptr<ShownDevice> d) : DeviceFace (std::move (d))
 {
     for (auto* c : std::initializer_list<juce::Component*> { &graph, &tabs, &previous, &next, &another, &rangeChoice, &compare }) addAndMakeVisible (c);
+    graph.onBandChosen = [this] { showCard(); };        // at once, since a turn of the wheel goes on to the card
     graph.onWheel = [this] (auto& e, auto& details) { if (card != nullptr) card->wheel (e, details); };
     tabs.onChoose = [this] (int band) { graph.setCurrentBand (band); };
     tabs.onAdd = another.onClick = [this] { graph.addBand(); };
@@ -77,6 +78,8 @@ void EqualizerFace::updateComparable()
 /** Made anew for each band, because a control belongs to one setting. */
 void EqualizerFace::showCard()
 {
+    if ((card != nullptr ? card->band : -1) == graph.currentBand()) return;
+    ValueControl::finishWheelEdit();                    // a knob that goes away can't end it anymore
     card.reset();
     if (graph.currentBand() >= 0)
     {
@@ -135,7 +138,6 @@ void EqualizerFace::refresh()
 {
     updateComparable();
     graph.refresh();                                    // may choose another band
-    if ((card != nullptr ? card->band : -1) != graph.currentBand()) showCard();
     DeviceFace::refresh();
     setUsed ("linearPhaseLength", device.isOn ("phase"));
 

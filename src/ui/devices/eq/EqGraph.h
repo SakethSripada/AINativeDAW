@@ -14,6 +14,7 @@ class EqGraph final : public juce::Component, public HintSource, public KeepsPic
 public:
     explicit EqGraph (ShownDevice&);
 
+    std::function<void()> onBandChosen;
     std::function<void (const juce::MouseEvent&, const juce::MouseWheelDetails&)> onWheel;      // over the current band
 
     int currentBand() const                             { return current; }         // from 0, or -1

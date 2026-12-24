@@ -20,8 +20,7 @@ private:
     void draw (juce::Graphics&) override;
 };
 
-/** What the clipper makes of a wave that rises from silence to above full scale, with points for the input and for
-    how round the corner is. */
+/** What the clipper makes of a wave that rises from silence to above full scale, with a point for the input. */
 class ClipperCurve final : public DeviceDisplay
 {
 public:

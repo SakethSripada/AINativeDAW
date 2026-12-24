@@ -33,6 +33,7 @@ private:
     Page page = Page::simple;
     int number = 0, count = 0;
     juce::String zone, effect, reaction;
+    bool isOn = false;
     ParameterChoice typeMenu;                           // in the chain, where the pictures have no room
     SidechainChoice sidechain { device, {}, "Choose a track" };
     bool isExternal = false;
@@ -41,8 +42,5 @@ private:
     std::string idOf (const char* parameter) const      { return EqGraph::idOf (band, parameter); }
     void show (const char* parameter, juce::Rectangle<int> area);
     void showKnob (const char* parameter, int centerX, int nameLine, int width);
-    void placeSimple();
-    void placeFull();
-    void placeDocked();
 };
 }
