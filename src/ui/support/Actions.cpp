@@ -53,7 +53,7 @@ const std::vector<ActionInfo>& allActions()
 
         { Action::newSection,        "New section",          "Track",   { key ('m', shift) }, true },
 
-        { Action::newPattern,        "New pattern",          "Pattern", { key ('p', ctrl | shift) } },
+        { Action::newPattern,        "New clip",             "Pattern", { key ('p', ctrl | shift) } },
         { Action::duplicatePattern,  "Duplicate pattern",    "Pattern", {} },
         { Action::renamePattern,     "Rename pattern",       "Pattern", {} },
         { Action::makeUnique,        "Make clips unique",    "Pattern", { key ('u', ctrl | shift) } },

@@ -316,8 +316,7 @@ void ArrangementCanvas::mouseDoubleClick (const juce::MouseEvent& e)
     if (const auto hit = layout.hitTest (p, state.axis))
     {
         const auto* pattern = workspace.scene.pattern (hit.block->pattern);     // none for audio, which the notes editor shows too
-        const auto* owner = pattern != nullptr ? workspace.scene.track (pattern->owner) : nullptr;
-        Destination to { .view = owner != nullptr && owner->isGroup ? View::steps : View::notes, .track = row->track, .clip = hit.block->clip };
+        Destination to { .view = workspace.viewFor (row->track), .track = row->track, .clip = hit.block->clip };
         if (const auto* clip = workspace.scene.clip (hit.block->clip); clip != nullptr && pattern != nullptr)
         {
             // Where the pointer is in the clip, or what is heard while it plays.
@@ -327,11 +326,15 @@ void ArrangementCanvas::mouseDoubleClick (const juce::MouseEvent& e)
         return workspace.open (to);
     }
 
-    if (auto added = makeDrawDrag (*this, row->track, state.axis.toTicks (e.x), false))
+    const auto area = newClipArea();
+    const bool isOnNewClip = area && area->contains (e.position);
+    if (auto added = isOnNewClip ? nullptr : makeDrawDrag (*this, row->track, state.axis.toTicks (e.x), false))
     {
         added->move (e);
         added->finish();
     }
+
+    workspace.open ({ .view = workspace.viewFor (row->track) });
 }
 
 //==============================================================================
@@ -357,6 +360,7 @@ Hint ArrangementCanvas::hintAt (juce::Point<int> p, juce::ModifierKeys mods)
         const auto* track = row != nullptr ? scene.track (row->track) : nullptr;
         const auto subject = (track != nullptr ? track->name + ", " : juce::String()) + "bar " + time;
         if (track == nullptr)                       return { subject, {} };
+        if (const auto area = newClipArea(); area && area->contains (p.toFloat())) return { subject, { { "Double click", "Write in it" } } };
         if (mods.isCommandDown())                   return { subject, { { "Drag", "Select" }, { "Wheel", "Zoom" } } };
         if (workspace.tool() == Tool::draw)         return { subject, { { "Click", "Add clip" }, { "Drag", "Set length" }, { "Alt", "Ignore grid" } } };
         return { subject, { { "Double click", "New clip" }, { "Drag", "Select" }, { "Ctrl wheel", "Zoom" }, { "Middle drag", "Pan" } } };

@@ -10,7 +10,7 @@ namespace daw::ui
 /** Puts a preset in the place of a device: into it if it is of that kind, or as the track's new instrument. */
 bool usePreset (Workspace&, int device, const PresetShelf::Entry&);
 
-/** The presets that could take a device's place: categories on the left, and what is in the chosen one on the right.
+/** The presets that could take a device's place, or without a device those that play notes: categories on the left, and what is in the chosen one on the right.
     Choosing one plays it without changing the project; Return or a double click uses it. */
 class PresetPicker final : public juce::Component
 {
@@ -20,6 +20,10 @@ public:
 
     std::function<void()> onClose;
     std::function<void()> onSave;           // save what the device is set to now
+    std::function<bool (const PresetShelf::Entry&)> onUse;      // in place of putting it where the device is; false keeps this open
+
+    /** An action below the list in place of saving, which needs a device. */
+    void setOther (const juce::String& text, std::function<void()>);
 
     void searchFor (const juce::String&);
     void chooseCategory (const std::string& id);
@@ -93,6 +97,6 @@ private:
     void drawPreset (int row, juce::Graphics&, juce::Rectangle<int>, bool isSelected);
 };
 
-/** Opens the picker below a button. */
-void showPresetPicker (Workspace&, int device, juce::Component& below);
+/** Opens the picker below a button, or below a part of something larger. */
+void showPresetPicker (Workspace&, int device, juce::Component& below, std::optional<juce::Rectangle<int>> part = {});
 }

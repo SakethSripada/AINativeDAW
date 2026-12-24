@@ -6,7 +6,7 @@
 /** What can be done to the devices of a chain, for every view that shows one. */
 namespace daw::ui
 {
-/** Adds a device and selects it. It goes behind `after`, or if that is 0 where it makes sense. */
+/** Adds a device and shows it, or for an instrument the editor to play it from. It goes behind `after`, or if that is 0 where it makes sense. */
 void addDevice (Workspace&, int channel, const commands::DeviceTypeId&, int after = 0);
 
 /** Moves a device, or a copy of it, to a place counted in the chain as it is shown now. */

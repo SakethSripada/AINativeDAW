@@ -16,6 +16,7 @@ public:
 
     std::function<void()> onChange;                     // recording, arming, or one of the choices below
     std::function<void (const Error&)> onProblem;
+    std::function<void (int clip)> onRecorded;          // to show it, if it is only one
 
     //==============================================================================
     /** Starts recording at the playhead, or stops and keeps what was played. */

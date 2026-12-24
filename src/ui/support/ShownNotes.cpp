@@ -5,21 +5,10 @@ namespace daw::ui
 {
 void ShownNotes::update()
 {
-    const auto& scene = workspace.scene;
-    const auto& selection = workspace.selection;
-    patternNumber = scene.pattern (selection.pattern()) != nullptr ? selection.pattern() : 0;
+    const auto& target = workspace.target();
+    patternNumber = target.pattern;
     trackNumber = workspace.currentLane();
-
-    // The selected clip, or else the one that was shown, or else the one at the playhead or the last before it.
-    const auto playsIt = [&] (int number) { const auto* c = scene.clip (number); return c != nullptr && c->pattern == patternNumber; };
-    const auto& chosen = selection.clips();
-    if (patternNumber == 0) { clipNumber = 0; return; }
-    if (const auto c = std::find_if (chosen.begin(), chosen.end(), playsIt); c != chosen.end()) { clipNumber = *c; return; }
-    if (playsIt (clipNumber)) return;
-
-    clipNumber = 0;
-    for (auto& c : scene.clipList())
-        if (c.pattern == patternNumber && (clipNumber == 0 || c.start <= workspace.transport.position())) clipNumber = c.number;
+    clipNumber = target.clip;
 }
 
 const NoteList& ShownNotes::notes() const

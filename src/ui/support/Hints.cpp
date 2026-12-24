@@ -63,7 +63,7 @@ void Hints::frame (double)
     const auto before = std::exchange (last, now);
 
     // Filled, and not only left for another pattern.
-    if (now.pattern == before.pattern)
+    if (workspace.isSameClip (before.pattern, now.pattern))
     {
         if (before.isPatternEmpty && ! now.isPatternEmpty) finish (current == Topic::nothingToHear ? Topic::nothingToHear : Topic::placeHits);
         if (now.channel == before.channel && before.isLaneEmpty && ! now.isLaneEmpty) finish (Topic::addNote);

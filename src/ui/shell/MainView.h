@@ -60,6 +60,7 @@ public:
     void paint (juce::Graphics& g) override     { g.fillAll (color::ground); }
     void resized() override;
     void hint (const juce::String& text, bool isProblem) override       { hints.say (text, isProblem); }
+    void pick (const PickerRequest&) override;
 
     /** Gives the keyboard to the pane that had it last. */
     void takeFocus()                                    { focus (focused); }
@@ -177,6 +178,7 @@ private:
     void dockChanged();
     void showEditor (Editor, bool shouldMaximize);
     void go (const Destination&, bool toFront);
+    void pickSound (const PickerRequest&, juce::Rectangle<int> from);
     bool canPerform (Action) const;
     bool performTransport (Action);
     bool performView (Action);

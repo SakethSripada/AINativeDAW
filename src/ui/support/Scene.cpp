@@ -412,12 +412,14 @@ int Scene::channelOf (int number) const
 
 const PatternItem* Scene::pattern (int number) const
 {
+    if (number == newNumber) return added ? &added->second : nullptr;
     const auto place = patternPlaces.find (number);
     return place != patternPlaces.end() ? &patternItems[place->second] : nullptr;
 }
 
 const ClipItem* Scene::clip (int number) const
 {
+    if (number == newNumber) return added ? &added->first : nullptr;
     const auto place = clipPlaces.find (number);
     return place != clipPlaces.end() ? &clipItems[place->second] : nullptr;
 }
@@ -430,6 +432,8 @@ const SectionItem* Scene::section (int number) const
 
 const ClipItem* Scene::clipAt (int patternNumber, Ticks t) const
 {
+    if (const auto* c = clip (newNumber); patternNumber == newNumber) return c != nullptr && c->start <= t && t < c->end() ? c : nullptr;
+
     for (auto& c : clipItems)
         if (c.pattern == patternNumber && c.start <= t && t < c.end())
             return &c;
@@ -446,7 +450,7 @@ Ticks Scene::length() const
 
 notation::BarMap Scene::barsIn (int pattern) const
 {
-    const ClipItem* first = nullptr;
+    const ClipItem* first = pattern == newNumber ? clip (newNumber) : nullptr;
     for (auto& c : clipItems) if (c.pattern == pattern && pattern != 0 && (first == nullptr || c.start < first->start)) first = &c;
     return notation::BarMap ({ { 1, barMap.at (first != nullptr ? first->start : 0).meter } });
 }

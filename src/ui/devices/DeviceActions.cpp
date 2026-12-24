@@ -15,8 +15,9 @@ void addDevice (Workspace& w, int channel, const commands::DeviceTypeId& type, i
     if (after != 0) args.after = DeviceRef { after };
     const auto added = w.perform<commands::DeviceAdd> (args);
     if (! added) return;
-    if (w.selection.track() != channel) w.selectTrack (channel);
-    w.selection.setDevice (added->number);
+    const auto* d = w.scene.device (added->number);
+    const bool isPlayed = d != nullptr && d->isInstrument;
+    w.open ({ .view = isPlayed ? w.viewFor (channel) : View::sound, .track = channel, .device = added->number });
 }
 
 void placeDevice (Workspace& w, int device, int channel, int index, bool shouldCopy)

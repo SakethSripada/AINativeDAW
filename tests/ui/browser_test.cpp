@@ -544,3 +544,47 @@ TEST_CASE ("in a narrow browser the name keeps its room beside the words about i
     for (int x = 0; x < 80; ++x) for (int y = 0; y < 22; ++y) isSame = isSame && wide.getPixelAt (x, y) == narrow.getPixelAt (x, y);
     CHECK (isSame);
 }
+
+TEST_CASE ("nothing in the browser takes something away by Enter or a double click", "[ui][browser][open]")
+{
+    BrowserFixture f ("b = track.add('Bass'); device.add(b, 'wavetable'); clip.add(b, at=1, len=1bar, notes='C2@1')");
+    auto& list = f.browser().rows();
+    const auto state = [&] { return f.session.project().edit().state.toXmlString(); };
+
+    for (auto* name : { "Glass Bell", "kick_dusty_01", "keys_loop", "Reverb" })
+    {
+        INFO (name);
+        f.item (name);
+        const auto before = state();
+        auto* model = list.getListBoxModel();
+        list.selectRow (0);
+        CHECK (state() == before);                      // a click only plays it
+
+        for (bool isEnter : { true, false })
+        {
+            if (isEnter) model->returnKeyPressed (0); else model->listBoxItemDoubleClicked (0, f.event (list, {}, {}, juce::ModifierKeys::leftButtonModifier, 2));
+            INFO (f.said);
+            CHECK (f.said.isEmpty());
+            CHECK (state() != before);
+            CHECK (f.instruments (1) == std::vector<std::string> { "wavetable" });
+            CHECK (f.clipsOn (1) == 1);
+            f.view->perform (Action::undo);
+            CHECK (state() == before);
+        }
+    }
+}
+
+TEST_CASE ("a drum from the browser joins the drums, and an instrument goes to an empty track", "[ui][browser][open]")
+{
+    BrowserFixture f ("k = track.add('Kick'); device.add(k, 'drum'); g = track.group('Drums', [k]); track.add('Lead')");
+    auto& w = f.view->state();
+    w.selectTrack (3);
+    f.browser().rows().getListBoxModel()->returnKeyPressed ((f.item ("Glass Bell"), 0));
+    CHECK (f.instruments (3) == std::vector<std::string> { "wavetable" });
+
+    f.browser().rows().getListBoxModel()->returnKeyPressed ((f.item ("snare_tight"), 0));
+    const auto* added = w.scene.track (w.selection.track());
+    REQUIRE (added != nullptr);
+    CHECK (added->parent == 2);
+    CHECK (f.view->editors().current() == Editor::steps);
+}

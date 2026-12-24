@@ -81,6 +81,7 @@ private:
     void updateGrids();
 
     void sceneChanged (int parts) override;
+    void targetChanged() override           { canvas.repaint(); }
     void toolChanged() override;
     void marksChanged() override;
     void selectionChanged() override;

@@ -21,15 +21,19 @@ std::optional<juce::String> intoDevice (const Workspace&, int device, const Brow
 /** An effect goes behind `after`, or first if that is 0. Everything else as onTrack. Takes the master too. */
 std::optional<juce::String> inChain (const Workspace&, int channel, int after, const BrowserItems&);
 
-/** New tracks that play the items, in a group if one is given. Nothing for effects. */
-std::optional<juce::String> onNewTracks (const Workspace&, const BrowserItems&, int group = 0);
+/** New tracks that play the items, in a group if one is given, or below another track. Nothing for effects. */
+std::optional<juce::String> onNewTracks (const Workspace&, const BrowserItems&, int group = 0, int below = 0);
 
 /** Clips of audio and MIDI files at a time on a track, or on new ones if that is 0. Nothing if there is
     anything else among the items, or the track is a group. */
-std::optional<juce::String> asClips (const Workspace&, int track, Ticks at, const BrowserItems&);
+std::optional<juce::String> asClips (const Workspace&, int track, Ticks at, const BrowserItems&, int below = 0);
 
-/** Runs one of these as one undo step, and selects the first track it made, so that what is chosen next goes there.
-    False if it couldn't be done. */
+/** Adds an item without being told where, and takes nothing away: a sound on a new track below the current one, or on
+    that if it has none yet; a single drum with the other drums; an effect at the end of the current track. Nothing if
+    that needs a track. */
+std::optional<juce::String> anywhere (const Workspace&, const BrowserItem&);
+
+/** Runs one of these as one undo step, and goes to what it made. False if it couldn't be done. */
 bool run (Workspace&, const juce::String& label, const juce::String& script);
 
 /** How long the clip of a sound will be, as far as that is known, or 0. */

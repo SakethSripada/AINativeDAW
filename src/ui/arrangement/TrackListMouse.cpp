@@ -1,6 +1,6 @@
 #include "TrackList.h"
 #include "commands/TrackCommands.h"
-#include "ui/devices/DevicePicker.h"
+#include "ui/support/WindowServices.h"
 #include "ui/support/CanvasDrag.h"
 #include "ui/support/Actions.h"
 #include "ui/support/TrackMenu.h"
@@ -220,7 +220,7 @@ void TrackList::cure (int number)
 
     switch (why.cause)
     {
-        case Cause::noInstrument:   showDevicePicker (workspace, *this, placesOf (*row, *t).silence, number); break;
+        case Cause::noInstrument:   servicesOf (*this).pick ({ .what = PickerRequest::What::changeSound, .track = number, .from = localAreaToGlobal (placesOf (*row, *t).silence) }); break;
         case Cause::pluginMissing:  workspace.open ({ .view = View::sound }); break;
         case Cause::muted:          workspace.setProperty (trackRef (why.by != 0 ? why.by : number), "mute", "off"); break;
         case Cause::otherSoloed:    unsoloAll(); break;

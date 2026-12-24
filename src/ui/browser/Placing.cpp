@@ -1,6 +1,7 @@
 #include "Placing.h"
 #include "base/Text.h"
 #include "commands/PresetCommands.h"
+#include "commands/TrackSound.h"
 #include "devices/DevicePlugin.h"
 #include "model/MidiFiles.h"
 #include "notation/Time.h"
@@ -40,6 +41,33 @@ juce::String addTo (const juce::String& track, const BrowserItem& item, int root
 juce::String soundOf (const BrowserItem& item)
 {
     return quoted (toJuce (item.device) + (item.kind == BrowserItem::Kind::preset ? "/" + item.name : juce::String()));
+}
+
+/** Below a track, or below the whole group that it is in. */
+juce::String behind (const Workspace& w, int track)
+{
+    const auto* t = w.scene.track (track);
+    while (t != nullptr && t->parent != 0) t = w.scene.track (t->parent);
+    return t != nullptr ? ", after=" + toJuce (trackRef (t->number).toString()) : juce::String();
+}
+
+commands::TrackKind kindOf (const Workspace& w, int track)
+{
+    const auto* t = w.session.project().track (track);
+    return t != nullptr ? commands::kindOf (w.session.project(), *t) : commands::TrackKind::empty;
+}
+
+/** The group that a single drum joins: the current one, or the only one there is. 0 if several could be meant. */
+int drumGroup (const Workspace& w)
+{
+    const auto isDrums = [&] (const TrackItem* t) { return t != nullptr && t->isGroup && kindOf (w, t->number) == commands::TrackKind::drums; };
+    const auto* t = w.scene.track (w.selection.track());
+    if (isDrums (t)) return t->number;
+    if (t != nullptr && isDrums (w.scene.track (t->parent))) return t->parent;
+
+    std::vector<int> found;
+    for (auto& each : w.scene.trackList()) if (isDrums (&each)) found.push_back (each.number);
+    return found.size() == 1 ? found.front() : 0;
 }
 
 bool makesSound (const BrowserItem& item)           { return item.kind == BrowserItem::Kind::sound || item.isInstrument; }
@@ -166,7 +194,7 @@ std::optional<juce::String> inChain (const Workspace& w, int channel, int after,
     return script + (after != 0 ? "device.move(added, after=" + toJuce (Ref { Kind::device, after }.toString()) + ")\n" : "device.move(added, on=" + name + ")\n");
 }
 
-std::optional<juce::String> onNewTracks (const Workspace& w, const BrowserItems& items, int group)
+std::optional<juce::String> onNewTracks (const Workspace& w, const BrowserItems& items, int group, int below)
 {
     if (items.empty() || ! std::all_of (items.begin(), items.end(), makesSound)) return {};
     juce::String script;
@@ -177,6 +205,7 @@ std::optional<juce::String> onNewTracks (const Workspace& w, const BrowserItems&
         const auto track = "track" + juce::String (++n);
         script << track << (item.isInstrument ? " = sound.add(" + soundOf (item) : " = track.add(" + quoted (item.name));
         if (group != 0 && w.scene.track (group) != nullptr) script << ", in=" << toJuce (trackRef (group).toString());
+        else script << behind (w, below);
         script << ")\n";
         if (! item.isInstrument) script << addTo (track, item, 60, "device" + juce::String (n));
     }
@@ -184,7 +213,7 @@ std::optional<juce::String> onNewTracks (const Workspace& w, const BrowserItems&
     return script;
 }
 
-std::optional<juce::String> asClips (const Workspace& w, int track, Ticks at, const BrowserItems& items)
+std::optional<juce::String> asClips (const Workspace& w, int track, Ticks at, const BrowserItems& items, int below)
 {
     if (items.empty() || ! std::all_of (items.begin(), items.end(), [] (auto& i) { return i.kind == BrowserItem::Kind::sound || i.kind == BrowserItem::Kind::midi; })) return {};
     if (const auto* t = w.scene.track (track); track != 0 && (t == nullptr || t->isGroup)) return {};
@@ -208,7 +237,7 @@ std::optional<juce::String> asClips (const Workspace& w, int track, Ticks at, co
         if (++n > 1 || track == 0)
         {
             name = "track" + juce::String (n);
-            script << name << " = track.add(" << quoted (item.name) << ")\n";
+            script << name << " = track.add(" << quoted (item.name) << behind (w, below) << ")\n";
         }
 
         script << addClip (w, name, at, item, "clip" + juce::String (n));
@@ -217,11 +246,24 @@ std::optional<juce::String> asClips (const Workspace& w, int track, Ticks at, co
     return script;
 }
 
+std::optional<juce::String> anywhere (const Workspace& w, const BrowserItem& item)
+{
+    using Kind = commands::TrackKind;
+    const int track = w.selection.track();
+    const bool isSound = item.kind == BrowserItem::Kind::sound;
+
+    if (item.kind == BrowserItem::Kind::midi || (isSound && item.facts.isLoop))
+        return asClips (w, 0, w.scene.bars().snapDown (w.transport.position(), w.scene.bar()), { item }, track);
+    if (! makesSound (item)) return onTrack (w, track, { item });
+    if (w.scene.track (track) != nullptr && kindOf (w, track) == Kind::empty) return onTrack (w, track, { item });
+    return onNewTracks (w, { item }, isSound ? drumGroup (w) : 0, track);
+}
+
 bool run (Workspace& w, const juce::String& label, const juce::String& script)
 {
     const auto done = w.run (label, script);
     if (! done) return false;
-    if (const auto made = done->bindings.find ("track1"); made != done->bindings.end()) w.selectTrack (made->second.number);
+    w.openAdded (done->changes);
     return true;
 }
 

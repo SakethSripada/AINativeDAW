@@ -189,7 +189,10 @@ void MainView::go (const Destination& d, bool toFront)
         const auto e = (Editor) (place - editors.begin());
         if (toFront) dock.show (e);
         pane = dock.current() == e ? dock.currentPane() : nullptr;
-        arrangement.reveal ({ .track = d.track });
+
+        // The song shows it too, where it is and what it belongs to.
+        const auto* clip = workspace.scene.clip (d.clip);
+        arrangement.reveal ({ .track = d.track, .range = clip != nullptr ? std::optional (TimeRange { clip->start, clip->end() }) : std::nullopt });
     }
 
     if (pane == nullptr) return;

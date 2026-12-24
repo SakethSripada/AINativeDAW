@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ui/audio/AudioView.h"
-#include "ui/controls/EmptyState.h"
+#include "ui/controls/EmptyEditor.h"
 #include "ui/controls/PatternBar.h"
 #include "ui/controls/SwingButton.h"
 #include "ui/controls/TimeRuler.h"
@@ -61,7 +61,7 @@ private:
     EmptyState empty;
     AudioView audio;
     juce::Rectangle<int> magnetArea;
-    int shownPattern = -1, shownTrack = -1;
+    int shownPattern = 0, shownTrack = 0;
     Ticks shownEnd = -1;
 
     /** Where each lane of each pattern was looked at last, by pattern and track. */
@@ -101,6 +101,7 @@ private:
     void locate (Ticks);
 
     void sceneChanged (int parts) override;
+    void targetChanged() override           { update(); }
     void marksChanged() override            { canvas.repaint(); }
     void selectionChanged() override;
     void scrollBarMoved (juce::ScrollBar*, double) override;

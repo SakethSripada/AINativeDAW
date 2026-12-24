@@ -1,6 +1,5 @@
 #include "MainView.h"
 #include "commands/TrackCommands.h"
-#include "ui/devices/DevicePicker.h"
 
 /** Who performs each action. MainView.cpp has the layout and focus. */
 namespace daw::ui
@@ -95,8 +94,8 @@ void MainView::perform (Action a)
     }
 
     if (group == 0x1000)            { if (host.perform) host.perform (a); }
-    else if (a == Action::undo)     { if (const auto done = workspace.session.undo(); ! done) workspace.report (done.error()); }
-    else if (a == Action::redo)     { if (const auto done = workspace.session.redo(); ! done) workspace.report (done.error()); }
+    else if (a == Action::undo)     workspace.undo();
+    else if (a == Action::redo)     workspace.redo();
     else if (const int bars = repeatedLength (a)) workspace.run ("Repeat the song", "song.repeat(to=" + juce::String (bars) + "bar)");
     else if (performTransport (a) || performView (a) || performTrack (a) || performReview (a)) {}
     else if (a == Action::makeUnique || a == Action::newSection) arrangement.performAction (a);
@@ -246,14 +245,14 @@ bool MainView::performTrack (Action a)
 
     if (a == Action::addDevice)
     {
-        const int device = workspace.selection.device();
-        showDevicePicker (workspace, dock, juce::Rectangle<int> (0, 0, dock.getWidth(), Dock::tabHeight).withSizeKeepingCentre (4, Dock::tabHeight), number, device);
+        pick ({ .what = PickerRequest::What::effect, .track = number, .afterDevice = workspace.selection.device(),
+                .from = dock.localAreaToGlobal (juce::Rectangle<int> (0, 0, dock.getWidth(), Dock::tabHeight).withSizeKeepingCentre (4, Dock::tabHeight)) });
         return true;
     }
 
     if (a == Action::addGroup)
     {
-        if (const auto added = workspace.perform<commands::TrackGroup> ({ "Group", {} })) workspace.selectTrack (added->number);
+        if (const auto added = workspace.perform<commands::TrackGroup> ({ "Group", {} })) workspace.open ({ .track = added->number });
         return true;
     }
 
@@ -267,8 +266,8 @@ bool MainView::performTrack (Action a)
 
     switch (a)
     {
-        case Action::groupTracks:       workspace.perform<commands::TrackGroup> ({ "Group", std::vector { TrackRef { number } } }); break;
-        case Action::duplicateTrack:    if (const auto copy = workspace.perform<commands::TrackCopy> ({ TrackRef { number }, {} })) workspace.selectTrack (copy->number); break;
+        case Action::groupTracks:       if (const auto group = workspace.perform<commands::TrackGroup> ({ "Group", std::vector { TrackRef { number } } })) workspace.open ({ .track = group->number }); break;
+        case Action::duplicateTrack:    if (const auto copy = workspace.perform<commands::TrackCopy> ({ TrackRef { number }, {} })) workspace.open ({ .track = copy->number }); break;
         case Action::deleteTrack:       workspace.perform<commands::TrackDelete> ({ { TrackRef { number } } }); break;
         case Action::renameTrack:       renameTrack (number); break;
         case Action::muteTrack:         workspace.setProperty (trackRef (number), "mute", t->mute ? "off" : "on"); break;
