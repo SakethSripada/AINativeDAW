@@ -28,6 +28,8 @@ public:
     void magnify (const juce::MouseEvent&, float factor);
     void zoomAround (double x, double factor);
     void travel (TimeAxis, double y);
+    void scrollBy (juce::Point<float> pixels);          // at once, with the pointer that holds the view
+    void scrollTo (double origin, double y);            // for scroll bars
 
     /** Holds the view itself, for the middle button. */
     std::unique_ptr<CanvasDrag> makePanDrag (const juce::MouseEvent&);
@@ -38,8 +40,10 @@ public:
     bool cancel();
     const CanvasDrag* current() const                   { return held.get(); }
 
-    /** Turns the page when the playhead leaves the view, until the user looks elsewhere. */
+    /** Turns the page when the playhead leaves the view, until the user looks elsewhere. A click
+        is no look elsewhere, and putting the playhead somewhere is a look at it. */
     void follow (std::optional<double> playheadX, bool isPlaying);
+    void followAgain()                                  { isFollowing = true; }
     void frame (double seconds);
 
     /** Lets the canvas keep what it painted while it scrolls. */

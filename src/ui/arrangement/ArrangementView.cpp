@@ -110,7 +110,7 @@ void ArrangementView::resized()
 {
     auto area = getLocalBounds();
     auto header = area.removeFromTop (size::header).withSizeKeepingCentre (getWidth(), size::controlHeight);
-    header.removeFromLeft (98);
+    header.removeFromLeft (titleWidth);
     tools.setBounds (header.removeFromLeft (tools.idealWidth()));
     header.removeFromLeft (size::groupGap);
     magnetArea = header.removeFromLeft (14);
@@ -168,7 +168,7 @@ int ArrangementView::rulersHeight() const       { return rulerHeight + sectionsH
 void ArrangementView::scrollBarMoved (juce::ScrollBar* bar, double start)
 {
     auto& view = canvas.timeline.view;
-    if (bar == &vertical) view.set (state.axis.origin, state.axis.ticksPerPixel, start); else view.set (start, state.axis.ticksPerPixel, state.scrollY);
+    if (bar == &vertical) canvas.timeline.scrollTo (state.axis.origin, start); else canvas.timeline.scrollTo (start, state.scrollY);
     viewMoved();
 }
 
@@ -396,7 +396,7 @@ void ArrangementView::showClipMenu (int clip, Ticks at)
     {
         const auto toggle = [this, clip] (const char* property, bool isOn) { return [=, this] { workspace.setProperty ({ Kind::clip, clip }, property, isOn ? "off" : "on"); }; };
         add (item->audio->reversed ? "Play forward" : "Play backward", {}, Icon::none, toggle ("reverse", item->audio->reversed));
-        add (item->audio->loops ? "Don't loop" : "Loop", {}, Icon::loop, toggle ("loop", item->audio->loops));
+        add (item->audio->loops ? "Play the sound once" : "Repeat the sound to fill the clip", {}, Icon::waveform, toggle ("loop", item->audio->loops));
         add ("Rename clip", {}, Icon::pencil, [this, clip, name = item->audio->name]
         {
             askForText (*this, "Rename clip", name, [this, clip] (juce::String text) { workspace.setProperty ({ Kind::clip, clip }, "name", text); });

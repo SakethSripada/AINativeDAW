@@ -22,6 +22,8 @@ public:
     void performAction (Action) override;
     bool stepBack() override;
 
+    static constexpr int titleWidth = 98;           // of its name, before the tools
+
     /** What is covered by the range set in the ruler, or else by the selected clips. */
     std::optional<TimeRange> selectedRange() const
     {

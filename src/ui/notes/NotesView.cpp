@@ -92,7 +92,7 @@ void NotesView::update()
     const bool isOpen = p != nullptr;
     const int number = isOpen ? p->number : 0;
     const bool isOtherPattern = number != shownPattern, isOther = isOtherPattern || workspace.currentLane() != shownChannel;
-    if (isOther && shownPattern > 0 && ! needsFit) places[{ shownPattern, shownChannel }] = { canvas.timeline.view.target(), state.scrollY };
+    if (isOther && shownPattern > 0 && ! needsFit) places[{ shownPattern, shownChannel }] = placeNow();
     const bool hadLanes = laneChoice.isVisible(), wasOpen = canvas.isVisible();
     shownPattern = number;
     shownChannel = state.channel = workspace.currentLane();
@@ -146,7 +146,7 @@ void NotesView::update()
         if (const auto seen = places.find ({ shownPattern, shownChannel }); seen != places.end())
         {
             state.axis = seen->second.axis;
-            state.scrollY = seen->second.scrollY;
+            state.scrollY = scrollTo (seen->second);
             needsFit = false;
         }
         else needsFit = true;
@@ -175,6 +175,21 @@ void NotesView::showGrid()
     repaint (magnetArea);
 }
 
+NotesView::Place NotesView::placeNow() const
+{
+    const double middle = state.scrollY + canvas.getHeight() / 2.0;
+    const int pitch = state.rows.pitchAt ((int) middle);
+    return { canvas.timeline.view.target(), pitch, middle - state.rows.yOf (pitch), state.rows.height };
+}
+
+double NotesView::scrollTo (const Place& place) const
+{
+    int pitch = place.pitch;
+    while (! state.rows.isShown (pitch) && pitch > 0) --pitch;
+    if (! state.rows.isShown (pitch)) pitch = state.rows.pitches().back();
+    return state.rows.yOf (pitch) + place.inside * state.rows.height / place.rowHeight - canvas.getHeight() / 2.0;
+}
+
 /** Which pitches have a row. The pitch in the middle stays where it is, to the pixel. */
 void NotesView::rebuildRows()
 {
@@ -184,12 +199,9 @@ void NotesView::rebuildRows()
     rows.rebuild (state.isFolded ? state.key : std::nullopt, used);
     if (rows.pitches() == state.rows.pitches()) return;
 
-    const double middle = state.scrollY + canvas.getHeight() / 2.0;
-    int pitch = state.rows.pitchAt ((int) middle);
-    const double inside = middle - state.rows.yOf (pitch);
-    while (! rows.isShown (pitch) && pitch > 0) --pitch;
-    if (rows.isShown (pitch)) state.scrollY = rows.yOf (pitch) + inside - canvas.getHeight() / 2.0;
+    const auto place = placeNow();
     state.rows = rows;
+    state.scrollY = scrollTo (place);
     canvas.repaint();
     viewMoved();
 }
@@ -197,8 +209,8 @@ void NotesView::rebuildRows()
 NotesView::Place NotesView::wholePattern() const
 {
     const auto* p = pattern();
-    if (p == nullptr) return { state.axis, state.scrollY };
-    Place place { state.axis, 0.0 };
+    if (p == nullptr) return placeNow();
+    Place place { state.axis };
     place.axis.fit (0, juce::jmax (p->length, canvas.bar()), canvas.getWidth() - 40.0, NotesState::finest, NotesState::coarsest);
 
     // Centered on the notes, or on the pitch the track's sound starts from.
@@ -207,9 +219,7 @@ NotesView::Place NotesView::wholePattern() const
     const auto& list = canvas.notes();
     if (! list.empty()) low = 127, high = 0;
     for (auto& n : list) { low = juce::jmin (low, n.pitch); high = juce::jmax (high, n.pitch); }
-    int shown = juce::jlimit (0, 127, (low + high) / 2);
-    while (! state.rows.isShown (shown) && shown > 0) --shown;
-    place.scrollY = state.rows.yOf (shown) + (state.rows.height - canvas.getHeight()) / 2.0;
+    place.pitch = juce::jlimit (0, 127, (low + high) / 2);
     return place;
 }
 
@@ -305,7 +315,7 @@ void NotesView::resized()
         needsFit = false;
         const auto place = wholePattern();
         state.axis = place.axis;
-        state.scrollY = place.scrollY;
+        state.scrollY = scrollTo (place);
     }
 
     viewMoved();
@@ -333,7 +343,7 @@ void NotesView::selectionChanged()
 void NotesView::scrollBarMoved (juce::ScrollBar* bar, double start)
 {
     auto& view = canvas.timeline.view;
-    if (bar == &vertical) view.set (state.axis.origin, state.axis.ticksPerPixel, start); else view.set (start, state.axis.ticksPerPixel, state.scrollY);
+    if (bar == &vertical) canvas.timeline.scrollTo (state.axis.origin, start); else canvas.timeline.scrollTo (start, state.scrollY);
     viewMoved();
 }
 
@@ -384,7 +394,7 @@ void NotesView::performAction (Action a)
         case Action::zoomToSelection:
         {
             const auto place = wholePattern();
-            return canvas.timeline.travel (place.axis, place.scrollY);
+            return canvas.timeline.travel (place.axis, scrollTo (place));
         }
 
         case Action::finerGrid:

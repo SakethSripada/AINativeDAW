@@ -376,7 +376,8 @@ TEST_CASE_METHOD (Keys, "what is kept while scrolling is what would be painted a
         juce::Image image (juce::Image::ARGB, 2 * c.getWidth(), 2 * c.getHeight(), true, juce::SoftwareImageType());
         juce::Graphics g (image);
         g.addTransform (juce::AffineTransform::scale (2.0f));
-        c.paintEntireComponent (g, false);
+        REQUIRE (c.getCachedComponentImage() != nullptr);
+        c.getCachedComponentImage()->paint (g);
         return image;
     };
     const auto isSame = [] (const juce::Image& a, const juce::Image& b)

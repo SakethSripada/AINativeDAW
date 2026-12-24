@@ -57,8 +57,13 @@ private:
     int shownPattern = -1, shownChannel = -1;
     Ticks shownLength = -1;
 
+    /** What is looked at: the pitch in the middle, and how far down its row the middle is. Pixels
+        from the top would lead elsewhere once the rows are higher or folded. */
+    struct Place { TimeAxis axis; int pitch = 60; double inside = 0.5; int rowHeight = 1; };
+    Place placeNow() const;
+    double scrollTo (const Place&) const;
+
     /** Where each lane of each pattern was looked at last, by pattern and track. */
-    struct Place { TimeAxis axis; double scrollY = 0.0; };
     std::map<std::pair<int, int>, Place> places;
     bool needsFit = true;
 
