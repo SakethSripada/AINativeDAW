@@ -1,0 +1,38 @@
+chain
+category = mix vocal
+character = long
+tags = vocal throw delay transition
+macro1 = Snap: tune.retune 80ms..0ms
+macro2 = Throw: delay.mix 0%..60%
+
+[tune]
+retune = 15ms
+humanize = 20%
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 120Hz
+b2.on = On
+b2.type = High shelf
+b2.freq = 9kHz
+b2.gain = 4dB
+
+[compressor]
+threshold = -28dB
+ratio = 4:1
+attack = 5ms
+release = 90ms
+makeup = 6dB
+
+[delay]
+mode = Ping-pong
+leftNote = 1/2
+rightNote = 1/4
+feedback = 48%
+highCut = 3.5kHz
+lowCut = 450Hz
+duck = 18dB
+duckRelease = 300ms
+mix = 45%
+output = 10.3dB

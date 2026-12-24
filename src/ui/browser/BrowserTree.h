@@ -1,10 +1,10 @@
 #pragma once
 
 #include "devices/Catalog.h"
-#include "library/Presets.h"
 #include "library/SoundLibrary.h"
 #include "plugins/PluginLibrary.h"
 #include "ui/browser/BrowserItem.h"
+#include "ui/browser/PresetShelf.h"
 #include "ui/theme/Icons.h"
 #include <set>
 
@@ -34,7 +34,7 @@ struct BrowserRow
     int depth = 0;
     bool isOpen = false;
     const library::Sound* sound = nullptr;
-    const presets::Preset* preset = nullptr;
+    const PresetShelf::Entry* preset = nullptr;
     const devices::DeviceType* device = nullptr;
     const juce::PluginDescription* plugin = nullptr;
     juce::File file;                    // of the project, or of a folder that was added
@@ -73,7 +73,7 @@ private:
     std::set<juce::String>& open;
     library::SoundIndexPtr index = std::make_shared<const library::SoundIndex>();
     std::vector<library::SoundLibrary::Folder> folders;
-    std::vector<presets::Preset> allPresets;
+    PresetShelf shelf;
     std::vector<juce::PluginDescription> plugins;
     std::vector<juce::File> used;
     int numMissing = 0;
@@ -86,7 +86,8 @@ private:
     void addSound (const library::Sound&, int depth);
     void addDevices (bool instruments, int depth, const juce::StringArray& words);
     void addPlugins (int depth, const juce::StringArray& words);
-    void addPreset (const presets::Preset&, int depth, bool shouldNameDevice);
+    void addPreset (const PresetShelf::Entry&, int depth);
+    void addPresets();
     void addDirectory (const library::Directory&, const juce::String& id, int depth);
     void listEverything();
     void listFound();

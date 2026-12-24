@@ -4,11 +4,12 @@
 #include "ui/controls/Knob.h"
 #include "ui/devices/ParameterText.h"
 #include "ui/devices/ShownDevice.h"
+#include "ui/modulation/Targets.h"
 
 /** Controls that edit one parameter of a device each. */
 namespace daw::ui
 {
-class ParameterControl : public juce::Component
+class ParameterControl : public juce::Component, public ModulationTarget
 {
 public:
     ParameterControl (ShownDevice&, std::string_view id, juce::String label);
@@ -18,6 +19,8 @@ public:
 
     const std::string id;
 
+    std::optional<AutomationKey> modulationKey() const override     { return {}; }
+
 protected:
     ShownDevice& device;
     const int index;
@@ -25,6 +28,8 @@ protected:
 
     const dsp::ParameterInfo& info() const      { return device.info (index); }
     float value() const                         { return device.value (index); }
+    std::optional<AutomationKey> keyIfMovable() const       { return info().automatable ? std::optional (AutomationKey { device.ref, id }) : std::nullopt; }
+    void show (ValueControl& c) const           { c.setValue (value()); showMovement (c, device.parameter (index)); }
     void showMenu (std::function<void()> type);
 };
 
@@ -40,24 +45,28 @@ class ParameterKnob final : public ParameterControl
 public:
     static constexpr int cellWidth = 54, cellHeight = 62;
 
-    ParameterKnob (ShownDevice&, std::string_view id, juce::String label);
+    ParameterKnob (ShownDevice&, std::string_view id, juce::String label, Knob::Size = Knob::Size::large);
 
     void refresh() override;
     void setArcColor (juce::Colour c)           { knob.setArcColor (c); }
     const juce::String& name() const            { return label; }
     void setLabel (const juce::String& l)       { if (label != l) { label = l; repaint(); } }
     Knob& face()                                { return knob; }
+    std::optional<AutomationKey> modulationKey() const override     { return keyIfMovable(); }
 
     /** Another row for the menu of the right mouse button. */
     std::function<void (juce::PopupMenu&)> extendMenu;
 
     void paint (juce::Graphics&) override;
-    void resized() override                     { knob.setBounds (getLocalBounds().withHeight (36)); }
+    void resized() override                     { knob.setBounds (getLocalBounds().withHeight (faceHeight)); }
     void enablementChanged() override           { knob.setEnabled (isEnabled()); repaint(); }
     void mouseDoubleClick (const juce::MouseEvent&) override    { if (isEnabled()) knob.showEditor(); }
 
 private:
+    const int faceHeight;
     Knob knob;
+
+    juce::Rectangle<int> textArea() const       { return getLocalBounds().withTrimmedTop (faceHeight); }
 };
 
 /** A name on the left and a menu of choices on the right, or the menu alone without a name. */
@@ -73,7 +82,7 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override                     { dropdown.setBounds (getLocalBounds().withTrimmedLeft (labelWidth)); }
-    void enablementChanged() override           { dropdown.setEnabled (isEnabled()); }
+    void enablementChanged() override           { dropdown.setEnabled (isEnabled()); repaint(); }
 
 private:
     Dropdown dropdown;
@@ -96,14 +105,18 @@ private:
 };
 
 /** A bar with the name on it, filled up to the value. For long lists of parameters. */
-class SliderBar final : public ValueControl
+class SliderBar : public ValueControl
 {
 public:
-    explicit SliderBar (ValueSpec s) : ValueControl (std::move (s)) {}
+    /** One for values to both sides of 0 is filled from its middle. */
+    explicit SliderBar (ValueSpec s, bool startsInMiddle = false) : ValueControl (std::move (s)), isBipolar (startsInMiddle) {}
 
     void resized() override                     { setTravel (juce::jmax (1, getWidth())); }
     void paint (juce::Graphics&) override;
     bool dragsHorizontally() const override     { return true; }
+
+private:
+    const bool isBipolar;
 };
 
 class ParameterSlider final : public ParameterControl
@@ -113,7 +126,8 @@ public:
 
     ParameterSlider (ShownDevice&, std::string_view id, juce::String label);
 
-    void refresh() override                     { bar.setValue (value()); }
+    void refresh() override                     { show (bar); }
+    std::optional<AutomationKey> modulationKey() const override     { return keyIfMovable(); }
     void resized() override                     { bar.setBounds (getLocalBounds()); }
 
 private:

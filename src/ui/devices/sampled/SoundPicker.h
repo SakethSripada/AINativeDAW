@@ -31,15 +31,17 @@ public:
     /** Goes through the installed sounds in the order of the menu. */
     void step (int by);
 
-    juce::String title() const                          { return name.isEmpty() ? "Choose a sound" : name; }
+    juce::String title() const                          { return name.isNotEmpty() ? name : hasPacks ? "Choose a sound" : "Get sounds"; }
     juce::String message() const                        { return problem; }
+    /** What stands on the display: what is wrong, who made the sound, or how to get one. */
+    juce::String text() const;
 
 private:
     ShownDevice& device;
     std::string soundId, file;                          // as the device has them
     juce::String name, about, problem;
     std::shared_ptr<const sampled::SfzSound> sound;
-    bool isDropTarget = false, isFirst = true;
+    bool isDropTarget = false, isFirst = true, hasPacks = true;
     std::unique_ptr<juce::FileChooser> chooser;
 
     Button choose { "Choose a sound", Icon::chevronDown, "Choose a sound", Button::Face::solid };
@@ -48,6 +50,7 @@ private:
     juce::Rectangle<int> display() const                { return getLocalBounds().withTrimmedTop (size::controlHeight + 6); }
     void describe();
     void openMenu();
+    void openPackFolder();
     void openChooser (bool isImport);
     void pick (const std::string& newSound, const std::string& newFile);
     void drawKeys (juce::Graphics&, juce::Rectangle<int>) const;

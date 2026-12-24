@@ -90,3 +90,20 @@ Feedback shifts the result again on every round. The shift turns the phase of th
 below 100 % notches wander through it at the speed of the shift: below 1 Hz that is the endless rising
 or falling sweep. The output blocks DC, which a ring modulator makes at the pitch of its input. It
 runs at twice the sample rate and reports the latency of that.
+
+## Vocal
+
+**Tune** brings a voice to the notes of the song's key. Retune 0 is the hard, stepped effect; 20 to 60 ms
+stays natural. Humanize corrects held notes more slowly, and Flex leaves the pitch alone while it is
+close. The Natural engine keeps the vowels and delays by 14 to 30 ms, depending on Range. Live delays by 5
+to 13 ms, for singing through it, and moves the vowels with the pitch. Held notes can choose the pitch
+instead of the key. Where there is no single clear pitch, the sound passes nearly as it is.
+
+**Harmony** adds up to four voices. In Scale Steps, 2 is a third above and -3 a fourth below. Semitones
+keeps a fixed distance. Played Notes gives held keys to the voices that are on. Loosen makes the voices
+less alike, and Consonants keeps S sounds from piling up. It delays by 26 ms.
+
+**Vocoder** makes a synth or a sidechained track speak. Bands is the classic sound with no delay. Mouth
+follows the resonances of the voice, like a talk box, and delays by 16 ms. Until the first note arrives,
+the built-in synth plays a chord in the song's key (Without Notes). Even Out lifts what is weak in the
+played sound, and Consonants decides whether words are understood.

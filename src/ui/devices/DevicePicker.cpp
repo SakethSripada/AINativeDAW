@@ -1,6 +1,7 @@
 #include "DevicePicker.h"
 #include "devices/Catalog.h"
 #include "ui/controls/Button.h"
+#include "ui/controls/SearchField.h"
 #include "ui/devices/DeviceActions.h"
 #include "ui/support/Pane.h"
 #include "ui/theme/Surface.h"
@@ -25,11 +26,6 @@ public:
         const auto* track = workspace.scene.track (channel);
         takesInstruments = track != nullptr && ! track->isGroup;
 
-        search.setFont (fontFor (TextStyle::body));
-        search.setTextToShowWhenEmpty ("Search devices and plugins", color::text3);
-        search.setJustification (juce::Justification::centredLeft);
-        search.setIndents (7, 0);
-        search.setTitle ("Search devices and plugins");
         search.onTextChange = [this] { filter(); };
         search.onReturnKey = [this] { choose (list.getSelectedRow()); };
         search.onEscapeKey = [this] { close(); };
@@ -109,7 +105,7 @@ private:
     std::vector<Entry> all, shown;
     juce::Rectangle<int> status;
     Keys keys { *this };
-    juce::TextEditor search;
+    SearchField search { "Search devices and plugins", "Search devices and plugins" };
     juce::ListBox list { {}, this };
     Button scan { "Look for new plugins", Icon::none, "Find plugins", Button::Face::solid };
 

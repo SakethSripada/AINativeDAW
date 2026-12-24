@@ -1,0 +1,8 @@
+device = tune
+category = voice tune
+character = clean
+tags = vocal pop correction lead
+
+retune = 30ms
+humanize = 40%
+output = 0.1dB

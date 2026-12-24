@@ -2,6 +2,7 @@
 
 #include "ui/browser/BrowserTree.h"
 #include "ui/browser/PreviewStrip.h"
+#include "ui/controls/SearchField.h"
 #include "ui/support/Pane.h"
 
 namespace daw::ui
@@ -39,6 +40,9 @@ public:
     BrowserTree& contents()                 { return tree; }
     PreviewStrip& previewStrip()            { return preview; }
     void searchFor (const juce::String& text);
+
+    /** Down goes from the words to the first thing they found, and plays it. */
+    bool pressInSearch (const juce::KeyPress&);
     void addFolder (const juce::File&);
 
     /** Puts the keyboard in the search field. */
@@ -54,7 +58,15 @@ private:
     Workspace& workspace;
     Host host;
     BrowserTree tree;
-    juce::TextEditor search;
+    SearchField search { "Search the browser", "Search sounds, devices, files" };
+
+    struct SearchKeys final : public juce::KeyListener
+    {
+        explicit SearchKeys (BrowserView& v) : view (v) {}
+        bool keyPressed (const juce::KeyPress& key, juce::Component*) override      { return view.pressInSearch (key); }
+        BrowserView& view;
+    } searchKeys { *this };
+
     std::vector<std::unique_ptr<Button>> chips;
 
     /** Carries only the name while a row is dragged, so that the place under it can be seen. */
@@ -78,10 +90,12 @@ private:
     void readProjectFiles();
     void open (int row);
     std::optional<BrowserItem> itemAt (int row) const;
+    bool hear (int row);
     void place (int row);
     void showMenu (int row);
     void showPreview (bool shouldShow);
     void beginDrag (const BrowserItem&);
+    void hearFirst();
     juce::Rectangle<int> searchArea() const         { return { 8, 8, getWidth() - 16, 26 }; }
 
     int getNumRows() override                       { return (int) tree.rows().size(); }

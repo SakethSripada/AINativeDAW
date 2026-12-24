@@ -50,7 +50,7 @@ void BrowserTree::rebuild()
     list.clear();
     found = {};
     common = {};
-    allPresets = presets::all();
+    shelf = PresetShelf();
     plugins = plugins::installed (engine);
 
     if (numMissing > 0)
@@ -124,14 +124,35 @@ void BrowserTree::addPlugins (int depth, const juce::StringArray& words)
         }
 }
 
-void BrowserTree::addPreset (const presets::Preset& p, int depth, bool shouldNameDevice)
+void BrowserTree::addPreset (const PresetShelf::Entry& e, int depth)
 {
-    const auto* type = devices::findType (p.device);
-    if (type == nullptr) return;
-    BrowserRow row { BrowserRow::Type::item, {}, toJuce (p.name), shouldNameDevice ? toJuceText (type->name) : juce::String(), Icon::package, depth };
-    row.preset = &p;
-    row.device = type;
+    BrowserRow row { BrowserRow::Type::item, {}, e.name, e.missing.isEmpty() ? e.detail : juce::String ("needs a pack"), Icon::package, depth };
+    row.preset = &e;
+    row.device = devices::findType (e.preset.device);
     list.push_back (std::move (row));
+}
+
+/** By what they sound like or do. Where there are many, their kinds open too. */
+void BrowserTree::addPresets()
+{
+    std::optional<bool> isEffect;
+
+    for (auto& c : shelf.categories())
+    {
+        if (c.id != PresetShelf::own && std::exchange (isEffect, c.isEffect) != c.isEffect)
+            list.push_back ({ BrowserRow::Type::heading, {}, c.isEffect ? "To shape a sound" : "To play", {}, Icon::none, 1 });
+
+        const auto id = "presets/" + toJuceText (c.id);
+        if (! addBranch (id, c.name, Icon::none, 1, juce::String (c.count))) continue;
+
+        constexpr int few = 12;
+        if (c.count <= few || c.kinds.size() < 2)
+            for (int i : c.all()) addPreset (shelf[i], 2);
+        else
+            for (auto& kind : c.kinds)
+                if (const auto name = kind.name.isNotEmpty() ? kind.name : juce::String ("Other"); addBranch (id + "/" + name, name, Icon::none, 2, juce::String (kind.entries.size())))
+                    for (int i : kind.entries) addPreset (shelf[i], 3);
+    }
 }
 
 void BrowserTree::addDirectory (const library::Directory& directory, const juce::String& id, int depth)
@@ -163,19 +184,12 @@ void BrowserTree::listEverything()
         else if (index->sounds.empty())     list.push_back ({ BrowserRow::Type::note, {}, "No audio in your folders", {}, Icon::none, 1 });
     }
 
+    if (addBranch ("presets", "Presets", Icon::package, 0, juce::String (shelf.entries().size()))) addPresets();
+
     list.push_back ({ BrowserRow::Type::gap });
     if (addBranch ("instruments", "Instruments", Icon::piano, 0)) addDevices (true, 1, {});
     if (addBranch ("effects", "Effects", Icon::settings, 0)) addDevices (false, 1, {});
     if (! plugins.empty() && addBranch ("plugins", "Plugins", Icon::cable, 0)) addPlugins (1, {});
-
-    if (addBranch ("presets", "Presets", Icon::package, 0))
-        for (auto& type : devices::catalog())
-        {
-            const auto isOfType = [&] (auto& p) { return p.device == type.id; };
-            const auto count = std::count_if (allPresets.begin(), allPresets.end(), isOfType);
-            if (count == 0 || ! addBranch ("presets/" + toJuceText (type.id), toJuceText (type.name), Icon::none, 1, juce::String (count))) continue;
-            for (auto& p : allPresets) if (isOfType (p)) addPreset (p, 2, false);
-        }
 
     list.push_back ({ BrowserRow::Type::gap });
     if (addBranch ("project", "This project", Icon::music, 0))
@@ -209,20 +223,32 @@ void BrowserTree::listEverything()
 void BrowserTree::listFound()
 {
     // Chips only say something about sounds.
-    if (query.type.empty() && ! query.tempo && ! query.key)
+    const bool isForAll = query.type.empty() && ! query.tempo && ! query.key;
+    if (isForAll)
     {
         const auto words = juce::StringArray::fromTokens (query.words, false);
         addDevices (true, 0, words);
         addDevices (false, 0, words);
         addPlugins (0, words);
-
-        const auto matching = presets::search (query.words.toStdString());
-        for (auto& p : allPresets)
-            if (std::any_of (matching.begin(), matching.end(), [&] (auto& m) { return m.name == p.name && m.device == p.device && m.isFactory == p.isFactory; }))
-                addPreset (p, 0, true);
     }
 
-    for (auto* s : found.sounds) addSound (*s, 0);
+    // The user's own come before the presets that everyone has, unless there are so many that nobody would find those.
+    constexpr std::size_t few = 25;
+    const bool areFirst = found.sounds.size() <= few && found.instead.isEmpty();
+    const auto addSounds = [this] { for (auto* s : found.sounds) addSound (*s, 0); };
+    if (areFirst) addSounds();
+
+    if (isForAll)
+    {
+        const auto presets = shelf.search (query.words);
+        for (int i : presets) addPreset (shelf[i], 0);
+
+        const auto closest = list.empty() && found.sounds.empty() ? shelf.closest (query.words) : std::vector<int>();
+        if (! closest.empty()) list.push_back ({ BrowserRow::Type::heading, {}, "None has all of these words. The closest:" });
+        for (int i : closest) addPreset (shelf[i], 0);
+    }
+
+    if (! areFirst) addSounds();
 }
 
 std::optional<BrowserItem> BrowserTree::itemAt (int number) const
@@ -236,7 +262,7 @@ std::optional<BrowserItem> BrowserTree::itemAt (int number) const
     {
         item.kind = row.preset != nullptr ? BrowserItem::Kind::preset : BrowserItem::Kind::device;
         item.device = row.device->id;
-        item.isInstrument = isInstrument (*row.device);
+        item.isInstrument = row.preset != nullptr ? row.preset->isInstrument : isInstrument (*row.device);
     }
     else if (row.plugin != nullptr)
     {

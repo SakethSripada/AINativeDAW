@@ -1,0 +1,16 @@
+device = harmony
+category = voice harmony
+character = dark deep
+tags = vocal monster low drill
+
+mode = Semitones
+consonants = 60%
+voice1.interval = -12
+voice1.level = -3dB
+voice1.pan = -20%
+voice1.formant = -6st
+voice2.interval = -5
+voice2.level = -9dB
+voice2.pan = 30%
+voice2.formant = -5st
+output = -1.4dB

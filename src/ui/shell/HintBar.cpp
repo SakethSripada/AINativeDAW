@@ -31,7 +31,7 @@ void HintBar::setStatus (const Status& s)
 void HintBar::say (juce::String m, bool problem)
 {
     message = std::move (m);
-    messageTime = juce::Time::getMillisecondCounter();
+    messageTime = clock();
     isProblem = problem;
     repaint();
 }
@@ -56,8 +56,10 @@ void HintBar::show (Hint h)
                                                         [] (auto& a, auto& b) { return a.keys == b.keys && a.verb == b.verb; });
     };
 
-    if (same()) return;
-    if (juce::Time::getMillisecondCounter() - messageTime > 3000) message.clear();
+    const bool isSame = same();
+    const bool isRead = message.isNotEmpty() && clock() - messageTime > (isSame ? 10000u : 3000u);
+    if (isSame && ! isRead) return;
+    if (isRead) message.clear();
     hint = std::move (h);
     repaint (getLocalBounds().withTrimmedRight (statusArea().getWidth()));
 }

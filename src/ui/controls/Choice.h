@@ -24,6 +24,7 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override       { hovered = -1; repaint(); }
+    void enablementChanged() override                       { repaint(); }
     juce::String getTooltip() override;
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
 
@@ -62,6 +63,7 @@ public:
     void paint (juce::Graphics&) override;
     void mouseEnter (const juce::MouseEvent&) override      { repaint(); }
     void mouseExit (const juce::MouseEvent&) override       { repaint(); }
+    void enablementChanged() override                       { repaint(); }
     void mouseDown (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     bool keyPressed (const juce::KeyPress&) override;

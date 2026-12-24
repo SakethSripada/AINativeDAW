@@ -1,6 +1,7 @@
 #include "PluginView.h"
 #include "plugins/PluginParameters.h"
 #include "ui/devices/DeviceActions.h"
+#include "ui/modulation/ModulationActions.h"
 
 namespace daw::ui
 {
@@ -51,7 +52,7 @@ void PluginView::showParameter (int index, te::AutomatableParameter& parameter)
     // A position is exact for every plugin, also for those that can't read their own text.
     const auto change = [this, name] (double v) { return commands::Session::PropertyValue { deviceRef (device.number), name.toStdString(), "@" + juce::String (v, 6).toStdString() }; };
 
-    auto& bar = bars[(std::size_t) index] = std::make_unique<SliderBar> (std::move (spec));
+    auto& bar = bars[(std::size_t) index] = std::make_unique<Bar> (std::move (spec), AutomationKey { device.ref, name.toStdString() });
     bar->onBegin = [this, name] { device.begin (name); };
     bar->onChange = [this, change] (double v) { device.changeProperties ({ change (v) }); };
     bar->onEnd = [this] (bool shouldKeep) { device.end (shouldKeep); };
@@ -59,7 +60,8 @@ void PluginView::showParameter (int index, te::AutomatableParameter& parameter)
     {
         juce::PopupMenu menu;
         menu.addItem ("Type value", [this, index] { bars[(std::size_t) index]->showEditor(); });
-        menu.addItem ("Show automation", [this, name] { if (auto& show = device.workspace.onShowAutomation) show ({ deviceRef (device.number), name.toStdString() }); });
+        menu.addItem ("Show automation", [this, index] { if (auto& show = device.workspace.onShowAutomation) show (bars[(std::size_t) index]->key); });
+        addMovementTo (menu, device.workspace, bars[(std::size_t) index]->key);
         menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
     };
     addAndMakeVisible (*bar);
@@ -72,7 +74,11 @@ void PluginView::refresh()
     if (p == nullptr) return;
 
     for (std::size_t i = 0; i < bars.size(); ++i)
-        if (const auto parameter = p->getAutomatableParameterByID (pinned[i].id)) bars[i]->setValue (parameter->getCurrentValue());
+        if (const auto parameter = p->getAutomatableParameterByID (pinned[i].id))
+        {
+            bars[i]->setValue (parameter->getCurrentBaseValue());
+            showMovement (*bars[i], parameter.get());
+        }
 }
 
 /** Comes from the message thread unless the parameter follows automation. */

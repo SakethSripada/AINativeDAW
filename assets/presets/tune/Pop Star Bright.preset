@@ -1,0 +1,58 @@
+chain
+category = mix vocal
+character = bright airy clean
+tags = vocal pop lead modern
+macro1 = Presence: eq.b3.gain -6dB..9dB
+macro2 = Echo: delay.mix 0%..55%
+macro3 = Space: reverb.mix 0%..45%
+
+[tune]
+retune = 25ms
+humanize = 35%
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 120Hz
+b2.on = On
+b2.freq = 280Hz
+b2.gain = -3.5dB
+b2.q = 1.2
+b3.on = On
+b3.freq = 3.2kHz
+b3.gain = 5dB
+b3.q = 0.7
+b4.on = On
+b4.type = High shelf
+b4.freq = 9kHz
+b4.gain = 8dB
+
+[deesser]
+threshold = -9dB
+range = 6dB
+
+[compressor]
+threshold = -32dB
+ratio = 4:1
+attack = 3ms
+release = 70ms
+makeup = 8dB
+
+[delay]
+leftNote = 1/8
+rightNote = 1/8D
+feedback = 20%
+highCut = 6kHz
+lowCut = 300Hz
+duck = 14dB
+mix = 14%
+
+[reverb]
+mode = Plate
+decay = 1.8s
+predelay = 40ms
+lowCut = 350Hz
+highCut = 12kHz
+duck = 7dB
+mix = 18%
+output = 9.2dB

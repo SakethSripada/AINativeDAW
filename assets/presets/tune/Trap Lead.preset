@@ -1,0 +1,62 @@
+chain
+category = mix vocal
+character = bright hard
+tags = vocal trap rap lead
+macro1 = Snap: tune.retune 60ms..0ms
+macro2 = Echo: delay.mix 0%..55%
+macro3 = Space: reverb.mix 0%..45%
+
+[tune]
+retune = 3ms
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 110Hz
+b2.on = On
+b2.freq = 320Hz
+b2.gain = -4dB
+b2.q = 1.1
+b3.on = On
+b3.freq = 3.5kHz
+b3.gain = 5dB
+b3.q = 0.8
+b4.on = On
+b4.type = High shelf
+b4.freq = 9kHz
+b4.gain = 7dB
+
+[deesser]
+threshold = -9dB
+range = 6dB
+
+[compressor]
+threshold = -30dB
+ratio = 5:1
+attack = 2ms
+release = 60ms
+makeup = 7dB
+
+[saturator]
+curve = Soft
+drive = 9dB
+lowLimit = 250Hz
+mix = 40%
+
+[delay]
+leftNote = 1/8D
+rightNote = 1/4
+feedback = 28%
+highCut = 4.5kHz
+lowCut = 350Hz
+duck = 12dB
+mix = 16%
+
+[reverb]
+mode = Plate
+decay = 1.3s
+predelay = 25ms
+lowCut = 300Hz
+duck = 5dB
+mix = 13%
+output = 9.3dB

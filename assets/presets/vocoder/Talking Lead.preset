@@ -1,0 +1,13 @@
+device = vocoder
+category = voice vocoder
+character = nasal
+tags = vocal talk box funk
+
+engine = Mouth
+wave = Pulse
+idle = Root
+octave = 1
+detune = 0ct
+noise = 0%
+consonants = 25%
+output = 1.6dB

@@ -4,6 +4,7 @@
 #include "TimelineBench.h"
 #include "UiFixture.h"
 #include "commands/ClipCommands.h"
+#include "commands/PresetAudition.h"
 #include "commands/PatternCommands.h"
 #include "devices/DevicePlugin.h"
 #include "engine/Export.h"
@@ -27,6 +28,7 @@
 // JUCE runs a message loop once or not at all, but slices and samples arrive as messages.
 namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoPendingMessages); }
 #include "ShellShots.h"
+#include "SoundShots.h"
 
 namespace daw::test
 {
@@ -319,6 +321,8 @@ std::string settingsFor (const std::string& device)
     if (device == "modulation") return "d.type = 'Phaser'\nd.feedback = 50\nd.range = 3\n";
     if (device == "crush") return "d.rate = 3000\nd.bits = 4\n";
     if (device == "shifter") return "d.shift = 180\nd.feedback = 40\n";
+    if (device == "tune") return "d.follow = off\nd.root = 'A'\nd.scale = 'Minor'\nd.retune = 5\nd.vibrato = 20\n";
+    if (device == "harmony") return "d.voice3.on = on\nd.voice3.pan = 80\nd.voice3.level = -16\n";
     if (device == "saturator") return "d.drive = 14\nd.curve = 'Tube'\n";
     return {};
 }
@@ -333,7 +337,17 @@ void save (juce::Component& c, const juce::File& file, float scale = 2.0f)
     std::cout << file.getFullPathName() << "\n";
 }
 
-/** Sends drums through an effect, so that its drawings have something to show. */
+/** A buzz that sings half-second notes a little beside their pitch, with vibrato. */
+float singAt (int position, double& phase)
+{
+    constexpr double notes[] { 57.35, 60.3, 61.75, 64.4, 62.2, 59.7 };
+    const double seconds = position / 48000.0, note = notes[(int) (seconds * 2.0) % 6] + 0.35 * std::sin (34.0 * seconds);
+    phase += 440.0 * std::exp2 ((note - 69.0) / 12.0) / 48000.0;
+    const double cycle = phase - std::floor (phase);
+    return std::fmod (seconds, 0.5) > 0.45 ? 0.0f : (float) (0.5 * std::exp (-6.0 * cycle) * std::sin (6.2832 * 5.0 * cycle) + 0.1 * (1.0 - 2.0 * cycle));
+}
+
+/** Sends drums through an effect, or a voice, so that its drawings have something to show. */
 void playThrough (const ui::ShownDevice& shown, juce::Random& random, int position)
 {
     auto& processor = *shown.processor<dsp::Processor>();
@@ -347,9 +361,17 @@ void playThrough (const ui::ShownDevice& shown, juce::Random& random, int positi
         processor.reset();
     }
 
+    static double phase = 0;
+    const bool isForVoices = devices::findType (processor.id())->category == "Vocal";
     std::array<float, 1200> left {};
     for (int i = 0; i < (int) left.size(); ++i)
     {
+        if (isForVoices)
+        {
+            left[(std::size_t) i] = singAt (position + i, phase);
+            continue;
+        }
+
         const int since = (position + i) % 12000;
         const bool isKick = (position + i) / 12000 % 2 == 0;
         left[(std::size_t) i] = std::exp (-(float) since / 2500.0f) * (isKick ? 0.9f * std::sin (0.009f * (float) since) : 0.7f * random.nextFloat() - 0.35f);
@@ -466,6 +488,34 @@ int measureAreas()
     return 0;
 }
 
+/** The time from choosing a preset until enough of it is made to be heard, for all of them. */
+int measureAuditions()
+{
+    std::vector<std::pair<double, std::string>> times;
+
+    for (auto& p : presets::all())
+    {
+        if (! commands::missingSound (p).empty()) continue;
+        const auto start = juce::Time::getMillisecondCounterHiRes();
+        std::size_t made = 0;
+        const auto status = commands::auditionPreset (p, [&] (auto left, auto) { made += left.size(); return made < 2400; });
+        if (! status) { std::cerr << p.name << ": " << status.error().message << "\n"; return 1; }
+        times.emplace_back (juce::Time::getMillisecondCounterHiRes() - start, p.device + "/" + p.name);
+    }
+
+    std::ranges::sort (times, std::greater());
+    std::cout << times.size() << " presets, half of them within " << times[times.size() / 2].first << " ms. The slowest:\n";
+    for (std::size_t i = 0; i < std::min<std::size_t> (8, times.size()); ++i) std::cout << "  " << times[i].first << " ms  " << times[i].second << "\n";
+    return 0;
+}
+
+int saveSoundShots (const juce::File& folder)
+{
+    folder.createDirectory();
+    SoundShots::saveAll ([&] (juce::Component& c, const juce::String& name, float scale) { save (c, folder.getChildFile (name + ".png"), scale); });
+    return 0;
+}
+
 int saveShots (const juce::File& folder)
 {
     folder.createDirectory();
@@ -540,6 +590,7 @@ automation.set(master.vol, '1=0dB 53=0dB~.3 57=-60dB'))", {}); ! done) { std::ce
     save (view, folder.getChildFile ("history.png"));
     view.perform (ui::Action::showReview);
     ShellShots::saveAll (drumLoop(), [&] (juce::Component& c, const juce::String& name, float scale) { save (c, folder.getChildFile (name + ".png"), scale); });
+    saveSoundShots (folder);
     if (const int failed = saveDeviceShots (ui, folder); failed != 0) return failed;
 
     PanelShots panels (drumLoop(), [&] (juce::Component& c, const juce::String& name) { save (c, folder.getChildFile (name + ".png")); }, []
@@ -560,6 +611,8 @@ int main (int argc, char** argv)
     daw::MessageThread messageThread;
     if (argc == 3 && juce::String (argv[1]) == "shots") return daw::test::saveShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
     if (argc == 2 && juce::String (argv[1]) == "hand") return daw::test::measureByHand();
+    if (argc == 3 && juce::String (argv[1]) == "sound") return daw::test::saveSoundShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
+    if (argc == 2 && juce::String (argv[1]) == "auditions") return daw::test::measureAuditions();
     if (argc == 2 && juce::String (argv[1]) == "kit") return daw::test::measureKit();
     if (argc == 2 && juce::String (argv[1]) == "devices") return daw::test::measureDevices();
     if (argc == 2 && juce::String (argv[1]) == "areas") return daw::test::measureAreas();

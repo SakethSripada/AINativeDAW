@@ -9,6 +9,9 @@ namespace daw::commands
 /** A fader at this many decibels or fewer is down. */
 inline constexpr double inaudible = -60.0;
 
+/** Whether a fader is down for good: nothing that was drawn and no modulator can bring it up. */
+bool isDown (const te::VolumeAndPanPlugin&);
+
 /** Why a track that has something to play can't be heard, the first cause in this order. */
 struct Silence
 {

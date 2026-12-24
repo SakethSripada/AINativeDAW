@@ -37,6 +37,11 @@ bool isMuted (const te::Track& t)       { return t.state[te::IDs::mute]; }
 bool isSoloed (const te::Track& t)      { return t.state[te::IDs::solo]; }
 }
 
+bool isDown (const te::VolumeAndPanPlugin& fader)
+{
+    return Project::levelOf (fader) <= inaudible && ! fader.volParam->hasAutomationPoints() && ! fader.volParam->hasActiveModifierAssignments();
+}
+
 std::set<int> silencedBySolo (const Project& p)
 {
     const auto tracks = p.tracks();
@@ -89,13 +94,12 @@ std::map<int, Silence> silentTracks (const Project& p)
         for (const te::Track* each = t; each != nullptr; each = each->getParentTrack()) if (isMuted (*each)) muted = each;
 
         const auto* volume = p.volumeOf (ref);
-        const bool isDown = volume != nullptr && ! volume->volParam->hasAutomationPoints() && volume->getVolumeDb() <= inaudible;
 
         if (needsInstrument && isMissing)                                   found[number] = { Cause::pluginMissing };
         else if (needsInstrument && ! hasInstrument)                        found[number] = { Cause::noInstrument };
         else if (muted != nullptr)                                          found[number] = { Cause::muted, muted != t ? Project::numberOf (muted->state) : 0 };
         else if (silenced.count (number) > 0)                               found[number] = { Cause::otherSoloed, Project::numberOf ((*soloed)->state) };
-        else if (isDown)                                                    found[number] = { Cause::levelDown };
+        else if (volume != nullptr && isDown (*volume))               found[number] = { Cause::levelDown };
     }
 
     return found;

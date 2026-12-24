@@ -1,4 +1,6 @@
 #include "PreviewStrip.h"
+#include "commands/PresetAudition.h"
+#include "library/PresetWords.h"
 #include "ui/theme/Surface.h"
 
 namespace daw::ui
@@ -10,7 +12,9 @@ constexpr float shownHeight = 0.92f;
 
 SoundPlayer::Request requestFor (const Workspace& w, const BrowserItem& item, bool isSynced, double now)
 {
-    SoundPlayer::Request request { item.file, item.part };
+    SoundPlayer::Request request;
+    request.file = item.file;
+    request.part = item.part;
     if (! isSynced) return request;
 
     const double tempo = w.scene.tempoAt (w.transport.position());
@@ -24,6 +28,16 @@ SoundPlayer::Request requestFor (const Workspace& w, const BrowserItem& item, bo
         request.beatAt = now + (1.0 - intoBeat) * request.beatLength;
     }
 
+    return request;
+}
+
+SoundPlayer::Request requestFor (std::shared_ptr<const presets::Preset> preset)
+{
+    SoundPlayer::Request request;
+    request.maker = SoundPlayer::Request::Maker { commands::PresetSound::sampleRate, commands::auditionSeconds (*preset), [preset] (const SoundPlayer::Request::Add& add)
+    {
+        return commands::auditionPreset (*preset, [&] (auto left, auto right) { return add (left.data(), right.data(), (int) left.size()); });
+    } };
     return request;
 }
 
@@ -53,17 +67,27 @@ PreviewStrip::PreviewStrip (Workspace& w, SoundPlayer& p, Settings& s)
 
 PreviewStrip::~PreviewStrip()       { workspace.clock.remove (*this); }
 
-void PreviewStrip::audition (const BrowserItem& item)
+void PreviewStrip::audition (const BrowserItem& item, std::shared_ptr<const presets::Preset> chosen, const juce::String& whyMissing)
 {
+    missing = whyMissing;
     shown = item;
     shown->isSynced = settings.isSynced;
+    preset = std::move (chosen);
+    if (preset != nullptr) shown->seconds = commands::auditionSeconds (*preset);
+    sync.setVisible (preset == nullptr);
     start();
     repaint();
 }
 
 void PreviewStrip::start()
 {
-    if (shown) player.play (requestFor (workspace, *shown, settings.isSynced, juce::Time::getMillisecondCounterHiRes()));
+    if (missing.isNotEmpty())
+    {
+        player.stop();
+        workspace.report ({ missing.toStdString() });
+    }
+    else if (preset != nullptr) player.play (requestFor (preset));
+    else if (shown) player.play (requestFor (workspace, *shown, settings.isSynced, juce::Time::getMillisecondCounterHiRes()));
 }
 
 //==============================================================================
@@ -96,7 +120,8 @@ void PreviewStrip::paint (juce::Graphics& g)
     juce::StringArray details;
     if (shown->facts.tempo) details.add (juce::String (juce::roundToInt (*shown->facts.tempo)) + " BPM");
     if (shown->facts.key) details.add (shown->facts.key->shortName());
-    if (details.isEmpty() && shown->seconds > 0) details.add (juce::String (shown->seconds, 1) + " s");
+    if (preset != nullptr) details.add (toJuce (preset->category));
+    else if (details.isEmpty() && shown->seconds > 0) details.add (juce::String (shown->seconds, 1) + " s");
     const auto detail = details.joinIntoString ("  ");
     g.setColour (color::text2);
     drawText (g, detail, TextStyle::small, header.removeFromRight ((int) std::ceil (textWidth (detail, TextStyle::small)) + 2), juce::Justification::centredRight);
@@ -104,9 +129,17 @@ void PreviewStrip::paint (juce::Graphics& g)
     drawText (g, shown->name, TextStyle::strong, header.withTrimmedRight (8));
 
     drawSunk (g, wave.toFloat(), size::radiusControl);
-    const auto entry = waveforms.get (shown->file);
+    const auto entry = preset == nullptr ? waveforms.get (shown->file) : Waveforms::Entry();
 
-    if (entry.state == Waveforms::State::ready)
+    if (preset != nullptr)
+    {
+        juce::StringArray words;
+        for (auto* list : { &preset->characters, &preset->genres }) for (auto& w : *list) words.addIfNotAlreadyThere (toJuce (presets::shownWord (w)));
+        g.setColour (color::text2);
+        const auto lines = wrapText (words.joinIntoString (", "), TextStyle::small, wave.getWidth() - 16, 3);
+        for (int i = 0; i < lines.size(); ++i) drawText (g, lines[i], TextStyle::small, wave.reduced (8, 5).withHeight (15).translated (0, i * 15));
+    }
+    else if (entry.state == Waveforms::State::ready)
     {
         // The library only knows the length once it has looked into the file.
         if (shown->seconds <= 0) shown->seconds = entry.waveform->seconds();
@@ -161,7 +194,7 @@ void PreviewStrip::frame (double)
 void PreviewStrip::mouseDown (const juce::MouseEvent& e)
 {
     press = Press::none;
-    if (shown && wave.contains (e.getPosition())) press = isOnPart (e.getPosition()) ? Press::item : Press::range;
+    if (shown && wave.contains (e.getPosition())) press = preset != nullptr ? Press::item : isOnPart (e.getPosition()) ? Press::item : Press::range;
 }
 
 void PreviewStrip::mouseDrag (const juce::MouseEvent& e)
@@ -192,6 +225,7 @@ void PreviewStrip::mouseUp (const juce::MouseEvent& e)
 Hint PreviewStrip::hintAt (juce::Point<int> p, juce::ModifierKeys)
 {
     if (! shown || ! wave.contains (p)) return { "Preview", {} };
+    if (preset != nullptr) return { shown->name, { { "Click", "Play" }, { "Drag", "Place it" } } };
     if (isOnPart (p)) return { shown->name, { { "Drag", "Place this part" }, { "Click", "Use all of it" } } };
     return { shown->name, { { "Click", "Play" }, { "Drag", "Use only a part" } } };
 }

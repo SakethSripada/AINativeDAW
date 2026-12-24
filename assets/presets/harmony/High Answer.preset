@@ -1,0 +1,17 @@
+device = harmony
+category = voice harmony
+character = bright thin
+tags = vocal octave third falsetto
+
+loosen = 40%
+voice1.interval = 9
+voice1.level = -8dB
+voice1.pan = -40%
+voice1.formant = 2st
+voice1.delay = 45ms
+voice2.interval = 7
+voice2.level = -10dB
+voice2.pan = 40%
+voice2.formant = 2st
+voice2.delay = 30ms
+output = -0.5dB

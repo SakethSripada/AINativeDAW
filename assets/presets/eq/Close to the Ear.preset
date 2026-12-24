@@ -1,0 +1,43 @@
+chain
+category = mix vocal
+character = soft warm
+tags = vocal intimate quiet ballad
+macro1 = Body: eq.b3.gain -10dB..5dB
+macro2 = Room: reverb.mix 0%..50%
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 60Hz
+b2.on = On
+b2.freq = 180Hz
+b2.gain = 3dB
+b2.q = 0.9
+b3.on = On
+b3.freq = 900Hz
+b3.gain = -3dB
+b3.q = 1
+b4.on = On
+b4.type = High shelf
+b4.freq = 12kHz
+b4.gain = 7dB
+
+[deesser]
+threshold = -20dB
+range = 12dB
+
+[compressor]
+threshold = -38dB
+ratio = 4:1
+attack = 6ms
+release = 140ms
+makeup = 9dB
+style = Opto
+
+[reverb]
+mode = Room
+decay = 0.4s
+size = 50%
+lowCut = 200Hz
+mix = 9%
+output = 9.5dB

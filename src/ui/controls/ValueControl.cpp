@@ -44,6 +44,12 @@ ValueControl::ValueControl (ValueSpec s) : details (std::move (s)), value (detai
     setMouseClickGrabsKeyboardFocus (false);
 }
 
+void ValueControl::rename (const juce::String& name)
+{
+    details.name = name;
+    setTitle (name);
+}
+
 ValueControl::~ValueControl()
 {
     if (dragOwner == this) dragOwner = nullptr;
@@ -250,5 +256,14 @@ Hint ValueControl::hintAt (juce::Point<int>, juce::ModifierKeys mods)
     if (mods.isShiftDown() && ! dragging) return { details.name + ", " + text(), { { "Drag", "Fine" }, { "Wheel", "Fine" } } };
     if (mods.isAltDown() && ! dragging)   return { details.name + ", " + text(), { { "Click", "Reset" } } };
     return { details.name + ", " + text(), { { "Drag", "Change" }, { "Shift drag", "Fine" }, { "Double click", "Type" }, { "Alt click", "Reset" } } };
+}
+
+/** Two points of a curve, joined. */
+void ValueControl::drawAutomationMark (juce::Graphics& g, juce::Point<float> center)
+{
+    const auto from = center.translated (-3.0f, 1.5f), to = center.translated (3.0f, -1.5f);
+    g.setColour (color::select);
+    g.drawLine ({ from, to }, 1.2f);
+    for (auto p : { from, to }) g.fillEllipse (juce::Rectangle<float> (3.0f, 3.0f).withCentre (p));
 }
 }

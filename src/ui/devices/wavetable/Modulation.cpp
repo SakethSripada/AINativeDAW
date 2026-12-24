@@ -101,7 +101,7 @@ void ModulationMap::attach (ParameterKnob& knob)
         juce::PopupMenu add;
         for (int s = source::envelope; s < source::count; ++s) add.addItem (nameOfSource (s), [this, s, target] { connect (s, target); });
         menu.addSeparator();
-        menu.addSubMenu ("Modulate with", add);
+        menu.addSubMenu ("Modulate with the synth's own", add);
 
         for (auto& u : used)
             if (u.connection.destination == target)
@@ -120,49 +120,6 @@ void ModulationMap::show (ParameterKnob& knob) const
     if (strongest == 0.0f) return knob.face().setModulation ({});
     const auto& range = knob.face().spec().range;
     knob.face().setModulation (Knob::Modulation { juce::jlimit (0.0, 1.0, range.convertTo0to1 (knob.face().getValue()) + strongest), {} });
-}
-
-//==============================================================================
-SourceChip::SourceChip (int s, juce::String n) : source (s), name (std::move (n)) {}
-
-void SourceChip::mouseDrag (const juce::MouseEvent& e)
-{
-    if (! isDragging && e.getDistanceFromDragStart() < size::dragThreshold) return;
-    isDragging = true;
-    if (onDrag) onDrag (e.getScreenPosition());
-}
-
-void SourceChip::mouseUp (const juce::MouseEvent&)
-{
-    if (std::exchange (isDragging, false) && onDrop) onDrop();
-}
-
-void SourceChip::paint (juce::Graphics& g)
-{
-    const auto tint = ModulationMap::colorOf (source);
-    const auto style = isChosen ? TextStyle::smallStrong : TextStyle::small;
-    auto area = getLocalBounds();
-    if (isChosen)            drawRaised (g, area.toFloat(), tint == color::on ? shade::onFace : shade::of (tint), size::radiusNote);
-    else if (isMouseOver())  fillRounded (g, area.toFloat(), color::control, size::radiusNote);
-
-    // The dot and the name are centered together, closer to each other where there is little room.
-    if (count > 0 && ! isChosen)
-    {
-        constexpr int dot = 6;
-        const int width = juce::roundToInt (textWidth (name, style)), space = juce::jlimit (2, 5, getWidth() - dot - width - 2);
-        area.removeFromLeft (juce::jmax (0, (getWidth() - dot - space - width) / 2));
-        drawDot (g, area.removeFromLeft (dot).toFloat().getCentre(), (float) dot, tint);
-        area.removeFromLeft (space);
-        area.setWidth (juce::jmin (area.getWidth(), width + 1));
-    }
-
-    g.setColour (isChosen ? color::ink : isMouseOver() || count > 0 ? color::text : color::text2);
-    drawText (g, name, style, area, juce::Justification::centred);
-}
-
-Hint SourceChip::hintAt (juce::Point<int>, juce::ModifierKeys)
-{
-    return { name + (count > 0 ? ", moves " + juce::String (count) : juce::String()), { { "Click", "Show" }, { "Drag onto a knob", "Modulate it" } } };
 }
 
 //==============================================================================

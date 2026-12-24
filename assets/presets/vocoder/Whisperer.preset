@@ -1,0 +1,9 @@
+device = vocoder
+category = voice vocoder
+character = noisy airy
+tags = vocal whisper breath ghost
+
+noise = 100%
+bands = 32
+consonants = 70%
+output = 0.1dB

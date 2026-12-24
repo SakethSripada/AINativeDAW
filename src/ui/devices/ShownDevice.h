@@ -1,22 +1,25 @@
 #pragma once
 
-#include "devices/DevicePlugin.h"
+#include "ui/modulation/Movement.h"
 #include "ui/support/Workspace.h"
 
 namespace daw::ui
 {
-/** A device as its view sees it: reads the engine's object, and changes it through the session. */
+/** A device or a modulator as its view sees it: reads the engine's object, and changes it through the session. */
 class ShownDevice
 {
 public:
-    ShownDevice (Workspace&, int number);
+    ShownDevice (Workspace& w, int deviceNumber)            : ShownDevice (w, deviceRef (deviceNumber)) {}
+    ShownDevice (Workspace&, Ref);
 
     Workspace& workspace;
+    const Ref ref;
     const int number;
 
     /** Undo can put a new object in the place of an old one, so ask again each time. Null for
-        a moment while the device is being deleted. */
+        a moment while the device is being deleted, and for a modulator. */
     te::Plugin* plugin() const;
+    modulation::Modulator* modulator() const;
     devices::DevicePlugin* builtIn() const                  { return dynamic_cast<devices::DevicePlugin*> (plugin()); }
 
     template <class Processor>
@@ -36,10 +39,15 @@ public:
     const dsp::ParameterInfo& info (int index) const        { return *infos[(std::size_t) index]; }
     int numParameters() const                               { return (int) infos.size(); }
 
-    float value (int index) const;                          // as it is heard, with automation
+    /** Where it is set, or where automation has it. What modulators add is in movement(). */
+    float value (int index) const;
     float value (std::string_view id) const                 { return value (indexOf (id)); }
     int choice (std::string_view id) const                  { return juce::roundToInt (value (id)); }
     bool isOn (std::string_view id) const                   { return value (id) > 0.5f; }
+
+    /** Null if there is no device just now. */
+    devices::DeviceParameter* parameter (int index) const;
+    bool isMoved (std::string_view id) const                { return ui::isMoved (parameter (indexOf (id))); }
 
     /** Every parameter in table order. True if any differs from what is in `values`, which this
         fills; an empty one counts as different. */
@@ -54,7 +62,7 @@ public:
     /** One change as one undo step. */
     void set (std::vector<Value>, const juce::String& label);
     void set (std::string_view id, double v)                { set ({ { std::string (id), v } }, juce::String()); }
-    void setProperty (std::string_view name, const juce::String& text)      { workspace.setProperty (deviceRef (number), name, text); }
+    void setProperty (std::string_view name, const juce::String& text)      { workspace.setProperty (ref, name, text); }
 
     /** A drag. Each change replaces the one before, so give everything that the drag has moved. */
     void begin (const juce::String& label);
@@ -65,10 +73,12 @@ public:
 
 private:
     mutable te::SafeSelectable<te::Plugin> found;
+    mutable te::SafeSelectable<te::Modifier> foundModulator;
     std::vector<const dsp::ParameterInfo*> infos;
     std::unordered_map<std::string_view, int> places;
     std::optional<ProjectDrag> drag;
 
+    const std::vector<devices::DeviceParameter*>* parameterList() const;
     std::vector<commands::Session::PropertyValue> toProperties (const std::vector<Value>&) const;
 };
 }

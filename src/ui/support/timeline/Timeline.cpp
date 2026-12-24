@@ -133,7 +133,7 @@ void Timeline::apply()
 //==============================================================================
 /** Nothing until 20 pixels before the edge, then growing with the square of the depth: slow
     enough to stop at a bar, fast enough for a whole song. */
-double Timeline::EdgeScroll::wanted (double place, double length)
+double Timeline::edgeSpeed (double place, double length)
 {
     constexpr double zone = 20.0, slowest = 40.0, range = 1400.0, deepest = 80.0;
     const double depth = place < zone ? place - zone : place > length - zone ? place - (length - zone) : 0.0;
@@ -150,8 +150,8 @@ bool Timeline::EdgeScroll::step (const CanvasDrag& d, const juce::MouseEvent& e,
 
     if (edges != Edges::none && isRealDrag (e))
     {
-        wantedX = wanted (e.position.x - area.getX(), area.getWidth());
-        wantedY = edges == Edges::both ? wanted (e.position.y - area.getY(), area.getHeight()) : 0.0;
+        wantedX = edgeSpeed (e.position.x - area.getX(), area.getWidth());
+        wantedY = edges == Edges::both ? edgeSpeed (e.position.y - area.getY(), area.getHeight()) : 0.0;
 
         // A drag that begins near an edge doesn't scroll before it has left it.
         if (wantedX == 0.0 && wantedY == 0.0) hasBeenInside = true;

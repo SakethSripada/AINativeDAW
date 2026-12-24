@@ -131,14 +131,14 @@ std::string helpForParameter (Kind kind, const dsp::ParameterInfo& info, const s
 }
 
 //==============================================================================
-Result<DeviceRef> DeviceAdd::run (Transaction& t, const Args& a)
+Result<DeviceRef> addDevice (Transaction& t, const DeviceAdd::Args& a, std::optional<int> place)
 {
     auto& cache = t.project.edit().getPluginCache();
     const auto plugin = a.type.plugin ? cache.createNewPlugin (te::ExternalPlugin::xmlTypeName, *a.type.plugin)
                                       : cache.createNewPlugin (devices::DevicePlugin::createState (a.type.id));
     if (plugin == nullptr) return Error { "the device could not be created" };
 
-    int index = usualPlace (t.project, a.on.ref, *plugin);
+    int index = place.value_or (usualPlace (t.project, a.on.ref, *plugin));
     te::Plugin* previous = nullptr;
 
     if (a.after)
@@ -155,13 +155,19 @@ Result<DeviceRef> DeviceAdd::run (Transaction& t, const Args& a)
     const auto ref = t.project.assignRef (plugin->state, Kind::device);
     t.added (ref);
     if (a.preset)
-    {
         if (auto status = PresetLoad::run (t, { { ref.number }, *a.preset }); ! status) return status.error();
-    }
-    else if (const auto* device = dynamic_cast<const devices::DevicePlugin*> (plugin.get()); device != nullptr && dynamic_cast<const sampled::InstrumentDevice*> (device->processor()) != nullptr)
-        t.notice (ref.toString() + " is silent until its sound is set; sound.list('piano') tells what there is");
 
     return DeviceRef { ref.number };
+}
+
+Result<DeviceRef> DeviceAdd::run (Transaction& t, const Args& a)
+{
+    const auto added = addDevice (t, a);
+    if (! added || a.preset) return added;
+    if (const auto* device = dynamic_cast<const devices::DevicePlugin*> (t.project.device (added->number)); device != nullptr && dynamic_cast<const sampled::InstrumentDevice*> (device->processor()) != nullptr)
+        t.notice (Ref (*added).toString() + " is silent until its sound is set; sound.list('piano') tells what there is");
+
+    return added;
 }
 
 Result<Ok> DeviceMove::run (Transaction& t, const Args& a)
@@ -315,6 +321,8 @@ std::string describeDevice (const Project& project, Ref ref)
     if (external != nullptr) text += " " + quoteText (project.nameOf (ref)) + describePlugin (*external);
     if (! isActive (project, ref)) text += " active=off";
     if (const auto source = Registry::get().findProperty (Kind::device, "sidechain")->get (project, ref); source != "none") text += " sidechain=" + source;
+
+    if (plugin.state.hasProperty (ids::presetName)) text += " preset=" + quoteText (plugin.state[ids::presetName].toString().toStdString());
 
     for (auto [name, id] : { std::pair ("bendRange", ids::bendRange), std::pair ("mpe", ids::sensesFingers) })
         if (plugin.state.hasProperty (id)) text += std::string (" ") + name + "=" + Registry::get().findProperty (Kind::device, name)->get (project, ref);

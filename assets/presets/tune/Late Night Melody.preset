@@ -1,0 +1,56 @@
+chain
+category = mix vocal
+character = wide airy
+tags = vocal melodic rap plugg
+macro1 = Snap: tune.retune 80ms..0ms
+macro2 = Width: modulation.mix 0%..75%
+macro3 = Space: reverb.mix 0%..45%
+
+[tune]
+retune = 14ms
+humanize = 15%
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 100Hz
+b2.on = On
+b2.freq = 450Hz
+b2.gain = -3dB
+b2.q = 1
+b3.on = On
+b3.type = High shelf
+b3.freq = 7kHz
+b3.gain = 6dB
+
+[compressor]
+threshold = -28dB
+ratio = 3.5:1
+attack = 8ms
+release = 120ms
+makeup = 5dB
+
+[modulation]
+type = Doubler
+detune = 14ct
+delay = 22ms
+pairs = 1
+mix = 35%
+
+[delay]
+mode = Ping-pong
+leftNote = 1/4
+rightNote = 1/4
+feedback = 38%
+highCut = 3kHz
+lowCut = 400Hz
+duck = 8dB
+mix = 24%
+
+[reverb]
+mode = Hall
+decay = 3s
+predelay = 30ms
+lowCut = 280Hz
+mix = 24%
+output = 11.7dB

@@ -1,6 +1,7 @@
 #include "commands/SessionFixture.h"
 #include "commands/PresetCommands.h"
 #include "commands/TrackCommands.h"
+#include "devices/Catalog.h"
 #include "devices/DevicePlugin.h"
 #include "engine/ProjectFile.h"
 #include "library/Presets.h"
@@ -12,21 +13,14 @@ using namespace daw::commands;
 
 namespace
 {
+juce::Identifier toIdentifier (std::string_view id)     { return juce::Identifier (juce::String::fromUTF8 (id.data(), (int) id.size())); }
+
 /** What changing the sound of a track does: another instrument with a preset, and its name. */
 std::function<Status (Transaction&)> sound (std::string device, std::string preset, std::string name)
 {
     return [=] (Transaction& t) -> Status
     {
-        const auto old = t.project.devicesOn ({ Kind::track, 1 });
-        for (auto* d : old)
-            if (d->isSynth()) { t.removed ({ Kind::device, Project::numberOf (d->state) }); d->deleteFromParent(); }
-
-        const te::Plugin::Ptr plugin = t.project.edit().getPluginCache().createNewPlugin (devices::DevicePlugin::createState (device));
-        t.project.track (1)->pluginList.insertPlugin (plugin, 0, nullptr);
-        const auto ref = t.project.assignRef (plugin->state, Kind::device);
-        t.added (ref);
-        if (const auto loaded = PresetLoad::run (t, { { ref.number }, preset }); ! loaded) return loaded.error();
-
+        if (const auto used = PresetUse::run (t, { { 1 }, preset, device, {} }); ! used) return used.error();
         t.changed ({ Kind::track, 1 }, "name", t.project.nameOf ({ Kind::track, 1 }), name);
         t.project.track (1)->state.setProperty (te::IDs::name, juce::String (name), &t.project.undo());
         return Ok {};
@@ -54,13 +48,30 @@ struct Trying : test::SessionFixture
         if (! status) FAIL (status.error().message);
     }
 
+    /** Undo writes down a setting that is back at its default, which means the same as leaving it out. */
+    static juce::ValueTree withoutDefaults (juce::ValueTree state)
+    {
+        for (auto child : state)
+        {
+            const auto device = child.hasType (te::IDs::PLUGIN) ? devices::findType (child[ids::deviceType].toString().toStdString()) : nullptr;
+            if (const auto processor = device != nullptr ? device->create() : nullptr)
+                for (auto& p : processor->parameters())
+                    if (auto values = child.getChildWithName ("DAW_VALUES"); values.hasProperty (toIdentifier (p.storedId())) && (float) values[toIdentifier (p.storedId())] == p.defaultValue)
+                        values.removeProperty (toIdentifier (p.storedId()), nullptr);
+            withoutDefaults (child);
+        }
+        return state;
+    }
+
+    juce::ValueTree flushed()                           { return withoutDefaults (SessionFixture::flushed()); }
+
     /** The project's file as it would be written. */
     juce::ValueTree file()
     {
         auto state = session.withoutTrial (projectfile::capture (session.project()).state);
         state.removeChild (state.getChildWithName (ids::project), nullptr);
         state.removeProperty (te::IDs::lastSignificantChange, nullptr);
-        return state;
+        return withoutDefaults (state);
     }
 };
 
@@ -80,7 +91,7 @@ TEST_CASE_METHOD (Trying, "ten sounds that were tried leave nothing behind", "[c
     {
         tryNumber (i);
         CHECK (contains (get ("t1"), "Lead"));
-        CHECK (firstDifference (file(), before).empty());
+        CHECK (firstDifference (file(), before) == std::string());
         if (i % 3 == 0) runMessages();
     }
 
@@ -88,7 +99,7 @@ TEST_CASE_METHOD (Trying, "ten sounds that were tried leave nothing behind", "[c
     CHECK (session.revision() == revision);
     REQUIRE (session.cancelTrial());
     CHECK (session.trial() == nullptr);
-    CHECK (firstDifference (flushed(), before).empty());
+    CHECK (firstDifference (flushed(), before) == std::string());
     CHECK (session.undoableSteps().size() == numSteps);
     CHECK (session.log().entries().size() == numLogged);
     CHECK (session.stepsSince (revision).empty());
@@ -109,17 +120,18 @@ TEST_CASE_METHOD (Trying, "a sound that is kept is one step with its name", "[co
     CHECK (session.undoableSteps().size() == numSteps + 1);
     CHECK (session.undoableSteps().back().label == list[3].second);
     const auto kept = flushed();
-    CHECK (firstDifference (file(), kept).empty());
+    CHECK (firstDifference (file(), kept) == std::string());
 
     REQUIRE (session.undo());
-    CHECK (firstDifference (flushed(), before).empty());
+    CHECK (firstDifference (flushed(), before) == std::string());
     REQUIRE (session.redo());
-    CHECK (firstDifference (flushed(), kept).empty());
+    CHECK (firstDifference (flushed(), kept) == std::string());
 }
 
 TEST_CASE_METHOD (Trying, "canceling a sound leaves what an agent did meanwhile", "[commands][trial]")
 {
     const auto before = flushed();
+    const auto header = session.project().edit().state.getChildWithName (ids::project).createCopy();
     tryNumber (0);
     const auto work = "t2.vol = -7; t1.mute = on; d2.b1.gain = 4; clip.add(t2, at=5, len=1bar, notes='G4@1:2'); f = track.add('Pad')";
     run (work, agent);
@@ -130,13 +142,13 @@ TEST_CASE_METHOD (Trying, "canceling a sound leaves what an agent did meanwhile"
     const auto saved = file();
     REQUIRE (session.cancelTrial());
     CHECK (session.undoableSteps().back().label == "Keep Soft Night Piano");
-    CHECK (firstDifference (saved, flushed()).empty());
+    CHECK (firstDifference (saved, flushed()) == std::string());
     CHECK (contains (get ("t1"), "Piano"));
     CHECK (contains (get ("t2.vol"), "-7"));
     CHECK (contains (get ("t1.mute"), "on"));
 
     // Exactly what the agent would have made of the project without the trial.
-    Session other { openProject (session.project().edit().engine, [&] { auto s = before.createCopy(); s.getOrCreateChildWithName (ids::project, nullptr); return s; }()) };
+    Session other { openProject (session.project().edit().engine, [&] { auto s = before.createCopy(); s.appendChild (header, nullptr); return s; }()) };
     REQUIRE (other.run (work, agent));
     REQUIRE (other.run ("t2.pan = 20", agent));
     const auto withoutRevision = [] (const Session& from, const char* what) { const auto text = *read (from, what); return text.substr (text.find ('\n')); };
@@ -146,7 +158,7 @@ TEST_CASE_METHOD (Trying, "canceling a sound leaves what an agent did meanwhile"
     const auto end = flushed();
     while (session.canUndo()) REQUIRE (session.undo());
     while (session.canRedo()) REQUIRE (session.redo());
-    CHECK (firstDifference (flushed(), end).empty());
+    CHECK (firstDifference (flushed(), end) == std::string());
 }
 
 TEST_CASE_METHOD (Trying, "a sound can be kept after someone else changed the project", "[commands][trial]")
@@ -192,11 +204,11 @@ TEST_CASE_METHOD (Trying, "what fails or comes to nothing leaves a trial and the
     CHECK_FALSE (session.run ("x = track.add('X'); device.add(x, 'eq'); device.add(x, 'nothing')", agent));
     REQUIRE (session.run ("sound.list('nothing')", agent));
     CHECK (contains (get ("t1"), "Lead"));
-    CHECK (firstDifference (file(), before).empty());
+    CHECK (firstDifference (file(), before) == std::string());
     tryNumber (6);
     CHECK_FALSE (session.run ("x = track.add('X'); device.add(x, 'nothing')", agent));
     REQUIRE (session.cancelTrial());
-    CHECK (firstDifference (flushed(), before).empty());
+    CHECK (firstDifference (flushed(), before) == std::string());
     CHECK (session.undoableSteps().size() == numSteps);
     CHECK (session.canRedo() == canRedo);
     if (canRedo) { REQUIRE (session.redo()); CHECK (contains (get ("t1.vol"), "-3")); }
@@ -216,7 +228,7 @@ TEST_CASE_METHOD (Trying, "undo takes back a trial, and an agent's undo goes pas
     CHECK (contains (get ("t1"), "Lead"));
     REQUIRE (session.undo());
     CHECK (session.trial() == nullptr);
-    CHECK (firstDifference (flushed(), before).empty());
+    CHECK (firstDifference (flushed(), before) == std::string());
     CHECK (contains (get ("t2.vol"), "-7"));
 }
 
@@ -239,12 +251,12 @@ TEST_CASE_METHOD (Trying, "a trial that fails or reaches for other tracks ends a
     tryNumber (0);
     CHECK_FALSE (session.tryOut (trial (0), sound ("wavetable", "No such preset", "Lead")));
     CHECK (session.trial() == nullptr);
-    CHECK (firstDifference (flushed(), before).empty());
+    CHECK (firstDifference (flushed(), before) == std::string());
 
     const auto elsewhere = session.tryOut (trial (0), [] (Transaction& t) { const auto done = TrackAdd::run (t, { "New" }); return done ? Status (Ok {}) : Status (done.error()); });
     REQUIRE_FALSE (elsewhere);
     CHECK (contains (elsewhere.error().message, "can't change t3"));
-    CHECK (firstDifference (flushed(), before).empty());
+    CHECK (firstDifference (flushed(), before) == std::string());
     CHECK_FALSE (session.tryOut ({ 9, "Nothing", "Nothing" }, [] (Transaction&) { return Status (Ok {}); }));
 }
 

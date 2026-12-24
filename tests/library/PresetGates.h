@@ -25,6 +25,7 @@ struct GateReport
     float ownDistance = 0;                              // between two notes of it
     std::shared_ptr<const dsp::SoundSpectra> spectra;   // for comparing it with others of its kind
     std::vector<dsp::NoteEvent> notes;                  // what note effects make of the phrase
+    std::vector<float> melody;                          // of an effect for voices: the pitch every few ms, or -1
     commands::StereoAudio audio;                        // only if asked for
 };
 

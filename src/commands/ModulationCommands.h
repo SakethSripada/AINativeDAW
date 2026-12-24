@@ -29,7 +29,7 @@ struct ModRoute
     static constexpr std::string_view doc = "Let a modulator move a value that can be automated, on any track. Doing it again changes how far.";
     static constexpr std::string_view example = "t = track.add('Bass'); f = device.add(t, 'filter'); m = mod.add(t, lfo); mod.route(m, f.cutoff, 40%)";
 
-    struct Args { ModulatorRef modulator; PropertyRef target; std::optional<double> amount; std::optional<std::string> to; double curve = 0; };
+    struct Args { ModulatorRef modulator; PropertyRef target; std::optional<double> amount; std::optional<std::string> to; double curve = 0; double from = 0; };
     using Out = Ok;
 
     static constexpr auto args = std::tuple {
@@ -37,7 +37,8 @@ struct ModRoute
         arg ("target", &Args::target, "What to move, such as d2.cutoff, t1.vol or m2.length"),
         arg ("amount", &Args::amount, "How far, as a share of the whole knob; below 0 moves the other way").range (-100, 100, Unit::percent),
         arg ("to",     &Args::to,     "Instead of the amount: the value to reach from where the knob is now, such as 4kHz"),
-        arg ("curve",  &Args::curve,  "Bends the way: above 0 starts slowly, below 0 starts fast").optional().range (-1, 1)
+        arg ("curve",  &Args::curve,  "Bends the way: above 0 starts slowly, below 0 starts fast").optional().range (-1, 1),
+        arg ("from",   &Args::from,   "Where it starts from when the modulator is at 0, as a share of the knob from where that is: from=-10% with 30% reaches from 10% below to 30% above").optional().range (-100, 100, Unit::percent)
     };
 
     static Result<Out> run (Transaction&, const Args&);
@@ -85,6 +86,22 @@ Assignment::Ptr assignmentOf (const te::AutomatableParameter& target, const te::
 /** Lets a modulator that doesn't move a setting yet move it. The bend is the engine's, from -0.5 to 0.5.
     Null if the engine refuses. */
 Assignment::Ptr connect (te::AutomatableParameter& target, modulation::Modulator&, float offset, float amount, float bend);
+
+/** Something that a modulator moves, by the object and property that people know. */
+struct Moved
+{
+    Ref ref;
+    PropertyInfo property;
+    Assignment::Ptr assignment;
+
+    /** How far it goes and where it starts from, as shares of the knob in the direction of the property. */
+    double amount() const;
+    double from() const;
+    double curve() const;                   // as mod.route has it
+};
+
+/** In the order of the tracks and devices. Looks through the whole project, so ask only after a change. */
+std::vector<Moved> movedBy (const Project&, modulation::Modulator&);
 
 /** "+40%", or "-10%..+30% curve=0.5" for one that reaches to both sides, as people know the property. */
 std::string printAmount (const PropertyInfo&, const Assignment&);

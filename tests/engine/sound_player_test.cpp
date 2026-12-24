@@ -1,3 +1,4 @@
+#include "commands/SessionFixture.h"
 #include "EngineFixture.h"
 #include "engine/SoundPlayer.h"
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -148,3 +149,46 @@ TEST_CASE_METHOD (PlayerFixture, "a file that can't be played says so", "[player
     CHECK (problem == "'kick.wav' can't be played");
     CHECK_FALSE (player.isPlaying());
 }
+
+namespace
+{
+/** Ends the message loop, which only one part of a process can do, so that each rate has a test of its own. */
+void checkMadeSound (PlayerFixture& f, double rate)
+{
+    juce::WaitableEvent isHeard, mayGoOn;
+    SoundPlayer::Request request;
+    request.maker = SoundPlayer::Request::Maker { rate, 0.5, [&] (const SoundPlayer::Request::Add& add) -> Status
+    {
+        std::vector<float> piece (512);
+        for (int i = 0; i < 40; ++i)
+        {
+            for (std::size_t k = 0; k < piece.size(); ++k) piece[k] = 0.5f * (float) std::sin (juce::MathConstants<double>::twoPi * 440 * (double) (i * 512 + (int) k) / rate);
+            if (! add (piece.data(), piece.data(), 512)) break;
+            if (i == 12) { isHeard.signal(); mayGoOn.wait (5000); }
+        }
+        return Ok {};
+    } };
+
+    f.player.play (std::move (request));
+    REQUIRE (isHeard.wait (5000));
+    test::SessionFixture::runMessages();
+    f.next();
+    CHECK (f.next() > 0.4f);
+
+    // Where nothing has been made yet it waits, instead of playing on into nothing.
+    for (int i = 0; i < 30; ++i) f.next();
+    CHECK (f.next() == 0.0f);
+    mayGoOn.signal();
+    f.player.finishLoading();
+    f.next();
+    CHECK (f.next() > 0.4f);
+
+    int crossings = 0;
+    for (int i = 1; i < 480; ++i) crossings += (f.out.getSample (0, i) > 0) != (f.out.getSample (0, i - 1) > 0) ? 1 : 0;
+    CHECK (crossings >= 8);
+    CHECK (crossings <= 10);                        // 440 Hz at either rate
+}
+}
+
+TEST_CASE_METHOD (PlayerFixture, "a sound that is made on the spot is heard before it is finished", "[player]")     { checkMadeSound (*this, 48000); }
+TEST_CASE_METHOD (PlayerFixture, "a made sound keeps its pitch at another sample rate", "[player]")                 { checkMadeSound (*this, 44100); }

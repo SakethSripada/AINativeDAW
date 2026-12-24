@@ -60,9 +60,15 @@ device.set(d, 'filter1.cutoff=2kHz; level=-6dB')          # several settings: al
 m = mod.add(t1, lfo)                                      # or steps, envelope, follower, random, notes, macro
 m.length = 1/8
 mod.route(m, d.filter1.cutoff, 40%)                       # up to 40 % of the knob around where it is set
+mod.route(m, d.osc1.pan, 30%, from=-10%)                  # from 10 % below the knob to 30 % above it
 mod.route(m, t1.vol, to=-12dB)                            # or the value to reach
 preset.save(d, 'My bell', category='bell fm', character='dark')
+b = preset.use(t1, 'Clean 808')                           # another sound for the track; effects that were added stay
 ```
+
+`preset.use` returns the instrument; `device=` tells two presets of the same name apart. `preset.load(d, ...)`
+changes one device and what came with it. A device's text has `preset="..."` for what was loaded, also if it was changed
+since.
 
 `help('devices')` lists the instruments and effects by what they are for. The synth has too many settings
 for one answer: `help('wavetable osc1')` tells about one part. `device.connect(d, 'LFO 1', 'filter1.cutoff', 2oct)`

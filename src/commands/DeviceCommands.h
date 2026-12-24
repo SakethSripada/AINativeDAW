@@ -41,6 +41,9 @@ struct DeviceSet
     static Result<Out> run (Transaction&, const Args&);
 };
 
+/** What device.add does, without a word about what is still to be set. It can also be told its place in the list. */
+Result<DeviceRef> addDevice (Transaction&, const DeviceAdd::Args&, std::optional<int> place = {});
+
 struct DeviceMove
 {
     static constexpr std::string_view id = "device.move";

@@ -49,6 +49,9 @@ public:
         picture was moved, or nothing if all of it will be painted. */
     std::optional<juce::Point<int>> movePicture();
 
+    /** How fast a view scrolls while something is held at this place along a side of this length, in pixels per second. */
+    static double edgeSpeed (double place, double length);
+
     static constexpr double lineHeight = 200.0, lineWidth = 240.0;      // pixels for a wheel's 1.0
 
 private:
@@ -58,7 +61,6 @@ private:
         double x = 0.0, y = 0.0;                        // pixels per second
         bool hasBeenInside = false;
 
-        static double wanted (double place, double length);
         bool step (const CanvasDrag&, const juce::MouseEvent&, juce::Rectangle<float> area, double seconds);
         bool isMoving() const                           { return x != 0.0 || y != 0.0; }
     };

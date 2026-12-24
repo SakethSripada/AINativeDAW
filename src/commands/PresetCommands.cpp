@@ -88,14 +88,31 @@ std::vector<te::Plugin*> restOfChain (const Project& project, const te::Plugin& 
     return rest;
 }
 
-/** True if the device still stands in the chain it came with, behind the first. */
-bool isInChain (const Project& project, const te::Plugin& device)
+DeviceRef refOf (const te::Plugin& device)      { return { Project::numberOf (device.state) }; }
+
+void rememberPreset (Transaction& t, te::Plugin& device, const std::string& name)
 {
-    if (! isInsideChain (device)) return false;
-    return std::ranges::any_of (project.devicesOn (channelOf (project, device)), [&] (auto* first) { return std::ranges::count (restOfChain (project, *first), &device) > 0; });
+    const auto before = device.state[ids::presetName].toString().toStdString();
+    device.state.setProperty (ids::presetName, juce::String::fromUTF8 (name.c_str()), &t.project.undo());
+    if (before != name) t.changed (refOf (device), "preset", before.empty() ? "none" : before, name);
+}
 }
 
-DeviceRef refOf (const te::Plugin& device)      { return { Project::numberOf (device.state) }; }
+std::vector<DeviceRef> devicesOfPreset (const Project& project, DeviceRef device)
+{
+    const auto* plugin = project.device (device.number);
+    if (plugin == nullptr) return { device };
+
+    for (auto* first : project.devicesOn (channelOf (project, *plugin)))
+    {
+        const auto rest = restOfChain (project, *first);
+        if (first != plugin && std::ranges::count (rest, plugin) == 0) continue;
+        std::vector<DeviceRef> all { refOf (*first) };
+        for (auto* next : rest) all.push_back (refOf (*next));
+        return all;
+    }
+
+    return { device };
 }
 
 Result<Ok> PresetLoad::run (Transaction& t, const Args& a)
@@ -108,8 +125,12 @@ Result<Ok> PresetLoad::run (Transaction& t, const Args& a)
     if (const auto missing = missingSound (*preset); ! missing.empty()) return Error { "the preset '" + preset->name + "' can't be used: " + missing };
 
     const auto channel = channelOf (t.project, *first);
-    const auto rest = restOfChain (t.project, *first);
-    const bool isPart = isInChain (t.project, *first);
+    auto rest = restOfChain (t.project, *first);
+
+    // A pattern for the arpeggiator in front of an instrument isn't meant to take the instrument away.
+    const bool keepsInstrument = isForNotes (*preset) && std::ranges::any_of (rest, [] (auto* d) { return d->isSynth(); });
+    if (keepsInstrument) rest.clear();
+    const bool isPart = keepsInstrument || devicesOfPreset (t.project, a.device).front().number != a.device.number;
     DeviceChain chain { channel, { a.device } };
 
     // What moves a single device in a chain belongs to the chain, not to that device's preset.
@@ -129,6 +150,7 @@ Result<Ok> PresetLoad::run (Transaction& t, const Args& a)
     if (auto status = apply (t, a.device, preset->settings, preset->name); ! status) return status;
 
     auto& undo = t.project.undo();
+    rememberPreset (t, *first, preset->name);
     if (! preset->following.empty())
     {
         first->state.setProperty (ids::presetChain, a.device.number, &undo);
@@ -169,6 +191,7 @@ Result<Ok> PresetLoad::run (Transaction& t, const Args& a)
         chain.devices.push_back ({ ref.number });
         device->state.setProperty (ids::presetChain, a.device.number, &undo);
         if (auto status = apply (t, { ref.number }, next.settings, preset->name); ! status) return status;
+        if (device->isSynth()) rememberPreset (t, *device, preset->name);        // whose sound this is, also behind note effects
     }
 
     if (first->canSidechain() && ! first->getSidechainSourceID().isValid() && juce::StringArray::fromTokens (juce::String (preset->tags), false).contains ("sidechain"))
@@ -176,6 +199,68 @@ Result<Ok> PresetLoad::run (Transaction& t, const Args& a)
 
     if (auto status = addModulation (t, chain, *preset); ! status) return status;
     return Ok {};
+}
+
+Result<DeviceRef> PresetUse::run (Transaction& t, const Args& a)
+{
+    std::vector<presets::Preset> found;
+    const auto* wanted = a.device ? devices::findType (*a.device) : nullptr;
+    for (auto& p : presets::all())
+        if (juce::String::fromUTF8 (p.name.c_str()).equalsIgnoreCase (juce::String::fromUTF8 (a.preset.c_str())) && (! a.device || (wanted != nullptr && p.device == wanted->id))) found.push_back (std::move (p));
+
+    if (found.empty()) return Error { "there is no preset '" + a.preset + "'" + (a.device ? " for " + *a.device : "") + "; read(\"presets('dark bell')\") finds them" };
+    if (found.size() > 1 && std::ranges::any_of (found, [&] (auto& p) { return p.device != found.front().device; }))
+        return Error { "'" + a.preset + "' is a preset of " + found.front().device + " and of " + found.back().device + "; say which with device=" };
+
+    const auto& preset = found.front();
+    if (! playsNotes (preset)) return Error { "'" + preset.name + "' is for an effect; use device.add(" + Ref (a.track).toString() + ", '" + preset.device + "', preset='" + preset.name + "')" };
+    if (const auto missing = missingSound (preset); ! missing.empty()) return Error { "the preset '" + preset.name + "' can't be used: " + missing };
+
+    // The preset takes the place of one instrument. Others were added to play along with it.
+    auto instruments = t.project.devicesOn (a.track);
+    std::erase_if (instruments, [] (auto* d) { return ! d->isSynth(); });
+    auto* old = instruments.empty() ? nullptr : instruments.front();
+
+    if (a.instead)
+    {
+        const auto chosen = std::ranges::find (instruments, a.instead->number, [] (auto* d) { return Project::numberOf (d->state); });
+        if (chosen == instruments.end()) return Error { Ref (*a.instead).toString() + " is not an instrument on " + Ref (a.track).toString() };
+        old = *chosen;
+    }
+
+    std::string others;
+    for (auto* d : instruments) if (d != old) others += (others.empty() ? "" : ", ") + Ref (refOf (*d)).toString();
+    if (! others.empty()) t.notice (Ref (a.track).toString() + " still plays " + others + " too");
+
+    std::optional<DeviceRef> kept;
+    std::optional<int> place;
+
+    if (old != nullptr)
+    {
+        const auto* builtIn = dynamic_cast<const devices::DevicePlugin*> (old);
+        const DeviceChain chain { a.track, devicesOfPreset (t.project, refOf (*old)) };
+        const bool isFirst = chain.devices.front().number == Project::numberOf (old->state);
+
+        // An instrument of the same kind stays, with what was automated and set around it.
+        if (isFirst && builtIn != nullptr && builtIn->type() != nullptr && builtIn->type()->id == preset.device) kept = refOf (*old);
+        else
+        {
+            if (! others.empty()) place = t.project.deviceListOf (a.track)->indexOf (t.project.device (chain.devices.front().number));
+            removeModulation (t, chain);
+            if (auto done = DeviceDelete::run (t, { chain.devices }); ! done) return done.error();
+        }
+    }
+
+    if (! kept)
+    {
+        const auto added = addDevice (t, { { a.track }, { preset.device, {} }, {} }, place);
+        if (! added) return added.error();
+        kept = *added;
+    }
+
+    if (auto status = PresetLoad::run (t, { *kept, preset.name }); ! status) return status.error();
+    for (auto device : devicesOfPreset (t.project, *kept)) if (t.project.device (device.number)->isSynth()) return device;
+    return *kept;
 }
 
 Result<Ok> PresetSave::run (Transaction& t, const Args& a)
@@ -240,10 +325,18 @@ Result<Ok> PresetSave::run (Transaction& t, const Args& a)
 
     readModulation (t, places, preset);
 
+    // What was saved is what the devices play from now on.
+
     // An agent may add presets, but not replace the user's.
     const bool mayReplace = ! t.mayUseFile;
     if (auto status = presets::checkCanSave (preset, mayReplace); ! status) return status;
     t.whenDone ([=] { return presets::save (preset, mayReplace); });
+
+    // From now on it is what these devices play.
+    for (auto ref : places.devices)
+        if (auto* device = t.project.device (ref.number); ref.number == places.devices.front().number || device->isSynth())
+            rememberPreset (t, *device, preset.name);
+
     t.notice ("saves the preset '" + preset.name + "'" + (chain.size() > 1 ? " with " + std::to_string (chain.size()) + " devices" : ""));
     return Ok {};
 }
@@ -261,6 +354,8 @@ std::string listPresets (std::string_view query)
     }
 
     auto found = presets::search (words);
+    const bool isExact = ! found.empty();
+    if (! isExact) found = presets::closest (words);
 
     // Those that can't be used on this machine come last.
     std::set<std::string> unusable;
@@ -291,6 +386,7 @@ std::string listPresets (std::string_view query)
         add (described.empty() ? "" : quoteUnlessWord (described), ": ");
     }
 
+    if (! isExact) text.insert (0, "no preset has all of these words; closest:\n");
     if (numPages == 1) return text;
     return text + "\n" + std::to_string (found.size()) + " presets, page " + std::to_string (page) + " of " + std::to_string (numPages)
              + (page < numPages ? "; presets('" + words + "', page=" + std::to_string (page + 1) + ") has more" : "");
@@ -310,6 +406,7 @@ std::string presetNames (std::string_view device)
 void addPresetCommands (Registry& r)
 {
     r.add<PresetLoad>();
+    r.add<PresetUse>();
     r.add<PresetSave>();
 }
 }

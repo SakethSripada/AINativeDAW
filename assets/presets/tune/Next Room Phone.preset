@@ -1,0 +1,34 @@
+chain
+category = mix vocal
+character = nasal thin lofi
+tags = vocal telephone filter intro
+macro1 = Snap: tune.retune 80ms..0ms
+macro2 = Dirt: saturator.drive 0dB..24dB
+
+[tune]
+retune = 0ms
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 750Hz
+b1.slope = 24 dB/oct
+b2.on = On
+b2.freq = 2kHz
+b2.gain = 5dB
+b2.q = 1.4
+b3.on = On
+b3.type = High cut
+b3.freq = 3.6kHz
+b3.slope = 24 dB/oct
+
+[saturator]
+curve = Diode
+drive = 12dB
+
+[reverb]
+mode = Room
+decay = 0.5s
+size = 40%
+mix = 15%
+output = -2.8dB

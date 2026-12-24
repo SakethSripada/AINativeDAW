@@ -56,7 +56,7 @@ TEST_CASE_METHOD (Fixture, "loops are refused by name", "[modulation]")
     addBass();
     run ("a = mod.add(t1, macro); b = mod.add(t1, macro); mod.route(m1, a.value, 10%); mod.route(a, b.value, 10%)");
     CHECK (contains (errorFrom ("mod.route(m1, m1.length, 10%)"), "m1 can't move itself"));
-    CHECK (contains (errorFrom ("mod.route(m3, m1.length, 10%)"), "this would make a loop: m3 > m1 > m2 > m3"));
+    CHECK (contains (errorFrom ("mod.route(m3, m1.length, 10%)"), "this would make a loop: Macro (m3) > Wobble (m1) > Macro (m2) > Macro (m3)"));
 
     // What a follower hears must not depend on what it moves.
     run ("u = track.add('Drums'); e = device.add(u, 'filter'); f = mod.add(t1, follower); mod.route(f, e.cutoff, 20%)");
@@ -203,4 +203,18 @@ TEST_CASE_METHOD (Fixture, "modulators on a track are listed as what they are", 
     addBass();
     CHECK_THAT (get ("t1"), ContainsSubstring ("| modulators m1 Wobble"));
     CHECK (! contains (get ("t1"), "moved"));
+}
+
+TEST_CASE_METHOD (Fixture, "a route can start below the knob and end above it", "[modulation]")
+{
+    run ("a = track.add('A'); p = device.add(a, 'valueprobe'); m = mod.add(a, 'macro'); mod.route(m, p.value, 30%, from=-10%)");
+
+    for (const auto [value, expected] : { std::pair { "0%", 0.4f }, std::pair { "25%", 0.5f }, std::pair { "100%", 0.8f } })
+    {
+        INFO (value);
+        run ("m1.value = " + std::string (value));
+        CHECK (play (0.5).back() == Approx (expected).margin (0.01));
+    }
+
+    CHECK_THAT (*commands::read (session, "m1"), ContainsSubstring ("-10%..+30%"));
 }

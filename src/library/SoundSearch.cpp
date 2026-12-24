@@ -9,7 +9,12 @@ namespace
 std::vector<std::string> splitWords (const juce::String& words)
 {
     std::vector<std::string> result;
-    for (auto& w : juce::StringArray::fromTokens (words.toLowerCase(), " _-,", {})) if (w.isNotEmpty()) result.push_back (w.toStdString());
+    for (auto& w : juce::StringArray::fromTokens (words.toLowerCase(), " _-,", {}))
+    {
+        // Names are known without their ending, which people may type or paste.
+        const auto word = w.contains (".") && juce::File::createFileWithoutCheckingPath ("/" + w).hasFileExtension ("wav;wave;aif;aiff;flac;ogg;mp3") ? w.upToLastOccurrenceOf (".", false, false) : w;
+        if (word.isNotEmpty()) result.push_back (word.toStdString());
+    }
     return result;
 }
 

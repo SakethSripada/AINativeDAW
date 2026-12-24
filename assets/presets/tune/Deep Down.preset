@@ -1,0 +1,9 @@
+device = tune
+category = voice tune
+character = deep dark
+tags = vocal slowed low drill
+
+retune = 5ms
+transpose = -5st
+formant = -3st
+output = 0.1dB

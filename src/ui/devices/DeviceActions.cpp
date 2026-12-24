@@ -124,13 +124,19 @@ void showDeviceMenu (Workspace& w, int device)
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
 }
 
-namespace
+void savePreset (Workspace& w, int device, const juce::String& name, std::function<void()> onFailed)
 {
-void savePreset (Workspace& w, int device, const juce::String& name)
-{
+    // Whoever saves a sound means all of it, also the note effects before the instrument.
+    if (auto* plugin = w.session.project().device (device); plugin != nullptr && plugin->isSynth())
+        device = commands::devicesOfPreset (w.session.project(), { device }).front().number;
     const auto* d = w.scene.device (device);
     if (d == nullptr) return;
-    const auto save = [safe = juce::WeakReference (&w), device, name] { if (safe != nullptr) safe->perform<commands::PresetSave> ({ { DeviceRef { device } }, name.toStdString() }); };
+    const auto save = [safe = juce::WeakReference (&w), device, name, onFailed = std::move (onFailed)]
+    {
+        if (safe == nullptr) return;
+        if (! safe->perform<commands::PresetSave> ({ { DeviceRef { device } }, name.toStdString() }, "Save preset " + name)) { if (onFailed) onFailed(); }
+        else if (safe->onDone) safe->onDone ("Saved the preset " + name);
+    };
 
     const auto all = presets::all();
     const bool isTaken = std::any_of (all.begin(), all.end(), [&] (auto& p) { return p.device == d->type && ! p.isFactory && toJuce (p.name).equalsIgnoreCase (name); });
@@ -145,29 +151,17 @@ void savePreset (Workspace& w, int device, const juce::String& name)
         .withButton ("Cancel", 0);
     juce::AlertWindow::showAsync (options, [save] (int button) { if (button == 1) save(); });
 }
-}
 
-void showPresetMenu (Workspace& w, int device, juce::Component& below)
+void askToSavePreset (Workspace& w, int device, juce::Component& owner, const juce::String& name)
 {
-    const auto* d = w.scene.device (device);
-    if (d == nullptr) return;
-
-    juce::PopupMenu menu;
-    std::optional<bool> isFactory;
-
-    for (auto& preset : presets::all())
+    askForText (owner, "Name of the preset", name, [&w, device, safe = juce::Component::SafePointer (&owner)] (juce::String typed)
     {
-        if (preset.device != d->type) continue;
-        if (std::exchange (isFactory, preset.isFactory) != preset.isFactory) menu.addSectionHeader (preset.isFactory ? "Included" : "Yours");
-        menu.addItem (toJuce (preset.name), [&w, device, name = preset.name] { w.perform<commands::PresetLoad> ({ DeviceRef { device }, name }); });
-    }
-
-    if (isFactory) menu.addSeparator();
-    menu.addItem ("Save as preset...", [&w, device, safe = juce::Component::SafePointer (&below)]
-    {
-        if (safe != nullptr) askForText (*safe, "Name of the preset", {}, [&w, device] (juce::String name) { savePreset (w, device, name); });
+        savePreset (w, device, typed, [&w, device, safe, typed]
+        {
+            // Once the box that is open now has gone.
+            juce::MessageManager::callAsync ([&w, device, safe, typed] { if (safe != nullptr) askToSavePreset (w, device, *safe, typed); });
+        });
     });
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (below).withMinimumWidth (180).withStandardItemHeight (24));
 }
 
 juce::String displayName (const DeviceItem& d)      { return d.isBroken ? "[" + d.name + "]" : d.name; }

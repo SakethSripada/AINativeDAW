@@ -2,6 +2,7 @@
 #include "UiFixture.h"
 #include "commands/Query.h"
 #include "devices/DevicePlugin.h"
+#include "sampled/Packs.h"
 #include "ui/browser/Placing.h"
 #include "ui/support/Actions.h"
 
@@ -408,4 +409,114 @@ TEST_CASE ("the browser says that files of the project are missing", "[ui][brows
     REQUIRE (tree.rows().front().type == BrowserRow::Type::missing);
     CHECK (tree.rows().front().text == "2 files missing");
     CHECK_FALSE (tree.itemAt (0));
+}
+
+TEST_CASE ("presets are listed by category, and choosing one plays it without a trace in the project", "[ui][browser][presets]")
+{
+    BrowserFixture f;
+    f.state.openBranches = { "presets", "presets/bass", "presets/bell" };
+    f.makeView();
+    const auto& rows = f.browser().contents().rows();
+    const auto bells = f.rowOf ("Bells"), bell = f.rowOf ("Glass Bell");
+    REQUIRE (bells >= 0);
+    REQUIRE (bell > bells);
+    CHECK (rows[(std::size_t) bells].detail.getIntValue() == 11);
+    CHECK (std::ranges::none_of (rows, [] (auto& r) { return r.text == "Clean 808"; }));        // basses are many, so their kinds are closed
+    CHECK (f.rowOf ("808") > 0);
+
+    const auto before = f.session.project().edit().state.toXmlString();
+    const auto revision = f.session.revision();
+    f.browser().rows().selectRow (bell);
+    CHECK (f.player.isPlaying());
+    f.player.finishLoading();
+    CHECK (f.session.revision() == revision);
+    CHECK (f.session.project().edit().state.toXmlString() == before);
+    f.player.stop();
+}
+
+TEST_CASE ("a track that is made for a sound is current, so that what is chosen next goes there", "[ui][browser]")
+{
+    BrowserFixture f;
+    auto& headers = f.find<TrackList>();
+    CHECK (f.view->state().selection.track() == 1);
+    f.dropOn (headers, { 60, headers.getHeight() - 4 }, { f.item ("kick_dusty_01") });
+    CHECK (f.view->state().scene.trackList().size() == 3);
+    CHECK (f.view->state().selection.track() == 3);
+
+    BrowserFixture empty ("song.tempo = 100");
+    empty.browser().searchFor ("kick_dusty_01");
+    empty.browser().rows().selectRow (0);
+    empty.browser().rows().keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
+    REQUIRE (empty.view->state().scene.trackList().size() == 1);
+    CHECK (empty.view->state().selection.track() == empty.view->state().scene.trackList().front().number);
+}
+
+TEST_CASE ("the user's own files come before the presets, and may be typed with their ending", "[ui][browser]")
+{
+    BrowserFixture f;
+    const auto firstOf = [&] (auto isWanted) { const auto& rows = f.browser().contents().rows(); return std::find_if (rows.begin(), rows.end(), isWanted) - rows.begin(); };
+    f.browser().searchFor ("kick");
+    const auto sound = firstOf ([] (auto& r) { return r.sound != nullptr; }), preset = firstOf ([] (auto& r) { return r.preset != nullptr; });
+    CHECK (sound < preset);
+    f.browser().searchFor ("kick_dusty_02.wav");
+    CHECK (f.lists ("kick_dusty_02"));
+    CHECK_FALSE (f.lists ("kick_dusty_01"));
+
+    // An effect is what somebody looks for who types its name, not an instrument with one in its chain.
+    f.browser().searchFor ("reverb");
+    const auto first = firstOf ([] (auto& r) { return r.preset != nullptr; });
+    CHECK (f.browser().contents().rows()[(std::size_t) first].preset->preset.device == "reverb");
+}
+
+TEST_CASE ("the key down goes from the search field to the first result", "[ui][browser]")
+{
+    BrowserFixture f;
+    f.browser().searchFor ("kick_dusty_01");
+    CHECK (f.browser().pressInSearch (juce::KeyPress (juce::KeyPress::downKey)));
+    CHECK (f.browser().rows().getSelectedRow() == 0);
+    CHECK (f.player.isPlaying());
+}
+
+TEST_CASE ("a preset without its sound pack says so in the browser", "[ui][browser][presets]")
+{
+    const auto before = sampled::packFolder();
+    const juce::TemporaryFile none;
+    sampled::setPackFolder (none.getFile().getFullPathName().toStdString());
+    {
+        BrowserFixture f;
+        const PresetShelf shelf;
+        const auto found = std::ranges::find_if (shelf.entries(), [] (auto& e) { return e.missing.isNotEmpty(); });
+        REQUIRE (found != shelf.entries().end());
+        f.browser().searchFor (found->name);
+        const int row = f.rowOf (found->name);
+        f.browser().rows().selectRow (row);
+        CHECK (f.said.isNotEmpty());
+        CHECK_FALSE (f.said.contains ("sound.list"));
+        CHECK_FALSE (f.player.isPlaying());
+        f.said.clear();
+        f.browser().rows().keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
+        CHECK (f.said.startsWithIgnoreCase (found->missing.substring (0, 10)));
+        CHECK_FALSE (f.said.contains ("preset.use"));
+    }
+    sampled::setPackFolder (before);
+}
+
+TEST_CASE ("in a narrow browser the name keeps its room beside the words about it", "[ui][browser]")
+{
+    BrowserFixture f;
+    f.browser().searchFor ("Dusty Drums");
+    const int row = f.rowOf ("Dusty Drums");
+    REQUIRE (f.browser().contents().rows()[(std::size_t) row].detail.length() > 15);
+    const auto pictureOf = [&] (int width)
+    {
+        juce::Image image (juce::Image::ARGB, width, 22, true);
+        juce::Graphics g (image);
+        f.browser().rows().getListBoxModel()->paintListBoxItem (row, g, width, 22, false);
+        return image;
+    };
+
+    const auto wide = pictureOf (500), narrow = pictureOf (190);
+    bool isSame = true;
+    for (int x = 0; x < 80; ++x) for (int y = 0; y < 22; ++y) isSame = isSame && wide.getPixelAt (x, y) == narrow.getPixelAt (x, y);
+    CHECK (isSame);
 }

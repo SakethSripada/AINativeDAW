@@ -1,7 +1,10 @@
 #include "PresetGates.h"
+#include "commands/PresetAudition.h"
 #include "dsp/core/Math.h"
+#include "dsp/pitch/VoicePitchTracker.h"
 #include "library/PresetWords.h"
 #include <atomic>
+#include <functional>
 #include <map>
 #include <set>
 #include <thread>
@@ -38,17 +41,50 @@ std::vector<double> edgesOf (const Phrase& phrase)
 SoundProfile profile (const StereoAudio& a, const std::vector<double>& onsets = {})     { return dsp::profileOf (a.left, a.right, rate, onsets); }
 dsp::SoundSpectra spectra (const StereoAudio& a, float loudness)                        { return { a.left, a.right, rate, loudness }; }
 
+/** Tuning a voice hardly changes its tone, so effects for voices are heard by their melody too. */
+std::vector<float> melodyOf (const StereoAudio& a)
+{
+    dsp::VoicePitchTracker tracker;
+    tracker.prepare (rate, { 65, 1200 });
+    std::vector<float> pitches;
+    for (std::size_t i = 0; i < a.left.size(); ++i)
+        if (tracker.push (0.5f * (a.left[i] + a.right[i])))
+            pitches.push_back (tracker.reading().isVoiced ? (float) (69.0 + 12.0 * std::log2 (rate / tracker.reading().period / 440.0)) : -1.0f);
+    return pitches;
+}
+
+/** In dB, to add to the distance between two sounds: 15 cents count as much as 0.7 dB. One of them may be late. */
+float melodyDistance (const std::vector<float>& a, const std::vector<float>& b)
+{
+    float least = 100;
+    for (int late = -15; late <= 15; ++late)
+    {
+        double sum = 0, count = 0;
+        for (int i = 15; i + 15 < (int) std::min (a.size(), b.size()); ++i)
+            if (const float x = a[(std::size_t) i], y = b[(std::size_t) (i + late)]; x >= 0 && y >= 0)
+            {
+                sum += std::min (1.0, (double) ((x - y) * (x - y)));
+                ++count;
+            }
+        if (count > 0) least = std::min (least, (float) std::sqrt (sum / count));
+    }
+    return least == 100 ? 0.0f : least * 0.7f / 0.15f;
+}
+
 /** What effects are tried on: a beat, a bass line, chords, something that sings, or all of them. */
 const StereoAudio& testSound (const std::string& kind)
 {
-    static const auto make = [] (std::string_view text, const Phrase& phrase, float loudness)
+    static const auto at = [] (float loudness, StereoAudio audio)
     {
-        const auto preset = presets::parse ("test", juce::String::fromUTF8 (text.data(), (int) text.size()));
-        auto sound = PresetSound::create (*preset);
-        auto audio = sound->play (phrase);
         const float gain = dsp::dbToGain (loudness - profile (audio).loudness);
         for (auto* side : { &audio.left, &audio.right }) for (auto& x : *side) x *= gain;
         return audio;
+    };
+
+    static const auto make = [] (std::string_view text, const Phrase& phrase, float loudness)
+    {
+        const auto preset = presets::parse ("test", juce::String::fromUTF8 (text.data(), (int) text.size()));
+        return at (loudness, PresetSound::create (*preset)->play (phrase));
     };
 
     static const auto mixed = [] (StereoAudio a, const StereoAudio& b)
@@ -71,8 +107,12 @@ const StereoAudio& testSound (const std::string& kind)
         const auto beat = mixed (mixed (make ("device = drum\nmodel = Kick", kick, -23), make ("device = drum\nmodel = Snare", snare, -24)), make ("device = drum\nmodel = Closed hat", hat, -36));
         const auto low = make ("device = bass808\ndecay = 1200ms\ndrive = 9dB", bass, -18);
         const auto keys = make ("device = wavetable\nosc1.unison = 3\nosc1.detune = 8ct\nfilter1.on = On\nfilter1.type = Low pass 12\nfilter1.cutoff = 3000Hz\nenv1.attack = 0.01s\nenv1.sustain = -6dB\nenv1.release = 0.15s", chords, -18);
-        const auto sung = make ("device = wavetable\nosc1.table = Vowels\nosc1.position = 20%\nnoise.type = Breath\nnoise.level = -34dB\nmode = Legato\nglideTime = 40ms\nenv1.attack = 0.02s\nenv1.release = 0.08s\nconnections = LFO 1 > pitch .288st\nlfo1.rate = 5.4Hz\nlfo1.delay = 0.25s", voice, -18);
-        return std::map<std::string, StereoAudio> { { "drum", beat }, { "bass", low }, { "keys", keys }, { "synth", keys }, { "vocal", sung },
+        // The same singer again, but not quite in tune.
+        auto loose = voice;
+        for (std::size_t i = 0; i < loose.notes.size(); ++i) loose.notes[i].pitch += std::array { 0.32f, -0.27f, 0.2f, -0.35f, 0.24f }[i];
+        const auto sing = [&] (const Phrase& melody) { return at (-18, commands::sing (melody)); };
+        const auto sung = sing (voice);
+        return std::map<std::string, StereoAudio> { { "drum", beat }, { "bass", low }, { "keys", keys }, { "synth", keys }, { "vocal", sung }, { "singer", sing (loose) },
                                                     { "mix", mixed (mixed (mixed (beat, low), keys), sung) } };
     }();
 
@@ -84,6 +124,7 @@ const StereoAudio& testSound (const std::string& kind)
 std::string testSoundFor (const Preset& p)
 {
     if (presets::categoryOf (p) == "mix") return presets::kindOf (p);
+    if (presets::categoryOf (p) == "voice") return "singer";
     for (const auto* kind : { "vocal", "drum", "bass", "keys", "mix" })
         if (juce::StringArray::fromTokens (juce::String (p.tags), false).contains (kind)) return kind;
     return presets::categoryOf (p) == "space" || presets::categoryOf (p) == "echo" ? "vocal" : "keys";
@@ -154,8 +195,9 @@ struct Checker
         single (root, held);
         velocity (root, held);
         if (! isOneOf ({ "drum", "fx", "film", "texture" }) && kind != "rumble") range (root, held);
-        macros (phrase, p.loudness);
-        macrosTogether (phrase, p.loudness);
+        const auto play = [&] { return sound.play (phrase); };
+        macros (play, p.loudness);
+        macrosTogether (play, p.loudness);
         if (shouldKeepAudio) report.audio = std::move (audio);
     }
 
@@ -262,11 +304,12 @@ struct Checker
     }
 
     /** Each has to be heard, and none may make the sound much louder or quieter. */
-    void macros (const Phrase& phrase, float loudness)
+    void macros (const std::function<StereoAudio()>& play, float loudness)
     {
         for (auto& m : preset.macros)
         {
             std::vector<dsp::SoundSpectra> ends;
+            std::vector<std::vector<float>> melodies;
             const auto move = [&] (auto valueOf)
             {
                 for (auto& t : m.targets)
@@ -276,20 +319,21 @@ struct Checker
             for (bool atTop : { false, true })
             {
                 move ([&] (auto& t) { return atTop ? t.to : t.from; });
-                const auto audio = sound.play (phrase);
+                const auto audio = play();
                 const float here = profile (audio).loudness;
                 if (std::abs (here - loudness) > 6) fail ("macros", m.name + " changes the loudness by " + number (here - loudness) + " dB");
                 ends.push_back (spectra (audio, here));
+                if (kind == "vocal") melodies.push_back (melodyOf (audio));
             }
 
-            if (const float moved = distance (ends[0], ends[1]); moved < 1.5f) fail ("macros", m.name + " changes only " + number (moved) + " dB");
+            if (const float moved = distance (ends[0], ends[1]) + (melodies.empty() ? 0.0f : melodyDistance (melodies[0], melodies[1])); moved < 1.5f) fail ("macros", m.name + " changes only " + number (moved) + " dB");
             sound = std::move (*PresetSound::create (preset));
         }
     }
 
     /** People turn several at once. Every corner that the macros can reach together may be loud, but
         doesn't clip and doesn't jump out of the mix. */
-    void macrosTogether (const Phrase& phrase, float loudness)
+    void macrosTogether (const std::function<StereoAudio()>& play, float loudness)
     {
         const auto numCorners = 1u << preset.macros.size();
         float highestPeak = -200, mostLouder = 0;
@@ -307,7 +351,7 @@ struct Checker
                 if (isUp) turned += (turned.empty() ? "" : " and ") + preset.macros[i].name;
             }
 
-            const auto p = profile (sound.play (phrase));
+            const auto p = profile (play());
             if (p.truePeak > highestPeak)            { highestPeak = p.truePeak; peakAt = turned; }
             if (p.loudness - loudness > mostLouder)  { mostLouder = p.loudness - loudness; louderAt = turned; }
         }
@@ -377,7 +421,18 @@ struct Checker
         if (p.truePeak > (isLoud ? -0.9f : std::max (0.0f, before.truePeak + 3))) fail ("level", "peaks at " + number (p.truePeak) + " dB");
 
         report.spectra = std::make_shared<dsp::SoundSpectra> (spectra (audio, p.loudness));
-        if (const float moved = distance (*report.spectra, spectra (input, before.loudness)); moved < 0.7f) fail ("effect", "changes only " + number (moved) + " dB");
+        float moved = distance (*report.spectra, spectra (input, before.loudness));
+        if (category == "voice")
+        {
+            report.melody = melodyOf (audio);
+            moved += melodyDistance (report.melody, melodyOf (input));
+        }
+        if (moved < 0.7f) fail ("effect", "changes only " + number (moved) + " dB");
+
+        // On a voice that is in tune, a macro that tunes has nothing to do.
+        const auto play = [&, played = testSound (testSoundFor (preset) == "vocal" ? "singer" : testSoundFor (preset))] { return sound.process (played); };
+        macros (play, p.loudness);
+        macrosTogether (play, p.loudness);
 
         // Clicks are looked for under a steady sound, where there is nothing to confuse them with.
         if (category != "motion")
@@ -457,7 +512,8 @@ void compareAll (std::vector<GateReport>& reports)
             const auto* category = presets::findCategory (r.preset.category);
             const bool isEffect = category != nullptr && category->isEffect;
             const float needed = isEffect ? 0.7f : 3 + std::min (r.ownDistance, other.ownDistance);
-            if (const float apart = distance (*r.spectra, *other.spectra); apart < needed)
+            const float apart = distance (*r.spectra, *other.spectra) + (r.melody.empty() ? 0.0f : melodyDistance (r.melody, other.melody));
+            if (apart < needed)
                 r.failures.push_back ({ pathOf (r.preset), "distinct", "only " + number (apart) + " dB from " + pathOf (other.preset) + ", which needs " + number (needed) });
         }
 

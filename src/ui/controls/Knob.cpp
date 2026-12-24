@@ -11,7 +11,7 @@ float angleOf (double fraction)     { return sweep * (float) (2.0 * juce::jlimit
 /** The measures of a knob of a given diameter. */
 struct Measures
 {
-    explicit Measures (float d) : isSmall (d < 26.0f), stroke (isSmall ? 2.1f : 2.6f), radius (d / 2.0f - stroke / 2.0f), body (radius - stroke / 2.0f - (isSmall ? 1.9f : 2.6f)) {}
+    explicit Measures (float d) : isSmall (d < 26.0f), stroke (isSmall ? 2.1f : d > 40.0f ? 3.4f : 2.6f), radius (d / 2.0f - stroke / 2.0f), body (radius - stroke / 2.0f - (isSmall ? 1.9f : 2.6f)) {}
     bool isSmall;
     float stroke, radius, body;
 };
@@ -90,14 +90,16 @@ void Knob::paint (juce::Graphics& g)
     const auto area = getLocalBounds().toFloat().withSizeKeepingCentre (diameter, diameter);
     drawKnob (g, area, fraction(), isBipolar ? 0.5 : 0.0, arcColor, isMouseOverOrDragging(), isEnabled());
 
-    if (modulation)
+    const Measures m (diameter);
+    const auto drawRing = [&, radius = m.radius - m.stroke - 0.1f] (double from, double to, std::optional<double> now)
     {
-        const Measures m (diameter);
-        const auto radius = m.radius - m.stroke - 0.1f;
-        const auto value = angleOf (fraction()), end = angleOf (modulation->to);
         g.setColour (color::meterMid);
-        strokeArc (g, area.getCentre(), radius, juce::jmin (value, end), juce::jmax (value, end), 1.2f);
-        if (modulation->now) g.fillEllipse (circle (area.getCentre().getPointOnCircumference (radius, angleOf (*modulation->now)), 2.0f));
-    }
+        strokeArc (g, area.getCentre(), radius, angleOf (juce::jmin (from, to)), angleOf (juce::jmax (from, to)), 1.2f);
+        if (now) g.fillEllipse (circle (area.getCentre().getPointOnCircumference (radius, angleOf (*now)), 2.0f));
+    };
+
+    if (modulation) drawRing (fraction(), modulation->to, modulation->now);
+    if (const auto& moved = getMovement()) drawRing (moved->from, moved->to, moved->now);
+    if (isAutomated()) drawAutomationMark (g, area.getCentre().translated (0.0f, m.radius));
 }
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/SoundPlayer.h"
+#include "library/PresetText.h"
 #include "ui/browser/BrowserItem.h"
 #include "ui/controls/Knob.h"
 #include "ui/support/Waveforms.h"
@@ -9,7 +10,8 @@
 namespace daw::ui
 {
 /** Below the browser's list: the sound that was chosen, heard as it is or in the song's tempo
-    and key. A range dragged across the waveform is the only part that is heard and placed. */
+    and key. A range dragged across the waveform is the only part that is heard and placed. A preset is
+    played with a short phrase, and has no part to choose. */
 class PreviewStrip final : public juce::Component, public HintSource, private FrameClock::Client
 {
 public:
@@ -23,8 +25,8 @@ public:
 
     std::function<void (BrowserItem)> onDrag;           // a part is being dragged away
 
-    /** Shows and plays a sound. */
-    void audition (const BrowserItem&);
+    /** Shows and plays a sound, or a preset if one is given. */
+    void audition (const BrowserItem&, std::shared_ptr<const presets::Preset> = {}, const juce::String& whyMissing = {});
 
     /** The sound with the part that is chosen, or nothing. */
     const std::optional<BrowserItem>& item() const      { return shown; }
@@ -44,6 +46,8 @@ private:
     Settings& settings;
     Waveforms waveforms;
     std::optional<BrowserItem> shown;
+    std::shared_ptr<const presets::Preset> preset;      // what is shown, if it isn't a file
+    juce::String missing;                               // why that can't be heard, or empty
     Button play { "Play preview", Icon::play, {}, Button::Face::solid }, sync { "Sync", Icon::none, "Sync" };
     Knob volume;
     juce::Rectangle<int> wave;
@@ -57,6 +61,9 @@ private:
     bool isOnPart (juce::Point<int>) const;
     void frame (double) override;
 };
+
+/** A preset played by itself, next to the project. */
+SoundPlayer::Request requestFor (std::shared_ptr<const presets::Preset>);
 
 /** How a sound is heard in time and in tune with the song. */
 SoundPlayer::Request requestFor (const Workspace&, const BrowserItem&, bool isSynced, double now);

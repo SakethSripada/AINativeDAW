@@ -180,6 +180,9 @@ public:
     virtual bool takesNotes() const                             { return isInstrument() || changesNotes(); }
     virtual bool hasSidechain() const                           { return false; }
 
+    /** True if process() needs the song's key in the transport. Note effects always get it. */
+    virtual bool followsKey() const                             { return changesNotes(); }
+
     /** True for a note effect. It stands before the instrument, gets processNotes() instead of
         process(), and passes the audio by. */
     virtual bool changesNotes() const                           { return false; }

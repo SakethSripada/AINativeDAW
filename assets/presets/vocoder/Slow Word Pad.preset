@@ -1,0 +1,10 @@
+device = vocoder
+category = voice vocoder
+character = long wide
+tags = vocal ambient pad smear
+
+attack = 35ms
+release = 450ms
+detune = 30ct
+consonants = 0%
+output = 0.2dB

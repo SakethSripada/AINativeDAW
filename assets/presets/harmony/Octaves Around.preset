@@ -1,0 +1,15 @@
+device = harmony
+category = voice harmony
+character = wide thick
+tags = vocal big hook low high
+
+mode = Semitones
+voice1.interval = -12
+voice1.level = -7dB
+voice1.pan = -50%
+voice1.formant = -2st
+voice2.interval = 12
+voice2.level = -6dB
+voice2.pan = 50%
+voice2.formant = 1st
+output = -0.8dB

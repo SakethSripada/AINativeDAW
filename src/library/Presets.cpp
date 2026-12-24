@@ -78,18 +78,39 @@ std::vector<Preset> all()
     return presets;
 }
 
-std::vector<Preset> search (std::string_view words)
+namespace
 {
-    std::vector<std::pair<int, Preset>> found;
-
-    for (auto& p : all())
-        if (const int fits = fit (p, words); fits > 0) found.emplace_back (fits, std::move (p));
-
+std::vector<Preset> sorted (std::vector<std::pair<int, Preset>> found)
+{
     std::stable_sort (found.begin(), found.end(), [] (auto& a, auto& b) { return a.first > b.first; });
-
     std::vector<Preset> presets;
     for (auto& [fits, preset] : found) presets.push_back (std::move (preset));
     return presets;
+}
+}
+
+std::vector<Preset> search (std::string_view words)
+{
+    std::vector<std::pair<int, Preset>> found;
+    for (auto& p : all())
+        if (const int fits = fit (p, words); fits > 0) found.emplace_back (fits, std::move (p));
+    return sorted (std::move (found));
+}
+
+std::vector<Preset> closest (std::string_view words)
+{
+    std::vector<std::pair<int, Preset>> found;
+    int most = 1;
+
+    for (auto& p : all())
+        if (const int fits = partialFit (p, words); fits / perFittingWord >= most)
+        {
+            most = fits / perFittingWord;
+            found.emplace_back (fits, std::move (p));
+        }
+
+    std::erase_if (found, [&] (auto& f) { return f.first / perFittingWord < most; });
+    return sorted (std::move (found));
 }
 
 Result<Preset> find (std::string_view name, std::string_view device)

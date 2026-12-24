@@ -29,9 +29,16 @@ constexpr std::pair<std::string_view, std::string_view> otherNames[]
     { "trumpet", "brass" }, { "horn", "brass" }, { "vox", "vocal" }, { "voice", "vocal" }, { "vocals", "vocal" }, { "singer", "vocal" }, { "choir", "vocal" },
     { "atmosphere", "texture" }, { "soundscape", "texture" }, { "uplifter", "riser" }, { "sweep", "riser" }, { "downlifter", "downer" }, { "boom", "impact" }, { "laser", "zap" },
     { "stab", "chords" }, { "chord", "chords" }, { "echo", "delay" }, { "verb", "reverb" }, { "distortion", "drive" }, { "overdrive", "drive" }, { "fuzz", "drive hard" },
-    { "bitcrusher", "crush" }, { "mastering", "master" }, { "equalizer", "eq" }, { "stutter", "motion" }, { "sidechain", "pump" },
+    { "autotune", "tune" }, { "robot", "vocoder" }, { "bitcrusher", "crush" }, { "mastering", "master" }, { "equalizer", "eq" }, { "stutter", "motion" }, { "sidechain", "pump" },
     { "fat", "thick" }, { "muffled", "dark" }, { "punchy", "hard" }, { "gritty", "dirty" }, { "distorted", "dirty" }, { "dreamy", "airy" }, { "retro", "vintage" },
-    { "mellow", "soft" }, { "scary", "tense" }, { "horror", "tense" }, { "chill", "lofi" }, { "cinematic", "film" }, { "edm", "house" }, { "hop", "hiphop" }
+    { "mellow", "soft" }, { "scary", "tense" }, { "horror", "tense" }, { "chill", "lofi" }, { "cinematic", "film" }, { "edm", "house" }, { "hop", "hiphop" }, { "drumandbass", "dnb" }, { "drumnbass", "dnb" }
+};
+
+/** What people write where the files have one plain word. */
+constexpr std::pair<std::string_view, std::string_view> shownWords[]
+{
+    { "lofi", "lo-fi" }, { "hiphop", "hip hop" }, { "boombap", "boom bap" }, { "rnb", "R&B" }, { "gfunk", "G-funk" }, { "pluggnb", "PluggnB" },
+    { "dnb", "drum & bass" }, { "futurebass", "future bass" }, { "fm", "FM" }
 };
 
 /** Words that say nothing about a sound, from people who ask in whole sentences. */
@@ -72,23 +79,50 @@ bool beginsWord (const std::string& start, std::string_view text)
     return std::any_of (words.begin(), words.end(), [&] (auto& w) { return w.starts_with (start); });
 }
 
+bool isKnownWord (std::string_view word)
+{
+    return std::ranges::count (characterList, word) > 0 || std::ranges::count (genreList, word) > 0
+            || std::ranges::any_of (otherNames, [&] (auto& n) { return n.first == word; });
+}
+
+/** Neighbors that are one word in the files become one: "hip hop" is hiphop, and "drum and bass" dnb. */
+std::vector<std::string> withJoinedNames (const std::vector<std::string>& words)
+{
+    std::vector<std::string> result;
+
+    for (std::size_t i = 0; i < words.size();)
+    {
+        std::size_t taken = 1;
+        std::string best = words[i], joined = plain (words[i]);
+        for (std::size_t n = 1; n < 3 && i + n < words.size(); ++n)
+            if (joined += plain (words[i + n]); isKnownWord (joined)) { taken = n + 1; best = joined; }
+
+        result.push_back (best);
+        i += taken;
+    }
+
+    return result;
+}
+
 /** What there is to search in, from the most telling to the least. */
 struct Fields
 {
-    std::string name, category, characters, genres, tags, device;
+    std::string name, category, title, characters, genres, tags, device, others;
 
     explicit Fields (const Preset& p) : name (plain (p.name)), category (p.category), tags (p.tags)
     {
         for (auto& c : p.characters) characters += c + " ";
         for (auto& g : p.genres)     genres += g + " ";
 
-        const auto add = [this] (const std::string& id)
+        for (auto& c : categories()) if (c.name == categoryOf (p)) title = plain (c.title);
+
+        const auto wordsFor = [] (const std::string& id)
         {
             const auto* type = devices::findType (id);
-            device += plain (id) + " " + (type != nullptr ? plain (type->name) : "") + " ";
+            return plain (id) + " " + (type != nullptr ? plain (type->name) : "") + " ";
         };
-        add (p.device);
-        for (auto& d : p.following) add (d.type);
+        device = wordsFor (p.device);
+        for (auto& d : p.following) others += wordsFor (d.type);
     }
 
     int fit (const std::string& word, std::string_view field) const
@@ -97,11 +131,13 @@ struct Fields
         if (wants ("category") && isAmong (word, category))     return 8;
         if (wants ("character") && isAmong (word, characters))  return 6;
         if (wants ("genre") && isAmong (word, genres))          return 6;
+        if (wants ("device") && isAmong (word, device))         return 6;       // before those that only have one in their chain
         if (wants ("name") && isAmong (word, name))             return 5;
         if (wants ("name") && name.find (word) != std::string::npos) return 3;
         if (field.empty() && plain (tags).find (word) != std::string::npos) return 3;
         if (wants ("category") && beginsWord (word, category)) return 2;
-        if (wants ("device") && device.find (word) != std::string::npos) return 1;
+        if (field.empty() && isAmong (word, title)) return 2;
+        if (wants ("device") && (device.find (word) != std::string::npos || others.find (word) != std::string::npos)) return 1;
         return 0;
     }
 
@@ -110,6 +146,7 @@ struct Fields
     {
         int best = fitOrOtherName (word, field);
         if (word.size() > 3 && word.back() == 's') best = std::max (best, fitOrOtherName (word.substr (0, word.size() - 1), field));
+        if (word.size() > 4 && word.ends_with ("es")) best = std::max (best, fitOrOtherName (word.substr (0, word.size() - 2), field));
         return best;
     }
 
@@ -152,31 +189,32 @@ const std::vector<Category>& categories()
 {
     static const std::vector<Category> list
     {
-        { "bass",    { "sub", "808", "detuned", "growl", "vowel", "wobble", "acid", "fm", "organ", "analog", "square", "rumble", "pluck" } },
-        { "lead",    { "mono", "supersaw", "whistle", "flute", "sync", "chip", "rave", "distorted" } },
-        { "pluck",   { "synth", "mallet", "string", "muted", "digital", "arp" } },
-        { "bell",    { "fm", "music box", "tubular", "glass", "chime" } },
-        { "keys",    { "electric piano", "organ", "clav", "lofi", "digital", "piano" } },
-        { "chords",  { "stab", "dub", "supersaw", "rave", "strum" } },
-        { "pad",     { "warm", "dark", "bright", "moving", "gated", "choir" } },
-        { "strings", { "ensemble", "short", "plucked" } },
-        { "brass",   { "section", "hit" } },
-        { "vocal",   { "choir", "chop", "formant" } },
-        { "texture", { "drone", "noise", "chime", "pulse" } },
-        { "film",    { "hit", "pulse" } },
-        { "fx",      { "riser", "downer", "impact", "zap", "siren", "reverse" } },
-        { "drum",    { "kick", "snare", "clap", "snap", "hat", "open hat", "rim", "tom", "perc", "cowbell", "cymbal", "kit" } },
+        { "bass",    { "sub", "808", "detuned", "growl", "vowel", "wobble", "acid", "fm", "organ", "analog", "square", "rumble", "pluck" }, "Basses" },
+        { "lead",    { "mono", "supersaw", "whistle", "flute", "sync", "chip", "rave", "distorted" }, "Leads" },
+        { "pluck",   { "synth", "mallet", "string", "muted", "digital", "arp" }, "Plucks" },
+        { "bell",    { "fm", "music box", "tubular", "glass", "chime" }, "Bells" },
+        { "keys",    { "electric piano", "organ", "clav", "lofi", "digital", "piano" }, "Keys" },
+        { "chords",  { "stab", "dub", "supersaw", "rave", "strum" }, "Chords" },
+        { "pad",     { "warm", "dark", "bright", "moving", "gated", "choir" }, "Pads" },
+        { "strings", { "ensemble", "short", "plucked" }, "Strings" },
+        { "brass",   { "section", "hit" }, "Brass" },
+        { "vocal",   { "choir", "chop", "formant" }, "Voices" },
+        { "texture", { "drone", "noise", "chime", "pulse" }, "Textures" },
+        { "film",    { "hit", "pulse" }, "Film" },
+        { "fx",      { "riser", "downer", "impact", "zap", "siren", "reverse" }, "Risers and hits" },
+        { "drum",    { "kick", "snare", "clap", "snap", "hat", "open hat", "rim", "tom", "perc", "cowbell", "cymbal", "kit" }, "Drums" },
 
-        { "notes",    { "arp", "chord", "scale", "feel", "echo" }, true },
-        { "mix",      { "vocal", "drum", "bass", "keys", "synth", "master", "lofi", "special" }, true },
-        { "tone",     { "cut", "boost", "character", "vowel" }, true },
-        { "dynamics", { "control", "punch", "glue", "crush", "loud" }, true },
-        { "drive",    { "warm", "tape", "hard", "fold", "crush", "parallel" }, true },
-        { "space",    { "room", "hall", "plate", "ambient", "special" }, true },
-        { "echo",     { "slap", "rhythm", "wide", "dub", "wash", "doubler" }, true },
-        { "motion",   { "gate", "pump", "repeat", "halftime", "tape", "sweep" }, true },
-        { "modulation", { "chorus", "ensemble", "flanger", "phaser", "vibrato", "tremolo", "rotary", "shift", "ring" }, true },
-        { "stereo",   { "wide", "narrow" }, true }
+        { "notes",    { "arp", "chord", "scale", "feel", "echo" }, "Note effects", true },
+        { "mix",      { "vocal", "drum", "bass", "keys", "synth", "master", "lofi", "special" }, "Whole chains", true },
+        { "voice",    { "tune", "harmony", "vocoder" }, "Vocals", true },
+        { "tone",     { "cut", "boost", "character", "vowel" }, "Tone", true },
+        { "dynamics", { "control", "punch", "glue", "crush", "loud" }, "Dynamics", true },
+        { "drive",    { "warm", "tape", "hard", "fold", "crush", "parallel" }, "Drive", true },
+        { "space",    { "room", "hall", "plate", "ambient", "special" }, "Space", true },
+        { "echo",     { "slap", "rhythm", "wide", "dub", "wash", "doubler" }, "Echoes", true },
+        { "motion",   { "gate", "pump", "repeat", "halftime", "tape", "sweep" }, "Motion", true },
+        { "modulation", { "chorus", "ensemble", "flanger", "phaser", "vibrato", "tremolo", "rotary", "shift", "ring" }, "Modulation", true },
+        { "stereo",   { "wide", "narrow" }, "Stereo", true }
     };
 
     return list;
@@ -184,6 +222,12 @@ const std::vector<Category>& categories()
 
 std::span<const std::string_view> characters()      { return characterList; }
 std::span<const std::string_view> genres()          { return genreList; }
+
+std::string_view shownWord (std::string_view word)
+{
+    const auto* found = std::ranges::find (shownWords, word, &std::pair<std::string_view, std::string_view>::first);
+    return found != std::end (shownWords) ? found->second : word;
+}
 
 const Category* findCategory (std::string_view text)
 {
@@ -211,12 +255,17 @@ Status checkWords (const Preset& p)
     return checkList (p.genres, genres(), "genre");
 }
 
-int fit (const Preset& p, std::string_view query)
+namespace
+{
+/** How many words fit, how many there are, and how well those fit in all. */
+struct Fit { int fitting = 0, wanted = 0, total = 1; };
+
+Fit fitOf (const Preset& p, std::string_view query)
 {
     const Fields fields (p);
-    int total = 1;
+    Fit result;
 
-    for (auto& part : wordsOf (query))
+    for (auto& part : withJoinedNames (wordsOf (query)))
     {
         const auto equals = part.find ('=');
         const auto field = equals == std::string::npos ? std::string() : plain (part.substr (0, equals));
@@ -224,10 +273,25 @@ int fit (const Preset& p, std::string_view query)
         if (word.empty() || (field.empty() && std::find (std::begin (fillers), std::end (fillers), word) != std::end (fillers))) continue;
         const auto best = [&, in = field == "genres" ? "genre" : field] (const std::string& w) { return fields.bestFit (w, in); };
         const int here = std::max (best (word), best (currentName (word)));
-        if (here == 0) return 0;
-        total += here;
+        ++result.wanted;
+        result.fitting += here > 0;
+        result.total += here;
     }
 
-    return total + (plain (query) == fields.name ? 100 : 0);
+    if (plain (query) == fields.name) result.total += 100;
+    return result;
+}
+}
+
+int fit (const Preset& p, std::string_view query)
+{
+    const auto found = fitOf (p, query);
+    return found.fitting == found.wanted ? found.total : 0;
+}
+
+int partialFit (const Preset& p, std::string_view query)
+{
+    const auto found = fitOf (p, query);
+    return found.fitting == 0 ? 0 : found.fitting * perFittingWord + found.total;
 }
 }

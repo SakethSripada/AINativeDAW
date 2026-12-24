@@ -1,0 +1,33 @@
+chain
+category = mix vocal
+character = dirty hard nasal
+tags = vocal protest crowd loud
+macro1 = Dirt: saturator.drive 12dB..36dB
+macro2 = Echo: delay.mix 0%..40%
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 600Hz
+b1.slope = 36 dB/oct
+b2.on = On
+b2.freq = 1.4kHz
+b2.gain = 9dB
+b2.q = 1.8
+b3.on = On
+b3.type = High cut
+b3.freq = 5kHz
+
+[saturator]
+curve = Clip
+drive = 26dB
+
+[delay]
+sync = Off
+leftTime = 95ms
+rightTime = 140ms
+feedback = 22%
+highCut = 2.5kHz
+lowCut = 500Hz
+mix = 20%
+output = -4.7dB

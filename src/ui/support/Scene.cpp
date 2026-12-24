@@ -62,12 +62,17 @@ int Scene::update (const std::vector<commands::Change>& changes)
             case Kind::song:    parts |= song; break;
             case Kind::master:  parts |= mixer; break;
             case Kind::section: parts |= sections; break;
-            case Kind::modulator: break;
+
+            // A fader that is down can be heard as soon as something moves it.
+            case Kind::modulator:
+                parts |= modulation;
+                if (! isValue || c.property == "routes" || c.property.ends_with (".vol")) parts |= mixer;
+                break;
 
             // Controls read the parameters they show; only what the lists say is kept here.
             case Kind::device:
                 if (! isValue || isSend (c.object.number)) parts |= mixer;
-                if (! isValue || c.property == "place" || c.property == "active") parts |= devices;
+                if (! isValue || c.property == "place" || c.property == "active" || c.property == "preset") parts |= devices;
                 break;
         }
     }
@@ -77,7 +82,7 @@ int Scene::update (const std::vector<commands::Change>& changes)
     {
         std::vector<int> playing;
         for (int number : editedPatterns) if (const auto* p = pattern (number)) for (auto& [channel, notes] : p->notes) if (! notes.empty()) playing.push_back (channel);
-        if (parts & mixer) for (auto& t : trackItems) if (t.volume > commands::inaudible) playing.push_back (-t.number);
+        if (parts & mixer) for (auto& t : trackItems) if (! t.isDown) playing.push_back (-t.number);
         return playing;
     };
 
@@ -177,7 +182,7 @@ void Scene::readTracks()
     std::set<int> receiving;
     trackItems.clear();
     trackPlaces.clear();
-    if (auto* v = project.volumeOf ({ Kind::master, 0 })) masterLevel = v->getVolumeDb();
+    if (auto* v = project.volumeOf ({ Kind::master, 0 })) masterLevel = Project::levelOf (*v);
 
     for (auto* t : project.tracks())
     {
@@ -197,8 +202,9 @@ void Scene::readTracks()
 
         if (auto* v = fader)
         {
-            item.volume = v->getVolumeDb();
-            item.pan = v->getPan() * 100.0;
+            item.volume = Project::levelOf (*v);
+            item.isDown = commands::isDown (*v);
+            item.pan = Project::panOf (*v) * 100.0;
         }
 
         const auto plugins = t->pluginList.getPlugins();

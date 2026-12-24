@@ -1,0 +1,12 @@
+device = harmony
+category = voice harmony
+character = wide clean
+tags = vocal thirds fifths backing
+
+voice1.interval = 2
+voice1.level = -7dB
+voice1.pan = -70%
+voice2.interval = 4
+voice2.level = -8dB
+voice2.pan = 70%
+output = -0.6dB

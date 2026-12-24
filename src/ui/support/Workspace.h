@@ -2,6 +2,7 @@
 
 #include "commands/Session.h"
 #include "engine/Transport.h"
+#include "library/PresetText.h"
 #include "ui/support/Hints.h"
 #include "ui/support/Levels.h"
 #include "ui/support/Marks.h"
@@ -54,18 +55,24 @@ public:
     std::function<void (Editor)> onOpenEditor;
     std::function<void (TimeRange)> onReveal;               // brings a part of the song into view
     std::function<void (AutomationKey)> onShowAutomation;   // opens its lane in the arrangement
+    std::function<void (int modulator, const std::optional<AutomationKey>& moved)> onShowModulator;     // in the Devices editor, with a control it moves
+    std::function<void (const presets::Preset*)> onAudition;    // plays a preset next to the project; null stops it
     std::function<void (juce::String)> onProblem;           // a sentence for the hint bar
+    std::function<void (juce::String)> onDone;              // the same for something that can't be seen otherwise
 
     //==============================================================================
-    /** Runs a command for the user, and says why if it can't be done. */
+    /** Runs a command for the user, and says why if it can't be done. The history shows the label. */
     template <class Command>
-    std::optional<typename Command::Out> perform (const typename Command::Args& args)
+    std::optional<typename Command::Out> perform (const typename Command::Args& args, const juce::String& label = labelFor (Command::id))
     {
-        auto result = session.perform<Command> (args);
+        auto result = session.perform<Command> (args, "user", label.toStdString());
         if (result) return std::move (*result);
         report (result.error());
         return {};
     }
+
+    /** "Delete clip" for clip.delete. */
+    static juce::String labelFor (std::string_view command);
 
     void setProperty (Ref, std::string_view name, const juce::String& value);
 

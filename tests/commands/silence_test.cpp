@@ -35,6 +35,12 @@ TEST_CASE_METHOD (Silent, "a track says why it is silent, the most basic cause f
 
     run ("Bass.vol = -100dB");
     CHECK (of ("Bass").cause == Cause::levelDown);
+
+    // What moves the fader can bring it up again.
+    run ("m = mod.add(Bass, lfo); mod.route(m, Bass.vol, 50%)");
+    CHECK (of ("Bass") == Silence());
+    run ("mod.clear(m1)");
+    CHECK (of ("Bass").cause == Cause::levelDown);
     run ("Kick.solo = on");
     CHECK (of ("Bass") == Silence { Cause::otherSoloed, number ("Kick") });
     run ("Bass.mute = on");

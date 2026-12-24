@@ -1,0 +1,39 @@
+chain
+category = mix vocal
+character = wide
+tags = vocal double hook sides
+macro1 = Width: modulation.mix 20%..100%
+macro2 = Presence: eq.b2.gain -4dB..8dB
+
+[tune]
+retune = 10ms
+formant = 1st
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 200Hz
+b2.on = On
+b2.freq = 2.5kHz
+b2.gain = 2dB
+b2.q = 0.7
+b3.on = On
+b3.type = High shelf
+b3.freq = 8kHz
+b3.gain = 3dB
+
+[compressor]
+threshold = -30dB
+ratio = 5:1
+attack = 4ms
+release = 80ms
+makeup = 6dB
+
+[modulation]
+type = Doubler
+detune = 18ct
+delay = 28ms
+pairs = 2
+spread = 100%
+mix = 75%
+output = 8.0dB

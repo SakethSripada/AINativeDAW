@@ -1,12 +1,13 @@
 #include "ShownDevice.h"
+#include "commands/ModulationCommands.h"
 #include "commands/Values.h"
 
 namespace daw::ui
 {
-ShownDevice::ShownDevice (Workspace& w, int n) : workspace (w), number (n)
+ShownDevice::ShownDevice (Workspace& w, Ref r) : workspace (w), ref (r), number (r.number)
 {
-    if (auto* device = builtIn())
-        for (auto* p : device->parameters())
+    if (const auto* list = parameterList())
+        for (auto* p : *list)
         {
             places[p->info.id] = (int) infos.size();
             infos.push_back (&p->info);
@@ -15,15 +16,40 @@ ShownDevice::ShownDevice (Workspace& w, int n) : workspace (w), number (n)
 
 te::Plugin* ShownDevice::plugin() const
 {
+    if (ref.kind != Kind::device) return nullptr;
+
     // One that was deleted by undo can live on in the engine's cache, outside of any chain.
     auto* known = found.get();
     if (known == nullptr || ! known->state.getParent().isValid()) found = known = workspace.session.project().device (number);
     return known;
 }
 
+modulation::Modulator* ShownDevice::modulator() const
+{
+    if (ref.kind != Kind::modulator) return nullptr;
+
+    auto* known = foundModulator.get();
+    if (known == nullptr || ! known->state.getParent().isValid()) foundModulator = known = workspace.session.project().modulator (number);
+    return dynamic_cast<modulation::Modulator*> (known);
+}
+
+const std::vector<devices::DeviceParameter*>* ShownDevice::parameterList() const
+{
+    if (auto* m = modulator()) return &m->parameters();
+    if (auto* device = builtIn()) return &device->parameters();
+    return nullptr;
+}
+
+devices::DeviceParameter* ShownDevice::parameter (int index) const
+{
+    const auto* list = parameterList();
+    return list != nullptr ? (*list)[(std::size_t) index] : nullptr;
+}
+
 juce::Colour ShownDevice::color() const
 {
-    const auto* t = workspace.scene.track (workspace.scene.channelOf (number));
+    const auto* m = modulator();
+    const auto* t = workspace.scene.track (m != nullptr ? commands::channelOf (workspace.session.project(), *m).number : workspace.scene.channelOf (number));
     return t != nullptr ? t->color : color::on;
 }
 
@@ -42,19 +68,19 @@ int ShownDevice::indexOf (std::string_view id) const
 
 float ShownDevice::value (int index) const
 {
-    auto* device = builtIn();
-    return device != nullptr ? device->parameters()[(std::size_t) index]->getCurrentValue() : info (index).defaultValue;
+    auto* p = parameter (index);
+    return p != nullptr ? p->getCurrentBaseValue() : info (index).defaultValue;
 }
 
 bool ShownDevice::read (std::vector<float>& values) const
 {
-    auto* source = builtIn();
+    const auto* source = parameterList();
     if (source == nullptr) return false;
     bool isNew = values.size() != infos.size();
     values.resize (infos.size());
 
     for (std::size_t i = 0; i < values.size(); ++i)
-        if (const float now = source->parameters()[i]->getCurrentValue(); isNew || now != values[i])
+        if (const float now = (*source)[i]->getCurrentBaseValue(); isNew || now != values[i])
         {
             values[i] = now;
             isNew = true;
@@ -78,7 +104,7 @@ std::vector<commands::Session::PropertyValue> ShownDevice::toProperties (const s
     {
         const auto& p = info (indexOf (v.id));
         const auto limited = juce::jlimit ((double) p.min, (double) p.max, v.value);
-        result.push_back ({ deviceRef (number), v.id, p.choices.empty() ? commands::printNumber (limited) : std::string (p.choices[(std::size_t) juce::roundToInt (v.value)]) });
+        result.push_back ({ ref, v.id, p.choices.empty() ? commands::printNumber (limited) : std::string (p.choices[(std::size_t) juce::roundToInt (v.value)]) });
     }
 
     return result;

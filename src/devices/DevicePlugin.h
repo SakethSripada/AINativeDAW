@@ -144,7 +144,7 @@ private:
     std::unique_ptr<SampleLoader> loader;               // after the device, which it writes to
 
     std::unique_ptr<DataLoader> dataLoader;             // null for devices without texts
-    std::unique_ptr<SongKey> songKey;                   // for note effects
+    std::unique_ptr<SongKey> songKey;                   // for devices that follow it
 
     void loadSample();
     void loadText (const juce::Identifier&);

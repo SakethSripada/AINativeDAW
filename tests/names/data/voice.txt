@@ -1,0 +1,16 @@
+song.tempo = 120
+song.key = 'C minor'
+# What came with presets, macros and the devices for voices, moving settings that were spelled the British way.
+a = track.add('Swept')
+s = preset.use(a, 'Old Sweep', device='humanise'); automation.set(s.level, '1=0dB 2=-6dB')
+clip.add(a, at=1, len=1bar, notes='C3@1:2 | G3@3:2')
+b = track.add('Reach')
+o = device.add(b, 'wavetable'); o.osc1.randomPhase = 0
+p = device.add(b, 'modulation', preset='Slow Phaser'); p.mix = 100; p.centre = 1kHz
+l = mod.add(b, lfo, name='Sway'); l.length = 1/2; mod.route(l, p.centre, 30%, from=-20%)
+clip.add(b, at=2, len=1bar, notes='C3@1:4 | E3@1:4')
+c = track.add('Sung')
+v = device.add(c, 'wavetable'); v.osc1.table = 'Vowels'; v.osc1.randomPhase = 0; v.level = -12
+t = device.add(c, 'tune'); h = device.add(c, 'harmony'); k = device.add(c, 'vocoder'); k.mix = 50
+q = device.add(c, 'timegate'); w = mod.add(c, macro, name='Wait'); w.value = 100%; mod.route(w, q.quantise, 50%, from=20%)
+clip.add(c, at=3, len=2bar, notes='C3@1:4 | Eb3@1:4')

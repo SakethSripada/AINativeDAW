@@ -2,7 +2,9 @@
 #include "base/OldNames.h"
 #include "commands/Registry.h"
 #include "engine/ProjectFile.h"
+#include "library/PresetWords.h"
 #include "library/Presets.h"
+#include "modulation/Parameters.h"
 #include "sampled/Packs.h"
 #include "sampled/TestSounds.h"
 #include <catch2/generators/catch_generators.hpp>
@@ -84,7 +86,7 @@ struct OldFiles : test::SessionFixture
 /** A song that has them all somewhere, with one of the old names in it. */
 struct Song { const char* name; const char* oldName; };
 #define OLD_SONGS GENERATE (Song { "phaser", "centre" }, Song { "gate", "quantise" }, Song { "sampler", "normalise" }, Song { "recorded", "humanise" }, \
-                            Song { "notes", "humanise" }, Song { "preset", "centre" })
+                            Song { "notes", "humanise" }, Song { "preset", "centre" }, Song { "voice", "centre" })
 
 constexpr float inaudible = 0.3f;                       // decibels: room for other compilers and processors
 
@@ -198,6 +200,24 @@ TEST_CASE ("nothing that people or agents can use is listed under an old name", 
             for (auto choice : p.choices) check (choice);
         }
     }
+
+    for (auto& type : modulation::types())
+    {
+        for (auto text : { type.id, type.name, type.description }) check (text);
+        check (commands::help (std::string (type.id)));
+        for (auto& p : type.parameters)
+        {
+            for (auto text : { p.id, p.name, p.description }) check (text);
+            for (auto choice : p.choices) check (choice);
+        }
+    }
+
+    for (auto& category : presets::categories())
+    {
+        for (auto text : { category.name, category.title }) check (text);
+        for (auto kind : category.kinds) check (kind);
+    }
+    for (auto list : { presets::characters(), presets::genres() }) for (auto word : list) check (presets::shownWord (word));
 
     for (auto& preset : presets::all())
         if (preset.isFactory) for (auto& text : { preset.name, preset.toString() }) check (text);

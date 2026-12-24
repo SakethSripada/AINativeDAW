@@ -1,4 +1,5 @@
 #include "devices/Catalog.h"
+#include "library/Presets.h"
 #include "library/PresetWords.h"
 #include <catch2/catch_test_macros.hpp>
 #include <set>
@@ -142,4 +143,29 @@ TEST_CASE ("a search knows other words for a thing", "[presets]")
     // The whole name counts more than a part of it, and that more than a tag.
     CHECK (fitOf (bell, "night bell") > fitOf (bell, "night"));
     CHECK (fitOf (bell, "night") > fitOf (bell, "rain"));
+}
+
+TEST_CASE ("a search takes the titles of categories and names of two words", "[presets]")
+{
+    CHECK (fitOf ("device = wavetable\ncategory = bass sub", "basses") > 0);
+    CHECK (fitOf ("device = wavetable\ncategory = vocal choir", "voices") > 0);
+    CHECK (fitOf ("device = wavetable\ncategory = fx zap", "risers and hits") > 0);
+    CHECK (fitOf ("device = tune\ncategory = voice tune", "vocals") > 0);
+    CHECK (fitOf ("device = bass808\ncategory = bass 808\ngenres = hiphop", "hip hop bass") > 0);
+    CHECK (fitOf ("device = bass808\ncategory = bass 808\ngenres = trap", "hip hop bass") == 0);
+    CHECK (fitOf ("device = bass808\ncategory = bass 808\ngenres = futurebass", "future bass") > 0);
+    CHECK (fitOf ("device = drum\ncategory = drum kick\ngenres = dnb", "drum and bass kick") > 0);
+    CHECK (fitOf ("device = drum\ncategory = drum kick\ncharacter = lofi", "lo-fi kick") > 0);
+
+    // A reverb comes before an instrument that has one in its chain.
+    CHECK (fitOf ("device = reverb\ncategory = space hall", "reverb") > fitOf (bell, "reverb"));
+
+    // Where nothing has all the words, some of them still count.
+    const auto sub = *presets::parse ("Deep", "device = wavetable\ncategory = bass sub\ncharacter = deep");
+    CHECK (presets::fit (sub, "warm sub") == 0);
+    CHECK (presets::partialFit (sub, "warm sub") > 0);
+    CHECK (presets::partialFit (sub, "zither") == 0);
+    CHECK_FALSE (presets::closest ("warm sub").empty());
+    CHECK (presets::shownWord ("rnb") == "R&B");
+    CHECK (presets::shownWord ("trap") == "trap");
 }
