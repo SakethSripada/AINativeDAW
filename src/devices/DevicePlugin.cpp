@@ -325,6 +325,28 @@ DeviceParameter* DevicePlugin::parameter (std::string_view id) const
     return nullptr;
 }
 
+namespace
+{
+bool isReduction (const dsp::MeterInfo& m)      { return m.id == "gainReduction" || m.id.ends_with (".gainChange"); }
+}
+
+bool DevicePlugin::showsReduction() const
+{
+    if (device == nullptr) return false;
+    const auto meters = device->meters();
+    return std::any_of (meters.begin(), meters.end(), isReduction);
+}
+
+float DevicePlugin::reduction() const
+{
+    if (device == nullptr) return 0.0f;
+    const auto meters = device->meters();
+    float most = 0.0f;
+    for (std::size_t i = 0; i < meters.size(); ++i)
+        if (isReduction (meters[i])) most = std::max (most, meters[i].id == "gainReduction" ? std::abs (device->meterValue (i)) : -device->meterValue (i));
+    return most;
+}
+
 DeviceParameter* DevicePlugin::bypassParameter() const      { return parameter (bypassId); }
 
 //==============================================================================

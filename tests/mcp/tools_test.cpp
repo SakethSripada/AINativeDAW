@@ -352,16 +352,17 @@ TEST_CASE_METHOD (Fixture, "listen answers with numbers, of proposals too, and s
     listen (Json::object ({ { "proposal", "p7" } }));
     listen (Json::object ({ { "tracks", "Nobody" } }));
     listen (Json::object ({ { "bars", "30..32" } }));
+    listen (Json::object ({ { "bars", "9..11" }, { "show", "mixer" } }));
 
     struct Until final : juce::Timer
     {
         std::function<bool()> isDone;
         void timerCallback() override { if (isDone()) juce::MessageManager::getInstance()->stopDispatchLoop(); }
     } until;
-    until.isDone = [&, start = juce::Time::getMillisecondCounter()] { return answers.size() == 6 || juce::Time::getMillisecondCounter() - start > 60000; };
+    until.isDone = [&, start = juce::Time::getMillisecondCounter()] { return answers.size() == 7 || juce::Time::getMillisecondCounter() - start > 60000; };
     until.startTimer (20);
     juce::MessageManager::getInstance()->runDispatchLoop();
-    REQUIRE (answers.size() == 6);
+    REQUIRE (answers.size() == 7);
 
     INFO (answers[0].text << "\n" << answers[1].text << "\n" << answers[4].text << "\n" << answers[5].text);
     CHECK_FALSE (answers[0].isError);
@@ -374,5 +375,11 @@ TEST_CASE_METHOD (Fixture, "listen answers with numbers, of proposals too, and s
     CHECK (contains (answers[3].text, "there is no proposal p7"));
     CHECK (answers[4].isError);
     CHECK (contains (answers[5].text, "silent"));
+    INFO (answers[6].text);
+    CHECK (contains (answers[6].text, "bars 9..11: "));
+    CHECK (contains (answers[6].text, "| fader/peak/LUFS: t1 Bass 0.0/"));
+    CHECK (contains (answers[6].text, " master 0.0/"));
+    CHECK (contains (answers[6].text, "| reduction, most: none | over 0 dB:"));
+    CHECK_FALSE (contains (answers[6].text, "\n"));
     CHECK (answers[0].text.size() < 700);
 }
