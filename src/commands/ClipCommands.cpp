@@ -1,5 +1,6 @@
 #include "ClipCommands.h"
 #include "commands/AudioCommands.h"
+#include "commands/ClipTracks.h"
 #include "commands/Properties.h"
 #include "model/ClipTakes.h"
 
@@ -83,18 +84,7 @@ Result<Ok> ClipMove::run (Transaction& t, const Args& a)
 
     if (a.track)
     {
-        auto* track = dynamic_cast<te::AudioTrack*> (t.project.track (a.track->number));
-        if (track == nullptr) return Error { Ref (*a.track).toString() + " is not a track that can hold audio" };
-
-        for (auto& c : *found)
-        {
-            if (c.audio == nullptr) return Error { Ref { Kind::clip, c.number }.toString() + " is a note clip; its pattern belongs to its track" };
-            if (c.audio->getClipTrack() == track) continue;
-            const auto before = Ref { Kind::track, Project::numberOf (c.audio->getClipTrack()->state) }.toString();
-            c.audio->moveTo (*track);
-            t.changed ({ Kind::clip, c.number }, "track", before, Ref (*a.track).toString());
-        }
-
+        if (auto status = moveToTrack (t, *found, *a.track); ! status) return status;
         found = clipsFor (t, a.clips);          // the engine may have made new objects
         if (! found) return found.error();
     }

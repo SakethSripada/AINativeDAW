@@ -9,6 +9,7 @@
 #include "devices/DevicePlugin.h"
 #include "engine/Export.h"
 #include "engine/ProjectFile.h"
+#include "library/PresetFacts.h"
 #include "platform/MessageThread.h"
 #include "sampled/Packs.h"
 #include "ui/devices/wavetable/WavetableView.h"
@@ -495,7 +496,7 @@ int measureAuditions()
 
     for (auto& p : presets::all())
     {
-        if (! commands::missingSound (p).empty()) continue;
+        if (! presets::missingSound (p).empty()) continue;
         const auto start = juce::Time::getMillisecondCounterHiRes();
         std::size_t made = 0;
         const auto status = commands::auditionPreset (p, [&] (auto left, auto) { made += left.size(); return made < 2400; });

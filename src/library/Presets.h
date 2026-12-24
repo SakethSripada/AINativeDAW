@@ -15,6 +15,9 @@ std::vector<Preset> readFolder (const juce::File&);
 /** Every preset, the user's first. Message thread, like everything below. */
 std::vector<Preset> all();
 
+/** Another number whenever all() is no longer the same. */
+int revision();
+
 /** Those that every word fits, the best first. See fit() in PresetWords.h. */
 std::vector<Preset> search (std::string_view words);
 

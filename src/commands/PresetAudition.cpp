@@ -1,4 +1,5 @@
 #include "PresetAudition.h"
+#include "library/PresetFacts.h"
 #include "library/PresetWords.h"
 
 namespace daw::commands
@@ -68,7 +69,7 @@ StereoAudio sing (const Phrase& melody)
 
 double auditionSeconds (const presets::Preset& p)
 {
-    return playsNotes (p) || isForNotes (p) ? phraseFor (p).seconds : effectSeconds;
+    return presets::playsNotes (p) || presets::isForNotes (p) ? phraseFor (p).seconds : effectSeconds;
 }
 
 Status auditionPreset (const presets::Preset& p, const TakesAudio& take)

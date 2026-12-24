@@ -26,7 +26,7 @@ struct ClipCopy
 struct ClipMove
 {
     static constexpr std::string_view id = "clip.move";
-    static constexpr std::string_view doc = "Move clips to another time, keeping their spacing. Audio clips can move to another track too.";
+    static constexpr std::string_view doc = "Move clips to another time, keeping their spacing, and to another track if one is given. A clip that shares its notes with others that stay gets its own copy of them.";
     static constexpr std::string_view example = "k = track.add('Kick'); c = clip.add(k, at=1, notes='1 3'); clip.move(c, to=5)";
 
     struct Args { std::vector<ClipRef> clips; notation::Position to; std::optional<TrackRef> track; };
@@ -35,7 +35,7 @@ struct ClipMove
     static constexpr auto args = std::tuple {
         arg ("clips", &Args::clips, "Clips to move"),
         arg ("to",    &Args::to,    "Where the first of them goes"),
-        arg ("track", &Args::track, "Another track, for audio clips only")
+        arg ("track", &Args::track, "Another track for them")
     };
 
     static Result<Out> run (Transaction&, const Args&);

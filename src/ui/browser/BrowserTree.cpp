@@ -267,7 +267,7 @@ std::optional<BrowserItem> BrowserTree::itemAt (int number) const
     else if (row.plugin != nullptr)
     {
         item.kind = BrowserItem::Kind::device;
-        item.device = row.plugin->name.toStdString();
+        item.device = row.plugin->createIdentifierString().toStdString();      // several can have the same name
         item.isInstrument = row.plugin->isInstrument;
     }
     else if (row.sound != nullptr)
