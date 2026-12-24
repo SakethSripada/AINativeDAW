@@ -58,7 +58,7 @@ endif()
 add_subdirectory(ui)
 
 add_executable(daw_playback_bench bench/playback_bench.cpp)
-target_link_libraries(daw_playback_bench PRIVATE daw_commands daw_devices daw_engine)
+target_link_libraries(daw_playback_bench PRIVATE daw_commands daw_devices daw_engine daw_library)
 
 # For whoever makes presets: measures a folder of them.
 add_executable(daw_preset_gates presets/main.cpp library/PresetGates.cpp)
