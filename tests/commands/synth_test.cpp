@@ -74,7 +74,7 @@ TEST_CASE_METHOD (test::SessionFixture, "a table is saved to a file and read fro
     const auto a = dsp::audioFromTable (*written), b = dsp::audioFromTable (*read);
     for (std::size_t frame : { 0, 5, 11 })
     {
-        const auto x = dsp::Wavetable::analyse (std::span (a).subspan (frame * 2048, 2048)), y = dsp::Wavetable::analyse (std::span (b).subspan (frame * 2048, 2048));
+        const auto x = dsp::Wavetable::analyze (std::span (a).subspan (frame * 2048, 2048)), y = dsp::Wavetable::analyze (std::span (b).subspan (frame * 2048, 2048));
         for (std::size_t h = 1; h < 30; ++h) CHECK (std::abs (20 * std::log10 (std::abs (y[h]) / std::abs (x[h]))) < 0.05);
     }
 

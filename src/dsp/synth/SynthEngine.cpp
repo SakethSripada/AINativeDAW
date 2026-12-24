@@ -48,7 +48,7 @@ void SynthEngine::prepare (const Setup& setup)
     halfband.prepare (topHz / (2.0 * setup.sampleRate), 100);
     latency = context.oversampling == 2 ? (int) std::lround (halfband.downDelay()) : 0;
 
-    // Left uninitialised so that a synth without comb filters never touches this memory.
+    // Left uninitialized so that a synth without comb filters never touches this memory.
     // Each comb clears its own part when it starts.
     const auto combLength = std::bit_ceil ((std::size_t) (context.voiceRate() / lowestCombHz) + 8);
     constexpr auto spansPerVoice = std::tuple_size_v<Voice::CombMemory>;

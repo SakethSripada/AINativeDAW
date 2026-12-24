@@ -9,7 +9,7 @@ namespace daw::notation::tools
 {
 using NoteList = std::vector<Note>;
 
-struct Quantise
+struct Quantize
 {
     Ticks grid = ticksPerBeat / 4;
     double strength = 1;                // 0.5 halves the distance to the grid
@@ -17,7 +17,7 @@ struct Quantise
     bool movesEnds = false;             // also puts the ends on the grid, and otherwise keeps the lengths
 };
 
-void quantise (NoteList&, const Quantise&, Ticks patternLength);
+void quantize (NoteList&, const Quantize&, Ticks patternLength);
 
 enum class Stroke { up, down, alternate };      // up starts with the lowest note
 
@@ -39,7 +39,7 @@ void legato (NoteList&, Ticks gap, Ticks patternLength);
 /** Adds notes to each one. The function gives their distances in semitones; 0 is the note itself. */
 void addChords (NoteList&, const std::function<std::vector<int> (int pitch)>& intervals);
 
-struct Humanise
+struct Humanize
 {
     Ticks time = ticksPerBeat / 48;     // the most a note moves, either way
     int velocity = 8;
@@ -47,5 +47,5 @@ struct Humanise
     unsigned seed = 1;                  // the same number does the same again
 };
 
-void humanise (NoteList&, const Humanise&, Ticks patternLength);
+void humanize (NoteList&, const Humanize&, Ticks patternLength);
 }

@@ -251,9 +251,9 @@ TEST_CASE ("automated bands match their curve at every moment", "[dsp][eq]")
 
 TEST_CASE ("fast moves stay free of zipper noise", "[dsp][eq]")
 {
-    // A 1 kHz tone while a value jumps end to end. What lands above 8 kHz is an artefact,
+    // A 1 kHz tone while a value jumps end to end. What lands above 8 kHz is an artifact,
     // measured against the louder of input and output because some of these boost by 30 dB.
-    const auto artefactsDb = [] (std::vector<Preset> start, std::string_view id, float target)
+    const auto artifactsDb = [] (std::vector<Preset> start, std::string_view id, float target)
     {
         auto device = prepared (withDefaults (EqDevice::create, std::move (start)));
         auto audio = sine (1000, 0.5f, 48000, 48000);
@@ -285,11 +285,11 @@ TEST_CASE ("fast moves stay free of zipper noise", "[dsp][eq]")
     };
 
     const std::vector<Preset> bell { { "b1.on", 1 }, { "b1.freq", 1000 }, { "b1.gain", -30 }, { "b1.q", 1 } };
-    CHECK (artefactsDb (bell, "b1.gain", 30) < -80);
-    CHECK (artefactsDb (bell, "b1.q", 40) < -80);
-    CHECK (artefactsDb (bell, "gainScale", 0) < -80);
-    CHECK (artefactsDb ({ { "b1.on", 1 }, { "b1.freq", 10 }, { "b1.gain", 12 } }, "b1.freq", 30000) < -80);
-    CHECK (artefactsDb (bell, "output", 24) < -80);
+    CHECK (artifactsDb (bell, "b1.gain", 30) < -80);
+    CHECK (artifactsDb (bell, "b1.q", 40) < -80);
+    CHECK (artifactsDb (bell, "gainScale", 0) < -80);
+    CHECK (artifactsDb ({ { "b1.on", 1 }, { "b1.freq", 10 }, { "b1.gain", 12 } }, "b1.freq", 30000) < -80);
+    CHECK (artifactsDb (bell, "output", 24) < -80);
 }
 
 TEST_CASE ("dynamic bands move by the set range and timing", "[dsp][eq]")

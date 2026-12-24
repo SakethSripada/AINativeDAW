@@ -3,7 +3,7 @@
   "version": "2",
   "sources": {
     "basic": {
-      "repository": "MuseScore/MuseScore", "commit": "08a6ff7458556d3757a1728c93d6c77774dbe315", "licence": "MIT", "licenceFile": "share/sound/MS Basic_License.md",
+      "repository": "MuseScore/MuseScore", "commit": "08a6ff7458556d3757a1728c93d6c77774dbe315", "license": "MIT", "licenseFile": "share/sound/MS Basic_License.md",
       "work": "MS Basic", "author": "Frank Wen, Michael Cowgill, S. Christian Collins and others, named in the license"
     }
   },

@@ -48,8 +48,8 @@ void ChangeList::paint (juce::Graphics& g)
 
         if (line.isHeader)
         {
-            fillRounded (g, juce::Rectangle<int> (size::inset, area.getBottom() - 15, 8, 8).toFloat(), row.colour, size::radiusNote);
-            g.setColour (colour::text2);
+            fillRounded (g, juce::Rectangle<int> (size::inset, area.getBottom() - 15, 8, 8).toFloat(), row.color, size::radiusNote);
+            g.setColour (color::text2);
             drawText (g, row.trackName, TextStyle::body, area.withTop (area.getBottom() - 20).withTrimmedLeft (size::inset + 14).withTrimmedRight (size::inset));
             continue;
         }
@@ -57,20 +57,20 @@ void ChangeList::paint (juce::Graphics& g)
         const auto plate = area.reduced (plateInset, 0).toFloat();
         const bool isCurrent = line.row == current;
         if (isCurrent)                      drawRaised (g, plate, shade::row, size::radiusControl);
-        else if (line.row == hovered)       fillRounded (g, plate, colour::raised, size::radiusControl);
+        else if (line.row == hovered)       fillRounded (g, plate, color::raised, size::radiusControl);
 
         auto text = area.withTrimmedLeft (row.part ? textLeft : size::inset + 14).withTrimmedRight (size::inset).withTrimmedTop (6);
-        if (row.part) drawCheckBox (g, juce::Rectangle<int> (size::inset, text.getY(), (int) checkBoxSize, lineHeight).toFloat(), row.isChosen, line.row == hovered, colour::proposal);
+        if (row.part) drawCheckBox (g, juce::Rectangle<int> (size::inset, text.getY(), (int) checkBoxSize, lineHeight).toFloat(), row.isChosen, line.row == hovered, color::proposal);
 
-        const auto quiet = isCurrent ? colour::text2 : colour::text3;
-        g.setColour (row.isChosen ? colour::text : quiet);
+        const auto quiet = isCurrent ? color::text2 : color::text3;
+        g.setColour (row.isChosen ? color::text : quiet);
         for (auto& part : line.title) drawText (g, part, TextStyle::body, text.removeFromTop (lineHeight));
         g.setColour (quiet);
         for (auto& part : line.detail) drawText (g, part, TextStyle::small, text.removeFromTop (smallLineHeight));
 
         if (row.conflict.isNotEmpty())
         {
-            g.setColour (colour::mute);
+            g.setColour (color::mute);
             drawText (g, "Out of date", TextStyle::small, text.removeFromTop (smallLineHeight));
         }
     }
@@ -135,7 +135,7 @@ ReviewPanel::ReviewPanel (Review& r, FrameClock& c, std::function<void (Action)>
     historyView.setViewedComponent (&historyList, false);
     for (auto* view : { &changeView, &historyView }) { view->setScrollBarsShown (true, false); view->setScrollBarThickness (8); }
 
-    acceptButton.setOnColour (colour::proposal);
+    acceptButton.setOnColor (color::proposal);
     acceptButton.setToggleState (true, juce::dontSendNotification);
     acceptButton.setTooltip ("Accept\t" + shortcutText (Action::acceptProposal));
     rejectButton.setTooltip ("Reject\t" + shortcutText (Action::rejectProposal));
@@ -225,24 +225,24 @@ void ReviewPanel::frame (double)
 
 void ReviewPanel::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::panel);
+    g.fillAll (color::panel);
     const bool isHistory = shownPage == Page::history;
 
     if (! isHistory && review.waiting() > 1)
     {
-        g.setColour (colour::text3);
+        g.setColour (color::text3);
         drawText (g, juce::String (review.position() + 1) + "/" + juce::String (review.waiting()), TextStyle::small, { previous.getX() - 28, 0, 26, size::header }, juce::Justification::centredRight);
     }
 
     if (const auto* p = isHistory ? nullptr : review.shown())
     {
         auto area = titleArea;
-        g.setColour (colour::text);
+        g.setColour (color::text);
         for (auto& line : titleLines) drawText (g, line, TextStyle::title, area.removeFromTop (18));
-        g.setColour (review.problem().isNotEmpty() ? colour::mute : colour::text3);
+        g.setColour (review.problem().isNotEmpty() ? color::mute : color::text3);
         drawText (g, review.problem().isNotEmpty() ? "No longer works: " + review.problem() : "by " + toJuce (p->author), TextStyle::small, area);
 
-        g.setColour (colour::text3);
+        g.setColour (color::text3);
         drawText (g, loudnessText, TextStyle::small, loudnessArea, juce::Justification::centredRight);
 
         // Space is enough until the list goes on behind its edges.

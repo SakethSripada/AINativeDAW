@@ -7,7 +7,7 @@
 
 namespace daw::ui
 {
-/** The edit actions as they apply to the selected notes. Quantise and the tools take all of them
+/** The edit actions as they apply to the selected notes. Quantize and the tools take all of them
     if none is selected. */
 class NoteActions
 {

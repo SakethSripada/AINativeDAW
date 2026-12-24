@@ -11,7 +11,7 @@
 namespace daw::dsp
 {
 /** Returns the non-zero taps of a linear-phase filter with unity gain per phase, leaving
-    out the centre tap, which is 1. The count K is even and the full filter has 2K - 1 taps. */
+    out the center tap, which is 1. The count K is even and the full filter has 2K - 1 taps. */
 std::vector<float> designHalfbandFir (double passband, double attenuationDb);
 
 /** Returns the all-pass coefficients of an elliptic filter in ascending order. Even-numbered

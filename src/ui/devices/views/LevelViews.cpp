@@ -18,12 +18,12 @@ void LimiterCurve::draw (juce::Graphics& g)
     const PixelGrid grid (g);
     for (float db = -30.0f; db < loudest; db += 6.0f)
     {
-        g.setColour (db == 0.0f ? colour::line : colour::lineBar);
+        g.setColour (db == 0.0f ? color::line : color::lineBar);
         g.fillRect (grid.down (xOf (db), 0.0f, (float) getHeight()));
         g.fillRect (grid.across (0.0f, yOf (db), (float) getWidth()));
     }
 
-    g.setColour (colour::outline);
+    g.setColour (color::outline);
     const float dashes[] { 3.0f, 3.0f };
     g.drawDashedLine ({ 0.0f, (float) getHeight(), (float) getWidth(), 0.0f }, dashes, 2);
 
@@ -32,7 +32,7 @@ void LimiterCurve::draw (juce::Graphics& g)
     line.startNewSubPath (0.0f, yOf (juce::jmin (ceiling, quietest + gain)));
     line.lineTo (xOf (juce::jmax (quietest, ceiling - gain)), yOf (ceiling));
     line.lineTo ((float) getWidth(), yOf (ceiling));
-    drawCurve (g, line, device.colour(), 0.0f, (float) getHeight());
+    drawCurve (g, line, device.color(), 0.0f, (float) getHeight());
 }
 
 LimiterView::LimiterView (std::unique_ptr<ShownDevice> d) : DeviceView (std::move (d))
@@ -67,9 +67,9 @@ void LimiterView::paint (juce::Graphics& g)
     for (std::size_t i = 0; i < shown.size(); ++i)
     {
         auto row = area.removeFromTop (19);
-        g.setColour (colour::text2);
+        g.setColour (color::text2);
         drawText (g, names[i], TextStyle::small, row);
-        g.setColour (colour::text);
+        g.setColour (color::text);
         drawText (g, shown[i] + units[i], TextStyle::small, row, juce::Justification::centredRight);
     }
 }
@@ -132,10 +132,10 @@ void SaturatorCurve::draw (juce::Graphics& g)
 {
     const float width = (float) getWidth(), half = (float) getHeight() * 0.5f, inside = (half - 6.0f) / tallest;
     const PixelGrid grid (g);
-    g.setColour (colour::line);
+    g.setColour (color::line);
     g.fillRect (grid.across (0.0f, half, width));
     g.fillRect (grid.down (width * 0.5f, 0.0f, (float) getHeight()));
-    g.setColour (colour::outline);
+    g.setColour (color::outline);
     const float dashes[] { 3.0f, 3.0f };
     g.drawDashedLine ({ 0.0f, half + inside, width, half - inside }, dashes, 2);
 
@@ -149,8 +149,8 @@ void SaturatorCurve::draw (juce::Graphics& g)
         else        line.lineTo (p);
     }
 
-    drawCurve (g, line, device.colour(), 0.0f, half, false);
-    g.setColour (colour::text3);
+    drawCurve (g, line, device.color(), 0.0f, half, false);
+    g.setColour (color::text3);
     drawText (g, "In", TextStyle::small, { getWidth() - 24, juce::roundToInt (half) + 2, 20, 14 }, juce::Justification::centredRight);
     drawText (g, "Out", TextStyle::small, { getWidth() / 2 + 4, 2, 30, 14 });
 }
@@ -212,11 +212,11 @@ void StereoField::draw (juce::Graphics& g)
 {
     const float width = (float) getWidth(), middle = width * 0.5f, reach = middle - 10.0f, height = (float) getHeight();
     const PixelGrid grid (g);
-    g.setColour (colour::lineBar);
+    g.setColour (color::lineBar);
     for (float side : { -1.0f, 1.0f }) g.fillRect (grid.down (middle + side * reach * 0.5f, 18.0f, height - 40.0f));
-    g.setColour (colour::line);
+    g.setColour (color::line);
     g.fillRect (grid.down (middle, 0.0f, height));
-    drawPill (g, { 10.0f, height - 13.0f, width - 20.0f, 3.0f }, colour::deep);
+    drawPill (g, { 10.0f, height - 13.0f, width - 20.0f, 3.0f }, color::deep);
 
     // How far each side reaches, lowered by the balance.
     const float spread = reach * value ("width") / 200.0f, balance = value ("balance") * 0.01f;
@@ -226,9 +226,9 @@ void StereoField::draw (juce::Graphics& g)
     shape.lineTo (middle - spread, floor - (floor - top) * left);
     shape.lineTo (middle + spread, floor - (floor - top) * right);
     shape.lineTo (middle + spread, floor);
-    drawCurve (g, shape, device.colour(), top, floor);
+    drawCurve (g, shape, device.color(), top, floor);
 
-    g.setColour (colour::text3);
+    g.setColour (color::text3);
     drawText (g, "Left", TextStyle::small, { 6, 3, 40, 14 });
     drawText (g, "Right", TextStyle::small, { getWidth() - 46, 3, 40, 14 }, juce::Justification::centredRight);
 }

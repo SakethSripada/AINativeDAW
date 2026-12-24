@@ -13,7 +13,7 @@ using Block = ArrangementLayout::Block;
 void ArrangementCanvas::paintGrid (juce::Graphics& g, juce::Rectangle<int> visible) const
 {
     constexpr int section = 8;
-    static const auto tint = colour::canvas.overlaidWith (juce::Colours::white.withAlpha (0.02f));
+    static const auto tint = color::canvas.overlaidWith (juce::Colours::white.withAlpha (0.02f));
     const auto& bars = workspace.scene.bars();
     const auto& axis = state.axis;
     const auto left = std::max<Ticks> (0, axis.toTicks (visible.getX() - 1));
@@ -32,7 +32,7 @@ void ArrangementCanvas::paintGrid (juce::Graphics& g, juce::Rectangle<int> visib
         if (x > visible.getRight()) break;
         const int bar = bars.barAt (t);
         const bool isBar = bars.startOf (bar) == t;
-        g.setColour (isBar && (bar - 1) % section == 0 ? colour::lineSection : isBar ? colour::lineBar : colour::recess);
+        g.setColour (isBar && (bar - 1) % section == 0 ? color::lineSection : isBar ? color::lineBar : color::recess);
         g.fillRect (x, visible.getY(), 1, visible.getHeight());
     }
 }
@@ -58,7 +58,7 @@ void ArrangementCanvas::paintRow (juce::Graphics& g, const ArrangementLayout::Ro
         if (isOverlapping)      // no grid line shows between the two, so one is drawn
         {
             const auto area = areaOf (row, block);
-            g.setColour (colour::canvas);
+            g.setColour (color::canvas);
             g.fillRect (area.withX (area.getX() - 1.0f).withWidth (1.0f));
         }
 
@@ -67,14 +67,14 @@ void ArrangementCanvas::paintRow (juce::Graphics& g, const ArrangementLayout::Ro
                          hoveredPattern != 0 && block.pattern == hoveredPattern && block.type == Block::Type::whole });
     }
 
-    g.setColour (colour::lineRow);
+    g.setColour (color::lineRow);
     g.fillRect (visible.getX(), row.bottom() - state.top() - 1, visible.getWidth(), 1);
 }
 
 void ArrangementCanvas::paint (juce::Graphics& g)
 {
     const auto visible = g.getClipBounds();
-    g.fillAll (colour::canvas);
+    g.fillAll (color::canvas);
     paintGrid (g, visible);
 
     for (auto& row : layout.rows())
@@ -92,23 +92,23 @@ void ArrangementCanvas::paint (juce::Graphics& g)
     if (! marquee.isEmpty())
     {
         const auto area = marquee.translated (0, -state.top()).toFloat();
-        g.setColour (colour::select.withAlpha (0.08f));
+        g.setColour (color::select.withAlpha (0.08f));
         g.fillRect (area);
-        g.setColour (colour::select.withAlpha (0.8f));
+        g.setColour (color::select.withAlpha (0.8f));
         g.drawRect (area, 1.0f);
     }
 
     if (dropLine)
     {
-        g.setColour (colour::select);
+        g.setColour (color::select);
         g.fillRect (state.axis.pixelAt (*dropLine) - 1, visible.getY(), 3, visible.getHeight());
     }
 
     if (playheadX >= visible.getX() - playheadGlow - 1 && playheadX <= visible.getRight() + playheadGlow)
     {
-        g.setColour (colour::select.withAlpha (0.045f));
+        g.setColour (color::select.withAlpha (0.045f));
         g.fillRect (playheadX - playheadGlow, 0, 2 * playheadGlow + 1, getHeight());
-        g.setColour (colour::select);
+        g.setColour (color::select);
         g.fillRect ((float) playheadX, 0.0f, 1.5f, (float) getHeight());
     }
 }
@@ -123,8 +123,8 @@ void ArrangementCanvas::paintRecording (juce::Graphics& g) const
     {
         if (! workspace.recording.isArmed (row.track)) continue;
         const auto area = juce::Rectangle<float>::leftTopRightBottom (std::round (left) + 1.0f, (float) (row.y - state.top()) + 2.0f, (float) playheadX, (float) (row.bottom() - state.top()) - 3.0f);
-        const auto& colours = TrackColours::of (colour::record);
-        drawClip (g, area, colours.base, colours.body, area.getHeight() >= (float) clipHeightForBody ? clipBandHeight : (int) area.getHeight());
+        const auto& colors = TrackColors::of (color::record);
+        drawClip (g, area, colors.base, colors.body, area.getHeight() >= (float) clipHeightForBody ? clipBandHeight : (int) area.getHeight());
     }
 }
 
@@ -154,9 +154,9 @@ void ArrangementCanvas::paintMarks (juce::Graphics& g) const
         if (! area) continue;
         const bool isNew = m.type == Type::added || m.hasMoved();
 
-        if (isNew)                          fillRounded (g, *area, colour::proposalDim.withAlpha (0.85f), size::radiusItem);
-        else if (m.type == Type::removed)   fillRounded (g, *area, colour::canvas.withAlpha (0.6f), size::radiusItem);
-        if (isNew || m.type == Type::removed) drawHatching (g, *area, (isNew ? colour::proposal : colour::text2).withAlpha (0.25f));
+        if (isNew)                          fillRounded (g, *area, color::proposalDim.withAlpha (0.85f), size::radiusItem);
+        else if (m.type == Type::removed)   fillRounded (g, *area, color::canvas.withAlpha (0.6f), size::radiusItem);
+        if (isNew || m.type == Type::removed) drawHatching (g, *area, (isNew ? color::proposal : color::text2).withAlpha (0.25f));
         drawMarkOutline (g, *area, m.type, m.isChosen, size::radiusItem);
 
         // The clip's own name would be half under the tab, so it is covered and written beside it.
@@ -167,13 +167,13 @@ void ArrangementCanvas::paintMarks (juce::Graphics& g) const
         if (showsName && ! isNew)
         {
             const auto* owner = workspace.scene.track (m.shown().owner);
-            g.setColour (m.type == Type::removed ? colour::raised : owner != nullptr ? owner->colour : colour::mutedClip);
+            g.setColour (m.type == Type::removed ? color::raised : owner != nullptr ? owner->color : color::mutedClip);
             g.fillRect (nameArea.withTrimmedTop (2).toFloat().withLeft (area->getX() + markTabSize - size::radiusItem).withRight ((float) nameArea.getX() + nameWidth + 4.0f));
         }
 
         if (showsName)
         {
-            g.setColour (isNew ? colour::text : m.type == Type::removed ? colour::text2 : colour::ink);
+            g.setColour (isNew ? color::text : m.type == Type::removed ? color::text2 : color::ink);
             drawText (g, m.name, TextStyle::smallStrong, nameArea);
             if (m.type == Type::removed) g.fillRect ((float) nameArea.getX(), (float) nameArea.getCentreY(), nameWidth, 1.0f);
         }
@@ -196,11 +196,11 @@ void ArrangementCanvas::paintEmptyState (juce::Graphics& g) const
         outline.addRoundedRectangle (ghost.reduced (0.5f), size::radiusItem);
         const float dashes[] { 4.0f, 3.0f };
         juce::PathStrokeType (1.0f).createDashedStroke (dashed, outline, dashes, 2);
-        g.setColour (colour::textOff);
+        g.setColour (color::textOff);
         g.fillPath (dashed);
     }
 
-    g.setColour (colour::text2);
+    g.setColour (color::text2);
     drawText (g, rows.empty() ? "Drag sounds here, or add a track" : "Drag sounds here, or double-click a lane to add a clip", TextStyle::body,
               juce::Rectangle<int> (juce::jmax (12, (int) ghost.getRight() + 12), y, 300, 44));
 }

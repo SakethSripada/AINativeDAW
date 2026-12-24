@@ -8,7 +8,7 @@ constexpr double speedOfSound = 343.0, splitHz = 800.0, shadeHz = 2500.0;
 
 struct RotorShape
 {
-    double radius;                                          // metres
+    double radius;                                          // meters
     std::array<double, 3> rpm;                              // slow, fast, brake
     double settling;                                        // seconds to cover 63 % of a change of speed
     double direction;

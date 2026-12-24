@@ -75,7 +75,7 @@ void AudioWave::paint (juce::Graphics& g)
 
     if (entry.waveform == nullptr)
     {
-        g.setColour (colour::text2);
+        g.setColour (color::text2);
         const bool isLoading = entry.state == Waveforms::State::loading;
         return drawText (g, isLoading ? "Reading the file" : "The file is missing or can't be read. Use Replace to find it", TextStyle::body, getLocalBounds(), juce::Justification::centred);
     }
@@ -110,14 +110,14 @@ void AudioWave::paint (juce::Graphics& g)
         (isPlayed[(std::size_t) x] ? on : off).addWithoutMerging ({ (float) x, area.getCentreY() - top - 0.25f, 1.0f, juce::jmax (0.5f, top - bottom + 0.5f) });
     }
 
-    g.setColour (colour::thumb);
+    g.setColour (color::thumb);
     g.fillRectList (off);
-    g.setColour (track != nullptr ? track->colour : colour::text);
+    g.setColour (track != nullptr ? track->color : color::text);
     g.fillRectList (on);
 
     if (playheadX >= 0)
     {
-        g.setColour (colour::select);
+        g.setColour (color::select);
         g.fillRect ((float) playheadX, 2.0f, 1.5f, area.getHeight() - 4.0f);
     }
 }

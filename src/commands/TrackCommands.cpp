@@ -338,12 +338,12 @@ void addTrackCommands (Registry& r)
             return Ok {};
         }));
 
-    r.add (textProperty (Kind::track, "colour", "Colour as #rrggbb",
+    r.add (textProperty (Kind::track, "color", "Color as #rrggbb",
         [] (const Project& p, Ref ref) { return "#" + p.track (ref.number)->getColour().toDisplayString (false).toLowerCase().toStdString(); },
         [] (Transaction& t, Ref ref, const std::string& text) -> Status
         {
             const auto digits = juce::String (text).trimCharactersAtStart ("#");
-            if (digits.length() != 6 || ! digits.containsOnly ("0123456789abcdefABCDEF")) return Error { "'" + text + "' is not a colour; write #e06c4f" };
+            if (digits.length() != 6 || ! digits.containsOnly ("0123456789abcdefABCDEF")) return Error { "'" + text + "' is not a color; write #e06c4f" };
             t.project.track (ref.number)->setColour (juce::Colour (0xff000000u | (juce::uint32) digits.getHexValue32()));
             return Ok {};
         }));

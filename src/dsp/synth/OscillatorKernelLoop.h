@@ -144,14 +144,14 @@ Float8 readWarped (const TableReader& table, Float8 phase, Float8 shape, float c
     }
     else if constexpr (warp == Warp::mirror)
     {
-        // Forwards in the first half of the cycle and backwards in the second.
-        const Float8 forwards = table.at (fraction (phase + phase));
-        const Float8 backwards = table.at (fraction (Float8 (0.0f) - phase - phase));
+        // Forward in the first half of the cycle and backward in the second.
+        const Float8 forward = table.at (fraction (phase + phase));
+        const Float8 backward = table.at (fraction (Float8 (0.0f) - phase - phase));
         const Float8 fromTurn = Float8 (0.25f) - abs (fraction (phase + 0.25f) - 0.5f);
-        const Float8 mirrored = blended (backwards, forwards, smoothStep (fromTurn / Float8 (edge) + 0.5f));
+        const Float8 mirrored = blended (backward, forward, smoothStep (fromTurn / Float8 (edge) + 0.5f));
         return blended (table.at (phase), mirrored, shape);
     }
-    else if constexpr (warp == Warp::quantise)
+    else if constexpr (warp == Warp::quantize)
     {
         // Holds the value in the middle of each step, because a wave often passes zero where two steps
         // or four begin, and blends into the next just before it is due.
@@ -249,7 +249,7 @@ void renderWarp (const TableView& view, Warp warp, const OscillatorPass& pass, c
         case Warp::asymmetry:   return render<Warp::asymmetry, hasOffset> (view, pass, output);
         case Warp::pulseWidth:  return render<Warp::pulseWidth, hasOffset> (view, pass, output);
         case Warp::mirror:      return render<Warp::mirror, hasOffset> (view, pass, output);
-        case Warp::quantise:    return render<Warp::quantise, hasOffset> (view, pass, output);
+        case Warp::quantize:    return render<Warp::quantize, hasOffset> (view, pass, output);
         case Warp::fold:        return render<Warp::fold, hasOffset> (view, pass, output);
     }
 }

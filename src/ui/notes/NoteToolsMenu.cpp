@@ -19,19 +19,19 @@ juce::PopupMenu NoteActions::toolsMenu()
         to.addItem (text, [this, label, edit = std::move (edit)] { change (label, edit); });
     };
 
-    juce::PopupMenu quantise, strum, flam, chop, legato, chord, humanise;
+    juce::PopupMenu quantize, strum, flam, chop, legato, chord, humanize;
 
     for (int percent : { 25, 50, 75, 100 })
-        add (quantise, juce::String (percent) + " %", "Quantise", [=] (NoteList& n) { tools::quantise (n, { .grid = grid, .strength = percent * 0.01 }, length); });
-    quantise.addSeparator();
-    add (quantise, "Lengths too", "Quantise", [=] (NoteList& n) { tools::quantise (n, { .grid = grid, .movesEnds = true }, length); });
+        add (quantize, juce::String (percent) + " %", "Quantize", [=] (NoteList& n) { tools::quantize (n, { .grid = grid, .strength = percent * 0.01 }, length); });
+    quantize.addSeparator();
+    add (quantize, "Lengths too", "Quantize", [=] (NoteList& n) { tools::quantize (n, { .grid = grid, .movesEnds = true }, length); });
 
     const std::pair<const char*, tools::Stroke> strokes[] { { "Up", tools::Stroke::up }, { "Down", tools::Stroke::down }, { "Up and down", tools::Stroke::alternate } };
     for (auto& [name, stroke] : strokes)
         for (auto& [speed, time] : { std::pair ("fast", ticksPerBeat / 16), std::pair ("slow", ticksPerBeat / 6) })
             add (strum, juce::String (name) + ", " + speed, "Strum", [this, stroke = stroke, time = time] (NoteList& n)
             {
-                if (! tools::strum (n, time, stroke, 0.15)) workspace.report ({ "no notes start together, so there is no chord to strum; undo an earlier strum or quantise first" });
+                if (! tools::strum (n, time, stroke, 0.15)) workspace.report ({ "no notes start together, so there is no chord to strum; undo an earlier strum or quantize first" });
             });
 
     add (flam, "Flam", "Flam", [] (NoteList& n) { tools::flam (n, ticksPerBeat / 16, 1, 0.5); });
@@ -60,15 +60,15 @@ juce::PopupMenu NoteActions::toolsMenu()
         add (chord, juce::String (shape.name.data(), shape.name.size()), "Chords", [&shape] (NoteList& n) { tools::addChords (n, [&] (int pitch) { return chordIntervals (pitch, shape); }); });
 
     for (auto& [name, amount] : { std::pair ("A little", 1), std::pair ("More", 2), std::pair ("Loose", 4) })
-        add (humanise, name, "Humanise", [=, amount = amount] (NoteList& n)
+        add (humanize, name, "Humanize", [=, amount = amount] (NoteList& n)
         {
             // Another number each time, so that doing it again after an undo gives another take.
             const auto seed = (unsigned) juce::Random::getSystemRandom().nextInt (1 << 30);
-            tools::humanise (n, { .time = amount * ticksPerBeat / 64, .velocity = 6 * amount, .length = 0.03 * amount, .seed = seed }, length);
+            tools::humanize (n, { .time = amount * ticksPerBeat / 64, .velocity = 6 * amount, .length = 0.03 * amount, .seed = seed }, length);
         });
 
-    menu.addSubMenu ("Quantise", quantise);
-    menu.addSubMenu ("Humanise", humanise);
+    menu.addSubMenu ("Quantize", quantize);
+    menu.addSubMenu ("Humanize", humanize);
     menu.addSeparator();
     menu.addSubMenu ("Chord", chord);
     menu.addSubMenu ("Strum", strum);

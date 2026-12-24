@@ -4,7 +4,7 @@
 
 namespace daw::dsp
 {
-/** A second-order (or first-order) analog filter with its frequency normalised to 1:
+/** A second-order (or first-order) analog filter with its frequency normalized to 1:
     H(s) = (n2 s² + n1 s + n0) / (d2 s² + d1 s + d0). */
 struct AnalogSection
 {

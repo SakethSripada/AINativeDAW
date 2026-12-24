@@ -44,7 +44,7 @@ std::vector<DeviceDisplay::Handle> GateCurve::handles() const
 void GateCurve::draw (juce::Graphics& g)
 {
     const PixelGrid grid (g);
-    g.setColour (colour::lineBar);
+    g.setColour (color::lineBar);
     for (float db = -60.0f; db < 0.0f; db += 20.0f)
     {
         g.fillRect (grid.down (xOf (db), 0.0f, (float) getHeight()));
@@ -55,11 +55,11 @@ void GateCurve::draw (juce::Graphics& g)
     if (device.choice ("mode") == dsp::GateParameters::gate)
     {
         const float open = xOf (value ("threshold")), shut = juce::jmax (0.0f, xOf (value ("threshold") - value ("hysteresis")));
-        g.setColour (colour::lineSection);
+        g.setColour (color::lineSection);
         g.fillRect (juce::Rectangle<float>::leftTopRightBottom (shut, 0.0f, open, (float) getHeight()));
     }
 
-    g.setColour (colour::outline);
+    g.setColour (color::outline);
     const float dashes[] { 3.0f, 3.0f };
     g.drawDashedLine ({ 0.0f, (float) getHeight(), (float) getWidth(), 0.0f }, dashes, 2);
 
@@ -71,8 +71,8 @@ void GateCurve::draw (juce::Graphics& g)
         else        line.lineTo ((float) x, y);
     }
 
-    drawCurve (g, line, device.colour(), 0.0f, (float) getHeight());
-    if (shownInput > quietest) drawHandle (g, { xOf (shownInput), yOf (outputFor (shownInput)) }, colour::on, 9.0f);
+    drawCurve (g, line, device.color(), 0.0f, (float) getHeight());
+    if (shownInput > quietest) drawHandle (g, { xOf (shownInput), yOf (outputFor (shownInput)) }, color::on, 9.0f);
 }
 
 //==============================================================================
@@ -217,14 +217,14 @@ juce::Path DeesserCurve::pathFor (float reduction) const
 {
     using P = dsp::DeesserParameters;
     const double a = std::pow (10.0, -reduction / 40.0), low = value ("low"), high = juce::jmax ((double) value ("high"), low * P::narrowest);
-    const double centre = std::sqrt (low * high), k = P::bandWidth * (high - low) / centre;
+    const double center = std::sqrt (low * high), k = P::bandWidth * (high - low) / center;
 
     const auto decibelsAt = [&] (double hz)
     {
         const int mode = device.choice ("mode");
         if (mode == P::whole) return -(double) reduction;
 
-        const std::complex<double> s (0.0, hz / (mode == P::shelf ? low * P::shelfCorner * std::sqrt (a) : centre));
+        const std::complex<double> s (0.0, hz / (mode == P::shelf ? low * P::shelfCorner * std::sqrt (a) : center));
         constexpr double flat = juce::MathConstants<double>::sqrt2;
         const auto gain = mode == P::shelf ? (a * a * s * s + flat * a * s + 1.0) / (s * s + flat * s + 1.0)
                                            : (s * s + k * a * s + 1.0) / (s * s + k / a * s + 1.0);
@@ -245,24 +245,24 @@ void DeesserCurve::draw (juce::Graphics& g)
 {
     const PixelGrid grid (g);
     const float width = (float) getWidth(), height = (float) getHeight(), low = xOf (value ("low")), high = juce::jmin (width, xOf (value ("high")));
-    g.setColour (colour::lineBar);
+    g.setColour (color::lineBar);
     for (double hz : { 2000.0, 5000.0, 10000.0 }) g.fillRect (grid.down (xOf (hz), 0.0f, height));
     for (float db = -6.0f; db > deepest; db -= 6.0f) g.fillRect (grid.across (0.0f, yOf (db), width));
 
-    g.setColour (shownShare > value ("threshold") ? colour::meterMid.withAlpha (0.25f) : colour::thumb.withAlpha (0.4f));
+    g.setColour (shownShare > value ("threshold") ? color::meterMid.withAlpha (0.25f) : color::thumb.withAlpha (0.4f));
     g.fillRect (juce::Rectangle<float>::leftTopRightBottom (low, yOf (shownShare), high, height));
 
-    g.setColour (colour::outlineHover);
+    g.setColour (color::outlineHover);
     const float dashes[] { 3.0f, 3.0f };
     g.drawDashedLine ({ 0.0f, yOf (value ("threshold")), width, yOf (value ("threshold")) }, dashes, 2);
 
-    g.setColour (colour::text3);
+    g.setColour (color::text3);
     for (auto [hz, name] : { std::pair { 2000.0, "2k" }, std::pair { 5000.0, "5k" }, std::pair { 10000.0, "10k" } })
         drawText (g, name, TextStyle::small, { juce::roundToInt (xOf (hz)) + 4, getHeight() - 16, 30, 14 });
 
-    g.setColour (colour::outlineHover);
+    g.setColour (color::outlineHover);
     g.strokePath (pathFor (value ("range")), juce::PathStrokeType (1.0f));
-    drawCurve (g, pathFor (shownReduction), device.colour(), 0.0f, height, false);
+    drawCurve (g, pathFor (shownReduction), device.color(), 0.0f, height, false);
 }
 
 //==============================================================================
@@ -318,7 +318,7 @@ void ClipperWaves::draw (juce::Graphics& g)
 {
     WaveHistory::draw (g);
     const PixelGrid grid (g);
-    g.setColour (colour::on.withAlpha (0.6f));
+    g.setColour (color::on.withAlpha (0.6f));
     for (float side : { -1.0f, 1.0f }) g.fillRect (grid.across (0.0f, middle() + side * ceilingHeight(), (float) getWidth()));
 }
 

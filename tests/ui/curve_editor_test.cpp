@@ -37,7 +37,7 @@ struct Editor
 constexpr int left = juce::ModifierKeys::leftButtonModifier, right = juce::ModifierKeys::rightButtonModifier;
 }
 
-TEST_CASE ("points of a curve are added on the grid, moved between their neighbours and deleted", "[ui][curve]")
+TEST_CASE ("points of a curve are added on the grid, moved between their neighbors and deleted", "[ui][curve]")
 {
     Editor e ("0=-1 1=1");
     e.doubleClick (e.at (0.26, 0.5f));
@@ -92,7 +92,7 @@ TEST_CASE ("steps are drawn over a curve without changing the rest", "[ui][curve
     CHECK (e.kept == 1);
 }
 
-TEST_CASE ("a drag that is cancelled leaves the curve as it was", "[ui][curve]")
+TEST_CASE ("a drag that is canceled leaves the curve as it was", "[ui][curve]")
 {
     Editor e ("0=-1 1=1");
     UiFixture::drag (e.editor, e.at (1, 1), e.at (1, 0), left, false);

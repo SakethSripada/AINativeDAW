@@ -22,7 +22,7 @@ NotesView::NotesView (Workspace& w)
     setTitle ("Notes");
     setOpaque (true);
 
-    for (auto* c : std::initializer_list<juce::Component*> { &patternBar, &laneChoice, &tools, &snapChoice, &keyChoice, &fold, &ghosts, &swing, &noteTools, &quantise,
+    for (auto* c : std::initializer_list<juce::Component*> { &patternBar, &laneChoice, &tools, &snapChoice, &keyChoice, &fold, &ghosts, &swing, &noteTools, &quantize,
                                                             &ruler, &keys, &canvas, &velocity, &vertical, &horizontal })
         addAndMakeVisible (c);
     addChildComponent (empty);
@@ -43,8 +43,8 @@ NotesView::NotesView (Workspace& w)
     ghosts.setToggleState (true, juce::dontSendNotification);
     ghosts.setTooltip ("Ghosts\t\nOutlines the notes of the pattern's other tracks");
     ghosts.onClick = [this] { state.showsGhosts = ghosts.getToggleState(); canvas.repaint(); };
-    quantise.setTooltip (tooltipFor (Action::quantise) + "\nMoves notes to the nearest grid line");
-    quantise.onClick = [this] { if (canPerform (Action::quantise)) performAction (Action::quantise); };
+    quantize.setTooltip (tooltipFor (Action::quantize) + "\nMoves notes to the nearest grid line");
+    quantize.onClick = [this] { if (canPerform (Action::quantize)) performAction (Action::quantize); };
 
     noteTools.setTooltip ("Tools\t\nStrum, flam, chop, chords and more, for the selected notes or all");
     noteTools.onClick = [this] { noteActions.toolsMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&noteTools).withMinimumWidth (170).withStandardItemHeight (24)); };
@@ -98,7 +98,7 @@ void NotesView::update()
     shownChannel = state.channel = workspace.currentLane();
     state.key = MusicalKey::parse (workspace.scene.key());
 
-    for (auto* c : std::initializer_list<juce::Component*> { &laneChoice, &tools, &snapChoice, &keyChoice, &fold, &ghosts, &swing, &noteTools, &quantise, &ruler, &keys, &canvas, &velocity, &vertical, &horizontal })
+    for (auto* c : std::initializer_list<juce::Component*> { &laneChoice, &tools, &snapChoice, &keyChoice, &fold, &ghosts, &swing, &noteTools, &quantize, &ruler, &keys, &canvas, &velocity, &vertical, &horizontal })
         c->setVisible (isOpen);
     laneChoice.setVisible (isOpen && p->channels.size() > 1);
     ghosts.setVisible (isOpen && p->channels.size() > 1);
@@ -106,7 +106,7 @@ void NotesView::update()
     if (isOpen)
     {
         std::vector<Dropdown::Item> lanes;
-        for (int channel : p->channels) if (const auto* t = workspace.scene.track (channel)) lanes.push_back ({ channel, t->name, t->colour });
+        for (int channel : p->channels) if (const auto* t = workspace.scene.track (channel)) lanes.push_back ({ channel, t->name, t->color });
         laneChoice.setItems (std::move (lanes));
         laneChoice.setSelected (state.channel);
         empty.setVisible (false);
@@ -236,24 +236,24 @@ void NotesView::viewMoved()
 void NotesView::paint (juce::Graphics& g)
 {
     auto area = getLocalBounds().withTrimmedTop (size::toolbar);
-    g.fillAll (colour::raised);
+    g.fillAll (color::raised);
 
     if (shownPattern == 0)
     {
-        g.setColour (colour::grouped);
+        g.setColour (color::grouped);
         g.fillRect (area);
         return;
     }
 
-    g.setColour (colour::recess);
+    g.setColour (color::recess);
     g.fillRect (area.removeFromTop (rulerHeight).withWidth (keysWidth));
-    g.setColour (state.grid == 0 ? colour::textOff : colour::text2);
+    g.setColour (state.grid == 0 ? color::textOff : color::text2);
     drawIcon (g, Icon::magnet, magnetArea.toFloat(), 14.0f);
 
     const auto lane = area.removeFromBottom (laneHeight).withWidth (keysWidth);
-    g.setColour (colour::panel);
+    g.setColour (color::panel);
     g.fillRect (lane);
-    g.setColour (colour::text);
+    g.setColour (color::text);
     drawText (g, "Velocity", TextStyle::body, lane.withHeight (26).withTrimmedLeft (size::inset));
 }
 
@@ -283,7 +283,7 @@ void NotesView::resized()
     fold.setBounds (bar.removeFromLeft (fold.idealWidth()));
     bar.removeFromLeft (size::relatedGap);
     if (ghosts.isVisible()) ghosts.setBounds (bar.removeFromLeft (ghosts.idealWidth()));
-    quantise.setBounds (bar.removeFromRight (quantise.idealWidth()));
+    quantize.setBounds (bar.removeFromRight (quantize.idealWidth()));
     bar.removeFromRight (size::relatedGap);
     noteTools.setBounds (bar.removeFromRight (noteTools.idealWidth()));
     bar.removeFromRight (size::relatedGap);

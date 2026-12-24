@@ -34,7 +34,7 @@ void PatternBar::update()
     for (auto& p : workspace.scene.patternList())
     {
         const auto* owner = workspace.scene.track (p.owner);
-        items.push_back ({ p.number, p.name, owner != nullptr ? owner->colour : juce::Colour() });
+        items.push_back ({ p.number, p.name, owner != nullptr ? owner->color : juce::Colour() });
     }
 
     patterns.setItems (std::move (items));
@@ -49,7 +49,7 @@ void PatternBar::paint (juce::Graphics& g)
     const auto* p = workspace.scene.pattern (workspace.selection.pattern());
     if (p == nullptr) return;
     const auto* owner = workspace.scene.track (p->owner);
-    fillRounded (g, juce::Rectangle<int> (0, (getHeight() - 8) / 2, 8, 8).toFloat(), owner != nullptr ? owner->colour : colour::thumb, size::radiusNote);
+    fillRounded (g, juce::Rectangle<int> (0, (getHeight() - 8) / 2, 8, 8).toFloat(), owner != nullptr ? owner->color : color::thumb, size::radiusNote);
 }
 
 void PatternBar::resized()

@@ -222,14 +222,14 @@ void WavetableSound::renderModulators (const VoiceContext& c, Modulators& output
 
         if (s.fadeRemaining == 0)
         {
-            s.current.oscillator.renderCentre (out, 1.0f, 0.0f, shared.kernel);
+            s.current.oscillator.renderCenter (out, 1.0f, 0.0f, shared.kernel);
             continue;
         }
 
         const float faded = (float) s.fadeRemaining / fadeLengthInSamples;
         const float step = 1.0f / (fadeLengthInSamples * (float) c.oversampling);
-        s.current.oscillator.renderCentre (out, 1.0f - faded, step, shared.kernel);
-        s.previous.oscillator.renderCentre (out, faded, -step, shared.kernel);
+        s.current.oscillator.renderCenter (out, 1.0f - faded, step, shared.kernel);
+        s.previous.oscillator.renderCenter (out, faded, -step, shared.kernel);
     }
 }
 

@@ -17,7 +17,7 @@ struct Keys : UiFixture
         view->setSize (1600, 1000);
         view->state().selectTrack (1);
         view->editors().show (Editor::notes);
-        view->editors().setMaximised (true);
+        view->editors().setMaximized (true);
         notesView().viewState().axis = { 48.0, 0.0 };       // a beat is 80 pixels
         notesView().viewState().grid = beat / 4;
     }
@@ -79,7 +79,7 @@ TEST_CASE_METHOD (Keys, "dragging moves the selected notes in time and pitch", "
     CHECK (notes()[0].pitch == 60);
 }
 
-TEST_CASE_METHOD (Keys, "cancelling a drag gives the notes and the selection back", "[ui][notes][gesture]")
+TEST_CASE_METHOD (Keys, "canceling a drag gives the notes and the selection back", "[ui][notes][gesture]")
 {
     drag (grid(), at (beat / 2, 60), at (3 * beat, 65), left, false);
     CHECK (notes()[0].start != 0);

@@ -167,9 +167,9 @@ void ScaleDisplay::draw (juce::Graphics& g)
 
     for (int pitch = first; pitch < first + count; ++pitch)
     {
-        fillRounded (g, keyAt (pitch, 2.0f), isBlack (pitch) ? colour::control : colour::text2, size::radiusNote);
+        fillRounded (g, keyAt (pitch, 2.0f), isBlack (pitch) ? color::control : color::text2, size::radiusNote);
         const bool isIn = used.scale.contains (pitch, used.root);
-        fillRounded (g, keyAt (pitch, bottom), isIn ? device.colour().interpolatedWith (colour::well, isBlack (pitch) ? 0.35f : 0.0f) : colour::line, size::radiusNote);
+        fillRounded (g, keyAt (pitch, bottom), isIn ? device.color().interpolatedWith (color::well, isBlack (pitch) ? 0.35f : 0.0f) : color::line, size::radiusNote);
 
         auto end = dsp::ScaleDevice::fitted (pitch, used, mode);
         if (end && steps != 0) end = used.scale.stepsFrom (*end, used.root, steps);
@@ -179,11 +179,11 @@ void ScaleDisplay::draw (juce::Graphics& g)
         const float x = keyAt (pitch, 0).getCentreX(), to = keyAt (*end, 0).getCentreX(), middle = (bottom + keyHeight + 2.0f) / 2;
         path.startNewSubPath (x, keyHeight + 5.0f);
         path.cubicTo (x, middle, to, middle, to, bottom - 3.0f);
-        g.setColour (isIn ? device.colour() : colour::text2);
+        g.setColour (isIn ? device.color() : color::text2);
         g.strokePath (path, juce::PathStrokeType (1.5f));
     }
 
-    g.setColour (colour::ink);
+    g.setColour (color::ink);
     if (width >= 14.0f)
         for (int pitch = first; pitch < first + count; ++pitch)
             if (pitch % 12 == used.root) drawText (g, pitchName (pitch).dropLastCharacters (1), TextStyle::tight, keyAt (pitch, bottom).toNearestInt(), juce::Justification::centred);
@@ -219,12 +219,12 @@ void ScaleView::resized()
 }
 
 //==============================================================================
-HumaniseView::HumaniseView (std::unique_ptr<ShownDevice> d) : NoteEffectView (std::move (d), line (0.25, { 60, 63, 60, 67, 60, 63, 60, 68 }), 2)
+HumanizeView::HumanizeView (std::unique_ptr<ShownDevice> d) : NoteEffectView (std::move (d), line (0.25, { 60, 63, 60, 67, 60, 63, 60, 68 }), 2)
 {
     addKnobs ({ { "time", "Time" }, { "velocity", "Velocity" }, { "length", "Length" }, { "drift", "Drift" }, { "chance", "Chance" }, { "seed", "Seed" } });
 }
 
-void HumaniseView::resized()
+void HumanizeView::resized()
 {
     auto area = getLocalBounds().reduced (margin);
     placeKnobs (area.removeFromBottom (ParameterKnob::cellHeight), { "time", "velocity", "length", "drift", "chance", "seed" });

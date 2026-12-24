@@ -85,9 +85,9 @@ inline void writeTonePack (const Folder& folder)
         "<region> sample=samples\\A4.wav lokey=64 hikey=75 pitch_keycenter=69\n"
         "<region> sample=samples/a5.wav lokey=76 pitch_keycenter=81\n"
         "<region> sample=samples/A5.wav lokey=64 hikey=75 pitch_keycenter=69 amplitude_oncc20=100\n");
-    folder.write ("tones/LICENCE.txt", "Made for a test.");
+    folder.write ("tones/LICENSE.txt", "Made for a test.");
     folder.write ("tones/pack.json",
         R"({ "name": "Tones", "version": "1", "sounds": [ { "name": "Tones", "file": "Tones.sfz", "category": "keys", "words": "pure sine" } ],
-             "credits": [ { "work": "Tones", "author": "Nobody", "licence": "CC0-1.0", "source": "none", "licenceFile": "LICENCE.txt" } ] })");
+             "credits": [ { "work": "Tones", "author": "Nobody", "license": "CC0-1.0", "source": "none", "licenseFile": "LICENSE.txt" } ] })");
 }
 }

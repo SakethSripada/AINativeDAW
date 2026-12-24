@@ -40,7 +40,7 @@ public:
 
     const std::vector<Marker>& markers() const              { return markerList; }
 
-    /** For the same file played backwards. */
+    /** For the same file played backward. */
     FileBeats reversed (double totalSeconds) const;
 
 private:

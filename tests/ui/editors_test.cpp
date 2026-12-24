@@ -111,11 +111,11 @@ TEST_CASE_METHOD (Beat, "editor keys open, focus and put away", "[ui][shell]")
     view->perform (Action::showSteps);
     CHECK (dock.isOpenNow());
     CHECK (dock.current() == Editor::steps);
-    view->perform (Action::maximiseMixer);
-    CHECK (dock.isMaximisedNow());
+    view->perform (Action::maximizeMixer);
+    CHECK (dock.isMaximizedNow());
     CHECK_FALSE (view->song().isVisible());
     CHECK (view->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)));
-    CHECK_FALSE (dock.isMaximisedNow());
+    CHECK_FALSE (dock.isMaximizedNow());
     CHECK (view->song().isVisible());
 }
 

@@ -28,7 +28,7 @@ TEST_CASE ("a point curve bends, holds and stands still at its ends", "[dsp][tex
     const auto curve = PointCurve::parse (".75=1 0=-1 .25=1~.5 .5=0_").curve;
     CHECK (curve.points().size() == 4);
     CHECK (curve.valueAt (0.125) == Approx (0.0f).margin (1.0e-6));
-    CHECK (curve.valueAt (0.3) > 0.85f);                    // bent upwards from its first point: it starts slowly
+    CHECK (curve.valueAt (0.3) > 0.85f);                    // bent upward from its first point: it starts slowly
     CHECK (curve.valueAt (0.499) < 0.05f);
     CHECK (curve.valueAt (0.7) == 0.0f);
     CHECK (curve.valueAt (0.9) == 1.0f);

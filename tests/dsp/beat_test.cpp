@@ -47,7 +47,7 @@ TEST_CASE ("the beats of songs from 60 to 200 bpm are found", "[analysis][beats]
         const auto song = SyntheticSong::make (s);
         const auto buffer = song.buffer();
         const auto start = std::clock();
-        const auto result = trackBeats (*buffer, analyseRhythm (*buffer));
+        const auto result = trackBeats (*buffer, analyzeRhythm (*buffer));
         seconds += (double) (std::clock() - start) / CLOCKS_PER_SEC;
         audioSeconds += (double) song.audio.size() / song.sampleRate;
 

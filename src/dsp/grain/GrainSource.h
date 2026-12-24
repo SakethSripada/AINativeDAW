@@ -124,7 +124,7 @@ private:
     template <int numTaps>
     StereoFrame readWith (const FixedSincTable<numTaps>& table, double position, Speed cutoff) const
     {
-        auto before = (std::int64_t) position;          // rounds towards zero, and std::floor would be a slow call
+        auto before = (std::int64_t) position;          // rounds toward zero, and std::floor would be a slow call
 
         if ((double) before > position)
             --before;

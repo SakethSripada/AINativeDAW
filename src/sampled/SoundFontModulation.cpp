@@ -17,7 +17,7 @@ double concave (double x)
 double valueOf (int source, int key, int velocity)
 {
     const int index = source & 0x7f;
-    const bool isController = (source & 0x80) != 0, isDownwards = (source & 0x100) != 0, isBothWays = (source & 0x200) != 0;
+    const bool isController = (source & 0x80) != 0, isDownward = (source & 0x100) != 0, isBothWays = (source & 0x200) != 0;
     double x = 0;
 
     if (isController)     x = index == 7 ? 100 / 127.0 : index == 10 ? 0.5 : index == 11 ? 1.0 : 0.0;
@@ -26,7 +26,7 @@ double valueOf (int source, int key, int velocity)
     else if (index == 3)  x = key / 127.0;
     else if (index == 14) x = 0.5;                      // pitch wheel
 
-    if (isDownwards) x = 1 - x;
+    if (isDownward) x = 1 - x;
     const auto bend = [&] (double value)
     {
         switch (source >> 10)

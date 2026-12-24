@@ -9,7 +9,7 @@ void drawMarkOutline (juce::Graphics& g, juce::Rectangle<float> area, Marks::Typ
     const bool isRemoved = type == Marks::Type::removed;
     juce::Path outline;
     outline.addRoundedRectangle (area.reduced (thickness / 2.0f), innerRadius (radius, thickness / 2.0f));
-    g.setColour (isRemoved ? colour::text2 : colour::proposal);
+    g.setColour (isRemoved ? color::text2 : color::proposal);
     if (isChosen && ! isRemoved) return g.strokePath (outline, juce::PathStrokeType (thickness));
 
     const std::array<float, 2> dashed { 4.0f, 3.0f }, dotted { 1.5f, 2.5f };
@@ -35,8 +35,8 @@ void drawHatching (juce::Graphics& g, juce::Rectangle<float> area, juce::Colour 
 void drawMarkTab (juce::Graphics& g, juce::Rectangle<float> area, Marks::Type type)
 {
     const auto tab = area.withSize (markTabSize, juce::jmin (markTabSize, area.getHeight()));
-    fillRounded (g, tab, type == Marks::Type::removed ? colour::text2 : colour::proposal, size::radiusItem, Corners (topLeft | bottomRight));
-    g.setColour (colour::ink);
+    fillRounded (g, tab, type == Marks::Type::removed ? color::text2 : color::proposal, size::radiusItem, Corners (topLeft | bottomRight));
+    g.setColour (color::ink);
     const auto sign = tab.withSizeKeepingCentre (6.0f, 6.0f);
 
     if (type == Marks::Type::changed)

@@ -14,7 +14,7 @@ TEST_CASE ("modulation shows the controls of its type and no others", "[ui][devi
         { "Ensemble",         { "sync", "rate", "depth", "delay", "spread", "lowCut", "highCut", "age" } },
         { "Dimension",        { "sync", "rate", "depth", "delay", "spread", "lowCut", "highCut", "age" } },
         { "Flanger",          { "shape", "sync", "rate", "depth", "flangerDelay", "throughZero", "feedback", "spread", "lowCut", "highCut", "age" } },
-        { "Phaser",           { "shape", "sync", "rate", "centre", "range", "stages", "feedback", "spread", "lowCut", "highCut" } },
+        { "Phaser",           { "shape", "sync", "rate", "center", "range", "stages", "feedback", "spread", "lowCut", "highCut" } },
         { "Vibrato",          { "shape", "sync", "pulseRate", "depth", "lowCut", "highCut", "age" } },
         { "Tremolo",          { "shape", "sync", "pulseRate", "depth", "panning", "lowCut" } },
         { "Harmonic tremolo", { "shape", "sync", "pulseRate", "depth", "panning", "lowCut" } },

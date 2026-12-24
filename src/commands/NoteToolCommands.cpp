@@ -22,11 +22,11 @@ Result<Ok> done (Status status)
 Ticks beatsOr (const std::optional<Beats>& given, Ticks usual)     { return given ? given->ticks : usual; }
 }
 
-Result<Ok> NotesQuantise::run (Transaction& t, const Args& a)
+Result<Ok> NotesQuantize::run (Transaction& t, const Args& a)
 {
-    const tools::Quantise how { beatsOr (a.grid, ticksPerBeat / 4), a.strength * 0.01, a.swing * 0.01, a.ends };
+    const tools::Quantize how { beatsOr (a.grid, ticksPerBeat / 4), a.strength * 0.01, a.swing * 0.01, a.ends };
     if (how.grid < 1) return Error { "grid: needs to be more than 0" };
-    return done (editNotes (t, a.pattern, a.where, [&] (List& notes, Ticks length) { tools::quantise (notes, how, length); }));
+    return done (editNotes (t, a.pattern, a.where, [&] (List& notes, Ticks length) { tools::quantize (notes, how, length); }));
 }
 
 Result<Ok> NotesStrum::run (Transaction& t, const Args& a)
@@ -41,7 +41,7 @@ Result<Ok> NotesStrum::run (Transaction& t, const Args& a)
         hasChords = tools::strum (notes, beatsOr (a.time, ticksPerBeat / 16), stroke, a.tilt * 0.01) || hasChords;
     });
 
-    if (status && hasNotes && ! hasChords) t.notice ("no notes start together, so there is no chord to strum; to strum one again, undo first or bring its notes together with notes.quantise");
+    if (status && hasNotes && ! hasChords) t.notice ("no notes start together, so there is no chord to strum; to strum one again, undo first or bring its notes together with notes.quantize");
     return done (status);
 }
 
@@ -90,20 +90,20 @@ Result<Ok> NotesChord::run (Transaction& t, const Args& a)
     }));
 }
 
-Result<Ok> NotesHumanise::run (Transaction& t, const Args& a)
+Result<Ok> NotesHumanize::run (Transaction& t, const Args& a)
 {
-    const tools::Humanise how { beatsOr (a.time, ticksPerBeat / 48), a.vel, a.len * 0.01, (unsigned) a.seed };
-    return done (editNotes (t, a.pattern, a.where, [&] (List& notes, Ticks length) { tools::humanise (notes, how, length); }));
+    const tools::Humanize how { beatsOr (a.time, ticksPerBeat / 48), a.vel, a.len * 0.01, (unsigned) a.seed };
+    return done (editNotes (t, a.pattern, a.where, [&] (List& notes, Ticks length) { tools::humanize (notes, how, length); }));
 }
 
 void addNoteToolCommands (Registry& r)
 {
-    r.add<NotesQuantise>();
+    r.add<NotesQuantize>();
     r.add<NotesStrum>();
     r.add<NotesFlam>();
     r.add<NotesChop>();
     r.add<NotesLegato>();
     r.add<NotesChord>();
-    r.add<NotesHumanise>();
+    r.add<NotesHumanize>();
 }
 }

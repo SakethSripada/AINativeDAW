@@ -46,7 +46,7 @@ void BandLevels::process (const float* leftIn, const float* rightIn, int numSamp
         if (--untilNext == 0)
         {
             untilNext = hop;
-            analyse();
+            analyze();
         }
     }
 }
@@ -57,7 +57,7 @@ void BandLevels::finish()
     process (silence.data(), silence.data(), (int) silence.size());
 }
 
-void BandLevels::analyse()
+void BandLevels::analyze()
 {
     for (std::size_t channel = 0; channel < 2; ++channel)
     {

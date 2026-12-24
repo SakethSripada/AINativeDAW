@@ -117,7 +117,7 @@ TEST_CASE_METHOD (Trying, "a sound that is kept is one step with its name", "[co
     CHECK (firstDifference (flushed(), kept).empty());
 }
 
-TEST_CASE_METHOD (Trying, "cancelling a sound leaves what an agent did meanwhile", "[commands][trial]")
+TEST_CASE_METHOD (Trying, "canceling a sound leaves what an agent did meanwhile", "[commands][trial]")
 {
     const auto before = flushed();
     tryNumber (0);

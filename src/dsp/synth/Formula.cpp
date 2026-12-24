@@ -52,7 +52,7 @@ constexpr Function functions[]
     { "every", 2, [] (double a, double b, double) { return std::abs (a / b - std::round (a / b)) < 1.0e-6 ? 1.0 : 0.0; } },
     { "step", 2, [] (double edge, double a, double) { return a >= edge ? 1.0 : 0.0; } },
     { "pulse", 2, [] (double a, double width, double) { return fraction (a) < width ? 1.0 : -1.0; } },
-    { "bump", 3, [] (double a, double centre, double width) { return std::exp (-0.5 * (a - centre) * (a - centre) / (width * width)); } },
+    { "bump", 3, [] (double a, double center, double width) { return std::exp (-0.5 * (a - center) * (a - center) / (width * width)); } },
     { "mix", 3, [] (double a, double b, double share) { return a + (b - a) * share; } },
 };
 }

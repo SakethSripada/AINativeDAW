@@ -3,19 +3,19 @@
   "version": "1",
   "sources": {
     "nylon": {
-      "repository": "freepats/spanish-classical-guitar", "commit": "6f4eb1b092acc88f5448cea1a0001bd07b971af8", "licence": "CC0-1.0", "licenceFile": "LICENSE",
+      "repository": "freepats/spanish-classical-guitar", "commit": "6f4eb1b092acc88f5448cea1a0001bd07b971af8", "license": "CC0-1.0", "licenseFile": "LICENSE",
       "work": "FreePats Spanish classical guitar", "author": "FreePats project"
     },
     "steel": {
-      "repository": "sfzinstruments/Discord-SFZ-GM-Bank", "commit": "7a9c478fe331f94f246d33332f0adedb25bbbe27", "licence": "CC0-1.0", "licenceFile": "Discord GM/Melodic/026-Acoustic Guitar (steel).sfz",
+      "repository": "sfzinstruments/Discord-SFZ-GM-Bank", "commit": "7a9c478fe331f94f246d33332f0adedb25bbbe27", "license": "CC0-1.0", "licenseFile": "Discord GM/Melodic/026-Acoustic Guitar (steel).sfz",
       "work": "GM Acoustic Guitar, 2017 Martin HD28", "author": "Jeff Learman"
     },
     "ukulele": {
-      "repository": "freepats/ukulele1", "commit": "86d345f6f7b79a106ace98eca0da19b087786dba", "licence": "CC0-1.0", "licenceFile": "LICENSE.txt",
+      "repository": "freepats/ukulele1", "commit": "86d345f6f7b79a106ace98eca0da19b087786dba", "license": "CC0-1.0", "licenseFile": "LICENSE.txt",
       "work": "FreePats ukulele 1", "author": "FreePats project"
     },
     "bass": {
-      "repository": "freepats/electric-bass-YR", "commit": "8dcb7ea9116f417273ef8c030d15e7b3aa654301", "licence": "CC0-1.0", "licenceFile": "LICENSE.txt",
+      "repository": "freepats/electric-bass-YR", "commit": "8dcb7ea9116f417273ef8c030d15e7b3aa654301", "license": "CC0-1.0", "licenseFile": "LICENSE.txt",
       "work": "FreePats electric bass YR", "author": "Andrea Biasior, FreePats project"
     }
   },

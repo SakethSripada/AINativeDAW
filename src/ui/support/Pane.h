@@ -28,7 +28,7 @@ public:
     }
 
     /** What the pane is showing, for the row of tabs above it. */
-    struct Caption { juce::Colour colour; juce::String name, detail; };
+    struct Caption { juce::Colour color; juce::String name, detail; };
     virtual std::optional<Caption> caption() const      { return {}; }
     std::function<void()> onCaptionChanged;
 

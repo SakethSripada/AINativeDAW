@@ -93,7 +93,7 @@ struct DeviceDelete
 /** How values with this unit are written and read. */
 Unit toUnit (dsp::Unit);
 
-/** For devices with many equal parts, like an equaliser's bands: true for b2.freq but not
+/** For devices with many equal parts, like an equalizer's bands: true for b2.freq but not
     b1.freq. Lists leave these out, so they stay short. */
 bool isRepeat (std::string_view property);
 

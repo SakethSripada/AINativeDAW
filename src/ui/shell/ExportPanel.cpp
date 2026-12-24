@@ -150,7 +150,7 @@ void ExportPanel::timerCallback()
     if (std::exchange (wasRunning, progress.has_value()) != progress.has_value())
     {
         if (progress || ! exporter.latest()) say ({}, false);
-        else if (! *exporter.latest())       say (toJuce (exporter.latest()->error().message), exporter.latest()->error().message != "cancelled");
+        else if (! *exporter.latest())       say (toJuce (exporter.latest()->error().message), exporter.latest()->error().message != "canceled");
         else if ((*exporter.latest())->empty()) say ("Nothing was written, as no track makes a sound there", true);
         else
         {
@@ -169,18 +169,18 @@ juce::Rectangle<int> ExportPanel::statusArea() const
 
 void ExportPanel::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::panel);
+    g.fillAll (color::panel);
     auto area = statusArea();
 
     if (const auto progress = exporter.progress())
     {
         const auto bar = area.withSizeKeepingCentre (area.getWidth(), 6).toFloat();
-        drawPill (g, bar, colour::deep);
-        drawPill (g, bar.withWidth (juce::jmax (6.0f, bar.getWidth() * *progress)), colour::on);
+        drawPill (g, bar, color::deep);
+        drawPill (g, bar.withWidth (juce::jmax (6.0f, bar.getWidth() * *progress)), color::on);
     }
     else if (message.isNotEmpty())
     {
-        g.setColour (isProblem ? colour::mute : colour::text);
+        g.setColour (isProblem ? color::mute : color::text);
         drawText (g, message, TextStyle::body, area);
     }
 }

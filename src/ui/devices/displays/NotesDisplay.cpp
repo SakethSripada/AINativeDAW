@@ -82,7 +82,7 @@ void NotesDisplay::draw (juce::Graphics& g)
     const PixelGrid grid (g);
     for (int i = 1; i < (int) (beats * 4); ++i)
     {
-        g.setColour (i % 4 == 0 ? colour::line : colour::lineBar);
+        g.setColour (i % 4 == 0 ? color::line : color::lineBar);
         g.fillRect (grid.down (area.getX() + area.getWidth() * (float) i / (float) (beats * 4), area.getY() - 6.0f, area.getHeight() + 12.0f));
     }
 
@@ -94,9 +94,9 @@ void NotesDisplay::draw (juce::Graphics& g)
     };
 
     for (auto& n : example)
-        fillRounded (g, boxOf ((float) n.start, (float) (n.start + n.length), n.pitch).expanded (0.0f, 2.0f), colour::text.withAlpha (0.10f), size::radiusNote);
+        fillRounded (g, boxOf ((float) n.start, (float) (n.start + n.length), n.pitch).expanded (0.0f, 2.0f), color::text.withAlpha (0.10f), size::radiusNote);
 
     for (auto& n : result)
-        drawNote (g, boxOf (n.start, n.end, n.pitch), device.colour().interpolatedWith (colour::well, 0.65f * (1.0f - juce::jlimit (0.0f, 1.0f, n.velocity))));
+        drawNote (g, boxOf (n.start, n.end, n.pitch), device.color().interpolatedWith (color::well, 0.65f * (1.0f - juce::jlimit (0.0f, 1.0f, n.velocity))));
 }
 }

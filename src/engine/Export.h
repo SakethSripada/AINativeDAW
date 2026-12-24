@@ -56,7 +56,7 @@ public:
     Project& renderedProject()                          { return *copy; }
 
     float progress() const;
-    void cancel()                                       { isCancelled = true; }
+    void cancel()                                       { isCanceled = true; }
 
     const ExportOptions& settings() const               { return options; }
 
@@ -73,7 +73,7 @@ private:
     std::vector<juce::File> written;
     std::atomic<float> passProgress { 0 };              // of the file that is being rendered
     std::atomic<int> passesDone { 0 }, passes { 1 };
-    std::atomic<bool> isCancelled { false };
+    std::atomic<bool> isCanceled { false };
     std::shared_ptr<bool> isAlive = std::make_shared<bool> (true);      // message thread only
     std::function<void (Status)> onFinished;
 

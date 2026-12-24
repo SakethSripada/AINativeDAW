@@ -31,7 +31,7 @@ public:
     {
         float detuneCents = 0;                  // of the outermost copies
         float detuneCurve = 1;
-        float blend = 0.75f;                    // 0 is the centre only, 0.75 all alike, 1 the sides only
+        float blend = 0.75f;                    // 0 is the center only, 0.75 all alike, 1 the sides only
         float stereo = 0;
         float position = 0, warp = 0;
 
@@ -63,7 +63,7 @@ public:
     void render (const OscillatorOutput&, OscillatorKernel);
 
     /** Adds one undetuned copy to the left output, without moving on. For modulating others. */
-    void renderCentre (const OscillatorOutput&, float gain, float gainStep, OscillatorKernel) const;
+    void renderCenter (const OscillatorOutput&, float gain, float gainStep, OscillatorKernel) const;
 
     /** Moves on in silence. */
     void skip (int samples);
@@ -71,19 +71,19 @@ public:
     const Config& config() const        { return settings; }
 
     /** The undetuned phase increment. */
-    std::uint32_t increment() const     { return copies[centre()].increment; }
+    std::uint32_t increment() const     { return copies[center()].increment; }
 
     /** How much it changes with every sample until the ramp ends. */
-    std::int32_t incrementStep() const  { return copies[centre()].incrementStep; }
+    std::int32_t incrementStep() const  { return copies[center()].incrementStep; }
 
 private:
     using Copy = OscillatorPass;
 
     void updateSpread (const Spread&);
 
-    // An even number of copies has none at the centre, so a silent one is kept after them.
-    std::size_t centre() const          { return settings.copies % 2 == 1 ? 0 : (std::size_t) settings.copies; }
-    std::size_t numKept() const         { return (std::size_t) settings.copies + (centre() == 0 ? 0 : 1); }
+    // An even number of copies has none at the center, so a silent one is kept after them.
+    std::size_t center() const          { return settings.copies % 2 == 1 ? 0 : (std::size_t) settings.copies; }
+    std::size_t numKept() const         { return (std::size_t) settings.copies + (center() == 0 ? 0 : 1); }
 
     Config settings;
     std::array<Copy, maxCopies + 1> copies {};
@@ -91,7 +91,7 @@ private:
     // Where the ramps end.
     std::array<Copy, maxCopies + 1> targets {};
 
-    // Copies' own differences from the centre, from the spread.
+    // Copies' own differences from the center, from the spread.
     std::array<float, maxCopies + 1> ratio {}, left {}, right {}, offset {};
     Spread spread {};
 

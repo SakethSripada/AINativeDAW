@@ -7,7 +7,7 @@ namespace daw::dsp::wavetable
 namespace
 {
 constexpr std::string_view subWaves[] { "Sine", "Triangle", "Saw", "Square" };
-constexpr std::string_view warps[] { "Off", "Sync", "Bend +", "Bend -", "Asymmetry", "Pulse width", "Mirror", "Quantise", "Fold" };
+constexpr std::string_view warps[] { "Off", "Sync", "Bend +", "Bend -", "Asymmetry", "Pulse width", "Mirror", "Quantize", "Fold" };
 constexpr std::string_view modModes[] { "Off", "Phase", "Frequency", "Amplitude", "Ring" };
 constexpr std::string_view modInputs[] { "Other oscillator", "Sub", "Noise" };
 
@@ -24,8 +24,8 @@ void addOscillator (TableBuilder& b, bool isFirst)
     b.number ("fine", "fine tune", -100, 100, 0, Unit::cents, "Shifts it by less than a semitone.");
     b.whole ("unison", "unison", 1, maxUnison, 1, Unit::none, "How many copies play together. More is thicker, not louder.");
     b.number ("detune", "detune", 0, 100, 15, Unit::cents, "How far the outermost copies are out of tune.");
-    b.number ("detuneCurve", "detune curve", 1, 2, 1, Unit::none, "Higher gathers the copies near the centre pitch.");
-    b.number ("blend", "blend", 0, 100, 75, Unit::percent, "Balance of centre and detuned copies, equal at 75.");
+    b.number ("detuneCurve", "detune curve", 1, 2, 1, Unit::none, "Higher gathers the copies near the center pitch.");
+    b.number ("blend", "blend", 0, 100, 75, Unit::percent, "Balance of center and detuned copies, equal at 75.");
     b.number ("spread", "spread", 0, 100, 80, Unit::percent, "How wide the copies are in stereo.");
     b.number ("positionSpread", "position spread", 0, 100, 0, Unit::percent, "Gives each copy another place in the table.");
     b.number ("warpSpread", "warp spread", 0, 100, 0, Unit::percent, "Gives each copy a different amount of warp.");
@@ -47,7 +47,7 @@ void addSubAndNoise (TableBuilder& b)
     b.whole ("sub.octave", "Sub octave", -2, 1, 0, Unit::none, "Octave of the sub oscillator relative to the note.");
     b.number ("sub.level", "Sub level", silentDb, 6, silentDb, Unit::decibels, "Loudness of the sub oscillator. The lowest setting is silent.");
     b.choice ("sub.route", "Sub route", polysynth::routeNames, 3, "Which filters the sub passes through.");
-    b.choice ("noise.type", "Noise type", FactoryTables::noiseNames, 0, "Colour of the noise.");
+    b.choice ("noise.type", "Noise type", FactoryTables::noiseNames, 0, "Color of the noise.");
     b.number ("noise.keyTracking", "Noise key tracking", 0, 100, 0, Unit::percent, "How far the noise follows the played pitch.");
     b.number ("noise.level", "Noise level", silentDb, 6, silentDb, Unit::decibels, "Loudness of the noise. The lowest setting is silent.");
     b.choice ("noise.route", "Noise route", polysynth::routeNames, 0, "Which filters the noise passes through.");

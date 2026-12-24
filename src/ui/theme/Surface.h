@@ -14,10 +14,10 @@
       a button, a key, the chosen cell of a group      drawRaised (g, area, shade::face, size::radiusControl)
       a field, a dropdown, a graph, a group of cells   drawSunk (g, area, size::radiusControl)
       the part of a field up to its value              drawValue over the same area
-      a graph that fills its whole area                paint it, then finishWell (g, area, colour::panel)
+      a graph that fills its whole area                paint it, then finishWell (g, area, color::panel)
       a region of the window                           its children paint, then drawSheetCorners over them
       a flat shape, many times                         fillRounded
-      a colour mark, a rail, a meter                   drawPill
+      a color mark, a rail, a meter                    drawPill
       a clip, a note, a step                           drawClip, drawNote, drawStep
       a divider, only where space is not enough        drawGroove
       thin lines of a grid                             PixelGrid::across and down with fillRect
@@ -44,7 +44,7 @@ constexpr float innerRadius (float outer, float gapBetween)     { return outer >
     header of a panel does, and has no shade under it. */
 void drawRaised (juce::Graphics&, juce::Rectangle<float> area, const Shade&, float radius, Corners = allCorners);
 /** Something that holds a value or a group of cells. A pressed button is sunk too. */
-void drawSunk (juce::Graphics&, juce::Rectangle<float> area, float radius, juce::Colour fill = colour::well);
+void drawSunk (juce::Graphics&, juce::Rectangle<float> area, float radius, juce::Colour fill = color::well);
 /** Fills a sunk shape from the left up to `width`. It ends straight, because text crosses that end,
     and only at the far side takes on the corners of the shape. */
 void drawValue (juce::Graphics&, juce::Rectangle<float> area, float width, juce::Colour, float radius);
@@ -54,20 +54,20 @@ void finishWell (juce::Graphics&, juce::Rectangle<float> area, juce::Colour outs
 /** Covers the corners of an area that opaque content filled. Returns at once if none of them
     has to be painted, so it may stay in paintOverChildren. */
 void drawCornersOver (juce::Graphics&, juce::Rectangle<float> area, float radius, juce::Colour outside, Corners = allCorners);
-void drawSheetCorners (juce::Graphics&, juce::Rectangle<int> sheet, juce::Colour outside = colour::ground);
+void drawSheetCorners (juce::Graphics&, juce::Rectangle<int> sheet, juce::Colour outside = color::ground);
 
 /** What floats over everything: a raised body with a dark rim. */
-void drawFloating (juce::Graphics&, juce::Rectangle<float> area, juce::Colour body = colour::menu, float radius = size::radiusSheet);
+void drawFloating (juce::Graphics&, juce::Rectangle<float> area, juce::Colour body = color::menu, float radius = size::radiusSheet);
 
 //==============================================================================
 /** A flat rounded rectangle in whole rectangles and corner pictures. */
 void fillRounded (juce::Graphics&, juce::Rectangle<float> area, juce::Colour, float radius, Corners = allCorners);
-/** A bar with round ends, lying or standing: colour marks, rails. Its radius is half its thickness. */
+/** A bar with round ends, lying or standing: color marks, rails. Its radius is half its thickness. */
 void drawPill (juce::Graphics&, juce::Rectangle<float> area, juce::Colour);
-/** A round mark, centred as closely as pixels allow. */
-void drawDot (juce::Graphics&, juce::Point<float> centre, float diameter, juce::Colour);
+/** A round mark, centered as closely as pixels allow. */
+void drawDot (juce::Graphics&, juce::Point<float> center, float diameter, juce::Colour);
 /** A point to drag on a curve, with a dark rim that sets it apart. */
-void drawHandle (juce::Graphics&, juce::Point<float> centre, juce::Colour, float diameter = 7.0f);
+void drawHandle (juce::Graphics&, juce::Point<float> center, juce::Colour, float diameter = 7.0f);
 
 /** The divider inside a sheet, along the bottom of an area. It doesn't touch the edges. */
 void drawGroove (juce::Graphics&, juce::Rectangle<int> above, int insetLeft = size::grooveInset, int insetRight = size::grooveInset);
@@ -75,11 +75,11 @@ void drawGroove (juce::Graphics&, juce::Rectangle<int> above, int insetLeft = si
 /** The soft ring of a selected strip or device, inside the area. */
 void drawSelectRing (juce::Graphics&, juce::Rectangle<float> area, float radius);
 /** The full ring for things that overlap: clips and notes. */
-void drawSolidRing (juce::Graphics&, juce::Rectangle<float> area, float radius, juce::Colour = colour::select);
+void drawSolidRing (juce::Graphics&, juce::Rectangle<float> area, float radius, juce::Colour = color::select);
 
 //==============================================================================
-/** A clip: a band in full colour with the name on it, and a quiet body for its content. A height
-    of 0 leaves out the band. The colours are in TrackColours. Square below 12 pixels of width. */
+/** A clip: a band in full color with the name on it, and a quiet body for its content. A height
+    of 0 leaves out the band. The colors are in TrackColors. Square below 12 pixels of width. */
 void drawClip (juce::Graphics&, juce::Rectangle<float> area, juce::Colour band, juce::Colour body, int bandHeight);
 inline constexpr int clipBandHeight = 15, clipHeightForBody = 28;      // lower clips are all band
 
@@ -89,7 +89,7 @@ void drawNote (juce::Graphics&, juce::Rectangle<float> area, juce::Colour, bool 
 /** A step of a drum pattern. An active one is filled as high as its velocity. */
 struct StepLook
 {
-    juce::Colour colour;            // of the track
+    juce::Colour color;             // of the track
     int velocity = 0;               // 0 for an empty step
     int repeats = 1;                // more are divided by lines
     bool isEvenBeat = true, isHovered = false, isMuted = false;

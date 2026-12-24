@@ -1,4 +1,4 @@
-#include "SpectrumAnalyser.h"
+#include "SpectrumAnalyzer.h"
 #include "dsp/core/Math.h"
 
 namespace daw::dsp
@@ -11,9 +11,9 @@ constexpr double crossover = 1000.0;
 constexpr double attackSeconds = 0.030, releaseSeconds = 0.300;
 }
 
-float SpectrumAnalyser::frequencyOf (int bin)       { return (float) (lowest * std::exp2 (bin / binsPerOctave)); }
+float SpectrumAnalyzer::frequencyOf (int bin)       { return (float) (lowest * std::exp2 (bin / binsPerOctave)); }
 
-void SpectrumAnalyser::prepare (double sampleRate, float tiltPerOctave)
+void SpectrumAnalyzer::prepare (double sampleRate, float tiltPerOctave)
 {
     rate = sampleRate;
     const int rateMultiple = rate > 100000 ? 4 : rate > 50000 ? 2 : 1;
@@ -49,7 +49,7 @@ void SpectrumAnalyser::prepare (double sampleRate, float tiltPerOctave)
     reset();
 }
 
-void SpectrumAnalyser::reset()
+void SpectrumAnalyzer::reset()
 {
     smoothed.fill (floorDb);
 
@@ -63,7 +63,7 @@ void SpectrumAnalyser::reset()
     }
 }
 
-void SpectrumAnalyser::push (std::span<const AudioTap::Frame> frames)
+void SpectrumAnalyzer::push (std::span<const AudioTap::Frame> frames)
 {
     for (auto& r : resolutions)
         for (const auto& frame : frames)
@@ -74,13 +74,13 @@ void SpectrumAnalyser::push (std::span<const AudioTap::Frame> frames)
 
             if (--r.untilNext == 0)
             {
-                analyse (r);
+                analyze (r);
                 r.untilNext = r.hop;
             }
         }
 }
 
-void SpectrumAnalyser::analyse (Resolution& r)
+void SpectrumAnalyzer::analyze (Resolution& r)
 {
     std::fill (r.power.begin(), r.power.end(), 0.0f);
 
@@ -104,14 +104,14 @@ void SpectrumAnalyser::analyse (Resolution& r)
 
     for (int bin = r.firstBin; bin < r.lastBin; ++bin)
     {
-        const double centre = std::min (frequencyOf (bin) * perHz, last - 1.0);
+        const double center = std::min (frequencyOf (bin) * perHz, last - 1.0);
 
         // Between two transform bins, read a straight line. Over many, take the highest.
-        const auto below = (std::size_t) centre;
-        const auto fraction = (float) (centre - (double) below);
+        const auto below = (std::size_t) center;
+        const auto fraction = (float) (center - (double) below);
         float power = r.power[below] + (r.power[below + 1] - r.power[below]) * fraction;
 
-        for (auto k = (std::size_t) std::ceil (centre / halfStep); (double) k < std::min (centre * halfStep, last); ++k)
+        for (auto k = (std::size_t) std::ceil (center / halfStep); (double) k < std::min (center * halfStep, last); ++k)
             power = std::max (power, r.power[k]);
 
         const float level = std::max (floorDb, 10.0f * std::log10 (std::max (power, 1.0e-20f)) + tilt[(std::size_t) bin]);

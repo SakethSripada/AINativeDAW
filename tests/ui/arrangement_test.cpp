@@ -208,8 +208,8 @@ TEST_CASE_METHOD (Song, "the scene agrees with a fresh one after every kind of e
         for (std::size_t i = 0; i < fresh.trackList().size(); ++i)
         {
             auto &a = fresh.trackList()[i], &b = scene().trackList()[i];
-            CHECK (std::tie (a.number, a.parent, a.depth, a.children, a.mute, a.solo, a.isSilenced, a.name, a.colour, a.volume, a.pan)
-                    == std::tie (b.number, b.parent, b.depth, b.children, b.mute, b.solo, b.isSilenced, b.name, b.colour, b.volume, b.pan));
+            CHECK (std::tie (a.number, a.parent, a.depth, a.children, a.mute, a.solo, a.isSilenced, a.name, a.color, a.volume, a.pan)
+                    == std::tie (b.number, b.parent, b.depth, b.children, b.mute, b.solo, b.isSilenced, b.name, b.color, b.volume, b.pan));
         }
         for (std::size_t i = 0; i < fresh.clipList().size(); ++i)
         {
@@ -224,7 +224,7 @@ TEST_CASE_METHOD (Song, "the scene agrees with a fresh one after every kind of e
         }
     };
 
-    for (auto* line : { "t1.vol = -7", "t2.solo = on", "t2.solo = off", "t4.name = 'Synth'", "t3.colour = '#112233'", "c1.start = 3", "c2.mute = on",
+    for (auto* line : { "t1.vol = -7", "t2.solo = on", "t2.solo = off", "t4.name = 'Synth'", "t3.color = '#112233'", "c1.start = 3", "c2.mute = on",
                         "clip.unique(c2)", "clip.split(c1, at=4)", "notes.set(pat1, 'Hat: 1 2 3 4')", "pat1.len = 2bar", "track.move(t4, in=t3)",
                         "track.copy(t3)", "clip.delete(c1)", "track.delete(t2)", "pattern.delete(pat2)", "song.meter = '3/4'" })
     {

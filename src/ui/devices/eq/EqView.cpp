@@ -68,8 +68,8 @@ void EqBandPanel::paint (juce::Graphics& g)
 {
     ControlGroup::paint (g);
     const juce::Rectangle<int> badge (0, 1, 20, 20);
-    drawDot (g, badge.toFloat().getCentre(), 20.0f, EqGraph::colourOf (band));
-    g.setColour (colour::ink);
+    drawDot (g, badge.toFloat().getCentre(), 20.0f, EqGraph::colorOf (band));
+    g.setColour (color::ink);
     drawText (g, juce::String (band + 1), TextStyle::strong, badge, juce::Justification::centred);
 }
 
@@ -97,7 +97,7 @@ EqView::EqView (std::unique_ptr<ShownDevice> d) : DeviceView (std::move (d))
     showPanel();
 }
 
-/** Other tracks that have an equaliser: it is what sends their spectrum. */
+/** Other tracks that have an equalizer: it is what sends their spectrum. */
 void EqView::updateComparable()
 {
     const auto& scene = device.workspace.scene;
@@ -108,7 +108,7 @@ void EqView::updateComparable()
         for (auto& d : scene.devicesOn (t.number))
             if (d.type == "eq" && d.number != device.number)
             {
-                items.push_back ({ d.number, t.name, t.colour, found.empty() });
+                items.push_back ({ d.number, t.name, t.color, found.empty() });
                 found.push_back (d.number);
                 break;
             }
@@ -167,7 +167,7 @@ void EqView::paint (juce::Graphics& g)
 {
     DeviceView::paint (g);
     if (panel != nullptr) return;
-    g.setColour (colour::text3);
+    g.setColour (color::text3);
     drawText (g, "No band chosen", TextStyle::body, panelArea, juce::Justification::centred);
 }
 }

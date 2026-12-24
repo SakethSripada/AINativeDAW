@@ -68,11 +68,11 @@ void Echoes::draw (juce::Graphics& g)
 
     const PixelGrid grid (g);
 
-    g.setColour (colour::lineBar);
+    g.setColour (color::lineBar);
     for (double at = beat; at < seconds; at += beat * (seconds / beat > 32.0 ? 4.0 : 1.0))
         g.fillRect (grid.down ((float) (at / seconds * getWidth()), 0.0f, (float) getHeight()));
 
-    g.setColour (colour::line);
+    g.setColour (color::line);
     g.fillRect (grid.across (0.0f, half, (float) getWidth()));
 
     const auto mode = (Mode) device.choice ("mode");
@@ -87,7 +87,7 @@ void Echoes::draw (juce::Graphics& g)
         const float width = 3.0f + blur * (float) ((isRight ? right : left) / seconds * getWidth()) * 0.8f;
         juce::Path shape;
         shape.addTriangle (x, half, x, isRight ? half + size : half - size, x + width, half);
-        const auto tint = device.colour().withAlpha (0.3f + 0.6f * juce::jmin (1.0f, level));
+        const auto tint = device.color().withAlpha (0.3f + 0.6f * juce::jmin (1.0f, level));
         g.setColour (tint);
         if (blur > 0.0f) g.fillPath (shape);
         fillRounded (g, { x - 1.0f, isRight ? half : half - size, 3.0f, size }, tint, size::radiusNote, isRight ? bottomCorners : topCorners);
@@ -112,7 +112,7 @@ void Echoes::draw (juce::Graphics& g)
         }
     }
 
-    g.setColour (colour::text3);
+    g.setColour (color::text3);
     drawText (g, mode == Mode::midSide ? "Middle" : "Left", TextStyle::small, { 4, 3, 60, 14 });
     drawText (g, mode == Mode::midSide ? "Side" : "Right", TextStyle::small, { 4, getHeight() - 17, 60, 14 });
     drawText (g, timeText (seconds * 1000.0), TextStyle::small, { getWidth() - 64, getHeight() - 17, 60, 14 }, juce::Justification::centredRight);

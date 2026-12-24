@@ -79,7 +79,7 @@ struct SongRepeat
     struct Args { Beats to; };
     using Out = Ok;
 
-    static constexpr auto args = std::tuple { arg ("to", &Args::to, "Length of the song afterwards, e.g. 32bar") };
+    static constexpr auto args = std::tuple { arg ("to", &Args::to, "Length of the song afterward, e.g. 32bar") };
 
     static Result<Out> run (Transaction&, const Args&);
 };

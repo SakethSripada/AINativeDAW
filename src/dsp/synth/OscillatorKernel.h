@@ -5,13 +5,13 @@
 namespace daw::dsp
 {
 /** Ways of bending the phase before it reads the table. */
-enum class Warp { off, sync, bendPlus, bendMinus, asymmetry, pulseWidth, mirror, quantise, fold };
+enum class Warp { off, sync, bendPlus, bendMinus, asymmetry, pulseWidth, mirror, quantize, fold };
 
 /** Warps that cut the cycle up blend over this many samples at each cut. */
 constexpr int warpEdgeSamples = 16;
 
 /** The setting a warp ramps through, from an amount of 0 to 1. At 0 every warp leaves the
-    sound alone. All but mirror, quantise and fold are held back when only a few harmonics fit
+    sound alone. All but mirror, quantize and fold are held back when only a few harmonics fit
     below the aliasing limit. */
 float warpShape (Warp, float amount, double harmonicsBelowLimit = 1024);
 

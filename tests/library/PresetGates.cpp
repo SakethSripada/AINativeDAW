@@ -361,7 +361,7 @@ struct Checker
     {
         auto input = testSound (testSoundFor (preset));
         const auto before = profile (input);
-        report.centreBefore = before.centre;
+        report.centerBefore = before.center;
         report.dcBefore = before.dc;
         auto audio = sound.process (input);
         report.cost = sound.cost();
@@ -433,9 +433,9 @@ void compareAll (std::vector<GateReport>& reports)
 {
     // Hats and kicks have little to do with each other, other instruments of a category do.
     const auto groupOf = [] (const Preset& p) { return presets::categoryOf (p) == "drum" ? p.category : presets::categoryOf (p); };
-    std::map<std::string, std::vector<float>> centres;
-    for (auto& r : reports) centres[groupOf (r.preset)].push_back (r.profile.centre);
-    for (auto& [group, list] : centres) std::sort (list.begin(), list.end());
+    std::map<std::string, std::vector<float>> centers;
+    for (auto& r : reports) centers[groupOf (r.preset)].push_back (r.profile.center);
+    for (auto& [group, list] : centers) std::sort (list.begin(), list.end());
 
     for (auto& r : reports)
     {
@@ -461,15 +461,15 @@ void compareAll (std::vector<GateReport>& reports)
                 r.failures.push_back ({ pathOf (r.preset), "distinct", "only " + number (apart) + " dB from " + pathOf (other.preset) + ", which needs " + number (needed) });
         }
 
-        const auto& list = centres[groupOf (r.preset)];
-        const float usual = r.centreBefore > 0 ? r.centreBefore : list[list.size() / 2];
+        const auto& list = centers[groupOf (r.preset)];
+        const float usual = r.centerBefore > 0 ? r.centerBefore : list[list.size() / 2];
         const auto check = [&] (const char* word, bool isWrong)
         {
             if (has (r.preset.characters, word) && isWrong)
-                r.failures.push_back ({ pathOf (r.preset), "words", std::string ("is called ") + word + ", but its centre is " + number (r.profile.centre, 0) + " Hz where " + number (usual, 0) + (r.centreBefore > 0 ? " went in" : " is usual") });
+                r.failures.push_back ({ pathOf (r.preset), "words", std::string ("is called ") + word + ", but its center is " + number (r.profile.center, 0) + " Hz where " + number (usual, 0) + (r.centerBefore > 0 ? " went in" : " is usual") });
         };
-        check ("bright", r.profile.centre < usual * 0.99f);
-        check ("dark", r.profile.centre > usual * 1.01f);
+        check ("bright", r.profile.center < usual * 0.99f);
+        check ("dark", r.profile.center > usual * 1.01f);
     }
 }
 

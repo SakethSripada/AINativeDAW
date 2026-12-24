@@ -51,14 +51,14 @@ juce::String DeviceDisplay::describe (const Handle& h) const
 
 void DeviceDisplay::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::well);
+    g.fillAll (color::well);
     draw (g);
 
     const auto current = drag ? drag->start.name : hovered;
     for (auto& h : handles())
     {
         const bool isCurrent = h.name == current;
-        const auto tint = isCurrent ? colour::select : device.colour();
+        const auto tint = isCurrent ? color::select : device.color();
 
         if (h.isLine)
         {
@@ -78,12 +78,12 @@ void DeviceDisplay::paint (juce::Graphics& g)
         const auto text = describe (*shown);
         const int width = juce::jmin (getWidth(), juce::roundToInt (textWidth (text, TextStyle::small)) + 12);
         const auto box = juce::Rectangle<int> (width, 17).withX (shown->at.x < (float) getWidth() * 0.5f ? getWidth() - width - 3 : 3).withY (3);
-        fillRounded (g, box.toFloat(), colour::on, size::radiusItem);
-        g.setColour (colour::ink);
+        fillRounded (g, box.toFloat(), color::on, size::radiusItem);
+        g.setColour (color::ink);
         drawText (g, text, TextStyle::small, box, juce::Justification::centred);
     }
 
-    finishWell (g, getLocalBounds().toFloat(), colour::panel);
+    finishWell (g, getLocalBounds().toFloat(), color::panel);
 }
 
 //==============================================================================

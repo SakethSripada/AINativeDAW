@@ -86,7 +86,7 @@ ChordDevice::Chord ChordDevice::chordFor (int pitch, std::span<const float> sett
 
         if (settings[inKey] > 0.5f)
         {
-            // Every second note only makes chords in a scale of seven. Others say how to colour a melody, not how to harmonise it.
+            // Every second note only makes chords in a scale of seven. Others say how to color a melody, not how to harmonize it.
             const auto& scale = key.scale.size() == 7 ? key.scale : *findScale ((key.scale.notes & 0b1000) != 0 ? "minor" : "major");
             pitch = scale.nearest (pitch, key.root);
             shape = chordInScale (scale, key.root, pitch, shape.size);

@@ -10,7 +10,7 @@ namespace daw::dsp::crush
 /** Rounds off a staircase whose steps fall between two samples. Drawn on the samples alone, each
     step would come up to a sample late, unevenly, which adds tones that have nothing to do with
     the staircase. Instead every step gets the ripple of one that contains nothing above the
-    range, centred on where it really is. */
+    range, centered on where it really is. */
 class StepTable
 {
 public:

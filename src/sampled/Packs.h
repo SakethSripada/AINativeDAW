@@ -7,7 +7,7 @@
 #include <vector>
 
 /** Recorded instruments come in packs. A pack is a folder with a pack.json that lists its sounds and
-    says who made the recordings and under which licence, and it can be added or removed at any time. */
+    says who made the recordings and under which license, and it can be added or removed at any time. */
 namespace daw::sampled
 {
 struct Sound
@@ -21,8 +21,8 @@ struct Sound
 /** What the people who made the recordings are owed. */
 struct Credit
 {
-    std::string work, author, licence, source;
-    std::filesystem::path licenceFile;                  // its full text, kept with the pack
+    std::string work, author, license, source;
+    std::filesystem::path licenseFile;                  // its full text, kept with the pack
 };
 
 struct Pack

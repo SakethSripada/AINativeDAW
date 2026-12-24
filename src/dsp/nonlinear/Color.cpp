@@ -1,4 +1,4 @@
-#include "Colour.h"
+#include "Color.h"
 
 namespace daw::dsp
 {
@@ -9,14 +9,14 @@ constexpr double brightFromHz = 2500;
 const float referencePeak = dbToGain (-18.0f);
 constexpr int settlingTime = 64;                        // samples until fresh filters have caught up with the sound
 
-Curve curveOf (Colour::Type type)
+Curve curveOf (Color::Type type)
 {
-    return type == Colour::Type::diode ? Curve::diode : Curve::tanh;
+    return type == Color::Type::diode ? Curve::diode : Curve::tanh;
 }
 
-float biasOf (Colour::Type type)
+float biasOf (Color::Type type)
 {
-    return type == Colour::Type::tube ? tubeBias : 0.0f;
+    return type == Color::Type::tube ? tubeBias : 0.0f;
 }
 
 /** How much of a sine at -18 dBFS is left at its own frequency by a curve driven this hard. */
@@ -35,12 +35,12 @@ float gainOfReferenceTone (float gain, const Function& curve)
     return (float) (2.0 * sum / points) / referencePeak;
 }
 
-float gainOfReferenceTone (Colour::Type type, float gain)
+float gainOfReferenceTone (Color::Type type, float gain)
 {
-    if (type == Colour::Type::iron)
+    if (type == Color::Type::iron)
         return gain;                                    // the core makes up for its own losses
 
-    if (type == Colour::Type::bright)
+    if (type == Color::Type::bright)
         return gainOfReferenceTone (gain, [] (float x) { return x / std::sqrt (1.0f + x * x); });
 
     return withCurve (curveOf (type), diodeRatio, [&] (const auto& f)
@@ -50,7 +50,7 @@ float gainOfReferenceTone (Colour::Type type, float gain)
 }
 }
 
-void Colour::prepare (const Options& options)
+void Color::prepare (const Options& options)
 {
     const auto quality = Oversampler::Filter::lowLatency;
     shaper.prepare ({ options.factor, quality, options.sampleRate, maxChunk });
@@ -70,7 +70,7 @@ void Colour::prepare (const Options& options)
     reset();
 }
 
-void Colour::reset()
+void Color::reset()
 {
     dry.reset();
     adoptType();
@@ -79,7 +79,7 @@ void Colour::reset()
 }
 
 /** Starts the wanted type with no memory of the one before. */
-void Colour::adoptType()
+void Color::adoptType()
 {
     type = wanted;
     shaper.setCurve (curveOf (type));
@@ -101,7 +101,7 @@ void Colour::adoptType()
     makeup.snap (makeup.targetValue());
 }
 
-void Colour::setDriveDb (float db)
+void Color::setDriveDb (float db)
 {
     db = std::clamp (db, lowestDriveDb, highestDriveDb);
 
@@ -112,14 +112,14 @@ void Colour::setDriveDb (float db)
     updateGains();
 }
 
-void Colour::updateGains()
+void Color::updateGains()
 {
     const float drive = dbToGain (driveDb);
     gain.setTarget (drive);
     makeup.setTarget (1.0f / gainOfReferenceTone (type, drive));
 }
 
-void Colour::process (float* left, float* right, int numSamples)
+void Color::process (float* left, float* right, int numSamples)
 {
     for (int start = 0; start < numSamples; start += maxChunk)
     {
@@ -128,7 +128,7 @@ void Colour::process (float* left, float* right, int numSamples)
     }
 }
 
-void Colour::processChunk (float* const* audio, int numSamples)
+void Color::processChunk (float* const* audio, int numSamples)
 {
     dry.push (audio[0], audio[1], numSamples);
 
@@ -160,7 +160,7 @@ void Colour::processChunk (float* const* audio, int numSamples)
         }
 }
 
-void Colour::shape (float* const* audio, int numSamples)
+void Color::shape (float* const* audio, int numSamples)
 {
     Ramp gains, makeups;
     gain.fill (gains.data(), numSamples);
@@ -184,7 +184,7 @@ void Colour::shape (float* const* audio, int numSamples)
             audio[c][n] *= makeups[(std::size_t) n];
 }
 
-void Colour::shapeOversampled (float* const* audio, const Ramp& gains, const Ramp& makeups, int numSamples)
+void Color::shapeOversampled (float* const* audio, const Ramp& gains, const Ramp& makeups, int numSamples)
 {
     const auto high = oversampler.up (audio[0], audio[1], numSamples);
     const int factor = oversampler.factor();
@@ -208,9 +208,9 @@ void Colour::shapeOversampled (float* const* audio, const Ramp& gains, const Ram
     oversampler.down (audio[0], audio[1], numSamples);
 }
 
-/** Swaps the highs for saturated ones. The saturator averages neighbouring samples, so what it
+/** Swaps the highs for saturated ones. The saturator averages neighboring samples, so what it
     replaces is averaged too, or the two would differ in phase. */
-Double2 Colour::brighten (Double2 x, double drive, double level)
+Double2 Color::brighten (Double2 x, double drive, double level)
 {
     const Double2 highs = highPass.process (x, highPassShape);
     const Double2 replaced = (highs + lastHigh) * 0.5;

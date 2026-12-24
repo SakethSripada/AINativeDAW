@@ -13,7 +13,7 @@ constexpr double rate = RhythmAnalysis::curveRate;
 constexpr double slowest = 55, fastest = 215;
 
 /** The onset curve with its slow changes in level taken out, so that quiet parts count as well. */
-std::vector<float> levelled (const std::vector<float>& curve)
+std::vector<float> leveled (const std::vector<float>& curve)
 {
     const auto count = (std::ptrdiff_t) curve.size(), reach = (std::ptrdiff_t) (2.0 * rate);
     std::vector<double> sums (curve.size() + 1), squares (curve.size() + 1);
@@ -61,9 +61,9 @@ double findTempo (const std::vector<float>& curve)
     const auto at = [&] (double lag)
     {
         // The peak near it, as playing isn't exact.
-        const auto centre = (std::size_t) std::lround (lag);
+        const auto center = (std::size_t) std::lround (lag);
         double best = -1;
-        for (auto i = centre - std::min<std::size_t> (centre, 2); i <= centre + 2 && i < alike.size(); ++i) best = std::max (best, alike[i]);
+        for (auto i = center - std::min<std::size_t> (center, 2); i <= center + 2 && i < alike.size(); ++i) best = std::max (best, alike[i]);
         return best;
     };
 
@@ -415,7 +415,7 @@ std::vector<double> smoothed (const std::vector<double>& beats, const std::vecto
 BeatAnalysis trackBeats (const SampleBuffer& buffer, const RhythmAnalysis& rhythm)
 {
     BeatAnalysis result;
-    const auto curve = levelled (rhythm.curve);
+    const auto curve = leveled (rhythm.curve);
     const double tempo = curve.empty() ? 0.0 : findTempo (curve);
     if (tempo <= 0) return result;
 

@@ -1,7 +1,7 @@
 #include "NoteEffectTests.h"
 #include "dsp/core/MusicalScale.h"
 #include "dsp/devices/chord/ChordDevice.h"
-#include "dsp/devices/humanise/HumaniseDevice.h"
+#include "dsp/devices/humanize/HumanizeDevice.h"
 #include "dsp/devices/noteecho/NoteEchoDevice.h"
 #include "dsp/devices/scale/ScaleDevice.h"
 #include <algorithm>
@@ -33,7 +33,7 @@ Pitches chordOf (Processor& device, float key, const Playing& how = {})
 
 TEST_CASE ("note effects pass the common checks", "[dsp][notes]")
 {
-    for (auto& create : { make<ChordDevice>, make<ScaleDevice>, make<HumaniseDevice>, make<NoteEchoDevice> })
+    for (auto& create : { make<ChordDevice>, make<ScaleDevice>, make<HumanizeDevice>, make<NoteEchoDevice> })
     {
         INFO (create()->id());
         checkCommon (create);
@@ -212,9 +212,9 @@ TEST_CASE ("a repeat at the pitch of a held note strikes it again", "[dsp][notes
     CHECK (out[3].sampleOffset == 42000);
 }
 
-TEST_CASE ("humanise moves notes within its limits and always the same way", "[dsp][notes][humanise]")
+TEST_CASE ("humanize moves notes within its limits and always the same way", "[dsp][notes][humanize]")
 {
-    auto device = prepared (make<HumaniseDevice>);
+    auto device = prepared (make<HumanizeDevice>);
     set (*device, "time", 20);
     set (*device, "velocity", 20);
     set (*device, "length", 30);
@@ -248,14 +248,14 @@ TEST_CASE ("humanise moves notes within its limits and always the same way", "[d
     CHECK (startsOf (notesFrom (*device, events, 400 * 6000 + 3000)) != starts);
 }
 
-TEST_CASE ("drift makes neighbours alike", "[dsp][notes][humanise]")
+TEST_CASE ("drift makes neighbors alike", "[dsp][notes][humanize]")
 {
     const auto likeness = [] (double drift)
     {
         double sum = 0, squares = 0;
         for (int i = 0; i < 4000; ++i)
         {
-            const double a = HumaniseDevice::lateness (1, i, 60, drift) - 0.5, b = HumaniseDevice::lateness (1, i + 1, 60, drift) - 0.5;
+            const double a = HumanizeDevice::lateness (1, i, 60, drift) - 0.5, b = HumanizeDevice::lateness (1, i + 1, 60, drift) - 0.5;
             sum += a * b;
             squares += a * a;
         }
@@ -268,9 +268,9 @@ TEST_CASE ("drift makes neighbours alike", "[dsp][notes][humanise]")
     CHECK (likeness (0.5) < likeness (1));
 }
 
-TEST_CASE ("chance leaves out as many notes as it says", "[dsp][notes][humanise]")
+TEST_CASE ("chance leaves out as many notes as it says", "[dsp][notes][humanize]")
 {
-    auto device = prepared (make<HumaniseDevice>);
+    auto device = prepared (make<HumanizeDevice>);
     set (*device, "chance", 30);
     std::vector<NoteEvent> events;
     for (int i = 0; i < 1000; ++i) { events.push_back (on (i * 6000, i + 1, 60)); events.push_back (off (i * 6000 + 3000, i + 1)); }

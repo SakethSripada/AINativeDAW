@@ -8,7 +8,7 @@
 
 namespace daw::dsp
 {
-/** A true-peak limiter and maximiser for the master or any bus. */
+/** A true-peak limiter and maximizer for the master or any bus. */
 class LimiterDevice final : public Processor
 {
 public:

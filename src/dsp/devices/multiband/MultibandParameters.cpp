@@ -47,7 +47,7 @@ constexpr std::array<ParameterInfo, numPerBand> perBand
     ParameterInfo { "release", "Release", 5, 3000, 120, Unit::milliseconds, Scale::logarithmic, {}, "How quickly the band reacts when it gets quieter." },
     ParameterInfo { "knee", "Knee", 0, 24, 6, Unit::decibels, Scale::linear, {}, "The width of the gradual transition around the thresholds." },
     ParameterInfo { "range", "Range", 0, 36, 36, Unit::decibels, Scale::linear, {}, "The most the band is turned down. It is lifted by this much too, but never by more than 24 dB." },
-    ParameterInfo { "gain", "Gain", -24, 24, 0, Unit::decibels, Scale::linear, {}, "Level of the band afterwards." },
+    ParameterInfo { "gain", "Gain", -24, 24, 0, Unit::decibels, Scale::linear, {}, "Level of the band afterward." },
     common::toggle ("sidechain", "Use Sidechain", true, "Reacts to the same band of the sidechain when a track is routed there. Off, the band listens to itself."),
     common::toggle ("solo", "Solo", false, "Plays only the bands with Solo on."),
     common::toggle ("mute", "Mute", false, "Silences the band.")

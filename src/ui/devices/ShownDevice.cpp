@@ -21,10 +21,10 @@ te::Plugin* ShownDevice::plugin() const
     return known;
 }
 
-juce::Colour ShownDevice::colour() const
+juce::Colour ShownDevice::color() const
 {
     const auto* t = workspace.scene.track (workspace.scene.channelOf (number));
-    return t != nullptr ? t->colour : colour::on;
+    return t != nullptr ? t->color : color::on;
 }
 
 double ShownDevice::sampleRate() const

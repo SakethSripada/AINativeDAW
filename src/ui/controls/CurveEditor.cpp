@@ -136,7 +136,7 @@ void CurveEditor::mouseDoubleClick (const juce::MouseEvent& e)
     if (hitTest (e.position).part != Part::point && ! e.mods.isPopupMenu()) addPoint (e.position, e.mods);
 }
 
-/** Between its neighbours. The ends of the curve stay at the ends. */
+/** Between its neighbors. The ends of the curve stay at the ends. */
 void CurveEditor::movePoint (const juce::MouseEvent& e)
 {
     auto points = drag->before;
@@ -317,9 +317,9 @@ void CurveEditor::paint (juce::Graphics& g)
 
     const PixelGrid pixels (g);
     const auto left = positionOf (0, high), right = positionOf (1, low);
-    g.setColour (colour::lineBar);
+    g.setColour (color::lineBar);
     for (int i = 0; i <= grid; ++i) g.fillRect (pixels.down (positionOf ((double) i / grid, 0).x, left.y, right.y - left.y));
-    g.setColour (colour::line);
+    g.setColour (color::line);
     const float base = juce::jlimit (low, high, 0.0f);
     g.fillRect (pixels.across (left.x, positionOf (0, base).y, right.x - left.x));
 
@@ -331,14 +331,14 @@ void CurveEditor::paint (juce::Graphics& g)
         else             path.lineTo (x, at.y);
     }
 
-    const auto tint = isEnabled() ? colour : colour::valueOff;
+    const auto tint = isEnabled() ? color : color::valueOff;
     drawCurve (g, path, tint, left.y, right.y);
 
     for (std::size_t i = 0; i < shown.points().size(); ++i)
     {
         const auto& p = shown.points()[i];
         const bool isLit = selected == i || (hovered == Hit { Part::point, i });
-        drawHandle (g, positionOf (p.at, p.value), isLit ? colour::text : tint, isLit ? 9.0f : 7.0f);
+        drawHandle (g, positionOf (p.at, p.value), isLit ? color::text : tint, isLit ? 9.0f : 7.0f);
     }
 
     drawFocusRing (g, *this, getLocalBounds().toFloat());

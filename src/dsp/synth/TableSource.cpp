@@ -50,7 +50,7 @@ TableResult cyclesOf (const TableAudio& audio)
     const auto start = (double) (std::find_if (audio.samples.begin(), audio.samples.end(), isLoud) - audio.samples.begin());
     const auto end = (double) (audio.samples.rend() - std::find_if (audio.samples.rbegin(), audio.samples.rend(), isLoud));
 
-    // Each frame is measured over a few cycles, with a window that lets no neighbour of a harmonic through.
+    // Each frame is measured over a few cycles, with a window that lets no neighbor of a harmonic through.
     const double window = period * cyclesPerFrame, room = end - start - window;
     if (room < 0) return { nullptr, "it is too short; it needs at least a few cycles of a note" };
     const int frames = std::clamp ((int) (room / period) + 1, 1, mostFrames);
@@ -80,7 +80,7 @@ TableResult cyclesOf (const TableAudio& audio)
         }
 
         if (isSilent (spectrum)) continue;
-        normalise (spectrum);
+        normalize (spectrum);
         spectra.push_back (std::move (spectrum));
     }
 
@@ -110,7 +110,7 @@ double usualGain (const Spectrum& spectrum)
     return std::min (saturationLevel, highestPeak / std::max (1.0e-9, loudestPeak (wave))) / level;
 }
 
-void normalise (Spectrum& spectrum)
+void normalize (Spectrum& spectrum)
 {
     const double gain = usualGain (spectrum);
     for (auto& c : spectrum) c *= gain;
@@ -151,7 +151,7 @@ TableResult tableFromFormula (std::string_view text)
         {
             for (std::size_t i = 0; i < cycle.size(); ++i)
                 cycle[i] = (float) std::clamp (parsed.formula.run ({ x, (double) i / (double) cycle.size() }), -1.0e6, 1.0e6);
-            spectra.push_back (Wavetable::analyse (cycle));
+            spectra.push_back (Wavetable::analyze (cycle));
         }
         else
         {
@@ -165,7 +165,7 @@ TableResult tableFromFormula (std::string_view text)
         }
 
         if (isSilent (spectra.back())) return { nullptr, "it is silent at x = " + printNumber (x, 2) };
-        normalise (spectra.back());
+        normalize (spectra.back());
     }
 
     return { Wavetable::fromSpectra (spectra) };

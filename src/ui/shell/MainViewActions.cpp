@@ -162,15 +162,15 @@ bool MainView::performView (Action a)
 {
     switch (a)
     {
-        case Action::showArrangement:   if (dock.isMaximisedNow()) dock.setMaximised (false); focus (&arrangement); break;
+        case Action::showArrangement:   if (dock.isMaximizedNow()) dock.setMaximized (false); focus (&arrangement); break;
         case Action::showSteps:         showEditor (Editor::steps, false); break;
         case Action::showNotes:         showEditor (Editor::notes, false); break;
         case Action::showMixer:         showEditor (Editor::mixer, false); break;
         case Action::showDevices:       showEditor (Editor::devices, false); break;
-        case Action::maximiseSteps:     showEditor (Editor::steps, true); break;
-        case Action::maximiseNotes:     showEditor (Editor::notes, true); break;
-        case Action::maximiseMixer:     showEditor (Editor::mixer, true); break;
-        case Action::maximiseDevices:   showEditor (Editor::devices, true); break;
+        case Action::maximizeSteps:     showEditor (Editor::steps, true); break;
+        case Action::maximizeNotes:     showEditor (Editor::notes, true); break;
+        case Action::maximizeMixer:     showEditor (Editor::mixer, true); break;
+        case Action::maximizeDevices:   showEditor (Editor::devices, true); break;
         case Action::toggleDock:        dock.setOpen (! dock.isOpenNow()); break;
         case Action::showHints:         workspace.hints.reset(); break;
         case Action::motionPace:        showPaceMenu(); break;

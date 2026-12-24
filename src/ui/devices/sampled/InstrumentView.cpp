@@ -26,7 +26,7 @@ void SoundControls::refresh()
 
     for (auto& knob : knobs)
     {
-        knob->setArcColour (device.colour());
+        knob->setArcColor (device.color());
         knob->refresh();
     }
 }
@@ -43,7 +43,7 @@ InstrumentView::InstrumentView (std::unique_ptr<ShownDevice> d) : DeviceView (st
 {
     addAndMakeVisible (picker);
     addAndMakeVisible (controls);
-    addKnobs ({ { "dynamics", "Dynamics" }, { "humanise", "Humanise" }, { "start", "Start" }, { "attack", "Attack" }, { "releaseScale", "Release" }, { "tone", "Tone" },
+    addKnobs ({ { "dynamics", "Dynamics" }, { "humanize", "Humanize" }, { "start", "Start" }, { "attack", "Attack" }, { "releaseScale", "Release" }, { "tone", "Tone" },
                 { "vibrato", "Vibrato" }, { "vibratoRate", "Rate" }, { "transpose", "Transpose" }, { "tune", "Tune" }, { "pan", "Pan" }, { "level", "Level" } });
     addChoice ("voiceMode", "Voices");
     addSlider ("glideTime", "Glide");
@@ -69,7 +69,7 @@ void InstrumentView::resized()
     area.removeFromBottom (8);
     picker.setBounds (area);
 
-    placeKnobs (right.removeFromTop (ParameterKnob::cellHeight), { "dynamics", "humanise", "start", "attack", "releaseScale", "tone" });
+    placeKnobs (right.removeFromTop (ParameterKnob::cellHeight), { "dynamics", "humanize", "start", "attack", "releaseScale", "tone" });
     right.removeFromTop (14);
     placeKnobs (right.removeFromTop (ParameterKnob::cellHeight), { "vibrato", "vibratoRate", "transpose", "tune", "pan", "level" });
     right.removeFromTop (18);

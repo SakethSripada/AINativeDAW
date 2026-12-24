@@ -32,7 +32,7 @@ public:
                "The full licenses are in the folder of each sound pack.\n\n" + credits;
     }
 
-    void paint (juce::Graphics& g) override             { g.fillAll (colour::panel); }
+    void paint (juce::Graphics& g) override             { g.fillAll (color::panel); }
     void resized() override                             { text.setBounds (getLocalBounds().reduced (size::inset)); }
 
 private:

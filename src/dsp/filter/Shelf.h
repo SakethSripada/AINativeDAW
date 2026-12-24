@@ -23,11 +23,11 @@ public:
             return make (1.0, gain, std::tan (pi * hz / sampleRate));
         }
 
-        /** `gain` in the highs, its reciprocal in the lows and unity at the centre, which is
+        /** `gain` in the highs, its reciprocal in the lows and unity at the center, which is
             given as tan (pi * hz / sampleRate) so that the gain can change at every sample. */
-        static Settings tilt (double prewarpedCentre, double gain)
+        static Settings tilt (double prewarpedCenter, double gain)
         {
-            return make (1.0 / gain, gain, prewarpedCentre * gain);
+            return make (1.0 / gain, gain, prewarpedCenter * gain);
         }
 
         Settings invert() const         { return make (1.0 / low, 1.0 / high, g * low / high); }

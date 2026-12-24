@@ -36,12 +36,12 @@ void MixerStrip::paint (juce::Graphics& g)
         // which can lie between two pixels of the screen.
         const juce::Graphics::ScopedSaveState state (g);
         if (isPlate) g.excludeClipRegion (l.plate.reduced (2, (int) size::radiusGroup));
-        g.fillAll (colour::panel);
+        g.fillAll (color::panel);
     }
 
     if (isSelected)                             drawRaised (g, plate, shade::strip, size::radiusGroup);
-    else if (isMaster())                        drawRaised (g, plate, colour::raised, size::radiusGroup);
-    else if (isPlate)                           fillRounded (g, plate, colour::grouped, size::radiusGroup);
+    else if (isMaster())                        drawRaised (g, plate, color::raised, size::radiusGroup);
+    else if (isPlate)                           fillRounded (g, plate, color::grouped, size::radiusGroup);
     if (isCurrent) drawSelectRing (g, plate, size::radiusGroup);
 
     if (g.clipRegionIntersects (l.slots.expanded (2, 4))) paintSlots (g, l);
@@ -56,27 +56,27 @@ void MixerStrip::paint (juce::Graphics& g)
         const auto cell = [&] (Part part) { return toggleArea (part).reduced (0, 1); };
         const auto arm = cell (Part::arm);
         drawLetterGroup (g, cell (Part::solo).getUnion (arm.isEmpty() ? cell (Part::mute) : arm));
-        if (! arm.isEmpty()) drawLetterToggle (g, arm, "R", workspace.recording.isArmed (channel), colour::record, isOver (Part::arm), false);
-        drawLetterToggle (g, cell (Part::mute), "M", t->mute, colour::mute, isOver (Part::mute), t->isSilenced);
-        drawLetterToggle (g, cell (Part::solo), "S", t->solo, colour::solo, isOver (Part::solo), false);
+        if (! arm.isEmpty()) drawLetterToggle (g, arm, "R", workspace.recording.isArmed (channel), color::record, isOver (Part::arm), false);
+        drawLetterToggle (g, cell (Part::mute), "M", t->mute, color::mute, isOver (Part::mute), t->isSilenced);
+        drawLetterToggle (g, cell (Part::solo), "S", t->solo, color::solo, isOver (Part::solo), false);
     }
 }
 
-/** The name under a mark in the track's colour. That of the current strip stands on a chip. */
+/** The name under a mark in the track's color. That of the current strip stands on a chip. */
 void MixerStrip::paintName (juce::Graphics& g, const StripLayout& l)
 {
     const auto* t = workspace.scene.track (channel);
-    const auto colour = t != nullptr ? t->colour : colour::on;
+    const auto color = t != nullptr ? t->color : color::on;
     const auto name = channelName();
 
     if (workspace.selection.track() == channel)
     {
         const auto chip = l.plate.withTop (4).withHeight (20).reduced (widthMode == StripWidth::narrow ? 2 : 3, 0);
-        drawRaised (g, chip.toFloat(), shade::of (colour), size::radiusItem);
-        g.setColour (colour::ink);
+        drawRaised (g, chip.toFloat(), shade::of (color), size::radiusItem);
+        g.setColour (color::ink);
 
         // The name stays where it is on other strips, condensed if need be. A longer one is
-        // centred with as much space beside it as it can spare.
+        // centered with as much space beside it as it can spare.
         auto face = chip.withTrimmedBottom (1);
         const auto place = face.withLeft (l.name.getX()).withTrimmedRight (widthMode == StripWidth::narrow ? 2 : 5);
         if (textFits (name, TextStyle::strong, place.getWidth())) return drawText (g, name, TextStyle::strong, place);
@@ -86,8 +86,8 @@ void MixerStrip::paintName (juce::Graphics& g, const StripLayout& l)
     }
 
     const bool isSilent = t != nullptr && (t->mute || t->isSilenced);
-    drawPill (g, l.colour.toFloat(), colour.withAlpha (isSilent ? 0.5f : 1.0f));
-    g.setColour (! isSilent ? colour::text : workspace.selection.hasTrack (channel) ? colour::text2 : colour::text3);
+    drawPill (g, l.color.toFloat(), color.withAlpha (isSilent ? 0.5f : 1.0f));
+    g.setColour (! isSilent ? color::text : workspace.selection.hasTrack (channel) ? color::text2 : color::text3);
     drawText (g, name, t == nullptr || t->isGroup ? TextStyle::strong : TextStyle::body, l.name);
 }
 
@@ -110,10 +110,10 @@ void MixerStrip::paintSlots (juce::Graphics& g, const StripLayout& l)
 
         if (row + 1 < shown) drawGroove (g, box.withBottom (l.slot (row + 1).getY()), size::relatedGap, size::relatedGap);
         if (isChosen)       drawRaised (g, box.reduced (1, 0).toFloat(), shade::onFace, size::radiusItem);
-        else if (isOver)    fillRounded (g, box.reduced (1).toFloat(), isSelected ? colour::outlineHover : colour::controlHover, size::radiusItem);
+        else if (isOver)    fillRounded (g, box.reduced (1).toFloat(), isSelected ? color::outlineHover : color::controlHover, size::radiusItem);
 
         auto text = box.withTrimmedLeft (widthMode == StripWidth::narrow ? 3 : 6).withTrimmedRight (1);
-        g.setColour (isChosen ? colour::ink : d.isBroken || ! d.isActive ? colour::text2 : colour::text);
+        g.setColour (isChosen ? color::ink : d.isBroken || ! d.isActive ? color::text2 : color::text);
 
         if (isOver)
         {
@@ -126,25 +126,25 @@ void MixerStrip::paintSlots (juce::Graphics& g, const StripLayout& l)
         if (const auto inside = text.withTrimmedRight (4); textFits (name, TextStyle::small, inside.getWidth()) || ! textFits (name, TextStyle::small, text.getWidth())) text = inside;
         drawText (g, name, TextStyle::small, text);
         if (! d.isActive) g.fillRect (text.getX(), box.getCentreY(), juce::jmin (text.getWidth(), juce::roundToInt (textWidth (name, TextStyle::small))), 1);
-        if (d.isBroken) drawPill (g, box.withWidth (2).translated (1, 0).reduced (0, 4).toFloat(), colour::record);
+        if (d.isBroken) drawPill (g, box.withWidth (2).translated (1, 0).reduced (0, 4).toFloat(), color::record);
     }
 
     if (const int row = count - firstSlot; row >= 0 && row < l.visibleSlots) paintEmpty (g, l.slot (row), hovered.part == Part::add);
 
     // Marks at the ends say that there is more than fits.
     const auto mark = l.slots.withSizeKeepingCentre (12, 2).toFloat();
-    if (firstSlot > 0) drawPill (g, mark.withY ((float) l.slots.getY() - 3.0f), colour::text3);
-    if (last < slotRows()) drawPill (g, mark.withY ((float) l.slots.getBottom()), colour::text3);
+    if (firstSlot > 0) drawPill (g, mark.withY ((float) l.slots.getY() - 3.0f), color::text3);
+    if (last < slotRows()) drawPill (g, mark.withY ((float) l.slots.getBottom()), color::text3);
 
     if (insertion >= firstSlot && insertion <= last)
-        drawPill (g, l.slots.withHeight (2).translated (0, (insertion - firstSlot) * StripLayout::slotStep - 2).toFloat(), colour::select);
+        drawPill (g, l.slots.withHeight (2).translated (0, (insertion - firstSlot) * StripLayout::slotStep - 2).toFloat(), color::select);
 }
 
 /** A place for something new, which only shows itself fully under the pointer. */
 void MixerStrip::paintEmpty (juce::Graphics& g, juce::Rectangle<int> area, bool isOver)
 {
     if (isOver) drawSunk (g, area.toFloat(), size::radiusControl);
-    g.setColour (isOver ? colour::text : colour::emptyMark);
+    g.setColour (isOver ? color::text : color::emptyMark);
     drawIcon (g, Icon::plus, area.toFloat(), 10.0f);
 }
 
@@ -157,7 +157,7 @@ void MixerStrip::paintFaderArea (juce::Graphics& g, const StripLayout& l)
     for (double db : { 6.0, 0.0, -6.0, -12.0, -24.0, -36.0 })
     {
         const auto y = std::round (l.yOf (db));
-        g.setColour (juce::exactlyEqual (db, 0.0) ? colour::text3 : colour::controlHover);
+        g.setColour (juce::exactlyEqual (db, 0.0) ? color::text3 : color::controlHover);
         for (const float x : { middle - reach, middle + reach - 5.0f }) g.fillRect (grid.across (x, y, 5.0f));
     }
 
@@ -167,7 +167,7 @@ void MixerStrip::paintFaderArea (juce::Graphics& g, const StripLayout& l)
     drawMeterBar (g, area.withWidth (bar).toFloat(), levels.left.level, levels.left.peak, true);
     drawMeterBar (g, area.withLeft (area.getRight() - bar).toFloat(), levels.right.level, levels.right.peak, true);
 
-    if (levels.hasClipped) drawPill (g, area.withTop (area.getY() - 5).withHeight (3).toFloat(), colour::record);
+    if (levels.hasClipped) drawPill (g, area.withTop (area.getY() - 5).withHeight (3).toFloat(), color::record);
 }
 
 void MixerStrip::paintText (juce::Graphics& g, const StripLayout& l)
@@ -176,23 +176,23 @@ void MixerStrip::paintText (juce::Graphics& g, const StripLayout& l)
 
     if (! l.pan.isEmpty() && t != nullptr && widthMode != StripWidth::narrow)
     {
-        g.setColour (colour::text2);
+        g.setColour (color::text2);
         const int side = juce::roundToInt (std::abs (t->pan));
         drawText (g, side == 0 ? juce::String ("C") : (t->pan < 0 ? "L" : "R") + juce::String (side), TextStyle::small, l.pan.withLeft (pan.getRight() + 4));
     }
 
     const auto align = widthMode == StripWidth::narrow ? juce::Justification::centred : juce::Justification::centredLeft;
-    g.setColour (colour::text);
+    g.setColour (color::text);
     drawText (g, decibelText (t != nullptr ? t->volume : workspace.scene.masterVolume()), TextStyle::small, l.level, align);
 
     const auto highest = workspace.levels.track (channel).highest;
-    g.setColour (highest > -6.0f ? colour::meterMid : colour::text2);
+    g.setColour (highest > -6.0f ? color::meterMid : color::text2);
     drawText (g, decibelText (highest), TextStyle::small, l.peak, align);
 
     if (t != nullptr)
     {
         const auto* parent = workspace.scene.track (t->parent);
-        g.setColour (hovered.part == Part::output ? colour::text : colour::text2);
+        g.setColour (hovered.part == Part::output ? color::text : color::text2);
         drawText (g, parent != nullptr ? parent->name : juce::String ("Master"), TextStyle::small, l.output, align);
     }
 }

@@ -91,7 +91,7 @@ void CrushDevice::setParameter (std::size_t index, float value)
     }
 }
 
-float CrushDevice::quantise (float x, Channel& channel, float ditherNoise) const
+float CrushDevice::quantize (float x, Channel& channel, float ditherNoise) const
 {
     const bool isLogarithmic = (Steps) (int) values[scale] == Steps::logarithmic;
     float y = std::clamp (x, -1.0f, 1.0f);
@@ -114,7 +114,7 @@ void CrushDevice::sampleAt (double before)
     {
         const auto& r = c.recent;
         const float exact = cubic (r[4], r[3], r[2], r[1], (float) (1.0 - before));
-        const float next = quantise (std::lerp (r[lookahead], exact, smoothing), c, noise);
+        const float next = quantize (std::lerp (r[lookahead], exact, smoothing), c, noise);
 
         std::array<float, 2 * StepTable::reach> ripple {};
         StepTable::shared().add (before, smoothing * (next - c.held), ripple.data());
@@ -171,7 +171,7 @@ void CrushDevice::advance (float left, float right)
     {
         const auto now = (position + StepTable::reach) % ringSize;
         c.output[now] += c.held;
-        c.direct[now] = isDirectHeard ? quantise (c.recent[lookahead], c, noise) : c.recent[lookahead];
+        c.direct[now] = isDirectHeard ? quantize (c.recent[lookahead], c, noise) : c.recent[lookahead];
     }
 }
 

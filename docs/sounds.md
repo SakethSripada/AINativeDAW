@@ -1,6 +1,6 @@
 # Sound packs
 
-A pack is a folder with `pack.json`, SFZ files, samples and the licences of its sources. A sound is
+A pack is a folder with `pack.json`, SFZ files, samples and the licenses of its sources. A sound is
 named `pack folder/Name`. The application looks for packs in `Sounds` in its settings folder;
 `DAW_SOUNDS` names another folder, and `daw-headless` takes `--sound-packs <folder>`.
 
@@ -27,7 +27,7 @@ warning.
 
 ## Sources
 
-| Sound | Source | Licence |
+| Sound | Source | License |
 |---|---|---|
 | Concert Grand | Versilian Community Sample Library | CC0 |
 | Electric Piano | jRhodes3d by Jeff Learman | CC-BY-4.0, needs credit |
@@ -37,7 +37,7 @@ warning.
 | General sounds (`gm-basic`) | MS Basic | MIT |
 | Starter drums | rendered from our own devices | CC0 |
 
-Each pack carries its licence texts and credits, and the device shows them.
+Each pack carries its license texts and credits, and the device shows them.
 
 `gm-basic` is a conversion with rough spots: the check flags 120 of its 192 sounds, mostly for slow
 attacks and pitch readings.

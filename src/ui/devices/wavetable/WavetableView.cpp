@@ -185,7 +185,7 @@ void WavetableView::paint (juce::Graphics& g)
 void WavetableView::paintOverChildren (juce::Graphics& g)
 {
     if (! connecting) return;
-    const auto tint = ModulationMap::colourOf (connecting->source);
+    const auto tint = ModulationMap::colorOf (connecting->source);
 
     for (auto* k : knobs)
         if (k->isShowing() && ModulationMap::targetFor (k->id) != 0)
@@ -197,7 +197,7 @@ void WavetableView::paintOverChildren (juce::Graphics& g)
     const auto name = modulation.nameOfSource (connecting->source);
     const auto label = juce::Rectangle<int> (juce::roundToInt (textWidth (name, TextStyle::small)) + 12, 18).withPosition (connecting->at.translated (10, 10)).constrainedWithin (getLocalBounds());
     drawRaised (g, label.toFloat(), shade::of (tint), size::radiusItem);
-    g.setColour (colour::ink);
+    g.setColour (color::ink);
     drawText (g, name, TextStyle::small, label, juce::Justification::centred);
 }
 }

@@ -1,7 +1,7 @@
 #include "VelocityLane.h"
 #include "ui/theme/Surface.h"
 #include "ui/theme/Text.h"
-#include "ui/theme/TrackColours.h"
+#include "ui/theme/TrackColors.h"
 
 namespace daw::ui
 {
@@ -88,11 +88,11 @@ int VelocityLane::velocityAt (float y) const
 void VelocityLane::paint (juce::Graphics& g)
 {
     const auto visible = g.getClipBounds();
-    g.fillAll (colour::canvas);
+    g.fillAll (color::canvas);
     const PixelGrid grid (g);
-    g.setColour (colour::sinkEdge);         // it lies lower than the grid above it
+    g.setColour (color::sinkEdge);          // it lies lower than the grid above it
     g.fillRect (grid.across ((float) visible.getX(), 0.0f, (float) visible.getWidth()));
-    g.setColour (colour::lineGuide);
+    g.setColour (color::lineGuide);
     g.fillRect (grid.across ((float) visible.getX(), yOf (64), (float) visible.getWidth()));
 
     const auto* t = workspace.scene.track (channel);
@@ -101,7 +101,7 @@ void VelocityLane::paint (juce::Graphics& g)
     const bool hasSelection = ! workspace.selection.notesIn (pattern, channel).empty();
 
     const auto isSelected = [&] (const Note& n) { return hasSelection && workspace.selection.hasNote ({ pattern, channel, n.start, n.pitch }); };
-    const auto colourOf = [&] (const Note& n) { return isSelected (n) ? colour::select : n.mute ? colour::mutedClip : n.start == hovered ? TrackColours::of (t->colour).hover : t->colour; };
+    const auto colorOf = [&] (const Note& n) { return isSelected (n) ? color::select : n.mute ? color::mutedClip : n.start == hovered ? TrackColors::of (t->color).hover : t->color; };
 
     // The dots of a chord stand on one stem from loud to quiet, each with a rim above the next.
     // Ones that differ by less than can be seen are drawn as one, and selected ones come on top.
@@ -121,11 +121,11 @@ void VelocityLane::paint (juce::Graphics& g)
         const Note* before = nullptr;
         for (const auto* n : chord)
         {
-            const auto c = colourOf (*n);
+            const auto c = colorOf (*n);
             const float y = yOf (n->velocity);
-            if (before != nullptr && colourOf (*before) == c && y - yOf (before->velocity) < leastDistance) continue;
+            if (before != nullptr && colorOf (*before) == c && y - yOf (before->velocity) < leastDistance) continue;
             before = n;
-            drawDot (g, { x, y }, 9.4f, colour::canvas);
+            drawDot (g, { x, y }, 9.4f, color::canvas);
             g.setColour (c);
             g.fillRect (x - 1.0f, y, 2.0f, (float) (getHeight() - bottomGap) - y);
             drawDot (g, { x, y }, 7.0f, c);

@@ -36,13 +36,13 @@ private:
         juce::Rectangle<int> add;           // the place of the button at the end
         void paint (juce::Graphics& g) override
         {
-            drawSunk (g, add.toFloat(), size::radiusSheet, colour::canvas);
+            drawSunk (g, add.toFloat(), size::radiusSheet, color::canvas);
         }
 
         void paintOverChildren (juce::Graphics& g) override
         {
-            drawSheetCorners (g, add, colour::recess);         // over the button's own face
-            if (insertion >= 0) drawPill (g, juce::Rectangle<int> (insertion - 1, 0, 2, getHeight()).toFloat(), colour::select);
+            drawSheetCorners (g, add, color::recess);          // over the button's own face
+            if (insertion >= 0) drawPill (g, juce::Rectangle<int> (insertion - 1, 0, 2, getHeight()).toFloat(), color::select);
         }
     };
 

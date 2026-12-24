@@ -6,7 +6,7 @@
 
 namespace daw::ui
 {
-/** The curve of an equaliser over the live spectrum, with a handle for every band. */
+/** The curve of an equalizer over the live spectrum, with a handle for every band. */
 class EqGraph final : public juce::Component, public HintSource
 {
 public:
@@ -23,7 +23,7 @@ public:
 
     /** The parameter of a band: "b3.freq". */
     static std::string idOf (int band, const char* parameter)   { return "b" + std::to_string (band + 1) + "." + parameter; }
-    static juce::Colour colourOf (int band);
+    static juce::Colour colorOf (int band);
 
     /** Once per frame while it is showing. */
     void refresh();

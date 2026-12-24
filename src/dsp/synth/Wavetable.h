@@ -39,7 +39,7 @@ public:
     static std::shared_ptr<const Wavetable> fromLoop (std::span<const float> audio);
 
     /** The harmonics of one cycle of any length. */
-    static Spectrum analyse (std::span<const float> cycle);
+    static Spectrum analyze (std::span<const float> cycle);
 
     int numFrames() const                       { return frames; }
 

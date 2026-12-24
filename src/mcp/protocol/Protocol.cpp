@@ -60,7 +60,7 @@ Protocol::Protocol (ToolHandler& t, Send s) : tools (t), send (std::move (s)) {}
 
 Protocol::~Protocol()
 {
-    for (auto& [id, isCancelled] : calls) *isCancelled = true;
+    for (auto& [id, isCanceled] : calls) *isCanceled = true;
 }
 
 void Protocol::receive (std::string_view text)
@@ -116,10 +116,10 @@ void Protocol::handle (const Request& r)
 {
     if (! r.isModern)
     {
-        if (r.method == "initialize")   return initialise (r);
+        if (r.method == "initialize")   return initialize (r);
         if (r.method == "ping")         return respond (r, Json::object());
 
-        if (! isInitialised)
+        if (! isInitialized)
             return fail (&r.id, invalidParams, std::string ("send initialize first, or put ") + versionKey + " in _meta. Supported versions: "
                                                    + modernVersion + ", " + latestLegacyVersion + ", " + olderLegacyVersion);
     }
@@ -147,12 +147,12 @@ void Protocol::handle (const Request& r)
     fail (&r.id, methodNotFound, "Method not found");
 }
 
-void Protocol::initialise (const Request& r)
+void Protocol::initialize (const Request& r)
 {
     const auto asked = r.params.value ("protocolVersion", Json());
     const bool isKnown = asked == latestLegacyVersion || asked == olderLegacyVersion;
 
-    isInitialised = true;
+    isInitialized = true;
     clientName = safeClientName (objectAt (r.params, "clientInfo"));
 
     // A client that can't use the version offered here disconnects, as the protocol asks of it.
@@ -178,7 +178,7 @@ void Protocol::callTool (const Request& r)
         return fail (&r.id, invalidRequest, "a request with this id is still running");
 
     ToolCall call { name.get<std::string>(), objectAt (r.params, "arguments"), r.client };
-    calls[key] = call.isCancelled;
+    calls[key] = call.isCanceled;
 
     // The request refers to the message, which is gone by the time a slow tool replies.
     const auto reply = [weak = std::weak_ptr (self), key, id = r.id, isModern = r.isModern] (ToolResult result)
@@ -186,7 +186,7 @@ void Protocol::callTool (const Request& r)
         const auto alive = weak.lock();
         if (alive == nullptr) return;
         auto& protocol = **alive;
-        if (protocol.calls.erase (key) == 0) return;      // cancelled
+        if (protocol.calls.erase (key) == 0) return;      // canceled
 
         Json content { { "content", Json::array ({ { { "type", "text" }, { "text", std::move (result.text) } } }) } };
         if (result.isError) content["isError"] = true;

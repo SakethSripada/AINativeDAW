@@ -41,15 +41,15 @@ void fft (std::vector<std::complex<double>>& x)
 }
 }
 
-double reverbTime (const std::vector<float>& response, double centreHz, double sampleRate)
+double reverbTime (const std::vector<float>& response, double centerHz, double sampleRate)
 {
     const double edge = std::sqrt (2.0);
     std::vector<double> energy (response.size());
     std::array<Svf, 4> filters;
     const std::array<Svf::Coefficients, 4> coefficients
     {
-        Svf::Coefficients::highPass (centreHz / edge, 0.5412, sampleRate), Svf::Coefficients::highPass (centreHz / edge, 1.3066, sampleRate),
-        Svf::Coefficients::lowPass (centreHz * edge, 0.5412, sampleRate), Svf::Coefficients::lowPass (centreHz * edge, 1.3066, sampleRate)
+        Svf::Coefficients::highPass (centerHz / edge, 0.5412, sampleRate), Svf::Coefficients::highPass (centerHz / edge, 1.3066, sampleRate),
+        Svf::Coefficients::lowPass (centerHz * edge, 0.5412, sampleRate), Svf::Coefficients::lowPass (centerHz * edge, 1.3066, sampleRate)
     };
 
     for (std::size_t i = 0; i < response.size(); ++i)
@@ -86,12 +86,12 @@ double timeToEchoDensity (const std::vector<float>& response, double density, do
 {
     const auto half = (std::size_t) (sampleRate * 0.01), hop = (std::size_t) (sampleRate * 0.001);
 
-    for (std::size_t centre = half; centre + half < response.size(); centre += hop)
+    for (std::size_t center = half; center + half < response.size(); center += hop)
     {
         double weightSum = 0, power = 0, outside = 0;
-        const auto weight = [&] (std::size_t i) { return 0.5 + 0.5 * std::cos (pi * ((double) i - (double) centre) / (double) half); };
+        const auto weight = [&] (std::size_t i) { return 0.5 + 0.5 * std::cos (pi * ((double) i - (double) center) / (double) half); };
 
-        for (std::size_t i = centre - half; i <= centre + half; ++i)
+        for (std::size_t i = center - half; i <= center + half; ++i)
         {
             weightSum += weight (i);
             power += weight (i) * response[i] * response[i];
@@ -99,12 +99,12 @@ double timeToEchoDensity (const std::vector<float>& response, double density, do
 
         const double deviation = std::sqrt (power / weightSum);
 
-        for (std::size_t i = centre - half; i <= centre + half; ++i)
+        for (std::size_t i = center - half; i <= center + half; ++i)
             if (std::abs (response[i]) > deviation)
                 outside += weight (i);
 
         if (outside / weightSum / std::erfc (std::sqrt (0.5)) >= density)
-            return (double) centre / sampleRate;
+            return (double) center / sampleRate;
     }
 
     return 1.0e9;

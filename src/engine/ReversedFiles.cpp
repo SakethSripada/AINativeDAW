@@ -18,11 +18,11 @@ void ReversedFiles::redirect (juce::ValueTree tree)
     for (auto child : tree) redirect (child);
 }
 
-Status ReversedFiles::write (te::Engine& engine, const std::atomic<bool>& isCancelled)
+Status ReversedFiles::write (te::Engine& engine, const std::atomic<bool>& isCanceled)
 {
     for (auto& file : files)
     {
-        if (isCancelled) break;
+        if (isCanceled) break;
         if (! file.source.existsAsFile()) continue;         // silent, like any missing file
 
         std::atomic<float> progress { 0 };

@@ -10,12 +10,12 @@ namespace
 {
 /** Finds the hits in samples, which takes too long for the message thread. The thread ends
     before JUCE does; a detached one could still be starting when the program quits. */
-struct Analyser final : private juce::DeletedAtShutdown
+struct Analyzer final : private juce::DeletedAtShutdown
 {
     juce::ThreadPool pool { juce::ThreadPoolOptions().withThreadName ("Slices").withNumberOfThreads (1) };
 
-    ~Analyser() override                                { clearSingletonInstance(); }
-    JUCE_DECLARE_SINGLETON_INLINE (Analyser, false)
+    ~Analyzer() override                                { clearSingletonInstance(); }
+    JUCE_DECLARE_SINGLETON_INLINE (Analyzer, false)
 };
 }
 
@@ -26,13 +26,13 @@ void SlicerWave::sampleChanged()
     slices = {};
     if (sample == nullptr) return;
 
-    Analyser::getInstance()->pool.addJob ([audio = sample, view = juce::Component::SafePointer<SlicerWave> (this)]
+    Analyzer::getInstance()->pool.addJob ([audio = sample, view = juce::Component::SafePointer<SlicerWave> (this)]
     {
-        std::shared_ptr<const dsp::SliceSource> analysed = dsp::SliceSource::analyse (audio);
-        juce::MessageManager::callAsync ([analysed, view]
+        std::shared_ptr<const dsp::SliceSource> analyzed = dsp::SliceSource::analyze (audio);
+        juce::MessageManager::callAsync ([analyzed, view]
         {
-            if (view == nullptr || view->sample != analysed->audio) return;
-            view->source = analysed;
+            if (view == nullptr || view->sample != analyzed->audio) return;
+            view->source = analyzed;
             view->valuesChanged();
             view->repaint();
         });
@@ -189,12 +189,12 @@ void SlicerWave::drawSample (juce::Graphics& g, const SampleOutline& wave)
 
     if (slices.size() == 0)
     {
-        g.setColour (colour::thumb);
+        g.setColour (color::thumb);
         wave.draw (g, area, 0, getWidth());
         return;
     }
 
-    g.setColour (colour::thumb);
+    g.setColour (color::thumb);
     wave.draw (g, area, 0, at (slices[0].start));
 
     const int first = juce::roundToInt (value ("baseNote"));
@@ -203,27 +203,27 @@ void SlicerWave::drawSample (juce::Graphics& g, const SampleOutline& wave)
     for (std::size_t i = 0; i < slices.size(); ++i)
     {
         const int from = at (slices[i].start), to = at (slices[i].end);
-        g.setColour (i % 2 == 0 ? device.colour() : device.colour().withMultipliedBrightness (0.75f));
+        g.setColour (i % 2 == 0 ? device.color() : device.color().withMultipliedBrightness (0.75f));
         wave.draw (g, area, from, to);
-        g.setColour (colour::outlineHover);
+        g.setColour (color::outlineHover);
         g.fillRect (from, 0, 1, getHeight());
 
         // A bar at the foot marks slices that somebody changed.
         if (const double rate = sample->sampleRate(); ! edits.tweakIn ((double) slices[i].start / rate, (double) slices[i].end / rate).isPlain())
         {
-            g.setColour (colour::on);
+            g.setColour (color::on);
             g.fillRect (from + 1, getHeight() - 4, to - from - 1, 2);
         }
 
         if (from - lastLabel < 26) continue;
         lastLabel = from;
-        g.setColour (colour::text2);
+        g.setColour (color::text2);
         drawText (g, pitchName (juce::jmin (127, first + (int) i)), TextStyle::small, { from + 3, 1, 26, 14 });
     }
 
     if (moving)
     {
-        g.setColour (colour::select);
+        g.setColour (color::select);
         g.fillRect (xOfSeconds (moving->to) - 0.5f, 0.0f, 2.0f, (float) getHeight());
     }
 }

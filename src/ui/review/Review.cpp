@@ -210,7 +210,7 @@ void Review::makeRows (const ai::Proposal& p, const Copy& proposed)
         const auto* track = scene.track (row.track);
         if (track == nullptr) track = workspace.scene.track (row.track);
         row.trackName = track != nullptr ? track->name : juce::String ("Song");
-        row.colour = track != nullptr ? track->colour : colour::text3;
+        row.color = track != nullptr ? track->color : color::text3;
 
         auto phrases = text.describe (changes);
         if (phrases.isEmpty()) phrases.add ("Changes nothing");

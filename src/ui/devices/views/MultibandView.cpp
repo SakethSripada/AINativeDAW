@@ -7,7 +7,7 @@ namespace daw::ui
 using namespace dsp::multiband;
 
 std::string MultibandGraph::idOf (int band, std::string_view parameter)     { return "b" + std::to_string (band + 1) + "." + std::string (parameter); }
-juce::Colour MultibandGraph::colourOf (int band)                            { return EqGraph::colourOf (band); }
+juce::Colour MultibandGraph::colorOf (int band)                             { return EqGraph::colorOf (band); }
 
 juce::Range<float> MultibandGraph::columnOf (int band) const
 {
@@ -73,19 +73,19 @@ void MultibandGraph::draw (juce::Graphics& g)
 {
     const float height = (float) getHeight();
     const PixelGrid grid (g);
-    g.setColour (colour::lineSection);
+    g.setColour (color::lineSection);
     const auto chosen = columnOf (currentBand());
     g.fillRect (juce::Rectangle<float>::leftTopRightBottom (chosen.getStart(), 0.0f, chosen.getEnd(), height));
 
     FrequencyAxis::drawGrid (g, getLocalBounds());
-    g.setColour (colour::line);
+    g.setColour (color::line);
     for (float db = -20.0f; db > quietest; db -= 20.0f) g.fillRect (grid.across (0.0f, yOf (db), (float) getWidth()));
 
     for (int b = 0; b < numBands(); ++b)
     {
         const auto column = columnOf (b);
         const auto i = (std::size_t) b;
-        const auto tint = colourOf (b);
+        const auto tint = colorOf (b);
         const bool isOff = device.isOn (idOf (b, "mute"));
 
         // The level that comes in, and as a brighter edge the one that goes out.
@@ -95,7 +95,7 @@ void MultibandGraph::draw (juce::Graphics& g)
 
         if (levels[i] > quietest && ! isOff)
         {
-            g.setColour (changes[i] < 0.0f ? colour::meterMid.withAlpha (0.55f) : tint.withAlpha (0.65f));
+            g.setColour (changes[i] < 0.0f ? color::meterMid.withAlpha (0.55f) : tint.withAlpha (0.65f));
             g.fillRect (changes[i] < 0.0f ? between (levels[i], levels[i] + changes[i]) : between (levels[i] + changes[i], levels[i]));
         }
 
@@ -109,7 +109,7 @@ void MultibandGraph::draw (juce::Graphics& g)
 
         const auto text = juce::Rectangle<float> (column.getStart(), 5.0f, column.getLength(), 14.0f).toNearestInt();
         if (text.getWidth() < 34) continue;
-        g.setColour (isOff ? colour::textOff : colour::text);
+        g.setColour (isOff ? color::textOff : color::text);
         drawText (g, isOff ? juce::String ("Muted") : std::abs (changes[i]) < 0.05f ? juce::String ("0.0") : (changes[i] > 0.0f ? "+" : "") + decibelText (changes[i]),
                   TextStyle::small, text, juce::Justification::centred);
     }
@@ -165,8 +165,8 @@ void MultibandPanel::paint (juce::Graphics& g)
 {
     ControlGroup::paint (g);
     const juce::Rectangle<int> badge (0, 1, 20, 20);
-    drawDot (g, badge.toFloat().getCentre(), 20.0f, knobColour());
-    g.setColour (colour::ink);
+    drawDot (g, badge.toFloat().getCentre(), 20.0f, knobColor());
+    g.setColour (color::ink);
     drawText (g, juce::String (band + 1), TextStyle::strong, badge, juce::Justification::centred);
 }
 

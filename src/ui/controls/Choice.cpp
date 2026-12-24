@@ -48,11 +48,11 @@ void Segmented::paint (juce::Graphics& g)
         rest.removeFromLeft (1);
 
         const auto flat = cell.toFloat().withTrimmedBottom (1.0f);
-        if (i == selected && ! isEnabled()) fillRounded (g, flat, colour::onButOff (colour::on), size::radiusNote);
+        if (i == selected && ! isEnabled()) fillRounded (g, flat, color::onButOff (color::on), size::radiusNote);
         else if (i == selected)             drawRaised (g, cell.toFloat(), isQuiet ? shade::face : shade::onFace, size::radiusNote);
-        else if (i == hovered)              fillRounded (g, flat, colour::control, size::radiusNote);
+        else if (i == hovered)              fillRounded (g, flat, color::control, size::radiusNote);
 
-        g.setColour (i == selected ? (isQuiet && isEnabled() ? colour::text : colour::ink) : ! isEnabled() ? colour::textOff : i == hovered ? colour::text : colour::text2);
+        g.setColour (i == selected ? (isQuiet && isEnabled() ? color::text : color::ink) : ! isEnabled() ? color::textOff : i == hovered ? color::text : color::text2);
         const auto content = cell.withY (0).withHeight (getHeight());       // in line with the controls beside it
         if (o.icon != Icon::none) drawIcon (g, o.icon, (o.label.isEmpty() ? content : content.withWidth (24)).toFloat(), 13.0f);
         if (o.label.isNotEmpty()) drawText (g, o.label, i == selected ? TextStyle::strong : TextStyle::body, content, juce::Justification::centred);
@@ -124,18 +124,18 @@ void Dropdown::paint (juce::Graphics& g)
     const auto area = getLocalBounds().toFloat();
     const bool isOver = isMouseOver() && isEnabled();
     if (isOpen) drawRaised (g, area, shade::onFace, size::radiusControl);
-    else        drawSunk (g, area, size::radiusControl, isOver ? colour::wellHover : colour::well);
+    else        drawSunk (g, area, size::radiusControl, isOver ? color::wellHover : color::well);
 
     auto content = getLocalBounds().withTrimmedLeft (8).withTrimmedRight (4);
-    g.setColour (isOpen ? colour::ink : ! isEnabled() ? colour::textOff : isOver ? colour::text : colour::text3);
+    g.setColour (isOpen ? color::ink : ! isEnabled() ? color::textOff : isOver ? color::text : color::text3);
     drawIcon (g, Icon::chevronDown, content.removeFromRight (12).toFloat(), 12.0f);
     content.removeFromRight (4);
 
-    g.setColour (! isEnabled() ? colour::textOff : isOpen ? colour::ink : colour::text);
+    g.setColour (! isEnabled() ? color::textOff : isOpen ? color::ink : color::text);
     if (current() != nullptr) drawText (g, shownText(), style(), content);
     else if (textWhenNone.isNotEmpty())
     {
-        if (isEnabled() && ! isOpen) g.setColour (colour::text3);
+        if (isEnabled() && ! isOpen) g.setColour (color::text3);
         drawText (g, textWhenNone, TextStyle::body, content);
     }
 }

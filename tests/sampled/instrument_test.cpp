@@ -57,7 +57,7 @@ std::unique_ptr<dsp::Processor> make()                  { return std::make_uniqu
 std::unique_ptr<dsp::Processor> plain()
 {
     auto device = prepared (make);
-    set (*device, "humanise", 0);
+    set (*device, "humanize", 0);
     device->reset();
     return device;
 }

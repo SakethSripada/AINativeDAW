@@ -87,7 +87,7 @@ void ArrangementLayout::update (const Scene& scene, const ArrangementState& stat
             {
                 auto lane = whole;
                 lane.type = Block::Type::lane;
-                lane.channel = lane.colourOf = channel;
+                lane.channel = lane.colorOf = channel;
                 blockLists[row->second].push_back (lane);
             }
     }

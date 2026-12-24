@@ -14,7 +14,7 @@ public:
 
     bool isEmpty() const                    { return columns.empty(); }
 
-    /** Draws columns [first, last) in the current colour. */
+    /** Draws columns [first, last) in the current color. */
     void draw (juce::Graphics&, juce::Rectangle<float> area, int first, int last, float gain = 1.0f) const;
 
 private:

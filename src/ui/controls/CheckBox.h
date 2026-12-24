@@ -7,21 +7,21 @@ namespace daw::ui
 inline constexpr float checkBoxSize = 13.0f;
 
 /** The box alone, for lists that draw their own rows. */
-inline void drawCheckBox (juce::Graphics& g, juce::Rectangle<float> area, bool isOn, bool isOver, juce::Colour fill = colour::on)
+inline void drawCheckBox (juce::Graphics& g, juce::Rectangle<float> area, bool isOn, bool isOver, juce::Colour fill = color::on)
 {
     const auto box = area.withSizeKeepingCentre (checkBoxSize, checkBoxSize);
 
     if (isOn)
     {
-        drawRaised (g, box, fill == colour::on ? shade::onFace : shade::of (fill), size::radiusNote);
-        g.setColour (colour::ink);
+        drawRaised (g, box, fill == color::on ? shade::onFace : shade::of (fill), size::radiusNote);
+        g.setColour (color::ink);
         drawIcon (g, Icon::check, box, checkBoxSize - 2.0f);
     }
     else
     {
         // An empty box would be lost on a sheet without its ring.
         drawSunk (g, box, size::radiusNote);
-        g.setColour (isOver ? colour::text2 : colour::outlineHover);
+        g.setColour (isOver ? color::text2 : color::outlineHover);
         g.drawRoundedRectangle (box.withTrimmedBottom (1.0f).reduced (0.5f), size::radiusNote - 0.5f, 1.0f);
     }
 }
@@ -38,8 +38,8 @@ public:
     {
         auto area = getLocalBounds();
         const auto box = area.removeFromLeft ((int) checkBoxSize).toFloat();
-        drawCheckBox (g, box, getToggleState(), isOver, isEnabled() ? colour::on : colour::textOff);
-        g.setColour (isEnabled() ? colour::text : colour::textOff);
+        drawCheckBox (g, box, getToggleState(), isOver, isEnabled() ? color::on : color::textOff);
+        g.setColour (isEnabled() ? color::text : color::textOff);
         drawText (g, getButtonText(), TextStyle::body, area.withTrimmedLeft (8));
         if (hasKeyboardFocus (false)) drawFocusRing (g, *this, box.withSizeKeepingCentre (checkBoxSize, checkBoxSize), size::radiusNote);
     }

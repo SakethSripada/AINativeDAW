@@ -12,7 +12,7 @@ namespace daw::dsp
     losses are the ones the decay filters are asked for.
 
     Two slow random movements pass sound from one resonance to another, so that no single one
-    rings on: half the lines wander in length, and neighbouring lines trade sound through
+    rings on: half the lines wander in length, and neighboring lines trade sound through
     rotations. The rotations cost next to nothing and lose nothing. */
 class FeedbackNetwork
 {

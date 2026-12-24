@@ -27,7 +27,7 @@ void TransportBar::MasterMeter::paint (juce::Graphics& g)
     const auto& levels = workspace.levels.master();
     drawMeterBar (g, bars.removeFromTop (7.0f), levels.left.level, levels.left.peak, false);
     drawMeterBar (g, bars.removeFromBottom (7.0f), levels.right.level, levels.right.peak, false);
-    g.setColour (highest > 0.0f ? colour::meterHigh : colour::text2);
+    g.setColour (highest > 0.0f ? color::meterHigh : color::text2);
     drawText (g, text, TextStyle::body, label, juce::Justification::centredRight);
 }
 
@@ -80,9 +80,9 @@ TransportBar::TransportBar (Workspace& w, std::function<void (Action)> p)
     typing.setTooltip (tooltipFor (Action::typingKeyboard) + "\nLetters play notes instead of being shortcuts");
     for (auto* b : { &play, &record }) b->setFilledIcon (true);
     play.setIconSize (16.0f);
-    play.setIconColour (colour::text);
-    record.setIconColour (colour::record);
-    record.setOnColour (colour::record);
+    play.setIconColor (color::text);
+    record.setIconColor (color::record);
+    record.setOnColor (color::record);
     loop.setTooltip ("Loop\nWith it off, playback stops at the end of the song");
     loop.onClick = [this] { workspace.transport.setLooping (! workspace.transport.isLooping()); };
     loopChoice.onChange = [this] (int id) { chooseLoop (id); };
@@ -177,8 +177,8 @@ void TransportBar::update()
 void TransportBar::setReviewState (bool isOpen, int numWaiting)
 {
     review.setToggleState (isOpen, juce::dontSendNotification);
-    review.setIconColour (numWaiting > 0 ? colour::proposal : juce::Colour());
-    review.setOnColour (numWaiting > 0 ? colour::proposal : colour::on);
+    review.setIconColor (numWaiting > 0 ? color::proposal : juce::Colour());
+    review.setOnColor (numWaiting > 0 ? color::proposal : color::on);
     review.setTooltip (tooltipFor (Action::showReview) + "\n" + (numWaiting == 0 ? juce::String ("What agents propose and what they did") : juce::String (numWaiting) + (numWaiting == 1 ? " proposal waits" : " proposals wait")));
 }
 
@@ -201,7 +201,7 @@ void TransportBar::frame (double)
 
 void TransportBar::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::ground);
+    g.fillAll (color::ground);
     drawRaised (g, capsule.toFloat(), shade::capsule, size::radiusSheet);
     g.setColour (juce::Colours::white.withAlpha (0.055f));
     g.fillRect (capsule.reduced (0, 1).withX (play.getX()).withWidth (play.getWidth()));

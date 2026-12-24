@@ -46,7 +46,7 @@ inline constexpr std::array<TableFormula, 64> tableFormulas { {
     { "Soft organ",         "partials: bump(h,1,.1)+.7*x*bump(h,2,.1)+.5*x*bump(h,3,.1)+.35*x^2*bump(h,4,.1)+.2*x^2*bump(h,6,.1)+.15*x^3*bump(h,8,.1)" },
     { "Pipe organ",         "partials: bump(fract(log2(h)+.5),.5,.004)/h^(1.3-1.1*x)" },
     { "Reed organ",         "partials: exp(-h/(3+22*x))*(.35+odd(h))/h^.4" },
-    { "Theatre organ",      "partials: (bump(h,1,.1)+bump(h,3,.1)*.8+x*(bump(h,5,.1)+bump(h,8,.1)+bump(h,10,.1)*.7+bump(h,16,.1)*.5))" },
+    { "Theater organ",      "partials: (bump(h,1,.1)+bump(h,3,.1)*.8+x*(bump(h,5,.1)+bump(h,8,.1)+bump(h,10,.1)*.7+bump(h,16,.1)*.5))" },
     { "Electric reed",      "wave: tanh(3*sine(p)+2.4*x)+.6*x*sine(4*p)" },
     { "Muted keys",         "partials: abs(sin(pi*h*(.11+.09*x)))/h^1.4" },
     { "Clavinet",           "partials: abs(sin(pi*h*(.09+.16*x)))/h^.7*(1-.6*bump(h,9,3))" },

@@ -1,7 +1,7 @@
 #include "DeviceTests.h"
 #include "dsp/core/Math.h"
 #include "dsp/spectral/MatrixConvolver.h"
-#include "dsp/spectral/SpectrumAnalyser.h"
+#include "dsp/spectral/SpectrumAnalyzer.h"
 #include <algorithm>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -74,24 +74,24 @@ TEST_CASE ("the spectrum shows a sine at its level and frequency", "[dsp][spectr
     for (double rate : { 44100.0, 48000.0, 96000.0 })
         for (double hz : { 50.0, 400.0, 1000.0, 5000.0 })
         {
-            SpectrumAnalyser analyser;
-            analyser.prepare (rate, 0.0f);
+            SpectrumAnalyzer analyzer;
+            analyzer.prepare (rate, 0.0f);
             const auto audio = sine (hz, 0.5f, rate, (std::size_t) (2 * rate));
             std::vector<AudioTap::Frame> frames;
 
             for (float x : audio.left)
                 frames.push_back ({ x, x });
 
-            analyser.push (frames);
-            const auto levels = analyser.levels();
+            analyzer.push (frames);
+            const auto levels = analyzer.levels();
             const auto highest = std::max_element (levels.begin(), levels.end());
             INFO (hz << " Hz at " << rate);
             CHECK (*highest == Approx (-6.02).margin (1.5));        // a Hann window reads up to 1.4 dB low between bins
-            CHECK (std::abs (std::log2 (SpectrumAnalyser::frequencyOf ((int) (highest - levels.begin())) / hz)) < 0.17);
+            CHECK (std::abs (std::log2 (SpectrumAnalyzer::frequencyOf ((int) (highest - levels.begin())) / hz)) < 0.17);
 
             // Silence falls at the release rate rather than at once.
             const float before = *highest;
-            analyser.push (std::vector<AudioTap::Frame> ((std::size_t) (0.5 * rate)));
+            analyzer.push (std::vector<AudioTap::Frame> ((std::size_t) (0.5 * rate)));
             CHECK (*highest < before - 40);
             CHECK (*highest > -144);
         }

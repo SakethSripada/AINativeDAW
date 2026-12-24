@@ -55,6 +55,6 @@ private:
     AlignedVector work;
     int length;
 
-    void normalise (float* time) const;
+    void normalize (float* time) const;
 };
 }

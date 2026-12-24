@@ -23,7 +23,7 @@ void forEachChord (NoteList& notes, Function&& use)
 int scaledVelocity (int velocity, double by)        { return std::clamp ((int) std::lround (velocity * by), 1, 127); }
 }
 
-void quantise (NoteList& notes, const Quantise& q, Ticks patternLength)
+void quantize (NoteList& notes, const Quantize& q, Ticks patternLength)
 {
     const auto grid = swing (q.swing, std::max<Ticks> (1, q.grid));
 
@@ -145,7 +145,7 @@ void addChords (NoteList& notes, const std::function<std::vector<int> (int)>& in
     std::sort (notes.begin(), notes.end());
 }
 
-void humanise (NoteList& notes, const Humanise& h, Ticks patternLength)
+void humanize (NoteList& notes, const Humanize& h, Ticks patternLength)
 {
     std::sort (notes.begin(), notes.end());
     std::mt19937 random (h.seed);

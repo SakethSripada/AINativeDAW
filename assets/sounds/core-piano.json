@@ -3,11 +3,11 @@
   "version": "1",
   "sources": {
     "grand": {
-      "repository": "sgossner/VCSL", "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", "licence": "CC0-1.0", "licenceFile": "LICENSE",
+      "repository": "sgossner/VCSL", "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", "license": "CC0-1.0", "licenseFile": "LICENSE",
       "work": "Versilian Community Sample Library, Steinway model B grand piano", "author": "Versilian Studios and contributors"
     },
     "electric": {
-      "repository": "sfzinstruments/jlearman.jRhodes3d", "commit": "4508215a0ec6613a2af19d6f4dc7b329e0e7bba0", "licence": "CC-BY-4.0", "licenceFile": "LICENSE",
+      "repository": "sfzinstruments/jlearman.jRhodes3d", "commit": "4508215a0ec6613a2af19d6f4dc7b329e0e7bba0", "license": "CC-BY-4.0", "licenseFile": "LICENSE",
       "work": "jRhodes3d - https://github.com/sfzinstruments/jlearman.jRhodes3d", "author": "Jeff Learman"
     }
   },

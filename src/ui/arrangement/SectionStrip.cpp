@@ -55,7 +55,7 @@ Ticks SectionStrip::dropFor (Ticks t, bool isFree) const
 //==============================================================================
 void SectionStrip::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::recess);
+    g.fillAll (color::recess);
     const auto chosen = workspace.selection.range();
 
     for (auto& s : workspace.scene.sectionList())
@@ -64,17 +64,17 @@ void SectionStrip::paint (juce::Graphics& g)
         if (! area.intersects (g.getClipBounds())) continue;
         const bool isChosen = chosen && *chosen == TimeRange { s.start, s.end };
         if (isChosen) drawRaised (g, area.toFloat(), shade::onFace, size::radiusItem);
-        else          fillRounded (g, area.toFloat(), colour::section, size::radiusItem);
+        else          fillRounded (g, area.toFloat(), color::section, size::radiusItem);
 
         // The name stays in view while any of the section is.
         const auto text = area.withLeft (juce::jmax (area.getX(), 0)).reduced (6, 0);
-        g.setColour (isChosen ? colour::ink : colour::text);
+        g.setColour (isChosen ? color::ink : color::text);
         if (text.getWidth() > 8) drawText (g, s.name, TextStyle::smallStrong, text);
     }
 
     if (drag != Drag::none)
     {
-        g.setColour (colour::select);
+        g.setColour (color::select);
         g.fillRect (juce::roundToInt (state.axis.toX (drop)) - 1, 0, 3, height);
     }
 }
@@ -189,7 +189,7 @@ void SectionStrip::showMenu (const SectionItem& s)
     const auto add = [&] (const char* text, Icon icon, std::function<void()> run)
     {
         juce::PopupMenu::Item row { juce::String (text) };
-        row.image = iconDrawable (icon, colour::text2);
+        row.image = iconDrawable (icon, color::text2);
         row.action = std::move (run);
         menu.addItem (std::move (row));
     };

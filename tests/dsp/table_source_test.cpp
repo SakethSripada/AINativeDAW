@@ -32,7 +32,7 @@ double worstDifference (const Wavetable& a, const Wavetable& b)
 
     for (int f = 0; f < a.numFrames(); ++f)
     {
-        const auto cycle = [&] (const std::vector<float>& audio) { return Wavetable::analyse (std::span (audio).subspan ((std::size_t) (f * exportedCycle), exportedCycle)); };
+        const auto cycle = [&] (const std::vector<float>& audio) { return Wavetable::analyze (std::span (audio).subspan ((std::size_t) (f * exportedCycle), exportedCycle)); };
         const auto x = cycle (one), y = cycle (two);
         double loudest = 0;
         for (auto& c : x) loudest = std::max (loudest, std::abs (c));
@@ -94,7 +94,7 @@ TEST_CASE ("a table is written as partials or as a waveform", "[dsp][wavetable]"
     CHECK (saw->numFrames() == 5);
     CHECK (wave->numFrames() == 32);
 
-    const auto harmonics = [] (const Wavetable& t, int frame) { const auto audio = audioFromTable (t); return Wavetable::analyse (std::span (audio).subspan ((std::size_t) (frame * exportedCycle), exportedCycle)); };
+    const auto harmonics = [] (const Wavetable& t, int frame) { const auto audio = audioFromTable (t); return Wavetable::analyze (std::span (audio).subspan ((std::size_t) (frame * exportedCycle), exportedCycle)); };
     const auto first = harmonics (*saw, 0), last = harmonics (*saw, 4), drawn = harmonics (*wave, 0);
     CHECK (std::abs (first[4]) / std::abs (first[1]) == Approx (0.25).epsilon (0.001));
     CHECK (std::abs (last[4]) / std::abs (last[1]) == Approx (0.0625).epsilon (0.001));
@@ -175,7 +175,7 @@ TEST_CASE ("cycles are cut out of a held note at any pitch", "[dsp][wavetable]")
         REQUIRE (made.table != nullptr);
         REQUIRE (made.table->numFrames() > 50);
         const auto audio = audioFromTable (*made.table);
-        const auto first = Wavetable::analyse (std::span (audio).first (exportedCycle)), last = Wavetable::analyse (std::span (audio).last (exportedCycle));
+        const auto first = Wavetable::analyze (std::span (audio).first (exportedCycle)), last = Wavetable::analyze (std::span (audio).last (exportedCycle));
         CHECK (20 * std::log10 (std::abs (first[2]) / std::abs (first[1])) == Approx (-6.02).margin (0.7));
         CHECK (20 * std::log10 (std::abs (last[4]) / std::abs (last[1])) < -30);
         CHECK (std::arg (first[1]) == Approx (std::arg (last[1])).margin (0.01));
@@ -204,7 +204,7 @@ TEST_CASE ("built-in tables have different names and sounds", "[dsp][wavetable]"
         for (int place = 0; place < places; ++place)
         {
             const auto frame = (std::size_t) std::lround (place * (table.numFrames() - 1) / (double) (places - 1));
-            const auto spectrum = Wavetable::analyse (std::span (audio).subspan (frame * exportedCycle, exportedCycle));
+            const auto spectrum = Wavetable::analyze (std::span (audio).subspan (frame * exportedCycle, exportedCycle));
             std::array<double, bands> power {};
             double total = 0;
             for (std::size_t h = 1; h < 256; ++h)

@@ -68,6 +68,6 @@ private:
     void dragSlot (int device, juce::Point<int>) override;
     void dropSlot (juce::ModifierKeys) override;
     bool cancelSlotDrag();
-    int neighbour (int by) const;
+    int neighbor (int by) const;
 };
 }

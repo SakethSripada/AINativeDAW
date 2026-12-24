@@ -44,7 +44,7 @@ bool isAlwaysOpen (const timegate::Pattern& pattern)
 }
 
 /** Where in the pattern the sound that is heard comes from. A diagonal is normal speed, level
-    stands still, and falling plays backwards. */
+    stands still, and falling plays backward. */
 juce::Path timePath (const timegate::Pattern& pattern, juce::Rectangle<float> area)
 {
     juce::Path path;
@@ -83,7 +83,7 @@ void GatePattern::draw (juce::Graphics& g)
     const PixelGrid grid (g);
     for (int i = 1; i < 16; ++i)
     {
-        g.setColour (i % 4 == 0 ? colour::line : colour::lineBar);
+        g.setColour (i % 4 == 0 ? color::line : color::lineBar);
         g.fillRect (grid.down (area.getWidth() * (float) i / 16.0f, area.getY(), area.getHeight()));
     }
 
@@ -91,17 +91,17 @@ void GatePattern::draw (juce::Graphics& g)
     const auto* pattern = patternIn (device, slot);
     if (pattern == nullptr) return;
 
-    fillVolume (g, *pattern, area, device.colour(), 0.5f * (0.3f + 0.7f * value ("volumeMix") * 0.01f));
-    g.setColour (colour::on.withAlpha (0.3f + 0.7f * value ("timeMix") * 0.01f));
+    fillVolume (g, *pattern, area, device.color(), 0.5f * (0.3f + 0.7f * value ("volumeMix") * 0.01f));
+    g.setColour (color::on.withAlpha (0.3f + 0.7f * value ("timeMix") * 0.01f));
     g.strokePath (timePath (*pattern, area), juce::PathStrokeType (1.5f));
 
-    g.setColour (colour::text);
+    g.setColour (color::text);
     drawText (g, juce::String (slot + 1) + "  " + toJuce (pattern->name), TextStyle::strong, { 6, 1, getWidth() - 130, 17 });
-    g.setColour (colour::text3);
+    g.setColour (color::text3);
     drawText (g, "Line: time   Area: volume", TextStyle::small, { getWidth() - 140, 1, 136, 17 }, juce::Justification::centredRight);
 
     if (playhead < 0.0f) return;
-    g.setColour (colour::select);
+    g.setColour (color::select);
     g.fillRect (playhead * (float) getWidth() - 0.5f, area.getY(), 1.0f, area.getHeight());
 }
 
@@ -128,7 +128,7 @@ void GatePatternList::refresh()
 
 void GatePatternList::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::panel);
+    g.fillAll (color::panel);
     drawSunk (g, getLocalBounds().toFloat(), size::radiusControl);
 
     for (int slot = 0; slot < (int) timegate::numSlots; ++slot)
@@ -137,24 +137,24 @@ void GatePatternList::paint (juce::Graphics& g)
         if (! g.clipRegionIntersects (cell (slot))) continue;
         const bool isCurrent = slot == shown;
         if (isCurrent)              drawRaised (g, box, shade::face, size::radiusControl);
-        else if (slot == hovered)   fillRounded (g, box, colour::control, size::radiusControl);
+        else if (slot == hovered)   fillRounded (g, box, color::control, size::radiusControl);
 
         if (const auto* pattern = patternIn (device, slot))
         {
             // Most patterns leave the volume alone, so that is a faint ground for the curve.
             const auto inside = box.withTrimmedBottom (1.0f).reduced (3.0f);
             if (isAlwaysOpen (*pattern))
-                fillRounded (g, inside, device.colour().withAlpha (isCurrent ? 0.25f : 0.10f), size::radiusNote);
+                fillRounded (g, inside, device.color().withAlpha (isCurrent ? 0.25f : 0.10f), size::radiusNote);
             else
             {
                 const juce::Graphics::ScopedSaveState state (g);
                 juce::Path shape;
                 shape.addRoundedRectangle (inside, size::radiusNote);
                 g.reduceClipRegion (shape);
-                fillVolume (g, *pattern, inside, device.colour(), isCurrent ? 0.9f : 0.5f);
+                fillVolume (g, *pattern, inside, device.color(), isCurrent ? 0.9f : 0.5f);
             }
 
-            g.setColour (isCurrent ? colour::on : colour::text2);
+            g.setColour (isCurrent ? color::on : color::text2);
             g.strokePath (timePath (*pattern, inside.reduced (2.0f)), juce::PathStrokeType (1.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
     }
@@ -185,7 +185,7 @@ TimeGateView::TimeGateView (std::unique_ptr<ShownDevice> d) : DeviceView (std::m
     addAndMakeVisible (list);
     addChoice ("length", "Length");
     addChoice ("speed", "Speed");
-    addChoice ("quantise", "Change on");
+    addChoice ("quantize", "Change on");
     addSwitch ("noteControl", "Notes choose patterns");
     addKnobs ({ { "timeMix", "Time" }, { "volumeMix", "Volume" }, { "fade", "Fade" }, { "smooth", "Smooth" }, { "lowCut", "Low cut" }, { "highCut", "High cut" }, { "mix", "Mix" }, { "output", "Output" } });
 }
@@ -208,7 +208,7 @@ void TimeGateView::resized()
     choices.removeFromLeft (10);
     place ("speed", choices.removeFromLeft (100));
     choices.removeFromLeft (10);
-    place ("quantise", choices);
+    place ("quantize", choices);
     area.removeFromTop (6);
     placeKnobs (area.removeFromBottom (ParameterKnob::cellHeight), { "timeMix", "volumeMix", "fade", "smooth", "lowCut", "highCut", "mix", "output" });
     area.removeFromBottom (8);

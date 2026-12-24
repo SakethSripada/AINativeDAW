@@ -16,12 +16,12 @@ void TrackList::paintLane (juce::Graphics& g, const ArrangementLayout::Lane& lan
 {
     auto area = areaOf (lane);
     const auto* t = workspace.scene.track (lane.channel);
-    const auto tint = t != nullptr ? t->colour : colour::on;
+    const auto tint = t != nullptr ? t->color : color::on;
     const bool isHovered = hoveredLane == lane.key;
 
     const int depth = t != nullptr ? t->depth : 0;
 
-    g.setColour (colour::recess);
+    g.setColour (color::recess);
     g.fillRect (area);
     drawGroove (g, area, 14);
     area.removeFromBottom (1);
@@ -31,17 +31,17 @@ void TrackList::paintLane (juce::Graphics& g, const ArrangementLayout::Lane& lan
     const auto menu = area.removeFromRight (24);
     if (isHovered)
     {
-        g.setColour (colour::text2);
+        g.setColour (color::text2);
         drawIcon (g, Icon::ellipsis, menu.toFloat(), 14.0f);
     }
 
     area = area.withSizeKeepingCentre (area.getWidth(), 30);
-    g.setColour (colour::text);
+    g.setColour (color::text);
     drawText (g, values.nameOf (lane.key), TextStyle::small, area.removeFromTop (15));
 
     if (const auto* value = values.find (lane.key))
     {
-        g.setColour (colour::text2);
+        g.setColour (color::text2);
         drawText (g, value->textFor (value->level()), TextStyle::small, area);
     }
 }
@@ -51,8 +51,8 @@ void TrackList::paintMaster (juce::Graphics& g, const ArrangementLayout::Row& ro
     const juce::Rectangle<int> area (0, row.y - state.top(), getWidth(), row.height - 1);
     const bool isCurrent = workspace.selection.hasTrack (masterChannel);
     if (isCurrent) paintPlate (g, area);
-    paintMark (g, area, 0, colour::on);
-    g.setColour (colour::text);
+    paintMark (g, area, 0, color::on);
+    g.setColour (color::text);
     drawText (g, "Master", isCurrent ? TextStyle::strong : TextStyle::body, area.withTrimmedLeft (34));
     drawGroove (g, area.withBottom (area.getBottom() + 1), 14);
 }

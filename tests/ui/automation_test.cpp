@@ -71,7 +71,7 @@ TEST_CASE_METHOD (Automated, "lanes make room below their track", "[ui][automati
     CHECK (layout.rows().back().track == masterChannel);
 }
 
-TEST_CASE_METHOD (Automated, "dragging a point moves it by the grid between its neighbours", "[ui][automation][gesture]")
+TEST_CASE_METHOD (Automated, "dragging a point moves it by the grid between its neighbors", "[ui][automation][gesture]")
 {
     const auto before = points();
     REQUIRE (before.size() == 4);
@@ -114,7 +114,7 @@ TEST_CASE_METHOD (Automated, "dragging a line bends it the way the pointer goes"
     CHECK (points()[0].bend < 0.0f);                    // rises early
     CHECK (levelAt (points(), bar) > middle + 0.05f);
 
-    // The line downwards bends the other way for the same movement.
+    // The line downward bends the other way for the same movement.
     drag (canvas(), at (5 * bar, middle), at (5 * bar, middle + 0.25f));
     CHECK (points()[2].bend > 0.0f);
     CHECK (levelAt (points(), 5 * bar) > middle + 0.05f);
@@ -200,7 +200,7 @@ TEST_CASE_METHOD (Automated, "lanes write values as the controls do, and read th
     check ({ trackRef (bass), "vol" }, "-9.8", minus + "9.8 dB");
     check ({ trackRef (bass), "vol" }, "-9.8 dB", minus + "9.8 dB");
     check ({ trackRef (bass), "pan" }, "20 L", "20 L");
-    check ({ trackRef (bass), "pan" }, "0", "Centre");
+    check ({ trackRef (bass), "pan" }, "0", "Center");
     CHECK_FALSE (AutomatedValue::find (session.project(), cutoff)->levelFor ("loud"));
 }
 

@@ -86,7 +86,7 @@ void TimeGateDevice::setParameter (std::size_t index, float value)
         case output:                dryWet.setOutputDb (value); break;
         case bypass:                bypassFade.setBypassed (value >= 0.5f); break;
 
-        case slot: case noteControl: case length: case speed: case quantise: case fade: case smooth: case numParameters:
+        case slot: case noteControl: case length: case speed: case quantize: case fade: case smooth: case numParameters:
             break;
     }
 }
@@ -148,8 +148,8 @@ void TimeGateDevice::choosePattern (double beat, bool atOnce)
     if (wanted == currentSlot)
         return;
 
-    const int choice = (int) values[quantise];
-    const double step = choice == quantiseToPattern ? playing.length : quantiseBeats[choice];
+    const int choice = (int) values[quantize];
+    const double step = choice == quantizeToPattern ? playing.length : quantizeBeats[choice];
 
     if (atOnce || step == 0.0 || cellOf (beat, step) != cellOf (previousBeat, step))
         playSlot (wanted);
@@ -164,7 +164,7 @@ TimeGateDevice::Position TimeGateDevice::positionAt (double beat) const
 ReadHeads::Target TimeGateDevice::targetAt (const Position& position, double beatsPerSample) const
 {
     // Playing at a fraction of the speed falls behind steadily, and stretches the curve too:
-    // a pattern that plays backwards does so at the reduced speed.
+    // a pattern that plays backward does so at the reduced speed.
     const auto behind = [&] (double phase, double curve) { return phase * (1.0 - playing.speed) + playing.speed * curve; };
     const auto& curve = playing.pattern->time;
     const auto here = curve.at (position.phase);
@@ -189,7 +189,7 @@ ReadHeads::Target TimeGateDevice::targetAt (const Position& position, double bea
     if (offsetSamples < 1.0e-3)
         return target;
 
-    // Reading backwards towards the start of what is known has to fade to the live sound
+    // Reading backward toward the start of what is known has to fade to the live sound
     // before it gets there.
     const double runOut = target.speed < 0.0 ? 32.0 - target.speed * values[fade] * 0.001 * sampleRate : 0.0;
 

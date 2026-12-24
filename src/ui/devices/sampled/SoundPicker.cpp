@@ -183,7 +183,7 @@ void SoundPicker::paint (juce::Graphics& g)
     const auto keys = inside.removeFromBottom (24);
 
     const auto text = problem.isNotEmpty() ? problem : sound == nullptr ? juce::String ("Choose a sound, or drop files here") : about;
-    g.setColour (problem.isNotEmpty() ? colour::meterHigh : colour::text2);
+    g.setColour (problem.isNotEmpty() ? color::meterHigh : color::text2);
     for (auto& line : wrapText (text, TextStyle::body, inside.getWidth(), inside.getHeight() / 18)) drawText (g, line, TextStyle::body, inside.removeFromTop (18));
     drawKeys (g, keys);
 }
@@ -205,14 +205,14 @@ void SoundPicker::drawKeys (juce::Graphics& g, juce::Rectangle<int> area) const
             {
                 if (! drawsBlack)
                 {
-                    g.setColour (plays ? device.colour() : colour::control);
+                    g.setColour (plays ? device.color() : color::control);
                     g.fillRect (x, (float) area.getY(), width - 1.0f, (float) area.getHeight());
                 }
                 x += width;
             }
             else if (drawsBlack)
             {
-                g.setColour (colour::well);
+                g.setColour (color::well);
                 g.fillRect (x - width * 0.35f, (float) area.getY(), width * 0.6f, (float) area.getHeight() * 0.6f);
             }
         }

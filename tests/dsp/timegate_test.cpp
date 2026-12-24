@@ -240,7 +240,7 @@ TEST_CASE ("windows start on the exact sample for 1000 bars", "[dsp][timegate]")
 TEST_CASE ("repeats line up with the beat while the tempo changes", "[dsp][timegate]")
 {
     // A click at the start of every bar must come back at each 1/8 of the pattern. Clicks are
-    // smooth bumps, so that their centre can be measured to a fraction of a sample.
+    // smooth bumps, so that their center can be measured to a fraction of a sample.
     auto device = timeGate ({ { "pattern", 12 }, { "speed", fullSpeed } });
     const auto tempoAt = [] (double beat) { return beat < 64 ? 100.0 : beat < 128 ? 100.0 + (beat - 64) : 164.0; };
     constexpr double offset = 0.1, width = 0.004;       // beats
@@ -301,7 +301,7 @@ TEST_CASE ("no pattern clicks", "[dsp][timegate]")
             INFO (timegate::factoryPatterns()[slot]->name << " at speed " << speed);
 
             // Where the speed changes at once the tone has a corner: up to its own slope for a
-            // stop, and twice that where it turns round to play backwards. A missing fade
+            // stop, and twice that where it turns round to play backward. A missing fade
             // would be a step of up to 0.5.
             const float slope = 0.25f * (float) (twoPi * 200.0 / rate);
             const bool turns = timegate::factoryPatterns()[slot]->name.find ("Reverse") != std::string::npos;
@@ -364,7 +364,7 @@ TEST_CASE ("curves accept any points", "[dsp][timegate]")
     CHECK (bent.at (1.0).value == 1.0);
 }
 
-TEST_CASE ("notes and quantise choose patterns in time", "[dsp][timegate]")
+TEST_CASE ("notes and quantize choose patterns in time", "[dsp][timegate]")
 {
     const auto song = noiseSong (12);
     auto device = timeGate ({ { "speed", fullSpeed } });
@@ -383,7 +383,7 @@ TEST_CASE ("notes and quantise choose patterns in time", "[dsp][timegate]")
 
     SECTION ("a change waits for the bar")
     {
-        set (*device, "quantise", 5);
+        set (*device, "quantize", 5);
         song.play (*device, 0, 5);
         set (*device, "pattern", 6);
         const auto out = song.play (*device, 5, 12);

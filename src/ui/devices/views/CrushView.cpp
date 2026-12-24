@@ -51,7 +51,7 @@ std::vector<DeviceDisplay::Handle> CrushedWave::handles() const
 void CrushedWave::draw (juce::Graphics& g)
 {
     const auto width = (float) getWidth(), half = (float) getHeight() * 0.5f;
-    g.setColour (colour::line);
+    g.setColour (color::line);
     g.fillRect (PixelGrid (g).across (0.0f, half, width));
 
     const auto pathOf = [&] (const std::array<float, length>& wave)
@@ -66,9 +66,9 @@ void CrushedWave::draw (juce::Graphics& g)
         return path;
     };
 
-    g.setColour (colour::outlineHover);
+    g.setColour (color::outlineHover);
     g.strokePath (pathOf (before), juce::PathStrokeType (1.0f));
-    drawCurve (g, pathOf (after), device.colour(), 0.0f, half, false);
+    drawCurve (g, pathOf (after), device.color(), 0.0f, half, false);
 }
 
 //==============================================================================

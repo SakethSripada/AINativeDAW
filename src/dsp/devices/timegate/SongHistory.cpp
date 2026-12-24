@@ -159,41 +159,41 @@ SongHistory::Frame SongHistory::frame (std::int64_t index) const
 }
 
 template <int numTaps>
-SongHistory::Frame SongHistory::interpolate (const FixedSincTable<numTaps>& table, std::int64_t centre, double fraction, double speed) const
+SongHistory::Frame SongHistory::interpolate (const FixedSincTable<numTaps>& table, std::int64_t center, double fraction, double speed) const
 {
     alignas (32) float kernel[numTaps];
     table.kernelAt (fraction, table.cutoffFor (speed), kernel);
-    const auto start = (std::size_t) ((centre - numTaps / 2 + 1) % capacity);
+    const auto start = (std::size_t) ((center - numTaps / 2 + 1) % capacity);
     return { table.dot (left.data() + start, kernel), table.dot (right.data() + start, kernel) };
 }
 
 SongHistory::Frame SongHistory::read (Place place, double speed) const
 {
-    const auto centre = (std::int64_t) place.index;
-    const double fraction = place.index - (double) centre;
+    const auto center = (std::int64_t) place.index;
+    const double fraction = place.index - (double) center;
 
     if (std::abs (speed) < 1.03)
     {
         if (fraction < 1.0e-5)
-            return frame (centre);
+            return frame (center);
 
         if (fraction > 1.0 - 1.0e-5)
-            return frame (centre + 1);
+            return frame (center + 1);
     }
 
     // How far a kernel can reach to both sides.
-    const auto reach = std::min (newest() - centre, centre - place.runStart + 1);
+    const auto reach = std::min (newest() - center, center - place.runStart + 1);
 
     if (reach >= 16)
-        return interpolate (FixedSincTable<32>::shared(), centre, fraction, speed);
+        return interpolate (FixedSincTable<32>::shared(), center, fraction, speed);
 
     if (reach >= 8)
-        return interpolate (FixedSincTable<16>::shared(), centre, fraction, speed);
+        return interpolate (FixedSincTable<16>::shared(), center, fraction, speed);
 
     if (reach >= 4)
-        return interpolate (FixedSincTable<8>::shared(), centre, fraction, speed);
+        return interpolate (FixedSincTable<8>::shared(), center, fraction, speed);
 
-    const auto a = frame (centre), b = frame (std::min (centre + 1, newest()));
+    const auto a = frame (center), b = frame (std::min (center + 1, newest()));
     const auto t = (float) fraction;
     return { a.left + t * (b.left - a.left), a.right + t * (b.right - a.right) };
 }

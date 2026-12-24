@@ -64,7 +64,7 @@ TEST_CASE_METHOD (Fixture, "a gesture previews every update and leaves one undo 
     CHECK (get ("c1.start") == "c1.start=9");
 }
 
-TEST_CASE_METHOD (Fixture, "a cancelled gesture leaves no trace, and redo still works", "[commands][gesture]")
+TEST_CASE_METHOD (Fixture, "a canceled gesture leaves no trace, and redo still works", "[commands][gesture]")
 {
     REQUIRE (session.setProperty ({ Kind::track, 1 }, "vol", "-6"));
     REQUIRE (session.undo());
@@ -147,7 +147,7 @@ TEST_CASE_METHOD (Fixture, "trimming keeps notes where they are in the song", "[
     REQUIRE (session.run ("clip.trim(c1, end=2.3)", {}));
     CHECK (heard (0) == std::vector { 1.0, 2.0, 8.0 });
 
-    // Pulling the start back past the pattern's beginning loops it backwards.
+    // Pulling the start back past the pattern's beginning loops it backward.
     REQUIRE (session.run ("clip.trim(c2, start=4)", {}));
     CHECK (heard (4) == std::vector { 6.0, 8.0 });
     CHECK (! session.run ("clip.trim(c1, start=9)", {}));

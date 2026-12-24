@@ -18,7 +18,7 @@ juce::ScaledImage dragImage (const juce::String& name)
     juce::Graphics g (image);
     g.addTransform (juce::AffineTransform::scale ((float) scale));
     drawRaised (g, juce::Rectangle<int> (width, rowHeight).toFloat(), shade::onFace, size::radiusItem);
-    g.setColour (colour::ink);
+    g.setColour (color::ink);
     drawText (g, name, TextStyle::strong, juce::Rectangle<int> (width, rowHeight).reduced (10, 0));
     return { image, scale };
 }
@@ -39,7 +39,7 @@ BrowserView::BrowserView (Workspace& w, Host h)
     setTitle ("Browser");
 
     search.setFont (fontFor (TextStyle::body));
-    search.setTextToShowWhenEmpty ("Search sounds, devices, files", colour::text3);
+    search.setTextToShowWhenEmpty ("Search sounds, devices, files", color::text3);
     search.setTitle ("Search the browser");
     search.setIndents (26, 5);
     search.onTextChange = [this] { queryChanged(); };
@@ -51,7 +51,7 @@ BrowserView::BrowserView (Workspace& w, Host h)
     };
 
     list.setRowHeight (rowHeight);
-    list.setColour (juce::ListBox::backgroundColourId, colour::panel);
+    list.setColour (juce::ListBox::backgroundColourId, color::panel);
     list.getViewport()->setScrollBarThickness (10);
     addAndMakeVisible (search);
     addAndMakeVisible (list);
@@ -228,12 +228,12 @@ void BrowserView::resized()
 
 void BrowserView::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::panel);
+    g.fillAll (color::panel);
     const int top = searchArea().getBottom() + 7 + (chips.empty() ? 0 : chipHeight + 7);
 
     const auto wanted = "Nothing for '" + tree.query.words.trim() + "'";
     const auto note = juce::Rectangle<int> (10, top + 2, getWidth() - 20, 32);
-    g.setColour (colour::text2);
+    g.setColour (color::text2);
 
     if (tree.searchedInstead().isNotEmpty())
     {
@@ -248,7 +248,7 @@ void BrowserView::paint (juce::Graphics& g)
 
 void BrowserView::paintOverChildren (juce::Graphics& g)
 {
-    g.setColour (colour::text2);
+    g.setColour (color::text2);
     drawIcon (g, Icon::search, searchArea().removeFromLeft (28).toFloat(), 13.0f);
 }
 
@@ -264,11 +264,11 @@ void BrowserView::paintListBoxItem (int number, juce::Graphics& g, int width, in
     if (row.type == BrowserRow::Type::missing)
     {
         drawRaised (g, plate.toFloat(), shade::face, size::radiusItem);
-        drawDot (g, area.removeFromLeft (12).toFloat().getCentre(), 6.0f, colour::mute);
+        drawDot (g, area.removeFromLeft (12).toFloat().getCentre(), 6.0f, color::mute);
         area.removeFromLeft (4);
-        g.setColour (colour::mute);
+        g.setColour (color::mute);
         drawText (g, "Locate", TextStyle::strong, area.removeFromRight (48), juce::Justification::centredRight);
-        g.setColour (colour::text);
+        g.setColour (color::text);
         return drawText (g, row.text, TextStyle::body, area);
     }
 
@@ -280,31 +280,31 @@ void BrowserView::paintListBoxItem (int number, juce::Graphics& g, int width, in
 
     if (row.type == BrowserRow::Type::heading)
     {
-        g.setColour (colour::text3);
+        g.setColour (color::text3);
         return drawText (g, row.text, TextStyle::small, area.withTrimmedTop (4));
     }
 
     if (row.type == BrowserRow::Type::branch)
     {
-        g.setColour (isSelected ? colour::text2 : colour::text3);
+        g.setColour (isSelected ? color::text2 : color::text3);
         drawIcon (g, row.isOpen ? Icon::chevronDown : Icon::chevronRight, arrow, 12.0f);
     }
 
     if (row.icon != Icon::none)
     {
-        g.setColour (isItem && ! isSelected ? colour::text3 : colour::text2);
+        g.setColour (isItem && ! isSelected ? color::text3 : color::text2);
         drawIcon (g, row.icon, area.removeFromLeft (18).toFloat(), 13.0f);
         area.removeFromLeft (4);
     }
 
     if (row.detail.isNotEmpty())
     {
-        g.setColour (isSelected ? colour::text2 : colour::text3);
+        g.setColour (isSelected ? color::text2 : color::text3);
         drawText (g, row.detail, TextStyle::small, area.removeFromRight ((int) std::ceil (textWidth (row.detail, TextStyle::small)) + 2), juce::Justification::centredRight);
         area.removeFromRight (6);
     }
 
-    g.setColour (row.type == BrowserRow::Type::note ? (isSelected ? colour::text2 : colour::text3) : isSelected || ! isItem ? colour::text : colour::text2);
+    g.setColour (row.type == BrowserRow::Type::note ? (isSelected ? color::text2 : color::text3) : isSelected || ! isItem ? color::text : color::text2);
     drawText (g, row.text, TextStyle::body, area);
 }
 
@@ -444,7 +444,7 @@ void BrowserView::place (int row)
 juce::var BrowserView::getDragSourceDescription (const juce::SparseSet<int>& selected)
 {
     const auto item = selected.isEmpty() ? std::nullopt : itemAt (selected[0]);
-    if (item && item->isSynced) audio::analyseSoon (item->file);
+    if (item && item->isSynced) audio::analyzeSoon (item->file);
     return item ? juce::var (new DraggedItems ({ *item })) : juce::var();
 }
 

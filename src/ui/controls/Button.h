@@ -20,8 +20,8 @@ public:
     void setIconSize (float s)              { iconSize = s; repaint(); }
     void setIconAfterLabel (bool a)         { isIconLast = a; repaint(); }     // for a chevron that says a menu opens
     void setFilledIcon (bool f)             { filled = f; repaint(); }
-    void setIconColour (juce::Colour c)     { iconColour = c; repaint(); }
-    void setOnColour (juce::Colour c)       { onColour = c; repaint(); }
+    void setIconColor (juce::Colour c)      { iconColor = c; repaint(); }
+    void setOnColor (juce::Colour c)        { onColor = c; repaint(); }
 
     /** Why the button can't be used, shown in the hint bar while it is disabled. */
     void setReasonWhenDisabled (juce::String r)     { reason = std::move (r); }
@@ -37,14 +37,14 @@ private:
     Face face;
     float iconSize = 14.0f;
     bool filled = false, isIconLast = false;
-    juce::Colour iconColour, onColour = colour::on;
+    juce::Colour iconColor, onColor = color::on;
 };
 
 /** The one body that the letters of a track (R, M, S) share. Draw it first, around all of them. */
 void drawLetterGroup (juce::Graphics&, juce::Rectangle<int> around);
 /** One of the letters. It has a face of its own only when it is on or under the pointer. The
     outline says that another track's solo has silenced this one. */
-void drawLetterToggle (juce::Graphics&, juce::Rectangle<int> area, const char* letter, bool isOn, juce::Colour onColour, bool isHovered, bool isOutlined);
+void drawLetterToggle (juce::Graphics&, juce::Rectangle<int> area, const char* letter, bool isOn, juce::Colour onColor, bool isHovered, bool isOutlined);
 
 /** The ring that marks keyboard focus, for controls that draw it inside their own area. Mouse
     clicks don't show it. Buttons, dropdowns and knobs have theirs around them, from

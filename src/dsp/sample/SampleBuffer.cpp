@@ -14,7 +14,7 @@ std::vector<float> designSide()
     std::vector<float> side (taps.begin() + (std::ptrdiff_t) (taps.size() / 2), taps.end());
 
     for (float& tap : side)
-        tap *= 0.5f;                                    // the two sides sum to a half, as does the centre
+        tap *= 0.5f;                                    // the two sides sum to a half, as does the center
 
     return side;
 }
@@ -34,15 +34,15 @@ std::vector<float> halve (const std::vector<float>& padded)
     for (std::int64_t n = -padding / 2; n < outputFrames + padding / 2; ++n)
     {
         const auto at = [&] (std::int64_t i) { return i >= -padding && i < inputFrames + padding ? in[i] : 0.0f; };
-        const auto centre = 2 * n;
-        float sum = 0.5f * at (centre);
+        const auto center = 2 * n;
+        float sum = 0.5f * at (center);
 
-        if (centre - reach >= -padding && centre + reach < inputFrames + padding)
+        if (center - reach >= -padding && center + reach < inputFrames + padding)
         {
             for (std::size_t i = 0; i < taps.size(); ++i)
             {
                 const auto distance = 2 * (std::int64_t) i + 1;
-                sum += taps[i] * (in[centre - distance] + in[centre + distance]);
+                sum += taps[i] * (in[center - distance] + in[center + distance]);
             }
         }
         else
@@ -50,7 +50,7 @@ std::vector<float> halve (const std::vector<float>& padded)
             for (std::size_t i = 0; i < taps.size(); ++i)
             {
                 const auto distance = 2 * (std::int64_t) i + 1;
-                sum += taps[i] * (at (centre - distance) + at (centre + distance));
+                sum += taps[i] * (at (center - distance) + at (center + distance));
             }
         }
 

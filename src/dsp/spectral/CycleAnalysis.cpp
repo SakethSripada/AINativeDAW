@@ -27,7 +27,7 @@ CycleAnalysis::CycleAnalysis (std::size_t cycleLength, std::size_t numHarmonics)
     for (std::size_t n = 0; n < length; ++n)
         chirp[n] = std::polar (1.0, -pi * (double) ((std::uint64_t) n * n % (2 * length)) / (double) length);
 
-    // Forwards as far as there are harmonics, and backwards as far as there are samples.
+    // Forward as far as there are harmonics, and backward as far as there are samples.
     const auto put = [&] (std::size_t place, std::size_t n)
     {
         real[place] = (float) chirp[n].real();

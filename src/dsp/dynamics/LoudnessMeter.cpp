@@ -10,7 +10,7 @@ double toLoudness (double energy)       { return energy > 0 ? std::max (-100.0, 
 
 void LoudnessMeter::prepare (double sampleRate)
 {
-    // BS.1770 gives coefficients for 48 kHz only. These are the analogue filters they were
+    // BS.1770 gives coefficients for 48 kHz only. These are the analog filters they were
     // derived from, so other rates get the same response.
     {
         const double k = std::tan (pi * 1681.974450955533 / sampleRate), q = 0.7071752369554196;
@@ -20,7 +20,7 @@ void LoudnessMeter::prepare (double sampleRate)
                   2.0 * (k * k - 1.0) / a0, (1.0 - k / q + k * k) / a0 };
     }
     {
-        // The standard leaves this filter's numerator unnormalised at 1, -2, 1.
+        // The standard leaves this filter's numerator unnormalized at 1, -2, 1.
         const double k = std::tan (pi * 38.13547087602444 / sampleRate), q = 0.5003270373238773;
         const double a0 = 1.0 + k / q + k * k;
         highPass = { 1.0, -2.0, 1.0, 2.0 * (k * k - 1.0) / a0, (1.0 - k / q + k * k) / a0 };

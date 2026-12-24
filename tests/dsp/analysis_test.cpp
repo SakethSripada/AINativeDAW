@@ -20,7 +20,7 @@ TEST_CASE ("onsets are found and placed to the millisecond", "[analysis]")
         const auto loop = DrumLoop::make (seed);
         const auto buffer = loop.buffer();
         const auto start = std::clock();             // processor time, so a busy machine doesn't matter
-        const auto rhythm = analyseRhythm (*buffer);
+        const auto rhythm = analyzeRhythm (*buffer);
         seconds += (double) (std::clock() - start) / CLOCKS_PER_SEC;
         audioSeconds += (double) loop.audio.size() / loop.sampleRate;
 
@@ -60,14 +60,14 @@ TEST_CASE ("onsets are found and placed to the millisecond", "[analysis]")
 
 TEST_CASE ("silence and steady tones have no onsets", "[analysis]")
 {
-    CHECK (analyseRhythm (*makeSample (48000, 48000, [] (double) { return 0.0; })).onsets.empty());
-    CHECK (analyseRhythm (*SampleBuffer::create ({}, {}, 48000)).onsets.empty());
+    CHECK (analyzeRhythm (*makeSample (48000, 48000, [] (double) { return 0.0; })).onsets.empty());
+    CHECK (analyzeRhythm (*SampleBuffer::create ({}, {}, 48000)).onsets.empty());
 
     // Vibrato moves energy between bands, which plain spectral flux takes for onsets.
     const auto vibrato = makeSample (48000, 96000, [] (double t) { return 0.5 * std::sin (twoPi * 500 * t + 4.0 * std::sin (twoPi * 5 * t)); });
     int count = 0;
 
-    for (auto& onset : analyseRhythm (*vibrato).onsets)
+    for (auto& onset : analyzeRhythm (*vibrato).onsets)
         count += onset.strength > minimumStrength (50) && onset.frame > 2400 ? 1 : 0;
 
     CHECK (count == 0);

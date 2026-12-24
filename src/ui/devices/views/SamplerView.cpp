@@ -26,18 +26,18 @@ void SamplerWave::drawSample (juce::Graphics& g, const SampleOutline& wave)
 {
     const auto area = getLocalBounds().toFloat().reduced (0.0f, 6.0f);
     const int from = juce::roundToInt (xOf (value ("start"))), to = juce::roundToInt (xOf (value ("end")));
-    const float gain = device.isOn ("normalise") && sample->peak() > 0.0f ? 1.0f / sample->peak() : 1.0f;
+    const float gain = device.isOn ("normalize") && sample->peak() > 0.0f ? 1.0f / sample->peak() : 1.0f;
 
     if (device.choice ("loopMode") != (int) LoopMode::off)
     {
-        g.setColour (device.colour().withAlpha (0.16f));
+        g.setColour (device.color().withAlpha (0.16f));
         g.fillRect (juce::Rectangle<float>::leftTopRightBottom (xOf (value ("loopStart")), 0.0f, xOf (value ("loopEnd")), (float) getHeight()));
     }
 
-    g.setColour (colour::thumb);
+    g.setColour (color::thumb);
     wave.draw (g, area, 0, from, gain);
     wave.draw (g, area, juce::jmax (from, to), getWidth(), gain);
-    g.setColour (device.colour());
+    g.setColour (device.color());
     wave.draw (g, area, from, to, gain);
 }
 
@@ -208,7 +208,7 @@ SamplerView::SamplerView (std::unique_ptr<ShownDevice> d)
     addChoice ("mode");
     addChoice ("loopMode", "Loop");
     addSwitch ("reverse", "Reverse");
-    addSwitch ("normalise", "Normalise");
+    addSwitch ("normalize", "Normalize");
     addKnobs ({ { "root", "Root" }, { "transpose", "Transpose" }, { "tune", "Tune" }, { "loopCrossfade", "Crossfade" }, { "pan", "Pan" }, { "level", "Level" } });
 
     pages.push_back (std::make_unique<LevelPage> (device));
@@ -267,7 +267,7 @@ void SamplerView::resized()
     choices.removeFromLeft (10);
     place ("reverse", choices.removeFromLeft (66));
     choices.removeFromLeft (size::gap);
-    place ("normalise", choices.removeFromLeft (80));
+    place ("normalize", choices.removeFromLeft (80));
     placeKnobs (knobs, { "root", "transpose", "tune", "loopCrossfade", "pan", "level" });
 }
 }

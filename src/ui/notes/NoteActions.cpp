@@ -19,7 +19,7 @@ bool NoteActions::canPerform (Action a) const
     {
         case Action::paste:         return ! clipboard.empty() && pattern() != nullptr;
         case Action::selectAll:
-        case Action::quantise:      return ! notes().empty();
+        case Action::quantize:      return ! notes().empty();
 
         case Action::cut:
         case Action::copy:
@@ -145,7 +145,7 @@ void NoteActions::perform (Action a)
         case Action::octaveDown:    change ("Octave down", [=] (NoteList& list) { edits::move (list, 0, -12, length); }); break;
         case Action::shorter:       change ("Note length", [=] (NoteList& list) { edits::resize (list, -step, true, step, length); }); break;
         case Action::longer:        change ("Note length", [=] (NoteList& list) { edits::resize (list, step, true, step, length); }); break;
-        case Action::quantise:      change ("Quantise", [=] (NoteList& list) { edits::quantise (list, step, length); }); break;
+        case Action::quantize:      change ("Quantize", [=] (NoteList& list) { edits::quantize (list, step, length); }); break;
         default: break;
     }
 }

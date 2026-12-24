@@ -198,7 +198,7 @@ int measureKit()
 {
     juce::Component view;
     view.setSize (1600, 1000);
-    const auto& colours = ui::TrackColours::of (ui::trackPalette()[0].colour);
+    const auto& colors = ui::TrackColors::of (ui::trackPalette()[0].color);
 
     for (const float scale : { 1.0f, 2.0f })
     {
@@ -216,13 +216,13 @@ int measureKit()
             times.print();
         };
 
-        measureShapes ("200 clips", 200, { 125, 44 }, [&] (auto area, int) { ui::drawClip (g, area, colours.base, colours.body, ui::clipBandHeight); });
-        measureShapes ("600 steps", 600, { 24, 22 }, [&] (auto area, int i) { ui::drawStep (g, area, { colours.base, i % 3 == 0 ? 40 + i % 80 : 0, 1, i / 4 % 2 == 0 }); });
-        measureShapes ("600 notes", 600, { 40, 13 }, [&] (auto area, int i) { ui::drawNote (g, area, colours.forVelocity (i % 127)); });
-        measureShapes ("200 small knobs", 200, { 22, 22 }, [&] (auto area, int i) { ui::drawKnob (g, area, i / 200.0, 0.0, colours.base, false); });
+        measureShapes ("200 clips", 200, { 125, 44 }, [&] (auto area, int) { ui::drawClip (g, area, colors.base, colors.body, ui::clipBandHeight); });
+        measureShapes ("600 steps", 600, { 24, 22 }, [&] (auto area, int i) { ui::drawStep (g, area, { colors.base, i % 3 == 0 ? 40 + i % 80 : 0, 1, i / 4 % 2 == 0 }); });
+        measureShapes ("600 notes", 600, { 40, 13 }, [&] (auto area, int i) { ui::drawNote (g, area, colors.forVelocity (i % 127)); });
+        measureShapes ("200 small knobs", 200, { 22, 22 }, [&] (auto area, int i) { ui::drawKnob (g, area, i / 200.0, 0.0, colors.base, false); });
         measureShapes ("200 buttons", 200, { 60, 22 }, [&] (auto area, int) { ui::drawRaised (g, area, ui::shade::face, ui::size::radiusControl); });
         measureShapes ("200 fields", 200, { 60, 22 }, [&] (auto area, int) { ui::drawSunk (g, area, ui::size::radiusControl); });
-        measureShapes ("200 marks", 200, { 3, 40 }, [&] (auto area, int) { ui::drawPill (g, area, colours.base); });
+        measureShapes ("200 marks", 200, { 3, 40 }, [&] (auto area, int) { ui::drawPill (g, area, colors.base); });
         measureShapes ("20 rows, drawn directly", 20, { 280, 46 }, [&] (auto area, int) { ui::drawRaised (g, area, ui::shade::row, ui::size::radiusControl); });
     }
 
@@ -366,7 +366,7 @@ int saveDeviceShots (UiFixture& ui, const juce::File& folder)
     auto& view = *ui.view;
     auto& w = view.state();
     view.editors().show (ui::Editor::devices);
-    view.editors().setMaximised (false);
+    view.editors().setMaximized (false);
 
     for (auto& type : devices::catalog())
     {
@@ -510,17 +510,17 @@ automation.set(master.vol, '1=0dB 53=0dB~.3 57=-60dB'))", {}); ! done) { std::ce
     w.selectTrack (9);
     view.editors().show (ui::Editor::notes);
     save (view, folder.getChildFile ("notes-docked.png"));
-    view.editors().setMaximised (true);
+    view.editors().setMaximized (true);
     std::vector<ui::NoteKey> chord;
     for (auto& n : w.scene.pattern (w.selection.pattern())->notes.at (9)) if (n.start == 15360 * 2) chord.push_back ({ w.selection.pattern(), 9, n.start, n.pitch });
     w.selection.setNotes (chord);
     save (view, folder.getChildFile ("notes.png"));
-    view.editors().setMaximised (false);
+    view.editors().setMaximized (false);
     view.editors().show (ui::Editor::mixer);
     save (view, folder.getChildFile ("mixer-docked.png"));
-    view.editors().setMaximised (true);
+    view.editors().setMaximized (true);
     save (view, folder.getChildFile ("mixer.png"));
-    view.editors().setMaximised (false);
+    view.editors().setMaximized (false);
 
     if (const auto p = ui.proposals.create ("## Hat rolls\nclip.unique('c" + std::to_string (beat->number) + "')\nnotes.add('c" + std::to_string (beat->number) + "', 'Hat closed: 4.75')\n"
                                             "## Louder beat\nt8.vol = -4", "Build tension into the second hook", "agent"); ! p) { std::cerr << p.error().message << "\n"; return 1; }

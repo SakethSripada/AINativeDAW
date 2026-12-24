@@ -119,6 +119,6 @@ template <class T> struct IsList<std::vector<T>> : std::true_type {};
 /** Names only have to be unique among the wanted kinds; the result can still be of another. */
 Result<Ref> readRef (const script::Expression&, const Scope&, std::initializer_list<Kind> wanted = {});
 
-/** The candidates closest in spelling to a misspelt word, as "Did you mean a or b?", or nothing. */
+/** The candidates closest in spelling to a misspelled word, as "Did you mean a or b?", or nothing. */
 std::string suggest (std::string_view word, const std::vector<std::string>& candidates);
 }

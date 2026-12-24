@@ -8,7 +8,7 @@
 
 namespace daw::dsp
 {
-/** A 24-band parametric equaliser with dynamic bands, a channel per band, and a choice of
+/** A 24-band parametric equalizer with dynamic bands, a channel per band, and a choice of
     no latency or linear phase. eq::responseDb() draws its curve. */
 class EqDevice final : public Processor
 {

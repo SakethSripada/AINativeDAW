@@ -9,7 +9,7 @@ namespace
 {
 using Complex = std::complex<double>;
 
-// Neighbours past either end of a frame, so a read never has to wrap.
+// Neighbors past either end of a frame, so a read never has to wrap.
 constexpr int guardBefore = 1, guardAfter = 4;
 
 /** How much cubic B-spline interpolation attenuates a harmonic, relative to unit samples. */
@@ -113,7 +113,7 @@ std::shared_ptr<const Wavetable> Wavetable::fromLoop (std::span<const float> aud
     return table;
 }
 
-Wavetable::Spectrum Wavetable::analyse (std::span<const float> cycle)
+Wavetable::Spectrum Wavetable::analyze (std::span<const float> cycle)
 {
     return CycleAnalysis (cycle.size(), (std::size_t) maxHarmonics) (cycle);
 }

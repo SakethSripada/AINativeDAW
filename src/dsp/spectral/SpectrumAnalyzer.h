@@ -11,7 +11,7 @@ namespace daw::dsp
 
     A long transform resolves the bass and a short one keeps up with hi-hats. Runs on the
     display thread, fed from an AudioTap. */
-class SpectrumAnalyser
+class SpectrumAnalyzer
 {
 public:
     static constexpr int numBins = 120;                     // ten octaves from 20 Hz
@@ -44,6 +44,6 @@ private:
     std::array<Resolution, 2> resolutions;
     std::array<float, numBins> smoothed {}, tilt {};
 
-    void analyse (Resolution&);
+    void analyze (Resolution&);
 };
 }

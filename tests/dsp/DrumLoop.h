@@ -6,7 +6,7 @@
 
 namespace daw::dsp::test
 {
-/** A synthesised drum loop whose hits are known to the sample. */
+/** A synthesized drum loop whose hits are known to the sample. */
 struct DrumLoop
 {
     std::vector<float> audio;

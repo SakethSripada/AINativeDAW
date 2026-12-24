@@ -28,7 +28,7 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        g.setColour (colour::text2);
+        g.setColour (color::text2);
         drawText (g, text, TextStyle::body, getLocalBounds().withHeight (18).withY (getHeight() / 2 - (button.isVisible() ? 26 : 9)), juce::Justification::centred);
     }
 

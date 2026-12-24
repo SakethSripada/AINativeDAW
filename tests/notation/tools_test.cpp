@@ -107,29 +107,29 @@ TEST_CASE ("a groove is taken from notes and written as text", "[notation][groov
     for (const char* wrong : { "0 60", "x", "0/0", "0/", "1.5" }) CHECK_FALSE (parseGroove (wrong));
 }
 
-TEST_CASE ("quantise moves notes part of the way", "[notation][tools]")
+TEST_CASE ("quantize moves notes part of the way", "[notation][tools]")
 {
     const List original { note (100), note (sixteenth - 200), note (beat + 60, 64), note (bar - 40, 67) };
 
     auto half = original;
-    tools::quantise (half, { .strength = 0.5 }, bar);
+    tools::quantize (half, { .strength = 0.5 }, bar);
     CHECK (startsOf (half) == std::vector<Ticks> { 50, sixteenth - 100, beat + 30, bar - 20 });
 
     auto full = original;
-    tools::quantise (full, {}, bar);
+    tools::quantize (full, {}, bar);
     CHECK (startsOf (full) == std::vector<Ticks> { 0, sixteenth, beat, bar - sixteenth });
     CHECK (full[0].length == sixteenth);
 
     auto none = original;
-    tools::quantise (none, { .strength = 0 }, bar);
+    tools::quantize (none, { .strength = 0 }, bar);
     CHECK (none == original);
 
     auto swung = original;
-    tools::quantise (swung, { .swing = 0.5 }, bar);
+    tools::quantize (swung, { .swing = 0.5 }, bar);
     CHECK (swung[1].start == sixteenth + sixteenth / 4);
 
     List ends { note (100, 60, 900) };
-    tools::quantise (ends, { .movesEnds = true }, bar);
+    tools::quantize (ends, { .movesEnds = true }, bar);
     CHECK (ends[0].start == 0);
     CHECK (ends[0].length == sixteenth);
 }
@@ -171,7 +171,7 @@ TEST_CASE ("strum, flam, chop and legato", "[notation][tools]")
     CHECK (line[3].length == 2 * beat);
 }
 
-TEST_CASE ("chords and humanise", "[notation][tools]")
+TEST_CASE ("chords and humanize", "[notation][tools]")
 {
     List notes { note (0, 60), note (0, 64), note (beat, 125) };
     tools::addChords (notes, [] (int) { return std::vector { 0, 4, 7 }; });
@@ -182,10 +182,10 @@ TEST_CASE ("chords and humanise", "[notation][tools]")
     List straight;
     for (int i = 0; i < 64; ++i) straight.push_back (note (i * sixteenth));
     auto loose = straight, same = straight, other = straight;
-    const tools::Humanise how { .time = 100, .velocity = 10, .length = 0.2 };
-    tools::humanise (loose, how, 4 * bar);
-    tools::humanise (same, how, 4 * bar);
-    tools::humanise (other, { .time = 100, .velocity = 10, .length = 0.2, .seed = 2 }, 4 * bar);
+    const tools::Humanize how { .time = 100, .velocity = 10, .length = 0.2 };
+    tools::humanize (loose, how, 4 * bar);
+    tools::humanize (same, how, 4 * bar);
+    tools::humanize (other, { .time = 100, .velocity = 10, .length = 0.2, .seed = 2 }, 4 * bar);
     CHECK (loose == same);
     CHECK (loose != other);
     CHECK (std::is_sorted (loose.begin(), loose.end()));

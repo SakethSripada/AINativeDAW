@@ -30,7 +30,7 @@ Table fromPartials (int frames, const std::function<Complex (double, int)>& part
         for (int h = 1; h <= top; ++h)
             spectrum[(std::size_t) h] = Complex (0, -0.5) * partial ((double) f / (frames - 1), h);
 
-        normalise (spectrum);
+        normalize (spectrum);
         spectra.push_back (std::move (spectrum));
     }
 
@@ -49,15 +49,15 @@ Table fromWaveform (int frames, const std::function<double (double, double)>& wa
         for (std::size_t i = 0; i < cycle.size(); ++i)
             cycle[i] = (float) waveform ((double) f / (frames - 1), (double) i / (double) cycle.size());
 
-        spectra.push_back (Wavetable::analyse (cycle));
-        normalise (spectra.back());
+        spectra.push_back (Wavetable::analyze (cycle));
+        normalize (spectra.back());
     }
 
     return Wavetable::fromSpectra (spectra);
 }
 
 double sineOf (double cycles)                       { return std::sin (twoPi * cycles); }
-double bump (double x, double centre, double width) { return std::exp (-0.5 * (x - centre) * (x - centre) / (width * width)); }
+double bump (double x, double center, double width) { return std::exp (-0.5 * (x - center) * (x - center) / (width * width)); }
 
 /** Amplitude at a harmonic of a voice singing at 110 Hz with three resonances. */
 double formants (int h, const std::array<double, 3>& hertz)
@@ -120,7 +120,7 @@ Complex drawbar (double position, int h)
 
 Complex glass (double position, int h)
 {
-    // A few widely spaced partials that drift outwards.
+    // A few widely spaced partials that drift outward.
     double sum = h == 1 ? 1.0 : 0.0;
 
     for (int i = 1; i <= 7; ++i)

@@ -56,7 +56,7 @@ public:
     /** A question that can wait, in a bar above the arrangement. */
     NoticeBar& question()                       { return questionBar; }
 
-    void paint (juce::Graphics& g) override     { g.fillAll (colour::ground); }
+    void paint (juce::Graphics& g) override     { g.fillAll (color::ground); }
     void resized() override;
 
     /** Gives the keyboard to the pane that had it last. */
@@ -84,7 +84,7 @@ private:
     /** The gap between two sheets, dragged to give one of them more room. */
     struct Splitter final : public juce::Component, public HintSource
     {
-        /** The direction is 1 if the size grows to the right or downwards, and -1 if the other way. */
+        /** The direction is 1 if the size grows to the right or downward, and -1 if the other way. */
         Splitter (const juce::String& n, bool upright, int d, int usualSize, std::function<int()> g, std::function<void (int)> s)
             : name (n), isUpright (upright), direction (d), usual (usualSize), get (std::move (g)), set (std::move (s))
         {
@@ -94,10 +94,10 @@ private:
 
         void paint (juce::Graphics& g) override
         {
-            g.fillAll (colour::ground);
+            g.fillAll (color::ground);
             if (! isMouseOverOrDragging()) return;
             const auto handle = getLocalBounds().withSizeKeepingCentre (isUpright ? 3 : 40, isUpright ? 40 : 3);
-            drawPill (g, handle.toFloat(), isMouseButtonDown() ? colour::on : colour::outlineHover);
+            drawPill (g, handle.toFloat(), isMouseButtonDown() ? color::on : color::outlineHover);
         }
 
         void mouseEnter (const juce::MouseEvent&) override      { repaint(); }
@@ -173,7 +173,7 @@ private:
     void showBrowser (bool shouldShow);
     bool isBrowserShown() const;
     void dockChanged();
-    void showEditor (Editor, bool shouldMaximise);
+    void showEditor (Editor, bool shouldMaximize);
     bool canPerform (Action) const;
     bool performTransport (Action);
     bool performView (Action);

@@ -9,7 +9,7 @@ if(NOT MSVC)
     target_compile_options(daw_dsp PRIVATE -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversion)
 
     # Compilers assume by default that programs read errno and floating-point exception flags,
-    # which stops them vectorising loops with a condition or square root. Results don't change.
+    # which stops them vectorizing loops with a condition or square root. Results don't change.
     target_compile_options(daw_dsp PRIVATE -fno-math-errno -fno-trapping-math)
 endif()
 

@@ -122,7 +122,7 @@ private:
     {
         auto& view = *ui.view;
         view.editors().show (ui::Editor::notes);
-        view.editors().setMaximised (true);
+        view.editors().setMaximized (true);
         view.state().selectTrack (1);
         auto& pane = dynamic_cast<ui::NotesView&> (*view.editors().currentPane());
         auto& grid = pane.grid();
@@ -144,7 +144,7 @@ private:
         measure ("notes: hover", 100, 2.0, [&] (int i) { grid.mouseMove (UiFixture::event (grid, { from.x + i * 9, from.y }, { from.x + i * 9, from.y }, 0)); });
         drag ("notes: 12 notes dragged", grid, from, { 5, 1 }, 100, 2.0);
         measure ("at rest", 120, 0.0, [] (int) {});
-        view.editors().setMaximised (false);
+        view.editors().setMaximized (false);
     }
 };
 }

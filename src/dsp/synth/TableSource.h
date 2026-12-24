@@ -17,7 +17,7 @@ struct TableResult
 double usualGain (const Wavetable::Spectrum&);
 
 /** Brings a frame to the loudness of a saw, unless its peaks would then stand too tall. */
-void normalise (Wavetable::Spectrum&);
+void normalize (Wavetable::Spectrum&);
 
 /** "partials: 1/h^(1+x)" gives the level of each harmonic h, "wave: tanh((1+9*x)*sine(p))" the waveform at
     a phase p from 0 to 1. x is the position in the table, 0 to 1. The number of frames, 32 unless

@@ -28,7 +28,7 @@ struct GrainWindow
 
 struct Grain
 {
-    double position = 0, speed = 1;                     // in the source; a negative speed plays backwards
+    double position = 0, speed = 1;                     // in the source; a negative speed plays backward
     int length = 0;                                     // in samples
     int delay = 0;                                      // before it starts, counted from the next block
     float left = 1, right = 1;                          // gains

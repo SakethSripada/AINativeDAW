@@ -7,7 +7,7 @@
 
 namespace daw::dsp
 {
-/** A synthesised 808 for bass lines. Plays one note at a time: overlapping notes and slides
+/** A synthesized 808 for bass lines. Plays one note at a time: overlapping notes and slides
     bend it, separate notes strike it again. The output is mono, so note pan is ignored. */
 class Bass808Device final : public Processor
 {

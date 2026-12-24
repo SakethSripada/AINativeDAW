@@ -14,12 +14,12 @@ struct StripLayout
 {
     static constexpr int slotHeight = 20, slotStep = 22, mostSlots = 5, sendHeight = 15, sendStep = 17, visibleSends = 3;
 
-    juce::Rectangle<int> plate, colour, name, slots, sends, pan, toggles, fader, level, peak, output;
+    juce::Rectangle<int> plate, color, name, slots, sends, pan, toggles, fader, level, peak, output;
     int visibleSlots = 0;
 
     StripLayout (juce::Rectangle<int> area, StripWidth width)
     {
-        // Strips stand one pixel apart, and their texts start in line with the colour mark.
+        // Strips stand one pixel apart, and their texts start in line with the color mark.
         const bool isNarrow = width == StripWidth::narrow;
         const int side = isNarrow ? 3 : 4, textLeft = isNarrow ? 3 : 8;
         const auto text = [&] (juce::Rectangle<int> row) { return row.withTrimmedLeft (textLeft).withTrimmedRight (isNarrow ? 2 : 1); };
@@ -42,7 +42,7 @@ struct StripLayout
         addSlots (mostSlots);
         faderHeight += juce::jmax (0, spare);
 
-        colour = area.removeFromTop (4).withTrimmedTop (3).withHeight (3).reduced (textLeft, 0);
+        color = area.removeFromTop (4).withTrimmedTop (3).withHeight (3).reduced (textLeft, 0);
         name = text (area.removeFromTop (22));
         if (visibleSlots > 0)
         {

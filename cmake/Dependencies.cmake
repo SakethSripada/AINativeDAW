@@ -56,7 +56,7 @@ FetchContent_Declare(asio
     GIT_TAG 231cb29bab30f82712fcd54faaea42424cc6e710    # 1.36.0
     EXCLUDE_FROM_ALL)
 
-# FFTPACK licence (BSD style). Its own build adds tests and several CPU variants, so
+# FFTPACK license (BSD style). Its own build adds tests and several CPU variants, so
 # SOURCE_SUBDIR points nowhere and the two files needed are compiled below.
 FetchContent_Declare(pffft
     GIT_REPOSITORY https://github.com/marton78/pffft.git

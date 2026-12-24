@@ -22,24 +22,24 @@ void LoudnessReadout::paint (juce::Graphics& g)
 {
     auto area = getLocalBounds();
     auto top = area.removeFromTop (22);
-    g.setColour (colour::text);
+    g.setColour (color::text);
     drawText (g, shown.shortTerm, TextStyle::display, top);
-    g.setColour (colour::text2);
+    g.setColour (color::text2);
     drawText (g, "LUFS short", TextStyle::small, top, juce::Justification::centredRight);
 
     const auto row = [&] (const char* name, const juce::String& value, juce::Colour c)
     {
         if (area.getHeight() < 12) return;
         const auto line = area.removeFromTop (12);
-        g.setColour (colour::text2);
+        g.setColour (color::text2);
         drawText (g, name, TextStyle::small, line);
         g.setColour (c);
         drawText (g, value, TextStyle::small, line, juce::Justification::centredRight);
     };
 
-    row ("Integrated", shown.integrated, colour::text);
-    row ("True peak", shown.truePeak, shown.isTooLoud ? colour::meterHigh : colour::text);
-    row ("Range", shown.range, colour::text);
+    row ("Integrated", shown.integrated, color::text);
+    row ("True peak", shown.truePeak, shown.isTooLoud ? color::meterHigh : color::text);
+    row ("Range", shown.range, color::text);
 }
 
 void LoudnessReadout::mouseDown (const juce::MouseEvent&)   { workspace.transport.restartLoudness(); }

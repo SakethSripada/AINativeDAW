@@ -22,7 +22,7 @@ public:
 
     /** What moves this parameter, or 0 if nothing can. */
     static int targetFor (std::string_view parameterId);
-    static juce::Colour colourOf (int source);
+    static juce::Colour colorOf (int source);
     static juce::String nameOfSource (int source);
     static juce::String nameOfTarget (int target);
     static juce::String amountText (const Connection&);

@@ -233,7 +233,7 @@ Hint StepsCanvas::hintAt (juce::Point<int> p, juce::ModifierKeys mods)
     {
         case Part::mute:    return { t->name, { { "Click", t->mute ? "Turn on" : "Turn off" } } };
         case Part::name:    return { t->name, { { "Click", "Select" }, { "Double click", "Rename" }, { "Right click", "Fill, shift, clear" } } };
-        case Part::pan:     return { t->name + ", pan " + panSpec.print (t->pan), { { "Drag", "Pan" }, { "Shift drag", "Fine" }, { "Alt click", "Centre" } } };
+        case Part::pan:     return { t->name + ", pan " + panSpec.print (t->pan), { { "Drag", "Pan" }, { "Shift drag", "Fine" }, { "Alt click", "Center" } } };
         case Part::level:   return { t->name + ", " + levelSpec.print (t->volume), { { "Drag", "Level" }, { "Shift drag", "Fine" }, { "Alt click", "0 dB" } } };
 
         case Part::cell:

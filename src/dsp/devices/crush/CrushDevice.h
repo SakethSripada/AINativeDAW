@@ -42,7 +42,7 @@ private:
     };
 
     void updateRate();
-    float quantise (float x, Channel&, float noise) const;
+    float quantize (float x, Channel&, float noise) const;
     void sampleAt (double before);
     void updateFilter();
     void advance (float left, float right);

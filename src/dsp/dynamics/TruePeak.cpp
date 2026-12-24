@@ -104,14 +104,14 @@ float TruePeakDetector::interpolate (float floor)
     for (std::size_t i = 1; i <= phases; ++i)
     {
         const float sign = points[i] < 0.0f ? -1.0f : 1.0f;
-        const float centre = sign * points[i], before = sign * points[i - 1], after = sign * points[i + 1];
+        const float center = sign * points[i], before = sign * points[i - 1], after = sign * points[i + 1];
 
-        if (centre * mostAdded > highest && centre >= before && centre >= after)
+        if (center * mostAdded > highest && center >= before && center >= after)
         {
-            const float curvature = 2.0f * centre - before - after;
+            const float curvature = 2.0f * center - before - after;
 
             if (curvature > 0.0f)
-                peak = std::max (peak, centre + std::min ((mostAdded - 1.0f) * centre, (after - before) * (after - before) / (8.0f * curvature)));
+                peak = std::max (peak, center + std::min ((mostAdded - 1.0f) * center, (after - before) * (after - before) / (8.0f * curvature)));
         }
     }
 

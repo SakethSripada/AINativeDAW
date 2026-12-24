@@ -89,7 +89,7 @@ void PreviewStrip::resized()
 
 void PreviewStrip::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::raised);
+    g.fillAll (color::raised);
     if (! shown) return;
 
     auto header = getLocalBounds().withTrimmedTop (1).reduced (8, 7).removeFromTop (16);
@@ -98,9 +98,9 @@ void PreviewStrip::paint (juce::Graphics& g)
     if (shown->facts.key) details.add (shown->facts.key->shortName());
     if (details.isEmpty() && shown->seconds > 0) details.add (juce::String (shown->seconds, 1) + " s");
     const auto detail = details.joinIntoString ("  ");
-    g.setColour (colour::text2);
+    g.setColour (color::text2);
     drawText (g, detail, TextStyle::small, header.removeFromRight ((int) std::ceil (textWidth (detail, TextStyle::small)) + 2), juce::Justification::centredRight);
-    g.setColour (colour::text);
+    g.setColour (color::text);
     drawText (g, shown->name, TextStyle::strong, header.withTrimmedRight (8));
 
     drawSunk (g, wave.toFloat(), size::radiusControl);
@@ -118,28 +118,28 @@ void PreviewStrip::paint (juce::Graphics& g)
         {
             const auto peak = entry.waveform->between (x * perPixel, (x + 1) * perPixel);
             const float top = area.getCentreY() - peak.high / 127.0f * area.getHeight() * 0.5f * shownHeight, bottom = area.getCentreY() - peak.low / 127.0f * area.getHeight() * 0.5f * shownHeight;
-            g.setColour (part.isEmpty() || part.contains ((x + 0.5) * perPixel) ? colour::text2 : colour::textOff);
+            g.setColour (part.isEmpty() || part.contains ((x + 0.5) * perPixel) ? color::text2 : color::textOff);
             g.fillRect ((float) (wave.getX() + x), top, 1.0f, juce::jmax (1.0f, bottom - top));
         }
     }
     else if (entry.state == Waveforms::State::unreadable)
     {
-        g.setColour (colour::text2);
+        g.setColour (color::text2);
         drawText (g, "This file can't be read", TextStyle::body, wave, juce::Justification::centred);
     }
 
     if (! shown->part.isEmpty())
     {
-        drawSolidRing (g, wave.withLeft (xOf (shown->part.getStart())).withRight (juce::jmax (xOf (shown->part.getStart()) + 2, xOf (shown->part.getEnd()))).toFloat(), size::radiusControl, colour::on);
+        drawSolidRing (g, wave.withLeft (xOf (shown->part.getStart())).withRight (juce::jmax (xOf (shown->part.getStart()) + 2, xOf (shown->part.getEnd()))).toFloat(), size::radiusControl, color::on);
     }
 
     if (playheadX >= 0)
     {
-        g.setColour (colour::select);
+        g.setColour (color::select);
         g.fillRect (playheadX, wave.getY(), 1, wave.getHeight() - 1);
     }
 
-    g.setColour (colour::text2);
+    g.setColour (color::text2);
     drawText (g, "Preview", TextStyle::small, volume.getBounds().withX (volume.getX() - 58).withWidth (52), juce::Justification::centredRight);
 }
 

@@ -9,7 +9,7 @@ enum Parameter : std::size_t
 {
     mode, voiceMode, voices,
     root, transpose, tune,
-    start, end, reverse, normalise,
+    start, end, reverse, normalize,
     loopMode, loopStart, loopEnd, loopCrossfade,
     attack, hold, decay, sustain, release, velocity,
     glideMode, glideTime, glideCurve,
@@ -51,8 +51,8 @@ inline constexpr auto parameterTable = []
     t[tune]          = { "tune", "Tune", -100, 100, 0, cents, linear, {}, "Fine tuning." };
     t[start]         = { "start", "Start", 0, 100, 0, percent, linear, {}, "Where new notes start in the sample." };
     t[end]           = { "end", "End", 0, 100, 100, percent, linear, {}, "Where the sample stops." };
-    t[reverse]       = { "reverse", "Reverse", 0, 1, 0, none, linear, common::offOn, "Plays new notes backwards." };
-    t[normalise]     = ParameterInfo { "normalise", "Normalise", 0, 1, 0, none, linear, common::offOn, "Raises quiet samples to full level." }.storedAs ("normalise");
+    t[reverse]       = { "reverse", "Reverse", 0, 1, 0, none, linear, common::offOn, "Plays new notes backward." };
+    t[normalize]     = ParameterInfo { "normalize", "Normalize", 0, 1, 0, none, linear, common::offOn, "Raises quiet samples to full level." }.storedAs ("normalise");
     t[loopMode]      = { "loopMode", "Loop", 0, 3, 0, none, linear, loopModes, "Repeats part of the sample until the note ends." };
     t[loopStart]     = { "loopStart", "Loop start", 0, 100, 0, percent, linear, {}, "Where the loop starts in the sample." };
     t[loopEnd]       = { "loopEnd", "Loop end", 0, 100, 100, percent, linear, {}, "Where the loop jumps back." };

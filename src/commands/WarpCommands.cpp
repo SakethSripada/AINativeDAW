@@ -40,7 +40,7 @@ std::string nameSays (const std::optional<MusicalKey>& named, const audio::FileA
 
 Result<Fit> fitTo (const Project& project, const juce::File& file, notation::Ticks at, bool withKey, Reading reading)
 {
-    const auto found = audio::analyse (file);
+    const auto found = audio::analyze (file);
     if (! found) return found.error();
     const auto info = audioclips::examine (project.edit().engine, file);
     if (! info) return info.error();
@@ -164,7 +164,7 @@ Result<Ok> AudioLead::run (Transaction& t, const Args& a)
     const auto clip = fittable (t, a.clip);
     if (! clip) return clip.error();
     const auto file = audioclips::fileOf (**clip);
-    const auto found = audio::analyse (file);
+    const auto found = audio::analyze (file);
     if (! found) return found.error();
 
     const auto info = audioclips::examine (t.project.edit().engine, file);
@@ -194,8 +194,8 @@ Result<Ok> AudioLead::run (Transaction& t, const Args& a)
 Result<std::string> describeAnalysis (const Project& p, Ref ref)
 {
     const auto clip = clips::find (p, ref.number);
-    if (clip.audio == nullptr) return Error { ref.toString() + " has notes; only audio clips can be analysed" };
-    const auto found = audio::analyse (audioclips::fileOf (*clip.audio));
+    if (clip.audio == nullptr) return Error { ref.toString() + " has notes; only audio clips can be analyzed" };
+    const auto found = audio::analyze (audioclips::fileOf (*clip.audio));
     if (! found) return found.error();
     return ref.toString() + " " + describe (**found);
 }

@@ -21,7 +21,7 @@ float automatedLevel (const std::vector<Plan::Point>& points, double seconds)
     return a.level + (next->level - a.level) * (float) bentShape ((seconds - a.seconds) / (next->seconds - a.seconds), a.bend);
 }
 
-double polarised (double value, bool isUpOnly)     { return isUpOnly ? 0.5 + 0.5 * value : value; }
+double polarized (double value, bool isUpOnly)     { return isUpOnly ? 0.5 + 0.5 * value : value; }
 
 /** Starts after the delay and grows from there. */
 double fadeIn (double age, double delay, double rise)
@@ -107,7 +107,7 @@ double Plan::lfo (const Source& s, const Now& moment) const
     const auto cyclesNow = [&] (double offset) { return withSwing (cycles.passed + offset * cycles.perSecond + origin, swing); };
     const double width = half > 0.0 ? cyclesNow (half) - cyclesNow (-half) : 0.0;
     const double value = cycleValue ((LfoShape) (int) get (P::shape), s.curve ? &*s.curve : nullptr, (int) get (P::seed), cyclesNow (0), width);
-    return amount * polarised (value, get (P::polarity) > 0.5);
+    return amount * polarized (value, get (P::polarity) > 0.5);
 }
 
 double Plan::steps (const Source& s, const Now& moment) const
@@ -132,7 +132,7 @@ double Plan::random (const Source& s, const Now& moment) const
     const auto get = [&] (int index) { return setting (s, index, moment); };
     const Clock clock { get (P::sync) > 0.5, dsp::LfoLength::beats ((int) get (P::length)), get (P::rate) };
     const RandomSettings settings { (int) get (P::seed), get (P::smooth) / 100.0, get (P::chance) / 100.0, juce::roundToInt (get (P::levels)) };
-    return polarised (randomValue (settings, cyclesAt (clock, moment).passed), get (P::polarity) > 0.5);
+    return polarized (randomValue (settings, cyclesAt (clock, moment).passed), get (P::polarity) > 0.5);
 }
 
 double Plan::envelope (const Source& s, const Now& moment) const

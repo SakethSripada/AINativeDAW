@@ -61,7 +61,7 @@ int ChangeText::trackOf (const Change& c) const
     return track != 0 ? track : ownerOf (now, c.object);
 }
 
-/** Of a clip that is there afterwards. */
+/** Of a clip that is there afterward. */
 std::optional<Ticks> ChangeText::startOf (const Change& c) const
 {
     const auto clip = clips::find (project, c.object.number);

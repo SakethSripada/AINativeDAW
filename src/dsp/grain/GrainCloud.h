@@ -25,7 +25,7 @@ public:
         double speed = 1;                               // of a grain without any shift
         float pitch = 0, pitchSpread = 0;               // semitones; the spread goes both ways
         const MusicalScale* scale = nullptr;            // for the spread, measured from the root; null is free
-        float reverseShare = 0;                         // how many play backwards, 0 to 1
+        float reverseShare = 0;                         // how many play backward, 0 to 1
         float width = 0;                                // 0 to 1
         GrainWindow window;
     };

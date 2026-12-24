@@ -2,7 +2,7 @@
 #include "commands/TrackCommands.h"
 #include "ui/support/Actions.h"
 #include "ui/theme/Icons.h"
-#include "ui/theme/TrackColours.h"
+#include "ui/theme/TrackColors.h"
 
 namespace daw::ui
 {
@@ -62,17 +62,17 @@ void showTrackMenu (Workspace& workspace, int number, std::function<void()> rena
     const auto* t = workspace.scene.track (number);
     if (t == nullptr) return;
 
-    juce::PopupMenu colours;
+    juce::PopupMenu colors;
 
     for (auto& c : trackPalette())
     {
         auto swatch = std::make_unique<juce::DrawableRectangle>();
         swatch->setRectangle (juce::Rectangle<float> (1.0f, 1.0f, 12.0f, 12.0f));
-        swatch->setFill (c.colour);
+        swatch->setFill (c.color);
         juce::PopupMenu::Item item (c.name);
         item.image = std::move (swatch);
-        item.action = [&workspace, number, hex = "#" + c.colour.toDisplayString (false)] { workspace.setProperty (trackRef (number), "colour", hex); };
-        colours.addItem (std::move (item));
+        item.action = [&workspace, number, hex = "#" + c.color.toDisplayString (false)] { workspace.setProperty (trackRef (number), "color", hex); };
+        colors.addItem (std::move (item));
     }
 
     juce::PopupMenu menu;
@@ -80,13 +80,13 @@ void showTrackMenu (Workspace& workspace, int number, std::function<void()> rena
     {
         juce::PopupMenu::Item item (text);
         item.shortcutKeyDescription = shortcutText (a);
-        if (icon != Icon::none) item.image = iconDrawable (icon, colour::text2);
+        if (icon != Icon::none) item.image = iconDrawable (icon, color::text2);
         item.action = std::move (run);
         menu.addItem (std::move (item));
     };
 
     add ("Rename", Action::renameTrack, Icon::pencil, std::move (rename));
-    menu.addSubMenu ("Colour", colours);
+    menu.addSubMenu ("Color", colors);
     add ("Duplicate", Action::duplicateTrack, Icon::copy, [&workspace, number] { workspace.perform<commands::TrackCopy> ({ TrackRef { number }, {} }); });
     if (! t->isGroup) add ("Group", Action::groupTracks, Icon::folder, [&workspace, number] { workspace.perform<commands::TrackGroup> ({ "Group", std::vector { TrackRef { number } } }); });
     menu.addSubMenu ("Automate", automationMenu (workspace, number));

@@ -2,7 +2,7 @@
 #include "UiFixture.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/Surface.h"
-#include "ui/theme/TrackColours.h"
+#include "ui/theme/TrackColors.h"
 #include "ui/controls/Button.h"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -171,7 +171,7 @@ TEST_CASE ("a value fills its field up to a straight end without new pictures", 
     }
 }
 
-TEST_CASE ("a header has no line towards its own panel", "[ui][surface]")
+TEST_CASE ("a header has no line toward its own panel", "[ui][surface]")
 {
     Canvas canvas (1.0f);
     drawRaised (canvas.g, { 10, 10, 100, 27 }, Shade (juce::Colours::grey), size::radiusSheet, topCorners);
@@ -227,10 +227,10 @@ TEST_CASE ("only the wanted corners are round and shapes stay in their area", "[
 TEST_CASE ("a see-through well has one tone", "[ui][surface]")
 {
     Canvas canvas (2.0f);
-    canvas.g.fillAll (colour::panel);
-    drawSunk (canvas.g, { 0.0f, 0.0f, 60.0f, 17.0f }, size::radiusItem, colour::ground.withAlpha (0.55f));
+    canvas.g.fillAll (color::panel);
+    drawSunk (canvas.g, { 0.0f, 0.0f, 60.0f, 17.0f }, size::radiusItem, color::ground.withAlpha (0.55f));
     for (int y = 4; y < 31; ++y) CHECK (canvas.at (60, y) == canvas.at (60, 10));
-    CHECK (canvas.at (60, 33).getBrightness() > colour::panel.getBrightness());        // the light line below it
+    CHECK (canvas.at (60, 33).getBrightness() > color::panel.getBrightness());         // the light line below it
 }
 
 TEST_CASE ("large and small shapes look the same", "[ui][surface]")
@@ -276,8 +276,8 @@ TEST_CASE ("sheet corners cost nothing where nothing changed", "[ui][surface]")
     Canvas corner (1.0f);
     corner.g.fillAll (juce::Colours::white);
     drawSheetCorners (corner.g, { 0, 0, 300, 300 });
-    CHECK (corner.at (0, 0) == colour::ground);
-    CHECK (corner.at (299, 299) == colour::ground);
+    CHECK (corner.at (0, 0) == color::ground);
+    CHECK (corner.at (299, 299) == color::ground);
     CHECK (corner.at (7, 7) == juce::Colours::white);
 }
 
@@ -288,7 +288,7 @@ TEST_CASE ("sheet corners reach every pixel that the sheet touches", "[ui][surfa
     canvas.g.setColour (juce::Colours::white);
     canvas.g.fillRect (juce::Rectangle<float>::leftTopRightBottom (7.0f / 1.5f, 7.0f / 1.5f, 158.0f / 1.5f, 158.0f / 1.5f));
     drawSheetCorners (canvas.g, { 5, 5, 100, 100 });
-    for (int place : { 7, 157 }) CHECK (canvas.at (place, place) == colour::ground);
+    for (int place : { 7, 157 }) CHECK (canvas.at (place, place) == color::ground);
 }
 
 TEST_CASE ("a translucent well is even from top to bottom", "[ui][surface]")
@@ -305,25 +305,25 @@ TEST_CASE ("the record icon is one solid disc", "[ui][surface]")
     canvas.g.setColour (juce::Colours::red);
     drawIcon (canvas.g, Icon::record, { 0, 0, 24, 24 }, 16.0f, true);
     int x = 48;
-    while (canvas.at (x, 48) == juce::Colours::red) ++x;        // out from the centre to the edge
+    while (canvas.at (x, 48) == juce::Colours::red) ++x;        // out from the center to the edge
     CHECK (canvas.at (x + 2, 48).getAlpha() == 0);
     CHECK (x > 60);
 }
 
 TEST_CASE ("text can be read on every surface it is meant for", "[ui][surface]")
 {
-    CHECK (contrast (colour::text3, colour::panel) >= 5.0);
-    CHECK (contrast (colour::text3, colour::raised) >= 4.5);
-    CHECK (contrast (colour::text2, colour::row) >= 5.0);
-    CHECK (contrast (colour::text2, colour::menu) >= 5.0);
-    CHECK (contrast (colour::mutedName, colour::mutedClip) >= 4.2);
+    CHECK (contrast (color::text3, color::panel) >= 5.0);
+    CHECK (contrast (color::text3, color::raised) >= 4.5);
+    CHECK (contrast (color::text2, color::row) >= 5.0);
+    CHECK (contrast (color::text2, color::menu) >= 5.0);
+    CHECK (contrast (color::mutedName, color::mutedClip) >= 4.2);
 
     for (auto& [name, base] : trackPalette())
     {
         CAPTURE (name);
-        const auto& c = TrackColours::of (base);
-        CHECK (contrast (colour::ink, c.base) >= 5.0);
-        CHECK (contrast (colour::ink, shade::of (c.base).bottom) >= 5.0);
+        const auto& c = TrackColors::of (base);
+        CHECK (contrast (color::ink, c.base) >= 5.0);
+        CHECK (contrast (color::ink, shade::of (c.base).bottom) >= 5.0);
         CHECK (contrast (c.mark, c.body) >= 3.75);
     }
 }
@@ -354,8 +354,8 @@ TEST_CASE ("what is on but disabled is quieter than what can be pressed", "[ui][
     };
     CHECK (luminance (faceOf (true, false)) < 0.3 * luminance (faceOf (true, true)));
     CHECK (luminance (faceOf (true, false)) > luminance (faceOf (false, false)));       // and still seen to be on
-    CHECK (contrast (colour::ink, faceOf (true, false)) >= 3.5);
-    CHECK (contrast (colour::textOff, colour::valueOff) >= 2.5);
+    CHECK (contrast (color::ink, faceOf (true, false)) >= 3.5);
+    CHECK (contrast (color::textOff, color::valueOff) >= 2.5);
 }
 
 TEST_CASE ("a call-out hides what is behind it", "[ui][surface]")
@@ -370,5 +370,5 @@ TEST_CASE ("a call-out hides what is behind it", "[ui][surface]")
     outline.addRoundedRectangle (20.0f, 20.0f, 100.0f, 60.0f, look.getCallOutBoxCornerSize (box));
     juce::Image shadow;
     look.drawCallOutBoxBackground (box, canvas.g, outline, shadow);
-    CHECK (canvas.at (70, 50) == colour::menu);
+    CHECK (canvas.at (70, 50) == color::menu);
 }

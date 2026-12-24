@@ -105,7 +105,7 @@ TEST_CASE_METHOD (Beginner, "the hint bar forgets what the pointer has left", "[
     {
         const auto image = picture();
         for (int x = 0; x < image.getWidth(); ++x)
-            for (int y = 0; y < image.getHeight(); ++y) if (image.getPixelAt (x, y) != colour::ground) return false;
+            for (int y = 0; y < image.getHeight(); ++y) if (image.getPixelAt (x, y) != color::ground) return false;
         return true;
     };
 

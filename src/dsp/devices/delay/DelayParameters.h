@@ -37,7 +37,7 @@ inline constexpr std::array<ParameterInfo, numParameters> table
     { "freeze", "Freeze", 0, 1, 0, Unit::none, Scale::linear, switchNames, "Repeats what is in the delay for ever and ignores new sound." },
     { "lowCut", "Low Cut", lowCutOff, 2000, 120, Unit::hertz, Scale::logarithmic, {}, "Thins out the echoes a little more on every repeat; off at 20 Hz." },
     { "highCut", "High Cut", 500, highCutOff, 8000, Unit::hertz, Scale::logarithmic, {}, "Darkens the echoes a little more on every repeat; off at 20 kHz." },
-    { "resonance", "Resonance", 0, 100, 0, Unit::percent, Scale::linear, {}, "Emphasises the echoes around the low and high cut." },
+    { "resonance", "Resonance", 0, 100, 0, Unit::percent, Scale::linear, {}, "Emphasizes the echoes around the low and high cut." },
     { "drive", "Drive", 0, 100, 0, Unit::percent, Scale::linear, {}, "Saturates the echoes so that repeats get warmer and denser." },
     { "diffusion", "Diffusion", 0, 100, 0, Unit::percent, Scale::linear, {}, "Smears the echoes until they blur into a wash." },
     { "modulationRate", "Mod Rate", 0.01f, 10, 0.5f, Unit::hertz, Scale::logarithmic, {}, "Speed of the pitch wobble on the echoes." },

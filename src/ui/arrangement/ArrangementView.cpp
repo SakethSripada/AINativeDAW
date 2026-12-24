@@ -96,14 +96,14 @@ void ArrangementView::showGrid()
 //==============================================================================
 void ArrangementView::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::panel);
+    g.fillAll (color::panel);
     const auto header = getLocalBounds().removeFromTop (size::header);
-    g.setColour (colour::text);
+    g.setColour (color::text);
     drawText (g, "Arrangement", TextStyle::strong, header.withTrimmedLeft (size::inset).withWidth (80));
-    g.setColour (state.grid == 0 ? colour::textOff : colour::text2);
+    g.setColour (state.grid == 0 ? color::textOff : color::text2);
     drawIcon (g, Icon::magnet, magnetArea.toFloat(), 14.0f);
 
-    if (hasFocus) drawPill (g, juce::Rectangle<int> (size::inset, header.getBottom() - 5, 14, 2).toFloat(), colour::on);        // as in the dock's tabs
+    if (hasFocus) drawPill (g, juce::Rectangle<int> (size::inset, header.getBottom() - 5, 14, 2).toFloat(), color::on);         // as in the dock's tabs
 }
 
 void ArrangementView::resized()
@@ -376,7 +376,7 @@ void ArrangementView::showClipMenu (int clip, Ticks at)
         juce::PopupMenu::Item row (text);
         row.shortcutKeyDescription = shortcut;
         row.isEnabled = isEnabled;
-        if (icon != Icon::none) row.image = iconDrawable (icon, colour::text2);
+        if (icon != Icon::none) row.image = iconDrawable (icon, color::text2);
         row.action = std::move (run);
         menu.addItem (std::move (row));
     };
@@ -395,7 +395,7 @@ void ArrangementView::showClipMenu (int clip, Ticks at)
     if (item->audio)
     {
         const auto toggle = [this, clip] (const char* property, bool isOn) { return [=, this] { workspace.setProperty ({ Kind::clip, clip }, property, isOn ? "off" : "on"); }; };
-        add (item->audio->reversed ? "Play forwards" : "Play backwards", {}, Icon::none, toggle ("reverse", item->audio->reversed));
+        add (item->audio->reversed ? "Play forward" : "Play backward", {}, Icon::none, toggle ("reverse", item->audio->reversed));
         add (item->audio->loops ? "Don't loop" : "Loop", {}, Icon::loop, toggle ("loop", item->audio->loops));
         add ("Rename clip", {}, Icon::pencil, [this, clip, name = item->audio->name]
         {

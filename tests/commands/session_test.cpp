@@ -137,7 +137,7 @@ TEST_CASE_METHOD (Fixture, "a script that fails leaves no trace", "[commands]")
     CHECK (contains (errorFrom ("h = track.add('Hat')\nt1.vol = -10\nclip.add(h, at=1, notes='1 7')"), "line 3: clip.add: bar 1 '7'"));
     CHECK (contains (errorFrom ("t1.vol = 40"), "outside -100..6dB"));
     CHECK (contains (errorFrom ("trak.add('Hat')"), "Did you mean track.add"));
-    CHECK (contains (errorFrom ("track.add('Hat', colour=red)"), "it takes name, in, after"));
+    CHECK (contains (errorFrom ("track.add('Hat', color=red)"), "it takes name, in, after"));
     CHECK (contains (errorFrom ("t9.vol = -3\nt1.volume = -3"), "line 2"));
     CHECK (contains (errorFrom ("t1.vol = 3ms"), "not a number in dB"));
     CHECK (session.revision() == revision);

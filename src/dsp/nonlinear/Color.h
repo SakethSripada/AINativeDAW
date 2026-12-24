@@ -10,13 +10,13 @@
 
 namespace daw::dsp
 {
-/** The sound of a circuit around another effect, such as a compressor or an equaliser. A tone at
+/** The sound of a circuit around another effect, such as a compressor or an equalizer. A tone at
     -18 dBFS keeps its level at any drive, so more drive adds harmonics rather than loudness. Iron
-    keeps it to within a decibel from 50 Hz up, and bright does for what it colours: up to an
+    keeps it to within a decibel from 50 Hz up, and bright does for what it colors: up to an
     octave and a half below that, a hard drive takes away up to 4 dB.
 
     The delay is the same for every type. Off gives back the input, delayed, bit for bit. */
-class Colour
+class Color
 {
 public:
     enum class Type

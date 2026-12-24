@@ -25,7 +25,7 @@ bool isSoundFont (const juce::File& file)               { return file.hasFileExt
 /** What an imported sound is owed isn't known, so the pack says where it came from instead. */
 void addOrigin (sampled::PackWriter& pack, const juce::File& file, const std::string& textPath)
 {
-    pack.add (sampled::Credit { file.getFileName().toStdString(), {}, "see the original for its licence", {}, {} }, textPath);
+    pack.add (sampled::Credit { file.getFileName().toStdString(), {}, "see the original for its license", {}, {} }, textPath);
 }
 
 Status import (const std::vector<juce::File>& files, const std::string& name, bool mayReplace)

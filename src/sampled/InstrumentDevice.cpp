@@ -379,7 +379,7 @@ void InstrumentDevice::strike (const NoteEvent& e, int at, double slideFrom, flo
     if (numKeys == keys.size()) noteOff (keys[0].noteId, at);
 
     const double pitch = e.pitch + std::lround (values[transpose]);
-    const float random = values[humanise] * 0.01f, amount = values[dynamics] * 0.01f;
+    const float random = values[humanize] * 0.01f, amount = values[dynamics] * 0.01f;
     const auto number = (std::uint64_t) nextId;
     constexpr float middle = 0.7f;                      // the same with any dynamics
 

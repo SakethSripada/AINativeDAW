@@ -4,10 +4,10 @@
 #include <juce_graphics/juce_graphics.h>
 
 /** How proposed changes look, the same in every view. Each kind has its own sign and line, so
-    that colour isn't needed to tell them apart. */
+    that color isn't needed to tell them apart. */
 namespace daw::ui
 {
-/** The outline: solid mint for added and changed, dashed grey for removed, and dotted for a change
+/** The outline: solid mint for added and changed, dashed gray for removed, and dotted for a change
     that isn't ticked. */
 void drawMarkOutline (juce::Graphics&, juce::Rectangle<float>, Marks::Type, bool isChosen, float radius);
 

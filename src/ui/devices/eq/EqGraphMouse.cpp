@@ -2,7 +2,7 @@
 #include "ui/devices/ParameterText.h"
 #include "ui/support/CanvasDrag.h"
 
-/** What the pointer and the keys do in the graph of an equaliser. */
+/** What the pointer and the keys do in the graph of an equalizer. */
 namespace daw::ui
 {
 using dsp::eq::BandType;
@@ -105,7 +105,7 @@ void EqGraph::mouseDrag (const juce::MouseEvent& e)
         if (! isRealDrag (e) || e.getNumberOfClicks() > 1) return;
         const auto from = e.mouseDownPosition;
 
-        if (const int bin = peakAt (from); bin >= 0) startNewBand (dsp::SpectrumAnalyser::frequencyOf (bin), 0.0, 4.0, from);
+        if (const int bin = peakAt (from); bin >= 0) startNewBand (dsp::SpectrumAnalyzer::frequencyOf (bin), 0.0, 4.0, from);
         else if (isOnCurve (from))                   startNewBand (axis().frequencyAt (from.x), 0.0, 1.0, from);
         if (! grab) return;
         clearPeaks();
@@ -217,6 +217,6 @@ Hint EqGraph::hintAt (juce::Point<int> p, juce::ModifierKeys)
                  { { "Drag", "Move" }, { "Shift", "Fine" }, { "Ctrl", "One direction" }, { "Wheel", "Q" }, { "Alt wheel", "Dynamic range" }, { "Alt press", "Listen" }, { "Double-click", "0 dB" } } };
 
     if (peakAt (p.toFloat()) >= 0) return { "Peak", { { "Drag", "Cut or boost it" } } };
-    return { "Equaliser", { { "Double-click", "Add a band" }, { "Drag the curve", "Add a band" } } };
+    return { "Equalizer", { { "Double-click", "Add a band" }, { "Drag the curve", "Add a band" } } };
 }
 }

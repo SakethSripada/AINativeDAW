@@ -68,8 +68,8 @@ private:
     void showCredits();
     void exportMidi();
     void chooseFileToOpen();
-    void save (bool shouldAskWhere, std::function<void()> afterwards = {});
-    void write (const juce::File&, const std::function<void()>& afterwards);
+    void save (bool shouldAskWhere, std::function<void()> afterward = {});
+    void write (const juce::File&, const std::function<void()>& afterward);
     void afterSavingChanges (std::function<void()>);
     void collectFiles();
     void useCopies (const std::vector<Replacement>&);

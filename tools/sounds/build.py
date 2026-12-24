@@ -35,14 +35,14 @@ def definition_of(name):
         return json.load(file)
 
 
-def add_licences(files, definition, folder):
+def add_licenses(files, definition, folder):
     credits = []
     os.makedirs(os.path.join(folder, "LICENSES"), exist_ok=True)
 
     for name, source in definition["sources"].items():
-        local = files.get(name, source["licenceFile"])
+        local = files.get(name, source["licenseFile"])
         shutil.move(local, os.path.join(folder, "LICENSES", name + ".txt"))
-        credits.append({"work": source["work"], "author": source["author"], "license": source["licence"],
+        credits.append({"work": source["work"], "author": source["author"], "license": source["license"],
                         "source": f"https://github.com/{source['repository']}/tree/{source['commit']}", "licenseFile": f"LICENSES/{name}.txt"})
     return credits
 
@@ -113,7 +113,7 @@ def build(pack, tool, out):
                     file.write(text)
                 sounds.append({"name": sound["name"], "file": sound["name"] + ".sfz", "category": sound["category"], "words": sound["words"]})
 
-        content = {"name": definition["name"], "version": definition["version"], "sounds": sounds, "credits": add_licences(files, definition, made)}
+        content = {"name": definition["name"], "version": definition["version"], "sounds": sounds, "credits": add_licenses(files, definition, made)}
         with open(os.path.join(made, "pack.json"), "w", encoding="utf-8") as file:
             json.dump(content, file, indent=2, ensure_ascii=False)
 

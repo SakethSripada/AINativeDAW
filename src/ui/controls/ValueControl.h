@@ -36,7 +36,7 @@ private:
     double fraction = 0.0, last = 0.0;
 };
 
-/** The behaviour that knobs, faders and number fields share: relative drag, wheel, typing,
+/** The behavior that knobs, faders and number fields share: relative drag, wheel, typing,
     reset and arrow keys. Subclasses only draw.
 
     Every edit is reported as begin, some changes, then end, so the owner can make it one

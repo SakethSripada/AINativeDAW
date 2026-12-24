@@ -43,14 +43,14 @@ int main (int count, char** arguments)
     std::sort (presets.begin(), presets.end(), [] (auto& a, auto& b) { return std::pair (a.category, a.name) < std::pair (b.category, b.name); });
     const auto reports = daw::test::checkAll (presets, 1, audioFolder != juce::File());
     int numFailures = 0;
-    if (! asData) std::printf ("%-40s %-22s %6s %6s %6s %7s %5s %6s %6s\n", "preset", "category", "LUFS", "peak", "DC", "centre", "side", "own", "CPU %");
+    if (! asData) std::printf ("%-40s %-22s %6s %6s %6s %7s %5s %6s %6s\n", "preset", "category", "LUFS", "peak", "DC", "center", "side", "own", "CPU %");
 
     for (auto& r : reports)
     {
         auto& p = r.profile;
         const auto path = daw::test::pathOf (r.preset);
         if (asData) std::printf ("%s\t%.2f\n", path.c_str(), r.correction);
-        else        std::printf ("%-40s %-22s %6.1f %6.1f %6.0f %7.0f %4.0f%% %6.1f %6.2f\n", path.c_str(), r.preset.category.c_str(), p.loudness, p.truePeak, p.dc, p.centre, p.side * 100, r.ownDistance, r.cost * 100);
+        else        std::printf ("%-40s %-22s %6.1f %6.1f %6.0f %7.0f %4.0f%% %6.1f %6.2f\n", path.c_str(), r.preset.category.c_str(), p.loudness, p.truePeak, p.dc, p.center, p.side * 100, r.ownDistance, r.cost * 100);
 
         if (! asData)
             for (auto& f : r.failures)

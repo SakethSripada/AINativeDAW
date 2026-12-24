@@ -97,7 +97,7 @@ SoundIndexPtr scan (std::vector<juce::File> folders, const juce::File& cacheFile
 
     const auto report = [&]
     {
-        organise (index);
+        organize (index);
         if (control.onProgress) control.onProgress (std::make_shared<const SoundIndex> (index));
         lastReport = juce::Time::getMillisecondCounter();
     };
@@ -157,7 +157,7 @@ SoundIndexPtr scan (std::vector<juce::File> folders, const juce::File& cacheFile
     }
 
     if (! unknown.empty() || headers.size() != known.size()) writeCache (cacheFile, headers);
-    organise (index);
+    organize (index);
     index.isComplete = true;
     return std::make_shared<const SoundIndex> (std::move (index));
 }

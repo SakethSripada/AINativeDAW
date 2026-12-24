@@ -5,7 +5,7 @@
 namespace daw::dsp
 {
 /** The saturation inside a feedback loop. Quiet sound passes through untouched at unity
-    gain; above a knee it bends towards a ceiling, which is what lets feedback go over 100%.
+    gain; above a knee it bends toward a ceiling, which is what lets feedback go over 100%.
     Drive lowers the knee and the ceiling.
 
     Antiderivative antialiasing is applied to the difference between output and input rather

@@ -17,7 +17,7 @@ int upAndBack (std::int64_t count, int size)
 }
 
 /** From both ends to the middle. */
-int inwards (int at, int size)      { return at % 2 == 0 ? at / 2 : size - 1 - at / 2; }
+int inward (int at, int size)       { return at % 2 == 0 ? at / 2 : size - 1 - at / 2; }
 
 using Deck = std::array<int, maxPlaces>;
 
@@ -65,8 +65,8 @@ int placeAt (Order order, std::int64_t count, int size, std::uint64_t seed, std:
         case Order::down:       return size - 1 - at;
         case Order::upDown:     return upAndBack (count, size);
         case Order::downUp:     return size - 1 - upAndBack (count, size);
-        case Order::converge:   return inwards (at, size);
-        case Order::diverge:    return inwards (size - 1 - at, size);
+        case Order::converge:   return inward (at, size);
+        case Order::diverge:    return inward (size - 1 - at, size);
         case Order::random:     return std::min (size - 1, (int) ((chance * 0.5f + 0.5f) * (float) size));
         case Order::shuffle:    return shuffled (count, size, seed);
 

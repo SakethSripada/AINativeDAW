@@ -5,8 +5,8 @@
 
 namespace daw::ui
 {
-/** The last seconds of the sound: grey as it came in, and over it in colour as it went out, so
-    that what was taken away stays grey. A line shows by how much the level changed. */
+/** The last seconds of the sound: gray as it came in, and over it in color as it went out, so
+    that what was taken away stays gray. A line shows by how much the level changed. */
 class WaveHistory : public DeviceDisplay
 {
 public:

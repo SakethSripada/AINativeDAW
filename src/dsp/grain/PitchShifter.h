@@ -35,7 +35,7 @@ private:
         Stage stage = Stage::idle;
         int step = 0;                                   // within the stage
         std::int64_t first = 0, reference = 0;          // the newest place allowed, and what it should be like
-        int centre = 0, bestLag = 0;                    // how much earlier than the first
+        int center = 0, bestLag = 0;                    // how much earlier than the first
         float best = -1, later = 0;
         double distance = 0;                            // the result: how far ahead of the reference
     };

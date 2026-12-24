@@ -5,7 +5,7 @@
 
 namespace daw
 {
-/** Lets a project that is only rendered play clips backwards. The engine turns files around
+/** Lets a project that is only rendered play clips backward. The engine turns files around
     itself, but only for projects that play. */
 class ReversedFiles
 {
@@ -16,7 +16,7 @@ public:
 
     /** Takes a while; for a worker. Rendering looks into the files as soon as it is prepared, so
         this has to come first. */
-    Status write (te::Engine&, const std::atomic<bool>& isCancelled);
+    Status write (te::Engine&, const std::atomic<bool>& isCanceled);
 
 private:
     struct File { juce::File source; std::unique_ptr<juce::TemporaryFile> result; };

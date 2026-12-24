@@ -12,7 +12,7 @@ class ToolWindow final : public juce::DocumentWindow
 public:
     /** The content has the size it wants. */
     ToolWindow (const juce::String& title, std::unique_ptr<juce::Component> content, juce::Component* owner, std::function<void()> closed)
-        : DocumentWindow (title, ui::colour::panel, DocumentWindow::closeButton), onClose (std::move (closed))
+        : DocumentWindow (title, ui::color::panel, DocumentWindow::closeButton), onClose (std::move (closed))
     {
         setContentOwned (content.release(), true);
         setUsingNativeTitleBar (true);

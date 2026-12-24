@@ -223,7 +223,7 @@ EnvelopeSettings Patch::envelope (int i, const Destinations& d) const
     e.sustain = (double) levelToGain (at (destination::sustain));
     e.release = samples (destination::release);
 
-    e.attackBend = EnvelopeSettings::analogueAttack + 0.065 * (double) value (p::of (i, p::attackCurve));
+    e.attackBend = EnvelopeSettings::analogAttack + 0.065 * (double) value (p::of (i, p::attackCurve));
     e.fallBend = 5.0 + 0.05 * (double) value (p::of (i, p::decayCurve));
     e.sustainFollow = onePoleCoefficient (0.005, rate);
     return e;

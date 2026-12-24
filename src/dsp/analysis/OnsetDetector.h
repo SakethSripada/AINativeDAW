@@ -31,5 +31,5 @@ float minimumStrength (float sensitivity);
 
 /** Message or background thread. Finds onsets with SuperFlux (Böck and Widmer, DAFx-13), which
     ignores vibrato and swells, then moves each to the sample where the sound begins. */
-RhythmAnalysis analyseRhythm (const SampleBuffer&);
+RhythmAnalysis analyzeRhythm (const SampleBuffer&);
 }

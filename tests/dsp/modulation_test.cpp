@@ -162,7 +162,7 @@ TEST_CASE ("the notches of the phaser are where the theory puts them", "[dsp][mo
     for (int numStages : { 4, 6, 12 })
         for (float back : { 0.0f, 60.0f, 95.0f, -80.0f })
         {
-            auto d = device (Type::phaser, { { "stages", (float) numStages }, { "centre", 1000 }, { "range", 0 }, { "feedback", back } });
+            auto d = device (Type::phaser, { { "stages", (float) numStages }, { "center", 1000 }, { "range", 0 }, { "feedback", back } });
             const double g = std::tan (pi * 1000 / rateOfTests);
 
             for (int k = 0; k < numStages / 2; ++k)
@@ -205,7 +205,7 @@ TEST_CASE ("the flanger cancels at odd multiples of half its rate of delay", "[d
 
 TEST_CASE ("a flanger goes through zero when it may", "[dsp][modulation]")
 {
-    // With both at the same place the two add up, and to either side a high tone is cancelled.
+    // With both at the same place the two add up, and to either side a high tone is canceled.
     auto d = device (Type::flanger, { { "throughZero", 1 }, { "flangerDelay", 2 }, { "depth", 100 }, { "spread", 0 }, { "rate", 1 } });
     const auto input = noise (0.25f, 48000);
     auto audio = input;
@@ -445,7 +445,7 @@ TEST_CASE ("the lows stay still below the low cut", "[dsp][modulation]")
     {
         const auto movement = [t] (float cut)
         {
-            auto d = device (t, { { "lowCut", cut }, { "depth", 100 }, { "rate", 2 }, { "centre", 100 } });
+            auto d = device (t, { { "lowCut", cut }, { "depth", 100 }, { "rate", 2 }, { "center", 100 } });
             auto audio = sine (50, 0.25f, rateOfTests, 96000);
             const auto input = audio;
             run (*d, audio, 512);

@@ -71,7 +71,7 @@ void resize (NoteList& chosen, Ticks by, bool isEnd, Ticks shortest, Ticks patte
     }
 }
 
-void quantise (NoteList& chosen, Ticks grid, Ticks patternLength)
+void quantize (NoteList& chosen, Ticks grid, Ticks patternLength)
 {
     for (auto& n : chosen)
     {

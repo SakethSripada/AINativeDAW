@@ -75,7 +75,7 @@ public:
         Ticks start = 0, end = 0, offset = 0;
         bool mute = false;
         float slot = 0.0f, slots = 1.0f;                // of a summary: its share of the row
-        int colourOf = 0;                               // the track whose colour it has
+        int colorOf = 0;                                // the track whose color it has
         bool isAudio = false;
         Ticks fadeIn = 0, fadeOut = 0;                  // of audio
         daw::takes::Choice take;

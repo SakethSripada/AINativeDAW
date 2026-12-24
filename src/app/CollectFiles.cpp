@@ -33,7 +33,7 @@ Result<std::vector<Replacement>> copyFiles (const std::vector<juce::File>& files
 
 std::vector<Replacement> findFiles (const std::vector<juce::File>& missing, const juce::File& folder, const std::function<bool()>& shouldStop)
 {
-    // How many folders have the same names, counted from the file upwards.
+    // How many folders have the same names, counted from the file upward.
     const auto likeness = [] (juce::File a, juce::File b)
     {
         int count = 0;

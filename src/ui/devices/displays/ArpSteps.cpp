@@ -73,7 +73,7 @@ void ArpSteps::refresh()
 
 void ArpSteps::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::panel);
+    g.fillAll (color::panel);
 
     for (int i = 0; i < numCells(); ++i)
     {
@@ -81,8 +81,8 @@ void ArpSteps::paint (juce::Graphics& g)
 
         if (i == (int) steps.size())
         {
-            if (hovered == i) fillRounded (g, box.toFloat(), colour::control, size::radiusItem);
-            g.setColour (hovered == i ? colour::text : colour::emptyMark);
+            if (hovered == i) fillRounded (g, box.toFloat(), color::control, size::radiusItem);
+            g.setColour (hovered == i ? color::text : color::emptyMark);
             drawText (g, "+", TextStyle::strong, box, juce::Justification::centred);
             continue;
         }
@@ -90,14 +90,14 @@ void ArpSteps::paint (juce::Graphics& g)
         const auto& s = steps[(std::size_t) i];
         const bool isPlayed = s.kind != Kind::rest && s.kind != Kind::tie;
         const float chance = 0.35f + 0.65f * s.chance;
-        drawStep (g, box.toFloat(), { .colour = device.colour().interpolatedWith (colour::panel, 1.0f - chance), .velocity = isPlayed ? juce::jlimit (1, 127, juce::roundToInt (s.velocity * 100.0f)) : 0,
+        drawStep (g, box.toFloat(), { .color = device.color().interpolatedWith (color::panel, 1.0f - chance), .velocity = isPlayed ? juce::jlimit (1, 127, juce::roundToInt (s.velocity * 100.0f)) : 0,
                                       .repeats = s.times, .isEvenBeat = i / 4 % 2 == 0, .isHovered = hovered == i });
 
-        if (s.kind == Kind::tie) drawPill (g, juce::Rectangle<float> ((float) box.getWidth() + 2.0f, 4.0f).withCentre (box.toFloat().getCentre().translated (-3.0f, 0.0f)), device.colour().interpolatedWith (colour::panel, 0.3f));
+        if (s.kind == Kind::tie) drawPill (g, juce::Rectangle<float> ((float) box.getWidth() + 2.0f, 4.0f).withCentre (box.toFloat().getCentre().translated (-3.0f, 0.0f)), device.color().interpolatedWith (color::panel, 0.3f));
         if (playing == i + 1)    drawSolidRing (g, box.toFloat(), size::radiusItem);
 
         if (box.getWidth() < 14) continue;
-        g.setColour (colour::ink);
+        g.setColour (color::ink);
         auto label = box.reduced (1, 3);
         if (s.octave != 0 && isPlayed) drawText (g, (s.octave > 0 ? "+" : "") + juce::String (s.octave), TextStyle::tight, label.removeFromBottom (24).removeFromTop (12), juce::Justification::centred);
         if (s.kind == Kind::chord) drawText (g, "C", TextStyle::smallStrong, box.withTrimmedTop (box.getHeight() - 16), juce::Justification::centred);

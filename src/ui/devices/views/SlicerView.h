@@ -24,7 +24,7 @@ public:
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
 
 private:
-    std::shared_ptr<const dsp::SliceSource> source;         // null until the sample has been analysed
+    std::shared_ptr<const dsp::SliceSource> source;         // null until the sample has been analyzed
     dsp::SliceList slices;
     std::string editText;
     dsp::SliceEdits edits;

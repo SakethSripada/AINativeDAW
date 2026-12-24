@@ -95,7 +95,7 @@ TEST_CASE_METHOD (Fixture, "a groove is taken from a clip and played by another"
 
 TEST_CASE_METHOD (Fixture, "note tools as commands", "[commands][writing]")
 {
-    run ("k = track.add('Keys'); p = pattern.add(k, len=1bar, notes='C4@1.1:1 E4@2.9:1'); notes.quantise(p, grid=1, strength=50%)");
+    run ("k = track.add('Keys'); p = pattern.add(k, len=1bar, notes='C4@1.1:1 E4@2.9:1'); notes.quantize(p, grid=1, strength=50%)");
     CHECK (get ("pat1.notes") == "C4@1.05:1 E4@2.95:1");
 
     run ("notes.set(pat1, 'A3@1:1 F3@3:1'); song.key = Am; notes.chord(pat1, inKey=on)");

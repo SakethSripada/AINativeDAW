@@ -137,7 +137,7 @@ void MixerStrip::paintSends (juce::Graphics& g, const StripLayout& l)
 
         if (to == channel)
         {
-            g.setColour (colour::text2);
+            g.setColour (color::text2);
             drawText (g, widthMode == StripWidth::narrow ? letter : letter + " in", TextStyle::small, text);
             continue;
         }
@@ -145,10 +145,10 @@ void MixerStrip::paintSends (juce::Graphics& g, const StripLayout& l)
         const auto* send = sendTo (to);
         const bool isOn = send != nullptr && send->isActive;
         const auto cell = box.reduced (1, 0).toFloat();
-        if (send == nullptr && isOver) fillRounded (g, cell, colour::wellHover, size::radiusItem);
-        if (send != nullptr) drawValue (g, cell, std::round ((float) LevelScale::fractionOf (send->level) * cell.getWidth()), ! isOn ? colour::valueOff : isOver ? colour::valueHover : colour::value, size::radiusItem);
+        if (send == nullptr && isOver) fillRounded (g, cell, color::wellHover, size::radiusItem);
+        if (send != nullptr) drawValue (g, cell, std::round ((float) LevelScale::fractionOf (send->level) * cell.getWidth()), ! isOn ? color::valueOff : isOver ? color::valueHover : color::value, size::radiusItem);
 
-        g.setColour (isOn ? colour::text : isOver ? colour::text2 : colour::textOff);
+        g.setColour (isOn ? color::text : isOver ? color::text2 : color::textOff);
         const bool isWide = widthMode == StripWidth::wide && target != nullptr;
         const auto value = send == nullptr ? juce::String ("off") : juce::String (juce::roundToInt (send->level)).replace ("-", juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92")));
         const auto name = isWide ? target->name : letter;
@@ -158,7 +158,7 @@ void MixerStrip::paintSends (juce::Graphics& g, const StripLayout& l)
 
         // Before the fader: a dot after the name.
         if (send != nullptr && send->isBeforeFader)
-            drawDot (g, { (float) namePlace.getX() + juce::jmin (textWidth (name, TextStyle::small), (float) namePlace.getWidth()) + 5.0f, cell.getCentreY() }, 4.0f, isOn ? colour::on : colour::textOff);
+            drawDot (g, { (float) namePlace.getX() + juce::jmin (textWidth (name, TextStyle::small), (float) namePlace.getWidth()) + 5.0f, cell.getCentreY() }, 4.0f, isOn ? color::on : color::textOff);
     }
 }
 }

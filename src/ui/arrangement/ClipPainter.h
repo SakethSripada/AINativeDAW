@@ -2,7 +2,7 @@
 
 #include "ui/arrangement/ArrangementLayout.h"
 #include "ui/support/Waveforms.h"
-#include "ui/theme/TrackColours.h"
+#include "ui/theme/TrackColors.h"
 
 namespace daw::ui
 {

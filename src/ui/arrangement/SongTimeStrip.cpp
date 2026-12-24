@@ -74,7 +74,7 @@ std::optional<SongTimeStrip::Mark> SongTimeStrip::markAt (juce::Point<int> p) co
 //==============================================================================
 void SongTimeStrip::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::recess);
+    g.fillAll (color::recess);
     const auto [low, high] = std::minmax_element (tempos().begin(), tempos().end(), [] (auto& a, auto& b) { return a.bpm < b.bpm; });
     const auto yOf = [&, least = low->bpm, most = high->bpm] (double bpm) { return most > least ? juce::jmap ((float) bpm, (float) least, (float) most, (float) height - 3.5f, 4.5f) : (float) height - 3.5f; };
     const auto right = (float) getWidth();
@@ -89,14 +89,14 @@ void SongTimeStrip::paint (juce::Graphics& g)
         line.lineTo (juce::jmax (x, end), yOf (t.glides ? tempos()[i + 1].bpm : t.bpm));
     }
 
-    g.setColour (colour::thumb);
+    g.setColour (color::thumb);
     g.strokePath (line, juce::PathStrokeType (1.5f));
 
     for (auto& m : marks())
     {
         if (! m.area.intersects (g.getClipBounds())) continue;
-        fillRounded (g, m.area.toFloat(), m.isMeter ? colour::raised : colour::section, size::radiusItem);
-        g.setColour (colour::text);
+        fillRounded (g, m.area.toFloat(), m.isMeter ? color::raised : color::section, size::radiusItem);
+        g.setColour (color::text);
         drawText (g, m.text, TextStyle::smallStrong, m.area, juce::Justification::centred);
     }
 }
@@ -147,7 +147,7 @@ void SongTimeStrip::dragTo (const juce::MouseEvent& e)
         }
         else
         {
-            // Between its neighbours, so that a glide never turns around.
+            // Between its neighbors, so that a glide never turns around.
             const auto first = dragged[pressed->index - 1].at + 1, last = pressed->index + 1 < dragged.size() ? dragged[pressed->index + 1].at - 1 : std::numeric_limits<Ticks>::max();
             mark.at = juce::jlimit (first, last, scene.bars().snap (wanted, e.mods.isAltDown() ? 0 : state.step (workspace.scene.bar())));
         }
@@ -247,7 +247,7 @@ void SongTimeStrip::showMenu (const Mark& mark)
     const auto add = [&] (const char* text, Icon icon, std::function<void()> run, bool isEnabled = true)
     {
         juce::PopupMenu::Item row { juce::String (text) };
-        row.image = iconDrawable (icon, colour::text2);
+        row.image = iconDrawable (icon, color::text2);
         row.isEnabled = isEnabled;
         row.action = std::move (run);
         menu.addItem (std::move (row));

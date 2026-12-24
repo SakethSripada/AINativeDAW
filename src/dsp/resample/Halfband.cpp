@@ -24,7 +24,7 @@ void HalfbandFir::reset()
 
 void HalfbandFir::filter (const float* newest, float* output, int numSamples) const
 {
-    // Looping over samples inside the loop over taps vectorises without reordering any
+    // Looping over samples inside the loop over taps vectorizes without reordering any
     // sum, so the result doesn't depend on the block size.
     const int count = (int) taps.size();
     std::fill_n (output, numSamples, 0.0f);
@@ -43,7 +43,7 @@ void HalfbandFir::filter (const float* newest, float* output, int numSamples) co
 void HalfbandFir::up (const float* const* input, float* const* output, int numInput)
 {
     const auto history = taps.size() - 1;
-    const auto centre = taps.size() / 2 - 1;
+    const auto center = taps.size() / 2 - 1;
 
     for (std::size_t c = 0; c < channels.size(); ++c)
     {
@@ -55,7 +55,7 @@ void HalfbandFir::up (const float* const* input, float* const* output, int numIn
         for (int n = 0; n < numInput; ++n)
         {
             output[c][2 * n] = scratch[(std::size_t) n];
-            output[c][2 * n + 1] = newest[n - (int) centre];
+            output[c][2 * n + 1] = newest[n - (int) center];
         }
 
         std::copy_n (buffer.data() + numInput, history, buffer.data());
@@ -65,7 +65,7 @@ void HalfbandFir::up (const float* const* input, float* const* output, int numIn
 void HalfbandFir::down (const float* const* input, float* const* output, int numOutput)
 {
     const auto history = taps.size() - 1;
-    const auto centre = taps.size() / 2;
+    const auto center = taps.size() / 2;
 
     for (std::size_t c = 0; c < channels.size(); ++c)
     {
@@ -83,7 +83,7 @@ void HalfbandFir::down (const float* const* input, float* const* output, int num
         filter (newestEven, scratch.data(), numOutput);
 
         for (int n = 0; n < numOutput; ++n)
-            output[c][n] = 0.5f * (scratch[(std::size_t) n] + newestOdd[n - (int) centre]);
+            output[c][n] = 0.5f * (scratch[(std::size_t) n] + newestOdd[n - (int) center]);
 
         std::copy_n (even.data() + numOutput, history, even.data());
         std::copy_n (odd.data() + numOutput, history, odd.data());

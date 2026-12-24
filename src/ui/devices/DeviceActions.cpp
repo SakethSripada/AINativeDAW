@@ -109,7 +109,7 @@ void showDeviceMenu (Workspace& w, int device)
     {
         juce::PopupMenu::Item item (text);
         item.shortcutKeyDescription = shortcut;
-        if (icon != Icon::none) item.image = iconDrawable (icon, colour::text2);
+        if (icon != Icon::none) item.image = iconDrawable (icon, color::text2);
         item.action = std::move (run);
         menu.addItem (std::move (item));
     };

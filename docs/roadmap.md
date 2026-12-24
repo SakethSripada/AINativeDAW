@@ -49,14 +49,14 @@ that can be used.
 - [ ] Warp markers on the waveform, bars of three beats, and stretching for drums and voice
 - [ ] Pitch correction, harmonies and vocoder
 - [ ] Choosing between takes, freeze and bounce, and MIDI controller mapping
-- [ ] Synth: a third oscillator, sample and grain oscillators, analogue filters
+- [ ] Synth: a third oscillator, sample and grain oscillators, analog filters
 - [x] Bit reduction and frequency shifting
 - [ ] Convolution, shimmer and tape wear
 
 ## 4. Mixing, remixing and a first release
 
 - [ ] Compressors and limiters with character, resonance suppression, matched comparison, meters
-- [ ] Electric piano, organ, mallets, strings and an FM synth, all modelled
+- [ ] Electric piano, organ, mallets, strings and an FM synth, all modeled
 - [ ] Mashups: matching key and beat, and stem separation if a model with suitable licensing can be found
 - [ ] Sound packs to download
 - [ ] Installers, connecting an agent from inside the application, templates, and MP3
@@ -69,4 +69,4 @@ that can be used.
 - [ ] Finding a preset or settings that match a given sound
 - [ ] A clip launcher, and MIDI clock and notes to hardware
 
-VST2 is not planned: its licence is no longer available.
+VST2 is not planned: its license is no longer available.

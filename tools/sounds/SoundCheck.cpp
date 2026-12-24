@@ -130,7 +130,7 @@ Heard listen (const StereoAudio& a, int key, double held)
 std::string presetText (const sampled::Sound& sound)
 {
     const auto known = std::string_view ("keys bass strings brass bell lead pad pluck drum fx texture vocal").find (sound.category) != std::string_view::npos;
-    return "device = instrument\ncategory = " + (known ? sound.category : std::string ("keys")) + "\nsound = " + sound.id + "\nhumanise = 0%\n";
+    return "device = instrument\ncategory = " + (known ? sound.category : std::string ("keys")) + "\nsound = " + sound.id + "\nhumanize = 0%\n";
 }
 }
 

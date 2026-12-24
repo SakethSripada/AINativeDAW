@@ -23,7 +23,7 @@ ValueSpec ValueSpec::pan (juce::String name)
     s.print = [] (double v)
     {
         const int side = juce::roundToInt (std::abs (v));
-        return side == 0 ? juce::String ("Centre") : juce::String (side) + (v < 0 ? " L" : " R");
+        return side == 0 ? juce::String ("Center") : juce::String (side) + (v < 0 ? " L" : " R");
     };
 
     s.read = [] (const juce::String& t) -> std::optional<double>
@@ -226,7 +226,7 @@ void ValueControl::closeEditor (bool shouldKeep)
 
         if (! v)
         {
-            editor->setColour (juce::TextEditor::focusedOutlineColourId, colour::record);
+            editor->setColour (juce::TextEditor::focusedOutlineColourId, color::record);
             editor->repaint();
             if (editor->hasKeyboardFocus (false)) return;
         }

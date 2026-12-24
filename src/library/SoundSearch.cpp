@@ -106,7 +106,7 @@ std::vector<Value> mostCommon (const std::map<Value, int>& counts, std::size_t m
 }
 }
 
-void organise (SoundIndex& index)
+void organize (SoundIndex& index)
 {
     index.byType.clear();
     index.tree.clear();
@@ -125,7 +125,7 @@ void organise (SoundIndex& index)
         if (parent != root)
             for (auto& name : juce::StringArray::fromTokens (parent.getRelativePathFrom (root), "/\\", {}))
             {
-                // Its neighbours come one after another, so it is nearly always the last.
+                // Its neighbors come one after another, so it is nearly always the last.
                 auto next = std::find_if (place->directories.rbegin(), place->directories.rend(), [&] (auto& d) { return d.name == name; });
                 place = next != place->directories.rend() ? &*next : &place->directories.emplace_back (Directory { name, {}, {}, 0 });
                 ++place->count;

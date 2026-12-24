@@ -1,7 +1,7 @@
 #pragma once
 
 /** Path data of the Lucide icons that are used, on a 24 unit grid drawn with 2 unit strokes.
-    ISC licence, some from Feather under MIT: see assets/icons/LUCIDE-LICENSE.txt. */
+    ISC license, some from Feather under MIT: see assets/icons/LUCIDE-LICENSE.txt. */
 namespace daw::ui::lucide
 {
 inline constexpr const char* skipBack = "M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z M3 20V4z";

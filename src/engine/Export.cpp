@@ -22,7 +22,7 @@ juce::AudioFormat& writerFor (te::Engine& engine, te::RenderFormat format)
     return format == te::RenderFormat::wav ? *formats.getWavFormat() : format == te::RenderFormat::aiff ? *formats.getAiffFormat() : *formats.getFlacFormat();
 }
 
-const Error cancelled { "cancelled" };
+const Error canceled { "canceled" };
 
 /** Or what rings on after a range would have the next section of the song in it. */
 void removeClipsAfter (te::Edit& edit, te::TimePosition end)
@@ -132,7 +132,7 @@ std::vector<te::Track*> Export::audibleTracks() const
 
 Status Export::renderNow()
 {
-    if (auto status = reversed.write (copy->edit().engine, isCancelled); ! status) return status;
+    if (auto status = reversed.write (copy->edit().engine, isCanceled); ! status) return status;
     devices::waitForSamples (copy->edit());
 
     const bool wantsMix = options.files != ExportOptions::Files::tracks, wantsTracks = options.files != ExportOptions::Files::mix;
@@ -238,17 +238,17 @@ Result<float> Export::render (te::RenderSpecification spec, const juce::File& de
         if (spec.includeTails || spec.wrapRemainder) job->params.endAllowance = te::TimeDuration::fromSeconds (te::renderTailAllowanceSeconds);
         muter = std::make_unique<te::ScopedTrackMuter> (edit, job->tracksToMute);
         task = std::make_unique<te::Renderer::RenderTask> ("Export", job->params, &passProgress, nullptr);
-        task->setCancellationCheck ([this] { return isCancelled.load(); });
+        task->setCancellationCheck ([this] { return isCanceled.load(); });
     });
 
     if (task != nullptr)
-        while (! isCancelled && task->runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {}
+        while (! isCanceled && task->runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {}
 
     if (task != nullptr) problem = task->errorMessage;
     const float peak = task != nullptr ? task->params.resultMagnitude : 0.0f;
     const bool isTidied = te::callBlockingCatching ([&] { task.reset(); muter.reset(); stem.reset(); });
 
-    if (isCancelled || ! isPrepared || ! isTidied) return cancelled;
+    if (isCanceled || ! isPrepared || ! isTidied) return canceled;
     if (problem.isNotEmpty()) return Error { problem.toStdString() };
 
     ++passesDone;

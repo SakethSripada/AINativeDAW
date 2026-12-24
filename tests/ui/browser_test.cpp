@@ -236,7 +236,7 @@ TEST_CASE ("a sound dropped on a step row replaces what the row plays in one ste
 
     f.dropOn (steps, { 40, StepLayout::rowHeight / 2 }, { sound });
     CHECK (f.instruments (1) == std::vector<std::string> { "sampler" });
-    CHECK (f.session.project().devicesOn (trackRef (1)).size() >= 2);        // the equaliser stayed
+    CHECK (f.session.project().devicesOn (trackRef (1)).size() >= 2);        // the equalizer stayed
 
     auto* sampler = f.session.project().devicesOn (trackRef (1)).front();
     const auto device = "d" + std::to_string (Project::numberOf (sampler->state));

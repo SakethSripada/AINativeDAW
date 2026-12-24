@@ -8,8 +8,8 @@ namespace daw::dsp
 {
 /** Distortion with first-order antiderivative antialiasing.
 
-    Differencing the antiderivative averages neighbouring samples, which delays the signal by
-    half a sample and dulls it. The one-pole filter afterwards undoes both: up to 20 kHz at a
+    Differencing the antiderivative averages neighboring samples, which delays the signal by
+    half a sample and dulls it. The one-pole filter afterward undoes both: up to 20 kHz at a
     rate of 48 kHz the result is within 0.8 dB of flat.
 
     On a 200 Hz note with 18 dB of drive, aliases are below -90 dB for the soft and tube curves

@@ -21,7 +21,7 @@ void SidechainChoice::refresh()
     if (tracks != shownTracks || names != shownNames)
     {
         std::vector<Dropdown::Item> items { { none, "None" } };
-        for (std::size_t i = 0; i < tracks.size(); ++i) items.push_back ({ tracks[i], names[i], device.workspace.scene.track (tracks[i])->colour, i == 0 });
+        for (std::size_t i = 0; i < tracks.size(); ++i) items.push_back ({ tracks[i], names[i], device.workspace.scene.track (tracks[i])->color, i == 0 });
         dropdown.setItems (std::move (items));
         shownTracks = std::move (tracks);
         shownNames = std::move (names);

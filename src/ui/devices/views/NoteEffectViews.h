@@ -74,10 +74,10 @@ private:
     ScaleDisplay map { device };
 };
 
-class HumaniseView final : public NoteEffectView
+class HumanizeView final : public NoteEffectView
 {
 public:
-    explicit HumaniseView (std::unique_ptr<ShownDevice>);
+    explicit HumanizeView (std::unique_ptr<ShownDevice>);
 
     int idealWidth() const override         { return 420; }
     void resized() override;

@@ -40,7 +40,7 @@ void SampleView::draw (juce::Graphics& g)
 {
     if (sample != nullptr) return drawSample (g, waveform);
 
-    g.setColour (state == State::failed ? colour::meterHigh : colour::text3);
+    g.setColour (state == State::failed ? color::meterHigh : color::text3);
     const auto text = state == State::loading ? juce::String ("Loading...")
                       : state == State::failed ? problem : juce::String ("Drop a sample here, or click to choose one");
     drawText (g, text, TextStyle::body, getLocalBounds().reduced (10, 0), juce::Justification::centred);
@@ -50,7 +50,7 @@ void SampleView::paintOverChildren (juce::Graphics& g)
 {
     if (playhead > 0.0f)
     {
-        g.setColour (colour::select);
+        g.setColour (color::select);
         g.fillRect (xOf (playhead) - 0.5f, 0.0f, 1.0f, (float) getHeight() - 1.0f);
     }
 
@@ -104,8 +104,8 @@ void SampleBar::resized()
 
 void SampleBar::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::panel);
-    g.setColour (shown.isEmpty() ? colour::text3 : colour::text);
+    g.fillAll (color::panel);
+    g.setColour (shown.isEmpty() ? color::text3 : color::text);
     drawText (g, shown.isEmpty() ? "No sample" : shown, TextStyle::strong, getLocalBounds().withTrimmedRight (load.getWidth() + 26));
 }
 }

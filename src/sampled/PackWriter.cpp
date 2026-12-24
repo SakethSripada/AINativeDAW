@@ -82,10 +82,10 @@ void PackWriter::add (Sound s, const std::string& path)
                 + ", \"category\": " + inJson (s.category) + ", \"words\": " + inJson (s.words) + " }";
 }
 
-void PackWriter::add (Credit c, const std::string& licencePath)
+void PackWriter::add (Credit c, const std::string& licensePath)
 {
     credits += (credits.empty() ? "" : ",") + ("\n    { \"work\": " + inJson (c.work)) + ", \"author\": " + inJson (c.author)
-                 + ", \"license\": " + inJson (c.licence) + ", \"source\": " + inJson (c.source) + ", \"licenseFile\": " + inJson (licencePath) + " }";
+                 + ", \"license\": " + inJson (c.license) + ", \"source\": " + inJson (c.source) + ", \"licenseFile\": " + inJson (licensePath) + " }";
 }
 
 Result<std::string> PackWriter::finish()

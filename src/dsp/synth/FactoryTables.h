@@ -32,7 +32,7 @@ public:
     /** Frames of the first table. */
     enum BasicShape { saw, square, triangle, sine };
 
-    /** The rate at which noise loops have their intended colour. */
+    /** The rate at which noise loops have their intended color. */
     static constexpr double noiseRate = 96000;
 
     static const FactoryTables& shared();

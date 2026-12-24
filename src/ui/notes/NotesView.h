@@ -43,7 +43,7 @@ private:
     Dropdown laneChoice { "Track" }, snapChoice { "Grid" }, keyChoice { "Key" };
     Segmented tools;
     Button fold { "Fold to scale", Icon::none, "Fold to scale", Button::Face::solid }, ghosts { "Show other tracks", Icon::none, "Ghosts", Button::Face::solid },
-           quantise { "Quantise", Icon::none, "Quantise", Button::Face::solid },
+           quantize { "Quantize", Icon::none, "Quantize", Button::Face::solid },
            noteTools { "Note tools", Icon::none, "Tools", Button::Face::solid };
     SwingButton swing;
     NotesCanvas canvas;

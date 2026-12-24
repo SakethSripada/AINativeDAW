@@ -49,7 +49,7 @@ void LinearPhaseEq::prepare (double newRate, int kernelLength)
         window[(std::size_t) i] = (float) (bessel0 (beta * std::sqrt (1.0 - x * x)) / bessel0 (beta));
     }
 
-    // The tap at half a length either side of the centre has one partner, so it would tilt
+    // The tap at half a length either side of the center has one partner, so it would tilt
     // the phase.
     window[0] = 0;
     built = {};

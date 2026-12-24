@@ -28,7 +28,7 @@ SoundProfile measure (const Audio& audio)                       { return profile
 SoundSpectra spectra (const Audio& audio)                       { return { audio, audio, rate, measure (audio).loudness }; }
 }
 
-TEST_CASE ("a sound's pitch, level and centre are measured", "[profile]")
+TEST_CASE ("a sound's pitch, level and center are measured", "[profile]")
 {
     const auto p = measure (make (2, [] (double t) { return 0.1 * sine (440, t); }));
     REQUIRE (p.pitch);
@@ -38,8 +38,8 @@ TEST_CASE ("a sound's pitch, level and centre are measured", "[profile]")
     CHECK (p.crest == Approx (3.01).margin (0.05));
     CHECK (p.dc < -90);
     CHECK (p.strongestPartial == Approx (440).margin (1.5));
-    CHECK (p.centre == Approx (440).epsilon (0.12));
-    CHECK (p.centreAt[2] == Approx (440).epsilon (0.02));
+    CHECK (p.center == Approx (440).epsilon (0.12));
+    CHECK (p.centerAt[2] == Approx (440).epsilon (0.02));
     CHECK (p.end > -22);
 }
 
@@ -64,11 +64,11 @@ TEST_CASE ("movement has a rate and a depth", "[profile]")
 
     const auto still = measure (make (3, [] (double t) { return 0.3 * sine (1000, t); }));
     CHECK (still.levelMovement.depth < 0.1f);
-    CHECK (still.centreMovement.depth < 0.02f);
+    CHECK (still.centerMovement.depth < 0.02f);
 
     const auto sweeping = measure (make (3, [] (double t) { return 0.3 * std::sin (2.0 * std::numbers::pi * 1000.0 * t - 80.0 * std::cos (2.0 * std::numbers::pi * 2.0 * t)); }));
-    CHECK (sweeping.centreMovement.rate == Approx (2).margin (0.1));
-    CHECK (sweeping.centreMovement.depth > 0.3f);
+    CHECK (sweeping.centerMovement.rate == Approx (2).margin (0.1));
+    CHECK (sweeping.centerMovement.depth > 0.3f);
 }
 
 TEST_CASE ("faults are found: DC, clicks, and sound that mono loses", "[profile]")
@@ -98,7 +98,7 @@ TEST_CASE ("silence and very short sounds are measured without harm", "[profile]
     CHECK (! silent.pitch);
     CHECK (silent.loudness <= -100);
     CHECK (silent.clicks.empty());
-    CHECK (std::isfinite (measure (Audio (10, 0.5f)).centre));
+    CHECK (std::isfinite (measure (Audio (10, 0.5f)).center));
     CHECK (std::isfinite (measure ({}).loudness));
 }
 

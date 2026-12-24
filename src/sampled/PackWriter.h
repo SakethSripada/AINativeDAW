@@ -22,7 +22,7 @@ public:
 
     /** Its paths are the ones given to write(). Anything else in it is as in a finished pack. */
     void add (Sound, const std::string& path);
-    void add (Credit, const std::string& licencePath);
+    void add (Credit, const std::string& licensePath);
 
     /** Gives the pack's id. */
     Result<std::string> finish();

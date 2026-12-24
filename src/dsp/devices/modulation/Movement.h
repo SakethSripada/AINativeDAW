@@ -71,7 +71,7 @@ public:
         {
             points[3][i] = next[i] + offsets[i] * share;
 
-            // The cubic through the two middle points whose slopes there are those of their neighbours.
+            // The cubic through the two middle points whose slopes there are those of their neighbors.
             const double from = points[1][i], to = points[2][i];
             const double leaving = 0.5 * (to - points[0][i]), arriving = 0.5 * (points[3][i] - from);
             curves[i] = { from, leaving, 3.0 * (to - from) - 2.0 * leaving - arriving, 2.0 * (from - to) + leaving + arriving };

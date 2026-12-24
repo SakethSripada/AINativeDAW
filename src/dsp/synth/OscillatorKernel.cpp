@@ -29,7 +29,7 @@ float warpShape (Warp warp, float amount, double harmonicsBelowLimit)
         case Warp::asymmetry:   return bend();
         case Warp::bendMinus:   return -bend();
         case Warp::pulseWidth:  return faster (1.0f / (1.0f - 0.97f * amount));
-        case Warp::quantise:    return std::exp2 (9.0f - 8.0f * amount);
+        case Warp::quantize:    return std::exp2 (9.0f - 8.0f * amount);
         case Warp::fold:        return 1.0f + 7.0f * amount;
         case Warp::mirror:
         case Warp::off:         break;
@@ -61,7 +61,7 @@ WarpBandwidth warpBandwidth (Warp warp, float shape)
             return { 2.0 * k - 1.0 };
         }
 
-        case Warp::quantise:
+        case Warp::quantize:
         case Warp::off:         break;
     }
 

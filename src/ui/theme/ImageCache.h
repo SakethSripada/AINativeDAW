@@ -14,7 +14,7 @@ class ImageCache final : private juce::DeletedAtShutdown
 {
 public:
     enum class Kind { corners, masks, caps, raised, sunk, step, dot, knob, faderCap };
-    using Look = std::array<juce::uint32, 5>;       // colours and states, whatever tells two apart
+    using Look = std::array<juce::uint32, 5>;       // colors and states, whatever tells two apart
     using Parts = std::array<juce::Image, 4>;       // most kinds use the first only
 
     static constexpr int capacity = 256;

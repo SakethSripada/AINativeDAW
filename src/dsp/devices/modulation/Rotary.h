@@ -11,7 +11,7 @@
 namespace daw::dsp::modulation
 {
 /** A speaker cabinet in which a horn for the highs and a drum for the lows turn, each at its own
-    speed, in front of two microphones. What turns towards a microphone is higher, louder and
+    speed, in front of two microphones. What turns toward a microphone is higher, louder and
     brighter there. Some of it arrives later, off the walls. */
 class Rotary final : public Movement
 {

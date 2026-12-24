@@ -32,7 +32,7 @@ FilterFamily familyOf (FilterType);
 /** The numbers the kernel ramps between. */
 FilterValues designFilter (FilterType, const FilterSettings&, double sampleRate);
 
-/** One filter of one voice: its state, and the ramp towards its current settings. Voices take
+/** One filter of one voice: its state, and the ramp toward its current settings. Voices take
     a lane each and are filtered in batches, unlike dsp::VoiceFilter, which works alone. */
 class LaneFilter
 {

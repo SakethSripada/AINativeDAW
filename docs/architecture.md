@@ -102,7 +102,7 @@ knows; without one it gets a list of its parameters. Drawings read what the audi
 publishes through the device's meters and `AudioTap`, only while they are showing. The engine
 owns the windows of plugins (`PluginWindow.h`) and closes them before it deletes the plugin.
 
-`theme/Theme.h` holds colours, sizes and radii, and `theme/Surface.h` the shapes made of them:
+`theme/Theme.h` holds colors, sizes and radii, and `theme/Surface.h` the shapes made of them:
 raised things to press, sunk things that hold a value, sheets with gutters between them. Views
 draw only with these. What is drawn by the hundred is copied from small pictures in a bounded
 cache (`ImageCache.h`), and `PixelGrid` keeps lines on whole pixels at 125 and 150 %.
@@ -173,7 +173,7 @@ Devices are built from shared blocks in `src/dsp`, which are tested by themselve
   below. Use one for each band.
 - `filter/Crossover` splits into 2 to 6 bands that add up flat. `filter/HilbertPair` is for shifting
   frequencies, and `filter/DcBlocker` goes after uneven saturation.
-- `nonlinear/Colour` adds the harmonics of a tube, a diode, a transformer or only of the highs. Its
+- `nonlinear/Color` adds the harmonics of a tube, a diode, a transformer or only of the highs. Its
   latency is the same for every type, and the device must report it.
 - `spectral/StagedConvolver` plays long responses without delay. Make its `ConvolutionKernel` on the
   message thread or a worker. `spectral/MatrixConvolver` is for filters that change all the time.
@@ -183,8 +183,8 @@ Devices are built from shared blocks in `src/dsp`, which are tested by themselve
 - `grain/GrainCloud` plays grains from a `LiveRecording` or a `RecordedSample`. `grain/PitchShifter`
   works a sample at a time, so it can sit in a feedback loop.
 - `core/MusicalScale` is the table of scales and chords.
-- `analysis` finds onsets, beats and the key. `audio::analyse` (`src/audio/FileAnalysis.h`) does that
-  for a file and remembers the last 64; `analyseSoon` starts it on a worker. Drum loops have no key,
+- `analysis` finds onsets, beats and the key. `audio::analyze` (`src/audio/FileAnalysis.h`) does that
+  for a file and remembers the last 64; `analyzeSoon` starts it on a worker. Drum loops have no key,
   and bars are taken to have four beats.
 - `synth` holds the voices, filters, envelopes, LFOs and connections of a synth, for any way of making
   the sound of a note. `control/PointCurve` is a curve as text.
@@ -223,7 +223,7 @@ What is saved is always the value the user set, never what automation or modulat
 
 A preset is a text file. For one device it is a list of settings; for a chain it starts with the
 line `chain` and has a part for each device, such as `[wavetable]`, `[reverb]` and `[eq2]` for a
-second equaliser, and for each modulator, such as `[m1 lfo]`. `PresetText.h` shows one. At the top
+second equalizer, and for each modulator, such as `[m1 lfo]`. `PresetText.h` shows one. At the top
 stand the category, characters, genres, other tags, the note to play to hear it, and the macros.
 The words for categories, characters and genres are fixed in `src/library/PresetWords.cpp`, so that
 a search finds everything there is. A chain may start with note effects, which stand before its
@@ -289,11 +289,11 @@ to level, the files add up to the mix. Files for tracks leave the master's devic
 
 ## Dependencies
 
-| Library | Licence | Use |
+| Library | License | Use |
 |---|---|---|
 | JUCE | AGPLv3 or commercial | Windows, drawing, audio devices, plugin formats |
 | Tracktion Engine | GPLv3 or commercial | Playback engine |
-| pffft | FFTPACK licence (BSD style) | Fourier transforms |
+| pffft | FFTPACK license (BSD style) | Fourier transforms |
 | Signalsmith Stretch (inside Tracktion) | MIT | Time stretching |
 | sfizz | BSD-2-Clause | Playing recorded instruments (`src/sampled` only) |
 | Abseil | Apache-2.0 | Needed by sfizz |

@@ -9,7 +9,7 @@ namespace daw::dsp
 {
 namespace
 {
-constexpr std::string_view orderNames[] { "Up", "Down", "Up Down", "Down Up", "As Played", "Inwards", "Outwards", "Random", "Shuffle", "Walk" };
+constexpr std::string_view orderNames[] { "Up", "Down", "Up Down", "Down Up", "As Played", "Inward", "Outward", "Random", "Shuffle", "Walk" };
 constexpr std::string_view restartNames[] { "New Chord", "Song", "Never" };
 constexpr std::string_view velocityNames[] { "As Played", "Fixed", "Rising", "Falling" };
 enum Restart { onNewChord, withSong };

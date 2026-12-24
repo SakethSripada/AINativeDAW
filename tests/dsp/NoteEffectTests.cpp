@@ -68,7 +68,7 @@ std::map<std::int32_t, float> soundingAfter (std::span<const NoteEvent> events)
 namespace
 {
 /** Settings that make each effect do a lot. */
-void randomise (Processor& device, std::mt19937& random)
+void randomize (Processor& device, std::mt19937& random)
 {
     for (std::size_t i = 0; i < device.parameters().size(); ++i)
     {
@@ -118,7 +118,7 @@ void checkNothingHangs (const Factory& create)
 
     for (int round = 0; round < 100; ++round)
     {
-        randomise (*device, random);
+        randomize (*device, random);
         const bool isPlaying = round % 5 != 4;
         const double place = std::uniform_int_distribution (0, 64) (random) * 0.25;
         const auto events = randomNotes (random, 48000, 100);
@@ -158,7 +158,7 @@ void checkBlocks (const Factory& create)
             INFO ("block size " << size);
             auto device = prepared (create, { 48000, 4096 });
             std::mt19937 same ((unsigned) round);
-            if (round > 0) randomise (*device, same);
+            if (round > 0) randomize (*device, same);
             const auto out = notesFrom (*device, events, 200000, { .blockSize = size, .startBeat = 3.0 });
             CHECK (std::ranges::is_sorted (out, {}, &NoteEvent::sampleOffset));
             if (first.empty()) { first = out; continue; }
@@ -179,7 +179,7 @@ void checkAllocations (const Factory& create)
 {
     std::mt19937 random (3);
     auto device = prepared (create);
-    randomise (*device, random);
+    randomize (*device, random);
     auto events = randomNotes (random, 512, 40);
     std::vector<NoteEvent> room (1024);
 

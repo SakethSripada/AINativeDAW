@@ -30,8 +30,8 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        fillRounded (g, getLocalBounds().toFloat(), colour::ground.withAlpha (0.92f), size::radiusItem);
-        g.setColour (colour::text);
+        fillRounded (g, getLocalBounds().toFloat(), color::ground.withAlpha (0.92f), size::radiusItem);
+        g.setColour (color::text);
         drawText (g, text, TextStyle::small, getLocalBounds(), juce::Justification::centred);
     }
 

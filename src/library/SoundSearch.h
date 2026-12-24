@@ -41,7 +41,7 @@ struct SoundIndex
 };
 
 /** Fills in the tree and the types from the sounds, once those are in order. */
-void organise (SoundIndex&);
+void organize (SoundIndex&);
 
 using SoundIndexPtr = std::shared_ptr<const SoundIndex>;
 

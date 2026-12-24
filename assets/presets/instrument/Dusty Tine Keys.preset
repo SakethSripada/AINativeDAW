@@ -11,7 +11,7 @@ sound = core-piano/Electric Piano
 tone = -60%
 vibrato = 30%
 vibratoRate = 3.4Hz
-humanise = 45%
+humanize = 45%
 
 [saturator]
 curve = Tape

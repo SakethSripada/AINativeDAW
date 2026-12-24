@@ -8,7 +8,7 @@
 #include "ui/controls/TabBar.h"
 #include "ui/devices/ParameterControls.h"
 #include "ui/theme/LookAndFeel.h"
-#include "ui/theme/TrackColours.h"
+#include "ui/theme/TrackColors.h"
 
 namespace daw::test
 {
@@ -22,7 +22,7 @@ public:
         setSize (900, 520);
         const auto add = [this] (juce::Component& c, int x, int y, int width, int height = size::controlHeight) { addAndMakeVisible (c); c.setBounds (x, y, width, height); };
 
-        plain.setLabel ("Quantise");
+        plain.setLabel ("Quantize");
         active.setToggleState (true, juce::dontSendNotification);
         muted.setToggleState (true, juce::dontSendNotification);
         fixed.setToggleState (true, juce::dontSendNotification);
@@ -31,7 +31,7 @@ public:
         fixedMode.setEnabled (false);
         locked.setValue (0.5);
         locked.setEnabled (false);
-        muted.setOnColour (colour::mute);
+        muted.setOnColor (color::mute);
         disabled.setEnabled (false);
         add (plain, 24, 38, plain.idealWidth());
         add (active, 212, 38, active.idealWidth() + 6);
@@ -55,7 +55,7 @@ public:
             add (*k, x, 90, 40, 40);
             x += 46;
         }
-        arc.setArcColour (trackPalette()[7].colour);
+        arc.setArcColor (trackPalette()[7].color);
         arc.setValue (0.62);
         arc.setModulation (Knob::Modulation { 0.82, 0.7 });
         middle.setValue (0.35);
@@ -92,27 +92,27 @@ public:
     void paint (juce::Graphics& g) override
     {
         using namespace ui;
-        g.fillAll (colour::ground);
-        g.setColour (colour::panel);
+        g.fillAll (color::ground);
+        g.setColour (color::panel);
         g.fillRect (sheet());
 
         const auto word = [&] (const juce::String& text, juce::Rectangle<float> area, juce::Colour c, TextStyle style = TextStyle::body) { g.setColour (c); drawText (g, text, style, area.toNearestInt(), juce::Justification::centred); };
-        const auto title = [&] (const char* text, int x, int y) { g.setColour (colour::text3); drawText (g, text, TextStyle::smallStrong, { x, y, 300, 14 }); };
+        const auto title = [&] (const char* text, int x, int y) { g.setColour (color::text3); drawText (g, text, TextStyle::smallStrong, { x, y, 300, 14 }); };
         title ("Raised: things to press", 24, 16);
         title ("Sunk: things that hold a value", 400, 16);
         title ("Knobs", 24, 72);
 
         const juce::Rectangle<float> hover (92, 38, 50, 22), press (150, 38, 56, 22);
         drawRaised (g, hover, shade::faceHover, size::radiusControl);
-        word ("Hover", hover, colour::text);
+        word ("Hover", hover, color::text);
         drawSunk (g, press, size::radiusControl, shade::facePress.top);
-        word ("Pressed", press, colour::text);
+        word ("Pressed", press, color::text);
 
         const juce::Rectangle<int> letters (620, 41, 57, 16);
         drawLetterGroup (g, letters);
-        drawLetterToggle (g, letters.withWidth (19), "R", false, colour::record, false, false);
-        drawLetterToggle (g, letters.withWidth (19).translated (19, 0), "M", true, colour::mute, false, false);
-        drawLetterToggle (g, letters.withWidth (19).translated (38, 0), "S", false, colour::solo, true, false);
+        drawLetterToggle (g, letters.withWidth (19), "R", false, color::record, false, false);
+        drawLetterToggle (g, letters.withWidth (19).translated (19, 0), "M", true, color::mute, false, false);
+        drawLetterToggle (g, letters.withWidth (19).translated (38, 0), "S", false, color::solo, true, false);
 
         paintMenu (g);
         paintBlocks (g);
@@ -156,7 +156,7 @@ private:
         // What a keyboard user sees around a button, and a tooltip.
         const juce::Rectangle<float> focused (30, 312, 52, 22);
         drawRaised (g, focused, shade::face, size::radiusControl);
-        drawSolidRing (g, focused.withTrimmedBottom (1.0f).expanded (3.0f), size::radiusControl + 3.0f, colour::on);
+        drawSolidRing (g, focused.withTrimmedBottom (1.0f).expanded (3.0f), size::radiusControl + 3.0f, color::on);
         const juce::Graphics::ScopedSaveState state (g);
         g.setOrigin (100, 306);
         getLookAndFeel().drawTooltip (g, "Duplicate pattern\tCtrl+D\nA copy with its own notes", 160, 38);
@@ -166,7 +166,7 @@ private:
     {
         using namespace ui;
         int x = 270;
-        for (auto c : { colour::deep, colour::ground, colour::canvas, colour::recess, colour::grouped, colour::raised, colour::menu, colour::row })
+        for (auto c : { color::deep, color::ground, color::canvas, color::recess, color::grouped, color::raised, color::menu, color::row })
         {
             fillRounded (g, juce::Rectangle<int> (x, 150, 42, 34).toFloat(), c, size::radiusControl);
             x += 50;
@@ -175,13 +175,13 @@ private:
         x = 270;
         for (int i = 0; i < 5; ++i)
         {
-            const auto& c = TrackColours::of (trackPalette()[(std::size_t) std::array { 0, 1, 0, 8, 4 }[(std::size_t) i]].colour);
+            const auto& c = TrackColors::of (trackPalette()[(std::size_t) std::array { 0, 1, 0, 8, 4 }[(std::size_t) i]].color);
             const juce::Rectangle<float> area ((float) x, 200, i == 4 ? 8.0f : 86.0f, 42);
             const bool isMuted = i == 2, isSelected = i == 1;
-            drawClip (g, area, isMuted ? colour::mutedClip : c.base, isMuted ? colour::mutedBody : isSelected ? c.bodySelected : c.body, i == 3 ? 0 : clipBandHeight);
+            drawClip (g, area, isMuted ? color::mutedClip : c.base, isMuted ? color::mutedBody : isSelected ? c.bodySelected : c.body, i == 3 ? 0 : clipBandHeight);
             if (isSelected) drawSolidRing (g, area, size::radiusItem);
-            if (i < 3) { g.setColour (isMuted ? colour::mutedName : colour::ink); drawText (g, "Pattern", TextStyle::smallStrong, { x + 6, 200, 60, 15 }); }
-            if (i < 4) for (int n = 0; n < 4; ++n) drawPill (g, { area.getX() + 6.0f + 18.0f * (float) n, 224.0f + 4.0f * (float) (n % 3), 15.0f, 2.0f }, isMuted ? colour::mutedMark : isSelected ? c.markSelected : c.mark);
+            if (i < 3) { g.setColour (isMuted ? color::mutedName : color::ink); drawText (g, "Pattern", TextStyle::smallStrong, { x + 6, 200, 60, 15 }); }
+            if (i < 4) for (int n = 0; n < 4; ++n) drawPill (g, { area.getX() + 6.0f + 18.0f * (float) n, 224.0f + 4.0f * (float) (n % 3), 15.0f, 2.0f }, isMuted ? color::mutedMark : isSelected ? c.markSelected : c.mark);
             x += 94;
         }
 
@@ -189,34 +189,34 @@ private:
         {
             const bool isEven = i / 4 % 2 == 0;
             drawStep (g, { 270.0f + 41.0f * (float) i + 4.0f * (float) (i / 4), 256.0f, 39.0f, 22.0f },
-                      { trackPalette()[0].colour, i % 3 == 0 ? 127 - i * 9 : 0, i == 9 ? 4 : 1, isEven, i == 1 || i == 3, i == 6 });
+                      { trackPalette()[0].color, i % 3 == 0 ? 127 - i * 9 : 0, i == 9 ? 4 : 1, isEven, i == 1 || i == 3, i == 6 });
         }
 
-        const auto fern = trackPalette()[4].colour;
-        for (int i = 0; i < 5; ++i) drawNote (g, { 270.0f + 60.0f * (float) i, 292.0f, i == 4 ? 7.0f : 54.0f, 13.0f }, i == 3 ? TrackColours::of (fern).selected : TrackColours::of (fern).forVelocity (127 - 30 * i), i == 3);
+        const auto fern = trackPalette()[4].color;
+        for (int i = 0; i < 5; ++i) drawNote (g, { 270.0f + 60.0f * (float) i, 292.0f, i == 4 ? 7.0f : 54.0f, 13.0f }, i == 3 ? TrackColors::of (fern).selected : TrackColors::of (fern).forVelocity (127 - 30 * i), i == 3);
 
         drawRaised (g, { 270, 320, 160, 27 }, shade::header, size::radiusSheet, topCorners);
-        g.setColour (colour::grouped);
+        g.setColour (color::grouped);
         g.fillRect (270, 347, 160, 40);
         drawGroove (g, { 270, 347, 160, 20 });
-        drawCornersOver (g, { 270, 320, 160, 67 }, size::radiusSheet, colour::panel, bottomCorners);
+        drawCornersOver (g, { 270, 320, 160, 67 }, size::radiusSheet, color::panel, bottomCorners);
         drawSelectRing (g, { 270, 320, 160, 67 }, size::radiusSheet);
 
         const juce::Rectangle<float> graph (450, 320, 200, 90);
-        g.setColour (colour::well);
+        g.setColour (color::well);
         g.fillRect (graph);
         juce::Path curve;
         curve.startNewSubPath (450, 360);
         curve.lineTo (540, 360);
         curve.quadraticTo (580, 330, 600, 350);
         curve.lineTo (650, 400);
-        const auto orange = trackPalette()[7].colour;
+        const auto orange = trackPalette()[7].color;
         drawCurve (g, curve, orange, 320, 410);
         drawHandle (g, { 582, 346 }, orange);
-        finishWell (g, graph, colour::panel);
+        finishWell (g, graph, color::panel);
 
-        for (int i = 0; i < 12; ++i) drawPill (g, juce::Rectangle<int> (680 + 14 * i, 320, 3, 40).toFloat(), trackPalette()[(std::size_t) i].colour);
-        for (int i = 0; i < 12; ++i) drawDot (g, { 681.5f + 14.0f * (float) i, 372.0f }, 7.0f, trackPalette()[(std::size_t) i].colour);
+        for (int i = 0; i < 12; ++i) drawPill (g, juce::Rectangle<int> (680 + 14 * i, 320, 3, 40).toFloat(), trackPalette()[(std::size_t) i].color);
+        for (int i = 0; i < 12; ++i) drawDot (g, { 681.5f + 14.0f * (float) i, 372.0f }, 7.0f, trackPalette()[(std::size_t) i].color);
     }
 
     static ui::ValueSpec named (const char* name)
@@ -226,7 +226,7 @@ private:
         return spec;
     }
 
-    ui::Button plain { "Quantise", ui::Icon::none, "Quantise", ui::Button::Face::solid }, active { "On", ui::Icon::none, "On", ui::Button::Face::solid },
+    ui::Button plain { "Quantize", ui::Icon::none, "Quantize", ui::Button::Face::solid }, active { "On", ui::Icon::none, "On", ui::Button::Face::solid },
                disabled { "Disabled", ui::Icon::none, "Disabled", ui::Button::Face::solid }, muted { "Mute", ui::Icon::none, "Mute", ui::Button::Face::solid },
                fixed { "Auto", ui::Icon::none, "Auto", ui::Button::Face::solid };
     ui::Dropdown length { "Length" }, off { "Off" };

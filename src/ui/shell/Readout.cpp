@@ -12,12 +12,12 @@ constexpr std::array widths { 98, 84, 84, 58, 64 }, tightWidths { 74, 72, 72, 54
 
 void paintField (juce::Graphics& g, juce::Rectangle<int> area, const juce::String& value, const char* label, bool isHovered)
 {
-    if (isHovered) fillRounded (g, area.reduced (2).toFloat(), colour::panel, innerRadius (size::radiusGroup, 2.0f));
+    if (isHovered) fillRounded (g, area.reduced (2).toFloat(), color::panel, innerRadius (size::radiusGroup, 2.0f));
 
     area.removeFromLeft (10);
-    g.setColour (colour::text);
+    g.setColour (color::text);
     drawText (g, value, TextStyle::display, area.withHeight (20).translated (0, 2));
-    g.setColour (isHovered ? colour::text2 : colour::text3);
+    g.setColour (isHovered ? color::text2 : color::text3);
     drawText (g, label, TextStyle::small, area.withTop (area.getBottom() - 13).withHeight (11));
 }
 
@@ -87,7 +87,7 @@ void Readout::resized()             { tempo.setBounds (areaOf (tempoField).reduc
 
 void Readout::paint (juce::Graphics& g)
 {
-    drawSunk (g, getLocalBounds().toFloat(), size::radiusGroup, colour::deep);
+    drawSunk (g, getLocalBounds().toFloat(), size::radiusGroup, color::deep);
     const auto songKey = MusicalKey::parse (workspace.scene.key());
     paintField (g, areaOf (bar).reduced (1), barText, "Bar", false);
     paintField (g, areaOf (time).reduced (1), timeText, "Time", false);

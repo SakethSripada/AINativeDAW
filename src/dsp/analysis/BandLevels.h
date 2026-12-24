@@ -46,7 +46,7 @@ private:
     std::vector<Frame> measured;
     std::array<double, numBands> left {}, right {}, cross {};
 
-    void analyse();
+    void analyze();
 };
 
 /** Where one sound covers another: they play together there, and the other is clearly louder. */

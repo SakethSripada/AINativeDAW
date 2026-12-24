@@ -2,7 +2,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
-/** The colours, sizes and spacing of the interface. Views use these names, never numbers of
+/** The colors, sizes and spacing of the interface. Views use these names, never numbers of
     their own, and draw surfaces with Surface.h. */
 namespace daw::ui
 {
@@ -16,9 +16,9 @@ struct Shade
     bool operator== (const Shade&) const = default;
 };
 
-namespace colour
+namespace color
 {
-// Surfaces, dark to light. Neighbours are 5 to 13 levels apart.
+// Surfaces, dark to light. Neighbors are 5 to 13 levels apart.
 inline const juce::Colour deep          { 0xff101113 };     // meters, rails, knob tracks, the clock
 inline const juce::Colour ground        { 0xff17181a };     // the window behind the sheets
 inline const juce::Colour well          { 0xff17181a };     // dropdowns, fields, segmented controls, graphs
@@ -29,7 +29,7 @@ inline const juce::Colour panel         { 0xff26282b };     // sheets
 inline const juce::Colour grouped       { 0xff2a2c2f };     // strips and headers inside a group
 inline const juce::Colour raised        { 0xff2c2f32 };     // the selected tab and its toolbar
 inline const juce::Colour menu          { 0xff303336 };     // menus and whatever else floats
-inline const juce::Colour row           { 0xff363a3e };     // current row or strip where a flat colour is needed
+inline const juce::Colour row           { 0xff363a3e };     // current row or strip where a flat color is needed
 
 inline const juce::Colour control       { 0xff3c4044 };     // flat face, for hovered things without a box of their own
 inline const juce::Colour controlHover  { 0xff4a4f54 };
@@ -42,7 +42,7 @@ inline const juce::Colour lightEdge     { 0x12ffffff };     // inside the top of
 inline const juce::Colour shadeUnder    { 0x61000000 };     // below it
 inline const juce::Colour sinkEdge      { 0x6b000000 };     // inside the top of what is sunk
 inline const juce::Colour sinkLip       { 0x0effffff };     // below it
-inline const juce::Colour colourEdge    { 0x42ffffff };     // top line of a coloured band
+inline const juce::Colour colorEdge     { 0x42ffffff };     // top line of a colored band
 inline const juce::Colour groove        { 0x33000000 };     // the only divider inside a sheet
 inline const juce::Colour separator     { 0x12ffffff };     // between groups of a menu
 inline const juce::Colour selectRing    { 0x8cece7db };     // selected strip or device
@@ -52,7 +52,7 @@ inline const juce::Colour text2         { 0xffaeb0ae };
 inline const juce::Colour text3         { 0xff969a9c };     // too faint for use on row or on a face
 inline const juce::Colour textOff       { 0xff63686d };
 inline const juce::Colour emptyMark     { 0xff74797c };     // the plus in an empty slot
-inline const juce::Colour ink           { 0xff141516 };     // text on any coloured or bone fill
+inline const juce::Colour ink           { 0xff141516 };     // text on any colored or bone fill
 
 inline const juce::Colour on            { 0xffece7db };     // anything active
 inline const juce::Colour select        { 0xfffffaf0 };     // selection outline and playhead
@@ -96,11 +96,11 @@ inline const Shade header       { juce::Colour (0xff3a3e42), juce::Colour (0xff3
 inline const Shade stepEven     { juce::Colour (0xff44484d), juce::Colour (0xff3b3f43) };      // empty steps, by beat
 inline const Shade stepOdd      { juce::Colour (0xff363a3e), juce::Colour (0xff2f3236) };
 
-/** A coloured face: 7 % toward white at the top, 6 % toward black at the bottom. */
+/** A colored face: 7 % toward white at the top, 6 % toward black at the bottom. */
 inline Shade of (juce::Colour c)     { return { c.interpolatedWith (juce::Colours::white, 0.07f), c.interpolatedWith (juce::Colours::black, 0.06f) }; }
 }
 
-namespace colour
+namespace color
 {
 /** The face of something that is on but can't be changed now, with ink on it. */
 inline juce::Colour onButOff (juce::Colour active)      { return active.interpolatedWith (panel, 0.6f); }

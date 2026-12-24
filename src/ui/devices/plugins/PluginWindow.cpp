@@ -75,9 +75,9 @@ void PluginWindow::moved()
 
 void PluginWindow::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::panel);
+    g.fillAll (color::panel);
     drawRaised (g, getLocalBounds().removeFromTop (headerHeight).toFloat(), shade::header, 0.0f, noCorners);
-    g.setColour (colour::text);
+    g.setColour (color::text);
     drawText (g, getName(), TextStyle::strong, getLocalBounds().removeFromTop (headerHeight).withTrimmedLeft (10).withRight (closeButton.getX()));
 }
 

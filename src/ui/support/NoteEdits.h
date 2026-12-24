@@ -30,7 +30,7 @@ void move (NoteList& chosen, Ticks by, int semitones, Ticks patternLength);
 /** Moves the ends (or the starts) of notes, leaving each at least this long. */
 void resize (NoteList& chosen, Ticks by, bool isEnd, Ticks shortest, Ticks patternLength);
 
-void quantise (NoteList& chosen, Ticks grid, Ticks patternLength);
+void quantize (NoteList& chosen, Ticks grid, Ticks patternLength);
 
 std::vector<NoteKey> keysOf (const NoteList&, int pattern, int channel);
 }

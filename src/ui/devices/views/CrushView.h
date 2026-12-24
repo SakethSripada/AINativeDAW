@@ -6,7 +6,7 @@
 
 namespace daw::ui
 {
-/** A low tone before and after, with the rate to the right and the bits upwards on one point. */
+/** A low tone before and after, with the rate to the right and the bits upward on one point. */
 class CrushedWave final : public DeviceDisplay
 {
 public:

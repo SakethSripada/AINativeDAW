@@ -36,7 +36,7 @@ void TabBar::setPaneHasFocus (bool f)       { if (std::exchange (hasFocus, f) !=
 
 void TabBar::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::panel);
+    g.fillAll (color::panel);
     auto rest = getLocalBounds();
 
     for (int i = 0; i < (int) tabs.size(); ++i)
@@ -46,18 +46,18 @@ void TabBar::paint (juce::Graphics& g)
 
         if (i == selected)
         {
-            fillRounded (g, cell.toFloat(), colour::raised, size::radiusSheet, topCorners);
-            if (hasFocus) drawPill (g, juce::Rectangle<int> (cell.getX() + 12, cell.getBottom() - 5, 14, 2).toFloat(), colour::on);
+            fillRounded (g, cell.toFloat(), color::raised, size::radiusSheet, topCorners);
+            if (hasFocus) drawPill (g, juce::Rectangle<int> (cell.getX() + 12, cell.getBottom() - 5, 14, 2).toFloat(), color::on);
         }
 
         cell.reduce (12, 0);
-        g.setColour (i == selected || i == hovered ? colour::text : colour::text2);
+        g.setColour (i == selected || i == hovered ? color::text : color::text2);
         drawIcon (g, t.icon, cell.removeFromLeft (14).toFloat(), 14.0f);
         cell.removeFromLeft (6);
         const auto style = i == selected ? TextStyle::strong : TextStyle::body;
         drawText (g, t.label, style, cell);
         cell.removeFromLeft (juce::roundToInt (textWidth (t.label, style)) + 6);
-        g.setColour (colour::text3);
+        g.setColour (color::text3);
         drawText (g, t.shortcut, TextStyle::small, cell);
     }
 }
@@ -82,6 +82,6 @@ Hint TabBar::hintAt (juce::Point<int> p, juce::ModifierKeys)
     const int i = tabAt (p.x);
     if (i < 0) return { "Editors", {} };
     const auto& t = tabs[(std::size_t) i];
-    return { t.label, { { "Click", "Show" }, { "Double click", "Maximise" }, { t.shortcut, "Shortcut" } } };
+    return { t.label, { { "Click", "Show" }, { "Double click", "Maximize" }, { t.shortcut, "Shortcut" } } };
 }
 }

@@ -35,7 +35,7 @@ struct ConvolutionLayout
 };
 
 /** A stereo impulse response made ready for StagedConvolver. Making one allocates and takes a
-    while, so do it on a worker or the message thread. It never changes afterwards. */
+    while, so do it on a worker or the message thread. It never changes afterward. */
 class ConvolutionKernel
 {
 public:

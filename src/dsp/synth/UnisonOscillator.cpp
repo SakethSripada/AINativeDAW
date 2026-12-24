@@ -9,7 +9,7 @@ constexpr double cycle = 4294967296.0;
 
 std::uint32_t toPhase (double cycles)       { return (std::uint32_t) (std::int64_t) ((cycles - std::floor (cycles)) * cycle); }
 
-/** Place of a copy between -1 and 1. Copies come centre first, then in pairs moving outwards. */
+/** Place of a copy between -1 and 1. Copies come center first, then in pairs moving outward. */
 double placeOf (int copy, int count)
 {
     if (count == 1)
@@ -43,15 +43,15 @@ void UnisonOscillator::startFrom (const UnisonOscillator& other, const Config& c
     for (std::size_t i = 0; i < (std::size_t) std::min (config.copies, other.settings.copies); ++i)
         copies[i].phase = other.copies[i].phase;
 
-    copies[centre()].phase = other.copies[other.centre()].phase;
+    copies[center()].phase = other.copies[other.center()].phase;
 }
 
 void UnisonOscillator::updateSpread (const Spread& wanted)
 {
     spread = wanted;
     const int count = settings.copies;
-    const int numCentre = count % 2 == 1 ? 1 : count == 2 ? 0 : 2;
-    const float centreGain = std::min (1.0f, (1.0f - spread.blend) * 4.0f);
+    const int numCenter = count % 2 == 1 ? 1 : count == 2 ? 0 : 2;
+    const float centerGain = std::min (1.0f, (1.0f - spread.blend) * 4.0f);
     const float sideGain = count == 2 ? 1.0f : std::min (1.0f, spread.blend / 0.75f);
     float power = 0;
 
@@ -59,7 +59,7 @@ void UnisonOscillator::updateSpread (const Spread& wanted)
     {
         const auto n = (std::size_t) i;
         const double place = placeOf (i, count);
-        const float gain = count == 1 || i < numCentre ? (count == 1 ? 1.0f : centreGain) : sideGain;
+        const float gain = count == 1 || i < numCenter ? (count == 1 ? 1.0f : centerGain) : sideGain;
         power += gain * gain;
 
         const double cents = std::copysign (std::pow (std::abs (place), (double) spread.detuneCurve), place) * (double) spread.detuneCents;
@@ -73,7 +73,7 @@ void UnisonOscillator::updateSpread (const Spread& wanted)
         right[n] = gain * (float) (std::sin ((pan + 1.0) * pi / 4.0) * std::numbers::sqrt2);
     }
 
-    if (const auto c = centre(); c > 0)
+    if (const auto c = center(); c > 0)
     {
         ratio[c] = 1;
         left[c] = right[c] = offset[c] = 0;
@@ -238,7 +238,7 @@ void UnisonOscillator::render (const OscillatorOutput& output, OscillatorKernel 
     }
 }
 
-void UnisonOscillator::renderCentre (const OscillatorOutput& output, float gain, float gainStep, OscillatorKernel kernel) const
+void UnisonOscillator::renderCenter (const OscillatorOutput& output, float gain, float gainStep, OscillatorKernel kernel) const
 {
     Copy pass = copies[0];
     pass.gainLeft = gain;

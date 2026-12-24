@@ -19,20 +19,20 @@ class FilterBank
 public:
     FilterBank (std::size_t fftLength, double sampleRate)
     {
-        std::vector<std::size_t> centres;
+        std::vector<std::size_t> centers;
 
-        // Low down, neighbouring filters would share a bin. Keep one per bin there.
+        // Low down, neighboring filters would share a bin. Keep one per bin there.
         for (double hz = lowestBand; hz < std::min (highestBand, sampleRate * 0.5); hz *= std::exp2 (1.0 / bandsPerOctave))
-            if (const auto bin = (std::size_t) std::lround (hz * (double) fftLength / sampleRate); centres.empty() || bin > centres.back())
-                centres.push_back (bin);
+            if (const auto bin = (std::size_t) std::lround (hz * (double) fftLength / sampleRate); centers.empty() || bin > centers.back())
+                centers.push_back (bin);
 
-        for (std::size_t i = 1; i + 1 < centres.size(); ++i)
+        for (std::size_t i = 1; i + 1 < centers.size(); ++i)
         {
-            Band band { centres[i - 1] + 1, {} };
+            Band band { centers[i - 1] + 1, {} };
 
-            for (auto bin = band.firstBin; bin < centres[i + 1]; ++bin)
-                band.weights.push_back (bin <= centres[i] ? (float) (bin - centres[i - 1]) / (float) (centres[i] - centres[i - 1])
-                                                          : (float) (centres[i + 1] - bin) / (float) (centres[i + 1] - centres[i]));
+            for (auto bin = band.firstBin; bin < centers[i + 1]; ++bin)
+                band.weights.push_back (bin <= centers[i] ? (float) (bin - centers[i - 1]) / (float) (centers[i] - centers[i - 1])
+                                                          : (float) (centers[i + 1] - bin) / (float) (centers[i + 1] - centers[i]));
 
             bands.push_back (std::move (band));
         }
@@ -76,7 +76,7 @@ std::vector<float> mixToMono (const SampleBuffer& buffer)
     return mono;
 }
 
-/** Onset strength for each analysis frame. Frame n is centred on n / framesPerSecond. */
+/** Onset strength for each analysis frame. Frame n is centered on n / framesPerSecond. */
 std::vector<float> superFlux (const std::vector<float>& audio, double sampleRate)
 {
     const auto length = std::max<std::size_t> (32, std::bit_floor ((std::size_t) (sampleRate * 0.0465)));      // 2048 at 44.1 and 48 kHz
@@ -119,7 +119,7 @@ std::vector<float> superFlux (const std::vector<float>& audio, double sampleRate
     for (std::size_t frame = 0; frame < numFrames; ++frame)
         for (std::size_t band = 0; band < numBands; ++band)
         {
-            // Comparing with the loudest neighbour keeps a gliding tone from counting as new.
+            // Comparing with the loudest neighbor keeps a gliding tone from counting as new.
             float before = 0;
 
             if (frame >= fluxLag)
@@ -209,7 +209,7 @@ float minimumStrength (float sensitivity)
     return std::exp2 ((50.0f - sensitivity) / 12.5f);
 }
 
-RhythmAnalysis analyseRhythm (const SampleBuffer& buffer)
+RhythmAnalysis analyzeRhythm (const SampleBuffer& buffer)
 {
     RhythmAnalysis result;
     result.numFrames = buffer.numFrames();
@@ -223,14 +223,14 @@ RhythmAnalysis analyseRhythm (const SampleBuffer& buffer)
     const auto& flux = result.curve;
     const auto energySums = sumEnergy (audio, buffer.sampleRate());
     const float faintest = minimumStrength (100);
-    constexpr std::size_t neighbourhood = 6, history = 30;      // 30 ms and 150 ms
+    constexpr std::size_t neighborhood = 6, history = 30;       // 30 ms and 150 ms
 
     // Audio that stops in the middle of a sound looks like a hit to the frames that reach the end.
     const auto usable = flux.size() - std::min<std::size_t> (flux.size(), 5);
 
     for (std::size_t i = 0; i < usable; ++i)
     {
-        const auto from = i - std::min (i, neighbourhood), to = std::min (i + neighbourhood / 2 + 1, flux.size());
+        const auto from = i - std::min (i, neighborhood), to = std::min (i + neighborhood / 2 + 1, flux.size());
 
         if (flux[i] < *std::max_element (flux.begin() + (long) from, flux.begin() + (long) to))
             continue;

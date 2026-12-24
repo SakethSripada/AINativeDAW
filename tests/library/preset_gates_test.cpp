@@ -128,7 +128,7 @@ TEST_CASE ("every gate stops the mistake it is there for", "[presets][gates]")
     CHECK (gatesFailedBy (arp) == "");
     CHECK (gatesFailedBy (arp + "hold = On\n") == "end");
     CHECK (gatesFailedBy (arp + "rate = 1/64\npattern = c*8\n") == "busy");
-    CHECK (gatesFailedBy ("device = humanise\ncategory = notes feel\ncharacter = clean\ntime = 0ms\nvelocity = 0\n") == "effect");
+    CHECK (gatesFailedBy ("device = humanize\ncategory = notes feel\ncharacter = clean\ntime = 0ms\nvelocity = 0\n") == "effect");
     CHECK (gatesFailedBy ("device = arp\ncategory = tone boost\ncharacter = clean\n") == "text");
 }
 

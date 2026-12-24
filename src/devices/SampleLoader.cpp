@@ -123,7 +123,7 @@ void SampleLoader::load (const juce::File& file)
             if (! isWanted()) return;
         }
 
-        // Reading a file and analysing a loop take a while, so they happen without the lock.
+        // Reading a file and analyzing a loop take a while, so they happen without the lock.
         const auto sample = readSampleFile (file);
         const auto install = prepare (sample ? *sample : nullptr);
 

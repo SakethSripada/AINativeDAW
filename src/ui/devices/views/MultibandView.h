@@ -19,7 +19,7 @@ public:
 
     int currentBand() const                             { return juce::jmin (current, numBands() - 1); }
     static std::string idOf (int band, std::string_view parameter);
-    static juce::Colour colourOf (int band);
+    static juce::Colour colorOf (int band);
 
     void refresh() override;
 
@@ -56,7 +56,7 @@ public:
 
 private:
     const int band;
-    juce::Colour knobColour() const override            { return MultibandGraph::colourOf (band); }
+    juce::Colour knobColor() const override             { return MultibandGraph::colorOf (band); }
     std::string idOf (std::string_view parameter) const { return MultibandGraph::idOf (band, parameter); }
 };
 

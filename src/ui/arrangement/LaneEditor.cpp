@@ -62,12 +62,12 @@ void LaneEditor::paintLane (juce::Graphics& g, const Lane& lane, juce::Rectangle
 {
     const juce::Rectangle<int> area (visible.getX(), lane.y - canvas.state.top(), visible.getWidth(), ArrangementState::laneHeight);
     const auto* track = workspace.scene.track (lane.channel);
-    const auto tint = track != nullptr ? track->colour : colour::on;
+    const auto tint = track != nullptr ? track->color : color::on;
     const auto& points = pointsOf (lane.key);
 
     g.setColour (juce::Colours::black.withAlpha (0.16f));       // darker than the tracks, and the grid stays visible
     g.fillRect (area);
-    g.setColour (colour::lineRow);
+    g.setColour (color::lineRow);
     g.fillRect (area.withTop (area.getBottom() - 1));
 
     if (points.empty())
@@ -119,7 +119,7 @@ void LaneEditor::paintLane (juce::Graphics& g, const Lane& lane, juce::Rectangle
         const bool isCrowded = x - lastX < 6.0f && std::abs (y - yOf (lane, (p != points.begin() ? std::prev (p) : p)->level)) < 6.0f;
         if (isCrowded && ! isHovered) continue;
         lastX = x;
-        drawHandle (g, { x, y }, isHovered ? colour::select : tint, isHovered ? 9.0f : 6.0f);
+        drawHandle (g, { x, y }, isHovered ? color::select : tint, isHovered ? 9.0f : 6.0f);
     }
 
     if (hovered.key == lane.key && hovered.part == Part::point && hovered.index < (int) points.size()) paintValue (g, lane, points[(std::size_t) hovered.index]);
@@ -132,8 +132,8 @@ void LaneEditor::paintValue (juce::Graphics& g, const Lane& lane, const Automati
     const int width = juce::roundToInt (textWidth (text, TextStyle::small)) + 10, x = juce::roundToInt (xOf (p.at));
     const int y = juce::jlimit (lane.y - canvas.state.top() + 2, lane.bottom() - canvas.state.top() - 18, juce::roundToInt (yOf (lane, p.level)) - 8);
     const auto area = juce::Rectangle<int> (x + 9 + width <= canvas.getWidth() ? x + 9 : x - 9 - width, y, width, 16);
-    drawFloating (g, area.toFloat(), colour::menu, size::radiusItem);
-    g.setColour (colour::text);
+    drawFloating (g, area.toFloat(), color::menu, size::radiusItem);
+    g.setColour (color::text);
     drawText (g, text, TextStyle::small, area, juce::Justification::centred);
 }
 

@@ -23,8 +23,8 @@ def _fetch(url):
 
 
 def patterns(definition):
-    """(source, pattern) for everything a pack is made of, with the licences."""
-    wanted = [(name, re.escape(source["licenceFile"])) for name, source in definition["sources"].items()]
+    """(source, pattern) for everything a pack is made of, with the licenses."""
+    wanted = [(name, re.escape(source["licenseFile"])) for name, source in definition["sources"].items()]
 
     for sound in definition.get("sounds", []):
         parts = [sound, *sound.get("pieces", []), *([sound["release"]] if "release" in sound else [])]

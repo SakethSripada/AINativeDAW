@@ -49,9 +49,9 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        g.fillAll (colour::raised);
-        drawDot (g, { (float) size::inset + 4.0f, (float) getHeight() / 2.0f }, 7.0f, colour::mute);
-        g.setColour (colour::text);
+        g.fillAll (color::raised);
+        drawDot (g, { (float) size::inset + 4.0f, (float) getHeight() / 2.0f }, 7.0f, color::mute);
+        g.setColour (color::text);
         drawText (g, text, TextStyle::strong, getLocalBounds().withLeft (size::inset + 16).withRight ((buttons.empty() ? getWidth() : buttons.front()->getX()) - size::inset));
     }
 

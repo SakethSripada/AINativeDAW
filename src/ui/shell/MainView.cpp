@@ -129,12 +129,12 @@ void MainView::resized()
         }
     }
 
-    const bool isMaximised = dock.isMaximisedNow(), isOpen = dock.isOpenNow();
-    const int height = isMaximised ? area.getHeight() : isOpen ? juce::jlimit (Dock::smallest, juce::jmax (Dock::smallest, area.getHeight() - 160), dockHeight) : Dock::tabHeight;
+    const bool isMaximized = dock.isMaximizedNow(), isOpen = dock.isOpenNow();
+    const int height = isMaximized ? area.getHeight() : isOpen ? juce::jlimit (Dock::smallest, juce::jmax (Dock::smallest, area.getHeight() - 160), dockHeight) : Dock::tabHeight;
     dock.setBounds (area.removeFromBottom (height));
-    arrangement.setVisible (! isMaximised);
-    splitter.setVisible (isOpen && ! isMaximised);
-    if (! isMaximised)
+    arrangement.setVisible (! isMaximized);
+    splitter.setVisible (isOpen && ! isMaximized);
+    if (! isMaximized)
     {
         splitter.setBounds (area.removeFromBottom (size::gutter));
         arrangement.setBounds (area);
@@ -170,25 +170,25 @@ void MainView::dockChanged()
 {
     resized();
     const bool isLost = focused != &arrangement && focused != dock.currentPane() && focused != browserView.get();
-    if (isLost || (dock.isMaximisedNow() && focused == &arrangement)) focus (dock.currentPane());
+    if (isLost || (dock.isMaximizedNow() && focused == &arrangement)) focus (dock.currentPane());
     dock.setPaneHasFocus (focused == dock.currentPane());
     workspace.hints.setEditor (dock.isOpenNow() ? std::optional (dock.current()) : std::nullopt);
     hints.refresh();
     commands.commandStatusChanged();
 }
 
-void MainView::showEditor (Editor e, bool shouldMaximise)
+void MainView::showEditor (Editor e, bool shouldMaximize)
 {
     // The key of the editor that is already in use puts it away again.
-    if (! shouldMaximise && dock.isOpenNow() && dock.current() == e && focused == dock.currentPane())
+    if (! shouldMaximize && dock.isOpenNow() && dock.current() == e && focused == dock.currentPane())
     {
-        if (dock.isMaximisedNow()) return dock.setMaximised (false);
+        if (dock.isMaximizedNow()) return dock.setMaximized (false);
         dock.setOpen (false);
         return focus (&arrangement);
     }
 
     dock.show (e);
-    if (shouldMaximise) dock.setMaximised (! dock.isMaximisedNow());
+    if (shouldMaximize) dock.setMaximized (! dock.isMaximizedNow());
     focus (dock.currentPane());
 }
 
@@ -196,7 +196,7 @@ bool MainView::keyPressed (const juce::KeyPress& key)
 {
     if (key != juce::KeyPress::escapeKey) return false;
     for (Pane* pane : { focused, (Pane*) &arrangement, dock.currentPane() }) if (pane != nullptr && pane->stepBack()) return true;
-    if (dock.isMaximisedNow()) dock.setMaximised (false);
+    if (dock.isMaximizedNow()) dock.setMaximized (false);
     return true;
 }
 

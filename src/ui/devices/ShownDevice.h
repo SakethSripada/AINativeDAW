@@ -27,7 +27,7 @@ public:
     }
 
     const DeviceItem* item() const                          { return workspace.scene.device (number); }
-    juce::Colour colour() const;                            // of its track
+    juce::Colour color() const;                             // of its track
     double sampleRate() const;
 
     //==============================================================================

@@ -9,11 +9,11 @@ namespace daw::commands
 inline constexpr std::string_view notesArgument = "Pattern, or a clip that doesn't share its pattern";
 inline constexpr std::string_view whereArgument = "Conditions, as for notes.delete; all notes without";
 
-struct NotesQuantise
+struct NotesQuantize
 {
-    static constexpr std::string_view id = "notes.quantise";
+    static constexpr std::string_view id = "notes.quantize";
     static constexpr std::string_view doc = "Move notes to the grid, or part of the way. To swing without changing notes, set swing on the song, pattern or track.";
-    static constexpr std::string_view example = "k = track.add('Kick'); p = pattern.add(k, notes='1.04 2.2 3'); notes.quantise(p, grid=1/4, strength=50%)";
+    static constexpr std::string_view example = "k = track.add('Kick'); p = pattern.add(k, notes='1.04 2.2 3'); notes.quantize(p, grid=1/4, strength=50%)";
 
     struct Args { NoteSource pattern; std::optional<Beats> grid; double strength = 100, swing = 0; bool ends = false; std::optional<std::string> where; };
     using Out = Ok;
@@ -125,11 +125,11 @@ struct NotesChord
     static Result<Out> run (Transaction&, const Args&);
 };
 
-struct NotesHumanise
+struct NotesHumanize
 {
-    static constexpr std::string_view id = "notes.humanise";
+    static constexpr std::string_view id = "notes.humanize";
     static constexpr std::string_view doc = "Move notes a little off the grid and vary how loud they are.";
-    static constexpr std::string_view example = "h = track.add('Hat'); p = pattern.add(h, notes='1..4.5/.5'); notes.humanise(p, time=1/32, vel=12)";
+    static constexpr std::string_view example = "h = track.add('Hat'); p = pattern.add(h, notes='1..4.5/.5'); notes.humanize(p, time=1/32, vel=12)";
 
     struct Args { NoteSource pattern; std::optional<Beats> time; int vel = 8; double len = 0; int seed = 1; std::optional<std::string> where; };
     using Out = Ok;

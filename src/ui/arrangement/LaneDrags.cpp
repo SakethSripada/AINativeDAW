@@ -96,7 +96,7 @@ public:
 
         if (hasLeft && hasRight && points[(std::size_t) left].bend < 1.0f && std::abs (points[(std::size_t) left].level - points[(std::size_t) right].level) > 0.001f)
         {
-            // Upwards is upwards, whichever way the line goes.
+            // Upward is upward, whichever way the line goes.
             auto& p = points[(std::size_t) left];
             const bool isRising = points[(std::size_t) right].level > p.level;
             p.bend = juce::jlimit (-0.98f, 0.98f, p.bend + (isRising ? -up : up) * 1.6f);

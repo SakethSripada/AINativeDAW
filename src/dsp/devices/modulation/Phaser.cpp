@@ -30,12 +30,12 @@ void Phaser::beginTick (const Chunk& chunk, const Values& values)
 
     if (std::exchange (isFresh, false))
     {
-        middle.snap (std::log2 (values[centre]));
+        middle.snap (std::log2 (values[center]));
         reach.snap (values[range] * 0.5);
         width.snap (values[spread] * 0.01);
     }
 
-    const double octave = middle.next (std::log2 (values[centre])), far = reach.next (values[range] * 0.5);
+    const double octave = middle.next (std::log2 (values[center])), far = reach.next (values[range] * 0.5);
     const double wide = width.next (values[spread] * 0.01);
     std::array<double, 2> next;
 

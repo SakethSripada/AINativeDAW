@@ -54,7 +54,7 @@ std::unique_ptr<DeviceView> createDeviceView (Workspace& workspace, const Device
     if (type == "arp") return std::make_unique<ArpView> (std::move (device));
     if (type == "chord") return std::make_unique<ChordView> (std::move (device));
     if (type == "scale") return std::make_unique<ScaleView> (std::move (device));
-    if (type == "humanise") return std::make_unique<HumaniseView> (std::move (device));
+    if (type == "humanize") return std::make_unique<HumanizeView> (std::move (device));
     if (type == "noteecho") return std::make_unique<NoteEchoView> (std::move (device));
     if (type == "utility") return std::make_unique<UtilityView> (std::move (device));
     return std::make_unique<GenericView> (std::move (device));

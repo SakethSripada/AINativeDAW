@@ -43,7 +43,7 @@ public:
     ParameterKnob (ShownDevice&, std::string_view id, juce::String label);
 
     void refresh() override;
-    void setArcColour (juce::Colour c)          { knob.setArcColour (c); }
+    void setArcColor (juce::Colour c)           { knob.setArcColor (c); }
     const juce::String& name() const            { return label; }
     void setLabel (const juce::String& l)       { if (label != l) { label = l; repaint(); } }
     Knob& face()                                { return knob; }

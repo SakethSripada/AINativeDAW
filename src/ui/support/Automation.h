@@ -63,7 +63,7 @@ struct AutomationChoices
 
 AutomationChoices automationChoices (const Project&, int channel);
 
-/** The curve somewhere between two neighbouring points, from 0 to 1 of the way, as it plays. */
+/** The curve somewhere between two neighboring points, from 0 to 1 of the way, as it plays. */
 float levelBetween (const AutomationPoint& from, const AutomationPoint& to, double fraction);
 
 /** The whole curve at one time. */

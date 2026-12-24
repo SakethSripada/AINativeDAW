@@ -188,7 +188,7 @@ Result<Pack> readPack (const fs::path& folder)
         Credit credit { textIn (entry, "work"), textIn (entry, "author"), textIn (entry, "license", formerly ("licence")), textIn (entry, "source"), {} };
         const auto file = findInside (folder, folder, textIn (entry, "licenseFile", formerly ("licenceFile")));
         if (! file) return wrong (file.error().message);
-        credit.licenceFile = *file;
+        credit.licenseFile = *file;
         pack.credits.push_back (std::move (credit));
     }
 
@@ -271,7 +271,7 @@ std::string creditsText()
     {
         text += (text.empty() ? "" : "\n\n") + pack->name;
         for (auto& c : pack->credits)
-            text += "\n" + c.work + (c.author.empty() ? "" : " by " + c.author) + ", " + c.licence + (c.source.empty() ? "" : ", " + c.source);
+            text += "\n" + c.work + (c.author.empty() ? "" : " by " + c.author) + ", " + c.license + (c.source.empty() ? "" : ", " + c.source);
     }
 
     return text;

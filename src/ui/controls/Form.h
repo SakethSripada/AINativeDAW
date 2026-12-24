@@ -39,10 +39,10 @@ public:
     {
         for (int y = 0; auto& row : rows)
         {
-            g.setColour (colour::text2);
+            g.setColour (color::text2);
             drawText (g, row.label, TextStyle::body, { 0, y, labelWidth - size::inset, juce::jmin (row.height, size::controlHeight) });
 
-            g.setColour (colour::text3);
+            g.setColour (color::text3);
             for (auto area = getLocalBounds().withTop (y + row.height + 2).withLeft (labelWidth); auto& line : row.noteLines())
                 drawText (g, line, TextStyle::small, area.removeFromTop (noteHeight));
 

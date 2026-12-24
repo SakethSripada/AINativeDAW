@@ -77,7 +77,7 @@ std::vector<FileBeats::Marker> FileAnalysis::markers (double level) const
     return result;
 }
 
-Result<std::shared_ptr<const FileAnalysis>> analyse (const juce::File& file)
+Result<std::shared_ptr<const FileAnalysis>> analyze (const juce::File& file)
 {
     if (auto known = remembered (file)) return known;
     const std::scoped_lock hold (memory().working);
@@ -89,7 +89,7 @@ Result<std::shared_ptr<const FileAnalysis>> analyse (const juce::File& file)
 
     auto result = std::make_shared<FileAnalysis>();
     result->seconds = (double) (*buffer)->numFrames() / (*buffer)->sampleRate();
-    auto found = dsp::trackBeats (**buffer, dsp::analyseRhythm (**buffer));
+    auto found = dsp::trackBeats (**buffer, dsp::analyzeRhythm (**buffer));
 
     // Sounds without a beat have onsets as well, but they don't agree on one.
     if (found.beatsPerMinute > 0 && found.confidence > 0.35f)
@@ -113,10 +113,10 @@ Result<std::shared_ptr<const FileAnalysis>> analyse (const juce::File& file)
     return std::shared_ptr<const FileAnalysis> (std::move (result));
 }
 
-void analyseSoon (const juce::File& file)
+void analyzeSoon (const juce::File& file)
 {
     if (remembered (file) != nullptr) return;
     static juce::SharedResourcePointer<Worker> worker;
-    worker->pool.addJob ([file] { (void) analyse (file); });
+    worker->pool.addJob ([file] { (void) analyze (file); });
 }
 }

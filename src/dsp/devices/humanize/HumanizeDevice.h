@@ -8,15 +8,15 @@ namespace daw::dsp
 
     Notes can only be late, never early, because an effect can't know what comes next. What happens
     to a note follows from its place in the song, so every pass and every export are the same. */
-class HumaniseDevice final : public Processor
+class HumanizeDevice final : public Processor
 {
 public:
     enum Parameter : std::size_t { time, velocity, length, chance, drift, seed, bypass, numParameters };
 
-    HumaniseDevice();
+    HumanizeDevice();
 
-    std::string_view id() const override                        { return "humanise"; }
-    std::string_view name() const override                      { return "Humanise"; }
+    std::string_view id() const override                        { return "humanize"; }
+    std::string_view name() const override                      { return "Humanize"; }
     bool changesNotes() const override                          { return true; }
     std::span<const ParameterInfo> parameters() const override;
 

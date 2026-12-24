@@ -129,12 +129,12 @@ void AudioView::update()
 {
     const auto* clip = clipIn (workspace);
     if (clip == nullptr) return;
-    if (isShowing()) audio::analyseSoon (clip->audio->file);       // so that matching it doesn't have to wait
+    if (isShowing()) audio::analyzeSoon (clip->audio->file);       // so that matching it doesn't have to wait
     const auto& project = workspace.session.project();
     const Ref ref { Kind::clip, clip->number };
 
-    if (const auto* track = workspace.scene.track (clip->owner); track != nullptr && std::exchange (arcColour, track->colour) != track->colour)
-        for (auto& s : settings) s->knob.setArcColour (track->colour);
+    if (const auto* track = workspace.scene.track (clip->owner); track != nullptr && std::exchange (arcColor, track->color) != track->color)
+        for (auto& s : settings) s->knob.setArcColor (track->color);
 
     const auto valueOf = [&] (const char* name) -> std::string
     {
@@ -210,25 +210,25 @@ void AudioView::resized()
 
 void AudioView::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::panel);
-    g.setColour (colour::raised);
+    g.fillAll (color::panel);
+    g.setColour (color::raised);
     g.fillRect (getLocalBounds().removeFromTop (size::toolbar));
     const auto* clip = clipIn (workspace);
     if (clip == nullptr) return;
 
     auto line = title;
     const int nameWidth = juce::jmin (line.getWidth(), (int) textWidth (clip->audio->name, TextStyle::strong) + 12);
-    g.setColour (colour::text);
+    g.setColour (color::text);
     drawText (g, clip->audio->name, TextStyle::strong, line.removeFromLeft (nameWidth));
-    g.setColour (colour::text2);
+    g.setColour (color::text2);
     if (line.getWidth() > 60) drawText (g, clip->audio->file.getFullPathName(), TextStyle::body, line);
 
     for (auto& s : settings)
         if (s->knob.isVisible())
         {
-            g.setColour (colour::text2);
+            g.setColour (color::text2);
             drawText (g, s->knob.spec().name, TextStyle::small, s->label, juce::Justification::centred);
-            g.setColour (colour::text);
+            g.setColour (color::text);
             drawText (g, s->knob.text(), TextStyle::small, s->value, juce::Justification::centred);
         }
 }

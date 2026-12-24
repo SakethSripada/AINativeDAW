@@ -37,7 +37,7 @@ constexpr std::array<ParameterInfo, numGlobals> globals
     fixed (choice ("linearPhaseLength", "Linear Phase Length", qualityNames, 1, "Longer follows low frequencies more closely and delays more.")),
     ParameterInfo { "gainScale", "Gain Scale", 0, 200, 100, Unit::percent, Scale::linear, {}, "Scales the gain of every band at once." },
     ParameterInfo { "mix", "Mix", 0, 100, 100, Unit::percent, Scale::linear, {}, "Blends the unprocessed sound back in." },
-    ParameterInfo { "output", "Output", -24, 24, 0, Unit::decibels, Scale::linear, {}, "Level after the equaliser." },
+    ParameterInfo { "output", "Output", -24, 24, 0, Unit::decibels, Scale::linear, {}, "Level after the equalizer." },
     choice ("bypass", "Bypass", offOn, 0, "Passes the sound through untouched, at the same delay.")
 };
 
@@ -46,7 +46,7 @@ constexpr std::array<ParameterInfo, numPerBand> perBand
 {
     choice ("on", "On", offOn, 0, "Switches the band on."),
     choice ("type", "Type", typeNames, 0, "The shape of the band."),
-    ParameterInfo { "freq", "Frequency", 10, 30000, 1000, Unit::hertz, Scale::logarithmic, {}, "The centre or corner of the band." },
+    ParameterInfo { "freq", "Frequency", 10, 30000, 1000, Unit::hertz, Scale::logarithmic, {}, "The center or corner of the band." },
     ParameterInfo { "gain", "Gain", -30, 30, 0, Unit::decibels, Scale::linear, {}, "How much bells, shelves and tilts boost or cut." },
     ParameterInfo { "q", "Q", 0.1f, 40, 0.707f, Unit::none, Scale::logarithmic, {}, "Higher is narrower, or more resonant at a corner." },
     choice ("slope", "Slope", slopeNames, 1, "How steeply a low or high cut falls."),

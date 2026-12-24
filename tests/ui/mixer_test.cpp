@@ -114,7 +114,7 @@ TEST_CASE_METHOD (Mix, "slots are reordered, copied and moved between strips by 
 
 TEST_CASE_METHOD (Mix, "dragging in a send row makes the send and sets its level", "[ui][mixer][sends]")
 {
-    view->editors().setMaximised (true);        // a low dock leaves the sends out
+    view->editors().setMaximized (true);        // a low dock leaves the sends out
     REQUIRE (session.run ("send.add(t1, to=t3, level=-12)", {}));
     REQUIRE (scene().track (1)->sends.size() == 1);
     const auto revision = session.revision();
@@ -154,7 +154,7 @@ TEST_CASE ("the mixer copes with no tracks and with very little room", "[ui][mix
 
             // Names have as much room as a strip can give, and nothing leaves its plate.
             CHECK (layout.name.getWidth() >= (int) width - 10);
-            for (auto row : { layout.colour, layout.name, layout.slots, layout.sends, layout.pan, layout.toggles, layout.fader, layout.level, layout.peak, layout.output })
+            for (auto row : { layout.color, layout.name, layout.slots, layout.sends, layout.pan, layout.toggles, layout.fader, layout.level, layout.peak, layout.output })
                 if (! row.isEmpty()) CHECK ((row.getX() >= layout.plate.getX() && row.getRight() <= layout.plate.getRight()));
         }
 }

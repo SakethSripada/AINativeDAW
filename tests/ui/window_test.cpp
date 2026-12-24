@@ -40,7 +40,7 @@ TEST_CASE ("the round corners of the window's parts don't take the mouse", "[ui]
 
     for (const auto corner : { song.getTopLeft(), song.getBottomRight().translated (-1, -1) })
     {
-        CHECK (picture.getPixelAt (corner.x, corner.y) == colour::ground);
+        CHECK (picture.getPixelAt (corner.x, corner.y) == color::ground);
         auto* hit = view.getComponentAt (corner);
         REQUIRE (hit != nullptr);
         CHECK ((hit == &view.song() || view.song().isParentOf (hit)));
@@ -61,9 +61,9 @@ TEST_CASE ("a line parts two clips that overlap", "[ui][window]")
 
     const auto picture = canvas.createComponentSnapshot (canvas.getLocalBounds(), true, 1.0f);
     const int start = juce::roundToInt (window.view->song().viewState().axis.toX (blocks[1].start)), y = row.y + 6;
-    CHECK (picture.getPixelAt (start, y) == colour::canvas);
-    CHECK (picture.getPixelAt (start - 4, y) != colour::canvas);
-    CHECK (picture.getPixelAt (start + 4, y) != colour::canvas);
+    CHECK (picture.getPixelAt (start, y) == color::canvas);
+    CHECK (picture.getPixelAt (start - 4, y) != color::canvas);
+    CHECK (picture.getPixelAt (start + 4, y) != color::canvas);
 }
 
 TEST_CASE ("the choice of what to loop names the bars", "[ui][window]")

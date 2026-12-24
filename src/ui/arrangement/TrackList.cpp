@@ -4,7 +4,7 @@
 #include "ui/controls/Fader.h"
 #include "ui/controls/Meter.h"
 #include "ui/theme/Text.h"
-#include "ui/theme/TrackColours.h"
+#include "ui/theme/TrackColors.h"
 
 namespace daw::ui
 {
@@ -142,7 +142,7 @@ void TrackList::frame (double)
 void TrackList::paint (juce::Graphics& g)
 {
     const auto visible = g.getClipBounds();
-    g.fillAll (colour::panel);
+    g.fillAll (color::panel);
 
     for (auto& row : layout.rows())
     {
@@ -154,7 +154,7 @@ void TrackList::paint (juce::Graphics& g)
 
     for (auto& lane : layout.lanes()) if (areaOf (lane).intersects (visible)) paintLane (g, lane);
 
-    if (insertionY >= 0) drawPill (g, juce::Rectangle<int> (size::gap, insertionY - state.top() - 1, getWidth() - 2 * size::gap, 2).toFloat(), colour::select);
+    if (insertionY >= 0) drawPill (g, juce::Rectangle<int> (size::gap, insertionY - state.top() - 1, getWidth() - 2 * size::gap, 2).toFloat(), color::select);
 }
 
 /** The ground of the current row. */
@@ -163,7 +163,7 @@ void TrackList::paintPlate (juce::Graphics& g, juce::Rectangle<int> row) const
     drawRaised (g, row.withTrimmedTop (1).withTrimmedBottom (1).withTrimmedLeft (3).withTrimmedRight (2).toFloat(), shade::row, size::radiusControl);
 }
 
-/** The colour of a track, automation lane or master at the left end of its header. */
+/** The color of a track, automation lane or master at the left end of its header. */
 void TrackList::paintMark (juce::Graphics& g, juce::Rectangle<int> row, int depth, juce::Colour c)
 {
     const int margin = marginFor (row.getHeight());
@@ -177,7 +177,7 @@ void TrackList::paintTrack (juce::Graphics& g, const TrackItem& t, const Places&
 
     if (t.depth > 0)
     {
-        g.setColour (colour::grouped);
+        g.setColour (color::grouped);
         g.fillRect (p.row.withBottom (p.row.getBottom() + 1));
     }
 
@@ -185,42 +185,42 @@ void TrackList::paintTrack (juce::Graphics& g, const TrackItem& t, const Places&
 
     if (g.clipRegionIntersects (p.row.withRight (p.meter.getX())))
     {
-        paintMark (g, p.row, t.depth, t.colour);
-        g.setColour (isCurrent ? colour::text : colour::text2);
+        paintMark (g, p.row, t.depth, t.color);
+        g.setColour (isCurrent ? color::text : color::text2);
         drawIcon (g, iconFor (t), p.icon.toFloat(), 14.0f);
-        g.setColour (! t.mute && ! t.isSilenced ? colour::text : isCurrent ? colour::text2 : colour::text3);
+        g.setColour (! t.mute && ! t.isSilenced ? color::text : isCurrent ? color::text2 : color::text3);
         drawText (g, t.name, isCurrent ? TextStyle::strong : TextStyle::body, p.name);
 
         const auto letters = p.solo.getUnion (t.isGroup ? p.mute : p.arm);
         drawLetterGroup (g, letters.withSizeKeepingCentre (letters.getWidth(), toggleHeight));
-        if (! t.isGroup) drawLetterToggle (g, p.arm.withSizeKeepingCentre (toggleWidth, toggleHeight), "R", workspace.recording.isArmed (t.number), colour::record, partHovered (Part::arm), false);
-        drawLetterToggle (g, p.mute.withSizeKeepingCentre (toggleWidth, toggleHeight), "M", t.mute, colour::mute, partHovered (Part::mute), t.isSilenced);
-        drawLetterToggle (g, p.solo.withSizeKeepingCentre (toggleWidth, toggleHeight), "S", t.solo, colour::solo, partHovered (Part::solo), false);
+        if (! t.isGroup) drawLetterToggle (g, p.arm.withSizeKeepingCentre (toggleWidth, toggleHeight), "R", workspace.recording.isArmed (t.number), color::record, partHovered (Part::arm), false);
+        drawLetterToggle (g, p.mute.withSizeKeepingCentre (toggleWidth, toggleHeight), "M", t.mute, color::mute, partHovered (Part::mute), t.isSilenced);
+        drawLetterToggle (g, p.solo.withSizeKeepingCentre (toggleWidth, toggleHeight), "S", t.solo, color::solo, partHovered (Part::solo), false);
 
         const bool isOpen = state.openLanes.count (t.number) > 0;
         if (! p.automation.isEmpty() && (isOpen || hovered.track == t.number || workspace.scene.isAutomated (t.number)))
         {
-            g.setColour (isOpen ? colour::on : partHovered (Part::automation) ? colour::text : workspace.scene.isAutomated (t.number) ? colour::text2 : colour::textOff);
+            g.setColour (isOpen ? color::on : partHovered (Part::automation) ? color::text : workspace.scene.isAutomated (t.number) ? color::text2 : color::textOff);
             drawIcon (g, Icon::automation, p.automation.toFloat(), 13.0f);
         }
 
         if (! p.fader.isEmpty())
         {
             drawRailFader (g, p.fader, levelSpec.range.convertTo0to1 (juce::jlimit (-100.0, 6.0, t.volume)), partHovered (Part::fader));
-            g.setColour (colour::text2);
+            g.setColour (color::text2);
             drawText (g, decibelText (t.volume), TextStyle::small, p.level, juce::Justification::centredRight);
         }
 
         if (! p.silence.isEmpty())
         {
-            g.setColour (partHovered (Part::silence) ? colour::text : colour::mute);
+            g.setColour (partHovered (Part::silence) ? color::text : color::mute);
             drawText (g, workspace.scene.silenceText (t.number), TextStyle::small, p.silence);
         }
 
         if (t.isGroup && p.fold != p.icon && ! p.fold.isEmpty())
         {
             const bool isFolded = state.folded.count (t.number) > 0;
-            g.setColour (partHovered (Part::fold) ? colour::text : colour::text2);
+            g.setColour (partHovered (Part::fold) ? color::text : color::text2);
             drawIcon (g, isFolded ? Icon::chevronRight : Icon::chevronDown, p.fold.withWidth (11).toFloat(), 11.0f);
             drawText (g, juce::String (t.children) + (t.children == 1 ? " track" : " tracks"), TextStyle::small, p.fold.withTrimmedLeft (15));
         }

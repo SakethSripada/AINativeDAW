@@ -13,7 +13,7 @@ namespace daw::dsp
     It has + - * / ^ and brackets, pi and e, and these functions. Of a number: sin, cos, tanh, exp, log2,
     sqrt, abs, floor, fract, round, odd (1 for odd whole numbers) and rand (always the same value from 0 to 1
     for a number). Of a phase in cycles: sine, saw, tri. And min, max, mod, every (h, n), which is 1 at every
-    nth number, step (edge, a), pulse (phase, width), bump (a, centre, width), mix (a, b, share). */
+    nth number, step (edge, a), pulse (phase, width), bump (a, center, width), mix (a, b, share). */
 class Formula
 {
 public:

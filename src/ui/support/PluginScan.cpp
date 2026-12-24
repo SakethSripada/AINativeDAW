@@ -12,7 +12,7 @@ void PluginScan::start (tracktion::Engine& engine)
         failures = failed.size();
         stopTimer();
 
-        // The scan is what is calling, so it goes afterwards.
+        // The scan is what is calling, so it goes afterward.
         juce::MessageManager::callAsync ([old = std::shared_ptr<plugins::Scan> (std::move (scan))] {});
         sendChangeMessage();
     });

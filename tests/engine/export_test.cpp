@@ -165,7 +165,7 @@ TEST_CASE_METHOD (Fixture, "the mix can be brought to full or streaming level", 
     CHECK (meter.integrated() < -13.7f);
 }
 
-TEST_CASE_METHOD (Fixture, "a cancelled export leaves nothing behind", "[export]")
+TEST_CASE_METHOD (Fixture, "a canceled export leaves nothing behind", "[export]")
 {
     run (hit ("k", "Kick", 0.5f, 44100));
     auto options = optionsFor ("out/song.wav");
@@ -176,7 +176,7 @@ TEST_CASE_METHOD (Fixture, "a cancelled export leaves nothing behind", "[export]
     const auto job = Export::create (session.project(), options);
     REQUIRE (job);
     (*job)->cancel();
-    CHECK ((*job)->renderNow().error().message == "cancelled");
+    CHECK ((*job)->renderNow().error().message == "canceled");
     CHECK (options.file.loadFileAsString() == "the version before");
     CHECK (options.file.getParentDirectory().getNumberOfChildFiles (juce::File::findFilesAndDirectories) == 1);
 }

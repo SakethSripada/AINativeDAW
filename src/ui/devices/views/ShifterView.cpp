@@ -44,15 +44,15 @@ void ShiftedTones::draw (juce::Graphics& g)
         const float level = 1.0f - 0.09f * (float) (i - 1);
         for (bool isRight : { false, true })
         {
-            bar (hz, level, isRight, 1.0f, colour::outlineHover);
-            if (mode != Mode::ring) bar (hz + (mode == Mode::opposite && isRight ? -shift : shift), level, isRight, 4.0f, device.colour());
-            else for (double sign : { -1.0, 1.0 }) bar (hz + sign * shift, level * 0.7f, isRight, 4.0f, device.colour());
+            bar (hz, level, isRight, 1.0f, color::outlineHover);
+            if (mode != Mode::ring) bar (hz + (mode == Mode::opposite && isRight ? -shift : shift), level, isRight, 4.0f, device.color());
+            else for (double sign : { -1.0, 1.0 }) bar (hz + sign * shift, level * 0.7f, isRight, 4.0f, device.color());
         }
     }
 
-    g.setColour (colour::line);
+    g.setColour (color::line);
     g.fillRect (PixelGrid (g).across (0.0f, half, (float) getWidth()));
-    g.setColour (colour::text3);
+    g.setColour (color::text3);
     drawText (g, "Left", TextStyle::small, { 4, 3, 40, 14 });
     drawText (g, "Right", TextStyle::small, { 4, getHeight() - 31, 40, 14 });
 }

@@ -20,7 +20,7 @@ struct GateReport
     std::vector<Failure> failures;
     double cost = 0;                                    // share of one core; only right if nothing else runs in the program
     float correction = 0;                               // dB that would bring it to the level it should have
-    float centreBefore = 0;                             // Hz, of the sound an effect was given
+    float centerBefore = 0;                             // Hz, of the sound an effect was given
     float dcBefore = -200;                              // dBFS, likewise
     float ownDistance = 0;                              // between two notes of it
     std::shared_ptr<const dsp::SoundSpectra> spectra;   // for comparing it with others of its kind

@@ -12,7 +12,7 @@ namespace daw::dsp::reverb
     The paper smears a mono input with four all-pass filters. Through its few taps that takes
     a third of a second to become dense, while a real plate is dense almost at once. Here each
     channel has eight, and they are heard directly as well as through the loop. They have to
-    be all-passes: a diffuser that colours the sound would multiply the loop's resonances.
+    be all-passes: a diffuser that colors the sound would multiply the loop's resonances.
 
     Every delay loses sound in proportion to its length instead of there being one decay gain
     per half, so the decay time comes out as set. */

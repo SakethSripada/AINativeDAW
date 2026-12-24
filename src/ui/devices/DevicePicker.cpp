@@ -26,7 +26,7 @@ public:
         takesInstruments = track != nullptr && ! track->isGroup;
 
         search.setFont (fontFor (TextStyle::body));
-        search.setTextToShowWhenEmpty ("Search devices and plugins", colour::text3);
+        search.setTextToShowWhenEmpty ("Search devices and plugins", color::text3);
         search.setJustification (juce::Justification::centredLeft);
         search.setIndents (7, 0);
         search.setTitle ("Search devices and plugins");
@@ -36,7 +36,7 @@ public:
         search.addKeyListener (&keys);
 
         list.setRowHeight (rowHeight);
-        list.setColour (juce::ListBox::backgroundColourId, colour::menu);
+        list.setColour (juce::ListBox::backgroundColourId, color::menu);
         list.setWantsKeyboardFocus (false);
         list.setMouseMoveSelectsRows (true);
         list.setTitle ("Devices");
@@ -69,14 +69,14 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        g.setColour (colour::text2);
+        g.setColour (color::text2);
         drawText (g, workspace.pluginScan.status (installedCount), TextStyle::small, status.withTrimmedLeft (4).withTrimmedRight (6));
     }
 
     void paintOverChildren (juce::Graphics& g) override
     {
         if (! shown.empty()) return;
-        g.setColour (colour::text3);
+        g.setColour (color::text3);
         drawText (g, "Nothing has that name", TextStyle::body, list.getBounds().withHeight (60), juce::Justification::centred);
     }
 
@@ -198,16 +198,16 @@ private:
 
         if (e.isHeading)
         {
-            g.setColour (colour::text3);
+            g.setColour (color::text3);
             return drawText (g, e.name, TextStyle::small, area.withTrimmedTop (4));
         }
 
         if (isSelected) drawRaised (g, juce::Rectangle<int> (width, height).toFloat(), shade::onFace, size::radiusItem);
 
         const int detailWidth = juce::jmin (width / 2 - 8, juce::roundToInt (textWidth (e.detail, TextStyle::small)) + 2);
-        g.setColour (isSelected ? colour::ink : colour::text3);
+        g.setColour (isSelected ? color::ink : color::text3);
         drawText (g, e.detail, TextStyle::small, area.removeFromRight (detailWidth), juce::Justification::centredRight);
-        g.setColour (isSelected ? colour::ink : colour::text);
+        g.setColour (isSelected ? color::ink : color::text);
         drawText (g, e.name, TextStyle::body, area.withTrimmedRight (6));
     }
 

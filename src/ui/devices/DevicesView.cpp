@@ -13,7 +13,7 @@ DevicesView::DevicesView (Workspace& w) : workspace (w)
     viewport.setViewedComponent (&chain, false);
     viewport.setScrollBarThickness (12);
     chain.addAndMakeVisible (add);
-    add.setIconColour (colour::emptyMark);
+    add.setIconColor (color::emptyMark);
     add.onClick = [this] { pick(); };
 
     workspace.addListener (this);
@@ -101,7 +101,7 @@ std::optional<Pane::Caption> DevicesView::caption() const
     juce::String detail (panels.size());
     detail << (panels.size() == 1 ? " device" : " devices");
     if (latency >= 0.00005) detail << ", " << juce::String (latency * 1000.0, 1) << " ms latency";
-    return Caption { t != nullptr ? t->colour : colour::on, t != nullptr ? t->name : juce::String ("Master"), detail };
+    return Caption { t != nullptr ? t->color : color::on, t != nullptr ? t->name : juce::String ("Master"), detail };
 }
 
 void DevicesView::frame (double)
@@ -145,7 +145,7 @@ void DevicesView::resized()
     chain.add = add.getBounds();
 }
 
-void DevicesView::paint (juce::Graphics& g)     { g.fillAll (colour::recess); }
+void DevicesView::paint (juce::Graphics& g)     { g.fillAll (color::recess); }
 
 void DevicesView::visibilityChanged()
 {

@@ -64,9 +64,9 @@ struct Rack : UiFixture
     static constexpr int left = juce::ModifierKeys::leftButtonModifier;
 };
 
-struct Equaliser : Rack
+struct Equalizer : Rack
 {
-    Equaliser() : Rack ("device.add(a, 'eq')") {}
+    Equalizer() : Rack ("device.add(a, 'eq')") {}
 
     EqGraph& graph()                        { return *find<EqGraph> (body (1)); }
     juce::Point<int> at (double hz, double db)
@@ -84,7 +84,7 @@ struct Equaliser : Rack
 };
 }
 
-TEST_CASE_METHOD (Equaliser, "a double click adds a band where the pointer is", "[ui][devices][eq]")
+TEST_CASE_METHOD (Equalizer, "a double click adds a band where the pointer is", "[ui][devices][eq]")
 {
     REQUIRE (graph().getWidth() >= 480);
     REQUIRE (graph().getHeight() >= 200);
@@ -97,7 +97,7 @@ TEST_CASE_METHOD (Equaliser, "a double click adds a band where the pointer is", 
     CHECK (value (1, "b1.on") < 0.5f);
 }
 
-TEST_CASE_METHOD (Equaliser, "dragging a band moves frequency and gain in one undo step", "[ui][devices][eq]")
+TEST_CASE_METHOD (Equalizer, "dragging a band moves frequency and gain in one undo step", "[ui][devices][eq]")
 {
     doubleClick (at (1000, 6));
     const auto revision = session.revision();
@@ -110,7 +110,7 @@ TEST_CASE_METHOD (Equaliser, "dragging a band moves frequency and gain in one un
     CHECK (value (1, "b1.freq") == Approx (1000).epsilon (0.02));
 }
 
-TEST_CASE_METHOD (Equaliser, "the wheel over a band changes its Q", "[ui][devices][eq]")
+TEST_CASE_METHOD (Equalizer, "the wheel over a band changes its Q", "[ui][devices][eq]")
 {
     doubleClick (at (1000, 6));
     const float before = value (1, "b1.q");
@@ -125,7 +125,7 @@ TEST_CASE_METHOD (Equaliser, "the wheel over a band changes its Q", "[ui][device
 TEST_CASE ("every built-in device has a view whose controls keep inside it", "[ui][devices]")
 {
     for (const char* type : { "eq", "sampler", "instrument", "bass808", "compressor", "multiband", "gate", "transient", "deesser", "clipper", "drum", "wavetable", "reverb", "delay",
-                              "filter", "timegate", "slicer", "limiter", "saturator", "crush", "utility", "modulation", "shifter", "arp", "chord", "scale", "humanise", "noteecho" })
+                              "filter", "timegate", "slicer", "limiter", "saturator", "crush", "utility", "modulation", "shifter", "arp", "chord", "scale", "humanize", "noteecho" })
     {
         INFO (type);
         Rack rack ("device.add(a, '" + std::string (type) + "')");
@@ -178,7 +178,7 @@ TEST_CASE ("controls that share a row end where the row does", "[ui][devices]")
         return body.getLocalArea (found->getParentComponent(), found->getBounds());
     };
 
-    Equaliser eq;
+    Equalizer eq;
     eq.doubleClick (eq.at (1000, 9));       // the controls of a band show once there is one
     CHECK (control (eq.body (1), "mix").getRight() == eq.body (1).getLocalArea (eq.graph().getParentComponent(), eq.graph().getBounds()).getRight());
     CHECK (control (eq.body (1), "b1.release").getRight() == control (eq.body (1), "b1.channel").getRight());
@@ -216,9 +216,9 @@ TEST_CASE ("devices are added, reordered, copied, deleted and switched from the 
     CHECK_FALSE (w.scene.device (1)->isActive);
 }
 
-TEST_CASE ("the knobs of a device have the colour of its track, also when that changes", "[ui][devices]")
+TEST_CASE ("the knobs of a device have the color of its track, also when that changes", "[ui][devices]")
 {
-    Rack rack ("d = device.add(a, 'saturator')\nd.drive = 20\na.colour = '#62b0c4'");
+    Rack rack ("d = device.add(a, 'saturator')\nd.drive = 20\na.color = '#62b0c4'");
     const auto pixelsOf = [&] (juce::Colour c)
     {
         auto* knob = UiFixture::find<ParameterKnob> (rack.body (1));
@@ -231,12 +231,12 @@ TEST_CASE ("the knobs of a device have the colour of its track, also when that c
         return found;
     };
 
-    const auto first = rack.view->state().scene.track (1)->colour;
+    const auto first = rack.view->state().scene.track (1)->color;
     CHECK (pixelsOf (first) > 10);
 
-    REQUIRE (rack.session.run ("t1.colour = '#9294dc'", {}));
+    REQUIRE (rack.session.run ("t1.color = '#9294dc'", {}));
     rack.frame();
-    const auto second = rack.view->state().scene.track (1)->colour;
+    const auto second = rack.view->state().scene.track (1)->color;
     REQUIRE (second != first);
     CHECK (pixelsOf (first) == 0);
     CHECK (pixelsOf (second) > 10);

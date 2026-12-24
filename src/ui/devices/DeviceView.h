@@ -42,12 +42,12 @@ protected:
     void clearHeadings()                                { headings.clear(); }
     static constexpr int headingHeight = 16;
 
-    /** Of the arcs. Followed in refresh(), because a track can be given another colour. */
-    virtual juce::Colour knobColour() const             { return device.colour(); }
+    /** Of the arcs. Followed in refresh(), because a track can be given another color. */
+    virtual juce::Colour knobColor() const              { return device.color(); }
 
 private:
     std::vector<std::unique_ptr<ParameterControl>> controls;
-    juce::Colour arcColour;
+    juce::Colour arcColor;
     struct Heading { const char* text; juce::Rectangle<int> area; };
     std::vector<Heading> headings;
 

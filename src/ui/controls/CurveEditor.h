@@ -23,7 +23,7 @@ public:
     void setCurve (const dsp::PointCurve&);                     // reports nothing, and waits while something is dragged
     const dsp::PointCurve& curve() const                        { return shown; }
 
-    void setColour (juce::Colour c)                             { if (std::exchange (colour, c) != c) repaint(); }
+    void setColor (juce::Colour c)                              { if (std::exchange (color, c) != c) repaint(); }
 
     /** Into how many parts the grid divides the curve. Points rest on it, unless Alt is held. */
     void setGrid (int divisions)                                { grid = juce::jmax (1, divisions); repaint(); }
@@ -63,7 +63,7 @@ private:
 
     const float low, high;
     dsp::PointCurve shown;
-    juce::Colour colour = colour::on;
+    juce::Colour color = color::on;
     int grid = 4;
     Hit hovered;
     std::optional<std::size_t> selected;

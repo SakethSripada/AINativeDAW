@@ -34,7 +34,7 @@ void DevicePanel::update()
     if (const auto* now = workspace.scene.device (number)) item = *now;
     isSelected = workspace.selection.device() == number;
     const auto* track = workspace.scene.track (workspace.scene.channelOf (number));
-    power.setIconColour (! item.isActive ? colour::textOff : track != nullptr ? track->colour : colour::on);
+    power.setIconColor (! item.isActive ? color::textOff : track != nullptr ? track->color : color::on);
     power.setTooltip (item.isActive ? "Turn off" : "Turn on");
     repaint();
 }
@@ -60,11 +60,11 @@ void DevicePanel::resized()
 void DevicePanel::paint (juce::Graphics& g)
 {
     const auto header = getLocalBounds().removeFromTop (headerHeight);
-    g.setColour (colour::panel);
+    g.setColour (color::panel);
     g.fillRect (getLocalBounds().withTrimmedTop (headerHeight));
     drawRaised (g, header.toFloat(), shade::header, size::radiusSheet, topCorners);
 
-    g.setColour (item.isActive && ! item.isBroken ? colour::text : colour::text2);
+    g.setColour (item.isActive && ! item.isBroken ? color::text : color::text2);
     drawText (g, displayName (item), TextStyle::strong, header.withTrimmedLeft (32).withRight (open.isVisible() ? open.getX() : presets.isVisible() ? presets.getX() : menu.getX()));
 
     if (view != nullptr) return;
@@ -74,7 +74,7 @@ void DevicePanel::paint (juce::Graphics& g)
         reason = toJuce (commands::whyNotLoaded (*plugin)) + ". Its settings are kept.";
 
     juce::AttributedString text;
-    text.append (reason, fontFor (TextStyle::body), colour::text2);
+    text.append (reason, fontFor (TextStyle::body), color::text2);
     text.setWordWrap (juce::AttributedString::byWord);
     text.draw (g, area.toFloat());
 }
@@ -83,11 +83,11 @@ void DevicePanel::paintOverChildren (juce::Graphics& g)
 {
     if (! item.isActive)
     {
-        g.setColour (colour::panel.withAlpha (0.55f));
+        g.setColour (color::panel.withAlpha (0.55f));
         g.fillRect (getLocalBounds().withTrimmedTop (headerHeight));
     }
 
-    drawSheetCorners (g, getLocalBounds(), colour::recess);
+    drawSheetCorners (g, getLocalBounds(), color::recess);
     if (isSelected) drawSelectRing (g, getLocalBounds().toFloat(), size::radiusSheet);
 }
 

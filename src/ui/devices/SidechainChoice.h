@@ -23,7 +23,7 @@ public:
     void resized() override                             { dropdown.setBounds (getLocalBounds().withTrimmedLeft (labelWidth)); }
     void paint (juce::Graphics& g) override
     {
-        g.setColour (colour::text2);
+        g.setColour (color::text2);
         drawText (g, "Sidechain", TextStyle::body, getLocalBounds().withWidth (labelWidth));
     }
 

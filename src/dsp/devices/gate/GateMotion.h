@@ -22,7 +22,7 @@ public:
     /** Settles at once. */
     void snap (float db)                    { gainDb = db; position = 1; isOpen = false; destination = db; }
 
-    /** Moves towards a gain in dB and returns the present one. */
+    /** Moves toward a gain in dB and returns the present one. */
     float next (bool shouldBeOpen, float targetDb)
     {
         if (shouldBeOpen != isOpen || (shouldBeOpen && targetDb != destination))

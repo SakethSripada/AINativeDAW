@@ -54,7 +54,7 @@ Compressor, Multiband, Limiter, Clipper, Gate, Transient Shaper and De-esser.
   input, meters, mix, output, bypass without a click, and a tap for drawing the sound. A device only
   writes its `processChunk`.
 - A device that is a `HasWaves` can be drawn with `WaveHistory` (`src/ui/devices/displays`): the sound
-  before in grey and after in colour, with the change in level as a line.
+  before in gray and after in color, with the change in level as a line.
 - Multiband and Clipper blend their own dry sound, because their crossovers turn the phase.
 - The Clipper lets peaks pass the ceiling a little unless `strict` is on, which brings aliases back.
 - The De-esser compares the highs with the whole sound, so it works the same at any level. Its filter

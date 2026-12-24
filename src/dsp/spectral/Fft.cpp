@@ -41,13 +41,13 @@ void Fft::forwardUnordered (const float* time, float* spectrum)
 void Fft::inverse (const float* spectrum, float* time)
 {
     pffft_transform_ordered (setup->handle, spectrum, time, work.data(), PFFFT_BACKWARD);
-    normalise (time);
+    normalize (time);
 }
 
 void Fft::inverseUnordered (const float* spectrum, float* time)
 {
     pffft_transform (setup->handle, spectrum, time, work.data(), PFFFT_BACKWARD);
-    normalise (time);
+    normalize (time);
 }
 
 void Fft::multiplyAdd (const float* a, const float* b, float* sum) const
@@ -55,7 +55,7 @@ void Fft::multiplyAdd (const float* a, const float* b, float* sum) const
     pffft_zconvolve_accumulate (setup->handle, a, b, sum, 1.0f);
 }
 
-void Fft::normalise (float* time) const
+void Fft::normalize (float* time) const
 {
     const float scale = 1.0f / (float) length;
 

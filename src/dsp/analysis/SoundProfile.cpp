@@ -153,7 +153,7 @@ void measureShape (SoundProfile& p, Audio left, Audio right, double rate)
 
 /** The average place of the energy on a scale of octaves. */
 template <class Energies, class Frequency>
-float centreOf (const Energies& energies, Frequency frequencyOf)
+float centerOf (const Energies& energies, Frequency frequencyOf)
 {
     double sum = 0, total = 0;
     for (std::size_t b = 0; b < energies.size(); ++b)
@@ -178,7 +178,7 @@ void measureSpectrum (SoundProfile& p, Audio left, Audio right, double rate)
         p.bands[(std::size_t) b] = powerDecibels (levels.energy (b) / (double) std::max<std::size_t> (levels.frames().size(), 1));
     }
 
-    p.centre = centreOf (energies, [] (std::size_t b) { return (double) BandLevels::lowestOf ((int) b) * std::exp2 (1.0 / 6.0); });
+    p.center = centerOf (energies, [] (std::size_t b) { return (double) BandLevels::lowestOf ((int) b) * std::exp2 (1.0 / 6.0); });
     p.side = levels.sideShare();
     p.monoLoss = -powerDecibels (std::max (1.0e-6, 1.0 - (double) p.side));
     p.lowCorrelation = levels.correlation (0, 8);       // up to 127 Hz
@@ -199,10 +199,10 @@ void measureSpectrum (SoundProfile& p, Audio left, Audio right, double rate)
     const auto lowest = (std::size_t) (18.0 * size / rate);
     p.strongestPartial = (float) ((double) (std::max_element (power.begin() + (std::ptrdiff_t) lowest, power.end()) - power.begin()) * rate / size);
 
-    // The centre over time needs shorter frames than the bands have.
+    // The center over time needs shorter frames than the bands have.
     constexpr int shortSize = 2048, hop = 480;
     Fft shortFft { shortSize };
-    std::vector<float> centres;
+    std::vector<float> centers;
     std::vector<double> bins ((std::size_t) shortSize / 2);
     double loudest = 0;
     std::vector<double> levelsOverTime;
@@ -217,23 +217,23 @@ void measureSpectrum (SoundProfile& p, Audio left, Audio right, double rate)
             total += bins[bin] = (double) spectrum[2 * bin] * spectrum[2 * bin] + (double) spectrum[2 * bin + 1] * spectrum[2 * bin + 1];
         loudest = std::max (loudest, total);
         levelsOverTime.push_back (total);
-        centres.push_back (centreOf (bins, [&] (std::size_t bin) { return std::max<double> ((double) bin, 0.5) * rate / shortSize; }));
+        centers.push_back (centerOf (bins, [&] (std::size_t bin) { return std::max<double> ((double) bin, 0.5) * rate / shortSize; }));
     }
 
     std::vector<float> curve;
     bool isPlaying = false;
-    for (std::size_t i = 0; i < centres.size(); ++i)
+    for (std::size_t i = 0; i < centers.size(); ++i)
     {
-        if (levelsOverTime[i] < loudest * 1.0e-6) centres[i] = 0;
-        if (levelsOverTime[i] < loudest * 0.001 || centres[i] <= 0) { if (isPlaying) break; continue; }
+        if (levelsOverTime[i] < loudest * 1.0e-6) centers[i] = 0;
+        if (levelsOverTime[i] < loudest * 0.001 || centers[i] <= 0) { if (isPlaying) break; continue; }
         isPlaying = true;
-        curve.push_back (std::log2 (centres[i]));
+        curve.push_back (std::log2 (centers[i]));
     }
-    p.centreMovement = movementOf (std::move (curve), hop / rate);
+    p.centerMovement = movementOf (std::move (curve), hop / rate);
 
-    for (std::size_t i = 0; i < p.centreAt.size(); ++i)
-        if (const auto frame = (std::size_t) std::max (0.0, (SoundProfile::centreTimes[i] * rate - shortSize / 2) / hop); frame < centres.size())
-            p.centreAt[i] = centres[frame];
+    for (std::size_t i = 0; i < p.centerAt.size(); ++i)
+        if (const auto frame = (std::size_t) std::max (0.0, (SoundProfile::centerTimes[i] * rate - shortSize / 2) / hop); frame < centers.size())
+            p.centerAt[i] = centers[frame];
 }
 
 /** A click bends the wave more sharply than anything near it does. A saw bends sharply too, but once

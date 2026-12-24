@@ -16,7 +16,7 @@ struct SliceSource
     std::int64_t firstSound = 0;                        // where the leading silence ends
 
     /** Message or background thread. Analyses the audio. */
-    static std::shared_ptr<SliceSource> analyse (std::shared_ptr<const SampleBuffer>);
+    static std::shared_ptr<SliceSource> analyze (std::shared_ptr<const SampleBuffer>);
 };
 
 enum class SliceMode { transients, grid, equal, manual };

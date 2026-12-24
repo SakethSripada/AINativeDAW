@@ -53,9 +53,9 @@ void ReverbTail::draw (juce::Graphics& g)
     const double step = seconds > 20.0 ? 10.0 : seconds > 8.0 ? 2.0 : seconds > 3.0 ? 1.0 : seconds > 1.0 ? 0.5 : 0.1;
     for (double at = step; at < seconds; at += step)
     {
-        g.setColour (colour::lineBar);
+        g.setColour (color::lineBar);
         g.fillRect (grid.down (x (at), 0.0f, height));
-        g.setColour (colour::text3);
+        g.setColour (color::text3);
         drawText (g, juce::String (at, step < 1.0 ? 1 : 0) + " s", TextStyle::small, { juce::roundToInt (x (at)) - 20, getHeight() - 14, 40, 14 }, juce::Justification::centred);
     }
 
@@ -65,22 +65,22 @@ void ReverbTail::draw (juce::Graphics& g)
     juce::Path fall;
     fall.startNewSubPath (x (start), top);
     fall.lineTo (x (isFrozen ? seconds : start + decay), isFrozen ? top : height);
-    drawCurve (g, fall, device.colour(), top, height);
+    drawCurve (g, fall, device.color(), top, height);
 
     if (! isFrozen)
     {
-        g.setColour (colour::meterMid);
+        g.setColour (color::meterMid);
         g.drawLine ({ x (start), top, x (start + decay * value ("lowDecay")), height }, 1.0f);
-        g.setColour (colour::solo);
+        g.setColour (color::solo);
         g.drawLine ({ x (start), top, x (start + decay * value ("highDecay")), height }, 1.0f);
     }
 
     // The first reflections come before the tail has built up.
-    fillRounded (g, { x (start) - 1.5f, height - strength * (height - top), 3.0f, strength * (height - top) }, device.colour(), size::radiusNote, topCorners);
+    fillRounded (g, { x (start) - 1.5f, height - strength * (height - top), 3.0f, strength * (height - top) }, device.color(), size::radiusNote, topCorners);
 
-    g.setColour (colour::meterMid);
+    g.setColour (color::meterMid);
     drawText (g, "Lows", TextStyle::small, { getWidth() - 80, 4, 36, 14 }, juce::Justification::centredRight);
-    g.setColour (colour::solo);
+    g.setColour (color::solo);
     drawText (g, "Highs", TextStyle::small, { getWidth() - 42, 4, 38, 14 }, juce::Justification::centredRight);
 }
 

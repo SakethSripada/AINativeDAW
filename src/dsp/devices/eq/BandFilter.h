@@ -46,7 +46,7 @@ public:
     const BandShape& shape() const                      { return bandShape; }
 
     /** Called at the start of a tick when a value has changed. The type and slope in the
-        settings are ignored in favour of the shape. */
+        settings are ignored in favor of the shape. */
     void design (BandSettings, double sampleRate);
 
     /** Filters the band's channel in place and leaves the other one alone. */

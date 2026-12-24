@@ -23,10 +23,10 @@ KeyStrip::~KeyStrip()       { workspace.clock.remove (*this); }
 void KeyStrip::paint (juce::Graphics& g)
 {
     const auto* t = workspace.scene.track (state.channel);
-    const auto lit = t != nullptr ? t->colour : colour::on;
+    const auto lit = t != nullptr ? t->color : color::on;
     const int height = state.rows.height, whiteWidth = getWidth() - margin, blackWidth = getWidth() * 6 / 10;
     const auto visible = g.getClipBounds();
-    g.fillAll (colour::canvas);
+    g.fillAll (color::canvas);
     g.setColour (whiteKey);
     g.fillRect (0, 0, whiteWidth, getHeight());
     g.setColour (whiteFront);
@@ -58,12 +58,12 @@ void KeyStrip::paint (juce::Graphics& g)
 
         if (pitch % 12 == 0)
         {
-            g.setColour (colour::ink);
+            g.setColour (color::ink);
             drawText (g, pitchName (pitch), TextStyle::smallStrong, row.withTrimmedRight (frontWidth + 2), juce::Justification::centredRight);
         }
     }
 
-    drawCornersOver (g, juce::Rectangle<int> (whiteWidth, getHeight()).toFloat(), size::radiusItem, colour::canvas, topRight);
+    drawCornersOver (g, juce::Rectangle<int> (whiteWidth, getHeight()).toFloat(), size::radiusItem, color::canvas, topRight);
 }
 
 void KeyStrip::frame (double)

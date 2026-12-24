@@ -5,8 +5,8 @@
 
 namespace daw::ui
 {
-/** The partials of a note, and where each of them lands: the left side upwards from the middle and
-    the right side downwards. */
+/** The partials of a note, and where each of them lands: the left side upward from the middle and
+    the right side downward. */
 class ShiftedTones final : public DeviceDisplay
 {
 public:

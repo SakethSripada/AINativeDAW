@@ -23,7 +23,7 @@ struct ToolCall
     std::string client;                         // what the client calls itself, made safe to show. Never "user"
 
     /** Set when nobody wants the answer any more. A call that hasn't begun shouldn't. */
-    std::shared_ptr<std::atomic<bool>> isCancelled = std::make_shared<std::atomic<bool>> (false);
+    std::shared_ptr<std::atomic<bool>> isCanceled = std::make_shared<std::atomic<bool>> (false);
 };
 
 class ToolHandler
@@ -67,7 +67,7 @@ private:
 
     ToolHandler& tools;
     Send send;
-    bool isInitialised = false;
+    bool isInitialized = false;
     std::string clientName = "agent";           // from "initialize", or the latest request
 
     // Replies that arrive after the client has gone find this empty.
@@ -75,7 +75,7 @@ private:
     std::map<std::string, std::shared_ptr<std::atomic<bool>>> calls;        // by request id, as JSON
 
     void handle (const Request&);
-    void initialise (const Request&);
+    void initialize (const Request&);
     void callTool (const Request&);
     void cancel (const Json& params);
     void respond (const Request&, Json result);

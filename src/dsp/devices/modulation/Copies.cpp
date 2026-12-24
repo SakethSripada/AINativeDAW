@@ -133,7 +133,7 @@ Copies::Levels Copies::levelsFor (const Values& values) const
     if (type == Type::ensemble || type == Type::vibrato)
         levels.original = 0;
 
-    // Each side takes away some of what the other one plays, which pushes both outwards.
+    // Each side takes away some of what the other one plays, which pushes both outward.
     if (type == Type::dimension)
         levels.across = -0.6 * wide;
 

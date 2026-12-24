@@ -75,7 +75,7 @@ SubAndNoisePage::SubAndNoisePage (ShownDevice& d) : ControlGroup (d)
     addKnobs ({ { "sub.level", "Level" }, { "sub.octave", "Octave" }, { "noise.level", "Level" }, { "noise.keyTracking", "Key track" } });
     addChoice ("sub.wave", "Wave");
     addChoice ("sub.route", "To");
-    addChoice ("noise.type", "Colour");
+    addChoice ("noise.type", "Color");
     addChoice ("noise.route", "To");
 }
 
@@ -223,7 +223,7 @@ void SynthLfoPage::showCurve()
     const auto place = std::find_if (texts.begin(), texts.end(), [wanted = id ("curve")] (auto& t) { return t.id == wanted; });
     auto now = builtIn->dataText ((std::size_t) (place - texts.begin()));
     if (now.empty()) now = dsp::polysynth::defaultLfoCurve;
-    curve.setColour (device.colour());
+    curve.setColor (device.color());
     if (now == curveText) return;
     curveText = std::move (now);
     curve.setCurve (dsp::PointCurve::parse (curveText).curve);

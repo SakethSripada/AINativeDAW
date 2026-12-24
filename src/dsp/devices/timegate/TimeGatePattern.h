@@ -55,7 +55,7 @@ struct Pattern
     std::string name;
 
     /** How far behind the song to play, as a fraction of the pattern's length. Flat is normal
-        speed, a slope of 1 stands still and a slope of 2 plays backwards. */
+        speed, a slope of 1 stands still and a slope of 2 plays backward. */
     Curve time;
 
     /** 0 is silent, 1 is full level. */

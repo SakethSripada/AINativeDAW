@@ -6,7 +6,7 @@
 
 namespace daw::ui
 {
-/** The settings of one band of an equaliser. */
+/** The settings of one band of an equalizer. */
 class EqBandPanel final : public ControlGroup
 {
 public:
@@ -22,7 +22,7 @@ public:
 
 private:
     const int band;
-    juce::Colour knobColour() const override            { return EqGraph::colourOf (band); }
+    juce::Colour knobColor() const override             { return EqGraph::colorOf (band); }
     std::string idOf (const char* parameter) const      { return EqGraph::idOf (band, parameter); }
 };
 

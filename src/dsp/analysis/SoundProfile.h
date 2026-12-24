@@ -20,7 +20,7 @@ struct SoundMovement
 
 struct SoundProfile
 {
-    static constexpr std::array<double, 4> centreTimes { 0.02, 0.1, 0.5, 1.0 };     // seconds after the start
+    static constexpr std::array<double, 4> centerTimes { 0.02, 0.1, 0.5, 1.0 };     // seconds after the start
 
     float loudness = -100;                              // loudest 400 ms, LUFS
     float truePeak = -100, crest = 0;                   // dB
@@ -32,11 +32,11 @@ struct SoundProfile
     std::optional<float> fallsBy20, fallsBy60;          // seconds from there until it stays that many dB lower
     float end = -120;                                   // peak of the last 10 ms, dB
 
-    float centre = 0;                                   // Hz, where the energy lies on average
-    std::array<float, centreTimes.size()> centreAt {};  // 0 where it is silent
+    float center = 0;                                   // Hz, where the energy lies on average
+    std::array<float, centerTimes.size()> centerAt {};  // 0 where it is silent
     std::array<float, BandLevels::numBands> bands {};   // third octaves from 20 Hz, dB
 
-    SoundMovement levelMovement, centreMovement;
+    SoundMovement levelMovement, centerMovement;
     float side = 0;                                     // share of the energy that mono loses, 0 to 1
     float monoLoss = 0;                                 // the same in dB
     float lowCorrelation = 1;                           // of the two channels below 120 Hz

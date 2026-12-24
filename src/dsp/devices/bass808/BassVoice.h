@@ -71,7 +71,7 @@ private:
     static constexpr int firstHarmonic = 2, numHarmonics = 5;
     using HarmonicLevels = std::array<double, numHarmonics>;
 
-    /** What a control step ramps towards. */
+    /** What a control step ramps toward. */
     struct Targets
     {
         double increment = 0;                           // turns per sample

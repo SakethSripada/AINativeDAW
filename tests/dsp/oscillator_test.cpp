@@ -131,7 +131,7 @@ TEST_CASE ("imported cycles keep their harmonics", "[dsp][wavetable]")
     CHECK (table->read (8, 0, 0.0) == Approx (0.0).margin (1.0e-4));
 }
 
-TEST_CASE ("cycles of any length are analysed exactly and quickly", "[dsp][wavetable]")
+TEST_CASE ("cycles of any length are analyzed exactly and quickly", "[dsp][wavetable]")
 {
     // Against the sum that defines the harmonics.
     for (std::size_t length : { 16u, 17u, 600u, 2047u, 4095u })
@@ -139,7 +139,7 @@ TEST_CASE ("cycles of any length are analysed exactly and quickly", "[dsp][wavet
         std::vector<float> cycle (length);
         Random random ((std::uint64_t) length);
         for (auto& x : cycle) x = random.bipolar();
-        const auto found = Wavetable::analyse (cycle);
+        const auto found = Wavetable::analyze (cycle);
         REQUIRE (found.size() == std::min<std::size_t> (1024, (length - 1) / 2 + 1));
         double worst = 0, loudest = 0;
 

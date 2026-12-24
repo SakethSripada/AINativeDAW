@@ -8,7 +8,7 @@ macro4 = Space: reverb.mix 0%..49.4%
 macro5 = Dirt: saturator.drive 1.6dB..16dB
 
 [wavetable]
-osc1.table = Theatre organ
+osc1.table = Theater organ
 osc1.position = 40%
 osc2.on = On
 osc2.table = Drawbars

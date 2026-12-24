@@ -5,7 +5,7 @@
 #include "ui/support/TimeText.h"
 #include "ui/theme/Surface.h"
 #include "ui/theme/Text.h"
-#include "ui/theme/TrackColours.h"
+#include "ui/theme/TrackColors.h"
 
 namespace daw::ui
 {
@@ -49,7 +49,7 @@ void NotesCanvas::paintGrid (juce::Graphics& g, juce::Rectangle<int> visible) co
     const auto toneOf = [&] (int pitch)
     {
         const bool isInside = state.key ? state.key->contains (pitch) : ! juce::MidiMessage::isMidiNoteBlack (pitch);
-        return state.key && pitch % 12 == state.key->root ? colour::panel : isInside ? colour::recess : colour::canvas;
+        return state.key && pitch % 12 == state.key->root ? color::panel : isInside ? color::recess : color::canvas;
     };
     const int first = juce::jmax (0, (visible.getY() + state.top()) / state.rows.height);
 
@@ -65,8 +65,8 @@ void NotesCanvas::paintGrid (juce::Graphics& g, juce::Rectangle<int> visible) co
 
         // Tone tells rows apart. Lines are for where white keys meet, and for the rows of a folded
         // grid, which all have the same tone.
-        if (pitch % 12 == 0 || pitch % 12 == 5)     line (bottom, colour::deep);
-        else if (state.isFolded && state.key)       line (bottom, colour::canvas);
+        if (pitch % 12 == 0 || pitch % 12 == 5)     line (bottom, color::deep);
+        else if (state.isFolded && state.key)       line (bottom, color::canvas);
     }
 
     const auto bar = workspace.scene.barIn (workspace.selection.pattern());
@@ -76,16 +76,16 @@ void NotesCanvas::paintGrid (juce::Graphics& g, juce::Rectangle<int> visible) co
     {
         const int x = state.axis.pixelAt (t);
         if (x > visible.getRight()) break;
-        g.setColour (t % bar == 0 ? colour::outline : t % notation::ticksPerBeat == 0 ? colour::lineSection : colour::lineGuide);
+        g.setColour (t % bar == 0 ? color::outline : t % notation::ticksPerBeat == 0 ? color::lineSection : color::lineGuide);
         g.fillRect (grid.down ((float) x, (float) visible.getY(), (float) visible.getHeight()));
     }
 
     if (const auto* p = pattern())
     {
         const int end = state.axis.pixelAt (p->length);
-        g.setColour (colour::ground.withAlpha (0.55f));
+        g.setColour (color::ground.withAlpha (0.55f));
         g.fillRect (visible.withLeft (juce::jmax (visible.getX(), end)));
-        g.setColour (colour::textOff);
+        g.setColour (color::textOff);
         g.fillRect (end, visible.getY(), 1, visible.getHeight());
     }
 }
@@ -99,7 +99,7 @@ void NotesCanvas::paintGhosts (juce::Graphics& g, juce::Rectangle<int> visible) 
     {
         const auto* t = workspace.scene.track (channel);
         if (channel == state.channel || t == nullptr) continue;
-        g.setColour (t->colour.withAlpha (0.55f));
+        g.setColour (t->color.withAlpha (0.55f));
 
         for (auto& n : lane)
             if (const auto area = areaOf (n); state.rows.isShown (n.pitch) && area.toNearestInt().intersects (visible))
@@ -114,7 +114,7 @@ void NotesCanvas::paintNotes (juce::Graphics& g, juce::Rectangle<int> visible) c
 {
     const auto* t = workspace.scene.track (state.channel);
     if (t == nullptr) return;
-    const auto& colours = TrackColours::of (t->colour);
+    const auto& colors = TrackColors::of (t->color);
     const auto clip = visible.toFloat();
 
     for (auto& n : notes())
@@ -125,12 +125,12 @@ void NotesCanvas::paintNotes (juce::Graphics& g, juce::Rectangle<int> visible) c
         const auto key = keyOf (n);
         const bool isSelected = workspace.selection.hasNote (key);
 
-        drawNote (g, area, isSelected ? colours.selected : n.mute ? colour::mutedClip : hovered == key ? colours.hover : colours.forVelocity (n.velocity), isSelected);
+        drawNote (g, area, isSelected ? colors.selected : n.mute ? color::mutedClip : hovered == key ? colors.hover : colors.forVelocity (n.velocity), isSelected);
 
         if (area.getWidth() >= 30.0f && area.getHeight() >= 10.0f)
         {
             // The name stays in view while a long note scrolls past the edge.
-            g.setColour (n.mute && ! isSelected ? colour::mutedName : colour::ink);
+            g.setColour (n.mute && ! isSelected ? color::mutedName : color::ink);
             auto name = area.toNearestInt().withTrimmedBottom (1).reduced (5, 0);
             name.setLeft (juce::jlimit (name.getX(), juce::jmax (name.getX(), name.getRight() - 24), 4));
             drawText (g, pitchName (n.pitch, state.key), TextStyle::smallStrong, name);
@@ -157,14 +157,14 @@ void NotesCanvas::paintMarks (juce::Graphics& g, juce::Rectangle<int> visible) c
 
         if (m.type == Type::added)
         {
-            fillRounded (g, area, colour::proposalDim, radius);
-            drawHatching (g, area, colour::proposal.withAlpha (0.35f));
+            fillRounded (g, area, color::proposalDim, radius);
+            drawHatching (g, area, color::proposal.withAlpha (0.35f));
         }
 
         if (m.type == Type::removed)
         {
-            fillRounded (g, area, colour::canvas.withAlpha (0.6f), radius);
-            drawHatching (g, area, colour::text2.withAlpha (0.35f));
+            fillRounded (g, area, color::canvas.withAlpha (0.6f), radius);
+            drawHatching (g, area, color::text2.withAlpha (0.35f));
         }
 
         drawMarkOutline (g, area, m.type, m.isChosen, radius);
@@ -174,7 +174,7 @@ void NotesCanvas::paintMarks (juce::Graphics& g, juce::Rectangle<int> visible) c
         // Loudness is only a shade of the fill, too little to compare by eye.
         if (m.type == Type::changed && m.before.velocity != n.velocity && area.getWidth() >= 80.0f)
         {
-            g.setColour (colour::ink);
+            g.setColour (color::ink);
             drawText (g, juce::String (m.before.velocity) + " to " + juce::String (n.velocity), TextStyle::small, area.toNearestInt().withTrimmedLeft (18).withTrimmedRight (14), juce::Justification::centredRight);
         }
     }
@@ -183,7 +183,7 @@ void NotesCanvas::paintMarks (juce::Graphics& g, juce::Rectangle<int> visible) c
 void NotesCanvas::paint (juce::Graphics& g)
 {
     const auto visible = g.getClipBounds();
-    g.fillAll (colour::canvas);
+    g.fillAll (color::canvas);
     paintGrid (g, visible);
     paintGhosts (g, visible);
     paintNotes (g, visible);
@@ -191,19 +191,19 @@ void NotesCanvas::paint (juce::Graphics& g)
 
     if (workspace.hints.shows (Hints::Topic::addNote))
     {
-        g.setColour (colour::text2);
+        g.setColour (color::text2);
         drawText (g, Hints::textOf (Hints::Topic::addNote), TextStyle::body, getLocalBounds(), juce::Justification::centred);
     }
 
     if (! marquee.isEmpty())
     {
-        fillRounded (g, marquee.toFloat(), colour::select.withAlpha (0.08f), size::radiusNote);
-        drawSolidRing (g, marquee.toFloat(), size::radiusNote, colour::select.withAlpha (0.8f));
+        fillRounded (g, marquee.toFloat(), color::select.withAlpha (0.08f), size::radiusNote);
+        drawSolidRing (g, marquee.toFloat(), size::radiusNote, color::select.withAlpha (0.8f));
     }
 
     if (playheadX >= 0)
     {
-        g.setColour (colour::select);
+        g.setColour (color::select);
         g.fillRect ((float) playheadX, 0.0f, 1.5f, (float) getHeight());
     }
 }

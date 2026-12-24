@@ -30,7 +30,7 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        g.setColour (colour::text2);
+        g.setColour (color::text2);
         drawText (g, title, TextStyle::body, getLocalBounds().reduced (8, 6).withHeight (16));
     }
 

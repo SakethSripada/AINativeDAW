@@ -23,11 +23,11 @@ class PeriodFinder
 public:
     explicit PeriodFinder (std::size_t windowLength)
         : window (windowLength), fft ((int) std::bit_ceil (std::max<std::size_t> (windowLength * 2, 32))),
-          centred ((std::size_t) fft.size()), spectrum (centred.size()), repeats (centred.size()), similarity (windowLength / 2 + 2)
+          centered ((std::size_t) fft.size()), spectrum (centered.size()), repeats (centered.size()), similarity (windowLength / 2 + 2)
     {
     }
 
-    Frame analyse (const float* audio, std::size_t shortestLag, std::size_t longestLag)
+    Frame analyze (const float* audio, std::size_t shortestLag, std::size_t longestLag)
     {
         double energy = 0, mean = 0;
 
@@ -37,15 +37,15 @@ public:
         // What follows the window stays silent, so that the end never meets the start.
         for (std::size_t i = 0; i < window; ++i)
         {
-            centred[i] = (float) (audio[i] - mean);
-            energy += (double) centred[i] * centred[i];
+            centered[i] = (float) (audio[i] - mean);
+            energy += (double) centered[i] * centered[i];
         }
 
         if (energy / (double) window < 1.0e-10)
             return {};
 
         // The inverse transform of the power spectrum is the audio's product with itself at every lag.
-        fft.forward (centred.data(), spectrum.data());
+        fft.forward (centered.data(), spectrum.data());
         spectrum[0] *= spectrum[0];
         spectrum[1] *= spectrum[1];
 
@@ -57,13 +57,13 @@ public:
 
         fft.inverse (spectrum.data(), repeats.data());
 
-        // Normalised square difference: 1 where the audio repeats exactly.
+        // Normalized square difference: 1 where the audio repeats exactly.
         double both = 2.0 * energy;
 
         for (std::size_t lag = 0; lag < similarity.size(); ++lag)
         {
             similarity[lag] = both > 1.0e-15 ? 2.0 * repeats[lag] / both : 0.0;
-            both -= (double) centred[lag] * centred[lag] + (double) centred[window - 1 - lag] * centred[window - 1 - lag];
+            both -= (double) centered[lag] * centered[lag] + (double) centered[window - 1 - lag] * centered[window - 1 - lag];
         }
 
         return choosePeak (shortestLag, std::min (longestLag, similarity.size() - 2), std::sqrt (energy / (double) window));
@@ -129,7 +129,7 @@ private:
 
     struct Summit { double lag, height; };
 
-    /** The top of the parabola through a peak and its neighbours. The samples alone would miss
+    /** The top of the parabola through a peak and its neighbors. The samples alone would miss
         the peaks of high notes, whose periods are only a few samples long. */
     Summit summit (std::size_t lag) const
     {
@@ -140,7 +140,7 @@ private:
 
     std::size_t window;
     Fft fft;
-    AlignedVector centred, spectrum, repeats;
+    AlignedVector centered, spectrum, repeats;
     std::vector<double> similarity;
 };
 }
@@ -172,7 +172,7 @@ std::optional<PitchEstimate> detectRootPitch (const SampleBuffer& buffer)
         for (std::size_t i = 0; i < window; ++i)
             mono[i] = 0.5f * (left[start + i] + right[start + i]);
 
-        if (const auto frame = finder.analyse (mono.data(), shortestLag, (std::size_t) (rate / lowestHz) + 2); frame.clarity >= clearEnough)
+        if (const auto frame = finder.analyze (mono.data(), shortestLag, (std::size_t) (rate / lowestHz) + 2); frame.clarity >= clearEnough)
             frames.push_back (frame);
     }
 
@@ -187,12 +187,12 @@ std::optional<PitchEstimate> detectRootPitch (const SampleBuffer& buffer)
         total += f.weight;
 
     const auto median = std::find_if (frames.begin(), frames.end(), [&] (const Frame& f) { return (reached += f.weight) >= total * 0.5; });
-    const double centre = median != frames.end() ? median->period : frames.back().period;
+    const double center = median != frames.end() ? median->period : frames.back().period;
 
     double sum = 0, weights = 0, clarity = 0;
 
     for (auto& f : frames)
-        if (std::abs (std::log2 (f.period / centre)) < 0.25 / 12.0)
+        if (std::abs (std::log2 (f.period / center)) < 0.25 / 12.0)
         {
             const double weight = f.weight * f.clarity;
             sum += weight * std::log2 (f.period);

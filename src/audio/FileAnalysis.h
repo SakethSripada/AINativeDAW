@@ -25,8 +25,8 @@ struct FileAnalysis
 
 /** Reads a file and measures it, a few hundred times faster than it plays. Any thread. The last
     ones are remembered for as long as the file doesn't change. */
-Result<std::shared_ptr<const FileAnalysis>> analyse (const juce::File&);
+Result<std::shared_ptr<const FileAnalysis>> analyze (const juce::File&);
 
 /** Starts on it in the background, so that it is ready by the time it is needed. */
-void analyseSoon (const juce::File&);
+void analyzeSoon (const juce::File&);
 }

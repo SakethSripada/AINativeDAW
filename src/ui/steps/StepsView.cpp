@@ -119,28 +119,28 @@ void StepsView::paint (juce::Graphics& g)
 {
     auto body = getLocalBounds();
     const auto toolbar = body.removeFromTop (size::toolbar);
-    g.fillAll (colour::raised);
-    g.setColour (colour::grouped);
+    g.fillAll (color::raised);
+    g.setColour (color::grouped);
 
     // The rows cover their own place, which is most of the body.
     if (shownPattern == 0) return g.fillRect (body);
     g.fillRect (body.withLeft (canvas.getRight()));
-    g.setColour (colour::text2);
+    g.setColour (color::text2);
     drawText (g, "Length", TextStyle::body, lengthLabel);
     drawText (g, "Step", TextStyle::body, stepLabel);
     shownUsage = usageText (workspace, shownPattern);
     drawText (g, shownUsage, TextStyle::body, toolbar.withTrimmedRight (size::inset).withLeft (swing.getRight() + 12), juce::Justification::centredRight);
 
-    g.setColour (colour::grouped);
+    g.setColour (color::grouped);
     g.fillRect (toolbar.withY (canvas.getBottom()).withHeight (laneGap).withLeft (laneHeader.getRight()));
-    g.setColour (colour::panel);
+    g.setColour (color::panel);
     g.fillRect (laneHeader.withTop (canvas.getBottom()));
-    g.setColour (colour::text);
+    g.setColour (color::text);
     drawText (g, "Velocity", TextStyle::body, laneHeader.reduced (size::inset, 0).withHeight (26));
 
     if (const auto* t = workspace.scene.track (workspace.currentLane()))
     {
-        g.setColour (colour::text2);
+        g.setColour (color::text2);
         drawText (g, t->name, TextStyle::small, laneHeader.reduced (size::inset, 0).withHeight (26).withTrimmedLeft (60), juce::Justification::centredRight);
     }
 }

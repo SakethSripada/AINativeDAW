@@ -427,7 +427,7 @@ TEST_CASE ("drive adds harmonics and little else", "[dsp][filter]")
     CHECK (worstAlias (stateVariable, 12) < -50);           // not oversampled, to have no latency
 }
 
-TEST_CASE ("bringing in drive doesn't shift or colour the sound", "[dsp][filter]")
+TEST_CASE ("bringing in drive doesn't shift or color the sound", "[dsp][filter]")
 {
     // A quiet tone passes the drive stage unchanged but for its gain, which the output makes
     // up by half. Its phase must stay put, or automating the drive would be heard as a dip.

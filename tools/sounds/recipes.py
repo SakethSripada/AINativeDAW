@@ -68,7 +68,7 @@ def multisample(files, sound, folder):
     loudest = [s for s in samples if s["layer"] == layers[-1]]
     balance = recording.smooth([s["key"] for s in loudest], [s["level"] for s in loudest], sound.get("balanceDegree", 2))
     keys = sorted({s["key"] for s in samples})
-    # Some recordings lose more towards the high keys than the instrument does; this much of that is given back.
+    # Some recordings lose more toward the high keys than the instrument does; this much of that is given back.
     evenness, middle = sound.get("evenness", 0), balance(np.mean(keys))
     cents = {key: [s["cents"] for s in samples if s["key"] == key and s["cents"] is not None and abs(s["cents"]) < 55] for key in keys}
     cents = {key: float(np.median(list)) for key, list in cents.items() if list}
@@ -152,7 +152,7 @@ def _piece(files, sound, piece, folder):
                 hits.setdefault((layer, turn), {})[microphone] = path
 
     if piece.get("pairs"):
-        # Where every strength was played once, neighbours take turns.
+        # Where every strength was played once, neighbors take turns.
         size, ordered = piece["pairs"], [hits[hit] for hit in sorted(hits)]
         hits = {(i // size, i % size + 1): hit for i, hit in enumerate(ordered)}
 

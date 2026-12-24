@@ -56,8 +56,8 @@ void EnvelopeEditor::draw (juce::Graphics& g)
     const auto s = shape();
 
     // Bends that can be set are the synth's, worked out as in Patch::envelope().
-    const double attackBend = dsp::EnvelopeSettings::analogueAttack + (ids.attackCurve.empty() ? 0.0 : 0.065 * value (ids.attackCurve));
-    const double fallBend = ids.decayCurve.empty() ? dsp::EnvelopeSettings::analogueFall : 5.0 + 0.05 * value (ids.decayCurve);
+    const double attackBend = dsp::EnvelopeSettings::analogAttack + (ids.attackCurve.empty() ? 0.0 : 0.065 * value (ids.attackCurve));
+    const double fallBend = ids.decayCurve.empty() ? dsp::EnvelopeSettings::analogFall : 5.0 + 0.05 * value (ids.decayCurve);
 
     juce::Path line;
     line.startNewSubPath (6.0f, bottom());
@@ -82,10 +82,10 @@ void EnvelopeEditor::draw (juce::Graphics& g)
         line.lineTo (from, s.sustainY);
         bendTo (from, s.sustainY, s.release, bottom(), fallBend);
 
-        g.setColour (colour::line);
+        g.setColour (color::line);
         g.fillRect (PixelGrid (g).down (from, 0.0f, (float) getHeight()));      // where the note ends
     }
 
-    drawCurve (g, line, device.colour(), top(), bottom());
+    drawCurve (g, line, device.color(), top(), bottom());
 }
 }

@@ -13,7 +13,7 @@ struct StereoFrame
 /** Which part of a sample plays, and how it repeats.
 
     Everything is in playback order: when reversed, frame 0 is the last frame of the audio.
-    Playing always moves forwards through this order, so nothing that uses a region needs
+    Playing always moves forward through this order, so nothing that uses a region needs
     to know about direction. */
 struct SampleRegion
 {

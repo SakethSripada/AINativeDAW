@@ -10,7 +10,7 @@ namespace daw
 {
 namespace
 {
-class Behaviour final : public te::EngineBehaviour
+class Behavior final : public te::EngineBehaviour
 {
 public:
     te::EditLimits getEditLimits() override
@@ -117,7 +117,7 @@ void setPluginWindowFactory (te::Engine& engine, PluginWindowFactory factory)
 
 void setAudioThreads (te::Engine& engine, int number)
 {
-    dynamic_cast<Behaviour&> (engine.getEngineBehaviour()).audioThreads = number;
+    dynamic_cast<Behavior&> (engine.getEngineBehaviour()).audioThreads = number;
 }
 
 juce::File recordingFolder (const te::Edit& edit)
@@ -130,7 +130,7 @@ juce::File recordingFolder (const te::Edit& edit)
 
 std::unique_ptr<te::Engine> createEngine (const juce::String& applicationName)
 {
-    auto engine = std::make_unique<te::Engine> (applicationName, std::make_unique<UI>(), std::make_unique<Behaviour>());
+    auto engine = std::make_unique<te::Engine> (applicationName, std::make_unique<UI>(), std::make_unique<Behavior>());
     engine->getPluginManager().createBuiltInType<devices::DevicePlugin>();
     engine->getPluginManager().createBuiltInType<TrackTap>();
     return engine;

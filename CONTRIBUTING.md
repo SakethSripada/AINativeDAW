@@ -37,14 +37,14 @@ belongs to the message thread.
 **Fix causes.** When something misbehaves, find out why before changing code. A
 workaround needs a comment saying what it works around and what would let it go.
 
-**Test behaviour.** Assert on rendered audio, note times and project state rather than on
+**Test behavior.** Assert on rendered audio, note times and project state rather than on
 calls. A bug fix comes with a test that fails without it.
 
 **Keep files focused.** A file much beyond 500 lines usually holds more than one idea.
 
 **Comments** explain why, or a constraint the code can't show. Don't restate the code.
 
-**Third-party code** must be under a permissive licence (MIT, BSD, ISC, Apache, Boost,
+**Third-party code** must be under a permissive license (MIT, BSD, ISC, Apache, Boost,
 public domain). GPL projects may be studied for ideas, but don't copy from them or keep
 one open while writing the same feature.
 

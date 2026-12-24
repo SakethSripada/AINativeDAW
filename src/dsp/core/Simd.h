@@ -283,7 +283,7 @@ struct Float8
 };
 #endif
 
-/** Reads four neighbouring values from each of eight places, turned so that column k holds
+/** Reads four neighboring values from each of eight places, turned so that column k holds
     the k-th value of every place. */
 struct Columns
 {
@@ -327,9 +327,9 @@ inline Float8 fraction (Float8 x)                               { return x - flo
 inline Float8 sinCycles (Float8 x)
 {
     // Folded into a quarter cycle either side of zero, where a short odd polynomial is enough.
-    const Float8 centred = x - floor (x + 0.5f);
-    const Float8 magnitude = abs (centred);
-    const Float8 folded = copySign (min (magnitude, Float8 (0.5f) - magnitude), centred);
+    const Float8 centered = x - floor (x + 0.5f);
+    const Float8 magnitude = abs (centered);
+    const Float8 folded = copySign (min (magnitude, Float8 (0.5f) - magnitude), centered);
     const Float8 t = folded * folded;
     Float8 y = mulAdd (t, 39.53670193f, -76.54978177f);
     y = mulAdd (t, y, 81.60100405f);

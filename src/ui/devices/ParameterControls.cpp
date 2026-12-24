@@ -65,9 +65,9 @@ void ParameterKnob::refresh()
 void ParameterKnob::paint (juce::Graphics& g)
 {
     auto text = getLocalBounds().withTrimmedTop (36);
-    g.setColour (isEnabled() ? colour::text2 : colour::textOff);
+    g.setColour (isEnabled() ? color::text2 : color::textOff);
     drawText (g, label, TextStyle::small, text.removeFromTop (13), juce::Justification::centred);
-    g.setColour (isEnabled() ? colour::text : colour::textOff);
+    g.setColour (isEnabled() ? color::text : color::textOff);
     drawText (g, knob.text(), TextStyle::small, text.removeFromTop (13), juce::Justification::centred);
 }
 
@@ -89,7 +89,7 @@ void ParameterChoice::refresh()     { dropdown.setSelected (juce::roundToInt (va
 
 void ParameterChoice::paint (juce::Graphics& g)
 {
-    g.setColour (isEnabled() ? colour::text2 : colour::textOff);
+    g.setColour (isEnabled() ? color::text2 : color::textOff);
     drawText (g, label, TextStyle::body, getLocalBounds().withWidth (labelWidth - 4));
 }
 
@@ -110,11 +110,11 @@ void SliderBar::paint (juce::Graphics& g)
     const auto area = getLocalBounds();
     drawSunk (g, area.toFloat(), size::radiusItem);
     drawValue (g, area.toFloat(), std::round ((float) fraction() * (float) area.getWidth()),
-               ! isEnabled() ? colour::valueOff : isMouseOverOrDragging() ? colour::valueHover : colour::value, size::radiusItem);
+               ! isEnabled() ? color::valueOff : isMouseOverOrDragging() ? color::valueHover : color::value, size::radiusItem);
 
     const auto shown = text();
     const int valueWidth = juce::jmin (area.getWidth() / 2, juce::roundToInt (textWidth (shown, TextStyle::small)) + 2);
-    g.setColour (isEnabled() ? colour::text : colour::textOff);
+    g.setColour (isEnabled() ? color::text : color::textOff);
     drawText (g, spec().name, TextStyle::small, area.withTrimmedLeft (6).withTrimmedRight (valueWidth + 10));
     drawText (g, shown, TextStyle::small, area.withTrimmedRight (6), juce::Justification::centredRight);
     drawFocusRing (g, *this, area.toFloat());

@@ -243,7 +243,7 @@ void SamplerDevice::startZone (const SampleZone& zone, const NoteEvent& event, b
 {
     const bool reversed = values[reverse] >= 0.5f;
     const float amount = values[velocity] * 0.01f;
-    const float normal = values[normalise] >= 0.5f && zone.buffer->peak() > 0.0f ? 1.0f / zone.buffer->peak() : 1.0f;
+    const float normal = values[normalize] >= 0.5f && zone.buffer->peak() > 0.0f ? 1.0f / zone.buffer->peak() : 1.0f;
 
     SampleVoice::Note note;
     note.buffer = zone.buffer.get();

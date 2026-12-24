@@ -10,15 +10,15 @@ namespace daw::dsp
     Shared by all voices, and safe to change while they sound. */
 struct EnvelopeSettings
 {
-    /** The attack heads for 1.3 times its goal, like the capacitor of an analogue envelope. */
-    static constexpr double analogueAttack = 1.4663;
+    /** The attack heads for 1.3 times its goal, like the capacitor of an analog envelope. */
+    static constexpr double analogAttack = 1.4663;
 
     /** A fall that covers 60 dB in its time. */
-    static constexpr double analogueFall = 6.9088;
+    static constexpr double analogFall = 6.9088;
 
     int delay = 0, attack = 1, hold = 0, decay = 1, release = 1;
     double sustain = 1;
-    double attackBend = analogueAttack, fallBend = analogueFall;
+    double attackBend = analogAttack, fallBend = analogFall;
 
     /** Per sample; how quickly the level follows a moving sustain knob. */
     double sustainFollow = 0.005;

@@ -1,7 +1,7 @@
 device = arp
 category = notes arp
 character = evolving
-tags = random steps neighbours
+tags = random steps neighbors
 
 order = Walk
 octaves = 2

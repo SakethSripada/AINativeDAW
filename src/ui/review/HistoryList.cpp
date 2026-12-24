@@ -86,8 +86,8 @@ void HistoryList::paint (juce::Graphics& g)
 
         const auto plate = area.withBottom (top (i + 1)).reduced (plateInset, 0).toFloat();
         if (i == opened)        drawRaised (g, plate, shade::row, size::radiusControl);
-        else if (i == hovered)  fillRounded (g, plate, colour::raised, size::radiusControl);
-        const auto quiet = step.isUndone ? colour::textOff : i == opened ? colour::text2 : colour::text3;
+        else if (i == hovered)  fillRounded (g, plate, color::raised, size::radiusControl);
+        const auto quiet = step.isUndone ? color::textOff : i == opened ? color::text2 : color::text3;
 
         const bool hasButton = i == hovered && step.undos + step.redos > 0;
         auto text = area.withTrimmedLeft (size::inset).withTrimmedRight (hasButton ? size::inset + buttonWidth + 8 : size::inset).reduced (0, 4);
@@ -100,7 +100,7 @@ void HistoryList::paint (juce::Graphics& g)
             drawText (g, time, TextStyle::small, first.removeFromRight ((int) textWidth (time, TextStyle::small) + 8), juce::Justification::centredRight);
         }
 
-        g.setColour (step.isUndone ? colour::textOff : colour::text);
+        g.setColour (step.isUndone ? color::textOff : color::text);
         drawText (g, step.label, TextStyle::body, first);
         g.setColour (quiet);
         auto detail = i == opened ? juce::String() : review.describe (step).joinIntoString (", ");
@@ -111,7 +111,7 @@ void HistoryList::paint (juce::Graphics& g)
         {
             const auto button = buttonArea (i);
             drawRaised (g, button.toFloat(), isOverButton ? shade::faceHover : shade::face, size::radiusControl);
-            g.setColour (colour::text);
+            g.setColour (color::text);
             drawText (g, step.undos > 0 ? "Undo" : "Redo", TextStyle::body, button, juce::Justification::centred);
         }
 
@@ -119,13 +119,13 @@ void HistoryList::paint (juce::Graphics& g)
 
         auto lines = juce::Rectangle<int> (detailInset, area.getBottom(), getWidth() - detailInset - size::inset, 0);
         const auto nextLine = [&] { lines = lines.withTrimmedTop (lines.getHeight()).withHeight (smallLineHeight); return lines; };
-        g.setColour (colour::text2);
+        g.setColour (color::text2);
         for (auto& line : details) drawText (g, line, TextStyle::small, nextLine());
         if (script.isEmpty()) continue;
 
         const auto box = juce::Rectangle<int> (detailInset - 8, lines.getBottom() + 6, getWidth() - detailInset + 8 - size::inset, script.size() * smallLineHeight + 8);
         drawSunk (g, box.toFloat(), size::radiusControl);
-        g.setColour (colour::text2);
+        g.setColour (color::text2);
         lines = juce::Rectangle<int> (detailInset, box.getY() + 4, box.getWidth() - 16, 0);
         for (auto& line : script) drawText (g, line, TextStyle::small, nextLine());
     }

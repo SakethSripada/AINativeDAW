@@ -29,7 +29,7 @@ public:
         static Coefficients lowPass  (double hz, double q, double rate) { return design (hz, q, rate).mix (0, 0, 1); }
         static Coefficients highPass (double hz, double q, double rate) { return design (hz, q, rate).mix (1, 0, 0); }
 
-        /** Unity gain at the centre. */
+        /** Unity gain at the center. */
         static Coefficients bandPass (double hz, double q, double rate) { return design (hz, q, rate).mix (0, 1.0 / q, 0); }
 
         Coefficients mix (double h, double b, double l) const

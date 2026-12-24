@@ -53,7 +53,7 @@ public:
         return { row, row + bank.taps, (float) (scaled - phase), bank.taps };
     }
 
-    /** The continuous kernel at speed 1, for a distance in samples. Zero from 16 outwards. */
+    /** The continuous kernel at speed 1, for a distance in samples. Zero from 16 outward. */
     float prototypeAt (double distance) const
     {
         const double scaled = (distance < 0 ? -distance : distance) * phases;

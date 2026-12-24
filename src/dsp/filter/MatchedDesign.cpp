@@ -29,7 +29,7 @@ Nodes<N> nodesAt (std::array<double, N> fractionsOfNyquist)
 }
 
 /** Interpolating at some sets of points can give a ratio with a pole or zero in or near the
-    audio range, always a near-cancelling pair. Moving the points removes it. Only shelves
+    audio range, always a near-canceling pair. Moving the points removes it. Only shelves
     with a strong resonance near Nyquist get past the first set. */
 const std::array<Nodes<4>, 8> nodeSets {
     nodesAt<4> ({ 0.40, 0.70, 0.86, 0.94 }), nodesAt<4> ({ 0.40, 0.75, 0.80, 0.88 }),
@@ -114,7 +114,7 @@ struct Quadratic
         return ! (square > 0 && lowest > 0 && lowest < 1) || (*this) (lowest) > least;
     }
 
-    DigitalQuadratic factorise() const
+    DigitalQuadratic factorize() const
     {
         DigitalQuadratic q;
         q.nyquist = std::sqrt (1 + linear + square);
@@ -230,7 +230,7 @@ std::array<double, N> remainingError (const AnalogSection& analog, const Matched
     {
         double w = nodes[i].w, p = nodes[i].p;
 
-        // On the centre of a notch this would be zero over zero.
+        // On the center of a notch this would be zero over zero.
         if (std::abs (w - w0) < 1.0e-4)
         {
             w = w0 + 1.0e-4;
@@ -294,10 +294,10 @@ StereoSection::Coefficients MatchedSection::Biquad::coefficients() const
 {
     const auto& n = numerator;
     const auto& d = denominator;
-    const double centre = std::sqrt (d.dc * d.nyquist);
-    return StereoSection::Coefficients::fromSvf (std::sqrt (d.dc / d.nyquist), 2.0 * d.difference / centre,
+    const double center = std::sqrt (d.dc * d.nyquist);
+    return StereoSection::Coefficients::fromSvf (std::sqrt (d.dc / d.nyquist), 2.0 * d.difference / center,
                                                  gain * n.nyquist / d.nyquist,
-                                                 gain * 2.0 * n.difference / centre,
+                                                 gain * 2.0 * n.difference / center,
                                                  gain * n.dc / d.dc);
 }
 
@@ -333,8 +333,8 @@ MatchedSection designMatched (const AnalogSection& analog, double w0, int indexI
             break;
     }
 
-    result.correction.numerator = best.ratio.above.factorise();
-    result.correction.denominator = best.ratio.below.factorise();
+    result.correction.numerator = best.ratio.above.factorize();
+    result.correction.denominator = best.ratio.below.factorize();
     return result;
 }
 

@@ -45,7 +45,7 @@ void FolderList::paint (juce::Graphics& g)
 {
     drawSunk (g, view.getBounds().expanded (1).toFloat(), size::radiusControl);
     if (! list.empty()) return;
-    g.setColour (colour::text3);
+    g.setColour (color::text3);
     drawText (g, emptyText, TextStyle::body, view.getBounds().withHeight (rowHeight).reduced (8, 0));
 }
 
@@ -65,9 +65,9 @@ void FolderList::Rows::paint (juce::Graphics& g)
         const auto cross = row.removeFromRight (rowHeight);
         const auto& folder = owner.list[(std::size_t) i];
         const bool exists = folder.isDirectory();
-        g.setColour (exists ? colour::text : colour::text3);
+        g.setColour (exists ? color::text : color::text3);
         drawText (g, folder.getFullPathName() + (exists ? "" : " (missing)"), TextStyle::body, row.withTrimmedLeft (8));
-        g.setColour (hovered == i ? colour::text : colour::text3);
+        g.setColour (hovered == i ? color::text : color::text3);
         drawIcon (g, Icon::cross, cross.toFloat(), 11.0f);
     }
 }
@@ -190,7 +190,7 @@ void SettingsPanel::updateNotes()
     agentForm.setNote (permissionRow, settings.agentsMayApply ? "Every edit is one undo step, listed in the history" : "Their changes wait in the review panel until you accept them");
 }
 
-void SettingsPanel::paint (juce::Graphics& g)       { g.fillAll (colour::panel); }
+void SettingsPanel::paint (juce::Graphics& g)       { g.fillAll (color::panel); }
 
 void SettingsPanel::resized()
 {

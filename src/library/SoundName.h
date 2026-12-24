@@ -18,7 +18,7 @@ struct SoundFacts
 
 struct SoundType { const char* id; const char* plural; };
 
-/** Every type that is recognised, in the order they are shown. */
+/** Every type that is recognized, in the order they are shown. */
 const std::vector<SoundType>& soundTypes();
 
 /** The path starts at the folder that the user added, without the file's extension. What the

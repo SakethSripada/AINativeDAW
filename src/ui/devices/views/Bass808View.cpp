@@ -32,22 +32,22 @@ void PitchFall::draw (juce::Graphics& g)
     for (int ms : { 10, 50, 100, 200, 500 })
     {
         const int x = juce::roundToInt (xOf (ms));
-        g.setColour (colour::lineBar);
+        g.setColour (color::lineBar);
         g.fillRect (grid.down ((float) x, 0.0f, (float) getHeight() - 14.0f));
-        g.setColour (colour::text3);
+        g.setColour (color::text3);
         drawText (g, juce::String (ms), TextStyle::small, { x - 16, getHeight() - 14, 32, 14 }, juce::Justification::centred);
     }
 
-    g.setColour (colour::lineBar);
+    g.setColour (color::lineBar);
     for (int semitones = 12; (float) semitones < highest(); semitones += 12) g.fillRect (grid.across (0.0f, yOf ((float) semitones), (float) getWidth()));
-    g.setColour (colour::line);
+    g.setColour (color::line);
     g.fillRect (grid.across (0.0f, yOf (0.0f), (float) getWidth()));
 
     juce::Path line;
     line.startNewSubPath (0.0f, yOf (semitonesAt (0.0)));
     for (int x = 2; x <= getWidth(); x += 2) line.lineTo ((float) x, yOf (semitonesAt (timeAt ((float) x))));
 
-    drawCurve (g, line, device.colour(), line.getBounds().getY(), yOf (0.0f));
+    drawCurve (g, line, device.color(), line.getBounds().getY(), yOf (0.0f));
 }
 
 //==============================================================================

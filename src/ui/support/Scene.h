@@ -26,7 +26,7 @@ struct TrackItem
     bool isSoloSafe = false;                                // heard whatever is soloed, as a shared reverb is
     bool isSilenced = false;                                // because another track is soloed
     juce::String name;
-    juce::Colour colour;
+    juce::Colour color;
     double volume = 0.0, pan = 0.0;
     int root = 60;
     std::vector<SendItem> sends;

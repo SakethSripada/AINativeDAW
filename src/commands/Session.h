@@ -92,7 +92,7 @@ public:
         the one before it and starts from how the project was at begin, so commands are given
         totals rather than increments. Listeners hear projectPreviewed for each update.
 
-        Committing makes one undo step and one revision. Cancelling leaves no trace. Until then
+        Committing makes one undo step and one revision. Canceling leaves no trace. Until then
         every other change is refused, whoever makes it. Playback is rebuilt at the end; fader
         moves are heard at once. */
     Status beginGesture (const std::string& label, const Author& author = "user");
@@ -123,11 +123,11 @@ public:
 
     //==============================================================================
     /** Trying a sound: the project plays it, and nothing else knows of it yet. Each one that is tried
-        takes the place of the one before, until one is kept or the trial is cancelled.
+        takes the place of the one before, until one is kept or the trial is canceled.
 
         Nobody is locked out meanwhile. As long as nothing else happens, the trial isn't in the history, and
-        cancelling leaves no trace, not even in what can be redone. Once something else has been done, the
-        trial is a step before it. Cancelling is then a step as well, which sets back the track's sound,
+        canceling leaves no trace, not even in what can be redone. Once something else has been done, the
+        trial is a step before it. Canceling is then a step as well, which sets back the track's sound,
         name and effects and leaves everything else alone. */
     struct Trial
     {

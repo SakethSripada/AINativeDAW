@@ -7,7 +7,7 @@
 
 namespace daw::dsp
 {
-/** The colour of a transformer. The magnetic flux in its core is the voltage added up over
+/** The color of a transformer. The magnetic flux in its core is the voltage added up over
     time, so low notes reach the limits of the iron long before high ones do. For a sine the
     third harmonic falls by 40 dB for each decade of frequency, and rises by 2 dB relative to
     the note for each dB of level. No curve that looks at one sample at a time can do that.

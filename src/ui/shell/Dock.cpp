@@ -8,11 +8,11 @@ Dock::Dock()
 {
     setOpaque (true);
     setTitle ("Editors");
-    for (auto* c : std::initializer_list<juce::Component*> { &tabs, &maximise, &collapse }) addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<juce::Component*> { &tabs, &maximize, &collapse }) addAndMakeVisible (c);
 
     tabs.onChange = [this] (int i) { show ((Editor) i); };
-    tabs.onDoubleClick = [this] (int) { setMaximised (! isMaximised); };
-    maximise.onClick = [this] { setMaximised (! isMaximised); };
+    tabs.onDoubleClick = [this] (int) { setMaximized (! isMaximized); };
+    maximize.onClick = [this] { setMaximized (! isMaximized); };
     collapse.onClick = [this] { setOpen (! isOpen); };
     update();
 }
@@ -39,10 +39,10 @@ void Dock::setOpen (bool open)
     if (std::exchange (isOpen, open) != open) update();
 }
 
-void Dock::setMaximised (bool m)
+void Dock::setMaximized (bool m)
 {
     isOpen = isOpen || m;
-    if (std::exchange (isMaximised, m) != m) update();
+    if (std::exchange (isMaximized, m) != m) update();
 }
 
 void Dock::setPaneHasFocus (bool f)     { tabs.setPaneHasFocus (f); }
@@ -52,7 +52,7 @@ void Dock::update()
     for (std::size_t i = 0; i < editors.size(); ++i)
         if (editors[i] != nullptr) editors[i]->setVisible (isOpen && (int) i == tabs.getSelected());
 
-    maximise.setTooltip (isMaximisedNow() ? "Restore\tEsc" : "Maximise\tShift " + tabs.getTab (tabs.getSelected()).shortcut);
+    maximize.setTooltip (isMaximizedNow() ? "Restore\tEsc" : "Maximize\tShift " + tabs.getTab (tabs.getSelected()).shortcut);
     collapse.setTooltip (isOpen ? "Hide editor\t" : "Show editor\t");
     collapse.setToggleState (false, juce::dontSendNotification);
     repaint();
@@ -61,24 +61,24 @@ void Dock::update()
 
 void Dock::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::panel);
+    g.fillAll (color::panel);
 
     const auto* pane = currentPane();
     const auto caption = pane != nullptr ? pane->caption() : std::nullopt;
     auto area = captionArea();
     if (! caption || area.getWidth() < 80) return;
 
-    fillRounded (g, area.removeFromLeft (9).withSizeKeepingCentre (9, 9).toFloat(), caption->colour, size::radiusNote);
+    fillRounded (g, area.removeFromLeft (9).withSizeKeepingCentre (9, 9).toFloat(), caption->color, size::radiusNote);
     area.removeFromLeft (6);
-    g.setColour (colour::text);
+    g.setColour (color::text);
     drawText (g, caption->name, TextStyle::strong, area.removeFromLeft (juce::jmin (area.getWidth(), juce::roundToInt (textWidth (caption->name, TextStyle::strong)) + 12)));
-    g.setColour (colour::text2);
+    g.setColour (color::text2);
     drawText (g, caption->detail, TextStyle::body, area);
 }
 
 juce::Rectangle<int> Dock::captionArea() const
 {
-    return getLocalBounds().withHeight (tabHeight).withLeft (tabs.getRight() + 12).withRight (juce::jmax (tabs.getRight() + 12, maximise.getX() - 6));
+    return getLocalBounds().withHeight (tabHeight).withLeft (tabs.getRight() + 12).withRight (juce::jmax (tabs.getRight() + 12, maximize.getX() - 6));
 }
 
 void Dock::resized()
@@ -87,7 +87,7 @@ void Dock::resized()
     auto top = area.removeFromTop (tabHeight);
     top.removeFromRight (6);
     collapse.setBounds (top.removeFromRight (24).withSizeKeepingCentre (24, size::controlHeight));
-    maximise.setBounds (top.removeFromRight (24).withSizeKeepingCentre (24, size::controlHeight));
+    maximize.setBounds (top.removeFromRight (24).withSizeKeepingCentre (24, size::controlHeight));
     tabs.setBounds (top.removeFromLeft (juce::jmin (top.getWidth(), tabs.idealWidth())));
     for (auto& e : editors) if (e != nullptr) e->setBounds (area);
 }

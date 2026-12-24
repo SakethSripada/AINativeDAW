@@ -221,10 +221,10 @@ TEST_CASE ("resizing leaves a playable note", "[ui][notes]")
     CHECK (notes[0].start + notes[0].length == bar);
 }
 
-TEST_CASE ("quantising stays inside the pattern", "[ui][notes]")
+TEST_CASE ("quantizing stays inside the pattern", "[ui][notes]")
 {
     NoteList notes { { 100, 60, beat }, { bar - 10, 60, beat } };
-    edits::quantise (notes, beat / 4, bar);
+    edits::quantize (notes, beat / 4, bar);
     CHECK (notes[0].start == 0);
     CHECK (notes[1].start == bar - beat / 4);
 }

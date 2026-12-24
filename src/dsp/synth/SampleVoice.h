@@ -103,7 +103,7 @@ private:
         bool advance (double frames);
     };
 
-    /** What a control step ramps towards. */
+    /** What a control step ramps toward. */
     struct Targets
     {
         double increment = 0;                           // frames per sample

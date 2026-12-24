@@ -1,12 +1,12 @@
 #pragma once
 
 #include "dsp/devices/eq/EqDevice.h"
-#include "dsp/spectral/SpectrumAnalyser.h"
+#include "dsp/spectral/SpectrumAnalyzer.h"
 #include "ui/devices/ShownDevice.h"
 
 namespace daw::ui
 {
-/** The sound before and after an equaliser, and that of another track to compare with. The
+/** The sound before and after an equalizer, and that of another track to compare with. The
     device only sends its audio here while this is active. */
 class EqSpectrum
 {
@@ -19,12 +19,12 @@ public:
     /** Takes what has arrived. True if a line has moved enough to see. */
     bool update();
 
-    /** Another track that has an equaliser, by the number of that device; 0 for none. */
+    /** Another track that has an equalizer, by the number of that device; 0 for none. */
     void compareWith (int otherDevice);
     int comparedDevice() const                          { return other != nullptr ? other->number : 0; }
-    juce::Colour comparedColour() const                 { return other != nullptr ? other->colour() : juce::Colour(); }
+    juce::Colour comparedColor() const                  { return other != nullptr ? other->color() : juce::Colour(); }
 
-    using Levels = std::array<float, dsp::SpectrumAnalyser::numBins>;
+    using Levels = std::array<float, dsp::SpectrumAnalyzer::numBins>;
     static constexpr float floor = -90.0f;
 
     const Levels& before() const                        { return lines[0].levels; }
@@ -35,7 +35,7 @@ private:
     struct Line
     {
         dsp::AudioTap* tap = nullptr;
-        dsp::SpectrumAnalyser analyser;
+        dsp::SpectrumAnalyzer analyzer;
         double sampleRate = 0.0;
         Levels levels = quiet();
     };

@@ -108,7 +108,7 @@ Result<ClipRef> AudioChop::run (Transaction& t, const Args& a)
     }
     else
     {
-        const auto source = dsp::SliceSource::analyse (*sample);
+        const auto source = dsp::SliceSource::analyze (*sample);
         const auto lines = timing.lines (clip.start, clip.end());
 
         // A slicer has a key for each slice, so hits elsewhere in a long file must not use them up.

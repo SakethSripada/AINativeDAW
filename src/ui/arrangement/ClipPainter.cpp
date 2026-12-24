@@ -149,7 +149,7 @@ void ClipPainter::paintFades (juce::Graphics& g, const ArrangementLayout::Block&
     if (! showHandles) return;
 
     const auto [fadeIn, fadeOut] = ArrangementLayout::fadeHandles (block, axis);
-    for (const double x : { fadeIn, fadeOut }) drawDot (g, { (float) x, area.getY() + 5.0f }, 6.0f, colour::ink);
+    for (const double x : { fadeIn, fadeOut }) drawDot (g, { (float) x, area.getY() + 5.0f }, 6.0f, color::ink);
 }
 
 void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const ArrangementLayout::Block& block, juce::Rectangle<float> area,
@@ -157,15 +157,15 @@ void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const Arrangemen
 {
     using Type = ArrangementLayout::Block::Type;
     const auto* pattern = scene.pattern (block.pattern);
-    const auto* track = scene.track (block.colourOf);
+    const auto* track = scene.track (block.colorOf);
     const auto* clip = block.isAudio ? scene.clip (block.clip) : nullptr;
     if ((pattern == nullptr && clip == nullptr) || track == nullptr) return;
 
-    const auto& colours = TrackColours::of (track->colour);
+    const auto& colors = TrackColors::of (track->color);
     const bool isPart = block.type == Type::lane;
-    const auto band = block.mute ? colour::mutedClip : style.isHovered ? colours.hover : colours.base;
-    const auto body = block.mute ? colour::mutedBody : style.isSelected ? colours.bodySelected : colours.body;
-    const auto mark = block.mute ? colour::mutedMark : style.isSelected ? colours.markSelected : colours.mark;
+    const auto band = block.mute ? color::mutedClip : style.isHovered ? colors.hover : colors.base;
+    const auto body = block.mute ? color::mutedBody : style.isSelected ? colors.bodySelected : colors.body;
+    const auto mark = block.mute ? color::mutedMark : style.isSelected ? colors.markSelected : colors.mark;
 
     if (area.getWidth() < 6.0f || block.type == Type::summary)
     {
@@ -209,7 +209,7 @@ void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const Arrangemen
                 if (fadeIn < area.getX() + 40.0f)       name.setLeft (juce::jlimit (name.getX(), name.getRight(), (int) fadeIn + 6));
             }
 
-            g.setColour (block.mute ? colour::mutedName : colour::ink);
+            g.setColour (block.mute ? color::mutedName : color::ink);
 
             if (const auto control = ArrangementLayout::takeControl (block, axis))
             {

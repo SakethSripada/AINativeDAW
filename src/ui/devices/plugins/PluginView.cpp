@@ -119,7 +119,7 @@ void PluginView::resized()
 void PluginView::paint (juce::Graphics& g)
 {
     DeviceView::paint (g);
-    g.setColour (colour::text2);
+    g.setColour (color::text2);
     drawText (g, bars.empty() ? "This plugin has no parameters to show" : "Pinned parameters", TextStyle::small,
               getLocalBounds().reduced (margin).withTrimmedTop (size::controlHeight + 8).withHeight (16));
 }

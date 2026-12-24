@@ -18,7 +18,7 @@ juce::File recoveryFolder (const juce::PropertiesFile& settings)     { return se
 }
 
 MainWindow::MainWindow (te::Engine& e, juce::PropertiesFile& s)
-    : DocumentWindow ("AINativeDAW", ui::colour::ground, DocumentWindow::allButtons), engine (e), settingsFile (s), settings (loadSettings (s)), recovery (recoveryFolder (s), files),
+    : DocumentWindow ("AINativeDAW", ui::color::ground, DocumentWindow::allButtons), engine (e), settingsFile (s), settings (loadSettings (s)), recovery (recoveryFolder (s), files),
       sounds (s.getFile().getSiblingFile ("Sounds.index")), player (e.getDeviceManager().deviceManager)
 {
     ui::motion::apply (settings.motion);
@@ -275,29 +275,29 @@ void MainWindow::chooseFileToOpen()
     fileDialog.open ("Open project", document->file(), filePattern, [this] (const juce::File& file) { open (file); });
 }
 
-void MainWindow::save (bool shouldAskWhere, std::function<void()> afterwards)
+void MainWindow::save (bool shouldAskWhere, std::function<void()> afterward)
 {
-    if (! shouldAskWhere && document->file() != juce::File()) return write (document->file(), afterwards);
+    if (! shouldAskWhere && document->file() != juce::File()) return write (document->file(), afterward);
 
     const auto suggestion = document->file() != juce::File() ? document->file()
                                                              : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (document->name() + projectfile::extension);
-    fileDialog.save ("Save project", suggestion, filePattern, [this, afterwards] (const juce::File& file)
+    fileDialog.save ("Save project", suggestion, filePattern, [this, afterward] (const juce::File& file)
     {
         // Adds the extension rather than replacing one: "Beat 1.2" is a whole name.
-        write (file.hasFileExtension (projectfile::extension) ? file : file.getSiblingFile (file.getFileName() + projectfile::extension), afterwards);
+        write (file.hasFileExtension (projectfile::extension) ? file : file.getSiblingFile (file.getFileName() + projectfile::extension), afterward);
     });
 }
 
-void MainWindow::write (const juce::File& file, const std::function<void()>& afterwards)
+void MainWindow::write (const juce::File& file, const std::function<void()>& afterward)
 {
-    document->save (file, files, [this, file, afterwards] (const Result<juce::String>& result)
+    document->save (file, files, [this, file, afterward] (const Result<juce::String>& result)
     {
         if (! result) return view()->say (ui::toJuce (result.error().message), true);
         updateTitle();
         allowSampleFolders();
         autosave->documentSaved();
         view()->say (result->isEmpty() ? "Saved " + file.getFileName() : *result, result->isNotEmpty());
-        if (afterwards) afterwards();
+        if (afterward) afterward();
     });
 }
 

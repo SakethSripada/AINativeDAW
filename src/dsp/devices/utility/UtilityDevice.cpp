@@ -14,7 +14,7 @@ constexpr ParameterInfo table[]
     { "gain", "Gain", silent, 24, 0, Unit::decibels, Scale::linear, {}, "Level. The lowest setting is silence" },
     { "balance", "Balance", -100, 100, 0, Unit::percent, Scale::linear, {}, "Turns down the right channel (negative) or the left" },
     { "width", "Width", 0, 200, 100, Unit::percent, Scale::linear, {}, "0 is mono, 100 leaves the stereo image alone, 200 exaggerates it" },
-    { "bassMono", "Bass Mono", 0, 1, 0, Unit::none, Scale::linear, offOn, "Keeps low frequencies in the centre" },
+    { "bassMono", "Bass Mono", 0, 1, 0, Unit::none, Scale::linear, offOn, "Keeps low frequencies in the center" },
     { "bassFreq", "Bass Mono Frequency", 40, 500, 120, Unit::hertz, Scale::logarithmic, {}, "Below this the sound is mono when Bass Mono is on" },
     { "channels", "Channels", 0, 4, 0, Unit::none, Scale::linear, channelModes, "Which input channels are heard, and where" },
     { "invertLeft", "Invert Left", 0, 1, 0, Unit::none, Scale::linear, offOn, "Flips the polarity of the left output" },

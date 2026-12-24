@@ -57,7 +57,7 @@ Tools::~Tools()
 
 void Tools::call (ToolCall c, Reply reply)
 {
-    if (*c.isCancelled) return;
+    if (*c.isCanceled) return;
     if (c.client.empty()) c.client = "agent";
 
     if (c.tool == "read" && shouldWait (c))
@@ -191,7 +191,7 @@ void Tools::finishWaiting (bool isAboutProposals)
     // Replying may start another call, so take them out of the list first.
     for (auto& w : std::exchange (waiting, {}))
     {
-        if (*w.call.isCancelled) continue;
+        if (*w.call.isCanceled) continue;
 
         if (isAboutProposals)
             w.call.arguments["q"] = textAt (w.call.arguments, "q") + ";proposals";
@@ -211,7 +211,7 @@ void Tools::timerCallback()
 
     for (auto& w : std::exchange (waiting, {}))
     {
-        if (*w.call.isCancelled) continue;
+        if (*w.call.isCanceled) continue;
         if (now >= w.deadline) w.reply (read (w.call));
         else                   waiting.push_back (std::move (w));
     }

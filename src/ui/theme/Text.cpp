@@ -108,7 +108,7 @@ void drawText (juce::Graphics& g, const juce::String& text, TextStyle style, juc
     if (justification.testFlags (juce::Justification::right))                    x = area.getRight() - juce::roundToInt (line->width);
     else if (justification.testFlags (juce::Justification::horizontallyCentred)) x += juce::roundToInt ((room - line->width) / 2.0f);
 
-    // Centred on the height of capitals and digits, which is where the eye puts the middle.
+    // Centered on the height of capitals and digits, which is where the eye puts the middle.
     const auto capitals = styles[(std::size_t) style].size * 0.698f;
     const int baseline = juce::roundToInt ((float) area.getY() + ((float) area.getHeight() + capitals) / 2.0f);
 

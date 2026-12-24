@@ -40,7 +40,7 @@ inline NoteEvent on (int offset, int id, float pitch, float velocity = 1)   { re
 inline NoteEvent off (int offset, int id)                                   { return { Type::off, offset, id }; }
 
 /** The pitch of a clean sine over a short stretch. Every sample of a sine is a fixed multiple
-    of the sum of its neighbours, and that multiple gives the frequency. */
+    of the sum of its neighbors, and that multiple gives the frequency. */
 inline double pitchOf (const std::vector<float>& x, std::size_t start, std::size_t length, double rate = 48000)
 {
     double product = 0, power = 0;

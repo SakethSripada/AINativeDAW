@@ -33,19 +33,19 @@ void EqSpectrum::connect (Line& line, dsp::AudioTap* tap)
 bool EqSpectrum::read (Line& line)
 {
     if (line.tap == nullptr) return false;
-    if (const double rate = device.sampleRate(); std::exchange (line.sampleRate, rate) != rate) line.analyser.prepare (rate);
+    if (const double rate = device.sampleRate(); std::exchange (line.sampleRate, rate) != rate) line.analyzer.prepare (rate);
 
     frames.resize (4096);
     bool hasNew = false;
     while (const auto count = line.tap->take (frames))
     {
-        line.analyser.push ({ frames.data(), count });
+        line.analyzer.push ({ frames.data(), count });
         hasNew = true;
         if (count < frames.size()) break;
     }
 
     // When playback stops nothing arrives, so the line falls by itself instead of staying.
-    const auto now = line.analyser.levels();
+    const auto now = line.analyzer.levels();
     bool hasMoved = false;
 
     for (std::size_t i = 0; i < line.levels.size(); ++i)

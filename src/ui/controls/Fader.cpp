@@ -22,7 +22,7 @@ void drawCap (juce::Graphics& g, juce::Rectangle<float> cap, bool isHovered, boo
     g.fillRoundedRectangle (cap, radius);
     g.setGradientFill (juce::ColourGradient::vertical (juce::Colours::white.withAlpha (0.30f), cap.getY(), juce::Colours::white.withAlpha (0.03f), cap.getBottom()));
     g.drawRoundedRectangle (cap.reduced (0.5f), radius - 0.5f, 1.0f);
-    g.setColour (isEnabled ? colour::on : colour::textOff);
+    g.setColour (isEnabled ? color::on : color::textOff);
     g.fillRoundedRectangle (cap.getX() + 2.0f, middle - 1.0f, cap.getWidth() - 4.0f, 2.0f, 1.0f);
 }
 }
@@ -31,12 +31,12 @@ void drawRailFader (juce::Graphics& g, juce::Rectangle<int> area, double fractio
 {
     const auto rail = area.withSizeKeepingCentre (area.getWidth(), 3).toFloat();
     const auto x = rail.getX() + (float) fraction * rail.getWidth();
-    drawPill (g, rail, colour::deep);
-    drawPill (g, rail.withRight (x), isEnabled ? colour::railFill : colour::textOff);
+    drawPill (g, rail, color::deep);
+    drawPill (g, rail.withRight (x), isEnabled ? color::railFill : color::textOff);
 
     const auto thumb = juce::Rectangle<float> (6.0f, 12.0f).withCentre ({ x, rail.getCentreY() + 0.5f });      // with its shade
-    const auto face = isHovered ? Shade (juce::Colours::white, colour::on) : Shade (juce::Colour (0xfff8f3e8), juce::Colour (0xffcfcabd));
-    drawRaised (g, thumb, isEnabled ? face : Shade (colour::textOff), 2.0f);
+    const auto face = isHovered ? Shade (juce::Colours::white, color::on) : Shade (juce::Colour (0xfff8f3e8), juce::Colour (0xffcfcabd));
+    drawRaised (g, thumb, isEnabled ? face : Shade (color::textOff), 2.0f);
 }
 
 Fader::Fader (ValueSpec s, Direction d) : ValueControl (std::move (s)), direction (d) {}
@@ -54,7 +54,7 @@ void Fader::paint (juce::Graphics& g)
 
     const auto area = getLocalBounds().toFloat();
     const auto x = area.getCentreX(), half = (float) capHeight / 2.0f;
-    drawPill (g, { x - 2.0f, half - 2.0f, 4.0f, area.getHeight() - (float) capHeight + 4.0f }, colour::deep);
+    drawPill (g, { x - 2.0f, half - 2.0f, 4.0f, area.getHeight() - (float) capHeight + 4.0f }, color::deep);
 
     const auto y = half + (1.0f - (float) fraction()) * (area.getHeight() - (float) capHeight);
     const auto cap = juce::Rectangle<float> ((float) capWidth, (float) capHeight).withCentre ({ x, y });

@@ -3,7 +3,7 @@ category = notes arp
 character = soft long
 tags = pad legato slow
 
-order = Outwards
+order = Outward
 rate = 1/4
 gate = 180%
 octaves = 2

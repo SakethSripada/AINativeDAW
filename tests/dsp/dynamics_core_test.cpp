@@ -57,7 +57,7 @@ TEST_CASE ("the dynamics core follows a curve above and another below", "[dsp][d
 {
     DynamicsCore::Settings s;
     s.above = { -30, 1, 0, 36 };                                // everything above comes down to the threshold
-    s.below = { -41, Curve::upwardCompression (4), 0, 24 };     // 4:1 towards it from below
+    s.below = { -41, Curve::upwardCompression (4), 0, 24 };     // 4:1 toward it from below
 
     CHECK (settledGain (s, 0) == Approx (-30).margin (0.05));
     CHECK (settledGain (s, -20) == Approx (-10).margin (0.05));

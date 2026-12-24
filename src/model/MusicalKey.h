@@ -36,6 +36,6 @@ std::vector<int> chordIntervals (int pitch, const dsp::ChordShape& chord, const 
 /** "C4" for 60, with the flats or sharps that suit the key. */
 juce::String pitchName (int pitch, const std::optional<MusicalKey>& = {});
 
-/** All 24 keys, minor and major side by side from C upwards. */
+/** All 24 keys, minor and major side by side from C upward. */
 std::vector<MusicalKey> allKeys();
 }

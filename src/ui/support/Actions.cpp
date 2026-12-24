@@ -35,7 +35,7 @@ const std::vector<ActionInfo>& allActions()
         { Action::repeatTo64,        "Repeat the song to 64 bars", "Edit", {} },
         { Action::split,             "Slice at playhead",    "Edit",    { key ('e', ctrl) }, true },
         { Action::muteSelection,     "Mute clips or notes",  "Edit",    { key ('0') } },
-        { Action::quantise,          "Quantise notes",       "Edit",    { key ('q') } },
+        { Action::quantize,          "Quantize notes",       "Edit",    { key ('q') } },
 
         { Action::addTrack,          "New track",            "Track",   { key ('t', ctrl | shift) } },
         { Action::addGroup,          "New group",            "Track",   {} },
@@ -90,10 +90,10 @@ const std::vector<ActionInfo>& allActions()
         { Action::soundCredits,      "Sound credits...",     "Help",    {} },
 
         { Action::motionPace,        "Pace of motion",       "",        { key ('m', ctrl | juce::ModifierKeys::altModifier) } },
-        { Action::maximiseSteps,     "Maximise steps",       "",        { key (K::F6Key, shift) } },
-        { Action::maximiseNotes,     "Maximise notes",       "",        { key (K::F7Key, shift) } },
-        { Action::maximiseMixer,     "Maximise mixer",       "",        { key (K::F9Key, shift) } },
-        { Action::maximiseDevices,   "Maximise devices",     "",        { key (K::F10Key, shift) } },
+        { Action::maximizeSteps,     "Maximize steps",       "",        { key (K::F6Key, shift) } },
+        { Action::maximizeNotes,     "Maximize notes",       "",        { key (K::F7Key, shift) } },
+        { Action::maximizeMixer,     "Maximize mixer",       "",        { key (K::F9Key, shift) } },
+        { Action::maximizeDevices,   "Maximize devices",     "",        { key (K::F10Key, shift) } },
         { Action::pointerTool,       "Pointer",              "",        { key ('v') } },
         { Action::drawTool,          "Draw",                 "",        { key ('p') } },
         { Action::sliceTool,         "Slice",                "",        { key ('k') } },

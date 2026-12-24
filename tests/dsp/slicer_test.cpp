@@ -29,9 +29,9 @@ std::vector<float> render (Processor& device, std::vector<NoteEvent> events, std
 
 TEST_CASE ("slicer passes the common checks", "[slicer]")
 {
-    checkCommon (slicerPlaying (SliceSource::analyse (DrumLoop::make (2, 4).buffer())));
+    checkCommon (slicerPlaying (SliceSource::analyze (DrumLoop::make (2, 4).buffer())));
 
-    const auto tone = SliceSource::analyse (makeSineSample (200, 48000, 40.0, 0.25));
+    const auto tone = SliceSource::analyze (makeSineSample (200, 48000, 40.0, 0.25));
     const std::string_view unsteady[] { "pitch" };
     const Setting settings[] { { "sliceMode", 3 }, { "baseNote", 48 }, { "filterType", 2 }, { "cutoff", 800 } };
     checkNoClicks (slicerPlaying (tone), unsteady, settings);
@@ -42,7 +42,7 @@ TEST_CASE ("slices played in order give back the recording", "[slicer]")
     for (unsigned seed : { 1u, 2u, 7u })
     {
         const auto loop = DrumLoop::make (seed);
-        const auto source = SliceSource::analyse (loop.buffer());
+        const auto source = SliceSource::analyze (loop.buffer());
         const auto slices = findSlices (*source, {});
         REQUIRE (slices.size() >= loop.hits.size() * 8 / 10);
 
@@ -68,7 +68,7 @@ TEST_CASE ("slices played in order give back the recording", "[slicer]")
 TEST_CASE ("slice settings and edits decide where the cuts are", "[slicer]")
 {
     // Two bars at 120 BPM, after the analysis has guessed the tempo.
-    auto source = std::make_shared<SliceSource> (*SliceSource::analyse (makeSineSample (100, 48000, 4.0)));
+    auto source = std::make_shared<SliceSource> (*SliceSource::analyze (makeSineSample (100, 48000, 4.0)));
     source->beatsPerMinute = 120;
 
     CHECK (findSlices (*source, { .mode = SliceMode::grid, .gridBeats = 0.5 }).size() == 16);
@@ -88,7 +88,7 @@ TEST_CASE ("slice settings and edits decide where the cuts are", "[slicer]")
     CHECK (findSlices (*source, { .mode = SliceMode::grid, .gridBeats = 1 }, *edits).size() == 8 + 2 - 1);
 
     // More slices as the sensitivity rises, and fewer with a longer minimum.
-    const auto loop = SliceSource::analyse (DrumLoop::make (5).buffer());
+    const auto loop = SliceSource::analyze (DrumLoop::make (5).buffer());
     std::size_t previous = 0;
 
     for (float sensitivity : { 0.0f, 25.0f, 50.0f, 75.0f, 100.0f })
@@ -104,7 +104,7 @@ TEST_CASE ("slice settings and edits decide where the cuts are", "[slicer]")
 TEST_CASE ("slices never click", "[slicer]")
 {
     // Equal parts cut a sine at arbitrary phases. Each slice also cuts off the one before it.
-    const auto source = SliceSource::analyse (makeSineSample (110, 48000, 2.0));
+    const auto source = SliceSource::analyze (makeSineSample (110, 48000, 2.0));
     auto device = prepared (slicerPlaying (source));
     set (*device, "sliceMode", 2);
     set (*device, "fadeIn", 3);
@@ -120,7 +120,7 @@ TEST_CASE ("slices never click", "[slicer]")
 
 TEST_CASE ("tweaks and slides change one slice", "[slicer]")
 {
-    auto source = SliceSource::analyse (makeSineSample (200, 48000, 8.0));
+    auto source = SliceSource::analyze (makeSineSample (200, 48000, 8.0));
     auto device = prepared (slicerPlaying (source));
     const auto edits = device->prepareData (0, "2.0833:pitch=12,gain=-6.0206");
     REQUIRE (edits.data != nullptr);

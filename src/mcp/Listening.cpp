@@ -101,7 +101,7 @@ void Listening::call (ToolCall c, ToolHandler::Reply reply)
 void Listening::startNext()
 {
     if (analysis != nullptr) return;
-    std::erase_if (jobs, [] (auto& job) { return job.call.isCancelled->load(); });
+    std::erase_if (jobs, [] (auto& job) { return job.call.isCanceled->load(); });
     if (jobs.empty()) return stopTimer();
 
     if (const auto status = start (jobs.front().call.arguments); ! status) return finish ({ "error: " + status.error().message, true });
@@ -174,7 +174,7 @@ void Listening::finish (ToolResult result)
     analysis.reset();
     auto job = std::move (jobs.front());
     jobs.pop_front();
-    if (! *job.call.isCancelled) job.reply (std::move (result));
+    if (! *job.call.isCanceled) job.reply (std::move (result));
 
     // Later, so that a row of calls that fail doesn't pile up on the stack.
     startTimer (jobs.empty() ? 250 : 1);
@@ -183,7 +183,7 @@ void Listening::finish (ToolResult result)
 void Listening::timerCallback()
 {
     if (analysis == nullptr) return startNext();
-    if (*jobs.front().call.isCancelled) finish ({});
+    if (*jobs.front().call.isCanceled) finish ({});
 }
 
 std::string Listening::describe (const Heard& heard) const

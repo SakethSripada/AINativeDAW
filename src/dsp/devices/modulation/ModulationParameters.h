@@ -10,7 +10,7 @@ enum Parameter : std::size_t
 {
     type, sync, rate, division, pulseRate, pulseDivision, shape, depth, spread, panning,
     delay, voices, detune, pairs, flangerDelay, throughZero,
-    centre, range, stages, feedback,
+    center, range, stages, feedback,
     speed, drive, age, lowCut, highCut,
     mix, output, bypass,
     numParameters
@@ -68,7 +68,7 @@ inline constexpr std::array<ParameterInfo, numParameters> table
     number ("pairs", "Pairs", 1, 4, 1, Unit::none, Scale::linear, "How many voices sing along on each side of the doubler."),
     number ("flangerDelay", "Flanger Delay", 0.1f, 10, 1.5f, Unit::milliseconds, Scale::logarithmic, "Where the flanger's sweep has its middle: short whistles high up, long rumbles through the whole range."),
     { "throughZero", "Through Zero", 0, 1, 0, Unit::none, Scale::linear, common::offOn, "Lets the copy of the flanger or doubler overtake the original, as between two tape machines. Adds a delay of 5 ms.", false },
-    number ("centre", "Centre", 40, 12000, 800, Unit::hertz, Scale::logarithmic, "Where the notches of the phaser move around.").storedAs ("centre"),
+    number ("center", "Center", 40, 12000, 800, Unit::hertz, Scale::logarithmic, "Where the notches of the phaser move around.").storedAs ("centre"),
     number ("range", "Range", 0, 5, 2, Unit::none, Scale::linear, "How many octaves the phaser sweeps up and down from there, from bottom to top."),
     number ("stages", "Stages", 2, 24, 6, Unit::none, Scale::linear, "Filters in the phaser; two of them make one notch, and more sound denser."),
     number ("feedback", "Feedback", -98, 98, 0, Unit::percent, Scale::linear, "Sharpens the flanger and phaser into a whistle; below zero they sound hollow instead."),

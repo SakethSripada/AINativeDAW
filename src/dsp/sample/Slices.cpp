@@ -4,10 +4,10 @@
 
 namespace daw::dsp
 {
-std::shared_ptr<SliceSource> SliceSource::analyse (std::shared_ptr<const SampleBuffer> buffer)
+std::shared_ptr<SliceSource> SliceSource::analyze (std::shared_ptr<const SampleBuffer> buffer)
 {
     auto source = std::make_shared<SliceSource>();
-    source->rhythm = analyseRhythm (*buffer);
+    source->rhythm = analyzeRhythm (*buffer);
     source->beatsPerMinute = source->rhythm.beatsPerMinute;
 
     constexpr float silent = 1.0e-5f;

@@ -77,28 +77,28 @@ void HintBar::mouseUp (const juce::MouseEvent& e)
 
 void HintBar::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::ground);
+    g.fillAll (color::ground);
     auto area = getLocalBounds().reduced (margin, 0);
     auto right = statusArea().withTrimmedRight (margin);
 
     if (load.isNotEmpty())
     {
-        g.setColour (isLoadHigh ? colour::mute : colour::text2);
+        g.setColour (isLoadHigh ? color::mute : color::text2);
         drawText (g, load, TextStyle::body, right.removeFromRight (50), juce::Justification::centredRight);
     }
 
-    g.setColour (colour::text2);
+    g.setColour (color::text2);
     drawText (g, status, TextStyle::body, right, juce::Justification::centredRight);
     area.setRight (statusArea().getX() - size::gap);
 
     if (message.isNotEmpty())
     {
-        g.setColour (isProblem ? colour::mute : colour::text);
+        g.setColour (isProblem ? color::mute : color::text);
         drawText (g, message, TextStyle::body, area);
         return;
     }
 
-    g.setColour (colour::text);
+    g.setColour (color::text);
     drawText (g, hint.subject, TextStyle::body, area);
     area.removeFromLeft (juce::roundToInt (textWidth (hint.subject, TextStyle::body)) + 14);
 
@@ -106,10 +106,10 @@ void HintBar::paint (juce::Graphics& g)
     {
         const int keys = juce::roundToInt (textWidth (a.keys, TextStyle::small)) + 1, verb = juce::roundToInt (textWidth (a.verb, TextStyle::body));
         if (area.getWidth() < keys + size::gap + verb) break;
-        g.setColour (colour::text);
+        g.setColour (color::text);
         drawText (g, a.keys, TextStyle::small, area.removeFromLeft (keys));
         area.removeFromLeft (size::gap);
-        g.setColour (colour::text3);
+        g.setColour (color::text3);
         drawText (g, a.verb, TextStyle::body, area.removeFromLeft (verb + 1));
         area.removeFromLeft (14);
     }

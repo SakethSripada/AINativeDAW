@@ -44,12 +44,12 @@ void SampleOutline::draw (juce::Graphics& g, juce::Rectangle<float> area, int fi
     last = juce::jmin (last, (int) columns.size());
     bars.ensureStorageAllocated (juce::jmax (0, last - first));
 
-    const float centre = area.getCentreY(), half = area.getHeight() * 0.5f;
+    const float center = area.getCentreY(), half = area.getHeight() * 0.5f;
     for (int i = first; i < last; ++i)
     {
         const auto& c = columns[(std::size_t) i];
         const float high = juce::jlimit (-1.0f, 1.0f, c.high * gain) * half, low = juce::jlimit (-1.0f, 1.0f, c.low * gain) * half;
-        bars.addWithoutMerging ({ area.getX() + (float) i, centre - high, 1.0f, juce::jmax (1.0f, high - low) });
+        bars.addWithoutMerging ({ area.getX() + (float) i, center - high, 1.0f, juce::jmax (1.0f, high - low) });
     }
 
     g.fillRectList (bars);

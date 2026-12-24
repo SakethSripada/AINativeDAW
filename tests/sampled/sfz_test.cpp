@@ -163,7 +163,7 @@ TEST_CASE ("The application's packs and a person's own are read together, and on
     const auto packOf = [] (const std::string& first, const std::string& second)
     {
         return R"({ "name": "Tones", "sounds": [ { "name": ")" + first + R"(", "file": "Tones.sfz", "category": "keys", "rough": true }, { "name": ")" + second + R"(", "file": "Tones.sfz", "category": "keys" } ],
-                    "credits": [ { "work": "Tones", "author": "Somebody", "license": "MIT", "licenseFile": "LICENCE.txt" } ] })";
+                    "credits": [ { "work": "Tones", "author": "Somebody", "license": "MIT", "licenseFile": "LICENSE.txt" } ] })";
     };
     writeTonePack (application);
     writeTonePack (own);
@@ -177,7 +177,7 @@ TEST_CASE ("The application's packs and a person's own are read together, and on
     REQUIRE (packs.size() == 2);
     const auto& tones = packs[0].id == "tones" ? packs[0] : packs[1];
     CHECK (tones.folder == application.path / "tones");
-    CHECK (tones.credits[0].licence == "MIT");
+    CHECK (tones.credits[0].license == "MIT");
 
     // An older copy still has what the application's pack no longer does, and projects may use it.
     CHECK (findSound ("tones/Clear")->folder == application.path / "tones");

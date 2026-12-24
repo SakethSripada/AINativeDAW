@@ -161,14 +161,14 @@ void MixerView::resized()
 
 void MixerView::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::panel);
-    g.setColour (colour::raised);
+    g.fillAll (color::panel);
+    g.setColour (color::raised);
     g.fillRect (getLocalBounds().removeFromTop (size::toolbar));
 
     const auto area = stripArea();
     const StripLayout l (area.withHeight (master.getHeight()).withWidth (labelWidth), StripWidth::normal);
     const auto label = [&] (const char* text, juce::Rectangle<int> row) { if (! row.isEmpty()) drawText (g, text, TextStyle::small, row.withX (size::inset).withWidth (labelWidth - size::inset - 2)); };
-    g.setColour (colour::text3);
+    g.setColour (color::text3);
     label ("Inserts", l.slots.withHeight (juce::jmin (l.slots.getHeight(), StripLayout::slotHeight)));
     label ("Sends", l.sends.withHeight (juce::jmin (l.sends.getHeight(), StripLayout::sendHeight)));
     label ("Pan", l.pan);
@@ -286,7 +286,7 @@ bool MixerView::cancelSlotDrag()
 
 //==============================================================================
 /** The channel beside the current one, with the master after the last strip. */
-int MixerView::neighbour (int by) const
+int MixerView::neighbor (int by) const
 {
     std::vector<int> order;
     for (auto& s : strips) order.push_back (s->channel);
@@ -317,8 +317,8 @@ void MixerView::performAction (Action a)
 
     switch (a)
     {
-        case Action::nudgeLeft:     workspace.selectTrack (neighbour (-1)); break;
-        case Action::nudgeRight:    workspace.selectTrack (neighbour (1)); break;
+        case Action::nudgeLeft:     workspace.selectTrack (neighbor (-1)); break;
+        case Action::nudgeRight:    workspace.selectTrack (neighbor (1)); break;
         case Action::remove:        deleteDevice (workspace, device); break;
         case Action::duplicate:     copyDevice (workspace, device); break;
 

@@ -1,6 +1,6 @@
 #include "Modulation.h"
 #include "ui/theme/Surface.h"
-#include "ui/theme/TrackColours.h"
+#include "ui/theme/TrackColors.h"
 
 namespace daw::ui
 {
@@ -16,11 +16,11 @@ int ModulationMap::targetFor (std::string_view id)
     return 0;
 }
 
-juce::Colour ModulationMap::colourOf (int s)
+juce::Colour ModulationMap::colorOf (int s)
 {
-    if (s >= source::envelope && s < source::lfo) return trackPalette()[(std::size_t) (s - source::envelope)].colour;
-    if (s >= source::lfo && s < source::macro) return trackPalette()[(std::size_t) (4 + s - source::lfo)].colour;
-    return colour::on;
+    if (s >= source::envelope && s < source::lfo) return trackPalette()[(std::size_t) (s - source::envelope)].color;
+    if (s >= source::lfo && s < source::macro) return trackPalette()[(std::size_t) (4 + s - source::lfo)].color;
+    return color::on;
 }
 
 juce::String ModulationMap::nameOfSource (int s)                { return toJuce (wavetable::parameterTable().sourceNames[(std::size_t) s]); }
@@ -139,13 +139,13 @@ void SourceChip::mouseUp (const juce::MouseEvent&)
 
 void SourceChip::paint (juce::Graphics& g)
 {
-    const auto tint = ModulationMap::colourOf (source);
+    const auto tint = ModulationMap::colorOf (source);
     const auto style = isChosen ? TextStyle::smallStrong : TextStyle::small;
     auto area = getLocalBounds();
-    if (isChosen)            drawRaised (g, area.toFloat(), tint == colour::on ? shade::onFace : shade::of (tint), size::radiusNote);
-    else if (isMouseOver())  fillRounded (g, area.toFloat(), colour::control, size::radiusNote);
+    if (isChosen)            drawRaised (g, area.toFloat(), tint == color::on ? shade::onFace : shade::of (tint), size::radiusNote);
+    else if (isMouseOver())  fillRounded (g, area.toFloat(), color::control, size::radiusNote);
 
-    // The dot and the name are centred together, closer to each other where there is little room.
+    // The dot and the name are centered together, closer to each other where there is little room.
     if (count > 0 && ! isChosen)
     {
         constexpr int dot = 6;
@@ -156,7 +156,7 @@ void SourceChip::paint (juce::Graphics& g)
         area.setWidth (juce::jmin (area.getWidth(), width + 1));
     }
 
-    g.setColour (isChosen ? colour::ink : isMouseOver() || count > 0 ? colour::text : colour::text2);
+    g.setColour (isChosen ? color::ink : isMouseOver() || count > 0 ? color::text : color::text2);
     drawText (g, name, style, area, juce::Justification::centred);
 }
 
@@ -331,8 +331,8 @@ void ModulationList::resized()
 
 void ModulationList::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::panel);
-    g.setColour (colour::text3);
+    g.fillAll (color::panel);
+    g.setColour (color::text3);
 
     if (rows.empty()) return drawText (g, "Drag a source onto a knob to move it", TextStyle::body, getLocalBounds(), juce::Justification::centred);
 

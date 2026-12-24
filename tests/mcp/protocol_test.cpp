@@ -31,7 +31,7 @@ struct Client
         return sent.size() > before ? sent.back() : Json();
     }
 
-    void initialise (const char* client = "some-client")
+    void initialize (const char* client = "some-client")
     {
         ask (R"({"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":")"
              + std::string (client) + R"(","version":"1"}}})");
@@ -105,7 +105,7 @@ TEST_CASE ("a client can't pass for the user", "[mcp]")
     for (auto [given, expected] : { std::pair ("User", "agent"), std::pair ("", "agent"), std::pair ("a b: c", "a-b--c") })
     {
         Client c;
-        c.initialise (given);
+        c.initialize (given);
         c.ask (R"({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read","arguments":{"q":"song"}}})");
         CHECK (c.tools.calls.at (0).first.client == expected);
     }
@@ -114,7 +114,7 @@ TEST_CASE ("a client can't pass for the user", "[mcp]")
 TEST_CASE ("malformed messages get an error and do no harm", "[mcp]")
 {
     Client c;
-    c.initialise();
+    c.initialize();
     const auto codeFor = [&] (const std::string& m) { return c.ask (m)["error"]["code"].get<int>(); };
 
     CHECK (codeFor ("{") == -32700);
@@ -149,10 +149,10 @@ TEST_CASE ("malformed messages get an error and do no harm", "[mcp]")
     CHECK (c.tools.calls.empty());
 }
 
-TEST_CASE ("cancelled and abandoned calls are not answered", "[mcp]")
+TEST_CASE ("canceled and abandoned calls are not answered", "[mcp]")
 {
     Client c;
-    c.initialise();
+    c.initialize();
     const auto call = [&] (int id) { c.ask (R"({"jsonrpc":"2.0","id":)" + std::to_string (id) + R"(,"method":"tools/call","params":{"name":"read","arguments":{"q":"song"}}})"); };
     call (1);
     call (2);
@@ -161,14 +161,14 @@ TEST_CASE ("cancelled and abandoned calls are not answered", "[mcp]")
     REQUIRE (c.tools.calls.size() == 2);
 
     c.ask (R"({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}})");
-    CHECK (*c.tools.calls[0].first.isCancelled);
+    CHECK (*c.tools.calls[0].first.isCanceled);
     const auto before = c.sent.size();
     c.tools.calls[0].second ({ "late" });
     CHECK (c.sent.size() == before);
     CHECK (c.protocol->callsInProgress() == 1);
 
     c.protocol = nullptr;
-    CHECK (*c.tools.calls[1].first.isCancelled);
+    CHECK (*c.tools.calls[1].first.isCanceled);
     c.tools.calls[1].second ({ "later still" });
     CHECK (c.sent.size() == before);
 }

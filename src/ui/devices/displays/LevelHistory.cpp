@@ -22,11 +22,11 @@ void LevelHistory::refresh()
 
 void LevelHistory::paint (juce::Graphics& g)
 {
-    g.fillAll (colour::well);
+    g.fillAll (color::well);
     const float height = (float) getHeight();
 
     const PixelGrid grid (g);
-    g.setColour (colour::lineBar);
+    g.setColour (color::lineBar);
     for (float db = 6.0f; db < meters.mostReduction; db += 6.0f) g.fillRect (grid.across (0.0f, db / meters.mostReduction * height, (float) getWidth()));
 
     juce::RectangleList<float> levels, reductions;
@@ -41,16 +41,16 @@ void LevelHistory::paint (juce::Graphics& g)
         if (reduction > 0.2f) reductions.addWithoutMerging ({ x, 0.0f, 2.0f, reduction });
     }
 
-    g.setColour (colour::thumb);
+    g.setColour (color::thumb);
     g.fillRectList (levels);
-    g.setColour (colour::meterMid.withAlpha (0.85f));
+    g.setColour (color::meterMid.withAlpha (0.85f));
     g.fillRectList (reductions);
 
     const auto text = getLocalBounds().reduced (6, 4);
-    g.setColour (colour::text2);
+    g.setColour (color::text2);
     drawText (g, "Reduction", TextStyle::small, text.withHeight (14).withY (text.getBottom() - 14));
-    g.setColour (colour::text);
+    g.setColour (color::text);
     drawText (g, (shownReduction < 0.05f ? juce::String ("0.0") : decibelText (-shownReduction)) + " dB", TextStyle::small, text.withHeight (14).withY (text.getBottom() - 14), juce::Justification::centredRight);
-    finishWell (g, getLocalBounds().toFloat(), colour::panel);
+    finishWell (g, getLocalBounds().toFloat(), color::panel);
 }
 }

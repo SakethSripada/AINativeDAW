@@ -41,7 +41,7 @@ public:
     void up (const float* const* input, float* const* output, int numInput);
     void down (const float* const* input, float* const* output, int numOutput);
 
-    /** At low frequencies. The phase isn't linear, so it rises towards the passband edge. */
+    /** At low frequencies. The phase isn't linear, so it rises toward the passband edge. */
     double delay() const        { return delaySamples; }
 
     /** That of down() alone. Output time is that of the earlier sample of each input pair. */

@@ -5,7 +5,7 @@
 #include "model/Patterns.h"
 #include "model/Sections.h"
 #include "ui/support/Selection.h"
-#include "ui/theme/TrackColours.h"
+#include "ui/theme/TrackColors.h"
 #include <set>
 
 namespace daw::ui
@@ -221,9 +221,9 @@ void Scene::readTracks()
                 ++p.children;
             }
 
-        // Tracks without a colour of their own take their group's.
+        // Tracks without a color of their own take their group's.
         const auto own = t->getColour();
-        item.colour = ! own.isTransparent() ? own : item.parent != 0 ? trackItems[trackPlaces[item.parent]].colour : defaultTrackColour (item.number);
+        item.color = ! own.isTransparent() ? own : item.parent != 0 ? trackItems[trackPlaces[item.parent]].color : defaultTrackColor (item.number);
 
         trackPlaces[item.number] = trackItems.size();
         trackItems.push_back (std::move (item));

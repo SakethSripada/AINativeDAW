@@ -160,14 +160,14 @@ void TableDisplay::draw (juce::Graphics& g)
     {
         const float place = count > 1 ? (float) i / (float) (count - 1) : 0.0f;
         const int frame = juce::roundToInt (place * (float) (table.numFrames() - 1));
-        g.setColour (colour::outlineHover.withAlpha (0.55f));
+        g.setColour (color::outlineHover.withAlpha (0.55f));
         g.strokePath (lineAt (place, [&] (int p) { return table.read (drawnLevel, frame, (double) p / points); }), juce::PathStrokeType (1.0f));
     }
 
-    g.setColour (device.isOn (prefix + "on") ? device.colour() : colour::text2);
+    g.setColour (device.isOn (prefix + "on") ? device.color() : color::text2);
     g.strokePath (lineAt (position, [&] (int p) { return wave[(std::size_t) p]; }), juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-    g.setColour (caption.isNotEmpty() && own == nullptr ? colour::meterHigh : colour::text2);
+    g.setColour (caption.isNotEmpty() && own == nullptr ? color::meterHigh : color::text2);
     drawText (g, caption, TextStyle::small, getLocalBounds().reduced (6, 2).removeFromBottom (14));
 }
 
@@ -215,7 +215,7 @@ std::vector<DeviceDisplay::Handle> SynthFilterCurve::handles() const
 void SynthFilterCurve::draw (juce::Graphics& g)
 {
     FrequencyAxis::drawGrid (g, getLocalBounds());
-    drawCurve (g, line, device.isOn (prefix + "on") ? device.colour() : colour::thumb, 0.0f, (float) getHeight());
+    drawCurve (g, line, device.isOn (prefix + "on") ? device.color() : color::thumb, 0.0f, (float) getHeight());
 }
 
 //==============================================================================
@@ -226,12 +226,12 @@ void LfoDisplay::draw (juce::Graphics& g)
     const float width = (float) getWidth(), middle = (float) getHeight() * 0.5f, reach = middle - 8.0f;
 
     const PixelGrid grid (g);
-    g.setColour (colour::lineBar);
+    g.setColour (color::lineBar);
     for (int i = 1; i < 4; ++i) g.fillRect (grid.down (width * (float) i / 4.0f, 0.0f, (float) getHeight()));
-    g.setColour (colour::line);
+    g.setColour (color::line);
     g.fillRect (grid.across (0.0f, middle, width));
 
-    // Random shapes hold one value for each cycle, so they need several to be recognised.
+    // Random shapes hold one value for each cycle, so they need several to be recognized.
     const bool isRandom = s.shape == dsp::LfoShape::sampleAndHold || s.shape == dsp::LfoShape::smoothRandom;
     const double cycles = isRandom ? 8.0 : 1.0, phase = value (prefix + "phase") / 360.0;
 
@@ -243,6 +243,6 @@ void LfoDisplay::draw (juce::Graphics& g)
         else           path.lineTo (x, y);
     }
 
-    drawCurve (g, path, device.colour(), middle - reach, (float) getHeight());
+    drawCurve (g, path, device.color(), middle - reach, (float) getHeight());
 }
 }

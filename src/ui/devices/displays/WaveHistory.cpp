@@ -86,7 +86,7 @@ void WaveHistory::draw (juce::Graphics& g)
 {
     const float width = (float) getWidth(), height = (float) getHeight();
     const PixelGrid grid (g);
-    g.setColour (colour::lineBar);
+    g.setColour (color::lineBar);
     g.fillRect (grid.across (0.0f, middle(), width));
 
     juce::RectangleList<float> before, after;
@@ -112,17 +112,17 @@ void WaveHistory::draw (juce::Graphics& g)
         else        line.lineTo (x + 0.5f * columnWidth, y);
     }
 
-    g.setColour (colour::thumb);
+    g.setColour (color::thumb);
     g.fillRectList (before);
-    g.setColour (device.colour().withMultipliedAlpha (0.8f));
+    g.setColour (device.color().withMultipliedAlpha (0.8f));
     g.fillRectList (after);
-    g.setColour (colour::meterMid);
+    g.setColour (color::meterMid);
     g.strokePath (line, juce::PathStrokeType (1.25f));
 
     const auto text = getLocalBounds().reduced (6, 4).removeFromBottom (14);
-    g.setColour (colour::text2);
+    g.setColour (color::text2);
     drawText (g, options.title, TextStyle::small, text);
-    g.setColour (colour::text);
+    g.setColour (color::text);
     const float shown = change();
     drawText (g, (std::abs (shown) < 0.05f ? juce::String ("0.0") : (shown > 0 ? "+" : "") + decibelText (shown)) + " dB", TextStyle::small, text, juce::Justification::centredRight);
 }

@@ -22,7 +22,7 @@ struct SaturatorParameters
     static constexpr ParameterInfo table[]
     {
         common::choice ("curve", "Curve", saturatorCurveNames, tanh,
-                        "The colour of the distortion, from Tanh's smooth rounding to Clip's flat tops and Fold's metallic overtones."),
+                        "The color of the distortion, from Tanh's smooth rounding to Clip's flat tops and Fold's metallic overtones."),
         { "drive", "Drive", 0, 48, 6, Unit::decibels, Scale::linear, {},
           "How hard the sound is pushed into the curve." },
         { "ceiling", "Ceiling", -24, 0, 0, Unit::decibels, Scale::linear, {},

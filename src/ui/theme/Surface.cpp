@@ -170,9 +170,9 @@ void drawRaised (juce::Graphics& g, juce::Rectangle<float> area, const Shade& s,
         const auto line = grid.line();
         const bool endsHere = (corners & bottomCorners) != 0;
         const auto body = r.withTrimmedBottom (endsHere ? line : 0.0f);
-        if (endsHere) fillBelow (to, r, radius, line, colour::shadeUnder, corners);
+        if (endsHere) fillBelow (to, r, radius, line, color::shadeUnder, corners);
         fillLarge (to, grid, body, s, radius, corners);
-        to.setColour (colour::lightEdge);
+        to.setColour (color::lightEdge);
         to.fillPath (topLine (body, radius, line, corners));
     });
 }
@@ -190,11 +190,11 @@ void drawSunk (juce::Graphics& g, juce::Rectangle<float> area, float wanted, juc
         // Only the line itself, because a see-through fill would show anything under it.
         auto lip = topLine (r, radius, line, allCorners);
         lip.applyTransform (juce::AffineTransform::verticalFlip (r.getY() + r.getBottom()));
-        to.setColour (colour::sinkLip);
+        to.setColour (color::sinkLip);
         to.fillPath (lip);
         to.setColour (fill);
         to.fillPath (shapeOf (body, radius, allCorners));
-        to.setColour (colour::sinkEdge);
+        to.setColour (color::sinkEdge);
         to.fillPath (topLine (body, radius, line, allCorners));
     });
 }
@@ -230,10 +230,10 @@ void finishWell (juce::Graphics& g, juce::Rectangle<float> area, juce::Colour ou
     const auto r = grid.snapped (area), body = r.withTrimmedBottom (grid.line()), below = r.withTop (body.getBottom());
     g.setColour (outside);
     g.fillRect (below);
-    g.setColour (colour::sinkLip);
+    g.setColour (color::sinkLip);
     g.fillRect (below.reduced (radius, 0.0f));
     drawCornersOver (g, grid, body, radius, outside, allCorners);
-    g.setColour (colour::sinkEdge);
+    g.setColour (color::sinkEdge);
     g.fillPath (topLine (body, radius, grid.line(), allCorners));
 }
 
@@ -270,11 +270,11 @@ void drawFloating (juce::Graphics& g, juce::Rectangle<float> area, juce::Colour 
 {
     const PixelGrid grid (g);
     const auto r = grid.snapped (area), inside = r.reduced (grid.line());
-    g.setColour (colour::ground);
+    g.setColour (color::ground);
     g.fillPath (shapeOf (r, radius, allCorners));
     g.setColour (body);
     g.fillPath (shapeOf (inside, innerRadius (radius, grid.line()), allCorners));
-    g.setColour (colour::lightEdge);
+    g.setColour (color::lightEdge);
     g.fillPath (topLine (inside, innerRadius (radius, grid.line()), grid.line(), allCorners));
 }
 
@@ -311,36 +311,36 @@ void drawPill (juce::Graphics& g, juce::Rectangle<float> area, juce::Colour c)
     copyImage (g, grid, caps[1], isLying ? r.getTopRight().translated (-cap, 0.0f) : r.getBottomLeft().translated (0.0f, -cap));
 }
 
-void drawDot (juce::Graphics& g, juce::Point<float> centre, float diameter, juce::Colour c)
+void drawDot (juce::Graphics& g, juce::Point<float> center, float diameter, juce::Colour c)
 {
-    // An even number of pixels, so that dots of different sizes on one point share their centre.
+    // An even number of pixels, so that dots of different sizes on one point share their center.
     const PixelGrid grid (g);
     const float side = (float) (2 * ((int) std::ceil (diameter * grid.scale() / 2.0f) + 1)) / grid.scale();
-    drawCached (g, grid, Kind::dot, juce::Rectangle<float> (side, side).withCentre (centre), { c.getARGB(), packed (diameter) }, [&] (juce::Graphics& to, juce::Rectangle<float> r)
+    drawCached (g, grid, Kind::dot, juce::Rectangle<float> (side, side).withCentre (center), { c.getARGB(), packed (diameter) }, [&] (juce::Graphics& to, juce::Rectangle<float> r)
     {
         to.setColour (c);
         to.fillEllipse (juce::Rectangle<float> (diameter, diameter).withCentre (r.getCentre()));
     });
 }
 
-void drawHandle (juce::Graphics& g, juce::Point<float> centre, juce::Colour c, float diameter)
+void drawHandle (juce::Graphics& g, juce::Point<float> center, juce::Colour c, float diameter)
 {
-    drawDot (g, centre, diameter + 2.4f, colour::deep);
-    drawDot (g, centre, diameter, c);
+    drawDot (g, center, diameter + 2.4f, color::deep);
+    drawDot (g, center, diameter, c);
 }
 
 void drawGroove (juce::Graphics& g, juce::Rectangle<int> above, int insetLeft, int insetRight)
 {
     const PixelGrid grid (g);
     const auto area = above.withTrimmedLeft (insetLeft).withTrimmedRight (insetRight).toFloat();
-    g.setColour (colour::groove);
+    g.setColour (color::groove);
     g.fillRect (grid.across (area.getX(), area.getBottom() - grid.line(), area.getWidth()));
 }
 
 void drawSelectRing (juce::Graphics& g, juce::Rectangle<float> area, float radius)
 {
     const PixelGrid grid (g);
-    drawRing (g, grid.snapped (area), radius, grid.line(), colour::selectRing);
+    drawRing (g, grid.snapped (area), radius, grid.line(), color::selectRing);
 }
 
 void drawSolidRing (juce::Graphics& g, juce::Rectangle<float> area, float wanted, juce::Colour c)
@@ -364,11 +364,11 @@ void drawClip (juce::Graphics& g, juce::Rectangle<float> area, juce::Colour band
     if (hasBody)
     {
         fillRounded (g, grid, r.withTop (end), body, radius, bottomCorners);
-        g.setColour (colour::groove);
+        g.setColour (color::groove);
         g.fillRect (grid.across (r.getX(), end, r.getWidth()));
     }
 
-    g.setColour (colour::colourEdge);
+    g.setColour (color::colorEdge);
     g.fillRect (grid.across (r.getX() + radius, r.getY(), r.getWidth() - 2.0f * radius));
 }
 
@@ -377,12 +377,12 @@ void drawNote (juce::Graphics& g, juce::Rectangle<float> area, juce::Colour c, b
     const PixelGrid grid (g);
     const auto r = grid.snapped (area), body = r.withTrimmedBottom (grid.line());
     const float radius = cornerRadius (r.getWidth(), r.getHeight(), size::radiusNote), length = r.getWidth() - 2.0f * radius;
-    g.setColour (colour::shadeUnder);
+    g.setColour (color::shadeUnder);
     g.fillRect (grid.across (r.getX() + radius, body.getBottom(), length));
     fillRounded (g, grid, body, c, radius, allCorners);
-    g.setColour (colour::colourEdge);
+    g.setColour (color::colorEdge);
     g.fillRect (grid.across (r.getX() + radius, r.getY(), length));
-    if (isSelected) drawRing (g, body, radius, 1.5f, colour::select);
+    if (isSelected) drawRing (g, body, radius, 1.5f, color::select);
 }
 
 void drawStep (juce::Graphics& g, juce::Rectangle<float> cell, const StepLook& look)
@@ -391,7 +391,7 @@ void drawStep (juce::Graphics& g, juce::Rectangle<float> cell, const StepLook& l
     const bool isOn = look.velocity > 0;
     const int level = isOn ? juce::jlimit (1, levels, (look.velocity * levels + 126) / 127) : 0;
     const auto states = (juce::uint32) (level | (look.isEvenBeat ? 32 : 0) | (look.isHovered ? 64 : 0) | (look.isMuted ? 128 : 0) | (isOn ? look.repeats << 8 : 0));
-    const auto tint = isOn && ! look.isMuted ? look.colour : juce::Colour();
+    const auto tint = isOn && ! look.isMuted ? look.color : juce::Colour();
 
     drawCached (g, PixelGrid (g), Kind::step, cell, { tint.getARGB(), states }, [&] (juce::Graphics& to, juce::Rectangle<float> r)
     {
@@ -400,7 +400,7 @@ void drawStep (juce::Graphics& g, juce::Rectangle<float> cell, const StepLook& l
         const auto lit = [&] (juce::Colour c) { return look.isHovered ? c.interpolatedWith (juce::Colours::white, 0.12f) : c; };
         const auto empty = look.isEvenBeat ? shade::stepEven : shade::stepOdd;
 
-        if (isOn && ! look.isMuted) to.setColour (lit (tint.interpolatedWith (colour::panel, 0.55f)));
+        if (isOn && ! look.isMuted) to.setColour (lit (tint.interpolatedWith (color::panel, 0.55f)));
         else                        setShade (to, { lit (empty.top), lit (empty.bottom) }, r);
         to.fillPath (shape);
 
@@ -412,13 +412,13 @@ void drawStep (juce::Graphics& g, juce::Rectangle<float> cell, const StepLook& l
 
         to.reduceClipRegion (shape);
         const auto filled = r.withTop (grid.y (r.getBottom() - r.getHeight() * (0.25f + 0.75f * (float) level / (float) levels)));
-        const auto face = lit (look.isMuted ? colour::mutedClip : tint);
+        const auto face = lit (look.isMuted ? color::mutedClip : tint);
         setShade (to, { face.interpolatedWith (juce::Colours::white, 0.10f), face.interpolatedWith (juce::Colours::black, 0.08f) }, filled);
         to.fillRect (filled);
-        to.setColour (colour::colourEdge);
+        to.setColour (color::colorEdge);
         to.fillRect (grid.across (filled.getX(), filled.getY(), filled.getWidth()));
 
-        to.setColour (colour::ink);
+        to.setColour (color::ink);
         for (int part = 1; part < look.repeats; ++part)
             to.fillRect (r.getX() + r.getWidth() * (float) part / (float) look.repeats - 0.75f, r.getY(), 1.5f, r.getHeight());
     });

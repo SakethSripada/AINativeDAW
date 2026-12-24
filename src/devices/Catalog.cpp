@@ -13,7 +13,7 @@
 #include "dsp/devices/eq/EqDevice.h"
 #include "dsp/devices/filter/FilterDevice.h"
 #include "dsp/devices/gate/GateDevice.h"
-#include "dsp/devices/humanise/HumaniseDevice.h"
+#include "dsp/devices/humanize/HumanizeDevice.h"
 #include "dsp/devices/limiter/LimiterDevice.h"
 #include "dsp/devices/modulation/ModulationDevice.h"
 #include "dsp/devices/multiband/MultibandDevice.h"
@@ -50,7 +50,7 @@ SampleLoader::Install prepareForSampler (SamplePtr sample)
 SampleLoader::Install prepareForSlicer (SamplePtr sample)
 {
     std::shared_ptr<const dsp::SliceSource> source;
-    if (sample != nullptr) source = dsp::SliceSource::analyse (sample);
+    if (sample != nullptr) source = dsp::SliceSource::analyze (sample);
     return [source] (dsp::Processor& device) { static_cast<dsp::SlicerDevice&> (device).setSource (source); };
 }
 
@@ -70,7 +70,7 @@ std::vector<DeviceType>& types()
         { "arp", "Arpeggiator", "Plays the notes of held chords one after the other, in time with the song", make<dsp::ArpDevice>, "Notes", "arpeggio pattern sequence note effect midi" },
         { "chord", "Chord", "Turns single notes into chords, also those of the song's key, and strums them", make<dsp::ChordDevice>, "Notes", "chords harmony strum note effect midi" },
         { "scale", "Scale", "Keeps notes in a key and moves them by its steps", make<dsp::ScaleDevice>, "Notes", "key quantize transpose pitch note effect midi" },
-        DeviceType { "humanise", "Humanise", "Makes timing, velocity and length of notes a little uneven, as if played by hand", make<dsp::HumaniseDevice>, "Notes", "humanize random feel groove velocity chance note effect midi" }.storedAs ("humanise"),
+        DeviceType { "humanize", "Humanize", "Makes timing, velocity and length of notes a little uneven, as if played by hand", make<dsp::HumanizeDevice>, "Notes", "humanize random feel groove velocity chance note effect midi" }.storedAs ("humanise"),
         { "noteecho", "Note Echo", "Repeats notes in time with the song, softer or at other pitches each time", make<dsp::NoteEchoDevice>, "Notes", "delay repeat ratchet note effect midi" },
         { "eq", "Parametric EQ", "Shapes tone with up to 24 bands, which can also react to level", make<dsp::EqDevice>, "EQ and filter", "equalizer tone low cut high shelf" },
         { "filter", "Filter", "Low-pass, high-pass, comb and vowel filters that can move by themselves", make<dsp::FilterDevice>, "EQ and filter", "lowpass highpass wah vowel sweep" },

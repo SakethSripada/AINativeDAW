@@ -22,8 +22,8 @@ public:
     /** The kernel set that keeps aliasing down when reading at this speed. */
     int cutoffFor (double speed) const;
 
-    /** Fills `kernel` with the weights for a position `fraction` (0 to 1) past the centre
-        sample. Apply them to the samples from centre - numTaps / 2 + 1 upwards. */
+    /** Fills `kernel` with the weights for a position `fraction` (0 to 1) past the center
+        sample. Apply them to the samples from center - numTaps / 2 + 1 upward. */
     void kernelAt (double fraction, int cutoff, float* kernel) const
     {
         const auto& rows = banks[(std::size_t) cutoff];
@@ -50,15 +50,15 @@ public:
         return (sum[0] + sum[1]) + (sum[2] + sum[3]);
     }
 
-    /** `centre` points at the sample just before the position to read. */
-    float read (const float* centre, double fraction, int cutoff = 0) const
+    /** `center` points at the sample just before the position to read. */
+    float read (const float* center, double fraction, int cutoff = 0) const
     {
         const double scaled = fraction * numPhases;
         const int phase = (int) scaled;
         const Float4 blend = (float) (scaled - phase);
         const float* a = banks[(std::size_t) cutoff].data() + (std::size_t) phase * numTaps;
         const float* b = a + (phase < numPhases ? numTaps : 0);
-        const float* x = centre - numTaps / 2 + 1;
+        const float* x = center - numTaps / 2 + 1;
         Float4 sum = 0.0f;
 
         for (int i = 0; i < numTaps; i += 4)

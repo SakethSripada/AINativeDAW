@@ -135,9 +135,9 @@ public:
     double levelDb (double hz) const
     {
         double sum = 1.0e-24;
-        const auto centre = (long) std::lround (hz / binHz());
+        const auto center = (long) std::lround (hz / binHz());
 
-        for (long i = std::max (0L, centre - lobe); i <= std::min ((long) levels.size() - 1, centre + lobe); ++i)
+        for (long i = std::max (0L, center - lobe); i <= std::min ((long) levels.size() - 1, center + lobe); ++i)
             sum += levels[(std::size_t) i] * levels[(std::size_t) i];
 
         return 10.0 * std::log10 (sum / spreadOfTone);

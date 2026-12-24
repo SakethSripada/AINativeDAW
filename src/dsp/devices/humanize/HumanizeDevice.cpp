@@ -1,4 +1,4 @@
-#include "HumaniseDevice.h"
+#include "HumanizeDevice.h"
 #include "dsp/core/Random.h"
 #include "dsp/devices/CommonParameters.h"
 #include <cmath>
@@ -19,7 +19,7 @@ constexpr ParameterInfo table[]
     common::toggle ("bypass", "Bypass", false, "Passes the notes on as they are."),
 };
 
-static_assert (std::size (table) == HumaniseDevice::numParameters);
+static_assert (std::size (table) == HumanizeDevice::numParameters);
 
 /** Different uses of one place in the song. */
 enum Purpose : std::uint64_t { timing = 1, sway, loudness, ending, choosing };
@@ -35,21 +35,21 @@ double bell (std::uint64_t seed, std::uint64_t index)
 }
 }
 
-HumaniseDevice::HumaniseDevice()
+HumanizeDevice::HumanizeDevice()
 {
     for (std::size_t i = 0; i < numParameters; ++i) values[i] = table[i].defaultValue;
 }
 
-std::span<const ParameterInfo> HumaniseDevice::parameters() const   { return table; }
+std::span<const ParameterInfo> HumanizeDevice::parameters() const   { return table; }
 
-void HumaniseDevice::reset()
+void HumanizeDevice::reset()
 {
     scheduler.reset();
     families.clear();
     playedByHand = 0;
 }
 
-double HumaniseDevice::lateness (std::uint64_t seed, std::int64_t step, int pitch, double drift)
+double HumanizeDevice::lateness (std::uint64_t seed, std::int64_t step, int pitch, double drift)
 {
     // The sway is noise that remembers: each value is a times the last and some of its own. Added up
     // from the start of the memory each time, it doesn't matter where playback began.
@@ -63,7 +63,7 @@ double HumaniseDevice::lateness (std::uint64_t seed, std::int64_t step, int pitc
     return std::clamp (0.5 + 0.5 * mixed, 0.0, 1.0);
 }
 
-void HumaniseDevice::play (const NoteEvent& e, const Transport& transport)
+void HumanizeDevice::play (const NoteEvent& e, const Transport& transport)
 {
     // Sixteenths, with the boundary between them, so that a late or early note stays in its own.
     const double beat = transport.beatPosition + e.sampleOffset * transport.beatsPerMinute / (60.0 * sampleRate);
@@ -79,7 +79,7 @@ void HumaniseDevice::play (const NoteEvent& e, const Transport& transport)
     families.start (e, e.pitch, e.velocity + (float) louder, (std::int64_t) std::llround (late));
 }
 
-void HumaniseDevice::processNotes (Block& block, NoteOutput& output)
+void HumanizeDevice::processNotes (Block& block, NoteOutput& output)
 {
     for (auto& e : block.events)
     {

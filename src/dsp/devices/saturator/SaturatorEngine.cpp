@@ -118,7 +118,7 @@ void SaturatorEngine::prepare (double newSampleRate, int factor, int finerFactor
 
     emphasis = Shelf::Settings::highShelf (emphasisHz, dbToGain ((float) emphasisDb), sampleRate);
     deemphasis = emphasis.invert();
-    tiltCentre = std::tan (pi * tiltHz / sampleRate);
+    tiltCenter = std::tan (pi * tiltHz / sampleRate);
     tapeLoss = Shelf::Settings::highShelf (tapeLossHz, 1.0, sampleRate);
     const double bump = std::pow (10.0, headBumpDb / 40.0);
     const auto c = Svf::Coefficients::design (headBumpHz, headBumpQ * bump, sampleRate);
@@ -249,7 +249,7 @@ void SaturatorEngine::shapeInput (float* const* band, int numSamples)
     for (int n = 0; n < numSamples; ++n)
     {
         if (isTilted)
-            tilt = Shelf::Settings::tilt (tiltCentre, tiltRamp[(std::size_t) n]);
+            tilt = Shelf::Settings::tilt (tiltCenter, tiltRamp[(std::size_t) n]);
 
         const float gain = fastDbToGain (drive.next() - ceilingRamp[(std::size_t) n]);
         double loudest = 0;
@@ -303,7 +303,7 @@ void SaturatorEngine::shapeOutput (float* const* band, int numSamples)
             tapeLoss.high = 1.0 - mostTapeLoss * envelopeRamp[i] / (1.0 + envelopeRamp[i]);
 
         if (isTilted)
-            untilt = Shelf::Settings::tilt (tiltCentre, tiltRamp[i]).invert();
+            untilt = Shelf::Settings::tilt (tiltCenter, tiltRamp[i]).invert();
 
         for (std::size_t c = 0; c < channels.size(); ++c)
         {

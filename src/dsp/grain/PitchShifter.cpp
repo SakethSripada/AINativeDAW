@@ -139,7 +139,7 @@ void PitchShifter::enter (Search::Stage stage)
 {
     search.stage = stage;
     search.step = 0;
-    search.centre = search.bestLag;
+    search.center = search.bestLag;
     search.best = -1;
 }
 
@@ -155,13 +155,13 @@ void PitchShifter::continueSearch()
         case Stage::rough:      return compareRoughly();
 
         case Stage::close:
-            tryLag (search.centre + scale * (step - margin + 1));
+            tryLag (search.center + scale * (step - margin + 1));
             if (step == 2 * margin - 2 && scale > 1) enter (Stage::exact);
             else if (step == 2 * margin - 2)         search.stage = Stage::later;
             return;
 
         case Stage::exact:
-            tryLag (search.centre + step - scale + 1);
+            tryLag (search.center + step - scale + 1);
             if (step == 2 * scale - 2) search.stage = Stage::later;
             return;
 
@@ -238,7 +238,7 @@ void PitchShifter::tryLag (int lag)
 
 void PitchShifter::finishSearch (float earlier)
 {
-    // The top of a parabola through the best and its neighbours is closer than a whole sample.
+    // The top of a parabola through the best and its neighbors is closer than a whole sample.
     double offset = 0;
 
     if (const float curvature = search.later + earlier - 2.0f * search.best; search.best < 0.99999f && curvature < 0.0f)

@@ -28,11 +28,11 @@ struct FrequencyAxis
             {
                 const int hz = decade * n;
                 if (hz <= lowest || hz >= highest || (n > 1 && ! isWide)) continue;
-                g.setColour (n == 1 ? colour::line : colour::lineBar);
+                g.setColour (n == 1 ? color::line : color::lineBar);
                 g.fillRect (grid.down ((float) area.getX() + axis.xOf (hz), (float) area.getY(), (float) area.getHeight()));
             }
 
-        g.setColour (colour::text3);
+        g.setColour (color::text3);
         for (int hz : { 50, 100, 200, 500, 1000, 2000, 5000, 10000 })
             if (isWide || hz == 100 || hz == 1000 || hz == 10000)
                 drawText (g, hz >= 1000 ? juce::String (hz / 1000) + "k" : juce::String (hz), TextStyle::small,

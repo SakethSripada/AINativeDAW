@@ -5,7 +5,7 @@ tags = keys electric piano
 
 type = Phaser
 rate = 0.25Hz
-centre = 700Hz
+center = 700Hz
 range = 2.5
 stages = 4
 feedback = 25%

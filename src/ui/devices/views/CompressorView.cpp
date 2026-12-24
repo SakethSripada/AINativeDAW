@@ -48,14 +48,14 @@ std::vector<DeviceDisplay::Handle> CompressorCurve::handles() const
 void CompressorCurve::draw (juce::Graphics& g)
 {
     const PixelGrid grid (g);
-    g.setColour (colour::lineBar);
+    g.setColour (color::lineBar);
     for (float db = -50.0f; db < 0.0f; db += 10.0f)
     {
         g.fillRect (grid.down (xOf (db), 0.0f, (float) getHeight()));
         g.fillRect (grid.across (0.0f, yOf (db), (float) getWidth()));
     }
 
-    g.setColour (colour::outline);
+    g.setColour (color::outline);
     const float dashes[] { 3.0f, 3.0f };
     g.drawDashedLine ({ 0.0f, (float) getHeight(), (float) getWidth(), 0.0f }, dashes, 2);
 
@@ -67,8 +67,8 @@ void CompressorCurve::draw (juce::Graphics& g)
         else        line.lineTo ((float) x, y);
     }
 
-    drawCurve (g, line, device.colour(), 0.0f, (float) getHeight());
-    if (shownInput > quietest) drawHandle (g, dot(), colour::on, 9.0f);
+    drawCurve (g, line, device.color(), 0.0f, (float) getHeight());
+    if (shownInput > quietest) drawHandle (g, dot(), color::on, 9.0f);
 }
 
 //==============================================================================

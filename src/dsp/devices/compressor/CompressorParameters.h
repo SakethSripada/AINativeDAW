@@ -64,7 +64,7 @@ struct CompressorParameters
         { "sidechainHighCut", "Sidechain High Cut", 200, SidechainFilter::lowPassOff, SidechainFilter::lowPassOff, Unit::hertz, Scale::logarithmic, {},
           "Stops sound above this frequency from triggering compression. Off at the maximum." },
         { "sidechainBellFreq", "Sidechain Bell Frequency", 20, 20000, 3000, Unit::hertz, Scale::logarithmic, {},
-          "The centre of the sidechain bell." },
+          "The center of the sidechain bell." },
         { "sidechainBellGain", "Sidechain Bell Gain", -24, 24, 0, Unit::decibels, Scale::linear, {},
           "Makes the compressor more or less sensitive around the bell's frequency." },
         { "sidechainBellQ", "Sidechain Bell Q", 0.1f, 10, 1, Unit::none, Scale::logarithmic, {},

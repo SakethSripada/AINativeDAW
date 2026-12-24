@@ -33,7 +33,7 @@ void MessageThreadQueue::handOverNext()
     {
         const auto job = std::move (jobs.front());
         jobs.pop_front();
-        if (job->isTaken || *job->call.isCancelled) continue;
+        if (job->isTaken || *job->call.isCanceled) continue;
 
         // What is posted to the network context must not own this object, which owns the context.
         isHandingOver = juce::MessageManager::callAsync ([self = shared_from_this(), job]

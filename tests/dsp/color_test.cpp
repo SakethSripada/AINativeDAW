@@ -1,7 +1,7 @@
 #include "DeviceTests.h"
 #include "Spectrum.h"
 #include "dsp/core/Denormals.h"
-#include "dsp/nonlinear/Colour.h"
+#include "dsp/nonlinear/Color.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <functional>
@@ -9,26 +9,26 @@
 using namespace daw::dsp;
 using namespace daw::dsp::test;
 using Catch::Approx;
-using Type = Colour::Type;
+using Type = Color::Type;
 
 namespace
 {
 constexpr double rate = 48000;
 
-Colour made (Type type, float driveDb)
+Color made (Type type, float driveDb)
 {
-    Colour colour;
-    colour.prepare ({ rate, 4 });
-    colour.setType (type);
-    colour.setDriveDb (driveDb);
-    colour.reset();
-    return colour;
+    Color color;
+    color.prepare ({ rate, 4 });
+    color.setType (type);
+    color.setDriveDb (driveDb);
+    color.reset();
+    return color;
 }
 
-void process (Colour& colour, Stereo& audio, std::size_t blockSize = 256)
+void process (Color& color, Stereo& audio, std::size_t blockSize = 256)
 {
     for (std::size_t start = 0; start < audio.size(); start += blockSize)
-        colour.process (audio.left.data() + start, audio.right.data() + start, (int) std::min (blockSize, audio.size() - start));
+        color.process (audio.left.data() + start, audio.right.data() + start, (int) std::min (blockSize, audio.size() - start));
 }
 
 struct Harmonics
@@ -38,9 +38,9 @@ struct Harmonics
 
 Harmonics harmonics (Type type, float driveDb, double hz, float peakDb)
 {
-    auto colour = made (type, driveDb);
+    auto color = made (type, driveDb);
     auto audio = sine (hz, dbToGain (peakDb), rate, 3 * 48000);
-    process (colour, audio);
+    process (color, audio);
     const Spectrum spectrum (audio.left, rate, 48000);
     const double level = spectrum.levelDb (hz);
     return { level, spectrum.levelDb (2 * hz) - level, spectrum.levelDb (3 * hz) - level };
@@ -121,7 +121,7 @@ TEST_CASE ("tube and diode add the harmonics of their curves", "[dsp][nonlinear]
     CHECK (gentle.second > gentle.third + 10);
 }
 
-TEST_CASE ("bright colours only the highs", "[dsp][nonlinear]")
+TEST_CASE ("bright colors only the highs", "[dsp][nonlinear]")
 {
     CHECK (harmonics (Type::bright, 24, 200, -12).third < -60);
     CHECK (harmonics (Type::bright, 24, 5000, -12).third > -30);
@@ -145,22 +145,22 @@ TEST_CASE ("a tone at -18 dBFS keeps its level at any drive", "[dsp][nonlinear]"
         }
 }
 
-TEST_CASE ("colours don't alias", "[dsp][nonlinear]")
+TEST_CASE ("colors don't alias", "[dsp][nonlinear]")
 {
     constexpr std::size_t size = 1 << 15;
     const auto bin = exactBin (5000, rate, size);
 
     for (const auto type : { Type::tube, Type::diode, Type::bright, Type::iron })
     {
-        auto colour = made (type, 12);
+        auto color = made (type, 12);
         auto audio = sine ((double) bin * rate / size, dbToGain (-6), rate, 4 * size);
-        process (colour, audio);
+        process (color, audio);
         INFO ("type " << (int) type);
         CHECK (worstAliasDb (spectrumDb (audio.left.data() + 3 * size, size), bin, rate) < -90);
     }
 }
 
-TEST_CASE ("every colour has the same delay and off is exact", "[dsp][nonlinear]")
+TEST_CASE ("every color has the same delay and off is exact", "[dsp][nonlinear]")
 {
     const auto input = noise (0.3f, 4000);
     auto output = input;
@@ -177,10 +177,10 @@ TEST_CASE ("every colour has the same delay and off is exact", "[dsp][nonlinear]
     // Barely driven, the others give the input back too.
     for (const auto type : { Type::tube, Type::diode, Type::bright, Type::iron })
     {
-        auto colour = made (type, -24);
+        auto color = made (type, -24);
         auto tone = sine (1000, 0.05f, rate, 48000);
         const auto original = tone;
-        process (colour, tone);
+        process (color, tone);
         double worst = 0;
         for (std::size_t i = 40000; i < tone.size(); ++i)
             worst = std::max (worst, (double) std::abs (tone.left[i] - original.left[i - delay]));
@@ -189,19 +189,19 @@ TEST_CASE ("every colour has the same delay and off is exact", "[dsp][nonlinear]
     }
 }
 
-TEST_CASE ("changing a colour doesn't click", "[dsp][nonlinear]")
+TEST_CASE ("changing a color doesn't click", "[dsp][nonlinear]")
 {
-    auto colour = made (Type::off, 0);
+    auto color = made (Type::off, 0);
     auto tone = sine (200, 0.25f, rate, 96000);
     int step = 0;
 
     for (std::size_t start = 0; start < tone.size(); start += 480, ++step)
     {
         if (step % 20 == 5)
-            colour.setType ((Type) ((step / 20) % 5));
+            color.setType ((Type) ((step / 20) % 5));
         if (step % 20 == 15)
-            colour.setDriveDb (step % 40 == 15 ? 9.0f : 0.0f);
-        colour.process (tone.left.data() + start, tone.right.data() + start, 480);
+            color.setDriveDb (step % 40 == 15 ? 9.0f : 0.0f);
+        color.process (tone.left.data() + start, tone.right.data() + start, 480);
     }
 
     // The third difference of a jump by 1 is 3. Of the tone and its lower harmonics it's tiny.
@@ -212,15 +212,15 @@ TEST_CASE ("changing a colour doesn't click", "[dsp][nonlinear]")
     CHECK (worst < 0.0005);
 }
 
-TEST_CASE ("colours survive anything finite", "[dsp][nonlinear]")
+TEST_CASE ("colors survive anything finite", "[dsp][nonlinear]")
 {
     for (const auto type : { Type::tube, Type::diode, Type::bright, Type::iron })
     {
-        auto colour = made (type, 36);
+        auto color = made (type, 36);
         auto audio = noise (1.0e5f, 9600);
         std::fill (audio.left.begin() + 4800, audio.left.end(), 0.0f);
         std::fill (audio.right.begin() + 4800, audio.right.end(), 1.0f);
-        process (colour, audio);
+        process (color, audio);
         bool isFinite = true;
         for (float x : audio.left)
             isFinite &= std::isfinite (x);

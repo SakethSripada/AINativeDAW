@@ -7,7 +7,7 @@ namespace daw::dsp::test
 {
 /** Seconds to fall by 60 dB in the octave around a frequency, from the slope between -5 and
     -35 dB of the backward-integrated energy. */
-double reverbTime (const std::vector<float>& response, double centreHz, double sampleRate);
+double reverbTime (const std::vector<float>& response, double centerHz, double sampleRate);
 
 /** Abel and Huang's echo density around each millisecond: near 0 for a few separate echoes
     and 1 for a response as dense as noise. Returns the first time in seconds that it

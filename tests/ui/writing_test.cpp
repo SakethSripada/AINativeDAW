@@ -65,14 +65,14 @@ TEST_CASE_METHOD (Writing, "note tools change the selection, or everything witho
     CHECK (view->state().selection.notes().size() == 2);
 }
 
-TEST_CASE_METHOD (Writing, "half of a quantise goes half of the way", "[ui][notes][writing]")
+TEST_CASE_METHOD (Writing, "half of a quantize goes half of the way", "[ui][notes][writing]")
 {
     notation::Note late;
     late.start = 200;
     late.length = beat;
     REQUIRE (setNotes (view->state(), 1, "Move", { { 1, { late } } }));
     NoteActions actions (view->state(), notesView().viewState());
-    REQUIRE (choose (actions.toolsMenu(), "Quantise>50 %"));
+    REQUIRE (choose (actions.toolsMenu(), "Quantize>50 %"));
     CHECK (notes()[0].start == 100);
 }
 

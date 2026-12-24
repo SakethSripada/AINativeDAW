@@ -84,7 +84,7 @@ private:
     LinearSmoother drive, level, ceiling, bias, shape, tone, mix;
     FrequencySmoother lowHz, highHz;
     LinkwitzRiley::Coefficients lowSplit, highSplit;
-    double tiltCentre = 0.1;
+    double tiltCenter = 0.1;
     Shelf::Settings emphasis, deemphasis, tapeLoss;
     Svf::Coefficients headBump;
     bool isTilted = false;

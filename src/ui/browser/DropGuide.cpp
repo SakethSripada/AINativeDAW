@@ -57,6 +57,6 @@ void DropGuide::paint (juce::Graphics& g)
 
     if (! target) return;
     const auto area = target->area.toFloat();
-    drawSolidRing (g, area, juce::jlimit (size::radiusItem, size::radiusSheet, juce::jmin (area.getWidth(), area.getHeight()) / 5.0f), colour::on);
+    drawSolidRing (g, area, juce::jlimit (size::radiusItem, size::radiusSheet, juce::jmin (area.getWidth(), area.getHeight()) / 5.0f), color::on);
 }
 }

@@ -15,7 +15,7 @@ float place (float db)
     return (float) juce::jlimit (0.0, 1.0, (LevelScale::fractionOf (db) - floor) / (1.0 - floor));
 }
 
-juce::Colour colourAt (float db)    { return db > -3.0f ? colour::meterHigh : db > -12.0f ? colour::meterMid : colour::meterLow; }
+juce::Colour colorAt (float db)     { return db > -3.0f ? color::meterHigh : db > -12.0f ? color::meterMid : color::meterLow; }
 }
 
 void Ballistics::update (float newLevel, double seconds)
@@ -44,7 +44,7 @@ void drawMeterBar (juce::Graphics& g, juce::Rectangle<float> area, float level, 
 {
     const auto length = isVertical ? area.getHeight() : area.getWidth();
     const auto radius = juce::jmin (1.5f, (isVertical ? area.getWidth() : area.getHeight()) / 2.0f);
-    fillRounded (g, area, colour::deep, radius);
+    fillRounded (g, area, color::deep, radius);
 
     // Only the ends of the bar are round. The level itself ends straight, so that a view can
     // repaint just the pixels it moved over.
@@ -57,14 +57,14 @@ void drawMeterBar (juce::Graphics& g, juce::Rectangle<float> area, float level, 
                      (Corners) ((a <= 0.0f ? first : noCorners) | (b >= length ? last : noCorners)));
     };
 
-    fill (0.0f, place (juce::jmin (level, -12.0f)), colour::meterLow);
-    if (level > -12.0f) fill (place (-12.0f), place (juce::jmin (level, -3.0f)), colour::meterMid);
-    if (level > -3.0f)  fill (place (-3.0f), place (level), colour::meterHigh);
+    fill (0.0f, place (juce::jmin (level, -12.0f)), color::meterLow);
+    if (level > -12.0f) fill (place (-12.0f), place (juce::jmin (level, -3.0f)), color::meterMid);
+    if (level > -3.0f)  fill (place (-3.0f), place (level), color::meterHigh);
 
     if (peak > -60.0f)
     {
         const auto line = 1.0f / juce::jmax (1.0f, length);
-        fill (juce::jmax (0.0f, place (peak) - line), juce::jmax (line, place (peak)), colourAt (peak));
+        fill (juce::jmax (0.0f, place (peak) - line), juce::jmax (line, place (peak)), colorAt (peak));
     }
 }
 }

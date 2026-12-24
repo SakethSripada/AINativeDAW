@@ -192,7 +192,7 @@ TEST_CASE_METHOD (Fixture, "the speed changes the length, and the pitch only if 
     CHECK (std::abs (frequency (play(), 1.0, 3.0) - 441.0) < 5.0);
 }
 
-TEST_CASE_METHOD (Fixture, "reversing plays the same part backwards", "[clips]")
+TEST_CASE_METHOD (Fixture, "reversing plays the same part backward", "[clips]")
 {
     run ("t = track.add('Loop'); audio.add(t, '" + ramp() + "', at=1)");
     run ("clip.trim(c1, end=1.3)");         // the first second

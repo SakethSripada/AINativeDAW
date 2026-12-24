@@ -42,7 +42,7 @@ public:
     {
         int track = 0;                          // 0 for the song
         juce::String trackName, title, detail, conflict;
-        juce::Colour colour;
+        juce::Colour color;
         std::optional<std::string> part;        // only parts can be ticked
         bool isChosen = true;
         std::optional<TimeRange> range;

@@ -4,7 +4,7 @@ namespace daw::dsp::reverb
 {
 namespace
 {
-/** Bit i is set where tap i is inverted. Mixed signs keep the taps from colouring the bass. */
+/** Bit i is set where tap i is inverted. Mixed signs keep the taps from coloring the bass. */
 constexpr std::array<unsigned, 2> inverted { 0x5a6, 0x96c };
 }
 
