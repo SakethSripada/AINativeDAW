@@ -96,6 +96,7 @@ const std::vector<ActionInfo>& allActions()
         { Action::maximizeDevices,   "Maximize devices",     "",        { key (K::F10Key, shift) } },
         { Action::pointerTool,       "Pointer",              "",        { key ('v') } },
         { Action::drawTool,          "Draw",                 "",        { key ('p') } },
+        { Action::paintTool,         "Paint",                "",        { key ('p', shift) } },
         { Action::sliceTool,         "Slice",                "",        { key ('k') } },
         { Action::muteTool,          "Mute",                 "",        { key ('x') } },
         { Action::nudgeLeft,         "Move left",            "",        { key (K::leftKey) } },

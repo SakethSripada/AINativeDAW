@@ -341,9 +341,6 @@ TEST_CASE_METHOD (Keys, "a hand that shakes doesn't change the length of a new n
     state().grid = beat / 4;
     state().nextLength = beat;
     drag (grid(), at (6 * beat, 67).translated (15, 0), at (6 * beat, 67).translated (22, 0), left);
-    REQUIRE (notes().size() == 3);                      // the pointer selects, it doesn't draw
-    view->state().setTool (Tool::draw);
-    drag (grid(), at (6 * beat, 67).translated (15, 0), at (6 * beat, 67).translated (22, 0), left);
     REQUIRE (notes().size() == 4);
     CHECK (notes().back().length == beat);
 

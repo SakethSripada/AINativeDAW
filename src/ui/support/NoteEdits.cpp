@@ -80,6 +80,51 @@ void quantize (NoteList& chosen, Ticks grid, Ticks patternLength)
     }
 }
 
+Ticks cutPlace (const Note& n, Ticks at, Ticks grid)
+{
+    const auto end = n.start + n.length;
+    const auto isInside = [&] (Ticks t) { return t > n.start && t < end; };
+    if (const auto place = snap::nearest (at, grid); isInside (place)) return place;
+    if (const auto after = snap::up (n.start + 1, grid); grid > 0 && isInside (after)) return after < at ? snap::down (end - 1, grid) : after;
+    return std::clamp (at, n.start + 1, std::max (n.start + 1, end - 1));
+}
+
+void cut (NoteList& notes, const NoteKey& key, Ticks at)
+{
+    const auto n = std::find_if (notes.begin(), notes.end(), [&] (auto& i) { return i.start == key.start && i.pitch == key.pitch; });
+    if (n == notes.end() || at <= n->start || at >= n->start + n->length) return;
+    auto second = *n;
+    second.start = at;
+    second.length = n->start + n->length - at;
+    n->length = at - n->start;
+    notes.push_back (second);
+    notes = tidy (std::move (notes));
+}
+
+NoteList repeated (const NoteList& notes, Ticks length, Ticks longer)
+{
+    NoteList all;
+    for (Ticks from = 0; length > 0 && from < longer; from += length)
+        for (auto n : notes)
+        {
+            if (n.start >= length) continue;
+            // A round ends what still sounds, so the copies may not run into the next one.
+            n.length = std::min (n.length, length - n.start);
+            n.start += from;
+            if (n.start < longer) all.push_back (n);
+        }
+
+    std::sort (all.begin(), all.end());
+    return all;
+}
+
+Ticks lengthToReach (Ticks at, Ticks length, Ticks clipLength)
+{
+    auto longer = std::max<Ticks> (1, length);
+    while (longer <= at) longer *= 2;
+    return clipLength > at && clipLength < longer && length > 0 && clipLength % length == 0 ? clipLength : longer;
+}
+
 std::vector<NoteKey> keysOf (const NoteList& notes, int pattern, int channel)
 {
     std::vector<NoteKey> keys;

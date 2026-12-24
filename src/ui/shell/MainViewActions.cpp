@@ -176,10 +176,15 @@ bool MainView::performView (Action a)
         case Action::motionPace:        showPaceMenu(); break;
         case Action::toggleBrowser:     showBrowser (! isBrowserShown()); break;
         case Action::findInBrowser:     showBrowser (true); focus (browserView.get()); browserView->startSearch(); break;
-        case Action::pointerTool:       workspace.setTool (Tool::pointer); break;
-        case Action::drawTool:          workspace.setTool (Tool::draw); break;
-        case Action::sliceTool:         workspace.setTool (Tool::slice); break;
-        case Action::muteTool:          workspace.setTool (Tool::mute); break;
+
+        case Action::pointerTool:
+        case Action::drawTool:
+        case Action::sliceTool:
+        case Action::muteTool:
+            // An editor with tools of its own keeps them apart from those of the song.
+            if (focused->canPerform (a)) { focused->performAction (a); break; }
+            workspace.setTool (a == Action::pointerTool ? Tool::pointer : a == Action::drawTool ? Tool::draw : a == Action::sliceTool ? Tool::slice : Tool::mute);
+            break;
 
         case Action::zoomIn:
         case Action::zoomOut:

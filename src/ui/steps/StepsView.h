@@ -38,6 +38,7 @@ private:
     bool isFitted = true;                   // as wide as the view, until the user zooms
     juce::String shownUsage;
 
+    ShownNotes laneNotes { workspace };         // the lane whose velocity is below
     PatternBar patternBar;
     Dropdown lengthChoice { "Length" }, stepChoice { "Step" };
     SwingButton swing;

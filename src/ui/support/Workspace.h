@@ -53,6 +53,7 @@ public:
     void setMarks (Marks);
 
     std::function<void (Editor)> onOpenEditor;
+    std::function<void (Ticks inPattern)> onLookAt;         // brings a time of the current pattern into view in the note editor
     std::function<void (TimeRange)> onReveal;               // brings a part of the song into view
     std::function<void (AutomationKey)> onShowAutomation;   // opens its lane in the arrangement
     std::function<void (int modulator, const std::optional<AutomationKey>& moved)> onShowModulator;     // in the Devices editor, with a control it moves

@@ -1,13 +1,39 @@
 #pragma once
 
+#include "ui/notes/HeldNote.h"
 #include "ui/notes/NotesState.h"
-#include "ui/support/NoteEdits.h"
 #include "ui/support/timeline/Timeline.h"
-#include "ui/support/Workspace.h"
 
 namespace daw::ui
 {
-/** The note grid: one lane of a pattern, with the others behind it as outlines. */
+/** Leaves the grid, or changes the velocity when a note is dragged up or down. */
+inline bool ignoresGrid (juce::ModifierKeys m)
+{
+   #if JUCE_MAC
+    return m.isCommandDown();
+   #else
+    return m.isAltDown();
+   #endif
+}
+
+/** Copies at any moment of a drag. Shift does so too, but only if it was held at the press. */
+inline bool copiesNotes ([[maybe_unused]] juce::ModifierKeys m)
+{
+   #if JUCE_MAC
+    return m.isAltDown();
+   #else
+    return false;
+   #endif
+}
+
+/** What a press on an empty place adds. */
+struct NewNote
+{
+    Note note;
+    std::optional<Growth> growth;               // if that is behind the end of the pattern
+};
+
+/** The note grid: one lane of a pattern, with the others behind it as outlines. NotesPaint.cpp draws it. */
 class NotesCanvas final : public juce::Component, public HintSource, private Hints::Listener
 {
 public:
@@ -16,26 +42,41 @@ public:
 
     Workspace& workspace;
     NotesState& state;
+    HeldNote sound;
     Timeline timeline;
 
-    const PatternItem* pattern() const          { return workspace.scene.pattern (workspace.selection.pattern()); }
-    const NoteList& notes() const;              // of the lane being edited
+    /** The right button on a note or on nothing, where it doesn't delete. */
+    std::function<void()> onMenu;
+    /** By a drag or the wheel, for a view that shows velocities. */
+    std::function<void()> onVelocityChanged;
+    /** A double-click on a note that was there before. */
+    std::function<void (const Note&, juce::Rectangle<int> area)> onOpenValues;
+
+    const ShownNotes& shown() const             { return state.shown; }
+    const NoteList& notes() const               { return state.shown.notes(); }
 
     juce::Point<float> toContent (juce::Point<float> p) const   { return p.translated (0.0f, (float) state.top()); }
     Ticks timeAt (float x) const                                { return state.axis.toTicks (x); }
     int pitchAt (float y) const                                 { return state.rows.pitchAt (juce::roundToInt (y) + state.top()); }
-    Ticks grid (juce::ModifierKeys mods) const                  { return mods.isAltDown() ? 0 : state.step (bar()); }
-    Ticks bar() const                                           { return workspace.scene.barIn (workspace.selection.pattern()); }
+    Ticks grid (juce::ModifierKeys mods) const                  { return ignoresGrid (mods) ? 0 : state.step (shown().bar()); }
+
+    /** The pitch of the row this many pixels below the one of another pitch. */
+    int pitchFrom (int pitch, float down) const                 { return state.rows.above (pitch, -juce::roundToInt (std::floor (down / (float) state.rows.height + 0.5f))); }
+
+    /** A place that stays the same when the view scrolls. */
+    struct Place { Ticks time = 0; float y = 0.0f; };
+    Place placeAt (juce::Point<float> p) const                  { return { timeAt (p.x), toContent (p).y }; }
 
     enum class Zone { body, start, end };
     struct Hit { const Note* note = nullptr; Zone zone = Zone::body; explicit operator bool() const { return note != nullptr; } };
     Hit hitTest (juce::Point<float>) const;
-    int patternNumber() const                                   { return workspace.selection.pattern(); }
-    NoteKey keyOf (const Note& n) const                         { return { patternNumber(), state.channel, n.start, n.pitch }; }
-    std::vector<NoteKey> selected() const                       { return workspace.selection.notesIn (patternNumber(), state.channel); }
     std::vector<NoteKey> notesIn (Ticks start, Ticks end, int lowest, int highest) const;
+    NoteList notesAlong (const NoteList&, Place from, Place to) const;
+    Result<NewNote> newNoteAt (juce::Point<float>, juce::ModifierKeys) const;
 
     void setMarquee (juce::Rectangle<int> area);
+    void setOrigins (NoteList);                                 // outlines of where notes were that are being moved
+    void setCutLine (std::optional<std::pair<Place, Place>>);
     bool cancelDrag();
 
     /** After scrolling or zooming. */
@@ -45,7 +86,7 @@ public:
         part of the width they are in. */
     juce::Range<int> notesChanged();
 
-    /** Moves the view, the drag and the playhead on, and returns where the playhead is, or -1. */
+    /** Moves the view, the drag, the notes and the playhead on, and returns where the playhead is, or -1. */
     int frame (double seconds);
 
     void paint (juce::Graphics&) override;
@@ -54,6 +95,7 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     void mouseMagnify (const juce::MouseEvent& e, float factor) override        { timeline.magnify (e, factor); }
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
@@ -62,26 +104,51 @@ private:
     /** What was drawn last. Of the other tracks only their outlines, so as a whole. */
     struct Drawn
     {
-        int pattern = 0, channel = 0;
-        Ticks length = 0;
-        std::vector<std::pair<Note, bool>> notes;       // and whether each is selected
+        int pattern = 0, track = 0;
+        Ticks length = 0, end = 0;
+        NoteList notes;
+        std::vector<bool> selected;                     // one for each note
         notation::ChannelNotes others;
+    };
+
+    /** What the pointer would do here: add a note, or cut one. */
+    struct Aim
+    {
+        std::optional<Note> added, cut;
+        Ticks at = 0;                                   // of the cut
+        bool operator== (const Aim&) const = default;
     };
 
     Drawn drawn;
     juce::Rectangle<int> marquee;
-    double heightRest = 0.0;                            // of a touchpad's zoom, too little for a pixel
+    NoteList origins;
+    std::optional<std::pair<Place, Place>> cutLine;
+    double wheelRest = 0.0;                             // of a touchpad, too little for a pixel or a step
     std::optional<NoteKey> hovered;
+    std::optional<NotePlace> pressed;                   // the note under the first press of a double-click
+    Aim aim;
+    juce::Time scrolledAt;                              // by touch
     int playheadX = -1;
-    PointerReadout tip;                                 // says how to remove the note it is at
+    PointerReadout tip;
+    motion::Steps noteSteps;
 
     std::unique_ptr<CanvasDrag> beginDrag (const juce::MouseEvent&);
     juce::Rectangle<float> areaOf (const Note&) const;
+    juce::Rectangle<float> areaOf (const NoteMotion::Look&) const;
+    void repaintNote (const Note&, int margin = 2);
+    juce::Rectangle<int> areaOf (const std::pair<Place, Place>&) const;
+    void moveNotes (double seconds);
     void setHovered (std::optional<NoteKey>);
+    void setAim (Aim);
+    void say (const juce::String&, juce::Point<int> at);
     void hintChanged() override;
+    juce::MouseCursor cursorFor (const Hit&) const;
+
     void paintGrid (juce::Graphics&, juce::Rectangle<int> visible) const;
+    void paintRepeats (juce::Graphics&, juce::Rectangle<int> visible) const;
     void paintGhosts (juce::Graphics&, juce::Rectangle<int> visible) const;
     void paintNotes (juce::Graphics&, juce::Rectangle<int> visible) const;
+    void paintAim (juce::Graphics&) const;
     void paintMarks (juce::Graphics&, juce::Rectangle<int> visible) const;
 };
 }
