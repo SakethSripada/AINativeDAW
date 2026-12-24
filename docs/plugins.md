@@ -1,6 +1,6 @@
 # Plugins
 
-Plugins of others work beside the built-in devices: in the browser, in commands and for agents ([agents.md](agents.md)).
+Plugins of others work beside the built-in devices: in the library, in commands and for agents ([agents.md](agents.md)).
 
 ## What is supported
 
@@ -27,18 +27,48 @@ takes another one. A song keeps the format it was made with, since formats can't
 
 ## Searching
 
-The program searches when it starts and with **Find plugins** or `plugin.scan()`, while work goes on. A second copy of
+The program searches when it starts and with **Look for new plugins** or `plugin.scan()`, while work goes on. A second copy of
 the program opens each new or changed file, one after the other. If a plugin takes that copy down or doesn't answer for a
 minute, it is blocked and the search goes on with the next. Nothing is examined twice until its file changes.
 
 Folders are the usual ones of each format, those in `CLAP_PATH`, `LV2_PATH` and `VST3_PATH`, and your own (`plugin.folder`).
 
+## When a plugin doesn't show up
+
+1. **Look again.** Open **Plugins** in the library and choose **Look for new plugins**, below the makers. While it looks, the library
+   says how far it is and which plugin it is at.
+2. **Search for part of its name or its maker.** A product that is installed in several formats is listed once.
+3. **See whether it is blocked.** Choose **Folders and blocked plugins**, just below. If any are blocked, the menu ends with how many,
+   and lists them with the reason. Choose one to try it again.
+4. **Check where it is installed.** If your plugin is in a folder of your own, choose **Also look in a folder...** in the same menu.
+   The usual places are:
+
+   | | VST3 | CLAP | LV2 |
+   | --- | --- | --- | --- |
+   | macOS | `/Library/Audio/Plug-Ins/VST3` | `/Library/Audio/Plug-Ins/CLAP` | `/Library/Audio/Plug-Ins/LV2` |
+   | Windows | `C:\Program Files\Common Files\VST3` | `C:\Program Files\Common Files\CLAP` | `C:\Program Files\Common Files\LV2` |
+   | Linux | `~/.vst3`, `/usr/lib/vst3` | `~/.clap`, `/usr/lib/clap` | `~/.lv2`, `/usr/lib/lv2` |
+
+   On macOS the same folders in your home folder count too. Audio Units need no folder: macOS itself knows them.
+5. **Check what kind it is.** VST2 plugins (`.dll`, `.vst`) and those for 32-bit systems can't be used. Ask the maker for a VST3, CLAP or
+   Audio Unit.
+
+What the reasons mean:
+
+| It says | What helps |
+| --- | --- |
+| it is made for ... and not for this system | Install the version for your system. On a Mac with an Apple chip it has to be made for that |
+| there is no program in it | The installation is incomplete. Install it again |
+| words of the system, such as a missing library | Install what it names, or the plugin again |
+| crashed, or didn't answer | Open it once in the maker's own program, if there is one: it may wait for a license. Update it, then try it again |
+| crashed this program while it was loaded | Update it, then try it again. Your songs keep its settings meanwhile |
+
 ## Blocked plugins
 
-`read('plugins.blocked')` and "Folders and blocked plugins" in the library list them with the reason:
+`read('plugins.blocked')` and **Folders and blocked plugins** in the library list them with the reason:
 
 - it crashed or did not answer while it was examined;
-- nothing in it could be loaded, for example because it is made for another system. For CLAP this comes with what the system says;
+- nothing in it could be loaded, with the reason. LV2 bundles without a plugin are passed over, since many only hold presets;
 - it took the program down while a song loaded it. The next start opens the song without it.
 
 `plugin.retry('name')` examines one again, and so does the search once its file has changed.

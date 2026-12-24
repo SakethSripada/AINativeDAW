@@ -1,6 +1,6 @@
 #include "ScanProcess.h"
 #include "plugins/PluginFormats.h"
-#include "plugins/clap/ClapFormat.h"
+#include "plugins/PluginCode.h"
 #include <condition_variable>
 #include <csignal>
 #include <mutex>
@@ -152,7 +152,7 @@ private:
             if (examined != nullptr) examined->findAllTypesForFile (found, file);
             juce::XmlElement answer (foundTag);
             answer.setAttribute ("id", id);
-            if (const auto* clap = dynamic_cast<const clap::ClapFormat*> (examined); clap != nullptr && found.isEmpty()) answer.setAttribute ("detail", clap->whyNothingWasFound());
+            if (examined != nullptr && found.isEmpty()) answer.setAttribute ("detail", whyNothingIn (*examined, file));
             for (auto* d : found)
             {
                 if (d->pluginFormatName == "LV2") d->manufacturerName = readAgain (d->manufacturerName);
