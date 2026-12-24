@@ -142,8 +142,10 @@ void FmSound::renderLoop (const Graph::Step& step, int voiceSamples)
         to.offset = offset != nullptr ? shared.scratch.offset[place].data() : nullptr;
         to.output = shared.scratch.output[place].data();
 
-        for (int by = 0; by < step.numMembers; ++by)
+        // The latest signal comes last, so that the sum of the others can be under way before it is there.
+        for (int n = 0; n < step.numMembers; ++n)
         {
+            const int by = (i + n) % step.numMembers;
             const int from = step.members[(std::size_t) by];
             if ((inputs[place] & (1u << from)) == 0) continue;
             const auto& depth = modulation[place][(std::size_t) from];

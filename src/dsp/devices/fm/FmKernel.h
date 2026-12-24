@@ -69,7 +69,8 @@ struct OperatorLoop
     };
 
     Operator operators[numOperators];
-    Link links[numOperators * numOperators];    // sorted by where they lead
+    static constexpr int maxLinks = numOperators * numOperators;
+    Link links[maxLinks];                       // sorted by where they lead
     int numActive = 0, numLinks = 0, numCopies = 1, first = 0, numSamples = 0;
 };
 
