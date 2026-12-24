@@ -39,7 +39,7 @@ public:
 
     /** The step of the song that plays, from 1, going round after stepCycle; 0 while the song stands still. */
     std::span<const MeterInfo> meters() const override;
-    float meterValue (std::size_t) const override               { return shownStep.load (std::memory_order_relaxed); }
+    float meterValue (std::size_t index) const override         { return index == 0 ? shownStep.load (std::memory_order_relaxed) : index == 1 ? frame.inputDb() : frame.outputDb(); }
 
     /** A number of steps in which rows of most lengths come round together. */
     static constexpr int stepCycle = 1441440;

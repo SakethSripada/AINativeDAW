@@ -23,7 +23,12 @@ float compressedLevel (const ShownDevice& d, float input)
     return input - juce::jmin (d.value ("range"), over * dsp::reductionSlope (d.value ("ratio")));
 }
 
-CompressorHistory::CompressorHistory (ShownDevice& d) : DeviceDisplay (d)       { keepLayers (0.10f); }
+CompressorHistory::CompressorHistory (ShownDevice& d, CompressorBehavior b) : DeviceDisplay (d), behavior (b)       { keepLayers (0.10f); }
+
+CompressorBehavior CompressorHistory::usual()
+{
+    return { compressedLevel, [] (const ShownDevice& d) { return d.value ("attack"); }, [] (const ShownDevice& d) { return d.value ("release"); } };
+}
 
 void CompressorHistory::resized()
 {
@@ -49,7 +54,7 @@ void CompressorHistory::resized()
 void CompressorHistory::makeExample()
 {
     const float milliseconds = 2000.0f / (float) points.size();
-    const float attack = 1.0f - std::exp (-milliseconds / juce::jmax (1.0f, value ("attack"))), release = 1.0f - std::exp (-milliseconds / juce::jmax (1.0f, value ("release")));
+    const float attack = 1.0f - std::exp (-milliseconds / juce::jmax (1.0f, behavior.attack (device))), release = 1.0f - std::exp (-milliseconds / juce::jmax (1.0f, behavior.release (device)));
     const float makeup = value ("makeup");
     float reduction = 0.0f;
 
@@ -58,7 +63,7 @@ void CompressorHistory::makeExample()
         const float beat = 4.0f * (float) i / (float) points.size();
         const auto hit = [beat] (float every, float from, float peak, float fall) { return peak - fall * std::fmod (beat + every - from, every); };
         const float input = juce::jmax (quietest, hit (2.0f, 0.0f, -4.0f, 46.0f), juce::jmax (hit (2.0f, 1.0f, -8.0f, 52.0f), hit (0.5f, 0.0f, -26.0f, 60.0f)));
-        const float wanted = input - compressedLevel (device, input);
+        const float wanted = input - behavior.outputFor (device, input);
         reduction += (wanted - reduction) * (wanted > reduction ? attack : release);
         points[(next + i) % points.size()] = { input, input - reduction + makeup, reduction };
     }

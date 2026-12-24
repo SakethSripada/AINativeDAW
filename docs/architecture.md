@@ -189,8 +189,16 @@ the waveform; `AudioDrags.cpp` has one class for each kind of drag.
 
 A built-in device can have a view of its own, a `DeviceView` that `CreateDeviceView.cpp`
 knows; without one it gets a list of its parameters. Drawings read what the audio thread
-publishes through the device's meters and `AudioTap`, only while they are showing. The engine
-owns the windows of plugins (`PluginWindow.h`) and closes them before it deletes the plugin.
+publishes through the device's meters and `AudioTap`, only while they are showing. A device can be
+seen in the chain and in its window at once, so drawings take from a tap with a `TapReader`, which
+gives everything to each of them. The engine owns the windows of plugins (`PluginWindow.h`) and closes them before it deletes the plugin.
+
+Most effects have a `DeviceFace` (`src/ui/devices/faces`): one large drawing that is worked with
+directly, a docked form for the chain, and a window with a simple and a full page. The face makes each
+control once and says for each page where it goes. A control's name on a face says what one hears, and
+its tooltip has the name for commands. Drawings (`displays/`) keep the glass with its grid as one
+picture and what the settings look like as another, and paint only what moves with each frame. They
+stand still when nothing sounds. `daw_ui_bench faces <folder> [ids]` draws them, still and playing.
 
 The devices view starts with a `ModulationPane` (`src/ui/modulation`). `SoundPanel` shows the preset of
 the track's instrument and the macros, and `ModulatorPanel` edits one modulator. A control that can be

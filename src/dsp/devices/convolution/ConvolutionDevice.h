@@ -36,6 +36,8 @@ public:
     void setParameter (std::size_t index, float value) override;
     void process (Block&) override;
     double tailSeconds() const override;
+    std::span<const MeterInfo> meters() const override;
+    float meterValue (std::size_t index) const override             { return index == 0 ? frame.inputDb() : frame.outputDb(); }
 
     /** What is heard for a click, for drawing it. Any thread but the audio thread. Null before the first is ready. */
     std::shared_ptr<const ImpulseOutline> outline() const           { return builder.outline(); }

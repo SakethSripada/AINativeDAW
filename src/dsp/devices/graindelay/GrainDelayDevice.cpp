@@ -33,6 +33,12 @@ constexpr ParameterInfo table[]
 
 static_assert (std::size (table) == GrainDelayDevice::numParameters);
 
+constexpr MeterInfo meterTable[]
+{
+    { "inputLevel", "Input Level", Unit::decibels },
+    { "outputLevel", "Output Level", Unit::decibels }
+};
+
 /** The sound itself up to full scale and never more than twice that, so that no feedback runs away. */
 float limited (float x)
 {
@@ -50,6 +56,7 @@ Svf::Coefficients lowShelf (double hz, double gain, double sampleRate)
 
 std::unique_ptr<Processor> GrainDelayDevice::create()                   { return std::make_unique<GrainDelayDevice>(); }
 std::span<const ParameterInfo> GrainDelayDevice::parameters() const     { return table; }
+std::span<const MeterInfo> GrainDelayDevice::meters() const             { return meterTable; }
 
 GrainDelayDevice::GrainDelayDevice()
 {
@@ -73,6 +80,7 @@ void GrainDelayDevice::prepare (const Setup& setup)
     // Grains two octaves up have to start further back than their delay, by three times their length.
     recording.prepare ((int) ((longestDelay + longestScatter + 3 * longestGrain + 0.5) * sampleRate), EffectFrame::maxChunk);
     grains.prepare (sampleRate, maxGrains);
+    started.prepare (maxGrains * framesPerGrain);
     filter.prepare (sampleRate);
     for (auto& d : dcBlockers) d.prepare (sampleRate);
     feedbackGain.prepare (sampleRate, 0.03);
@@ -154,6 +162,7 @@ void GrainDelayDevice::processChunk (EffectFrame::Chunk& chunk)
 
     for (auto* side : chunk.audio) std::fill_n (side, n, 0.0f);
     grains.process (recording, s, chunk.audio[0], chunk.audio[1], n);
+    showGrains();
 
     // Scattered grains add up like noise, but waves much longer than the scatter still add up like one
     // sound. They get the level that is right for them, or the lows would build up in the loop.
@@ -180,6 +189,17 @@ void GrainDelayDevice::processChunk (EffectFrame::Chunk& chunk)
         filter.process (chunk.audio[0][i], chunk.audio[1][i]);
         for (std::size_t c = 0; c < 2; ++c) loop[c][(std::size_t) loopPosition] = (float) dcBlockers[c].process ((double) chunk.audio[c][i]);
         loopPosition = (loopPosition + 1) % loopDelay;
+    }
+}
+
+void GrainDelayDevice::showGrains()
+{
+    if (! started.isActive()) return;
+
+    for (auto& g : grains.lastStarted())
+    {
+        const std::array<AudioTap::Frame, framesPerGrain> frames {{ { g.secondsBack, g.semitones }, { g.seconds, g.side }, { g.isReversed ? 1.0f : 0.0f, frame.inputDb() } }};
+        started.write (frames);
     }
 }
 

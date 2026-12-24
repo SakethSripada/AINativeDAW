@@ -31,6 +31,12 @@ juce::PopupMenu parameterMenu (ShownDevice& device, int index, std::function<voi
     return menu;
 }
 
+namespace
+{
+/** What it does, and what it is called where one has to write it. The name on a face can be another. */
+juce::String tooltipFor (const dsp::ParameterInfo& info)    { return toJuce (info.description) + " In commands: " + toJuce (info.id) + "."; }
+}
+
 void connect (ValueControl& control, ShownDevice& device, int index)
 {
     const auto id = std::string (device.info (index).id);
@@ -45,7 +51,7 @@ ParameterKnob::ParameterKnob (ShownDevice& d, std::string_view name, juce::Strin
 {
     addAndMakeVisible (knob);
     knob.setCap (device.look().cap);
-    knob.setTooltip (toJuce (info().description));
+    knob.setTooltip (tooltipFor (info()));
     connect (knob, device, index);
 
     knob.onMenu = [this]
@@ -93,6 +99,7 @@ ParameterChoice::ParameterChoice (ShownDevice& d, std::string_view name, juce::S
     std::vector<Dropdown::Item> items;
     for (std::size_t i = 0; i < info().choices.size(); ++i) items.push_back ({ (int) i + 1, toJuce (info().choices[i]) });
     dropdown.setItems (std::move (items));
+    dropdown.setTooltip (tooltipFor (info()));
     dropdown.onChange = [this] (int item) { device.set (id, item - 1); };
     refresh();
 }
@@ -122,7 +129,7 @@ ParameterSegments::ParameterSegments (ShownDevice& d, std::string_view name, juc
     addAndMakeVisible (segments);
     segments.setChosenFace (device.look().face());
     segments.setFillsWidth (true);
-    segments.setTooltip (toJuce (info().description));
+    segments.setTooltip (tooltipFor (info()));
     segments.onChange = [this] (int choice) { device.set (id, choice); };
     refresh();
 }
@@ -133,7 +140,7 @@ ParameterSwitch::ParameterSwitch (ShownDevice& d, std::string_view name, juce::S
 {
     addAndMakeVisible (button);
     button.setToggleable (true);
-    button.setTooltip (toJuce (info().description));
+    button.setTooltip (tooltipFor (info()));
     button.onClick = [this] { device.set (id, value() > 0.5f ? 0.0 : 1.0); };
     refresh();
 }
@@ -174,7 +181,7 @@ ParameterSlider::ParameterSlider (ShownDevice& d, std::string_view name, juce::S
 {
     addAndMakeVisible (bar);
     bar.setTint (device.color());
-    bar.setTooltip (toJuce (info().description));
+    bar.setTooltip (tooltipFor (info()));
     connect (bar, device, index);
     bar.onMenu = [this] { showMenu ([this] { bar.showEditor(); }); };
     refresh();

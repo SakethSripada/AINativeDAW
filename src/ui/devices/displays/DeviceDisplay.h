@@ -65,6 +65,8 @@ protected:
     virtual void drawGround (juce::Graphics&)               {}
     virtual void drawShape (juce::Graphics&)                {}
     virtual void draw (juce::Graphics&) = 0;                // below the handles
+    /** For a shape that also follows something besides the settings, once that has changed. */
+    void renewShape()                                       { shape.invalidate(); repaint(); }
     /** The handle that is held or under the pointer; empty without one. */
     juce::String currentHandle() const                      { return drag ? drag->start.name : hovered; }
 

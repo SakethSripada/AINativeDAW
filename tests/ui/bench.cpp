@@ -1,4 +1,5 @@
 #include "DemoSong.h"
+#include "FaceShots.h"
 #include "LookPage.h"
 #include "PanelShots.h"
 #include "PartsPage.h"
@@ -27,7 +28,8 @@
     daw_ui_bench                    times painting of a large project at 1600 x 1000, in both pixel densities
     daw_ui_bench hand               times scrolling, zooming and dragging in that project, a frame at a time
     daw_ui_bench kit                times the shapes of Surface.h that views draw by the hundred
-    daw_ui_bench devices            times painting the view of each built-in device
+    daw_ui_bench faces <folder> [ids]   draws the faces of all or some devices, still and playing
+    daw_ui_bench devices [ids]      times painting the view of each built-in device
     daw_ui_bench areas              times painting each editor, the arrangement and the window by themselves
     daw_ui_bench autosave           times what an autosave and starting an export cost with 100 tracks and 2000 clips
 
@@ -85,14 +87,15 @@ double milliseconds (Work&& work)
     return juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - start) * 1000.0;
 }
 
-/** Times what `prepare` causes: its own work is measured apart from the painting. */
+/** Times what `prepare` causes: its own work is measured apart from the painting. What `before` does isn't measured. */
 template <class Prepare>
-void measure (const char* name, int runs, Painter& painter, std::function<juce::Rectangle<int>()> area, Prepare&& prepare)
+void measure (const char* name, int runs, Painter& painter, std::function<juce::Rectangle<int>()> area, Prepare&& prepare, const std::function<void()>& before = {})
 {
     Times update { std::string (name) + ", update", {} }, paint { std::string (name) + ", paint", {} };
 
     for (int i = 0; i < runs; ++i)
     {
+        if (before) before();
         update.values.push_back (milliseconds ([&] { prepare (i); }));
         paint.values.push_back (milliseconds ([&] { painter.paint (area()); }));
     }
@@ -397,7 +400,7 @@ void playThrough (const ui::ShownDevice& shown, juce::Random& random, int positi
     }
 
     auto right = left;
-    dsp::Block block { .left = left.data(), .right = right.data(), .numSamples = (int) left.size() };
+    dsp::Block block { .left = left.data(), .right = right.data(), .numSamples = (int) left.size(), .transport = { .beatsPerMinute = 120.0, .beatPosition = position / 24000.0, .isPlaying = true } };
     processor.process (block);
 }
 
@@ -466,7 +469,14 @@ int saveDeviceShots (UiFixture& ui, const juce::File& folder)
     return 0;
 }
 
-int measureDevices()
+int saveFaces (const juce::File& folder, const juce::StringArray& ids)
+{
+    folder.createDirectory();
+    return FaceShots { settingsFor, playThrough, [&] (juce::Component& c, const juce::String& name, float scale) { save (c, folder.getChildFile (name + ".png"), scale); }, handlePendingMessages }.saveAll (ids);
+}
+
+/** While they play, which is when their drawings move. */
+int measureDevices (const juce::StringArray& ids)
 {
     UiFixture ui { "track.add('Main')" };
     auto& view = *ui.view;
@@ -477,6 +487,7 @@ int measureDevices()
     for (auto& type : devices::catalog())
     {
         const auto id = std::string (type.id);
+        if (! ids.isEmpty() && ! ids.contains (juce::String (id))) continue;
         const auto made = ui.session.run ("t = track.add('" + id + "')\nd = device.add(t, '" + id + "')\n" + settingsFor (id), {});
         if (! made) { std::cerr << id << ": " << made.error().message << "\n"; return 1; }
         const int device = made->bindings.at ("d").number;
@@ -484,10 +495,15 @@ int measureDevices()
         devices::waitForSamples (ui.session.project().edit());
 
         auto& panel = *dynamic_cast<ui::DevicesView&> (*view.views().pane (ui::View::sound)).panel (device);
+        ui::ShownDevice shown (view.state(), device);
+        juce::Random random (3);
+        int position = 0;
+        const auto play = [&] { playThrough (shown, random, position); position += 1200; };
+        view.state().transport.play();
         panel.refresh();
         Painter painter (panel, 2.0f);
         painter.paint (panel.getLocalBounds());
-        measure (id.c_str(), 60, painter, [&] { return panel.getLocalBounds(); }, [&] (int) { panel.refresh(); });
+        measure (id.c_str(), 60, painter, [&] { return panel.getLocalBounds(); }, [&] (int) { panel.refresh(); }, play);
 
         ui::DeviceFrame frame (view.state(), *view.state().scene.device (device));
         for (auto page : { ui::Page::simple, ui::Page::full })
@@ -496,8 +512,9 @@ int measureDevices()
             frame.refresh();
             Painter window (frame, 2.0f);
             window.paint (frame.getLocalBounds());
-            measure ((id + (page == ui::Page::simple ? ", simple page" : ", full page")).c_str(), 60, window, [&] { return frame.getLocalBounds(); }, [&] (int) { frame.refresh(); });
+            measure ((id + (page == ui::Page::simple ? ", simple page" : ", full page")).c_str(), 60, window, [&] { return frame.getLocalBounds(); }, [&] (int) { frame.refresh(); }, play);
         }
+        view.state().transport.stop();
     }
 
     return 0;
@@ -712,7 +729,8 @@ int main (int argc, char** argv)
     if (argc == 3 && juce::String (argv[1]) == "song") return daw::test::saveSongShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
     if (argc == 2 && juce::String (argv[1]) == "auditions") return daw::test::measureAuditions();
     if (argc == 2 && juce::String (argv[1]) == "kit") return daw::test::measureKit();
-    if (argc == 2 && juce::String (argv[1]) == "devices") return daw::test::measureDevices();
+    if (argc >= 3 && juce::String (argv[1]) == "faces") return daw::test::saveFaces (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), juce::StringArray (argv + 3, argc - 3));
+    if (argc >= 2 && juce::String (argv[1]) == "devices") return daw::test::measureDevices (juce::StringArray (argv + 2, argc - 2));
     if (argc == 2 && juce::String (argv[1]) == "areas") return daw::test::measureAreas();
     if (argc == 2 && juce::String (argv[1]) == "autosave") return daw::test::measureAutosave();
     return daw::test::runBenchmark();

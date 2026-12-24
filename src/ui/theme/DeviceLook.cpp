@@ -40,8 +40,10 @@ const std::map<std::string_view, DeviceLook>& DeviceLook::all()
 
         // Tone and dynamics
         { "eq",         { rgb (0x5fcbe6), 0.06f, Cap::slate, Texture::plain, "M2 14c4 0 4-7 8-7s4 10 8 10 3-5 4-5" } },
+        { "resonance",  { rgb (0x93cfd8), 0.06f, Cap::slate, Texture::plain, "M2 18h4l2.5-13L11 18h3l2-6 2 6h4" } },
         { "filter",     { rgb (0x4fb4dc), 0.06f, Cap::slate, Texture::plain, "M2 12h7c3 0 3-6 5.5-6S18 13 22 20" } },
         { "compressor", { rgb (0xb2d957), 0.05f, Cap::metal, Texture::brushed, "M4 20 12 11 20 8M4 4v16h16" } },
+        { "character",  { rgb (0xd9b978), 0.07f, Cap::scallop, Texture::brushed, "M3 16a9 9 0 0 1 18 0M12 16 16 8.5M3 20.5h18" } },
         { "multiband",  { rgb (0xc3d27a), 0.05f, Cap::metal, Texture::brushed, "M3 8h7l4-4h7M3 14h7l4-4h7M3 20h7l4-4h7" } },
         { "limiter",    { rgb (0xa3cf6a), 0.05f, Cap::metal, Texture::brushed, "M3 4h18M4 20 10 9h10" } },
         { "clipper",    { rgb (0xd0d860), 0.05f, Cap::metal, Texture::brushed, "M2 12 5 6h5l4 12h5l3-6" } },
@@ -49,8 +51,6 @@ const std::map<std::string_view, DeviceLook>& DeviceLook::all()
         { "transient",  { rgb (0xa4c08c), 0.05f, Cap::metal, Texture::brushed, "M3 20 7 4l3 10c3 4 6 5 11 6" } },
         { "deesser",    { rgb (0xa9b98a), 0.05f, Cap::metal, Texture::brushed, "M14 6.5C13 4.7 11.2 4 9 4c-3 0-5 1.5-5 4 0 5 10 3 10 8 0 2.5-2 4-5 4-2.5 0-4.5-1-5.5-3M20 8v8M17.5 13.5 20 16l2.5-2.5" } },
 
-        { "character",  { rgb (0xc7c56a), 0.06f, Cap::metal, Texture::brushed, "M3 18a9 9 0 0 1 18 0zM12 18l4.5-6.5M6 13l1 .8M12 9v1.4" } },
-        { "resonance",  { rgb (0x7fd0c0), 0.06f, Cap::metal, Texture::brushed, "M2 18c3 0 3-4 5-4s2 1 3 1c2 0 1.5-11 3-11s1 11 3 11 2-1 6-1M13 21v-3" } },
 
         // The voice
         { "tune",       { rgb (0xf4a58e), 0.08f, Cap::slate, Texture::plain, "M8 3v6a4 4 0 0 0 8 0V3M12 13v8" } },
@@ -59,18 +59,18 @@ const std::map<std::string_view, DeviceLook>& DeviceLook::all()
 
         // Dirt, movement and space
         { "saturator",  { rgb (0xff9c3c), 0.08f, Cap::scallop, Texture::grille, "M2 19h4c5 0 5-14 10-14h6" } },
+        { "amp",        { rgb (0xf5b04a), 0.07f, Cap::bone, Texture::grille, "M4 3h16v18H4zM8 14.5a4 4 0 1 0 8 0a4 4 0 1 0 -8 0zM8 6.8h.01M12 6.8h.01M16 6.8h.01" } },
+        { "tape",       { rgb (0xdd9873), 0.08f, Cap::bone, Texture::brushed, "M2.5 5h19v14h-19zM6 11a2 2 0 1 0 4 0a2 2 0 1 0 -4 0zM14 11a2 2 0 1 0 4 0a2 2 0 1 0 -4 0zM8 19l1-3h6l1 3" } },
         { "crush",      { rgb (0xeb8a4e), 0.08f, Cap::scallop, Texture::grille, "M3 20h5v-5h4v-5h4V5h5" } },
-        { "amp",        { rgb (0xf08f5a), 0.09f, Cap::scallop, Texture::grille, "M3 4h18v16H3zM3 9h18M7 6.5h.01M11 6.5h.01M8.5 14.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0z" } },
-        { "tape",       { rgb (0xe0a066), 0.09f, Cap::bone, Texture::wood, "M2.5 5h19v14h-19zM5.5 11a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0zM13.5 11a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0zM7 19l1.5-3h7l1.5 3" } },
         { "modulation", { rgb (0x8b96f7), 0.08f, Cap::disc, Texture::plain, "M2 12c3-9 6-9 10 0s7 9 10 0M2 12c3 9 6 9 10 0s7-9 10 0" } },
         { "rotary",     { rgb (0x9c8df0), 0.08f, Cap::disc, Texture::wood, "M4 3h16v18H4zM12 8 8 5.5v5zM12 8l4-2.5v5zM8 16.5a4 1.8 0 1 0 8 0a4 1.8 0 1 0 -8 0z" } },
         { "shifter",    { rgb (0x7c86e8), 0.08f, Cap::disc, Texture::plain, "M7 20V5M3.5 8.5 7 5l3.5 3.5M17 4v15M13.5 15.5 17 19l3.5-3.5" } },
         { "delay",      { rgb (0x5f9dff), 0.08f, Cap::disc, Texture::plain, "M2.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0zM12.5 12a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0zM20 12a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0z" } },
-        { "graindelay", { rgb (0x74a4f0), 0.08f, Cap::disc, Texture::plain, "M3 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0zM9.5 15a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0zM11 6a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0zM16.5 11a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0zM20 17h.01M20.5 6h.01M6 19h.01" } },
-        { "steps",      { rgb (0x58b0ff), 0.08f, Cap::disc, Texture::plain, "M2.5 20v-6h4v6M7.5 20V5h4v15M12.5 20v-9h4v9M17.5 20V8h4v12" } },
+        { "graindelay", { rgb (0xa3b5ff), 0.08f, Cap::disc, Texture::plain, "M4 12h4M10 7h4M10 17h3M17 4.5h3M16 12h5M17 19h3" } },
+        { "steps",      { rgb (0xe99ac6), 0.08f, Cap::candy, Texture::plain, "M3 20v-5h4.5v5M7.5 20V9H12v11M12 20v-8h4.5v8M16.5 20V4H21v16" } },
         { "timegate",   { rgb (0x6cb0f4), 0.08f, Cap::disc, Texture::plain, "M3 18V7h4v11M10 18v-5h4v5M17 18V4h4v14" } },
         { "reverb",     { rgb (0xb4c4ee), 0.08f, Cap::halo, Texture::dusk, "M3 21V10a9 7 0 0 1 18 0v11M7.5 21v-9a4.5 4 0 0 1 9 0v9M11 21v-6h2v6" } },
-        { "convolution", { rgb (0xa5b8f2), 0.08f, Cap::halo, Texture::dusk, "M4 21V4M4 6l3 0v15M10 21V10M13 21v-8M16 21v-5M19 21v-3M21.5 21v-1.5" } },
+        { "convolution", { rgb (0xc7bfe6), 0.08f, Cap::halo, Texture::dusk, "M3 20V4M7.5 20V9M12 20v-8M16.5 20v-5M21 20v-2.5" } },
         { "utility",    { rgb (0xaeb0ae), 0.00f, Cap::slate, Texture::plain, "M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0zM12 12l4.5-4.5" } }
     };
 
