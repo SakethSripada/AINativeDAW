@@ -22,6 +22,12 @@ struct Clip
     Ticks end() const       { return start + length; }
 };
 
+/** Clips that overlap by less than this only touch. The end of an audio clip rarely falls on a whole tick. */
+inline constexpr Ticks touching = notation::ticksPerBeat / 64;
+
+/** The track or group that it plays on, or 0. */
+int ownerOf (const Project&, const Clip&);
+
 /** In timeline order. */
 std::vector<Clip> all (const Project&);
 
@@ -29,6 +35,9 @@ Clip find (const Project&, int number);
 
 /** In the order asked for. */
 std::vector<Clip> find (const Project&, const std::vector<int>& numbers);
+
+/** The numbers of the clips that play at the same time as one of these, on whatever track. */
+std::vector<int> playingWith (const Project&, const std::vector<Clip>&);
 
 std::string nameOf (const Clip&);
 

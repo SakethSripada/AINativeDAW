@@ -65,13 +65,14 @@ Result<juce::ValueTree> addPattern (Transaction& t, TrackRef trackRef, std::opti
     return pattern;
 }
 
-Result<ClipRef> placePattern (Transaction& t, const juce::ValueTree& pattern, notation::Position at, std::optional<Beats> length, Ticks offset = 0)
+Result<ClipRef> placePattern (Transaction& t, const juce::ValueTree& pattern, notation::Position at, std::optional<Beats> length, const std::optional<std::string>& over, Ticks offset = 0)
 {
     const auto map = t.project.bars();
     const auto start = map.toTicks (at);
     const auto ref = patterns::place (t.project, pattern, start, length ? length->from (map, start) : lengthOf (pattern), offset);
     if (! ref) return Error { "the pattern has no tracks to play on" };
     t.added (*ref);
+    if (auto status = settleOver (t, { { ref->number } }, over); ! status) return status.error();
     return ClipRef { ref->number };
 }
 }
@@ -156,14 +157,14 @@ Result<ClipRef> ClipAdd::run (Transaction& t, const Args& a)
     // Without notes the pattern takes the clip's length, ready to be filled in.
     const auto pattern = addPattern (t, a.track, a.notes ? std::nullopt : a.len, a.notes, a.name, t.project.toTicks (a.at));
     if (! pattern) return pattern.error();
-    return placePattern (t, *pattern, a.at, a.len);
+    return placePattern (t, *pattern, a.at, a.len, a.over);
 }
 
 Result<ClipRef> ClipPlace::run (Transaction& t, const Args& a)
 {
     const auto pattern = patternFor (t, a.pattern);
     if (! pattern) return pattern.error();
-    return placePattern (t, *pattern, a.at, a.len, a.offset ? a.offset->ticks % lengthOf (*pattern) : 0);
+    return placePattern (t, *pattern, a.at, a.len, a.over, a.offset ? a.offset->ticks % lengthOf (*pattern) : 0);
 }
 
 //==============================================================================

@@ -217,6 +217,7 @@ Result<ClipRef> AudioAdd::run (Transaction& t, const Args& a)
 
     const ClipRef ref { Project::numberOf (clip->state) };
     t.added (ref);
+    if (auto status = settleOver (t, { ref }, a.over); ! status) return status.error();
     return ref;
 }
 

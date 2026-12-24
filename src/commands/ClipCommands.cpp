@@ -29,18 +29,6 @@ Ticks firstStart (const std::vector<clips::Clip>& list)
 {
     return std::min_element (list.begin(), list.end(), [] (auto& a, auto& b) { return a.start < b.start; })->start;
 }
-
-/** Trims and records what changed. An audio clip may stop short of what was asked. */
-void trim (Transaction& t, const clips::Clip& clip, Ticks start, Ticks end)
-{
-    clips::trim (t.project, clip, start, end);
-    const auto now = clips::find (t.project, clip.number);
-    const Ref ref { Kind::clip, clip.number };
-
-    if (now.start != clip.start)   t.changed (ref, "start", printAt (t.project, clip.start), printAt (t.project, now.start));
-    if (now.length != clip.length) t.changed (ref, "len", notation::printTicks (clip.length), notation::printTicks (now.length));
-    if (now.start != start || now.end() != end) t.notice (ref.toString() + " stops where its file does, from " + printAt (t.project, now.start) + " to " + printAt (t.project, now.end()));
-}
 }
 
 Result<Ok> ClipCopy::run (Transaction& t, const Args& a)
@@ -52,12 +40,17 @@ Result<Ok> ClipCopy::run (Transaction& t, const Args& a)
     Ticks end = 0;
     for (auto& c : *found) end = std::max (end, c.end());
 
+    std::vector<ClipRef> copies;
+
     for (int i = 0; i < a.times; ++i)
         for (auto& c : *found)
             if (const auto ref = clips::copy (t.project, c, target + c.start - first + i * (end - first)))
+            {
                 t.added (*ref);
+                copies.push_back ({ ref->number });
+            }
 
-    return Ok {};
+    return settleOver (t, copies, a.over);
 }
 
 Result<Ok> ClipMove::run (Transaction& t, const Args& a)
@@ -90,7 +83,7 @@ Result<Ok> ClipMove::run (Transaction& t, const Args& a)
         t.changed ({ Kind::clip, c.number }, "start", printAt (t.project, c.start), printAt (t.project, c.start + distance));
     }
 
-    return Ok {};
+    return settleOver (t, a.clips, a.over);
 }
 
 Result<Ok> ClipTrim::run (Transaction& t, const Args& a)
@@ -102,8 +95,8 @@ Result<Ok> ClipTrim::run (Transaction& t, const Args& a)
     const auto start = a.start ? t.project.toTicks (*a.start) : clip.start;
     const auto end = a.end ? t.project.toTicks (*a.end) : clip.end();
     if (end <= start) return Error { "the end must be after the start" };
-    trim (t, clip, start, end);
-    return Ok {};
+    trimClip (t, clip, start, end);
+    return settleOver (t, { a.clip }, a.over);
 }
 
 Result<ClipRef> ClipSplit::run (Transaction& t, const Args& a)
@@ -113,20 +106,13 @@ Result<ClipRef> ClipSplit::run (Transaction& t, const Args& a)
     const auto cut = t.project.toTicks (a.at);
     if (cut <= clip.start || cut >= clip.end()) return Error { "the cut is outside " + Ref (a.clip).toString() };
 
-    const auto second = clips::copy (t.project, clip, clip.start);
-    if (! second) return Error { "the clip has no track to play on" };
-    clips::trim (t.project, clips::find (t.project, second->number), cut, clip.end());
-    trim (t, clip, clip.start, cut);
+    return splitClip (t, clip, cut);
+}
 
-    // Sound that goes on across the cut mustn't fade there.
-    if (clip.audio != nullptr)
-    {
-        clip.audio->setFadeOut ({});
-        clips::find (t.project, second->number).audio->setFadeIn ({});
-    }
-
-    t.added (*second);
-    return ClipRef { second->number };
+Result<Ok> ClipCutUnder::run (Transaction& t, const Args& a)
+{
+    if (const auto found = clipsFor (t, a.clips); ! found) return found.error();
+    return settleOver (t, a.clips, "cut");
 }
 
 Result<PatternRef> ClipUnique::run (Transaction& t, const Args& a)
@@ -188,6 +174,7 @@ void addClipCommands (Registry& r)
     r.add<ClipMove>();
     r.add<ClipTrim>();
     r.add<ClipSplit>();
+    r.add<ClipCutUnder>();
     r.add<ClipUnique>();
     r.add<ClipDelete>();
     r.add<TakeFile>();

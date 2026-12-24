@@ -232,7 +232,7 @@ Result<Ok> TrackMove::run (Transaction& t, const Args& a)
         const auto found = groupFor (t, *a.in);
         if (! found) return found.error();
         group = *found;
-        previous = lastTrackIn (t.project, group);
+        previous = a.top.value_or (false) ? nullptr : lastTrackIn (t.project, group);
     }
 
     for (auto ref : a.tracks)
@@ -321,6 +321,7 @@ void addTrackCommands (Registry& r)
 {
     r.add<TrackAdd>();
     r.add<TrackGroup>();
+    r.add<TrackUngroup>();
     r.add<TrackMove>();
     r.add<TrackCopy>();
     r.add<TrackDelete>();
