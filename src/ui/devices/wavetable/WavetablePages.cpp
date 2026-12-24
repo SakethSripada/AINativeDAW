@@ -17,6 +17,8 @@ void PrefixedPage::placeRow (juce::Rectangle<int> row, std::initializer_list<con
 OscillatorPage::OscillatorPage (ShownDevice& d, int number) : PrefixedPage (d, "osc" + std::to_string (number) + "."), table (d, number)
 {
     addAndMakeVisible (table);
+    addAndMakeVisible (tableMenu);
+    tableMenu.onClick = [this] { table.showMenu(); };
     addSwitch (id ("on"), "On");
     for (auto* name : { "table", "warpMode", "modMode", "modSource" }) addChoice (id (name));
     addChoice (id ("route"), "To");
@@ -31,6 +33,7 @@ void OscillatorPage::refresh()
 {
     ControlGroup::refresh();
     table.refresh();
+    setUsed (id ("table"), ! table.isOwn());
 
     const bool isWarped = device.choice (id ("warpMode")) != 0, isModulated = device.choice (id ("modMode")) != 0, isThick = device.value (id ("unison")) > 1.5f;
     setUsed (id ("warp"), isWarped);
@@ -46,6 +49,7 @@ void OscillatorPage::resized()
     place (id ("on"), top.removeFromLeft (34));
     top.removeFromLeft (size::gap);
     place (id ("table"), top.removeFromLeft (150));
+    tableMenu.setBounds (top.removeFromLeft (size::controlHeight + 4).withTrimmedLeft (4));
     place (id ("route"), top.removeFromRight (140));
     area.removeFromTop (6);
 

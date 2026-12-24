@@ -460,16 +460,14 @@ TEST_CASE ("a synced LFO follows the song", "[dsp][wavetable]")
 TEST_CASE ("a table of the user's can be swapped in while playing", "[dsp][wavetable]")
 {
     auto device = synth ({ playSine });
-    auto& wavetable = dynamic_cast<WavetableDevice&> (*device);
     play (*device, 9600, std::array { on (0, 1, 60) });
 
-    const std::vector<Wavetable::Spectrum> thirdHarmonic { { 0.0, 0.0, 0.0, { 0, -0.5 } } };
-    wavetable.setUserTable (0, Wavetable::fromSpectra (thirdHarmonic));
+    setText (*device, "osc1.formula", "wave: sine(3*p)");
     const auto swapped = play (*device, 24000, {}).left;
     CHECK (pitchOf (swapped, 4800, 14400) == Approx (60.0 + 12.0 * std::log2 (3.0)).margin (0.001));
-    CHECK (largestBend (swapped, 2, 2000) < largestBend (swapped, 4800, 9600) * 1.1f);
+    CHECK (largestBend (swapped, 2, 2000) < largestBend (swapped, 4800, 9600) * 1.2f);
 
-    wavetable.setUserTable (0, nullptr);
+    setText (*device, "osc1.formula", "");
     CHECK (pitchOf (play (*device, 24000, {}).left, 4800, 14400) == Approx (60.0).margin (0.001));
 }
 

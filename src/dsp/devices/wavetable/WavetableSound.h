@@ -26,8 +26,8 @@ using UserTable = Handoff<Wavetable>;
 /** What the voices share. The synth writes it before each control tick. */
 struct SharedSources
 {
-    std::array<UserTable, numOscillators> incoming;             // before what refers to it
-    std::array<UserTable::Ref, numOscillators> userTables;      // those the configurations point to
+    std::array<UserTable, numOscillators * tableText::numPerOscillator> incoming;    // before what refers to it
+    std::array<UserTable::Ref, numOscillators> userTables;                      // those the configurations point to
     std::array<SourceConfig, numSources> sources;
     OscillatorKernel kernel = nullptr;
 };

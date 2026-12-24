@@ -2,10 +2,10 @@
 
 #include "commands/Registry.h"
 
-/** The connections inside a synth: what moves what. They are kept as one text, the property
-    "connections", so everything here could also be written there. */
+/** What is done inside a synth. */
 namespace daw::commands
 {
+/** Connections are kept as one text, the property "connections", so they can also be written there. */
 struct DeviceConnect
 {
     static constexpr std::string_view id = "device.connect";
@@ -40,6 +40,24 @@ struct DeviceDisconnect
         arg ("device", &Args::device, "The synth"),
         arg ("source", &Args::source, "Only from this source"),
         arg ("target", &Args::target, "Only to this setting")
+    };
+
+    static Result<Out> run (Transaction&, const Args&);
+};
+
+struct DeviceSaveTable
+{
+    static constexpr std::string_view id = "device.saveTable";
+    static constexpr std::string_view doc = "Write the wavetable that a synth's oscillator plays to a WAV file of 2048-sample cycles, for osc1.file or for other synths. Undo doesn't delete it.";
+    static constexpr std::string_view example = "p = track.add('Pad'); d = device.add(p, 'wavetable'); d.osc1.formula = 'partials: 1/h^(2-x)'; device.saveTable(d, '/samples/My table.wav')";
+
+    struct Args { DeviceRef device; std::string file; std::optional<int> oscillator; };
+    using Out = Ok;
+
+    static constexpr auto args = std::tuple {
+        arg ("device",     &Args::device,     "The synth"),
+        arg ("file",       &Args::file,       "Whole path of the new file"),
+        arg ("oscillator", &Args::oscillator, "1 or 2; otherwise the first").range (1, 2)
     };
 
     static Result<Out> run (Transaction&, const Args&);

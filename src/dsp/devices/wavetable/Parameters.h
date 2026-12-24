@@ -35,6 +35,12 @@ enum SubAndNoise : int
 constexpr int of (int i, Oscillator p)      { return oscillatorBase + i * numPerOscillator + p; }
 }
 
+/** The texts that each oscillator adds, after the shared ones. */
+namespace tableText
+{
+constexpr int file = 0, formula = 1, numPerOscillator = 2;
+}
+
 enum class ModMode { off, phase, frequency, amplitude, ring };
 enum class ModInput { otherOscillator, sub, noise };
 

@@ -1,6 +1,10 @@
-#include "ConnectionCommands.h"
+#include "SynthCommands.h"
+#include "commands/AudioCommands.h"
 #include "commands/Properties.h"
 #include "devices/DevicePlugin.h"
+#include "devices/TableFile.h"
+#include "dsp/devices/wavetable/WavetableDevice.h"
+#include "dsp/synth/FactoryTables.h"
 #include "dsp/synth/Connections.h"
 #include "dsp/synth/SynthEngine.h"
 
@@ -107,5 +111,50 @@ Result<Ok> DeviceDisconnect::run (Transaction& t, const Args& a)
 
     if (numRemoved == 0) return Error { "there is no such connection" };
     return matrix->write (t);
+}
+
+Result<Ok> DeviceSaveTable::run (Transaction& t, const Args& a)
+{
+    const auto* device = dynamic_cast<const devices::DevicePlugin*> (t.project.device (a.device.number));
+    const auto* synth = device != nullptr ? dynamic_cast<const dsp::WavetableDevice*> (device->processor()) : nullptr;
+    if (synth == nullptr) return Error { Ref (a.device).toString() + " has no wavetables" };
+
+    const auto file = readFilePath (t, a.file);
+    if (! file) return file.error();
+    if (! file->hasFileExtension ("wav")) return Error { "the file's name has to end in .wav" };
+
+    // An agent may add files, but not replace the user's.
+    if (t.mayUseFile && file->exists()) return Error { "there is already a file " + a.file };
+    if (! file->getParentDirectory().isDirectory()) return Error { "there is no folder " + file->getParentDirectory().getFullPathName().toStdString() };
+
+    // The text rather than what plays, because a new one may still be on its way there.
+    const int oscillator = a.oscillator.value_or (1) - 1;
+    const auto prefix = "osc" + std::to_string (oscillator + 1) + ".";
+    std::shared_ptr<const dsp::Wavetable> table;
+    std::string error;
+
+    for (std::size_t i = 0; i < synth->data().size() && table == nullptr; ++i)
+        if (const auto text = device->dataText (i); ! text.empty())
+        {
+            if (synth->data()[i].id == prefix + "file")
+            {
+                const auto audio = devices::readTableFile (text, error);
+                if (error.empty()) table = dsp::tableFromAudio (audio).table;
+            }
+            else if (synth->data()[i].id == prefix + "formula") table = dsp::tableFromFormula (text).table;
+        }
+
+    if (table == nullptr)
+    {
+        const auto chosen = findProperty (t.project, a.device, prefix + "table");
+        if (! chosen) return chosen.error();
+        const auto& names = dsp::FactoryTables::names;
+        const auto place = std::find (names.begin(), names.end(), chosen->get (t.project, a.device)) - names.begin();
+        table = { std::shared_ptr<void>(), &dsp::FactoryTables::shared().table ((int) place) };       // lives as long as the program
+    }
+
+    t.whenDone ([table, target = *file] { return devices::writeTableFile (*table, target); });
+    t.notice ("saved the table to " + a.file);
+    return Ok {};
 }
 }

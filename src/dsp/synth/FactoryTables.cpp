@@ -2,7 +2,10 @@
 #include "dsp/core/Math.h"
 #include "dsp/core/Random.h"
 #include "dsp/spectral/Fft.h"
+#include "dsp/synth/TableSource.h"
 #include <functional>
+#include <semaphore>
+#include <thread>
 
 namespace daw::dsp
 {
@@ -13,35 +16,6 @@ using Complex = std::complex<double>;
 using Table = std::shared_ptr<const Wavetable>;
 
 constexpr int top = Wavetable::maxHarmonics - 1;
-constexpr double saturationLevel = 0.57735;         // RMS of a full-scale saw
-constexpr double highestPeak = 1.4;
-
-/** Brings a frame to the loudness of a saw, unless its peaks would then stand too tall. */
-void normalise (Spectrum& spectrum)
-{
-    constexpr int length = 4096;
-    AlignedVector bins (length), wave (length);
-    double power = 0;
-
-    for (std::size_t h = 1; h < spectrum.size(); ++h)
-    {
-        power += 2.0 * std::norm (spectrum[h]);
-        bins[2 * h] = (float) (length * spectrum[h].real());
-        bins[2 * h + 1] = (float) (length * spectrum[h].imag());
-    }
-
-    static Fft fft (length);                // only used while the tables are built, by one thread
-    fft.inverse (bins.data(), wave.data());
-    double peak = 1.0e-9;
-
-    for (float x : wave)
-        peak = std::max (peak, (double) std::abs (x));
-
-    const double scale = std::min (saturationLevel / std::sqrt (std::max (power, 1.0e-18)), highestPeak / peak);
-
-    for (auto& c : spectrum)
-        c *= scale;
-}
 
 /** Builds a table from a function of position (0 to 1), harmonic number and nothing else.
     The result is the amplitude of a sine partial; use a complex value to set its phase. */
@@ -269,38 +243,102 @@ Table digitalNoise()
 
     return Wavetable::fromLoop (samples);
 }
+
+Table buildTable (int index)
+{
+    switch (index)
+    {
+        case 0:     return fromPartials (4, basicShape);
+        case 1:     return fromPartials (32, pulse);
+        case 2:     return fromPartials (32, [] (double x, int h) { return scattered (bump (std::log2 ((double) h), 6.0 * x, 0.25) + (h == 1 ? 0.3 : 0.0), h); });
+        case 3:     return fromPartials (32, vowel);
+        case 4:     return fromWaveform (32, growl);
+        case 5:     return fromWaveform (32, [] (double x, double p) { return sineOf (p + 0.9 * x * sineOf (p * 7.0)); });
+        case 6:     return fromWaveform (32, [] (double x, double p) { return sineOf (p + 1.2 * x * sineOf (p)) + 0.4 * sineOf (2.0 * p + x * sineOf (3.0 * p)); });
+        case 7:     return fromWaveform (32, syncedSaw);
+        case 8:     return fromWaveform (32, [] (double x, double p) { return std::sin ((1.0 + 9.0 * x) * std::sin (twoPi * p)); });
+        case 9:     return fromPartials (16, drawbar);
+        case 10:    return fromWaveform (16, steps);
+        case 11:    return fromPartials (32, phaser);
+        case 12:    return fromPartials (32, glass);
+        case 13:    return fromPartials (16, strings);
+        case 14:    return fromWaveform (16, saturatedSub);
+        case 15:    return fromPartials (16, [] (double x, int h) { return scattered (h % 2 == 1 ? std::pow (h, -2.0 + 1.6 * x) : 0.0, h); });
+        default:    return tableFromFormula (tableFormulas[(std::size_t) index - 16].formula).table;
+    }
+}
+
+Table buildNoise (int index)
+{
+    switch (index)
+    {
+        case 0:     return shapedNoise (1, [] (double) { return 1.0; });
+        case 1:     return shapedNoise (2, [] (double hz) { return 1.0 / std::sqrt (std::max (hz, 20.0)); });
+        case 2:     return shapedNoise (3, [] (double hz) { return 1.0 / std::max (hz, 30.0); });
+        case 3:     return shapedNoise (4, [] (double hz) { return bump (std::log2 (hz / 2500.0), 0.0, 0.8) + 0.05 * bump (std::log2 (hz / 9000.0), 0.0, 0.6); });
+        case 4:     return crackle();
+        default:    return digitalNoise();
+    }
+}
+}
+
+/** Builds what the audio thread has asked for. A thread of its own, because asking may not wait. */
+class FactoryTables::Worker
+{
+public:
+    explicit Worker (const FactoryTables& t) : tables (t), thread ([this] { run(); }) {}
+
+    ~Worker()
+    {
+        isStopping = true;
+        wake.release();
+        thread.join();
+    }
+
+    void ask()                          { wake.release(); }
+
+private:
+    const FactoryTables& tables;
+    std::counting_semaphore<> wake { 0 };
+    std::atomic<bool> isStopping { false };
+    std::thread thread;                 // last, as it uses the others
+
+    void run()
+    {
+        for (wake.acquire(); ! isStopping; wake.acquire())
+        {
+            for (auto& t : tables.tables) if (t.isWanted) (void) t.get();
+            for (auto& n : tables.noises) if (n.isWanted) (void) n.get();
+        }
+    }
+};
+
+const Wavetable& FactoryTables::Entry::get() const
+{
+    std::call_once (once, [this]
+    {
+        owned = build (index);
+        ready.store (owned.get(), std::memory_order_release);
+    });
+
+    return *owned;
+}
+
+const Wavetable* FactoryTables::ifReady (const Entry& entry) const
+{
+    const auto* found = entry.ready.load (std::memory_order_acquire);
+    if (found == nullptr && ! entry.isWanted.exchange (true)) worker->ask();
+    return found;
 }
 
 FactoryTables::FactoryTables()
 {
-    tables = {
-        fromPartials (4, basicShape),
-        fromPartials (32, pulse),
-        fromPartials (32, [] (double x, int h) { return scattered (bump (std::log2 ((double) h), 6.0 * x, 0.25) + (h == 1 ? 0.3 : 0.0), h); }),
-        fromPartials (32, vowel),
-        fromWaveform (32, growl),
-        fromWaveform (32, [] (double x, double p) { return sineOf (p + 0.9 * x * sineOf (p * 7.0)); }),
-        fromWaveform (32, [] (double x, double p) { return sineOf (p + 1.2 * x * sineOf (p)) + 0.4 * sineOf (2.0 * p + x * sineOf (3.0 * p)); }),
-        fromWaveform (32, syncedSaw),
-        fromWaveform (32, [] (double x, double p) { return std::sin ((1.0 + 9.0 * x) * std::sin (twoPi * p)); }),
-        fromPartials (16, drawbar),
-        fromWaveform (16, steps),
-        fromPartials (32, phaser),
-        fromPartials (32, glass),
-        fromPartials (16, strings),
-        fromWaveform (16, saturatedSub),
-        fromPartials (16, [] (double x, int h) { return scattered (h % 2 == 1 ? std::pow (h, -2.0 + 1.6 * x) : 0.0, h); }),
-    };
-
-    noises = {
-        shapedNoise (1, [] (double) { return 1.0; }),
-        shapedNoise (2, [] (double hz) { return 1.0 / std::sqrt (std::max (hz, 20.0)); }),
-        shapedNoise (3, [] (double hz) { return 1.0 / std::max (hz, 30.0); }),
-        shapedNoise (4, [] (double hz) { return bump (std::log2 (hz / 2500.0), 0.0, 0.8) + 0.05 * bump (std::log2 (hz / 9000.0), 0.0, 0.6); }),
-        crackle(),
-        digitalNoise(),
-    };
+    for (std::size_t i = 0; i < tables.size(); ++i) { tables[i].build = buildTable; tables[i].index = (int) i; }
+    for (std::size_t i = 0; i < noises.size(); ++i) { noises[i].build = buildNoise; noises[i].index = (int) i; }
+    worker = std::make_unique<Worker> (*this);
 }
+
+FactoryTables::~FactoryTables() = default;
 
 const FactoryTables& FactoryTables::shared()
 {

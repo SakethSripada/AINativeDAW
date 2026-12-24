@@ -31,6 +31,7 @@ public:
 
 private:
     TableDisplay table;
+    Button tableMenu { "Own tables: open, write, save", Icon::folder };
 };
 
 class SubAndNoisePage final : public ControlGroup

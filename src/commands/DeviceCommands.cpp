@@ -1,7 +1,7 @@
 #include "DeviceCommands.h"
 #include "base/Text.h"
 #include "commands/AudioCommands.h"
-#include "commands/ConnectionCommands.h"
+#include "commands/SynthCommands.h"
 #include "commands/Properties.h"
 #include "commands/Routing.h"
 #include "commands/SendCommands.h"
@@ -336,6 +336,7 @@ void addDeviceCommands (Registry& r)
     r.add<DeviceDelete>();
     r.add<DeviceConnect>();
     r.add<DeviceDisconnect>();
+    r.add<DeviceSaveTable>();
 
     r.add (automatable (toggleProperty (Kind::device, "active", "Off bypasses the device",
         [] (const Project& p, Ref ref)

@@ -1,18 +1,44 @@
 #pragma once
 
 #include "dsp/control/Lfo.h"
+#include "dsp/synth/Wavetable.h"
 #include "ui/devices/displays/DeviceDisplay.h"
 #include "ui/devices/displays/MeasuredResponse.h"
 
 namespace daw::ui
 {
-/** The table of an oscillator as a stack of waves, and the one that plays, warped as it is heard. */
-class TableDisplay final : public DeviceDisplay
+/** The table of an oscillator as a stack of waves, and the one that plays, warped as it is heard.
+    An audio file can be dropped on it to become a table. */
+class TableDisplay final : public DeviceDisplay, public juce::FileDragAndDropTarget
 {
 public:
-    TableDisplay (ShownDevice& d, int oscillator) : DeviceDisplay (d), prefix ("osc" + std::to_string (oscillator) + ".") {}
+    TableDisplay (ShownDevice& d, int oscillator) : DeviceDisplay (d), number (oscillator), prefix ("osc" + std::to_string (oscillator) + ".") {}
+
+    void refresh() override;
+    void paintOverChildren (juce::Graphics&) override;
+
+    /** Whether the user's own table plays, instead of a built-in one. */
+    bool isOwn() const                                      { return own != nullptr; }
+
+    /** Opening a file, writing a formula, saving, and going back to the built-in tables. */
+    void showMenu();
+
+    bool isInterestedInFileDrag (const juce::StringArray&) override;
+    void fileDragEnter (const juce::StringArray&, int, int) override    { isDropTarget = true; repaint(); }
+    void fileDragExit (const juce::StringArray&) override               { isDropTarget = false; repaint(); }
+    void filesDropped (const juce::StringArray&, int, int) override;
 
 private:
+    const int number;
+    std::shared_ptr<const dsp::Wavetable> own;
+    juce::String caption;                           // where the user's table comes from, or what is wrong with it
+    bool isDropTarget = false;
+    std::unique_ptr<juce::FileChooser> chooser;
+
+    const dsp::Wavetable& table() const;
+    juce::String textOf (const char* name, std::string* error = nullptr) const;
+    void use (const juce::String& file, const juce::String& formula);
+
     static constexpr int points = 128;
     static constexpr int stacked = 12;
 

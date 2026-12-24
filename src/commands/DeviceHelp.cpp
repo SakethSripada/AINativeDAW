@@ -42,8 +42,10 @@ std::string describeParameter (const dsp::ParameterInfo& info, const devices::De
              + "): " + p.doc + (info.automatable ? "" : ". Can't be automated");
 }
 
-std::string describeText (const dsp::Processor& device, std::size_t index)
+std::string describeText (const dsp::Processor& device, std::size_t index, bool isFull = true)
 {
+    const auto& info = device.data()[index];
+    if (! isFull) return "\n  " + std::string (info.id.substr (info.id.find ('.') + 1)) + ": " + std::string (info.description) + (info.example.empty() ? "" : " Example: " + std::string (info.example));
     return "\n  " + std::string (device.data()[index].id) + ": " + textSetting (device.data()[index], index).doc;
 }
 
@@ -73,7 +75,7 @@ std::string helpForSection (const devices::DeviceType& type, const std::string& 
 
     // Texts outside of any part are already in the help for the whole device.
     for (std::size_t i = 0; i < device->data().size(); ++i)
-        if (const auto id = device->data()[i].id; id == section || sectionOf (id) == section) text += describeText (*device, i);
+        if (const auto id = device->data()[i].id; id == section || sectionOf (id) == section) text += describeText (*device, i, id == section);
 
     if (const auto* synth = dynamic_cast<const dsp::polysynth::SynthEngine*> (device.get()); synth != nullptr && section == "connections")
         text += describeConnections (*synth);

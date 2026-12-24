@@ -1,6 +1,9 @@
 #include "WavetableDisplays.h"
 #include "dsp/synth/LaneFilter.h"
 #include "dsp/synth/FactoryTables.h"
+#include "commands/SynthCommands.h"
+#include "dsp/devices/wavetable/WavetableDevice.h"
+#include "ui/support/Prompt.h"
 #include "ui/theme/Surface.h"
 
 namespace daw::ui
@@ -11,9 +14,106 @@ namespace
 constexpr int drawnLevel = 5;
 }
 
+const dsp::Wavetable& TableDisplay::table() const
+{
+    return own != nullptr ? *own : dsp::FactoryTables::shared().table (device.choice (prefix + "table"));
+}
+
+/** A text of the device, and what is wrong with it. */
+juce::String TableDisplay::textOf (const char* name, std::string* error) const
+{
+    const auto* builtIn = device.builtIn();
+    if (builtIn == nullptr || builtIn->processor() == nullptr) return {};
+    const auto texts = builtIn->processor()->data();
+    for (std::size_t i = 0; i < texts.size(); ++i)
+        if (texts[i].id == prefix + name)
+        {
+            if (error != nullptr) *error = builtIn->dataError (i);
+            return toJuce (builtIn->dataText (i));
+        }
+
+    return {};
+}
+
+void TableDisplay::refresh()
+{
+    const auto* synth = device.processor<dsp::WavetableDevice>();
+    auto now = synth != nullptr ? synth->userTable (number - 1) : nullptr;
+
+    std::string error;
+    const auto file = textOf ("file", &error), formula = textOf ("formula");
+    const auto text = ! error.empty() ? toJuce (error) : file.isNotEmpty() ? file.fromLastOccurrenceOf (juce::File::getSeparatorString(), false, false) : formula;
+
+    if (now != own || text != caption)
+    {
+        own = std::move (now);
+        caption = text;
+        resized();                                  // draws the wave again
+        repaint();
+    }
+
+    DeviceDisplay::refresh();
+}
+
+/** One of the two is set and the other emptied, so that what was set last is what plays. */
+void TableDisplay::use (const juce::String& file, const juce::String& formula)
+{
+    if (device.isChanging()) return;
+    device.begin (file.isEmpty() && formula.isEmpty() ? "Use built-in table" : "Change table");
+    device.changeProperties ({ { deviceRef (device.number), prefix + "file", file.isEmpty() ? "none" : file.toStdString() },
+                               { deviceRef (device.number), prefix + "formula", formula.toStdString() } });
+    device.end (true);
+}
+
+void TableDisplay::showMenu()
+{
+    const auto choose = [this] (const char* title, int flags, std::function<void (juce::File)> done)
+    {
+        chooser = std::make_unique<juce::FileChooser> (title, juce::File(), (flags & juce::FileBrowserComponent::saveMode) != 0 ? "*.wav" : "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+        chooser->launchAsync (flags | juce::FileBrowserComponent::canSelectFiles, [done = std::move (done)] (const juce::FileChooser& c)
+        {
+            if (const auto file = c.getResult(); file != juce::File()) done (file);
+        });
+    };
+
+    juce::PopupMenu menu;
+    menu.addItem ("Open audio file...", [this, choose] { choose ("Choose a table or a held note", juce::FileBrowserComponent::openMode, [this] (juce::File f) { use (f.getFullPathName(), {}); }); });
+    menu.addItem ("Write formula...", [this]
+    {
+        const auto now = textOf ("formula");
+        askForText (*this, "Formula, of partials (x, h) or a wave (x, p)", now.isNotEmpty() ? now : "wave: tanh((1+9*x)*sine(p))",
+                    [safe = juce::Component::SafePointer (this)] (const juce::String& text) { if (safe != nullptr) safe->use ({}, text); }, 420);
+    });
+    menu.addItem ("Save table as file...", [this, choose]
+    {
+        choose ("Save table", juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [this] (juce::File f)
+            { device.workspace.perform<commands::DeviceSaveTable> ({ { device.number }, f.withFileExtension ("wav").getFullPathName().toStdString(), number }); });
+    });
+    menu.addSeparator();
+    menu.addItem ("Back to built-in tables", caption.isNotEmpty(), false, [this] { use ({}, {}); });
+    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24).withDeletionCheck (*this));
+}
+
+bool TableDisplay::isInterestedInFileDrag (const juce::StringArray& files)
+{
+    return files.size() == 1 && juce::File (files[0]).hasFileExtension ("wav;aif;aiff;flac;ogg;mp3");
+}
+
+void TableDisplay::filesDropped (const juce::StringArray& files, int, int)
+{
+    isDropTarget = false;
+    repaint();
+    use (files[0], {});
+}
+
+void TableDisplay::paintOverChildren (juce::Graphics& g)
+{
+    if (isDropTarget) drawSolidRing (g, getLocalBounds().toFloat(), size::radiusControl);
+}
+
 void TableDisplay::valuesChanged()
 {
-    const auto& table = dsp::FactoryTables::shared().table (device.choice (prefix + "table"));
+    const auto& table = this->table();
     const float position = value (prefix + "position") * 0.01f * (float) (table.numFrames() - 1);
 
     // The synth's own oscillator plays one cycle, so every warp looks as it sounds.
@@ -37,7 +137,7 @@ std::vector<DeviceDisplay::Handle> TableDisplay::handles() const
 
 void TableDisplay::draw (juce::Graphics& g)
 {
-    const auto& table = dsp::FactoryTables::shared().table (device.choice (prefix + "table"));
+    const auto& table = this->table();
     const float width = (float) getWidth() - 44.0f, height = (float) getHeight(), amplitude = height * 0.17f;
     const float position = value (prefix + "position") * 0.01f;
 
@@ -66,6 +166,9 @@ void TableDisplay::draw (juce::Graphics& g)
 
     g.setColour (device.isOn (prefix + "on") ? device.colour() : colour::text2);
     g.strokePath (lineAt (position, [&] (int p) { return wave[(std::size_t) p]; }), juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+    g.setColour (caption.isNotEmpty() && own == nullptr ? colour::meterHigh : colour::text2);
+    drawText (g, caption, TextStyle::small, getLocalBounds().reduced (6, 2).removeFromBottom (14));
 }
 
 //==============================================================================
