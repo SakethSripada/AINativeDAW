@@ -56,7 +56,7 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     {
         // Space still plays in both.
         if (auto window = DeviceWindow::create (workspace, plugin, *this)) { window->addKeyListener (commands.getKeyMappings()); return window; }
-        return PluginWindow::create (plugin, &workspace.session, commands.getKeyMappings());
+        return PluginWindow::create (plugin, &workspace, commands.getKeyMappings());
     });
 
     clock.add (*this);

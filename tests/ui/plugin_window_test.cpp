@@ -1,4 +1,5 @@
-#include "UiFixture.h"
+#include "LibraryFixture.h"
+#include "PendingMessages.h"
 #include "plugins/PluginLibrary.h"
 #include "plugins/PluginParameters.h"
 #include "ui/devices/DeviceActions.h"
@@ -122,4 +123,74 @@ TEST_CASE_METHOD (Hosted, "a plugin's window opens again where it was", "[ui][pl
     openDevice (view->state(), 1);
     REQUIRE (state->isWindowShowing());
     CHECK (state->pluginWindow->getPosition() == juce::Point<int> (140, 90));
+}
+
+TEST_CASE_METHOD (Hosted, "several plugins' windows don't hide each other, and say whose they are", "[ui][plugins]")
+{
+    if (! hasScreen()) SKIP ("needs a screen");
+    REQUIRE (session.run ("b = track.add('Bass')\ndevice.add(b, 'test plug')", {}));
+    openDevice (view->state(), 1);
+    openDevice (view->state(), 2);
+    auto* first = session.project().device (1)->windowState->pluginWindow.get();
+    auto* second = session.project().device (2)->windowState->pluginWindow.get();
+    REQUIRE (first != nullptr);
+    REQUIRE (second != nullptr);
+    CHECK (first->getPosition().getDistanceFrom (second->getPosition()) >= PluginWindow::headerHeight);
+    CHECK (first->getName() == "Test Plugin - Keys");
+    CHECK (second->getName() == "Test Plugin - Bass");
+
+    REQUIRE (session.run ("t2.name = 'Sub'", {}));
+    test::handleMessagesUntil ([&] { return second->getName() == "Test Plugin - Sub"; });
+    CHECK (second->getName() == "Test Plugin - Sub");
+
+    {
+        const FloatingWindow::Aside aside;
+        CHECK_FALSE (first->isVisible());
+        CHECK_FALSE (second->isVisible());
+    }
+
+    CHECK (first->isVisible());
+    CHECK (second->isVisible());
+}
+
+TEST_CASE ("the picker isn't covered by a plugin's window, and adds a plugin with one key", "[ui][plugins][picker]")
+{
+    if (! hasScreen()) SKIP ("needs a screen");
+    test::LibraryFixture f;
+    auto& library = plugins::PluginLibrary::of (*f.engine);
+    library.forgetAll();
+    REQUIRE (library.scanNow ({ juce::FileSearchPath (DAW_TEST_PLUGIN_FOLDER), false }).blocked.isEmpty());
+    REQUIRE (f.session.run ("device.add(t1, 'test plug')", {}));
+    openDevice (f.w(), 1);
+    auto* window = f.session.project().device (1)->windowState->pluginWindow.get();
+    REQUIRE (window != nullptr);
+
+    auto& picker = f.pick ({ .what = PickerRequest::What::effect, .track = 1 });
+    CHECK_FALSE (window->isVisible());
+    picker.searchFor ("test plug");
+    REQUIRE (picker.sounds().chosen() != nullptr);
+    REQUIRE_FALSE (picker.sounds().canHear());
+    picker.searchField().onReturnKey();
+    CHECK (f.view->picker() == nullptr);
+    CHECK (f.session.project().device (2) != nullptr);
+    CHECK (window->isVisible());
+
+    // It was open all the time, so the new one's window leaves its header free.
+    auto* added = f.session.project().device (2)->windowState->pluginWindow.get();
+    REQUIRE (added != nullptr);
+    CHECK (added->getPosition().getDistanceFrom (window->getPosition()) >= PluginWindow::headerHeight);
+}
+
+TEST_CASE_METHOD (Hosted, "the bar says how far a search for plugins is, beside messages, and stops when it is over", "[ui][plugins]")
+{
+    auto* bar = find<HintBar> (*view);
+    REQUIRE (bar != nullptr);
+    auto& library = plugins::PluginLibrary::of (*engine);
+    bar->say ("Something to read");
+    library.forgetAll();
+    library.startScan ({ juce::FileSearchPath (DAW_TEST_PLUGIN_FOLDER), false });
+    CHECK (test::handleMessagesUntil ([&] { return bar->shownProgress().startsWith ("Looking for plugins"); }));
+    CHECK (bar->said() == "Something to read");
+    CHECK (test::handleMessagesUntil ([&] { return ! library.isScanning() && bar->shownProgress().isEmpty(); }));
+    CHECK (bar->said() == "Found the plugin Test Plugin");
 }

@@ -1,5 +1,6 @@
 #include "PendingMessages.h"
 #include "UiFixture.h"
+#include "commands/AutomationCommands.h"
 #include "commands/PluginCommands.h"
 #include "plugins/PluginLibrary.h"
 #include "plugins/PluginParameters.h"
@@ -49,7 +50,7 @@ struct Hosted : test::UiFixture
 
 TEST_CASE_METHOD (Hosted, "a knob that is turned in a plugin's window is one step of the history", "[ui][plugins]")
 {
-    PluginEdits edits (session, plugin());
+    PluginEdits edits (view->state(), plugin());
     const auto revision = session.revision();
     const float before = valueOf ("Gain");
 
@@ -72,7 +73,7 @@ TEST_CASE_METHOD (Hosted, "a knob that is turned in a plugin's window is one ste
 
 TEST_CASE_METHOD (Hosted, "another sound chosen in a plugin's window is one step, whatever it changes", "[ui][plugins]")
 {
-    PluginEdits edits (session, plugin());
+    PluginEdits edits (view->state(), plugin());
     wait (1300);                                // plugins settle after their window has opened
     const auto revision = session.revision();
 
@@ -88,7 +89,7 @@ TEST_CASE_METHOD (Hosted, "another sound chosen in a plugin's window is one step
 
 TEST_CASE_METHOD (Hosted, "what a plugin does by itself when its window opens is no step", "[ui][plugins]")
 {
-    PluginEdits edits (session, plugin());
+    PluginEdits edits (view->state(), plugin());
     const auto revision = session.revision();
     knob ("Gain").setValueNotifyingHost (0.7f);
     wait (700);
@@ -98,7 +99,7 @@ TEST_CASE_METHOD (Hosted, "what a plugin does by itself when its window opens is
 TEST_CASE_METHOD (Hosted, "a knob that a modulator moves can still be turned in the plugin's window", "[ui][plugins]")
 {
     REQUIRE (session.run ("m = mod.add(t1, macro); m.value = 0; mod.route(m, d1.Gain, 20%)", {}));
-    PluginEdits edits (session, plugin());
+    PluginEdits edits (view->state(), plugin());
     turn ("Gain", { 0.5f, 0.4f });
     wait (700);
     CHECK (valueOf ("Gain") == Approx (0.4f));
@@ -108,7 +109,7 @@ TEST_CASE_METHOD (Hosted, "a knob that a modulator moves can still be turned in 
 TEST_CASE_METHOD (Hosted, "undo right after a knob was turned undoes just that", "[ui][plugins]")
 {
     REQUIRE (session.run ("d1.Level = '@0.2'", {}));
-    PluginEdits edits (session, plugin());
+    PluginEdits edits (view->state(), plugin());
     turn ("Gain", { 0.4f, 0.3f });
     REQUIRE (session.undo());
     CHECK (valueOf ("Gain") == Approx (60.0f / 72.0f).margin (0.001));
@@ -119,7 +120,7 @@ TEST_CASE_METHOD (Hosted, "undo right after a knob was turned undoes just that",
 
 TEST_CASE_METHOD (Hosted, "a change by somebody else while a knob is turned leaves the knob's way whole", "[ui][plugins]")
 {
-    PluginEdits edits (session, plugin());
+    PluginEdits edits (view->state(), plugin());
     auto& gain = knob ("Gain");
     const float before = valueOf ("Gain");
     gain.beginChangeGesture();
@@ -134,4 +135,86 @@ TEST_CASE_METHOD (Hosted, "a change by somebody else while a knob is turned leav
     REQUIRE (session.undo());
     CHECK (valueOf ("Gain") == Approx (before));
     CHECK (valueOf ("Level") == Approx (0.2f));
+}
+
+TEST_CASE_METHOD (Hosted, "a knob turned in a plugin's window while the song plays is automated when that is asked for", "[ui][plugins][automation]")
+{
+    auto& w = view->state();
+    const AutomationKey gain { deviceRef (1), "Gain" };
+    PluginEdits edits (w, plugin());
+    const float before = valueOf ("Gain");
+    const auto points = [&] { return commands::automationPoints (session.project(), *plugins::findParameter (plugin(), "Gain")); };
+
+    const auto reaches = [&] (float level) { const auto all = points(); return std::any_of (all.begin(), all.end(), [=] (auto& p) { return std::abs (p.level - level) < 0.01f; }); };
+
+    transport.play();
+    REQUIRE (transport.isPlaying());
+    turn ("Gain", { 0.5f, 0.4f });
+    wait (700);
+    CHECK (points().empty());
+    REQUIRE (w.lastTouched() != nullptr);
+    CHECK (*w.lastTouched() == gain);
+    REQUIRE (session.undo());
+
+    w.setWritesAutomation (true);
+    const auto steps = session.undoableSteps().size();
+
+    SECTION ("where there was no curve")
+    {
+        turn ("Gain", { 0.5f, 0.4f, 0.3f });
+        wait (100);
+        REQUIRE (points().size() >= 2);
+        CHECK (points().front().at == 0);
+        CHECK (reaches (0.3f));
+        CHECK (points().back().level == Approx (before).margin (0.01));          // it goes on where it was
+        CHECK (session.undoableSteps().size() == steps + 1);
+        CHECK (session.undoableSteps().back().label == "Test Plugin: Gain automation");
+        CHECK_FALSE (plugins::findParameter (plugin(), "Gain")->isCurrentlyRecording());
+
+        REQUIRE (session.undo());
+        CHECK (points().empty());
+        CHECK (valueOf ("Gain") == Approx (before));
+    }
+
+    SECTION ("over a curve, which the knob doesn't follow while a hand has it")
+    {
+        REQUIRE (session.run ("automation.set(d1.Gain, '1=@0.9 9=@0.9')", {}));
+        const auto drawn = points();
+        auto& k = knob ("Gain");
+        k.beginChangeGesture();
+        k.setValueNotifyingHost (0.2f);
+        wait (200);
+        CHECK (plugins::findParameter (plugin(), "Gain")->isCurrentlyRecording());
+        CHECK (k.getValue() == Approx (0.2f));
+        k.endChangeGesture();
+        wait (100);
+        CHECK (reaches (0.2f));
+        CHECK (points().back().at == drawn.back().at);
+        REQUIRE (session.undo());
+        REQUIRE (points().size() == drawn.size());
+        for (std::size_t i = 0; i < drawn.size(); ++i) CHECK (points()[i].level == Approx (drawn[i].level));
+    }
+
+    SECTION ("over a single point")
+    {
+        REQUIRE (session.run ("automation.set(d1.Gain, '1=@0.9')", {}));
+        turn ("Gain", { 0.5f, 0.2f });
+        wait (100);
+        REQUIRE (session.undo());
+        REQUIRE (points().size() == 1);
+        CHECK (points().front().level == Approx (0.9f));
+    }
+
+    SECTION ("until the song stops")
+    {
+        auto& k = knob ("Gain");
+        k.beginChangeGesture();
+        k.setValueNotifyingHost (0.4f);
+        wait (60);
+        transport.stop();
+        wait (100);
+        CHECK (points().size() >= 2);
+        CHECK_FALSE (plugins::findParameter (plugin(), "Gain")->isCurrentlyRecording());
+        k.endChangeGesture();
+    }
 }

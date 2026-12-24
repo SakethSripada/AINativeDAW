@@ -8,14 +8,14 @@ namespace
 constexpr int smallestWidth = 220, footerHeight = 14;
 }
 
-std::unique_ptr<juce::Component> PluginWindow::create (te::Plugin& plugin, commands::Session* session, juce::KeyListener* keys)
+std::unique_ptr<juce::Component> PluginWindow::create (te::Plugin& plugin, Workspace* workspace, juce::KeyListener* keys)
 {
     auto editor = plugin.createEditor();
     if (editor == nullptr) return nullptr;
-    return std::unique_ptr<juce::Component> (new PluginWindow (plugin, std::move (editor), session, keys));
+    return std::unique_ptr<juce::Component> (new PluginWindow (plugin, std::move (editor), workspace, keys));
 }
 
-PluginWindow::PluginWindow (te::Plugin& p, std::unique_ptr<te::Plugin::EditorComponent> e, commands::Session* session, juce::KeyListener* k)
+PluginWindow::PluginWindow (te::Plugin& p, std::unique_ptr<te::Plugin::EditorComponent> e, Workspace* workspace, juce::KeyListener* k)
     : FloatingWindow (p), editor (std::move (e)), keys (k)
 {
     addAndMakeVisible (closeButton);
@@ -34,8 +34,9 @@ PluginWindow::PluginWindow (te::Plugin& p, std::unique_ptr<te::Plugin::EditorCom
     }
 
     fitToEditor();
+    refresh();
     open();
-    if (auto* external = dynamic_cast<te::ExternalPlugin*> (&plugin); external != nullptr && session != nullptr) edits = std::make_unique<PluginEdits> (*session, *external);
+    if (auto* external = dynamic_cast<te::ExternalPlugin*> (&plugin); external != nullptr && workspace != nullptr) edits = std::make_unique<PluginEdits> (*workspace, *external);
 }
 
 PluginWindow::~PluginWindow()
@@ -49,6 +50,17 @@ void PluginWindow::close()
 {
     if (edits != nullptr) edits->finish();
     FloatingWindow::close();
+}
+
+/** Several tracks can have the same plugin, so the header says which one this is on, also after that got another name. */
+void PluginWindow::refresh()
+{
+    auto* owner = plugin.getOwnerTrack();
+    const auto now = owner != nullptr && owner->getName() != plugin.getName() ? owner->getName() : juce::String();
+    if (now == track) return;
+    track = now;
+    setName (track.isEmpty() ? plugin.getName() : plugin.getName() + " - " + track);
+    repaint();
 }
 
 void PluginWindow::fitToEditor()
@@ -87,6 +99,9 @@ void PluginWindow::paint (juce::Graphics& g)
     g.fillAll (color::panel);
     drawRaised (g, getLocalBounds().removeFromTop (headerHeight).toFloat(), shade::header, 0.0f, noCorners);
     g.setColour (color::text);
-    drawText (g, getName(), TextStyle::strong, getLocalBounds().removeFromTop (headerHeight).withTrimmedLeft (10).withRight (closeButton.getX()));
+    auto header = getLocalBounds().removeFromTop (headerHeight).withTrimmedLeft (10).withRight (closeButton.getX());
+    drawText (g, plugin.getName(), TextStyle::strong, header);
+    g.setColour (color::text2);
+    drawText (g, track, TextStyle::small, header.withTrimmedLeft (juce::roundToInt (textWidth (plugin.getName(), TextStyle::strong)) + 10));
 }
 }

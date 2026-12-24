@@ -62,6 +62,8 @@ bool AutomationWriter::canWrite (const Project& p, const std::vector<commands::S
     return ! values.empty() && std::all_of (values.begin(), values.end(), [&] (auto& v) { return parameterFor (p, v.object, v.property) != nullptr; });
 }
 
+void AutomationWriter::cameFrom (AutomationKey key, float level)     { origins.emplace_back (std::move (key), level); }
+
 void AutomationWriter::write (const std::vector<commands::Session::PropertyValue>& values)
 {
     const auto now = playhead.position();
@@ -78,7 +80,8 @@ void AutomationWriter::write (const std::vector<commands::Session::PropertyValue
         {
             auto* parameter = parameterFor (project, key.ref, key.property);
             auto before = commands::automationPoints (project, *parameter);
-            if (before.empty()) before.push_back ({ 0, parameter->valueRange.convertTo0to1 (parameter->getCurrentExplicitValue()), 0.0f });
+            const auto origin = std::find_if (origins.begin(), origins.end(), [&] (auto& o) { return o.first == key; });
+            if (before.empty()) before.push_back ({ 0, origin != origins.end() ? origin->second : parameter->valueRange.convertTo0to1 (parameter->getCurrentExplicitValue()), 0.0f });
             list.push_back ({ key, std::move (before), now, { { now, *level, 0.0f } } });
             continue;
         }
