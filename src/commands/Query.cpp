@@ -5,6 +5,7 @@
 #include "commands/AutomationCommands.h"
 #include "commands/ControllerCommands.h"
 #include "commands/DeviceCommands.h"
+#include "commands/DrumLanes.h"
 #include "commands/PluginCommands.h"
 #include "commands/ModulationCommands.h"
 #include "commands/PatternCommands.h"
@@ -169,7 +170,7 @@ Result<std::string> notesText (const Project& p, const juce::ValueTree& pattern,
 
     std::erase_if (notes, [] (auto& lane) { return lane.second.empty(); });
     if (notes.empty()) return std::string ("-");
-    const auto lanes = patterns::lanesOf (p, pattern);
+    const auto lanes = lanesFor (p, pattern);
     return notation::printNotes (notes, notesContext (p, pattern, lanes));
 }
 

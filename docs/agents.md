@@ -64,6 +64,13 @@ enough wherever only one sound has it; the list shows the id of the others, such
 `sound.use` returns the instrument, and `instead=` says which one goes if a track has several. An effect goes on a
 track with `device.add(t1, 'reverb', preset='...')`.
 
+A drum kit is one sound too, and its notes go by the names of its drums:
+
+```
+k = sound.add('Dry Funk Kit')                             # sounds('trap kit', kind=drums) finds others
+clip.add(k, at=1, len=8bar, loop=1bar, notes='kick: 1 2.75 3.5; snare(v110): 2 4; hat(v80): 1..4.5/.5')
+```
+
 `read('song')` says for each track what `kind` it is (drums, melodic, audio, return, empty) and which `sound` it plays.
 
 ## Clips

@@ -95,6 +95,7 @@ SoundPlace placeOf (const presets::Preset& p)
 
     // One that nobody sorted: what its device is for.
     if (p.device == "bass808") return { "bass", "808", "Bass" };
+    if (p.device == "kit")     return { "drums", "kit", "Drums" };
     if (p.device == "drum")    return { "drums", {}, "Drum" };
     if (p.device == "epiano")  return { "keys", "electric piano", "Electric piano" };
     if (p.device == "organ")   return { "keys", "organ", "Organ" };

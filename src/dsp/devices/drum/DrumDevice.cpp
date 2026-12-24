@@ -85,6 +85,13 @@ void DrumDevice::updateMix()
     pan.setTarget (values[Parameter::pan] * 0.01f);
 }
 
+bool DrumDevice::isSounding()
+{
+    bool found = false;
+    voices.forEachActive ([&] (DrumVoice&) { found = true; });
+    return found;
+}
+
 void DrumDevice::process (Block& block)
 {
     const ScopedNoDenormals noDenormals;

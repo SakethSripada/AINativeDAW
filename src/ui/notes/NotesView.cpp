@@ -127,6 +127,7 @@ void NotesView::update()
     const auto* p = state.shown.item();
     const bool isOpen = p != nullptr, wasOpen = canvas.isVisible();
     state.key = MusicalKey::parse (workspace.scene.key());
+    keys.readNames();
 
     for (auto* c : std::initializer_list<juce::Component*> { &toolRow, &ruler, &keys, &canvas, &velocity, &velocityHeader, &vertical, &horizontal })
         c->setVisible (isOpen);

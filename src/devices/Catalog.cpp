@@ -21,6 +21,7 @@
 #include "dsp/devices/gate/GateDevice.h"
 #include "dsp/devices/harmony/HarmonyDevice.h"
 #include "dsp/devices/humanize/HumanizeDevice.h"
+#include "dsp/devices/kit/KitDevice.h"
 #include "dsp/devices/limiter/LimiterDevice.h"
 #include "dsp/devices/mallet/MalletDevice.h"
 #include "dsp/devices/modulation/ModulationDevice.h"
@@ -79,6 +80,7 @@ std::vector<DeviceType>& types()
     {
         { "bass808", "808 Bass", "Bass drum synth with slides, punch, drive and long decays", make<dsp::Bass808Device>, "Drums", "bass sub kick trap drill" },
         { "drum", "Drum Synth", "One drum per device: kick, snare, clap, hats, rim, tom, perc or cowbell", make<dsp::DrumDevice>, "Drums", "kick snare clap hat hihat percussion machine" },
+        { "kit", "Drum Kit", "A whole kit on one track: 20 drums on the usual keys, each with its own sound", make<dsp::KitDevice>, "Drums", "drums drumkit machine kick snare clap hat tom cymbal percussion beat" },
         { "sampler", "Sampler", "Plays one sample across the keys: one-shots, 808s and loops", make<dsp::SamplerDevice>, "Sampled", "sample one-shot", prepareForSampler },
         { "slicer", "Slicer", "Cuts a loop into slices and puts each on its own key", make<dsp::SlicerDevice>, "Sampled", "chop loop break", prepareForSlicer },
         { "instrument", "Recorded Instrument", "Plays recorded pianos, guitars, basses, drum kits and orchestras from sound packs", make<sampled::InstrumentDevice>, "Sampled", "recorded multisample piano keys guitar strings brass sfz soundfont" },

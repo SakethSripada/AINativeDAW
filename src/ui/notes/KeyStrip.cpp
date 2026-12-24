@@ -1,4 +1,6 @@
 #include "KeyStrip.h"
+#include "commands/TrackSound.h"
+#include "library/Catalog.h"
 #include "ui/theme/Surface.h"
 #include "ui/theme/Text.h"
 
@@ -20,6 +22,16 @@ KeyStrip::KeyStrip (Workspace& w, NotesState& s, Timeline& t) : workspace (w), s
 
 KeyStrip::~KeyStrip()       { workspace.clock.remove (*this); }
 
+void KeyStrip::readNames()
+{
+    const auto* track = workspace.session.project().track (state.shown.track());
+    const auto sound = track != nullptr ? commands::soundOf (workspace.session.project(), *track) : std::nullopt;
+    const auto id = sound && sound->second == "kit" ? sound->id : std::string();
+    if (std::exchange (named, id) == id) return;
+    names = id.empty() ? std::map<int, std::string>() : library::Catalog::get().keyNames (id);
+    repaint();
+}
+
 void KeyStrip::paint (juce::Graphics& g)
 {
     const auto* t = workspace.scene.track (state.shown.track());
@@ -37,6 +49,13 @@ void KeyStrip::paint (juce::Graphics& g)
         const juce::Rectangle<int> row (0, state.rows.yOf (pitch) - state.top(), whiteWidth, height);
         if (row.getBottom() < visible.getY() || row.getY() > visible.getBottom()) continue;
         const bool isLit = lit[(std::size_t) pitch] || pitch == pressed;
+        const auto name = names.find (pitch);
+        const auto writeName = [&] (juce::Colour c, int width)
+        {
+            if (name == names.end()) return;
+            g.setColour (c);
+            drawText (g, toJuce (name->second), TextStyle::small, row.withWidth (width).reduced (3, 0), juce::Justification::centredRight);
+        };
 
         if (juce::MidiMessage::isMidiNoteBlack (pitch))
         {
@@ -44,6 +63,7 @@ void KeyStrip::paint (juce::Graphics& g)
             g.setColour (behindBlack);
             g.fillRect (blackWidth, row.getCentreY(), whiteWidth - blackWidth, 1);
             drawRaised (g, row.withWidth (blackWidth).toFloat(), isLit ? shade::of (lightOf) : blackKey, size::radiusNote, rightCorners);
+            writeName (isLit ? color::ink : color::text, blackWidth);
             continue;
         }
 
@@ -56,7 +76,8 @@ void KeyStrip::paint (juce::Graphics& g)
             g.fillRect (row.withTop (row.getBottom() - 1));
         }
 
-        if (pitch % 12 == 0)
+        writeName (color::ink, whiteWidth - frontWidth);
+        if (pitch % 12 == 0 && name == names.end())
         {
             g.setColour (color::ink);
             drawText (g, pitchName (pitch), TextStyle::smallStrong, row.withTrimmedRight (frontWidth + 2), juce::Justification::centredRight);
@@ -100,6 +121,8 @@ void KeyStrip::mouseUp (const juce::MouseEvent&)        { press (-1, 0); }
 
 Hint KeyStrip::hintAt (juce::Point<int> p, juce::ModifierKeys)
 {
-    return { pitchName (state.rows.pitchAt (p.y + state.top()), state.key), { { "Click", "Play" } } };
+    const int pitch = state.rows.pitchAt (p.y + state.top());
+    const auto name = names.find (pitch);
+    return { pitchName (pitch, state.key) + (name != names.end() ? ", " + toJuce (name->second) : juce::String()), { { "Click", "Play" } } };
 }
 }
