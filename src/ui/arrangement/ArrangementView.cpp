@@ -36,6 +36,14 @@ ArrangementView::ArrangementView (Workspace& w)
     ruler.grid = [this] { return state.step (workspace.scene.bar()); };
 
     ruler.onLocate = [this] (Ticks t) { workspace.transport.setPosition (t); };
+    ruler.rememberLoop = [this]
+    {
+        return [this, loop = workspace.transport.loopSettings(), range = workspace.selection.range()]
+        {
+            workspace.transport.setLoopSettings (loop);
+            workspace.selection.setRange (range);
+        };
+    };
     ruler.onWholeSong = [this] { workspace.transport.setLoopMode (LoopMode::song); };
     ruler.onMenu = [this] (Ticks t) { showRulerMenu (t); };
     sections.onDropMoved = [this] (std::optional<Ticks> t) { canvas.setDropLine (t); };

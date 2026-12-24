@@ -442,6 +442,14 @@ TEST_CASE_METHOD (Keys, "the upper half of the ruler sets the loop and the lower
     drag (ruler, on (beat, 5), on (beat, 5).translated (5, 0));
     CHECK (transport.position() == beat);
     CHECK (transport.loopRange().start == bar);
+
+    // Escape sets back what was looped before, and how.
+    transport.setLoopMode (LoopMode::song);
+    drag (ruler, on (4 * bar, 5), on (6 * bar, 5), left, false);
+    CHECK (transport.loopMode() == LoopMode::range);
+    view->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+    CHECK (transport.loopMode() == LoopMode::song);
+    CHECK (transport.chosenRange().end == 3 * bar);
 }
 
 TEST_CASE_METHOD (Keys, "a clip sticks to the edges of others where the grid has no line", "[ui][arrangement][timeline]")

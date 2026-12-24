@@ -16,12 +16,12 @@ constexpr int leastDrag = 6;
 class TimeRuler::LoopDrag final : public CanvasDrag
 {
 public:
-    LoopDrag (TimeRuler& r, const juce::MouseEvent& e) : ruler (r), before (r.loop), pressedAt (juce::jmax<Ticks> (0, r.axis.toTicks (e.position.x))), mods (e.mods), clicks (e.getNumberOfClicks()) {}
+    LoopDrag (TimeRuler& r, const juce::MouseEvent& e) : ruler (r), pressedAt (juce::jmax<Ticks> (0, r.axis.toTicks (e.position.x))), mods (e.mods), clicks (e.getNumberOfClicks()) {}
 
     void move (const juce::MouseEvent& e) override
     {
         if (! isActive && e.getDistanceFromDragStart() < leastDrag) return;
-        isActive = true;
+        if (! std::exchange (isActive, true) && ruler.rememberLoop) setBack = ruler.rememberLoop();
         const auto& bars = ruler.bars();
         const auto step = e.mods.isAltDown() || ! ruler.grid ? 0 : ruler.grid();
         const auto now = juce::jmax<Ticks> (0, ruler.axis.toTicks (e.position.x));
@@ -39,7 +39,7 @@ public:
 
     ~LoopDrag() override
     {
-        if (isActive && ! isFinished && before.end > before.start && ruler.onLoopChanged) ruler.onLoopChanged (before);
+        if (setBack && ! isFinished) setBack();
     }
 
     juce::String describe() const override
@@ -51,7 +51,8 @@ public:
 
 private:
     TimeRuler& ruler;
-    TimeRange before, set;
+    TimeRange set;
+    std::function<void()> setBack;
     Ticks pressedAt;
     juce::ModifierKeys mods;
     int clicks;

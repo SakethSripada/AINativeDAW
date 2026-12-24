@@ -65,6 +65,10 @@ public:
     void setLoopedClip (int number, When = When::now);
     int loopedClip() const;
 
+    /** Everything that the user chose about it, to be set back when a drag is canceled. */
+    songloop::Settings loopSettings() const             { return songloop::read (project); }
+    void setLoopSettings (const songloop::Settings& s)  { change (s); applyLoop(); }
+
     /** The bars that were last set by hand. */
     Range chosenRange() const;
 

@@ -16,6 +16,7 @@ public:
 
     std::function<void (Ticks)> onLocate;
     std::function<void (TimeRange)> onLoopChanged;
+    std::function<std::function<void()>()> rememberLoop;        // gives what sets the loop back when a drag is canceled
     std::function<void()> onWholeSong;              // to be looped
     std::function<void (Ticks)> onMenu;             // for the right mouse button
 
