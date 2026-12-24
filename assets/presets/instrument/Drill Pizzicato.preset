@@ -1,0 +1,9 @@
+device = instrument
+category = strings plucked
+character = short plucky tense
+genres = drill trap film
+tags = orchestra pizzicato
+
+sound = gm-basic/Strings Pizzicato
+dynamics = 85%
+level = 2dB

@@ -1,0 +1,9 @@
+device = instrument
+category = pluck string
+character = bright short woody
+genres = pop afro
+tags = ukulele acoustic happy
+note = C5
+
+level = 3.4dB
+sound = core-guitars/Ukulele

@@ -8,6 +8,7 @@
 #include "engine/Export.h"
 #include "engine/ProjectFile.h"
 #include "platform/MessageThread.h"
+#include "sampled/Packs.h"
 #include "ui/devices/wavetable/WavetableView.h"
 #include <iostream>
 #include <numeric>
@@ -294,6 +295,8 @@ std::string settingsFor (const std::string& device)
                                       "device.connect(d, 'Envelope 2', 'filter1.cutoff', 4oct)\ndevice.connect(d, 'LFO 1', 'osc1.position', 30%, via='Macro 1')\ndevice.connect(d, 'Envelope 3', 'env2.decay', x.5, curve=-40)\n"
                                       "d.macroNames = 'Tone, Movement, Shape, Space'\nd.lfo1.shape = 'Curve'\nd.lfo1.curve = '0=-1 .25=1~.5 .5=.2_ .75=-.4 1=-1'\n";
     if (device == "sampler" || device == "slicer") return "d.sample = '" + drumLoop().getFullPathName().toStdString() + "'\n";
+    if (device == "instrument")
+        if (const auto packs = sampled::installedPacks(); ! packs.empty()) return "d.sound = '" + packs.front().sounds.front().id + "'\n";
     if (device == "timegate") return "d.pattern = 24\n";
     if (device == "multiband") return "d.b1.ratio = 4\nd.b2.threshold = -36\nd.b2.lowRatio = 3\nd.b3.ratio = 6\n";
     if (device == "gate") return "d.threshold = -18\n";

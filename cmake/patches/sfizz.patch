@@ -1,0 +1,526 @@
+diff --git a/src/sfizz.hpp b/src/sfizz.hpp
+index 08014662..388bad56 100644
+--- a/src/sfizz.hpp
++++ b/src/sfizz.hpp
+@@ -43,6 +43,27 @@ namespace sfz
+ {
+ class Client;
+ 
++/** DAW: what is special about one note. It applies to every voice the note starts. */
++struct NoteDetail
++{
++    int id { 0 };               // to find the voices again
++    float cents { 0 };          // added to the pitch
++    float pan { 0 };            // -1 to 1, added to the region's
++    float gain { 1 };
++    float skipSeconds { 0 };    // of the beginning of the sample
++};
++
++/** DAW: changes to every sound that is loaded. */
++struct HostShape
++{
++    float attackSeconds { 0 };  // added to the attack of the amplitude envelope, from the next note
++    float releaseScale { 1 };   // times its release, from the next note
++    float vibratoCents { 0 };   // starts with a delay, separately for each note
++    float vibratoHertz { 5.5f };
++    float fromCents { 0 };      // added to every voice at the start of the next block
++    float toCents { 0 };        // and at its end
++};
++
+ namespace detail {
+ inline bool unpackMessageArg(char tag, const sfizz_arg_t& arg, int32_t& out) noexcept
+ {
+@@ -1258,6 +1279,24 @@ public:
+      */
+     void allSoundOff() noexcept;
+ 
++    /** DAW: for the notes that are switched on or off from here on. RT */
++    void setNextNote(const NoteDetail&) noexcept;
++
++    /** DAW: moves the added pitch of a sounding note to a new value. RT */
++    void glideNote(int delay, int id, float cents, float seconds) noexcept;
++
++    /** DAW: fades a note out within a few milliseconds, or every one if the id is 0. RT */
++    void cutNote(int delay, int id) noexcept;
++
++    /** DAW: RT */
++    void setHostShape(const HostShape&) noexcept;
++
++    /** DAW: random numbers used by this thread's next calls. RT */
++    static void seedRandom(unsigned value) noexcept;
++
++    /** DAW: back to how it was after loading: no sound, controllers, sequences and keyswitches at their start. RT */
++    void restart() noexcept;
++
+     /**
+      * @brief Add external definitions prior to loading.
+      *
+diff --git a/src/sfizz/ADSREnvelope.cpp b/src/sfizz/ADSREnvelope.cpp
+index bf3e8b9c..1ef7ec78 100644
+--- a/src/sfizz/ADSREnvelope.cpp
++++ b/src/sfizz/ADSREnvelope.cpp
+@@ -101,9 +101,9 @@ void ADSREnvelope::reset(const EGDescription& desc, const Region& region, int de
+ 
+ void ADSREnvelope::updateValues(int delay) noexcept
+ {
+-    const Float attackTime = desc_->getAttack(midiState_, curveSet_, triggerVelocity_, delay);
++    const Float attackTime = desc_->getAttack(midiState_, curveSet_, triggerVelocity_, delay) + attackAdded_;
+     const Float decayTime = desc_->getDecay(midiState_, curveSet_, triggerVelocity_, delay);
+-    const Float releaseTime = desc_->getRelease(midiState_, curveSet_, triggerVelocity_, delay);
++    const Float releaseTime = desc_->getRelease(midiState_, curveSet_, triggerVelocity_, delay) * releaseScale_;
+     this->attackStep = secondsToLinRate(attackTime);
+     this->decayRate = secondsToExpRate(decayTime);
+     this->releaseRate = secondsToExpRate(releaseTime);
+diff --git a/src/sfizz/ADSREnvelope.h b/src/sfizz/ADSREnvelope.h
+index 7be80526..81c369e1 100644
+--- a/src/sfizz/ADSREnvelope.h
++++ b/src/sfizz/ADSREnvelope.h
+@@ -32,6 +32,13 @@ public:
+      * @param velocity
+      */
+     void reset(const EGDescription& desc, const Region& region, int delay, float velocity, float sampleRate) noexcept;
++
++    /** DAW: before reset(). */
++    void setHostShape(Float addedAttack, Float timesRelease) noexcept
++    {
++        attackAdded_ = addedAttack;
++        releaseScale_ = timesRelease;
++    }
+     /**
+      * @brief Get the next block of values for the envelope.
+      *
+@@ -127,6 +134,7 @@ private:
+     Float attackStep { 0 };
+     Float decayRate { 0 };
+     Float releaseRate { 0 };
++    Float attackAdded_ { 0 }, releaseScale_ { 1 }; // DAW
+     SegmentShape attackShape_;
+     SegmentShape decayShape_;
+     SegmentShape releaseShape_;
+diff --git a/src/sfizz/Layer.cpp b/src/sfizz/Layer.cpp
+index 6bb0f893..ed7263fc 100644
+--- a/src/sfizz/Layer.cpp
++++ b/src/sfizz/Layer.cpp
+@@ -42,6 +42,21 @@ void Layer::initializeActivations()
+     ccSwitched_.set();
+ }
+ 
++void Layer::restart(absl::optional<uint8_t> lastSwitch) noexcept
++{
++    initializeActivations();
++    sequenceCounter_ = 0;
++    sustainPressed_ = false;
++    sostenutoPressed_ = false;
++    delayedSustainReleases_.clear();
++    delayedSostenutoReleases_.clear();
++
++    if (lastSwitch && region_.lastKeyswitch)
++        keySwitched_ = *lastSwitch == *region_.lastKeyswitch;
++    else if (lastSwitch && region_.lastKeyswitchRange)
++        keySwitched_ = region_.lastKeyswitchRange->containsWithEnd(*lastSwitch);
++}
++
+ bool Layer::isSwitchedOn() const noexcept
+ {
+     return keySwitched_ && previousKeySwitched_ && sequenceSwitched_ && pitchSwitched_
+diff --git a/src/sfizz/Layer.h b/src/sfizz/Layer.h
+index 3722d0f8..e99d4bb2 100644
+--- a/src/sfizz/Layer.h
++++ b/src/sfizz/Layer.h
+@@ -69,6 +69,9 @@ public:
+      */
+     void initializeActivations();
+ 
++    /** DAW: puts everything that notes change back to how it was after loading. */
++    void restart(absl::optional<uint8_t> lastSwitch) noexcept;
++
+     /**
+      * @brief Given the current midi state, is the region switched on?
+      *
+diff --git a/src/sfizz/MathHelpers.h b/src/sfizz/MathHelpers.h
+index 6d0ac5c5..a95c3388 100644
+--- a/src/sfizz/MathHelpers.h
++++ b/src/sfizz/MathHelpers.h
+@@ -741,7 +741,8 @@ private:
+  *
+  */
+ namespace Random {
+-static thread_local fast_rand randomGenerator;
++// DAW: one for the thread rather than one for each source file, so that it can be seeded
++inline thread_local fast_rand randomGenerator;
+ } // namespace Random
+ 
+ /**
+diff --git a/src/sfizz/Synth.cpp b/src/sfizz/Synth.cpp
+index 51279c09..cc59e753 100644
+--- a/src/sfizz/Synth.cpp
++++ b/src/sfizz/Synth.cpp
+@@ -33,6 +33,9 @@
+ #include "Voice.h"
+ #include "Interpolators.h"
+ #include "parser/Parser.h"
++#include <atomic>
++#include <future>
++#include <thread>
+ #include <absl/algorithm/container.h>
+ #include <absl/container/flat_hash_set.h>
+ #include <absl/memory/memory.h>
+@@ -909,8 +912,28 @@ void Synth::Impl::finalizeSfzLoad()
+     }
+ 
+     // Pass 2: open and load each unique sample file once.
+-    for (auto& kv : filesToLoad)
+-        kv.second.data = loader.loadFile(kv.first, kv.second.maxOffset, kv.second.forceFull);
++    // Several threads share the work, because a large instrument has hundreds of files.
++    {
++        std::vector<std::pair<const FileId*, PendingSample*>> pendingFiles;
++        for (auto& kv : filesToLoad)
++            pendingFiles.emplace_back(&kv.first, &kv.second);
++
++        std::atomic<size_t> nextFile { 0 };
++        const auto loadFiles = [&]() {
++            for (size_t i = nextFile++; i < pendingFiles.size(); i = nextFile++) {
++                PendingSample& pending = *pendingFiles[i].second;
++                pending.data = loader.loadFile(*pendingFiles[i].first, pending.maxOffset, pending.forceFull);
++            }
++        };
++
++        const size_t numHelpers = std::min<size_t>({ pendingFiles.size() / 8, std::max(1u, std::thread::hardware_concurrency()) - 1, 7 });
++        std::vector<std::future<void>> helpers;
++        for (size_t i = 0; i < numHelpers; ++i)
++            helpers.push_back(std::async(std::launch::async, loadFiles));
++        loadFiles();
++        for (auto& helper : helpers)
++            helper.wait();
++    }
+ 
+     // Pass 3: configure regions using the loaded FileData.
+     absl::flat_hash_set<const FileData*> uniqueSamples;
+@@ -1077,6 +1100,7 @@ void Synth::Impl::finalizeSfzLoad()
+     }
+ 
+     numPreloadedSamples_ = uniqueSamples.size();
++    firstSwitch_ = currentSwitch_; // DAW
+ 
+     // Remove bad regions with unknown files
+     if (currentRegionCount < layers_.size()) {
+@@ -2571,6 +2595,35 @@ const Synth::CallbackBreakdown& Synth::getCallbackBreakdown() const noexcept
+ }
+ 
+ 
++void Synth::glideNote(int delay, int id, float cents, float seconds) noexcept
++{
++    impl_->voiceManager_.forEachActiveVoice([&](Voice& voice) { voice.glide(delay, id, cents, seconds); });
++}
++
++void Synth::cutNote(int delay, int id) noexcept
++{
++    impl_->voiceManager_.forEachActiveVoice([&](Voice& voice) { voice.cut(delay, id); });
++}
++
++void Synth::restart() noexcept
++{
++    Impl& impl = *impl_;
++    allSoundOff();
++
++    MidiState& midiState = impl.resources_.getMidiState();
++    midiState.resetEventStates();
++    midiState.resetNoteStates();
++    impl.currentSwitch_ = impl.firstSwitch_;
++
++    for (const auto& layer : impl.layers_)
++        layer->restart(impl.firstSwitch_);
++
++    impl.resetAllControllers(0);
++    midiState.flushEvents();
++    impl.genController_->resetSmoothers();
++    impl.playheadMoved_ = false;
++}
++
+ void Synth::allSoundOff() noexcept
+ {
+     Impl& impl = *impl_;
+diff --git a/src/sfizz/Synth.h b/src/sfizz/Synth.h
+index 13385812..df0902fc 100644
+--- a/src/sfizz/Synth.h
++++ b/src/sfizz/Synth.h
+@@ -803,6 +803,11 @@ public:
+      */
+     void allSoundOff() noexcept;
+ 
++    /** DAW: see sfizz.hpp. */
++    void glideNote(int delay, int id, float cents, float seconds) noexcept;
++    void cutNote(int delay, int id) noexcept;
++    void restart() noexcept;
++
+     /**
+      * @brief Add external definitions prior to loading.
+      *
+diff --git a/src/sfizz/SynthConfig.h b/src/sfizz/SynthConfig.h
+index 31621872..2e64af70 100644
+--- a/src/sfizz/SynthConfig.h
++++ b/src/sfizz/SynthConfig.h
+@@ -6,6 +6,7 @@
+ 
+ #pragma once
+ #include "Defaults.h"
++#include "sfizz.hpp"
+ 
+ namespace sfz
+ {
+@@ -61,5 +62,9 @@ struct SynthConfig
+      * does not ask for it, in which case nothing is oversampled.
+      */
+     int oversampling { 1 };
++
++    // DAW
++    NoteDetail nextNote;
++    HostShape hostShape;
+ };
+ }
+diff --git a/src/sfizz/SynthPrivate.h b/src/sfizz/SynthPrivate.h
+index 29755973..180b5ece 100644
+--- a/src/sfizz/SynthPrivate.h
++++ b/src/sfizz/SynthPrivate.h
+@@ -352,6 +352,7 @@ struct Synth::Impl final: public Parser::Listener {
+ 
+     // Set as sw_default if present in the file
+     absl::optional<uint8_t> currentSwitch_;
++    absl::optional<uint8_t> firstSwitch_ {}; // DAW: what restart() goes back to
+     std::vector<std::string> unknownOpcodes_;
+     using RegionViewVector = std::vector<Region*>;
+     using LayerViewVector = std::vector<Layer*>;
+diff --git a/src/sfizz/Voice.cpp b/src/sfizz/Voice.cpp
+index 7ac7241d..a8fa81d2 100644
+--- a/src/sfizz/Voice.cpp
++++ b/src/sfizz/Voice.cpp
+@@ -299,6 +299,9 @@ struct Voice::Impl
+      */
+     bool pitchEnvelope(absl::Span<float> pitchSpan) noexcept;
+ 
++    /** DAW: adds the note's own pitch and the vibrato. Returns whether that is the same for the whole block. */
++    bool addNotePitch(absl::Span<float> pitchSpan) noexcept;
++
+     /**
+      * @brief Initialize frequency and gain coefficients for the oscillators.
+      */
+@@ -457,6 +460,13 @@ struct Voice::Impl
+ 
+     Smoother gainSmoother_;
+     Smoother bendSmoother_;
++
++    // DAW
++    NoteDetail note_;
++    double noteCents_ { 0 }, noteStep_ { 0 };
++    float noteTarget_ { 0 };
++    int glideWait_ { 0 }, glideFrames_ { 0 };
++    double vibratoAge_ { 0 }, vibratoPhase_ { 0 };
+     Smoother xfadeSmoother_;
+     void resetSmoothers() noexcept;
+ 
+@@ -664,6 +674,13 @@ bool Voice::startVoice(Layer* layer, int delay, const TriggerEvent& event) noexc
+         impl.updateLoopInformation();
+         impl.speedRatio_ = static_cast<float>(impl.currentPromise_->information.sampleRate / impl.sampleRate_);
+         impl.sourcePosition_ = sampleOffset(region, midiState);
++
++        // DAW: never past the first half, so that short sounds stay, and not for the sounds of letting go
++        if (region.trigger == Trigger::attack && resources.getSynthConfig().nextNote.skipSeconds > 0.0f) {
++            const auto length = static_cast<int64_t>(region.sampleEnd);
++            const auto skipped = static_cast<int64_t>(resources.getSynthConfig().nextNote.skipSeconds * impl.currentPromise_->information.sampleRate);
++            impl.sourcePosition_ += static_cast<int>(min(skipped, max<int64_t>(0, length / 2 - impl.sourcePosition_)));
++        }
+         if (resources.getSynthConfig().oversampling > 1) {
+             for (Downsampler& downsampler : impl.downsamplers_)
+                 downsampler.clear();
+@@ -686,6 +703,16 @@ bool Voice::startVoice(Layer* layer, int delay, const TriggerEvent& event) noexc
+     if (impl.triggerEvent_.type != TriggerEventType::CC || region.velocityOverride == VelocityOverride::previous)
+         impl.baseGain_ *= noteGain(region, impl.triggerEvent_.number, impl.triggerEvent_.value, midiState, curveSet);
+ 
++    // DAW
++    const SynthConfig& config = resources.getSynthConfig();
++    impl.note_ = config.nextNote;
++    impl.baseGain_ *= impl.note_.gain;
++    impl.noteCents_ = impl.note_.cents;
++    impl.glideWait_ = impl.glideFrames_ = 0;
++    impl.vibratoAge_ = impl.vibratoPhase_ = 0;
++    impl.gaussianNoiseDist_.seed(Random::randomGenerator());
++    impl.egAmplitude_.setHostShape(config.hostShape.attackSeconds, config.hostShape.releaseScale);
++
+     impl.gainSmoother_.reset();
+     impl.resetCrossfades();
+ 
+@@ -826,6 +853,11 @@ void Voice::registerNoteOff(int delay, int noteNumber, float velocity) noexcept
+     if (impl.state_ != State::playing)
+         return;
+ 
++    // DAW: two notes on one key end separately
++    const int id = impl.resources_.getSynthConfig().nextNote.id;
++    if (id != 0 && impl.note_.id != id)
++        return;
++
+     if (impl.triggerEvent_.number == noteNumber && impl.triggerEvent_.type == TriggerEventType::NoteOn) {
+         impl.noteIsOff_ = true;
+ 
+@@ -992,6 +1024,7 @@ void Voice::renderBlock(AudioSpan<float, 2> buffer) noexcept
+     const auto delay = min(static_cast<size_t>(impl.initialDelay_), buffer.getNumFrames());
+     auto delayed_buffer = buffer.subspan(delay);
+     impl.initialDelay_ -= static_cast<int>(delay);
++    impl.glideWait_ = max(0, impl.glideWait_ - static_cast<int>(delay)); // DAW
+ 
+     { // Fill buffer with raw data
+         ScopedTiming logger { impl.dataDuration_ };
+@@ -1154,7 +1187,7 @@ bool Voice::Impl::panEnvelopes(absl::Span<float> pan, absl::Span<float> width, a
+         }
+         return mod.constant;
+     };
+-    const bool constantPan = envelope(pan, region_->pan, panTarget_);
++    const bool constantPan = envelope(pan, region_->pan + note_.pan, panTarget_);
+     const bool constantWidth = envelope(width, region_->width, widthTarget_);
+     const bool constantPosition = envelope(position, region_->position, positionTarget_);
+     return constantPan && (!stereo || (constantWidth && constantPosition));
+@@ -2521,7 +2554,78 @@ bool Voice::Impl::pitchEnvelope(absl::Span<float> pitchSpan) noexcept
+     if (mod)
+         add<float>(mod.span(numFrames), pitchSpan);
+ 
+-    return constantBend && copied && mod.constant;
++    const bool constantNote = addNotePitch(pitchSpan);
++    return constantBend && copied && mod.constant && constantNote;
++}
++
++bool Voice::Impl::addNotePitch(absl::Span<float> pitchSpan) noexcept
++{
++    const HostShape& shape = resources_.getSynthConfig().hostShape;
++    const bool gliding = glideFrames_ > 0;
++    const int numFrames = static_cast<int>(pitchSpan.size());
++
++    if (gliding) {
++        for (float& cents : pitchSpan) {
++            if (glideWait_ > 0)
++                --glideWait_;
++            else if (glideFrames_ > 0) {
++                noteCents_ += noteStep_;
++                if (--glideFrames_ == 0)
++                    noteCents_ = noteTarget_;
++            }
++            cents += static_cast<float>(noteCents_);
++        }
++    } else if (noteCents_ != 0.0) {
++        for (float& cents : pitchSpan)
++            cents += static_cast<float>(noteCents_);
++    }
++
++    const double secondsPerFrame = 1.0 / sampleRate_;
++    const bool bending = shape.fromCents != shape.toCents;
++
++    if (bending) {
++        // Counted from the end of the block, because a voice can start in its middle
++        const float step = (shape.toCents - shape.fromCents) / static_cast<float>(max(numFrames, samplesPerBlock_));
++        for (int i = 0; i < numFrames; ++i)
++            pitchSpan[i] += shape.toCents - step * static_cast<float>(numFrames - 1 - i);
++    } else if (shape.toCents != 0.0f) {
++        for (float& cents : pitchSpan)
++            cents += shape.toCents;
++    }
++
++    if (shape.vibratoCents > 0.0f) {
++        constexpr double startsAfter = 0.2, growsFor = 0.5;
++        for (float& cents : pitchSpan) {
++            const double depth = clamp((vibratoAge_ - startsAfter) / growsFor, 0.0, 1.0);
++            cents += static_cast<float>(depth * shape.vibratoCents * std::sin(2.0 * 3.14159265358979 * vibratoPhase_));
++            vibratoAge_ += secondsPerFrame;
++            vibratoPhase_ += shape.vibratoHertz * secondsPerFrame;
++        }
++        vibratoPhase_ -= std::floor(vibratoPhase_);
++        return false;
++    }
++
++    vibratoAge_ += numFrames * secondsPerFrame;
++    return !gliding && !bending;
++}
++
++void Voice::glide(int delay, int id, float cents, float seconds) noexcept
++{
++    Impl& impl = *impl_;
++    if (impl.state_ != State::playing || impl.note_.id != id)
++        return;
++
++    impl.glideWait_ = max(0, delay);
++    impl.glideFrames_ = max(1, static_cast<int>(seconds * impl.sampleRate_));
++    impl.noteTarget_ = cents;
++    impl.noteStep_ = (cents - impl.noteCents_) / impl.glideFrames_;
++}
++
++void Voice::cut(int delay, int id) noexcept
++{
++    Impl& impl = *impl_;
++    if (impl.state_ == State::playing && (id == 0 || impl.note_.id == id))
++        impl.off(delay, true);
+ }
+ 
+ void Voice::Impl::resetSmoothers() noexcept
+diff --git a/src/sfizz/Voice.h b/src/sfizz/Voice.h
+index 9ca6da0f..089a3895 100644
+--- a/src/sfizz/Voice.h
++++ b/src/sfizz/Voice.h
+@@ -179,6 +179,12 @@ public:
+      * @param pitch
+      */
+     void registerTempo(int delay, float secondsPerQuarter) noexcept;
++
++    /** DAW: moves the pitch that was added to a note, if this voice belongs to it. */
++    void glide(int delay, int id, float cents, float seconds) noexcept;
++
++    /** DAW: fades it out quickly if it belongs to this note, or to any if the id is 0. */
++    void cut(int delay, int id) noexcept;
+     /**
+      * @brief Checks if the voice should be offed by another starting in the group specified.
+      * This will trigger the release if true.
+diff --git a/src/sfizz/sfizz.cpp b/src/sfizz/sfizz.cpp
+index 7a300a3a..d4324b9e 100644
+--- a/src/sfizz/sfizz.cpp
++++ b/src/sfizz/sfizz.cpp
+@@ -5,6 +5,7 @@
+ // If not, contact the sfizz maintainers at https://github.com/sfztools/sfizz
+ 
+ #include "Synth.h"
++#include "SynthConfig.h"
+ #include "Messaging.h"
+ #include "sfizz.hpp"
+ #include "sfizz_private.hpp"
+@@ -434,6 +435,36 @@ sfz::Sfizz::CallbackBreakdown sfz::Sfizz::getCallbackBreakdown() noexcept
+     return breakdown;
+ }
+ 
++void sfz::Sfizz::setNextNote(const NoteDetail& detail) noexcept
++{
++    synth->synth.getResources().getSynthConfig().nextNote = detail;
++}
++
++void sfz::Sfizz::glideNote(int delay, int id, float cents, float seconds) noexcept
++{
++    synth->synth.glideNote(delay, id, cents, seconds);
++}
++
++void sfz::Sfizz::cutNote(int delay, int id) noexcept
++{
++    synth->synth.cutNote(delay, id);
++}
++
++void sfz::Sfizz::setHostShape(const HostShape& shape) noexcept
++{
++    synth->synth.getResources().getSynthConfig().hostShape = shape;
++}
++
++void sfz::Sfizz::seedRandom(unsigned value) noexcept
++{
++    Random::randomGenerator.seed(value);
++}
++
++void sfz::Sfizz::restart() noexcept
++{
++    synth->synth.restart();
++}
++
+ void sfz::Sfizz::allSoundOff() noexcept
+ {
+     synth->synth.allSoundOff();

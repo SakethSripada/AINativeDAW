@@ -1,6 +1,7 @@
 #include "ui/devices/GenericView.h"
 #include "ui/devices/eq/EqView.h"
 #include "ui/devices/plugins/PluginView.h"
+#include "ui/devices/sampled/InstrumentView.h"
 #include "ui/devices/views/Bass808View.h"
 #include "ui/devices/views/CompressorView.h"
 #include "ui/devices/views/CrushView.h"
@@ -29,6 +30,7 @@ std::unique_ptr<DeviceView> createDeviceView (Workspace& workspace, const Device
     const auto type = item.type;
     if (type == "eq") return std::make_unique<EqView> (std::move (device));
     if (type == "sampler") return std::make_unique<SamplerView> (std::move (device));
+    if (type == "instrument") return std::make_unique<InstrumentView> (std::move (device));
     if (type == "bass808") return std::make_unique<Bass808View> (std::move (device));
     if (type == "compressor") return std::make_unique<CompressorView> (std::move (device));
     if (type == "drum") return std::make_unique<DrumView> (std::move (device));

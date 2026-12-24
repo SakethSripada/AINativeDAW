@@ -1,0 +1,17 @@
+chain
+category = bass pluck
+character = dirty bright hard
+genres = hiphop dnb garage
+tags = electric guitar rock
+macro1 = Tone: instrument.tone -80%..40%
+macro5 = Dirt: saturator.drive 2dB..24dB
+
+[instrument]
+sound = core-guitars/Picked Bass
+voicing = Mono
+glideTime = 20ms
+tune = -6ct
+
+[saturator]
+curve = Tube
+drive = 14dB

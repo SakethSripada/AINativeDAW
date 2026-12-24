@@ -4,6 +4,7 @@
 #include "devices/Catalog.h"
 #include "library/PresetWords.h"
 #include "notation/Pitch.h"
+#include "sampled/Packs.h"
 #include <cmath>
 #include <ctime>
 #include <map>
@@ -134,11 +135,15 @@ std::vector<std::string> problemsOf (const Preset& p)
             const auto index = indexOf (*device, setting);
             if (! seen.insert (setting).second)                                 problems.push_back (names[i] + "." + setting + " is there twice");
             if (! index && setting == "sample")                                 continue;
+
             if (const auto text = textOf (*device, setting))
             {
+                // Whether a sound pack is there says nothing about the preset.
+                if (device->data()[*text].kind == dsp::DataInfo::Kind::installed) continue;
                 if (const auto data = prepared (*device, *text, value); ! data) problems.push_back (names[i] + "." + data.error().message);
                 continue;
             }
+
             if (! index)                                                        problems.push_back (names[i] + " has no " + setting);
             else if (auto v = valueOf (device->parameters()[*index], value); ! v) problems.push_back (names[i] + "." + v.error().message);
         }
@@ -165,6 +170,22 @@ std::vector<std::string> problemsOf (const Preset& p)
         }
 
     return problems;
+}
+
+std::string missingSound (const Preset& p)
+{
+    const auto check = [] (const std::string& type, const presets::Settings& settings) -> std::string
+    {
+        const auto device = devices::findType (type)->create();
+        for (auto& [setting, value] : settings)
+            if (const auto index = textOf (*device, setting); index && device->data()[*index].kind == dsp::DataInfo::Kind::installed)
+                if (const auto sound = sampled::findSound (value); ! sound) return sound.error().message;
+        return {};
+    };
+
+    auto missing = check (p.device, p.settings);
+    for (auto& d : p.following) if (missing.empty()) missing = check (d.type, d.settings);
+    return missing;
 }
 
 //==============================================================================

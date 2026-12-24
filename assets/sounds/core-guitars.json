@@ -1,0 +1,51 @@
+{
+  "name": "Guitars and basses",
+  "version": "1",
+  "sources": {
+    "nylon": {
+      "repository": "freepats/spanish-classical-guitar", "commit": "6f4eb1b092acc88f5448cea1a0001bd07b971af8", "licence": "CC0-1.0", "licenceFile": "LICENSE",
+      "work": "FreePats Spanish classical guitar", "author": "FreePats project"
+    },
+    "steel": {
+      "repository": "sfzinstruments/Discord-SFZ-GM-Bank", "commit": "7a9c478fe331f94f246d33332f0adedb25bbbe27", "licence": "CC0-1.0", "licenceFile": "Discord GM/Melodic/026-Acoustic Guitar (steel).sfz",
+      "work": "GM Acoustic Guitar, 2017 Martin HD28", "author": "Jeff Learman"
+    },
+    "ukulele": {
+      "repository": "freepats/ukulele1", "commit": "86d345f6f7b79a106ace98eca0da19b087786dba", "licence": "CC0-1.0", "licenceFile": "LICENSE.txt",
+      "work": "FreePats ukulele 1", "author": "FreePats project"
+    },
+    "bass": {
+      "repository": "freepats/electric-bass-YR", "commit": "8dcb7ea9116f417273ef8c030d15e7b3aa654301", "licence": "CC0-1.0", "licenceFile": "LICENSE.txt",
+      "work": "FreePats electric bass YR", "author": "Andrea Biasior, FreePats project"
+    }
+  },
+  "sounds": [
+    {
+      "name": "Nylon Guitar", "short": "nylon", "category": "guitar", "words": "acoustic classical spanish fingers", "recipe": "multisample", "source": "nylon",
+      "files": "samples/(?P<note>[A-G]#?\\d)\\.flac", "reach": [10, 20],
+      "settings": "amp_veltrack=70 ampeg_release=0.35 ampeg_attack=0.001 fil_type=lpf_1p cutoff=2600 fil_veltrack=4500"
+    },
+    {
+      "name": "Steel Guitar", "short": "steel", "category": "guitar", "words": "acoustic folk strings bright", "recipe": "multisample", "source": "steel",
+      "files": "Discord GM/Melodic/026-Acoustic Guitar \\(steel\\)/MartinGM2_(?P<key>\\d+)_.*_1\\.wav", "reach": [16, 17], "evenness": 0.5,
+      "settings": "amp_veltrack=70 ampeg_release=0.35 ampeg_attack=0.001 fil_type=lpf_1p cutoff=2600 fil_veltrack=4500"
+    },
+    {
+      "name": "Ukulele", "short": "ukulele", "category": "guitar", "words": "acoustic small happy pop", "recipe": "multisample", "source": "ukulele",
+      "files": "samples/(?P<note>[A-G]#?\\d)\\.flac", "reach": [24, 16],
+      "settings": "amp_veltrack=70 ampeg_release=0.25 ampeg_attack=0.001 fil_type=lpf_1p cutoff=3000 fil_veltrack=4500"
+    },
+    {
+      "name": "Finger Bass", "short": "finger", "category": "bass", "words": "electric warm soul funk", "recipe": "multisample", "source": "bass",
+      "files": "samples/finger/(?P<note>[A-G]#?)\\.flac", "reach": [7, 33],
+      "keys": { "E": 28, "F": 29, "F#": 30, "G": 31, "G#": 32, "A": 33, "A#": 34, "B": 35, "C": 36, "C#": 37, "D": 38, "D#": 39 },
+      "settings": "amp_veltrack=65 ampeg_release=0.12 ampeg_attack=0.001 fil_type=lpf_1p cutoff=1400 fil_veltrack=5000"
+    },
+    {
+      "name": "Picked Bass", "short": "picked", "category": "bass", "words": "electric rock bright plectrum", "recipe": "multisample", "source": "bass",
+      "files": "samples/pick/(?P<note>[A-G]#?2?)\\.flac", "reach": [7, 33],
+      "keys": { "E": 28, "F": 29, "F#": 30, "G": 31, "G#": 32, "A": 33, "A#": 34, "B": 35, "C": 36, "C#": 37, "D": 38, "D#": 39, "E2": 40 },
+      "settings": "amp_veltrack=65 ampeg_release=0.12 ampeg_attack=0.001 fil_type=lpf_1p cutoff=1800 fil_veltrack=5000"
+    }
+  ]
+}

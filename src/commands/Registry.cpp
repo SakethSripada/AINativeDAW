@@ -10,6 +10,7 @@
 #include "commands/SectionCommands.h"
 #include "commands/SendCommands.h"
 #include "commands/SongCommands.h"
+#include "commands/SoundCommands.h"
 #include "commands/TrackCommands.h"
 
 namespace daw::commands
@@ -27,6 +28,7 @@ const Registry& Registry::get()
         addNoteCommands (r);
         addDeviceCommands (r);
         addPresetCommands (r);
+        addSoundCommands (r);
         addSendCommands (r);
         addAutomationCommands (r);
         addSectionCommands (r);

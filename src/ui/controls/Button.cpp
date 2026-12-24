@@ -57,7 +57,7 @@ void Button::paintButton (juce::Graphics& g, bool isOver, bool isDown)
         g.setColour (textColour);
         const auto style = face == Face::cell ? TextStyle::small : isOn ? TextStyle::strong : TextStyle::body;
         drawText (g, label, style, icon == Icon::none ? content : isIconLast ? content.withTrimmedLeft (6) : content.withTrimmedRight (6),
-                  icon == Icon::none ? juce::Justification::centred : isIconLast ? juce::Justification::centredRight : juce::Justification::centredLeft);
+                  icon == Icon::none ? juce::Justification::centred : isIconLast && face != Face::solid ? juce::Justification::centredRight : juce::Justification::centredLeft);
     }
 }
 
