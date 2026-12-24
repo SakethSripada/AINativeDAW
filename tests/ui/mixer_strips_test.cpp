@@ -1,5 +1,6 @@
 #include "MixerShots.h"
 #include "engine/MixAnalysis.h"
+#include "ui/devices/ShownDevice.h"
 #include "ui/support/TrackMenu.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -207,6 +208,21 @@ TEST_CASE_METHOD (Strips, "a return with its effect and the sends to it are one 
     CHECK (types (added.number) == std::vector<std::string> { "delay" });
     CHECK (scene().track (3)->sends.back().to == added.number);
     CHECK (scene().track (1)->sends.size() == 2);
+}
+
+TEST_CASE_METHOD (Strips, "a reverb or an echo on a return starts fully wet, with a preset too, and elsewhere as usual", "[ui][mixer][sends]")
+{
+    run ("bus = track.add('Bus')\nsend.add(t1, to=bus, level=-12)");
+    const int bus = scene().trackList().back().number;
+    const auto on = "t" + juce::String (bus);
+    run ("device.add(" + on + ", 'reverb')\ndevice.add(" + on + ", 'delay')\ndevice.add(" + on + ", 'graindelay')\ndevice.add(" + on + ", 'convolution')\n"
+         "device.add(" + on + ", 'reverb', preset='Big Drum Room')\ndevice.add(" + on + ", 'saturator')");
+    const auto& chain = scene().devicesOn (bus);
+    REQUIRE (chain.size() == 6);
+    for (std::size_t i = 0; i < 5; ++i) { INFO (chain[i].type); CHECK (ShownDevice (view->state(), chain[i].number).value ("mix") == 100.0f); }
+
+    run ("device.add(t3, 'reverb')");
+    CHECK (ShownDevice (view->state(), scene().devicesOn (3)[0].number).value ("mix") == 20.0f);
 }
 
 TEST_CASE_METHOD (Strips, "the width of a strip is a Utility that the first turn adds", "[ui][mixer][width]")
