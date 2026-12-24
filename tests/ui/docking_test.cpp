@@ -98,7 +98,6 @@ TEST_CASE_METHOD (Docking, "with a view or an edge in the hand, undo takes that 
 {
     REQUIRE (session.canUndo());
     const auto revision = session.revision();
-    const auto before = text();
     dragTab (View::mixer, { 300, 300 }, false);
     auto& tabs = group (View::mixer).tabs();
     const auto dragged = text();
@@ -124,6 +123,20 @@ TEST_CASE_METHOD (Docking, "with a view or an edge in the hand, undo takes that 
 
     view->perform (Action::undo);                       // with empty hands it is the project's again
     CHECK (session.revision() != revision);
+
+    // Also when the project has nothing to undo.
+    while (session.canUndo()) REQUIRE (session.undo());
+    const auto canUndo = [this]
+    {
+        juce::ApplicationCommandInfo info ((int) Action::undo);
+        view->getCommandInfo ((int) Action::undo, info);
+        return (info.flags & juce::ApplicationCommandInfo::isDisabled) == 0;
+    };
+    CHECK_FALSE (canUndo());
+    drag (edge, { 100, 2 }, { 100, 62 }, left, false);
+    CHECK (canUndo());
+    view->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+    CHECK (group (View::song).getHeight() == height);
 }
 
 TEST_CASE_METHOD (Docking, "an edge in the hand lets go when the layout changes elsewhere", "[ui][docking]")
