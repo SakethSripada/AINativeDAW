@@ -20,21 +20,23 @@ that can be used.
 ## 1. Groundwork
 
 - [x] Interface with softer surfaces and less framing
-- [ ] Modulation of any value, also of plugins, by LFOs, envelopes, followers, steps and macros
-- [ ] Sounds made of a whole chain of devices, with macros
-- [ ] Curves, patterns and files as settings of devices, readable as text
-- [ ] Keyboards that sense pressure and position of each finger
-- [ ] Measuring a sound, so that agents and tests can tell whether it is what was asked for
-- [ ] Stretched audio that stays in time over a whole song
+- [x] Modulation of any value, also of plugins, by LFOs, envelopes, followers, steps and macros
+- [x] Sounds made of a whole chain of devices, with macros
+- [x] Curves, patterns and files as settings of devices, readable as text
+- [x] Keyboards that sense pressure and position of each finger
+- [x] Measuring a sound, so that tests can tell whether it is what was asked for
+- [x] Stretched audio that stays in time over a whole song
 
 ## 2. Sounds and writing
 
-- [ ] Synth: importing wavetables, drawn LFOs, a matrix without limits, and a library of presets
+- [ ] Synth: importing wavetables, drawn LFOs, a matrix without limits, and no DC (ten presets wait for it)
+- [ ] Per-note bend, pressure and timbre in patterns and recordings
 - [ ] Recorded instruments: piano, strings, brass, guitar, drum kits; SFZ and SF2 files
 - [ ] Multiband compressor, gate, transient shaper, de-esser, clipper, chorus, flanger and phaser
 - [ ] Swing and grooves, chords, strumming, flams, and MIDI files in and out
 - [ ] Arpeggiator, chord, scale and other effects on notes
-- [ ] Hearing presets in the browser before they are loaded
+- [ ] Hearing presets in the browser before they are loaded, and agents measuring a sound against another
+- [ ] Macros and modulators in the interface: knobs, dragging a source onto a setting, live values
 - [ ] Drawn patterns for the time gate
 
 ## 3. Voice, samples and a finished song
