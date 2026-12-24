@@ -199,3 +199,21 @@ TEST_CASE_METHOD (Fixture, "slice changes past the end of the sample are pointed
     CHECK (contains (notices.front(), "2 of these places are past the end"));
     CHECK (contains (notices.front(), "only 4s long"));
 }
+
+TEST_CASE_METHOD (Fixture, "more hits than there are keys are cut at the beats, and it says so", "[chop]")
+{
+    std::vector<float> audio (75 * 44100);
+    for (int hit = 0; hit < 300; ++hit)
+        for (int i = 0; i < 3000; ++i) audio[(std::size_t) (hit * 11025 + i)] += 0.6f * std::exp ((float) -i / 400.0f) * std::sin ((float) i * 0.2f);
+    const auto path = write ("many.wav", audio);
+    run ("song.tempo = 60; t = track.add('Loop'); c = audio.add(t, '" + path + "', at=1); c.follow = off");
+    const auto outcome = run ("p = audio.chop(c1)");
+    REQUIRE (outcome.notices.size() == 2);
+    CHECK (contains (outcome.notices.front(), "it is cut at the beats instead"));
+    CHECK (notesOf (session.project(), 2).size() == 75);
+    CHECK (notesOf (session.project(), 2).front().pitch == 36);
+
+    // What comes before the clip is one key below the first pad.
+    run ("clip.trim(c1, start=3); q = audio.chop(c1, by='1/4')");
+    CHECK (notesOf (session.project(), 3).front().pitch == 36);
+}

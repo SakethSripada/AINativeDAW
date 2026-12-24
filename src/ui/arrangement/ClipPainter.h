@@ -78,6 +78,7 @@ private:
         double ticksPerPixel = 0, scale = 0;
         Ticks start = 0, length = 0, fadeIn = 0, fadeOut = 0;
         juce::uint32 body = 0, mark = 0;
+        int fadeInCurve = 0, fadeOutCurve = 0;
         const Waveform* waveform = nullptr;
 
         auto operator<=> (const Wave&) const = default;

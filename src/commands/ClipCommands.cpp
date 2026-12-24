@@ -103,7 +103,7 @@ Result<Ok> ClipTrim::run (Transaction& t, const Args& a)
 {
     const auto clip = clips::find (t.project, a.clip.number);
     if (clip.number == 0) return missing (a.clip);
-    if (! a.start && ! a.end) return Error { "needs start or end" };
+    if (! a.start && ! a.end && ! a.over) return Error { "needs start or end" };
 
     const auto start = a.start ? t.project.toTicks (*a.start) : clip.start;
     const auto end = a.end ? t.project.toTicks (*a.end) : clip.end();
@@ -134,6 +134,34 @@ Result<Ok> ClipCutUnder::run (Transaction& t, const Args& a)
 {
     if (const auto found = clipsFor (t, a.clips); ! found) return found.error();
     return settleOver (t, a.clips, "cut");
+}
+
+Result<Ok> ClipCrossfade::run (Transaction& t, const Args& a)
+{
+    const auto found = clipsFor (t, a.clips);
+    if (! found) return found.error();
+    for (auto& c : *found) if (c.audio == nullptr) return Error { Ref { Kind::clip, c.number }.toString() + " has notes; only audio clips can be crossfaded" };
+    std::vector<int> numbers;
+    for (auto ref : a.clips) numbers.push_back (ref.number);
+
+    if (a.len)
+        for (int number : numbers)
+            for (auto& other : clips::all (t.project))
+            {
+                const auto clip = clips::find (t.project, number);
+                if (other.audio == nullptr || other.number == number || clips::ownerOf (t.project, other) != clips::ownerOf (t.project, clip)) continue;
+                const bool isAfter = std::abs (other.start - clip.end()) < clips::touching;
+                if (! isAfter && std::abs (clip.start - other.end()) >= clips::touching) continue;
+                const auto first = isAfter ? clip : clips::find (t.project, other.number), second = isAfter ? clips::find (t.project, other.number) : clip;
+                const auto half = a.len->from (t.project.bars(), second.start) / 2;
+                trimClip (t, first, first.start, first.end() + half);
+                trimClip (t, second, std::max<Ticks> (0, second.start - half), second.end());
+            }
+
+    crossfade (t, numbers);
+    const auto isFaded = [] (auto& c) { return c.audio->state.hasProperty (ids::fadesInOver) || c.audio->state.hasProperty (ids::fadesOutOver); };
+    if (std::ranges::none_of (clips::find (t.project, numbers), isFaded)) return Error { "these clips overlap no other audio on their track; give len to make clips that touch overlap" };
+    return Ok {};
 }
 
 Result<PatternRef> ClipUnique::run (Transaction& t, const Args& a)
@@ -197,6 +225,7 @@ void addClipCommands (Registry& r)
     r.add<ClipTrim>();
     r.add<ClipSplit>();
     r.add<ClipCutUnder>();
+    r.add<ClipCrossfade>();
     r.add<ClipUnique>();
     r.add<ClipDelete>();
     r.add<TakeFile>();

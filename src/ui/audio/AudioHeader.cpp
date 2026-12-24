@@ -73,6 +73,9 @@ void AudioHeader::update()
         key << ", plays in " << heard.name();
     }
 
+    if (const int cents = juce::roundToInt (state.reading.pitch * 100.0 + (state.analysis != nullptr ? state.analysis->tuning : 0.0)) % 100; found && std::min (std::abs (cents), 100 - std::abs (cents)) > 10)
+        key << ", between two keys";
+
     if (const auto found = daw::clips::find (state.workspace.session.project(), state.clip); found.audio != nullptr && found.audio->state.hasProperty (ids::restsFrozen))
         key = "Its track is frozen; unfreeze it to hear changes";
 

@@ -39,7 +39,7 @@ struct ArrangementState
     }
 
     /** For the commands that put clips somewhere. */
-    std::string over() const                       { return cutsBelow ? "cut" : "keep"; }
+    std::string over() const                       { return cutsBelow ? "cut" : "fade"; }
 
     int top() const                                 { return (int) std::lround (scrollY); }     // drawn on whole pixels
     Ticks step (Ticks bar) const                    { return gridAt (grid, axis, bar, notation::ticksPerBeat / 4); }

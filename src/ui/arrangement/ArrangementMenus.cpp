@@ -10,7 +10,7 @@ void ArrangementView::addClipChoices (juce::PopupMenu& menu)
 {
     menu.addSectionHeader ("When clips overlap");
     menu.addItem ("Cut the one below", true, state.cutsBelow, [this] { state.cutsBelow = true; rememberView(); });
-    menu.addItem ("Keep both", true, ! state.cutsBelow, [this] { state.cutsBelow = false; rememberView(); });
+    menu.addItem ("Keep both, and crossfade audio", true, ! state.cutsBelow, [this] { state.cutsBelow = false; rememberView(); });
     menu.addSectionHeader ("When clips are moved or copied");
     menu.addItem ("Automation goes along", true, state.movesAutomation, [this] { state.movesAutomation = true; rememberView(); });
     menu.addItem ("Automation stays", true, ! state.movesAutomation, [this] { state.movesAutomation = false; rememberView(); });
@@ -91,6 +91,7 @@ juce::PopupMenu ArrangementView::clipMenu (int clip, Ticks at)
         });
     }
     else add ("Rename pattern", {}, Icon::pencil, [this, number] { askForPatternName (number); });
+    add ("Bounce to a new track", {}, Icon::waveform, [this, clip] { workspace.render ("Bounce clip", "clip.bounce(c" + juce::String (clip) + ")"); });
     menu.addSeparator();
     add ("Bounce to a new track", {}, Icon::waveform, [this] { actions.bounce (true); });
     if (actions.canHandOver()) add ("Hand over from the first to the second", {}, Icon::none, [this] { actions.handOver(); });

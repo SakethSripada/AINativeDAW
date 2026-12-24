@@ -11,7 +11,7 @@
 namespace daw::commands
 {
 inline constexpr std::string_view automationDoc = "on takes along what the automation of their track does during them, and leaves it still where they were";
-inline constexpr std::string_view overDoc = "cut takes away what others on the track play below it; keep, which is usual, lets both play";
+inline constexpr std::string_view overDoc = "cut takes away what others on the track play below it; fade crossfades audio that overlaps; keep, which is usual, lets both play";
 
 /** An audio clip may stop short of what was asked. */
 void trimClip (Transaction&, const clips::Clip&, notation::Ticks start, notation::Ticks end);
@@ -29,6 +29,10 @@ void cropPattern (Transaction&, int clip);
 struct Shift { notation::Ticks distance = 0; bool isCopy = false; int times = 1; notation::Ticks every = 0; };
 void takeAutomationAlong (Transaction&, const std::vector<clips::Clip>&, const Shift&);
 
-/** Does what the argument `over` says with what these clips lie over: keep or cut. */
+/** Crossfades every two audio clips on a track of which one begins during the other and outlasts it, at equal power, and
+    takes back the fades of crossfades that are over. */
+void crossfade (Transaction&, const std::vector<int>& clips);
+
+/** Does what the argument `over` says with what these clips lie over: keep, cut or fade. */
 Status settleOver (Transaction&, const std::vector<ClipRef>&, const std::optional<std::string>& over);
 }

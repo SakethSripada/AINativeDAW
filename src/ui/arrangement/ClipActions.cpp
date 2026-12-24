@@ -155,6 +155,15 @@ juce::String ClipActions::scriptFor (const Copied& c, const juce::String& name, 
     return script;
 }
 
+/** What clips that were put somewhere by a script do to others there. */
+juce::String ClipActions::settled (const juce::StringArray& names) const
+{
+    if (state.cutsBelow) return "clip.cutUnder([" + names.joinIntoString (", ") + "])\n";
+    juce::String script;
+    for (auto& name : names) script << "clip.trim(" << name << ", over=fade)\n";
+    return script;
+}
+
 void ClipActions::paste()
 {
     const auto at = workspace.scene.bars().snap (workspace.transport.position(), state.step (workspace.scene.bar()));
@@ -173,7 +182,7 @@ void ClipActions::paste()
     }
 
     if (script.isEmpty()) return workspace.report ({ "the tracks or patterns of the copied clips have been deleted" });
-    if (state.cutsBelow) script << "clip.cutUnder([" << names.joinIntoString (", ") << "])\n";
+    script << settled (names);
     if (const auto done = workspace.run ("Paste clips", script)) select (*done);
 }
 
@@ -211,7 +220,7 @@ void ClipActions::resize (Ticks by)
         }
 
     if (script.isEmpty()) return;
-    if (state.cutsBelow) script << "clip.cutUnder([" << names.joinIntoString (", ") << "])\n";
+    script << settled (names);
     workspace.run ("Resize clips", script);
 }
 

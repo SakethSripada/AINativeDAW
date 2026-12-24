@@ -225,6 +225,8 @@ audio.pin(c4, at=2.05s, beat=5)                           # this moment of the f
 audio.recount(c4, by=half)                                # 140 is really 70
 audio.normalize(c4)
 audio.split(c4, into=hits)                                # tones and hits, or center: the middle and the sides, on two tracks
+clip.move(c5, to=9, over=fade)                            # over the end of c4: crossfaded, also when it moves again
+clip.crossfade([c4, c5], len=1)                           # the same for clips that only touch
 clip.bounce(c4)                                           # as audio with the track's effects, on a new track
 t1.frozen = on                                            # plays from a recording of itself
 track.render([t1, t2], bars=5..9)                         # several tracks as one clip

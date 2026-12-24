@@ -28,7 +28,7 @@ void AudioCanvas::clipChanged()
     const auto* c = AudioState::selectedClip (workspace());
     const int number = c != nullptr ? c->number : 0;
     if (number != state.clip) needsFit = true;
-    state.read (number, keep);
+    state.read (number, timeline.current() != nullptr ? keep : AudioState::Keep::sound);       // moved from elsewhere, it is still what is looked at
     if (std::exchange (needsFit, false) && ! state.file.empty() && getWidth() > 0) zoomToPart();
     else if (state.file.empty()) needsFit = true;
     updateLimits();

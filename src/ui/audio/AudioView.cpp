@@ -33,6 +33,9 @@ ValueSpec specFor (juce::String name, juce::NormalisableRange<double> range, dou
     return spec;
 }
 
+/** Dragged, a pitch goes from key to key, and by cents with Shift. */
+double pitchFor (double v, bool isDragged, juce::ModifierKeys mods)     { return isDragged && ! mods.isShiftDown() ? std::round (v) : v; }
+
 /** Turned halfway, the knob is at the middle. */
 juce::NormalisableRange<double> rangeAround (double low, double middle, double high)
 {
@@ -186,6 +189,7 @@ void AudioView::add (const char* property, commands::Unit unit, juce::String nam
     s.knob.onChange = [this, &s] (double v)
     {
         if (state.item() == nullptr || ! change) return;
+        if (juce::StringRef (s.property) == juce::StringRef ("pitch")) v = pitchFor (v, s.knob.isMouseButtonDown(), juce::ModifierKeys::currentModifiers);
         if (const auto done = change->update ({ { { Kind::clip, state.clip }, s.property, commands::printNumber (rounded (v, s.unit), s.unit) } }); ! done) workspace.report (done.error());
     };
 }

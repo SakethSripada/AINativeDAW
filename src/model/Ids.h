@@ -83,6 +83,8 @@ inline const juce::Identifier stretch     { "dawStretch" };      // drums, voice
 inline const juce::Identifier handOver    { "dawHandOver" };     // on the equalizer of a handover; see MashupCommands
 inline const juce::Identifier isFreeze    { "dawIsFreeze" };     // plays in place of what the track has; see RenderCommands
 inline const juce::Identifier sendsMuted  { "dawSendsMuted" };   // on a send, while only what it goes to is rendered
+inline const juce::Identifier fadesInOver  { "dawFadesInOver" };     // the fade of a clip is that of a crossfade, and goes with it
+inline const juce::Identifier fadesOutOver { "dawFadesOutOver" };
 inline const juce::Identifier isFrozen    { "dawIsFrozen" };     // on the track
 inline const juce::Identifier restsFrozen { "dawRestsFrozen" };  // on clips and devices that a frozen track goes without
 inline const juce::Identifier loops       { "dawLoops" };

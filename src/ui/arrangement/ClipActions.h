@@ -53,6 +53,7 @@ private:
 
     std::vector<const ClipItem*> selected() const;
     std::vector<ClipRef> refs() const;
+    juce::String settled (const juce::StringArray& names) const;
     void copy();
     void paste();
     juce::String scriptFor (const Copied&, const juce::String& name, Ticks at) const;

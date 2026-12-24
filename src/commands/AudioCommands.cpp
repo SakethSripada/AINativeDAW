@@ -108,9 +108,14 @@ std::vector<PropertyInfo> makeProperties()
         [] (const Project& p, Ref ref) { return readingAt (p, ref).offset; },
         [] (Transaction& t, Ref ref, double seconds) { changeReading (t, ref, [=] (Reading& r) { r.offset = seconds; }); }));
 
-    list.push_back (toggleProperty (Kind::clip, "loop", "Start the file again when the clip is longer",
+    list.push_back (toggleProperty (Kind::clip, "loop", "Start again when the clip is longer: the part of the file that it plays now, in whole bars if it follows",
         [] (const Project& p, Ref ref) { return readingAt (p, ref).loops; },
-        [] (Transaction& t, Ref ref, bool on) { changeReading (t, ref, [=] (Reading& r) { r.loops = on; }); }));
+        [] (Transaction& t, Ref ref, bool on) { changeReading (t, ref, [&] (Reading& r)
+        {
+            if (on && ! r.loops && r.loopFrom <= 0 && r.loopTo <= 0)
+                std::tie (r.loopFrom, r.loopTo) = audioclips::partToLoop (clipAt (t.project, ref), notation::toBeats (t.project.bars().at (clips::find (t.project, ref.number).start).meter.bar()));
+            r.loops = on;
+        }); }));
 
     list.push_back (toggleProperty (Kind::clip, "follow", "Stretch the file from its own tempo to the song's. Finds that tempo, if there is one, when nobody has said it",
         [] (const Project& p, Ref ref) { return readingAt (p, ref).followsTempo; },

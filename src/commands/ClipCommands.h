@@ -97,6 +97,24 @@ struct ClipCutUnder
     static Result<Out> run (Transaction&, const Args&);
 };
 
+struct ClipCrossfade
+{
+    static constexpr std::string_view id = "clip.crossfade";
+    static constexpr std::string_view doc = "Fade audio clips that overlap on a track into each other, at equal power. With len, clips that only touch are made to overlap by that much first, "
+                                            "as far as their files go on. Moving a clip with over=fade keeps its crossfades right.";
+    static constexpr std::string_view example = "t = track.add('Take'); a = audio.add(t, '/samples/song.wav', at=1); b = clip.split(a, at=3); clip.crossfade([a, b], len=1)";
+
+    struct Args { std::vector<ClipRef> clips; std::optional<Beats> len; };
+    using Out = Ok;
+
+    static constexpr auto args = std::tuple {
+        arg ("clips", &Args::clips, "Audio clips, whose neighbors take part as well"),
+        arg ("len",   &Args::len,   "Length of the overlap for clips that touch")
+    };
+
+    static Result<Out> run (Transaction&, const Args&);
+};
+
 struct ClipUnique
 {
     static constexpr std::string_view id = "clip.unique";

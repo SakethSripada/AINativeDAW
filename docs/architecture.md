@@ -99,6 +99,12 @@ so moving, trimming and looping a clip needs no new one; where the song's tempo 
 file holds the clip as it is played. Until a file is there, the engine stretches while it plays. Exports wait
 for the files. Raise `madeLike` in `StretchedFile.cpp` when the same order should sound different.
 
+**Edges and crossfades.** A clip that begins or ends in the middle of a sound fades for a moment when it is played, unless
+the clip beside it goes on there (`audioclips::edgeFades`, asked for by the engine through `EngineBehaviour::getFades` from our
+patch). Nothing of that is stored, so it stays right when clips move. A crossfade is stored: two fades as long as the overlap,
+marked with `ids::fadesInOver` and `ids::fadesOutOver`, which `crossfade` (`ClipEdits.h`) sets again or takes back whenever clips
+are put somewhere with `over=fade`.
+
 **Rendering tracks.** `renderTracks` (`src/engine/TrackRender.h`) renders a copy of the project and listens
 before the devices of a track, after them, or after its fader and groups. `track.render`, `clip.bounce` and
 `track.frozen` use it. A frozen track (`ids::isFrozen`) has one clip with its sound (`ids::isFreeze`), and what rests is

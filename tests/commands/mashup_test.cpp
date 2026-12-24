@@ -152,3 +152,14 @@ TEST_CASE_METHOD (Fixture, "a handover is on the bars of a song whose meter chan
     CHECK (bars.startOf (bars.barAt (end)) == end);
     CHECK (bars.barAt (end) - bars.barAt (start) == 2);
 }
+
+TEST_CASE_METHOD (Fixture, "clips without notes leave a song free to take the tempo of a mix", "[mashup]")
+{
+    const auto one = write ({ .tempo = 104, .bars = 12, .seed = 3 }, "one.wav"), two = write ({ .tempo = 98, .bars = 12, .seed = 8 }, "two.wav");
+    run ("song.tempo = 140; k = track.add('Kick'); clip.add(k, at=1, len=1bar)");
+    run ("mashup.make(['" + one + "', '" + two + "'])");
+    CHECK (std::stod (valueOf ("song.tempo")) < 110);
+    REQUIRE (session.undo());
+    run ("n = clip.add(t1, at=3, notes='1'); mashup.make(['" + one + "', '" + two + "'])");
+    CHECK (valueOf ("song.tempo") == "140bpm");
+}

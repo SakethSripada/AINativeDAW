@@ -71,6 +71,13 @@ public:
         return wave != nullptr ? audioclips::temposOf (*wave) : std::vector<te::tempo::TempoChange> {};
     }
 
+    std::optional<std::pair<te::TimeDuration, te::TimeDuration>> getFades (te::AudioClipBase& clip) override
+    {
+        const auto* wave = dynamic_cast<const te::WaveAudioClip*> (&clip);
+        const auto edges = wave != nullptr ? audioclips::edgeFades (*wave) : std::pair (0.0, 0.0);
+        return std::pair (std::max (clip.getFadeIn(), te::TimeDuration::fromSeconds (edges.first)), std::max (clip.getFadeOut(), te::TimeDuration::fromSeconds (edges.second)));
+    }
+
     std::optional<StretchedAudio> getStretchedAudio (te::AudioClipBase& clip, bool isForRendering) override
     {
         auto* wave = dynamic_cast<te::WaveAudioClip*> (&clip);

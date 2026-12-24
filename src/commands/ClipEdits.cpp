@@ -1,4 +1,6 @@
 #include "ClipEdits.h"
+#include "model/AudioClips.h"
+#include "model/SongTime.h"
 #include <algorithm>
 #include <map>
 
@@ -108,13 +110,52 @@ void cropPattern (Transaction& t, int number)
     t.changed (pattern, "len", notation::printTicks (pass), notation::printTicks (clip.length));
 }
 
+void crossfade (Transaction& t, const std::vector<int>& numbers)
+{
+    auto& p = t.project;
+    const auto all = clips::all (p);
+    const auto isChosen = [&] (const clips::Clip& c) { return std::ranges::find (numbers, c.number) != numbers.end(); };
+    const auto secondsBetween = [&] (Ticks from, Ticks to) { return songtime::toTime (p.edit(), to) - songtime::toTime (p.edit(), from); };
+
+    /** The overlap with a clip that this one follows, or that follows it. */
+    const auto overlapOf = [&] (const clips::Clip& clip, bool isOut) -> std::pair<te::TimeDuration, bool>
+    {
+        for (auto& other : all)
+        {
+            if (other.audio == nullptr || other.number == clip.number || clips::ownerOf (p, other) != clips::ownerOf (p, clip) || other.mute || clip.mute) continue;
+            const auto& first = isOut ? clip : other;
+            const auto& second = isOut ? other : clip;
+            if (first.start < second.start && first.end() - second.start >= clips::touching && first.end() < second.end())
+                return { secondsBetween (second.start, first.end()), isChosen (clip) || isChosen (other) };
+        }
+        return {};
+    };
+
+    for (auto& clip : all)
+        if (clip.audio != nullptr)
+            for (const bool isOut : { false, true })
+            {
+                auto& audio = *clip.audio;
+                const auto& mark = isOut ? ids::fadesOutOver : ids::fadesInOver;
+                const auto [overlap, isWanted] = overlapOf (clip, isOut);
+                const bool isFaded = audio.state.hasProperty (mark), isOver = isFaded && overlap <= te::TimeDuration();
+                if (! isOver && ! (overlap > te::TimeDuration() && (isWanted || isFaded))) continue;
+
+                if (isOut) { audio.setFadeOut (overlap); audio.setFadeOutType (isOver ? te::AudioFadeCurve::linear : te::AudioFadeCurve::convex); }
+                else       { audio.setFadeIn (overlap);  audio.setFadeInType (isOver ? te::AudioFadeCurve::linear : te::AudioFadeCurve::convex); }
+                if (isOver) audio.state.removeProperty (mark, &p.undo()); else audio.state.setProperty (mark, true, &p.undo());
+                t.changed ({ Kind::clip, clip.number }, isOut ? "fadeOut" : "fadeIn");
+            }
+}
+
 Status settleOver (Transaction& t, const std::vector<ClipRef>& refs, const std::optional<std::string>& over)
 {
     if (! over || *over == "keep") return Ok {};
-    if (*over != "cut") return Error { "over is cut or keep" };
+    if (*over != "cut" && *over != "fade") return Error { "over is cut, fade or keep" };
 
     std::vector<int> numbers;
     for (auto ref : refs) numbers.push_back (ref.number);
+    if (*over == "fade") { crossfade (t, numbers); return Ok {}; }
     const auto winners = clips::find (t.project, numbers);
 
     std::map<int, std::vector<Part>> covered;       // by track
