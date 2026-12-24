@@ -24,7 +24,8 @@ struct Fixture : test::EngineFixture
     juce::File put (const char* name) const
     {
         const auto file = folder.getChildFile (name);
-        REQUIRE (juce::File (DAW_TEST_CLAP).copyFileTo (file));
+        const juce::File plugin (DAW_TEST_CLAP);
+        REQUIRE ((plugin.isDirectory() ? plugin.copyDirectoryTo (file) : plugin.copyFileTo (file)));
         return file;
     }
 
@@ -69,6 +70,13 @@ TEST_CASE_METHOD (Fixture, "a scan survives plugins that crash, hang or are dama
     CHECK ((int) reasons["noise"] == (int) Blocked::Reason::unusable);
     CHECK ((int) reasons["empty"] == (int) Blocked::Reason::unusable);
 
+    // With what the system says about it, which differs from one to the next.
+    for (auto& b : library.blocked())
+    {
+        UNSCOPED_INFO (b.name << ": " << b.explanation());
+        if (b.name == "noise" || b.name == "fussy") CHECK (b.detail.isNotEmpty());
+    }
+
     SECTION ("nothing is examined twice until its file changes")
     {
         const auto before = juce::Time::getMillisecondCounter();
@@ -81,7 +89,7 @@ TEST_CASE_METHOD (Fixture, "a scan survives plugins that crash, hang or are dama
 
     SECTION ("a blocked plugin can be tried again")
     {
-        REQUIRE (juce::File (DAW_TEST_CLAP).copyFileTo (folder.getChildFile ("mended.clap")));
+        put ("mended.clap");
         CHECK_FALSE (library.unblock ("e"));                    // could be several
         CHECK (library.unblock ("fussy"));
         CHECK (library.blocked().size() == 4);
@@ -102,7 +110,7 @@ TEST_CASE_METHOD (Fixture, "plugins that were uninstalled go, and a search in th
     library.setUserFolders (juce::FileSearchPath (folder.getFullPathName()));
     scan();
     REQUIRE (names().size() == 2);
-    REQUIRE (file.deleteFile());
+    REQUIRE (file.deleteRecursively());
 
     int news = 0;
     struct Listener final : juce::ChangeListener { int& count; explicit Listener (int& c) : count (c) {} void changeListenerCallback (juce::ChangeBroadcaster*) override { ++count; } } listener { news };
@@ -207,6 +215,13 @@ TEST_CASE_METHOD (Fixture, "a plugin that took the program down isn't loaded aga
         const LoadGuard guard (*engine, tone);
         CHECK (LoadGuard::takeCulprits (*engine).empty());
         CHECK (notes.getNumberOfChildFiles (juce::File::findFiles, "*.xml") == 1);
+
+        // The next program with the same number leaves a note alone that nobody has read yet.
+        const auto number = notes.findChildFiles (juce::File::findFiles, false, "*.xml")[0].getFileName().upToFirstOccurrenceOf ("-", false, false);
+        REQUIRE (notes.getChildFile (number + "-1.xml").replaceWithText (note));
+        { const LoadGuard again (*engine, tone); }
+        CHECK (notes.getChildFile (number + "-1.xml").loadFileAsString() == note);
+        notes.getChildFile (number + "-1.xml").deleteFile();
     }
 
     REQUIRE (next.blocked().size() == 1);

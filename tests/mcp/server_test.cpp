@@ -12,6 +12,7 @@
  #include <fcntl.h>
  #include <sys/socket.h>
  #include <sys/stat.h>
+ #include <sys/un.h>
 #endif
 
 using namespace daw::mcp;
@@ -237,11 +238,12 @@ TEST_CASE_METHOD (Fixture, "programs that the application starts don't get its s
     REQUIRE (start (server) == "");
     int listening = 0;
 
+    // Not every system says which sockets listen, but all say where one is bound.
     for (int handle = 3; handle < 256; ++handle)
     {
-        int listens = 0;
-        socklen_t size = sizeof (listens);
-        if (getsockopt (handle, SOL_SOCKET, SO_ACCEPTCONN, &listens, &size) != 0 || listens == 0) continue;
+        sockaddr_un bound {};
+        socklen_t size = sizeof (bound);
+        if (getsockname (handle, reinterpret_cast<sockaddr*> (&bound), &size) != 0 || bound.sun_family != AF_UNIX || address != bound.sun_path) continue;
         ++listening;
         CHECK ((fcntl (handle, F_GETFD) & FD_CLOEXEC) != 0);
     }

@@ -28,6 +28,7 @@ struct Blocked
     juce::String name, file, format;
     Reason reason = Reason::crashed;
     juce::Time since;
+    juce::String detail {};                             // what the system said about it, if it said something
 
     /** "crashed while it was examined". */
     std::string explanation() const;
@@ -136,6 +137,7 @@ private:
         std::optional<Blocked::Reason> problem;
         juce::Time when;
         juce::StringArray plugins;                      // the identifiers of what is in it
+        juce::String detail {};                         // of the problem
     };
 
     te::Engine& engine;

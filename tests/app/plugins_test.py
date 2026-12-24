@@ -18,8 +18,9 @@ from desk import Desk, wait_for
 def test_search(desk):
     folder = desk.home / ".clap"
     folder.mkdir()
-    shutil.copy(PLUGINS, folder / "good.clap")
-    shutil.copy(PLUGINS, folder / "crash.clap")
+    copy = shutil.copytree if os.path.isdir(PLUGINS) else shutil.copy
+    copy(PLUGINS, folder / "good.clap")
+    copy(PLUGINS, folder / "crash.clap")
     (folder / "noise.clap").write_text("no program")
 
     # It searches by itself when it starts.

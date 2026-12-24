@@ -1,12 +1,14 @@
 #include "ClapInstance.h"
 #include "ClapEditor.h"
 #include <bit>
+#include <map>
+#include <optional>
 
 namespace daw::plugins::clap
 {
 namespace
 {
-constexpr int ticksPerSecond = 40;
+constexpr int ticksPerSecond = 40, missedBytes = 8192;
 
 juce::String fromUtf8 (const char* text)        { return juce::String (juce::CharPointer_UTF8 (text)); }
 
@@ -50,7 +52,7 @@ ClapInstance::ClapInstance (std::unique_ptr<ClapHost> h, juce::PluginDescription
 
     readParameters();
     notesOut.ensureSize (8192);
-    missed.ensureSize (8192);
+    missed.ensureSize (missedBytes);
     bendRanges.fill (2.0f);
     startTimerHz (ticksPerSecond);
 }
@@ -105,7 +107,15 @@ void ClapInstance::refreshParameterList()
     if (! hasOtherParameters.exchange (false)) return;
     const juce::ScopedLock hold (getCallbackLock());
     toldPlaces.reset();
+
+    // What was set and hasn't reached the plugin yet.
+    std::map<clap_id, float> waiting;
+    for (std::size_t i = 0; i < parameters.size(); ++i)
+        if ((changed[i / 32].load() & (1u << (i % 32))) != 0) waiting[parameters[i]->info.id] = parameters[i]->getValue();
+
     readParameters();
+    for (auto& [id, position] : waiting)
+        if (const auto place = parameterPlaces.find (id); place != parameterPlaces.end()) parameters[(std::size_t) place->second]->setValue (position);
 }
 
 void ClapInstance::readValues()
@@ -288,12 +298,18 @@ double ClapInstance::getTailLengthSeconds() const
 void ClapInstance::processBlock (juce::AudioBuffer<float>& audio, juce::MidiBuffer& midi)
 {
     lastBlock = juce::Time::getMillisecondCounter();
+
+    // An export has the time to wait, and may leave nothing out.
+    std::optional<juce::ScopedLock> wait;
+    if (isNonRealtime()) wait.emplace (getCallbackLock());
     const juce::ScopedTryLock hold (getCallbackLock());
 
     if (! hold.isLocked())
     {
-        // A note that ends meanwhile would hang.
-        missed.addEvents (midi, 0, audio.getNumSamples(), 0);
+        // A note that ends meanwhile would hang. All at 0, or the buffer would sort one block's notes among another's.
+        if (takesNotes)
+            for (const auto entry : midi)
+                if (missed.data.size() + entry.numBytes + 16 < missedBytes) missed.addEvent (entry.data, entry.numBytes, 0);
         audio.clear();
         midi.clear();
         return;

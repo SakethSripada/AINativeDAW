@@ -168,7 +168,7 @@ void PluginCheck::checkParameters()
         auto& raw = *plugins::parameterInPlugin (*p, *parameter);
         if (! raw.isDiscrete() && std::abs (wanted - raw.getValue()) > 0.01f) { ++wrongPlace; if (firstWrong.empty()) firstWrong = name; }
         if (! session->setProperty (ref, name, value)) { ++unreadable; if (firstUnreadable.empty()) firstUnreadable = name + " = " + value + " (" + std::to_string (raw.getNumSteps()) + " steps, " + raw.getText (0.0f, 50).toStdString() + " to " + raw.getText (1.0f, 50).toStdString() + ", reads as " + std::to_string (raw.getValueForText (value)) + ")"; }
-        session->setProperty (ref, name, "@" + std::to_string (before));
+        juce::ignoreUnused (session->setProperty (ref, name, "@" + std::to_string (before)));
     }
 
     expect (wrongPlace == 0, std::to_string (wrongPlace) + " parameters don't take a value, such as " + firstWrong);
@@ -204,7 +204,7 @@ void PluginCheck::checkState()
         if (! plugins::isEngines (*p, parameter) && ++number <= 40)
             if (const auto property = commands::propertyBehind (session->project(), { Kind::device, Project::numberOf (p->state) }, *parameter);
                 property && ! juce::String (property->name).containsIgnoreCase ("bypass") && ! juce::String (property->name).containsIgnoreCase ("volume") && ! juce::String (property->name).containsIgnoreCase ("gain"))
-                session->setProperty ({ Kind::device, Project::numberOf (p->state) }, property->name, "@" + std::to_string (0.35 + 0.01 * (number % 20)));
+                juce::ignoreUnused (session->setProperty ({ Kind::device, Project::numberOf (p->state) }, property->name, "@" + std::to_string (0.35 + 0.01 * (number % 20))));
 
     wait (100);
     const auto sound = render (*session);

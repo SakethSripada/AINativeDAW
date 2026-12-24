@@ -32,7 +32,7 @@ void ClapFormat::findAllTypesForFile (juce::OwnedArray<juce::PluginDescription>&
 {
     if (! fileMightContainThisPluginType (path)) return;
     const juce::File file (path);
-    juce::String error;
+    auto& error = lastError = {};
     const auto library = ClapLibrary::open (file, error);
     if (library == nullptr) return;
 

@@ -44,8 +44,8 @@ LoadGuard::LoadGuard (te::Engine& engine, const juce::PluginDescription& d)
     const auto* own = ownNumber (folder);
     if (own == nullptr || ! folder.createDirectory()) return;
 
-    static int count = 0;
-    note = folder.getChildFile (juce::String (own->number) + "-" + juce::String (++count) + ".xml");
+    // Never the name of a note that somebody else has left under this number.
+    note = folder.getChildFile (juce::String (own->number) + "-" + juce::Uuid().toString() + ".xml");
     juce::FileOutputStream out (note);
     if (out.openedOk()) d.createXml()->writeTo (out);
 }

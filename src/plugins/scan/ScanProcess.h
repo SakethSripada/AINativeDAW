@@ -20,6 +20,7 @@ public:
     {
         Outcome outcome = Outcome::examined;
         std::vector<juce::PluginDescription> found;
+        juce::String detail {};                 // why nothing was found, if that is known
     };
 
     Examiner();

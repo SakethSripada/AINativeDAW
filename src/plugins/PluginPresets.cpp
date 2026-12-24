@@ -119,7 +119,7 @@ Status loadPreset (te::ExternalPlugin& plugin, const PluginPreset& preset)
         return Ok {};
     }
 
-    instance->setStateInformation (data.getData(), (int) data.getSize());
+    plugin.setSettings (data);
     if (auto* clap = dynamic_cast<clap::ClapInstance*> (instance); clap != nullptr && ! clap->hasTakenSettings())
         return Error { plugin.getName().toStdString() + " refused the preset " + preset.name.toStdString() + "; its file may be damaged" };
     return Ok {};
@@ -136,7 +136,7 @@ Status savePreset (te::ExternalPlugin& plugin, const juce::String& name)
 
     juce::MemoryBlock data;
     if (auto* vst3 = instance->getVST3Client()) data = vst3->getPreset();
-    else                                        instance->getStateInformation (data);
+    else                                        data = plugin.getSettings();
     if (data.isEmpty()) return Error { plugin.getName().toStdString() + " has nothing to save" };
 
     const auto file = fileFor (plugin, name);

@@ -38,7 +38,7 @@ Folders are the usual ones of each format, those in `CLAP_PATH`, `LV2_PATH` and 
 `read('plugins.blocked')` and "Folders and blocked plugins" in the library list them with the reason:
 
 - it crashed or did not answer while it was examined;
-- nothing in it could be loaded, for example because it is made for another system;
+- nothing in it could be loaded, for example because it is made for another system. For CLAP this comes with what the system says;
 - it took the program down while a song loaded it. The next start opens the song without it.
 
 `plugin.retry('name')` examines one again, and so does the search once its file has changed.
@@ -49,11 +49,11 @@ missing instrument is silent. Either comes back with its settings as soon as a s
 ## What was tried
 
 `daw_plugin_check` (see [CONTRIBUTING.md](../CONTRIBUTING.md)) loads a plugin, plays it, sets its parameters by name and back,
-undoes, saves and opens the song, copies the plugin, bypasses it and opens its window three times. On Linux it ran
-over about 770 VST3, CLAP and LV2 plugins, made with JUCE, DPF, iPlug2, VSTGUI, Qt, GTK and no framework at all: Surge XT, Dexed,
+undoes, saves and opens the song, copies the plugin and bypasses it. With `--window` it also opens its window three times. On
+Linux it ran over about 770 VST3, CLAP and LV2 plugins, and over the windows of about 25 of them, made with JUCE, DPF, iPlug2, VSTGUI, Qt, GTK and no framework at all: Surge XT, Dexed,
 sfizz, Dragonfly Reverb, the Zam, DPF and mda plugins, Calf, LSP, x42, ZynAddSubFX, Geonkick, synthv1 and its siblings, and the
 examples of the VST3 SDK and of iPlug2. Dexed, Surge XT, sfizz and Dragonfly were also played in the application, and changed,
-copied, deleted and brought back meanwhile.
+copied, deleted and brought back meanwhile, and their windows used: two at once, dragged, resized, closed by a key, and undone.
 
 Nearly all did everything. What was left:
 

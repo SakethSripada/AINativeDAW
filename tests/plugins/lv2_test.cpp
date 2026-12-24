@@ -94,3 +94,16 @@ TEST_CASE_METHOD (Fixture, "values of an LV2 plugin that never played are saved,
     CHECK (valueAt (session.project(), 0.5) == Approx (0.125f).margin (0.001));
     CHECK (valueAt (again.project(), 0.5) == Approx (0.125f).margin (0.001));
 }
+
+TEST_CASE_METHOD (Fixture, "presets of LV2 plugins have the values without a port too", "[plugins][lv2][presets]")
+{
+    addEffect ("Test Gain");
+    run ("d1.Gain = '@0.25'; d1.Depth = '@0.5'");
+    run ("plugin.savePreset(d1, 'Half')");
+    run ("d1.Gain = '@1'; d1.Depth = '@1'");
+    run ("plugin.preset(d1, 'half')");
+    CHECK (read (session, "d1.Gain") == "d1.Gain=0.5");
+    CHECK (read (session, "d1.Depth") == "d1.Depth=0.5");
+    REQUIRE (session.undo());
+    CHECK (read (session, "d1.Depth") == "d1.Depth=1");
+}
