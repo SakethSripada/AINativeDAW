@@ -14,7 +14,7 @@ struct Beat : LibraryFixture
 {
     int drums = 0, kick = 0, bass = 0;
 
-    Beat() : LibraryFixture ("d = track.group('Drums', [])\nk = track.add('Kick', in=d)\ndevice.add(k, 'drum', preset='Clean Kick')\nclip.add(d, at=1, len=1bar, notes='Kick: 1 3')\nb = sound.add('Clean 808')\n")
+    Beat() : LibraryFixture ("d = track.group('Drums')\nk = track.add('Kick', in=d)\ndevice.add(k, 'drum', preset='Clean Kick')\nclip.add(d, at=1, len=1bar, notes='Kick: 1 3')\nb = sound.add('Clean 808')\n")
     {
         for (auto& t : w().scene.trackList()) (t.name == "Drums" ? drums : t.name == "Kick" ? kick : bass) = t.number;
     }

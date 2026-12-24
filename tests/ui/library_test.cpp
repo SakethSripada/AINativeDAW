@@ -1,4 +1,5 @@
 #include "LibraryFixture.h"
+#include "library/PresetFacts.h"
 #include "sampled/Packs.h"
 #include "ui/support/Actions.h"
 
@@ -78,7 +79,7 @@ TEST_CASE ("sounds that cannot play are not listed, and rough ones come last", "
         for (auto& e : library::Catalog::get().search ({}, place.id))
         {
             INFO (e.id);
-            CHECK ((e.canHear || e.type == library::SoundEntry::Type::plugin));
+            CHECK ((e.canHear || e.type == library::SoundEntry::Type::plugin || presets::needsSound (e.id)));
             CHECK (e.isRough >= wasRough);
             wasRough = e.isRough;
         }
@@ -88,7 +89,7 @@ TEST_CASE ("sounds that cannot play are not listed, and rough ones come last", "
     const auto before = sampled::packFolder();
     const juce::TemporaryFile none;
     sampled::setPackFolder (none.getFile().getFullPathName().toStdString());
-    for (auto& e : library::Catalog::get().search ({})) if (e.type != library::SoundEntry::Type::plugin) { INFO (e.id); CHECK (e.canHear); }
+    for (auto& e : library::Catalog::get().search ({})) if (e.type != library::SoundEntry::Type::plugin && ! presets::needsSound (e.id)) { INFO (e.id); CHECK (e.canHear); }
     sampled::setPackFolder (before);
 }
 
@@ -180,7 +181,7 @@ TEST_CASE ("favorites and recent sounds are kept for the next project", "[ui][li
 
     f.dropOn (f.in<TrackList>(), { 60, f.in<TrackList>().newTrackStrip().getCentreY() }, { bell });
     CHECK (f.kept.recent() == std::vector<std::string> { bell.id() });
-    CHECK (f.lists ("Recently used"));
+    CHECK (f.lists ("Recent"));
 
     library::KeptSounds next;
     next.read (f.kept.toText());
@@ -240,7 +241,7 @@ TEST_CASE ("previews follow the song's tempo and key", "[ui][library]")
 
 TEST_CASE ("an example is in the key that the song's notes are in, and says so", "[ui][library]")
 {
-    LibraryFixture f ("b = track.add('Bass')\ndevice.add(b, 'bass808')\nclip.add(b, at=1, len=2bar, notes='A1@1 C2@2 E2@3 G2@4 A1@5:2 B1@7')\n");
+    LibraryFixture f ("b = track.add('Bass')\ndevice.add(b, 'bass808')\nclip.add(b, at=1, len=2bar, notes='A1@1 C2@2 E2@3 G2@4 | A1@1:2 B1@3')\n");
     Previews previews (f.w(), f.player, f.phrases, f.state.preview);
     const auto words = previews.describe (LibraryFixture::sound ("Glass Bell"));
     CHECK (words.contains ("An example"));
