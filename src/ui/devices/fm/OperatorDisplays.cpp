@@ -1,9 +1,8 @@
-#include "FmPages.h"
-#include "AlgorithmDisplay.h"
+#include "OperatorDisplays.h"
 #include "dsp/control/Envelope.h"
 #include "dsp/core/Random.h"
 #include "dsp/devices/fm/FmWaves.h"
-#include "ui/theme/Surface.h"
+#include "ui/theme/DeviceSurface.h"
 
 namespace daw::ui
 {
@@ -45,15 +44,17 @@ std::vector<DeviceDisplay::Handle> OperatorEnvelope::handles() const
         return Axis { prefix + name, [axis = ParameterAxis (device, prefix + name), from, width = stageWidth() * 0.5f] (float x) { return axis.valueAt ((x - from) / width); } };
     };
 
-    return { { "Delay and start level", { s.start, s.startY }, half ("delay", 7.0f), levelAxis ("start") },
+    std::vector<Handle> result { { "Delay and start level", { s.start, s.startY }, half ("delay", 7.0f), levelAxis ("start") },
              { "Attack", { s.attack, top() }, timeAxis ("attack", s.start), {} },
              { "Hold", { s.hold, top() }, half ("hold", s.attack), {} },
              { "Decay and break", { s.decay, s.breakY }, timeAxis ("decay", s.hold), levelAxis ("break") },
              { "Slope and sustain", { s.slope, s.sustainY }, timeAxis ("slope", s.decay), levelAxis ("sustain") },
              { "Release", { s.release, bottom() }, timeAxis ("release", s.held), {} } };
+    for (auto& h : result) h.isDrawn = ! isNarrow();
+    return result;
 }
 
-void OperatorEnvelope::draw (juce::Graphics& g)
+juce::Path OperatorEnvelope::line() const
 {
     const auto s = shape();
 
@@ -81,10 +82,19 @@ void OperatorEnvelope::draw (juce::Graphics& g)
     bendTo ({ s.decay, s.breakY }, { s.slope, s.sustainY }, drawnFall);
     line.lineTo (s.held, s.sustainY);
     bendTo ({ s.held, s.sustainY }, { s.release, bottom() }, drawnFall);
+    return line;
+}
 
+void OperatorEnvelope::draw (juce::Graphics& g)
+{
+    const auto s = shape();
     g.setColour (color::line);
     g.fillRect (PixelGrid (g).down (s.held, 0.0f, (float) getHeight()));        // where the note ends
-    drawCurve (g, line, device.isOn (prefix + "on") ? tint : color::thumb, top(), bottom());
+    drawLitCurve (g, line(), device.isOn (prefix + "on") ? tint : color::thumb, top(), bottom());
+
+    // Points at their usual size would cover the line.
+    if (isNarrow())
+        for (auto& h : handles()) drawHandle (g, h.at, color::select, h.name == currentHandle() ? 7.0f : 4.0f);
 
     if (device.isOn (prefix + "loop"))
     {
@@ -199,160 +209,53 @@ void OperatorWave::draw (juce::Graphics& g)
 }
 
 //==============================================================================
-OperatorPages::OperatorPages (ShownDevice& d, int i)
-    : PrefixedPage (d, "op" + std::to_string (i + 1) + "."), index (i), tint (AlgorithmDisplay::colorOf (i)),
-      wave (d, i, tint), shape (d, prefix, tint), scaling (d, prefix, tint)
+float operatorLevel (const ShownDevice& d, int index, const SoundingNotes::Note& note)
 {
-    for (auto* c : std::initializer_list<juce::Component*> { &wave, &shape, &scaling }) addChildComponent (c);
-    addSwitch (id ("on"), "On");
-    addChoice (id ("wave"));
-    addChoice (id ("route"), "To");
+    const auto valueOf = [&, prefix = "op" + std::to_string (index + 1) + "."] (const char* name) { return (double) d.value (prefix + name); };
+    const auto shareOf = [] (double db) { return juce::jlimit (0.0, 1.0, 1.0 + db / 60.0); };
+    const double times = d.value ("times") * 0.01, start = shareOf (valueOf ("start")), knee = shareOf (valueOf ("break")), sustain = shareOf (valueOf ("sustain"));
 
-    addChoice (id ("tuning"));
-    for (auto [name, label] : { std::pair { "ratio", "Ratio" }, std::pair { "hertz", "Frequency" }, std::pair { "detune", "Detune" }, std::pair { "offset", "Offset" },
-                                std::pair { "level", "Level" }, std::pair { "output", "Output" }, std::pair { "pan", "Pan" } }) addKnob (name, label);
-    addSlider (id ("phase"), "Phase");
-    addSlider (id ("randomPhase"), "Random");
-    own (tone, { "tuning", "ratio", "hertz", "detune", "offset", "level", "output", "pan", "phase", "randomPhase" });
-
-    for (auto [name, label] : { std::pair { "attack", "Attack" }, std::pair { "hold", "Hold" }, std::pair { "decay", "Decay" }, std::pair { "break", "Break" },
-                                std::pair { "slope", "Slope" }, std::pair { "sustain", "Sustain" }, std::pair { "release", "Release" } }) addKnob (name, label);
-    addSlider (id ("delay"), "Delay");
-    addSlider (id ("start"), "Start");
-    addSlider (id ("attackCurve"), "Attack curve");
-    addSlider (id ("decayCurve"), "Decay curve");
-    addSwitch (id ("loop"), "Loop");
-    own (envelope, { "delay", "start", "attack", "hold", "decay", "break", "slope", "sustain", "release", "attackCurve", "decayCurve", "loop" });
-
-    for (auto [name, label] : { std::pair { "velocity", "Velocity" }, std::pair { "keyCenter", "Center" }, std::pair { "keyBelow", "Below" }, std::pair { "keyAbove", "Above" },
-                                std::pair { "keyTimes", "Times" } }) addKnob (name, label);
-    own (keys, { "velocity", "keyCenter", "keyBelow", "keyAbove", "keyTimes" });
-
-    for (int by = 0; by < fm::numOperators; ++by)
+    const auto heldAt = [&] (double t)
     {
-        const auto name = by == index ? std::string ("feedback") : "from" + std::to_string (by + 1);
-        const auto label = by == index ? juce::String ("Feedback") : "From " + juce::String (by + 1);
-        addKnob (name.c_str(), label.toRawUTF8());
-        placed.emplace_back (inputs, id (name.c_str()));
-    }
+        struct Stage { double seconds, to; };
+        const std::array<Stage, 5> stages { { { valueOf ("delay"), start }, { valueOf ("attack"), 1.0 }, { valueOf ("hold"), 1.0 }, { valueOf ("decay") * times, knee }, { valueOf ("slope") * times, sustain } } };
 
-    show (tone);
+        // A loop goes around without the delay.
+        double whole = 0.0;
+        for (std::size_t i = 1; i < stages.size(); ++i) whole += stages[i].seconds;
+        if (valueOf ("loop") > 0.5 && t > stages[0].seconds) t = stages[0].seconds + std::fmod (t - stages[0].seconds, juce::jmax (0.001, whole));
+
+        double from = start;
+        for (auto& s : stages)
+        {
+            if (t < s.seconds) return from + (s.to - from) * t / s.seconds;
+            t -= s.seconds;
+            from = s.to;
+        }
+        return sustain;
+    };
+
+    const double released = heldAt (note.age - note.sinceRelease);
+    return (float) juce::jmax (0.0, released - note.sinceRelease / juce::jmax (0.001, valueOf ("release") * times));
 }
 
-void OperatorPages::own (Page p, std::initializer_list<const char*> names)
+juce::Path smallEnvelope (const ShownDevice& d, int index, juce::Rectangle<float> area)
 {
-    for (auto* name : names) placed.emplace_back (p, id (name));
-}
+    const auto prefix = "op" + std::to_string (index + 1) + ".";
+    const auto share = [&] (const char* name) { return ParameterAxis (d, prefix + name).fractionOf (d.value (prefix + name)); };
+    const auto levelAt = [&] (const char* name) { return area.getBottom() - share (name) * area.getHeight(); };
+    const float each = area.getWidth() / 4.6f;
 
-void OperatorPages::show (Page p)
-{
-    page = p;
-    for (auto& [owner, name] : placed) control (name).setVisible (owner == page);
-    wave.setVisible (page == tone);
-    shape.setVisible (page == envelope);
-    scaling.setVisible (page == keys);
-    if (page == tone) refresh();
-}
-
-void OperatorPages::refresh()
-{
-    ControlGroup::refresh();
-    for (auto* d : std::initializer_list<DeviceDisplay*> { &wave, &shape, &scaling }) if (d->isVisible()) d->refresh();
-
-    const bool isFixed = device.choice (id ("tuning")) == 1;
-    if (page == tone)
-    {
-        control (id ("ratio")).setVisible (! isFixed);
-        control (id ("hertz")).setVisible (isFixed);
-    }
-    setUsed (id ("pan"), device.value (id ("output")) > 0.0f);
-    setUsed (id ("route"), device.value (id ("output")) > 0.0f);
-
-    if (page == inputs)
-        for (int by = 0; by < fm::numOperators; ++by)
-            if (by != index) setUsed (id ("from") + std::to_string (by + 1), device.isOn ("op" + std::to_string (by + 1) + ".on"));
-}
-
-void OperatorPages::paint (juce::Graphics& g)
-{
-    ControlGroup::paint (g);
-    drawDot (g, { 8.0f, (float) size::controlHeight * 0.5f }, 9.0f, tint);
-    g.setColour (color::text);
-    drawText (g, "Operator " + juce::String (index + 1), TextStyle::strong, { 18, 0, 80, size::controlHeight });
-}
-
-void OperatorPages::resized()
-{
-    auto area = getLocalBounds();
-    auto top = area.removeFromTop (size::controlHeight).withTrimmedLeft (100);
-    place (id ("on"), top.removeFromLeft (34));
-    top.removeFromLeft (size::gap);
-    place (id ("wave"), top.removeFromLeft (124));
-    place (id ("route"), top.removeFromRight (140));
-    area.removeFromTop (8);
-
-    {
-        auto rest = area;
-        auto upper = rest.removeFromTop (92);
-        wave.setBounds (upper.removeFromLeft (150));
-        upper.removeFromLeft (10);
-        placeRow (upper.removeFromTop (ParameterKnob::cellHeight), { "ratio", "detune", "offset" });
-        control (id ("hertz")).setBounds (control (id ("ratio")).getBounds());
-        upper.removeFromTop (4);
-        place (id ("tuning"), upper.removeFromTop (size::controlHeight).withWidth (90));
-        rest.removeFromTop (12);
-        auto lower = rest.removeFromTop (ParameterKnob::cellHeight);
-        placeRow (lower.removeFromLeft (210), { "level", "output", "pan" });
-        lower.removeFromLeft (14);
-        lower.removeFromTop (6);
-        place (id ("phase"), lower.removeFromTop (ParameterSlider::height));
-        lower.removeFromTop (6);
-        place (id ("randomPhase"), lower.removeFromTop (ParameterSlider::height));
-    }
-    {
-        auto rest = area;
-        shape.setBounds (rest.removeFromTop (82));
-        rest.removeFromTop (5);
-        placeRow (rest.removeFromTop (ParameterKnob::cellHeight), { "attack", "hold", "decay", "break", "slope", "sustain", "release" });
-        rest.removeFromTop (5);
-        auto row = rest.removeFromTop (18);
-        place (id ("loop"), row.removeFromRight (44).withHeight (39));
-        row.removeFromRight (size::gap);
-        shareRow (row, { id ("delay"), id ("start") });
-        rest.removeFromTop (3);
-        shareRow (rest.removeFromTop (18).withTrimmedRight (44 + size::gap), { id ("attackCurve"), id ("decayCurve") });
-    }
-    {
-        auto rest = area;
-        scaling.setBounds (rest.removeFromTop (110));
-        rest.removeFromTop (10);
-        placeRow (rest.removeFromTop (ParameterKnob::cellHeight), { "velocity", "keyCenter", "keyBelow", "keyAbove", "keyTimes" });
-    }
-
-    for (int by = 0; by < fm::numOperators; ++by)
-    {
-        const int each = area.getWidth() / 4;
-        const auto name = by == index ? id ("feedback") : id ("from") + std::to_string (by + 1);
-        place (name, juce::Rectangle<int> (area.getX() + by % 4 * each, area.getY() + 14 + by / 4 * (ParameterKnob::cellHeight + 14), each, ParameterKnob::cellHeight)
-                         .withSizeKeepingCentre (72, ParameterKnob::cellHeight));
-    }
-}
-
-//==============================================================================
-CommonPage::CommonPage (ShownDevice& d) : ControlGroup (d)
-{
-    addKnobs ({ { "brightness", "Brightness" }, { "times", "Times" }, { "unison", "Unison" }, { "unisonDetune", "Detune" }, { "unisonBlend", "Blend" }, { "unisonSpread", "Spread" } });
-}
-
-void CommonPage::refresh()
-{
-    ControlGroup::refresh();
-    const bool isThick = device.value ("unison") > 1.5f;
-    for (auto* id : { "unisonDetune", "unisonBlend", "unisonSpread" }) setUsed (id, isThick);
-}
-
-void CommonPage::resized()
-{
-    placeKnobs (getLocalBounds(), { "brightness", "times", "unison", "unisonDetune", "unisonBlend", "unisonSpread" });
+    juce::Path path;
+    float x = area.getX();
+    path.startNewSubPath (x, area.getBottom());
+    path.lineTo (x, levelAt ("start"));
+    path.lineTo (x += share ("attack") * each, area.getY());
+    path.lineTo (x += share ("decay") * each, levelAt ("break"));
+    path.lineTo (x += share ("slope") * each, levelAt ("sustain"));
+    path.lineTo (x += 0.4f * each, levelAt ("sustain"));
+    path.lineTo (x += share ("release") * each, area.getBottom());
+    path.closeSubPath();
+    return path;
 }
 }

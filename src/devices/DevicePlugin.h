@@ -3,6 +3,7 @@
 #include "devices/Catalog.h"
 #include "devices/DataLoader.h"
 #include "devices/NoteOutlet.h"
+#include "devices/PlayedKeys.h"
 #include "devices/SongKey.h"
 #include "dsp/core/Handoff.h"
 
@@ -70,6 +71,9 @@ public:
     /** For displays, which switch a device's audio taps on and off. Everything else goes through parameters. */
     dsp::Processor* processor()                                 { return device.get(); }
 
+    /** The notes that reach it, for displays. */
+    PlayedKeys& playedKeys()                                    { return keys; }
+
     /** Switches the device off without a click or a change of latency. Null for devices
         without one, which use the engine's own switch. */
     DeviceParameter* bypassParameter() const;
@@ -125,6 +129,7 @@ private:
     /** Held while the device is processing or being prepared. The audio thread only ever tries. */
     juce::SpinLock deviceLock;
     NoteInput noteInput;
+    PlayedKeys keys;
     NoteOutlet noteOutlet;
     std::vector<dsp::NoteEvent> writtenNotes;           // room for what a note effect plays
     std::array<dsp::NoteEvent, NoteInput::maxEvents> chunkEvents;      // for processInChunks; too large to clear in every block

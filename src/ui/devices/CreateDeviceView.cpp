@@ -2,7 +2,6 @@
 #include "ui/devices/eq/EqView.h"
 #include "ui/devices/faces/AmpFace.h"
 #include "ui/devices/faces/CharacterFace.h"
-#include "ui/devices/fm/FmView.h"
 #include "ui/devices/faces/CompressorFace.h"
 #include "ui/devices/faces/ConvolutionFace.h"
 #include "ui/devices/faces/DeesserFace.h"
@@ -10,6 +9,12 @@
 #include "ui/devices/faces/ResonanceFace.h"
 #include "ui/devices/faces/StepsFace.h"
 #include "ui/devices/faces/TapeFace.h"
+#include "ui/devices/faces/EpianoFace.h"
+#include "ui/devices/faces/FmFace.h"
+#include "ui/devices/faces/KitFace.h"
+#include "ui/devices/faces/MalletFace.h"
+#include "ui/devices/faces/OrganFace.h"
+#include "ui/devices/faces/RotaryFace.h"
 #include "ui/devices/plugins/PluginView.h"
 #include "ui/devices/sampled/InstrumentView.h"
 #include "ui/devices/views/Bass808View.h"
@@ -17,18 +22,13 @@
 #include "ui/devices/views/DelayView.h"
 #include "ui/devices/views/DrumView.h"
 #include "ui/devices/views/DynamicsViews.h"
-#include "ui/devices/views/EpianoView.h"
 #include "ui/devices/views/FilterView.h"
 #include "ui/devices/views/HarmonyView.h"
-#include "ui/devices/views/KitView.h"
 #include "ui/devices/views/LevelViews.h"
-#include "ui/devices/views/MalletView.h"
 #include "ui/devices/views/ModulationView.h"
 #include "ui/devices/views/MultibandView.h"
 #include "ui/devices/views/NoteEffectViews.h"
-#include "ui/devices/views/OrganView.h"
 #include "ui/devices/views/ReverbView.h"
-#include "ui/devices/views/RotaryView.h"
 #include "ui/devices/views/SamplerView.h"
 #include "ui/devices/views/ShifterView.h"
 #include "ui/devices/views/SlicerView.h"
@@ -53,13 +53,13 @@ std::unique_ptr<DeviceView> createDeviceView (Workspace& workspace, const Device
     if (type == "compressor") return std::make_unique<CompressorFace> (std::move (device));
     if (type == "character") return std::make_unique<CharacterFace> (std::move (device));
     if (type == "drum") return std::make_unique<DrumView> (std::move (device));
-    if (type == "kit") return std::make_unique<KitView> (std::move (device));
+    if (type == "kit") return std::make_unique<KitFace> (std::move (device));
     if (type == "wavetable") return std::make_unique<WavetableView> (std::move (device));
-    if (type == "fm") return std::make_unique<FmView> (std::move (device));
-    if (type == "epiano") return std::make_unique<EpianoView> (std::move (device));
-    if (type == "organ") return std::make_unique<OrganView> (std::move (device));
-    if (type == "mallet") return std::make_unique<MalletView> (std::move (device));
-    if (type == "rotary") return std::make_unique<RotaryView> (std::move (device));
+    if (type == "fm") return std::make_unique<FmFace> (std::move (device));
+    if (type == "epiano") return std::make_unique<EpianoFace> (std::move (device));
+    if (type == "organ") return std::make_unique<OrganFace> (std::move (device));
+    if (type == "mallet") return std::make_unique<MalletFace> (std::move (device));
+    if (type == "rotary") return std::make_unique<RotaryFace> (std::move (device));
     if (type == "reverb") return std::make_unique<ReverbView> (std::move (device));
     if (type == "convolution") return std::make_unique<ConvolutionFace> (std::move (device));
     if (type == "resonance") return std::make_unique<ResonanceFace> (std::move (device));

@@ -1,5 +1,6 @@
 #include "DemoSong.h"
 #include "FaceShots.h"
+#include "InstrumentFaceShots.h"
 #include "LookPage.h"
 #include "PanelShots.h"
 #include "PartsPage.h"
@@ -31,6 +32,8 @@
     daw_ui_bench kit                times the shapes of Surface.h that views draw by the hundred
     daw_ui_bench faces <folder> [ids]   draws the faces of all or some devices, still and playing
     daw_ui_bench devices [ids]      times painting the view of each built-in device
+    daw_ui_bench chords <folder> [device]   draws the faces of the instruments, quiet and while a chord plays
+    daw_ui_bench chords              times each frame of those faces while a chord plays
     daw_ui_bench areas              times painting each editor, the arrangement and the window by themselves
     daw_ui_bench autosave           times what an autosave and starting an export cost with 100 tracks and 2000 clips
 
@@ -742,6 +745,8 @@ int main (int argc, char** argv)
     if (argc == 2 && juce::String (argv[1]) == "kit") return daw::test::measureKit();
     if (argc >= 3 && juce::String (argv[1]) == "faces") return daw::test::saveFaces (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), juce::StringArray (argv + 3, argc - 3));
     if (argc >= 2 && juce::String (argv[1]) == "devices") return daw::test::measureDevices (juce::StringArray (argv + 2, argc - 2));
+    if (argc >= 3 && juce::String (argv[1]) == "chords") return daw::test::saveInstrumentFaces (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), argc > 3 ? argv[3] : "", daw::test::settingsFor);
+    if (argc == 2 && juce::String (argv[1]) == "chords") return daw::test::measureFaces (daw::test::settingsFor);
     if (argc == 2 && juce::String (argv[1]) == "areas") return daw::test::measureAreas();
     if (argc == 2 && juce::String (argv[1]) == "autosave") return daw::test::measureAutosave();
     return daw::test::runBenchmark();

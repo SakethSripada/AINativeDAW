@@ -17,6 +17,8 @@ protected:
     /** Takes a moment, so once for every change that is seen. */
     void valuesChanged() override;
     void drawSpectrum (juce::Graphics&, juce::Rectangle<float>) const;
+    /** Two cycles of what is left a little later, as high as there is room. */
+    void drawWave (juce::Graphics&, juce::Rectangle<float>) const;
     void draw (juce::Graphics& g) override              { drawSpectrum (g, getLocalBounds().toFloat()); }
 
 private:
@@ -27,6 +29,7 @@ private:
     std::unique_ptr<dsp::Processor> spare;
     dsp::Fft fft { length };
     std::vector<float> attack, later;                   // levels in dB of each bin
+    std::vector<float> cycles;                          // samples of two cycles, the loudest at 1
 
     std::vector<float> levelsOf (const std::vector<float>& audio, std::size_t start);
 };

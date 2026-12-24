@@ -102,13 +102,22 @@ TEST_CASE ("the full page of every device has each setting exactly once", "[ui][
         INFO (type.id);
         Bench b { std::string (type.id) };
         b.frame->setPage (Page::full);
-        auto shown = b.frame->settingsShown();
-        std::ranges::sort (shown);
 
         ShownDevice device (b.view->state(), 1);
         std::vector<std::string> all;
         for (int i = 0; i < device.numParameters(); ++i) if (device.info (i).id != devices::bypassId) all.emplace_back (device.info (i).id);
         std::ranges::sort (all);
+
+        // Parts of a page take turns, and only what is in the frame is on each of them.
+        auto* face = dynamic_cast<DeviceFace*> (b.frame->simplePage());
+        const auto inFrame = DeviceFooter::settingsOf (device);
+        std::vector<std::string> shown;
+        for (int part = 0; part < (face != nullptr ? face->numParts() : 1); ++part)
+        {
+            if (face != nullptr) face->showPart (part);
+            for (auto& id : b.frame->settingsShown()) if (part == 0 || std::ranges::count (inFrame, std::string_view (id)) == 0) shown.push_back (id);
+        }
+        std::ranges::sort (shown);
         CHECK (shown == all);
     }
 }
@@ -149,20 +158,38 @@ TEST_CASE ("a dot on Full says that something there was changed", "[ui][devices]
     CHECK (b.frame->bottom().hasMore());
 }
 
-TEST_CASE ("the controls of the compressor keep inside its pages and apart from each other", "[ui][devices][faces]")
+TEST_CASE ("the controls of every face keep inside its pages and apart from each other", "[ui][devices][faces]")
 {
-    Bench b ("compressor");
-    for (auto page : { Page::simple, Page::full })
+    int numFaces = 0;
+    for (auto& type : devices::catalog())
     {
-        INFO ((page == Page::simple ? "simple" : "full"));
-        b.frame->setPage (page);
-        checkPlaces (*b.frame);
-    }
+        INFO (type.id);
+        Bench b { std::string (type.id) };
+        auto* face = dynamic_cast<DeviceFace*> (b.frame->simplePage());
+        if (face == nullptr) continue;
+        ++numFaces;
 
-    DevicePanel docked (b.view->state(), *b.view->state().scene.device (1));
-    docked.setSize (docked.idealWidth(), DevicePanel::headerHeight + DeviceView::height);
-    INFO ("docked");
-    checkPlaces (docked);
+        for (auto page : { Page::simple, Page::full })
+        {
+            b.frame->setPage (page);
+            for (int part = 0; part < (page == Page::full ? face->numParts() : 1); ++part)
+            {
+                INFO ((page == Page::simple ? "simple" : "full") << " " << part);
+                if (page == Page::full) face->showPart (part);
+                checkPlaces (*b.frame);
+            }
+        }
+
+        // As low as it gets, and higher, where only the drawings grow.
+        DevicePanel docked (b.view->state(), *b.view->state().scene.device (1));
+        for (int height : { DeviceView::height, DeviceView::height + 140 })
+        {
+            docked.setSize (docked.idealWidth(), DevicePanel::headerHeight + height);
+            INFO ("docked, " << height);
+            checkPlaces (docked);
+        }
+    }
+    CHECK (numFaces >= 7);
 }
 
 TEST_CASE ("the line in the compressor's history is its threshold", "[ui][devices][faces]")

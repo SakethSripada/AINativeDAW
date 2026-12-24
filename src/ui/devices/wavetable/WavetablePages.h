@@ -70,9 +70,13 @@ private:
 class VoicePage final : public ControlGroup
 {
 public:
-    explicit VoicePage (ShownDevice&);
+    /** Without the level for a page whose frame has it. */
+    explicit VoicePage (ShownDevice&, bool withLevel = true);
     void refresh() override;
     void resized() override;
+
+private:
+    const bool hasLevel;
 };
 
 class SynthEnvelopePage final : public PrefixedPage

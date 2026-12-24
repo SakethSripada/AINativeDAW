@@ -28,6 +28,8 @@ struct FaceBench : UiFixture
     te::Plugin& plugin()                    { return *session.project().device (1); }
     void run (const std::string& script)    { const auto done = session.run (script, {}); INFO ((done ? std::string() : done.error().message)); REQUIRE (done); frame->refresh(); }
 
+    ui::DeviceFace& face()                  { return dynamic_cast<ui::DeviceFace&> (*frame->simplePage()); }
+
     template <class Display>
     Display& display()                      { auto* found = find<Display> (*frame); REQUIRE (found != nullptr); return *found; }
 
@@ -121,8 +123,9 @@ inline void checkPlaces (juce::Component& root)
         CHECK (root.getLocalBounds().contains (placed[i].area));
         for (std::size_t k = i + 1; k < placed.size(); ++k)
         {
-            const auto& dial = placed[k].id == "the dial" ? placed[k] : placed[i];
-            if (dial.id == "the dial" && dial.area.contains (placed[&dial == &placed[k] ? i : k].area)) continue;       // what is chosen below its number stands on its glass
+            // A control may stand on a drawing, if it does so completely.
+            const auto isDrawing = [] (const PlacedControl& p) { return p.id == "the dial" || p.id == "a display"; };
+            if (isDrawing (placed[i]) != isDrawing (placed[k]) && (placed[i].area.contains (placed[k].area) || placed[k].area.contains (placed[i].area))) continue;
             INFO ("and " << placed[k].id << " at " << placed[k].area.toString());
             CHECK_FALSE (placed[i].area.intersects (placed[k].area));
         }

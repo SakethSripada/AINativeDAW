@@ -1,5 +1,4 @@
 #include "DeviceFace.h"
-#include "ui/theme/DeviceSurface.h"
 
 namespace daw::ui
 {
@@ -88,11 +87,18 @@ void DeviceFace::refresh()
         if (auto* display = dynamic_cast<DeviceDisplay*> (child); display != nullptr && display->isVisible()) display->refresh();
 }
 
+juce::Colour DeviceFace::colorUnder (juce::Point<int> p) const
+{
+    const auto plate = colorAt (p.y);
+    const bool isInGroup = std::ranges::any_of (groups, [p] (auto& group) { return group.area.contains (p); });
+    return isInGroup ? plate.interpolatedWith (juce::Colours::black, darkness) : plate;
+}
+
 void DeviceFace::paint (juce::Graphics& g)
 {
     for (auto& group : groups)
     {
-        g.setColour (juce::Colours::black.withAlpha (0.16f));
+        g.setColour (juce::Colours::black.withAlpha (darkness));
         g.fillRoundedRectangle (group.area.toFloat(), size::radiusGroup);
         g.setColour (device.look().heading());
         drawText (g, group.title, TextStyle::smallStrong, group.area.withHeight (26).withTrimmedLeft (10).withTrimmedRight (10));

@@ -1,6 +1,7 @@
 #include "DeviceDisplay.h"
 #include "ui/support/CanvasDrag.h"
 #include "ui/theme/DeviceSurface.h"
+#include <limits>
 
 namespace daw::ui
 {
@@ -18,13 +19,13 @@ void DeviceDisplay::refresh()
 std::optional<DeviceDisplay::Handle> DeviceDisplay::handleAt (juce::Point<float> p) const
 {
     std::optional<Handle> nearest;
-    float distance = 12.0f;
+    float distance = std::numeric_limits<float>::max();
 
     for (auto& h : handles())
     {
         // Points come before lines, which would otherwise cover them.
         const float d = h.isLine ? std::abs (h.at.x - p.x) + 6.0f : h.isLevel ? std::abs (h.at.y - p.y) + 4.0f : h.at.getDistanceFrom (p);
-        if (d >= distance) continue;
+        if (d >= distance || d >= h.reach) continue;
         distance = d;
         nearest = h;
     }
@@ -64,7 +65,7 @@ void DeviceDisplay::paint (juce::Graphics& g)
     const auto current = currentHandle();
     for (auto& h : handles())
     {
-        if (h.isLevel) continue;
+        if (h.isLevel || ! h.isDrawn) continue;
         const bool isCurrent = h.name == current;
         const auto tint = isCurrent ? color::select : device.color();
 

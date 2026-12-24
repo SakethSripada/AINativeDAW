@@ -152,6 +152,7 @@ public:
 
     ParameterSlider (ShownDevice&, std::string_view id, juce::String label);
 
+    void setTint (juce::Colour c)               { bar.setTint (c); }
     void refresh() override                     { show (bar); }
     std::optional<AutomationKey> modulationKey() const override     { return keyIfMovable(); }
     void resized() override                     { bar.setBounds (getLocalBounds()); }

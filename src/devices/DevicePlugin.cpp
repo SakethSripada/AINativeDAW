@@ -303,6 +303,7 @@ void DevicePlugin::silenceDevice()
 {
     device->reset();
     noteInput.reset();
+    keys.releaseAll();
     mustEndNotes = true;
 }
 
@@ -401,6 +402,7 @@ void DevicePlugin::applyToBuffer (const te::PluginRenderContext& context)
                                          { chokes.data(), numChokes }, maxBlockSize };
         noteInput.setKeyboard ({ sensesFingers.load (std::memory_order_relaxed), bendRange.load (std::memory_order_relaxed) });
         events = noteInput.read (midi, timing);
+        keys.take (events);
 
         if (changesNotes())
         {
