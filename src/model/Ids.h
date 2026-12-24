@@ -18,7 +18,7 @@ inline const juce::Identifier section     { "DAW_SECTION" };
 
 inline const juce::Identifier ref         { "dawRef" };         // on tracks, devices, patterns and clips
 inline const juce::Identifier patternRef  { "dawPattern" };     // on clips
-inline const juce::Identifier chanceLength { "dawChanceLength" };   // on patterns that were lengthened: their chances fall alike every so many ticks
+inline const juce::Identifier chanceLength { "dawChanceLength" };   // on patterns that were lengthened: the lengths they had, the last one first. See Patterns.cpp
 inline const juce::Identifier chanceClip  { "dawChanceClip" };     // on clips cut off another: the clip whose chances they go on with
 inline const juce::Identifier rootPitch   { "dawRoot" };        // on tracks
 inline const juce::Identifier chokedBy    { "dawChoke" };       // on tracks: the id of the track that cuts them off

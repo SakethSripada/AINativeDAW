@@ -139,14 +139,23 @@ struct PlayedNote
 /** The clip that decides which notes with a chance play in this one. */
 int chanceClipOf (const juce::ValueTree& clip)      { return clip.getProperty (ids::chanceClip, Project::numberOf (clip)); }
 
+/** The place that decides whether a note plays. In a pattern that was lengthened by repeating it, that is the one
+    which the note was copied from, through every length that the pattern had. */
+Ticks chancePlaceOf (const Note& note, const juce::ValueTree& pattern)
+{
+    auto place = note.start;
+    for (auto& length : juce::StringArray::fromTokens (pattern[ids::chanceLength].toString(), false))
+        if (const Ticks every = length.getLargeIntValue(); every > 0) place %= every;
+    return place;
+}
+
 /** Whether a note with a chance plays. Fixed per clip, so playback and export agree. */
 bool plays (const Note& note, const juce::ValueTree& pattern, int clipNumber)
 {
     if (note.chance >= 100)
         return true;
 
-    const Ticks every = ticksIn (pattern, ids::chanceLength), place = every > 0 ? note.start % every : note.start;
-    auto hash = (std::uint64_t) place * 0x9e3779b97f4a7c15ull + (std::uint64_t) (note.pitch * 128 + clipNumber * 65537);
+    auto hash = (std::uint64_t) chancePlaceOf (note, pattern) * 0x9e3779b97f4a7c15ull + (std::uint64_t) (note.pitch * 128 + clipNumber * 65537);
     hash = (hash ^ (hash >> 30)) * 0xbf58476d1ce4e5b9ull;
     hash = (hash ^ (hash >> 27)) * 0x94d049bb133111ebull;
     return (int) ((hash >> 32) % 100) < note.chance;
@@ -230,7 +239,11 @@ void repeatTo (Project& project, juce::ValueTree pattern, Ticks length)
                 lane.appendChild (toTree (note), undo);
     }
 
-    if (! pattern.hasProperty (ids::chanceLength)) pattern.setProperty (ids::chanceLength, (juce::int64) before, undo);
+    // Nothing starts later than this any more, so longer lengths from before say nothing, nor does a multiple of the last one.
+    auto lengths = juce::StringArray::fromTokens (pattern[ids::chanceLength].toString(), false);
+    while (! lengths.isEmpty() && lengths[0].getLargeIntValue() >= before) lengths.remove (0);
+    if (lengths.isEmpty() || before % lengths[0].getLargeIntValue() != 0) lengths.insert (0, juce::String ((juce::int64) before));
+    pattern.setProperty (ids::chanceLength, lengths.joinIntoString (" "), undo);
     setLength (project, pattern, length);
 }
 

@@ -53,6 +53,15 @@ constexpr Named special[]
     { "keys clav", "keys", "clav", "Clav" }, { "keys piano", "keys", "piano", "Piano" }
 };
 
+/** By the types of SoundName.h that aren't a kind of drum. */
+constexpr Named samples[]
+{
+    { "drums", "drums", {}, "Drums" }, { "808", "bass", "808", "Bass" }, { "bass", "bass", {}, "Bass" }, { "keys", "keys", {}, "Keys" }, { "bell", "keys", "bell", "Bell" },
+    { "guitar", "strings", "guitar", "Guitar" }, { "strings", "strings", {}, "Strings" }, { "brass", "brass", {}, "Brass" }, { "wind", "brass", "winds", "Winds" },
+    { "pad", "synth", "pad", "Pad" }, { "lead", "synth", "lead", "Lead" }, { "pluck", "synth", "pluck", "Pluck" }, { "synth", "synth", {}, "Synth" }, { "chords", "synth", "chords", "Chords" },
+    { "melody", "synth", {}, "Melody" }, { "vocal", "voice", {}, "Voice" }, { "fx", "textures", "fx", "FX" }
+};
+
 SoundPlace toPlace (const Named& n)     { return { std::string (n.kind), std::string (n.second), std::string (n.track) }; }
 
 bool hasWord (const std::string& name, std::string_view word)
@@ -101,6 +110,15 @@ SoundPlace placeOf (const presets::Preset& p)
     if (p.device == "organ")   return { "keys", "organ", "Organ" };
     if (p.device == "mallet")  return { "keys", "mallet", "Mallet" };
     return { "synth", {}, "Synth" };
+}
+
+SoundPlace placeOfSample (const juce::File& file)
+{
+    const auto name = file.getFileNameWithoutExtension();
+    const auto type = factsFrom (file.getParentDirectory().getFileName() + "/" + name).type;
+    if (type.empty()) return { {}, {}, name.toStdString() };
+    if (const auto* n = std::ranges::find (samples, type, &Named::word); n != std::end (samples)) return toPlace (*n);
+    return { "drums", type, type == "perc" ? "Percussion" : capitalized (type) };
 }
 
 presets::Preset presetFor (const sampled::Sound& sound)

@@ -161,10 +161,16 @@ Status loadPreset (Transaction& t, DeviceRef ref, const presets::Preset& preset,
     if (auto status = apply (t, ref, preset.settings, preset.name); ! status) return status;
 
     auto& undo = t.project.undo();
-    const auto remember = [&, place = library::placeOf (preset)] (te::Plugin& instrument) { rememberSound (t, instrument, { soundId, preset.name, place.kind, place.second }); };
+    const auto remember = [&, place = library::placeOf (preset)] (te::Plugin& instrument, const presets::Settings& settings)
+    {
+        // A sample stays if the preset doesn't bring another, and then it is still what plays.
+        const bool keepsSample = instrument.state.hasProperty (ids::sample) && std::ranges::none_of (settings, [] (auto& s) { return s.first == "sample"; });
+        if (keepsSample) rememberWhatPlays (t, instrument);
+        else             rememberSound (t, instrument, { soundId, preset.name, place.kind, place.second });
+    };
     if (isPreset) rememberPreset (t, *first, preset.name);
     else first->state.removeProperty (ids::presetName, &undo);
-    if (first->isSynth()) remember (*first);
+    if (first->isSynth()) remember (*first, preset.settings);
     if (! preset.following.empty())
     {
         first->state.setProperty (ids::presetChain, ref.number, &undo);
@@ -207,7 +213,7 @@ Status loadPreset (Transaction& t, DeviceRef ref, const presets::Preset& preset,
         if (auto status = apply (t, { added.number }, next.settings, preset.name); ! status) return status;
         if (! device->isSynth()) continue;
         rememberPreset (t, *device, preset.name);                               // whose sound this is, also behind note effects
-        remember (*device);
+        remember (*device, next.settings);
     }
 
     if (first->canSidechain() && ! first->getSidechainSourceID().isValid() && juce::StringArray::fromTokens (juce::String (preset.tags), false).contains ("sidechain"))
