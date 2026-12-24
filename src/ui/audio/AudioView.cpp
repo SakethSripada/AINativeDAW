@@ -2,6 +2,7 @@
 #include "commands/Properties.h"
 #include "ui/audio/MashupPanel.h"
 #include "model/Clips.h"
+#include "ui/support/BusyCursor.h"
 
 namespace daw::ui
 {
@@ -58,7 +59,7 @@ AudioView::AudioView (Workspace& w) : state (w), wave (state), workspace (w), he
     for (auto& g : gridChoices (workspace.scene.bar())) if (g.ticks <= workspace.scene.bar()) grids.push_back ({ (int) g.ticks, g.name, {}, grids.size() == 2 });
     grid.setItems (std::move (grids));
     grid.setSelected (gridId (state.grid));
-    grid.onChange = [this] (int id) { state.grid = gridOf (id); wave.repaint(); repaint (magnetArea); };
+    grid.onChange = [this] (int id) { setGrid (gridOf (id)); };
     tools.onChange = [this] (int i) { workspace.setTool (i == 1 ? Tool::slice : Tool::pointer); };
 
     wave.onMoved = [this] { ruler.repaint(); };
@@ -88,6 +89,42 @@ AudioView::~AudioView()
 {
     workspace.selection.removeListener (this);
     workspace.removeListener (this);
+}
+
+void AudioView::setGrid (Ticks ticks)
+{
+    state.grid = ticks;
+    grid.setSelected (gridId (ticks));
+    wave.repaint();
+    repaint (magnetArea);
+}
+
+bool AudioView::canPerform (Action a) const
+{
+    switch (a)
+    {
+        case Action::zoomIn:
+        case Action::zoomOut:
+        case Action::zoomToFit:
+        case Action::zoomToSelection:
+        case Action::finerGrid:
+        case Action::coarserGrid:   return ! state.file.empty();
+        default:                    return false;
+    }
+}
+
+void AudioView::performAction (Action a)
+{
+    switch (a)
+    {
+        case Action::zoomIn:
+        case Action::zoomOut:           return wave.timeline.zoomAround (wave.getWidth() / 2.0, a == Action::zoomIn ? 1.5 : 1.0 / 1.5);
+        case Action::zoomToFit:         return wave.showWhole();
+        case Action::zoomToSelection:   return wave.zoomToPart();
+        case Action::finerGrid:
+        case Action::coarserGrid:       return setGrid (steppedGrid (state.step(), a == Action::finerGrid, workspace.scene.bar()));
+        default:                        return;
+    }
 }
 
 void AudioView::connectButtons()
@@ -120,13 +157,11 @@ void AudioView::connectButtons()
     };
 }
 
-/** Some of these take a second or two. */
 void AudioView::runOnClip (const char* label, const char* command, const char* arguments)
 {
     if (state.item() == nullptr) return;
-    juce::MouseCursor::showWaitCursor();
+    const BusyCursor busy;
     workspace.run (label, juce::String (command) + "(" + toJuce (Ref { Kind::clip, state.clip }.toString()) + arguments + ")");
-    juce::MouseCursor::hideWaitCursor();
 }
 
 void AudioView::add (const char* property, commands::Unit unit, juce::String name, juce::NormalisableRange<double> range, double initial, bool startsInMiddle)

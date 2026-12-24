@@ -357,7 +357,7 @@ void NotesView::locate (Ticks t)
 //==============================================================================
 bool NotesView::canPerform (Action a) const
 {
-    if (audio.isVisible()) return false;
+    if (audio.isVisible()) return audio.canPerform (a);
 
     switch (a)
     {
@@ -374,6 +374,8 @@ bool NotesView::canPerform (Action a) const
 
 void NotesView::performAction (Action a)
 {
+    if (audio.isVisible()) return audio.performAction (a);
+
     switch (a)
     {
         case Action::zoomIn:
@@ -406,6 +408,7 @@ void NotesView::performAction (Action a)
 
 bool NotesView::stepBack()
 {
+    if (audio.isVisible()) return audio.stepBack();
     if (canvas.cancelDrag()) return true;
     if (canvas.selected().empty()) return false;
     workspace.selection.setNotes ({});

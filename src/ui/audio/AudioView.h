@@ -25,6 +25,11 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
 
+    /** Zooming and the grid. The pane that it is shown in passes these on. */
+    bool canPerform (Action) const;
+    void performAction (Action);
+    bool stepBack()                     { return wave.cancelDrag(); }
+
     AudioCanvas wave;
 
     // For tests.
@@ -68,6 +73,7 @@ private:
     void update();
     void updateStretch();
     void chooseFile();
+    void setGrid (Ticks);
 
     void sceneChanged (int parts) override          { if (parts & (Scene::clips | Scene::tracks | Scene::song)) update(); }
     void selectionChanged() override                { update(); }
