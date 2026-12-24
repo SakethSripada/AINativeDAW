@@ -22,7 +22,7 @@ int instrumentOn (const Workspace& w, int channel)
 
 MacroKnob::MacroKnob (std::unique_ptr<ShownDevice> d)
     : ParameterControl (*d, "value", {}), shown (std::move (d)),
-      knob (parameterSpec (info(), "Macro"), Knob::Size::huge), chip (shown->number, {}, color::on)
+      knob (parameterSpec (info(), "Macro"), Knob::Size::large), chip (shown->number, {}, color::on)
 {
     addAndMakeVisible (knob);
     addAndMakeVisible (chip);
@@ -46,7 +46,7 @@ void MacroKnob::refresh()
 void MacroKnob::resized()
 {
     auto area = getLocalBounds();
-    knob.setBounds (area.removeFromTop ((int) Knob::Size::huge + 2));
+    knob.setBounds (area.removeFromTop ((int) Knob::Size::large + 2));
     chip.setBounds (area.removeFromTop (20));
 }
 

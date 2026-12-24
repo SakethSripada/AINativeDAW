@@ -13,11 +13,12 @@ namespace daw::ui
 class ImageCache final : private juce::DeletedAtShutdown
 {
 public:
-    enum class Kind { corners, masks, caps, raised, sunk, step, dot, knob, faderCap };
+    enum class Kind { corners, masks, caps, raised, sunk, step, dot, knob, faderCap, glass, plate };
     using Look = std::array<juce::uint32, 5>;       // colors and states, whatever tells two apart
     using Parts = std::array<juce::Image, 4>;       // most kinds use the first only
 
     static constexpr int capacity = 256;
+    static constexpr juce::int64 mostPixels = 16 << 20;     // 64 MB, for those of whole displays while a view is resized
 
     struct Key
     {
@@ -40,10 +41,12 @@ public:
     }
 
     int size() const                        { return (int) entries.size(); }
-    void clear()                            { entries.clear(); }        // when the theme changes
+    juce::int64 pixels() const              { return kept; }
+    void clear()                            { entries.clear(); kept = 0; }      // when the theme changes
 
-    /** An empty picture of a type that can be copied to the screen without a conversion. */
-    static juce::Image blank (int width, int height);
+    /** An empty picture of a type that can be copied to the screen without a conversion. One that is opaque all over
+        is copied much faster, which counts for large ones. */
+    static juce::Image blank (int width, int height, bool isOpaque = false);
 
 private:
     struct Hash { std::size_t operator() (const Key&) const; };
@@ -52,6 +55,7 @@ private:
     static inline ImageCache* instance = nullptr;
     std::unordered_map<Key, Entry, Hash> entries;
     juce::uint64 uses = 0;
+    juce::int64 kept = 0;                           // pixels of all pictures
 
     const Parts* lookUp (const Key&);
     const Parts& keep (const Key&, Parts);
@@ -61,9 +65,10 @@ private:
 void copyImage (juce::Graphics&, const PixelGrid&, const juce::Image&, juce::Point<float> corner);
 
 /** Draws something through the cache. `draw (Graphics&, Rectangle<float>)` paints it into an
-    area at the origin with the size of `area`, and must depend on nothing but the look. */
+    area at the origin with the size of `area`, and must depend on nothing but the look. If `isOpaque`, it has to
+    paint every pixel. */
 template <class Draw>
-void drawCached (juce::Graphics& g, const PixelGrid& grid, ImageCache::Kind kind, juce::Rectangle<float> area, const ImageCache::Look& look, Draw&& draw)
+void drawCached (juce::Graphics& g, const PixelGrid& grid, ImageCache::Kind kind, juce::Rectangle<float> area, const ImageCache::Look& look, Draw&& draw, bool isOpaque = false)
 {
     const auto place = grid.snapped (area);
     const int width = grid.count (place.getWidth()), height = grid.count (place.getHeight());
@@ -71,7 +76,7 @@ void drawCached (juce::Graphics& g, const PixelGrid& grid, ImageCache::Kind kind
 
     const auto& parts = ImageCache::get().find ({ kind, width, height, grid.scale(), look }, [&]
     {
-        auto image = ImageCache::blank (width, height);
+        auto image = ImageCache::blank (width, height, isOpaque);
         juce::Graphics inner (image);
         inner.addTransform (juce::AffineTransform::scale (grid.scale()));
         draw (inner, place.withZeroOrigin());

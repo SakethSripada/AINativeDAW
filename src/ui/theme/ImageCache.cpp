@@ -28,18 +28,26 @@ const ImageCache::Parts* ImageCache::lookUp (const Key& key)
 
 const ImageCache::Parts& ImageCache::keep (const Key& key, Parts parts)
 {
-    if ((int) entries.size() >= capacity)
-        entries.erase (std::min_element (entries.begin(), entries.end(), [] (auto& a, auto& b) { return a.second.lastUse < b.second.lastUse; }));
+    const auto pixelsOf = [] (const Key& k) { return (juce::int64) k.width * k.height; };
 
+    while ((int) entries.size() >= capacity || (kept + pixelsOf (key) > mostPixels && ! entries.empty()))
+    {
+        const auto oldest = std::min_element (entries.begin(), entries.end(), [] (auto& a, auto& b) { return a.second.lastUse < b.second.lastUse; });
+        kept -= pixelsOf (oldest->first);
+        entries.erase (oldest);
+    }
+
+    kept += pixelsOf (key);
     return entries.insert_or_assign (key, Entry { std::move (parts), ++uses }).first->second.parts;
 }
 
-juce::Image ImageCache::blank (int width, int height)
+juce::Image ImageCache::blank (int width, int height, bool isOpaque)
 {
+    const auto format = isOpaque ? juce::Image::RGB : juce::Image::ARGB;
    #if JUCE_LINUX || JUCE_BSD
-    return { juce::Image::ARGB, width, height, true, juce::SoftwareImageType() };
+    return { format, width, height, true, juce::SoftwareImageType() };
    #else
-    return { juce::Image::ARGB, width, height, true, juce::NativeImageType() };
+    return { format, width, height, true, juce::NativeImageType() };
    #endif
 }
 

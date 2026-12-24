@@ -61,7 +61,7 @@ void FilterCurve::draw (juce::Graphics& g)
     g.setColour (color::line);
     g.fillRect (PixelGrid (g).across (0.0f, (float) getHeight() * 0.4f, (float) getWidth()));
 
-    drawCurve (g, line, device.color(), 0.0f, (float) getHeight());
+    drawLitCurve (g, line, device.color(), 0.0f, (float) getHeight());
 
     if (cutoffNow <= 0.0f) return;
     g.setColour (device.color());

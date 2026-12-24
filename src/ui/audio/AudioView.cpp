@@ -102,7 +102,7 @@ const ClipItem* AudioView::clipIn (const Workspace& w)
 
 void AudioView::add (const char* property, commands::Unit unit, juce::String name, juce::NormalisableRange<double> range, double initial, bool startsInMiddle)
 {
-    auto& s = *settings.emplace_back (new Setting { property, unit, Knob (specFor (std::move (name), std::move (range), initial, unit), Knob::Size::large, startsInMiddle), {}, {} });
+    auto& s = *settings.emplace_back (new Setting { property, unit, Knob (specFor (std::move (name), std::move (range), initial, unit), Knob::Size::normal, startsInMiddle), {}, {} });
     addAndMakeVisible (s.knob);
 
     s.knob.onBegin = [this, &s] { change.emplace (workspace, "Change " + s.knob.spec().name.toLowerCase()); };

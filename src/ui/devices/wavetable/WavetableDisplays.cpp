@@ -215,7 +215,7 @@ std::vector<DeviceDisplay::Handle> SynthFilterCurve::handles() const
 void SynthFilterCurve::draw (juce::Graphics& g)
 {
     FrequencyAxis::drawGrid (g, getLocalBounds());
-    drawCurve (g, line, device.isOn (prefix + "on") ? device.color() : color::thumb, 0.0f, (float) getHeight());
+    drawLitCurve (g, line, device.isOn (prefix + "on") ? device.color() : color::thumb, 0.0f, (float) getHeight());
 }
 
 //==============================================================================
@@ -243,6 +243,6 @@ void LfoDisplay::draw (juce::Graphics& g)
         else           path.lineTo (x, y);
     }
 
-    drawCurve (g, path, device.color(), middle - reach, (float) getHeight());
+    drawLitCurve (g, path, device.color(), middle - reach, (float) getHeight());
 }
 }
