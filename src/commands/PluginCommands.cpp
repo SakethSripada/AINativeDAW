@@ -46,6 +46,7 @@ private:
         external->deliverNewValues();           // or what was set before would come after
         external->state.setProperty (te::IDs::state, settings.toBase64Encoding(), nullptr);
         if (auto* instance = external->getAudioPluginInstance()) instance->setStateInformation (settings.getData(), (int) settings.getSize());
+        external->setHasNewValues();            // some plugins have them only with the next block
         plugins::takeValues (*external);
         return true;
     }

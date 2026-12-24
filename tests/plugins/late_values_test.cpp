@@ -11,7 +11,7 @@ using Catch::Approx;
 namespace
 {
 /** A plugin in which sound and settings live apart, as in most VST3 and LV2 plugins: a new value waits until
-    the next block of sound, and what is saved is what the sound has. */
+    the next block of sound, and so do restored settings. What is saved is what the sound has. */
 class LatePlugin final : public juce::AudioPluginInstance
 {
 public:
@@ -35,12 +35,13 @@ public:
 
     void processBlock (juce::AudioBuffer<float>& audio, juce::MidiBuffer&) override
     {
+        if (hasArrived.exchange (false)) heard = arrived;
         if (knob->isNew.exchange (false)) heard = knob->value;
         audio.applyGain (heard);
     }
 
     void getStateInformation (juce::MemoryBlock& data) override             { const float v = heard; data.replaceAll (&v, sizeof (v)); }
-    void setStateInformation (const void* data, int) override               { float v = 0; std::memcpy (&v, data, sizeof (v)); heard = v; knob->value = v; }
+    void setStateInformation (const void* data, int) override               { float v = 0; std::memcpy (&v, data, sizeof (v)); arrived = v; hasArrived = true; knob->value = v; }
 
     const juce::String getName() const override                             { return "Late"; }
     void fillInPluginDescription (juce::PluginDescription& d) const override { d = describe(); }
@@ -72,7 +73,8 @@ private:
     };
 
     Knob* knob = nullptr;
-    float heard = 1;
+    float heard = 1, arrived = 1;
+    std::atomic<bool> hasArrived { false };
 };
 
 struct Fixture : test::EngineFixture
@@ -110,6 +112,18 @@ TEST_CASE_METHOD (Fixture, "a value set while nothing plays is in the saved song
     run ("d1.Amount = '@0.25'");
     session.project().edit().flushState();
     CHECK (savedIn (session.project()) == Approx (0.25f));
+}
+
+TEST_CASE_METHOD (Fixture, "a song that is opened and saved without playing keeps its plugins' settings", "[plugins]")
+{
+    run ("d1.Amount = '@0.25'");
+    juce::TemporaryFile file (projectfile::extension);
+    REQUIRE (projectfile::save (session.project(), file.getFile()));
+
+    auto opened = projectfile::open (*engine, file.getFile());
+    REQUIRE (opened);
+    (*opened)->edit().flushState();
+    CHECK (savedIn (**opened) == Approx (0.25f));
 }
 
 TEST_CASE_METHOD (Fixture, "undo of a plugin's settings isn't overtaken by a value that still waits", "[plugins]")
