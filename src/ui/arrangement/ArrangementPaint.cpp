@@ -2,6 +2,7 @@
 #include "ui/review/MarkPainter.h"
 #include "ui/support/Snap.h"
 #include "ui/support/TimeText.h"
+#include "ui/theme/PixelGrid.h"
 #include "ui/theme/Surface.h"
 #include "ui/theme/Text.h"
 
@@ -29,12 +30,13 @@ void ArrangementCanvas::paintGrid (juce::Graphics& g, juce::Rectangle<int> visib
     static const auto tint = color::canvas.overlaidWith (juce::Colours::white.withAlpha (0.02f));
     const auto& bars = workspace.scene.bars();
     const auto& axis = state.axis;
+    const PixelGrid pixels (g);
     const auto left = std::max<Ticks> (0, axis.toTicks (visible.getX() - 1));
 
     for (int bar = (bars.barAt (left) - 1) / (section * 2) * section * 2 + 1; axis.toX (bars.startOf (bar)) < visible.getRight(); bar += section * 2)
     {
         g.setColour (tint);
-        g.fillRect (juce::Rectangle<int>::leftTopRightBottom (axis.pixelAt (bars.startOf (bar)), visible.getY(), axis.pixelAt (bars.startOf (bar + section)), visible.getBottom()).getIntersection (visible));
+        g.fillRect (pixels.snapped (juce::Rectangle<int>::leftTopRightBottom (axis.pixelAt (bars.startOf (bar)), visible.getY(), axis.pixelAt (bars.startOf (bar + section)), visible.getBottom()).getIntersection (visible).toFloat()));
     }
 
     const Ticks step = visibleGrid (state.step (workspace.scene.bar()), axis, workspace.scene.bar());
@@ -47,7 +49,7 @@ void ArrangementCanvas::paintGrid (juce::Graphics& g, juce::Rectangle<int> visib
         const int bar = bars.barAt (t);
         const bool isBar = bars.startOf (bar) == t;
         g.setColour (isBar && (bar - 1) % section == 0 ? color::lineSection : isBar ? color::lineBar : color::recess);
-        g.fillRect (x, visible.getY(), 1, visible.getHeight());
+        g.fillRect (pixels.down ((float) x, (float) visible.getY(), (float) visible.getHeight()));
     }
 }
 
@@ -56,11 +58,12 @@ void ArrangementCanvas::paintGround (juce::Graphics& g, juce::Rectangle<int> vis
 {
     constexpr int narrowest = 32, corner = (int) size::radiusItem + 1;
 
+    const PixelGrid pixels (g);
     const auto paintPart = [&] (juce::Rectangle<int> part)
     {
         if (part = part.getIntersection (visible); part.isEmpty()) return;
         g.setColour (color::canvas);
-        g.fillRect (part);
+        g.fillRect (pixels.snapped (part.toFloat()));
         paintGrid (g, part);
     };
 

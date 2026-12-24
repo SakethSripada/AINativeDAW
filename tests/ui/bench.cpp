@@ -198,7 +198,12 @@ std::string recordings (const juce::File& file)
     juce::Random random (1);
     std::vector<float> samples (44100 * 8);
     for (std::size_t i = 0; i < samples.size(); ++i) samples[i] = (random.nextFloat() * 2.0f - 1.0f) * 0.8f * std::abs (std::sin ((float) i * 0.0002f));
-    writeAudio (file, samples);
+
+    juce::AudioBuffer<float> audio (1, (int) samples.size());
+    audio.copyFrom (0, 0, samples.data(), (int) samples.size());
+    std::unique_ptr<juce::OutputStream> stream = file.createOutputStream();
+    if (const auto writer = juce::WavAudioFormat().createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (44100).withNumChannels (1).withBitsPerSample (16)))
+        writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples());
 
     juce::String script;
     for (int t = 0; t < 12; ++t)

@@ -65,11 +65,15 @@ private:
 
     void frame()                                { ui.view->frameClock().tick (now += 1.0 / 120.0); }
 
+    /** As a window does it, which knows its parts in pixels of the screen. */
     void paint (const juce::RectangleList<int>& area)
     {
+        juce::RectangleList<int> onScreen;
+        for (auto& part : area) onScreen.addWithoutMerging (part * 2);
         juce::Graphics g (image);
+        if (! g.reduceClipRegion (onScreen)) return;
         g.addTransform (juce::AffineTransform::scale (2.0f));
-        if (g.reduceClipRegion (area)) ui.view->paintEntireComponent (g, true);
+        ui.view->paintEntireComponent (g, true);
     }
 
     template <class Step>

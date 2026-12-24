@@ -49,7 +49,7 @@ std::vector<Curve::Point> join (const std::vector<Stretch>& stretches)
         const auto& point = result[i];
         const auto* before = i > 0 ? &result[i - 1] : nullptr;
         const auto* after = i + 1 < result.size() ? &result[i + 1] : nullptr;
-        const bool goesOn = before != nullptr && before->value == point.value && (after == nullptr || after->value == point.value || before->bend >= 1.0f);
+        const bool goesOn = before != nullptr && before->value == point.value && (after == nullptr || after->value == point.value || (before->bend >= 1.0f && point.bend >= 1.0f));
         const bool isRepeated = after != nullptr && after->at == point.at && after->value == point.value;
         if (point.isJoint && (goesOn || isRepeated)) result.erase (result.begin() + (std::ptrdiff_t) i);
     }

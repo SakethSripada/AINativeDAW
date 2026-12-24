@@ -261,7 +261,7 @@ Status ProjectDrag::update (const std::vector<commands::Session::PropertyValue>&
 {
     auto& session = workspace.session;
     workspace.touch (values);
-    if (! writer && workspace.writesAutomation() && workspace.transport.isPlaying() && AutomationWriter::canWrite (session.project(), values)) writer.emplace (session.project(), workspace.transport);
+    if (! writer && workspace.writesAutomation() && workspace.transport.isPlaying() && AutomationWriter::canWrite (session.project(), values)) writer.emplace (session.project(), AutomationWriter::Playhead::of (workspace.transport));
     if (! writer) return session.updateGesture (values);
     writer->write (values);
     return session.updateGestureWith ([this] (commands::Transaction& t) { return writer->draw (t, false); });

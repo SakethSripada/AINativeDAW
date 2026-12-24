@@ -3,7 +3,7 @@
 #include "commands/Session.h"
 #include "engine/Transport.h"
 #include "ui/support/Automation.h"
-#include <map>
+#include <functional>
 
 namespace daw::ui
 {
@@ -12,7 +12,15 @@ namespace daw::ui
 class AutomationWriter
 {
 public:
-    AutomationWriter (const Project&, const Transport&);
+    /** Where the song is, and what it goes around if it does. */
+    struct Playhead
+    {
+        std::function<Ticks()> position;
+        std::function<std::optional<Transport::Range>()> loop;
+        static Playhead of (const Transport&);
+    };
+
+    AutomationWriter (const Project&, Playhead);
 
     /** Nothing if one of the values can't be automated. */
     static bool canWrite (const Project&, const std::vector<commands::Session::PropertyValue>&);
@@ -37,7 +45,7 @@ private:
     };
 
     const Project& project;
-    const Transport& transport;
+    const Playhead playhead;
     std::vector<Written> list;
 
     void goTo (Written&, Ticks now) const;

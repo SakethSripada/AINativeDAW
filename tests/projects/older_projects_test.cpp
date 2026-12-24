@@ -1,7 +1,7 @@
 #include "commands/SessionFixture.h"
 #include "engine/ProjectFile.h"
 #include <catch2/catch_approx.hpp>
-#include <map>
+#include <regex>
 
 /** Projects from before. Each file in data was saved by the program as it was then, from the script beside it,
     with what it answered to questions about it. */
@@ -19,8 +19,8 @@ struct OlderProjects : test::SessionFixture
     OlderProjects()
     {
         work.createDirectory();
-        std::vector<float> tone (44100);
-        for (std::size_t i = 0; i < tone.size(); ++i) tone[i] = 0.2f * std::sin ((float) i * 0.094f);
+        std::vector<float> tone (2 * 44100);
+        for (std::size_t i = 0; i < tone.size(); ++i) tone[i] = 0.2f * std::sin ((float) i * 0.047f);
         test::writeAudio (work.getChildFile ("Tone.wav"), tone);
     }
 
@@ -45,8 +45,14 @@ struct OlderProjects : test::SessionFixture
             const auto answer = commands::read (opened, question.toStdString());
             INFO (question);
             if (! answer) { FAIL_CHECK (answer.error().message); continue; }
-            CHECK (toString (*answer) == part.fromFirstOccurrenceOf ("\n", false, false).trim());
+            CHECK (withoutNewWords (toString (*answer)) == part.fromFirstOccurrenceOf ("\n", false, false).trim());
         }
+    }
+
+    /** Answers about tracks tell more now. */
+    static juce::String withoutNewWords (const juce::String& answer)
+    {
+        return juce::String (std::regex_replace (answer.toStdString(), std::regex (" kind=[a-z]+| sound=(\"[^\"]*\"|[^ \n]+)"), ""));
     }
 
     static juce::String toString (const std::string& answer)    { return juce::String (juce::CharPointer_UTF8 (answer.c_str())).fromFirstOccurrenceOf ("\n", false, false).trim(); }
@@ -62,7 +68,7 @@ TEST_CASE_METHOD (OlderProjects, "a project of an older version opens with every
 
     // Clips that lay over others before go on playing with them.
     const auto script = [&] (const std::string& line) { const auto done = opened.run (line, {}); INFO (line); if (! done) FAIL (done.error().message); };
-    script ("clip.move(c4, to=13); track.ungroup(t3); c3.mute = on; clip.copy(c1, to=20, over=cut)");
+    script ("clip.move(c4, to=13); c3.mute = on; clip.copy(c1, to=20, over=cut); track.ungroup(t3)");
     REQUIRE (opened.undo());
     compare (opened, text ("song.answers"));
 

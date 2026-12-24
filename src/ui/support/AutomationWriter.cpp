@@ -50,7 +50,12 @@ std::vector<AutomationPoint> simplified (const std::vector<AutomationPoint>& poi
     return kept;
 }
 
-AutomationWriter::AutomationWriter (const Project& p, const Transport& t) : project (p), transport (t) {}
+AutomationWriter::Playhead AutomationWriter::Playhead::of (const Transport& t)
+{
+    return { [&t] { return t.position(); }, [&t] { return t.isPlaying() ? t.playingLoop() : std::nullopt; } };
+}
+
+AutomationWriter::AutomationWriter (const Project& p, Playhead h) : project (p), playhead (std::move (h)) {}
 
 bool AutomationWriter::canWrite (const Project& p, const std::vector<commands::Session::PropertyValue>& values)
 {
@@ -59,7 +64,7 @@ bool AutomationWriter::canWrite (const Project& p, const std::vector<commands::S
 
 void AutomationWriter::write (const std::vector<commands::Session::PropertyValue>& values)
 {
-    const auto now = transport.position();
+    const auto now = playhead.position();
 
     for (auto& v : values)
     {
@@ -92,8 +97,8 @@ void AutomationWriter::goTo (Written& w, Ticks now) const
 
     if (now < last.at)
     {
-        const auto loop = transport.playingLoop();
-        if (! transport.isPlaying() || ! loop) return;
+        const auto loop = playhead.loop();
+        if (! loop) return;
         w.drawn.push_back ({ std::max (last.at, loop->end), last.level, 0.0f });
         w.before = curveOf (w, true);
         w.start = std::min (loop->start, now);
@@ -104,7 +109,7 @@ void AutomationWriter::goTo (Written& w, Ticks now) const
     if (now > last.at) w.drawn.push_back ({ now, last.level, 0.0f });
 }
 
-void AutomationWriter::finish()     { for (auto& w : list) goTo (w, transport.position()); }
+void AutomationWriter::finish()     { for (auto& w : list) goTo (w, playhead.position()); }
 
 std::vector<AutomationPoint> AutomationWriter::curveOf (const Written& w, bool isFinished)
 {
