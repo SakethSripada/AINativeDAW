@@ -1,5 +1,6 @@
 #include "Workspace.h"
 #include "commands/PluginCommands.h"
+#include "plugins/PluginLibrary.h"
 #include "ui/support/NoteEdits.h"
 
 namespace daw::ui
@@ -12,11 +13,14 @@ Workspace::Workspace (commands::Session& s, Transport& t, FrameClock& c)
     session.addListener (this);
     selection.patternFor = [this] (int track, const std::vector<int>& clips, int pattern) { return follow (track, clips, pattern); };
     selection.addListener (this);
+    plugins::PluginLibrary::of (session.project().edit().engine).addChangeListener (this);
     clock.add (levels);
     transport.onJump = [this] (Ticks t) { reveal ({ .range = TimeRange { t, t } }); };
     recording.onProblem = [this] (const Error& e) { report (e); };
     recording.onRecorded = [this] (int clip) { if (const auto* c = scene.clip (clip)) open ({ .view = viewFor (c->owner), .clip = clip }); };
     recording.onChange = [this] { listeners.call ([] (Listener& l) { l.recordingChanged(); }); };
+    knobs.onProblem = [this] (const Error& e) { report (e); };
+    knobs.onConnected = [this] (juce::String text) { if (onDone) onDone (std::move (text)); };
     library::Catalog::get().setPlugins (commands::pluginSounds (session.project().edit().engine));
     if (! scene.trackList().empty()) selectTrack (scene.trackList().front().number);
 }
@@ -25,6 +29,7 @@ Workspace::~Workspace()
 {
     transport.onJump = nullptr;
     clock.remove (levels);
+    plugins::PluginLibrary::of (session.project().edit().engine).removeChangeListener (this);
     selection.removeListener (this);
     session.removeListener (this);
 }
@@ -45,6 +50,24 @@ void Workspace::projectPreviewed (const std::vector<commands::Change>& changes)
     if (! placeBeforeDrag) placeBeforeDrag = Place { shown, selection.clips() };
     apply (changes);
     if (! session.isInGesture()) placeBeforeDrag.reset();           // it was canceled
+}
+
+void Workspace::changeListenerCallback (juce::ChangeBroadcaster*)
+{
+    const auto& library = plugins::PluginLibrary::of (session.project().edit().engine);
+    const bool hasFinished = std::exchange (wasLookingForPlugins, library.isScanning()) && ! wasLookingForPlugins;
+    if (! library.isScanning()) library::Catalog::get().setPlugins (commands::pluginSounds (session.project().edit().engine));
+    listeners.call ([] (Listener& l) { l.pluginsChanged(); });
+    if (library.isScanning()) return;
+    apply ({ { commands::Change::Type::changed, { Kind::device, 0 }, "place" } });
+    if (! hasFinished) return;
+
+    const auto& found = library.lastResult();
+    if (! found.blocked.isEmpty())
+        report (Error { (found.blocked.size() == 1 ? "the plugin " + found.blocked[0].toStdString() + " doesn't work" : std::to_string (found.blocked.size()) + " plugins don't work")
+                         + " and won't be used. The library tells why, below its plugins" });
+    else if (! found.added.isEmpty() && onDone)
+        onDone (found.added.size() == 1 ? "Found the plugin " + found.added[0] : "Found " + juce::String (found.added.size()) + " plugins");
 }
 
 void Workspace::apply (const std::vector<commands::Change>& changes)
@@ -187,13 +210,13 @@ int Workspace::currentLane() const
     return p->channels.front();
 }
 
-void Workspace::open (const Destination& d)
+void Workspace::open (const Destination& d, bool toFront)
 {
     if (const auto* c = scene.clip (d.clip)) selection.selectClip (c->number, d.track != 0 ? d.track : c->owner, c->pattern);
     else if (d.track != 0 && d.track != selection.track()) selectTrack (d.track);
     if (scene.pattern (d.pattern) != nullptr) selection.setPattern (d.pattern);
     if (scene.device (d.device) != nullptr) selection.setDevice (d.device);
-    if (onGo) onGo (d, true);
+    if (onGo) onGo (d, toFront);
 }
 
 namespace
@@ -222,9 +245,9 @@ std::optional<Destination> Workspace::placeOfAdded (const std::vector<commands::
     return Destination { .view = viewFor (owner), .track = owner, .clip = clip != nullptr ? clip->number : 0 };
 }
 
-void Workspace::openAdded (const std::vector<commands::Change>& changes)
+void Workspace::openAdded (const std::vector<commands::Change>& changes, bool toFront)
 {
-    if (const auto place = placeOfAdded (changes)) return open (*place);
+    if (const auto place = placeOfAdded (changes)) return open (*place, toFront);
     const auto firstAdded = [&] (Kind kind, auto&& isMeant) { return firstAddedOf (changes, kind, isMeant); };
 
     const int instrument = firstAdded (Kind::device, [&] (int n) { const auto* d = scene.device (n); return d != nullptr && d->isInstrument; });
@@ -232,7 +255,7 @@ void Workspace::openAdded (const std::vector<commands::Change>& changes)
     {
         const int owner = scene.channelOf (instrument);
         const bool isInPlace = std::any_of (changes.begin(), changes.end(), [] (auto& c) { return c.type == commands::Change::Type::removed && c.object.kind == Kind::device; });
-        if (! isInPlace) return open ({ .view = viewFor (owner), .track = owner, .device = instrument });
+        if (! isInPlace) return open ({ .view = viewFor (owner), .track = owner, .device = instrument }, toFront);
 
         // Another sound for what is there already is judged where one is, and the hits or notes stay.
         if (selection.track() != owner) selectTrack (owner);
@@ -240,7 +263,7 @@ void Workspace::openAdded (const std::vector<commands::Change>& changes)
         return reveal ({ .track = owner });
     }
 
-    if (const int effect = firstAdded (Kind::device, [&] (int n) { return scene.device (n) != nullptr; })) open ({ .view = View::sound, .track = scene.channelOf (effect), .device = effect });
+    if (const int effect = firstAdded (Kind::device, [&] (int n) { return scene.device (n) != nullptr; })) open ({ .view = View::sound, .track = scene.channelOf (effect), .device = effect }, toFront);
 }
 
 std::optional<Ticks> Workspace::positionInPattern (int number) const

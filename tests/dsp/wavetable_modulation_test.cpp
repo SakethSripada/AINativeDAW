@@ -22,7 +22,9 @@ TEST_CASE ("every modulation source and destination does something", "[dsp][wave
                                { "filter1.on", 1 }, { "filter1.type", 8 }, { "filter1.cutoff", 2000 }, { "filter1.morph", 20 }, { "filter1.mix", 60 },
                                { "filter2.on", 1 }, { "filter2.type", 8 }, { "filter2.cutoff", 3000 }, { "filter2.morph", 20 }, { "filter2.mix", 60 },
                                { "env1.attack", 0.02f }, { "env1.decay", 0.05f }, { "env1.sustain", -6 },
-                               { "env2.sustain", -6 }, { "env3.sustain", -6 }, { "env4.sustain", -6 } }, 48000,
+                               { "env2.sustain", -6 }, { "env3.sustain", -6 }, { "env4.sustain", -6 },
+                               { "osc3.on", 1 }, { "osc3.unison", 4 }, { "osc3.warpMode", 3 }, { "osc3.warp", 20 }, { "osc3.modMode", 1 }, { "osc3.modAmount", 20 }, { "osc3.randomPhase", 0 },
+                               { "sample.on", 1 }, { "sample.sound", 9 }, { "sample.start", 10 }, { "grain.on", 1 }, { "grain.density", 60 } }, 48000,
                              "Env 2 > osc1.position 30%, Env 3 > osc2.position 30%, Env 4 > filter1.cutoff 3oct, LFO 1 > pitch .5st, LFO 2 > pitch .5st, "
                              "LFO 3 > pitch .5st, LFO 4 > pitch .5st, LFO 5 > pitch .5st, LFO 6 > pitch .5st, " + extra);
 

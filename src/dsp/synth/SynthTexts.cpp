@@ -68,7 +68,7 @@ void SynthEngine::takeTexts()
     if (connections.update())
     {
         patch.setConnections (*connections.latest());
-        releaseSeconds.store (patch.longestRelease(), std::memory_order_relaxed);
+        updateTail();
     }
 
     for (std::size_t i = 0; i < curves.size(); ++i)

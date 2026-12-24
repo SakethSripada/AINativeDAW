@@ -64,10 +64,12 @@ public:
         if (pattern == newNumber) added = w.target().added;
     }
 
-    /** Makes the pattern longer. The new part begins with what was repeated there, so the song sounds as before. */
+    /** Makes the pattern longer, or only its clip. The new part begins with what was repeated there, so the song
+        sounds as before. */
     void grow (const Growth& g)
     {
-        for (auto& [channel, notes] : before) notes = edits::repeated (notes, length, g.length);
+        if (g.length > length)
+            for (auto& [channel, notes] : before) notes = edits::repeated (notes, length, g.length);
         growth = g;
         length = g.length;
     }

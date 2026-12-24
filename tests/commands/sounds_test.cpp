@@ -119,7 +119,7 @@ TEST_CASE_METHOD (Sounds, "a drum kit tells which key is which drum", "[commands
 
 TEST_CASE_METHOD (Sounds, "presets whose sounds aren't there come last and say so", "[commands][sounds]")
 {
-    const auto list = commands::listPresets ("piano");
+    const auto list = commands::listPresets ("piano") + "\n" + commands::listPresets ("piano page=2");
     const auto recorded = list.find ("\"Concert Piano\" instrument");
     REQUIRE (recorded != std::string::npos);
     CHECK (contains (list.substr (recorded, list.find ('\n', recorded) - recorded), "its sound pack isn't installed"));

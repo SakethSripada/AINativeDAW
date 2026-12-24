@@ -2,6 +2,7 @@
 
 #include "ui/support/Destination.h"
 #include "ui/theme/Theme.h"
+#include <algorithm>
 #include <optional>
 #include <string>
 #include <vector>
@@ -42,6 +43,8 @@ struct Node
     static Node of (View v, int size = 0)   { Node n; n.views = { v }; n.size = size; return n; }
     bool contains (View) const;
     bool isEmpty() const                    { return views.empty() && children.empty(); }
+    /** Nothing but rows of tabs is left of it. */
+    bool isAllFolded() const                { return children.empty() ? isFolded : std::all_of (children.begin(), children.end(), [] (auto& c) { return c.isAllFolded(); }); }
     View front() const                      { return views[(std::size_t) current]; }
 
     /** The song by itself has its name in its own toolbar, which leaves the height of a row to the tracks. */
@@ -77,6 +80,7 @@ struct Layout
     Node main;
     std::vector<Closed> closed;
     std::optional<View> maximized;      // covers the window; the tree stays as it is
+    std::optional<View> asked;          // where not all have room, the others fold before this one. Not saved
 
     bool operator== (const Layout&) const = default;
 
@@ -97,8 +101,10 @@ struct Layout
     void close (View);
     /** Moves a view, or its whole group. False if the window would be left empty, or it is there already. */
     bool move (View, Place, bool wholeGroup = false);
-    /** The song never folds, since it is what takes the room. */
-    void fold (View, bool);
+    /** The song never folds, since it is what takes the room, and neither does the last group that is open. */
+    bool canFold (View) const;
+    /** Leaves only the tabs, until open(). */
+    void fold (View);
     /** Covers the window with a view, or ends that. */
     void maximize (View, bool);
 
@@ -108,6 +114,7 @@ struct Layout
     Place placeOf (View) const;         // where it is, or would open; in words that still mean something once it is gone
 
 private:
+    Place takeHome (View);
     void put (Node, const Place&);
     void tidy();
 };
@@ -119,6 +126,9 @@ void visitGroups (NodeType& n, Visit&& visit)
     if (n.kind == Node::Kind::tabs) return visit (n);
     for (auto& c : n.children) visitGroups (c, visit);
 }
+
+/** Whether the same views are together at the same places, whatever their sizes and which of them can be seen. */
+bool hasSameGroups (const Node&, const Node&);
 
 inline bool isRowSide (Side s)          { return s == Side::left || s == Side::right; }
 inline bool isBefore (Side s)           { return s == Side::left || s == Side::top; }

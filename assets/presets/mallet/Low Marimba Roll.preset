@@ -1,0 +1,23 @@
+chain
+category = pluck mallet
+character = deep warm soft
+genres = film ambient
+note = C3
+tags = marimba bass
+macro1 = Tone: mallet.hardness 5%..95%, mallet.tone 25%..80%
+macro3 = Shape: mallet.decay 70%..400%
+macro4 = Space: reverb.mix 0%..60%
+
+[mallet]
+model = Marimba
+hardness = 12%
+position = 25%
+decay = 170%
+body = 90%
+tone = 35%
+level = -9.7dB
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 22%

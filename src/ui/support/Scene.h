@@ -32,7 +32,8 @@ struct TrackItem
     bool isSilenced = false;                                // because another track is soloed
     juce::String name;
     juce::Colour color;
-    double volume = 0.0, pan = 0.0;
+    double volume = 0.0, pan = 0.0, width = 100.0;          // of the stereo image, in percent
+    bool isDrums = false;                                   // a drum, or a group with nothing but drums in it
     bool isDown = false;                                    // see commands::isDown
     int root = 60;
     std::vector<SendItem> sends;
@@ -58,6 +59,7 @@ struct AudioItem
     bool loops = false, reversed = false;
     float gain = 1.0f;
     Ticks fadeIn = 0, fadeOut = 0;
+    te::AudioFadeCurve::Type fadeInCurve = te::AudioFadeCurve::linear, fadeOutCurve = te::AudioFadeCurve::linear;
 };
 
 struct ClipItem
@@ -66,6 +68,7 @@ struct ClipItem
     Ticks start = 0, length = 0, offset = 0;
     bool mute = false;
     daw::takes::Choice take;
+    daw::takes::Window takesIn;         // the place that the takes share
     std::optional<AudioItem> audio;
     int edition = 0;                                        // goes up whenever the audio is read again
 
@@ -79,6 +82,10 @@ struct DeviceItem
     juce::String name;
     bool isInstrument = false, isActive = true;
     bool isBroken = false;                                  // a plugin that isn't installed or didn't load
+    bool hasWindow = false;                                 // not a plugin that draws nothing of its own
+    bool canListen = false;                                 // to another track in place of its own input
+    int listensTo = 0;                                      // the track, or 0
+    bool showsReduction = false;                            // it can say by how much it turns down
 };
 
 struct SectionItem
@@ -179,11 +186,14 @@ private:
     juce::String songMeter, songKey;
     int editions = 0;
     Ticks songEnd = 0;
+    std::set<int> drumTracks;
+    std::vector<int> drumsReadFrom;                         // the tracks and instruments that it was found from
     std::optional<std::pair<ClipItem, PatternItem>> added;
 
     bool isSend (int device) const;
     void readTracks();
     void readDevices();
+    void readDrums (bool isForced);
     bool readSilence();
     void readPatterns();
     void readPatterns (const std::set<int>& numbers);

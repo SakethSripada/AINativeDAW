@@ -96,6 +96,7 @@ private:
                      juce::Rectangle<float> content, const TimeAxis&, juce::Rectangle<int> visible);
     void paintWaveform (juce::Graphics&, const AudioItem&, const Waveform&, const ArrangementLayout::Block&,
                         juce::Rectangle<float> content, const TimeAxis&, juce::Rectangle<int> visible, juce::Colour body, juce::Colour mark);
-    void paintFades (juce::Graphics&, const ArrangementLayout::Block&, juce::Rectangle<float> area, juce::Rectangle<float> content, const TimeAxis&, bool showHandles);
+    void paintFades (juce::Graphics&, const AudioItem&, const ArrangementLayout::Block&, juce::Rectangle<float> area, juce::Rectangle<float> content, const TimeAxis&, bool showHandles);
+    static void paintTakes (juce::Graphics&, const ArrangementLayout::Block&, juce::Rectangle<float> area, juce::Colour band, const TimeAxis&);
 };
 }

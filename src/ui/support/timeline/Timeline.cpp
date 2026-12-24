@@ -14,8 +14,7 @@ public:
     {
         const auto by = last - e.position;
         last = e.position;
-        timeline.view.scrollBy (by.x, by.y, true);
-        if (timeline.onMoved) timeline.onMoved();
+        timeline.scrollBy (by);
     }
 
     juce::MouseCursor cursor() const override       { return juce::MouseCursor::DraggingHandCursor; }
@@ -82,13 +81,26 @@ void Timeline::travel (TimeAxis to, double y)
     if (motion::isReduced) moved();
 }
 
+void Timeline::scrollBy (juce::Point<float> pixels)
+{
+    if (pixels.isOrigin()) return;
+    isFollowing = false;
+    view.scrollBy (pixels.x, pixels.y, true);
+    moved();
+}
+
+void Timeline::scrollTo (double origin, double y)
+{
+    isFollowing = false;
+    view.set (origin, axis.ticksPerPixel, y);
+}
+
 //==============================================================================
 std::unique_ptr<CanvasDrag> Timeline::makePanDrag (const juce::MouseEvent& e)      { return std::make_unique<PanDrag> (*this, e.position); }
 
 void Timeline::press (std::unique_ptr<CanvasDrag> d, const juce::MouseEvent& e)
 {
     if (d == nullptr) return;
-    isFollowing = false;
     view.stop();                // what was pressed has to stay under the pointer
     held = std::move (d);
     pointer.emplace (e);
@@ -201,6 +213,7 @@ void Timeline::frame (double seconds)
         const auto before = std::pair (axis.origin, scrollY);
         view.scrollBy (edge.x * step, edge.y * step, true);
         hasMoved = before != std::pair (axis.origin, scrollY);
+        if (hasMoved) isFollowing = false;
     }
 
     if (view.step (step)) hasMoved = true;

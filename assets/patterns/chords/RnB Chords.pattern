@@ -1,0 +1,9 @@
+kind = chords
+style = rnb r&b slow soul
+tempo = 72
+swing = 20%
+sound = Suitcase Swing
+key = Cm
+chords = Abmaj7 Gm7 Cm7 Fm7
+
+[Eb3 G3 Ab3 C4]@1:2.4v72 [Eb3 G3 C4 Eb4]@3.5:1.4v64 | [D3 F3 G3 Bb3]@1:2.4v72 [D3 F3 Bb3 D4]@3.5:1.4v64 | [Eb3 G3 Bb3 D4]@1:2.4v72 [Eb3 G3 Bb3 C4]@3.5:1.4v64 | [Eb3 Ab3 C4 F4]@1:2.4v72 [Eb3 Ab3 C4 Eb4]@3.5:1.4v64

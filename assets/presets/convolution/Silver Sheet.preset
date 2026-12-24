@@ -1,0 +1,11 @@
+device = convolution
+category = space plate
+character = bright wide
+tags = vocal
+
+space = Bright Plate
+decay = 75%
+predelay = 25ms
+lowCut = 250Hz
+mix = 28%
+output = 2.0dB

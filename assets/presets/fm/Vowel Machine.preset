@@ -1,0 +1,49 @@
+chain
+category = vocal formant
+character = vocal nasal digital
+genres = house futurebass
+macro1 = Tone: fm.brightness 0%..200%
+macro2 = Movement: fm.mod1.amount 0%..160%
+macro4 = Space: reverb.mix 0%..43.2%
+
+[fm]
+op1.wave = Vowel
+op1.attack = 0.02s
+op1.decay = 0.2s
+op1.break = -1dB
+op1.sustain = -1dB
+op1.release = 0.1s
+op1.from2 = 23.6%
+op2.on = On
+op2.ratio = 4
+op2.attack = 0.02s
+op2.decay = 0.2s
+op2.break = -3dB
+op2.sustain = -3dB
+op2.release = 0.1s
+op3.on = On
+op3.output = 50%
+op3.attack = 0.02s
+op3.decay = 0.2s
+op3.break = -1dB
+op3.sustain = -1dB
+op3.release = 0.1s
+op3.from4 = 26.8%
+op4.on = On
+op4.ratio = 6
+op4.attack = 0.05s
+op4.decay = 0.3s
+op4.break = -4dB
+op4.sustain = -4dB
+op4.release = 0.1s
+mode = Legato
+glideTime = 70ms
+connections = LFO 1 > op2.level -14dB
+lfo1.rate = 1.6Hz
+lfo1.shape = Triangle
+level = -6.7dB
+
+[reverb]
+mode = Plate
+decay = 1.8s
+mix = 16%

@@ -1,0 +1,27 @@
+chain
+category = pad warm
+character = warm airy long
+genres = ambient film
+tags = tine ambient
+macro1 = Tone: epiano.bell 0%..95%, epiano.treble -6dB..7dB
+macro3 = Shape: epiano.damper 200ms..3000ms, epiano.decay 60%..400%
+macro4 = Space: reverb.mix 0%..90%
+
+[epiano]
+hardness = 20%
+bell = 45%
+pickupDistance = 75%
+decay = 300%
+damper = 2500ms
+pickupPosition = 55%
+level = -2.3dB
+
+[delay]
+diffusion = 80%
+feedback = 55%
+mix = 30%
+
+[reverb]
+mode = Ambient
+decay = 7s
+mix = 45%

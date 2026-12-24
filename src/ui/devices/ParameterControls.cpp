@@ -31,6 +31,12 @@ juce::PopupMenu parameterMenu (ShownDevice& device, int index, std::function<voi
     return menu;
 }
 
+namespace
+{
+/** What it does, and what it is called where one has to write it. The name on a face can be another. */
+juce::String tooltipFor (const dsp::ParameterInfo& info)    { return toJuce (info.description) + " In commands: " + toJuce (info.id) + "."; }
+}
+
 void connect (ValueControl& control, ShownDevice& device, int index)
 {
     const auto id = std::string (device.info (index).id);
@@ -41,11 +47,11 @@ void connect (ValueControl& control, ShownDevice& device, int index)
 
 //==============================================================================
 ParameterKnob::ParameterKnob (ShownDevice& d, std::string_view name, juce::String l, Knob::Size size)
-    : ParameterControl (d, name, std::move (l)), faceHeight ((int) size + 2), knob (parameterSpec (info(), label), size, info().min < 0 && info().max > 0 && info().choices.empty())
+    : ParameterControl (d, name, std::move (l)), knobSize (size), knob (parameterSpec (info(), label), size, info().min < 0 && info().max > 0 && info().choices.empty())
 {
     addAndMakeVisible (knob);
     knob.setCap (device.look().cap);
-    knob.setTooltip (toJuce (info().description));
+    knob.setTooltip (tooltipFor (info()));
     connect (knob, device, index);
 
     knob.onMenu = [this]
@@ -66,13 +72,22 @@ void ParameterKnob::refresh()
     if (auto now = knob.text(); std::exchange (shownText, now) != now) repaint (textArea());
 }
 
+void ParameterKnob::setFaceSize (Knob::Size s)
+{
+    if (std::exchange (knobSize, s) == s) return;
+    knob.setFaceSize (s);
+    resized();
+    repaint();
+}
+
 void ParameterKnob::paint (juce::Graphics& g)
 {
-    auto text = textArea();
-    g.setColour (isEnabled() ? color::text2 : color::textOff);
-    drawText (g, label, TextStyle::small, text.removeFromTop (13), juce::Justification::centred);
+    const bool large = isLarge (knobSize);
+    const auto line = getLocalBounds().withHeight (large ? 14 : 13).withY (nameLine (knobSize) - 7);
+    g.setColour (! isEnabled() ? color::textOff : large ? color::text : color::text2);
+    drawText (g, label, large ? TextStyle::strong : TextStyle::small, line, juce::Justification::centred);
     g.setColour (isEnabled() ? color::text : color::textOff);
-    drawText (g, knob.text(), TextStyle::body, text.removeFromTop (13), juce::Justification::centred);
+    drawText (g, knob.text(), TextStyle::body, line.translated (0, line.getHeight()), juce::Justification::centred);
 }
 
 //==============================================================================
@@ -85,6 +100,7 @@ ParameterChoice::ParameterChoice (ShownDevice& d, std::string_view name, juce::S
     std::vector<Dropdown::Item> items;
     for (std::size_t i = 0; i < info().choices.size(); ++i) items.push_back ({ (int) i + 1, toJuce (info().choices[i]) });
     dropdown.setItems (std::move (items));
+    dropdown.setTooltip (tooltipFor (info()));
     dropdown.onChange = [this] (int item) { device.set (id, item - 1); };
     refresh();
 }
@@ -98,14 +114,47 @@ void ParameterChoice::paint (juce::Graphics& g)
 }
 
 //==============================================================================
+namespace
+{
+std::vector<Segmented::Option> optionsOf (const dsp::ParameterInfo& info)
+{
+    std::vector<Segmented::Option> options;
+    for (auto c : info.choices) options.push_back ({ Icon::none, toJuce (c), toJuce (c), {} });
+    return options;
+}
+}
+
+ParameterSegments::ParameterSegments (ShownDevice& d, std::string_view name, juce::String l)
+    : ParameterControl (d, name, std::move (l)), segments (label.isNotEmpty() ? label : toJuce (info().name), optionsOf (info()))
+{
+    addAndMakeVisible (segments);
+    segments.setChosenFace (device.look().face());
+    segments.setFillsWidth (true);
+    segments.setTooltip (tooltipFor (info()));
+    segments.onChange = [this] (int choice) { device.set (id, choice); };
+    refresh();
+}
+
+//==============================================================================
 ParameterSwitch::ParameterSwitch (ShownDevice& d, std::string_view name, juce::String l)
     : ParameterControl (d, name, l), button (toJuce (info().name), Icon::none, l, Button::Face::solid)
 {
     addAndMakeVisible (button);
     button.setToggleable (true);
-    button.setTooltip (toJuce (info().description));
+    button.setTooltip (tooltipFor (info()));
     button.onClick = [this] { device.set (id, value() > 0.5f ? 0.0 : 1.0); };
     refresh();
+}
+
+void ParameterSwitch::refresh()
+{
+    const bool isOn = value() > 0.5f;
+    button.setToggleState (isOn, juce::dontSendNotification);
+    if (const juce::String word (isOn ? "On" : "Off"); saysState && word != label)
+    {
+        label = word;
+        button.setLabel (word);
+    }
 }
 
 //==============================================================================
@@ -140,11 +189,11 @@ void SliderBar::paint (juce::Graphics& g)
     drawFocusRing (g, *this, area.toFloat());
 }
 
-ParameterSlider::ParameterSlider (ShownDevice& d, std::string_view name, juce::String l) : ParameterControl (d, name, std::move (l)), bar (parameterSpec (info(), label))
+ParameterSlider::ParameterSlider (ShownDevice& d, std::string_view name, juce::String l) : ParameterControl (d, name, std::move (l)), bar (parameterSpec (info(), label), info().min < 0 && info().min == -info().max)
 {
     addAndMakeVisible (bar);
     bar.setTint (device.color());
-    bar.setTooltip (toJuce (info().description));
+    bar.setTooltip (tooltipFor (info()));
     connect (bar, device, index);
     bar.onMenu = [this] { showMenu ([this] { bar.showEditor(); }); };
     refresh();

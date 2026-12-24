@@ -1,0 +1,12 @@
+device = tape
+category = drive tape
+character = clean airy
+tags = vocal
+
+speed = 30 ips
+drive = 18dB
+bias = -55%
+wow = 0%
+flutter = 0%
+bump = 0%
+output = -4.1dB

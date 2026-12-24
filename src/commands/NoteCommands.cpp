@@ -1,4 +1,5 @@
 #include "NoteCommands.h"
+#include "commands/DrumLanes.h"
 #include "commands/NoteFilter.h"
 #include "commands/PatternCommands.h"
 #include "model/Patterns.h"
@@ -139,7 +140,7 @@ Result<Ok> NotesDelete::run (Transaction& t, const Args& a)
 {
     const auto pattern = editablePattern (t, a.pattern);
     if (! pattern) return pattern.error();
-    const auto lanes = patterns::lanesOf (t.project, *pattern);
+    const auto lanes = lanesFor (t.project, *pattern);
     const auto matches = parseNoteFilter (a.where.value_or (""), notesContext (t.project, *pattern, lanes));
     if (! matches) return Error { "where: " + matches.error().message };
     const auto before = patterns::notesIn (t.project, *pattern);
@@ -156,7 +157,7 @@ Result<Ok> NotesMap::run (Transaction& t, const Args& a)
 {
     const auto pattern = editablePattern (t, a.pattern);
     if (! pattern) return pattern.error();
-    const auto lanes = patterns::lanesOf (t.project, *pattern);
+    const auto lanes = lanesFor (t.project, *pattern);
     const auto matches = parseNoteFilter (a.where.value_or (""), notesContext (t.project, *pattern, lanes));
     if (! matches) return Error { "where: " + matches.error().message };
 
@@ -220,7 +221,7 @@ Status editNotes (Transaction& t, NoteSource source, const std::optional<std::st
 {
     const auto pattern = editablePattern (t, source);
     if (! pattern) return pattern.error();
-    const auto lanes = patterns::lanesOf (t.project, *pattern);
+    const auto lanes = lanesFor (t.project, *pattern);
     const auto matches = parseNoteFilter (where.value_or (""), notesContext (t.project, *pattern, lanes));
     if (! matches) return Error { "where: " + matches.error().message };
 

@@ -88,8 +88,8 @@ struct ClipAdd
         arg ("len",   &Args::len,   "Length; otherwise one pass of the pattern"),
         arg ("notes", &Args::notes, "Note notation; the pattern is as long as its notes, rounded up to whole bars"),
         arg ("name",  &Args::name,  "Name of the pattern"),
-        arg ("over",  &Args::over,  overDoc),
-        arg ("loop",  &Args::loop,  "Length of the pattern, which repeats to the end of the clip, e.g. 4bar")
+        arg ("loop",  &Args::loop,  "Length of the pattern, which repeats to the end of the clip, e.g. 4bar"),
+        arg ("over",  &Args::over,  overDoc)
     };
 
     static Result<Out> run (Transaction&, const Args&);

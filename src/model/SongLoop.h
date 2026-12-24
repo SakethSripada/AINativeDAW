@@ -35,6 +35,9 @@ void write (const Project&, const Settings&);
 /** Where the bar of the last clip's end is over, or 0 without clips. */
 Ticks songEnd (const Project&);
 
+/** What is really gone around: the song, if the bars or the clip that were chosen are gone. */
+LoopMode modeOf (const Project&, const Settings&);
+
 /** The part of the song to go around. Always some bars: without clips, or if the looped clip is
     gone, it is the whole song, and an empty song has eight. */
 Range rangeOf (const Project&, const Settings&);

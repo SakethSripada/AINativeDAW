@@ -1,0 +1,49 @@
+chain
+category = bell fm
+character = metallic dark long
+genres = film ambient
+note = C3
+macro1 = Tone: fm.brightness 35%..170%
+macro3 = Shape: fm.times 35%..120%
+macro4 = Space: reverb.mix 0%..52%
+
+[fm]
+op1.attack = 0.004s
+op1.decay = 9s
+op1.break = -60dB
+op1.sustain = -60dB
+op1.release = 3s
+op1.from2 = 60.5%
+op2.on = On
+op2.ratio = 1.41
+op2.velocity = 8dB
+op2.attack = 0.06s
+op2.decay = 6s
+op2.break = -60dB
+op2.sustain = -60dB
+op2.release = 3s
+op3.on = On
+op3.ratio = 0.51
+op3.output = 80%
+op3.attack = 0.01s
+op3.decay = 10s
+op3.break = -60dB
+op3.sustain = -60dB
+op3.release = 3s
+op3.from4 = 48.9%
+op4.on = On
+op4.ratio = 0.73
+op4.attack = 0.25s
+op4.decay = 8s
+op4.break = -60dB
+op4.sustain = -60dB
+op4.release = 3s
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 3500Hz
+level = -7.3dB
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 20%

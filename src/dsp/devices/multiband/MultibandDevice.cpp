@@ -9,6 +9,13 @@ using namespace multiband;
 namespace
 {
 float slopeOf (float ratio)     { return ratio >= infiniteRatio ? 1.0f : reductionSlope (ratio); }
+
+/** A shelf for the highs with the gain a^2, transparent at 1 and halfway there at its corner. */
+StereoSection::Coefficients shelfWith (double a, double g)
+{
+    constexpr double k = 1.4142135623730951;
+    return StereoSection::Coefficients::fromSvf (g * std::sqrt (a), k, a * a, k * a, 1.0);
+}
 }
 
 MultibandDevice::MultibandDevice()
@@ -30,9 +37,17 @@ void MultibandDevice::prepare (const Setup& setup)
 {
     sampleRate = setup.sampleRate;
     numBands = 1 + (int) value (Global::bands);
-    frame.prepare (sampleRate, 0);
+    kind = numBands > 1 ? (Kind) (int) value (Global::kind) : Kind::filters;
+    latency = kind == Kind::linear ? LinearCrossover::latencyFor (sampleRate) : 0;
+    frame.prepare (sampleRate, latency);
     crossover.prepare (sampleRate, maxChunk);
     keyCrossover.prepare (sampleRate, maxChunk);
+    if (kind == Kind::linear)
+    {
+        linear.prepare (sampleRate, maxChunk, numBands);
+        linearKey.prepare (sampleRate, maxChunk, numBands, true);
+    }
+    for (auto& c : corners) c.prepare (sampleRate / shelfInterval, 0.03);
     input.prepare (sampleRate, 0.02);
     mix.prepare (sampleRate, 0.02);
 
@@ -55,6 +70,12 @@ void MultibandDevice::reset()
     frame.reset();
     crossover.reset();
     keyCrossover.reset();
+    if (kind == Kind::linear) for (auto* c : { &linear, &linearKey }) c->reset();
+    for (auto& c : corners) c.snap (c.targetValue());
+    shelves = {};
+    lowestGain = nextLowestGain = { 1, 1 };
+    shelfPhase = 0;
+    isFirstShelf = true;
     wasKeyed = false;
 
     for (auto& band : bands)
@@ -97,6 +118,9 @@ void MultibandDevice::applyGlobals()
 
         for (auto* c : { &crossover, &keyCrossover })
             c->setFrequencies (std::span (splits).first ((std::size_t) numBands - 1));
+        for (auto* c : { &linear, &linearKey })
+            c->setFrequencies (std::span (splits).first ((std::size_t) numBands - 1));
+        for (std::size_t i = 0; i < corners.size(); ++i) corners[i].setTarget (std::max (20.0f, splits[i]));
     }
 
     for (int band = 0; band < maxBands; ++band)
@@ -166,7 +190,11 @@ void MultibandDevice::processChunk (EffectFrame::Chunk& chunk)
     Ramp whole[2];
     const float* sound[] { chunk.audio[0], chunk.audio[1] };
 
-    if (numBands > 1)
+    const bool isLinear = kind == Kind::linear;
+
+    if (isLinear)
+        linear.process (chunk.audio[0], chunk.audio[1], numSamples);
+    else if (numBands > 1)
         crossover.process (chunk.audio[0], chunk.audio[1], numSamples);
     else
         for (std::size_t c = 0; c < 2; ++c)
@@ -183,15 +211,20 @@ void MultibandDevice::processChunk (EffectFrame::Chunk& chunk)
     if (isKeyed && numBands > 1)
     {
         if (! wasKeyed)
+        {
             keyCrossover.reset();
+            if (isLinear) linearKey.clear();
+        }
 
-        keyCrossover.process (chunk.sidechain[0], chunk.sidechain[1], numSamples);
+        if (isLinear) linearKey.process (chunk.sidechain[0], chunk.sidechain[1], numSamples);
+        else          keyCrossover.process (chunk.sidechain[0], chunk.sidechain[1], numSamples);
     }
 
     wasKeyed = isKeyed;
 
-    for (auto* channel : chunk.audio)
-        std::fill_n (channel, numSamples, 0.0f);
+    if (kind != Kind::equalizer)
+        for (auto* channel : chunk.audio)
+            std::fill_n (channel, numSamples, 0.0f);
 
     for (int band = 0; band < numBands; ++band)
     {
@@ -201,8 +234,8 @@ void MultibandDevice::processChunk (EffectFrame::Chunk& chunk)
 
         for (std::size_t c = 0; numBands > 1 && c < 2; ++c)
         {
-            own[c] = crossover.band (band, c);
-            key[c] = keyCrossover.band (band, c);
+            own[c] = isLinear ? linear.band (band, c) : crossover.band (band, c);
+            key[c] = isLinear ? linearKey.band (band, c) : keyCrossover.band (band, c);
         }
 
         // The input level drives what the band hears of itself, but not what comes from the sidechain.
@@ -217,12 +250,15 @@ void MultibandDevice::processChunk (EffectFrame::Chunk& chunk)
                 key[c] = driven[c].data();
             }
 
-        addBand (band, chunk, own, key, drives, wet);
+        processBand (band, chunk, own, key, drives, wet);
     }
+
+    if (kind == Kind::equalizer) equalize (chunk);
 }
 
-void MultibandDevice::addBand (int index, EffectFrame::Chunk& chunk, const float* const* own, const float* const* key,
-                               const Ramp& drives, const Ramp& wet)
+/** Adds the band to the output, or notes its gain for the equalizer. */
+void MultibandDevice::processBand (int index, EffectFrame::Chunk& chunk, const float* const* own, const float* const* key,
+                                   const Ramp& drives, const Ramp& wet)
 {
     auto& band = bands[(std::size_t) index];
     Ramp reductions[2], gains, audible;
@@ -237,10 +273,74 @@ void MultibandDevice::addBand (int index, EffectFrame::Chunk& chunk, const float
         {
             peak = std::max (peak, std::abs (key[c][n]));
             const float changed = drives[n] * gains[n] * fastDbToGain (-reductions[c][n]);
-            chunk.audio[c][n] += own[c][n] * audible[n] * (1.0f + wet[n] * (changed - 1.0f));
+            const float turned = 1.0f + wet[n] * (changed - 1.0f);
+            if (kind == Kind::equalizer) bandGains[(std::size_t) index][c][n] = audible[n] * turned;
+            else                         chunk.audio[c][n] += own[c][n] * audible[n] * turned;
         }
 
     band.level.update (peak, chunk.numSamples);
     band.gainChange.store (-reductions[0][chunk.numSamples - 1], std::memory_order_relaxed);
+}
+
+/** Turns the whole sound by the gain of the lowest band, and from every split upward by what the next
+    band differs. Where all gains are one, the shelves pass the sound as it is. */
+void MultibandDevice::equalize (EffectFrame::Chunk& chunk)
+{
+    // A band that is silent is far down, which is as good as gone.
+    constexpr float quietest = 0.001f;
+
+    // Shelves next to each other move against each other, and in between they only agree while neither
+    // goes far. This is 60 dB in 10 ms.
+    const float farthest = dbToGain ((float) (6000.0 * shelfInterval / sampleRate));
+
+    for (int n = 0; n < chunk.numSamples; ++n)
+    {
+        if (shelfPhase == 0)
+        {
+            std::array<double, maxBands - 1> tangents {};
+            for (int i = 0; i < numBands - 1; ++i) tangents[(std::size_t) i] = std::tan (pi * std::min (0.45, (double) corners[(std::size_t) i].next() / sampleRate));
+
+            for (std::size_t c = 0; c < 2; ++c)
+            {
+                auto& gains = shelfGains[c];
+                for (std::size_t b = 0; b < (std::size_t) numBands; ++b)
+                {
+                    const float wanted = std::max (quietest, bandGains[b][c][n]);
+                    gains[b] = isFirstShelf ? wanted : std::clamp (wanted, gains[b] / farthest, gains[b] * farthest);
+                }
+
+                float below = gains[0];
+                lowestGain[c] = nextLowestGain[c];
+                nextLowestGain[c] = (double) below;
+
+                for (std::size_t i = 0; i + 1 < (std::size_t) numBands; ++i)
+                {
+                    const float above = gains[i + 1];
+                    auto& shelf = shelves[c][i];
+                    shelf.from = shelf.to;
+                    shelf.to = above == below ? StereoSection::Coefficients::fromSvf (tangents[i], 1.4142135623730951, 1, 1.4142135623730951, 1)
+                                              : shelfWith (std::sqrt ((double) above / (double) below), tangents[i]);
+                    if (isFirstShelf) shelf.from = shelf.to;
+                    below = above;
+                }
+                if (isFirstShelf) lowestGain[c] = nextLowestGain[c];
+            }
+            isFirstShelf = false;
+        }
+
+        const double along = (double) shelfPhase / shelfInterval;
+        shelfPhase = (shelfPhase + 1) % shelfInterval;
+
+        for (std::size_t c = 0; c < 2; ++c)
+        {
+            Double2 x ((double) chunk.audio[c][n], 0.0);
+            for (std::size_t i = 0; i + 1 < (std::size_t) numBands; ++i)
+            {
+                auto& s = shelves[c][i];
+                x = s.section.process (x, s.from.scaled (1.0 - along) + s.to.scaled (along));
+            }
+            chunk.audio[c][n] = (float) (x.first() * (lowestGain[c] + along * (nextLowestGain[c] - lowestGain[c])));
+        }
+    }
 }
 }

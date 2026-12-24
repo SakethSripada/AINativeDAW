@@ -2,6 +2,7 @@
 
 #include "PaintMarks.h"
 #include "UiFixture.h"
+#include "ui/support/NoteDrag.h"
 #include <ctime>
 #include <iostream>
 
@@ -184,6 +185,21 @@ private:
         view.state().selection.setNotes (keys);
         drag ("notes: 12 notes resized", grid, ends, { 3, 0 }, 100, 2.0);
         measure ("at rest", 120, 0.0, [] (int) {});
+
+        // A long recording: every step reads and compares the whole lane.
+        view.state().setProperty ({ Kind::pattern, view.state().selection.pattern() }, "len", "300bar");
+        for (const int count : { 2000, 8000 })
+        {
+            ui::NoteList many;
+            for (int i = 0; i < count; ++i) many.push_back ({ .start = i / 8 * notation::ticksPerBeat / 4, .pitch = 40 + 3 * (i % 8), .length = notation::ticksPerBeat / 4 });
+            ui::setNotes (view.state(), view.state().selection.pattern(), "Many", { { 1, many } });
+            const auto place = [&] (int step, int pitch) { return juce::Point<int> (juce::roundToInt (state.axis.toX (step * notation::ticksPerBeat / 4 + notation::ticksPerBeat / 8)), juce::roundToInt (state.rows.yOf (pitch) - state.scrollY + state.rows.height / 2)); };
+            const auto name = [&] (const char* what) { return "notes: " + juce::String (what) + " of " + juce::String (count); };
+            view.state().selection.setNotes ({});
+            drag (name ("one dragged").toRawUTF8(), grid, place (1, 61), { 5, 1 }, 60, 4.0);
+            view.state().selection.setNotes (state.shown.keysOf (many));
+            drag (name ("all dragged").toRawUTF8(), grid, place (1, 61), { 5, 1 }, 60, 4.0);
+        }
         view.views().maximize (ui::View::notes, false);
     }
 };

@@ -9,7 +9,7 @@ void PrefixedPage::placeRow (juce::Rectangle<int> row, std::initializer_list<con
     for (auto* name : names)
     {
         const auto cell = row.removeFromLeft (each);
-        place (id (name), cell.withSizeKeepingCentre (juce::jmax (ParameterKnob::cellWidth, juce::jmin (each, 72)), ParameterKnob::cellHeight).withY (row.getY()));
+        place (id (name), cell.withSizeKeepingCentre (juce::jmin (each, 72), ParameterKnob::cellHeight).withY (row.getY()));
     }
 }
 
@@ -20,7 +20,12 @@ OscillatorPage::OscillatorPage (ShownDevice& d, int number) : PrefixedPage (d, "
     addAndMakeVisible (tableMenu);
     tableMenu.onClick = [this] { table.showMenu(); };
     addSwitch (id ("on"), "On");
-    for (auto* name : { "table", "warpMode", "modMode", "modSource" }) addChoice (id (name));
+    for (auto* name : { "table", "modSource" }) addChoice (id (name));
+    for (auto [name, label] : { std::pair { "warpMode", "Warp" }, std::pair { "modMode", "Mod" } })
+    {
+        addChoice (id (name), label);
+        dynamic_cast<ParameterChoice&> (control (id (name))).setLabelWidth (34);
+    }
     addChoice (id ("route"), "To");
     for (auto [name, label] : { std::pair { "position", "Position" }, std::pair { "warp", "Warp" }, std::pair { "modAmount", "Mod" }, std::pair { "level", "Level" },
                                 std::pair { "octave", "Octave" }, std::pair { "semitones", "Semi" }, std::pair { "fine", "Fine" },
@@ -42,31 +47,124 @@ void OscillatorPage::refresh()
     setUsed (id ("warpSpread"), isThick && isWarped);
 }
 
+/** In a column. */
 void OscillatorPage::resized()
 {
     auto area = getLocalBounds();
     auto top = area.removeFromTop (size::controlHeight);
     place (id ("on"), top.removeFromLeft (34));
     top.removeFromLeft (size::gap);
-    place (id ("table"), top.removeFromLeft (150));
-    tableMenu.setBounds (top.removeFromLeft (size::controlHeight + 4).withTrimmedLeft (4));
+    tableMenu.setBounds (top.removeFromRight (size::controlHeight + 4).withTrimmedLeft (4));
+    place (id ("table"), top);
+    area.removeFromTop (4);
+
+    // From the bottom up, so that the drawing gets what is left.
+    for (auto [left, right] : { std::pair { "positionSpread", "warpSpread" }, std::pair { "randomPhase", "detuneCurve" }, std::pair { "pan", "phase" } })
+    {
+        shareRow (area.removeFromBottom (18).withTrimmedBottom (2), { id (left), id (right) });
+        area.removeFromBottom (1);
+    }
+    area.removeFromBottom (4);
+    placeRow (area.removeFromBottom (ParameterKnob::cellHeight), { "unison", "detune", "blend", "spread" });
+    area.removeFromBottom (2);
+    placeRow (area.removeFromBottom (ParameterKnob::cellHeight), { "octave", "semitones", "fine", "level" });
+    area.removeFromBottom (4);
+    shareRow (area.removeFromBottom (size::controlHeight), { id ("modMode"), id ("modSource") });
+    area.removeFromBottom (4);
+    shareRow (area.removeFromBottom (size::controlHeight), { id ("warpMode"), id ("route") });
+    area.removeFromBottom (4);
+    placeRow (area.removeFromBottom (ParameterKnob::cellHeight), { "position", "warp", "modAmount" });
+    area.removeFromBottom (4);
+    table.setBounds (area);
+}
+
+//==============================================================================
+SoundPage::SoundPage (ShownDevice& d, SoundDisplay::Kind k) : PrefixedPage (d, k == SoundDisplay::sample ? "sample." : "grain."), kind (k), sound (d, k)
+{
+    addAndMakeVisible (sound);
+    addAndMakeVisible (soundMenu);
+    soundMenu.onClick = [this] { sound.showMenu(); };
+    addSwitch (id ("on"), "On");
+    addChoice (id ("sound"));
+    addChoice (id ("route"), "To");
+    addKnob ("level", "Level");
+    addKnob ("pan", "Pan");
+
+    if (kind == SoundDisplay::sample)
+    {
+        for (auto [name, label] : { std::pair { "start", "Start" }, std::pair { "octave", "Octave" }, std::pair { "semitones", "Semi" }, std::pair { "fine", "Fine" } }) addKnob (name, label);
+        addChoice (id ("mode"), "Play");
+        addSwitch (id ("reverse"), "Reverse");
+        for (auto [name, label] : { std::pair { "loopStart", "Loop start" }, std::pair { "loopEnd", "Loop end" }, std::pair { "loopFade", "Loop fade" } }) addSlider (id (name), label);
+    }
+    else
+    {
+        for (auto [name, label] : { std::pair { "position", "Position" }, std::pair { "scan", "Scan" }, std::pair { "size", "Size" }, std::pair { "density", "Density" },
+                                    std::pair { "scatter", "Scatter" }, std::pair { "pitchSpread", "Pitch +/-" } }) addKnob (name, label);
+        for (auto [name, label] : { std::pair { "octave", "Octave" }, std::pair { "semitones", "Semi" }, std::pair { "fine", "Fine" }, std::pair { "reverse", "Reverse" },
+                                    std::pair { "width", "Width" }, std::pair { "shape", "Shape" } }) addSlider (id (name), label);
+    }
+
+    addSlider (id ("keyTracking"), "Key track");
+    addSlider (id ("root"), "Root");
+}
+
+void SoundPage::refresh()
+{
+    ControlGroup::refresh();
+    sound.refresh();
+    setUsed (id ("sound"), ! sound.isOwn());
+    setUsed (id ("root"), sound.isOwn());
+    if (kind == SoundDisplay::sample)
+    {
+        for (auto* name : { "loopStart", "loopEnd" }) setUsed (id (name), device.choice (id ("mode")) != 0);
+        setUsed (id ("loopFade"), device.choice (id ("mode")) == 1);
+    }
+}
+
+void SoundPage::resized()
+{
+    auto area = getLocalBounds();
+    auto top = area.removeFromTop (size::controlHeight);
+    place (id ("on"), top.removeFromLeft (34));
+    top.removeFromLeft (size::gap);
+    place (id ("sound"), top.removeFromLeft (150));
+    soundMenu.setBounds (top.removeFromLeft (size::controlHeight + 4).withTrimmedLeft (4));
     place (id ("route"), top.removeFromRight (140));
     area.removeFromTop (6);
 
-    auto middle = area.removeFromTop (88);
-    table.setBounds (middle.removeFromLeft (170));
-    middle.removeFromLeft (8);
-    placeRow (middle.removeFromTop (ParameterKnob::cellHeight), { "position", "warp", "modAmount", "level" });
-    middle.removeFromTop (size::gap);
-    shareRow (middle, { id ("warpMode"), id ("modMode"), id ("modSource") });
+    // From the bottom up.
+    const auto row = [&] (std::initializer_list<const char*> names)
+    {
+        std::vector<std::string> ids;
+        for (auto* name : names) ids.push_back (id (name));
+        shareRow (area.removeFromBottom (16), ids);
+        area.removeFromBottom (2);
+    };
+    area.removeFromBottom (4);
+    row ({ "keyTracking", "root" });
 
-    area.removeFromTop (size::gap);
-    placeRow (area.removeFromTop (ParameterKnob::cellHeight), { "octave", "semitones", "fine", "unison", "detune", "blend", "spread" });
-    area.removeFromTop (size::relatedGap);
+    if (kind == SoundDisplay::sample)
+    {
+        row ({ "loopStart", "loopEnd", "loopFade" });
+        area.removeFromBottom (4);
+        auto play = area.removeFromBottom (size::controlHeight);
+        place (id ("mode"), play.removeFromLeft (200));
+        play.removeFromLeft (size::gap);
+        place (id ("reverse"), play.removeFromLeft (80));
+        area.removeFromBottom (6);
+        placeRow (area.removeFromBottom (ParameterKnob::cellHeight), { "start", "octave", "semitones", "fine", "level", "pan" });
+    }
+    else
+    {
+        row ({ "reverse", "width", "shape" });
+        row ({ "octave", "semitones", "fine" });
+        area.removeFromBottom (4);
+        placeRow (area.removeFromBottom (ParameterKnob::cellHeight), { "position", "scan", "size", "density", "scatter", "pitchSpread", "level", "pan" });
+    }
 
-    shareRow (area.removeFromTop (16), { id ("pan"), id ("phase"), id ("randomPhase") });
-    area.removeFromTop (2);
-    shareRow (area.removeFromTop (16), { id ("detuneCurve"), id ("positionSpread"), id ("warpSpread") });
+    area.removeFromBottom (6);
+    sound.setBounds (area);
 }
 
 //==============================================================================
@@ -82,20 +180,20 @@ SubAndNoisePage::SubAndNoisePage (ShownDevice& d) : ControlGroup (d)
 void SubAndNoisePage::resized()
 {
     clearHeadings();
-    const auto section = [this] (const char* heading, juce::Rectangle<int> area, std::initializer_list<std::string_view> knobs, const char* choice, const char* route)
+    const auto row = [this] (juce::Rectangle<int> area, const char* heading, std::initializer_list<std::string_view> knobs, const char* choice, const char* route)
     {
-        addHeading (heading, area.removeFromTop (headingHeight + 4));
-        placeKnobs (area.removeFromLeft (140), knobs);
+        addHeading (heading, area.removeFromTop (headingHeight));
+        placeKnobs (area.removeFromLeft (150).withHeight (ParameterKnob::cellHeight), knobs);
         area.removeFromLeft (12);
         for (auto* id : { choice, route })
         {
             dynamic_cast<ParameterChoice&> (control (id)).setLabelWidth (50);
-            place (id, area.removeFromTop (size::controlHeight).withWidth (190));
+            place (id, area.removeFromTop (size::controlHeight).withWidth (210));
             area.removeFromTop (6);
         }
     };
-    section ("Sub", getLocalBounds().withHeight (90), { "sub.level", "sub.octave" }, "sub.wave", "sub.route");
-    section ("Noise", getLocalBounds().withTrimmedTop (104).withHeight (90), { "noise.level", "noise.keyTracking" }, "noise.type", "noise.route");
+    row (getLocalBounds().withWidth (getWidth() / 2), "Sub", { "sub.level", "sub.octave" }, "sub.wave", "sub.route");
+    row (getLocalBounds().withTrimmedLeft (getWidth() / 2), "Noise", { "noise.level", "noise.keyTracking" }, "noise.type", "noise.route");
 }
 
 //==============================================================================
@@ -138,7 +236,7 @@ VoicePage::VoicePage (ShownDevice& d) : ControlGroup (d)
     addChoice ("glideMode", "Glide");
     addChoice ("glideScaling", "Time is");
     addSlider ("voices", "Voices");
-    addKnobs ({ { "glideTime", "Glide" }, { "glideCurve", "Curve" }, { "velocity", "Velocity" }, { "level", "Level" } });
+    addKnobs ({ { "glideTime", "Glide" }, { "glideCurve", "Curve" }, { "velocity", "Velocity" } });
 }
 
 void VoicePage::refresh()
@@ -161,7 +259,7 @@ void VoicePage::resized()
         place (id, area.removeFromTop (size::controlHeight));
         area.removeFromTop (3);
     }
-    placeKnobs (area.removeFromTop (ParameterKnob::cellHeight), { "glideTime", "glideCurve", "velocity", "level" });
+    placeKnobs (area.removeFromTop (ParameterKnob::cellHeight), { "glideTime", "glideCurve", "velocity" });
 }
 
 //==============================================================================
@@ -249,12 +347,23 @@ void SynthLfoPage::resized()
     placeRow (area.removeFromBottom (ParameterKnob::cellHeight), { "rate", "phase", "delay", "rise", "smoothing" });
     area.removeFromBottom (6);
     auto choices = area.removeFromBottom (size::controlHeight);
+
+    if (choices.getWidth() < 320)
+    {
+        // Words that are cut say nothing, so there are two rows.
+        area.removeFromBottom (size::gap);
+        shareRow (area.removeFromBottom (size::controlHeight), { id ("shape"), id ("mode") });
+        shareRow (choices, { id ("sync"), id ("length") });
+    }
+    else
+    {
+        place (id ("shape"), choices.removeFromLeft ((choices.getWidth() - 40) / 4 + 40).withTrimmedRight (size::gap));
+        shareRow (choices, { id ("mode"), id ("sync"), id ("length") });
+    }
+
     area.removeFromBottom (6);
     display.setBounds (area);
     curve.setBounds (area);
-
-    place (id ("shape"), choices.removeFromLeft ((choices.getWidth() - 40) / 4 + 40).withTrimmedRight (size::gap));
-    shareRow (choices, { id ("mode"), id ("sync"), id ("length") });
 }
 
 //==============================================================================
@@ -283,5 +392,39 @@ void MacroPage::resized()
 {
     placeKnobs (getLocalBounds().withTrimmedTop (16).withHeight (ParameterKnob::cellHeight), { "macro1", "macro2", "macro3", "macro4" });
     placeKnobs (getLocalBounds().withTrimmedTop (96).withHeight (ParameterKnob::cellHeight), { "macro5", "macro6", "macro7", "macro8" });
+}
+
+//==============================================================================
+ConnectionsPage::ConnectionsPage (ShownDevice& d, ModulationMap& m) : ControlGroup (d), map (m), list (d, m)
+{
+    addAndMakeVisible (list);
+    for (int i = 0; i < dsp::polysynth::numModSlots; ++i) addSlider (ModulationMap::scaleId (i), std::to_string (i + 1).c_str());
+}
+
+void ConnectionsPage::refresh()
+{
+    ControlGroup::refresh();
+    list.refresh();
+    for (int i = 0; i < dsp::polysynth::numModSlots; ++i) setUsed (ModulationMap::scaleId (i), std::ranges::any_of (map.list(), [i] (auto& used) { return used.slot == i; }));
+}
+
+void ConnectionsPage::resized()
+{
+    clearHeadings();
+    auto area = getLocalBounds();
+    constexpr int perRow = 8, numRows = dsp::polysynth::numModSlots / perRow, rowHeight = 21;
+    auto amounts = area.removeFromBottom (numRows * rowHeight + headingHeight + 4);
+    area.removeFromBottom (8);
+    addHeading ("Amount of each connection, by its number", amounts.removeFromTop (headingHeight));
+    amounts.removeFromTop (4);
+    for (int r = 0; r < numRows; ++r)
+    {
+        std::vector<std::string> ids;
+        for (int i = 0; i < perRow; ++i) ids.push_back (ModulationMap::scaleId (r * perRow + i));
+        shareRow (amounts.removeFromTop (rowHeight).withTrimmedBottom (3), ids);
+    }
+
+    addHeading ("Connections", area.removeFromTop (headingHeight));
+    list.setBounds (area.withTrimmedTop (4));
 }
 }

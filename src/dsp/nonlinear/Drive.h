@@ -32,36 +32,36 @@ public:
         if (isFirst)
         {
             active = curve;
-            previousInput = u;
-            previousIntegral = integrate (u, curve);
+            previousInput = x;
             isFirst = false;
         }
 
         if (curve != active && fadeLeft == 0)
         {
             fading = std::exchange (active, curve);
-            previousIntegral = integrate (previousInput, active);
             fadeLeft = fadeLength;
         }
 
-        const double integral = integrate (u, active);
-        
+        // From where the input was to where it is, both with the amount of now, or an amount that moves would click.
+        const double integral = integrate (u, active), before = k * previousInput;
+
         if (k != scaledAmount || active != scaledCurve)
         {
             scaledAmount = k;
             scaledCurve = active;
             scale = 1.0 / fullScale (k, active);
+            previousIntegral = integrate (before, active);
         }
 
-        double shaped = average (u, integral, previousIntegral, active) * scale;
+        double shaped = average (before, u, previousIntegral, integral, active) * scale;
 
         if (fadeLeft > 0)
         {
-            const double old = average (u, integrate (u, fading), integrate (previousInput, fading), fading) / fullScale (k, fading);
+            const double old = average (before, u, integrate (before, fading), integrate (u, fading), fading) / fullScale (k, fading);
             shaped += (old - shaped) * fadeLeft-- / fadeLength;
         }
 
-        previousInput = u;
+        previousInput = x;
         previousIntegral = integral;
         previousOutput = (1.0 + restore) * shaped - restore * previousOutput;
         return previousOutput;
@@ -69,10 +69,10 @@ public:
 
 private:
     /** The mean of the curve between the previous input and this one. */
-    double average (double u, double integral, double integralBefore, Curve curve) const
+    static double average (double before, double u, double integralBefore, double integral, Curve curve)
     {
-        const double step = u - previousInput;
-        return std::abs (step) > 1.0e-3 ? (integral - integralBefore) / step : shape (0.5 * (u + previousInput), curve);
+        const double step = u - before;
+        return std::abs (step) > 1.0e-3 ? (integral - integralBefore) / step : shape (0.5 * (u + before), curve);
     }
 
     static double shape (double u, Curve curve)

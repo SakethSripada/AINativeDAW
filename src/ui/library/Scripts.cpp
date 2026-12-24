@@ -90,6 +90,7 @@ std::optional<juce::String> intoDevice (const Workspace& w, const LibraryItem& i
 
     if (item.kind == Kind::audio)
     {
+        if (d->type == "convolution" || d->type == "amp") return name + ".file = " + quoted (item.file.getFullPathName()) + "\n";
         if (d->type == "slicer") return name + ".sample = " + quoted (item.file.getFullPathName()) + "\n";
         const auto* t = w.scene.track (channel);
         return d->type == "sampler" && t != nullptr ? std::optional (samplerSettings (name, item, t->root)) : std::nullopt;

@@ -75,11 +75,7 @@ TEST_CASE_METHOD (Song, "each place says what happens to each thing that is drop
 
 TEST_CASE_METHOD (Song, "every plan does what it says in one step that can be undone", "[ui][library][placing]")
 {
-    // A device that comes back once has the usual values of its settings written out, which changes nothing else.
-    run (at (drum, Where::header, kick).script.toStdString());
-    REQUIRE (session.undo());
-
-    const auto before = textOf (*this);
+    const auto before = content();
     for (auto* item : { &synth, &drum, &reverb, &loop })
         for (auto where : { Where::below, Where::header, Where::lane, Where::steps, Where::chain })
             for (int track : { drums, kick, bass, vocals, empty })
@@ -103,7 +99,7 @@ TEST_CASE_METHOD (Song, "every plan does what it says in one step that can be un
                 }
 
                 REQUIRE (session.undo());
-                CHECK (textOf (*this) == before);
+                CHECK (content() == before);
             }
 }
 
@@ -203,19 +199,19 @@ TEST_CASE ("a file dropped on a row of Steps replaces what it plays, and below t
     auto& steps = f.in<StepsCanvas>();
     const auto hits = f.get ("p1");
 
-    CHECK (f.dropOn (steps, { 40, StepLayout::rowHeight / 2 }, { f.item ("kick_dusty_01") }).contains ("hits stay"));
+    CHECK (f.dropOn (steps, { 40, steps.rowHeight() / 2 }, { f.item ("kick_dusty_01") }).contains ("hits stay"));
     CHECK (f.instruments (kick) == std::vector<std::string> { "sampler" });
     CHECK (f.session.project().devicesOn (trackRef (kick)).size() >= 2);        // the equalizer stayed
     CHECK (f.get ("p1") == hits);
 
     // Another one goes into the same sampler.
     auto* sampler = f.session.project().devicesOn (trackRef (kick)).front();
-    f.dropOn (steps, { 40, StepLayout::rowHeight / 2 }, { f.item ("snare_tight") });
+    f.dropOn (steps, { 40, steps.rowHeight() / 2 }, { f.item ("snare_tight") });
     CHECK (f.session.project().devicesOn (trackRef (kick)).front() == sampler);
     CHECK (f.get ("d" + std::to_string (Project::numberOf (sampler->state)) + ".sample").find ("snare_tight.wav") != std::string::npos);
 
     const auto before = f.numTracks();
-    CHECK (f.dropOn (steps, { 40, StepLayout::rowHeight + 4 }, { f.item ("snare_tight") }) == "Adds snare_tight to Beat");
+    CHECK (f.dropOn (steps, { 40, steps.rowHeight() + 4 }, { f.item ("snare_tight") }) == "Adds snare_tight to Beat");
     CHECK (f.numTracks() == before + 1);
     CHECK (f.w().scene.trackList().back().parent == group);
     REQUIRE (f.session.undo());
@@ -232,7 +228,7 @@ TEST_CASE ("a sound added by hand is the same as one that a script adds", "[ui][
     const auto id = picker.sounds().chosen()->id();
     picker.addChosen (false);
     byScript.run ("sound.add('" + id + "')");
-    CHECK (LibraryFixture::textOf (byHand) == LibraryFixture::textOf (byScript));
+    CHECK (byHand.content() == byScript.content());
 }
 
 TEST_CASE ("what is dropped is selected and in view", "[ui][library]")

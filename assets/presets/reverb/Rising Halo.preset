@@ -1,0 +1,13 @@
+device = reverb
+category = space ambient
+character = airy long bright
+tags = vocal
+
+mode = Hall
+decay = 5s
+shimmer = 65%
+shimmerTone = 8kHz
+predelay = 40ms
+lowCut = 250Hz
+mix = 40%
+output = 3.9dB

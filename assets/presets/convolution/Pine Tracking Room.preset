@@ -1,0 +1,10 @@
+device = convolution
+category = space room
+character = warm woody
+tags = vocal
+
+space = Wooden Studio
+predelay = 8ms
+lowCut = 120Hz
+mix = 30%
+output = 2.1dB

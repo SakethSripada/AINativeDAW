@@ -1,0 +1,13 @@
+device = reverb
+category = space ambient
+character = long tense
+tags = keys strings
+
+mode = Hall
+decay = 6s
+shimmer = 75%
+shimmerPitch = Fifth up
+shimmerTone = 4kHz
+lowCut = 180Hz
+mix = 45%
+output = 3.6dB

@@ -26,6 +26,16 @@ public:
         toFront (false);
     }
 
+    /** Close below what it is about, and flat, so that it ends before the text of whatever comes next. */
+    void showBelow (const juce::String& said, juce::Rectangle<int> subject, int rightLimit)
+    {
+        text = said;
+        const int width = juce::roundToInt (std::ceil (textWidth (text, TextStyle::small))) + 14;
+        setBounds (juce::jmin (subject.getCentreX() - width / 2, rightLimit - width), subject.getBottom() + 2, width, 14);
+        setVisible (true);
+        toFront (false);
+    }
+
     void hide()                 { setVisible (false); }
 
     void paint (juce::Graphics& g) override

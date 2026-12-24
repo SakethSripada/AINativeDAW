@@ -37,6 +37,7 @@ struct Lane
     std::string name;
     int channel = 0;                // the caller's index, returned with the notes
     int pitch = 60;                 // for events that give none
+    bool isPad = false;             // shares its channel with others, and only notes at its pitch are its own
 };
 
 struct NotesContext

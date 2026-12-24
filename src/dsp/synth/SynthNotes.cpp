@@ -61,6 +61,13 @@ void SynthEngine::noteOff (const NoteEvent& e)
         && soloVoice->noteId() == e.noteId && ! heldNotes.isEmpty())
     {
         moveVoice (*soloVoice, heldNotes.chosen (patch.choice<NotePriority> (p::notePriority)));
+
+        // The key may have a voice of its own from before the play mode changed.
+        voices.forEachSounding ([&] (Voice& voice)
+        {
+            if (&voice != soloVoice && voice.noteId() == e.noteId)
+                voice.release (e.velocity);
+        });
         return;
     }
 
@@ -105,6 +112,9 @@ void SynthEngine::express (const NoteEvent& e)
 
 void SynthEngine::startVoice (const NoteEvent& e, double glideFrom)
 {
+    // Nobody hears a bend on its way while nothing sounds.
+    if (! isPlaying()) jumpToTargets();
+
     auto& voice = voices.claim (patch.whole (p::voices), fadeSamples());
     voice.start ({ e.noteId, e.pitch, e.velocity, e.pan, e.bendSemitones, std::exchange (isOddNote, ! isOddNote) }, glideFrom, ((std::uint64_t) random.bits() << 32) | random.bits());
     soloVoice = &voice;

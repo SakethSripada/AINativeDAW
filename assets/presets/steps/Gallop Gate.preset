@@ -1,0 +1,8 @@
+device = steps
+category = motion gate
+character = pulsing short
+tags = keys pad
+
+volume = 100 0 80 90
+gate = 70%
+smoothing = 4ms

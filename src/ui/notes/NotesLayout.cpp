@@ -100,44 +100,14 @@ void NotesView::paint (juce::Graphics& g)
 
     g.setColour (color::recess);
     g.fillRect (area.removeFromTop (rulerHeight).withWidth (keysWidth));
-    g.setColour (state.grid == 0 ? color::textOff : color::text2);
-    drawIcon (g, Icon::magnet, magnetArea.toFloat(), 14.0f);
 }
 
 void NotesView::resized()
 {
     auto area = getLocalBounds();
     audio.setBounds (area);
-    auto bar = area.removeFromTop (size::toolbar).withSizeKeepingCentre (getWidth() - 2 * size::inset, size::controlHeight);
+    toolRow.setBounds (area.removeFromTop (size::toolbar).reduced (size::inset, 0));
     empty.setBounds (area);
-    patternBar.setBounds (bar.removeFromLeft (PatternBar::idealWidth));
-    bar.removeFromLeft (size::groupGap);
-
-    if (laneChoice.isVisible())
-    {
-        laneChoice.setBounds (bar.removeFromLeft (116));
-        bar.removeFromLeft (8);
-    }
-
-    tools.setBounds (bar.removeFromLeft (tools.idealWidth()));
-    bar.removeFromLeft (size::groupGap);
-    magnetArea = bar.removeFromLeft (14);
-    bar.removeFromLeft (6);
-    snapChoice.setBounds (bar.removeFromLeft (80));
-    bar.removeFromLeft (size::groupGap);
-    keyChoice.setBounds (bar.removeFromLeft (86));
-    bar.removeFromLeft (size::relatedGap);
-    fold.setBounds (bar.removeFromLeft (fold.idealWidth()));
-    bar.removeFromLeft (size::relatedGap);
-    if (ghosts.isVisible()) ghosts.setBounds (bar.removeFromLeft (ghosts.idealWidth()));
-    quantize.setBounds (bar.removeFromRight (quantize.idealWidth()));
-    bar.removeFromRight (size::relatedGap);
-    noteTools.setBounds (bar.removeFromRight (noteTools.idealWidth()));
-    bar.removeFromRight (size::relatedGap);
-    listen.setBounds (bar.removeFromRight (26));
-    bar.removeFromRight (size::relatedGap);
-    swing.setBounds (bar.removeFromRight (swing.idealWidth()));
-
     ruler.setBounds (area.removeFromTop (rulerHeight).withTrimmedLeft (keysWidth));
 
     laneSpace = isLaneOpen() ? laneHeight : VelocityLane::foldedHeight;
@@ -146,12 +116,18 @@ void NotesView::resized()
     placeGrid (true);
 }
 
-/** Between the ruler and the lane. The middle stays where it is when the whole view gets another height, and the top
-    when only the lane does. */
+/** Between the ruler and the lane. The middle stays where it is when the whole view gets another height, and with it
+    its rows, and the top when only the lane does. */
 void NotesView::placeGrid (bool keepsMiddle)
 {
     auto area = getLocalBounds().withTop (ruler.getBottom()).withTrimmedBottom (laneSpace);
-    if (keepsMiddle) state.scrollY += (canvas.getHeight() - area.getHeight()) / 2.0;
+    if (keepsMiddle)
+    {
+        const double middle = (state.scrollY + canvas.getHeight() / 2.0) / state.rows.height;
+        state.rows.fitHeight (area.getHeight());
+        state.scrollY = middle * state.rows.height - area.getHeight() / 2.0;
+    }
+
     keys.setBounds (area.removeFromLeft (keysWidth));
     canvas.setBounds (area);
     vertical.setBounds (area.removeFromRight (12));

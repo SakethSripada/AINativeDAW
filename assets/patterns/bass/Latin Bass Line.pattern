@@ -1,0 +1,8 @@
+kind = bass
+style = latin reggaeton dembow salsa
+tempo = 95
+sound = Upright Bass
+key = Cm
+chords = Cm Fm Gm Cm
+
+C2@1:1.2 G1@2.5:1.2 F2@4:1.4 | C2@2.5:1.2 G2@4:1.4 | D2@2.5:1.2 C2@4:1.4 | G1@2.5:1.2 C2@4:.9

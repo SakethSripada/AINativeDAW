@@ -1,5 +1,6 @@
 #include "DeviceText.h"
 #include "base/Text.h"
+#include "dsp/devices/kit/KitDevice.h"
 #include "dsp/devices/multiband/MultibandDevice.h"
 #include "notation/Pitch.h"
 #include "sampled/InstrumentDevice.h"
@@ -57,6 +58,13 @@ std::string describeSound (const devices::DevicePlugin& device, const Instrument
     return text;
 }
 
+std::string describeKit()
+{
+    std::string text;
+    for (auto& pad : dsp::kit::pads) text += (text.empty() ? " plays " : ", ") + std::string (pad.id) + " " + notation::printPitch (pad.key);
+    return text + "; notes='kick: 1 3; snare: 2 4'";
+}
+
 std::string describeSplits (const devices::DevicePlugin& device)
 {
     using namespace dsp::multiband;
@@ -81,6 +89,7 @@ std::string describeSplits (const devices::DevicePlugin& device)
 std::string describeUse (const devices::DevicePlugin& device)
 {
     if (const auto* instrument = instrumentOf (device))                                         return describeSound (device, *instrument);
+    if (dynamic_cast<const dsp::KitDevice*> (device.processor()) != nullptr)                     return describeKit();
     if (dynamic_cast<const dsp::MultibandDevice*> (device.processor()) != nullptr)               return describeSplits (device);
     return {};
 }

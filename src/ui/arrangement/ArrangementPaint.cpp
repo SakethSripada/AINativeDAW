@@ -117,19 +117,24 @@ void ArrangementCanvas::paintRow (juce::Graphics& g, const ArrangementLayout::Ro
     Ticks lastEnd = 0;
     for (auto& block : layout.blocks (layout.indexOf (row)))
     {
-        if (block.start >= to) break;
+        if (std::min (block.start, block.takesIn.start) >= to) continue;
         const bool isOverlapping = block.slots <= 1.0f && block.start < lastEnd;
         lastEnd = std::max (lastEnd, block.end);
-        if (block.end <= from || motion.find (block) != nullptr || isCarriedAway (block)) continue;
+        if (std::max (block.end, block.takesIn.end) <= from || motion.find (block) != nullptr || isCarriedAway (block)) continue;
+
+        // What is repainted can be the places of a few clips with many others between them.
+        const auto area = areaOf (row, block);
+        auto painted = area.getSmallestIntegerContainer().expanded (4);
+        if (const auto control = ArrangementLayout::takeControl (block, state.axis)) painted = painted.getUnion (painted.withX ((int) control->first).withRight ((int) control->second + 1));
+        if (! g.clipRegionIntersects (painted)) continue;
 
         if (isOverlapping)      // no grid line shows between the two, so one is drawn
         {
-            const auto area = areaOf (row, block);
             g.setColour (color::canvas);
             g.fillRect (area.withX (area.getX() - 1.0f).withWidth (1.0f));
         }
 
-        painter.paint (g, workspace.scene, block, areaOf (row, block), state.axis, visible, styleOf (block));
+        painter.paint (g, workspace.scene, block, area, state.axis, visible, styleOf (block));
     }
 
     if (! workspace.scene.isHeard (row.track))
@@ -288,14 +293,9 @@ void ArrangementCanvas::paintNewClip (juce::Graphics& g) const
     const auto* t = area ? workspace.scene.track (workspace.target().added->track) : nullptr;
     if (t == nullptr || ! area->intersects (g.getClipBounds().toFloat())) return;
 
-    juce::Path outline, dashes;
-    outline.addRoundedRectangle (area->reduced (0.5f), size::radiusItem);
-    const float pattern[] { 5.0f, 4.0f };
-    juce::PathStrokeType (1.0f).createDashedStroke (dashes, outline, pattern, 2);
-    g.setColour (t->color.withAlpha (0.08f));
-    g.fillPath (outline);
+    fillRounded (g, *area, t->color.withAlpha (0.08f), size::radiusItem);
     g.setColour (t->color.withAlpha (0.8f));
-    g.fillPath (dashes);
+    drawDashed (g, *area);
 
     g.setColour (color::text2);
     if (area->getWidth() > 60.0f) drawText (g, "New clip. The first note makes it", TextStyle::small, area->getSmallestIntegerContainer().reduced (8, 3).withHeight (14));

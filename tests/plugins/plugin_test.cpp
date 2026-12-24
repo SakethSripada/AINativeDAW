@@ -17,11 +17,12 @@ struct Fixture : test::EngineFixture
 
     Fixture()
     {
-        engine->getPluginManager().knownPluginList.clear();
-        const auto failed = plugins::scan (*engine, { juce::FileSearchPath (DAW_TEST_PLUGIN_FOLDER), false, true });
-        INFO (failed.joinIntoString (", "));
-        REQUIRE (failed.isEmpty());
-        REQUIRE (plugins::installed (*engine).size() == 1);
+        auto& library = plugins::PluginLibrary::of (*engine);
+        library.forgetAll();
+        const auto found = library.scanNow ({ juce::FileSearchPath (DAW_TEST_PLUGIN_FOLDER), false });
+        INFO (found.toString());
+        REQUIRE (found.blocked.isEmpty());
+        REQUIRE (library.installed().size() == 1);
     }
 
     std::string read (const std::string& query)

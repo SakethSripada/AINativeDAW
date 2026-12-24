@@ -1,0 +1,12 @@
+device = character
+category = dynamics punch
+character = hard clean
+tags = drum
+
+model = Bus
+threshold = -30dB
+ratio = 4:1
+attackTime = 100%
+releaseTime = 10%
+color = 40%
+output = -9.7dB

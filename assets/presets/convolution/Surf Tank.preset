@@ -1,0 +1,9 @@
+device = convolution
+category = space spring
+character = vintage metallic
+tags = keys guitar
+
+space = Short Spring
+lowCut = 150Hz
+mix = 42%
+output = 1.1dB

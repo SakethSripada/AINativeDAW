@@ -1,0 +1,15 @@
+device = resonance
+category = tone cut
+character = soft
+tags = drum
+
+depth = 100%
+tolerance = 0dB
+lowEdge = 60Hz
+attack = 2ms
+release = 250ms
+detail = Fine
+maxCut = 24dB
+focus = 60%
+focusFreq = 300Hz
+output = 1.2dB

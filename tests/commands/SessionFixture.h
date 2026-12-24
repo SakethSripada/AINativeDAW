@@ -34,6 +34,13 @@ struct SessionFixture : EngineFixture
         return text->substr (text->find ('\n') + 1);
     }
 
+    /** Only the value of a property. */
+    std::string valueOf (const std::string& property)
+    {
+        const auto text = get (property);
+        return text.substr (text.find ('=') + 1);
+    }
+
     /** The project as saved, without the counters and the time, which never go back. */
     static juce::ValueTree saved (const Project& project)
     {
@@ -44,11 +51,7 @@ struct SessionFixture : EngineFixture
     }
 
     /** Runs what the engine puts off, such as writing values back into the project. */
-    static void runMessages (int milliseconds = 60)
-    {
-        for (const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) milliseconds; juce::Time::getMillisecondCounter() < end; juce::Thread::sleep (1))
-            handlePendingMessages();
-    }
+    static void runMessages (int milliseconds = 60)     { test::handleMessagesFor (milliseconds); }
 
     /** What would be saved now. */
     juce::ValueTree flushed()

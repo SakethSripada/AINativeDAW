@@ -1,0 +1,18 @@
+chain
+category = pluck mallet
+character = woody warm clean
+genres = afro house
+tags = marimba
+macro1 = Tone: mallet.hardness 5%..95%, mallet.tone 25%..80%
+macro3 = Shape: mallet.decay 40%..220%
+macro4 = Space: reverb.mix 0%..45%
+
+[mallet]
+model = Marimba
+hardness = 45%
+level = 0.5dB
+
+[reverb]
+mode = Room
+decay = 0.9s
+mix = 14%

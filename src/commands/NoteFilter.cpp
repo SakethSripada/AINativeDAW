@@ -91,7 +91,7 @@ Result<NoteFilter> parseNoteFilter (const std::string& text, const notation::Not
         if (lane == context.lanes.end())
             return Error { "'" + condition + "' is neither a track here nor a condition such as vel<30" };
 
-        conditions.push_back ([channel = lane->channel] (int c, const Note&) { return c == channel; });
+        conditions.push_back ([channel = lane->channel, pitch = lane->pitch, isPad = lane->isPad] (int c, const Note& n) { return c == channel && (! isPad || n.pitch == pitch); });
     }
 
     return NoteFilter { [conditions] (int channel, const Note& n)

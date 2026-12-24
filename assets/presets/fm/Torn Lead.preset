@@ -1,0 +1,51 @@
+chain
+category = lead distorted
+character = dirty hard noisy
+genres = rage dubstep
+macro1 = Tone: fm.brightness 25%..150%
+macro4 = Space: reverb.mix 0%..52%
+macro5 = Dirt: saturator.drive 0dB..28dB
+
+[fm]
+op1.attack = 0.003s
+op1.decay = 0.2s
+op1.break = 0dB
+op1.sustain = 0dB
+op1.release = 0.08s
+op1.from2 = 52%
+op2.on = On
+op2.attack = 0.003s
+op2.decay = 0.2s
+op2.break = 0dB
+op2.sustain = 0dB
+op2.release = 0.08s
+op2.feedback = 39.9%
+op2.from3 = 33.4%
+op3.on = On
+op3.ratio = 2
+op3.attack = 0.003s
+op3.decay = 0.2s
+op3.break = 0dB
+op3.sustain = 0dB
+op3.release = 0.08s
+op4.on = On
+op4.ratio = 2
+op4.detune = 8ct
+op4.output = 46%
+op4.attack = 0.003s
+op4.decay = 0.2s
+op4.break = 0dB
+op4.sustain = 0dB
+op4.release = 0.08s
+op4.from2 = 39.9%
+mode = Legato
+glideTime = 70ms
+level = -8.2dB
+
+[saturator]
+drive = 12dB
+
+[reverb]
+mode = Plate
+decay = 1.8s
+mix = 20%

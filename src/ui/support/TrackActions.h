@@ -22,6 +22,12 @@ void ungroup (Workspace&, const std::vector<int>&);
 void duplicate (Workspace&, const std::vector<int>&);
 void remove (Workspace&, const std::vector<int>&);
 
+/** Playing them from a recording of themselves, and recording them together into a clip on a new track. */
+bool canFreeze (const Scene&, const std::vector<int>&);           // not groups
+bool areFrozen (const Workspace&, const std::vector<int>&);
+void toggleFreeze (Workspace&, const std::vector<int>&);
+void render (Workspace&, const std::vector<int>&);
+
 /** Hears only these, and the second time what was heard before. */
 void isolate (Workspace&, const std::vector<int>&);
 void unsoloAll (Workspace&);

@@ -1,0 +1,11 @@
+device = amp
+category = tone character
+character = warm deep clean
+tags = bass
+
+model = Bass
+gain = 20%
+bass = 65%
+cabinet = 8x10 Bass
+depth = 60%
+output = -10.4dB

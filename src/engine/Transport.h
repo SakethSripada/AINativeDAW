@@ -28,7 +28,8 @@ public:
     std::function<void()> onAboutToPlay;
 
     void stop();                                        // stays where it is
-    void togglePlay();                                  // stopping goes back to where play began
+    void stopAndReturn();                               // to where play began, unless the user wants to stay
+    void togglePlay();                                  // and returns too
     void returnToStart();                               // to where play began, then to the beginning
     bool isPlaying() const;
 
@@ -49,6 +50,7 @@ public:
     std::function<void (notation::Ticks)> onJump;
 
     //==============================================================================
+    /** What is changed here during a recording holds once that is over. */
     using Range = songloop::Range;
 
     /** Off, playback ends with the last bar that has a clip, once its sound has faded. */

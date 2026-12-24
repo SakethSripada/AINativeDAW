@@ -1,0 +1,11 @@
+device = amp
+category = drive hard
+character = dirty vintage nasal
+tags = keys guitar
+
+model = Breakup
+gain = 90%
+master = 90%
+sag = 90%
+cabinet = 1x8 Practice
+output = -3.0dB

@@ -1,6 +1,7 @@
+#include "EngineFixture.h"
 #include "SongFixture.h"
-#include "model/ClipTakes.h"
 #include "commands/SongCommands.h"
+#include "model/ClipTakes.h"
 #include "ui/support/TimeText.h"
 #include <catch2/catch_test_macros.hpp>
 
@@ -138,6 +139,31 @@ TEST_CASE_METHOD (Song, "tools draw, slice, mute and erase", "[ui][arrangement][
     click (canvas(), at (4 * bar + 100, lead));
     view->perform (Action::muteSelection);
     CHECK (scene().clip (drawn)->mute);
+}
+
+TEST_CASE_METHOD (Song, "note clips are dragged to other tracks, and those of a group stay on it", "[ui][arrangement][gesture]")
+{
+    REQUIRE (session.run ("other = track.add('Other'); clip.place(pat2, at=7)", {}));
+    const int other = scene().trackList().back().number, moved = 3;
+    REQUIRE (scene().clip (moved)->owner == lead);
+    REQUIRE (scene().clip (moved)->pattern == 2);
+    const auto revision = session.revision();
+
+    // Another clip plays the same notes and stays, so this one gets its own copy of them.
+    click (canvas(), at (bar + beat, lead));
+    drag (canvas(), at (bar + beat, lead), at (2 * bar + beat, other));
+    CHECK (scene().clip (moved)->owner == other);
+    CHECK (scene().clip (moved)->start == 2 * bar);
+    CHECK (scene().clip (moved)->pattern != 2);
+    CHECK (selection().track() == other);
+    CHECK (selection().pattern() == scene().clip (moved)->pattern);
+    CHECK (session.revision() == revision + 1);
+    REQUIRE (session.undo());
+    CHECK (scene().clip (moved)->owner == lead);
+    CHECK (scene().clip (moved)->pattern == 2);
+
+    drag (canvas(), at (beat, group), at (beat, other));
+    CHECK (scene().clip (1)->owner == group);
 }
 
 TEST_CASE_METHOD (Song, "a double click adds a clip once", "[ui][arrangement]")
@@ -448,4 +474,50 @@ TEST_CASE_METHOD (Song, "a clip says which take it plays, and its arrows go thro
     click (canvas(), on (control->first + 5));
     CHECK (shown().take.chosen == 3);
     CHECK (shown().start == 4 * beat);
+}
+
+TEST_CASE_METHOD (Song, "the arrows of the takes stay where they are while a short take plays", "[ui][arrangement][takes]")
+{
+    // Three recordings of bars 9 to 13, of which the second was stopped after a beat.
+    const juce::TemporaryFile sound (".wav");
+    test::writeConstant (sound.getFile(), 0.5f, 44100 * 8);
+    REQUIRE (session.run ("song.tempo = 120; audio.add(Lead, '" + sound.getFile().getFullPathName().toStdString() + "', at=9)", {}));
+    const int clip = scene().clipList().back().number;
+    const auto audio = [&] { return clips::find (session.project(), clip).audio; };
+    REQUIRE (session.apply ("Takes", "user", [&] (commands::Transaction& t) -> Status
+    {
+        auto takes = takes::all (*audio());
+        takes.push_back (takes.front());
+        takes.push_back (takes.front());
+        takes[1].place.length = beat;
+        takes[1].place.lastSecond = 0.5;
+        takes::set (t.project, *audio(), takes, 1);
+        t.changed ({ Kind::clip, clip }, "take");
+        return Ok {};
+    }));
+
+    const auto* row = canvas().layout.rowOf (lead);
+    const auto control = [&]
+    {
+        for (auto& b : canvas().layout.blocks (canvas().layout.indexOf (*canvas().layout.rowOf (lead)))) if (b.clip == clip) return ArrangementLayout::takeControl (b, state().axis);
+        return std::optional<std::pair<double, double>>();
+    };
+    const auto place = control();
+    REQUIRE (place);
+    const int y = row->y + 6 - state().top();
+    const auto shown = [&]() -> const ClipItem& { return *scene().clip (clip); };
+
+    for (const int next : { 2, 3, 1, 2 })
+    {
+        click (canvas(), { (int) place->second - 5, y });
+        CHECK (shown().take.chosen == next);
+        CHECK (control() == place);
+        CHECK (shown().length == (next == 2 ? beat : 4 * bar));
+    }
+
+    // Beside the short clip it can be seen as well as clicked.
+    const auto picture = canvas().createComponentSnapshot (canvas().getLocalBounds(), true, 1.0f);
+    CHECK (picture.getPixelAt ((int) place->second - 20, y - 3) != color::canvas);
+    click (canvas(), { (int) place->first + 5, y });
+    CHECK (shown().take.chosen == 1);
 }

@@ -45,6 +45,7 @@ void ControlGroup::addKnobs (std::initializer_list<Named> list)
 
 void ControlGroup::addChoice (std::string_view id, const char* label)     { add (std::make_unique<ParameterChoice> (device, id, label)); }
 void ControlGroup::addSwitch (std::string_view id, const char* label)     { add (std::make_unique<ParameterSwitch> (device, id, label)); }
+void ControlGroup::addSegments (std::string_view id)                     { add (std::make_unique<ParameterSegments> (device, id, juce::String())); }
 void ControlGroup::addSlider (std::string_view id, const char* label)     { add (std::make_unique<ParameterSlider> (device, id, label)); }
 
 ParameterControl& ControlGroup::control (std::string_view id) const

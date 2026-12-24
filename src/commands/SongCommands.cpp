@@ -44,11 +44,12 @@ std::string printMeters (const BarMap& bars)
     return text;
 }
 
-void setTempos (Transaction& t, std::vector<songtime::TempoChange> tempos)
+Result<Ok> setTempos (Transaction& t, std::vector<songtime::TempoChange> tempos)
 {
     const auto before = printTempos (t.project, t.project.bars());
-    songtime::setTempos (t.project, std::move (tempos));
+    if (const auto set = songtime::setTempos (t.project, std::move (tempos)); ! set) return set.error();
     if (const auto after = printTempos (t.project, t.project.bars()); after != before) t.changed (song, "tempo", before, after);
+    return Ok {};
 }
 
 void setMeters (Transaction& t, const BarMap& bars)
@@ -85,8 +86,7 @@ Result<Ok> TempoSet::run (Transaction& t, const Args& a)
     if (a.over) tempos.push_back ({ at, before, true });
     tempos.push_back ({ end, a.bpm });
 
-    setTempos (t, std::move (tempos));
-    return Ok {};
+    return setTempos (t, std::move (tempos));
 }
 
 Result<Ok> TempoClear::run (Transaction& t, const Args& a)
@@ -112,8 +112,7 @@ Result<Ok> TempoClear::run (Transaction& t, const Args& a)
         kept.push_back (c);
     }
 
-    setTempos (t, std::move (kept));
-    return Ok {};
+    return setTempos (t, std::move (kept));
 }
 
 Result<Ok> MeterSet::run (Transaction& t, const Args& a)
@@ -154,14 +153,20 @@ void addSongCommands (Registry& r)
     r.add<MeterSet>();
     r.add<MeterClear>();
 
-    r.add (numberProperty (Kind::song, "tempo", "Speed at the start of the song", { te::TempoSetting::minBPM, te::TempoSetting::maxBPM, Unit::beatsPerMinute },
+    auto tempo = numberProperty (Kind::song, "tempo", "Speed at the start of the song", { te::TempoSetting::minBPM, te::TempoSetting::maxBPM, Unit::beatsPerMinute },
         [] (const Project& p, Ref)                  { return songtime::temposOf (p.edit()).front().bpm; },
         [] (Transaction& t, Ref, double value)      
         {
             auto tempos = songtime::temposOf (t.project.edit());
             tempos.front().bpm = value;
-            songtime::setTempos (t.project, std::move (tempos));
-        }));
+            (void) songtime::setTempos (t.project, std::move (tempos));
+        });
+    tempo.set = [set = std::move (tempo.set)] (Transaction& t, Ref ref, const std::string& text) -> Status
+    {
+        if (auto status = songtime::checkCanSetTempos (t.project); ! status) return status;
+        return set (t, ref, text);
+    };
+    r.add (std::move (tempo));
 
     r.add (textProperty (Kind::song, "meter", "Time signature at the start of the song, e.g. 4/4",
         [] (const Project& p, Ref) { return p.bars().changes().front().meter.toString(); },

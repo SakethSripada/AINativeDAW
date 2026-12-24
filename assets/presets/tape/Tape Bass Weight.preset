@@ -1,0 +1,11 @@
+device = tape
+category = drive tape
+character = warm thick
+tags = bass
+
+speed = 15 ips
+drive = 14dB
+bump = 100%
+wow = 0%
+flutter = 4%
+output = -5.2dB

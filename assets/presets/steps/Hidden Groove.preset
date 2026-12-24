@@ -1,0 +1,9 @@
+device = steps
+category = motion gate
+character = pulsing evolving
+tags = drum
+
+volume = 100 85 95 70 100 80
+filter = . -15 . -25 10
+pan = . 20 -25 . 15
+smoothing = 12ms

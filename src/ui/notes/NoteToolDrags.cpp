@@ -37,22 +37,26 @@ class EraseDrag final : public NoteChange
 public:
     EraseDrag (NotesCanvas& c, const juce::MouseEvent& e) : NoteChange (c), last (c.placeAt (e.position)) { pass (e); }
 
+    /** What could be seen at the press is what goes. A note that was under another stays, unless the way leads over a
+        place where it was to be seen. */
     void pass (const juce::MouseEvent& e) override
     {
-        if (! change) notes = canvas.notes();
         const auto to = canvas.placeAt (e.position);
-        for (auto& n : canvas.notesAlong (notes, last, to))
-        {
-            std::erase (notes, n);
-            ++count;
-        }
+        const auto crossed = canvas.notesAlong (change ? before : canvas.notes(), last, to);
         last = to;
+        if (crossed.empty()) return;
+
+        if (! change)
+        {
+            begin ("Delete notes");
+            notes = before = change->notesBefore (channel);
+        }
+        for (auto& n : crossed) count += (int) std::erase (notes, n);
     }
 
     void move (const juce::MouseEvent&) override
     {
         if (std::exchange (written, count) == count) return;
-        begin ("Delete notes");
         set (notes);
         text = juce::String (count) + " deleted";
         workspace.hints.noteRemoved();
@@ -62,7 +66,7 @@ public:
 
 private:
     NotesCanvas::Place last;
-    NoteList notes;
+    NoteList before, notes;
     int count = 0, written = 0;
 };
 

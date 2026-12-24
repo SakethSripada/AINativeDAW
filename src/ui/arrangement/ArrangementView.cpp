@@ -10,7 +10,7 @@ namespace daw::ui
 {
 namespace
 {
-constexpr int rulerHeight = 28, scrollBarSize = 14;
+constexpr int rulerHeight = 28, scrollBarSize = 14, titleWidth = 48;
 }
 
 ArrangementView::ArrangementView (Workspace& w)
@@ -26,8 +26,15 @@ ArrangementView::ArrangementView (Workspace& w)
     setTitle ("Song");
     setOpaque (true);
 
-    for (auto* c : std::initializer_list<juce::Component*> { &canvas, &list, &sections, &songTime, &ruler, &tools, &snap, &snapChoice, &write, &addTrack, &soloOff, &zoomOut, &zoomIn, &vertical, &horizontal })
+    for (auto* c : std::initializer_list<juce::Component*> { &canvas, &list, &sections, &songTime, &ruler, &toolRow, &addTrack, &soloOff, &vertical, &horizontal })
         addAndMakeVisible (c);
+
+    toolRow.add (tools,      { .group = 0, .importance = 3 });
+    toolRow.add (snap,       { .group = 1, .importance = 2 });
+    toolRow.add (snapChoice, { .group = 1, .importance = 2 });
+    toolRow.add (write,      { .group = 2, .importance = 1 });
+    toolRow.add (zoomIn,     { .group = 3, .importance = 1, .side = ToolRow::Side::right });
+    toolRow.add (zoomOut,    { .group = 3, .importance = 1, .side = ToolRow::Side::right });
 
     canvas.timeline.onMoved = [this] { viewMoved(); };
     canvas.onClipMenu = [this] (int clip, Ticks at) { showClipMenu (clip, at); };
@@ -132,23 +139,12 @@ void ArrangementView::paint (juce::Graphics& g)
     if (hasFocus) drawPill (g, juce::Rectangle<int> (size::inset, header.getBottom() - 5, 14, 2).toFloat(), color::on);         // as in a row of tabs
 }
 
-juce::Rectangle<int> ArrangementView::titleArea() const     { return { size::inset, 0, 80, size::header }; }
+juce::Rectangle<int> ArrangementView::titleArea() const     { return { size::inset, 0, titleWidth, size::header }; }
 
 void ArrangementView::resized()
 {
     auto area = getLocalBounds();
-    auto header = area.removeFromTop (size::header).withSizeKeepingCentre (getWidth(), size::controlHeight);
-    header.removeFromLeft (98);
-    tools.setBounds (header.removeFromLeft (tools.idealWidth()));
-    header.removeFromLeft (size::groupGap);
-    snap.setBounds (header.removeFromLeft (24));
-    header.removeFromLeft (size::gap);
-    snapChoice.setBounds (header.removeFromLeft (80));
-    header.removeFromLeft (size::groupGap);
-    write.setBounds (header.removeFromLeft (write.idealWidth()));
-    header.removeFromRight (size::relatedGap);
-    zoomIn.setBounds (header.removeFromRight (24));
-    zoomOut.setBounds (header.removeFromRight (24));
+    toolRow.setBounds (area.removeFromTop (size::header).withTrimmedLeft (size::inset + titleWidth).withTrimmedRight (size::relatedGap));
 
     auto top = area.removeFromTop (rulersHeight());
     auto corner = top.removeFromLeft (size::trackHeader).reduced (size::inset, 0);
@@ -202,8 +198,7 @@ int ArrangementView::rulersHeight() const       { return rulerHeight + SectionSt
 
 void ArrangementView::scrollBarMoved (juce::ScrollBar* bar, double start)
 {
-    auto& view = canvas.timeline.view;
-    if (bar == &vertical) view.set (state.axis.origin, state.axis.ticksPerPixel, start); else view.set (start, state.axis.ticksPerPixel, state.scrollY);
+    if (bar == &vertical) canvas.timeline.scrollTo (state.axis.origin, start); else canvas.timeline.scrollTo (start, state.scrollY);
     viewMoved();
 }
 
@@ -269,7 +264,7 @@ void ArrangementView::reveal (const Destination& d)
     // A track in a folded group has no row until the group is open.
     if (const auto* t = workspace.scene.track (d.track); t != nullptr && layout.rowOf (d.track) == nullptr)
     {
-        for (; t != nullptr; t = workspace.scene.track (t->parent)) state.folded.erase (t->parent);
+        for (; t != nullptr; t = workspace.scene.track (t->parent)) if (t->parent != 0) state.folded[t->parent] = false;
         refresh();
     }
 

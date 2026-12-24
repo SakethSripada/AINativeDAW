@@ -1,0 +1,52 @@
+chain
+category = fx impact
+character = metallic dark long
+genres = film dubstep
+note = C3
+macro1 = Tone: fm.brightness 15%..170%
+macro3 = Shape: fm.times 40%..200%
+macro4 = Space: reverb.mix 0%..74%
+
+[fm]
+op1.ratio = 0.5
+op1.decay = 2.6s
+op1.break = -60dB
+op1.sustain = -60dB
+op1.release = 1.5s
+op1.from2 = 63.1%
+op2.on = On
+op2.ratio = 0.707
+op2.velocity = 6dB
+op2.decay = 1.6s
+op2.break = -60dB
+op2.sustain = -60dB
+op2.release = 1.2s
+op3.on = On
+op3.ratio = 0.23
+op3.output = 80%
+op3.decay = 1.6s
+op3.break = -60dB
+op3.sustain = -60dB
+op3.release = 1s
+op3.from4 = 39.9%
+op4.on = On
+op4.ratio = 1.31
+op4.decay = 0.3s
+op4.break = -60dB
+op4.sustain = -60dB
+op4.release = 0.15s
+op5.on = On
+op5.wave = Noise
+op5.tuning = Fixed
+op5.hertz = 1500Hz
+op5.output = 44%
+op5.decay = 0.18s
+op5.break = -60dB
+op5.sustain = -60dB
+op5.release = 0.09s
+level = 0dB
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 30%

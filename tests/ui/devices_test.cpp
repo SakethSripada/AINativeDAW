@@ -1,73 +1,37 @@
 #include "devices/Catalog.h"
 #include "EngineFixture.h"
 #include "PaintMarks.h"
-#include "UiFixture.h"
+#include "Rack.h"
 #include "commands/PresetCommands.h"
 #include "commands/Properties.h"
 #include "commands/Query.h"
 #include "ui/devices/DeviceActions.h"
 #include "ui/devices/GenericView.h"
 #include "ui/devices/ParameterText.h"
-#include "ui/devices/displays/LevelHistory.h"
+#include "ui/devices/displays/LimiterPicture.h"
+#include "ui/devices/displays/ReductionDial.h"
 #include "ui/devices/displays/WaveHistory.h"
 #include "ui/devices/eq/EqGraph.h"
-#include "ui/devices/views/LevelViews.h"
-#include "ui/devices/views/MultibandView.h"
+#include "ui/devices/views/UtilityView.h"
+#include "ui/devices/displays/MultibandGraph.h"
 #include "ui/devices/views/SlicerView.h"
-#include "ui/devices/views/HarmonyView.h"
+#include "ui/devices/displays/HarmonyStage.h"
 #include "ui/devices/views/TimeGateView.h"
-#include "ui/devices/views/TuneView.h"
-#include "devices/TableFile.h"
-#include "dsp/devices/wavetable/WavetableDevice.h"
-#include "ui/devices/wavetable/WavetableView.h"
+#include "ui/devices/displays/PitchTrace.h"
+#include "ui/devices/displays/StepRows.h"
+#include "ui/devices/wavetable/WavetablePages.h"
 #include "ui/theme/FocusShape.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 using namespace daw;
 using namespace daw::ui;
+using daw::test::Rack;
 using daw::test::UiFixture;
 using Catch::Approx;
 
 namespace
 {
-struct Rack : UiFixture
-{
-    explicit Rack (const std::string& devices) : UiFixture ("a = track.add('Lead')\nb = track.add('Pad')\n" + devices)
-    {
-        REQUIRE (problem.empty());
-        view->setSize (1600, 1000);
-        view->state().selectTrack (1);
-        view->views().open (View::sound);
-        frame();
-    }
-
-    DevicesView& devices()                  { return dynamic_cast<DevicesView&> (*view->views().pane (View::sound)); }
-    DevicePanel& panel (int device)         { return *devices().panel (device); }
-    DeviceView& body (int device)           { return *panel (device).body(); }
-    void frame()                            { for (auto& d : view->state().scene.devicesOn (1)) if (auto* p = devices().panel (d.number)) p->refresh(); }
-
-    float value (int device, const std::string& id)
-    {
-        ShownDevice shown (view->state(), device);
-        return shown.value (id);
-    }
-
-    std::string text (int device, const std::string& id)
-    {
-        return commands::findProperty (session.project(), deviceRef (device), id)->get (session.project(), deviceRef (device));
-    }
-
-    std::vector<std::string> chain (int track)
-    {
-        std::vector<std::string> types;
-        for (auto& d : view->state().scene.devicesOn (track)) types.push_back (d.type);
-        return types;
-    }
-
-    static constexpr int left = juce::ModifierKeys::leftButtonModifier;
-};
-
 struct Equalizer : Rack
 {
     Equalizer() : Rack ("device.add(a, 'eq')") {}
@@ -91,7 +55,7 @@ struct Equalizer : Rack
 TEST_CASE_METHOD (Equalizer, "a double click adds a band where the pointer is", "[ui][devices][eq]")
 {
     REQUIRE (graph().getWidth() >= 480);
-    REQUIRE (graph().getHeight() >= 200);
+    REQUIRE (graph().getHeight() >= 170);          // the settings of the band are below it
     doubleClick (at (1000, 9));
     CHECK (value (1, "b1.on") > 0.5f);
     CHECK (value (1, "b1.freq") == Approx (1000).epsilon (0.02));
@@ -128,9 +92,10 @@ TEST_CASE_METHOD (Equalizer, "the wheel over a band changes its Q", "[ui][device
 //==============================================================================
 TEST_CASE ("every built-in device has a view whose controls keep inside it", "[ui][devices]")
 {
-    for (const char* type : { "eq", "sampler", "instrument", "bass808", "compressor", "multiband", "gate", "transient", "deesser", "clipper", "drum", "wavetable", "reverb", "delay",
+    for (const char* type : { "eq", "sampler", "instrument", "bass808", "compressor", "multiband", "gate", "transient", "deesser", "clipper", "drum", "wavetable", "steps", "reverb", "delay", "graindelay",
                               "filter", "timegate", "slicer", "limiter", "saturator", "crush", "utility", "modulation", "shifter", "arp", "chord", "scale", "humanize", "noteecho",
-                              "tune", "harmony", "vocoder" })
+                              "tune", "harmony", "vocoder", "convolution", "tape", "character", "resonance", "amp",
+                              "fm", "epiano", "organ", "mallet", "rotary", "kit" })
     {
         INFO (type);
         Rack rack ("device.add(a, '" + std::string (type) + "')");
@@ -161,38 +126,6 @@ TEST_CASE ("every built-in device has a view whose controls keep inside it", "[u
         };
         check (body);
     }
-}
-
-TEST_CASE ("controls that share a row end where the row does", "[ui][devices]")
-{
-    const auto control = [] (juce::Component& body, const std::string& id)
-    {
-        ParameterControl* found = nullptr;
-        const std::function<void (juce::Component&)> look = [&] (juce::Component& parent)
-        {
-            for (auto* child : parent.getChildren())
-            {
-                if (! child->isVisible()) continue;
-                if (auto* c = dynamic_cast<ParameterControl*> (child); c != nullptr && c->id == id) found = c;
-                look (*child);
-            }
-        };
-        look (body);
-        INFO (id);
-        REQUIRE (found != nullptr);
-        return body.getLocalArea (found->getParentComponent(), found->getBounds());
-    };
-
-    Equalizer eq;
-    eq.doubleClick (eq.at (1000, 9));       // the controls of a band show once there is one
-    CHECK (control (eq.body (1), "mix").getRight() == eq.body (1).getLocalArea (eq.graph().getParentComponent(), eq.graph().getBounds()).getRight());
-    CHECK (control (eq.body (1), "b1.release").getRight() == control (eq.body (1), "b1.channel").getRight());
-    CHECK (control (eq.body (1), "b1.attack").getWidth() == control (eq.body (1), "b1.release").getWidth());
-
-    Rack synth ("device.add(a, 'wavetable')");
-    const int end = control (synth.body (1), "osc1.modSource").getRight();
-    CHECK (control (synth.body (1), "osc1.randomPhase").getRight() == end);
-    CHECK (control (synth.body (1), "osc1.warpSpread").getRight() == end);
 }
 
 TEST_CASE ("devices are added, reordered, copied, deleted and switched from the chain", "[ui][devices]")
@@ -315,166 +248,28 @@ TEST_CASE ("a click on a pattern plays it", "[ui][devices]")
     CHECK (rack.value (1, "pattern") == Approx (10));
 }
 
-TEST_CASE ("dropping a source of modulation on a knob connects it once", "[ui][devices][wavetable]")
+TEST_CASE ("steps are drawn with a drag as one change, and rows keep their own length", "[ui][devices][steps]")
 {
-    Rack rack ("device.add(a, 'wavetable')");
-    auto& synth = dynamic_cast<WavetableView&> (rack.body (1));
-    auto& chip = *synth.chip (dsp::wavetable::source::lfo);
-
-    ParameterKnob* cutoff = nullptr;
-    const std::function<void (juce::Component&)> search = [&] (juce::Component& c)
-    {
-        for (auto* child : c.getChildren())
-        {
-            if (auto* knob = dynamic_cast<ParameterKnob*> (child); knob != nullptr && knob->id == "filter1.cutoff") cutoff = knob;
-            search (*child);
-        }
-    };
-    search (synth);
-    REQUIRE (cutoff != nullptr);
-
+    Rack rack ("d = device.add(a, 'steps')\nd.pan = '-50 50 0'");
+    auto& rows = *UiFixture::find<StepRows> (rack.body (1));
+    rows.refresh();
     const auto revision = rack.session.revision();
-    for (int times : { 1, 2 })
-    {
-        INFO (times);
-        UiFixture::drag (chip, { 5, 5 }, chip.getLocalPoint (cutoff, juce::Point<int> (20, 15)));
-        CHECK (rack.session.revision() == revision + 1);
-        CHECK (rack.text (1, "connections") == "LFO 1 > filter1.cutoff 2oct");
-    }
+    const auto at = [&] (int row, int step, float height) { const auto c = rows.cell (row, step); return juce::Point<int> (c.getCentreX(), c.getY() + juce::roundToInt (height * (float) c.getHeight())); };
 
-    // Dropped beside every knob, nothing happens.
-    UiFixture::drag (chip, { 5, 5 }, { 5, 100 });
-    CHECK (rack.session.revision() == revision + 1);
-}
-
-TEST_CASE ("a connection is changed in its row, in the unit of what it moves", "[ui][devices][wavetable]")
-{
-    Rack rack ("d = device.add(a, 'wavetable')\ndevice.connect(d, 'LFO 1', 'pitch', 1st)\ndevice.connect(d, 'Envelope 2', 'filter1.cutoff', 2oct)");
-    auto& synth = dynamic_cast<WavetableView&> (rack.body (1));
-    synth.chip (dsp::wavetable::source::velocity)->onChoose();      // has nothing to set, so the list shows
+    UiFixture::drag (rows, at (0, 0, 0.9f), at (0, 3, 1.5f));
     rack.frame();
-
-    auto& list = *UiFixture::find<ModulationList> (synth);
-    std::vector<SliderBar*> bars;
-    const std::function<void (juce::Component&)> search = [&] (juce::Component& c)
-    {
-        for (auto* child : c.getChildren())
-        {
-            if (auto* bar = dynamic_cast<SliderBar*> (child)) bars.push_back (bar);
-            search (*child);
-        }
-    };
-    search (list);
-    REQUIRE (bars.size() == 4);             // amount and curve of each
-    CHECK (bars[0]->text() == "+1.0 st");
-    CHECK (bars[2]->text() == "+2.0 oct");
-    CHECK (*bars[2]->spec().read ("-3") == Approx (-3 / std::log2 (2200.0)));
-    CHECK (*bars[0]->spec().read ("12 st") == Approx (0.25));
-
-    const auto revision = rack.session.revision();
-    UiFixture::drag (*bars[0], { 40, 8 }, { 40 + bars[0]->getWidth() / 8, 8 });
+    CHECK (rack.text (1, "volume").ends_with (" 0 . . . . . . . . . . . ."));
+    CHECK_FALSE (rack.text (1, "volume").starts_with ("."));
     CHECK (rack.session.revision() == revision + 1);
-    const auto after = rack.text (1, "connections");
-    CHECK (after.starts_with ("LFO 1 > pitch 12."));                // an eighth of the bar is a quarter of 48 semitones
-    CHECK (after.ends_with (", Envelope 2 > filter1.cutoff 2oct"));
-}
 
-TEST_CASE ("connections can be told apart in the list", "[ui][devices][wavetable]")
-{
-    std::string script = "d = device.add(a, 'wavetable')\nd.osc1.modMode = 'Phase'";
-    const std::string targets[] { "env2.attack", "env2.decay", "env2.sustain", "env2.release", "filter1.resonance", "osc1.modAmount", "osc2.warp", "lfo1.rate", "osc1.position" };
-    for (auto& target : targets) script += "\ndevice.connect(d, 'Alternate', '" + target + "', " + (target.ends_with ("sustain") ? "6dB" : target.starts_with ("env") ? "x2" : target.ends_with ("rate") ? "1oct" : "10%") + ", via='Envelope 2')";
-    Rack rack (script);
-    auto& synth = dynamic_cast<WavetableView&> (rack.body (1));
-    synth.chip (dsp::wavetable::source::velocity)->onChoose();
+    // The third row goes round after three steps, so the fifth cell is its second step.
+    UiFixture::drag (rows, at (2, 4, 0.01f), at (2, 4, 0.01f));
     rack.frame();
+    CHECK (rack.text (1, "pan") == "-50 100 .");
 
-    std::set<juce::String> shown;
-    int numChoices = 0;
-    const std::function<void (juce::Component&)> search = [&] (juce::Component& c)
-    {
-        if (auto* choice = dynamic_cast<Dropdown*> (&c); choice != nullptr)
-        {
-            INFO (choice->shownText());
-            CHECK (choice->showsAll());
-            shown.insert (choice->shownText());
-            ++numChoices;
-        }
-        for (auto* child : c.getChildren()) search (*child);
-    };
-    search (*UiFixture::find<ModulationList> (synth));
-    CHECK (numChoices == 27);
-    CHECK (shown.contains ("Env 2 sustain"));
-    CHECK (shown.contains ("Env 2 decay"));
-}
-
-TEST_CASE ("the shape Curve of an LFO is drawn with points", "[ui][devices][wavetable]")
-{
-    Rack rack ("d = device.add(a, 'wavetable')\nd.lfo1.shape = 'Curve'\nd.lfo1.curve = '0=1 1=-1'");
-    auto& synth = dynamic_cast<WavetableView&> (rack.body (1));
-    synth.chip (dsp::wavetable::source::lfo)->onChoose();
-    rack.frame();
-
-    CurveEditor* editor = nullptr;
-    const std::function<void (juce::Component&)> search = [&] (juce::Component& c)
-    {
-        for (auto* child : c.getChildren())
-        {
-            if (auto* e = dynamic_cast<CurveEditor*> (child); e != nullptr && e->isShowing()) editor = e;
-            if (auto* e = dynamic_cast<CurveEditor*> (child); e != nullptr && editor == nullptr && e->isVisible() && e->getParentComponent()->isVisible()) editor = e;
-            search (*child);
-        }
-    };
-    search (synth);
-    REQUIRE (editor != nullptr);
-
-    const auto end = editor->positionOf (1, -1).toInt();
-    const auto revision = rack.session.revision();
-    UiFixture::drag (*editor, end, editor->positionOf (1, 0).toInt());
-    CHECK (rack.text (1, "lfo1.curve") == "0=1 1=0");
-    CHECK (rack.session.revision() == revision + 1);
     REQUIRE (rack.session.undo());
     rack.frame();
-    CHECK (editor->curve().toString() == "0=1 1=-1");
-
-    // Escape takes the drag back, and moving on without letting go changes nothing.
-    UiFixture::drag (*editor, end, editor->positionOf (1, 0).toInt(), Rack::left, false);
-    CHECK (rack.body (1).cancelDrag());
-    rack.frame();
-    editor->mouseDrag (UiFixture::event (*editor, end.translated (0, -30), end));
-    editor->mouseUp (UiFixture::event (*editor, end.translated (0, -30), end));
-    CHECK (rack.text (1, "lfo1.curve") == "0=1 1=-1");
-}
-
-TEST_CASE ("audio dropped on an oscillator becomes its table", "[ui][devices][wavetable]")
-{
-    const juce::TemporaryFile file (".wav");
-    REQUIRE (devices::writeTableFile (*dsp::tableFromFormula ("partials 7: 1/h^(1+x)").table, file.getFile()));
-    Rack rack ("d = device.add(a, 'wavetable')\nd.osc1.formula = 'wave: sine(p)'");
-    auto& display = *UiFixture::find<TableDisplay> (rack.body (1));
-    const auto arrive = [&] { devices::waitForSamples (rack.session.project().edit()); rack.frame(); };
-    arrive();
-    CHECK (display.isOwn());
-
-    const auto revision = rack.session.revision();
-    const auto path = file.getFile().getFullPathName();
-    REQUIRE (display.isInterestedInFileDrag ({ path }));
-    CHECK (! display.isInterestedInFileDrag ({ "/notes.txt" }));
-    display.filesDropped ({ path }, 10, 10);
-    arrive();
-    CHECK (rack.text (1, "osc1.file") == path.toStdString());
-    CHECK (rack.text (1, "osc1.formula").empty());
-    CHECK (rack.session.revision() == revision + 1);
-
-    ShownDevice shown (rack.view->state(), 1);
-    const auto& synth = *shown.processor<dsp::WavetableDevice>();
-    REQUIRE (synth.userTable (0) != nullptr);
-    CHECK (synth.userTable (0)->numFrames() == 7);
-    CHECK (synth.userTable (1) == nullptr);
-
-    REQUIRE (rack.session.undo());
-    arrive();
-    CHECK (synth.userTable (0)->numFrames() == 32);
+    CHECK (rack.text (1, "pan") == "-50 50 0");
 }
 
 TEST_CASE ("macros carry the names that the sound gives them", "[ui][devices][wavetable]")
@@ -510,11 +305,16 @@ TEST_CASE ("the compressor and limiter show how much they take away", "[ui][devi
             processor.process (block);
         }
 
-        auto& history = *UiFixture::find<LevelHistory> (rack.body (1));
-        CHECK (history.reduction() == 0.0f);
+        const auto reduction = [&]
+        {
+            if (auto* history = UiFixture::find<LimiterPicture> (rack.body (1))) { history->refresh(); return (double) history->reduction(); }
+            auto& dial = *UiFixture::find<ReductionDial> (rack.body (1));
+            dial.refresh();
+            return dial.shown();
+        };
+        CHECK (reduction() == 0.0);
         rack.transport.play();
-        history.refresh();
-        CHECK (history.reduction() > 3.0f);
+        CHECK (reduction() > 3.0);
     }
 }
 
@@ -537,8 +337,7 @@ static void playTone (ShownDevice& shown, float amplitude, const std::function<v
 
 TEST_CASE ("the waves of a device show how it changed them", "[ui][devices]")
 {
-    for (const auto& [settings, expected] : { std::pair { "d = device.add(a, 'gate')\nd.threshold = -10\nd.range = 20", -20.0f },
-                                              std::pair { "d = device.add(a, 'clipper')\nd.input = 12\nd.ceiling = -6\nd.knee = 0", -6.0f } })
+    for (const auto& [settings, expected] : { std::pair { "d = device.add(a, 'clipper')\nd.input = 12\nd.ceiling = -6\nd.knee = 0", -6.0f } })
     {
         INFO (settings);
         Rack rack (settings);

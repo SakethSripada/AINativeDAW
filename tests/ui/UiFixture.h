@@ -1,7 +1,8 @@
 #pragma once
 
 #include "ai/Proposals.h"
-#include "engine/EngineHost.h"
+#include "../TestEngine.h"
+#include "devices/Catalog.h"
 #include "ui/devices/DevicesView.h"
 #include "ui/mixer/MixerView.h"
 #include "ui/notes/NotesView.h"
@@ -16,7 +17,7 @@ namespace daw::test
 struct UiFixture
 {
     explicit UiFixture (const std::string& script = {})
-        : engine (createEngine ("AINativeDAW-tests")), session (createProject (*engine)), transport (session.project())
+        : engine (createTestEngine()), session (createProject (*engine)), transport (session.project())
     {
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
         ui::motion::isReduced = true;
@@ -33,13 +34,24 @@ struct UiFixture
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
     }
 
+    /** Undo writes values that nobody has set as what they are anyway, so those are left out. */
+    static void dropUsualValues (juce::ValueTree tree)
+    {
+        if (tree.hasType ("DAW_VALUES"))
+            if (const auto* type = devices::findType (tree.getParent()[ids::deviceType].toString().toStdString()))
+                for (const auto device = type->create(); auto& p : device->parameters())
+                    if (const juce::Identifier id (juce::String (p.id.data(), p.id.size())); tree.hasProperty (id) && juce::approximatelyEqual ((float) tree[id], (float) p.defaultValue)) tree.removeProperty (id, nullptr);
+        for (auto child : tree) dropUsualValues (child);
+    }
+
     /** What the project is made of, without how it was played last and which numbers were given out. */
     std::string content()
     {
         auto state = session.project().edit().state.createCopy();
         state.removeChild (state.getChildWithName (te::IDs::TRANSPORT), nullptr);
         state.removeChild (state.getChildWithName (ids::project), nullptr);
-        state.removeProperty (te::IDs::lastSignificantChange, nullptr);
+        for (auto& id : { te::IDs::lastSignificantChange, te::IDs::projectID, te::IDs::creationTime }) state.removeProperty (id, nullptr);
+        dropUsualValues (state);
         return state.toXmlString().toStdString();
     }
 
@@ -50,6 +62,13 @@ struct UiFixture
         return { juce::Desktop::getInstance().getMainMouseSource(), at.toFloat(), juce::ModifierKeys (modifiers), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
                  &c, &c, now, downAt.toFloat(), now, clicks, at != downAt };
     }
+
+    /** The left button with the key that leaves the grid and changes velocities: Cmd on a Mac, where Alt copies. */
+   #if JUCE_MAC
+    static constexpr int leavesGrid = juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::commandModifier;
+   #else
+    static constexpr int leavesGrid = juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::altModifier;
+   #endif
 
     /** One refresh of the screen. */
     static void frame (double length = 1.0 / 60.0)

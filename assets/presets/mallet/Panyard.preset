@@ -1,0 +1,19 @@
+chain
+category = pluck mallet
+character = warm metallic
+genres = afro pop
+tags = steel drum pan
+macro1 = Tone: mallet.hardness 5%..95%, mallet.tone 25%..80%
+macro3 = Shape: mallet.decay 55%..300%
+macro4 = Space: reverb.mix 0%..50%
+
+[mallet]
+model = Steel Drum
+hardness = 42%
+decay = 120%
+level = -2.5dB
+
+[reverb]
+mode = Room
+decay = 0.9s
+mix = 18%

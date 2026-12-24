@@ -1,0 +1,13 @@
+device = amp
+category = tone character
+character = warm dark soft
+tags = keys guitar
+
+model = Clean
+gain = 30%
+bass = 60%
+middle = 70%
+treble = 15%
+cabinet = 1x12 Open
+micPosition = 90%
+output = -4.5dB

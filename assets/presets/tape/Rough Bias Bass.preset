@@ -1,0 +1,11 @@
+device = tape
+category = drive tape
+character = dirty thick
+tags = bass
+
+speed = 7.5 ips
+bias = -60%
+drive = 6dB
+bump = 70%
+wow = 0%
+output = -2.5dB

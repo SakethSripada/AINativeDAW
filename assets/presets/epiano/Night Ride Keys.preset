@@ -1,0 +1,30 @@
+chain
+category = keys electric piano
+character = warm detuned long
+genres = rnb pluggnb
+tags = tine phaser
+macro1 = Tone: epiano.bell 0%..95%, epiano.treble -6dB..7dB
+macro2 = Movement: modulation.mix 10%..72%, epiano.tremoloDepth 0%..80%
+macro3 = Shape: epiano.decay 60%..125%
+macro4 = Space: reverb.mix 0%..60%
+
+[epiano]
+hardness = 28%
+bell = 30%
+pickupDistance = 60%
+tremolo = Stereo
+tremoloRate = 2.2Hz
+tremoloDepth = 40%
+bass = 2dB
+level = -0.4dB
+
+[modulation]
+type = Phaser
+rate = 0.25Hz
+feedback = 65%
+mix = 55%
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 22%

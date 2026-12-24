@@ -1,0 +1,16 @@
+device = graindelay
+category = echo doubler
+character = wide clean
+tags = vocal
+
+sync = Off
+time = 22ms
+scatter = 18ms
+grainSize = 120ms
+grainRate = 30Hz
+pitchSpread = 0.15st
+feedback = 0%
+spread = 100%
+mix = 35%
+highCut = 12000Hz
+output = 2.9dB

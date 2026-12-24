@@ -1,0 +1,24 @@
+chain
+category = keys electric piano
+character = soft dark warm
+genres = lofi ambient
+tags = tine felt quiet
+macro1 = Tone: epiano.hardness 0%..90%, epiano.treble -15dB..5dB, epiano.pickupDistance 100%..45%
+macro3 = Shape: epiano.decay 30%..260%
+macro4 = Space: reverb.mix 0%..55%
+
+[epiano]
+hardness = 6%
+bell = 12%
+pickupPosition = 58%
+pickupDistance = 80%
+treble = -7dB
+keyNoise = 45%
+damperNoise = 55%
+wear = 35%
+level = -4.4dB
+
+[reverb]
+mode = Room
+decay = 0.9s
+mix = 18%

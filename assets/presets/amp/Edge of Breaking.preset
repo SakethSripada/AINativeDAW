@@ -1,0 +1,11 @@
+device = amp
+category = drive warm
+character = warm dirty
+tags = keys guitar
+
+model = Breakup
+gain = 50%
+treble = 60%
+cabinet = 2x12 Open
+micPosition = 40%
+output = -5.1dB

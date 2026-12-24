@@ -25,6 +25,7 @@ void ArrangementView::showRulerMenu (Ticks at)
 {
     juce::PopupMenu menu;
     menu.addItem ("New section here", [this, at] { sections.add (at); });
+    menu.addSubMenu ("Ready pattern here", patternActions.readyMenu (at));
     menu.addItem ("Change tempo here", [this, at] { songTime.addTempo (at); });
     menu.addItem ("Change time signature here", [this, at] { songTime.addMeter (at); });
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
@@ -76,13 +77,17 @@ void ArrangementView::showClipMenu (int clip, Ticks at)
     {
         const auto toggle = [this, clip] (const char* property, bool isOn) { return [=, this] { workspace.setProperty ({ Kind::clip, clip }, property, isOn ? "off" : "on"); }; };
         add (item->audio->reversed ? "Play forward" : "Play backward", {}, Icon::none, toggle ("reverse", item->audio->reversed));
-        add (item->audio->loops ? "Don't loop" : "Loop", {}, Icon::loop, toggle ("loop", item->audio->loops));
+        add (item->audio->loops ? "Play the sound once" : "Repeat the sound to fill the clip", {}, Icon::waveform, toggle ("loop", item->audio->loops));
         add ("Rename clip", {}, Icon::pencil, [this, clip, name = item->audio->name]
         {
             askForText (*this, "Rename clip", name, [this, clip] (juce::String text) { workspace.setProperty ({ Kind::clip, clip }, "name", text); });
         });
     }
     else add ("Rename pattern", {}, Icon::pencil, [this, number] { askForPatternName (number); });
+    menu.addSeparator();
+    add ("Bounce to a new track", {}, Icon::waveform, [this] { actions.bounce (true); });
+    if (actions.canHandOver()) add ("Hand over from the first to the second", {}, Icon::none, [this] { actions.handOver(); });
+    if (item->audio) add ("Make a new file", {}, Icon::none, [this] { actions.bounce (false); });
     menu.addSeparator();
     add ("Delete", shortcutText (Action::remove), Icon::bin, run (Action::remove));
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (220).withStandardItemHeight (24));

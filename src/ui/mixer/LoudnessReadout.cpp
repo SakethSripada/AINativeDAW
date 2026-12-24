@@ -9,10 +9,18 @@ LoudnessReadout::LoudnessReadout (Workspace& w) : workspace (w)
     showLoudness();
 }
 
+void LoudnessReadout::setTarget (const LoudnessTarget& t)
+{
+    target = t;
+    showLoudness();
+}
+
 void LoudnessReadout::showLoudness()
 {
     const auto now = workspace.transport.loudness();
-    Texts next { decibelText (now.shortTerm), decibelText (now.integrated), decibelText (now.truePeak), juce::String (now.range, 1) + " LU", now.truePeak > -1.0f };
+    Texts next { decibelText (now.shortTerm), decibelText (now.integrated), decibelText (now.truePeak), juce::String (now.range, 1) + " LU",
+                 ! isMeasured (now) ? Texts::Fit::unknown : now.integrated > target.loudness + 1.0f ? Texts::Fit::high : now.integrated < target.loudness - 1.0f ? Texts::Fit::low : Texts::Fit::right,
+                 now.truePeak > target.truePeak + 0.05f };
     if (next == shown) return;
     shown = std::move (next);
     repaint();
@@ -29,16 +37,16 @@ void LoudnessReadout::paint (juce::Graphics& g)
 
     const auto row = [&] (const char* name, const juce::String& value, juce::Colour c)
     {
-        if (area.getHeight() < 12) return;
-        const auto line = area.removeFromTop (12);
+        if (area.getHeight() < 13) return;
+        const auto line = area.removeFromTop (13);
         g.setColour (color::text2);
         drawText (g, name, TextStyle::small, line);
         g.setColour (c);
         drawText (g, value, TextStyle::small, line, juce::Justification::centredRight);
     };
 
-    row ("Integrated", shown.integrated, color::text);
-    row ("True peak", shown.truePeak, shown.isTooLoud ? color::meterHigh : color::text);
+    row ("Integrated", shown.integrated, shown.fit == Texts::Fit::high ? color::meterHigh : shown.fit == Texts::Fit::right ? color::meterLow : color::text);
+    row ("True peak", shown.truePeak, shown.isPeakTooHigh ? color::meterHigh : color::text);
     row ("Range", shown.range, color::text);
 }
 
@@ -46,6 +54,7 @@ void LoudnessReadout::mouseDown (const juce::MouseEvent&)   { workspace.transpor
 
 Hint LoudnessReadout::hintAt (juce::Point<int>, juce::ModifierKeys)
 {
-    return { "Loudness, range " + shown.range, { { "Click", "Measure again from here" } } };
+    const juce::String fit = shown.fit == Texts::Fit::unknown ? "" : shown.fit == Texts::Fit::right ? ", at the target" : shown.fit == Texts::Fit::low ? ", below the target" : ", above the target";
+    return { "Loudness, range " + shown.range + fit, { { "Click", "Measure again from here" } } };
 }
 }

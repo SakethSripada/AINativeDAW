@@ -1,5 +1,6 @@
 #include "MainView.h"
 #include "commands/TrackCommands.h"
+#include "ui/audio/MashupPanel.h"
 #include "ui/support/TrackActions.h"
 #include "ui/support/TrackMenu.h"
 
@@ -30,6 +31,7 @@ void MainView::getCommandInfo (juce::CommandID id, juce::ApplicationCommandInfo&
     if (action == Action::toggleBrowser) info.setTicked (allViews.isInFront (View::library));
     if (action == Action::showReview)   info.setTicked (allViews.isInFront (View::proposals));
     if (action == Action::showHistory)  info.setTicked (allViews.isInFront (View::history));
+    if (action == Action::freezeTrack)  info.setTicked (canPerform (action) && trackactions::areFrozen (workspace, trackactions::chosen (workspace, workspace.selection.track())));
     if (action == Action::toggleDock)   info.setTicked (allViews.isInFront (lastEditor));
 }
 
@@ -46,7 +48,7 @@ bool MainView::canPerform (Action a) const
 
     switch (a)
     {
-        case Action::undo:              return workspace.session.canUndo();
+        case Action::undo:              return isBusy() || workspace.session.canUndo();
         case Action::redo:              return workspace.session.canRedo();
         case Action::repeatTo16:
         case Action::repeatTo32:
@@ -64,8 +66,10 @@ bool MainView::canPerform (Action a) const
         case Action::muteTrack:
         case Action::soloTrack:
         case Action::armTrack:
+        case Action::renderTrack:
         case Action::previousTrack:
         case Action::nextTrack:         return hasTrack;
+        case Action::freezeTrack:       return hasTrack && trackactions::canFreeze (workspace.scene, trackactions::chosen (workspace, workspace.selection.track()));
         case Action::showAutomation:
         case Action::addDevice:         return workspace.selection.track() != 0;
         case Action::newSection:
@@ -93,8 +97,8 @@ void MainView::perform (Action a)
     ValueControl::finishWheelEdit();
     const auto group = (int) a & 0xff00;
 
-    // An edit can't happen in the middle of a drag. Undo then means taking the drag back.
-    if (workspace.session.isInGesture() && group != 0x1200)
+    // Nothing else can be changed in the middle of a drag, of notes as of a view. Undo then means taking the drag back.
+    if (isBusy() && group != 0x1200)
     {
         if (a == Action::undo) stepBackAnywhere();
         return;
@@ -184,6 +188,7 @@ bool MainView::performView (Action a)
         case Action::motionPace:        showPaceMenu(); break;
         case Action::toggleBrowser:     toggle (View::library, true); break;
         case Action::findInBrowser:     show (View::library); library()->startSearch(); break;
+        case Action::mixSongs:          showMashup (workspace, *this); break;
 
         case Action::pointerTool:
         case Action::drawTool:
@@ -242,9 +247,10 @@ bool MainView::performTrack (Action a)
 
     if (a == Action::addDevice)
     {
-        const auto& below = *host.groupOf (allViews.isInFront (View::sound) ? View::sound : focused());
-        const auto tabs = below.getLocalBounds().withHeight (layout::tabRow).withSizeKeepingCentre (4, layout::tabRow);
-        pick ({ .what = PickerRequest::What::effect, .track = number, .afterDevice = workspace.selection.device(), .from = below.localAreaToGlobal (tabs) });
+        const auto anchor = allViews.isInFront (View::sound) ? View::sound : focused();
+        auto& below = *host.groupOf (anchor);
+        pick ({ .what = PickerRequest::What::effect, .track = number, .afterDevice = workspace.selection.device(),
+                .from = below.localAreaToGlobal (below.getLocalBounds().withHeight (layout::tabRow).withSizeKeepingCentre (4, layout::tabRow)) });
         return true;
     }
 
@@ -271,6 +277,8 @@ bool MainView::performTrack (Action a)
         case Action::renameTrack:       askForTrackName (workspace, *this, number); break;
         case Action::muteTrack:         trackactions::toggleMute (workspace, chosen); break;
         case Action::soloTrack:         trackactions::toggleSolo (workspace, chosen); break;
+        case Action::freezeTrack:       trackactions::toggleFreeze (workspace, chosen); break;
+        case Action::renderTrack:       trackactions::render (workspace, chosen); break;
         case Action::armTrack:          for (const bool isArmed = workspace.recording.isArmed (number); int n : chosen) workspace.recording.setArmed (n, ! isArmed); break;
 
         case Action::previousTrack:

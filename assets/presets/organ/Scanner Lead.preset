@@ -1,0 +1,30 @@
+chain
+category = lead whistle
+character = warm mono vintage
+genres = gfunk pop
+tags = solo
+macro1 = Tone: organ.drawbar4 0..8, organ.drawbar6 0..8, organ.level 0.7dB..-3.3dB
+macro3 = Vibrato: organ.vibratoRate 4Hz..9Hz
+macro4 = Space: reverb.mix 0%..50%
+
+[organ]
+click = 25%
+vibrato = Vibrato 3
+voices = 1
+drive = 8dB
+drawbar1 = 0
+drawbar2 = 0
+drawbar3 = 8
+drawbar4 = 0
+drawbar5 = 8
+drawbar6 = 0
+drawbar7 = 0
+drawbar8 = 0
+drawbar9 = 0
+velocity = 68%
+level = 0.7dB
+
+[reverb]
+mode = Plate
+decay = 1.8s
+mix = 16%

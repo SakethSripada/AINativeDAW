@@ -42,7 +42,7 @@ TEST_CASE_METHOD (Fixture, "a clip is added with a short passage that repeats", 
 
 TEST_CASE_METHOD (Fixture, "a bar cut out with its own notes changes alone", "[clips]")
 {
-    run ("k = track.add('Kick'); c = clip.add(k, at=1, len=8bar, notes='1 2.5 3 3.5*40 4*60')\nk.root = C2");
+    run ("k = track.add('Kick'); c = clip.add(k, at=1, len=8bar, notes='1 2.5 3 1..4.75/.25%50')\nk.root = C2");
     const auto before = bars (1, 9), others = bars (1, 8);
 
     SECTION ("the cut itself is never heard, whether the notes are shared or not")
@@ -72,7 +72,7 @@ TEST_CASE_METHOD (Fixture, "a bar cut out with its own notes changes alone", "[c
 
 TEST_CASE_METHOD (Fixture, "a passage gets longer without a change in the sound", "[clips]")
 {
-    run ("song.swing = 62\nk = track.add('Kick'); c = clip.add(k, at=1, len=8bar, notes='1:.5 1.25 2.75v80 3*50 3.5*30 4:3 | 2*50')\n"
+    run ("song.swing = 62\nk = track.add('Kick'); c = clip.add(k, at=1, len=8bar, notes='1:.5 1.25 2.75v80 E4@1..4.75/.25%50 4:3 | E4@1..4.75/.25%30')\n"
          "notes.add(c, '1:.25 | - | 1')");                                 // a note past the end, which doesn't play
     const auto before = bars (1, 9);
 
@@ -92,6 +92,48 @@ TEST_CASE_METHOD (Fixture, "a passage gets longer without a change in the sound"
     CHECK (bars (1, 9) == before);
 }
 
+TEST_CASE_METHOD (Fixture, "notes with a chance fall alike however often a passage is lengthened", "[clips]")
+{
+    const std::string some = "1..4.75/.25%50";
+    const auto lengthened = [&] (const std::string& to)
+    {
+        const auto before = bars (1, 13);
+        const auto outcome = run ("pattern.repeat(pat1, to=" + to + ")");
+        CHECK (outcome.notices.empty());
+        CHECK (bars (1, 13) == before);
+    };
+
+    SECTION ("after it was cut shorter")
+    {
+        run ("k = track.add('Kick'); clip.add(k, at=1, len=12bar, notes='" + some + " | " + some + " | " + some + " | " + some + "')");
+        lengthened ("12bar");
+        run ("pat1.len = 2bar");
+        lengthened ("4bar");
+        lengthened ("12bar");
+    }
+
+    SECTION ("in uneven steps, of which only the first is heard")
+    {
+        run ("k = track.add('Kick'); clip.add(k, at=1, len=12bar, notes='" + some + "')");
+        CHECK (run ("pattern.repeat(pat1, to=6)").notices.size() == 1);
+        lengthened ("3bar");
+        lengthened ("6bar");
+        CHECK (run ("pattern.repeat(pat1, to=10bar)").notices.size() == 1);
+        lengthened ("20bar");
+    }
+
+    SECTION ("on both sides of a cut")
+    {
+        run ("k = track.add('Kick'); clip.add(k, at=1, len=12bar, notes='" + some + "')");
+        lengthened ("2bar");
+        const auto before = bars (1, 13);
+        run ("clip.split(c1, at=6, own=on)");
+        CHECK (bars (1, 13) == before);
+        run ("pattern.repeat(pat2, to=8bar)");
+        CHECK (bars (1, 13) == before);
+    }
+}
+
 TEST_CASE_METHOD (Fixture, "a passage that no longer fits its clip says so", "[clips]")
 {
     run ("k = track.add('Kick'); c = clip.add(k, at=1, len=8bar, loop=2bar, notes='1 | 3')");
@@ -104,7 +146,7 @@ TEST_CASE_METHOD (Fixture, "a passage that no longer fits its clip says so", "[c
 
 TEST_CASE_METHOD (Fixture, "cutting off a bar and lengthening a passage leave the rest of the song as it sounds", "[clips][render]")
 {
-    run ("song.tempo = 160\nb = track.add('Bass'); device.add(b, 'bass808'); clip.add(b, at=1, len=4bar, loop=1bar, notes='C2@1:0.5 E2@3:0.5*50')");
+    run ("song.tempo = 160\nb = track.add('Bass'); device.add(b, 'bass808'); clip.add(b, at=1, len=4bar, loop=1bar, notes='C2@1:0.5 E2@2:0.5%50 E2@3:0.5%50 E2@4:0.5%50')");
     const auto before = renderAudio (session.project());
 
     /** The largest difference in the first bars. */

@@ -44,7 +44,7 @@ struct ArrangementState
     int top() const                                 { return (int) std::lround (scrollY); }     // drawn on whole pixels
     Ticks step (Ticks bar) const                    { return gridAt (grid, axis, bar, notation::ticksPerBeat / 4); }
 
-    static constexpr int trackHeight = 46, groupHeight = 80, masterHeight = 28, laneHeight = 40, smallest = 24, largest = 200;
+    static constexpr int trackHeight = 56, groupHeight = 80, masterHeight = 28, laneHeight = 80, smallest = 28, largest = 200;
     static constexpr double finest = 4.0, coarsest = 60000.0;       // ticks per pixel
 };
 
@@ -96,6 +96,7 @@ public:
         bool isAudio = false, isLinked = false;         // others play the same notes
         Ticks fadeIn = 0, fadeOut = 0;                  // of audio
         daw::takes::Choice take;
+        daw::takes::Window takesIn;
         int edition = 0;                                // of what is drawn in it
 
         auto operator<=> (const Block&) const = default;
@@ -156,9 +157,11 @@ public:
     static std::pair<double, double> fadeHandles (const Block&, const TimeAxis&);
 
     /** Where a clip says which of its takes plays, from left to right with an arrow at both ends.
-        Nothing if it has only one, or no room. */
+        It stays at the end of the place that the takes share, also beside the clip while a short
+        take plays. Nothing if there is only one take, or no room. */
     static constexpr double takeArrow = 14.0;
     static std::optional<std::pair<double, double>> takeControl (const Block&, const TimeAxis&);
+    static bool isBesideClip (const Block&, const std::pair<double, double>& takeControl, const TimeAxis&);
 
     /** The clips that touch an area of the content. */
     std::vector<int> clipsIn (juce::Rectangle<int>, const TimeAxis&) const;

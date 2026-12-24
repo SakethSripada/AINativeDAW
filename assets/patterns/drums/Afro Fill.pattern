@@ -1,0 +1,13 @@
+kind = drums
+role = fill
+style = afro afrobeats amapiano
+tempo = 110
+swing = 8%
+sound = Golden Hour Afro Kit
+
+kick(v104): 1 2.5 3
+rim(v90): 1.75 2.5 3.25
+lowConga(v92): 3 3.75 4.5
+highConga(v88): 2 2.75 3.5 4 4.25 4.75
+bongo(v84): 3.25 4
+shaker(v66): 1 1.5 2

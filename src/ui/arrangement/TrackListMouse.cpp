@@ -307,7 +307,7 @@ Hint TrackList::hintAt (juce::Point<int> p, juce::ModifierKeys)
     if (const auto* lane = pressed.track == 0 ? layout.laneAt (p.y + state.top()) : nullptr) return { values.nameOf (lane->key) + ", automation", { { "Right click", "Menu" } } };
     const auto over = pressed.track != 0 ? pressed : find (p);
     const auto* t = workspace.scene.track (over.track);
-    if (t == nullptr) return { "Tracks", { { shortcutText (Action::addTrack), "Add a sound" } } };
+    if (t == nullptr) return { "Tracks", { { shortcutText (Action::addTrack), "New track" } } };
 
     switch (over.part)
     {

@@ -37,11 +37,14 @@ public:
     void follow (const juce::MouseEvent&);
     void frame();
 
-    /** The drag is over, and what is under the pointer speaks again. */
+    /** After a click or a drag, what is under the pointer speaks again. */
     void release (const juce::MouseEvent&);
 
-    /** Asks again, after a modifier key or what is under the pointer changed. */
+    /** Asks at the pointer, after a modifier key changed. */
     void refresh();
+
+    /** Asks at the same place again, after what is there may have changed. */
+    void lookAgain();
 
     /** Asks what is at a position in the window, or says nothing if that is outside. */
     void lookAt (juce::Point<int>, juce::ModifierKeys);
@@ -67,6 +70,7 @@ private:
     juce::Component& window;
     Watcher watcher { *this };
     Hint hint;
+    std::optional<std::pair<juce::Point<int>, juce::ModifierKeys>> looked;      // none while a drag speaks
     juce::String message, status, load;
     std::function<void()> onMessageClicked;
 

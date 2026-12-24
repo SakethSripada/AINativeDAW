@@ -10,7 +10,8 @@ namespace daw::ui
 class NoteChange : public CanvasDrag
 {
 public:
-    explicit NoteChange (NotesCanvas& c) : canvas (c), workspace (c.workspace), channel (c.shown().track()) {}
+    explicit NoteChange (NotesCanvas& c)
+        : canvas (c), workspace (c.workspace), channel (c.shown().track()), lengthBefore (c.state.nextLength), velocityBefore (c.state.nextVelocity) {}
 
     ~NoteChange() override
     {
@@ -19,6 +20,8 @@ public:
         const auto expected = canvas.state.motion.expect ({ places, first, motion::time::appear });
         change.reset();
         workspace.selection.setNotes (selected);
+        canvas.state.nextLength = lengthBefore;
+        canvas.state.nextVelocity = velocityBefore;
     }
 
     void finish() override
@@ -48,6 +51,7 @@ protected:
 
     void set (NoteList notes, NoteMotion::Act act = {})
     {
+        if (std::exchange (hasWritten, true) && notes == canvas.notes()) return;
         const auto expected = canvas.state.motion.expect (std::move (act));
         if (const auto status = change->update ({ { channel, std::move (notes) } }); ! status) workspace.report (status.error());
     }
@@ -74,6 +78,9 @@ protected:
 private:
     std::vector<NoteKey> selected;              // before the drag
     std::vector<NotePlace> first, places;
+    const Ticks lengthBefore;
+    const int velocityBefore;
     int heard = -1;
+    bool hasWritten = false;
 };
 }

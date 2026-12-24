@@ -1,0 +1,39 @@
+chain
+category = chords dub
+character = warm analog
+genres = techno house ambient
+macro1 = Tone: wavetable.filter1.cutoff 900Hz..3kHz
+macro2 = Whistle: wavetable.filter1.resonance 30%..55%
+macro3 = Shape: wavetable.env1.decay 0.45s..0.75s, wavetable.env1.release 0.1s..0.4s
+macro4 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = On
+osc1.table = Basic shapes
+osc1.level = -13dB
+osc1.unison = 3
+osc1.detune = 9ct
+sample.on = On
+sample.sound = Reed organ
+sample.mode = Once
+sample.level = -8dB
+sample.start = 10%
+filter1.on = On
+filter1.type = Diode low pass
+filter1.cutoff = 1.2kHz
+filter1.resonance = 42%
+env1.attack = 0.003s
+env1.decay = 0.6s
+env1.sustain = -60dB
+env1.release = 0.2183s
+env2.attack = 0.001s
+env2.decay = 0.3s
+env2.sustain = -60dB
+env2.release = 0.1s
+connections = Envelope 2 > filter1.cutoff 1.6oct
+level = 10.0dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 30%

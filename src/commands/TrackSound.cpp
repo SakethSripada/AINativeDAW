@@ -5,6 +5,7 @@
 #include "library/SoundKinds.h"
 #include "model/Clips.h"
 #include "sampled/InstrumentDevice.h"
+#include "sampled/KitKeys.h"
 
 namespace daw::commands
 {
@@ -15,6 +16,55 @@ using sampled::InstrumentDevice;
 std::string text (const juce::ValueTree& tree, const juce::Identifier& id)      { return tree[id].toString().toStdString(); }
 
 TrackSound toSound (const library::SoundEntry& e)       { return { e.id, e.name, e.kind, e.second }; }
+
+/** A piano can have a recording for each key too, but over more octaves than a kit has drums for. */
+bool looksLikeKit (const sampled::SfzSound& sound)
+{
+    constexpr int mostKeys = 60;
+    return sound.highestKey - sound.lowestKey < mostKeys && ! sampled::kitKeys (sound).empty();
+}
+
+/** A file of one's own is called by its name, which mostly says what it is too. */
+std::optional<TrackSound> ownFileIn (const devices::DevicePlugin& device)
+{
+    const auto fileAt = [] (const juce::String& path) { return juce::File::createFileWithoutCheckingPath (path); };
+    const auto named = [] (const juce::File& file, const library::SoundPlace& place) { return TrackSound { {}, file.getFileNameWithoutExtension().toStdString(), place.kind, place.second }; };
+    const std::string type (device.type()->id);
+
+    if (const auto path = device.state[ids::sample].toString(); path.isNotEmpty())
+    {
+        // A slicer has a key for each slice, so its notes aren't those of one drum.
+        const auto file = fileAt (path);
+        return named (file, type == "sampler" ? library::placeOfSample (file) : library::placeOf ({ .device = type }));
+    }
+
+    const auto* instrument = dynamic_cast<const InstrumentDevice*> (device.processor());
+    const auto path = instrument != nullptr ? device.dataText (InstrumentDevice::soundFile) : std::string();
+    if (path.empty()) return {};
+    const auto file = fileAt (juce::String::fromUTF8 (path.c_str()));
+    const auto instrumentCalled = [&] (const char* category) { return library::placeOf ({ .name = file.getFileNameWithoutExtension().toStdString(), .device = type, .category = category }); };
+    if (const auto place = instrumentCalled (""); place.kind != "synth") return named (file, place);
+    if (const auto sound = instrument->sound(); sound != nullptr && looksLikeKit (*sound)) return named (file, instrumentCalled ("drum kit"));
+    const auto place = library::placeOfSample (file);
+    return named (file, place.kind.empty() ? instrumentCalled ("") : place);
+}
+
+/** The recording that was chosen, or the instrument itself. */
+TrackSound recordingIn (const devices::DevicePlugin& device)
+{
+    auto& catalog = library::Catalog::get();
+
+    if (dynamic_cast<const InstrumentDevice*> (device.processor()) != nullptr)
+        if (const auto id = device.dataText (InstrumentDevice::soundName); ! id.empty())
+        {
+            const auto known = catalog.find (id);
+            return known ? toSound (*known) : TrackSound { id, id.substr (id.find ('/') + 1), "synth", {} };
+        }
+
+    const std::string type (device.type()->id);
+    const auto bare = catalog.find (type);
+    return bare ? toSound (*bare) : TrackSound { type, type, "synth", {} };
+}
 
 /** What a project from before sounds were remembered says about its instrument. */
 TrackSound recognize (const Project& p, te::Plugin& instrument)
@@ -30,7 +80,7 @@ TrackSound recognize (const Project& p, te::Plugin& instrument)
 
     const auto* device = dynamic_cast<const devices::DevicePlugin*> (&instrument);
     if (device == nullptr || device->type() == nullptr) return { {}, instrument.getName().toStdString(), "synth", {} };
-    const std::string type (device->type()->id);
+    if (auto file = ownFileIn (*device)) return *file;
 
     if (const auto preset = text (instrument.state, ids::presetName); ! preset.empty())
     {
@@ -38,24 +88,11 @@ TrackSound recognize (const Project& p, te::Plugin& instrument)
         const auto* first = dynamic_cast<const devices::DevicePlugin*> (p.device (devicesOfPreset (p, { Project::numberOf (instrument.state) }).front().number));
         const auto id = std::string (first != nullptr && first->type() != nullptr ? first->type()->id : device->type()->id) + "/" + preset;
         if (const auto known = catalog.find (id)) return toSound (*known);
-        auto place = library::placeOf ({ .name = preset, .device = type });
+        auto place = library::placeOf ({ .name = preset, .device = std::string (device->type()->id) });
         return { id, preset, place.kind, place.second };
     }
 
-    if (dynamic_cast<const InstrumentDevice*> (device->processor()) != nullptr)
-    {
-        if (const auto file = device->dataText (InstrumentDevice::soundFile); ! file.empty())
-            return { {}, juce::File (juce::String::fromUTF8 (file.c_str())).getFileNameWithoutExtension().toStdString(), "synth", {} };
-
-        if (const auto id = device->dataText (InstrumentDevice::soundName); ! id.empty())
-        {
-            const auto known = catalog.find (id);
-            return known ? toSound (*known) : TrackSound { id, id.substr (id.find ('/') + 1), "synth", {} };
-        }
-    }
-
-    const auto bare = catalog.find (type);
-    return bare ? toSound (*bare) : TrackSound { type, type, "synth", {} };
+    return recordingIn (*device);
 }
 
 te::Plugin* instrumentOn (const Project& p, const te::Track& track)
@@ -84,24 +121,22 @@ Clips clipsOn (const te::Track& track)
     return found;
 }
 
-enum class Keys { none, one, several };
-
-/** Which keys the notes of a track use: only its root, at which a sample plays as it is, or others too. */
-Keys keysOn (const Project& p, const te::Track& track)
+/** Nothing for a sample that neither its name nor any note says anything about yet. */
+std::optional<TrackKind> kindByItself (const Project& p, const te::Track& track)
 {
-    bool hasNotes = false;
-    const int number = Project::numberOf (track.state), root = Project::rootPitch (track);
-
-    for (auto& pattern : patterns::all (p))
+    if (const auto sound = soundOf (p, track))
     {
-        const auto notes = patterns::notesIn (p, pattern);
-        const auto own = notes.find (number);
-        if (own == notes.end() || own->second.empty()) continue;
-        hasNotes = true;
-        if (std::ranges::any_of (own->second, [&] (auto& n) { return n.pitch != root; })) return Keys::several;
+        if (sound->kind == "drums") return TrackKind::drums;
+        if (! sound->kind.empty() && sound->id != "sampler") return TrackKind::melodic;
+
+        // One that is only ever played as it is.
+        const auto hits = hitsOf (p, track);
+        return hits == Hits::none ? std::nullopt : std::optional (hits == Hits::onRoot ? TrackKind::drums : TrackKind::melodic);
     }
 
-    return hasNotes ? Keys::one : Keys::none;
+    for (auto* plugin : track.pluginList) if (dynamic_cast<const te::AuxReturnPlugin*> (plugin) != nullptr) return TrackKind::returns;
+    const auto clips = clipsOn (track);
+    return clips.audio ? TrackKind::audio : clips.notes ? TrackKind::melodic : TrackKind::empty;
 }
 
 bool isDrums (const Project& p, const te::Track& group)
@@ -112,11 +147,13 @@ bool isDrums (const Project& p, const te::Track& group)
     {
         if (child->getParentTrack() != &group) continue;
         if (Project::isGroup (*child) || clipsOn (*child).own) return false;
-        if (kindOf (p, *child) == TrackKind::drums) { hasDrum = true; continue; }
+        const auto kind = kindByItself (p, *child);
+        if (kind == TrackKind::drums) { hasDrum = true; continue; }
 
-        // A sample that has just been added has no hits yet that say what it is.
+        // An 808 is written with the beat as often as not.
         const auto sound = soundOf (p, *child);
-        if (! sound || sound->id != "sampler" || keysOn (p, *child) != Keys::none) return false;
+        const bool is808 = sound && sound->kind == "bass" && sound->second == "808";
+        if (kind && ! is808) return false;
     }
 
     return hasDrum;
@@ -153,16 +190,31 @@ TrackSound soundOf (const Project& p, te::Plugin& instrument)
     return { text (state, ids::soundId), text (state, ids::soundName), kind.upToFirstOccurrenceOf ("/", false, false).toStdString(), kind.fromFirstOccurrenceOf ("/", false, false).toStdString() };
 }
 
+Hits hitsOf (const Project& p, const te::Track& track)
+{
+    auto hits = Hits::none;
+    const int number = Project::numberOf (track.state), root = Project::rootPitch (track);
+
+    for (auto& pattern : patterns::all (p))
+    {
+        const auto notes = patterns::notesIn (p, pattern);
+        const auto own = notes.find (number);
+        if (own == notes.end() || own->second.empty()) continue;
+        hits = Hits::onRoot;
+        if (std::ranges::any_of (own->second, [&] (auto& n) { return n.pitch != root; })) return Hits::elsewhere;
+    }
+
+    return hits;
+}
+
 TrackKind kindOf (const Project& p, const te::Track& track)
 {
     if (Project::isGroup (track)) return isDrums (p, track) ? TrackKind::drums : TrackKind::group;
+    if (const auto kind = kindByItself (p, track)) return *kind;
 
-    if (const auto sound = soundOf (p, track))
-        return sound->kind == "drums" || (sound->id == "sampler" && keysOn (p, track) == Keys::one) ? TrackKind::drums : TrackKind::melodic;
-
-    for (auto* plugin : track.pluginList) if (dynamic_cast<const te::AuxReturnPlugin*> (plugin) != nullptr) return TrackKind::returns;
-    const auto clips = clipsOn (track);
-    return clips.audio ? TrackKind::audio : clips.notes ? TrackKind::melodic : TrackKind::empty;
+    // Among drums it is the next one, which has no hits yet.
+    const auto* group = track.getParentTrack();
+    return group != nullptr && isDrums (p, *group) ? TrackKind::drums : TrackKind::melodic;
 }
 
 void rememberSound (Transaction& t, te::Plugin& instrument, const TrackSound& sound)
@@ -172,5 +224,11 @@ void rememberSound (Transaction& t, te::Plugin& instrument, const TrackSound& so
     set (ids::soundId, sound.id);
     set (ids::soundName, sound.name);
     set (ids::soundKind, sound.kind + (sound.second.empty() ? "" : "/" + sound.second));
+}
+
+void rememberWhatPlays (Transaction& t, te::Plugin& instrument)
+{
+    if (const auto* device = dynamic_cast<const devices::DevicePlugin*> (&instrument); device != nullptr && device->type() != nullptr && instrument.isSynth())
+        rememberSound (t, instrument, ownFileIn (*device).value_or (recordingIn (*device)));
 }
 }

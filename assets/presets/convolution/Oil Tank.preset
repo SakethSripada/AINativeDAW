@@ -1,0 +1,10 @@
+device = convolution
+category = space special
+character = metallic long
+tags = drum
+
+space = Metal Tank
+decay = 60%
+lowCut = 150Hz
+mix = 30%
+output = 2.8dB

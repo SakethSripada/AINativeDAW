@@ -83,7 +83,9 @@ void move (Project& project, const Clip& clip, Ticks start)
 {
     if (clip.audio == nullptr) return patterns::setPosition (project, clip.notes, start, clip.length, clip.notes.offset);
 
+    const auto takes = takes::alignmentOf (*clip.audio);
     audioclips::put (*clip.audio, start, audioclips::placeOf (*clip.audio));
+    takes::realign (project, *clip.audio, takes);
 }
 
 void trim (Project& project, const Clip& clip, Ticks start, Ticks end)
@@ -117,6 +119,15 @@ std::optional<Ref> copy (Project& project, const Clip& clip, Ticks start)
     const auto ref = project.assignRef (added->state, Kind::clip);
     move (project, find (project, ref.number), start);
     return ref;
+}
+
+void moveToTrack (Project& project, te::WaveAudioClip& clip, te::AudioTrack& track)
+{
+    auto* undo = &project.undo();
+    if (clip.state.hasProperty (ids::restsFrozen)) clip.state.setProperty (te::IDs::mute, false, undo);
+    clip.state.removeProperty (ids::restsFrozen, undo);
+    clip.state.removeProperty (ids::isFreeze, undo);
+    clip.moveTo (track);
 }
 
 void setMute (Project& project, const Clip& clip, bool mute)

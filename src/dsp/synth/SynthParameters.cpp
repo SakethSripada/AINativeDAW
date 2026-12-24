@@ -138,7 +138,7 @@ void TableBuilder::filter()
     choice ("on", "on", common::offOn, 0, "Turns the filter on.");
     choice ("type", "type", filterTypeNames, 1, "What the filter removes and its character.");
     logarithmic ("cutoff", "cutoff", 10, 22000, 20000, Unit::hertz, "The frequency the filter works at.");
-    number ("resonance", "resonance", 0, 100, 0, Unit::percent, "Emphasis at the cutoff. The ladder types whistle on their own near the top.");
+    number ("resonance", "resonance", 0, 100, 0, Unit::percent, "Emphasis at the cutoff. Near the top the ladder, diode and analog types whistle on their own.");
     number ("drive", "drive", 0, 36, 0, Unit::decibels, "Pushes the filter into warm saturation.");
     number ("morph", "morph", 0, 100, 0, Unit::percent, "Sweeps Morph from low to high pass, Formant through the vowels, and dulls the comb types.");
     number ("keyTracking", "key tracking", 0, 200, 0, Unit::percent, "How far the cutoff follows the played pitch. At 100 it stays in tune.");

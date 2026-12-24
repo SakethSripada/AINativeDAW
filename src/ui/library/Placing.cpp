@@ -1,5 +1,6 @@
 #include "Placing.h"
 #include "commands/AudioCommands.h"
+#include "commands/WarpCommands.h"
 #include "model/MidiFiles.h"
 #include "ui/library/Scripts.h"
 
@@ -280,7 +281,10 @@ Ticks clipLength (const Workspace& w, const LibraryItem& item, Ticks at)
     if (item.part.isEmpty())
         if (const auto length = commands::lengthWhenAdded (w.session.project(), item.file, at, item.isSynced ? std::nullopt : item.facts.tempo, item.isSynced)) return *length;
 
-    const double seconds = item.part.isEmpty() ? item.seconds : item.part.getLength(), tempo = item.facts.tempo.value_or (w.scene.tempoAt (at));
+    // Nobody has listened to it yet, so its name has to do.
+    const double seconds = item.part.isEmpty() ? item.seconds : item.part.getLength(), song = w.scene.tempoAt (at);
+    double tempo = item.facts.tempo.value_or (song);
+    if (item.isSynced) tempo *= commands::levelFor (tempo, song);
     return seconds > 0 ? std::max<Ticks> (1, notation::fromBeats (seconds * tempo / 60.0)) : w.scene.bar();
 }
 }

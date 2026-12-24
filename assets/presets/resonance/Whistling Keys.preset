@@ -1,0 +1,11 @@
+device = resonance
+category = tone cut
+character = soft
+tags = keys
+
+depth = 100%
+tolerance = 1dB
+lowEdge = 700Hz
+detail = Fine
+release = 150ms
+output = 0.3dB

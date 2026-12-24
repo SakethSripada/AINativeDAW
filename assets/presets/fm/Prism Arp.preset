@@ -1,0 +1,49 @@
+chain
+category = pluck arp
+character = glassy wide short
+genres = trance futurebass
+macro1 = Tone: fm.brightness 10%..200%
+macro3 = Shape: fm.times 35%..330%
+
+[fm]
+op1.output = 90%
+op1.decay = 0.8s
+op1.break = -60dB
+op1.sustain = -60dB
+op1.release = 0.2s
+op1.from2 = 33.4%
+op2.on = On
+op2.ratio = 2
+op2.velocity = 12dB
+op2.decay = 0.16s
+op2.break = -60dB
+op2.sustain = -60dB
+op2.release = 0.08s
+op3.on = On
+op3.ratio = 4
+op3.output = 36%
+op3.decay = 0.2s
+op3.break = -60dB
+op3.sustain = -60dB
+op3.release = 0.1s
+op3.from4 = 26.8%
+op4.on = On
+op4.ratio = 3
+op4.decay = 0.08s
+op4.break = -60dB
+op4.sustain = -60dB
+op4.release = 0.04s
+op5.on = On
+op5.ratio = 0.5
+op5.output = 36%
+op5.decay = 0.35s
+op5.break = -60dB
+op5.sustain = -60dB
+op5.release = 0.15s
+unison = 4
+unisonDetune = 10ct
+unisonSpread = 90%
+level = -2.2dB
+
+[delay]
+mix = 24%

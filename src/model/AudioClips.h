@@ -1,5 +1,6 @@
 #pragma once
 
+#include "dsp/stretch/Stretch.h"
 #include "model/FileBeats.h"
 #include "model/Project.h"
 
@@ -22,6 +23,7 @@ struct Reading
 {
     double offset = 0;                  // seconds into the file, or into the reversed file
     double fileTempo = 120;             // beats per minute; the average if there are markers
+    bool isTempoAssumed = false;        // nobody has said or found it, so it is what the song had
     std::vector<FileBeats::Marker> markers {};      // where its beats are, if that isn't just from its start
     bool followsTempo = false;          // stretches the file from its own tempo to the song's
     double speed = 1;                   // when it doesn't follow
@@ -50,12 +52,17 @@ public:
     struct Line { Ticks at = 0; double seconds = 0, perTick = 0; };
     std::vector<Line> lines (Ticks from, Ticks end) const;
 
+    /** The whole file laid out along the song as if it neither started late nor looped. It can begin before
+        the song does. */
+    std::vector<Line> wholeFile() const;
+
 private:
     // The file is measured in what passes evenly: its beats when it follows, or else seconds.
     double measure (double seconds) const;
     double secondsOf (double measured) const;
     double wrapped (double measured) const;
     double measuredAt (double songBeats) const;
+    static std::vector<Line> linesBetween (std::vector<double> songBeats, const std::function<double (double songBeats)>& secondsAt);
 
     const te::Edit& edit;
     const Reading reading;
@@ -114,6 +121,19 @@ void setReading (Project&, te::WaveAudioClip&, const Reading&);
 void setReversed (Project&, te::WaveAudioClip&, bool);
 
 void setFile (Project&, te::WaveAudioClip&, const juce::File&);
+
+/** The first and the last second of the file that the clip plays, or goes around, as the clip reads it. */
+std::pair<double, double> partPlayed (const te::WaveAudioClip&);
+
+/** Another file that is a piece of the one it has, between two times of it. It sounds the same. */
+void setPiece (Project&, te::WaveAudioClip&, const juce::File&, double from, double to);
+
+/** How the clip is to be stretched, or nothing to go by what its file sounds like. */
+std::optional<dsp::Material> materialOf (const te::WaveAudioClip&);
+void setMaterial (Project&, te::WaveAudioClip&, std::optional<dsp::Material>);
+
+/** The part that repeats, in the file as the clip reads it. */
+std::pair<double, double> loopOf (const Reading&, double fileSeconds);
 
 /** The tempos in the clip's file for the engine, or nothing if the same one goes for all of it. */
 std::vector<te::tempo::TempoChange> temposOf (const te::WaveAudioClip&);

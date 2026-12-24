@@ -1,0 +1,11 @@
+device = amp
+category = drive parallel
+character = dirty thick
+tags = bass
+
+model = High Gain
+gain = 60%
+tight = 100%
+cabinet = 4x12 Closed
+mix = 40%
+output = 0.4dB

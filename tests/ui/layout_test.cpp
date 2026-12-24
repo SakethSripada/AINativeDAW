@@ -44,7 +44,7 @@ bool isSound (const Layout& l)
 
 juce::Rectangle<int> areaOf (const Layout& l, View v, juce::Rectangle<int> area = window)
 {
-    const auto solved = solve (l.main, area);
+    const auto solved = solve (l.main, area, l.asked);
     return solved.groupOf (l.main, v)->area;
 }
 }
@@ -76,7 +76,7 @@ TEST_CASE ("a layout is written as text and read again", "[ui][layout]")
 TEST_CASE ("the layouts of the program fill windows of every size", "[ui][layout]")
 {
     // The lower part has more than half of the height, within limits. The library is open from 1500.
-    CHECK (areaOf (Layout::usual (smallWindow), View::steps, smallWindow).getHeight() == 340);
+    CHECK (areaOf (Layout::usual (smallWindow), View::steps, smallWindow).getHeight() == 356);
     CHECK (areaOf (Layout::usual ({ 6, 74, 1428, 800 }), View::steps, { 6, 74, 1428, 800 }).getHeight() == 440);
     CHECK (areaOf (Layout::usual ({ 6, 74, 1908, 980 }), View::steps, { 6, 74, 1908, 980 }).getHeight() == 520);
     CHECK_FALSE (Layout::usual ({ 0, 0, 1428, 800 }).isOpen (View::library));
@@ -88,7 +88,7 @@ TEST_CASE ("the layouts of the program fill windows of every size", "[ui][layout
             const auto l = make (area);
             INFO (l.toText());
             CHECK (isSound (l));
-            CHECK (solve (l.main, area).fits);
+            CHECK (fits (l.main, area));
         }
 
     // A wider window widens the song and nothing else.
@@ -135,16 +135,129 @@ TEST_CASE ("a closed view comes back to its place, whatever kind of place that i
             if (! l.isOpen (v)) continue;
             INFO (infoOf (v).name << " in " << text);
             l.open (v);
-            settle (l.main, window);
+            settle (l, window);
             const auto before = areaOf (l, v);
             l.close (v);
             CHECK_FALSE (l.isOpen (v));
             auto again = read (l.toText());         // also over a restart
             again.open (v);
             INFO ("came back as " << mainOf (again));
-            if (v == View::song) CHECK (solve (again.main, window).fits);       // its neighbors take their usual size
+            if (v == View::song) CHECK (fits (again.main, window));       // its neighbors take their usual size
             else                 CHECK (areaOf (again, v) == before);
         }
+}
+
+TEST_CASE ("views closed one after another come back to the same part of the window, in any order", "[ui][layout]")
+{
+    const std::vector editors { View::steps, View::notes, View::sound, View::mixer };
+    const auto start = Layout::usual (window);
+    auto order = editors;
+
+    do
+    {
+        auto l = start;
+        for (auto v : editors) l.close (v);
+        l = read (l.toText());
+        for (auto v : order)
+        {
+            l.open (v);
+            INFO ("opened " << infoOf (v).name << ", now " << mainOf (l));
+            CHECK (areaOf (l, v) == areaOf (start, View::steps));
+        }
+        CHECK (l.group (View::steps)->views.size() == editors.size());
+    }
+    while (std::next_permutation (order.begin(), order.end()));
+
+    // Texts written by hand may name neighbors in a circle.
+    auto circle = read ("main song\nclosed steps tab 0 notes\nclosed notes tab 0 steps");
+    circle.open (View::steps);
+    CHECK (circle.isInFront (View::steps));
+}
+
+TEST_CASE ("groups folded side by side are one row of tabs, and those below each other one strip", "[ui][layout]")
+{
+    const auto open = read ("main column(song row(steps*+notes+sound mixer:500):463)");
+    auto l = open;
+    l.fold (View::steps);
+    l.fold (View::mixer);
+
+    const auto steps = areaOf (l, View::steps), mixer = areaOf (l, View::mixer);
+    CHECK (areaOf (l, View::song).getHeight() == window.getHeight() - gutter - tabRow);
+    CHECK (steps.getHeight() == tabRow);
+    CHECK (mixer.getHeight() == tabRow);
+    CHECK (mixer.getX() == steps.getRight() + gutter);
+    CHECK (mixer.getRight() == window.getRight());
+    const auto solved = solve (l.main, window);
+    CHECK_FALSE (solved.groupOf (l.main, View::mixer)->isUpright);
+
+    // The edge above can't make them any smaller. Pulled up, it opens them.
+    REQUIRE (solved.edges.size() == 1);
+    auto pulled = l;
+    moveEdge (pulled, window, solved.edges[0], 100);
+    CHECK (areaOf (pulled, View::song) == areaOf (l, View::song));
+    CHECK (areaOf (pulled, View::mixer) == mixer);
+    moveEdge (pulled, window, solved.edges[0], -400);
+    CHECK (pulled.isInFront (View::steps));
+    CHECK (pulled.isInFront (View::mixer));
+    CHECK (areaOf (pulled, View::mixer).getHeight() == tabRow + 400);
+
+    // One that opens finds its size again, with the other as a strip beside it.
+    l.open (View::steps);
+    CHECK (areaOf (l, View::steps).getHeight() == 463);
+    CHECK (areaOf (l, View::mixer) == window.withTop (window.getBottom() - 463).withLeft (window.getRight() - tabRow));
+    l.open (View::mixer);
+    CHECK (l == open);
+
+    auto side = read ("main row(song column(proposals*+history- mixer-):268)");
+    CHECK (areaOf (side, View::proposals).getWidth() == tabRow);
+    CHECK (areaOf (side, View::mixer).getBottom() == window.getBottom());
+    CHECK (areaOf (side, View::mixer).getHeight() > tabRow);
+}
+
+TEST_CASE ("one group is always open", "[ui][layout]")
+{
+    auto l = read ("main column(song row(steps history):400)");
+    l.fold (View::steps);
+    l.fold (View::history);
+    CHECK (l.group (View::history)->isFolded);          // the song is still there
+    l.close (View::song);
+    CHECK (l.isInFront (View::steps));
+    CHECK_FALSE (l.canFold (View::steps));
+    l.fold (View::steps);
+    CHECK (l.isInFront (View::steps));
+    l.open (View::history);
+    CHECK (l.canFold (View::steps));
+
+    CHECK (read ("main row(history- steps-)").isInFront (View::steps));         // saved by an earlier version
+}
+
+TEST_CASE ("where not all have room, only those fold that help, and the one asked for last", "[ui][layout]")
+{
+    auto l = read ("main row(library:280 column(song:170 steps*+notes+sound:360 mixer:300))");
+    const auto isFolded = [&] (View v) { return solve (l.main, smallWindow, l.asked).groupOf (l.main, v)->isFolded; };
+    CHECK (isFolded (View::mixer));
+    CHECK_FALSE (isFolded (View::steps));
+    CHECK_FALSE (isFolded (View::library));             // only height is missing
+
+    const auto tree = l.main;
+    ask (l, View::steps, smallWindow);                  // is open, so nothing changes
+    CHECK (isFolded (View::mixer));
+    ask (l, View::mixer, smallWindow);
+    CHECK_FALSE (isFolded (View::mixer));
+    CHECK (isFolded (View::steps));
+    CHECK_FALSE (isFolded (View::library));
+    CHECK (l.main == tree);
+    CHECK (read (l.toText()).main == tree);
+
+    // Pulling its edge asks for a folded one too.
+    const auto edges = solve (l.main, smallWindow, l.asked).edges;
+    const auto above = std::find_if (edges.begin(), edges.end(), [] (auto& e) { return ! e.isUpright; });
+    REQUIRE (above != edges.end());
+    moveEdge (l, smallWindow, *above, -10);
+    CHECK (isFolded (View::steps));
+    moveEdge (l, smallWindow, *above, -40);
+    CHECK_FALSE (isFolded (View::steps));
+    CHECK (l.main == tree);
 }
 
 TEST_CASE ("opening always shows the view", "[ui][layout]")
@@ -152,7 +265,7 @@ TEST_CASE ("opening always shows the view", "[ui][layout]")
     auto l = Layout::usual (window);
     l.open (View::mixer);
     CHECK (l.isInFront (View::mixer));
-    l.fold (View::mixer, true);
+    l.fold (View::mixer);
     CHECK_FALSE (l.isInFront (View::mixer));
     l.open (View::mixer);
     CHECK (l.isInFront (View::mixer));
@@ -166,7 +279,7 @@ TEST_CASE ("opening always shows the view", "[ui][layout]")
     CHECK_FALSE (l.maximized);
     CHECK (l.isInFront (View::notes));
 
-    l.fold (View::song, true);
+    l.fold (View::song);
     CHECK (l.isInFront (View::song));
 }
 
@@ -177,7 +290,7 @@ TEST_CASE ("an edge pushes what is behind the neighbor, folds it when pulled far
     const auto widthAfter = [&] (int edge, int by, View v)
     {
         auto l = start;
-        moveEdge (l.main, window, edges[(std::size_t) edge], by);
+        moveEdge (l, window, edges[(std::size_t) edge], by);
         return areaOf (l, v).getWidth();
     };
 
@@ -189,23 +302,23 @@ TEST_CASE ("an edge pushes what is behind the neighbor, folds it when pulled far
     CHECK (widthAfter (0, slack + 60, View::notes) == infoOf (View::notes).smallestWidth);
 
     auto l = start;
-    moveEdge (l.main, window, edges[0], -200);
+    moveEdge (l, window, edges[0], -200);
     CHECK (l.group (View::library)->isFolded);
     CHECK (areaOf (l, View::library).getWidth() == tabRow);
     CHECK (solve (l.main, window).groups.back().area.getRight() == window.getRight());
 
-    moveEdge (l.main, window, solve (l.main, window).edges[0], 10);
+    moveEdge (l, window, solve (l.main, window).edges[0], 10);
     CHECK (l.group (View::library)->isFolded);
-    moveEdge (l.main, window, solve (l.main, window).edges[0], 100);
+    moveEdge (l, window, solve (l.main, window).edges[0], 100);
     CHECK_FALSE (l.group (View::library)->isFolded);
     CHECK (areaOf (l, View::library).getWidth() == infoOf (View::library).smallestWidth);
 
-    resetEdge (l.main, window, solve (l.main, window).edges[0]);
+    resetEdge (l, window, solve (l.main, window).edges[0]);
     CHECK (areaOf (l, View::library).getWidth() == infoOf (View::library).usualWidth);
     auto usual = Layout::usual (window);
-    moveEdge (usual.main, window, solve (usual.main, window).edges[1], -150);
+    moveEdge (usual, window, solve (usual.main, window).edges[1], -150);
     CHECK (areaOf (usual, View::notes).getHeight() == 646);
-    resetEdge (usual.main, window, solve (usual.main, window).edges[1]);
+    resetEdge (usual, window, solve (usual.main, window).edges[1]);
     CHECK (areaOf (usual, View::notes).getHeight() == 496);
 }
 
@@ -247,10 +360,10 @@ TEST_CASE ("whatever is done to a layout, it stays sound and every preview is wh
         {
             case 0: l.close (v); break;
             case 1: l.open (v); REQUIRE (l.isInFront (v)); break;
-            case 2: l.fold (v, pick (2) == 0); break;
+            case 2: l.fold (v); break;
             case 3: l.maximize (v, pick (2) == 0); break;
             case 4:
-                if (const auto edges = solve (l.main, window).edges; ! edges.empty() && ! l.maximized) moveEdge (l.main, window, edges[(std::size_t) pick ((int) edges.size())], pick (800) - 400);
+                if (const auto edges = solve (l.main, window).edges; ! edges.empty() && ! l.maximized) moveEdge (l, window, edges[(std::size_t) pick ((int) edges.size())], pick (800) - 400);
                 break;
 
             default:
@@ -262,6 +375,7 @@ TEST_CASE ("whatever is done to a layout, it stays sound and every preview is wh
                 if (! t) break;
                 ++drops;
                 REQUIRE (l.move (held, t->place, whole));
+                ask (l, held, window);
                 REQUIRE (areaOf (l, held) == t->preview);
                 REQUIRE (l.isInFront (held));
             }
@@ -269,6 +383,8 @@ TEST_CASE ("whatever is done to a layout, it stays sound and every preview is wh
 
         INFO ("to\n" << l.toText());
         REQUIRE (isSound (l));
+        REQUIRE_FALSE (l.main.isAllFolded());
+        for (auto& g : solve (l.main, window, l.asked).groups) REQUIRE ((window.contains (g.area) && g.area.getWidth() >= tabRow && g.area.getHeight() >= tabRow));
         const auto again = Layout::parse (l.toText());
         REQUIRE (again);
         REQUIRE (again->toText() == l.toText());

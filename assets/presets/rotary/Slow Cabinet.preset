@@ -1,0 +1,10 @@
+device = rotary
+category = modulation rotary
+character = warm vintage wide
+tags = keys organ
+macro1 = Tone: rotary.highCut 3kHz..16kHz, rotary.balance -20%..40%
+macro2 = Movement: rotary.hornSlow 0.3Hz..3Hz, rotary.drumSlow 0.25Hz..3Hz
+
+speed = Slow
+drive = 6dB
+output = 0.5dB

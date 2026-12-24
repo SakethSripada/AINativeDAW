@@ -1,0 +1,13 @@
+device = graindelay
+category = echo rhythm
+character = pulsing clean
+tags = keys
+
+delayNote = 1/8D
+scatter = 0ms
+grainSize = 60ms
+grainRate = 32Hz
+feedback = 45%
+spread = 30%
+mix = 35%
+output = 3.2dB

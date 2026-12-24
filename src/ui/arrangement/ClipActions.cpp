@@ -1,8 +1,11 @@
 #include "ClipActions.h"
 #include "commands/ClipCommands.h"
+#include "commands/MashupCommands.h"
 #include "commands/PatternCommands.h"
 #include "commands/Properties.h"
+#include "commands/RenderCommands.h"
 #include "base/Text.h"
+#include "ui/support/BusyCursor.h"
 #include "ui/support/Snap.h"
 
 namespace daw::ui
@@ -110,15 +113,16 @@ void ClipActions::copy()
         if (c->audio)
         {
             // In this order, because the later ones depend on the earlier: the length that is
-            // possible depends on the speed and on where in the file the clip starts.
-            for (const char* name : { "follow", "tempo", "loop", "keepPitch", "speed", "pitch", "reverse", "offset", "gain", "name", "len", "fadeIn", "fadeOut" })
+            // possible depends on the speed and on where in the file the clip starts. Markers turn following on.
+            for (const char* name : { "tempo", "warp", "follow", "loop", "loopFrom", "loopTo", "keepPitch", "speed", "pitch", "stretch", "reverse", "offset",
+                                     "gain", "name", "len", "fadeIn", "fadeOut", "fadeInCurve", "fadeOutCurve" })
             {
                 if (juce::String (name) == "speed" && copied.settings.contains ("follow = on")) continue;
                 const Ref ref { Kind::clip, c->number };
                 const auto property = commands::findProperty (workspace.session.project(), ref, name);
                 if (! property) continue;
                 const auto value = property->get (workspace.session.project(), ref);
-                copied.settings << name << " = " << toJuce (juce::String (name) == "name" ? quoteText (value) : value) << "\n";
+                copied.settings << name << " = " << toJuce (property->type == commands::PropertyInfo::Type::text ? quoteText (value) : value) << "\n";
             }
 
             copied.file = c->audio->file.getFullPathName();
@@ -222,6 +226,29 @@ void ClipActions::makeUnique()
     workspace.run ("Make clips unique", script);
 }
 
+/** The first of the new clips is shown, as there is one for each track. */
+void ClipActions::bounce (bool withEffects)
+{
+    const BusyCursor busy;
+    commands::ClipBounce::Args args { refs(), {} };
+    if (! withEffects) args.effects = false;
+    const auto made = workspace.perform<commands::ClipBounce> (args, args.clips.size() == 1 ? "Bounce clip" : "Bounce clips");
+    if (const auto* c = made ? workspace.scene.clip (made->number) : nullptr) workspace.selection.selectClip (c->number, c->owner, c->pattern);
+}
+
+bool ClipActions::canHandOver() const
+{
+    const auto clips = selected();
+    return clips.size() == 2 && clips[0]->audio && clips[1]->audio && clips[0]->owner != clips[1]->owner;
+}
+
+void ClipActions::handOver()
+{
+    auto clips = selected();
+    if (clips[1]->start < clips[0]->start) std::swap (clips[0], clips[1]);
+    workspace.perform<commands::MashupHandOver> ({ { clips[0]->number }, { clips[1]->number }, {}, {}, {} }, "Hand over");
+}
+
 void ClipActions::toggleMute()
 {
     const auto clips = selected();
@@ -256,11 +283,7 @@ void ClipActions::split (const std::vector<const ClipItem*>& clips, Ticks t)
     juce::String script;
     int n = 0;
 
-    for (const auto* c : clips)
-    {
-        const auto piece = "piece" + juce::String (++n);
-        script << piece << " = clip.split(c" << c->number << ", at=" << position << ", own=on)\n";
-    }
+    for (const auto* c : clips) script << "piece" << ++n << " = clip.split(c" << c->number << ", at=" << position << ", own=on)\n";
 
     if (const auto done = workspace.run ("Slice clips", script)) select (*done);
 }

@@ -1,0 +1,8 @@
+kind = melody
+style = techno club hypnotic
+tempo = 134
+sound = Percolator
+key = Cm
+chords = Cm Cm Cm Cm
+
+C4@1:.2 C4@1.5:.2v76 Eb4@2:.2 G4@2.5:.2v76 Eb4@3:.2 Bb4@3.5:.2v76 G4@4:.2 Eb4@4.5:.2v76 | C4@1:.2 C4@1.5:.2v76 Eb4@2:.2 G4@2.5:.2v76 Eb4@3:.2 Bb4@3.5:.2v76 C5@4:.2 G4@4.5:.2v76 | C4@1:.2 C4@1.5:.2v76 Eb4@2:.2 G4@2.5:.2v76 Eb4@3:.2 Bb4@3.5:.2v76 G4@4:.2 Eb4@4.5:.2v76 | C4@1:.2 C4@1.5:.2v76 F4@2:.2 G4@2.5:.2v76 Eb4@3:.2 D4@3.5:.2v76 C4@4:.2 Bb3@4.5:.2v76

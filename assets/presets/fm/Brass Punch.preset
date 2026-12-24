@@ -1,0 +1,60 @@
+chain
+category = brass hit
+character = hard short thick
+genres = hiphop trap
+macro1 = Tone: fm.brightness 20%..140%
+macro3 = Shape: fm.times 45%..260%
+macro4 = Space: reverb.mix 0%..38.8%
+
+[fm]
+op1.decay = 0.5s
+op1.break = -6dB
+op1.slope = 1.6s
+op1.sustain = -60dB
+op1.release = 0.2s
+op1.from2 = 43.7%
+op2.on = On
+op2.velocity = 10dB
+op2.attack = 0.012s
+op2.decay = 0.45s
+op2.break = -60dB
+op2.sustain = -60dB
+op2.release = 0.225s
+op2.feedback = 35.7%
+op3.on = On
+op3.ratio = 2
+op3.detune = 7ct
+op3.output = 56%
+op3.decay = 0.4s
+op3.break = -7dB
+op3.slope = 1.4s
+op3.sustain = -60dB
+op3.release = 0.2s
+op3.from2 = 39.9%
+op4.on = On
+op4.ratio = 0.5
+op4.output = 60%
+op4.decay = 0.5s
+op4.break = -6dB
+op4.slope = 1.4s
+op4.sustain = -60dB
+op4.release = 0.2s
+op4.from2 = 34.5%
+op5.on = On
+op5.wave = Noise
+op5.tuning = Fixed
+op5.hertz = 2600Hz
+op5.output = 16%
+op5.velocity = 6dB
+op5.decay = 0.05s
+op5.break = -60dB
+op5.sustain = -60dB
+op5.release = 0.025s
+unison = 3
+unisonDetune = 14ct
+level = -8.3dB
+
+[reverb]
+mode = Room
+decay = 0.9s
+mix = 14%

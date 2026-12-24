@@ -168,7 +168,7 @@ index 3d96b8c..d3835f1 100644
      if (stream.getDataSize() > 0)
          elementState.setProperty (IDs::parameters, stream.getMemoryBlock(), um);
 diff --git a/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp b/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
-index 41afe84..514ee5a 100644
+index 41afe84..fb40b5c 100644
 --- a/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
 +++ b/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
 @@ -61,6 +61,11 @@ namespace AutomationScaleHelpers
@@ -329,7 +329,17 @@ index 41afe84..514ee5a 100644
      float getValue() override                             { return value; }
      void setValue (float v) override                      { value = v != 0 ? true : false; }
      float getDefault() override                           { return value.getDefault() ? 1.0f : 0.0f; }
-@@ -1137,7 +1170,7 @@ void AutomatableParameter::automationCurveModifierCreated (EditItemID automation
+@@ -1016,7 +1049,8 @@ AutomatableParameter::AutomatableParameter (const juce::String& paramID_,
+         jassertfalse; // Unknown AutomatableEditItem type
+     }
+ 
+-    modifiersState = parentState.getOrCreateChildWithName (IDs::MODIFIERASSIGNMENTS, &owner.edit.getUndoManager());
++    // DAW: this isn't an edit. A plugin that gets other parameters after an undo would clear what can be redone.
++    modifiersState = parentState.getOrCreateChildWithName (IDs::MODIFIERASSIGNMENTS, nullptr);
+ 
+     curveSource = std::make_unique<AutomationCurveSource> (*this);
+ 
+@@ -1137,7 +1171,7 @@ void AutomatableParameter::automationCurveModifierCreated (EditItemID automation
  bool AutomatableParameter::hasActiveModifierAssignments() const
  {
      TRACKTION_ASSERT_MESSAGE_THREAD
@@ -338,7 +348,7 @@ index 41afe84..514ee5a 100644
  }
  
  juce::ReferenceCountedArray<AutomatableParameter::ModifierAssignment> AutomatableParameter::getAssignments() const
-@@ -1146,6 +1179,7 @@ juce::ReferenceCountedArray<AutomatableParameter::ModifierAssignment> Automatabl
+@@ -1146,6 +1180,7 @@ juce::ReferenceCountedArray<AutomatableParameter::ModifierAssignment> Automatabl
      juce::ReferenceCountedArray<ModifierAssignment> assignments;
  
      getAutomationSourceList()
@@ -346,7 +356,7 @@ index 41afe84..514ee5a 100644
          .visitSources ([&assignments] (AutomationModifierSource& s) { assignments.addIfNotAlreadyThere (s.assignment); });
  
      return assignments;
-@@ -1260,9 +1294,14 @@ void AutomatableParameter::valueTreeChildAdded (juce::ValueTree& parent, juce::V
+@@ -1260,9 +1295,14 @@ void AutomatableParameter::valueTreeChildAdded (juce::ValueTree& parent, juce::V
      if (parent == getCurve().state || parent == modifiersState)
          curveHasChanged();
      else if (parent == getCurve().parentState)
@@ -363,7 +373,7 @@ index 41afe84..514ee5a 100644
  }
  
  void AutomatableParameter::valueTreeChildRemoved (juce::ValueTree& parent, juce::ValueTree&, int)
-@@ -1420,9 +1459,6 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
+@@ -1420,9 +1460,6 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
          if (isFollowingCurve)
          {
              ed.getParameterChangeHandler().parameterChanged (*this, true);
@@ -373,7 +383,7 @@ index 41afe84..514ee5a 100644
          }
          else
          {
-@@ -1449,12 +1485,12 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
+@@ -1449,12 +1486,12 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
                              listeners.call (&Listener::recordingStatusChanged, *this);
                          }
  
@@ -388,7 +398,7 @@ index 41afe84..514ee5a 100644
                      }
                  }
              }
-@@ -1462,7 +1498,7 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
+@@ -1462,7 +1499,7 @@ void AutomatableParameter::setParameterValue (float value, bool isFollowingCurve
              if (attachedValue != nullptr)
              {
                  attachedValue->cancelPendingUpdate();
@@ -650,6 +660,21 @@ index dfb2045..6665015 100644
  }
  
  juce::String FolderTrack::getName() const
+diff --git a/modules/tracktion_engine/playback/devices/tracktion_InputDevice.h b/modules/tracktion_engine/playback/devices/tracktion_InputDevice.h
+index b10abc6..832aab9 100644
+--- a/modules/tracktion_engine/playback/devices/tracktion_InputDevice.h
++++ b/modules/tracktion_engine/playback/devices/tracktion_InputDevice.h
+@@ -373,6 +373,10 @@ public:
+     /** Base classes should override this to remove the Consumer internally. */
+     virtual void removeConsumer (Consumer*) = 0;
+ 
++    /** DAW: Carries out changes of the targets now. Otherwise they reach a recording that begins right
++        after them, which then starts anew in the middle of its count-in. */
++    void dispatchPendingUpdates()       { recordStatusUpdater.handleUpdateNowIfNeeded(); }
++
+ protected:
+     void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier&) override;
+     void valueTreeChildAdded (juce::ValueTree&, juce::ValueTree&) override;
 diff --git a/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp b/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp
 index 55cefed..9a25647 100644
 --- a/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp
@@ -802,7 +827,7 @@ index 8bfb1d8..c25180b 100644
      bool isPrepared = false;
      bool isInitialised = false;
 diff --git a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
-index e379bf5..77bb1e9 100644
+index e379bf5..2dfb9ba 100644
 --- a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
 +++ b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
 @@ -96,7 +96,7 @@ namespace
@@ -833,8 +858,32 @@ index e379bf5..77bb1e9 100644
  std::unique_ptr<tracktion::graph::Node> createNodeForAudioClip (AudioClipBase& clip, EditItemID idToUse, EditTimeRange clipTimeRangeToUse,
                                                                  bool includeARA, const CreateNodeParams& params, ClipRole role)
  {
-@@ -513,7 +525,8 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioClip (AudioClipBase& c
+@@ -511,9 +523,32 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioClip (AudioClipBase& c
+                                                          params.forRendering ? nullptr : clip.getPlayhead());
+         }
      }
++    else if (const auto stretched = role != ClipRole::launcher ? clip.edit.engine.getEngineBehaviour().getStretchedAudio (clip, params.forRendering)
++                                                               : std::optional<EngineBehaviour::StretchedAudio>())
++    {
++        // DAW: the application has stretched it already
++        node = makeNode<WaveNodeRealTime> (AudioFile (clip.edit.engine, stretched->file),
++                                           toTime (clipTimeRangeToUse, clip.edit.tempoSequence),
++                                           stretched->offset,
++                                           stretched->loop,
++                                           clip.getLiveClipLevel(),
++                                           1.0,
++                                           clip.getActiveChannelConfiguration(),
++                                           ChannelConfiguration::discreteChannels (clip.getActiveChannelConfiguration().getNumChannels()),
++                                           params.processState,
++                                           idToUse,
++                                           params.forRendering,
++                                           clip.getResamplingQuality(),
++                                           SpeedFadeDescription(), std::optional<tempo::Sequence::Position>(),
++                                           TimeStretcher::disabled, TimeStretcher::ElastiqueProOptions(),
++                                           0.0f,
++                                           WaveNodeRealTime::ReadAhead::no,
++                                           params.forRendering ? nullptr : clip.getPlayhead());
++    }
      else
      {
 -        const auto timeStretcherMode = clip.getActualTimeStretchMode();
@@ -843,7 +892,7 @@ index e379bf5..77bb1e9 100644
          const auto timeStretcherOpts = clip.elastiqueProOptions.get();
          const auto readAhead = params.readAheadTimeStretchNodes ? WaveNodeRealTime::ReadAhead::yes
                                                                  : WaveNodeRealTime::ReadAhead::no;
-@@ -536,7 +549,11 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioClip (AudioClipBase& c
+@@ -536,7 +571,11 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioClip (AudioClipBase& c
  
              if (clip.getAutoTempo() && li.getNumBeats() > 0 && wi.hashCode != 0)
              {
@@ -856,7 +905,7 @@ index e379bf5..77bb1e9 100644
                  timeSigs.push_back ({ 0_bp, li.getNumerator(), li.getDenominator(), false });
                  syncTempo = WaveNodeRealTime::SyncTempo::yes;
              }
-@@ -1297,6 +1314,20 @@ std::unique_ptr<tracktion::graph::Node> createSidechainInputNodeForPlugin (Plugi
+@@ -1297,6 +1336,20 @@ std::unique_ptr<tracktion::graph::Node> createSidechainInputNodeForPlugin (Plugi
      return sumNode;
  }
  
@@ -877,7 +926,19 @@ index e379bf5..77bb1e9 100644
  std::unique_ptr<tracktion::graph::Node> createNodeForPlugin (Plugin& plugin, const TrackMuteState* trackMuteState, std::unique_ptr<Node> node,
                                                               const CreateNodeParams& params)
  {
-@@ -1350,6 +1381,8 @@ std::unique_ptr<tracktion::graph::Node> createNodeForPlugin (Plugin& plugin, con
+@@ -1334,7 +1387,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForPlugin (Plugin& plugin, con
+     int maxNumChannels = -1;
+     const bool usesSidechain = plugin.getSidechainSourceID().isValid();
+ 
+-    if (! usesSidechain)
++    // DAW: with these the plugin's node has all of its channels, and they are taken off again below
++    const bool usesMoreOutputs = plugin.engine.getEngineBehaviour().usesMoreOutputs (plugin);
++
++    if (! usesSidechain && ! usesMoreOutputs)
+         if (plugin.getOwnerTrack() != nullptr || plugin.getOwnerClip() != nullptr)
+             maxNumChannels = effectivePluginChannels;
+ 
+@@ -1350,6 +1406,8 @@ std::unique_ptr<tracktion::graph::Node> createNodeForPlugin (Plugin& plugin, con
                                                                   ChannelMap::conversion (incomingChannels, pluginInputChannels));
      }
  
@@ -886,7 +947,18 @@ index e379bf5..77bb1e9 100644
      node = createSidechainInputNodeForPlugin (plugin, std::move (node));
  
      // Create the PluginNode
-@@ -1458,11 +1491,14 @@ std::unique_ptr<tracktion::graph::Node> createPluginNodeForList (PluginList& lis
+@@ -1360,6 +1418,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForPlugin (Plugin& plugin, con
+                                                               params.forRendering, params.includeBypassedPlugins,
+                                                               maxNumChannels);
+ 
++    if (usesMoreOutputs && effectivePluginChannels > 0)     // DAW
++        return tracktion::graph::makeNode<ChannelRemappingNode> (plugin.engine.getEngineBehaviour().createOutputNodeForPlugin (plugin, std::move (pluginNode)),
++                                                                 ChannelMap::identity (effectivePluginChannels));
++
+     // If input has more channels than the plugin handles, wrap output in passthrough mode
+     // so extra channels pass through unprocessed
+     if (incomingChannels > effectivePluginChannels
+@@ -1458,11 +1520,14 @@ std::unique_ptr<tracktion::graph::Node> createPluginNodeForList (PluginList& lis
          else if (auto sendPlugin = dynamic_cast<AuxSendPlugin*> (p))
          {
              if (sendPlugin->isEnabled())
@@ -901,7 +973,33 @@ index e379bf5..77bb1e9 100644
          }
          else if (auto returnPlugin = dynamic_cast<AuxReturnPlugin*> (p))
          {
-@@ -1627,15 +1663,13 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
+@@ -1584,6 +1649,16 @@ std::unique_ptr<tracktion::graph::Node> createTrackCompNode (AudioTrack& at, std
+     return node;
+ }
+ 
++/** DAW: what a plugin plays on other tracks goes on when its own track is muted or another one is solo. */
++static bool isHeardOnOtherTracks (Track& track)
++{
++    for (auto plugin : track.pluginList)
++        if (plugin->engine.getEngineBehaviour().usesMoreOutputs (*plugin))
++            return true;
++
++    return false;
++}
++
+ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at, const CreateNodeParams& params)
+ {
+     CRASH_TRACER
+@@ -1598,7 +1673,7 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
+     auto clipsMuteState = std::make_unique<TrackMuteState> (at, true, processMidiWhenMuted);
+     auto trackMuteState = std::make_unique<TrackMuteState> (at, false, processMidiWhenMuted);
+ 
+-    if (params.tracksToProcessWhileMuted.contains (at.itemID))
++    if (params.tracksToProcessWhileMuted.contains (at.itemID) || isHeardOnOtherTracks (at))
+     {
+         clipsMuteState->setKeepProcessingWhileMuted();
+         trackMuteState->setKeepProcessingWhileMuted();
+@@ -1627,15 +1702,13 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
      if (node && ! at.getListeners().isEmpty())
          node = makeNode<LiveMidiOutputNode> (at, std::move (node));
  
@@ -919,7 +1017,7 @@ index e379bf5..77bb1e9 100644
              {
                  node = makeNode<SilentNode> (2);
                  break;
-@@ -1661,6 +1695,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
+@@ -1661,6 +1734,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioTrack (AudioTrack& at,
          }
      }
  
@@ -930,7 +1028,13 @@ index e379bf5..77bb1e9 100644
      if (! inputTracks.isEmpty())
      {
          auto sumNode = std::make_unique<SummingNode>();
-@@ -1760,6 +1798,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForSubmixTrack (FolderTrack& s
+@@ -1755,11 +1832,15 @@ std::unique_ptr<tracktion::graph::Node> createNodeForSubmixTrack (FolderTrack& s
+     std::unique_ptr<Node> node = std::move (sumNode);
+     auto trackMuteState = std::make_unique<TrackMuteState> (submixTrack, false, false);
+ 
+-    if (params.tracksToProcessWhileMuted.contains (submixTrack.itemID))
++    if (params.tracksToProcessWhileMuted.contains (submixTrack.itemID) || isHeardOnOtherTracks (submixTrack))
+         trackMuteState->setKeepProcessingWhileMuted();
  
      node = createPluginNodeForTrack (submixTrack, *trackMuteState, std::move (node), params.processState.playHeadState, params);
  
@@ -941,15 +1045,20 @@ index e379bf5..77bb1e9 100644
      node = makeNode<TrackMutingNode> (std::move (trackMuteState), std::move (node), false);
  
      return node;
-@@ -2247,6 +2289,13 @@ std::unique_ptr<tracktion::graph::Node> createGeneratorPluginNode (const Plugin:
+@@ -2247,6 +2328,18 @@ std::unique_ptr<tracktion::graph::Node> createGeneratorPluginNode (const Plugin:
      return makeSummingNode ({ output.release(), generator.release() });
  }
  
-+// DAW: here because the header doesn't know what a Node is
++// DAW: these are here because the header doesn't know what a Node is
 +std::unique_ptr<tracktion::graph::Node> EngineBehaviour::createInputNodeForPlugin (Plugin&, std::unique_ptr<tracktion::graph::Node> input,
 +                                                                                   tracktion::graph::PlayHeadState&, bool, const SoundOfTrack&)
 +{
 +    return input;
++}
++
++std::unique_ptr<tracktion::graph::Node> EngineBehaviour::createOutputNodeForPlugin (Plugin&, std::unique_ptr<tracktion::graph::Node> node)
++{
++    return node;
 +}
 +
  std::function<std::unique_ptr<tracktion::graph::Node> (std::unique_ptr<tracktion::graph::Node>)> EditNodeBuilder::insertOptionalLastStageNode
@@ -1429,11 +1538,80 @@ index 1993f02..d32e90e 100644
          int outputDiscarded = 0;
  
          while (outputDiscarded < numToDiscard)
+diff --git a/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp b/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp
+index a75ca78..96236d0 100644
+--- a/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp
++++ b/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp
+@@ -242,6 +242,12 @@ struct EditPlaybackContext::NodePlaybackContext
+         playPending.store (true, std::memory_order_release);
+     }
+ 
++    // DAW
++    void cancelPendingPlay()
++    {
++        playPending.store (false, std::memory_order_release);
++    }
++
+     bool isPlayPending() const
+     {
+         return playPending.load (std::memory_order_acquire);
+@@ -641,8 +647,11 @@ void EditPlaybackContext::clearNodes()
+         mo->stop();
+ 
+     {
++        // DAW: the sound card can go or change its rate during a recording. What it has recorded is kept.
+         InputDeviceInstance::StopRecordingParameters params;
+-        params.discardRecordings = true;
++        params.unloopedTimeToEndRecording = getUnloopedPosition();
++        params.isLooping = transport.looping;
++        params.markedRange = transport.getLoopRange();
+ 
+         for (auto mi : midiInputs)
+             mi->prepareToStopRecording (params.targetsToStop);
+@@ -1187,6 +1196,13 @@ void EditPlaybackContext::postPlay()
+         nodePlaybackContext->postPlay();
+ }
+ 
++// DAW
++void EditPlaybackContext::cancelPendingPlay()
++{
++    if (nodePlaybackContext)
++        nodePlaybackContext->cancelPendingPlay();
++}
++
+ bool EditPlaybackContext::isPlayPending() const
+ {
+     if (nodePlaybackContext)
+diff --git a/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.h b/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.h
+index a852ebf..e6a8b47 100644
+--- a/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.h
++++ b/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.h
+@@ -133,6 +133,8 @@ public:
+     void postPlay();
+     /** Returns true if a play message has been posted but not dispatched. */
+     bool isPlayPending() const;
++    /** DAW: Takes back a play message that has been posted but not dispatched. */
++    void cancelPendingPlay();
+ 
+     /** Returns the last reference sample position and the edit time and beat that it corresponded to. */
+     std::optional<SyncPoint> getSyncPoint() const;
 diff --git a/modules/tracktion_engine/playback/tracktion_TransportControl.cpp b/modules/tracktion_engine/playback/tracktion_TransportControl.cpp
-index 879e3a6..0af3c88 100644
+index 879e3a6..7101325 100644
 --- a/modules/tracktion_engine/playback/tracktion_TransportControl.cpp
 +++ b/modules/tracktion_engine/playback/tracktion_TransportControl.cpp
-@@ -1480,7 +1480,8 @@ std::optional<std::pair<SyncPoint, std::optional<TimeRange>>> TransportControl::
+@@ -585,7 +585,11 @@ struct TransportControl::PlayHeadWrapper
+     void stop()
+     {
+         if (auto ph = getNodePlayHead())
++        {
++            // DAW: when a device takes a while to run, playback that was stopped meanwhile would begin after all
++            transport.playbackContext->cancelPendingPlay();
+             ph->stop();
++        }
+     }
+ 
+     bool isPlaying() const
+@@ -1480,7 +1484,8 @@ std::optional<std::pair<SyncPoint, std::optional<TimeRange>>> TransportControl::
  
                  if (looping)
                  {
@@ -1443,11 +1621,182 @@ index 879e3a6..0af3c88 100644
                      {
                          engine.getUIBehaviour().showWarningMessage (TRANS("To record in loop mode, the length of loop must be greater than 2 seconds."));
                          return std::nullopt;
+diff --git a/modules/tracktion_engine/plugins/external/tracktion_ExternalAutomatableParameter.h b/modules/tracktion_engine/plugins/external/tracktion_ExternalAutomatableParameter.h
+index 58f610f..d158a75 100644
+--- a/modules/tracktion_engine/plugins/external/tracktion_ExternalAutomatableParameter.h
++++ b/modules/tracktion_engine/plugins/external/tracktion_ExternalAutomatableParameter.h
+@@ -80,6 +80,7 @@ public:
+                     markAsChanged();
+ 
+                 p->setValue (newValue);
++                static_cast<ExternalPlugin&> (*plugin).setHasNewValues();       // DAW
+             }
+         }
+     }
+@@ -265,6 +266,7 @@ private:
+ 
+     const VSTXML::Param* param = nullptr;
+     const VSTXML::ValueType* valueType = nullptr;
++    bool isTouched = false, isInGesture = false;        // DAW: see handleAsyncUpdate()
+ 
+     juce::AudioPluginInstance* getPlugin() const noexcept
+     {
+@@ -287,6 +289,8 @@ private:
+ 
+     void parameterValueChanged (int index, float /*newValue*/) override
+     {
++        static_cast<ExternalPlugin&> (*plugin).setHasNewValues();       // DAW: moved in the plugin's own window
++
+         if (parameterIndex == index)
+             triggerAsyncUpdate();
+         else
+@@ -300,6 +304,9 @@ private:
+ 
+         if (parameterIndex == index)
+         {
++            isTouched = isTouched || gestureIsStarting;     // DAW
++            isInGesture = gestureIsStarting;
++
+             if (gestureIsStarting)
+             {
+                 parameterChangeGestureBegin();
+@@ -324,7 +331,12 @@ private:
+         // It would be nice to be able to rely on the begin/end gestures to figure out if the user
+         // is actively changing the parameter but as this isn't mandated by the plguin APIs, we can't
+         // do this and we just have to disable control from the plugin UI when there are active Modifiers
+-        if (automatableEditElement.edit.isLoading() || hasActiveModifierAssignments())
++        // DAW: what comes with a gesture is from the user, and moves the value that modifiers start from.
++        // Without one it can also be the echo of automation, which isn't a value that anybody set.
++        const auto isByUser = isTouched;
++        isTouched = isInGesture;
++
++        if (automatableEditElement.edit.isLoading() || (! isByUser && (hasActiveModifierAssignments() || hasAutomationPoints())))
+             return;
+ 
+         valueChangedByPlugin();
 diff --git a/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp b/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp
-index 9b10781..ab72886 100644
+index 9b10781..7fa97d2 100644
 --- a/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp
 +++ b/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp
-@@ -765,6 +765,7 @@ void ExternalPlugin::buildParameterList()
+@@ -70,11 +70,31 @@ private:
+         return false;
+     }
+ 
++    bool hasSameParameters (juce::AudioPluginInstance& pi) const
++    {
++        const auto& now = pi.getParameters();
++        const auto& before = plugin.autoParamForParamNumbers;
++
++        if (now.size() != before.size())
++            return false;
++
++        for (int i = 0; i < now.size(); ++i)
++            if (auto hosted = dynamic_cast<juce::HostedAudioProcessorParameter*> (now[i]); hosted != nullptr && before[i] != nullptr)
++                if (! before[i]->paramID.startsWithChar ('#') && before[i]->paramID != hosted->getParameterID())
++                    return false;
++
++        return true;
++    }
++
+     void updateFromPlugin()
+     {
+         TRACKTION_ASSERT_MESSAGE_THREAD
+         bool wasLatencyChange = false;
+ 
++        // DAW: one that undo has just taken away
++        if (plugin.getOwnerList() == nullptr && plugin.getOwnerClip() == nullptr)
++            return;
++
+         if (auto pi = plugin.getAudioPluginInstance())
+         {
+             if (plugin.latencySamples != pi->getLatencySamples())
+@@ -92,17 +112,27 @@ private:
+                 plugin.edit.getTransport().triggerClearDevicesOnStop(); // This will fully re-initialise plugins
+             }
+ 
+-            pi->refreshParameterList();
+-
+-            // refreshParameterList can delete the AudioProcessorParameter that our ExternalAutomatableParameters
+-            // are listening too so re-attach any possibly deleted listeners here
+-            for (auto p : plugin.autoParamForParamNumbers)
+             {
+-                if (p != nullptr)
++                // DAW: automation sets values from the audio callback, which mustn't meet a list that is being replaced
++                const juce::ScopedLock noCallback (plugin.engine.getDeviceManager().deviceManager.getAudioCallbackLock());
++                const juce::ScopedLock noBlock (plugin.processMutex);
++
++                pi->refreshParameterList();
++
++                // refreshParameterList can delete the AudioProcessorParameter that our ExternalAutomatableParameters
++                // are listening too so re-attach any possibly deleted listeners here
++                for (auto p : plugin.autoParamForParamNumbers)
+                 {
+-                    p->unregisterAsListener();
+-                    p->registerAsListener();
++                    if (p != nullptr)
++                    {
++                        p->unregisterAsListener();
++                        p->registerAsListener();
++                    }
+                 }
++
++                // DAW: a plugin can get other parameters while it runs, such as those of a patch it loads
++                if (! hasSameParameters (*pi))
++                    plugin.buildParameterList();
+             }
+         }
+         else
+@@ -679,6 +709,8 @@ ExternalPlugin::ExternalPlugin (PluginCreationInfo info)  : Plugin (info)
+     setEnabled (state.getProperty (IDs::enabled, true));
+     desc.name = state[IDs::name];
+     desc.manufacturerName = state[IDs::manufacturer];
++    desc.pluginFormatName = state["pluginFormat"];        // DAW: these two are needed as long as the plugin is missing
++    desc.isInstrument = state["isInstrument"];
+     identiferString = createIdentifierString (desc);
+ 
+     initialiseFully();
+@@ -694,6 +726,8 @@ juce::ValueTree ExternalPlugin::create (Engine&, const juce::PluginDescription&
+                               IDs::name, desc.name,
+                               IDs::manufacturer, desc.manufacturerName);
+ 
++    v.setProperty ("pluginFormat", desc.pluginFormatName, nullptr);     // DAW: see the constructor
++    v.setProperty ("isInstrument", desc.isInstrument, nullptr);
+     return v;
+ }
+ 
+@@ -722,6 +756,22 @@ void ExternalPlugin::initialiseFully()
+     }
+ }
+ 
++/** DAW: JUCE's LV2 host makes a new instance here and takes its settings from the old one, which
++    doesn't have the values that wait for the next block yet. They'd be lost. */
++static void prepareInstance (juce::AudioPluginInstance& pi, double sampleRate, int blockSize)
++{
++    std::vector<float> values;
++
++    if (pi.getPluginDescription().pluginFormatName == "LV2")
++        for (auto parameter : pi.getParameters())
++            values.push_back (parameter->getValue());
++
++    pi.prepareToPlay (sampleRate, blockSize);
++
++    for (size_t i = 0; i < values.size(); ++i)
++        pi.getParameters()[(int) i]->setValue (values[i]);
++}
++
+ void ExternalPlugin::forceFullReinitialise()
+ {
+     TransportControl::ScopedPlaybackRestarter restarter (edit.getTransport());
+@@ -745,7 +795,7 @@ void ExternalPlugin::forceFullReinitialise()
+ 
+     if (isInstancePrepared)
+         if (auto pi = getAudioPluginInstance(); pi->getSampleRate() > 0 && pi->getBlockSize() > 0)
+-            pi->prepareToPlay (pi->getSampleRate(), pi->getBlockSize());
++            prepareInstance (*pi, pi->getSampleRate(), pi->getBlockSize());
+ 
+     edit.restartPlayback();
+     SelectionManager::refreshAllPropertyPanelsShowing (*this);
+@@ -765,6 +815,7 @@ void ExternalPlugin::buildParameterList()
      autoParamForParamNumbers.clear();
      clearParameterList();
      std::unordered_map<std::string, int> alreadyUsedParamNames;
@@ -1455,7 +1804,7 @@ index 9b10781..ab72886 100644
  
      addAutomatableParameter (dryGain);
      addAutomatableParameter (wetGain);
-@@ -803,15 +804,15 @@ void ExternalPlugin::buildParameterList()
+@@ -803,15 +854,15 @@ void ExternalPlugin::buildParameterList()
                  // Just use the index for the ID for now until this has been added to JUCE
                  auto parameterID = juce::String (i);
  
@@ -1479,7 +1828,140 @@ index 9b10781..ab72886 100644
                  }
                  else if (auto paramWithID = dynamic_cast<juce::AudioProcessorParameterWithID*> (parameter))
                  {
-@@ -1053,7 +1054,9 @@ void ExternalPlugin::flushPluginStateToValueTree()
+@@ -920,6 +971,25 @@ std::unique_ptr<juce::PluginDescription> ExternalPlugin::findMatchingPlugin() co
+         return "";
+     };
+ 
++    // DAW: another format of the same plugin can't read its settings, and another maker's plugin can have
++    // the same name. The file can be elsewhere, because it was moved or the song comes from another computer.
++    if (const auto format = desc.pluginFormatName.isNotEmpty() ? desc.pluginFormatName : juce::String (getPreferredFormat (desc)); format.isNotEmpty())
++    {
++        const auto findType = [&] (auto&& isWanted) -> std::unique_ptr<juce::PluginDescription>
++        {
++            for (auto d : pm.knownPluginList.getTypes())
++                if (d.pluginFormatName == format && isWanted (d))
++                    return std::make_unique<juce::PluginDescription> (d);
++
++            return {};
++        };
++
++        if (auto p = findType ([this] (auto& d) { return desc.uniqueId != 0 && d.uniqueId == desc.uniqueId; }))
++            return p;
++
++        return findType ([this] (auto& d) { return d.name == desc.name && d.manufacturerName == desc.manufacturerName; });
++    }
++
+     // If that fails, retry with format inferred from file extension
+     {
+         auto descWithFormat = desc;
+@@ -1049,11 +1119,116 @@ void ExternalPlugin::selectableAboutToBeDeleted()
+ }
+ 
+ //==============================================================================
++void ExternalPlugin::deliverNewValues()
++{
++    TRACKTION_ASSERT_MESSAGE_THREAD
++    auto pi = getAudioPluginInstance();
++
++    if (pi == nullptr || ! hasNewValues)
++        return;
++
++    for (int i = 0; i < 20 && hasNewValues && juce::Time::getMillisecondCounter() - lastBlockTime < 100; ++i)
++        juce::Thread::sleep (5);
++
++    const juce::ScopedLock sl (processMutex);
++
++    if (! hasNewValues.exchange (false))
++        return;
++
++    if (! isInstancePrepared)
++    {
++        auto& dm = engine.getDeviceManager();
++        lastSampleRate = dm.getSampleRate();
++        lastBlockSizeSamples = dm.getBlockSize();
++        prepareInstance (*pi, lastSampleRate, lastBlockSizeSamples);
++        isInstancePrepared = true;
++    }
++
++    juce::AudioBuffer<float> silence (std::max (1, std::max (pi->getTotalNumInputChannels(), pi->getTotalNumOutputChannels())),
++                                      std::min (64, std::max (1, lastBlockSizeSamples)));
++    silence.clear();
++    juce::MidiBuffer noNotes;
++    pi->processBlock (silence, noNotes);
++}
++
++/** DAW: JUCE's LV2 host reads back the plugin's ports after restoring its settings, but not the parameters
++    that a plugin has besides, which are named by an address. They would show, and save, something else. */
++static juce::Array<juce::HostedAudioProcessorParameter*> getParametersWithoutPorts (juce::AudioPluginInstance& pi)
++{
++    juce::Array<juce::HostedAudioProcessorParameter*> found;
++
++    if (pi.getPluginDescription().pluginFormatName == "LV2")
++        for (auto parameter : pi.getParameters())
++            if (auto hosted = dynamic_cast<juce::HostedAudioProcessorParameter*> (parameter))
++                if (hosted->getParameterID().startsWith ("des:"))
++                    found.add (hosted);
++
++    return found;
++}
++
++juce::MemoryBlock ExternalPlugin::getSettings()
++{
++    juce::MemoryBlock settings;
++
++    if (auto pi = getAudioPluginInstance())
++    {
++        deliverNewValues();
++        pi->suspendProcessing (true);
++        pi->getStateInformation (settings);
++        pi->suspendProcessing (false);
++
++        // LV2 settings are text, in which this is a comment
++        for (auto parameter : getParametersWithoutPorts (*pi))
++        {
++            const auto line = "\n# " + juce::String (parameter->getValue()) + " " + parameter->getParameterID();
++            settings.append (line.toRawUTF8(), line.getNumBytesAsUTF8());
++        }
++    }
++
++    return settings;
++}
++
++void ExternalPlugin::setSettings (const juce::MemoryBlock& settings)
++{
++    auto pi = getAudioPluginInstance();
++
++    if (pi == nullptr)
++        return;
++
++    pi->setStateInformation (settings.getData(), (int) settings.getSize());
++    setHasNewValues();      // some plugins take their settings in with the next block, and would save the old ones until then
++
++    const auto parameters = getParametersWithoutPorts (*pi);
++
++    if (parameters.isEmpty())
++        return;
++
++    std::map<juce::String, float> values;
++
++    for (auto& line : juce::StringArray::fromLines (settings.toString()))
++        if (line.startsWith ("# "))
++            values[line.substring (2).fromFirstOccurrenceOf (" ", false, false)] = line.substring (2).getFloatValue();
++
++    for (auto parameter : parameters)
++        if (auto value = values.find (parameter->getParameterID()); value != values.end())
++        {
++            auto position = value->second;
++
++            // Whole numbers are cut off on their way to the plugin, so that 63.99999 would become 63
++            if (const auto last = (float) parameter->getNumSteps() - 1.0f; parameter->isDiscrete() && last > 0.0f)
++                position = std::min (1.0f, (std::round (position * last) + 0.25f) / last);
++
++            parameter->setValue (position);
++        }
++}
++
+ void ExternalPlugin::flushPluginStateToValueTree()
  {
      Plugin::flushPluginStateToValueTree();
  
@@ -1490,7 +1972,28 @@ index 9b10781..ab72886 100644
  
      if (desc.fileOrIdentifier.isNotEmpty())
      {
-@@ -1095,7 +1098,7 @@ void ExternalPlugin::flushBusesLayoutToValueTree()
+@@ -1062,6 +1237,8 @@ void ExternalPlugin::flushPluginStateToValueTree()
+         itemID.writeID (state, um);
+         state.setProperty (IDs::uid, getPluginUID(), um);
+         state.setProperty (IDs::filename, desc.fileOrIdentifier, um);
++        state.setProperty ("pluginFormat", desc.pluginFormatName, um);      // DAW: see the constructor
++        state.setProperty ("isInstrument", desc.isInstrument, um);
+     }
+ 
+     if (auto pi = getAudioPluginInstance())
+@@ -1070,10 +1247,8 @@ void ExternalPlugin::flushPluginStateToValueTree()
+             state.setProperty (IDs::programNum,  pi->getCurrentProgram(), um);
+ 
+         TRACKTION_ASSERT_MESSAGE_THREAD
+-        juce::MemoryBlock chunk;
+-
++        const auto chunk = getSettings();       // DAW
+         pi->suspendProcessing (true);
+-        pi->getStateInformation (chunk);
+         saveChangedParametersToState();
+         pi->suspendProcessing (false);
+ 
+@@ -1095,7 +1270,7 @@ void ExternalPlugin::flushBusesLayoutToValueTree()
      // Save buses layout
      if (auto ap = getAudioPluginInstance())
      {
@@ -1499,6 +2002,125 @@ index 9b10781..ab72886 100644
  
          auto mb = createBusesLayoutProperty (ap->getBusesLayout());
  
+@@ -1139,7 +1314,7 @@ void ExternalPlugin::restorePluginStateFromValueTree (const juce::ValueTree& v)
+         chunk.fromBase64Encoding (s);
+ 
+         if (chunk.getSize() > 0)
+-            callBlockingCatching ([&pi, &chunk] { pi->setStateInformation (chunk.getData(), (int) chunk.getSize()); });
++            callBlockingCatching ([this, &chunk] { setSettings (chunk); });       // DAW
+     }
+ }
+ 
+@@ -1195,14 +1370,28 @@ void ExternalPlugin::initialise (const PluginInitialisationInfo& info)
+         // However, with VST3, releaseResources() shuts down the MIDI
+         // input buses and then there is no way to get them back, which
+         // breaks all synths.
+-        if (! isInstancePrepared)
++        // DAW: a plugin that is better or has another latency offline has to know before it's prepared
++        const auto isOffline = edit.isRendering();
++        const auto isOtherMode = pi->isNonRealtime() != isOffline;
++        pi->setNonRealtime (isOffline);
++
++        if (! isInstancePrepared || isOtherMode)
+         {
+-            pi->prepareToPlay (info.sampleRate, info.blockSizeSamples);
++            prepareInstance (*pi, info.sampleRate, info.blockSizeSamples);
+             isInstancePrepared = true;
+         }
+         else if (info.sampleRate != lastSampleRate || info.blockSizeSamples != lastBlockSizeSamples)
+         {
+-            pi->prepareToPlay (info.sampleRate, info.blockSizeSamples);
++            prepareInstance (*pi, info.sampleRate, info.blockSizeSamples);
++        }
++
++        // DAW: LV2 plugins say how late they are only while they run
++        if (desc.pluginFormatName == "LV2")
++        {
++            juce::AudioBuffer<float> silence (std::max (1, std::max (pi->getTotalNumInputChannels(), pi->getTotalNumOutputChannels())), info.blockSizeSamples);
++            silence.clear();
++            juce::MidiBuffer noNotes;
++            pi->processBlock (silence, noNotes);
+         }
+ 
+         lastSampleRate = info.sampleRate;
+@@ -1400,6 +1589,9 @@ void ExternalPlugin::applyToBuffer (const PluginRenderContext& fc)
+     if (playhead != nullptr)
+         playhead->setCurrentContext (&fc);
+ 
++    hasNewValues = false;       // DAW: this block brings them
++    lastBlockTime = juce::Time::getMillisecondCounter();
++
+     midiBuffer.clear();
+ 
+     if (fc.bufferForMidiMessages != nullptr)
+@@ -1863,6 +2055,7 @@ void ExternalPlugin::startPluginInstanceCreation (const juce::PluginDescription&
+    #endif
+ 
+     auto& dm = engine.getDeviceManager();
++    const auto guard = engine.getEngineBehaviour().aboutToLoadPlugin (*this);       // DAW
+ 
+     if (requiresAsyncInstantiation (engine, description))
+     {
+@@ -1871,7 +2064,7 @@ void ExternalPlugin::startPluginInstanceCreation (const juce::PluginDescription&
+         // The plugin might be deleted before the instance is created so use a weak-ref
+         engine.getPluginManager().pluginFormatManager
+             .createPluginInstanceAsync (description, dm.getSampleRate(), dm.getBlockSize(),
+-                                        [ep = makeSafeRef (*this)]
++                                        [ep = makeSafeRef (*this), guard]     // DAW: and is being loaded until then
+                                         (auto instance, auto err)
+                                         {
+                                             if (! ep)
+diff --git a/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.h b/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.h
+index 4ecc96d..6bef0b4 100644
+--- a/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.h
++++ b/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.h
+@@ -50,6 +50,9 @@ public:
+     /// Returns an error message if the plugin failed to load
+     juce::String getLoadError();
+ 
++    /** DAW: public. What this plugin would be loaded from, or null if it isn't installed. */
++    std::unique_ptr<juce::PluginDescription> findMatchingPlugin() const;
++
+     /** Returns true if the plugin has started initialising but not completed yet.
+         This happens in the case of some external formats like AUv3. You can use
+         this to show an indicator in your UI.
+@@ -66,6 +69,18 @@ public:
+     /** Writes the current bus layout to the plugin's ValueTree state. */
+     void flushBusesLayoutToValueTree();
+ 
++    /** DAW: Most formats hand a new value to the plugin with the next block of audio, and until then the
++        plugin's state doesn't have it. Call this before asking for the state. It waits for that block if
++        the plugin is playing, and otherwise gives it a short silent one. Message thread. */
++    void deliverNewValues();
++
++    /** DAW: For whoever changes a value of the plugin. Any thread. */
++    void setHasNewValues() noexcept                  { hasNewValues = true; }
++
++    /** DAW: Everything that the plugin has to be given back, and giving it back. Message thread. */
++    juce::MemoryBlock getSettings();
++    void setSettings (const juce::MemoryBlock&);
++
+     void restorePluginStateFromValueTree (const juce::ValueTree&) override;
+ 
+     /** Extracts the raw plugin state blob from the ValueTree. */
+@@ -208,6 +223,8 @@ private:
+     class LoadedInstance;
+     std::unique_ptr<LoadedInstance> loadedInstance;
+     std::atomic<bool> hasLoadedInstance { false }, isInstancePrepared { false }, isAsyncInitialising { false };
++    std::atomic<bool> hasNewValues { false };               // DAW: see deliverNewValues()
++    std::atomic<juce::uint32> lastBlockTime { 0 };
+     bool deleteInstanceSynchronously = false;
+ 
+    #if TRACKTION_ENABLE_ARA
+@@ -255,8 +272,6 @@ private:
+     void updateDebugName();
+     void processPluginBlock (juce::AudioPluginInstance&, const PluginRenderContext&, bool processedBypass);
+ 
+-    std::unique_ptr<juce::PluginDescription> findMatchingPlugin() const;
+-
+     void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier&) override;
+ 
+     //==============================================================================
 diff --git a/modules/tracktion_engine/plugins/tracktion_Plugin.cpp b/modules/tracktion_engine/plugins/tracktion_Plugin.cpp
 index 78b5ce9..7367bd3 100644
 --- a/modules/tracktion_engine/plugins/tracktion_Plugin.cpp
@@ -1733,13 +2355,22 @@ index d15012d..00c93e3 100644
  }
  
 diff --git a/modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h b/modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h
-index 1b66737..82f54e2 100644
+index 1b66737..35d30be 100644
 --- a/modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h
 +++ b/modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h
-@@ -48,6 +48,28 @@ public:
+@@ -48,6 +48,48 @@ public:
      /// This will be called if the PluginManager doesn't know how to create a Plugin for the given info.
      virtual Plugin::Ptr createCustomPlugin (PluginCreationInfo)                     { return {}; }
  
++    /** DAW: What this returns is kept while a plugin is created and gets its settings, which tells
++        the application which plugin it was if the program doesn't survive that. */
++    virtual std::shared_ptr<void> aboutToLoadPlugin (ExternalPlugin&)                   { return {}; }
++
++    /** DAW: True if something takes the outputs of a plugin behind its first one. Only then does its
++        node have them, and is given to createOutputNodeForPlugin(). */
++    virtual bool usesMoreOutputs (Plugin&)                                              { return false; }
++    virtual std::unique_ptr<tracktion::graph::Node> createOutputNodeForPlugin (Plugin&, std::unique_ptr<tracktion::graph::Node>);
++
 +    /** DAW: Creates the application's own modifier for a node of the type DAW_MODULATOR. */
 +    virtual Modifier* createModulator (Edit&, const juce::ValueTree&)               { return nullptr; }
 +
@@ -1758,6 +2389,17 @@ index 1b66737..82f54e2 100644
 +        clip's LoopInfo when the clip follows the Edit's tempo.
 +    */
 +    virtual std::vector<tempo::TempoChange> getTemposOfFile (AudioClipBase&)         { return {}; }
++
++    /** DAW: What a clip sounds like when it is stretched, made by the application. It plays at its own speed. */
++    struct StretchedAudio
++    {
++        juce::File file;
++        TimeDuration offset;    // from the start of the loop if there is one
++        TimeRange loop;         // empty without
++    };
++
++    /** DAW: Lets the application stretch a clip rather than the engine, which does it if this returns nothing. */
++    virtual std::optional<StretchedAudio> getStretchedAudio (AudioClipBase&, bool /*isForRendering*/)   { return {}; }
 +
 +    /** DAW: True if a track's sound is wanted by createInputNodeForPlugin(). */
 +    virtual bool isHeardByModulators (Track&)                                       { return false; }

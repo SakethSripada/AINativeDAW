@@ -5,124 +5,113 @@ namespace daw::ui
 {
 namespace
 {
-/** Rows from light to dark. There are only a few tones, and plain rectangles are quicker to fill than a gradient. */
-void fillTones (juce::Graphics& g, juce::Rectangle<int> whole, juce::Rectangle<int> shown, const DeviceLook& look)
+constexpr float slats = 7.0f;           // from one slat of a grille to the next
+
+/** Fills all pixels that an area touches, row by row. `toneOf (row, y)` gives the color of a row of the screen, `y` being
+    its middle below the top of the area. A surface has only a few tones, and plain rectangles are filled several times
+    faster than a gradient or a picture is copied. They end on whole pixels, so nothing shows between them. */
+template <class ToneOf>
+void fillTones (juce::Graphics& g, const PixelGrid& grid, juce::Rectangle<int> area, ToneOf&& toneOf)
 {
-    const auto toneOf = [&] (int y)
-    {
-        const int row = y - whole.getY();
-        const auto tone = look.plateAt (((float) row + 0.5f) / (float) whole.getHeight());
-        if (look.texture != Texture::brushed) return tone;
+    const auto all = grid.enclosing (area.toFloat()), shown = grid.enclosing (g.getClipBounds().toFloat()).getIntersection (all);
+    if (shown.isEmpty()) return;
+    const auto toneAt = [&] (int row) { return toneOf (row, ((float) row + 0.5f) / grid.scale()); };
 
-        // The marks of the brush go all across, so each is a tone of its own.
-        juce::Random random (row * 7919);
-        return tone.interpolatedWith (random.nextBool() ? juce::Colours::white : juce::Colours::black, 0.016f * random.nextFloat());
-    };
-
-    for (int from = shown.getY(), to = from; from < shown.getBottom(); from = to)
+    const int first = grid.count (shown.getY() - all.getY()), last = grid.count (shown.getBottom() - all.getY());
+    auto next = toneAt (first);
+    for (int from = first, to = from; from < last; from = to)
     {
-        const auto tone = toneOf (from);
-        while (to < shown.getBottom() && toneOf (to) == tone) ++to;
+        const auto tone = next;
+        while (++to < last && (next = toneAt (to)) == tone) {}
         g.setColour (tone);
-        g.fillRect (shown.withY (from).withHeight (to - from));
+        g.fillRect (all.withY (all.getY() + (float) from / grid.scale()).withHeight ((float) (to - from) / grid.scale()));
     }
 }
 
-/** Wood, light or dots over the whole plate. */
-void drawTexture (juce::Graphics& g, juce::Rectangle<float> r, Texture texture)
+/** Between 0 and 1, wandering from one value to the next as `at` goes up by one. */
+float wander (float at, int seed)
 {
-    juce::Random random (8);
+    const auto valueOf = [&] (int i) { return juce::Random (i * 7919 + seed).nextFloat(); };
+    const auto whole = std::floor (at);
+    return juce::jmap (at - whole, valueOf ((int) whole), valueOf ((int) whole + 1));
+}
+
+/** What the material adds to the color of the plate, in marks that go all across. */
+juce::Colour withTexture (juce::Colour plate, Texture texture, int row, float y, const PixelGrid& grid)
+{
+    if (texture == Texture::brushed)
+    {
+        juce::Random random (row * 7919);
+        return plate.interpolatedWith (random.nextBool() ? juce::Colours::white : juce::Colours::black, 0.016f * random.nextFloat());
+    }
+
+    if (texture == Texture::wood)
+    {
+        const float vein = wander (y / 5.0f, 1) * wander (y / 1.4f, 2);
+        return plate.interpolatedWith (juce::Colour (0xff140800), 0.55f * vein * vein);
+    }
 
     if (texture == Texture::grille)
     {
-        g.setColour (juce::Colours::black.withAlpha (0.16f));
-        for (int row = 0; (float) row * 7.0f < r.getHeight(); ++row)
-            for (float x = row % 2 == 0 ? 0.0f : 3.5f; x < r.getWidth(); x += 7.0f) g.fillEllipse (juce::Rectangle<float> (1.8f, 1.8f).withCentre ({ x, (float) row * 7.0f }));
+        const int slat = grid.count (std::floor (y / slats) * slats), line = grid.count (grid.line());
+        if (row < slat + line)      return plate.interpolatedWith (juce::Colours::black, 0.14f);
+        if (row < slat + 2 * line)  return plate.interpolatedWith (juce::Colours::white, 0.025f);
     }
-    else if (texture == Texture::wood)
-    {
-        for (int i = 0; i < 46; ++i)
-        {
-            const float y = r.getHeight() * random.nextFloat(), bend = 6.0f * random.nextFloat(), w = r.getWidth();
-            juce::Path grain;
-            grain.startNewSubPath (0.0f, y);
-            grain.cubicTo (w * 0.3f, y + bend, w * 0.6f, y - bend, w, y + bend * 0.5f);
-            g.setColour (juce::Colour (0xff140800).withAlpha (0.05f + 0.09f * random.nextFloat()));
-            g.strokePath (grain, juce::PathStrokeType (0.8f + 1.8f * random.nextFloat()));
-        }
-    }
-    else if (texture == Texture::dusk)
-    {
-        juce::ColourGradient light (juce::Colour (0x0db4c4ee), r.getTopLeft(), juce::Colour (0x0dffd9b0), r.getBottomRight(), false);
-        light.addColour (0.5, juce::Colour (0x00d9ceca));
-        g.setGradientFill (light);
-        g.fillRect (r);
-    }
+
+    return plate;
 }
 }
 
 void drawPlate (juce::Graphics& g, juce::Rectangle<int> whole, const DeviceLook& look)
 {
-    const auto shown = g.getClipBounds().getIntersection (whole);
-    if (shown.isEmpty()) return;
-    if (look.texture == Texture::plain || look.texture == Texture::weight || look.texture == Texture::brushed) return fillTones (g, whole, shown, look);
-
-    drawCached (g, PixelGrid (g), ImageCache::Kind::plate, whole.toFloat(), { look.accent.getARGB(), (juce::uint32) look.texture, (juce::uint32) juce::roundToInt (look.tint * 1000.0f) }, [&] (juce::Graphics& to, juce::Rectangle<float> r)
-    {
-        const auto all = whole.withZeroOrigin();
-        fillTones (to, all, all, look);
-        drawTexture (to, r, look.texture);
-    }, true);
+    const PixelGrid grid (g);
+    const auto shade = look.plate();
+    fillTones (g, grid, whole, [&] (int row, float y) { return withTexture (look.plateAt (shade, y / (float) whole.getHeight()), look.texture, row, y, grid); });
 }
 
 void drawGlass (juce::Graphics& g, juce::Rectangle<int> area, const DeviceLook& look, float glow)
 {
-    // The wide round light is what costs, so there is a picture of it for each size.
-    drawCached (g, PixelGrid (g), ImageCache::Kind::glass, area.toFloat(), { look.accent.getARGB(), (juce::uint32) juce::roundToInt (glow * 1000.0f) }, [&] (juce::Graphics& to, juce::Rectangle<float> r)
+    const auto shade = look.glass();
+    const float height = (float) area.getHeight(), deep = juce::jmin (26.0f, height * 0.16f);
+    fillTones (g, PixelGrid (g), area, [&] (int, float y)
     {
-        const auto shade = look.glass();
-        to.setGradientFill (juce::ColourGradient::vertical (shade.top, r.getY(), shade.bottom, r.getBottom()));
-        to.fillRect (r);
-
-        const juce::Point<float> light { r.getCentreX(), r.getHeight() * 1.05f };
-        to.setGradientFill ({ look.accent.withAlpha (glow), light, look.accent.withAlpha (0.0f), light.translated (r.getWidth() * 0.62f, 0.0f), true });
-        to.fillRect (r);
-
-        const float deep = juce::jmin (26.0f, r.getHeight() * 0.16f);
-        to.setGradientFill (juce::ColourGradient::vertical (juce::Colours::black.withAlpha (0.34f), 0.0f, juce::Colours::transparentBlack, deep));
-        to.fillRect (r.withHeight (deep));
-
-        to.setGradientFill (juce::ColourGradient::vertical (juce::Colours::black.withAlpha (0.55f), r.getY(), juce::Colours::white.withAlpha (0.10f), r.getBottom()));
-        to.drawRoundedRectangle (r.reduced (0.5f), size::radiusSheet - 0.5f, 1.0f);
-    }, true);
+        const float down = y / height;
+        return shade.top.interpolatedWith (shade.bottom, down).interpolatedWith (look.accent, glow * down * down)
+                        .interpolatedWith (juce::Colours::black, 0.34f * juce::jmax (0.0f, 1.0f - y / deep));
+    });
 }
 
 void finishGlass (juce::Graphics& g, juce::Rectangle<int> area, juce::Colour above, juce::Colour below)
 {
-    const auto a = area.toFloat();
+    const PixelGrid grid (g);
+    const auto a = grid.enclosing (area.toFloat());
     drawCornersOver (g, a, size::radiusSheet, above, topCorners);
     drawCornersOver (g, a, size::radiusSheet, below, bottomCorners);
 
     const auto line = a.reduced (size::radiusSheet, 0.0f);
     g.setColour (juce::Colours::black.withAlpha (0.55f));
-    g.fillRect (line.withHeight (1.0f));
+    g.fillRect (grid.across (line.getX(), line.getY(), line.getWidth()));
     g.setColour (juce::Colours::white.withAlpha (0.10f));
-    g.fillRect (line.withTop (line.getBottom() - 1.0f));
+    g.fillRect (grid.across (line.getX(), line.getBottom() - grid.line(), line.getWidth()));
 }
 
 void drawEmblem (juce::Graphics& g, juce::Rectangle<float> area, const DeviceLook& look, bool isOn)
 {
-    const float side = area.getWidth();
-    const Shade lit { look.accent.interpolatedWith (juce::Colours::white, 0.12f), look.accent.interpolatedWith (juce::Colours::black, 0.12f) };
-    drawRaised (g, area, isOn ? lit : Shade (color::control), side * 0.26f);
-    g.setColour (isOn ? color::ink : color::text3);
-    drawGlyph (g, look.glyph, area.getCentre(), side * 0.66f, 2.3f);
+    const auto glyph = (juce::uint64) reinterpret_cast<std::uintptr_t> (look.glyph);
+    drawCached (g, PixelGrid (g), ImageCache::Kind::emblem, area, { look.accent.getARGB(), isOn, (juce::uint32) glyph, (juce::uint32) (glyph >> 32) }, [&] (juce::Graphics& to, juce::Rectangle<float> r)
+    {
+        const float side = r.getWidth();
+        const Shade lit { look.accent.interpolatedWith (juce::Colours::white, 0.12f), look.accent.interpolatedWith (juce::Colours::black, 0.12f) };
+        drawRaised (to, r, isOn ? lit : Shade (color::control), side * 0.26f);
+        to.setColour (isOn ? color::ink : color::text3);
+        drawGlyph (to, look.glyph, r.getCentre(), side * 0.66f, 2.3f);
+    });
 }
 
 juce::Colour colorBehind (const juce::Component& c, int y)
 {
     for (auto* parent = c.getParentComponent(); parent != nullptr; parent = parent->getParentComponent())
-        if (const auto* ground = dynamic_cast<const Ground*> (parent)) return ground->colorAt (parent->getLocalPoint (&c, juce::Point<int> (0, y)).y);
+        if (const auto* ground = dynamic_cast<const Ground*> (parent)) return ground->colorUnder (parent->getLocalPoint (&c, juce::Point<int> (0, y)));
     return color::panel;
 }
 }

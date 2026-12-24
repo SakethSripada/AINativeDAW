@@ -1,0 +1,19 @@
+device = epiano
+category = keys electric piano
+character = warm wide vintage
+genres = rnb boombap
+tags = tine tremolo autopan
+macro1 = Tone: epiano.pickupDistance 95%..15%, epiano.treble -5dB..5dB
+macro2 = Movement: epiano.tremoloDepth 0%..100%, epiano.tremoloRate 1.5Hz..7Hz
+macro3 = Shape: epiano.decay 30%..260%
+
+hardness = 34%
+bell = 22%
+pickupPosition = 66%
+pickupDistance = 42%
+tremolo = Stereo
+tremoloRate = 4.4Hz
+tremoloDepth = 75%
+drive = 6dB
+bass = 2dB
+level = -4.4dB

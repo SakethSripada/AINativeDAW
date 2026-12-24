@@ -18,7 +18,7 @@ public:
     static constexpr std::size_t mostAtOnce = 12;
 
     MoveDrag (ArrangementCanvas& c, int clip, const juce::MouseEvent& e, std::vector<int> selected)
-        : ArrangementDrag (c), pressed (clip), selectedBefore (std::move (selected)), clips (c.workspace.selection.clips()), isCopy (e.mods.isShiftDown()), grabbedAt (timeAt (e))
+        : ArrangementDrag (c), held (clip), selectedBefore (std::move (selected)), clips (c.workspace.selection.clips()), isCopy (e.mods.isShiftDown()), grabbedAt (timeAt (e))
     {
         first = grabbedStart = scene().clip (clip)->start;
         for (int n : clips) if (const auto* item = scene().clip (n)) first = std::min (first, item->start);
@@ -63,18 +63,28 @@ public:
         if (isWaiting) apply();
         canvas.endCarrying();
         ArrangementDrag::finish();
-        if (! isCopy) return;
-        if (change) return workspace.selection.setClips (copies());
 
-        // A click with Shift adds the clip to those that were selected, or takes it out.
-        if (std::erase (selectedBefore, pressed) == 0) selectedBefore.push_back (pressed);
-        workspace.selection.setClips (std::move (selectedBefore));
+        if (! change)
+        {
+            // A click with Shift adds the clip to those that were selected, or takes it out.
+            if (! isCopy) return;
+            if (std::erase (selectedBefore, held) == 0) selectedBefore.push_back (held);
+            return workspace.selection.setClips (std::move (selectedBefore));
+        }
+
+        if (isCopy) return workspace.selection.setClips (copies());
+
+        // On another track it can have got notes of its own.
+        const auto* c = scene().clip (held);
+        if (c == nullptr || lastTrack == homeTrack) return;
+        workspace.selection.selectClip (held, c->owner, c->pattern);
+        workspace.selection.setClips (clips);
     }
 
     ~MoveDrag() override                        { canvas.endCarrying(); }
 
 private:
-    const int pressed;
+    const int held;
     std::vector<int> selectedBefore, clips;
     std::set<int> before;
     bool isCopy, canChangeTrack = false, areAudio = false, isWaiting = false;        // for the project to hear of the latest place

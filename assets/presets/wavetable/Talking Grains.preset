@@ -1,0 +1,35 @@
+chain
+category = vocal chop
+character = vocal digital detuned
+genres = futurebass hyperpop trap
+macro1 = Vowel: wavetable.grain.position 5%..75%
+macro2 = Chop: wavetable.grain.density 60Hz..14Hz, wavetable.grain.shape 0%..60%
+macro3 = Shape: wavetable.env1.decay 0.3s..1s, wavetable.env1.release 0.05s..0.5s
+macro4 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = Off
+grain.on = On
+grain.sound = Talking voice
+grain.level = -4dB
+grain.position = 25%
+grain.size = 70ms
+grain.density = 45Hz
+grain.shape = 11.86%
+grain.scatter = 15ms
+grain.width = 50%
+env1.attack = 0.004s
+env1.decay = 0.5s
+env1.sustain = -6dB
+env1.release = 0.12s
+env2.attack = 0.001s
+env2.decay = 0.25s
+env2.sustain = -60dB
+env2.release = 0.1s
+connections = Envelope 2 > grain.position 25%
+level = 7.9dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 20%

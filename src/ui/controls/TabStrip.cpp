@@ -18,6 +18,7 @@ void TabStrip::setTabs (std::vector<Tab> t, Form f)
 {
     const auto isSame = [] (const Tab& a, const Tab& b) { return a.icon == b.icon && a.label == b.label && a.shortcut == b.shortcut; };
     if (f == form && std::equal (t.begin(), t.end(), tabs.begin(), tabs.end(), isSame)) return;
+    if (f != form || t.size() != tabs.size()) pressed.reset();
     form = f;
     tabs = std::move (t);
     places.assign (tabs.size(), {});
@@ -43,7 +44,7 @@ void TabStrip::resized()
 {
     if (form == Form::foldedColumn)
     {
-        for (int i = 0; i < (int) tabs.size(); ++i) places[(std::size_t) i] = { 0, i * getWidth(), getWidth(), getWidth() };
+        for (int i = 0; i < (int) tabs.size(); ++i) places[(std::size_t) i] = { 0, i * size::header, getWidth(), size::header };
         more.setVisible (false);
         return repaint();
     }
@@ -170,21 +171,21 @@ void TabStrip::mouseDown (const juce::MouseEvent& e)
 {
     pressed = tabAt (e.getPosition());
     isDragging = false;
-    if (e.mods.isPopupMenu()) { if (onMenu) onMenu (pressed); }
-    else if (form == Form::row && pressed >= 0 && onChange) onChange (pressed);
+    if (e.mods.isPopupMenu()) { if (onMenu) onMenu (*pressed); }
+    else if (form == Form::row && *pressed >= 0 && onChange) onChange (*pressed);
 }
 
 void TabStrip::mouseDrag (const juce::MouseEvent& e)
 {
-    if (! onDrag || e.mods.isPopupMenu() || (! isDragging && e.getDistanceFromDragStart() < startOfDrag)) return;
+    if (! onDrag || e.mods.isPopupMenu() || (! isDragging && (! pressed || e.getDistanceFromDragStart() < startOfDrag))) return;
     isDragging = true;
-    onDrag (pressed, e);
+    onDrag (pressed.value_or (-1), e);
 }
 
 void TabStrip::mouseUp (const juce::MouseEvent& e)
 {
     if (std::exchange (isDragging, false)) return onDrop();
-    if (form != Form::row && ! e.mods.isPopupMenu() && onChange && ! places.empty()) onChange (pressed >= 0 ? pressed : selected);
+    if (form != Form::row && ! e.mods.isPopupMenu() && onChange && pressed) onChange (*pressed >= 0 ? *pressed : selected);
 }
 
 void TabStrip::mouseDoubleClick (const juce::MouseEvent& e)

@@ -1,0 +1,9 @@
+kind = melody
+style = house club four on the floor
+tempo = 124
+swing = 12%
+sound = Bright Pluck
+key = Cm
+chords = Abmaj7 Bb Cm7 Gm7
+
+C5@1:.25 Eb5@1.75:.25 C5@2.5:.5 G4@3.75:.25 Ab4@4.25:.5 | D5@1:.25 F5@1.75:.25 D5@2.5:.5 Bb4@3.75:.25 C5@4.25:.5 | Eb5@1:.25 G5@1.75:.25 Eb5@2.5:.5 C5@3.75:.25 Bb4@4.25:.5 | D5@1:.25 F5@1.75:.25 D5@2.5:.5 Bb4@3.75:1

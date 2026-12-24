@@ -41,7 +41,7 @@ automation.set(f.cutoff, '1=200Hz 3=2kHz 5=2kHz 7=200Hz'))")
     {
         REQUIRE (lane < canvas().layout.lanes().size());
         const float low = (float) canvas().layout.lanes()[lane].bottom() - 7.0f;
-        return { juce::roundToInt (state().axis.toX (t)), juce::roundToInt (low - level * 27.0f) - state().top() };
+        return { juce::roundToInt (state().axis.toX (t)), juce::roundToInt (low - level * (float) (ArrangementState::laneHeight - 13)) - state().top() };
     }
 
     void doubleClick (juce::Point<int> p)   { canvas().mouseDoubleClick (event (canvas(), p, p, juce::ModifierKeys::leftButtonModifier, 2)); }

@@ -1,6 +1,7 @@
 #include "DeviceDisplay.h"
 #include "ui/support/CanvasDrag.h"
 #include "ui/theme/DeviceSurface.h"
+#include <limits>
 
 namespace daw::ui
 {
@@ -10,20 +11,29 @@ void DeviceDisplay::refresh()
 {
     if (! device.read (values) && ! isStale) return;
     isStale = false;
+    shape.invalidate();
     valuesChanged();
+    repaint();
+}
+
+void DeviceDisplay::setTitle (const juce::String& name, const juce::String& now)
+{
+    if (title == name && subtitle == now) return;
+    title = name;
+    subtitle = now;
     repaint();
 }
 
 std::optional<DeviceDisplay::Handle> DeviceDisplay::handleAt (juce::Point<float> p) const
 {
     std::optional<Handle> nearest;
-    float distance = 12.0f;
+    float distance = std::numeric_limits<float>::max();
 
     for (auto& h : handles())
     {
         // Points come before lines, which would otherwise cover them.
-        const float d = h.isLine ? std::abs (h.at.x - p.x) + 6.0f : h.at.getDistanceFrom (p);
-        if (d >= distance) continue;
+        const float d = h.isLine ? std::abs (h.at.x - p.x) + 6.0f : h.isLevel ? std::abs (h.at.y - p.y) + 4.0f : h.at.getDistanceFrom (p);
+        if (d >= distance || d >= h.reach) continue;
         distance = d;
         nearest = h;
     }
@@ -51,12 +61,34 @@ juce::String DeviceDisplay::describe (const Handle& h) const
 
 void DeviceDisplay::paint (juce::Graphics& g)
 {
-    drawGlass (g, getLocalBounds(), device.look());
+    if (hasLayers)
+    {
+        const auto paintGround = [this] (juce::Graphics& to)
+        {
+            ground.paint (to, getLocalBounds(), true, [this] (juce::Graphics& glass) { drawGlass (glass, getLocalBounds(), device.look(), glow); drawGround (glass); });
+        };
+
+        // The shape is kept with the ground under it. Copying one opaque picture costs a third of blending a second over the first.
+        if (hasShape) shape.paint (g, getLocalBounds(), true, [&] (juce::Graphics& to) { paintGround (to); drawShape (to); });
+        else          paintGround (g);
+    }
+    else drawGlass (g, getLocalBounds(), device.look());
+
     draw (g);
 
-    const auto current = drag ? drag->start.name : hovered;
+    if (title.isNotEmpty())
+    {
+        auto line = getLocalBounds().withHeight (titleHeight).reduced (12, 0);
+        g.setColour (color::text);
+        drawText (g, title, TextStyle::strong, line);
+        g.setColour (color::text3);
+        drawText (g, subtitle, TextStyle::small, line.withTrimmedLeft (juce::roundToInt (textWidth (title, TextStyle::strong)) + 8));
+    }
+
+    const auto current = currentHandle();
     for (auto& h : handles())
     {
+        if (h.isLevel || ! h.isDrawn) continue;
         const bool isCurrent = h.name == current;
         const auto tint = isCurrent ? color::select : device.color();
 
@@ -73,7 +105,8 @@ void DeviceDisplay::paint (juce::Graphics& g)
         }
     }
 
-    if (const auto shown = drag ? named (drag->start.name) : std::nullopt)
+    // Its name and value while it is held, and for a point or marker also under the pointer.
+    if (const auto shown = named (current); shown && (drag || ! shown->isLevel))
     {
         const auto text = describe (*shown);
         const int width = juce::jmin (getWidth(), juce::roundToInt (textWidth (text, TextStyle::small)) + 12);
@@ -105,10 +138,11 @@ void DeviceDisplay::mouseExit (const juce::MouseEvent&)
 void DeviceDisplay::mouseDown (const juce::MouseEvent& e)
 {
     ValueControl::finishWheelEdit();
-    if (e.getNumberOfClicks() > 1) return;
 
-    if (const auto found = handleAt (e.position); found && ! e.mods.isPopupMenu()) drag = Drag { *found, e.position, {} };
-    else press (e);
+    // The second click of two on a point resets it. Elsewhere each counts, as when somebody taps a rhythm.
+    const auto found = handleAt (e.position);
+    if (! found || e.mods.isPopupMenu())  press (e);
+    else if (e.getNumberOfClicks() == 1)  drag = Drag { *found, e.position, {} };
 }
 
 void DeviceDisplay::mouseDrag (const juce::MouseEvent& e)
@@ -124,11 +158,19 @@ void DeviceDisplay::mouseDrag (const juce::MouseEvent& e)
 
     drag->moved += (e.position - drag->last) * (e.mods.isShiftDown() ? 0.1f : 1.0f);
     drag->last = e.position;
-    const auto at = drag->start.at + drag->moved;
+    const auto at = drag->start.exact.value_or (drag->start.at) + drag->moved;
 
     std::vector<ShownDevice::Value> changes;
-    if (auto& x = drag->start.x; ! x.id.empty()) changes.push_back ({ x.id, x.valueAt (at.x) });
-    if (auto& y = drag->start.y; ! y.id.empty()) changes.push_back ({ y.id, y.valueAt (at.y) });
+    if (const auto& both = drag->start.valuesAt)
+    {
+        const auto values = both (at);
+        changes = { { drag->start.x.id, values.x }, { drag->start.y.id, values.y } };
+    }
+    else
+    {
+        if (auto& x = drag->start.x; ! x.id.empty()) changes.push_back ({ x.id, x.valueAt (at.x) });
+        if (auto& y = drag->start.y; ! y.id.empty()) changes.push_back ({ y.id, y.valueAt (at.y) });
+    }
     device.change (changes);
 }
 
@@ -153,5 +195,11 @@ Hint DeviceDisplay::hintAt (juce::Point<int> p, juce::ModifierKeys)
 {
     if (const auto found = handleAt (p.toFloat())) return { found->name, { { "Drag", "Change" }, { "Shift drag", "Fine" }, { "Double-click", "Reset" } } };
     return {};
+}
+
+void releaseDisplays (juce::Component& parent)
+{
+    if (auto* keeper = dynamic_cast<KeepsPictures*> (&parent)) keeper->release();
+    for (auto* child : parent.getChildren()) releaseDisplays (*child);
 }
 }

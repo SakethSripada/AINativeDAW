@@ -162,7 +162,11 @@ void ValueControl::mouseDrag (const juce::MouseEvent& e)
 }
 
 void ValueControl::mouseUp (const juce::MouseEvent&)            { finishDrag (true); }
-void ValueControl::mouseDoubleClick (const juce::MouseEvent& e) { if (isEnabled() && ! e.mods.isAltDown()) showEditor(); }
+void ValueControl::mouseDoubleClick (const juce::MouseEvent& e) 
+{
+    if (! isEnabled() || e.mods.isAltDown()) return;
+    if (details.resetsOnDoubleClick) changeOnce (details.initial); else showEditor();
+}
 
 void ValueControl::finishDrag (bool shouldKeep)
 {
@@ -184,8 +188,8 @@ void ValueControl::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseW
     {
         finishWheelEdit();
         wheelEdit = std::make_unique<WheelEdit> (*this);
-        wheelOwner = this;
         if (onBegin) onBegin();
+        wheelOwner = this;              // only now, as whoever begins a change ends every other one first
     }
 
     const double notches = WheelTurn (wheel).up * 4.0;
@@ -225,6 +229,7 @@ void ValueControl::showEditor()
     editor->setFont (fontFor (editorStyle()));
     editor->setJustification (juce::Justification::centred);
     editor->setText (text(), false);
+    offered = editor->getText();
     editor->selectAll();
     editor->onReturnKey = [this] { closeEditor (true); };
     editor->onEscapeKey = [this] { closeEditor (false); };
@@ -243,6 +248,7 @@ void ValueControl::showEditor()
 void ValueControl::closeEditor (bool shouldKeep)
 {
     if (editor == nullptr) return;
+    shouldKeep = shouldKeep && editor->getText() != offered;        // which may be rounded
     const auto typed = editor->getText().replace (juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92")), "-");
 
     if (shouldKeep)
@@ -277,6 +283,7 @@ Hint ValueControl::hintAt (juce::Point<int>, juce::ModifierKeys mods)
 {
     if (mods.isShiftDown() && ! dragging) return { details.name + ", " + text(), { { "Drag", "Fine" }, { "Wheel", "Fine" } } };
     if (mods.isAltDown() && ! dragging)   return { details.name + ", " + text(), { { "Click", "Reset" } } };
+    if (details.resetsOnDoubleClick)      return { details.name + ", " + text(), { { "Drag", "Change" }, { "Shift drag", "Fine" }, { "Double click", "Reset" }, { "Right click", "Menu" } } };
     return { details.name + ", " + text(), { { "Drag", "Change" }, { "Shift drag", "Fine" }, { "Double click", "Type" }, { "Alt click", "Reset" } } };
 }
 

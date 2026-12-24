@@ -27,6 +27,13 @@ public:
     /** Shows a clip in the editor for it, at what is heard of it, or else at this time in the song. */
     void openEditor (int clip, Ticks at) const;
 
+    /** Turns the selected clips into audio, on a new track or, without the effects, in place. */
+    void bounce (bool withEffects);
+
+    /** Two audio clips on different tracks can go over into each other, as in a DJ mix. */
+    bool canHandOver() const;
+    void handOver();
+
     /** The first and last tick covered by the selected clips. */
     std::optional<TimeRange> extent() const;
 

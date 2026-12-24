@@ -1,0 +1,19 @@
+device = epiano
+category = keys electric piano
+character = dirty hard thick
+genres = rage hiphop
+tags = reed distorted
+macro1 = Tone: epiano.treble -12dB..6dB, epiano.pickupPosition 70%..10%, epiano.level -7dB..-11dB
+macro3 = Shape: epiano.decay 50%..200%
+macro5 = Dirt: epiano.drive 2dB..28dB
+
+model = Reed
+hardness = 78%
+pickupPosition = 30%
+pickupDistance = 20%
+drive = 17dB
+velocity = 100%
+bass = 3dB
+treble = -3dB
+touch = 0%
+level = -8dB

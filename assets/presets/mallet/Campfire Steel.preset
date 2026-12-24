@@ -1,0 +1,22 @@
+chain
+category = pluck string
+character = woody clean plucky
+genres = pop hiphop
+note = C4
+tags = guitar acoustic
+macro1 = Tone: mallet.hardness 10%..100%, mallet.position 15%..92%
+macro4 = Space: reverb.mix 0%..50%
+macro5 = Body: mallet.body 0%..100%, mallet.noise 0%..100%, mallet.tone 15%..85%
+
+[mallet]
+model = Steel String
+hardness = 60%
+ring = Off
+release = 160ms
+position = 62%
+level = -5.4dB
+
+[reverb]
+mode = Room
+decay = 0.9s
+mix = 14%

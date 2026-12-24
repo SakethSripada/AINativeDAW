@@ -1,0 +1,13 @@
+device = reverb
+category = space ambient
+character = wide long airy
+tags = keys pad
+
+mode = Ambient
+decay = 8s
+shimmer = 90%
+shimmerPitch = Octave and fifth
+shimmerTone = 7kHz
+size = 150%
+mix = 55%
+output = 3.9dB

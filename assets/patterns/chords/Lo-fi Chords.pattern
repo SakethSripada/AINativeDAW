@@ -1,0 +1,9 @@
+kind = chords
+style = lofi lo-fi chill study
+tempo = 80
+swing = 42%
+sound = Drowned Tines
+key = C
+chords = Fmaj7 Em7 Dm7 Cmaj7
+
+[E3 A3 C4 G4]@1:1.7v64 [E3 A3 C4]@3.25:1.2v54 | [D3 G3 B3 E4]@1:1.7v64 [D3 G3 B3]@3.25:1.2v54 | [F3 A3 C4 E4]@1:1.7v64 [F3 A3 C4]@3.25:1.2v54 | [E3 G3 B3 D4]@1:1.7v64 [E3 G3 B3]@3.25:1.2v54

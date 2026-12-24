@@ -1,0 +1,22 @@
+chain
+category = strings plucked
+character = deep dark long
+genres = film drill
+note = C3
+tags = koto zither
+macro1 = Tone: mallet.hardness 5%..95%, mallet.tone 20%..85%
+macro3 = Shape: mallet.decay 80%..350%
+macro4 = Space: reverb.mix 0%..70%
+
+[mallet]
+model = Long Zither
+hardness = 45%
+position = 20%
+decay = 200%
+tone = 38%
+level = -8.4dB
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 26%

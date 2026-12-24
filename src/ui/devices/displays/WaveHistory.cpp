@@ -3,23 +3,17 @@
 
 namespace daw::ui
 {
-void WaveHistory::connect (bool shouldListen)
+WaveHistory::WaveHistory (ShownDevice& d, Options o)
+    : DeviceDisplay (d), options (o), waves ([&d] { auto* source = d.processor<dsp::HasWaves>(); return source != nullptr ? &source->waveTap() : nullptr; })
 {
-    // Undo can replace a device, and the tap of the old one went with it.
-    auto* waves = device.processor<dsp::HasWaves>();
-    auto* existing = waves != nullptr ? &waves->waveTap() : nullptr;
-    if (tap == existing && tap != nullptr && ! shouldListen) tap->setActive (false);
-    tap = shouldListen ? existing : nullptr;
-    if (tap != nullptr && ! tap->isActive()) tap->setActive (true);
 }
 
 void WaveHistory::resized()
 {
     DeviceDisplay::resized();
-    columns.assign ((std::size_t) juce::jmax (1, juce::roundToInt ((float) getWidth() / columnWidth)), {});
-    next = 0;
-    numInColumn = 0;
-    quietColumns = (int) columns.size();
+    const auto count = (std::size_t) juce::jmax (1, juce::roundToInt ((float) getWidth() / columnWidth));
+    if (columns.empty()) quietColumns = (int) count;
+    keepNewest (columns, next, count);
 }
 
 /** False if nothing is left to see, so that a silent device draws nothing. */
@@ -46,23 +40,17 @@ bool WaveHistory::finishColumn()
 
 bool WaveHistory::read()
 {
-    if (tap == nullptr || columns.empty()) return false;
+    if (columns.empty()) return false;
 
     const int perColumn = juce::jmax (1, juce::roundToInt (device.sampleRate() * seconds / (double) columns.size()));
     const float gain = inputGain();
     bool hasNew = false;
-    frames.resize (4096);
 
-    while (const auto count = tap->take (frames))
+    for (auto& frame : waves.take())
     {
-        for (std::size_t i = 0; i < count; ++i)
-        {
-            current.before.add (frames[i].left * gain);
-            current.after.add (frames[i].right);
-            if (++numInColumn >= perColumn) hasNew = finishColumn() || hasNew;
-        }
-
-        if (count < frames.size()) break;
+        current.before.add (frame.left * gain);
+        current.after.add (frame.right);
+        if (++numInColumn >= perColumn) hasNew = finishColumn() || hasNew;
     }
 
     return hasNew;
@@ -70,7 +58,6 @@ bool WaveHistory::read()
 
 void WaveHistory::refresh()
 {
-    connect (true);
     if (read()) repaint();
     DeviceDisplay::refresh();
 }
@@ -104,15 +91,27 @@ void WaveHistory::draw (juce::Graphics& g)
             const float top = juce::jmax (0.0f, middle() - heightOf (r.high)), bottom = juce::jmin (height, middle() - heightOf (r.low));
             return juce::Rectangle<float> (x, top, columnWidth, juce::jmax (0.0f, bottom - top));
         };
-        if (c.before.peak() > 0.002f) before.addWithoutMerging (bar (c.before));
-        if (c.after.peak() > 0.002f) after.addWithoutMerging (bar (c.after));
+        // What was there before only shows above and below what is left, so only that is filled.
+        const bool isLeft = c.after.peak() > 0.002f;
+        const auto left = bar (c.after);
+        if (isLeft) after.addWithoutMerging (left);
+        if (c.before.peak() > 0.002f)
+        {
+            const auto was = bar (c.before);
+            if (! isLeft) before.addWithoutMerging (was);
+            else
+            {
+                if (was.getY() < left.getY()) before.addWithoutMerging (was.withBottom (left.getY()));
+                if (was.getBottom() > left.getBottom()) before.addWithoutMerging (was.withTop (left.getBottom()));
+            }
+        }
 
         const float y = zero - juce::jlimit (-options.mostDb, options.mostDb, c.change) * perDb;
         if (i == 0) line.startNewSubPath (x, y);
         else        line.lineTo (x + 0.5f * columnWidth, y);
     }
 
-    g.setColour (color::thumb);
+    g.setColour (options.beforeColor);
     g.fillRectList (before);
     g.setColour (device.color().withMultipliedAlpha (0.8f));
     g.fillRectList (after);

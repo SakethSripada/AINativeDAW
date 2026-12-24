@@ -76,10 +76,10 @@ void NotesCanvas::paintGrid (juce::Graphics& g, juce::Rectangle<int> visible) co
     }
 
     if (shown().pattern() == 0) return;
-    const int end = state.axis.pixelAt (shown().end());
+    const int end = state.axis.pixelAt (shown().playedTo());
     g.setColour (color::ground.withAlpha (0.55f));
-    g.fillRect (visible.withLeft (juce::jmax (visible.getX(), end)));
-    if (shown().end() != shown().length())
+    g.fillRect (visible.withLeft (juce::jlimit (visible.getX(), visible.getRight(), end)));
+    if (shown().playedTo() != shown().length())
     {
         g.setColour (color::outline);
         g.fillRect (end, visible.getY(), 1, visible.getHeight());
@@ -157,7 +157,8 @@ void NotesCanvas::paintNotes (juce::Graphics& g, juce::Rectangle<int> visible) c
         if (! state.rows.isShown (n.pitch)) continue;
         const auto look = state.motion.isMoving() ? state.motion.of (placeOf (n)) : std::nullopt;
         const auto area = look ? areaOf (*look) : areaOf (n);
-        if (! area.intersects (clip)) continue;
+        // A few dragged notes are far apart, and most notes between them stay as they are.
+        if (! area.intersects (clip) || ! g.clipRegionIntersects (area.getSmallestIntegerContainer().expanded (2))) continue;
         const auto key = shown().keyOf (n);
         const bool isSelected = workspace.selection.hasNote (key);
 
@@ -166,7 +167,7 @@ void NotesCanvas::paintNotes (juce::Graphics& g, juce::Rectangle<int> visible) c
         if (look && look->alpha < 1.0) { drawFading (area, c, look->alpha); continue; }
         drawNote (g, area, c, isSelected);
 
-        if (area.getWidth() >= 30.0f && area.getHeight() >= 10.0f)
+        if (area.getWidth() >= 28.0f && area.getHeight() >= 10.0f)
         {
             // The name stays in view while a long note scrolls past the edge.
             g.setColour (n.mute && ! isSelected ? color::mutedName : color::ink);
@@ -292,6 +293,13 @@ void NotesCanvas::repaintNote (const Note& n, int margin)
     if (state.rows.isShown (n.pitch)) repaint (areaOf (n).getSmallestIntegerContainer().expanded (margin));
 }
 
+/** Many small areas cost more than one around them. */
+void NotesCanvas::repaintAll (const std::vector<juce::Rectangle<int>>& areas)
+{
+    if (areas.size() <= 48) for (const auto& area : areas) repaint (area);
+    else                    repaint (std::accumulate (areas.begin() + 1, areas.end(), areas.front(), [] (auto a, auto& b) { return a.getUnion (b); }));
+}
+
 /** Goes on with the notes that aren't at their places yet, and marks those that look different. */
 void NotesCanvas::moveNotes (double seconds)
 {
@@ -310,24 +318,22 @@ void NotesCanvas::moveNotes (double seconds)
         return true;
     });
 
-    // Many small areas cost more than one around them.
-    if (areas.size() <= 48) for (const auto& area : areas) repaint (area);
-    else                    repaint (std::accumulate (areas.begin() + 1, areas.end(), areas.front(), [] (auto a, auto& b) { return a.getUnion (b); }));
+    repaintAll (areas);
 }
 
 juce::Range<int> NotesCanvas::notesChanged()
 {
-    Drawn now { shown().pattern(), shown().track(), shown().length(), shown().end(), notes() };
+    Drawn now { shown().pattern(), shown().track(), shown().length(), shown().playedTo(), notes() };
     for (auto& n : now.notes) now.selected.push_back (shown().isSelected (n));
-    if (const auto* p = shown().item()) now.others = p->notes;
-    now.others.erase (now.track);
+    if (const auto* p = shown().item())
+        for (auto& lane : p->notes) if (lane.first != now.track) now.others.insert (lane);
 
     const auto before = std::exchange (drawn, std::move (now));
     const bool wasMoving = state.motion.isMoving(), isSame = before.pattern == drawn.pattern && before.track == drawn.track;
     if (! isSame) state.motion.clear();
     else if (before.notes != drawn.notes) state.motion.change (before.notes, drawn.notes, state.rows, workspace.session.isInGesture());
 
-    if (! isSame || before.length != drawn.length || before.end != drawn.end || before.others != drawn.others || before.notes.empty() != drawn.notes.empty()
+    if (! isSame || before.length != drawn.length || before.playedTo != drawn.playedTo || before.others != drawn.others || before.notes.empty() != drawn.notes.empty()
          || (wasMoving && ! state.motion.isMoving()))
     {
         repaint();
@@ -335,11 +341,12 @@ juce::Range<int> NotesCanvas::notesChanged()
     }
 
     juce::Range<int> width;
+    std::vector<juce::Rectangle<int>> areas;
     const auto mark = [&] (const Note& n)
     {
-        repaintNote (n);
-        const auto area = areaOf (n).getSmallestIntegerContainer().expanded (2).getHorizontalRange();
-        width = width.isEmpty() ? area : width.getUnionWith (area);
+        const auto area = areaOf (n).getSmallestIntegerContainer().expanded (2);
+        if (state.rows.isShown (n.pitch)) areas.push_back (area);
+        width = width.isEmpty() ? area.getHorizontalRange() : width.getUnionWith (area.getHorizontalRange());
     };
 
     std::size_t a = 0, b = 0;
@@ -356,7 +363,8 @@ juce::Range<int> NotesCanvas::notesChanged()
         }
     }
 
-    if (! width.isEmpty()) state.motion.each ([&] (const NoteMotion::Look& l) { repaint (areaOf (l).getSmallestIntegerContainer().expanded (2)); });
+    if (! width.isEmpty()) state.motion.each ([&] (const NoteMotion::Look& l) { areas.push_back (areaOf (l).getSmallestIntegerContainer().expanded (2)); });
+    repaintAll (areas);
     return width;
 }
 
@@ -371,9 +379,12 @@ void NotesCanvas::setMarquee (juce::Rectangle<int> area)
 void NotesCanvas::setOrigins (NoteList list)
 {
     if (list == origins) return;
-    for (auto& n : origins) repaintNote (n);
+    std::vector<juce::Rectangle<int>> areas;
+    const auto mark = [&] { for (auto& n : origins) if (state.rows.isShown (n.pitch)) areas.push_back (areaOf (n).getSmallestIntegerContainer().expanded (2)); };
+    mark();
     origins = std::move (list);
-    for (auto& n : origins) repaintNote (n);
+    mark();
+    repaintAll (areas);
 }
 
 juce::Rectangle<int> NotesCanvas::areaOf (const std::pair<Place, Place>& line) const

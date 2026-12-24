@@ -1,0 +1,10 @@
+device = convolution
+category = space spring
+character = vintage metallic long
+tags = drum dub
+
+space = Long Spring
+lowCut = 300Hz
+highGain = 3dB
+mix = 38%
+output = 3.7dB

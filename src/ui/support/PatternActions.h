@@ -14,6 +14,11 @@ public:
     bool canPerform (Action) const;
     void perform (Action, juce::Component& owner);
 
+    /** Beats, bass lines, chords and melodies that are there already, by kind. The chosen one goes to the bar
+        that has this time in it: on the selected track if it suits that, or else on a new one. */
+    juce::PopupMenu readyMenu (Ticks at);
+    void useReady (const std::string& name, Ticks at);
+
 private:
     Workspace& workspace;
     void duplicate (const PatternItem&);

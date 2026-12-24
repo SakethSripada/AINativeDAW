@@ -1,13 +1,15 @@
 #include "AudioView.h"
-#include "audio/FileAnalysis.h"
 #include "commands/Properties.h"
-#include "ui/theme/Surface.h"
+#include "ui/audio/MashupPanel.h"
+#include "model/Clips.h"
+#include "ui/support/BusyCursor.h"
 
 namespace daw::ui
 {
 namespace
 {
-constexpr int knobWidth = 74, knobRow = 88;
+constexpr int rulerHeight = 24, knobWidth = 62, actionRow = 32, knobRow = 76, shortestWave = 60;
+constexpr int automaticId = 1;                          // the materials follow
 
 /** As fine as the project stores it from here. */
 double rounded (double v, commands::Unit unit)
@@ -39,51 +41,56 @@ juce::NormalisableRange<double> rangeAround (double low, double middle, double h
 }
 }
 
-AudioView::AudioView (Workspace& w) : wave (w), workspace (w)
+AudioView::AudioView (Workspace& w) : state (w), wave (state), workspace (w), header (state), ruler (wave)
 {
     using commands::Unit;
     setOpaque (true);
     setTitle ("Audio");
-    for (auto* c : std::initializer_list<juce::Component*> { &follow, &loop, &reverse, &keepPitch, &fit, &lead, &chop, &replace }) addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<juce::Component*> { &header, &toolRow, &stretch, &loop, &reverse, &normalize, &keepPitch, &ruler, &wave }) addAndMakeVisible (c);
 
-    add ("gain",    Unit::decibels,       "Gain",       rangeAround (-60, -6, 24), 0, false);
-    add ("pitch",   Unit::semitones,      "Pitch",      { -24, 24 }, 0, true);
-    add ("speed",   Unit::percent,        "Speed",      rangeAround (25, 100, 400), 100, true);
-    add ("tempo",   Unit::beatsPerMinute, "File tempo", rangeAround (20, 120, 400), 120, false);
-    add ("fadeIn",  Unit::milliseconds,   "Fade in",    rangeAround (0, 400, 5000), 0, false);
-    add ("fadeOut", Unit::milliseconds,   "Fade out",   rangeAround (0, 400, 5000), 0, false);
+    toolRow.add (tools,  { .group = 0, .importance = 7 });
+    toolRow.add (grid,   { .group = 1, .importance = 6 });
+    toolRow.add (follow, { .group = 2, .importance = 5 });
+    toolRow.add (fit,    { .group = 2, .importance = 4 });
+    toolRow.add (lead,   { .group = 2, .importance = 3 });
+    toolRow.add (chop,   { .group = 2, .importance = 2 });
+    toolRow.add (mix,    { .group = 2, .importance = 1 });
+    grid.setIcon (Icon::magnet);
 
-    const auto toggles = [this] (Button& button, const char* property)
+    add ("gain",    Unit::decibels,     "Gain",     rangeAround (-60, -6, 24), 0, false);
+    add ("pitch",   Unit::semitones,    "Pitch",    { -24, 24 }, 0, true);
+    add ("speed",   Unit::percent,      "Speed",    rangeAround (25, 100, 400), 100, true);
+    add ("fadeIn",  Unit::milliseconds, "Fade in",  rangeAround (0, 400, 5000), 0, false);
+    add ("fadeOut", Unit::milliseconds, "Fade out", rangeAround (0, 400, 5000), 0, false);
+    connectButtons();
+
+    std::vector<Dropdown::Item> grids { { snapOffId, "Off" }, { adaptiveId, "Adaptive" } };
+    for (auto& g : gridChoices (workspace.scene.bar())) if (g.ticks <= workspace.scene.bar()) grids.push_back ({ (int) g.ticks, g.name, {}, grids.size() == 2 });
+    grid.setItems (std::move (grids));
+    grid.setSelected (gridId (state.grid));
+    grid.onChange = [this] (int id) { setGrid (gridOf (id)); };
+    tools.onChange = [this] (int i) { workspace.setTool (i == 1 ? Tool::slice : Tool::pointer); };
+
+    wave.onMoved = [this] { ruler.repaint(); };
+    wave.onPlayhead = [this] (int x) { ruler.setPlayhead (x); };
+    wave.onAnalyzed = [this] { header.update(); updateStretch(); };
+    wave.extendMenu = [this] (juce::PopupMenu& menu)
     {
-        button.onClick = [this, &button, property]
-        {
-            if (const auto* clip = clipIn (workspace)) workspace.setProperty ({ Kind::clip, clip->number }, property, button.getToggleState() ? "off" : "on");
-        };
+        for (auto* b : { &fit, &lead, &chop, &reverse, &normalize })
+            menu.addItem (b->getName(), true, b->getToggleState(), [b] { b->onClick(); });
+        menu.addItem ("Split into tones and hits", [this] { runOnClip ("Split clip", "audio.split", ", into=hits"); });
+        menu.addItem ("Split into center and sides", [this] { runOnClip ("Split clip", "audio.split", ", into=center"); });
+        menu.addItem ("Bounce with the effects of the track", [this] { runOnClip ("Bounce clip", "clip.bounce"); });
+        menu.addItem ("Make a new file of this clip", [this] { runOnClip ("Bounce clip", "clip.bounce", ", effects=off"); });
+        menu.addSeparator();
+        menu.addItem ("Show the whole file", [this] { wave.showWhole(); });
+        menu.addItem ("Show the part that plays", [this] { wave.zoomToPart(); });
     };
-
-    toggles (follow, "follow");
-    toggles (loop, "loop");
-    toggles (reverse, "reverse");
-    toggles (keepPitch, "keepPitch");
-    const auto runs = [this] (Button& button, const char* label, const char* command)
-    {
-        button.onClick = [this, label, command]
-        {
-            if (const auto* clip = clipIn (workspace)) workspace.run (label, command + ("(" + toJuce (Ref { Kind::clip, clip->number }.toString()) + ")"));
-        };
-    };
-
-    fit.setTooltip ("Match the song\t\nFinds the beat and the key of this clip and brings both to the song's");
-    lead.setTooltip ("Lead the song\t\nGives the song the tempo and the key of this clip");
-    chop.setTooltip ("Chop\t\nCuts the clip at its hits and puts each slice on its own key, on a new track");
-    runs (fit, "Match song", "audio.fit");
-    runs (lead, "Lead song", "audio.lead");
-    runs (chop, "Chop clip", "audio.chop");
-    replace.onClick = [this] { chooseFile(); };
-    addAndMakeVisible (wave);
+    header.onReplace = [this] { chooseFile(); };
 
     workspace.addListener (this);
     workspace.selection.addListener (this);
+    toolChanged();
     update();
 }
 
@@ -93,10 +100,76 @@ AudioView::~AudioView()
     workspace.removeListener (this);
 }
 
-const ClipItem* AudioView::clipIn (const Workspace& w)
+void AudioView::setGrid (Ticks ticks)
 {
-    const auto* clip = w.scene.clip (w.target().clip);
-    return clip != nullptr && clip->audio ? clip : nullptr;
+    state.grid = ticks;
+    grid.setSelected (gridId (ticks));
+    wave.repaint();
+}
+
+bool AudioView::canPerform (Action a) const
+{
+    switch (a)
+    {
+        case Action::zoomIn:
+        case Action::zoomOut:
+        case Action::zoomToFit:
+        case Action::zoomToSelection:
+        case Action::finerGrid:
+        case Action::coarserGrid:   return ! state.file.empty();
+        default:                    return false;
+    }
+}
+
+void AudioView::performAction (Action a)
+{
+    switch (a)
+    {
+        case Action::zoomIn:
+        case Action::zoomOut:           return wave.timeline.zoomAround (wave.getWidth() / 2.0, a == Action::zoomIn ? 1.5 : 1.0 / 1.5);
+        case Action::zoomToFit:         return wave.showWhole();
+        case Action::zoomToSelection:   return wave.zoomToPart();
+        case Action::finerGrid:
+        case Action::coarserGrid:       return setGrid (steppedGrid (state.step(), a == Action::finerGrid, workspace.scene.bar()));
+        default:                        return;
+    }
+}
+
+void AudioView::connectButtons()
+{
+    for (auto [button, property] : { std::pair (&follow, "follow"), std::pair (&loop, "loop"), std::pair (&reverse, "reverse"), std::pair (&keepPitch, "keepPitch") })
+        button->onClick = [this, button = button, property = property]
+        {
+            if (state.item() != nullptr) workspace.setProperty ({ Kind::clip, state.clip }, property, button->getToggleState() ? "off" : "on");
+        };
+
+    fit.onClick = [this] { runOnClip ("Fit to the song", "audio.fit"); };
+    lead.onClick = [this] { runOnClip ("Song follows clip", "audio.lead"); };
+    chop.onClick = [this] { runOnClip ("Cut into pads", "audio.chop"); };
+    normalize.onClick = [this] { runOnClip ("Normalize", "audio.normalize"); };
+
+    mix.onClick = [this] { showMashup (workspace, *this); };
+    mix.setTooltip ("Mix songs\t\nPuts songs or loops on tracks in one tempo and key, together or one after another");
+    follow.setTooltip ("Follow the song's tempo\t\nStretches the file so that its beats stay on the beats of the song");
+    fit.setTooltip ("Fit to the song\t\nFinds the beat and the key of this clip and brings both to the song's");
+    lead.setTooltip ("Song follows this\t\nGives the song the tempo, the bars and the key of this clip");
+    chop.setTooltip ("Cut into pads\t\nCuts the clip at its hits and puts each piece on its own key, on a new track");
+    normalize.setTooltip ("Normalize\t\nSets the gain so that the loudest moment is just below the limit");
+    reverse.setTooltip ("Reverse\t\nPlays the clip backward");
+    loop.setTooltip ("Loop\t\nStarts again at the end, for as long as the clip lasts");
+
+    stretch.onChange = [this] (int id)
+    {
+        constexpr const char* names[] = { "auto", "drums", "voice", "song" };
+        workspace.setProperty ({ Kind::clip, state.clip }, "stretch", names[id - automaticId]);
+    };
+}
+
+void AudioView::runOnClip (const char* label, const char* command, const char* arguments)
+{
+    if (state.item() == nullptr) return;
+    const BusyCursor busy;
+    workspace.run (label, juce::String (command) + "(" + toJuce (Ref { Kind::clip, state.clip }.toString()) + arguments + ")");
 }
 
 void AudioView::add (const char* property, commands::Unit unit, juce::String name, juce::NormalisableRange<double> range, double initial, bool startsInMiddle)
@@ -108,10 +181,19 @@ void AudioView::add (const char* property, commands::Unit unit, juce::String nam
     s.knob.onEnd = [this] (bool shouldKeep) { if (change) { if (shouldKeep) change->commit(); change.reset(); } };
     s.knob.onChange = [this, &s] (double v)
     {
-        const auto* clip = clipIn (workspace);
-        if (clip == nullptr || ! change) return;
-        if (const auto done = change->update ({ { { Kind::clip, clip->number }, s.property, commands::printNumber (rounded (v, s.unit), s.unit) } }); ! done) workspace.report (done.error());
+        if (state.item() == nullptr || ! change) return;
+        if (const auto done = change->update ({ { { Kind::clip, state.clip }, s.property, commands::printNumber (rounded (v, s.unit), s.unit) } }); ! done) workspace.report (done.error());
     };
+}
+
+/** Takes back what a knob or the tempo is just being turned to. */
+bool AudioView::keyPressed (const juce::KeyPress& key)
+{
+    if (key != juce::KeyPress::escapeKey || (! change && ! header.isChanging())) return false;
+    change.reset();
+    header.cancelChange();
+    update();
+    return true;
 }
 
 Knob& AudioView::knob (juce::StringRef property)
@@ -126,43 +208,45 @@ Button& AudioView::toggle (juce::StringRef property)
 
 void AudioView::update()
 {
-    const auto* clip = clipIn (workspace);
-    if (clip == nullptr) return;
-    if (isShowing()) audio::analyzeSoon (clip->audio->file);       // so that matching it doesn't have to wait
+    wave.clipChanged();
+    const auto* clip = state.item();
+    if (clip == nullptr || ! clip->audio) return;
     const auto& project = workspace.session.project();
     const Ref ref { Kind::clip, clip->number };
 
     if (const auto* track = workspace.scene.track (clip->owner); track != nullptr && std::exchange (arcColor, track->color) != track->color)
         for (auto& s : settings) s->knob.setArcColor (track->color);
 
-    const auto valueOf = [&] (const char* name) -> std::string
-    {
-        const auto property = commands::findProperty (project, ref, name);
-        return property ? property->get (project, ref) : std::string();
-    };
-
     for (auto& s : settings)
-        s->knob.setValue (juce::String (valueOf (s->property)).getDoubleValue());
+        if (const auto property = commands::findProperty (project, ref, s->property)) s->knob.setValue (juce::String (property->get (project, ref)).getDoubleValue());
 
-    const bool isFollowing = valueOf ("follow") == "on";
-    follow.setToggleState (isFollowing, juce::dontSendNotification);
-    loop.setToggleState (valueOf ("loop") == "on", juce::dontSendNotification);
-    reverse.setToggleState (valueOf ("reverse") == "on", juce::dontSendNotification);
-    keepPitch.setToggleState (isFollowing || valueOf ("keepPitch") == "on", juce::dontSendNotification);
-    keepPitch.setEnabled (! isFollowing);
-    keepPitch.setReasonWhenDisabled ("The pitch is always kept while the clip follows the song's tempo");
+    const auto& r = state.reading;
+    follow.setToggleState (r.followsTempo, juce::dontSendNotification);
+    loop.setToggleState (r.loops, juce::dontSendNotification);
+    reverse.setToggleState (r.reversed, juce::dontSendNotification);
+    keepPitch.setToggleState (r.followsTempo || r.keepsPitch, juce::dontSendNotification);
+    for (auto* c : std::initializer_list<juce::Component*> { &knob ("speed"), &keepPitch }) c->setVisible (! r.followsTempo);       // the song decides then
 
-    // Only one of the two does anything, so only that one is shown.
-    knob ("speed").setVisible (! isFollowing);
-    knob ("tempo").setVisible (isFollowing);
-    wave.setClip (clip);
+    header.update();
+    updateStretch();
     resized();
     repaint();
 }
 
+void AudioView::updateStretch()
+{
+    const auto found = daw::clips::find (workspace.session.project(), state.clip);
+    if (found.audio == nullptr) return;
+    const auto material = daw::audioclips::materialOf (*found.audio);
+    constexpr const char* names[] = { "drums", "voice", "song" };
+    const auto automatic = "Automatic" + (state.analysis != nullptr ? " (" + juce::String (names[(int) state.analysis->material]) + ")" : juce::String());
+    stretch.setItems ({ { automaticId, automatic }, { automaticId + 1, "Drums", {}, true }, { automaticId + 2, "Voice" }, { automaticId + 3, "Whole song" } });
+    stretch.setSelected (material ? automaticId + 1 + (int) *material : automaticId);
+}
+
 void AudioView::chooseFile()
 {
-    const auto* clip = clipIn (workspace);
+    const auto* clip = state.item();
     if (clip == nullptr) return;
     chooser = std::make_unique<juce::FileChooser> ("Use another file", clip->audio->file, "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
@@ -176,51 +260,54 @@ void AudioView::chooseFile()
 void AudioView::resized()
 {
     auto area = getLocalBounds();
-    auto header = area.removeFromTop (size::toolbar).reduced (size::inset, 0);
-    for (auto* b : { &replace, &keepPitch, &reverse, &loop, &follow })
-    {
-        b->setBounds (header.removeFromRight (b->idealWidth()).withSizeKeepingCentre (b->idealWidth(), size::controlHeight));
-        header.removeFromRight (size::gap);
-    }
+    header.setBounds (area.removeFromTop (size::toolbar));
 
-    title = header;
-
-    auto row = area.removeFromTop (knobRow).reduced (size::inset, 0);
-    auto actions = row.withTrimmedTop (16).withHeight (size::controlHeight);
-    for (auto* b : { &chop, &lead, &fit })
+    const auto place = [] (juce::Rectangle<int>& row, juce::Component& c, int width, int gap)
     {
-        b->setBounds (actions.removeFromRight (b->idealWidth()));
-        actions.removeFromRight (size::gap);
-    }
-    row.setRight (actions.getRight());
+        c.setBounds (row.removeFromLeft (width).withSizeKeepingCentre (width, size::controlHeight));
+        row.removeFromLeft (gap);
+    };
+
+    toolRow.setBounds (area.removeFromTop (actionRow).reduced (size::inset, 0));
+
+    // Without room for the waveform there would be nothing to edit, so the knobs go first.
+    const bool showsKnobs = area.getHeight() >= knobRow + rulerHeight + shortestWave;
+    auto row = showsKnobs ? area.removeFromTop (knobRow).reduced (size::inset, 0) : juce::Rectangle<int>();
 
     for (auto& s : settings)
     {
-        if (! s->knob.isVisible()) continue;
-        auto cell = row.removeFromLeft (knobWidth).withTrimmedTop (8);
+        const bool isShown = showsKnobs && ! (s->property == std::string_view ("speed") && state.reading.followsTempo);
+        s->knob.setVisible (isShown);
+        if (! isShown) continue;
+        auto cell = row.removeFromLeft (knobWidth).withTrimmedTop (4);
         s->knob.setBounds (cell.removeFromTop (40).withSizeKeepingCentre (40, 40));
         s->label = cell.removeFromTop (15);
         s->value = cell.removeFromTop (13);
     }
 
-    wave.setBounds (area.reduced (size::inset, 8));
-    wave.setVisible (wave.getHeight() > 16);
+    row.removeFromLeft (size::groupGap);
+    auto top = row.withTrimmedTop (10).withHeight (size::controlHeight);
+    auto below = top.translated (0, size::controlHeight + size::relatedGap);
+    for (auto* c : std::initializer_list<juce::Component*> { &stretch, &loop, &reverse, &normalize }) c->setVisible (showsKnobs);
+    keepPitch.setVisible (showsKnobs && ! state.reading.followsTempo);
+    stretchLabel = top.removeFromLeft (52);
+    place (top, stretch, 128, size::relatedGap);
+    if (keepPitch.isVisible()) place (top, keepPitch, keepPitch.idealWidth(), size::relatedGap);
+    for (auto* b : { &loop, &reverse, &normalize }) place (below, *b, b->idealWidth(), size::relatedGap);
+
+    ruler.setBounds (area.removeFromTop (rulerHeight));
+    wave.setBounds (area);
 }
 
 void AudioView::paint (juce::Graphics& g)
 {
     g.fillAll (color::panel);
-    g.setColour (color::raised);
-    g.fillRect (getLocalBounds().removeFromTop (size::toolbar));
-    const auto* clip = clipIn (workspace);
-    if (clip == nullptr) return;
 
-    auto line = title;
-    const int nameWidth = juce::jmin (line.getWidth(), (int) textWidth (clip->audio->name, TextStyle::strong) + 12);
-    g.setColour (color::text);
-    drawText (g, clip->audio->name, TextStyle::strong, line.removeFromLeft (nameWidth));
-    g.setColour (color::text2);
-    if (line.getWidth() > 60) drawText (g, clip->audio->file.getFullPathName(), TextStyle::body, line);
+    if (stretch.isVisible())
+    {
+        g.setColour (color::text2);
+        drawText (g, "Stretch", TextStyle::body, stretchLabel);
+    }
 
     for (auto& s : settings)
         if (s->knob.isVisible())

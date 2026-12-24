@@ -1,0 +1,13 @@
+device = character
+category = dynamics crush
+character = thick warm
+tags = mix
+
+model = Variable Mu
+threshold = -46dB
+ratio = 20:1
+attackTime = 10%
+releaseTime = 15%
+color = 80%
+mix = 45%
+output = 1.2dB

@@ -1,0 +1,14 @@
+device = resonance
+category = tone cut
+character = clean
+tags = vocal
+
+depth = 100%
+tolerance = 0dB
+lowEdge = 100Hz
+highEdge = 1.6kHz
+detail = Medium
+focus = 100%
+focusFreq = 450Hz
+maxCut = 24dB
+output = 0.8dB

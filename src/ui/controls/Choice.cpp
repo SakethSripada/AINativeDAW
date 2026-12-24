@@ -10,7 +10,13 @@ Segmented::Segmented (juce::String name, std::vector<Option> o) : options (std::
 int Segmented::widthOf (const Option& o) const
 {
     const int text = o.label.isEmpty() ? 0 : juce::roundToInt (textWidth (o.label, TextStyle::strong));
-    return 16 + text + (o.icon != Icon::none ? 13 : 0);
+    const int needed = 16 + text + (o.icon != Icon::none ? 13 : 0);
+    if (! fillsWidth) return needed;
+
+    int all = 0;
+    for (auto& other : options) all += 16 + (other.label.isEmpty() ? 0 : juce::roundToInt (textWidth (other.label, TextStyle::strong))) + (other.icon != Icon::none ? 13 : 0);
+    const int left = getWidth() - 4 - ((int) options.size() - 1) - all, place = (int) (&o - options.data()), count = (int) options.size();
+    return needed + (place + 1) * left / count - place * left / count;
 }
 
 int Segmented::idealWidth() const
@@ -49,7 +55,7 @@ void Segmented::paint (juce::Graphics& g)
 
         const auto flat = cell.toFloat().withTrimmedBottom (1.0f);
         if (i == selected && ! isEnabled()) fillRounded (g, flat, color::onButOff (color::on), size::radiusNote);
-        else if (i == selected)             drawRaised (g, cell.toFloat(), isQuiet ? shade::face : shade::onFace, size::radiusNote);
+        else if (i == selected)             drawRaised (g, cell.toFloat(), isQuiet ? shade::face : chosenFace, size::radiusNote);
         else if (i == hovered)              fillRounded (g, flat, color::control, size::radiusNote);
 
         g.setColour (i == selected ? (isQuiet && isEnabled() ? color::text : color::ink) : ! isEnabled() ? color::textOff : i == hovered ? color::text : color::text2);
@@ -62,9 +68,28 @@ void Segmented::paint (juce::Graphics& g)
 void Segmented::mouseDown (const juce::MouseEvent& e)
 {
     const int index = optionAt (e.x);
-    if (index == selected || ! isEnabled()) return;
+    if (index != selected && isEnabled()) choose (index);
+}
+
+void Segmented::choose (int index)
+{
     setSelected (index);
     if (onChange) onChange (index);
+}
+
+void Segmented::addTo (juce::PopupMenu& menu)
+{
+    juce::PopupMenu choices;
+    for (int i = 0; auto& o : options)
+    {
+        juce::PopupMenu::Item row (o.name);
+        row.setTicked (i == selected).setAction ([safe = juce::Component::SafePointer (this), i] { if (safe != nullptr) safe->choose (i); });
+        row.shortcutKeyDescription = o.shortcut;
+        choices.addItem (std::move (row));
+        ++i;
+    }
+
+    menu.addSubMenu (getTitle(), choices, isEnabled());
 }
 
 void Segmented::mouseMove (const juce::MouseEvent& e)
@@ -74,6 +99,7 @@ void Segmented::mouseMove (const juce::MouseEvent& e)
 
 juce::String Segmented::getTooltip()
 {
+    if (! isEnabled() && reason.isNotEmpty()) return getTitle() + "\n" + reason;
     if (hovered < 0 || options[(std::size_t) hovered].label.isNotEmpty()) return {};
     const auto& o = options[(std::size_t) hovered];
     return o.name + (o.shortcut.isEmpty() ? "" : "\t" + o.shortcut);
@@ -81,6 +107,7 @@ juce::String Segmented::getTooltip()
 
 Hint Segmented::hintAt (juce::Point<int> p, juce::ModifierKeys)
 {
+    if (! isEnabled() && reason.isNotEmpty()) return { getTitle() + ": " + reason, {} };
     const auto& o = options[(std::size_t) optionAt (p.x)];
     Hint hint { o.name, { { "Click", "Choose" } } };
     if (o.shortcut.isNotEmpty()) hint.actions.push_back ({ o.shortcut, "Shortcut" });
@@ -103,7 +130,13 @@ const Dropdown::Item* Dropdown::current() const
     return nullptr;
 }
 
-void Dropdown::setItems (std::vector<Item> i)       { if (i != items) { items = std::move (i); repaint(); } }
+void Dropdown::setItems (std::vector<Item> i)
+{
+    if (items == i) return;         // set again with every step of a drag in an editor
+    items = std::move (i);
+    repaint();
+}
+
 void Dropdown::setSelected (int id)                 { if (std::exchange (selected, id) != id) repaint(); }
 
 juce::String Dropdown::shownText() const
@@ -131,6 +164,13 @@ void Dropdown::paint (juce::Graphics& g)
     drawIcon (g, Icon::chevronDown, content.removeFromRight (12).toFloat(), 12.0f);
     content.removeFromRight (4);
 
+    if (icon != Icon::none)
+    {
+        g.setColour (isOpen ? color::ink : isEnabled() ? color::text2 : color::textOff);
+        drawIcon (g, icon, content.removeFromLeft (14).toFloat(), 13.0f);
+        content.removeFromLeft (6);
+    }
+
     g.setColour (! isEnabled() ? color::textOff : isOpen ? color::ink : color::text);
     if (current() != nullptr) drawText (g, shownText(), style(), content);
     else if (textWhenNone.isNotEmpty())
@@ -149,16 +189,23 @@ bool Dropdown::keyPressed (const juce::KeyPress& key)
     return true;
 }
 
-void Dropdown::open()
+int Dropdown::idealWidth() const
 {
-    juce::PopupMenu menu;
+    float text = textWidth (textWhenNone, TextStyle::body);
+    for (auto& i : items) text = juce::jmax (text, textWidth (i.text, style()));
+    return juce::roundToInt (std::ceil (text)) + widthAround();
+}
+
+juce::PopupMenu Dropdown::menu()
+{
+    juce::PopupMenu result;
 
     for (auto& i : items)
     {
-        if (i.startsGroup) menu.addSeparator();
+        if (i.startsGroup) result.addSeparator();
         juce::PopupMenu::Item row (i.text);
         row.itemID = i.id;
-        row.isTicked = i.id == selected;
+        row.setTicked (i.id == selected).setAction ([safe = juce::Component::SafePointer (this), id = i.id] { if (safe != nullptr) safe->choose (id); });
 
         if (! i.swatch.isTransparent())
         {
@@ -168,21 +215,27 @@ void Dropdown::open()
             row.image = std::move (swatch);
         }
 
-        menu.addItem (std::move (row));
+        result.addItem (std::move (row));
     }
 
-    if (extendMenu) extendMenu (menu);
+    if (extendMenu) extendMenu (result);
+    return result;
+}
+
+void Dropdown::addTo (juce::PopupMenu& to)      { to.addSubMenu (getName() + (current() != nullptr ? ", " + current()->text : juce::String()), menu(), isEnabled()); }
+
+void Dropdown::open()
+{
     isOpen = true;
     repaint();
 
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withItemThatMustBeVisible (selected)
-                            .withInitiallySelectedItem (selected).withMinimumWidth (getWidth()).withStandardItemHeight (24),
-                        [safe = juce::Component::SafePointer (this)] (int id)
+    menu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withItemThatMustBeVisible (selected)
+                              .withInitiallySelectedItem (selected).withMinimumWidth (getWidth()).withStandardItemHeight (24),
+                          [safe = juce::Component::SafePointer (this)] (int)
     {
         if (safe == nullptr) return;
         safe->isOpen = false;
         safe->repaint();
-        if (id != 0 && std::any_of (safe->items.begin(), safe->items.end(), [=] (auto& i) { return i.id == id; })) safe->choose (id);
     });
 }
 
@@ -205,8 +258,14 @@ void Dropdown::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheel
     choose (items[(std::size_t) index].id);
 }
 
+juce::String Dropdown::getTooltip()
+{
+    return isEnabled() || reason.isEmpty() ? juce::SettableTooltipClient::getTooltip() : getName() + "\n" + reason;
+}
+
 Hint Dropdown::hintAt (juce::Point<int>, juce::ModifierKeys)
 {
+    if (! isEnabled() && reason.isNotEmpty()) return { getName() + ": " + reason, {} };
     return { getName(), { { "Click", "Choose" }, { "Wheel", "Step" } } };
 }
 }

@@ -27,7 +27,7 @@ clip.add(b, at=1, notes='C4@1:4'))")
         INFO (problem);
         REQUIRE (problem.empty());
         view->setSize (1600, 1000);
-        view->perform (Action::toggleDock);          // closes the editors
+        view->views().fold (View::steps);
         view->song().refresh();
     }
 
@@ -305,6 +305,45 @@ TEST_CASE_METHOD (Tracks, "a held row stays at the pointer while the others make
     CHECK (marks.isEmpty());
 }
 
+TEST_CASE_METHOD (Tracks, "the keys and the main menu act on all selected tracks", "[ui][tracks]")
+{
+    const auto choose = [&] { selection().setTracks ({ a, d }, a); };
+    choose();
+    view->perform (Action::muteTrack);
+    CHECK (scene().track (a)->mute);
+    CHECK (scene().track (d)->mute);
+    CHECK_FALSE (scene().track (e)->mute);
+    REQUIRE (session.undo());
+    CHECK_FALSE (scene().track (a)->mute);
+    CHECK_FALSE (scene().track (d)->mute);
+
+    choose();
+    view->perform (Action::soloTrack);
+    CHECK (scene().track (a)->solo);
+    CHECK (scene().track (d)->solo);
+    REQUIRE (session.undo());
+
+    const auto before = order();
+    choose();
+    view->perform (Action::duplicateTrack);
+    CHECK (scene().trackList().size() == 8);
+    REQUIRE (session.undo());
+    CHECK (order() == before);
+
+    choose();
+    view->perform (Action::groupTracks);
+    CHECK (scene().track (a)->parent != 0);
+    CHECK (scene().track (a)->parent == scene().track (d)->parent);
+    REQUIRE (session.undo());
+
+    choose();
+    view->perform (Action::deleteTrack);
+    CHECK (scene().track (a) == nullptr);
+    CHECK (scene().track (d) == nullptr);
+    REQUIRE (session.undo());
+    CHECK (order() == before);
+}
+
 TEST_CASE_METHOD (Tracks, "rows chosen apart are put together", "[ui][tracks][gesture]")
 {
     selection().setTracks ({ a, d }, a);
@@ -316,7 +355,7 @@ TEST_CASE_METHOD (test::UiFixture, "a group doesn't fold while something is drag
 {
     REQUIRE (session.run ("k = track.add('Kick'); b = track.add('808'); g = track.group('Beat', [k, b]); p = track.add('Pad'); l = track.add('Lead'); clip.add(g, at=1, notes='Kick: 1')", {}));
     view->setSize (1600, 1000);
-    view->perform (Action::toggleDock);          // closes the editors
+    view->views().fold (View::steps);
     auto& layout = view->song().timeline().layout;
     REQUIRE_FALSE (layout.isFolded (3));
     const juce::Point<int> from (60, layout.rowOf (2)->y + 14), to (60, layout.rowOf (4)->y + 14);

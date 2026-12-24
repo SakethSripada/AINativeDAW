@@ -1,32 +1,33 @@
 #include "NoteEdits.h"
 #include "ui/support/Snap.h"
-#include <set>
 
 namespace daw::ui
 {
+namespace
+{
+bool isBefore (const Note& a, const Note& b)        { return std::pair (a.start, a.pitch) < std::pair (b.start, b.pitch); }
+}
+
 namespace edits
 {
 NoteList tidy (NoteList notes)
 {
-    std::set<std::pair<Ticks, int>> places;
-    NoteList kept;
+    if (! std::is_sorted (notes.begin(), notes.end(), isBefore)) std::stable_sort (notes.begin(), notes.end(), isBefore);
 
-    for (auto n = notes.rbegin(); n != notes.rend(); ++n)
-        if (places.insert ({ n->start, n->pitch }).second) kept.push_back (*n);
-
-    std::sort (kept.begin(), kept.end());
-    return kept;
+    // Of those at one place the last is kept, which is the first from behind.
+    const auto first = std::unique (notes.rbegin(), notes.rend(), [] (auto& a, auto& b) { return a.start == b.start && a.pitch == b.pitch; });
+    notes.erase (notes.begin(), first.base());
+    return notes;
 }
 
 Parts take (const NoteList& notes, std::span<const NoteKey> keys)
 {
-    Parts parts;
+    std::vector<std::pair<Ticks, int>> places;
+    for (auto& k : keys) places.emplace_back (k.start, k.pitch);
+    std::sort (places.begin(), places.end());
 
-    for (auto& n : notes)
-    {
-        const bool isChosen = std::any_of (keys.begin(), keys.end(), [&] (auto& k) { return k.start == n.start && k.pitch == n.pitch; });
-        (isChosen ? parts.chosen : parts.others).push_back (n);
-    }
+    Parts parts;
+    for (auto& n : notes) (std::binary_search (places.begin(), places.end(), std::pair (n.start, n.pitch)) ? parts.chosen : parts.others).push_back (n);
 
     return parts;
 }
@@ -37,11 +38,13 @@ NoteList join (Parts parts)
     return tidy (std::move (parts.others));
 }
 
-void move (NoteList& chosen, Ticks by, int semitones, Ticks patternLength)
+Ticks move (NoteList& chosen, Ticks by, int semitones, Ticks patternLength, Ticks grid)
 {
+    const auto last = snap::down (patternLength - 1, grid > 0 ? grid : notation::ticksPerBeat / 16);
+
     for (auto& n : chosen)
     {
-        by = std::clamp (by, -n.start, std::max<Ticks> (-n.start, patternLength - 1 - n.start));
+        by = std::clamp (by, -n.start, std::max<Ticks> (0, last - n.start));        // one that is behind it already may stay
         semitones = std::clamp (semitones, -n.pitch, 127 - n.pitch);
     }
 
@@ -50,6 +53,8 @@ void move (NoteList& chosen, Ticks by, int semitones, Ticks patternLength)
         n.start += by;
         n.pitch += semitones;
     }
+
+    return by;
 }
 
 void resize (NoteList& chosen, Ticks by, bool isEnd, Ticks shortest, Ticks patternLength)
@@ -99,6 +104,11 @@ void cut (NoteList& notes, const NoteKey& key, Ticks at)
     n->length = at - n->start;
     notes.push_back (second);
     notes = tidy (std::move (notes));
+}
+
+bool isTaken (const NoteList& notes, int pitch, Ticks step, Ticks length)
+{
+    return std::any_of (notes.begin(), notes.end(), [&] (auto& n) { return n.pitch == pitch && n.start < step + length && n.start + n.length > step; });
 }
 
 NoteList repeated (const NoteList& notes, Ticks length, Ticks longer)

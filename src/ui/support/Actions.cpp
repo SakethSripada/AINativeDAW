@@ -23,6 +23,7 @@ const std::vector<ActionInfo>& allActions()
         { Action::openProject,       "Open...",              "File",    { key ('o', ctrl) } },
         { Action::save,              "Save",                 "File",    { key ('s', ctrl) }, true },
         { Action::saveAs,            "Save as...",           "File",    { key ('s', ctrl | shift) } },
+        { Action::saveAsTemplate,    "Save as template...",  "File",    {} },
         { Action::collectFiles,      "Copy audio into project folder", "File", {}, true },
         { Action::locateFiles,       "Locate missing files...", "File", {} },
         { Action::exportAudio,       "Export...",            "File",    { key ('e', ctrl | shift) }, true },
@@ -48,21 +49,24 @@ const std::vector<ActionInfo>& allActions()
 
         { Action::addTrack,          "Add sound...",         "Track",   { key ('t', ctrl | shift) } },
         { Action::addGroup,          "New group",            "Track",   {} },
-        { Action::groupTracks,       "Group tracks",  "Track",   { key ('g', ctrl) } },
+        { Action::groupTracks,       "Group tracks",         "Track",   { key ('g', ctrl) } },
         { Action::addDevice,         "Add effect...",        "Track",   onMac ? std::vector { key ('f', ctrl | shift), key (K::F8Key) } : std::vector { key (K::F8Key), key ('f', ctrl | shift) }, true },
-        { Action::duplicateTrack,    "Duplicate tracks",      "Track",   {}, true },
+        { Action::duplicateTrack,    "Duplicate tracks",     "Track",   {}, true },
         { Action::renameTrack,       "Rename track",         "Track",   onMac ? std::vector { key ('r', ctrl | shift), key (K::F2Key) } : std::vector { key (K::F2Key) } },
-        { Action::deleteTrack,       "Delete tracks",         "Track",   {} },
+        { Action::deleteTrack,       "Delete tracks",        "Track",   {} },
         { Action::muteTrack,         "Mute",                 "Track",   { key ('m') }, true },
         { Action::soloTrack,         "Solo",                 "Track",   { key ('s') } },
         { Action::armTrack,          "Ready to record",      "Track",   { key ('r', shift) } },
         { Action::showAutomation,    "Automation",           "Track",   { key ('a') } },
+        { Action::freezeTrack,       "Freeze",               "Track",   {}, true },
+        { Action::renderTrack,       "Render to a new track", "Track",  {} },
         { Action::showTouched,       "Automate the last control", "Track", { key ('a', shift) } },
         { Action::writeAutomation,   "Write automation while playing", "Track", { key ('w') } },
         { Action::previousTrack,     "Previous track",       "Track",   { key (K::upKey, ctrl) }, true },
         { Action::nextTrack,         "Next track",           "Track",   { key (K::downKey, ctrl) } },
 
         { Action::newSection,        "New section",          "Track",   { key ('m', shift) }, true },
+        { Action::mixSongs,          "Mix songs...",         "Track",   {} },
 
         { Action::newPattern,        "New clip",             "Pattern", { key ('p', ctrl | shift) } },
         { Action::duplicatePattern,  "Duplicate pattern",    "Pattern", {} },
@@ -100,6 +104,7 @@ const std::vector<ActionInfo>& allActions()
         { Action::zoomToFit,         "Zoom to fit",          "View",    { key ('z', shift) } },
 
         { Action::showHints,         "Show hints again",     "Help",    {} },
+        { Action::openDemo,          "Open the demo song",   "Help",    {} },
         { Action::soundCredits,      "Sound credits...",     "Help",    {} },
 
         { Action::motionPace,        "Pace of motion",       "",        { key ('m', ctrl | juce::ModifierKeys::altModifier) } },

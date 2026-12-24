@@ -39,8 +39,15 @@ void HintBar::say (juce::String m, bool problem, std::function<void()> onClick)
 
 void HintBar::refresh()     { if (window.isShowing()) lookAt (window.getMouseXYRelative(), juce::ModifierKeys::getCurrentModifiers()); }
 
+void HintBar::lookAgain()
+{
+    if (const auto last = looked) lookAt (last->first, last->second);
+}
+
 void HintBar::lookAt (juce::Point<int> position, juce::ModifierKeys mods)
 {
+    looked.emplace (position, mods);
+
     if (window.getLocalBounds().contains (position))
         for (auto* c = window.getComponentAt (position); c != nullptr; c = c->getParentComponent())
             if (auto* source = dynamic_cast<HintSource*> (c))
@@ -67,6 +74,8 @@ void HintBar::show (Hint h)
 
 void HintBar::follow (const juce::MouseEvent& e)
 {
+    looked.reset();
+
     for (auto* c = e.originalComponent; c != nullptr; c = c->getParentComponent())
         if (dynamic_cast<HintSource*> (c) != nullptr)
         {
@@ -84,7 +93,7 @@ void HintBar::frame()
 
 void HintBar::release (const juce::MouseEvent& e)
 {
-    if (! std::exchange (drag, std::nullopt)) return;
+    drag.reset();
     lookAt (e.getEventRelativeTo (&window).getPosition(), e.mods);
 }
 

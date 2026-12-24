@@ -157,8 +157,8 @@ private:
         tabs.mouseDrag (UiFixture::event (tabs, to ({ song.getRight() - 60, 200 }), from));
         tabs.mouseUp (UiFixture::event (tabs, {}, from));
         shot ("dock-dropped");
-        views.fold (View::steps, true);
-        views.fold (View::history, true);
+        views.fold (View::steps);
+        views.fold (View::history);
         shot ("dock-folded");
         for (auto* name : { "Writing", "Mixing", "Sound design" })
         {
@@ -171,9 +171,21 @@ private:
     {
         UiFixture ui { "track.add('Kick')" };
         ui.view->setSize (1280, 800);
-        ui.view->views().fold (ui::View::steps, true);
+        ui.view->views().fold (ui::View::steps);
         ui.view->frameClock().tick (1.0);
         save (*ui.view, "empty", 1.0f);
+
+        // A track without a pattern, and nothing selected, where the tools stay on show, dimmed.
+        for (const int track : { 1, 0 })
+        {
+            ui.view->state().selectTrack (track);
+            for (const auto editor : { ui::View::steps, ui::View::notes })
+            {
+                ui.view->views().open (editor);
+                ui.view->frameClock().tick (1.0);
+                save (*ui.view, (std::string (track == 0 ? "idle" : "empty") + (editor == ui::View::steps ? "-steps" : "-notes")).c_str(), 1.25f);
+            }
+        }
     }
 };
 }

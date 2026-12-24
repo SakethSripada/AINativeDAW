@@ -1,0 +1,15 @@
+device = reverb
+category = space ambient
+character = warm evolving long
+tags = keys film
+
+mode = Hall
+decay = 12s
+shimmer = 95%
+shimmerTone = 3.5kHz
+modulationDepth = 55%
+modulationRate = 0.2Hz
+diffusion = 100%
+early = 0%
+mix = 60%
+output = 1.6dB

@@ -1,10 +1,8 @@
 #pragma once
 
+#include "dsp/core/BuiltOnDemand.h"
 #include "dsp/synth/TableFormulas.h"
 #include "dsp/synth/Wavetable.h"
-#include <atomic>
-#include <memory>
-#include <mutex>
 
 namespace daw::dsp
 {
@@ -38,38 +36,16 @@ public:
     static const FactoryTables& shared();
 
     /** Builds what isn't there yet, so not for the audio thread. */
-    const Wavetable& table (int index) const    { return tables[(std::size_t) index].get(); }
-    const Wavetable& noise (int index) const    { return noises[(std::size_t) index].get(); }
+    const Wavetable& table (int index) const            { return tables.get (index); }
+    const Wavetable& noise (int index) const            { return noises.get (index); }
 
     /** For the audio thread: null if it isn't built yet, and then a worker builds it. */
-    const Wavetable* tableIfReady (int index) const     { return ifReady (tables[(std::size_t) index]); }
-    const Wavetable* noiseIfReady (int index) const     { return ifReady (noises[(std::size_t) index]); }
-
-    ~FactoryTables();
+    const Wavetable* tableIfReady (int index) const     { return tables.ifReady (index); }
+    const Wavetable* noiseIfReady (int index) const     { return noises.ifReady (index); }
 
 private:
     FactoryTables();
 
-    using Build = std::shared_ptr<const Wavetable> (*) (int index);
-
-    struct Entry
-    {
-        const Wavetable& get() const;
-
-        Build build = nullptr;
-        int index = 0;
-        mutable std::once_flag once;
-        mutable std::shared_ptr<const Wavetable> owned;
-        mutable std::atomic<const Wavetable*> ready { nullptr };
-        mutable std::atomic<bool> isWanted { false };
-    };
-
-    class Worker;
-
-    std::array<Entry, names.size()> tables;
-    std::array<Entry, noiseNames.size()> noises;
-    std::unique_ptr<Worker> worker;
-
-    const Wavetable* ifReady (const Entry&) const;
+    BuiltOnDemand<Wavetable> tables, noises;
 };
 }
