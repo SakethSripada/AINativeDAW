@@ -1,4 +1,5 @@
 #include "ChangeText.h"
+#include "commands/ModulationCommands.h"
 #include "model/Clips.h"
 #include "ui/support/NoteEdits.h"
 #include "ui/support/TimeText.h"
@@ -52,6 +53,14 @@ int ChangeText::trackOf (const Change& c) const
         return track != nullptr ? Project::numberOf (track->state) : 0;
     }
 
+    if (c.object.kind == Kind::modulator)
+    {
+        for (auto* p : { &project, &old })
+            if (const auto* m = dynamic_cast<const modulation::Modulator*> (p->modulator (c.object.number)))
+                if (const auto channel = commands::channelOf (*p, *m); channel.kind == Kind::track) return channel.number;
+        return 0;
+    }
+
     // Audio clips aren't in the scenes.
     if (c.object.kind == Kind::clip)
         for (auto* p : { &project, &old })
@@ -71,7 +80,7 @@ std::optional<Ticks> ChangeText::startOf (const Change& c) const
 juce::String ChangeText::describeValue (const Change& c) const
 {
     auto name = wordsFor (c.property);
-    if (c.object.kind == Kind::device || c.object.kind == Kind::section) name = toJuce (project.nameOf (c.object)) + ": " + name.toLowerCase();
+    if (c.object.kind == Kind::device || c.object.kind == Kind::modulator || c.object.kind == Kind::section) name = toJuce (project.nameOf (c.object)) + ": " + name.toLowerCase();
     if (c.object.kind == Kind::master) name = "Master " + name.toLowerCase();
     if (c.before.empty() && c.after.empty()) return name + " changed";
     if (c.before.empty()) return name + " " + valueText (c.after);
