@@ -121,6 +121,11 @@ void ClipPainter::paintWaveform (juce::Graphics& g, const AudioItem& audio, cons
     if (width <= 0 || height <= 0) return;
 
     const double column = 1.0 / grid.scale(), start = axis.toX (block.start), end = axis.toX (block.end), fadeIn = axis.pixels (block.fadeIn), fadeOut = axis.pixels (block.fadeOut);
+    const auto beginning = audio.lines.front().at;
+    const Wave key { block.clip, block.edition, width, height, std::llround ((axis.origin + left * axis.ticksPerPixel - (double) beginning) / (axis.ticksPerPixel * column)), axis.ticksPerPixel, grid.scale(),
+                     block.start - beginning, block.end - block.start, block.fadeIn, block.fadeOut, body.getARGB(), mark.getARGB(), &waveform };
+    if (const auto known = waves.find (key); known != waves.end()) return copyImage (g, grid, known->second, { left, top });
+
     const float half = (float) height / 2.0f, thinnest = 0.25f * grid.scale();
     waveTops.assign ((std::size_t) width, (float) height);
     waveBottoms.assign ((std::size_t) width, 0.0f);
@@ -174,6 +179,19 @@ void ClipPainter::paintWaveform (juce::Graphics& g, const AudioItem& audio, cons
     }
 
     copyImage (g, grid, picture, { left, top });
+
+    if (isZooming) return;
+    wavePixels += (juce::int64) width * height;
+    waves[key] = std::move (picture);
+}
+
+/** While the view zooms no wave is the same again, and keeping them would only take memory again and again. */
+void ClipPainter::begin (const TimeAxis& axis)
+{
+    isZooming = std::exchange (zoom, axis.ticksPerPixel) != axis.ticksPerPixel;
+    if (! isZooming && wavePixels < mostWavePixels) return;
+    waves.clear();
+    wavePixels = 0;
 }
 
 void ClipPainter::paintFades (juce::Graphics& g, const ArrangementLayout::Block& block, juce::Rectangle<float> area, juce::Rectangle<float> content, const TimeAxis& axis, bool showHandles)

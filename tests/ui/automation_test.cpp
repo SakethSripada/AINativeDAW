@@ -366,9 +366,7 @@ TEST_CASE_METHOD (Automated, "faders and pans show where automation has them", "
 
     const auto shownAt = [&] (Ticks t)
     {
-        const auto& project = session.project();
-        const auto* fader = project.volumeOf (trackRef (bass));
-        for (auto& parameter : { fader->volParam, fader->panParam }) parameter->updateToFollowCurve (project.edit().tempoSequence.toTime (te::BeatPosition::fromBeats (notation::toBeats (t))));
+        transport.setPosition (t);
         strips.strip (bass)->showValues();
         const auto now = ChannelValues::now (view->state(), bass);
         CHECK (find<Fader> (*strips.strip (bass))->getValue() == Approx (now.volume).margin (0.01));

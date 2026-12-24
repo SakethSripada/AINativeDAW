@@ -35,6 +35,9 @@ public:
 
     Waveforms waveforms;
 
+    /** Before the clips of one paint. */
+    void begin (const TimeAxis&);
+
     void paint (juce::Graphics&, const Scene&, const ArrangementLayout::Block&, juce::Rectangle<float>, const TimeAxis&, juce::Rectangle<int> visible, Style);
 
 private:
@@ -65,6 +68,26 @@ private:
 
     std::map<std::pair<int, int>, Entry> overviews;     // by pattern and channel
     juce::RectangleList<float> rectangles;              // reused, so that painting doesn't allocate
+
+    /** Pictures of waves, which stay the same while a clip or the view moves. They are of whole columns, so one that
+        is off by a part of a pixel is as good. */
+    struct Wave
+    {
+        int clip = 0, edition = 0, width = 0, height = 0;
+        juce::int64 firstColumn = 0;                    // from the beginning of the audio
+        double ticksPerPixel = 0, scale = 0;
+        Ticks start = 0, length = 0, fadeIn = 0, fadeOut = 0;
+        juce::uint32 body = 0, mark = 0;
+        const Waveform* waveform = nullptr;
+
+        auto operator<=> (const Wave&) const = default;
+    };
+    std::map<Wave, juce::Image> waves;
+    juce::int64 wavePixels = 0;
+    double zoom = 0;                                    // when it was painted last
+    bool isZooming = false;
+    static constexpr juce::int64 mostWavePixels = 12'000'000;       // more than a large screen shows
+
     std::vector<float> waveTops, waveBottoms;           // of each column of pixels
     std::vector<int> waveShades;
 

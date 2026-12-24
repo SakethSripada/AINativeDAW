@@ -9,12 +9,18 @@ ChannelValues ChannelValues::now (const Workspace& w, int channel)
     if (! w.scene.isAutomated (channel)) return v;
 
     const auto ref = channelRef (channel);
-    v.hasLevelCurve = w.scene.curve ({ ref, "vol" }) != nullptr;
-    v.hasPanCurve = w.scene.curve ({ ref, "pan" }) != nullptr;
-    const auto* fader = v.hasLevelCurve || v.hasPanCurve ? w.session.project().volumeOf (ref) : nullptr;
+    const auto* level = w.scene.curve ({ ref, "vol" });
+    const auto* pan = w.scene.curve ({ ref, "pan" });
+    const auto* fader = level != nullptr || pan != nullptr ? w.session.project().volumeOf (ref) : nullptr;
     if (fader == nullptr) return v;
-    if (v.hasLevelCurve) v.volume = te::volumeFaderPositionToDB (fader->volParam->getCurrentBaseValue());
-    if (v.hasPanCurve)   v.pan = 100.0 * fader->panParam->getCurrentBaseValue();
+
+    // From the curves, because the engine only follows them while it plays.
+    const auto at = w.transport.position();
+    const auto valueOf = [at] (const te::AutomatableParameter& p, const AutomationItem& curve) { return p.valueRange.convertFrom0to1 (levelAt (curve.points, at)); };
+    v.hasLevelCurve = level != nullptr;
+    v.hasPanCurve = pan != nullptr;
+    if (level != nullptr) v.volume = te::volumeFaderPositionToDB (valueOf (*fader->volParam, *level));
+    if (pan != nullptr)   v.pan = 100.0 * valueOf (*fader->panParam, *pan);
     return v;
 }
 }

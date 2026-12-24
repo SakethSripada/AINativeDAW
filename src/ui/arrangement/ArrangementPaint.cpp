@@ -238,6 +238,7 @@ void ArrangementCanvas::paintStamp (juce::Graphics& g, juce::Rectangle<int> visi
 void ArrangementCanvas::paint (juce::Graphics& g)
 {
     const auto visible = g.getClipBounds();
+    painter.begin (state.axis);
     paintGround (g, visible);
     paintRows (g, visible);
 
