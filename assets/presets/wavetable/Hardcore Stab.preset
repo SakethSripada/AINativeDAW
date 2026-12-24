@@ -1,0 +1,39 @@
+chain
+category = chords rave
+character = hard bright vintage
+genres = dnb techno trance
+macro1 = Tone: wavetable.filter1.cutoff 810Hz..5.4kHz
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.decay 0.18s..1.12s
+macro4 = Space: reverb.mix 0%..53.2%
+
+[wavetable]
+osc1.table = Two saws
+osc1.position = 60%
+osc1.unison = 4
+osc1.detune = 18ct
+osc2.on = On
+osc2.octave = 1
+osc2.table = Reed organ
+osc2.position = 80%
+osc2.level = -6dB
+filter1.on = On
+filter1.type = Peak
+filter1.cutoff = 1.8kHz
+filter1.resonance = 30%
+env1.decay = 0.45s
+env1.sustain = -12dB
+env1.release = 0.1s
+env2.decay = 0.05s
+lfo1.rate = 6Hz
+connections = LFO 1 > pitch .5st, Envelope 2 > pitch 3st
+
+[saturator]
+curve = Clip
+drive = 9dB
+
+[reverb]
+mode = Plate
+decay = 2s
+mix = 28%
+output = -4.9dB

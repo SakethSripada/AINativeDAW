@@ -1,0 +1,30 @@
+chain
+category = pluck string
+character = warm woody plucky
+genres = rnb lofi trap
+macro1 = Tone: wavetable.filter1.cutoff 315Hz..2.1kHz
+macro3 = Shape: wavetable.env1.decay 0.52s..3.25s
+macro4 = Space: reverb.mix 0%..34.2%
+
+[wavetable]
+osc1.table = Plucked string
+osc1.position = 45%
+osc1.randomPhase = 0%
+noise.type = Pink
+noise.level = -60dB
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 700Hz
+filter1.keyTracking = 60%
+env1.decay = 1.3s
+env1.sustain = -60dB
+env1.release = 0.18s
+env2.decay = 0.09s
+env3.decay = 0.02s
+connections = Envelope 2 > filter1.cutoff 2.8oct via Velocity, Envelope 3 > noise.level 34dB, Note > env1.decay x0.5
+
+[reverb]
+mode = Room
+decay = 1.1s
+mix = 18%
+output = 2dB

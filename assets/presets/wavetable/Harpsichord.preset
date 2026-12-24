@@ -1,0 +1,30 @@
+chain
+category = keys clav
+character = bright metallic vintage
+genres = film trap hyperpop
+macro1 = Tone: wavetable.osc1.position 0%..100%
+macro3 = Shape: wavetable.env1.decay 0.64s..4s
+macro4 = Space: reverb.mix 0%..53.2%
+
+[wavetable]
+osc1.table = Harpsichord
+osc1.position = 65%
+osc1.randomPhase = 0%
+osc2.on = On
+osc2.table = Harpsichord
+osc2.position = 90%
+osc2.octave = 1
+osc2.level = -9dB
+env1.decay = 1.6s
+env1.sustain = -60dB
+env1.release = 0.08s
+env2.decay = 0.02s
+noise.level = -60dB
+connections = Envelope 2 > noise.level 26dB
+velocity = 45%
+
+[reverb]
+mode = Hall
+decay = 1.8s
+mix = 28%
+output = -5dB

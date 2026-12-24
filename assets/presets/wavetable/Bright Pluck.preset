@@ -22,9 +22,7 @@ env1.decay = 0.45s
 env1.sustain = -60dB
 env1.release = 0.3s
 env2.decay = 0.16s
-mod1.source = Envelope 2
-mod1.target = Filter 1 cutoff
-mod1.amount = 42%
+connections = Envelope 2 > filter1.cutoff 4.663oct
 
 [delay]
 leftNote = 1/8D

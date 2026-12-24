@@ -1,0 +1,41 @@
+chain
+category = brass hit
+character = bright hard short
+genres = trap hiphop rage
+macro1 = Tone: wavetable.filter1.cutoff 1.08kHz..7.2kHz
+macro3 = Shape: wavetable.env1.decay 0.2s..1.25s
+macro4 = Space: reverb.mix 0%..38%
+macro5 = Dirt: saturator.drive 1.6dB..16dB
+
+[wavetable]
+osc1.table = Brass
+osc1.position = 95%
+osc1.unison = 5
+osc1.detune = 13ct
+osc2.on = On
+osc2.octave = 1
+osc2.table = Brass
+osc2.position = 80%
+osc2.unison = 3
+osc2.level = -5dB
+filter1.on = On
+filter1.type = Ladder 12
+filter1.cutoff = 2.4kHz
+filter1.drive = 4dB
+env1.attack = 0.012s
+env1.decay = 0.5s
+env1.sustain = -14dB
+env1.release = 0.15s
+env2.attack = 0.03s
+env2.decay = 0.3s
+connections = Envelope 2 > filter1.cutoff 1.6oct, Envelope 2 > osc2.position 20%
+
+[saturator]
+curve = Tanh
+drive = 8dB
+
+[reverb]
+mode = Hall
+decay = 1.8s
+mix = 20%
+output = -2.1dB

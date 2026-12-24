@@ -1,0 +1,33 @@
+chain
+category = texture pulse
+character = metallic pulsing dark
+genres = techno film
+
+[wavetable]
+osc1.table = FM metal
+osc1.position = 50%
+osc1.octave = -1
+osc2.on = On
+osc2.table = Random partials
+osc2.position = 30%
+osc2.octave = -1
+osc2.level = -6dB
+filter1.on = On
+filter1.type = Comb +
+filter1.cutoff = 180Hz
+filter1.resonance = 50%
+filter1.mix = 60%
+lfo1.sync = Tempo
+lfo1.length = 1/8
+lfo1.shape = Saw down
+lfo1.smoothing = 8ms
+lfo2.rate = 0.08Hz
+connections = LFO 1 > level 14dB, LFO 2 > filter1.cutoff 1.4oct, LFO 2 > osc2.position 60%
+env1.attack = 0.3s
+env1.release = 1s
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 26%
+output = -13.7dB

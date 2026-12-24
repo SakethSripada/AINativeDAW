@@ -1,6 +1,6 @@
 chain
 category = pad gated
-character = pulsing bright wide
+character = pulsing wide digital
 genres = trance hyperpop
 macro1 = Tone: wavetable.filter1.cutoff 1.4kHz..12.2kHz
 macro2 = Movement: wavetable.mod1.amount 0%..100%
@@ -13,30 +13,12 @@ osc1.detune = 20ct
 filter1.on = On
 filter1.type = Low pass 24
 filter1.cutoff = 3.5kHz
-lfo1.shape = Steps
+lfo1.shape = Curve
+lfo1.curve = 0=0_ .0625=-1_ .125=0_ .25=-1_ .3125=0_ .375=-1_ .4375=0_ .5625=-1_ .625=0_ .6875=-1_ .75=0_ .875=-1_ .9375=0_
 lfo1.sync = Tempo
 lfo1.length = 1/1
-lfo1.steps = 16
-lfo1.step1 = 0%
-lfo1.step2 = -100%
-lfo1.step3 = 0%
-lfo1.step4 = 0%
-lfo1.step5 = -100%
-lfo1.step6 = 0%
-lfo1.step7 = -100%
-lfo1.step8 = 0%
-lfo1.step9 = 0%
-lfo1.step10 = -100%
-lfo1.step11 = 0%
-lfo1.step12 = -100%
-lfo1.step13 = 0%
-lfo1.step14 = 0%
-lfo1.step15 = -100%
-lfo1.step16 = 0%
 lfo1.smoothing = 8ms
-mod1.source = LFO 1
-mod1.target = Level
-mod1.amount = 100%
+connections = LFO 1 > level 48dB
 env1.release = 0.3s
 
 [reverb]

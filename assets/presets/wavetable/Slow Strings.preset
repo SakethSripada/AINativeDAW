@@ -1,0 +1,34 @@
+chain
+category = strings ensemble
+character = dark long sad
+genres = film ambient drill
+macro1 = Tone: wavetable.filter1.cutoff 428Hz..2.85kHz
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.attack 0.07s..1.75s, wavetable.env1.release 0.6s..3.6s
+macro4 = Space: reverb.mix 0%..64.6%
+
+[wavetable]
+osc1.table = Bowed string
+osc1.position = 30%
+osc1.unison = 5
+osc1.detune = 11ct
+osc2.on = On
+osc2.table = Bowed string
+osc2.position = 60%
+osc2.octave = -1
+osc2.unison = 4
+osc2.level = -2dB
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 950Hz
+env1.attack = 0.7s
+env1.release = 1.2s
+lfo1.rate = 4.7Hz
+lfo1.rise = 1.2s
+connections = LFO 1 > pitch .3st
+
+[reverb]
+mode = Hall
+decay = 4s
+mix = 34%
+output = -12.8dB

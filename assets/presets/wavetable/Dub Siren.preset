@@ -5,9 +5,7 @@ genres = drill
 
 [wavetable]
 osc1.position = 66.7%
-mod1.source = LFO 1
-mod1.target = Pitch
-mod1.amount = 12.5%
+connections = LFO 1 > pitch 6st
 lfo1.shape = Triangle
 lfo1.rate = 0.8Hz
 lfo1.mode = Free

@@ -1,0 +1,28 @@
+chain
+category = fx reverse
+character = airy tense long
+genres = trap film trance
+
+[wavetable]
+osc1.table = Choir
+osc1.position = 30%
+osc1.unison = 5
+osc1.detune = 18ct
+noise.type = Breath
+noise.level = -20dB
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 500Hz
+env1.attack = 3.4s
+env1.attackCurve = -85%
+env1.release = 0.02s
+env2.attack = 3.4s
+env2.attackCurve = -60%
+env2.sustain = 0dB
+connections = Envelope 2 > filter1.cutoff 4oct, Envelope 2 > osc1.position 50%
+
+[reverb]
+mode = Hall
+decay = 1.2s
+mix = 14%
+output = -5.6dB

@@ -3,7 +3,7 @@ category = pad warm
 character = warm analog long
 genres = rnb ambient pop
 macro1 = Tone: wavetable.filter1.cutoff 280Hz..2.45kHz
-macro2 = Movement: wavetable.mod1.amount 0%..37.5%
+macro2 = Movement: wavetable.mod1.amount 0%..100%
 macro3 = Shape: wavetable.env1.attack 0.07s..1.75s, wavetable.env1.release 0.9s..7.2s
 macro4 = Space: reverb.mix 0%..56%
 
@@ -22,13 +22,9 @@ filter1.cutoff = 700Hz
 filter1.resonance = 8%
 env1.attack = 0.7s
 env1.release = 1.8s
-mod1.source = LFO 1
-mod1.target = Osc 2 position
-mod1.amount = 15%
+connections = LFO 1 > osc2.position 37.5%, LFO 2 > filter1.cutoff .888oct
+mod1.amount = 40%
 lfo1.rate = 0.3Hz
-mod2.source = LFO 2
-mod2.target = Filter 1 cutoff
-mod2.amount = 8%
 lfo2.rate = 0.08Hz
 
 [reverb]

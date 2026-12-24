@@ -3,7 +3,7 @@ category = bell glass
 character = glassy soft evolving
 genres = ambient film
 macro1 = Tone: wavetable.osc1.position 15%..50%
-macro2 = Movement: wavetable.mod1.amount 0%..30%
+macro2 = Movement: wavetable.mod1.amount 0%..100%
 macro3 = Shape: wavetable.env1.decay 1.4s..8.75s
 macro4 = Space: reverb.mix 0%..56%
 
@@ -16,9 +16,8 @@ env1.attack = 0.02s
 env1.decay = 3.5s
 env1.sustain = -18dB
 env1.release = 2.5s
-mod1.source = LFO 1
-mod1.target = Osc 1 position
-mod1.amount = 12%
+connections = LFO 1 > osc1.position 30%
+mod1.amount = 40%
 lfo1.rate = 0.15Hz
 
 [reverb]

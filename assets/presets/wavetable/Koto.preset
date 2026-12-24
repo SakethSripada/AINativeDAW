@@ -1,0 +1,33 @@
+chain
+category = pluck string
+character = bright metallic plucky
+genres = trap film drill
+macro1 = Tone: wavetable.filter1.cutoff 1.17kHz..7.8kHz
+macro3 = Shape: wavetable.env1.decay 0.44s..2.75s
+macro4 = Space: reverb.mix 0%..38%
+
+[wavetable]
+osc1.table = Harpsichord
+osc1.position = 50%
+osc1.randomPhase = 0%
+osc2.on = On
+osc2.table = Clavinet
+osc2.position = 30%
+osc2.level = -9dB
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 2.6kHz
+filter1.keyTracking = 40%
+env1.decay = 1.1s
+env1.sustain = -60dB
+env1.release = 0.4s
+env2.decay = 0.05s
+env3.attack = 0.05s
+env3.decay = 0.12s
+connections = Envelope 2 > filter1.cutoff 2oct, Envelope 2 > pitch .8st
+
+[reverb]
+mode = Hall
+decay = 2s
+mix = 20%
+output = -0.3dB

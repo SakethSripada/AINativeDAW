@@ -1,0 +1,36 @@
+chain
+category = chords dub
+character = warm vintage deep
+genres = dubstep techno lofi
+macro1 = Tone: wavetable.filter1.cutoff 202Hz..1.35kHz
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.decay 0.12s..0.75s
+macro4 = Space: delay.mix 0%..72.2%
+
+[wavetable]
+osc1.table = Reed organ
+osc1.position = 50%
+osc2.on = On
+osc2.table = Saw to square
+osc2.level = -9dB
+osc2.fine = -7ct
+filter1.on = On
+filter1.type = Band pass 12
+filter1.cutoff = 450Hz
+filter1.resonance = 20%
+env1.decay = 0.3s
+env1.sustain = -60dB
+env1.release = 0.2s
+lfo1.rate = 1.2Hz
+connections = LFO 1 > filter1.cutoff 1.6oct
+
+[saturator]
+curve = Tape
+drive = 8dB
+
+[delay]
+mix = 38%
+feedback = 50%
+drive = 30%
+highCut = 3kHz
+output = 9.1dB

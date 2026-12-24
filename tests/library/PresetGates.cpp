@@ -71,7 +71,7 @@ const StereoAudio& testSound (const std::string& kind)
         const auto beat = mixed (mixed (make ("device = drum\nmodel = Kick", kick, -23), make ("device = drum\nmodel = Snare", snare, -24)), make ("device = drum\nmodel = Closed hat", hat, -36));
         const auto low = make ("device = bass808\ndecay = 1200ms\ndrive = 9dB", bass, -18);
         const auto keys = make ("device = wavetable\nosc1.unison = 3\nosc1.detune = 8ct\nfilter1.on = On\nfilter1.type = Low pass 12\nfilter1.cutoff = 3000Hz\nenv1.attack = 0.01s\nenv1.sustain = -6dB\nenv1.release = 0.15s", chords, -18);
-        const auto sung = make ("device = wavetable\nosc1.table = Vowels\nosc1.position = 20%\nnoise.type = Breath\nnoise.level = -34dB\nmode = Legato\nglideTime = 40ms\nenv1.attack = 0.02s\nenv1.release = 0.08s\nmod1.source = LFO 1\nmod1.target = Pitch\nmod1.amount = 0.6%\nlfo1.rate = 5.4Hz\nlfo1.delay = 0.25s", voice, -18);
+        const auto sung = make ("device = wavetable\nosc1.table = Vowels\nosc1.position = 20%\nnoise.type = Breath\nnoise.level = -34dB\nmode = Legato\nglideTime = 40ms\nenv1.attack = 0.02s\nenv1.release = 0.08s\nconnections = LFO 1 > pitch .288st\nlfo1.rate = 5.4Hz\nlfo1.delay = 0.25s", voice, -18);
         return std::map<std::string, StereoAudio> { { "drum", beat }, { "bass", low }, { "keys", keys }, { "synth", keys }, { "vocal", sung },
                                                     { "mix", mixed (mixed (mixed (beat, low), keys), sung) } };
     }();

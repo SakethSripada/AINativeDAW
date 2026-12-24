@@ -293,6 +293,22 @@ void set (Processor& device, std::string_view id, float value)
     device.setParameter (indexOf (device, id), value);
 }
 
+void setText (Processor& device, std::string_view id, std::string_view text)
+{
+    const auto table = device.data();
+
+    for (std::size_t i = 0; i < table.size(); ++i)
+        if (table[i].id == id)
+        {
+            const auto result = device.prepareData (i, text);
+            INFO (id << "=" << text << ": " << result.error);
+            REQUIRE (result.data != nullptr);
+            return device.setData (i, result.data);
+        }
+
+    FAIL ("no text called " << id);
+}
+
 std::unique_ptr<Processor> prepared (const Factory& create, Setup setup)
 {
     auto device = create();

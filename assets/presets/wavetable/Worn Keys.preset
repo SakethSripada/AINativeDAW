@@ -1,0 +1,39 @@
+chain
+category = keys lofi
+character = lofi noisy detuned
+genres = lofi boombap pluggnb
+macro1 = Tone: wavetable.filter1.cutoff 585Hz..3.9kHz
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.decay 0.6s..3.75s
+macro4 = Space: reverb.mix 0%..53.2%
+
+[wavetable]
+osc1.table = Piano string
+osc1.position = 30%
+osc1.randomPhase = 0%
+osc2.on = On
+osc2.table = FM tine
+osc2.position = 20%
+osc2.level = -9dB
+noise.type = Crackle
+noise.level = -36dB
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 1.3kHz
+env1.decay = 1.5s
+env1.sustain = -60dB
+env1.release = 0.25s
+lfo1.rate = 0.8Hz
+lfo1.shape = Smooth random
+connections = LFO 1 > pitch .7st
+
+[saturator]
+curve = Tape
+drive = 12dB
+highLimit = 4kHz
+
+[reverb]
+mode = Hall
+decay = 1.8s
+mix = 28%
+output = -2.5dB

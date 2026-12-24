@@ -1,0 +1,33 @@
+chain
+category = pluck muted
+character = short dark plucky
+genres = pop hyperpop rnb
+macro1 = Tone: wavetable.filter1.cutoff 292Hz..1.95kHz
+macro3 = Shape: wavetable.env1.decay 0.072s..0.45s
+macro4 = Space: delay.mix 0%..30.4%
+
+[wavetable]
+osc1.table = Muted keys
+osc1.position = 50%
+osc1.randomPhase = 0%
+osc2.on = On
+osc2.fine = 5ct
+osc2.level = -14dB
+filter1.on = On
+filter1.type = Low pass 24
+filter1.cutoff = 650Hz
+filter1.keyTracking = 40%
+env1.decay = 0.18s
+env1.sustain = -60dB
+env1.release = 0.08s
+env2.decay = 0.05s
+connections = Envelope 2 > filter1.cutoff 2.4oct
+
+[saturator]
+curve = Tube
+drive = 8dB
+
+[delay]
+mix = 16%
+feedback = 30%
+output = 6.4dB

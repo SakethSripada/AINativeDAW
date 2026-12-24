@@ -1,5 +1,6 @@
 #pragma once
 
+#include "dsp/control/PointCurve.h"
 #include "dsp/control/TempoSync.h"
 #include "dsp/core/Math.h"
 #include <algorithm>
@@ -29,7 +30,7 @@ struct LfoLength
     }
 };
 
-enum class LfoShape { sine, triangle, sawUp, sawDown, square, sampleAndHold, smoothRandom, steps, points };
+enum class LfoShape { sine, triangle, sawUp, sawDown, square, sampleAndHold, smoothRandom, curve };
 
 /** What restarts the cycle. */
 enum class LfoMode
@@ -42,16 +43,13 @@ enum class LfoMode
 
 struct LfoSettings
 {
-    static constexpr int maxSteps = 16;
-
     LfoShape shape = LfoShape::sine;
     LfoMode mode = LfoMode::trigger;
     double cyclesPerSample = 0;
     double startPhase = 0;                      // 0 to 1
     double delay = 0, rise = 0;                 // samples
     double smoothing = 0;                       // time constant in samples
-    int numSteps = 8;
-    std::array<float, maxSteps> steps {};       // -1 to 1, for the drawn shapes
+    const PointCurve* curve = nullptr;          // one cycle of the drawn shape, from -1 to 1
 };
 
 /** A low-frequency oscillator, evaluated at control rate. The state is small and copyable:

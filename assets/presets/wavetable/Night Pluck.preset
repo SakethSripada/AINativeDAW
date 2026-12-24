@@ -3,7 +3,7 @@ category = pluck synth
 character = plucky dark analog
 genres = techno house
 macro1 = Tone: wavetable.filter1.cutoff 120Hz..1.05kHz
-macro2 = Movement: wavetable.mod2.amount 0%..25%, wavetable.osc1.detune 2ct..25ct
+macro2 = Movement: wavetable.mod2.amount 0%..100%, wavetable.osc1.detune 2ct..25ct
 macro3 = Shape: wavetable.env1.decay 0.2s..1.25s
 macro4 = Space: delay.mix 0%..56%
 
@@ -23,12 +23,8 @@ env1.decay = 0.5s
 env1.sustain = -60dB
 env1.release = 0.25s
 env2.decay = 0.24s
-mod1.source = Envelope 2
-mod1.target = Filter 1 cutoff
-mod1.amount = 30%
-mod2.source = LFO 1
-mod2.target = Filter 1 cutoff
-mod2.amount = 8%
+connections = Envelope 2 > filter1.cutoff 3.331oct, LFO 1 > filter1.cutoff 2.776oct
+mod2.amount = 32%
 lfo1.rate = 0.12Hz
 
 [delay]

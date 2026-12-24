@@ -3,7 +3,7 @@ category = strings ensemble
 character = wide warm vintage
 genres = film trap
 macro1 = Tone: wavetable.filter1.cutoff 1.28kHz..11.2kHz
-macro2 = Movement: wavetable.mod1.amount 0%..0.8%
+macro2 = Movement: wavetable.mod1.amount 0%..100%
 macro3 = Shape: wavetable.env1.attack 0.018s..0.45s, wavetable.env1.release 0.225s..1.8s
 macro4 = Space: reverb.mix 0%..56%
 
@@ -25,9 +25,8 @@ filter1.on = On
 filter1.type = Low pass 12
 filter1.cutoff = 3.2kHz
 filter1.keyTracking = 40%
-mod1.source = LFO 1
-mod1.target = Pitch
-mod1.amount = 0.2%
+connections = LFO 1 > pitch .384st
+mod1.amount = 25%
 lfo1.rate = 5.3Hz
 lfo1.rise = 0.8s
 

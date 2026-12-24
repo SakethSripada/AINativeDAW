@@ -1,4 +1,5 @@
 #include "Catalog.h"
+#include "devices/TableFile.h"
 #include "dsp/devices/bass808/Bass808.h"
 #include "dsp/devices/clipper/ClipperDevice.h"
 #include "dsp/devices/compressor/CompressorDevice.h"
@@ -54,7 +55,7 @@ std::vector<DeviceType>& types()
         { "drum", "Drum Synth", "One drum per device: kick, snare, clap, hats, rim, tom, perc or cowbell", make<dsp::DrumDevice>, "drums", "kick snare clap hat hihat percussion machine" },
         { "sampler", "Sampler", "Plays samples: one-shots, 808s, loops and multisampled instruments", make<dsp::SamplerDevice>, "sampler", "sample one-shot multisample", prepareForSampler },
         { "slicer", "Slicer", "Cuts a loop into slices and puts each on its own key", make<dsp::SlicerDevice>, "sampler", "chop loop break", prepareForSlicer },
-        { "wavetable", "Wavetable", "Synth with two unison wavetable oscillators, two filters and a modulation matrix", make<dsp::WavetableDevice>, "synth", "synthesizer lead pad bass pluck keys" },
+        { "wavetable", "Synth", "Two unison wavetable oscillators, a sub and noise through two filters, with envelopes, LFOs and connections between them", [] () -> std::unique_ptr<dsp::Processor> { return std::make_unique<dsp::WavetableDevice> (readTableFile); }, "synth", "synthesizer lead pad bass pluck keys" },
         { "eq", "Parametric EQ", "Shapes tone with up to 24 bands, which can also react to level", make<dsp::EqDevice>, "eq and filter", "equalizer tone low cut high shelf" },
         { "compressor", "Compressor", "Evens out level, adds punch or glue, or ducks to a sidechain", make<dsp::CompressorDevice>, "dynamics", "glue punch sidechain ducking pump" },
         { "limiter", "Limiter", "Raises loudness while keeping peaks under a ceiling", make<dsp::LimiterDevice>, "dynamics", "loudness master maximizer brickwall" },

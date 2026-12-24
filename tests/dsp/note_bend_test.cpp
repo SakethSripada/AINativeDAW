@@ -101,37 +101,28 @@ TEST_CASE ("bending a note makes no click and doesn't depend on the block size",
 
 TEST_CASE ("pressure, timbre and the wheel move what the synth connects them to", "[dsp][bend]")
 {
-    const auto levelWith = [] (int source, NoteEvent event)
+    const auto levelWith = [] (std::string_view connections, NoteEvent event)
     {
         auto device = synth();
         set (*device, "osc1.level", -12);
-        set (*device, "mod1.source", (float) source);
-
-        const auto& destinations = device->parameters()[indexOf (*device, "mod1.target")].choices;
-        const auto level = std::find (destinations.begin(), destinations.end(), "Osc 1 level");
-        REQUIRE (level != destinations.end());
-        set (*device, "mod1.target", (float) (level - destinations.begin()));
-        set (*device, "mod1.amount", 100);
+        setText (*device, "connections", connections);
 
         auto audio = play (*device, { on (0, 1, 60), event }, 48000);
         audio.erase (audio.begin(), audio.begin() + 24000);
         return levelAt (audio, pitchToHz (60), 48000);
     };
 
-    auto probe = synth();
-    const auto sources = probe->parameters()[indexOf (*probe, "mod1.source")].choices;
-    const auto number = [&] (std::string_view name) { return (int) (std::find (sources.begin(), sources.end(), name) - sources.begin()); };
     const NoteEvent nothing { .type = Type::pitchBend };
-    const double quiet = levelWith (0, nothing);
+    const double quiet = levelWith ({}, nothing);
 
     for (auto [name, type] : { std::pair ("Pressure", Type::pressure), std::pair ("Pressure", Type::channelPressure),
                                std::pair ("Timbre", Type::timbre), std::pair ("Mod wheel", Type::wheel) })
     {
         INFO (name);
-        REQUIRE (number (name) < (int) sources.size());
-        CHECK (levelWith (number (name), nothing) == Approx (quiet).margin (0.01));
-        CHECK (levelWith (number (name), { .type = type, .sampleOffset = 9000, .noteId = 1, .value = 0.5f }) > quiet + 3);
+        const auto connection = std::string (name) + " > osc1.level 66dB";
+        CHECK (levelWith (connection, nothing) == Approx (quiet).margin (0.01));
+        CHECK (levelWith (connection, { .type = type, .sampleOffset = 9000, .noteId = 1, .value = 0.5f }) > quiet + 3);
     }
 
-    CHECK (levelWith (number ("Pressure"), { .type = Type::pressure, .sampleOffset = 9000, .noteId = 2, .value = 0.5f }) == Approx (quiet).margin (0.01));
+    CHECK (levelWith ("Pressure > osc1.level 66dB", { .type = Type::pressure, .sampleOffset = 9000, .noteId = 2, .value = 0.5f }) == Approx (quiet).margin (0.01));
 }

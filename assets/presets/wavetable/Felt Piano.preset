@@ -1,0 +1,33 @@
+chain
+category = keys piano
+character = soft dark woody
+genres = ambient film lofi
+macro1 = Tone: wavetable.filter1.cutoff 234Hz..1.56kHz
+macro3 = Shape: wavetable.env1.decay 0.96s..6s
+macro4 = Space: reverb.mix 0%..41.8%
+
+[wavetable]
+osc1.table = Piano string
+osc1.position = 20%
+osc1.randomPhase = 0%
+osc1.unison = 2
+osc1.detune = 3ct
+noise.type = Brown
+noise.level = -60dB
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 520Hz
+filter1.keyTracking = 60%
+env1.attack = 0.004s
+env1.decay = 2.4s
+env1.sustain = -60dB
+env1.release = 0.35s
+env2.decay = 0.3s
+env3.decay = 0.04s
+connections = Envelope 2 > filter1.cutoff 1.6oct via Velocity, Envelope 3 > noise.level 34dB, Note > env1.decay x0.4
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 22%
+output = -6.5dB

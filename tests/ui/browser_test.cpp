@@ -295,7 +295,7 @@ TEST_CASE ("devices and presets go where they can be used", "[ui][browser]")
 
     BrowserItem reverb { BrowserItem::Kind::device, "Reverb" };
     reverb.device = "reverb";
-    BrowserItem synth { BrowserItem::Kind::device, "Wavetable" };
+    BrowserItem synth { BrowserItem::Kind::device, "Synth" };
     synth.device = "wavetable";
     synth.isInstrument = true;
 

@@ -12,14 +12,7 @@ namespace
 /** What fails, and may until it is repaired. A gate that passes again has to leave the list. */
 const std::vector<Failure>& knownFailures()
 {
-    static const std::string synth = "the synth itself leaves DC, from phase modulation at the same pitch or from a driven filter; repaired in the synth";
-    static const std::vector<Failure> list
-    {
-        { "wavetable/Acid Line", "dc", synth }, { "wavetable/Digital Piano", "dc", synth }, { "wavetable/Hollow Growl", "dc", synth },
-        { "wavetable/Ladder Bass", "dc", synth }, { "wavetable/Night Pluck", "dc", synth }, { "wavetable/Raging Saws", "dc", synth },
-        { "wavetable/Synth Brass", "dc", synth }, { "wavetable/Trailer Horn", "dc", synth }, { "wavetable/Triplet Wobble", "dc", synth },
-        { "wavetable/Wire String", "dc", synth }
-    };
+    static const std::vector<Failure> list;
     return list;
 }
 
@@ -113,8 +106,8 @@ TEST_CASE ("every gate stops the mistake it is there for", "[presets][gates]")
     CHECK (gatesFailedBy (lead + "osc1.teapot = 3\n") == "text");
     CHECK (gatesFailedBy ("device = wavetable\n" + leadSettings + "level = -5.7dB\n") == "text");
 
-    // A tone that falls until it hardly moves is DC, and a gate without a fade under a steady sound clicks.
-    CHECK (gatesFailedBy ("device = wavetable\ncategory = fx impact\n" + words + "osc1.position = 100%\nmod1.source = Envelope 1\nmod1.target = Pitch\nmod1.amount = -100%\n").starts_with ("dc"));
+    // Clipping only the taller side of a deep wave leaves DC, and a gate without a fade under a steady sound clicks.
+    CHECK (gatesFailedBy ("chain\ncategory = fx impact\n" + words + "[wavetable]\nosc1.octave = -2\n[limiter]\ngain = 30dB\n").find ("dc") != std::string::npos);
     CHECK (gatesFailedBy ("device = timegate\ncategory = tone character\ncharacter = pulsing\npattern = 12\nfade = 0.2ms\n") == "clicks");
     CHECK (gatesFailedBy ("device = eq\ncategory = tone boost\ncharacter = clean\n") == "effect");
 }

@@ -24,12 +24,7 @@ env1.decay = 0.7s
 env1.sustain = -14dB
 env2.attack = 0.02s
 env2.decay = 0.35s
-mod1.source = Envelope 2
-mod1.target = Filter 1 cutoff
-mod1.amount = 30%
-mod2.source = Envelope 3
-mod2.target = Pitch
-mod2.amount = -3%
+connections = Envelope 2 > filter1.cutoff 3.331oct, Envelope 3 > pitch -1.44st
 env3.decay = 0.06s
 
 [saturator]

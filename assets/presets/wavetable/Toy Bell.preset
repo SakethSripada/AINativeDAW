@@ -1,0 +1,39 @@
+chain
+category = bell music box
+character = thin vintage sad
+genres = trap drill lofi
+macro1 = Tone: wavetable.filter1.cutoff 1.35kHz..9kHz
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.decay 0.36s..2.25s
+macro4 = Space: reverb.mix 0%..45.6%
+
+[wavetable]
+osc1.table = Bell
+osc1.position = 0%
+osc1.octave = 1
+osc1.randomPhase = 0%
+osc2.on = On
+osc2.table = Bar
+osc2.position = 60%
+osc2.octave = 1
+osc2.fine = 6ct
+osc2.level = -7dB
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 3kHz
+env1.decay = 0.9s
+env1.sustain = -60dB
+env1.release = 0.7s
+lfo1.rate = 0.9Hz
+lfo1.shape = Smooth random
+connections = LFO 1 > pitch .5st
+
+[saturator]
+curve = Tape
+drive = 8dB
+
+[reverb]
+mode = Room
+decay = 1.8s
+mix = 24%
+output = -0.3dB

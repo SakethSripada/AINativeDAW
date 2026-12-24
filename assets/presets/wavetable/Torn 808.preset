@@ -1,0 +1,26 @@
+chain
+category = bass 808
+character = dirty hard long
+genres = rage trap hyperpop
+macro1 = Tone: wavetable.osc1.position 0%..70%
+macro3 = Shape: wavetable.env1.decay 0.52s..3.25s
+macro5 = Dirt: saturator.drive 3dB..30dB
+
+[wavetable]
+osc1.table = Clipped sine
+osc1.position = 30%
+osc1.randomPhase = 0%
+sub.level = -6dB
+mode = Legato
+glideTime = 70ms
+env1.decay = 1.3s
+env1.sustain = -60dB
+env1.release = 0.07s
+env2.decay = 0.06s
+connections = Envelope 2 > pitch 14st, Envelope 2 > osc1.position 40%
+
+[saturator]
+curve = Clip
+drive = 15dB
+lowLimit = 70Hz
+output = -3.2dB

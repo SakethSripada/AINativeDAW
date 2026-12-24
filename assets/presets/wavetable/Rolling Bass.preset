@@ -1,0 +1,27 @@
+chain
+category = bass pluck
+character = short plucky dark
+genres = trance techno
+macro1 = Tone: wavetable.filter1.cutoff 108Hz..720Hz
+macro3 = Shape: wavetable.env1.decay 0.12s..0.75s
+
+[wavetable]
+osc1.table = Saw to square
+osc1.position = 0%
+osc1.randomPhase = 0%
+sub.level = -9dB
+mode = Mono
+filter1.on = On
+filter1.type = Low pass 24
+filter1.cutoff = 240Hz
+filter1.resonance = 28%
+env1.decay = 0.3s
+env1.sustain = -16dB
+env1.release = 0.03s
+env2.decay = 0.06s
+connections = Envelope 2 > filter1.cutoff 4oct, Velocity > filter1.cutoff .8oct
+
+[saturator]
+curve = Tanh
+drive = 6dB
+output = 3.8dB

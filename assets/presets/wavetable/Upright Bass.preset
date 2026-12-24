@@ -1,0 +1,23 @@
+device = wavetable
+category = bass pluck
+character = woody plucky vintage
+genres = boombap lofi hiphop
+macro1 = Tone: wavetable.filter1.cutoff 171Hz..1.14kHz
+macro3 = Shape: wavetable.env1.decay 0.36s..2.25s
+
+osc1.table = Plucked string
+osc1.position = 25%
+osc1.randomPhase = 0%
+sub.level = -8dB
+noise.type = Brown
+noise.level = -60dB
+mode = Mono
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 380Hz
+filter1.keyTracking = 30%
+env1.decay = 0.9s
+env1.sustain = -60dB
+env1.release = 0.08s
+env2.decay = 0.05s
+connections = Envelope 2 > filter1.cutoff 3.2oct, Envelope 2 > noise.level 34dB, Envelope 2 > pitch .6st

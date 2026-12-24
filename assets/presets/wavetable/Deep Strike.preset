@@ -1,0 +1,34 @@
+chain
+category = film hit
+character = deep dark long
+genres = film trap
+
+[wavetable]
+osc1.table = Saturated sub
+osc1.position = 60%
+osc1.octave = -1
+osc2.on = On
+osc2.table = Bell
+osc2.position = 60%
+osc2.octave = -1
+osc2.level = -14dB
+noise.type = Brown
+noise.level = -14dB
+filter1.on = On
+filter1.type = Low pass 24
+filter1.cutoff = 300Hz
+env1.decay = 2.4s
+env1.sustain = -60dB
+env1.release = 1.5s
+env2.decay = 0.15s
+connections = Envelope 2 > filter1.cutoff 3.5oct, Envelope 2 > pitch 9st
+
+[saturator]
+curve = Tanh
+drive = 9dB
+
+[reverb]
+mode = Hall
+decay = 5s
+mix = 32%
+output = 8.2dB

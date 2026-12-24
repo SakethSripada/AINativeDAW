@@ -8,6 +8,7 @@
 #include "engine/Export.h"
 #include "engine/ProjectFile.h"
 #include "platform/MessageThread.h"
+#include "ui/devices/wavetable/WavetableView.h"
 #include <iostream>
 #include <numeric>
 
@@ -289,8 +290,9 @@ std::string settingsFor (const std::string& device)
     if (device == "eq") return "d.b1.on = on\nd.b1.type = 'Low cut'\nd.b1.freq = 60\nd.b2.on = on\nd.b2.freq = 240\nd.b2.gain = -4\nd.b3.on = on\nd.b3.freq = 1100\nd.b3.gain = 1.5\nd.b4.on = on\n"
                                "d.b4.freq = 3400\nd.b4.gain = -4.8\nd.b4.q = 3.2\nd.b5.on = on\nd.b5.type = 'High shelf'\nd.b5.freq = 9500\nd.b5.gain = 3\n";
     if (device == "compressor") return "d.threshold = -24\nd.ratio = 4\n";
-    if (device == "wavetable") return "d.osc1.position = 60\nd.osc1.unison = 5\nd.filter1.on = on\nd.filter1.cutoff = 1200\nd.filter1.resonance = 45\nd.env2.sustain = -18\n"
-                                      "d.mod1.source = 'Envelope 2'\nd.mod1.target = 'Filter 1 cutoff'\nd.mod1.amount = 40\n";
+    if (device == "wavetable") return "d.osc1.formula = 'wave: tanh((1+9*x)*sine(p))'\nd.osc1.position = 60\nd.osc1.unison = 5\nd.filter1.on = on\nd.filter1.cutoff = 1200\nd.filter1.resonance = 45\nd.env2.sustain = -18\n"
+                                      "device.connect(d, 'Envelope 2', 'filter1.cutoff', 4oct)\ndevice.connect(d, 'LFO 1', 'osc1.position', 30%, via='Macro 1')\ndevice.connect(d, 'Envelope 3', 'env2.decay', x.5, curve=-40)\n"
+                                      "d.macroNames = 'Tone, Movement, Shape, Space'\nd.lfo1.shape = 'Curve'\nd.lfo1.curve = '0=-1 .25=1~.5 .5=.2_ .75=-.4 1=-1'\n";
     if (device == "sampler" || device == "slicer") return "d.sample = '" + drumLoop().getFullPathName().toStdString() + "'\n";
     if (device == "timegate") return "d.pattern = 24\n";
     if (device == "multiband") return "d.b1.ratio = 4\nd.b2.threshold = -36\nd.b2.lowRatio = 3\nd.b3.ratio = 6\n";
@@ -374,6 +376,15 @@ int saveDeviceShots (UiFixture& ui, const juce::File& folder)
         save (view.editors(), folder.getChildFile ("device-" + id + ".png"));
         save (view.editors(), folder.getChildFile ("device-" + id + "-small.png"), 1.0f);
         w.transport.stop();
+
+        // The pages of the synth's modulation, which take turns in one place.
+        if (auto* synth = dynamic_cast<ui::WavetableView*> (panel->body()))
+            for (auto [name, source] : { std::pair ("curve", dsp::wavetable::source::lfo), std::pair ("macros", dsp::wavetable::source::macro), std::pair ("list", dsp::wavetable::source::velocity) })
+            {
+                synth->chip (source)->onChoose();
+                panel->refresh();
+                for (float scale : { 1.0f, 2.0f }) save (*panel, folder.getChildFile ("synth-" + juce::String (name) + juce::String (scale == 1.0f ? "" : "-200") + ".png"), scale);
+            }
     }
 
     return 0;

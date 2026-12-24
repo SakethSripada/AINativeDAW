@@ -1,0 +1,38 @@
+chain
+category = brass section
+character = nasal short vintage
+genres = boombap hiphop house
+macro1 = Tone: wavetable.filter1.cutoff 675Hz..4.5kHz
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.045s..0.36s
+macro4 = Space: reverb.mix 0%..45.6%
+
+[wavetable]
+osc1.table = Brass
+osc1.position = 75%
+osc1.unison = 3
+osc1.detune = 9ct
+filter1.on = On
+filter1.type = Band pass 12
+filter1.cutoff = 1.5kHz
+filter1.resonance = 25%
+filter1.mix = 85%
+env1.attack = 0.018s
+env1.decay = 0.5s
+env1.sustain = -7dB
+env1.release = 0.09s
+env2.attack = 0.03s
+env2.decay = 0.15s
+lfo1.rate = 5.6Hz
+lfo1.delay = 0.25s
+connections = LFO 1 > filter1.cutoff 1oct, Envelope 2 > pitch -.5st
+
+[saturator]
+curve = Tape
+drive = 7dB
+
+[reverb]
+mode = Plate
+decay = 1.6s
+mix = 24%
+output = 1dB

@@ -1,0 +1,37 @@
+chain
+category = film pulse
+character = tense dark pulsing
+genres = film techno drill
+macro1 = Tone: wavetable.filter1.cutoff 225Hz..1.5kHz
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.15s..1.2s
+
+[wavetable]
+osc1.table = Growl vowel
+osc1.position = 20%
+osc1.octave = -1
+osc1.unison = 2
+osc1.detune = 8ct
+osc2.on = On
+osc2.table = Sine to saw
+osc2.position = 70%
+osc2.octave = -1
+osc2.level = -6dB
+filter1.on = On
+filter1.type = Ladder 24
+filter1.cutoff = 500Hz
+filter1.resonance = 30%
+filter1.drive = 6dB
+lfo1.sync = Tempo
+lfo1.length = 1/16
+lfo1.shape = Saw down
+lfo1.smoothing = 5ms
+connections = LFO 1 > level 14dB, LFO 1 > filter1.cutoff 1.6oct
+env1.attack = 0.02s
+env1.release = 0.3s
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 18%
+output = -5.7dB

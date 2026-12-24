@@ -1,0 +1,37 @@
+chain
+category = lead supersaw
+character = wide thick pulsing
+genres = futurebass pop
+macro1 = Tone: wavetable.filter1.cutoff 990Hz..6.6kHz
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.125s..1s
+macro4 = Space: reverb.mix 0%..41.8%
+
+[wavetable]
+osc1.unison = 9
+osc1.detune = 20ct
+osc1.spread = 100%
+osc2.on = On
+osc2.table = Two saws
+osc2.position = 30%
+osc2.unison = 5
+osc2.detune = 12ct
+osc2.level = -8dB
+sub.wave = Triangle
+sub.octave = -1
+sub.level = -15dB
+filter1.on = On
+filter1.type = Low pass 24
+filter1.cutoff = 2.2kHz
+env1.attack = 0.03s
+env1.release = 0.25s
+lfo1.sync = Tempo
+lfo1.length = 1/8
+lfo1.shape = Sine
+connections = LFO 1 > filter1.cutoff 2oct, LFO 1 > level 5dB
+
+[reverb]
+mode = Hall
+decay = 2.4s
+mix = 22%
+output = -8.6dB

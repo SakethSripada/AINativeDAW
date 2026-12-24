@@ -1,0 +1,27 @@
+chain
+category = pluck mallet
+character = plucky woody warm
+genres = pop house afro
+macro1 = Tone: wavetable.osc1.position 0%..80%
+macro3 = Shape: wavetable.env1.decay 0.18s..1.12s
+macro4 = Space: reverb.mix 0%..34.2%
+
+[wavetable]
+osc1.table = Bar
+osc1.position = 35%
+osc1.randomPhase = 0%
+osc2.on = On
+osc2.table = Bottle
+osc2.position = 20%
+osc2.level = -10dB
+env1.decay = 0.45s
+env1.sustain = -60dB
+env1.release = 0.25s
+env2.decay = 0.07s
+connections = Envelope 2 > osc1.position 50% via Velocity, Envelope 2 > osc1.position 20%
+
+[reverb]
+mode = Plate
+decay = 1.6s
+mix = 18%
+output = -0.5dB

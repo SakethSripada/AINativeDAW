@@ -1,0 +1,31 @@
+chain
+category = bell chime
+character = soft clean vintage
+genres = film ambient lofi
+macro1 = Tone: wavetable.osc1.position 0%..60%
+macro3 = Shape: wavetable.env1.decay 0.52s..3.25s
+macro4 = Space: reverb.mix 0%..41.8%
+
+[wavetable]
+osc1.table = Bar
+osc1.position = 8%
+osc1.octave = 1
+osc1.randomPhase = 0%
+osc2.on = On
+osc2.position = 100%
+osc2.octave = 3
+osc2.level = -30dB
+noise.type = Pink
+noise.level = -60dB
+env1.decay = 1.3s
+env1.sustain = -60dB
+env1.release = 0.6s
+env2.decay = 0.2s
+env3.decay = 0.015s
+connections = Envelope 2 > osc2.level 14dB, Envelope 3 > noise.level 26dB
+
+[reverb]
+mode = Room
+decay = 1.4s
+mix = 22%
+output = -1.5dB

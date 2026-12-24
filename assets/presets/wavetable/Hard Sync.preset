@@ -1,0 +1,32 @@
+chain
+category = lead sync
+character = bright dirty hard
+genres = techno rage dnb
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.04s..0.32s
+macro4 = Space: delay.mix 0%..22.8%
+
+[wavetable]
+osc1.table = Sync lead
+osc1.position = 30%
+osc1.unison = 2
+osc1.detune = 8ct
+osc2.on = On
+osc2.table = Sync square
+osc2.position = 20%
+osc2.octave = -1
+osc2.level = -9dB
+mode = Mono
+env1.release = 0.08s
+env2.attack = 0.01s
+env2.decay = 0.7s
+connections = Envelope 2 > osc1.position 65%, Envelope 2 > osc2.position 60%
+
+[saturator]
+curve = Diode
+drive = 8dB
+
+[delay]
+mix = 12%
+feedback = 25%
+output = -7.1dB

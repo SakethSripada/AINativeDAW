@@ -1,0 +1,40 @@
+chain
+category = pad moving
+character = evolving soft vintage
+genres = lofi ambient house
+macro1 = Tone: wavetable.filter1.cutoff 360Hz..2.4kHz
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.attack 0.04s..1s, wavetable.env1.release 0.8s..4.8s
+macro4 = Space: reverb.mix 0%..49.4%
+
+[wavetable]
+osc1.table = Saw to square
+osc1.position = 50%
+osc1.unison = 3
+osc1.detune = 12ct
+osc2.on = On
+osc2.table = FM hollow
+osc2.position = 35%
+osc2.unison = 2
+osc2.level = -6dB
+filter1.on = On
+filter1.type = Band pass 12
+filter1.cutoff = 800Hz
+filter1.resonance = 20%
+env1.attack = 0.4s
+env1.release = 1.6s
+lfo1.rate = 0.35Hz
+lfo1.shape = Smooth random
+lfo2.rate = 0.7Hz
+lfo2.shape = Smooth random
+connections = LFO 1 > filter1.cutoff 2.4oct, LFO 2 > pitch .4st
+
+[saturator]
+curve = Tape
+drive = 8dB
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 26%
+output = -3.3dB

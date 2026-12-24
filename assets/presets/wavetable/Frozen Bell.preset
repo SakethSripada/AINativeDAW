@@ -1,0 +1,31 @@
+chain
+category = bell glass
+character = glassy airy long
+genres = ambient film drill
+macro1 = Tone: wavetable.osc1.position 5%..75%
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.decay 1.2s..7.5s
+macro4 = Space: reverb.mix 0%..60.8%
+
+[wavetable]
+osc1.table = Bright air
+osc1.position = 45%
+osc1.octave = 1
+osc1.unison = 2
+osc1.detune = 5ct
+osc2.on = On
+osc2.table = Bell
+osc2.position = 70%
+osc2.level = -9dB
+env1.decay = 3s
+env1.sustain = -60dB
+env1.release = 2.5s
+lfo1.rate = 3.2Hz
+connections = LFO 1 > osc1.level 8dB, Envelope 2 > osc1.position 30%
+env2.decay = 0.6s
+
+[reverb]
+mode = Ambient
+decay = 5s
+mix = 32%
+output = -4dB

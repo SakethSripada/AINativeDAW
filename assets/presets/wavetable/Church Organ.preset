@@ -1,0 +1,29 @@
+chain
+category = keys organ
+character = long wide airy
+genres = film ambient techno
+macro1 = Tone: wavetable.osc1.position 0%..100%
+macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.125s..1s
+macro4 = Space: reverb.mix 0%..68.4%
+
+[wavetable]
+osc1.table = Pipe organ
+osc1.position = 45%
+osc2.on = On
+osc2.table = Reed organ
+osc2.position = 30%
+osc2.octave = 1
+osc2.fine = 4ct
+osc2.level = -11dB
+sub.level = -14dB
+noise.type = Breath
+noise.level = -40dB
+env1.attack = 0.05s
+env1.release = 0.25s
+velocity = 50%
+
+[reverb]
+mode = Hall
+decay = 4.5s
+mix = 36%
+output = -9.4dB
