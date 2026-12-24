@@ -59,6 +59,10 @@ inline const juce::Identifier startsPresetChain { "dawStartsPresetChain" };    /
 // On audio clips, beside what the engine keeps itself.
 inline const juce::Identifier fileTempo   { "dawFileTempo" };    // beats per minute
 inline const juce::Identifier keepsPitch  { "dawKeepsPitch" };   // when the speed changes
+inline const juce::Identifier stretch     { "dawStretch" };      // drums, voice or song; found out without it
+inline const juce::Identifier handOver    { "dawHandOver" };     // on the equalizer of a handover; see MashupCommands
+inline const juce::Identifier isFreeze    { "dawIsFreeze" };     // plays in place of what the track has; see RenderCommands
+inline const juce::Identifier restsFrozen { "dawRestsFrozen" };  // on clips and devices that a frozen track goes without
 inline const juce::Identifier loops       { "dawLoops" };
 inline const juce::Identifier fileBeats   { "dawFileBeats" };    // markers, as text
 inline const juce::Identifier loopFrom    { "dawLoopFrom" };     // the part of the file that repeats, in seconds
@@ -70,6 +74,12 @@ inline const juce::Identifier takes       { "DAW_TAKES" };       // on audio cli
 inline const juce::Identifier take        { "DAW_TAKE" };
 inline const juce::Identifier takeClip    { "DAW_TAKE_CLIP" };   // its settings
 inline const juce::Identifier takePatterns { "dawTakes" };       // on note clips: the patterns, as text
+
+// Knobs of a MIDI controller, on the project. See model/ControlLinks.h.
+inline const juce::Identifier controlLink  { "DAW_CONTROL" };
+inline const juce::Identifier linkKnob     { "knob" };
+inline const juce::Identifier linkTarget   { "target" };
+inline const juce::Identifier linkProperty { "property" };
 
 // What playback goes around, on the project. See model/SongLoop.h.
 inline const juce::Identifier loopOn      { "loopOn" };

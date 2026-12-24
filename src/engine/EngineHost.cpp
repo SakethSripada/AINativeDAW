@@ -1,5 +1,6 @@
 #include "EngineHost.h"
 #include "devices/DevicePlugin.h"
+#include "engine/StretchedClips.h"
 #include "engine/TrackTap.h"
 #include "model/AudioClips.h"
 #include "model/Patterns.h"
@@ -72,6 +73,13 @@ public:
         return wave != nullptr ? audioclips::temposOf (*wave) : std::vector<te::tempo::TempoChange> {};
     }
 
+    std::optional<StretchedAudio> getStretchedAudio (te::AudioClipBase& clip, bool isForRendering) override
+    {
+        auto* wave = dynamic_cast<te::WaveAudioClip*> (&clip);
+        const auto kept = wave != nullptr ? stretched->find (*wave, isForRendering) : std::nullopt;
+        return kept ? std::optional<StretchedAudio> ({ kept->file, kept->offset, kept->loop }) : std::nullopt;
+    }
+
     te::Modifier* createModulator (te::Edit& edit, const juce::ValueTree& state) override   { return new modulation::Modulator (edit, state); }
     bool isHeardByModulators (te::Track& track) override                                    { return modulation::isFollowed (track); }
 
@@ -80,6 +88,8 @@ public:
     {
         return modulation::tapInput (plugin, std::move (input), playHead, isForRendering, soundOf);
     }
+
+    std::unique_ptr<StretchedClips> stretched;          // for as long as there is an engine
 };
 
 class UI final : public te::UIBehaviour
@@ -120,6 +130,11 @@ void setAudioThreads (te::Engine& engine, int number)
     dynamic_cast<Behavior&> (engine.getEngineBehaviour()).audioThreads = number;
 }
 
+void prepareStretchedClips (te::Edit& edit, const std::atomic<bool>& isCanceled)
+{
+    dynamic_cast<Behavior&> (edit.engine.getEngineBehaviour()).stretched->prepare (edit, isCanceled);
+}
+
 juce::File recordingFolder (const te::Edit& edit)
 {
     const auto project = edit.editFileRetriever ? edit.editFileRetriever() : juce::File();
@@ -131,6 +146,7 @@ juce::File recordingFolder (const te::Edit& edit)
 std::unique_ptr<te::Engine> createEngine (const juce::String& applicationName)
 {
     auto engine = std::make_unique<te::Engine> (applicationName, std::make_unique<UI>(), std::make_unique<Behavior>());
+    dynamic_cast<Behavior&> (engine->getEngineBehaviour()).stretched = std::make_unique<StretchedClips> (engine->getPropertyStorage().getAppCacheFolder().getChildFile ("Stretched"));
     engine->getPluginManager().createBuiltInType<devices::DevicePlugin>();
     engine->getPluginManager().createBuiltInType<TrackTap>();
     return engine;

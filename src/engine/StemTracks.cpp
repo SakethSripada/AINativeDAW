@@ -3,10 +3,10 @@
 
 namespace daw
 {
-StemTracks::StemTracks (te::Track& target)
+StemTracks::StemTracks (const std::vector<te::Track*>& targets)
 {
     std::set<te::Track*> included;
-    std::vector<te::Track*> pending { &target };
+    auto pending = targets;
 
     while (! pending.empty())
     {
@@ -17,11 +17,14 @@ StemTracks::StemTracks (te::Track& target)
         addSourcesOf (*track, pending);
     }
 
+    const auto isTarget = [&] (te::Track* track) { return std::ranges::find (targets, track) != targets.end(); };
+    const auto holdsTarget = [&] (const te::Track& track) { return std::ranges::any_of (targets, [&] (auto* target) { return target->isAChildOf (track); }); };
+
     for (auto* track : included)
     {
         const auto* group = track->getParentFolderTrack();
-        const bool isHeard = track == &target || target.isAChildOf (*track);
-        const bool isOutermost = group == nullptr || target.isAChildOf (*group);
+        const bool isHeard = isTarget (track) || holdsTarget (*track);
+        const bool isOutermost = group == nullptr || holdsTarget (*group);
 
         if (isHeard || ! isOutermost)
         {

@@ -140,9 +140,38 @@ d2.slices = '+0.5 -1.25 0.7:pitch=2,gain=-6,reverse'      # add a cut, remove on
 sampler.findRoot(d3)
 ```
 
+```
+c4.stretch = drums                                        # or voice, song, auto: how it is stretched
+audio.pin(c4, at=2.05s, beat=5)                           # this moment of the file is on beat 5; the rest gives way
+audio.recount(c4, by=half)                                # 140 is really 70
+audio.normalize(c4)
+audio.split(c4, into=hits)                                # tones and hits, or center: the middle and the sides, on two tracks
+clip.bounce(c4)                                           # as audio with the track's effects, on a new track
+t1.frozen = on                                            # plays from a recording of itself
+track.render([t1, t2], bars=5..9)                         # several tracks as one clip
+```
+
+`audio.split` works without a trained model. It separates kinds of sound, not instruments.
+
 `read('tempo')` lists the changes and `read('c4.analysis')` the tempo, first bar, key and tuning that were
 found. A tempo or key in the file's name counts for more than what is heard. `c4.warp = '0.41s=1 21.05s=33'`
 says by hand which beat is where.
+
+## Mixing songs
+
+```
+mashup.make(['/samples/a.wav', '/samples/b.wav'])         # on two tracks, in the tempo and key that change them least
+mashup.make(['/samples/a.wav', '/samples/b.wav'], order=after, over=16bar)
+mashup.handOver(c1, c2, over=8bar)                        # as a DJ would: faders, and the basses change places halfway
+```
+
+With `mode` set to `check` the first says what it would do. Keys with the same notes, such as A minor and C major,
+count as one. A song that has clips keeps its tempo and key, and what is added is fitted to it.
+
+## Controllers
+
+`knob.connect(d2.cutoff, cc=74)` lets a knob of a MIDI controller move a value. With `everywhere=on` it is for all
+projects and moves the same thing on the track that the user works on. `read('knobs')` lists them.
 
 ## Proposals
 
@@ -189,6 +218,8 @@ agents can connect at all:
 - `export` and `midi.export` write only into folders the user has opened for it
   (`AgentAccess::setExportFolders`), which are none at first. They never replace a file, and one
   export of audio runs at a time.
+- `clip.bounce`, `track.render`, `audio.split` and `frozen` write new audio files into the folder `Rendered` beside the
+  project, and `knob.connect` with `everywhere=on` changes the user's list of controllers. None replaces a file of the user's.
 - Otherwise no tool reads or writes files, runs programs or uses the network.
 - Messages are limited to 1 MB, scripts to 64 KB and 2 seconds, clients to 16. The time limit is
   checked between lines, so a slow command can exceed it.

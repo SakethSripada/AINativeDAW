@@ -113,6 +113,7 @@ private:
     {
         auto& edit = project.edit();
         devices::waitForSamples (edit);
+        prepareStretchedClips (edit, false);
 
         te::Renderer::Parameters parameters (edit);
         parameters.destFile = destination;

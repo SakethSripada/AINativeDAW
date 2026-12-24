@@ -26,6 +26,8 @@ std::string describe (const audio::FileAnalysis& a)
 {
     std::string text = a.tempo > 0 ? tempoText (a.tempo) + (a.isSteady ? " steady" : " uneven") + ", bar 1 at " + printNumber (std::round (a.beats[(std::size_t) a.firstDownbeat] * 1000.0) / 1000.0, Unit::seconds)
                                    : "no beat found";
+    if (a.tempo > 0 && a.beatsPerBar == 3) text += ", bars of three beats";
+    text += a.material == dsp::Material::drums ? ", drums" : a.material == dsp::Material::voice ? ", a voice" : "";
     text += a.key ? ", " + keyText (*a.key) : ", no key found";
     if (const auto cents = std::round (a.tuning); a.key && std::abs (cents) >= 5) text += ", " + printNumber (std::abs (cents), Unit::none) + (cents < 0 ? " cents flat" : " cents sharp");
     return text;
@@ -75,7 +77,7 @@ Result<Fit> fitTo (const Project& project, const juce::File& file, notation::Tic
         r.fileTempo = r.beats().tempo();
 
         // From the first bar, or from the bar that is nearest to where it started so far.
-        constexpr double bar = 4;
+        const double bar = a.beatsPerBar;
         const auto beats = r.beats();
         const double downbeat = beats.beatsAt (a.beats[(std::size_t) a.firstDownbeat]), away = r.offset > 0 ? std::round ((beats.beatsAt (r.offset) - downbeat) / bar) * bar : 0.0;
         r.offset = std::max (0.0, beats.secondsAt (downbeat + away));
@@ -175,6 +177,10 @@ Result<Ok> AudioLead::run (Transaction& t, const Args& a)
     noticeRemoved (t, songtime::temposOf (t.project.edit()), 1, std::numeric_limits<notation::Ticks>::max());
     songtime::setTempos (t.project, {});
     if (auto status = set ("tempo", tempoText (tempo)); ! status) return status;
+
+    // Bars that were chosen for the song by hand stay if the clip has as many beats.
+    if (const auto beats = (*found)->tempo > 0 ? (*found)->beatsPerBar : 4; (beats == 3) != (songtime::barsOf (t.project.edit()).changes().front().meter.bar() == 3 * notation::ticksPerBeat))
+        if (auto status = set ("meter", beats == 3 ? "3/4" : "4/4"); ! status) return status;
 
     const auto named = library::factsFrom (file.getFileNameWithoutExtension()).key;
     const auto key = named ? named : (*found)->key;

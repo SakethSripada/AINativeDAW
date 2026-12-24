@@ -1,0 +1,184 @@
+#include "TrackRender.h"
+#include "audio/AudioFiles.h"
+#include "devices/DevicePlugin.h"
+#include "engine/EngineHost.h"
+#include "engine/ProjectFile.h"
+#include "engine/ReversedFiles.h"
+#include "engine/StemTracks.h"
+
+namespace daw
+{
+namespace
+{
+using Tap = TrackRenderRequest::Tap;
+
+/** The tracks themselves, and for a group the ones in it. */
+std::vector<te::Track*> audioTracksIn (const Project& project, const std::vector<int>& numbers)
+{
+    std::vector<te::Track*> tracks;
+    const auto add = [&] (te::Track* t) { if (dynamic_cast<te::AudioTrack*> (t) != nullptr && std::ranges::find (tracks, t) == tracks.end()) tracks.push_back (t); };
+
+    for (int number : numbers)
+        if (auto* track = project.track (number))
+        {
+            add (track);
+            for (auto* child : track->getAllSubTracks (true)) add (child);
+        }
+
+    return tracks;
+}
+
+/** At 0 dB and in the middle, whatever moved it. */
+void makeNeutral (te::VolumeAndPanPlugin* fader)
+{
+    if (fader == nullptr) return;
+
+    for (auto* parameter : { fader->volParam.get(), fader->panParam.get() })
+    {
+        for (auto* source : parameter->getModifiers()) parameter->removeModifier (*source);
+        parameter->getCurve().clear (nullptr);
+    }
+
+    fader->volParam->setParameter (te::decibelsToVolumeFaderPosition (0.0f), juce::dontSendNotification);
+    fader->panParam->setParameter (0.0f, juce::dontSendNotification);
+}
+
+/** Leaves the sound as it is before the fader of a track, or before its devices. */
+void listenAt (const Project& copy, const std::vector<te::Track*>& targets, Tap tap)
+{
+    const auto refOf = [] (const te::Track& track) { return Ref { Kind::track, Project::numberOf (track.state) }; };
+    makeNeutral (copy.edit().getMasterVolumePlugin().get());
+    if (tap == Tap::mix) return;
+
+    for (auto* target : targets)
+    {
+        makeNeutral (copy.volumeOf (refOf (*target)));
+        if (tap == Tap::clips) for (auto* device : copy.devicesOn (refOf (*target))) device->setEnabled (false);
+
+        for (auto* group = target->getParentFolderTrack(); group != nullptr; group = group->getParentFolderTrack())
+        {
+            makeNeutral (copy.volumeOf (refOf (*group)));
+            for (auto* device : copy.devicesOn (refOf (*group))) device->setEnabled (false);
+        }
+    }
+}
+
+/** Only what was asked for is heard on the tracks, also if the song mutes it. */
+void keepClips (const Project& copy, const std::vector<te::Track*>& targets, const TrackRenderRequest& request, te::TimePosition end)
+{
+    for (auto* target : targets)
+    {
+        target->setMute (false);
+        target->setSolo (false);
+        auto& track = dynamic_cast<te::AudioTrack&> (*target);
+
+        for (auto* clip : juce::Array<te::Clip*> (track.getClips()))
+        {
+            const bool isWanted = request.clips.empty() || std::ranges::find (request.clips, Project::numberOf (clip->state)) != request.clips.end();
+            if (! isWanted || clip->getPosition().getStart() >= end) clip->removeFromParent();
+            else
+            {
+                if (! request.clips.empty()) clip->setMuted (false);
+                if (clip->getPosition().getEnd() > end) clip->setEnd (end, true);
+            }
+        }
+    }
+
+    // A solo elsewhere would silence them.
+    for (auto* track : te::getAllTracks (copy.edit())) track->setSolo (false);
+}
+/** Shortens a file to what can be heard, but to no less than `least` seconds. */
+Result<double> cutSilence (const juce::File& file, double least)
+{
+    constexpr float silence = 0.00003f;                 // -90 dB
+    auto source = audio::FileRecording::open (file);
+    if (! source) return source.error();
+    juce::AudioBuffer<float> block ((*source)->channels(), 8192);
+    std::int64_t end = std::min ((*source)->frames(), (std::int64_t) std::ceil (least * (*source)->sampleRate()));
+
+    for (auto at = (*source)->frames(); at > end;)
+    {
+        const auto from = std::max (end, at - block.getNumSamples());
+        const auto n = (int) (at - from);
+        (*source)->read (from, n, block.getArrayOfWritePointers());
+        if (block.getMagnitude (0, n) > silence) { end = at; break; }
+        at = from;
+    }
+
+    if (end == (*source)->frames()) return (double) end / (*source)->sampleRate();
+    auto shorter = audio::NewFile::create (file, (*source)->channels(), (*source)->sampleRate());
+    if (! shorter) return shorter.error();
+
+    for (std::int64_t at = 0; at < end; at += block.getNumSamples())
+    {
+        const auto n = (int) std::min<std::int64_t> (block.getNumSamples(), end - at);
+        (*source)->read (at, n, block.getArrayOfWritePointers());
+        if (! (*shorter)->add (block.getArrayOfReadPointers(), n)) break;
+    }
+
+    const double seconds = (double) end / (*source)->sampleRate();
+    source->reset();                                    // some systems don't replace a file that is open
+    if (auto status = (*shorter)->finish(); ! status) return status.error();
+    return seconds;
+}
+}
+
+Result<RenderedTrack> renderTracks (const Project& project, const TrackRenderRequest& request, const juce::File& destination)
+{
+    const auto state = projectfile::capture (project).state;
+    auto& engine = project.edit().engine;
+    ReversedFiles reversed (state);
+    te::Edit::Options loading { engine, state, te::ProjectItemID::createNewID (te::ProjectID {}) };
+    loading.role = te::Edit::forRendering;
+    loading.numAudioTracks = 0;
+    auto edit = te::Edit::createEdit (loading);
+    if (edit == nullptr) return Error { "the project could not be copied for rendering" };
+    const Project copy (std::move (edit));
+
+    const auto timeOf = [&] (notation::Ticks t) { return copy.edit().tempoSequence.toTime (te::BeatPosition::fromBeats (notation::toBeats (t))); };
+    const auto targets = audioTracksIn (copy, request.tracks);
+    if (targets.empty()) return Error { "there is no track to render" };
+    if (request.to <= request.from) return Error { "there is nothing to render" };
+
+    keepClips (copy, targets, request, timeOf (request.to));
+    listenAt (copy, targets, request.tap);
+
+    const std::atomic<bool> isCanceled { false };
+    if (auto status = reversed.write (engine, isCanceled); ! status) return status.error();
+    devices::waitForSamples (copy.edit());
+    prepareStretchedClips (copy.edit(), isCanceled);
+    if (destination.getParentDirectory().createDirectory().failed()) return Error { destination.getParentDirectory().getFullPathName().toStdString() + " can't be written to" };
+
+    const te::Edit::ScopedRenderStatus renderStatus (copy.edit(), false);
+    const StemTracks stems (targets);
+    te::RenderSpecification spec;
+    spec.format = te::RenderFormat::wav;
+    spec.sampleRate = request.sampleRate;
+    spec.bitDepth = 32;
+    spec.channelLayout = "stereo";
+    spec.useMasterPlugins = false;
+
+    // The engine stops at the first silence, which can lie between two echoes, so the rest is cut off here.
+    const auto start = timeOf (request.from), end = timeOf (request.to);
+    spec.includeTails = false;
+    spec.time = te::TimeRange { start, request.ringsOut ? end + te::TimeDuration::fromSeconds (te::renderTailAllowanceSeconds) : end };
+    spec.tracks = stems.heard();
+    spec.mutedTracks = stems.muted();
+    spec.destination = destination;
+
+    if (const auto valid = te::validateRenderSpecification (copy.edit(), spec); valid.failed()) return Error { valid.getErrorMessage().toStdString() };
+    auto job = te::createRenderJob (copy.edit(), spec);
+    if (! job) return Error { "the render could not be prepared" };
+    job->params.checkNodesForAudio = false;
+
+    const te::ScopedTrackMuter muter (copy.edit(), job->tracksToMute);
+    std::atomic<float> progress { 0 };
+    te::Renderer::RenderTask task ("Render", job->params, &progress, nullptr);
+    while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {}
+    if (task.errorMessage.isNotEmpty()) return Error { task.errorMessage.toStdString() };
+
+    const auto seconds = cutSilence (destination, (end - start).inSeconds());
+    if (! seconds) return seconds.error();
+    return RenderedTrack { *seconds, task.params.resultMagnitude };
+}
+}

@@ -1,4 +1,6 @@
 #include "TrackActions.h"
+#include "commands/Properties.h"
+#include "commands/RenderCommands.h"
 #include "commands/SoloCommands.h"
 #include "commands/TrackCommands.h"
 
@@ -19,6 +21,13 @@ juce::String listOf (const std::vector<int>& tracks)
     for (int n : tracks) names.add ("t" + juce::String (n));
     return "[" + names.joinIntoString (", ") + "]";
 }
+
+/** The wait cursor while something takes a moment. */
+struct BusyCursor
+{
+    BusyCursor()                                                { juce::MouseCursor::showWaitCursor(); }
+    ~BusyCursor()                                               { juce::MouseCursor::hideWaitCursor(); }
+};
 
 juce::String plural (const char* verb, std::size_t count)       { return juce::String (verb) + (count == 1 ? " track" : " tracks"); }
 }
@@ -107,6 +116,29 @@ void remove (Workspace& w, const std::vector<int>& tracks)
 {
     const auto list = outermost (w.scene, tracks);
     w.perform<commands::TrackDelete> ({ refsOf (list) }, plural ("Delete", list.size()));
+}
+
+bool areFrozen (const Workspace& w, const std::vector<int>& tracks)
+{
+    const auto& project = w.session.project();
+    return std::all_of (tracks.begin(), tracks.end(), [&] (int n)
+    {
+        const auto frozen = commands::findProperty (project, trackRef (n), "frozen");
+        return frozen && frozen->get (project, trackRef (n)) == "on";
+    });
+}
+
+void toggleFreeze (Workspace& w, const std::vector<int>& tracks)
+{
+    const bool isOn = areFrozen (w, tracks);
+    const BusyCursor busy;
+    set (w, tracks, "frozen", isOn ? "off" : "on", plural (isOn ? "Unfreeze" : "Freeze", tracks.size()));
+}
+
+void render (Workspace& w, const std::vector<int>& tracks)
+{
+    const BusyCursor busy;
+    w.perform<commands::TrackRender> ({ refsOf (outermost (w.scene, tracks)), {}, {} }, plural ("Render", tracks.size()));
 }
 
 void isolate (Workspace& w, const std::vector<int>& tracks)     { w.run (plural ("Hear only", tracks.size()), "track.isolate(" + listOf (tracks) + ")"); }

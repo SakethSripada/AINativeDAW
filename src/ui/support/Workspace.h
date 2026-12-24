@@ -2,6 +2,7 @@
 
 #include "commands/Session.h"
 #include "engine/Transport.h"
+#include "recording/Knobs.h"
 #include "library/PresetText.h"
 #include "ui/support/Hints.h"
 #include "ui/support/Levels.h"
@@ -15,6 +16,8 @@ namespace daw::ui
 {
 enum class Tool { pointer, draw, slice, mute };
 enum class Editor { steps, notes, mixer, devices };
+
+inline Ref channelRef (int number)          { return number == masterChannel ? Ref { Kind::master, 0 } : Ref { Kind::track, number }; }
 
 /** What the views of one open project share. */
 class Workspace final : private commands::Session::Listener, private Selection::Listener
@@ -31,6 +34,7 @@ public:
     Selection selection;
     PluginScan pluginScan;
     Recording recording { session, transport, scene, selection };
+    daw::recording::Knobs knobs { session, [this] { return channelRef (selection.track()); } };
 
     //==============================================================================
     struct Listener
@@ -146,7 +150,6 @@ private:
 };
 
 inline Ref trackRef (int number)            { return { Kind::track, number }; }
-inline Ref channelRef (int number)          { return number == masterChannel ? Ref { Kind::master, 0 } : trackRef (number); }
 inline Ref deviceRef (int number)           { return { Kind::device, number }; }
 juce::String toJuce (std::string_view);          // from UTF-8
 }

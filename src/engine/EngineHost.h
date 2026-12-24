@@ -8,6 +8,10 @@ namespace daw
 
     The settings live here so the app, the headless server and the tests all run
     the same engine. */
+/** Makes what stretched clips sound like before a project is rendered, as rendering can't wait for it. Any
+    thread that may read the project. */
+void prepareStretchedClips (te::Edit&, const std::atomic<bool>& isCanceled);
+
 std::unique_ptr<te::Engine> createEngine (const juce::String& applicationName);
 
 /** Makes the window that shows a plugin's own interface. Tracktion opens it when asked by

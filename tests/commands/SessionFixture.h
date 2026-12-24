@@ -33,6 +33,13 @@ struct SessionFixture : EngineFixture
         return text->substr (text->find ('\n') + 1);
     }
 
+    /** Only the value of a property. */
+    std::string valueOf (const std::string& property)
+    {
+        const auto text = get (property);
+        return text.substr (text.find ('=') + 1);
+    }
+
     /** The project as saved, without the counters and the time, which never go back. */
     static juce::ValueTree saved (const Project& project)
     {

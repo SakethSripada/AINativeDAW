@@ -5,19 +5,13 @@ namespace daw::audioclips
 {
 namespace
 {
+constexpr std::array<std::pair<dsp::Material, const char*>, 3> materialNames { { { dsp::Material::drums, "drums" }, { dsp::Material::voice, "voice" }, { dsp::Material::song, "song" } } };
+
 /** Rounded up, so that the last samples aren't cut off. */
 Ticks wholeTicks (double ticks)                             { return std::max<Ticks> (1, (Ticks) std::ceil (ticks - 0.5)); }
 
 Ticks startOf (const te::WaveAudioClip& clip)               { return notation::fromBeats (clip.getStartBeat().inBeats()); }
 Ticks endOf (const te::WaveAudioClip& clip)                 { return notation::fromBeats (clip.getEndBeat().inBeats()); }
-
-/** The part that repeats, in the file as the clip reads it. */
-std::pair<double, double> loopOf (const Reading& r, double total)
-{
-    // Another file can be too short for the part that was chosen.
-    const double from = r.loopFrom < total - shortestLoop ? std::max (0.0, r.loopFrom) : 0.0, to = r.loopTo > from ? std::min (r.loopTo, total) : total;
-    return r.reversed ? std::pair (total - to, total - from) : std::pair (from, to);
-}
 
 FileBeats beatsHeard (const Reading& r, double total)       { return r.reversed ? r.beats().reversed (total) : r.beats(); }
 
@@ -86,6 +80,13 @@ Reading withOffset (Reading r, double offset, double total)
 }
 }
 
+std::pair<double, double> loopOf (const Reading& r, double total)
+{
+    // Another file can be too short for the part that was chosen.
+    const double from = r.loopFrom < total - shortestLoop ? std::max (0.0, r.loopFrom) : 0.0, to = r.loopTo > from ? std::min (r.loopTo, total) : total;
+    return r.reversed ? std::pair (total - to, total - from) : std::pair (from, to);
+}
+
 //==============================================================================
 Timing::Timing (const te::Edit& e, Ticks clipStart, const Reading& r, double fileSeconds)
     : edit (e), reading (r), beats (beatsHeard (r, fileSeconds)), total (fileSeconds), startBeats (notation::toBeats (clipStart))
@@ -151,6 +152,23 @@ std::vector<Timing::Line> Timing::lines (Ticks from, Ticks end) const
                 if (part.beats > 0 && (loopLength <= 0 || (part.beats > loopStart && part.beats < loopStart + loopLength))) addPlace (part.beats + pass * loopLength);
     }
 
+    return linesBetween (std::move (bends), [this] (double songBeats) { return secondsOf (wrapped (measuredAt (songBeats))); });
+}
+
+std::vector<Timing::Line> Timing::wholeFile() const
+{
+    const double first = ticksAt (0) / (double) notation::ticksPerBeat, last = ticksAt (total) / (double) notation::ticksPerBeat;
+    std::vector<double> bends { first, last };
+    const auto add = [&] (double b) { if (b > first && b < last) bends.push_back (b); };
+
+    if (reading.followsTempo) for (auto& part : beats.parts()) add (startBeats + part.beats - offset);
+    else                      for (auto position = te::createPosition (edit.tempoSequence); position.next();) add (position.getBeats().inBeats());
+
+    return linesBetween (std::move (bends), [this] (double songBeats) { return secondsOf (measuredAt (songBeats)); });
+}
+
+std::vector<Timing::Line> Timing::linesBetween (std::vector<double> bends, const std::function<double (double songBeats)>& secondsAtBeat)
+{
     std::ranges::sort (bends);
     std::vector<Line> result;
 
@@ -160,7 +178,7 @@ std::vector<Timing::Line> Timing::lines (Ticks from, Ticks end) const
         if (length < 1.0e-6) continue;
 
         // Read inside the line, because its ends can be the end of the loop as well as its start.
-        const double a = secondsOf (wrapped (measuredAt (bends[i] + length * 0.25))), b = secondsOf (wrapped (measuredAt (bends[i] + length * 0.75)));
+        const double a = secondsAtBeat (bends[i] + length * 0.25), b = secondsAtBeat (bends[i] + length * 0.75);
         const double perBeat = (b - a) / (length * 0.5);
         result.push_back ({ notation::fromBeats (bends[i]), a - perBeat * length * 0.25, perBeat / (double) notation::ticksPerBeat });
     }
@@ -330,6 +348,20 @@ void setFile (Project& project, te::WaveAudioClip& clip, const juce::File& file)
     clip.state.setProperty (te::IDs::source, file.getFullPathName(), &project.undo());
     clip.sourceMediaChanged();
     setReading (project, clip, readingOf (clip));
+}
+
+std::optional<dsp::Material> materialOf (const te::WaveAudioClip& clip)
+{
+    const auto text = clip.state[ids::stretch].toString();
+    for (auto& [material, name] : materialNames)
+        if (text == name) return material;
+    return {};
+}
+
+void setMaterial (Project& project, te::WaveAudioClip& clip, std::optional<dsp::Material> wanted)
+{
+    if (! wanted) return clip.state.removeProperty (ids::stretch, &project.undo());
+    clip.state.setProperty (ids::stretch, std::ranges::find (materialNames, *wanted, [] (auto& entry) { return entry.first; })->second, &project.undo());
 }
 
 std::pair<Ticks, Ticks> limitsOf (const te::WaveAudioClip& clip)

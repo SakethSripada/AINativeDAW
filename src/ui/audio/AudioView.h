@@ -1,58 +1,76 @@
 #pragma once
 
 #include "commands/Values.h"
-#include "ui/audio/AudioWave.h"
+#include "ui/audio/AudioHeader.h"
+#include "ui/audio/AudioRuler.h"
+#include "ui/controls/Choice.h"
 #include "ui/controls/Knob.h"
 #include "ui/support/Pane.h"
-#include "ui/support/Workspace.h"
 
 namespace daw::ui
 {
-/** Everything about one audio clip: its settings, and the whole file with the part it plays. */
+/** Everything about one audio clip: what its file is, how it goes with the song, its settings, and the whole
+    file along the bars with the part it plays. */
 class AudioView final : public juce::Component, private Workspace::Listener, private Selection::Listener
 {
+    AudioState state;
+
 public:
     explicit AudioView (Workspace&);
     ~AudioView() override;
 
     /** The one selected clip if it is audio, else nullptr. */
-    static const ClipItem* clipIn (const Workspace&);
+    static const ClipItem* clipIn (const Workspace& w)      { return AudioState::selectedClip (w); }
 
     void paint (juce::Graphics&) override;
     void resized() override;
 
-    AudioWave wave;
+    AudioCanvas wave;
 
     // For tests.
+    AudioState& viewState()             { return state; }
+    AudioHeader& fileHeader()           { return header; }
+    AudioRuler& timeRuler()             { return ruler; }
     Knob& knob (juce::StringRef property);
     Button& toggle (juce::StringRef property);
-    Button& matchButton()       { return fit; }
-    Button& leadButton()        { return lead; }
-    Button& chopButton()        { return chop; }
+    Button& matchButton()               { return fit; }
+    Button& leadButton()                { return lead; }
+    Button& chopButton()                { return chop; }
+    Button& normalizeButton()           { return normalize; }
+    Dropdown& stretchChoice()           { return stretch; }
 
 private:
     struct Setting { const char* property; commands::Unit unit; Knob knob; juce::Rectangle<int> label, value; };
 
     Workspace& workspace;
+    AudioHeader header;
+    AudioRuler ruler;
     std::vector<std::unique_ptr<Setting>> settings;
-    Button follow { "Follow the song's tempo", Icon::metronome, "Follow tempo", Button::Face::solid },
+    Segmented tools { "Tool", { { Icon::pointer, {}, "Pointer", shortcutText (Action::pointerTool) }, { Icon::scissors, {}, "Cut", shortcutText (Action::sliceTool) } } };
+    Dropdown grid { "Grid" }, stretch { "Stretching" };
+    Button follow { "Follow the song's tempo", Icon::metronome, "Follow the song's tempo", Button::Face::solid },
+           lead { "Song follows this", Icon::none, "Song follows this", Button::Face::solid },
+           fit { "Fit to the song", Icon::magnet, "Fit to the song", Button::Face::solid },
+           chop { "Cut into pads", Icon::scissors, "Cut into pads", Button::Face::solid },
+           mix { "Mix with other songs", Icon::none, "Mix songs...", Button::Face::solid },
            loop { "Loop", Icon::loop, "Loop", Button::Face::solid },
-           reverse { "Play backward", Icon::none, "Reverse", Button::Face::solid },
-           keepPitch { "Keep the pitch when the speed changes", Icon::none, "Keep pitch", Button::Face::solid },
-           fit { "Match the song", Icon::none, "Match song", Button::Face::solid },
-           lead { "Let the song take this clip's tempo and key", Icon::none, "Lead song", Button::Face::solid },
-           chop { "Chop into slices", Icon::none, "Chop", Button::Face::solid },
-           replace { "Use another file", Icon::folder, "Replace", Button::Face::solid };
+           reverse { "Reverse", Icon::none, "Reverse", Button::Face::solid },
+           normalize { "Normalize", Icon::none, "Normalize", Button::Face::solid },
+           keepPitch { "Keep the pitch when the speed changes", Icon::none, "Keep pitch", Button::Face::solid };
     juce::Colour arcColor;                      // of the clip's track
     std::optional<ProjectDrag> change;
     std::unique_ptr<juce::FileChooser> chooser;
-    juce::Rectangle<int> title;
+    juce::Rectangle<int> magnetArea, stretchLabel;
 
     void add (const char* property, commands::Unit, juce::String name, juce::NormalisableRange<double>, double initial, bool startsInMiddle);
+    void connectButtons();
+    void runOnClip (const char* label, const char* command, const char* arguments = "");
     void update();
+    void updateStretch();
     void chooseFile();
 
     void sceneChanged (int parts) override          { if (parts & (Scene::clips | Scene::tracks | Scene::song)) update(); }
     void selectionChanged() override                { update(); }
+    void toolChanged() override                     { tools.setSelected (workspace.tool() == Tool::slice ? 1 : 0); }
 };
 }

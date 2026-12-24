@@ -1,6 +1,7 @@
 #include "MixerStrip.h"
 #include "ui/devices/DeviceActions.h"
 #include "ui/devices/DevicePicker.h"
+#include "ui/support/KnobMenu.h"
 #include "ui/support/Prompt.h"
 #include "ui/support/TrackMenu.h"
 
@@ -36,6 +37,7 @@ MixerStrip::MixerStrip (Workspace& w, StripGroup& g, int number) : channel (numb
             juce::PopupMenu menu;
             menu.addItem ("Type value", [&control] { control.showEditor(); });
             menu.addItem ("Show automation", [this, property] { if (workspace.onShowAutomation) workspace.onShowAutomation ({ channelRef (channel), property }); });
+            addKnobTo (menu, workspace, { channelRef (channel), property });
             menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
         };
     };
