@@ -26,7 +26,7 @@ public:
     SourceStrip& strip()                                { return sources; }
 
 private:
-    enum Part { tones, envelopes, matrix, filters, modulators, lfos, connections, count };
+    enum Part { tones, envelopes, keys, matrix, filters, modulators, lfos, connections, count };
 
     ModulationMap modulation;
     SourceStrip sources { modulation, *this };

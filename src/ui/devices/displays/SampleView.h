@@ -32,7 +32,7 @@ protected:
     void draw (juce::Graphics&) final;
     virtual void drawSample (juce::Graphics&, const SampleOutline&) = 0;
     virtual void sampleChanged()                            {}
-    void press (const juce::MouseEvent&) override           { if (sample == nullptr) chooseFile(); }
+    void press (const juce::MouseEvent& e) override       { if (sample == nullptr && e.getNumberOfClicks() == 1) chooseFile(); }
 
     /** Positions in the sample are in percent of its length. */
     float xOf (double percent) const                        { return (float) (percent * 0.01 * getWidth()); }

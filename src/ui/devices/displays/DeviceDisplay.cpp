@@ -114,10 +114,11 @@ void DeviceDisplay::mouseExit (const juce::MouseEvent&)
 void DeviceDisplay::mouseDown (const juce::MouseEvent& e)
 {
     ValueControl::finishWheelEdit();
-    if (e.getNumberOfClicks() > 1) return;
 
-    if (const auto found = handleAt (e.position); found && ! e.mods.isPopupMenu()) drag = Drag { *found, e.position, {} };
-    else press (e);
+    // The second click of two on a point resets it. Elsewhere each counts, as when somebody taps a rhythm.
+    const auto found = handleAt (e.position);
+    if (! found || e.mods.isPopupMenu())  press (e);
+    else if (e.getNumberOfClicks() == 1)  drag = Drag { *found, e.position, {} };
 }
 
 void DeviceDisplay::mouseDrag (const juce::MouseEvent& e)

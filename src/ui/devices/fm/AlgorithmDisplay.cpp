@@ -79,6 +79,10 @@ void AlgorithmDisplay::valuesChanged()
     const float each = height / (float) most;
     showsPitch = each - 28.0f >= 38.0f;
     largest = juce::jlimit (22.0f, 72.0f, juce::jmin (each - (showsPitch ? 34.0f : 12.0f), across - 22.0f));
+
+    // Many side by side stand in two rows of their own, where each second one reaches between two others.
+    const bool isRow = last == 0 && most > 4;
+    if (isRow) largest = juce::jlimit (22.0f, 56.0f, (2.0f * height / (float) (most - 1) - 10.0f) / (1.0f + 2.0f / (float) (most - 1)));
     const float step = juce::jmin (largest * 2.1f, (outputEdge() - largest - 52.0f) / (float) juce::jmax (1, last));
     for (int i = 0; i < numOperators; ++i)
     {
@@ -105,15 +109,20 @@ void AlgorithmDisplay::valuesChanged()
         // More than fit below each other stand in a zigzag.
         const int count = (int) members.size();
         const float gap = height / (float) juce::jmax (1, count);
-        const bool isZigzag = gap < largest + 4.0f;
+        const bool isZigzag = isRow || gap < largest + 4.0f;
         for (int n = 0; n < count; ++n)
         {
             const auto i = (std::size_t) members[(std::size_t) n];
             const float even = isZigzag ? juce::jmap ((float) n / (float) juce::jmax (1, count - 1), top + largest * 0.5f + 2.0f, bottom - largest * 0.5f - 3.0f) : top + gap * ((float) n + 0.5f);
             const float x = outputEdge() - largest * 0.5f - 26.0f - step * (float) c;
-            places[i] = { x - (isZigzag && n % 2 == 1 ? largest + 6.0f : 0.0f), count == 1 ? juce::jlimit (top + largest * 0.5f + 8.0f, juce::jmax (top + largest * 0.5f + 8.0f, bottom - largest * 0.5f - 6.0f), wanted[i]) : even };
+            places[i] = { x - (isZigzag && n % 2 == 1 ? largest + (isRow ? 40.0f : 6.0f) : 0.0f), count == 1 ? juce::jlimit (top + largest * 0.5f + 8.0f, juce::jmax (top + largest * 0.5f + 8.0f, bottom - largest * 0.5f - 6.0f), wanted[i]) : even };
         }
     }
+
+    // A short chain stands nearer the middle, and its outputs lead to the edge.
+    float leftmost = outputEdge();
+    for (int i = 0; i < numOperators; ++i) if (isOn[(std::size_t) i]) leftmost = juce::jmin (leftmost, places[(std::size_t) i].x - largest * 0.5f);
+    for (int i = 0; i < numOperators; ++i) if (isOn[(std::size_t) i]) places[(std::size_t) i].x -= juce::jmax (0.0f, leftmost - 30.0f) * 0.4f;
 
     for (int i = 0; i < numOperators; ++i)
         if (! isOn[(std::size_t) i]) places[(std::size_t) i] = { 52.0f + (traySize + 8.0f) * (float) off++, (float) getHeight() - trayHeight * 0.5f - 1.0f };

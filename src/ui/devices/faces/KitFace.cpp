@@ -42,7 +42,7 @@ void KitFace::layOut (Page p, juce::Point<int> size)
     if (table == nullptr) table = std::make_unique<DrumTable> (device);
     putComponent (*table, { 12, 42, 836, 414 });
     putGroup ({ 12, 462, 836, 64 }, "The whole kit");
-    putKnobs ({ 140, 502, 400, 0 }, Knob::Size::bar, { "velocity", "variation", "tune", "width" });
+    putKnobs ({ 140, 502, 700, 0 }, Knob::Size::bar, { "velocity", "variation", "tune", "width" });
 }
 
 void KitFace::refresh()

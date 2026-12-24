@@ -117,7 +117,9 @@ class ParameterSwitch final : public ParameterControl
 public:
     ParameterSwitch (ShownDevice&, std::string_view id, juce::String label);
 
-    void refresh() override                     { button.setToggleState (value() > 0.5f, juce::dontSendNotification); }
+    void refresh() override;
+    /** Says Off while it is off, for one whose name stands elsewhere. */
+    void setSaysState()                         { saysState = true; refresh(); }
     int idealWidth() const                      { return button.idealWidth() + 4; }
     /** In the color of the device instead of bone, for what belongs to its character. */
     void setOnColor (juce::Colour c)            { button.setOnColor (c); }
@@ -126,6 +128,7 @@ public:
 
 private:
     Button button;
+    bool saysState = false;
 };
 
 /** A bar with the name on it, filled up to the value. For long lists of parameters. */

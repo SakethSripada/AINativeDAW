@@ -47,7 +47,7 @@ void CabinetDisplay::resized()
     }
 
     // The microphones go to both sides and to the front, so the top of the cabinet stands above the middle.
-    radius = juce::jmin (height * 0.235f, rest.getWidth() * 0.235f);
+    radius = juce::jmin (height * 0.235f, rest.getWidth() * 0.26f);
     const float above = radius * 1.17f + (height > 220.0f ? 24.0f : 4.0f);
     reach = juce::jmax (16.0f, juce::jmin (rest.getWidth() * 0.5f - 15.0f, height - above - 24.0f) - nearestMicrophone());
     middle = { rest.getCentreX(), above + juce::jmax (4.0f, (height - above - nearestMicrophone() - reach - 20.0f) * 0.5f) };
@@ -61,7 +61,9 @@ void CabinetDisplay::refresh()
     std::array<float, numMeters> next;
     for (std::size_t i = 0; i < next.size(); ++i) next[i] = device.meter (i);
     const bool hasNotes = notes.update (device, now);
-    if (next[chosenSpeed] != turning[chosenSpeed] || hasNotes || device.workspace.transport.isPlaying()) movesUntil = now + restAfter;
+    const int choice = device.choice ("speed"), before = std::exchange (chosen, choice);
+    const bool isOther = (before >= 0 && choice != before) || next[chosenSpeed] != turning[chosenSpeed];     // by hand, or by the wheel
+    if (isOther || hasNotes || device.workspace.transport.isPlaying()) movesUntil = now + restAfter;
     if (now >= movesUntil || std::exchange (turning, next) == next) return;
 
     if (hasFront()) for (auto& part : { upper.reduced (0.0f, upper.getHeight() * 0.10f), drum() }) repaint (part.getSmallestIntegerContainer());
@@ -89,7 +91,8 @@ std::vector<DeviceDisplay::Handle> CabinetDisplay::handles() const
         const float angle = std::atan2 (std::abs (away.x), away.y) / juce::MathConstants<float>::halfPi;
         return juce::Point<double> (juce::jlimit (0.0, 100.0, 100.0 * (double) angle), juce::jlimit (0.0, 100.0, 100.0 * (double) ((away.getDistanceFromOrigin() - nearest) / far)));
     };
-    return { { "Microphones", microphone (1.0f), { "width", {} }, { "distance", {} }, false, valuesAt } };
+    return { { "Right microphone", microphone (1.0f), { "width", {} }, { "distance", {} }, false, valuesAt },
+             { "Left microphone", microphone (-1.0f), { "width", {} }, { "distance", {} }, false, valuesAt } };
 }
 
 //==============================================================================
@@ -165,11 +168,12 @@ void CabinetDisplay::draw (juce::Graphics& g)
 {
     if (hasFront())
     {
-        drawDrum (g);
-        drawHorn (g);
+        within (g, drum(), [&] { drawDrum (g); });
+        within (g, upper, [&] { drawHorn (g); });
     }
 
-    drawFromAbove (g);
+    within (g, juce::Rectangle<float> (radius * 2.0f, radius * 2.0f).withCentre (middle), [&] { drawFromAbove (g); });
+    for (float side : { -1.0f, 1.0f }) within (g, juce::Rectangle<float> (30.0f, 44.0f).withCentre (microphone (side)), [&] { drawMicrophone (g, side); });
 }
 
 /** Two mouths on one axis. Sound comes out of the first; the other only keeps the balance. */
@@ -205,10 +209,14 @@ void CabinetDisplay::drawHorn (juce::Graphics& g) const
         const auto rim = juce::Rectangle<float> (wide * 2.0f, high * 2.0f).withCentre ({ x, center.y });
         g.setColour (front > 0.0f ? inside.interpolatedWith (tint, isOpen ? 0.22f : 0.08f) : tint.darker (0.75f));
         g.fillEllipse (rim);
-        if (front > 0.0f && isOpen)
+        if (front > 0.0f)
         {
-            g.setColour (tint.withAlpha (0.40f * front));
-            g.fillEllipse (rim.reduced (rim.getWidth() * 0.32f, rim.getHeight() * 0.32f));
+            // One looks into it: the wall gets darker toward the throat, which lies on the side of the axis.
+            const auto throatAt = rim.getCentre().translated ((center.x - x) * 0.30f, 0.0f);
+            juce::ColourGradient deep (inside, throatAt, tint.interpolatedWith (inside, 0.35f), throatAt.translated (0.0f, high), true);
+            deep.addColour (0.22, inside);
+            g.setGradientFill (deep);
+            g.fillEllipse (rim);
         }
         g.setColour (tint.interpolatedWith (juce::Colours::white, 0.25f));
         g.drawEllipse (rim, 1.4f);
@@ -238,9 +246,18 @@ void CabinetDisplay::drawDrum (juce::Graphics& g) const
     {
         const auto scoop = juce::Rectangle<float>::leftTopRightBottom (body.getCentreX() + from * half, body.getY() + body.getHeight() * 0.16f, body.getCentreX() + to * half, body.getBottom() - body.getHeight() * 0.16f);
         g.setGradientFill (juce::ColourGradient::vertical (inside, scoop.getY(), inside.interpolatedWith (device.color(), 0.60f), scoop.getBottom()));
-        g.fillRect (scoop);
-        g.setColour (device.color());
-        g.drawRect (scoop, 1.2f);
+
+        // Cut into a round side, so its edges are bent.
+        juce::Path opening;
+        const float sag = 7.0f * scoop.getWidth() / juce::jmax (1.0f, body.getWidth());
+        opening.startNewSubPath (scoop.getTopLeft());
+        opening.quadraticTo (scoop.getCentreX(), scoop.getY() + 2.0f * sag, scoop.getRight(), scoop.getY());
+        opening.lineTo (scoop.getBottomRight());
+        opening.quadraticTo (scoop.getCentreX(), scoop.getBottom() + 2.0f * sag, scoop.getX(), scoop.getBottom());
+        opening.closeSubPath();
+        g.fillPath (opening);
+        g.setColour (device.color().withAlpha (0.75f));
+        g.strokePath (opening, juce::PathStrokeType (1.2f));
     }
 }
 
@@ -273,18 +290,19 @@ void CabinetDisplay::drawFromAbove (juce::Graphics& g) const
     g.setColour (device.color());
     g.fillPath (cone (turns, radius * 0.74f, 0.07f));
     drawDot (g, middle, radius * 0.22f, metal);
+}
 
-    // A microphone lights up while the horn points at it.
-    for (float side : { -1.0f, 1.0f })
-    {
-        const auto place = microphone (side);
-        const float straight = juce::jmax (0.0f, facing (turns - side * value ("width") * 0.01f * 0.25f));
-        const float light = std::round (straight * straight * straight * 12.0f) / 12.0f;       // in steps, because each is a picture of its own
-        drawDot (g, place, 24.0f, device.color().withAlpha (0.10f + 0.45f * light));
-        drawDot (g, place, 12.0f, juce::Colour (0xff24262a));
-        g.setColour (color::text);
-        drawText (g, side < 0.0f ? "L" : "R", TextStyle::tiny, juce::Rectangle<int> (12, 12).withCentre ((place + juce::Point<float> (0.0f, 14.0f)).roundToInt()), juce::Justification::centred);
-        if (side < 0.0f) drawHandle (g, place, color::text2, 8.0f);
-    }
+/** It lights up while the horn points at it. */
+void CabinetDisplay::drawMicrophone (juce::Graphics& g, float side) const
+{
+    const auto place = microphone (side);
+    const float straight = juce::jmax (0.0f, facing (turning[hornTurns] - side * value ("width") * 0.01f * 0.25f));
+    const float light = std::round (straight * straight * straight * 12.0f) / 12.0f;       // in steps, because each is a picture of its own
+    drawDot (g, place, 24.0f, device.color().withAlpha (0.10f + 0.45f * light));
+    drawDot (g, place, 12.0f, juce::Colour (0xff24262a));
+    g.setColour (color::text);
+    const bool areTogether = microphone (1.0f).getDistanceFrom (microphone (-1.0f)) < 14.0f;
+    if (areTogether && side < 0.0f) return;
+    drawText (g, areTogether ? "L R" : side < 0.0f ? "L" : "R", TextStyle::tiny, juce::Rectangle<int> (24, 12).withCentre ((place + juce::Point<float> (0.0f, 14.0f)).roundToInt()), juce::Justification::centred);
 }
 }

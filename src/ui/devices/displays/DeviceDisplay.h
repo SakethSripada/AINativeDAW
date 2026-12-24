@@ -68,6 +68,15 @@ protected:
     virtual void drawGround (juce::Graphics&)               {}
     virtual void drawShape (juce::Graphics&)                {}
     virtual void draw (juce::Graphics&) = 0;                // below the handles
+    /** Draws a part that moves by itself. While several areas are painted at once, a shape takes as long as all of them
+        together would, unless it is kept to its own. */
+    template <class Draw>
+    static void within (juce::Graphics& g, juce::Rectangle<float> area, Draw&& drawPart)
+    {
+        const juce::Graphics::ScopedSaveState state (g);
+        if (g.reduceClipRegion (area.getSmallestIntegerContainer())) drawPart();
+    }
+
     /** The handle that is held or under the pointer; empty without one. */
     juce::String currentHandle() const                      { return drag ? drag->start.name : hovered; }
 

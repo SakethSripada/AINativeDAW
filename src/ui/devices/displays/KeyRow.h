@@ -23,6 +23,7 @@ struct KeyRow
 
 private:
     static int whitesBefore (int key);
+    void drawName (juce::Graphics&, int key) const;
     float whiteWidth() const                        { return area.getWidth() / (float) (whitesBefore (last) - whitesBefore (first) + 1); }
 };
 }

@@ -64,6 +64,7 @@ void DrumHit::draw (juce::Graphics& g)
         const float x = grid.x ((float) (seconds / span * getWidth()));
         g.setColour (color::lineBar);
         g.fillRect (grid.down (x, 0.0f, height));
+        if (std::abs (x - (float) (end / span * getWidth())) < 30.0f) continue;     // where the marker for the length would cross it
         g.setColour (color::text3);
         drawText (g, juce::String (juce::roundToInt (seconds * 1000.0)) + " ms", TextStyle::small, { (int) x - 30, getHeight() - 14, 60, 14 }, juce::Justification::centred);
     }

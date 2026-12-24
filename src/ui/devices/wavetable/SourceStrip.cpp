@@ -65,12 +65,11 @@ void SourceStrip::placeRow (juce::Rectangle<int> row, const std::vector<int>& so
 
 void SourceStrip::resized()
 {
-    auto cells = getLocalBounds().withTrimmedBottom (1).reduced (2);
-    const bool hasAll = getHeight() >= fullHeight;
-    for (auto& c : chips) c->setVisible (hasAll || c->id < source::macro);
+    auto cells = group().withTrimmedBottom (1).reduced (2);
+    for (auto& c : chips) c->setVisible (hasAll() || c->id < source::macro);
 
     auto first = between (source::envelope, source::macro);
-    if (! hasAll) return placeRow (cells, first);
+    if (! hasAll()) return placeRow (cells, first);
 
     for (int s : between (source::velocity, source::pressure)) first.push_back (s);
     auto second = between (source::macro, source::velocity);
@@ -79,7 +78,23 @@ void SourceStrip::resized()
     placeRow (cells.withTrimmedTop (1), second);
 }
 
-void SourceStrip::paint (juce::Graphics& g)         { drawSunk (g, getLocalBounds().toFloat(), size::radiusControl); }
+void SourceStrip::paint (juce::Graphics& g)
+{
+    drawSunk (g, group().toFloat(), size::radiusControl);
+
+    // Each a raised piece with its color, so that one sees that it can be taken.
+    for (auto& c : chips)
+    {
+        if (! c->isVisible()) continue;
+        const auto box = c->getBounds().toFloat().reduced (0.5f);
+        fillRounded (g, box, color::control.withAlpha (0.55f), size::radiusNote);
+        fillRounded (g, box.withTop (box.getBottom() - 2.0f).reduced (3.0f, 0.0f), ModulationMap::colorOf (c->id).withAlpha (0.85f), 1.0f);
+    }
+
+    if (! hasAll()) return;
+    g.setColour (color::text2);
+    drawText (g, "Drag onto a knob to move it", TextStyle::small, { 2, 0, getWidth(), headingHeight - 2 });
+}
 
 //==============================================================================
 void SourceStrip::drag (int s, juce::Point<int> screenPosition)

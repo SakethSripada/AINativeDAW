@@ -8,7 +8,8 @@ namespace fm = dsp::fm;
 
 FmFace::FmFace (std::unique_ptr<ShownDevice> d)
     : DeviceFace (std::move (d)), modulation (device, fm::parameterTable()),
-      tabs ("Part of the settings", { { Icon::none, "Operators", "Pitch, level and keys of every operator", {} }, { Icon::none, "Envelopes", "Envelope of every operator", {} },
+      tabs ("Part of the settings", { { Icon::none, "Operators", "Pitch and level of every operator", {} }, { Icon::none, "Envelopes", "Envelope of every operator", {} },
+                                      { Icon::none, "Keys", "How every operator follows the keys", {} },
                                       { Icon::none, "Matrix", "Who modulates whom", {} }, { Icon::none, "Filters", "Filters, voices, glide and macros", {} },
                                       { Icon::none, "Modulators", "Four more envelopes that move other settings", {} }, { Icon::none, "LFOs", "Slow movements", {} },
                                       { Icon::none, "Connections", "What moves what", {} } })
@@ -82,6 +83,7 @@ void FmFace::makePart (Part part)
     {
         case tones:         pages.push_back (OperatorTable::ofTones (device)); break;
         case envelopes:     pages.push_back (OperatorTable::ofEnvelopes (device)); break;
+        case keys:          pages.push_back (OperatorTable::ofKeys (device)); break;
         case matrix:        pages.push_back (std::make_unique<MatrixPage> (device)); break;
         case filters:
             for (int i = 1; i <= dsp::polysynth::numFilters; ++i) pages.push_back (std::make_unique<SynthFilterPage> (device, i));
@@ -114,8 +116,8 @@ void FmFace::layOut (Page page, juce::Point<int> size)
     if (page == Page::simple)
     {
         picture.setTop (34.0f);
-        putComponent (picture, { 12, 48, 500, 324 });
-        putComponent (sources, { 12, 380, 500, SourceStrip::fullHeight });
+        putComponent (picture, { 12, 48, 500, 310 });
+        putComponent (sources, { 12, 366, 500, SourceStrip::fullHeight });
         putComponent (ready, { 20, 56, 170, 24 });
         ready.toFront (false);
         putGroup ({ 12, 430, 500, 94 }, "All operators");

@@ -42,9 +42,8 @@ void KeyRow::draw (juce::Graphics& g) const
         g.fillPath (shape (r, 2.0f));
         g.setColour (juce::Colours::black.withAlpha (0.22f));
         g.fillRect (r.withTop (r.getBottom() - 2.0f).reduced (1.5f, 0.0f));
-        if (key % 12 != 0 || r.getWidth() < 11.0f) continue;
         g.setColour (juce::Colour (0xff5a5750));
-        drawText (g, "C" + juce::String (key / 12 - 1), TextStyle::tiny, r.toNearestInt().withTop (juce::roundToInt (r.getBottom()) - 13).expanded (2, 0), juce::Justification::centred);
+        drawName (g, key);
     }
 
     for (int key = first; key <= last; ++key)
@@ -69,5 +68,15 @@ void KeyRow::drawPressed (juce::Graphics& g, int key, juce::Colour c) const
             if (contains (next) && isBlack (next)) visible.subtract (areaOf (next).expanded (0.5f));
     g.setGradientFill (juce::ColourGradient::vertical (c.withMultipliedAlpha (0.65f), r.getY(), c, r.getBottom()));
     g.fillRectList (visible);
+    g.setColour (color::ink);
+    drawName (g, key);
+}
+
+/** On each C, near its front. */
+void KeyRow::drawName (juce::Graphics& g, int key) const
+{
+    const auto r = areaOf (key).reduced (0.5f, 0.0f);
+    if (key % 12 != 0 || r.getWidth() < 11.0f) return;
+    drawText (g, "C" + juce::String (key / 12 - 1), TextStyle::tiny, r.toNearestInt().withTop (juce::roundToInt (r.getBottom()) - 13).expanded (2, 0), juce::Justification::centred);
 }
 }

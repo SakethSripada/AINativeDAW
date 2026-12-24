@@ -3,14 +3,22 @@
 
 namespace daw::ui
 {
+namespace
+{
+constexpr double longestGap = 0.5;                  // seconds between two frames, after which the drawing was hidden
+}
+
 bool SoundingNotes::update (const ShownDevice& device, double seconds)
 {
     isAnyNew = false;
     auto* builtIn = device.builtIn();
+    const bool isOther = std::exchange (source, builtIn) != builtIn;
+    const double gap = seconds - std::exchange (lastLook, seconds);
+    if (isOther || gap > longestGap) strikes.clear();
     if (builtIn == nullptr) return ! std::exchange (notes, {}).empty();
 
     const auto& keys = builtIn->playedKeys();
-    const bool isFirstLook = strikes.empty();       // what was played before nobody was looking at
+    const bool isFirstLook = strikes.empty();
     strikes.resize ((std::size_t) devices::PlayedKeys::numKeys);
     const bool hadNotes = ! notes.empty();
 

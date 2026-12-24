@@ -42,5 +42,7 @@ private:
     void drawShape (juce::Graphics&) override;
     void draw (juce::Graphics&) override;
     void drawPad (juce::Graphics&, int pad) const;
+    void drawState (juce::Graphics&, int pad) const;
+    void drawLabels (juce::Graphics&, int pad) const;
 };
 }

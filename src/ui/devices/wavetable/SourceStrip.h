@@ -23,13 +23,14 @@ public:
     void paintOver (juce::Graphics&) const;
     bool cancelDrag();
 
-    /** All sources in two rows, or envelopes and LFOs in one. */
-    static constexpr int fullHeight = 43, smallHeight = 24;
+    /** All sources in two rows under a heading, or envelopes and LFOs in one. */
+    static constexpr int fullHeight = 58, smallHeight = 24;
 
     void resized() override;
     void paint (juce::Graphics&) override;
 
 private:
+    static constexpr int headingHeight = 15;
     ModulationMap& map;
     juce::Component& page;
     std::vector<std::unique_ptr<SourceChip>> chips;
@@ -37,6 +38,8 @@ private:
     struct Dragged { int source = 0; juce::Point<int> at; juce::Component::SafePointer<ParameterKnob> over; };
     std::optional<Dragged> dragged;
 
+    bool hasAll() const                             { return getHeight() >= fullHeight; }
+    juce::Rectangle<int> group() const              { return getLocalBounds().withTrimmedTop (hasAll() ? headingHeight : 0); }
     void drag (int source, juce::Point<int> screenPosition);
     void drop();
     void placeRow (juce::Rectangle<int>, const std::vector<int>& sources);
