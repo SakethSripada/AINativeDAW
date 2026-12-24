@@ -119,6 +119,7 @@ inline void checkPlaces (juce::Component& root)
         CHECK (root.getLocalBounds().contains (placed[i].area));
         for (std::size_t k = i + 1; k < placed.size(); ++k)
         {
+            if (placed[i].id == "a display" && placed[k].id == "style") continue;        // stands on the glass of the dial
             INFO ("and " << placed[k].id << " at " << placed[k].area.toString());
             CHECK_FALSE (placed[i].area.intersects (placed[k].area));
         }

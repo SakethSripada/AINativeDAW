@@ -17,6 +17,7 @@
 #include "platform/MessageThread.h"
 #include "sampled/Packs.h"
 #include "dsp/devices/wavetable/Parameters.h"
+#include "ui/devices/displays/CompressorHistory.h"
 #include "ui/devices/frame/DeviceFrame.h"
 #include "ui/devices/wavetable/WavetableView.h"
 #include <iostream>
@@ -506,6 +507,16 @@ int measureDevices (const juce::StringArray& ids)
         measure (id.c_str(), 60, painter, [&] { return panel.getLocalBounds(); }, [&] (int) { panel.refresh(); }, play);
 
         ui::DeviceFrame frame (view.state(), *view.state().scene.device (device));
+
+        // What kept pictures save, in the display that moves most.
+        if (auto* history = UiFixture::find<ui::CompressorHistory> (frame))
+        {
+            Painter moving (*history, 2.0f);
+            const auto all = [&] { return history->getLocalBounds(); };
+            measure ("history of the compressor", 60, moving, all, [] (int) {});
+            measure ("history of the compressor, nothing kept", 60, moving, all, [&] (int) { history->resized(); });
+        }
+
         for (auto page : { ui::Page::simple, ui::Page::full })
         {
             frame.setPage (page);

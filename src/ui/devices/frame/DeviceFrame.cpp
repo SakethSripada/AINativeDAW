@@ -13,6 +13,16 @@ void collectSettings (const juce::Component& parent, std::vector<std::string>& i
         collectSettings (*child, ids);
     }
 }
+
+/** What the footer has isn't needed a second time in a view that was made for the chain. */
+void hideSettings (juce::Component& parent, const std::vector<std::string_view>& ids)
+{
+    for (auto* child : parent.getChildren())
+    {
+        if (const auto* control = dynamic_cast<const ParameterControl*> (child); control != nullptr && std::ranges::count (ids, control->id) > 0) child->setVisible (false);
+        hideSettings (*child, ids);
+    }
+}
 }
 
 DeviceFrame::DeviceFrame (Workspace& w, const DeviceItem& d)
@@ -26,6 +36,7 @@ DeviceFrame::DeviceFrame (Workspace& w, const DeviceItem& d)
     addAndMakeVisible (*footer);
     footer->onPage = [this] (Page p) { setPage (p, true); if (onPageChanged) onPageChanged (p); };
     if (auto* f = face()) f->setPage (Page::simple);
+    else if (view != nullptr) hideSettings (*view, DeviceFooter::settingsOf (device));
 
     const auto wanted = idealSize();
     setSize (wanted.x, wanted.y);
