@@ -1,0 +1,38 @@
+chain
+category = bell glass
+character = airy metallic wide
+genres = ambient pluggnb
+macro1 = Dust: wavetable.grain.density 14Hz..70Hz, wavetable.grain.size 60ms..250ms
+macro2 = Tone: wavetable.grain.level -14dB..-4dB, wavetable.sample.level -8dB..-24dB
+macro3 = Shape: wavetable.env1.decay 1.4s..3.5s, wavetable.env1.release 0.6s..2s
+macro4 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = Off
+sample.on = On
+sample.sound = Struck glass
+sample.mode = Once
+sample.level = -12dB
+grain.on = On
+grain.sound = Struck glass
+grain.level = -6dB
+grain.position = 10%
+grain.size = 90ms
+grain.density = 30Hz
+grain.scatter = 180ms
+grain.width = 100%
+grain.octave = 1
+filter1.on = On
+filter1.type = High pass 12
+filter1.cutoff = 200Hz
+filter1.resonance = 0%
+env1.attack = 0.001s
+env1.decay = 2.2s
+env1.sustain = -60dB
+env1.release = 0.9s
+level = 10.0dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 28%

@@ -70,6 +70,92 @@ void OscillatorPage::resized()
 }
 
 //==============================================================================
+SoundPage::SoundPage (ShownDevice& d, SoundDisplay::Kind k) : PrefixedPage (d, k == SoundDisplay::sample ? "sample." : "grain."), kind (k), sound (d, k)
+{
+    addAndMakeVisible (sound);
+    addAndMakeVisible (soundMenu);
+    soundMenu.onClick = [this] { sound.showMenu(); };
+    addSwitch (id ("on"), "On");
+    addChoice (id ("sound"));
+    addChoice (id ("route"), "To");
+    addKnob ("level", "Level");
+    addKnob ("pan", "Pan");
+
+    if (kind == SoundDisplay::sample)
+    {
+        for (auto [name, label] : { std::pair { "start", "Start" }, std::pair { "octave", "Octave" }, std::pair { "semitones", "Semi" }, std::pair { "fine", "Fine" } }) addKnob (name, label);
+        addChoice (id ("mode"), "Play");
+        addSwitch (id ("reverse"), "Reverse");
+        for (auto [name, label] : { std::pair { "loopStart", "Loop start" }, std::pair { "loopEnd", "Loop end" }, std::pair { "loopFade", "Loop fade" } }) addSlider (id (name), label);
+    }
+    else
+    {
+        for (auto [name, label] : { std::pair { "position", "Position" }, std::pair { "scan", "Scan" }, std::pair { "size", "Size" }, std::pair { "density", "Density" },
+                                    std::pair { "scatter", "Scatter" }, std::pair { "pitchSpread", "Pitch +/-" } }) addKnob (name, label);
+        for (auto [name, label] : { std::pair { "octave", "Octave" }, std::pair { "semitones", "Semi" }, std::pair { "fine", "Fine" }, std::pair { "reverse", "Reverse" },
+                                    std::pair { "width", "Width" }, std::pair { "shape", "Shape" } }) addSlider (id (name), label);
+    }
+
+    addSlider (id ("keyTracking"), "Key track");
+    addSlider (id ("root"), "Root");
+}
+
+void SoundPage::refresh()
+{
+    ControlGroup::refresh();
+    sound.refresh();
+    setUsed (id ("sound"), ! sound.isOwn());
+    setUsed (id ("root"), sound.isOwn());
+    if (kind == SoundDisplay::sample)
+        for (auto* name : { "loopStart", "loopEnd", "loopFade" }) setUsed (id (name), device.choice (id ("mode")) != 0);
+}
+
+void SoundPage::resized()
+{
+    auto area = getLocalBounds();
+    auto top = area.removeFromTop (size::controlHeight);
+    place (id ("on"), top.removeFromLeft (34));
+    top.removeFromLeft (size::gap);
+    place (id ("sound"), top.removeFromLeft (150));
+    soundMenu.setBounds (top.removeFromLeft (size::controlHeight + 4).withTrimmedLeft (4));
+    place (id ("route"), top.removeFromRight (140));
+    area.removeFromTop (6);
+
+    // From the bottom up.
+    const auto row = [&] (std::initializer_list<const char*> names)
+    {
+        std::vector<std::string> ids;
+        for (auto* name : names) ids.push_back (id (name));
+        shareRow (area.removeFromBottom (16), ids);
+        area.removeFromBottom (2);
+    };
+    area.removeFromBottom (4);
+    row ({ "keyTracking", "root" });
+
+    if (kind == SoundDisplay::sample)
+    {
+        row ({ "loopStart", "loopEnd", "loopFade" });
+        area.removeFromBottom (4);
+        auto play = area.removeFromBottom (size::controlHeight);
+        place (id ("mode"), play.removeFromLeft (200));
+        play.removeFromLeft (size::gap);
+        place (id ("reverse"), play.removeFromLeft (80));
+        area.removeFromBottom (6);
+        placeRow (area.removeFromBottom (ParameterKnob::cellHeight), { "start", "octave", "semitones", "fine", "level", "pan" });
+    }
+    else
+    {
+        row ({ "reverse", "width", "shape" });
+        row ({ "octave", "semitones", "fine" });
+        area.removeFromBottom (4);
+        placeRow (area.removeFromBottom (ParameterKnob::cellHeight), { "position", "scan", "size", "density", "scatter", "pitchSpread", "level", "pan" });
+    }
+
+    area.removeFromBottom (6);
+    sound.setBounds (area);
+}
+
+//==============================================================================
 SubAndNoisePage::SubAndNoisePage (ShownDevice& d) : ControlGroup (d)
 {
     addKnobs ({ { "sub.level", "Level" }, { "sub.octave", "Octave" }, { "noise.level", "Level" }, { "noise.keyTracking", "Key track" } });

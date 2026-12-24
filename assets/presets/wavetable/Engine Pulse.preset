@@ -1,0 +1,32 @@
+chain
+category = texture pulse
+character = pulsing dark
+genres = techno film drill
+macro1 = Tone: wavetable.filter1.cutoff 600Hz..2.2kHz
+macro2 = Pulse: wavetable.mod1.amount 0%..130%, wavetable.mod2.amount 0%..130%
+macro3 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = Off
+sample.on = On
+sample.sound = Engine
+sample.mode = Loop
+sample.level = -14dB
+filter1.on = On
+filter1.type = Analog low pass 24
+filter1.cutoff = 900Hz
+filter1.resonance = 20%
+lfo1.sync = Tempo
+lfo1.length = 1/8
+lfo1.shape = Saw down
+connections = LFO 1 > filter1.cutoff 2oct, LFO 1 > sample.level 5dB
+env1.attack = 0.02s
+env1.decay = 1s
+env1.sustain = 0dB
+env1.release = 0.6s
+level = 7.4dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 18%

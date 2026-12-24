@@ -1,0 +1,37 @@
+chain
+category = fx downer
+character = metallic wide
+genres = dubstep techno trap
+macro1 = Fall: wavetable.mod1.amount 20%..170%, wavetable.env2.decay 0.6s..4s
+macro2 = Tone: wavetable.osc3.level -40dB..-22dB, wavetable.grain.octave -1..0
+macro3 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = Off
+grain.on = On
+grain.sound = Sparks
+grain.level = 2dB
+grain.position = 40%
+grain.size = 120ms
+grain.density = 60Hz
+grain.scatter = 400ms
+grain.width = 100%
+osc3.on = On
+osc3.table = Basic shapes
+osc3.level = -24dB
+osc3.position = 100%
+osc3.octave = 2
+env2.attack = 0.001s
+env2.decay = 2.5s
+env2.release = 0.3s
+env1.attack = 0.005s
+env1.decay = 3s
+env1.sustain = -60dB
+env1.release = 0.5s
+connections = Envelope 2 > pitch 24st
+level = 5.7dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 26%

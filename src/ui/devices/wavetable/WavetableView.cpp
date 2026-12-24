@@ -26,10 +26,12 @@ void WavetableView::Stack::setBounds (juce::Rectangle<int> area)
 
 WavetableView::WavetableView (std::unique_ptr<ShownDevice> d)
     : DeviceView (std::move (d)),
-      oscillators { { "Oscillators", { { Icon::none, "Osc 1", "Oscillator 1", {} }, { Icon::none, "Osc 2", "Oscillator 2", {} }, { Icon::none, "Sub and noise", "Sub and noise", {} } } }, {} },
+      oscillators { { "Oscillators", { { Icon::none, "Osc 1", "Oscillator 1", {} }, { Icon::none, "Osc 2", "Oscillator 2", {} }, { Icon::none, "Osc 3", "Oscillator 3", {} },
+                                       { Icon::none, "Sample", "A recorded sound", {} }, { Icon::none, "Grains", "A recorded sound in grains", {} }, { Icon::none, "Sub, noise", "Sub and noise", {} } } }, {} },
       filters { { "Filters", { { Icon::none, "Filter 1", "Filter 1", {} }, { Icon::none, "Filter 2", "Filter 2", {} }, { Icon::none, "Voice", "Voices, glide and level", {} } } }, {} }
 {
-    for (int i : { 1, 2 }) oscillators.pages.push_back (std::make_unique<OscillatorPage> (device, i));
+    for (int i = 1; i <= wavetable::numOscillators; ++i) oscillators.pages.push_back (std::make_unique<OscillatorPage> (device, i));
+    for (auto kind : { SoundDisplay::sample, SoundDisplay::grains }) oscillators.pages.push_back (std::make_unique<SoundPage> (device, kind));
     oscillators.pages.push_back (std::make_unique<SubAndNoisePage> (device));
     for (int i : { 1, 2 }) filters.pages.push_back (std::make_unique<SynthFilterPage> (device, i));
     filters.pages.push_back (std::make_unique<VoicePage> (device));

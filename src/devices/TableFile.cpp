@@ -54,6 +54,14 @@ dsp::TableAudio readTableFile (const std::string& path, std::string& error)
     return { { audio, audio + std::min (buffer.numFrames(), (std::int64_t) (mostSeconds * buffer.sampleRate())) }, buffer.sampleRate(), cycleLengthIn (file) };
 }
 
+std::shared_ptr<const dsp::SampleBuffer> readSoundFile (const std::string& path, std::string& error)
+{
+    auto sample = readSampleFile (juce::File (juce::String::fromUTF8 (path.c_str())));
+    if (sample) return *sample;
+    error = sample.error().message;
+    return nullptr;
+}
+
 Status writeTableFile (const dsp::Wavetable& table, const juce::File& file)
 {
     const auto audio = dsp::audioFromTable (table);

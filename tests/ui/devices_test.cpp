@@ -459,6 +459,45 @@ TEST_CASE ("audio dropped on an oscillator becomes its table", "[ui][devices][wa
     CHECK (synth.userTable (0)->numFrames() == 32);
 }
 
+TEST_CASE ("audio dropped on the synth's sample or grains is what they play", "[ui][devices][wavetable]")
+{
+    const juce::TemporaryFile file (".wav");
+    REQUIRE (devices::writeTableFile (*dsp::tableFromFormula ("partials 7: 1/h^(1+x)").table, file.getFile()));
+    const auto path = file.getFile().getFullPathName();
+    Rack rack ("d = device.add(a, 'wavetable')\nd.sample.on = on\nd.grain.on = on");
+    auto& view = dynamic_cast<WavetableView&> (rack.body (1));
+    ShownDevice shown (rack.view->state(), 1);
+    const auto& synth = *shown.processor<dsp::WavetableDevice>();
+
+    for (auto [page, source, id] : { std::tuple (3, 0, "sample.file"), std::tuple (4, 1, "grain.file") })
+    {
+        INFO (id);
+        view.showSound (page);
+        rack.frame();
+        SoundDisplay* display = nullptr;
+        for (auto* p : view.getChildren()) if (p->isVisible() && display == nullptr) display = UiFixture::find<SoundDisplay> (*p);
+        REQUIRE (display != nullptr);
+        CHECK_FALSE (display->isOwn());
+        REQUIRE (display->isInterestedInFileDrag ({ path }));
+        CHECK_FALSE (display->isInterestedInFileDrag ({ "/notes.txt" }));
+
+        const auto revision = rack.session.revision();
+        display->filesDropped ({ path }, 10, 10);
+        devices::waitForSamples (rack.session.project().edit());
+        rack.frame();
+        CHECK (rack.text (1, id) == path.toStdString());
+        CHECK (rack.session.revision() == revision + 1);
+        CHECK (display->isOwn());
+        REQUIRE (synth.userSound (source) != nullptr);
+        CHECK (synth.userSound (source)->numFrames() == 7 * dsp::exportedCycle);
+
+        REQUIRE (rack.session.undo());
+        devices::waitForSamples (rack.session.project().edit());
+        rack.frame();
+        CHECK_FALSE (display->isOwn());
+    }
+}
+
 TEST_CASE ("macros carry the names that the sound gives them", "[ui][devices][wavetable]")
 {
     Rack rack ("d = device.add(a, 'wavetable')\nd.macroNames = 'Tone, Movement'");

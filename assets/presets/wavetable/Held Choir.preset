@@ -1,0 +1,37 @@
+chain
+category = vocal choir
+character = vocal wide
+genres = film rnb pluggnb
+macro1 = Tone: wavetable.filter1.cutoff 700Hz..16kHz
+macro2 = Vowel: wavetable.filter2.mix 0%..85%
+macro3 = Shape: wavetable.env1.attack 0.01s..1.2s, wavetable.env1.release 0.1s..2.5s
+macro4 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = Off
+sample.on = On
+sample.sound = Choir
+sample.mode = Loop
+sample.level = -4dB
+sample.start = 8%
+sample.loopFade = 45%
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 7kHz
+filter1.resonance = 0%
+env1.attack = 0.15s
+env1.decay = 0.5s
+env1.sustain = 0dB
+env1.release = 0.5s
+filter2.on = On
+filter2.type = Formant
+filter2.cutoff = 1.1kHz
+filter2.morph = 60%
+filter2.resonance = 25%
+filter2.mix = 20%
+level = -1.8dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 26%

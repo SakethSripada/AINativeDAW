@@ -1,0 +1,32 @@
+chain
+category = lead whistle
+character = clean thin
+genres = gfunk trap rnb
+macro1 = Breath: wavetable.noise.level -40dB..-2dB, wavetable.filter1.resonance 100%..93%
+macro2 = Shape: wavetable.env1.attack 0.004s..0.5s, wavetable.env1.release 0.05s..1.2s
+macro3 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = Off
+noise.type = Pink
+noise.level = -22dB
+filter1.on = On
+filter1.type = Analog band pass
+filter1.cutoff = 523Hz
+filter1.keyTracking = 100%
+filter1.resonance = 100%
+env1.attack = 0.02s
+env1.decay = 0.4s
+env1.sustain = -1dB
+env1.release = 0.15s
+mode = Legato
+glideTime = 80ms
+lfo1.rate = 5.6Hz
+lfo1.rise = 0.4s
+connections = LFO 1 > filter1.cutoff .012oct
+level = -0.9dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 16%

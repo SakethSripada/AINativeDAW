@@ -22,6 +22,9 @@ public:
 
     SourceChip* chip (int source) const;
 
+    /** The page of a sound source: three oscillators, the sample, the grains, then sub and noise. */
+    void showSound (int page)                               { oscillators.show (page); }
+
 private:
     /** Pages in one place, with tabs above. */
     struct Stack

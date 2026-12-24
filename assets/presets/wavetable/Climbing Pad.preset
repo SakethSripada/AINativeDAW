@@ -1,0 +1,35 @@
+chain
+category = pad moving
+character = evolving hollow wide
+genres = trance ambient techno
+macro1 = Tone: wavetable.grain.position 2%..75%
+macro2 = Movement: wavetable.mod1.amount 0%..200%, wavetable.lfo1.rate 0.04Hz..1.2Hz
+macro3 = Shape: wavetable.env1.attack 0.03s..2.5s, wavetable.env1.release 0.3s..4s
+macro4 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = On
+osc1.table = Basic shapes
+osc1.level = -20dB
+osc1.position = 66.6%
+grain.on = On
+grain.sound = Harmonic climb
+grain.level = -4dB
+grain.position = 10%
+grain.size = 240ms
+grain.density = 22Hz
+grain.scatter = 60ms
+grain.width = 80%
+env1.attack = 0.4s
+env1.decay = 1s
+env1.sustain = 0dB
+env1.release = 1.4s
+lfo1.rate = 0.12Hz
+lfo1.shape = Triangle
+connections = LFO 1 > grain.position 18%
+level = -0.9dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 26%

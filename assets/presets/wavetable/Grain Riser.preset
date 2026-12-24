@@ -1,0 +1,37 @@
+chain
+category = fx riser
+character = airy tense wide
+genres = techno house trance
+macro1 = Rise: wavetable.mod2.amount 0%..200%, wavetable.env2.attack 6s..1.5s
+macro2 = Noise: wavetable.noise.level -50dB..-22dB
+macro3 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = Off
+grain.on = On
+grain.sound = Harmonic climb
+grain.level = -4dB
+grain.position = 5%
+grain.size = 90ms
+grain.density = 20Hz
+grain.scatter = 40ms
+grain.width = 100%
+noise.level = -30dB
+filter1.on = On
+filter1.type = Analog high pass
+filter1.cutoff = 300Hz
+filter1.resonance = 10%
+env1.attack = 2.5s
+env1.decay = 1s
+env1.sustain = 0dB
+env1.release = 0.4s
+env2.attack = 3.5s
+env2.sustain = 0dB
+env2.release = 0.4s
+connections = Envelope 2 > grain.position 85%, Envelope 2 > pitch 12st, Envelope 2 > grain.density 2oct
+level = 8.5dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 24%

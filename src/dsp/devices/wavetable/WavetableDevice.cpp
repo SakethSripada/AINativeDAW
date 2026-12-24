@@ -1,5 +1,6 @@
 #include "dsp/devices/wavetable/WavetableDevice.h"
 #include "dsp/devices/wavetable/WavetableSound.h"
+#include "dsp/synth/FactorySounds.h"
 #include "dsp/synth/FactoryTables.h"
 
 namespace daw::dsp
@@ -10,9 +11,10 @@ namespace p = wavetable::parameter;
 namespace
 {
 struct TableData final : PreparedData { std::shared_ptr<const Wavetable> table; };
+struct SoundData final : PreparedData { std::shared_ptr<const SampleBuffer> sound; };
 }
 
-WavetableDevice::WavetableDevice (TableAudio::Reader r) : SynthEngine (parameterTable()), readFile (r), shared (std::make_shared<SharedSources>()) {}
+WavetableDevice::WavetableDevice (TableAudio::Reader r, SoundReader s) : SynthEngine (parameterTable()), readFile (r), readSound (s), shared (std::make_shared<SharedSources>()) {}
 
 
 std::unique_ptr<Processor> WavetableDevice::create()        { return std::make_unique<WavetableDevice>(); }
@@ -26,12 +28,28 @@ void WavetableDevice::prepare (const Setup& setup)
     shared->sources[noise].oscillator = { &tables.noise (patch.whole (p::noiseType)), Warp::off, 2 };
     for (std::size_t i = 0; i < (std::size_t) numOscillators; ++i)
         builtIn[i] = &tables.table (patch.whole (p::of ((int) i, p::table)));
+
+    const auto& sounds = FactorySounds::shared();
+    for (std::size_t i = 0; i < builtInSounds.size(); ++i)
+        if (const int s = i == 0 ? (int) p::sampleOn : (int) p::grainOn; patch.whole (s) == 1)
+            builtInSounds[i] = &sounds.sound (patch.whole (s + 1));
+    (void) SincTable::shared();
     isOffline = setup.isOffline;
     SynthEngine::prepare (setup);
 }
 
 DataResult WavetableDevice::prepareOwnData (int index, std::string_view text) const
 {
+    if (index >= tableText::sampleFile)
+    {
+        auto sound = std::make_shared<SoundData>();
+        std::string error;
+        if (! text.empty() && readSound == nullptr) error = "files can't be read here";
+        else if (! text.empty())                    sound->sound = readSound (std::string (text), error);
+        if (! error.empty()) return { nullptr, std::move (error) };
+        return { sound };
+    }
+
     auto result = std::make_shared<TableData>();
     if (text.empty()) return { result };
 
@@ -50,6 +68,18 @@ DataResult WavetableDevice::prepareOwnData (int index, std::string_view text) co
 
 void WavetableDevice::setOwnData (int index, std::shared_ptr<const PreparedData> data)
 {
+    if (index >= tableText::sampleFile)
+    {
+        const auto which = (std::size_t) (index - tableText::sampleFile);
+        const auto& sound = static_cast<const SoundData&> (*data).sound;
+        {
+            const std::scoped_lock hold (shownMutex);
+            shownSounds.at (which) = sound;
+        }
+        shared->incomingSounds.at (which).publish (sound);
+        return;
+    }
+
     const auto& table = static_cast<const TableData&> (*data).table;
     {
         const std::scoped_lock hold (shownMutex);
@@ -65,8 +95,53 @@ std::shared_ptr<const Wavetable> WavetableDevice::userTable (int oscillator) con
     return shown[first + tableText::file] != nullptr ? shown[first + tableText::file] : shown[first + tableText::formula];
 }
 
+std::shared_ptr<const SampleBuffer> WavetableDevice::userSound (int source) const
+{
+    const std::scoped_lock hold (shownMutex);
+    return shownSounds.at ((std::size_t) source);
+}
+
+void WavetableDevice::refreshRecordedSounds()
+{
+    for (std::size_t i = 0; i < shared->sounds.size(); ++i)
+    {
+        const bool isSample = i == sampleSound;
+        const int first = isSample ? (int) p::sampleOn : (int) p::grainOn;
+        auto& user = shared->userSounds[i];
+        if (shared->incomingSounds[i].update()) user = shared->incomingSounds[i].latest();
+
+        SoundConfig config;
+        config.isOn = patch.whole (first) == 1;
+        config.toBus = busesFor (patch.choice<Route> (isSample ? (int) p::sampleRoute : (int) p::grainRoute));
+
+        // Asked for only once it is needed. While it is being made, the one before plays on.
+        if (config.isOn && ! user)
+        {
+            const auto& sounds = FactorySounds::shared();
+            const int wanted = patch.whole (first + 1);
+            if (const auto* found = isOffline ? &sounds.sound (wanted) : sounds.soundIfReady (wanted)) builtInSounds[i] = found;
+        }
+
+        config.buffer = user ? user.get() : builtInSounds[i];
+
+        if (isSample)
+        {
+            const auto mode = patch.choice<SampleMode> (p::sampleMode);
+            config.loop = mode == SampleMode::once ? SampleRegion::Loop::off : mode == SampleMode::loop ? SampleRegion::Loop::forward : SampleRegion::Loop::pingPong;
+            config.isReversed = patch.whole (p::sampleReverse) == 1;
+            config.loopStart = patch.value (p::loopStart) * 0.01f;
+            config.loopEnd = patch.value (p::loopEnd) * 0.01f;
+            config.loopFade = patch.value (p::loopFade) * 0.01f;
+        }
+
+        shared->sounds[i] = config;
+    }
+}
+
 void WavetableDevice::refreshSound()
 {
+    refreshRecordedSounds();
+
     for (std::size_t i = 0; i < shared->userTables.size(); ++i)
     {
         auto& file = shared->incoming[i * tableText::numPerOscillator + tableText::file];
@@ -120,9 +195,17 @@ SourceConfig WavetableDevice::oscillatorConfig (int i)
     config.toBus = busesFor (patch.choice<Route> (p::of (i, p::route)));
     config.modMode = patch.choice<ModMode> (p::of (i, p::modMode));
 
+    if (i == (int) oscillator3)
+    {
+        static constexpr SourceIndex inputs[] { oscillator1, oscillator2, subOscillator, noise };
+        config.modulator = inputs[patch.whole (p::of (i, p::modSource))];
+        return config;
+    }
+
     switch (patch.choice<ModInput> (p::of (i, p::modSource)))
     {
         case ModInput::otherOscillator:     config.modulator = i == 0 ? oscillator2 : oscillator1; break;
+        case ModInput::thirdOscillator:     config.modulator = oscillator3; break;
         case ModInput::sub:                 config.modulator = subOscillator; break;
         case ModInput::noise:               config.modulator = noise; break;
     }

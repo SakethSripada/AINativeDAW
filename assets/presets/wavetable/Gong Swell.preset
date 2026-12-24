@@ -1,0 +1,42 @@
+chain
+category = film hit
+character = metallic deep long
+genres = film trap drill
+macro1 = Tone: wavetable.filter1.cutoff 150Hz..4kHz
+macro2 = Weight: wavetable.osc3.level -40dB..-10.5dB, wavetable.osc3.octave -2..-1
+macro3 = Shape: wavetable.env1.attack 0.001s..0.9s, wavetable.env1.decay 3s..7s
+macro4 = Space: reverb.mix 0%..70%
+
+[wavetable]
+osc1.on = Off
+sample.on = On
+sample.sound = Gong
+sample.mode = Once
+sample.level = -4dB
+osc3.on = On
+osc3.table = Basic shapes
+osc3.level = -22dB
+osc3.position = 100%
+osc3.octave = -1
+grain.on = On
+grain.sound = Gong
+grain.level = -6dB
+grain.position = 10%
+grain.size = 300ms
+grain.density = 14Hz
+grain.scatter = 300ms
+grain.width = 100%
+filter1.on = On
+filter1.type = Low pass 24
+filter1.cutoff = 1.5kHz
+filter1.resonance = 0%
+env1.attack = 0.003s
+env1.decay = 5s
+env1.sustain = -60dB
+env1.release = 1.5s
+level = 6.0dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 30%

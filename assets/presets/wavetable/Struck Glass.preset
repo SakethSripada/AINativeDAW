@@ -1,0 +1,30 @@
+chain
+category = bell glass
+character = glassy metallic long
+genres = ambient plugg trap
+macro1 = Tone: wavetable.osc3.level -50dB..-14dB
+macro2 = Strike: wavetable.sample.start 0%..12%
+macro3 = Shape: wavetable.env1.decay 1s..6s, wavetable.env1.release 0.4s..3s
+macro4 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = Off
+sample.on = On
+sample.sound = Struck glass
+sample.mode = Once
+sample.level = -5dB
+osc3.on = On
+osc3.table = Basic shapes
+osc3.level = -20dB
+osc3.position = 100%
+osc3.octave = 2
+env1.attack = 0.0005s
+env1.decay = 2.6s
+env1.sustain = -60dB
+env1.release = 0.8s
+level = 3.8dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 24%

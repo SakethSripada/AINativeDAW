@@ -1,0 +1,37 @@
+chain
+category = vocal formant
+character = vocal nasal
+genres = house techno dubstep
+macro1 = Vowel: wavetable.grain.position 0%..70%
+macro2 = Movement: wavetable.mod1.amount 0%..160%
+macro3 = Buzz: wavetable.osc1.level -40dB..-15dB, wavetable.grain.level -4dB..-9dB
+macro4 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = On
+osc1.table = Basic shapes
+osc1.level = -18dB
+grain.on = On
+grain.sound = Talking voice
+grain.level = -4dB
+grain.position = 0%
+grain.size = 110ms
+grain.density = 30Hz
+grain.scatter = 10ms
+grain.width = 30%
+lfo1.sync = Tempo
+lfo1.length = 1/2
+lfo1.shape = Triangle
+connections = LFO 1 > grain.position 35%
+env1.attack = 0.005s
+env1.decay = 0.4s
+env1.sustain = -2dB
+env1.release = 0.15s
+mode = Legato
+glideTime = 60ms
+level = 4.7dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 14%

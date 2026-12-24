@@ -1,0 +1,26 @@
+device = wavetable
+category = bass pluck
+character = plucky woody
+genres = rnb afro lofi
+macro1 = Tone: wavetable.filter1.cutoff 500Hz..6kHz
+macro2 = Shape: wavetable.env1.decay 0.3s..2.4s
+macro3 = Pluck: wavetable.sample.start 0%..6%, wavetable.sample.level -16dB..-2dB
+
+osc1.on = On
+osc1.table = Basic shapes
+osc1.level = -13dB
+osc1.position = 100%
+sample.on = On
+sample.sound = Nylon pluck
+sample.mode = Once
+sample.level = -5dB
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 1.8kHz
+filter1.resonance = 5%
+env1.attack = 0.001s
+env1.decay = 0.9s
+env1.sustain = -60dB
+env1.release = 0.12s
+mode = Mono
+level = 8.7dB

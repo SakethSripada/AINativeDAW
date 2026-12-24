@@ -1,0 +1,38 @@
+chain
+category = pluck digital
+character = plucky analog
+genres = techno trance house
+macro1 = Tone: wavetable.filter1.cutoff 400Hz..3.5kHz
+macro2 = Snap: wavetable.mod1.amount 20%..150%, wavetable.env2.decay 0.05s..0.5s
+macro3 = Whistle: wavetable.filter1.resonance 0%..90%
+macro4 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = On
+osc1.table = Basic shapes
+osc1.level = -8dB
+osc1.position = 33.3%
+osc3.on = On
+osc3.table = Basic shapes
+osc3.level = -12dB
+osc3.octave = 1
+osc3.fine = 7ct
+filter1.on = On
+filter1.type = Diode low pass
+filter1.cutoff = 900Hz
+filter1.resonance = 50%
+env1.attack = 0.0005s
+env1.decay = 0.5s
+env1.sustain = -60dB
+env1.release = 0.12s
+env2.attack = 0.0005s
+env2.decay = 0.16s
+env2.sustain = -60dB
+env2.release = 0.1s
+connections = Envelope 2 > filter1.cutoff 3oct
+level = 7.2dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 16%

@@ -1,5 +1,6 @@
 #include "dsp/devices/wavetable/WavetableSound.h"
 #include "dsp/core/Math.h"
+#include "dsp/synth/FactorySounds.h"
 #include "dsp/synth/FactoryTables.h"
 
 namespace daw::dsp::wavetable
@@ -31,6 +32,11 @@ float depthFor (ModMode mode, float amount)
 }
 }
 
+WavetableSound::WavetableSound (std::shared_ptr<const SharedSources> s) : owner (std::move (s)), shared (*owner)
+{
+    grains.prepare();
+}
+
 void WavetableSound::findModulators()
 {
     isModulating.fill (false);
@@ -54,6 +60,11 @@ void WavetableSound::start (const VoiceContext& c, Random& random)
 {
     const auto& patch = *c.patch;
 
+    // What came later draws from a branch of its own, so that sounds made before it stay as they were.
+    Random branch = random;
+    Random later ((std::uint64_t) branch.bits() << 32 | branch.bits());
+    grainSeed = later.bits();
+
     for (std::size_t i = 0; i < sources.size(); ++i)
     {
         auto& s = sources[i];
@@ -66,7 +77,7 @@ void WavetableSound::start (const VoiceContext& c, Random& random)
         s.current.config = shared.sources[i];
         s.current.userTable = isOscillator ? shared.userTables[i] : UserTable::Ref();
         s.current.swing = 0;
-        s.current.oscillator.start (shared.sources[i].oscillator, phase, randomness, random);
+        s.current.oscillator.start (shared.sources[i].oscillator, phase, randomness, i == oscillator3 ? later : random);
     }
 }
 
@@ -104,7 +115,7 @@ UnisonOscillator::Target WavetableSound::targetOf (const VoiceContext& c, std::s
     const float gain = levelGain (at (d::level)), side = at (d::pan) * 0.01f;
     const float angle = (side + 1.0f) * (float) (pi / 4);
 
-    t.hz = pitchToHz (pitch + (double) destinations[(std::size_t) (d::oscillatorPitch + i)] + 12.0 * patch.whole (p::of (i, p::octave))
+    t.hz = pitchToHz (pitch + (double) destinations[(std::size_t) d::pitchOf (i)] + 12.0 * patch.whole (p::of (i, p::octave))
                        + patch.whole (p::of (i, p::semitones)) + 0.01 * (double) at (d::fine));
     t.gainLeft = side == 0.0f ? gain : gain * std::cos (angle) * std::numbers::sqrt2_v<float>;
     t.gainRight = side == 0.0f ? gain : gain * std::sin (angle) * std::numbers::sqrt2_v<float>;
@@ -115,8 +126,46 @@ UnisonOscillator::Target WavetableSound::targetOf (const VoiceContext& c, std::s
     return t;
 }
 
+/** The same for the two that play recorded sounds. */
+void WavetableSound::setSoundTargets (const VoiceContext& c, const Target& to)
+{
+    const auto& patch = *c.patch;
+    const int samples = to.samples * c.oversampling, fade = std::max (samplesPerTick, (int) (changeFadeSeconds * c.sampleRate)) * c.oversampling;
+    const auto at = [&] (int which) { return to.destinations[(std::size_t) which]; };
+
+    const auto targetFor = [&] (SoundIndex index, int root, int pitchTarget, float fine, float level, float side)
+    {
+        // Built-in sounds have a root of their own. The five settings follow each other in both.
+        const double key = shared.userSounds[index] ? (double) patch.whole (root) : (double) FactorySounds::root;
+        const double tracking = (double) patch.value (root + 1) * 0.01;
+        const double semitones = tracking * (to.pitch - key) + (double) at (pitchTarget) + 12.0 * patch.whole (root + 2) + patch.whole (root + 3) + 0.01 * (double) fine;
+        const auto* buffer = shared.sounds[index].buffer;
+        const float gain = soundGains[index] (level), pan = side * 0.01f;
+        return SoundTarget { (buffer != nullptr ? buffer->sampleRate() : c.sampleRate) / c.voiceRate() * std::exp2 (semitones / 12.0),
+                             gain * std::min (1.0f, 1.0f - pan), gain * std::min (1.0f, 1.0f + pan) };
+    };
+
+    if (const auto& config = shared.sounds[sampleSound]; config.isOn || sample.isHeard())
+    {
+        if (to.isFirst) sample.start (config, shared.userSounds[sampleSound], at (d::sampleStart) * 0.01f);
+        else            sample.configure (config, shared.userSounds[sampleSound], fade);
+        sample.setTarget (targetFor (sampleSound, p::sampleRoot, d::samplePitch, at (d::sampleFine), at (d::sampleLevel), at (d::samplePan)), samples, to.isFirst, to.hasArrived);
+    }
+
+    if (const auto& config = shared.sounds[grainSound]; config.isOn || grains.isHeard())
+    {
+        if (to.isFirst) grains.start (config, shared.userSounds[grainSound], grainSeed, c.voiceRate());
+        else            grains.configure (config, shared.userSounds[grainSound], fade);
+        grains.setTarget ({ targetFor (grainSound, p::grainRoot, d::grainPitch, at (d::grainFine), at (d::grainLevel), at (d::grainPan)),
+                            at (d::grainPosition) * 0.01f, at (d::grainScan) * 0.01f, at (d::grainDensity), at (d::grainSize) * 0.001f, at (d::grainScatter) * 0.001f,
+                            at (d::grainPitchSpread), patch.value (p::grainReverse) * 0.01f, patch.value (p::grainWidth) * 0.01f, patch.value (p::grainShape) * 0.01f },
+                          samples, to.isFirst, to.hasArrived);
+    }
+}
+
 void WavetableSound::setTarget (const VoiceContext& c, const Target& to)
 {
+    setSoundTargets (c, to);
     const int voiceSamples = to.samples * c.oversampling;
     const int fadeLengthInSamples = std::max (samplesPerTick, (int) (changeFadeSeconds * c.sampleRate));
 
@@ -327,7 +376,11 @@ void WavetableSound::render (const VoiceContext& c, VoiceBuffers& buffers, int s
 
     for (auto& depth : modulationDepth)
         depth.advance (voiceSamples);
+
+    if (sample.isHeard()) sample.render (buffers, voiceSamples);
+    if (grains.isHeard()) grains.render (buffers, voiceSamples);
 }
+
 void WavetableSound::finishPiece (int samples)
 {
     for (auto& s : sources)
@@ -337,6 +390,9 @@ void WavetableSound::finishPiece (int samples)
 
 void WavetableSound::stop()
 {
+    sample.stop();
+    grains.stop();
+
     for (auto& s : sources)
     {
         s.current.userTable.reset();

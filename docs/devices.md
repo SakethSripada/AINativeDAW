@@ -31,6 +31,26 @@ Built-in tables are listed in `TableFormulas.h`. Projects save places in that li
 the end. Each table is built when it is first needed. The audio thread never waits: it asks a worker
 and plays the previous table until the new one is ready. Offline rendering waits.
 
+**Recorded sounds.** Next to its three oscillators the synth has two sources that play a sound: the
+sample (`sample.*`), once, in a loop or back and forth, and the grains (`grain.*`), which cut short
+pieces out of a place in the sound and lay them over each other. Each has a list of built-in sounds,
+made in code by `FactorySounds` at middle C, so that presets need no files; `sample.file` and
+`grain.file` take one of your own, whose original key is the `root`. Dropping a file on the drawing
+does the same. With `grain.scan` at 0 the place stands still, which freezes a sound; an LFO on
+`grain.position` wanders through it. Both run at the voices' rate, and their start, place, size,
+density, pitch and level can be modulated for each note.
+
+**Later parts.** Oscillator 3, the sample and the grains came after presets and projects existed. Their
+settings, texts and modulation targets stand behind the older ones, and their random numbers come from
+a branch of the voice's own, so that whatever doesn't use them sounds exactly as it did.
+
+**Filters.** The state-variable types are clean. The ladder types saturate at their input, and whistle
+in tune from about 95 % resonance. The diode types are ladders whose stages load each other: a softer
+knee, and a resonance that comes late and squelches. The analog types are state-variable filters whose
+loop gains energy near the top of the resonance; a saturation in the first integrator holds the whistle
+at one level and squashes the resonance under loud notes. All of them are solved without a delay in
+the loop, so a whistle is within 3 cents of the cutoff from 50 Hz to 10 kHz.
+
 **DC.** Each voice loses its DC before its envelope, and the sum loses it once more, both at 2 Hz so
 that the level and phase of a sub stay as they are.
 

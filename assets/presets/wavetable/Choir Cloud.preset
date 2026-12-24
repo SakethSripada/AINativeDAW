@@ -1,0 +1,35 @@
+chain
+category = pad choir
+character = vocal airy wide evolving
+genres = ambient film pluggnb
+macro1 = Tone: wavetable.filter1.cutoff 700Hz..15kHz
+macro2 = Cloud: wavetable.grain.pitchSpread 0st..12st, wavetable.grain.size 350ms..120ms
+macro3 = Shape: wavetable.env1.attack 0.05s..3s, wavetable.env1.release 0.4s..5s
+macro4 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = Off
+grain.on = On
+grain.sound = Choir
+grain.level = -4dB
+grain.position = 40%
+grain.size = 350ms
+grain.density = 16Hz
+grain.scatter = 400ms
+grain.width = 100%
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 6kHz
+filter1.resonance = 0%
+env1.attack = 0.7s
+env1.decay = 1s
+env1.sustain = 0dB
+env1.release = 1.8s
+lfo1.rate = 0.08Hz
+connections = LFO 1 > grain.position 25%
+level = -1.4dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 28%

@@ -63,7 +63,7 @@ SampleLoader::Install prepareForSlicer (SamplePtr sample)
     return [source] (dsp::Processor& device) { static_cast<dsp::SlicerDevice&> (device).setSource (source); };
 }
 
-std::unique_ptr<dsp::Processor> makeSynth()     { return std::make_unique<dsp::WavetableDevice> (readTableFile); }
+std::unique_ptr<dsp::Processor> makeSynth()     { return std::make_unique<dsp::WavetableDevice> (readTableFile, readSoundFile); }
 std::unique_ptr<dsp::Processor> makeConvolution()       { return std::make_unique<dsp::ConvolutionDevice> (readImpulseFile); }
 std::unique_ptr<dsp::Processor> makeAmp()               { return std::make_unique<dsp::AmpDevice> (readImpulseFile); }
 
@@ -77,7 +77,7 @@ std::vector<DeviceType>& types()
         { "sampler", "Sampler", "Plays one sample across the keys: one-shots, 808s and loops", make<dsp::SamplerDevice>, "Sampled", "sample one-shot", prepareForSampler },
         { "slicer", "Slicer", "Cuts a loop into slices and puts each on its own key", make<dsp::SlicerDevice>, "Sampled", "chop loop break", prepareForSlicer },
         { "instrument", "Recorded Instrument", "Plays recorded pianos, guitars, basses, drum kits and orchestras from sound packs", make<sampled::InstrumentDevice>, "Sampled", "recorded multisample piano keys guitar strings brass sfz soundfont" },
-        { "wavetable", "Synth", "Two unison wavetable oscillators, a sub and noise through two filters, with envelopes, LFOs and connections between them", makeSynth, "Synth", "synthesizer lead pad bass pluck keys" },
+        { "wavetable", "Synth", "Three unison wavetable oscillators, a sample, grains, a sub and noise through two filters, with envelopes, LFOs and connections between them", makeSynth, "Synth", "synthesizer lead pad bass pluck keys" },
         { "arp", "Arpeggiator", "Plays the notes of held chords one after the other, in time with the song", make<dsp::ArpDevice>, "Notes", "arpeggio pattern sequence note effect midi" },
         { "chord", "Chord", "Turns single notes into chords, also those of the song's key, and strums them", make<dsp::ChordDevice>, "Notes", "chords harmony strum note effect midi" },
         { "scale", "Scale", "Keeps notes in a key and moves them by its steps", make<dsp::ScaleDevice>, "Notes", "key quantize transpose pitch note effect midi" },

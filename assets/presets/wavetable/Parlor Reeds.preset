@@ -1,0 +1,35 @@
+chain
+category = keys organ
+character = warm vintage
+genres = house gfunk film
+macro1 = Tone: wavetable.filter1.cutoff 1.1kHz..6kHz
+macro2 = Drawbars: wavetable.osc1.level -34dB..-13dB, wavetable.sample.level -4dB..-14dB, wavetable.osc1.position 0%..100%
+macro3 = Whirl: wavetable.mod1.amount 0%..200%, wavetable.mod2.amount 0%..200%, wavetable.lfo1.rate 1Hz..7.5Hz
+macro4 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = On
+osc1.table = Drawbars
+osc1.level = -16dB
+osc1.position = 40%
+sample.on = On
+sample.sound = Reed organ
+sample.mode = Loop
+sample.level = -5dB
+sample.start = 6%
+filter1.on = On
+filter1.type = Analog low pass 12
+filter1.cutoff = 3.5kHz
+filter1.resonance = 6%
+env1.attack = 0.01s
+env1.decay = 0.3s
+env1.sustain = 0dB
+env1.release = 0.08s
+lfo1.rate = 5.5Hz
+connections = LFO 1 > filter1.cutoff .5oct, LFO 1 > osc1.level 3dB
+level = -6.3dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 12%

@@ -1,0 +1,39 @@
+chain
+category = brass section
+character = warm thick
+genres = film gfunk pop
+macro1 = Tone: wavetable.filter1.cutoff 800Hz..5kHz
+macro2 = Saws: wavetable.osc1.level -34dB..-10dB, wavetable.sample.level -4dB..-14dB
+macro3 = Shape: wavetable.env1.attack 0.005s..0.6s, wavetable.env1.release 0.06s..1s
+macro4 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = On
+osc1.table = Basic shapes
+osc1.level = -14dB
+osc1.unison = 3
+osc1.detune = 8ct
+sample.on = On
+sample.sound = Low brass
+sample.mode = Loop
+sample.level = -5dB
+sample.start = 3%
+filter1.on = On
+filter1.type = Analog low pass 12
+filter1.cutoff = 2kHz
+filter1.resonance = 10%
+env1.attack = 0.03s
+env1.decay = 0.4s
+env1.sustain = -1dB
+env1.release = 0.18s
+env2.attack = 0.06s
+env2.decay = 0.5s
+env2.sustain = -14dB
+env2.release = 0.2s
+connections = Envelope 2 > filter1.cutoff 1.2oct
+level = -4.7dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 18%

@@ -1,5 +1,6 @@
 #include "dsp/synth/LaneFilter.h"
 #include "dsp/core/CpuFeatures.h"
+#include "dsp/filter/DiodeLadderBank.h"
 #include "dsp/synth/FilterKernelLoop.h"
 
 namespace daw::dsp::polysynth
@@ -15,6 +16,7 @@ FilterFamily familyOf (FilterType type)
     {
         case FilterType::lowPass24:
         case FilterType::bandPass24:
+        case FilterType::analogLow24:
         case FilterType::highPass24:    return FilterFamily::twoPairs;
         case FilterType::ladder24:
         case FilterType::ladder12:
@@ -23,6 +25,8 @@ FilterFamily familyOf (FilterType type)
         case FilterType::combPlus:
         case FilterType::combMinus:     return FilterFamily::comb;
         case FilterType::formant:       return FilterFamily::formant;
+        case FilterType::diodeLow:
+        case FilterType::diodeBand:     return FilterFamily::diode;
         default:                        return FilterFamily::onePair;
     }
 }
@@ -70,6 +74,35 @@ void designStateVariable (FilterType type, const FilterSettings& s, double rate,
     out.v[V::limit] = 0.35f * s.resonance * s.resonance * s.resonance;
     out.v[V::damping2] = (float) (type == FilterType::bandPass24 ? 1.0 / flatQ : 1.0 / gentleQ);
     out.v[V::band2] = type == FilterType::bandPass24 ? out.v[V::damping2] : 0.0f;
+}
+
+/** The same sections with a loop that loses less and less to resistance, and in the end gains: then the
+    filter whistles. What bounds the whistle is a saturation of the first integrator, which also
+    squashes the resonance under loud notes. Its strength follows the cutoff, because it acts once for
+    every sample and a cycle of a high note has fewer of them. */
+void designAnalog (FilterType type, const FilterSettings& s, double rate, FilterValues& out)
+{
+    const bool isSteep = type == FilterType::analogLow24;
+    const double g = prewarp (s.cutoffHz, rate), rest = 1.0 / (isSteep ? sharpQ : flatQ);
+    const double k = rest * std::pow (1.0 - (double) s.resonance, 1.5) - 0.06 * std::pow ((double) s.resonance, 8.0);
+    out.v[V::g] = (float) g;
+    out.v[V::damping] = (float) k;
+    out.v[V::high] = type == FilterType::analogHigh ? 1.0f : 0.0f;
+    out.v[V::band] = type == FilterType::analogBand ? (float) (0.25 + 0.75 * std::max (0.0, k)) : 0.0f;
+    out.v[V::low] = type == FilterType::analogLow12 || isSteep ? 1.0f : 0.0f;
+    out.v[V::limit] = (float) (0.55 * std::sqrt (g / (1.0 + g)));
+    out.v[V::damping2] = (float) (1.0 / gentleQ);
+}
+
+void designDiode (FilterType type, const FilterSettings& s, double rate, FilterValues& out)
+{
+    out.v[V::diodeGain] = (float) prewarp (s.cutoffHz, rate) / DiodeLadderBank::whistleRatio;
+    out.v[V::diodeFeedback] = 1.2f * DiodeLadderBank::whistleFeedback * s.resonance;
+    out.v[V::diode4] = type == FilterType::diodeLow ? 1.0f : -1.0f;
+    out.v[V::diode2] = type == FilterType::diodeLow ? 0.0f : 1.0f;
+
+    // Feedback takes away level below the cutoff, more than in the other ladder. This gives most of it back.
+    out.v[V::wet] *= (1.0f + 0.35f * out.v[V::diodeFeedback]) * dbToGain (-0.7f * s.driveDb);
 }
 
 void designLadder (FilterType type, const FilterSettings& s, double rate, FilterValues& out)
@@ -132,7 +165,11 @@ FilterValues designFilter (FilterType type, const FilterSettings& s, double rate
     switch (familyOf (type))
     {
         case FilterFamily::onePair:
-        case FilterFamily::twoPairs:    designStateVariable (type, s, rate, out); break;
+        case FilterFamily::twoPairs:
+            type >= FilterType::analogLow12 ? designAnalog (type, s, rate, out) : designStateVariable (type, s, rate, out);
+            break;
+
+        case FilterFamily::diode:       designDiode (type, s, rate, out); break;
         case FilterFamily::ladder:      designLadder (type, s, rate, out); break;
         case FilterFamily::formant:     designFormant (s, rate, out); break;
         case FilterFamily::comb:        designComb (type, s, rate, out); break;
