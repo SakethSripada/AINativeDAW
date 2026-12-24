@@ -75,7 +75,7 @@ void KeptPicture::paint (juce::Graphics& g)
     {
         scale = wanted;
         origin = grid.origin();
-        picture = juce::Image (juce::Image::RGB, width, height, false);
+        picture = juce::Image (juce::Image::RGB, width, height, false, *g.getInternalContext().getPreferredImageTypeForTemporaryImages());
         stale = area;
     }
 

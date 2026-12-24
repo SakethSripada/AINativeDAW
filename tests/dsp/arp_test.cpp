@@ -112,7 +112,14 @@ TEST_CASE ("arpeggio steps lie on the song's grid", "[dsp][notes][arp]")
             const double step = noteLengthBeats (rate) * 60.0 * 48000.0 / tempo;
             const auto times = startsOf (notesFrom (*device, chord (480000), 480000, { .blockSize = 333, .tempo = [=] (double) { return tempo; } }));
             REQUIRE (times.size() >= (std::size_t) (480000 / step));
-            for (std::size_t i = 0; i < times.size(); ++i) CHECK (std::abs (times[i] - (double) i * step) <= 1.0);
+
+            // The first sample after the line, also when the line lies on a sample as far as numbers can tell.
+            for (std::size_t i = 0; i < times.size(); ++i)
+            {
+                const double late = times[i] - (double) i * step;
+                CHECK (late > 0.0);
+                CHECK (late < 1.001);
+            }
         }
     }
 }

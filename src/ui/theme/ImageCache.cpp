@@ -34,21 +34,18 @@ const ImageCache::Parts& ImageCache::keep (const Key& key, Parts parts)
     return entries.insert_or_assign (key, Entry { std::move (parts), ++uses }).first->second.parts;
 }
 
-juce::Image ImageCache::blank (int width, int height)
+juce::Image ImageCache::blank (juce::Graphics& g, int width, int height)
 {
-   #if JUCE_LINUX || JUCE_BSD
-    return { juce::Image::ARGB, width, height, true, juce::SoftwareImageType() };
-   #else
-    return { juce::Image::ARGB, width, height, true, juce::NativeImageType() };
-   #endif
+    return { juce::Image::ARGB, width, height, true, *g.getInternalContext().getPreferredImageTypeForTemporaryImages() };
 }
 
 void copyImage (juce::Graphics& g, const PixelGrid& grid, const juce::Image& image, juce::Point<float> corner)
 {
-    // JUCE copies plainly only if the place in pixels is whole after rounding down.
-    constexpr float nudge = 0.02f;
+    // JUCE's own renderer copies plainly only if the place in pixels is whole after rounding down. The
+    // renderers of macOS and Windows blend neighboring pixels by however little a place is off.
     const auto pixel = 1.0f / grid.scale();
+    const auto nudge = dynamic_cast<juce::LowLevelGraphicsSoftwareRenderer*> (&g.getInternalContext()) != nullptr ? 0.02f * pixel : 0.0f;
     g.setOpacity (1.0f);
-    g.drawImageTransformed (image, juce::AffineTransform::scale (pixel).translated (corner.x + nudge * pixel, corner.y + nudge * pixel));
+    g.drawImageTransformed (image, juce::AffineTransform::scale (pixel).translated (corner.x + nudge, corner.y + nudge));
 }
 }

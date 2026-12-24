@@ -1,16 +1,13 @@
 #include "NoteEffectTests.h"
 #include "../Allocations.h"
+#include "../Distributions.h"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
-#include <random>
 #include <set>
 
 namespace daw::dsp::test
 {
 using Type = NoteEvent::Type;
-
-NoteEvent on (int sample, std::int32_t id, float pitch, float velocity)     { return { Type::on, sample, id, pitch, velocity }; }
-NoteEvent off (int sample, std::int32_t id)                                 { return { Type::off, sample, id }; }
 
 std::vector<NoteEvent> notesFrom (Processor& device, std::span<const NoteEvent> events, int numSamples, const Playing& how)
 {
@@ -74,14 +71,14 @@ void randomize (Processor& device, std::mt19937& random)
     {
         const auto& p = device.parameters()[i];
         if (p.id == "bypass" || p.id == "free") continue;
-        const float value = std::uniform_real_distribution<float> (p.min, p.max) (random);
+        const float value = daw::test::between (random, p.min, p.max);
         device.setParameter (i, p.choices.empty() ? value : std::round (value));
     }
 }
 
 std::vector<NoteEvent> randomNotes (std::mt19937& random, int numSamples, int count)
 {
-    const auto pick = [&] (int low, int high) { return std::uniform_int_distribution (low, high) (random); };
+    const auto pick = [&] (int low, int high) { return daw::test::between (random, low, high); };
     std::vector<int> times;
     for (int i = 0; i < count; ++i) times.push_back (pick (0, numSamples - 1));
     std::ranges::sort (times);
@@ -120,9 +117,9 @@ void checkNothingHangs (const Factory& create)
     {
         randomize (*device, random);
         const bool isPlaying = round % 5 != 4;
-        const double place = std::uniform_int_distribution (0, 64) (random) * 0.25;
+        const double place = daw::test::between (random, 0, 64) * 0.25;
         const auto events = randomNotes (random, 48000, 100);
-        const auto out = notesFrom (*device, events, 48000, { .blockSize = std::uniform_int_distribution (1, 700) (random), .startBeat = place, .isPlaying = isPlaying });
+        const auto out = notesFrom (*device, events, 48000, { .blockSize = daw::test::between (random, 1, 700), .startBeat = place, .isPlaying = isPlaying });
         heard.insert (heard.end(), out.begin(), out.end());
         played += pitchesOf (out).size();
 

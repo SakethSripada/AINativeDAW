@@ -42,8 +42,8 @@ public:
     int size() const                        { return (int) entries.size(); }
     void clear()                            { entries.clear(); }        // when the theme changes
 
-    /** An empty picture of a type that can be copied to the screen without a conversion. */
-    static juce::Image blank (int width, int height);
+    /** An empty picture of the type that these graphics can copy without a conversion. */
+    static juce::Image blank (juce::Graphics&, int width, int height);
 
 private:
     struct Hash { std::size_t operator() (const Key&) const; };
@@ -71,7 +71,7 @@ void drawCached (juce::Graphics& g, const PixelGrid& grid, ImageCache::Kind kind
 
     const auto& parts = ImageCache::get().find ({ kind, width, height, grid.scale(), look }, [&]
     {
-        auto image = ImageCache::blank (width, height);
+        auto image = ImageCache::blank (g, width, height);
         juce::Graphics inner (image);
         inner.addTransform (juce::AffineTransform::scale (grid.scale()));
         draw (inner, place.withZeroOrigin());

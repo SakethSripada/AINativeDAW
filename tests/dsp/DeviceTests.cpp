@@ -1,5 +1,6 @@
 #include "DeviceTests.h"
 #include "../Allocations.h"
+#include "../Distributions.h"
 #include "dsp/core/Denormals.h"
 #include "dsp/core/Math.h"
 #include <catch2/catch_test_macros.hpp>
@@ -8,7 +9,6 @@
 #include <cstdlib>
 #include <limits>
 #include <new>
-#include <random>
 #include <set>
 
 namespace daw::dsp::test
@@ -177,7 +177,7 @@ void checkRandomSettings (const Factory& create)
             if (! p.automatable)
                 continue;
 
-            const float value = std::uniform_real_distribution<float> (p.min, p.max) (random);
+            const float value = daw::test::between (random, p.min, p.max);
             device->setParameter (i, p.choices.empty() ? value : std::round (value));
         }
 
@@ -325,12 +325,11 @@ Stereo noise (float amplitude, std::size_t n, unsigned seed)
 {
     Stereo s (n);
     std::mt19937 random (seed);
-    std::uniform_real_distribution<float> range (-amplitude, amplitude);
 
     for (std::size_t i = 0; i < n; ++i)
     {
-        s.left[i] = range (random);
-        s.right[i] = range (random);
+        s.left[i] = daw::test::between (random, -amplitude, amplitude);
+        s.right[i] = daw::test::between (random, -amplitude, amplitude);
     }
 
     return s;
