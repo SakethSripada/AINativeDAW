@@ -8,7 +8,8 @@ struct PresetLoad
 {
     static constexpr std::string_view id = "preset.load";
     static constexpr std::string_view doc = "Load a preset into a built-in device. read(\"presets('dark bell')\") finds them. "
-                                             "One that is a chain adds the other devices behind this one, and its macros and modulators to the track, in place of what the last one brought.";
+                                             "One that is a chain adds the other devices behind this one, and its macros and modulators to the track, in place of what the last one brought. "
+                                             "A preset for a note effect alone leaves the instrument that came with it.";
     static constexpr std::string_view example = "b = track.add('Bell'); d = device.add(b, 'wavetable'); preset.load(d, 'Glass Bell')";
 
     struct Args { DeviceRef device; std::string preset; };
@@ -25,7 +26,7 @@ struct PresetLoad
 struct PresetUse
 {
     static constexpr std::string_view id = "preset.use";
-    static constexpr std::string_view doc = "Let a track play an instrument preset of any device. It takes the place of the track's instrument and of what that one's preset brought; other effects stay.";
+    static constexpr std::string_view doc = "Let a track play an instrument preset of any device. It takes the place of the track's instrument and of what that one's preset brought, also note effects; those that were added stay.";
     static constexpr std::string_view example = "b = track.add('Bell'); preset.use(b, 'Glass Bell'); preset.use(b, 'Clean 808')";
 
     struct Args { TrackRef track; std::string preset; std::optional<std::string> device; };
@@ -61,6 +62,9 @@ struct PresetSave
 
     static Result<Out> run (Transaction&, const Args&);
 };
+
+/** The devices that came with one preset, if this is one of them, in their order. Otherwise only this one. */
+std::vector<DeviceRef> devicesOfPreset (const Project&, DeviceRef);
 
 /** The presets that every word fits, the best first and one on each line. The query may also hold
     category=, character=, genre= and device= before a word, and page=2 for more. */

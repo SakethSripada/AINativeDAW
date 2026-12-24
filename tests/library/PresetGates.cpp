@@ -1,4 +1,5 @@
 #include "PresetGates.h"
+#include "commands/PresetAudition.h"
 #include "dsp/core/Math.h"
 #include "dsp/pitch/VoicePitchTracker.h"
 #include "library/PresetWords.h"
@@ -73,14 +74,17 @@ float melodyDistance (const std::vector<float>& a, const std::vector<float>& b)
 /** What effects are tried on: a beat, a bass line, chords, something that sings, or all of them. */
 const StereoAudio& testSound (const std::string& kind)
 {
-    static const auto make = [] (std::string_view text, const Phrase& phrase, float loudness)
+    static const auto at = [] (float loudness, StereoAudio audio)
     {
-        const auto preset = presets::parse ("test", juce::String::fromUTF8 (text.data(), (int) text.size()));
-        auto sound = PresetSound::create (*preset);
-        auto audio = sound->play (phrase);
         const float gain = dsp::dbToGain (loudness - profile (audio).loudness);
         for (auto* side : { &audio.left, &audio.right }) for (auto& x : *side) x *= gain;
         return audio;
+    };
+
+    static const auto make = [] (std::string_view text, const Phrase& phrase, float loudness)
+    {
+        const auto preset = presets::parse ("test", juce::String::fromUTF8 (text.data(), (int) text.size()));
+        return at (loudness, PresetSound::create (*preset)->play (phrase));
     };
 
     static const auto mixed = [] (StereoAudio a, const StereoAudio& b)
@@ -106,7 +110,7 @@ const StereoAudio& testSound (const std::string& kind)
         // The same singer again, but not quite in tune.
         auto loose = voice;
         for (std::size_t i = 0; i < loose.notes.size(); ++i) loose.notes[i].pitch += std::array { 0.32f, -0.27f, 0.2f, -0.35f, 0.24f }[i];
-        const auto sing = [&] (const Phrase& melody) { return make ("device = wavetable\nosc1.table = Vowels\nosc1.position = 20%\nnoise.type = Breath\nnoise.level = -34dB\nmode = Legato\nglideTime = 40ms\nenv1.attack = 0.02s\nenv1.release = 0.08s\nconnections = LFO 1 > pitch .288st\nlfo1.rate = 5.4Hz\nlfo1.delay = 0.25s", melody, -18); };
+        const auto sing = [&] (const Phrase& melody) { return at (-18, commands::sing (melody)); };
         const auto sung = sing (voice);
         return std::map<std::string, StereoAudio> { { "drum", beat }, { "bass", low }, { "keys", keys }, { "synth", keys }, { "vocal", sung }, { "singer", sing (loose) },
                                                     { "mix", mixed (mixed (mixed (beat, low), keys), sung) } };

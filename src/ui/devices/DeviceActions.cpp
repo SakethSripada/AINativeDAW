@@ -125,6 +125,9 @@ void showDeviceMenu (Workspace& w, int device)
 
 void savePreset (Workspace& w, int device, const juce::String& name)
 {
+    // Whoever saves a sound means all of it, also the note effects before the instrument.
+    if (auto* plugin = w.session.project().device (device); plugin != nullptr && plugin->isSynth())
+        device = commands::devicesOfPreset (w.session.project(), { device }).front().number;
     const auto* d = w.scene.device (device);
     if (d == nullptr) return;
     const auto save = [safe = juce::WeakReference (&w), device, name] { if (safe != nullptr) safe->perform<commands::PresetSave> ({ { DeviceRef { device } }, name.toStdString() }); };

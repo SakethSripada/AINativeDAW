@@ -278,6 +278,67 @@ TEST_CASE ("an effect is only offered its own presets", "[ui][presets]")
     CHECK (count == picker.categories().front().second);
 }
 
+TEST_CASE ("a sound that starts with note effects is one sound in the list and beside its name", "[ui][presets][noteeffect]")
+{
+    Sound s ("a = track.add('A')\npreset.use(a, 'Neon Runner')");
+    REQUIRE (s.state().scene.devicesOn (1).size() == 3);
+    const PresetShelf shelf;
+    CHECK (shelf[shelf.find ("wavetable", "Neon Runner")].isInstrument);
+
+    // Its macro moves the arpeggiator, whose knob shows that.
+    CHECK (Sound::find<Knob> (s.knob (1, "gate"))->getMovement());
+
+    {
+        PresetPicker picker (s.state(), 2);
+        REQUIRE (picker.selected() >= 0);
+        CHECK (picker.presets()[picker.selected()].name == "Neon Runner");
+    }
+
+    // The arpeggiator is offered patterns, and one of them leaves the instrument.
+    {
+        PresetPicker picker (s.state(), 1);
+        for (int i : picker.shown()) if (i >= 0) CHECK_FALSE (picker.presets()[i].isInstrument);
+        REQUIRE (usePreset (s.state(), 1, picker.presets()[picker.presets().find ("arp", "Gallop")]));
+        CHECK (s.state().scene.devicesOn (1).size() == 3);
+    }
+
+    // The next sound takes away all that this one brought, also when it is for the same instrument.
+    REQUIRE (usePreset (s.state(), 2, shelf[shelf.find ("wavetable", "Pure Sub")]));
+    CHECK (s.state().scene.devicesOn (1).front().type == "wavetable");
+    CHECK (modulatorsOn (s.state(), 1).size() <= 4);
+}
+
+TEST_CASE ("every device that came last has its presets and settings in the interface", "[ui][presets]")
+{
+    const PresetShelf shelf;
+    REQUIRE (shelf.category ("notes") != nullptr);
+    CHECK (shelf.category ("notes")->count > 40);
+    CHECK (shelf.category ("notes")->isEffect);
+    REQUIRE (shelf.category ("voice") != nullptr);
+    CHECK (shelf.category ("voice")->count >= 36);
+
+    for (std::string type : { "arp", "chord", "scale", "humanise", "noteecho", "tune", "harmony", "vocoder" })
+    {
+        INFO (type);
+        Sound s ("a = track.add('A')\nd = device.add(a, '" + type + "')");
+        CHECK (PresetPicker (s.state(), 1).categories().front().second >= 10);
+
+        const auto targets = targetsIn (*s.devices().panel (1));
+        REQUIRE_FALSE (targets.empty());
+        for (auto& t : targets) CHECK (t.key.ref == deviceRef (1));
+
+        // A route to the first knob shows on it, and its value stays.
+        const auto id = targets.front().key.property;
+        const float before = s.base (1, id);
+        const auto problem = s.run ("m = mod.add(t1, macro)\nmod.route(m, d1." + id + ", 30%)\nm.value = 50%");
+        INFO (problem);
+        REQUIRE (problem.empty());
+        s.frame();
+        CHECK (isMoved (&s.parameter (1, id)));
+        CHECK (s.base (1, id) == Approx (before));
+    }
+}
+
 TEST_CASE ("the arrows beside a preset's name load the next one, which is heard if the song stands still", "[ui][presets]")
 {
     Sound s ("a = track.add('A')\nd = device.add(a, 'bass808', preset='Clean 808')");

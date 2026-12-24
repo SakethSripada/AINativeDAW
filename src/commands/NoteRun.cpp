@@ -12,7 +12,7 @@ std::unique_ptr<dsp::Processor> copyForNotes (const devices::DevicePlugin& devic
     for (std::size_t i = 0; i < copy->parameters().size(); ++i)
     {
         const auto& p = *device.parameters()[i];
-        copy->setParameter (i, withAutomation ? p.getCurrentValue() : p.getCurrentExplicitValue());
+        copy->setParameter (i, withAutomation ? p.getCurrentBaseValue() : p.getCurrentExplicitValue());
     }
 
     for (std::size_t i = 0; i < copy->data().size(); ++i)

@@ -1,8 +1,10 @@
 #include "commands/SessionFixture.h"
 #include "commands/PresetAudition.h"
+#include "commands/PresetCommands.h"
 #include "commands/Query.h"
 #include "devices/Catalog.h"
 #include "devices/DevicePlugin.h"
+#include "dsp/pitch/VoicePitchTracker.h"
 #include "library/Presets.h"
 #include "modulation/Modulator.h"
 #include <chrono>
@@ -81,6 +83,76 @@ TEST_CASE_METHOD (UseFixture, "a track without an instrument gets one, and effec
     const auto effect = std::ranges::find_if (all, [] (auto& p) { return p.device == "reverb"; });
     REQUIRE (effect != all.end());
     CHECK (run ("preset.use(t1, '" + effect->name + "', device='reverb')").find ("device.add(t1, 'reverb'") != std::string::npos);
+}
+
+TEST_CASE_METHOD (UseFixture, "a sound that starts with note effects is used and replaced as a whole", "[commands][presets][noteeffect]")
+{
+    REQUIRE (run ("a = track.add('A'); device.add(a, 'humanise'); device.add(a, 'wavetable', preset='Pure Sub'); device.add(a, 'gate')").empty());
+    const auto before = chain();
+    REQUIRE (run ("i = preset.use(t1, 'Neon Runner'); i.level = -3dB").empty());
+    CHECK (chain() == "humanise1 arp5 wavetable6 delay7 gate4");
+    for (auto* ref : { "d5", "d6" }) CHECK (about (ref).find ("preset=\"Neon Runner\"") != std::string::npos);
+    CHECK (devicesOfPreset (session.project(), { 7 }).size() == 3);
+    CHECK (devicesOfPreset (session.project(), { 7 }).front().number == 5);
+    CHECK (devicesOfPreset (session.project(), { 4 }).size() == 1);
+
+    // Another pattern leaves the instrument, its effect and the macros where they are.
+    REQUIRE (run ("preset.load(d5, 'Gallop')").empty());
+    CHECK (chain() == "humanise1 arp5 wavetable6 delay7 gate4");
+    CHECK (about ("d5").find ("preset=\"Gallop\"") != std::string::npos);
+    CHECK (about ("d6").find ("preset=\"Neon Runner\"") != std::string::npos);
+    CHECK (about ("modulators").find ("Movement") != std::string::npos);
+
+    REQUIRE (run ("preset.use(t1, 'Pure Sub')").empty());
+    CHECK (chain().starts_with ("humanise1 wavetable"));
+    CHECK (chain().find ("arp") == std::string::npos);
+    CHECK (chain().find ("delay") == std::string::npos);
+    CHECK (chain().ends_with ("gate4"));
+    for (int i = 0; i < 3; ++i) REQUIRE (session.undo());
+    CHECK (chain() == before);
+
+    CHECK (run ("preset.use(t1, 'Gallop')").find ("device.add(t1, 'arp'") != std::string::npos);
+}
+
+TEST_CASE ("a preset is heard with what it is for", "[commands][presets][audition]")
+{
+    const auto heard = [] (const char* name)
+    {
+        const auto& all = presets::all();
+        const auto found = std::ranges::find (all, name, &presets::Preset::name);
+        REQUIRE (found != all.end());
+        StereoAudio audio;
+        REQUIRE (auditionPreset (*found, [&] (auto left, auto right)
+        {
+            audio.left.insert (audio.left.end(), left.begin(), left.end());
+            audio.right.insert (audio.right.end(), right.begin(), right.end());
+            return true;
+        }));
+        CHECK (audio.left.size() == (std::size_t) (auditionSeconds (*found) * PresetSound::sampleRate));
+        return std::pair (*found, audio);
+    };
+
+    // Note effects play their notes, also in front of an instrument.
+    for (auto* name : { "Gallop", "Neon Runner" })
+    {
+        const auto [preset, audio] = heard (name);
+        CHECK (audio.left == PresetSound::create (preset)->play (phraseFor (preset)).left);
+    }
+
+    // One voice and nothing else goes through what is for voices: its pitch is clear nearly all the time that it sings.
+    const auto shareWithPitch = [] (const StereoAudio& audio)
+    {
+        dsp::VoicePitchTracker tracker;
+        tracker.prepare (PresetSound::sampleRate, { 65, 1200 });
+        int count = 0, voiced = 0;
+        for (float x : audio.left) if (tracker.push (x)) { ++count; voiced += tracker.reading().isVoiced ? 1 : 0; }
+        return (double) voiced / count;
+    };
+    const auto& all = presets::all();
+    const auto tune = std::ranges::find (all, "tune", &presets::Preset::device);
+    REQUIRE (tune != all.end());
+    CHECK (shareWithPitch (heard (tune->name.c_str()).second) > 0.5);
+    CHECK (shareWithPitch (heard ("Hear Yourself").second) > 0.5);
 }
 
 TEST_CASE ("every preset that sounds without a pack is heard soon", "[commands][presets][audition]")

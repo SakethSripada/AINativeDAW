@@ -16,24 +16,10 @@ juce::String titleOf (std::string_view id)
     static const std::map<std::string_view, const char*> titles
     {
         { "bass", "Basses" }, { "lead", "Leads" }, { "pluck", "Plucks" }, { "bell", "Bells" }, { "pad", "Pads" }, { "vocal", "Voices" },
-        { "texture", "Textures" }, { "fx", "Risers and hits" }, { "drum", "Drums" }, { "mix", "Whole chains" }, { "echo", "Echoes" }, { "notes", "Note effects" }
+        { "texture", "Textures" }, { "fx", "Risers and hits" }, { "drum", "Drums" }, { "mix", "Whole chains" }, { "echo", "Echoes" }, { "notes", "Note effects" }, { "voice", "Vocals" }
     };
     const auto found = titles.find (id);
     return found != titles.end() ? juce::String (found->second) : capitalised (fromUtf8 (id));
-}
-
-bool makesSound (const presets::Preset& p)
-{
-    // Asking needs a device, and they aren't cheap to make.
-    static std::map<std::string, bool, std::less<>> known;
-    const auto isInstrument = [] (const std::string& id)
-    {
-        const auto [place, isNew] = known.try_emplace (id, false);
-        if (const auto* type = isNew ? devices::findType (id) : nullptr) place->second = type->create()->isInstrument();
-        return place->second;
-    };
-
-    return isInstrument (p.device) || std::ranges::any_of (p.following, [&] (auto& d) { return isInstrument (d.type); });
 }
 }
 
@@ -52,7 +38,7 @@ PresetShelf::PresetShelf()
         if (type == nullptr) continue;
         juce::StringArray words;
         for (auto& c : p.characters) words.add (fromUtf8 (c));
-        Entry e { {}, fromUtf8 (p.name), words.isEmpty() ? fromUtf8 (type->name) : words.joinIntoString (", "), makesSound (p), fromUtf8 (commands::missingSound (p)) };
+        Entry e { {}, fromUtf8 (p.name), words.isEmpty() ? fromUtf8 (type->name) : words.joinIntoString (", "), commands::playsNotes (p), fromUtf8 (commands::missingSound (p)) };
         e.preset = std::move (p);
         list.push_back (std::move (e));
     }
@@ -109,8 +95,16 @@ std::vector<int> PresetShelf::search (const juce::String& words) const
 
 int PresetShelf::find (std::string_view device, std::string_view name) const
 {
-    const auto found = std::ranges::find_if (list, [&] (auto& e) { return e.preset.device == device && e.preset.name == name; });
-    return found != list.end() ? (int) (found - list.begin()) : -1;
+    // An instrument can stand behind the note effects of its preset.
+    int found = -1;
+    for (std::size_t i = 0; i < list.size(); ++i)
+    {
+        const auto& p = list[i].preset;
+        if (p.name != name) continue;
+        if (p.device == device) return (int) i;
+        if (std::ranges::count (p.following, device, &presets::Preset::Device::type) > 0) found = (int) i;
+    }
+    return found;
 }
 
 int PresetShelf::beside (int index, int step, const std::function<bool (const Entry&)>& isAllowed) const

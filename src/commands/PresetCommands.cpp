@@ -88,14 +88,31 @@ std::vector<te::Plugin*> restOfChain (const Project& project, const te::Plugin& 
     return rest;
 }
 
-/** True if the device still stands in the chain it came with, behind the first. */
-bool isInChain (const Project& project, const te::Plugin& device)
+DeviceRef refOf (const te::Plugin& device)      { return { Project::numberOf (device.state) }; }
+
+void rememberPreset (Transaction& t, te::Plugin& device, const std::string& name)
 {
-    if (! isInsideChain (device)) return false;
-    return std::ranges::any_of (project.devicesOn (channelOf (project, device)), [&] (auto* first) { return std::ranges::count (restOfChain (project, *first), &device) > 0; });
+    const auto before = device.state[ids::presetName].toString().toStdString();
+    device.state.setProperty (ids::presetName, juce::String::fromUTF8 (name.c_str()), &t.project.undo());
+    if (before != name) t.changed (refOf (device), "preset", before.empty() ? "none" : before, name);
+}
 }
 
-DeviceRef refOf (const te::Plugin& device)      { return { Project::numberOf (device.state) }; }
+std::vector<DeviceRef> devicesOfPreset (const Project& project, DeviceRef device)
+{
+    const auto* plugin = project.device (device.number);
+    if (plugin == nullptr) return { device };
+
+    for (auto* first : project.devicesOn (channelOf (project, *plugin)))
+    {
+        const auto rest = restOfChain (project, *first);
+        if (first != plugin && std::ranges::count (rest, plugin) == 0) continue;
+        std::vector<DeviceRef> all { refOf (*first) };
+        for (auto* next : rest) all.push_back (refOf (*next));
+        return all;
+    }
+
+    return { device };
 }
 
 Result<Ok> PresetLoad::run (Transaction& t, const Args& a)
@@ -108,8 +125,12 @@ Result<Ok> PresetLoad::run (Transaction& t, const Args& a)
     if (const auto missing = missingSound (*preset); ! missing.empty()) return Error { "the preset '" + preset->name + "' can't be used: " + missing };
 
     const auto channel = channelOf (t.project, *first);
-    const auto rest = restOfChain (t.project, *first);
-    const bool isPart = isInChain (t.project, *first);
+    auto rest = restOfChain (t.project, *first);
+
+    // A pattern for the arpeggiator in front of an instrument isn't meant to take the instrument away.
+    const bool keepsInstrument = isForNotes (*preset) && std::ranges::any_of (rest, [] (auto* d) { return d->isSynth(); });
+    if (keepsInstrument) rest.clear();
+    const bool isPart = keepsInstrument || devicesOfPreset (t.project, a.device).front().number != a.device.number;
     DeviceChain chain { channel, { a.device } };
 
     // What moves a single device in a chain belongs to the chain, not to that device's preset.
@@ -129,9 +150,7 @@ Result<Ok> PresetLoad::run (Transaction& t, const Args& a)
     if (auto status = apply (t, a.device, preset->settings, preset->name); ! status) return status;
 
     auto& undo = t.project.undo();
-    const auto nameBefore = first->state[ids::presetName].toString().toStdString();
-    first->state.setProperty (ids::presetName, juce::String::fromUTF8 (preset->name.c_str()), &undo);
-    if (nameBefore != preset->name) t.changed (a.device, "preset", nameBefore.empty() ? "none" : nameBefore, preset->name);
+    rememberPreset (t, *first, preset->name);
     if (! preset->following.empty())
     {
         first->state.setProperty (ids::presetChain, a.device.number, &undo);
@@ -172,6 +191,7 @@ Result<Ok> PresetLoad::run (Transaction& t, const Args& a)
         chain.devices.push_back ({ ref.number });
         device->state.setProperty (ids::presetChain, a.device.number, &undo);
         if (auto status = apply (t, { ref.number }, next.settings, preset->name); ! status) return status;
+        if (device->isSynth()) rememberPreset (t, *device, preset->name);        // whose sound this is, also behind note effects
     }
 
     if (first->canSidechain() && ! first->getSidechainSourceID().isValid() && juce::StringArray::fromTokens (juce::String (preset->tags), false).contains ("sidechain"))
@@ -192,7 +212,7 @@ Result<DeviceRef> PresetUse::run (Transaction& t, const Args& a)
         return Error { "'" + a.preset + "' is a preset of " + found.front().device + " and of " + found.back().device + "; say which with device=" };
 
     const auto& preset = found.front();
-    if (! devices::findType (preset.device)->create()->isInstrument()) return Error { "'" + preset.name + "' is for an effect; use device.add(" + Ref (a.track).toString() + ", '" + preset.device + "', preset='" + preset.name + "')" };
+    if (! playsNotes (preset)) return Error { "'" + preset.name + "' is for an effect; use device.add(" + Ref (a.track).toString() + ", '" + preset.device + "', preset='" + preset.name + "')" };
     if (const auto missing = missingSound (preset); ! missing.empty()) return Error { "the preset '" + preset.name + "' can't be used: " + missing };
 
     // An instrument of the same kind stays, with what was automated and set around it.
@@ -202,10 +222,10 @@ Result<DeviceRef> PresetUse::run (Transaction& t, const Args& a)
     {
         if (! old->isSynth()) continue;
         const auto* builtIn = dynamic_cast<const devices::DevicePlugin*> (old);
-        if (! kept && builtIn != nullptr && builtIn->type() != nullptr && builtIn->type()->id == preset.device) { kept = refOf (*old); continue; }
+        const DeviceChain chain { a.track, devicesOfPreset (t.project, refOf (*old)) };
+        const bool isFirst = chain.devices.front().number == Project::numberOf (old->state);
+        if (! kept && isFirst && builtIn != nullptr && builtIn->type() != nullptr && builtIn->type()->id == preset.device) { kept = refOf (*old); continue; }
 
-        DeviceChain chain { a.track, { refOf (*old) } };
-        for (auto* next : restOfChain (t.project, *old)) chain.devices.push_back (refOf (*next));
         removeModulation (t, chain);
         if (auto done = DeviceDelete::run (t, { chain.devices }); ! done) return done.error();
     }
@@ -218,6 +238,7 @@ Result<DeviceRef> PresetUse::run (Transaction& t, const Args& a)
     }
 
     if (auto status = PresetLoad::run (t, { *kept, preset.name }); ! status) return status.error();
+    for (auto device : devicesOfPreset (t.project, *kept)) if (t.project.device (device.number)->isSynth()) return device;
     return *kept;
 }
 

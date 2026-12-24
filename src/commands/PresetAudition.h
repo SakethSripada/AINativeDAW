@@ -11,7 +11,11 @@ using TakesAudio = std::function<bool (std::span<const float> left, std::span<co
 /** How long auditionPreset() plays. */
 double auditionSeconds (const presets::Preset&);
 
-/** Plays an instrument's phrase, or for an effect a beat with chords through it, piece by piece. At
+/** A melody sung with an open vowel. */
+StereoAudio sing (const Phrase&);
+
+/** Plays an instrument's phrase, note effects with a plain synth, a voice through effects for voices, and a
+    beat with chords through the others. Piece by piece, at
     PresetSound::sampleRate. Any thread. What modulators of the preset would move stands still. */
 Status auditionPreset (const presets::Preset&, const TakesAudio&);
 }

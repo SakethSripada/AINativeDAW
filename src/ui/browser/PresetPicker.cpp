@@ -25,7 +25,8 @@ bool usePreset (Workspace& w, int device, const PresetShelf::Entry& e)
     item.name = e.name;
     item.device = e.preset.device;
     item.isInstrument = e.isInstrument;
-    const auto script = d->type == e.preset.device ? placing::intoDevice (w, device, { item }) : placing::onTrack (w, w.scene.channelOf (device), { item });
+    auto script = placing::intoDevice (w, device, { item });
+    if (! script) script = placing::onTrack (w, w.scene.channelOf (device), { item });
     return script && w.run ("Load " + e.name, *script).has_value();
 }
 
@@ -82,7 +83,7 @@ PresetPicker::PresetPicker (Workspace& w, int d) : workspace (w), device (d)
 
 PresetPicker::~PresetPicker()       { if (workspace.onAudition) workspace.onAudition (nullptr); }
 
-bool PresetPicker::canTakePlace (const PresetShelf::Entry& e) const     { return isInstrument ? e.isInstrument : e.preset.device == deviceType; }
+bool PresetPicker::canTakePlace (const PresetShelf::Entry& e) const     { return e.isInstrument == isInstrument && (isInstrument || e.preset.device == deviceType); }
 
 /** The shelf without what can't go here. */
 void PresetPicker::makeGroups()

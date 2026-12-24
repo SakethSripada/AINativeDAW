@@ -43,7 +43,7 @@ public:
     /** Those that fit, the best first and those that can't be used last. */
     std::vector<int> search (const juce::String& words) const;
 
-    /** Where a preset is, or -1. */
+    /** Where a preset is that was loaded into this kind of device, or -1. */
     int find (std::string_view device, std::string_view name) const;
 
     /** The usable one before or after a preset, in its category and going round at its ends. -1 if it is the only one.

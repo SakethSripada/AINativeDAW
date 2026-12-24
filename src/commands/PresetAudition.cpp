@@ -1,5 +1,5 @@
 #include "PresetAudition.h"
-#include "devices/Catalog.h"
+#include "library/PresetWords.h"
 
 namespace daw::commands
 {
@@ -15,7 +15,14 @@ StereoAudio played (const char* text, const Phrase& phrase)
     return sound ? sound->play (phrase) : StereoAudio();
 }
 
-/** What effects are heard with: drums for their punch, and chords for what they do to a tone. */
+/** Singers are rarely quite in tune, and only then there is something to hear when they are tuned. */
+const StereoAudio& voice()
+{
+    static const auto audio = sing ({ { { 0, 0.4, 60.32f }, { 0.5, 0.4, 62.73f, 0.5f }, { 1, 0.7, 65.2f, 1.0f }, { 2, 0.3, 62.65f, 0.4f }, { 2.4, 0.9, 60.24f } }, effectSeconds });
+    return audio;
+}
+
+/** What most effects are heard with: drums for their punch, and chords for what they do to a tone. */
 const StereoAudio& beatWithChords()
 {
     static const auto audio = []
@@ -46,11 +53,22 @@ const StereoAudio& beatWithChords()
 
     return audio;
 }
+
+const StereoAudio& soundFor (const presets::Preset& p)
+{
+    return presets::categoryOf (p) == "voice" || p.category == "mix vocal" ? voice() : beatWithChords();
+}
+}
+
+StereoAudio sing (const Phrase& melody)
+{
+    return played ("device = wavetable\nosc1.table = Vowels\nosc1.position = 20%\nnoise.type = Breath\nnoise.level = -34dB\nmode = Legato\nglideTime = 40ms\nenv1.attack = 0.02s\nenv1.release = 0.08s\n"
+                   "connections = LFO 1 > pitch .288st\nlfo1.rate = 5.4Hz\nlfo1.delay = 0.25s", melody);
 }
 
 double auditionSeconds (const presets::Preset& p)
 {
-    return devices::findType (p.device)->create()->isInstrument() ? phraseFor (p).seconds : effectSeconds;
+    return playsNotes (p) || isForNotes (p) ? phraseFor (p).seconds : effectSeconds;
 }
 
 Status auditionPreset (const presets::Preset& p, const TakesAudio& take)
@@ -63,8 +81,8 @@ Status auditionPreset (const presets::Preset& p, const TakesAudio& take)
         return take (std::span (audio.left).subspan (start, count), std::span (audio.right).subspan (start, count));
     };
 
-    if (sound->isInstrument()) sound->play (phraseFor (p));
-    else                       sound->process (beatWithChords());
+    if (sound->isInstrument() || sound->isForNotes()) sound->play (phraseFor (p));
+    else                                              sound->process (soundFor (p));
     return Ok {};
 }
 }

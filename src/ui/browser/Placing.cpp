@@ -1,5 +1,6 @@
 #include "Placing.h"
 #include "base/Text.h"
+#include "commands/PresetCommands.h"
 #include "devices/DevicePlugin.h"
 #include "model/MidiFiles.h"
 #include "notation/Time.h"
@@ -137,7 +138,17 @@ std::optional<juce::String> intoDevice (const Workspace& w, int device, const Br
     const auto& item = items.front();
     const auto name = toJuce (Ref { Kind::device, device }.toString());
 
-    if (item.kind == BrowserItem::Kind::preset && item.device == d->type) return "preset.load(" + name + ", " + quoted (item.name) + ")\n";
+    if (item.kind == BrowserItem::Kind::preset)
+    {
+        if (item.device != d->type) return {};
+
+        // With note effects in front, the sound of a track is more than this device.
+        auto& project = w.session.project();
+        const bool isAlone = project.device (device)->isSynth() && commands::devicesOfPreset (project, { device }).front().number == device;
+        if (item.isInstrument && ! isAlone) return {};
+        return "preset.load(" + name + ", " + quoted (item.name) + ")\n";
+    }
+
     if (item.kind != BrowserItem::Kind::sound) return {};
     if (d->type == "slicer") return name + ".sample = " + quoted (item.file.getFullPathName()) + "\n";
     const auto* t = w.scene.track (w.scene.channelOf (device));

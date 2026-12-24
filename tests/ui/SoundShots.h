@@ -25,7 +25,13 @@ mod.route(l, f.cutoff, 40%)
 mod.route(e, f.resonance, 25%)
 automation.set(f.mix, '1=20% 5=100%')
 b = track.add('Bass')
-device.add(b, 'bass808', preset='Warehouse Rumble'))" };
+device.add(b, 'bass808', preset='Warehouse Rumble')
+n = track.add('Arp')
+preset.use(n, 'Neon Runner')
+v = track.add('Voice')
+device.add(v, 'tune')
+device.add(v, 'harmony')
+device.add(v, 'vocoder'))" };
         if (! ui.problem.empty()) { std::cerr << ui.problem << "\n"; return; }
 
         auto& view = *ui.view;
@@ -72,6 +78,18 @@ device.add(b, 'bass808', preset='Warehouse Rumble'))" };
         both (picker, "presets-bass");
         picker.searchFor ("dark pad");
         both (picker, "presets-search");
+
+        for (auto [track, name] : { std::pair (3, "sound-notes"), std::pair (4, "sound-voice") })
+        {
+            view.state().selectTrack (track);
+            for (auto& d : view.state().scene.devicesOn (track)) if (auto* p = devices.panel (d.number)) p->refresh();
+            pane.refresh();
+            both (devices, name);
+        }
+
+        const auto voice = view.state().scene.devicesOn (4).front().number;
+        ui::PresetPicker tune (view.state(), voice);
+        both (tune, "presets-tune");
     }
 };
 }
