@@ -127,6 +127,7 @@ TEST_CASE_METHOD (Fixture, "bad input and sudden disconnects don't disturb other
 {
     REQUIRE (start (server) == "");
     TestClient steady (address);
+    const auto begun = std::chrono::steady_clock::now();
 
     for (int i = 0; i < 40; ++i)
     {
@@ -137,6 +138,7 @@ TEST_CASE_METHOD (Fixture, "bad input and sudden disconnects don't disturb other
     // The server refuses more clients than it can hold, so wait for the rude ones to be gone.
     steady.send (steady.help (1));
     steady.line();
+    CHECK (std::chrono::steady_clock::now() - begun < std::chrono::seconds (10));
 
     TestClient noisy (address);
     const auto writing = std::async (std::launch::async, [&] { noisy.send (std::string (3 << 20, 'x') + "\n" + noisy.help (5)); });

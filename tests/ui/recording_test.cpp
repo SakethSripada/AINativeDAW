@@ -49,6 +49,26 @@ struct Studio : test::UiFixture
         view->frameClock().tick (1.0);
     }
 
+    /** What has to come arrives as messages, sooner or later on a busy computer. JUCE runs its loop only once. */
+    static void runMessagesUntil (std::function<bool()> isDone)
+    {
+        struct Watch final : juce::Timer
+        {
+            void timerCallback() override
+            {
+                if (isDone() || --left == 0) juce::MessageManager::getInstance()->stopDispatchLoop();
+            }
+
+            std::function<bool()> isDone;
+            int left = 2000;
+        };
+
+        Watch watch;
+        watch.isDone = std::move (isDone);
+        watch.startTimer (5);
+        juce::MessageManager::getInstance()->runDispatchLoop();
+    }
+
     void type (char key, double seconds)
     {
         CHECK (view->typingKeys().keyPressed (juce::KeyPress (key), nullptr));
@@ -98,8 +118,7 @@ TEST_CASE_METHOD (Studio, "playback that stops keeps the recording", "[ui][recor
     type ('q', 0.3);
     view->perform (Action::play);
     CHECK_FALSE (recording().isRecording());
-    juce::Timer::callAfterDelay (20, [] { juce::MessageManager::getInstance()->stopDispatchLoop(); });
-    juce::MessageManager::getInstance()->runDispatchLoop();
+    runMessagesUntil ([this] { return ! workspace().scene.clipList().empty(); });
     CHECK (workspace().scene.clipList().size() == 1);
     CHECK (recording().isArmed (2));                    // as the user left it
 }

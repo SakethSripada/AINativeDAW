@@ -1,7 +1,7 @@
 #include "commands/SessionFixture.h"
+#include "Distributions.h"
 #include "dsp/SampleTests.h"
 #include <catch2/catch_approx.hpp>
-#include <random>
 
 using namespace daw;
 using namespace daw::devices;
@@ -150,7 +150,7 @@ TEST_CASE ("an ordinary keyboard bends everything, by as much as was set", "[dev
 TEST_CASE ("ten thousand random messages with seeks leave no note hanging", "[devices][mpe]")
 {
     std::mt19937 random (3);
-    const auto pick = [&] (int low, int high) { return std::uniform_int_distribution<int> (low, high) (random); };
+    const auto pick = [&] (int low, int high) { return test::between (random, low, high); };
     Keys keys;
     std::set<std::int32_t> sounding;
 

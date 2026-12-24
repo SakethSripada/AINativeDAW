@@ -103,6 +103,9 @@ private:
                 return accept();
             }
 
+            // On macOS, a client that had left again before its turn came.
+            if (error == asio::error::invalid_argument) return accept();
+
             // Out of file handles, most likely. Trying again at once would keep a core busy.
             retry.expires_after (std::chrono::seconds (1));
             retry.async_wait ([this] (asio::error_code e) { if (! e) accept(); });
