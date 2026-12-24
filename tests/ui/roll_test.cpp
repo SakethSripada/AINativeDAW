@@ -331,6 +331,28 @@ TEST_CASE_METHOD (Roll, "writing behind the end of the clip makes it longer, unl
 }
 
 //==============================================================================
+TEST_CASE_METHOD (Roll, "notes are pasted in the bar of the playhead, also while nothing plays", "[ui][notes][roll]")
+{
+    REQUIRE (session.run ("clip.trim(c1, end=3)", {}));
+    selection().setNotes ({ { 1, 1, 0, 60 } });
+    view->perform (Action::copy);
+    transport.setPosition (bar);
+    CHECK (view->state().positionInPattern (1) == bar);
+    CHECK_FALSE (view->state().playedPosition (1));
+    view->perform (Action::paste);
+    REQUIRE (notes().size() == 4);
+    CHECK (notes().back().start == bar);
+    CHECK (notes().back().pitch == 60);
+
+    // Behind the end the clip becomes longer, in the same step.
+    const auto steps = session.undoableSteps().size();
+    transport.setPosition (2 * bar);
+    view->perform (Action::paste);
+    CHECK (view->state().scene.clip (1)->length == 4 * bar);
+    CHECK (std::ranges::any_of (notes(), [] (auto& n) { return n.start == 2 * bar && n.pitch == 60; }));
+    CHECK (session.undoableSteps().size() == steps + 1);
+}
+
 TEST_CASE_METHOD (Roll, "the velocity lane folds, and opens when a velocity is changed", "[ui][notes][roll]")
 {
     auto& lane = *find<VelocityLane> (pane());

@@ -234,12 +234,16 @@ void Workspace::openAdded (const std::vector<commands::Change>& changes)
 
 std::optional<Ticks> Workspace::positionInPattern (int number) const
 {
-    if (! transport.isPlaying()) return {};
     const auto* pattern = scene.pattern (number);
     const auto now = transport.position();
     const auto* clip = pattern != nullptr ? scene.clipAt (number, now) : nullptr;
     if (clip == nullptr || pattern->length <= 0) return {};
     return (now - clip->start + clip->offset) % pattern->length;
+}
+
+std::optional<Ticks> Workspace::playedPosition (int number) const
+{
+    return transport.isPlaying() ? positionInPattern (number) : std::nullopt;
 }
 
 //==============================================================================
