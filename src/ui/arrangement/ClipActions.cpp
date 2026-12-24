@@ -182,7 +182,7 @@ void ClipActions::duplicate()
     // Clips that fill whole bars repeat after them, even when the last one ends early.
     const auto range = *extent();
     const auto end = std::max (workspace.scene.bars().snapUp (range.end, state.step (workspace.scene.bar())), range.start + snap::up (range.end - range.start, state.step (workspace.scene.bar())));
-    if (! workspace.perform<commands::ClipCopy> ({ refs(), workspace.session.project().toPosition (end), 1, state.over() })) return;
+    if (! workspace.perform<commands::ClipCopy> ({ refs(), workspace.session.project().toPosition (end), 1, state.over(), state.movesAutomation })) return;
 
     std::vector<int> copies;
     for (auto& c : workspace.scene.clipList()) if (before.count (c.number) == 0) copies.push_back (c.number);
@@ -192,7 +192,7 @@ void ClipActions::duplicate()
 void ClipActions::nudge (Ticks by)
 {
     const auto start = extent()->start;
-    workspace.perform<commands::ClipMove> ({ refs(), workspace.session.project().toPosition (std::max<Ticks> (0, start + by)), {}, state.over() });
+    workspace.perform<commands::ClipMove> ({ refs(), workspace.session.project().toPosition (std::max<Ticks> (0, start + by)), {}, state.over(), state.movesAutomation });
 }
 
 void ClipActions::resize (Ticks by)

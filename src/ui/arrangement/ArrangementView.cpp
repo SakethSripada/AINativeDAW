@@ -20,12 +20,13 @@ ArrangementView::ArrangementView (Workspace& w)
     const auto kept = songview::read (w.session.project());
     state.grid = kept.grid;
     state.cutsBelow = kept.cutsBelow;
+    state.movesAutomation = kept.movesAutomation;
     state.folded = kept.folded;
 
     setTitle ("Song");
     setOpaque (true);
 
-    for (auto* c : std::initializer_list<juce::Component*> { &canvas, &list, &sections, &songTime, &ruler, &tools, &snap, &snapChoice, &addTrack, &soloOff, &zoomOut, &zoomIn, &vertical, &horizontal })
+    for (auto* c : std::initializer_list<juce::Component*> { &canvas, &list, &sections, &songTime, &ruler, &tools, &snap, &snapChoice, &write, &addTrack, &soloOff, &zoomOut, &zoomIn, &vertical, &horizontal })
         addAndMakeVisible (c);
 
     canvas.timeline.onMoved = [this] { viewMoved(); };
@@ -60,7 +61,10 @@ ArrangementView::ArrangementView (Workspace& w)
     snapChoice.onChange = [this] (int id) { setGrid (gridOf (id)); };
     snap.setTooltip (tooltipFor (Action::toggleSnap));
     snap.onClick = [this] { performAction (Action::toggleSnap); };
-    snapChoice.extendMenu = [this] (juce::PopupMenu& menu) { addOverlapChoices (menu); };
+    snapChoice.extendMenu = [this] (juce::PopupMenu& menu) { addClipChoices (menu); };
+    write.setOnColor (color::record);
+    write.setTooltip (tooltipFor (Action::writeAutomation));
+    write.onClick = [this] { performAction (Action::writeAutomation); };
     soloOff.setOnColor (color::solo);
     soloOff.setReasonWhenDisabled ("No track is soloed");
     soloOff.onClick = [this] { trackactions::unsoloAll (workspace); };
@@ -112,7 +116,7 @@ void ArrangementView::setGrid (Ticks grid)
 }
 
 /** So that the project opens the way it was left. */
-void ArrangementView::rememberView()    { songview::write (workspace.session.project(), { state.grid, state.cutsBelow, state.folded }); }
+void ArrangementView::rememberView()    { songview::write (workspace.session.project(), { state.grid, state.cutsBelow, state.movesAutomation, state.folded }); }
 
 //==============================================================================
 void ArrangementView::paint (juce::Graphics& g)
@@ -140,6 +144,8 @@ void ArrangementView::resized()
     snap.setBounds (header.removeFromLeft (24));
     header.removeFromLeft (size::gap);
     snapChoice.setBounds (header.removeFromLeft (80));
+    header.removeFromLeft (size::groupGap);
+    write.setBounds (header.removeFromLeft (write.idealWidth()));
     header.removeFromRight (size::relatedGap);
     zoomIn.setBounds (header.removeFromRight (24));
     zoomOut.setBounds (header.removeFromRight (24));
@@ -300,6 +306,7 @@ void ArrangementView::showAutomation (const AutomationKey& key)
 void ArrangementView::toolChanged()             
 {
     tools.setSelected (workspace.tool());
+    write.setToggleState (workspace.writesAutomation(), juce::dontSendNotification);
     canvas.toolChanged();
 }
 
@@ -350,7 +357,9 @@ bool ArrangementView::canPerform (Action a) const
         case Action::newSection:
         case Action::finerGrid:
         case Action::coarserGrid:
+        case Action::writeAutomation:
         case Action::toggleSnap:        return true;
+        case Action::showTouched:       return workspace.lastTouched() != nullptr;
         case Action::zoomToSelection:   return actions.extent().has_value();
         default:                        return actions.canPerform (a);
     }
@@ -379,6 +388,9 @@ void ArrangementView::performAction (Action a)
             return setGrid (steppedGrid (state.step (workspace.scene.bar()), a == Action::finerGrid, workspace.scene.bar() * 4));
 
         case Action::toggleSnap:        return setGrid (state.grid == 0 ? gridBeforeOff : 0);
+
+        case Action::writeAutomation:   return workspace.setWritesAutomation (! workspace.writesAutomation());
+        case Action::showTouched:       if (const auto* key = workspace.lastTouched()) showAutomation (*key); return;
 
         case Action::addTrack:          return servicesOf (*this).pick ({ .what = PickerRequest::What::sound, .track = juce::jmax (0, workspace.selection.track()), .from = addTrack.getScreenBounds() });
 

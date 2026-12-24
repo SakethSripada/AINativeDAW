@@ -66,6 +66,7 @@ Result<Ok> ClipCopy::run (Transaction& t, const Args& a)
                 copies.push_back ({ ref->number });
             }
 
+    if (a.automation.value_or (false)) takeAutomationAlong (t, *found, { target - first, true, a.times, end - first });
     return settleOver (t, copies, a.over);
 }
 
@@ -74,6 +75,13 @@ Result<Ok> ClipMove::run (Transaction& t, const Args& a)
     auto found = clipsFor (t, a.clips);
     if (! found) return found.error();
     const auto distance = t.project.toTicks (a.to) - firstStart (*found);
+
+    if (a.automation.value_or (false))
+    {
+        auto staying = *found;
+        if (a.track) std::erase_if (staying, [&] (auto& c) { return clips::ownerOf (t.project, c) != a.track->number; });
+        takeAutomationAlong (t, staying, { distance });
+    }
 
     if (a.track)
     {

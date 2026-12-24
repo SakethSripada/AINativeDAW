@@ -45,7 +45,7 @@ private:
     /** What it goes over is cut or stays, as with any clip that is put somewhere by hand. */
     Status copy (commands::Transaction& t)
     {
-        const auto done = commands::ClipCopy::run (t, { { { stamp.source } }, positionOf (stamp.start + first * stamp.step), (int) (last - first + 1), canvas.state.over() });
+        const auto done = commands::ClipCopy::run (t, { { { stamp.source } }, positionOf (stamp.start + first * stamp.step), (int) (last - first + 1), canvas.state.over(), canvas.state.movesAutomation });
         for (auto& c : t.changes()) if (c.type == commands::Change::Type::added && c.object.kind == Kind::clip && t.project.exists (c.object)) latest = c.object.number;
         return done;
     }

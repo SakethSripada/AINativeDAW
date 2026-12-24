@@ -12,7 +12,7 @@ namespace daw::test
 class TimelineBench
 {
 public:
-    explicit TimelineBench (UiFixture& f) : ui (f), image (juce::Image::RGB, 2 * ui.view->getWidth(), 2 * ui.view->getHeight(), true, juce::SoftwareImageType())
+    TimelineBench (UiFixture& f, juce::String words) : ui (f), only (std::move (words)), image (juce::Image::RGB, 2 * ui.view->getWidth(), 2 * ui.view->getHeight(), true, juce::SoftwareImageType())
     {
         ui::motion::isReduced = false;
     }
@@ -25,8 +25,29 @@ public:
         notes();
     }
 
+    /** The same movements over waves. */
+    void recordings()
+    {
+        auto& song = ui.view->song();
+        auto& canvas = song.timeline();
+        canvas.clipPainter().waveforms.waitUntilLoaded();
+        const auto zoomTo = [&] (double ticks) { song.viewState().axis = { ticks, 0.0 }; song.viewState().scrollY = 0; song.refresh(); };
+        zoomTo (400.0);
+        for (int i = 0; i < 10; ++i) { frame(); paint (ui.view->getLocalBounds()); canvas.clipPainter().waveforms.waitUntilLoaded(); }
+        measure ("recordings: touchpad sideways", 100, 6.0, [&] (int i) { wheel (canvas, { 600, 200 }, i < 50 ? -0.05f : 0.05f, 0.0f, true); });
+        measure ("recordings: zoom, a notch in 10 frames", 100, 8.0, [&] (int i) { if (i % 10 == 0) zoom (canvas, i < 50 ? 0.3f : -0.3f, false); });
+        measure ("recordings: zoom on a touchpad", 100, 8.0, [&] (int i) { zoom (canvas, i < 50 ? 0.02f : -0.02f, true); });
+
+        zoomTo (400.0);
+        std::vector<int> clips;
+        for (auto& c : ui.view->state().scene.clipList()) if (clips.size() < 50) clips.push_back (c.number);
+        ui.view->state().selection.setClips (clips);
+        drag ("recordings: 50 clips dragged", canvas, { 30, 40 }, { 6, 0 }, 60, 4.0);
+    }
+
 private:
     UiFixture& ui;
+    const juce::String only;
     juce::Image image;
     double now = 1000.0;
 
@@ -54,6 +75,8 @@ private:
     template <class Step>
     void measure (const char* name, int frames, double limit, Step&& step)
     {
+        if (! juce::String (name).contains (only)) return;
+
         // Until what came before has settled, and once to fill what is kept.
         for (int i = 0; i < 120; ++i) frame();
         paint (ui.view->getLocalBounds());
@@ -80,6 +103,8 @@ private:
         c.mouseWheelMove (UiFixture::event (c, at, at, mods), { dx, dy, false, isSmooth, false });
     }
 
+    static void zoom (juce::Component& c, float by, bool isSmooth)      { wheel (c, { 600, 200 }, 0.0f, by, isSmooth, juce::ModifierKeys::ctrlModifier | juce::ModifierKeys::commandModifier); }
+
     /** One long drag, a step of the pointer for each frame. */
     void drag (const char* name, juce::Component& c, juce::Point<int> from, juce::Point<int> step, int frames, double limit)
     {
@@ -103,7 +128,8 @@ private:
         measure ("song: touchpad sideways", 100, 6.0, [&] (int i) { wheel (canvas, { 600, 200 }, i < 50 ? -0.05f : 0.05f, 0.0f, true); });
         measure ("song: touchpad down", 100, 6.0, [&] (int i) { wheel (canvas, { 600, 200 }, 0.0f, i < 50 ? -0.05f : 0.05f, true); });
         measure ("song: wheel, a notch in 10 frames", 100, 6.0, [&] (int i) { if (i % 10 == 0) wheel (canvas, { 600, 200 }, 0.0f, i < 50 ? -0.3f : 0.3f, false); });
-        measure ("song: zoom, a notch in 10 frames", 100, 8.0, [&] (int i) { if (i % 10 == 0) wheel (canvas, { 600, 200 }, 0.0f, i < 50 ? 0.3f : -0.3f, false, juce::ModifierKeys::ctrlModifier | juce::ModifierKeys::commandModifier); });
+        measure ("song: zoom, a notch in 10 frames", 100, 8.0, [&] (int i) { if (i % 10 == 0) zoom (canvas, i < 50 ? 0.3f : -0.3f, false); });
+        measure ("song: zoom on a touchpad", 100, 8.0, [&] (int i) { zoom (canvas, i < 50 ? 0.02f : -0.02f, true); });
         measure ("song: hover over clips", 100, 2.0, [&] (int i) { canvas.mouseMove (UiFixture::event (canvas, { 20 + i * 7, 70 }, { 20 + i * 7, 70 }, 0)); });
 
         zoomTo (800.0);

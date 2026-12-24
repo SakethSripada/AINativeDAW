@@ -7,6 +7,13 @@ namespace daw::ui::trackactions
 {
 namespace
 {
+/** Without leaving the view that it was done in. */
+void show (Workspace& w, int track)
+{
+    w.selectTrack (track);
+    w.reveal ({ .track = track });
+}
+
 std::vector<TrackRef> refsOf (const std::vector<int>& tracks)
 {
     std::vector<TrackRef> refs;
@@ -74,7 +81,7 @@ void group (Workspace& w, const std::vector<int>& tracks)
 {
     const auto list = outermost (w.scene, tracks);
     if (list.empty()) return;               // gone while a menu was open
-    if (const auto added = w.perform<commands::TrackGroup> ({ "Group", refsOf (list) }, plural ("Group", tracks.size()))) w.open ({ .track = added->number });
+    if (const auto added = w.perform<commands::TrackGroup> ({ "Group", refsOf (list) }, plural ("Group", tracks.size()))) show (w, added->number);
 }
 
 void ungroup (Workspace& w, const std::vector<int>& tracks)
@@ -104,7 +111,7 @@ void duplicate (Workspace& w, const std::vector<int>& tracks)
     if (! done) return;
     std::vector<int> copies;
     for (int n : list) copies.push_back (done->bindings.at ("copy" + std::to_string (n) + "x").number);
-    w.open ({ .track = copies.front() });
+    show (w, copies.front());
     w.selection.setTracks (copies, copies.front());
 }
 

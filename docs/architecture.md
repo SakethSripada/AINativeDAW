@@ -141,12 +141,23 @@ was cut stays still. Rows glide inside the layout itself, so a point on a row is
 What a press will do is worked out by the function that does it: `blade::placeIn` gives the line of the
 slice tool and the cut, `ArrangementCanvas::stampAt` the outline of the draw tool and the clip.
 
+Names of clips are pictures too, and canvas and grid are only painted where no wide clip lies over them
+(`paintGround`): letters and pixels that are covered again cost more than all notes together. A drag of
+many clips moves their pictures (`ArrangementCanvas::carry`), and the project hears of the new place when the
+pointer rests (`CanvasDrag::rest`) or lets go.
+
+**Automation and hands.** `Curves.h` cuts curves into stretches and joins them again; sections, clips that
+take their automation along and `automation.copy` all use it. While Write is on and the song plays,
+`ProjectDrag` hands the values of any control to an `AutomationWriter`, which holds the last one from the
+playhead on and lets the old curve go on when the control is let go. So a control needs nothing of its own
+for it. Faders show `ChannelValues::now`, not the value in the scene, which is where they were set.
+
 **Clips that overlap** both play. Commands leave it at that unless they are given `over=cut`, which the
 interface does for clips that are put somewhere by hand (`settleOver` in `ClipEdits.h`). The layout gives
 clips that overlap a share of the row's height each, and those of folded groups a strip, so that nothing
 plays unseen. Recordings have rules of their own, see below.
 
-**What is kept of the view.** The grid, what a clip does to others below it and which groups are folded are
+**What is kept of the view.** The grid, what a clip does to others below it, whether automation goes along and which groups are folded are
 saved with the project (`SongView.h`), like the loop. They aren't part of undo, and changing them doesn't
 make a project unsaved.
 

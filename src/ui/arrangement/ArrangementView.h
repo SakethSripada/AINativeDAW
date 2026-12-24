@@ -64,6 +64,7 @@ private:
 
     ToolChoice tools;
     Dropdown snapChoice { "Grid" };
+    Button write { "Write automation while playing", Icon::automation, "Write" };
     Button addTrack { "Add sound", Icon::plus, "Add sound", Button::Face::solid };
     Button soloOff { "Hear all tracks", Icon::none, "Solo off", Button::Face::solid };
     motion::Steps rowSteps;
@@ -83,7 +84,7 @@ private:
     void scrollTo (int y, int bottom);
     void zoom (double factor);
     juce::PopupMenu takesMenu (int clip);
-    void addOverlapChoices (juce::PopupMenu&);
+    void addClipChoices (juce::PopupMenu&);
     void showClipMenu (int clip, Ticks at);
     void showRulerMenu (Ticks at);
     int rulersHeight() const;

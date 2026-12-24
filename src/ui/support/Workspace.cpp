@@ -67,6 +67,16 @@ void Workspace::setTool (Tool t)
     if (std::exchange (currentTool, t) != t) listeners.call ([] (Listener& l) { l.toolChanged(); });
 }
 
+void Workspace::setWritesAutomation (bool shouldWrite)
+{
+    if (std::exchange (isWriting, shouldWrite) != shouldWrite) listeners.call ([] (Listener& l) { l.toolChanged(); });
+}
+
+void Workspace::touch (const std::vector<commands::Session::PropertyValue>& values)
+{
+    if (! values.empty() && AutomationWriter::canWrite (session.project(), { values.front() })) touched = AutomationKey { values.front().object, values.front().property };
+}
+
 void Workspace::setMarks (Marks m)
 {
     currentMarks = std::move (m);
@@ -95,6 +105,7 @@ juce::String Workspace::labelFor (std::string_view command)
 
 void Workspace::setProperty (Ref ref, std::string_view name, const juce::String& value)
 {
+    touch ({ { ref, std::string (name), {} } });
     if (const auto status = session.setProperty (ref, name, value.toStdString()); ! status) report (status.error());
 }
 
@@ -243,5 +254,29 @@ void Workspace::selectionChanged()
     if (! session.isInGesture()) placeBeforeDrag.reset();      // of a drag that ended where it began
     announce();
     if (transport.loopMode() == LoopMode::clip && shown.clip > 0 && shown.clip != transport.loopedClip()) transport.setLoopedClip (shown.clip, Transport::When::afterRound);
+}
+
+//==============================================================================
+Status ProjectDrag::update (const std::vector<commands::Session::PropertyValue>& values)
+{
+    auto& session = workspace.session;
+    workspace.touch (values);
+    if (! writer && workspace.writesAutomation() && workspace.transport.isPlaying() && AutomationWriter::canWrite (session.project(), values)) writer.emplace (session.project(), workspace.transport);
+    if (! writer) return session.updateGesture (values);
+    writer->write (values);
+    return session.updateGestureWith ([this] (commands::Transaction& t) { return writer->draw (t, false); });
+}
+
+void ProjectDrag::commit()
+{
+    if (! std::exchange (isOpen, false)) return;
+
+    if (writer)
+    {
+        writer->finish();
+        if (const auto done = workspace.session.updateGestureWith ([this] (commands::Transaction& t) { return writer->draw (t, true); }); ! done) workspace.report (done.error());
+    }
+
+    workspace.session.commitGesture();
 }
 }

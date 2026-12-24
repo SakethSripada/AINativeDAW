@@ -12,7 +12,7 @@ add_subdirectory(plugins/test_plugin)
 
 # The folders with programs of their own are left out: dsp, notation, ui, bench.
 file(GLOB test_sources CONFIGURE_DEPENDS *.cpp *.h ai/*.cpp ai/*.h commands/*.cpp commands/*.h devices/*.cpp devices/*.h engine/*.cpp engine/*.h
-    library/*.cpp library/*.h mcp/*.cpp mcp/*.h modulation/*.cpp modulation/*.h names/*.cpp plugins/*.cpp plugins/*.h recording/*.cpp recording/*.h)
+    library/*.cpp library/*.h mcp/*.cpp mcp/*.h modulation/*.cpp modulation/*.h names/*.cpp plugins/*.cpp plugins/*.h projects/*.cpp recording/*.cpp recording/*.h)
 list(FILTER test_sources EXCLUDE REGEX "mcp/server_test.cpp$")
 add_executable(daw_tests ${test_sources})
 
@@ -25,6 +25,7 @@ target_compile_definitions(daw_tests PRIVATE
     DAW_TEST_PLUGIN_FOLDER="$<TARGET_FILE_DIR:daw_test_plugin_VST3>/../../.."
     DAW_NAMES_DATA="${CMAKE_CURRENT_SOURCE_DIR}/names/data"
     DAW_AGENTS_GUIDE="${PROJECT_SOURCE_DIR}/docs/agents.md")
+set_property(SOURCE projects/older_projects_test.cpp PROPERTY COMPILE_DEFINITIONS DAW_PROJECTS_DATA="${CMAKE_CURRENT_SOURCE_DIR}/projects/data")
 
 daw_use_precompiled_headers(daw_tests)
 catch_discover_tests(daw_tests)

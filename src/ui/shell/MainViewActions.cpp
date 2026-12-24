@@ -24,6 +24,7 @@ void MainView::getCommandInfo (juce::CommandID id, juce::ApplicationCommandInfo&
     if (action == Action::loopSong)     info.setTicked (workspace.transport.loopMode() == LoopMode::song);
     if (action == Action::loopClip)     info.setTicked (workspace.transport.loopMode() == LoopMode::clip);
     if (action == Action::countIn)      info.setTicked (workspace.recording.hasCountIn());
+    if (action == Action::writeAutomation) info.setTicked (workspace.writesAutomation());
     if (action == Action::keepPasses)   info.setTicked (workspace.recording.keepsPassesAsTakes());
     if (action == Action::metronome)    info.setTicked (workspace.transport.isMetronomeOn());
     if (action == Action::toggleBrowser) info.setTicked (allViews.isInFront (View::library));
@@ -68,6 +69,8 @@ bool MainView::canPerform (Action a) const
         case Action::showAutomation:
         case Action::addDevice:         return workspace.selection.track() != 0;
         case Action::newSection:
+        case Action::showTouched:
+        case Action::writeAutomation:
         case Action::makeUnique:        return arrangement->canPerform (a);
         case Action::showReview:
         case Action::showHistory:       return review != nullptr;
@@ -102,7 +105,7 @@ void MainView::perform (Action a)
     else if (a == Action::redo)     workspace.redo();
     else if (const int bars = repeatedLength (a)) workspace.run ("Repeat the song", "song.repeat(to=" + juce::String (bars) + "bar)");
     else if (performTransport (a) || performView (a) || performTrack (a) || performReview (a)) {}
-    else if (a == Action::makeUnique || a == Action::newSection) arrangement->performAction (a);
+    else if (a == Action::makeUnique || a == Action::newSection || a == Action::showTouched || a == Action::writeAutomation) arrangement->performAction (a);
     else if (focusedPane().canPerform (a))           focusedPane().performAction (a);
     else if (patternActions.canPerform (a))     patternActions.perform (a, *this);
 

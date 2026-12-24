@@ -26,6 +26,8 @@ public:
         repaint();
     }
 
+    const juce::String& shownText() const       { return text; }
+
     void paint (juce::Graphics& g) override
     {
         g.setColour (color::text2);

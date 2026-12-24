@@ -55,6 +55,18 @@ public:
     /** The part of a stretch of a track that no clip fills, around the pointer. */
     static std::optional<TimeRange> roomIn (const std::vector<ClipItem>&, int track, Ticks start, Ticks end, Ticks pointer);
 
+    ClipPainter& clipPainter()                              { return painter; }
+    /** Shows clips where a drag has them, while the project still has them elsewhere: changing many of them for
+        every step would make the drag stutter. `distance` is from where they were when it began, and on this
+        track if it isn't 0. Copies leave the clips that they are of in place. */
+    void carry (const std::vector<int>& clips, bool areCopies);
+    void carryTo (Ticks distance, int track);
+    /** The project has them, or their copies, at this distance now. */
+    void carriedArrived (const std::vector<int>& clips, Ticks distance);
+    void endCarrying();
+    bool isCarrying() const                                 { return carried.has_value(); }
+
+    LaneEditor& laneEditor()                                { return lanes; }
     LinkOffer& linkOffer()                                  { return offer; }
 
     /** After scrolling or zooming. */
@@ -88,7 +100,7 @@ public:
 private:
     ClipPainter painter;
     ClipMotion motion;
-    motion::Steps motionSteps;
+    motion::Steps motionSteps, carrySteps;
     LaneEditor lanes;
     SnapPlaces places;                                      // for the drag that goes on
     std::vector<ArrangementLayout::Row> drawnRows;
@@ -103,6 +115,21 @@ private:
     int playheadX = -1;
     std::optional<BladeLine> blade;
     std::optional<Stamp> stamp;
+
+    struct Carried
+    {
+        std::set<int> clips;
+        bool areCopies = false;
+        motion::Glide distance;
+        Ticks arrived = 0;                          // how far the project has them
+        int track = 0;
+    };
+    std::optional<Carried> carried;
+    bool isCarriedAway (const ArrangementLayout::Block& b) const    { return carried && ! carried->areCopies && carried->clips.contains (b.clip); }
+    template <class Use> void eachCarried (Use&&) const;            // with its area and the axis that shows it there
+    void repaintCarried();
+    void paintCarried (juce::Graphics&, juce::Rectangle<int> visible);
+
     LinkOffer offer;
     bool wasRecording = false;
 
@@ -113,7 +140,8 @@ private:
     void setHovered (const ArrangementLayout::Hit&);
     void repaintBlock (const ArrangementLayout::Row&, const ArrangementLayout::Block&);
     template <class Wanted> void repaintBlocks (Wanted&&);
-    juce::Rectangle<float> areaOf (const ArrangementLayout::Row&, const ArrangementLayout::Block&) const;
+    juce::Rectangle<float> areaOf (const ArrangementLayout::Row& r, const ArrangementLayout::Block& b) const    { return areaOf (r, b, state.axis); }
+    juce::Rectangle<float> areaOf (const ArrangementLayout::Row&, const ArrangementLayout::Block&, const TimeAxis&) const;
     std::optional<juce::Rectangle<float>> newClipArea() const;      // of the clip that the editors offer, if its row is there
     void showWhatPressDoes (juce::Point<float>, juce::ModifierKeys);
     void aimAgain();
@@ -125,6 +153,7 @@ private:
     juce::Rectangle<float> areaOf (const Stamp&) const;
     void placeOffer();
     void paintGrid (juce::Graphics&, juce::Rectangle<int> visible) const;
+    void paintGround (juce::Graphics&, juce::Rectangle<int> visible) const;
     void paintRow (juce::Graphics&, const ArrangementLayout::Row&, juce::Rectangle<int> visible);
     void paintNewClip (juce::Graphics&) const;
     void paintMarks (juce::Graphics&) const;

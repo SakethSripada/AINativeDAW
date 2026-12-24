@@ -193,5 +193,6 @@ void addAutomationCommands (Registry& r)
 {
     r.add<AutomationSet>();
     r.add<AutomationClear>();
+    r.add<AutomationCopy>();
 }
 }

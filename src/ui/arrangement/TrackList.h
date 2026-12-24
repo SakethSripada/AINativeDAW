@@ -3,6 +3,7 @@
 #include "ui/arrangement/LaneValues.h"
 #include "ui/library/LibraryItem.h"
 #include "ui/controls/ValueControl.h"
+#include "ui/support/ChannelValues.h"
 #include "ui/support/Workspace.h"
 #include "ui/support/timeline/Timeline.h"
 #include "ui/theme/Icons.h"
@@ -81,6 +82,8 @@ private:
     };
     std::optional<Moving> moving;
     std::unique_ptr<juce::TextEditor> editor;
+    std::map<int, ChannelValues> drawnValuesOf;     // of tracks with automation
+    ChannelValues valuesOf (const TrackItem&) const;
     std::map<int, std::pair<int, int>> drawnMeters; // pixels last drawn, left and right
 
     std::map<int, juce::String> drawnValues;        // of the lanes, by height in the content

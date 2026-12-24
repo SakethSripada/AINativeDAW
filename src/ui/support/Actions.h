@@ -16,7 +16,7 @@ enum class Action : int
     showArrangement = 0x1301, showSteps, showNotes, showMixer, showDevices, maximizeSteps, maximizeNotes, maximizeMixer, maximizeDevices, toggleDock,
     zoomIn, zoomOut, zoomToSelection, zoomToFit, showReview, showHistory, toggleBrowser, findInBrowser, nextView, previousView,
     pointerTool = 0x1401, drawTool, sliceTool, paintTool, toggleSnap,
-    addTrack = 0x1501, addGroup, groupTracks, duplicateTrack, deleteTrack, renameTrack, muteTrack, soloTrack, previousTrack, nextTrack, addDevice, newSection, armTrack, showAutomation,
+    addTrack = 0x1501, addGroup, groupTracks, duplicateTrack, deleteTrack, renameTrack, muteTrack, soloTrack, previousTrack, nextTrack, addDevice, newSection, armTrack, showAutomation, showTouched, writeAutomation,
     newPattern = 0x1601, duplicatePattern, renamePattern, deletePattern, makeUnique, split, muteSelection,
     nudgeLeft = 0x1701, nudgeRight, nudgeUp, nudgeDown, octaveUp, octaveDown, shorter, longer,
     quantize, foldToScale, finerGrid, coarserGrid,

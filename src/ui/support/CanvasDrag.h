@@ -21,6 +21,9 @@ public:
     /** Every place that the pointer reports on its way, for drags that draw or erase along it. */
     virtual void pass (const juce::MouseEvent&) {}
 
+    /** The pointer is held but hasn't moved for a moment: time for work that would make it stutter. */
+    virtual void rest() {}
+
     virtual void finish() {}
 
     /** What the hint bar says meanwhile, and the label beside the pointer. */

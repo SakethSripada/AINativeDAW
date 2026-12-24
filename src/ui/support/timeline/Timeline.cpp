@@ -93,6 +93,7 @@ void Timeline::press (std::unique_ptr<CanvasDrag> d, const juce::MouseEvent& e)
     held = std::move (d);
     pointer.emplace (e);
     hasPointerMoved = false;
+    restingFor = 0.0;
     edge = {};
     apply();
 }
@@ -204,6 +205,13 @@ void Timeline::frame (double seconds)
 
     if (view.step (step)) hasMoved = true;
     if (hasMoved) moved();
-    if (isHeld && (std::exchange (hasPointerMoved, false) || hasMoved)) apply();
+    if (! isHeld) return;
+
+    if (std::exchange (hasPointerMoved, false) || hasMoved)
+    {
+        restingFor = 0.0;
+        apply();
+    }
+    else if (const double before = std::exchange (restingFor, restingFor + step); before < restTime && restingFor >= restTime) held->rest();
 }
 }

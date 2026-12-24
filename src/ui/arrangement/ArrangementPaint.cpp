@@ -34,7 +34,7 @@ void ArrangementCanvas::paintGrid (juce::Graphics& g, juce::Rectangle<int> visib
     for (int bar = (bars.barAt (left) - 1) / (section * 2) * section * 2 + 1; axis.toX (bars.startOf (bar)) < visible.getRight(); bar += section * 2)
     {
         g.setColour (tint);
-        g.fillRect (juce::Rectangle<int>::leftTopRightBottom (axis.pixelAt (bars.startOf (bar)), visible.getY(), axis.pixelAt (bars.startOf (bar + section)), visible.getBottom()));
+        g.fillRect (juce::Rectangle<int>::leftTopRightBottom (axis.pixelAt (bars.startOf (bar)), visible.getY(), axis.pixelAt (bars.startOf (bar + section)), visible.getBottom()).getIntersection (visible));
     }
 
     const Ticks step = visibleGrid (state.step (workspace.scene.bar()), axis, workspace.scene.bar());
@@ -42,12 +42,63 @@ void ArrangementCanvas::paintGrid (juce::Graphics& g, juce::Rectangle<int> visib
     for (Ticks t = bars.snapDown (left, step); ; t = bars.next (t, step))
     {
         const int x = axis.pixelAt (t);
-        if (x > visible.getRight()) break;
+        if (x >= visible.getRight()) break;
+        if (x < visible.getX()) continue;
         const int bar = bars.barAt (t);
         const bool isBar = bars.startOf (bar) == t;
         g.setColour (isBar && (bar - 1) % section == 0 ? color::lineSection : isBar ? color::lineBar : color::recess);
         g.fillRect (x, visible.getY(), 1, visible.getHeight());
     }
+}
+
+/** The canvas and its grid, but not where wide clips lie over them, which would double the pixels to fill. */
+void ArrangementCanvas::paintGround (juce::Graphics& g, juce::Rectangle<int> visible) const
+{
+    constexpr int narrowest = 32, corner = (int) size::radiusItem + 1;
+
+    const auto paintPart = [&] (juce::Rectangle<int> part)
+    {
+        if (part = part.getIntersection (visible); part.isEmpty()) return;
+        g.setColour (color::canvas);
+        g.fillRect (part);
+        paintGrid (g, part);
+    };
+
+    if (layout.isMoving()) return paintPart (visible);
+    int y = visible.getY();
+    const auto from = state.axis.toTicks (visible.getX()), to = state.axis.toTicks (visible.getRight());
+
+    for (auto& row : layout.rows())
+    {
+        const int rowTop = row.y - state.top(), rowBottom = row.bottom() - state.top();
+        if (rowBottom <= y) continue;
+        if (rowTop >= visible.getBottom()) break;
+        int x = visible.getX(), top = rowTop, bottom = rowTop;
+
+        for (auto& block : layout.blocks (layout.indexOf (row)))
+        {
+            if (block.start >= to) break;
+            if (block.end <= from || block.slots > 1.0f || block.type == Block::Type::summary || motion.find (block) != nullptr || isCarriedAway (block)) continue;
+            const auto area = areaOf (row, block).getSmallestIntegerContainer();
+            if (area.getWidth() < narrowest) continue;
+
+            if (bottom == top)      // all of them are equally high
+            {
+                top = area.getY();
+                bottom = area.getBottom();
+                paintPart ({ visible.getX(), y, visible.getWidth(), top - y });
+            }
+
+            paintPart (juce::Rectangle<int>::leftTopRightBottom (x, top, area.getX() + corner, bottom));
+            x = juce::jmax (x, area.getRight() - corner);
+        }
+
+        if (bottom == top) continue;
+        paintPart (juce::Rectangle<int>::leftTopRightBottom (x, top, juce::jmax (x, visible.getRight()), bottom));
+        y = bottom;
+    }
+
+    paintPart ({ visible.getX(), y, visible.getWidth(), visible.getBottom() - y });
 }
 
 void ArrangementCanvas::paintRow (juce::Graphics& g, const ArrangementLayout::Row& row, juce::Rectangle<int> visible)
@@ -66,7 +117,7 @@ void ArrangementCanvas::paintRow (juce::Graphics& g, const ArrangementLayout::Ro
         if (block.start >= to) break;
         const bool isOverlapping = block.slots <= 1.0f && block.start < lastEnd;
         lastEnd = std::max (lastEnd, block.end);
-        if (block.end <= from || motion.find (block) != nullptr) continue;
+        if (block.end <= from || motion.find (block) != nullptr || isCarriedAway (block)) continue;
 
         if (isOverlapping)      // no grid line shows between the two, so one is drawn
         {
@@ -184,13 +235,12 @@ void ArrangementCanvas::paintStamp (juce::Graphics& g, juce::Rectangle<int> visi
 void ArrangementCanvas::paint (juce::Graphics& g)
 {
     const auto visible = g.getClipBounds();
-    g.fillAll (color::canvas);
-    paintGrid (g, visible);
-
+    paintGround (g, visible);
     paintRows (g, visible);
 
     paintNewClip (g);
     if (! motion.isEmpty()) paintMoving (g, visible);
+    if (carried) paintCarried (g, visible);
     if (stamp) paintStamp (g, visible);
     if (blade) paintBlade (g);
     lanes.paint (g, visible);
