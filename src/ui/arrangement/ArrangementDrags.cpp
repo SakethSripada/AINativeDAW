@@ -17,8 +17,8 @@ public:
     /** More of them take longer to change than there is between two frames. */
     static constexpr std::size_t mostAtOnce = 12;
 
-    MoveDrag (ArrangementCanvas& c, int clip, const juce::MouseEvent& e)
-        : ArrangementDrag (c), clips (c.workspace.selection.clips()), isCopy (e.mods.isShiftDown()), grabbedAt (timeAt (e))
+    MoveDrag (ArrangementCanvas& c, int clip, const juce::MouseEvent& e, std::vector<int> selected)
+        : ArrangementDrag (c), pressed (clip), selectedBefore (std::move (selected)), clips (c.workspace.selection.clips()), isCopy (e.mods.isShiftDown()), grabbedAt (timeAt (e))
     {
         first = grabbedStart = scene().clip (clip)->start;
         for (int n : clips) if (const auto* item = scene().clip (n)) first = std::min (first, item->start);
@@ -63,14 +63,19 @@ public:
         if (isWaiting) apply();
         canvas.endCarrying();
         ArrangementDrag::finish();
-        if (! isCopy || ! change) return;
-        workspace.selection.setClips (copies());
+        if (! isCopy) return;
+        if (change) return workspace.selection.setClips (copies());
+
+        // A click with Shift adds the clip to those that were selected, or takes it out.
+        if (std::erase (selectedBefore, pressed) == 0) selectedBefore.push_back (pressed);
+        workspace.selection.setClips (std::move (selectedBefore));
     }
 
     ~MoveDrag() override                        { canvas.endCarrying(); }
 
 private:
-    std::vector<int> clips;
+    const int pressed;
+    std::vector<int> selectedBefore, clips;
     std::set<int> before;
     bool isCopy, canChangeTrack = false, areAudio = false, isWaiting = false;        // for the project to hear of the latest place
     int homeTrack = 0, lastTrack = 0;
@@ -257,7 +262,11 @@ private:
 }
 
 //==============================================================================
-std::unique_ptr<CanvasDrag> makeMoveDrag (ArrangementCanvas& c, int clip, const juce::MouseEvent& e)    { return std::make_unique<MoveDrag> (c, clip, e); }
+std::unique_ptr<CanvasDrag> makeMoveDrag (ArrangementCanvas& c, int clip, const juce::MouseEvent& e, std::vector<int> selectedBefore)
+{
+    return std::make_unique<MoveDrag> (c, clip, e, std::move (selectedBefore));
+}
+
 std::unique_ptr<CanvasDrag> makeTrimDrag (ArrangementCanvas& c, int clip, bool isEnd)                   { return std::make_unique<TrimDrag> (c, clip, isEnd); }
 std::unique_ptr<CanvasDrag> makeFadeDrag (ArrangementCanvas& c, int clip, bool isOut)                   { return std::make_unique<FadeDrag> (c, clip, isOut); }
 std::unique_ptr<CanvasDrag> makeGainDrag (ArrangementCanvas& c, int clip)                               { return std::make_unique<GainDrag> (c, clip); }

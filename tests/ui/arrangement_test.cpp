@@ -67,6 +67,17 @@ TEST_CASE_METHOD (Song, "a click selects and changes nothing", "[ui][arrangement
     CHECK (session.revision() == revision);
 }
 
+TEST_CASE_METHOD (Song, "a click with Shift adds a clip to the selection or takes it out", "[ui][arrangement]")
+{
+    const auto revision = session.revision();
+    click (canvas(), at (bar + beat, lead));
+    click (canvas(), at (beat, group), shift);
+    CHECK (selection().clips() == std::vector { 1, 3 });
+    click (canvas(), at (bar + beat, lead), shift);
+    CHECK (selection().clips() == std::vector { 1 });
+    CHECK (session.revision() == revision);
+}
+
 TEST_CASE_METHOD (Song, "Shift drags a copy and selects it", "[ui][arrangement][gesture]")
 {
     drag (canvas(), at (bar + beat, lead), at (3 * bar + beat, lead), shift);
@@ -297,6 +308,15 @@ TEST_CASE_METHOD (Sectioned, "dragging a section takes its clips along", "[ui][a
     drag (strip(), on (5 * bar), on (beat), shift);
     CHECK (order() == "Hook 1..3 Verse 3..7 Hook 7..9 ");
     CHECK (scene().clipList().size() == 4);
+
+    // Delete takes the name of the one that was clicked, not the clips that were selected before.
+    const auto clips = scene().clipList().size();
+    selection().setClips ({ 1 });
+    click (strip(), on (3 * bar + beat));
+    view->song().performAction (Action::remove);
+    CHECK (scene().sectionList().size() == 2);
+    CHECK (scene().clipList().size() == clips);
+    CHECK_FALSE (view->song().canPerform (Action::remove));
 }
 
 TEST_CASE_METHOD (Sectioned, "dragging a section's edge leaves the clips alone", "[ui][arrangement][sections]")

@@ -50,7 +50,7 @@ ArrangementView::ArrangementView (Workspace& w)
     ruler.onWholeSong = [this] { workspace.transport.setLoopMode (LoopMode::song); };
     ruler.onMenu = [this] (Ticks t) { showRulerMenu (t); };
     sections.onReveal = [this] (TimeRange r) { reveal (r); };
-    sections.onSelect = [this] (TimeRange r) { workspace.selection.setRange (r); };
+    sections.onSelect = [this] (TimeRange r) { workspace.selection.setClips ({}); workspace.selection.setRange (r); };
     ruler.onLoopChanged = [this] (TimeRange r)
     {
         workspace.selection.setRange (r);
@@ -385,6 +385,7 @@ bool ArrangementView::canPerform (Action a) const
         case Action::toggleSnap:        return true;
         case Action::showTouched:       return workspace.lastTouched() != nullptr;
         case Action::zoomToSelection:   return actions.extent().has_value();
+        case Action::remove:            return sections.chosen() != nullptr || actions.canPerform (a);
         default:                        return actions.canPerform (a);
     }
 }
@@ -407,6 +408,7 @@ void ArrangementView::performAction (Action a)
         case Action::zoomToFit:         return fit (0, juce::jmax (workspace.scene.length(), workspace.scene.bar() * 8));
         case Action::zoomToSelection:   if (const auto r = actions.extent()) fit (r->start, r->end); return;
 
+        case Action::remove:            return sections.chosen() != nullptr ? sections.deleteChosen() : actions.perform (a);
         case Action::newSection:        return sections.add (workspace.transport.position());
 
         case Action::finerGrid:

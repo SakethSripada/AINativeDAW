@@ -25,6 +25,11 @@ public:
 
     /** Puts what lies on the strip where it belongs, after the view or the sections have changed. */
     void refresh();
+
+    /** The one that was clicked last, while its bars are still what is selected. */
+    const SectionItem* chosen() const;
+    void deleteChosen();
+
     juce::Button& addButton()                       { return more; }
     juce::TextEditor* nameEditor()                  { return editor.get(); }
 
@@ -48,7 +53,7 @@ private:
     Timeline& timeline;
     Button more { "New section", Icon::plus, "Section" };
     std::unique_ptr<juce::TextEditor> editor;
-    int edited = 0, hovered = 0;                                // numbers of sections
+    int edited = 0, hovered = 0, clicked = 0;                                // numbers of sections
 
     int pressed = 0;
     Drag drag = Drag::none;

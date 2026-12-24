@@ -7,7 +7,7 @@
 namespace daw::ui
 {
 /** Moves the selected clips, or copies them while Shift was held at the start. */
-std::unique_ptr<CanvasDrag> makeMoveDrag (ArrangementCanvas&, int clip, const juce::MouseEvent&);
+std::unique_ptr<CanvasDrag> makeMoveDrag (ArrangementCanvas&, int clip, const juce::MouseEvent&, std::vector<int> selectedBefore);
 std::unique_ptr<CanvasDrag> makeTrimDrag (ArrangementCanvas&, int clip, bool isEnd);
 
 /** The fades and the level of an audio clip. */
