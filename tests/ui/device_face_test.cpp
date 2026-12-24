@@ -129,7 +129,7 @@ TEST_CASE ("both states keep the name of their preset", "[ui][devices][faces]")
     CHECK (b.frame->top().presets()->name() == juce::String (preset->name));
     CHECK_FALSE (b.frame->top().presets()->isChanged());
 
-    b.run ("d1.hold = 90ms");
+    b.run ("d1.hold = 40ms");
     CHECK (b.frame->top().presets()->isChanged());
 }
 
@@ -184,7 +184,7 @@ TEST_CASE ("a dot on Full says that something there was changed", "[ui][devices]
     CHECK_FALSE (b.frame->bottom().hasMore());
     b.run ("d1.ratio = 8");                             // which the simple page shows
     CHECK_FALSE (b.frame->bottom().hasMore());
-    b.run ("d1.hold = 90ms");
+    b.run ("d1.hold = 40ms");
     CHECK (b.frame->bottom().hasMore());
 }
 
@@ -202,6 +202,15 @@ TEST_CASE ("the controls of the compressor keep inside its pages and apart from 
     docked.setSize (docked.idealWidth(), DevicePanel::headerHeight + DeviceView::height);
     INFO ("docked");
     checkPlaces (docked);
+}
+
+TEST_CASE ("a wide device can be dragged by its header beside the preset", "[ui][devices][faces]")
+{
+    Bench b ("wavetable");
+    DevicePanel docked (b.view->state(), *b.view->state().scene.device (1));
+    docked.setSize (docked.idealWidth(), DevicePanel::headerHeight + DeviceView::height);
+    docked.setVisible (true);
+    CHECK (docked.getComponentAt (docked.getWidth() - 100, DevicePanel::headerHeight / 2) == &docked);
 }
 
 TEST_CASE ("the line in the compressor's history is its threshold", "[ui][devices][faces]")
