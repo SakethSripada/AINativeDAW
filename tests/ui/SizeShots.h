@@ -2,6 +2,7 @@
 
 #include "DemoSong.h"
 #include "UiFixture.h"
+#include "library/KeptSounds.h"
 #include "library/SoundLibrary.h"
 
 namespace daw::test
@@ -17,10 +18,12 @@ struct SizeShots
         const auto cache = juce::File::createTempFile ("sounds");
         library::SoundLibrary sounds { cache };
         SoundPlayer player { ui.engine->getDeviceManager().deviceManager };
-        ui::BrowserView::State browser;
+        library::KeptSounds kept;
+        ui::MadePhrases phrases;
+        ui::LibraryState browser;
         ui.view.reset();
         ui::MainView::Host host;
-        host.browser.emplace (ui::BrowserView::Host { sounds, player, browser, {}, {} });
+        host.browser.emplace (ui::LibraryView::Host { sounds, kept, player, phrases, browser, {}, {} });
         ui.view = std::make_unique<ui::MainView> (ui.session, ui.transport, std::move (host));
         const auto made = ui.session.run ("song.key = 'C# minor'\ndevice.add(t9, 'eq')\ndevice.add(t9, 'compressor')\ndevice.add(t9, 'reverb')", {});
         if (! made) std::cerr << made.error().message << "\n";
