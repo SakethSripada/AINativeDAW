@@ -75,6 +75,10 @@ TEST_CASE_METHOD (Song, "each place says what happens to each thing that is drop
 
 TEST_CASE_METHOD (Song, "every plan does what it says in one step that can be undone", "[ui][library][placing]")
 {
+    // A device that comes back once has the usual values of its settings written out, which changes nothing else.
+    run (at (drum, Where::header, kick).script.toStdString());
+    REQUIRE (session.undo());
+
     const auto before = textOf (*this);
     for (auto* item : { &synth, &drum, &reverb, &loop })
         for (auto where : { Where::below, Where::header, Where::lane, Where::steps, Where::chain })
