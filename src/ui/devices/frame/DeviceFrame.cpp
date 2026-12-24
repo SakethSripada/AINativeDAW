@@ -35,7 +35,11 @@ DeviceFrame::DeviceFrame (Workspace& w, const DeviceItem& d)
     addAndMakeVisible (header);
     addAndMakeVisible (*footer);
     footer->onPage = [this] (Page p) { setPage (p, true); if (onPageChanged) onPageChanged (p); };
-    if (auto* f = face()) f->setPage (Page::simple);
+    if (auto* f = face())
+    {
+        f->setPage (Page::simple);
+        f->onPage = footer->onPage;
+    }
     else if (view != nullptr) hideSettings (*view, DeviceFooter::settingsOf (device));
 
     const auto wanted = idealSize();

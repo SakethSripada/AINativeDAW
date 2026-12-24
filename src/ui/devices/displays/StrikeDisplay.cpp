@@ -34,6 +34,14 @@ void fillShaded (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c, fl
     g.fillRoundedRectangle (r, radius);
 }
 
+/** From the crown (0) to the lip (1), how far down the side of a bell is. */
+float bellSide (float x)
+{
+    if (x <= 0.50f) return 0.16f * (1.0f - std::sqrt (juce::jmax (0.0f, 1.0f - juce::square (x / 0.50f))));
+    if (x <= 0.66f) return 0.16f + (x - 0.50f) / 0.16f * 0.54f;
+    return 0.70f + 0.30f * (1.0f - std::pow (1.0f - (x - 0.66f) / 0.34f, 1.8f));
+}
+
 /** The lowest way in which a bar bends that is free at both ends, for -1 to 1: 1 in the middle, and still where the cords are. */
 float bend (float x)                { return 1.0f - 3.28f * x * x + 0.62f * x * x * x * x; }
 }
@@ -49,7 +57,41 @@ void StrikeDisplay::resized()
 void StrikeDisplay::refresh()
 {
     DeviceDisplay::refresh();
-    if (notes.update (device, secondsNow())) repaint (scene.getSmallestIntegerContainer());
+    notes.update (device, secondsNow());
+    const auto before = std::exchange (now, movement());
+    if (before == now) return;
+
+    repaint (movingArea().getSmallestIntegerContainer());
+    if (before.blow == now.blow) return;
+    const float u = unit();
+    const auto at = head();
+    repaint (juce::Rectangle<float>::leftTopRightBottom (at.x - 20.0f * u, at.y - 56.0f * u, at.x + 104.0f * u, surfaceAt (at.x)).getSmallestIntegerContainer());
+}
+
+bool StrikeDisplay::stands() const
+{
+    const int model = device.choice ("model");
+    return model == churchBell || model == glass;
+}
+
+juce::Rectangle<float> StrikeDisplay::movingArea() const
+{
+    const float u = unit(), y = bodyY(), left = middle() - reach(), right = middle() + reach();
+    const auto between = [&] (float up, float down) { return juce::Rectangle<float>::leftTopRightBottom (left - 10.0f * u, y - up * u, right + 18.0f * u, y + down * u); };
+    switch (shape())
+    {
+        case Shape::freeBar:    return between (34.0f, value ("motorDepth") > 0.0f ? 30.0f : 24.0f);
+        case Shape::fixedBar:   return between (22.0f, 14.0f);
+        case Shape::string:     return between (22.0f, 20.0f);
+        case Shape::round:      break;
+    }
+    return stands() ? between (30.0f, 0.0f).withBottom (scene.getBottom() - 16.0f) : between (26.0f, 62.0f);
+}
+
+float StrikeDisplay::surfaceAt (float x) const
+{
+    if (device.choice ("model") != churchBell) return bodyY() - (isString() ? 6.0f : 10.0f) * unit();
+    return bodyY() + bellSide (juce::jlimit (0.0f, 1.0f, std::abs (x - middle()) / reach())) * (scene.getBottom() - 34.0f - bodyY());
 }
 
 float StrikeDisplay::xAt (float position) const
@@ -70,8 +112,8 @@ juce::Point<float> StrikeDisplay::head() const
 
 juce::Rectangle<float> StrikeDisplay::body() const
 {
-    const bool isHigh = shape() == Shape::round && device.choice ("model") != tubularBells;
-    return juce::Rectangle<float>::leftTopRightBottom (middle() - reach(), bodyY() - 16.0f * unit(), middle() + reach(), bodyY() + (isHigh ? 56.0f : 18.0f) * unit());
+    const float bottom = stands() ? scene.getBottom() - 30.0f : bodyY() + (device.choice ("model") == steelDrum ? 56.0f : 18.0f) * unit();
+    return juce::Rectangle<float>::leftTopRightBottom (middle() - reach(), bodyY() - 16.0f * unit(), middle() + reach(), bottom);
 }
 
 std::vector<DeviceDisplay::Handle> StrikeDisplay::handles() const
@@ -97,6 +139,7 @@ StrikeDisplay::Movement StrikeDisplay::movement() const
     m.swing = note->velocity * (float) (std::exp (-2.5 * note->age / seconds) * std::exp (-4.0 * stop));
     m.offset = m.swing * (float) std::cos (juce::MathConstants<double>::twoPi * shownHertz * note->age);
     m.blow = note->age < blowSeconds ? (float) (1.0 - note->age / blowSeconds) : 0.0f;
+    m.fan = note->age * value ("motorRate") * 0.5;
     return m;
 }
 
@@ -135,15 +178,14 @@ void StrikeDisplay::drawShape (juce::Graphics& g)
 
 void StrikeDisplay::draw (juce::Graphics& g)
 {
-    const auto m = movement();
     switch (shape())
     {
-        case Shape::freeBar:    drawBar (g, m); break;
-        case Shape::fixedBar:   drawTine (g, m); break;
-        case Shape::round:      drawRound (g, m); break;
-        case Shape::string:     drawString (g, m); break;
+        case Shape::freeBar:    drawBar (g); break;
+        case Shape::fixedBar:   drawTine (g); break;
+        case Shape::round:      drawRound (g); break;
+        case Shape::string:     drawString (g); break;
     }
-    drawMallet (g, m);
+    drawMallet (g);
 }
 
 /** The tubes under a bar, and in those of a vibraphone the fans that turn. */
@@ -160,15 +202,13 @@ void StrikeDisplay::drawTubes (juce::Graphics& g) const
 
     if (const float depth = value ("motorDepth") * 0.01f; depth > 0.0f)
     {
-        const auto* note = notes.latest();
-        const double turns = note != nullptr ? note->age * value ("motorRate") * 0.5 : 0.1;
-        const float open = std::abs ((float) std::cos (juce::MathConstants<double>::twoPi * turns));
+        const float open = std::abs ((float) std::cos (juce::MathConstants<double>::twoPi * now.fan));
         g.setColour (device.color().withAlpha (0.45f + 0.4f * depth));
         g.fillEllipse (juce::Rectangle<float> (42.0f * u, juce::jmax (1.5f, 9.0f * u * open)).withCentre ({ middle(), top }));
     }
 }
 
-void StrikeDisplay::drawBar (juce::Graphics& g, const Movement& m) const
+void StrikeDisplay::drawBar (juce::Graphics& g) const
 {
     const int model = device.choice ("model");
     const float u = unit(), y = bodyY(), left = middle() - reach(), right = middle() + reach(), thick = (model == glockenspiel ? 7.0f : 11.0f) * u, back = 20.0f * u, lean = 14.0f * u;
@@ -182,7 +222,7 @@ void StrikeDisplay::drawBar (juce::Graphics& g, const Movement& m) const
         fillShaded (g, { x - 6.0f * u, y + thick + 1.0f * u, 12.0f * u, 12.0f * u }, juce::Colour (0xff4a3a2e), 2.0f * u);
     }
 
-    const auto edge = [&] (float x) { return y + m.offset * 9.0f * u * bend ((x - middle()) / reach()); };
+    const auto edge = [&] (float x) { return y + now.offset * 9.0f * u * bend ((x - middle()) / reach()); };
     juce::Path top, front;
     top.startNewSubPath (left, edge (left));
     front.startNewSubPath (left, edge (left));
@@ -205,14 +245,15 @@ void StrikeDisplay::drawBar (juce::Graphics& g, const Movement& m) const
     g.setGradientFill (shaded (material.darker (0.25f), y, y + thick));
     g.fillPath (front);
     g.setColour (juce::Colours::white.withAlpha (0.30f));
-    g.drawLine (left, edge (left), right, edge (right), m.swing > 0.01f ? 0.0f : 1.0f);
+    g.drawLine (left, edge (left), right, edge (right), now.swing > 0.01f ? 0.0f : 1.0f);
 
+    g.setColour (juce::Colour (0xff1a1512));
     for (float side : { -0.55f, 0.55f })
-        g.setColour (juce::Colour (0xff1a1512)), g.fillEllipse (juce::Rectangle<float> (9.0f * u, 5.0f * u).withCentre ({ middle() + side * reach() + lean * 0.5f, edge (middle() + side * reach()) - back * 0.5f }));
+        g.fillEllipse (juce::Rectangle<float> (9.0f * u, 5.0f * u).withCentre ({ middle() + side * reach() + lean * 0.5f, edge (middle() + side * reach()) - back * 0.5f }));
 }
 
 /** Held at the left and free at the right, with its neighbors behind. */
-void StrikeDisplay::drawTine (juce::Graphics& g, const Movement& m) const
+void StrikeDisplay::drawTine (juce::Graphics& g) const
 {
     const bool isBox = device.choice ("model") == kalimba;
     const float u = unit(), y = bodyY(), left = middle() - reach(), right = middle() + reach();
@@ -229,7 +270,7 @@ void StrikeDisplay::drawTine (juce::Graphics& g, const Movement& m) const
     for (int i = 4; i >= 0; --i)
     {
         const float up = (float) i * 8.0f * u, shorter = (float) i * 0.05f * reach(), end = right - 4.0f * u - shorter;
-        const auto lift = [&] (float x) { return i > 0 || x < bridge ? 0.0f : m.offset * 13.0f * u * juce::square ((x - bridge) / (end - bridge)); };
+        const auto lift = [&] (float x) { return i > 0 || x < bridge ? 0.0f : now.offset * 13.0f * u * juce::square ((x - bridge) / (end - bridge)); };
         juce::Path tine;
         tine.startNewSubPath (left + 6.0f * u + up, y - up + 2.0f * u);
         for (int s = 0; s <= 12; ++s) { const float x = held + (end - held) * (float) s / 12.0f; tine.lineTo (x + up, y - up - 4.0f * u + lift (x)); }
@@ -241,78 +282,111 @@ void StrikeDisplay::drawTine (juce::Graphics& g, const Movement& m) const
     fillShaded (g, { bridge - 4.0f * u, y - 3.0f * u, 8.0f * u, 18.0f * u }, darkSteel, 2.0f * u);
 }
 
-void StrikeDisplay::drawRound (juce::Graphics& g, const Movement& m) const
+void StrikeDisplay::drawTubularBell (juce::Graphics& g) const
 {
-    const int model = device.choice ("model");
-    const auto material = materialOf (model);
+    const auto material = materialOf (tubularBells);
     const float u = unit(), y = bodyY(), wide = reach();
-
-    if (model == tubularBells)
+    for (float side : { -0.8f, 0.8f })
     {
-        for (float side : { -0.8f, 0.8f })
-        {
-            g.setColour (color::text3);
-            g.drawLine (middle() + side * wide, scene.getY() + 6.0f, middle() + side * wide, y, 1.2f);
-        }
-        const auto tube = juce::Rectangle<float> (2.0f * wide, 22.0f * u).withCentre ({ middle(), y + 4.0f * u + m.offset * 3.0f * u });
-        fillShaded (g, tube, material, 4.0f * u);
-        fillShaded (g, tube.withLeft (tube.getRight() - 16.0f * u).expanded (0.0f, 2.0f * u), material.darker (0.2f), 3.0f * u);
-        g.setColour (juce::Colour (0xff0c0c0d));
-        g.fillEllipse (juce::Rectangle<float> (8.0f * u, 18.0f * u).withCentre ({ tube.getX() + 4.0f * u, tube.getCentreY() }));
-        return;
+        g.setColour (color::text3);
+        g.drawLine (middle() + side * wide, scene.getY() + 6.0f, middle() + side * wide, y, 1.2f);
     }
+    const auto tube = juce::Rectangle<float> (2.0f * wide, 22.0f * u).withCentre ({ middle(), y + 4.0f * u + now.offset * 3.0f * u });
+    fillShaded (g, tube, material, 4.0f * u);
+    fillShaded (g, tube.withLeft (tube.getRight() - 16.0f * u).expanded (0.0f, 2.0f * u), material.darker (0.2f), 3.0f * u);
+    g.setColour (juce::Colour (0xff0c0c0d));
+    g.fillEllipse (juce::Rectangle<float> (8.0f * u, 18.0f * u).withCentre ({ tube.getX() + 4.0f * u, tube.getCentreY() }));
+}
 
-    // The rim goes wide and narrow in turn. The last ring that is drawn stands for how far.
+void StrikeDisplay::drawBell (juce::Graphics& g) const
+{
+    const auto material = materialOf (churchBell);
+    const float u = unit(), top = bodyY(), high = scene.getBottom() - 34.0f - top;
+
+    // The lip goes wide and narrow in turn, and the crown stays as it is.
+    const auto at = [&] (float x) { const float down = bellSide (std::abs (x)); return juce::Point<float> (middle() + x * (reach() + now.offset * 6.0f * u * down), top + down * high); };
     juce::Path side;
-    const float swing = m.offset * 5.0f * u, half = wide + swing, top = y - 8.0f * u;
-    if (model == steelDrum)
-    {
-        side.startNewSubPath (middle() - half, top);
-        side.cubicTo (middle() - half * 0.9f, top + 66.0f * u, middle() + half * 0.9f, top + 66.0f * u, middle() + half, top);
-    }
-    else if (model == glass)
-    {
-        const float stem = scene.getBottom() - 26.0f;
-        side.startNewSubPath (middle() - half * 0.72f, top);
-        side.cubicTo (middle() - half * 0.80f, top + 62.0f * u, middle() - 14.0f * u, top + 58.0f * u, middle() - 4.0f * u, stem);
-        side.lineTo (middle() + 4.0f * u, stem);
-        side.cubicTo (middle() + 14.0f * u, top + 58.0f * u, middle() + half * 0.80f, top + 62.0f * u, middle() + half * 0.72f, top);
-        g.setColour (material.withAlpha (0.55f));
-        g.fillEllipse (juce::Rectangle<float> (wide * 0.7f, 8.0f * u).withCentre ({ middle(), stem }));
-    }
-    else
-    {
-        // A bell with its mouth up, as it is when it swings and as one can reach its rim.
-        side.startNewSubPath (middle() - half, top);
-        side.cubicTo (middle() - half * 0.70f, top + 30.0f * u, middle() - half * 0.62f, top + 62.0f * u, middle() - half * 0.30f, top + 68.0f * u);
-        side.lineTo (middle() + half * 0.30f, top + 68.0f * u);
-        side.cubicTo (middle() + half * 0.62f, top + 62.0f * u, middle() + half * 0.70f, top + 30.0f * u, middle() + half, top);
-    }
+    side.startNewSubPath (at (-1.0f));
+    for (int i = -39; i <= 40; ++i) side.lineTo (at ((float) i / 40.0f));
     side.closeSubPath();
 
-    const float opacity = model == glass ? 0.45f : 1.0f, rimWidth = model == glass ? half * 0.72f : half;
-    juce::ColourGradient round (material.darker (0.8f).withAlpha (opacity), middle() - wide, 0.0f, material.darker (0.9f).withAlpha (opacity), middle() + wide, 0.0f, false);
-    round.addColour (0.36, material.interpolatedWith (juce::Colours::white, 0.30f).withAlpha (opacity));
+    g.setColour (material.darker (0.6f));
+    g.drawEllipse (juce::Rectangle<float> (20.0f * u, 16.0f * u).withCentre ({ middle(), top - 5.0f * u }), 4.0f * u);
+    fillShaded (g, juce::Rectangle<float> (15.0f * u, 15.0f * u).withCentre ({ middle(), top + high + 2.0f * u }), darkSteel, 7.5f * u);
+
+    juce::ColourGradient round (material.darker (0.9f), middle() - reach(), 0.0f, material.darker (1.1f), middle() + reach(), 0.0f, false);
+    round.addColour (0.36, material.interpolatedWith (juce::Colours::white, 0.38f));
+    round.addColour (0.55, material);
     g.setGradientFill (round);
     g.fillPath (side);
 
-    const auto rim = juce::Rectangle<float> (rimWidth * 2.0f, 30.0f * u).withCentre ({ middle(), top });
-    g.setColour (material.darker (1.6f).withAlpha (model == glass ? 0.5f : 1.0f));
+    // Rings that were turned into it, bent as one sees them from a little above.
+    for (float x : { 0.53f, 0.55f, 0.72f, 0.94f })
+    {
+        const auto left = at (-x), right = at (x);
+        juce::Path ring;
+        ring.startNewSubPath (left);
+        ring.quadraticTo (middle(), left.y + 9.0f * u, right.x, right.y);
+        g.setColour (juce::Colours::black.withAlpha (0.30f));
+        g.strokePath (ring, juce::PathStrokeType (1.2f));
+    }
+}
+
+void StrikeDisplay::drawRound (juce::Graphics& g) const
+{
+    const int model = device.choice ("model");
+    if (model == tubularBells) return drawTubularBell (g);
+    if (model == churchBell) return drawBell (g);
+
+    // The rim goes wide and narrow in turn.
+    const auto material = materialOf (model);
+    const bool isGlass = model == glass;
+    const float u = unit(), half = reach() + now.offset * 5.0f * u, top = bodyY();
+    juce::Path side;
+    side.startNewSubPath (middle() - half, top);
+
+    if (isGlass)
+    {
+        const float foot = scene.getBottom() - 28.0f, bowl = top + (foot - top) * 0.62f, stem = 2.5f * u;
+        side.cubicTo (middle() - half * 1.12f, top + (bowl - top) * 0.75f, middle() - half * 0.55f, bowl, middle() - stem, bowl + 4.0f * u);
+        side.lineTo (middle() - stem, foot - 4.0f * u);
+        side.quadraticTo (middle() - stem, foot, middle() - reach() * 0.62f, foot + 2.0f * u);
+        side.lineTo (middle() + reach() * 0.62f, foot + 2.0f * u);
+        side.quadraticTo (middle() + stem, foot, middle() + stem, foot - 4.0f * u);
+        side.lineTo (middle() + stem, bowl + 4.0f * u);
+        side.cubicTo (middle() + half * 0.55f, bowl, middle() + half * 1.12f, top + (bowl - top) * 0.75f, middle() + half, top);
+    }
+    else side.cubicTo (middle() - half * 0.9f, top + 66.0f * u, middle() + half * 0.9f, top + 66.0f * u, middle() + half, top);
+    side.closeSubPath();
+
+    const float opacity = isGlass ? 0.50f : 1.0f;
+    juce::ColourGradient round (material.darker (0.8f).withAlpha (opacity), middle() - reach(), 0.0f, material.darker (0.9f).withAlpha (opacity), middle() + reach(), 0.0f, false);
+    round.addColour (0.30, material.interpolatedWith (juce::Colours::white, 0.35f).withAlpha (opacity));
+    g.setGradientFill (round);
+    g.fillPath (side);
+    if (isGlass)
+    {
+        g.setColour (material.withAlpha (0.55f));
+        g.strokePath (side, juce::PathStrokeType (1.2f));
+    }
+
+    const auto rim = juce::Rectangle<float> (half * 2.0f, (isGlass ? 20.0f : 30.0f) * u).withCentre ({ middle(), top });
+    g.setColour (material.darker (1.6f).withAlpha (isGlass ? 0.45f : 1.0f));
     g.fillEllipse (rim);
     g.setColour (material.interpolatedWith (juce::Colours::white, 0.40f));
-    g.drawEllipse (rim, (model == churchBell ? 3.0f : 1.8f) * u);
+    g.drawEllipse (rim, 1.8f * u);
 
-    if (model == steelDrum)
-        for (int i = 0; i < 6; ++i)
-        {
-            const float a = juce::MathConstants<float>::twoPi * ((float) i + 0.5f) / 6.0f;
-            g.setColour (material.withAlpha (0.65f));
-            g.drawEllipse (juce::Rectangle<float> (rimWidth * 0.42f, 8.0f * u).withCentre ({ middle() + std::sin (a) * rimWidth * 0.64f, top + std::cos (a) * 9.0f * u }), 1.2f);
-        }
+    if (model != steelDrum) return;
+    for (int i = 0; i < 6; ++i)
+    {
+        const float a = juce::MathConstants<float>::twoPi * ((float) i + 0.5f) / 6.0f;
+        g.setColour (material.withAlpha (0.65f));
+        g.drawEllipse (juce::Rectangle<float> (half * 0.42f, 8.0f * u).withCentre ({ middle() + std::sin (a) * half * 0.64f, top + std::cos (a) * 9.0f * u }), 1.2f);
+    }
 }
 
 /** Between nut and bridge over a soundboard, pulled out of its line where the finger is. */
-void StrikeDisplay::drawString (juce::Graphics& g, const Movement& m) const
+void StrikeDisplay::drawString (juce::Graphics& g) const
 {
     const int model = device.choice ("model");
     const float u = unit(), y = bodyY(), left = middle() - reach(), right = middle() + reach(), at = xAt (value ("position") * 0.01f);
@@ -349,8 +423,8 @@ void StrikeDisplay::drawString (juce::Graphics& g, const Movement& m) const
     }
 
     // At rest it is held by the finger. Let go, the corner runs along the string; drawn is the shape between its limits.
-    const bool isMoving = m.swing > 0.004f;
-    const float pull = isMoving ? 17.0f * u * m.swing : 10.0f * u;
+    const bool isMoving = now.swing > 0.004f;
+    const float pull = isMoving ? 17.0f * u * now.swing : 10.0f * u;
     const auto line = [&] (float height)
     {
         juce::Path path;
@@ -368,18 +442,18 @@ void StrikeDisplay::drawString (juce::Graphics& g, const Movement& m) const
     }
     const float width = (model == nylon || model == harp ? 2.8f : 1.8f) * u;
     g.setColour (device.color().withAlpha (0.22f));
-    g.strokePath (line (isMoving ? pull * m.offset / juce::jmax (0.001f, m.swing) : pull), juce::PathStrokeType (width * 3.0f, juce::PathStrokeType::curved));
+    g.strokePath (line (isMoving ? pull * now.offset / juce::jmax (0.001f, now.swing) : pull), juce::PathStrokeType (width * 3.0f, juce::PathStrokeType::curved));
     g.setColour (device.color().interpolatedWith (juce::Colours::white, 0.35f));
-    g.strokePath (line (isMoving ? pull * m.offset / juce::jmax (0.001f, m.swing) : pull), juce::PathStrokeType (width, juce::PathStrokeType::curved));
+    g.strokePath (line (isMoving ? pull * now.offset / juce::jmax (0.001f, now.swing) : pull), juce::PathStrokeType (width, juce::PathStrokeType::curved));
 }
 
 /** Yarn while it is soft and bare plastic when it is hard, on its stick; for strings a pick. */
-void StrikeDisplay::drawMallet (juce::Graphics& g, const Movement& m) const
+void StrikeDisplay::drawMallet (juce::Graphics& g) const
 {
-    const float u = unit(), hard = value ("hardness") * 0.01f, blow = std::sin (m.blow * juce::MathConstants<float>::halfPi);
+    const float u = unit(), hard = value ("hardness") * 0.01f, blow = std::sin (now.blow * juce::MathConstants<float>::halfPi);
     const bool isHeld = currentHandle().isNotEmpty();
     auto at = head();
-    const float size = (30.0f - 11.0f * hard) * u, touch = bodyY() - (isString() ? 6.0f : 10.0f) * u - size * 0.5f;
+    const float size = (30.0f - 11.0f * hard) * u, touch = surfaceAt (at.x) - size * 0.5f;
     at.y += (touch - at.y) * blow;
 
     if (isString())

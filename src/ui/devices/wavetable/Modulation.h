@@ -59,9 +59,6 @@ public:
     ModulationList (ShownDevice&, ModulationMap&);
     ~ModulationList() override;
 
-    /** What to do for the first one, where that isn't dragging a source. */
-    void setTextWhenEmpty (juce::String t)                  { textWhenEmpty = std::move (t); repaint(); }
-
     void refresh();
     void resized() override;
     void paint (juce::Graphics&) override;
@@ -74,6 +71,5 @@ private:
     juce::Component content;
     juce::Viewport viewport;
     std::vector<std::unique_ptr<Row>> rows;
-    juce::String textWhenEmpty { "Drag a source onto a knob to move it" };
 };
 }

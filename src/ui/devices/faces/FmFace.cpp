@@ -13,7 +13,7 @@ FmFace::FmFace (std::unique_ptr<ShownDevice> d)
                                       { Icon::none, "Modulators", "Four more envelopes that move other settings", {} }, { Icon::none, "LFOs", "Slow movements", {} },
                                       { Icon::none, "Connections", "What moves what", {} } })
 {
-    for (auto* c : std::initializer_list<juce::Component*> { &picture, &ready, &tabs }) addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<juce::Component*> { &picture, &ready, &tabs, &sources }) addAndMakeVisible (c);
     picture.onChoose = [this] (int index)
     {
         resized();
@@ -27,6 +27,14 @@ FmFace::FmFace (std::unique_ptr<ShownDevice> d)
     ready.onChange = [this] (int id)
     {
         device.workspace.perform<commands::DeviceAlgorithm> ({ { device.number }, std::string (fm::algorithms()[(std::size_t) (id - 1)].name) });
+    };
+
+    // A click on a source shows its settings, or its connections if it has none.
+    sources.onChoose = [this] (int source)
+    {
+        namespace s = dsp::polysynth::source;
+        showPart (source < s::lfo ? modulators : source < s::macro ? lfos : source < s::velocity ? filters : connections);
+        if (page() == Page::simple && onPage != nullptr) onPage (Page::full);
     };
 
     tabs.onChange = [this] (int) { resized(); refresh(); };
@@ -106,7 +114,8 @@ void FmFace::layOut (Page page, juce::Point<int> size)
     if (page == Page::simple)
     {
         picture.setTop (34.0f);
-        putComponent (picture, { 12, 48, 500, 372 });
+        putComponent (picture, { 12, 48, 500, 324 });
+        putComponent (sources, { 12, 380, 500, SourceStrip::fullHeight });
         putComponent (ready, { 20, 56, 170, 24 });
         ready.toFront (false);
         putGroup ({ 12, 430, 500, 94 }, "All operators");
@@ -117,6 +126,7 @@ void FmFace::layOut (Page page, juce::Point<int> size)
     }
 
     putComponent (tabs, { 12, 46, tabs.idealWidth(), 24 });
+    putComponent (sources, { 24 + tabs.idealWidth(), 46, 844 - tabs.idealWidth(), SourceStrip::smallHeight });
     const auto part = (Part) tabs.getSelected();
     makePart (part);
     layOutPart (part);
@@ -162,6 +172,7 @@ void FmFace::refresh()
 {
     DeviceFace::refresh();
     modulation.update();
+    sources.refresh();
     if (auto& p = panel (picture.chosen()); p.isVisible()) p.refresh();
     for (auto& pages : parts) for (auto& p : pages) if (p->isVisible()) p->refresh();
     for (auto* k : knobs) if (k->isShowing()) modulation.show (*k);

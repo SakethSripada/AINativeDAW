@@ -31,6 +31,34 @@ inline void playUsual (ui::ShownDevice& device, const std::string& type)
     else               playNotes (device, { 31, 60, 64, 67, 79 });
 }
 
+/** Lets an effect run, as it would while a song plays. Nothing has prepared it, because no sound card is running. */
+class Running
+{
+public:
+    explicit Running (ui::ShownDevice& d) : processor (d.builtIn()->isSynth() ? nullptr : d.processor<dsp::Processor>())
+    {
+        if (processor == nullptr) return;
+        processor->prepare ({ 48000.0, frame });
+        for (int i = 0; i < d.numParameters(); ++i) processor->setParameter ((std::size_t) i, d.value (i));
+        processor->reset();
+    }
+
+    /** A sixtieth of a second each. */
+    void next (int frames = 1)
+    {
+        for (int i = 0; processor != nullptr && i < frames; ++i)
+        {
+            std::array<float, frame> left {}, right {};
+            dsp::Block block { left.data(), right.data(), frame };
+            processor->process (block);
+        }
+    }
+
+private:
+    static constexpr int frame = 800;
+    dsp::Processor* processor;
+};
+
 inline juce::Image pictureOf (juce::Component& c, float scale)
 {
     juce::Image image (juce::Image::ARGB, juce::roundToInt ((float) c.getWidth() * scale), juce::roundToInt ((float) c.getHeight() * scale), true, juce::SoftwareImageType());
@@ -75,6 +103,7 @@ inline int saveInstrumentFaces (const juce::File& folder, const juce::String& on
         ui::ShownDevice shown (state, 1);
         ui::DeviceFrame frame (state, item);
         ui::DevicePanel docked (state, item);
+        Running running (shown);
         docked.setSize (docked.idealWidth(), ui::DevicePanel::headerHeight + ui::DeviceView::height);
 
         for (bool plays : { false, true })
@@ -84,6 +113,7 @@ inline int saveInstrumentFaces (const juce::File& folder, const juce::String& on
             {
                 view.refresh();
                 if (plays) playUsual (shown, type);
+                if (plays) running.next (41);
                 view.refresh();
                 juce::Thread::sleep (plays ? 70 : 0);
                 view.refresh();
@@ -132,12 +162,14 @@ inline int measureFaces (const std::function<std::string (const std::string&)>& 
         pictureOf (frame, 2.0f);
         auto picture = pictureOf (frame, 2.0f);
         PaintMarks marks (frame);
+        Running running (shown);
         playUsual (shown, type);
 
         std::vector<double> times;
         int painted = 0;
         for (int i = 0; i < 90; ++i)
         {
+            running.next();
             const auto start = std::chrono::steady_clock::now();
             frame.refresh();
             if (const auto area = marks.take(); ! area.isEmpty())

@@ -13,7 +13,7 @@ namespace daw::ui
 class ImageCache final : private juce::DeletedAtShutdown
 {
 public:
-    enum class Kind { corners, masks, caps, raised, sunk, step, dot, knob, faderCap, glass, plate };
+    enum class Kind { corners, masks, caps, raised, sunk, step, dot, knob, faderCap, glass, plate, glow };
     using Look = std::array<juce::uint32, 5>;       // colors and states, whatever tells two apart
     using Parts = std::array<juce::Image, 4>;       // most kinds use the first only
 

@@ -28,6 +28,7 @@ private:
     float radius = 40.0f, reach = 30.0f;    // of the open top, and of the microphones away from it
 
     bool hasFront() const                   { return ! cabinet.isEmpty(); }
+    juce::Rectangle<float> drum() const     { return lower.reduced (lower.getWidth() * 0.11f, lower.getHeight() * 0.12f); }
     float nearestMicrophone() const         { return radius * 1.17f + 9.0f; }
     juce::Point<float> microphone (float side) const;
     juce::Point<float> fromAbove (float turns, float far) const;

@@ -56,14 +56,10 @@ void AlgorithmDisplay::valuesChanged()
             if (isOn[(std::size_t) to] && isOn[(std::size_t) by])
                 if (const float amount = value (amountId (to, by)); amount > 0.0f) lines.push_back ({ to, by, amount });
 
-    // Lines that go up in number close a circle or come from a lower operator, and only push others back while there is room.
+    markBackward();
     for (int round = 0; round < numOperators; ++round)
         for (auto& l : lines)
-            if (l.by != l.to && column[(std::size_t) l.by] <= column[(std::size_t) l.to] && column[(std::size_t) l.to] + 1 < numOperators)
-            {
-                const bool isBack = std::any_of (lines.begin(), lines.end(), [&] (auto& other) { return other.to == l.by && other.by == l.to && l.by < l.to; });
-                if (! isBack) column[(std::size_t) l.by] = column[(std::size_t) l.to] + 1;
-            }
+            if (l.by != l.to && ! l.isBackward) column[(std::size_t) l.by] = juce::jmax (column[(std::size_t) l.by], column[(std::size_t) l.to] + 1);
 
     int last = 0, off = 0;
     for (int i = 0; i < numOperators; ++i) if (isOn[(std::size_t) i]) last = juce::jmax (last, column[(std::size_t) i]);
@@ -79,11 +75,11 @@ void AlgorithmDisplay::valuesChanged()
         for (int i = 0; i < numOperators; ++i) if (isOn[(std::size_t) i] && column[(std::size_t) i] == c) ++count;
         most = juce::jmax (most, count);
     }
-    const float across = outputEdge() / (float) (last + 1);
+    const float across = (outputEdge() - 40.0f) / (float) (last + 1);
     const float each = height / (float) most;
     showsPitch = each - 28.0f >= 38.0f;
     largest = juce::jlimit (22.0f, 72.0f, juce::jmin (each - (showsPitch ? 34.0f : 12.0f), across - 22.0f));
-    const float step = juce::jmin (largest * 2.1f, (outputEdge() - largest - 24.0f) / (float) juce::jmax (1, last));
+    const float step = juce::jmin (largest * 2.1f, (outputEdge() - largest - 52.0f) / (float) juce::jmax (1, last));
     for (int i = 0; i < numOperators; ++i)
     {
         const float strength = juce::jlimit (0.0f, 1.0f, 1.0f + value (idOf (i, "level")) / 48.0f);
@@ -113,7 +109,8 @@ void AlgorithmDisplay::valuesChanged()
         for (int n = 0; n < count; ++n)
         {
             const auto i = (std::size_t) members[(std::size_t) n];
-            const float even = top + gap * ((float) n + 0.5f), x = outputEdge() - largest * 0.5f - 26.0f - step * (float) c;
+            const float even = isZigzag ? juce::jmap ((float) n / (float) juce::jmax (1, count - 1), top + largest * 0.5f + 2.0f, bottom - largest * 0.5f - 3.0f) : top + gap * ((float) n + 0.5f);
+            const float x = outputEdge() - largest * 0.5f - 26.0f - step * (float) c;
             places[i] = { x - (isZigzag && n % 2 == 1 ? largest + 6.0f : 0.0f), count == 1 ? juce::jlimit (top + largest * 0.5f + 8.0f, juce::jmax (top + largest * 0.5f + 8.0f, bottom - largest * 0.5f - 6.0f), wanted[i]) : even };
         }
     }
@@ -122,6 +119,30 @@ void AlgorithmDisplay::valuesChanged()
         if (! isOn[(std::size_t) i]) places[(std::size_t) i] = { 52.0f + (traySize + 8.0f) * (float) off++, (float) getHeight() - trayHeight * 0.5f - 1.0f };
 
     placeOutputs (bottom);
+}
+
+/** Following the sound back from what is heard, a line from an operator that one has come through closes a circle. It
+    can't put that operator further left. */
+void AlgorithmDisplay::markBackward()
+{
+    enum class State { unseen, open, done };
+    ForEach<State> states {};
+
+    const auto visit = [&] (auto& self, int to) -> void
+    {
+        states[(std::size_t) to] = State::open;
+        for (auto& l : lines)
+        {
+            if (l.to != to || l.by == to) continue;
+            l.isBackward = states[(std::size_t) l.by] == State::open;
+            if (states[(std::size_t) l.by] == State::unseen) self (self, l.by);
+        }
+        states[(std::size_t) to] = State::done;
+    };
+
+    for (bool heard : { true, false })
+        for (int i = 0; i < numOperators; ++i)
+            if (isOn[(std::size_t) i] && states[(std::size_t) i] == State::unseen && (value (idOf (i, "output")) > 0.0f) == heard) visit (visit, i);
 }
 
 /** Straight to the right, or below the operators that stand there, and far enough apart to take hold of each. */
@@ -174,7 +195,7 @@ juce::Path AlgorithmDisplay::pathOf (const Line& l) const
     }
 
     const bool goesBack = from.x >= to.x;
-    const float bow = goesBack ? largest * 0.9f : 0.0f, reach = goesBack ? -14.0f : (to.x - from.x) * 0.45f;
+    const float bow = goesBack ? largest * 0.9f + (showsPitch ? 26.0f : 0.0f) : 0.0f, reach = goesBack ? -14.0f : (to.x - from.x) * 0.45f;
     path.startNewSubPath (from);
     path.cubicTo (from.x + reach, from.y + bow, to.x - reach, to.y + bow, to.x, to.y);
     return path;

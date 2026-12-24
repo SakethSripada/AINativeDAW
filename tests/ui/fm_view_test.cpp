@@ -1,4 +1,7 @@
+#include "FaceBench.h"
 #include "Rack.h"
+#include "devices/DevicePlugin.h"
+#include "dsp/devices/fm/FmAlgorithms.h"
 #include "ui/devices/faces/FmFace.h"
 
 using namespace daw;
@@ -109,4 +112,57 @@ TEST_CASE ("an operator is as open as its envelope", "[ui][devices][fm]")
     CHECK (std::abs (at (1.10) - 0.5f) < 0.05f);
     CHECK (at (3.0) < 0.01f);
     CHECK (at (1.6, 1.4) < at (0.2));                       // let go early on
+}
+
+TEST_CASE_METHOD (FmRack, "every ready algorithm fits into its picture, with what is heard at the right", "[ui][devices][fm]")
+{
+    for (auto& algorithm : dsp::fm::algorithms())
+    {
+        INFO (algorithm.name);
+        REQUIRE (session.run ("device.algorithm(d1, '" + std::string (algorithm.name) + "')", {}));
+        frame();
+
+        float rightmost = 0.0f;
+        for (int i = 0; i < dsp::fm::numOperators; ++i)
+        {
+            const auto place = picture().placeOf (i);
+            const float half = picture().sizeOf (i) * 0.5f;
+            INFO ("operator " << i + 1);
+            CHECK (picture().getLocalBounds().toFloat().contains (juce::Rectangle<float> (2.0f * half, 2.0f * half).withCentre (place)));
+            if (value (1, "op" + std::to_string (i + 1) + ".on") < 0.5f) continue;
+            rightmost = juce::jmax (rightmost, place.x);
+            for (int other = 0; other < i; ++other)
+                if (value (1, "op" + std::to_string (other + 1) + ".on") > 0.5f) CHECK (place.getDistanceFrom (picture().placeOf (other)) >= half + picture().sizeOf (other) * 0.5f);
+        }
+        CHECK (picture().placeOf (0).x == rightmost);       // the first is heard in all of them
+    }
+}
+
+TEST_CASE ("a source of the FM synth is dragged onto a knob, and a click shows its settings", "[ui][devices][fm]")
+{
+    test::FaceBench b ("fm");
+    auto& face = dynamic_cast<FmFace&> (b.face());
+    auto& chip = face.strip().chip (dsp::polysynth::source::lfo);
+    auto& panel = b.display<OperatorPanel>();
+    ParameterKnob* ratio = nullptr;
+    for (auto* child : panel.getChildren()) if (auto* knob = dynamic_cast<ParameterKnob*> (child); knob != nullptr && knob->id == "op1.ratio") ratio = knob;
+    REQUIRE (ratio != nullptr);
+
+    const auto text = [&] { return dynamic_cast<devices::DevicePlugin&> (b.plugin()).dataText (dsp::polysynth::text::connections); };
+    CHECK (text().empty());
+    const auto revision = b.session.revision();
+    UiFixture::drag (chip, { 4, 4 }, chip.getLocalPoint (ratio, ratio->getLocalBounds().getCentre()));
+    CHECK_FALSE (text().empty());
+    CHECK (b.session.revision() == revision + 1);
+
+    // Given up, it connects nothing.
+    const auto before = text();
+    UiFixture::drag (chip, { 4, 4 }, chip.getLocalPoint (&panel, juce::Point<int> (40, 380)), juce::ModifierKeys::leftButtonModifier, false);
+    CHECK (b.frame->cancelDrag());
+    CHECK (text() == before);
+
+    chip.onChoose();
+    CHECK (b.frame->page() == Page::full);
+    const auto shown = b.frame->settingsShown();
+    CHECK (std::ranges::count (shown, std::string ("lfo1.rate")) == 1);
 }

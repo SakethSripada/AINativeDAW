@@ -32,6 +32,8 @@ public:
     /** The full page of a device with very many settings has parts that take turns. */
     virtual int numParts() const                        { return 1; }
     virtual void showPart (int)                         {}
+    /** Set by a window, for a face where something on one page leads to the other. */
+    std::function<void (Page)> onPage;
 
     void refresh() override;
     void resized() final;

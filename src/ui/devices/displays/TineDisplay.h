@@ -34,17 +34,27 @@ private:
     juce::Point<float> pickup() const;
     juce::Point<float> hammer() const;              // the top of its head while it rests
     juce::Rectangle<float> bar() const;             // what can be struck
+    juce::Rectangle<float> damper() const;
 
-    struct Movement { float swing = 0.0f, offset = 0.0f, blow = 0.0f; bool isHeld = false; };
+    struct Movement
+    {
+        float swing = 0.0f, offset = 0.0f, blow = 0.0f;
+        bool isHeld = false;
+        bool operator== (const Movement&) const = default;
+    };
+    Movement now;
     Movement movement() const;
+    void repaintMoved (const Movement& before);
 
     std::vector<Handle> handles() const override;
     void press (const juce::MouseEvent&) override;
     void drawGround (juce::Graphics&) override;
     void drawShape (juce::Graphics&) override;
     void draw (juce::Graphics&) override;
+    void drawHolder (juce::Graphics&) const;
     void drawPickup (juce::Graphics&) const;
-    void drawBar (juce::Graphics&, const Movement&) const;
-    void drawHammer (juce::Graphics&, const Movement&) const;
+    void drawBar (juce::Graphics&) const;
+    void drawDamper (juce::Graphics&) const;
+    void drawHammer (juce::Graphics&) const;
 };
 }

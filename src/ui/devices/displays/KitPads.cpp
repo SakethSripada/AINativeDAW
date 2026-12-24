@@ -2,6 +2,7 @@
 #include "model/MusicalKey.h"
 #include "ui/theme/DeviceSurface.h"
 #include "ui/theme/Icons.h"
+#include "ui/theme/ImageCache.h"
 
 namespace daw::ui
 {
@@ -121,8 +122,15 @@ void KitPads::draw (juce::Graphics& g)
         {
             const auto rubber = box.reduced (3.0f).withTrimmedBottom (1.0f);
             const auto light = device.color().interpolatedWith (juce::Colours::white, 0.25f);
-            g.setGradientFill ({ light.withAlpha (0.75f * bright), rubber.getCentre(), light.withAlpha (0.20f * bright), rubber.getTopLeft(), true });
-            g.fillRoundedRectangle (rubber, size::radiusItem);
+
+            // In steps that can't be seen, because a round light takes longer to draw than to copy.
+            const auto step = (juce::uint32) juce::roundToInt (bright * 24.0f);
+            const float strength = (float) step / 24.0f;
+            drawCached (g, PixelGrid (g), ImageCache::Kind::glow, rubber, { light.getARGB(), step }, [&] (juce::Graphics& to, juce::Rectangle<float> r)
+            {
+                to.setGradientFill ({ light.withAlpha (0.75f * strength), r.getCentre(), light.withAlpha (0.20f * strength), r.getTopLeft(), true });
+                to.fillRoundedRectangle (r, size::radiusItem);
+            });
         }
         else if (i == hovered)
         {

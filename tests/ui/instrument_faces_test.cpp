@@ -214,6 +214,27 @@ TEST_CASE ("a drum lights up when it is hit, and goes out when another cuts it o
 }
 
 //==============================================================================
+TEST_CASE ("the rotary speaker turns while it is played and then rests", "[ui][devices][faces][rotary]")
+{
+    FaceBench b ("rotary");
+    ShownDevice device (b.view->state(), 1);
+    b.run ("d1.speed = 'Fast'");
+    Running running (device);
+    PaintMarks marks (*b.frame);
+    running.next (4);
+    b.frame->refresh();
+    CHECK_FALSE (marks.isEmpty());                          // the speed was only just chosen
+
+    b.frame->refresh();
+    marks.take();
+    b.frame->refresh();
+    CHECK (marks.isEmpty());                                // the device has not gone on
+    playNotes (device, { 60 });
+    running.next (4);
+    b.frame->refresh();
+    CHECK_FALSE (marks.isEmpty());
+}
+
 TEST_CASE ("the lever of the rotary speaker has a place for each speed", "[ui][devices][faces][rotary]")
 {
     FaceBench b ("rotary");
