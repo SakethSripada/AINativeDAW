@@ -143,7 +143,7 @@ void ReverbDevice::applySettings()
     // reverbs from taking over without making short ones jump forward.
     tailLevel.setTarget ((float) (space.tailLevel * std::pow (values[decay] / 2.0, -0.25)));
     earlyLevel.setTarget ((float) (space.earlyLevel * values[reverb::early] * 0.01));
-    shimmer.setAmount (values[reverb::shimmer] * 0.01f, space.tailPower * values[decay] * std::max (1.0f, values[lowDecay]));
+    shimmer.setAmount (values[reverb::shimmer] * 0.01f, tailPower (mode(), scale, values[decay]) * std::max (1.0f, values[lowDecay]));
     shimmer.setInterval ((Interval) (int) values[shimmerInterval]);
     shimmer.setTone (values[shimmerTone]);
     inputOpen.setTarget (frozen ? 0.0f : 1.0f);

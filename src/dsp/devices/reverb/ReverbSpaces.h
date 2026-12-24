@@ -38,6 +38,13 @@ struct EarlyLengths
 TailLengths tailLengths (Mode, double size, double decaySeconds, double sampleRate);
 EarlyLengths earlyLengths (Mode, double size, double sampleRate);
 
+/** How much shorter the lines of a tail are for short decays. A tail that is gone within a few trips round the
+    longest line would fade in audible steps. */
+double shorteningFor (double decaySeconds);
+
+/** The power that a tail makes of steady sound. Shorter lines come round more often, which makes more of it. */
+double tailPower (Mode, double size, double decaySeconds);
+
 /** The smallest prime that isn't below n. Delays with no common factor keep their echoes
     from falling on top of each other. */
 int primeFrom (int n);

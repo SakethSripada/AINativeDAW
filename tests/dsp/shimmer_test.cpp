@@ -76,6 +76,26 @@ TEST_CASE ("shimmer never runs away and dies when the sound stops", "[dsp][rever
             }
 }
 
+TEST_CASE ("shimmer stays tame in small and large spaces", "[dsp][reverb][shimmer]")
+{
+    for (float mode = 0; mode < 4; ++mode)
+        for (float size : { 25.0f, 50.0f, 200.0f })
+            for (float decay : { 0.5f, 2.0f })
+            {
+                auto device = shimmering ({ { "mode", mode }, { "size", size }, { "shimmerPitch", 1 }, { "decay", decay }, { "shimmerTone", 16000 }, { "highDecay", 1 }, { "lowCut", 20 }, { "highCut", 20000 } });
+                auto plain = shimmering ({ { "mode", mode }, { "size", size }, { "shimmer", 0 }, { "decay", decay }, { "highDecay", 1 }, { "lowCut", 20 }, { "highCut", 20000 } });
+                auto loud = noise (0.5f, 48000 * 8), same = loud;
+                run (*device, loud, 512);
+                run (*plain, same, 512);
+                const double level = decibelsOf (last (loud.left, 48000)), usual = decibelsOf (last (same.left, 48000));
+                Stereo silence (48000 * 12);
+                run (*device, silence, 512);
+                INFO (modes[(int) mode] << " at " << size << " %, " << decay << " s: " << level << " dB, " << usual << " without, " << decibelsOf (last (silence.left, 4800)) << " later");
+                CHECK (level < usual + 9);
+                CHECK (decibelsOf (last (silence.left, 4800)) < level - 40);
+            }
+}
+
 TEST_CASE ("no single frequency rings in a shimmering tail", "[dsp][reverb][shimmer]")
 {
     // Noise that stops leaves chance peaks of 12 dB in any tail. Shimmer may not add much to that.
