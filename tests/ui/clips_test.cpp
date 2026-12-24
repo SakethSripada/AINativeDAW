@@ -1,6 +1,7 @@
 #include "PaintMarks.h"
 #include "SongFixture.h"
 #include "commands/ClipCommands.h"
+#include "engine/Export.h"
 #include "model/Clips.h"
 #include "ui/arrangement/Blade.h"
 #include <catch2/catch_approx.hpp>
@@ -544,4 +545,41 @@ TEST_CASE_METHOD (test::UiFixture, "a group of drums is one row with every hit u
     const auto large = ArrangementLayout::heightsOf (layout.rows()[0], layout.blocks (0)[0]), small = ArrangementLayout::heightsOf (layout.rows()[0], layout.blocks (0)[1]);
     CHECK (layout.blocks (0)[1].type == ArrangementLayout::Block::Type::summary);
     CHECK (large.second < small.first);
+}
+
+TEST_CASE_METHOD (test::UiFixture, "the song renders the same before and after folding", "[ui][arrangement][fold]")
+{
+    REQUIRE (session.run ("k = track.add('Kick'); h = track.add('Hat'); g = track.group('Beat', [k, h]); device.add(k, 'drum'); device.add(h, 'drum')\n"
+                          "clip.add(g, at=1, len=2bar, notes='Kick: 1 3\nHat: 1 2 3 4'); clip.add(k, at=2, len=2, notes='1.5')", {}));
+    view->setSize (1600, 1000);
+
+    const auto render = [&]
+    {
+        const juce::TemporaryFile file (".wav");
+        ExportOptions options;
+        options.file = file.getFile();
+        auto job = Export::create (session.project(), options);
+        REQUIRE (job);
+        REQUIRE ((*job)->renderNow());
+        const std::unique_ptr<juce::AudioFormatReader> reader (juce::WavAudioFormat().createReaderFor (file.getFile().createInputStream().release(), true));
+        REQUIRE (reader != nullptr);
+        juce::AudioBuffer<float> audio (2, (int) reader->lengthInSamples);
+        reader->read (&audio, 0, audio.getNumSamples(), 0, true, true);
+        return audio;
+    };
+
+    const auto open = render();
+    CHECK (open.getMagnitude (0, open.getNumSamples()) > 0.01f);
+    const auto revision = session.revision();
+    auto& list = view->song().trackList();
+    click (list, { 20, 14 });
+    REQUIRE (view->song().timeline().layout.isFolded (3));
+    CHECK (session.revision() == revision);
+
+    const auto folded = render();
+    REQUIRE (folded.getNumSamples() == open.getNumSamples());
+    float difference = 0.0f;
+    for (int channel = 0; channel < 2; ++channel)
+        for (int i = 0; i < open.getNumSamples(); ++i) difference = juce::jmax (difference, std::abs (open.getSample (channel, i) - folded.getSample (channel, i)));
+    CHECK (difference == 0.0f);
 }

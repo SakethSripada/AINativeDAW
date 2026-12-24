@@ -159,6 +159,25 @@ void ClipPainter::paintFades (juce::Graphics& g, const AudioItem& audio, const A
     for (const double x : { fadeIn, fadeOut }) drawDot (g, { (float) x, area.getY() + 5.0f }, 6.0f, color::ink);
 }
 
+void ClipPainter::drawChain (juce::Graphics& g, juce::Point<int> corner, juce::Colour c)
+{
+    constexpr float width = 10.0f;
+    const PixelGrid grid (g);
+    auto& picture = chains[{ grid.scale(), c.getARGB() }];
+
+    if (picture.isNull())
+    {
+        const int pixels = juce::jmax (1, grid.count (width));
+        picture = ImageCache::blank (pixels, pixels);
+        juce::Graphics inner (picture);
+        inner.addTransform (juce::AffineTransform::scale (grid.scale()));
+        inner.setColour (c);
+        drawIcon (inner, Icon::link, { width, width }, width);
+    }
+
+    copyImage (g, grid, picture, { grid.x ((float) corner.x), grid.y ((float) corner.y) });
+}
+
 void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const ArrangementLayout::Block& block, juce::Rectangle<float> area,
                          const TimeAxis& axis, juce::Rectangle<int> visible, Style style)
 {
@@ -227,7 +246,7 @@ void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const Arrangemen
                 drawText (g, "Take " + juce::String (block.take.chosen) + " of " + juce::String (block.take.count), TextStyle::small, takes, juce::Justification::centred);
             }
 
-            if (block.isLinked && name.getWidth() >= 30) drawIcon (g, Icon::link, name.removeFromLeft (13).withTrimmedRight (3).toFloat(), 10.0f);
+            if (block.isLinked && name.getWidth() >= 30) drawChain (g, name.removeFromLeft (13).withSizeKeepingCentre (13, 10).getTopLeft(), block.mute ? color::mutedName : color::ink);
             if (name.getRight() > visible.getX() && name.getX() < visible.getRight()) drawText (g, title, TextStyle::smallStrong, name);
         }
     }

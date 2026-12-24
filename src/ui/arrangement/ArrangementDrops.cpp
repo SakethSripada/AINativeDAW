@@ -52,7 +52,11 @@ std::optional<Drop> ArrangementCanvas::dropAt (juce::Point<int> p, const Browser
     area.setLeft (juce::roundToInt (state.axis.toX (at)));
     area.setWidth (juce::jmax (4, juce::roundToInt (state.axis.pixels (length > 0 ? length : workspace.scene.bar()))));
     const bool isMidi = item.kind == BrowserItem::Kind::midi;
-    return withHint (placing::asClips (workspace, t != nullptr ? t->number : 0, at, sounds), area,
+    auto script = placing::asClips (workspace, t != nullptr ? t->number : 0, at, sounds);
+
+    // The first is the one that lands on a track with other clips. A MIDI file brings any number, which have no names.
+    if (script && t != nullptr && ! isMidi && state.cutsBelow) *script << "clip.cutUnder(clip1)\n";
+    return withHint (std::move (script), area,
                      (t != nullptr ? "Add " + item.name + " to " + t->name : "Add " + item.name + (isMidi ? " on new tracks" : " on a new track"))
                          + (sounds.front().isSynced && ! isMidi ? ", in the song's tempo and key" : ""));
 }

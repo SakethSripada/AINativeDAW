@@ -36,6 +36,10 @@ public:
     void paint (juce::Graphics&, const Scene&, const ArrangementLayout::Block&, juce::Rectangle<float>, const TimeAxis&, juce::Rectangle<int> visible, Style);
 
 private:
+    /** The chain of linked clips, which would take longer to draw than the rest of a clip. By pixels of the screen for one of ours. */
+    std::map<std::pair<float, juce::uint32>, juce::Image> chains;
+    void drawChain (juce::Graphics&, juce::Point<int> corner, juce::Colour);
+
     struct Entry { int edition = 0; ClipOverview overview; };
 
     std::map<std::pair<int, int>, Entry> overviews;     // by pattern and channel
