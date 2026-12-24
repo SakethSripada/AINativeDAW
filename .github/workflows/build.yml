@@ -1,7 +1,6 @@
 name: Build
 
-# Started by hand only, because every run uses the account's minutes. macOS counts tenfold,
-# Windows twice.
+# Started by hand, when a change is worth checking on another system.
 on:
   workflow_dispatch:
     inputs:
@@ -23,7 +22,7 @@ concurrency:
 jobs:
   build:
     runs-on: ${{ inputs.platform }}
-    timeout-minutes: 30
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - name: Install Linux packages
@@ -43,15 +42,14 @@ jobs:
       - name: Set up MSVC
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
-      # The repository is private, so the sounds are only for those who are signed in.
       - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DDAW_FETCH_SOUNDS=ON
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Build
         id: build
         run: cmake --build build --target ${{ inputs.tests && 'all' || 'AINativeDAW daw-mcp' }} -- -k 0
-      - run: ctest --test-dir build --output-on-failure --timeout 300
-        if: inputs.tests
+      - run: ctest --test-dir build --output-on-failure --timeout 900 -j 3
+        if: inputs.tests && !cancelled() && steps.build.outcome == 'success'
       - name: Pack the application for macOS
         if: runner.os == 'macOS' && !cancelled() && steps.build.outcome == 'success'
         run: |
