@@ -222,7 +222,7 @@ void BrowserTree::listEverything()
     if ((! plugins.empty() || numBlocked > 0) && addBranch ("plugins", "Plugins", Icon::cable, 0))
     {
         addPlugins (1, {});
-        if (numBlocked > 0) list.push_back ({ BrowserRow::Type::note, {}, juce::String (numBlocked) + " blocked; Find plugins tells why", {}, Icon::none, 1 });
+        if (numBlocked > 0) list.push_back ({ BrowserRow::Type::note, {}, juce::String (numBlocked) + " blocked; see Add a device", {}, Icon::none, 1 });
     }
 
     if (plugins::PluginLibrary::of (engine).hasFavorites() && addBranch ("favorites", "Favorites", Icon::none, 0)) addFavorites (1);
