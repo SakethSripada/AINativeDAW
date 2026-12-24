@@ -89,7 +89,9 @@ TEST_CASE_METHOD (Writing, "chords from the menu keep to the key", "[ui][notes][
 
 TEST_CASE_METHOD (Writing, "swing is chosen for the song, a pattern and a track", "[ui][writing][swing]")
 {
-    SwingButton button (view->state());
+    ShownNotes shown (view->state());
+    shown.update();
+    SwingButton button (view->state(), shown);
     REQUIRE (choose (button.menu(), "Song>67 %, triplets"));
     CHECK (value ({ Kind::song, 0 }, "swing") == "67%");
     REQUIRE (choose (button.menu(), "This pattern>30 %"));

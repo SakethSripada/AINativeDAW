@@ -79,7 +79,7 @@ struct PanelShots
         for (int i = 0; i < 2; ++i) { save (*view.browser(), "browser-search"); runMessages(); }
 
         auto& devices = *UiFixture::find<ui::DevicesView> (view);
-        ui::showDevicePicker (w, devices, { 500, 100, 34, 100 }, 2);
+        view.pick ({ .what = ui::PickerRequest::What::effect, .track = 2, .from = devices.localAreaToGlobal (juce::Rectangle<int> (500, 100, 34, 100)) });
         runMessages();
         save (view, "device-picker");
         if (auto* box = juce::ModalComponentManager::getInstance()->getModalComponent (0)) box->exitModalState();

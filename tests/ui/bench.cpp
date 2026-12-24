@@ -29,6 +29,7 @@
 // JUCE runs a message loop once or not at all, but slices and samples arrive as messages.
 namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoPendingMessages); }
 #include "RollShots.h"
+#include "OpenShots.h"
 #include "ShellShots.h"
 #include "SoundShots.h"
 
@@ -592,6 +593,7 @@ automation.set(master.vol, '1=0dB 53=0dB~.3 57=-60dB'))", {}); ! done) { std::ce
     save (view, folder.getChildFile ("history.png"));
     view.perform (ui::Action::showReview);
     ShellShots::saveAll (drumLoop(), [&] (juce::Component& c, const juce::String& name, float scale) { save (c, folder.getChildFile (name + ".png"), scale); });
+    OpenShots::saveAll ([&] (juce::Component& c, const juce::String& name, float scale) { save (c, folder.getChildFile (name + ".png"), scale); });
     saveSoundShots (folder);
     if (const int failed = saveDeviceShots (ui, folder); failed != 0) return failed;
 
