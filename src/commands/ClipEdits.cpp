@@ -69,6 +69,7 @@ Result<ClipRef> splitClip (Transaction& t, const clips::Clip& clip, Ticks at)
         clip.audio->setFadeOut ({});
         clips::find (t.project, second->number).audio->setFadeIn ({});
     }
+    else patterns::sharesChances (t.project, clips::find (t.project, second->number).notes, clip.notes);
 
     t.added (*second);
     return ClipRef { second->number };

@@ -202,6 +202,24 @@ std::vector<Pack> installedPacks()
     return packs;
 }
 
+int packsRevision()
+{
+    // Keeping them makes sure that a new pack never gets the address of an old one.
+    static std::mutex lock;
+    static std::vector<std::shared_ptr<const Pack>> last;
+    static int revision = 0;
+
+    auto now = allPacks();
+    const std::scoped_lock hold (lock);
+    if (now != last)
+    {
+        last = std::move (now);
+        ++revision;
+    }
+
+    return revision;
+}
+
 Result<Sound> findSound (std::string_view given)
 {
     const auto wanted = lowerCase (given);

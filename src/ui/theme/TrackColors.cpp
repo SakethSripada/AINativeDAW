@@ -1,4 +1,5 @@
 #include "TrackColors.h"
+#include "library/TrackPalette.h"
 #include <map>
 
 namespace daw::ui
@@ -30,19 +31,18 @@ const TrackColors& TrackColors::of (juce::Colour base)
 
 const std::array<PaletteColor, 12>& trackPalette()
 {
-    static const std::array<PaletteColor, 12> palette {{
-        { "Brick", juce::Colour (0xffdb6f5e) },  { "Lagoon", juce::Colour (0xff62b0c4) }, { "Ochre", juce::Colour (0xffd8b353) },
-        { "Peri", juce::Colour (0xff9294dc) },   { "Fern", juce::Colour (0xff80b46c) },   { "Rose", juce::Colour (0xffdc86a7) },
-        { "Steel", juce::Colour (0xff719fd6) },  { "Apricot", juce::Colour (0xffe2965c) }, { "Orchid", juce::Colour (0xffbb87cb) },
-        { "Olive", juce::Colour (0xffabb65a) },  { "Sand", juce::Colour (0xffc2b196) },   { "Slate", juce::Colour (0xff96a3ae) }
-    }};
+    static const auto palette = []
+    {
+        std::array<PaletteColor, 12> colors;
+        std::ranges::transform (library::trackColors(), colors.begin(), [] (auto& c) { return PaletteColor { c.name, juce::Colour (c.argb) }; });
+        return colors;
+    }();
 
     return palette;
 }
 
 juce::Colour defaultTrackColor (int trackNumber)
 {
-    const auto& palette = trackPalette();
-    return palette[(std::size_t) juce::jmax (0, trackNumber - 1) % palette.size()].color;
+    return juce::Colour (library::defaultTrackColor (trackNumber));
 }
 }

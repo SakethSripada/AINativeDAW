@@ -27,7 +27,7 @@ bool usePreset (Workspace& w, int device, const PresetShelf::Entry& e)
     item.isInstrument = e.isInstrument;
     auto script = placing::intoDevice (w, device, { item });
     if (! script && e.isInstrument)
-        script = "preset.use(" + toJuce (trackRef (w.scene.channelOf (device)).toString()) + ", " + toJuce (quoteText (e.preset.name)) + ", device=" + toJuce (e.preset.device)
+        script = "sound.use(" + toJuce (quoteText (e.preset.device + "/" + e.preset.name)) + ", on=" + toJuce (trackRef (w.scene.channelOf (device)).toString())
                     + ", instead=" + toJuce (deviceRef (device).toString()) + ")";
     return script && w.run ("Load " + e.name, *script).has_value();
 }

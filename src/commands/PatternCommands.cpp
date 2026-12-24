@@ -1,5 +1,6 @@
 #include "PatternCommands.h"
 #include "base/Text.h"
+#include "commands/NoteCommands.h"
 #include "commands/Properties.h"
 #include "model/Patterns.h"
 
@@ -20,6 +21,12 @@ Result<juce::ValueTree> patternFor (const Transaction& t, PatternRef ref)
 }
 
 Ticks lengthOf (const juce::ValueTree& pattern)     { return (juce::int64) pattern[ids::length]; }
+
+/** A bar of a pattern is as long as where it plays first. */
+Ticks ticksIn (const Project& project, const juce::ValueTree& pattern, const Beats& length)
+{
+    return length.bars > 0 ? length.bars * patterns::ticksPerBar (project, pattern) : length.ticks;
+}
 
 juce::String unusedName (const Project& project, const juce::String& stem)
 {
@@ -152,11 +159,35 @@ Result<Ok> PatternDelete::run (Transaction& t, const Args& a)
     return Ok {};
 }
 
+Result<Ok> PatternRepeat::run (Transaction& t, const Args& a)
+{
+    const auto pattern = editablePattern (t, a.pattern);
+    if (! pattern) return pattern.error();
+    const Ref ref { Kind::pattern, Project::numberOf (*pattern) };
+    const auto before = lengthOf (*pattern), length = ticksIn (t.project, *pattern, a.to);
+    if (length <= before) return Error { ref.toString() + " is " + notation::printTicks (before) + " beats long already; pattern.repeat makes it longer, " + ref.toString() + ".len = ... shorter" };
+
+    // The rounds only fall as before if whole ones fit, or no clip gets to the end of the new length.
+    for (auto& c : patterns::placements (t.project, ref.number))
+        if (length % before != 0 && c.offset + c.length > length)
+            t.notice (Ref { Kind::clip, c.number }.toString() + " now repeats after " + notation::printTicks (length) + " beats and sounds different from there; " + notation::printTicks ((length / before + 1) * before) + " would keep it");
+
+    patterns::repeatTo (t.project, *pattern, length);
+    t.changed (ref, "len", notation::printTicks (before), notation::printTicks (length));
+    return Ok {};
+}
+
 Result<ClipRef> ClipAdd::run (Transaction& t, const Args& a)
 {
     // Without notes the pattern takes the clip's length, ready to be filled in.
-    const auto pattern = addPattern (t, a.track, a.notes ? std::nullopt : a.len, a.notes, a.name, t.project.toTicks (a.at));
+    const auto pattern = addPattern (t, a.track, a.loop || a.notes ? a.loop : a.len, a.notes, a.name, t.project.toTicks (a.at));
     if (! pattern) return pattern.error();
+
+    if (a.loop)
+        for (auto& [channel, notes] : patterns::notesIn (t.project, *pattern))
+            if (! notes.empty() && notes.back().start >= lengthOf (*pattern))
+                return Error { "the notes go on for longer than loop=" + notation::printTicks (lengthOf (*pattern)) + ", and those past it would never play" };
+
     return placePattern (t, *pattern, a.at, a.len, a.over);
 }
 
@@ -173,6 +204,7 @@ void addPatternCommands (Registry& r)
     r.add<PatternAdd>();
     r.add<PatternCopy>();
     r.add<PatternDelete>();
+    r.add<PatternRepeat>();
     r.add<ClipAdd>();
     r.add<ClipPlace>();
 
@@ -189,14 +221,14 @@ void addPatternCommands (Registry& r)
         return ValueType<Beats>::read ({ script::Expression::Type::word, text, {} }, { t.project, {} }, Unit::beats);
     };
 
-    r.add (textProperty (Kind::pattern, "len", "Length in beats; notes past the end stay but don't play",
+    r.add (textProperty (Kind::pattern, "len", "Length in beats. Notes past the end stay but don't play; pattern.repeat fills a longer one",
         [] (const Project& p, Ref ref) { return notation::printTicks (lengthOf (patterns::find (p, ref.number))); },
         [readLength] (Transaction& t, Ref ref, const std::string& text) -> Status
         {
             const auto length = readLength (t, text);
             if (! length) return length.error();
             const auto pattern = patterns::find (t.project, ref.number);
-            patterns::setLength (t.project, pattern, length->bars > 0 ? length->bars * patterns::ticksPerBar (t.project, pattern) : length->ticks);
+            patterns::setLength (t.project, pattern, ticksIn (t.project, pattern, *length));
             return Ok {};
         }));
 }

@@ -1,4 +1,5 @@
 #include "Workspace.h"
+#include "commands/PluginCommands.h"
 #include "ui/support/NoteEdits.h"
 
 namespace daw::ui
@@ -16,6 +17,7 @@ Workspace::Workspace (commands::Session& s, Transport& t, FrameClock& c)
     recording.onChange = [this] { listeners.call ([] (Listener& l) { l.recordingChanged(); }); };
     knobs.onProblem = [this] (const Error& e) { report (e); };
     knobs.onConnected = [this] (juce::String text) { if (onDone) onDone (std::move (text)); };
+    library::Catalog::get().setPlugins (commands::pluginSounds (session.project().edit().engine));
     if (! scene.trackList().empty()) selectTrack (scene.trackList().front().number);
 }
 

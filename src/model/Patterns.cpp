@@ -135,13 +135,17 @@ struct PlayedNote
     int velocity;
 };
 
+/** The clip that decides which notes with a chance play in this one. */
+int chanceClipOf (const juce::ValueTree& clip)      { return clip.getProperty (ids::chanceClip, Project::numberOf (clip)); }
+
 /** Whether a note with a chance plays. Fixed per clip, so playback and export agree. */
-bool plays (const Note& note, int clipNumber)
+bool plays (const Note& note, const juce::ValueTree& pattern, int clipNumber)
 {
     if (note.chance >= 100)
         return true;
 
-    auto hash = (std::uint64_t) note.start * 0x9e3779b97f4a7c15ull + (std::uint64_t) (note.pitch * 128 + clipNumber * 65537);
+    const Ticks every = ticksIn (pattern, ids::chanceLength), place = every > 0 ? note.start % every : note.start;
+    auto hash = (std::uint64_t) place * 0x9e3779b97f4a7c15ull + (std::uint64_t) (note.pitch * 128 + clipNumber * 65537);
     hash = (hash ^ (hash >> 30)) * 0xbf58476d1ce4e5b9ull;
     hash = (hash ^ (hash >> 27)) * 0x94d049bb133111ebull;
     return (int) ((hash >> 32) % 100) < note.chance;
@@ -184,6 +188,12 @@ te::Track* ownerOf (const Project& project, const juce::ValueTree& pattern)
     return te::findTrackForID (project.edit(), te::EditItemID::fromVar (pattern[ids::owner]));
 }
 
+void setOwner (Project& project, juce::ValueTree pattern, te::AudioTrack& track)
+{
+    pattern.setProperty (ids::owner, track.itemID.toVar(), &project.undo());
+    for (auto lane : pattern) lane.setProperty (ids::channel, track.itemID.toVar(), &project.undo());
+}
+
 void setLength (Project& project, juce::ValueTree pattern, Ticks length)
 {
     pattern.setProperty (ids::length, (juce::int64) length, &project.undo());
@@ -191,6 +201,31 @@ void setLength (Project& project, juce::ValueTree pattern, Ticks length)
     for (auto& p : placements (project, Project::numberOf (pattern)))
         for (auto* clip : p.clips)
             clip->setLoopRangeBeats ({ te::BeatPosition(), durationOf (length) });
+}
+
+void repeatTo (Project& project, juce::ValueTree pattern, Ticks length)
+{
+    const auto before = ticksIn (pattern, ids::length);
+    if (before <= 0 || length <= before) return;
+    auto* undo = &project.undo();
+
+    for (auto lane : pattern)
+    {
+        for (int i = lane.getNumChildren(); --i >= 0;)
+        {
+            auto tree = lane.getChild (i);
+            const auto note = toNote (tree);
+            if (note.start >= before)                       lane.removeChild (i, undo);
+            else if (note.start + note.length > before)     tree.setProperty (ids::length, (juce::int64) (before - note.start), undo);
+        }
+
+        for (int i = 0, count = lane.getNumChildren(); i < count; ++i)
+            for (auto note = toNote (lane.getChild (i)); (note.start += before) < length;)
+                lane.appendChild (toTree (note), undo);
+    }
+
+    if (! pattern.hasProperty (ids::chanceLength)) pattern.setProperty (ids::chanceLength, (juce::int64) before, undo);
+    setLength (project, pattern, length);
 }
 
 juce::ValueTree duplicate (Project& project, const juce::ValueTree& source)
@@ -365,6 +400,12 @@ void removePlacement (Project&, const Placement& p)
         clip->removeFromParent();
 }
 
+void sharesChances (Project& project, const Placement& p, const Placement& other)
+{
+    if (! p.clips.empty() && ! other.clips.empty())
+        for (auto* clip : p.clips) clip->state.setProperty (ids::chanceClip, chanceClipOf (other.clips.front()->state), &project.undo());
+}
+
 void setPattern (Project& project, const Placement& p, const juce::ValueTree& pattern)
 {
     for (auto* clip : p.clips)
@@ -409,7 +450,7 @@ static std::vector<SongNote> collectNotes (const te::AudioTrack& track, bool wit
         const auto feel = withFeel ? feelOf (track, pattern, bars.at (start).meter.bar()) : notation::Groove();
 
         for (const auto& tree : laneFor (pattern, track.itemID))
-            if (const auto note = toNote (tree); ! note.mute && ! note.slide && note.start < passLength && plays (note, Project::numberOf (midi->state)))
+            if (const auto note = toNote (tree); ! note.mute && ! note.slide && note.start < passLength && plays (note, pattern, chanceClipOf (midi->state)))
             {
                 const PlayedNote played (note, feel, passLength);
                 const Ticks from = std::llround (played.start), to = std::llround (played.end);
@@ -467,7 +508,7 @@ juce::MidiMessageSequence createPlaybackSequence (const te::MidiClip& clip)
 
     const Ticks patternLength = ticksIn (pattern, ids::length);
     const int midiChannel = clip.getMidiChannel().getChannelNumber();
-    const int clipNumber = Project::numberOf (clip.state);
+    const int clipNumber = chanceClipOf (clip.state);
 
     const auto lane = laneFor (pattern, track->itemID);
     const auto feel = feelOf (*track, pattern, songtime::barsOf (clip.edit).at (notation::fromBeats (clip.getStartBeat().inBeats())).meter.bar());
@@ -479,7 +520,7 @@ juce::MidiMessageSequence createPlaybackSequence (const te::MidiClip& clip)
     {
         const auto note = toNote (tree);
 
-        if (note.mute || note.start >= patternLength || ! plays (note, clipNumber))
+        if (note.mute || note.start >= patternLength || ! plays (note, pattern, clipNumber))
             continue;
 
         const PlayedNote played (note, feel, patternLength);

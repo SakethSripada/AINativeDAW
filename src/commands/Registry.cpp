@@ -23,6 +23,7 @@
 #include "commands/SoloCommands.h"
 #include "commands/SongCommands.h"
 #include "commands/SoundCommands.h"
+#include "commands/SoundUse.h"
 #include "commands/TrackCommands.h"
 #include "commands/WarpCommands.h"
 
@@ -53,6 +54,7 @@ const Registry& Registry::get()
         addPrintNotesCommand (r);
         addPresetCommands (r);
         addSoundCommands (r);
+        addSoundUseCommands (r);
         addSendCommands (r);
         addAutomationCommands (r);
         addModulationCommands (r);

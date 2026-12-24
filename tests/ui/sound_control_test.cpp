@@ -277,7 +277,7 @@ TEST_CASE ("an effect is only offered its own presets", "[ui][presets]")
 
 TEST_CASE ("a sound that starts with note effects is one sound in the list and beside its name", "[ui][presets][noteeffect]")
 {
-    Sound s ("a = track.add('A')\npreset.use(a, 'Neon Runner')");
+    Sound s ("a = track.add('A')\nsound.use('Neon Runner', on=a)");
     REQUIRE (s.state().scene.devicesOn (1).size() == 3);
     const PresetShelf shelf;
     CHECK (shelf[shelf.find ("wavetable", "Neon Runner")].isInstrument);

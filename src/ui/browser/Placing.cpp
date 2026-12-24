@@ -36,11 +36,17 @@ juce::String addTo (const juce::String& track, const BrowserItem& item, int root
     return script;
 }
 
+/** An instrument, a preset of one or a plugin as the catalog knows it. */
+juce::String soundOf (const BrowserItem& item)
+{
+    return quoted (toJuce (item.device) + (item.kind == BrowserItem::Kind::preset ? "/" + item.name : juce::String()));
+}
+
 bool makesSound (const BrowserItem& item)           { return item.kind == BrowserItem::Kind::sound || item.isInstrument; }
 
-/** The track plays a sample or a new device from now on, in place of its instrument. If it has several, that is the
+/** The track plays a sample from now on, in place of its instrument. If it has several, that is the
     first; the others were added to play along. */
-juce::String instrumentOn (const Workspace& w, int track, const juce::String& name, const BrowserItem& item, int root)
+juce::String samplerOn (const Workspace& w, int track, const juce::String& name, const BrowserItem& item, int root)
 {
     juce::String script;
     int numInstruments = 0;
@@ -52,7 +58,7 @@ juce::String instrumentOn (const Workspace& w, int track, const juce::String& na
         const auto* builtIn = dynamic_cast<const devices::DevicePlugin*> (plugin);
 
         // A sampler stays, with what was automated and set around it.
-        if (item.kind == BrowserItem::Kind::sound && builtIn != nullptr && builtIn->type() != nullptr && builtIn->type()->id == "sampler")
+        if (builtIn != nullptr && builtIn->type() != nullptr && builtIn->type()->id == "sampler")
             return samplerSettings (device, item, root);
 
         script << "device.delete(" << device << ")\n";
@@ -119,9 +125,7 @@ std::optional<juce::String> onTrack (const Workspace& w, int track, const Browse
     if (! makesSound (item)) return items.size() == 1 ? std::optional (addTo (name, item, t->root, "added")) : std::nullopt;
     if (t->isGroup) return onNewTracks (w, items, track);
 
-    juce::String script;
-    if (item.kind == BrowserItem::Kind::preset) script << "preset.use(" << name << ", " << quoted (item.name) << ", device=" << quoted (toJuce (item.device)) << ")\n";
-    else script = instrumentOn (w, track, name, item, t->root);
+    const auto script = item.isInstrument ? "sound.use(" + soundOf (item) + ", on=" + name + ")\n" : samplerOn (w, track, name, item, t->root);
 
     if (items.size() == 1) return script;
 
@@ -144,6 +148,7 @@ std::optional<juce::String> intoDevice (const Workspace& w, int device, const Br
         auto& project = w.session.project();
         const bool isAlone = project.device (device)->isSynth() && commands::devicesOfPreset (project, { device }).front().number == device;
         if (item.isInstrument && ! isAlone) return {};
+        if (item.isInstrument) return "sound.use(" + soundOf (item) + ", on=" + toJuce (trackRef (w.scene.channelOf (device)).toString()) + ", instead=" + name + ")\n";
         return "preset.load(" + name + ", " + quoted (item.name) + ")\n";
     }
 
@@ -171,9 +176,10 @@ std::optional<juce::String> onNewTracks (const Workspace& w, const BrowserItems&
     for (auto& item : items)
     {
         const auto track = "track" + juce::String (++n);
-        script << track << " = track.add(" << quoted (item.name);
+        script << track << (item.isInstrument ? " = sound.add(" + soundOf (item) : " = track.add(" + quoted (item.name));
         if (group != 0 && w.scene.track (group) != nullptr) script << ", in=" << toJuce (trackRef (group).toString());
-        script << ")\n" << addTo (track, item, 60, "device" + juce::String (n));
+        script << ")\n";
+        if (! item.isInstrument) script << addTo (track, item, 60, "device" + juce::String (n));
     }
 
     return script;

@@ -53,6 +53,9 @@ Result<Pack> readPack (const std::filesystem::path& folder);
 /** Every pack that can be read, by name. Any thread. A pack is read once and then kept until its file changes. */
 std::vector<Pack> installedPacks();
 
+/** Another number whenever the packs that installedPacks() finds are no longer the same. Any thread. */
+int packsRevision();
+
 /** Takes an id, or a name that only one sound has. A sound that isn't there gives a text that says so. */
 Result<Sound> findSound (std::string_view name);
 

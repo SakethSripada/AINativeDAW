@@ -269,8 +269,7 @@ void ClipActions::splitAt (Ticks t)
         if (c.start < t && t < c.end() && (chosen.empty() || workspace.selection.hasClip (c.number)))
         {
             const auto piece = "piece" + juce::String (++n);
-            script << piece << " = clip.split(c" << c.number << ", at=" << position << ")\n";
-            if (! c.audio) script << "clip.unique(" << piece << ")\n";
+            script << piece << " = clip.split(c" << c.number << ", at=" << position << ", own=on)\n";
         }
 
     if (script.isEmpty()) return workspace.report ({ "no clip crosses the playhead" });

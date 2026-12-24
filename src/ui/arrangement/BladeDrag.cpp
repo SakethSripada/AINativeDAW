@@ -90,13 +90,8 @@ private:
 
     static Status cut (commands::Transaction& t, const std::set<std::pair<int, bool>>& clips, notation::Position at)
     {
-        for (auto [clip, isAudio] : clips)
-        {
-            const auto second = commands::ClipSplit::run (t, { { clip }, at });
-            if (! second) return second.error();
-            if (isAudio) continue;
-            if (const auto own = commands::ClipUnique::run (t, { { *second } }); ! own) return own.error();
-        }
+        for (auto& cut : clips)
+            if (const auto second = commands::ClipSplit::run (t, { { cut.first }, at, true }); ! second) return second.error();
 
         return Ok {};
     }

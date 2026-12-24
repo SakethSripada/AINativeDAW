@@ -353,7 +353,7 @@ which chain they came with. Modulators belong to a chain if they are on its trac
 something in it. Saving writes both down, and loading another preset replaces both; one that also
 moves something else stays for that.
 
-`preset.use` gives a track another sound, whatever instrument it has: the instrument goes with all that
+`sound.use` gives a track another sound, whatever instrument it has: the instrument goes with all that
 its preset brought, and what was added stays. The interface uses it for sounds. `preset.load` stays
 within one device and the chain that starts with it. A preset for a note effect in front of an instrument
 changes only that note effect. Devices remember the name of the preset that was loaded
