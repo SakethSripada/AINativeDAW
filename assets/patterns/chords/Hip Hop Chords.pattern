@@ -1,0 +1,9 @@
+kind = chords
+style = boombap hip hop
+tempo = 92
+swing = 34%
+sound = Stage Seventy
+key = Cm
+chords = Cm7 Fm7 Cm7 Gm7
+
+[Eb3 G3 Bb3 D4]@1:1.6v82 [Eb3 G3 Bb3 C4]@2.75:1.5v74 | [Eb3 Ab3 C4 F4]@1:1.6v82 [Eb3 Ab3 C4 Eb4]@2.75:1.5v74 | [Eb3 G3 Bb3 D4]@1:1.6v82 [Eb3 G3 Bb3 C4]@2.75:1.5v74 | [D3 G3 Bb3 F4]@1:1.6v82 [D3 G3 Bb3 D4]@2.75:1.5v74

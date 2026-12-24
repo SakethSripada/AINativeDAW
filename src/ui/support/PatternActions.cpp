@@ -1,5 +1,8 @@
 #include "PatternActions.h"
 #include "commands/PatternCommands.h"
+#include "commands/ReadyPatternCommands.h"
+#include "commands/TrackSound.h"
+#include "library/ReadyPatterns.h"
 #include "ui/support/Prompt.h"
 
 namespace daw::ui
@@ -50,6 +53,38 @@ void PatternActions::perform (Action a, juce::Component& owner)
         const int track = workspace.selection.track();
         if (workspace.perform<commands::PatternDelete> ({ { PatternRef { number } } })) workspace.selectTrack (track);
     }
+}
+
+juce::PopupMenu PatternActions::readyMenu (Ticks at)
+{
+    juce::PopupMenu menu;
+
+    for (auto [kind, title] : { std::pair { "drums", "Beats" }, std::pair { "bass", "Bass lines" }, std::pair { "chords", "Chords" }, std::pair { "melody", "Melodies" } })
+    {
+        juce::PopupMenu names;
+        for (auto* p : library::findReadyPatterns ({}, kind)) names.addItem (toJuce (p->name), [this, name = p->name, at] { useReady (name, at); });
+        menu.addSubMenu (title, names);
+    }
+
+    return menu;
+}
+
+void PatternActions::useReady (const std::string& name, Ticks at)
+{
+    const auto pattern = library::readyPattern (name);
+    if (! pattern) return;
+    const bool isBeat = (*pattern)->kind == "drums";
+    const auto& project = workspace.session.project();
+    std::optional<TrackRef> on;
+
+    if (const auto* track = project.track (workspace.selection.track()))
+    {
+        const auto kind = commands::kindOf (project, *track);
+        if (kind == commands::TrackKind::empty || kind == (isBeat ? commands::TrackKind::drums : commands::TrackKind::melodic)) on = TrackRef { workspace.selection.track() };
+    }
+
+    const auto clip = workspace.perform<commands::PatternUse> ({ name, notation::Position { workspace.scene.bars().toPosition (at).bar }, {}, on }, "Use " + toJuce (name));
+    if (const auto* item = clip ? workspace.scene.clip (clip->number) : nullptr) select (item->pattern);
 }
 
 juce::String usageText (const Workspace& workspace, int number)

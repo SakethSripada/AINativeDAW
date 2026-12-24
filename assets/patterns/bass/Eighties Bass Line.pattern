@@ -1,0 +1,8 @@
+kind = bass
+style = 80s eighties synthwave retro
+tempo = 118
+sound = Pulse Bass
+key = Cm
+chords = Cm Ab Eb Bb
+
+C2@1:.4 C2@1.5:.4v84 C2@2:.4 C2@2.5:.4v84 C2@3:.4 C2@3.5:.4v84 C2@4:.4 C2@4.5:.4v84 | Ab1@1:.4 Ab1@1.5:.4v84 Ab1@2:.4 Ab1@2.5:.4v84 Ab1@3:.4 Ab1@3.5:.4v84 Ab1@4:.4 Ab1@4.5:.4v84 | Eb2@1:.4 Eb2@1.5:.4v84 Eb2@2:.4 Eb2@2.5:.4v84 Eb2@3:.4 Eb2@3.5:.4v84 Eb2@4:.4 Eb2@4.5:.4v84 | Bb1@1:.4 Bb1@1.5:.4v84 Bb1@2:.4 Bb1@2.5:.4v84 Bb1@3:.4 Bb1@3.5:.4v84 D2@4:.4 Bb1@4.5:.4v84

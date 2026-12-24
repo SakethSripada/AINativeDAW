@@ -7,6 +7,7 @@
 #include "ui/arrangement/TrackList.h"
 #include "ui/controls/Choice.h"
 #include "ui/controls/TimeRuler.h"
+#include "ui/support/PatternActions.h"
 
 namespace daw::ui
 {
@@ -49,6 +50,7 @@ public:
 
 private:
     Workspace& workspace;
+    PatternActions patternActions { workspace };
     ArrangementState state;
     ArrangementLayout layout;
     LaneValues laneValues;

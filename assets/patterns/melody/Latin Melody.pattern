@@ -1,0 +1,8 @@
+kind = melody
+style = latin reggaeton dembow salsa
+tempo = 95
+sound = Campfire Steel
+key = Cm
+chords = Cm Fm Gm Cm
+
+G4@1:.75 G4@1.75:.75 Eb4@2.5:.5 F4@3:.75 G4@3.75:.75 | Ab4@1:.75 Ab4@1.75:.75 G4@2.5:.5 F4@3:1.5 | Bb4@1:.75 Bb4@1.75:.75 G4@2.5:.5 D4@3:.75 F4@3.75:.75 | Eb4@1:.75 D4@1.75:.75 C4@2.5:2

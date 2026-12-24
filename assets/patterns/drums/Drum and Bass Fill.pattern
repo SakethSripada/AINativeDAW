@@ -1,0 +1,11 @@
+kind = drums
+role = fill
+style = dnb drum and bass jungle breakbeat
+tempo = 174
+sound = Rolling Break Kit
+
+kick(v112): 1 1.75 2.5
+snare(v112): 2 3 3.5v90 4 4.25v96 4.5v104 4.75v114
+snare2(v60): 2.75 3.25 3.75
+crash(v66): 1
+hat(v78): 1.5 2 2.5

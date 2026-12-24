@@ -1,0 +1,12 @@
+kind = drums
+role = fill
+style = 80s eighties synthwave retro
+tempo = 118
+sound = Neon Boulevard Kit
+
+kick(v110): 1 2 3 4
+snare(v112): 2 4
+highTom(v104): 2.5 2.75 3
+midTom(v104): 3.25 3.5 3.75
+lowTom(v110): 4.25 4.5 4.75
+crash(v60): 1

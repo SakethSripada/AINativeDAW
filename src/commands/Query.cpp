@@ -10,6 +10,7 @@
 #include "commands/PatternCommands.h"
 #include "commands/PresetCommands.h"
 #include "commands/Properties.h"
+#include "commands/ReadyPatternCommands.h"
 #include "commands/SongCommands.h"
 #include "commands/SendCommands.h"
 #include "commands/Silence.h"
@@ -348,6 +349,7 @@ Result<std::string> readItem (const Session& session, const std::string& item, c
     if (name == "plugins") return listInstalledPlugins (p.edit().engine, words);
     if (name == "presets") return listPresets (words);
     if (name == "sounds")  return listCatalog (inside);
+    if (name == "ready")   return listReadyPatterns (inside);
     if (name == "library") return options.sounds != nullptr ? listSounds (*options.sounds, inside, options.mayUseFile) : Error { "there is no library of sounds here" };
     if (const auto whole = p.find (name)) return describe (session, *whole);
 
@@ -509,6 +511,7 @@ std::string help (const std::string& topic)
         std::string types;
         for (auto& t : library::soundTypes()) types += std::string (", ") + t.id;
         return "read(\"sounds('warm piano', kind=keys)\") lists what a track can play: presets, recordings, instruments and plugins. sound.add(name) adds a track with it, sound.use(name, on=t1) changes a track\n"
+               "read(\"ready('trap', kind=drums)\") lists beats, fills, bass lines, chords and melodies; pattern.use(name, at=1) adds one\n"
                "kinds: " + library::Catalog::kindNames() + "\n"
                "read(\"library('dusty kick', type=kick, tempo=80..100, key=Fm)\") lists audio files in the user's folders; every part is optional\n"
                "types: loop, one shot" + types + "\n"
