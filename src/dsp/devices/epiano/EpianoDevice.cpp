@@ -15,6 +15,7 @@ void EpianoDevice::prepare (const Setup& setup)
     sampleRate = setup.sampleRate;
     voices.prepare (sampleRate);
     context.voiceRate = voices.voiceRate();
+    amplifier.prepare (context.voiceRate);
     reset();
 }
 
@@ -22,9 +23,7 @@ void EpianoDevice::reset()
 {
     voices.reset();
     settings.snap();
-    for (auto& d : drives) d.reset();
-    for (auto& d : dcBlockers) d.prepare (voices.voiceRate());
-    for (auto* pair : { &lows, &highs }) for (auto& s : *pair) s.reset();
+    amplifier.reset();
     tremoloPhase = 0;
     isFirstTick = true;
 }
@@ -61,10 +60,7 @@ void EpianoDevice::tick()
     context.stretch = percent (stretch);
 
     const double samples = struck::samplesPerTick * context.voiceRate / sampleRate;
-    const auto aim = [&] (struck::Slope& g, double goal) { g.aim (goal, samples, isFirstTick); };
-    aim (bass, (double) dbToGain (settings[Parameter::bass]));
-    aim (treble, (double) dbToGain (settings[Parameter::treble]));
-    aim (drive, (double) dbToGain (settings[Parameter::drive]) - 1.0);
+    amplifier.aim (settings[Parameter::drive], settings[Parameter::bass], settings[Parameter::treble], samples, isFirstTick);
 
     tremoloPhase += (double) settings[tremoloRate] * struck::samplesPerTick / sampleRate;
     tremoloPhase -= std::floor (tremoloPhase);
@@ -79,43 +75,16 @@ void EpianoDevice::tick()
     {
         // A tremolo that is switched on takes a moment to get to where it should be.
         const double goal = (double) (out * (1.0f - depth * away[side])), largest = 0.12;
-        auto& g = gains[side];
-        aim (g, isFirstTick ? goal : g.value + std::clamp (goal - g.value, -largest, largest));
+        auto& g = amplifier.gains[side];
+        g.aim (isFirstTick ? goal : g.value + std::clamp (goal - g.value, -largest, largest), samples, isFirstTick);
     }
 
     isFirstTick = false;
 }
 
-void EpianoDevice::amplify (struck::Piece& piece, int samples)
-{
-    const double tangent = pi / context.voiceRate;
-    auto low = Shelf::Settings::make (1.0, 1.0, std::tan (250.0 * tangent)), high = Shelf::Settings::make (1.0, 1.0, std::tan (2500.0 * tangent));
-
-    for (std::size_t side = 0; side < 2; ++side)
-    {
-        auto& audio = side == 0 ? piece.left : piece.right;
-        auto g = gains[side], push = drive, boom = bass, shine = treble;
-
-        for (std::size_t i = 0; i < (std::size_t) samples; ++i)
-        {
-            double x = (double) audio[i];
-            low.low = boom.value;
-            high.high = shine.value;
-            x = highs[side].process (lows[side].process (x, low), high);
-            x = dcBlockers[side].process (drives[side].process (x, push.value, Drive::Curve::tube));
-            audio[i] = (float) (x * g.value);
-            for (auto* each : { &g, &push, &boom, &shine }) each->value += each->step;
-        }
-
-        gains[side] = g;
-    }
-
-    for (auto* each : { &drive, &bass, &treble }) each->advance (samples);
-}
-
 void EpianoDevice::process (Block& block)
 {
     const ScopedNoDenormals noDenormals;
-    voices.process (block, context, settings.whole (Parameter::voices), [this] { tick(); }, [this] (struck::Piece& p, int n) { amplify (p, n); });
+    voices.process (block, context, settings.whole (Parameter::voices), [this] { tick(); }, [this] (struck::Piece& p, int n) { amplifier.process (p, n); });
 }
 }

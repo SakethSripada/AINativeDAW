@@ -25,6 +25,7 @@ struct KeyPress
     double pitch = 60;
     float velocity = 0.8f, pan = 0;
     std::uint64_t seed = 1;
+    bool isAlone = true;                        // no other key was down
 };
 
 /** What the notes of instruments with one string, bar or tine for each key have in common: who is
@@ -174,6 +175,9 @@ public:
             handle (*event, context, polyphony);
     }
 
+    template <typename Function>
+    void forEachActive (Function&& f)           { voices.forEachActive (f); }
+
 private:
     static constexpr double fadeSeconds = 0.004, followSeconds = 0.004;
 
@@ -190,12 +194,17 @@ private:
             {
                 // A key has one string, so striking it again goes on with what still rings.
                 Voice* voice = nullptr;
-                voices.forEachSounding ([&] (Voice& v) { if (v.key() == (double) e.pitch) voice = &v; });
+                bool isAlone = true;
+                voices.forEachSounding ([&] (Voice& v)
+                {
+                    if (v.key() == (double) e.pitch) voice = &v;
+                    isAlone = isAlone && ! v.isHeld;
+                });
                 const bool isRinging = voice != nullptr;
                 if (! isRinging) voice = &voices.claim (polyphony, (int) std::lround (fadeSeconds * voiceRate()));
 
                 const auto seed = ((std::uint64_t) random.bits() << 32) | random.bits();
-                voice->begin ({ e.noteId, (double) e.pitch, e.velocity, e.pan, seed }, e.bendSemitones);
+                voice->begin ({ e.noteId, (double) e.pitch, e.velocity, e.pan, seed, isAlone }, e.bendSemitones);
                 voice->follow (0, heardBend, heardWheel, 1.0f, sampleRate);
                 voice->strike (context, isRinging);
                 voice->tick (context);
