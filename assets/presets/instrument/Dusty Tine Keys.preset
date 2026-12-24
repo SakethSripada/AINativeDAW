@@ -1,6 +1,6 @@
 chain
 category = keys lofi
-character = lofi dark vintage
+character = lofi warm vintage
 genres = lofi boombap hiphop
 tags = tine soul tape
 macro1 = Tone: instrument.tone -100%..30%
@@ -8,7 +8,7 @@ macro5 = Dirt: saturator.drive 0dB..18dB
 
 [instrument]
 sound = core-piano/Electric Piano
-tone = -85%
+tone = -60%
 vibrato = 30%
 vibratoRate = 3.4Hz
 humanize = 45%
