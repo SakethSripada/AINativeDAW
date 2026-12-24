@@ -54,7 +54,8 @@ std::vector<juce::File> filesOf (const te::WaveAudioClip& clip)
 }
 
 /** Where each time around the loop is in the song. The first may have begun in the middle of it, and
-    the last was stopped there. */
+    the last was stopped there. None if it was stopped before anything was recorded, as while the clicks
+    before it still count. */
 std::vector<AudioTake::Round> roundsOf (const te::WaveAudioClip& clip)
 {
     const auto shortest = te::TimeDuration::fromSeconds (0.1);
@@ -67,7 +68,8 @@ std::vector<AudioTake::Round> roundsOf (const te::WaveAudioClip& clip)
     {
         const auto start = &file == &files.front() ? clip.getPosition().getStart() : loop.getStart();
         const auto length = te::TimeDuration::fromSeconds (te::AudioFile (edit.engine, file).getLength());
-        if (files.size() == 1 || length >= shortest) rounds.push_back ({ file, std::max<Ticks> (0, songtime::toTicks (edit, start)), songtime::toTicks (edit, start + length) });
+        const bool cannotBeRead = length <= te::TimeDuration() && file.existsAsFile() && file.getSize() > 4096;        // which has to be said
+        if (length >= shortest || cannotBeRead) rounds.push_back ({ file, std::max<Ticks> (0, songtime::toTicks (edit, start)), songtime::toTicks (edit, start + length) });
     }
 
     return rounds;
@@ -174,7 +176,7 @@ void Recorder::recordingFinished (te::InputDeviceInstance&, te::EditItemID targe
         }
         else if (const auto* wave = dynamic_cast<const te::WaveAudioClip*> (clip))
         {
-            takes.audio.push_back ({ number, roundsOf (*wave) });
+            if (auto rounds = roundsOf (*wave); ! rounds.empty()) takes.audio.push_back ({ number, std::move (rounds) });
         }
     }
 

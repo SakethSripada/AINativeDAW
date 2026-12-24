@@ -633,6 +633,21 @@ index dfb2045..6665015 100644
  }
  
  juce::String FolderTrack::getName() const
+diff --git a/modules/tracktion_engine/playback/devices/tracktion_InputDevice.h b/modules/tracktion_engine/playback/devices/tracktion_InputDevice.h
+index b10abc6..832aab9 100644
+--- a/modules/tracktion_engine/playback/devices/tracktion_InputDevice.h
++++ b/modules/tracktion_engine/playback/devices/tracktion_InputDevice.h
+@@ -373,6 +373,10 @@ public:
+     /** Base classes should override this to remove the Consumer internally. */
+     virtual void removeConsumer (Consumer*) = 0;
+ 
++    /** DAW: Carries out changes of the targets now. Otherwise they reach a recording that begins right
++        after them, which then starts anew in the middle of its count-in. */
++    void dispatchPendingUpdates()       { recordStatusUpdater.handleUpdateNowIfNeeded(); }
++
+ protected:
+     void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier&) override;
+     void valueTreeChildAdded (juce::ValueTree&, juce::ValueTree&) override;
 diff --git a/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp b/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp
 index 55cefed..9a25647 100644
 --- a/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp
@@ -1412,11 +1427,67 @@ index 1993f02..d32e90e 100644
          int outputDiscarded = 0;
  
          while (outputDiscarded < numToDiscard)
+diff --git a/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp b/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp
+index a75ca78..e29e403 100644
+--- a/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp
++++ b/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp
+@@ -242,6 +242,12 @@ struct EditPlaybackContext::NodePlaybackContext
+         playPending.store (true, std::memory_order_release);
+     }
+ 
++    // DAW
++    void cancelPendingPlay()
++    {
++        playPending.store (false, std::memory_order_release);
++    }
++
+     bool isPlayPending() const
+     {
+         return playPending.load (std::memory_order_acquire);
+@@ -1187,6 +1193,13 @@ void EditPlaybackContext::postPlay()
+         nodePlaybackContext->postPlay();
+ }
+ 
++// DAW
++void EditPlaybackContext::cancelPendingPlay()
++{
++    if (nodePlaybackContext)
++        nodePlaybackContext->cancelPendingPlay();
++}
++
+ bool EditPlaybackContext::isPlayPending() const
+ {
+     if (nodePlaybackContext)
+diff --git a/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.h b/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.h
+index a852ebf..e6a8b47 100644
+--- a/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.h
++++ b/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.h
+@@ -133,6 +133,8 @@ public:
+     void postPlay();
+     /** Returns true if a play message has been posted but not dispatched. */
+     bool isPlayPending() const;
++    /** DAW: Takes back a play message that has been posted but not dispatched. */
++    void cancelPendingPlay();
+ 
+     /** Returns the last reference sample position and the edit time and beat that it corresponded to. */
+     std::optional<SyncPoint> getSyncPoint() const;
 diff --git a/modules/tracktion_engine/playback/tracktion_TransportControl.cpp b/modules/tracktion_engine/playback/tracktion_TransportControl.cpp
-index 879e3a6..0af3c88 100644
+index 879e3a6..7101325 100644
 --- a/modules/tracktion_engine/playback/tracktion_TransportControl.cpp
 +++ b/modules/tracktion_engine/playback/tracktion_TransportControl.cpp
-@@ -1480,7 +1480,8 @@ std::optional<std::pair<SyncPoint, std::optional<TimeRange>>> TransportControl::
+@@ -585,7 +585,11 @@ struct TransportControl::PlayHeadWrapper
+     void stop()
+     {
+         if (auto ph = getNodePlayHead())
++        {
++            // DAW: when a device takes a while to run, playback that was stopped meanwhile would begin after all
++            transport.playbackContext->cancelPendingPlay();
+             ph->stop();
++        }
+     }
+ 
+     bool isPlaying() const
+@@ -1480,7 +1484,8 @@ std::optional<std::pair<SyncPoint, std::optional<TimeRange>>> TransportControl::
  
                  if (looping)
                  {

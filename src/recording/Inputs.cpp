@@ -75,6 +75,7 @@ Status Inputs::openAudioInputs()
         setup.useDefaultInputChannels = false;
         setup.inputChannels.setRange (0, 32, true);
         if (const auto problem = devices.setAudioDeviceSetup (setup, true); problem.isNotEmpty()) return Error { problem.toStdString() };
+        devices.dispatchPendingMessages();              // the engine learns of the inputs now, and not after this call
         engineDevices.dispatchPendingUpdates();
     }
 
@@ -160,6 +161,7 @@ void Inputs::connect()
         else if (device.isTrackDevice()) continue;
 
         setTargets (*input, targets, project);
+        input->dispatchPendingUpdates();
     }
 
     project.edit().dispatchPendingUpdatesSynchronously();
