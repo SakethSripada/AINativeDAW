@@ -11,7 +11,8 @@ enum class Warp { off, sync, bendPlus, bendMinus, asymmetry, pulseWidth, mirror,
 constexpr int warpEdgeSamples = 16;
 
 /** The setting a warp ramps through, from an amount of 0 to 1. At 0 every warp leaves the
-    sound alone. Bends are held back when only a few harmonics fit below the aliasing limit. */
+    sound alone. All but mirror, quantise and fold are held back when only a few harmonics fit
+    below the aliasing limit. */
 float warpShape (Warp, float amount, double harmonicsBelowLimit = 1024);
 
 /** What a warp does to the bandwidth of the table it reads: the highest harmonic is first

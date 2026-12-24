@@ -76,6 +76,25 @@ TEST_CASE ("warps and cross-modulation stay clean", "[dsp][wavetable]")
     }
 }
 
+TEST_CASE ("no warp silences a high note or folds back, at any sample rate", "[dsp][wavetable]")
+{
+    for (double rate : { 44100.0, 48000.0 })
+        for (int warp = 1; warp <= 8; ++warp)
+            for (int note : { 60, 84, 96 })
+                for (float amount : { 50.0f, 80.0f, 95.0f, 100.0f })
+                {
+                    auto device = synth ({ { "osc1.warpMode", (float) warp }, { "osc1.warp", amount } }, rate);
+                    const auto audio = play (*device, 4096 + 32768, std::array { on (0, 1, (float) note) }).left;
+                    const double hz = pitchToHz (note);
+                    const Spectrum spectrum (audio, rate, 4096);
+                    double loudest = -200;
+                    for (int h = 1; h * hz < 20000; ++h) loudest = std::max (loudest, spectrum.levelDb (h * hz));
+                    INFO ("warp " << warp << " at " << amount << " % on note " << note << " at " << rate);
+                    CHECK (loudest > -40.0);              // what is left of a pulse at its narrowest
+                    CHECK (spectrum.worstSpurDb (hz, 20, 20000) - loudest < -65.0);
+                }
+}
+
 TEST_CASE ("pitch is right to a tenth of a cent", "[dsp][wavetable]")
 {
     for (float note : { 36.0f, 60.0f, 69.5f, 96.0f, 120.0f })
