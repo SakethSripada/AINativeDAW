@@ -92,7 +92,8 @@ ImpulsePtr makeRinging (const RingingBody& body, unsigned seed)
 
         for (auto& mode : body.modes)
         {
-            const double strength = std::pow (10.0, mode.db / 20) * (0.45 + 0.55 * std::abs (random.bipolar())) * (random.unipolar() < 0.5f ? -1 : 1);
+            const double loud = 0.45 + 0.55 * std::abs (random.bipolar()), sign = random.unipolar() < 0.5f ? -1 : 1;
+            const double strength = std::pow (10.0, mode.db / 20) * loud * sign;
             const double hz = mode.hz * (1 + 0.0006 * random.bipolar());
             if (hz >= rate * 0.45) continue;
 

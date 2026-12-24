@@ -229,7 +229,8 @@ Sound engine()
     {
         const double hz = middleC / 4.0 * h, speed = 9.0 + 3.0 * random.bipolar(), begin = random.unipolar();
         const double level = std::pow (h, -0.8) * (0.4 + 0.6 * std::abs (std::sin (h * 0.7))) / (1.0 + std::pow (hz / 3500.0, 4.0));
-        addSine (s, twoPi * random.unipolar(), 0.5 * random.bipolar(), [&] (double t) { return hz * (1.0 + 0.003 * std::sin (twoPi * 1.3 * t)); },
+        const double pan = 0.5 * random.bipolar(), phase = twoPi * random.unipolar();
+        addSine (s, phase, pan, [&] (double t) { return hz * (1.0 + 0.003 * std::sin (twoPi * 1.3 * t)); },
                  [&] (double t) { return level * (0.7 + 0.3 * std::sin (twoPi * (speed * t + begin))) * rise (t, 0.02) * rise (3.0 - t, 0.1); });
     }
     return s;
