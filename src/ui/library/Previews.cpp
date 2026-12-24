@@ -37,6 +37,16 @@ void Previews::prepare (const std::vector<library::SoundEntry>& entries)
     phrases.makeSoon (std::move (wanted));
 }
 
+SoundPlayer::Request Previews::requestFor (const presets::Preset& preset, const commands::PhraseFit& fit)
+{
+    SoundPlayer::Request request;
+    request.maker = SoundPlayer::Request::Maker { commands::PresetSound::sampleRate, commands::auditionSeconds (preset, fit), [preset, fit] (const SoundPlayer::Request::Add& add)
+    {
+        return commands::auditionPreset (preset, [&] (auto left, auto right) { return add (left.data(), right.data(), (int) left.size()); }, fit);
+    } };
+    return request;
+}
+
 SoundPlayer::Request Previews::requestFor (const LibraryItem& item, double now) const
 {
     SoundPlayer::Request request;

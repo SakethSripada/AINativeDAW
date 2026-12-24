@@ -71,6 +71,22 @@ TEST_CASE ("adding a sound: it is chosen, heard, added, selected and open, in on
     CHECK (LibraryFixture::textOf (f) == before);
 }
 
+TEST_CASE ("the plus button asks for a sound, and what is chosen goes below the current track", "[ui][picker]")
+{
+    LibraryFixture f ("track.add('A'); track.add('B')");
+    f.w().selectTrack (1);
+    f.view->perform (Action::addTrack);
+    CHECK (f.numTracks() == 2);                             // nothing is added before it is chosen
+    auto* picker = f.view->picker();
+    REQUIRE (picker != nullptr);
+    picker->searchField().setText ("Glass Bell");
+    REQUIRE (picker->sounds().chooseFirst (false));
+    picker->addChosen (false);
+    REQUIRE (f.numTracks() == 3);
+    CHECK (f.w().scene.trackList()[1].number == f.w().selection.track());
+    CHECK (f.view->views().isInFront (View::notes));
+}
+
 TEST_CASE ("the picker is worked with the keyboard alone, and the song hears none of it", "[ui][picker]")
 {
     LibraryFixture f;

@@ -12,6 +12,7 @@
 #include "engine/ProjectFile.h"
 #include "library/PresetFacts.h"
 #include "library/Presets.h"
+#include "library/SoundKinds.h"
 #include "platform/MessageThread.h"
 #include "sampled/Packs.h"
 #include "dsp/devices/wavetable/Parameters.h"
@@ -511,7 +512,8 @@ int measureAreas()
     return 0;
 }
 
-/** The time from choosing a preset until enough of it is made to be heard, for all of them. */
+/** The time from choosing a preset until enough of it is made to be heard, for all of them, and for some whose
+    example was made before the program started. */
 int measureAuditions()
 {
     std::vector<std::pair<double, std::string>> times;
@@ -526,6 +528,27 @@ int measureAuditions()
         times.emplace_back (juce::Time::getMillisecondCounterHiRes() - start, p.device + "/" + p.name);
     }
 
+    const auto folder = juce::File::createTempFile ("examples");
+    double slowest = 0;
+    int numMade = 0;
+    for (auto& kind : library::soundKinds())
+    {
+        auto sounds = library::Catalog::get().search ({}, kind.id);
+        if (sounds.size() > 3) sounds.resize (3);
+        for (auto& e : sounds)
+            if (const auto preset = library::Catalog::get().presetOf (e.id))
+            {
+                const ui::MadePhrases::Wanted wanted { e.id, *preset, {} };
+                { ui::MadePhrases phrases (folder); (void) phrases.make (wanted); }
+                ui::MadePhrases phrases (folder);
+                const auto start = juce::Time::getMillisecondCounterHiRes();
+                if (phrases.load (wanted) == nullptr) continue;
+                slowest = std::max (slowest, juce::Time::getMillisecondCounterHiRes() - start);
+                ++numMade;
+            }
+    }
+    folder.deleteRecursively();
+    std::cout << numMade << " examples made ahead, read again within " << slowest << " ms\n";
     std::ranges::sort (times, std::greater());
     std::cout << times.size() << " presets, half of them within " << times[times.size() / 2].first << " ms. The slowest:\n";
     for (std::size_t i = 0; i < std::min<std::size_t> (8, times.size()); ++i) std::cout << "  " << times[i].first << " ms  " << times[i].second << "\n";

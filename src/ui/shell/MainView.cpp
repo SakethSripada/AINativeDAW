@@ -85,15 +85,10 @@ void MainView::addViews()
     if (app.browser)
     {
         allViews.add (View::library, std::make_unique<LibraryView> (workspace, *app.browser));
-        workspace.onAudition = [&player = app.browser->player] (const presets::Preset* preset)
+        workspace.onAudition = [this, &player = app.browser->player] (const presets::Preset* preset)
         {
             if (preset == nullptr) return player.stop();
-            SoundPlayer::Request request;
-            request.maker = SoundPlayer::Request::Maker { commands::PresetSound::sampleRate, commands::auditionSeconds (*preset), [p = *preset] (const SoundPlayer::Request::Add& add)
-            {
-                return commands::auditionPreset (p, [&] (auto left, auto right) { return add (left.data(), right.data(), (int) left.size()); });
-            } };
-            player.play (std::move (request));
+            player.play (Previews::requestFor (*preset, commands::fitFor (workspace.session.project(), workspace.transport.position())));
         };
         app.browser->player.onProblem = [this] (juce::String text) { hints.say (std::move (text)); };
     }

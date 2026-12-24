@@ -234,7 +234,8 @@ void LibraryView::showPreview (const LibraryItem* item)
 }
 
 //==============================================================================
-/** Sounds get a track of their own, single drums join the drums that are there, and effects go to the current track. */
+/** Sounds go to the current track if it has none yet, else to one of their own; single drums join the drums that are
+    there, and effects go to the current track. Nothing is ever replaced this way. */
 void LibraryView::place (const LibraryItem& chosen, bool shouldStay)
 {
     auto item = chosen;
@@ -248,7 +249,11 @@ void LibraryView::place (const LibraryItem& chosen, bool shouldStay)
     if (to.track < 0 && role != LibraryItem::Role::effect) to.track = 0;
     if (role == LibraryItem::Role::effect) to.where = Where::header;
     if (role == LibraryItem::Role::loop && placing::kindOf (workspace, to.track) == commands::TrackKind::audio) to.where = Where::header;
-    if (role == LibraryItem::Role::drum) if (const int drums = placing::drumsFor (workspace)) to = { Where::steps, 0, -1, 0, 0, drums };
+
+    const auto* current = workspace.scene.track (to.track);
+    const bool isWaiting = current != nullptr && ! current->isGroup && placing::kindOf (workspace, to.track) == commands::TrackKind::empty;
+    if (isWaiting && role != LibraryItem::Role::loop && role != LibraryItem::Role::notes) to = { Where::header, to.track };
+    else if (role == LibraryItem::Role::drum) if (const int drums = placing::drumsFor (workspace)) to = { Where::steps, 0, -1, 0, 0, drums };
 
     if (role == LibraryItem::Role::effect && to.track == 0) return workspace.report ({ "choose a track for the effect first" });
     if (role == LibraryItem::Role::effect && to.track < 0) to.where = Where::chain, to.after = placing::lastDeviceOn (workspace, to.track);

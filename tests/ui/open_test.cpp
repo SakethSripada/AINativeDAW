@@ -1,5 +1,4 @@
 #include "Render.h"
-#include "LibraryFixture.h"
 #include "UiFixture.h"
 #include "EngineFixture.h"
 #include "base/Text.h"
@@ -233,21 +232,6 @@ TEST_CASE ("undo goes back to the track that the step was made on", "[ui][open]"
     f.state().selectTrack (2);
     f.state().undo();
     CHECK (f.state().selection.track() == 1);
-}
-
-TEST_CASE ("the plus button asks for a sound, and what is chosen goes below the current track", "[ui][open]")
-{
-    test::LibraryFixture f ("track.add('A'); track.add('B')");
-    const auto& tracks = f.w().scene.trackList();
-    f.w().selectTrack (1);
-    f.view->perform (Action::addTrack);
-    CHECK (tracks.size() == 2);                         // nothing is added before it is chosen
-    REQUIRE (f.view->picker() != nullptr);
-    REQUIRE (f.view->picker()->sounds().choose ("wavetable/Glass Bell", false));
-    f.view->picker()->addChosen (false);
-    REQUIRE (tracks.size() == 3);
-    CHECK (tracks[1].number == f.w().selection.track());
-    CHECK (f.view->views().isInFront (View::notes));
 }
 
 TEST_CASE ("each drum of a recorded kit has a row that plays it", "[ui][open][sampled]")
