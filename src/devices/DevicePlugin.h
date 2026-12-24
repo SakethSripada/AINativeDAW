@@ -13,7 +13,7 @@ namespace te = tracktion;
 class DeviceParameter final : public te::AutomatableParameter
 {
 public:
-    DeviceParameter (te::Plugin&, const dsp::ParameterInfo&, juce::ValueTree values);
+    DeviceParameter (te::AutomatableEditItem&, const dsp::ParameterInfo&, juce::ValueTree values);
     ~DeviceParameter() override;
 
     const dsp::ParameterInfo& info;
@@ -119,6 +119,7 @@ private:
     NoteInput noteInput;
     NoteOutlet noteOutlet;
     std::vector<dsp::NoteEvent> writtenNotes;           // room for what a note effect plays
+    std::array<dsp::NoteEvent, NoteInput::maxEvents> chunkEvents;      // for processInChunks; too large to clear in every block
     bool wasBypassed = false, mustEndNotes = false;     // audio thread, for note effects
     std::atomic<NoteOutlet::To> notesGoTo { NoteOutlet::To::plugin };
     te::SafeSelectable<te::Plugin> nextPlugin;          // the one behind a note effect, if it isn't built in

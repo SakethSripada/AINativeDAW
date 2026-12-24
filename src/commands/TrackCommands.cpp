@@ -1,5 +1,6 @@
 #include "TrackCommands.h"
 #include "commands/Properties.h"
+#include "commands/ModulationCommands.h"
 #include "commands/Routing.h"
 #include "commands/SendCommands.h"
 #include "model/Patterns.h"
@@ -100,6 +101,7 @@ void separateCopy (Transaction& t, te::Track& source, te::Track& copy)
         const auto ref = t.project.assignRef (target.state, Kind::track);
         for (auto* device : t.project.devicesOn (ref)) t.project.assignRef (device->state, Kind::device);
         for (auto* send : t.project.sendsOn (ref))     t.project.assignRef (send->state, Kind::device);
+        for (auto* m : t.project.modulatorsOn (ref))   t.project.assignRef (m->state, Kind::modulator);
         numbers[Project::numberOf (sources[i]->state)] = ref.number;
 
         if (auto* clipTrack = dynamic_cast<te::ClipTrack*> (&target))
@@ -274,6 +276,7 @@ Result<Ok> TrackDelete::run (Transaction& t, const Args& a)
         t.removed (ref);
         removeLanes (t, **track);
         removeSendsTo (t, **track);
+        removeRoutesFrom (t, **track);
         t.project.edit().deleteTrack (*track);
     }
 

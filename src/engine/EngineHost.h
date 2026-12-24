@@ -16,6 +16,10 @@ std::unique_ptr<te::Engine> createEngine (const juce::String& applicationName);
 using PluginWindowFactory = std::function<std::unique_ptr<juce::Component> (te::Plugin&)>;
 void setPluginWindowFactory (te::Engine&, PluginWindowFactory);
 
+/** How many threads work out the sound, from the next time playback or an export starts. 0 uses
+    every core. The result is the same with any number. */
+void setAudioThreads (te::Engine&, int number);
+
 /** Where recordings go: beside the project's file, or in the user's music folder until it has one.
     Set the edit's editFileRetriever when the project gets a file. */
 juce::File recordingFolder (const te::Edit&);

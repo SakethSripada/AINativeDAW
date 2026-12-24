@@ -42,6 +42,20 @@ struct SessionFixture : EngineFixture
         return copy;
     }
 
+    /** Runs what the engine puts off, such as writing values back into the project. */
+    static void runMessages (int milliseconds = 60)
+    {
+        juce::Timer::callAfterDelay (milliseconds, [] { juce::MessageManager::getInstance()->stopDispatchLoop(); });
+        juce::MessageManager::getInstance()->runDispatchLoop();
+    }
+
+    /** What would be saved now. */
+    juce::ValueTree flushed()
+    {
+        session.project().edit().flushState();
+        return saved (session.project()).createCopy();
+    }
+
     juce::String state()        { return saved (session.project()).toXmlString(); }
 
     static std::string firstDifference (const juce::ValueTree& a, const juce::ValueTree& b)

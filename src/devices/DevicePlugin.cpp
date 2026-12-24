@@ -24,7 +24,7 @@ juce::NormalisableRange<float> rangeOf (const dsp::ParameterInfo& p)
 }
 
 //==============================================================================
-DeviceParameter::DeviceParameter (te::Plugin& owner, const dsp::ParameterInfo& p, juce::ValueTree values)
+DeviceParameter::DeviceParameter (te::AutomatableEditItem& owner, const dsp::ParameterInfo& p, juce::ValueTree values)
     : AutomatableParameter (toString (p.id), toString (p.name), owner, rangeOf (p)), info (p)
 {
     // Not undoable here: commands record parameter changes themselves. Only values that differ
@@ -449,7 +449,6 @@ void DevicePlugin::processInChunks (const te::PluginRenderContext& context, dsp:
     auto& buffer = *context.destBuffer;
     const bool hasSidechain = isSidechainRouted && device->hasSidechain() && buffer.getNumChannels() >= 4;
     const double beatsPerSample = transport.isPlaying ? transport.beatsPerMinute / (60.0 * sampleRate) : 0.0;
-    std::array<dsp::NoteEvent, NoteInput::maxEvents> shifted;
     std::size_t nextEvent = 0;
 
     for (int done = 0; done < context.bufferNumSamples;)
@@ -474,12 +473,12 @@ void DevicePlugin::processInChunks (const te::PluginRenderContext& context, dsp:
 
             for (; nextEvent < events.size() && events[nextEvent].sampleOffset < done + block.numSamples; ++nextEvent)
             {
-                shifted[count] = events[nextEvent];
-                shifted[count].sampleOffset -= done;
+                chunkEvents[count] = events[nextEvent];
+                chunkEvents[count].sampleOffset -= done;
                 ++count;
             }
 
-            block.events = { shifted.data(), count };
+            block.events = { chunkEvents.data(), count };
         }
 
         process (block, done);

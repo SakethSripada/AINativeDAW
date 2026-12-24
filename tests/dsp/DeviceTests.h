@@ -26,9 +26,6 @@ struct Stereo
 std::size_t indexOf (const Processor&, std::string_view parameterId);
 void set (Processor&, std::string_view parameterId, float value);
 
-/** What the calls allocate and free, in both cases counted. */
-int allocationsDuring (const std::function<void()>&);
-
 /** Creates, sets every parameter and text to its default, prepares and resets. */
 std::unique_ptr<Processor> prepared (const Factory&, Setup = {});
 

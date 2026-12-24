@@ -38,7 +38,7 @@ Result<std::vector<Ref>> targetsOf (const script::Statement& s, const Scope& sco
     isn't known until it exists. */
 bool canHave (const Project& project, Ref ref, const std::string& property)
 {
-    return ((ref.kind == Kind::device || ref.kind == Kind::clip) && ref.number == 0) || findProperty (project, ref, property);
+    return ((ref.kind == Kind::device || ref.kind == Kind::clip || ref.kind == Kind::modulator) && ref.number == 0) || findProperty (project, ref, property);
 }
 
 Result<std::string> combine (const PropertyInfo& property, const std::string& current, char operation, const std::string& operand)

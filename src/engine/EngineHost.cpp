@@ -2,6 +2,7 @@
 #include "devices/DevicePlugin.h"
 #include "engine/TrackTap.h"
 #include "model/Patterns.h"
+#include "modulation/FollowerNode.h"
 
 namespace daw
 {
@@ -35,6 +36,9 @@ public:
         return std::chrono::seconds (60);
     }
 
+    int getNumberOfCPUsToUseForAudio() override  { return audioThreads > 0 ? audioThreads : EngineBehaviour::getNumberOfCPUsToUseForAudio(); }
+    int audioThreads = 0;
+
     // Opening an input triggers the microphone prompt, so wait until one is needed.
     bool shouldOpenAudioInputByDefault() override { return false; }
     juce::File getFileForNewAudioRecording (te::Track& track, const juce::String& extension) override
@@ -55,6 +59,15 @@ public:
             return patterns::createPlaybackSequence (clip);
 
         return EngineBehaviour::createPlaybackMidiSequence (list, clip, timeBase, generateMPE);
+    }
+
+    te::Modifier* createModulator (te::Edit& edit, const juce::ValueTree& state) override   { return new modulation::Modulator (edit, state); }
+    bool isHeardByModulators (te::Track& track) override                                    { return modulation::isFollowed (track); }
+
+    std::unique_ptr<te::graph::Node> createInputNodeForPlugin (te::Plugin& plugin, std::unique_ptr<te::graph::Node> input, te::graph::PlayHeadState& playHead,
+                                                               bool isForRendering, const SoundOfTrack& soundOf) override
+    {
+        return modulation::tapInput (plugin, std::move (input), playHead, isForRendering, soundOf);
     }
 };
 
@@ -80,6 +93,11 @@ public:
 void setPluginWindowFactory (te::Engine& engine, PluginWindowFactory factory)
 {
     dynamic_cast<UI&> (engine.getUIBehaviour()).createWindow = std::move (factory);
+}
+
+void setAudioThreads (te::Engine& engine, int number)
+{
+    dynamic_cast<Behaviour&> (engine.getEngineBehaviour()).audioThreads = number;
 }
 
 juce::File recordingFolder (const te::Edit& edit)

@@ -1,5 +1,6 @@
 #include "SampleTests.h"
 #include "StepLevels.h"
+#include "../Allocations.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <thread>
@@ -33,7 +34,7 @@ TEST_CASE ("replacing a text while a note sounds gives no click and no allocatio
 
         Block block { audio.left.data() + b * 512, audio.right.data() + b * 512, 512 };
         block.events = std::span (&note, b == 0 ? 1 : 0);
-        allocations += allocationsDuring ([&] { device->process (block); });
+        allocations += daw::test::allocationsIn ([&] { device->process (block); });
     }
 
     CHECK (allocations == 0);

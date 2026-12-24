@@ -33,6 +33,10 @@ inline const juce::Identifier deviceFiles { "DAW_FILES" };      // whole paths
 inline const juce::Identifier sensesFingers { "dawMpe" };        // the keyboard gives each note a channel of its own
 inline const juce::Identifier bendRange   { "dawBendRange" };    // semitones
 
+inline const juce::Identifier modulatorType   { "dawModulator" };   // on modulators: which one it is
+inline const juce::Identifier modulatorCurve  { "dawCurve" };       // the cycle of a custom LFO, as text
+inline const juce::Identifier modulatorValues { "dawSteps" };       // the values of steps, as text
+
 inline const juce::Identifier sample      { "dawSample" };       // on devices that play a file: its whole path
 
 // On devices that a preset with several set up, so that they can be replaced and saved together.

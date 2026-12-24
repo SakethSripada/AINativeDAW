@@ -177,9 +177,13 @@ std::string describeAutomation (const Project& p, Ref ref)
         std::vector<te::Plugin*> devices = p.devicesOn (ref);
         for (auto* send : p.sendsOn (ref)) devices.push_back (send);
 
-        for (auto* device : devices)
-            if (const auto more = describeAutomation (p, { Kind::device, Project::numberOf (device->state) }); ! more.empty())
-                text += (text.empty() ? "" : "\n") + more;
+        const auto add = [&] (Ref part)
+        {
+            if (const auto more = describeAutomation (p, part); ! more.empty()) text += (text.empty() ? "" : "\n") + more;
+        };
+
+        for (auto* device : devices) add ({ Kind::device, Project::numberOf (device->state) });
+        for (auto* m : p.modulatorsOn (ref)) add ({ Kind::modulator, Project::numberOf (m->state) });
     }
 
     return text;

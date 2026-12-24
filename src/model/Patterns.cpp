@@ -362,9 +362,9 @@ bool isPlacement (const te::MidiClip& clip)
     return clip.state.hasProperty (ids::patternRef);
 }
 
-std::vector<Ticks> hitsOn (const te::AudioTrack& track)
+std::vector<SongNote> notesOn (const te::AudioTrack& track)
 {
-    std::vector<Ticks> hits;
+    std::vector<SongNote> notes;
 
     for (auto* clip : track.getClips())
     {
@@ -379,10 +379,17 @@ std::vector<Ticks> hitsOn (const te::AudioTrack& track)
         for (const auto& tree : laneFor (pattern, track.itemID))
             if (const auto note = toNote (tree); ! note.mute && ! note.slide && note.start < passLength && plays (note, Project::numberOf (midi->state)))
                 for (auto at = firstPass + note.start; at < end; at += passLength)
-                    if (at >= start) hits.push_back (at);
+                    if (at >= start) notes.push_back ({ at, std::min ({ at + note.length, at - note.start + passLength, end }), note.pitch, note.velocity });
     }
 
-    std::sort (hits.begin(), hits.end());
+    std::ranges::stable_sort (notes, {}, &SongNote::start);
+    return notes;
+}
+
+std::vector<Ticks> hitsOn (const te::AudioTrack& track)
+{
+    std::vector<Ticks> hits;
+    for (auto& note : notesOn (track)) hits.push_back (note.start);
     hits.erase (std::unique (hits.begin(), hits.end()), hits.end());
     return hits;
 }
