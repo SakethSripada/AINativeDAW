@@ -105,7 +105,7 @@ void MainWindow::openDemo()
 
 void MainWindow::saveAsTemplate()
 {
-    ui::askForText (*this, "Name of the template", document->file() != juce::File() ? document->name() : juce::String(), [this] (juce::String name)
+    ui::askForText (*view(), "Name of the template", document->file() != juce::File() ? document->name() : juce::String(), [this] (juce::String name)
     {
         const auto keep = [this, name] (bool mayReplace)
         {

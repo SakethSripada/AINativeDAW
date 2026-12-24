@@ -61,6 +61,12 @@ void DeviceWindow::showSizes()
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withStandardItemHeight (24));
 }
 
+/** Within this window, which lies above the main one. */
+void DeviceWindow::prompt (std::unique_ptr<juce::Component> content, juce::Rectangle<int> screenArea)
+{
+    juce::CallOutBox::launchAsynchronously (std::move (content), getLocalArea (nullptr, screenArea), this);
+}
+
 /** The picker opens in the main window, beside this one, which lies above it. */
 void DeviceWindow::pick (const PickerRequest& request)
 {
