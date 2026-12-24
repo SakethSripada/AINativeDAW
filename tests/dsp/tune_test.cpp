@@ -113,7 +113,7 @@ TEST_CASE ("the pitch settles in three times the retune time", "[dsp][tune]")
     CHECK (std::abs (57.0 - meanOf (pitchesOf (out.left, rate, 0.41, 0.45))) < 0.05);
 }
 
-TEST_CASE ("humanise and flex leave held notes their movement", "[dsp][tune]")
+TEST_CASE ("humanize and flex leave held notes their movement", "[dsp][tune]")
 {
     const SungNote note { .start = 0.1, .length = 1.6, .pitch = 57, .vibratoCents = 40 };
     const auto sung = Singer {}.sing (std::span (&note, 1), 1.8);
@@ -121,7 +121,7 @@ TEST_CASE ("humanise and flex leave held notes their movement", "[dsp][tune]")
     const double plain = movement ({ { "amount", 0 } });
     CHECK (plain == Approx (0.8).margin (0.06));
     CHECK (movement ({ { "retune", 20 } }) < 0.7 * plain);
-    CHECK (movement ({ { "retune", 20 }, { "humanise", 100 } }) > 0.9 * plain);
+    CHECK (movement ({ { "retune", 20 }, { "humanize", 100 } }) > 0.9 * plain);
     CHECK (movement ({ { "retune", 0 }, { "flex", 50 } }) > 0.95 * plain);
 }
 

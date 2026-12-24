@@ -75,7 +75,7 @@ void TuneDevice::applyParameters()
     settings.reference = 12.0 * std::log2 (values[reference] / 440.0);
     settings.retuneSeconds = values[retune] * 0.001;
     settings.amount = values[amount] * 0.01;
-    settings.humanise = values[humanise] * 0.01;
+    settings.humanize = values[humanize] * 0.01;
     settings.flexCents = values[flex];
     settings.vibratoCents = values[vibrato];
     settings.vibratoHz = values[vibratoRate];

@@ -43,7 +43,7 @@ InstrumentView::InstrumentView (std::unique_ptr<ShownDevice> d) : DeviceView (st
 {
     addAndMakeVisible (picker);
     addAndMakeVisible (controls);
-    addKnobs ({ { "dynamics", "Dynamics" }, { "humanise", "Humanise" }, { "start", "Start" }, { "attack", "Attack" }, { "releaseScale", "Release" }, { "tone", "Tone" },
+    addKnobs ({ { "dynamics", "Dynamics" }, { "humanise", "Humanize" }, { "start", "Start" }, { "attack", "Attack" }, { "releaseScale", "Release" }, { "tone", "Tone" },
                 { "vibrato", "Vibrato" }, { "vibratoRate", "Rate" }, { "transpose", "Transpose" }, { "tune", "Tune" }, { "pan", "Pan" }, { "level", "Level" } });
     addChoice ("voiceMode", "Voices");
     addSlider ("glideTime", "Glide");

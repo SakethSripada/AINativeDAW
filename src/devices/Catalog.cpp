@@ -72,7 +72,7 @@ std::vector<DeviceType>& types()
         { "arp", "Arpeggiator", "Plays the notes of held chords one after the other, in time with the song", make<dsp::ArpDevice>, "Notes", "arpeggio pattern sequence note effect midi" },
         { "chord", "Chord", "Turns single notes into chords, also those of the song's key, and strums them", make<dsp::ChordDevice>, "Notes", "chords harmony strum note effect midi" },
         { "scale", "Scale", "Keeps notes in a key and moves them by its steps", make<dsp::ScaleDevice>, "Notes", "key quantize transpose pitch note effect midi" },
-        { "humanise", "Humanise", "Makes timing, velocity and length of notes a little uneven, as if played by hand", make<dsp::HumaniseDevice>, "Notes", "humanize random feel groove velocity chance note effect midi" },
+        { "humanise", "Humanize", "Makes timing, velocity and length of notes a little uneven, as if played by hand", make<dsp::HumaniseDevice>, "Notes", "humanize random feel groove velocity chance note effect midi" },
         { "noteecho", "Note Echo", "Repeats notes in time with the song, softer or at other pitches each time", make<dsp::NoteEchoDevice>, "Notes", "delay repeat ratchet note effect midi" },
         { "eq", "Parametric EQ", "Shapes tone with up to 24 bands, which can also react to level", make<dsp::EqDevice>, "EQ and filter", "equalizer tone low cut high shelf" },
         { "filter", "Filter", "Low-pass, high-pass, comb and vowel filters that can move by themselves", make<dsp::FilterDevice>, "EQ and filter", "lowpass highpass wah vowel sweep" },

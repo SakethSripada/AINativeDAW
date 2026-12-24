@@ -60,7 +60,7 @@ juce::PopupMenu NoteActions::toolsMenu()
         add (chord, juce::String (shape.name.data(), shape.name.size()), "Chords", [&shape] (NoteList& n) { tools::addChords (n, [&] (int pitch) { return chordIntervals (pitch, shape); }); });
 
     for (auto& [name, amount] : { std::pair ("A little", 1), std::pair ("More", 2), std::pair ("Loose", 4) })
-        add (humanise, name, "Humanise", [=, amount = amount] (NoteList& n)
+        add (humanise, name, "Humanize", [=, amount = amount] (NoteList& n)
         {
             // Another number each time, so that doing it again after an undo gives another take.
             const auto seed = (unsigned) juce::Random::getSystemRandom().nextInt (1 << 30);
@@ -68,7 +68,7 @@ juce::PopupMenu NoteActions::toolsMenu()
         });
 
     menu.addSubMenu ("Quantise", quantise);
-    menu.addSubMenu ("Humanise", humanise);
+    menu.addSubMenu ("Humanize", humanise);
     menu.addSeparator();
     menu.addSubMenu ("Chord", chord);
     menu.addSubMenu ("Strum", strum);

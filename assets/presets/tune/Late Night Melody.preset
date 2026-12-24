@@ -3,12 +3,12 @@ category = mix vocal
 character = wide airy
 tags = vocal melodic rap plugg
 macro1 = Snap: tune.retune 80ms..0ms
-macro2 = Width: modulation.mix 0%..60%
+macro2 = Width: modulation.mix 0%..75%
 macro3 = Space: reverb.mix 0%..45%
 
 [tune]
 retune = 14ms
-humanise = 15%
+humanize = 15%
 
 [eq]
 b1.on = On

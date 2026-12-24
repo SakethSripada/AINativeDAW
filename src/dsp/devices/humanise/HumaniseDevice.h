@@ -16,7 +16,7 @@ public:
     HumaniseDevice();
 
     std::string_view id() const override                        { return "humanise"; }
-    std::string_view name() const override                      { return "Humanise"; }
+    std::string_view name() const override                      { return "Humanize"; }
     bool changesNotes() const override                          { return true; }
     std::span<const ParameterInfo> parameters() const override;
 

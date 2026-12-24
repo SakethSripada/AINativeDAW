@@ -182,7 +182,7 @@ TuneView::TuneView (std::unique_ptr<ShownDevice> d) : DeviceView (std::move (d))
     for (auto* id : { "root", "scale", "engine", "range" }) addChoice (id);
     addChoice ("played", "Played notes");
     dynamic_cast<ParameterChoice&> (control ("played")).setLabelWidth (78);
-    addKnobs ({ { "retune", "Retune" }, { "amount", "Amount" }, { "humanise", "Humanise" }, { "flex", "Flex" },
+    addKnobs ({ { "retune", "Retune" }, { "amount", "Amount" }, { "humanize", "Humanize" }, { "flex", "Flex" },
                 { "transpose", "Transpose" }, { "formant", "Formant" }, { "reference", "Reference" }, { "mix", "Mix" },
                 { "vibrato", "Vibrato" }, { "vibratoRate", "Rate" }, { "vibratoDelay", "Delay" }, { "output", "Output" } });
     refresh();
@@ -229,7 +229,7 @@ void TuneView::resized()
     trace.setBounds (area);
 
     addHeading ("Correction", right.removeFromTop (headingHeight));
-    placeKnobs (right.removeFromTop (ParameterKnob::cellHeight), { "retune", "amount", "humanise", "flex" });
+    placeKnobs (right.removeFromTop (ParameterKnob::cellHeight), { "retune", "amount", "humanize", "flex" });
     right.removeFromTop (3);
     addHeading ("Voice and level", right.removeFromTop (headingHeight));
     placeKnobs (right.removeFromTop (ParameterKnob::cellHeight), { "transpose", "formant", "mix", "output" });

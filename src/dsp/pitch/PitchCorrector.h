@@ -18,7 +18,7 @@ public:
         double reference = 0;                           // semitones by which all notes lie above 440 Hz tuning
         double retuneSeconds = 0.02;                    // 0 jumps to the note at once
         double amount = 1;                              // 0 to 1
-        double humanise = 0;                            // 0 to 1: held notes are corrected more slowly
+        double humanize = 0;                            // 0 to 1: held notes are corrected more slowly
         double flexCents = 0;                           // pitches this near to their note are left alone
         double vibratoCents = 0, vibratoHz = 5.5, vibratoDelay = 0.3;
         Played played = Played::anyOctave;

@@ -8,8 +8,8 @@ namespace
 /** A pitch has to pass the middle between two notes by this much before the note changes. */
 constexpr double beyondMiddle = 0.15;
 
-/** Humanise takes over between these ages of a note, in seconds. */
-constexpr double humaniseFrom = 0.2, humaniseTo = 0.5;
+/** Humanize takes over between these ages of a note, in seconds. */
+constexpr double humanizeFrom = 0.2, humanizeTo = 0.5;
 
 double ramp (double x)
 {
@@ -67,7 +67,7 @@ double PitchCorrector::follow (double sung, double seconds, const Settings& s, c
     chosen = note;
     const double error = note - pitch;
     const double wanted = s.amount * error * (s.flexCents > 0 ? ramp ((std::abs (error) * 100.0 - s.flexCents) / 10.0) : 1.0);
-    const double slower = 1.0 + 9.0 * s.humanise * ramp ((age - humaniseFrom) / (humaniseTo - humaniseFrom));
+    const double slower = 1.0 + 9.0 * s.humanize * ramp ((age - humanizeFrom) / (humanizeTo - humanizeFrom));
     correction += (wanted - correction) * onePoleCoefficient (s.retuneSeconds * slower, 1.0 / seconds);
 
     age += seconds;

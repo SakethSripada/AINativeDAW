@@ -9,7 +9,7 @@ enum Parameter
 {
     follow, root, scale,
     firstNote, lastNote = firstNote + 11,
-    played, retune, amount, humanise, flex,
+    played, retune, amount, humanize, flex,
     engine, range, transpose, formant, reference,
     vibrato, vibratoRate, vibratoDelay,
     mix, output, bypass, count
@@ -45,7 +45,7 @@ inline constexpr ParameterInfo table[]
     { "retune", "Retune", 0, 400, 25, Unit::milliseconds, Scale::linear, {},
       "How fast the pitch moves to the note. 0 is the hard, stepped effect; 20 to 60 ms stays natural; more only helps long notes." },
     { "amount", "Amount", 0, 100, 100, Unit::percent, Scale::linear, {}, "How much of the way to the note the pitch moves." },
-    { "humanise", "Humanise", 0, 100, 0, Unit::percent, Scale::linear, {},
+    { "humanize", "Humanize", 0, 100, 0, Unit::percent, Scale::linear, {},
       "Corrects held notes more slowly than short ones, so that their vibrato and small movements stay." },
     { "flex", "Flex", 0, 50, 0, Unit::cents, Scale::linear, {}, "Leaves the pitch alone while it is this close to the note." },
     common::choice ("engine", "Engine", engineNames, naturalEngine,

@@ -4,5 +4,5 @@ character = clean
 tags = vocal pop correction lead
 
 retune = 30ms
-humanise = 40%
+humanize = 40%
 output = 0.1dB

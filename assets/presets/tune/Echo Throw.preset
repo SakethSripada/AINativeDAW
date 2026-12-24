@@ -7,7 +7,7 @@ macro2 = Throw: delay.mix 0%..60%
 
 [tune]
 retune = 15ms
-humanise = 20%
+humanize = 20%
 
 [eq]
 b1.on = On

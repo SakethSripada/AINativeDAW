@@ -8,7 +8,7 @@ macro3 = Space: reverb.mix 0%..45%
 
 [tune]
 retune = 45ms
-humanise = 50%
+humanize = 50%
 
 [eq]
 b1.on = On
