@@ -1,6 +1,6 @@
 #pragma once
 
-#include "dsp/delay/LaneBlock.h"
+#include "dsp/delay/LaneKernel.h"
 #include "dsp/delay/ReverbDecay.h"
 
 namespace daw::dsp
@@ -43,6 +43,7 @@ private:
 
     std::array<std::array<SincDelayLine, numLanes>, numSteps> lines;
     std::array<std::array<float, numLanes>, numSteps> gains {}, gainGoals {};
+    LaneKernels kernels = LaneKernels::fastest();
     float tangent = 0, mixGain = 1, angle = 0, angleGoal = 0;
 };
 }

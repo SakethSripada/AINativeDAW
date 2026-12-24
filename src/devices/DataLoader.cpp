@@ -61,6 +61,7 @@ void DataLoader::Shared::install (std::size_t index, int generation, dsp::DataRe
     if (slot.generation != generation) return;
 
     device->setData (index, std::move (result.data));
+    numLoaded.fetch_add (1, std::memory_order_release);
     slot.error = std::move (error);
     slot.isLoading = false;
     finished.notify_all();

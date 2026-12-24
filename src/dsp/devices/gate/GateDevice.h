@@ -24,6 +24,7 @@ public:
     void setParameter (std::size_t index, float value) override;
     void process (Block&) override;
     int latencySamples() const override                         { return latency; }
+    double settleSeconds() const override                       { return (values[Parameters::hold] + settlingReleases * values[Parameters::release]) * 0.001; }
     bool hasSidechain() const override                          { return true; }
     bool takesNotes() const override                            { return true; }
     std::span<const MeterInfo> meters() const override;

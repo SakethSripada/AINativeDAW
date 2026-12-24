@@ -274,12 +274,13 @@ std::unique_ptr<CanvasDrag> ArrangementCanvas::beginDrag (const juce::MouseEvent
 
     if (hit)
     {
+        const auto selected = workspace.selection.clips();
         if (! workspace.selection.hasClip (hit.block->clip)) workspace.selection.selectClip (hit.block->clip, row->track, hit.block->pattern);
         else { workspace.selection.setTrack (row->track); workspace.selection.setPattern (hit.block->pattern); }
 
         switch (hit.zone)
         {
-            case Zone::body:                        return makeMoveDrag (*this, hit.block->clip, e);
+            case Zone::body:                        return makeMoveDrag (*this, hit.block->clip, e, selected);
             case Zone::start: case Zone::end:       return makeTrimDrag (*this, hit.block->clip, hit.zone == Zone::end);
             case Zone::fadeIn: case Zone::fadeOut:  return makeFadeDrag (*this, hit.block->clip, hit.zone == Zone::fadeOut);
             case Zone::gain:                        return makeGainDrag (*this, hit.block->clip);

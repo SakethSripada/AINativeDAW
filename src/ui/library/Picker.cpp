@@ -28,13 +28,7 @@ Picker::Picker (Workspace& w, LibraryHost h, const PickerRequest& request)
 
     search.setIndents (26, 0);
     search.onTextChange = [this] { searchFor (search.getText()); };
-    search.onReturnKey = [this]
-    {
-        list.takeKeyboard();
-        if (list.chosen() == nullptr) return (void) list.chooseFirst();
-        if (list.canHear()) list.hear(); else addChosen (false);            // there is nothing to wait for
-    };
-    search.onEscapeKey = [this] { if (search.isEmpty()) return close(); search.clear(); list.takeKeyboard(); };
+    search.onEscapeKey = [this] { if (search.isEmpty()) return close(); searchFor ({}); list.takeKeyboard(); };
     search.addKeyListener (&searchKeys);
 
     places.onChoose = [this] (const std::string& id) { search.setText ({}, false); rows.query.files = {}; before.clear(); go (id); };
@@ -298,8 +292,8 @@ void Picker::addInput (const recording::AudioInput& input)
     int track = goal.what() == PickerGoal::What::input ? workspace.selection.track() : 0;
     if (const auto kind = placing::kindOf (workspace, track); track <= 0 || (kind != commands::TrackKind::audio && kind != commands::TrackKind::empty) || workspace.scene.track (track)->isGroup)
     {
-        const int above = workspace.selection.track();
-        const auto done = workspace.run ("Add Voice", "track1 = track.add('Voice'" + (above > 0 ? ", after=" + scripts::nameOf (above) : juce::String()) + ")");
+        const int above = placing::aboveNew (workspace, workspace.selection.track());
+        const auto done = workspace.run ("Add Voice", "track1 = track.add('Voice'" + (above > 0 ? ", after=" + scripts::nameOf (above) : juce::String()) + ")\ntrack1.color = '#" + kindLook ("voice").color.toDisplayString (false) + "'");
         if (! done) return;
         track = done->bindings.at ("track1").number;
     }
@@ -312,7 +306,7 @@ void Picker::addInput (const recording::AudioInput& input)
 
 void Picker::addEmptyTrack()
 {
-    const int above = workspace.selection.track();
+    const int above = placing::aboveNew (workspace, workspace.selection.track());
     const auto name = "Track " + juce::String (workspace.scene.trackList().size() + 1);
     const auto done = adding::run (workspace, "Add track", "track1 = track.add(" + scripts::quoted (name) + (above > 0 ? ", after=" + scripts::nameOf (above) : juce::String()) + ")");
     if (done) close();

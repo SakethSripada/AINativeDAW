@@ -49,7 +49,7 @@ void TrackList::mouseDown (const juce::MouseEvent& e)
     {
         if (! workspace.selection.hasTrack (over.track)) workspace.selectTrack (over.track);
         if (over.part == Part::arm) return showSourceMenu (workspace, over.track);
-        return showTrackMenu (workspace, over.track, [this, track = over.track] { rename (track); });
+        return showTrackMenu (workspace, *this, over.track, [this, track = over.track] { rename (track); });
     }
 
     const auto chosen = trackactions::chosen (workspace, over.track);

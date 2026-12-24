@@ -37,6 +37,16 @@ TEST_CASE ("a search shows sounds of the right kind first", "[catalog]")
     check ("strings", { "strings", "synth" });
 }
 
+TEST_CASE ("a piano comes before the sounds that only have one in their name", "[catalog]")
+{
+    const auto found = Catalog::get().search ("piano");
+    REQUIRE (! found.empty());
+    if (! std::ranges::any_of (found, [] (auto& e) { return e.second == "piano"; })) SKIP ("no sound pack is installed");
+    CHECK (found.front().second == "piano");
+
+    for (auto& e : found) if (e.name == "Thumb Piano") CHECK (e.second == "mallet");
+}
+
 TEST_CASE ("every sound that is shown as playable can play", "[catalog][slow]")
 {
     std::set<std::string> ids;

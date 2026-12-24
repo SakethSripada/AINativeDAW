@@ -46,7 +46,7 @@ Result<std::string> AgentExports::start (const Project& project, const Request& 
     using Level = ExportOptions::Level;
     if (auto s = choose (options.files, request.files, "files", { { "mix", Files::mix }, { "tracks", Files::tracks }, { "both", Files::both } }); ! s) return s.error();
     if (auto s = choose (options.ending, request.ending, "ending", { { "ring", Ending::ring }, { "cut", Ending::cut }, { "loop", Ending::wrap } }); ! s) return s.error();
-    if (auto s = choose (options.level, request.level, "level", { { "mixed", Level::asMixed }, { "full", Level::fullPeak }, { "streaming", Level::streaming } }); ! s) return s.error();
+    if (auto s = choose (options.level, request.level, "level", { { "mixed", Level::asMixed }, { "full", Level::fullPeak }, { "streaming", Level::streaming }, { "headroom", Level::headroom } }); ! s) return s.error();
 
     if (auto status = exporter.start (project, options); ! status) return status.error();
     return "exporting " + nameOf (options.file) + "; exporting() says when it is done";
@@ -58,8 +58,14 @@ std::string AgentExports::status() const
     if (! exporter.latest()) return "nothing is being exported";
     if (! *exporter.latest()) return "the last export failed: " + exporter.latest()->error().message;
 
-    std::string text = "finished";
-    for (auto& file : **exporter.latest()) text += "\n" + nameOf (file);
+    std::string text = "finished, " + juce::String (exporter.seconds(), 1).toStdString() + " s long";
+    for (auto& file : **exporter.latest())
+    {
+        text += "\n" + nameOf (file);
+        for (auto& c : exporter.clipped())
+            if (c.file == file) text += " clips: " + juce::String (c.over, 1).toStdString() + " dB over in " + std::to_string (c.places) + (c.places == 1 ? " place" : " places");
+    }
+    if (! exporter.clipped().empty()) text += "\nexport again with level='headroom' to turn all files down by one amount, to true peaks below -1 dB, or bits=32, which holds everything";
     return text;
 }
 }

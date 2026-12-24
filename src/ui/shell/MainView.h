@@ -75,6 +75,9 @@ public:
     void paint (juce::Graphics& g) override     { g.fillAll (color::ground); }
     void resized() override;
 
+    /** A new song begins with a beat, so its steps come to the front, unless the editors are folded away. */
+    void beginNew();
+
     /** Gives the keyboard to the pane that had it last. */
     void takeFocus()                                    { focus (focused()); }
     View focused() const                                { return lastFocused.front(); }
@@ -141,6 +144,7 @@ private:
     bool performReview (Action);
     void addToMenu (juce::PopupMenu&, const juce::String& name);
     void reviewChanged() override;
+    void showAdded (const commands::Step&);
     void hintChanged() override;
     void sceneChanged (int) override            { hints.lookAgain(); }
     void pluginsChanged() override              { hints.setProgress (pluginStatus (workspace)); }

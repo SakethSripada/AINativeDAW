@@ -196,4 +196,11 @@ void CompressorDevice::processChunk (float* const* audio, const float* const* si
     outputLevel.update (peakOf (audio[0], audio[1], numSamples), numSamples);
     bypass.apply (audio[0], audio[1], numSamples);
 }
+
+double CompressorDevice::settleSeconds() const
+{
+    constexpr float slowestAutomatic = 600;                 // milliseconds, as in Ballistics
+    const float stretch = (int) values[Parameters::style] == Parameters::opto ? 4.0f : 1.0f;
+    return (values[Parameters::hold] + settlingReleases * std::max (slowestAutomatic, values[Parameters::release] * stretch)) * 0.001;
+}
 }

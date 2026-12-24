@@ -10,7 +10,12 @@ void DeviceFace::setPage (Page p, bool shouldGlide)
 
 void DeviceFace::resized()                              { arrange (false); }
 
-void DeviceFace::putComponent (juce::Component& c, juce::Rectangle<int> area)       { placed.emplace_back (&c, area.translated (0, -top())); }
+void DeviceFace::putComponent (juce::Component& c, juce::Rectangle<int> area)
+{
+    const auto place = area.translated (0, -top());
+    if (const auto known = std::ranges::find (placed, &c, &decltype (placed)::value_type::first); known != placed.end()) known->second = place;
+    else placed.emplace_back (&c, place);
+}
 
 void DeviceFace::putKnob (std::string_view id, int centerX, int nameLine, Knob::Size size, int width)
 {
@@ -28,6 +33,17 @@ void DeviceFace::putKnobs (juce::Rectangle<int> row, Knob::Size size, std::initi
         if (! id.empty()) putKnob (id, row.getX() + row.getWidth() * (2 * i + 1) / (2 * count), row.getY(), size, width);
         ++i;
     }
+}
+
+juce::Rectangle<int> DeviceFace::putPair (juce::Component& main, juce::Component& second, juce::Rectangle<int> area, juce::Point<int> sizeOfSecond)
+{
+    constexpr int between = 8;
+    const bool isStacked = area.getHeight() >= 2 * sizeOfSecond.y + between;
+    const auto beside = isStacked ? area.removeFromTop (sizeOfSecond.y) : area.removeFromRight (sizeOfSecond.x);
+    if (isStacked) area.removeFromTop (between); else area.removeFromRight (between);
+    putComponent (main, area);
+    putComponent (second, beside);
+    return beside;
 }
 
 void DeviceFace::putGroup (juce::Rectangle<int> area, const char* title)            { groups.push_back ({ area.translated (0, -top()), title }); }

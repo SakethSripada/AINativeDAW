@@ -197,3 +197,54 @@ TEST_CASE_METHOD (ReviewFixture, "a step that was undone and overtaken stays in 
     CHECK (steps[0].undos + steps[0].redos == 0);
     CHECK (review.describe (steps[0]).joinIntoString ("|").startsWith ("Kick: vol"));
 }
+
+TEST_CASE_METHOD (ReviewFixture, "what an agent adds comes into view, and is only offered while the song plays", "[ui][review]")
+{
+    commands::Session::ScriptOptions options;
+    options.author = "agent";
+    options.label = "More tracks";
+    const auto add = [&]
+    {
+        std::string script;
+        for (int i = 0; i < 20; ++i) script += "track.add('More')\n";
+        script += "last = track.add('Last'); clip.add(last, at=1, len=1bar, notes='C3@1')";
+        REQUIRE (session.run (script, options));
+        for (int i = 0; i < 3; ++i) frame();
+    };
+
+    view->setSize (1600, 1000);
+    auto& song = view->song();
+    REQUIRE (song.viewState().scrollY == 0);
+    for (int i = 0; i < 20; ++i) REQUIRE (session.run ("track.add('Mine')", {}));
+    for (int i = 0; i < 3; ++i) frame();
+    const auto top = song.viewState().scrollY;
+    auto& bar = *find<HintBar> (*view);
+
+    transport.play();
+    add();
+    CHECK (song.viewState().scrollY == top);
+    CHECK (bar.said().endsWith ("Click here to see it"));
+    click (bar, { 100, 10 });
+    for (int i = 0; i < 3; ++i) frame();
+    CHECK (song.viewState().scrollY > top);
+    transport.stop();
+
+    song.reveal (Destination { .track = 1 });
+    for (int i = 0; i < 3; ++i) frame();
+    add();
+    CHECK (song.viewState().scrollY > top);
+    CHECK (bar.said() == "agent: More tracks");
+}
+
+TEST_CASE ("the knobs of a new sound are listed with its track", "[ui][review]")
+{
+    ReviewFixture f ("sound.add('Warm Pad')");
+    REQUIRE (f.review.rows().size() == 1);
+    CHECK (f.review.rows().front().track != 0);
+    CHECK (f.review.rows().front().detail == "Synth added, Reverb added");
+
+    // What was chosen for a new effect is said.
+    ReviewFixture chosen ("d = device.add(t2, 'filter'); d.cutoff = 500Hz");
+    REQUIRE (chosen.review.rows().size() == 1);
+    CHECK (chosen.review.rows().front().detail == "Filter: cutoff 1000 Hz to 500 Hz");
+}

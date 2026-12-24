@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dsp/devices/delay/DelayParameters.h"
+#include "notation/BarMap.h"
 #include "ui/devices/displays/DeviceDisplay.h"
 #include "ui/devices/displays/LevelTrail.h"
 
@@ -22,6 +23,8 @@ public:
     void setHasLabels (bool l)                              { if (std::exchange (hasLabels, l) != l) resized(); }
     bool isLit() const                                      { return lit; }
 
+    /** A place in the song, such as "2.3", that many quarter notes after the start of a bar. */
+    static juce::String placeText (int quarters, const notation::Meter&);
     /** The note length that is nearest to a time. */
     static int nearestNote (double seconds, double tempo);
 
@@ -43,7 +46,9 @@ private:
     float xOf (double seconds) const                        { return left() + (float) (seconds / span()) * (right() - left()); }
     float middle() const                                    { return (float) getHeight() * 0.5f; }
     float yOf (bool isRight) const                          { return middle() + (float) getHeight() * (isRight ? 0.25f : -0.25f); }
-    float radiusOf (float level) const                      { return (float) getHeight() * 0.130f * std::sqrt (juce::jlimit (0.0f, 1.15f, level)); }
+    /** What the balls are measured by: the height, unless it is so high that neighbors would touch. */
+    float measure() const                                   { return juce::jmin ((float) getHeight(), (float) getWidth() * 0.34f); }
+    float radiusOf (float level) const                      { return measure() * 0.130f * std::sqrt (juce::jlimit (0.0f, 1.15f, level)); }
     juce::Colour colorOf (const Ball&) const;
     void build();
 

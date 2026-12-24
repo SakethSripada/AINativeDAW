@@ -57,6 +57,10 @@ Ticks barAtPlayhead (const Workspace&);
     one that does. 0 without one, or if several could be meant. */
 int drumsFor (const Workspace&);
 
+/** The track that a new one goes below when this one is selected. Among drums that is their group, as the clip of
+    a group covers what is in it. */
+int aboveNew (const Workspace&, int track);
+
 int lastDeviceOn (const Workspace&, int channel);
 
 commands::TrackKind kindOf (const Workspace&, int track);

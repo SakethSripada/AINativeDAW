@@ -233,4 +233,12 @@ void EqDevice::writeTap (AudioTap& tap, const Chunk& audio, int numSamples)
 
     tap.write (std::span (frames).first ((std::size_t) numSamples));
 }
+
+double EqDevice::settleSeconds() const
+{
+    float slowest = 0;
+    for (int band = 0; band < eq::numBands; ++band)
+        if (values[eq::indexOf (band, eq::PerBand::dynamicRange)] != 0.0f) slowest = std::max (slowest, values[eq::indexOf (band, eq::PerBand::release)]);
+    return settlingReleases * slowest * 0.001;
+}
 }

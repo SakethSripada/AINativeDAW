@@ -1,7 +1,9 @@
 #include "TrackMenu.h"
+#include "commands/TrackSound.h"
 #include "ui/support/Actions.h"
 #include "ui/support/Prompt.h"
 #include "ui/support/TrackActions.h"
+#include "ui/support/WindowServices.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/Surface.h"
 #include "ui/theme/TrackColors.h"
@@ -124,7 +126,7 @@ void addSwatches (juce::PopupMenu& menu, std::optional<juce::Colour> current, st
     menu.addCustomItem (-1, std::make_unique<Swatches> (current, std::move (choose)), nullptr, "Color");
 }
 
-juce::PopupMenu trackMenu (Workspace& workspace, int number, std::function<void()> rename)
+juce::PopupMenu trackMenu (Workspace& workspace, juce::Component& view, int number, std::function<void()> rename)
 {
     namespace actions = trackactions;
     juce::PopupMenu menu;
@@ -155,6 +157,13 @@ juce::PopupMenu trackMenu (Workspace& workspace, int number, std::function<void(
     menu.addSeparator();
 
     add ("Rename", shortcutText (Action::renameTrack), Icon::pencil, std::move (rename), isOne);
+
+    const auto* track = workspace.session.project().track (number);
+    const bool hasSound = track != nullptr && ! t->isGroup && commands::kindOf (workspace.session.project(), *track) != commands::TrackKind::audio;
+    add ("Change sound...", {}, Icon::none, [from = juce::Component::SafePointer (&view), number]
+    {
+        if (from != nullptr) servicesOf (*from).pick ({ .what = PickerRequest::What::changeSound, .track = number, .from = juce::Rectangle<int>().withPosition (juce::Desktop::getMousePosition()) });
+    }, isOne && hasSound);
     add ("Duplicate", shortcutText (Action::duplicateTrack), Icon::copy, [&workspace, chosen] { actions::duplicate (workspace, chosen); });
     add ("Group", shortcutText (Action::groupTracks), Icon::folder, [&workspace, chosen] { actions::group (workspace, chosen); });
     add ("Ungroup", {}, Icon::none, [&workspace, chosen] { actions::ungroup (workspace, chosen); }, hasGroup);
@@ -175,8 +184,8 @@ juce::PopupMenu trackMenu (Workspace& workspace, int number, std::function<void(
     return menu;
 }
 
-void showTrackMenu (Workspace& workspace, int number, std::function<void()> rename)
+void showTrackMenu (Workspace& workspace, juce::Component& view, int number, std::function<void()> rename)
 {
-    trackMenu (workspace, number, std::move (rename)).showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (200).withStandardItemHeight (24));
+    trackMenu (workspace, view, number, std::move (rename)).showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (200).withStandardItemHeight (24));
 }
 }

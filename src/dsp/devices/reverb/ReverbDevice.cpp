@@ -312,4 +312,19 @@ double ReverbDevice::tailSeconds() const
 
     return predelaySamples (lastTempo) / sampleRate + values[decay] * std::max (1.0f, values[lowDecay]) * 1.2 * Shimmer::lengthening (values[reverb::shimmer] * 0.01);
 }
+
+/** The grains of the shimmer follow each other also through silence, so with it on it doesn't rest. */
+double ReverbDevice::settleSeconds() const          { return values[reverb::shimmer] > 0 ? std::numeric_limits<double>::infinity() : 0; }
+
+void ReverbDevice::skip (int samples)
+{
+    // Its walls go on moving.
+    while (samples > 0)
+    {
+        if (gridPosition == 0) beginGrid();
+        const int count = std::min (gridSize - gridPosition, samples);
+        gridPosition = (gridPosition + count) % gridSize;
+        samples -= count;
+    }
+}
 }

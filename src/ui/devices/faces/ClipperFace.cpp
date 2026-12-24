@@ -19,8 +19,7 @@ void ClipperFace::layOut (Page page, juce::Point<int> size)
     if (page == Page::docked)
     {
         const int more = size.y - 300;
-        putComponent (waves, { 8, 38, size.x - 170, 172 + more });
-        putComponent (curve, { size.x - 154, 38, 146, 172 + more });
+        putPair (waves, curve, { 8, 38, size.x - 16, 172 + more }, { 146, 172 });
         putKnobs ({ 8, 270 + more, 366, 0 }, Knob::Size::medium, { "input", "ceiling", "knee", "link", "mix" });
         put ("levelMatch", { size.x - 98, 226 + more, 90, 22 });
         put ("strict", { size.x - 98, 254 + more, 90, 22 });

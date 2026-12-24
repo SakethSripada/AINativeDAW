@@ -2,6 +2,7 @@
 
 #include "DemoSong.h"
 #include "UiFixture.h"
+#include "library/KeptSounds.h"
 #include "library/SoundLibrary.h"
 
 namespace daw::test

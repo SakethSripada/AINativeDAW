@@ -68,21 +68,11 @@ void Diffuser::process (LaneBlock& block, GridSpan span, const Lengths& now, con
             const float gain = gains[s][i] * mixGain;
             const float* a = line.run (now[s][i] + span.count - 1);
 
-            if (fade.active)
-            {
-                const float* b = line.run (next[s][i] + span.count - 1);
-
-                for (int n = 0; n < span.count; ++n)
-                    lane[(std::size_t) n] = gain * (a[n] + fade.weight (span.offset + n) * (b[n] - a[n]));
-            }
-            else
-            {
-                for (int n = 0; n < span.count; ++n)
-                    lane[(std::size_t) n] = gain * a[n];
-            }
+            const float* b = fade.active ? line.run (next[s][i] + span.count - 1) : a;
+            kernels.crossfade (lane.data(), a, b, gain, fade.weight (span.offset), fade.step, span.count);
         }
 
-        rotateLanes (block, span.count, tangent);
+        kernels.rotate (block, span.count, tangent);
     }
 }
 }

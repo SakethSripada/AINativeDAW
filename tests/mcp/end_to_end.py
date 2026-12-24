@@ -141,7 +141,7 @@ def test_export(address):
         while "% done" in (status := client.call("act", script="exporting()")) and time.time() < deadline:
             time.sleep(0.1)
         finished, *files = status.split("\n")
-        assert finished == "finished" and [os.path.normpath(f) for f in files] == [os.path.normpath(folder + f) for f in ("/Beat.wav", "/Beat tracks/01 Bass.wav")], status
+        assert finished == "finished, 2.0 s long" and [os.path.normpath(f) for f in files] == [os.path.normpath(folder + f) for f in ("/Beat.wav", "/Beat tracks/01 Bass.wav")], status
         assert os.path.getsize(folder + "/Beat.wav") > 44100 * 6 * 60 / 140 * 4 - 10
         expect("can't replace files", client.call("act", fails=True, script="export('Beat.wav')"))
         client.close()

@@ -276,7 +276,7 @@ void MixerStrip::mouseDown (const juce::MouseEvent& e)
         }
         else if (! isMaster())
         {
-            showTrackMenu (workspace, channel, [safe = juce::Component::SafePointer (this)] { if (safe != nullptr) safe->rename(); });
+            showTrackMenu (workspace, *this, channel, [safe = juce::Component::SafePointer (this)] { if (safe != nullptr) safe->rename(); });
         }
 
         return;

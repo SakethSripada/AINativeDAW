@@ -121,6 +121,31 @@ TEST_CASE ("the picker is worked with the keyboard alone, and the song hears non
     CHECK (f.numTracks() == tracks + 2);
 }
 
+TEST_CASE ("Enter in the search adds what is chosen, and Escape brings the whole list back", "[ui][picker]")
+{
+    LibraryFixture f;
+    const auto tracks = f.numTracks();
+    auto& picker = f.pick ({ .what = What::sound });
+    const auto place = picker.kinds().chosen();
+    auto& search = picker.searchField();
+    const auto press = [&] (const juce::KeyPress& key) { return picker.pressInSearch (key); };
+
+    search.setText ("Glass Bell", false);                   // typed, and the message about it is still on its way
+    CHECK (press (juce::KeyPress (juce::KeyPress::returnKey, juce::ModifierKeys::shiftModifier, 0)));
+    REQUIRE (f.numTracks() == tracks + 1);
+    CHECK (toJuce (commands::soundOf (f.session.project(), *f.session.project().track (f.w().selection.track()))->name) == "Glass Bell");
+
+    search.onEscapeKey();
+    CHECK (search.isEmpty());
+    CHECK (picker.kinds().chosen() == place);
+    CHECK (picker.sounds().chosen() != nullptr);
+
+    picker.searchFor ("Glass Bell");
+    CHECK (press (enter));
+    CHECK (f.numTracks() == tracks + 2);
+    CHECK (f.view->picker() == nullptr);
+}
+
 TEST_CASE ("a search goes through all kinds but offers nothing that can't be added here", "[ui][picker]")
 {
     LibraryFixture f;
@@ -342,6 +367,35 @@ TEST_CASE ("the inputs are listed with their levels, and one becomes a track to 
     picker.addChosen (false);
     CHECK (f.numTracks() == before + 1);
     CHECK (f.w().scene.track (f.w().selection.track())->name == "Voice");
+
+    // Its editor waits for a recording instead of asking for a sound.
+    auto& notes = f.in<NotesView>();
+    CHECK (notes.recordPanel().isVisible());
+    CHECK_FALSE (notes.audioView().isVisible());
+    f.w().selectTrack (1);
+    CHECK_FALSE (notes.recordPanel().isVisible());
+}
+
+TEST_CASE ("a microphone or an empty track that is added while a drum is selected goes below all drums", "[ui][picker]")
+{
+    Beat f;
+    for (const bool isInput : { true, false })
+    {
+        f.w().selectTrack (f.kick);
+        auto& picker = f.pick ({ .what = What::sound });
+        if (isInput)
+        {
+            picker.kinds().choose ("record");
+            picker.inputs().show ({ { "in 1", "Microphone" } });
+        }
+        else picker.kinds().choose ("empty");
+        picker.addChosen (false);
+
+        const auto* added = f.w().scene.track (f.w().selection.track());
+        REQUIRE (added != nullptr);
+        CHECK (added->number != f.kick);
+        CHECK (added->parent == 0);
+    }
 }
 
 TEST_CASE ("things dragged from the picker land in the song under it", "[ui][picker]")

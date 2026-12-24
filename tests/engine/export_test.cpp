@@ -165,6 +165,129 @@ TEST_CASE_METHOD (Fixture, "the mix can be brought to full or streaming level", 
     CHECK (meter.integrated() < -13.7f);
 }
 
+TEST_CASE_METHOD (Fixture, "an export says what it had to cut off, and can keep below it", "[export]")
+{
+    // Two hits at half scale, 6 dB up, and as much again by the fader of the master.
+    run (hit ("k", "Kick", 0.5f, 4410) + "clip.add(k, at=2, len=1bar, notes='1')\nu = device.add(master, 'utility'); u.gain = 8.3206dB");
+    auto options = optionsFor ("over.wav");
+    const auto exported = [&]
+    {
+        auto job = Export::create (session.project(), options);
+        REQUIRE (job);
+        REQUIRE ((*job)->renderNow());
+        return std::move (*job);
+    };
+
+    for (int bits : { 16, 24 })
+    {
+        options.bitDepth = bits;
+        const auto job = exported();
+        REQUIRE (job->clipped().size() == 1);
+        CHECK (job->clipped()[0].file == options.file);
+        CHECK (job->clipped()[0].over == Approx (2.3f).margin (0.1));
+        CHECK (job->clipped()[0].places == 2);
+        CHECK (job->seconds() == Approx (load (options.file).getNumSamples() / 48000.0));
+    }
+
+    options.level = ExportOptions::Level::headroom;
+    CHECK (exported()->clipped().empty());
+    CHECK (juce::Decibels::gainToDecibels (load (options.file).getMagnitude (0, 0, bar)) == Approx (-1.0f).margin (0.1));
+
+    options.level = ExportOptions::Level::asMixed;
+    options.bitDepth = 32;
+    CHECK (exported()->clipped().empty());
+    CHECK (load (options.file).getMagnitude (0, 0, bar) > 1.2f);
+
+    // What is quiet enough stays as it is.
+    run (session.project().devicesOn ({ Kind::master }).empty() ? "" : Ref { Kind::device, Project::numberOf (session.project().devicesOn ({ Kind::master })[0]->state) }.toString() + ".gain = -6.0206dB");
+    options.level = ExportOptions::Level::headroom;
+    CHECK (exported()->clipped().empty());
+    CHECK (load (options.file).getMagnitude (0, 0, bar) == Approx (0.25f).margin (0.01));
+
+    // A track by itself can clip where the mix doesn't.
+    run ("v = device.add(t1, 'utility'); v.gain = 9dB; master.vol = -20");
+    options.level = ExportOptions::Level::asMixed;
+    options.bitDepth = 24;
+    options.files = ExportOptions::Files::both;
+    const auto both = exported();
+    REQUIRE (both->clipped().size() == 1);
+    CHECK (both->clipped()[0].file == both->files()[1]);
+    CHECK (both->progress() == Approx (1.0f));
+}
+
+TEST_CASE_METHOD (Fixture, "peaks between the samples count, and are kept below too", "[export]")
+{
+    // A sine at a quarter of the sample rate, whose samples all miss its top by 3 dB.
+    const auto file = folder.getChildFile ("between.wav");
+    std::vector<float> samples (96000);
+    for (std::size_t i = 0; i < samples.size(); ++i) samples[i] = 0.8f * (i % 4 < 2 ? 1.0f : -1.0f);
+    test::writeAudio (file, samples);
+    run ("t = track.add('Sine'); audio.add(t, '" + file.getFullPathName().toStdString() + "', at=1)");
+    auto options = optionsFor ("between-out.wav");
+    options.sampleRate = 44100;                         // as in the file, so that the samples stay where they are
+    options.range = { 0, notation::ticksPerBeat };
+    options.ending = ExportOptions::Ending::cut;
+
+    const auto exported = [&]
+    {
+        auto job = Export::create (session.project(), options);
+        REQUIRE (job);
+        REQUIRE ((*job)->renderNow());
+        return std::move (*job);
+    };
+
+    const auto job = exported();
+    CHECK (load (options.file).getMagnitude (0, 5000, 5000) < 0.9f);
+    REQUIRE (job->clipped().size() == 1);
+    CHECK (job->clipped()[0].over == Approx (20 * std::log10 (0.8 * std::sqrt (2.0))).margin (0.1));
+    CHECK (job->clipped()[0].places == 1);
+
+    options.level = ExportOptions::Level::headroom;
+    CHECK (exported()->clipped().empty());
+    const auto reading = rendered::measure (options.file);
+    REQUIRE (reading);
+    CHECK (juce::Decibels::gainToDecibels (reading->peak) == Approx (-1.0f).margin (0.1));
+}
+
+TEST_CASE_METHOD (Fixture, "the mix without its tracks is silence, also when all are turned down", "[export]")
+{
+    run ("song.tempo = 120\n"
+         "a = track.add('Keys'); device.add(a, 'wavetable'); clip.add(a, at=1, len=2bar, notes='C3@1:2 E3@3:2 | G3@1:2 C4@3:2')\n"
+         "b = track.add('Bass'); device.add(b, 'bass808'); clip.add(b, at=1, len=2bar, notes='C2@1:1 C2@3:1 | G1@1:2')\n"
+         "c = track.add('Kick'); device.add(c, 'drum', preset='Clean Kick'); clip.add(c, at=1, len=2bar, notes='1 2 3 4 | 1 2 3 4')\n"
+         "g = track.group('Low', [b, c]); g.vol = -3; g.pan = 10; device.add(g, 'eq')\n"
+         "r = track.add('Room'); device.add(r, 'reverb'); e = track.add('Echo'); device.add(e, 'delay')\n"
+         "send.add(a, to=r, level=-6); send.add(b, to=r, level=-12); send.add(g, to=e, level=-9); send.add(r, to=e, level=-12, pre=on)\n"
+         "a.vol = 2; a.pan = -30; c.vol = 6");
+
+    auto options = optionsFor ("song.wav");
+    options.files = ExportOptions::Files::both;
+    options.bitDepth = 24;
+    options.ending = ExportOptions::Ending::ring;
+
+    for (auto level : { ExportOptions::Level::headroom, ExportOptions::Level::asMixed })
+    {
+        INFO ((int) level);
+        options.level = level;
+        options.bitDepth = level == ExportOptions::Level::asMixed ? 32 : 24;        // which cuts nothing off
+        const auto files = render (options);
+        REQUIRE (files.size() == 6);
+        auto left = load (files[0]);
+        const float loudness = left.getMagnitude (0, left.getNumSamples());
+        CHECK (loudness > 0.2f);
+
+        for (std::size_t i = 1; i < files.size(); ++i)
+        {
+            const auto track = load (files[i]);
+            CHECK (track.getMagnitude (0, track.getNumSamples()) > 0.001f);
+            REQUIRE (track.getNumSamples() == left.getNumSamples());
+            for (int c = 0; c < 2; ++c) left.addFrom (c, 0, track, c, 0, left.getNumSamples(), -1.0f);
+        }
+
+        CHECK (juce::Decibels::gainToDecibels (left.getMagnitude (0, left.getNumSamples()) / loudness) < -90.0f);
+    }
+}
+
 TEST_CASE_METHOD (Fixture, "a canceled export leaves nothing behind", "[export]")
 {
     run (hit ("k", "Kick", 0.5f, 44100));

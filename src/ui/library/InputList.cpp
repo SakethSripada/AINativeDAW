@@ -3,11 +3,6 @@
 
 namespace daw::ui
 {
-namespace
-{
-constexpr float silence = -60.0f, fallPerSecond = 40.0f, isHeard = -40.0f;
-}
-
 InputList::InputList (Workspace& w) : workspace (w)
 {
     addChildComponent (empty);
@@ -35,7 +30,7 @@ void InputList::close()
 void InputList::show (std::vector<recording::AudioInput> all)
 {
     inputs = std::move (all);
-    levels.assign (inputs.size(), silence);
+    levels.assign (inputs.size(), {});
     selected = inputs.empty() ? -1 : 0;
     empty.setVisible (false);
 
@@ -60,9 +55,7 @@ void InputList::choose (int row)
 
 void InputList::setLevel (int row, float gain)
 {
-    auto& shown = levels[(std::size_t) row];
-    const float now = std::max (shown, juce::Decibels::gainToDecibels (gain, silence));
-    if (std::exchange (shown, now) != now) repaint (meterArea (row).expanded (90, 8));
+    if (levels[(std::size_t) row].rise (gain)) repaint (meterArea (row).expanded (90, 8));
 }
 
 void InputList::frame (double seconds)
@@ -71,7 +64,7 @@ void InputList::frame (double seconds)
     if (! isOpen || inputs.empty() || ! isShowing()) return;
 
     for (std::size_t i = 0; i < levels.size(); ++i)
-        if (levels[i] > silence) { levels[i] = std::max (silence, levels[i] - passed * fallPerSecond); repaint (meterArea ((int) i).expanded (90, 8)); }
+        if (levels[i].fall (passed)) repaint (meterArea ((int) i).expanded (90, 8));
 
     const auto now = workspace.recording.audioLevels();
     for (std::size_t i = 0; i < inputs.size(); ++i) if (const auto level = now.find (inputs[i].id); level != now.end()) setLevel ((int) i, level->second);
@@ -89,22 +82,20 @@ void InputList::paint (juce::Graphics& g)
     for (int i = 0; i < (int) inputs.size(); ++i)
     {
         const auto plate = rowArea (i).reduced (4, 2);
-        const float level = levels[(std::size_t) i];
+        const auto& level = levels[(std::size_t) i];
         if (i == selected) drawRaised (g, plate.toFloat(), shade::row, size::radiusControl);
 
         auto area = plate.reduced (10, 0);
-        g.setColour (level > isHeard ? color::record : color::text2);
+        g.setColour (level.isHeard() ? color::record : color::text2);
         drawIcon (g, Icon::mic, area.removeFromLeft (18).toFloat(), 16.0f);
         area.removeFromLeft (8);
         const auto meter = meterArea (i);
-        const auto word = level > -1.0f ? "Too loud" : level > isHeard ? "Signal" : "";
-        g.setColour (level > -1.0f ? color::meterHigh : color::text2);
-        drawText (g, word, TextStyle::small, meter.withX (meter.getX() - 64).withWidth (56).expanded (0, 6), juce::Justification::centredRight);
+        g.setColour (level.isTooLoud() ? color::meterHigh : color::text2);
+        drawText (g, level.word(), TextStyle::small, meter.withX (meter.getX() - 64).withWidth (56).expanded (0, 6), juce::Justification::centredRight);
         g.setColour (color::text);
         drawText (g, inputs[(std::size_t) i].name, i == selected ? TextStyle::strong : TextStyle::body, area.withRight (meter.getX() - 68));
 
-        fillRounded (g, meter.toFloat(), color::deep, 4.0f);
-        if (level > silence) fillRounded (g, meter.toFloat().withWidth (juce::jmax (8.0f, (float) meter.getWidth() * (1.0f - level / silence))), level > -1.0f ? color::meterHigh : level > -9.0f ? color::meterMid : color::meterLow, 4.0f);
+        level.paint (g, meter);
     }
 }
 

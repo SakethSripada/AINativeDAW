@@ -111,6 +111,16 @@ TEST_CASE ("a file that is added is shown as what it is, and heard without a cli
     CHECK (loudest (f.session.project()) > 0.1f);
 }
 
+TEST_CASE ("a track that is added leaves no clip of another selected", "[ui][open]")
+{
+    Opened ui { "a = track.add('Keys')\ndevice.add(a, 'wavetable')\nclip.add(a, at=1, len=1bar, notes='C4: 1')\n" };
+    ui.state().open ({ .track = 1, .clip = 1 });
+    REQUIRE (ui.state().selection.clips().size() == 1);
+    ui.add ("b = track.add('Bass')\ndevice.add(b, 'bass808')");
+    CHECK (ui.state().selection.track() == 2);
+    CHECK (ui.state().selection.clips().empty());
+}
+
 TEST_CASE ("undo after adding gives the exact state before", "[ui][open]")
 {
     Opened f ("k = track.add('Keys'); device.add(k, 'wavetable'); clip.add(k, at=1, len=4bar, notes='C4@1')");

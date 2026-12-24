@@ -1,5 +1,6 @@
 #include "LimiterDevice.h"
 #include "dsp/core/Denormals.h"
+#include <limits>
 
 namespace daw::dsp
 {
@@ -241,5 +242,14 @@ void LimiterDevice::matchLoudness (float* left, float* right, int numSamples, bo
 
     if (isOn && isUpdated && std::min (in, out) > -70.0f)
         matchGain.setTarget (std::min (1.0f, dbToGain (in - out)));
+}
+
+double LimiterDevice::settleSeconds() const
+{
+    // Its loudness meters keep a rhythm that a rest would shift, and the gain that matches loudness follows them.
+    if (values[Parameters::matchLoudness] >= 0.5f) return std::numeric_limits<double>::infinity();
+
+    constexpr float slowestAutomatic = 400;                 // milliseconds, as in PeakLimiter
+    return settlingReleases * std::max (slowestAutomatic, values[Parameters::release]) * 0.001;
 }
 }

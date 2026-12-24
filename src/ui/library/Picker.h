@@ -45,6 +45,9 @@ public:
     void close();
     void takeKeyboard();
 
+    /** Before the search field gets a key. True if it was for the list. */
+    bool pressInSearch (const juce::KeyPress&);
+
     /** Out of sight and out of the way of the mouse, while something from here is dragged into the song. */
     void setAside (bool);
     bool hitTest (int, int) override    { return ! isAside; }
@@ -88,7 +91,6 @@ private:
     } searchKeys { *this };
 
     bool showsInputs() const                        { return places.chosen() == record; }
-    bool pressInSearch (const juce::KeyPress&);
     void listPlaces();
     void go (const std::string& place);
     void relist();

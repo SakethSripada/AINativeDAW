@@ -62,6 +62,20 @@ TEST_CASE ("the saturator shows the sound while it plays, and a tone while it do
     CHECK (wave.peakBefore() == Approx (tone));
 }
 
+TEST_CASE ("noise is drawn as columns, and a tone as a line", "[ui][devices][faces][saturator]")
+{
+    FaceBench b ("saturator");
+    auto& wave = b.display<HeatedWave>();
+    CHECK_FALSE (wave.hasColumns());
+    b.prepare();
+    b.frame->refresh();
+    b.transport.play();
+    b.playTone (0.5f, 12, {}, 2.1f);                        // sixteen thousand times a second
+    CHECK (wave.hasColumns());
+    b.playTone (0.5f, 12);
+    CHECK_FALSE (wave.hasColumns());
+}
+
 TEST_CASE ("ceiling and drive are set in the wave and at the curve", "[ui][devices][faces][saturator]")
 {
     FaceBench b ("saturator");

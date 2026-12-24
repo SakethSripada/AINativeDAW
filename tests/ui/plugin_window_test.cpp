@@ -153,7 +153,7 @@ TEST_CASE_METHOD (Hosted, "several plugins' windows don't hide each other, and s
     CHECK (second->isVisible());
 }
 
-TEST_CASE ("the picker isn't covered by a plugin's window, and adds a plugin with one key", "[ui][plugins][picker]")
+TEST_CASE ("the picker isn't covered by a plugin's window, and the window of what it adds covers no other", "[ui][plugins][picker]")
 {
     if (! hasScreen()) SKIP ("needs a screen");
     test::LibraryFixture f;
@@ -170,7 +170,7 @@ TEST_CASE ("the picker isn't covered by a plugin's window, and adds a plugin wit
     picker.searchFor ("test plug");
     REQUIRE (picker.sounds().chosen() != nullptr);
     REQUIRE_FALSE (picker.sounds().canHear());
-    picker.searchField().onReturnKey();
+    CHECK (picker.keyPressed (juce::KeyPress (juce::KeyPress::returnKey)));
     CHECK (f.view->picker() == nullptr);
     CHECK (f.session.project().device (2) != nullptr);
     CHECK (window->isVisible());

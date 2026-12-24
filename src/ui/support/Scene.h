@@ -31,6 +31,7 @@ struct TrackItem
     bool isSoloSafe = false;                                // heard whatever is soloed, as a shared reverb is
     bool isSilenced = false;                                // because another track is soloed
     juce::String name;
+    std::string soundKind;                                  // "keys", see library/SoundKinds.h; empty for a group and without an instrument
     juce::Colour color;
     double volume = 0.0, pan = 0.0, width = 100.0;          // of the stereo image, in percent
     bool isDrums = false;                                   // a drum, or a group with nothing but drums in it

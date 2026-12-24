@@ -1,3 +1,4 @@
+#include "model/Ids.h"
 #include "commands/DrumLanes.h"
 #include "commands/ReadyPatternCommands.h"
 #include "commands/SessionFixture.h"
@@ -343,6 +344,7 @@ TEST_CASE_METHOD (SessionFixture, "what a ready pattern can't follow is said", "
 {
     run ("song.meter = '3/4'");
     CHECK (contains (run ("pattern.use('House Beat')").notices.at (0), "4/4"));
-    run ("song.meter = '4/4'; song.key = 'C pentatonic'");
+    run ("song.meter = '4/4'");
+    session.project().edit().state.getChildWithName (ids::project).setProperty ("key", "C pentatonic", nullptr);     // as an older project can have it
     CHECK (contains (run ("pattern.use('House Melody')").notices.at (0), "stays in Cm"));
 }

@@ -38,6 +38,24 @@ struct Fixture : test::SessionFixture
 };
 }
 
+TEST_CASE_METHOD (Fixture, "clips that are called like their track are renamed with it, and others aren't", "[tracks]")
+{
+    run ("a = track.add('Lead'); clip.add(a, at=1, notes='C4@1'); clip.add(a, at=2, notes='C4@1'); clip.add(a, at=3, notes='C4@1', name='Solo'); clip.add(a, at=4, notes='C4@1', name='Lead line')\n"
+         "b = track.add('Bass'); clip.add(b, at=1, notes='C2@1', name='Lead 7')");
+    const auto names = [&]
+    {
+        std::vector<std::string> list;
+        for (int i = 1; i <= 5; ++i) list.push_back (session.project().nameOf ({ Kind::pattern, i }));
+        return list;
+    };
+    const auto before = names();
+    CHECK (before == std::vector<std::string> { "Lead", "Lead 2", "Solo", "Lead line", "Lead 7" });
+    run ("t1.name = 'Flute'");
+    CHECK (names() == std::vector<std::string> { "Flute", "Flute 2", "Solo", "Lead line", "Lead 7" });
+    REQUIRE (session.undo());
+    CHECK (names() == before);
+}
+
 TEST_CASE_METHOD (Fixture, "isolating a track gives back exactly the solos there were", "[tracks]")
 {
     run ("a = track.add('A'); b = track.add('B'); c = track.add('C'); a.solo = on; b.solo = on");

@@ -22,6 +22,7 @@ public:
     void reset() override;
     void setParameter (std::size_t index, float value) override;
     void process (Block&) override;
+    double settleSeconds() const override                       { return 0; }
     double tailSeconds() const override                         { return tail.load (std::memory_order_relaxed); }
 
 private:

@@ -23,6 +23,8 @@ EqBandCard::EqBandCard (ShownDevice& d, int b) : ControlGroup (d), band (b), typ
     dynamic_cast<ParameterChoice&> (control (idOf ("detector"))).setLabelWidth (44);
     addChildComponent (typeMenu);
     addChildComponent (sidechain);
+    sidechain.setSwitch (idOf ("detector"), (int) dsp::eq::DetectorSource::band, (int) dsp::eq::DetectorSource::external);
+    sidechain.setReasonWhenDisabled ("Turn Reacts first, so that the band has something to follow");
     refresh();
 }
 
@@ -71,6 +73,7 @@ void EqBandCard::refresh()
     setUsed (idOf ("gain"), hasGain (type));
     setUsed (idOf ("slope"), isCut);
     setUsed (idOf ("dynamicRange"), canReact);
+    sidechain.setEnabled (reacts);
     setUsed (idOf ("threshold"), reacts && ! device.isOn (idOf ("autoThreshold")));
     for (auto* p : { "autoThreshold", "attack", "release", "detector" }) setUsed (idOf (p), reacts);
 
@@ -118,13 +121,15 @@ void EqBandCard::resized()
 {
     for (auto& c : all()) c->setVisible (false);
     typeMenu.setVisible (page == Page::docked);
-    sidechain.setVisible (page == Page::full && isExternal);
+    sidechain.setVisible (page == Page::docked || (page == Page::full && isExternal));
+    sidechain.setWords ({}, page == Page::docked ? "This track" : "Choose a track");
     constexpr std::array main { "freq", "gain", "q", "dynamicRange" };
 
     if (page == Page::docked)
     {
         typeMenu.setBounds (8, 40, 104, 22);
         for (int i = 0; i < 4; ++i) showKnob (main[(std::size_t) i], 151 + i * 70, 53, 70);
+        sidechain.setBounds (400, 36, 140, 22);
     }
     else if (page == Page::simple)
     {
@@ -170,7 +175,11 @@ void EqBandCard::paint (juce::Graphics& g)
     drawText (g, juce::String (band + 1), TextStyle::smallStrong, juce::Rectangle<int> (24, 18).withCentre (badge), juce::Justification::centred);
     g.setColour (color::text);
     drawText (g, zone, page == Page::docked ? TextStyle::strong : TextStyle::title, { badge.x + 16, badge.y - 10, 104, 20 });
-    if (page == Page::docked) return;
+    if (page == Page::docked)
+    {
+        g.setColour (sidechain.isEnabled() ? color::text2 : color::textOff);
+        return drawText (g, "Reacts to", TextStyle::small, sidechain.getBounds().translated (0, -20));
+    }
 
     g.setColour (color::text2);
     drawText (g, effect, TextStyle::small, { 14, 35, 140, 14 });

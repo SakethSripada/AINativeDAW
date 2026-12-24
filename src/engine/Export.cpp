@@ -148,30 +148,85 @@ Status Export::renderNow()
 
     if (needsMix)
     {
-        auto mix = spec;
-        mix.normalise = options.level == ExportOptions::Level::fullPeak;
-        mix.normaliseByLUFS = options.level == ExportOptions::Level::streaming;
-        mix.normaliseToLevelDb = mix.normalise ? ExportOptions::peakDecibels : ExportOptions::streamingLoudness;
-        mix.truePeakCeilingDb = ExportOptions::streamingPeak;
-
-        const juce::TemporaryFile temporary (options.file);
-        if (const auto rendered = render (mix, temporary.getFile()); ! rendered) return rendered.error();
-
-        if (options.ending == ExportOptions::Ending::ring)
-        {
-            const std::unique_ptr<juce::AudioFormatReader> reader (writerFor (copy->edit().engine, spec.format).createReaderFor (temporary.getFile().createInputStream().release(), true));
-            if (reader == nullptr) return Error { temporary.getFile().getFullPathName().toStdString() + " could not be read back" };
-            range = { range.getStart(), te::TimeDuration::fromSeconds ((double) reader->lengthInSamples / reader->sampleRate) };
-        }
-
-        if (wantsMix)
-        {
-            if (! temporary.overwriteTargetFileWithTemporary()) return Error { options.file.getFullPathName().toStdString() + " could not be written" };
-            written.push_back (options.file);
-        }
+        using Level = ExportOptions::Level;
+        const bool isLeveled = wantsMix && (options.level == Level::fullPeak || options.level == Level::streaming);
+        const auto status = isLeveled ? renderLeveled (spec) : renderPlain (spec, wantsMix ? options.file : juce::File());
+        if (! status) return status;
+        if (options.ending == ExportOptions::Ending::ring) range = { range.getStart(), te::TimeDuration::fromSeconds (length) };
     }
 
-    return wantsTracks ? renderTracks (range) : Status (Ok {});
+    if (wantsTracks)
+        if (auto status = renderTracks (range); ! status) return status;
+
+    return writeWaiting();
+}
+
+/** A mix whose level is part of rendering it. */
+Status Export::renderLeveled (te::RenderSpecification mix)
+{
+    mix.normalise = options.level == ExportOptions::Level::fullPeak;
+    mix.normaliseByLUFS = ! mix.normalise;
+    mix.normaliseToLevelDb = mix.normalise ? ExportOptions::peakDecibels : ExportOptions::streamingLoudness;
+    mix.truePeakCeilingDb = ExportOptions::streamingPeak;
+
+    const juce::TemporaryFile temporary (options.file);
+    if (const auto done = render (mix, temporary.getFile()); ! done) return done.error();
+
+    {
+        const std::unique_ptr<juce::AudioFormatReader> reader (writerFor (copy->edit().engine, mix.format).createReaderFor (temporary.getFile().createInputStream().release(), true));
+        if (reader == nullptr) return Error { temporary.getFile().getFullPathName().toStdString() + " could not be read back" };
+        length = (double) reader->lengthInSamples / reader->sampleRate;
+    }
+
+    if (! temporary.overwriteTargetFileWithTemporary()) return Error { options.file.getFullPathName().toStdString() + " could not be written" };
+    written.push_back (options.file);
+    return Ok {};
+}
+
+/** Renders without cutting anything off, and then writes the file. For one amount that fits all of them, files
+    wait until the last has been measured. Without a destination, only the length is wanted. */
+Status Export::renderPlain (te::RenderSpecification spec, const juce::File& destination, te::Track* only)
+{
+    spec.format = te::RenderFormat::wav;
+    spec.bitDepth = 32;
+    spec.dither = false;
+
+    auto audio = std::make_unique<juce::TemporaryFile> (options.file.withFileExtension (".wav"));
+    const auto loudest = render (spec, audio->getFile(), only);
+    if (! loudest) return loudest.error();
+
+    constexpr float silence = 0.0001f;      // Tracktion reports no less than this
+    if (only != nullptr && *loudest <= silence) return Ok {};
+
+    const auto reading = rendered::measure (audio->getFile());
+    if (! reading) return reading.error();
+    length = reading->seconds;
+    if (destination == juce::File()) return Ok {};
+
+    waiting.push_back ({ std::move (audio), destination, *reading });
+    return options.level == ExportOptions::Level::headroom ? Status (Ok {}) : writeWaiting();
+}
+
+/** All by the same amount, so that tracks still add up to the mix. */
+Status Export::writeWaiting()
+{
+    const bool keepsHeadroom = options.level == ExportOptions::Level::headroom;
+    float gain = 1;
+    if (keepsHeadroom) for (auto& w : waiting) gain = std::min (gain, juce::Decibels::decibelsToGain (ExportOptions::headroomPeak) / std::max (w.reading.peak, 1.0e-6f));
+
+    for (auto& w : waiting)
+    {
+        if (isCanceled) return canceled;
+        if (auto status = rendered::write (w.audio->getFile(), w.destination, writerFor (copy->edit().engine, *formatFor (options.file)), options.bitDepth, gain); ! status) return status;
+        w.audio.reset();
+        written.push_back (w.destination);
+
+        const float over = juce::Decibels::gainToDecibels (w.reading.peak);
+        if (! keepsHeadroom && options.bitDepth < 32 && over >= 0.05f) clippings.push_back ({ w.destination, over, w.reading.places });
+    }
+
+    waiting.clear();
+    return Ok {};
 }
 
 Status Export::renderTracks (te::TimeRange range)
@@ -188,26 +243,18 @@ Status Export::renderTracks (te::TimeRange range)
     const auto tracks = audibleTracks();
     const auto digits = juce::String (tracks.size()).length();
     int number = 0;
+    auto status = Status (Ok {});
 
     for (auto* track : tracks)
     {
         const auto name = juce::String (++number).paddedLeft ('0', juce::jmax (2, digits)) + " " + juce::File::createLegalFileName (track->getName());
-        const auto file = folder.getChildFile (name + options.file.getFileExtension());
-        const auto peak = render (spec, file, track);
-
-        if (! peak)
-        {
-            folder.deleteRecursively();
-            return peak.error();
-        }
-
-        constexpr float silence = 0.0001f;      // Tracktion reports no less than this
-        if (*peak <= silence) file.deleteFile();
-        else                  written.push_back (file);
+        if (status = renderPlain (spec, folder.getChildFile (name + options.file.getFileExtension()), track); ! status) break;
     }
 
-    if (folder.getNumberOfChildFiles (juce::File::findFiles) == 0) folder.deleteFile();
-    return Ok {};
+    if (status) status = writeWaiting();
+    if (! status) folder.deleteRecursively();
+    else if (folder.getNumberOfChildFiles (juce::File::findFiles) == 0) folder.deleteFile();
+    return status;
 }
 
 Result<float> Export::render (te::RenderSpecification spec, const juce::File& destination, te::Track* only)

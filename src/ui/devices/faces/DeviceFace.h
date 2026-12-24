@@ -62,6 +62,11 @@ protected:
     void putKnobs (juce::Rectangle<int> row, Knob::Size, std::initializer_list<std::string_view>);
     void putKnob (std::string_view id, int centerX, int nameLine, Knob::Size, int width = 90);
 
+    /** A main picture and a second one that has a shape of its own, such as a meter or a curve. They stand side by side,
+        the second at the right with its width, until the area is so high that this would stretch it. Then it lies above
+        the main one with its height, and that gets the rest. Returns where the second one is. */
+    juce::Rectangle<int> putPair (juce::Component& main, juce::Component& second, juce::Rectangle<int> area, juce::Point<int> sizeOfSecond);
+
     /** A darker field that holds what belongs together. */
     void putGroup (juce::Rectangle<int> area, const char* title);
 

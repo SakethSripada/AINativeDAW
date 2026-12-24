@@ -1,12 +1,13 @@
 #include "ExportPanel.h"
 #include "ui/support/TimeText.h"
 #include "ui/theme/Surface.h"
+#include <algorithm>
 
 namespace daw::ui
 {
 namespace
 {
-constexpr int margin = 16, buttonHeight = 24, statusHeight = 26;
+constexpr int margin = 16, buttonHeight = 24, lineHeight = 18, statusHeight = 3 * lineHeight;
 const juce::StringArray extensions { ".wav", ".aiff", ".flac" };
 
 template <class Choice>
@@ -51,7 +52,7 @@ ExportPanel::ExportPanel (Exporter& e, Host h, const ExportOptions& o, std::vect
 
     rate.setItems ({ { 44100, "44.1 kHz" }, { 48000, "48 kHz" }, { 88200, "88.2 kHz" }, { 96000, "96 kHz" } });
     ending.setItems ({ { idOf (ExportOptions::Ending::ring), "Until it is silent" }, { idOf (ExportOptions::Ending::cut), "Exactly at the end" }, { idOf (ExportOptions::Ending::wrap), "Repeats without a gap" } });
-    level.setItems ({ { idOf (ExportOptions::Level::asMixed), "As mixed" }, { idOf (ExportOptions::Level::fullPeak), "As loud as it goes unlimited" }, { idOf (ExportOptions::Level::streaming), "For streaming, -14 LUFS" } });
+    level.setItems ({ { idOf (ExportOptions::Level::asMixed), "As mixed" }, { idOf (ExportOptions::Level::fullPeak), "As loud as it goes unlimited" }, { idOf (ExportOptions::Level::streaming), "For streaming, -14 LUFS" }, { idOf (ExportOptions::Level::headroom), "As mixed, but below -1 dB" } });
 
     std::vector<Dropdown::Item> rangeItems;
     for (int i = 0; i < (int) ranges.size(); ++i) rangeItems.push_back ({ i + 1, ranges[(std::size_t) i].name });
@@ -74,8 +75,15 @@ ExportPanel::ExportPanel (Exporter& e, Host h, const ExportOptions& o, std::vect
     closeButton.onClick = [this] { host.close(); };
     showButton.onClick = [this] { if (exporter.latest() && *exporter.latest() && ! (*exporter.latest())->empty()) (*exporter.latest())->front().revealToUser(); };
 
+    againButton.onClick = [this]
+    {
+        level.setSelected (idOf (ExportOptions::Level::headroom));
+        update();
+        start();
+    };
+
     addAndMakeVisible (form);
-    for (auto* b : { &exportButton, &cancelButton, &closeButton, &showButton }) addChildComponent (b);
+    for (auto* b : { &exportButton, &cancelButton, &closeButton, &showButton, &againButton }) addChildComponent (b);
     depth.setSelected (options.bitDepth);
     wasRunning = exporter.progress().has_value();
     update();
@@ -114,8 +122,9 @@ void ExportPanel::update()
     form.setNote (filesRow, options.files == ExportOptions::Files::mix ? juce::String (" ")
                                                                        : "Tracks go to the folder \"" + options.file.getFileNameWithoutExtension() + " tracks\", without the master's devices");
     form.setNote (fileRow, hasMix && options.file.existsAsFile() ? "Replaces the file with that name" : "");
-    level.setEnabled (hasMix);
-    form.setNote (levelRow, ! hasMix ? "Tracks keep their levels, so that they add up to the mix"
+    form.setNote (levelRow, options.level == ExportOptions::Level::headroom ? options.files == ExportOptions::Files::mix ? "Turned down if a peak is above -1 dB, and else as it is"
+                                                                                                             : "Files are turned down by one amount, so that tracks add up to the mix"
+                              : ! hasMix ? "Tracks keep their levels, so that they add up to the mix"
                               : options.level == ExportOptions::Level::asMixed ? " "
                               : options.level == ExportOptions::Level::fullPeak ? "Turned up or down until the highest peak is at -0.3 dB"
                                                                                 : "Turned up or down, but peaks stay under -1 dB, even if it ends up quieter");
@@ -125,6 +134,7 @@ void ExportPanel::update()
     cancelButton.setVisible (isRunning);
     closeButton.setVisible (true);
     showButton.setVisible (! isRunning && hasFiles);
+    againButton.setVisible (! isRunning && hasFiles && ! exporter.clipped().empty());
     form.setEnabled (! isRunning);
     setSize (idealWidth, idealHeight());
     repaint();
@@ -137,8 +147,9 @@ void ExportPanel::start()
     say ({}, false);
 }
 
-void ExportPanel::say (juce::String text, bool isAProblem)
+void ExportPanel::say (juce::String text, bool isAProblem, juce::String warningBelow)
 {
+    warning = std::move (warningBelow);
     message = text.substring (0, 1).toUpperCase() + text.substring (1);
     isProblem = isAProblem;
     update();
@@ -153,14 +164,29 @@ void ExportPanel::timerCallback()
         if (progress || ! exporter.latest()) say ({}, false);
         else if (! *exporter.latest())       say (toJuce (exporter.latest()->error().message), exporter.latest()->error().message != "canceled");
         else if ((*exporter.latest())->empty()) say ("Nothing was written, as no track makes a sound there", true);
-        else
-        {
-            const auto& done = **exporter.latest();
-            say (done.size() == 1 ? "Exported " + done.front().getFileName() : "Exported " + juce::String (done.size()) + " files", false);
-        }
+        else tellResult();
     }
 
     if (progress && std::exchange (shownProgress, *progress) != *progress) repaint (statusArea());
+}
+
+/** What was written, how long it is and where, and what didn't fit into it. */
+void ExportPanel::tellResult()
+{
+    const auto& done = **exporter.latest();
+    const auto& cut = exporter.clipped();
+    const int seconds = juce::roundToInt (exporter.seconds());
+    auto text = "Exported " + (done.size() == 1 ? done.front().getFileName() : juce::String (done.size()) + " files") + ", "
+              + juce::String (seconds / 60) + ":" + juce::String (seconds % 60).paddedLeft ('0', 2) + " long";
+    text << "\nin " << done.back().getParentDirectory().getFullPathName();
+
+    juce::String problem;
+    if (cut.size() == 1)
+        problem << (done.size() == 1 ? juce::String ("It clips") : cut.front().file.getFileNameWithoutExtension() + " clips") << ": "
+                << juce::String (cut.front().over, 1) << " dB over in " << cut.front().places << (cut.front().places == 1 ? " place" : " places");
+    else if (! cut.empty())
+        problem << cut.size() << " files clip, by up to " << juce::String (std::ranges::max_element (cut, {}, &Clipping::over)->over, 1) << " dB";
+    say (std::move (text), false, std::move (problem));
 }
 
 juce::Rectangle<int> ExportPanel::statusArea() const
@@ -182,7 +208,9 @@ void ExportPanel::paint (juce::Graphics& g)
     else if (message.isNotEmpty())
     {
         g.setColour (isProblem ? color::mute : color::text);
-        drawText (g, message, TextStyle::body, area);
+        for (auto& line : juce::StringArray::fromLines (message)) drawText (g, line, TextStyle::body, area.removeFromTop (lineHeight));
+        g.setColour (color::mute);
+        drawText (g, warning, TextStyle::body, area.removeFromTop (lineHeight));
     }
 }
 
@@ -197,5 +225,7 @@ void ExportPanel::resized()
     cancelButton.setBounds (exportButton.getBounds());
     place (closeButton);
     showButton.setBounds (row.removeFromLeft (showButton.idealWidth()));
+    row.removeFromLeft (8);
+    againButton.setBounds (row.removeFromLeft (againButton.idealWidth()));
 }
 }

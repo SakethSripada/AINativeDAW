@@ -28,9 +28,10 @@ void HintBar::setStatus (const Status& s)
     repaint (statusArea());
 }
 
-void HintBar::say (juce::String m, bool problem)
+void HintBar::say (juce::String m, bool problem, std::function<void()> onClick)
 {
     message = std::move (m);
+    onMessageClicked = std::move (onClick);
     messageTime = clock();
     isProblem = problem;
     repaint();
@@ -71,19 +72,35 @@ void HintBar::show (Hint h)
     repaint (getLocalBounds().withTrimmedRight (statusArea().getWidth()));
 }
 
-// While a drag goes on, the component that began it speaks, wherever the pointer is.
-void HintBar::showDrag (const juce::MouseEvent& e)
+void HintBar::follow (const juce::MouseEvent& e)
 {
     looked.reset();
 
     for (auto* c = e.originalComponent; c != nullptr; c = c->getParentComponent())
-        if (auto* source = dynamic_cast<HintSource*> (c))
-            return show (source->hintAt (c->getLocalPoint (e.originalComponent, e.getPosition()), e.mods));
+        if (dynamic_cast<HintSource*> (c) != nullptr)
+        {
+            drag = { c, c->getLocalPoint (e.originalComponent, e.getPosition()), e.mods };
+            return frame();
+        }
+}
+
+void HintBar::frame()
+{
+    if (! drag) return;
+    if (auto* source = dynamic_cast<HintSource*> (drag->source.getComponent())) show (source->hintAt (drag->at, drag->mods));
+    else                                                                       drag.reset();
+}
+
+void HintBar::release (const juce::MouseEvent& e)
+{
+    drag.reset();
+    lookAt (e.getEventRelativeTo (&window).getPosition(), e.mods);
 }
 
 void HintBar::mouseUp (const juce::MouseEvent& e)
 {
-    if (statusArea().contains (e.getPosition()) && onStatusClicked) onStatusClicked();
+    if (statusArea().contains (e.getPosition()))                    { if (onStatusClicked) onStatusClicked(); }
+    else if (message.isNotEmpty() && onMessageClicked)              onMessageClicked();
 }
 
 void HintBar::paint (juce::Graphics& g)

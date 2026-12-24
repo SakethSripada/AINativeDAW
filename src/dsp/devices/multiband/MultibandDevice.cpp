@@ -343,4 +343,11 @@ void MultibandDevice::equalize (EffectFrame::Chunk& chunk)
         }
     }
 }
+
+double MultibandDevice::settleSeconds() const
+{
+    float slowest = 0;
+    for (int band = 0; band < numBands; ++band) slowest = std::max (slowest, value (band, PerBand::release));
+    return settlingReleases * slowest * 0.001 * value (Global::time) * 0.01;
+}
 }

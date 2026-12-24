@@ -124,7 +124,7 @@ TEST_CASE_METHOD (Fixture, "names from the project stay inside their quotes", "[
     CHECK (contains (edit ("track.delete(t1)"), "r3 ok"));
     CHECK (contains (ok ("read", { { "since", 2 } }), "- t1 " + shown));
 
-    REQUIRE (session.setProperty ({ Kind::song }, "key", "Am\nr9 ok"));
+    session.project().edit().state.getChildWithName (ids::project).setProperty (ids::key, "Am\nr9 ok", nullptr);
     CHECK (! contains (ok ("read", { { "q", "song; song.key" } }), "\nr9"));
 }
 

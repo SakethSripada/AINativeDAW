@@ -283,6 +283,7 @@ void DevicePlugin::prepareDevice()
     const juce::SpinLock::ScopedLockType hold (deviceLock);
     applyParameters (true);
     device->prepare ({ sampleRate, maxBlockSize, edit.isRendering() });
+    rest.prepare (sampleRate, NoteInput::maxEvents);
     silenceDevice();
     latencySamples = device->latencySamples();
 }
@@ -302,6 +303,7 @@ void DevicePlugin::fixedValueChanged()
 void DevicePlugin::silenceDevice()
 {
     device->reset();
+    rest.reset();
     noteInput.reset();
     keys.releaseAll();
     mustEndNotes = true;
@@ -362,6 +364,7 @@ void DevicePlugin::applyParameters (bool includingFixed)
         {
             device->setParameter (i, value);
             appliedValues[i] = value;
+            rest.wake();
         }
     }
 }
@@ -404,9 +407,9 @@ void DevicePlugin::applyToBuffer (const te::PluginRenderContext& context)
     if (resetRequested.exchange (false)) silenceDevice();
     applyParameters (false);
 
-    if (const bool bypassed = isBypassed(); changesNotes() && bypassed != wasBypassed)
+    if (changesNotes() && isBypassed() != wasBypassed)
     {
-        wasBypassed = bypassed;
+        wasBypassed = ! wasBypassed;
         silenceDevice();
     }
 
@@ -438,7 +441,8 @@ void DevicePlugin::applyToBuffer (const te::PluginRenderContext& context)
             noteOutlet.send (events, midi, noteInput, timing, NoteOutlet::To::plugin);
     }
 
-    processInChunks (context, transport, events, [this] (dsp::Block& block, int) { device->process (block); });
+    if (const int texts = dataLoader != nullptr ? dataLoader->numLoaded() : 0; std::exchange (heardTexts, texts) != texts) rest.wake();
+    processInChunks (context, transport, events, [this] (dsp::Block& block, int) { rest.process (*device, block); });
 
     for (int channel = 2; channel < context.destBuffer->getNumChannels(); ++channel)
         context.destBuffer->clear (channel, context.bufferStartSample, context.bufferNumSamples);
