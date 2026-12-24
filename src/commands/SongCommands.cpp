@@ -184,8 +184,8 @@ void addSongCommands (Registry& r)
         [] (const Project& p, Ref) { return p.edit().state.getChildWithName (ids::project)["key"].toString().toStdString(); },
         [] (Transaction& t, Ref, const std::string& text) -> Status
         {
-            const auto key = juce::String::fromUTF8 (text.c_str()).trim();
-            if (key.isNotEmpty() && ! MusicalKey::parse (key)) return Error { quoteText (text) + " is not a key; write C, F#m, Bb minor or D dorian, or '' for none" };
+            const auto key = text == "none" ? juce::String() : juce::String::fromUTF8 (text.c_str()).trim();
+            if (key.isNotEmpty() && ! MusicalKey::parse (key)) return Error { quoteText (text) + " is not a key; write C, F#m, Bb minor or D dorian, or none" };
             t.project.edit().state.getChildWithName (ids::project).setProperty ("key", key, &t.project.undo());
             return Ok {};
         }));

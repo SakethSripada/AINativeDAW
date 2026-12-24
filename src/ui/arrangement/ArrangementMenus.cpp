@@ -1,5 +1,6 @@
 #include "ArrangementView.h"
 #include "Blade.h"
+#include "ui/support/BusyCursor.h"
 #include "ui/support/Prompt.h"
 
 /** The menus of clips, their takes, the ruler and the grid. */
@@ -45,12 +46,18 @@ juce::PopupMenu ArrangementView::takesMenu (int clip)
 
 void ArrangementView::showClipMenu (int clip, Ticks at)
 {
+    if (workspace.scene.clip (clip) != nullptr)
+        clipMenu (clip, at).showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (220).withStandardItemHeight (24));
+}
+
+juce::PopupMenu ArrangementView::clipMenu (int clip, Ticks at)
+{
+    juce::PopupMenu menu;
     const auto* item = workspace.scene.clip (clip);
-    if (item == nullptr) return;
+    if (item == nullptr) return menu;
     const auto* pattern = workspace.scene.pattern (item->pattern);
     const int number = item->pattern;
 
-    juce::PopupMenu menu;
     const auto add = [&] (juce::String text, juce::String shortcut, Icon icon, std::function<void()> run, bool isEnabled = true)
     {
         juce::PopupMenu::Item row (text);
@@ -88,8 +95,20 @@ void ArrangementView::showClipMenu (int clip, Ticks at)
     add ("Bounce to a new track", {}, Icon::waveform, [this] { actions.bounce (true); });
     if (actions.canHandOver()) add ("Hand over from the first to the second", {}, Icon::none, [this] { actions.handOver(); });
     if (item->audio) add ("Make a new file", {}, Icon::none, [this] { actions.bounce (false); });
+
+    if (item->audio)
+    {
+        const auto runOn = [this, clip] (const char* label, const juce::String& command, const char* arguments = "")
+        {
+            const BusyCursor busy;
+            workspace.run (label, command + "(" + toJuce (Ref { Kind::clip, clip }.toString()) + arguments + ")");
+        };
+        add ("Split into tones and hits", {}, Icon::none, [runOn] { runOn ("Split clip", "audio.split", ", into=hits"); });
+        add ("Cut into pads", {}, Icon::none, [runOn] { runOn ("Cut into pads", "audio.chop"); });
+    }
+
     menu.addSeparator();
     add ("Delete", shortcutText (Action::remove), Icon::bin, run (Action::remove));
-    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (220).withStandardItemHeight (24));
+    return menu;
 }
 }

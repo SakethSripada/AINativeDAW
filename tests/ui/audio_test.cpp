@@ -277,6 +277,30 @@ TEST_CASE_METHOD (Song, "a recording opens in place of the notes", "[ui][audio]"
     CHECK_FALSE (audio.isVisible());
 }
 
+TEST_CASE ("a clip of audio is split and cut into pads from its menu in the song", "[ui][audio]")
+{
+    Folder folder;
+    const auto file = folder.path.getChildFile ("song.wav");
+    test::writeAudio (file, dsp::test::SyntheticSong::make ({ .tempo = 120, .root = 9, .isMinor = true, .bars = 2 }).audio);
+    test::UiFixture f ("song.tempo = 120; a = track.add('Song'); audio.add(a, '" + file.getFullPathName().toStdString() + "', at=1); b = track.add('Bass'); clip.add(b, at=1, notes='C2@1')");
+    REQUIRE (f.problem.empty());
+    const auto choose = [&] (int clip, const char* text)
+    {
+        auto menu = f.view->song().clipMenu (clip, 0);
+        for (juce::PopupMenu::MenuItemIterator i (menu); i.next();)
+            if (i.getItem().text == text) { i.getItem().action(); return true; }
+        return false;
+    };
+
+    const auto tracks = [&] { return f.view->state().scene.trackList().size(); };
+    REQUIRE (choose (1, "Split into tones and hits"));
+    CHECK (tracks() == 4);
+    REQUIRE (f.session.undo());
+    REQUIRE (choose (1, "Cut into pads"));
+    CHECK (tracks() == 3);
+    CHECK_FALSE (choose (2, "Cut into pads"));          // it has notes
+}
+
 TEST_CASE ("a song is matched, leads and is chopped with one click each", "[ui][audio]")
 {
     Folder folder;

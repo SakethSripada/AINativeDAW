@@ -37,6 +37,7 @@ public:
     void resized() override;
 
     // For tests and pictures.
+    juce::PopupMenu clipMenu (int clip, Ticks at);
     ArrangementState& viewState()           { return state; }
     ArrangementCanvas& timeline()           { return canvas; }
     TrackList& trackList()                  { return list; }

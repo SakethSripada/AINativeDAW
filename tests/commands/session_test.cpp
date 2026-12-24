@@ -234,6 +234,8 @@ TEST_CASE_METHOD (Fixture, "a key that isn't one is refused, and the song keeps 
         CHECK (contains (errorFrom ("song.key = '" + std::string (wrong) + "'"), "is not a key; write C, F#m"));
     CHECK (get ("song.key") == "song.key=Am");
 
+    run ("song.key = none");
+    CHECK (session.project().edit().state.getChildWithName (ids::project)[ids::key].toString().isEmpty());
     for (auto* key : { "Bb minor", "D dorian", "C", "" })
     {
         run ("song.key = '" + std::string (key) + "'");
