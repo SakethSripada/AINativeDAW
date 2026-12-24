@@ -1,11 +1,14 @@
 #pragma once
 
+#include "model/FileBeats.h"
 #include "model/Project.h"
 
 /** Clips that play a part of an audio file.
 
     The engine measures how far into a file a clip starts in time on the timeline, which
     changes with the clip's speed and the song's tempo. Here it is always time in the file.
+    Which part of the file is heard when is worked out in one place, Timing, because the tempo
+    of the song and that of the file can both change on the way.
 
     Message thread only. Changes go through the project's undo manager. */
 namespace daw::audioclips
@@ -16,16 +19,47 @@ using notation::Ticks;
 struct Reading
 {
     double offset = 0;                  // seconds into the file, or into the reversed file
-    double fileTempo = 120;             // beats per minute
+    double fileTempo = 120;             // beats per minute; the average if there are markers
+    std::vector<FileBeats::Marker> markers {};      // where its beats are, if that isn't just from its start
     bool followsTempo = false;          // stretches the file from its own tempo to the song's
     double speed = 1;                   // when it doesn't follow
     bool keepsPitch = true;             // when the speed changes; off sounds like a turntable
     double pitch = 0;                   // semitones
-    bool loops = false;                 // starts again at the end of the file
+    bool loops = false;                 // starts again at the end of the file, or of the part that loops
+    double loopFrom = 0, loopTo = 0;    // seconds in the file as it is; 0 at the end for all of it
     bool reversed = false;
 
-    /** Seconds of the file that pass in one beat of the song. */
-    double secondsPerBeat (double songTempo) const      { return followsTempo ? 60.0 / fileTempo : speed * 60.0 / songTempo; }
+    FileBeats beats() const             { return FileBeats { fileTempo, markers }; }
+};
+
+/** Which part of the file plays at which time of the song, for a clip that starts somewhere. */
+class Timing
+{
+public:
+    Timing (const te::Edit&, Ticks clipStart, const Reading&, double fileSeconds);
+
+    /** Seconds in the file, or in the reversed file. A loop goes round. */
+    double secondsAt (Ticks) const;
+
+    /** When a place in the file is reached that lies after the clip's offset. */
+    double ticksAt (double seconds) const;
+
+    /** The way through the file between two times, as straight lines. */
+    struct Line { Ticks at = 0; double seconds = 0, perTick = 0; };
+    std::vector<Line> lines (Ticks from, Ticks end) const;
+
+private:
+    // The file is measured in what passes evenly: its beats when it follows, or else seconds.
+    double measure (double seconds) const;
+    double secondsOf (double measured) const;
+    double wrapped (double measured) const;
+    double measuredAt (double songBeats) const;
+
+    const te::Edit& edit;
+    const Reading reading;
+    const FileBeats beats;              // turned around if the clip is
+    const double total;
+    double startBeats = 0, startSeconds = 0, offset = 0, loopStart = 0, loopLength = 0;
 };
 
 /** What is known about a file before it is used. */
@@ -48,6 +82,24 @@ double fileSeconds (const te::WaveAudioClip&);
 te::WaveAudioClip* add (Project&, te::AudioTrack&, const juce::File&, const juce::String& name, Ticks start, std::optional<Ticks> length, const Reading&);
 
 Reading readingOf (const te::WaveAudioClip&);
+Timing timingOf (const te::WaveAudioClip&);
+
+/** What a clip plays, apart from where in the song it is. */
+struct Place
+{
+    Ticks length = 0;
+    Reading reading;
+    double lastSecond = 0;              // in the file, where it ends
+    bool keepsSeconds = false;          // it plays the same sound at any tempo, so its length in beats depends on it
+};
+
+Place placeOf (const te::WaveAudioClip&);
+
+/** Puts what was there at this time, which can have another tempo. */
+void put (te::WaveAudioClip&, Ticks start, const Place&);
+
+/** Moves the edges and keeps the sound where it is. */
+void trim (Project&, te::WaveAudioClip&, Ticks start, Ticks end);
 
 /** Changes how the file is read. A clip that doesn't loop keeps the part of the file it plays,
     so its length changes with the speed. */
@@ -57,6 +109,9 @@ void setReading (Project&, te::WaveAudioClip&, const Reading&);
 void setReversed (Project&, te::WaveAudioClip&, bool);
 
 void setFile (Project&, te::WaveAudioClip&, const juce::File&);
+
+/** The tempos in the clip's file for the engine, or nothing if the same one goes for all of it. */
+std::vector<te::tempo::TempoChange> temposOf (const te::WaveAudioClip&);
 
 /** Where a clip may begin and end so that there is always something to play. */
 std::pair<Ticks, Ticks> limitsOf (const te::WaveAudioClip&);

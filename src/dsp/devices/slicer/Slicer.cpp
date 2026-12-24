@@ -13,6 +13,18 @@ SlicerDevice::SlicerDevice()
         values[i] = parameterTable[i].defaultValue;
 }
 
+DataResult SlicerDevice::prepareData (std::size_t, std::string_view text) const
+{
+    DataResult result;
+    result.data = SliceEdits::parse (text, result.error);
+    return result;
+}
+
+void SlicerDevice::setData (std::size_t, std::shared_ptr<const PreparedData> data)
+{
+    edits.publish (std::static_pointer_cast<const SliceEdits> (std::move (data)));
+}
+
 void SlicerDevice::prepare (const Setup& setup)
 {
     SincTable::shared();
@@ -70,11 +82,12 @@ void SlicerDevice::process (Block& block)
 {
     const ScopedNoDenormals noDenormals;
     slicesChanged = sources.update() || slicesChanged;
+    slicesChanged = edits.update() || slicesChanged;
 
     if (std::exchange (slicesChanged, false))
     {
         const auto settings = sliceSettings (values);
-        slices = sources.latest() ? findSlices (*sources.latest(), settings) : SliceList {};
+        slices = sources.latest() ? findSlices (*sources.latest(), settings, edits.latest() ? *edits.latest() : noEdits) : SliceList {};
     }
 
     if (controlsChanged)
@@ -159,10 +172,10 @@ void SlicerDevice::noteOn (const NoteEvent& event)
     const auto numFrames = source.audio->numFrames();
     const bool playsThrough = (PlayMode) (int) std::lround (values[playMode]) == PlayMode::through;
 
-    SliceSource::Tweak tweak;
+    SliceEdits::Tweak tweak;
 
-    for (auto& t : source.tweaks)
-        if (t.frame >= slice.start && t.frame < slice.end)
+    for (auto& t : (edits.latest() ? *edits.latest() : noEdits).tweaks)
+        if (const auto frame = std::llround (t.seconds * source.audio->sampleRate()); frame >= slice.start && frame < slice.end)
             tweak = t;
 
     const bool reversed = tweak.reverse != (values[reverse] >= 0.5f);
@@ -179,10 +192,10 @@ void SlicerDevice::noteOn (const NoteEvent& event)
     note.pitch = event.pitch;                                   // a fractional part detunes the slice
     note.tuning = tweak.semitones;
     note.bend = event.bendSemitones;
-    note.gain = tweak.gain * (1.0f - amount * (1.0f - event.velocity * event.velocity));
+    note.gain = dbToGain (tweak.decibels) * (1.0f - amount * (1.0f - event.velocity * event.velocity));
     note.pan = tweak.pan + event.pan;
-    note.fadeInSeconds = tweak.fadeInSeconds.value_or (values[fadeIn] * 0.001f);
-    note.fadeOutSeconds = tweak.fadeOutSeconds.value_or (values[fadeOut] * 0.001f);
+    note.fadeInSeconds = values[fadeIn] * 0.001f;
+    note.fadeOutSeconds = values[fadeOut] * 0.001f;
 
     if (values[choke] >= 0.5f)
         voices.forEachSounding ([&] (Voice& v) { v.fadeOut (fadeSamples()); });

@@ -1,0 +1,140 @@
+#include "dsp/SyntheticSong.h"
+#include "commands/SessionFixture.h"
+#include "audio/FileAnalysis.h"
+#include "model/Clips.h"
+#include "model/SongTime.h"
+#include <catch2/catch_approx.hpp>
+
+using namespace daw;
+using dsp::test::SyntheticSong;
+using Catch::Approx;
+
+namespace
+{
+constexpr auto beat = notation::ticksPerBeat;
+
+struct Fixture : test::SessionFixture
+{
+    juce::File folder = juce::File::createTempFile ("fit");
+    std::vector<double> beats;
+
+    Fixture()       { REQUIRE (folder.createDirectory()); }
+    ~Fixture()      { folder.deleteRecursively(); }
+
+    std::string write (const SyntheticSong::Settings& settings, const juce::String& name = "song.wav")
+    {
+        const auto song = SyntheticSong::make (settings);
+        beats = song.beats;
+        const auto file = folder.getChildFile (name);
+        test::writeAudio (file, song.audio);
+        return file.getFullPathName().toStdString();
+    }
+
+    clips::Clip clip (int number)       { return clips::find (session.project(), number); }
+
+    /** Seconds in the file at the start of a bar of the song. */
+    double heardAt (int number, int bar)    { return audioclips::timingOf (*clip (number).audio).secondsAt (session.project().toTicks ({ bar })); }
+};
+}
+
+TEST_CASE_METHOD (Fixture, "a song dropped in plays in the song's tempo and key", "[fit]")
+{
+    const auto path = write ({ .tempo = 97.3, .root = 6, .isMinor = true, .tuning = -20, .lead = 0.37, .bars = 24, .seed = 3 });
+    run ("song.tempo = 104; song.key = 'Am'; t = track.add('Song')");
+    const auto outcome = run ("audio.add(t1, '" + path + "', at=3, fit=on)");
+    REQUIRE (outcome.notices.size() == 1);
+    INFO (outcome.notices.front());
+    CHECK (contains (outcome.notices.front(), "F#m"));
+
+    const auto reading = audioclips::readingOf (*clip (1).audio);
+    CHECK (reading.followsTempo);
+    CHECK_FALSE (reading.loops);
+    CHECK (reading.pitch == Approx (3.2).margin (0.05));
+    for (int bar = 0; bar < 22; ++bar) CHECK (std::abs (heardAt (1, 3 + bar) - beats[(std::size_t) bar * 4]) < 0.012);
+
+    REQUIRE (session.undo());
+    CHECK (clips::all (session.project()).empty());
+}
+
+TEST_CASE_METHOD (Fixture, "a recording without a click stays in time once it is fitted", "[fit]")
+{
+    const auto path = write ({ .tempo = 118, .drift = 0.03, .bars = 24, .seed = 9 });
+    run ("song.tempo = 125; t = track.add('Band'); c = audio.add(t, '" + path + "', at=1); audio.fit(c)");
+    CHECK (contains (get ("c1.analysis"), "uneven"));
+    double worst = 0;
+    for (int bar = 1; bar < 23; ++bar) worst = std::max (worst, std::abs (heardAt (1, 1 + bar) - beats[(std::size_t) bar * 4]));
+    INFO (worst * 1000.0 << " ms");
+    CHECK (worst < 0.02);
+    CHECK (contains (get ("c1"), " markers"));
+}
+
+TEST_CASE_METHOD (Fixture, "a loop repeats whole bars, and a slow one is counted twice as fast", "[fit]")
+{
+    const auto path = write ({ .tempo = 82, .root = 0, .lead = 0.2, .bars = 4, .seed = 5 });
+    run ("song.tempo = 160; t = track.add('Loop'); c = audio.add(t, '" + path + "', at=1); audio.fit(c)");
+    const auto reading = audioclips::readingOf (*clip (1).audio);
+    CHECK (reading.loops);
+    CHECK (reading.fileTempo == Approx (164).margin (0.5));
+    run ("c1.len = 24bar");
+    CHECK (clip (1).length == 96 * beat);
+    CHECK (std::abs (heardAt (1, 1) - beats[0]) < 0.012);
+    CHECK (std::abs (heardAt (1, 5) - beats[8]) < 0.012);
+    CHECK (std::abs (heardAt (1, 9) - beats[0]) < 0.012);           // four bars are eight at twice the count
+}
+
+TEST_CASE_METHOD (Fixture, "warp markers say where beats are, and undo and saving keep them", "[fit]")
+{
+    const auto path = write ({ .tempo = 100, .bars = 8 });
+    run ("song.tempo = 120; t = track.add('Song'); c = audio.add(t, '" + path + "', at=1); c.warp = '1s=1 5s=9 8s=17'");
+    CHECK (get ("c1.warp") == "c1.warp=\"1s=1 5s=9 8s=17\"");
+    CHECK (get ("c1.follow") == "c1.follow=on");
+    run ("c1.offset = 1s");
+    CHECK (heardAt (1, 3) == Approx (5.0).margin (0.001));
+    CHECK (heardAt (1, 5) == Approx (8.0).margin (0.001));
+    CHECK (heardAt (1, 4) == Approx (6.5).margin (0.001));
+
+    run ("clip.split(c1, at=4)");
+    CHECK (heardAt (2, 4) == Approx (6.5).margin (0.001));
+    run ("clip.move(c2, to=9); song.tempo = 90");
+    CHECK (heardAt (2, 10) == Approx (8.0).margin (0.001));
+
+    CHECK (contains (errorFrom ("c1.warp = '1s=1 1.1s=9'"), "tempo would be"));
+    CHECK (contains (errorFrom ("c1.warp = 'one=1'"), "is not a marker"));
+    REQUIRE (session.undo());
+    REQUIRE (session.undo());
+    REQUIRE (session.undo());
+    CHECK (get ("c1.warp") == "c1.warp=\"1s=1 5s=9 8s=17\"");
+}
+
+TEST_CASE_METHOD (Fixture, "a warped clip plays each beat on the song's beat", "[fit]")
+{
+    // Clicks that come faster and faster.
+    std::vector<float> audio (44100 * 10);
+    std::vector<double> clicks;
+    for (double t = 0.5, step = 0.7; t < 9.5; t += step, step *= 0.97) clicks.push_back (t);
+    std::string markers;
+    for (std::size_t n = 0; n < clicks.size(); ++n)
+    {
+        for (int i = 0; i < 100; ++i) audio[(std::size_t) (juce::roundToInt (clicks[n] * 44100) + i)] = 0.8f * std::exp (-(float) i / 15.0f) * ((i / 5) % 2 == 0 ? 1.0f : -1.0f);
+        markers += juce::String (clicks[n], 5).toStdString() + "s=" + std::to_string (n + 1) + " ";
+    }
+
+    const auto file = folder.getChildFile ("clicks.wav");
+    test::writeAudio (file, audio);
+
+    run ("song.tempo = 110; t = track.add('Clicks'); c = audio.add(t, '" + file.getFullPathName().toStdString() + "', at=1); c.warp = '" + markers + "'; c.offset = 0.5s; tempo.set(at=3, bpm=140)");
+    const auto played = renderAudio (session.project());
+    double worst = 0;
+
+    for (std::size_t n = 1; n + 1 < clicks.size(); ++n)
+    {
+        const double expected = songtime::toTime (session.project().edit(), (notation::Ticks) n * beat).inSeconds();
+        const int from = juce::roundToInt ((expected - 0.1) * 44100), end = juce::roundToInt ((expected + 0.1) * 44100);
+        int loudest = from;
+        for (int i = from; i < end; ++i) if (std::abs (played.getSample (0, i)) > std::abs (played.getSample (0, loudest))) loudest = i;
+        worst = std::max (worst, std::abs (loudest / 44100.0 - expected));
+    }
+
+    INFO (worst * 1000.0 << " ms over " << clicks.size() << " clicks");
+    CHECK (worst < 0.006);
+}

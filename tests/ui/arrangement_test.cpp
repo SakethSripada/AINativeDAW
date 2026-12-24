@@ -1,4 +1,6 @@
 #include "UiFixture.h"
+#include "commands/SongCommands.h"
+#include "ui/support/TimeText.h"
 #include <catch2/catch_test_macros.hpp>
 
 using namespace daw;
@@ -331,4 +333,72 @@ TEST_CASE_METHOD (Sectioned, "clicking a section sets the loop, and Escape gives
     CHECK (view->song().stepBack());
     strip().mouseUp (event (strip(), on (beat), on (5 * bar)));
     CHECK (order() == "Verse 1..5 Hook 5..7 ");
+}
+
+//==============================================================================
+namespace
+{
+/** 4/4 at 120, 90 from bar 3 on, 3/4 from bar 5 on. */
+struct TimedSong : Song
+{
+    TimedSong()     { REQUIRE (session.run ("song.tempo = 120; tempo.set(at=3, bpm=90); meter.set(at=5, meter='3/4')", {})); }
+
+    SongTimeStrip& strip()                  { return view->song().songTimeStrip(); }
+    juce::Point<int> on (Ticks t)           { return { juce::roundToInt (state().axis.toX (t)) + 6, 10 }; }
+    std::string times() const               { return commands::describeSongTime (session.project(), true); }
+};
+}
+
+TEST_CASE_METHOD (Song, "tempo changes take no room until there are any", "[ui][arrangement][tempo]")
+{
+    CHECK (view->song().songTimeStrip().getHeight() == 0);
+    REQUIRE (session.run ("tempo.set(at=5, bpm=90)", {}));
+    CHECK (view->song().songTimeStrip().getHeight() == SongTimeStrip::height);
+    REQUIRE (session.undo());
+    CHECK (view->song().songTimeStrip().getHeight() == 0);
+}
+
+TEST_CASE_METHOD (TimedSong, "tempo and meter changes are moved by dragging", "[ui][arrangement][tempo]")
+{
+    state().grid = bar;
+    const auto revision = session.revision();
+    drag (strip(), on (2 * bar), on (3 * bar));
+    CHECK (times() == "tempo: 1=120 4=90 | meter: 1=4/4 5=3/4");
+    CHECK (session.revision() == revision + 1);
+    REQUIRE (session.undo());
+
+    drag (strip(), on (4 * bar), on (5 * bar));
+    CHECK (times() == "tempo: 1=120 3=90 | meter: 1=4/4 6=3/4");
+    REQUIRE (session.undo());
+
+    drag (strip(), on (2 * bar), on (2 * bar).translated (0, -15));
+    CHECK (times() == "tempo: 1=120 3=105 | meter: 1=4/4 5=3/4");
+    drag (strip(), on (0), on (0).translated (0, 20));
+    CHECK (times() == "tempo: 1=100 3=105 | meter: 1=4/4 5=3/4");
+    drag (strip(), on (0), on (2 * bar));           // the first can't leave the start
+    CHECK (times() == "tempo: 1=100 3=105 | meter: 1=4/4 5=3/4");
+
+    drag (strip(), on (2 * bar), on (3 * bar), juce::ModifierKeys::leftButtonModifier, false);
+    CHECK (view->song().stepBack());
+    strip().mouseUp (event (strip(), on (3 * bar), on (2 * bar)));
+    CHECK (times() == "tempo: 1=100 3=105 | meter: 1=4/4 5=3/4");
+}
+
+TEST_CASE_METHOD (TimedSong, "a glide survives moving its ends", "[ui][arrangement][tempo]")
+{
+    state().grid = bar;
+    REQUIRE (session.run ("tempo.set(at=3, bpm=140, over=2bar)", {}));
+    CHECK (times() == "tempo: 1=120 3=90 3..5=140 | meter: 1=4/4 5=3/4");
+    drag (strip(), on (2 * bar), on (bar));
+    CHECK (times() == "tempo: 1=120 2=90 2..5=140 | meter: 1=4/4 5=3/4");
+}
+
+TEST_CASE_METHOD (TimedSong, "the grid and new clips follow the meter", "[ui][arrangement][tempo]")
+{
+    CHECK (barText (scene(), 4 * bar + 3 * beat) == "6");
+    CHECK (scene().bars().snap (4 * bar + 4 * beat, bar) == 4 * bar + 3 * beat);
+    REQUIRE (session.run ("clip.add(t1, at=6, notes='1')", {}));
+    CHECK (scene().clipList().back().start == 4 * bar + 3 * beat);
+    CHECK (scene().clipList().back().length == 3 * beat);
+    CHECK (scene().barIn (scene().clipList().back().pattern) == 3 * beat);
 }

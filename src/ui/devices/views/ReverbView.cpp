@@ -6,7 +6,7 @@ namespace daw::ui
 {
 void ReverbTail::refresh()
 {
-    if (const double now = device.workspace.scene.tempo(); std::exchange (tempo, now) != now) repaint();
+    if (const double now = device.workspace.scene.tempoAt (device.workspace.transport.position()); std::exchange (tempo, now) != now) repaint();
     DeviceDisplay::refresh();
 }
 

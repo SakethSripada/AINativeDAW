@@ -15,12 +15,6 @@ Clip fromAudio (te::WaveAudioClip& clip)
     const auto start = notation::fromBeats (clip.getStartBeat().inBeats());
     return { Project::numberOf (clip.state), start, notation::fromBeats (clip.getEndBeat().inBeats()) - start, clip.isMuted(), {}, &clip };
 }
-
-void setAudioRange (te::WaveAudioClip& clip, Ticks start, Ticks length, te::TimeDuration offset)
-{
-    auto& tempo = clip.edit.tempoSequence;
-    clip.setPosition ({ tempo.toTime (te::BeatRange { te::BeatPosition::fromBeats (notation::toBeats (start)), te::BeatDuration::fromBeats (notation::toBeats (length)) }), offset });
-}
 }
 
 std::vector<Clip> all (const Project& project)
@@ -56,9 +50,7 @@ void move (Project& project, const Clip& clip, Ticks start)
 {
     if (clip.audio == nullptr) return patterns::setPosition (project, clip.notes, start, clip.length, clip.notes.offset);
 
-    const auto reading = audioclips::readingOf (*clip.audio);
-    setAudioRange (*clip.audio, start, clip.length, clip.audio->getPosition().getOffset());
-    audioclips::setReading (project, *clip.audio, reading);         // the tempo may differ there
+    audioclips::put (*clip.audio, start, audioclips::placeOf (*clip.audio));
 }
 
 void trim (Project& project, const Clip& clip, Ticks start, Ticks end)
@@ -70,18 +62,7 @@ void trim (Project& project, const Clip& clip, Ticks start, Ticks end)
         return patterns::setPosition (project, clip.notes, start, end - start, ((clip.notes.offset + start - clip.start) % pass + pass) % pass);
     }
 
-    const auto [first, last] = audioclips::limitsOf (*clip.audio);
-    start = std::max (start, first);
-    end = std::max (start + 1, std::min (end, last));
-
-    auto reading = audioclips::readingOf (*clip.audio);
-    const double tempo = clip.audio->edit.tempoSequence.getBpmAt (clip.audio->getPosition().getStart());
-    const double total = audioclips::fileSeconds (*clip.audio);
-    reading.offset += notation::toBeats (start - clip.start) * reading.secondsPerBeat (tempo);
-    if (reading.loops && total > 0) reading.offset = std::fmod (std::fmod (reading.offset, total) + total, total);
-
-    setAudioRange (*clip.audio, start, end - start, clip.audio->getPosition().getOffset());
-    audioclips::setReading (project, *clip.audio, reading);
+    audioclips::trim (project, *clip.audio, start, end);
 }
 
 std::optional<Ref> copy (Project& project, const Clip& clip, Ticks start)

@@ -41,11 +41,18 @@ std::optional<Drop> ArrangementCanvas::dropAt (juce::Point<int> p, const Browser
     const auto& item = items.front();
     if (item.kind != BrowserItem::Kind::sound) return onHeader (workspace, t, area, items);
 
+    // Files from outside come as they are, unless Shift is held.
+    auto sounds = items;
+    const bool isFromOutside = ! juce::DragAndDropContainer::findParentDragContainerFor (this)->isDragAndDropActive();
+    if (isFromOutside && juce::ModifierKeys::getCurrentModifiersRealtime().isShiftDown())
+        for (auto& sound : sounds) sound.isSynced = true;
+
     const auto at = std::max<Ticks> (0, snapped (state.axis.toTicks (p.x), juce::ModifierKeys::getCurrentModifiers()));
-    const auto length = placing::clipLength (workspace, item);
+    const auto length = placing::clipLength (workspace, item, at);
     area.setLeft (juce::roundToInt (state.axis.toX (at)));
     area.setWidth (juce::jmax (4, juce::roundToInt (state.axis.pixels (length > 0 ? length : workspace.scene.bar()))));
-    return withHint (placing::asClips (workspace, t != nullptr ? t->number : 0, at, items), area,
-                     t != nullptr ? "Add " + item.name + " to " + t->name : "Add " + item.name + " on a new track");
+    return withHint (placing::asClips (workspace, t != nullptr ? t->number : 0, at, sounds), area,
+                     (t != nullptr ? "Add " + item.name + " to " + t->name : "Add " + item.name + " on a new track")
+                         + (sounds.front().isSynced ? ", in the song's tempo and key" : ""));
 }
 }

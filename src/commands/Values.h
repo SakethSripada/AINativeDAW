@@ -28,7 +28,15 @@ struct Scope
     bool isChecking = false;            // refs made by earlier lines have a kind but don't exist yet
 };
 
-struct Beats { notation::Ticks ticks = 0; };            // "4", "2.5", "4bar"
+/** "4", "2.5" or "4bar". */
+struct Beats
+{
+    notation::Ticks ticks = 0;          // with bars as they are at the start of the song
+    int bars = 0;                       // how many, if it was given in whole ones
+
+    /** The length from a place on, where a bar can have another meter. */
+    notation::Ticks from (const notation::BarMap& map, notation::Ticks start) const     { return bars > 0 ? map.addBars (start, bars) - start : ticks; }
+};
 
 /** Notation, read once the lanes are known. Callers in C++ can give the notes themselves. */
 struct Notes

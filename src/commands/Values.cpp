@@ -187,7 +187,9 @@ Result<Beats> ValueType<Beats>::read (const script::Expression& e, const Scope& 
     if (inBars) text = text.substr (0, text.rfind ("bar"));
     const auto ticks = notation::parseTicks (text);
     if (! ticks || *ticks <= 0) return Error { "'" + e.text + "' is not a length; write beats (4, 2.5) or bars (4bar)" };
-    return Beats { inBars ? notation::scaled (*ticks, scope.project.ticksPerBar(), notation::ticksPerBeat) : *ticks };
+    if (! inBars) return Beats { *ticks };
+    return Beats { notation::scaled (*ticks, scope.project.ticksPerBar(), notation::ticksPerBeat),
+                   *ticks % notation::ticksPerBeat == 0 ? (int) (*ticks / notation::ticksPerBeat) : 0 };
 }
 
 Result<Notes> ValueType<Notes>::read (const script::Expression& e, const Scope&, Unit)

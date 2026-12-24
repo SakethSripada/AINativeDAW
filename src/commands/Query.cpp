@@ -8,9 +8,11 @@
 #include "commands/PatternCommands.h"
 #include "commands/PresetCommands.h"
 #include "commands/Properties.h"
+#include "commands/SongCommands.h"
 #include "commands/SendCommands.h"
 #include "commands/Selection.h"
 #include "commands/SoundQueryText.h"
+#include "commands/WarpCommands.h"
 #include "library/Presets.h"
 #include "model/Clips.h"
 #include "model/Patterns.h"
@@ -111,7 +113,7 @@ Result<std::string> notesText (const Project& p, const juce::ValueTree& pattern,
 
     if (bars)
     {
-        const auto from = (bars->first - 1) * p.ticksPerBar(), to = (bars->end - 1) * p.ticksPerBar();
+        const auto bar = patterns::ticksPerBar (p, pattern), from = (bars->first - 1) * bar, to = (bars->end - 1) * bar;
 
         for (auto& [channel, list] : notes)
         {
@@ -137,6 +139,7 @@ std::string songText (const Session& session)
     for (auto& c : clips::all (p)) end = std::max (end, c.end());
     text += end > 0 ? " ends " + place (p, end) : " empty";
 
+    if (const auto changes = describeSongTime (p); ! changes.empty()) text += "\n" + changes;
     if (const auto sections = sectionsLine (p); ! sections.empty()) text += "\n" + sections;
     for (auto* track : p.tracks()) text += "\n" + trackLine (p, *track);
     text += "\nmaster vol=" + value (p, { Kind::master }, "vol");
@@ -262,6 +265,8 @@ Result<std::string> readItem (const Session& session, const std::string& item, c
         return text.empty() ? "none" : text;
     }
 
+    if (name == "tempo" || name == "meter") return describeSongTime (p, true);
+
     if (name == "modulators")
     {
         std::string text;
@@ -333,6 +338,8 @@ Result<std::string> readItem (const Session& session, const std::string& item, c
         const auto text = describeAutomation (p, *ref);
         return text.empty() ? ref->toString() + " has no automation" : text;
     }
+
+    if (property == "analysis" && ref->kind == Kind::clip) return describeAnalysis (p, *ref);
 
     constexpr std::string_view suffix = ".automation";
 
@@ -419,6 +426,18 @@ std::string help (const std::string& topic)
                "automation.set(d2.cutoff, '5=200Hz 9=8kHz') draws a whole curve; with bars=5..9 it replaces only those bars\n"
                "automation.clear(d2.cutoff, bars=5..9) removes points. read('d2.cutoff.automation'), read('t1.automation') show them";
 
+    if (topic == "tempo" || topic == "meter")
+        return "song.tempo and song.meter are how the song starts. tempo.set(at=33, bpm=128) changes it from there on; with over=8bar it gets there evenly\n"
+               "meter.set(at=9, meter='3/4') changes the time signature at a bar line. tempo.clear(bars=9..17) and meter.clear(bars=9) remove changes\n"
+               "read(tempo) shows both: 1=120 33..41=128 is a change over bars 33 to 40. Clips stay on their beats; a beat is a quarter note in any meter";
+
+    if (topic == "remix" || topic == "warp")
+        return "audio.add(t1, path, at=1, fit=on) brings a loop or a song to the song's tempo and key in one step; audio.fit(c4) does it to a clip that is there\n"
+               "audio.lead(c4) does the opposite: the song takes the clip's tempo and key. audio.chop(c4) puts slices of it on keys\n"
+               "read(c4.analysis) tells its tempo, first bar, key and tuning. song.tempo and song.key are what clips are fitted to\n"
+               "c4.warp = '0.41s=1 21.05s=33' says where beats are in the file, counted from 1; between markers the tempo is even\n"
+               "c4.offset, c4.loopFrom and c4.loopTo choose the part in seconds";
+
     if (topic == "library" || topic == "sounds")
     {
         std::string types;
@@ -458,6 +477,6 @@ std::string help (const std::string& topic)
 
     std::string all;
     for (auto& c : registry.commands()) all += (all.empty() ? "" : " ") + c.id;
-    return "nothing about '" + topic + "'. Topics: notes, automation, modulation, library, song, track, pattern, clip, device, devices. Commands: " + all;
+    return "nothing about '" + topic + "'. Topics: notes, automation, modulation, tempo, remix, library, song, track, pattern, clip, device, devices. Commands: " + all;
 }
 }

@@ -66,7 +66,7 @@ void NoteActions::paste()
 {
     // At the playhead while it is in the pattern, otherwise where the notes came from.
     const auto* p = pattern();
-    const auto at = snap::down (workspace.positionInPattern (p->number).value_or (0), workspace.scene.bar());
+    const auto at = snap::down (workspace.positionInPattern (p->number).value_or (0), workspace.scene.barIn (workspace.selection.pattern()));
     auto pasted = clipboard;
     for (auto& n : pasted) n.start += at;
     add ("Paste notes", std::move (pasted));
@@ -97,7 +97,7 @@ void NoteActions::perform (Action a)
         case Action::copy:
         {
             clipboard = chosen();
-            const auto bar = snap::down (clipboard.front().start, workspace.scene.bar());
+            const auto bar = snap::down (clipboard.front().start, workspace.scene.barIn (workspace.selection.pattern()));
             for (auto& n : clipboard) n.start -= bar;
             if (a == Action::cut) perform (Action::remove);
             break;
@@ -108,7 +108,7 @@ void NoteActions::perform (Action a)
             auto copies = chosen();
             Ticks first = copies.front().start, last = 0;
             for (auto& n : copies) last = std::max (last, n.start + n.length);
-            const auto unit = last - first <= notation::ticksPerBeat ? notation::ticksPerBeat : workspace.scene.bar();
+            const auto unit = last - first <= notation::ticksPerBeat ? notation::ticksPerBeat : workspace.scene.barIn (workspace.selection.pattern());
             for (auto& n : copies) n.start += snap::up (last - first, unit);
             add ("Duplicate notes", std::move (copies));
             break;

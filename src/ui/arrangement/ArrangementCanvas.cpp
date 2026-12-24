@@ -29,7 +29,7 @@ ArrangementCanvas::ArrangementCanvas (Workspace& w, ArrangementState& s, Arrange
 ArrangementCanvas::~ArrangementCanvas()     { workspace.clock.remove (*this); }
 
 Ticks ArrangementCanvas::grid (juce::ModifierKeys mods) const                   { return mods.isAltDown() ? 0 : state.grid; }
-Ticks ArrangementCanvas::snapped (Ticks t, juce::ModifierKeys mods) const       { return std::max<Ticks> (0, snap::nearest (t, grid (mods))); }
+Ticks ArrangementCanvas::snapped (Ticks t, juce::ModifierKeys mods) const       { return std::max<Ticks> (0, workspace.scene.bars().snap (t, grid (mods))); }
 
 //==============================================================================
 juce::Rectangle<float> ArrangementCanvas::areaOf (const ArrangementLayout::Row& row, const Block& block) const
@@ -52,23 +52,26 @@ juce::Rectangle<float> ArrangementCanvas::areaOf (const ArrangementLayout::Row& 
 
 void ArrangementCanvas::paintGrid (juce::Graphics& g, juce::Rectangle<int> visible) const
 {
-    const auto bar = workspace.scene.bar();
+    constexpr int section = 8;
+    const auto& bars = workspace.scene.bars();
     const auto& axis = state.axis;
+    const auto left = std::max<Ticks> (0, axis.toTicks (visible.getX() - 1));
 
-    const Ticks section = bar * 8;
-    for (Ticks t = snap::down (axis.toTicks (visible.getX()), section * 2); axis.toX (t) < visible.getRight(); t += section * 2)
+    for (int bar = (bars.barAt (left) - 1) / (section * 2) * section * 2 + 1; axis.toX (bars.startOf (bar)) < visible.getRight(); bar += section * 2)
     {
         g.setColour (juce::Colours::white.withAlpha (0.02f));
-        g.fillRect (juce::Rectangle<int>::leftTopRightBottom (juce::roundToInt (axis.toX (t)), visible.getY(), juce::roundToInt (axis.toX (t + section)), visible.getBottom()));
+        g.fillRect (juce::Rectangle<int>::leftTopRightBottom (juce::roundToInt (axis.toX (bars.startOf (bar))), visible.getY(), juce::roundToInt (axis.toX (bars.startOf (bar + section))), visible.getBottom()));
     }
 
-    const Ticks step = visibleGrid (state.grid, axis, bar);
+    const Ticks step = visibleGrid (state.grid, axis, workspace.scene.bar());
 
-    for (Ticks t = snap::down (axis.toTicks (visible.getX() - 1), step); ; t += step)
+    for (Ticks t = bars.snapDown (left, step); ; t = bars.next (t, step))
     {
         const int x = juce::roundToInt (axis.toX (t));
         if (x > visible.getRight()) break;
-        g.setColour (t % section == 0 ? colour::lineSection : t % bar == 0 ? colour::lineBar : colour::recess);
+        const int bar = bars.barAt (t);
+        const bool isBar = bars.startOf (bar) == t;
+        g.setColour (isBar && (bar - 1) % section == 0 ? colour::lineSection : isBar ? colour::lineBar : colour::recess);
         g.fillRect (x, visible.getY(), 1, visible.getHeight());
     }
 }

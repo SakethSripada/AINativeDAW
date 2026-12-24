@@ -193,8 +193,9 @@ void addClipCommands (Registry& r)
             const auto length = ValueType<Beats>::read ({ script::Expression::Type::word, text, {} }, { t.project, {} }, Unit::beats);
             if (! length) return length.error();
             const auto clip = clips::find (t.project, ref.number);
-            clips::trim (t.project, clip, clip.start, clip.start + length->ticks);
-            if (clips::find (t.project, ref.number).length < length->ticks) t.notice (ref.toString() + " stops where its file does");
+            const auto wanted = length->from (t.project.bars(), clip.start);
+            clips::trim (t.project, clip, clip.start, clip.start + wanted);
+            if (clips::find (t.project, ref.number).length < wanted) t.notice (ref.toString() + " stops where its file does");
             return Ok {};
         }));
 

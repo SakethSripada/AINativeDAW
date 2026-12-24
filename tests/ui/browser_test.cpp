@@ -276,6 +276,19 @@ TEST_CASE ("a loop dropped on the timeline becomes a clip in the song's tempo", 
         CHECK (f.session.project().tracks().size() == before);
     }
 
+    SECTION ("and in its key, when Sync is on")
+    {
+        REQUIRE (f.session.run ("song.key = 'Am'", {}));
+        auto synced = loop;
+        synced.isSynced = true;
+        f.dropOn (lanes, { 4, 20 }, { synced });
+        CHECK (f.get ("c1.follow") == "on");
+        CHECK (f.get ("c1.len") == "2");             // 120 is 60 in double time, so it needn't be stretched
+        CHECK (f.get ("c1.pitch") == "4st");           // its name says F minor
+        REQUIRE (f.session.undo());
+        CHECK (f.clipsOn (1) == 0);
+    }
+
     SECTION ("only the part that was chosen")
     {
         auto half = loop;

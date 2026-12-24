@@ -1,6 +1,8 @@
 #pragma once
 
 #include "commands/Transaction.h"
+#include "model/AudioClips.h"
+#include "model/SongTime.h"
 #include "notation/Notes.h"
 #include "ui/support/Automation.h"
 #include "ui/support/TimeAxis.h"
@@ -45,7 +47,7 @@ struct AudioItem
     juce::File file;
     juce::String name;
     double offset = 0, total = 0;                           // seconds in the file, turned around if reversed
-    double secondsPerBeat = 0.5;                            // of the file, for each beat of the song
+    std::vector<daw::audioclips::Timing::Line> lines;       // the way through the file, over the length of the clip
     bool loops = false, reversed = false;
     float gain = 1.0f;
     Ticks fadeIn = 0, fadeOut = 0;
@@ -120,9 +122,18 @@ public:
     /** Where the last clip ends. */
     Ticks length() const;
 
+    /** The first bar's length, which grids are measured in. */
     Ticks bar() const                                       { return ticksPerBar; }
+    const notation::BarMap& bars() const                    { return barMap; }
+
+    /** The bars that a pattern's notes are written in: the meter where it plays first. */
+    notation::BarMap barsIn (int pattern) const;
+    Ticks barIn (int pattern) const                         { return barsIn (pattern).changes().front().meter.bar(); }
     double masterVolume() const                             { return masterLevel; }
-    double tempo() const                                    { return songTempo; }
+    /** At the start of the song. */
+    double tempo() const                                    { return tempoList.front().bpm; }
+    double tempoAt (Ticks t) const                          { return daw::songtime::tempoAt (tempoList, t); }
+    const std::vector<daw::songtime::TempoChange>& tempos() const  { return tempoList; }
     const juce::String& meter() const                       { return songMeter; }
     const juce::String& key() const                         { return songKey; }
 
@@ -137,7 +148,9 @@ private:
     std::vector<AutomationItem> automationItems;
     std::unordered_map<int, std::size_t> trackPlaces, patternPlaces, clipPlaces;
     Ticks ticksPerBar = 4 * notation::ticksPerBeat;
-    double songTempo = 120.0, masterLevel = 0.0;
+    double masterLevel = 0.0;
+    notation::BarMap barMap;
+    std::vector<daw::songtime::TempoChange> tempoList { {} };
     juce::String songMeter, songKey;
     int editions = 0;
 

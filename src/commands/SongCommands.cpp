@@ -1,25 +1,151 @@
 #include "SongCommands.h"
 #include "commands/Properties.h"
+#include "model/SongTime.h"
 
 namespace daw::commands
 {
+namespace
+{
+using notation::BarMap;
+using notation::Ticks;
+constexpr Ref song { Kind::song };
+
+std::string printTempos (const Project& p, const BarMap& bars)
+{
+    std::string text;
+    std::optional<double> last;
+    const auto tempos = songtime::temposOf (p.edit());
+    const auto place = [&] (Ticks t) { return notation::printPosition (bars.toPosition (t)); };
+
+    for (std::size_t i = 0; i < tempos.size(); ++i)
+    {
+        const auto& c = tempos[i];
+        if (last != c.bpm) text += (text.empty() ? "" : " ") + place (c.at) + "=" + printNumber (c.bpm);
+        last = c.bpm;
+
+        if (c.glides)
+        {
+            last = tempos[i + 1].bpm;
+            text += " " + place (c.at) + ".." + place (tempos[i + 1].at) + "=" + printNumber (*last);
+        }
+    }
+
+    return text;
+}
+
+std::string printMeters (const BarMap& bars)
+{
+    std::string text;
+    for (auto& c : bars.changes()) text += (text.empty() ? "" : " ") + std::to_string (c.bar) + "=" + c.meter.toString();
+    return text;
+}
+
+void setTempos (Transaction& t, std::vector<songtime::TempoChange> tempos)
+{
+    const auto before = printTempos (t.project, t.project.bars());
+    songtime::setTempos (t.project, std::move (tempos));
+    if (const auto after = printTempos (t.project, t.project.bars()); after != before) t.changed (song, "tempo", before, after);
+}
+
+void setMeters (Transaction& t, const BarMap& bars)
+{
+    const auto before = printMeters (t.project.bars());
+    songtime::setMeters (t.project, bars);
+    if (const auto after = printMeters (bars); after != before) t.changed (song, "meter", before, after);
+}
+}
+
+Result<Ok> TempoSet::run (Transaction& t, const Args& a)
+{
+    auto tempos = songtime::temposOf (t.project.edit());
+    const auto bars = t.project.bars();
+    const auto at = bars.toTicks (a.at), end = at + (a.over ? a.over->from (bars, at) : 0);
+    const double before = songtime::tempoAt (t.project.edit(), at);
+
+    std::erase_if (tempos, [&] (auto& c) { return c.at >= at && c.at <= end; });
+    if (a.over) tempos.push_back ({ at, before, true });
+    tempos.push_back ({ end, a.bpm });
+
+    setTempos (t, std::move (tempos));
+    return Ok {};
+}
+
+Result<Ok> TempoClear::run (Transaction& t, const Args& a)
+{
+    const auto bars = t.project.bars();
+    const auto from = std::max<Ticks> (1, a.at ? bars.toTicks (*a.at) : a.bars ? bars.startOf (a.bars->first) : 0);
+    const auto end = a.at ? from + 1 : a.bars ? bars.startOf (a.bars->end) : std::numeric_limits<Ticks>::max();
+    std::vector<songtime::TempoChange> kept;
+    bool isGoalGone = false;
+
+    for (auto& c : songtime::temposOf (t.project.edit()))
+    {
+        if (c.at >= from && c.at < end) { isGoalGone = true; continue; }
+        if (isGoalGone && ! kept.empty()) kept.back().glides = false;       // there is nothing left to go to
+        isGoalGone = false;
+        kept.push_back (c);
+    }
+
+    setTempos (t, std::move (kept));
+    return Ok {};
+}
+
+Result<Ok> MeterSet::run (Transaction& t, const Args& a)
+{
+    const auto meter = notation::parseMeter (a.meter);
+    if (! meter) return meter.error();
+    if (a.at.beat != notation::ticksPerBeat) return Error { "a time signature starts with a bar; write at=" + std::to_string (a.at.bar) + " or at=" + std::to_string (a.at.bar + 1) };
+
+    auto changes = t.project.bars().changes();
+    std::erase_if (changes, [&] (auto& c) { return c.bar == a.at.bar; });
+    changes.push_back ({ a.at.bar, *meter });
+    setMeters (t, BarMap (std::move (changes)));
+    return Ok {};
+}
+
+Result<Ok> MeterClear::run (Transaction& t, const Args& a)
+{
+    auto changes = t.project.bars().changes();
+    std::erase_if (changes, [&] (auto& c) { return c.bar > 1 && (! a.bars || (c.bar >= a.bars->first && c.bar < a.bars->end)); });
+    setMeters (t, BarMap (std::move (changes)));
+    return Ok {};
+}
+
+std::string describeSongTime (const Project& p, bool isAskedFor)
+{
+    const auto bars = p.bars();
+    const bool changesTempo = ! songtime::hasOneTempo (p.edit()), changesMeter = bars.changes().size() > 1;
+    std::string text;
+    if (changesTempo || isAskedFor) text = "tempo: " + printTempos (p, bars);
+    if (changesMeter || isAskedFor) text += (text.empty() ? "" : " | ") + std::string ("meter: ") + printMeters (bars);
+    return text;
+}
+
 void addSongCommands (Registry& r)
 {
+    r.add<TempoSet>();
+    r.add<TempoClear>();
+    r.add<MeterSet>();
+    r.add<MeterClear>();
+
     r.add (numberProperty (Kind::song, "tempo", "Speed at the start of the song", { te::TempoSetting::minBPM, te::TempoSetting::maxBPM, Unit::beatsPerMinute },
-        [] (const Project& p, Ref)                  { return p.edit().tempoSequence.getTempo (0)->getBpm(); },
-        [] (Transaction& t, Ref, double value)      { t.project.edit().tempoSequence.getTempo (0)->setBpm (value); }));
+        [] (const Project& p, Ref)                  { return songtime::temposOf (p.edit()).front().bpm; },
+        [] (Transaction& t, Ref, double value)      
+        {
+            auto tempos = songtime::temposOf (t.project.edit());
+            tempos.front().bpm = value;
+            songtime::setTempos (t.project, std::move (tempos));
+        }));
 
     r.add (textProperty (Kind::song, "meter", "Time signature at the start of the song, e.g. 4/4",
-        [] (const Project& p, Ref) { return p.edit().tempoSequence.getTimeSig (0)->getStringTimeSig().toStdString(); },
+        [] (const Project& p, Ref) { return p.bars().changes().front().meter.toString(); },
         [] (Transaction& t, Ref, const std::string& text) -> Status
         {
-            const auto parts = juce::StringArray::fromTokens (juce::String (text), "/", "");
-            const int top = parts[0].getIntValue(), bottom = parts[1].getIntValue();
-
-            if (parts.size() != 2 || top < 1 || top > 32 || ! (bottom == 2 || bottom == 4 || bottom == 8 || bottom == 16))
-                return Error { "'" + text + "' is not a time signature; write 4/4 or 6/8" };
-
-            t.project.edit().tempoSequence.getTimeSig (0)->setStringTimeSig (juce::String (text));
+            const auto meter = notation::parseMeter (text);
+            if (! meter) return meter.error();
+            auto changes = t.project.bars().changes();
+            changes.front().meter = *meter;
+            songtime::setMeters (t.project, notation::BarMap (std::move (changes)));
             return Ok {};
         }));
 

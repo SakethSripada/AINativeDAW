@@ -7,10 +7,10 @@ namespace daw::commands
 struct AudioAdd
 {
     static constexpr std::string_view id = "audio.add";
-    static constexpr std::string_view doc = "Put an audio file on a track. If its tempo is known, it follows the song's tempo and loops.";
+    static constexpr std::string_view doc = "Put an audio file on a track. If its tempo is known, it follows the song's tempo and loops. fit=on works out the rest for a loop or a whole song.";
     static constexpr std::string_view example = "t = track.add('Loop'); c = audio.add(t, '/samples/break 120bpm.wav', at=1, len=8bar); c.gain = -3dB";
 
-    struct Args { TrackRef track; std::string file; notation::Position at; std::optional<Beats> len; std::optional<double> tempo; };
+    struct Args { TrackRef track; std::string file; notation::Position at; std::optional<Beats> len; std::optional<double> tempo; std::optional<bool> fit; };
     using Out = ClipRef;
 
     static constexpr auto args = std::tuple {
@@ -18,7 +18,8 @@ struct AudioAdd
         arg ("file",  &Args::file,  "Whole path of the audio file"),
         arg ("at",    &Args::at,    "Start, bar[.beat]"),
         arg ("len",   &Args::len,   "Length; otherwise the whole file"),
-        arg ("tempo", &Args::tempo, "The file's own tempo, if its name doesn't tell").range (20, 400, Unit::beatsPerMinute)
+        arg ("tempo", &Args::tempo, "The file's own tempo, if its name doesn't tell").range (20, 400, Unit::beatsPerMinute),
+        arg ("fit",   &Args::fit,   "On finds its beats and key and brings it to the song's tempo and key")
     };
 
     static Result<Out> run (Transaction&, const Args&);

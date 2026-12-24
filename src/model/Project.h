@@ -3,7 +3,7 @@
 #include "base/Result.h"
 #include "model/Ids.h"
 #include "model/Ref.h"
-#include "notation/Time.h"
+#include "notation/BarMap.h"
 #include <tracktion_engine/tracktion_engine.h>
 
 namespace daw
@@ -81,6 +81,9 @@ public:
     te::AutomatableEditItem* parameterOwner (Ref) const;
 
     //==============================================================================
+    notation::BarMap bars() const;
+
+    /** The length of the first bar. Later ones can be longer or shorter. */
     notation::Ticks ticksPerBar() const;
     notation::Ticks toTicks (const notation::Position&) const;
     notation::Position toPosition (notation::Ticks) const;

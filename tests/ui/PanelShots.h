@@ -90,6 +90,10 @@ struct PanelShots
 
         // Files are read once something shows them.
         for (int i = 0; i < 2; ++i) { save (view.editors(), "audio"); runMessages(); }
+
+        if (! run ("section.add('Verse', at=1)\nmeter.set(at=5, meter='3/4')\ntempo.set(at=3, bpm=96)\ntempo.set(at=5, bpm=140, over=2bar)\ntempo.set(at=9, bpm=90)")) return false;
+        runMessages();
+        save (view, "tempo");
         return savePages();
     }
 

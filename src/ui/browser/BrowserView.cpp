@@ -1,4 +1,5 @@
 #include "BrowserView.h"
+#include "audio/FileAnalysis.h"
 #include "commands/ProjectFiles.h"
 #include "ui/browser/Placing.h"
 #include "ui/theme/Surface.h"
@@ -409,16 +410,23 @@ bool BrowserView::stepBack()
 }
 
 //==============================================================================
+std::optional<BrowserItem> BrowserView::itemAt (int row) const
+{
+    auto item = tree.itemAt (row);
+    if (item && item->kind == BrowserItem::Kind::sound) item->isSynced = preview.isSynced();
+    return item;
+}
+
 /** The same as dropping it on the current track's header, except that loops go on the timeline. */
 void BrowserView::place (int row)
 {
-    const auto item = tree.itemAt (row);
+    const auto item = itemAt (row);
     if (! item) return;
     preview.stop();
     const int track = workspace.selection.track();
     const auto* t = workspace.scene.track (track);
     const bool isLoop = item->kind == BrowserItem::Kind::sound && item->facts.isLoop;
-    const auto at = workspace.transport.position() / workspace.scene.bar() * workspace.scene.bar();
+    const auto at = workspace.scene.bars().snapDown (workspace.transport.position(), workspace.scene.bar());
     const auto script = isLoop ? placing::asClips (workspace, t != nullptr && ! t->isGroup ? track : 0, at, { *item })
                       : t != nullptr ? placing::onTrack (workspace, track, { *item }) : placing::onNewTracks (workspace, { *item });
 
@@ -428,7 +436,8 @@ void BrowserView::place (int row)
 
 juce::var BrowserView::getDragSourceDescription (const juce::SparseSet<int>& selected)
 {
-    const auto item = selected.isEmpty() ? std::nullopt : tree.itemAt (selected[0]);
+    const auto item = selected.isEmpty() ? std::nullopt : itemAt (selected[0]);
+    if (item && item->isSynced) audio::analyseSoon (item->file);
     return item ? juce::var (new DraggedItems ({ *item })) : juce::var();
 }
 

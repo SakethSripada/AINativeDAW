@@ -204,7 +204,7 @@ SamplerView::SamplerView (std::unique_ptr<ShownDevice> d)
     : DeviceView (std::move (d)), tabs ("Page", { { Icon::none, "Level", "Level", {} }, { Icon::none, "Filter", "Filter", {} }, { Icon::none, "Pitch", "Pitch", {} },
                                                   { Icon::none, "LFOs", "LFOs", {} }, { Icon::none, "Notes", "Notes", {} } })
 {
-    for (auto* c : std::initializer_list<juce::Component*> { &bar, &waveform, &tabs }) addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<juce::Component*> { &bar, &waveform, &tabs, &findRoot }) addAndMakeVisible (c);
     addChoice ("mode");
     addChoice ("loopMode", "Loop");
     addSwitch ("reverse", "Reverse");
@@ -217,6 +217,8 @@ SamplerView::SamplerView (std::unique_ptr<ShownDevice> d)
     pages.push_back (std::make_unique<LfoPage> (device));
     pages.push_back (std::make_unique<NotesPage> (device));
     for (auto& p : pages) addChildComponent (*p);
+    findRoot.setTooltip ("Find root\t\nSets Root and Tune to the pitch of the sample, so that it plays in tune");
+    findRoot.onClick = [this] { device.workspace.run ("Find root", "sampler.findRoot(" + toJuce (Ref { Kind::device, device.number }.toString()) + ")"); };
     tabs.onChange = [this] (int page) { showPage (page); };
     showPage (0);
 }
@@ -234,6 +236,7 @@ void SamplerView::refresh()
     DeviceView::refresh();
     bar.refresh();
     waveform.refresh();
+    findRoot.setEnabled (waveform.fileName().isNotEmpty());
     setUsed ("loopCrossfade", device.choice ("loopMode") != (int) LoopMode::off);
     for (auto& p : pages) if (p->isVisible()) p->refresh();
 }
@@ -248,7 +251,9 @@ void SamplerView::resized()
     right.removeFromTop (6);
     for (auto& p : pages) p->setBounds (right);
 
-    bar.setBounds (area.removeFromTop (size::controlHeight));
+    auto top = area.removeFromTop (size::controlHeight);
+    findRoot.setBounds (top.removeFromRight (findRoot.idealWidth()));
+    bar.setBounds (top.withTrimmedRight (size::gap));
     area.removeFromTop (6);
     auto knobs = area.removeFromBottom (ParameterKnob::cellHeight);
     area.removeFromBottom (8);

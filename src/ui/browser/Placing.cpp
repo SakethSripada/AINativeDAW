@@ -36,18 +36,21 @@ juce::String addTo (const juce::String& track, const BrowserItem& item, int root
 
 bool makesSound (const BrowserItem& item)           { return item.kind == BrowserItem::Kind::sound || item.isInstrument; }
 
-double fileSecondsPerBeat (const Workspace& w, const BrowserItem& item)
+double fileSecondsPerBeat (const Workspace& w, const BrowserItem& item, Ticks at)
 {
-    return 60.0 / (item.facts.tempo ? *item.facts.tempo : w.scene.tempo());
+    return 60.0 / (item.facts.tempo ? *item.facts.tempo : w.scene.tempoAt (at));
 }
 
 /** One clip under a variable name. */
-juce::String addClip (const Workspace& w, const juce::String& track, const juce::String& at, const BrowserItem& item, const juce::String& variable)
+juce::String addClip (const Workspace& w, const juce::String& track, Ticks at, const BrowserItem& item, const juce::String& variable)
 {
     juce::String script;
-    script << variable << " = audio.add(" << track << ", " << quoted (item.file.getFullPathName()) << ", at=" << at;
-    if (! item.part.isEmpty()) script << ", len=" << toJuce (notation::printTicks (clipLength (w, item)));
-    if (item.facts.tempo) script << ", tempo=" << *item.facts.tempo;
+    script << variable << " = audio.add(" << track << ", " << quoted (item.file.getFullPathName()) << ", at=" << toJuce (notation::printPosition (w.scene.bars().toPosition (at)));
+    if (! item.part.isEmpty()) script << ", len=" << toJuce (notation::printTicks (clipLength (w, item, at)));
+
+    // A part that was chosen by hand starts where it was cut, not on a bar.
+    if (item.isSynced && item.part.isEmpty()) script << ", fit=on";
+    else if (item.facts.tempo) script << ", tempo=" << *item.facts.tempo;
     script << ")\n";
     if (! item.part.isEmpty()) script << variable << ".offset = " << item.part.getStart() << "\n";
     return script;
@@ -159,7 +162,6 @@ std::optional<juce::String> asClips (const Workspace& w, int track, Ticks at, co
     if (items.empty() || ! std::all_of (items.begin(), items.end(), [] (auto& i) { return i.kind == BrowserItem::Kind::sound; })) return {};
     if (const auto* t = w.scene.track (track); track != 0 && (t == nullptr || t->isGroup)) return {};
 
-    const auto position = toJuce (notation::printPosition (w.session.project().toPosition (at)));
     juce::String script;
     int n = 0;
 
@@ -173,15 +175,15 @@ std::optional<juce::String> asClips (const Workspace& w, int track, Ticks at, co
             script << name << " = track.add(" << quoted (item.name) << ")\n";
         }
 
-        script << addClip (w, name, position, item, "clip" + juce::String (n));
+        script << addClip (w, name, at, item, "clip" + juce::String (n));
     }
 
     return script;
 }
 
-Ticks clipLength (const Workspace& w, const BrowserItem& item)
+Ticks clipLength (const Workspace& w, const BrowserItem& item, Ticks at)
 {
     const double seconds = item.part.isEmpty() ? item.seconds : item.part.getLength();
-    return std::max<Ticks> (seconds > 0 ? 1 : 0, notation::fromBeats (seconds / fileSecondsPerBeat (w, item)));
+    return std::max<Ticks> (seconds > 0 ? 1 : 0, notation::fromBeats (seconds / fileSecondsPerBeat (w, item, at)));
 }
 }

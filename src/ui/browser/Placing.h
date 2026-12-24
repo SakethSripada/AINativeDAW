@@ -29,5 +29,5 @@ std::optional<juce::String> onNewTracks (const Workspace&, const BrowserItems&, 
 std::optional<juce::String> asClips (const Workspace&, int track, Ticks at, const BrowserItems&);
 
 /** How long the clip of a sound will be, as far as that is known, or 0. */
-Ticks clipLength (const Workspace&, const BrowserItem&);
+Ticks clipLength (const Workspace&, const BrowserItem&, Ticks at);
 }

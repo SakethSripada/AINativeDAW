@@ -34,28 +34,31 @@ void TimeRuler::paint (juce::Graphics& g)
     const auto height = (float) getHeight();
     g.fillAll (colour::recess);
 
-    const auto bar = scene.bar();
-    const auto step = visibleGrid (bar, axis, bar, 12.0);
-    Ticks labelStep = step;
-    while (axis.pixels (labelStep) < 60.0) labelStep *= 2;
+    const auto& map = bars();
+    const auto usual = map.changes().front().meter.bar();
+    const int step = (int) (visibleGrid (usual, axis, usual, 12.0) / usual);
+    int labelStep = step;
+    while (axis.pixels (labelStep * usual) < 60.0) labelStep *= 2;
 
-    if (step == bar && axis.pixels (notation::ticksPerBeat) >= 14.0)
+    if (step == 1 && axis.pixels (notation::ticksPerBeat) >= 14.0)
     {
         g.setColour (colour::outline);
-        for (Ticks t = snap::down (axis.toTicks (visible.getX()), notation::ticksPerBeat); axis.toX (t) < visible.getRight(); t += notation::ticksPerBeat)
+        for (Ticks t = map.snapDown (std::max<Ticks> (0, axis.toTicks (visible.getX())), notation::ticksPerBeat); axis.toX (t) < visible.getRight(); t = map.next (t, notation::ticksPerBeat))
             g.fillRect ((float) juce::roundToInt (axis.toX (t)), height - 6.0f, 1.0f, 6.0f);
     }
 
-    for (Ticks t = snap::down (axis.toTicks (visible.getX() - 40), labelStep); axis.toX (t) < visible.getRight(); t += step)
+    const int firstBar = map.barAt (std::max<Ticks> (0, axis.toTicks (visible.getX() - 40))) - 1;
+
+    for (int bar = firstBar / labelStep * labelStep; axis.toX (map.startOf (bar + 1)) < visible.getRight(); bar += step)
     {
-        const int x = juce::roundToInt (axis.toX (t));
-        const bool isLabelled = t % labelStep == 0;
-        const float length = isLabelled ? height - 9.0f : t % (step * 2) == 0 ? 9.0f : 5.0f;
+        const int x = juce::roundToInt (axis.toX (map.startOf (bar + 1)));
+        const bool isLabelled = bar % labelStep == 0;
+        const float length = isLabelled ? height - 9.0f : bar % (step * 2) == 0 ? 9.0f : 5.0f;
         g.setColour (isLabelled ? colour::thumb : colour::outline);
         g.fillRect ((float) x, height - length, 1.0f, length);
         if (! isLabelled) continue;
-        g.setColour (t % (labelStep * 2) == 0 ? colour::text2 : colour::text3);
-        drawText (g, juce::String (t / bar + 1), TextStyle::small, { x + 5, getHeight() - 21, 40, 12 });
+        g.setColour (bar % (labelStep * 2) == 0 ? colour::text2 : colour::text3);
+        drawText (g, juce::String (bar + 1), TextStyle::small, { x + 5, getHeight() - 21, 40, 12 });
     }
 
     const auto drawRange = [&] (const TimeRange& range, float y, juce::Colour c) { drawPill (g, { (float) axis.toX (range.start), y, (float) axis.pixels (range.end - range.start), 3.0f }, c); };
@@ -96,13 +99,13 @@ void TimeRuler::mouseDrag (const juce::MouseEvent& e)
     isDragging = true;
     const auto step = e.mods.isAltDown() ? 0 : grid;
     const auto now = juce::jmax<Ticks> (0, axis.toTicks (e.position.x));
-    const TimeRange range { snap::down (std::min (pressedAt, now), step), snap::up (std::max (pressedAt, now), step) };
+    const TimeRange range { bars().snapDown (std::min (pressedAt, now), step), bars().snapUp (std::max (pressedAt, now), step) };
     if (range.end > range.start && onLoopChanged) onLoopChanged (range);
 }
 
 void TimeRuler::mouseUp (const juce::MouseEvent& e)
 {
-    if (! isDragging && ! e.mods.isPopupMenu() && e.mouseWasClicked() && e.getNumberOfClicks() == 1 && onLocate) onLocate (e.mods.isAltDown() ? pressedAt : snap::nearest (pressedAt, juce::jmin (grid, notation::ticksPerBeat)));
+    if (! isDragging && ! e.mods.isPopupMenu() && e.mouseWasClicked() && e.getNumberOfClicks() == 1 && onLocate) onLocate (e.mods.isAltDown() ? pressedAt : bars().snap (pressedAt, juce::jmin (grid, notation::ticksPerBeat)));
     isDragging = false;
 }
 
@@ -115,8 +118,8 @@ void TimeRuler::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhee
 
 Hint TimeRuler::hintAt (juce::Point<int> p, juce::ModifierKeys)
 {
-    if (isDragging) return { "Loop, bar " + barText (scene, loop.start) + ", " + lengthText (scene, loop.end - loop.start), { { "Alt", "Ignore grid" } } };
-    if (! showsLoop) return { "Bar " + barText (scene, axis.toTicks (p.x)), { { "Click", "Play from here" }, { "Ctrl wheel", "Zoom" } } };
-    return { "Bar " + barText (scene, axis.toTicks (p.x)), { { "Click", "Play from here" }, { "Drag", "Set loop" }, { "Double click", "Loop on or off" }, { "Ctrl wheel", "Zoom" } } };
+    if (isDragging) return { "Loop, bar " + barText (bars(), loop.start) + ", " + lengthText (bars(), loop.end - loop.start), { { "Alt", "Ignore grid" } } };
+    if (! showsLoop) return { "Bar " + barText (bars(), axis.toTicks (p.x)), { { "Click", "Play from here" }, { "Ctrl wheel", "Zoom" } } };
+    return { "Bar " + barText (bars(), axis.toTicks (p.x)), { { "Click", "Play from here" }, { "Drag", "Set loop" }, { "Double click", "Loop on or off" }, { "Ctrl wheel", "Zoom" } } };
 }
 }

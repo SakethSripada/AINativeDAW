@@ -1,0 +1,192 @@
+#include "WarpCommands.h"
+#include "base/Text.h"
+#include "commands/Properties.h"
+#include "library/SoundName.h"
+#include "model/Clips.h"
+#include "model/SongTime.h"
+
+namespace daw::commands
+{
+namespace
+{
+using audioclips::Reading;
+
+Result<te::WaveAudioClip*> audioClip (const Transaction& t, ClipRef ref)
+{
+    const auto clip = clips::find (t.project, ref.number);
+    if (clip.number == 0) return Error { "there is no " + Ref (ref).toString() };
+    if (clip.audio == nullptr) return Error { Ref (ref).toString() + " has notes; only audio clips have beats to find" };
+    return clip.audio;
+}
+
+std::string tempoText (double bpm)          { return printNumber (std::round (bpm * 100.0) / 100.0, Unit::beatsPerMinute); }
+std::string keyText (const MusicalKey& key) { return key.toText().toStdString(); }
+
+std::string describe (const audio::FileAnalysis& a)
+{
+    std::string text = a.tempo > 0 ? tempoText (a.tempo) + (a.isSteady ? " steady" : " uneven") + ", bar 1 at " + printNumber (std::round (a.beats[(std::size_t) a.firstDownbeat] * 1000.0) / 1000.0, Unit::seconds)
+                                   : "no beat found";
+    text += a.key ? ", " + keyText (*a.key) : ", no key found";
+    if (const auto cents = std::round (a.tuning); a.key && std::abs (cents) >= 5) text += ", " + printNumber (std::abs (cents), Unit::none) + (cents < 0 ? " cents flat" : " cents sharp");
+    return text;
+}
+}
+
+Result<Fit> fitTo (const Project& project, const juce::File& file, notation::Ticks at, bool withKey, Reading reading)
+{
+    const auto found = audio::analyse (file);
+    if (! found) return found.error();
+    const auto info = audioclips::examine (project.edit().engine, file);
+    if (! info) return info.error();
+
+    const auto& a = **found;
+    const double song = songtime::tempoAt (project.edit(), at);
+    Fit fit { reading, describe (a), true };
+    auto& r = fit.reading;
+
+    // Counted twice as fast or half as fast, whichever needs the least stretching.
+    const auto levelFor = [&] (double tempo) { return std::exp2 (std::round (juce::jlimit (-1.0, 1.0, std::log2 (song / tempo)))); };
+    const bool isShort = a.seconds < 40;
+    const auto agrees = [&] { const double octaves = std::log2 (*info->tempo / a.tempo); return std::abs (octaves - std::round (octaves)) < 0.06; };
+    double level = 0;
+
+    if (info->tempo && (isShort || a.tempo <= 0 || ! agrees()))
+    {
+        level = levelFor (*info->tempo);
+        r.markers.clear();
+        r.fileTempo = *info->tempo * level;
+        r.loops = isShort;
+        r.offset = 0;
+
+        // Loops are cut to whole beats, and their names round the tempo.
+        if (const double beats = a.seconds * r.fileTempo / 60.0; isShort && std::abs (beats - std::round (beats)) < 0.1 && beats >= 1) r.fileTempo = std::round (beats) * 60.0 / a.seconds;
+        fit.summary = "named " + tempoText (*info->tempo) + ", " + fit.summary;
+    }
+    else if (a.tempo > 0)
+    {
+        level = levelFor (a.tempo);
+        r.markers = a.markers (level);
+        r.fileTempo = r.beats().tempo();
+
+        // From the first bar, or from the bar that is nearest to where it started so far.
+        constexpr double bar = 4;
+        const auto beats = r.beats();
+        const double downbeat = beats.beatsAt (a.beats[(std::size_t) a.firstDownbeat]), away = r.offset > 0 ? std::round ((beats.beatsAt (r.offset) - downbeat) / bar) * bar : 0.0;
+        r.offset = std::max (0.0, beats.secondsAt (downbeat + away));
+
+        // A loop repeats as many whole bars as there are, or beats if it is shorter than one.
+        const double whole = std::floor (beats.beatsAt (a.seconds) - beats.beatsAt (r.offset) + 0.1), length = whole >= bar ? std::floor (whole / bar) * bar : whole;
+        r.loops = a.isSteady && isShort && length >= 1;
+        if (r.loops) r.loopTo = std::min (a.seconds, beats.secondsAt (beats.beatsAt (r.offset) + length));
+    }
+
+    if (level > 0)
+    {
+        r.followsTempo = true;
+        r.speed = 1;
+        r.loopFrom = r.loops ? r.offset : 0;
+        if (! r.loops || r.markers.empty()) r.loopTo = 0;
+        fit.summary += "; plays at " + tempoText (song) + (level == 1.0 ? "" : level > 1.0 ? ", counted twice as fast" : ", counted half as fast");
+    }
+
+    const auto named = library::factsFrom (file.getFileNameWithoutExtension()).key;
+    const auto key = named ? named : a.key;
+    const auto songKey = MusicalKey::parse (project.edit().state.getChildWithName (ids::project)["key"].toString());
+
+    if (withKey && key && songKey)
+    {
+        // Out of tune by less than this isn't heard, and leaves the sound as it is.
+        const double tuning = a.key && std::abs (a.tuning) >= 5 ? -std::round (a.tuning) / 100.0 : 0.0;
+        r.pitch = semitonesToFit (*key, *songKey) + tuning;
+        fit.summary += "; pitch " + printNumber (r.pitch, Unit::semitones) + " for " + keyText (*songKey);
+    }
+    else if (withKey && key)
+    {
+        fit.summary += "; the song has no key to fit it to, set song.key first";
+    }
+
+    fit.isFound = level > 0 || key;
+    return fit;
+}
+
+namespace
+{
+/** Reads the clip as wanted. One that played to the end of its file still does, although that
+    comes earlier or later now. */
+void read (Transaction& t, te::WaveAudioClip& clip, ClipRef ref, const Reading& reading)
+{
+    const auto before = clips::find (t.project, ref.number);
+    const bool playsToEnd = audioclips::timingOf (clip).secondsAt (before.end() - 1) > audioclips::fileSeconds (clip) - 0.1;
+    audioclips::setReading (t.project, clip, reading);
+    if (! reading.loops && playsToEnd) audioclips::trim (t.project, clip, before.start, std::numeric_limits<notation::Ticks>::max() / 4);
+
+    if (const auto now = clips::find (t.project, ref.number); now.length != before.length)
+        t.changed (ref, "len", notation::printTicks (before.length), notation::printTicks (now.length));
+}
+
+/** The clip, if it can be fitted: what it is reversed from has to be found first. */
+Result<te::WaveAudioClip*> fittable (const Transaction& t, ClipRef ref)
+{
+    const auto clip = audioClip (t, ref);
+    if (clip && audioclips::readingOf (**clip).reversed) return Error { Ref (ref).toString() + " is reversed; fit it first and reverse it then" };
+    return clip;
+}
+}
+
+Result<Ok> AudioFit::run (Transaction& t, const Args& a)
+{
+    for (auto ref : a.clips)
+    {
+        const auto clip = fittable (t, ref);
+        if (! clip) return clip.error();
+        const auto file = audioclips::fileOf (**clip);
+        const auto fit = fitTo (t.project, file, clips::find (t.project, ref.number).start, a.key.value_or (true), audioclips::readingOf (**clip));
+        if (! fit) return fit.error();
+        if (! fit->isFound) return Error { "'" + file.getFileName().toStdString() + "' has no beat or key that could be found; set its tempo yourself, or use it as it is" };
+
+        read (t, **clip, ref, fit->reading);
+        t.changed (ref, "fit", {}, fit->summary);
+        t.notice (Ref (ref).toString() + ": " + fit->summary);
+    }
+
+    return Ok {};
+}
+
+Result<Ok> AudioLead::run (Transaction& t, const Args& a)
+{
+    const auto clip = fittable (t, a.clip);
+    if (! clip) return clip.error();
+    const auto file = audioclips::fileOf (**clip);
+    const auto found = audio::analyse (file);
+    if (! found) return found.error();
+
+    const auto info = audioclips::examine (t.project.edit().engine, file);
+    const double tempo = (*found)->tempo > 0 ? (*found)->tempo : info && info->tempo ? *info->tempo : 0;
+    if (tempo <= 0) return Error { "'" + file.getFileName().toStdString() + "' has no beat that could be found; set song.tempo yourself" };
+
+    const auto set = [&] (std::string_view name, const std::string& value) { return setProperty (t, { Kind::song }, *findProperty (t.project, { Kind::song }, name), value); };
+    songtime::setTempos (t.project, {});
+    if (auto status = set ("tempo", tempoText (tempo)); ! status) return status;
+
+    const auto named = library::factsFrom (file.getFileNameWithoutExtension()).key;
+    if (const auto key = named ? named : (*found)->key)
+        if (auto status = set ("key", keyText (*key)); ! status) return status;
+
+    const auto fit = fitTo (t.project, file, clips::find (t.project, a.clip.number).start, false, audioclips::readingOf (**clip));
+    if (! fit) return fit.error();
+    read (t, **clip, a.clip, fit->reading);
+    t.notice (Ref (a.clip).toString() + " leads: " + describe (**found));
+    return Ok {};
+}
+
+Result<std::string> describeAnalysis (const Project& p, Ref ref)
+{
+    const auto clip = clips::find (p, ref.number);
+    if (clip.audio == nullptr) return Error { ref.toString() + " has notes; only audio clips can be analysed" };
+    const auto found = audio::analyse (audioclips::fileOf (*clip.audio));
+    if (! found) return found.error();
+    return ref.toString() + " " + describe (**found);
+}
+
+void addWarpCommands (Registry& r)       { r.add<AudioFit>(); r.add<AudioLead>(); }
+}

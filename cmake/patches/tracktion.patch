@@ -1,3 +1,149 @@
+diff --git a/modules/tracktion_core/utilities/tracktion_Tempo.h b/modules/tracktion_core/utilities/tracktion_Tempo.h
+index 9c3e3d8..e986f6e 100644
+--- a/modules/tracktion_core/utilities/tracktion_Tempo.h
++++ b/modules/tracktion_core/utilities/tracktion_Tempo.h
+@@ -367,6 +367,9 @@ struct Sequence::Section
+     int barNumberOfFirstBar, numerator, prevNumerator, denominator;
+     bool triplets;
+     Key key;
++
++    // DAW: where a beat is always a crotchet, a bar of 6/8 has three of them, not six
++    double beatsPerBar, prevBeatsPerBar, ppqPerBeat;
+ };
+ 
+ namespace details
+@@ -406,11 +409,11 @@ namespace details
+             const auto& it = sections[(size_t) i];
+ 
+             if (it.barNumberOfFirstBar == barsBeats.bars + 1
+-                  && barsBeats.beats.inBeats() >= it.prevNumerator - it.beatsUntilFirstBar.inBeats())
+-                return it.timeOfFirstBar - it.secondsPerBeat * (BeatDuration::fromBeats (it.prevNumerator) - barsBeats.beats);
++                  && barsBeats.beats.inBeats() >= it.prevBeatsPerBar - it.beatsUntilFirstBar.inBeats())
++                return it.timeOfFirstBar - it.secondsPerBeat * (BeatDuration::fromBeats (it.prevBeatsPerBar) - barsBeats.beats);
+ 
+             if (it.barNumberOfFirstBar <= barsBeats.bars || i == 0)
+-                return it.timeOfFirstBar + it.secondsPerBeat * (BeatDuration::fromBeats (((barsBeats.bars - it.barNumberOfFirstBar) * it.numerator)) + barsBeats.beats);
++                return it.timeOfFirstBar + it.secondsPerBeat * (BeatDuration::fromBeats (((barsBeats.bars - it.barNumberOfFirstBar) * it.beatsPerBar)) + barsBeats.beats);
+         }
+ 
+         return {};
+@@ -427,12 +430,12 @@ namespace details
+                 const auto beatsSinceFirstBar = ((time - it.timeOfFirstBar) * it.beatsPerSecond).inBeats();
+ 
+                 if (beatsSinceFirstBar < 0)
+-                    return { it.barNumberOfFirstBar + (int) std::floor (beatsSinceFirstBar / it.numerator),
+-                             BeatDuration::fromBeats (std::fmod (std::fmod (beatsSinceFirstBar, it.numerator) + it.numerator, it.numerator)),
++                    return { it.barNumberOfFirstBar + (int) std::floor (beatsSinceFirstBar / it.beatsPerBar),
++                             BeatDuration::fromBeats (std::fmod (std::fmod (beatsSinceFirstBar, it.beatsPerBar) + it.beatsPerBar, it.beatsPerBar)),
+                              it.numerator };
+ 
+-                return { it.barNumberOfFirstBar + (int) std::floor (beatsSinceFirstBar / it.numerator),
+-                         BeatDuration::fromBeats (std::fmod (beatsSinceFirstBar, it.numerator)),
++                return { it.barNumberOfFirstBar + (int) std::floor (beatsSinceFirstBar / it.beatsPerBar),
++                         BeatDuration::fromBeats (std::fmod (beatsSinceFirstBar, it.beatsPerBar)),
+                          it.numerator };
+             }
+         }
+@@ -586,8 +589,12 @@ inline Sequence::Sequence (std::vector<TempoChange> tempos, std::vector<TimeSigC
+                                                                   : (60.0 / bpm) };
+             it.beatsPerSecond   = 1.0 / it.secondsPerBeat;
+ 
++            it.beatsPerBar      = useDenominator ? it.numerator : 4.0 * it.numerator / it.denominator;
++            it.prevBeatsPerBar  = it.beatsPerBar;
++            it.ppqPerBeat       = useDenominator ? 4.0 / it.denominator : 1.0;
++
+             it.ppqAtStart = ppq;
+-            ppq += 4 * numBeats.inBeats() / it.denominator;
++            ppq += numBeats.inBeats() * it.ppqPerBeat;
+ 
+             it.key              = currKey.key;
+ 
+@@ -602,12 +609,12 @@ inline Sequence::Sequence (std::vector<TempoChange> tempos, std::vector<TimeSigC
+                 const auto& prevSection = sections[sections.size() - 1];
+ 
+                 const auto beatsSincePreviousBarUntilStart = (time - prevSection.timeOfFirstBar) * prevSection.beatsPerSecond;
+-                const auto barsSincePrevBar = (int) std::ceil (beatsSincePreviousBarUntilStart.inBeats() / prevSection.numerator - 1.0e-5);
++                const auto barsSincePrevBar = (int) std::ceil (beatsSincePreviousBarUntilStart.inBeats() / prevSection.beatsPerBar - 1.0e-5);
+ 
+                 it.barNumberOfFirstBar = prevSection.barNumberOfFirstBar + barsSincePrevBar;
+ 
+-                const auto beatNumInEditOfNextBar = BeatPosition::fromBeats ((int) std::lround ((prevSection.startBeat + prevSection.beatsUntilFirstBar).inBeats())
+-                                                                             + (barsSincePrevBar * prevSection.numerator));
++                const auto beatNumInEditOfNextBar = BeatPosition::fromBeats (std::round ((prevSection.startBeat + prevSection.beatsUntilFirstBar).inBeats() * 64.0) / 64.0
++                                                                             + (barsSincePrevBar * prevSection.beatsPerBar));
+ 
+                 it.beatsUntilFirstBar = beatNumInEditOfNextBar - it.startBeat;
+                 it.timeOfFirstBar = time + it.beatsUntilFirstBar * it.secondsPerBeat;
+@@ -619,6 +626,7 @@ inline Sequence::Sequence (std::vector<TempoChange> tempos, std::vector<TimeSigC
+                     if (tempo.barNumberOfFirstBar < it.barNumberOfFirstBar)
+                     {
+                         it.prevNumerator = tempo.numerator;
++                        it.prevBeatsPerBar = tempo.beatsPerBar;
+                         break;
+                     }
+                 }
+@@ -778,12 +786,12 @@ inline BarsAndBeats Sequence::Position::getBarsBeats() const
+     const auto beatsSinceFirstBar = ((time - it.timeOfFirstBar) * it.beatsPerSecond).inBeats();
+ 
+     if (beatsSinceFirstBar < 0)
+-        return { it.barNumberOfFirstBar + (int) std::floor (beatsSinceFirstBar / it.numerator),
+-                 BeatDuration::fromBeats (std::fmod (std::fmod (beatsSinceFirstBar, it.numerator) + it.numerator, it.numerator)),
++        return { it.barNumberOfFirstBar + (int) std::floor (beatsSinceFirstBar / it.beatsPerBar),
++                 BeatDuration::fromBeats (std::fmod (std::fmod (beatsSinceFirstBar, it.beatsPerBar) + it.beatsPerBar, it.beatsPerBar)),
+                  it.numerator };
+ 
+-    return { it.barNumberOfFirstBar + (int) std::floor (beatsSinceFirstBar / it.numerator),
+-             BeatDuration::fromBeats (std::fmod (beatsSinceFirstBar, it.numerator)),
++    return { it.barNumberOfFirstBar + (int) std::floor (beatsSinceFirstBar / it.beatsPerBar),
++             BeatDuration::fromBeats (std::fmod (beatsSinceFirstBar, it.beatsPerBar)),
+              it.numerator };
+ }
+ 
+@@ -846,12 +854,12 @@ inline TimePosition Sequence::Position::addBars (int bars)
+     if (bars > 0)
+     {
+         while (--bars >= 0)
+-            add (BeatDuration::fromBeats (sequence.sections[index].numerator));
++            add (BeatDuration::fromBeats (sequence.sections[index].beatsPerBar));
+     }
+     else
+     {
+         while (++bars <= 0)
+-            add (BeatDuration::fromBeats (-sequence.sections[index].numerator));
++            add (BeatDuration::fromBeats (-sequence.sections[index].beatsPerBar));
+     }
+ 
+     return time;
+@@ -957,7 +965,7 @@ inline void Sequence::Position::setPPQTime (double ppq)
+     }
+ 
+     const auto& it = sequence.sections[index];
+-    const auto beatsSinceStart = BeatPosition::fromBeats (((ppq - it.ppqAtStart) * it.denominator) / 4.0);
++    const auto beatsSinceStart = BeatPosition::fromBeats ((ppq - it.ppqAtStart) / it.ppqPerBeat);
+     time = (beatsSinceStart * it.secondsPerBeat) + toDuration (it.startTime);
+ }
+ 
+@@ -966,7 +974,7 @@ inline double Sequence::Position::getPPQTime() const noexcept
+     const auto& it = sequence.sections[index];
+     const auto beatsSinceStart = (time - it.startTime) * it.beatsPerSecond;
+ 
+-    return it.ppqAtStart + 4.0 * beatsSinceStart.inBeats() / it.denominator;
++    return it.ppqAtStart + beatsSinceStart.inBeats() * it.ppqPerBeat;
+ }
+ 
+ inline double Sequence::Position::getPPQTimeOfBarStart() const noexcept
+@@ -978,9 +986,9 @@ inline double Sequence::Position::getPPQTimeOfBarStart() const noexcept
+ 
+         if (beatsSinceFirstBar >= -it.beatsUntilFirstBar.inBeats() || i == 0)
+         {
+-            const double beatNumberOfLastBarSinceFirstBar = it.numerator * std::floor (beatsSinceFirstBar / it.numerator);
++            const double beatNumberOfLastBarSinceFirstBar = it.beatsPerBar * std::floor (beatsSinceFirstBar / it.beatsPerBar);
+ 
+-            return it.ppqAtStart + 4.0 * (it.beatsUntilFirstBar.inBeats() + beatNumberOfLastBarSinceFirstBar) / it.denominator;
++            return it.ppqAtStart + (it.beatsUntilFirstBar.inBeats() + beatNumberOfLastBarSinceFirstBar) * it.ppqPerBeat;
+         }
+     }
+ 
 diff --git a/modules/tracktion_engine/model/automation/tracktion_AutomatableEditItem.cpp b/modules/tracktion_engine/model/automation/tracktion_AutomatableEditItem.cpp
 index 3d96b8c..d3835f1 100644
 --- a/modules/tracktion_engine/model/automation/tracktion_AutomatableEditItem.cpp
@@ -525,7 +671,7 @@ index 8bfb1d8..c25180b 100644
      bool isPrepared = false;
      bool isInitialised = false;
 diff --git a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
-index e379bf5..d3721c3 100644
+index e379bf5..071d656 100644
 --- a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
 +++ b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
 @@ -96,7 +96,7 @@ namespace
@@ -537,7 +683,49 @@ index e379bf5..d3721c3 100644
      }
  
      AudioTrack* getTrackContainingTrackDevice (Edit& edit, WaveInputDevice& device)
-@@ -1297,6 +1297,20 @@ std::unique_ptr<tracktion::graph::Node> createSidechainInputNodeForPlugin (Plugi
+@@ -399,6 +399,18 @@ std::unique_ptr<tracktion::graph::Node> createFadeNodeForClip (AudioClipBase& cl
+ }
+ 
+ //==============================================================================
++/** DAW: True for a clip that follows the tempo of an edit which has the tempo of the file. */
++bool playsAsRecorded (AudioClipBase& clip)
++{
++    if (! clip.getAutoTempo() || clip.getAutoPitch() || clip.getPitchChange() != 0.0f || clip.getWarpTime()
++        || clip.edit.tempoSequence.getNumTempos() != 1 || ! getSpeedFadeDescription (clip).isEmpty())
++        return false;
++
++    const auto tempos = clip.edit.engine.getEngineBehaviour().getTemposOfFile (clip);
++    const auto fileTempo = tempos.empty() ? clip.getLoopInfo().getBpm (clip.getWaveInfo()) : tempos.front().bpm;
++    return tempos.size() <= 1 && std::abs (fileTempo / clip.edit.tempoSequence.getTempo (0)->getBpm() - 1.0) < 1.0e-6;
++}
++
+ std::unique_ptr<tracktion::graph::Node> createNodeForAudioClip (AudioClipBase& clip, EditItemID idToUse, EditTimeRange clipTimeRangeToUse,
+                                                                 bool includeARA, const CreateNodeParams& params, ClipRole role)
+ {
+@@ -513,7 +525,8 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioClip (AudioClipBase& c
+     }
+     else
+     {
+-        const auto timeStretcherMode = clip.getActualTimeStretchMode();
++        // DAW: a stretcher changes the sound a little even when it has nothing to do
++        const auto timeStretcherMode = playsAsRecorded (clip) ? TimeStretcher::disabled : clip.getActualTimeStretchMode();
+         const auto timeStretcherOpts = clip.elastiqueProOptions.get();
+         const auto readAhead = params.readAheadTimeStretchNodes ? WaveNodeRealTime::ReadAhead::yes
+                                                                 : WaveNodeRealTime::ReadAhead::no;
+@@ -536,7 +549,11 @@ std::unique_ptr<tracktion::graph::Node> createNodeForAudioClip (AudioClipBase& c
+ 
+             if (clip.getAutoTempo() && li.getNumBeats() > 0 && wi.hashCode != 0)
+             {
+-                tempos.push_back ({ 0_bp, li.getBpm (wi), 1.0 });
++                tempos = clip.edit.engine.getEngineBehaviour().getTemposOfFile (clip);      // DAW
++
++                if (tempos.empty())
++                    tempos.push_back ({ 0_bp, li.getBpm (wi), 1.0 });
++
+                 timeSigs.push_back ({ 0_bp, li.getNumerator(), li.getDenominator(), false });
+                 syncTempo = WaveNodeRealTime::SyncTempo::yes;
+             }
+@@ -1297,6 +1314,20 @@ std::unique_ptr<tracktion::graph::Node> createSidechainInputNodeForPlugin (Plugi
      return sumNode;
  }
  
@@ -558,7 +746,7 @@ index e379bf5..d3721c3 100644
  std::unique_ptr<tracktion::graph::Node> createNodeForPlugin (Plugin& plugin, const TrackMuteState* trackMuteState, std::unique_ptr<Node> node,
                                                               const CreateNodeParams& params)
  {
-@@ -1350,6 +1364,8 @@ std::unique_ptr<tracktion::graph::Node> createNodeForPlugin (Plugin& plugin, con
+@@ -1350,6 +1381,8 @@ std::unique_ptr<tracktion::graph::Node> createNodeForPlugin (Plugin& plugin, con
                                                                   ChannelMap::conversion (incomingChannels, pluginInputChannels));
      }
  
@@ -567,7 +755,7 @@ index e379bf5..d3721c3 100644
      node = createSidechainInputNodeForPlugin (plugin, std::move (node));
  
      // Create the PluginNode
-@@ -1458,11 +1474,14 @@ std::unique_ptr<tracktion::graph::Node> createPluginNodeForList (PluginList& lis
+@@ -1458,11 +1491,14 @@ std::unique_ptr<tracktion::graph::Node> createPluginNodeForList (PluginList& lis
          else if (auto sendPlugin = dynamic_cast<AuxSendPlugin*> (p))
          {
              if (sendPlugin->isEnabled())
@@ -582,7 +770,7 @@ index e379bf5..d3721c3 100644
          }
          else if (auto returnPlugin = dynamic_cast<AuxReturnPlugin*> (p))
          {
-@@ -1760,6 +1779,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForSubmixTrack (FolderTrack& s
+@@ -1760,6 +1796,10 @@ std::unique_ptr<tracktion::graph::Node> createNodeForSubmixTrack (FolderTrack& s
  
      node = createPluginNodeForTrack (submixTrack, *trackMuteState, std::move (node), params.processState.playHeadState, params);
  
@@ -593,7 +781,7 @@ index e379bf5..d3721c3 100644
      node = makeNode<TrackMutingNode> (std::move (trackMuteState), std::move (node), false);
  
      return node;
-@@ -2247,6 +2270,13 @@ std::unique_ptr<tracktion::graph::Node> createGeneratorPluginNode (const Plugin:
+@@ -2247,6 +2287,13 @@ std::unique_ptr<tracktion::graph::Node> createGeneratorPluginNode (const Plugin:
      return makeSummingNode ({ output.release(), generator.release() });
  }
  
@@ -1260,7 +1448,7 @@ index 4fb625f..e6de025 100644
          This can be used to size FIFOs for real-time use accordingly.
      */
 diff --git a/modules/tracktion_engine/timestretch/tracktion_TimeStretch.cpp b/modules/tracktion_engine/timestretch/tracktion_TimeStretch.cpp
-index 26fd3d1..7ca9240 100644
+index 26fd3d1..e112651 100644
 --- a/modules/tracktion_engine/timestretch/tracktion_TimeStretch.cpp
 +++ b/modules/tracktion_engine/timestretch/tracktion_TimeStretch.cpp
 @@ -87,6 +87,7 @@ struct TimeStretcher::Stretcher
@@ -1271,33 +1459,46 @@ index 26fd3d1..7ca9240 100644
  };
  
  //==============================================================================
-@@ -925,6 +926,7 @@ struct SignalsmithStretcher  : public TimeStretcher::Stretcher
+@@ -925,10 +926,17 @@ struct SignalsmithStretcher  : public TimeStretcher::Stretcher
      {
          stretch.reset();
          hasDoneFinalBlock = false;
 +        framesOwed = 0;
++        hasProcessed = false;
      }
  
      bool setSpeedAndPitch (float speedRatio_, float semitonesUp) override
-@@ -936,7 +938,8 @@ struct SignalsmithStretcher  : public TimeStretcher::Stretcher
+     {
++        // DAW: what comes out was put in a while ago. With another speed the input has to be further
++        // ahead or less far, or everything that follows would be early or late by the difference.
++        if (hasProcessed)
++            framesOwed += stretch.outputLatency() * (1.0 / speedRatio_ - 1.0 / speedRatio);
++
+         speedRatio = speedRatio_;
+         stretch.setTransposeSemitones (semitonesUp);
+         return true;
+@@ -936,7 +944,10 @@ struct SignalsmithStretcher  : public TimeStretcher::Stretcher
  
      int getFramesNeeded() const override
      {
 -        return juce::roundToInt (samplesPerOutputBuffer / speedRatio);
 +        // DAW: a whole number for each block, but the right number over many
-+        return std::max (0, juce::roundToInt (framesOwed + samplesPerOutputBuffer / (double) speedRatio));
++        // and what is owed after a change of speed little by little
++        const double usual = samplesPerOutputBuffer / (double) speedRatio;
++        return juce::jlimit ((int) std::floor (usual * 0.75), (int) std::ceil (usual * 1.25), juce::roundToInt (framesOwed + usual));
      }
  
      int getMaxFramesNeeded() const override
-@@ -948,6 +951,7 @@ struct SignalsmithStretcher  : public TimeStretcher::Stretcher
+@@ -948,6 +959,8 @@ struct SignalsmithStretcher  : public TimeStretcher::Stretcher
      {
          CRASH_TRACER
          stretch.process (inChannels, numSamples, outChannels, samplesPerOutputBuffer);
 +        framesOwed += samplesPerOutputBuffer / (double) speedRatio - numSamples;
++        hasProcessed = true;
          return samplesPerOutputBuffer;
      }
  
-@@ -966,11 +970,17 @@ struct SignalsmithStretcher  : public TimeStretcher::Stretcher
+@@ -966,11 +979,18 @@ struct SignalsmithStretcher  : public TimeStretcher::Stretcher
          return stretch.inputLatency() + stretch.outputLatency();
      }
  
@@ -1312,10 +1513,11 @@ index 26fd3d1..7ca9240 100644
      const int samplesPerOutputBuffer;
      float speedRatio = 1.0f;
 +    double framesOwed = 0;
++    bool hasProcessed = false;
      bool hasDoneFinalBlock = false;
  
      JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SignalsmithStretcher)
-@@ -1383,6 +1393,11 @@ int TimeStretcher::getLatencySamples() const
+@@ -1383,6 +1403,11 @@ int TimeStretcher::getLatencySamples() const
      return stretcher ? stretcher->getLatencySamples() : 0;
  }
  
@@ -1359,10 +1561,10 @@ index d15012d..00c93e3 100644
  }
  
 diff --git a/modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h b/modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h
-index 1b66737..e2f5e85 100644
+index 1b66737..82f54e2 100644
 --- a/modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h
 +++ b/modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h
-@@ -48,6 +48,22 @@ public:
+@@ -48,6 +48,28 @@ public:
      /// This will be called if the PluginManager doesn't know how to create a Plugin for the given info.
      virtual Plugin::Ptr createCustomPlugin (PluginCreationInfo)                     { return {}; }
  
@@ -1378,6 +1580,12 @@ index 1b66737..e2f5e85 100644
 +    virtual std::unique_ptr<tracktion::graph::Node> createInputNodeForPlugin (Plugin&, std::unique_ptr<tracktion::graph::Node> input,
 +                                                                              tracktion::graph::PlayHeadState&, bool isForRendering,
 +                                                                              const SoundOfTrack&);
++
++    /** DAW: The tempos of a clip's file from one place to the next, if it isn't the same everywhere.
++        Beats are counted from the start of the file. This takes the place of the tempo in the
++        clip's LoopInfo when the clip follows the Edit's tempo.
++    */
++    virtual std::vector<tempo::TempoChange> getTemposOfFile (AudioClipBase&)         { return {}; }
 +
 +    /** DAW: True if a track's sound is wanted by createInputNodeForPlugin(). */
 +    virtual bool isHeardByModulators (Track&)                                       { return false; }

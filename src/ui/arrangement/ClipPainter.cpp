@@ -113,17 +113,21 @@ void ClipPainter::paintWaveform (juce::Graphics& g, const AudioItem& audio, cons
 
     // One column for each pixel of the screen, which is finer than ours on some displays.
     const double column = 1.0 / juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
-    const double secondsPerPixel = axis.ticksPerPixel / (double) notation::ticksPerBeat * audio.secondsPerBeat;
-    const double left = axis.toX (block.start), width = secondsPerPixel * column;
+    if (audio.lines.empty()) return;
+    const double left = axis.toX (block.start);
     const double from = std::floor (juce::jmax ((double) content.getX(), (double) visible.getX()) / column) * column;
     const double to = juce::jmin ((double) content.getRight(), (double) visible.getRight());
     const float middle = content.getCentreY(), half = content.getHeight() / 2.0f;
     const double fadeIn = axis.pixels (block.fadeIn), fadeOut = axis.pixels (block.fadeOut), right = axis.toX (block.end);
 
+    auto line = audio.lines.begin();
+
     for (double x = from; x < to; x += column)
     {
-        double at = audio.offset + (x - left) * secondsPerPixel;
-        if (audio.loops) at = std::fmod (at, total); else if (at >= total) break;
+        const double ticks = std::max ((double) block.start, axis.origin + x * axis.ticksPerPixel);
+        while (line + 1 != audio.lines.end() && (double) (line + 1)->at <= ticks) ++line;
+        const double at = line->seconds + (ticks - (double) line->at) * line->perTick, width = line->perTick * axis.ticksPerPixel * column;
+        if (at >= total) continue;
         const auto peak = audio.reversed ? waveform.between (total - at - width, total - at) : waveform.between (at, at + width);
 
         const double fade = juce::jmin (fadeIn > 0 ? (x - left) / fadeIn : 1.0, fadeOut > 0 ? (right - x) / fadeOut : 1.0, 1.0);

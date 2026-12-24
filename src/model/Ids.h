@@ -48,6 +48,9 @@ inline const juce::Identifier startsPresetChain { "dawStartsPresetChain" };    /
 inline const juce::Identifier fileTempo   { "dawFileTempo" };    // beats per minute
 inline const juce::Identifier keepsPitch  { "dawKeepsPitch" };   // when the speed changes
 inline const juce::Identifier loops       { "dawLoops" };
+inline const juce::Identifier fileBeats   { "dawFileBeats" };    // markers, as text
+inline const juce::Identifier loopFrom    { "dawLoopFrom" };     // the part of the file that repeats, in seconds
+inline const juce::Identifier loopTo      { "dawLoopTo" };       // 0 for the end of the file
 
 inline const juce::Identifier name        { "name" };
 inline const juce::Identifier owner       { "owner" };

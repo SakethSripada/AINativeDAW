@@ -54,7 +54,8 @@ std::span<const NoteEvent> NoteInput::read (const tracktion::engine::MidiMessage
 
     for (auto& message : messages)
     {
-        const auto sample = (int) std::lround ((message.getTimeStamp() + timing.offsetSeconds) * timing.sampleRate);
+        // Half-way between two samples it is always the earlier one, whatever the times were rounded to.
+        const auto sample = (int) std::lround ((message.getTimeStamp() + timing.offsetSeconds) * timing.sampleRate - 0.001);
         earliest = std::clamp (sample, earliest, std::max (earliest, timing.numSamples - 1));
         chokeUntil (earliest, chokes);
 
