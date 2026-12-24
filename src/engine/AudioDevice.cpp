@@ -18,9 +18,9 @@ AudioDeviceStatus audioDeviceStatus (te::Engine& engine)
         juce::StringArray outputs;
         if (auto* type = manager.getCurrentDeviceTypeObject()) outputs = type->getDeviceNames (false);
         const auto wanted = manager.getAudioDeviceSetup().outputDeviceName;
-        status.problem = outputs.isEmpty() ? juce::String ("no audio output was found")
+        status.problem = outputs.isEmpty() ? juce::String ("No speakers or headphones were found")
                        : wanted.isNotEmpty() ? wanted + " can't be opened. Another application may be using it"
-                                             : juce::String ("no audio output is chosen");
+                                             : juce::String ("No speakers or headphones chosen");
         return status;
     }
 
