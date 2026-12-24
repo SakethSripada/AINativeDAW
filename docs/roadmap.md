@@ -47,11 +47,11 @@ that can be used.
 
 - [x] Finding key, tempo and beats in audio, fitting it to the song, and chopping
 - [x] Changes of tempo and meter
-- [ ] Warp markers on the waveform, bars of three beats, and stretching for drums and voice
+- [x] Warp markers on the waveform, bars of three beats, and stretching for drums and voice
 - [x] Pitch correction, harmonies and vocoder
 - [ ] Vocal devices tried on recorded voices, and less delay in the mouth of the vocoder
 - [x] Recording in takes, and choosing between them
-- [ ] Freeze and bounce, and MIDI controller mapping
+- [x] Freeze and bounce, and MIDI controller mapping
 - [ ] Synth: a third oscillator, sample and grain oscillators, analog filters
 - [x] Bit reduction and frequency shifting
 - [ ] Convolution, shimmer and tape wear
@@ -60,7 +60,8 @@ that can be used.
 
 - [ ] Compressors and limiters with character, resonance suppression, matched comparison, meters
 - [ ] Electric piano, organ, mallets, strings and an FM synth, all modeled
-- [ ] Mashups: matching key and beat, and stem separation if a model with suitable licensing can be found
+- [x] Mashups: matching key and beat, handing over, and splitting without a model
+- [ ] Stem separation by instrument, if a model with suitable licensing can be found
 - [ ] Sound packs to download
 - [ ] Installers, connecting an agent from inside the application, templates, and MP3
 

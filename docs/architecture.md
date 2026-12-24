@@ -88,6 +88,25 @@ at which second of the file. The engine reads it as a tempo sequence of the file
 `EngineBehaviour::getTemposOfFile` from our patch. A clip whose tempo is the only one in the song, at
 its own pitch, plays bit for bit.
 
+**Stretching.** `src/dsp/stretch` stretches in one of three ways (`dsp::Material`). Drums play each hit as it
+was recorded and stretch only what rings after it. A voice, or anything that plays one note at a time, is cut
+and overlapped where its waves fit, and its formants stay when the pitch moves. A song is split into tones and
+hits, and each part is stretched in its own way. `detectMaterial` chooses, unless the clip has `stretch`.
+`StretchedClips` keeps the results as files beside the application's settings, up to 4 GB, so that a stretched
+clip costs no more to play than any other. A file holds the source for some seconds around what is played,
+so moving, trimming and looping a clip needs no new one; where the song's tempo changes inside a clip, the
+file holds the clip as it is played. Until a file is there, the engine stretches while it plays. Exports wait
+for the files. Raise `madeLike` in `StretchedFile.cpp` when the same order should sound different.
+
+**Rendering tracks.** `renderTracks` (`src/engine/TrackRender.h`) renders a copy of the project and listens
+before the devices of a track, after them, or after its fader and groups. `track.render`, `clip.bounce` and
+`track.frozen` use it. A frozen track has one clip with its sound (`ids::isFreeze`), and what rests meanwhile is
+marked with `ids::restsFrozen`, so that only that is woken again.
+
+**Knobs of controllers** (`ControlLinks.h`, `src/recording/Knobs.h`). Links of a project name an object and a
+property. Those for all projects are in `Controllers.txt` beside the settings and name a kind of thing, which is
+looked for on the track being worked on. A knob waits until it passes the value, so that nothing jumps.
+
 **Keys and scales.** There is one table of scales and chords, `src/dsp/core/MusicalScale`, for the
 model and the devices. `MusicalKey` adds reading, writing and note names.
 
@@ -142,6 +161,11 @@ brings them back.
 
 **Silence.** `silentTracks` (`src/commands/Silence.h`) says for each track why it cannot be heard. The
 track list, the hint bar and `read` (`| silent: ...`) use it.
+
+**The audio editor** (`src/ui/audio`) lays the whole file of a clip along the bars of the song. `AudioState` has the
+clip, its reading and the way between places on the axis and seconds of the file. A file can begin before the
+song does, so the axis counts from `base`. Pins, the markers of `FileBeats`, are dragged in the strip above
+the waveform; `AudioDrags.cpp` has one class for each kind of drag.
 
 A built-in device can have a view of its own, a `DeviceView` that `CreateDeviceView.cpp`
 knows; without one it gets a list of its parameters. Drawings read what the audio thread
@@ -256,7 +280,7 @@ Devices are built from shared blocks in `src/dsp`, which are tested by themselve
 - `core/MusicalScale` is the table of scales and chords.
 - `analysis` finds onsets, beats and the key. `audio::analyze` (`src/audio/FileAnalysis.h`) does that
   for a file and remembers the last 64; `analyzeSoon` starts it on a worker. Drum loops have no key,
-  and bars are taken to have four beats.
+  and bars have four beats, or three if that explains the basses and chords clearly better.
 - `synth` holds the voices, filters, envelopes, LFOs and connections of a synth, for any way of making
   the sound of a note. `control/PointCurve` is a curve as text.
 - `pitch` follows a voice every 4 ms (`VoicePitchTracker`), picks the note it should have
