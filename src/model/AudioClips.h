@@ -23,6 +23,7 @@ struct Reading
 {
     double offset = 0;                  // seconds into the file, or into the reversed file
     double fileTempo = 120;             // beats per minute; the average if there are markers
+    bool isTempoAssumed = false;        // nobody has said or found it, so it is what the song had
     std::vector<FileBeats::Marker> markers {};      // where its beats are, if that isn't just from its start
     bool followsTempo = false;          // stretches the file from its own tempo to the song's
     double speed = 1;                   // when it doesn't follow

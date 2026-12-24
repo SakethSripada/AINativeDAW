@@ -154,7 +154,7 @@ void showMashup (Workspace& w, juce::Component& owner, std::vector<juce::File> f
     options.content.setOwned (panel.release());
     options.dialogTitle = "Mix songs";
     options.dialogBackgroundColour = color::panel;
-    options.componentToCentreAround = &owner;
+    options.componentToCentreAround = owner.getTopLevelComponent();
     options.useNativeTitleBar = true;
     options.resizable = false;
     auto* window = options.launchAsync();

@@ -112,13 +112,18 @@ std::vector<PropertyInfo> makeProperties()
         [] (const Project& p, Ref ref) { return readingAt (p, ref).loops; },
         [] (Transaction& t, Ref ref, bool on) { changeReading (t, ref, [=] (Reading& r) { r.loops = on; }); }));
 
-    list.push_back (toggleProperty (Kind::clip, "follow", "Stretch the file from its own tempo to the song's",
+    list.push_back (toggleProperty (Kind::clip, "follow", "Stretch the file from its own tempo to the song's. Finds that tempo, if there is one, when nobody has said it",
         [] (const Project& p, Ref ref) { return readingAt (p, ref).followsTempo; },
-        [] (Transaction& t, Ref ref, bool on) { changeReading (t, ref, [=] (Reading& r) { r.followsTempo = on; }); }));
+        [] (Transaction& t, Ref ref, bool on) { changeReading (t, ref, [&] (Reading& r)
+        {
+            if (on && r.isTempoAssumed) r = withFoundBeats (t.project, clipAt (t.project, ref), r);
+            r.followsTempo = on;
+            r.isTempoAssumed = r.isTempoAssumed && ! on;
+        }); }));
 
     list.push_back (numberProperty (Kind::clip, "tempo", "The file's own tempo, for follow. Setting it takes the place of warp markers, except for the first", { 20, 400, Unit::beatsPerMinute },
         [] (const Project& p, Ref ref) { return readingAt (p, ref).fileTempo; },
-        [] (Transaction& t, Ref ref, double tempo) { changeReading (t, ref, [=] (Reading& r) { r.fileTempo = tempo; if (r.markers.size() > 1) r.markers.resize (1); }); }));
+        [] (Transaction& t, Ref ref, double tempo) { changeReading (t, ref, [=] (Reading& r) { r.fileTempo = tempo; r.isTempoAssumed = false; if (r.markers.size() > 1) r.markers.resize (1); }); }));
 
     list.push_back (textProperty (Kind::clip, "warp", "Where beats are in the file, counted from 1: '0.41s=1 21.05s=33'. Empty when the tempo is the same all through and starts with the file",
         [] (const Project& p, Ref ref) { return printMarkers (readingAt (p, ref).markers); },
@@ -226,6 +231,7 @@ Result<ClipRef> AudioAdd::run (Transaction& t, const Args& a)
     }
     else reading.followsTempo = reading.loops = a.tempo || info->tempo;
 
+    reading.isTempoAssumed = ! reading.followsTempo;
     if (! isFitted) reading.fileTempo = reading.followsTempo ? wholeBeats (a.tempo ? *a.tempo : *info->tempo, info->seconds)
                                              : songtime::tempoAt (t.project.edit(), start);
 

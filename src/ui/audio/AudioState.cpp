@@ -93,6 +93,11 @@ Ticks AudioState::snapped (double place, juce::ModifierKeys mods) const
     return (at >= 0 ? workspace.scene.bars().snap (at, by) : snap::nearest (at, by)) - base;
 }
 
+double AudioState::tempo() const
+{
+    return reading.isTempoAssumed && analysis != nullptr && analysis->tempo > 0 ? analysis->tempo : reading.fileTempo;
+}
+
 double AudioState::beatAt (double place) const
 {
     const auto* c = item();

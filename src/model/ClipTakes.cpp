@@ -32,6 +32,7 @@ juce::ValueTree toTree (const Take& take, Ticks clipStart)
     set (lastSecond, take.place.lastSecond);
     set (fileLength, take.seconds);
     set (ids::fileTempo, r.fileTempo);
+    if (r.isTempoAssumed) set (ids::isTempoAssumed, true);
     if (! r.markers.empty()) set (ids::fileBeats, juce::String (printMarkers (r.markers)));
     set (followsTempo, r.followsTempo);
     set (speed, r.speed);
@@ -52,6 +53,7 @@ Take toTake (const juce::ValueTree& tree, Ticks clipStart)
     auto& r = take.place.reading;
     r.offset = tree[fileStart];
     r.fileTempo = tree[ids::fileTempo];
+    r.isTempoAssumed = tree[ids::isTempoAssumed];
     if (const auto markers = parseMarkers (tree[ids::fileBeats].toString().toStdString())) r.markers = *markers;
     r.followsTempo = tree[followsTempo];
     r.speed = tree[speed];
