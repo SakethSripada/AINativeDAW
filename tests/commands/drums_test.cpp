@@ -1,5 +1,6 @@
 #include "commands/SessionFixture.h"
 #include "commands/TrackSound.h"
+#include "library/Catalog.h"
 #include "model/Patterns.h"
 
 using namespace daw;
@@ -69,4 +70,25 @@ TEST_CASE_METHOD (Beat, "an empty drum waits for its sample, and only drums take
 
     const auto bass = run ("b = sound.add('Clean 808')").bindings.at ("b").toString();
     CHECK (contains (errorFrom ("drum.add(" + bass + ", 'Crack Snare')"), "doesn't play drums"));
+}
+
+TEST_CASE_METHOD (Beat, "a drum added to a recorded kit leaves its beat as it was, and another kit keeps every hit", "[sounds][drums][sampled]")
+{
+    if (! library::Catalog::get().find ("starter-drums/Starter Kit")) SKIP ("no sound pack is installed");
+    run ("k = sound.add('starter-drums/Starter Kit'); clip.add(k, at=1, len=2bar, loop=1bar, notes='C2@1 F#2@1.5 D2@2 F#2@2.5 C2@3 D2@4')");
+    const auto notes = [&] { return patterns::all (session.project()).front().createCopy(); };
+    const auto written = notes();
+    const auto heard = renderAudio (session.project());
+    REQUIRE (heard.getMagnitude (0, heard.getNumSamples()) > 0.02f);
+
+    if (library::Catalog::get().find ("core-drums/Studio Kit"))
+    {
+        run ("sound.use(t1, 'core-drums/Studio Kit')");
+        CHECK (notes().isEquivalentTo (written));
+        CHECK (difference (heard, renderAudio (session.project())) > 0.01f);
+        REQUIRE (session.undo());
+    }
+
+    run ("s = drum.add(t1, 'Crack Snare')");
+    CHECK (difference (heard, renderAudio (session.project())) < 1.0e-4f);
 }
