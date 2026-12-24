@@ -43,7 +43,7 @@ private:
     static constexpr int numOperators = dsp::fm::numOperators;
     static constexpr float outputWidth = 26.0f, trayHeight = 30.0f, traySize = 20.0f;
 
-    struct Line { int to = 0, by = 0; float amount = 0; };
+    struct Line { int to = 0, by = 0; float amount = 0; bool isBackward = false; };
     template <class Type> using ForEach = std::array<Type, (std::size_t) numOperators>;
 
     ForEach<juce::Point<float>> places;
@@ -70,6 +70,7 @@ private:
     juce::Point<float> pointOn (const Line&, float share) const;
     juce::Path pathOf (const Line&) const;
     juce::Path outputOf (int index) const;
+    void markBackward();
     void placeOutputs (float bottom);
     void drawLine (juce::Graphics&, const Line&) const;
     void drawOperator (juce::Graphics&, int index) const;

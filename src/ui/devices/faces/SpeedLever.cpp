@@ -24,7 +24,7 @@ SpeedLever::SpeedLever (ShownDevice& d) : ParameterControl (d, "speed", "Speed")
 }
 
 juce::Point<float> SpeedLever::at (float place, float far) const      { return pivot().getPointOnCircumference (far, place * 0.95f); }
-juce::Point<int> SpeedLever::placeOf (int choice) const               { return at (placeFor (choice), reach() + 15.0f).roundToInt(); }
+juce::Point<int> SpeedLever::placeOf (int choice) const               { return at (placeFor (choice), reach() + 18.0f).roundToInt(); }
 
 void SpeedLever::refresh()
 {

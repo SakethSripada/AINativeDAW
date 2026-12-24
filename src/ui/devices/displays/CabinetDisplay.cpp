@@ -64,8 +64,8 @@ void CabinetDisplay::refresh()
     if (next[chosenSpeed] != turning[chosenSpeed] || hasNotes || device.workspace.transport.isPlaying()) movesUntil = now + restAfter;
     if (now >= movesUntil || std::exchange (turning, next) == next) return;
 
-    if (hasFront()) for (auto& part : { upper, lower }) repaint (part.expanded (2.0f).getSmallestIntegerContainer());
-    repaint (juce::Rectangle<float> (radius * 2.4f, radius * 2.4f).withCentre (middle).getSmallestIntegerContainer());
+    if (hasFront()) for (auto& part : { upper.reduced (0.0f, upper.getHeight() * 0.10f), drum() }) repaint (part.getSmallestIntegerContainer());
+    repaint (juce::Rectangle<float> (radius * 2.0f, radius * 2.0f).withCentre (middle).getSmallestIntegerContainer());
     for (float side : { -1.0f, 1.0f }) repaint (juce::Rectangle<float> (30.0f, 30.0f).withCentre (microphone (side)).getSmallestIntegerContainer());
 }
 
@@ -112,6 +112,15 @@ void CabinetDisplay::drawGround (juce::Graphics& g)
             g.setColour (juce::Colours::black.withAlpha (0.6f));
             g.drawRoundedRectangle (part, 4.0f, 1.5f);
         }
+
+        // The drum is round and only its scoop is seen to turn, which draw() does.
+        const auto body = drum();
+        juce::ColourGradient round (juce::Colour (0xff1b1a1a), body.getX(), 0.0f, juce::Colour (0xff191818), body.getRight(), 0.0f, false);
+        round.addColour (0.42, juce::Colour (0xff565452));
+        g.setGradientFill (round);
+        g.fillRoundedRectangle (body, 3.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.10f));
+        for (float y : { body.getY() + 4.0f, body.getBottom() - 5.0f }) g.fillRect (body.getX() + 3.0f, y, body.getWidth() - 6.0f, 1.0f);
 
         // The slots in the shelf between them, behind which the lows and highs part.
         const auto shelf = juce::Rectangle<float>::leftTopRightBottom (upper.getX(), upper.getBottom(), upper.getRight(), lower.getY());
@@ -212,11 +221,7 @@ void CabinetDisplay::drawHorn (juce::Graphics& g) const
 /** A closed drum with a scoop on one side, which is seen while it comes past the front. */
 void CabinetDisplay::drawDrum (juce::Graphics& g) const
 {
-    const auto body = lower.reduced (lower.getWidth() * 0.11f, lower.getHeight() * 0.12f);
-    juce::ColourGradient round (juce::Colour (0xff1b1a1a), body.getX(), 0.0f, juce::Colour (0xff191818), body.getRight(), 0.0f, false);
-    round.addColour (0.42, juce::Colour (0xff565452));
-    g.setGradientFill (round);
-    g.fillRoundedRectangle (body, 3.0f);
+    const auto body = drum();
 
     // Each column of the front is a part of the turn.
     const float half = body.getWidth() * 0.5f - 1.0f;
@@ -237,9 +242,6 @@ void CabinetDisplay::drawDrum (juce::Graphics& g) const
         g.setColour (device.color());
         g.drawRect (scoop, 1.2f);
     }
-
-    g.setColour (juce::Colours::white.withAlpha (0.10f));
-    for (float y : { body.getY() + 4.0f, body.getBottom() - 5.0f }) g.fillRect (body.getX() + 3.0f, y, body.getWidth() - 6.0f, 1.0f);
 }
 
 void CabinetDisplay::drawFromAbove (juce::Graphics& g) const
@@ -277,7 +279,8 @@ void CabinetDisplay::drawFromAbove (juce::Graphics& g) const
     {
         const auto place = microphone (side);
         const float straight = juce::jmax (0.0f, facing (turns - side * value ("width") * 0.01f * 0.25f));
-        drawDot (g, place, 24.0f, device.color().withAlpha (0.10f + 0.45f * straight * straight * straight));
+        const float light = std::round (straight * straight * straight * 12.0f) / 12.0f;       // in steps, because each is a picture of its own
+        drawDot (g, place, 24.0f, device.color().withAlpha (0.10f + 0.45f * light));
         drawDot (g, place, 12.0f, juce::Colour (0xff24262a));
         g.setColour (color::text);
         drawText (g, side < 0.0f ? "L" : "R", TextStyle::tiny, juce::Rectangle<int> (12, 12).withCentre ((place + juce::Point<float> (0.0f, 14.0f)).roundToInt()), juce::Justification::centred);

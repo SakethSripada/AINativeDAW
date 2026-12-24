@@ -26,7 +26,24 @@ void TineDisplay::resized()
 void TineDisplay::refresh()
 {
     DeviceDisplay::refresh();
-    if (notes.update (device, secondsNow())) repaint (parts.getSmallestIntegerContainer());
+    notes.update (device, secondsNow());
+    if (const auto before = std::exchange (now, movement()); before != now) repaintMoved (before);
+}
+
+/** The bar swings for seconds, but hammer and damper move only for a moment. */
+void TineDisplay::repaintMoved (const Movement& before)
+{
+    const float u = unit();
+    const auto mark = [this] (juce::Rectangle<float> r) { repaint (r.getSmallestIntegerContainer()); };
+    mark (juce::Rectangle<float>::leftTopRightBottom (blockX(), restY() - 34.0f * u, tipX() + 4.0f, restY() + 25.0f * u));
+    if (before.blow != now.blow) mark (juce::Rectangle<float>::leftTopRightBottom (hammerX() - 20.0f * u, restY(), hammerX() + 128.0f * u, parts.getBottom() - 14.0f * u));
+    if (before.isHeld != now.isHeld) mark (damper().expanded (2.0f));
+}
+
+juce::Rectangle<float> TineDisplay::damper() const
+{
+    const float u = unit(), x = blockX() + (tipX() - blockX()) * 0.18f;
+    return juce::Rectangle<float>::leftTopRightBottom (x - 11.0f * u, restY() + 3.0f * u, x + 11.0f * u, parts.getBottom() - 16.0f * u);
 }
 
 juce::Point<float> TineDisplay::pickup() const
@@ -86,6 +103,9 @@ void TineDisplay::drawGround (juce::Graphics& g)
 
 void TineDisplay::drawShape (juce::Graphics& g)
 {
+    drawHolder (g);
+    drawPickup (g);
+
     auto area = sound.withTrimmedTop (16.0f);
     drawWave (g, area.removeFromTop (area.getHeight() * 0.46f));
     area.removeFromTop (6.0f);
@@ -100,41 +120,30 @@ void TineDisplay::drawShape (juce::Graphics& g)
 
 void TineDisplay::draw (juce::Graphics& g)
 {
-    const auto m = movement();
-    drawHammer (g, m);
-    drawBar (g, m);
-    drawPickup (g);
+    drawHammer (g);
+    drawBar (g);
+    drawDamper (g);
 }
 
-void TineDisplay::drawBar (juce::Graphics& g, const Movement& m) const
+void TineDisplay::drawBar (juce::Graphics& g) const
 {
     const float u = unit(), from = blockX(), tip = tipX(), y = restY(), most = 22.0f * u;
     const auto tint = device.color();
     const auto bent = [&] (float offset, float at) { return y + offset * std::pow ((at - from) / (tip - from), 2.0f); };
 
     // How far it swings.
-    const float reach = juce::jmax (m.swing, 0.14f) * most;
+    const float reach = juce::jmax (now.swing, 0.14f) * most;
     juce::Path swing;
-    swing.startNewSubPath (from, y);
+    swing.startNewSubPath (from + 4.0f * u, y);
     for (int i = 1; i <= 16; ++i) { const float x = from + (tip - from) * (float) i / 16.0f; swing.lineTo (x, bent (-reach, x)); }
     for (int i = 16; i >= 1; --i) { const float x = from + (tip - from) * (float) i / 16.0f; swing.lineTo (x, bent (reach, x)); }
     swing.closeSubPath();
-    g.setColour (tint.withAlpha (m.swing > 0.01f ? 0.14f + 0.16f * m.swing : 0.08f));
+    g.setColour (tint.withAlpha (now.swing > 0.01f ? 0.14f + 0.16f * now.swing : 0.08f));
     g.fillPath (swing);
 
-    if (! isReed())
-    {
-        // The tone bar, which rings along above the tine and is twisted where it starts.
-        const juce::Rectangle<float> tone (from - 4.0f * u, y - 42.0f * u, (tip - from) * 0.88f, 11.0f * u);
-        fillShaded (g, tone, darkSteel, 2.5f * u);
-        fillShaded (g, { from - 4.0f * u, y - 38.0f * u, 9.0f * u, 34.0f * u }, darkSteel, 2.0f * u);
-        g.setColour (steel.withAlpha (0.5f));
-        g.fillRect (tone.reduced (4.0f * u, 0.0f).withHeight (1.0f));
-    }
-
     juce::Path rod;
-    rod.startNewSubPath (from, y);
-    for (int i = 1; i <= 16; ++i) { const float x = from + (tip - from) * (float) i / 16.0f; rod.lineTo (x, bent (m.offset * most, x)); }
+    rod.startNewSubPath (from + 4.0f * u, y);
+    for (int i = 1; i <= 16; ++i) { const float x = from + (tip - from) * (float) i / 16.0f; rod.lineTo (x, bent (now.offset * most, x)); }
     g.setColour (tint.withAlpha (0.25f));
     g.strokePath (rod, juce::PathStrokeType ((isReed() ? 12.0f : 9.0f) * u));
     g.setColour (isReed() ? steel : tint.interpolatedWith (juce::Colours::white, 0.25f));
@@ -145,7 +154,7 @@ void TineDisplay::drawBar (juce::Graphics& g, const Movement& m) const
         // A drop of solder at the end tunes it.
         const float x = tip - 9.0f * u;
         juce::Path drop;
-        drop.addTriangle (x - 15.0f * u, bent (m.offset * most, x) - 2.0f * u, x + 8.0f * u, bent (m.offset * most, x) - 2.0f * u, x - 1.0f * u, bent (m.offset * most, x) - 13.0f * u);
+        drop.addTriangle (x - 15.0f * u, bent (now.offset * most, x) - 2.0f * u, x + 8.0f * u, bent (now.offset * most, x) - 2.0f * u, x - 1.0f * u, bent (now.offset * most, x) - 13.0f * u);
         g.setColour (steel.darker (0.25f));
         g.fillPath (drop);
     }
@@ -154,7 +163,23 @@ void TineDisplay::drawBar (juce::Graphics& g, const Movement& m) const
         // The spring that tunes it can be pushed along.
         const float x = from + (tip - from) * 0.84f;
         for (int i = 0; i < 5; ++i)
-            fillShaded (g, juce::Rectangle<float> (2.6f * u, 12.0f * u).withCentre ({ x + (float) i * 3.2f * u, bent (m.offset * most, x + (float) i * 3.2f * u) }), copper, 1.0f);
+            fillShaded (g, juce::Rectangle<float> (2.6f * u, 12.0f * u).withCentre ({ x + (float) i * 3.2f * u, bent (now.offset * most, x + (float) i * 3.2f * u) }), copper, 1.0f);
+    }
+}
+
+/** What holds the bar, and the tone bar over it. */
+void TineDisplay::drawHolder (juce::Graphics& g) const
+{
+    const float u = unit(), from = blockX(), tip = tipX(), y = restY();
+
+    if (! isReed())
+    {
+        // The tone bar, which rings along above the tine and is twisted where it starts.
+        const juce::Rectangle<float> tone (from - 4.0f * u, y - 42.0f * u, (tip - from) * 0.88f, 11.0f * u);
+        fillShaded (g, tone, darkSteel, 2.5f * u);
+        fillShaded (g, { from - 4.0f * u, y - 38.0f * u, 9.0f * u, 34.0f * u }, darkSteel, 2.0f * u);
+        g.setColour (steel.withAlpha (0.5f));
+        g.fillRect (tone.reduced (4.0f * u, 0.0f).withHeight (1.0f));
     }
 
     // The block that holds it, and its screws.
@@ -168,25 +193,30 @@ void TineDisplay::drawBar (juce::Graphics& g, const Movement& m) const
         g.drawLine ({ at.translated (-3.0f * u, -1.5f * u), at.translated (3.0f * u, 1.5f * u) }, 1.2f);
     }
 
-    // The felt lies on it until a key is held.
-    const float raised = m.isHeld ? 13.0f * u : 0.0f, x = from + (tip - from) * 0.18f;
+    if (parts.getHeight() < 180.0f) return;
+    const auto pad = damper();
+    g.setColour (color::text2);
+    if (! isReed()) drawText (g, "Tone bar", TextStyle::small, { juce::roundToInt (from), juce::roundToInt (y - 58.0f * u) - 4, 90, 14 });
+    drawText (g, isReed() ? "Reed" : "Tine", TextStyle::small, { juce::roundToInt (from + (tip - from) * 0.62f), juce::roundToInt (y + 27.0f * u), 60, 14 });
+    drawText (g, "Damper", TextStyle::small, { juce::roundToInt (pad.getX()) - 47, juce::roundToInt (parts.getBottom() - 38.0f * u), 50, 14 }, juce::Justification::centredRight);
+}
+
+/** The felt lies on the bar until a key is held. */
+void TineDisplay::drawDamper (juce::Graphics& g) const
+{
+    const auto area = damper();
+    const float u = unit(), raised = now.isHeld ? 13.0f * u : 0.0f, x = area.getCentreX(), y = restY();
     fillShaded (g, { x - 11.0f * u, y + 3.0f * u + raised, 22.0f * u, 9.0f * u }, felt, 2.0f * u);
     fillShaded (g, { x - 11.0f * u, y + 12.0f * u + raised, 22.0f * u, 4.0f * u }, darkSteel, 1.0f);
     g.setColour (darkSteel);
-    g.fillRect (x - 1.5f * u, y + 16.0f * u + raised, 3.0f * u, parts.getBottom() - 16.0f * u - (y + 16.0f * u + raised));
-
-    if (parts.getHeight() < 180.0f) return;
-    g.setColour (color::text2);
-    if (! isReed()) drawText (g, "Tone bar", TextStyle::small, { juce::roundToInt (from), juce::roundToInt (y - 58.0f * u) - 4, 90, 14 });
-    drawText (g, isReed() ? "Reed" : "Tine", TextStyle::small, { juce::roundToInt (from + (tip - from) * 0.62f), juce::roundToInt (y + 14.0f * u), 60, 14 });
-    drawText (g, "Damper", TextStyle::small, { juce::roundToInt (x - 8.0f * u) - 50, juce::roundToInt (parts.getBottom() - 38.0f * u), 50, 14 }, juce::Justification::centredRight);
+    g.fillRect (juce::Rectangle<float>::leftTopRightBottom (x - 1.5f * u, y + 16.0f * u + raised, x + 1.5f * u, area.getBottom()));
 }
 
-void TineDisplay::drawHammer (juce::Graphics& g, const Movement& m) const
+void TineDisplay::drawHammer (juce::Graphics& g) const
 {
     const float u = unit(), hard = value ("hardness") * 0.01f;
     const auto rest = hammer();
-    const float top = rest.y + (restY() + 3.0f * u - rest.y) * std::sin (m.blow * juce::MathConstants<float>::halfPi);
+    const float top = rest.y + (restY() + 3.0f * u - rest.y) * std::sin (now.blow * juce::MathConstants<float>::halfPi);
     const juce::Point<float> joint (rest.x + 118.0f * u, parts.getBottom() - 26.0f * u), head (rest.x, top + 26.0f * u);
 
     g.setColour (juce::Colour (0xff6e4d33));

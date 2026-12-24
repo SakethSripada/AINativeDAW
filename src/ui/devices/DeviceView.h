@@ -67,7 +67,7 @@ public:
     static constexpr int height = 270, margin = 8, columnGap = 24;
 
     /** Escape takes back a drag. */
-    bool cancelDrag();
+    virtual bool cancelDrag();
 
 private:
     std::unique_ptr<ShownDevice> shown;

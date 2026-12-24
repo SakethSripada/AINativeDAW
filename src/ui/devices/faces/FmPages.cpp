@@ -267,7 +267,6 @@ void MatrixPage::paint (juce::Graphics& g)
 ConnectionsPage::ConnectionsPage (ShownDevice& d, ModulationMap& map) : ControlGroup (d), list (d, map)
 {
     addAndMakeVisible (list);
-    list.setTextWhenEmpty ("Right click a knob to let something move it");
     for (int i = 0; i < dsp::polysynth::numModSlots; ++i) addSlider (ModulationMap::scaleId (i), std::to_string (i + 1).c_str());
 }
 
