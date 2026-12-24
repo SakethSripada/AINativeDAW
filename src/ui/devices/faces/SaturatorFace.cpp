@@ -53,9 +53,9 @@ void SaturatorFace::layOut (Page page, juce::Point<int> size)
     if (page == Page::docked)
     {
         const int more = size.y - 300;
-        putComponent (wave, { 8, 38, size.x - 134, 158 + more });
-        putComponent (curve, { size.x - 118, 38, 110, 128 + more });
-        putComponent (curveMenu, { size.x - 118, 174 + more, 110, 22 });
+        const auto second = putPair (wave, curve, { 8, 38, size.x - 16, 158 + more }, { 110, 190 });
+        putComponent (curve, second.withTrimmedBottom (30));
+        putComponent (curveMenu, second.withTop (second.getBottom() - 22));
         putKnob ("drive", 48, 270 + more, Knob::Size::large, 80);
         putKnobs ({ 90, 270 + more, size.x - 98, 0 }, Knob::Size::medium, { "ceiling", "bias", "tone", "output", "mix" });
         return;

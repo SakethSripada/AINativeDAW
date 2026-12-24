@@ -35,7 +35,7 @@ juce::Rectangle<float> ArpNotes::grid() const
 juce::Rectangle<float> ArpNotes::rowArea (int row) const
 {
     const auto all = grid();
-    const float height = juce::jmin (34.0f, all.getHeight() / (float) juce::jmax (1, (int) rows.size()));
+    const float height = juce::jmin (52.0f, all.getHeight() / (float) juce::jmax (1, (int) rows.size()));
     return { all.getX(), all.getCentreY() + height * ((float) rows.size() * 0.5f - (float) row - 1.0f), all.getWidth(), height };
 }
 

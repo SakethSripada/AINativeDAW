@@ -27,9 +27,9 @@ void GateFace::layOut (Page page, juce::Point<int> size)
     if (page == Page::docked)
     {
         const int more = size.y - 300;
-        putComponent (history, { 8, 38, size.x - 186, 160 + more });
-        putComponent (curve, { size.x - 170, 38, 162, 128 + more });
-        put ("mode", { size.x - 170, 174 + more, 162, ParameterSegments::height });
+        const auto beside = putPair (history, curve, { 8, 38, size.x - 16, 160 + more }, { 162, 192 });
+        putComponent (curve, beside.withTrimmedBottom (32));
+        put ("mode", beside.withTop (beside.getBottom() - ParameterSegments::height));
         putKnob ("threshold", 46, 270 + more, Knob::Size::large, 76);
         putKnobs ({ 86, 270 + more, size.x - 94, 0 }, Knob::Size::medium, { second, amount, "attack", "hold", "release", "mix" });
         return;

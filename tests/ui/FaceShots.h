@@ -7,7 +7,7 @@
 
 namespace daw::test
 {
-/** Pictures of single devices, still and while they play, in the chain and on both pages of their window, at 100 and 200 %. */
+/** Pictures of single devices, still and while they play, in the chain, also in a tall panel, and on both pages of their window, at 100 and 200 %. */
 struct FaceShots
 {
     std::function<std::string (const std::string& device)> settings;
@@ -79,6 +79,14 @@ private:
 
     void saveState (const std::string& name, ui::DevicePanel& panel, ui::DeviceFrame& frame)
     {
+        // The panel of devices can be maximized, and then each is far higher than it asks for.
+        const int usual = panel.getHeight();
+        panel.setSize (panel.getWidth(), 640);
+        panel.body()->refresh();
+        save (panel, juce::String (name) + "-tall-100", 1.0f);
+        panel.setSize (panel.getWidth(), usual);
+        panel.body()->refresh();
+
         for (const float scale : { 1.0f, 2.0f })
         {
             const auto end = juce::String (scale > 1.0f ? "-200" : "-100");

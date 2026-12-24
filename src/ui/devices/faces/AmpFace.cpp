@@ -27,8 +27,12 @@ void AmpFace::layOut (Page page, juce::Point<int> size)
         put ("model", { 8, 36, 350, ParameterSegments::height });
         putComponent (file, { size.x - 32, 36, 24, 24 });
         put ("cabinet", { 368, 37, size.x - 368 - 38, 22 });
-        putComponent (rig, { 8, 66, 262, 144 + more });
-        putComponent (tone, { 278, 66, size.x - 286, 144 + more });
+        if (more < 200)
+        {
+            putComponent (rig, { 8, 66, 262, 144 + more });
+            putComponent (tone, { 278, 66, size.x - 286, 144 + more });
+        }
+        else putPair (tone, rig, { 8, 66, size.x - 16, 144 + more }, { 262, 168 });
         putKnobs ({ 8, 270 + more, size.x - 16, 0 }, Knob::Size::medium, { "gain", "bass", "middle", "treble", "presence", "master", "room", "mix" });
         return;
     }

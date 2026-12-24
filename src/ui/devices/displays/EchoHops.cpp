@@ -182,7 +182,7 @@ void EchoHops::drawShape (juce::Graphics& g)
             g.fillEllipse (juce::Rectangle<float> (b.at.x - r, b.at.y - r * 0.8f, r + length, r * 1.6f));
         }
 
-    drawBall (g, source, (float) getHeight() * 0.092f, juce::Colour (0xffe8edf6), 1.0f);
+    drawBall (g, source, measure() * 0.092f, juce::Colour (0xffe8edf6), 1.0f);
     for (auto b = balls.rbegin(); b != balls.rend(); ++b) drawBall (g, b->at, juce::jmax (1.5f, radiusOf (b->level)), colorOf (*b), 0.35f + 0.65f * juce::jmin (1.0f, b->level));
 }
 

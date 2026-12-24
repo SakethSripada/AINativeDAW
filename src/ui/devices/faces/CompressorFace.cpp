@@ -89,10 +89,9 @@ void CompressorFace::layOut (Page page, juce::Point<int> size)
         // A higher panel is for the displays.
         const int h = 156 + size.y - 300, names = 272 + size.y - 300;
         history.setHasLabels (false);
-        putComponent (history, { 8, 38, size.x - 146, h });
-        putComponent (dial, { size.x - 130, 38, 122, h });
-        dial.setScale ({ 61, 80 }, 37, false);
-        putComponent (styleMenu, { size.x - 120, 38 + h - 32, 102, 22 });
+        const auto second = putPair (history, dial, { 8, 38, size.x - 16, h }, { 122, 156 });
+        dial.setScale ({ second.getWidth() / 2, 80 }, 37, false);
+        putComponent (styleMenu, juce::Rectangle<int> (102, 22).withCentre ({ second.getCentreX(), second.getBottom() - 21 }));
         putKnob ("threshold", 46, names, Knob::Size::large, 80);
         putKnobs ({ 86, names, size.x - 94, 0 }, Knob::Size::medium, { "ratio", "attack", "release", "makeup", "mix" });
         return;
