@@ -97,6 +97,8 @@ void SoundList::step (int by)
 
 void SoundList::hear()                              { if (const auto* item = chosen()) previews.play (*item); }
 
+bool SoundList::canHear() const                     { const auto* item = chosen(); return item != nullptr && (item->kind != LibraryItem::Kind::catalog || item->entry.canHear); }
+
 void SoundList::addChosen (bool shouldStay)
 {
     if (const auto* item = chosen(); item != nullptr && onAdd) onAdd (LibraryItem (*item), shouldStay);

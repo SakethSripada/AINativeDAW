@@ -102,6 +102,12 @@ void HintBar::paint (juce::Graphics& g)
     drawText (g, status, TextStyle::body, right, juce::Justification::centredRight);
     area.setRight (statusArea().getX() - size::gap);
 
+    if (progress.isNotEmpty())
+    {
+        drawText (g, progress, TextStyle::body, area.removeFromRight (juce::jmin (area.getWidth() / 2, juce::roundToInt (textWidth (progress, TextStyle::body)) + 1)), juce::Justification::centredRight);
+        area.removeFromRight (margin);
+    }
+
     if (message.isNotEmpty())
     {
         g.setColour (isProblem ? color::mute : color::text);

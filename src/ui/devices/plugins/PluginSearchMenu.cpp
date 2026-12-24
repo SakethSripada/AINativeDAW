@@ -9,7 +9,7 @@ juce::String pluginStatus (Workspace& w)
     const auto& library = plugins::PluginLibrary::of (w.session.project().edit().engine);
     if (! library.isScanning()) return {};
     const auto now = library.progress();
-    return juce::String (juce::roundToInt (now.done * 100.0f)) + "% " + juce::File::createFileWithoutCheckingPath (now.current).getFileNameWithoutExtension();
+    return "Looking for plugins, " + juce::String (juce::roundToInt (now.done * 100.0f)) + "%: " + juce::File::createFileWithoutCheckingPath (now.current).getFileNameWithoutExtension();
 }
 
 void showPluginSearchMenu (Workspace& w)

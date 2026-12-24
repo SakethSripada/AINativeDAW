@@ -28,7 +28,12 @@ Picker::Picker (Workspace& w, LibraryHost h, const PickerRequest& request)
 
     search.setIndents (26, 0);
     search.onTextChange = [this] { searchFor (search.getText()); };
-    search.onReturnKey = [this] { list.takeKeyboard(); if (list.chosen() == nullptr) list.chooseFirst(); else list.hear(); };
+    search.onReturnKey = [this]
+    {
+        list.takeKeyboard();
+        if (list.chosen() == nullptr) return (void) list.chooseFirst();
+        if (list.canHear()) list.hear(); else addChosen (false);            // there is nothing to wait for
+    };
     search.onEscapeKey = [this] { if (search.isEmpty()) return close(); search.clear(); list.takeKeyboard(); };
     search.addKeyListener (&searchKeys);
 

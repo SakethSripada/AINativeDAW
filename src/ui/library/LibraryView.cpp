@@ -103,9 +103,7 @@ void LibraryView::soundsChanged()
 
 void LibraryView::pluginsChanged()
 {
-    const auto status = pluginStatus (workspace);
-    if (status.isEmpty()) return relist();
-    if (workspace.onDone) workspace.onDone (status);
+    if (pluginStatus (workspace).isEmpty()) relist();
 }
 
 /** Whether files are still there is for the disk to say, so a worker asks. */

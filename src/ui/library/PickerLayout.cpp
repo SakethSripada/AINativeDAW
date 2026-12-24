@@ -89,7 +89,7 @@ void Picker::paint (juce::Graphics& g)
     // What just happened, or what is going on, beside the choices.
     auto said = added;
     if (const auto status = pluginStatus (workspace); status.isNotEmpty()) said = status;
-    if (said.isEmpty() && ! phrase.isVisible() && ! save.isVisible() && ! showsInputs()) said = "Up and Down to hear, Enter to " + juce::String (goal.isChange() ? "use" : "add") + ", Space plays the song";
+    if (said.isEmpty() && ! phrase.isVisible() && ! save.isVisible() && ! showsInputs()) said = (list.canHear() ? "Up and Down to hear, Enter to " : "Enter to ") + juce::String (goal.isChange() ? "use" : "add") + ", Space plays the song";
     int left = footer.getX();
     for (auto* c : std::initializer_list<juce::Component*> { &phrase, &save }) if (c->isVisible()) left = juce::jmax (left, c->getRight() + 12);
     const int right = target.isVisible() ? target.getX() - 72 : add.getX() - 12;

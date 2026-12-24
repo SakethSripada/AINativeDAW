@@ -30,6 +30,5 @@ struct PickerRequest
     int track = 0, afterDevice = 0;
     std::optional<DrumRow> drum {};
     juce::Rectangle<int> from {};           // on the screen: what was clicked, to open beside it
-    std::function<void()> onClosed {};      // whatever came of it
 };
 }

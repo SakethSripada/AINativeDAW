@@ -25,6 +25,10 @@ public:
     void say (juce::String message, bool isProblem = true);
     const juce::String& said() const        { return message; }
 
+    /** What is going on by itself, beside everything else. Empty once it is over. */
+    void setProgress (const juce::String& now)          { if (std::exchange (progress, now) != now) repaint(); }
+    const juce::String& shownProgress() const           { return progress; }
+
     /** What can be done with the thing under the pointer. */
     void show (Hint);
 
@@ -61,7 +65,7 @@ private:
     Watcher watcher { *this };
     Hint hint;
     std::optional<std::pair<juce::Point<int>, juce::ModifierKeys>> looked;      // none while a drag speaks
-    juce::String message, status, load;
+    juce::String message, progress, status, load;
     juce::uint32 messageTime = 0;
     bool isProblem = false, isLoadHigh = false;
 
