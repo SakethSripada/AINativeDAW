@@ -8,6 +8,7 @@
 #include "ui/devices/GenericView.h"
 #include "ui/devices/ParameterText.h"
 #include "ui/devices/displays/LevelHistory.h"
+#include "ui/devices/displays/ReductionDial.h"
 #include "ui/devices/displays/WaveHistory.h"
 #include "ui/devices/eq/EqGraph.h"
 #include "ui/devices/views/LevelViews.h"
@@ -185,7 +186,7 @@ TEST_CASE ("devices are added, reordered, copied, deleted and switched from the 
     CHECK_FALSE (w.scene.device (1)->isActive);
 }
 
-TEST_CASE ("the knobs of a device have the color of its track, also when that changes", "[ui][devices]")
+TEST_CASE ("the knobs of a device have its own color, whatever the track has", "[ui][devices]")
 {
     Rack rack ("d = device.add(a, 'saturator')\nd.drive = 20\na.color = '#62b0c4'");
     const auto pixelsOf = [&] (juce::Colour c)
@@ -200,15 +201,13 @@ TEST_CASE ("the knobs of a device have the color of its track, also when that ch
         return found;
     };
 
-    const auto first = rack.view->state().scene.track (1)->color;
-    CHECK (pixelsOf (first) > 10);
+    const auto own = DeviceLook::of ("saturator").accent;
+    CHECK (pixelsOf (own) > 10);
 
     REQUIRE (rack.session.run ("t1.color = '#9294dc'", {}));
     rack.frame();
-    const auto second = rack.view->state().scene.track (1)->color;
-    REQUIRE (second != first);
-    CHECK (pixelsOf (first) == 0);
-    CHECK (pixelsOf (second) > 10);
+    CHECK (pixelsOf (own) > 10);
+    CHECK (pixelsOf (rack.view->state().scene.track (1)->color) == 0);
 }
 
 TEST_CASE ("a drag in a drawing changes the parameters under it", "[ui][devices]")
@@ -457,11 +456,16 @@ TEST_CASE ("the compressor and limiter show how much they take away", "[ui][devi
             processor.process (block);
         }
 
-        auto& history = *UiFixture::find<LevelHistory> (rack.body (1));
-        CHECK (history.reduction() == 0.0f);
+        const auto reduction = [&]
+        {
+            if (auto* history = UiFixture::find<LevelHistory> (rack.body (1))) { history->refresh(); return (double) history->reduction(); }
+            auto& dial = *UiFixture::find<ReductionDial> (rack.body (1));
+            dial.refresh();
+            return dial.shown();
+        };
+        CHECK (reduction() == 0.0);
         rack.transport.play();
-        history.refresh();
-        CHECK (history.reduction() > 3.0f);
+        CHECK (reduction() > 3.0);
     }
 }
 

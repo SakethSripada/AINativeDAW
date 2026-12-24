@@ -35,6 +35,8 @@ public:
         std::optional<BrowserView::Host> browser;           // without it there is no browser
         juce::String learnedHints;                          // of earlier sessions
         std::function<void (const juce::String&)> hintsLearned;
+        juce::String deviceWindows;                         // the page and size that each kind of device had last
+        std::function<void (const juce::String&)> deviceWindowsChanged;
     };
 
     MainView (commands::Session&, Transport&, Host);

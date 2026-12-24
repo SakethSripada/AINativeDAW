@@ -136,7 +136,7 @@ void DevicesView::frame (double seconds)
     scrollAtEdge (seconds);
     if (! isShowing()) return;
     const auto view = viewport.getViewArea();
-    for (auto& p : panels) if (p->getBounds().intersects (view)) p->refresh();
+    for (auto& p : panels) if (p->getBounds().intersects (view)) p->refresh(); else p->rest();
     if (pane.isVisible()) pane.refresh();
 
     // Plugins say their latency only once they are prepared to play.

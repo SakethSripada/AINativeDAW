@@ -87,6 +87,45 @@ TEST_CASE ("cached pictures have the pixels of the screen they are for", "[ui][s
     }
 }
 
+TEST_CASE ("the system's renderer copies cached pictures pixel by pixel", "[ui][surface]")
+{
+    // Dots of single pixels show at once if a copy is blended with its neighbors.
+    for (const float scale : { 1.0f, 1.25f, 1.5f, 2.0f })
+    {
+        ImageCache::get().clear();
+        juce::Image image (juce::Image::ARGB, 160, 160, true, juce::NativeImageType());
+        juce::Rectangle<int> place;
+        {
+            juce::Graphics g (image);
+            g.addTransform (juce::AffineTransform::scale (scale));
+            const PixelGrid grid (g);
+            const juce::Rectangle<float> area (7, 11, 40, 20);
+            place = (grid.snapped (area) * scale).toNearestInt();
+            drawCached (g, grid, ImageCache::Kind::dot, area, { 1 }, [&] (juce::Graphics& to, juce::Rectangle<float> r)
+            {
+                to.fillAll (juce::Colours::black);
+                to.setColour (juce::Colours::white);
+                for (int y = 0; y < grid.count (r.getHeight()); ++y)
+                    for (int x = y % 2; x < grid.count (r.getWidth()); x += 2) to.fillRect (juce::Rectangle<float> ((float) x, (float) y, 1, 1) / scale);
+            });
+        }
+
+        int most = 0, outside = 0;
+        const juce::Image::BitmapData pixels (image, juce::Image::BitmapData::readOnly);
+        for (int y = 0; y < image.getHeight(); ++y)
+            for (int x = 0; x < image.getWidth(); ++x)
+            {
+                const auto found = pixels.getPixelColour (x, y);
+                if (place.contains (x, y)) most = std::max (most, std::abs (found.getRed() - ((x - place.getX() + y - place.getY()) % 2 == 0 ? 255 : 0)));
+                else                       outside = std::max (outside, (int) found.getAlpha());
+            }
+
+        CAPTURE (scale);
+        CHECK (most <= 1);
+        CHECK (outside == 0);
+    }
+}
+
 TEST_CASE ("lines are equally thick wherever a view lies", "[ui][surface]")
 {
     for (const float scale : { 1.0f, 1.25f, 1.5f, 1.75f, 2.0f })
@@ -115,39 +154,60 @@ TEST_CASE ("a view looks the same painted at once and in parts", "[ui][surface]"
     REQUIRE (ui.problem.empty());
     auto& view = *ui.view;
     view.setSize (1300, 860);
-    const juce::Rectangle<int> screen (0, 0, 2280, 1510);
+    const juce::Rectangle<int> area (0, 0, 2280, 1510);
 
-    for (const float scale : { 1.0f, 1.25f, 1.5f, 1.75f })
-        for (const auto origin : { juce::Point<int>(), juce::Point<int> (3, 601) })
-        {
-            const auto paint = [&] (juce::Image& to, juce::Rectangle<int> part)
+    struct Screen
+    {
+        std::unique_ptr<juce::ImageType> renderer;
+        std::vector<float> scales;
+    };
+
+    // With the renderer of the system too, where that is another one, at the densities its screens have.
+    std::vector<Screen> screens;
+    screens.push_back ({ std::make_unique<juce::SoftwareImageType>(), { 1.0f, 1.25f, 1.5f, 1.75f } });
+   #if JUCE_MAC
+    screens.push_back ({ std::make_unique<juce::NativeImageType>(), { 1.0f, 2.0f } });
+   #elif JUCE_WINDOWS
+    screens.push_back ({ std::make_unique<juce::NativeImageType>(), { 1.0f, 1.25f, 1.5f, 1.75f } });
+   #endif
+
+    for (const auto& [renderer, scales] : screens)
+        for (const float scale : scales)
+            for (const auto origin : { juce::Point<int>(), juce::Point<int> (3, 601) })
             {
-                juce::Graphics g (to);
-                g.reduceClipRegion (part);
-                g.addTransform (juce::AffineTransform::scale (scale));
-                g.setOrigin (origin);
-                view.paintEntireComponent (g, true);
-            };
-
-            const auto place = ((view.getLocalBounds() + origin).toFloat() * scale).getSmallestIntegerContainer().getIntersection (screen);
-            juce::Image whole (juce::Image::ARGB, place.getRight(), place.getBottom(), true, juce::SoftwareImageType()), parts = whole.createCopy();
-            paint (whole, whole.getBounds());
-            for (int y = 0; y < parts.getHeight(); y += 137)
-                for (int x = 0; x < parts.getWidth(); x += 253) paint (parts, { x, y, 253, 137 });
-
-            // The renderer may round a smooth edge otherwise where a part begins, which is a pixel here
-            // and there. A line that moved is a whole row of them.
-            const juce::Image::BitmapData a (whole, juce::Image::BitmapData::readOnly), b (parts, juce::Image::BitmapData::readOnly);
-            int different = 0;
-            for (int y = 0; y < whole.getHeight(); ++y)
-                for (int x = 0; x < whole.getWidth(); ++x)
+                const auto paint = [&] (juce::Image& to, juce::Rectangle<int> part)
                 {
-                    const auto p = a.getPixelColour (x, y), q = b.getPixelColour (x, y);
-                    if (std::abs (p.getRed() - q.getRed()) > 4 || std::abs (p.getGreen() - q.getGreen()) > 4 || std::abs (p.getBlue() - q.getBlue()) > 4) ++different;
-                }
-            CAPTURE (scale, origin.y);
-            CHECK (different < 10);
-        }
+                    juce::Graphics g (to);
+                    g.reduceClipRegion (part);
+                    g.addTransform (juce::AffineTransform::scale (scale));
+                    g.setOrigin (origin);
+                    view.paintEntireComponent (g, true);
+                };
+
+                const auto place = ((view.getLocalBounds() + origin).toFloat() * scale).getSmallestIntegerContainer().getIntersection (area);
+                juce::Image whole (juce::Image::ARGB, place.getRight(), place.getBottom(), true, *renderer), parts = whole.createCopy();
+                paint (whole, whole.getBounds());
+                for (int y = 0; y < parts.getHeight(); y += 137)
+                    for (int x = 0; x < parts.getWidth(); x += 253) paint (parts, { x, y, 253, 137 });
+
+                // The renderer may round a smooth edge otherwise where a part begins, which is a pixel here
+                // and there. A line that moved is a whole row of them.
+                const juce::Image::BitmapData a (whole, juce::Image::BitmapData::readOnly), b (parts, juce::Image::BitmapData::readOnly);
+                int different = 0;
+                juce::Rectangle<int> where;
+                for (int y = 0; y < whole.getHeight(); ++y)
+                    for (int x = 0; x < whole.getWidth(); ++x)
+                    {
+                        const auto p = a.getPixelColour (x, y), q = b.getPixelColour (x, y);
+                        if (std::abs (p.getRed() - q.getRed()) > 4 || std::abs (p.getGreen() - q.getGreen()) > 4 || std::abs (p.getBlue() - q.getBlue()) > 4)
+                        {
+                            ++different;
+                            where = where.getUnion ({ x, y, 1, 1 });
+                        }
+                    }
+                CAPTURE (renderer->getTypeID(), scale, origin.y, where.toString());
+                CHECK (different < 10);
+            }
 }
 
 TEST_CASE ("a value fills its field up to a straight end without new pictures", "[ui][surface]")

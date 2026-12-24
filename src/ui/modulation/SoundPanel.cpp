@@ -1,5 +1,6 @@
 #include "SoundPanel.h"
 #include "ui/browser/PresetPicker.h"
+#include "ui/devices/frame/PresetBar.h"
 #include "ui/devices/DevicePanel.h"
 #include "ui/modulation/Movement.h"
 
@@ -22,7 +23,7 @@ int instrumentOn (const Workspace& w, int channel)
 
 MacroKnob::MacroKnob (std::unique_ptr<ShownDevice> d)
     : ParameterControl (*d, "value", {}), shown (std::move (d)),
-      knob (parameterSpec (info(), "Macro"), Knob::Size::huge), chip (shown->number, {}, color::on)
+      knob (parameterSpec (info(), "Macro"), Knob::Size::large), chip (shown->number, {}, color::on)
 {
     addAndMakeVisible (knob);
     addAndMakeVisible (chip);
@@ -38,7 +39,7 @@ void MacroKnob::refresh()
     knob.setArcColor (device.color());
     if (const auto* m = device.modulator(); m != nullptr && knob.spec().name != m->getName())
     {
-        chip.setName (m->getName());
+        chip.setLabel (m->getName());
         knob.rename (m->getName());
     }
 }
@@ -46,7 +47,7 @@ void MacroKnob::refresh()
 void MacroKnob::resized()
 {
     auto area = getLocalBounds();
-    knob.setBounds (area.removeFromTop ((int) Knob::Size::huge + 2));
+    knob.setBounds (area.removeFromTop ((int) Knob::Size::large + 2));
     chip.setBounds (area.removeFromTop (20));
 }
 
@@ -67,8 +68,8 @@ SoundPanel::SoundPanel (Workspace& w) : workspace (w)
     name.setIconAfterLabel (true);
     name.setIconSize (12.0f);
     name.onClick = [this] { showPresetPicker (workspace, instrument, name); };
-    before.onClick = [this] { stepPreset (-1); };
-    after.onClick = [this] { stepPreset (1); };
+    before.onClick = [this] { stepPreset (workspace, instrument, -1); };
+    after.onClick = [this] { stepPreset (workspace, instrument, 1); };
     add.setTooltip ("Something that moves knobs: a macro, an LFO, an envelope and more");
     add.onClick = [this] { showTypes(); };
 }
@@ -166,19 +167,6 @@ void SoundPanel::refresh()
             const auto reach = reachOf (*m);
             c->setLevel (reach.isEmpty() ? 0.0f : (m->getCurrentValue() - reach.getStart()) / reach.getLength());
         }
-}
-
-void SoundPanel::stepPreset (int by)
-{
-    const auto* device = workspace.scene.device (instrument);
-    if (device == nullptr) return;
-    const PresetShelf shelf;
-    const auto isInstrument = [] (auto& e) { return e.isInstrument; };
-    const auto* track = workspace.scene.track (channel);
-    const int now = shelf.find (device->type, presetName.toStdString());
-    const int next = now >= 0 ? shelf.beside (now, by, isInstrument) : shelf.startFor (device->type, track != nullptr ? track->name : juce::String(), isInstrument);
-    if (next < 0) return;
-    if (usePreset (workspace, instrument, shelf[next]) && ! workspace.transport.isPlaying() && workspace.onAudition) workspace.onAudition (&shelf[next].preset);
 }
 
 void SoundPanel::showTypes()

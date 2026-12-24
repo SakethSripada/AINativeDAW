@@ -4,6 +4,7 @@
 #include "commands/AutomationCommands.h"
 #include "commands/ChopCommands.h"
 #include "commands/ClipCommands.h"
+#include "commands/CompareCommand.h"
 #include "commands/DeviceCommands.h"
 #include "commands/GrooveCommands.h"
 #include "commands/MidiFileCommands.h"
@@ -42,6 +43,7 @@ const Registry& Registry::get()
         addMidiFileCommands (r);
         addDeviceCommands (r);
         addPrintNotesCommand (r);
+        addCompareCommand (r);
         addPresetCommands (r);
         addSoundCommands (r);
         addSoundUseCommands (r);

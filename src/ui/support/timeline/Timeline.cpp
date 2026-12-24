@@ -1,4 +1,5 @@
 #include "Timeline.h"
+#include "ui/support/WheelTurn.h"
 
 namespace daw::ui
 {
@@ -46,18 +47,17 @@ std::optional<juce::Point<int>> Timeline::movePicture()
 //==============================================================================
 bool Timeline::wheel (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
 {
-    const double direction = w.isReversed ? -1.0 : 1.0, dx = w.deltaX * direction, dy = w.deltaY * direction, both = dy != 0.0 ? dy : dx;
+    const WheelTurn turn (w);
     if (e.mods.isCommandDown() && e.mods.isShiftDown()) return false;
-    if (both == 0.0) return true;
+    if (turn.up == 0.0) return true;
     isFollowing = false;
 
-    // JUCE counts a touchpad's points in 512ths.
-    const double acrossUnit = w.isSmooth ? 512.0 : lineWidth, downUnit = w.isSmooth ? 512.0 : lineHeight;
+    const double acrossUnit = turn.isSmooth ? WheelTurn::points : lineWidth, downUnit = turn.isSmooth ? WheelTurn::points : lineHeight;
 
-    if (e.mods.isCommandDown())     view.zoomAround (xIn (e), std::pow (2.0, both * (w.isSmooth ? 4.0 : 1.6)), w.isSmooth);
-    else if (e.mods.isShiftDown())  view.scrollBy (-both * acrossUnit, 0.0, w.isSmooth);
-    else                            view.scrollBy (-dx * acrossUnit, -dy * downUnit, w.isSmooth);
-    if (w.isSmooth || motion::isReduced) moved();
+    if (e.mods.isCommandDown())     view.zoomAround (xIn (e), std::pow (2.0, turn.up * (turn.isSmooth ? 4.0 : 1.6)), turn.isSmooth);
+    else if (e.mods.isShiftDown())  view.scrollBy (-turn.along() * acrossUnit, 0.0, turn.isSmooth);
+    else                            view.scrollBy (-turn.right * acrossUnit, -turn.down * downUnit, turn.isSmooth);
+    if (turn.isSmooth || motion::isReduced) moved();
     return true;
 }
 

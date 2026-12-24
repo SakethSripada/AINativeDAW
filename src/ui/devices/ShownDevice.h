@@ -2,6 +2,7 @@
 
 #include "ui/modulation/Movement.h"
 #include "ui/support/Workspace.h"
+#include "ui/theme/DeviceLook.h"
 
 namespace daw::ui
 {
@@ -30,7 +31,9 @@ public:
     }
 
     const DeviceItem* item() const                          { return workspace.scene.device (number); }
-    juce::Colour color() const;                             // of its track
+    /** Its face. A modulator has none of its own and takes the color of its track. */
+    const DeviceLook& look() const                          { return ownLook; }
+    juce::Colour color() const;                             // of its arcs, curves and lights
     double sampleRate() const;
 
     //==============================================================================
@@ -75,6 +78,7 @@ private:
     mutable te::SafeSelectable<te::Plugin> found;
     mutable te::SafeSelectable<te::Modifier> foundModulator;
     std::vector<const dsp::ParameterInfo*> infos;
+    const DeviceLook& ownLook;
     std::unordered_map<std::string_view, int> places;
     std::optional<ProjectDrag> drag;
 

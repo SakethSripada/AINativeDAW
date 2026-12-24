@@ -4,6 +4,7 @@
 #include "ui/controls/EmptyState.h"
 #include "ui/controls/PatternBar.h"
 #include "ui/controls/SwingButton.h"
+#include "ui/controls/ToolRow.h"
 #include "ui/controls/TimeRuler.h"
 #include "ui/controls/VelocityLane.h"
 #include "ui/notes/KeyStrip.h"
@@ -46,6 +47,7 @@ private:
            quantize { "Quantize", Icon::none, "Quantize", Button::Face::solid },
            noteTools { "Note tools", Icon::none, "Tools", Button::Face::solid };
     SwingButton swing;
+    ToolRow toolRow;
     NotesCanvas canvas;
     TimeRuler ruler;
     KeyStrip keys;
@@ -53,7 +55,6 @@ private:
     juce::ScrollBar vertical { true }, horizontal { false };
     EmptyState empty;
     AudioView audio;
-    juce::Rectangle<int> magnetArea;
     int shownPattern = -1, shownChannel = -1;
     Ticks shownLength = -1;
 

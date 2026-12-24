@@ -44,6 +44,13 @@ void PatternBar::update()
     repaint();
 }
 
+void PatternBar::addTo (juce::PopupMenu& menu)
+{
+    patterns.addTo (menu);
+    add.addTo (menu);
+    copy.addTo (menu);
+}
+
 void PatternBar::paint (juce::Graphics& g)
 {
     const auto* p = workspace.scene.pattern (workspace.selection.pattern());

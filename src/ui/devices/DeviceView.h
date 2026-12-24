@@ -25,9 +25,11 @@ protected:
     void addKnobs (std::initializer_list<Named>);
     void addChoice (std::string_view id, const char* label = "");
     void addSwitch (std::string_view id, const char* label);
+    void addSegments (std::string_view id);
     void addSlider (std::string_view id, const char* label);
 
     ParameterControl& control (std::string_view id) const;
+    const std::vector<std::unique_ptr<ParameterControl>>& all() const       { return controls; }
     ParameterKnob& knob (std::string_view id) const     { return dynamic_cast<ParameterKnob&> (control (id)); }
     void setUsed (std::string_view id, bool isUsed)     { control (id).setEnabled (isUsed); }
 
@@ -42,7 +44,7 @@ protected:
     void clearHeadings()                                { headings.clear(); }
     static constexpr int headingHeight = 16;
 
-    /** Of the arcs. Followed in refresh(), because a track can be given another color. */
+    /** Of the arcs. Followed in refresh(), because a view can show another band, or a track be given another color. */
     virtual juce::Colour knobColor() const              { return device.color(); }
 
 private:
@@ -62,7 +64,7 @@ public:
 
     /** The width it wants. Views are at least `height` high, and drawings grow with more. */
     virtual int idealWidth() const = 0;
-    static constexpr int height = 270, margin = 10, columnGap = 24;
+    static constexpr int height = 270, margin = 8, columnGap = 24;
 
     /** Escape takes back a drag. */
     bool cancelDrag();

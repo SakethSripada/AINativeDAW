@@ -2,6 +2,7 @@
 #include "PaintMarks.h"
 #include "SoundFixture.h"
 #include "sampled/Packs.h"
+#include "ui/devices/frame/PresetBar.h"
 #include "ui/devices/sampled/InstrumentView.h"
 #include "ui/modulation/ShapeView.h"
 #include <catch2/catch_approx.hpp>
@@ -342,11 +343,11 @@ TEST_CASE ("the arrows beside a preset's name load the next one, which is heard 
     std::string heard;
     s.state().onAudition = [&] (const presets::Preset* p) { heard = p != nullptr ? p->name : ""; };
     const auto revision = s.session.revision();
-    s.pane().sound().stepPreset (1);
+    stepPreset (s.state(), 1, 1);
     CHECK (s.session.revision() == revision + 1);
     CHECK_FALSE (heard.empty());
     CHECK (heard != "Clean 808");
-    s.pane().sound().stepPreset (-1);
+    stepPreset (s.state(), 1, -1);
     CHECK (heard == "Clean 808");
 }
 

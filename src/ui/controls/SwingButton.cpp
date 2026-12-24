@@ -32,7 +32,7 @@ juce::String nameOf (int amount)
 SwingButton::SwingButton (Workspace& w) : Button ("Swing", Icon::none, "Swing", Face::solid), workspace (w)
 {
     setTooltip ("Swing\t\nPlays every second step late, without changing the notes");
-    onClick = [this] { menu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (190).withStandardItemHeight (24)); };
+    setMenu ([this] { return menu(); });
 }
 
 void SwingButton::update()

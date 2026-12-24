@@ -41,9 +41,10 @@ void connect (ValueControl& control, ShownDevice& device, int index)
 
 //==============================================================================
 ParameterKnob::ParameterKnob (ShownDevice& d, std::string_view name, juce::String l, Knob::Size size)
-    : ParameterControl (d, name, std::move (l)), faceHeight ((int) size + 2), knob (parameterSpec (info(), label), size, info().min < 0 && info().max > 0 && info().choices.empty())
+    : ParameterControl (d, name, std::move (l)), knobSize (size), knob (parameterSpec (info(), label), size, info().min < 0 && info().max > 0 && info().choices.empty())
 {
     addAndMakeVisible (knob);
+    knob.setCap (device.look().cap);
     knob.setTooltip (toJuce (info().description));
     connect (knob, device, index);
 
@@ -64,13 +65,22 @@ void ParameterKnob::refresh()
     if (knob.getValue() != before) repaint (textArea());
 }
 
+void ParameterKnob::setSize (Knob::Size s)
+{
+    if (std::exchange (knobSize, s) == s) return;
+    knob.setSize (s);
+    resized();
+    repaint();
+}
+
 void ParameterKnob::paint (juce::Graphics& g)
 {
-    auto text = textArea();
-    g.setColour (isEnabled() ? color::text2 : color::textOff);
-    drawText (g, label, TextStyle::small, text.removeFromTop (13), juce::Justification::centred);
+    const bool large = isLarge (knobSize);
+    const auto line = getLocalBounds().withHeight (large ? 14 : 13).withY (nameLine (knobSize) - 7);
+    g.setColour (! isEnabled() ? color::textOff : large ? color::text : color::text2);
+    drawText (g, label, large ? TextStyle::strong : TextStyle::small, line, juce::Justification::centred);
     g.setColour (isEnabled() ? color::text : color::textOff);
-    drawText (g, knob.text(), TextStyle::small, text.removeFromTop (13), juce::Justification::centred);
+    drawText (g, knob.text(), TextStyle::body, line.translated (0, line.getHeight()), juce::Justification::centred);
 }
 
 //==============================================================================
@@ -96,6 +106,28 @@ void ParameterChoice::paint (juce::Graphics& g)
 }
 
 //==============================================================================
+namespace
+{
+std::vector<Segmented::Option> optionsOf (const dsp::ParameterInfo& info)
+{
+    std::vector<Segmented::Option> options;
+    for (auto c : info.choices) options.push_back ({ Icon::none, toJuce (c), toJuce (c), {} });
+    return options;
+}
+}
+
+ParameterSegments::ParameterSegments (ShownDevice& d, std::string_view name, juce::String l)
+    : ParameterControl (d, name, std::move (l)), segments (label.isNotEmpty() ? label : toJuce (info().name), optionsOf (info()))
+{
+    addAndMakeVisible (segments);
+    segments.setChosenFace (device.look().face());
+    segments.setFillsWidth (true);
+    segments.setTooltip (toJuce (info().description));
+    segments.onChange = [this] (int choice) { device.set (id, choice); };
+    refresh();
+}
+
+//==============================================================================
 ParameterSwitch::ParameterSwitch (ShownDevice& d, std::string_view name, juce::String l)
     : ParameterControl (d, name, l), button (toJuce (info().name), Icon::none, l, Button::Face::solid)
 {
@@ -111,7 +143,8 @@ void SliderBar::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds();
     drawSunk (g, area.toFloat(), size::radiusItem);
-    const auto fill = ! isEnabled() ? color::valueOff : isMouseOverOrDragging() ? color::valueHover : color::value;
+    const auto lit = tint.isTransparent() ? color::value : color::well.interpolatedWith (tint, 0.30f);
+    const auto fill = ! isEnabled() ? color::valueOff : isMouseOverOrDragging() ? lit.interpolatedWith (juce::Colours::white, 0.07f) : lit;
     const float end = std::round ((float) fraction() * (float) area.getWidth()), middle = std::round ((float) area.getWidth() * 0.5f);
 
     if (! isBipolar) drawValue (g, area.toFloat(), end, fill, size::radiusItem);
@@ -122,7 +155,7 @@ void SliderBar::paint (juce::Graphics& g)
     {
         const auto line = area.toFloat().reduced (3.0f, 0.0f);
         const auto xOf = [&] (double f) { return line.getX() + (float) f * line.getWidth(); };
-        g.setColour (color::meterMid);
+        g.setColour (color::modulation);
         g.fillRect (juce::Rectangle<float> (xOf (moved->from), line.getBottom() - 2.5f, xOf (moved->to) - xOf (moved->from), 1.2f));
         g.fillEllipse (juce::Rectangle<float> (4.0f, 4.0f).withCentre ({ xOf (moved->now), line.getBottom() - 2.0f }));
     }
@@ -137,9 +170,10 @@ void SliderBar::paint (juce::Graphics& g)
     drawFocusRing (g, *this, area.toFloat());
 }
 
-ParameterSlider::ParameterSlider (ShownDevice& d, std::string_view name, juce::String l) : ParameterControl (d, name, std::move (l)), bar (parameterSpec (info(), label))
+ParameterSlider::ParameterSlider (ShownDevice& d, std::string_view name, juce::String l) : ParameterControl (d, name, std::move (l)), bar (parameterSpec (info(), label), info().min < 0 && info().min == -info().max)
 {
     addAndMakeVisible (bar);
+    bar.setTint (device.color());
     bar.setTooltip (toJuce (info().description));
     connect (bar, device, index);
     bar.onMenu = [this] { showMenu ([this] { bar.showEditor(); }); };

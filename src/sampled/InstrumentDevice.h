@@ -92,7 +92,6 @@ private:
     std::array<dsp::Shelf, 2> toneFilters;
     dsp::Shelf::Settings toneSettings;
     std::array<dsp::DcBlocker<double>, 2> offsetFilters;            // some old recordings aren't centered
-    int maxBlockSize = 0;
 
     instrument::Voicing voicing() const                             { return (instrument::Voicing) (int) std::lround (values[instrument::voicing]); }
     Engine* engine() const                                          { return current ? current->engine.get() : nullptr; }

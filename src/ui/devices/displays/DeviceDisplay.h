@@ -2,11 +2,18 @@
 
 #include "ui/devices/ParameterText.h"
 #include "ui/devices/ShownDevice.h"
+#include "ui/devices/displays/PictureLayer.h"
 
 namespace daw::ui
 {
 /** A drawing of what a device does, with points to drag. Subclasses say where the points are
-    and which parameters they move; the drawing follows the parameters. */
+    and which parameters they move; the drawing follows the parameters.
+
+    One that moves while it plays draws in three layers, because the wide light in the glass is what takes long:
+      drawGround   the grid and labels. Kept with the glass until the size changes
+      drawShape    what the settings look like. Kept until one of them changes
+      draw         what moves, painted each time
+    It asks for the first two with keepLayers(); one that stands still only needs draw(). */
 class DeviceDisplay : public juce::Component, public HintSource
 {
 public:
@@ -16,7 +23,9 @@ public:
     virtual void refresh();
 
     void paint (juce::Graphics&) final;
-    void resized() override                                 { isStale = true; }
+    void resized() override                                 { isStale = true; ground.invalidate(); shape.invalidate(); }
+    /** Frees what it keeps while it can't be seen. */
+    void release()                                          { ground.release(); shape.release(); }
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
     void mouseDown (const juce::MouseEvent&) override;
@@ -42,6 +51,8 @@ protected:
 
         /** Instead of the axes' own, where each of the two values depends on both directions. */
         std::function<juce::Point<double> (juce::Point<float>)> valuesAt {};
+
+        bool isLevel = false;               // a line across the drawing, which the subclass draws
     };
 
     ShownDevice& device;
@@ -51,14 +62,21 @@ protected:
 
     virtual void valuesChanged()                            {}
     virtual std::vector<Handle> handles() const             { return {}; }
-    virtual void draw (juce::Graphics&) = 0;                // on a well, below the handles
+    void keepLayers (float glowOfGlass = 0.15f)             { hasLayers = true; glow = glowOfGlass; }
+    virtual void drawGround (juce::Graphics&)               {}
+    virtual void drawShape (juce::Graphics&)                {}
+    virtual void draw (juce::Graphics&) = 0;                // below the handles
+    /** The handle that is held or under the pointer; empty without one. */
+    juce::String currentHandle() const                      { return drag ? drag->start.name : hovered; }
 
     /** A press where there is no handle. */
     virtual void press (const juce::MouseEvent&)            {}
 
 private:
     std::vector<float> values;
-    bool isStale = true;
+    bool isStale = true, hasLayers = false;
+    float glow = 0.15f;
+    PictureLayer ground, shape;
     juce::String hovered;
 
     struct Drag { Handle start; juce::Point<float> last, moved; };
@@ -79,4 +97,7 @@ struct ParameterAxis
     float fractionOf (double value) const                   { return (float) range.convertTo0to1 (range.getRange().clipValue (value)); }
     double valueAt (float fraction) const                   { return range.convertFrom0to1 (juce::jlimit (0.0, 1.0, (double) fraction)); }
 };
+
+/** Frees the pictures of all displays in a view that has gone out of sight. */
+void releaseDisplays (juce::Component&);
 }

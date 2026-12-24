@@ -47,7 +47,7 @@ void PitchFall::draw (juce::Graphics& g)
     line.startNewSubPath (0.0f, yOf (semitonesAt (0.0)));
     for (int x = 2; x <= getWidth(); x += 2) line.lineTo ((float) x, yOf (semitonesAt (timeAt ((float) x))));
 
-    drawCurve (g, line, device.color(), line.getBounds().getY(), yOf (0.0f));
+    drawLitCurve (g, line, device.color(), line.getBounds().getY(), yOf (0.0f));
 }
 
 //==============================================================================

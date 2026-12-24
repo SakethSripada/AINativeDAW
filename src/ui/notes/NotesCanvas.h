@@ -3,6 +3,7 @@
 #include "ui/notes/NotesState.h"
 #include "ui/support/NoteEdits.h"
 #include "ui/support/timeline/Timeline.h"
+#include "ui/support/WheelTurn.h"
 #include "ui/support/Workspace.h"
 
 namespace daw::ui
@@ -70,7 +71,7 @@ private:
 
     Drawn drawn;
     juce::Rectangle<int> marquee;
-    double heightRest = 0.0;                            // of a touchpad's zoom, too little for a pixel
+    WheelSteps heightSteps;
     std::optional<NoteKey> hovered;
     int playheadX = -1;
     PointerReadout tip;                                 // says how to remove the note it is at
