@@ -1,0 +1,17 @@
+device = epiano
+category = keys clav
+character = short plucky mono
+genres = house garage
+tags = tine short funk
+macro1 = Tone: epiano.pickupDistance 95%..12%, epiano.hardness 25%..80%
+macro3 = Shape: epiano.decay 25%..140%, epiano.damper 30ms..250ms
+macro5 = Dirt: epiano.drive 0dB..24dB
+
+hardness = 70%
+bell = 55%
+decay = 25%
+damper = 35ms
+pickupDistance = 30%
+drive = 6dB
+treble = 3dB
+level = -5.9dB

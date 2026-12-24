@@ -57,13 +57,13 @@ void OrganDevice::tick()
     for (std::size_t i = 0; i < context.drawbars.size(); ++i)
     {
         // The last step to 0 goes all the way to silence.
-        const float out = settings[drawbars + i], goal = 0.22f * std::exp2 (0.5f * (out - 8.0f)) * std::min (1.0f, out);
+        const float out = settings[drawbars + i], goal = 0.13f * std::exp2 (0.5f * (out - 8.0f)) * std::min (1.0f, out);
         context.drawbars[i] = isFirstTick ? goal : context.drawbars[i];
         context.drawbarSteps[i] = (goal - context.drawbars[i]) / (float) samples;
     }
 
     context.percussion = (Percussion) settings.whole (percussion);
-    context.percussionLevel = 0.55f * settings.share (percussionLevel) * settings.share (percussionLevel);
+    context.percussionLevel = 0.4f * settings.share (percussionLevel) * settings.share (percussionLevel);
     context.percussionFall = (float) std::exp (-6.9078 / ((double) settings[percussionDecay] * 0.001 * context.voiceRate));
     context.click = settings.share (click);
     context.dynamics = settings.share (velocity);
@@ -75,7 +75,7 @@ void OrganDevice::tick()
     voices.forEachActive ([&] (OrganVoice& v) { if (! v.isReleased()) held = 1; });
     keysDown += (held - keysDown) * 0.15;
     if (keysDown < 1.0e-4) keysDown = 0;
-    leakShare.aim (0.004 * keysDown * (double) (settings.share (leakage) * settings.share (leakage)), samples, isFirstTick);
+    leakShare.aim (0.0025 * keysDown * (double) (settings.share (leakage) * settings.share (leakage)), samples, isFirstTick);
 
     constexpr double depths[] { 0, 0.33, 0.62, 1, 0.33, 0.62, 1 };
     const auto kind = (std::size_t) settings.whole (vibrato);

@@ -1,0 +1,20 @@
+chain
+category = bell tubular
+character = dark long metallic
+genres = film ambient
+note = C4
+tags = church bell
+macro1 = Tone: mallet.hardness 5%..95%, mallet.tone 25%..80%
+macro3 = Shape: mallet.decay 20%..90%
+macro4 = Space: reverb.mix 0%..75%
+
+[mallet]
+model = Church Bell
+hardness = 42%
+decay = 60%
+level = -4.7dB
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 26%

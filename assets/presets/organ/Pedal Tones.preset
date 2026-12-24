@@ -1,0 +1,27 @@
+device = organ
+category = bass organ
+character = deep warm mono
+genres = house garage
+tags = bass pedals
+macro1 = Tone: organ.drawbar4 0..8, organ.drawbar5 0..7, organ.level 0.4dB..-2.6dB
+macro3 = Percussion: organ.percussionLevel 0%..100%
+macro5 = Dirt: organ.drive 0dB..22dB
+
+percussion = Second
+percussionLevel = 50%
+percussionDecay = 400ms
+click = 45%
+transpose = 0st
+voices = 2
+bass = 2dB
+velocity = 60%
+drawbar1 = 8
+drawbar2 = 0
+drawbar3 = 8
+drawbar4 = 0
+drawbar5 = 0
+drawbar6 = 0
+drawbar7 = 0
+drawbar8 = 0
+drawbar9 = 0
+level = -0.6dB

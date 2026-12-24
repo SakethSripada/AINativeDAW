@@ -1,0 +1,22 @@
+chain
+category = bell chime
+character = warm clean long
+genres = rnb hiphop
+tags = vibraphone jazz
+macro1 = Tone: mallet.hardness 5%..95%, mallet.tone 25%..80%
+macro2 = Movement: mallet.motorDepth 0%..95%
+macro3 = Shape: mallet.decay 40%..220%
+macro4 = Space: reverb.mix 0%..50%
+
+[mallet]
+model = Vibraphone
+hardness = 38%
+motorRate = 4.8Hz
+motorDepth = 55%
+ring = On
+level = -3.8dB
+
+[reverb]
+mode = Plate
+decay = 1.8s
+mix = 16%

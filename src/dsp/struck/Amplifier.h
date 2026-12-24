@@ -31,7 +31,10 @@ public:
     /** All in dB, for the end of the tick that begins. */
     void aim (float driveDb, float bassDb, float trebleDb, double samples, bool isFirst)
     {
-        drive.aim ((double) dbToGain (driveDb) - 1.0, samples, isFirst);
+        // Drive keeps full scale where it is. The second gain keeps the level of music instead.
+        const double push = (double) dbToGain (driveDb) - 1.0;
+        drive.aim (push, samples, isFirst);
+        makeup.aim (push < 1.0e-3 ? 1.0 : usual * std::tanh (push) / std::tanh (push * usual), samples, isFirst);
         bass.aim ((double) dbToGain (bassDb), samples, isFirst);
         treble.aim ((double) dbToGain (trebleDb), samples, isFirst);
     }
@@ -43,25 +46,26 @@ public:
         for (std::size_t side = 0; side < 2; ++side)
         {
             auto& audio = side == 0 ? piece.left : piece.right;
-            auto g = gains[side], push = drive, boom = bass, shine = treble;
+            auto g = gains[side], push = drive, level = makeup, boom = bass, shine = treble;
 
             for (std::size_t i = 0; i < (std::size_t) samples; ++i)
             {
                 low.low = boom.value;
                 high.high = shine.value;
                 const double x = highs[side].process (lows[side].process ((double) audio[i], low), high);
-                audio[i] = (float) (dcBlockers[side].process (drives[side].process (x, push.value, Drive::Curve::tube)) * g.value);
-                for (auto* each : { &g, &push, &boom, &shine }) each->value += each->step;
+                audio[i] = (float) (dcBlockers[side].process (drives[side].process (x, push.value, Drive::Curve::tube)) * level.value * g.value);
+                for (auto* each : { &g, &push, &level, &boom, &shine }) each->value += each->step;
             }
 
             gains[side] = g;
         }
 
-        for (auto* each : { &drive, &bass, &treble }) each->advance (samples);
+        for (auto* each : { &drive, &makeup, &bass, &treble }) each->advance (samples);
     }
 
 private:
-    Slope drive, bass, treble;
+    static constexpr double usual = 0.35;               // of peaks, for the level of music
+    Slope drive, makeup, bass, treble;
     Shelf::Settings low, high;
     std::array<Shelf, 2> lows, highs;
     std::array<Drive, 2> drives;

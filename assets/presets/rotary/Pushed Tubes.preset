@@ -1,0 +1,13 @@
+device = rotary
+category = modulation rotary
+character = dirty vintage thick
+tags = keys organ
+macro1 = Tone: rotary.highCut 1.8kHz..12kHz
+macro2 = Movement: rotary.hornFast 3Hz..10Hz, rotary.drumFast 2.5Hz..9Hz
+macro5 = Dirt: rotary.drive 6dB..36dB
+
+speed = Fast
+drive = 26dB
+distance = 55%
+highCut = 5.5kHz
+output = -3.9dB

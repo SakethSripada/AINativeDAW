@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dsp/devices/mallet/MalletVoice.h"
+#include "dsp/filter/DcBlocker.h"
 #include "dsp/struck/FollowedSettings.h"
 #include <atomic>
 
@@ -33,6 +34,7 @@ private:
     struck::FollowedSettings<mallet::numParameters> settings;
     mallet::Context context;
     std::array<struck::ModeBank<8>, 2> body;
+    std::array<DcBlocker<>, 2> dcBlockers;              // a push bends a bar as well as setting it off, which air doesn't carry
     int bodyModel = -1;
     struck::Slope bodyShare, gain;
     double motorPhase = 0, sampleRate = 48000;

@@ -1,0 +1,23 @@
+chain
+category = keys electric piano
+character = soft warm hollow
+genres = lofi rnb
+tags = reed
+macro1 = Tone: epiano.pickupDistance 100%..20%, epiano.hardness 0%..70%
+macro3 = Shape: epiano.decay 30%..260%
+macro4 = Space: reverb.mix 0%..45%
+
+[epiano]
+model = Reed
+hardness = 15%
+bell = 20%
+pickupPosition = 60%
+pickupDistance = 80%
+treble = -3dB
+bass = 2dB
+level = -9.6dB
+
+[reverb]
+mode = Room
+decay = 0.9s
+mix = 16%

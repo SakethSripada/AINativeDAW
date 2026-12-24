@@ -1,0 +1,22 @@
+chain
+category = pluck string
+character = warm woody clean
+genres = lofi rnb
+note = C4
+tags = guitar nylon
+macro1 = Tone: mallet.hardness 5%..95%, mallet.position 10%..90%
+macro4 = Space: reverb.mix 0%..50%
+macro5 = Body: mallet.body 0%..100%, mallet.noise 0%..100%
+
+[mallet]
+model = Nylon String
+hardness = 40%
+ring = Off
+release = 120ms
+position = 55%
+level = -5.2dB
+
+[reverb]
+mode = Room
+decay = 0.9s
+mix = 14%

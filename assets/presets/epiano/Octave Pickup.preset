@@ -1,0 +1,21 @@
+chain
+category = keys electric piano
+character = hollow bright clean
+genres = lofi ambient
+tags = tine octave
+macro1 = Tone: epiano.pickupPosition 0%..70%
+macro3 = Shape: epiano.decay 30%..260%
+macro4 = Space: reverb.mix 0%..55%
+
+[epiano]
+hardness = 50%
+bell = 30%
+pickupPosition = 6%
+pickupDistance = 60%
+treble = 1dB
+level = -4.2dB
+
+[reverb]
+mode = Plate
+decay = 1.8s
+mix = 20%

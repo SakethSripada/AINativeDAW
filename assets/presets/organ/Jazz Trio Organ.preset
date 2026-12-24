@@ -1,0 +1,30 @@
+chain
+category = keys organ
+character = warm vintage
+genres = hiphop boombap
+tags = drawbars percussion
+macro1 = Tone: organ.drawbar4 0..8, organ.drawbar5 0..6, organ.drawbar9 0..5, organ.level -9.4dB..-13.4dB
+macro2 = Movement: rotary.hornSlow 0.3Hz..3Hz, rotary.drumSlow 0.25Hz..2.6Hz
+macro5 = Dirt: organ.drive 0dB..24dB
+
+[organ]
+percussion = Third
+percussionLevel = 65%
+percussionDecay = 300ms
+vibrato = Chorus 3
+drawbar1 = 8
+drawbar2 = 8
+drawbar3 = 8
+drawbar4 = 0
+drawbar5 = 0
+drawbar6 = 0
+drawbar7 = 0
+drawbar8 = 0
+drawbar9 = 0
+velocity = 68%
+level = -10.4dB
+
+[rotary]
+speed = Slow
+drive = 6dB
+mix = 100%

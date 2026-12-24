@@ -17,6 +17,7 @@
 #include "ui/devices/views/TimeGateView.h"
 #include "ui/devices/views/TuneView.h"
 #include "devices/TableFile.h"
+#include "dsp/devices/wavetable/Parameters.h"
 #include "dsp/devices/wavetable/WavetableDevice.h"
 #include "ui/devices/wavetable/WavetableView.h"
 #include "ui/theme/FocusShape.h"
@@ -129,7 +130,7 @@ TEST_CASE ("every built-in device has a view whose controls keep inside it", "[u
 {
     for (const char* type : { "eq", "sampler", "instrument", "bass808", "compressor", "multiband", "gate", "transient", "deesser", "clipper", "drum", "wavetable", "reverb", "delay",
                               "filter", "timegate", "slicer", "limiter", "saturator", "crush", "utility", "modulation", "shifter", "arp", "chord", "scale", "humanize", "noteecho",
-                              "tune", "harmony", "vocoder" })
+                              "tune", "harmony", "vocoder", "fm", "epiano", "organ", "mallet", "rotary" })
     {
         INFO (type);
         Rack rack ("device.add(a, '" + std::string (type) + "')");

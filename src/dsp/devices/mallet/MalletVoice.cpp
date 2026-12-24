@@ -4,7 +4,7 @@ namespace daw::dsp::mallet
 {
 namespace
 {
-constexpr double middleC = 261.6256, mostHz = 19000;
+constexpr double mostHz = 19000;
 
 double octavesFrom (double key)                 { return (key - 60.0) / 12.0; }
 }

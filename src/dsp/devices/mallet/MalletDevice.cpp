@@ -24,6 +24,7 @@ void MalletDevice::reset()
     voices.reset();
     settings.snap();
     for (auto& b : body) b.clear();
+    for (auto& d : dcBlockers) d.prepare (context.voiceRate, 12.0);
     bodyModel = -1;
     motorPhase = 0;
     nextMotorGain = 1;
@@ -104,7 +105,7 @@ void MalletDevice::resonate (struck::Piece& piece, int samples)
 
         for (int i = 0; i < samples; ++i)
         {
-            const float x = audio[(std::size_t) i];
+            const auto x = (float) dcBlockers[side].process ((double) audio[(std::size_t) i]);
             audio[(std::size_t) i] = (x + body[side].step (x) * (float) (bodyShare.value + bodyShare.step * i)) * (float) (gain.value + gain.step * i);
         }
     }

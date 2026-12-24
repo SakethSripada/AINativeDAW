@@ -9,13 +9,17 @@
 #include "ui/devices/views/DelayView.h"
 #include "ui/devices/views/DrumView.h"
 #include "ui/devices/views/DynamicsViews.h"
+#include "ui/devices/views/EpianoView.h"
 #include "ui/devices/views/FilterView.h"
 #include "ui/devices/views/HarmonyView.h"
 #include "ui/devices/views/LevelViews.h"
+#include "ui/devices/views/MalletView.h"
 #include "ui/devices/views/ModulationView.h"
 #include "ui/devices/views/MultibandView.h"
 #include "ui/devices/views/NoteEffectViews.h"
+#include "ui/devices/views/OrganView.h"
 #include "ui/devices/views/ReverbView.h"
+#include "ui/devices/views/RotaryView.h"
 #include "ui/devices/views/SamplerView.h"
 #include "ui/devices/views/ShifterView.h"
 #include "ui/devices/views/SlicerView.h"
@@ -41,6 +45,10 @@ std::unique_ptr<DeviceView> createDeviceView (Workspace& workspace, const Device
     if (type == "drum") return std::make_unique<DrumView> (std::move (device));
     if (type == "wavetable") return std::make_unique<WavetableView> (std::move (device));
     if (type == "fm") return std::make_unique<FmView> (std::move (device));
+    if (type == "epiano") return std::make_unique<EpianoView> (std::move (device));
+    if (type == "organ") return std::make_unique<OrganView> (std::move (device));
+    if (type == "mallet") return std::make_unique<MalletView> (std::move (device));
+    if (type == "rotary") return std::make_unique<RotaryView> (std::move (device));
     if (type == "reverb") return std::make_unique<ReverbView> (std::move (device));
     if (type == "delay") return std::make_unique<DelayView> (std::move (device));
     if (type == "filter") return std::make_unique<FilterView> (std::move (device));

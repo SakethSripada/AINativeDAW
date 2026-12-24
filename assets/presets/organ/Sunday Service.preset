@@ -1,0 +1,35 @@
+chain
+category = keys organ
+character = bright thick vintage
+genres = rnb gfunk
+tags = gospel full
+macro1 = Tone: organ.drawbar6 0..8, organ.drawbar7 0..8, organ.drawbar8 0..8, organ.drawbar9 0..8, organ.treble -6dB..2dB, organ.level -9dB..-14dB
+macro2 = Movement: rotary.hornFast 3Hz..9Hz, rotary.drumFast 2.5Hz..8Hz
+macro4 = Space: reverb.mix 0%..60%
+macro5 = Dirt: organ.drive 0dB..24dB
+
+[organ]
+drive = 8dB
+vibrato = Chorus 3
+click = 35%
+drawbar1 = 8
+drawbar2 = 8
+drawbar3 = 8
+drawbar4 = 8
+drawbar5 = 8
+drawbar6 = 8
+drawbar7 = 8
+drawbar8 = 8
+drawbar9 = 8
+velocity = 68%
+level = -10dB
+
+[rotary]
+speed = Fast
+drive = 6dB
+mix = 100%
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 16%

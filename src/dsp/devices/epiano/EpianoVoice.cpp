@@ -123,7 +123,7 @@ void EpianoVoice::tick (const Context& c)
 
     // Near the pole the field is narrow, so the same swing goes through more of it.
     const double narrow = std::exp2 (1.1 - 2.2 * (double) c.distance + 0.3 * wear * (double) ownTone);
-    const double loud = model == Model::tine ? 1.05 / (narrow * twoPi * hz) * c.voiceRate : 1.0 / narrow;
+    const double loud = model == Model::tine ? 0.55 / (narrow * twoPi * hz) * c.voiceRate : 0.5 / narrow;
     const int samples = struck::samplesPerTick * (c.voiceRate >= 80000 ? 2 : 1);
     aim (reach, (float) narrow, samples, isFirst);
     aim (offset, c.position * 1.25f + 0.12f * c.wear * ownTone, samples, isFirst);

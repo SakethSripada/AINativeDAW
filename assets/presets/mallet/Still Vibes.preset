@@ -1,0 +1,22 @@
+chain
+category = bell chime
+character = soft dark clean
+genres = boombap lofi
+tags = vibraphone jazz damped
+macro1 = Tone: mallet.hardness 5%..95%, mallet.tone 25%..80%
+macro3 = Shape: mallet.release 80ms..3000ms
+macro4 = Space: reverb.mix 0%..50%
+
+[mallet]
+model = Vibraphone
+hardness = 14%
+tone = 30%
+ring = Off
+release = 450ms
+noise = 15%
+level = -2.4dB
+
+[reverb]
+mode = Room
+decay = 0.9s
+mix = 14%

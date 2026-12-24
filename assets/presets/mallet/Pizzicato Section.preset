@@ -1,0 +1,24 @@
+chain
+category = strings short
+character = short woody plucky
+genres = film hyperpop
+tags = violin pizzicato
+macro1 = Tone: mallet.hardness 5%..95%, mallet.position 10%..85%
+macro3 = Shape: mallet.decay 60%..190%
+macro4 = Space: reverb.mix 0%..65%
+
+[mallet]
+model = Plucked Violin
+hardness = 38%
+width = 60%
+level = -0.4dB
+
+[modulation]
+type = Doubler
+detune = 9
+mix = 50%
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 28%

@@ -1,0 +1,26 @@
+device = organ
+category = bass organ
+character = hard short woody
+genres = house afro
+tags = bass
+macro1 = Tone: organ.drawbar4 0..8, organ.treble -8dB..8dB, organ.level 2.4dB..-1.6dB
+macro3 = Percussion: organ.percussionDecay 80ms..700ms
+macro5 = Dirt: organ.drive 0dB..20dB
+
+click = 45%
+percussion = Second
+percussionLevel = 100%
+percussionDecay = 140ms
+voices = 2
+drive = 8dB
+velocity = 60%
+drawbar1 = 8
+drawbar2 = 3
+drawbar3 = 8
+drawbar4 = 0
+drawbar5 = 0
+drawbar6 = 0
+drawbar7 = 0
+drawbar8 = 0
+drawbar9 = 0
+level = 1.4dB

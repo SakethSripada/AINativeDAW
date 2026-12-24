@@ -54,6 +54,36 @@ late, always, so that opening and closing a circle makes no jump (`FmGraph`, `Fm
 sidebands would fold back into what one hears, the modulation is held back (`limitModulation`), so very high
 notes are purer than the settings say.
 
+## Modeled instruments
+
+Electric Piano, Organ, and Mallets and Strings work out what happens in the instrument, so they need no
+recordings. `src/dsp/struck` has what they share. `KeyedVoices` plays notes on keys of which each has one
+string: striking a key again goes on with what still rings. `ModeBank` is a set of tones that a force sets
+off, `ContactPulse` the push of a hammer, `NoiseBurst` a knock and `Amplifier` a tube with bass and treble.
+Voices run at twice the sample rate where that is low, and settings move in steps of 32 samples that don't
+depend on the host's blocks. Pressure and the modulation wheel add vibrato.
+
+**Electric Piano** (`epiano`). A hammer sets off a bar that is held at one end. Its second mode, about seven
+times as high, is the bell in the attack. All other overtones come from the pickup, because the field that
+the end of the bar moves through isn't even. That is why a hard touch barks. With `pickupPosition` 0 the bar
+swings right in front of the pole, and one hears the octave. The reed changes a charge instead of a field,
+which has fewer highs and a stronger second overtone.
+
+**Mallets and Strings** (`mallet`). `MalletModels.cpp` lists the modes of each instrument: how high, how
+loud and how long. Bars follow the theory of beams, bells the tuning that founders use. Those of strings
+follow from the note and the stiffness, up to 96 of them. A note loses the overtones that have died away,
+so long notes cost little. Tubular bells have no tone at the note itself; one hears it because the others
+fit it.
+
+**Organ** (`organ`). The 91 wheels turn all the time and are tuned as their gears make them, up to two cents
+off. A key joins its nine wheels wherever they are, one contact after the other, which is the click. A key
+that is bent leaves the wheels. Percussion only speaks when no other key is down. The numbers of drawbars
+are those that players write down: `888000000`.
+
+**Rotary Speaker** (`rotary`) is the cabinet that belongs to it, and an effect like any other. Horn and drum
+turn the opposite way, and take their own time to change speed. The type Rotary of the Modulation device is
+a simpler one.
+
 ## Recorded Instrument
 
 The id is `instrument`. It plays a sound of a pack (`sound = core-piano/Concert Grand`) or an SFZ file

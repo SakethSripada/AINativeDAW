@@ -1,0 +1,19 @@
+device = epiano
+category = bass pluck
+character = deep warm mono
+genres = rnb gfunk
+tags = tine bass
+macro1 = Tone: epiano.pickupDistance 75%..57%, epiano.bell 0%..90%, epiano.level -3.6dB..-9.6dB
+macro3 = Shape: epiano.decay 40%..115%, epiano.damper 40ms..300ms
+macro5 = Dirt: epiano.drive 0dB..24dB
+
+hardness = 35%
+bell = 25%
+pickupPosition = 62%
+pickupDistance = 62%
+drive = 9dB
+bass = 5dB
+treble = -3dB
+damper = 70ms
+voices = 4
+level = -3.6dB

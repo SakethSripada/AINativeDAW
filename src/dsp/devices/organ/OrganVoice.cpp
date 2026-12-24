@@ -60,8 +60,9 @@ void OrganVoice::tick (const Context& c)
         if (hz * bent > 19500.0) wheels[i] = never;
     }
 
-    // From three milliseconds, which is silent, to a fiftieth of one.
-    slew = (float) (1.0 - std::exp (-1.0 / (0.003 * std::pow (0.006, (double) c.click) * c.voiceRate)));
+    // From three milliseconds, which is silent, to a fiftieth of one. Contacts that open spark less.
+    const double sharpness = (double) c.click * (isReleased() ? 0.4 : 1.0);
+    slew = (float) (1.0 - std::exp (-1.0 / (0.003 * std::pow (0.006, sharpness) * c.voiceRate)));
 
     float loudest = 0;
     for (float x : contact) loudest = std::max (loudest, x);

@@ -10,6 +10,7 @@
 #include "dsp/devices/deesser/DeesserDevice.h"
 #include "dsp/devices/delay/DelayDevice.h"
 #include "dsp/devices/drum/DrumDevice.h"
+#include "dsp/devices/epiano/EpianoDevice.h"
 #include "dsp/devices/eq/EqDevice.h"
 #include "dsp/devices/filter/FilterDevice.h"
 #include "dsp/devices/fm/FmDevice.h"
@@ -17,10 +18,13 @@
 #include "dsp/devices/harmony/HarmonyDevice.h"
 #include "dsp/devices/humanize/HumanizeDevice.h"
 #include "dsp/devices/limiter/LimiterDevice.h"
+#include "dsp/devices/mallet/MalletDevice.h"
 #include "dsp/devices/modulation/ModulationDevice.h"
 #include "dsp/devices/multiband/MultibandDevice.h"
 #include "dsp/devices/noteecho/NoteEchoDevice.h"
+#include "dsp/devices/organ/OrganDevice.h"
 #include "dsp/devices/reverb/ReverbDevice.h"
+#include "dsp/devices/rotary/RotaryDevice.h"
 #include "dsp/devices/sampler/Sampler.h"
 #include "dsp/devices/saturator/SaturatorDevice.h"
 #include "dsp/devices/scale/ScaleDevice.h"
@@ -72,6 +76,9 @@ std::vector<DeviceType>& types()
         { "instrument", "Recorded Instrument", "Plays recorded pianos, guitars, basses, drum kits and orchestras from sound packs", make<sampled::InstrumentDevice>, "Sampled", "recorded multisample piano keys guitar strings brass sfz soundfont" },
         { "wavetable", "Synth", "Two unison wavetable oscillators, a sub and noise through two filters, with envelopes, LFOs and connections between them", makeSynth, "Synth", "synthesizer lead pad bass pluck keys" },
         { "fm", "FM Synth", "Eight operators that modulate each other in any way, each with its own envelope, for bells, electric pianos, basses and plucks", make<dsp::FmDevice>, "Synth", "frequency phase modulation operator digital bell synthesizer electric piano" },
+        { "epiano", "Electric Piano", "Tines or reeds struck by hammers in front of pickups, modeled up to the amplifier and its tremolo", make<dsp::EpianoDevice>, "Keys", "electric piano ep tine reed stage suitcase keys rnb soul modeled" },
+        { "organ", "Organ", "Tonewheels mixed by nine drawbars, with percussion, key click, vibrato and drive", make<dsp::OrganDevice>, "Keys", "tonewheel drawbar organ gospel jazz rock church keys modeled" },
+        { "mallet", "Mallets and Strings", "Marimba, vibraphone, kalimba, bells, harp, guitars and more, modeled as what vibrates in them", make<dsp::MalletDevice>, "Keys", "marimba vibraphone vibes xylophone glockenspiel kalimba music box tubular church bell steel drum pan harp guitar koto pizzicato pluck modeled physical" },
         { "arp", "Arpeggiator", "Plays the notes of held chords one after the other, in time with the song", make<dsp::ArpDevice>, "Notes", "arpeggio pattern sequence note effect midi" },
         { "chord", "Chord", "Turns single notes into chords, also those of the song's key, and strums them", make<dsp::ChordDevice>, "Notes", "chords harmony strum note effect midi" },
         { "scale", "Scale", "Keeps notes in a key and moves them by its steps", make<dsp::ScaleDevice>, "Notes", "key quantize transpose pitch note effect midi" },
@@ -92,6 +99,7 @@ std::vector<DeviceType>& types()
         { "saturator", "Saturator", "Adds warmth, harmonics or heavy distortion", make<dsp::SaturatorDevice>, "Distortion", "overdrive fuzz tube tape warmth" },
         { "crush", "Crush", "Lowers the bits and the sample rate, from a soft grain to broken toys", make<dsp::CrushDevice>, "Distortion", "bitcrusher bit crusher downsample decimator sample rate reduction lofi 8-bit 12-bit retro" },
         { "modulation", "Modulation", "Chorus, ensemble, flanger, phaser, vibrato, tremolo, rotary speaker and doubler", make<dsp::ModulationDevice>, "Modulation", "chorus ensemble dimension flanger phaser vibrato tremolo harmonic autopan auto-pan pan rotary organ speaker doubler adt widen" },
+        { "rotary", "Rotary Speaker", "A cabinet for organs in which a horn and a drum turn, each at its own speed, in front of two microphones", make<dsp::RotaryDevice>, "Modulation", "rotary rotating speaker organ horn drum doppler swirl cabinet amplifier" },
         { "shifter", "Shifter", "Moves all tones by the same number of hertz, or rings them like a bell", make<dsp::ShifterDevice>, "Modulation", "frequency shifter ring modulator ringmod metallic robot barber pole" },
         { "delay", "Delay", "Stereo, ping-pong and mid/side echoes in time with the song", make<dsp::DelayDevice>, "Space", "echo dub ping-pong" },
         { "reverb", "Reverb", "Rooms, halls, plates and long ambient spaces", make<dsp::ReverbDevice>, "Space", "room hall plate ambience" },
