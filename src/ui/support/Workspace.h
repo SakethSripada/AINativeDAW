@@ -61,7 +61,8 @@ public:
     /** Goes to a place: selects what it names, brings its view to the front and shows it there. */
     void open (const Destination&);
 
-    /** Goes to what a step has just added: a track or clip in the editor for it, an effect in its chain. */
+    /** Goes to what a step has just added: a track or clip in the editor for it, an effect in its chain. A sound that
+        took the place of another is only selected. */
     void openAdded (const std::vector<commands::Change>&);
 
     /** Shows a place if its view is open anyway. Nothing comes to the front and nothing is selected. */

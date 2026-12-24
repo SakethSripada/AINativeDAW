@@ -160,6 +160,7 @@ struct LibraryFixture : UiFixture
     {
         auto copy = f.session.project().edit().state.createCopy();
         copy.removeChild (copy.getChildWithName (ids::project), nullptr);
+        copy.removeChild (copy.getChildWithName (te::IDs::TRANSPORT), nullptr);
         for (auto& id : { te::IDs::lastSignificantChange, te::IDs::projectID, te::IDs::creationTime }) copy.removeProperty (id, nullptr);
         return copy.toXmlString();
     }

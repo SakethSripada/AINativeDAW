@@ -33,6 +33,16 @@ struct UiFixture
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
     }
 
+    /** What the project is made of, without how it was played last and which numbers were given out. */
+    std::string content()
+    {
+        auto state = session.project().edit().state.createCopy();
+        state.removeChild (state.getChildWithName (te::IDs::TRANSPORT), nullptr);
+        state.removeChild (state.getChildWithName (ids::project), nullptr);
+        state.removeProperty (te::IDs::lastSignificantChange, nullptr);
+        return state.toXmlString().toStdString();
+    }
+
     /** An event as the component would get it from the screen. */
     static juce::MouseEvent event (juce::Component& c, juce::Point<int> at, juce::Point<int> downAt, int modifiers = juce::ModifierKeys::leftButtonModifier, int clicks = 1)
     {

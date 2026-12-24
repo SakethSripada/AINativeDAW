@@ -71,12 +71,18 @@ TEST_CASE ("searching finds sounds, files and effects, and Escape goes back", "[
 TEST_CASE ("sounds that cannot play are not listed, and rough ones come last", "[ui][library]")
 {
     LibraryFixture f;
+    std::set<juce::String> open;
     for (auto& place : f.library().contents().places (Page::sounds))
     {
         if (place.id == "plugins" || place.id == "favorites" || place.id == "recent") continue;
         bool wasRough = false;
-        for (auto& e : library::Catalog::get().search ({}, place.id))
+        SoundRows rows (f.kept, open);
+        rows.query.place = place.id;
+        rows.listPlace();
+        for (int i = 0, count = (int) rows.rows().size(); i < count; ++i)
         {
+            if (rows.itemAt (i) == nullptr) continue;
+            const auto& e = rows.itemAt (i)->entry;
             INFO (e.id);
             CHECK ((e.canHear || e.type == library::SoundEntry::Type::plugin));
             CHECK (e.isRough >= wasRough);
@@ -88,7 +94,7 @@ TEST_CASE ("sounds that cannot play are not listed, and rough ones come last", "
     const auto before = sampled::packFolder();
     const juce::TemporaryFile none;
     sampled::setPackFolder (none.getFile().getFullPathName().toStdString());
-    for (auto& e : library::Catalog::get().search ({})) if (e.type != library::SoundEntry::Type::plugin) { INFO (e.id); CHECK (e.canHear); }
+    for (auto& e : library::Catalog::get().search ({})) if (e.id.find ('/') != std::string::npos) { INFO (e.id); CHECK (e.canHear); }
     sampled::setPackFolder (before);
 }
 
@@ -180,7 +186,7 @@ TEST_CASE ("favorites and recent sounds are kept for the next project", "[ui][li
 
     f.dropOn (f.in<TrackList>(), { 60, f.in<TrackList>().newTrackStrip().getCentreY() }, { bell });
     CHECK (f.kept.recent() == std::vector<std::string> { bell.id() });
-    CHECK (f.lists ("Recently used"));
+    CHECK (f.lists ("Recent"));
 
     library::KeptSounds next;
     next.read (f.kept.toText());
@@ -240,7 +246,7 @@ TEST_CASE ("previews follow the song's tempo and key", "[ui][library]")
 
 TEST_CASE ("an example is in the key that the song's notes are in, and says so", "[ui][library]")
 {
-    LibraryFixture f ("b = track.add('Bass')\ndevice.add(b, 'bass808')\nclip.add(b, at=1, len=2bar, notes='A1@1 C2@2 E2@3 G2@4 A1@5:2 B1@7')\n");
+    LibraryFixture f ("b = track.add('Bass')\ndevice.add(b, 'bass808')\nclip.add(b, at=1, len=2bar, notes='A1@1 C2@2 E2@3 G2@4 | A1@1:2 B1@3')\n");
     Previews previews (f.w(), f.player, f.phrases, f.state.preview);
     const auto words = previews.describe (LibraryFixture::sound ("Glass Bell"));
     CHECK (words.contains ("An example"));
@@ -256,6 +262,10 @@ TEST_CASE ("the library is open at first where there is room, and then stays as 
     LibraryFixture f;
     CHECK (f.library().isVisible());
     f.view->setSize (1100, 700);
+    CHECK_FALSE (f.library().isVisible());
+    f.view->perform (Action::toggleBrowser);
+    CHECK (f.library().isVisible());
+    f.view->setSize (1600, 1000);
     CHECK (f.library().isVisible());
     f.view->perform (Action::toggleBrowser);
     CHECK_FALSE (f.library().isVisible());
@@ -272,9 +282,9 @@ TEST_CASE ("nothing in the library takes something away by Enter or a double cli
     {
         INFO (name);
         f.library().searchFor (name);
-        const auto before = LibraryFixture::textOf (f);
+        const auto before = f.content();
         REQUIRE (list.chooseFirst());
-        CHECK (LibraryFixture::textOf (f) == before);               // a click only plays it
+        CHECK (f.content() == before);                              // a click only plays it
 
         for (bool isEnter : { true, false })
         {
@@ -283,11 +293,11 @@ TEST_CASE ("nothing in the library takes something away by Enter or a double cli
             else f.list().getListBoxModel()->listBoxItemDoubleClicked (row, f.event (f.list(), { 40, 4 }, { 40, 4 }, juce::ModifierKeys::leftButtonModifier, 2));
             INFO (f.said);
             CHECK (f.said.isEmpty());
-            CHECK (LibraryFixture::textOf (f) != before);
+            CHECK (f.content() != before);
             CHECK (f.instruments (1) == std::vector<std::string> { "wavetable" });
             CHECK (f.clipsOn (1) == 1);
             f.view->perform (Action::undo);
-            CHECK (LibraryFixture::textOf (f) == before);
+            CHECK (f.content() == before);
         }
     }
 }

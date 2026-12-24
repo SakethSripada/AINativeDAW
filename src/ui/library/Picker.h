@@ -32,6 +32,9 @@ public:
     PlaceList& kinds()                  { return places; }
     InputList& inputs()                 { return inputList; }
     juce::TextEditor& searchField()     { return search; }
+
+    /** Among everything that can be chosen, whichever kind is shown. Without words that kind is back. */
+    void searchFor (const juce::String& words);
     Dropdown& goesTo()                  { return target; }
     Button& addButton()                 { return add; }
     CheckBox& withPhrase()              { return phrase; }
@@ -74,6 +77,7 @@ private:
     std::vector<PickerGoal::Choice> choices;
     bool isAside = false;
     std::optional<PickerGoal::Target> wantedTarget;                 // chosen by hand
+    std::string before;                                             // the kind that a search left
     juce::String added;                                             // the last one, while the list stays open
 
     struct SearchKeys final : public juce::KeyListener

@@ -3,6 +3,15 @@
 
 namespace daw::ui
 {
+bool isDrums (const Project& project, int number)
+{
+    using Kind = commands::TrackKind;
+    const auto* t = project.track (number);
+    if (t == nullptr) return false;
+    const auto* parent = t->getParentTrack();
+    return commands::kindOf (project, *t) == Kind::drums || (parent != nullptr && commands::kindOf (project, *parent) == Kind::drums);
+}
+
 const ClipItem* nearestClip (const Scene& scene, Ticks playhead, const std::function<bool (const ClipItem&)>& isMeant)
 {
     const auto distance = [=] (const ClipItem& c) { return c.start > playhead ? c.start - playhead : c.end() > playhead ? 0 : playhead - c.end() + 1; };
@@ -16,12 +25,10 @@ std::optional<NewClip> newClipFor (const Project& project, const Scene& scene, i
     constexpr int block = 8, melodyBars = 4;
     using Kind = commands::TrackKind;
 
-    const auto kindOf = [&] (int number) { const auto* t = project.track (number); return t != nullptr ? commands::kindOf (project, *t) : Kind::empty; };
-    const auto kind = kindOf (track);
-    if (kind != Kind::drums && kind != Kind::melodic) return {};
-
-    NewClip made { .track = track, .isDrums = kind == Kind::drums };
-    if (const auto* t = scene.track (track); made.isDrums && t != nullptr && t->parent != 0 && kindOf (t->parent) == Kind::drums) made.track = t->parent;
+    const auto* played = project.track (track);
+    NewClip made { .track = track, .isDrums = isDrums (project, track) };
+    if (played == nullptr || (! made.isDrums && commands::kindOf (project, *played) != Kind::melodic)) return {};
+    if (const auto* t = scene.track (track); made.isDrums && t != nullptr && t->parent != 0 && isDrums (project, t->parent)) made.track = t->parent;
 
     const auto& bars = scene.bars();
     const auto barAfter = [&] (Ticks t) { const auto line = bars.startOf (bars.barAt (t)); return line == t ? t : bars.startOf (bars.barAt (t) + 1); };

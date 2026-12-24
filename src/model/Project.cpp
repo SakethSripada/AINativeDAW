@@ -145,16 +145,18 @@ juce::NamedValueSet Project::refCounters() const
     const auto counters = content->state.getChildWithName (ids::project);
     juce::NamedValueSet values;
 
+    // The first of its kind is counted as well, or a drag that makes it would give it another number with every move.
     for (auto kind : { Kind::track, Kind::pattern, Kind::clip, Kind::device, Kind::section, Kind::modulator })
-        if (const auto name = counterFor (kind); counters.hasProperty (name))
-            values.set (name, counters[name]);
+    {
+        const auto name = counterFor (kind);
+        values.set (name, counters.hasProperty (name) ? counters[name] : juce::var (highestRef (content->state, kind)));
+    }
 
     return values;
 }
 
 void Project::setRefCounters (const juce::NamedValueSet& values)
 {
-    // A counter that is missing here may be needed later, so it is left as it is.
     for (auto& [name, value] : values)
         content->state.getChildWithName (ids::project).setProperty (name, value, nullptr);
 }

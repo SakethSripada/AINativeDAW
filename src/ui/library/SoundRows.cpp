@@ -16,7 +16,7 @@ juce::String capitalized (const juce::String& s)    { return s.substring (0, 1).
 
 juce::String nameOfSecond (SoundRows::Page page, const std::string& second)
 {
-    if (second.empty()) return "Other";
+    if (second.empty()) return page == SoundRows::Page::effects ? "Plain effects" : "Other";
     if (page == SoundRows::Page::effects)
         if (const auto* c = presets::findCategory (second)) return toJuce (c->title);
     return capitalized (toJuce (presets::shownWord (second)));
@@ -25,6 +25,14 @@ juce::String nameOfSecond (SoundRows::Page page, const std::string& second)
 /** Presets are sorted by what they do, and bare effects by their device's category, which has a word of its own. */
 bool isPlugin (const library::SoundEntry& e)        { return e.type == library::SoundEntry::Type::plugin; }
 bool isEffect (const library::SoundEntry& e)        { return e.kind == library::effectKind; }
+
+/** What plays only what it is given, such as an empty sampler, is found by name but isn't offered as a sound. */
+std::vector<library::SoundEntry> offered (std::string_view kind)
+{
+    auto all = library::Catalog::get().search ({}, kind);
+    std::erase_if (all, [] (auto& e) { return ! e.canHear && ! isPlugin (e); });
+    return all;
+}
 
 Icon iconOfFile (const library::SoundFacts& f)      { return f.isLoop ? Icon::loop : Icon::waveform; }
 }
@@ -69,7 +77,7 @@ void SoundRows::setProjectFiles (std::vector<juce::File> files, int missing)
 bool SoundRows::fits (const library::SoundEntry& e) const
 {
     const auto has = [&] (const std::string& word) { return word.empty() || std::ranges::find (e.words, word) != e.words.end(); };
-    if (! query.device.empty() && e.id != query.device && ! e.id.starts_with (query.device + "/")) return false;
+    if (! query.device.empty() && ! e.id.starts_with (query.device + "/")) return false;
     return (query.second.empty() || e.second == query.second) && has (query.feel) && has (query.style);
 }
 
@@ -77,10 +85,9 @@ SoundRows::Entries SoundRows::entriesOf (const std::string& place, Page page) co
 {
     auto& catalog = library::Catalog::get();
     const auto words = query.words().toStdString();
-    if (page == Page::effects) return catalog.search (words, library::effectKind);
-    if (place != "plugins") return catalog.search (words, place);
-    auto all = catalog.search (words);
-    std::erase_if (all, [] (auto& e) { return ! isPlugin (e); });
+    if (page == Page::sounds && place != "plugins") return words.empty() ? offered (place) : catalog.search (words, place);
+    auto all = page == Page::effects ? catalog.search (words, library::effectKind) : catalog.search (words);
+    if (place == "plugins") std::erase_if (all, [this] (auto& e) { return ! isPlugin (e) || (isEffect (e) && ! query.takesEffects); });
     return all;
 }
 
@@ -105,7 +112,7 @@ std::vector<SoundRows::Place> SoundRows::places (Page page) const
     {
         std::map<std::string, int> counts;
         int numPlugins = 0;
-        for (auto& e : catalog.search ({})) (isPlugin (e) ? numPlugins : counts[e.kind])++;
+        for (auto& e : offered ({})) if (! isPlugin (e)) ++counts[e.kind]; else if (query.takesEffects || ! isEffect (e)) ++numPlugins;
         for (auto& kind : kindLooks()) if (const int n = counts[std::string (kind.id)]; n > 0) add (std::string (kind.id), n);
         add ("plugins", numPlugins);
     }
@@ -116,7 +123,7 @@ std::vector<SoundRows::Place> SoundRows::places (Page page) const
 std::vector<SoundRows::Place> SoundRows::seconds (Page page, const std::string& kind) const
 {
     std::vector<Place> result;
-    for (auto& e : library::Catalog::get().search ({}, page == Page::effects ? library::effectKind : std::string_view (kind)))
+    for (auto& e : offered (page == Page::effects ? library::effectKind : std::string_view (kind)))
     {
         if (isPlugin (e)) continue;
         const auto place = std::ranges::find (result, e.second, &Place::id);
@@ -124,8 +131,9 @@ std::vector<SoundRows::Place> SoundRows::seconds (Page page, const std::string& 
         else result.push_back ({ e.second, nameOfSecond (page, e.second), 1 });
     }
 
-    // What has no name of its own is a rest.
-    std::ranges::stable_partition (result, [] (auto& p) { return ! p.id.empty(); });
+    // Effects as they are come first, and those that only change notes last. Among sounds, what has no name of its own is a rest.
+    if (page == Page::effects) std::ranges::stable_sort (result, {}, [] (auto& p) { return p.id.empty() ? 0 : p.id == "notes" ? 2 : 1; });
+    else std::ranges::stable_partition (result, [] (auto& p) { return ! p.id.empty(); });
     return result;
 }
 
@@ -158,8 +166,9 @@ void SoundRows::addNote (const juce::String& text, int depth)       { list.push_
 
 void SoundRows::addEntry (const library::SoundEntry& e, int depth, bool showsKind)
 {
-    const auto& look = kindLook (isEffect (e) || isPlugin (e) ? "plugins" : e.kind);
-    SoundRow row { Type::item, {}, toJuce (e.name), {}, look.icon, look.color, depth, false, e.isFavorite, LibraryItem::of (e) };
+    const auto& look = kindLook (isPlugin (e) ? "plugins" : e.kind);
+    const bool isPlain = isEffect (e) && ! isPlugin (e);
+    SoundRow row { Type::item, {}, toJuce (e.name), {}, isPlain ? Icon::settings : look.icon, isPlain ? color::text2 : look.color, depth, false, e.isFavorite, LibraryItem::of (e) };
 
     juce::StringArray words;
     if (isPlugin (e)) words.add (e.words.empty() ? juce::String() : toJuce (e.words.front()));
@@ -313,6 +322,9 @@ bool SoundRows::addFoundEntries (Page page, const juce::String& heading)
     if (isOwnPage) std::erase_if (entries, [this] (auto& e) { return ! fits (e); });
     if (entries.empty()) return false;
 
+    // Whoever asks for a reverb means the effect itself before one of its presets.
+    if (page == Page::effects) std::ranges::stable_partition (entries, [] (auto& e) { return ! isPlugin (e) && e.id.find ('/') == std::string::npos; });
+
     if (heading.isNotEmpty())
     {
         addHeading (heading);
@@ -360,9 +372,9 @@ void SoundRows::listFound()
     }
 
     if (! hasWords) return;
-    if (page != Page::sounds)  (void) addFoundEntries (Page::sounds, "Sounds");
-    if (page != Page::samples && found.instead.isEmpty()) addFoundFiles (mostElsewhere, "Samples");
-    if (page != Page::effects) (void) addFoundEntries (Page::effects, "Effects");
+    if (page != Page::sounds && query.takesSounds)  (void) addFoundEntries (Page::sounds, "Sounds");
+    if (page != Page::samples && query.takesSounds && found.instead.isEmpty()) addFoundFiles (mostElsewhere, "Samples");
+    if (page != Page::effects && query.takesEffects) (void) addFoundEntries (Page::effects, "Effects");
     if (list.empty()) addNote ("Nothing for '" + query.words() + "'");
 }
 
@@ -394,9 +406,8 @@ void SoundRows::listPlace()
         std::erase_if (entries, [this] (auto& e) { return ! fits (e); });
 
         // Each sort has its heading, and all of it below that.
-        std::vector<std::string> order;
-        for (auto& e : entries) if (std::ranges::find (order, e.second) == order.end()) order.push_back (e.second);
-        std::ranges::stable_sort (entries, {}, [&] (auto& e) { return std::pair (isPlugin (e), std::ranges::find (order, e.second) - order.begin()); });
+        const auto order = seconds (query.page, query.place);
+        std::ranges::stable_sort (entries, {}, [&] (auto& e) { return std::pair (isPlugin (e), std::ranges::find (order, e.second, &Place::id) - order.begin()); });
 
         std::string before = "\n";
         Entries rough;
