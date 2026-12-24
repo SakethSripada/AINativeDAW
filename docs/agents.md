@@ -47,7 +47,7 @@ own latest change.
 
 `listen` with `show='mixer'` answers with one line, for a quick check while mixing:
 
-```
+```text
 r12 bars 9..17: -13.8 LUFS, short-term max -11.9, true peak -1.0 | fader/peak/LUFS: t1 Kick -3.0/-6.2/-18.1; t2 Bass -4.0/0.8/-17.0; master 0.0/-1.0/-13.8 | reduction, most: d9 Limiter on master -3.1 | over 0 dB: t2 +0.8
 ```
 
