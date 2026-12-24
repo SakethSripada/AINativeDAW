@@ -39,13 +39,14 @@ struct Singer
     double breathDb = -45;                              // noise beside the voice, against its level
     double jitterCents = 0;                             // of single pulses
     double formantScale = 1;
+    unsigned seed = 5;                                  // of the breath and the jitter
 
     Sung sing (std::span<const SungNote> notes, double seconds) const
     {
         const auto length = (std::size_t) (seconds * sampleRate);
         Sung sung { Stereo (length), std::vector<double> (length) };
         std::vector<double> source (length + 64), voice (length);
-        std::mt19937 random (5);
+        std::mt19937 random (seed);
 
         for (auto& note : notes)
         {
