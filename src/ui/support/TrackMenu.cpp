@@ -1,4 +1,6 @@
 #include "TrackMenu.h"
+#include "commands/Properties.h"
+#include "commands/RenderCommands.h"
 #include "commands/TrackCommands.h"
 #include "ui/support/Actions.h"
 #include "ui/theme/Icons.h"
@@ -26,6 +28,22 @@ juce::PopupMenu sourceMenu (Workspace& workspace, int number)
     menu.addSeparator();
     menu.addItem ("Hear the input while recording", true, recording.isMonitoring(), [&recording] { recording.setMonitoring (! recording.isMonitoring()); });
     return menu;
+}
+}
+
+namespace
+{
+/** Playing the track from a recording of itself, and turning it into one. */
+void addSoundActions (juce::PopupMenu& menu, Workspace& workspace, const TrackItem& t)
+{
+    const auto& project = workspace.session.project();
+    const auto frozen = commands::findProperty (project, trackRef (t.number), "frozen");
+    const bool isFrozen = frozen && frozen->get (project, trackRef (t.number)) == "on";
+    const auto busy = [] (auto&& work) { juce::MouseCursor::showWaitCursor(); work(); juce::MouseCursor::hideWaitCursor(); };
+
+    if (! t.isGroup)
+        menu.addItem (isFrozen ? "Unfreeze" : "Freeze", [&workspace, busy, number = t.number, isFrozen] { busy ([&] { workspace.setProperty (trackRef (number), "frozen", isFrozen ? "off" : "on"); }); });
+    menu.addItem ("Render to a new track", [&workspace, busy, number = t.number] { busy ([&] { workspace.perform<commands::TrackRender> ({ { TrackRef { number } }, {}, {} }, "Render track"); }); });
 }
 }
 
@@ -91,6 +109,7 @@ void showTrackMenu (Workspace& workspace, int number, std::function<void()> rena
     if (! t->isGroup) add ("Group", Action::groupTracks, Icon::folder, [&workspace, number] { workspace.perform<commands::TrackGroup> ({ "Group", std::vector { TrackRef { number } } }); });
     menu.addSubMenu ("Automate", automationMenu (workspace, number));
     if (! t->isGroup) menu.addSubMenu ("Record from", sourceMenu (workspace, number));
+    addSoundActions (menu, workspace, *t);
     menu.addSeparator();
     add ("Delete", Action::deleteTrack, Icon::bin, [&workspace, number] { workspace.perform<commands::TrackDelete> ({ { TrackRef { number } } }); });
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (200).withStandardItemHeight (24));

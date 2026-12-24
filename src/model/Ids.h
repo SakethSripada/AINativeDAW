@@ -56,6 +56,8 @@ inline const juce::Identifier startsPresetChain { "dawStartsPresetChain" };    /
 inline const juce::Identifier fileTempo   { "dawFileTempo" };    // beats per minute
 inline const juce::Identifier keepsPitch  { "dawKeepsPitch" };   // when the speed changes
 inline const juce::Identifier stretch     { "dawStretch" };      // drums, voice or song; found out without it
+inline const juce::Identifier isFreeze    { "dawIsFreeze" };     // plays in place of what the track has; see RenderCommands
+inline const juce::Identifier restsFrozen { "dawRestsFrozen" };  // on clips and devices that a frozen track goes without
 inline const juce::Identifier loops       { "dawLoops" };
 inline const juce::Identifier fileBeats   { "dawFileBeats" };    // markers, as text
 inline const juce::Identifier loopFrom    { "dawLoopFrom" };     // the part of the file that repeats, in seconds

@@ -14,6 +14,7 @@
 #include "commands/PatternCommands.h"
 #include "commands/PresetCommands.h"
 #include "commands/PrintNotesCommand.h"
+#include "commands/RenderCommands.h"
 #include "commands/AutomationCommands.h"
 #include "commands/SectionCommands.h"
 #include "commands/SendCommands.h"
@@ -36,6 +37,7 @@ const Registry& Registry::get()
         addAudioCommands (r);
         addWarpCommands (r);
         addAudioEditCommands (r);
+        addRenderCommands (r);
         addChopCommands (r);
         addNoteCommands (r);
         addNoteToolCommands (r);
