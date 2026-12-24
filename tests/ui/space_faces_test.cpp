@@ -155,3 +155,21 @@ TEST_CASE ("the large times of a delay step with their arrows and change with sy
     CHECK (boxOf ("leftNote") == nullptr);
     REQUIRE (boxOf ("rightTime") != nullptr);
 }
+
+TEST_CASE ("places among the echoes are counted in the meter of the song", "[ui][devices][faces][delay]")
+{
+    CHECK (EchoHops::placeText (0, { 4, 4 }) == "1.1");
+    CHECK (EchoHops::placeText (5, { 4, 4 }) == "2.2");
+    CHECK (EchoHops::placeText (5, { 3, 4 }) == "2.3");
+    CHECK (EchoHops::placeText (4, { 6, 8 }) == "2.3");
+}
+
+TEST_CASE ("the end of a long reverb can be set to a second", "[ui][devices][faces][reverb]")
+{
+    FaceBench b ("reverb");
+    auto& space = b.display<ReverbSpace>();
+    b.run ("device.set(d1, 'decay=12 s')");
+    b.dragHandle (space, "Decay", { 3, 0 });
+    CHECK (b.value ("decay") > 12.2f);
+    CHECK (b.value ("decay") < 14.0f);
+}

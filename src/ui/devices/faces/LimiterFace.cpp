@@ -19,8 +19,7 @@ void LimiterFace::layOut (Page page, juce::Point<int> size)
     {
         const int more = size.y - 300;
         picture.setHasLabels (false);
-        putComponent (picture, { 8, 38, size.x - 196, 172 + more });
-        putComponent (loudness, { size.x - 180, 38, 172, 172 + more });
+        putPair (picture, loudness, { 8, 38, size.x - 16, 172 + more }, { 172, 172 });
         putKnobs ({ 8, 270 + more, 330, 0 }, Knob::Size::medium, { "gain", "ceiling", "release", "clipAmount" });
         int y = 217 + more;
         for (auto* id : { "autoRelease", "truePeak", "matchLoudness" }) { put (id, { size.x - 122, y, 114, 22 }); y += 25; }

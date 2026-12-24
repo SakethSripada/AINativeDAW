@@ -20,6 +20,7 @@ public:
     void setHasLabels (bool l)                              { if (std::exchange (hasLabels, l) != l) resized(); }
     /** The highest the wave gets now, before and after. */
     float peakBefore() const                                { return peakOf (before); }
+    bool hasColumns() const                                 { return ! afterBars.isEmpty(); }
     float peakAfter() const                                 { return peakOf (after); }
 
 private:
@@ -30,6 +31,9 @@ private:
     std::vector<float> heard;                               // the newest of what came in
     std::vector<float> before, after;                       // as shown
     juce::Path beforeLine, afterLine, afterBody;
+    /** Noise crosses the picture hundreds of times. Lines would only cover each other then, and take long, so a dense
+        wave is drawn as one bar for each column, from its lowest to its highest. */
+    juce::RectangleList<float> beforeBars, afterBars;
     bool hasLabels = true, isLive = false;
 
     static float peakOf (const std::vector<float>&);
@@ -39,6 +43,8 @@ private:
     void showTone();
     void work (std::vector<float> input);                   // the first `settling` samples aren't shown
     void buildPaths();
+    bool isDense() const;
+    juce::RectangleList<float> barsOf (const std::vector<float>&) const;
     float ceiling() const                                   { return juce::Decibels::decibelsToGain (value ("ceiling")); }
 
     std::vector<Handle> handles() const override;

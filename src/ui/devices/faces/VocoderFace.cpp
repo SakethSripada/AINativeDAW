@@ -24,8 +24,8 @@ void VocoderFace::layOut (Page page, juce::Point<int> size)
         const int more = size.y - 300;
         put ("engine", { 8, 36, 130, ParameterSegments::height });
         put ("source", { 148, 36, 190, ParameterSegments::height });
-        sidechain.setWords ({}, "No track");
-        putComponent (sidechain, { 346, 37, 108, 22 });
+        sidechain.setWords ("Track", "None");
+        putComponent (sidechain, { 348, 37, size.x - 456, 22 });
         put ("freeze", { size.x - 96, 37, 88, 22 });
         putComponent (bands, { 8, 66, size.x - 16, 144 + more });
         putKnobs ({ 8, 270 + more, size.x - 16, 0 }, Knob::Size::medium, { "bands", "attack", "release", "shift", "octave", "noise", "consonants", "mix" });

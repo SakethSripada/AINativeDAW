@@ -38,8 +38,9 @@ private:
     /** Half the width and height of the space where the eye is. */
     juce::Point<float> reach() const;
     /** How large something looks that is reached after a time, against how it looks near by. */
-    static double nearness (double seconds)                 { return 1.0 / (1.0 + 1.8 * seconds); }
-    static double secondsAt (double nearness)               { return (1.0 / nearness - 1.0) / 1.8; }
+    double nearness (double seconds) const                  { return 1.0 / (1.0 + depth * seconds); }
+    /** How deep a second is. Less in a space that rings for long, so that its end can still be seen and taken. */
+    double depth = 1.8;
     static constexpr float floorAt = 0.62f;                 // of the reach below the eye
     double predelay() const;
     bool hasFloor() const                                   { return mode() == Mode::room || mode() == Mode::hall; }

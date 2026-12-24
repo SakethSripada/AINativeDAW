@@ -54,6 +54,15 @@ void HarmonyFace::layOut (Page page, juce::Point<int> size)
         put ("follow", { size.x - 252, 37, 78, 22 });
         put ("root", { size.x - 168, 37, 50, 22 });
         put ("scale", { size.x - 112, 37, 104, 22 });
+        if (more >= 200)
+        {
+            // High enough for the stage to have the whole width, and for every setting of the voices below it.
+            putComponent (stage, { 8, 66, size.x - 16, more - 62 });
+            layOutVoices ({ 4, 12 + more, size.x - 8, 176 }, { interval, level, pan, formant, detune, dsp::harmony::delay });
+            putKnobs ({ 8, 270 + more, size.x - 200, 0 }, Knob::Size::medium, { "lead", "retune", "amount", "loosen", "consonants" });
+            put ("range", { size.x - 184, 238 + more, 176, 22 });
+            return;
+        }
         putComponent (stage, { 8, 66, 264, 226 + more });
         layOutVoices ({ 276, 70, size.x - 280, 130 }, { interval, level, pan });
         putGroup ({ 280, 176 + more, size.x - 288, 116 }, "All voices");

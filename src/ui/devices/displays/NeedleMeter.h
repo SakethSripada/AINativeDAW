@@ -38,7 +38,12 @@ private:
     NeedleSwing swing;
     double lastTime = 0.0;
 
-    juce::Rectangle<float> plate() const                { return getLocalBounds().toFloat().reduced (7.0f); }
+    /** A meter keeps about its shape in the middle of whatever glass it gets. */
+    juce::Rectangle<float> plate() const
+    {
+        const auto all = getLocalBounds().toFloat().reduced (7.0f);
+        return all.withSizeKeepingCentre (juce::jmin (all.getWidth(), all.getHeight() * 2.1f), juce::jmin (all.getHeight(), all.getWidth() * 0.80f));
+    }
     juce::Point<float> pivot() const                    { return { plate().getCentreX(), plate().getBottom() + plate().getHeight() * 0.10f }; }
     float radius() const                                { return juce::jmin (plate().getHeight() * 0.80f, plate().getWidth() * 0.58f); }
     float reach() const;                                // of the needle to each side, in radians

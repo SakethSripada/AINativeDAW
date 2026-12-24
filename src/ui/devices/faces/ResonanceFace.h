@@ -13,7 +13,7 @@ public:
     explicit ResonanceFace (std::unique_ptr<ShownDevice>);
 
     juce::Point<int> windowSize() const override        { return { 820, 510 }; }
-    int dockedWidth() const override                    { return 500; }
+    int dockedWidth() const override                    { return 580; }
     void refresh() override;
 
 private:

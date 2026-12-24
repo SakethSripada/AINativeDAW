@@ -12,7 +12,7 @@ public:
     explicit EqualizerFace (std::unique_ptr<ShownDevice>);
 
     juce::Point<int> windowSize() const override        { return { 820, 510 }; }
-    int dockedWidth() const override                    { return 500; }
+    int dockedWidth() const override                    { return 640; }
     bool isOnSimplePage (std::string_view id, const std::vector<std::string>& shown) const override;
     void refresh() override;
     void paint (juce::Graphics&) override;

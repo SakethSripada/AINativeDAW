@@ -13,7 +13,7 @@ public:
     explicit VocoderFace (std::unique_ptr<ShownDevice>);
 
     juce::Point<int> windowSize() const override        { return { 840, 530 }; }
-    int dockedWidth() const override                    { return 560; }
+    int dockedWidth() const override                    { return 620; }
     bool isOnSimplePage (std::string_view id, const std::vector<std::string>& shown) const override;
     void refresh() override;
 

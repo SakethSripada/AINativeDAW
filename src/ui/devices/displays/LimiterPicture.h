@@ -53,6 +53,13 @@ private:
     static constexpr float quietest = -36.0f;
     enum Shown { shortTerm, integrated, range, peak };
     bool wasPlaying = false;
+
+    /** How loud it was, four times a second for the last minute. Shown where a high panel has room for it. */
+    std::vector<float> course = std::vector<float> (240, -100.0f);
+    std::size_t nextInCourse = 0;
+    double lastTaken = 0.0;
+    juce::Rectangle<int> courseArea() const;
+    void drawCourse (juce::Graphics&) const;
     std::array<float, 4> shown { -100.0f, -100.0f, 0.0f, -100.0f };
 
     bool isTall() const                                 { return getHeight() > 190; }

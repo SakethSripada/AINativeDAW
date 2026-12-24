@@ -10,7 +10,8 @@ FilterFace::FilterFace (std::unique_ptr<ShownDevice> d) : DeviceFace (std::move 
 {
     addAndMakeVisible (curve);
     addAndMakeVisible (sidechain);
-    sidechain.setWords ({}, "No track");
+    sidechain.setSwitch ("envSource", 0, 1);
+    sidechain.setReasonWhenDisabled ("Turn Loudness first, so that the filter follows something");
     addSegments ("model");
     addChoice ("type");
     addChoice ("slope");
@@ -48,12 +49,12 @@ void FilterFace::layOut (Page page, juce::Point<int> size)
     knob ("lfoAmount").setLabel (isFull ? "Amount" : isDocked ? "LFO" : "Moves by itself");
     knob ("morph").setLabel ((Model) device.choice ("model") == Model::formant ? "Vowel" : "Morph");
 
-    const int x = isDocked ? 8 : 12, y = isDocked ? 36 : 48, models = isDocked ? 270 : 330;
+    const int x = isDocked ? 8 : 12, y = isDocked ? 36 : 48, models = isDocked ? 256 : 330;
     put ("model", { x, y, models, ParameterSegments::height });
     if (hasTypes() || isFull)
     {
-        put ("type", { x + models + 8, y + 1, 110, 22 });
-        put ("slope", { x + models + 126, y + 1, 110, 22 });
+        put ("type", { x + models + 8, y + 1, isDocked ? 106 : 110, 22 });
+        put ("slope", { x + models + (isDocked ? 120 : 126), y + 1, isDocked ? 98 : 110, 22 });
     }
     if (! hasTypes() || isFull)
         if ((Model) device.choice ("model") == Model::comb || isFull) put ("polarity", { isFull ? x + models + 244 : x + models + 8, y + 1, 110, 22 });
@@ -61,6 +62,8 @@ void FilterFace::layOut (Page page, juce::Point<int> size)
     if (isDocked)
     {
         const int more = size.y - 300;
+        sidechain.setWords ("Follows", "This track");
+        putComponent (sidechain, { size.x - 158, 37, 150, 22 });
         putComponent (curve, { 8, 66, size.x - 16, 130 + more });
         putKnob ("cutoff", 46, 270 + more, Knob::Size::large, 76);
         const juce::Rectangle<int> row (86, 270 + more, size.x - 94, 0);
@@ -88,6 +91,7 @@ void FilterFace::layOut (Page page, juce::Point<int> size)
     putGroup ({ 12, 334, 400, 100 }, "Follows loudness");
     putKnobs ({ 16, 403, 228, 0 }, Knob::Size::normal, { "envAmount", "envAttack", "envRelease" });
     put ("envSource", { 250, 362, 152, 22 });
+    sidechain.setWords ({}, "No track");
     putComponent (sidechain, { 250, 394, 152, 22 });
     putGroup ({ 422, 334, 366, 100 }, "Moves by itself");
     putKnobs ({ 426, 403, 150, 0 }, Knob::Size::normal, { "lfoAmount", "lfoRate" });
@@ -115,6 +119,6 @@ void FilterFace::refresh()
     for (auto* id : { "lfoShape", "lfoSync" }) setUsed (id, hasLfo);
     setUsed ("lfoRate", hasLfo && ! isSynced);
     setUsed ("lfoDivision", hasLfo && isSynced);
-    sidechain.setEnabled (hasEnvelope && device.choice ("envSource") == 1);
+    sidechain.setEnabled (hasEnvelope);
 }
 }
