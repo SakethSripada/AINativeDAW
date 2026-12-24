@@ -397,17 +397,29 @@ void Scene::readClips (const std::vector<int>& numbers)
     }
 
     if (! gone.empty()) std::erase_if (clipItems, [&] (auto& c) { return gone.count (c.number) > 0; });
-    // Nearly all are in order, so each is only taken back to its place, which moves far fewer of them than sorting.
-    const auto isLess = [] (const ClipItem& a, const ClipItem& b) { return std::pair (a.start, a.number) < std::pair (b.start, b.number); };
-    for (auto c = clipItems.begin(); c != clipItems.end(); ++c)
-        if (c != clipItems.begin() && isLess (*c, *std::prev (c)))
-            std::rotate (std::upper_bound (clipItems.begin(), c, *c, isLess), c, std::next (c));
+    // Only their keys are sorted, because the clips themselves are large.
+    struct Key { Ticks start; int number; std::size_t place; auto operator<=> (const Key&) const = default; };
+    std::vector<Key> keys;
+    keys.reserve (clipItems.size());
+    for (std::size_t i = 0; i < clipItems.size(); ++i) keys.push_back ({ clipItems[i].start, clipItems[i].number, i });
+
+    if (! std::is_sorted (keys.begin(), keys.end()))
+    {
+        // A drag moves a few of thousands, so each is only taken back to its place.
+        for (auto k = std::next (keys.begin()); k != keys.end(); ++k)
+            if (*k < *std::prev (k)) std::rotate (std::upper_bound (keys.begin(), k, *k), k, std::next (k));
+
+        std::vector<ClipItem> sorted;
+        sorted.reserve (keys.size());
+        for (auto& key : keys) sorted.push_back (std::move (clipItems[key.place]));
+        clipItems = std::move (sorted);
+    }
+
     indexClips();
 }
 
 void Scene::indexClips()
 {
-    clipPlaces.clear();
     songEnd = 0;
     for (auto& c : clipItems) songEnd = std::max (songEnd, c.end());
     for (auto& p : patternItems) p.uses = 0;
@@ -417,6 +429,10 @@ void Scene::indexClips()
         clipPlaces[clipItems[i].number] = i;
         if (const auto p = patternPlaces.find (clipItems[i].pattern); p != patternPlaces.end()) ++patternItems[p->second].uses;
     }
+
+    // Those that are gone. Making all of it anew would take longer than the rest of a step of a drag.
+    if (clipPlaces.size() > clipItems.size())
+        std::erase_if (clipPlaces, [this] (auto& p) { return p.second >= clipItems.size() || clipItems[p.second].number != p.first; });
 }
 
 //==============================================================================
