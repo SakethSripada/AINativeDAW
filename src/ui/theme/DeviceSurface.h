@@ -25,6 +25,8 @@ struct Ground
 {
     virtual ~Ground() = default;
     virtual juce::Colour colorAt (int y) const = 0;     // in its own coordinates
+    /** For one that has fields of another color on it. */
+    virtual juce::Colour colorUnder (juce::Point<int> p) const  { return colorAt (p.y); }
 };
 
 /** The color behind a component at one of its rows; that of a sheet if no parent is a Ground. */

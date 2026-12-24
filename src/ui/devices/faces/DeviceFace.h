@@ -3,6 +3,7 @@
 #include "ui/devices/DeviceView.h"
 #include "ui/devices/displays/DeviceDisplay.h"
 #include "ui/support/Motion.h"
+#include "ui/theme/DeviceSurface.h"
 
 namespace daw::ui
 {
@@ -14,7 +15,7 @@ enum class Page { docked, simple, full };
 
     All places are given in the coordinates of the whole frame, from its upper left corner, as in the drawings that
     a face is built from. The frame has the output and the mix in its footer, so the pages of the window leave them out. */
-class DeviceFace : public DeviceView
+class DeviceFace : public DeviceView, public Ground
 {
 public:
     explicit DeviceFace (std::unique_ptr<ShownDevice> d) : DeviceView (std::move (d)) {}
@@ -28,9 +29,15 @@ public:
     /** Controls that are on both pages travel to their new place. */
     void setPage (Page, bool shouldGlide = false);
 
+    /** The full page of a device with very many settings has parts that take turns. */
+    virtual int numParts() const                        { return 1; }
+    virtual void showPart (int)                         {}
+
     void refresh() override;
     void resized() final;
     void paint (juce::Graphics&) override;
+    juce::Colour colorAt (int y) const override         { return colorBehind (*this, y); }
+    juce::Colour colorUnder (juce::Point<int>) const override;
 
     static constexpr int edge = 12, contentTop = 48, dockedTop = 30, windowTop = 36;
 
@@ -52,6 +59,7 @@ protected:
     void putGroup (juce::Rectangle<int> area, const char* title);
 
 private:
+    static constexpr float darkness = 0.16f;            // of a group
     struct Group { juce::Rectangle<int> area; const char* title; };
     struct Move { juce::Component::SafePointer<juce::Component> what; juce::Rectangle<int> from, to; bool isNew = false; };
 

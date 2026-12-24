@@ -122,7 +122,7 @@ void drawEmblem (juce::Graphics& g, juce::Rectangle<float> area, const DeviceLoo
 juce::Colour colorBehind (const juce::Component& c, int y)
 {
     for (auto* parent = c.getParentComponent(); parent != nullptr; parent = parent->getParentComponent())
-        if (const auto* ground = dynamic_cast<const Ground*> (parent)) return ground->colorAt (parent->getLocalPoint (&c, juce::Point<int> (0, y)).y);
+        if (const auto* ground = dynamic_cast<const Ground*> (parent)) return ground->colorUnder (parent->getLocalPoint (&c, juce::Point<int> (0, y)));
     return color::panel;
 }
 }
