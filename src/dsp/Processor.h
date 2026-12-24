@@ -81,6 +81,10 @@ struct Transport
     double beatsPerMinute = 120;
     double beatPosition = 0;            // at the first sample of the block
     bool isPlaying = false;
+
+    /** The song's key, for note effects that follow it. No notes means that it has none. */
+    int keyRoot = 0;                    // 0 is C
+    std::uint16_t keyNotes = 0;         // bit n: the note n semitones above the root
 };
 
 struct NoteEvent
@@ -149,6 +153,9 @@ public:
     virtual bool isInstrument() const                           { return false; }
     virtual bool takesNotes() const                             { return isInstrument() || changesNotes(); }
     virtual bool hasSidechain() const                           { return false; }
+
+    /** True if process() needs the song's key in the transport. Note effects always get it. */
+    virtual bool followsKey() const                             { return changesNotes(); }
 
     /** True for a note effect. It stands before the instrument, gets processNotes() instead of
         process(), and passes the audio by. */
