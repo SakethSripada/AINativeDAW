@@ -6,6 +6,7 @@
 #include "dsp/core/Random.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <limits>
 #include <numbers>
 
 using namespace daw;
@@ -263,6 +264,46 @@ TEST_CASE ("Another sound can be chosen while notes ring", "[sampled]")
     }
 
     CHECK (worst < 0.35f);
+}
+
+TEST_CASE ("A damaged sound never comes out, and the next one plays", "[sampled]")
+{
+    const Tones tones;
+    // Samples that aren't numbers, and levels beyond everything the format allows.
+    std::vector<float> bad (4800, 0.5f);
+    for (std::size_t i = 2000; i < 2010; ++i) bad[i] = std::numeric_limits<float>::quiet_NaN();
+    tones.folder.write ("tones/samples/bad.wav", floatWav (bad));
+    std::vector<float> huge (4800, 1.0e30f);
+    tones.folder.write ("tones/samples/huge.wav", floatWav (huge));
+    tones.folder.write ("tones/bad.sfz", "<region> sample=samples/bad.wav");
+    tones.folder.write ("tones/huge.sfz", "<region> sample=samples/huge.wav");
+
+    for (const char* opcodes : { "volume=1000", "volume=300", "gain=9999", "volume=nan", "amp_random=9999", "amplitude=1e30", "volume_oncc20=9999 volume_curvecc20=1", "eg01_level1=1 eg01_volume=9999 eg01_sustain=1" })
+        tones.folder.write ("tones/" + std::string (opcodes) + ".sfz", "<control> set_cc20=127\n<region> sample=samples/A4.wav " + std::string (opcodes));
+
+    for (const auto& file : std::filesystem::directory_iterator (tones.folder.path / "tones"))
+    {
+        if (file.path().extension() != ".sfz") continue;
+        INFO (file.path().filename().string());
+        auto device = prepared (InstrumentDevice::create);
+        device->setData (InstrumentDevice::soundName, device->prepareData (InstrumentDevice::soundName, "tones/Tones").data);
+        const auto data = device->prepareData (InstrumentDevice::soundFile, file.path().string());
+        REQUIRE (data.data != nullptr);
+        device->setData (InstrumentDevice::soundFile, data.data);
+        Stereo audio (48000);
+        const NoteEvent events[] { note (on, 0.1, 1), note (off, 0.5, 1), note (on, 0.6, 2) };
+        run (*device, audio, 512, events);
+        float peak = 0;
+        for (float x : audio.left) { REQUIRE (std::isfinite (x)); peak = std::max (peak, std::abs (x)); }
+        CHECK (peak <= 64);
+
+        device->setData (InstrumentDevice::soundFile, device->prepareData (InstrumentDevice::soundFile, "").data);
+        Stereo after (48000);
+        const auto e = note (on, 0.2, 3);
+        run (*device, after, 512, { &e, 1 });
+        CHECK (rms (after.left, 0.3, 1) > 0.05);
+        CHECK (rms (after.left, 0.3, 1) < 1);
+    }
 }
 
 TEST_CASE ("A sound that isn't there is named, and the instrument stays silent", "[sampled]")

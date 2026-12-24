@@ -55,8 +55,9 @@ public:
     void setKeyPressure (int key, float value, int time);
     void setShape (const Shape&);
 
-    /** Replaces what is in the buffers with the next blockSize samples. */
-    void render (float* left, float* right);
+    /** Replaces what is in the buffers with the next blockSize samples. A sound whose samples or settings are damaged
+        can give something that isn't sound. Then there is silence, everything is as after restart(), and it returns false. */
+    bool render (float* left, float* right);
 
     int numVoices() const;
 

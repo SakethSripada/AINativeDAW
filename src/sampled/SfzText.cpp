@@ -65,6 +65,27 @@ std::optional<int> keyIn (const std::string& given)
     return number && std::abs (*number) < 1000 ? std::optional ((int) *number) : std::nullopt;
 }
 
+/** Levels are held within what the format allows, because the player takes any number and one that makes no sense
+    would come out as a blast. Also when a controller turns them, as in volume_oncc7. */
+std::string withinReason (const std::string& name, const std::string& value)
+{
+    struct Limit { std::string_view name; float low, high; };
+    static constexpr Limit limits[] { { "volume", -144, 48 }, { "gain", -144, 48 }, { "group_volume", -144, 48 }, { "master_volume", -144, 48 }, { "global_volume", -144, 48 },
+                                      { "amplitude", 0, 10000 }, { "global_amplitude", 0, 10000 }, { "master_amplitude", 0, 10000 }, { "group_amplitude", 0, 10000 },
+                                      { "amp_keytrack", -96, 12 }, { "amp_random", 0, 24 }, { "amp_veltrack", -100, 100 }, { "eq", -96, 24 } };
+
+    const auto isLevel = [&] (const Limit& limit)
+    {
+        if (limit.name == "eq") return name.starts_with ("eq") && name.find ("gain") != std::string::npos;
+        return name == limit.name || (name.starts_with (limit.name) && (name.substr (limit.name.size()).starts_with ("_cc") || name.substr (limit.name.size()).starts_with ("_oncc")));
+    };
+
+    const auto limit = std::find_if (std::begin (limits), std::end (limits), isLevel);
+    const auto number = numberIn (value);
+    if (limit == std::end (limits) || (number && *number >= limit->low && *number <= limit->high)) return value;
+    return number ? std::to_string (std::clamp (*number, limit->low, limit->high)) : "0";
+}
+
 /** The headers whose settings hold for what follows, from the widest to a single region. */
 const std::map<std::string, std::size_t> places { { "global", 0 }, { "master", 1 }, { "group", 2 }, { "region", 3 } };
 
@@ -229,7 +250,7 @@ Status Reader::setOpcode (const std::string& name, const std::string& value)
         }
     }
 
-    return write (name + "=" + value);
+    return write (name + "=" + withinReason (name, value));
 }
 
 Status Reader::read (const std::string& given, int depth)

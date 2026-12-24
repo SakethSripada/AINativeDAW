@@ -1,5 +1,6 @@
 #pragma once
 
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -32,14 +33,35 @@ struct Folder
     }
 };
 
-/** A mono WAV file with 16 bits. */
+/** A number as the bytes of a file, the lowest first. */
+inline std::string bytesOf (std::uint32_t value, int bytes)
+{
+    std::string s;
+    for (int i = 0; i < bytes; ++i) s += (char) (value >> (8 * i));
+    return s;
+}
+
+/** A mono WAV file around samples of so many bytes, of format 1 for whole numbers and 3 for floats. */
+inline std::string wavOf (const std::string& data, int format, int bytes, int sampleRate)
+{
+    return "RIFF" + bytesOf ((std::uint32_t) data.size() + 36, 4) + "WAVEfmt " + bytesOf (16, 4) + bytesOf ((std::uint32_t) format, 2) + bytesOf (1, 2) + bytesOf ((std::uint32_t) sampleRate, 4)
+             + bytesOf ((std::uint32_t) (sampleRate * bytes), 4) + bytesOf ((std::uint32_t) bytes, 2) + bytesOf ((std::uint32_t) bytes * 8, 2) + "data" + bytesOf ((std::uint32_t) data.size(), 4) + data;
+}
+
+/** With 16 bits. */
 inline std::string wav (const std::vector<float>& audio, int sampleRate = 48000)
 {
-    const auto number = [] (std::uint32_t value, int bytes) { std::string s; for (int i = 0; i < bytes; ++i) s += (char) (value >> (8 * i)); return s; };
     std::string data;
-    for (float x : audio) data += number ((std::uint32_t) (std::int32_t) std::lround (x * 32767), 2);
-    return "RIFF" + number ((std::uint32_t) data.size() + 36, 4) + "WAVEfmt " + number (16, 4) + number (1, 2) + number (1, 2)
-             + number ((std::uint32_t) sampleRate, 4) + number ((std::uint32_t) sampleRate * 2, 4) + number (2, 2) + number (16, 2) + "data" + number ((std::uint32_t) data.size(), 4) + data;
+    for (float x : audio) data += bytesOf ((std::uint32_t) (std::int32_t) std::lround (x * 32767), 2);
+    return wavOf (data, 1, 2, sampleRate);
+}
+
+/** With samples that can be anything. */
+inline std::string floatWav (const std::vector<float>& audio, int sampleRate = 48000)
+{
+    std::string data;
+    for (float x : audio) data += bytesOf (std::bit_cast<std::uint32_t> (x), 4);
+    return wavOf (data, 3, 4, sampleRate);
 }
 
 inline std::vector<float> tone (double hz, double seconds, float level = 0.5f, int sampleRate = 48000)

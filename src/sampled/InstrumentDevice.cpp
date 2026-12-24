@@ -259,7 +259,13 @@ void InstrumentDevice::renderStep()
     if (auto* e = engine())
     {
         e->setShape (shape());
-        e->render (left.data(), right.data());
+
+        if (! e->render (left.data(), right.data()))
+        {
+            numKeys = 0;
+            held.clear();
+            sendControls (true);
+        }
     }
 
     if (outgoing)

@@ -102,10 +102,20 @@ void Engine::setShape (const Shape& s)
     player->setHostShape (shape);
 }
 
-void Engine::render (float* left, float* right)
+bool Engine::render (float* left, float* right)
 {
+    // Not even 64 notes at full scale are louder.
+    constexpr float loudest = 64;
+
     seed();
     float* outputs[] { left, right };
     player->renderBlock (outputs, blockSize);
+
+    const auto isSound = [] (float x) { return std::abs (x) <= loudest; };                   // false for what isn't a number
+    if (std::all_of (left, left + blockSize, isSound) && std::all_of (right, right + blockSize, isSound)) return true;
+
+    for (auto* side : outputs) std::fill_n (side, blockSize, 0.0f);
+    restart (lastCents);
+    return false;
 }
 }
