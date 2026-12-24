@@ -13,6 +13,7 @@
 #include "dsp/devices/timegate/TimeGateDevice.h"
 #include "dsp/devices/utility/UtilityDevice.h"
 #include "dsp/devices/wavetable/WavetableDevice.h"
+#include "sampled/InstrumentDevice.h"
 
 namespace daw::devices
 {
@@ -44,9 +45,10 @@ std::vector<DeviceType>& types()
     {
         { "bass808", "808 Bass", "Bass drum synth with slides, punch, drive and long decays", make<dsp::Bass808Device>, "drums", "bass sub kick trap drill" },
         { "drum", "Drum Synth", "One drum per device: kick, snare, clap, hats, rim, tom, perc or cowbell", make<dsp::DrumDevice>, "drums", "kick snare clap hat hihat percussion machine" },
-        { "sampler", "Sampler", "Plays samples: one-shots, 808s, loops and multisampled instruments", make<dsp::SamplerDevice>, "sampler", "sample one-shot multisample", prepareForSampler },
+        { "sampler", "Sampler", "Plays one sample across the keys: one-shots, 808s and loops", make<dsp::SamplerDevice>, "sampler", "sample one-shot", prepareForSampler },
         { "slicer", "Slicer", "Cuts a loop into slices and puts each on its own key", make<dsp::SlicerDevice>, "sampler", "chop loop break", prepareForSlicer },
         { "wavetable", "Wavetable", "Synth with two unison wavetable oscillators, two filters and a modulation matrix", make<dsp::WavetableDevice>, "synth", "synthesizer lead pad bass pluck keys" },
+        { "instrument", "Instrument", "Plays recorded pianos, guitars, basses, drum kits and orchestras from sound packs", make<sampled::InstrumentDevice>, "synth", "recorded multisample piano keys guitar strings brass sfz soundfont" },
         { "eq", "Parametric EQ", "Shapes tone with up to 24 bands, which can also react to level", make<dsp::EqDevice>, "eq and filter", "equalizer tone low cut high shelf" },
         { "compressor", "Compressor", "Evens out level, adds punch or glue, or ducks to a sidechain", make<dsp::CompressorDevice>, "dynamics", "glue punch sidechain ducking pump" },
         { "limiter", "Limiter", "Raises loudness while keeping peaks under a ceiling", make<dsp::LimiterDevice>, "dynamics", "loudness master maximizer brickwall" },

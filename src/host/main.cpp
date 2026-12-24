@@ -4,6 +4,7 @@
 #include "mcp/AgentAccess.h"
 #include "mcp/protocol/Address.h"
 #include "platform/MessageThread.h"
+#include "sampled/Packs.h"
 #include <csignal>
 #include <iostream>
 
@@ -17,6 +18,7 @@ constexpr const char* usage =
     "  --samples <folder>   let agents find and use the audio files in it; may be repeated\n"
     "  --exports <folder>   let agents export into it; may be repeated\n"
     "  --presets <folder>   where presets are saved and found; without it only the factory ones\n"
+    "  --sound-packs <folder>  where recorded instruments are installed\n"
     "  --propose-only       agents may only make proposals\n";
 
 volatile std::sig_atomic_t shouldQuit = 0;
@@ -74,6 +76,10 @@ int main (int argc, char** argv)
         else if (option == "--presets" && i + 1 < argc)
         {
             presetFolder = juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (juce::CharPointer_UTF8 (argv[++i])));
+        }
+        else if (option == "--sound-packs" && i + 1 < argc)
+        {
+            daw::sampled::setPackFolder (juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (juce::CharPointer_UTF8 (argv[++i]))).getFullPathName().toStdString());
         }
         else if (option == "--propose-only")
         {

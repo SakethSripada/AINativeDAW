@@ -127,7 +127,7 @@ void checkParameterTable (const Processor& device)
         CHECK (ids.insert (d.id).second);
         CHECK (device.prepareData (i, {}).data != nullptr);
 
-        if (d.kind != DataInfo::Kind::file)
+        if (d.kind != DataInfo::Kind::file && d.kind != DataInfo::Kind::installed)
         {
             CHECK (! d.example.empty());
             CHECK (device.prepareData (i, d.example).data != nullptr);

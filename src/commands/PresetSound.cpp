@@ -4,6 +4,7 @@
 #include "devices/Catalog.h"
 #include "library/PresetWords.h"
 #include "notation/Pitch.h"
+#include "sampled/Packs.h"
 #include <cmath>
 #include <ctime>
 #include <map>
@@ -36,6 +37,14 @@ Result<float> valueOf (const dsp::ParameterInfo& info, const std::string& text)
 std::optional<std::size_t> indexOf (const dsp::Processor& device, std::string_view setting)
 {
     const auto table = device.parameters();
+    for (std::size_t i = 0; i < table.size(); ++i)
+        if (table[i].id == setting) return i;
+    return {};
+}
+
+std::optional<std::size_t> dataIndexOf (const dsp::Processor& device, std::string_view setting)
+{
+    const auto table = device.data();
     for (std::size_t i = 0; i < table.size(); ++i)
         if (table[i].id == setting) return i;
     return {};
@@ -118,6 +127,15 @@ std::vector<std::string> problemsOf (const Preset& p)
             const auto index = indexOf (*device, setting);
             if (! seen.insert (setting).second)                                 problems.push_back (names[i] + "." + setting + " is there twice");
             if (! index && setting == "sample")                                 continue;
+
+            if (const auto data = dataIndexOf (*device, setting))
+            {
+                // Whether a sound pack is there says nothing about the preset.
+                if (device->data()[*data].kind == dsp::DataInfo::Kind::installed) continue;
+                if (const auto result = device->prepareData (*data, value); result.data == nullptr) problems.push_back (names[i] + "." + setting + ": " + result.error);
+                continue;
+            }
+
             if (! index)                                                        problems.push_back (names[i] + " has no " + setting);
             else if (auto v = valueOf (device->parameters()[*index], value); ! v) problems.push_back (names[i] + "." + v.error().message);
         }
@@ -146,6 +164,22 @@ std::vector<std::string> problemsOf (const Preset& p)
     return problems;
 }
 
+std::string missingSound (const Preset& p)
+{
+    const auto check = [] (const std::string& type, const presets::Settings& settings) -> std::string
+    {
+        const auto device = devices::findType (type)->create();
+        for (auto& [setting, value] : settings)
+            if (const auto index = dataIndexOf (*device, setting); index && device->data()[*index].kind == dsp::DataInfo::Kind::installed)
+                if (const auto sound = sampled::findSound (value); ! sound) return sound.error().message;
+        return {};
+    };
+
+    auto missing = check (p.device, p.settings);
+    for (auto& d : p.following) if (missing.empty()) missing = check (d.type, d.settings);
+    return missing;
+}
+
 //==============================================================================
 Result<PresetSound> PresetSound::create (const Preset& p)
 {
@@ -156,6 +190,7 @@ Result<PresetSound> PresetSound::create (const Preset& p)
     {
         auto device = devices::findType (i == 0 ? p.device : p.following[i - 1].type)->create();
         for (std::size_t k = 0; k < device->parameters().size(); ++k) device->setParameter (k, device->parameters()[k].defaultValue);
+        for (std::size_t k = 0; k < device->data().size(); ++k) device->setData (k, device->prepareData (k, {}).data);
         sound.devices.push_back (std::move (device));
 
         for (auto& [setting, value] : i == 0 ? p.settings : p.following[i - 1].settings)
@@ -174,6 +209,15 @@ Status PresetSound::set (const std::string& name, const std::string& setting, co
     if (place == names.end()) return Error { "the preset has no " + name };
     auto& device = *devices[(std::size_t) (place - names.begin())];
     const auto index = indexOf (device, setting);
+
+    if (const auto data = dataIndexOf (device, setting))
+    {
+        auto result = device.prepareData (*data, text);
+        if (result.data == nullptr) return Error { result.error };
+        device.setData (*data, std::move (result.data));
+        return Ok {};
+    }
+
     if (! index) return Error { name + " has no " + setting };
     const auto value = valueOf (device.parameters()[*index], text);
     if (! value) return value.error();
