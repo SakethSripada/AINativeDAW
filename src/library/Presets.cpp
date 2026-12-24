@@ -36,6 +36,7 @@ struct Store
 {
     std::vector<Preset> factory = readFactoryPresets(), user;
     juce::File folder;
+    int revision = 0;
     int reading = 0;                                    // counts folders, so that a late answer for an old one is dropped
 
     static Store& get()                                 { static Store store; return store; }
@@ -70,6 +71,8 @@ std::vector<Preset> readFolder (const juce::File& folder)
 
     return presets;
 }
+
+int revision()              { return Store::get().revision; }
 
 std::vector<Preset> all()
 {
@@ -139,6 +142,7 @@ void setUserFolder (const juce::File& folder, std::function<void()> onRead)
     auto& store = Store::get();
     store.folder = folder;
     store.user.clear();
+    ++store.revision;
 
     Reader::getInstance()->pool.addJob ([folder, onRead = std::move (onRead), reading = ++store.reading]
     {
@@ -153,6 +157,7 @@ void setUserFolder (const juce::File& folder, std::function<void()> onRead)
             // One that was saved in the meantime is newer than what was read.
             for (auto& p : found) if (findUserPreset (p) == current.user.end()) current.user.push_back (p);
             sort (current.user);
+            ++current.revision;
             if (onRead) onRead();
         });
     });
@@ -194,6 +199,7 @@ Status save (const Preset& p, bool mayReplace)
     else                                                              store.user.push_back (p);
 
     sort (store.user);
+    ++store.revision;
     return Ok {};
 }
 }

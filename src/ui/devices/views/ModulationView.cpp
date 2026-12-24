@@ -224,7 +224,7 @@ void MovementDisplay::drawNotches (juce::Graphics& g)
     FrequencyAxis::drawGrid (g, getLocalBounds());
     g.setColour (color::line);
     g.fillRect (PixelGrid (g).across (0.0f, (float) getHeight() * 0.35f, (float) getWidth()));
-    drawCurve (g, line, device.color(), 0.0f, (float) getHeight());
+    drawLitCurve (g, line, device.color(), 0.0f, (float) getHeight());
 
     if (position > 0.0f && isSwept)
     {
@@ -267,7 +267,7 @@ void MovementDisplay::drawLevels (juce::Graphics& g)
         g.setColour (color::text2.withAlpha (0.7f));
         g.strokePath (curve (true), juce::PathStrokeType (1.5f));
     }
-    drawCurve (g, curve (false), device.color(), 0.0f, (float) getHeight());
+    drawLitCurve (g, curve (false), device.color(), 0.0f, (float) getHeight());
 
     if (position > 0.0f)
     {

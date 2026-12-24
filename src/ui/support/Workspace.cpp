@@ -1,4 +1,5 @@
 #include "Workspace.h"
+#include "commands/PluginCommands.h"
 #include "ui/support/NoteEdits.h"
 
 namespace daw::ui
@@ -9,11 +10,14 @@ Workspace::Workspace (commands::Session& s, Transport& t, FrameClock& c)
     : session (s), transport (t), clock (c), levels (t), scene (s.project())
 {
     session.addListener (this);
+    selection.patternFor = [this] (int track, const std::vector<int>& clips, int pattern) { return follow (track, clips, pattern); };
     selection.addListener (this);
     clock.add (levels);
-    transport.onJump = [this] (Ticks t) { if (onReveal) onReveal ({ t, t }); };
+    transport.onJump = [this] (Ticks t) { reveal ({ .range = TimeRange { t, t } }); };
     recording.onProblem = [this] (const Error& e) { report (e); };
+    recording.onRecorded = [this] (int clip) { if (const auto* c = scene.clip (clip)) open ({ .view = viewFor (c->owner), .clip = clip }); };
     recording.onChange = [this] { listeners.call ([] (Listener& l) { l.recordingChanged(); }); };
+    library::Catalog::get().setPlugins (commands::pluginSounds (session.project().edit().engine));
     if (! scene.trackList().empty()) selectTrack (scene.trackList().front().number);
 }
 
@@ -27,24 +31,35 @@ Workspace::~Workspace()
 
 void Workspace::projectChanged (const commands::Step& step)
 {
+    // Not for undo and redo, which make a revision but no step of their own.
+    const auto before = std::exchange (placeBeforeDrag, {}).value_or (Place { shown, selection.clips() });
+    if (const auto& steps = session.undoableSteps(); ! steps.empty() && steps.back().revision == step.revision) placesBefore[step.revision] = before;
+    if (constexpr std::size_t most = 1000; placesBefore.size() > most) placesBefore.erase (placesBefore.begin());
+
     apply (step.changes);
     transport.refreshLoop();
 }
 
-void Workspace::projectPreviewed (const std::vector<commands::Change>& changes)     { apply (changes); }
+void Workspace::projectPreviewed (const std::vector<commands::Change>& changes)
+{
+    if (! placeBeforeDrag) placeBeforeDrag = Place { shown, selection.clips() };
+    apply (changes);
+    if (! session.isInGesture()) placeBeforeDrag.reset();           // it was canceled
+}
 
 void Workspace::apply (const std::vector<commands::Change>& changes)
 {
     const int parts = scene.update (changes);
     if (parts == 0) return;
 
-    selection.prune ([&] (int n) { return n == masterChannel || scene.track (n) != nullptr; },
-                     [&] (int n) { return scene.pattern (n) != nullptr; },
+    show (targetNow (parts));
+    selection.prune (shown.pattern, [&] (int n) { return n == masterChannel || scene.track (n) != nullptr; },
                      [&] (int n) { return scene.clip (n) != nullptr; },
                      [&] (int n) { return scene.device (n) != nullptr; });
     if (selection.track() == 0 && ! scene.trackList().empty() && ! session.isInGesture()) selectTrack (scene.trackList().front().number);
     if ((parts & Scene::tracks) != 0) recording.updateTracks();
     listeners.call ([=] (Listener& l) { l.sceneChanged (parts); });
+    announce();
 }
 
 void Workspace::setTool (Tool t)
@@ -94,6 +109,57 @@ std::optional<commands::Session::Outcome> Workspace::run (const juce::String& la
 }
 
 //==============================================================================
+void Workspace::undo()
+{
+    const auto step = session.undoableSteps().empty() ? commands::Step() : session.undoableSteps().back();
+    if (const auto done = session.undo(); ! done) return report (done.error());
+    if (const auto place = placesBefore.find (step.revision); place != placesBefore.end()) goBackTo (place->second);
+    revealChanged (step.changes, false);
+}
+
+void Workspace::redo()
+{
+    const auto step = session.redoableSteps().empty() ? commands::Step() : session.redoableSteps().back();
+    if (const auto done = session.redo(); ! done) return report (done.error());
+    revealChanged (step.changes, true);
+}
+
+void Workspace::goBackTo (const Place& place)
+{
+    const auto& t = place.target;
+    const bool isThere = t.added ? scene.track (t.added->track) != nullptr : t.clip != 0 ? scene.clip (t.clip) != nullptr : scene.pattern (t.pattern) != nullptr;
+
+    if (t != shown)
+    {
+        if (scene.track (t.track) != nullptr) selection.setTrack (t.track);
+        if (isThere)
+        {
+            show (t);
+            selection.setPattern (t.pattern);
+            announce();
+        }
+    }
+
+    const bool wereThere = std::all_of (place.clips.begin(), place.clips.end(), [&] (int c) { return scene.clip (c) != nullptr; });
+    if (wereThere && place.clips != selection.clips() && selection.notes().empty()) selection.setClips (place.clips);
+}
+
+void Workspace::revealChanged (const std::vector<commands::Change>& changes, bool shouldSelect)
+{
+    for (auto& c : changes)
+    {
+        const int number = c.object.number;
+        const auto* clip = c.object.kind == Kind::clip ? scene.clip (number) : c.object.kind == Kind::pattern && shown.pattern == number ? scene.clip (shown.clip) : nullptr;
+        const auto* pattern = c.object.kind == Kind::pattern ? scene.pattern (number) : nullptr;
+        const int track = clip != nullptr ? clip->owner : pattern != nullptr ? pattern->owner : c.object.kind == Kind::track ? number : c.object.kind == Kind::device ? scene.channelOf (number) : 0;
+        if (scene.track (track) == nullptr) continue;
+
+        if (shouldSelect && track != shown.track && (pattern == nullptr || ! playsTrack (*pattern, shown.track))) selectTrack (track);
+        return reveal ({ .track = track, .range = clip != nullptr ? std::optional (TimeRange { clip->start, clip->end() }) : std::nullopt });
+    }
+}
+
+//==============================================================================
 bool Workspace::playsTrack (const PatternItem& p, int track) const
 {
     return p.owner == track || std::find (p.channels.begin(), p.channels.end(), track) != p.channels.end();
@@ -110,33 +176,49 @@ int Workspace::currentLane() const
     return p->channels.front();
 }
 
-int Workspace::patternFor (int track) const
+void Workspace::open (const Destination& d)
 {
-    if (const auto* current = scene.pattern (selection.pattern()); current != nullptr && playsTrack (*current, track)) return current->number;
-
-    const auto now = transport.position();
-    int found = 0;
-
-    for (auto& c : scene.clipList())
-        if (const auto* p = scene.pattern (c.pattern); p != nullptr && playsTrack (*p, track))
-        {
-            if (found == 0 || c.start <= now) found = p->number;
-            if (c.start > now) break;
-        }
-
-    if (found == 0)
-        for (auto& p : scene.patternList())
-            if (playsTrack (p, track)) { found = p.number; break; }
-
-    return found;
+    if (const auto* c = scene.clip (d.clip)) selection.selectClip (c->number, d.track != 0 ? d.track : c->owner, c->pattern);
+    else if (d.track != 0 && d.track != selection.track()) selectTrack (d.track);
+    if (scene.pattern (d.pattern) != nullptr) selection.setPattern (d.pattern);
+    if (scene.device (d.device) != nullptr) selection.setDevice (d.device);
+    if (onGo) onGo (d, true);
 }
 
-void Workspace::selectTrack (int number)
+void Workspace::openAdded (const std::vector<commands::Change>& changes)
 {
-    // The master plays no pattern of its own, so the editors stay on the one they show.
-    const int pattern = number == masterChannel ? selection.pattern() : patternFor (number);
-    selection.setTrack (number);
-    selection.setPattern (pattern);
+    const auto firstAdded = [&] (Kind kind, auto&& isMeant)
+    {
+        for (auto& c : changes)
+            if (c.type == commands::Change::Type::added && c.object.kind == kind && isMeant (c.object.number)) return c.object.number;
+        return 0;
+    };
+
+    // A group that comes with its tracks is one thing.
+    const auto isAdded = [&] (int track) { return track != 0 && firstAdded (Kind::track, [=] (int n) { return n == track; }) != 0; };
+    const int track = firstAdded (Kind::track, [&] (int n) { const auto* t = scene.track (n); return t != nullptr && ! isAdded (t->parent); });
+    const auto* clip = scene.clip (firstAdded (Kind::clip, [&] (int n) { const auto* c = scene.clip (n); return c != nullptr && (track == 0 || c->owner == track); }));
+
+    if (track != 0 || clip != nullptr)
+    {
+        const int owner = track != 0 ? track : clip->owner;
+        return open ({ .view = viewFor (owner), .track = owner, .clip = clip != nullptr ? clip->number : 0 });
+    }
+
+    const int instrument = firstAdded (Kind::device, [&] (int n) { const auto* d = scene.device (n); return d != nullptr && d->isInstrument; });
+    if (instrument != 0)
+    {
+        const int owner = scene.channelOf (instrument);
+        const bool isInPlace = std::any_of (changes.begin(), changes.end(), [] (auto& c) { return c.type == commands::Change::Type::removed && c.object.kind == Kind::device; });
+        if (! isInPlace) return open ({ .view = viewFor (owner), .track = owner, .device = instrument });
+
+        // Another sound for what is there already is judged where one is, and the hits or notes stay.
+        if (selection.track() != owner) selectTrack (owner);
+        selection.setDevice (instrument);
+        return reveal ({ .track = owner });
+    }
+
+    if (const int effect = firstAdded (Kind::device, [&] (int n) { return scene.device (n) != nullptr; })) open ({ .view = View::sound, .track = scene.channelOf (effect), .device = effect });
 }
 
 std::optional<Ticks> Workspace::positionInPattern (int number) const
@@ -150,30 +232,16 @@ std::optional<Ticks> Workspace::positionInPattern (int number) const
 }
 
 //==============================================================================
-int Workspace::currentClip() const
-{
-    if (selection.clips().size() == 1) return selection.clips().front();
-    const ClipItem* found = nullptr;
-
-    for (auto& c : scene.clipList())
-        if (c.pattern != 0 && c.pattern == selection.pattern())
-        {
-            if (found == nullptr || c.start <= transport.position()) found = &c;
-            if (selection.hasClip (c.number)) return c.number;
-        }
-
-    return found != nullptr ? found->number : 0;
-}
-
 void Workspace::loopCurrentClip()
 {
-    if (const int clip = currentClip()) transport.setLoopedClip (clip);
+    if (shown.clip > 0) transport.setLoopedClip (shown.clip);
     else report ({ "choose a clip to loop first" });
 }
 
 void Workspace::selectionChanged()
 {
-    if (transport.loopMode() != LoopMode::clip) return;
-    if (const int clip = currentClip(); clip != 0 && clip != transport.loopedClip()) transport.setLoopedClip (clip, Transport::When::afterRound);
+    if (! session.isInGesture()) placeBeforeDrag.reset();      // of a drag that ended where it began
+    announce();
+    if (transport.loopMode() == LoopMode::clip && shown.clip > 0 && shown.clip != transport.loopedClip()) transport.setLoopedClip (shown.clip, Transport::When::afterRound);
 }
 }

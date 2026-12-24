@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/controls/Button.h"
+#include "ui/support/WheelTurn.h"
 
 namespace daw::ui
 {
@@ -42,7 +43,7 @@ private:
 class Dropdown final : public juce::Component, public HintSource
 {
 public:
-    struct Item { int id = 0; juce::String text; juce::Colour swatch {}; bool startsGroup = false; };
+    struct Item { int id = 0; juce::String text; juce::Colour swatch {}; bool startsGroup = false; bool operator== (const Item&) const = default; };
 
     explicit Dropdown (juce::String name);
 
@@ -58,7 +59,7 @@ public:
     juce::String shownText() const;
     bool showsAll() const;                  // false if some of the shown text is cut off
     void setStrong (bool s)                 { isStrong = s; repaint(); }
-    void setTextWhenNone (juce::String t)   { textWhenNone = std::move (t); repaint(); }
+    void setTextWhenNone (juce::String t)   { if (std::exchange (textWhenNone, t) != t) repaint(); }
 
     void paint (juce::Graphics&) override;
     void mouseEnter (const juce::MouseEvent&) override      { repaint(); }
@@ -76,7 +77,7 @@ private:
     juce::String textWhenNone;
     int selected = 0;
     bool isOpen = false, isStrong = false;
-    juce::uint32 lastWheel = 0;
+    WheelSteps wheel;
 
     const Item* current() const;
     TextStyle style() const                 { return isStrong ? TextStyle::strong : TextStyle::body; }

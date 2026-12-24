@@ -2,7 +2,11 @@
 
 #include "ai/Proposals.h"
 #include "engine/EngineHost.h"
+#include "ui/devices/DevicesView.h"
+#include "ui/mixer/MixerView.h"
+#include "ui/notes/NotesView.h"
 #include "ui/shell/MainView.h"
+#include "ui/steps/StepsView.h"
 #include "ui/theme/LookAndFeel.h"
 
 namespace daw::test
@@ -27,6 +31,16 @@ struct UiFixture
     {
         view.reset();
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+    }
+
+    /** What the project is made of, without how it was played last and which numbers were given out. */
+    std::string content()
+    {
+        auto state = session.project().edit().state.createCopy();
+        state.removeChild (state.getChildWithName (te::IDs::TRANSPORT), nullptr);
+        state.removeChild (state.getChildWithName (ids::project), nullptr);
+        state.removeProperty (te::IDs::lastSignificantChange, nullptr);
+        return state.toXmlString().toStdString();
     }
 
     /** An event as the component would get it from the screen. */

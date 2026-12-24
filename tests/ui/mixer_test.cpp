@@ -22,10 +22,10 @@ b.vol = -6)")
     {
         REQUIRE (problem.empty());
         view->setSize (1600, 1000);
-        view->editors().show (Editor::mixer);
+        view->views().open (View::mixer);
     }
 
-    MixerView& mixer()                      { return dynamic_cast<MixerView&> (*view->editors().currentPane()); }
+    MixerView& mixer()                      { return dynamic_cast<MixerView&> (*view->views().pane (View::mixer)); }
     MixerStrip& strip (int channel)         { return *mixer().strip (channel); }
     Scene& scene()                          { return view->state().scene; }
     double level (int track)                { return scene().track (track)->volume; }
@@ -114,7 +114,7 @@ TEST_CASE_METHOD (Mix, "slots are reordered, copied and moved between strips by 
 
 TEST_CASE_METHOD (Mix, "dragging in a send row makes the send and sets its level", "[ui][mixer][sends]")
 {
-    view->editors().setMaximized (true);        // a low dock leaves the sends out
+    view->views().maximize (View::mixer, true);        // a low mixer leaves the sends out
     REQUIRE (session.run ("send.add(t1, to=t3, level=-12)", {}));
     REQUIRE (scene().track (1)->sends.size() == 1);
     const auto revision = session.revision();
@@ -138,8 +138,8 @@ TEST_CASE ("the mixer copes with no tracks and with very little room", "[ui][mix
 {
     UiFixture empty;
     empty.view->setSize (1100, 700);
-    empty.view->editors().show (Editor::mixer);
-    auto& mixer = dynamic_cast<MixerView&> (*empty.view->editors().currentPane());
+    empty.view->views().open (View::mixer);
+    auto& mixer = dynamic_cast<MixerView&> (*empty.view->views().pane (View::mixer));
     CHECK (mixer.strip (masterChannel) != nullptr);
     CHECK (mixer.strip (1) == nullptr);
 
@@ -177,14 +177,13 @@ TEST_CASE ("the master's loudness and true peak are those of the output", "[ui][
     CHECK (meter.truePeak() < -60.0f);
 }
 
-TEST_CASE_METHOD (Mix, "effects from the browser go between the slots of a strip, instruments to its track", "[ui][mixer][browser]")
+TEST_CASE_METHOD (Mix, "effects from the library go between the slots of a strip, instruments to its track", "[ui][mixer][library]")
 {
-    BrowserItem reverb { .kind = BrowserItem::Kind::device, .name = "Reverb" };
-    reverb.device = "reverb";
+    const auto reverb = LibraryItem::of (*library::Catalog::get().find ("reverb"));
     const auto second = strip (1).layout().slot (1);
     const auto between = strip (1).dropAt ({ second.getCentreX(), second.getY() + 1 }, { reverb });
     REQUIRE (between);
-    CHECK (between->hint == "Add Reverb to Drums");
+    CHECK (between->hint == "Adds Reverb to Drums");
     REQUIRE (session.run (between->script.toStdString(), {}));
     CHECK (scene().devicesOn (1)[1].type == "reverb");
     CHECK (scene().devicesOn (1)[2].type == "compressor");
@@ -194,10 +193,10 @@ TEST_CASE_METHOD (Mix, "effects from the browser go between the slots of a strip
     REQUIRE (session.run (onFader->script.toStdString(), {}));
     CHECK (scene().devicesOn (1).back().type == "reverb");
 
-    BrowserItem synth { .kind = BrowserItem::Kind::device, .name = "Synth" };
-    synth.device = "wavetable";
-    synth.isInstrument = true;
-    CHECK_FALSE (strip (masterChannel).dropAt ({ 20, 100 }, { synth }));
+    const auto synth = LibraryItem::of (*library::Catalog::get().find ("wavetable/Glass Bell"));
+    const auto onMaster = strip (masterChannel).dropAt ({ 20, 100 }, { synth });
+    REQUIRE (onMaster);
+    CHECK (onMaster->script.isEmpty());
     const auto instrument = strip (2).dropAt ({ 20, 10 }, { synth });
     REQUIRE (instrument);
     REQUIRE (session.run (instrument->script.toStdString(), {}));
@@ -219,7 +218,7 @@ TEST_CASE_METHOD (Mix, "the first switch of a strip gets its track ready to reco
 
 TEST_CASE_METHOD (Mix, "a low strip shows nothing of its hidden sends", "[ui][mixer]")
 {
-    view->setSize (1100, 700);
+    view->views().change ([] (auto& l) { l.group (View::mixer)->size = 290; });
     auto& low = strip (1);
     REQUIRE (low.layout().sends.isEmpty());
     REQUIRE (view->state().selection.track() != 1);

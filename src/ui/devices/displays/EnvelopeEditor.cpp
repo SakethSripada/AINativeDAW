@@ -86,6 +86,6 @@ void EnvelopeEditor::draw (juce::Graphics& g)
         g.fillRect (PixelGrid (g).down (from, 0.0f, (float) getHeight()));      // where the note ends
     }
 
-    drawCurve (g, line, device.color(), top(), bottom());
+    drawLitCurve (g, line, device.color(), top(), bottom());
 }
 }

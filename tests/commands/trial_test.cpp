@@ -1,5 +1,6 @@
 #include "commands/SessionFixture.h"
 #include "commands/PresetCommands.h"
+#include "commands/SoundUse.h"
 #include "commands/TrackCommands.h"
 #include "devices/Catalog.h"
 #include "devices/DevicePlugin.h"
@@ -20,7 +21,7 @@ std::function<Status (Transaction&)> sound (std::string device, std::string pres
 {
     return [=] (Transaction& t) -> Status
     {
-        if (const auto used = PresetUse::run (t, { { 1 }, preset, device, {} }); ! used) return used.error();
+        if (const auto used = SoundUse::run (t, { device + "/" + preset, { 1 }, {} }); ! used) return used.error();
         t.changed ({ Kind::track, 1 }, "name", t.project.nameOf ({ Kind::track, 1 }), name);
         t.project.track (1)->state.setProperty (te::IDs::name, juce::String (name), &t.project.undo());
         return Ok {};

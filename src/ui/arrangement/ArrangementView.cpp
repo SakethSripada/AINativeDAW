@@ -1,9 +1,9 @@
 #include "ArrangementView.h"
 #include "commands/PatternCommands.h"
 #include "commands/Routing.h"
-#include "commands/TrackCommands.h"
 #include "ui/support/Prompt.h"
 #include "ui/support/Snap.h"
+#include "ui/support/WindowServices.h"
 
 namespace daw::ui
 {
@@ -22,7 +22,7 @@ ArrangementView::ArrangementView (Workspace& w)
     : workspace (w), actions (w, state), canvas (w, state, layout, laneValues), list (w, state, layout, laneValues, canvas.timeline), sections (w, state, canvas.timeline), songTime (w, state, canvas.timeline),
       ruler (w.scene, canvas.timeline, state.axis), tools ("Tool", toolOptions())
 {
-    setTitle ("Arrangement");
+    setTitle ("Song");
     setOpaque (true);
 
     for (auto* c : std::initializer_list<juce::Component*> { &canvas, &list, &sections, &songTime, &ruler, &tools, &snapChoice, &addTrack, &zoomOut, &zoomIn, &vertical, &horizontal })
@@ -99,12 +99,14 @@ void ArrangementView::paint (juce::Graphics& g)
     g.fillAll (color::panel);
     const auto header = getLocalBounds().removeFromTop (size::header);
     g.setColour (color::text);
-    drawText (g, "Arrangement", TextStyle::strong, header.withTrimmedLeft (size::inset).withWidth (80));
+    drawText (g, "Song", TextStyle::strong, titleArea());
     g.setColour (state.grid == 0 ? color::textOff : color::text2);
     drawIcon (g, Icon::magnet, magnetArea.toFloat(), 14.0f);
 
-    if (hasFocus) drawPill (g, juce::Rectangle<int> (size::inset, header.getBottom() - 5, 14, 2).toFloat(), color::on);         // as in the dock's tabs
+    if (hasFocus) drawPill (g, juce::Rectangle<int> (size::inset, header.getBottom() - 5, 14, 2).toFloat(), color::on);         // as in a row of tabs
 }
+
+juce::Rectangle<int> ArrangementView::titleArea() const     { return { size::inset, 0, 80, size::header }; }
 
 void ArrangementView::resized()
 {
@@ -221,6 +223,19 @@ void ArrangementView::reveal (TimeRange range)
     canvas.timeline.travel (axis, state.scrollY);
 }
 
+void ArrangementView::reveal (const Destination& d)
+{
+    // A track in a folded group has no row until the group is open.
+    if (const auto* t = workspace.scene.track (d.track); t != nullptr && layout.rowOf (d.track) == nullptr)
+    {
+        for (; t != nullptr; t = workspace.scene.track (t->parent)) state.folded.erase (t->parent);
+        refresh();
+    }
+
+    if (const auto* row = layout.rowOf (d.track)) scrollTo (row->y, row->bottom());
+    if (d.range) reveal (*d.range);
+}
+
 void ArrangementView::toggleAutomation (int channel)
 {
     if (state.openLanes.erase (channel) > 0) return refresh();
@@ -313,16 +328,7 @@ void ArrangementView::performAction (Action a)
             state.grid = steppedGrid (state.step (workspace.scene.bar()), a == Action::finerGrid, workspace.scene.bar() * 4);
             return showGrid();
 
-        case Action::addTrack:
-        {
-            const auto name = "Track " + juce::String (workspace.scene.trackList().size() + 1);
-            if (const auto added = workspace.perform<commands::TrackAdd> ({ name.toStdString(), {}, {} }))
-            {
-                workspace.selectTrack (added->number);
-                list.rename (added->number);
-            }
-            return;
-        }
+        case Action::addTrack:          return servicesOf (*this).pick ({ .what = PickerRequest::What::sound, .track = juce::jmax (0, workspace.selection.track()), .from = addTrack.getScreenBounds() });
 
         default: return actions.perform (a);
     }

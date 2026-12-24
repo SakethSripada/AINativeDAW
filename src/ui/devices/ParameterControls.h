@@ -45,7 +45,7 @@ class ParameterKnob final : public ParameterControl
 public:
     static constexpr int cellWidth = 54, cellHeight = 62;
 
-    ParameterKnob (ShownDevice&, std::string_view id, juce::String label, Knob::Size = Knob::Size::large);
+    ParameterKnob (ShownDevice&, std::string_view id, juce::String label, Knob::Size = Knob::Size::normal);
 
     void refresh() override;
     void setArcColor (juce::Colour c)           { knob.setArcColor (c); }
@@ -114,9 +114,11 @@ public:
     void resized() override                     { setTravel (juce::jmax (1, getWidth())); }
     void paint (juce::Graphics&) override;
     bool dragsHorizontally() const override     { return true; }
+    void setTint (juce::Colour c)               { tint = c; repaint(); }        // of the device that it belongs to
 
 private:
     const bool isBipolar;
+    juce::Colour tint;
 };
 
 class ParameterSlider final : public ParameterControl

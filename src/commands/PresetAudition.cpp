@@ -1,4 +1,5 @@
 #include "PresetAudition.h"
+#include "library/PresetFacts.h"
 #include "library/PresetWords.h"
 
 namespace daw::commands
@@ -66,12 +67,12 @@ StereoAudio sing (const Phrase& melody)
                    "connections = LFO 1 > pitch .288st\nlfo1.rate = 5.4Hz\nlfo1.delay = 0.25s", melody);
 }
 
-double auditionSeconds (const presets::Preset& p)
+double auditionSeconds (const presets::Preset& p, const PhraseFit& fit)
 {
-    return playsNotes (p) || isForNotes (p) ? phraseFor (p).seconds : effectSeconds;
+    return presets::playsNotes (p) || presets::isForNotes (p) ? phraseFor (p, fit).seconds : effectSeconds;
 }
 
-Status auditionPreset (const presets::Preset& p, const TakesAudio& take)
+Status auditionPreset (const presets::Preset& p, const TakesAudio& take, const PhraseFit& fit)
 {
     auto sound = PresetSound::create (p);
     if (! sound) return sound.error();
@@ -81,7 +82,7 @@ Status auditionPreset (const presets::Preset& p, const TakesAudio& take)
         return take (std::span (audio.left).subspan (start, count), std::span (audio.right).subspan (start, count));
     };
 
-    if (sound->isInstrument() || sound->isForNotes()) sound->play (phraseFor (p));
+    if (sound->isInstrument() || sound->isForNotes()) sound->play (phraseFor (p, fit));
     else                                              sound->process (soundFor (p));
     return Ok {};
 }

@@ -38,11 +38,11 @@ struct Rack : UiFixture
         REQUIRE (problem.empty());
         view->setSize (1600, 1000);
         view->state().selectTrack (1);
-        view->editors().show (Editor::devices);
+        view->views().open (View::sound);
         frame();
     }
 
-    DevicesView& devices()                  { return dynamic_cast<DevicesView&> (*view->editors().currentPane()); }
+    DevicesView& devices()                  { return dynamic_cast<DevicesView&> (*view->views().pane (View::sound)); }
     DevicePanel& panel (int device)         { return *devices().panel (device); }
     DeviceView& body (int device)           { return *panel (device).body(); }
     void frame()                            { for (auto& d : view->state().scene.devicesOn (1)) if (auto* p = devices().panel (d.number)) p->refresh(); }
@@ -221,7 +221,7 @@ TEST_CASE ("devices are added, reordered, copied, deleted and switched from the 
     CHECK_FALSE (w.scene.device (1)->isActive);
 }
 
-TEST_CASE ("the knobs of a device have the color of its track, also when that changes", "[ui][devices]")
+TEST_CASE ("the knobs of a device have its own color, whatever the track has", "[ui][devices]")
 {
     Rack rack ("d = device.add(a, 'saturator')\nd.drive = 20\na.color = '#62b0c4'");
     const auto pixelsOf = [&] (juce::Colour c)
@@ -236,15 +236,13 @@ TEST_CASE ("the knobs of a device have the color of its track, also when that ch
         return found;
     };
 
-    const auto first = rack.view->state().scene.track (1)->color;
-    CHECK (pixelsOf (first) > 10);
+    const auto own = DeviceLook::of ("saturator").accent;
+    CHECK (pixelsOf (own) > 10);
 
     REQUIRE (rack.session.run ("t1.color = '#9294dc'", {}));
     rack.frame();
-    const auto second = rack.view->state().scene.track (1)->color;
-    REQUIRE (second != first);
-    CHECK (pixelsOf (first) == 0);
-    CHECK (pixelsOf (second) > 10);
+    CHECK (pixelsOf (own) > 10);
+    CHECK (pixelsOf (rack.view->state().scene.track (1)->color) == 0);
 }
 
 TEST_CASE ("a drag in a drawing changes the parameters under it", "[ui][devices]")
@@ -597,9 +595,9 @@ TEST_CASE ("the waves of a device show how it changed them", "[ui][devices]")
         // The device stops sending when nobody looks.
         auto& tap = shown.processor<dsp::HasWaves>()->waveTap();
         CHECK (tap.isActive());
-        rack.view->editors().show (Editor::mixer);
+        rack.view->views().open (View::mixer);
         rack.view->state().selectTrack (2);
-        rack.view->editors().show (Editor::devices);
+        rack.view->views().open (View::sound);
         rack.frame();
         CHECK_FALSE (tap.isActive());
     }
@@ -666,12 +664,12 @@ TEST_CASE ("values show no more digits than matter", "[ui][devices]")
     CHECK (parameterSpec (root, "Root").read (parameterText (root, 61)) == 61.0);
 }
 
-TEST_CASE ("things from the browser go to the place in the chain where they are dropped", "[ui][devices][browser]")
+TEST_CASE ("things from the library go to the place in the chain where they are dropped", "[ui][devices][library]")
 {
     Rack rack ("device.add(a, 'drum')\ndevice.add(a, 'eq')\ndevice.add(a, 'slicer')\ndevice.add(b, 'sampler')");
     auto& view = rack.devices();
     const auto leftEdgeOf = [&] (int device) { return view.getLocalPoint (&rack.panel (device), juce::Point<int> (4, 100)); };
-    const auto drop = [&] (juce::Point<int> at, const BrowserItem& item)
+    const auto drop = [&] (juce::Point<int> at, const LibraryItem& item)
     {
         const auto found = view.dropAt (at, { item });
         REQUIRE (found);
@@ -680,29 +678,29 @@ TEST_CASE ("things from the browser go to the place in the chain where they are 
         return found->hint;
     };
 
-    BrowserItem reverb { .kind = BrowserItem::Kind::device, .name = "Reverb" };
-    reverb.device = "reverb";
-    CHECK (drop (leftEdgeOf (2), reverb) == "Add Reverb to Lead");
+    const auto reverb = LibraryItem::of (*library::Catalog::get().find ("reverb"));
+    CHECK (drop (leftEdgeOf (2), reverb) == "Adds Reverb to Lead");
     CHECK (rack.chain (1)[2] == "reverb");          // behind both instruments
     CHECK (rack.chain (1)[3] == "eq");
     REQUIRE (rack.session.undo());
 
-    BrowserItem snare { .kind = BrowserItem::Kind::preset, .name = "Tight Snare" };
-    snare.device = "drum";
-    snare.isInstrument = true;
-    CHECK (drop (leftEdgeOf (1), snare) == "Load Tight Snare in Drum Synth");
+    const auto snare = LibraryItem::of (*library::Catalog::get().find ("drum/Tight Snare"));
+    CHECK (drop (leftEdgeOf (1), snare) == "Tight Snare in Drum Synth");
     CHECK (rack.value (1, "model") == 1.0f);
 
     juce::TemporaryFile file (".wav");
     test::writeConstant (file.getFile(), 0.5f, 4800);
-    BrowserItem sound { .name = "Loop", .file = file.getFile() };
+    const auto sound = LibraryItem::of (file.getFile());
     const auto before = rack.chain (1);
     drop (leftEdgeOf (3), sound);
     CHECK (rack.chain (1) == before);
     CHECK (commands::read (rack.session, "d3.sample", {})->find (file.getFile().getFileName().toStdString()) != std::string::npos);
 
     rack.view->state().selectTrack (masterChannel);
-    CHECK_FALSE (view.dropAt ({ 40, 40 }, { sound }));
+    const auto refused = view.dropAt ({ 40, 40 }, { sound });
+    REQUIRE (refused);
+    CHECK (refused->script.isEmpty());
+    CHECK (refused->hint.startsWith ("Not here: "));
     drop ({ 40, 40 }, reverb);
     CHECK (rack.chain (masterChannel) == std::vector<std::string> { "reverb" });
 }

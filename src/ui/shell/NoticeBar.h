@@ -55,6 +55,8 @@ public:
         drawText (g, text, TextStyle::strong, getLocalBounds().withLeft (size::inset + 16).withRight ((buttons.empty() ? getWidth() : buttons.front()->getX()) - size::inset));
     }
 
+    void paintOverChildren (juce::Graphics& g) override     { drawSheetCorners (g, getLocalBounds()); }
+
     void resized() override
     {
         auto area = getLocalBounds().withTrimmedRight (size::relatedGap);

@@ -1,31 +1,15 @@
+#include "Render.h"
 #include "UiFixture.h"
 #include "app/Starter.h"
-#include "engine/Export.h"
 #include <catch2/catch_test_macros.hpp>
 
 using namespace daw;
 using namespace daw::ui;
+using daw::test::render;
 using daw::test::UiFixture;
 
 namespace
 {
-juce::AudioBuffer<float> render (const Project& project)
-{
-    const juce::TemporaryFile file (".wav");
-    ExportOptions options;
-    options.file = file.getFile();
-    const auto job = Export::create (project, options);
-    REQUIRE (job);
-    REQUIRE ((*job)->renderNow());
-
-    juce::WavAudioFormat wav;
-    const std::unique_ptr<juce::AudioFormatReader> reader (wav.createReaderFor (file.getFile().createInputStream().release(), true));
-    REQUIRE (reader != nullptr);
-    juce::AudioBuffer<float> audio (2, (int) reader->lengthInSamples);
-    reader->read (&audio, 0, audio.getNumSamples(), 0, true, true);
-    return audio;
-}
-
 constexpr int step = (int) (0.25 * 60.0 / 140.0 * 44100);        // a sixteenth note at 140 bpm
 }
 
@@ -34,8 +18,8 @@ TEST_CASE ("the first click on a new project makes a sound", "[ui][starter]")
     UiFixture ui;
     app::addStarterTracks (ui.session);
     ui.view->setSize (1600, 1000);
-    ui.view->editors().show (Editor::steps);
-    auto& rows = dynamic_cast<StepsView&> (*ui.view->editors().currentPane()).rows();
+    ui.view->views().open (View::steps);
+    auto& rows = dynamic_cast<StepsView&> (*ui.view->views().pane (View::steps)).rows();
     REQUIRE (ui.view->state().scene.pattern (1) != nullptr);
 
     // The third step of the kick, which is the first row.

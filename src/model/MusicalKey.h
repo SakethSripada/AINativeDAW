@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dsp/core/MusicalScale.h"
+#include <array>
 #include <juce_core/juce_core.h>
 #include <optional>
 
@@ -28,6 +29,10 @@ struct MusicalKey
 /** The shortest way from one key to another, in semitones. Keys with the same notes, such as
     A minor, C major and D dorian, fit as they are. */
 int semitonesToFit (MusicalKey from, MusicalKey to);
+
+/** The major or minor key that notes fit best, by how much there is of each of the twelve: the one that has them
+    all, or else most of them, and whose own notes stand out. Nothing without at least three different ones. */
+std::optional<MusicalKey> bestKey (const std::array<double, 12>& amounts);
 
 /** How far the notes of a chord are from a pitch. `chord` is a name such as "m7". In a key, the chord is
     built from its notes, and the name only says how many there are. */

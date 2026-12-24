@@ -67,7 +67,7 @@ void CompressorCurve::draw (juce::Graphics& g)
         else        line.lineTo ((float) x, y);
     }
 
-    drawCurve (g, line, device.color(), 0.0f, (float) getHeight());
+    drawLitCurve (g, line, device.color(), 0.0f, (float) getHeight());
     if (shownInput > quietest) drawHandle (g, dot(), color::on, 9.0f);
 }
 

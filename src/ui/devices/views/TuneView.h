@@ -39,7 +39,7 @@ private:
 class NoteKeys final : public juce::Component, public HintSource
 {
 public:
-    explicit NoteKeys (ShownDevice& d) : device (d)     { setOpaque (true); }
+    explicit NoteKeys (ShownDevice& d) : device (d)     {}
 
     void refresh();
     void paint (juce::Graphics&) override;

@@ -1,4 +1,5 @@
 #include "PluginScan.h"
+#include "commands/PluginCommands.h"
 
 namespace daw::ui
 {
@@ -7,9 +8,10 @@ void PluginScan::start (tracktion::Engine& engine)
     if (isRunning()) return;
     failures = 0;
 
-    scan = std::make_unique<plugins::Scan> (engine, plugins::ScanOptions(), [this] (juce::StringArray failed)
+    scan = std::make_unique<plugins::Scan> (engine, plugins::ScanOptions(), [this, &engine] (juce::StringArray failed)
     {
         failures = failed.size();
+        library::Catalog::get().setPlugins (commands::pluginSounds (engine));
         stopTimer();
 
         // The scan is what is calling, so it goes afterward.
