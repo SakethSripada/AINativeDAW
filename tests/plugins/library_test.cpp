@@ -205,6 +205,13 @@ TEST_CASE_METHOD (Fixture, "a plugin that took the program down isn't loaded aga
         const LoadGuard guard (*engine, tone);
         CHECK (LoadGuard::takeCulprits (*engine).empty());
         CHECK (notes.getNumberOfChildFiles (juce::File::findFiles, "*.xml") == 1);
+
+        // The next program with the same number leaves a note alone that nobody has read yet.
+        const auto number = notes.findChildFiles (juce::File::findFiles, false, "*.xml")[0].getFileName().upToFirstOccurrenceOf ("-", false, false);
+        REQUIRE (notes.getChildFile (number + "-1.xml").replaceWithText (note));
+        { const LoadGuard again (*engine, tone); }
+        CHECK (notes.getChildFile (number + "-1.xml").loadFileAsString() == note);
+        notes.getChildFile (number + "-1.xml").deleteFile();
     }
 
     REQUIRE (next.blocked().size() == 1);
