@@ -84,3 +84,16 @@ TEST_CASE ("a backslash only escapes quotes and itself", "[commands]")
     CHECK (parsed->at (1).value.text == "Pi'erre");
     CHECK (parsed->at (2).value.text == R"(one\two)");
 }
+
+TEST_CASE ("a comment may follow a command, and a sharp or a color is none", "[script]")
+{
+    const auto parsed = parse ("t.vol = -4  # louder; 'really'\nk = track.add('a # b') # two\nn = clip.add(k, notes='F#1 | # 2')\nt.color = #e06c4f #\nt.root = F#1; a.b = 1 # c");
+    REQUIRE (parsed);
+    REQUIRE (parsed->size() == 6);
+    CHECK ((*parsed)[0].value.text == "-4");
+    CHECK ((*parsed)[1].arguments.front().value.text == "a # b");
+    CHECK ((*parsed)[2].arguments.back().value.text == "F#1 | # 2");
+    CHECK ((*parsed)[3].value.text == "#e06c4f");
+    CHECK ((*parsed)[4].value.text == "F#1");
+    CHECK ((*parsed)[5].line == 5);
+}
