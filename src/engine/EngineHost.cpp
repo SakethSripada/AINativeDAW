@@ -135,13 +135,6 @@ void prepareStretchedClips (te::Edit& edit, const std::atomic<bool>& isCanceled)
     dynamic_cast<Behavior&> (edit.engine.getEngineBehaviour()).stretched->prepare (edit, isCanceled);
 }
 
-void leaveOutMissingFiles (te::Edit& edit)
-{
-    for (auto* track : te::getAudioTracks (edit))
-        for (auto* clip : juce::Array<te::Clip*> (track->getClips()))
-            if (const auto* wave = dynamic_cast<te::WaveAudioClip*> (clip); wave != nullptr && audioclips::isMissing (*wave)) clip->removeFromParent();
-}
-
 juce::File recordingFolder (const te::Edit& edit)
 {
     const auto project = edit.editFileRetriever ? edit.editFileRetriever() : juce::File();

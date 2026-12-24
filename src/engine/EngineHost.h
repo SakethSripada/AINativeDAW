@@ -8,10 +8,6 @@ namespace daw
     thread that may read the project. */
 void prepareStretchedClips (te::Edit&, const std::atomic<bool>& isCanceled);
 
-/** Takes the clips whose file is gone out of a project that is only rendered. The engine would wait for the file
-    at every block. */
-void leaveOutMissingFiles (te::Edit&);
-
 /** Creates a Tracktion engine configured for this application.
 
     The settings live here so the app, the headless server and the tests all run
