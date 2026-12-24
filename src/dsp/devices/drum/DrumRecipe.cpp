@@ -1,5 +1,6 @@
 #include "DrumRecipe.h"
 #include "dsp/core/Math.h"
+#include <algorithm>
 
 namespace daw::dsp::drum
 {
@@ -152,5 +153,19 @@ Recipe makeRecipe (Model model, const Shape& shape)
     r.driveDb += shape.driveDb;
     r.gain *= std::pow (10.0, -0.008 * shape.driveDb);
     return r;
+}
+double secondsUntilSilent (const Recipe& r)
+{
+    // A decay is the time for 60 dB, and gains start on either side of 0 dB.
+    const auto ring = [] (double gain, double decay) { return gain > silence ? decay * std::log10 (gain / silence) / 3.0 : 0.0; };
+    double longest = ring (r.metal.gain, r.metal.decay);
+
+    for (auto& p : r.partials)
+        longest = std::max (longest, r.hold + ring (p.gain, p.decay));
+
+    for (auto& n : r.noises)
+        longest = std::max (longest, (n.strikes - 1) * n.spacing + ring (n.gain, n.decay));
+
+    return longest;
 }
 }

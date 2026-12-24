@@ -2,6 +2,7 @@
 
 #include "DrumVoice.h"
 #include "dsp/control/Smoother.h"
+#include <atomic>
 
 namespace daw::dsp
 {
@@ -20,9 +21,12 @@ public:
     void reset() override;
     void setParameter (std::size_t index, float value) override;
     void process (Block&) override;
+    double tailSeconds() const override                         { return tail.load (std::memory_order_relaxed); }
 
 private:
     void updateMix();
+    void updateTail();
+    drum::Shape shapeFor (double softness) const;
     void handle (const NoteEvent&);
     void noteOn (const NoteEvent&);
     void render (float* left, float* right, int numSamples);
@@ -33,5 +37,6 @@ private:
     double sampleRate = 48000;
     float bend = 0;
     std::uint64_t hits = 0;
+    std::atomic<double> tail { 0 };
 };
 }

@@ -1,3 +1,4 @@
+#include "LevelTools.h"
 #include "SampleTests.h"
 #include "dsp/core/Sine.h"
 #include "dsp/devices/bass808/Bass808.h"
@@ -226,4 +227,25 @@ TEST_CASE ("harmonics make low notes audible on small speakers", "[bass808]")
     };
 
     CHECK (levelAbove150Hz (100) > levelAbove150Hz (0) + 20.0);
+}
+
+TEST_CASE ("808: reports how long it rings on", "[bass808]")
+{
+    for (float mode : { 0.0f, 1.0f })
+        for (float decay : { 300.0f, 1800.0f })
+        {
+            auto device = Bass808Device::create();
+            set (*device, "mode", mode);
+            set (*device, "decay", decay);
+            set (*device, "release", 200);
+            device->prepare ({});
+
+            Stereo audio (48000 * 4);
+            const NoteEvent events[] { { NoteEvent::Type::on, 0, 1, 36, 1.0f }, { NoteEvent::Type::off, 4800, 1, 36 } };
+            run (*device, audio, 512, events);
+            const double heard = lastAbove (audio, -85) - (mode == 0.0f ? 0.1 : 0.0);           // from the end of the note
+            INFO ("mode " << mode << " decay " << decay << " heard for " << heard << " s, reported " << device->tailSeconds());
+            CHECK (device->tailSeconds() >= heard);
+            CHECK (device->tailSeconds() < heard + 0.6);
+        }
 }

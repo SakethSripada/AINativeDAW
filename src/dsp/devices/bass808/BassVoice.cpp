@@ -203,7 +203,7 @@ void BassVoice::render (float* left, float* right, int numSamples, const Control
 
         // The filters ring on after the envelope ends, so let them finish.
         if (amplitude.hasEnded (controls.amplitude))
-            fade.start ((int) (0.1 * controls.sampleRate));
+            fade.start ((int) (endFadeSeconds * controls.sampleRate));
 
         if (fade.isFinished())
         {
