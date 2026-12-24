@@ -2,7 +2,7 @@ chain
 category = pluck mallet
 character = woody short warm
 genres = afro house
-macro1 = Tone: fm.op2.level -26dB..8dB, fm.op3.level -26dB..8dB
+macro1 = Tone: fm.op2.level -26dB..6dB, fm.op3.level -26dB..6dB
 macro3 = Shape: fm.times 35%..300%
 macro4 = Space: reverb.mix 0%..47.6%
 
@@ -40,7 +40,7 @@ op4.decay = 0.012s
 op4.break = -60dB
 op4.sustain = -60dB
 op4.release = 0.006s
-level = 0dB
+level = 1.4dB
 
 [reverb]
 mode = Room

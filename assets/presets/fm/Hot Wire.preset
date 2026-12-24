@@ -33,7 +33,7 @@ op3.release = 0.09s
 op3.feedback = 47.2%
 mode = Legato
 glideTime = 60ms
-level = 0dB
+level = -6.2dB
 
 [delay]
 mix = 18%

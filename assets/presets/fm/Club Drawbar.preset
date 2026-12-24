@@ -52,7 +52,7 @@ op6.decay = 0.3s
 op6.break = -6dB
 op6.sustain = -6dB
 op6.release = 0.05s
-level = 0dB
+level = -7.5dB
 
 [reverb]
 mode = Room

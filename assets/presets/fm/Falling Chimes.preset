@@ -2,8 +2,8 @@ chain
 category = texture chime
 character = glassy airy long
 genres = ambient film
-macro1 = Tone: fm.brightness 0%..200%
-macro3 = Shape: fm.times 40%..250%
+macro1 = Tone: fm.brightness 0%..100%
+macro3 = Shape: fm.times 55%..170%
 macro4 = Space: reverb.mix 0%..87.2%
 
 [fm]
@@ -59,7 +59,7 @@ op5.sustain = -60dB
 op5.release = 2s
 op5.loop = On
 op5.from2 = 28.2%
-level = 0dB
+level = 5.2dB
 
 [reverb]
 mode = Ambient

@@ -48,7 +48,7 @@ lfo1.sync = Tempo
 lfo1.length = 1/4D
 lfo2.sync = Tempo
 lfo2.length = 1/2
-level = 0dB
+level = -9.7dB
 
 [reverb]
 mode = Hall

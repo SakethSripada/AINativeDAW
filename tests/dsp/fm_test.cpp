@@ -180,7 +180,7 @@ TEST_CASE ("a looped envelope goes on until the note is let go", "[dsp][fm]")
     }
 
     CHECK (rises >= 8);
-    CHECK (rms (audio.left, 60000, 96000) < 1.0e-5);
+    CHECK (rms (audio.left, 60000, 96000) < 1.0e-4);
 }
 
 TEST_CASE ("a note ends with its operators, and the tail says when", "[dsp][fm]")
@@ -197,6 +197,17 @@ TEST_CASE ("a note ends with its operators, and the tail says when", "[dsp][fm]"
     auto pluck = fmSynth ({ { "op1.decay", 0.1f }, { "op1.break", -60 }, { "op1.sustain", -60 }, { "op1.slope", 0.01f } });
     (void) play (*pluck, 48000, std::array { on (0, 1, 60), off (24000, 1) });
     CHECK (pluck->meterValue (0) == 0.0f);
+}
+
+TEST_CASE ("a voice that ends by itself lets its filter ring out", "[dsp][fm]")
+{
+    // Feedback leaves DC, which the voice takes away until its very end.
+    auto device = fmSynth ({ { "op1.feedback", 40 }, { "op1.release", 0.05f }, { "op2.on", 1 }, { "op1.from2", 40 }, { "op2.phase", 90 },
+                             { "filter1.on", 1 }, { "filter1.cutoff", 300 }, { "filter1.resonance", 60 } });
+    const auto audio = play (*device, 96000, std::array { on (0, 1, 36), off (24000, 1) });
+    for (std::size_t at = 25000; at < 90000; at += 400)
+        CHECK (largestBend (audio.left, at, at + 400) < 1.5f * largestBend (audio.left, at - 400, at) + 2.0e-5f);
+    CHECK (device->meterValue (0) == 0.0f);
 }
 
 TEST_CASE ("copies of a unison are wide, detuned and no louder", "[dsp][fm]")

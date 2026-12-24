@@ -28,4 +28,4 @@ op3.slope = 2.5s
 op3.sustain = -60dB
 op3.release = 0.06s
 mode = Mono
-level = 0dB
+level = 1.4dB

@@ -35,4 +35,4 @@ op3.release = 0.02s
 filter1.on = On
 filter1.type = Band pass 12
 filter1.cutoff = 1100Hz
-level = 0dB
+level = -0.8dB

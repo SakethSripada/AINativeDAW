@@ -3,8 +3,8 @@ category = lead flute
 character = airy soft woody
 genres = lofi ambient
 macro1 = Tone: fm.brightness 0%..200%
-macro2 = Vibrato: fm.mod1.amount 0%..200%
-macro3 = Breath: fm.op3.level -30dB..10dB
+macro2 = Vibrato: fm.mod1.amount 0%..200%, fm.lfo1.delay 0.8s..0.005s
+macro3 = Breath: fm.op3.level -30dB..6dB
 macro4 = Space: reverb.mix 0%..52%
 
 [fm]
@@ -27,7 +27,7 @@ op2.release = 0.14s
 op3.on = On
 op3.wave = Noise
 op3.ratio = 4
-op3.output = 17%
+op3.output = 48%
 op3.attack = 0.02s
 op3.decay = 0.12s
 op3.break = -5dB
@@ -52,11 +52,11 @@ op5.release = 0.1s
 op5.from4 = 12.6%
 mode = Legato
 glideTime = 40ms
-connections = LFO 1 > pitch 0.2st
+connections = LFO 1 > pitch 0.5st
 lfo1.rate = 4.9Hz
 lfo1.delay = 0.35s
 lfo1.rise = 0.5s
-level = 0dB
+level = -5.4dB
 
 [reverb]
 mode = Hall

@@ -41,7 +41,7 @@ op4.release = 3s
 filter1.on = On
 filter1.type = Low pass 12
 filter1.cutoff = 3500Hz
-level = 0dB
+level = -7.3dB
 
 [reverb]
 mode = Hall

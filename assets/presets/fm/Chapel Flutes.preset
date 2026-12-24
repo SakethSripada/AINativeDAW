@@ -2,8 +2,8 @@ chain
 category = keys organ
 character = airy soft long
 genres = film ambient
-macro1 = Tone: fm.op3.level -30dB..6dB, fm.op4.level -30dB..8dB, fm.op2.level -14dB..3dB
-macro3 = Breath: fm.op5.level -30dB..9dB
+macro1 = Tone: fm.op3.level -30dB..6dB, fm.op4.level -30dB..6dB, fm.op2.level -14dB..3dB
+macro3 = Breath: fm.op5.level -30dB..6dB
 macro4 = Space: reverb.mix 0%..87.2%
 
 [fm]
@@ -43,7 +43,7 @@ op4.release = 0.18s
 op5.on = On
 op5.wave = Noise
 op5.ratio = 6
-op5.output = 15%
+op5.output = 50%
 op5.attack = 0.03s
 op5.decay = 0.12s
 op5.break = -6dB
@@ -65,7 +65,7 @@ op7.decay = 0.1s
 op7.break = 0dB
 op7.sustain = 0dB
 op7.release = 0.3s
-level = 0dB
+level = -8.3dB
 
 [reverb]
 mode = Hall

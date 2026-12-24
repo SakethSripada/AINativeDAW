@@ -41,7 +41,7 @@ op4.decay = 0.015s
 op4.break = -60dB
 op4.sustain = -60dB
 op4.release = 0.0075s
-level = 0dB
+level = -6.6dB
 
 [saturator]
 curve = Tube

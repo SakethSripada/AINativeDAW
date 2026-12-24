@@ -4,7 +4,7 @@ character = lofi soft dark
 genres = lofi boombap
 macro1 = Tone: fm.brightness 25%..200%
 macro3 = Shape: fm.times 30%..200%
-macro4 = Space: reverb.mix 0%..34.4%
+macro4 = Space: reverb.mix 0%..60.8%
 macro5 = Dust: crush.rate 4kHz..30kHz
 
 [fm]
@@ -61,13 +61,13 @@ op6.release = 0.015s
 filter1.on = On
 filter1.cutoff = 2400Hz
 filter1.keyTracking = 30%
-level = 0dB
+level = -6.2dB
 
 [crush]
 rate = 12kHz
 bits = 11
 
 [reverb]
-mode = Room
-decay = 0.9s
-mix = 12%
+mode = Plate
+decay = 1.8s
+mix = 24%

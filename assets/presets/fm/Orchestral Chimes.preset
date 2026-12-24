@@ -64,7 +64,7 @@ op7.decay = 0.03s
 op7.break = -60dB
 op7.sustain = -60dB
 op7.release = 0.015s
-level = 0dB
+level = -5.8dB
 
 [reverb]
 mode = Hall

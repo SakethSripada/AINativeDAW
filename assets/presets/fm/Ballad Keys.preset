@@ -51,7 +51,7 @@ op5.release = 0.7s
 unison = 2
 unisonDetune = 7ct
 unisonSpread = 70%
-level = 0dB
+level = -6.3dB
 
 [reverb]
 mode = Hall

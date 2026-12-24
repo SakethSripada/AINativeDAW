@@ -2,7 +2,7 @@ chain
 category = pluck mallet
 character = warm plucky
 genres = lofi afro
-macro1 = Tone: fm.op3.level -28dB..9dB, fm.brightness 20%..200%
+macro1 = Tone: fm.op3.level -28dB..6dB, fm.brightness 20%..200%
 macro3 = Shape: fm.times 35%..300%
 macro4 = Space: reverb.mix 0%..47.6%
 
@@ -43,7 +43,7 @@ op5.decay = 0.5s
 op5.break = -60dB
 op5.sustain = -60dB
 op5.release = 0.25s
-level = 0dB
+level = -0.4dB
 
 [reverb]
 mode = Room

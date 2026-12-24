@@ -3,8 +3,8 @@ category = lead whistle
 character = clean airy soft
 genres = rnb gfunk
 macro1 = Tone: fm.brightness 0%..200%
-macro2 = Vibrato: fm.mod1.amount 0%..200%
-macro3 = Breath: fm.op3.level -30dB..12dB
+macro2 = Vibrato: fm.mod1.amount 0%..200%, fm.lfo1.delay 0.6s..0.005s
+macro3 = Breath: fm.op3.level -30dB..6dB
 macro4 = Space: reverb.mix 0%..43.2%
 
 [fm]
@@ -24,7 +24,7 @@ op2.release = 0.12s
 op3.on = On
 op3.wave = Noise
 op3.ratio = 5
-op3.output = 12%
+op3.output = 42%
 op3.attack = 0.02s
 op3.decay = 0.1s
 op3.break = -4dB
@@ -32,11 +32,11 @@ op3.sustain = -4dB
 op3.release = 0.1s
 mode = Legato
 glideTime = 80ms
-connections = LFO 1 > pitch 0.35st
+connections = LFO 1 > pitch 0.5st
 lfo1.rate = 5.3Hz
 lfo1.delay = 0.2s
 lfo1.rise = 0.4s
-level = 0dB
+level = -5.4dB
 
 [reverb]
 mode = Plate

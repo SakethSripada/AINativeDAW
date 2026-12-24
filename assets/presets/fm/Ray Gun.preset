@@ -20,7 +20,7 @@ op2.sustain = -60dB
 op2.release = 0.15s
 connections = Envelope 2 > pitch 36st
 env2.decay = 0.2s
-level = 0dB
+level = 3.6dB
 
 [reverb]
 mode = Plate

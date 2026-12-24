@@ -2,9 +2,9 @@ chain
 category = keys organ
 character = warm vintage
 genres = house rnb
-macro1 = Tone: fm.op5.level -30dB..6dB, fm.op6.level -30dB..6dB, fm.op7.level -30dB..6dB
+macro1 = Tone: fm.op5.level -30dB..3dB, fm.op6.level -30dB..4dB, fm.op7.level -30dB..6dB
 macro2 = Movement: modulation.mix 0%..100%
-macro5 = Percussion: fm.op8.level -30dB..6dB
+macro5 = Percussion: fm.op8.level -30dB..2dB
 
 [fm]
 op1.ratio = 0.5
@@ -65,12 +65,12 @@ op7.sustain = 0dB
 op7.release = 0.05s
 op8.on = On
 op8.ratio = 3
-op8.output = 50%
-op8.decay = 0.22s
+op8.output = 100%
+op8.decay = 0.9s
 op8.break = -60dB
 op8.sustain = -60dB
 op8.release = 0.05s
-level = 0dB
+level = -9.2dB
 
 [modulation]
 type = Rotary

@@ -21,7 +21,7 @@ op2.break = -5dB
 op2.sustain = -5dB
 op2.release = 0.14s
 op3.on = On
-op3.detune = 9ct
+op3.detune = 5ct
 op3.output = 80%
 op3.attack = 0.04s
 op3.decay = 0.4s
@@ -48,8 +48,8 @@ op5.from4 = 28.2%
 connections = Envelope 2 > pitch -0.5st
 env2.decay = 0.06s
 unison = 2
-unisonDetune = 8ct
-level = 0dB
+unisonDetune = 6ct
+level = -12.2dB
 
 [reverb]
 mode = Plate

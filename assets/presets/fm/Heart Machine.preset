@@ -3,8 +3,8 @@ category = film pulse
 character = deep pulsing dark
 genres = film techno
 note = C3
-macro1 = Tone: fm.brightness 15%..200%
-macro3 = Shape: fm.times 50%..200%
+macro1 = Tone: fm.brightness 0%..100%, fm.op3.level -20dB..0dB
+macro3 = Shape: fm.times 65%..200%
 macro4 = Space: reverb.mix 0%..60.8%
 
 [fm]
@@ -36,7 +36,7 @@ op3.sustain = -60dB
 op3.release = 0.3s
 op3.loop = On
 op3.from2 = 33.4%
-level = 0dB
+level = 7.2dB
 
 [reverb]
 mode = Hall

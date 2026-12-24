@@ -42,7 +42,7 @@ glideTime = 50ms
 connections = LFO 1 > pitch 0.25st
 lfo1.rate = 5.6Hz
 lfo1.delay = 0.3s
-level = 0dB
+level = -5.7dB
 
 [reverb]
 mode = Plate

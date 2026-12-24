@@ -2,7 +2,7 @@ chain
 category = drum tom
 character = deep warm short
 genres = afro techno
-macro1 = Tone: fm.op3.level -26dB..14dB, fm.brightness 10%..200%
+macro1 = Tone: fm.op3.level -26dB..6dB, fm.brightness 10%..200%
 macro3 = Shape: fm.op1.decay 0.15s..1.2s
 macro4 = Space: reverb.mix 0%..34.4%
 macro5 = Pitch: fm.op1.hertz 70Hz..165Hz
@@ -34,7 +34,7 @@ op3.sustain = -60dB
 op3.release = 0.01s
 connections = Envelope 2 > op1.pitch 8st
 env2.decay = 0.07s
-level = 0dB
+level = 3dB
 
 [reverb]
 mode = Room

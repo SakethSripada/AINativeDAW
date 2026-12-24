@@ -37,7 +37,7 @@ env2.attack = 2.4s
 env2.sustain = 0dB
 unison = 5
 unisonDetune = 20ct
-level = 0dB
+level = -5.7dB
 
 [reverb]
 mode = Hall

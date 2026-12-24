@@ -234,6 +234,7 @@ private:
     std::int64_t moveSamples = 0;
 
     bool isResting = false;
+    float leftOver = 0;                         // the loudest since the last tick, with what the filters still give out
     int planned = 0, remaining = 0;             // samples in the current ramp, and left of it
     FadeOut fade;
 

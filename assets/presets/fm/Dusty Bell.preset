@@ -41,7 +41,7 @@ lfo1.rate = 0.8Hz
 lfo1.shape = Smooth random
 filter1.on = On
 filter1.cutoff = 3800Hz
-level = 0dB
+level = -4.3dB
 
 [crush]
 rate = 14kHz

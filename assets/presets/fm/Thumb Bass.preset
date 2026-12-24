@@ -1,6 +1,6 @@
 device = fm
 category = bass pluck
-character = bright hard
+character = hard plucky
 genres = gfunk rnb
 macro1 = Tone: fm.brightness 20%..190%
 macro3 = Shape: fm.times 35%..280%
@@ -37,4 +37,4 @@ op4.break = -60dB
 op4.sustain = -60dB
 op4.release = 0.006s
 mode = Mono
-level = 0dB
+level = 2.9dB

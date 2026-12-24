@@ -1,6 +1,6 @@
 chain
 category = bell glass
-character = glassy bright
+character = glassy clean
 genres = rnb pop
 note = C5
 macro1 = Tone: fm.op2.level -20dB..5dB, fm.op3.level -20dB..6dB, fm.op4.level -20dB..6dB, fm.brightness 20%..180%
@@ -50,7 +50,7 @@ op6.decay = 0.35s
 op6.break = -60dB
 op6.sustain = -60dB
 op6.release = 0.175s
-level = 0dB
+level = -5.2dB
 
 [reverb]
 mode = Plate

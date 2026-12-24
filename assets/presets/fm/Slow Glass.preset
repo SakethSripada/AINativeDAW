@@ -57,7 +57,7 @@ unisonDetune = 9ct
 connections = LFO 1 > op1.from2 12%, LFO 2 > op3.from4 14%
 lfo1.rate = 0.13Hz
 lfo2.rate = 0.19Hz
-level = 0dB
+level = -10.2dB
 
 [reverb]
 mode = Ambient

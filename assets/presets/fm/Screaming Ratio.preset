@@ -1,6 +1,6 @@
 chain
 category = lead sync
-character = bright hard digital
+character = hard digital detuned
 genres = trance hyperpop
 macro1 = Tone: fm.brightness 20%..155%
 macro3 = Shape: fm.op2.attack 0.02s..1.6s
@@ -35,7 +35,7 @@ glideTime = 60ms
 unison = 3
 unisonDetune = 9ct
 unisonSpread = 50%
-level = 0dB
+level = -6.6dB
 
 [reverb]
 mode = Plate

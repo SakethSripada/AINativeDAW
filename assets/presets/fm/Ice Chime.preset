@@ -38,7 +38,7 @@ op4.decay = 0.25s
 op4.break = -60dB
 op4.sustain = -60dB
 op4.release = 0.125s
-level = 0dB
+level = -1.3dB
 
 [reverb]
 mode = Plate

@@ -22,6 +22,7 @@ void Voice::start (const Note& note, double startPitch, std::uint64_t randomSeed
     random = Random (randomSeed);
     isNew = needsTick = true;
     mustRetrigger = mustRelease = mustMove = isResting = false;
+    leftOver = 1;
     planned = remaining = 0;
     targetPitchInSemitones = startPitch;
     glide.jumpTo (startPitch);
@@ -312,7 +313,11 @@ void Voice::tick (const VoiceContext& c, int samplesToSharedTick)
 
     const double pitch = glide.valueAfter (planned) + (double) (c.bendSemitones + heard.bend + destinations[d::pitch]);
     sound->setTarget (c, { destinations, pitch, planned, wasNew, hasArrived, random, velocity });
-    isResting = envelopes[0].hasEnded (*envelopeSettings[0]) || sound->isSilent();
+
+    // When the sound ends by itself, the filters and the DC blocker still give out what they hold.
+    constexpr float inaudible = 2.0e-5f;
+    isResting = envelopes[0].hasEnded (*envelopeSettings[0]) || (sound->isSilent() && leftOver < inaudible);
+    leftOver = 0;
     updateFilters (c, hasArrived);
 }
 
@@ -372,7 +377,7 @@ void Voice::finishPiece (int samples)
 
     sound->finishPiece (samples);
 
-    if (fade.isFinished() || ! envelopes[0].isActive() || (state == State::released && isResting && sound->isSilent()))
+    if (fade.isFinished() || ! envelopes[0].isActive() || (state == State::released && sound->isSilent() && isResting))
         kill();
 }
 
@@ -380,6 +385,8 @@ void Voice::mix (const VoiceContext& c, StereoPiece& input, StereoPiece& output,
 {
     dcBlocker.process (input.left, input.right, samples * c.oversampling);
 
+    for (int i = 0; i < samples * c.oversampling; ++i)
+        leftOver = std::max ({ leftOver, std::abs (input.left[i]), std::abs (input.right[i]) });
 
     float envelope[samplesPerTick + 1];
     envelopes[0].render (envelope, samples, *envelopeSettings[0]);

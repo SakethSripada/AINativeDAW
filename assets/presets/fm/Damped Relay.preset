@@ -28,7 +28,7 @@ op3.release = 0.025s
 filter1.on = On
 filter1.cutoff = 1400Hz
 filter1.keyTracking = 50%
-level = 0dB
+level = 4.9dB
 
 [delay]
 mix = 16%

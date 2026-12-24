@@ -3,8 +3,8 @@ category = lead distorted
 character = dirty hard noisy
 genres = rage dubstep
 macro1 = Tone: fm.brightness 25%..150%
-macro4 = Space: reverb.mix 0%..38.8%
-macro5 = Dirt: saturator.drive 2dB..22dB
+macro4 = Space: reverb.mix 0%..52%
+macro5 = Dirt: saturator.drive 0dB..28dB
 
 [fm]
 op1.attack = 0.003s
@@ -40,12 +40,12 @@ op4.release = 0.08s
 op4.from2 = 39.9%
 mode = Legato
 glideTime = 70ms
-level = 0dB
+level = -8.2dB
 
 [saturator]
 drive = 12dB
 
 [reverb]
-mode = Room
-decay = 0.9s
-mix = 14%
+mode = Plate
+decay = 1.8s
+mix = 20%

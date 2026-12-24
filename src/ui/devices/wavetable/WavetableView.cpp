@@ -1,4 +1,5 @@
 #include "WavetableView.h"
+#include "dsp/devices/wavetable/Parameters.h"
 
 namespace daw::ui
 {

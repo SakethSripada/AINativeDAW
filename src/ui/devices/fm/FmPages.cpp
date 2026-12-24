@@ -1,6 +1,7 @@
 #include "FmPages.h"
 #include "AlgorithmDisplay.h"
 #include "dsp/control/Envelope.h"
+#include "dsp/core/Random.h"
 #include "dsp/devices/fm/FmWaves.h"
 #include "ui/theme/Surface.h"
 
@@ -259,8 +260,8 @@ void OperatorPages::refresh()
         control (id ("ratio")).setVisible (! isFixed);
         control (id ("hertz")).setVisible (isFixed);
     }
-    setUsed (id ("pan"), value (id ("output")) > 0.0f);
-    setUsed (id ("route"), value (id ("output")) > 0.0f);
+    setUsed (id ("pan"), device.value (id ("output")) > 0.0f);
+    setUsed (id ("route"), device.value (id ("output")) > 0.0f);
 
     if (page == inputs)
         for (int by = 0; by < fm::numOperators; ++by)

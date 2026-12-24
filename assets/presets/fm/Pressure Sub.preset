@@ -22,7 +22,7 @@ op2.sustain = -8dB
 op2.release = 0.09s
 mode = Mono
 glideTime = 60ms
-level = 0dB
+level = -1.5dB
 
 [saturator]
 drive = 3dB

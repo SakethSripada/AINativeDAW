@@ -33,7 +33,7 @@ mode = Mono
 connections = LFO 1 > pitch 5st
 lfo1.rate = 1.7Hz
 lfo1.shape = Triangle
-level = 0dB
+level = -5.1dB
 
 [reverb]
 mode = Plate

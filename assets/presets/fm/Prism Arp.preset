@@ -7,7 +7,7 @@ macro3 = Shape: fm.times 35%..330%
 
 [fm]
 op1.output = 90%
-op1.decay = 0.42s
+op1.decay = 0.8s
 op1.break = -60dB
 op1.sustain = -60dB
 op1.release = 0.2s
@@ -43,7 +43,7 @@ op5.release = 0.15s
 unison = 4
 unisonDetune = 10ct
 unisonSpread = 90%
-level = 0dB
+level = -2.2dB
 
 [delay]
 mix = 24%

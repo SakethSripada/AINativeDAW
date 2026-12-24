@@ -25,7 +25,7 @@ op2.release = 0.3s
 op2.feedback = 45.5%
 op3.on = On
 op3.ratio = 2
-op3.detune = 5ct
+op3.detune = 3ct
 op3.output = 40%
 op3.randomPhase = 100%
 op3.attack = 0.2s
@@ -35,11 +35,11 @@ op3.sustain = 0dB
 op3.release = 0.3s
 op3.from2 = 23.6%
 unison = 5
-unisonDetune = 13ct
+unisonDetune = 10ct
 connections = LFO 1 > pitch 0.14st
 lfo1.rate = 5.4Hz
 lfo1.delay = 0.35s
-level = 0dB
+level = -10.7dB
 
 [reverb]
 mode = Hall

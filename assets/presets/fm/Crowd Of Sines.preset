@@ -56,7 +56,7 @@ unisonSpread = 100%
 connections = LFO 1 > pitch 0.12st
 lfo1.rate = 4.7Hz
 lfo1.delay = 0.4s
-level = 0dB
+level = -10dB
 
 [reverb]
 mode = Hall

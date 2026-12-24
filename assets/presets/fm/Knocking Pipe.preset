@@ -32,4 +32,4 @@ op4.break = -60dB
 op4.sustain = -60dB
 op4.release = 0.08s
 mode = Mono
-level = 0dB
+level = 3.9dB

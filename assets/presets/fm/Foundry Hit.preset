@@ -31,7 +31,7 @@ op3.decay = 0.08s
 op3.break = -60dB
 op3.sustain = -60dB
 op3.release = 0.04s
-level = 0dB
+level = 2.8dB
 
 [reverb]
 mode = Room

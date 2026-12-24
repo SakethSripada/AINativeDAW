@@ -47,7 +47,7 @@ connections = LFO 1 > op1.from2 18%
 lfo1.rate = 0.11Hz
 lfo1.shape = Smooth random
 unison = 2
-level = 0dB
+level = -3.2dB
 
 [reverb]
 mode = Ambient

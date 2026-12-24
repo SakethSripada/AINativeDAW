@@ -41,7 +41,7 @@ glideTime = 70ms
 connections = LFO 1 > op2.level -14dB
 lfo1.rate = 1.6Hz
 lfo1.shape = Triangle
-level = 0dB
+level = -6.7dB
 
 [reverb]
 mode = Plate

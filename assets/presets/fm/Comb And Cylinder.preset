@@ -3,7 +3,7 @@ category = bell music box
 character = clean short
 genres = lofi rnb
 note = C5
-macro1 = Tone: fm.op2.level -26dB..8dB, fm.op3.level -26dB..8dB, fm.brightness 30%..190%
+macro1 = Tone: fm.op2.level -26dB..6dB, fm.op3.level -26dB..6dB, fm.brightness 30%..190%
 macro3 = Shape: fm.times 35%..280%
 macro4 = Space: reverb.mix 0%..47.6%
 
@@ -48,7 +48,7 @@ op5.decay = 0.012s
 op5.break = -60dB
 op5.sustain = -60dB
 op5.release = 0.006s
-level = 0dB
+level = -2.9dB
 
 [reverb]
 mode = Room

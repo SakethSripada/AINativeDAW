@@ -8,14 +8,14 @@ macro3 = Shape: fm.times 25%..120%
 macro4 = Space: reverb.mix 0%..56.4%
 
 [fm]
-op1.offset = 0.8Hz
+op1.offset = 0.15Hz
 op1.attack = 0.02s
 op1.decay = 12s
 op1.break = -60dB
 op1.sustain = -60dB
 op1.release = 3s
 op2.on = On
-op2.offset = -0.9Hz
+op2.offset = -0.2Hz
 op2.output = 60%
 op2.attack = 0.02s
 op2.decay = 11s
@@ -58,7 +58,7 @@ op6.decay = 6s
 op6.break = -60dB
 op6.sustain = -60dB
 op6.release = 2.5s
-level = 0dB
+level = -8.8dB
 
 [reverb]
 mode = Ambient

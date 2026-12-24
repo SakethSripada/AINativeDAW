@@ -90,7 +90,7 @@ op8.decay = 1.8s
 op8.break = -60dB
 op8.sustain = -60dB
 op8.release = 1.5s
-level = 0dB
+level = -4.6dB
 
 [reverb]
 mode = Hall

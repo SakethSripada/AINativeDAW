@@ -42,7 +42,7 @@ op4.sustain = -60dB
 op4.release = 0.045s
 connections = Envelope 2 > op1.pitch 9st
 env2.decay = 0.03s
-level = 0dB
+level = 3.1dB
 
 [reverb]
 mode = Room

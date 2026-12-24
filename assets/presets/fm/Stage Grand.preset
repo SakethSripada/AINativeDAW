@@ -68,7 +68,7 @@ op7.slope = 4s
 op7.sustain = -60dB
 op7.release = 0.12s
 op7.from2 = 30.9%
-level = 0dB
+level = -8.1dB
 
 [reverb]
 mode = Room

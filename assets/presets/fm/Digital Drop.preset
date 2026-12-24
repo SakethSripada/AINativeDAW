@@ -33,7 +33,7 @@ op4.decay = 0.2s
 op4.break = -60dB
 op4.sustain = -60dB
 op4.release = 0.1s
-level = 0dB
+level = 2.1dB
 
 [delay]
 mix = 20%

@@ -56,7 +56,7 @@ unisonDetune = 11ct
 filter1.on = On
 filter1.type = Low pass 12
 filter1.cutoff = 2800Hz
-level = 0dB
+level = -12.1dB
 
 [reverb]
 mode = Hall

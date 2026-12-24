@@ -2,7 +2,7 @@ chain
 category = pluck mallet
 character = metallic bright
 genres = afro pop
-macro1 = Tone: fm.op3.level -26dB..8dB, fm.op4.level -26dB..8dB, fm.brightness 20%..200%
+macro1 = Tone: fm.op3.level -26dB..6dB, fm.op4.level -26dB..6dB, fm.brightness 20%..200%
 macro3 = Shape: fm.times 40%..300%
 macro4 = Space: reverb.mix 0%..52%
 
@@ -53,7 +53,7 @@ op6.decay = 0.7s
 op6.break = -60dB
 op6.sustain = -60dB
 op6.release = 0.4s
-level = 0dB
+level = -2.6dB
 
 [reverb]
 mode = Room
