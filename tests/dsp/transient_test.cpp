@@ -47,9 +47,9 @@ TEST_CASE ("transient: common checks", "[transient]")
     checkCommon (create);
     checkNoClicks (create);
 
-    const Setting shaping[] { { "attack", 60 }, { "sustain", 60 }, { "focus", P::highs }, { "softClip", 1 } };
+    const Setting shaping[] { { "attackAmount", 60 }, { "sustainAmount", 60 }, { "focus", P::highs }, { "softClip", 1 } };
     checkNoClicks (create, {}, shaping);
-    checkCommon (pinned (create, { { "attack", 100.0f }, { "sustain", 100.0f }, { "focus", (float) P::lows }, { "softClip", 1.0f } }));
+    checkCommon (pinned (create, { { "attackAmount", 100.0f }, { "sustainAmount", 100.0f }, { "focus", (float) P::lows }, { "softClip", 1.0f } }));
 
     for (float lookahead : { 0.0f, 1.0f })
         checkLatency (*preparedWith (create, { { "lookahead", lookahead } }));
@@ -66,8 +66,8 @@ TEST_CASE ("transient: leaves the sound alone when nothing is asked of it", "[tr
 
 TEST_CASE ("transient: attack and sustain each move their own part of a hit", "[transient]")
 {
-    const auto more = changeOf ({ { "attack", 100 } }), less = changeOf ({ { "attack", -100 } });
-    const auto longer = changeOf ({ { "sustain", 100 } }), shorter = changeOf ({ { "sustain", -100 } });
+    const auto more = changeOf ({ { "attackAmount", 100 } }), less = changeOf ({ { "attackAmount", -100 } });
+    const auto longer = changeOf ({ { "sustainAmount", 100 } }), shorter = changeOf ({ { "sustainAmount", -100 } });
     CHECK (more.start > 8);
     CHECK (less.start < -7);
     CHECK (std::abs (more.ring) < 0.8);
@@ -83,7 +83,7 @@ TEST_CASE ("transient: a hit 20 dB quieter is shaped the same", "[transient]")
     const auto render = [] (float gain)
     {
         auto audio = snare (gain);
-        run (*preparedWith (create, { { "attack", 70 }, { "sustain", 50 } }), audio, 512);
+        run (*preparedWith (create, { { "attackAmount", 70 }, { "sustainAmount", 50 } }), audio, 512);
         return audio;
     };
     const auto loud = render (0.5f), quiet = render (0.05f);
@@ -96,7 +96,7 @@ TEST_CASE ("transient: a steady bass isn't distorted", "[transient]")
     constexpr std::size_t size = 65536;
     const auto bin = exactBin (55, 48000, size);
     auto audio = sine ((double) bin * 48000 / size, 0.5f, 48000, size * 3);
-    run (*preparedWith (create, { { "attack", 100 }, { "sustain", 100 } }), audio, 512);
+    run (*preparedWith (create, { { "attackAmount", 100 }, { "sustainAmount", 100 } }), audio, 512);
     CHECK (distortionDb (spectrumDb (audio.left.data() + 2 * size, size), bin) < -90);
 }
 
@@ -110,7 +110,7 @@ TEST_CASE ("transient: focus leaves the other band as it was", "[transient]")
     const auto lowTone = [&] (float focus)
     {
         auto audio = input;
-        run (*preparedWith (create, { { "attack", 100 }, { "focus", focus }, { "split", 1000 } }), audio, 512);
+        run (*preparedWith (create, { { "attackAmount", 100 }, { "focus", focus }, { "split", 1000 } }), audio, 512);
         return Spectrum (audio.left, 48000, 30000).worstSpurDb (80, 60, 300);
     };
     CHECK (lowTone (P::highs) < -60);
@@ -120,8 +120,8 @@ TEST_CASE ("transient: focus leaves the other band as it was", "[transient]")
 TEST_CASE ("transient: soft clip rounds off boosted hits", "[transient]")
 {
     auto audio = snare (1.0f), open = audio;
-    run (*preparedWith (create, { { "attack", 100 }, { "softClip", 1 } }), audio, 512);
-    run (*preparedWith (create, { { "attack", 100 } }), open, 512);
+    run (*preparedWith (create, { { "attackAmount", 100 }, { "softClip", 1 } }), audio, 512);
+    run (*preparedWith (create, { { "attackAmount", 100 } }), open, 512);
     const auto peak = [] (const Stereo& s) { return *std::max_element (s.left.begin(), s.left.end()); };
     CHECK (peak (open) > 4);
     CHECK (peak (audio) < 1.5f);                // the filters let the hiss swing over a little
@@ -129,6 +129,6 @@ TEST_CASE ("transient: soft clip rounds off boosted hits", "[transient]")
 
 TEST_CASE ("transient: costs little", "[transient][.cost]")
 {
-    WARN ("transient " << 100 * costOf (*preparedWith (create, { { "attack", 50 } })) << " %, with clip "
-          << 100 * costOf (*preparedWith (create, { { "attack", 50 }, { "softClip", 1 } })) << " %");
+    WARN ("transient " << 100 * costOf (*preparedWith (create, { { "attackAmount", 50 } })) << " %, with clip "
+          << 100 * costOf (*preparedWith (create, { { "attackAmount", 50 }, { "softClip", 1 } })) << " %");
 }

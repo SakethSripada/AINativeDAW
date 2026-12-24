@@ -15,11 +15,11 @@ struct TransientParameters
 
     static constexpr ParameterInfo table[]
     {
-        { "attack", "Attack", -100, 100, 0, Unit::percent, Scale::linear, {},
+        { "attackAmount", "Attack", -100, 100, 0, Unit::percent, Scale::linear, {},
           "Up makes the start of each hit stand out, down softens it. It works the same on quiet and loud hits." },
-        { "sustain", "Sustain", -100, 100, 0, Unit::percent, Scale::linear, {},
+        { "sustainAmount", "Sustain", -100, 100, 0, Unit::percent, Scale::linear, {},
           "Up lets each hit ring longer and brings out the room, down makes it short and dry." },
-        { "speed", "Speed", 0.25f, 4, 1, Unit::ratio, Scale::logarithmic, {},
+        { "speed", "Speed", 0.25f, 4, 1, Unit::none, Scale::logarithmic, {},
           "Higher suits short, fast hits. Lower takes in longer attacks such as strings or bass." },
         common::choice ("focus", "Focus", focuses, everything,
                         "Which part of the sound is shaped. The rest passes unchanged, so a snare can snap without its body moving."),

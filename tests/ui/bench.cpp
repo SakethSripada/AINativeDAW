@@ -293,6 +293,10 @@ std::string settingsFor (const std::string& device)
                                       "d.mod1.source = 'Envelope 2'\nd.mod1.target = 'Filter 1 cutoff'\nd.mod1.amount = 40\n";
     if (device == "sampler" || device == "slicer") return "d.sample = '" + drumLoop().getFullPathName().toStdString() + "'\n";
     if (device == "timegate") return "d.pattern = 24\n";
+    if (device == "multiband") return "d.b1.ratio = 4\nd.b2.threshold = -36\nd.b2.lowRatio = 3\nd.b3.ratio = 6\n";
+    if (device == "gate") return "d.threshold = -18\n";
+    if (device == "transient") return "d.attackAmount = 60\nd.sustainAmount = -50\n";
+    if (device == "clipper") return "d.input = 6\nd.ceiling = -3\n";
     if (device == "saturator") return "d.drive = 14\nd.curve = 'Tube'\n";
     return {};
 }
@@ -305,6 +309,33 @@ void save (juce::Component& c, const juce::File& file, float scale = 2.0f)
     juce::FileOutputStream out (file);
     juce::PNGImageFormat().writeImageToStream (painter.image, out);
     std::cout << file.getFullPathName() << "\n";
+}
+
+/** Sends drums through an effect, so that its drawings have something to show. */
+void playThrough (const ui::ShownDevice& shown, juce::Random& random, int position)
+{
+    auto& processor = *shown.processor<dsp::Processor>();
+    if (processor.isInstrument()) return;
+
+    if (position == 0)
+    {
+        // Nothing has prepared the device, because no sound card is running.
+        for (int i = 0; i < shown.numParameters(); ++i) processor.setParameter ((std::size_t) i, shown.value (i));
+        processor.prepare ({ 48000.0, 1200 });
+        processor.reset();
+    }
+
+    std::array<float, 1200> left {};
+    for (int i = 0; i < (int) left.size(); ++i)
+    {
+        const int since = (position + i) % 12000;
+        const bool isKick = (position + i) / 12000 % 2 == 0;
+        left[(std::size_t) i] = std::exp (-(float) since / 2500.0f) * (isKick ? 0.9f * std::sin (0.009f * (float) since) : 0.7f * random.nextFloat() - 0.35f);
+    }
+
+    auto right = left;
+    dsp::Block block { .left = left.data(), .right = right.data(), .numSamples = (int) left.size() };
+    processor.process (block);
 }
 
 /** Every built-in device on a track of its own, in the dock. */
@@ -327,13 +358,19 @@ int saveDeviceShots (UiFixture& ui, const juce::File& folder)
 
         // Views that aren't on a screen are never told to refresh.
         auto* panel = dynamic_cast<ui::DevicesView&> (*view.editors().currentPane()).panel (made->bindings.at ("d").number);
-        for (int i = 0; i < 40; ++i)
+        ui::ShownDevice shown (w, made->bindings.at ("d").number);
+        juce::Random random (3);
+        w.transport.play();
+        for (int i = 0; i < 120; ++i)
         {
+            playThrough (shown, random, i * 1200);
             panel->refresh();
-            juce::Thread::sleep (5);
+            juce::Thread::sleep (2);
             while (juce::detail::dispatchNextMessageOnSystemQueue (true)) {}
         }
         save (view.editors(), folder.getChildFile ("device-" + id + ".png"));
+        save (view.editors(), folder.getChildFile ("device-" + id + "-small.png"), 1.0f);
+        w.transport.stop();
     }
 
     return 0;

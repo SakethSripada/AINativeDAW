@@ -6,8 +6,10 @@
 #include "ui/devices/GenericView.h"
 #include "ui/devices/ParameterText.h"
 #include "ui/devices/displays/LevelHistory.h"
+#include "ui/devices/displays/WaveHistory.h"
 #include "ui/devices/eq/EqGraph.h"
 #include "ui/devices/views/LevelViews.h"
+#include "ui/devices/views/MultibandView.h"
 #include "ui/devices/views/SlicerView.h"
 #include "ui/devices/views/TimeGateView.h"
 #include "ui/devices/wavetable/WavetableView.h"
@@ -114,7 +116,7 @@ TEST_CASE_METHOD (Equaliser, "the wheel over a band changes its Q", "[ui][device
 //==============================================================================
 TEST_CASE ("every built-in device has a view whose controls keep inside it", "[ui][devices]")
 {
-    for (const char* type : { "eq", "sampler", "bass808", "compressor", "drum", "wavetable", "reverb", "delay", "filter", "timegate", "slicer", "limiter", "saturator", "utility" })
+    for (const char* type : { "eq", "sampler", "bass808", "compressor", "multiband", "gate", "transient", "deesser", "clipper", "drum", "wavetable", "reverb", "delay", "filter", "timegate", "slicer", "limiter", "saturator", "utility" })
     {
         INFO (type);
         Rack rack ("device.add(a, '" + std::string (type) + "')");
@@ -313,6 +315,70 @@ TEST_CASE ("the compressor and limiter show how much they take away", "[ui][devi
         history.refresh();
         CHECK (history.reduction() > 3.0f);
     }
+}
+
+/** Plays a steady tone through a device, which nothing has prepared without a sound card. */
+static void playTone (ShownDevice& shown, float amplitude, const std::function<void()>& afterEachBlock)
+{
+    auto& processor = *shown.processor<dsp::Processor>();
+    for (int i = 0; i < shown.numParameters(); ++i) processor.setParameter ((std::size_t) i, shown.value (i));
+    processor.prepare ({ 48000.0, 512 });
+    processor.reset();
+    std::vector<float> left (512), right (512);
+    for (int i = 0; i < 100; ++i)
+    {
+        for (std::size_t n = 0; n < left.size(); ++n) left[n] = right[n] = amplitude * std::sin (0.05f * (float) (n + (std::size_t) i * 512));
+        dsp::Block block { .left = left.data(), .right = right.data(), .numSamples = 512 };
+        processor.process (block);
+        afterEachBlock();
+    }
+}
+
+TEST_CASE ("the waves of a device show how it changed them", "[ui][devices]")
+{
+    for (const auto& [settings, expected] : { std::pair { "d = device.add(a, 'gate')\nd.threshold = -10\nd.range = 20", -20.0f },
+                                              std::pair { "d = device.add(a, 'clipper')\nd.input = 12\nd.ceiling = -6\nd.knee = 0", -6.0f } })
+    {
+        INFO (settings);
+        Rack rack (settings);
+        ShownDevice shown (rack.view->state(), 1);
+        auto& waves = *UiFixture::find<WaveHistory> (rack.body (1));
+        waves.refresh();
+        playTone (shown, 0.25f, [&] { waves.refresh(); });
+        CHECK (waves.change() == Approx (expected).margin (0.3));
+
+        // The device stops sending when nobody looks.
+        auto& tap = shown.processor<dsp::HasWaves>()->waveTap();
+        CHECK (tap.isActive());
+        rack.view->editors().show (Editor::mixer);
+        rack.view->state().selectTrack (2);
+        rack.view->editors().show (Editor::devices);
+        rack.frame();
+        CHECK_FALSE (tap.isActive());
+    }
+}
+
+TEST_CASE ("a press on a band shows its settings, and drags move thresholds and splits", "[ui][devices]")
+{
+    Rack rack ("device.add(a, 'multiband')");
+    auto& graph = *UiFixture::find<MultibandGraph> (rack.body (1));
+    graph.refresh();
+    const auto width = (float) graph.getWidth(), height = (float) graph.getHeight();
+    const FrequencyAxis axis { width };
+    CHECK (graph.currentBand() == 1);
+
+    const auto at = [] (float x, float y) { return juce::Point<float> (x, y).roundToInt(); };
+
+    UiFixture::click (graph, at (axis.xOf (8000), height * 0.8f));
+    CHECK (graph.currentBand() == 2);
+    rack.frame();
+
+    const float middle = 0.5f * (axis.xOf (2500) + width);
+    UiFixture::drag (graph, at (middle, 24.0f / 80.0f * height), at (middle, 40.0f / 80.0f * height));
+    CHECK (rack.value (1, "b3.threshold") == Approx (-40).margin (0.6));
+
+    UiFixture::drag (graph, at (axis.xOf (2500), height * 0.9f), at (axis.xOf (5000), height * 0.9f));
+    CHECK (rack.value (1, "split2") == Approx (5000).epsilon (0.03));
 }
 
 TEST_CASE ("a preset is loaded as one undo step", "[ui][devices]")

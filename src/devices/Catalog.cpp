@@ -1,16 +1,21 @@
 #include "Catalog.h"
 #include "dsp/devices/bass808/Bass808.h"
+#include "dsp/devices/clipper/ClipperDevice.h"
 #include "dsp/devices/compressor/CompressorDevice.h"
 #include "dsp/devices/delay/DelayDevice.h"
+#include "dsp/devices/deesser/DeesserDevice.h"
 #include "dsp/devices/drum/DrumDevice.h"
 #include "dsp/devices/eq/EqDevice.h"
 #include "dsp/devices/filter/FilterDevice.h"
+#include "dsp/devices/gate/GateDevice.h"
 #include "dsp/devices/limiter/LimiterDevice.h"
+#include "dsp/devices/multiband/MultibandDevice.h"
 #include "dsp/devices/reverb/ReverbDevice.h"
 #include "dsp/devices/sampler/Sampler.h"
 #include "dsp/devices/saturator/SaturatorDevice.h"
 #include "dsp/devices/slicer/Slicer.h"
 #include "dsp/devices/timegate/TimeGateDevice.h"
+#include "dsp/devices/transient/TransientDevice.h"
 #include "dsp/devices/utility/UtilityDevice.h"
 #include "dsp/devices/wavetable/WavetableDevice.h"
 
@@ -50,6 +55,11 @@ std::vector<DeviceType>& types()
         { "eq", "Parametric EQ", "Shapes tone with up to 24 bands, which can also react to level", make<dsp::EqDevice>, "eq and filter", "equalizer tone low cut high shelf" },
         { "compressor", "Compressor", "Evens out level, adds punch or glue, or ducks to a sidechain", make<dsp::CompressorDevice>, "dynamics", "glue punch sidechain ducking pump" },
         { "limiter", "Limiter", "Raises loudness while keeping peaks under a ceiling", make<dsp::LimiterDevice>, "dynamics", "loudness master maximizer brickwall" },
+        { "multiband", "Multiband", "Evens out lows, mids and highs separately, or lifts quiet detail in each", make<dsp::MultibandDevice>, "dynamics", "multiband compressor upward loud master" },
+        { "gate", "Gate", "Mutes what is quieter than a threshold, expands, or opens to notes", make<dsp::GateDevice>, "dynamics", "noise gate expander ducker trance" },
+        { "transient", "Transient Shaper", "Gives hits more or less attack and ring, however loud they are", make<dsp::TransientDevice>, "dynamics", "punch attack sustain snap drums designer" },
+        { "deesser", "De-esser", "Turns down S sounds and leaves the rest of the voice alone", make<dsp::DeesserDevice>, "dynamics", "vocal sibilance hiss harsh" },
+        { "clipper", "Clipper", "Cuts peaks off at a ceiling, for loud drums, 808s and masters", make<dsp::ClipperDevice>, "dynamics", "hard clip soft clip loudness drums master" },
         { "saturator", "Saturator", "Adds warmth, harmonics or heavy distortion", make<dsp::SaturatorDevice>, "distortion", "overdrive fuzz tube tape warmth" },
         { "filter", "Filter", "Low-pass, high-pass, comb and vowel filters that can move by themselves", make<dsp::FilterDevice>, "eq and filter", "lowpass highpass wah vowel sweep" },
         { "delay", "Delay", "Stereo, ping-pong and mid/side echoes in time with the song", make<dsp::DelayDevice>, "space", "echo dub ping-pong" },

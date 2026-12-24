@@ -318,3 +318,22 @@ TEST_CASE_METHOD (Fixture, "ten thousand random notes with seeks and switches le
         if (! isPlain) stop ({ &instrument });
     }
 }
+
+TEST_CASE_METHOD (Fixture, "a gate behind an instrument opens for as long as its notes are held", "[devices]")
+{
+    REQUIRE (session.run ("a = track.add('A')\ndevice.add(a, 'bass808')\ng = device.add(a, 'gate')\ng.trigger = 'Notes'\ng.release = 5\ng.hold = 0", {}));
+    auto& bass = device (1);
+    auto& gate = device (2);
+    start ({ &bass, &gate });
+    const auto level = [&] { return audio.getMagnitude (0, 512); };
+
+    on (36);
+    for (int i = 0; i < 20; ++i) { play ({ &bass, &gate }); midi.clear(); }
+    CHECK (level() > 0.05f);
+
+    // The 808 rings on after its key, and only the gate can end that.
+    off (36);
+    for (int i = 0; i < 20; ++i) { play ({ &bass, &gate }); midi.clear(); }
+    CHECK (level() < 0.001f);
+    stop ({ &bass, &gate });
+}

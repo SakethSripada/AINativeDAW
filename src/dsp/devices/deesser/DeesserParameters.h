@@ -15,6 +15,15 @@ struct DeesserParameters
     static constexpr std::string_view lookaheads[] { "Off", "1 ms", "2 ms", "5 ms", "10 ms", "15 ms" };
     static constexpr double lookaheadSeconds[] { 0, 0.001, 0.002, 0.005, 0.01, 0.015 };
 
+    // A shelf does half its work at its corner, so this puts nearly all of it where the hiss begins.
+    static constexpr double shelfCorner = 0.7;
+
+    // A bell does half its work at its edges, so it has to be wider than the hiss.
+    static constexpr double bandWidth = 2.2;
+
+    /** High stays at least this far above Low. */
+    static constexpr float narrowest = 1.2f;
+
     static constexpr ParameterInfo table[]
     {
         common::choice ("mode", "Mode", modes, shelf,

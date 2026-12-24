@@ -17,12 +17,6 @@ constexpr MeterInfo meterTable[]
 constexpr double noisePower = 2.0e-7, soundPower = 2.0e-6;
 constexpr double quietest = 1.0e-12;
 
-// A shelf does half its work at its corner, so this puts nearly all of it where the hiss begins.
-constexpr double shelfCorner = 0.7;
-
-// A bell does half its work at its edges, so it has to be wider than the hiss.
-constexpr double bandWidth = 2.2;
-
 double prewarped (double hz, double sampleRate)     { return fastTanPi (std::min (0.45, hz / sampleRate)); }
 
 // Shelf and bell with the gain a², flat and exactly transparent at a = 1.
@@ -111,7 +105,7 @@ void DeesserDevice::setParameter (std::size_t index, float value)
 void DeesserDevice::applyParameters()
 {
     using P = Parameters;
-    const float low = values[P::low], high = std::max (values[P::high], low * 1.2f);
+    const float low = values[P::low], high = std::max (values[P::high], low * P::narrowest);
     threshold.setTarget (values[P::threshold]);
     range.setTarget (values[P::range]);
     listen.setTarget (values[P::listen]);
@@ -151,9 +145,9 @@ void DeesserDevice::updateFilters (double db)
     if (lowHz.isMoving() || highHz.isMoving() || shelfG == 0.0)
     {
         const double low = lowHz.next(), high = highHz.next();
-        shelfG = prewarped (low * shelfCorner, sampleRate);
+        shelfG = prewarped (low * Parameters::shelfCorner, sampleRate);
         bandG = prewarped (std::sqrt (low * high), sampleRate);
-        bandK = bandWidth * (high - low) / std::sqrt (low * high);
+        bandK = Parameters::bandWidth * (high - low) / std::sqrt (low * high);
     }
 
     // Each takes its share of the reduction. A filter without one passes the sound as it is, whatever
