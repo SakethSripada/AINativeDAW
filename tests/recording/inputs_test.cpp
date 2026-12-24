@@ -8,10 +8,10 @@ namespace
 /** A sound card with a microphone that needs no hardware. */
 struct Card final : juce::AudioIODevice
 {
-    explicit Card (const juce::String& name) : AudioIODevice (name, "Pretend") {}
+    Card (const juce::String& name, bool canRecord) : AudioIODevice (name, "Pretend"), records (canRecord) {}
 
     juce::StringArray getOutputChannelNames() override                  { return { "Left", "Right" }; }
-    juce::StringArray getInputChannelNames() override                   { return { "Input 1" }; }
+    juce::StringArray getInputChannelNames() override                   { return records ? juce::StringArray { "Input 1" } : juce::StringArray(); }
     juce::Array<double> getAvailableSampleRates() override              { return { 44100.0 }; }
     juce::Array<int> getAvailableBufferSizes() override                 { return { 512 }; }
     int getDefaultBufferSize() override                                 { return 512; }
@@ -32,6 +32,7 @@ struct Card final : juce::AudioIODevice
 
     juce::BigInteger inputs, outputs;
     juce::AudioIODeviceCallback* callback = nullptr;
+    const bool records;
     bool opened = false;
 };
 
@@ -44,7 +45,7 @@ struct Cards final : juce::AudioIODeviceType
     int getDefaultDeviceIndex (bool) const override                     { return 0; }
     int getIndexOfDevice (juce::AudioIODevice* d, bool) const override  { return d != nullptr ? 0 : -1; }
     bool hasSeparateInputsAndOutputs() const override                   { return true; }
-    juce::AudioIODevice* createDevice (const juce::String& out, const juce::String& in) override { return new Card (out.isNotEmpty() ? out : in); }
+    juce::AudioIODevice* createDevice (const juce::String& out, const juce::String& in) override { return new Card (out.isNotEmpty() ? out : in, in.isNotEmpty()); }
 };
 }
 
