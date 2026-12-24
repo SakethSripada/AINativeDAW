@@ -1,0 +1,32 @@
+{
+  "name": "Pianos",
+  "version": "1",
+  "sources": {
+    "grand": {
+      "repository": "sgossner/VCSL", "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", "licence": "CC0-1.0", "licenceFile": "LICENSE",
+      "work": "Versilian Community Sample Library, Steinway model B grand piano", "author": "Versilian Studios and contributors"
+    },
+    "electric": {
+      "repository": "sfzinstruments/jlearman.jRhodes3d", "commit": "4508215a0ec6613a2af19d6f4dc7b329e0e7bba0", "licence": "CC-BY-4.0", "licenceFile": "LICENSE",
+      "work": "jRhodes3d - https://github.com/sfzinstruments/jlearman.jRhodes3d", "author": "Jeff Learman"
+    }
+  },
+  "sounds": [
+    {
+      "name": "Concert Grand", "short": "grand", "category": "keys", "words": "acoustic piano grand close warm", "recipe": "multisample", "source": "grand",
+      "files": "Chordophones/Zithers/Grand Piano, Steinway B/NoSus/JHPiano_NoSus_Close_(?P<note>[A-G]#?\\d)_vl(?P<layer>[234])_rr1\\.wav",
+      "layers": ["2", "3", "4"], "limits": [58, 96], "reach": [1, 2], "longest": 16, "isStretched": true,
+      "settings": "amp_veltrack=72 ampeg_release=0.35 ampeg_attack=0.001",
+      "release": {
+        "name": "Key noise", "start": 64, "volume": 0, "layers": ["2", "3", "4"], "limits": [58, 96], "reach": [1, 6],
+        "files": "Chordophones/Zithers/Grand Piano, Steinway B/Rel/JHPiano_NoSusRel_Close_(?P<note>[A-G]#?\\d)_vl(?P<layer>[234])_rr1\\.wav"
+      }
+    },
+    {
+      "name": "Electric Piano", "short": "electric", "category": "keys", "words": "tine suitcase soul rnb lofi neo soul", "recipe": "multisample", "source": "electric",
+      "files": "jRhodes3d-mono/A_(?P<key>\\d+)__[A-G]#?\\d_(?P<layer>[1-5])\\.flac",
+      "layers": ["5", "4", "3", "2", "1"], "limits": [40, 66, 90, 113], "reach": [5, 5], "longest": 20,
+      "settings": "amp_veltrack=72 ampeg_release=0.3 ampeg_attack=0.001"
+    }
+  ]
+}

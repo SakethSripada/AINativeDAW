@@ -20,6 +20,10 @@ endif()
 include(cmake/Dependencies.cmake)
 add_subdirectory(src)
 
+if(NOT DAW_DSP_ONLY)
+    add_subdirectory(tools/sounds)
+endif()
+
 if(DAW_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
