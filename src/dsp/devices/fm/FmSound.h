@@ -51,9 +51,10 @@ public:
     void release() override;
     void setTarget (const VoiceContext&, const Target&) override;
     void render (const VoiceContext&, VoiceBuffers&, int samples) override;
-    void finishPiece (int) override             {}
+    void finishPiece (int samples) override;
     void stop() override                        {}
-    bool isSilent() const override              { return hasEnded; }
+    bool isSilent() const override              { return isQuiet; }
+    bool hasEnded() const override              { return isOver; }
     float level() const override;
 
 private:
@@ -83,29 +84,37 @@ private:
     };
 
     // Where everything should be (FmSound.cpp)
+    void moveRamps();
     void updateUnison (const VoiceContext&, const Target&, float largestStep);
     void updateOperator (const VoiceContext&, const Target&, int index, float largestStep);
     void updateEnvelope (const VoiceContext&, const Target&, int index, bool isFirst);
     void updateModulation (const VoiceContext&, const Target&);
-    void updateWave (const VoiceContext&, int index, double width, int samples, float largestStep, bool isFirst);
+    void updateWave (int index, double width, double limit, int samples, float largestStep, bool isFirst);
     void startPhases (const VoiceContext&, double noteHz, Random&);
     float peakOf (const Operator&) const;
 
     void updateGraph();
+
+    // Keeping it clean (FmBandwidth.cpp)
     double limitFor (const VoiceContext&, int index) const;
 
-    /** Holds back modulation whose sidebands would fold back into what one hears. Returns how far up the
-        spectrum of each operator reaches, in Hz. */
-    std::array<double, numOperators> limitModulation (const VoiceContext&, bool isFirst);
+    /** How far up the spectrum of a pure sine in place of each operator would reach, and the most that its
+        waveform may add to that, both in Hz. */
+    struct Bandwidths
+    {
+        std::array<double, numOperators> widths, limits;
+    };
+
+    /** Holds back modulation whose sidebands would fold back into what one hears. */
+    Bandwidths limitModulation (const VoiceContext&, bool isFirst);
 
     // Making it (FmRender.cpp)
-    void renderAmplitude (int index, int samples, int oversampling);
+    void renderAmplitude (int index, int samples);
     const float* renderOffset (int index, int copy, std::uint8_t inputs, int voiceSamples);
     void renderSingle (int index, int voiceSamples);
     void addNoise (int index, int voiceSamples);
     void renderLoop (const Graph::Step&, int voiceSamples);
     void addToBuses (int index, VoiceBuffers&, int voiceSamples);
-    void moveOn (int index, int voiceSamples);
 
     /** Nothing can modulate it then. */
     bool isNoise (int index) const              { return shared.operators[(std::size_t) index].wave == wave::noise || ! operators[(std::size_t) index].noiseShare.isOff(); }
@@ -116,9 +125,11 @@ private:
     std::array<Operator, numOperators> operators;
     std::array<std::array<Ramp, numOperators>, numOperators> modulation;    // [to][by], in cycles
     Graph::Inputs inputs {};
-    std::uint8_t heard = 0;
+    std::uint8_t heard = 0, wasHeard = 0;       // now, and at any time in this note
     Graph graph;
-    bool hasEnded = false, mustRetrigger = false, mustRelease = false, isReleased = false;
+    int played = 0, oversampling = 1;           // of the current ramps, in the voices' samples
+    bool wasRendered = false, isQuiet = false, isOver = false;
+    bool mustRetrigger = false, mustRelease = false, isReleased = false;
 
     UnisonLayout layout;
     UnisonSpread spread;

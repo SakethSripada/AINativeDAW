@@ -9,7 +9,7 @@ int roundedUp (int samples)         { return (samples + 7) & ~7; }
 }
 
 /** The envelope and the level of an operator at every sample of the piece. */
-void FmSound::renderAmplitude (int index, int samples, int oversampling)
+void FmSound::renderAmplitude (int index, int samples)
 {
     auto& o = operators[(std::size_t) index];
     auto& out = shared.scratch.amplitude[(std::size_t) index];
@@ -29,7 +29,10 @@ void FmSound::renderAmplitude (int index, int samples, int oversampling)
         }
 
     for (int i = 0; i < voiceSamples; ++i)
-        out[i] *= (o.gain.value + o.gain.step * (float) i) * (o.power.ramp.value + o.power.ramp.step * (float) i);
+    {
+        const auto at = (float) (played + i);
+        out[i] *= (o.gain.value + o.gain.step * at) * (o.power.ramp.value + o.power.ramp.step * at);
+    }
 
     std::fill (out + voiceSamples, out + roundedUp (voiceSamples), 0.0f);
 }
@@ -59,7 +62,7 @@ const float* FmSound::renderOffset (int index, int copy, std::uint8_t by, int vo
             signal = late;
         }
 
-        shared.kernels.mixIn (sum, signal, depth.value, depth.step, voiceSamples);
+        shared.kernels.mixIn (sum, signal, depth.value, depth.step, played, voiceSamples);
     }
 
     return sum;
@@ -74,7 +77,7 @@ void FmSound::renderSingle (int index, int voiceSamples)
     for (int copy = 0; copy < numCopies; ++copy)
     {
         const auto c = (std::size_t) copy;
-        shared.kernels.pass ({ o.phase[c], o.increment[c], o.incrementStep[c], &o.wave, renderOffset (index, copy, inputs[(std::size_t) index], voiceSamples), output[c], voiceSamples });
+        shared.kernels.pass ({ o.phase[c], o.increment[c], o.incrementStep[c], &o.wave, renderOffset (index, copy, inputs[(std::size_t) index], voiceSamples), output[c], played, voiceSamples });
     }
 
     if (! o.noiseShare.isOff()) addNoise (index, voiceSamples);
@@ -93,7 +96,7 @@ void FmSound::addNoise (int index, int voiceSamples)
 
     for (int n = 0; n < voiceSamples; ++n)
     {
-        const float hiss = o.noise[0] + (o.noise[1] - o.noise[0]) * (float) o.noisePosition, share = part.value + part.step * (float) n;
+        const float hiss = o.noise[0] + (o.noise[1] - o.noise[0]) * (float) o.noisePosition, share = part.value + part.step * (float) (played + n);
         for (std::size_t c = 0; c < (std::size_t) numCopies; ++c) output[c][n] += (hiss - output[c][n]) * share;
 
         const double cycles = (double) (std::int32_t) (o.increment[0] + (std::uint32_t) n * (std::uint32_t) o.incrementStep[0]) * 0x1p-32;
@@ -112,6 +115,7 @@ void FmSound::renderLoop (const Graph::Step& step, int voiceSamples)
     OperatorLoop loop;
     loop.numActive = step.numMembers;
     loop.numCopies = numCopies;
+    loop.first = played;
     loop.numSamples = voiceSamples;
 
     std::uint8_t members = 0;
@@ -160,8 +164,8 @@ void FmSound::addToBuses (int index, VoiceBuffers& buffers, int voiceSamples)
 
     for (std::size_t c = 0; c < (std::size_t) numCopies; ++c)
     {
-        shared.kernels.mixIn (left, signals[c], copyLeft[c].value, copyLeft[c].step, voiceSamples);
-        shared.kernels.mixIn (right, signals[c], copyRight[c].value, copyRight[c].step, voiceSamples);
+        shared.kernels.mixIn (left, signals[c], copyLeft[c].value, copyLeft[c].step, played, voiceSamples);
+        shared.kernels.mixIn (right, signals[c], copyRight[c].value, copyRight[c].step, played, voiceSamples);
     }
 
     for (std::size_t b = 0; b < numBuses; ++b)
@@ -171,29 +175,33 @@ void FmSound::addToBuses (int index, VoiceBuffers& buffers, int voiceSamples)
 
         for (int n = 0; n < voiceSamples; ++n)
         {
-            const float at = (float) n, part = share.value + share.step * at;
+            const float at = (float) (played + n), part = share.value + share.step * at;
             buffers.buses[b].left[n] += left[n] * part * (o.left.value + o.left.step * at);
             buffers.buses[b].right[n] += right[n] * part * (o.right.value + o.right.step * at);
         }
     }
 }
 
-/** The state of an operator after the piece. */
-void FmSound::moveOn (int index, int voiceSamples)
+/** Time passes for those that weren't rendered too, so that they are where they should be when they are heard. */
+void FmSound::finishPiece (int samples)
 {
-    auto& o = operators[(std::size_t) index];
-    const auto n = (std::uint32_t) voiceSamples;
+    const auto n = (std::uint32_t) (samples * oversampling);
 
-    for (std::size_t c = 0; c < (std::size_t) numCopies; ++c)
+    for (auto& o : operators)
     {
-        const auto step = (std::uint32_t) o.incrementStep[c];
-        o.phase[c] += n * o.increment[c] + n * (n - 1) / 2 * step;
-        o.increment[c] += n * step;
+        if (! o.isAwake) continue;
+        if (! wasRendered) o.envelope.advance (samples, o.settings);
+
+        for (std::size_t c = 0; c < (std::size_t) numCopies; ++c)
+        {
+            const auto step = (std::uint32_t) o.incrementStep[c];
+            o.phase[c] += n * o.increment[c] + n * (n - 1) / 2 * step;
+            o.increment[c] += n * step;
+        }
     }
 
-    o.wave.share = std::min (1.0f, o.wave.share + o.wave.step * (float) voiceSamples);
-    for (auto* ramp : { &o.gain, &o.left, &o.right, &o.power.ramp, &o.noiseShare.ramp }) ramp->advance (voiceSamples);
-    for (auto& b : o.bus) b.ramp.advance (voiceSamples);
+    played += (int) n;
+    wasRendered = false;
 }
 
 void FmSound::render (const VoiceContext& c, VoiceBuffers& buffers, int samples)
@@ -202,7 +210,7 @@ void FmSound::render (const VoiceContext& c, VoiceBuffers& buffers, int samples)
 
     for (int i = 0; i < numOperators; ++i)
     {
-        if ((graph.needed & (1u << i)) != 0)            renderAmplitude (i, samples, c.oversampling);
+        if ((graph.needed & (1u << i)) != 0)            renderAmplitude (i, samples);
         else if (operators[(std::size_t) i].isAwake)    operators[(std::size_t) i].envelope.advance (samples, operators[(std::size_t) i].settings);
     }
 
@@ -225,14 +233,8 @@ void FmSound::render (const VoiceContext& c, VoiceBuffers& buffers, int samples)
                 o.beforeLast[copy] = voiceSamples > 1 ? signal[voiceSamples - 2] : o.last[copy];
                 o.last[copy] = signal[voiceSamples - 1];
             }
-
-        if (operators[(std::size_t) i].isAwake) moveOn (i, voiceSamples);
     }
 
-    for (std::size_t copy = 0; copy < copyLeft.size(); ++copy)
-        for (auto* ramp : { &copyLeft[copy], &copyRight[copy] }) ramp->advance (voiceSamples);
-
-    for (auto& row : modulation)
-        for (auto& index : row) index.advance (voiceSamples);
+    wasRendered = true;
 }
 }

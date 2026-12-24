@@ -15,20 +15,6 @@ constexpr float mostScalingDb = 24;
 
 std::uint32_t toPhase (double cycles)       { return (std::uint32_t) (std::int64_t) ((cycles - std::floor (cycles)) * wholeCycle); }
 std::uint8_t bitOf (int i)                  { return (std::uint8_t) (1u << i); }
-
-/** How many sidebands to a side are louder than -80 dB when a sine turns the phase of another. */
-double sidebandsOf (double radians)
-{
-    return radians < 1.0e-3 ? radians * 1000.0 : radians + 4.3 * std::pow (radians, 0.4);
-}
-
-/** The strongest feedback, in cycles, whose overtones are gone before they reach the limit. */
-double cleanFeedback (double harmonicsBelowLimit)
-{
-    const double n = std::max (2.0, harmonicsBelowLimit);
-    const double needed = std::max (0.25, 8.0 - 1.3333 * std::log (n));
-    return std::max (0.05, 1.0 - std::pow (1.06 * needed / n, 0.6667)) / twoPi;
-}
 }
 
 void FadedSwitch::aim (bool isOn, int samples, float largestStep, bool isFirst, bool hasArrived)
@@ -54,8 +40,9 @@ void FmSound::start (const VoiceContext&, Random& random)
         std::fill (std::begin (o.beforeLast), std::end (o.beforeLast), 0.0f);
     }
 
-    hasEnded = mustRetrigger = mustRelease = isReleased = false;
-    laidOut = 0;
+    isQuiet = isOver = wasRendered = mustRetrigger = mustRelease = isReleased = false;
+    wasHeard = 0;
+    laidOut = played = 0;
 }
 
 void FmSound::retrigger()       { mustRetrigger = true; isReleased = false; }
@@ -89,8 +76,30 @@ void FmSound::startPhases (const VoiceContext& c, double noteHz, Random& random)
     }
 }
 
+/** Brings what moves to where the last ramps were left. */
+void FmSound::moveRamps()
+{
+    for (auto& o : operators)
+    {
+        if (! o.isAwake) continue;
+        o.wave.share = std::min (1.0f, o.wave.share + o.wave.step * (float) played);
+        for (auto* ramp : { &o.gain, &o.left, &o.right, &o.power.ramp, &o.noiseShare.ramp }) ramp->advance (played);
+        for (auto& b : o.bus) b.ramp.advance (played);
+    }
+
+    for (auto* side : { &copyLeft, &copyRight })
+        for (auto& ramp : *side) ramp.advance (played);
+
+    for (auto& row : modulation)
+        for (auto& index : row) index.advance (played);
+
+    played = 0;
+}
+
 void FmSound::setTarget (const VoiceContext& c, const Target& to)
 {
+    moveRamps();
+    oversampling = c.oversampling;
     const float largestStep = (float) (to.samples / (changeFadeSeconds * c.sampleRate));
     updateUnison (c, to, largestStep);
 
@@ -110,16 +119,16 @@ void FmSound::setTarget (const VoiceContext& c, const Target& to)
 
     updateGraph();
 
-    const auto widths = limitModulation (c, to.isFirst);
+    const auto [widths, limits] = limitModulation (c, to.isFirst);
 
     for (int i = 0; i < numOperators; ++i)
-        if (operators[(std::size_t) i].isAwake) updateWave (c, i, widths[(std::size_t) i], to.samples * c.oversampling, largestStep, to.isFirst);
+        if (operators[(std::size_t) i].isAwake) updateWave (i, widths[(std::size_t) i], limits[(std::size_t) i], to.samples * c.oversampling, largestStep, to.isFirst);
 }
 
 void FmSound::updateGraph()
 {
     std::uint8_t audible = 0;
-    hasEnded = true;
+    isQuiet = isOver = true;
 
     for (int i = 0; i < numOperators; ++i)
     {
@@ -127,7 +136,16 @@ void FmSound::updateGraph()
         const bool isSounding = o.isAwake && ! o.power.isOff() && (o.left.value != 0.0f || o.left.target != 0.0f || o.right.value != 0.0f || o.right.target != 0.0f);
         if (! isSounding) continue;
         audible = (std::uint8_t) (audible | bitOf (i));
-        hasEnded = hasEnded && o.envelope.hasEnded (o.settings);
+        isQuiet = isQuiet && o.envelope.hasEnded (o.settings);
+    }
+
+    // One that is turned down for a moment may still come back.
+    wasHeard = (std::uint8_t) (wasHeard | audible);
+
+    for (int i = 0; i < numOperators; ++i)
+    {
+        const auto& o = operators[(std::size_t) i];
+        if ((wasHeard & bitOf (i)) != 0 && o.isAwake && ! o.power.isOff()) isOver = isOver && o.envelope.hasEnded (o.settings);
     }
 
     Graph::Inputs connected {};
@@ -284,92 +302,10 @@ void FmSound::updateModulation (const VoiceContext& c, const Target& to)
         }
 }
 
-/** What is only heard may reach up to where it folds back below 20 kHz. What modulates others has to stay
-    below half the sample rate, because they would bring down what has folded back anywhere. */
-double FmSound::limitFor (const VoiceContext& c, int index) const
-{
-    for (std::size_t to = 0; to < inputs.size(); ++to)
-        if ((inputs[to] & bitOf (index)) != 0) return 0.5 * c.voiceRate();
-
-    return c.harmonicLimitHz;
-}
-
-std::array<double, numOperators> FmSound::limitModulation (const VoiceContext& c, bool isFirst)
-{
-    // How fast the phase of each operator runs at most, and how far up its spectrum reaches.
-    std::array<double, numOperators> speeds, widths, depths;
-
-    for (std::size_t i = 0; i < speeds.size(); ++i)
-        speeds[i] = widths[i] = std::abs (operators[i].hz);
-
-    const auto visit = [&] (int index)
-    {
-        const auto i = (std::size_t) index;
-        auto& to = modulation[i];
-        const double own = std::abs (operators[i].hz);
-        const double limit = limitFor (c, index), room = std::max (0.0, limit - own);
-        double speed = own, reach = 0;
-
-        for (std::size_t by = 0; by < speeds.size(); ++by)
-            depths[by] = by == i ? 0.0 : twoPi * (double) (to[by].target * peakOf (operators[by]));
-
-        const auto reachAt = [&] (double share)
-        {
-            double sum = 0;
-            for (std::size_t by = 0; by < speeds.size(); ++by) if (depths[by] > 0.0) sum += sidebandsOf (depths[by] * share) * speeds[by];
-            return sum;
-        };
-
-        double share = 1;
-        reach = reachAt (1);
-
-        // Weaker modulation has fewer sidebands, though not in proportion.
-        for (int round = 0; round < 4 && reach > room; ++round)
-        {
-            share *= room / reach;
-            reach = reachAt (share);
-        }
-
-        for (std::size_t by = 0; by < speeds.size(); ++by)
-        {
-            speed += depths[by] * share * speeds[by];
-            if (share < 1.0 && by != i) to[by].target *= (float) share;
-        }
-
-        if (auto& feedback = to[i]; feedback.target != 0.0f)
-        {
-            const double strongest = cleanFeedback (limit / std::max (1.0, speed));
-            feedback.target *= (float) std::min (1.0, strongest * twoPi);
-        }
-
-        speeds[i] = speed;
-        widths[i] = own + reach;
-    };
-
-    // Within a circle the first pass has nothing to go by yet, and a second one is close enough.
-    for (int round = 0; round < 2; ++round)
-        for (int n = 0; n < graph.numSteps; ++n)
-        {
-            const auto& step = graph.steps[(std::size_t) n];
-            if (round > 0 && step.numMembers == 1) continue;
-            for (int m = 0; m < step.numMembers; ++m) visit (step.members[(std::size_t) m]);
-        }
-
-    for (auto& row : modulation)
-        for (auto& index : row)
-        {
-            if (isFirst) index.jump (index.target);
-            else         index.step *= index.target - index.value;
-        }
-
-    return widths;
-}
-
-void FmSound::updateWave (const VoiceContext& c, int index, double width, int samples, float largestStep, bool isFirst)
+void FmSound::updateWave (int index, double width, double limit, int samples, float largestStep, bool isFirst)
 {
     auto& o = operators[(std::size_t) index];
     const int chosen = shared.operators[(std::size_t) index].wave, wanted = chosen != wave::noise ? chosen : std::max (0, o.waveIndex);
-    const double limit = limitFor (c, index);
     auto& w = o.wave;
 
     const auto viewOf = [] (int waveIndex, int level) -> WaveView

@@ -79,7 +79,7 @@ public:
         if (isWaiting (settings))
             return current;
 
-        followLength (settings);
+        followSettings (settings);
         step (settings);
         return current;
     }
@@ -100,15 +100,18 @@ private:
     /** True when the next sample will be the same as this one, and every one after it. */
     bool isWaiting (const EnvelopeSettings& settings) const
     {
-        return currentStage == Stage::idle || (currentStage == Stage::sustain && current == settings.sustain);
+        return currentStage == Stage::idle || (currentStage == Stage::sustain && current == settings.sustain && ! settings.isLooped);
     }
 
     void enter (Stage, const EnvelopeSettings&);
     void enterNext (const EnvelopeSettings&);
 
-    /** Call before moving on, in case the stage's time has changed. */
-    void followLength (const EnvelopeSettings& settings)
+    /** Call before moving on, in case the stage's time has changed or the loop was switched on. */
+    void followSettings (const EnvelopeSettings& settings)
     {
+        if (currentStage == Stage::sustain && settings.isLooped)
+            enter (Stage::attack, settings);
+
         if (length > 0 && lengthOf (currentStage, settings) != requested)
             changeLength (lengthOf (currentStage, settings));
     }

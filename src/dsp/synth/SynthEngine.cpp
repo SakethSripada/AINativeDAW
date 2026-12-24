@@ -100,7 +100,12 @@ void SynthEngine::setParameter (std::size_t index, float value)
     // What a connection makes of the release depends on the macros and on how far it is turned up.
     const auto isIn = [=] (int first, int count) { return index >= (std::size_t) first && index < (std::size_t) (first + count); };
     if (index == (std::size_t) p::of (0, p::release) || isIn (p::macros, numMacros) || isIn (p::amounts, numModSlots))
-        releaseSeconds.store (patch.longestRelease(), std::memory_order_relaxed);
+        updateTail();
+}
+
+void SynthEngine::updateTail()
+{
+    releaseSeconds.store (patch.highest (p::of (0, p::release), destination::of (0, destination::release)), std::memory_order_relaxed);
 }
 
 std::span<const MeterInfo> SynthEngine::meters() const
@@ -175,6 +180,20 @@ void SynthEngine::refreshContext (bool canFade)
     }
 }
 
+bool SynthEngine::isPlaying()
+{
+    bool found = false;
+    voices.forEachActive ([&] (Voice&) { found = true; });
+    return found;
+}
+
+void SynthEngine::jumpToTargets()
+{
+    context.bendSemitones = bendTarget;
+    context.channelPressure = pressureTarget;
+    context.wheel = wheelTarget;
+}
+
 void SynthEngine::sharedTick()
 {
     samplesToTick = samplesPerTick;
@@ -225,16 +244,11 @@ void SynthEngine::process (Block& block)
 
     takeTexts();
 
-    bool isSilent = true;
-    voices.forEachActive ([&] (Voice&) { isSilent = false; });
-
-    if (isSilent)
+    if (! isPlaying())
     {
         patch.settle();
         refreshContext (false);
-        context.bendSemitones = bendTarget;
-        context.channelPressure = pressureTarget;
-        context.wheel = wheelTarget;
+        jumpToTargets();
     }
 
     auto event = block.events.begin();

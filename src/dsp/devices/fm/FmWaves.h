@@ -16,6 +16,11 @@ namespace wave
 constexpr int sine = 0, noise = (int) waveNames.size() - 1;
 }
 
+/** What decides how many sidebands a waveform makes when it modulates another, with the overtones that are
+    left at a level of the table: its highest one, and how steep it can get beside a sine. */
+struct WaveReach { double highest = 1, steepness = 1; };
+WaveReach waveReach (int wave, int level);
+
 /** One frame for each waveform but noise. Built when it is first asked for, which isn't for the audio thread. */
 const Wavetable& waves();
 }

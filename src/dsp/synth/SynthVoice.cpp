@@ -23,6 +23,8 @@ void Voice::start (const Note& note, double startPitch, std::uint64_t randomSeed
     isNew = needsTick = true;
     mustRetrigger = mustRelease = mustMove = isResting = false;
     leftOver = 1;
+    quietFor = 0;
+    ringOut.reset();
     planned = remaining = 0;
     targetPitchInSemitones = startPitch;
     glide.jumpTo (startPitch);
@@ -316,7 +318,10 @@ void Voice::tick (const VoiceContext& c, int samplesToSharedTick)
 
     // When the sound ends by itself, the filters and the DC blocker still give out what they hold.
     constexpr float inaudible = 2.0e-5f;
-    isResting = envelopes[0].hasEnded (*envelopeSettings[0]) || (sound->isSilent() && leftOver < inaudible);
+    constexpr double longestEcho = 0.05;
+    quietFor = leftOver < inaudible ? quietFor + planned : 0;
+    isResting = envelopes[0].hasEnded (*envelopeSettings[0]) || (sound->isSilent() && quietFor > longestEcho * c.sampleRate);
+    if (state == State::released && sound->hasEnded()) ringOut.start ((int) (longestRing * c.sampleRate));
     leftOver = 0;
     updateFilters (c, hasArrived);
 }
@@ -374,10 +379,11 @@ void Voice::finishPiece (int samples)
 
     remaining -= samples;
     fade.advance (samples);
+    ringOut.advance (samples);
 
     sound->finishPiece (samples);
 
-    if (fade.isFinished() || ! envelopes[0].isActive() || (state == State::released && sound->isSilent() && isResting))
+    if (fade.isFinished() || ringOut.isFinished() || ! envelopes[0].isActive() || (ringOut.isActive() && isResting))
         kill();
 }
 
@@ -392,9 +398,10 @@ void Voice::mix (const VoiceContext& c, StereoPiece& input, StereoPiece& output,
     envelopes[0].render (envelope, samples, *envelopeSettings[0]);
     envelope[samples] = (float) envelopes[0].level();
 
-    if (isFading())
-        for (int i = 0; i <= samples; ++i)
-            envelope[i] *= fade.gainAfter (i);
+    for (const auto* f : { &fade, &ringOut })
+        if (f->isActive())
+            for (int i = 0; i <= samples; ++i)
+                envelope[i] *= f->gainAfter (i);
 
     const int factor = c.oversampling;
     float gains[pieceRoom];

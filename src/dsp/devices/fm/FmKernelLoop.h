@@ -62,7 +62,7 @@ inline void renderPass (const OperatorPass& pass)
 
         if (isFading)
         {
-            const Float8 share = min (Float8 (1.0f), mulAdd (lanes + Float8 ((float) i), Float8 (wave.step), Float8 (wave.share)));
+            const Float8 share = min (Float8 (1.0f), mulAdd (lanes + Float8 ((float) (pass.first + i)), Float8 (wave.step), Float8 (wave.share)));
             y = blended (before.at (phase, offset), y, share);
         }
 
@@ -97,6 +97,7 @@ void renderLoopLanes (OperatorLoop& loop)
 
     for (int n = 0; n < loop.numSamples; ++n)
     {
+        const auto at = (float) (loop.first + n);
         int link = 0;
 
         for (int i = 0; i < loop.numActive; ++i)
@@ -117,13 +118,13 @@ void renderLoopLanes (OperatorLoop& loop)
                 const auto& l = loop.links[link];
                 const auto& from = states[l.from];
                 const Float8 signal = l.isLate ? (from.last + from.beforeLast) * Float8 (0.5f) : from.output;
-                offset = mulAdd (signal, Float8 (l.index + l.step * (float) n), offset);
+                offset = mulAdd (signal, Float8 (l.index + l.step * at), offset);
             }
 
             Float8 y = s.now.at (s.phase, offset);
 
             if (s.isFading)
-                y = blended (s.before.at (s.phase, offset), y, Float8 (smaller (1.0f, o.wave->share + o.wave->step * (float) n)));
+                y = blended (s.before.at (s.phase, offset), y, Float8 (smaller (1.0f, o.wave->share + o.wave->step * at)));
 
             s.output = y * Float8 (o.amplitude[n]);
             alignas (32) float out[8];
@@ -147,16 +148,13 @@ inline void renderLoop (OperatorLoop& loop)
     else                     renderLoopLanes<maxCopies> (loop);
 }
 
-inline void addRamped (float* sum, const float* source, float gain, float step, int numSamples)
+inline void addRamped (float* sum, const float* source, float gain, float step, int first, int numSamples)
 {
     const Float8 lanes ({ 0.0f, 1.0f, 2.0f, 3.0f }, { 4.0f, 5.0f, 6.0f, 7.0f });
-    Float8 g = mulAdd (lanes, Float8 (step), Float8 (gain));
-    const Float8 next (8.0f * step);
-
     for (int i = 0; i < numSamples; i += 8)
     {
+        const Float8 g = mulAdd (lanes + Float8 ((float) (first + i)), Float8 (step), Float8 (gain));
         mulAdd (load8 (source + i), g, load8 (sum + i)).store (sum + i);
-        g = g + next;
     }
 }
 }

@@ -5,10 +5,11 @@ namespace daw::dsp
 {
 using namespace fm;
 namespace p = fm::parameter;
+namespace d = fm::destination;
 
 FmDevice::FmDevice() : SynthEngine (parameterTable()), shared (std::make_shared<SharedState>())
 {
-    for (auto& info : parameters()) settings.push_back (info.defaultValue);
+    updateTail();
 }
 
 std::unique_ptr<VoiceSound> FmDevice::createSound()     { return std::make_unique<FmSound> (shared); }
@@ -20,21 +21,30 @@ void FmDevice::prepare (const Setup& setup)
     SynthEngine::prepare (setup);
 }
 
-/** The slowest that anything heard can fade, on the lowest keys and with whatever scales the times. */
 void FmDevice::setParameter (std::size_t index, float value)
 {
     SynthEngine::setParameter (index, value);
-    settings[index] = value;
-    if (index < (std::size_t) p::operatorBase) return;
+    const auto isIn = [=] (int first, int count) { return index >= (std::size_t) first && index < (std::size_t) (first + count); };
+    if (index >= (std::size_t) p::operatorBase || isIn (p::of (0, p::filterOn), numFilters * p::numPerFilter)) updateTail();
+}
+
+/** The slowest that anything heard can fade, on the lowest keys and with whatever scales the times. */
+void FmDevice::updateTail()
+{
+    SynthEngine::updateTail();
 
     float longest = 0;
     for (int i = 0; i < numOperators; ++i)
-    {
-        const auto at = [&] (p::Operator which) { return settings[(std::size_t) p::of (i, which)]; };
-        if (at (p::isOn) == 1.0f) longest = std::max (longest, at (p::release) * std::exp2 (at (p::keyTimes) * 0.05f));
-    }
+        if (patch.goal (p::of (i, p::isOn)) == 1.0f)
+            longest = std::max (longest, patch.highest (p::of (i, p::release), d::of (i, d::release)) * std::exp2 (patch.goal (p::of (i, p::keyTimes)) * 0.05f));
 
-    operatorRelease.store (longest * settings[(std::size_t) p::times] * 0.01f, std::memory_order_relaxed);
+    // Filters ring on, the longer the more they resonate.
+    float resonance = 0;
+    for (int i = 0; i < numFilters; ++i)
+        if (patch.goal (p::of (i, p::filterOn)) == 1.0f) resonance = std::max (resonance, patch.highest (p::of (i, p::resonance), d::of (i, d::resonance)) * 0.01f);
+
+    constexpr float settling = 0.45f;
+    operatorRelease.store (longest * patch.highest (p::times, d::times) * 0.01f + settling + (float) Voice::longestRing * resonance * resonance, std::memory_order_relaxed);
 }
 
 double FmDevice::tailSeconds() const

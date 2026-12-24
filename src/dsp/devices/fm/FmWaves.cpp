@@ -23,7 +23,7 @@ Wavetable::Spectrum drawn (double (*valueAt) (double phase))
 
 double sine (double phase)      { return std::sin (twoPi * phase); }
 
-std::shared_ptr<const Wavetable> build()
+std::vector<Wavetable::Spectrum> spectra()
 {
     const auto odd = [] (int h) { return h % 2 == 1 ? 1.0 : 0.0; };
     const auto listed = [] (std::initializer_list<double> levels)
@@ -31,8 +31,8 @@ std::shared_ptr<const Wavetable> build()
         return [levels = std::vector<double> (levels)] (int h) { return h <= (int) levels.size() ? levels[(std::size_t) h - 1] : 0.0; };
     };
 
-    const std::vector<Wavetable::Spectrum> frames
-    {
+    static_assert (waveNames.size() == 16);
+    return {
         partials (listed ({ 1 })),
         drawn ([] (double p) { return p < 0.5 ? sine (p) : 0.0; }),
         drawn ([] (double p) { return std::abs (sine (p)); }),
@@ -49,15 +49,42 @@ std::shared_ptr<const Wavetable> build()
         partials (listed ({ 0.5, 0.35, 0.35, 0.15, 0, 0.1, 0, 0.12 })),
         partials ([] (int h) { return 0.35 * std::exp (-0.5 * std::pow ((h - 5) / 1.6, 2)) + 0.5 * std::exp (-0.9 * (h - 1)); }, 24)
     };
-
-    static_assert (waveNames.size() == 16);
-    return Wavetable::fromSpectra (frames);
-}
 }
 
-const Wavetable& waves()
+struct Waves
 {
-    static const auto table = build();
-    return *table;
+    std::shared_ptr<const Wavetable> table;
+    std::array<std::array<WaveReach, (std::size_t) Wavetable::numLevels>, waveNames.size()> reach {};
+
+    Waves()
+    {
+        const auto frames = spectra();
+        table = Wavetable::fromSpectra (frames);
+
+        for (std::size_t w = 0; w < frames.size(); ++w)
+            for (std::size_t level = 0; level < reach[w].size(); ++level)
+            {
+                // Their strengths add up to more than the steepest place, but not by much where it matters.
+                constexpr double faint = 1.0e-3;
+                double sum = 0, highest = 1;
+                for (std::size_t h = 1; h < frames[w].size() && h <= (std::size_t) (Wavetable::maxHarmonics >> level); ++h)
+                {
+                    const double strength = 2.0 * std::abs (frames[w][h]);
+                    sum += strength * (double) h;
+                    if (strength * (double) h > faint) highest = (double) h;
+                }
+                reach[w][level] = { highest, sum };
+            }
+    }
+};
+
+const Waves& built()
+{
+    static const Waves w;
+    return w;
 }
+}
+
+const Wavetable& waves()                        { return *built().table; }
+WaveReach waveReach (int wave, int level)       { return built().reach[(std::size_t) wave][(std::size_t) level]; }
 }

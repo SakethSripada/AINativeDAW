@@ -123,7 +123,7 @@ void Envelope::step (const EnvelopeSettings& settings)
 
 void Envelope::advance (int samples, const EnvelopeSettings& settings)
 {
-    followLength (settings);
+    followSettings (settings);
 
     while (samples > 0 && ! isWaiting (settings))
     {
@@ -149,7 +149,7 @@ void Envelope::advance (int samples, const EnvelopeSettings& settings)
 
 void Envelope::render (float* output, int samples, const EnvelopeSettings& settings)
 {
-    followLength (settings);
+    followSettings (settings);
 
     for (int i = 0; i < samples;)
     {

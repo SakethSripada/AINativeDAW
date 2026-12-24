@@ -69,6 +69,10 @@ TEST_CASE ("strong FM stays in tune and clean over the keyboard", "[dsp][fm]")
             CHECK (spurs ({ { "op2.on", 1 }, { "op1.from2", 80 }, { "op2.ratio", 3 } }, note, rate) < -75);
             CHECK (spurs ({ { "op2.on", 1 }, { "op3.on", 1 }, { "op1.from2", 60 }, { "op2.from3", 60 }, { "op3.ratio", 2 }, { "op2.ratio", 5 } }, note, rate) < -65);
             CHECK (spurs ({ { "op1.wave", 9 }, { "op2.on", 1 }, { "op1.from2", 30 } }, note, rate) < -65);
+            CHECK (spurs ({ { "op2.wave", 9 }, { "op2.on", 1 }, { "op1.from2", 60 } }, note, rate) < -65);
+            CHECK (spurs ({ { "op1.wave", 9 }, { "op2.wave", 9 }, { "op2.on", 1 }, { "op1.from2", 25 } }, note, rate) < -65);
+            CHECK (spurs ({ { "op1.wave", 9 }, { "op1.feedback", 25 } }, note, rate) < -65);
+            CHECK (spurs ({ { "op1.keyAbove", 6 }, { "op1.feedback", 40 } }, note, rate) < -70);
         }
 }
 
@@ -186,7 +190,8 @@ TEST_CASE ("a looped envelope goes on until the note is let go", "[dsp][fm]")
 TEST_CASE ("a note ends with its operators, and the tail says when", "[dsp][fm]")
 {
     auto device = fmSynth ({ { "op1.release", 0.5f } });
-    CHECK (std::abs (device->tailSeconds() - 0.5) < 0.001);
+    CHECK (device->tailSeconds() > 0.5);
+    CHECK (device->tailSeconds() < 1);
 
     const auto audio = play (*device, 96000, std::array { on (0, 1, 60), off (4800, 1) });
     CHECK (rms (audio.left, 4800 + 12000, 4800 + 14400) > 1.0e-4);

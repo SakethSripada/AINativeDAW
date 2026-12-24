@@ -51,8 +51,12 @@ engine lies over everything and stays open until it is used.
 
 An operator that modulates one with a higher number, or that is in a circle, arrives one and a half samples
 late, always, so that opening and closing a circle makes no jump (`FmGraph`, `FmRender.cpp`). Where
-sidebands would fold back into what one hears, the modulation is held back (`limitModulation`), so very high
-notes are purer than the settings say.
+sidebands would fold back into what one hears, the modulation is held back (`FmBandwidth.cpp`), so very high
+notes are purer than the settings say. Waveforms that modulate others lose overtones above 5 kHz first.
+
+A circle is so sensitive that the last bit of a gain changes its waveform after a while. Everything that moves
+is therefore counted from the start of its ramp, not from where the host's block happens to begin. Once a note
+that was let go has ended, what a filter still gives out fades within two seconds, even if it whistles.
 
 ## Modeled instruments
 

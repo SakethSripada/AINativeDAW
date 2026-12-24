@@ -23,12 +23,15 @@ struct WaveView
 struct WaveFade
 {
     WaveView now, before;
-    float share = 1, step = 0;          // of the new one
+    float share = 1, step = 0;          // of the new one, and how it moves with each sample of the ramp
 
     bool isFading() const               { return share < 1.0f; }
 };
 
-/** One operator whose modulation is known in advance, so that several samples are worked out at once. */
+/** Pieces are parts of a ramp. Whatever moves is worked out from where the ramp began, so that it is the
+    same wherever the pieces end: in a circle of operators, the smallest difference would grow.
+
+    One operator whose modulation is known in advance, so that several samples are worked out at once. */
 struct OperatorPass
 {
     std::uint32_t phase = 0, increment = 0;     // in units of 2^-32 cycles
@@ -36,7 +39,7 @@ struct OperatorPass
     const WaveFade* wave = nullptr;
     const float* offset = nullptr;              // in cycles; null for none
     float* output = nullptr;
-    int numSamples = 0;
+    int first = 0, numSamples = 0;              // counted from the start of the ramp, and in this piece
 };
 
 /** Operators that modulate themselves or each other in a circle. They go sample by sample, but all
@@ -67,7 +70,7 @@ struct OperatorLoop
 
     Operator operators[numOperators];
     Link links[numOperators * numOperators];    // sorted by where they lead
-    int numActive = 0, numLinks = 0, numCopies = 1, numSamples = 0;
+    int numActive = 0, numLinks = 0, numCopies = 1, first = 0, numSamples = 0;
 };
 
 struct Kernels
@@ -76,7 +79,7 @@ struct Kernels
     void (*loop) (OperatorLoop&);
 
     /** Adds `source` times a ramp to `sum`. */
-    void (*mixIn) (float* sum, const float* source, float gain, float step, int numSamples);
+    void (*mixIn) (float* sum, const float* source, float gain, float step, int first, int numSamples);
 };
 
 Kernels baselineKernels();

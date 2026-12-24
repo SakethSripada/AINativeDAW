@@ -22,9 +22,9 @@ public:
 private:
     std::unique_ptr<polysynth::VoiceSound> createSound() override;
     void refreshSound() override;
+    void updateTail() override;
 
     std::shared_ptr<fm::SharedState> shared;
-    std::vector<float> settings;                                        // for the tail, which other threads ask for
     std::atomic<float> operatorRelease { 0.1f };
 };
 }
