@@ -1,5 +1,5 @@
 device = wavetable
-category = bass growl
+category = bass rumble
 character = dirty thick
 genres = dubstep dnb
 macro1 = Tone: wavetable.filter1.cutoff 400Hz..3.2kHz
@@ -31,4 +31,4 @@ env1.release = 0.1s
 lfo1.rate = 3Hz
 connections = LFO 1 > filter1.cutoff 1.2oct, LFO 1 > grain.position 15%
 mode = Legato
-level = -5.0dB
+level = -6.4dB

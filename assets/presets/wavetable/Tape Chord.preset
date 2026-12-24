@@ -2,8 +2,8 @@ chain
 category = chords stab
 character = lofi vintage detuned
 genres = house lofi boombap
-macro1 = Tone: wavetable.filter1.cutoff 900Hz..6kHz
-macro2 = Bite: wavetable.filter1.resonance 0%..45%, wavetable.filter2.mix 0%..75%
+macro1 = Tone: wavetable.filter1.cutoff 1kHz..4.4kHz
+macro2 = Bite: wavetable.filter1.resonance 0%..45%, wavetable.filter2.mix 35%..85%
 macro3 = Shape: wavetable.env1.decay 0.6s..0.9s, wavetable.env1.release 0.1s..0.4s
 macro4 = Space: reverb.mix 0%..45%
 
@@ -21,12 +21,12 @@ filter1.drive = 3dB
 filter2.on = On
 filter2.type = High pass 12
 filter2.cutoff = 450Hz
-filter2.mix = 33.33%
+filter2.mix = 57.22%
 env1.attack = 0.002s
 env1.decay = 0.8s
 env1.sustain = -60dB
 env1.release = 0.2674s
-level = 3.1dB
+level = 4.8dB
 
 [reverb]
 mode = Hall

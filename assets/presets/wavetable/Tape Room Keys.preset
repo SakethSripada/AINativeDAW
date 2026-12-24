@@ -3,7 +3,7 @@ category = keys lofi
 character = lofi vintage
 genres = lofi boombap
 macro1 = Tone: wavetable.filter1.cutoff 600Hz..6kHz
-macro2 = Wear: wavetable.noise.level -50dB..-6dB
+macro2 = Wear: wavetable.lfo1.rate 0.2Hz..6Hz, wavetable.mod1.amount 60%..200%
 macro3 = Shape: wavetable.env1.decay 0.8s..6s, wavetable.env1.release 0.08s..0.8s
 macro4 = Space: reverb.mix 0%..45%
 
