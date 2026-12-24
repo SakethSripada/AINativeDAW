@@ -107,6 +107,9 @@ are chosen (`src/engine/Templates.h`). "Save as template..." keeps a project fil
 the settings. `tests/engine/templates_test.cpp` renders each and checks that every track is heard within two bars
 and that the mix is level and below its ceiling.
 
+Help > Open the demo song makes "First Light" from `assets/demo` in the same way. To change it, edit the script
+and run `tests/engine/demo_song_test.cpp`, which measures every section: loudness, balance, width and peaks.
+
 **Takes** (`ClipTakes.h`). An audio clip keeps a list of whole recordings, each with its own start, length
 and settings, and a window: the part of the song that the clip fills. Choosing a take shows the recording
 through that window, so shorter and longer takes don't change each other. A note clip keeps a list of

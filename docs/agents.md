@@ -85,6 +85,9 @@ pattern.use('House Fill', at=8, on=t1)                    # on a track that is t
 melody that fit each other. `kind=drums`, `bass`, `chords` or `melody` asks for one of these. The notes are ordinary
 notes from then on. They are text files in `assets/patterns`, described in `src/library/ReadyPatterns.h`.
 
+For a whole project written this way, with sections, automation, sends and a master, see `assets/demo` and
+`assets/templates`. `daw-headless --script <file>` opens one.
+
 ## Clips
 
 ```

@@ -6,14 +6,14 @@ d = sound.add('Warehouse Sunday Kit', name='Drums')
 pattern.use('House Beat', at=1, len=4bar, on=d)
 pattern.use('House Beat Variation', at=5, len=3bar, on=d)
 pattern.use('House Fill', at=8, len=1bar, on=d)
-d.vol = 5.4dB
+d.vol = 2.9dB
 
 b = sound.add('Rubber Bass', name='Bass')
 pattern.use('House Bass Line', at=1, len=8bar, on=b)
 b_a = device.add(b, 'compressor')
 device.set(b_a, 'threshold=-22dB; ratio=4:1; attack=2ms; release=160ms')
 b_a.sidechain = d
-b.vol = 3.1dB
+b.vol = 2dB
 
 h = sound.add('House Keys', name='Stabs')
 pattern.use('House Chords', at=1, len=8bar, on=h)
@@ -22,7 +22,7 @@ device.set(h_a, 'b1.on=On; b1.type=Low cut; b1.freq=180Hz')
 h_b = device.add(h, 'compressor')
 device.set(h_b, 'threshold=-24dB; ratio=4:1; attack=2ms; release=180ms')
 h_b.sidechain = d
-h.vol = 6dB
+h.vol = 5.7dB
 
 m = sound.add('Bright Pluck', name='Pluck')
 pattern.use('House Melody', at=1, len=8bar, on=m)
@@ -39,7 +39,7 @@ s_b = device.add(s, 'compressor')
 device.set(s_b, 'threshold=-26dB; ratio=4:1; attack=2ms; release=220ms')
 s_b.sidechain = d
 s_c = device.add(s, 'utility', preset='Extra Wide')
-s.vol = -0.8dB
+s.vol = -1.8dB
 
 g = track.group('Music', [h, m, s])
 
@@ -59,4 +59,4 @@ send.add(s, to=r, level=-10dB)
 # The master, with a ceiling that nothing gets over
 device.add(master, 'compressor', preset='Mix Glue')
 l = device.add(master, 'limiter')
-device.set(l, 'gain=6.2dB; ceiling=-1dB')
+device.set(l, 'gain=6.3dB; ceiling=-1dB')

@@ -10,7 +10,7 @@ juce_add_binary_data(daw_ready_patterns
     NAMESPACE ReadyPatternFiles
     SOURCES ${ready_patterns})
 
-file(GLOB templates CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/assets/templates/*.template)
+file(GLOB templates CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/assets/templates/*.template ${PROJECT_SOURCE_DIR}/assets/demo/*.template)
 juce_add_binary_data(daw_templates
     HEADER_NAME TemplateFiles.h
     NAMESPACE TemplateFiles

@@ -6,7 +6,7 @@ d = sound.add('Rainy Window Kit', name='Drums')
 pattern.use('Lo-fi Beat', at=1, len=4bar, on=d)
 pattern.use('Lo-fi Beat Variation', at=5, len=3bar, on=d)
 pattern.use('Lo-fi Fill', at=8, len=1bar, on=d)
-d.vol = -2.4dB
+d.vol = -3dB
 
 b = sound.add('Upright Bass', name='Bass')
 pattern.use('Lo-fi Bass Line', at=1, len=8bar, on=b)
@@ -57,4 +57,4 @@ send.add(g, to=r, level=-10dB)
 device.add(master, 'saturator', preset='Soft Tape')
 device.add(master, 'compressor', preset='Mix Glue')
 l = device.add(master, 'limiter')
-device.set(l, 'gain=3dB; ceiling=-1dB')
+device.set(l, 'gain=2.5dB; ceiling=-1dB')

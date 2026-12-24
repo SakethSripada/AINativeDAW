@@ -75,6 +75,7 @@ private:
     void afterSavingChanges (std::function<void()>);
     void startFrom (const juce::String& templateName);
     void saveAsTemplate();
+    void openDemo();
     void collectFiles();
     void useCopies (const std::vector<Replacement>&);
     void locateFiles();

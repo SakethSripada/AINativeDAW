@@ -141,6 +141,7 @@ void MainWindow::perform (ui::Action a)
         case ui::Action::exportMidi:    return exportMidi();
         case ui::Action::settings:      return showSettings();
         case ui::Action::soundCredits:  return showCredits();
+        case ui::Action::openDemo:      return openDemo();
         default:                        return;
     }
 }

@@ -21,7 +21,7 @@ enum class Action : int
     nudgeLeft = 0x1701, nudgeRight, nudgeUp, nudgeDown, octaveUp, octaveDown, shorter, longer,
     quantize, foldToScale, finerGrid, coarserGrid,
     acceptProposal = 0x1801, rejectProposal, hearProposal, nextChange, previousChange,
-    showHints = 0x1901, motionPace
+    showHints = 0x1901, motionPace, openDemo
 };
 
 struct ActionInfo

@@ -59,4 +59,4 @@ send.add(p, to=r, level=-10dB)
 # The master, with a ceiling that nothing gets over
 device.add(master, 'compressor', preset='Mix Glue')
 l = device.add(master, 'limiter')
-device.set(l, 'gain=6dB; ceiling=-1dB')
+device.set(l, 'gain=6.2dB; ceiling=-1dB')

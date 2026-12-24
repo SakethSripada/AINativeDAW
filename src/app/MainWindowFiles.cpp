@@ -1,5 +1,6 @@
 #include "MainWindow.h"
 #include "engine/ProjectFile.h"
+#include "library/TemplateScripts.h"
 #include "ui/support/Prompt.h"
 
 /** The sounds that the main window's project and browser use. */
@@ -87,6 +88,18 @@ void MainWindow::startFrom (const juce::String& name)
         if (! project) return view()->say (ui::toJuce (project.error().message), true);
         show (std::make_unique<Document> (std::move (*project), Document::Origin(), nextRevision()));
         reportMissingFiles();
+    });
+}
+
+void MainWindow::openDemo()
+{
+    afterSavingChanges ([this]
+    {
+        auto project = Templates::createDemo (engine);
+        if (! project) return view()->say (ui::toJuce (project.error().message), true);
+        Document::Origin origin;
+        origin.name = ui::toJuce (library::demoSong().name);
+        show (std::make_unique<Document> (std::move (*project), origin, nextRevision()));
     });
 }
 

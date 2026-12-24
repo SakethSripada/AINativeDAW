@@ -5,7 +5,11 @@
 
 namespace daw::library
 {
-const std::vector<TemplateScript>& templateScripts()
+namespace
+{
+constexpr const char* demoName = "First Light";
+
+const std::vector<TemplateScript>& allScripts()
 {
     static const auto list = []
     {
@@ -20,12 +24,21 @@ const std::vector<TemplateScript>& templateScripts()
                                  text.upToFirstOccurrenceOf ("\n", false, false).trimCharactersAtStart ("# ").toStdString(), text.toStdString() });
         }
 
-        // What isn't a style of music comes last.
-        const auto rank = [] (const TemplateScript& t) { return std::pair (t.name == "Record a Voice" ? 1 : t.name == "Empty with Groups" ? 2 : 0, t.name); };
+        // What isn't a style of music comes last, and the demo song behind everything.
+        const auto rank = [] (const TemplateScript& t) { return std::pair (t.name == "Record a Voice" ? 1 : t.name == "Empty with Groups" ? 2 : t.name == demoName ? 3 : 0, t.name); };
         std::ranges::sort (scripts, [&] (auto& a, auto& b) { return rank (a) < rank (b); });
         return scripts;
     }();
 
     return list;
 }
+}
+
+const std::vector<TemplateScript>& templateScripts()
+{
+    static const std::vector<TemplateScript> list (allScripts().begin(), allScripts().end() - 1);
+    return list;
+}
+
+const TemplateScript& demoSong()        { return allScripts().back(); }
 }

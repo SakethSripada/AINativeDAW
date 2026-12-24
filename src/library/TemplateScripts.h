@@ -14,4 +14,7 @@ struct TemplateScript
 
 /** Styles in the order of their names, then the others. */
 const std::vector<TemplateScript>& templateScripts();
+
+/** A whole song, made only with what the application brings, in assets/demo. It isn't among the templates. */
+const TemplateScript& demoSong();
 }

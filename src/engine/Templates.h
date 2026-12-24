@@ -17,6 +17,9 @@ public:
 
     Result<std::unique_ptr<Project>> create (te::Engine&, const juce::String& name) const;
 
+    /** The demo song, made anew from its script. */
+    static Result<std::unique_ptr<Project>> createDemo (te::Engine&);
+
     /** Keeps the project with what is in it. One of the user's with this name is replaced only if that was agreed to. */
     Status save (const projectfile::Snapshot&, const juce::String& name, bool mayReplace) const;
     bool isUsers (const juce::String& name) const       { return fileFor (name).existsAsFile(); }

@@ -5,6 +5,20 @@
 
 namespace daw
 {
+namespace
+{
+Result<std::unique_ptr<Project>> made (te::Engine& engine, const library::TemplateScript& t)
+{
+    commands::Session session (createProject (engine));
+    if (const auto done = session.run (t.script, { "New from template" }); ! done) return done.error();
+
+    // The starting point isn't something to undo, so its history is left behind.
+    return openProject (engine, session.project().edit().state.createCopy());
+}
+}
+
+Result<std::unique_ptr<Project>> Templates::createDemo (te::Engine& engine)     { return made (engine, library::demoSong()); }
+
 std::array<juce::StringArray, 2> Templates::names() const
 {
     std::array<juce::StringArray, 2> names;
@@ -16,15 +30,7 @@ std::array<juce::StringArray, 2> Templates::names() const
 
 Result<std::unique_ptr<Project>> Templates::create (te::Engine& engine, const juce::String& name) const
 {
-    for (auto& t : library::templateScripts())
-    {
-        if (name != juce::String::fromUTF8 (t.name.c_str())) continue;
-        commands::Session session (createProject (engine));
-        if (const auto done = session.run (t.script, { "New from template" }); ! done) return done.error();
-
-        // The starting point isn't something to undo, so its history is left behind.
-        return openProject (engine, session.project().edit().state.createCopy());
-    }
+    for (auto& t : library::templateScripts()) if (name == juce::String::fromUTF8 (t.name.c_str())) return made (engine, t);
 
     return projectfile::open (engine, fileFor (name));
 }
