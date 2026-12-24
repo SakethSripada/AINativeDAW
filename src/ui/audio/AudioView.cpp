@@ -158,7 +158,6 @@ void AudioView::update()
     wave.clipChanged();
     const auto* clip = state.item();
     if (clip == nullptr || ! clip->audio) return;
-    if (isShowing()) audio::analyzeSoon (clip->audio->file);       // so that fitting it doesn't have to wait
     const auto& project = workspace.session.project();
     const Ref ref { Kind::clip, clip->number };
 

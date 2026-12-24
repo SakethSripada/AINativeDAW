@@ -33,6 +33,9 @@ Result<std::shared_ptr<const FileAnalysis>> analyze (const juce::File&);
 /** What is known already, without waiting: null if it isn't. */
 std::shared_ptr<const FileAnalysis> knownAnalysis (const juce::File&);
 
+/** Why a file can't be analyzed, if that was tried. Empty if not. */
+juce::String knownProblem (const juce::File&);
+
 /** Starts on it in the background, so that it is ready by the time it is needed. */
 void analyzeSoon (const juce::File&);
 }

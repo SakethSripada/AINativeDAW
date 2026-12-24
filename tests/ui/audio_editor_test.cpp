@@ -103,8 +103,10 @@ TEST_CASE_METHOD (Song, "a drag that is given up changes nothing", "[ui][audio][
     drag (wave(), inStrip (2.0), inStrip (2.0).translated (40, 0), juce::ModifierKeys::leftButtonModifier, false);
     wave().frame (1.0);
     CHECK (get ("c1") != before);
-    CHECK (wave().cancelDrag());
+    CHECK (wave().getWantsKeyboardFocus());
+    CHECK (wave().keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)));
     CHECK (get ("c1") == before);
+    CHECK_FALSE (wave().keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)));
 }
 
 TEST_CASE_METHOD (Song, "the clip is trimmed on its waveform, to the grid or an attack", "[ui][audio][gesture]")
@@ -265,4 +267,47 @@ TEST_CASE_METHOD (Song, "songs are chosen and mixed in a panel that says what wi
 
     panel.remove (0);
     CHECK_FALSE (panel.makeButton().isEnabled());
+}
+
+TEST_CASE_METHOD (Song, "a file is listened to once it is shown, and again when it is another", "[ui][audio]")
+{
+    juce::TemporaryFile other { ".wav" };
+    std::vector<float> samples (6 * 44100);
+    for (std::size_t start = 0; start < samples.size(); start += 26460)
+        for (std::size_t i = 0; i < 2000; ++i) samples[start + i] = 0.5f * std::exp (-(float) i / 300.0f) * std::sin ((float) i * 0.3f);
+    test::writeAudio (other.getFile(), samples);
+
+    run ("c1.file = '" + other.getFile().getFullPathName().toStdString() + "'");
+    CHECK (state().analysis == nullptr);
+    for (int i = 0; i < 200 && state().analysis == nullptr; ++i) { wave().frame (1.0 + i); juce::Thread::sleep (20); }
+    REQUIRE (state().analysis != nullptr);
+    CHECK (state().analysis->tempo == Approx (100).margin (0.5));
+}
+
+TEST_CASE_METHOD (Song, "a file that can't be listened to says why", "[ui][audio]")
+{
+    juce::TemporaryFile other { ".wav" };
+    test::writeAudio (other.getFile(), std::vector<float> (21 * 60 * 44100));
+    run ("c1.file = '" + other.getFile().getFullPathName().toStdString() + "'");
+    for (int i = 0; i < 200 && state().problem.isEmpty(); ++i) { wave().frame (1.0 + i); juce::Thread::sleep (20); }
+    CHECK (state().problem.contains ("too long"));
+}
+
+TEST_CASE_METHOD (Song, "a fade starts with the clip, wherever that is in its loop", "[ui][audio]")
+{
+    run ("c1.loop = on; c1.len = 8bar; clip.split(c1, at=4)");
+    view->state().selection.selectClip (2, 1, 0);
+    CHECK (state().part().first == 0);
+    CHECK (wave().silentPlace (false) == wave().fadePlace (false));
+    CHECK (wave().silentPlace (false) == Approx (state().placeOf (state().reading.offset)));
+}
+
+TEST_CASE_METHOD (Song, "a pin stops where the tempo beside it would be impossible", "[ui][audio][gesture]")
+{
+    run ("c1.warp = '0s=1 2s=5 4s=9 8s=17'");
+    drag (wave(), inStrip (2.0), inStrip (4.0).translated (3 * beatWidth, 0), juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::altModifier);
+    const auto& pins = state().reading.markers;
+    REQUIRE (pins.size() == 4);
+    CHECK (pins[1].beat > 8.5);
+    CHECK (pins[1].beat < 9);
 }

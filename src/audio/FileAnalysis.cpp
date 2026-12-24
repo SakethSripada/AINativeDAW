@@ -15,7 +15,7 @@ constexpr std::size_t mostRemembered = 64;
 
 struct Memory
 {
-    struct Entry { juce::String path; juce::int64 changed = 0; std::shared_ptr<const FileAnalysis> analysis; };
+    struct Entry { juce::String path; juce::int64 changed = 0; std::shared_ptr<const FileAnalysis> analysis; juce::String problem; };
 
     std::mutex mutex;
     std::list<Entry> entries;                           // the newest first
@@ -28,14 +28,22 @@ Memory& memory()
     return shared;
 }
 
-std::shared_ptr<const FileAnalysis> remembered (const juce::File& file)
+/** Null if nobody has been at the file, or at this version of it. Hold the mutex. */
+const Memory::Entry* remembered (const juce::File& file)
 {
-    const std::scoped_lock hold (memory().mutex);
     auto& entries = memory().entries;
     const auto found = std::find_if (entries.begin(), entries.end(), [&, changed = file.getLastModificationTime().toMilliseconds()] (auto& e) { return e.path == file.getFullPathName() && e.changed == changed; });
     if (found == entries.end()) return nullptr;
     entries.splice (entries.begin(), entries, found);
-    return entries.front().analysis;
+    return &entries.front();
+}
+
+void remember (const juce::File& file, juce::int64 changed, std::shared_ptr<const FileAnalysis> analysis, juce::String problem)
+{
+    const std::scoped_lock hold (memory().mutex);
+    auto& entries = memory().entries;
+    entries.push_front ({ file.getFullPathName(), changed, std::move (analysis), std::move (problem) });
+    if (entries.size() > mostRemembered) entries.pop_back();
 }
 
 /** What the name says counts for more than what is heard. */
@@ -90,13 +98,13 @@ std::vector<FileBeats::Marker> FileAnalysis::markers (double level) const
 
 Result<std::shared_ptr<const FileAnalysis>> analyze (const juce::File& file)
 {
-    if (auto known = remembered (file)) return known;
+    if (auto known = knownAnalysis (file)) return known;
     const std::scoped_lock hold (memory().working);
-    if (auto known = remembered (file)) return known;       // someone else was at it
+    if (auto known = knownAnalysis (file)) return known;    // someone else was at it
 
     const auto changed = file.getLastModificationTime().toMilliseconds();
     const auto buffer = readMono (file);
-    if (! buffer) return buffer.error();
+    if (! buffer) { remember (file, changed, nullptr, juce::String::fromUTF8 (buffer.error().message.c_str())); return buffer.error(); }
 
     auto result = std::make_shared<FileAnalysis>();
     result->seconds = (double) (*buffer)->numFrames() / (*buffer)->sampleRate();
@@ -126,18 +134,27 @@ Result<std::shared_ptr<const FileAnalysis>> analyze (const juce::File& file)
     const auto named = materialNamed (file.getFileNameWithoutExtension());
     result->material = named ? *named : dsp::detectMaterial (**buffer, result->key.has_value()).material;
 
-    const std::scoped_lock holdEntries (memory().mutex);
-    auto& entries = memory().entries;
-    entries.push_front ({ file.getFullPathName(), changed, result });
-    if (entries.size() > mostRemembered) entries.pop_back();
+    remember (file, changed, result, {});
     return std::shared_ptr<const FileAnalysis> (std::move (result));
 }
 
-std::shared_ptr<const FileAnalysis> knownAnalysis (const juce::File& file)     { return remembered (file); }
+std::shared_ptr<const FileAnalysis> knownAnalysis (const juce::File& file)
+{
+    const std::scoped_lock hold (memory().mutex);
+    const auto* known = remembered (file);
+    return known != nullptr ? known->analysis : nullptr;
+}
+
+juce::String knownProblem (const juce::File& file)
+{
+    const std::scoped_lock hold (memory().mutex);
+    const auto* known = remembered (file);
+    return known != nullptr ? known->problem : juce::String();
+}
 
 void analyzeSoon (const juce::File& file)
 {
-    if (remembered (file) != nullptr) return;
+    if (knownAnalysis (file) != nullptr) return;
     static juce::SharedResourcePointer<Worker> worker;
     worker->pool.addJob ([file] { (void) analyze (file); });
 }

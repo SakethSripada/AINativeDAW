@@ -18,7 +18,10 @@ bool AudioState::read (int number, Keep keep)
     fadeOutCurve = found.audio->getFadeOutType();
     total = daw::audioclips::fileSeconds (*found.audio);
     file = total > 0 ? daw::audioclips::timingOf (*found.audio).wholeFile() : std::vector<Timing::Line>();
-    if (isOther || analysis == nullptr) analysis = audio::knownAnalysis (daw::audioclips::fileOf (*found.audio));
+
+    // The file can have been replaced, by another one or by another recording with its name.
+    analysis = audio::knownAnalysis (daw::audioclips::fileOf (*found.audio));
+    if (isOther || analysis != nullptr || item()->audio->file != asked) { problem.clear(); asked = juce::File(); }
     if (file.empty()) return false;
 
     // One more bar than the file needs, so that there is room to scroll before it.
@@ -29,6 +32,16 @@ bool AudioState::read (int number, Keep keep)
 
     if (! isOther) axis.origin = std::max (0.0, keep == Keep::sound ? placeOf (held) : axis.origin + (double) (baseBefore - base));
     return true;
+}
+
+bool AudioState::listen()
+{
+    if (analysis != nullptr || problem.isNotEmpty() || file.empty() || item() == nullptr) return false;
+    const auto source = item()->audio->file;
+    if (std::exchange (asked, source) != source) audio::analyzeSoon (source);
+    analysis = audio::knownAnalysis (source);
+    if (analysis == nullptr) problem = audio::knownProblem (source);
+    return analysis != nullptr || problem.isNotEmpty();
 }
 
 const ClipItem* AudioState::selectedClip (const Workspace& w)
