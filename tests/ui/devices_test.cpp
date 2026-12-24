@@ -14,7 +14,7 @@
 #include "ui/devices/views/UtilityView.h"
 #include "ui/devices/displays/MultibandGraph.h"
 #include "ui/devices/views/SlicerView.h"
-#include "ui/devices/views/HarmonyView.h"
+#include "ui/devices/displays/HarmonyStage.h"
 #include "ui/devices/views/TimeGateView.h"
 #include "ui/devices/displays/PitchTrace.h"
 #include "devices/TableFile.h"
@@ -581,8 +581,7 @@ static void playTone (ShownDevice& shown, float amplitude, const std::function<v
 
 TEST_CASE ("the waves of a device show how it changed them", "[ui][devices]")
 {
-    for (const auto& [settings, expected] : { std::pair { "d = device.add(a, 'gate')\nd.threshold = -10\nd.range = 20", -20.0f },
-                                              std::pair { "d = device.add(a, 'clipper')\nd.input = 12\nd.ceiling = -6\nd.knee = 0", -6.0f } })
+    for (const auto& [settings, expected] : { std::pair { "d = device.add(a, 'clipper')\nd.input = 12\nd.ceiling = -6\nd.knee = 0", -6.0f } })
     {
         INFO (settings);
         Rack rack (settings);

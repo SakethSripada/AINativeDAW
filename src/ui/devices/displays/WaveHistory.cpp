@@ -99,7 +99,7 @@ void WaveHistory::draw (juce::Graphics& g)
         else        line.lineTo (x + 0.5f * columnWidth, y);
     }
 
-    g.setColour (color::thumb);
+    g.setColour (options.beforeColor);
     g.fillRectList (before);
     g.setColour (device.color().withMultipliedAlpha (0.8f));
     g.fillRectList (after);
