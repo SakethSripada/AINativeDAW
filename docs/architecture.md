@@ -535,9 +535,9 @@ to level, the files add up to the mix. Files for tracks leave the master's devic
 | Catch2 | BSL-1.0 | Tests |
 
 JUCE and Tracktion are pinned to a commit in `cmake/Dependencies.cmake`, because Tracktion
-follows JUCE's development branch. Changes we need inside Tracktion are in
-`cmake/patches/tracktion.patch` and those inside sfizz in `cmake/patches/sfizz.patch`, which are
-applied when you configure. Keep them few, mark each with "DAW:" and say why.
+follows JUCE's development branch. Changes we need inside JUCE, Tracktion and sfizz are in
+`cmake/patches`, one patch for each, and are applied when you configure. Keep them few, mark each
+with "DAW:" and say why.
 
 To build without a network, point `FETCHCONTENT_SOURCE_DIR_<NAME>` at local copies. Local copies of
-Tracktion and sfizz must already have their patch applied.
+JUCE, Tracktion and sfizz must already have their patch applied.

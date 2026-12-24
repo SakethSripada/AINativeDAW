@@ -3,6 +3,7 @@
 #include "dsp/analysis/KeyDetector.h"
 #include "dsp/analysis/MaterialDetector.h"
 #include <juce_audio_formats/juce_audio_formats.h>
+#include <juce_events/juce_events.h>
 #include <list>
 #include <mutex>
 
@@ -72,9 +73,12 @@ Result<std::shared_ptr<const dsp::SampleBuffer>> readMono (const juce::File& fil
     return dsp::SampleBuffer::create ({ audio.getReadPointer (0), (std::size_t) audio.getNumSamples() }, {}, reader->sampleRate);
 }
 
-/** Runs what was started when the program ends, so nothing is left hanging. */
-struct Worker
+/** Ends with JUCE, before what its jobs use. */
+struct Worker final : juce::DeletedAtShutdown
 {
+    ~Worker() override      { clearSingletonInstance(); }
+    JUCE_DECLARE_SINGLETON_INLINE (Worker, false)
+
     juce::ThreadPool pool { juce::ThreadPoolOptions().withNumberOfThreads (1).withThreadName ("Audio analysis").withDesiredThreadPriority (juce::Thread::Priority::low) };
 };
 }
@@ -155,7 +159,6 @@ juce::String knownProblem (const juce::File& file)
 void analyzeSoon (const juce::File& file)
 {
     if (knownAnalysis (file) != nullptr) return;
-    static juce::SharedResourcePointer<Worker> worker;
-    worker->pool.addJob ([file] { (void) analyze (file); });
+    Worker::getInstance()->pool.addJob ([file] { (void) analyze (file); });
 }
 }
