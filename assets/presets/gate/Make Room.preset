@@ -1,0 +1,14 @@
+device = gate
+category = motion pump
+character = pulsing
+tags = mix sidechain
+
+flip = On
+threshold = -14dB
+range = 8dB
+lookahead = 5 ms
+attack = 2ms
+hold = 20ms
+release = 140ms
+sidechainHighCut = 150Hz
+output = 5.3dB

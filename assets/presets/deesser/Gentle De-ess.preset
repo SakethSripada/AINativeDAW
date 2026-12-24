@@ -1,0 +1,8 @@
+device = deesser
+category = dynamics control
+character = clean
+tags = vocal
+
+threshold = -10dB
+range = 5dB
+output = 0.6dB

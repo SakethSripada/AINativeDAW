@@ -1,0 +1,9 @@
+device = clipper
+category = dynamics crush
+character = warm thick
+tags = keys
+
+input = 10dB
+ceiling = -6dB
+knee = 60%
+output = -8.7dB

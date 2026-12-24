@@ -1,0 +1,9 @@
+device = deesser
+category = dynamics control
+character = soft warm
+tags = mix master
+
+threshold = -24dB
+range = 6dB
+low = 4000Hz
+output = 0.7dB

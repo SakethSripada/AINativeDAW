@@ -1,0 +1,13 @@
+device = gate
+category = dynamics control
+character = clean dark
+tags = drum
+
+mode = Expander
+threshold = -22dB
+ratio = 3:1
+range = 30dB
+attack = 0.2ms
+hold = 20ms
+release = 90ms
+sidechainHighCut = 2000Hz

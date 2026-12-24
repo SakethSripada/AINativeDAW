@@ -1,0 +1,9 @@
+device = transient
+category = dynamics punch
+character = plucky
+tags = bass
+
+attackAmount = 100%
+sustainAmount = -80%
+speed = 0.5
+output = -5.2dB

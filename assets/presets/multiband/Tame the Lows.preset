@@ -1,0 +1,13 @@
+device = multiband
+category = dynamics control
+character = clean
+tags = mix master
+
+bands = 2
+split1 = 140Hz
+b1.threshold = -34dB
+b1.ratio = 6:1
+b1.attack = 15ms
+b1.release = 150ms
+b2.ratio = 1:1
+output = 1.9dB

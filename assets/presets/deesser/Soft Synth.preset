@@ -1,0 +1,9 @@
+device = deesser
+category = dynamics control
+character = soft dark
+tags = keys synth
+
+threshold = -24dB
+range = 12dB
+low = 2500Hz
+output = 0.4dB

@@ -1,0 +1,7 @@
+device = transient
+category = dynamics control
+character = short clean
+tags = drum
+
+sustainAmount = -80%
+output = 0.3dB

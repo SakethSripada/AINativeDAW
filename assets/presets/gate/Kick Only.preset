@@ -1,0 +1,12 @@
+device = gate
+category = dynamics control
+character = short deep
+tags = drum kick
+
+threshold = -22dB
+range = 60dB
+attack = 0.1ms
+hold = 60ms
+release = 90ms
+sidechainHighCut = 140Hz
+output = 3.2dB

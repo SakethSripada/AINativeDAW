@@ -1,0 +1,11 @@
+device = gate
+category = dynamics control
+character = clean
+tags = vocal
+
+threshold = -16dB
+range = 24dB
+attack = 1ms
+hold = 15ms
+release = 80ms
+sidechainLowCut = 120Hz

@@ -1,0 +1,10 @@
+device = transient
+category = dynamics punch
+character = bright clean
+tags = drum hat
+
+attackAmount = 90%
+sustainAmount = -40%
+focus = Highs
+split = 3000Hz
+output = -2.9dB

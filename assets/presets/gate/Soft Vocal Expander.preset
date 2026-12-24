@@ -1,0 +1,13 @@
+device = gate
+category = dynamics control
+character = soft clean
+tags = vocal
+
+mode = Expander
+threshold = -13dB
+ratio = 2:1
+range = 12dB
+attack = 2ms
+hold = 30ms
+release = 200ms
+output = 1.4dB

@@ -64,7 +64,10 @@ TEST_CASE_METHOD (PresetFixture, "a long list of presets comes in pages", "[pres
     CHECK (contains (first, "presets('drum', page=2) has more"));
     CHECK (contains (second, ", page 2 of "));
     CHECK (first.substr (0, first.find ('\n')) != second.substr (0, second.find ('\n')));
-    CHECK (contains (get ("presets('drum', page=99)"), "page 3 of 3"));
+
+    // A page that doesn't exist gives the last one.
+    const auto total = std::to_string (std::stoi (first.substr (first.find (", page 1 of ") + 12)));
+    CHECK (contains (get ("presets('drum', page=99)"), "page " + total + " of " + total));
 }
 
 TEST_CASE_METHOD (PresetFixture, "a preset replaces the settings in one step", "[presets]")

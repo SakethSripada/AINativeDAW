@@ -1,0 +1,9 @@
+device = transient
+category = dynamics punch
+character = hard clean
+tags = mix
+
+attackAmount = 35%
+sustainAmount = -60%
+lookahead = 1 ms
+softClip = On

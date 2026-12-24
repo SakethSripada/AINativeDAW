@@ -1,0 +1,7 @@
+device = transient
+category = dynamics control
+character = soft warm
+tags = drum
+
+attackAmount = -80%
+output = 2.7dB

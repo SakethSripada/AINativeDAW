@@ -1,0 +1,10 @@
+device = transient
+category = dynamics punch
+character = short deep
+tags = drum kick
+
+attackAmount = 40%
+sustainAmount = -90%
+focus = Lows
+split = 180Hz
+output = -0.6dB

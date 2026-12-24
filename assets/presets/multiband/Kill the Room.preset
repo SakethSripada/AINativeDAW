@@ -1,0 +1,20 @@
+device = multiband
+category = dynamics control
+character = clean short
+tags = drum
+
+b1.ratio = 1:1
+b2.ratio = 1:1
+b3.ratio = 1:1
+b1.lowThreshold = -30dB
+b1.lowMode = Lower
+b1.lowRatio = 2.5:1
+b2.lowThreshold = -26dB
+b2.lowMode = Lower
+b2.lowRatio = 3:1
+b3.lowThreshold = -28dB
+b3.lowMode = Lower
+b3.lowRatio = 3:1
+b3.release = 60ms
+b2.release = 80ms
+output = 2.6dB

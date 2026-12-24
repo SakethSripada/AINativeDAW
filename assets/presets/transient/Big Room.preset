@@ -1,0 +1,7 @@
+device = transient
+category = dynamics glue
+character = long thick
+tags = drum
+
+sustainAmount = 70%
+attackAmount = -20%

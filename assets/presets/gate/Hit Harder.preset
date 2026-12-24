@@ -1,0 +1,13 @@
+device = gate
+category = dynamics punch
+character = hard
+tags = drum
+
+mode = Upward
+threshold = -14dB
+ratio = 1.8:1
+range = 8dB
+attack = 1ms
+hold = 5ms
+release = 60ms
+output = -4dB

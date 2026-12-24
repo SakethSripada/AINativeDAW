@@ -1,0 +1,8 @@
+device = transient
+category = dynamics control
+character = soft
+tags = keys piano
+
+attackAmount = -100%
+speed = 0.4
+output = 0.9dB

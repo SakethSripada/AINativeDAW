@@ -1,0 +1,12 @@
+device = gate
+category = dynamics control
+character = clean soft
+tags = bass guitar
+
+mode = Expander
+threshold = -20dB
+ratio = 2.5:1
+range = 20dB
+attack = 3ms
+hold = 60ms
+release = 250ms

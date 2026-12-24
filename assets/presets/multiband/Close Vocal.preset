@@ -1,0 +1,18 @@
+device = multiband
+category = dynamics glue
+character = airy bright
+tags = vocal rap
+
+split1 = 200Hz
+split2 = 3500Hz
+b1.ratio = 1:1
+b2.threshold = -24dB
+b2.ratio = 3:1
+b2.lowThreshold = -34dB
+b2.lowRatio = 2:1
+b3.lowThreshold = -36dB
+b3.lowRatio = 3:1
+b3.ratio = 1:1
+b2.gain = 2dB
+b3.gain = 2dB
+output = 0.9dB
