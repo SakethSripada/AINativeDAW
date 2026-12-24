@@ -69,6 +69,7 @@ private:
     const PatternItem* pattern() const      { return workspace.scene.pattern (workspace.selection.pattern()); }
     void update();
     void updateAudio();
+    void updateTools();
     void rebuildRows();
     Place wholePattern() const;
     void updateLimits();

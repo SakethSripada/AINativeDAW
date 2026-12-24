@@ -32,13 +32,17 @@ juce::String nameOf (int amount)
 SwingButton::SwingButton (Workspace& w) : Button ("Swing", Icon::none, "Swing", Face::solid), workspace (w)
 {
     setTooltip ("Swing\t\nPlays every second step late, without changing the notes");
+    setReasonWhenDisabled ("Choose a pattern first");
     setMenu ([this] { return menu(); });
 }
 
 void SwingButton::update()
 {
     const Ref pattern { Kind::pattern, workspace.selection.pattern() };
-    if (workspace.scene.pattern (pattern.number) == nullptr) return;
+    const bool isOpen = workspace.scene.pattern (pattern.number) != nullptr;
+    setEnabled (isOpen);
+    if (! isOpen) return setLabel ("Swing");
+
     const auto own = valueOf (workspace, pattern, "swing"), amount = own == "song" ? valueOf (workspace, song, "swing") : own;
     const bool hasGroove = valueOf (workspace, pattern, "groove") != "none" || (own == "song" && valueOf (workspace, song, "groove") != "none");
     setLabel (hasGroove ? juce::String ("Groove") : amount == "0%" ? juce::String ("Swing") : "Swing " + amount.dropLastCharacters (1) + " %");

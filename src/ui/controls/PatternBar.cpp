@@ -9,6 +9,9 @@ PatternBar::PatternBar (Workspace& w) : workspace (w), actions (w)
     patterns.setTextWhenNone ("No pattern");
     add.setTooltip (tooltipFor (Action::newPattern));
     copy.setTooltip (tooltipFor (Action::duplicatePattern));
+    patterns.setReasonWhenDisabled ("The song has no patterns yet");
+    add.setReasonWhenDisabled ("Select the track that it is for first");
+    copy.setReasonWhenDisabled ("Choose a pattern to copy first");
     add.onClick = [this] { actions.perform (Action::newPattern, *this); };
     copy.onClick = [this] { actions.perform (Action::duplicatePattern, *this); };
 
@@ -23,8 +26,9 @@ PatternBar::PatternBar (Workspace& w) : workspace (w), actions (w)
 
     patterns.extendMenu = [this] (juce::PopupMenu& menu)
     {
-        menu.addItem ("Rename pattern", [this] { actions.perform (Action::renamePattern, *this); });
-        menu.addItem ("Delete pattern", [this] { actions.perform (Action::deletePattern, *this); });
+        const bool isChosen = actions.canPerform (Action::renamePattern);
+        menu.addItem ("Rename pattern", isChosen, false, [this] { actions.perform (Action::renamePattern, *this); });
+        menu.addItem ("Delete pattern", isChosen, false, [this] { actions.perform (Action::deletePattern, *this); });
     };
 }
 
@@ -37,6 +41,7 @@ void PatternBar::update()
         items.push_back ({ p.number, p.name, owner != nullptr ? owner->color : juce::Colour() });
     }
 
+    patterns.setEnabled (! items.empty());
     patterns.setItems (std::move (items));
     patterns.setSelected (workspace.selection.pattern());
     copy.setEnabled (actions.canPerform (Action::duplicatePattern));
