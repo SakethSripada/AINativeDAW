@@ -63,7 +63,29 @@ A project is a Tracktion `Edit`. Its state is one `ValueTree`, which is also wha
   is copied.
 - A **section** (`s2`) names a part of the song, from its start to the start of the next one.
   Copying, moving or deleting a section takes the clips and automation inside it along.
-- Times in notes and patterns are whole ticks, 3840 to a beat.
+- Times in notes and patterns are whole ticks, 3840 to a beat. A beat is a quarter note in every
+  meter, so a bar of 6/8 has three.
+
+**Song time.** Tempo and meter can change anywhere in a song, so never take the first of them for all
+of it. `notation::BarMap` turns bars into ticks and back; get it from `Project::bars()` or
+`Scene::bars()`. `daw::songtime` (`SongTime.h`) has the tempo at a position and turns ticks into
+seconds. The engine plays a glide between tempos in steps of a sixteenth, and so does everything else.
+
+**Swing and grooves** (`Feel.h`, `notation::Groove`) say how late and how loud each step plays. A
+pattern has the song's unless it has its own, and each track takes as much of it as it is told to.
+They are applied when notes are played, so the written notes never change. They start again with the
+bar, also in 7/8 or when a groove from 4/4 is used in 3/4.
+
+**Audio clips** that follow the tempo have a beat map (`FileBeats.h`): markers that say which beat is
+at which second of the file. The engine reads it as a tempo sequence of the file, through
+`EngineBehaviour::getTemposOfFile` from our patch. A clip whose tempo is the only one in the song, at
+its own pitch, plays bit for bit.
+
+**Keys and scales.** There is one table of scales and chords, `src/dsp/core/MusicalScale`, for the
+model and the devices. `MusicalKey` adds reading, writing and note names.
+
+**MIDI files** (`MidiFiles.h`) carry notes, tempo, meter and names, but no slides, pan or fine tuning.
+A glide is written as the sixteenths it is played in.
 
 Tracktion's parameter setters bypass undo, so commands set parameters through
 `setParameter` in `Transaction.h`.
@@ -135,7 +157,10 @@ keeps that order. A note effect gets `processNotes()` instead of `process()`. Wh
 reaches the next built-in device as private MIDI messages that carry whole note events
 (`NoteLink.h`), because MIDI has no room for pitches between the keys or two notes on one key. A
 plugin gets ordinary MIDI instead (`NoteOutlet`). `DevicePlugin` handles the bypass switch and
-makes sure that notes end when an effect is switched off or removed.
+makes sure that notes end when an effect is switched off or removed. `NoteScheduler` holds notes for
+later at an exact sample, and `NoteFamilies` remembers which notes came from which key. The song's key
+reaches a device through its `Transport`. `commands::runNoteEffects` plays notes through copies of the
+devices away from the audio thread, for `device.printNotes` and the drawings.
 
 `NoteInput` turns MIDI into note events. Keyboards that sense each finger (MPE, lower zone) give
 each note its own channel and say so when they are plugged in; for those that don't, a device has
@@ -158,6 +183,9 @@ Devices are built from shared blocks in `src/dsp`, which are tested by themselve
 - `grain/GrainCloud` plays grains from a `LiveRecording` or a `RecordedSample`. `grain/PitchShifter`
   works a sample at a time, so it can sit in a feedback loop.
 - `core/MusicalScale` is the table of scales and chords.
+- `analysis` finds onsets, beats and the key. `audio::analyse` (`src/audio/FileAnalysis.h`) does that
+  for a file and remembers the last 64; `analyseSoon` starts it on a worker. Drum loops have no key,
+  and bars are taken to have four beats.
 
 ## Modulation
 
@@ -192,7 +220,9 @@ line `chain` and has a part for each device, such as `[wavetable]`, `[reverb]` a
 second equaliser, and for each modulator, such as `[m1 lfo]`. `PresetText.h` shows one. At the top
 stand the category, characters, genres, other tags, the note to play to hear it, and the macros.
 The words for categories, characters and genres are fixed in `src/library/PresetWords.cpp`, so that
-a search finds everything there is.
+a search finds everything there is. A chain may start with note effects, which stand before its
+instrument. Presets of a note effect alone have the category `notes` and are checked and previewed
+through a plain synth.
 
 Once loaded, the devices, macros and modulators of a preset are ordinary ones. The devices remember
 which chain they came with. Modulators belong to a chain if they are on its track and move

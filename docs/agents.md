@@ -73,6 +73,38 @@ own effect, is refused by name.
 `preset.save(d, ...)` saves the chain that came with `d`, with the macros and modulators on its
 track that move it; `preset.save([d1, d3], ...)` saves exactly those devices.
 
+## Writing notes
+
+```
+song.swing = 67%                                          # triplets; pat1.swing = 30% for one pattern, t1.swing = 0 for a kick on the grid
+groove.take(pat1, to=pat2)                                # play one pattern with the timing of another
+notes.quantise(pat1, strength=50%)                        # also strum, flam, chop, legato, chord, humanise
+d = device.add(t1, 'arp')
+d.pattern = 'x x c x*3 - x!60'
+device.printNotes(d)                                      # what it plays, as notes in the patterns
+midi.import('/samples/verse.mid', at=5)
+```
+
+Swing, grooves and note effects change what is heard and leave the notes alone; the `notes` commands
+change the notes, or only some of them with `where`. `midi.import` takes the file's tempo and meter if
+the song is empty, or with `tempo=on`.
+
+## Tempo, meter and audio
+
+```
+tempo.set(at=33, bpm=128, over=8bar)                      # glides there; without over it changes at once
+meter.set(at=9, meter='3/4')                              # clips stay where they are, the bar lines move
+c = audio.add(t1, '/samples/loop.wav', at=1, fit=on)      # in the song's tempo and key; audio.fit(c) does it later
+audio.lead(c)                                             # or the song takes the clip's
+audio.chop(c, by='hits')                                  # slices on the keys of a new track, played by notes
+d2.slices = '+0.5 -1.25 0.7:pitch=2,gain=-6,reverse'      # add a cut, remove one, change a slice
+sampler.findRoot(d3)
+```
+
+`read('tempo')` lists the changes and `read('c4.analysis')` the tempo, first bar, key and tuning that were
+found. A tempo or key in the file's name counts for more than what is heard. `c4.warp = '0.41s=1 21.05s=33'`
+says by hand which beat is where.
+
 ## Proposals
 
 A proposal is a script the user can accept, accept in part, or reject. Each `## title` in it is
@@ -114,9 +146,9 @@ agents can connect at all:
   `read("library('dusty kick', type=kick)")` searches only those. Links that lead out of a folder are refused.
   They can add installed plugins, which are code from others, and save presets, which are small
   text files in the user's preset folder; they can't replace one that is there.
-- `export` writes audio only into folders the user has opened for it
-  (`AgentAccess::setExportFolders`), which are none at first. It never replaces a file, and one
-  export runs at a time.
+- `export` and `midi.export` write only into folders the user has opened for it
+  (`AgentAccess::setExportFolders`), which are none at first. They never replace a file, and one
+  export of audio runs at a time.
 - Otherwise no tool reads or writes files, runs programs or uses the network.
 - Messages are limited to 1 MB, scripts to 64 KB and 2 seconds, clients to 16. The time limit is
   checked between lines, so a slow command can exceed it.

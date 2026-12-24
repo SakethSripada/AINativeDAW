@@ -33,16 +33,18 @@ that can be used.
 - [ ] Per-note bend, pressure and timbre in patterns and recordings
 - [ ] Recorded instruments: piano, strings, brass, guitar, drum kits; SFZ and SF2 files
 - [ ] Multiband compressor, gate, transient shaper, de-esser, clipper, chorus, flanger and phaser
-- [ ] Swing and grooves, chords, strumming, flams, and MIDI files in and out
-- [ ] Arpeggiator, chord, scale and other effects on notes
+- [x] Swing and grooves, chords, strumming, flams, and MIDI files in and out
+- [x] Arpeggiator, chord, scale and other effects on notes
+- [ ] Dragging notes out as a MIDI file, grooves from audio, and scales of one's own
 - [ ] Hearing presets in the browser before they are loaded, and agents measuring a sound against another
 - [ ] Macros and modulators in the interface: knobs, dragging a source onto a setting, live values
 - [ ] Drawn patterns for the time gate
 
 ## 3. Voice, samples and a finished song
 
-- [ ] Finding key, tempo and beats in audio; warp markers; chopping; stretching for drums and voice
-- [ ] Changes of tempo and meter
+- [x] Finding key, tempo and beats in audio, fitting it to the song, and chopping
+- [x] Changes of tempo and meter
+- [ ] Warp markers on the waveform, bars of three beats, and stretching for drums and voice
 - [ ] Pitch correction, harmonies and vocoder
 - [ ] Choosing between takes, freeze and bounce, and MIDI controller mapping
 - [ ] Synth: a third oscillator, sample and grain oscillators, analogue filters
