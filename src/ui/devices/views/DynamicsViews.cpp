@@ -20,7 +20,7 @@ float GateCurve::outputFor (float input) const
     switch (device.choice ("mode"))
     {
         case dsp::GateParameters::expander: return input - juce::jlimit (0.0f, range, (threshold - input) * (ratio - 1.0f));
-        case dsp::GateParameters::upward:   return input + juce::jlimit (0.0f, juce::jmin (range, dsp::DynamicsCore::mostBoostDb), (input - threshold) * (ratio - 1.0f));
+        case dsp::GateParameters::upward:   return input + juce::jlimit (0.0f, value ("boost"), (input - threshold) * (ratio - 1.0f));
         default:                            return (input >= threshold) != device.isOn ("flip") ? input : input - range;
     }
 }
@@ -79,7 +79,7 @@ void GateCurve::draw (juce::Graphics& g)
 GateView::GateView (std::unique_ptr<ShownDevice> d) : DeviceView (std::move (d))
 {
     for (auto* c : std::initializer_list<juce::Component*> { &curve, &waves, &sidechain }) addAndMakeVisible (c);
-    addKnobs ({ { "threshold", "Threshold" }, { "hysteresis", "Hysteresis" }, { "ratio", "Ratio" }, { "range", "Range" }, { "attack", "Attack" }, { "hold", "Hold" }, { "release", "Release" },
+    addKnobs ({ { "threshold", "Threshold" }, { "hysteresis", "Hysteresis" }, { "ratio", "Ratio" }, { "range", "Range" }, { "boost", "Boost" }, { "attack", "Attack" }, { "hold", "Hold" }, { "release", "Release" },
                 { "mix", "Mix" }, { "output", "Output" }, { "sidechainLowCut", "Low cut" }, { "sidechainHighCut", "High cut" } });
     addChoice ("mode");
     addChoice ("trigger", "Opens to");
@@ -99,6 +99,9 @@ void GateView::refresh()
     const bool isGate = device.choice ("mode") == P::gate, usesLevel = ! isGate || device.choice ("trigger") != P::notes;
     for (auto* id : { "trigger", "flip" }) setUsed (id, isGate);
     setUsed ("ratio", ! isGate);
+    const bool isUpward = device.choice ("mode") == P::upward;
+    control ("range").setVisible (! isUpward);
+    control ("boost").setVisible (isUpward);
     setUsed ("threshold", usesLevel);
     setUsed ("hysteresis", isGate && usesLevel);
 }
@@ -112,7 +115,9 @@ void GateView::resized()
 
     auto choices = area.removeFromBottom (size::controlHeight);
     area.removeFromBottom (8);
-    placeKnobs (area.removeFromBottom (ParameterKnob::cellHeight), { "threshold", "hysteresis", "ratio", "range", "attack", "hold", "release" });
+    const auto knobs = area.removeFromBottom (ParameterKnob::cellHeight);
+    placeKnobs (knobs, { "threshold", "hysteresis", "ratio", "range", "attack", "hold", "release" });
+    placeKnobs (knobs, { "", "", "", "boost", "", "", "" });        // in the place of the range, of which only one is used
     area.removeFromBottom (8);
     curve.setBounds (area.removeFromLeft (juce::jmin (area.getHeight(), area.getWidth() / 2)));
     waves.setBounds (area.withTrimmedLeft (8));

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dsp/devices/CommonParameters.h"
+#include "dsp/dynamics/DynamicsCore.h"
 #include "dsp/dynamics/SidechainFilter.h"
 
 namespace daw::dsp
@@ -9,7 +10,7 @@ struct GateParameters
 {
     enum Index
     {
-        mode, trigger, threshold, hysteresis, ratio, range, attack, hold, release, lookahead, flip,
+        mode, trigger, threshold, hysteresis, ratio, range, boost, attack, hold, release, lookahead, flip,
         sidechainListen, sidechainLowCut, sidechainHighCut,
         mix, output, bypass, count
     };
@@ -35,7 +36,9 @@ struct GateParameters
         { "ratio", "Ratio", 1, 20, 3, Unit::ratio, Scale::logarithmic, {},
           "How strongly Expander and Upward stretch the difference between loud and quiet." },
         { "range", "Range", 0, 90, 60, Unit::decibels, Scale::linear, {},
-          "How far the sound is turned down when shut. Small amounts sound more natural than silence. Upward adds at most 24 dB." },
+          "How far the sound is turned down when shut. Small amounts sound more natural than silence." },
+        { "boost", "Boost", 0, DynamicsCore::mostBoostDb, 4, Unit::decibels, Scale::linear, {},
+          "The most that Upward adds to loud hits." },
         { "attack", "Attack", 0.02f, 50, 0.5f, Unit::milliseconds, Scale::logarithmic, {},
           "How long the gate takes to open. Longer softens the start of each hit." },
         { "hold", "Hold", 0, 500, 20, Unit::milliseconds, Scale::linear, {},

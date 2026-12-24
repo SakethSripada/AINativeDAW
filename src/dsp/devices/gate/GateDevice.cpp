@@ -98,7 +98,7 @@ void GateDevice::applyParameters()
     DynamicsCore::Settings settings;
     const bool isUpward = (int) values[P::mode] == P::upward;
     const float ratio = values[P::ratio];
-    settings.above = { values[P::threshold], reductionSlope (1.0f / ratio), expanderKneeDb, isUpward ? values[P::range] : 0.0f };
+    settings.above = { values[P::threshold], reductionSlope (1.0f / ratio), expanderKneeDb, isUpward ? values[P::boost] : 0.0f };
     settings.below = { values[P::threshold], DynamicsCore::Curve::downwardExpansion (ratio), expanderKneeDb, isUpward ? 0.0f : values[P::range] };
     settings.timing.attackSeconds = values[P::attack] * 0.001;
     settings.timing.releaseSeconds = values[P::release] * 0.001;

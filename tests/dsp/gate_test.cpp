@@ -111,7 +111,7 @@ TEST_CASE ("gate: the expanders follow their static curves", "[gate]")
 {
     const auto levelAfter = [] (float mode, float level)
     {
-        auto device = preparedWith (create, { { "mode", mode }, { "threshold", -30 }, { "ratio", 3 }, { "range", 20 }, { "attack", 1 }, { "release", 20 } });
+        auto device = preparedWith (create, { { "mode", mode }, { "threshold", -30 }, { "ratio", 3 }, { "range", 20 }, { "boost", 20 }, { "attack", 1 }, { "release", 20 } });
         Stereo audio (48000);
         std::fill (audio.left.begin(), audio.left.end(), dbToGain (level));
         audio.right = audio.left;
@@ -125,6 +125,15 @@ TEST_CASE ("gate: the expanders follow their static curves", "[gate]")
     CHECK (levelAfter (P::upward, -40) == Approx (-40).margin (0.05));
     CHECK (levelAfter (P::upward, -25) == Approx (-15).margin (0.1));
     CHECK (levelAfter (P::upward, -10) == Approx (10).margin (0.1));
+}
+
+TEST_CASE ("gate: choosing Upward is no blast", "[gate]")
+{
+    auto device = preparedWith (create, { { "mode", P::upward } });
+    auto audio = sine (440, 0.5f, 48000, 48000);
+    const double before = rmsDb (audio, 0.5, 1.0);
+    run (*device, audio, 512);
+    CHECK (rmsDb (audio, 0.5, 1.0) == Approx (before + 4).margin (0.1));
 }
 
 TEST_CASE ("gate: notes open it in time", "[gate]")
