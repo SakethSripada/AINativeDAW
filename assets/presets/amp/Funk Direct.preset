@@ -1,0 +1,13 @@
+device = amp
+category = tone character
+character = clean thin bright
+tags = keys guitar
+
+model = Clean
+gain = 45%
+bright = On
+tight = 70%
+bass = 25%
+treble = 75%
+cabinet = Off
+output = -4.0dB

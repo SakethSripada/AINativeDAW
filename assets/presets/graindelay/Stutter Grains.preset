@@ -1,0 +1,14 @@
+device = graindelay
+category = motion repeat
+character = digital short
+tags = drum
+
+delayNote = 1/16
+scatter = 0ms
+grainSize = 40ms
+grainRate = 16Hz
+shape = 80%
+feedback = 70%
+spread = 0%
+mix = 50%
+output = 5.3dB

@@ -1,0 +1,10 @@
+device = convolution
+category = space plate
+character = bright short
+tags = drum
+
+space = Small Foil
+lowCut = 350Hz
+decay = 70%
+mix = 30%
+output = 2.8dB

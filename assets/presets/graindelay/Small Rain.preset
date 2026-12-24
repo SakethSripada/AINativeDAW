@@ -1,0 +1,14 @@
+device = graindelay
+category = echo slap
+character = thin short
+tags = vocal
+
+sync = Off
+time = 90ms
+scatter = 60ms
+grainSize = 25ms
+grainRate = 45Hz
+feedback = 15%
+lowCut = 600Hz
+mix = 32%
+output = 3.0dB

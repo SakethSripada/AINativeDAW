@@ -8,7 +8,6 @@
 #include "library/SoundKinds.h"
 #include "notation/Pitch.h"
 #include "sampled/KitKeys.h"
-#include <set>
 
 namespace daw::library
 {
@@ -163,12 +162,19 @@ const Catalog::Item* Catalog::itemFor (std::string_view id) const
     return found != places.end() ? &items[found->second] : nullptr;
 }
 
+SoundEntry Catalog::entryOf (const Item& item) const
+{
+    auto entry = item.entry;
+    entry.isFavorite = favorites.contains (entry.id);
+    return entry;
+}
+
 std::vector<SoundEntry> Catalog::sorted (std::vector<std::pair<int, const Item*>> found) const
 {
     // What is less polished comes last, however well its name fits.
     std::ranges::stable_sort (found, [] (auto& a, auto& b) { return std::pair (a.second->entry.isRough, -a.first) < std::pair (b.second->entry.isRough, -b.first); });
     std::vector<SoundEntry> result;
-    for (auto& [fit, item] : found) result.push_back (item->entry);
+    for (auto& [fit, item] : found) result.push_back (entryOf (*item));
     return result;
 }
 
@@ -205,7 +211,7 @@ std::optional<SoundEntry> Catalog::find (std::string_view id)
     const auto* item = itemFor (id);
     if (item == nullptr)
         if (const auto now = currentName (id); now != id) item = itemFor (now);
-    return item != nullptr ? std::optional (item->entry) : std::nullopt;
+    return item != nullptr ? std::optional (entryOf (*item)) : std::nullopt;
 }
 
 Result<SoundEntry> Catalog::choose (std::string_view wanted)
@@ -245,7 +251,7 @@ std::vector<SoundEntry> Catalog::neighbors (std::string_view id)
     std::vector<SoundEntry> result;
     const auto entry = find (id);
     if (! entry) return result;
-    for (auto& i : items) if (i.entry.id == entry->id || (i.isListed && i.entry.kind == entry->kind && i.entry.canHear)) result.push_back (i.entry);
+    for (auto& i : items) if (i.entry.id == entry->id || (i.isListed && i.entry.kind == entry->kind && i.entry.canHear)) result.push_back (entryOf (i));
     return result;
 }
 

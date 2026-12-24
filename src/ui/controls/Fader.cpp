@@ -55,6 +55,7 @@ void Fader::paint (juce::Graphics& g)
     const auto area = getLocalBounds().toFloat();
     const auto x = area.getCentreX(), half = (float) capHeight / 2.0f;
     drawPill (g, { x - 2.0f, half - 2.0f, 4.0f, area.getHeight() - (float) capHeight + 4.0f }, color::deep);
+    if (isAutomated()) drawAutomationMark (g, { x, area.getBottom() - 3.0f });
 
     const auto y = half + (1.0f - (float) fraction()) * (area.getHeight() - (float) capHeight);
     const auto cap = juce::Rectangle<float> ((float) capWidth, (float) capHeight).withCentre ({ x, y });

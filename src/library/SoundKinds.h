@@ -1,6 +1,7 @@
 #pragma once
 
 #include "library/PresetText.h"
+#include "library/SoundName.h"
 #include "sampled/Packs.h"
 #include <span>
 #include <string_view>
@@ -24,6 +25,10 @@ struct SoundPlace
 };
 
 SoundPlace placeOf (const presets::Preset&);
+
+/** What a sample is by its name and that of its folder. The kind is empty if they don't say it, and then a track
+    is called after the file. */
+SoundPlace placeOfSample (const juce::File&);
 
 /** What plays a recorded sound as it is, sorted by its pack's words. */
 presets::Preset presetFor (const sampled::Sound&);

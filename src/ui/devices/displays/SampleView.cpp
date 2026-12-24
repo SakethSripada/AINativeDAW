@@ -38,8 +38,19 @@ void SampleView::refresh()
 
 void SampleView::draw (juce::Graphics& g)
 {
-    if (sample != nullptr) return drawSample (g, waveform);
+    if (sample != nullptr) drawSample (g, waveform);
+    else                   drawWords (g);
+}
 
+juce::String SampleView::facts() const
+{
+    if (sample == nullptr) return {};
+    const double seconds = (double) sample->numFrames() / sample->sampleRate();
+    return juce::String (seconds, seconds < 1.0 ? 2 : 1) + " s, " + (sample->isStereo() ? "stereo, " : "mono, ") + juce::String (sample->sampleRate() * 0.001, 1).trimCharactersAtEnd ("0").trimCharactersAtEnd (".") + " kHz";
+}
+
+void SampleView::drawWords (juce::Graphics& g) const
+{
     g.setColour (state == State::failed ? color::meterHigh : color::text3);
     const auto text = state == State::loading ? juce::String ("Loading...")
                       : state == State::failed ? problem : juce::String ("Drop a sample here, or click to choose one");
@@ -81,7 +92,6 @@ void SampleView::chooseFile()
 //==============================================================================
 SampleBar::SampleBar (ShownDevice& d, SampleView& v) : device (d), view (v)
 {
-    setOpaque (true);
     for (auto* b : { &load, &clear }) addAndMakeVisible (b);
     load.onClick = [this] { view.chooseFile(); };
     clear.onClick = [this] { device.setProperty ("sample", "none"); };
@@ -92,7 +102,8 @@ void SampleBar::refresh()
 {
     const auto name = view.fileName();
     clear.setVisible (name.isNotEmpty());
-    if (std::exchange (shown, name) != name) repaint();
+    const auto about = view.facts();
+    if (std::exchange (shown, name) != name || std::exchange (facts, about) != about) repaint();
 }
 
 void SampleBar::resized()
@@ -104,8 +115,15 @@ void SampleBar::resized()
 
 void SampleBar::paint (juce::Graphics& g)
 {
-    g.fillAll (color::panel);
     g.setColour (shown.isEmpty() ? color::text3 : color::text);
-    drawText (g, shown.isEmpty() ? "No sample" : shown, TextStyle::strong, getLocalBounds().withTrimmedRight (load.getWidth() + 26));
+    const auto text = shown.isEmpty() ? juce::String ("No sample") : shown;
+    auto line = getLocalBounds().withTrimmedRight (load.getWidth() + 26);
+    drawText (g, text, TextStyle::strong, line);
+
+    // Beside the name if there is room for all of it.
+    line.removeFromLeft (juce::roundToInt (textWidth (text, TextStyle::strong)) + 12);
+    if (facts.isEmpty() || ! textFits (facts, TextStyle::small, line.getWidth())) return;
+    g.setColour (color::text3);
+    drawText (g, facts, TextStyle::small, line);
 }
 }

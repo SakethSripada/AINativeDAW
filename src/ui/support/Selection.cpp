@@ -7,7 +7,7 @@ namespace
 template <class T>
 void sortUnique (std::vector<T>& list)
 {
-    std::sort (list.begin(), list.end());
+    if (! std::is_sorted (list.begin(), list.end())) std::sort (list.begin(), list.end());
     list.erase (std::unique (list.begin(), list.end()), list.end());
 }
 
@@ -31,6 +31,14 @@ bool toggle (std::vector<T>& list, const T& item)
 void Selection::apply (State next)
 {
     if (next == state()) return;
+
+    if (patternFor && (next.track != currentTrack || next.clips != clipList || next.pattern != currentPattern))
+        if (const int shown = patternFor (next.track, next.clips, next.pattern); shown != next.pattern)
+        {
+            next.pattern = shown;
+            next.notes.clear();
+        }
+
     currentTrack = next.track;
     currentPattern = next.pattern;
     currentDevice = next.device;
@@ -129,6 +137,7 @@ void Selection::setClips (std::vector<int> clips)
 void Selection::setNotes (std::vector<NoteKey> notes)
 {
     auto next = state();
+    for (auto& key : notes) if (key.pattern == newNumber) key.pattern = currentPattern;         // these may just have made the clip
     sortUnique (notes);
     next.notes = std::move (notes);
     if (! next.notes.empty()) next.clips.clear();

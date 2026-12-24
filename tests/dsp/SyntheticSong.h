@@ -24,6 +24,7 @@ struct SyntheticSong
         double lead = 0;                                // seconds of silence before it starts
         int bars = 12;
         unsigned seed = 1;
+        int beatsPerBar = 4;                            // or 3, as in a waltz
     };
 
     std::vector<float> audio;
@@ -39,7 +40,7 @@ struct SyntheticSong
         double time = s.lead;
         const double wander = 6.0 + 6.0 * random.unipolar();
 
-        for (int i = 0; i <= s.bars * 4; ++i)
+        for (int i = 0; i <= s.bars * s.beatsPerBar; ++i)
         {
             song.beats.push_back (time);
             time += 60.0 / (s.tempo * (1.0 + s.drift * std::sin (twoPi * i / (4.0 * wander))));
@@ -90,14 +91,14 @@ private:
         std::array<bool, 16> extraKick {};
         for (std::size_t i = 0; i < 16; ++i) extraKick[i] = random.unipolar() < (i % 2 == 0 ? 0.25f : 0.06f);
 
-        for (int step = 0; step < s.bars * 16; ++step)
+        for (int step = 0; step < s.bars * s.beatsPerBar * 4; ++step)
         {
-            const int inBar = step % 16, beat = inBar / 4, part = inBar % 4;
+            const int inBar = step % (s.beatsPerBar * 4), beat = inBar / 4, part = inBar % 4;
             const double place = step / 4 + std::array { 0.0, late / 2, late, (1.0 + late) / 2 }[(std::size_t) part];
             const double t = at (place) + 0.004 * random.bipolar();
-            const bool isBackbeat = s.feel == Feel::halfTime ? inBar == 8 : part == 0 && beat % 2 == 1;
+            const bool isBackbeat = s.feel == Feel::halfTime ? inBar == 8 : part == 0 && (s.beatsPerBar == 3 ? beat > 0 : beat % 2 == 1);
             const bool isKick = s.feel == Feel::fourOnTheFloor ? part == 0 : s.feel == Feel::halfTime ? inBar == 0 || (inBar == 6 && random.unipolar() < 0.5f) || (inBar == 14 && random.unipolar() < 0.3f)
-                                                              : inBar == 0 || inBar == 8 || (extraKick[(std::size_t) inBar] && ! isBackbeat);
+                                                              : inBar == 0 || (inBar == 8 && s.beatsPerBar == 4) || (extraKick[(std::size_t) inBar] && ! isBackbeat);
             if (isKick)                                 addDrum (t, 0, 0.8, random);
             if (isBackbeat)                             addDrum (t, 1, 0.6, random);
             if (part % 2 == 0 || (isDense && random.unipolar() < 0.8f)) addDrum (t, 2, part == 0 ? 0.25 : part == 2 ? 0.2 : 0.12, random);
@@ -137,12 +138,12 @@ private:
         {
             const int chord = chords[(std::size_t) (bar % 4)];
             const bool isDominant = chord == 4;
-            const double start = bar * 4.0;
+            const double start = bar * s.beatsPerBar;
 
-            for (int note : { 0, 2, 4 })                addNote (at (start), at (start + 3.9), 48 + pitch (chord + note, isDominant), 0.05, 1);
-            for (int i = 0; i < 4; ++i)                 addNote (at (start + i), at (start + i + 0.8), 36 + pitch (i == 3 && random.unipolar() < 0.4f ? chord + 4 : chord, isDominant), 0.14, 0);
+            for (int note : { 0, 2, 4 })                addNote (at (start), at (start + s.beatsPerBar - 0.1), 48 + pitch (chord + note, isDominant), 0.05, 1);
+            for (int i = 0; i < s.beatsPerBar; ++i)     addNote (at (start + i), at (start + i + 0.8), 36 + pitch (i == 3 && random.unipolar() < 0.4f ? chord + 4 : chord, isDominant), 0.14, 0);
 
-            for (double beat = 0; beat < 4; beat += random.unipolar() < 0.5f ? 1.0 : 0.5)
+            for (double beat = 0; beat < s.beatsPerBar; beat += random.unipolar() < 0.5f ? 1.0 : 0.5)
                 if (random.unipolar() < 0.7f)           // mostly notes of the chord
                     addNote (at (start + beat), at (start + beat + 0.45), 60 + pitch (random.unipolar() < 0.65f ? chord + 2 * (int) (random.unipolar() * 2.99f) : (int) (random.unipolar() * 6.99f), isDominant), 0.09, 2);
         }

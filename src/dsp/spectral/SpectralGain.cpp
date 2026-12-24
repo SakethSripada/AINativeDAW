@@ -101,7 +101,7 @@ void SpectralGain::prepare (double sampleRate, double bandwidth)
         channel.assign ((std::size_t) (longSize + hop), 0.0f);
 
     filter.prepare (hop, longSize);
-    setSettings (settings);
+    updateTimes();
     reset();
 }
 
@@ -123,8 +123,13 @@ void SpectralGain::reset()
 
 void SpectralGain::setSettings (const Settings& newSettings)
 {
+    const bool haveTimesChanged = newSettings.attackSeconds != settings.attackSeconds || newSettings.releaseSeconds != settings.releaseSeconds;
     settings = newSettings;
+    if (haveTimesChanged) updateTimes();
+}
 
+void SpectralGain::updateTimes()
+{
     for (auto& point : points)
     {
         const double slowed = std::max (point.hz, mostSlowedHz), seconds = hop / rate;
@@ -133,8 +138,9 @@ void SpectralGain::setSettings (const Settings& newSettings)
     }
 }
 
-void SpectralGain::process (float* left, float* right, int numSamples)
+void SpectralGain::process (float* left, float* right, int numSamples, const float* listenLeft, const float* listenRight)
 {
+    const std::array<const float*, 2> heard { listenLeft != nullptr ? listenLeft : left, listenRight != nullptr ? listenRight : right };
     const int stepLength = hop / numSteps;
 
     for (int done = 0; done < numSamples;)
@@ -143,15 +149,15 @@ void SpectralGain::process (float* left, float* right, int numSamples)
         const std::array<float*, 2> audio { left + done, right + done };
 
         for (std::size_t c = 0; c < 2; ++c)
-            std::copy_n (audio[c], n, history[c].begin() + longSize + position);
+            std::copy_n (heard[c] + done, n, history[c].begin() + longSize + position);
 
         position += n;
-        done += n;
 
         if (position % stepLength == 0)
             work (position / stepLength - 1);
 
         filter.process (audio[0], audio[1], n);
+        done += n;
 
         if (position < hop)
             continue;
@@ -233,5 +239,13 @@ float SpectralGain::reductionAt (double hz) const
 {
     const auto after = std::lower_bound (points.begin(), points.end(), hz, [] (const Point& p, double x) { return p.hz < x; });
     return after == points.end() ? points.back().reduction : after->reduction;
+}
+
+float SpectralGain::mostReductionBetween (double lowHz, double highHz) const
+{
+    float most = reductionAt (0.5 * (lowHz + highHz));
+    for (auto p = std::lower_bound (points.begin(), points.end(), lowHz, [] (const Point& a, double x) { return a.hz < x; }); p != points.end() && p->hz < highHz; ++p)
+        most = std::max (most, p->reduction);
+    return most;
 }
 }

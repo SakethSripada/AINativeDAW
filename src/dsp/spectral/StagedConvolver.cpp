@@ -37,7 +37,7 @@ void StagedConvolver::prepareStage (Stage& stage, std::size_t index, int longest
 {
     stage.index = index;
     stage.size = Layout::stages[index].size;
-    stage.partitions = Layout::numPartitions (index, longestResponse);
+    stage.partitions = Layout::numPartitions (index, longestResponse, longestResponse);
     const bool isUsed = stage.partitions > 0;
     const auto size = (std::size_t) (isUsed ? stage.size : 0);
     stage.fft = isUsed ? std::make_unique<Fft> (2 * stage.size) : nullptr;

@@ -7,22 +7,6 @@ namespace
 {
 juce::String toString (std::string_view text)       { return juce::String (juce::CharPointer_UTF8 (std::string (text).c_str())); }
 
-juce::AudioProcessorParameter* rawParameter (const te::ExternalPlugin& plugin, const te::AutomatableParameter& parameter)
-{
-    auto* instance = plugin.getAudioPluginInstance();
-    if (instance == nullptr) return nullptr;
-    auto& all = instance->getParameters();
-
-    // Our patch to the engine gives parameters without a usable id "#" and their index.
-    if (parameter.paramID.startsWithChar ('#')) return all[parameter.paramID.substring (1).getIntValue()];
-
-    for (auto* p : all)
-        if (auto* hosted = dynamic_cast<juce::HostedAudioProcessorParameter*> (p); hosted != nullptr && hosted->getParameterID() == parameter.paramID)
-            return p;
-
-    return nullptr;
-}
-
 juce::String textAt (juce::AudioProcessorParameter& p, float position)
 {
     const auto text = p.getText (position, 128).trim(), label = p.getLabel().trim();
@@ -106,17 +90,57 @@ std::optional<float> searchFor (juce::AudioProcessorParameter& p, const Quantity
         ((*number < wanted.number) == isRising ? low : high) = middle;
     }
 
-    const auto distance = [&] (float position) { const auto n = numberAt (position); return n ? std::abs (*n - wanted.number) : std::numeric_limits<double>::infinity(); };
+    const auto distance = [&] (float position)
+    {
+        const auto n = numberAt (position);
+        return ! n ? std::numeric_limits<double>::infinity() : *n == wanted.number ? 0.0 : std::abs (*n - wanted.number);       // both can be infinite
+    };
     return distance (low) < distance (high) ? low : high;
 }
 }
+
+juce::AudioProcessorParameter* parameterInPlugin (const te::ExternalPlugin& plugin, const te::AutomatableParameter& parameter)
+{
+    auto* instance = plugin.getAudioPluginInstance();
+    if (instance == nullptr) return nullptr;
+    auto& all = instance->getParameters();
+
+    // Our patch to the engine gives parameters without a usable id "#" and their index.
+    if (parameter.paramID.startsWithChar ('#')) return all[parameter.paramID.substring (1).getIntValue()];
+
+    for (auto* p : all)
+        if (auto* hosted = dynamic_cast<juce::HostedAudioProcessorParameter*> (p); hosted != nullptr && hosted->getParameterID() == parameter.paramID)
+            return p;
+
+    return nullptr;
+}
+
+void takeValues (const te::ExternalPlugin& plugin)
+{
+    auto* instance = plugin.getAudioPluginInstance();
+    if (instance == nullptr) return;
+    std::unordered_map<juce::String, juce::AudioProcessorParameter*> byId;
+    for (auto* p : instance->getParameters())
+        if (auto* hosted = dynamic_cast<juce::HostedAudioProcessorParameter*> (p)) byId.try_emplace (hosted->getParameterID(), p);
+
+    for (auto* parameter : plugin.getAutomatableParameters())
+    {
+        const auto known = byId.find (parameter->paramID);
+        auto* p = known != byId.end() ? known->second : parameterInPlugin (plugin, *parameter);
+        if (p != nullptr && ! parameter->hasActiveModifierAssignments()) parameter->setParameter (p->getValue(), juce::sendNotificationSync);
+    }
+}
+
+/** The engine's own two for how much of the plugin is heard. Plugins have some with the same names. */
+bool isEngines (const te::ExternalPlugin& plugin, const te::AutomatableParameter* p)      { return p == plugin.dryGain.get() || p == plugin.wetGain.get(); }
 
 te::AutomatableParameter* findParameter (const te::ExternalPlugin& plugin, std::string_view name)
 {
     const auto wanted = toString (name);
 
-    for (auto* p : plugin.getAutomatableParameters())
-        if (p->getParameterName().equalsIgnoreCase (wanted)) return p;
+    for (const bool wantsEngines : { false, true })
+        for (auto* p : plugin.getAutomatableParameters())
+            if (isEngines (plugin, p) == wantsEngines && p->getParameterName().equalsIgnoreCase (wanted)) return p;
 
     return plugin.getAutomatableParameterByID (wanted).get();
 }
@@ -129,6 +153,7 @@ std::vector<te::AutomatableParameter*> searchParameters (const te::ExternalPlugi
     for (auto* p : plugin.getAutomatableParameters())
     {
         const auto name = p->getParameterName();
+        if (isEngines (plugin, p) && findParameter (plugin, name.toStdString()) != p) continue;
         if (std::all_of (words.begin(), words.end(), [&] (auto& w) { return name.containsIgnoreCase (w); })) result.push_back (p);
     }
 
@@ -142,7 +167,7 @@ std::string displayedValue (const te::ExternalPlugin& plugin, const te::Automata
 
 std::string displayedValue (const te::ExternalPlugin& plugin, const te::AutomatableParameter& parameter, float position)
 {
-    if (auto* p = rawParameter (plugin, parameter)) return shortened (textAt (*p, position)).toStdString();
+    if (auto* p = parameterInPlugin (plugin, parameter)) return shortened (textAt (*p, position)).toStdString();
     return const_cast<te::AutomatableParameter&> (parameter).valueToString (position).toStdString();
 }
 
@@ -158,7 +183,7 @@ Result<float> positionFor (const te::ExternalPlugin& plugin, const te::Automatab
         return (float) position;
     }
 
-    auto* p = rawParameter (plugin, parameter);
+    auto* p = parameterInPlugin (plugin, parameter);
     if (p == nullptr) return Error { name + " only takes a position, from @0 to @1" };
     const auto wanted = readQuantity (text);
 
@@ -170,6 +195,9 @@ Result<float> positionFor (const te::ExternalPlugin& plugin, const te::Automatab
         return wanted && q && isSame (q->number, wanted->number) && (q->unit == wanted->unit || q->unit.isEmpty() || wanted->unit.isEmpty());
     };
 
+    // What it shows already changes nothing, also for the few that show the same text everywhere.
+    if (const float now = parameter.getCurrentExplicitValue(); shows (now) && displayedValue (plugin, parameter) == text.toStdString()) return now;
+
     // Named steps are compared one by one. VST3 plugins don't list them, but do show them.
     if (const int steps = p->getNumSteps(); p->isDiscrete() && steps > 1 && steps <= 1024)
         for (int i = 0; i < steps; ++i)
@@ -177,6 +205,9 @@ Result<float> positionFor (const te::ExternalPlugin& plugin, const te::Automatab
 
     // Many plugins misread text, so the answer only counts if they show it the same way.
     if (const float position = p->getValueForText (text); position >= 0 && position <= 1 && shows (position)) return position;
+
+    // Some only show the value that they have, whatever they are asked, so there is nothing to compare with.
+    if (const float position = p->getValueForText (text); position >= 0 && position <= 1 && textAt (*p, 0) == textAt (*p, 1)) return position;
 
     if (wanted)
         if (const auto position = searchFor (*p, *wanted); position && shows (*position)) return *position;

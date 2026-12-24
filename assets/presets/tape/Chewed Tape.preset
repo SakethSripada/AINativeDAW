@@ -1,0 +1,13 @@
+device = tape
+category = tone character
+character = lofi noisy evolving
+tags = mix
+
+medium = Cassette
+speed = 1.875 ips
+drive = 10dB
+wow = 70%
+flutter = 75%
+dropouts = 90%
+hiss = 40%
+output = 2.1dB

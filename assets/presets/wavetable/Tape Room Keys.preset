@@ -1,0 +1,38 @@
+chain
+category = keys lofi
+character = lofi vintage
+genres = lofi boombap
+macro1 = Tone: wavetable.filter1.cutoff 600Hz..6kHz
+macro2 = Wear: wavetable.lfo1.rate 0.2Hz..6Hz, wavetable.mod1.amount 60%..200%
+macro3 = Shape: wavetable.env1.decay 0.8s..6s, wavetable.env1.release 0.08s..0.8s
+macro4 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = On
+osc1.table = Drawbars
+osc1.level = -12dB
+osc1.position = 60%
+sample.on = On
+sample.sound = Felt hammer
+sample.mode = Once
+sample.level = -6dB
+noise.type = Crackle
+noise.level = -36dB
+filter1.on = On
+filter1.type = Analog low pass 12
+filter1.cutoff = 2.9kHz
+filter1.resonance = 8%
+filter1.drive = 3dB
+env1.attack = 0.002s
+env1.decay = 2.5s
+env1.sustain = -60dB
+env1.release = 0.25s
+lfo1.rate = 0.7Hz
+lfo1.shape = Smooth random
+connections = LFO 1 > pitch .12st
+level = -6.1dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 18%

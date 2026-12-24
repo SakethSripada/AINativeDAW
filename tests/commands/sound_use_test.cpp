@@ -1,6 +1,7 @@
 #include "commands/SessionFixture.h"
 #include "commands/TrackSound.h"
 #include "library/Catalog.h"
+#include "library/KeptSounds.h"
 #include "library/TrackPalette.h"
 #include "model/Patterns.h"
 
@@ -149,7 +150,7 @@ TEST_CASE_METHOD (Fixture, "a group is Drums only if folding it hides nothing", 
     CHECK (kind (3) == "drums");
 
     SECTION ("a clip of one drum alone")        { run ("clip.add(t1, at=3, len=1bar, notes='1')"); }
-    SECTION ("a bass, as in the first projects") { run ("x = track.add('808', in=t3); device.add(x, 'bass808')"); }
+    SECTION ("something with a melody")         { run ("x = track.add('Keys', in=t3); device.add(x, 'wavetable')"); }
     SECTION ("a track without a sound")         { run ("track.add('Nothing', in=t3)"); }
     CHECK (kind (3) == "group");
     REQUIRE (session.undo());
@@ -205,4 +206,34 @@ TEST_CASE_METHOD (Fixture, "a recording that is chosen on the device is the trac
     CHECK (sound (1).kind == "strings");
     run ("d1.sound = ''");
     CHECK (sound (1).id == "instrument");
+}
+
+TEST_CASE_METHOD (Fixture, "favorites are one list for the library and for commands", "[sounds][kept]")
+{
+    CHECK (errorFrom ("sound.favorite('Glass Bell')").find ("application") != std::string::npos);
+
+    library::KeptSounds kept;
+    kept.setOfUser();
+    const auto revision = session.revision();
+    run ("sound.favorite('Glass Bell'); sound.favorite('reverb')");
+    CHECK (kept.favorites() == std::vector<std::string> { "wavetable/Glass Bell", "reverb" });
+    CHECK (get ("sounds(kind=favorites)").find ("\"Glass Bell\"") != std::string::npos);
+    CHECK (get ("sounds('glass bell')").find ("(favorite)") != std::string::npos);
+
+    const auto file = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("no such file.wav");
+    CHECK (errorFrom ("sound.favorite('" + file.getFullPathName().toStdString() + "')").find ("there is no file") != std::string::npos);
+    kept.setFavorite (file.getFullPathName().toStdString(), true);
+    CHECK (get ("sounds(kind=favorites)").find ("no such file.wav") != std::string::npos);
+
+    run ("sound.favorite('Glass Bell', on=off)");
+    CHECK_FALSE (kept.isFavorite ("wavetable/Glass Bell"));
+    CHECK (session.revision() >= revision);
+    kept.read ({});
+}
+
+TEST_CASE_METHOD (Fixture, "an 808 among drums leaves them drums, so that a piano goes below them and a snare into them", "[sounds][kind]")
+{
+    run ("a = sound.add('Clean Kick'); b = sound.add('Clean 808'); g = track.group('Beat', [a, b]); clip.add(g, at=1, len=1bar, notes='Kick: 1 3')");
+    CHECK (kind (3) == "drums");
+    CHECK (kind (2) == "melodic");
 }

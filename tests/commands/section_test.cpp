@@ -89,7 +89,7 @@ TEST_CASE_METHOD (SectionFixture, "automation moves with the song", "[sections]"
     SECTION ("a copy repeats the curve")
     {
         run ("section.copy(Hook)");
-        CHECK (get ("Kick.vol.automation") == "t1.vol.automation 1=-20dB 5=0dB 9=-20dB_ 9=0dB 13=-20dB_ 13=-20dB");
+        CHECK (get ("Kick.vol.automation") == "t1.vol.automation 1=-20dB 5=0dB 9=-20dB_ 9=0dB 13=-20dB");
     }
 
     SECTION ("taking bars out joins what is left")

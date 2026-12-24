@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <map>
 #include <optional>
+#include <set>
 #include <string_view>
 
 /** Every sound there is to choose from, whatever makes it: presets, recordings, bare instruments and effects,
@@ -57,6 +58,9 @@ public:
     /** The library knows nothing about plugins, so whoever does tells it which there are. */
     void setPlugins (std::vector<SoundEntry>);
 
+    /** By their ids. See KeptSounds. */
+    void setFavorites (const std::vector<std::string>& ids)     { favorites = { ids.begin(), ids.end() }; }
+
     /** The kinds that search() takes, for messages. */
     static std::string kindNames();
 
@@ -72,11 +76,13 @@ private:
     std::vector<Item> items;
     std::map<juce::String, std::size_t> places;         // of the ids, in lower case
     std::vector<SoundEntry> plugins;
+    std::set<std::string> favorites;
     int presetsRevision = -1, packsRevision = -1;
     bool isStale = true;
 
     void refresh();
     const Item* itemFor (std::string_view id) const;
+    SoundEntry entryOf (const Item&) const;
     std::vector<SoundEntry> sorted (std::vector<std::pair<int, const Item*>>) const;
 };
 }

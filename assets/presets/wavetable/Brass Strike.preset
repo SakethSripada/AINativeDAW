@@ -1,0 +1,39 @@
+chain
+category = brass hit
+character = hard thick
+genres = trap film hiphop
+macro1 = Tone: wavetable.filter1.cutoff 1.8kHz..8kHz
+macro2 = Weight: wavetable.osc3.level -30dB..-13dB
+macro3 = Shape: wavetable.env1.decay 0.5s..1.5s, wavetable.env1.release 0.12s..0.6s
+macro4 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = On
+osc1.table = Basic shapes
+osc1.level = -12dB
+osc1.unison = 5
+osc1.detune = 12ct
+sample.on = On
+sample.sound = Low brass
+sample.mode = Once
+sample.level = -5dB
+sample.start = 5%
+osc3.on = On
+osc3.table = Basic shapes
+osc3.level = -14dB
+osc3.octave = -1
+filter1.on = On
+filter1.type = Diode low pass
+filter1.cutoff = 4kHz
+filter1.resonance = 12%
+filter1.drive = 4dB
+env1.attack = 0.004s
+env1.decay = 0.7s
+env1.sustain = -60dB
+env1.release = 0.2s
+level = 3.2dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 24%

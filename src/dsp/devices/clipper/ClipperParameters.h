@@ -6,7 +6,7 @@ namespace daw::dsp
 {
 struct ClipperParameters
 {
-    enum Index { input, ceiling, knee, levelMatch, strict, quality, bands, lowSplit, highSplit, mix, output, bypass, count };
+    enum Index { input, ceiling, knee, levelMatch, strict, quality, bands, lowSplit, highSplit, mix, output, bypass, link, count };
 
     static constexpr std::string_view qualities[] { "1x", "4x", "8x", "16x" };
     static constexpr int factors[] { 1, 4, 8, 16 };
@@ -34,7 +34,9 @@ struct ClipperParameters
           "Where the highest band begins, with three bands." },
         common::mix,
         { "output", "Output", -24, 24, 0, Unit::decibels, Scale::linear, {}, "Level after the ceiling." },
-        common::bypass
+        common::bypass,
+        { "link", "Stereo Link", 0, 100, 0, Unit::percent, Scale::linear, {},
+          "At 100% a peak on one side turns both down by as much, which keeps the stereo image still. At 0% each side is cut by itself, which is louder." }
     };
 
     static_assert (std::size (table) == count);

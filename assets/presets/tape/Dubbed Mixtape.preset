@@ -1,0 +1,12 @@
+device = tape
+category = tone character
+character = lofi vintage
+tags = mix
+
+medium = Cassette
+speed = 1.875 ips
+drive = 12dB
+wow = 35%
+flutter = 40%
+hiss = 30%
+output = 1.9dB

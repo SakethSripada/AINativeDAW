@@ -1,11 +1,19 @@
 #include "TrackMenu.h"
-#include "commands/TrackCommands.h"
 #include "ui/support/Actions.h"
+#include "ui/support/Prompt.h"
+#include "ui/support/TrackActions.h"
 #include "ui/theme/Icons.h"
+#include "ui/theme/Surface.h"
 #include "ui/theme/TrackColors.h"
 
 namespace daw::ui
 {
+#if JUCE_MAC
+constexpr const char* isolateKeys = "Option click S";
+#else
+constexpr const char* isolateKeys = "Alt click S";
+#endif
+
 namespace
 {
 juce::PopupMenu sourceMenu (Workspace& workspace, int number)
@@ -52,47 +60,123 @@ juce::PopupMenu automationMenu (Workspace& workspace, int channel)
     return menu;
 }
 
+void askForTrackName (Workspace& workspace, juce::Component& owner, int number)
+{
+    if (const auto* t = workspace.scene.track (number))
+        askForText (owner, "Rename track", t->name, [&workspace, number] (juce::String name) { workspace.setProperty (trackRef (number), "name", name); });
+}
+
 void showSourceMenu (Workspace& workspace, int number)
 {
     sourceMenu (workspace, number).showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (220).withStandardItemHeight (24));
 }
 
-void showTrackMenu (Workspace& workspace, int number, std::function<void()> rename)
+namespace
 {
-    const auto* t = workspace.scene.track (number);
-    if (t == nullptr) return;
+/** Every color of the palette to click on, two rows of six. */
+class Swatches final : public juce::PopupMenu::CustomComponent
+{
+public:
+    Swatches (std::optional<juce::Colour> c, std::function<void (juce::Colour)> choose) : CustomComponent (false), current (c), onChoose (std::move (choose)) {}
 
-    juce::PopupMenu colors;
+    void getIdealSize (int& width, int& height) override        { width = 6 * cell + 2 * margin; height = 2 * cell + 8; }
 
-    for (auto& c : trackPalette())
+    void paint (juce::Graphics& g) override
     {
-        auto swatch = std::make_unique<juce::DrawableRectangle>();
-        swatch->setRectangle (juce::Rectangle<float> (1.0f, 1.0f, 12.0f, 12.0f));
-        swatch->setFill (c.color);
-        juce::PopupMenu::Item item (c.name);
-        item.image = std::move (swatch);
-        item.action = [&workspace, number, hex = "#" + c.color.toDisplayString (false)] { workspace.setProperty (trackRef (number), "color", hex); };
-        colors.addItem (std::move (item));
+        for (int i = 0; i < (int) trackPalette().size(); ++i)
+        {
+            const auto area = areaOf (i).toFloat();
+            const auto c = trackPalette()[(std::size_t) i].color;
+            fillRounded (g, area, i == hovered ? TrackColors::of (c).hover : c, size::radiusItem);
+            if (current == c || i == hovered) drawSolidRing (g, area.expanded (1.0f), size::radiusItem, i == hovered ? color::text : color::select);
+        }
     }
 
+    void mouseMove (const juce::MouseEvent& e) override         { if (std::exchange (hovered, at (e.getPosition())) != hovered) repaint(); }
+    void mouseDrag (const juce::MouseEvent& e) override         { mouseMove (e); }
+    void mouseExit (const juce::MouseEvent&) override           { hovered = -1; repaint(); }
+
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        const int i = at (e.getPosition());
+        if (i < 0) return;
+        onChoose (trackPalette()[(std::size_t) i].color);
+        triggerMenuItem();
+    }
+
+private:
+    static constexpr int cell = 26, margin = 12;
+    std::optional<juce::Colour> current;
+    std::function<void (juce::Colour)> onChoose;
+    int hovered = -1;
+
+    static juce::Rectangle<int> areaOf (int i)                  { return juce::Rectangle<int> (margin + i % 6 * cell, 4 + i / 6 * cell, cell, cell).reduced (3); }
+    static int at (juce::Point<int> p)
+    {
+        for (int i = 0; i < (int) trackPalette().size(); ++i) if (areaOf (i).expanded (3).contains (p)) return i;
+        return -1;
+    }
+};
+}
+
+void addSwatches (juce::PopupMenu& menu, std::optional<juce::Colour> current, std::function<void (juce::Colour)> choose)
+{
+    menu.addCustomItem (-1, std::make_unique<Swatches> (current, std::move (choose)), nullptr, "Color");
+}
+
+juce::PopupMenu trackMenu (Workspace& workspace, int number, std::function<void()> rename)
+{
+    namespace actions = trackactions;
     juce::PopupMenu menu;
-    const auto add = [&] (const char* text, Action a, Icon icon, std::function<void()> run)
+    const auto* t = workspace.scene.track (number);
+    if (t == nullptr) return menu;
+
+    const auto chosen = actions::chosen (workspace, number);
+    const bool isOne = chosen.size() == 1;
+    const auto& scene = workspace.scene;
+    const bool isSameColor = std::all_of (chosen.begin(), chosen.end(), [&] (int n) { return scene.track (n)->color == t->color; });
+    const bool hasGroup = std::any_of (chosen.begin(), chosen.end(), [&] (int n) { return scene.track (n)->isGroup; });
+
+    const auto add = [&] (juce::String text, juce::String key, Icon icon, std::function<void()> run, bool isEnabled = true)
     {
         juce::PopupMenu::Item item (text);
-        item.shortcutKeyDescription = shortcutText (a);
+        item.shortcutKeyDescription = key;
+        item.isEnabled = isEnabled;
         if (icon != Icon::none) item.image = iconDrawable (icon, color::text2);
         item.action = std::move (run);
         menu.addItem (std::move (item));
     };
 
-    add ("Rename", Action::renameTrack, Icon::pencil, std::move (rename));
-    menu.addSubMenu ("Color", colors);
-    add ("Duplicate", Action::duplicateTrack, Icon::copy, [&workspace, number] { workspace.perform<commands::TrackCopy> ({ TrackRef { number }, {} }); });
-    if (! t->isGroup) add ("Group", Action::groupTracks, Icon::folder, [&workspace, number] { workspace.perform<commands::TrackGroup> ({ "Group", std::vector { TrackRef { number } } }); });
-    menu.addSubMenu ("Automate", automationMenu (workspace, number));
-    if (! t->isGroup) menu.addSubMenu ("Record from", sourceMenu (workspace, number));
+    if (! isOne) menu.addSectionHeader (juce::String (chosen.size()) + " tracks");
+    addSwatches (menu, isSameColor ? std::optional (t->color) : std::nullopt, [&workspace, chosen] (juce::Colour c)
+    {
+        actions::set (workspace, chosen, "color", "'#" + c.toDisplayString (false) + "'", chosen.size() == 1 ? "Color track" : "Color tracks");
+    });
     menu.addSeparator();
-    add ("Delete", Action::deleteTrack, Icon::bin, [&workspace, number] { workspace.perform<commands::TrackDelete> ({ { TrackRef { number } } }); });
-    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (200).withStandardItemHeight (24));
+
+    add ("Rename", shortcutText (Action::renameTrack), Icon::pencil, std::move (rename), isOne);
+    add ("Duplicate", shortcutText (Action::duplicateTrack), Icon::copy, [&workspace, chosen] { actions::duplicate (workspace, chosen); });
+    add ("Group", shortcutText (Action::groupTracks), Icon::folder, [&workspace, chosen] { actions::group (workspace, chosen); });
+    add ("Ungroup", {}, Icon::none, [&workspace, chosen] { actions::ungroup (workspace, chosen); }, hasGroup);
+    menu.addSeparator();
+
+    add (actions::areAll (scene, chosen, &TrackItem::mute) ? "Unmute" : "Mute", shortcutText (Action::muteTrack), Icon::mute, [&workspace, chosen] { actions::toggleMute (workspace, chosen); });
+    add (actions::areAll (scene, chosen, &TrackItem::solo) ? "Unsolo" : "Solo", shortcutText (Action::soloTrack), Icon::headphones, [&workspace, chosen] { actions::toggleSolo (workspace, chosen); });
+    add (isOne ? "Hear only this track" : "Hear only these tracks", isolateKeys, Icon::none,
+         [&workspace, chosen] { actions::isolate (workspace, chosen); });
+    menu.addSeparator();
+
+    menu.addSubMenu ("Automate", automationMenu (workspace, number), isOne);
+    if (! t->isGroup) menu.addSubMenu ("Record from", sourceMenu (workspace, number), isOne);
+    if (actions::canFreeze (scene, chosen)) add (actions::areFrozen (workspace, chosen) ? "Unfreeze" : "Freeze", {}, Icon::none, [&workspace, chosen] { actions::toggleFreeze (workspace, chosen); });
+    add (isOne ? "Render to a new track" : "Render together to a new track", {}, Icon::none, [&workspace, chosen] { actions::render (workspace, chosen); });
+    menu.addSeparator();
+    add ("Delete", shortcutText (Action::deleteTrack), Icon::bin, [&workspace, chosen] { actions::remove (workspace, chosen); });
+    return menu;
+}
+
+void showTrackMenu (Workspace& workspace, int number, std::function<void()> rename)
+{
+    trackMenu (workspace, number, std::move (rename)).showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (200).withStandardItemHeight (24));
 }
 }

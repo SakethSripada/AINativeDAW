@@ -1,0 +1,12 @@
+device = character
+category = dynamics glue
+character = clean soft
+tags = keys
+
+model = Bus
+threshold = -40dB
+ratio = 6:1
+attackTime = 100%
+releaseTime = 50%
+color = 70%
+output = -7.2dB

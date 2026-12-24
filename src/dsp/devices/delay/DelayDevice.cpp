@@ -62,6 +62,7 @@ void DelayDevice::prepare (const Setup& setup)
     filter.prepare (sampleRate);
     ducker.prepare (sampleRate);
     dryWet.prepare (sampleRate);
+    levels.prepare (sampleRate);
     bypassFade.prepare (sampleRate, setup.maxBlockSize, 0);
 
     for (auto* s : { &feedbackGain, &freezeAmount, &driveAmount, &widthAmount, &modulation })
@@ -84,6 +85,7 @@ void DelayDevice::reset()
     filter.reset();
     ducker.reset();
     dryWet.reset();
+    levels.reset();
     bypassFade.reset();
 
     for (auto* s : { &feedbackGain, &freezeAmount, &driveAmount, &widthAmount, &modulation })
@@ -263,6 +265,7 @@ void DelayDevice::process (Block& block)
         for (int i = 0; i < block.numSamples; ++i)
             channel[i] = isUsable (channel[i]) ? channel[i] : 0.0f;
 
+    levels.measureInput (block);
     bypassFade.capture (block.left, block.right, block.numSamples);
 
     for (int i = 0; i < block.numSamples; ++i)
@@ -292,6 +295,7 @@ void DelayDevice::process (Block& block)
         block.right[i] = echo.right;
     }
 
+    levels.measureOutput (block);
     bypassFade.apply (block.left, block.right, block.numSamples);
 }
 

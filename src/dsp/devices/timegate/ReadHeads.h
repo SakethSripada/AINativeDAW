@@ -39,6 +39,11 @@ public:
         one of the same beats is only inaudible while no other fade is under way. */
     SongHistory::Current recordingFor (double beat) const;
 
+    /** Completes a target whose beats, speed and source are set. If that is `samplesBehind` the song,
+        it looks for the recording; close to the song, or when the beat hasn't been heard, the incoming
+        sound plays. */
+    Target aimed (Target, const SongHistory&, double samplesBehind, double fadeSamples) const;
+
     /** Call once per sample, after pushing to the history. */
     SongHistory::Frame next (const SongHistory&, const Target&, Entry, int fadeSamples);
 

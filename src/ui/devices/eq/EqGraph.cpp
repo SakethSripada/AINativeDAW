@@ -1,8 +1,7 @@
 #include "EqGraph.h"
 #include "ui/devices/ParameterText.h"
 #include "dsp/devices/eq/EqCurve.h"
-#include "ui/theme/Surface.h"
-#include "ui/theme/TrackColors.h"
+#include "ui/theme/DeviceSurface.h"
 
 namespace daw::ui
 {
@@ -18,7 +17,38 @@ EqGraph::EqGraph (ShownDevice& d) : device (d), sound (d)
         if (exists (b)) current = b;
 }
 
-juce::Colour EqGraph::colorOf (int band)        { return trackPalette()[(std::size_t) (band * 5 % 12)].color; }      // neighbors differ
+juce::Colour EqGraph::colorOf (int band)
+{
+    static constexpr std::array<juce::uint32, 5> all { 0xffff8f7a, 0xffffc35c, 0xffb6dd6a, 0xff5fcbe6, 0xffb79cff };
+    return juce::Colour (all[(std::size_t) band % all.size()]);
+}
+
+const std::array<EqGraph::Zone, 6>& EqGraph::zones()
+{
+    static constexpr std::array<Zone, 6> all {{ { "Sub", 20, 60 }, { "Bass", 60, 200 }, { "Low mids", 200, 600 }, { "Mids", 600, 2000 }, { "Presence", 2000, 6000 }, { "Air", 6000, 20000 } }};
+    return all;
+}
+
+int EqGraph::zoneOf (double hz)
+{
+    int zone = 0;
+    while (zone < 5 && hz >= zones()[(std::size_t) zone].to) ++zone;
+    return zone;
+}
+
+void EqGraph::setSmall (bool s)
+{
+    if (std::exchange (isSmall, s) == s) return;
+    ground.invalidate();
+    isStale = true;
+}
+
+std::vector<int> EqGraph::usedBands() const
+{
+    std::vector<int> used;
+    for (int b = 0; b < dsp::eq::numBands; ++b) if (exists (b)) used.push_back (b);
+    return used;
+}
 
 void EqGraph::setCurrentBand (int band)
 {
@@ -87,7 +117,11 @@ void EqGraph::refresh()
             isDirty = true;
         }
 
-    if (isDirty) updateCurves();
+    if (isDirty)
+    {
+        updateCurves();
+        curves.invalidate();
+    }
     const bool hasMoved = sound.update();
 
     if (restingAt && peaks.empty() && ! grab && juce::Time::getMillisecondCounterHiRes() - restingSince > 400.0) findPeaks();
@@ -125,6 +159,10 @@ void EqGraph::updateCurves()
 
     total.resize (count);
     dsp::eq::responseDb (moving, rate, current >= 0 ? bands[(std::size_t) current].channel : dsp::eq::ChannelMode::stereo, frequencies, total);
+
+    const auto sum = pathOf (total, false);
+    juce::PathStrokeType (7.0f).createStrokedPath (sumLight, sum);
+    juce::PathStrokeType (2.1f).createStrokedPath (sumLine, sum, {}, 2.0f);
 }
 
 /** The loudest places of the spectrum, at least a third of an octave apart. */
@@ -188,88 +226,121 @@ juce::Path EqGraph::pathOf (const Curve& curve, bool isClosed) const
     return path;
 }
 
-juce::Path EqGraph::pathOf (const EqSpectrum::Levels& levels, bool isClosed) const
+juce::Path EqGraph::pathOf (const SpectrumLevels& levels) const
 {
-    juce::Path path;
     const float bottom = (float) getHeight() + 2.0f;
-    if (isClosed) path.startNewSubPath (0.0f, bottom);
+    return spectrumPath (levels, (float) getWidth(), levels.back(), [&] (float level) { return level <= EqSpectrum::floor ? bottom : levelY (level); });
+}
 
-    for (std::size_t i = 0; i < levels.size(); ++i)
+void EqGraph::paintGround (juce::Graphics& g) const
+{
+    drawGlass (g, getLocalBounds(), device.look(), 0.10f);
+    const auto white = juce::Colours::white;
+    const float height = (float) getHeight();
+    const PixelGrid grid (g);
+
+    for (std::size_t i = 0; i < zones().size(); ++i)
     {
-        const juce::Point<float> p { axis().xOf (dsp::SpectrumAnalyzer::frequencyOf ((int) i)), levels[i] <= EqSpectrum::floor ? bottom : levelY (levels[i]) };
-        if (i == 0 && ! isClosed) path.startNewSubPath (p);
-        else                      path.lineTo (p);
+        const auto& zone = zones()[i];
+        const auto area = juce::Rectangle<float>::leftTopRightBottom (axis().xOf (zone.from), 0.0f, axis().xOf (zone.to), height);
+        g.setColour (white.withAlpha (0.018f));
+        if (i % 2 != 0) g.fillRect (area);
+        g.setColour (color::text3);
+        drawText (g, zone.name, isSmall ? TextStyle::tiny : TextStyle::small, area.toNearestInt().withHeight (isSmall ? 18 : 24).withTrimmedTop (4), juce::Justification::centred);
     }
 
-    if (isClosed)
+    for (int hz : { 50, 100, 200, 500, 1000, 2000, 5000, 10000 })
     {
-        path.lineTo ((float) getWidth(), bottom);
-        path.closeSubPath();
+        g.setColour (white.withAlpha (0.045f));
+        g.fillRect (grid.down (axis().xOf (hz), 0.0f, height));
+        if (isSmall && hz != 100 && hz != 1000 && hz != 10000) continue;
+        g.setColour (color::text3);
+        drawText (g, hz >= 1000 ? juce::String (hz / 1000) + "k" : juce::String (hz), TextStyle::small, { juce::roundToInt (axis().xOf (hz)) + 4, getHeight() - 17, 30, 14 });
     }
 
-    return path;
+    const int each = range / (range == 6 ? 2 : 3);
+    for (int db = -range + each; db < range; db += each)
+    {
+        const float y = yOf (db);
+        g.setColour (white.withAlpha (db == 0 ? 0.13f : 0.035f));
+        g.fillRect (grid.across (0.0f, y, (float) getWidth()));
+        if (isSmall || db == 0) continue;
+        g.setColour (color::text3);
+        drawText (g, (db > 0 ? juce::String ("+") : juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92"))) + juce::String (std::abs (db)), TextStyle::small, { getWidth() - 42, juce::roundToInt (y) - 15, 34, 14 }, juce::Justification::centredRight);
+    }
+}
+
+void EqGraph::paintCurves (juce::Graphics& g) const
+{
+    for (int b = 0; b < dsp::eq::numBands; ++b)
+    {
+        const auto& curve = bandCurves[(std::size_t) b];
+        if (! bands[(std::size_t) b].on || curve.empty()) continue;
+        g.setColour (colorOf (b).withAlpha (b == current ? 0.34f : 0.15f));
+        g.fillPath (pathOf (curve, true));
+        if (b != current) continue;
+        g.setColour (colorOf (b).withAlpha (0.8f));
+        g.strokePath (pathOf (curve, false), juce::PathStrokeType (1.1f));
+    }
 }
 
 void EqGraph::paint (juce::Graphics& g)
 {
-    g.fillAll (color::well);
-    FrequencyAxis::drawGrid (g, getLocalBounds());
-
-    const PixelGrid grid (g);
-    const int each = range / (range == 30 ? 3 : 2);
-    for (int db = -range + each; db < range; db += each)
+    // The bands are kept with the ground under them: copying one opaque picture is much quicker than blending a second.
+    curves.paint (g, getLocalBounds(), true, [this] (juce::Graphics& onto)
     {
-        const int y = juce::roundToInt (yOf (db));
-        g.setColour (db == 0 ? color::outline : color::lineBar);
-        g.fillRect (grid.across (0.0f, (float) y, (float) getWidth()));
-        g.setColour (color::text3);
-        drawText (g, db > 0 ? "+" + juce::String (db) : db < 0 ? juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92")) + juce::String (-db) : "0", TextStyle::small,
-                  { getWidth() - 34, y - 15, 30, 14 }, juce::Justification::centredRight);
+        ground.paint (onto, getLocalBounds(), true, [this] (juce::Graphics& to) { paintGround (to); });
+        paintCurves (onto);
+    });
+
+    const auto loudest = [] (const SpectrumLevels& levels) { return *std::ranges::max_element (levels); };
+    const auto accent = device.color();
+    if (loudest (sound.after()) > EqSpectrum::floor)
+    {
+        const auto line = pathOf (sound.after());
+        auto area = line;
+        area.lineTo ((float) getWidth(), (float) getHeight() + 2.0f);
+        area.lineTo (0.0f, (float) getHeight() + 2.0f);
+        area.closeSubPath();
+        g.setGradientFill (juce::ColourGradient::vertical (accent.withAlpha (0.30f), (float) getHeight() * 0.3f, accent.withAlpha (0.05f), (float) getHeight()));
+        g.fillPath (area);
+        g.setColour (accent.withAlpha (0.55f));
+        g.strokePath (line, juce::PathStrokeType (1.1f));
     }
 
-    const auto track = device.color();
-    g.setColour (track.withAlpha (0.18f));
-    g.fillPath (pathOf (sound.after(), true));
-    g.setColour (track.withAlpha (0.6f));
-    g.strokePath (pathOf (sound.after(), false), juce::PathStrokeType (1.0f));
-    g.setColour (color::textOff);
-    g.strokePath (pathOf (sound.before(), false), juce::PathStrokeType (1.0f));
-
-    if (sound.comparedDevice() != 0)
+    const bool isComparing = sound.comparedDevice() != 0;
+    if (const auto& behind = isComparing ? sound.compared() : sound.before(); loudest (behind) > EqSpectrum::floor)
     {
-        g.setColour (sound.comparedColor());
-        g.strokePath (pathOf (sound.compared(), false), juce::PathStrokeType (1.5f));
+        g.setColour (isComparing ? sound.comparedColor() : juce::Colours::white.withAlpha (0.16f));
+        g.strokePath (pathOf (behind), juce::PathStrokeType (isComparing ? 1.5f : 1.0f));
     }
 
-    for (int b = 0; b < dsp::eq::numBands; ++b)
-        if (bands[(std::size_t) b].on && ! bandCurves[(std::size_t) b].empty())
-        {
-            g.setColour (colorOf (b).withAlpha (b == current ? 0.32f : 0.10f));
-            g.fillPath (pathOf (bandCurves[(std::size_t) b], true));
-        }
-
-    // Bone, because the spectrum below has the color of the track and each band one of its own.
-    drawCurve (g, pathOf (total, false), color::on, 0.0f, (float) getHeight(), false);
+    // White, because each band has a color of its own and the spectrum has that of the device.
+    g.setColour (juce::Colours::white.withAlpha (0.12f));
+    g.fillPath (sumLight);
+    g.setColour (juce::Colours::white);
+    g.fillPath (sumLine);
 
     if (! peaks.empty()) paintPeaks (g);
 
     for (int b = 0; b < dsp::eq::numBands; ++b) if (b != current && exists (b)) paintHandle (g, b);
     if (current >= 0 && exists (current)) paintHandle (g, current);
 
-    if (freeBand() == 0 && current < 0 && ! grab)
+    if (usedBands().empty() && ! grab)
     {
-        g.setColour (color::text3);
+        g.setColour (color::text2);
         drawText (g, "Double-click to add a band", TextStyle::body, getLocalBounds().withTrimmedTop (getHeight() / 2 + 10).withHeight (20), juce::Justification::centred);
     }
 
-    finishWell (g, getLocalBounds().toFloat(), color::panel);
+    finishGlass (g, getLocalBounds(), colorBehind (*this, 0), colorBehind (*this, getHeight() - 1));
 }
 
 void EqGraph::paintHandle (juce::Graphics& g, int band) const
 {
     const auto& b = bands[(std::size_t) band];
     const auto center = handleOf (band);
-    const auto circle = juce::Rectangle<float> (15.0f, 15.0f).withCentre (center);
+    const float diameter = isSmall ? 13.0f : 18.0f;
+    const auto circle = juce::Rectangle<float> (diameter, diameter).withCentre (center);
 
     // Where the gain goes when the band is loud.
     if (b.on && b.dynamicRangeDb != 0.0 && hasGain (b.type))
@@ -280,16 +351,17 @@ void EqGraph::paintHandle (juce::Graphics& g, int band) const
         drawPill (g, { center.x - 5.0f, end - 1.0f, 10.0f, 2.0f }, colorOf (band));
     }
 
-    drawHandle (g, center, b.on ? colorOf (band) : color::thumb, 15.0f);
+    if (band == current) drawDot (g, center, diameter + 18.0f, colorOf (band).withAlpha (0.22f));
+    drawHandle (g, center, b.on ? colorOf (band) : color::thumb, diameter);
 
     if (band == current || band == hovered)
     {
         g.setColour (band == current ? color::select : color::text2);
-        g.drawEllipse (circle.expanded (2.5f), 1.5f);
+        g.drawEllipse (circle.expanded (3.5f), 1.4f);
     }
 
     g.setColour (b.on ? color::ink : color::text2);
-    drawText (g, juce::String (band + 1), TextStyle::tight, circle.expanded (3.0f, 0.0f).toNearestInt(), juce::Justification::centred);
+    drawText (g, juce::String (band + 1), isSmall ? TextStyle::tiny : TextStyle::smallStrong, circle.expanded (3.0f, 0.0f).toNearestInt(), juce::Justification::centred);
 }
 
 void EqGraph::paintPeaks (juce::Graphics& g) const

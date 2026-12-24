@@ -30,6 +30,7 @@ instruments and effects, and the interface.
   becomes one named undo step and one revision, or it leaves no trace. The session records
   what changed and who changed it, so an agent can ask what happened since it last looked
   and can't overwrite the user's newer edits unnoticed.
+- A drag that needs several commands runs them in one update with `Session::updateGestureWith`.
 - The interface calls commands with typed arguments through `Session::perform`. Agents send
   a script, a short text with one call or assignment per line:
 
@@ -88,6 +89,25 @@ at which second of the file. The engine reads it as a tempo sequence of the file
 `EngineBehaviour::getTemposOfFile` from our patch. A clip whose tempo is the only one in the song, at
 its own pitch, plays bit for bit.
 
+**Stretching.** `src/dsp/stretch` stretches in one of three ways (`dsp::Material`). Drums play each hit as it
+was recorded and stretch only what rings after it. A voice, or anything that plays one note at a time, is cut
+and overlapped where its waves fit, and its formants stay when the pitch moves. A song is split into tones and
+hits, and each part is stretched in its own way. `detectMaterial` chooses, unless the clip has `stretch`.
+`StretchedClips` keeps the results as files beside the application's settings, up to 4 GB, so that a stretched
+clip costs no more to play than any other. A file holds the source for some seconds around what is played,
+so moving, trimming and looping a clip needs no new one; where the song's tempo changes inside a clip, the
+file holds the clip as it is played. Until a file is there, the engine stretches while it plays. Exports wait
+for the files. Raise `madeLike` in `StretchedFile.cpp` when the same order should sound different.
+
+**Rendering tracks.** `renderTracks` (`src/engine/TrackRender.h`) renders a copy of the project and listens
+before the devices of a track, after them, or after its fader and groups. `track.render`, `clip.bounce` and
+`track.frozen` use it. A frozen track (`ids::isFrozen`) has one clip with its sound (`ids::isFreeze`), and what rests is
+marked with `ids::restsFrozen`, so that only that is woken again.
+
+**Knobs of controllers** (`ControlLinks.h`, `src/recording/Knobs.h`). Links of a project name an object and a
+property. Those for all projects are in `Controllers.txt` beside the settings and name a kind of thing, which is
+looked for on the track being worked on. A knob waits until it passes the value, so that nothing jumps.
+
 **Keys and scales.** There is one table of scales and chords, `src/dsp/core/MusicalScale`, for the
 model and the devices. `MusicalKey` adds reading, writing and note names.
 
@@ -101,9 +121,9 @@ lies elsewhere takes over when the round ends. An agent's loop is only borrowed 
 with playback. The end of the song is the end of its last clip, rounded up to a bar; a clip that reaches
 less than a quarter beat into a bar doesn't count for it.
 
-**Templates.** File > New from Template opens a project to start from; nothing asks for one when the
+**Templates.** File > New from template opens a project to start from; nothing asks for one when the
 application starts. Those that come with it are scripts of commands in `assets/templates` and are run when they
-are chosen (`src/engine/Templates.h`). "Save as template..." keeps a project file in the folder `Templates` beside
+are chosen (`src/commands/Templates.h`). "Save as template..." keeps a project file in the folder `Templates` beside
 the settings. `tests/engine/templates_test.cpp` renders each and checks that every track is heard within two bars
 and that the mix is level and below its ceiling.
 
@@ -142,6 +162,39 @@ repaint: whatever changes the content must call `repaint()` for its area. A canv
 opaque and draws at whole pixels (`TimeAxis::pixelAt`). Things that stay in place while the content
 scrolls, such as the name of a long clip, have to be repainted by the canvas.
 
+**The song view.** `ArrangementLayout` says where every row and clip belongs and is known at once after
+an edit. `ClipMotion` only holds the clips that aren't there yet, and `ClipMotion::begin` decides what
+moves, comes or goes from the difference of two layouts, so commands, undo and drags look the same. What
+was cut stays still. Rows glide inside the layout itself, so a point on a row is found where it is seen.
+What a press will do is worked out by the function that does it: `blade::placeIn` gives the line of the
+slice tool and the cut, `ArrangementCanvas::stampAt` the outline of the draw tool and the clip.
+
+Names of clips are pictures too, and canvas and grid are only painted where no wide clip lies over them
+(`paintGround`): letters and pixels that are covered again cost more than all notes together. A drag of
+many clips moves their pictures (`ArrangementCanvas::carry`), and the project hears of the new place when the
+pointer rests (`CanvasDrag::rest`) or lets go.
+
+**Automation and hands.** `Curves.h` cuts curves into stretches and joins them again; sections, clips that
+take their automation along and `automation.copy` all use it. While Write is on and the song plays,
+`ProjectDrag` hands the values of any control to an `AutomationWriter`, which holds the last one from the
+playhead on and lets the old curve go on when the control is let go. So a control needs nothing of its own
+for it. Faders show `ChannelValues::now`, not the value in the scene, which is where they were set.
+
+Points of a lane have no numbers, so selected ones are known by where they are (`LaneEditor::selectedOn`), and
+a drag or key says where they went.
+
+**Clips that overlap** both play. Commands leave it at that unless they are given `over=cut`, which the
+interface does for clips that are put somewhere by hand (`settleOver` in `ClipEdits.h`). The layout gives
+clips that overlap a share of the row's height each, and those of folded groups a strip, so that nothing
+plays unseen. Recordings have rules of their own, see below.
+
+**What is kept of the view.** The grid, what a clip does to others below it, whether automation goes along and which groups are folded are
+saved with the project (`SongView.h`), like the loop. They aren't part of undo, and changing them doesn't
+make a project unsaved.
+
+**Finding a clip.** `Project::clipsNumbered` looks a clip up in an index that follows the state
+(`ClipIndex.h`). Going through all clips for each step of a drag takes far too long in a large song.
+
 **Selected notes.** A `NoteKey` is pattern, channel, start and pitch. Editors take their notes with
 `Selection::notesIn (pattern, channel)`, never the whole list.
 
@@ -152,10 +205,32 @@ brings them back.
 **Silence.** `silentTracks` (`src/commands/Silence.h`) says for each track why it cannot be heard. The
 track list, the hint bar and `read` (`| silent: ...`) use it.
 
+**The audio editor** (`src/ui/audio`) lays the whole file of a clip along the bars of the song. `AudioState` has the
+clip, its reading and the way between places on the axis and seconds of the file. A file can begin before the
+song does, so the axis counts from `base`. Pins, the markers of `FileBeats`, are dragged in the strip above
+the waveform; `AudioDrags.cpp` has one class for each kind of drag.
+
 A built-in device can have a view of its own, a `DeviceView` that `CreateDeviceView.cpp`
 knows; without one it gets a list of its parameters. Drawings read what the audio thread
-publishes through the device's meters and `AudioTap`, only while they are showing. The engine
-owns the windows of plugins (`PluginWindow.h`) and closes them before it deletes the plugin.
+publishes through the device's meters and `AudioTap`, only while they are showing. A device can be
+seen in the chain and in its window at once, so drawings take from a tap with a `TapReader`, which
+gives everything to each of them. The engine owns the windows of plugins (`PluginWindow.h`) and closes them before it deletes the plugin.
+
+Most effects have a `DeviceFace` (`src/ui/devices/faces`): one large drawing that is worked with
+directly, a docked form for the chain, and a window with a simple and a full page. The face makes each
+control once and says for each page where it goes. A control's name on a face says what one hears, and
+its tooltip has the name for commands. Drawings (`displays/`) keep the glass with its grid as one
+picture and what the settings look like as another, and paint only what moves with each frame. They
+stand still when nothing sounds. `daw_ui_bench faces <folder> [ids]` draws them, still and playing.
+
+A `DeviceFace` (`src/ui/devices/faces`) lays out the same controls and drawings three times: in the chain, on
+the simple page of the device's window and on its full page, which has every setting. One with very many
+settings, such as the FM synth, divides its full page into parts with tabs. Drawings are `DeviceDisplay`s in
+three layers, of which only the last is painted while a note plays. Which keys an instrument is given comes
+from `DevicePlugin::playedKeys()`, and `SoundingNotes` turns that into notes with their age. The drawings
+work out from the settings what a note does to them; they never ask the sound.
+`daw_ui_bench instruments <folder>` draws the faces of the instruments, quiet and playing, and without a folder it
+times each frame while a chord plays.
 
 The devices view starts with a `ModulationPane` (`src/ui/modulation`). `SoundPanel` shows the preset of
 the track's instrument and the macros, and `ModulatorPanel` edits one modulator. A control that can be
@@ -163,8 +238,13 @@ moved is a `ModulationTarget`; `targetsIn()` finds those on screen, and `RouteOv
 while a source is dragged. Controls and drawings show the value that was set or automated;
 `showMovement()` adds the ring for what modulators do and the mark for automation.
 
-`PresetShelf` sorts presets into categories for the browser, the picker and the buttons for the next and
-previous one. Hearing a preset never touches the project: `Workspace::onAudition` hands it to the
+**Library and picker** (`src/ui/library`). Both show rows of `SoundRows`, which come from the one catalog
+(`library::Catalog`) and the index of the user's files. The library is a view beside the others; the picker lies
+over them and opens wherever something is to be chosen, through `WindowServices::pick`. `placing::plan` decides what
+happens to something that is dropped or added, for the words beside the pointer and for the script alike, and
+`Workspace::openAdded` goes to what came of it.
+
+Hearing a preset never touches the project: `Workspace::onAudition` hands it to the
 `SoundPlayer`, whose `Request` can hold a maker that delivers audio piece by piece, so that it starts
 before all of it is made. `commands::auditionPreset` plays instruments and note effects with a phrase,
 effects for voices with a singer, and others with a beat and chords. A recorded instrument has to be
@@ -175,11 +255,31 @@ raised things to press, sunk things that hold a value, sheets with gutters betwe
 draw only with these. What is drawn by the hundred is copied from small pictures in a bounded
 cache (`ImageCache.h`), and `PixelGrid` keeps lines on whole pixels at 125 and 150 %.
 
+### The mixer
+
+`StripLayout` places the parts of a strip, the same for all of them, from the height and from what is in use:
+the rows of the fullest strip, below a plus that never moves. The fader gets everything else, and at least 100
+pixels in a docked mixer. In a low one the lists scroll. `MixerChoices` (width, sections, loudness target) are
+kept as words in the settings. Which groups are folded isn't kept: a group of drums that comes with all of its tracks, as
+in a project that is opened, begins folded.
+
+- `MixerView` owns the strips and implements `StripGroup`, through which a strip does what others take part in.
+  A drag of a fader or a send moves every selected strip, as one gesture and so one undo step.
+- A row of sends stands for the same return in every strip, and `MixerLabels` names it once at the left. A click
+  on the name lets the faders set the sends to that return; Escape or the button above goes back.
+- Stereo width is the property `width` of a channel. It is that of its last Utility, and setting it adds one.
+- A slot shows what its device turns down (`DevicePlugin::reduction`), and a ring in the color of the track
+  that it listens to. Only slots and bars that differ by a pixel are painted again.
+- `matchLoudness` moves the limiter's gain, and once that is at zero the master's fader, by what the measured
+  loudness is away from the target. Limiting makes a song less loud than the gain says, so a second time gets closer.
+
+`daw_ui_bench mixer` times it with 100 strips whose meters all move, and with a folder draws it.
+
 `daw_ui_bench` times painting with 100 tracks and 5000 clips, and `daw_ui_bench shots
 <folder>` draws the views and a page with every control to images, neither of which needs a
 display. `daw_ui_bench kit` times single shapes, and `daw_ui_bench hand` measures scrolling, zooming,
 hovering and dragging frame by frame at double resolution, with the limits beside the results.
-`daw_ui_bench sound <folder>` draws only the macros, modulators and preset picker, and
+`daw_ui_bench sound <folder>` draws only the macros, modulators and preset names, and
 `daw_ui_bench auditions` measures how soon each preset is heard.
 
 `Review` shows a proposal by running it on copies of the project and comparing the scenes, so
@@ -257,6 +357,9 @@ Devices are built from shared blocks in `src/dsp`, which are tested by themselve
   latency is the same for every type, and the device must report it.
 - `spectral/StagedConvolver` plays long responses without delay. Make its `ConvolutionKernel` on the
   message thread or a worker. `spectral/MatrixConvolver` is for filters that change all the time.
+- `impulse` makes the responses of rooms, plates, springs, speakers and cabinets in code (`SpaceLibrary`,
+  `CabinetBody`), shapes them (`ImpulseShaper`), and works them out on a thread that all devices share
+  (`KernelBuilder`).
 - `spectral/SpectralFrames` lets a function change the spectrum of overlapping frames and delays by
   one frame. `spectral/SpectralGain` turns down what sticks out of the spectrum, without delay.
   `spectral/MinimumPhaseFilter` applies any changing curve of gain.
@@ -265,7 +368,7 @@ Devices are built from shared blocks in `src/dsp`, which are tested by themselve
 - `core/MusicalScale` is the table of scales and chords.
 - `analysis` finds onsets, beats and the key. `audio::analyze` (`src/audio/FileAnalysis.h`) does that
   for a file and remembers the last 64; `analyzeSoon` starts it on a worker. Drum loops have no key,
-  and bars are taken to have four beats.
+  and bars have four beats, or three if that explains the basses and chords clearly better.
 - `synth` holds the voices, filters, envelopes, LFOs and connections of a synth, for any way of making
   the sound of a note. `control/PointCurve` is a curve as text.
 - `pitch` follows a voice every 4 ms (`VoicePitchTracker`), picks the note it should have
@@ -319,7 +422,7 @@ which chain they came with. Modulators belong to a chain if they are on its trac
 something in it. Saving writes both down, and loading another preset replaces both; one that also
 moves something else stays for that.
 
-`preset.use` gives a track another sound, whatever instrument it has: the instrument goes with all that
+`sound.use` gives a track another sound, whatever instrument it has: the instrument goes with all that
 its preset brought, and what was added stays. The interface uses it for sounds. `preset.load` stays
 within one device and the chain that starts with it. A preset for a note effect in front of an instrument
 changes only that note effect. Devices remember the name of the preset that was loaded
@@ -341,7 +444,7 @@ writes files to listen to, which no measurement replaces.
 ## Recording
 
 `src/library` finds sounds and presets. `SoundLibrary` reads the user's folders on a worker and
-keeps an index of names, types, tempos and keys, which the browser and agents search in memory.
+keeps an index of names, types, tempos and keys, which the library and agents search in memory.
 Sounds are heard through `SoundPlayer`, which is apart from the project's playback.
 
 `src/recording` connects keyboards and audio inputs to tracks and records them. The engine
@@ -357,14 +460,41 @@ round is a take, and the last one with at least 90% of the longest round's lengt
 the song, a recording plays on and the song grows. A recording begun while a loop plays starts where the
 playhead is.
 
+The engine hears of a track that is made ready, and of a newly opened microphone, by messages that arrive
+later. `Inputs` delivers them at once: one that arrived during the clicks before a recording made it begin
+there, and what was recorded was late by as much. Stopping during the clicks leaves nothing behind.
+
 ## Third-party plugins
 
-`src/plugins` finds plugins, runs the scan in a second process, and translates between a
-parameter's position and the text the plugin shows for it. Commands use that text, as in
+[plugins.md](plugins.md) says what is supported and what was tried.
+
+`PluginLibrary` (`src/plugins`) knows every plugin on the computer; each engine has one, `PluginLibrary::of`.
+It searches on its own thread and lets a second copy of the program (`scan/ScanProcess.h`) open the files, so
+the application never runs a plugin's code to find out what it is. It remembers for each file when it was
+examined and why it is blocked. `LoadGuard` notes on the disk which plugin is being loaded for a project; a
+note that outlives its program names the plugin that brought it down, which then isn't loaded again until
+the user wants it. VST3, Audio Units and LV2 are hosted by JUCE. `clap/` hosts CLAP and looks like any other
+JUCE plugin to the engine: `ClapHost` is what the plugin talks to, `ClapInstance` what the engine talks to.
+
+Most plugins learn of a new value only with the next block of sound. Whoever asks a plugin for its settings
+calls `ExternalPlugin::deliverNewValues` first (`flushPluginStateToValueTree` does), or they are old.
+
+While a plugin's window is open, `PluginEdits` turns what is done in it into steps of the history: a knob
+becomes a change of that value, anything more a change of all the plugin's settings.
+
+A track can play an output of a plugin elsewhere (`PluginOutput`, part of the track like its fader). The
+plugin's node then has all its channels, and `src/engine/OutputNodes` sends them across the way a sidechain goes.
+
+An instrument with `mpe` on gets its notes from `FingerChannels`, each on a MIDI channel of its own, with
+slides, fine tuning and pan. Other plugins get plain notes.
+
+`PluginParameters` translates between a parameter's position and the text the plugin shows for it. Commands use that text, as in
 `d1.cutoff = 800Hz`. Many plugins read text wrongly, so a value is only accepted if the
 plugin then displays what was asked for. If it doesn't, the position is found by searching.
 
-A plugin that is missing or fails to load keeps its place and its settings in the project.
+A plugin that is missing or fails to load keeps its place and its settings in the project, and is loaded as
+soon as a search finds it. Another format of the same plugin never takes its place, since it could not read
+the settings.
 
 ## Project files
 
@@ -398,6 +528,7 @@ to level, the files add up to the mix. Files for tracks leave the master's devic
 | SIMDe, pugixml | MIT | Needed by sfizz |
 | dr_libs, libaiff, WavPack | Public domain or MIT-0, MIT, BSD-3-Clause | Reading audio files in sfizz |
 | Asio | BSL-1.0 | Local sockets and named pipes for agents |
+| CLAP | MIT | The interface of CLAP plugins (headers only) |
 | nlohmann/json | MIT | The agent protocol |
 | IBM Plex Sans | OFL 1.1 | Interface font |
 | Lucide | ISC, some icons MIT | Interface icons |

@@ -34,9 +34,9 @@ const ImageCache::Parts& ImageCache::keep (const Key& key, Parts parts)
     return entries.insert_or_assign (key, Entry { std::move (parts), ++uses }).first->second.parts;
 }
 
-juce::Image ImageCache::blank (juce::Graphics& g, int width, int height)
+juce::Image ImageCache::blank (juce::Graphics& g, int width, int height, bool isOpaque)
 {
-    return { juce::Image::ARGB, width, height, true, *g.getInternalContext().getPreferredImageTypeForTemporaryImages() };
+    return { isOpaque ? juce::Image::RGB : juce::Image::ARGB, width, height, true, *g.getInternalContext().getPreferredImageTypeForTemporaryImages() };
 }
 
 void copyImage (juce::Graphics& g, const PixelGrid& grid, const juce::Image& image, juce::Point<float> corner)

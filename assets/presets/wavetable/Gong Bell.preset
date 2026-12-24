@@ -1,0 +1,33 @@
+chain
+category = bell tubular
+character = metallic deep
+genres = film trap drill
+macro1 = Tone: wavetable.filter1.cutoff 700Hz..14kHz
+macro2 = Pitch: wavetable.osc3.level -36dB..-12dB
+macro3 = Shape: wavetable.env1.decay 1.5s..8s, wavetable.env1.release 0.6s..4s
+macro4 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = Off
+sample.on = On
+sample.sound = Gong
+sample.mode = Once
+sample.level = -5dB
+osc3.on = On
+osc3.table = Basic shapes
+osc3.level = -18dB
+osc3.position = 100%
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 4kHz
+filter1.resonance = 0%
+env1.attack = 0.0008s
+env1.decay = 4s
+env1.sustain = -60dB
+env1.release = 1.823s
+level = 2.2dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 24%

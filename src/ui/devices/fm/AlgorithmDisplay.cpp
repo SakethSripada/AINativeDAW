@@ -1,6 +1,7 @@
 #include "AlgorithmDisplay.h"
+#include "ui/devices/fm/OperatorDisplays.h"
 #include "ui/support/CanvasDrag.h"
-#include "ui/theme/Surface.h"
+#include "ui/theme/DeviceSurface.h"
 #include "ui/theme/TrackColors.h"
 
 namespace daw::ui
@@ -9,10 +10,10 @@ namespace fm = dsp::fm;
 
 namespace
 {
-constexpr float handleReach = 60.0f;                // pixels of a drag over the whole range of an amount
+constexpr float handleReach = 70.0f;                // pixels of a drag over the whole range of an amount
 }
 
-AlgorithmDisplay::AlgorithmDisplay (ShownDevice& d) : DeviceDisplay (d) {}
+AlgorithmDisplay::AlgorithmDisplay (ShownDevice& d) : DeviceDisplay (d)     { keepLayers (0.14f); }
 
 juce::Colour AlgorithmDisplay::colorOf (int index)      { return trackPalette()[(std::size_t) index].color; }
 
@@ -28,6 +29,20 @@ void AlgorithmDisplay::choose (int index)
     if (onChoose != nullptr) onChoose (index);
 }
 
+void AlgorithmDisplay::refresh()
+{
+    DeviceDisplay::refresh();
+    notes.update (device, secondsNow());
+
+    for (int i = 0; i < numOperators; ++i)
+    {
+        const float now = notes.latest() != nullptr && isOn[(std::size_t) i] ? operatorLevel (device, i, *notes.latest()) : 0.0f;
+        if (std::abs (now - open[(std::size_t) i]) < (now == 0.0f ? 1.0e-4f : 0.01f)) continue;
+        open[(std::size_t) i] = now;
+        repaint (boxOf (i).expanded (13.0f).getSmallestIntegerContainer());
+    }
+}
+
 /** Each operator stands one column left of what it modulates, and as near to it as there is room. Those
     that are off wait in a row below. */
 void AlgorithmDisplay::valuesChanged()
@@ -41,20 +56,39 @@ void AlgorithmDisplay::valuesChanged()
             if (isOn[(std::size_t) to] && isOn[(std::size_t) by])
                 if (const float amount = value (amountId (to, by)); amount > 0.0f) lines.push_back ({ to, by, amount });
 
-    // Lines that go up in number close a circle or come from a lower operator, and only push others back while there is room.
+    markBackward();
     for (int round = 0; round < numOperators; ++round)
         for (auto& l : lines)
-            if (l.by != l.to && column[(std::size_t) l.by] <= column[(std::size_t) l.to] && column[(std::size_t) l.to] + 1 < numOperators)
-            {
-                const bool isBack = std::any_of (lines.begin(), lines.end(), [&] (auto& other) { return other.to == l.by && other.by == l.to && l.by < l.to; });
-                if (! isBack) column[(std::size_t) l.by] = column[(std::size_t) l.to] + 1;
-            }
+            if (l.by != l.to && ! l.isBackward) column[(std::size_t) l.by] = juce::jmax (column[(std::size_t) l.by], column[(std::size_t) l.to] + 1);
 
     int last = 0, off = 0;
     for (int i = 0; i < numOperators; ++i) if (isOn[(std::size_t) i]) last = juce::jmax (last, column[(std::size_t) i]);
 
     const bool hasTray = std::find (isOn.begin(), isOn.end(), false) != isOn.end();
-    const float height = (float) getHeight() - (hasTray ? trayHeight : 0.0f), step = juce::jmin (64.0f, (outputEdge() - 34.0f) / (float) juce::jmax (1, last + 1));
+    const float bottom = (float) getHeight() - (hasTray ? trayHeight : 0.0f), height = juce::jmax (1.0f, bottom - top);
+
+    // As large as the fullest column and the number of columns let them be.
+    int most = 1;
+    for (int c = 0; c <= last; ++c)
+    {
+        int count = 0;
+        for (int i = 0; i < numOperators; ++i) if (isOn[(std::size_t) i] && column[(std::size_t) i] == c) ++count;
+        most = juce::jmax (most, count);
+    }
+    const float across = (outputEdge() - 40.0f) / (float) (last + 1);
+    const float each = height / (float) most;
+    showsPitch = each - 28.0f >= 38.0f;
+    largest = juce::jlimit (22.0f, 72.0f, juce::jmin (each - (showsPitch ? 34.0f : 12.0f), across - 22.0f));
+
+    // Many side by side stand in two rows of their own, where each second one reaches between two others.
+    const bool isRow = last == 0 && most > 4;
+    if (isRow) largest = juce::jlimit (22.0f, 56.0f, (2.0f * height / (float) (most - 1) - 10.0f) / (1.0f + 2.0f / (float) (most - 1)));
+    const float step = juce::jmin (largest * 2.1f, (outputEdge() - largest - 52.0f) / (float) juce::jmax (1, last));
+    for (int i = 0; i < numOperators; ++i)
+    {
+        const float strength = juce::jlimit (0.0f, 1.0f, 1.0f + value (idOf (i, "level")) / 48.0f);
+        sizes[(std::size_t) i] = isOn[(std::size_t) i] ? juce::jmax (20.0f, largest * (0.52f + 0.48f * strength)) : traySize;
+    }
     std::array<float, (std::size_t) numOperators> wanted {};
 
     for (int c = 0; c <= last; ++c)
@@ -66,7 +100,7 @@ void AlgorithmDisplay::valuesChanged()
                 float sum = 0, count = 0;
                 for (auto& l : lines)
                     if (l.by == i && l.to != i && column[(std::size_t) l.to] < c) { sum += places[(std::size_t) l.to].y; ++count; }
-                wanted[(std::size_t) i] = count > 0 ? sum / count : height * 0.5f;
+                wanted[(std::size_t) i] = count > 0 ? sum / count : top + height * 0.5f;
                 members.push_back (i);
             }
 
@@ -75,25 +109,56 @@ void AlgorithmDisplay::valuesChanged()
         // More than fit below each other stand in a zigzag.
         const int count = (int) members.size();
         const float gap = height / (float) juce::jmax (1, count);
-        const bool isZigzag = gap < nodeSize + 6.0f;
+        const bool isZigzag = isRow || gap < largest + 4.0f;
         for (int n = 0; n < count; ++n)
         {
             const auto i = (std::size_t) members[(std::size_t) n];
-            const float even = gap * ((float) n + 0.5f), x = outputEdge() - 26.0f - step * (float) c;
-            places[i] = { x - (isZigzag && n % 2 == 1 ? nodeSize + 6.0f : 0.0f), count == 1 ? juce::jlimit (nodeSize, height - nodeSize, wanted[i]) : even };
+            const float even = isZigzag ? juce::jmap ((float) n / (float) juce::jmax (1, count - 1), top + largest * 0.5f + 2.0f, bottom - largest * 0.5f - 3.0f) : top + gap * ((float) n + 0.5f);
+            const float x = outputEdge() - largest * 0.5f - 26.0f - step * (float) c;
+            places[i] = { x - (isZigzag && n % 2 == 1 ? largest + (isRow ? 40.0f : 6.0f) : 0.0f), count == 1 ? juce::jlimit (top + largest * 0.5f + 8.0f, juce::jmax (top + largest * 0.5f + 8.0f, bottom - largest * 0.5f - 6.0f), wanted[i]) : even };
         }
     }
 
-    for (int i = 0; i < numOperators; ++i)
-        if (! isOn[(std::size_t) i]) places[(std::size_t) i] = { 52.0f + (nodeSize + 6.0f) * (float) off++, (float) getHeight() - trayHeight * 0.5f };
+    // A short chain stands nearer the middle, and its outputs lead to the edge.
+    float leftmost = outputEdge();
+    for (int i = 0; i < numOperators; ++i) if (isOn[(std::size_t) i]) leftmost = juce::jmin (leftmost, places[(std::size_t) i].x - largest * 0.5f);
+    for (int i = 0; i < numOperators; ++i) if (isOn[(std::size_t) i]) places[(std::size_t) i].x -= juce::jmax (0.0f, leftmost - 30.0f) * 0.4f;
 
-    placeOutputs (height);
+    for (int i = 0; i < numOperators; ++i)
+        if (! isOn[(std::size_t) i]) places[(std::size_t) i] = { 52.0f + (traySize + 8.0f) * (float) off++, (float) getHeight() - trayHeight * 0.5f - 1.0f };
+
+    placeOutputs (bottom);
+}
+
+/** Following the sound back from what is heard, a line from an operator that one has come through closes a circle. It
+    can't put that operator further left. */
+void AlgorithmDisplay::markBackward()
+{
+    enum class State { unseen, open, done };
+    ForEach<State> states {};
+
+    const auto visit = [&] (auto& self, int to) -> void
+    {
+        states[(std::size_t) to] = State::open;
+        for (auto& l : lines)
+        {
+            if (l.to != to || l.by == to) continue;
+            l.isBackward = states[(std::size_t) l.by] == State::open;
+            if (states[(std::size_t) l.by] == State::unseen) self (self, l.by);
+        }
+        states[(std::size_t) to] = State::done;
+    };
+
+    for (bool heard : { true, false })
+        for (int i = 0; i < numOperators; ++i)
+            if (isOn[(std::size_t) i] && states[(std::size_t) i] == State::unseen && (value (idOf (i, "output")) > 0.0f) == heard) visit (visit, i);
 }
 
 /** Straight to the right, or below the operators that stand there, and far enough apart to take hold of each. */
-void AlgorithmDisplay::placeOutputs (float height)
+void AlgorithmDisplay::placeOutputs (float bottom)
 {
-    constexpr float apart = 14.0f, passing = nodeSize * 0.5f + 5.0f;
+    constexpr float apart = 14.0f;
+    const float passing = largest * 0.5f + 5.0f;
     std::vector<std::pair<float, int>> order;
     outputs.fill ({});
 
@@ -108,7 +173,7 @@ void AlgorithmDisplay::placeOutputs (float height)
     }
 
     std::sort (order.begin(), order.end());
-    float free = 7.0f;
+    float free = top + 7.0f;
     for (auto& [y, i] : order)
     {
         y = juce::jmax (y, free);
@@ -116,7 +181,7 @@ void AlgorithmDisplay::placeOutputs (float height)
     }
 
     // What was pushed out below goes back up.
-    float lowest = height - 7.0f;
+    float lowest = bottom - 7.0f;
     for (auto at = order.rbegin(); at != order.rend(); ++at)
     {
         at->first = juce::jmin (at->first, lowest);
@@ -133,12 +198,13 @@ juce::Path AlgorithmDisplay::pathOf (const Line& l) const
 
     if (l.by == l.to)
     {
-        path.addCentredArc (from.x, from.y - nodeSize * 0.62f, 7.0f, 8.0f, 0.0f, -2.5f, 2.5f, true);
+        const float size = sizeOf (l.by);
+        path.addCentredArc (from.x - size * 0.30f, from.y - size * 0.44f, juce::jmax (7.0f, size * 0.22f), juce::jmax (8.0f, size * 0.24f), -0.5f, -2.5f, 2.5f, true);
         return path;
     }
 
     const bool goesBack = from.x >= to.x;
-    const float bow = goesBack ? 26.0f : 0.0f, reach = goesBack ? -14.0f : (to.x - from.x) * 0.45f;
+    const float bow = goesBack ? largest * 0.9f + (showsPitch ? 26.0f : 0.0f) : 0.0f, reach = goesBack ? -14.0f : (to.x - from.x) * 0.45f;
     path.startNewSubPath (from);
     path.cubicTo (from.x + reach, from.y + bow, to.x - reach, to.y + bow, to.x, to.y);
     return path;
@@ -147,10 +213,10 @@ juce::Path AlgorithmDisplay::pathOf (const Line& l) const
 juce::Path AlgorithmDisplay::outputOf (int index) const
 {
     const auto from = placeOf (index);
-    const float y = outputs[(std::size_t) index].value_or (from.y), bend = juce::jmin (from.x + 24.0f, outputEdge());
+    const float y = outputs[(std::size_t) index].value_or (from.y), half = sizeOf (index) * 0.5f, bend = juce::jmin (from.x + half + 16.0f, outputEdge());
     juce::Path path;
     path.startNewSubPath (from);
-    path.cubicTo (from.x + 8.0f, y, from.x + 12.0f, y, bend, y);
+    path.cubicTo (from.x + half * 0.5f, y, from.x + half, y, bend, y);
     path.lineTo (outputEdge(), y);
     return path;
 }
@@ -185,6 +251,17 @@ std::vector<DeviceDisplay::Handle> AlgorithmDisplay::handles() const
             result.push_back ({ "Output of " + juce::String (i + 1), at, {}, along (idOf (i, "output"), at) });
         }
 
+    for (int i = 0; i < numOperators; ++i)
+    {
+        if (! isOn[(std::size_t) i]) continue;
+        const auto at = gripOf (i);
+        const float now = value (idOf (i, "level"));
+        Handle h { "Level of " + juce::String (i + 1), at, {}, { idOf (i, "level"), [now, at] (float y) { return juce::jlimit (-60.0, 6.0, (double) now + (at.y - y) * 0.45); } } };
+        h.reach = 7.0f;
+        h.isDrawn = false;
+        result.push_back (std::move (h));
+    }
+
     return result;
 }
 
@@ -197,67 +274,144 @@ void AlgorithmDisplay::drawLine (juce::Graphics& g, const Line& l) const
     if (l.by == l.to) return;
 
     // An arrow just before the operator that it turns.
-    const float length = path.getLength(), at = juce::jmax (0.0f, length - nodeSize * 0.5f - 3.0f);
+    const float length = path.getLength(), at = juce::jmax (0.0f, length - sizeOf (l.to) * 0.5f - 4.0f);
     const auto tip = path.getPointAlongPath (at), before = path.getPointAlongPath (juce::jmax (0.0f, at - 7.0f));
     juce::Path arrow;
-    arrow.addArrow ({ before, tip }, 0.0f, 7.0f, 7.0f);
+    arrow.addArrow ({ before, tip }, 0.0f, 9.0f, 9.0f);
     g.fillPath (arrow);
 }
 
 void AlgorithmDisplay::drawOperator (juce::Graphics& g, int i) const
 {
-    const auto box = juce::Rectangle<float> (nodeSize, nodeSize).withCentre (placeOf (i));
+    const auto box = boxOf (i);
     const bool on = isOn[(std::size_t) i];
-    drawRaised (g, box, on ? shade::of (colorOf (i)) : shade::faceOff, size::radiusControl);
-    if (i == shown) drawSolidRing (g, box.expanded (2.5f), size::radiusControl + 2.0f);
-    g.setColour (on ? color::ink : color::text3);
-    drawText (g, juce::String (i + 1), TextStyle::strong, box.toNearestInt(), juce::Justification::centred);
-}
+    const auto tint = colorOf (i);
+    const float size = box.getWidth();
 
-void AlgorithmDisplay::draw (juce::Graphics& g)
-{
-    const auto edge = juce::Rectangle<float> (outputEdge(), 0.0f, outputWidth, (float) getHeight());
-    const bool isTarget = pulling && pulling->hasMoved && pulling->at.x > outputEdge();
-    g.setColour (isTarget ? color::outline : color::recess);
-    g.fillRect (edge);
-    g.setColour (color::text3);
+    if (! on)
     {
-        const juce::Graphics::ScopedSaveState state (g);
-        g.addTransform (juce::AffineTransform::rotation (-juce::MathConstants<float>::halfPi, edge.getCentreX(), edge.getCentreY()));
-        drawText (g, "Heard", TextStyle::small, juce::Rectangle<int> (60, 14).withCentre (edge.getCentre().toInt()), juce::Justification::centred);
+        g.setColour (juce::Colours::white.withAlpha (0.06f));
+        g.fillEllipse (box);
+        g.setColour (juce::Colours::white.withAlpha (0.22f));
+        g.drawEllipse (box.reduced (0.5f), 1.0f);
+        g.setColour (color::text2);
+        return drawText (g, juce::String (i + 1), TextStyle::small, box.toNearestInt(), juce::Justification::centred);
     }
 
+    g.setColour (juce::Colours::black.withAlpha (0.45f));
+    g.fillEllipse (box.translated (0.0f, 2.0f).expanded (1.0f));
+    g.setGradientFill (juce::ColourGradient::vertical (tint.interpolatedWith (juce::Colours::white, 0.20f), box.getY(), tint.darker (0.35f), box.getBottom()));
+    g.fillEllipse (box);
+
+    if (size >= 38.0f)
+    {
+        // The envelope in the lower half, and above it the number and the pitch beside the note's.
+        const auto area = box.withTrimmedTop (size * 0.52f).withTrimmedBottom (size * 0.20f).reduced (size * 0.16f, 0.0f);
+        const auto envelope = smallEnvelope (device, i, area);
+        g.setColour (juce::Colours::white.withAlpha (0.32f));
+        g.fillPath (envelope);
+        g.setColour (color::ink.withAlpha (0.80f));
+        g.strokePath (envelope, juce::PathStrokeType (1.2f, juce::PathStrokeType::curved));
+        g.setColour (color::ink);
+        drawText (g, juce::String (i + 1), TextStyle::title, box.toNearestInt().withTrimmedTop (juce::roundToInt (size * 0.10f)).withHeight (juce::roundToInt (size * 0.36f)), juce::Justification::centred);
+    }
+    else
+    {
+        g.setColour (color::ink);
+        drawText (g, juce::String (i + 1), TextStyle::strong, box.toNearestInt(), juce::Justification::centred);
+    }
+
+    if (! showsPitch) return;
+    const bool isFixed = device.choice (idOf (i, "tuning")) == (int) fm::Tuning::fixed;
+    const auto id = idOf (i, isFixed ? "hertz" : "ratio");
+    const auto pitch = parameterText (device.info (device.indexOf (id)), value (id));
+    g.setColour (color::text);
+    drawText (g, isFixed ? pitch : juce::String (juce::CharPointer_UTF8 ("\xc3\x97")) + " " + pitch, TextStyle::small,
+              juce::Rectangle<int> (60, 13).withCentre ({ juce::roundToInt (box.getCentreX()), juce::roundToInt (box.getBottom()) + 12 }), juce::Justification::centred);
+}
+
+void AlgorithmDisplay::drawGround (juce::Graphics& g)
+{
+    // What reaches this edge is heard.
+    const auto edge = juce::Rectangle<float> (outputEdge(), 0.0f, outputWidth, (float) getHeight());
+    g.setGradientFill (juce::ColourGradient (device.color().withAlpha (0.10f), edge.getX(), 0.0f, device.color().withAlpha (0.24f), edge.getRight(), 0.0f, false));
+    g.fillRect (edge);
+    g.setColour (device.color().withAlpha (0.55f));
+    g.fillRect (PixelGrid (g).down (edge.getX(), 0.0f, edge.getHeight()));
+
+    const juce::Graphics::ScopedSaveState state (g);
+    g.addTransform (juce::AffineTransform::rotation (-juce::MathConstants<float>::halfPi, edge.getCentreX(), edge.getCentreY()));
+    g.setColour (color::text);
+    drawText (g, "Heard", TextStyle::small, juce::Rectangle<int> (60, 14).withCentre (edge.getCentre().toInt()), juce::Justification::centred);
+}
+
+void AlgorithmDisplay::drawShape (juce::Graphics& g)
+{
     if (std::find (isOn.begin(), isOn.end(), false) != isOn.end())
     {
-        g.setColour (color::text3);
-        drawText (g, "Off", TextStyle::small, { 8, getHeight() - (int) trayHeight, 40, (int) trayHeight });
+        g.setColour (juce::Colours::white.withAlpha (0.07f));
+        g.fillRect (PixelGrid (g).across (10.0f, (float) getHeight() - trayHeight, outputEdge() - 20.0f));
+        g.setColour (color::text2);
+        drawText (g, "Off", TextStyle::small, { 14, getHeight() - (int) trayHeight, 30, (int) trayHeight - 2 });
     }
 
     for (int i = 0; i < numOperators; ++i)
         if (outputs[(std::size_t) i])
         {
             const float output = value (idOf (i, "output"));
-            g.setColour (colorOf (i).withAlpha (0.35f + 0.0065f * output));
-            g.strokePath (outputOf (i), juce::PathStrokeType (1.0f + output * 0.035f, juce::PathStrokeType::curved));
+            g.setColour (colorOf (i).withAlpha (0.40f + 0.0060f * output));
+            g.strokePath (outputOf (i), juce::PathStrokeType (1.2f + output * 0.045f, juce::PathStrokeType::curved));
         }
 
     for (auto& l : lines) drawLine (g, l);
     for (int i = 0; i < numOperators; ++i) drawOperator (g, i);
+}
 
-    if (pulling && pulling->hasMoved)
+void AlgorithmDisplay::draw (juce::Graphics& g)
+{
+    // Rings of light while an envelope is open.
+    for (int i = 0; i < numOperators; ++i)
+        if (const float bright = open[(std::size_t) i]; bright > 0.0f)
+            for (float out : { 2.0f, 5.0f, 9.0f })
+            {
+                g.setColour (colorOf (i).interpolatedWith (juce::Colours::white, 0.35f).withAlpha (bright * (0.75f - 0.07f * out)));
+                g.drawEllipse (boxOf (i).expanded (out), 3.0f);
+            }
+
+    g.setColour (color::select);
+    g.drawEllipse (boxOf (shown).expanded (3.0f), 1.6f);
+
+    const auto current = currentHandle();
+    for (int i = 0; i < numOperators; ++i)
+        if (isOn[(std::size_t) i] && (i == shown || current == "Level of " + juce::String (i + 1)))
+            drawHandle (g, gripOf (i), color::select, current == "Level of " + juce::String (i + 1) ? 9.0f : 7.0f);
+
+    if (! pulling || ! pulling->hasMoved) return;
+    if (pulling->at.x > outputEdge())
     {
-        g.setColour (colorOf (pulling->from));
-        const auto over = operatorAt (pulling->at);
-        g.drawLine ({ placeOf (pulling->from), over ? placeOf (*over) : pulling->at }, 2.0f);
-        if (over) drawSolidRing (g, juce::Rectangle<float> (nodeSize, nodeSize).withCentre (placeOf (*over)).expanded (2.5f), size::radiusControl + 2.0f, colorOf (pulling->from));
+        g.setColour (device.color().withAlpha (0.35f));
+        g.fillRect (juce::Rectangle<float> (outputEdge(), 0.0f, outputWidth, (float) getHeight()));
     }
+    const auto over = operatorAt (pulling->at);
+    g.setColour (colorOf (pulling->from));
+    g.drawLine ({ placeOf (pulling->from), over ? placeOf (*over) : pulling->at }, 2.5f);
+    if (over) g.drawEllipse (boxOf (*over).expanded (4.0f), 2.5f);
+}
+
+/** On the rim, up and to the right. */
+juce::Point<float> AlgorithmDisplay::gripOf (int index) const      { return placeOf (index).getPointOnCircumference (sizeOf (index) * 0.5f + 1.5f, 0.85f); }
+
+bool AlgorithmDisplay::isGripAt (juce::Point<float> p) const
+{
+    for (int i = 0; i < numOperators; ++i) if (isOn[(std::size_t) i] && gripOf (i).getDistanceFrom (p) < 7.0f) return true;
+    return false;
 }
 
 //==============================================================================
 std::optional<int> AlgorithmDisplay::operatorAt (juce::Point<float> p) const
 {
     for (int i = 0; i < numOperators; ++i)
-        if (juce::Rectangle<float> (nodeSize + 4.0f, nodeSize + 4.0f).withCentre (placeOf (i)).contains (p)) return i;
+        if (placeOf (i).getDistanceFrom (p) <= sizeOf (i) * 0.5f + 2.0f && ! isGripAt (p)) return i;
     return {};
 }
 

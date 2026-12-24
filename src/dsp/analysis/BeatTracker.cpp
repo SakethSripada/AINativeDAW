@@ -301,6 +301,21 @@ double explainedBy (std::size_t period, const std::vector<double>& values)
     return explained / all;
 }
 
+/** The same without what any period of that length would explain by chance. */
+double clearlyExplainedBy (std::size_t period, const std::vector<double>& values)
+{
+    return explainedBy (period, values) - (double) (period - 1) / (double) std::max<std::size_t> (1, values.size() - 1);
+}
+
+/** Bars of three are rarer, so they have to be the better explanation by some way. */
+int findBeatsPerBar (const SampleBuffer& buffer, const std::vector<double>& beats)
+{
+    if (beats.size() < 12) return 4;
+    const auto low = lowRises (buffer, beats), chords = chordChanges (buffer, beats);
+    const auto score = [&] (std::size_t period) { return clearlyExplainedBy (period, low) + clearlyExplainedBy (period, chords); };
+    return score (3) > score (4) + 0.15 ? 3 : 4;
+}
+
 std::vector<double> halfway (const std::vector<double>& beats)
 {
     std::vector<double> result;
@@ -331,7 +346,10 @@ double levelOf (const SampleBuffer& buffer, const std::vector<double>& beats, do
         // People tap at about two beats a second. The weights were found with songs that aren't in the test.
         const double octaves = std::log2 (bpm / 108.0);
         const auto beat = (std::size_t) std::lround (2.0 * level);
-        const double score = -0.4 * octaves * octaves + 4.5 * gain (chords, beat * 4) - 20.0 * gain (chords, beat * 8) + (beat > 1 ? 2.7 * gain (snares, beat) : 0.0);
+        const double four = 4.5 * gain (chords, beat * 4) - 20.0 * gain (chords, beat * 8);
+        // Or with each bar of three, which is rare enough to need a clear case.
+        const double three = beat % 2 == 0 ? 4.5 * (clearlyExplainedBy (beat * 3, chords) - explainedBy (beat * 3 / 2, chords) - explainedBy (beat, chords)) : 0.0;
+        const double score = -0.4 * octaves * octaves + std::max (four, three - 1.0) + (beat > 1 ? 2.7 * gain (snares, beat) : 0.0);
         if (score > bestScore) { bestScore = score; best = level; }
     }
 
@@ -353,28 +371,29 @@ std::vector<double> atLevel (const SampleBuffer& buffer, std::vector<double> bea
     return result;
 }
 
-int findDownbeat (const SampleBuffer& buffer, const std::vector<double>& beats, const RhythmAnalysis& rhythm)
+int findDownbeat (const SampleBuffer& buffer, const std::vector<double>& beats, int beatsPerBar, const RhythmAnalysis& rhythm)
 {
     if (beats.size() < 4) return 0;
+    const auto length = (std::size_t) beatsPerBar;
     const auto low = lowRises (buffer, beats), chords = chordChanges (buffer, beats);
     std::array<double, 4> lows {}, changes {}, hits {};
     std::array<int, 4> counts {};
 
     for (std::size_t i = 0; i < beats.size(); ++i)
     {
-        lows[i % 4] += low[i];
-        changes[i % 4] += chords[i];
+        lows[i % length] += low[i];
+        changes[i % length] += chords[i];
         const auto frame = (std::size_t) std::max (0.0, beats[i] * rate);
         float strongest = 0;
         for (auto f = frame - std::min<std::size_t> (frame, 3); f <= frame + 3 && f < rhythm.curve.size(); ++f) strongest = std::max (strongest, rhythm.curve[f]);
-        hits[i % 4] += strongest;
-        ++counts[i % 4];
+        hits[i % length] += strongest;
+        ++counts[i % length];
     }
 
     const auto share = [&] (std::array<double, 4>& values)
     {
         double sum = 1.0e-9;
-        for (std::size_t i = 0; i < 4; ++i) sum += values[i] /= counts[i];
+        for (std::size_t i = 0; i < length; ++i) sum += values[i] /= counts[i];
         for (auto& v : values) v /= sum;
     };
 
@@ -382,11 +401,13 @@ int findDownbeat (const SampleBuffer& buffer, const std::vector<double>& beats, 
     int best = 0;
     double bestScore = -10;
 
-    for (int p = 0; p < 4; ++p)
+    for (int p = 0; p < beatsPerBar; ++p)
     {
-        // The snare is on two and four, where there is little low down.
-        const auto of = [p] (const std::array<double, 4>& v, int beat) { return v[(std::size_t) ((p + beat) % 4)]; };
-        const double score = of (lows, 0) + 1.5 * of (changes, 0) + 0.3 * (of (lows, 2) - of (lows, 1) - of (lows, 3)) + 0.5 * (of (hits, 1) + of (hits, 3) - of (hits, 0) - of (hits, 2)) * 0.5;
+        // The snare is on two and four, or two and three, where there is little low down.
+        const auto of = [p, beatsPerBar] (const std::array<double, 4>& v, int beat) { return v[(std::size_t) ((p + beat) % beatsPerBar)]; };
+        const double weak = beatsPerBar == 3 ? -of (lows, 1) - of (lows, 2) : of (lows, 2) - of (lows, 1) - of (lows, 3);
+        const double loud = beatsPerBar == 3 ? of (hits, 1) + of (hits, 2) - 2 * of (hits, 0) : of (hits, 1) + of (hits, 3) - of (hits, 0) - of (hits, 2);
+        const double score = of (lows, 0) + 1.5 * of (changes, 0) + 0.3 * weak + 0.25 * loud;
         if (score > bestScore) { bestScore = score; best = p; }
     }
 
@@ -441,7 +462,8 @@ BeatAnalysis trackBeats (const SampleBuffer& buffer, const RhythmAnalysis& rhyth
     }
 
     result.beatsPerMinute = 60.0 * (double) (result.beats.size() - 1) / (result.beats.back() - result.beats.front());
-    result.firstDownbeat = findDownbeat (buffer, result.beats, rhythm);
+    result.beatsPerBar = findBeatsPerBar (buffer, result.beats);
+    result.firstDownbeat = findDownbeat (buffer, result.beats, result.beatsPerBar, rhythm);
 
     double on = 0, all = 1.0e-9;
     for (auto& o : rhythm.onsets)

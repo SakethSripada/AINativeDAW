@@ -66,6 +66,9 @@ inline const juce::Colour meterLow      { 0xffa7b3a8 };
 inline const juce::Colour meterMid      { 0xffe3c45e };
 inline const juce::Colour meterHigh     { 0xfff0804f };
 
+inline const juce::Colour modulation    { 0xffffb48a };     // what moves a value besides the hand, in every device
+inline const juce::Colour reduction     { 0xffffb27a };     // by how much a device turns down
+
 inline const juce::Colour lineRow       { 0xff141517 };     // under the rows of the timeline
 inline const juce::Colour lineBar       { 0xff232528 };     // timeline grid, faintest first
 inline const juce::Colour lineSection   { 0xff2c2f32 };
@@ -108,13 +111,13 @@ inline juce::Colour onButOff (juce::Colour active)      { return active.interpol
 
 namespace size
 {
-inline constexpr int transport = 46, hintBar = 24, menuBar = 26, header = 30, toolbar = 32, noticeBar = 28;
-inline constexpr int controlHeight = 22, fieldHeight = 20, primaryHeight = 26;
-inline constexpr int trackHeader = 212, dragThreshold = 3;
+inline constexpr int transport = 48, hintBar = 24, menuBar = 26, header = 32, toolbar = 36, noticeBar = 28;
+inline constexpr int controlHeight = 24, fieldHeight = 20, primaryHeight = 26, smallestTarget = 22;
+inline constexpr int trackHeader = 236, dragThreshold = 3;
 
 /** Space: the window's margin and what is between sheets, the edge of a sheet to its content,
     and inside a group, between related controls and between groups. Groups need no line. */
-inline constexpr int gutter = 5, inset = 10, gap = 4, relatedGap = 6, groupGap = 16;
+inline constexpr int gutter = 6, inset = 12, gap = 4, relatedGap = 6, groupGap = 16;
 inline constexpr int grooveInset = 12;
 
 /** Corners grow with the thing: about a fifth of its height, up to a sheet's 7. A shape inside
@@ -123,6 +126,6 @@ inline constexpr float radiusNote = 3.0f;       // notes, cells of a segmented c
 inline constexpr float radiusItem = 4.0f;       // clips, steps, sections, letters, menu rows, fader caps
 inline constexpr float radiusControl = 5.0f;    // buttons, dropdowns, fields, slots, graphs, the current row
 inline constexpr float radiusGroup = 6.0f;      // the clock, mixer strips
-inline constexpr float radiusSheet = 7.0f;      // regions, devices, menus, the selected tab
+inline constexpr float radiusSheet = 7.0f;      // regions, devices, menus, the selected tab, glass
 }
 }

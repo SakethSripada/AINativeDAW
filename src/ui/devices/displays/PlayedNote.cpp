@@ -44,6 +44,34 @@ void PlayedNote::valuesChanged()
 
     attack = levelsOf (left, 0);
     later = levelsOf (left, (std::size_t) (laterSeconds * rate));
+
+    // From where it goes up through the middle, so that the picture stands still while a setting is moved.
+    const auto period = (std::size_t) juce::jmax (8.0, rate / juce::MidiMessage::getMidiNoteInHertz (juce::roundToInt (pitch)));
+    const auto begin = left.begin() + (std::ptrdiff_t) (laterSeconds * rate);
+    auto from = begin;
+    while (from < begin + (std::ptrdiff_t) period && ! (from[0] <= 0.0f && from[1] > 0.0f)) ++from;
+    cycles.assign (from, from + (std::ptrdiff_t) (2 * period));
+    float loudest = 0.0f;
+    for (float y : cycles) loudest = juce::jmax (loudest, std::abs (y));
+    for (float& y : cycles) y = loudest > 1.0e-5f ? y / loudest : 0.0f;
+}
+
+void PlayedNote::drawWave (juce::Graphics& g, juce::Rectangle<float> area) const
+{
+    g.setColour (juce::Colours::white.withAlpha (0.08f));
+    g.fillRect (PixelGrid (g).across (area.getX(), area.getCentreY(), area.getWidth()));
+    if (cycles.size() < 2) return;
+
+    juce::Path line;
+    for (float x = 0.0f; x <= area.getWidth(); x += 1.0f)
+    {
+        const float at = x / area.getWidth() * (float) (cycles.size() - 1);
+        const auto i = juce::jmin ((std::size_t) at, cycles.size() - 2);
+        const float y = cycles[i] + (cycles[i + 1] - cycles[i]) * (at - (float) i);
+        const juce::Point<float> p { area.getX() + x, area.getCentreY() - y * area.getHeight() * 0.46f };
+        if (x == 0.0f) line.startNewSubPath (p); else line.lineTo (p);
+    }
+    drawLitCurve (g, line, device.color(), area.getY(), area.getBottom(), false);
 }
 
 void PlayedNote::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> area) const
@@ -51,6 +79,10 @@ void PlayedNote::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> area) c
     const FrequencyAxis axis { area.getWidth() };
     FrequencyAxis::drawGrid (g, area.toNearestInt());
     if (attack.empty()) return;
+
+    const float floor = area.getBottom() - 17.0f;              // above the names of the frequencies
+    g.setColour (juce::Colours::white.withAlpha (0.12f));
+    g.fillRect (PixelGrid (g).across (area.getX(), floor, area.getWidth()));
 
     const auto drawLines = [&] (const std::vector<float>& levels, juce::Colour tint, float thickness)
     {
@@ -66,8 +98,8 @@ void PlayedNote::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> area) c
             for (int i = from; i < to; ++i)
                 if (levels[(std::size_t) i] >= levels[(std::size_t) i - 1] && levels[(std::size_t) i] > levels[(std::size_t) i + 1]) loudest = juce::jmax (loudest, levels[(std::size_t) i]);
 
-            const float height = (loudest + 90.0f) / 90.0f * (area.getHeight() - 8.0f);
-            if (height > 1.0f) g.fillRect (area.getX() + (float) x, area.getBottom() - height, thickness, height);
+            const float height = (loudest + 90.0f) / 90.0f * (floor - area.getY() - 8.0f);
+            if (height > 1.0f) g.fillRect (area.getX() + (float) x, floor - height, thickness, height);
         }
     };
 

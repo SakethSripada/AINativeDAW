@@ -24,6 +24,7 @@ public:
         options.folderName = settingsFolder();
         options.filenameSuffix = ".settings";
         options.osxLibrarySubFolder = "Application Support";
+        options.millisecondsBeforeSaving = 1000;            // after the last change, so that little is lost if the program is killed
         settings.setStorageParameters (options);
 
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
@@ -32,6 +33,8 @@ public:
         engine = createEngine (getApplicationName());
         openAudioDevice (*engine);
         window = std::make_unique<MainWindow> (*engine, *settings.getUserSettings());
+
+        plugins::PluginLibrary::of (*engine).startScan ({});       // quick, unless there is something new
 
         if (const juce::File file (juce::File::getCurrentWorkingDirectory().getChildFile (commandLine.unquoted())); commandLine.isNotEmpty() && file.existsAsFile())
             window->open (file);

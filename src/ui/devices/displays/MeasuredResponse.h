@@ -7,11 +7,13 @@
 namespace daw::ui
 {
 /** How loud a filter lets each frequency through, found by sending a quiet click into a spare
-    copy of it. That way the drawing is what is heard, whatever the kind of filter. */
-class MeasuredResponse
+    copy of it. That way the drawing is what is heard, whatever the kind of filter. A short one is
+    coarse at the lowest frequencies, but quick enough for a drawing that moves. */
+template <int size>
+class MeasuredResponseOf
 {
 public:
-    static constexpr int length = 8192;
+    static constexpr int length = size;
 
     /** `process` filters `length` samples in both buffers. */
     template <typename Process>
@@ -58,4 +60,6 @@ private:
     // The kernels read and write in groups, so there is room for one more.
     dsp::AlignedVector left = dsp::AlignedVector (length + 16), right = left, spectrum = left;
 };
+
+using MeasuredResponse = MeasuredResponseOf<8192>;
 }

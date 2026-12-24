@@ -226,6 +226,8 @@ textColour(On|Off)Id
 (get|set|find|add|remove|has|is)Colour(s|Scheme|Specified)?
 ColourGradient
 ColourSelector
+dialogBackgroundColour
+componentToCentreAround
 getPixelColour
 setColourScheme
 get(Relative)?Centre(X|Y)?
@@ -239,6 +241,8 @@ centred(Left|Right|Top|Bottom)
 horizontallyCentred
 verticallyCentred
 (de)?initialise
+forceFullReinitialise
+initialiseFromCommandLine
 initialiseWithoutStopping
 initialiseNSApplication
 initialiseCachedValues
@@ -265,6 +269,7 @@ notifications/cancelled
 !cancelled\(\)
 _artefacts\b
 Backwards Bar
+"equaliser"
 
 [ours]
 # Files with names of our own that JUCE or the engine happens to have too.
@@ -281,6 +286,7 @@ assets/icons/*
 cmake/patches/*
 src/base/OldNames.h
 tests/names/*
+tests/projects/data/*
 tools/spelling/*
 
 [american]

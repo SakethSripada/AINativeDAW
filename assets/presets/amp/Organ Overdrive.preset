@@ -1,0 +1,14 @@
+device = amp
+category = drive warm
+character = warm vintage dirty
+tags = keys
+
+model = Breakup
+gain = 75%
+bass = 70%
+middle = 85%
+treble = 35%
+cabinet = 4x12 Dark
+micDistance = 60%
+room = 60%
+output = -6.4dB

@@ -1,0 +1,14 @@
+device = tape
+category = tone character
+character = lofi thin nasal
+tags = vocal
+
+medium = Cassette
+speed = 1.875 ips
+drive = 24dB
+bias = -50%
+flutter = 80%
+hiss = 50%
+lowCut = 500Hz
+highCut = 3.5kHz
+output = 0.8dB

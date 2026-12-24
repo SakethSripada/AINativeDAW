@@ -14,6 +14,7 @@ struct ValueSpec
     std::function<std::optional<double> (const juce::String&)> read;    // for typing; plain numbers when empty
     double travel = 200.0;                                              // pixels of drag for the whole range
     std::optional<double> detent;                                       // a value that a drag rests at for a few pixels
+    bool resetsOnDoubleClick = false;                                   // where the value is typed somewhere else, as on its number
 
     static ValueSpec level (juce::String name);                         // a fader in decibels
     static ValueSpec pan (juce::String name);
@@ -49,7 +50,7 @@ struct Movement
 
     Every edit is reported as begin, some changes, then end, so the owner can make it one
     undo step. */
-class ValueControl : public juce::Component, public HintSource, public juce::SettableTooltipClient, private juce::Timer
+class ValueControl : public juce::Component, public HintSource, public juce::SettableTooltipClient
 {
 public:
     explicit ValueControl (ValueSpec);
@@ -107,13 +108,16 @@ protected:
 private:
     ValueSpec details;
     double value, valueBeforeDrag = 0.0;
-    bool dragging = false, wheeling = false, automated = false;
+    bool dragging = false, automated = false;
     std::optional<Movement> movement;
+    class WheelEdit;
+    std::unique_ptr<WheelEdit> wheelEdit;           // while a turn of the wheel is open
     static inline ValueControl* wheelOwner = nullptr;
     static inline ValueControl* dragOwner = nullptr;
     juce::uint32 enteredAt = 0;
     FineDrag drag;
     std::unique_ptr<juce::TextEditor> editor;
+    juce::String offered;                           // what the editor began with
     juce::Component::SafePointer<juce::Component> focusedBefore;
 
     void change (double);
@@ -121,7 +125,6 @@ private:
     void step (double fractionBy);
     void finishDrag (bool shouldKeep);
     void finishWheel();
-    void timerCallback() override           { finishWheel(); }
     void closeEditor (bool shouldKeep);
 };
 }

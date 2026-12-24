@@ -1,0 +1,12 @@
+device = convolution
+category = space room
+character = hard short
+tags = drum
+
+space = Drum Room
+length = 16%
+size = 120%
+lowCut = 120Hz
+highGain = 3dB
+mix = 45%
+output = 3.5dB

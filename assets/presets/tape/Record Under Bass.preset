@@ -1,0 +1,12 @@
+device = tape
+category = tone character
+character = warm lofi
+tags = bass
+
+medium = Record
+drive = 10dB
+wow = 12%
+crackle = 35%
+highCut = 5kHz
+bump = 60%
+output = -2.5dB

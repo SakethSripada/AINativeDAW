@@ -16,13 +16,13 @@ struct Keys : UiFixture
         REQUIRE (problem.empty());
         view->setSize (1600, 1000);
         view->state().selectTrack (1);
-        view->editors().show (Editor::notes);
-        view->editors().setMaximized (true);
+        view->views().open (View::notes);
+        view->views().maximize (View::notes, true);
         notesView().viewState().axis = { 48.0, 0.0 };       // a beat is 80 pixels
         notesView().viewState().grid = beat / 4;
     }
 
-    NotesView& notesView()                  { return dynamic_cast<NotesView&> (*view->editors().currentPane()); }
+    NotesView& notesView()                  { return dynamic_cast<NotesView&> (*view->views().pane (View::notes)); }
     NotesCanvas& grid()                     { return notesView().grid(); }
     const NoteList& notes()                 { return view->state().scene.pattern (1)->notes.at (1); }
     ui::Selection& selection()              { return view->state().selection; }
@@ -33,7 +33,7 @@ struct Keys : UiFixture
         return { juce::roundToInt (s.axis.toX (t)), s.rows.yOf (pitch) - s.top() + s.rows.height / 2 };
     }
 
-    static constexpr int left = juce::ModifierKeys::leftButtonModifier, alt = left | juce::ModifierKeys::altModifier, shift = left | juce::ModifierKeys::shiftModifier;
+    static constexpr int left = juce::ModifierKeys::leftButtonModifier, shift = left | juce::ModifierKeys::shiftModifier;
 };
 }
 
@@ -56,11 +56,11 @@ TEST_CASE_METHOD (Keys, "clicking empty space adds a note like the last one", "[
     CHECK (notes()[3].pitch == 67);
     CHECK (notes()[3].length == beat);
 
-    // With something selected a click only lets go of it.
+    // Whatever is selected, the next click adds again.
     selection().setNotes ({ { 1, 1, 0, 60 } });
     click (grid(), at (6 * beat, 67));
-    CHECK (notes().size() == 4);
-    CHECK (selection().notes().empty());
+    CHECK (notes().size() == 5);
+    CHECK (selection().notes() == std::vector { NoteKey { 1, 1, 6 * beat, 67 } });
 }
 
 TEST_CASE_METHOD (Keys, "dragging moves the selected notes in time and pitch", "[ui][notes][gesture]")
@@ -88,7 +88,7 @@ TEST_CASE_METHOD (Keys, "canceling a drag gives the notes and the selection back
     CHECK (selection().hasNote ({ 1, 1, 0, 60 }));
 }
 
-TEST_CASE_METHOD (Keys, "Shift copies, an edge resizes, Alt changes velocity", "[ui][notes][gesture]")
+TEST_CASE_METHOD (Keys, "Shift copies, an edge resizes, another key changes velocity", "[ui][notes][gesture]")
 {
     drag (grid(), at (beat / 2, 60), at (4 * beat + beat / 2, 60), shift);
     REQUIRE (notes().size() == 4);
@@ -98,7 +98,7 @@ TEST_CASE_METHOD (Keys, "Shift copies, an edge resizes, Alt changes velocity", "
     drag (grid(), edge, edge.translated (40, 0));
     CHECK (notes()[0].length == beat + beat / 2);
 
-    drag (grid(), at (beat / 2, 60), at (beat / 2, 60).translated (0, 30), alt);
+    drag (grid(), at (beat / 2, 60), at (beat / 2, 60).translated (0, 30), leavesGrid);
     CHECK (notes()[0].velocity == 80);
     CHECK (notes()[0].start == 0);
 }
@@ -142,6 +142,11 @@ TEST_CASE_METHOD (Keys, "folded rows move notes along the scale", "[ui][notes]")
 
 TEST_CASE_METHOD (Keys, "a marquee selects what it touches", "[ui][notes]")
 {
-    drag (grid(), at (3 * beat + 300, 69), at (beat + 100, 63));
+    drag (grid(), at (3 * beat + 300, 69), at (beat + 100, 63), left | juce::ModifierKeys::commandModifier);
     CHECK (selection().notes().size() == 2);
+    CHECK (notes().size() == 3);
+
+    view->perform (Action::pointerTool);
+    drag (grid(), at (3 * beat + 300, 69), at (100, 58));
+    CHECK (selection().notes().size() == 3);
 }

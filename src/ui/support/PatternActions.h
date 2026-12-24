@@ -21,8 +21,7 @@ public:
 
 private:
     Workspace& workspace;
-    void add();
-    void select (int pattern);
+    void duplicate (const PatternItem&);
 };
 
 /** "Used 3 times", or why the pattern can't be heard. */

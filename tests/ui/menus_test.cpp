@@ -19,7 +19,7 @@ TEST_CASE_METHOD (UiFixture, "templates are in the File menu, right after New", 
     REQUIRE (rows.next());
     CHECK (rows.getItem().text == "New");
     REQUIRE (rows.next());
-    CHECK (rows.getItem().text == "New from Template");
+    CHECK (rows.getItem().text == "New from template");
     REQUIRE (rows.getItem().subMenu != nullptr);
 
     juce::StringArray names;

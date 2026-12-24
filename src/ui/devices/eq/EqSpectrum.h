@@ -3,51 +3,52 @@
 #include "dsp/devices/eq/EqDevice.h"
 #include "dsp/spectral/SpectrumAnalyzer.h"
 #include "ui/devices/ShownDevice.h"
+#include "ui/devices/displays/SpectrumPath.h"
+#include "ui/devices/displays/TapReader.h"
+#include <array>
+#include <memory>
 
 namespace daw::ui
 {
 /** The sound before and after an equalizer, and that of another track to compare with. The
-    device only sends its audio here while this is active. */
+    device sends its audio here from the first update until this is stopped. */
 class EqSpectrum
 {
 public:
-    explicit EqSpectrum (ShownDevice& d) : device (d) {}
-    ~EqSpectrum()                                       { setActive (false); }
-
-    void setActive (bool);
+    explicit EqSpectrum (ShownDevice&);
 
     /** Takes what has arrived. True if a line has moved enough to see. */
     bool update();
+    /** For a graph that can't be seen. The next update listens again. */
+    void stop();
 
-    /** Another track that has an equalizer, by the number of that device; 0 for none. */
-    void compareWith (int otherDevice);
+    /** Another track that has an equalizer, by the number of that device, 0 for none, and the color of the track. */
+    void compareWith (int otherDevice, juce::Colour trackColor = {});
     int comparedDevice() const                          { return other != nullptr ? other->number : 0; }
-    juce::Colour comparedColor() const                  { return other != nullptr ? other->color() : juce::Colour(); }
+    juce::Colour comparedColor() const                  { return otherColor; }
 
-    using Levels = std::array<float, dsp::SpectrumAnalyzer::numBins>;
     static constexpr float floor = -90.0f;
 
-    const Levels& before() const                        { return lines[0].levels; }
-    const Levels& after() const                         { return lines[1].levels; }
-    const Levels& compared() const                      { return lines[2].levels; }
+    const SpectrumLevels& before() const                { return lines[0].levels; }
+    const SpectrumLevels& after() const                 { return lines[1].levels; }
+    const SpectrumLevels& compared() const              { return lines[2].levels; }
 
 private:
     struct Line
     {
-        dsp::AudioTap* tap = nullptr;
-        dsp::SpectrumAnalyzer analyzer;
+        std::unique_ptr<TapReader> tap {};              // only while it listens
+        dsp::SpectrumAnalyzer analyzer {};
         double sampleRate = 0.0;
-        Levels levels = quiet();
+        SpectrumLevels levels = quiet();
     };
 
     ShownDevice& device;
-    std::unique_ptr<ShownDevice> other;
+    std::unique_ptr<ShownDevice> other;                 // outlives the reader of its tap
+    juce::Colour otherColor;
     std::array<Line, 3> lines;
-    std::vector<dsp::AudioTap::Frame> frames;
-    bool isActive = false;
 
-    static Levels quiet()                               { Levels l; l.fill (floor); return l; }
-    void connect (Line&, dsp::AudioTap*);
+    static SpectrumLevels quiet()                       { SpectrumLevels l; l.fill (floor); return l; }
+    static void listen (Line&, const ShownDevice&, bool toInput);
     bool read (Line&);
 };
 }

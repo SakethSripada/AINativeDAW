@@ -1,0 +1,8 @@
+device = steps
+category = motion tape
+character = digital evolving
+tags = keys pad
+
+pitch = . 7 12 7
+rate = 1/8
+volume = 100 80 90 80

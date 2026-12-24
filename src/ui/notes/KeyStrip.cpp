@@ -13,7 +13,7 @@ const Shade blackKey { juce::Colour (0xff3a3d41), juce::Colour (0xff1d1f21) };
 constexpr int margin = 5, frontWidth = 4;       // free space beside the keys, and the edge of a white one
 }
 
-KeyStrip::KeyStrip (Workspace& w, NotesState& s, Timeline& t) : workspace (w), state (s), timeline (t)
+KeyStrip::KeyStrip (Workspace& w, NotesState& s, Timeline& t) : workspace (w), state (s), timeline (t), sound (w.transport)
 {
     setOpaque (true);
     setTitle ("Keyboard");
@@ -24,7 +24,7 @@ KeyStrip::~KeyStrip()       { workspace.clock.remove (*this); }
 
 void KeyStrip::readNames()
 {
-    const auto* track = workspace.session.project().track (state.channel);
+    const auto* track = workspace.session.project().track (state.shown.track());
     const auto sound = track != nullptr ? commands::soundOf (workspace.session.project(), *track) : std::nullopt;
     const auto id = sound && sound->second == "kit" ? sound->id : std::string();
     if (std::exchange (named, id) == id) return;
@@ -34,8 +34,8 @@ void KeyStrip::readNames()
 
 void KeyStrip::paint (juce::Graphics& g)
 {
-    const auto* t = workspace.scene.track (state.channel);
-    const auto lit = t != nullptr ? t->color : color::on;
+    const auto* t = workspace.scene.track (state.shown.track());
+    const auto lightOf = t != nullptr ? t->color : color::on;
     const int height = state.rows.height, whiteWidth = getWidth() - margin, blackWidth = getWidth() * 6 / 10;
     const auto visible = g.getClipBounds();
     g.fillAll (color::canvas);
@@ -48,7 +48,7 @@ void KeyStrip::paint (juce::Graphics& g)
     {
         const juce::Rectangle<int> row (0, state.rows.yOf (pitch) - state.top(), whiteWidth, height);
         if (row.getBottom() < visible.getY() || row.getY() > visible.getBottom()) continue;
-        const bool isLit = sounding[(std::size_t) pitch] || pitch == pressed;
+        const bool isLit = lit[(std::size_t) pitch] || pitch == pressed;
         const auto name = names.find (pitch);
         const auto writeName = [&] (juce::Colour c, int width)
         {
@@ -62,12 +62,12 @@ void KeyStrip::paint (juce::Graphics& g)
             // The white keys on both sides meet behind it.
             g.setColour (behindBlack);
             g.fillRect (blackWidth, row.getCentreY(), whiteWidth - blackWidth, 1);
-            drawRaised (g, row.withWidth (blackWidth).toFloat(), isLit ? shade::of (lit) : blackKey, size::radiusNote, rightCorners);
+            drawRaised (g, row.withWidth (blackWidth).toFloat(), isLit ? shade::of (lightOf) : blackKey, size::radiusNote, rightCorners);
             writeName (isLit ? color::ink : color::text, blackWidth);
             continue;
         }
 
-        if (isLit) fillRounded (g, row.toFloat(), lit, size::radiusNote, rightCorners);
+        if (isLit) fillRounded (g, row.toFloat(), lightOf, size::radiusNote, rightCorners);
 
         // Only here do two white keys meet without a black one between them.
         if (pitch % 12 == 0 || pitch % 12 == 5)
@@ -87,21 +87,21 @@ void KeyStrip::paint (juce::Graphics& g)
     drawCornersOver (g, juce::Rectangle<int> (whiteWidth, getHeight()).toFloat(), size::radiusItem, color::canvas, topRight);
 }
 
-void KeyStrip::frame (double)
+void KeyStrip::frame (double seconds)
 {
+    sound.frame (seconds);
     std::bitset<128> now;
 
     if (isShowing())
-        if (const auto* p = workspace.scene.pattern (workspace.selection.pattern()))
-            if (const auto position = workspace.positionInPattern (p->number))
-                if (const auto lane = p->notes.find (state.channel); lane != p->notes.end())
-                    for (auto& n : lane->second)
-                        if (n.start <= *position && *position < n.start + n.length && ! n.mute) now.set ((std::size_t) n.pitch);
+        if (const auto position = workspace.playedPosition (state.shown.pattern()))
+            for (auto& n : state.shown.notes())
+                if (n.start <= *position && *position < n.start + n.length && ! n.mute) now.set ((std::size_t) n.pitch);
+    if (state.pointedPitch >= 0) now.set ((std::size_t) state.pointedPitch);
 
-    if (now == sounding) return;
+    if (now == lit) return;
 
-    const auto changed = now ^ sounding;
-    sounding = now;
+    const auto changed = now ^ lit;
+    lit = now;
     for (int pitch : state.rows.pitches())
         if (changed[(std::size_t) pitch]) repaint (0, state.rows.yOf (pitch) - state.top(), getWidth(), state.rows.height);
 }
@@ -109,8 +109,8 @@ void KeyStrip::frame (double)
 void KeyStrip::press (int pitch, int velocity)
 {
     if (std::exchange (pressed, pitch) == pitch) return;
-    if (pitch >= 0) workspace.transport.audition (state.channel, pitch, velocity, Transport::Audition::held);
-    else            workspace.transport.endAudition();
+    if (pitch >= 0) sound.press (state.shown.track(), pitch, velocity);
+    else            sound.release();
     repaint();
 }
 

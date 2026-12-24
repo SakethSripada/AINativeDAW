@@ -3,7 +3,7 @@
 #include "library/TemplateScripts.h"
 #include "ui/support/Prompt.h"
 
-/** The sounds that the main window's project and browser use. */
+/** The sounds that the main window's project and library use. */
 namespace daw::app
 {
 namespace
@@ -105,12 +105,12 @@ void MainWindow::openDemo()
 
 void MainWindow::saveAsTemplate()
 {
-    ui::askForText (*this, "Name of the template", document->file() != juce::File() ? document->name() : juce::String(), [this] (juce::String name)
+    ui::askForText (*view(), "Name of the template", document->file() != juce::File() ? document->name() : juce::String(), [this] (juce::String name)
     {
         const auto keep = [this, name] (bool mayReplace)
         {
             const auto saved = templates.save (document->snapshot(), name, mayReplace);
-            view()->say (saved ? name + " is in File > New from Template now" : ui::toJuce (saved.error().message), ! saved);
+            view()->say (saved ? name + " is in File > New from template now" : ui::toJuce (saved.error().message), ! saved);
         };
         if (! templates.isUsers (name)) return keep (false);
 
@@ -137,10 +137,11 @@ void MainWindow::loadBrowser()
 {
     if (const auto saved = juce::JSON::parse (settingsFile.getValue (browserSetting)); saved.isObject())
     {
-        browser.isOpen = saved.getProperty ("open", true);
-        browser.width = juce::jlimit (ui::BrowserView::narrowest, ui::BrowserView::widest, (int) saved.getProperty ("width", ui::BrowserView::usualWidth));
         browser.preview.isSynced = saved.getProperty ("sync", true);
         browser.preview.volume = saved.getProperty ("volume", browser.preview.volume);
+        browser.lastPlace = saved.getProperty ("lastKind", {}).toString().toStdString();
+        browser.addsPhrase = saved.getProperty ("addsExample", false);
+        keptSounds.read (saved.getProperty ("kept", {}).toString());
     }
 
     std::vector<library::SoundLibrary::Folder> folders;
@@ -155,10 +156,11 @@ void MainWindow::loadBrowser()
 void MainWindow::saveBrowser()
 {
     auto saved = std::make_unique<juce::DynamicObject>();
-    saved->setProperty ("open", browser.isOpen);
-    saved->setProperty ("width", browser.width);
     saved->setProperty ("sync", browser.preview.isSynced);
     saved->setProperty ("volume", browser.preview.volume);
+    saved->setProperty ("lastKind", ui::toJuce (browser.lastPlace));
+    saved->setProperty ("addsExample", browser.addsPhrase);
+    saved->setProperty ("kept", keptSounds.toText());
     settingsFile.setValue (browserSetting, juce::JSON::toString (juce::var (saved.release()), true));
 }
 

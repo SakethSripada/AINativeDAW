@@ -1,0 +1,10 @@
+device = convolution
+category = space room
+character = warm short
+tags = keys
+
+space = Bedroom
+decay = 130%
+highGain = -3dB
+mix = 40%
+output = 0.1dB

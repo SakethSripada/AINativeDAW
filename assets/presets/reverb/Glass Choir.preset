@@ -1,0 +1,12 @@
+device = reverb
+category = space ambient
+character = glassy long wide
+tags = keys pad
+
+mode = Ambient
+decay = 7s
+shimmer = 85%
+shimmerTone = 12kHz
+lowCut = 200Hz
+mix = 50%
+output = 2.8dB

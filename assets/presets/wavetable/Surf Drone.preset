@@ -1,0 +1,43 @@
+chain
+category = texture drone
+character = deep evolving wide
+genres = ambient film
+macro1 = Surf: wavetable.sample.level -9dB..-4dB, wavetable.grain.level -3dB..-16dB
+macro2 = Bowls: wavetable.grain.octave -2..1
+macro3 = Space: reverb.mix 0%..70%
+
+[wavetable]
+osc1.on = On
+osc1.table = Basic shapes
+osc1.level = -20dB
+osc1.position = 100%
+osc1.octave = -1
+sample.on = On
+sample.sound = Surf
+sample.mode = Back and forth
+sample.level = -6dB
+sample.keyTracking = 0%
+sample.loopStart = 5%
+sample.loopEnd = 95%
+grain.on = On
+grain.sound = Singing bowl
+grain.level = -10dB
+grain.position = 20%
+grain.size = 700ms
+grain.density = 8Hz
+grain.scatter = 700ms
+grain.width = 100%
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 1.1kHz
+filter1.resonance = 0%
+env1.attack = 0.8s
+env1.decay = 1s
+env1.sustain = 0dB
+env1.release = 2s
+level = 4.7dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 26%

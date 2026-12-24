@@ -1,5 +1,6 @@
 #include "Routing.h"
 #include "devices/DevicePlugin.h"
+#include "model/PluginOutput.h"
 #include "modulation/Modulator.h"
 #include <set>
 
@@ -15,6 +16,9 @@ std::vector<te::Track*> sourcesOf (const Project& project, const te::Track& trac
     for (auto* plugin : track.pluginList)
         if (auto* source = te::findTrackForID (project.edit(), plugin->getSidechainSourceID()))
             sources.push_back (source);
+
+    if (const auto* output = outputs::playedBy (track))
+        if (auto* source = output->findSourceTrack()) sources.push_back (source);
 
     // A device moved by a follower hears what that listens to.
     for (auto* plugin : track.pluginList)
@@ -94,7 +98,7 @@ Status insertDevice (Transaction& t, te::Plugin& device, Ref channel, int index)
     // Nothing goes ahead of the sound that other tracks send here.
     int first = 0;
     for (auto* plugin : *list)
-        if (dynamic_cast<te::AuxReturnPlugin*> (plugin) != nullptr) first = std::max (first, list->indexOf (plugin) + 1);
+        if (dynamic_cast<te::AuxReturnPlugin*> (plugin) != nullptr || dynamic_cast<PluginOutput*> (plugin) != nullptr) first = std::max (first, list->indexOf (plugin) + 1);
 
     int behindNoteEffects = first;
     for (auto* plugin : *list)

@@ -22,6 +22,23 @@ struct MixReport
         float share = 0;                        // of the sum of all tracks, weighted like loudness
     };
 
+    /** What the mixer shows of a track, a group or the master: what comes out of its own fader. */
+    struct Strip
+    {
+        Ref channel;
+        std::string name;
+        float fader = 0, truePeak = 0, loudness = 0;
+    };
+
+    /** The most that a device turned down. */
+    struct Reduction
+    {
+        int device = 0;
+        Ref channel;
+        std::string name;
+        float most = 0;
+    };
+
     struct Cover
     {
         int by = 0, covered = 0;                // tracks
@@ -29,6 +46,8 @@ struct MixReport
     };
 
     std::vector<Track> tracks;                  // that make a sound, loudest first
+    std::vector<Strip> strips;                  // that make a sound, in the order of the mixer, with the master last
+    std::vector<Reduction> reductions;          // in the same order
     std::vector<Cover> covers;                  // worst first; estimates
 };
 
@@ -62,11 +81,21 @@ private:
     std::unique_ptr<Export> render;
     std::set<int> compared;
     std::vector<Source> sources;
+
+    struct Channel
+    {
+        Ref ref;
+        std::string name;
+        float fader = 0;
+        te::Plugin::Ptr tap;
+    };
+    std::vector<Channel> channels;              // with the tracks among them
     std::function<void (const Result<MixReport>&)> onFinished;
     std::shared_ptr<bool> isAlive = std::make_shared<bool> (true);      // message thread only
 
     Status measureMix (MixReport&) const;
     void measureTracks (MixReport&) const;
+    void measureStrips (MixReport&) const;
     void run() override;
 };
 }

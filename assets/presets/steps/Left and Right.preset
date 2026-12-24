@@ -1,0 +1,8 @@
+device = steps
+category = motion sweep
+character = wide pulsing
+tags = keys pad
+
+pan = -85 85
+rate = 1/8
+smoothing = 10ms

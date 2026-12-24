@@ -66,6 +66,7 @@ void SaturatorDevice::prepare (const Setup& setup)
     bypass.prepare (sampleRate, maxChunk, latencySamples());
     inputLevel.prepare (sampleRate);
     outputLevel.prepare (sampleRate);
+    waves.prepare (16384);
     reset();
 }
 
@@ -139,6 +140,12 @@ void SaturatorDevice::processChunk (float* left, float* right, int numSamples)
             channel[n] = isUsable (channel[n]) ? channel[n] : 0.0f;
 
     inputLevel.update (peakOf (left, right, numSamples), numSamples);
+    std::array<AudioTap::Frame, maxChunk> drawn;
+    const bool isDrawn = waves.isActive();
+    if (isDrawn)
+        for (int n = 0; n < numSamples; ++n)
+            drawn[(std::size_t) n].left = 0.5f * (left[n] + right[n]);
+
     bypass.capture (left, right, numSamples);
 
     if (changePosition >= 0)
@@ -173,6 +180,14 @@ void SaturatorDevice::processChunk (float* left, float* right, int numSamples)
     finishChunk (left, right, numSamples);
     outputLevel.update (peakOf (left, right, numSamples), numSamples);
     bypass.apply (left, right, numSamples);
+
+    if (isDrawn)
+    {
+        for (int n = 0; n < numSamples; ++n)
+            drawn[(std::size_t) n].right = 0.5f * (left[n] + right[n]);
+
+        waves.write (std::span (drawn).first ((std::size_t) numSamples));
+    }
 }
 
 void SaturatorDevice::finishChunk (float* left, float* right, int numSamples)

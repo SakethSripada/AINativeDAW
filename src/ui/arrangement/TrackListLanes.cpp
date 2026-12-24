@@ -39,11 +39,17 @@ void TrackList::paintLane (juce::Graphics& g, const ArrangementLayout::Lane& lan
     g.setColour (color::text);
     drawText (g, values.nameOf (lane.key), TextStyle::small, area.removeFromTop (15));
 
-    if (const auto* value = values.find (lane.key))
-    {
-        g.setColour (color::text2);
-        drawText (g, value->textFor (value->level()), TextStyle::small, area);
-    }
+    g.setColour (color::text2);
+    drawText (g, textNow (lane.key), TextStyle::small, area);
+}
+
+/** From the curve, because the engine only follows it while it plays. */
+juce::String TrackList::textNow (const AutomationKey& key) const
+{
+    const auto* value = values.find (key);
+    const auto* curve = workspace.scene.curve (key);
+    if (value == nullptr) return {};
+    return value->textFor (curve != nullptr ? levelAt (curve->points, workspace.transport.position()) : value->level());
 }
 
 void TrackList::paintMaster (juce::Graphics& g, const ArrangementLayout::Row& row)

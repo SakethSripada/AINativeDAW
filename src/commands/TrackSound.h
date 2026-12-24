@@ -11,7 +11,7 @@ struct TrackSound
 {
     std::string id;                     // as the catalog has it, "wavetable/Glass Bell"; empty for a file of one's own
     std::string name;                   // "Glass Bell"
-    std::string kind, second;           // "keys", "bell". See library/SoundKinds.h
+    std::string kind, second;           // "keys", "bell". See library/SoundKinds.h. Empty for a sample whose name doesn't say it
 };
 
 enum class TrackKind
@@ -33,9 +33,16 @@ std::optional<TrackSound> soundOf (const Project&, const te::Track&);
 /** The same for one instrument. */
 TrackSound soundOf (const Project&, te::Plugin& instrument);
 
+/** Where the notes of a track are, in all patterns that it has any in. */
+enum class Hits { none, onRoot, elsewhere };
+Hits hitsOf (const Project&, const te::Track&);
+
 /** Never goes by the names of tracks. */
 TrackKind kindOf (const Project&, const te::Track&);
 
 /** Notes on an instrument what it plays from now on. */
 void rememberSound (Transaction&, te::Plugin& instrument, const TrackSound&);
+
+/** The same after a sample, a file or a recording was put into the instrument, whatever preset it had. */
+void rememberWhatPlays (Transaction&, te::Plugin& instrument);
 }

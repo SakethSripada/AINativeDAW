@@ -54,7 +54,8 @@ std::vector<juce::File> filesOf (const te::WaveAudioClip& clip)
 }
 
 /** Where each time around the loop is in the song. The first may have begun in the middle of it, and
-    the last was stopped there. */
+    the last was stopped there. None if it was stopped before anything was recorded, as while the clicks
+    before it still count. */
 std::vector<AudioTake::Round> roundsOf (const te::WaveAudioClip& clip)
 {
     const auto shortest = te::TimeDuration::fromSeconds (0.1);
@@ -67,7 +68,8 @@ std::vector<AudioTake::Round> roundsOf (const te::WaveAudioClip& clip)
     {
         const auto start = &file == &files.front() ? clip.getPosition().getStart() : loop.getStart();
         const auto length = te::TimeDuration::fromSeconds (te::AudioFile (edit.engine, file).getLength());
-        if (files.size() == 1 || length >= shortest) rounds.push_back ({ file, std::max<Ticks> (0, songtime::toTicks (edit, start)), songtime::toTicks (edit, start + length) });
+        const bool cannotBeRead = length <= te::TimeDuration() && file.existsAsFile() && file.getSize() > 4096;        // which has to be said
+        if (length >= shortest || cannotBeRead) rounds.push_back ({ file, std::max<Ticks> (0, songtime::toTicks (edit, start)), songtime::toTicks (edit, start + length) });
     }
 
     return rounds;
@@ -109,7 +111,7 @@ Result<std::vector<Ref>> Recorder::stop()
     if (isRecording())
     {
         const juce::ScopedValueSetter<bool> here (isStopping, true);
-        transport.stop();
+        transport.stopAndReturn();
     }
 
     return keep();
@@ -142,16 +144,15 @@ Result<std::vector<Ref>> Recorder::keep()
 
 void Recorder::handleAsyncUpdate()
 {
+    if (isRecording()) transport.stopAndReturn();           // the engine plays on after a change of the sound card
     auto kept = keep();
-    if (onEnded) onEnded (std::move (kept));
+    if (onEnded) onEnded (std::move (kept), ending);
 }
 
 //==============================================================================
 void Recorder::recordingAboutToStop (te::InputDeviceInstance&, te::EditItemID)
 {
-    // What the engine adds next has to be alone in its undo step, to be taken back.
-    session.cancelGesture();
-    session.project().undo().beginNewTransaction();
+    session.beginPassingWork();         // what the engine adds next is taken back
 }
 
 void Recorder::recordingFinished (te::InputDeviceInstance&, te::EditItemID target, const juce::ReferenceCountedArray<te::Clip>& clips)
@@ -174,11 +175,14 @@ void Recorder::recordingFinished (te::InputDeviceInstance&, te::EditItemID targe
         }
         else if (const auto* wave = dynamic_cast<const te::WaveAudioClip*> (clip))
         {
-            takes.audio.push_back ({ number, roundsOf (*wave) });
+            if (auto rounds = roundsOf (*wave); ! rounds.empty()) takes.audio.push_back ({ number, std::move (rounds) });
         }
     }
 
-    session.project().undo().undoCurrentTransactionOnly();
+    session.endPassingWork();
+
+    // The transport is over first when it ends a recording. Only the sound card takes the inputs away from under it.
+    ending = isRecording() ? Ending::soundCard : Ending::transport;
     if (! isStopping) triggerAsyncUpdate();
 }
 }

@@ -2,6 +2,7 @@
 
 #include "dsp/control/Bypass.h"
 #include "dsp/control/DryWet.h"
+#include "dsp/control/LevelMeters.h"
 #include "dsp/delay/DelayTime.h"
 #include "dsp/delay/LoopDiffuser.h"
 #include "dsp/devices/delay/DelayParameters.h"
@@ -31,6 +32,8 @@ public:
     double settleSeconds() const override                       { return 0; }
     void skip (int samples) override;
     double tailSeconds() const override;
+    std::span<const MeterInfo> meters() const override              { return LevelMeters::table; }
+    float meterValue (std::size_t index) const override             { return levels.decibels (index); }
 
 private:
     struct Pair { float left = 0, right = 0; };
@@ -76,6 +79,7 @@ private:
     Ducker ducker;
     DryWet dryWet;
     Bypass bypassFade;
+    LevelMeters levels;
     LinearSmoother feedbackGain, freezeAmount, driveAmount, widthAmount, modulation, routingPosition;
     Routing routing, routingFrom, routingTo;
     double modPhase = 0;

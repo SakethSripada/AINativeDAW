@@ -1,5 +1,5 @@
 #include "UiFixture.h"
-#include "ui/devices/views/ModulationView.h"
+#include "ui/devices/DevicesView.h"
 #include <catch2/catch_test_macros.hpp>
 #include <set>
 
@@ -26,8 +26,8 @@ TEST_CASE ("modulation shows the controls of its type and no others", "[ui][devi
     REQUIRE (ui.problem.empty());
     ui.view->setSize (1600, 1000);
     ui.view->state().selectTrack (1);
-    ui.view->editors().show (Editor::devices);
-    auto& panel = *dynamic_cast<DevicesView&> (*ui.view->editors().currentPane()).panel (1);
+    ui.view->views().open (View::sound);
+    auto& panel = *dynamic_cast<DevicesView&> (*ui.view->views().pane (View::sound)).panel (1);
 
     for (bool isSynced : { false, true })
         for (auto [type, expected] : types)
@@ -36,7 +36,7 @@ TEST_CASE ("modulation shows the controls of its type and no others", "[ui][devi
             REQUIRE (ui.session.run ("d1.type = '" + std::string (type) + "'\nd1.sync = " + (isSynced ? "on" : "off"), {}));
             panel.refresh();
 
-            for (auto* id : { "type", "mix", "output" }) expected.insert (id);
+            for (auto* id : { "type", "mix" }) expected.insert (id);
             if (isSynced && expected.contains ("rate")) expected.insert ("division");
             if (isSynced && expected.contains ("pulseRate")) expected.insert ("pulseDivision");
 

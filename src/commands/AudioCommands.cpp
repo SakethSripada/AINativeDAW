@@ -41,6 +41,13 @@ PropertyInfo fadeProperty (std::string name, std::string doc, te::TimeDuration (
                            [set] (Transaction& t, Ref ref, double ms) { (clipAt (t.project, ref).*set) (te::TimeDuration::fromSeconds (ms / 1000.0)); });
 }
 
+PropertyInfo fadeCurveProperty (std::string name, std::string doc, te::AudioFadeCurve::Type (te::AudioClipBase::*get)() const, void (te::AudioClipBase::*set) (te::AudioFadeCurve::Type))
+{
+    return choiceProperty (Kind::clip, std::move (name), std::move (doc), { "linear", "round", "hollow", "smooth" },
+                           [get] (const Project& p, Ref ref) { return (int) (clipAt (p, ref).*get)() - (int) te::AudioFadeCurve::linear; },
+                           [set] (Transaction& t, Ref ref, int index) { (clipAt (t.project, ref).*set) ((te::AudioFadeCurve::Type) (index + (int) te::AudioFadeCurve::linear)); });
+}
+
 PropertyInfo loopProperty (std::string name, std::string doc, double Reading::* place)
 {
     auto property = numberProperty (Kind::clip, std::move (name), std::move (doc), { 0, 36000, Unit::seconds },
@@ -94,6 +101,9 @@ std::vector<PropertyInfo> makeProperties()
     list.push_back (fadeProperty ("fadeIn", "Time the start takes to fade in", &te::AudioClipBase::getFadeIn, &te::AudioClipBase::setFadeIn));
     list.push_back (fadeProperty ("fadeOut", "Time the end takes to fade out", &te::AudioClipBase::getFadeOut, &te::AudioClipBase::setFadeOut));
 
+    list.push_back (fadeCurveProperty ("fadeInCurve", "How the level rises over the fade in: round is louder on the way, hollow quieter, smooth gentle at both ends", &te::AudioClipBase::getFadeInType, &te::AudioClipBase::setFadeInType));
+    list.push_back (fadeCurveProperty ("fadeOutCurve", "How the level falls over the fade out, in the same words", &te::AudioClipBase::getFadeOutType, &te::AudioClipBase::setFadeOutType));
+
     list.push_back (numberProperty (Kind::clip, "offset", "How far into the file it starts", { 0, 36000, Unit::seconds },
         [] (const Project& p, Ref ref) { return readingAt (p, ref).offset; },
         [] (Transaction& t, Ref ref, double seconds) { changeReading (t, ref, [=] (Reading& r) { r.offset = seconds; }); }));
@@ -102,13 +112,18 @@ std::vector<PropertyInfo> makeProperties()
         [] (const Project& p, Ref ref) { return readingAt (p, ref).loops; },
         [] (Transaction& t, Ref ref, bool on) { changeReading (t, ref, [=] (Reading& r) { r.loops = on; }); }));
 
-    list.push_back (toggleProperty (Kind::clip, "follow", "Stretch the file from its own tempo to the song's",
+    list.push_back (toggleProperty (Kind::clip, "follow", "Stretch the file from its own tempo to the song's. Finds that tempo, if there is one, when nobody has said it",
         [] (const Project& p, Ref ref) { return readingAt (p, ref).followsTempo; },
-        [] (Transaction& t, Ref ref, bool on) { changeReading (t, ref, [=] (Reading& r) { r.followsTempo = on; }); }));
+        [] (Transaction& t, Ref ref, bool on) { changeReading (t, ref, [&] (Reading& r)
+        {
+            if (on && r.isTempoAssumed) r = withFoundBeats (t.project, clipAt (t.project, ref), r);
+            r.followsTempo = on;
+            r.isTempoAssumed = r.isTempoAssumed && ! on;
+        }); }));
 
     list.push_back (numberProperty (Kind::clip, "tempo", "The file's own tempo, for follow. Setting it takes the place of warp markers, except for the first", { 20, 400, Unit::beatsPerMinute },
         [] (const Project& p, Ref ref) { return readingAt (p, ref).fileTempo; },
-        [] (Transaction& t, Ref ref, double tempo) { changeReading (t, ref, [=] (Reading& r) { r.fileTempo = tempo; if (r.markers.size() > 1) r.markers.resize (1); }); }));
+        [] (Transaction& t, Ref ref, double tempo) { changeReading (t, ref, [=] (Reading& r) { r.fileTempo = tempo; r.isTempoAssumed = false; if (r.markers.size() > 1) r.markers.resize (1); }); }));
 
     list.push_back (textProperty (Kind::clip, "warp", "Where beats are in the file, counted from 1: '0.41s=1 21.05s=33'. Empty when the tempo is the same all through and starts with the file",
         [] (const Project& p, Ref ref) { return printMarkers (readingAt (p, ref).markers); },
@@ -153,6 +168,11 @@ std::vector<PropertyInfo> makeProperties()
         [] (const Project& p, Ref ref) { return readingAt (p, ref).pitch; },
         [] (Transaction& t, Ref ref, double semitones) { changeReading (t, ref, [=] (Reading& r) { r.pitch = semitones; }); }));
 
+    list.push_back (choiceProperty (Kind::clip, "stretch", "How it is stretched, for a new tempo or pitch: drums keep their attacks, a voice its vowels, a song both tones and hits. auto listens to the file",
+        { "auto", "drums", "voice", "song" },
+        [] (const Project& p, Ref ref) { const auto material = audioclips::materialOf (clipAt (p, ref)); return material ? (int) *material + 1 : 0; },
+        [] (Transaction& t, Ref ref, int index) { audioclips::setMaterial (t.project, clipAt (t.project, ref), index > 0 ? std::optional ((dsp::Material) (index - 1)) : std::nullopt); }));
+
     list.push_back (toggleProperty (Kind::clip, "reverse", "Play the clip backward",
         [] (const Project& p, Ref ref) { return readingAt (p, ref).reversed; },
         [] (Transaction& t, Ref ref, bool on) { audioclips::setReversed (t.project, clipAt (t.project, ref), on); }));
@@ -165,6 +185,8 @@ bool isUsual (const PropertyInfo& property, const std::string& value)
 {
     if (property.name == "warp")      return value.empty();
     if (property.name == "keepPitch") return value == "on";
+    if (property.name == "stretch")   return value == "auto";
+    if (property.type == PropertyInfo::Type::choice) return value == "linear";
     if (property.name == "speed")     return value == "100%";
     if (property.type == PropertyInfo::Type::toggle) return value == "off";
     return value == printNumber (0, property.unit);
@@ -182,6 +204,39 @@ Result<juce::File> readFilePath (const Transaction& t, const std::string& text)
     return file;
 }
 
+namespace
+{
+/** How a new clip reads its file. */
+Result<Reading> readingFor (const Project& project, const juce::File& file, notation::Ticks start, const audioclips::FileInfo& info, std::optional<double> tempo, bool isFitted, std::string& found)
+{
+    if (isFitted)
+    {
+        auto fit = fitTo (project, file, start, true);
+        if (! fit) return fit.error();
+        if (! fit->isFound) fit->reading.fileTempo = songtime::tempoAt (project.edit(), start);      // as it is; not every sound has a beat
+        fit->reading.isTempoAssumed = ! fit->reading.followsTempo;
+        found = fit->summary;
+        return std::move (fit->reading);
+    }
+
+    Reading reading;
+    reading.followsTempo = reading.loops = tempo || info.tempo;
+    reading.fileTempo = reading.followsTempo ? wholeBeats (tempo ? *tempo : *info.tempo, info.seconds) : songtime::tempoAt (project.edit(), start);
+    reading.isTempoAssumed = ! reading.followsTempo;
+    return reading;
+}
+}
+
+std::optional<notation::Ticks> lengthWhenAdded (const Project& project, const juce::File& file, notation::Ticks at, std::optional<double> tempo, bool fit)
+{
+    if (fit && audio::knownAnalysis (file) == nullptr) return {};
+    const auto info = audioclips::examine (project.edit().engine, file);
+    if (! info) return {};
+    std::string found;
+    const auto reading = readingFor (project, file, at, *info, tempo, fit, found);
+    return reading ? std::optional (audioclips::lengthOf (project.edit(), at, *reading, info->seconds)) : std::nullopt;
+}
+
 Result<ClipRef> AudioAdd::run (Transaction& t, const Args& a)
 {
     auto* owner = t.project.track (a.track.number);
@@ -195,28 +250,17 @@ Result<ClipRef> AudioAdd::run (Transaction& t, const Args& a)
     if (! info) return info.error();
 
     const auto start = t.project.toTicks (a.at);
-    Reading reading;
+    std::string found;
+    const auto reading = readingFor (t.project, *file, start, *info, a.tempo, a.fit.value_or (false), found);
+    if (! reading) return reading.error();
+    if (! found.empty()) t.notice (file->getFileName().toStdString() + ": " + found);
 
-    const bool isFitted = a.fit.value_or (false);
-
-    if (isFitted)
-    {
-        auto fit = fitTo (t.project, *file, start, true);
-        if (! fit) return fit.error();
-        if (! fit->isFound) fit->reading.fileTempo = songtime::tempoAt (t.project.edit(), start);      // as it is; not every sound has a beat
-        reading = std::move (fit->reading);
-        t.notice (file->getFileName().toStdString() + ": " + fit->summary);
-    }
-    else reading.followsTempo = reading.loops = a.tempo || info->tempo;
-
-    if (! isFitted) reading.fileTempo = reading.followsTempo ? wholeBeats (a.tempo ? *a.tempo : *info->tempo, info->seconds)
-                                             : songtime::tempoAt (t.project.edit(), start);
-
-    const auto* clip = audioclips::add (t.project, *track, *file, file->getFileNameWithoutExtension(), start, a.len ? std::optional (a.len->from (t.project.bars(), start)) : std::nullopt, reading);
+    const auto* clip = audioclips::add (t.project, *track, *file, file->getFileNameWithoutExtension(), start, a.len ? std::optional (a.len->from (t.project.bars(), start)) : std::nullopt, *reading);
     if (clip == nullptr) return Error { "the clip could not be added" };
 
     const ClipRef ref { Project::numberOf (clip->state) };
     t.added (ref);
+    if (auto status = settleOver (t, { ref }, a.over); ! status) return status.error();
     return ref;
 }
 

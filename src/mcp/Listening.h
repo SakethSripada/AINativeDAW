@@ -46,6 +46,7 @@ private:
     Status start (const Json& arguments);
     void finish (ToolResult);
     std::string describe (const Heard&) const;
+    static std::string describeStrips (const Heard&);
     void timerCallback() override;
 };
 

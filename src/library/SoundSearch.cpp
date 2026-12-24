@@ -178,4 +178,21 @@ CommonFacts commonFacts (const std::vector<const Sound*>& sounds, std::size_t mo
     for (int k : mostCommon (keys, most)) common.keys.push_back ({ k / 2, k % 2 == 1 });
     return common;
 }
+
+std::optional<LoopFacts> loopFacts (const SoundFacts& facts, double seconds)
+{
+    if (seconds <= 0 || (! facts.isLoop && ! facts.tempo)) return {};
+
+    if (facts.tempo)
+    {
+        // Loops are cut to whole beats, and their names round the tempo.
+        const double beats = seconds * *facts.tempo / 60.0, whole = std::round (beats);
+        return whole >= 1 && std::abs (beats - whole) < 0.1 ? LoopFacts { whole * 60.0 / seconds, whole } : LoopFacts { *facts.tempo, beats };
+    }
+
+    constexpr double slowest = 78, usualBar = 4;
+    for (double bars : { 1.0, 2.0, 4.0, 8.0, 16.0 })
+        if (const double tempo = bars * usualBar * 60.0 / seconds; tempo >= slowest) return LoopFacts { tempo, bars * usualBar };
+    return {};
+}
 }

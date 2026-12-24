@@ -1,0 +1,12 @@
+device = amp
+category = drive warm
+character = dirty deep
+tags = bass
+
+model = Bass
+gain = 75%
+middle = 75%
+treble = 65%
+cabinet = 8x10 Bass
+micPosition = 10%
+output = -8.5dB

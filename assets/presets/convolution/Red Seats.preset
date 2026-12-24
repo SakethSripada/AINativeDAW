@@ -1,0 +1,11 @@
+device = convolution
+category = space hall
+character = long wide
+tags = vocal
+
+space = Concert Hall
+predelay = 35ms
+lowCut = 200Hz
+duck = 6dB
+mix = 34%
+output = 3.2dB

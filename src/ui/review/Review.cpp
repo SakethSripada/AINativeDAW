@@ -265,7 +265,7 @@ void Review::go (const Row& row)
     if (! row.range) return;
     workspace.transport.setLoopRange ({ row.range->start, row.range->end });
     workspace.transport.setLooping (true);
-    if (workspace.onReveal) workspace.onReveal (*row.range);
+    workspace.reveal ({ .range = row.range });
 }
 
 void Review::accept()
@@ -429,7 +429,12 @@ juce::String Review::scriptOf (const PastStep& past) const
 
 void Review::undoOrRedo (const PastStep& step)
 {
-    for (int i = 0; i < std::max (step.undos, step.redos); ++i)
+    // The list was made before a change that is still waiting became a step.
+    const auto before = (int) workspace.session.undoableSteps().size();
+    workspace.session.finishChanges();
+    const int undos = step.undos > 0 ? step.undos + (int) workspace.session.undoableSteps().size() - before : 0;
+
+    for (int i = 0; i < std::max (undos, step.redos); ++i)
         if (const auto done = step.undos > 0 ? workspace.session.undo() : workspace.session.redo(); ! done) return workspace.report (done.error());
 }
 }

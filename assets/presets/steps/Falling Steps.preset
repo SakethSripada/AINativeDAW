@@ -1,0 +1,9 @@
+device = steps
+category = motion tape
+character = dark digital
+tags = drum mix
+
+pitch = . . . . . . -5 -12
+rate = 1/8
+filter = . . . . . . -20 -45
+smoothing = 15ms

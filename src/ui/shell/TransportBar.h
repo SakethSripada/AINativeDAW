@@ -53,11 +53,11 @@ private:
     Workspace& workspace;
     std::function<void (Action)> perform;
 
-    Button browser { "Browser", Icon::panelLeft }, toStart { "Return to start", Icon::skipBack }, play { "Play", Icon::play },
+    Button browser { "Library", Icon::panelLeft }, toStart { "Return to start", Icon::skipBack }, play { "Play", Icon::play },
            record { "Record", Icon::record }, loop { "Loop", Icon::loop }, metronome { "Metronome", Icon::metronome },
            metronomeMenu { "Metronome and recording", Icon::chevronDown }, typing { "Typing keyboard", Icon::keyboard },
            undo { "Undo", Icon::undo }, redo { "Redo", Icon::redo },
-           exportButton { "Export", Icon::none, "Export", Button::Face::solid }, review { "Review", Icon::panelRight };
+           exportButton { "Export", Icon::none, "Export", Button::Face::solid }, review { "Proposals", Icon::panelRight };
     Readout readout;
     Dropdown loopChoice { "What to loop" };
     std::optional<Transport::Range> namedBars;          // as the choice of bars is called now

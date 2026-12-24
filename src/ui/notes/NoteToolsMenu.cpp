@@ -13,7 +13,7 @@ juce::PopupMenu NoteActions::toolsMenu()
     const auto* p = pattern();
     if (p == nullptr) return menu;
 
-    const auto length = p->length, grid = juce::jmax<Ticks> (state.step (workspace.scene.barIn (p->number)), ticksPerBeat / 16);
+    const auto length = p->length, grid = juce::jmax<Ticks> (state.step (state.shown.bar()), ticksPerBeat / 16);
     const auto add = [this] (juce::PopupMenu& to, const juce::String& text, const juce::String& label, std::function<void (NoteList&)> edit)
     {
         to.addItem (text, [this, label, edit = std::move (edit)] { change (label, edit); });
@@ -76,6 +76,27 @@ juce::PopupMenu NoteActions::toolsMenu()
     menu.addSeparator();
     menu.addSubMenu ("Chop", chop);
     menu.addSubMenu ("Flam", flam);
+    return menu;
+}
+
+juce::PopupMenu NoteActions::menu()
+{
+    juce::PopupMenu menu;
+    const auto add = [&] (Action a)
+    {
+        juce::PopupMenu::Item item (findAction (a)->name);
+        item.shortcutKeyDescription = shortcutText (a);
+        item.isEnabled = canPerform (a);
+        item.action = [this, a] { perform (a); };
+        menu.addItem (std::move (item));
+    };
+
+    for (const auto a : { Action::cut, Action::copy, Action::paste, Action::duplicate, Action::remove }) add (a);
+    menu.addSeparator();
+    for (const auto a : { Action::muteSelection, Action::quantize }) add (a);
+    menu.addSubMenu ("Note tools", toolsMenu(), ! notes().empty());
+    menu.addSeparator();
+    for (const auto a : { Action::selectAll, Action::selectNone }) add (a);
     return menu;
 }
 }

@@ -1,0 +1,12 @@
+device = reverb
+category = space ambient
+character = warm long evolving
+tags = keys pad
+
+mode = Ambient
+decay = 9s
+shimmer = 80%
+shimmerTone = 1.8kHz
+highCut = 5kHz
+mix = 50%
+output = 2.5dB

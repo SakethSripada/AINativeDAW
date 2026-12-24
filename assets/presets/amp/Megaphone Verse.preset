@@ -1,0 +1,13 @@
+device = amp
+category = drive hard
+character = dirty nasal thin
+tags = vocal
+
+model = Crunch
+gain = 50%
+tight = 100%
+bass = 0%
+middle = 100%
+treble = 60%
+cabinet = 1x8 Practice
+output = -10.2dB

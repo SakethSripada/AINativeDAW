@@ -1,0 +1,32 @@
+chain
+category = strings short
+character = warm short
+genres = film trap drill
+macro1 = Tone: wavetable.filter1.cutoff 800Hz..14kHz
+macro2 = Bow: wavetable.noise.level -50dB..-21dB, wavetable.env1.attack 0.03s..0.004s
+macro3 = Shape: wavetable.env1.decay 0.18s..1s, wavetable.env1.release 0.08s..0.6s
+macro4 = Space: reverb.mix 0%..45%
+
+[wavetable]
+osc1.on = Off
+sample.on = On
+sample.sound = Bowed ensemble
+sample.mode = Once
+sample.level = -4dB
+sample.start = 7%
+noise.type = Breath
+noise.level = -34dB
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 5.5kHz
+filter1.resonance = 0%
+env1.attack = 0.012s
+env1.decay = 0.32s
+env1.sustain = -60dB
+env1.release = 0.1573s
+level = 8.5dB
+
+[reverb]
+mode = Hall
+decay = 2.2s
+mix = 22%

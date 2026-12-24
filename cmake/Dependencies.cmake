@@ -56,6 +56,13 @@ FetchContent_Declare(asio
     GIT_TAG 231cb29bab30f82712fcd54faaea42424cc6e710    # 1.36.0
     EXCLUDE_FROM_ALL)
 
+# The interface of CLAP plugins. Headers only; its CMake would add an example.
+FetchContent_Declare(clap
+    GIT_REPOSITORY https://github.com/free-audio/clap.git
+    GIT_TAG cd94482ba5941ae410809b6fbaed3bc851044270    # 1.2.9
+    SOURCE_SUBDIR none
+    EXCLUDE_FROM_ALL)
+
 # FFTPACK license (BSD style). Its own build adds tests and several CPU variants, so
 # SOURCE_SUBDIR points nowhere and the two files needed are compiled below.
 FetchContent_Declare(pffft
@@ -108,7 +115,7 @@ FetchContent_Declare(WavPack
 set(TE_ADD_EXAMPLES OFF CACHE BOOL "" FORCE)
 
 if(NOT DAW_DSP_ONLY)
-    FetchContent_MakeAvailable(JUCE tracktion nlohmann_json asio)
+    FetchContent_MakeAvailable(JUCE tracktion nlohmann_json asio clap)
     daw_apply_patch(tracktion ${tracktion_SOURCE_DIR} ${CMAKE_CURRENT_LIST_DIR}/patches/tracktion.patch)
 
     foreach(option ENABLE_LTO SFIZZ_JACK SFIZZ_RENDER SFIZZ_UNRANDOMIZE SFIZZ_SHARED SFIZZ_INSTALL)

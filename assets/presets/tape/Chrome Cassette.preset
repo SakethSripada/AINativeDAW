@@ -1,0 +1,12 @@
+device = tape
+category = tone character
+character = lofi warm
+tags = keys
+
+medium = Cassette
+speed = 3.75 ips
+drive = 9dB
+wow = 25%
+flutter = 20%
+hiss = 15%
+output = -0.3dB

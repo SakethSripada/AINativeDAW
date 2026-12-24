@@ -20,6 +20,12 @@ public:
     void prepare (double sampleRate, double grainSeconds = 0.08);
     void reset();
 
+    /** Begins a fresh grain at the present and at the full shift, but remembers the past. While the output isn't heard. */
+    void restart();
+
+    /** How late the present is heard. */
+    static constexpr int delayAtRest = 12;
+
     /** Glides over a few milliseconds. */
     void setSemitones (float semitones);
 
