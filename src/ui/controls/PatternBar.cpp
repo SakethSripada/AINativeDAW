@@ -9,9 +9,8 @@ PatternBar::PatternBar (Workspace& w, const ShownNotes& s) : workspace (w), show
     patterns.setTextWhenNone ("No pattern");
     add.setTooltip (tooltipFor (Action::newPattern));
     copy.setTooltip (tooltipFor (Action::duplicatePattern));
-    patterns.setReasonWhenDisabled ("The song has no patterns yet");
     add.setReasonWhenDisabled ("Select the track that it is for first");
-    copy.setReasonWhenDisabled ("Choose a pattern to copy first");
+    copy.setReasonWhenDisabled ("Choose a clip to copy first");
     add.onClick = [this] { actions.perform (Action::newPattern, *this); };
     copy.onClick = [this] { actions.perform (Action::duplicatePattern, *this); };
 

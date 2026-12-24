@@ -8,7 +8,7 @@ namespace daw::ui
 namespace
 {
 constexpr int noKeyId = 100;
-constexpr auto* noPattern = "Choose a pattern first";
+constexpr auto* noPattern = "Choose a track with a sound first";
 
 std::vector<Segmented::Option> toolOptions()
 {
@@ -211,8 +211,8 @@ void NotesView::updateTools()
 
     tools.setEnabled (isOpen);
     snapChoice.setEnabled (isOpen);
-    allow (laneChoice, isShared, "Only one track plays this pattern");
-    allow (ghosts, isShared, "Only one track plays this pattern");
+    allow (laneChoice, isShared, "Only one track plays this clip");
+    allow (ghosts, isShared, "Only one track plays this clip");
     allow (fold, isOpen && state.key, "Choose a key first");
     allow (quantize, hasNotes, "Write some notes first");
     allow (noteTools, hasNotes, "Write some notes first");

@@ -34,7 +34,7 @@ juce::String labelFor (const juce::String& amount)      { return amount == "0%" 
 SwingButton::SwingButton (Workspace& w, const ShownNotes& s) : Button ("Swing", Icon::none, "Swing", Face::solid), workspace (w), shown (s)
 {
     setTooltip ("Swing\t\nPlays every second step late, without changing the notes");
-    setReasonWhenDisabled ("Choose a pattern first");
+    setReasonWhenDisabled ("Choose a track with a sound first");
     setMenu ([this] { return menu(); });
 }
 

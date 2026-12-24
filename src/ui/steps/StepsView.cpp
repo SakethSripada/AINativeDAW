@@ -19,7 +19,7 @@ StepsView::StepsView (Workspace& w)
     toolRow.add (swing,        { .group = 3, .importance = 1 });
     for (auto* choice : { &lengthChoice, &stepChoice })
     {
-        choice->setReasonWhenDisabled ("Choose a pattern first");
+        choice->setReasonWhenDisabled ("Choose a track with a sound first");
         choice->setTextWhenNone ("None");
     }
     addChildComponent (empty);
