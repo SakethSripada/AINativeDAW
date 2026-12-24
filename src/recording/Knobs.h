@@ -38,7 +38,7 @@ private:
     struct Move { int cc = 0, channel = 0, position = 0; };
 
     /** A value that a knob holds. One that stands elsewhere waits until the knob comes by, so that nothing jumps. */
-    struct Held { Ref target; std::string property; int lastPosition = -1; bool isHeld = false; };
+    struct Held { Ref target; std::string property; int lastPosition = -1; bool isHeld = false; float left = -1; };     // where the knob left it, 0 to 1
 
     commands::Session& session;
     const std::function<Ref()> currentTrack;
