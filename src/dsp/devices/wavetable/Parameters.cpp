@@ -44,7 +44,7 @@ void addOscillator (TableBuilder& b, bool isFirst)
 void addSubAndNoise (TableBuilder& b)
 {
     b.choice ("sub.wave", "Sub wave", subWaves, 0, "Waveform of the sub oscillator.");
-    b.whole ("sub.octave", "Sub octave", -2, 1, -1, Unit::none, "Octave of the sub oscillator relative to the note.");
+    b.whole ("sub.octave", "Sub octave", -2, 1, 0, Unit::none, "Octave of the sub oscillator relative to the note.");
     b.number ("sub.level", "Sub level", silentDb, 6, silentDb, Unit::decibels, "Loudness of the sub oscillator. The lowest setting is silent.");
     b.choice ("sub.route", "Sub route", polysynth::routeNames, 3, "Which filters the sub passes through.");
     b.choice ("noise.type", "Noise type", FactoryTables::noiseNames, 0, "Colour of the noise.");

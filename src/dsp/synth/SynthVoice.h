@@ -3,6 +3,7 @@
 #include "dsp/control/Envelope.h"
 #include "dsp/control/Glide.h"
 #include "dsp/core/Random.h"
+#include "dsp/filter/DcBlocker.h"
 #include "dsp/synth/LaneFilter.h"
 #include "dsp/synth/SynthPatch.h"
 #include "dsp/synth/VoicePool.h"
@@ -190,8 +191,8 @@ public:
     LaneFilter& filter (std::size_t slot, std::size_t choice)      { return filters[slot][choice]; }
     void startFilter (std::size_t slot, std::size_t choice, FilterType);
 
-    /** Applies the amplitude envelope and adds the voice to the output, at the voice rate. */
-    void mix (const VoiceContext&, const StereoPiece& input, StereoPiece& output, int samples);
+    /** Takes away the DC that phase modulation and driven filters leave, applies the amplitude envelope and adds the voice to the output, at the voice rate. */
+    void mix (const VoiceContext&, StereoPiece& input, StereoPiece& output, int samples);
 
     /** Lets time pass. Call it once for every piece, after rendering if there was any. */
     void finishPiece (int samples);
@@ -243,5 +244,6 @@ private:
 
     std::array<std::array<LaneFilter, 2>, numFilters> filters;
     CombMemory combMemory;
+    VoiceDcBlocker dcBlocker;
 };
 }

@@ -67,6 +67,7 @@ void SynthEngine::prepare (const Setup& setup)
         voice.setMemory (memory);
     });
 
+    dcBlocker.prepare (setup.sampleRate);
     patch.prepare (setup.sampleRate, samplesPerTick);
     reset();
 }
@@ -75,6 +76,7 @@ void SynthEngine::reset()
 {
     voices.reset();
     halfband.reset();
+    dcBlocker.reset();
     heldNotes.clear();
     soloVoice = nullptr;
     lastPitch = 60;
@@ -278,6 +280,8 @@ void SynthEngine::process (Block& block)
             float* const audio[] { mixed.left, mixed.right };
             halfband.down (audio, audio, length);
         }
+
+        dcBlocker.process (mixed.left, mixed.right, length);
 
         for (int i = 0; i < length; ++i)
         {

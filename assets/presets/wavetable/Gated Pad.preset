@@ -1,6 +1,6 @@
 chain
 category = pad gated
-character = pulsing bright wide
+character = pulsing wide digital
 genres = trance hyperpop
 macro1 = Tone: wavetable.filter1.cutoff 1.4kHz..12.2kHz
 macro2 = Movement: wavetable.mod1.amount 0%..100%

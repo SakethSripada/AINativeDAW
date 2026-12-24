@@ -1,6 +1,6 @@
 device = wavetable
 category = fx zap
-character = short digital bright
+character = short digital hard
 genres = techno hyperpop trap
 
 osc1.position = 0%

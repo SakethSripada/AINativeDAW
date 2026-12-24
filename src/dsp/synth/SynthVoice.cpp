@@ -196,6 +196,7 @@ void Voice::begin (const VoiceContext& c)
     }
 
     sound->start (c, random);
+    dcBlocker.prepare (c.voiceRate());
 
     for (std::size_t slot = 0; slot < filters.size(); ++slot)
         for (std::size_t choice = 0; choice < 2; ++choice)
@@ -377,8 +378,11 @@ void Voice::finishPiece (int samples)
         kill();
 }
 
-void Voice::mix (const VoiceContext& c, const StereoPiece& input, StereoPiece& output, int samples)
+void Voice::mix (const VoiceContext& c, StereoPiece& input, StereoPiece& output, int samples)
 {
+    dcBlocker.process (input.left, input.right, samples * c.oversampling);
+
+
     float envelope[samplesPerTick + 1];
     envelopes[0].render (envelope, samples, *envelopeSettings[0]);
     envelope[samples] = (float) envelopes[0].level();

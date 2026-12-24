@@ -103,6 +103,7 @@ private:
     std::array<FilterLane, FilterBatch::size> spareLanes;
     StereoPiece mixed;
     HalfbandIir halfband;
+    VoiceDcBlocker dcBlocker;                   // for what notes leave that end before their own has settled
 
     int latency = 0;
     std::atomic<float> releaseSeconds { 0.05f }, playingVoices { 0 };

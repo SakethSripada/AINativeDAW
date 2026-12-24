@@ -9,20 +9,21 @@ macro5 = Dirt: saturator.drive 3.6dB..28dB
 
 [wavetable]
 osc1.table = FM reese
-osc1.position = 85%
+osc1.position = 92%
 osc1.unison = 4
 osc1.detune = 8ct
+osc1.spread = 60%
 osc2.on = On
 osc2.table = Basic shapes
-osc2.fine = 12ct
+osc2.fine = 15ct
 osc2.level = -9dB
 mode = Legato
 glideTime = 60ms
 sub.octave = 0
-sub.level = -15dB
+sub.level = -15.5dB
 filter1.on = On
 filter1.type = Notch
-filter1.cutoff = 700Hz
+filter1.cutoff = 900Hz
 filter1.resonance = 70%
 filter2.on = On
 filter2.type = Ladder 24
@@ -36,7 +37,7 @@ lfo1.shape = Triangle
 
 [saturator]
 curve = Fold
-drive = 18dB
+drive = 16dB
 lowLimit = 150Hz
 mix = 100%
-output = -3.6dB
+output = -3dB

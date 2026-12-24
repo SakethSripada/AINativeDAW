@@ -29,7 +29,7 @@ velocity = 80%
 
 [saturator]
 curve = Tanh
-drive = 14dB
+drive = 10dB
 
 [reverb]
 mode = Hall
