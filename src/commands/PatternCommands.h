@@ -79,7 +79,7 @@ struct ClipAdd
     static constexpr std::string_view doc = "Add a clip with a new pattern. A clip longer than its pattern loops it.";
     static constexpr std::string_view example = "k = track.add('Kick'); c = clip.add(k, at=1, len=4bar, notes='1 2.75 | 1 2.5')";
 
-    struct Args { TrackRef track; notation::Position at; std::optional<Beats> len; std::optional<Notes> notes; std::optional<std::string> name; std::optional<std::string> over = {}; std::optional<Beats> loop = {}; };
+    struct Args { TrackRef track; notation::Position at; std::optional<Beats> len; std::optional<Notes> notes; std::optional<std::string> name; std::optional<Beats> loop = {}; std::optional<std::string> over = {}; };
     using Out = ClipRef;
 
     static constexpr auto args = std::tuple {
@@ -88,8 +88,8 @@ struct ClipAdd
         arg ("len",   &Args::len,   "Length; otherwise one pass of the pattern"),
         arg ("notes", &Args::notes, "Note notation; the pattern is as long as its notes, rounded up to whole bars"),
         arg ("name",  &Args::name,  "Name of the pattern"),
-        arg ("over",  &Args::over,  overDoc),
-        arg ("loop",  &Args::loop,  "Length of the pattern, which repeats to the end of the clip, e.g. 4bar")
+        arg ("loop",  &Args::loop,  "Length of the pattern, which repeats to the end of the clip, e.g. 4bar"),
+        arg ("over",  &Args::over,  overDoc)
     };
 
     static Result<Out> run (Transaction&, const Args&);

@@ -262,8 +262,8 @@ juce::String TrackList::cureOf (int number) const
 
     switch (workspace.scene.silenceOf (number).cause)
     {
-        case Cause::noInstrument:   servicesOf (*this).pick ({ .what = PickerRequest::What::changeSound, .track = number, .from = localAreaToGlobal (placesOf (*row, *t).silence) }); break;
-        case Cause::pluginMissing:  workspace.open ({ .view = View::sound }); break;
+        case Cause::noInstrument:   return "Choose a sound";
+        case Cause::pluginMissing:  return "Show its devices";
         case Cause::muted:          return "Unmute";
         case Cause::otherSoloed:    return "Hear all tracks";
         case Cause::levelDown:      return "0 dB";
