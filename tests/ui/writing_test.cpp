@@ -118,6 +118,24 @@ TEST_CASE_METHOD (Writing, "the key can be any scale", "[ui][writing][scales]")
     CHECK_FALSE (notesView().viewState().key->contains (66));
 }
 
+TEST_CASE ("the piano roll's toolbar fits the narrowest window", "[ui][notes][writing]")
+{
+    Writing f ("a = track.add('Kick'); b = track.add('Bass'); g = track.group('Beat', [a, b]); clip.add(g, at=1, len=1bar, notes='Kick: 1 3\nBass: C2@1:1'); song.swing = 67");
+    f.view->state().selectTrack (2);
+    f.view->setSize (1100, 700);
+
+    std::vector<juce::Component*> controls;
+    for (auto* c : f.notesView().getChildren()) if (c->isVisible() && c->getBottom() <= size::toolbar) controls.push_back (c);
+    REQUIRE (controls.size() == 10);
+
+    for (auto* c : controls)
+        for (auto* other : controls)
+        {
+            INFO (c->getTitle() << " " << c->getBounds().toString() << " and " << other->getTitle() << " " << other->getBounds().toString());
+            CHECK ((c == other || ! c->getBounds().intersects (other->getBounds())));
+        }
+}
+
 TEST_CASE_METHOD (Writing, "MIDI files are dropped on tracks and beside them", "[ui][writing][midi]")
 {
     const juce::TemporaryFile folder ("");
