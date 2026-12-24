@@ -8,6 +8,10 @@ named `pack folder/Name`. The application looks for packs in `Sounds` in its set
 pack of one SoundFont or of several samples: names like C#4, soft and rr2 say where a file belongs,
 and otherwise its pitch is measured. Undo doesn't delete a pack.
 
+Without a pack, a recorded instrument says that no sounds are installed. Its menu has "Show the folder
+for sound packs", which makes the folder if needed. A SoundFont, an SFZ file or recordings can also be
+dropped on it.
+
 ## Building the packs
 
 Packs are built, not stored in git. `assets/sounds/<pack>.json` describes a pack and `<pack>.lock`

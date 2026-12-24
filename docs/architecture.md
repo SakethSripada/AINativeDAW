@@ -102,6 +102,19 @@ knows; without one it gets a list of its parameters. Drawings read what the audi
 publishes through the device's meters and `AudioTap`, only while they are showing. The engine
 owns the windows of plugins (`PluginWindow.h`) and closes them before it deletes the plugin.
 
+The devices view starts with a `ModulationPane` (`src/ui/modulation`). `SoundPanel` shows the preset of
+the track's instrument and the macros, and `ModulatorPanel` edits one modulator. A control that can be
+moved is a `ModulationTarget`; `targetsIn()` finds those on screen, and `RouteOverlay` outlines them
+while a source is dragged. Controls and drawings show the value that was set or automated;
+`showMovement()` adds the ring for what modulators do and the mark for automation.
+
+`PresetShelf` sorts presets into categories for the browser, the picker and the buttons for the next and
+previous one. Hearing a preset never touches the project: `Workspace::onAudition` hands it to the
+`SoundPlayer`, whose `Request` can hold a maker that delivers audio piece by piece, so that it starts
+before all of it is made. `commands::auditionPreset` plays instruments and note effects with a phrase,
+effects for voices with a singer, and others with a beat and chords. A recorded instrument has to be
+loaded completely first.
+
 `theme/Theme.h` holds colours, sizes and radii, and `theme/Surface.h` the shapes made of them:
 raised things to press, sunk things that hold a value, sheets with gutters between them. Views
 draw only with these. What is drawn by the hundred is copied from small pictures in a bounded
@@ -109,7 +122,8 @@ cache (`ImageCache.h`), and `PixelGrid` keeps lines on whole pixels at 125 and 1
 
 `daw_ui_bench` times painting with 100 tracks and 5000 clips, and `daw_ui_bench shots
 <folder>` draws the views and a page with every control to images, neither of which needs a
-display. `daw_ui_bench kit` times single shapes.
+display. `daw_ui_bench kit` times single shapes, `daw_ui_bench sound <folder>` draws only the macros,
+modulators and preset picker, and `daw_ui_bench auditions` measures how soon each preset is heard.
 
 `Review` shows a proposal by running it on copies of the project and comparing the scenes, so
 what is marked is what accepting would do. New tracks appear only in the panel, because the
@@ -159,7 +173,7 @@ reaches the next built-in device as private MIDI messages that carry whole note 
 plugin gets ordinary MIDI instead (`NoteOutlet`). `DevicePlugin` handles the bypass switch and
 makes sure that notes end when an effect is switched off or removed. `NoteScheduler` holds notes for
 later at an exact sample, and `NoteFamilies` remembers which notes came from which key. The song's key
-reaches a device through its `Transport`. `commands::runNoteEffects` plays notes through copies of the
+reaches every device whose `followsKey()` is true through its `Transport`. `commands::runNoteEffects` plays notes through copies of the
 devices away from the audio thread, for `device.printNotes` and the drawings.
 
 `NoteInput` turns MIDI into note events. Keyboards that sense each finger (MPE, lower zone) give
@@ -188,6 +202,10 @@ Devices are built from shared blocks in `src/dsp`, which are tested by themselve
   and bars are taken to have four beats.
 - `synth` holds the voices, filters, envelopes, LFOs and connections of a synth, for any way of making
   the sound of a note. `control/PointCurve` is a curve as text.
+- `pitch` follows a voice every 4 ms (`VoicePitchTracker`), picks the note it should have
+  (`PitchCorrector`) and moves it there, with grains cut at each period (`PsolaVoice`) or with a reader
+  that jumps by whole periods (`LiveShifter`). `SungInput` is what Tune and Harmony share. All of it
+  works in fixed steps, so the block size never changes the result.
 
 [devices.md](devices.md) says what is particular about single devices, and [sounds.md](sounds.md) how
 recorded sounds are packed. `src/sampled` plays those with a library, apart from `src/dsp`, which
@@ -235,6 +253,12 @@ which chain they came with. Modulators belong to a chain if they are on its trac
 something in it. Saving writes both down, and loading another preset replaces both; one that also
 moves something else stays for that.
 
+`preset.use` gives a track another sound, whatever instrument it has: the instrument goes with all that
+its preset brought, and what was added stays. The interface uses it for sounds. `preset.load` stays
+within one device and the chain that starts with it. A preset for a note effect in front of an instrument
+changes only that note effect. Devices remember the name of the preset that was loaded
+(`ids::presetName`), and the instrument of a chain has the chain's.
+
 A macro in a preset has a range for each setting it moves. Loading keeps the settings as the preset
 has them and puts the macro where they are in their ranges, so its way begins below the knob and
 goes beyond it. If the settings of one macro stand at different places in their ranges, its routes
@@ -243,7 +267,8 @@ the preset starts with (`PresetModulation.cpp`).
 
 Every preset that comes with the application passes the gates in `tests/library/PresetGates.cpp`:
 level, tuning, DC, clicks, tail, mono, velocity, range, macros, and enough distance from others of
-its kind. What may fail for now is listed in `preset_gates_test.cpp` with the reason. While making
+its kind. Effects of the category `voice` are tried on a singer who is a little out of tune, and compared
+by melody as well as by tone. What may fail for now is listed in `preset_gates_test.cpp` with the reason. While making
 presets, run `build/tests/daw_preset_gates assets/presets bell`; with `--audio <folder>` it also
 writes files to listen to, which no measurement replaces.
 

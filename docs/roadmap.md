@@ -38,8 +38,9 @@ that can be used.
 - [x] Swing and grooves, chords, strumming, flams, and MIDI files in and out
 - [x] Arpeggiator, chord, scale and other effects on notes
 - [ ] Dragging notes out as a MIDI file, grooves from audio, and scales of one's own
-- [ ] Hearing presets in the browser before they are loaded, and agents measuring a sound against another
-- [ ] Macros and modulators in the interface: knobs, dragging a source onto a setting, live values
+- [x] Hearing presets before they are loaded, in the browser and the preset picker
+- [ ] Agents measuring a sound against another
+- [x] Macros and modulators in the interface: knobs, dragging a source onto a setting, live values
 - [ ] Drawn patterns for the time gate
 
 ## 3. Voice, samples and a finished song
@@ -47,7 +48,8 @@ that can be used.
 - [x] Finding key, tempo and beats in audio, fitting it to the song, and chopping
 - [x] Changes of tempo and meter
 - [ ] Warp markers on the waveform, bars of three beats, and stretching for drums and voice
-- [ ] Pitch correction, harmonies and vocoder
+- [x] Pitch correction, harmonies and vocoder
+- [ ] Vocal devices tried on recorded voices, and less delay in the mouth of the vocoder
 - [ ] Choosing between takes, freeze and bounce, and MIDI controller mapping
 - [ ] Synth: a third oscillator, sample and grain oscillators, analogue filters
 - [x] Bit reduction and frequency shifting
