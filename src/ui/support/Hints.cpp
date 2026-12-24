@@ -29,6 +29,7 @@ const char* Hints::textOf (Topic t)
 Hints::State Hints::read() const
 {
     State s { workspace.selection.pattern(), workspace.currentLane(), workspace.transport.isPlaying() };
+    s.wasEdited = workspace.session.revision() != revisionAtStart;
     const auto* p = workspace.scene.pattern (s.pattern);
     if (p == nullptr) return s;
     s.isPatternEmpty = std::all_of (p->notes.begin(), p->notes.end(), [] (auto& lane) { return lane.second.empty(); });
@@ -49,7 +50,7 @@ bool Hints::applies (Topic t, const State& s) const
         case Topic::removeNote:     return editor == Editor::notes && clicked.second >= 2;
 
         // Only once something was made here. Whoever opens a song knows how to play it.
-        case Topic::spacePlays:     return hasPattern && ! wasPlayed && ! s.isPatternEmpty && workspace.session.revision() != revisionAtStart;
+        case Topic::spacePlays:     return hasPattern && ! wasPlayed && ! s.isPatternEmpty && s.wasEdited;
         case Topic::none:           break;
     }
 

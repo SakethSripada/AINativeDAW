@@ -58,6 +58,7 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     workspace.hints.setLearned (host.learnedHints);
     workspace.hints.onLearned = [this] { if (host.hintsLearned) host.hintsLearned (workspace.hints.learned()); };
     workspace.hints.addListener (this);
+    workspace.addListener (this);                       // after the views, which show the change by then
 
     commands.registerAllCommandsForTarget (this);
     commands.setFirstCommandTarget (this);
@@ -76,10 +77,12 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     clock.add (*this);
     focus (&arrangement);
     setSize (1600, 1000);
+    dockChanged();                                      // also for the editor that is open from the start
 }
 
 MainView::~MainView()
 {
+    workspace.removeListener (this);
     workspace.hints.removeListener (this);
     if (review != nullptr) review->removeListener (this);
     auto& edit = workspace.session.project().edit();
@@ -230,8 +233,9 @@ void MainView::reviewChanged()
 void MainView::hintChanged()
 {
     if (! workspace.hints.shows (Hints::Topic::spacePlays)) return playTip.hide();
-    const auto play = getLocalArea (&transportBar, transportBar.playArea());
-    playTip.show (Hints::textOf (Hints::Topic::spacePlays), { play.getX() - 8, play.getBottom() + 30 });       // below the button
+
+    // Over the empty edge above a title or a tab, and beside the tools.
+    playTip.showBelow (Hints::textOf (Hints::Topic::spacePlays), getLocalArea (&transportBar, transportBar.playArea()), size::gutter + ArrangementView::titleWidth);
 }
 
 /** For one round of listening to how fast the interface feels. One of these becomes the table. */

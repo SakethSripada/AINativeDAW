@@ -22,7 +22,7 @@ namespace daw::ui
     and sends every action, from a key, menu or button, to whoever performs it. */
 class MainView final : public juce::Component, public juce::ApplicationCommandTarget, public juce::DragAndDropContainer,
                        public juce::DragAndDropTarget, public juce::FileDragAndDropTarget, private FrameClock::Client, private Review::Listener,
-                       private Hints::Listener
+                       private Hints::Listener, private Workspace::Listener
 {
 public:
     /** What only the application can do. */
@@ -182,6 +182,7 @@ private:
     void showPanel (bool);
     void reviewChanged() override;
     void hintChanged() override;
+    void sceneChanged (int) override            { hints.lookAgain(); }
     void showPaceMenu();
     void loopSelection();
     static int repeatedLength (Action);

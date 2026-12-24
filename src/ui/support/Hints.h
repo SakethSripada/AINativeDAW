@@ -64,7 +64,7 @@ private:
     int revisionAtStart;
 
     /** What the state is judged by. A hint that applied before and doesn't now was followed. */
-    struct State { int pattern = 0, channel = 0; bool isPlaying = false, isPatternEmpty = false, isLaneEmpty = false; bool operator== (const State&) const = default; };
+    struct State { int pattern = 0, channel = 0; bool isPlaying = false, isPatternEmpty = false, isLaneEmpty = false, wasEdited = false; bool operator== (const State&) const = default; };
     State last;
 
     State read() const;

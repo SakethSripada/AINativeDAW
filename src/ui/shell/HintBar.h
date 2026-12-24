@@ -24,8 +24,11 @@ public:
         it goes when the pointer moves to something else. */
     void say (juce::String message, bool isProblem = true);
 
-    /** Asks again, after a modifier key or what is under the pointer changed. */
+    /** Asks at the pointer, after a modifier key changed. */
     void refresh();
+
+    /** Asks at the same place again, after what is there may have changed. */
+    void lookAgain();
 
     /** Asks what is at a position in the window, or says nothing if that is outside. */
     void lookAt (juce::Point<int>, juce::ModifierKeys);
@@ -43,6 +46,7 @@ private:
         void mouseEnter (const juce::MouseEvent&) override      { bar.refresh(); }
         void mouseDrag (const juce::MouseEvent& e) override     { bar.showDrag (e); }
         void mouseExit (const juce::MouseEvent& e) override     { bar.lookAt (e.getEventRelativeTo (&bar.window).getPosition(), e.mods); }
+        void mouseUp (const juce::MouseEvent& e) override       { mouseExit (e); }
 
         HintBar& bar;
     };
@@ -50,6 +54,7 @@ private:
     juce::Component& window;
     Watcher watcher { *this };
     Hint hint;
+    std::optional<std::pair<juce::Point<int>, juce::ModifierKeys>> looked;      // none while a drag speaks
     juce::String message, status, load;
     juce::uint32 messageTime = 0;
     bool isProblem = false, isLoadHigh = false;

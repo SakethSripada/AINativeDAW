@@ -38,8 +38,15 @@ void HintBar::say (juce::String m, bool problem)
 
 void HintBar::refresh()     { if (window.isShowing()) lookAt (window.getMouseXYRelative(), juce::ModifierKeys::getCurrentModifiers()); }
 
+void HintBar::lookAgain()
+{
+    if (const auto last = looked) lookAt (last->first, last->second);
+}
+
 void HintBar::lookAt (juce::Point<int> position, juce::ModifierKeys mods)
 {
+    looked.emplace (position, mods);
+
     if (window.getLocalBounds().contains (position))
         for (auto* c = window.getComponentAt (position); c != nullptr; c = c->getParentComponent())
             if (auto* source = dynamic_cast<HintSource*> (c))
@@ -65,6 +72,8 @@ void HintBar::show (Hint h)
 // While a drag goes on, the component that began it speaks, wherever the pointer is.
 void HintBar::showDrag (const juce::MouseEvent& e)
 {
+    looked.reset();
+
     for (auto* c = e.originalComponent; c != nullptr; c = c->getParentComponent())
         if (auto* source = dynamic_cast<HintSource*> (c))
             return show (source->hintAt (c->getLocalPoint (e.originalComponent, e.getPosition()), e.mods));
