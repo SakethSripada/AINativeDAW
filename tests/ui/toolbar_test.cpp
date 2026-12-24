@@ -178,7 +178,7 @@ TEST_CASE ("rows of steps are lower only where that is needed to show them", "[u
 
 TEST_CASE ("the tools of an editor stay on show, and each that can do nothing says why", "[ui][toolbar]")
 {
-    test::UiFixture ui { "a = track.add('Lead')\nb = track.add('Empty')\np = pattern.add(a, len=1bar)\nsong.key = 'none'" };
+    test::UiFixture ui { "a = track.add('Lead')\nb = track.add('Empty')\np = pattern.add(a, len=1bar)\nsong.key = ''" };
     INFO (ui.problem);
     REQUIRE (ui.problem.empty());
     ui.view->setSize (1900, 900);
