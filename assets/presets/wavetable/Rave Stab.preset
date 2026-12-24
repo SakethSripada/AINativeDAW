@@ -2,11 +2,11 @@ chain
 category = chords rave
 character = hard short dirty
 genres = dnb hyperpop
-macro1 = Tone: wavetable.filter1.cutoff 280Hz..2.45kHz
+macro1 = Tone: wavetable.filter1.cutoff 280Hz..2kHz
 macro2 = Movement: wavetable.osc1.detune 2.8ct..35ct
-macro3 = Shape: wavetable.env1.decay 0.14s..0.875s
-macro4 = Space: reverb.mix 0%..36%
-macro5 = Dirt: saturator.drive 1.6dB..18dB
+macro3 = Shape: wavetable.env1.decay 0.14s..0.7s
+macro4 = Space: reverb.mix 4%..36%
+macro5 = Dirt: saturator.drive 3dB..18dB
 
 [wavetable]
 osc1.unison = 3

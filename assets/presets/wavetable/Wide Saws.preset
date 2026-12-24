@@ -2,7 +2,7 @@ chain
 category = lead supersaw
 character = wide bright thick
 genres = trance hyperpop
-macro1 = Tone: wavetable.osc2.level -40dB..-3dB, wavetable.filter1.cutoff 60Hz..900Hz
+macro1 = Tone: wavetable.osc2.level -40dB..-6dB, wavetable.filter1.cutoff 60Hz..900Hz
 macro2 = Movement: wavetable.osc1.detune 4.8ct..60ct
 macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.125s..1s
 macro4 = Space: reverb.mix 0%..44%, delay.mix 0%..24%
