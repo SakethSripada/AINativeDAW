@@ -35,15 +35,27 @@ void LinearCrossover::prepare (double rate, int maxBlockSize, int numBands, bool
 
 void LinearCrossover::reset()
 {
+    clear();
+
+    for (int i = 0; i < numSplits; ++i)
+    {
+        auto& s = splits[(std::size_t) i];
+        load (s);
+        s.lows.switchToLoaded (false);
+    }
+}
+
+void LinearCrossover::clear()
+{
     whole.reset();
     untilNext = next = 0;
 
     for (int i = 0; i < numSplits; ++i)
     {
+        // A filter that was still to be faded in has to be loaded again.
         auto& s = splits[(std::size_t) i];
+        if (s.lows.isFading()) s.loaded = 0;
         s.lows.reset (firstTurn + i * partition / numSplits);
-        load (s);
-        s.lows.switchToLoaded (false);
     }
 }
 
