@@ -49,7 +49,7 @@ void OperatorPanel::placeKnobRow (juce::Rectangle<int> row, Knob::Size size, std
     int i = 0;
     for (auto* name : names)
     {
-        knob (id (name)).setSize (size);
+        knob (id (name)).setFaceSize (size);
         place (id (name), juce::Rectangle<int>::leftTopRightBottom (row.getX() + i * step / count, row.getY(), row.getX() + (i + 1) * step / count, row.getY() + ParameterKnob::heightFor (size)));
         ++i;
     }
@@ -92,7 +92,7 @@ void OperatorPanel::resized()
 
     auto& hertz = knob (id ("hertz"));
     auto& ratio = knob (id ("ratio"));
-    hertz.setSize (isLarge ? Knob::Size::large : knobs);
+    hertz.setFaceSize (isLarge ? Knob::Size::large : knobs);
     hertz.setBounds (ratio.getBounds());
 }
 
@@ -235,7 +235,7 @@ void MatrixPage::resized()
         auto row = right.removeFromTop (each).withSizeKeepingCentre (right.getWidth(), ParameterKnob::heightFor (Knob::Size::large));
         for (auto* id : ids)
         {
-            knob (id).setSize (Knob::Size::large);
+            knob (id).setFaceSize (Knob::Size::large);
             place (id, row.removeFromLeft (68));
         }
     }
