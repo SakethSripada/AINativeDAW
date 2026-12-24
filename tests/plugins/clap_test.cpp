@@ -298,6 +298,60 @@ TEST_CASE_METHOD (Fixture, "a plugin's parameters are never replaced while sound
     CHECK (atTheEnd == 2);
 }
 
+TEST_CASE_METHOD (Fixture, "notes of blocks that had to be left out come later and in order, and an export leaves none out", "[plugins][clap]")
+{
+    juce::String error;
+    const auto instance = engine->getPluginManager().createPluginInstance (*plugins::PluginLibrary::of (*engine).find ("Test Tone"), 44100, 512, error);
+    REQUIRE (instance != nullptr);
+    instance->prepareToPlay (44100, 512);
+
+    const auto play = [&] (juce::MidiMessage message, int at)
+    {
+        juce::AudioBuffer<float> audio (4, 512);
+        juce::MidiBuffer notes;
+        audio.clear();
+        if (at >= 0) notes.addEvent (message, at);
+        instance->processBlock (audio, notes);
+        return audio.getSample (0, 511);
+    };
+
+    std::atomic<bool> isHeld { false }, shouldLetGo { false };
+    const auto hold = [&]
+    {
+        const juce::ScopedLock busy (instance->getCallbackLock());
+        isHeld = true;
+        while (! shouldLetGo) juce::Thread::sleep (1);
+    };
+
+    std::thread other (hold);
+    while (! isHeld) juce::Thread::sleep (1);
+    CHECK (play (juce::MidiMessage::noteOn (1, 60, 1.0f), 400) == 0.0f);
+    CHECK (play (juce::MidiMessage::noteOff (1, 60), 100) == 0.0f);
+    shouldLetGo = true;
+    other.join();
+    CHECK (play ({}, -1) == 0.0f);
+
+    instance->setNonRealtime (true);
+    isHeld = shouldLetGo = false;
+    std::thread exporting (hold);
+    while (! isHeld) juce::Thread::sleep (1);
+    std::thread letGo ([&] { juce::Thread::sleep (100); shouldLetGo = true; });
+    CHECK (play (juce::MidiMessage::noteOn (1, 60, 1.0f), 0) == Approx (0.1f));
+    exporting.join();
+    letGo.join();
+}
+
+TEST_CASE_METHOD (Fixture, "redo brings back a plugin whose parameters changed with undo", "[plugins][clap]")
+{
+    run ("k = track.add('Keys'); d = device.add(k, 'Test Tone'); d.shape = square");
+    REQUIRE (test::handleMessagesUntil ([&] { return read ("d1.width").starts_with ("d1.width"); }));
+    REQUIRE (session.undo());
+    test::handleMessagesFor (400);
+    REQUIRE (session.redo());
+    CHECK_THAT (read ("tracks"), ContainsSubstring ("Keys"));
+    CHECK (test::handleMessagesUntil ([&] { return read ("d1.shape") == "d1.shape=Square"; }));
+}
+
 TEST_CASE_METHOD (Fixture, "a value that a CLAP plugin sets itself arrives", "[plugins][clap]")
 {
     run ("k = track.add('Keys'); d = device.add(k, 'Test Tone'); d.shape = square");
