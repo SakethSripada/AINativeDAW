@@ -6,25 +6,70 @@ namespace daw::ui
 {
 namespace
 {
-class MoveDrag final : public NoteChange
+/** Holds the notes that are selected, by one of them. As a click it selects only that one. */
+class HoldDrag : public NoteChange
 {
 public:
-    MoveDrag (NotesCanvas& c, const Note& n, const juce::MouseEvent& e, bool toggles)
-        : NoteChange (c), grabbed (n), length (c.shown().length()), clickToggles (toggles), copiesAtPress (e.mods.isShiftDown()), beganOffGrid (ignoresGrid (e.mods)),
-          grabbedAt (c.timeAt (e.position.x)), grabbedY (c.toContent (e.position).y)
+    HoldDrag (NotesCanvas& c, const Note& n, const juce::MouseEvent& e) : NoteChange (c), grabbed (n), grabbedAt (c.timeAt (e.position.x))
     {
         hearNote (n.pitch, n.velocity);
         c.state.nextLength = n.length;
         c.state.nextVelocity = n.velocity;
     }
 
+    void finish() override
+    {
+        if (! change && find() != nullptr) clicked();
+        NoteChange::finish();
+    }
+
+protected:
+    Note grabbed;
+    edits::Parts parts;
+    std::size_t place = 0;                      // of the grabbed one among the chosen
+    Ticks length = 0;                           // of the pattern
+    const Ticks grabbedAt;
+
+    virtual void clicked()                      { workspace.selection.setNotes ({ canvas.shown().keyOf (grabbed) }); }
+
+    /** With the notes as they are now, because others may have changed them since the press. False if the grabbed one
+        is gone. */
+    bool take (const char* label)
+    {
+        const auto* now = find();
+        if (now == nullptr) return false;
+        grabbed = *now;
+        const auto key = canvas.shown().keyOf (grabbed);
+        if (! workspace.selection.hasNote (key)) workspace.selection.setNotes ({ key });
+        parts = edits::take (canvas.notes(), canvas.shown().selected());
+        place = (std::size_t) (std::find (parts.chosen.begin(), parts.chosen.end(), grabbed) - parts.chosen.begin());
+        length = canvas.shown().length();
+        begin (label);
+        follow (parts.chosen);
+        return true;
+    }
+
+private:
+    const Note* find() const
+    {
+        const auto& all = canvas.notes();
+        const auto n = std::find_if (all.begin(), all.end(), [&] (auto& i) { return placeOf (i) == placeOf (grabbed); });
+        return n != all.end() ? &*n : nullptr;
+    }
+};
+
+class MoveDrag final : public HoldDrag
+{
+public:
+    MoveDrag (NotesCanvas& c, const Note& n, const juce::MouseEvent& e, bool toggles)
+        : HoldDrag (c, n, e), clickToggles (toggles), copiesAtPress (e.mods.isShiftDown()), beganOffGrid (ignoresGrid (e.mods)), grabbedY (c.toContent (e.position).y) {}
+
     ~MoveDrag() override                        { canvas.setOrigins ({}); }
 
     void move (const juce::MouseEvent& e) override
     {
         const auto distance = e.position - e.mouseDownPosition;
-        if (! change && ! isRealDrag (e)) return;
-        if (! change) start (std::abs (distance.y) > std::abs (distance.x));
+        if (! change && ! (isRealDrag (e) && start (std::abs (distance.y) > std::abs (distance.x)))) return;
 
         const bool isCopy = copiesAtPress || copiesNotes (e.mods);
         auto moved = parts.chosen, kept = parts.others;
@@ -33,7 +78,7 @@ public:
         {
             const int by = -juce::roundToInt (distance.y / 1.5f);
             for (auto& n : moved) n.velocity = std::clamp (n.velocity + by, 1, 127);
-            canvas.state.nextVelocity = std::clamp (grabbed.velocity + by, 1, 127);
+            canvas.state.nextVelocity = moved[place].velocity;
             text = "Velocity " + juce::String (canvas.state.nextVelocity);
         }
         else
@@ -41,11 +86,12 @@ public:
             // By whole grid steps, so that notes played slightly off the grid keep their feel.
             const float down = canvas.toContent (e.position).y - grabbedY;
             const bool isStraight = e.mods.isShiftDown() && ! copiesAtPress, isSideways = std::abs (distance.x) >= std::abs (distance.y);
-            const auto time = isStraight && ! isSideways ? 0 : snap::nearest (canvas.timeAt (e.position.x) - grabbedAt, canvas.grid (e.mods));
-            const int rows = isStraight && isSideways ? 0 : canvas.pitchFrom (grabbed.pitch, down) - grabbed.pitch;
-            edits::move (moved, time, rows, length);
-            text = nameOf (grabbed.pitch + rows) + (time != 0 ? ", " + distanceText (workspace.scene, time) : juce::String());
-            hearNote (std::clamp (grabbed.pitch + rows, 0, 127), grabbed.velocity);
+            const auto grid = canvas.grid (e.mods);
+            const auto wanted = isStraight && ! isSideways ? 0 : snap::nearest (canvas.timeAt (e.position.x) - grabbedAt, grid);
+            const auto time = edits::move (moved, wanted, 0, length, grid);
+            canvas.state.rows.raise (moved, isStraight && isSideways ? 0 : canvas.rowsAbove (down));
+            text = nameOf (moved[place].pitch) + (time != 0 ? ", " + distanceText (workspace.scene, time) : juce::String());
+            hearNote (moved[place].pitch, grabbed.velocity);
             if (isCopy) kept.insert (kept.end(), parts.chosen.begin(), parts.chosen.end());
         }
 
@@ -56,53 +102,39 @@ public:
 
     void finish() override
     {
-        if (! change && clickToggles) workspace.selection.toggleNote (canvas.shown().keyOf (grabbed));
-        NoteChange::finish();
+        HoldDrag::finish();
         if (setsVelocity && canvas.onVelocityChanged) canvas.onVelocityChanged();
     }
 
     Edges edges() const override                { return setsVelocity ? Edges::none : Edges::both; }
 
 private:
-    const Note grabbed;
-    edits::Parts parts;
-    const Ticks length;
     const bool clickToggles, copiesAtPress, beganOffGrid;
     bool setsVelocity = false;
-    const Ticks grabbedAt;
     const float grabbedY;
 
-    void start (bool isVertical)
+    void clicked() override
     {
-        const auto key = canvas.shown().keyOf (grabbed);
-        if (! workspace.selection.hasNote (key)) workspace.selection.setNotes ({ key });
-        parts = edits::take (canvas.notes(), canvas.shown().selected());
+        if (clickToggles)           workspace.selection.toggleNote (canvas.shown().keyOf (grabbed));
+        else if (! copiesAtPress)   HoldDrag::clicked();
+    }
+
+    bool start (bool isVertical)
+    {
         setsVelocity = beganOffGrid && isVertical;
-        begin (setsVelocity ? "Note velocity" : copiesAtPress ? "Copy notes" : "Move notes");
-        follow (parts.chosen);
+        return take (setsVelocity ? "Note velocity" : copiesAtPress ? "Copy notes" : "Move notes");
     }
 };
 
 //==============================================================================
-class ResizeDrag final : public NoteChange
+class ResizeDrag final : public HoldDrag
 {
 public:
-    ResizeDrag (NotesCanvas& c, const Note& n, bool end, const juce::MouseEvent& e)
-        : NoteChange (c), grabbed (n), parts (edits::take (c.notes(), c.shown().selected())), length (c.shown().length()), grabbedAt (c.timeAt (e.position.x)), isEnd (end)
-    {
-        hearNote (n.pitch, n.velocity);
-        c.state.nextLength = n.length;
-        c.state.nextVelocity = n.velocity;
-    }
+    ResizeDrag (NotesCanvas& c, const Note& n, bool end, const juce::MouseEvent& e) : HoldDrag (c, n, e), isEnd (end) {}
 
     void move (const juce::MouseEvent& e) override
     {
-        if (! change && ! isRealDrag (e)) return;
-        if (! change)
-        {
-            begin (isEnd ? "Note length" : "Note start");
-            follow (parts.chosen);
-        }
+        if (! change && ! (isRealDrag (e) && take (isEnd ? "Note length" : "Note start"))) return;
 
         const auto edge = isEnd ? grabbed.start + grabbed.length : grabbed.start;
         const auto by = snap::nearest (edge + canvas.timeAt (e.position.x) - grabbedAt, canvas.grid (e.mods)) - edge;
@@ -110,10 +142,8 @@ public:
 
         auto changed = parts.chosen;
         edits::resize (changed, by, isEnd, shortest, length);
-        NoteList one { grabbed };
-        edits::resize (one, by, isEnd, shortest, length);
-        canvas.state.nextLength = one.front().length;
-        text = nameOf (grabbed.pitch) + ", " + lengthText (canvas.shown().bars(), one.front().length);
+        canvas.state.nextLength = changed[place].length;
+        text = nameOf (grabbed.pitch) + ", " + lengthText (canvas.shown().bars(), changed[place].length);
         workspace.selection.setNotes (canvas.shown().keysOf (changed));
         setMoved (std::move (changed), parts.others);
     }
@@ -122,9 +152,6 @@ public:
     Edges edges() const override                { return Edges::sideways; }
 
 private:
-    const Note grabbed;
-    const edits::Parts parts;
-    const Ticks length, grabbedAt;
     const bool isEnd;
 };
 
@@ -137,6 +164,8 @@ public:
     {
         begin ("Add note");
         if (added.growth) change->grow (*added.growth);
+        others = change->notesBefore (channel);
+        std::erase_if (others, [&] (auto& n) { return placeOf (n) == placeOf (note); });       // the copy of a note in a repeat is held itself
         write (note, true);
     }
 
@@ -146,7 +175,7 @@ public:
         // much as the pointer does, instead of jumping to it.
         auto next = note;
         isResizing = isResizing || std::abs (e.getDistanceFromDragStartX()) >= 8;
-        next.pitch = canvas.pitchFrom (note.pitch, canvas.toContent (e.position).y - pressedY);
+        next.pitch = canvas.state.rows.above (note.pitch, canvas.rowsAbove (canvas.toContent (e.position).y - pressedY));
 
         if (isResizing)
         {
@@ -167,6 +196,7 @@ private:
     Note drawn;
     const Ticks length, pressedAt;
     const float pressedY;
+    NoteList others;
     bool isResizing = false;
 
     void write (const Note& n, bool isNew)
@@ -175,8 +205,8 @@ private:
         hear (n.pitch, n.velocity);
         workspace.selection.setNotes (canvas.shown().keysOf ({ n }));
         text = nameOf (n.pitch) + ", " + lengthText (canvas.shown().bars(), n.length);
-        if (! isNew) return setMoved ({ n }, change->notesBefore (channel));
-        set (edits::join ({ { n }, change->notesBefore (channel) }));
+        if (! isNew) return setMoved ({ n }, others);
+        set (edits::join ({ { n }, others }));
         follow ({ n });
     }
 };
@@ -192,8 +222,6 @@ public:
         begin ("Paint notes");
         if (added.growth) change->grow (*added.growth);
         notes = change->notesBefore (channel);
-        first.length = std::min (first.length, step);
-        hear (first.pitch, first.velocity);
         pass (e);
     }
 
@@ -217,7 +245,7 @@ public:
     Edges edges() const override                { return Edges::sideways; }
 
 private:
-    Note first;
+    const Note first;
     const Ticks length, step;
     Ticks last;
     NoteList notes, added;
@@ -225,13 +253,13 @@ private:
 
     void add (Ticks at)
     {
-        const auto isTaken = [&] (auto& n) { return n.pitch == first.pitch && n.start < at + step && n.start + n.length > at; };
-        if (at < 0 || at >= length || std::any_of (notes.begin(), notes.end(), isTaken)) return;
+        if (at < 0 || at >= length || edits::isTaken (notes, first.pitch, at, step)) return;
         auto n = first;
         n.start = at;
         n.length = std::min (n.length, length - at);
         added.push_back (n);
-        notes = edits::join ({ { n }, std::move (notes) });
+        notes.insert (std::upper_bound (notes.begin(), notes.end(), n), n);
+        hear (n.pitch, n.velocity);
     }
 };
 

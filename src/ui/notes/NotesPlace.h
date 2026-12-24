@@ -29,6 +29,12 @@ struct NotesToShow
     so there is always one to be seen. Without notes it is where the other tracks play, or the root of the sound. */
 NotesPlace placeFor (const NotesToShow&);
 
+/** How to look to see all of a time. Up and down as above, for these notes. */
+NotesPlace placeToFit (const NotesToShow&, TimeRange, const NoteList&);
+
+/** The whole pattern, with a little of its repeats. */
+TimeRange wholeOf (const NotesToShow&);
+
 /** How to look to bring the closest note above or below the view into it. */
 NotesPlace placeBeyond (const NotesToShow&, NotesPlace now, bool above);
 

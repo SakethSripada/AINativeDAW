@@ -78,11 +78,7 @@ void NoteActions::perform (Action a)
     // Folded to the key, up and down go to the next pitch of the scale.
     const auto shiftRows = [&] (int rows)
     {
-        change ("Move notes", [&] (NoteList& list)
-        {
-            if (! state.isFolded) return edits::move (list, 0, rows, length);
-            for (auto& n : list) n.pitch = state.rows.above (n.pitch, rows);
-        });
+        change ("Move notes", [&] (NoteList& list) { state.rows.raise (list, rows); });
 
         const auto now = chosen();
         const auto highest = std::max_element (now.begin(), now.end(), [] (auto& a, auto& b) { return a.pitch < b.pitch; });
@@ -136,12 +132,12 @@ void NoteActions::perform (Action a)
         case Action::paste:         paste(); break;
         case Action::selectAll:     workspace.selection.setNotes (state.shown.keysOf (notes())); break;
         case Action::selectNone:    workspace.selection.setNotes ({}); break;
-        case Action::nudgeLeft:     change ("Move notes", [=] (NoteList& list) { edits::move (list, -step, 0, length); }); break;
-        case Action::nudgeRight:    change ("Move notes", [=] (NoteList& list) { edits::move (list, step, 0, length); }); break;
+        case Action::nudgeLeft:     change ("Move notes", [=] (NoteList& list) { edits::move (list, -step, 0, length, step); }); break;
+        case Action::nudgeRight:    change ("Move notes", [=] (NoteList& list) { edits::move (list, step, 0, length, step); }); break;
         case Action::nudgeUp:       shiftRows (1); break;
         case Action::nudgeDown:     shiftRows (-1); break;
-        case Action::octaveUp:      change ("Octave up", [=] (NoteList& list) { edits::move (list, 0, 12, length); }); break;
-        case Action::octaveDown:    change ("Octave down", [=] (NoteList& list) { edits::move (list, 0, -12, length); }); break;
+        case Action::octaveUp:      change ("Octave up", [=] (NoteList& list) { edits::move (list, 0, 12, length, step); }); break;
+        case Action::octaveDown:    change ("Octave down", [=] (NoteList& list) { edits::move (list, 0, -12, length, step); }); break;
         case Action::shorter:       change ("Note length", [=] (NoteList& list) { edits::resize (list, -step, true, step, length); }); break;
         case Action::longer:        change ("Note length", [=] (NoteList& list) { edits::resize (list, step, true, step, length); }); break;
         case Action::quantize:      change ("Quantize", [=] (NoteList& list) { edits::quantize (list, step, length); }); break;

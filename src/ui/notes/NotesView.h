@@ -63,7 +63,8 @@ private:
     EmptyState empty;
     AudioView audio;
     int shownPattern = 0, shownTrack = 0;
-    Ticks shownEnd = -1;
+    std::pair<Ticks, Ticks> shownEnds;          // of the pattern and of the clip
+    bool rowsAreOld = false;                    // changed during a drag, which needs them where they are
 
     /** Where each lane of each pattern was looked at last, by pattern and track. */
     std::map<std::pair<int, int>, NotesPlace> places;
