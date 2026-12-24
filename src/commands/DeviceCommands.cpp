@@ -116,6 +116,13 @@ PropertyInfo parameterProperty (Kind kind, const dsp::ParameterInfo& info)
                            [access] (Transaction& t, Ref ref, double value) { access.set (t, ref, value); }));
 }
 
+std::string helpForParameter (Kind kind, const dsp::ParameterInfo& info, const std::string& whatFixedOnesCant)
+{
+    const auto p = parameterProperty (kind, info);
+    return p.name + " " + printRange (p) + " (" + (info.choices.empty() ? printNumber (info.defaultValue, p.unit) : p.choices[(std::size_t) info.defaultValue])
+             + "): " + p.doc + (info.automatable ? "" : (p.doc.ends_with ('.') ? " Can't be " : ". Can't be ") + whatFixedOnesCant);
+}
+
 //==============================================================================
 Result<DeviceRef> DeviceAdd::run (Transaction& t, const Args& a)
 {
@@ -191,6 +198,10 @@ Result<DeviceRef> DeviceCopy::run (Transaction& t, const Args& a)
     auto state = source->state.createCopy();
     te::EditItemID::remapIDs (state, nullptr, t.project.edit());
     state.removeProperty (ids::ref, nullptr);
+
+    // The chain that came with a preset stays with the original.
+    state.removeProperty (ids::presetChain, nullptr);
+    state.removeProperty (ids::startsPresetChain, nullptr);
 
     const auto plugin = t.project.edit().getPluginCache().createNewPlugin (state);
     if (plugin == nullptr) return Error { "the device could not be copied" };
@@ -354,10 +365,8 @@ std::string helpForDevice (const std::string& topic)
 
     for (auto& info : device->parameters())
     {
-        const auto p = parameterProperty (Kind::device, info);
-        if (isRepeat (p.name) || p.name == devices::bypassId) continue;          // "active" is the way to bypass
-        text += "\n  " + p.name + " " + printRange (p) + " (" + (info.choices.empty() ? printNumber (info.defaultValue, p.unit) : p.choices[(std::size_t) info.defaultValue])
-                  + "): " + p.doc + (info.automatable ? "" : ". Can't be automated");
+        if (isRepeat (info.id) || info.id == devices::bypassId) continue;        // "active" is the way to bypass
+        text += "\n  " + helpForParameter (Kind::device, info, "automated");
     }
 
     if (const auto last = device->parameters().empty() ? std::string_view() : device->parameters().back().id; isRepeat (last))

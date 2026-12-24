@@ -35,7 +35,8 @@
         route = wavetable.filter1.cutoff 40%
 
     A second device of one kind is [eq2]. Macros and routes can also move the settings of a
-    modulator, m1.phase, and a route the macro1.value. Lines that start with # are comments. It isn't a
+    modulator, m1.phase, and a route the macro1.value. Both can end in curve=0.5, which bends the
+    way there. Lines that start with # are comments. It isn't a
     script, so a preset from a stranger can't do anything but set up devices. */
 namespace daw::presets
 {
@@ -54,6 +55,7 @@ struct Preset
     struct Target
     {
         std::string device, setting, from, to;
+        std::string curve {};                           // how the way bends, from -1 to 1; empty leaves it to the macro
         bool operator== (const Target&) const = default;
     };
 

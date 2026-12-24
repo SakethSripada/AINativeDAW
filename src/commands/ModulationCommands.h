@@ -86,6 +86,9 @@ Assignment::Ptr assignmentOf (const te::AutomatableParameter& target, const te::
     Null if the engine refuses. */
 Assignment::Ptr connect (te::AutomatableParameter& target, modulation::Modulator&, float offset, float amount, float bend);
 
+/** "+40%", or "-10%..+30% curve=0.5" for one that reaches to both sides, as people know the property. */
+std::string printAmount (const PropertyInfo&, const Assignment&);
+
 /** What a modulator has besides its name: the parameters of its type, and its source, curve or values. */
 std::vector<PropertyInfo> modulatorProperties (const Project&, Ref);
 

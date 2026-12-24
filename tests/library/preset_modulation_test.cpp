@@ -76,7 +76,7 @@ TEST_CASE_METHOD (Fixture, "the macros and modulators of a preset come with it, 
     run ("t = track.add('T')");
     const auto before = flushed();
     run ("device.add(t1, 'drum', preset='Moving')");
-    CHECK_THAT (get ("t1"), ContainsSubstring ("moved by m1 Tone m2 Speed m3 Space m4 Wobble m5 Random"));
+    CHECK_THAT (get ("t1"), ContainsSubstring ("modulators m1 Tone m2 Speed m3 Space m4 Wobble m5 Random"));
     CHECK_THAT (get ("m4"), ContainsSubstring ("shape=Custom length=1/8D phase=20%"));
     CHECK_THAT (get ("m4"), ContainsSubstring ("d3.decay +20% curve=0.5"));
     CHECK_THAT (get ("m4"), ContainsSubstring ("d2.drive -10%"));
@@ -155,6 +155,101 @@ TEST_CASE_METHOD (Fixture, "what was added by hand is saved too", "[presets][mod
     CHECK (commands::problemsOf (p).empty());
 }
 
+TEST_CASE_METHOD (Fixture, "a macro that bends its way does so after loading as well", "[presets][modulation]")
+{
+    run ("t = track.add('T'); d = device.add(t, 'valueprobe'); d.value = 0.1; m = mod.add(t, macro, 'Bent'); mod.route(m, d.value, 80%, curve=1); m.value = 50%; preset.save(d, 'Bent')");
+    run ("u = track.add('U'); device.add(u, 'valueprobe', preset='Bent')");
+    CHECK (found ("Bent", "valueprobe").macros[0].targets[0].curve == "1");
+    CHECK_THAT (get ("m2.value"), ContainsSubstring ("50%"));
+    CHECK (commands::problemsOf (found ("Bent", "valueprobe")).empty());
+
+    // One that is saved while it stands elsewhere than its preset put it keeps all its bends.
+    put ("Moving", moving);
+    run ("v = track.add('V'); device.add(v, 'drum', preset='Moving')");
+    const auto bent = get ("m3");
+    run ("m3.value = 80%; preset.save(d3, 'Moved')");
+    run ("w = track.add('W'); device.add(w, 'drum', preset='Moved')");
+    CHECK_THAT (bent, ContainsSubstring ("curve=0.14"));
+    CHECK_THAT (get ("m8"), ContainsSubstring ("value=80%"));
+    CHECK_THAT (get ("m8"), ContainsSubstring ("curve=0.14"));
+
+    for (int percent : { 0, 30, 50, 80, 100 })
+    {
+        const auto value = " = " + std::to_string (percent) + "%";
+        run ("m1.value" + value + "; m2.value" + value + "; t1.mute = off; t2.mute = on");
+        const auto was = play (0.1).back();
+        run ("t1.mute = on; t2.mute = off");
+        CHECK (play (0.1).back() == Approx (was).margin (0.001));
+    }
+
+    put ("Too bent", "device = valueprobe\nmacro1 = Tone: valueprobe.value 0..1 curve=3\n");
+    CHECK (contains (errorFrom ("preset.load(d1, 'Too bent')"), "goes too far"));
+    CHECK (commands::problemsOf (found ("Too bent", "valueprobe")).size() == 1);
+}
+
+TEST_CASE_METHOD (Fixture, "a route to the switch of a device is kept in a preset", "[presets][modulation]")
+{
+    run ("t = track.add('T'); d = device.add(t, 'drum'); r = device.add(t, 'reverb'); m = mod.add(t, lfo); mod.route(m, r.active, -60%)");
+    CHECK (run ("preset.save([d1, d2], 'Switched')").notices.size() == 1);
+    CHECK (found ("Switched", "drum").modulators[0].settings == presets::Settings { { "route", "reverb.active -60%" } });
+    CHECK (commands::problemsOf (found ("Switched", "drum")).empty());
+    run ("u = track.add('U'); device.add(u, 'drum', preset='Switched')");
+    CHECK_THAT (get ("m2"), ContainsSubstring ("d4.active -60%"));
+}
+
+TEST_CASE_METHOD (Fixture, "a modulator without a name can be saved", "[presets][modulation]")
+{
+    run ("t = track.add('T'); d = device.add(t, 'drum'); m = mod.add(t, lfo, ' '); mod.route(m, d.brightness, 20%); preset.save(d, 'Nameless')");
+    CHECK (found ("Nameless", "drum").modulators[0].settings == presets::Settings { { "route", "drum.brightness 20%" } });
+}
+
+TEST_CASE_METHOD (Fixture, "loading and saving say what they do", "[presets][modulation]")
+{
+    put ("Moving", moving);
+    put ("Elsewhere", "chain\n[drum]\n[m1 follower]\nsource = t1\nroute = drum.brightness 10%\n");
+    run ("t = track.add('T')");
+    const auto loaded = run ("device.add(t1, 'drum', preset='Moving')");
+    std::string all;
+    for (auto& change : loaded.changes) all += change.toString() + "\n";
+    CHECK_THAT (all, ContainsSubstring ("+ m1 \"Tone\""));
+    CHECK_THAT (all, ContainsSubstring ("m3.d3.mix"));
+
+    const auto notices = run ("device.add(t1, 'drum', preset='Elsewhere')").notices;
+    REQUIRE (notices.size() == 1);
+    CHECK_THAT (notices[0], ContainsSubstring ("m6 follows the track it is on"));
+
+    const auto checked = session.run ("preset.save(d1, 'Not yet')", { "Try", "user", commands::Session::Mode::check });
+    REQUIRE (checked);
+    CHECK (! contains (checked->notices[0], "saved"));
+}
+
+TEST_CASE_METHOD (Fixture, "a copy of a device leaves the chain to the original", "[presets][modulation]")
+{
+    put ("Moving", moving);
+    run ("t = track.add('T'); device.add(t, 'drum', preset='Moving')");
+    run ("device.copy(d1); device.copy(d2)");
+    CHECK_THAT (get ("t1"), ContainsSubstring ("d1 \"Drum Synth\" > d4 \"Drum Synth\""));
+    run ("device.delete(d4)");
+    run ("preset.load(d1, 'Tight Snare')");
+    const auto track = get ("t1");
+    CHECK (! contains (track, "d2 "));
+    CHECK_THAT (track, ContainsSubstring ("d5 "));
+}
+
+TEST_CASE_METHOD (Fixture, "a new preset is free of the old one's macros on another track", "[presets][modulation]")
+{
+    put ("Moving", moving);
+    run ("t = track.add('T'); device.add(t, 'drum', preset='Moving'); u = track.add('U')");
+    run ("device.copy(d1, on=t2); device.move(d3, on=t2)");
+    CHECK_THAT (get ("m1"), ContainsSubstring ("d4."));
+    run ("preset.load(d4, 'Tight Snare')");
+    CHECK (! contains (get ("m1"), "d4."));
+    CHECK_THAT (get ("m1"), ContainsSubstring ("d1."));
+    CHECK (! contains (get ("d4"), "moved"));
+    run ("preset.load(d3, 'Small Room')");
+    CHECK (! contains (get ("d3"), "moved"));
+}
+
 TEST_CASE_METHOD (Fixture, "another preset replaces what moved the last one", "[presets][modulation]")
 {
     put ("Moving", moving);
@@ -168,7 +263,7 @@ TEST_CASE_METHOD (Fixture, "another preset replaces what moved the last one", "[
     REQUIRE (session.undo());
 
     run ("preset.load(d1, 'Tight Snare')");
-    CHECK_THAT (get ("t1"), ContainsSubstring ("moved by m1 Tone m6 LFO"));
+    CHECK_THAT (get ("t1"), ContainsSubstring ("modulators m1 Tone m6 LFO"));
     CHECK_THAT (get ("m1"), ContainsSubstring ("> t1.vol +10%"));
     CHECK (! contains (get ("m1"), "d1"));
     CHECK_THAT (get ("m6"), ContainsSubstring ("d4.cutoff +10%"));

@@ -89,7 +89,7 @@ TEST_CASE_METHOD (Fixture, "a copied track gets its own modulators", "[modulatio
     run ("mod.route(m1, d1.cutoff, 40%); k = mod.add(t1, macro); mod.route(k, m1.phase, 30%); f = mod.add(t1, follower); f.source = t1; mod.route(f, d1.resonance, 10%)\n"
          "u = track.add('Other'); mod.route(k, u.pan, 20%); track.copy(t1)");
 
-    CHECK_THAT (get ("t3"), ContainsSubstring ("m4 Wobble m5 Macro m6 Follower"));
+    CHECK_THAT (get ("t3"), ContainsSubstring ("modulators m4 Wobble m5 Macro m6 Follower"));
     CHECK_THAT (get ("m4"), ContainsSubstring ("> d2.cutoff +40%"));
     CHECK_THAT (get ("m5"), ContainsSubstring ("> m4.phase +30%"));
     CHECK_THAT (get ("m6"), ContainsSubstring ("source=t3"));
@@ -154,5 +154,51 @@ TEST_CASE_METHOD (Fixture, "modulators can be automated", "[modulation]")
     CHECK_THAT (get ("m1"), ContainsSubstring ("automated=phase"));
     CHECK_THAT (get ("t1.automation"), ContainsSubstring ("m1.phase 1=0% 5=50%"));
     CHECK (contains (commands::help ("modulation"), "follower:"));
-    CHECK (contains (commands::help ("lfo"), "smooth:"));
+}
+
+TEST_CASE_METHOD (Fixture, "help says what a modulator starts with and what stays fixed", "[modulation]")
+{
+    const auto lfo = commands::help ("lfo");
+    CHECK_THAT (lfo, ContainsSubstring ("smooth 0..500ms (2ms): Smooth. Rounds off jumps.\n"));
+    CHECK_THAT (lfo, ContainsSubstring ("rate 0.01..40Hz (1Hz): Rate. Speed when it isn't synced. Can't be moved"));
+    CHECK_THAT (lfo, ContainsSubstring ("start Song|Note (Song)"));
+    CHECK (! contains (lfo, ".,"));
+
+    const auto all = commands::help ("modulation");
+    CHECK_THAT (all, ContainsSubstring ("mod.clear("));
+    CHECK_THAT (all, ContainsSubstring ("mod.delete("));
+}
+
+TEST_CASE_METHOD (Fixture, "a route to active switches in the direction it says", "[modulation]")
+{
+    run ("t = track.add('Probe'); device.add(t, 'valueprobe'); u = device.add(t, 'filter'); u.type = 'High Pass'; u.cutoff = 2kHz; m = mod.add(t, macro); m.value = 100%; mod.route(m, u.active, to=off)");
+    CHECK_THAT (get ("m1"), ContainsSubstring ("d2.active -100%"));
+    CHECK_THAT (get ("d2"), ContainsSubstring ("moved: active by m1 -100%"));
+    CHECK (play (0.2).back() == Approx (0.5f).margin (0.001));
+
+    run ("mod.route(m1, d2.active, 100%)");
+    CHECK_THAT (get ("m1"), ContainsSubstring ("d2.active +100%"));
+    CHECK (play (0.2).back() < 0.01f);
+    run ("d2.active = off");
+    CHECK (play (0.2).back() < 0.01f);
+    run ("mod.route(m1, d2.active, -100%); d2.active = on");
+    CHECK (play (0.2).back() == Approx (0.5f).margin (0.001));
+}
+
+TEST_CASE_METHOD (Fixture, "curves and values can be emptied again", "[modulation]")
+{
+    addBass();
+    run ("s = mod.add(t1, steps); s.values = '100 0'; m1.curve = '0=0 0.5=1'");
+    run ("m2.values = ''; m1.curve = ''");
+    CHECK (! contains (get ("m2"), "values"));
+    CHECK (! contains (get ("m1"), "curve"));
+    REQUIRE (session.undo());
+    CHECK_THAT (get ("m2"), ContainsSubstring ("values=\"100 0\""));
+}
+
+TEST_CASE_METHOD (Fixture, "modulators on a track are listed as what they are", "[modulation]")
+{
+    addBass();
+    CHECK_THAT (get ("t1"), ContainsSubstring ("| modulators m1 Wobble"));
+    CHECK (! contains (get ("t1"), "moved"));
 }

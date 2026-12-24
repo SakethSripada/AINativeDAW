@@ -109,5 +109,8 @@ std::string describeDevice (const Project&, Ref);
 /** The list for "devices", or the parameters of one type. Empty if the topic is neither. */
 std::string helpForDevice (const std::string& topic);
 
+/** One line: "attack 0..100ms (5ms): Attack. Can't be moved". */
+std::string helpForParameter (Kind, const dsp::ParameterInfo&, const std::string& whatFixedOnesCant);
+
 void addDeviceCommands (Registry&);
 }

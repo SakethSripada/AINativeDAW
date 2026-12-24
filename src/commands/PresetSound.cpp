@@ -139,7 +139,7 @@ std::vector<std::string> problemsOf (const Preset& p)
     const auto moved = [&] (const std::string& part, const std::string& setting, const std::string& what) -> const dsp::ParameterInfo*
     {
         const auto& table = tables.at (part);
-        const auto info = std::ranges::find (table, setting, &dsp::ParameterInfo::id);
+        const auto info = std::ranges::find (table, setting == "active" ? devices::bypassId : std::string_view (setting), &dsp::ParameterInfo::id);
         if (info == table.end()) problems.push_back (what + ", which doesn't exist");
         else if (! info->automatable) problems.push_back (what + ", which can't be moved");
         return info != table.end() && info->automatable ? &*info : nullptr;
@@ -173,6 +173,7 @@ std::vector<std::string> problemsOf (const Preset& p)
             const auto* found = moved (t.device, t.setting, what);
             if (found == nullptr) continue;
             const auto& info = *found;
+            if (const auto curve = parseNumber (t.curve.empty() ? "0" : t.curve, Unit::none); ! curve || std::abs (*curve) > 1) problems.push_back (what + " with a wrong curve");
             const auto from = valueOf (info, t.from), to = valueOf (info, t.to);
             if (! info.choices.empty() || ! from || ! to || *from == *to) { problems.push_back (what + " over a wrong range"); continue; }
 

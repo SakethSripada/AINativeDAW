@@ -61,7 +61,7 @@ std::string trackLine (const Project& p, const te::Track& track)
     const auto sends = describeSends (p, ref);
     std::string modulators;
     for (auto* m : p.modulatorsOn (ref)) modulators += " " + Ref { Kind::modulator, Project::numberOf (m->state) }.toString() + " " + quoteUnlessWord (m->getName().toStdString());
-    return text + describeRoutesTo (p, ref) + devices + (sends.empty() ? "" : " | sends " + sends) + (modulators.empty() ? "" : " | moved by" + modulators);
+    return text + describeRoutesTo (p, ref) + devices + (sends.empty() ? "" : " | sends " + sends) + (modulators.empty() ? "" : " | modulators" + modulators);
 }
 
 std::string patternLine (const Project& p, const juce::ValueTree& pattern)

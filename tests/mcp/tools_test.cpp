@@ -76,12 +76,16 @@ TEST_CASE_METHOD (Fixture, "what the tool descriptions say works", "[mcp]")
     CHECK (contains (toolDefinitions()[1]["description"], editExample));
     CHECK (contains (edit (editExample), "r1 ok"));
 
-    for (auto q : { "song", "t3", "pat2", "c1", "pat1.notes(bars=3..5)", "t3.vol", "tracks(name~'hat', vol>-6)", "patterns", "clips(start<5)", "d1", "proposals",
+    for (auto q : { "song", "t3", "pat2", "c1", "pat1.notes(bars=3..5)", "t3.vol", "tracks(name~'hat', vol>-6)", "patterns", "clips(start<5)", "d1", "proposals", "modulators", "presets('trap bell')",
                     "song; t1; proposals" })
         CHECK (ok ("read", { { "q", q } }).starts_with ("r1\n"));
 
-    for (auto topic : { "clip.add", "copy", "devices", "utility", "song", "track", "pattern", "clip", "device", "notes" })
+    for (auto topic : { "clip.add", "copy", "devices", "utility", "song", "track", "pattern", "clip", "device", "notes", "modulation", "automation" })
         CHECK (! contains (ok ("help", { { "topic", topic } }), "nothing about"));
+
+    // What nobody mentions is never asked for.
+    for (auto q : { "modulators", "m1", "presets(" }) CHECK (contains (toolDefinitions()[0]["description"], q));
+    for (auto topic : { "'modulation'", "'automation'" }) CHECK (contains (print (toolDefinitions()[4]), topic));
 
     for (auto topic : { "play", "stop", "undo", "redo", "accept", "reject" })
     {

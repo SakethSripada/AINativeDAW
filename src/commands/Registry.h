@@ -65,6 +65,7 @@ struct AutomationInfo
     std::function<te::AutomatableParameter* (const Project&, Ref)> parameter;       // null if this object has none
     std::function<std::string (const te::AutomatableParameter&, float)> print;
     std::function<Result<float> (const te::AutomatableParameter&, const std::string&)> read;
+    bool isReversed = false;                            // the property falls while the parameter rises
 };
 
 /** A value on an object that can be read and assigned: t3.vol, pat2.len. */
