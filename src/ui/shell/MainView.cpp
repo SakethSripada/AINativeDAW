@@ -195,7 +195,7 @@ void MainView::toggle (View v, bool shouldClose)
 {
     if (! allViews.isInFront (v) || (focused() != v && ! shouldClose)) return show (v);
     if (allViews.isMaximized()) return allViews.maximize (v, false);
-    if (shouldClose) allViews.close (v); else allViews.fold (v, true);
+    if (shouldClose) allViews.close (v); else allViews.fold (v);
 }
 
 void MainView::toggleMaximized (View v)
@@ -207,13 +207,13 @@ void MainView::toggleMaximized (View v)
 /** Folds the editor that was used last, with the tabs beside it, or opens it again. */
 void MainView::toggleEditors()
 {
-    if (allViews.isInFront (lastEditor)) allViews.fold (lastEditor, true); else allViews.open (lastEditor);
+    if (allViews.isInFront (lastEditor)) allViews.fold (lastEditor); else allViews.open (lastEditor);
 }
 
-/** The pane with the keyboard is asked first, then all others that can be seen, since the mouse may be busy in any of them. */
+/** A view or an edge in the hand comes first, then the pane with the keyboard, then all others that can be seen, since the mouse may be busy in any of them. */
 bool MainView::stepBackAnywhere()
 {
-    if (focusedPane().stepBack()) return true;
+    if (host.cancelDrag() || focusedPane().stepBack()) return true;
     for (auto v : allViews.inFront()) if (v != focused() && allViews.pane (v)->stepBack()) return true;
     return false;
 }
@@ -221,7 +221,7 @@ bool MainView::stepBackAnywhere()
 bool MainView::keyPressed (const juce::KeyPress& key)
 {
     if (key != juce::KeyPress::escapeKey) return false;
-    if (host.cancelDrag() || stepBackAnywhere()) return true;
+    if (stepBackAnywhere()) return true;
     if (allViews.isMaximized()) allViews.maximize (focused(), false);
     return true;
 }
@@ -260,7 +260,7 @@ void MainView::reviewChanged()
     transportBar.setReviewState (allViews.isInFront (View::proposals), review->waiting());
 
     // A new proposal asks for a decision, so it comes before the history if their group is in use.
-    const auto* group = allViews.layout().group (View::proposals);
+    const auto* group = allViews.solved().groupOf (allViews.root(), View::proposals);
     if (const int waiting = review->waiting(); waiting > std::exchange (waitingSeen, waiting) && group != nullptr && ! group->isFolded) allViews.open (View::proposals);
 
 

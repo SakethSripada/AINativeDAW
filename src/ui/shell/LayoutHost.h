@@ -24,7 +24,9 @@ public:
     void setFocused (View);
 
     bool isDragging() const                     { return drag.has_value(); }
-    /** Leaves everything as it was before the drag. False if there is none. */
+    /** A view or an edge is in the hand. */
+    bool isBusy() const;
+    /** Leaves everything as it was before a view or an edge was taken. False if there is none in the hand. */
     bool cancelDrag();
     const layout::DropTarget* dropTarget() const        { return drag && drag->target ? &*drag->target : nullptr; }
 
@@ -51,10 +53,13 @@ private:
         Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
 
         void apply();
+        /** Puts it back to where it was taken. */
+        bool cancel();
 
         LayoutHost& host;
         layout::Edge edge;
         layout::Layout before;                  // where the drag began, so that it comes back over the same way
+        layout::Layout latest;                  // what the drag has made of it
         std::optional<int> pulledTo;            // not applied yet
         bool isHeld = false;
     };
@@ -78,6 +83,7 @@ private:
         View view;
         bool wholeGroup;
         layout::Layout before;
+        juce::Point<int> pointer;
         std::optional<layout::DropTarget> target;
     };
 
@@ -94,13 +100,14 @@ private:
 
     void apply (bool shouldGlide);
     ViewGroup& groupFor (const layout::Placed&, const layout::Node&, const std::vector<ViewGroup*>& taken);
-    void begin (View, bool wholeGroup);
+    void begin (View, bool wholeGroup, juce::Point<int>);
     void dragTo (View, bool wholeGroup, juce::Point<int>);
+    void findTarget();
     void drop();
     void endDrag();
     juce::Image pictureOf (View) const;
 
-    void viewsChanged (bool shouldGlide) override       { apply (shouldGlide); }
+    void viewsChanged (bool shouldGlide) override;
     void viewTitleChanged (View) override;
     void frame (double seconds) override;
 };

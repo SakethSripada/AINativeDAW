@@ -39,7 +39,7 @@ struct UiFixture
         auto state = session.project().edit().state.createCopy();
         state.removeChild (state.getChildWithName (te::IDs::TRANSPORT), nullptr);
         state.removeChild (state.getChildWithName (ids::project), nullptr);
-        state.removeProperty (te::IDs::lastSignificantChange, nullptr);
+        for (auto& id : { te::IDs::lastSignificantChange, te::IDs::projectID, te::IDs::creationTime }) state.removeProperty (id, nullptr);
         return state.toXmlString().toStdString();
     }
 

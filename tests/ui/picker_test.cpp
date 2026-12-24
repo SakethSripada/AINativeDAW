@@ -198,13 +198,13 @@ TEST_CASE_METHOD (Beat, "changing a sound starts at the one that plays and keeps
 
     picker.searchField().setText ("Pure Sub");
     REQUIRE (picker.sounds().chooseFirst (false));
-    const auto before = LibraryFixture::textOf (*this);
+    const auto before = content();
     picker.addChosen (false);
     CHECK (commands::soundOf (session.project(), *session.project().track (bass))->name == "Pure Sub");
     CHECK (get ("p2.notes") == notes);
     CHECK (w().scene.track (bass)->color == colorBefore);
     REQUIRE (session.undo());
-    CHECK (LibraryFixture::textOf (*this) == before);
+    CHECK (content() == before);
 }
 
 TEST_CASE ("an effect goes behind the device it was asked for", "[ui][picker]")

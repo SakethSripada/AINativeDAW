@@ -1,5 +1,4 @@
 #include "ui/shell/layout/Solver.h"
-#include <algorithm>
 
 namespace daw::ui::layout
 {
@@ -141,6 +140,12 @@ Layout Layout::writing (juce::Rectangle<int> area)          { return withEditors
 Layout Layout::mixing (juce::Rectangle<int> area)           { return withEditors (area, View::mixer, 0.62, false); }
 Layout Layout::soundDesign (juce::Rectangle<int> area)      { return withEditors (area, View::sound, 0.6, true); }
 
+bool hasSameGroups (const Node& a, const Node& b)
+{
+    return a.kind == b.kind && std::is_permutation (a.views.begin(), a.views.end(), b.views.begin(), b.views.end())
+        && std::equal (a.children.begin(), a.children.end(), b.children.begin(), b.children.end(), hasSameGroups);
+}
+
 Node* Layout::group (View v)
 {
     Node* found = nullptr;
@@ -204,7 +209,13 @@ Place Layout::placeOf (View v) const
 void Layout::tidy()
 {
     tidyNode (main);
-    main.isFolded = false;                  // with nothing beside it there is nowhere to fold to
+    if (! main.isAllFolded()) return;
+
+    // With nothing open there would be only an empty window, so the one that matters most opens.
+    Node* first = nullptr;
+    const auto rank = [] (const Node& g) { return *std::min_element (g.views.begin(), g.views.end()); };
+    visitGroups (main, [&] (Node& g) { if (! g.views.empty() && (first == nullptr || rank (g) < rank (*first))) first = &g; });
+    if (first != nullptr) first->isFolded = false;
 }
 
 void Layout::put (Node added, const Place& p)
@@ -251,20 +262,33 @@ void Layout::open (View v)
         return;
     }
 
-    auto home = placeOf (v);
+    put (Node::of (v), takeHome (v));
     std::erase_if (closed, [=] (auto& c) { return c.view == v; });
-
-    // The neighbor may be closed by now. A view then joins others of its kind.
-    if (home.kind != Place::Kind::edge && ! (home.anchor && isOpen (*home.anchor)))
-        for (int i = 0; i < numViews; ++i)
-            if (const auto mate = (View) i; mate != View::song && infoOf (mate).home == infoOf (v).home && isOpen (mate))
-            {
-                home = { Place::Kind::tab, mate };
-                break;
-            }
-
-    put (Node::of (v), home);
     tidy();
+}
+
+/** Where a closed view opens now. Its neighbor may be closed by now, and that one's neighbor too. */
+Place Layout::takeHome (View v)
+{
+    const auto isWaiting = [this] (const Place& p) { return p.kind != Place::Kind::edge && p.anchor && ! isOpen (*p.anchor); };
+    auto home = placeOf (v);
+    if (! isWaiting (home) && (home.kind == Place::Kind::edge || home.anchor)) return home;
+
+    auto last = v;
+    for (int i = 0; i < numViews && isWaiting (home); ++i)
+    {
+        last = *home.anchor;
+        home = placeOf (last);
+    }
+
+    // It joins others of its kind before it makes a new group.
+    if (home.kind != Place::Kind::tab || ! home.anchor || ! isOpen (*home.anchor))
+        for (int i = 0; i < numViews; ++i)
+            if (const auto mate = (View) i; mate != View::song && infoOf (mate).home == infoOf (v).home && isOpen (mate)) return { Place::Kind::tab, mate };
+
+    // The place of the last neighbor is taken now, so that one comes back as a tab of this view.
+    for (auto& c : closed) if (c.view == last && last != v) c.home = { Place::Kind::tab, v };
+    return home;
 }
 
 void Layout::close (View v)
@@ -277,16 +301,24 @@ void Layout::close (View v)
     g->views.erase (g->views.begin() + at);
     closed.push_back ({ v, home });
     if (maximized == v) maximized.reset();
+    if (asked == v) asked.reset();
     tidy();
 }
 
-void Layout::fold (View v, bool should)
+bool Layout::canFold (View v) const
 {
+    const auto* g = group (v);
+    bool isAnotherOpen = false;
+    visitGroups (main, [&] (const Node& other) { isAnotherOpen = isAnotherOpen || (&other != g && ! other.isFolded); });
+    return g != nullptr && ! g->contains (View::song) && isAnotherOpen;
+}
+
+void Layout::fold (View v)
+{
+    if (! canFold (v)) return;
     auto* g = group (v);
-    if (g == nullptr) return;
-    g->isFolded = should;
-    if (should && maximized && g->contains (*maximized)) maximized.reset();
-    tidy();
+    g->isFolded = true;
+    if (maximized && g->contains (*maximized)) maximized.reset();
 }
 
 void Layout::maximize (View v, bool should)

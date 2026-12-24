@@ -75,7 +75,7 @@ TEST_CASE_METHOD (Song, "each place says what happens to each thing that is drop
 
 TEST_CASE_METHOD (Song, "every plan does what it says in one step that can be undone", "[ui][library][placing]")
 {
-    const auto before = textOf (*this);
+    const auto before = content();
     for (auto* item : { &synth, &drum, &reverb, &loop })
         for (auto where : { Where::below, Where::header, Where::lane, Where::steps, Where::chain })
             for (int track : { drums, kick, bass, vocals, empty })
@@ -99,7 +99,7 @@ TEST_CASE_METHOD (Song, "every plan does what it says in one step that can be un
                 }
 
                 REQUIRE (session.undo());
-                CHECK (textOf (*this) == before);
+                CHECK (content() == before);
             }
 }
 
@@ -219,7 +219,7 @@ TEST_CASE ("a sound added by hand is the same as one that a script adds", "[ui][
     const auto id = picker.sounds().chosen()->id();
     picker.addChosen (false);
     byScript.run ("sound.add('" + id + "')");
-    CHECK (LibraryFixture::textOf (byHand) == LibraryFixture::textOf (byScript));
+    CHECK (byHand.content() == byScript.content());
 }
 
 TEST_CASE ("what is dropped is selected and in view", "[ui][library]")
