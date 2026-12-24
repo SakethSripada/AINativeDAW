@@ -41,6 +41,7 @@ void Document::setFile (const juce::File& file)
 projectfile::Snapshot Document::snapshot() const
 {
     auto taken = projectfile::capture (content->project());
+    taken.state = content->withoutTrial (taken.state);
     taken.history = content->log().toState();
     return taken;
 }

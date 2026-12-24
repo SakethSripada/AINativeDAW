@@ -84,10 +84,18 @@ Status Session::setProperty (Ref ref, std::string_view name, const std::string& 
 }
 
 Result<Session::Outcome> Session::transact (const std::string& label, const Author& author, std::optional<int> base,
-                                            const std::function<Status (Transaction&)>& body, const std::string& script)
+                                            const std::function<Status (Transaction&)>& body, const std::string& script, bool isTrial)
 {
     JUCE_ASSERT_MESSAGE_THREAD
     if (gesture) return gestureInProgress (gesture->author);
+
+    if (isTrialLast())
+    {
+        // What fails must leave what could be redone, and the undo manager can only bring that back if nothing stands before it.
+        if (! redoSteps.empty()) return withoutTrialMeanwhile ([&] { return transact (label, author, base, body, script, isTrial); });
+        tried->after = TrackMemory (*content, tried->what.track);
+    }
+
     const te::TransportControl::ReallocationInhibitor rebuildOnce (content->edit().getTransport());
     auto& manager = content->undo();
     manager.beginNewTransaction (juce::String (juce::CharPointer_UTF8 (label.c_str())));
@@ -107,13 +115,19 @@ Result<Session::Outcome> Session::transact (const std::string& label, const Auth
         return Error { status.error().message };
     }
 
-    if (didSomething) addStep (label, author, t.changes(), script);
+    if (didSomething)
+    {
+        settleTrial();
+        Step step { currentRevision + 1, author, label, t.changes(), script };
+        step.isTrial = isTrial;
+        addStep (std::move (step));
+    }
+
     return Outcome { currentRevision, t.changes(), t.notices(), {} };
 }
 
-void Session::addStep (const std::string& label, const Author& author, const std::vector<Change>& changes, const std::string& script)
+void Session::addStep (Step step)
 {
-    Step step { currentRevision + 1, author, label, changes, script };
     redoSteps.clear();
     undoSteps.push_back (step);
 
@@ -124,7 +138,7 @@ void Session::addStep (const std::string& label, const Author& author, const std
 /** The undo manager drops its oldest steps when it is full. */
 void Session::forgetDroppedSteps()
 {
-    const auto stored = (std::size_t) content->undo().getUndoDescriptions().size();
+    const auto stored = (std::size_t) content->undo().getUndoDescriptions().size() - (isTrialLast() && tried->didSomething ? 1 : 0);
     if (undoSteps.size() > stored) undoSteps.erase (undoSteps.begin(), undoSteps.end() - (std::ptrdiff_t) stored);
 }
 
@@ -133,6 +147,13 @@ Status Session::beginGesture (const std::string& label, const Author& author)
 {
     JUCE_ASSERT_MESSAGE_THREAD
     if (gesture) return gestureInProgress (gesture->author);
+
+    if (isTrialLast())
+    {
+        tried->after = TrackMemory (*content, tried->what.track);
+        settleTrial();
+    }
+
     gesture.emplace (label, author, *content);
     content->undo().beginNewTransaction();
     return Ok {};
@@ -200,7 +221,7 @@ void Session::commitGesture()
     gesture.reset();
 
     // A drag that ends where it began leaves nothing to undo.
-    if (content->undo().getNumActionsInCurrentTransaction() > 0) addStep (label, author, changes);
+    if (content->undo().getNumActionsInCurrentTransaction() > 0) addStep ({ currentRevision + 1, author, label, changes });
 }
 
 void Session::cancelGesture()
@@ -225,7 +246,7 @@ Status Session::checkConflicts (const std::vector<Change>& changes, const Author
 
     for (auto& step : stepsSince (base))
     {
-        if (step.author == author) continue;
+        if (step.author == author || step.isTrial) continue;
 
         for (auto& theirs : step.changes)
             for (auto& ours : changes)
@@ -251,10 +272,19 @@ void Session::addToHistory (Step step)
 Status Session::undo (const Author& author)
 {
     if (gesture) return gestureInProgress (gesture->author);
+
+    if (isTrialLast() && tried->didSomething)
+    {
+        // To whoever tries it, the sound is the last thing that was done. To everyone else it isn't there.
+        if (author != tried->what.author) return withoutTrialMeanwhile ([&] { return undo (author); });
+        return cancelTrial();
+    }
+
     if (undoSteps.empty()) return Error { "there is nothing to undo" };
     const auto step = undoSteps.back();
     if (author != "user" && step.author != author) return Error { "the last change, " + quoteText (step.label) + ", was made by " + step.author };
 
+    if (tried && tried->revision == step.revision) tried.reset();
     content->edit().undo();
     undoSteps.pop_back();
     redoSteps.push_back (step);
@@ -262,6 +292,7 @@ Status Session::undo (const Author& author)
     Step reversed { currentRevision + 1, author, "Undo " + step.label, {} };
     for (auto change = step.changes.rbegin(); change != step.changes.rend(); ++change) reversed.changes.push_back (change->reversed());
     reversed.isReversal = true;
+    reversed.isTrial = step.isTrial;
     record.setUndone (step.revision, true);
     addToHistory (std::move (reversed));
     return Ok {};
@@ -273,12 +304,14 @@ Status Session::redo (const Author& author)
     if (redoSteps.empty()) return Error { "there is nothing to redo" };
     const auto step = redoSteps.back();
     if (author != "user" && step.author != author) return Error { "the change to redo, " + quoteText (step.label) + ", was made by " + step.author };
+    if (isTrialLast()) return withoutTrialMeanwhile ([&] { return redo (author); });
 
     content->edit().redo();
     redoSteps.pop_back();
     undoSteps.push_back (step);
     Step repeated { currentRevision + 1, author, "Redo " + step.label, step.changes };
     repeated.isReversal = true;
+    repeated.isTrial = step.isTrial;
     record.setUndone (step.revision, false);
     addToHistory (std::move (repeated));
     return Ok {};

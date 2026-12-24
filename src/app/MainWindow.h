@@ -43,7 +43,7 @@ private:
     mcp::AgentAccess agents { exporter };               // after the document, which must outlive it
     bool isRecoveryPostponed = false;                   // until the next start
     std::optional<Error> connectionProblem;             // why agents can't connect
-    std::unique_ptr<ToolWindow> settingsWindow, exportWindow;
+    std::unique_ptr<ToolWindow> settingsWindow, exportWindow, creditsWindow;
     ExportOptions exportOptions;                        // as last used
     FileDialog fileDialog;
     std::atomic<bool> isClosing { false };              // stops a search through folders
@@ -65,6 +65,7 @@ private:
     void applySettings (const ui::Settings&);
     void letAgentsConnect (bool);
     void showExport();
+    void showCredits();
     void exportMidi();
     void chooseFileToOpen();
     void save (bool shouldAskWhere, std::function<void()> afterwards = {});

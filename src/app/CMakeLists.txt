@@ -31,3 +31,4 @@ target_compile_definitions(AINativeDAW PRIVATE
 
 target_link_libraries(AINativeDAW PRIVATE daw_ui daw_mcp daw_plugins)
 daw_use_precompiled_headers(AINativeDAW)
+daw_add_sounds(AINativeDAW)

@@ -22,6 +22,11 @@ struct CheckResult
     double loudest = -100;                              // the highest peak of any single note, dB
     double worstPitch = 0;                              // cents
     std::vector<Problem> problems;
+
+    /** What to do with it. A broken one has something that anybody hears as a fault. A rough one isn't even across
+        its keys or not quite in tune, and belongs behind the others. */
+    enum class Verdict { fine, rough, broken };
+    Verdict verdict() const;
 };
 
 /** The instrument with this sound, as it is without any settings. */

@@ -15,6 +15,7 @@ struct Sound
     std::string id;                                     // "pack/name", as devices store it
     std::string name, category, words;
     std::filesystem::path file, folder;                 // the SFZ file, and the pack it belongs to
+    bool isRough = false;                               // it plays, but not as well as the others, so lists have it last
 };
 
 /** What the people who made the recordings are owed. */
@@ -32,20 +33,30 @@ struct Pack
     std::vector<Credit> credits;
 };
 
-/** Where packs are kept: the folder that was chosen, or else the one that DAW_SOUNDS names. */
+/** Where a person's own packs are kept and new ones go: the folder that was chosen, or else the one that DAW_SOUNDS names. */
 void setPackFolder (const std::filesystem::path&);
 std::filesystem::path packFolder();
+
+/** The packs that come with the application. They are only read. Where both have a pack of one name this one counts,
+    because the other can only be an older copy, but sounds that just the copy still has are found as well. */
+void setApplicationPackFolder (const std::filesystem::path&);
+
+/** Where they are for a program at this place: beside it, or in the resources of its bundle. Empty if there are none. */
+std::filesystem::path packsThatCameWith (const std::filesystem::path& program);
+
+/** True for a name that a pack of the application has. */
+bool belongsToApplication (const std::string& packId);
 
 /** Fails with what is wrong with the pack. */
 Result<Pack> readPack (const std::filesystem::path& folder);
 
-/** Every pack that can be read, by name. Any thread. */
+/** Every pack that can be read, by name. Any thread. A pack is read once and then kept until its file changes. */
 std::vector<Pack> installedPacks();
 
 /** Takes an id, or a name that only one sound has. A sound that isn't there gives a text that says so. */
 Result<Sound> findSound (std::string_view name);
 
-/** Those that have all the words in their name, category or description. */
+/** Those that have all the words in their name, category or description, the rough ones last. */
 std::vector<Sound> searchSounds (std::string_view words);
 
 /** One on each line, or why there is none. */

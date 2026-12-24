@@ -17,6 +17,7 @@ struct Step
     std::string script {};              // what was run, if it was a script
     juce::Time time = juce::Time::getCurrentTime();
     bool isReversal = false;            // an undo or a redo
+    bool isTrial = false;               // a sound that was only tried, or setting it back; nobody's work conflicts with it
 };
 
 /** A lasting record of the steps, undone ones included. It is saved with the project, so it also
@@ -45,6 +46,7 @@ public:
 
     void add (const Step&);
     void setUndone (int revision, bool);
+    void rename (int revision, const std::string& label);
 
     /** For the project's file. The oldest entries go once there are more than this. */
     static constexpr int maxEntries = 2000;
@@ -54,6 +56,7 @@ public:
 private:
     std::deque<Entry> list;
 
+    Entry* entryOf (int revision);
     void append (Entry);
 };
 }

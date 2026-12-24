@@ -45,6 +45,7 @@ Result<PackWriter> PackWriter::create (const fs::path& packs, const std::string&
 {
     if (packs.empty()) return Error { "there is no folder for sound packs" };
     const auto id = fileNameFor (given);
+    if (belongsToApplication (id)) return Error { "the application has a sound pack called " + id + "; choose another name" };
     std::error_code problem;
     if (fs::exists (packs / id, problem) && ! mayReplace) return Error { "there already is a sound pack called " + id };
 
@@ -84,7 +85,7 @@ void PackWriter::add (Sound s, const std::string& path)
 void PackWriter::add (Credit c, const std::string& licencePath)
 {
     credits += (credits.empty() ? "" : ",") + ("\n    { \"work\": " + inJson (c.work)) + ", \"author\": " + inJson (c.author)
-                 + ", \"licence\": " + inJson (c.licence) + ", \"source\": " + inJson (c.source) + ", \"licenceFile\": " + inJson (licencePath) + " }";
+                 + ", \"license\": " + inJson (c.licence) + ", \"source\": " + inJson (c.source) + ", \"licenseFile\": " + inJson (licencePath) + " }";
 }
 
 Result<std::string> PackWriter::finish()

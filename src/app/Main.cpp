@@ -27,7 +27,7 @@ public:
         settings.setStorageParameters (options);
 
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
-        if (sampled::packFolder().empty()) sampled::setPackFolder (settings.getUserSettings()->getFile().getSiblingFile ("Sounds").getFullPathName().toStdString());
+        findSounds();
         presets::setUserFolder (settings.getUserSettings()->getFile().getSiblingFile ("Presets"));
         engine = createEngine (getApplicationName());
         openAudioDevice (*engine);
@@ -47,6 +47,20 @@ public:
     void systemRequestedQuit() override                     { if (window != nullptr) window->quit(); else quit(); }
 
 private:
+    /** Whoever makes sound packs names a folder with DAW_SOUNDS and wants to hear those and no others. */
+    void findSounds()
+    {
+        if (! sampled::packFolder().empty()) return;
+        sampled::setPackFolder (pathOf (settings.getUserSettings()->getFile().getSiblingFile ("Sounds")));
+        sampled::setApplicationPackFolder (sampled::packsThatCameWith (pathOf (juce::File::getSpecialLocation (juce::File::currentExecutableFile))));
+    }
+
+    static std::filesystem::path pathOf (const juce::File& file)
+    {
+        const auto text = file.getFullPathName().toStdString();
+        return { std::u8string (text.begin(), text.end()) };
+    }
+
     /** JUCE would make a visible folder in the user's home on Linux, where settings belong in ~/.config. */
     juce::String settingsFolder()
     {

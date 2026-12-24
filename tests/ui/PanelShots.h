@@ -6,6 +6,7 @@
 #include "ui/devices/DevicePicker.h"
 #include "ui/devices/DevicesView.h"
 #include "ui/shell/ExportPanel.h"
+#include "ui/shell/CreditsPanel.h"
 #include "ui/shell/SettingsPanel.h"
 
 namespace daw::test
@@ -109,6 +110,9 @@ struct PanelShots
             panel.showPage (page);
             save (panel, page == ui::SettingsPanel::agents ? "settings-agents" : page == ui::SettingsPanel::playback ? "settings-playback" : "settings-general");
         }
+
+        ui::CreditsPanel credits;
+        save (credits, "credits");
 
         Exporter exporter;
         ExportOptions options;

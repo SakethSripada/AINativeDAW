@@ -13,6 +13,9 @@ on:
         type: boolean
         default: false
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ inputs.platform }}
   cancel-in-progress: true
@@ -40,7 +43,10 @@ jobs:
       - name: Set up MSVC
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
-      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      # The repository is private, so the sounds are only for those who are signed in.
+      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DDAW_FETCH_SOUNDS=ON
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Build
         id: build
         run: cmake --build build --target ${{ inputs.tests && 'all' || 'AINativeDAW daw-mcp' }} -- -k 0
@@ -52,6 +58,7 @@ jobs:
         run: |
           app=build/src/app/AINativeDAW_artefacts/Release/AINativeDAW.app
           cp build/src/mcp/daw-mcp "$app/Contents/MacOS/"
+          test -f "$app/Contents/Resources/Sounds/core-piano/pack.json"
           codesign --force --deep --sign - "$app"
           codesign --verify --deep --strict "$app"
           ditto -c -k --keepParent "$app" AINativeDAW-mac.zip

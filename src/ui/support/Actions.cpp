@@ -87,6 +87,7 @@ const std::vector<ActionInfo>& allActions()
         { Action::zoomToFit,         "Zoom to fit",          "View",    { key ('z', shift) } },
 
         { Action::showHints,         "Show hints again",     "Help",    {} },
+        { Action::soundCredits,      "Sound credits...",     "Help",    {} },
 
         { Action::motionPace,        "Pace of motion",       "",        { key ('m', ctrl | juce::ModifierKeys::altModifier) } },
         { Action::maximiseSteps,     "Maximise steps",       "",        { key (K::F6Key, shift) } },

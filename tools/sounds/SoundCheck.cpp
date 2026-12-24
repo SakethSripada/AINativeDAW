@@ -31,7 +31,7 @@ double levelOf (std::span<const float> left, std::span<const float> right)
 }
 
 /** A jump in the middle of a held note, far larger than anything around it. */
-double findClick (std::span<const float> x)
+double findClick (std::span<const float> x, int key)
 {
     constexpr std::size_t window = 2048;
     std::vector<float> bend (x.size());
@@ -47,7 +47,16 @@ double findClick (std::span<const float> x)
             if (std::abs (i - highest) > 8) sum += (double) *i * *i;
 
         // Eighteen times the usual size doesn't happen in recordings of instruments or in noise.
-        if (*highest > 18 * std::sqrt (sum / window) && *highest > 0.0005f) return (double) (highest - bend.begin()) / rate;
+        if (*highest <= 18 * std::sqrt (sum / window) || *highest <= 0.0005f) continue;
+
+        // The edge of a low saw wave is as steep, but it comes back with every period.
+        const auto place = highest - bend.begin(), reach = (std::ptrdiff_t) (2.2 * rate / dsp::pitchToHz (key));
+        const auto isEdge = [&] (std::ptrdiff_t from, std::ptrdiff_t to)
+        {
+            for (auto i = std::max<std::ptrdiff_t> (0, from); i < std::min ((std::ptrdiff_t) bend.size(), to); ++i) if (bend[(std::size_t) i] > *highest * 0.5f) return true;
+            return false;
+        };
+        if (! isEdge (place - reach, place - 8) && ! isEdge (place + 9, place + reach)) return (double) place / rate;
     }
 
     return 0;
@@ -113,8 +122,8 @@ Heard listen (const StereoAudio& a, int key, double held)
     if (h.cents && std::abs (*h.cents) > 8)
         if (const double other = strongestPartial (mono, key); std::abs (other) < std::abs (*h.cents)) h.cents = other;
 
-    h.click = findClick (part (left, 0.1, held - 0.15));
-    if (h.click == 0) h.click = findClick (part (right, 0.1, held - 0.15));
+    h.click = findClick (part (left, 0.1, held - 0.15), key);
+    if (h.click == 0) h.click = findClick (part (right, 0.1, held - 0.15), key);
     return h;
 }
 
@@ -146,6 +155,7 @@ CheckResult checkSound (const sampled::Sound& sound, int keyStep, std::span<cons
     result.loadSeconds = std::chrono::duration<double> (std::chrono::steady_clock::now() - began).count();
 
     const bool isDrums = sound.category == "drums";
+    const bool mayBeginSlowly = std::ranges::count (std::array { "strings", "brass", "winds", "pad", "lead", "vocal", "texture", "fx" }, sound.category) > 0;
     const auto phrase = isDrums ? commands::Phrase { { { 0, 0.4, 36, 0.8f }, { 0.5, 0.4, 38, 0.8f }, { 1, 0.4, 36, 0.8f }, { 1.25, 0.2, 42, 0.8f }, { 1.5, 0.4, 38, 0.8f } }, 3 } : commands::phraseFor (*preset);
     const auto audio = player->play (phrase);
     const auto profile = dsp::profileOf (audio.left, audio.right, rate);
@@ -176,7 +186,7 @@ CheckResult checkSound (const sampled::Sound& sound, int keyStep, std::span<cons
             if (isDrums) continue;
 
             if (h.click > 0)          fail ("click", h.click);
-            if (h.attack > 0.03)      fail ("late", h.attack * 1000);
+            if (h.attack > 0.03 && ! mayBeginSlowly) fail ("late", h.attack * 1000);
             if (h.cents && std::abs (*h.cents) > 8) fail ("pitch", *h.cents);
             if (h.cents && std::abs (*h.cents) > std::abs (result.worstPitch)) result.worstPitch = *h.cents;
             if (const auto last = before.find (velocity); last != before.end() && std::abs (h.level - last->second) > 3 * keyStep) fail ("jump", h.level - last->second);
@@ -185,5 +195,17 @@ CheckResult checkSound (const sampled::Sound& sound, int keyStep, std::span<cons
     }
 
     return result;
+}
+
+CheckResult::Verdict CheckResult::verdict() const
+{
+    // What only happens at the ends of the keyboard, or to soft notes, is rough and not broken.
+    const auto isFault = [] (const Problem& p)
+    {
+        if (p.key < 36 || p.key > 96 || p.velocity < 80) return false;
+        return p.kind == "click" || p.kind == "clips" || p.kind == "silent" || (p.kind == "jump" && std::abs (p.amount) > 6);
+    };
+    if (! error.empty() || std::ranges::any_of (problems, isFault)) return Verdict::broken;
+    return problems.empty() ? Verdict::fine : Verdict::rough;
 }
 }

@@ -75,6 +75,7 @@ int check (const juce::StringArray& options)
     juce::StringArray words;
     for (int i = 2; i < options.size() && ! options[i].startsWith ("--"); ++i) words.add (options[i]);
     int numSounds = 0, numBad = 0;
+    std::map<tools::CheckResult::Verdict, std::string> verdicts;
 
     for (auto& pack : sampled::installedPacks())
         for (auto& sound : pack.sounds)
@@ -90,6 +91,7 @@ int check (const juce::StringArray& options)
                 continue;
             }
 
+            verdicts[result.verdict()] += " \"" + sound.name + "\",";
             if (! result.error.empty()) { ++numBad; std::printf ("%s: %s\n", sound.id.c_str(), result.error.c_str()); continue; }
             std::printf ("%-44s %4d regions %4d notes, ready in %3.0f ms, %6.1f LUFS, peak %5.1f dB, worst pitch %+5.1f ct\n", sound.id.c_str(), result.numRegions, result.numNotes, result.loadSeconds * 1000, result.loudness, result.peak, result.worstPitch);
 
@@ -107,7 +109,7 @@ int check (const juce::StringArray& options)
             std::fflush (stdout);
         }
 
-    if (! asData) std::printf ("%d sounds, %d with problems\n", numSounds, numBad);
+    if (! asData) std::printf ("%d sounds, %d with problems\nrough:%s\nbroken:%s\n", numSounds, numBad, verdicts[tools::CheckResult::Verdict::rough].c_str(), verdicts[tools::CheckResult::Verdict::broken].c_str());
     return numBad > 0 ? 1 : 0;
 }
 }

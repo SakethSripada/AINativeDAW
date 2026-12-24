@@ -2,8 +2,11 @@
 #include "sampled/SfzText.h"
 #include <algorithm>
 #include <cstdlib>
+#include <map>
+#include <memory>
 #include <mutex>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <sstream>
 
 namespace daw::sampled
@@ -14,7 +17,7 @@ using nlohmann::json;
 namespace
 {
 std::mutex folderLock;
-fs::path chosenFolder;
+fs::path chosenFolder, applicationFolder;
 
 std::string lowerCase (std::string_view text)
 {
@@ -34,6 +37,12 @@ std::string textIn (const json& entry, const char* name)
     return text;
 }
 
+/** For packs that were made while these names had their British spelling. */
+std::string textIn (const json& entry, const char* name, const char* formerName)
+{
+    return textIn (entry, entry.is_object() && entry.contains (name) ? name : formerName);
+}
+
 /** An empty list if there is none. */
 const json& listIn (const json& entry, const char* name)
 {
@@ -48,6 +57,66 @@ std::vector<std::string> wordsIn (std::string_view text)
     std::vector<std::string> words;
     for (std::string word; stream >> word;) words.push_back (word);
     return words;
+}
+
+/** In the order in which they count. */
+std::vector<fs::path> allFolders()
+{
+    std::vector<fs::path> folders;
+    {
+        const std::scoped_lock hold (folderLock);
+        if (! applicationFolder.empty()) folders.push_back (applicationFolder);
+    }
+    if (const auto own = packFolder(); ! own.empty()) folders.push_back (own);
+    return folders;
+}
+
+bool isPack (const fs::path& folder)
+{
+    std::error_code ignored;
+    return fs::is_regular_file (folder / "pack.json", ignored);
+}
+
+/** What was read before, unless pack.json is another one by now. Lists ask for the same few packs hundreds of times. */
+Result<std::shared_ptr<const Pack>> knownPack (const fs::path& folder)
+{
+    struct Known { fs::file_time_type changed; std::uintmax_t size = 0; std::shared_ptr<const Pack> pack; };
+    static std::mutex lock;
+    static std::map<fs::path, Known> all;
+
+    std::error_code problem;
+    const auto file = folder / "pack.json";
+    const auto changed = fs::last_write_time (file, problem);
+    const auto size = problem ? 0 : fs::file_size (file, problem);
+
+    if (! problem)
+    {
+        const std::scoped_lock hold (lock);
+        if (const auto found = all.find (folder); found != all.end() && found->second.changed == changed && found->second.size == size) return found->second.pack;
+    }
+
+    auto read = readPack (folder);
+    if (! read) return read.error();
+    auto pack = std::make_shared<const Pack> (std::move (*read));
+    const std::scoped_lock hold (lock);
+    if (! problem) all[folder] = { changed, size, pack };
+    return pack;
+}
+
+std::vector<std::shared_ptr<const Pack>> allPacks()
+{
+    std::vector<std::shared_ptr<const Pack>> packs;
+
+    for (auto& folder : allFolders())
+    {
+        std::error_code problem;
+        for (auto entry = fs::directory_iterator (folder, problem); ! problem && entry != fs::directory_iterator(); entry.increment (problem))
+            if (isPack (entry->path()))
+                if (auto pack = knownPack (entry->path()); pack && std::ranges::none_of (packs, [&] (auto& other) { return other->id == (*pack)->id; })) packs.push_back (*pack);
+    }
+
+    std::ranges::sort (packs, [] (auto& a, auto& b) { return a->name != b->name ? a->name < b->name : a->id < b->id; });
+    return packs;
 }
 
 /** Nothing if no folder has been chosen, rather than a sentence that ends in the middle. */
@@ -72,6 +141,27 @@ fs::path packFolder()
     return folder != nullptr ? fs::path (folder) : fs::path();
 }
 
+void setApplicationPackFolder (const fs::path& folder)
+{
+    const std::scoped_lock hold (folderLock);
+    applicationFolder = folder;
+}
+
+fs::path packsThatCameWith (const fs::path& program)
+{
+    const auto folder = program.parent_path();
+    std::error_code ignored;
+    for (auto& place : { folder / "Sounds", folder.parent_path() / "Resources" / "Sounds" })
+        if (fs::is_directory (place, ignored)) return place;
+    return {};
+}
+
+bool belongsToApplication (const std::string& packId)
+{
+    const std::scoped_lock hold (folderLock);
+    return ! applicationFolder.empty() && isPack (applicationFolder / packId);
+}
+
 Result<Pack> readPack (const fs::path& folder)
 {
     const auto name = utf8 (folder.filename());
@@ -93,13 +183,14 @@ Result<Pack> readPack (const fs::path& folder)
         if (! file) return wrong (file.error().message);
         sound.id = name + "/" + sound.name;
         sound.file = *file;
+        sound.isRough = entry.contains ("rough") && entry["rough"] == true;
         pack.sounds.push_back (std::move (sound));
     }
 
     for (auto& entry : listIn (content, "credits"))
     {
-        Credit credit { textIn (entry, "work"), textIn (entry, "author"), textIn (entry, "licence"), textIn (entry, "source"), {} };
-        const auto file = findInside (folder, folder, textIn (entry, "licenceFile"));
+        Credit credit { textIn (entry, "work"), textIn (entry, "author"), textIn (entry, "license", "licence"), textIn (entry, "source"), {} };
+        const auto file = findInside (folder, folder, textIn (entry, "licenseFile", "licenceFile"));
         if (! file) return wrong (file.error().message);
         credit.licenceFile = *file;
         pack.credits.push_back (std::move (credit));
@@ -111,13 +202,7 @@ Result<Pack> readPack (const fs::path& folder)
 std::vector<Pack> installedPacks()
 {
     std::vector<Pack> packs;
-    std::error_code problem;
-
-    for (auto entry = fs::directory_iterator (packFolder(), problem); ! problem && entry != fs::directory_iterator(); entry.increment (problem))
-        if (std::error_code ignored; fs::is_regular_file (entry->path() / "pack.json", ignored))
-            if (auto pack = readPack (entry->path())) packs.push_back (std::move (*pack));
-
-    std::sort (packs.begin(), packs.end(), [] (auto& a, auto& b) { return a.name != b.name ? a.name < b.name : a.id < b.id; });
+    for (auto& pack : allPacks()) packs.push_back (*pack);
     return packs;
 }
 
@@ -129,24 +214,26 @@ Result<Sound> findSound (std::string_view given)
     if (slash != std::string_view::npos)
     {
         // Only this pack is read. It must be a name, and not a way to another folder.
-        const auto id = std::string (given.substr (0, slash));
-        const auto folder = packFolder() / id;
-        std::error_code ignored;
+        const auto id = std::string (given.substr (0, slash)), name = std::string (given.substr (slash + 1));
+        const bool isName = ! id.empty() && id != ".." && id != "." && id.find ('\\') == std::string::npos;
+        std::optional<Error> problem;
 
-        if (id.empty() || id == ".." || id == "." || id.find ('\\') != std::string::npos || ! fs::is_regular_file (folder / "pack.json", ignored))
-            return Error { std::string (given.substr (slash + 1)) + " isn't installed. It belongs to the sound pack '" + id + "'" + whereTheyGo (", which goes into ") };
+        for (auto& folder : isName ? allFolders() : std::vector<fs::path>())
+        {
+            if (! isPack (folder / id)) continue;
+            const auto pack = knownPack (folder / id);
+            if (pack)
+                for (auto& sound : (*pack)->sounds)
+                    if (lowerCase (sound.id) == wanted) return sound;
+            if (! problem) problem = pack ? Error { "the sound pack " + (*pack)->name + " has no " + name } : pack.error();
+        }
 
-        const auto pack = readPack (folder);
-        if (! pack) return pack.error();
-        for (auto& sound : pack->sounds)
-            if (lowerCase (sound.id) == wanted) return sound;
-
-        return Error { "the sound pack " + pack->name + " has no " + std::string (given.substr (slash + 1)) };
+        return problem ? *problem : Error { name + " isn't installed. It belongs to the sound pack '" + id + "'" + whereTheyGo (", which goes into ") };
     }
 
     std::vector<Sound> found;
-    for (auto& pack : installedPacks())
-        for (auto& sound : pack.sounds)
+    for (auto& pack : allPacks())
+        for (auto& sound : pack->sounds)
             if (lowerCase (sound.name) == wanted) found.push_back (sound);
 
     if (found.size() == 1) return found.front();
@@ -159,13 +246,14 @@ std::vector<Sound> searchSounds (std::string_view given)
     const auto words = wordsIn (given);
     std::vector<Sound> found;
 
-    for (auto& pack : installedPacks())
-        for (auto& sound : pack.sounds)
+    for (auto& pack : allPacks())
+        for (auto& sound : pack->sounds)
         {
             const auto all = lowerCase (sound.id + " " + sound.category + " " + sound.words);
-            if (std::all_of (words.begin(), words.end(), [&] (auto& word) { return all.find (word) != std::string::npos; })) found.push_back (std::move (sound));
+            if (std::all_of (words.begin(), words.end(), [&] (auto& word) { return all.find (word) != std::string::npos; })) found.push_back (sound);
         }
 
+    std::ranges::stable_partition (found, [] (auto& sound) { return ! sound.isRough; });
     return found;
 }
 
@@ -173,20 +261,20 @@ std::string listSounds (std::string_view words)
 {
     std::string text;
     for (auto& sound : searchSounds (words))
-        text += (text.empty() ? "'" : "\n'") + sound.id + "': " + sound.category + (sound.words.empty() ? "" : ", " + sound.words);
+        text += (text.empty() ? "'" : "\n'") + sound.id + "': " + sound.category + (sound.words.empty() ? "" : ", " + sound.words) + (sound.isRough ? ", less polished" : "");
 
     if (! text.empty()) return text;
-    return installedPacks().empty() ? "no sound packs are installed" + whereTheyGo ("; they go into ") : "no installed sound has these words";
+    return allPacks().empty() ? "no sound packs are installed" + whereTheyGo ("; they go into ") : "no installed sound has these words";
 }
 
 std::string creditsText()
 {
     std::string text;
 
-    for (auto& pack : installedPacks())
+    for (auto& pack : allPacks())
     {
-        text += (text.empty() ? "" : "\n\n") + pack.name;
-        for (auto& c : pack.credits)
+        text += (text.empty() ? "" : "\n\n") + pack->name;
+        for (auto& c : pack->credits)
             text += "\n" + c.work + (c.author.empty() ? "" : " by " + c.author) + ", " + c.licence + (c.source.empty() ? "" : ", " + c.source);
     }
 

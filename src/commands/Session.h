@@ -2,6 +2,7 @@
 
 #include "commands/HistoryLog.h"
 #include "commands/Registry.h"
+#include "commands/TrackMemory.h"
 #include <chrono>
 #include <deque>
 #include <set>
@@ -121,6 +122,36 @@ public:
     bool isInGesture() const                { return gesture.has_value(); }
 
     //==============================================================================
+    /** Trying a sound: the project plays it, and nothing else knows of it yet. Each one that is tried
+        takes the place of the one before, until one is kept or the trial is cancelled.
+
+        Nobody is locked out meanwhile. As long as nothing else happens, the trial isn't in the history, and
+        cancelling leaves no trace, not even in what can be redone. Once something else has been done, the
+        trial is a step before it. Cancelling is then a step as well, which sets back the track's sound,
+        name and effects and leaves everything else alone. */
+    struct Trial
+    {
+        int track = 0;
+        std::string sound;                  // names the step if it is kept
+        std::string soundBefore;            // names the step that sets it back
+        Author author = "user";
+    };
+
+    /** The change may touch this track, or for a group those in it, and their devices and modulators, and nothing
+        else. If it fails, the trial is over and the track is as it was before. */
+    Status tryOut (const Trial&, const std::function<Status (Transaction&)>& change);
+
+    /** Makes the sound that is tried a step of the history, named after it. */
+    Status keepTrial();
+    Status cancelTrial();
+
+    /** Null if nothing is being tried. Undo and deleting the track end a trial too. */
+    const Trial* trial() const              { return tried ? &tried->what : nullptr; }
+
+    /** Takes a trial out of a copy of the project's state, for files: they hold the sound from before. */
+    juce::ValueTree withoutTrial (juce::ValueTree state) const;
+
+    //==============================================================================
     bool canUndo() const                    { return ! undoSteps.empty(); }
     bool canRedo() const                    { return ! redoSteps.empty(); }
 
@@ -176,8 +207,39 @@ private:
 
     std::optional<Gesture> gesture;
 
-    Result<Outcome> transact (const std::string& label, const Author&, std::optional<int> base, const std::function<Status (Transaction&)>&, const std::string& script = {});
-    void addStep (const std::string& label, const Author&, const std::vector<Change>&, const std::string& script = {});
+    struct Tried
+    {
+        Trial what;
+        std::function<Status (Transaction&)> change;
+        TrackMemory before, after;
+        juce::NamedValueSet refCounters;            // so that trying doesn't use up a ref each time
+        std::vector<Change> changes;
+        bool didSomething = false;                  // it may be the sound that was there
+        int revision = 0;                           // of its step, once something else was done after it
+    };
+
+    std::optional<Tried> tried;
+
+    Result<Outcome> transact (const std::string& label, const Author&, std::optional<int> base, const std::function<Status (Transaction&)>&, const std::string& script = {}, bool isTrial = false);
+    void addStep (Step);
+    bool isTrialLast() const                { return tried && tried->revision == 0; }
+    std::vector<Change> takeTrialBack();
+    void settleTrial();
+    Status checkTrial (const Transaction&, int track) const;
+
+    /** Something that a trial would stand in the way of. */
+    template <class Work>
+    auto withoutTrialMeanwhile (Work&& work)
+    {
+        const te::TransportControl::ReallocationInhibitor rebuildOnce (content->edit().getTransport());
+        const auto what = tried->what;
+        const auto change = tried->change;
+        [[maybe_unused]] const auto aside = cancelTrial();
+        auto result = work();
+        [[maybe_unused]] const auto again = tryOut (what, change);      // if it no longer can, the trial is over
+        return result;
+    }
+
     void addToHistory (Step);
     void forgetDroppedSteps();
     Status previewGesture (const std::function<Status (Transaction&)>&);

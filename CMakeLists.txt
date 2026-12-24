@@ -21,6 +21,9 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 include(cmake/Dependencies.cmake)
+if(NOT DAW_DSP_ONLY)
+    include(cmake/Sounds.cmake)
+endif()
 add_subdirectory(src)
 
 if(NOT DAW_DSP_ONLY)

@@ -10,7 +10,7 @@ enum class Action : int
 {
     none = 0,
 
-    newProject = 0x1001, openProject, save, saveAs, settings, quit, exportAudio, collectFiles, locateFiles, exportMidi,
+    newProject = 0x1001, openProject, save, saveAs, settings, quit, exportAudio, collectFiles, locateFiles, exportMidi, soundCredits,
     undo = 0x1101, redo, cut, copy, paste, duplicate, remove, selectAll, selectNone, repeatTo16, repeatTo32, repeatTo64,
     play = 0x1201, playFromSelection, returnToStart, loop, loopClip, metronome, record, countIn, typingKeyboard, loopSong, keepPasses,
     showArrangement = 0x1301, showSteps, showNotes, showMixer, showDevices, maximiseSteps, maximiseNotes, maximiseMixer, maximiseDevices, toggleDock,
