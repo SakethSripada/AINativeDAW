@@ -189,7 +189,7 @@ void SoundPicker::resized()
 
 juce::String SoundPicker::text() const
 {
-    if (! hasPacks && sound == nullptr) return "This plays recorded pianos, guitars, drums and more, and none are installed yet. Put a sound pack into the folder for them, or drop a SoundFont, an SFZ file or your own recordings here.";
+    if (! hasPacks && sound == nullptr) return "No recorded sounds are installed yet. Add a sound pack with the menu above, or drop a SoundFont or your own recordings here.";
     if (problem.isNotEmpty()) return problem;
     return sound == nullptr ? juce::String ("Choose a sound, or drop files here") : about;
 }

@@ -127,7 +127,7 @@ void PreviewStrip::paint (juce::Graphics& g)
     if (preset != nullptr)
     {
         juce::StringArray words;
-        for (auto* list : { &preset->characters, &preset->genres }) for (auto& w : *list) words.add (toJuce (w));
+        for (auto* list : { &preset->characters, &preset->genres }) for (auto& w : *list) words.addIfNotAlreadyThere (toJuce (w));
         g.setColour (colour::text2);
         const auto lines = wrapText (words.joinIntoString (", "), TextStyle::small, wave.getWidth() - 16, 3);
         for (int i = 0; i < lines.size(); ++i) drawText (g, lines[i], TextStyle::small, wave.reduced (8, 5).withHeight (15).translated (0, i * 15));
