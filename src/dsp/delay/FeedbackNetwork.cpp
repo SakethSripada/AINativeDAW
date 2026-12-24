@@ -109,8 +109,11 @@ void FeedbackNetwork::read (std::size_t lane, float* destination, GridSpan span,
         return;
     }
 
+    std::array<SincDelayLine::Place, gridSize> places;
     for (int n = 0; n < span.count; ++n)
-        destination[n] = line.read (std::max (SincDelayLine::minInterpolatedDelay, length - 1 - n + w.start + w.step * (span.offset + n)));
+        places[(std::size_t) n] = line.placeOf (std::max (SincDelayLine::minInterpolatedDelay, length - 1 - n + w.start + w.step * (span.offset + n)));
+
+    kernels.interpolate (destination, places.data(), span.count);
 }
 
 void FeedbackNetwork::process (LaneBlock& block, GridSpan span, const LaneLengths& now, const LaneLengths& next, const LengthFade& fade)

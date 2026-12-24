@@ -312,4 +312,16 @@ double ReverbDevice::tailSeconds() const
 
     return predelaySamples (lastTempo) / sampleRate + values[decay] * std::max (1.0f, values[lowDecay]) * 1.2 * Shimmer::lengthening (values[reverb::shimmer] * 0.01);
 }
+
+void ReverbDevice::skip (int samples)
+{
+    // Its walls go on moving.
+    while (samples > 0)
+    {
+        if (gridPosition == 0) beginGrid();
+        const int count = std::min (gridSize - gridPosition, samples);
+        gridPosition = (gridPosition + count) % gridSize;
+        samples -= count;
+    }
+}
 }

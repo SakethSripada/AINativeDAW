@@ -310,4 +310,10 @@ double DelayDevice::tailSeconds() const
                                      targetSamples (rightTime, rightNote, lastTempo)) / sampleRate;
     return longest * (1.0 + (gain > 0.0 ? std::log (0.001) / std::log (gain) : 0.0));
 }
+
+void DelayDevice::skip (int samples)
+{
+    modPhase += samples * (double) values[modulationRate] / sampleRate;
+    modPhase -= std::floor (modPhase);
+}
 }

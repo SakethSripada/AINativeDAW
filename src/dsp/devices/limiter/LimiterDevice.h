@@ -23,6 +23,7 @@ public:
     void setParameter (std::size_t index, float value) override;
     void process (Block&) override;
     int latencySamples() const override;
+    double settleSeconds() const override;
     std::span<const MeterInfo> meters() const override;
     float meterValue (std::size_t) const override;
 

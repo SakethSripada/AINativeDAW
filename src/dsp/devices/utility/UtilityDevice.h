@@ -23,6 +23,7 @@ public:
     void reset() override;
     void setParameter (std::size_t, float) override;
     void process (Block&) override;
+    double settleSeconds() const override                       { return 0; }
 
 private:
     std::array<float, numParameters> values {};

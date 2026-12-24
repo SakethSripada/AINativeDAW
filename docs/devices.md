@@ -158,6 +158,12 @@ Compressor, Multiband, Limiter, Clipper, Gate, Transient Shaper and De-esser.
 - `AntialiasedCurve` is a saturation curve without oversampling; `Waveshaper` adds that. The Clipper
   uses the curve twice between one step up and one step down, because going down in between brings
   aliases back.
+- A device rests while it is silent (`src/dsp/core/Rest.h`), once it says in `settleSeconds()` how long
+  what it remembers takes to settle. Say so only if `tests/devices/rest_test.cpp` shows that it comes back
+  exactly as if it had never stopped, and let whatever moves by itself go on in `skip()`. The synth, the
+  FM, the modeled keys, and effects that move or make noise don't rest.
+- `daw_playback_bench song 50 4 128` plays 50 tracks made from the templates on four threads, and says what
+  each kind of device costs. With `16 silent` at the end no track has notes.
 - Instruments report how long they ring on in `tailSeconds()`. The Drum Synth works it out from its
   recipe, the 808 from its envelope.
 

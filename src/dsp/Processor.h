@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <span>
 #include <string>
@@ -220,6 +221,17 @@ public:
     /** Fixed between calls to prepare(). */
     virtual int latencySamples() const                          { return 0; }
     virtual double tailSeconds() const                          { return 0; }
+
+    /** Audio thread. How long after the last sound something in the device still moves that the next sound
+        would show, such as a gain that comes back slowly. Until a device says so it doesn't rest: a test
+        has to show that it then comes back exactly as if it had never stopped. See Rest. */
+    virtual double settleSeconds() const                        { return std::numeric_limits<double>::infinity(); }
+
+    /** Audio thread. Time that passes while the device rests, for whatever moves by itself. */
+    virtual void skip (int /*samples*/) {}
+
+    /** For a gain that covers 63 % of its way in the release time: until nothing is left to hear of it. */
+    static constexpr double settlingReleases = 15;
 
     virtual std::span<const MeterInfo> meters() const           { return {}; }
 

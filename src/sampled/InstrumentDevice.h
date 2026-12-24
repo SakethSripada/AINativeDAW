@@ -39,6 +39,7 @@ public:
     void reset() override;
     void setParameter (std::size_t index, float value) override     { values[index] = value; }
     void process (dsp::Block&) override;
+    double settleSeconds() const override                       { return 0; }
     int latencySamples() const override                             { return Engine::blockSize; }
     double tailSeconds() const override;
 

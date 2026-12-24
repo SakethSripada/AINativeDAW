@@ -2,6 +2,7 @@
 
 #include "dsp/core/Simd.h"
 #include <array>
+#include <utility>
 #include <vector>
 
 namespace daw::dsp
@@ -48,6 +49,15 @@ public:
                 sum[j] += x[i + j] * kernel[i + j];
 
         return (sum[0] + sum[1]) + (sum[2] + sum[3]);
+    }
+
+    /** What a position is read with: the weights there, those for a little later right behind them, and how
+        far it lies between the two. For a fraction below one. */
+    std::pair<const float*, float> weightsAt (double fraction, int cutoff = 0) const
+    {
+        const double scaled = fraction * numPhases;
+        const int phase = (int) scaled;
+        return { banks[(std::size_t) cutoff].data() + (std::size_t) phase * numTaps, (float) (scaled - phase) };
     }
 
     /** `center` points at the sample just before the position to read. */

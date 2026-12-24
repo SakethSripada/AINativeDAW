@@ -13,7 +13,7 @@ namespace daw::dsp
 class SincDelayLine
 {
 public:
-    static constexpr int maxRun = 32;
+    static constexpr int maxRun = 32, numTaps = 16;
 
     /** The shortest interpolated delay: a kernel needs samples on both sides. */
     static constexpr double minInterpolatedDelay = 8.0;
@@ -80,6 +80,17 @@ public:
         return table->read (run (older + before) + before, fraction, cutoff);
     }
 
+    /** Where a delay is read, for those who read many at once: numTaps samples, as many weights, and those for
+        a little later behind them, with how far to go from the one to the other. */
+    struct Place { const float* samples; const float* weights; float blend; };
+
+    Place placeOf (double delay) const
+    {
+        const int whole = (int) delay, older = whole + (whole < delay ? 1 : 0);
+        const auto [weights, blend] = table->weightsAt (older - delay);
+        return { run (older + numTaps / 2 - 1), weights, blend };
+    }
+
     /** For any delay down to one sample. Below ten it goes over to four points, which take a little
         off the top octave. */
     float readNear (double delay) const
@@ -103,8 +114,6 @@ public:
     int cutoffFor (double speed) const      { return table->cutoffFor (speed); }
 
 private:
-    static constexpr int numTaps = 16;
-
     void store (std::size_t index, float x)
     {
         data[index] = x;

@@ -27,6 +27,7 @@ public:
 
     int latencySamples() const override                                 { return latency; }
     double tailSeconds() const override                                 { return tail.load (std::memory_order_relaxed); }
+    double settleSeconds() const override;
 
     /** The gain change each band's dynamics are making. */
     std::span<const MeterInfo> meters() const override          { return eq::meterTable(); }
