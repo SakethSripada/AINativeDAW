@@ -2,6 +2,7 @@
 #include "commands/DeviceCommands.h"
 #include "commands/Properties.h"
 #include "devices/DevicePlugin.h"
+#include "modulation/Modulator.h"
 #include "ui/devices/ParameterText.h"
 #include "ui/support/Selection.h"
 #include "ui/theme/Text.h"
@@ -41,7 +42,18 @@ juce::String valueName (const te::Plugin& plugin, const std::string& property)
 
 juce::String automationName (const Project& project, const AutomationKey& key)
 {
-    if (key.ref.kind != Kind::device) return key.property == "vol" ? juce::String ("Level") : key.property == "pan" ? juce::String ("Pan") : fromUtf8 (key.property);
+    if (key.ref.kind == Kind::track || key.ref.kind == Kind::master) return key.property == "vol" ? juce::String ("Level") : key.property == "pan" ? juce::String ("Pan") : fromUtf8 (key.property);
+
+    if (key.ref.kind == Kind::modulator)
+    {
+        const auto* modulator = dynamic_cast<const modulation::Modulator*> (project.modulator (key.ref.number));
+        if (modulator == nullptr) return fromUtf8 (key.property);
+
+        // A macro is its value. Of anything else it is one setting among several.
+        const auto* parameter = modulator->getAutomatableParameterByID (fromUtf8 (key.property)).get();
+        return modulator->type() == modulation::Type::macro || parameter == nullptr ? modulator->getName() : modulator->getName() + ", " + parameter->getParameterName();
+    }
+
     const auto* plugin = project.device (key.ref.number);
     if (plugin == nullptr) return fromUtf8 (key.property);
     if (const auto* send = dynamic_cast<const te::AuxSendPlugin*> (plugin); send != nullptr && key.property == "level") return sendName (project, *send);

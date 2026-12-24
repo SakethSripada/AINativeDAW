@@ -63,6 +63,7 @@ public:
     double getValue() const                 { return value; }
     void setValue (double);                 // for showing the project's value; reports nothing
     const ValueSpec& spec() const           { return details; }
+    void rename (const juce::String&);      // what it is called in hints and for screen readers
     void setMovement (std::optional<Movement> m)        { if (std::exchange (movement, m) != m) repaint(); }
     const std::optional<Movement>& getMovement() const  { return movement; }
     /** A small mark for a value that follows automation in the song. */
@@ -90,6 +91,7 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
     void focusGained (FocusChangeType) override         { repaint(); }
     void focusLost (FocusChangeType) override           { repaint(); }
+    void enablementChanged() override                   { repaint(); }
 
 protected:
     double fraction() const                 { return details.range.convertTo0to1 (value); }

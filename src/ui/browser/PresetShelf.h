@@ -43,6 +43,13 @@ public:
     /** Those that fit, the best first and those that can't be used last. */
     std::vector<int> search (const juce::String& words) const;
 
+    /** For when that finds nothing: those that as many of the words fit as possible. */
+    std::vector<int> closest (const juce::String& words) const;
+
+    /** The one to begin with where none was loaded: for this kind of device if there are any, and in the category
+        that the name of the track asks for, or else the one that has most of them. -1 without any. */
+    int startFor (std::string_view device, const juce::String& track, const std::function<bool (const Entry&)>& isAllowed) const;
+
     /** Where a preset is that was loaded into this kind of device, or -1. */
     int find (std::string_view device, std::string_view name) const;
 
@@ -53,5 +60,7 @@ public:
 private:
     std::vector<Entry> list;
     std::vector<Category> sorted;
+
+    static std::vector<int> sortedByFit (std::vector<std::pair<int, int>>);
 };
 }

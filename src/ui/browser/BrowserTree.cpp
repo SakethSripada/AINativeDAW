@@ -223,17 +223,32 @@ void BrowserTree::listEverything()
 void BrowserTree::listFound()
 {
     // Chips only say something about sounds.
-    if (query.type.empty() && ! query.tempo && ! query.key)
+    const bool isForAll = query.type.empty() && ! query.tempo && ! query.key;
+    if (isForAll)
     {
         const auto words = juce::StringArray::fromTokens (query.words, false);
         addDevices (true, 0, words);
         addDevices (false, 0, words);
         addPlugins (0, words);
-
-        for (int i : shelf.search (query.words)) addPreset (shelf[i], 0);
     }
 
-    for (auto* s : found.sounds) addSound (*s, 0);
+    // The user's own come before the presets that everyone has, unless there are so many that nobody would find those.
+    constexpr std::size_t few = 25;
+    const bool areFirst = found.sounds.size() <= few && found.instead.isEmpty();
+    const auto addSounds = [this] { for (auto* s : found.sounds) addSound (*s, 0); };
+    if (areFirst) addSounds();
+
+    if (isForAll)
+    {
+        const auto presets = shelf.search (query.words);
+        for (int i : presets) addPreset (shelf[i], 0);
+
+        const auto closest = list.empty() && found.sounds.empty() ? shelf.closest (query.words) : std::vector<int>();
+        if (! closest.empty()) list.push_back ({ BrowserRow::Type::heading, {}, "None has all of these words. The closest:" });
+        for (int i : closest) addPreset (shelf[i], 0);
+    }
+
+    if (! areFirst) addSounds();
 }
 
 std::optional<BrowserItem> BrowserTree::itemAt (int number) const

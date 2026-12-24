@@ -1,4 +1,5 @@
 #include "DropGuide.h"
+#include "ui/browser/Placing.h"
 #include "ui/theme/Surface.h"
 
 namespace daw::ui
@@ -42,7 +43,7 @@ bool DropGuide::drop (juce::Point<int> p, const BrowserItems& items)
 {
     const auto found = find (p, items);
     end();
-    return found && workspace.run (found->hint, found->script).has_value();
+    return found && placing::run (workspace, found->hint, found->script);
 }
 
 void DropGuide::paint (juce::Graphics& g)

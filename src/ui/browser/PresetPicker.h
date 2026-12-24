@@ -2,6 +2,7 @@
 
 #include "ui/browser/PresetShelf.h"
 #include "ui/controls/Button.h"
+#include "ui/controls/SearchField.h"
 #include "ui/support/Workspace.h"
 
 namespace daw::ui
@@ -67,7 +68,7 @@ private:
     const int device;
     const PresetShelf shelf;
     std::string deviceType;
-    bool isInstrument = false, isSearching = false;
+    bool isInstrument = false, isSearching = false, isUnheard = false;       // unheard is what a search selected
 
     std::vector<PresetShelf::Category> groups;      // of those that can take the place, "All" first
     std::vector<Row> rows;
@@ -76,7 +77,7 @@ private:
 
     Rows groupRows, presetRows;
     Keys keys { *this };
-    juce::TextEditor search;
+    SearchField search { "Search presets", "Search presets: dark bell, trap kick..." };
     juce::ListBox groupList { "Categories", &groupRows }, presetList { "Presets", &presetRows };
     Button use { "Use this preset", Icon::check, "Use", Button::Face::solid }, save { "Save as preset", Icon::none, "Save as preset..." };
 

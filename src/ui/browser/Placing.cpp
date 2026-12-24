@@ -38,31 +38,29 @@ juce::String addTo (const juce::String& track, const BrowserItem& item, int root
 
 bool makesSound (const BrowserItem& item)           { return item.kind == BrowserItem::Kind::sound || item.isInstrument; }
 
-/** The track plays a sample or a new device from now on, in place of its instrument. */
+/** The track plays a sample or a new device from now on, in place of its instrument. If it has several, that is the
+    first; the others were added to play along. */
 juce::String instrumentOn (const Workspace& w, int track, const juce::String& name, const BrowserItem& item, int root)
 {
     juce::String script;
-    bool isKept = false;
+    int numInstruments = 0;
 
     for (auto* plugin : w.session.project().devicesOn (trackRef (track)))
     {
-        if (! plugin->isSynth()) continue;
+        if (! plugin->isSynth() || ++numInstruments > 1) continue;
         const auto device = toJuce (Ref { Kind::device, Project::numberOf (plugin->state) }.toString());
         const auto* builtIn = dynamic_cast<const devices::DevicePlugin*> (plugin);
 
         // A sampler stays, with what was automated and set around it.
-        if (! isKept && item.kind == BrowserItem::Kind::sound && builtIn != nullptr && builtIn->type() != nullptr && builtIn->type()->id == "sampler")
-        {
-            isKept = true;
-            script << samplerSettings (device, item, root);
-        }
-        else
-        {
-            script << "device.delete(" << device << ")\n";
-        }
+        if (item.kind == BrowserItem::Kind::sound && builtIn != nullptr && builtIn->type() != nullptr && builtIn->type()->id == "sampler")
+            return samplerSettings (device, item, root);
+
+        script << "device.delete(" << device << ")\n";
     }
 
-    return isKept ? script : script + addTo (name, item, root, "added");
+    script << addTo (name, item, root, "added");
+    if (numInstruments > 1) script << "device.move(added, on=" << name << ")\n";       // to where the first one was
+    return script;
 }
 
 double fileSecondsPerBeat (const Workspace& w, const BrowserItem& item, Ticks at)
@@ -211,6 +209,14 @@ std::optional<juce::String> asClips (const Workspace& w, int track, Ticks at, co
     }
 
     return script;
+}
+
+bool run (Workspace& w, const juce::String& label, const juce::String& script)
+{
+    const auto done = w.run (label, script);
+    if (! done) return false;
+    if (const auto made = done->bindings.find ("track1"); made != done->bindings.end()) w.selectTrack (made->second.number);
+    return true;
 }
 
 Ticks clipLength (const Workspace& w, const BrowserItem& item, Ticks at)

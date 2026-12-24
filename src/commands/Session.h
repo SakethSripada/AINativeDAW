@@ -61,13 +61,13 @@ public:
     /** Runs a script as one undo step. If any line fails, none of it applies. */
     Result<Outcome> run (const std::string& script, const ScriptOptions&);
 
-    /** Runs one command with typed arguments. */
+    /** Runs one command with typed arguments. The label is what the history says; without one it is the command's id. */
     template <class Command>
-    Result<typename Command::Out> perform (const typename Command::Args& args, const Author& author = "user")
+    Result<typename Command::Out> perform (const typename Command::Args& args, const Author& author = "user", const std::string& label = std::string (Command::id))
     {
         std::optional<Result<typename Command::Out>> result;
 
-        const auto outcome = transact (std::string (Command::id), author, {}, [&] (Transaction& t) -> Status
+        const auto outcome = transact (label, author, {}, [&] (Transaction& t) -> Status
         {
             result = Command::run (t, args);
             if (! *result) return result->error();

@@ -60,6 +60,18 @@ void Workspace::report (const Error& e)
     onProblem (text.substring (0, 1).toUpperCase() + text.substring (1));
 }
 
+juce::String Workspace::labelFor (std::string_view command)
+{
+    const auto id = toJuce (command);
+    juce::String verb;
+    for (const auto c : id.fromFirstOccurrenceOf (".", false, false))
+    {
+        if (juce::CharacterFunctions::isUpperCase (c)) verb << ' ';
+        verb << juce::String::charToString (juce::CharacterFunctions::toLowerCase (c));
+    }
+    return verb.substring (0, 1).toUpperCase() + verb.substring (1) + " " + id.upToFirstOccurrenceOf (".", false, false);
+}
+
 void Workspace::setProperty (Ref ref, std::string_view name, const juce::String& value)
 {
     if (const auto status = session.setProperty (ref, name, value.toStdString()); ! status) report (status.error());

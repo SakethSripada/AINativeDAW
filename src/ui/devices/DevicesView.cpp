@@ -25,7 +25,7 @@ DevicesView::DevicesView (Workspace& w) : workspace (w), pane (w, *this)
         if (viewport.getLocalBounds().contains (here)) viewport.autoScroll (here.x, here.y, 40, 12);
     };
 
-    workspace.onShowModulator = [this] (int modulator)
+    workspace.onShowModulator = [this] (int modulator, const std::optional<AutomationKey>& moved)
     {
         const auto* m = findModulator (workspace, modulator);
         if (m == nullptr) return;
@@ -33,7 +33,15 @@ DevicesView::DevicesView (Workspace& w) : workspace (w), pane (w, *this)
         const int channel = home.kind == Kind::master ? masterChannel : home.number;
         if (workspace.selection.track() != channel) workspace.selectTrack (channel);
         if (workspace.onOpenEditor) workspace.onOpenEditor (Editor::devices);
+
+        // The control that was just connected stays where the pointer is, although the modulator opens in front of it.
+        const auto* control = moved ? controlFor (*moved) : nullptr;
+        const auto xOf = [this] (const juce::Component& c) { return getLocalPoint (&c, juce::Point<int>()).x; };
+        const int before = control != nullptr ? xOf (*control) : 0;
         pane.choose (modulator);
+        if (control == nullptr) return;
+        viewport.setViewPosition (juce::jmax (0, viewport.getViewPositionX() + xOf (*control) - before), viewport.getViewPositionY());
+        bringIntoView (chain.getLocalArea (control, control->getLocalBounds()));
     };
 
     workspace.addListener (this);
@@ -145,9 +153,9 @@ void DevicesView::frame (double)
 //==============================================================================
 void DevicesView::resized()
 {
+    const auto seen = viewport.getViewPosition();
     auto area = getLocalBounds();
     if (pane.isVisible()) area.removeFromLeft (padding + pane.widthFor (getWidth()) + (panels.empty() ? 0 : between - padding));
-    viewport.setBounds (area);
     empty.setBounds (area);
 
     int width = padding;
@@ -159,7 +167,13 @@ void DevicesView::resized()
     const bool isTall = getHeight() < least + (width > area.getWidth() ? bar : 0);
     const bool isWide = width > area.getWidth() - (isTall ? bar : 0);
     const int height = juce::jmax (least, getHeight() - (isWide ? bar : 0));
-    chain.setSize (juce::jmax (width, area.getWidth() - (isTall ? bar : 0)), height);
+    const juce::Rectangle<int> room (area.getWidth() - (isTall ? bar : 0), getHeight() - (isWide ? bar : 0));
+    width = juce::jmax (width, room.getWidth());
+
+    // The viewport shows bars for whatever lies outside of it, so the chain gets its size and a place that suits
+    // it at once. A shorter one that was scrolled would otherwise bring bars that nothing needs.
+    viewport.setBounds (area);
+    chain.setBounds (-juce::jlimit (0, width - room.getWidth(), seen.x), -juce::jlimit (0, juce::jmax (0, height - room.getHeight()), seen.y), width, height);
 
     int x = padding;
     for (auto& p : panels)
@@ -185,13 +199,31 @@ void DevicesView::visibilityChanged()
     if (isVisible()) showDevice (workspace.selection.device());
 }
 
+/** The one that is shown for a value, if there is any. */
+const juce::Component* DevicesView::controlFor (const AutomationKey& key)
+{
+    const std::function<juce::Component* (juce::Component&)> find = [&] (juce::Component& c) -> juce::Component*
+    {
+        if (const auto* target = dynamic_cast<const ModulationTarget*> (&c); target != nullptr && target->modulationKey() == key) return &c;
+        for (auto* child : c.getChildren()) if (child->isVisible()) if (auto* found = find (*child)) return found;
+        return nullptr;
+    };
+
+    return find (chain);
+}
+
+/** Scrolls no further than it has to. An area that is too wide shows its start. */
+void DevicesView::bringIntoView (juce::Rectangle<int> area)
+{
+    const auto view = viewport.getViewArea();
+    if (area.getX() < view.getX() || area.getWidth() > view.getWidth()) viewport.setViewPosition (juce::jmax (0, area.getX() - padding), view.getY());
+    else if (area.getRight() > view.getRight())                         viewport.setViewPosition (area.getRight() + padding - view.getWidth(), view.getY());
+}
+
 void DevicesView::showDevice (int device)
 {
     const auto* p = panel (device);
-    if (p == nullptr || p->isMouseButtonDown (true)) return;
-    const auto view = viewport.getViewArea();
-    if (p->getX() < view.getX() || p->getWidth() > view.getWidth()) viewport.setViewPosition (juce::jmax (0, p->getX() - padding), view.getY());
-    else if (p->getRight() > view.getRight())                       viewport.setViewPosition (p->getRight() + padding - view.getWidth(), view.getY());
+    if (p != nullptr && ! p->isMouseButtonDown (true)) bringIntoView (p->getBounds());
 }
 
 /** A plain wheel moves along the chain, unless the chain is cut off below. */
@@ -276,7 +308,7 @@ bool DevicesView::stepBack()
 {
     if (dragged != 0)
     {
-        dragged = 0;
+        if (auto* p = panel (std::exchange (dragged, 0))) p->cancelDrag();
         setInsertion (-1);
         return true;
     }

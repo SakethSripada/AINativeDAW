@@ -1,5 +1,6 @@
 #include "PreviewStrip.h"
 #include "commands/PresetAudition.h"
+#include "library/PresetWords.h"
 #include "ui/theme/Surface.h"
 
 namespace daw::ui
@@ -66,8 +67,9 @@ PreviewStrip::PreviewStrip (Workspace& w, SoundPlayer& p, Settings& s)
 
 PreviewStrip::~PreviewStrip()       { workspace.clock.remove (*this); }
 
-void PreviewStrip::audition (const BrowserItem& item, std::shared_ptr<const presets::Preset> chosen)
+void PreviewStrip::audition (const BrowserItem& item, std::shared_ptr<const presets::Preset> chosen, const juce::String& whyMissing)
 {
+    missing = whyMissing;
     shown = item;
     shown->isSynced = settings.isSynced;
     preset = std::move (chosen);
@@ -79,7 +81,12 @@ void PreviewStrip::audition (const BrowserItem& item, std::shared_ptr<const pres
 
 void PreviewStrip::start()
 {
-    if (preset != nullptr) player.play (requestFor (preset));
+    if (missing.isNotEmpty())
+    {
+        player.stop();
+        workspace.report ({ missing.toStdString() });
+    }
+    else if (preset != nullptr) player.play (requestFor (preset));
     else if (shown) player.play (requestFor (workspace, *shown, settings.isSynced, juce::Time::getMillisecondCounterHiRes()));
 }
 
@@ -127,7 +134,7 @@ void PreviewStrip::paint (juce::Graphics& g)
     if (preset != nullptr)
     {
         juce::StringArray words;
-        for (auto* list : { &preset->characters, &preset->genres }) for (auto& w : *list) words.addIfNotAlreadyThere (toJuce (w));
+        for (auto* list : { &preset->characters, &preset->genres }) for (auto& w : *list) words.addIfNotAlreadyThere (toJuce (presets::shownWord (w)));
         g.setColour (colour::text2);
         const auto lines = wrapText (words.joinIntoString (", "), TextStyle::small, wave.getWidth() - 16, 3);
         for (int i = 0; i < lines.size(); ++i) drawText (g, lines[i], TextStyle::small, wave.reduced (8, 5).withHeight (15).translated (0, i * 15));

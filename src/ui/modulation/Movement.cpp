@@ -1,4 +1,5 @@
 #include "Movement.h"
+#include "modulation/Curve.h"
 
 namespace daw::ui
 {
@@ -8,13 +9,23 @@ bool isMoved (const te::AutomatableParameter* p)    { return p != nullptr && p->
 
 juce::Range<float> reachOf (const modulation::Modulator& m)
 {
-    const auto isUpward = [&] (std::size_t polarity) { return m.parameters()[polarity]->getCurrentExplicitValue() > 0.5f; };
+    const auto isOn = [&] (std::size_t setting) { return m.parameters()[setting]->getCurrentExplicitValue() > 0.5f; };
 
     switch (m.type())
     {
-        case Type::lfo:     return { isUpward (modulation::LfoParameter::polarity) ? 0.0f : -1.0f, 1.0f };
-        case Type::random:  return { isUpward (modulation::RandomParameter::polarity) ? 0.0f : -1.0f, 1.0f };
-        case Type::steps:   return { -1.0f, 1.0f };
+        case Type::lfo:     return { isOn (modulation::LfoParameter::polarity) ? 0.0f : -1.0f, 1.0f };
+        case Type::random:  return { isOn (modulation::RandomParameter::polarity) ? 0.0f : -1.0f, 1.0f };
+        case Type::steps:
+        {
+            const auto steps = modulation::parseSteps (m.state[ids::modulatorValues].toString().toStdString());
+            if (! steps) return { 0.0f, 0.0f };                 // a new one has none, and moves nothing
+            const auto [low, high] = std::ranges::minmax (*steps);
+
+            // Until the first note, one that starts with the notes stands at 0.
+            const auto reach = juce::Range<float> (low, high);
+            return isOn (modulation::StepsParameter::start) ? reach.getUnionWith (0.0f) : reach;
+        }
+
         case Type::envelope: case Type::follower: case Type::notes: case Type::macro: break;
     }
 

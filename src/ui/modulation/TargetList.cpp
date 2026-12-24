@@ -30,7 +30,7 @@ public:
         for (auto* c : std::initializer_list<juce::Component*> { &amount, &curve, &remove }) addAndMakeVisible (c);
         amount.setTooltip ("How far it moves, as a share of the whole knob.");
         curve.setTooltip ("Above 0 it starts slowly, below 0 fast.");
-        remove.onClick = [this] { workspace.perform<commands::ModClear> ({ { modulator }, commands::PropertyRef { key.ref, key.property } }); };
+        remove.onClick = [this] { stopMoving (workspace, modulator, key); };
 
         follow (amount, [this] (double v) { route (v, curve.getValue()); });
         follow (curve, [this] (double v) { route (amount.getValue(), v); });

@@ -2,6 +2,7 @@
 
 #include "ui/devices/DeviceView.h"
 #include "ui/modulation/TargetList.h"
+#include "ui/support/HeldDrag.h"
 
 namespace daw::ui
 {
@@ -31,6 +32,7 @@ public:
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;
     void resized() override;
+    void mouseDown (const juce::MouseEvent&) override       { drag.press(); }
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
@@ -46,6 +48,7 @@ private:
     TargetList list;
     Segmented page { "What to show", { { Icon::none, "Settings", "Its settings" }, { Icon::none, "Moves", "What it moves" } } };
     Button menu { "Menu", Icon::ellipsis }, close { "Close", Icon::cross };
-    bool isMacro = false, isNarrow = false, isDragging = false;
+    bool isMacro = false, isNarrow = false;
+    HeldDrag drag;                          // of the header
 };
 }

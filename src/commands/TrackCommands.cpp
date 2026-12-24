@@ -290,7 +290,7 @@ namespace
 void addChannelProperties (Registry& r, Kind kind)
 {
     r.add (automatable (numberProperty (kind, "vol", "Fader level", { -100, 6, Unit::decibels },
-        [] (const Project& p, Ref ref) { auto* v = p.volumeOf (ref); return v != nullptr ? (double) v->getVolumeDb() : 0.0; },
+        [] (const Project& p, Ref ref) { auto* v = p.volumeOf (ref); return v != nullptr ? Project::levelOf (*v) : 0.0; },
         [] (Transaction& t, Ref ref, double value)
         {
             if (auto* v = t.project.volumeOf (ref))
@@ -299,7 +299,7 @@ void addChannelProperties (Registry& r, Kind kind)
         [] (const Project& p, Ref ref) { auto* v = p.volumeOf (ref); return v != nullptr ? v->volParam.get() : nullptr; }, faderDecibels, faderPosition));
 
     r.add (automatable (numberProperty (kind, "pan", "Left (-100) to right (100)", { -100, 100 },
-        [] (const Project& p, Ref ref) { auto* v = p.volumeOf (ref); return v != nullptr ? (double) v->getPan() * 100.0 : 0.0; },
+        [] (const Project& p, Ref ref) { auto* v = p.volumeOf (ref); return v != nullptr ? Project::panOf (*v) * 100.0 : 0.0; },
         [] (Transaction& t, Ref ref, double value)
         {
             if (auto* v = t.project.volumeOf (ref))

@@ -34,6 +34,7 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     dock.onStateChanged = [this] { dockChanged(); };
 
     workspace.onProblem = [this] (juce::String text) { hints.say (text); };
+    workspace.onDone = [this] (juce::String text) { hints.say (text, false); };
     workspace.onOpenEditor = [this] (Editor e) { dock.show (e); focus (dock.currentPane()); };
     workspace.onReveal = [this] (TimeRange range) { arrangement.reveal (range); };
     workspace.onShowAutomation = [this] (AutomationKey key) { arrangement.showAutomation (key); };

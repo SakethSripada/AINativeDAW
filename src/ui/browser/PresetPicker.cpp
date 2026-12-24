@@ -1,9 +1,9 @@
 #include "PresetPicker.h"
+#include "base/Text.h"
 #include "commands/PresetCommands.h"
 #include "library/PresetWords.h"
 #include "ui/browser/Placing.h"
 #include "ui/devices/DeviceActions.h"
-#include "ui/support/Prompt.h"
 #include "ui/theme/Surface.h"
 
 namespace daw::ui
@@ -26,7 +26,9 @@ bool usePreset (Workspace& w, int device, const PresetShelf::Entry& e)
     item.device = e.preset.device;
     item.isInstrument = e.isInstrument;
     auto script = placing::intoDevice (w, device, { item });
-    if (! script) script = placing::onTrack (w, w.scene.channelOf (device), { item });
+    if (! script && e.isInstrument)
+        script = "preset.use(" + toJuce (trackRef (w.scene.channelOf (device)).toString()) + ", " + toJuce (quoteText (e.preset.name)) + ", device=" + toJuce (e.preset.device)
+                    + ", instead=" + toJuce (deviceRef (device).toString()) + ")";
     return script && w.run ("Load " + e.name, *script).has_value();
 }
 
@@ -37,11 +39,6 @@ PresetPicker::PresetPicker (Workspace& w, int d) : workspace (w), device (d)
     const auto* plugin = workspace.session.project().device (device);
     isInstrument = plugin != nullptr && const_cast<te::Plugin*> (plugin)->isSynth();
 
-    search.setFont (fontFor (TextStyle::body));
-    search.setTextToShowWhenEmpty ("Search presets: dark bell, trap kick...", colour::text3);
-    search.setTitle ("Search presets");
-    search.setIndents (7, 0);
-    search.setJustification (juce::Justification::centredLeft);
     search.onTextChange = [this] { searchChanged(); };
     search.onReturnKey = [this] { useSelected(); };
     search.onEscapeKey = [this] { if (onClose) onClose(); };
@@ -74,9 +71,11 @@ PresetPicker::PresetPicker (Workspace& w, int d) : workspace (w), device (d)
     makeGroups();
     setSize (540, 440);
 
-    // It opens at the preset that is loaded.
+    // It opens at the preset that is loaded, or where one for this device would be.
     const int now = plugin != nullptr ? shelf.find (deviceType, plugin->state[ids::presetName].toString().toStdString()) : -1;
-    const auto home = now >= 0 ? presets::categoryOf (shelf[now].preset) : std::string();
+    const auto* track = workspace.scene.track (workspace.scene.channelOf (device));
+    const int start = now >= 0 || ! isInstrument ? now : shelf.startFor (deviceType, track != nullptr ? track->name : juce::String(), [this] (auto& e) { return canTakePlace (e); });
+    const auto home = start >= 0 ? presets::categoryOf (shelf[start].preset) : std::string();
     chooseCategory (std::ranges::any_of (groups, [&] (auto& g) { return g.id == home; }) ? home : groups.front().id);
     select (now);
 }
@@ -156,14 +155,19 @@ void PresetPicker::update()
     else
     {
         const auto inGroup = group.all();
-        for (int i : shelf.search (query)) if (std::ranges::count (inGroup, i) > 0) rows.push_back ({ i });
+        const auto add = [&] (const std::vector<int>& found) { for (int i : found) if (std::ranges::count (inGroup, i) > 0) rows.push_back ({ i }); };
+        add (shelf.search (query));
+        if (rows.empty()) add (shelf.closest (query));
+        if (! rows.empty() && presets::fit (shelf[rows.front().entry].preset, query.toStdString()) == 0) rows.insert (rows.begin(), { -1, "None has all of these words. The closest:" });
     }
+
+    isUnheard = false;
 
     presetList.setVisible (! rows.empty());
     presetList.updateContent();
     presetList.deselectAllRows();
     presetList.setVerticalPosition (0);
-    if (! search.isEmpty()) for (std::size_t i = 0; i < rows.size(); ++i) if (rows[i].entry >= 0) { presetList.selectRow ((int) i); break; }
+    if (! search.isEmpty()) for (std::size_t i = 0; i < rows.size(); ++i) if (rows[i].entry >= 0) { presetList.selectRow ((int) i); isUnheard = true; break; }
     updateChips();
     presetList.repaint();
     repaint();
@@ -187,7 +191,7 @@ void PresetPicker::updateChips()
     int x = inset;
     const auto add = [&] (const std::string& word, bool isOn)
     {
-        auto chip = std::make_unique<Button> (toJuce (word), Icon::none, toJuce (word), Button::Face::solid);
+        auto chip = std::make_unique<Button> (toJuce (presets::shownWord (word)), Icon::none, toJuce (presets::shownWord (word)), Button::Face::solid);
         const int width = chip->idealWidth() - 4;
         if (x + width > getWidth() - inset) return;
         chip->setToggleState (isOn, juce::dontSendNotification);
@@ -245,12 +249,16 @@ void PresetPicker::play (int row)
     if (row < 0 || row >= (int) rows.size() || rows[(std::size_t) row].entry < 0) return;
     const auto& e = shelf[rows[(std::size_t) row].entry];
     presetList.selectRow (row);
+    isUnheard = false;
     repaint();
     if (workspace.onAudition) workspace.onAudition (e.missing.isEmpty() ? &e.preset : nullptr);
 }
 
 void PresetPicker::step (int by)
 {
+    // What a search selected hasn't been heard, so the first key down plays that.
+    if (isUnheard && by > 0) return play (presetList.getSelectedRow());
+
     int row = presetList.getSelectedRow() + by;
     while (row >= 0 && row < (int) rows.size() && rows[(std::size_t) row].entry < 0) row += by;
     if (row >= 0) play (row);
@@ -347,7 +355,7 @@ void showPresetPicker (Workspace& w, int device, juce::Component& below)
     picker->onSave = [&w, device, close, safe = juce::Component::SafePointer (&below)]
     {
         close();
-        if (safe != nullptr) askForText (*safe, "Name of the preset", {}, [&w, device] (juce::String name) { savePreset (w, device, name); });
+        if (safe != nullptr) askToSavePreset (w, device, *safe);
     };
 
     auto* window = below.getTopLevelComponent();

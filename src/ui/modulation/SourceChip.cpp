@@ -14,22 +14,22 @@ void SourceChip::setLevel (float l)
 
 void SourceChip::mouseDown (const juce::MouseEvent& e)
 {
+    drag.press();
     if (e.mods.isPopupMenu() && onMenu) onMenu();
 }
 
 void SourceChip::mouseDrag (const juce::MouseEvent& e)
 {
     if (e.mods.isPopupMenu() || ! onDrag) return;
-    if (! isDragging && e.getDistanceFromDragStart() < size::dragThreshold) return;
-    isDragging = true;
-    onDrag (e.getScreenPosition());
+    if (drag.move (e.getDistanceFromDragStart() >= size::dragThreshold)) onDrag (e.getScreenPosition());
 }
 
 /** Chooses only now, because what opens then would move the knobs from under a drag. */
 void SourceChip::mouseUp (const juce::MouseEvent& e)
 {
-    if (std::exchange (isDragging, false)) { if (onDrop) onDrop(); }
-    else if (! e.mods.isPopupMenu() && onChoose) onChoose();
+    const auto end = drag.release();
+    if (end == HeldDrag::End::drop && onDrop) onDrop();
+    if (end == HeldDrag::End::click && ! e.mods.isPopupMenu() && onChoose) onChoose();
 }
 
 void SourceChip::paint (juce::Graphics& g)

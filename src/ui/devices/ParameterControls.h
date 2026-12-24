@@ -82,7 +82,7 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override                     { dropdown.setBounds (getLocalBounds().withTrimmedLeft (labelWidth)); }
-    void enablementChanged() override           { dropdown.setEnabled (isEnabled()); }
+    void enablementChanged() override           { dropdown.setEnabled (isEnabled()); repaint(); }
 
 private:
     Dropdown dropdown;

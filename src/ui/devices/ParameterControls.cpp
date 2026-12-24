@@ -34,7 +34,7 @@ juce::PopupMenu parameterMenu (ShownDevice& device, int index, std::function<voi
 void connect (ValueControl& control, ShownDevice& device, int index)
 {
     const auto id = std::string (device.info (index).id);
-    control.onBegin = [&device, name = control.spec().name] { device.begin (name); };
+    control.onBegin = [&device, &control] { device.begin (control.spec().name); };
     control.onChange = [&device, id] (double v) { device.change ({ { id, v } }); };
     control.onEnd = [&device] (bool shouldKeep) { device.end (shouldKeep); };
 }

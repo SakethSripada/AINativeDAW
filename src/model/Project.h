@@ -61,6 +61,11 @@ public:
     te::VolumeAndPanPlugin* volumeOf (Ref) const;
     te::PluginList* deviceListOf (Ref) const;
 
+    /** Where a fader was set, in decibels, and its pan from -1 to 1. What a modulator or a curve makes of
+        them at the moment isn't something the user chose, and must not be written back. */
+    static double levelOf (const te::VolumeAndPanPlugin& fader)     { return te::volumeFaderPositionToDB (fader.volParam->getCurrentExplicitValue()); }
+    static double panOf (const te::VolumeAndPanPlugin& fader)       { return fader.panParam->getCurrentExplicitValue(); }
+
     /** Devices the user put there, without the fader and meter that every track has. */
     std::vector<te::Plugin*> devicesOn (Ref) const;
 

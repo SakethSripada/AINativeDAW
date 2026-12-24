@@ -26,7 +26,7 @@ public:
     std::function<void (BrowserItem)> onDrag;           // a part is being dragged away
 
     /** Shows and plays a sound, or a preset if one is given. */
-    void audition (const BrowserItem&, std::shared_ptr<const presets::Preset> = {});
+    void audition (const BrowserItem&, std::shared_ptr<const presets::Preset> = {}, const juce::String& whyMissing = {});
 
     /** The sound with the part that is chosen, or nothing. */
     const std::optional<BrowserItem>& item() const      { return shown; }
@@ -47,6 +47,7 @@ private:
     Waveforms waveforms;
     std::optional<BrowserItem> shown;
     std::shared_ptr<const presets::Preset> preset;      // what is shown, if it isn't a file
+    juce::String missing;                               // why that can't be heard, or empty
     Button play { "Play preview", Icon::play, {}, Button::Face::solid }, sync { "Sync", Icon::none, "Sync" };
     Knob volume;
     juce::Rectangle<int> wave;

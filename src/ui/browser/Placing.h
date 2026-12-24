@@ -28,6 +28,10 @@ std::optional<juce::String> onNewTracks (const Workspace&, const BrowserItems&, 
     anything else among the items, or the track is a group. */
 std::optional<juce::String> asClips (const Workspace&, int track, Ticks at, const BrowserItems&);
 
+/** Runs one of these as one undo step, and selects the first track it made, so that what is chosen next goes there.
+    False if it couldn't be done. */
+bool run (Workspace&, const juce::String& label, const juce::String& script);
+
 /** How long the clip of a sound will be, as far as that is known, or 0. */
 Ticks clipLength (const Workspace&, const BrowserItem&, Ticks at);
 }

@@ -4,6 +4,7 @@
 #include "devices/Catalog.h"
 #include "library/Presets.h"
 #include "ui/support/Actions.h"
+#include "ui/support/Prompt.h"
 #include "ui/theme/Icons.h"
 
 namespace daw::ui
@@ -123,14 +124,19 @@ void showDeviceMenu (Workspace& w, int device)
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
 }
 
-void savePreset (Workspace& w, int device, const juce::String& name)
+void savePreset (Workspace& w, int device, const juce::String& name, std::function<void()> onFailed)
 {
     // Whoever saves a sound means all of it, also the note effects before the instrument.
     if (auto* plugin = w.session.project().device (device); plugin != nullptr && plugin->isSynth())
         device = commands::devicesOfPreset (w.session.project(), { device }).front().number;
     const auto* d = w.scene.device (device);
     if (d == nullptr) return;
-    const auto save = [safe = juce::WeakReference (&w), device, name] { if (safe != nullptr) safe->perform<commands::PresetSave> ({ { DeviceRef { device } }, name.toStdString() }); };
+    const auto save = [safe = juce::WeakReference (&w), device, name, onFailed = std::move (onFailed)]
+    {
+        if (safe == nullptr) return;
+        if (! safe->perform<commands::PresetSave> ({ { DeviceRef { device } }, name.toStdString() }, "Save preset " + name)) { if (onFailed) onFailed(); }
+        else if (safe->onDone) safe->onDone ("Saved the preset " + name);
+    };
 
     const auto all = presets::all();
     const bool isTaken = std::any_of (all.begin(), all.end(), [&] (auto& p) { return p.device == d->type && ! p.isFactory && toJuce (p.name).equalsIgnoreCase (name); });
@@ -144,6 +150,18 @@ void savePreset (Workspace& w, int device, const juce::String& name)
         .withButton ("Replace", 1)
         .withButton ("Cancel", 0);
     juce::AlertWindow::showAsync (options, [save] (int button) { if (button == 1) save(); });
+}
+
+void askToSavePreset (Workspace& w, int device, juce::Component& owner, const juce::String& name)
+{
+    askForText (owner, "Name of the preset", name, [&w, device, safe = juce::Component::SafePointer (&owner)] (juce::String typed)
+    {
+        savePreset (w, device, typed, [&w, device, safe, typed]
+        {
+            // Once the box that is open now has gone.
+            juce::MessageManager::callAsync ([&w, device, safe, typed] { if (safe != nullptr) askToSavePreset (w, device, *safe, typed); });
+        });
+    });
 }
 
 juce::String displayName (const DeviceItem& d)      { return d.isBroken ? "[" + d.name + "]" : d.name; }

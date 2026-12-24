@@ -42,7 +42,10 @@ float positionOf (const te::AutomatableParameter& p)    { return p.valueRange.co
 
 int numberOf (const Modulator& m)   { return Project::numberOf (m.state); }
 
-void show (Workspace& w, int modulator)     { if (w.onShowModulator) w.onShowModulator (modulator); }
+void show (Workspace& w, int modulator, const std::optional<AutomationKey>& moved = {})
+{
+    if (w.onShowModulator) w.onShowModulator (modulator, moved);
+}
 }
 
 Modulator* findModulator (const Workspace& w, int number)   { return dynamic_cast<Modulator*> (w.session.project().modulator (number)); }
@@ -76,7 +79,7 @@ void addModulator (Workspace& w, int channel, Type type, const std::optional<Aut
             script << "\nmod.route(m, " << nameFor (*target) << ", " << amountFor (positionOf (*p), goesBothWays (type)) << "%)";
 
     if (const auto done = w.run ("Add " + toJuce (info.name), script))
-        if (const auto made = done->bindings.find ("m"); made != done->bindings.end()) show (w, made->second.number);
+        if (const auto made = done->bindings.find ("m"); made != done->bindings.end()) show (w, made->second.number, target);
 }
 
 void addTypes (juce::PopupMenu& menu, std::function<void (Type)> choose)
@@ -104,10 +107,16 @@ void routeTo (Workspace& w, int number, const AutomationKey& key)
     if (commands::assignmentOf (*p, *m) == nullptr)
     {
         commands::ModRoute::Args args { { number }, { key.ref, key.property }, firstAmount (w, *m, key), {}, 0, 0 };
-        if (! w.perform<commands::ModRoute> (args)) return;
+        if (! w.perform<commands::ModRoute> (args, "Move " + automationName (w.session.project(), key) + " with " + m->getName())) return;
     }
 
-    show (w, number);
+    show (w, number, key);
+}
+
+void stopMoving (Workspace& w, int number, const AutomationKey& key)
+{
+    if (const auto* m = findModulator (w, number))
+        w.perform<commands::ModClear> ({ { number }, commands::PropertyRef { key.ref, key.property } }, "Stop " + m->getName() + " moving " + automationName (w.session.project(), key));
 }
 
 void addMovementTo (juce::PopupMenu& menu, Workspace& w, const AutomationKey& key)
@@ -130,8 +139,8 @@ void addMovementTo (juce::PopupMenu& menu, Workspace& w, const AutomationKey& ke
     for (auto& m : modulation::modulatorsOf (*p))
     {
         juce::PopupMenu one;
-        one.addItem ("Show", [&w, number = numberOf (*m)] { show (w, number); });
-        one.addItem ("Remove", [&w, key, number = numberOf (*m)] { w.perform<commands::ModClear> ({ { number }, commands::PropertyRef { key.ref, key.property } }); });
+        one.addItem ("Show", [&w, key, number = numberOf (*m)] { show (w, number, key); });
+        one.addItem ("Remove", [&w, key, number = numberOf (*m)] { stopMoving (w, number, key); });
         menu.addSubMenu ("Moved by " + m->getName(), one);
     }
 }
@@ -144,10 +153,13 @@ void renameModulator (Workspace& w, int number, juce::Component& owner)
 
 void showModulatorMenu (Workspace& w, int number, juce::Component& owner)
 {
+    const auto* m = findModulator (w, number);
+    if (m == nullptr) return;
+    const auto name = m->getName();
     juce::PopupMenu menu;
     menu.addItem ("Rename...", [&w, number, safe = juce::Component::SafePointer (&owner)] { if (safe != nullptr) renameModulator (w, number, *safe); });
-    menu.addItem ("Stop moving anything", [&w, number] { w.perform<commands::ModClear> ({ { number }, {} }); });
-    menu.addItem ("Delete", [&w, number] { w.perform<commands::ModDelete> ({ { { number } } }); });
+    menu.addItem ("Stop moving anything", [&w, number, name] { w.perform<commands::ModClear> ({ { number }, {} }, "Stop " + name + " moving anything"); });
+    menu.addItem ("Delete", [&w, number, name] { w.perform<commands::ModDelete> ({ { { number } } }, "Delete " + name); });
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
 }
 

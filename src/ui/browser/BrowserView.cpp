@@ -38,17 +38,11 @@ BrowserView::BrowserView (Workspace& w, Host h)
     setOpaque (true);
     setTitle ("Browser");
 
-    search.setFont (fontFor (TextStyle::body));
-    search.setTextToShowWhenEmpty ("Search sounds, devices, files", colour::text3);
-    search.setTitle ("Search the browser");
-    search.setIndents (26, 5);
+    search.setIndents (26, 0);
     search.onTextChange = [this] { queryChanged(); };
     search.onEscapeKey = [this] { if (! stepBack()) list.grabKeyboardFocus(); };
-    search.onReturnKey = [this]
-    {
-        list.grabKeyboardFocus();
-        for (int i = 0; i < getNumRows(); ++i) if (tree.itemAt (i)) return list.selectRow (i);
-    };
+    search.onReturnKey = [this] { hearFirst(); };
+    search.addKeyListener (&searchKeys);
 
     list.setRowHeight (rowHeight);
     list.setColour (juce::ListBox::backgroundColourId, colour::panel);
@@ -300,7 +294,8 @@ void BrowserView::paintListBoxItem (int number, juce::Graphics& g, int width, in
     if (row.detail.isNotEmpty())
     {
         g.setColour (isSelected ? colour::text2 : colour::text3);
-        drawText (g, row.detail, TextStyle::small, area.removeFromRight ((int) std::ceil (textWidth (row.detail, TextStyle::small)) + 2), juce::Justification::centredRight);
+        const int width = juce::jmin (area.getWidth() / 2 - 8, (int) std::ceil (textWidth (row.detail, TextStyle::small)) + 2);     // the name matters more
+        drawText (g, row.detail, TextStyle::small, area.removeFromRight (width), juce::Justification::centredRight);
         area.removeFromRight (6);
     }
 
@@ -332,7 +327,21 @@ juce::String BrowserView::getNameForRow (int number)
     return number >= 0 && number < getNumRows() ? tree.rows()[(std::size_t) number].text : juce::String();
 }
 
+bool BrowserView::pressInSearch (const juce::KeyPress& key)
+{
+    if (key != juce::KeyPress::downKey) return false;
+    hearFirst();
+    return true;
+}
+
 //==============================================================================
+/** From the search field to what was found. */
+void BrowserView::hearFirst()
+{
+    list.grabKeyboardFocus();
+    for (int i = 0; i < getNumRows(); ++i) if (tree.itemAt (i)) return list.selectRow (i);
+}
+
 void BrowserView::open (int number)
 {
     const auto row = tree.rows()[(std::size_t) number];
@@ -381,7 +390,7 @@ bool BrowserView::hear (int row)
     const auto item = tree.itemAt (row);
     if (! item || item->kind == BrowserItem::Kind::device) return false;
     const auto* entry = tree.rows()[(std::size_t) row].preset;
-    preview.audition (*item, entry != nullptr ? std::make_shared<const presets::Preset> (entry->preset) : nullptr);
+    preview.audition (*item, entry != nullptr ? std::make_shared<const presets::Preset> (entry->preset) : nullptr, entry != nullptr ? entry->missing : juce::String());
     return true;
 }
 
@@ -438,6 +447,9 @@ void BrowserView::place (int row)
     const auto item = itemAt (row);
     if (! item) return;
     preview.stop();
+    if (const auto* entry = tree.rows()[(std::size_t) row].preset; entry != nullptr && entry->missing.isNotEmpty())
+        return workspace.report ({ entry->missing.toStdString() });
+
     const int track = workspace.selection.track();
     const auto* t = workspace.scene.track (track);
     const bool isLoop = item->kind == BrowserItem::Kind::sound && item->facts.isLoop;
@@ -445,7 +457,7 @@ void BrowserView::place (int row)
     const auto script = isLoop ? placing::asClips (workspace, t != nullptr && ! t->isGroup ? track : 0, at, { *item })
                       : t != nullptr ? placing::onTrack (workspace, track, { *item }) : placing::onNewTracks (workspace, { *item });
 
-    if (script) workspace.run ("Add " + item->name, *script);
+    if (script) placing::run (workspace, "Add " + item->name, *script);
     else        workspace.report ({ "choose a track for the effect first" });
 }
 

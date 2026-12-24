@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/controls/Button.h"
+#include "ui/support/HeldDrag.h"
 
 namespace daw::ui
 {
@@ -27,6 +28,9 @@ public:
     /** Where the source is now, from 0 to 1, for one that shows it as a bar along the bottom. */
     void setLevel (float);
 
+    /** The drag is off, although the button may still be held. */
+    void cancelDrag()                       { drag.cancel(); }
+
     int idealWidth() const;
 
     void paint (juce::Graphics&) override;
@@ -40,7 +44,8 @@ public:
 private:
     juce::String label;
     juce::Colour tint;
-    bool isChosen = false, isDragging = false;
+    bool isChosen = false;
+    HeldDrag drag;
     int count = 0;                          // of things it moves
     std::optional<int> level;               // in pixels
 

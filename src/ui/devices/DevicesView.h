@@ -75,6 +75,8 @@ private:
     void update();
     void placePane();
     void showDevice (int device);
+    void bringIntoView (juce::Rectangle<int> areaOfChain);
+    const juce::Component* controlFor (const AutomationKey&);
     void drag (int device, juce::Point<int> screenPosition);
     void drop (juce::ModifierKeys);
     int insertionAt (int x) const;          // in the chain

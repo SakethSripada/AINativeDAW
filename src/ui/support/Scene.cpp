@@ -163,7 +163,7 @@ void Scene::readTracks()
     std::set<int> receiving;
     trackItems.clear();
     trackPlaces.clear();
-    if (auto* v = project.volumeOf ({ Kind::master, 0 })) masterLevel = v->getVolumeDb();
+    if (auto* v = project.volumeOf ({ Kind::master, 0 })) masterLevel = Project::levelOf (*v);
     bool isAnythingSoloed = false;
 
     for (auto* t : project.tracks())
@@ -185,8 +185,8 @@ void Scene::readTracks()
 
         if (auto* v = fader)
         {
-            item.volume = v->getVolumeDb();
-            item.pan = v->getPan() * 100.0;
+            item.volume = Project::levelOf (*v);
+            item.pan = Project::panOf (*v) * 100.0;
         }
 
         const auto plugins = t->pluginList.getPlugins();

@@ -56,7 +56,7 @@ TEST_CASE_METHOD (Fixture, "loops are refused by name", "[modulation]")
     addBass();
     run ("a = mod.add(t1, macro); b = mod.add(t1, macro); mod.route(m1, a.value, 10%); mod.route(a, b.value, 10%)");
     CHECK (contains (errorFrom ("mod.route(m1, m1.length, 10%)"), "m1 can't move itself"));
-    CHECK (contains (errorFrom ("mod.route(m3, m1.length, 10%)"), "this would make a loop: m3 > m1 > m2 > m3"));
+    CHECK (contains (errorFrom ("mod.route(m3, m1.length, 10%)"), "this would make a loop: Macro (m3) > Wobble (m1) > Macro (m2) > Macro (m3)"));
 
     // What a follower hears must not depend on what it moves.
     run ("u = track.add('Drums'); e = device.add(u, 'filter'); f = mod.add(t1, follower); mod.route(f, e.cutoff, 20%)");

@@ -266,7 +266,7 @@ void ModulatorPanel::update()
     repaint (getLocalBounds().withHeight (DevicePanel::headerHeight));
 }
 
-bool ModulatorPanel::cancelDrag()           { return body->cancelDrag(); }
+bool ModulatorPanel::cancelDrag()           { return drag.cancel() || body->cancelDrag(); }
 
 int ModulatorPanel::idealWidth (bool narrow) const
 {
@@ -316,12 +316,10 @@ void ModulatorPanel::paintOverChildren (juce::Graphics& g)      { drawSheetCorne
 
 void ModulatorPanel::mouseDrag (const juce::MouseEvent& e)
 {
-    if (e.mouseDownPosition.y >= DevicePanel::headerHeight || (! isDragging && ! isRealDrag (e)) || ! onDrag) return;
-    isDragging = true;
-    onDrag (e.getScreenPosition());
+    if (e.mouseDownPosition.y < DevicePanel::headerHeight && drag.move (isRealDrag (e)) && onDrag) onDrag (e.getScreenPosition());
 }
 
-void ModulatorPanel::mouseUp (const juce::MouseEvent&)          { if (std::exchange (isDragging, false) && onDrop) onDrop(); }
+void ModulatorPanel::mouseUp (const juce::MouseEvent&)          { if (drag.release() == HeldDrag::End::drop && onDrop) onDrop(); }
 
 void ModulatorPanel::mouseDoubleClick (const juce::MouseEvent& e)
 {

@@ -29,6 +29,8 @@ double firstAmount (const Workspace&, const modulation::Modulator&, const Automa
 /** Lets a modulator move something, unless it does already, and shows it. */
 void routeTo (Workspace&, int modulator, const AutomationKey&);
 
+void stopMoving (Workspace&, int modulator, const AutomationKey&);
+
 /** Rows for the menu of a control: what moves it, and moving it with something. */
 void addMovementTo (juce::PopupMenu&, Workspace&, const AutomationKey&);
 

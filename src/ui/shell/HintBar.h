@@ -21,8 +21,14 @@ public:
     std::function<void()> onStatusClicked;
 
     /** Shows a message, such as why something couldn't be done. After long enough to read it,
-        it goes when the pointer moves to something else. */
+        it goes when the pointer moves to something else, and later when it moves at all. */
     void say (juce::String message, bool isProblem = true);
+    const juce::String& said() const        { return message; }
+
+    /** What can be done with the thing under the pointer. */
+    void show (Hint);
+
+    std::function<juce::uint32()> clock = [] { return juce::Time::getMillisecondCounter(); };
 
     /** Asks again, after a modifier key changed. */
     void refresh();
@@ -51,7 +57,6 @@ private:
     juce::uint32 messageTime = 0;
     bool isProblem = false, isLoadHigh = false;
 
-    void show (Hint);
     juce::Rectangle<int> statusArea() const         { return getLocalBounds().removeFromRight (250); }
     void showDrag (const juce::MouseEvent&);
 };

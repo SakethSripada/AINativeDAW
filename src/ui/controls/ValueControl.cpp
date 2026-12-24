@@ -44,6 +44,12 @@ ValueControl::ValueControl (ValueSpec s) : details (std::move (s)), value (detai
     setMouseClickGrabsKeyboardFocus (false);
 }
 
+void ValueControl::rename (const juce::String& name)
+{
+    details.name = name;
+    setTitle (name);
+}
+
 ValueControl::~ValueControl()
 {
     if (dragOwner == this) dragOwner = nullptr;

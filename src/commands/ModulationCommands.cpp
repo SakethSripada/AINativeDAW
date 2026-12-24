@@ -80,8 +80,9 @@ Status checkForCycles (const Modulator& start)
     };
 
     if (! leadsBack (start)) return Ok {};
-    std::string names = refOf (start).toString();
-    for (auto m = path.rbegin(); m != path.rend(); ++m) names += " > " + refOf (**m).toString();
+    const auto describe = [] (const Modulator& m) { return m.getName().toStdString() + " (" + refOf (m).toString() + ")"; };
+    auto names = describe (start);
+    for (auto m = path.rbegin(); m != path.rend(); ++m) names += " > " + describe (**m);
     return Error { "this would make a loop: " + names };
 }
 

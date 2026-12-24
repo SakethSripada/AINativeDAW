@@ -2,6 +2,7 @@
 
 #include "ui/devices/DeviceView.h"
 #include "ui/support/CanvasDrag.h"
+#include "ui/support/HeldDrag.h"
 
 namespace daw::ui
 {
@@ -47,7 +48,8 @@ private:
     Button power { "Device on or off", Icon::power }, open { "Open window", Icon::openWindow }, presets { "Presets", Icon::chevronDown, "Presets" }, menu { "Device menu", Icon::ellipsis };
     std::unique_ptr<DeviceView> view;
     Presses presses { *this };
-    bool isSelected = false, isDragging = false;
+    bool isSelected = false;
+    HeldDrag drag;                          // of the header
 
     void select();
 };

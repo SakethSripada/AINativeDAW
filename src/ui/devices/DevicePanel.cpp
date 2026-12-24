@@ -46,7 +46,7 @@ void DevicePanel::select()
 }
 
 int DevicePanel::idealWidth() const     { return view != nullptr ? view->idealWidth() : emptyWidth; }
-bool DevicePanel::cancelDrag()          { return view != nullptr && view->cancelDrag(); }
+bool DevicePanel::cancelDrag()          { return drag.cancel() || (view != nullptr && view->cancelDrag()); }
 
 void DevicePanel::resized()
 {
@@ -95,14 +95,13 @@ void DevicePanel::paintOverChildren (juce::Graphics& g)
 //==============================================================================
 void DevicePanel::mouseDown (const juce::MouseEvent& e)
 {
-    isDragging = false;
+    drag.press();
     if (e.mods.isPopupMenu() && e.y < headerHeight) showDeviceMenu (workspace, number);
 }
 
 void DevicePanel::mouseDrag (const juce::MouseEvent& e)
 {
-    if (e.mouseDownPosition.y >= headerHeight || ! e.mods.isLeftButtonDown() || (! isDragging && ! isRealDrag (e))) return;
-    isDragging = true;
+    if (e.mouseDownPosition.y >= headerHeight || ! e.mods.isLeftButtonDown() || ! drag.move (isRealDrag (e))) return;
     setMouseCursor (e.mods.isAltDown() ? juce::MouseCursor::CopyingCursor : juce::MouseCursor::DraggingHandCursor);
     if (onDrag) onDrag (e.getScreenPosition());
 }
@@ -110,7 +109,7 @@ void DevicePanel::mouseDrag (const juce::MouseEvent& e)
 void DevicePanel::mouseUp (const juce::MouseEvent& e)
 {
     setMouseCursor (juce::MouseCursor::NormalCursor);
-    if (std::exchange (isDragging, false) && onDrop) onDrop (e.mods);       // may delete this panel
+    if (drag.release() == HeldDrag::End::drop && onDrop) onDrop (e.mods);       // may delete this panel
 }
 
 void DevicePanel::mouseDoubleClick (const juce::MouseEvent& e)

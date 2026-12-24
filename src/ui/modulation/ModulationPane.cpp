@@ -95,7 +95,14 @@ void ModulationPane::drop()
 
 bool ModulationPane::cancelDrag()
 {
-    if (std::exchange (dragged, 0) != 0) { overlay.finish(); return true; }
+    if (const int modulator = std::exchange (dragged, 0); modulator != 0)
+    {
+        if (auto* chip = soundPanel.chip (modulator)) chip->cancelDrag();
+        if (editor != nullptr) editor->cancelDrag();
+        overlay.finish();
+        return true;
+    }
+
     return editor != nullptr && editor->cancelDrag();
 }
 
