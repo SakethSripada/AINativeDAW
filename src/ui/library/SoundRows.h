@@ -88,7 +88,8 @@ public:
     /** To narrow a search among files with, most common first. */
     const library::CommonFacts& suggestions() const         { return common; }
 
-    /** The next ones below a row, and the one above it, which are the likeliest to be heard next. */
+    /** The next ones below a row, and the one above it, which are the likeliest to be heard next. Recorded ones that
+        are listed follow, as reading those takes longest. */
     std::vector<library::SoundEntry> around (int row, int count) const;
 
 private:

@@ -539,7 +539,7 @@ int measureAuditions()
     std::cout << numMade << " examples made ahead, read again within " << slowest << " ms\n";
 
     std::ranges::sort (times, std::greater());
-    std::cout << times.size() << " presets, half of them within " << times[times.size() / 2].first << " ms. The slowest:\n";
+    std::cout << times.size() << " presets, half of them within " << times[times.size() / 2].first << " ms, " << std::ranges::count_if (times, [] (auto& t) { return t.first > 250; }) << " over 250 ms. The slowest:\n";
     for (std::size_t i = 0; i < std::min<std::size_t> (8, times.size()); ++i) std::cout << "  " << times[i].first << " ms  " << times[i].second << "\n";
     return 0;
 }
