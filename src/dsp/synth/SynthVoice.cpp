@@ -7,13 +7,6 @@ namespace
 {
 namespace d = destination;
 namespace p = parameter;
-
-/** Bends a modulation source without changing its ends or its sign. */
-float shaped (float x, float curve)
-{
-    const float size = std::min (1.0f, std::abs (x));
-    return curve == 1.0f ? x : std::copysign (size / (size + (1.0f - size) * curve), x);
-}
 }
 
 void Voice::start (const Note& note, double startPitch, std::uint64_t randomSeed)

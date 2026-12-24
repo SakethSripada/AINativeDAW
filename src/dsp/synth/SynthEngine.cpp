@@ -97,8 +97,10 @@ void SynthEngine::setParameter (std::size_t index, float value)
 {
     patch.set (index, value);
 
-    if (index == (std::size_t) p::of (0, p::release))
-        releaseSeconds.store (value, std::memory_order_relaxed);
+    // What a connection makes of the release depends on the macros and on how far it is turned up.
+    const auto isIn = [=] (int first, int count) { return index >= (std::size_t) first && index < (std::size_t) (first + count); };
+    if (index == (std::size_t) p::of (0, p::release) || isIn (p::macros, numMacros) || isIn (p::amounts, numModSlots))
+        releaseSeconds.store (patch.longestRelease(), std::memory_order_relaxed);
 }
 
 std::span<const MeterInfo> SynthEngine::meters() const

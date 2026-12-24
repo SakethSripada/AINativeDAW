@@ -13,6 +13,10 @@ using Destinations = std::array<float, (std::size_t) destination::limit>;
 /** Turns a level parameter into a gain. */
 float levelToGain (float db);
 
+/** Bends a modulation source without changing its ends or its sign. A curve of 1 is straight, below 1
+    reacts early, above 1 late. */
+float shaped (float x, float curve);
+
 /** What the voices share: the parameters, smoothed, and the parts of the modulation matrix
     that are in use. Advances once per control tick. */
 class Patch
@@ -43,6 +47,9 @@ public:
     int whole (int parameterIndex) const                        { return (int) value (parameterIndex); }
 
     const Destinations& destinations() const                    { return destinationValues; }
+
+    /** How long notes can take to fade at the present settings, in seconds, whatever moves the release. */
+    float longestRelease() const;
 
     /** Moves a destination by a share of its range. */
     float modulated (int destinationIndex, float share) const;

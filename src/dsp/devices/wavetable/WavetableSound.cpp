@@ -254,13 +254,14 @@ void WavetableSound::renderPart (std::size_t index, Part& part, const Modulators
     }
     else if (mode == ModMode::frequency)
     {
-        const float speed = (float) part.oscillator.increment() * 0x1p-32f;
+        // The pitch moves within the piece, and how far must not depend on where pieces begin.
+        const float speed = (float) part.oscillator.increment() * 0x1p-32f, speedStep = (float) part.oscillator.incrementStep() * 0x1p-32f;
         float swing = 0;
 
         for (int i = 0; i < voiceSamples; ++i)
         {
             offset[i] = (float) part.swing + swing;
-            swing += modulator[i] * speed * (depth.value + depth.step * (float) i);
+            swing += modulator[i] * (speed + speedStep * (float) i) * (depth.value + depth.step * (float) i);
         }
 
         std::fill (offset + voiceSamples, offset + rounded, 0.0f);

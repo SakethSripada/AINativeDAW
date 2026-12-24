@@ -66,7 +66,10 @@ void SynthEngine::setData (std::size_t index, std::shared_ptr<const PreparedData
 void SynthEngine::takeTexts()
 {
     if (connections.update())
+    {
         patch.setConnections (*connections.latest());
+        releaseSeconds.store (patch.longestRelease(), std::memory_order_relaxed);
+    }
 
     for (std::size_t i = 0; i < curves.size(); ++i)
         if (curves[i].update())

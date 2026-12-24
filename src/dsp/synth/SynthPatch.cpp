@@ -7,7 +7,26 @@ namespace daw::dsp::polysynth
 namespace
 {
 constexpr double smoothingSeconds = 0.006, slotFadeSeconds = 0.005;
+
+/** Between which values a source moves. A macro stands where it is set. */
+struct Reach { float low, high; };
+
+Reach reachOf (int s, std::span<const float> values)
+{
+    if (s == source::none) return { 1, 1 };
+    if (s >= source::macro && s < source::macro + numMacros) { const float x = values[(std::size_t) (parameter::macros + s - source::macro)] * 0.01f; return { x, x }; }
+    const bool goesBelow = (s >= source::lfo && s < source::macro) || s == source::note || s == source::random || s == source::secondRandom || s == source::alternate;
+    return { goesBelow ? -1.0f : 0.0f, 1 };
 }
+}
+
+float shaped (float x, float curve)
+{
+    const float size = std::min (1.0f, std::abs (x));
+    return curve == 1.0f ? x : std::copysign (size / (size + (1.0f - size) * curve), x);
+}
+
+float curveOf (float percent)       { return std::exp2 (-0.04f * percent); }
 
 float levelToGain (float db)        { return db <= silentDb ? 0.0f : dbToGain (db); }
 
@@ -140,7 +159,7 @@ void Patch::updateSlots (float fadeStep, float follow)
         if (! now.isUsed() || amount == 0.0f)
             continue;
 
-        active[numActive++] = { now.source, now.destination, now.via, amount, std::exp2 (-0.04f * now.curve) };
+        active[numActive++] = { now.source, now.destination, now.via, amount, curveOf (now.curve) };
         usedSources[(std::size_t) now.source] = usedSources[(std::size_t) now.via] = true;
 
         if (! std::exchange (isMoved[(std::size_t) now.destination], true))
@@ -162,6 +181,24 @@ float Patch::modulated (int d, float share) const
         return share * destination::pitchRange;
 
     return fromNormal (table.info[(std::size_t) p], std::clamp (destinationNormals[index] + share, 0.0f, 1.0f));
+}
+
+float Patch::longestRelease() const
+{
+    const int index = parameter::of (0, parameter::release), to = destination::of (0, destination::release);
+    float normal = normalTargets[(std::size_t) index];
+
+    for (std::size_t i = 0; i < wanted.size(); ++i)
+    {
+        const auto& c = wanted[i];
+        if (c.destination != to || ! c.isUsed()) continue;
+        const auto x = reachOf (c.source, targets), via = reachOf (c.via, targets);
+        const float amount = c.amount * targets[(std::size_t) parameter::amounts + i] * 0.01f, curve = curveOf (c.curve);
+        const float low = shaped (x.low, curve) * amount, high = shaped (x.high, curve) * amount;
+        normal += std::max ({ low * via.low, low * via.high, high * via.low, high * via.high });
+    }
+
+    return fromNormal (table.info[(std::size_t) index], std::clamp (normal, 0.0f, 1.0f));
 }
 
 /** For times whose lowest setting means none. */

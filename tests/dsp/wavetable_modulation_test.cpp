@@ -84,6 +84,42 @@ TEST_CASE ("the notes of a synth take turns with Alternate and end as fast as th
     CHECK (tail (1) < 0.01 * tail (0));
 }
 
+TEST_CASE ("the tail counts what lengthens the release", "[dsp][wavetable]")
+{
+    struct Case { const char* connections; float macro, seconds; };
+    for (auto& c : { Case { "", 100, 1 }, Case { "Macro 1 > env1.release x4", 100, 4 }, Case { "Macro 1 > env1.release x4", 0, 1 }, Case { "Macro 1 > env1.release x4", 50, 2 },
+                     Case { "Velocity > env1.release x4", 0, 4 }, Case { "LFO 1 > env1.release x.25", 0, 4 }, Case { "Velocity > env1.release x.25", 0, 1 }, Case { "Velocity > env1.release x4 via Macro 1", 50, 2 } })
+    {
+        INFO (c.connections << " at " << c.macro);
+        auto device = synth ({ playSine, { "env1.release", 1 }, { "macro1", c.macro } }, 48000, c.connections);
+        CHECK (device->tailSeconds() == Approx (c.seconds).epsilon (0.01));
+
+        // By then the note has gone.
+        const auto end = (std::size_t) (9600 + device->tailSeconds() * 48000);
+        const auto audio = play (*device, end + 4800, std::array { on (0, 1, 60), off (9600, 1) }).left;
+        CHECK (rms (audio, end, end + 4800) < 0.001 * rms (audio, 4800, 9600));
+    }
+}
+
+TEST_CASE ("frequency modulation doesn't depend on the block size while the pitch moves", "[dsp][wavetable]")
+{
+    const auto playIn = [] (int blockSize)
+    {
+        auto device = synth ({ playSine, { "osc2.position", 100 }, { "osc1.modMode", 2 }, { "osc1.modAmount", 50 }, { "osc1.randomPhase", 0 }, { "osc2.randomPhase", 0 } });
+        Stereo audio (24000);
+        const NoteEvent events[] { on (0, 1, 48), { .type = Type::pitchBend, .sampleOffset = 4801, .bendSemitones = 2 }, { .type = Type::slide, .sampleOffset = 12000, .noteId = 1, .pitch = 55, .slideSeconds = 0.05f } };
+        run (*device, audio, blockSize, events);
+        return audio;
+    };
+
+    const auto usual = playIn (480);
+    for (int blockSize : { 1, 37 })
+    {
+        INFO (blockSize);
+        CHECK (differenceDb (usual, playIn (blockSize)) < -80.0);
+    }
+}
+
 TEST_CASE ("a connection to the rate moves a synced LFO too", "[dsp][wavetable]")
 {
     // Two beats for a cycle, twice as fast with the macro up: the square turns after half a beat instead of a whole one.
