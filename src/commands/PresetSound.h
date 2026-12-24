@@ -40,7 +40,13 @@ public:
 
     static Result<PresetSound> create (const presets::Preset&);
 
-    bool isInstrument() const                           { return devices.front()->isInstrument(); }
+    bool isInstrument() const                           { return hasInstrument; }
+
+    /** True for a preset of note effects alone. A plain synth plays what they make of the phrase. */
+    bool isForNotes() const                             { return devices.size() > names.size(); }
+
+    /** The notes that note effects make of a phrase, which are those of the phrase if there are none. */
+    std::vector<dsp::NoteEvent> notesOf (const Phrase&);
     double tailSeconds() const;
 
     /** Sets one device to a value from a preset's text. The device is given as Preset::deviceNames() has it. */
@@ -56,6 +62,8 @@ public:
 private:
     std::vector<std::string> names;
     std::vector<std::unique_ptr<dsp::Processor>> devices;
+    std::size_t numNoteEffects = 0;                     // they are first
+    bool hasInstrument = false;
     double lastCost = 0;
 
     void run (StereoAudio&, std::span<const dsp::NoteEvent>, std::size_t numDevices);

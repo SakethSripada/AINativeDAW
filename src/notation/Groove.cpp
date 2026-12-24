@@ -33,6 +33,22 @@ double Groove::played (Ticks at) const
     return ((double) step + lateAt (step) + along * (1.0 + lateAt (step + 1) - lateAt (step))) * (double) length;
 }
 
+Ticks Groove::written (double time) const
+{
+    if (isStraight()) return std::llround (time);
+
+    // Notes keep their order when they are moved, and none moves by more than a step.
+    Ticks low = std::llround (time) - length, high = low + 2 * length;
+
+    while (high - low > 1)
+    {
+        const Ticks middle = low + (high - low) / 2;
+        (played (middle) <= time ? low : high) = middle;
+    }
+
+    return time - played (low) <= played (high) - time ? low : high;
+}
+
 int Groove::velocity (Ticks at, int written) const
 {
     if (steps.empty()) return written;

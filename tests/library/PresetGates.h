@@ -24,6 +24,7 @@ struct GateReport
     float dcBefore = -200;                              // dBFS, likewise
     float ownDistance = 0;                              // between two notes of it
     std::shared_ptr<const dsp::SoundSpectra> spectra;   // for comparing it with others of its kind
+    std::vector<dsp::NoteEvent> notes;                  // what note effects make of the phrase
     commands::StereoAudio audio;                        // only if asked for
 };
 

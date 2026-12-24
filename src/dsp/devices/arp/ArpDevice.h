@@ -14,7 +14,7 @@ namespace daw::dsp
 class ArpDevice final : public Processor
 {
 public:
-    enum Parameter : std::size_t { order, rate, isFree, hertz, gate, octaves, swing, hold, restart, velocity, level, seed, bypass, numParameters };
+    enum Parameter : std::size_t { order, rate, isFree, hertz, gate, octaves, swing, hold, restart, velocity, loudness, seed, bypass, numParameters };
 
     ArpDevice();
 

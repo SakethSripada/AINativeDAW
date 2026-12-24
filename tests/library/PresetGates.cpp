@@ -89,6 +89,24 @@ std::string testSoundFor (const Preset& p)
     return presets::categoryOf (p) == "space" || presets::categoryOf (p) == "echo" ? "vocal" : "keys";
 }
 
+/** How many of the notes two lists have in common, as a share of the longer one. */
+double sharedNotes (const std::vector<dsp::NoteEvent>& a, const std::vector<dsp::NoteEvent>& b)
+{
+    const auto list = [] (const std::vector<dsp::NoteEvent>& events)
+    {
+        std::vector<std::tuple<int, int, int>> notes;
+        for (auto& e : events)
+            if (e.type == dsp::NoteEvent::Type::on) notes.push_back ({ e.sampleOffset / 48, juce::roundToInt (e.pitch * 100), juce::roundToInt (e.velocity * 127) });
+        std::sort (notes.begin(), notes.end());
+        return notes;
+    };
+
+    const auto x = list (a), y = list (b);
+    std::vector<std::tuple<int, int, int>> both;
+    std::set_intersection (x.begin(), x.end(), y.begin(), y.end(), std::back_inserter (both));
+    return x.empty() && y.empty() ? 1.0 : (double) both.size() / (double) std::max (x.size(), y.size());
+}
+
 struct Checker
 {
     GateReport& report;
@@ -182,7 +200,7 @@ struct Checker
     {
         const auto p = profile (sound.play ({ { { 0, 1.5, root } }, 1.5 }, false));
 
-        const bool isTuned = ! isOneOf ({ "drum", "fx", "film", "texture" }) && ! has (preset.characters, "detuned") && ! has (preset.characters, "metallic");
+        const bool isTuned = ! isOneOf ({ "drum", "fx", "film", "texture" }) && kind != "strum" && ! has (preset.characters, "detuned") && ! has (preset.characters, "metallic");
         if (isTuned)
         {
             auto off = centsOff (root);
@@ -292,6 +310,46 @@ struct Checker
         sound = std::move (*PresetSound::create (preset));
     }
 
+    /** Note effects have no sound of their own, so what counts is the notes they make. */
+    void noteEffects (bool shouldKeepAudio)
+    {
+        const auto phrase = commands::phraseFor (preset);
+        auto audio = sound.play (phrase);
+        report.cost = sound.cost();
+        report.profile = profile (audio, edgesOf (phrase));
+        report.notes = sound.notesOf (phrase);
+        if (report.notes.empty())                               fail ("effect", "plays nothing");
+        if (sharedNotes (report.notes, untouched (phrase)) > 0.9)  fail ("effect", "leaves the notes as they are");
+        if (! isSame (report.notes, sound.notesOf (phrase)))    fail ("repeatable", "plays something else the second time");
+
+        std::set<std::int32_t> sounding;
+        std::vector<int> starts;
+        std::size_t most = 0;
+        for (auto& n : report.notes)
+        {
+            if (n.type == dsp::NoteEvent::Type::off) sounding.erase (n.noteId);
+            if (n.type != dsp::NoteEvent::Type::on) continue;
+            sounding.insert (n.noteId);
+            most = std::max (most, sounding.size());
+            starts.push_back (n.sampleOffset);
+            if (starts.size() > 60 && n.sampleOffset - starts[starts.size() - 61] < rate) { fail ("busy", "starts more than 60 notes in a second"); break; }
+        }
+        if (most > 24) fail ("busy", "has " + std::to_string (most) + " notes sounding at once");
+
+        const auto later = sound.notesOf ({ { { 0, 0.3, 60 } }, silentAfter });
+        if (! later.empty() && std::ranges::any_of (later, [] (auto& n) { return n.type == dsp::NoteEvent::Type::on && n.sampleOffset > (silentAfter - 2) * rate; })) fail ("end", "never stops");
+        if (shouldKeepAudio) report.audio = std::move (audio);
+    }
+
+    static std::vector<dsp::NoteEvent> untouched (const Phrase& phrase)
+    {
+        std::vector<dsp::NoteEvent> notes;
+        for (auto& n : phrase.notes) notes.push_back ({ .sampleOffset = (int) (n.start * rate), .pitch = n.pitch, .velocity = n.velocity });
+        return notes;
+    }
+
+    static bool isSame (const std::vector<dsp::NoteEvent>& a, const std::vector<dsp::NoteEvent>& b)     { return a.size() == b.size() && sharedNotes (a, b) > 0.999; }
+
     void effect (bool shouldKeepAudio)
     {
         auto input = testSound (testSoundFor (preset));
@@ -351,12 +409,14 @@ GateReport checkPreset (const Preset& preset, bool shouldKeepAudio)
 
     const auto* category = presets::findCategory (preset.category);
     if (category == nullptr || presets::kindOf (preset).empty()) fail ("needs a category and a kind");
+    else if ((category->name == "notes") != sound->isForNotes()) fail (preset.category + (sound->isForNotes() ? " is not a category for note effects" : " is a category for note effects"));
     else if (category->isEffect == sound->isInstrument())        fail (preset.category + " is a category for " + (category->isEffect ? "effects" : "instruments"));
     if (preset.characters.empty())                               fail ("needs a character");
     if (sound->isInstrument() && preset.genres.empty())          fail ("needs a genre");
 
     Checker checker { report, *sound };
-    if (sound->isInstrument()) checker.instrument (shouldKeepAudio);
+    if (sound->isForNotes())        checker.noteEffects (shouldKeepAudio);
+    else if (sound->isInstrument()) checker.instrument (shouldKeepAudio);
     else                       checker.effect (shouldKeepAudio);
     return report;
 }
@@ -371,6 +431,13 @@ void compareAll (std::vector<GateReport>& reports)
 
     for (auto& r : reports)
     {
+        for (auto& other : reports)
+        {
+            if (&other == &r) break;
+            if (! r.notes.empty() && other.preset.category == r.preset.category && sharedNotes (r.notes, other.notes) > 0.9)
+                r.failures.push_back ({ pathOf (r.preset), "distinct", "plays nearly the same as " + pathOf (other.preset) });
+        }
+
         if (r.spectra == nullptr) continue;
 
         for (auto& other : reports)

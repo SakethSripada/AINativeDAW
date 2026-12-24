@@ -85,6 +85,8 @@ TEST_CASE ("factory pads, textures and effect sounds pass the gates", "[presets]
 TEST_CASE ("factory drums pass the gates", "[presets][gates]")                              { checkFactory ({ "drum" }); }
 TEST_CASE ("factory effects pass the gates", "[presets][gates]")                            { checkFactory ({ "mix", "tone", "dynamics", "drive", "space", "echo", "motion", "stereo" }); }
 
+TEST_CASE ("factory note effects pass the gates", "[presets][gates]")                       { checkFactory ({ "notes" }); }
+
 TEST_CASE ("no preset is without a category that the gates look at", "[presets][gates]")
 {
     for (auto& p : presets::all())
@@ -119,6 +121,13 @@ TEST_CASE ("every gate stops the mistake it is there for", "[presets][gates]")
     CHECK (gatesFailedBy ("device = wavetable\ncategory = fx impact\n" + words + "osc1.position = 100%\nmod1.source = Envelope 1\nmod1.target = Pitch\nmod1.amount = -100%\n").starts_with ("dc"));
     CHECK (gatesFailedBy ("device = timegate\ncategory = tone character\ncharacter = pulsing\npattern = 12\nfade = 0.2ms\n") == "clicks");
     CHECK (gatesFailedBy ("device = eq\ncategory = tone boost\ncharacter = clean\n") == "effect");
+
+    const std::string arp = "device = arp\ncategory = notes arp\ncharacter = clean\n";
+    CHECK (gatesFailedBy (arp) == "");
+    CHECK (gatesFailedBy (arp + "hold = On\n") == "end");
+    CHECK (gatesFailedBy (arp + "rate = 1/64\npattern = c*8\n") == "busy");
+    CHECK (gatesFailedBy ("device = humanise\ncategory = notes feel\ncharacter = clean\ntime = 0ms\nvelocity = 0\n") == "effect");
+    CHECK (gatesFailedBy ("device = arp\ncategory = tone boost\ncharacter = clean\n") == "text");
 }
 
 TEST_CASE ("presets that sound alike or aren't what they say are found", "[presets][gates]")
@@ -134,6 +143,11 @@ TEST_CASE ("presets that sound alike or aren't what they say are found", "[prese
     };
     const auto wrongWords = [] (const test::GateReport& r) { return gatesFailedBy (r).find ("words") != std::string::npos; };
     const auto liars = test::checkAll ({ as ("bright", "300Hz"), as ("clean", "2kHz"), as ("dark", "15kHz") }, 2);
+    const std::string arp = "device = arp\ncategory = notes arp\ncharacter = clean\n";
+    const auto arps = test::checkAll ({ preset ("One", arp), preset ("Two", arp + "gate = 50%\n"), preset ("Other", arp + "order = Down\n") }, 1);
+    CHECK (gatesFailedBy (arps[1]) == "distinct");
+    CHECK (gatesFailedBy (arps[2]) == "");
+
     CHECK (wrongWords (liars[0]));
     CHECK (! wrongWords (liars[1]));
     CHECK (wrongWords (liars[2]));

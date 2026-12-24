@@ -242,7 +242,7 @@ TEST_CASE ("rising and falling arpeggios", "[dsp][notes][arp]")
     const auto loudness = [&] (float mode)
     {
         set (*device, "velocity", mode);
-        set (*device, "level", 50);
+        set (*device, "loudness", 50);
         device->reset();
         std::vector<float> result;
         for (auto& e : notesFrom (*device, chord(), 18000)) if (e.type == Type::on) result.push_back (e.velocity);

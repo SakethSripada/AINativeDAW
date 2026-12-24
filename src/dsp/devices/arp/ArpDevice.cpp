@@ -31,7 +31,7 @@ constexpr ParameterInfo table[]
     common::toggle ("hold", "Hold", false, "Goes on after the keys are let go, until the next chord."),
     common::choice ("restart", "Restart", restartNames, 0, "When the pattern starts again from its first step."),
     common::choice ("velocity", "Velocity", velocityNames, 0, "Where the loudness of the notes comes from."),
-    { .id = "level", .name = "Level", .min = 1, .max = 100, .defaultValue = 80, .unit = Unit::percent, .description = "The fixed velocity, or how loud the quiet end of a rise or fall is." },
+    { .id = "loudness", .name = "Loudness", .min = 1, .max = 100, .defaultValue = 80, .unit = Unit::percent, .description = "The fixed velocity, or how loud the quiet end of a rise or fall is." },
     { .id = "seed", .name = "Seed", .min = 1, .max = 100, .defaultValue = 1, .description = "Another number gives other random notes.", .automatable = false },
     common::toggle ("bypass", "Bypass", false, "Passes the notes on as they are."),
 };
@@ -253,7 +253,7 @@ void ArpDevice::press (const NoteEvent& e, Clock& clock, double stepLength, Note
 
 float ArpDevice::loudnessOf (const NoteEvent& key, double place) const
 {
-    const float low = values[level] * 0.01f;
+    const float low = values[loudness] * 0.01f;
 
     switch (whole (values[velocity]))
     {

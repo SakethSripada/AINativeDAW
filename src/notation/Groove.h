@@ -26,6 +26,9 @@ struct Groove
 
     /** Where a time is played, in ticks. Whole ticks would be too coarse for a sound's exact start. */
     double played (Ticks) const;
+
+    /** The other way round: the tick that is played nearest to a time. */
+    Ticks written (double time) const;
     int velocity (Ticks, int written) const;
 
     /** Less or more of the same: 0 is straight, 1 leaves it. */

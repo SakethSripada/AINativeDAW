@@ -1,14 +1,19 @@
 #include "Catalog.h"
+#include "dsp/devices/arp/ArpDevice.h"
 #include "dsp/devices/bass808/Bass808.h"
+#include "dsp/devices/chord/ChordDevice.h"
 #include "dsp/devices/compressor/CompressorDevice.h"
 #include "dsp/devices/delay/DelayDevice.h"
 #include "dsp/devices/drum/DrumDevice.h"
 #include "dsp/devices/eq/EqDevice.h"
 #include "dsp/devices/filter/FilterDevice.h"
+#include "dsp/devices/humanise/HumaniseDevice.h"
 #include "dsp/devices/limiter/LimiterDevice.h"
+#include "dsp/devices/noteecho/NoteEchoDevice.h"
 #include "dsp/devices/reverb/ReverbDevice.h"
 #include "dsp/devices/sampler/Sampler.h"
 #include "dsp/devices/saturator/SaturatorDevice.h"
+#include "dsp/devices/scale/ScaleDevice.h"
 #include "dsp/devices/slicer/Slicer.h"
 #include "dsp/devices/timegate/TimeGateDevice.h"
 #include "dsp/devices/utility/UtilityDevice.h"
@@ -47,6 +52,11 @@ std::vector<DeviceType>& types()
         { "sampler", "Sampler", "Plays samples: one-shots, 808s, loops and multisampled instruments", make<dsp::SamplerDevice>, "sampler", "sample one-shot multisample", prepareForSampler },
         { "slicer", "Slicer", "Cuts a loop into slices and puts each on its own key", make<dsp::SlicerDevice>, "sampler", "chop loop break", prepareForSlicer },
         { "wavetable", "Wavetable", "Synth with two unison wavetable oscillators, two filters and a modulation matrix", make<dsp::WavetableDevice>, "synth", "synthesizer lead pad bass pluck keys" },
+        { "arp", "Arpeggiator", "Plays the notes of held chords one after the other, in time with the song", make<dsp::ArpDevice>, "notes", "arpeggio pattern sequence note effect midi" },
+        { "chord", "Chord", "Turns single notes into chords, also those of the song's key, and strums them", make<dsp::ChordDevice>, "notes", "chords harmony strum note effect midi" },
+        { "scale", "Scale", "Keeps notes in a key and moves them by its steps", make<dsp::ScaleDevice>, "notes", "key quantize transpose pitch note effect midi" },
+        { "humanise", "Humanise", "Makes timing, velocity and length of notes a little uneven, as if played by hand", make<dsp::HumaniseDevice>, "notes", "humanize random feel groove velocity chance note effect midi" },
+        { "noteecho", "Note Echo", "Repeats notes in time with the song, softer or at other pitches each time", make<dsp::NoteEchoDevice>, "notes", "delay repeat ratchet note effect midi" },
         { "eq", "Parametric EQ", "Shapes tone with up to 24 bands, which can also react to level", make<dsp::EqDevice>, "eq and filter", "equalizer tone low cut high shelf" },
         { "compressor", "Compressor", "Evens out level, adds punch or glue, or ducks to a sidechain", make<dsp::CompressorDevice>, "dynamics", "glue punch sidechain ducking pump" },
         { "limiter", "Limiter", "Raises loudness while keeping peaks under a ceiling", make<dsp::LimiterDevice>, "dynamics", "loudness master maximizer brickwall" },

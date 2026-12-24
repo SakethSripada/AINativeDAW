@@ -10,6 +10,7 @@
 #include "commands/NoteToolCommands.h"
 #include "commands/PatternCommands.h"
 #include "commands/PresetCommands.h"
+#include "commands/PrintNotesCommand.h"
 #include "commands/AutomationCommands.h"
 #include "commands/SectionCommands.h"
 #include "commands/SendCommands.h"
@@ -33,6 +34,7 @@ const Registry& Registry::get()
         addGrooveCommands (r);
         addMidiFileCommands (r);
         addDeviceCommands (r);
+        addPrintNotesCommand (r);
         addPresetCommands (r);
         addSendCommands (r);
         addAutomationCommands (r);

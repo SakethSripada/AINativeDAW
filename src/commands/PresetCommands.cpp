@@ -139,13 +139,28 @@ Result<Ok> PresetLoad::run (Transaction& t, const Args& a)
     }
 
     auto* list = t.project.deviceListOf (channel);
+
+    // An instrument goes behind all note effects, and the chain has to stay together.
+    if (changesNotes (*first) && ! preset->following.empty())
+    {
+        first->removeFromParent();
+        if (auto status = insertDevice (t, *first, channel, std::numeric_limits<int>::max()); ! status) return status;
+    }
+
     int place = list->indexOf (first.get()) + 1;
+    bool onlyNoteEffects = changesNotes (*first);
 
     for (auto& next : preset->following)
     {
         const te::Plugin::Ptr device = t.project.edit().getPluginCache().createNewPlugin (devices::DevicePlugin::createState (next.type));
         if (device == nullptr) return Error { "the device could not be created" };
-        if (device->isSynth()) return Error { "the preset '" + preset->name + "' has an instrument behind another device" };
+        if ((device->isSynth() || changesNotes (*device)) && ! onlyNoteEffects)
+            return Error { "the preset '" + preset->name + "' has " + (device->isSynth() ? "an instrument" : "a note effect") + " behind another device" };
+
+        if (device->isSynth() && std::ranges::any_of (t.project.devicesOn (channel), [] (auto* d) { return d->isSynth(); }))
+            t.notice ("the preset brings an instrument, and " + channel.toString() + " had one already; both play now");
+
+        onlyNoteEffects = onlyNoteEffects && changesNotes (*device);
         if (auto status = insertDevice (t, *device, channel, place++); ! status) return status;
         const auto ref = t.project.assignRef (device->state, Kind::device);
         t.added (ref);

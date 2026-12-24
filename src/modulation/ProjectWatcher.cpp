@@ -24,7 +24,7 @@ void ProjectWatcher::changed (const juce::ValueTree& parent, const juce::ValueTr
     const auto isTempo = [] (const juce::ValueTree& t) { return t.hasType (te::IDs::TEMPO) || t.hasType (te::IDs::TIMESIG); };
     const auto hasNotes = [] (const juce::ValueTree& t)
     {
-        return t.hasType (ids::note) || t.hasType (ids::lane) || t.hasType (ids::pattern) || te::Clip::isClipState (t) || te::TrackList::isTrack (t);
+        return t.hasType (ids::note) || t.hasType (ids::lane) || t.hasType (ids::pattern) || t.hasType (ids::project) || te::Clip::isClipState (t) || te::TrackList::isTrack (t);
     };
 
     Modulator::Change change;
