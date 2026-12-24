@@ -23,6 +23,9 @@ public:
 
     void loadFrom (const juce::ValueTree& values);
 
+    /** Takes a value back out of the project that is the default again. */
+    void saveOnlyIfDifferent()                          { if (getCurrentExplicitValue() == info.defaultValue) stored.resetToDefault(); }
+
     bool isDiscrete() const override                    { return ! info.choices.empty(); }
     int getNumberOfStates() const override              { return (int) info.choices.size(); }
     float getValueForState (int state) const override   { return (float) state; }

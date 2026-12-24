@@ -1,5 +1,6 @@
 #include "Transaction.h"
 #include "base/Text.h"
+#include "devices/DevicePlugin.h"
 
 namespace daw::commands
 {
@@ -33,6 +34,7 @@ private:
             return false;
 
         target->setParameter (value, juce::sendNotificationSync);
+        if (auto* own = dynamic_cast<devices::DeviceParameter*> (target.get())) own->saveOnlyIfDifferent();
         return true;
     }
 };
