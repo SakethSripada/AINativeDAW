@@ -10,6 +10,7 @@ PatternBar::PatternBar (Workspace& w, const ShownNotes& s) : workspace (w), show
     add.setTooltip (tooltipFor (Action::newPattern));
     copy.setTooltip (tooltipFor (Action::duplicatePattern));
     add.setReasonWhenDisabled ("Select the track that it is for first");
+    patterns.setReasonWhenDisabled ("Choose a track with a sound first");
     copy.setReasonWhenDisabled ("Choose a clip to copy first");
     add.onClick = [this] { actions.perform (Action::newPattern, *this); };
     copy.onClick = [this] { actions.perform (Action::duplicatePattern, *this); };
