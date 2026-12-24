@@ -1,6 +1,6 @@
 chain
 category = brass section
-character = bright hard digital
+character = hard digital
 genres = pop house
 macro1 = Tone: fm.brightness 15%..170%
 macro3 = Shape: fm.op2.attack 0.01s..0.7s, fm.op4.attack 0.01s..0.8s

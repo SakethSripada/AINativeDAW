@@ -78,7 +78,7 @@ void renderLoopLanes (OperatorLoop& loop)
     struct State
     {
         Int8 phase, increment, step;
-        Float8 last, beforeLast, output;
+        Float8 last, beforeLast, late, output;       // late is what goes back in a circle, half way between the last two
         WaveReader now, before;
         bool isFading;
     };
@@ -91,14 +91,30 @@ void renderLoopLanes (OperatorLoop& loop)
         auto& o = loop.operators[i];
         const bool isFading = o.wave->share < 1.0f;
         new (states + i) State { Int8::load (o.phase), Int8::load (o.increment), Int8::load (reinterpret_cast<const std::uint32_t*> (o.incrementStep)),
-                                 load8 (o.last), load8 (o.beforeLast), Float8 (0.0f),
+                                 load8 (o.last), load8 (o.beforeLast), Float8 (0.0f), Float8 (0.0f),
                                  WaveReader (o.wave->now), WaveReader (isFading ? o.wave->before : o.wave->now), isFading };
+    }
+
+    // The amounts lie side by side, so that eight move at a time.
+    constexpr int maxLinks = OperatorLoop::maxLinks;
+    alignas (32) float amounts[maxLinks] {}, amountSteps[maxLinks] {}, amountsNow[maxLinks];
+    const Float8* signals[maxLinks];
+
+    for (int i = 0; i < loop.numLinks; ++i)
+    {
+        const auto& l = loop.links[i];
+        amounts[i] = l.index;
+        amountSteps[i] = l.step;
+        signals[i] = l.isLate ? &states[l.from].late : &states[l.from].output;
     }
 
     for (int n = 0; n < loop.numSamples; ++n)
     {
         const auto at = (float) (loop.first + n);
         int link = 0;
+
+        for (int i = 0; i < loop.numLinks; i += 8) mulAdd (load8 (amountSteps + i), Float8 (at), load8 (amounts + i)).store (amountsNow + i);
+        for (int i = 0; i < loop.numActive; ++i) states[i].late = (states[i].last + states[i].beforeLast) * Float8 (0.5f);
 
         for (int i = 0; i < loop.numActive; ++i)
         {
@@ -114,12 +130,7 @@ void renderLoopLanes (OperatorLoop& loop)
             }
 
             for (; link < loop.numLinks && loop.links[link].to == i; ++link)
-            {
-                const auto& l = loop.links[link];
-                const auto& from = states[l.from];
-                const Float8 signal = l.isLate ? (from.last + from.beforeLast) * Float8 (0.5f) : from.output;
-                offset = mulAdd (signal, Float8 (l.index + l.step * at), offset);
-            }
+                offset = mulAdd (*signals[link], Float8 (amountsNow[link]), offset);
 
             Float8 y = s.now.at (s.phase, offset);
 
