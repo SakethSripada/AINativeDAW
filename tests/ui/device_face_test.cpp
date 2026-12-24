@@ -6,6 +6,7 @@
 #include "library/Presets.h"
 #include "ui/devices/DeviceActions.h"
 #include "ui/devices/displays/CompressorHistory.h"
+#include "ui/devices/eq/EqGraph.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -95,6 +96,25 @@ TEST_CASE ("the two states of an instrument are two sounds", "[ui][devices][face
 }
 
 //==============================================================================
+/** What the page has, sorted. One with bands shows the settings of the chosen one, so each is chosen in turn. */
+static std::vector<std::string> settingsOnPage (Bench& b)
+{
+    auto shown = b.frame->settingsShown();
+    if (auto* graph = daw::test::UiFixture::find<EqGraph> (*b.frame))
+    {
+        for (int band = 0; band < dsp::eq::numBands; ++band) graph->addBand();
+        for (int band = 0; band < dsp::eq::numBands; ++band)
+        {
+            graph->setCurrentBand (band);
+            b.frame->refresh();
+            for (auto& id : b.frame->settingsShown()) if (id.starts_with (EqGraph::idOf (band, ""))) shown.push_back (id);
+        }
+    }
+
+    std::ranges::sort (shown);
+    return shown;
+}
+
 TEST_CASE ("the full page of every device has each setting exactly once", "[ui][devices][faces]")
 {
     for (auto& type : devices::catalog())
@@ -115,7 +135,7 @@ TEST_CASE ("the full page of every device has each setting exactly once", "[ui][
         for (int part = 0; part < (face != nullptr ? face->numParts() : 1); ++part)
         {
             if (face != nullptr) face->showPart (part);
-            for (auto& id : b.frame->settingsShown()) if (part == 0 || std::ranges::count (inFrame, std::string_view (id)) == 0) shown.push_back (id);
+            for (auto& id : settingsOnPage (b)) if (part == 0 || std::ranges::count (inFrame, std::string_view (id)) == 0) shown.push_back (id);
         }
         std::ranges::sort (shown);
         CHECK (shown == all);

@@ -2,6 +2,7 @@
 
 #include "dsp/control/Bypass.h"
 #include "dsp/control/DryWet.h"
+#include "dsp/control/LevelMeters.h"
 #include "dsp/delay/DelayTime.h"
 #include "dsp/devices/reverb/EarlyReflections.h"
 #include "dsp/devices/reverb/PlateTail.h"
@@ -32,6 +33,8 @@ public:
     void setParameter (std::size_t index, float value) override;
     void process (Block&) override;
     double tailSeconds() const override;
+    std::span<const MeterInfo> meters() const override              { return LevelMeters::table; }
+    float meterValue (std::size_t index) const override             { return levels.decibels (index); }
 
 private:
     /** A tail that only runs while it can be heard. */
@@ -72,6 +75,7 @@ private:
     Ducker ducker;
     DryWet dryWet;
     Bypass bypassFade;
+    LevelMeters levels;
     LinearSmoother inputOpen, plateShare, earlyLevel, tailLevel, widthAmount;
 };
 }

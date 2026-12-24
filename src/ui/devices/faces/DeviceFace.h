@@ -4,6 +4,7 @@
 #include "ui/devices/displays/DeviceDisplay.h"
 #include "ui/support/Motion.h"
 #include "ui/theme/DeviceSurface.h"
+#include <algorithm>
 
 namespace daw::ui
 {
@@ -34,6 +35,10 @@ public:
     virtual void showPart (int)                         {}
     /** Set by a window, for a face where something on one page leads to the other. */
     std::function<void (Page)> onPage;
+
+    /** Whether a setting can be reached on the simple page, which has `shown` on it now. A device with bands shows the
+        settings of one, and those of the others are as near. */
+    virtual bool isOnSimplePage (std::string_view id, const std::vector<std::string>& shown) const     { return std::ranges::count (shown, id) > 0; }
 
     void refresh() override;
     void resized() final;

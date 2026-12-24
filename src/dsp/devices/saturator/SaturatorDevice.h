@@ -2,12 +2,13 @@
 
 #include "dsp/control/Bypass.h"
 #include "dsp/control/Meter.h"
+#include "dsp/devices/EffectFrame.h"
 #include "dsp/devices/saturator/SaturatorEngine.h"
 
 namespace daw::dsp
 {
 /** A saturator and clipper with a choice of curves. */
-class SaturatorDevice final : public Processor
+class SaturatorDevice final : public Processor, public HasWaves
 {
 public:
     static std::unique_ptr<Processor> create();
@@ -23,6 +24,8 @@ public:
     int latencySamples() const override                         { return engines[0].latencySamples(); }
     std::span<const MeterInfo> meters() const override;
     float meterValue (std::size_t) const override;
+    /** The sound that came in on the left and the one that goes out on the right, both in mono. */
+    AudioTap& waveTap() override                                { return waves; }
 
 private:
     using Parameters = SaturatorParameters;
@@ -45,5 +48,6 @@ private:
     LinearSmoother output, ceiling;
     Bypass bypass;
     PeakMeter inputLevel, outputLevel;
+    AudioTap waves;
 };
 }
