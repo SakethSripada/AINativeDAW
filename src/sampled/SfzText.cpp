@@ -380,7 +380,7 @@ Result<fs::path> findInside (const fs::path& root, const fs::path& folder, std::
     {
         auto found = top;
 
-        for (auto& part : wanted.lexically_relative (top))
+        for (const auto& part : wanted.lexically_relative (top))
         {
             auto next = found / part;
 

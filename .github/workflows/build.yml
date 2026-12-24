@@ -41,12 +41,14 @@ jobs:
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
       - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-      - run: cmake --build build --target ${{ inputs.tests && 'all' || 'AINativeDAW daw-mcp' }} -- -k 0
+      - name: Build
+        id: build
+        run: cmake --build build --target ${{ inputs.tests && 'all' || 'AINativeDAW daw-mcp' }} -- -k 0
       - run: ctest --test-dir build --output-on-failure --timeout 300
         if: inputs.tests
       # Signed only for the machine it runs on, so macOS asks before opening it the first time.
       - name: Pack the application for macOS
-        if: runner.os == 'macOS' && !cancelled()
+        if: runner.os == 'macOS' && !cancelled() && steps.build.outcome == 'success'
         run: |
           app=build/src/app/AINativeDAW_artefacts/Release/AINativeDAW.app
           cp build/src/mcp/daw-mcp "$app/Contents/MacOS/"
@@ -54,7 +56,7 @@ jobs:
           codesign --verify --deep --strict "$app"
           ditto -c -k --keepParent "$app" AINativeDAW-mac.zip
       - uses: actions/upload-artifact@v4
-        if: runner.os == 'macOS' && !cancelled()
+        if: runner.os == 'macOS' && !cancelled() && steps.build.outcome == 'success'
         with:
           name: AINativeDAW-mac
           path: AINativeDAW-mac.zip
