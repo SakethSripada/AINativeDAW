@@ -104,5 +104,23 @@ struct ClipDelete
     static Result<Out> run (Transaction&, const Args&);
 };
 
+struct TakeFile
+{
+    static constexpr std::string_view id = "take.file";
+    static constexpr std::string_view doc = "Give one of the takes of an audio clip another file, for example when it was moved. clip.take chooses the one that plays.";
+    static constexpr std::string_view example = "t = track.add('Vox'); c = audio.add(t, '/samples/break 120bpm.wav', at=1); take.file(c, take=1, file='/samples/break 120bpm.wav')";
+
+    struct Args { ClipRef clip; int take; std::string file; };
+    using Out = Ok;
+
+    static constexpr auto args = std::tuple {
+        arg ("clip", &Args::clip, "Audio clip"),
+        arg ("take", &Args::take, "Its number, from 1").range (1, 1000),
+        arg ("file", &Args::file, "Whole path of the audio file")
+    };
+
+    static Result<Out> run (Transaction&, const Args&);
+};
+
 void addClipCommands (Registry&);
 }

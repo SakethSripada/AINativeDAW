@@ -10,6 +10,7 @@ struct FileUse
     Ref object;                             // a clip or a device
     std::string property;                   // the one that holds the file
     juce::File file;
+    int take = 0;                           // of a clip, one that doesn't play
 };
 
 std::vector<FileUse> filesUsed (const Project&);

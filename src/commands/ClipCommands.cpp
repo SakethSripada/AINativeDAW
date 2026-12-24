@@ -1,6 +1,7 @@
 #include "ClipCommands.h"
+#include "commands/AudioCommands.h"
 #include "commands/Properties.h"
-#include "model/Clips.h"
+#include "model/ClipTakes.h"
 
 namespace daw::commands
 {
@@ -166,6 +167,20 @@ Result<Ok> ClipDelete::run (Transaction& t, const Args& a)
     return Ok {};
 }
 
+Result<Ok> TakeFile::run (Transaction& t, const Args& a)
+{
+    const auto clip = clips::find (t.project, a.clip.number);
+    if (clip.audio == nullptr) return Error { Ref (a.clip).toString() + " is no audio clip" };
+    if (a.take > takes::choiceOf (t.project, clip).count) return Error { Ref (a.clip).toString() + " has no take " + std::to_string (a.take) };
+
+    const auto file = readFilePath (t, a.file);
+    if (! file) return file.error();
+    if (const auto info = audioclips::examine (t.project.edit().engine, *file); ! info) return info.error();
+    takes::setFile (t.project, *clip.audio, a.take, *file);
+    t.changed (a.clip, "takes");
+    return Ok {};
+}
+
 //==============================================================================
 void addClipCommands (Registry& r)
 {
@@ -175,6 +190,7 @@ void addClipCommands (Registry& r)
     r.add<ClipSplit>();
     r.add<ClipUnique>();
     r.add<ClipDelete>();
+    r.add<TakeFile>();
 
     r.add (textProperty (Kind::clip, "start", "Position in the song, bar[.beat]",
         [] (const Project& p, Ref ref) { return printAt (p, clips::find (p, ref.number).start); },
@@ -202,5 +218,20 @@ void addClipCommands (Registry& r)
     r.add (toggleProperty (Kind::clip, "mute", "Silence the clip",
         [] (const Project& p, Ref ref) { return clips::find (p, ref.number).mute; },
         [] (Transaction& t, Ref ref, bool mute) { clips::setMute (t.project, clips::find (t.project, ref.number), mute); }));
+
+    r.add (textProperty (Kind::clip, "take", "Which recording of this place it plays, from 1. The others stay as they are",
+        [] (const Project& p, Ref ref) { return std::to_string (takes::choiceOf (p, clips::find (p, ref.number)).chosen); },
+        [] (Transaction& t, Ref ref, const std::string& text) -> Status
+        {
+            int number = 0;
+            if (const auto [end, problem] = std::from_chars (text.data(), text.data() + text.size(), number); problem != std::errc() || end != text.data() + text.size())
+                return Error { "'" + text + "' is no take; write a number, e.g. 2" };
+
+            const auto before = clips::find (t.project, ref.number);
+            if (const auto chosen = takes::choose (t.project, before, number); ! chosen) return chosen.error();
+            const auto now = clips::find (t.project, ref.number);
+            if (now.start != before.start || now.length != before.length) t.notice (ref.toString() + " goes from " + printAt (t.project, now.start) + " to " + printAt (t.project, now.end()) + " with this take");
+            return Ok {};
+        }));
 }
 }

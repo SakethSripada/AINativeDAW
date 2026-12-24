@@ -18,7 +18,7 @@ void forEachPath (juce::ValueTree tree, Visit&& visit)
 {
     if (tree.hasProperty (ids::sample)) visit (tree, ids::sample);
     if (tree.hasType (ids::deviceFiles)) for (int i = 0; i < tree.getNumProperties(); ++i) visit (tree, tree.getPropertyName (i));
-    if (tree.hasType (te::IDs::AUDIOCLIP)) visit (tree, te::IDs::source);
+    if (tree.hasType (te::IDs::AUDIOCLIP) || tree.hasType (ids::takeClip)) visit (tree, te::IDs::source);
     for (auto child : tree) forEachPath (child, visit);
 }
 

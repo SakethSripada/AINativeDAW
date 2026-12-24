@@ -1,5 +1,5 @@
 #include "SongTime.h"
-#include "model/Clips.h"
+#include "model/ClipTakes.h"
 
 namespace daw::songtime
 {
@@ -34,8 +34,12 @@ public:
     explicit ContentOnBeats (Project& p) : project (p), clipList (clips::all (p))
     {
         engineItems.savePreChangeState (project.edit());
+
         for (auto& c : clipList)
+        {
             readings.push_back (c.audio != nullptr ? std::optional (audioclips::placeOf (*c.audio)) : std::nullopt);
+            alignments.push_back (c.audio != nullptr ? takes::alignmentOf (*c.audio) : takes::Alignment());
+        }
     }
 
     void restore()
@@ -45,8 +49,9 @@ public:
         for (std::size_t i = 0; i < clipList.size(); ++i)
         {
             const auto& c = clipList[i];
-            if (readings[i]) audioclips::put (*c.audio, c.start, *readings[i]);
-            else             patterns::setPosition (project, c.notes, c.start, c.length, c.notes.offset);
+            if (! readings[i]) { patterns::setPosition (project, c.notes, c.start, c.length, c.notes.offset); continue; }
+            audioclips::put (*c.audio, c.start, *readings[i]);
+            takes::realign (project, *c.audio, alignments[i]);
         }
     }
 
@@ -55,6 +60,7 @@ private:
     te::EditTimecodeRemapperSnapshot engineItems;
     std::vector<clips::Clip> clipList;
     std::vector<std::optional<audioclips::Place>> readings;
+    std::vector<takes::Alignment> alignments;
 };
 }
 

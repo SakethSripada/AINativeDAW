@@ -1,14 +1,22 @@
 #include "ProjectFiles.h"
 #include "base/Text.h"
-#include "model/AudioClips.h"
+#include "model/ClipTakes.h"
 
 namespace daw::commands
 {
 std::vector<FileUse> filesUsed (const Project& project)
 {
     std::vector<FileUse> uses;
-    for (auto* clip : audioclips::all (project))
-        uses.push_back ({ { Kind::clip, Project::numberOf (clip->state) }, "file", audioclips::fileOf (*clip) });
+
+    for (auto& clip : clips::all (project))
+    {
+        if (clip.audio == nullptr) continue;
+        const int playing = takes::choiceOf (project, clip).chosen;
+        const auto files = takes::filesOf (*clip.audio);
+
+        for (int take = 1; take <= (int) files.size(); ++take)
+            uses.push_back ({ { Kind::clip, clip.number }, "file", files[(std::size_t) take - 1], take == playing ? 0 : take });
+    }
 
     std::vector<Ref> places { { Kind::master, 0 } };
     for (auto* track : project.tracks()) places.push_back ({ Kind::track, Project::numberOf (track->state) });
@@ -35,7 +43,12 @@ std::string scriptToReplace (const Project& project, const std::vector<Replaceme
     std::string script;
     for (auto& use : filesUsed (project))
         for (auto& r : replacements)
-            if (r.from == use.file) script += use.object.toString() + "." + use.property + " = " + quoteText (r.to.getFullPathName().toStdString()) + "\n";
+        {
+            if (r.from != use.file) continue;
+            const auto to = quoteText (r.to.getFullPathName().toStdString());
+            script += use.take > 0 ? "take.file(" + use.object.toString() + ", take=" + std::to_string (use.take) + ", file=" + to + ")\n"
+                                   : use.object.toString() + "." + use.property + " = " + to + "\n";
+        }
 
     return script;
 }
