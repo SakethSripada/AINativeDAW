@@ -1,6 +1,6 @@
 chain
 category = pluck string
-character = bright plucky woody
+character = plucky woody
 genres = film boombap
 macro1 = Tone: fm.brightness 15%..200%
 macro3 = Shape: fm.times 35%..300%
