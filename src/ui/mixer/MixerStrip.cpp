@@ -209,7 +209,7 @@ void MixerStrip::mouseDown (const juce::MouseEvent& e)
         }
         else if (! isMaster())
         {
-            showTrackMenu (workspace, channel, [this] { rename(); });
+            showTrackMenu (workspace, *this, channel, [this] { rename(); });
         }
 
         return;
