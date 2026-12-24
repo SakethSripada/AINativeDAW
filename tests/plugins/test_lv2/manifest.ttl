@@ -1,0 +1,12 @@
+@prefix lv2: <http://lv2plug.in/ns/lv2core#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<http://example.com/test/gain>
+    a lv2:Plugin ;
+    lv2:binary <$<TARGET_FILE_NAME:daw_test_lv2>> ;
+    rdfs:seeAlso <plugins.ttl> .
+
+<http://example.com/test/voice>
+    a lv2:Plugin ;
+    lv2:binary <$<TARGET_FILE_NAME:daw_test_lv2>> ;
+    rdfs:seeAlso <plugins.ttl> .
