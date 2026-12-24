@@ -112,5 +112,7 @@ TEST_CASE_METHOD (EngineFixture, "one's own templates are kept, listed, and neve
     CHECK_FALSE (templates.save (snapshot, "trap", true));
     CHECK_FALSE (templates.save (snapshot, "a/b", false));
     CHECK_FALSE (templates.save (snapshot, " ", false));
+    CHECK_FALSE (templates.save (snapshot, "~sketch", false));
+    CHECK_FALSE (templates.save (snapshot, juce::String::repeatedString ("long ", 40) + "name", false));
     CHECK_FALSE (templates.create (*engine, "Nothing"));
 }

@@ -37,10 +37,12 @@ Result<std::unique_ptr<Project>> Templates::create (te::Engine& engine, const ju
 
 Status Templates::save (const projectfile::Snapshot& snapshot, const juce::String& name, bool mayReplace) const
 {
-    if (name.trim().isEmpty() || name != juce::File::createLegalFileName (name)) return Error { "'" + name.toStdString() + "' can't be the name of a file" };
+    constexpr std::size_t longestName = 120;            // in bytes; systems allow a little over 200
+    if (name.trim().isEmpty() || name.startsWithChar ('~') || name.startsWithChar ('.') || name != juce::File::createLegalFileName (name)) return Error { "'" + name.toStdString() + "' can't be the name of a file" };
+    if (name.getNumBytesAsUTF8() > longestName) return Error { "the name is too long for a file" };
     if (names()[0].contains (name, true)) return Error { "a template with this name comes with the application; choose another" };
     if (isUsers (name) && ! mayReplace) return Error { "there is a template called '" + name.toStdString() + "' already" };
-    if (const auto made = folder.createDirectory(); made.failed()) return Error { made.getErrorMessage().toStdString() };
+    if (const auto made = folder.createDirectory(); made.failed()) return Error { "the folder for templates can't be made: " + folder.getFullPathName().toStdString() };
 
     // What was done to the project is nobody's business who starts from it, and its audio stays where it is.
     return projectfile::write ({ snapshot.state }, fileFor (name), projectfile::Paths::absolute);
