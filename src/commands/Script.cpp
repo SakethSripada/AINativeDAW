@@ -197,6 +197,13 @@ private:
 
         while (! rest.empty() && rest.front() != ',' && rest.front() != ']' && ! std::isspace ((unsigned char) rest.front()))
         {
+            // d7.'Filter 1 Freq', as on the left of an assignment.
+            if (e.text.ends_with ('.') && (peek() == '\'' || peek() == '"'))
+            {
+                e.text += takeQuoted();
+                continue;
+            }
+
             e.text += rest.front();
             rest.remove_prefix (1);
         }
