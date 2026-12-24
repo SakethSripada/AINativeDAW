@@ -23,6 +23,7 @@ void openDevice (Workspace&, int device);
 void showDeviceMenu (Workspace&, int device, juce::Component* owner);
 
 void askToSavePluginPreset (Workspace&, int device, juce::Component& owner);
+void showPluginPresets (Workspace&, int device, juce::Component& owner);
 
 /** The tracks that a device can listen to in place of its own input. */
 void showListenMenu (Workspace&, int device);

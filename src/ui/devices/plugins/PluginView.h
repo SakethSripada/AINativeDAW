@@ -4,7 +4,7 @@
 
 namespace daw::ui
 {
-/** A third-party plugin in the chain: eight of its parameters, and a button for its own window.
+/** A third-party plugin in the chain: eight of its parameters, its presets, and a button for its own window.
     The first eight are shown until others are moved, which take the place of those that haven't
     been touched for longest. */
 class PluginView final : public DeviceView, private te::ParameterChangeHandler::Listener
@@ -35,6 +35,7 @@ private:
 
     te::ParameterChangeHandler& changes;
     Button open { "Open window", Icon::openWindow, "Open window", Button::Face::solid };
+    Button presets { "Presets", Icon::none, "Presets", Button::Face::solid };
     std::vector<Pinned> pinned;
     std::vector<std::unique_ptr<Bar>> bars;
     int touches = 0;

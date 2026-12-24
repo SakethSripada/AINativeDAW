@@ -12,6 +12,10 @@ PluginView::PluginView (std::unique_ptr<ShownDevice> d)
     if (const auto* p = plugin(); p == nullptr || p->getAudioPluginInstance() == nullptr || ! p->getAudioPluginInstance()->hasEditor()) open.setEnabled (false);
     open.onClick = [this] { openDevice (device.workspace, device.number); };
 
+    addAndMakeVisible (presets);
+    presets.setEnabled (plugin() != nullptr && plugin()->getAudioPluginInstance() != nullptr);
+    presets.onClick = [this] { showPluginPresets (device.workspace, device.number, presets); };
+
     if (auto* p = plugin())
         for (auto* parameter : p->getAutomatableParameters())
         {
@@ -114,7 +118,9 @@ juce::StringArray PluginView::shownParameters() const
 void PluginView::resized()
 {
     auto area = getLocalBounds().reduced (margin);
-    open.setBounds (area.removeFromTop (size::controlHeight).withWidth (open.idealWidth()));
+    auto buttons = area.removeFromTop (size::controlHeight);
+    open.setBounds (buttons.removeFromLeft (open.idealWidth()));
+    presets.setBounds (buttons.withTrimmedLeft (4).withWidth (presets.idealWidth()));
     area.removeFromTop (28);
     for (auto& b : bars)
     {
@@ -127,7 +133,7 @@ void PluginView::paint (juce::Graphics& g)
 {
     DeviceView::paint (g);
     g.setColour (color::text2);
-    drawText (g, bars.empty() ? "This plugin has no parameters to show" : "Pinned parameters", TextStyle::small,
+    drawText (g, bars.empty() ? "This plugin has no parameters to show" : "Parameters. Move one in the window and it comes here", TextStyle::small,
               getLocalBounds().reduced (margin).withTrimmedTop (size::controlHeight + 8).withHeight (16));
 }
 }

@@ -49,27 +49,33 @@ juce::File fileFor (const te::ExternalPlugin& p, const juce::String& name)
 }
 }
 
+bool saysWhatItIs (const juce::String& name)
+{
+    const auto word = name.trim().trimCharactersAtEnd ("0123456789").trimEnd().trimCharactersAtEnd ("#:").trimEnd();
+    if (word.length() == name.trim().length()) return word.isNotEmpty();
+    return word.isNotEmpty() && ! juce::StringArray { "Program", "Prog", "Preset", "Patch", "Bank", "Default" }.contains (word, true);
+}
+
 std::vector<PluginPreset> presetsOf (const te::ExternalPlugin& plugin)
 {
     std::vector<PluginPreset> list;
     auto* instance = plugin.getAudioPluginInstance();
     if (instance == nullptr) return list;
 
-    if (const int count = instance->getNumPrograms(); count > 1)
-        for (int i = 0; i < count; ++i)
-            if (const auto name = instance->getProgramName (i).trim(); name.isNotEmpty()) list.push_back ({ name, i });
-
     std::vector<juce::File> folders;
     if (isVst3 (plugin)) for (auto& f : vst3PresetFolders()) folders.push_back (folderIn (f, plugin.desc));
     else                 folders.push_back (ownFolder (plugin));
 
-    std::vector<PluginPreset> files;
     for (auto& folder : folders)
         for (const auto& entry : juce::RangedDirectoryIterator (folder, true, isVst3 (plugin) ? "*.vstpreset" : "*.pluginpreset"))
-            files.push_back ({ entry.getFile().getFileNameWithoutExtension(), -1, entry.getFile() });
+            list.push_back ({ entry.getFile().getFileNameWithoutExtension(), -1, entry.getFile() });
 
-    std::sort (files.begin(), files.end(), [] (auto& a, auto& b) { return a.name.compareNatural (b.name) < 0; });
-    list.insert (list.end(), files.begin(), files.end());
+    std::sort (list.begin(), list.end(), [] (auto& a, auto& b) { return a.name.compareNatural (b.name) < 0; });
+
+    if (const int count = instance->getNumPrograms(); count > 1)
+        for (int i = 0; i < count; ++i)
+            if (const auto name = instance->getProgramName (i).trim(); saysWhatItIs (name)) list.push_back ({ name, i });
+
     return list;
 }
 
