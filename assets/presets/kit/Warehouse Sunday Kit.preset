@@ -1,0 +1,104 @@
+chain
+category = drum kit
+character = clean deep
+genres = house garage
+tags = house drums four on the floor club
+macro1 = Tone: kit.kick.brightness -55%..55%, kit.snare.brightness -50%..60%, kit.hat.brightness -50%..60%, kit.openHat.brightness -47%..63%
+macro3 = Shape: kit.kick.length 50%..170%, kit.clap.length 50%..260%
+macro4 = Space: reverb.mix 0%..45%
+macro5 = Dirt: saturator.drive 0dB..24dB
+
+[kit]
+kick.transpose = 0st
+kick.length = 90%
+kick.snap = 60%
+kick.body = 55%
+kick.noise = 50%
+kick.brightness = 0%
+kick.drive = 6dB
+kick.level = -4.2dB
+kick2.transpose = -3st
+kick2.length = 130%
+kick2.snap = 40%
+kick2.brightness = -15%
+kick2.level = -5.1dB
+snare.transpose = 1st
+snare.length = 65%
+snare.snap = 60%
+snare.body = 60%
+snare.noise = 60%
+snare.brightness = 5%
+snare.drive = 4dB
+snare.level = -5.4dB
+snare2.transpose = 5st
+snare2.level = -4.5dB
+rim.length = 80%
+rim.snap = 60%
+rim.level = -1.8dB
+clap.length = 125%
+clap.snap = 55%
+clap.body = 60%
+clap.noise = 60%
+clap.brightness = 5%
+clap.drive = 3dB
+clap.level = -8.8dB
+hat.length = 55%
+hat.snap = 55%
+hat.brightness = 5%
+hat.level = 0.6dB
+pedalHat.length = 35%
+pedalHat.level = 0.8dB
+openHat.length = 48%
+openHat.snap = 55%
+openHat.brightness = 8%
+openHat.level = -1.8dB
+lowTom.transpose = -5st
+lowTom.level = -4.2dB
+midTom.transpose = 0st
+midTom.level = -5.8dB
+highTom.transpose = 5st
+highTom.level = -4.9dB
+crash.level = -8.7dB
+ride.length = 200%
+ride.brightness = 5%
+ride.level = -4.5dB
+shaker.length = 110%
+shaker.snap = 30%
+shaker.body = 0%
+shaker.noise = 90%
+shaker.brightness = -10%
+shaker.level = -5.1dB
+cowbell.length = 60%
+cowbell.level = -5.6dB
+bongo.transpose = 7st
+bongo.level = -2.8dB
+highConga.transpose = 0st
+highConga.level = -3.2dB
+lowConga.transpose = -5st
+lowConga.level = -3.2dB
+clave.level = -7.2dB
+variation = 8%
+velocity = 60%
+width = 60%
+level = 0dB
+
+[saturator]
+curve = Soft
+drive = 4dB
+
+[compressor]
+style = Glue
+threshold = -22dB
+ratio = 4:1
+attack = 10ms
+release = 120ms
+makeup = 2.5dB
+
+[reverb]
+mode = Room
+decay = 0.6s
+size = 80%
+predelay = 0ms
+lowCut = 260Hz
+mix = 9%
+output = -1.6dB
