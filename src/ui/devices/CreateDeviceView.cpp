@@ -6,6 +6,7 @@
 #include "ui/devices/faces/CompressorFace.h"
 #include "ui/devices/faces/ConvolutionFace.h"
 #include "ui/devices/faces/DeesserFace.h"
+#include "ui/devices/faces/DrumFace.h"
 #include "ui/devices/faces/EpianoFace.h"
 #include "ui/devices/faces/FmFace.h"
 #include "ui/devices/faces/GrainDelayFace.h"
@@ -22,7 +23,6 @@
 #include "ui/devices/sampled/InstrumentView.h"
 #include "ui/devices/views/CrushView.h"
 #include "ui/devices/views/DelayView.h"
-#include "ui/devices/views/DrumView.h"
 #include "ui/devices/views/DynamicsViews.h"
 #include "ui/devices/views/FilterView.h"
 #include "ui/devices/views/HarmonyView.h"
@@ -52,7 +52,7 @@ std::unique_ptr<DeviceView> createDeviceView (Workspace& workspace, const Device
     if (type == "bass808") return std::make_unique<Bass808Face> (std::move (device));
     if (type == "compressor") return std::make_unique<CompressorFace> (std::move (device));
     if (type == "character") return std::make_unique<CharacterFace> (std::move (device));
-    if (type == "drum") return std::make_unique<DrumView> (std::move (device));
+    if (type == "drum") return std::make_unique<DrumFace> (std::move (device));
     if (type == "kit") return std::make_unique<KitFace> (std::move (device));
     if (type == "wavetable") return std::make_unique<WavetableFace> (std::move (device));
     if (type == "fm") return std::make_unique<FmFace> (std::move (device));

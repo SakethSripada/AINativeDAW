@@ -1,7 +1,7 @@
 #pragma once
 
 #include "dsp/devices/kit/KitParameters.h"
-#include "ui/devices/views/DrumView.h"
+#include "ui/devices/displays/DrumHit.h"
 #include "ui/devices/wavetable/WavetablePages.h"
 
 /** The settings of a kit's drums: one drum at a time, or all of them side by side. */
@@ -20,12 +20,11 @@ private:
     class Hit final : public DrumHit
     {
     public:
-        Hit (ShownDevice& d, std::size_t p) : DrumHit (d), pad (p) {}
+        Hit (ShownDevice& d, std::size_t p) : DrumHit (d, std::string (dsp::kit::pads[p].id) + "."), pad (p) {}
 
     private:
         const std::size_t pad;
         void copySettings (dsp::DrumDevice&) const override;
-        std::string lengthId() const override       { return std::string (dsp::kit::pads[pad].id) + ".length"; }
     };
 
     const std::size_t pad;

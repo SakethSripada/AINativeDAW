@@ -9,13 +9,15 @@ namespace daw::ui
 class ChoiceGrid final : public ParameterControl, public HintSource
 {
 public:
-    struct Cell { int choice = 0; juce::String label; };
+    struct Cell { int choice = 0; juce::String label; const char* glyph = nullptr; };      // a path on a grid of 24 units
     struct Row { juce::String heading; std::vector<Cell> cells; };
 
     ChoiceGrid (ShownDevice&, std::string_view id, std::vector<Row>);
 
     static constexpr int rowHeight = 22, rowGap = 3;
     static int heightFor (int numRows)              { return numRows * (rowHeight + rowGap) - rowGap; }
+    /** For cells with a picture above the word. */
+    void setRowHeight (int h)                       { height = h; repaint(); }
     void setHeadingWidth (int w)                    { headingWidth = w; repaint(); }
 
     void refresh() override;
@@ -32,7 +34,7 @@ public:
 
 private:
     const std::vector<Row> rows;
-    int headingWidth = 0, shown = 0, hovered = -1;
+    int height = rowHeight, headingWidth = 0, shown = 0, hovered = -1;
 
     juce::Rectangle<int> areaOf (std::size_t row, std::size_t cell) const;
     int choiceAt (juce::Point<int>) const;          // -1 for none

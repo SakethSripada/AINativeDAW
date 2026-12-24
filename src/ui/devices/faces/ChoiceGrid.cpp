@@ -1,5 +1,6 @@
 #include "ChoiceGrid.h"
 #include "ui/controls/Button.h"
+#include "ui/theme/Icons.h"
 #include "ui/theme/Text.h"
 
 namespace daw::ui
@@ -18,7 +19,7 @@ juce::Rectangle<int> ChoiceGrid::areaOf (std::size_t row, std::size_t cell) cons
     constexpr int gap = 2;
     const int left = rows[row].heading.isNotEmpty() ? headingWidth : 0, count = (int) rows[row].cells.size(), step = getWidth() - left + gap;
     const int from = left + (int) cell * step / count, to = left + ((int) cell + 1) * step / count - gap;
-    return { from, (int) row * (rowHeight + rowGap), to - from, rowHeight };
+    return { from, (int) row * (height + rowGap), to - from, height };
 }
 
 juce::Rectangle<int> ChoiceGrid::areaOf (int choice) const
@@ -45,7 +46,7 @@ void ChoiceGrid::paint (juce::Graphics& g)
     for (std::size_t r = 0; r < rows.size(); ++r)
     {
         g.setColour (isEnabled() ? color::text2 : color::textOff);
-        if (rows[r].heading.isNotEmpty()) drawText (g, rows[r].heading, TextStyle::small, { 0, (int) r * (rowHeight + rowGap), headingWidth - 4, rowHeight });
+        if (rows[r].heading.isNotEmpty()) drawText (g, rows[r].heading, TextStyle::small, { 0, (int) r * (height + rowGap), headingWidth - 4, height });
 
         for (std::size_t c = 0; c < rows[r].cells.size(); ++c)
         {
@@ -55,7 +56,14 @@ void ChoiceGrid::paint (juce::Graphics& g)
             if (isChosen) drawRaised (g, area.toFloat(), isEnabled() ? device.look().face() : shade::faceOff, size::radiusItem);
             else          drawSunk (g, area.toFloat(), size::radiusItem, cell.choice == hovered ? color::wellHover : color::well);
             g.setColour (! isEnabled() ? color::textOff : isChosen ? color::ink : cell.choice == hovered ? color::text : color::text2);
-            drawText (g, cell.label, isChosen ? TextStyle::smallStrong : TextStyle::small, area.reduced (4, 0), juce::Justification::centred);
+            auto words = area.reduced (4, 0);
+            if (cell.glyph != nullptr && height > 2 * rowHeight - 8)
+            {
+                words = words.removeFromBottom (20);
+                const float room = (float) (height - 20);
+                drawGlyph (g, cell.glyph, { (float) area.getCentreX(), (float) area.getY() + 0.5f * room + 2.0f }, juce::jmin (26.0f, room - 6.0f), 1.7f);
+            }
+            drawText (g, cell.label, isChosen ? TextStyle::smallStrong : TextStyle::small, words, juce::Justification::centred);
         }
     }
 
