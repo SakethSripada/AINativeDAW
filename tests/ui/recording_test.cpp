@@ -63,6 +63,8 @@ struct Studio : test::UiFixture
 TEST_CASE_METHOD (Studio, "the record button records the current track from the typing keyboard", "[ui][recording]")
 {
     view->perform (Action::typingKeyboard);
+    CHECK (recording().hasCountIn());
+    view->perform (Action::countIn);
     view->perform (Action::record);
     REQUIRE (recording().isRecording());
     CHECK (recording().isArmed (1));
@@ -88,6 +90,7 @@ TEST_CASE_METHOD (Studio, "the record button records the current track from the 
 TEST_CASE_METHOD (Studio, "playback that stops keeps the recording", "[ui][recording]")
 {
     view->perform (Action::typingKeyboard);
+    view->perform (Action::countIn);
     recording().setArmed (2, true);
     view->perform (Action::record);
     workspace().selectTrack (2);

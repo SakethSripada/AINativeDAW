@@ -30,17 +30,18 @@ ArrangementView::ArrangementView (Workspace& w)
 
     canvas.onViewMoved = [this] { viewMoved(); };
     canvas.onClipMenu = [this] (int clip, Ticks at) { showClipMenu (clip, at); };
+    canvas.onTakeMenu = [this] (int clip) { takesMenu (clip).showMenuAsync (juce::PopupMenu::Options().withMousePosition().withStandardItemHeight (24)); };
     list.onLayoutChanged = [this] { layoutChanged(); };
     list.onToggleAutomation = [this] (int channel) { toggleAutomation (channel); };
     list.onWheel = sections.onWheel = songTime.onWheel = ruler.onWheel = [this] (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) { canvas.mouseWheelMove (e.getEventRelativeTo (&canvas), wheel); };
 
     ruler.onLocate = [this] (Ticks t) { workspace.transport.setPosition (t); };
-    ruler.onLoopToggled = [this] { workspace.transport.setLooping (! workspace.transport.isLooping()); };
+    ruler.onWholeSong = [this] { workspace.transport.setLoopMode (LoopMode::song); };
     ruler.onMenu = [this] (Ticks t) { showRulerMenu (t); };
     sections.onDropMoved = [this] (std::optional<Ticks> t) { canvas.setDropLine (t); };
-    ruler.onLoopChanged = sections.onSelect = [this] (TimeRange r)
+    sections.onSelect = [this] (TimeRange r) { workspace.selection.setRange (r); };
+    ruler.onLoopChanged = [this] (TimeRange r)
     {
-        workspace.setPatternMode (false);
         workspace.selection.setRange (r);
         workspace.transport.setLoopRange ({ r.start, r.end });
     };
@@ -311,6 +312,18 @@ void ArrangementView::showRulerMenu (Ticks at)
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
 }
 
+juce::PopupMenu ArrangementView::takesMenu (int clip)
+{
+    juce::PopupMenu menu;
+    const auto* item = workspace.scene.clip (clip);
+
+    for (int take = 1; item != nullptr && take <= item->take.count; ++take)
+        menu.addItem ("Take " + juce::String (take), true, take == item->take.chosen,
+                      [this, clip, take] { workspace.setProperty ({ Kind::clip, clip }, "take", juce::String (take)); });
+
+    return menu;
+}
+
 void ArrangementView::showClipMenu (int clip, Ticks at)
 {
     const auto* item = workspace.scene.clip (clip);
@@ -334,6 +347,8 @@ void ArrangementView::showClipMenu (int clip, Ticks at)
     add ("Slice here", {}, Icon::scissors, [this, cut] { actions.splitAt (cut); }, cut > item->start && cut < item->end());
     add ("Duplicate", shortcutText (Action::duplicate), Icon::copy, run (Action::duplicate));
     const bool isShared = pattern != nullptr && pattern->uses > 1;
+    add ("Loop this clip", shortcutText (Action::loopClip), Icon::loop, [this, clip] { workspace.transport.setLoopedClip (clip); });
+    if (item->take.count > 1) menu.addSubMenu ("Takes", takesMenu (clip));
     if (! item->audio) add ("Make unique", isShared ? shortcutText (Action::makeUnique) : juce::String ("Used once"), Icon::link, run (Action::makeUnique), isShared);
     menu.addSeparator();
     add (item->mute ? "Unmute" : "Mute", shortcutText (Action::muteSelection), Icon::mute, run (Action::muteSelection));

@@ -68,7 +68,8 @@ void MainWindow::show (std::unique_ptr<Document> next, std::optional<Recovery::C
     autosave = std::make_unique<Autosave> (*document, recovery, std::move (recoveredFrom));
     autosave->setInterval (settings.autosaveSeconds);
     autosave->onProblem = [this] (const juce::String& text) { view()->say (text, true); };
-    agents.open (document->session());
+    document->transport().setStaysWhereStopped (settings.staysWhereStopped);
+    agents.open (document->session(), document->transport());
     allowSampleFolders();
     document->session().addListener (this);
 
@@ -159,6 +160,7 @@ void MainWindow::applySettings (const ui::Settings& next)
     agents.setPermission (settings.agentsMayApply ? ai::Permission::applyDirectly : ai::Permission::proposeOnly);
     agents.setExportFolders (settings.exportFolders);
     allowSampleFolders();
+    document->transport().setStaysWhereStopped (settings.staysWhereStopped);
 }
 
 void MainWindow::letAgentsConnect (bool mayConnect)

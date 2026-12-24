@@ -263,7 +263,6 @@ void Review::go (const Row& row)
     else if (workspace.scene.track (row.track) != nullptr)      workspace.selectTrack (row.track);
 
     if (! row.range) return;
-    workspace.setPatternMode (false);
     workspace.transport.setLoopRange ({ row.range->start, row.range->end });
     workspace.transport.setLooping (true);
     if (workspace.onReveal) workspace.onReveal (*row.range);

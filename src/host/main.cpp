@@ -1,4 +1,5 @@
 #include "engine/EngineHost.h"
+#include "engine/Transport.h"
 #include "library/Presets.h"
 #include "library/SoundLibrary.h"
 #include "mcp/AgentAccess.h"
@@ -106,13 +107,14 @@ int main (int argc, char** argv)
     for (auto& folder : sampleFolders) soundFolders.push_back ({ folder, true });
     sounds.setFolders (std::move (soundFolders));
 
+    daw::Transport transport (session.project());
     daw::Exporter exporter;
     daw::mcp::AgentAccess agents (exporter);
     agents.setPermission (permission);
     agents.setSampleFolders (sampleFolders);
     agents.setSounds (&sounds);
     agents.setExportFolders (exportFolders);
-    agents.open (session);
+    agents.open (session, transport);
 
     if (const auto status = agents.start (address); ! status)
         return fail (status.error().message);

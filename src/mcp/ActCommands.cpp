@@ -48,6 +48,31 @@ struct Stop
     }
 };
 
+struct Loop
+{
+    static constexpr const char* name = "loop";
+    struct Args { std::optional<std::string> around; std::optional<commands::BarRange> bars; std::optional<ClipRef> clip; };
+    static constexpr auto args = std::tuple { arg ("around", &Args::around, "song, or on and off"), arg ("bars", &Args::bars, "Bars to go around, e.g. 3..5"), arg ("clip", &Args::clip, "A clip to go around, e.g. c4") };
+
+    static Result<std::string> run (const Args& a, const ActContext& c)
+    {
+        if (a.around.has_value() + a.bars.has_value() + a.clip.has_value() != 1) return Error { "say one of 'song', 'on', 'off', bars=3..5 or clip=c4" };
+
+        if (a.bars)                         c.playback.loopBars (*a.bars);
+        else if (a.clip)
+        {
+            if (! c.session.project().exists (*a.clip)) return Error { "there is no " + Ref (*a.clip).toString() };
+            c.playback.loopClip (a.clip->number);
+        }
+        else if (*a.around == "song")       c.playback.loopSong();
+        else if (*a.around == "on")         c.playback.setLooping (true);
+        else if (*a.around == "off")        c.playback.setLooping (false);
+        else return Error { "'" + *a.around + "' isn't song, on or off" };
+
+        return "loop=" + songloop::describe (c.session.project());
+    }
+};
+
 struct Undo
 {
     static constexpr const char* name = "undo";
@@ -161,7 +186,7 @@ Act makeAct()
 
 const std::vector<Act>& acts()
 {
-    static const std::vector<Act> list { makeAct<Play>(), makeAct<Stop>(), makeAct<Undo>(), makeAct<Redo>(), makeAct<Accept>(), makeAct<Reject>(),
+    static const std::vector<Act> list { makeAct<Play>(), makeAct<Stop>(), makeAct<Loop>(), makeAct<Undo>(), makeAct<Redo>(), makeAct<Accept>(), makeAct<Reject>(),
                                          makeAct<StartExport>(), makeAct<ExportStatus>() };
     return list;
 }
@@ -185,7 +210,7 @@ ActOutcome runActs (const std::string& source, const ActContext& context)
     for (auto& s : *statements)
         if (findAct (s.command) == nullptr)
             return { {}, "line " + std::to_string (s.line) + (s.command.empty() ? ": changes to the project go through edit"
-                                                                                : ": there is no '" + s.command + "' here; use play, stop, undo, redo, accept, reject, export or exporting. Commands go through edit") };
+                                                                                : ": there is no '" + s.command + "' here; use play, stop, loop, undo, redo, accept, reject, export or exporting. Commands go through edit") };
 
     ActOutcome outcome;
 

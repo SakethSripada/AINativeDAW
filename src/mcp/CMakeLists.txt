@@ -56,7 +56,7 @@ add_library(daw_mcp STATIC
     Tools.cpp
     Tools.h)
 
-target_link_libraries(daw_mcp PUBLIC daw_ai daw_mcp_protocol)
+target_link_libraries(daw_mcp PUBLIC daw_ai daw_engine daw_mcp_protocol)
 daw_use_precompiled_headers(daw_mcp)
 
 # On Windows Asio has to come before anything that includes windows.h.

@@ -145,15 +145,37 @@ TEST_CASE_METHOD (Beat, "undo during a drag takes the drag back", "[ui][shell][g
     CHECK_FALSE (session.isInGesture());
 }
 
-TEST_CASE_METHOD (Beat, "pattern mode loops one pass and gives the loop back", "[ui][shell]")
+TEST_CASE_METHOD (Beat, "the loop has three modes, and one of them follows the editors", "[ui][shell][loop]")
 {
     transport.setLoopRange ({ 4 * bar, 8 * bar });
-    view->perform (Action::patternMode);
+    view->perform (Action::loopClip);
     CHECK (transport.isLooping());
     CHECK (transport.loopRange() == Transport::Range { 0, bar });
-    view->perform (Action::patternMode);
+
+    REQUIRE (session.run ("x = clip.add(t1, at=9, len=2bar, notes='1')", {}));
+    const auto& added = view->state().scene.clipList().back();
+    view->state().selection.selectClip (added.number, added.owner, added.pattern);
+    CHECK (transport.loopedClip() == added.number);
+    CHECK (transport.loopRange().start == 8 * bar);
+
+    view->perform (Action::loopSong);
+    CHECK (transport.loopRange() == Transport::Range { 0, 10 * bar });
+    view->state().selection.clear();
+    view->state().selection.setRange (ui::TimeRange { bar, 3 * bar });
+    view->perform (Action::loop);
+    CHECK (transport.loopMode() == LoopMode::range);
+    CHECK (transport.loopRange() == Transport::Range { bar, 3 * bar });
+    view->perform (Action::loop);
     CHECK_FALSE (transport.isLooping());
-    CHECK (transport.loopRange() == Transport::Range { 4 * bar, 8 * bar });
+}
+
+TEST_CASE_METHOD (Beat, "a short song is repeated from the Edit menu", "[ui][shell]")
+{
+    REQUIRE (view->state().scene.length() < 16 * bar);
+    view->perform (Action::repeatTo16);
+    CHECK (view->state().scene.length() == 16 * bar);
+    REQUIRE (session.undo());
+    CHECK (view->state().scene.length() < 16 * bar);
 }
 
 TEST_CASE ("views work on a project with nothing in it", "[ui][shell]")
@@ -163,7 +185,7 @@ TEST_CASE ("views work on a project with nothing in it", "[ui][shell]")
     juce::Image image (juce::Image::ARGB, 1600, 1000, true, juce::SoftwareImageType());
 
     for (auto a : { Action::showNotes, Action::showSteps, Action::showMixer, Action::showDevices, Action::newPattern, Action::duplicatePattern, Action::play, Action::play,
-                    Action::loop, Action::patternMode, Action::selectAll, Action::remove, Action::zoomToFit, Action::nextTrack, Action::undo })
+                    Action::loop, Action::loopClip, Action::loopSong, Action::selectAll, Action::remove, Action::zoomToFit, Action::nextTrack, Action::undo })
     {
         ui.view->perform (a);
         ui.view->frameClock().tick (1.0);

@@ -22,7 +22,11 @@ struct FakePlayback final : Playback
         return Ok {};
     }
 
-    void stop() override    { log += "stop;"; }
+    void stop() override                                    { log += "stop;"; }
+    void setLooping (bool on) override                      { log += on ? "loop on;" : "loop off;"; }
+    void loopSong() override                                { log += "loop song;"; }
+    void loopBars (commands::BarRange bars) override        { log += "loop " + std::to_string (bars.first) + ".." + std::to_string (bars.end) + ";"; }
+    void loopClip (int number) override                     { log += "loop c" + std::to_string (number) + ";"; }
 };
 
 struct Fixture : test::EngineFixture
@@ -193,11 +197,22 @@ TEST_CASE_METHOD (Fixture, "a read can wait for the next change", "[mcp]")
     CHECK (contains ((*third)->text, "rejected"));
 }
 
+TEST_CASE_METHOD (Fixture, "agents choose what is looped", "[mcp]")
+{
+    edit ("k = track.add('Kick'); clip.add(k, at=1, len=2bar, notes='1 3')");
+    act ("loop('song')\nloop('off')\nloop('on')\nloop(bars=3..5)\nloop(clip=c1)");
+    CHECK (playback.log == "loop song;loop off;loop on;loop 3..5;loop c1;");
+    CHECK (contains (actError ("loop(clip=c9)"), "there is no c9"));
+    CHECK (contains (actError ("loop('song', bars=3..5)"), "say one of"));
+    CHECK (contains (actError ("loop('twice')"), "isn't song, on or off"));
+}
+
 TEST_CASE_METHOD (Fixture, "play and stop drive the engine's transport", "[mcp]")
 {
     edit ("song.tempo = 120; k = track.add('Kick'); clip.add(k, at=1, len=16bar, notes='1 3')");
     auto& transport = session.project().edit().getTransport();
-    TransportPlayback real (session.project());
+    Transport person (session.project());
+    TransportPlayback real (session.project(), person);
 
     auto& device = engine->getDeviceManager().getHostedAudioDeviceInterface();
     device.initialise ({});
@@ -213,8 +228,20 @@ TEST_CASE_METHOD (Fixture, "play and stop drive the engine's transport", "[mcp]"
     REQUIRE (real.play ({}, commands::BarRange { 2, 3 }));
     CHECK (transport.getPosition().inSeconds() == 2.0);
 
+    // The bars were only lent.
     real.stop();
     CHECK (! transport.isPlaying());
+    CHECK (person.loopRange() == Transport::Range { 0, person.loopRange().end });
+    CHECK (person.loopMode() == LoopMode::song);
+
+    real.loopBars ({ 3, 5 });
+    CHECK (call ("read", { { "q", "song" } }));
+    CHECK (contains ((*lastAnswer)->text, " loop=3..5"));
+    real.setLooping (false);
+    CHECK (call ("read", { { "q", "song" } }));
+    CHECK (contains ((*lastAnswer)->text, " loop=off"));
+    real.loopSong();
+    CHECK (person.isLooping());
     CHECK (session.revision() == 1);
     CHECK (session.canUndo());
 }

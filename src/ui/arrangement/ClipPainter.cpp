@@ -1,4 +1,5 @@
 #include "ClipPainter.h"
+#include "ui/theme/Icons.h"
 #include "ui/theme/PixelGrid.h"
 #include "ui/theme/Surface.h"
 #include "ui/theme/Text.h"
@@ -207,6 +208,16 @@ void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const Arrangemen
             }
 
             g.setColour (block.mute ? colour::mutedName : colour::ink);
+
+            if (const auto control = ArrangementLayout::takeControl (block, axis))
+            {
+                auto takes = name.withX ((int) control->first).withRight ((int) control->second);
+                name.setRight (juce::jmax (name.getX(), takes.getX() - 4));
+                drawIcon (g, Icon::chevronLeft, takes.removeFromLeft ((int) ArrangementLayout::takeArrow).toFloat(), 10.0f);
+                drawIcon (g, Icon::chevronRight, takes.removeFromRight ((int) ArrangementLayout::takeArrow).toFloat(), 10.0f);
+                drawText (g, "Take " + juce::String (block.take.chosen) + " of " + juce::String (block.take.count), TextStyle::small, takes, juce::Justification::centred);
+            }
+
             if (name.getRight() > visible.getX() && name.getX() < visible.getRight()) drawText (g, title, TextStyle::smallStrong, name);
         }
     }

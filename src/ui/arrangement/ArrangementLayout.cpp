@@ -1,5 +1,6 @@
 #include "ArrangementLayout.h"
 #include "ui/support/Selection.h"
+#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {
@@ -62,6 +63,7 @@ void ArrangementLayout::update (const Scene& scene, const ArrangementState& stat
         const auto* pattern = scene.pattern (c.pattern);
         if (pattern == nullptr && ! c.audio) continue;
         Block whole { Block::Type::whole, c.number, c.pattern, 0, c.start, c.end(), c.offset, c.mute, 0.0f, 1.0f, c.owner };
+        whole.take = c.take;
         if (c.audio) { whole.isAudio = true; whole.fadeIn = c.audio->fadeIn; whole.fadeOut = c.audio->fadeOut; }
 
         if (const auto row = rowPlaces.find (c.owner); row != rowPlaces.end())
@@ -125,6 +127,14 @@ std::pair<double, double> ArrangementLayout::fadeHandles (const Block& b, const 
              std::max (middle + 8.0, std::min (right - 11.0, axis.toX (b.end - b.fadeOut))) };
 }
 
+std::optional<std::pair<double, double>> ArrangementLayout::takeControl (const Block& b, const TimeAxis& axis)
+{
+    constexpr double width = 96.0, name = 40.0, handle = 17.0;      // the handle is that of the fade in the corner
+    const double left = axis.toX (b.start), right = axis.toX (b.end) - (b.isAudio ? handle : 4.0);
+    if (b.type != Block::Type::whole || b.take.count < 2 || right - width < left + name) return {};
+    return std::pair (right - width, right);
+}
+
 ArrangementLayout::Hit ArrangementLayout::hitTest (juce::Point<int> p, const TimeAxis& axis) const
 {
     const auto* row = rowAt (p.y);
@@ -142,6 +152,9 @@ ArrangementLayout::Hit ArrangementLayout::hitTest (juce::Point<int> p, const Tim
         const double edge = std::min (6.0, (right - left) / 4.0);
         if (x < left + edge)   return { &*b, Zone::start };
         if (x >= right - edge) return { &*b, Zone::end };
+
+        if (const auto control = takeControl (*b, axis); control && p.y - row->y < clipBandHeight + 2 && x >= control->first && x < control->second)
+            return { &*b, x < control->first + takeArrow ? Zone::previousTake : x >= control->second - takeArrow ? Zone::nextTake : Zone::takes };
 
         if (const int fromTop = p.y - row->y; b->isAudio && row->height >= 36 && right - left >= 60.0)
         {

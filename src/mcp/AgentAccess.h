@@ -25,8 +25,8 @@ public:
     /** What the clients that are connected call themselves. */
     std::vector<std::string> connected() const      { return server != nullptr ? server->clients() : std::vector<std::string>(); }
 
-    /** The session must outlive this or the next call to close or open. */
-    void open (commands::Session&);
+    /** The session and the transport must outlive this or the next call to close or open. */
+    void open (commands::Session&, Transport&);
     void close();
 
     /** Null when no project is open. */
@@ -43,7 +43,7 @@ public:
 private:
     struct OpenProject
     {
-        OpenProject (commands::Session& s, AgentExports& e) : proposals (s), playback (s.project()), tools (s, proposals, playback, e) {}
+        OpenProject (commands::Session& s, Transport& t, AgentExports& e) : proposals (s), playback (s.project(), t), tools (s, proposals, playback, e) {}
 
         ai::Proposals proposals;
         TransportPlayback playback;

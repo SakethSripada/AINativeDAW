@@ -44,8 +44,10 @@ private:
     Transport playback;
     SharedPlayback& shared;
     bool matchesLoudness = true;
+    std::optional<Transport::Range> loop;       // that the alternative goes around too
 
     Comparison (Transport& original, const Project& alternative);
     void start();
+    void follow();
 };
 }

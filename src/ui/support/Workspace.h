@@ -28,7 +28,7 @@ public:
     Scene scene;
     Selection selection;
     PluginScan pluginScan;
-    Recording recording { session, scene, selection };
+    Recording recording { session, transport, scene, selection };
 
     //==============================================================================
     struct Listener
@@ -90,24 +90,21 @@ public:
     /** The position within a pattern that is heard now, or nothing if it isn't playing. */
     std::optional<Ticks> positionInPattern (int pattern) const;
 
-    /** Pattern mode loops one use of the current pattern; the timeline itself doesn't change. */
-    void setPatternMode (bool);
-    bool isPatternMode() const              { return patternMode; }
+    /** Goes around the clip in the editors, and from then on around whichever is shown there. */
+    void loopCurrentClip();
 
 private:
     juce::ListenerList<Listener> listeners;
     Tool currentTool = Tool::pointer;
     Marks currentMarks;
-    bool patternMode = false;
-    int loopedPattern = 0;
-    Transport::Range songLoop;
-    bool wasLooping = false;
 
     void projectChanged (const commands::Step&) override;
     void projectPreviewed (const std::vector<commands::Change>&) override;
     void apply (const std::vector<commands::Change>&);
-    void selectionChanged() override        { if (patternMode && selection.pattern() != loopedPattern) loopPattern(); }
-    bool loopPattern();
+    void selectionChanged() override;
+
+    /** The clip in the editors: the selected one, or else the one of its pattern at the playhead. 0 for none. */
+    int currentClip() const;
 
     JUCE_DECLARE_WEAK_REFERENCEABLE (Workspace)
 };

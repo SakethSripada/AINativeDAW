@@ -88,7 +88,8 @@ void KeyStrip::frame (double)
 void KeyStrip::press (int pitch, int velocity)
 {
     if (std::exchange (pressed, pitch) == pitch) return;
-    if (pitch >= 0) workspace.transport.audition (state.channel, pitch, velocity);
+    if (pitch >= 0) workspace.transport.audition (state.channel, pitch, velocity, Transport::Audition::held);
+    else            workspace.transport.endAudition();
     repaint();
 }
 

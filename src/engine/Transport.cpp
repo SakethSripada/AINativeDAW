@@ -27,11 +27,11 @@ struct Transport::Meter
     juce::WeakReference<te::LevelMeasurer> measurer;
 };
 
-Transport::Transport (const Project& project)
-    : edit (project.edit()), control (edit.getTransport()), shared (std::make_shared<SharedPlayback>()), stage (edit, OutputStage::Role::original, shared), outputLoudness (OutputLoudness::of (edit.engine)) {}
+Transport::Transport (const Project& p)
+    : project (p), edit (p.edit()), control (edit.getTransport()), shared (std::make_shared<SharedPlayback>()), stage (edit, OutputStage::Role::original, shared), outputLoudness (OutputLoudness::of (edit.engine)) { songloop::write (project, songloop::read (project)); refreshLoop(); }
 
-Transport::Transport (const Project& project, std::shared_ptr<SharedPlayback> ofOriginal)
-    : edit (project.edit()), control (edit.getTransport()), shared (std::move (ofOriginal)), stage (edit, OutputStage::Role::alternative, shared), outputLoudness (OutputLoudness::of (edit.engine)) {}
+Transport::Transport (const Project& p, std::shared_ptr<SharedPlayback> ofOriginal)
+    : project (p), edit (p.edit()), control (edit.getTransport()), shared (std::move (ofOriginal)), stage (edit, OutputStage::Role::alternative, shared), outputLoudness (OutputLoudness::of (edit.engine)) { songloop::write (project, songloop::read (project)); refreshLoop(); }
 
 Transport::~Transport()     { control.stop (false, true); }
 
@@ -50,19 +50,54 @@ void Transport::play()
 {
     if (isPlaying()) return;
     playedFrom = position();
+
+    if (auto s = songloop::read (project); s.mode == LoopMode::clip)
+    {
+        s.at = playedFrom;
+        songloop::write (project, s);
+    }
+
+    refreshLoop();
+    stopsAtSongEnd = playedFrom < songEnd;
     if (onAboutToPlay) onAboutToPlay();
     restartLoudness();
     control.play (false);
+    startTimerHz (updatesPerSecond);
 }
 
-void Transport::stop()          { control.stop (false, false); }
+bool Transport::record (int countInBars)
+{
+    const bool wasPlaying = isPlaying();
+    if (! wasPlaying) playedFrom = position();
+    if (songloop::read (project).mode == LoopMode::song || ! isLooping()) borrowLoop (std::nullopt);
+    else refreshLoop();
+
+    // There is nothing to record behind the end of the loop.
+    if (const auto loop = loopRange(); isLooping() && ! wasPlaying && playedFrom >= loop.end) setPosition (playedFrom = loop.start);
+
+    using CountIn = te::Edit::CountIn;
+    edit.setCountInMode (wasPlaying || countInBars <= 0 ? CountIn::none : countInBars == 1 ? CountIn::oneBar : CountIn::twoBar);
+    control.record (false);
+    startTimerHz (updatesPerSecond);
+    return control.isRecording();
+}
+
+void Transport::stop()
+{
+    const bool wasPlaying = isPlaying();
+    const auto here = playhead();
+    control.stop (false, false);
+    if (wasPlaying) control.setPosition (here);         // the engine's own is a little behind
+    update();
+}
+
 bool Transport::isPlaying() const   { return control.isPlaying(); }
 
 void Transport::togglePlay()
 {
     if (! isPlaying()) return play();
     stop();
-    setPosition (playedFrom);
+    if (! staysWhereStopped) setPosition (playedFrom);
 }
 
 void Transport::returnToStart()
@@ -83,31 +118,32 @@ double Transport::seconds() const
 }
 
 notation::Ticks Transport::position() const     { return toTicks (te::TimePosition::fromSeconds (seconds())); }
-void Transport::setPosition (notation::Ticks t) { control.setPosition (toTime (std::max<notation::Ticks> (0, t))); }
 
-//==============================================================================
-void Transport::setLooping (bool on)        { control.looping = on; }
-bool Transport::isLooping() const           { return control.looping; }
-
-void Transport::setLoopRange (Range r)
+void Transport::setPosition (notation::Ticks t)
 {
-    control.setLoopRange ({ toTime (r.start), toTime (std::max (r.start, r.end)) });
-}
-
-Transport::Range Transport::loopRange() const
-{
-    const auto range = control.getLoopRange();
-    return { toTicks (range.getStart()), toTicks (range.getEnd()) };
+    t = std::max<notation::Ticks> (0, t);
+    control.setPosition (toTime (t));
+    stopsAtSongEnd = t < songEnd;
+    if (onJump) onJump (t);
 }
 
 void Transport::setMetronome (bool on)      { edit.clickTrackEnabled = on; }
 bool Transport::isMetronomeOn() const       { return edit.clickTrackEnabled; }
 
-void Transport::audition (int trackNumber, int pitch, int velocity)
+te::AudioTrack* Transport::audioTrack (int number) const    { return dynamic_cast<te::AudioTrack*> (project.track (number)); }
+
+void Transport::audition (int number, int pitch, int velocity, Audition how)
 {
-    for (auto* track : te::getAudioTracks (edit))
-        if (Project::numberOf (track->state) == trackNumber)
-            track->playGuideNote (pitch, te::MidiChannel (1), velocity, true, false, true);
+    endAudition();
+    auto* track = audioTrack (number);
+    if (track == nullptr) return;
+    track->playGuideNote (pitch, te::MidiChannel (1), velocity, true, true, how == Audition::brief);
+    if (how == Audition::held) auditioned = number;
+}
+
+void Transport::endAudition()
+{
+    if (auto* track = audioTrack (std::exchange (auditioned, 0))) track->turnOffGuideNotes();
 }
 
 //==============================================================================

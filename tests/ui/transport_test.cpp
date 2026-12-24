@@ -26,7 +26,7 @@ TEST_CASE_METHOD (Player, "position, loop and metronome", "[engine][transport]")
     CHECK (std::abs (transport.position() - 4 * beat) <= 1);
     CHECK_THAT (transport.seconds(), WithinAbs (2.0, 1e-3));
 
-    CHECK_FALSE (transport.isLooping());
+    CHECK (transport.loopMode() == LoopMode::song);
     transport.setLoopRange ({ 4 * beat, 12 * beat });
     transport.setLooping (true);
     CHECK (transport.isLooping());

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/Transport.h"
 #include "recording/Inputs.h"
 #include "recording/Takes.h"
 
@@ -14,11 +15,16 @@ namespace daw::recording
 class Recorder final : private te::TransportControl::Listener, private juce::AsyncUpdater
 {
 public:
-    Recorder (commands::Session&, Inputs&);
+    Recorder (commands::Session&, Transport&, Inputs&);
     ~Recorder() override;
 
-    /** Starts at the playhead, or where the playhead is now if the song is playing. */
+    /** Starts at the playhead, or where the playhead is now if the song is playing. Going around
+        some bars or a clip, it records in rounds. */
     Status start (int countInBars = 0);
+
+    /** Whether each round of notes is a take of its own, rather than added to what was there. */
+    void setKeepsPassesAsTakes (bool shouldKeep)        { keepsPasses = shouldKeep; }
+    bool keepsPassesAsTakes() const                     { return keepsPasses; }
 
     /** Stops playback too, and returns the new clips. Nothing played is not an error. */
     Result<std::vector<Ref>> stop();
@@ -31,10 +37,11 @@ public:
 
 private:
     commands::Session& session;
+    Transport& transport;
     Inputs& inputs;
     te::TransportControl& control;
     Takes takes;
-    bool isStopping = false;
+    bool isStopping = false, keepsPasses = false;
 
     Result<std::vector<Ref>> keep();
 

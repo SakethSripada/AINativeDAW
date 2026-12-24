@@ -2,8 +2,8 @@
 
 namespace daw::ui
 {
-Recording::Recording (commands::Session& s, const Scene& sc, Selection& sel)
-    : session (s), scene (sc), selection (sel), inputs (s.project()), recorder (s, inputs)
+Recording::Recording (commands::Session& s, Transport& t, const Scene& sc, Selection& sel)
+    : session (s), transport (t), scene (sc), selection (sel), inputs (s.project()), recorder (s, t, inputs)
 {
     recorder.onEnded = [this] (Result<std::vector<Ref>> clips) { ended (std::move (clips)); };
     selection.addListener (this);
@@ -37,8 +37,7 @@ void Recording::toggle()
         armedForNow = track->number;
     }
 
-    const auto& control = session.project().edit().getTransport();
-    startedAt = notation::fromBeats (control.edit.tempoSequence.toBeats (control.getPosition()).inBeats());
+    startedAt = transport.position();
     if (! check (recorder.start (countIn ? 1 : 0))) inputs.disarm (std::exchange (armedForNow, 0));
     changed();
 }
@@ -69,9 +68,7 @@ void Recording::ended (Result<std::vector<Ref>> clips)
 
 Ticks Recording::start() const
 {
-    const auto& control = session.project().edit().getTransport();
-    if (! control.looping) return startedAt;
-    return notation::fromBeats (control.edit.tempoSequence.toBeats (control.getLoopRange().getStart()).inBeats());
+    return transport.isLooping() ? transport.loopRange().start : startedAt;
 }
 
 //==============================================================================
@@ -117,6 +114,7 @@ void Recording::setSource (int track, const juce::String& audioInput)
 bool Recording::openAudioInputs()               { return check (inputs.openAudioInputs()); }
 void Recording::setMonitoring (bool on)         { inputs.setMonitoring (on); changed(); }
 void Recording::setCountIn (bool on)            { countIn = on; changed(); }
+void Recording::setKeepsPassesAsTakes (bool on) { recorder.setKeepsPassesAsTakes (on); changed(); }
 
 //==============================================================================
 void Recording::noteOn (int pitch, int velocity)

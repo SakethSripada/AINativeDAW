@@ -15,7 +15,7 @@ public:
 
     std::function<void (Ticks)> onLocate;
     std::function<void (TimeRange)> onLoopChanged;
-    std::function<void()> onLoopToggled;
+    std::function<void()> onWholeSong;              // to be looped
     std::function<void (Ticks)> onMenu;             // for the right mouse button
     std::function<void (const juce::MouseEvent&, const juce::MouseWheelDetails&)> onWheel;
 
