@@ -8,7 +8,8 @@ namespace daw::dsp
 struct BeatAnalysis
 {
     std::vector<double> beats;                          // seconds, one after another without gaps
-    int firstDownbeat = 0;                              // which of them starts a bar of four
+    int firstDownbeat = 0;                              // which of them starts a bar
+    int beatsPerBar = 4;                                // or 3
     double beatsPerMinute = 0;                          // over all of them; 0 when there is no pulse
     bool isSteady = false;                              // as if played to a click; the beats are then exactly even
     float confidence = 0;                               // 0 to 1; how much of what happens falls on or between the beats
