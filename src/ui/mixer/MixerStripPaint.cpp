@@ -5,6 +5,14 @@
 
 namespace daw::ui
 {
+namespace
+{
+constexpr int roomForGlyph = 90;        // of a slot, for the glyph and the longer names beside it
+
+/** Before the name of a device. */
+juce::Rectangle<float> deviceLine (juce::Rectangle<int> slot)       { return slot.withWidth (2).translated (1, 0).reduced (0, 4).toFloat(); }
+}
+
 /** Repaints only the part of the bars between the old and the new level. */
 void MixerStrip::showLevels()
 {
@@ -122,13 +130,19 @@ void MixerStrip::paintSlots (juce::Graphics& g, const StripLayout& l)
             drawIcon (g, Icon::power, box.withWidth (16).toFloat(), 11.0f);
             text = box.withTrimmedLeft (17).withTrimmedRight (1);
         }
-        else if (widthMode == StripWidth::wide)
+        else if (widthMode != StripWidth::narrow)
         {
+            // Where the glyph would cost the end of most names, a line in the device's hue takes its place.
             const auto& look = DeviceLook::of (d.type);
+            const auto hue = ! d.isActive || d.isBroken ? color::text3 : isChosen ? color::ink : look.accent;
             const juce::Graphics::ScopedSaveState state (g);
-            g.setColour (! d.isActive || d.isBroken ? color::text3 : isChosen ? color::ink : look.accent);
-            drawGlyph (g, look.glyph, box.withWidth (18).toFloat().getCentre(), 11.0f);
-            text = box.withTrimmedLeft (19).withTrimmedRight (1);
+            if (box.getWidth() >= roomForGlyph)
+            {
+                g.setColour (hue);
+                drawGlyph (g, look.glyph, box.withWidth (18).toFloat().getCentre(), 11.0f);
+                text = box.withTrimmedLeft (19).withTrimmedRight (1);
+            }
+            else drawPill (g, deviceLine (box), hue);
         }
 
         // The same space on the right as on the left, unless only that keeps the name whole.
@@ -136,7 +150,7 @@ void MixerStrip::paintSlots (juce::Graphics& g, const StripLayout& l)
         if (const auto inside = text.withTrimmedRight (4); textFits (name, TextStyle::small, inside.getWidth()) || ! textFits (name, TextStyle::small, text.getWidth())) text = inside;
         drawText (g, name, TextStyle::small, text);
         if (! d.isActive) g.fillRect (text.getX(), box.getCentreY(), juce::jmin (text.getWidth(), juce::roundToInt (textWidth (name, TextStyle::small))), 1);
-        if (d.isBroken) drawPill (g, box.withWidth (2).translated (1, 0).reduced (0, 4).toFloat(), color::record);
+        if (d.isBroken) drawPill (g, deviceLine (box), color::record);
     }
 
     if (const int row = count - firstSlot; row >= 0 && row < l.visibleSlots) paintEmpty (g, l.slot (row), hovered.part == Part::add);
