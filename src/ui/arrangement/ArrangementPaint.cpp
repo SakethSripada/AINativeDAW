@@ -90,8 +90,10 @@ void ArrangementCanvas::paintRow (juce::Graphics& g, const ArrangementLayout::Ro
 
 ClipPainter::Style ArrangementCanvas::styleOf (const Block& block) const
 {
+    const auto light = lights.find (block.clip);
     return { block.type != Block::Type::summary && workspace.selection.hasClip (block.clip), block.clip == hoveredClip,
-             hoveredPattern != 0 && block.pattern == hoveredPattern && block.type == Block::Type::whole };
+             hoveredPattern != 0 && block.pattern == hoveredPattern && block.type == Block::Type::whole,
+             light != lights.end() ? (float) light->second.value() : 0.0f };
 }
 
 /** Rows on their way slide over the ones that stay, and one that is held lies on top of all. */

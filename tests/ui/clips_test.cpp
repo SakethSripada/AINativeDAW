@@ -422,6 +422,16 @@ TEST_CASE_METHOD (Loop, "the offer to change only one clip goes with the change,
     CHECK (offer.clip() == 0);
     addHit (2 * beat + beat / 2);
     CHECK (offer.clip() == 1);
+
+    // Taking a change back, or making it again, is none to offer this for.
+    offer.dismiss();
+    REQUIRE (session.run ("clip.copy(c1, to=20)", {}));
+    selection().selectClip (3, 1, 1);
+    REQUIRE (session.undo());
+    REQUIRE (session.undo());
+    CHECK (offer.clip() == 0);
+    REQUIRE (session.redo());
+    CHECK (offer.clip() == 0);
 }
 
 TEST_CASE_METHOD (Loop, "G turns the grid off and on again", "[ui][arrangement]")
@@ -582,4 +592,60 @@ TEST_CASE_METHOD (test::UiFixture, "the song renders the same before and after f
     for (int channel = 0; channel < 2; ++channel)
         for (int i = 0; i < open.getNumSamples(); ++i) difference = juce::jmax (difference, std::abs (open.getSample (channel, i) - folded.getSample (channel, i)));
     CHECK (difference == 0.0f);
+}
+
+TEST_CASE_METHOD (Loop, "a clip lights up under the pointer and fades when it is left", "[ui][arrangement][motion]")
+{
+    const auto band = [&] { return look (canvas()).getPixelAt (300, canvas().layout.rows()[0].y + 5).getPerceivedBrightness(); };
+    const float usual = band();
+    hover (at (bar));
+    for (int i = 0; i < 6; ++i) frame();
+    const float lit = band();
+    CHECK (lit > usual);
+    hover (at (9 * bar));
+    frame();
+    CHECK (band() > usual);
+    for (int i = 0; i < 20; ++i) frame();
+    CHECK (band() == usual);
+    test::PaintMarks marks (*view);
+    for (int i = 0; i < 5; ++i) frame();
+    CHECK (marks.isEmpty());
+}
+
+TEST_CASE_METHOD (Loop, "a clip that stops on its way leaves nothing behind", "[ui][arrangement][motion]")
+{
+    const Moving moving;
+    const auto check = [&]
+    {
+        for (int i = 0; i < 40; ++i) { frame(); look (canvas()); }
+        const auto kept = look (canvas());
+        canvas().repaint();
+        CHECK (isSame (kept, look (canvas())));
+    };
+
+    look (canvas());
+    REQUIRE (session.run ("clip.split(c1, at=3)", {}));
+    REQUIRE (session.run ("c2.start = 10", {}));
+    check();
+    REQUIRE (session.undo());
+    for (int i = 0; i < 4; ++i) { frame(); look (canvas()); }
+    REQUIRE (session.undo());           // the piece is halfway when it goes back into the clip
+    check();
+
+    // So many at once that none of them moves.
+    REQUIRE (session.run ("c1.start = 5", {}));
+    for (int i = 0; i < 4; ++i) { frame(); look (canvas()); }
+    REQUIRE (session.run ("clip.copy(c1, to=20, times=150)", {}));
+    check();
+}
+
+TEST_CASE_METHOD (Loop, "slicing from a menu cuts no other clip if its own is gone", "[ui][blade]")
+{
+    REQUIRE (session.run ("b = track.add('Bass'); clip.add(b, at=1, len=8bar, notes='C2@1')", {}));
+    selection().selectClip (2, 2, 2);
+    REQUIRE (session.run ("clip.delete(c2)", {}));
+    const auto revision = session.revision();
+    ClipActions (view->state(), state()).split (2, 4 * bar);
+    ClipActions (view->state(), state()).perform (Action::duplicate);
+    CHECK (session.revision() == revision);
 }

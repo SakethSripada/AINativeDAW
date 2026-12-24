@@ -32,5 +32,8 @@ struct TrackUnsolo
     static Result<Out> run (Transaction&, const Args&);
 };
 
+/** Forgets the solos from before track.isolate, because others were set since. */
+void forgetIsolation (Transaction&);
+
 void addSoloCommands (Registry&);
 }

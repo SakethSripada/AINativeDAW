@@ -125,6 +125,17 @@ Ticks SectionStrip::dropFor (Ticks pointer, bool isFree) const
     return place;
 }
 
+/** A border stays between those on either side of it. */
+Ticks SectionStrip::betweenNeighbors (Ticks at) const
+{
+    const auto held = std::find_if (before.begin(), before.end(), [this] (auto& s) { return s.number == pressed; });
+    if (held == before.end()) return at;
+    constexpr Ticks least = notation::ticksPerBeat;
+    const Ticks first = held == before.begin() ? 0 : std::min (held->start, std::prev (held)->start + least);
+    const Ticks last = std::next (held) == before.end() ? std::max (held->start, at) : std::max (held->start, held->end - least);
+    return std::clamp (at, first, last);
+}
+
 void SectionStrip::dragTo (const juce::MouseEvent& e)
 {
     if (drag == Drag::none)
@@ -136,7 +147,7 @@ void SectionStrip::dragTo (const juce::MouseEvent& e)
 
     const auto t = state.axis.toTicks (e.x);
     const auto at = drag == Drag::edge ? std::max<Ticks> (0, workspace.scene.bars().snap (t, e.mods.isAltDown() ? 0 : state.step (workspace.scene.bar()))) : dropFor (t, e.mods.isAltDown());
-    if (std::exchange (drop, at) != at) apply (at);
+    if (const auto place = drag == Drag::edge ? betweenNeighbors (at) : at; std::exchange (drop, place) != place) apply (place);
 }
 
 void SectionStrip::apply (Ticks at)

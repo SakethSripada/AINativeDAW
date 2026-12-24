@@ -189,7 +189,7 @@ void ClipPainter::paint (juce::Graphics& g, const Scene& scene, const Arrangemen
 
     const auto& colors = TrackColors::of (track->color);
     const bool isPart = block.type == Type::lane;
-    const auto band = block.mute ? color::mutedClip : style.isHovered ? colors.hover : colors.base;
+    const auto band = block.mute ? color::mutedClip : style.light > 0.0f ? colors.base.interpolatedWith (colors.hover, std::round (style.light * 4.0f) / 4.0f) : colors.base;       // few steps, because corners are kept by color
     const auto body = block.mute ? color::mutedBody : style.isSelected ? colors.bodySelected : colors.body;
     const auto mark = block.mute ? color::mutedMark : style.isSelected ? colors.markSelected : colors.mark;
 

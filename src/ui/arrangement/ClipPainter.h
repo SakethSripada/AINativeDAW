@@ -29,7 +29,7 @@ class ClipPainter
 public:
     static constexpr int widestName = 260;      // of a clip, in pixels
 
-    struct Style { bool isSelected = false, isHovered = false, isLinked = false; };
+    struct Style { bool isSelected = false, isHovered = false, isLinked = false; float light = 0.0f; };       // the last is of the band, up to 1 under the pointer
 
     Waveforms waveforms;
 

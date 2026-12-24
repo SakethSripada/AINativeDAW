@@ -59,7 +59,7 @@ void ArrangementView::showClipMenu (int clip, Ticks at)
 
     const auto run = [this] (Action a) { return [this, a] { actions.perform (a); }; };
     const auto cut = blade::placeIn (item->start, item->end(), at, state.step (workspace.scene.bar()), workspace.scene.bars());
-    add ("Slice here", {}, Icon::scissors, [this, cut] { actions.splitAt (*cut); }, cut.has_value());
+    add ("Slice here", {}, Icon::scissors, [this, clip, cut] { actions.split (clip, *cut); }, cut.has_value());
     if (const auto bar = actions.barIn (clip, at)) add ("Make bar " + juce::String (workspace.scene.bars().barAt (bar->start)) + " different", {}, Icon::pencil, [this, clip, at] { actions.makeBarDifferent (clip, at); });
     add ("Duplicate", shortcutText (Action::duplicate), Icon::copy, run (Action::duplicate));
     const bool isShared = pattern != nullptr && pattern->uses > 1;

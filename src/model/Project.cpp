@@ -80,6 +80,10 @@ Project::Project (std::unique_ptr<te::Edit> edit)
     content->state.getOrCreateChildWithName (ids::patterns, nullptr);
     content->state.getOrCreateChildWithName (ids::sections, nullptr);
 
+    // The engine starts its numbers above the highest when it first needs one. If something was deleted
+    // before that, new things would get its number, and undo would bring back the old owner beside them.
+    (void) content->createNewItemID();
+
     clipIndex = std::make_unique<ClipIndex> (*content);
     assignMissingRefs();
     undo().clearUndoHistory();

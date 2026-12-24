@@ -43,8 +43,9 @@ public:
     };
 
     /** Lets the clips go on to where they are now. What was cut or put together stays still, because
-        nothing of it is elsewhere. Pairs of the same clip have to be one change. */
-    void begin (const std::vector<Change>&, double seconds);
+        nothing of it is elsewhere. Pairs of the same clip have to be one change. Those that stop on their
+        way are handed over as they were last drawn, because that has to be painted over. */
+    void begin (const std::vector<Change>&, double seconds, const std::function<void (const Moving&)>& onStopped);
 
     /** Tells about every area that has to be painted again, before and after the step. */
     template <class Mark>

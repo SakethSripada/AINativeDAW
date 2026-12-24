@@ -22,13 +22,10 @@ public:
 private:
     te::Edit& edit;
     juce::ValueTree state;
-    std::unordered_map<int, std::vector<te::EditItemID>> byNumber;
-    std::map<te::EditItemID, int> numbers;
+    std::unordered_map<int, std::vector<te::EditItemID>> byNumber;      // may have some that have another number by now
 
     void add (const juce::ValueTree&);
     void remove (const juce::ValueTree&);
-    void put (te::EditItemID, int number);
-    void take (te::EditItemID);
 
     void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier&) override;
     void valueTreeChildAdded (juce::ValueTree&, juce::ValueTree& child) override                { add (child); }

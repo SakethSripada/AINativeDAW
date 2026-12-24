@@ -20,9 +20,12 @@ void TrackList::beginMoving (const juce::MouseEvent& e)
         return false;
     };
 
+    // A group that has only drums in it on the way must not fold under the hand, nor open.
+    for (auto& t : scene.trackList()) if (t.isGroup) state.folded[t.number] = layout.isFolded (t.number);
+
     // Where the rows would be without the moved ones, and which of those the first was below.
     int heightAbove = 0, last = 0;
-    bool isFound = false;
+    bool isFound = false, isApart = false, wasOther = false;
 
     for (auto& row : layout.settledRows())
     {
@@ -32,6 +35,8 @@ void TrackList::beginMoving (const juce::MouseEvent& e)
         if (isMoved (row.track))
         {
             if (! isFound) { m.home = { last, t->depth }; m.depth = t->depth; }
+            else isApart = isApart || wasOther;
+            wasOther = false;
             isFound = true;
             if (row.track == pressed.track) m.grabbedAt = heightAbove + e.getMouseDownY() + state.top() - row.y;
             heightAbove += row.end() - row.y;
@@ -42,9 +47,11 @@ void TrackList::beginMoving (const juce::MouseEvent& e)
             const bool isOpen = t->isGroup && ! layout.isFolded (row.track);
             m.others.push_back ({ row.track, t->parent, t->depth, row.end() - row.y, isOpen });
             last = row.track;
+            wasOther = true;
         }
     }
 
+    if (isApart) m.home = { -1, -1 };       // putting them together is a change wherever that is
     m.place = m.home;
     moving = std::move (m);
 }

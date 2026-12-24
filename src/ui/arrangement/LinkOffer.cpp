@@ -42,12 +42,13 @@ void LinkOffer::sceneChanged (int parts)
     if (p == nullptr || p->number != workspace.selection.pattern()) { dismiss(); return remember(); }
     if (p->edition == known.edition) return;
 
-    const auto steps = workspace.session.undoableSteps();
+    const auto steps = workspace.session.stepsSince (workspace.session.revision() - 1);
+    const bool isByHand = ! steps.empty() && steps.back().author == "user" && ! steps.back().isReversal;
     const bool isSame = p->notes == known.notes && p->length == known.length;
     const int clip = workspace.currentClip();
     const auto* item = workspace.scene.clip (clip);
 
-    if (isSame || p->uses < 2 || item == nullptr || item->pattern != p->number || steps.empty() || steps.back().author != "user")
+    if (isSame || p->uses < 2 || item == nullptr || item->pattern != p->number || ! isByHand)
     {
         dismiss();
         return remember();

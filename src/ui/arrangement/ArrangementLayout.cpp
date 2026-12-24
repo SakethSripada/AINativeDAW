@@ -35,11 +35,16 @@ void ArrangementLayout::update (const Scene& scene, const ArrangementState& stat
 
     fold (scene, state);
 
+    // One row like any other is enough for a group whose own clips show all that it plays.
+    std::set<int> hidesClips;
+    if (! foldedInto.empty())
+        for (auto& c : scene.clipList()) if (const auto group = foldedInto.find (c.owner); group != foldedInto.end()) hidesClips.insert (group->second);
+
     for (auto& t : scene.trackList())
     {
         if (foldedInto.count (t.number) > 0) continue;
         const auto own = state.heights.find (t.number);
-        const bool isOneRow = isFolded (t.number) && state.folded.count (t.number) == 0;
+        const bool isOneRow = isFolded (t.number) && ! hidesClips.contains (t.number);
         const int height = own != state.heights.end() ? own->second : t.isGroup && ! isOneRow ? ArrangementState::groupHeight : ArrangementState::trackHeight;
         addRow (scene, state, t.number, height, t.isGroup);
     }
