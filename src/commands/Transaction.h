@@ -31,6 +31,10 @@ public:
     /** Which files the author may use. Unset means any. */
     std::function<bool (const juce::File&)> mayUseFile;
 
+    /** Where the author may write files, which someone with limits on what to read may nowhere do
+        unless this allows it. */
+    std::function<bool (const juce::File&)> mayWriteFile;
+
     /** The "## title" that the script is at, which every change is recorded under. */
     std::string part;
 

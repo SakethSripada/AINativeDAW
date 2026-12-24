@@ -65,6 +65,7 @@ Result<Session::Outcome> Session::run (const std::string& source, const ScriptOp
                              [&] (Transaction& t)
                              {
                                  t.mayUseFile = options.mayUseFile;
+                                 t.mayWriteFile = options.mayWriteFile;
                                  return runScript (t, *statements, bindings, deadline);
                              }, whatRan (source, options.groups));
     if (outcome) outcome->bindings = std::move (bindings);

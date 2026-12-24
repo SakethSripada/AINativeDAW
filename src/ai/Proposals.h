@@ -76,6 +76,9 @@ public:
     /** The user's other setting: agents may use audio files in these folders and nowhere else. */
     void setSampleFolders (std::vector<juce::File> folders)     { sampleFolders = std::move (folders); }
 
+    /** The folders that agents may write files into. */
+    void setExportFolders (std::vector<juce::File> folders)     { exportFolders = std::move (folders); }
+
     /** What applies to every script that an agent wrote. */
     commands::Session::ScriptOptions optionsFor (const std::string& label, const commands::Author&) const;
 
@@ -95,7 +98,7 @@ private:
     std::vector<Proposal> list;
     int lastNumber = 0;
     Permission currentPermission = Permission::applyDirectly;
-    std::vector<juce::File> sampleFolders;
+    std::vector<juce::File> sampleFolders, exportFolders;
     juce::ListenerList<Listener> listeners;
 
     Result<Proposal*> findOpen (int number);

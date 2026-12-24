@@ -4,6 +4,7 @@
 #include "commands/ClipCommands.h"
 #include "commands/DeviceCommands.h"
 #include "commands/GrooveCommands.h"
+#include "commands/MidiFileCommands.h"
 #include "commands/ModulationCommands.h"
 #include "commands/NoteCommands.h"
 #include "commands/NoteToolCommands.h"
@@ -30,6 +31,7 @@ const Registry& Registry::get()
         addNoteCommands (r);
         addNoteToolCommands (r);
         addGrooveCommands (r);
+        addMidiFileCommands (r);
         addDeviceCommands (r);
         addPresetCommands (r);
         addSendCommands (r);

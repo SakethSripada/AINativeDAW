@@ -3,6 +3,7 @@
 #include "commands/PatternCommands.h"
 #include "commands/TrackCommands.h"
 #include "devices/Catalog.h"
+#include "model/MidiFiles.h"
 #include "model/Patterns.h"
 #include <catch2/catch_approx.hpp>
 
@@ -57,6 +58,7 @@ TEST_CASE_METHOD (Fixture, "every documented example works and undoes completely
     const auto samples = juce::File::createTempFile ("samples");
     REQUIRE (samples.createDirectory());
     daw::test::writeConstant (samples.getChildFile ("break 120bpm.wav"), 0.5f, 88200);
+    REQUIRE (midifiles::write (samples.getChildFile ("verse.mid"), { { { "Keys", { {} } } }, {}, {}, 960 }));
 
     for (auto& command : Registry::get().commands())
     {
