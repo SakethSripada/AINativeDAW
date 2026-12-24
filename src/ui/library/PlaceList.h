@@ -29,7 +29,7 @@ public:
     const std::vector<Entry>& entries() const   { return all; }
     void setChosen (const std::string& id);     // reports nothing
     const std::string& chosen() const           { return current; }
-    void choose (const std::string& id)         { setChosen (id); if (onChoose) onChoose (current); }
+    void choose (const std::string& id)         { setChosen (id); if (onChoose) onChoose (std::string (id)); }
 
     void paint (juce::Graphics&) override;
     void mouseMove (const juce::MouseEvent& e) override     { setHovered (at (e.y)); }

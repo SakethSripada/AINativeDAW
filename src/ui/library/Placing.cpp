@@ -106,7 +106,8 @@ struct Planner
     Plan effect() const
     {
         const bool isForAll = kind == TrackKind::drums && track->isGroup;
-        const auto after = place.where == Place::Where::chain ? std::optional (place.after) : std::nullopt;
+        const bool isInChain = place.where == Place::Where::chain || place.where == Place::Where::device;
+        const auto after = isInChain ? std::optional (place.after) : std::nullopt;
         return add ("Adds " + item.name + " to " + (isForAll ? "all of " : "") + trackName(), scripts::addEffect (item, place.track, after), Shape::row);
     }
 

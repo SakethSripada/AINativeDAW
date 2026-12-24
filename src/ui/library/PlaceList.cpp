@@ -18,7 +18,9 @@ void PlaceList::setEntries (std::vector<Entry> e)
 
 void PlaceList::setChosen (const std::string& id)
 {
-    if (std::exchange (current, id) != id) repaint();
+    if (current == id) return;
+    current = id;
+    repaint();
 }
 
 /** All of them are in sight, however low the window is. */

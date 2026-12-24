@@ -17,7 +17,7 @@ struct Place
         lane,                                   // on a track's timeline, at `at`
         steps,                                  // on a row of Steps
         chain,                                  // among the effects of a track, behind the device `after`, or in front for 0
-        device                                  // on a device
+        device                                  // on a device, or as in `chain` if that has no use for it
     };
 
     Where where = Where::below;
