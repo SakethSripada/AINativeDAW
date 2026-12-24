@@ -68,7 +68,7 @@ private:
     ui::MainView* view() const                          { return static_cast<ui::MainView*> (getContentComponent()); }
     void show (std::unique_ptr<Document>, std::optional<Recovery::Copy> recoveredFrom = {});
     void offerRecovery();
-    void reportMissingFiles();
+    void reportWhatIsMissing();
     void recover (const Recovery::Copy&);
     int nextRevision() const                            { return document->session().revision() + 1; }
     void allowSampleFolders();

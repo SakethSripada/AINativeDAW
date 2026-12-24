@@ -2,6 +2,7 @@
 
 #include "engine/AudioDevice.h"
 #include "ui/arrangement/ArrangementView.h"
+#include "ui/devices/plugins/PluginSearchMenu.h"
 #include "ui/library/LibraryView.h"
 #include "ui/review/HistoryView.h"
 #include "ui/review/ProposalsView.h"
@@ -12,6 +13,7 @@
 #include "ui/shell/TransportBar.h"
 #include "ui/shell/TypingKeys.h"
 #include "ui/shell/WindowRoot.h"
+#include "ui/support/FloatingWindow.h"
 #include "ui/support/PatternActions.h"
 
 namespace daw::ui
@@ -111,7 +113,7 @@ private:
     LayoutHost host { allViews, clock };
     ArrangementView* arrangement;
     std::unique_ptr<Picker> openPicker, closedPicker;
-    std::function<void()> pickerClosed;                 // whoever asked for the open one waits for it
+    std::optional<FloatingWindow::Aside> aside;         // as long as the picker is open
     std::vector<View> lastFocused;                      // the one with the keyboard, and those before it
     View lastEditor = View::steps;
 
@@ -146,6 +148,7 @@ private:
     void showAdded (const commands::Step&);
     void hintChanged() override;
     void sceneChanged (int) override            { hints.lookAgain(); }
+    void pluginsChanged() override              { hints.setProgress (pluginStatus (workspace)); }
     void showPaceMenu();
     void loopSelection();
     static int repeatedLength (Action);

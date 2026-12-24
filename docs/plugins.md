@@ -6,17 +6,19 @@ Plugins of others work beside the built-in devices: in the library, in commands 
 
 | Format | Linux | macOS | Windows |
 | --- | --- | --- | --- |
-| VST3 | tried | not tried | not tried |
-| CLAP | tried | not tried | not tried |
-| Audio Unit 2 and 3 | | not tried | |
-| LV2 | tried | not tried | not tried |
+| VST3 | tried | tests | tests |
+| CLAP | tried | tests | tests |
+| Audio Unit 2 and 3 | | tests, with two of Apple's own | |
+| LV2 | tried | tests | tests |
 
-"Not tried" means that the code is there and was checked against the documentation, but nobody has run it with
-real plugins. [Below](#what-is-not-proven) is what to look at first. VST2 is not supported, since its license is no longer given out.
+"Tried" means with many real plugins. "Tests" means that only the project's own tests ran there, with small plugins made for them.
+[Below](#what-is-not-proven) is what to look at first. VST2 is not supported, since its license is no longer given out.
 
 - **Parameters** by the plugin's own names and texts, also for automation and modulation.
 - **Windows** of the plugin's own. What is done in them becomes steps that can be undone.
-- **Presets**: programs, `.vstpreset` files, and own ones (`plugin.savePreset`).
+- **Automation** by moving a knob in the plugin's window while the song plays, with **Write** on.
+- **Presets**: programs that have names, `.vstpreset` files, and own ones (`plugin.savePreset`).
+- **Freezing** a track with plugins.
 - **Sidechain**, and **outputs** on tracks of their own (`device.output`), which go on when the plugin's track is muted.
 - **Slides, fine tuning and pan of single notes** with `mpe=on`, for plugins that understand MPE.
 - **Delay** is made up for, and reported again when a plugin changes it.
@@ -74,7 +76,11 @@ What the reasons mean:
 `plugin.retry('name')` examines one again, and so does the search once its file has changed.
 
 A song keeps the settings of a plugin that is missing or blocked, and says why. The sound passes a missing effect; a
-missing instrument is silent. Either comes back with its settings as soon as a search finds it.
+missing instrument is silent. The program says which are missing when the song is opened. Either comes back with its settings
+as soon as a search finds it.
+
+A plugin that crashes while the song **plays** still takes the program down. The song is offered again from its last automatic copy.
+[What it would take to change that](plugin-processes.md).
 
 ## What was tried
 
@@ -84,6 +90,8 @@ Linux it ran over about 770 VST3, CLAP and LV2 plugins, and over the windows of 
 sfizz, Dragonfly Reverb, the Zam, DPF and mda plugins, Calf, LSP, x42, ZynAddSubFX, Geonkick, synthv1 and its siblings, and the
 examples of the VST3 SDK and of iPlug2. Dexed, Surge XT, sfizz and Dragonfly were also played in the application, and changed,
 copied, deleted and brought back meanwhile, and their windows used: two at once, dragged, resized, closed by a key, and undone.
+Surge XT and ZamComp went the whole way of a song: found at the first start, added from the picker, automated from their windows,
+saved as presets, frozen, saved, closed with a window open, recovered after the program was ended, and opened without ZamComp.
 
 Nearly all did everything. What was left:
 
@@ -101,12 +109,13 @@ Nearly all did everything. What was left:
 
 ## What is not proven
 
-Nobody has run these yet. Whoever has the system should try them first:
+The tests pass on all three systems, but nobody has used plugins of other makers on macOS or Windows. Whoever has the system
+should try these first:
 
-- **macOS:** everything. Above all Audio Units, which the second copy of the program examines (version 3 on a thread of its own);
-  the Cocoa window of CLAP plugins; and loading plugins into the signed application, which needs the entitlements in
-  `tools/mac/application.entitlements`.
-- **Windows:** everything. Above all the window of CLAP plugins on a screen with scaling, and that a plugin that crashes while it is
-  examined shows no box of the system. `VST3_PATH` can't hold a drive letter there, because JUCE splits it at each colon.
+- **macOS:** Audio Units and VST3 plugins of other makers, above all Audio Units of version 3; the window of a CLAP plugin; and loading
+  plugins into the signed application, which needs the entitlements in `tools/mac/application.entitlements`.
+- **Windows:** the window of a CLAP plugin, above all on a screen with scaling and when it moves to another one; and that a plugin that
+  crashes while it is examined shows no box of the system. `VST3_PATH` can't hold a drive letter there, because JUCE splits it at
+  each colon.
+- **On both:** the tests that use the whole application, among them the one in which a plugin takes it down, only run on Linux.
 - **Plugins with a dongle or a license window**, which may take longer than the minute a search waits.
-- Freezing tracks, which the program doesn't have yet.

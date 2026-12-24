@@ -103,10 +103,7 @@ void LibraryView::soundsChanged()
 
 void LibraryView::pluginsChanged()
 {
-    const auto status = pluginStatus (workspace);
-    const bool didSay = std::exchange (saysPluginStatus, status.isNotEmpty());
-    if ((didSay || saysPluginStatus) && workspace.onDone) workspace.onDone (status);       // nothing once it has ended
-    if (status.isEmpty()) relist();
+    if (pluginStatus (workspace).isEmpty()) relist();
 }
 
 /** Whether files are still there is for the disk to say, so a worker asks. */

@@ -3,6 +3,7 @@
 #include "engine/Export.h"
 #include "engine/ProjectFile.h"
 #include "plugins/PluginLibrary.h"
+#include "plugins/PluginPresets.h"
 #include "PendingMessages.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -224,6 +225,12 @@ TEST_CASE_METHOD (Fixture, "presets are kept by maker and name, and mistakes are
     CHECK_THAT (errorFrom ("plugin.savePreset(d1, 'A/B')"), ContainsSubstring ("can't be the name of a file"));
     CHECK_THAT (errorFrom ("plugin.savePreset(d1, '~x')"), ContainsSubstring ("can't be the name of a file"));
     saved[0].getParentDirectory().getParentDirectory().deleteRecursively();
+}
+
+TEST_CASE ("programs without a name of their own aren't offered as presets", "[plugins][presets]")
+{
+    for (auto* name : { "Program 0", "Program 127", "program #3", "Preset: 4", "12", "", " " }) { INFO (name); CHECK_FALSE (plugins::saysWhatItIs (name)); }
+    for (auto* name : { "Warm Pad", "Zero", "Bass 12", "Default", "80s Lead" }) { INFO (name); CHECK (plugins::saysWhatItIs (name)); }
 }
 
 TEST_CASE_METHOD (Fixture, "what a CLAP plugin saves comes back, also what no parameter shows", "[plugins][clap]")

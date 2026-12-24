@@ -17,6 +17,9 @@ std::string describePlugin (const te::ExternalPlugin&);
 /** For a plugin that has no instance: "Serum 2 isn't loaded; it may not be installed". */
 std::string whyNotLoaded (const te::ExternalPlugin&);
 
+/** What to say when a song is opened without some of its plugins. Empty if they are all there. */
+std::string whatIsNotLoaded (const Project&);
+
 /** Parameters whose names contain all of these words, with their values. */
 std::string listPluginParameters (const te::ExternalPlugin&, std::string_view words);
 

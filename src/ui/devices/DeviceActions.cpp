@@ -130,7 +130,7 @@ juce::PopupMenu outputMenu (Workspace& w, int device, const te::ExternalPlugin& 
     return menu;
 }
 
-/** Its programs, then what was saved for it. */
+/** What was saved for it, then its programs. */
 juce::PopupMenu pluginPresetMenu (Workspace& w, int device, const te::ExternalPlugin& plugin)
 {
     constexpr int mostInColumn = 40;
@@ -175,6 +175,16 @@ void askToSavePluginPreset (Workspace& w, int device, juce::Component& owner)
     {
         if (w.perform<commands::PluginPresetSave> ({ DeviceRef { device }, name.toStdString() }, "Save preset " + name) && w.onDone) w.onDone ("Saved the preset " + name);
     });
+}
+
+void showPluginPresets (Workspace& w, int device, juce::Component& owner)
+{
+    const auto* plugin = dynamic_cast<te::ExternalPlugin*> (w.session.project().device (device));
+    if (plugin == nullptr) return;
+    auto menu = pluginPresetMenu (w, device, *plugin);
+    menu.addSeparator();
+    menu.addItem ("Save preset...", [&w, device, safe = juce::Component::SafePointer (&owner)] { if (safe != nullptr) askToSavePluginPreset (w, device, *safe); });
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (owner).withMinimumWidth (180).withStandardItemHeight (24));
 }
 
 void showDeviceMenu (Workspace& w, int device, juce::Component* owner)

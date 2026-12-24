@@ -15,6 +15,18 @@ class FloatingWindow : public juce::TopLevelWindow, private FrameClock::Client
 public:
     ~FloatingWindow() override;
 
+    /** While one of these is there, the windows that were open are out of the way of what opens in the main window,
+        which they lie above. */
+    class Aside
+    {
+    public:
+        Aside();
+        ~Aside();
+    private:
+        std::vector<SafePointer<FloatingWindow>> windows;           // the topmost last
+        JUCE_DECLARE_NON_COPYABLE (Aside)
+    };
+
     virtual void close();                               // a moment later, since a button in the window may ask for it
 
     void moved() override;
@@ -40,5 +52,6 @@ private:
     double lastLook = 0.0;
 
     void frame (double seconds) final;
+    bool isOverAnother() const;
 };
 }

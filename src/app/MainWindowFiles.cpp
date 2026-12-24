@@ -87,7 +87,7 @@ void MainWindow::startFrom (const juce::String& name)
         auto project = templates.create (engine, name);
         if (! project) return view()->say (ui::toJuce (project.error().message), true);
         show (std::make_unique<Document> (std::move (*project), Document::Origin(), nextRevision()));
-        reportMissingFiles();
+        reportWhatIsMissing();
     });
 }
 

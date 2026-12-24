@@ -1,4 +1,5 @@
 #include "EngineFixture.h"
+#include "commands/PluginCommands.h"
 #include "commands/PluginLibraryCommands.h"
 #include "commands/Query.h"
 #include "plugins/LoadGuard.h"
@@ -245,6 +246,28 @@ TEST_CASE_METHOD (Fixture, "a plugin that took the program down isn't loaded aga
     REQUIRE (library.unblock ("tone"));
     scan();
     CHECK (*commands::read (opened, "d1.Level") == "r0\nd1.Level=\"50 %\"");
+}
+
+TEST_CASE_METHOD (Fixture, "a song that is opened without its plugins says which, and why", "[plugins]")
+{
+    put ("good.clap");
+    scan();
+    commands::Session session (newProject());
+    REQUIRE (session.run ("k = track.add('Keys'); device.add(k, 'Test Tone')", {}));
+    CHECK (commands::whatIsNotLoaded (session.project()).empty());
+    const auto save = [&] { session.project().edit().flushState(); return session.project().edit().state.createCopy(); };
+    const auto one = save();
+    REQUIRE (session.run ("device.add(t1, 'Test Tone')", {}));
+    const auto twice = save();
+    REQUIRE (session.run ("device.add(t1, 'Test Echo')", {}));
+    const auto both = save();
+
+    REQUIRE (folder.getChildFile ("good.clap").deleteRecursively());
+    scan();
+    const auto said = [&] (const juce::ValueTree& state) { return commands::whatIsNotLoaded (*openProject (*engine, state)); };
+    CHECK (said (one) == "Test Tone isn't loaded; it may not be installed. Its settings are kept");
+    CHECK (said (twice) == "Test Tone isn't loaded; it may not be installed. Its settings are kept");
+    CHECK (said (both) == "Test Tone and Test Echo aren't loaded; they may not be installed. Their settings are kept");
 }
 
 TEST_CASE_METHOD (Fixture, "plugins are listed by maker, kind and format", "[plugins]")

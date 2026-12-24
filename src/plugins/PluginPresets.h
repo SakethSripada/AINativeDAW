@@ -15,7 +15,10 @@ struct PluginPreset
     juce::File file {};
 };
 
-/** Its programs, then the files in the folders that its format sets aside for them, and those saved here. */
+/** False for "Program 12" and the like, which many plugins have 128 of because they answer to MIDI programs. */
+bool saysWhatItIs (const juce::String& programName);
+
+/** The files in the folders that its format sets aside for them and those saved here, then its programs, if they have names. */
 std::vector<PluginPreset> presetsOf (const te::ExternalPlugin&);
 
 /** By name, or a part of it that fits only one. */

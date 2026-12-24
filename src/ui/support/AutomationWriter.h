@@ -25,6 +25,9 @@ public:
     /** Nothing if one of the values can't be automated. */
     static bool canWrite (const Project&, const std::vector<commands::Session::PropertyValue>&);
 
+    /** Where a value was before the hand took it, if it has moved already. For one without a curve. */
+    void cameFrom (AutomationKey, float level);
+
     /** The values as they are set now. */
     void write (const std::vector<commands::Session::PropertyValue>&);
 
@@ -47,6 +50,7 @@ private:
     const Project& project;
     const Playhead playhead;
     std::vector<Written> list;
+    std::vector<std::pair<AutomationKey, float>> origins;
 
     void goTo (Written&, Ticks now) const;
     static std::vector<AutomationPoint> curveOf (const Written&, bool isFinished);

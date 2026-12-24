@@ -42,6 +42,7 @@ public:
 
     /** Goes up or down past what divides the list. After a search the first step plays the first result. */
     void step (int by);
+    bool canHear() const;
     void hear();
     void addChosen (bool shouldStay);
     void takeKeyboard()                     { list.grabKeyboardFocus(); }

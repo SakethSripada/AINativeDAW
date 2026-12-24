@@ -71,8 +71,9 @@ void Workspace::changeListenerCallback (juce::ChangeBroadcaster*)
 
     const auto& found = library.lastResult();
     if (! found.blocked.isEmpty())
-        report (Error { (found.blocked.size() == 1 ? "the plugin " + found.blocked[0].toStdString() + " doesn't work" : std::to_string (found.blocked.size()) + " plugins don't work")
-                         + " and won't be used. The library tells why, below its plugins" });
+        report (Error { (found.added.isEmpty() ? std::string() : "Found " + std::to_string (found.added.size()) + (found.added.size() == 1 ? " plugin. " : " plugins. "))
+                         + (found.blocked.size() == 1 ? "The plugin " + found.blocked[0].toStdString() + " doesn't work" : std::to_string (found.blocked.size()) + " plugins don't work")
+                         + " and won't be used: see Folders and blocked plugins in the library" });
     else if (! found.added.isEmpty() && onDone)
         onDone (found.added.size() == 1 ? "Found the plugin " + found.added[0] : "Found " + juce::String (found.added.size()) + " plugins");
 }

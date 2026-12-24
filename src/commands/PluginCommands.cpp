@@ -53,6 +53,16 @@ private:
 };
 
 std::string quote (const juce::String& name)            { return quoteText (name.toStdString()); }
+
+/** The search hasn't found it, or its file went away after that. */
+bool isGone (const te::ExternalPlugin& plugin)
+{
+    const auto known = plugin.engine.getPluginManager().knownPluginList.getTypes();
+    const auto& where = plugin.desc.fileOrIdentifier;
+    return std::none_of (known.begin(), known.end(), [&] (auto& d) { return d.fileOrIdentifier == where; })
+        || (juce::File::isAbsolutePath (where) && ! juce::File (where).exists());
+}
+
 std::string more (std::size_t total)    { return total > longestList ? "\n... " + std::to_string (total - longestList) + " more; use more words" : ""; }
 }
 
@@ -61,8 +71,27 @@ std::string whyNotLoaded (const te::ExternalPlugin& plugin)
     if (const auto blocked = plugins::PluginLibrary::of (plugin.engine).findBlocked (plugin.desc.fileOrIdentifier))
         return plugin.getName().toStdString() + " isn't loaded, because it " + blocked->explanation() + ". plugin.retry('" + blocked->name.toStdString() + "') tries it again";
 
-    const auto reason = const_cast<te::ExternalPlugin&> (plugin).getLoadError().toStdString();
+    // What JUCE and the engine say about a plugin that is gone doesn't help anybody.
+    auto reason = const_cast<te::ExternalPlugin&> (plugin).getLoadError().toStdString();
+    if (isGone (plugin) || reason.starts_with ("ERROR!")) reason.clear();
     return plugin.getName().toStdString() + " isn't loaded" + (reason.empty() ? "; it may not be installed" : ": " + reason);
+}
+
+std::string whatIsNotLoaded (const Project& project)
+{
+    std::vector<const te::ExternalPlugin*> gone;
+    for (auto* p : te::getAllPlugins (project.edit(), false))
+        if (const auto* external = dynamic_cast<const te::ExternalPlugin*> (p); external != nullptr && external->getAudioPluginInstance() == nullptr && ! external->isInitialisingAsync()) gone.push_back (external);
+
+    if (gone.empty()) return {};
+    std::vector<std::string> names;
+    for (auto* p : gone) if (const auto name = p->getName().toStdString(); std::ranges::count (names, name) == 0) names.push_back (name);
+    if (names.size() == 1) return whyNotLoaded (*gone.front()) + ". Its settings are kept";
+
+    std::string text = names.front();
+    for (std::size_t i = 1; i < std::min<std::size_t> (names.size(), 3); ++i) text += (i + 1 == names.size() ? " and " : ", ") + names[i];
+    if (names.size() > 3) text += " and " + std::to_string (names.size() - 3) + " more";
+    return text + " aren't loaded; they may not be installed. Their settings are kept";
 }
 
 Result<PropertyInfo> findPluginProperty (const te::ExternalPlugin& plugin, std::string_view name)
