@@ -90,6 +90,7 @@ bool ClapEditor::open()
 ClapEditor::~ClapEditor()
 {
     cancelPendingUpdate();
+    watchScale (nullptr);
     host.window = nullptr;
     processor.editorBeingDeleted (this);
 
@@ -107,6 +108,7 @@ ClapEditor::~ClapEditor()
 /** The plugin gets its parent once there is a window on the screen for it. */
 void ClapEditor::attach()
 {
+    watchScale (getPeer());
     if (isAttached || ! isOpen || getPeer() == nullptr) return;
     clap_window window {};
     window.api = windowApi;
@@ -134,6 +136,25 @@ void ClapEditor::attach()
     if (! isAttached) return;
     gui.show (host.plugin());
     takeSizeFromPlugin();
+}
+
+void ClapEditor::watchScale (juce::ComponentPeer* peer)
+{
+    if (peer == watched) return;
+    if (juce::ComponentPeer::isValidPeer (watched)) watched->removeScaleFactorListener (this);
+    watched = peer;
+    if (watched != nullptr) watched->addScaleFactorListener (this);
+}
+
+void ClapEditor::nativeScaleFactorChanged (double now)
+{
+   #if JUCE_MAC
+    juce::ignoreUnused (now);
+   #else
+    if (! isAttached) return;
+    setPluginScale (now * juce::Desktop::getInstance().getGlobalScaleFactor());
+    takeSizeFromPlugin();
+   #endif
 }
 
 /** Plugins draw in the pixels of the screen, and we count in larger ones on a dense screen. On a Mac they don't. */
