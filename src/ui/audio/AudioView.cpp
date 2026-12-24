@@ -44,7 +44,14 @@ AudioView::AudioView (Workspace& w) : wave (w), workspace (w)
     using commands::Unit;
     setOpaque (true);
     setTitle ("Audio");
-    for (auto* c : std::initializer_list<juce::Component*> { &follow, &loop, &reverse, &keepPitch, &fit, &lead, &chop, &replace }) addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<juce::Component*> { &toolRow, &fit, &lead, &chop }) addAndMakeVisible (c);
+
+    using Side = ToolRow::Side;
+    toolRow.add (replace,   { .group = 1, .importance = 1, .side = Side::right });
+    toolRow.add (keepPitch, { .group = 0, .importance = 3, .side = Side::right });
+    toolRow.add (reverse,   { .group = 0, .importance = 2, .side = Side::right });
+    toolRow.add (loop,      { .group = 0, .importance = 4, .side = Side::right });
+    toolRow.add (follow,    { .group = 0, .importance = 5, .side = Side::right });
 
     add ("gain",    Unit::decibels,       "Gain",       rangeAround (-60, -6, 24), 0, false);
     add ("pitch",   Unit::semitones,      "Pitch",      { -24, 24 }, 0, true);
@@ -176,14 +183,7 @@ void AudioView::chooseFile()
 void AudioView::resized()
 {
     auto area = getLocalBounds();
-    auto header = area.removeFromTop (size::toolbar).reduced (size::inset, 0);
-    for (auto* b : { &replace, &keepPitch, &reverse, &loop, &follow })
-    {
-        b->setBounds (header.removeFromRight (b->idealWidth()).withSizeKeepingCentre (b->idealWidth(), size::controlHeight));
-        header.removeFromRight (size::gap);
-    }
-
-    title = header;
+    toolRow.setBounds (area.removeFromTop (size::toolbar).reduced (size::inset, 0));
 
     auto row = area.removeFromTop (knobRow).reduced (size::inset, 0);
     auto actions = row.withTrimmedTop (16).withHeight (size::controlHeight);
@@ -215,7 +215,8 @@ void AudioView::paint (juce::Graphics& g)
     const auto* clip = clipIn (workspace);
     if (clip == nullptr) return;
 
-    auto line = title;
+    auto line = toolRow.freeArea() + toolRow.getPosition();
+    line.setLeft (size::inset);
     const int nameWidth = juce::jmin (line.getWidth(), (int) textWidth (clip->audio->name, TextStyle::strong) + 12);
     g.setColour (color::text);
     drawText (g, clip->audio->name, TextStyle::strong, line.removeFromLeft (nameWidth));

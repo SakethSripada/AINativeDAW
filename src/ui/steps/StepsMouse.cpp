@@ -263,7 +263,7 @@ Hint StepsCanvas::hintAt (juce::Point<int> p, juce::ModifierKeys mods)
 std::optional<Drop> StepsCanvas::dropAt (juce::Point<int> p, const LibraryItems& items)
 {
     using Where = placing::Place::Where;
-    const int row = std::min ((p.y + juce::roundToInt (scrollY)) / StepLayout::rowHeight, (int) rows.size()), owner = pattern() != nullptr ? pattern()->owner : 0;
+    const int row = std::min ((p.y + juce::roundToInt (scrollY)) / layout.rowHeight, (int) rows.size()), owner = pattern() != nullptr ? pattern()->owner : 0;
     placing::Place to { Where::steps, row < (int) rows.size() ? rows[(std::size_t) row].track : 0, -1, 0, 0, owner };
     if (to.track == 0 && placing::kindOf (workspace, owner) != commands::TrackKind::drums) to = { Where::header, owner };
     return placing::toDrop (placing::plan (workspace, items, to), boundsOf (row), boundsOf (row));

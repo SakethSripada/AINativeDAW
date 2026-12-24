@@ -50,6 +50,13 @@ void PatternBar::update()
     if (std::exchange (mark, now) != now) repaint();
 }
 
+void PatternBar::addTo (juce::PopupMenu& menu)
+{
+    patterns.addTo (menu);
+    add.addTo (menu);
+    copy.addTo (menu);
+}
+
 void PatternBar::paint (juce::Graphics& g)
 {
     if (mark) fillRounded (g, juce::Rectangle<int> (0, (getHeight() - 8) / 2, 8, 8).toFloat(), *mark, size::radiusNote);

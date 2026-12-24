@@ -123,6 +123,8 @@ private:
     void paneClicked (Pane&) override;
     std::function<void (juce::File)> folderReceiver() override;
 
+    /** Something is in the hand: notes, a value, a view or an edge between views. */
+    bool isBusy() const                                 { return workspace.session.isInGesture() || host.isBusy(); }
     bool canPerform (Action) const;
     bool performTransport (Action);
     bool performView (Action);

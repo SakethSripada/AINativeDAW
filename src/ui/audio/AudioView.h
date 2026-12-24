@@ -3,6 +3,7 @@
 #include "commands/Values.h"
 #include "ui/audio/AudioWave.h"
 #include "ui/controls/Knob.h"
+#include "ui/controls/ToolRow.h"
 #include "ui/support/Pane.h"
 #include "ui/support/Workspace.h"
 
@@ -46,7 +47,7 @@ private:
     juce::Colour arcColor;                      // of the clip's track
     std::optional<ProjectDrag> change;
     std::unique_ptr<juce::FileChooser> chooser;
-    juce::Rectangle<int> title;
+    ToolRow toolRow;
 
     void add (const char* property, commands::Unit, juce::String name, juce::NormalisableRange<double>, double initial, bool startsInMiddle);
     void update();

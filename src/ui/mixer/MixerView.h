@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/controls/Choice.h"
+#include "ui/controls/ToolRow.h"
 #include "ui/controls/EmptyState.h"
 #include "ui/mixer/LoudnessReadout.h"
 #include "ui/mixer/MixerStrip.h"
@@ -33,6 +34,7 @@ private:
     StripWidth widthMode = StripWidth::normal;
     Segmented widths { "Strip width", { { Icon::none, "Narrow", "Narrow strips" }, { Icon::none, "Normal", "Normal strips" }, { Icon::none, "Wide", "Wide strips" } } };
     Button addGroup { "New group", Icon::plus, "Group", Button::Face::solid };
+    ToolRow toolRow;
     juce::Component content;
     juce::Viewport viewport;
     std::vector<std::unique_ptr<MixerStrip>> strips;

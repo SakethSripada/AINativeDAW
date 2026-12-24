@@ -166,7 +166,7 @@ void NotesCanvas::paintNotes (juce::Graphics& g, juce::Rectangle<int> visible) c
         if (look && look->alpha < 1.0) { drawFading (area, c, look->alpha); continue; }
         drawNote (g, area, c, isSelected);
 
-        if (area.getWidth() >= 30.0f && area.getHeight() >= 10.0f)
+        if (area.getWidth() >= 28.0f && area.getHeight() >= 10.0f)
         {
             // The name stays in view while a long note scrolls past the edge.
             g.setColour (n.mute && ! isSelected ? color::mutedName : color::ink);

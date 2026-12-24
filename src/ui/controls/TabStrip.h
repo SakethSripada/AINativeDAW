@@ -66,7 +66,8 @@ private:
     std::vector<juce::Rectangle<int>> places;       // empty for one that is in the menu
     Button more { "More tabs", Icon::more };
     Form form = Form::row;
-    int selected = 0, hovered = -1, insertion = -1, pressed = -1;
+    int selected = 0, hovered = -1, insertion = -1;
+    std::optional<int> pressed;                     // nothing once other tabs have taken the place of what was pressed
     bool hasFocus = false, showsShortcuts = true, isDragging = false;
 
     static int widthOf (const Tab&, bool withShortcut);

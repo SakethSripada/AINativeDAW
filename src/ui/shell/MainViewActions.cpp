@@ -44,7 +44,7 @@ bool MainView::canPerform (Action a) const
 
     switch (a)
     {
-        case Action::undo:              return workspace.session.canUndo();
+        case Action::undo:              return isBusy() || workspace.session.canUndo();
         case Action::redo:              return workspace.session.canRedo();
         case Action::repeatTo16:
         case Action::repeatTo32:
@@ -89,8 +89,8 @@ void MainView::perform (Action a)
     ValueControl::finishWheelEdit();
     const auto group = (int) a & 0xff00;
 
-    // An edit can't happen in the middle of a drag. Undo then means taking the drag back.
-    if (workspace.session.isInGesture() && group != 0x1200)
+    // Nothing else can be changed in the middle of a drag, of notes as of a view. Undo then means taking the drag back.
+    if (isBusy() && group != 0x1200)
     {
         if (a == Action::undo) stepBackAnywhere();
         return;

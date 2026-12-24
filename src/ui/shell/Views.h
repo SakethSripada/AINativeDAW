@@ -54,7 +54,7 @@ public:
 
     void open (View);
     void close (View);
-    void fold (View, bool);
+    void fold (View);
     void maximize (View, bool);
     void move (View, const layout::Place&, bool wholeGroup);
     /** Any other change, or several as one. */
@@ -78,5 +78,6 @@ private:
 
     void set (layout::Layout, bool shouldGlide);
     void solve();
+    void bring (View, const std::function<void (layout::Layout&)>&);
 };
 }

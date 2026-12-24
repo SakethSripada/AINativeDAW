@@ -12,7 +12,11 @@ StepsView::StepsView (Workspace& w)
     setTitle ("Steps");
     setOpaque (true);
 
-    for (auto* c : std::initializer_list<juce::Component*> { &patternBar, &lengthChoice, &stepChoice, &swing, &canvas, &velocity, &vertical, &horizontal }) addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<juce::Component*> { &toolRow, &canvas, &velocity, &vertical, &horizontal }) addAndMakeVisible (c);
+    toolRow.add (patternBar,   { .group = 0, .importance = 4 });
+    toolRow.add (lengthChoice, { .group = 1, .importance = 3, .width = 70, .label = "Length" });
+    toolRow.add (stepChoice,   { .group = 2, .importance = 2, .width = 62, .label = "Step" });
+    toolRow.add (swing,        { .group = 3, .importance = 1 });
     addChildComponent (empty);
     for (auto* bar : { &vertical, &horizontal })
     {
@@ -87,7 +91,7 @@ void StepsView::update()
     layout.length = isOpen ? p->length : 0;
     layout.bar = workspace.scene.barIn (shownPattern);
 
-    for (auto* c : std::initializer_list<juce::Component*> { &lengthChoice, &stepChoice, &swing, &canvas, &velocity, &vertical, &horizontal }) c->setVisible (isOpen);
+    for (auto* c : std::initializer_list<juce::Component*> { &toolRow, &canvas, &velocity, &vertical, &horizontal }) c->setVisible (isOpen);
 
     if (isOpen)
     {
@@ -121,7 +125,7 @@ void StepsView::update()
 void StepsView::paint (juce::Graphics& g)
 {
     auto body = getLocalBounds();
-    const auto toolbar = body.removeFromTop (size::toolbar);
+    body.removeFromTop (size::toolbar);
     g.fillAll (color::raised);
     g.setColour (color::grouped);
 
@@ -129,13 +133,11 @@ void StepsView::paint (juce::Graphics& g)
     if (shownPattern == 0) return g.fillRect (body);
     g.fillRect (body.withLeft (canvas.getRight()));
     g.setColour (color::text2);
-    drawText (g, "Length", TextStyle::body, lengthLabel);
-    drawText (g, "Step", TextStyle::body, stepLabel);
     shownUsage = usageText (workspace, shownPattern);
-    drawText (g, shownUsage, TextStyle::body, toolbar.withTrimmedRight (size::inset).withLeft (swing.getRight() + 12), juce::Justification::centredRight);
+    drawText (g, shownUsage, TextStyle::body, toolRow.freeArea() + toolRow.getPosition(), juce::Justification::centredRight);
 
     g.setColour (color::grouped);
-    g.fillRect (toolbar.withY (canvas.getBottom()).withHeight (laneGap).withLeft (laneHeader.getRight()));
+    g.fillRect (body.withY (canvas.getBottom()).withHeight (laneGap).withLeft (laneHeader.getRight()));
     g.setColour (color::panel);
     g.fillRect (laneHeader.withTop (canvas.getBottom()));
     g.setColour (color::text);
@@ -151,21 +153,16 @@ void StepsView::paint (juce::Graphics& g)
 void StepsView::resized()
 {
     auto area = getLocalBounds();
-    auto bar = area.removeFromTop (size::toolbar).reduced (size::inset, 0).withSizeKeepingCentre (getWidth() - 2 * size::inset, size::controlHeight);
-    patternBar.setBounds (bar.removeFromLeft (PatternBar::idealWidth));
-    bar.removeFromLeft (size::groupGap);
-    lengthLabel = bar.removeFromLeft (42);
-    lengthChoice.setBounds (bar.removeFromLeft (70));
-    bar.removeFromLeft (size::groupGap);
-    stepLabel = bar.removeFromLeft (30);
-    stepChoice.setBounds (bar.removeFromLeft (62));
-    bar.removeFromLeft (size::groupGap);
-    swing.setBounds (bar.removeFromLeft (swing.idealWidth()));
+    toolRow.setBounds (area.removeFromTop (size::toolbar).reduced (size::inset, 0));
     empty.setBounds (area);
 
-    // If the rows don't all fit, the lane takes what is left below the last whole one.
+    // Low rows are for when that shows more of them.
     int laneSpace = juce::jmin (laneHeight, area.getHeight() / 2);
-    if (const int forRows = area.getHeight() - laneSpace - laneGap; forRows > StepLayout::rowHeight && forRows < canvas.idealHeight()) laneSpace += forRows % StepLayout::rowHeight;
+    layout.rowHeight = StepLayout::usualRow;
+    if (canvas.idealHeight() > area.getHeight() - laneSpace - laneGap) layout.rowHeight = StepLayout::lowRow;
+
+    // If the rows don't all fit, the lane takes what is left below the last whole one.
+    if (const int forRows = area.getHeight() - laneSpace - laneGap; forRows > layout.rowHeight && forRows < canvas.idealHeight()) laneSpace += forRows % layout.rowHeight;
     auto lane = area.removeFromBottom (laneSpace);
     laneHeader = lane.removeFromLeft (StepsCanvas::headerWidth);
     velocity.setBounds (lane);

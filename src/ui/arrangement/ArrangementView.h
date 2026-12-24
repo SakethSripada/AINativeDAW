@@ -7,6 +7,7 @@
 #include "ui/arrangement/TrackList.h"
 #include "ui/controls/Choice.h"
 #include "ui/controls/TimeRuler.h"
+#include "ui/controls/ToolRow.h"
 
 namespace daw::ui
 {
@@ -65,8 +66,8 @@ private:
     Dropdown snapChoice { "Grid" };
     Button addTrack { "Add sound", Icon::plus, "Add sound", Button::Face::solid };
     Button zoomOut { "Zoom out", Icon::zoomOut }, zoomIn { "Zoom in", Icon::zoomIn };
+    ToolRow toolRow;
     juce::ScrollBar vertical { true }, horizontal { false };
-    juce::Rectangle<int> magnetArea;
 
     void layoutChanged();
     void updateLimits();

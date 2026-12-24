@@ -268,11 +268,8 @@ void NotesCanvas::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWh
     if (! e.mods.isAltDown() && timeline.wheel (e, wheel)) return;
     if (timeline.current() != nullptr) return;
 
-    // A notch of a wheel, or 12 points of a touchpad, is a pixel of the rows' height or four of a note's velocity.
-    const float both = wheel.deltaY != 0.0f ? wheel.deltaY : wheel.deltaX;
-    wheelRest += wheel.isSmooth ? both * 512.0 / 12.0 : both > 0.0f ? 1.0 : both < 0.0f ? -1.0 : 0.0;
-    const int steps = (int) wheelRest, by = wheel.isReversed ? -steps : steps;
-    wheelRest -= steps;
+    // The height of the rows by a pixel for each step, or a note's velocity by four.
+    const int by = heightSteps.next (wheel);
     if (by == 0) return;
 
     if (hit)
@@ -288,6 +285,7 @@ void NotesCanvas::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWh
 
     const double at = (e.y + state.scrollY) / state.rows.height;
     state.rows.height = juce::jlimit (PitchRows::smallest, PitchRows::largest, state.rows.height + by);
+    state.rows.isHeightChosen = true;
     state.scrollY = at * state.rows.height - e.y;
     repaint();
     if (timeline.onMoved) timeline.onMoved();

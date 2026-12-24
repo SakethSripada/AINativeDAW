@@ -195,19 +195,19 @@ TEST_CASE ("a file dropped on a row of Steps replaces what it plays, and below t
     auto& steps = f.in<StepsCanvas>();
     const auto hits = f.get ("p1");
 
-    CHECK (f.dropOn (steps, { 40, StepLayout::rowHeight / 2 }, { f.item ("kick_dusty_01") }).contains ("hits stay"));
+    CHECK (f.dropOn (steps, { 40, StepLayout::lowRow / 2 }, { f.item ("kick_dusty_01") }).contains ("hits stay"));
     CHECK (f.instruments (kick) == std::vector<std::string> { "sampler" });
     CHECK (f.session.project().devicesOn (trackRef (kick)).size() >= 2);        // the equalizer stayed
     CHECK (f.get ("p1") == hits);
 
     // Another one goes into the same sampler.
     auto* sampler = f.session.project().devicesOn (trackRef (kick)).front();
-    f.dropOn (steps, { 40, StepLayout::rowHeight / 2 }, { f.item ("snare_tight") });
+    f.dropOn (steps, { 40, StepLayout::lowRow / 2 }, { f.item ("snare_tight") });
     CHECK (f.session.project().devicesOn (trackRef (kick)).front() == sampler);
     CHECK (f.get ("d" + std::to_string (Project::numberOf (sampler->state)) + ".sample").find ("snare_tight.wav") != std::string::npos);
 
     const auto before = f.numTracks();
-    CHECK (f.dropOn (steps, { 40, StepLayout::rowHeight + 4 }, { f.item ("snare_tight") }) == "Adds snare_tight to Beat");
+    CHECK (f.dropOn (steps, { 40, StepLayout::usualRow + 4 }, { f.item ("snare_tight") }) == "Adds snare_tight to Beat");
     CHECK (f.numTracks() == before + 1);
     CHECK (f.w().scene.trackList().back().parent == group);
     REQUIRE (f.session.undo());

@@ -182,7 +182,7 @@ TEST_CASE_METHOD (Beat, "a drum added from Steps becomes a row of its beat", "[u
     REQUIRE (rowsOfSteps().size() == 1);
     auto& steps = in<StepsCanvas>();
     const auto revision = session.revision();
-    UiFixture::click (steps, { 40, StepLayout::rowHeight + StepLayout::rowHeight / 2 });
+    UiFixture::click (steps, { 40, StepLayout::usualRow + StepLayout::lowRow / 2 });
     REQUIRE (view->picker() != nullptr);
     CHECK (session.revision() == revision);                     // nothing is made before something was chosen
     auto& picker = *view->picker();

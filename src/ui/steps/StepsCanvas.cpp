@@ -32,7 +32,7 @@ bool StepsCanvas::canAdd() const
     return owner != nullptr && owner->isGroup;
 }
 
-int StepsCanvas::idealHeight() const        { return ((int) rows.size() + (canAdd() || workspace.hints.shows (Hints::Topic::placeHits) || workspace.hints.shows (Hints::Topic::nothingToHear) ? 1 : 0)) * StepLayout::rowHeight; }
+int StepsCanvas::idealHeight() const        { return ((int) rows.size() + (canAdd() || workspace.hints.shows (Hints::Topic::placeHits) || workspace.hints.shows (Hints::Topic::nothingToHear) ? 1 : 0)) * layout.rowHeight; }
 
 void StepsCanvas::rebuild()
 {
@@ -81,7 +81,7 @@ void StepsCanvas::addRows (const PatternItem& p, int track)
 //==============================================================================
 juce::Rectangle<int> StepsCanvas::cellAt (int row, int step) const
 {
-    return { headerWidth + layout.xOf (step) - scrollX(), boundsOf (row).getY() + 4, layout.cellWidth, StepLayout::cellHeight };
+    return { headerWidth + layout.xOf (step) - scrollX(), boundsOf (row).getY() + 4, layout.cellWidth, layout.cellHeight() };
 }
 
 juce::Rectangle<int> StepsCanvas::columnAt (int step) const
@@ -92,7 +92,7 @@ juce::Rectangle<int> StepsCanvas::columnAt (int step) const
 StepsCanvas::Spot StepsCanvas::spotAt (juce::Point<int> p) const
 {
     const int y = p.y + juce::roundToInt (scrollY);
-    Spot spot { y >= 0 ? y / StepLayout::rowHeight : -1, Part::none, -1 };
+    Spot spot { y >= 0 ? y / layout.rowHeight : -1, Part::none, -1 };
     if (spot.row == (int) rows.size() && canAdd() && p.x < headerWidth) return { spot.row, Part::add, -1 };
     if (spot.row < 0 || spot.row >= (int) rows.size()) return {};
     const auto bounds = boundsOf (spot.row);
@@ -129,7 +129,7 @@ void StepsCanvas::paint (juce::Graphics& g)
     g.setColour (color::panel);
     g.fillRect (getLocalBounds().withWidth (headerWidth));
 
-    for (int row = juce::jmax (0, (visible.getY() + juce::roundToInt (scrollY)) / StepLayout::rowHeight); row < (int) rows.size() && boundsOf (row).getY() < visible.getBottom(); ++row)
+    for (int row = juce::jmax (0, (visible.getY() + juce::roundToInt (scrollY)) / layout.rowHeight); row < (int) rows.size() && boundsOf (row).getY() < visible.getBottom(); ++row)
     {
         if (visible.getRight() > headerWidth)
         {
@@ -164,7 +164,7 @@ void StepsCanvas::paint (juce::Graphics& g)
     {
         juce::Graphics::ScopedSaveState state (g);
         g.reduceClipRegion (headerWidth, 0, getWidth() - headerWidth, getHeight());
-        fillRounded (g, columnAt (playingStep).withY (boundsOf (0).getY()).withHeight ((int) rows.size() * StepLayout::rowHeight).expanded (1, -1).toFloat(), color::on.withAlpha (0.1f), size::radiusControl);
+        fillRounded (g, columnAt (playingStep).withY (boundsOf (0).getY()).withHeight ((int) rows.size() * layout.rowHeight).expanded (1, -1).toFloat(), color::on.withAlpha (0.1f), size::radiusControl);
     }
 }
 
