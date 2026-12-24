@@ -1,4 +1,4 @@
-#include "VocoderView.h"
+#include "VocoderBands.h"
 #include "ui/devices/FrequencyAxis.h"
 #include "ui/theme/Surface.h"
 
@@ -10,10 +10,14 @@ void VocoderBands::refresh()
 {
     DeviceDisplay::refresh();
     auto* vocoder = device.processor<dsp::VocoderDevice>();
-    if (vocoder == nullptr || ! usesBands()) return;
+    if (vocoder == nullptr) return;
     bool hasMoved = false;
 
-    for (int b = 0; b < mostBands; ++b)
+    const bool isPlaying = device.workspace.transport.isPlaying();
+    const float loud = isPlaying ? juce::jlimit (0.0f, 1.0f, 1.0f + (device.meter (0) + 6.0f) / 36.0f) : 0.0f, eased = loudness + (loud - loudness) * 0.4f;
+    if (std::abs (std::exchange (loudness, std::abs (eased - loud) < 0.004f ? loud : eased) - loudness) > 0.0f) hasMoved = ! usesBands();
+
+    for (int b = 0; b < mostBands && usesBands(); ++b)
     {
         auto& shown = levels[(std::size_t) b];
         const float now = juce::jlimit (0.0f, 1.0f, 1.0f + juce::Decibels::gainToDecibels (vocoder->bandLevel (b), -100.0f) / 60.0f);
@@ -36,85 +40,70 @@ std::vector<DeviceDisplay::Handle> VocoderBands::handles() const
     return { line ("Low", "low"), line ("High", "high") };
 }
 
+juce::Rectangle<float> VocoderBands::bandArea (int band) const
+{
+    const FrequencyAxis axis { (float) getWidth() };
+    const float low = axis.xOf (value ("low")), high = axis.xOf (value ("high")), step = (high - low) / juce::jmax (1.0f, std::round (value ("bands")) - 1.0f);
+    const float width = juce::jmax (2.0f, step - 2.0f), bottom = (float) getHeight() - 18.0f;
+    return { low + (float) band * step - 0.5f * width, 10.0f, width, bottom - 10.0f };
+}
+
+void VocoderBands::drawGround (juce::Graphics& g)
+{
+    if (usesBands()) FrequencyAxis::drawGrid (g, getLocalBounds());
+}
+
+void VocoderBands::drawShape (juce::Graphics& g)
+{
+    if (! usesBands()) return;
+    for (int b = 0; b < juce::roundToInt (value ("bands")); ++b) fillRounded (g, bandArea (b), juce::Colours::white.withAlpha (0.055f), size::radiusNote);
+}
+
 void VocoderBands::draw (juce::Graphics& g)
 {
-    FrequencyAxis::drawGrid (g, getLocalBounds());
+    if (! usesBands()) return drawMouth (g);
 
-    if (! usesBands())
+    const auto accent = device.color();
+    juce::RectangleList<float> bars, tips;
+    for (int b = 0; b < juce::roundToInt (value ("bands")); ++b)
     {
-        g.setColour (color::text3);
-        drawText (g, "The mouth follows the whole voice, without bands", TextStyle::body, getLocalBounds(), juce::Justification::centred);
-        return;
+        const auto area = bandArea (b);
+        const float height = area.getHeight() * levels[(std::size_t) b];
+        if (height < 1.5f) continue;
+        bars.addWithoutMerging (area.withTop (area.getBottom() - height));
+        tips.addWithoutMerging (area.withTop (area.getBottom() - height).withHeight (2.0f));
     }
+    g.setGradientFill (juce::ColourGradient::vertical (accent, 10.0f, accent.interpolatedWith (juce::Colours::black, 0.65f), (float) getHeight() - 18.0f));
+    g.fillRectList (bars);
+    g.setColour (accent.interpolatedWith (juce::Colours::white, 0.55f));
+    g.fillRectList (tips);
 
-    const FrequencyAxis axis { (float) getWidth() };
-    const int count = juce::roundToInt (value ("bands"));
-    const float low = axis.xOf (value ("low")), high = axis.xOf (value ("high")), step = (high - low) / (float) (count - 1);
-    const float width = juce::jmax (2.0f, step - 2.0f), bottom = (float) getHeight() - 18.0f, tallest = bottom - 8.0f;
+    if (! device.isOn ("freeze")) return;
+    g.setColour (juce::Colour (0xffbfe4ff));
+    drawText (g, "Vowel held", TextStyle::smallStrong, getLocalBounds().reduced (10, 6).removeFromTop (14), juce::Justification::centredRight);
+}
 
-    for (int b = 0; b < count; ++b)
+void VocoderBands::drawMouth (juce::Graphics& g) const
+{
+    const auto center = getLocalBounds().toFloat().getCentre();
+    const float w = juce::jmin ((float) getWidth() * 0.22f, (float) getHeight() * 0.62f), open = (float) getHeight() * (0.02f + 0.24f * loudness), lip = (float) getHeight() * 0.075f;
+
+    const auto lips = [&] (float grow, float gap)
     {
-        const float x = low + (float) b * step - 0.5f * width, height = tallest * levels[(std::size_t) b];
-        fillRounded (g, { x, bottom - tallest, width, tallest }, color::lineSection, size::radiusNote);
-        if (height > 1.0f) fillRounded (g, { x, bottom - height, width, height }, device.color(), size::radiusNote);
-    }
-}
-
-//==============================================================================
-VocoderView::VocoderView (std::unique_ptr<ShownDevice> d) : DeviceView (std::move (d))
-{
-    addAndMakeVisible (bands);
-    addAndMakeVisible (sidechain);
-    for (auto* id : { "engine", "source", "wave" }) addChoice (id);
-    addChoice ("idle", "Without notes");
-    dynamic_cast<ParameterChoice&> (control ("idle")).setLabelWidth (84);
-    addSwitch ("freeze", "Freeze");
-    addKnobs ({ { "bands", "Bands" }, { "low", "Low" }, { "high", "High" }, { "attack", "Attack" }, { "release", "Release" }, { "shift", "Shift" },
-                { "octave", "Octave" }, { "detune", "Detune" }, { "noise", "Noise" }, { "glide", "Glide" },
-                { "whiten", "Even out" }, { "consonants", "Consonants" }, { "mix", "Mix" }, { "output", "Output" } });
-    refresh();
-}
-
-void VocoderView::refresh()
-{
-    DeviceView::refresh();
-    bands.refresh();
-    sidechain.refresh();
-
-    const bool usesBands = device.choice ("engine") == bandEngine;
-    for (auto* id : { "bands", "low", "high", "whiten" }) setUsed (id, usesBands);
-
-    // The synth also stands in for a track that isn't routed.
-    const bool hearsSynth = device.choice ("source") == builtIn || ! sidechain.isUsed();
-    for (auto* id : { "wave", "idle", "octave", "detune", "noise", "glide" }) setUsed (id, hearsSynth);
-}
-
-void VocoderView::resized()
-{
-    clearHeadings();
-    auto area = getLocalBounds().reduced (margin);
-    auto right = area.removeFromRight (264).withHeight (DeviceView::height - 2 * margin);
-    area.removeFromRight (columnGap);
-
-    auto row = area.removeFromTop (size::controlHeight);
-    place ("engine", row.removeFromLeft (80));
-    row.removeFromLeft (size::gap);
-    place ("freeze", row.removeFromLeft (58));
-    sidechain.setBounds (row.removeFromRight (190));
-    area.removeFromTop (6);
-    placeKnobs (area.removeFromBottom (ParameterKnob::cellHeight), { "bands", "low", "high", "attack", "release", "shift" });
-    area.removeFromBottom (8);
-    bands.setBounds (area);
-
-    addHeading ("What speaks", right.removeFromTop (headingHeight));
-    row = right.removeFromTop (size::controlHeight);
-    shareRow (row, { "source", "wave" });
-    right.removeFromTop (6);
-    place ("idle", right.removeFromTop (size::controlHeight));
-    right.removeFromTop (8);
-    placeKnobs (right.removeFromTop (ParameterKnob::cellHeight), { "octave", "detune", "noise", "glide" });
-    right.removeFromTop (8);
-    addHeading ("Words and level", right.removeFromTop (headingHeight));
-    placeKnobs (right.removeFromTop (ParameterKnob::cellHeight), { "whiten", "consonants", "mix", "output" });
+        juce::Path p;
+        p.startNewSubPath (center.x - w - grow, center.y);
+        p.cubicTo (center.x - w * 0.5f, center.y - gap * 1.5f - grow, center.x - w * 0.18f, center.y - gap * 1.6f - grow, center.x, center.y - gap * 1.25f - grow);
+        p.cubicTo (center.x + w * 0.18f, center.y - gap * 1.6f - grow, center.x + w * 0.5f, center.y - gap * 1.5f - grow, center.x + w + grow, center.y);
+        p.cubicTo (center.x + w * 0.5f, center.y + gap * 1.8f + grow * 1.2f, center.x - w * 0.5f, center.y + gap * 1.8f + grow * 1.2f, center.x - w - grow, center.y);
+        p.closeSubPath();
+        return p;
+    };
+    const auto accent = device.color();
+    g.setGradientFill (juce::ColourGradient::vertical (accent, center.y - open - lip, accent.interpolatedWith (juce::Colours::black, 0.45f), center.y + open + lip));
+    g.fillPath (lips (lip, open));
+    g.setColour (juce::Colour (0xff170c0b));
+    g.fillPath (lips (0.0f, open));
+    g.setColour (color::text2);
+    drawText (g, device.isOn ("freeze") ? "Vowel held" : "The mouth follows the whole voice, without bands", TextStyle::small, getLocalBounds().removeFromBottom (24), juce::Justification::centred);
 }
 }
