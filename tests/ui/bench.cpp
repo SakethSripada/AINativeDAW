@@ -46,7 +46,7 @@ struct Painter
         : component (c), scale (pixels), image (juce::Image::ARGB, juce::roundToInt ((float) c.getWidth() * scale), juce::roundToInt ((float) c.getHeight() * scale), true, juce::SoftwareImageType()) {}
 
     /** Paints one area, as a window does with what was marked for repainting. */
-    void paint (juce::Rectangle<int> area)
+    void paint (const juce::RectangleList<int>& area)
     {
         juce::Graphics g (image);
         g.addTransform (juce::AffineTransform::scale (scale));
@@ -83,7 +83,7 @@ double milliseconds (Work&& work)
 
 /** Times what `prepare` causes: its own work is measured apart from the painting. What `before` does isn't measured. */
 template <class Prepare>
-void measure (const char* name, int runs, Painter& painter, std::function<juce::Rectangle<int>()> area, Prepare&& prepare, const std::function<void()>& before = {})
+void measure (const char* name, int runs, Painter& painter, std::function<juce::RectangleList<int>()> area, Prepare&& prepare, const std::function<void()>& before = {})
 {
     Times update { std::string (name) + ", update", {} }, paint { std::string (name) + ", paint", {} };
 
@@ -519,7 +519,7 @@ int measureDevices (const juce::StringArray& ids)
 
             // What a frame costs while the song plays: only what the frame has marked is painted.
             PaintMarks marks (frame);
-            measure ((id + (page == ui::Page::simple ? ", simple, one frame" : ", full, one frame")).c_str(), 60, window, [&] { return marks.take().getBounds(); }, [&] (int) { frame.refresh(); }, [&] { juce::Thread::sleep (8); play(); });
+            measure ((id + (page == ui::Page::simple ? ", simple, one frame" : ", full, one frame")).c_str(), 60, window, [&] { return marks.take(); }, [&] (int) { frame.refresh(); }, [&] { juce::Thread::sleep (8); play(); });
         }
         view.state().transport.stop();
     }
