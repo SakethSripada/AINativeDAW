@@ -1,9 +1,7 @@
+#include "dsp/devices/wavetable/WavetableSound.h"
 #include "dsp/core/Math.h"
-#include "dsp/devices/wavetable/Voice.h"
 #include "dsp/synth/FactoryTables.h"
 
-/** The part of a voice that makes its raw sound: two oscillators, a sub and noise, which can
-    modulate each other. */
 namespace daw::dsp::wavetable
 {
 namespace
@@ -33,7 +31,7 @@ float depthFor (ModMode mode, float amount)
 }
 }
 
-void Voice::findModulators()
+void WavetableSound::findModulators()
 {
     isModulating.fill (false);
 
@@ -52,7 +50,7 @@ void Voice::findModulators()
     }
 }
 
-void Voice::startSources (const VoiceContext& c)
+void WavetableSound::start (const VoiceContext& c, Random& random)
 {
     const auto& patch = *c.patch;
 
@@ -65,19 +63,20 @@ void Voice::startSources (const VoiceContext& c)
         const float randomness = isOscillator ? patch.value (p::of ((int) i, p::randomPhase)) * 0.01f : isLoop ? 1.0f : 0.0f;
 
         s.fadeRemaining = 0;
-        s.current.config = c.sources[i];
-        s.current.userTable = isOscillator ? c.userTables[i] : UserTable::Ref();
+        s.current.config = shared.sources[i];
+        s.current.userTable = isOscillator ? shared.userTables[i] : UserTable::Ref();
         s.current.swing = 0;
-        s.current.oscillator.start (c.sources[i].oscillator, phase, randomness, random);
+        s.current.oscillator.start (shared.sources[i].oscillator, phase, randomness, random);
     }
 }
 
 /** What a source should be doing at the end of the ramp, before other sources modulate it. */
-UnisonOscillator::Target Voice::sourceTarget (const VoiceContext& c, std::size_t index)
+UnisonOscillator::Target WavetableSound::targetOf (const VoiceContext& c, std::size_t index, const Target& to)
 {
     const auto& patch = *c.patch;
-    const double pitch = glide.valueAfter (planned) + (double) (c.bendSemitones + heard.bend + destinations[d::pitch]);
-    auto& levelGain = sourceGains[index];
+    const auto& destinations = to.destinations;
+    const double pitch = to.pitch;
+    auto& levelGain = gains[index];
     UnisonOscillator::Target t;
 
     if (index == subOscillator)
@@ -93,7 +92,7 @@ UnisonOscillator::Target Voice::sourceTarget (const VoiceContext& c, std::size_t
     {
         // Two copies of the loop, far apart in time and one on each side, make stereo noise.
         const double tracking = (double) patch.value (p::noiseTracking) * 0.01;
-        const int loopLength = 1 << c.sources[noise].oscillator.table->level (0).lengthLog2;
+        const int loopLength = 1 << shared.sources[noise].oscillator.table->level (0).lengthLog2;
         t.hz = FactoryTables::noiseRate / loopLength * std::exp2 (tracking * (pitch - 60.0) / 12.0);
         t.gainLeft = t.gainRight = levelGain (destinations[d::noiseLevel]);
         t.spread.stereo = 1;
@@ -116,48 +115,48 @@ UnisonOscillator::Target Voice::sourceTarget (const VoiceContext& c, std::size_t
     return t;
 }
 
-void Voice::updateSources (const VoiceContext& c, bool isFirst, bool hasArrived)
+void WavetableSound::setTarget (const VoiceContext& c, const Target& to)
 {
-    const int voiceSamples = planned * c.oversampling;
+    const int voiceSamples = to.samples * c.oversampling;
     const int fadeLengthInSamples = std::max (samplesPerTick, (int) (changeFadeSeconds * c.sampleRate));
 
     for (std::size_t i = 0; i < sources.size(); ++i)
     {
         auto& s = sources[i];
 
-        if (s.fadeRemaining == 0 && s.current.config != c.sources[i])
+        if (s.fadeRemaining == 0 && s.current.config != shared.sources[i])
         {
             s.previous = s.current;
-            s.current.config = c.sources[i];
+            s.current.config = shared.sources[i];
 
-            if (i < c.userTables.size())
-                s.current.userTable = c.userTables[i];
+            if (i < shared.userTables.size())
+                s.current.userTable = shared.userTables[i];
 
-            s.current.oscillator.startFrom (s.previous.oscillator, c.sources[i].oscillator, random);
+            s.current.oscillator.startFrom (s.previous.oscillator, shared.sources[i].oscillator, to.random);
             s.fadeRemaining = fadeLengthInSamples;
         }
     }
 
     findModulators();
-    std::array<UnisonOscillator::Target, numSoundSources> targets;
+    std::array<UnisonOscillator::Target, numSources> targets;
 
     for (std::size_t i = 0; i < sources.size(); ++i)
         if (isNeeded (i, sources[i].current) || (sources[i].fadeRemaining > 0 && isNeeded (i, sources[i].previous)))
-            targets[i] = sourceTarget (c, i);
+            targets[i] = targetOf (c, i, to);
 
     for (std::size_t i = 0; i < sources.size(); ++i)
     {
         auto& s = sources[i];
-        const float faded = (float) std::max (0, s.fadeRemaining - planned) / (float) fadeLengthInSamples;
+        const float faded = (float) std::max (0, s.fadeRemaining - to.samples) / (float) fadeLengthInSamples;
 
         if (i < (std::size_t) numOscillators)
         {
-            const float depth = depthFor (s.current.config.modMode, destinations[(std::size_t) d::of ((int) i, d::modAmount)] * 0.01f);
+            const float depth = depthFor (s.current.config.modMode, to.destinations[(std::size_t) d::of ((int) i, d::modAmount)] * 0.01f);
 
-            if (isFirst)
+            if (to.isFirst)
                 modulationDepth[i].jump (depth);
             else
-                modulationDepth[i].aim (depth, voiceSamples, hasArrived);
+                modulationDepth[i].aim (depth, voiceSamples, to.hasArrived);
         }
 
         const bool hasJustChanged = s.fadeRemaining == fadeLengthInSamples;
@@ -186,7 +185,7 @@ void Voice::updateSources (const VoiceContext& c, bool isFirst, bool hasArrived)
 
             const auto aim = [&] (const UnisonOscillator::Target& target)
             {
-                part.oscillator.setTarget (target, c.voiceRate(), c.harmonicLimitHz, voiceSamples, hasArrived);
+                part.oscillator.setTarget (target, c.voiceRate(), c.harmonicLimitHz, voiceSamples, to.hasArrived);
             };
 
             // The first target is taken at once, so a part that is fading in needs one of silence.
@@ -207,7 +206,7 @@ void Voice::updateSources (const VoiceContext& c, bool isFirst, bool hasArrived)
     }
 }
 
-void Voice::renderModulators (const VoiceContext& c, Modulators& output, int voiceSamples) const
+void WavetableSound::renderModulators (const VoiceContext& c, Modulators& output, int voiceSamples) const
 {
     const auto fadeLengthInSamples = (float) std::max (samplesPerTick, (int) (changeFadeSeconds * c.sampleRate));
 
@@ -223,18 +222,18 @@ void Voice::renderModulators (const VoiceContext& c, Modulators& output, int voi
 
         if (s.fadeRemaining == 0)
         {
-            s.current.oscillator.renderCentre (out, 1.0f, 0.0f, c.oscillatorKernel);
+            s.current.oscillator.renderCentre (out, 1.0f, 0.0f, shared.kernel);
             continue;
         }
 
         const float faded = (float) s.fadeRemaining / fadeLengthInSamples;
         const float step = 1.0f / (fadeLengthInSamples * (float) c.oversampling);
-        s.current.oscillator.renderCentre (out, 1.0f - faded, step, c.oscillatorKernel);
-        s.previous.oscillator.renderCentre (out, faded, -step, c.oscillatorKernel);
+        s.current.oscillator.renderCentre (out, 1.0f - faded, step, shared.kernel);
+        s.previous.oscillator.renderCentre (out, faded, -step, shared.kernel);
     }
 }
 
-void Voice::renderPart (const VoiceContext& c, std::size_t index, Part& part, const Modulators& modulators, VoiceBuffers& buffers, int voiceSamples)
+void WavetableSound::renderPart (std::size_t index, Part& part, const Modulators& modulators, VoiceBuffers& buffers, int voiceSamples)
 {
     if (! part.config.isOn)
     {
@@ -282,7 +281,7 @@ void Voice::renderPart (const VoiceContext& c, std::size_t index, Part& part, co
     else
         scratch.clear();
 
-    part.oscillator.render ({ destination->left, destination->right, voiceSamples, bendsPhase ? offset : nullptr }, c.oscillatorKernel);
+    part.oscillator.render ({ destination->left, destination->right, voiceSamples, bendsPhase ? offset : nullptr }, shared.kernel);
 
     if (destination != &scratch)
         return;
@@ -306,7 +305,7 @@ void Voice::renderPart (const VoiceContext& c, std::size_t index, Part& part, co
             }
 }
 
-void Voice::renderSources (const VoiceContext& c, VoiceBuffers& buffers, int samples)
+void WavetableSound::render (const VoiceContext& c, VoiceBuffers& buffers, int samples)
 {
     const int voiceSamples = samples * c.oversampling;
 
@@ -319,13 +318,28 @@ void Voice::renderSources (const VoiceContext& c, VoiceBuffers& buffers, int sam
         auto& s = sources[i];
 
         if (isNeeded (i, s.current))
-            renderPart (c, i, s.current, modulators, buffers, voiceSamples);
+            renderPart (i, s.current, modulators, buffers, voiceSamples);
 
         if (s.fadeRemaining > 0 && isNeeded (i, s.previous))
-            renderPart (c, i, s.previous, modulators, buffers, voiceSamples);
+            renderPart (i, s.previous, modulators, buffers, voiceSamples);
     }
 
     for (auto& depth : modulationDepth)
         depth.advance (voiceSamples);
+}
+void WavetableSound::finishPiece (int samples)
+{
+    for (auto& s : sources)
+        if (s.fadeRemaining > 0 && (s.fadeRemaining = std::max (0, s.fadeRemaining - samples)) == 0)
+            s.previous.userTable.reset();
+}
+
+void WavetableSound::stop()
+{
+    for (auto& s : sources)
+    {
+        s.current.userTable.reset();
+        s.previous.userTable.reset();
+    }
 }
 }

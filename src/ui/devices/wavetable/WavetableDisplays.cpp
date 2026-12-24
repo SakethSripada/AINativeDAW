@@ -1,5 +1,5 @@
 #include "WavetableDisplays.h"
-#include "dsp/devices/wavetable/LaneFilter.h"
+#include "dsp/synth/LaneFilter.h"
 #include "dsp/synth/FactoryTables.h"
 #include "ui/theme/Surface.h"
 
@@ -71,7 +71,7 @@ void TableDisplay::draw (juce::Graphics& g)
 //==============================================================================
 void SynthFilterCurve::valuesChanged()
 {
-    using namespace dsp::wavetable;
+    using namespace dsp::polysynth;
     const auto type = (FilterType) device.choice (prefix + "type");
     const FilterSettings settings { value (prefix + "cutoff"), value (prefix + "drive"), value (prefix + "resonance") * 0.01f, value (prefix + "morph") * 0.01f, value (prefix + "mix") * 0.01f };
     const double rate = device.sampleRate();

@@ -1,7 +1,7 @@
-#include "dsp/devices/wavetable/Voice.h"
+#include "dsp/synth/SynthVoice.h"
 #include "dsp/core/Math.h"
 
-namespace daw::dsp::wavetable
+namespace daw::dsp::polysynth
 {
 namespace
 {
@@ -47,11 +47,8 @@ void Voice::kill()
     state = State::idle;
     fade.reset();
 
-    for (auto& s : sources)
-    {
-        s.current.userTable.reset();
-        s.previous.userTable.reset();
-    }
+    if (sound != nullptr)
+        sound->stop();
 }
 
 void Voice::moveTo (double pitch, std::int64_t samples, double curve)
@@ -67,7 +64,7 @@ float Voice::level() const
     return isNew || envelopes[0].isRising() ? 1.0f : (float) envelopes[0].level();
 }
 
-float Voice::LevelGain::operator() (float newDb)
+float LevelGain::operator() (float newDb)
 {
     if (newDb != db)
     {
@@ -93,42 +90,32 @@ void Voice::evaluate (const VoiceContext& c)
     const auto& patch = *c.patch;
     destinations = patch.destinations();
 
-    std::array<float, (std::size_t) d::count> sums;
-    std::uint64_t touched = 0;
-    static_assert (d::count <= 64);
+    std::array<float, (std::size_t) d::limit> sums;
+
+    for (const int to : patch.movedDestinations())
+        sums[(std::size_t) to] = 0;
 
     for (const auto& slot : patch.slots())
     {
-        const auto to = (std::size_t) slot.destination;
         float x = shaped (sourceValues[(std::size_t) slot.source], slot.curve) * slot.amount;
 
         if (slot.via != source::none)
             x *= sourceValues[(std::size_t) slot.via];
 
-        const std::uint64_t bit = 1ull << to;
-        sums[to] = (touched & bit) != 0 ? sums[to] + x : x;
-        touched |= bit;
+        sums[(std::size_t) slot.destination] += x;
     }
 
-    const auto modulated = touched;
-
-    for (std::size_t to = 0; touched != 0; ++to, touched >>= 1)
-        if ((touched & 1) != 0)
-            destinations[to] = patch.modulated ((int) to, sums[to]);
+    for (const int to : patch.movedDestinations())
+        destinations[(std::size_t) to] = patch.modulated (to, sums[(std::size_t) to]);
 
     for (std::size_t i = 0; i < envelopes.size(); ++i)
     {
-        constexpr std::uint64_t oneEnvelope = (1ull << d::numPerEnvelope) - 1;
+        const bool isMoved = patch.isEnvelopeMoved ((int) i);
 
-        if ((modulated & (oneEnvelope << d::of ((int) i, d::attack))) != 0)
-        {
+        if (isMoved)
             ownEnvelopeSettings[i] = patch.envelope ((int) i, destinations);
-            envelopeSettings[i] = &ownEnvelopeSettings[i];
-        }
-        else
-        {
-            envelopeSettings[i] = &c.envelopes[i];
-        }
+
+        envelopeSettings[i] = isMoved ? &ownEnvelopeSettings[i] : &c.envelopes[i];
     }
 }
 
@@ -195,7 +182,7 @@ void Voice::begin (const VoiceContext& c)
         envelopes[i].start (*envelopeSettings[i]);
     }
 
-    startSources (c);
+    sound->start (c, random);
 
     for (std::size_t slot = 0; slot < filters.size(); ++slot)
         for (std::size_t choice = 0; choice < 2; ++choice)
@@ -312,7 +299,8 @@ void Voice::tick (const VoiceContext& c, int samplesToSharedTick)
         gainRight.aim (right, planned, hasArrived);
     }
 
-    updateSources (c, wasNew, hasArrived);
+    const double pitch = glide.valueAfter (planned) + (double) (c.bendSemitones + heard.bend + destinations[d::pitch]);
+    sound->setTarget (c, { destinations, pitch, planned, wasNew, hasArrived, random });
     updateFilters (c, hasArrived);
 }
 
@@ -369,9 +357,7 @@ void Voice::finishPiece (int samples)
     remaining -= samples;
     fade.advance (samples);
 
-    for (auto& s : sources)
-        if (s.fadeRemaining > 0 && (s.fadeRemaining = std::max (0, s.fadeRemaining - samples)) == 0)
-            s.previous.userTable.reset();
+    sound->finishPiece (samples);
 
     if (fade.isFinished() || ! envelopes[0].isActive())
         kill();

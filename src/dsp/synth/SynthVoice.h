@@ -2,28 +2,14 @@
 
 #include "dsp/control/Envelope.h"
 #include "dsp/control/Glide.h"
-#include "dsp/core/Handoff.h"
-#include "dsp/devices/wavetable/LaneFilter.h"
-#include "dsp/devices/wavetable/Patch.h"
-#include "dsp/synth/UnisonOscillator.h"
+#include "dsp/core/Random.h"
+#include "dsp/synth/LaneFilter.h"
+#include "dsp/synth/SynthPatch.h"
 #include "dsp/synth/VoicePool.h"
+#include <memory>
 
-namespace daw::dsp::wavetable
+namespace daw::dsp::polysynth
 {
-enum SoundSource : std::size_t { oscillator1, oscillator2, subOscillator, noise, numSoundSources };
-
-/** The parts of a sound source that can't be ramped, and where it goes. */
-struct SourceConfig
-{
-    UnisonOscillator::Config oscillator;
-    bool isOn = false;
-    std::array<bool, 3> toBus {};               // filter 1, filter 2, straight to the output
-    ModMode modMode = ModMode::off;
-    SoundSource modulator = oscillator2;
-
-    bool operator== (const SourceConfig&) const = default;
-};
-
 /** Which filter a slot holds. While a change crossfades, both the old and the new one run. */
 struct FilterChoice
 {
@@ -40,8 +26,6 @@ struct FilterSlot
     int fadeRemaining = 0;                      // samples until only the current one is heard
 };
 
-using UserTable = Handoff<Wavetable>;
-
 /** What every voice needs to know at a control tick. */
 struct VoiceContext
 {
@@ -52,14 +36,11 @@ struct VoiceContext
     float bendSemitones = 0;
     float channelPressure = 0, wheel = 0;       // 0 to 1
 
-    std::array<SourceConfig, numSoundSources> sources;
-    std::array<UserTable::Ref, numOscillators> userTables;      // those the sources point to
     std::array<FilterSlot, numFilters> filters;
     std::array<LfoSettings, numLfos> lfos;
     std::array<double, numLfos> freeCycles {};  // of the free-running LFOs, at this moment
     std::array<EnvelopeSettings, numEnvelopes> envelopes;
 
-    OscillatorKernel oscillatorKernel = nullptr;
     FilterKernel filterKernel = nullptr;
 
     double voiceRate() const                    { return sampleRate * oversampling; }
@@ -76,9 +57,67 @@ struct alignas (32) StereoPiece
     void clear()                                { *this = {}; }
 };
 
+/** What leads to filter 1, to filter 2 and straight to the output. */
+constexpr std::size_t numBuses = 3;
+
 struct VoiceBuffers
 {
-    std::array<StereoPiece, 3> buses;           // as in SourceConfig
+    std::array<StereoPiece, numBuses> buses;
+};
+
+/** The part of a voice that makes its raw sound, which is what tells one synth from another. It
+    lives as long as the voice. Everything here happens on the audio thread. */
+class VoiceSound
+{
+public:
+    virtual ~VoiceSound() = default;
+
+    /** Where everything should be when the next ramp ends. */
+    struct Target
+    {
+        const Destinations& destinations;
+        double pitch = 60;                      // with glide, bends and modulation
+        int samples = 0;                        // length of the ramp, at the output's rate
+        bool isFirst = false;                   // since start(): there is nothing to move from
+        bool hasArrived = false;                // the previous ramp was played to its end
+        Random& random;
+    };
+
+    virtual void start (const VoiceContext&, Random&) = 0;
+    virtual void setTarget (const VoiceContext&, const Target&) = 0;
+
+    /** Adds to the buses, at the voices' rate. The samples are counted at the output's. */
+    virtual void render (const VoiceContext&, VoiceBuffers&, int samples) = 0;
+
+    /** Follows each piece, whether it was rendered or passed over in silence. */
+    virtual void finishPiece (int samples) = 0;
+
+    /** Lets go of whatever it shares. Sound stops at once. */
+    virtual void stop() = 0;
+};
+
+/** A value that moves in a straight line to its target. */
+struct Ramp
+{
+    float value = 0, step = 0, target = 0;
+
+    void jump (float x)                     { value = target = x; step = 0; }
+    void aim (float x, int samples, bool hasArrived)
+    {
+        if (hasArrived)
+            value = target;
+        target = x;
+        step = (target - value) / (float) samples;
+    }
+    void advance (int samples)              { value += step * (float) samples; }
+};
+
+/** Remembers the last conversion, since most levels stand still most of the time. */
+struct LevelGain
+{
+    float db = silentDb, gain = 0;
+
+    float operator() (float newDb);
 };
 
 /** One sounding note. */
@@ -94,6 +133,10 @@ public:
     /** The filters' delay memory: one span for each combination of slot, choice and channel. */
     using CombMemory = std::array<std::span<float>, numFilters * 2 * 2>;
     void setMemory (const CombMemory& memory)   { combMemory = memory; }
+
+    /** Before anything else. */
+    void setSound (std::unique_ptr<VoiceSound> s)   { sound = std::move (s); }
+    bool hasSound() const                       { return sound != nullptr; }
 
     void start (const Note&, double startPitch, std::uint64_t randomSeed);
     void release();
@@ -142,7 +185,7 @@ public:
     /** False while the amplitude envelope rests at zero, when the voice costs nothing. */
     bool isAudible() const                      { return ! isResting; }
 
-    void renderSources (const VoiceContext&, VoiceBuffers&, int samples);
+    void render (const VoiceContext& c, VoiceBuffers& buffers, int samples)     { sound->render (c, buffers, samples); }
     LaneFilter& filter (std::size_t slot, std::size_t choice)      { return filters[slot][choice]; }
     void startFilter (std::size_t slot, std::size_t choice, FilterType);
 
@@ -155,62 +198,12 @@ public:
 private:
     enum class State { idle, held, released };
 
-    struct Part
-    {
-        UnisonOscillator oscillator;
-        SourceConfig config;
-        UserTable::Ref userTable;               // keeps the table alive while it is heard
-        double swing = 0;                       // phase gathered by frequency modulation, in cycles
-    };
-
-    /** A sound source, and the one it replaces while a change to its configuration crossfades. */
-    struct Source
-    {
-        Part current, previous;
-        int fadeRemaining = 0;
-    };
-
-    /** A value that moves in a straight line to its target. */
-    struct Ramp
-    {
-        float value = 0, step = 0, target = 0;
-
-        void jump (float x)                     { value = target = x; step = 0; }
-        void aim (float x, int samples, bool hasArrived)
-        {
-            if (hasArrived)
-                value = target;
-            target = x;
-            step = (target - value) / (float) samples;
-        }
-        void advance (int samples)              { value += step * (float) samples; }
-    };
-
-    using SourceValues = std::array<float, (std::size_t) source::count>;
-
     void begin (const VoiceContext&);
     void catchUp (const VoiceContext&);
     void followExpression (const VoiceContext&);
     void evaluate (const VoiceContext&);
-    void updateSources (const VoiceContext&, bool isFirst, bool hasArrived);
     void updateFilters (const VoiceContext&, bool hasArrived);
     LfoSettings lfoSettings (const VoiceContext&, std::size_t index) const;
-    void startSources (const VoiceContext&);
-
-    /** Remembers the last conversion, since most levels stand still most of the time. */
-    struct LevelGain
-    {
-        float db = silentDb, gain = 0;
-
-        float operator() (float newDb);
-    };
-
-    using Modulators = std::array<StereoPiece, numSoundSources>;
-    void renderModulators (const VoiceContext&, Modulators&, int voiceSamples) const;
-    void renderPart (const VoiceContext&, std::size_t source, Part&, const Modulators&, VoiceBuffers&, int voiceSamples);
-    void findModulators();
-    bool isNeeded (std::size_t source, const Part& part) const      { return part.config.isOn || isModulating[source]; }
-    UnisonOscillator::Target sourceTarget (const VoiceContext&, std::size_t source);
 
     State state = State::idle;
     std::int32_t noteNumber = 0;
@@ -243,11 +236,8 @@ private:
     Destinations destinations {};
     Ramp gainLeft, gainRight;
     LevelGain volumeGain;
-    std::array<LevelGain, numSoundSources> sourceGains;
 
-    std::array<Source, numSoundSources> sources;
-    std::array<bool, numSoundSources> isModulating {};          // others, so its phase is needed even if it is off
-    std::array<Ramp, numOscillators> modulationDepth;
+    std::unique_ptr<VoiceSound> sound;
 
     std::array<std::array<LaneFilter, 2>, numFilters> filters;
     CombMemory combMemory;

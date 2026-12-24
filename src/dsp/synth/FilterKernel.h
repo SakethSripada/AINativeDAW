@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace daw::dsp::wavetable
+namespace daw::dsp::polysynth
 {
 enum class FilterFamily { onePair, twoPairs, ladder, formant, comb };
 

@@ -1,12 +1,12 @@
 #pragma once
 
-#include "dsp/devices/wavetable/FilterKernel.h"
+#include "dsp/synth/FilterKernel.h"
 #include "dsp/filter/Comb.h"
 #include <array>
 #include <memory>
 #include <string_view>
 
-namespace daw::dsp::wavetable
+namespace daw::dsp::polysynth
 {
 /** Projects save positions in this list: add new types at the end. */
 enum class FilterType

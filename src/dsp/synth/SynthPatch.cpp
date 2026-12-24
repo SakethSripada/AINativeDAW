@@ -1,7 +1,8 @@
-#include "dsp/devices/wavetable/Patch.h"
+#include "dsp/synth/SynthPatch.h"
 #include "dsp/core/Math.h"
+#include <utility>
 
-namespace daw::dsp::wavetable
+namespace daw::dsp::polysynth
 {
 namespace
 {
@@ -10,17 +11,24 @@ constexpr double smoothingSeconds = 0.006, slotFadeSeconds = 0.005;
 
 float levelToGain (float db)        { return db <= silentDb ? 0.0f : dbToGain (db); }
 
+Patch::Patch (const ParameterTable& t) : table (t)
+{
+    const auto size = table.info.size();
+    for (auto* each : { &targets, &values, &normalTargets, &followers, &normals }) each->resize (size);
+    isMoving.resize (size);
+    moving.resize (size);
+    destinationOf.assign (size, -1);
+
+    for (std::size_t d = 0; d < table.destinations.size(); ++d)
+        if (const int index = table.destinations[d].parameter; index >= 0)
+            destinationOf[(std::size_t) index] = (int) d;
+}
+
 void Patch::prepare (double sampleRate, int samplesPerTick)
 {
     rate = sampleRate;
     smoothing = (float) onePoleCoefficient (smoothingSeconds, sampleRate / samplesPerTick);
     slotFadeStep = (float) (samplesPerTick / (slotFadeSeconds * sampleRate));
-
-    destinationOf.fill (-1);
-
-    for (std::size_t d = 0; d < table.destinationParameter.size(); ++d)
-        if (table.destinationParameter[d] >= 0)
-            destinationOf[(std::size_t) table.destinationParameter[d]] = (int) d;
 
     settle();
 }
@@ -56,7 +64,7 @@ void Patch::refresh (std::size_t index)
 void Patch::settle()
 {
     numMoving = 0;
-    isMoving.fill (false);
+    std::fill (isMoving.begin(), isMoving.end(), (char) false);
     followers = normals = normalTargets;
     values = targets;
 
@@ -100,8 +108,10 @@ void Patch::tick()
 void Patch::updateSlots (float fadeStep)
 {
     namespace p = parameter;
-    numActive = 0;
+    numActive = numMoved = 0;
     usedSources.fill (false);
+    isMoved.fill (false);
+    movedEnvelopes.fill (false);
 
     for (int i = 0; i < numModSlots; ++i)
     {
@@ -127,13 +137,21 @@ void Patch::updateSlots (float fadeStep)
 
         active[numActive++] = { slot.source, slot.destination, slot.via, amount, std::exp2 (-0.04f * value (p::of (i, p::curve))) };
         usedSources[(std::size_t) slot.source] = usedSources[(std::size_t) slot.via] = true;
+
+        if (! std::exchange (isMoved[(std::size_t) slot.destination], true))
+        {
+            moved[numMoved++] = slot.destination;
+
+            if (const int e = slot.destination - destination::envelopeBase; e >= 0 && e < numEnvelopes * destination::numPerEnvelope)
+                movedEnvelopes[(std::size_t) (e / destination::numPerEnvelope)] = true;
+        }
     }
 }
 
 float Patch::modulated (int d, float share) const
 {
     const auto index = (std::size_t) d;
-    const int p = table.destinationParameter[index];
+    const int p = table.destinations[index].parameter;
 
     if (p < 0)
         return share * destination::pitchRange;

@@ -1,8 +1,8 @@
-#include "dsp/devices/wavetable/LaneFilter.h"
+#include "dsp/synth/LaneFilter.h"
 #include "dsp/core/CpuFeatures.h"
-#include "dsp/devices/wavetable/FilterKernelLoop.h"
+#include "dsp/synth/FilterKernelLoop.h"
 
-namespace daw::dsp::wavetable
+namespace daw::dsp::polysynth
 {
 FilterKernel avx2FilterKernel();
 

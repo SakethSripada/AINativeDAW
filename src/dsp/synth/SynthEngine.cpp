@@ -1,15 +1,10 @@
-#include "dsp/devices/wavetable/Synth.h"
+#include "dsp/synth/SynthEngine.h"
 #include "dsp/core/Denormals.h"
-#include "dsp/synth/FactoryTables.h"
 #include <bit>
 #include <tuple>
+#include <utility>
 
-namespace daw::dsp
-{
-std::unique_ptr<Processor> WavetableDevice::create()    { return std::make_unique<wavetable::Synth>(); }
-}
-
-namespace daw::dsp::wavetable
+namespace daw::dsp::polysynth
 {
 namespace p = parameter;
 
@@ -34,12 +29,14 @@ void splitFirstFilter (VoiceBuffers& buffers, float outputShare, float shareStep
 }
 }
 
-void Synth::prepare (const Setup& setup)
+SynthEngine::SynthEngine (const ParameterTable& t) : patch (t), controls (t)
 {
-    const auto& tables = FactoryTables::shared();
     context.patch = &patch;
+}
+
+void SynthEngine::prepare (const Setup& setup)
+{
     context.sampleRate = setup.sampleRate;
-    context.oscillatorKernel = fastestOscillatorKernel();
     context.filterKernel = fastestFilterKernel();
 
     // Harmonics may pass the voices' Nyquist frequency as long as they fold back above hearing.
@@ -57,8 +54,11 @@ void Synth::prepare (const Setup& setup)
     constexpr auto spansPerVoice = std::tuple_size_v<Voice::CombMemory>;
     combMemory = std::make_unique_for_overwrite<float[]> (combLength * spansPerVoice * voices.capacity);
 
-    voices.forEach ([next = combMemory.get(), combLength] (Voice& voice) mutable
+    voices.forEach ([this, next = combMemory.get(), combLength] (Voice& voice) mutable
     {
+        if (! voice.hasSound())
+            voice.setSound (createSound());
+
         Voice::CombMemory memory;
 
         for (auto& span : memory)
@@ -67,13 +67,11 @@ void Synth::prepare (const Setup& setup)
         voice.setMemory (memory);
     });
 
-    context.sources[subOscillator].oscillator.table = &tables.table (0);
-    context.sources[noise].oscillator = { &tables.noise (0), Warp::off, 2 };
     patch.prepare (setup.sampleRate, samplesPerTick);
     reset();
 }
 
-void Synth::reset()
+void SynthEngine::reset()
 {
     voices.reset();
     halfband.reset();
@@ -90,7 +88,7 @@ void Synth::reset()
     playingVoices = 0;
 }
 
-void Synth::setParameter (std::size_t index, float value)
+void SynthEngine::setParameter (std::size_t index, float value)
 {
     patch.set (index, value);
 
@@ -98,69 +96,30 @@ void Synth::setParameter (std::size_t index, float value)
         releaseSeconds.store (value, std::memory_order_relaxed);
 }
 
-std::span<const MeterInfo> Synth::meters() const
+std::span<const MeterInfo> SynthEngine::meters() const
 {
     static constexpr MeterInfo info[] { { "voices", "Playing voices", Unit::none } };
     return info;
 }
 
-void Synth::setUserTable (int oscillator, std::shared_ptr<const Wavetable> table)
+std::array<bool, numBuses> SynthEngine::busesFor (Route route) const
 {
-    userTables.at ((std::size_t) oscillator).publish (std::move (table));
-}
-
-SourceConfig Synth::sourceConfig (std::size_t index) const
-{
-    const auto& tables = FactoryTables::shared();
-    SourceConfig config;
-    auto route = Route::both;
-
-    if (index < (std::size_t) numOscillators)
-    {
-        const int i = (int) index;
-        const auto* user = context.userTables[index].get();
-        config.oscillator = { user != nullptr ? user : &tables.table (patch.whole (p::of (i, p::table))),
-                              patch.choice<Warp> (p::of (i, p::warpMode)), patch.whole (p::of (i, p::unison)) };
-        config.isOn = patch.whole (p::of (i, p::isOn)) == 1;
-        config.modMode = patch.choice<ModMode> (p::of (i, p::modMode));
-        route = patch.choice<Route> (p::of (i, p::route));
-
-        switch (patch.choice<ModInput> (p::of (i, p::modSource)))
-        {
-            case ModInput::otherOscillator:     config.modulator = i == 0 ? oscillator2 : oscillator1; break;
-            case ModInput::sub:                 config.modulator = subOscillator; break;
-            case ModInput::noise:               config.modulator = noise; break;
-        }
-    }
-    else
-    {
-        const bool isNoise = index == noise;
-        const int levelDestination = isNoise ? destination::noiseLevel : destination::subLevel;
-        const auto slots = patch.slots();
-
-        config.oscillator = isNoise ? UnisonOscillator::Config { &tables.noise (patch.whole (p::noiseType)), Warp::off, 2 }
-                                    : UnisonOscillator::Config { &tables.table (0), Warp::off, 1 };
-        config.isOn = patch.value (isNoise ? p::noiseLevel : p::subLevel) > silentDb
-                       || std::any_of (slots.begin(), slots.end(), [=] (const auto& slot) { return slot.destination == levelDestination; });
-        route = patch.choice<Route> (isNoise ? p::noiseRoute : p::subRoute);
-    }
-
     const bool isParallel = patch.choice<Routing> (p::filterRouting) == Routing::parallel;
     const bool usesFirst = patch.whole (p::of (0, p::filterOn)) == 1, usesSecond = patch.whole (p::of (1, p::filterOn)) == 1;
 
     switch (route)
     {
         // Side by side, a filter that is off would let the dry sound past the other one.
-        case Route::both:       config.toBus = { ! isParallel || usesFirst || ! usesSecond, isParallel && usesSecond, false }; break;
-        case Route::filter1:    config.toBus = { true, false, false }; break;
-        case Route::filter2:    config.toBus = { false, true, false }; break;
-        case Route::direct:     config.toBus = { false, false, true }; break;
+        case Route::both:       return { ! isParallel || usesFirst || ! usesSecond, isParallel && usesSecond, false };
+        case Route::filter1:    return { true, false, false };
+        case Route::filter2:    return { false, true, false };
+        case Route::direct:     break;
     }
 
-    return config;
+    return { false, false, true };
 }
 
-void Synth::refreshFilterSlots (bool canFade)
+void SynthEngine::refreshFilterSlots (bool canFade)
 {
     for (std::size_t slot = 0; slot < context.filters.size(); ++slot)
     {
@@ -185,16 +144,11 @@ void Synth::refreshFilterSlots (bool canFade)
 }
 
 /** Brings what the voices see in line with the patch. Without sound there is nothing to fade. */
-void Synth::refreshContext (bool canFade)
+void SynthEngine::refreshContext (bool canFade)
 {
     refreshFilterSlots (canFade);
 
-    for (std::size_t i = 0; i < userTables.size(); ++i)
-        if (userTables[i].update())
-            context.userTables[i] = userTables[i].latest();
-
-    for (std::size_t i = 0; i < context.sources.size(); ++i)
-        context.sources[i] = sourceConfig (i);
+    refreshSound();
 
     for (std::size_t i = 0; i < context.envelopes.size(); ++i)
         context.envelopes[i] = patch.envelope ((int) i);
@@ -214,7 +168,7 @@ void Synth::refreshContext (bool canFade)
     }
 }
 
-void Synth::sharedTick()
+void SynthEngine::sharedTick()
 {
     samplesToTick = samplesPerTick;
     patch.tick();
@@ -235,7 +189,7 @@ void Synth::sharedTick()
 
 /** Works out the shared LFOs at a sample of the block. While the transport runs, synced ones
     follow the song position, so a render always hears the same movement in the same bar. */
-void Synth::updateFreeLfos (const Transport& transport, int position)
+void SynthEngine::updateFreeLfos (const Transport& transport, int position)
 {
     const double beats = transport.beatPosition + position * transport.beatsPerMinute / 60.0 / context.sampleRate;
 
@@ -251,7 +205,7 @@ void Synth::updateFreeLfos (const Transport& transport, int position)
     }
 }
 
-void Synth::process (Block& block)
+void SynthEngine::process (Block& block)
 {
     const ScopedNoDenormals noDenormals;
 
@@ -331,7 +285,7 @@ void Synth::process (Block& block)
         handle (*event);
 }
 
-void Synth::renderPiece (int samples)
+void SynthEngine::renderPiece (int samples)
 {
     mixed.clear();
 
@@ -364,7 +318,7 @@ void Synth::renderPiece (int samples)
     parallelShare += parallelStep * (float) samples;
 }
 
-void Synth::renderVoices (std::span<Voice* const> batch, int samples)
+void SynthEngine::renderVoices (std::span<Voice* const> batch, int samples)
 {
     const int voiceSamples = samples * context.oversampling;
 
@@ -373,7 +327,7 @@ void Synth::renderVoices (std::span<Voice* const> batch, int samples)
         for (auto& bus : buffers[i].buses)
             bus.clear();
 
-        batch[i]->renderSources (context, buffers[i], samples);
+        batch[i]->render (context, buffers[i], samples);
     }
 
     runFilterSlot (0, batch, samples);
@@ -408,7 +362,7 @@ void Synth::renderVoices (std::span<Voice* const> batch, int samples)
 }
 
 /** Runs one filter of each voice on its bus. While its type changes, both types run. */
-void Synth::runFilterSlot (std::size_t slot, std::span<Voice* const> batch, int samples)
+void SynthEngine::runFilterSlot (std::size_t slot, std::span<Voice* const> batch, int samples)
 {
     const auto& s = context.filters[slot];
     std::array<StereoPiece*, FilterBatch::size> audio {}, fading {};
@@ -443,7 +397,7 @@ void Synth::runFilterSlot (std::size_t slot, std::span<Voice* const> batch, int 
         }
 }
 
-void Synth::runFilter (std::size_t slot, std::size_t choice, std::span<Voice* const> batch, std::span<StereoPiece* const> audio, int samples)
+void SynthEngine::runFilter (std::size_t slot, std::size_t choice, std::span<Voice* const> batch, std::span<StereoPiece* const> audio, int samples)
 {
     const auto& chosen = context.filters[slot].choices[choice];
     const int voiceSamples = samples * context.oversampling;

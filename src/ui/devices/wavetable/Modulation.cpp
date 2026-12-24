@@ -10,8 +10,8 @@ namespace source = dsp::wavetable::source;
 int ModulationMap::targetFor (std::string_view id)
 {
     const auto& table = wavetable::parameterTable();
-    for (std::size_t target = 1; target < table.destinationParameter.size(); ++target)
-        if (const int p = table.destinationParameter[target]; p >= 0 && table.info[(std::size_t) p].id == id) return (int) target;
+    for (std::size_t target = 1; target < table.destinations.size(); ++target)
+        if (const int p = table.destinations[target].parameter; p >= 0 && table.info[(std::size_t) p].id == id) return (int) target;
     return 0;
 }
 

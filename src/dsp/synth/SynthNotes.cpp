@@ -1,10 +1,10 @@
-#include "dsp/devices/wavetable/Synth.h"
+#include "dsp/synth/SynthEngine.h"
 
-namespace daw::dsp::wavetable
+namespace daw::dsp::polysynth
 {
 namespace p = parameter;
 
-void Synth::handle (const NoteEvent& e)
+void SynthEngine::handle (const NoteEvent& e)
 {
     using Type = NoteEvent::Type;
 
@@ -28,7 +28,7 @@ void Synth::handle (const NoteEvent& e)
     }
 }
 
-void Synth::noteOn (const NoteEvent& e)
+void SynthEngine::noteOn (const NoteEvent& e)
 {
     const bool overlaps = ! heldNotes.isEmpty();
     const auto playMode = patch.choice<PlayMode> (p::playMode);
@@ -52,7 +52,7 @@ void Synth::noteOn (const NoteEvent& e)
     startVoice (e, shouldGlide ? lastPitch : (double) e.pitch);
 }
 
-void Synth::noteOff (const NoteEvent& e)
+void SynthEngine::noteOff (const NoteEvent& e)
 {
     heldNotes.release (e.noteId);
 
@@ -70,7 +70,7 @@ void Synth::noteOff (const NoteEvent& e)
     });
 }
 
-void Synth::slide (const NoteEvent& e)
+void SynthEngine::slide (const NoteEvent& e)
 {
     // A key that is down but not heard comes back at its new pitch.
     if (auto* key = heldNotes.find (e.noteId))
@@ -86,7 +86,7 @@ void Synth::slide (const NoteEvent& e)
     });
 }
 
-void Synth::express (const NoteEvent& e)
+void SynthEngine::express (const NoteEvent& e)
 {
     if (e.type == NoteEvent::Type::noteBend)
         heldNotes.bend (e);
@@ -102,7 +102,7 @@ void Synth::express (const NoteEvent& e)
     });
 }
 
-void Synth::startVoice (const NoteEvent& e, double glideFrom)
+void SynthEngine::startVoice (const NoteEvent& e, double glideFrom)
 {
     auto& voice = voices.claim (patch.whole (p::voices), fadeSamples());
     voice.start ({ e.noteId, e.pitch, e.velocity, e.pan, e.bendSemitones }, glideFrom, ((std::uint64_t) random.bits() << 32) | random.bits());
@@ -115,7 +115,7 @@ void Synth::startVoice (const NoteEvent& e, double glideFrom)
 }
 
 /** Gives the sounding voice of the single-voice modes to another key. */
-void Synth::moveVoice (Voice& voice, const NoteEvent& e)
+void SynthEngine::moveVoice (Voice& voice, const NoteEvent& e)
 {
     voice.setNoteId (e.noteId);
     voice.expression = { e.bendSemitones };
@@ -131,7 +131,7 @@ void Synth::moveVoice (Voice& voice, const NoteEvent& e)
     lastPitch = (double) e.pitch;
 }
 
-void Synth::glideTo (Voice& voice, double pitch)
+void SynthEngine::glideTo (Voice& voice, double pitch)
 {
     double seconds = (double) patch.value (p::glideTime) * 0.001;
 

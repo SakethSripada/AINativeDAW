@@ -1,20 +1,20 @@
 #pragma once
 
-#include "dsp/devices/wavetable/Voice.h"
-#include "dsp/devices/wavetable/WavetableDevice.h"
+#include "dsp/Processor.h"
 #include "dsp/resample/Halfband.h"
 #include "dsp/synth/HeldNotes.h"
+#include "dsp/synth/SynthVoice.h"
 #include "dsp/synth/VoicePool.h"
 
-namespace daw::dsp::wavetable
+namespace daw::dsp::polysynth
 {
-class Synth final : public WavetableDevice
+/** A polyphonic instrument: notes, voices, modulation and filters. What it lacks is a sound of its
+    own, which each instrument adds: controls after the shared ones, and a VoiceSound for every voice. */
+class SynthEngine : public Processor
 {
 public:
-    std::string_view id() const override                                { return "wavetable"; }
-    std::string_view name() const override                              { return "Wavetable"; }
     bool isInstrument() const override                                  { return true; }
-    std::span<const ParameterInfo> parameters() const override          { return parameterTable().info; }
+    std::span<const ParameterInfo> parameters() const override          { return controls.info; }
 
     void prepare (const Setup&) override;
     void reset() override;
@@ -26,7 +26,21 @@ public:
     std::span<const MeterInfo> meters() const override;
     float meterValue (std::size_t) const override                       { return playingVoices.load (std::memory_order_relaxed); }
 
-    void setUserTable (int oscillator, std::shared_ptr<const Wavetable>) override;
+protected:
+    explicit SynthEngine (const ParameterTable&);
+
+    /** Called once for each voice, while preparing. */
+    virtual std::unique_ptr<VoiceSound> createSound() = 0;
+
+    /** Before every control tick, after the settings have moved. When nothing sounds there is no
+        need to fade from what was set before. */
+    virtual void refreshSound() = 0;
+
+    /** Whether a route leads to each of the voice's buses, given the filters that are on. */
+    std::array<bool, numBuses> busesFor (Route) const;
+
+    Patch patch;
+    VoiceContext context;
 
 private:
     // Notes (SynthNotes.cpp)
@@ -39,10 +53,9 @@ private:
     void moveVoice (Voice&, const NoteEvent&);
     void glideTo (Voice&, double pitch);
 
-    // Sound (Synth.cpp)
+    // Sound (SynthEngine.cpp)
     void sharedTick();
     void refreshContext (bool canFade);
-    SourceConfig sourceConfig (std::size_t source) const;
     void refreshFilterSlots (bool canFade);
     void updateFreeLfos (const Transport&, int position);
     void renderPiece (int samples);
@@ -52,9 +65,7 @@ private:
 
     int fadeSamples() const                     { return (int) std::lround (0.003 * context.sampleRate); }
 
-    Patch patch;
-    std::array<UserTable, numOscillators> userTables;   // before the context and voices, which refer to it
-    VoiceContext context;
+    const ParameterTable& controls;
     VoicePool<Voice, maxVoices> voices;
     std::unique_ptr<float[]> combMemory;
 

@@ -1,14 +1,14 @@
 #include "DeviceTests.h"
 #include "Spectrum.h"
 #include "dsp/core/Math.h"
-#include "dsp/devices/wavetable/LaneFilter.h"
+#include "dsp/synth/LaneFilter.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <random>
 
 using namespace daw::dsp;
 using namespace daw::dsp::test;
-using namespace daw::dsp::wavetable;
+using namespace daw::dsp::polysynth;
 using Catch::Approx;
 
 namespace

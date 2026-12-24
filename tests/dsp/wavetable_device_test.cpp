@@ -325,7 +325,7 @@ TEST_CASE ("moving a parameter leaves no zipper noise", "[dsp][wavetable]")
     CHECK (noiseAbove8k ("osc1.level", -60, -6, { playSine }) < -80.0);
     CHECK (noiseAbove8k ("filter1.cutoff", 200, 20000, { playSine, { "filter1.on", 1 } }) < -80.0);
     CHECK (noiseAbove8k ("filter1.resonance", 0, 100, { playSine, { "filter1.on", 1 }, { "filter1.type", 0 }, { "filter1.cutoff", 3000 } }) < -80.0);
-    CHECK (noiseAbove8k ("macro1", 0, 100, { playSine, { "mod1.source", 11 }, { "mod1.target", 11 }, { "mod1.amount", -50 } }) < -80.0);
+    CHECK (noiseAbove8k ("macro1", 0, 100, { playSine, { "mod1.source", 11 }, { "mod1.target", 44 }, { "mod1.amount", -50 } }) < -80.0);
 }
 
 TEST_CASE ("every modulation source and destination does something", "[dsp][wavetable]")
@@ -340,9 +340,9 @@ TEST_CASE ("every modulation source and destination does something", "[dsp][wave
                                { "env1.attack", 0.02f }, { "env1.decay", 0.05f }, { "env1.sustain", -6 },
 
                                // Gives the other envelopes and the LFOs something to be heard through.
-                               { "mod60.source", 2 }, { "mod60.target", 4 }, { "mod60.amount", 30 },
-                               { "mod61.source", 3 }, { "mod61.target", 13 }, { "mod61.amount", 30 },
-                               { "mod62.source", 4 }, { "mod62.target", 25 }, { "mod62.amount", 30 },
+                               { "mod60.source", 2 }, { "mod60.target", 37 }, { "mod60.amount", 30 },
+                               { "mod61.source", 3 }, { "mod61.target", 46 }, { "mod61.amount", 30 },
+                               { "mod62.source", 4 }, { "mod62.target", 3 }, { "mod62.amount", 30 },
                                { "env2.sustain", -6 }, { "env3.sustain", -6 }, { "env4.sustain", -6 },
                                { "mod50.source", 5 }, { "mod50.target", 1 }, { "mod50.amount", 1 },
                                { "mod51.source", 6 }, { "mod51.target", 1 }, { "mod51.amount", 1 },
@@ -391,7 +391,7 @@ TEST_CASE ("a synced LFO follows the song", "[dsp][wavetable]")
 {
     // A square LFO of one beat on the level: loud in the first half of each beat, silent in the second.
     const std::initializer_list<Setting> settings { playSine, { "lfo1.shape", 4 }, { "lfo1.sync", 1 }, { "lfo1.length", (float) noteLengthIndex ("1/4") }, { "lfo1.mode", 1 },
-                                                    { "mod1.source", 5 }, { "mod1.target", 11 }, { "mod1.amount", 100 } };
+                                                    { "mod1.source", 5 }, { "mod1.target", 44 }, { "mod1.amount", 100 } };
 
     // The note starts at a third of a beat, which must not shift the pattern. A beat is 24000 samples.
     auto device = synth (settings);

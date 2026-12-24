@@ -1,13 +1,13 @@
 #pragma once
 
 #include "dsp/core/Simd.h"
-#include "dsp/devices/wavetable/FilterKernel.h"
+#include "dsp/synth/FilterKernel.h"
 #include "dsp/filter/LadderBank.h"
 
 /** The filters' inner loops, compiled once per instruction set. The same rules apply as in
     OscillatorKernelLoop.h: include it only from the kernel's sources and keep the standard
     library out. */
-namespace daw::dsp::wavetable::inline DAW_SIMD_NAMESPACE
+namespace daw::dsp::polysynth::inline DAW_SIMD_NAMESPACE
 {
 using V = FilterValues;
 

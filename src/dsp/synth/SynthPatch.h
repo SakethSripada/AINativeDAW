@@ -2,13 +2,13 @@
 
 #include "dsp/control/Envelope.h"
 #include "dsp/control/Lfo.h"
-#include "dsp/devices/wavetable/Parameters.h"
+#include "dsp/synth/SynthParameters.h"
 #include <span>
 
-namespace daw::dsp::wavetable
+namespace daw::dsp::polysynth
 {
 /** Values for every modulation destination, in real units. */
-using Destinations = std::array<float, (std::size_t) destination::count>;
+using Destinations = std::array<float, (std::size_t) destination::limit>;
 
 /** Turns a level parameter into a gain. */
 float levelToGain (float db);
@@ -24,6 +24,8 @@ public:
         float amount;
         float curve;                    // 1 is straight, below 1 reacts early, above 1 late
     };
+
+    explicit Patch (const ParameterTable&);
 
     void prepare (double sampleRate, int samplesPerTick);
 
@@ -47,6 +49,10 @@ public:
     std::span<const ActiveSlot> slots() const                   { return { active.data(), numActive }; }
     bool isSourceUsed (int source) const                        { return usedSources[(std::size_t) source]; }
 
+    /** Those that a connection reaches, each once. */
+    std::span<const int> movedDestinations() const              { return { moved.data(), numMoved }; }
+    bool isEnvelopeMoved (int index) const                      { return movedEnvelopes[(std::size_t) index]; }
+
     EnvelopeSettings envelope (int index) const                 { return envelope (index, destinationValues); }
     EnvelopeSettings envelope (int index, const Destinations&) const;
 
@@ -64,13 +70,13 @@ private:
     void refresh (std::size_t index);
     void updateSlots (float fadeStep);
 
-    std::array<float, (std::size_t) parameter::count> targets {}, values {};
-    std::array<float, (std::size_t) parameter::count> normalTargets {}, followers {}, normals {};
-    std::array<bool, (std::size_t) parameter::count> isMoving {};
-    std::array<int, (std::size_t) parameter::count> moving {};
+    const ParameterTable& table;
+    std::vector<float> targets, values, normalTargets, followers, normals;     // one for each parameter
+    std::vector<char> isMoving;
+    std::vector<int> moving;
     std::size_t numMoving = 0;
 
-    std::array<int, (std::size_t) parameter::count> destinationOf {};
+    std::vector<int> destinationOf;             // for each parameter, or -1
     Destinations destinationValues {}, destinationNormals {};
 
     std::array<Slot, numModSlots> modSlots {};
@@ -78,7 +84,11 @@ private:
     std::size_t numActive = 0;
     std::array<bool, (std::size_t) source::count> usedSources {};
 
-    const ParameterTable& table = parameterTable();
+    std::array<int, (std::size_t) destination::limit> moved {};
+    std::size_t numMoved = 0;
+    std::array<bool, (std::size_t) destination::limit> isMoved {};
+    std::array<bool, (std::size_t) numEnvelopes> movedEnvelopes {};
+
     double rate = 48000;
     float smoothing = 1, slotFadeStep = 1;
 };
