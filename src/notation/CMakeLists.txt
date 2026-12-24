@@ -1,8 +1,12 @@
 add_library(daw_notation STATIC
     Curve.cpp
     Curve.h
+    Groove.cpp
+    Groove.h
     NoteParser.cpp
     NotePrinter.cpp
+    NoteTools.cpp
+    NoteTools.h
     Notes.h
     Pitch.cpp
     Pitch.h

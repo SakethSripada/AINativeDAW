@@ -100,5 +100,9 @@ struct NotesMap
     is refused, so that editing one clip never changes others unnoticed. */
 Result<juce::ValueTree> editablePattern (const Transaction&, NoteSource);
 
+/** Gives the notes that match `where` in each lane to a function, which may change, add and remove
+    any, and writes the result back among the others. */
+Status editNotes (Transaction&, NoteSource, const std::optional<std::string>& where, const std::function<void (std::vector<notation::Note>& chosen, notation::Ticks patternLength)>&);
+
 void addNoteCommands (Registry&);
 }

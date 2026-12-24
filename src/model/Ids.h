@@ -21,6 +21,12 @@ inline const juce::Identifier patternRef  { "dawPattern" };     // on clips
 inline const juce::Identifier rootPitch   { "dawRoot" };        // on tracks
 inline const juce::Identifier chokedBy    { "dawChoke" };       // on tracks: the id of the track that cuts them off
 
+// How notes are played off the grid. See model/Feel.h.
+inline const juce::Identifier swing       { "dawSwing" };        // percent: on the project and patterns, and on tracks how much of it they take
+inline const juce::Identifier swingStep   { "dawSwingStep" };    // on the project: ticks
+inline const juce::Identifier groove      { "dawGroove" };       // on the project and patterns, as text
+inline const juce::Identifier key         { "key" };             // on the project, as text
+
 inline constexpr const char* devicePluginType = "dawDevice";       // Tracktion plugin type of every built-in device
 inline const juce::Identifier deviceType  { "dawDeviceType" };   // which one it is
 

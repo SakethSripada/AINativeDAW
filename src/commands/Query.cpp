@@ -53,6 +53,8 @@ std::string trackLine (const Project& p, const te::Track& track)
     if (value (p, ref, "mute") == "on") text += " mute";
     if (value (p, ref, "solo") == "on") text += " solo";
     if (Project::rootPitch (track) != 60) text += " root=" + value (p, ref, "root");
+    if (! Project::isGroup (track))
+        if (const auto swing = value (p, ref, "swing"); swing != "100%") text += " swing=" + swing;
     if (const auto choke = value (p, ref, "choke"); choke != "none") text += " choke=" + choke;
     text += automatedNames (p, ref);
 
@@ -64,12 +66,21 @@ std::string trackLine (const Project& p, const te::Track& track)
     return text + describeRoutesTo (p, ref) + devices + (sends.empty() ? "" : " | sends " + sends) + (modulators.empty() ? "" : " | modulators" + modulators);
 }
 
+/** The swing and groove of the song or a pattern, where they aren't the usual ones. */
+std::string feelText (const Project& p, Ref ref, std::string_view usualSwing)
+{
+    std::string text;
+    if (const auto swing = value (p, ref, "swing"); swing != usualSwing) text += " swing=" + swing;
+    if (value (p, ref, "groove") != "none") text += " groove=own";
+    return text;
+}
+
 std::string patternLine (const Project& p, const juce::ValueTree& pattern)
 {
     const Ref ref { Kind::pattern, Project::numberOf (pattern) };
     auto* owner = patterns::ownerOf (p, pattern);
     return ref.toString() + " " + quoteText (p.nameOf (ref)) + (owner != nullptr ? " on=" + Ref { Kind::track, Project::numberOf (owner->state) }.toString() : "")
-             + " len=" + value (p, ref, "len") + " " + std::to_string (noteCount (p, pattern)) + "n clips="
+             + " len=" + value (p, ref, "len") + feelText (p, ref, "song") + " " + std::to_string (noteCount (p, pattern)) + "n clips="
              + std::to_string (patterns::placements (p, ref.number).size());
 }
 
@@ -132,6 +143,8 @@ std::string songText (const Session& session)
     const Ref song { Kind::song };
     std::string text = quoteText (p.nameOf (song)) + " " + value (p, song, "tempo") + " " + value (p, song, "meter");
     if (const auto key = value (p, song, "key"); ! key.empty()) text += " " + quoteUnlessWord (key);
+    text += feelText (p, song, "0%");
+    if (value (p, song, "swingStep") != "1/16") text += " swingStep=" + value (p, song, "swingStep");
 
     notation::Ticks end = 0;
     for (auto& c : clips::all (p)) end = std::max (end, c.end());

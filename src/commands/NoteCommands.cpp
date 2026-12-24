@@ -216,6 +216,36 @@ Result<Ok> NotesMap::run (Transaction& t, const Args& a)
     return Ok {};
 }
 
+Status editNotes (Transaction& t, NoteSource source, const std::optional<std::string>& where, const std::function<void (std::vector<Note>&, Ticks)>& edit)
+{
+    const auto pattern = editablePattern (t, source);
+    if (! pattern) return pattern.error();
+    const auto lanes = patterns::lanesOf (t.project, *pattern);
+    const auto matches = parseNoteFilter (where.value_or (""), notesContext (t.project, *pattern, lanes));
+    if (! matches) return Error { "where: " + matches.error().message };
+
+    const auto before = patterns::notesIn (t.project, *pattern);
+    const Ticks length = (juce::int64) (*pattern)[ids::length];
+    auto after = before;
+    bool hasMatched = false;
+
+    for (auto& [channel, notes] : after)
+    {
+        const auto others = std::stable_partition (notes.begin(), notes.end(), [&, c = channel] (auto& n) { return n.start < length && (*matches) (c, n); });
+        std::vector<Note> chosen (notes.begin(), others);
+        if (chosen.empty()) continue;
+        hasMatched = true;
+        notes.erase (notes.begin(), others);
+        edit (chosen, length);
+        notes.insert (notes.end(), chosen.begin(), chosen.end());
+    }
+
+    if (! hasMatched) t.notice ("no notes matched");
+    sortAll (after);
+    writeNotes (t, *pattern, before, after);
+    return Ok {};
+}
+
 void addNoteCommands (Registry& r)
 {
     r.add<NotesSet>();

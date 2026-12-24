@@ -23,7 +23,7 @@ void addSongCommands (Registry& r)
             return Ok {};
         }));
 
-    r.add (textProperty (Kind::song, "key", "Key of the song, e.g. F#m. Used for scale guides and transposing",
+    r.add (textProperty (Kind::song, "key", "Key of the song, e.g. F#m or D dorian. Marks the note grid; chords and note effects can follow it",
         [] (const Project& p, Ref) { return p.edit().state.getChildWithName (ids::project)["key"].toString().toStdString(); },
         [] (Transaction& t, Ref, const std::string& text) -> Status
         {

@@ -81,6 +81,9 @@ struct SongNote
 /** The notes that play on a track, over the whole song and in order. Slides aren't notes. */
 std::vector<SongNote> notesOn (const te::AudioTrack&);
 
+/** The same as they are written, before swing and grooves. */
+std::vector<SongNote> writtenNotesOn (const te::AudioTrack&);
+
 /** When notes start on a track, over the whole song and in order. */
 std::vector<Ticks> hitsOn (const te::AudioTrack&);
 

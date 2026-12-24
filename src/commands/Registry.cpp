@@ -3,8 +3,10 @@
 #include "commands/AutomationCommands.h"
 #include "commands/ClipCommands.h"
 #include "commands/DeviceCommands.h"
+#include "commands/GrooveCommands.h"
 #include "commands/ModulationCommands.h"
 #include "commands/NoteCommands.h"
+#include "commands/NoteToolCommands.h"
 #include "commands/PatternCommands.h"
 #include "commands/PresetCommands.h"
 #include "commands/AutomationCommands.h"
@@ -26,6 +28,8 @@ const Registry& Registry::get()
         addClipCommands (r);
         addAudioCommands (r);
         addNoteCommands (r);
+        addNoteToolCommands (r);
+        addGrooveCommands (r);
         addDeviceCommands (r);
         addPresetCommands (r);
         addSendCommands (r);

@@ -1,4 +1,5 @@
 #include "Patterns.h"
+#include "model/Feel.h"
 #include "model/NoteExpression.h"
 #include <set>
 #include <unordered_map>
@@ -118,6 +119,22 @@ juce::ValueTree addLane (Project& project, juce::ValueTree pattern, te::AudioTra
 
     return lane;
 }
+
+/** When a note sounds, in ticks from the start of the pattern. Swing never moves it out of the pattern. */
+struct PlayedNote
+{
+    PlayedNote (const Note& n, const notation::Groove& feel, Ticks patternLength)
+        : start (std::clamp (feel.played (n.start), 0.0, (double) patternLength - 1.0)),
+          end (std::clamp (feel.played (std::min (patternLength, n.start + n.length)), start + 1.0, (double) patternLength)),
+          velocity (feel.velocity (n.start, n.velocity))
+    {
+        // The end of the pattern stays where it is, whatever the groove does to the next round's first step.
+        if (n.start + n.length >= patternLength) end = (double) patternLength;
+    }
+
+    double start, end;
+    int velocity;
+};
 
 /** Whether a note with a chance plays. Fixed per clip, so playback and export agree. */
 bool plays (const Note& note, int clipNumber)
@@ -362,7 +379,7 @@ bool isPlacement (const te::MidiClip& clip)
     return clip.state.hasProperty (ids::patternRef);
 }
 
-std::vector<SongNote> notesOn (const te::AudioTrack& track)
+static std::vector<SongNote> collectNotes (const te::AudioTrack& track, bool withFeel)
 {
     std::vector<SongNote> notes;
 
@@ -375,16 +392,24 @@ std::vector<SongNote> notesOn (const te::AudioTrack& track)
         const Ticks passLength = ticksIn (pattern, ids::length), start = notation::fromBeats (midi->getStartBeat().inBeats());
         const Ticks end = notation::fromBeats (midi->getEndBeat().inBeats()), firstPass = start - notation::fromBeats (midi->getOffsetInBeats().inBeats());
         if (passLength <= 0) continue;
+        const auto feel = withFeel ? feelOf (track, pattern) : notation::Groove();
 
         for (const auto& tree : laneFor (pattern, track.itemID))
             if (const auto note = toNote (tree); ! note.mute && ! note.slide && note.start < passLength && plays (note, Project::numberOf (midi->state)))
-                for (auto at = firstPass + note.start; at < end; at += passLength)
-                    if (at >= start) notes.push_back ({ at, std::min ({ at + note.length, at - note.start + passLength, end }), note.pitch, note.velocity });
+            {
+                const PlayedNote played (note, feel, passLength);
+                const Ticks from = std::llround (played.start), to = std::llround (played.end);
+                for (auto pass = firstPass; pass + from < end; pass += passLength)
+                    if (pass + from >= start) notes.push_back ({ pass + from, std::min (pass + to, end), note.pitch, played.velocity });
+            }
     }
 
     std::ranges::stable_sort (notes, {}, &SongNote::start);
     return notes;
 }
+
+std::vector<SongNote> notesOn (const te::AudioTrack& track)           { return collectNotes (track, true); }
+std::vector<SongNote> writtenNotesOn (const te::AudioTrack& track)    { return collectNotes (track, false); }
 
 std::vector<Ticks> hitsOn (const te::AudioTrack& track)
 {
@@ -431,6 +456,8 @@ juce::MidiMessageSequence createPlaybackSequence (const te::MidiClip& clip)
     const int clipNumber = Project::numberOf (clip.state);
 
     const auto lane = laneFor (pattern, track->itemID);
+    const auto feel = feelOf (*track, pattern);
+    const auto toBeats = [] (double ticks) { return ticks / (double) notation::ticksPerBeat; };
     const bool usesExpression = hasBuiltInInstrument (*track);
     const bool hasPanOrFine = std::any_of (lane.begin(), lane.end(), [] (auto tree) { return tree.hasProperty (ids::pan) || tree.hasProperty (ids::fine); });
 
@@ -441,19 +468,20 @@ juce::MidiMessageSequence createPlaybackSequence (const te::MidiClip& clip)
         if (note.mute || note.start >= patternLength || ! plays (note, clipNumber))
             continue;
 
+        const PlayedNote played (note, feel, patternLength);
+
         if (usesExpression && note.slide)
         {
-            expression::addSlide (sequence, midiChannel, note, toBeats (note.start));
+            expression::addSlide (sequence, midiChannel, note, toBeats (played.start));
             continue;
         }
 
         // Sent for every note: starting mid-clip replays the last value of each controller.
         if (usesExpression && hasPanOrFine)
-            expression::addPanAndFine (sequence, midiChannel, note, toBeats (note.start));
+            expression::addPanAndFine (sequence, midiChannel, note, toBeats (played.start));
 
-        const auto end = std::min (patternLength, note.start + note.length);
-        sequence.addEvent (juce::MidiMessage::noteOn (midiChannel, note.pitch, (juce::uint8) note.velocity), toBeats (note.start));
-        sequence.addEvent (juce::MidiMessage::noteOff (midiChannel, note.pitch, (juce::uint8) note.release), toBeats (end));
+        sequence.addEvent (juce::MidiMessage::noteOn (midiChannel, note.pitch, (juce::uint8) played.velocity), toBeats (played.start));
+        sequence.addEvent (juce::MidiMessage::noteOff (midiChannel, note.pitch, (juce::uint8) note.release), toBeats (played.end));
     }
 
     sequence.sort();

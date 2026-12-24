@@ -52,7 +52,7 @@ struct Project::PlaybackUpdater final : juce::ValueTree::Listener
     void valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property) override
     {
         const bool isFollowerSource = property == te::IDs::source && tree.hasType (te::IDs::DAW_MODULATOR);
-        if (property == ids::chokedBy || isFollowerSource || isNoteData (tree)) edit.restartPlayback();
+        if (property == ids::chokedBy || isFeel (property) || isFollowerSource || isNoteData (tree)) edit.restartPlayback();
     }
 
     void valueTreeChildAdded (juce::ValueTree&, juce::ValueTree& child) override            { if (isNoteData (child)) edit.restartPlayback(); }
@@ -62,6 +62,7 @@ private:
     te::Edit& edit;
     juce::ValueTree state;
 
+    static bool isFeel (const juce::Identifier& p)          { return p == ids::swing || p == ids::swingStep || p == ids::groove; }
     static bool isNoteData (const juce::ValueTree& t)      { return t.hasType (ids::note) || t.hasType (ids::lane) || t.hasType (ids::pattern); }
 };
 
