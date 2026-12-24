@@ -170,6 +170,7 @@ TEST_CASE ("choosing a sound plays it without a trace in the project", "[ui][lib
     f.library().show (Page::samples);
     f.library().searchFor ({});
     f.list().selectRow (0);
+    for (int i = 0; i < 100 && f.player.isPlaying(); ++i) juce::Thread::sleep (5);       // a device fades it out
     CHECK_FALSE (f.player.isPlaying());
 }
 
@@ -251,7 +252,7 @@ TEST_CASE ("an example is in the key that the song's notes are in, and says so",
     const auto words = previews.describe (LibraryFixture::sound ("Glass Bell"));
     CHECK (words.contains ("An example"));
     CHECK (words.contains ("A minor"));
-    CHECK (words.contains ("Bass"));
+    CHECK (words.contains ("like your bass"));
 
     f.run ("song.key = Dm");
     CHECK (previews.describe (LibraryFixture::sound ("Glass Bell")).contains ("D minor"));

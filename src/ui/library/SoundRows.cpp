@@ -173,7 +173,7 @@ void SoundRows::addEntry (const library::SoundEntry& e, int depth, bool showsKin
     juce::StringArray words;
     if (isPlugin (e)) words.add (e.words.empty() ? juce::String() : toJuce (e.words.front()));
     else if (showsKind && ! e.second.empty()) words.add (nameOfSecond (isEffect (e) ? Page::effects : Page::sounds, e.second));
-    for (auto& w : e.words) if (words.size() < (showsKind ? 2 : 3)) words.addIfNotAlreadyThere (toJuce (presets::shownWord (w)));
+    for (auto& w : e.words) if (words.size() < (showsKind ? 2 : 3)) words.addIfNotAlreadyThere (toJuce (presets::shownWord (w)), true);
     row.detail = words.joinIntoString (", ");
     list.push_back (std::move (row));
 }
