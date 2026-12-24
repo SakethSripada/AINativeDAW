@@ -7,7 +7,7 @@ using namespace epiano;
 
 EpianoDevice::EpianoDevice()
 {
-    for (std::size_t i = 0; i < values.size(); ++i) values[i] = parameterTable[i].defaultValue;
+    for (std::size_t i = 0; i < parameterTable.size(); ++i) settings.set (i, parameterTable[i].defaultValue);
 }
 
 void EpianoDevice::prepare (const Setup& setup)
@@ -21,7 +21,7 @@ void EpianoDevice::prepare (const Setup& setup)
 void EpianoDevice::reset()
 {
     voices.reset();
-    for (std::size_t i = 0; i < values.size(); ++i) smoothed[i].snap (values[i]);
+    settings.snap();
     for (auto& d : drives) d.reset();
     for (auto& d : dcBlockers) d.prepare (voices.voiceRate());
     for (auto* pair : { &lows, &highs }) for (auto& s : *pair) s.reset();
@@ -31,7 +31,7 @@ void EpianoDevice::reset()
 
 void EpianoDevice::setParameter (std::size_t index, float value)
 {
-    values[index] = value;
+    settings.set (index, value);
     if (index == damper) tail.store (0.05 + 0.001 * (double) value * 2.2, std::memory_order_relaxed);
 }
 
@@ -41,42 +41,38 @@ void EpianoDevice::tick()
     const auto slowShare = (float) onePoleCoefficient (0.04, sampleRate / struck::samplesPerTick);
 
     // Moving a pickup past a tine makes a sound by itself, unless it takes its time.
-    for (std::size_t i = 0; i < values.size(); ++i) smoothed[i].move (values[i], i == pickupPosition || i == pickupDistance ? slowShare : share);
-    const auto percent = [this] (Parameter p) { return smoothed[p].second * 0.01f; };
+    for (std::size_t i = 0; i < parameterTable.size(); ++i) settings.follow (i, i == pickupPosition || i == pickupDistance ? slowShare : share);
+    const auto percent = [this] (Parameter p) { return settings.share (p); };
 
-    context.model = (Model) (int) std::lround (values[model]);
+    context.model = (Model) settings.whole (model);
     context.hardness = percent (hardness);
     context.bell = percent (bell);
     context.wear = percent (wear);
     context.position = percent (pickupPosition);
     context.distance = percent (pickupDistance);
     context.decay = percent (decay);
-    context.damperSeconds = smoothed[damper].second * 0.001f;
+    context.damperSeconds = settings[damper] * 0.001f;
     context.damperNoise = percent (damperNoise);
     context.keyNoise = percent (keyNoise);
     context.dynamics = percent (velocity);
     context.touch = percent (touch);
     context.width = percent (width);
-    context.shift = smoothed[transpose].second + percent (tune);
+    context.shift = settings[transpose] + percent (tune);
     context.stretch = percent (stretch);
 
     const double samples = struck::samplesPerTick * context.voiceRate / sampleRate;
-    const auto aim = [&] (Gain& g, double goal)
-    {
-        if (isFirstTick) g.value = goal;
-        g.step = (goal - g.value) / samples;
-    };
-    aim (bass, (double) dbToGain (smoothed[Parameter::bass].second));
-    aim (treble, (double) dbToGain (smoothed[Parameter::treble].second));
-    aim (drive, (double) dbToGain (smoothed[Parameter::drive].second) - 1.0);
+    const auto aim = [&] (struck::Slope& g, double goal) { g.aim (goal, samples, isFirstTick); };
+    aim (bass, (double) dbToGain (settings[Parameter::bass]));
+    aim (treble, (double) dbToGain (settings[Parameter::treble]));
+    aim (drive, (double) dbToGain (settings[Parameter::drive]) - 1.0);
 
-    tremoloPhase += (double) smoothed[tremoloRate].second * struck::samplesPerTick / sampleRate;
+    tremoloPhase += (double) settings[tremoloRate] * struck::samplesPerTick / sampleRate;
     tremoloPhase -= std::floor (tremoloPhase);
 
     // Fades between the kinds of tremolo, because the depth of each is followed by itself.
-    const auto kind = (Tremolo) (int) std::lround (values[tremolo]);
+    const auto kind = (Tremolo) settings.whole (tremolo);
     const float depth = percent (tremoloDepth), wave = 0.5f + 0.5f * (float) std::sin (twoPi * tremoloPhase);
-    const float out = smoothed[level].second <= parameterTable[level].min ? 0.0f : dbToGain (smoothed[level].second);
+    const float out = settings[level] <= parameterTable[level].min ? 0.0f : dbToGain (settings[level]);
     const std::array<float, 2> away { kind == Tremolo::off ? 0.0f : wave, kind == Tremolo::off ? 0.0f : kind == Tremolo::mono ? wave : 1.0f - wave };
 
     for (std::size_t side = 0; side < 2; ++side)
@@ -114,12 +110,12 @@ void EpianoDevice::amplify (struck::Piece& piece, int samples)
         gains[side] = g;
     }
 
-    for (auto* each : { &drive, &bass, &treble }) each->value += each->step * samples;
+    for (auto* each : { &drive, &bass, &treble }) each->advance (samples);
 }
 
 void EpianoDevice::process (Block& block)
 {
     const ScopedNoDenormals noDenormals;
-    voices.process (block, context, (int) std::lround (values[Parameter::voices]), [this] { tick(); }, [this] (struck::Piece& p, int n) { amplify (p, n); });
+    voices.process (block, context, settings.whole (Parameter::voices), [this] { tick(); }, [this] (struck::Piece& p, int n) { amplify (p, n); });
 }
 }

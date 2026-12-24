@@ -58,9 +58,12 @@ protected:
 
 private:
     template <typename, int> friend class KeyedVoices;
+    static constexpr double vibratoHz = 5.4;
+    static constexpr float mostVibrato = 0.35f; // semitones
 
     Glide glide;
     float bend = 0, heardBend = 0, wantedPressure = 0;
+    double sway = 0;                            // where the vibrato is, in turns
     bool isPlaying = false;
 
     void begin (const KeyPress& p, float startBend)
@@ -69,16 +72,20 @@ private:
         glide.jumpTo (p.pitch);
         bend = heardBend = startBend;
         pressure = wantedPressure = 0;
+        sway = 0;
         isHeld = isPlaying = true;
         fade.reset();
     }
 
-    void follow (int samples, float allBend, float share)
+    /** `vibrato` is what the modulation wheel asks for; pressure on the key does the same for one note. */
+    void follow (int samples, float allBend, float vibrato, float share, double sampleRate)
     {
         glide.advance (samples);
         heardBend += (bend - heardBend) * share;
         pressure += (wantedPressure - pressure) * share;
-        pitch = glide.value() + (double) (heardBend + allBend);
+        sway += vibratoHz * samples / sampleRate;
+        sway -= std::floor (sway);
+        pitch = glide.value() + (double) (heardBend + allBend + mostVibrato * std::max (pressure, vibrato) * (float) std::sin (twoPi * sway));
     }
 };
 
@@ -109,7 +116,7 @@ public:
         halfband.reset();
         random = Random (1);
         samplesToTick = 0;
-        bend = heardBend = wheel = 0;
+        bend = heardBend = wheel = heardWheel = 0;
     }
 
     double voiceRate() const                    { return sampleRate * oversampling; }
@@ -130,8 +137,9 @@ public:
             {
                 samplesToTick = samplesPerTick;
                 heardBend += (bend - heardBend) * share();
+                heardWheel += (wheel - heardWheel) * share();
                 atTick();
-                voices.forEachActive ([&] (Voice& v) { v.follow (samplesPerTick, heardBend, share()); v.tick (context); });
+                voices.forEachActive ([&] (Voice& v) { v.follow (samplesPerTick, heardBend, heardWheel, share(), sampleRate); v.tick (context); });
             }
 
             for (; event != block.events.end() && event->sampleOffset <= position; ++event)
@@ -166,11 +174,6 @@ public:
             handle (*event, context, polyphony);
     }
 
-    float modWheel() const                      { return wheel; }
-
-    template <typename Function>
-    void forEachActive (Function&& f)           { voices.forEachActive (f); }
-
 private:
     static constexpr double fadeSeconds = 0.004, followSeconds = 0.004;
 
@@ -193,7 +196,7 @@ private:
 
                 const auto seed = ((std::uint64_t) random.bits() << 32) | random.bits();
                 voice->begin ({ e.noteId, (double) e.pitch, e.velocity, e.pan, seed }, e.bendSemitones);
-                voice->follow (0, heardBend, 1.0f);
+                voice->follow (0, heardBend, heardWheel, 1.0f, sampleRate);
                 voice->strike (context, isRinging);
                 voice->tick (context);
                 return;
@@ -223,6 +226,6 @@ private:
     Random random;
     double sampleRate = 48000;
     int oversampling = 2, latency = 0, samplesToTick = 0;
-    float bend = 0, heardBend = 0, wheel = 0;
+    float bend = 0, heardBend = 0, wheel = 0, heardWheel = 0;
 };
 }

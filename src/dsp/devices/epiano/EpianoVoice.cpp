@@ -58,6 +58,7 @@ void EpianoVoice::strike (const Context& c, bool isRinging)
     if (! isRinging)
     {
         modes.clear();
+        modes.use (numModes);
         hammer.stop();
         lastFlux = blocked = 0;
         thud.stop();
@@ -87,7 +88,6 @@ void EpianoVoice::strike (const Context& c, bool isRinging)
     const double first = swing / std::max (0.05, struck::ContactPulse::reach (hz, contact));
     const double high = (double) c.bell * (double) c.bell * 4.0 * std::exp2 (0.5 * (double) (c.wear * ownTone));
     pushes = { first * 0.8, first * 0.2, first * (double) b.secondLevel * high, first * (double) b.thirdLevel * high };
-    weights.fill (1.0f);
 
     knock.start (420.0 * std::exp2 (0.35 * octaves) * (0.6 + (double) c.hardness), 0.035, 0.35f * c.keyNoise * c.keyNoise * strength, c.voiceRate, press.seed);
     damping = 0;
@@ -133,8 +133,7 @@ void EpianoVoice::tick (const Context& c)
     aim (left, side == 0.0f ? 1.0f : std::cos (angle) * std::numbers::sqrt2_v<float>, samples, isFirst);
     aim (right, side == 0.0f ? 1.0f : std::sin (angle) * std::numbers::sqrt2_v<float>, samples, isFirst);
     highPass = 1.0 - std::exp (-twoPi * 35.0 / c.voiceRate);
-    if (isFirst) lastFlux = fluxAt (modes.sum (weights));
-    if (isFirst) blocked = lastFlux;
+    if (isFirst) lastFlux = blocked = fluxAt (0);
     isFirst = false;
 
     loudness = std::min (1.0f, modes.swing (0) + modes.swing (1) + 0.1f * modes.swing (2)) + (hammer.isActive() ? strength : 0.0f);
@@ -147,8 +146,7 @@ void EpianoVoice::render (const Context&, struck::Piece& out, int samples)
 
     for (int i = 0; i < samples; ++i)
     {
-        modes.step (hammer.next());
-        const float flux = fluxAt (modes.sum (weights));
+        const float flux = fluxAt (modes.step (hammer.next()));
 
         // A coil hears how fast the field changes. The reed's charge is heard as it is, without what doesn't move.
         float y = 0;

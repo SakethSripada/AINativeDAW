@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dsp/core/Math.h"
+#include "dsp/core/Simd.h"
 #include <array>
 
 namespace daw::dsp::struck
@@ -12,14 +13,25 @@ template <int size>
 class ModeBank
 {
 public:
-    static constexpr int numModes = size;
+    static_assert (size % 4 == 0);
 
     void clear()
     {
         for (auto* each : { &a, &b, &re, &im, &drive }) each->fill (0.0f);
+        used = 0;
     }
 
-    /** `push` is how much of the force gets into it. One that is above the band, or never stops, is left out. */
+    /** Only the first ones take part. Those beyond are silent. */
+    void use (int numModes)
+    {
+        const int wanted = std::min (size, (numModes + 3) & ~3);
+        for (auto* each : { &a, &b, &re, &im, &drive }) std::fill (each->begin() + std::min (used, wanted), each->end(), 0.0f);
+        used = wanted;
+    }
+
+    int numUsed() const                 { return used; }
+
+    /** `push` is how much of the force gets into it. One that is above the band, or never sounds, is left out. */
     void set (int mode, double hz, double seconds, double push, double sampleRate)
     {
         const auto m = (std::size_t) mode;
@@ -30,22 +42,14 @@ public:
         drive[m] = (float) push;
     }
 
-    /** One sample. Afterward `im` has where each mode is. */
-    void step (float force)
-    {
-        for (std::size_t m = 0; m < (std::size_t) size; ++m)
-        {
-            const float x = re[m] + drive[m] * force, y = im[m];
-            re[m] = a[m] * x - b[m] * y;
-            im[m] = b[m] * x + a[m] * y;
-        }
-    }
+    /** Where they all are together after one sample. */
+    float step (float force)            { return stepWith (force, [] (Float4 y, int) { return y; }); }
 
-    float sum (const std::array<float, (std::size_t) size>& weights) const
+    /** The same with the first at another level than the rest. */
+    float step (float force, float first, float rest)
     {
-        float total = 0;
-        for (std::size_t m = 0; m < (std::size_t) size; ++m) total += im[m] * weights[m];
-        return total;
+        const Float4 low (first, rest, rest, rest), others (rest);
+        return stepWith (force, [=] (Float4 y, int m) { return y * (m == 0 ? low : others); });
     }
 
     /** How far a mode swings now. */
@@ -55,7 +59,30 @@ public:
 
 private:
     static constexpr double silence = 6.9078;           // 60 dB
-    alignas (32) std::array<float, (std::size_t) size> a {}, b {}, re {}, im {}, drive {};
+
+    template <typename Weigh>
+    float stepWith (float force, Weigh&& weigh)
+    {
+        const Float4 push (force);
+        Float4 total (0.0f);
+
+        for (int m = 0; m < used; m += 4)
+        {
+            const Float4 x = Float4::load (re.data() + m) + Float4::load (drive.data() + m) * push, y = Float4::load (im.data() + m);
+            const Float4 cosine = Float4::load (a.data() + m), sine = Float4::load (b.data() + m), next = sine * x + cosine * y;
+            (cosine * x - sine * y).store (re.data() + m);
+            next.store (im.data() + m);
+            total = total + weigh (next, m);
+        }
+
+        alignas (16) float sums[4];
+        total.store (sums);
+        return sums[0] + sums[1] + sums[2] + sums[3];
+    }
+
+    using Values = std::array<float, (std::size_t) size>;
+    alignas (32) Values a {}, b {}, re {}, im {}, drive {};
+    int used = 0;
 };
 
 /** The push of a hammer or mallet as long as the two touch. A hard or fast one is shorter, which gets

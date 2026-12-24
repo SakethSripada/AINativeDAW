@@ -36,7 +36,6 @@ private:
     float fluxAt (float displacement) const;
 
     struck::ModeBank<numModes> modes;
-    std::array<float, numModes> weights {};
     std::array<double, numModes> pushes {};
     struck::ContactPulse hammer;
     struck::NoiseBurst knock, thud;
