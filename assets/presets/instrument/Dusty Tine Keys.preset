@@ -8,7 +8,7 @@ macro5 = Dirt: saturator.drive 0dB..18dB
 
 [instrument]
 sound = core-piano/Electric Piano
-tone = -60%
+tone = -85%
 vibrato = 30%
 vibratoRate = 3.4Hz
 humanize = 45%
