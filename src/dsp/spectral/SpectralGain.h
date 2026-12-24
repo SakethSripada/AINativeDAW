@@ -36,7 +36,8 @@ public:
             point.weight = weightAt (point.hz);
     }
 
-    void process (float* left, float* right, int numSamples);
+    /** With another sound to listen to, what sticks out of that one is turned down in this one. */
+    void process (float* left, float* right, int numSamples, const float* listenLeft = nullptr, const float* listenRight = nullptr);
 
     /** For displays: the present reduction in dB, not negative, at a frequency. */
     float reductionAt (double hz) const;

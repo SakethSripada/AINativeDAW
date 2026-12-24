@@ -133,8 +133,9 @@ void SpectralGain::setSettings (const Settings& newSettings)
     }
 }
 
-void SpectralGain::process (float* left, float* right, int numSamples)
+void SpectralGain::process (float* left, float* right, int numSamples, const float* listenLeft, const float* listenRight)
 {
+    const std::array<const float*, 2> heard { listenLeft != nullptr ? listenLeft : left, listenRight != nullptr ? listenRight : right };
     const int stepLength = hop / numSteps;
 
     for (int done = 0; done < numSamples;)
@@ -143,15 +144,15 @@ void SpectralGain::process (float* left, float* right, int numSamples)
         const std::array<float*, 2> audio { left + done, right + done };
 
         for (std::size_t c = 0; c < 2; ++c)
-            std::copy_n (audio[c], n, history[c].begin() + longSize + position);
+            std::copy_n (heard[c] + done, n, history[c].begin() + longSize + position);
 
         position += n;
-        done += n;
 
         if (position % stepLength == 0)
             work (position / stepLength - 1);
 
         filter.process (audio[0], audio[1], n);
+        done += n;
 
         if (position < hop)
             continue;

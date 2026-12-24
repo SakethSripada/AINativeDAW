@@ -1,0 +1,13 @@
+device = resonance
+category = tone cut
+character = soft vocal
+tags = vocal
+
+depth = 90%
+tolerance = 0dB
+lowEdge = 1.5kHz
+highEdge = 9kHz
+focusFreq = 3.2kHz
+focus = 70%
+detail = Broad
+output = 3.0dB

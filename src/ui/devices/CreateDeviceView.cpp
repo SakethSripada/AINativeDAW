@@ -2,6 +2,7 @@
 #include "ui/devices/eq/EqView.h"
 #include "ui/devices/plugins/PluginView.h"
 #include "ui/devices/sampled/InstrumentView.h"
+#include "ui/devices/views/AmpView.h"
 #include "ui/devices/views/Bass808View.h"
 #include "ui/devices/views/CharacterView.h"
 #include "ui/devices/views/CompressorView.h"
@@ -16,6 +17,7 @@
 #include "ui/devices/views/ModulationView.h"
 #include "ui/devices/views/MultibandView.h"
 #include "ui/devices/views/NoteEffectViews.h"
+#include "ui/devices/views/ResonanceView.h"
 #include "ui/devices/views/ReverbView.h"
 #include "ui/devices/views/SamplerView.h"
 #include "ui/devices/views/ShifterView.h"
@@ -45,6 +47,8 @@ std::unique_ptr<DeviceView> createDeviceView (Workspace& workspace, const Device
     if (type == "wavetable") return std::make_unique<WavetableView> (std::move (device));
     if (type == "reverb") return std::make_unique<ReverbView> (std::move (device));
     if (type == "convolution") return std::make_unique<ConvolutionView> (std::move (device));
+    if (type == "resonance") return std::make_unique<ResonanceView> (std::move (device));
+    if (type == "amp") return std::make_unique<AmpView> (std::move (device));
     if (type == "delay") return std::make_unique<DelayView> (std::move (device));
     if (type == "filter") return std::make_unique<FilterView> (std::move (device));
     if (type == "timegate") return std::make_unique<TimeGateView> (std::move (device));

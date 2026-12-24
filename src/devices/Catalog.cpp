@@ -2,6 +2,7 @@
 #include "base/OldNames.h"
 #include "devices/ImpulseFile.h"
 #include "devices/TableFile.h"
+#include "dsp/devices/amp/AmpDevice.h"
 #include "dsp/devices/arp/ArpDevice.h"
 #include "dsp/devices/bass808/Bass808.h"
 #include "dsp/devices/character/CharacterDevice.h"
@@ -22,6 +23,7 @@
 #include "dsp/devices/modulation/ModulationDevice.h"
 #include "dsp/devices/multiband/MultibandDevice.h"
 #include "dsp/devices/noteecho/NoteEchoDevice.h"
+#include "dsp/devices/resonance/ResonanceDevice.h"
 #include "dsp/devices/reverb/ReverbDevice.h"
 #include "dsp/devices/sampler/Sampler.h"
 #include "dsp/devices/saturator/SaturatorDevice.h"
@@ -63,6 +65,7 @@ SampleLoader::Install prepareForSlicer (SamplePtr sample)
 
 std::unique_ptr<dsp::Processor> makeSynth()     { return std::make_unique<dsp::WavetableDevice> (readTableFile); }
 std::unique_ptr<dsp::Processor> makeConvolution()       { return std::make_unique<dsp::ConvolutionDevice> (readImpulseFile); }
+std::unique_ptr<dsp::Processor> makeAmp()               { return std::make_unique<dsp::AmpDevice> (readImpulseFile); }
 
 /** In the order that lists show them, with the types of a category together. */
 std::vector<DeviceType>& types()
@@ -90,10 +93,12 @@ std::vector<DeviceType>& types()
         { "gate", "Gate", "Mutes what is quieter than a threshold, expands, or opens to notes", make<dsp::GateDevice>, "Dynamics", "noise gate expander ducker trance" },
         { "transient", "Transient Shaper", "Gives hits more or less attack and ring, however loud they are", make<dsp::TransientDevice>, "Dynamics", "punch attack sustain snap drums designer" },
         { "deesser", "De-esser", "Turns down S sounds and leaves the rest of the voice alone", make<dsp::DeesserDevice>, "Dynamics", "vocal sibilance hiss harsh" },
+        { "resonance", "Resonance Suppressor", "Turns down harsh notes, rings and whistles for as long as they stick out", make<dsp::ResonanceDevice>, "Dynamics", "resonance smooth harsh cymbals vocal spectral dynamic eq ring whistle mud" },
         { "tune", "Tune", "Brings a voice in tune with the song's key, gently or as the hard modern effect", make<dsp::TuneDevice>, "Vocal", "vocal pitch correction tuning autotune auto-tune singer rap robot voice" },
         { "harmony", "Harmony", "Adds up to four voices that sing along in the song's key, or the notes you play", make<dsp::HarmonyDevice>, "Vocal", "vocal harmonizer choir backing vocals double thirds octave voice" },
         { "vocoder", "Vocoder", "Makes a synth or another track speak with the voice that comes in", make<dsp::VocoderDevice>, "Vocal", "vocal robot talkbox talk box choir voice synth" },
         { "saturator", "Saturator", "Adds warmth, harmonics or heavy distortion", make<dsp::SaturatorDevice>, "Distortion", "overdrive fuzz tube tape warmth" },
+        { "amp", "Amplifier", "Guitar and bass amplifiers from clean to high gain, with speaker cabinets and a microphone", makeAmp, "Distortion", "guitar amp bass cabinet cab speaker tube overdrive distortion crunch metal" },
         { "tape", "Tape", "Tape machines, cassettes and records: warmth, wavering pitch, dropouts, hiss and crackle", make<dsp::TapeDevice>, "Distortion", "saturation wow flutter hiss vinyl crackle noise cassette record lofi lo-fi warmth vintage worn" },
         { "crush", "Crush", "Lowers the bits and the sample rate, from a soft grain to broken toys", make<dsp::CrushDevice>, "Distortion", "bitcrusher bit crusher downsample decimator sample rate reduction lofi 8-bit 12-bit retro" },
         { "modulation", "Modulation", "Chorus, ensemble, flanger, phaser, vibrato, tremolo, rotary speaker and doubler", make<dsp::ModulationDevice>, "Modulation", "chorus ensemble dimension flanger phaser vibrato tremolo harmonic autopan auto-pan pan rotary organ speaker doubler adt widen" },
