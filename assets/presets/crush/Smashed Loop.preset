@@ -1,0 +1,9 @@
+device = crush
+category = drive crush
+character = hard dirty
+tags = drum loop
+
+bits = 4
+drive = 18dB
+rate = 18kHz
+output = -15.3dB

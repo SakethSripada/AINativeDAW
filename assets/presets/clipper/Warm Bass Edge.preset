@@ -1,0 +1,9 @@
+device = clipper
+category = dynamics crush
+character = warm dirty
+tags = bass
+
+input = 14dB
+ceiling = -6dB
+knee = 100%
+output = -8.3dB

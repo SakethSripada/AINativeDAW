@@ -256,6 +256,9 @@ Result<DeviceTypeId> ValueType<DeviceTypeId>::read (const script::Expression& e,
     if (plugin) return DeviceTypeId { {}, std::move (*plugin) };
 
     std::string list;
+    for (auto* type : devices::findTypesFor (e.text)) list += (list.empty() ? "" : ", ") + std::string (type->id);
+    if (! list.empty()) return Error { plugin.error().message + ", nor a built-in device; " + list + (list.find (',') == std::string::npos ? " does" : " do") + " this, see help('" + e.text + "')" };
+
     for (auto& type : devices::catalog()) list += (list.empty() ? "" : ", ") + std::string (type.id);
     return Error { plugin.error().message + ", nor a built-in device; those are " + list };
 }

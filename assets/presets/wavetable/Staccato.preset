@@ -1,0 +1,40 @@
+chain
+category = strings short
+character = short woody tense
+genres = drill film trap
+macro1 = Tone: wavetable.filter1.cutoff 675Hz..4.5kHz
+macro3 = Shape: wavetable.env1.decay 0.088s..0.55s
+macro4 = Space: reverb.mix 0%..45.6%
+
+[wavetable]
+osc1.table = Bowed string
+osc1.position = 60%
+osc1.unison = 4
+osc1.detune = 10ct
+osc2.on = On
+osc2.octave = -1
+osc2.table = Bowed string
+osc2.position = 30%
+osc2.unison = 2
+osc2.level = -2dB
+noise.type = Pink
+noise.level = -60dB
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 1.5kHz
+env1.attack = 0.012s
+env1.decay = 0.22s
+env1.sustain = -60dB
+env1.release = 0.12s
+env2.decay = 0.05s
+connections = Envelope 2 > noise.level 30dB, Envelope 2 > filter1.cutoff 1oct via Velocity
+
+[saturator]
+curve = Tanh
+drive = 6dB
+
+[reverb]
+mode = Hall
+decay = 1.8s
+mix = 24%
+output = 1.7dB

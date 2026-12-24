@@ -19,14 +19,9 @@ env1.decay = 0.7s
 env1.sustain = -60dB
 env1.release = 0.5s
 env2.decay = 0.05s
-mod1.source = Envelope 2
-mod1.target = Osc 1 modulation amount
-mod1.amount = 38%
+connections = Envelope 2 > osc1.modAmount 38%, Envelope 3 > noise.level 29.7dB
 noise.type = Breath
 noise.level = -60dB
-mod2.source = Envelope 3
-mod2.target = Noise level
-mod2.amount = 45%
 env3.decay = 0.012s
 
 [reverb]

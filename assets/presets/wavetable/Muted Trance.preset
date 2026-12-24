@@ -1,0 +1,32 @@
+chain
+category = pluck muted
+character = short soft analog
+genres = trance techno ambient
+macro1 = Tone: wavetable.filter1.cutoff 189Hz..870Hz
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.decay 0.088s..0.4s
+macro4 = Space: delay.mix 9%..53.2%
+
+[wavetable]
+osc1.table = Saw to square
+osc1.position = 60%
+osc1.unison = 2
+osc1.detune = 7ct
+filter1.on = On
+filter1.type = Ladder 24
+filter1.cutoff = 420Hz
+filter1.resonance = 30%
+filter1.keyTracking = 50%
+env1.decay = 0.22s
+env1.sustain = -60dB
+env1.release = 0.12s
+env2.decay = 0.07s
+lfo1.rate = 0.07Hz
+lfo1.mode = Free
+connections = LFO 1 > filter1.cutoff 1.5oct, Envelope 2 > filter1.cutoff 2oct
+
+[delay]
+mode = Ping-pong
+mix = 28%
+feedback = 50%
+output = 10.8dB

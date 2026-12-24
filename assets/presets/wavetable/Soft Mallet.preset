@@ -1,0 +1,26 @@
+chain
+category = pluck mallet
+character = woody soft clean
+genres = afro film lofi
+macro1 = Tone: wavetable.osc1.position 0%..60%
+macro3 = Shape: wavetable.env1.decay 0.28s..1.75s
+macro4 = Space: reverb.mix 0%..38%
+
+[wavetable]
+osc1.table = Bar
+osc1.position = 15%
+osc1.randomPhase = 0%
+osc1.octave = 0
+env1.decay = 0.7s
+env1.sustain = -60dB
+env1.release = 0.5s
+env2.decay = 0.025s
+noise.type = Brown
+noise.level = -60dB
+connections = Envelope 2 > osc1.position 45%, Envelope 2 > noise.level 30dB, Note > env1.decay x0.4
+
+[reverb]
+mode = Room
+decay = 0.9s
+mix = 20%
+output = 1.6dB

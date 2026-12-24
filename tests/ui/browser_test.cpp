@@ -146,6 +146,15 @@ TEST_CASE ("the browser lists sounds by type and by folder", "[ui][browser]")
     f.open ("Effects");
     CHECK (f.lists ("Reverb"));
 
+    // What the effects are for stands over them, and can't be selected.
+    const auto& rows = f.browser().contents().rows();
+    const int heading = f.rowOf ("Dynamics");
+    REQUIRE (rows[(std::size_t) heading].type == BrowserRow::Type::heading);
+    CHECK (rows[(std::size_t) heading + 1].text == "Compressor");
+    f.browser().rows().selectRow (heading - 1);
+    f.browser().rows().keyPressed (juce::KeyPress (juce::KeyPress::downKey));
+    CHECK (f.browser().rows().getSelectedRow() == heading + 1);
+
     SECTION ("branches stay open when another project is shown")
     {
         f.makeView();
@@ -162,6 +171,10 @@ TEST_CASE ("searching finds sounds, devices and presets, and Escape goes back", 
 
     const auto& rows = f.browser().contents().rows();
     CHECK (std::any_of (rows.begin(), rows.end(), [] (auto& r) { return r.preset != nullptr; }));
+
+    // An effect is found by what people call it
+    f.browser().searchFor ("bitcrusher");
+    CHECK (f.lists ("Crush"));
 
     f.browser().searchFor ("dusty kik");
     CHECK (f.browser().contents().searchedInstead() == "dusty kick");
@@ -308,7 +321,7 @@ TEST_CASE ("devices and presets go where they can be used", "[ui][browser]")
 
     BrowserItem reverb { BrowserItem::Kind::device, "Reverb" };
     reverb.device = "reverb";
-    BrowserItem synth { BrowserItem::Kind::device, "Wavetable" };
+    BrowserItem synth { BrowserItem::Kind::device, "Synth" };
     synth.device = "wavetable";
     synth.isInstrument = true;
 

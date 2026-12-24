@@ -27,7 +27,7 @@ build/src/mcp/daw-mcp         # started by the client
 
 `daw-headless --script <file>` runs a script first, `--samples <folder>` lets agents use the audio
 files in a folder, `--exports <folder>` lets them export into one, `--presets <folder>` is where presets
-are saved, and `--propose-only` sets the permission below. It doesn't look for
+are saved, `--sound-packs <folder>` holds the recorded instruments, and `--propose-only` sets the permission below. It doesn't look for
 installed plugins. Both programs take `--socket <address>`, or `DAW_MCP_SOCKET`, to use another
 address.
 
@@ -63,6 +63,12 @@ mod.route(m, d.filter1.cutoff, 40%)                       # up to 40 % of the kn
 mod.route(m, t1.vol, to=-12dB)                            # or the value to reach
 preset.save(d, 'My bell', category='bell fm', character='dark')
 ```
+
+`help('devices')` lists the instruments and effects by what they are for. The synth has too many settings
+for one answer: `help('wavetable osc1')` tells about one part. `device.connect(d, 'LFO 1', 'filter1.cutoff', 2oct)`
+lets its own LFOs and envelopes move its settings, for each note by itself. `sound.list('piano')` tells
+which recorded sounds are installed, for the `sound` of an `instrument`; `sound.import` makes a pack of a
+SoundFont or of samples.
 
 `mod.clear(m, d.filter1.cutoff)` stops moving one value, and without a target all of them.
 `mod.delete(m)` deletes the modulator; what it moved stays where its knob is. `m.source = t3`
@@ -144,8 +150,9 @@ agents can connect at all:
   (`AgentAccess::setSampleFolders`). In the application those are the saved project's own folder and the ones added in Settings,
   and the folders of the browser for which the user has chosen "Let agents use these sounds".
   `read("library('dusty kick', type=kick)")` searches only those. Links that lead out of a folder are refused.
-  They can add installed plugins, which are code from others, and save presets, which are small
-  text files in the user's preset folder; they can't replace one that is there.
+  They can add installed plugins, which are code from others. They can save presets, which are small
+  text files in the user's preset folder, sound packs made of files in those folders, and wavetables into
+  those folders, but never replace what is there.
 - `export` and `midi.export` write only into folders the user has opened for it
   (`AgentAccess::setExportFolders`), which are none at first. They never replace a file, and one
   export of audio runs at a time.

@@ -1,0 +1,12 @@
+device = shifter
+category = modulation shift
+character = tense dark long
+tags = vocal keys
+
+mode = Shift
+shift = -35Hz
+feedback = 70%
+delay = 120ms
+highCut = 5kHz
+mix = 50%
+output = 1.9dB

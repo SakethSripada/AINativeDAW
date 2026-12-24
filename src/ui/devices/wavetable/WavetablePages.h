@@ -1,6 +1,7 @@
 #pragma once
 
 #include "WavetableDisplays.h"
+#include "ui/controls/CurveEditor.h"
 #include "ui/devices/DeviceView.h"
 #include "ui/devices/displays/EnvelopeEditor.h"
 
@@ -30,6 +31,7 @@ public:
 
 private:
     TableDisplay table;
+    Button tableMenu { "Own tables: open, write, save", Icon::folder };
 };
 
 class SubAndNoisePage final : public ControlGroup
@@ -78,12 +80,17 @@ public:
 
 private:
     LfoDisplay display;
+    CurveEditor curve;                      // in its place for the shape that is drawn
+    std::string curveText;
+
+    void showCurve();
 };
 
 class MacroPage final : public ControlGroup
 {
 public:
     explicit MacroPage (ShownDevice&);
+    void refresh() override;
     void resized() override;
 };
 }

@@ -186,6 +186,12 @@ Devices are built from shared blocks in `src/dsp`, which are tested by themselve
 - `analysis` finds onsets, beats and the key. `audio::analyse` (`src/audio/FileAnalysis.h`) does that
   for a file and remembers the last 64; `analyseSoon` starts it on a worker. Drum loops have no key,
   and bars are taken to have four beats.
+- `synth` holds the voices, filters, envelopes, LFOs and connections of a synth, for any way of making
+  the sound of a note. `control/PointCurve` is a curve as text.
+
+[devices.md](devices.md) says what is particular about single devices, and [sounds.md](sounds.md) how
+recorded sounds are packed. `src/sampled` plays those with a library, apart from `src/dsp`, which
+stays without dependencies.
 
 ## Modulation
 
@@ -289,6 +295,10 @@ to level, the files add up to the mix. Files for tracks leave the master's devic
 | Tracktion Engine | GPLv3 or commercial | Playback engine |
 | pffft | FFTPACK licence (BSD style) | Fourier transforms |
 | Signalsmith Stretch (inside Tracktion) | MIT | Time stretching |
+| sfizz | BSD-2-Clause | Playing recorded instruments (`src/sampled` only) |
+| Abseil | Apache-2.0 | Needed by sfizz |
+| SIMDe, pugixml | MIT | Needed by sfizz |
+| dr_libs, libaiff, WavPack | Public domain or MIT-0, MIT, BSD-3-Clause | Reading audio files in sfizz |
 | Asio | BSL-1.0 | Local sockets and named pipes for agents |
 | nlohmann/json | MIT | The agent protocol |
 | IBM Plex Sans | OFL 1.1 | Interface font |
@@ -297,5 +307,8 @@ to level, the files add up to the mix. Files for tracks leave the master's devic
 
 JUCE and Tracktion are pinned to a commit in `cmake/Dependencies.cmake`, because Tracktion
 follows JUCE's development branch. Changes we need inside Tracktion are in
-`cmake/patches/tracktion.patch`, which is applied when you configure. Keep them few, mark each
-with "DAW:" and say why.
+`cmake/patches/tracktion.patch` and those inside sfizz in `cmake/patches/sfizz.patch`, which are
+applied when you configure. Keep them few, mark each with "DAW:" and say why.
+
+To build without a network, point `FETCHCONTENT_SOURCE_DIR_<NAME>` at local copies. Local copies of
+Tracktion and sfizz must already have their patch applied.

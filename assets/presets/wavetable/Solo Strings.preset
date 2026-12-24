@@ -1,0 +1,32 @@
+chain
+category = strings ensemble
+character = woody clean tense
+genres = film trap afro
+macro1 = Tone: wavetable.filter1.cutoff 1.08kHz..7.2kHz
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.attack 0.009s..0.225s, wavetable.env1.release 0.11s..0.66s
+macro4 = Space: reverb.mix 0%..41.8%
+
+[wavetable]
+osc1.table = Bowed string
+osc1.position = 85%
+osc1.unison = 2
+osc1.detune = 5ct
+noise.type = Pink
+noise.level = -42dB
+filter1.on = On
+filter1.type = Peak
+filter1.cutoff = 2.4kHz
+filter1.resonance = 55%
+env1.attack = 0.09s
+env1.release = 0.22s
+lfo1.rate = 5.8Hz
+lfo1.delay = 0.1s
+lfo1.rise = 0.3s
+connections = LFO 1 > filter1.cutoff 2.6oct, LFO 1 > pitch .5st
+
+[reverb]
+mode = Room
+decay = 1.6s
+mix = 22%
+output = -17.4dB

@@ -6,7 +6,6 @@ namespace daw::dsp::drum
 namespace
 {
 constexpr int stepLength = 16;
-constexpr double endFadeSeconds = 0.004;
 
 double decayFor (double seconds, double sampleRate)     { return std::exp (-6.9077553 / (seconds * sampleRate)); }
 

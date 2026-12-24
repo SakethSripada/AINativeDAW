@@ -1,6 +1,6 @@
 #include "dsp/synth/Wavetable.h"
 #include "dsp/core/Kaiser.h"
-#include "dsp/spectral/Fft.h"
+#include "dsp/spectral/CycleAnalysis.h"
 #include <bit>
 
 namespace daw::dsp
@@ -75,27 +75,16 @@ std::shared_ptr<const Wavetable> Wavetable::fromSpectra (std::span<const Spectru
     return table;
 }
 
-std::shared_ptr<const Wavetable> Wavetable::fromCycles (std::span<const float> audio, int samplesPerCycle, bool alignPhase)
+std::vector<Wavetable::Spectrum> Wavetable::spectraOf (std::span<const float> audio, int samplesPerCycle)
 {
     std::vector<Spectrum> spectra;
     const auto cycle = (std::size_t) std::max (samplesPerCycle, 2);
+    CycleAnalysis analysis (cycle, (std::size_t) maxHarmonics);
 
     for (std::size_t start = 0; start + cycle <= audio.size() && spectra.size() < (std::size_t) maxFrames; start += cycle)
-    {
-        auto spectrum = analyse (audio.subspan (start, cycle));
+        spectra.push_back (analysis (audio.subspan (start, cycle)));
 
-        if (alignPhase && std::abs (spectrum[1]) > 1.0e-9)
-        {
-            const double turn = -pi / 2 - std::arg (spectrum[1]);
-
-            for (std::size_t h = 1; h < spectrum.size(); ++h)
-                spectrum[h] *= std::polar (1.0, turn * (double) h);
-        }
-
-        spectra.push_back (std::move (spectrum));
-    }
-
-    return fromSpectra (spectra);
+    return spectra;
 }
 
 std::shared_ptr<const Wavetable> Wavetable::fromLoop (std::span<const float> audio)
@@ -126,30 +115,7 @@ std::shared_ptr<const Wavetable> Wavetable::fromLoop (std::span<const float> aud
 
 Wavetable::Spectrum Wavetable::analyse (std::span<const float> cycle)
 {
-    const auto length = cycle.size();
-    const auto top = std::min ((std::size_t) maxHarmonics - 1, (length - 1) / 2);
-    Spectrum result (top + 1);
-
-    if (std::has_single_bit (length) && length >= 32)
-    {
-        AlignedVector wave (cycle.begin(), cycle.end()), bins (length);
-        Fft ((int) length).forward (wave.data(), bins.data());
-
-        for (std::size_t h = 1; h <= top; ++h)
-            result[h] = Complex (bins[2 * h], bins[2 * h + 1]) / (double) length;
-
-        return result;
-    }
-
-    std::vector<Complex> roots (length);
-    for (std::size_t i = 0; i < length; ++i)
-        roots[i] = std::polar (1.0 / (double) length, -twoPi * (double) i / (double) length);
-
-    for (std::size_t h = 1; h <= top; ++h)
-        for (std::size_t i = 0, angle = 0; i < length; ++i, angle = (angle + h) % length)
-            result[h] += (double) cycle[i] * roots[angle];
-
-    return result;
+    return CycleAnalysis (cycle.size(), (std::size_t) maxHarmonics) (cycle);
 }
 
 TableView Wavetable::level (int index) const

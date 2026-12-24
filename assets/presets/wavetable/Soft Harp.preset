@@ -18,13 +18,7 @@ env1.decay = 1.3s
 env1.sustain = -60dB
 env1.release = 0.8s
 env2.decay = 0.35s
-mod1.source = Envelope 2
-mod1.target = Filter 1 cutoff
-mod1.amount = 28%
-mod2.source = Envelope 2
-mod2.target = Filter 1 cutoff
-mod2.amount = 14%
-mod2.via = Velocity
+connections = Envelope 2 > filter1.cutoff 3.109oct, Envelope 2 > filter1.cutoff 1.554oct via Velocity
 
 [reverb]
 mode = Hall

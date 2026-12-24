@@ -9,6 +9,9 @@
 
 namespace daw::dsp::drum
 {
+/** The last bit of a hit, once it is all but silent. */
+inline constexpr double endFadeSeconds = 0.004;
+
 /** One hit. Its recipe is fixed when it starts; only its pitch can still move. */
 class DrumVoice
 {
@@ -38,8 +41,6 @@ public:
     std::int32_t noteId() const                         { return id; }
 
 private:
-    static constexpr double silence = 2.0e-5;           // -94 dB
-
     /** Middle and side, so that narrowing the sound never thins the middle. */
     struct Pair { double middle = 0, side = 0; };
 

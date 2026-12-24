@@ -26,6 +26,9 @@ struct Stereo
 std::size_t indexOf (const Processor&, std::string_view parameterId);
 void set (Processor&, std::string_view parameterId, float value);
 
+/** One of the device's texts, which has to be right. */
+void setText (Processor&, std::string_view dataId, std::string_view text);
+
 /** Creates, sets every parameter and text to its default, prepares and resets. */
 std::unique_ptr<Processor> prepared (const Factory&, Setup = {});
 

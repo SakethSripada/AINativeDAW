@@ -1,0 +1,11 @@
+device = deesser
+category = dynamics control
+character = warm
+tags = vocal
+
+mode = Band
+threshold = -20dB
+range = 12dB
+low = 3200Hz
+high = 7000Hz
+output = 5.2dB

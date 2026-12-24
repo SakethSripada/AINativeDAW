@@ -1,0 +1,9 @@
+device = crush
+category = drive crush
+character = digital hard
+tags = keys lead
+
+bits = 2.5
+rate = 22kHz
+drive = 6dB
+output = -7.6dB

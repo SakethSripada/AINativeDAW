@@ -8,7 +8,7 @@ namespace daw::commands
 struct ModAdd
 {
     static constexpr std::string_view id = "mod.add";
-    static constexpr std::string_view doc = "Add something that moves other values: an LFO, steps, an envelope, a follower, random values, notes or a macro. help('modulation') lists them.";
+    static constexpr std::string_view doc = "Add something that moves other values: an LFO, steps, an envelope, a follower, random values, notes or a macro. help('modulators') lists them.";
     static constexpr std::string_view example = "t = track.add('Bass'); m = mod.add(t, lfo); m.length = 1/8";
 
     struct Args { ChannelRef on; std::string type; std::optional<std::string> name; };

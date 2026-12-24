@@ -14,4 +14,7 @@ Result<std::vector<Setting>> parseSettings (std::string_view);
 
 /** A text of a built-in device as a property. The number is its place in Processor::data(). */
 PropertyInfo textSetting (const dsp::DataInfo&, std::size_t index);
+
+/** The audio file of a device that plays one. */
+PropertyInfo sampleSetting();
 }

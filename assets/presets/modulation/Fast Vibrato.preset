@@ -1,0 +1,8 @@
+device = modulation
+category = modulation vibrato
+character = detuned
+tags = vocal lead
+
+type = Vibrato
+pulseRate = 6Hz
+depth = 30%

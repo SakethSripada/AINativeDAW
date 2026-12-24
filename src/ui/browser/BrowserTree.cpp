@@ -98,9 +98,15 @@ void BrowserTree::addSound (const library::Sound& s, int depth)
 
 void BrowserTree::addDevices (bool instruments, int depth, const juce::StringArray& words)
 {
+    std::string_view category;
+
     for (auto& type : devices::catalog())
-        if (isInstrument (type) == instruments && hasAll (toJuceText (type.name) + " " + toJuceText (type.description), words))
+        if (isInstrument (type) == instruments && hasAll (toJuceText (type.name) + " " + toJuceText (type.description) + " " + toJuceText (type.searchWords), words))
         {
+            // There are many effects, and few instruments.
+            if (! instruments && words.isEmpty() && std::exchange (category, type.category) != type.category)
+                list.push_back ({ BrowserRow::Type::heading, {}, toJuceText (type.category), {}, Icon::none, depth });
+
             BrowserRow row { BrowserRow::Type::item, {}, toJuceText (type.name), {}, instruments ? Icon::piano : Icon::settings, depth };
             row.device = &type;
             list.push_back (std::move (row));

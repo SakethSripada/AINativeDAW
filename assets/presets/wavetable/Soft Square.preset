@@ -1,0 +1,30 @@
+chain
+category = lead mono
+character = soft mono hollow
+genres = lofi pluggnb rnb
+macro1 = Tone: wavetable.filter1.cutoff 720Hz..4.8kHz
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.06s..0.48s
+macro4 = Space: reverb.mix 0%..34.2%
+
+[wavetable]
+osc1.table = Sine to square
+osc1.position = 60%
+mode = Legato
+glideTime = 60ms
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 1.6kHz
+filter1.keyTracking = 50%
+env1.attack = 0.008s
+env1.release = 0.12s
+lfo1.rate = 5Hz
+lfo1.delay = 0.1s
+lfo1.rise = 0.2s
+connections = LFO 1 > osc1.position 60%
+
+[reverb]
+mode = Plate
+decay = 1.6s
+mix = 18%
+output = -4.3dB

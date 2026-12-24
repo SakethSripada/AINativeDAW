@@ -1,0 +1,12 @@
+device = shifter
+category = modulation shift
+character = bright evolving
+tags = keys pluck
+
+mode = Shift
+shift = 60Hz
+feedback = 60%
+sync = On
+division = 1/8
+mix = 40%
+output = 2.5dB

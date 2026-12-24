@@ -31,18 +31,7 @@ float Lfo::shapeAt (const LfoSettings& settings, double cycles, std::uint64_t se
             return (float) std::lerp ((double) Random::hash (seed, index), (double) Random::hash (seed, index + 1), x);
         }
 
-        case LfoShape::steps:
-        case LfoShape::points:
-        {
-            const auto count = (std::size_t) std::clamp (settings.numSteps, 1, LfoSettings::maxSteps);
-            const double position = phase * (double) count;
-            const auto step = std::min (count - 1, (std::size_t) position);
-
-            if (settings.shape == LfoShape::steps)
-                return settings.steps[step];
-
-            return std::lerp (settings.steps[step], settings.steps[(step + 1) % count], (float) (position - (double) step));
-        }
+        case LfoShape::curve:           return settings.curve != nullptr ? settings.curve->valueAt (phase) : 0.0f;
     }
 
     return 0;

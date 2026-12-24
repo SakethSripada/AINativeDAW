@@ -1,0 +1,10 @@
+device = shifter
+category = modulation ring
+character = metallic hollow
+tags = keys lead
+
+mode = Ring
+shift = 440Hz
+carrier = Triangle
+mix = 100%
+output = -0.2dB

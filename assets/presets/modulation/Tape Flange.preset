@@ -1,0 +1,13 @@
+device = modulation
+category = modulation flanger
+character = vintage
+tags = drum guitar
+
+type = Flanger
+sync = On
+division = 4 bars
+depth = 70%
+flangerDelay = 1ms
+throughZero = On
+spread = 0%
+output = -1.7dB

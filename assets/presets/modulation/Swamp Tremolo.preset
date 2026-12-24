@@ -1,0 +1,9 @@
+device = modulation
+category = modulation tremolo
+character = warm soft vintage
+tags = keys guitar
+
+type = Harmonic tremolo
+pulseRate = 3.5Hz
+depth = 80%
+output = 3.3dB

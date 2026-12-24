@@ -1,0 +1,10 @@
+device = instrument
+category = vocal choir
+character = vocal airy long
+genres = film drill rage
+tags = voices aahs
+
+sound = gm-basic/Choir Aahs
+level = -4.8dB
+attack = 60ms
+releaseScale = 1.8

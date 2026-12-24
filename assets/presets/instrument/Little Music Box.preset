@@ -1,0 +1,7 @@
+device = instrument
+category = bell music box
+character = glassy plucky
+genres = trap plugg pluggnb
+tags = toy
+
+sound = gm-basic/Music Box

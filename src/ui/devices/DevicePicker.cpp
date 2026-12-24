@@ -13,6 +13,7 @@ struct Entry
 {
     juce::String name, detail;
     commands::DeviceTypeId type;
+    juce::String category {}, searchWords {};
     bool isHeading = false;
 };
 
@@ -127,7 +128,7 @@ private:
         for (auto& type : devices::catalog())
         {
             const bool isInstrument = type.create()->isInstrument();
-            Entry entry { toJuce (std::string (type.name)), {}, { std::string (type.id), {} } };
+            Entry entry { toJuce (std::string (type.name)), {}, { std::string (type.id), {} }, toJuce (std::string (type.category)), toJuce (std::string (type.searchWords)) };
             (isInstrument ? instruments : effects).push_back (std::move (entry));
         }
 
@@ -135,18 +136,23 @@ private:
         installedCount = (int) installed.size();
         for (auto& d : installed)
             if (takesInstruments || ! d.isInstrument)
-                plugins.push_back ({ d.name, d.manufacturerName, { {}, d } });
+                plugins.push_back ({ d.name, d.manufacturerName, { {}, d }, "Plugins" });
 
-        const auto add = [&] (const char* heading, std::vector<Entry>& entries)
+        // Effects are many, so they have a heading for each category.
+        const auto add = [&] (std::vector<Entry>& entries)
         {
-            if (entries.empty()) return;
-            all.push_back ({ heading, {}, {}, true });
-            for (auto& e : entries) all.push_back (std::move (e));
+            juce::String heading;
+            for (auto& e : entries)
+            {
+                if (std::exchange (heading, e.category) != e.category) all.push_back ({ .name = e.category, .isHeading = true });
+                all.push_back (std::move (e));
+            }
         };
 
-        if (takesInstruments) add ("Instruments", instruments);
-        add ("Effects", effects);
-        add ("Plugins", plugins);
+        for (auto& e : instruments) e.category = "Instruments";
+        if (takesInstruments) add (instruments);
+        add (effects);
+        add (plugins);
         filter();
     }
 
@@ -157,7 +163,7 @@ private:
 
         for (auto& e : all)
         {
-            const auto text = e.name + " " + e.detail;
+            const auto text = e.name + " " + e.detail + " " + e.searchWords;
             if (e.isHeading)
             {
                 if (! shown.empty() && shown.back().isHeading) shown.pop_back();

@@ -1,0 +1,21 @@
+device = multiband
+category = dynamics control
+character = warm clean
+tags = vocal
+
+bands = 4
+split1 = 180Hz
+split2 = 900Hz
+split3 = 4500Hz
+b1.threshold = -30dB
+b1.ratio = 4:1
+b2.threshold = -28dB
+b2.ratio = 2.5:1
+b3.threshold = -34dB
+b3.ratio = 3:1
+b4.threshold = -42dB
+b4.ratio = 4:1
+b4.attack = 2ms
+b4.release = 50ms
+b2.gain = 2dB
+output = 8.6dB

@@ -1,0 +1,38 @@
+chain
+category = lead supersaw
+character = bright digital detuned hard
+genres = rage hyperpop trap
+macro1 = Tone: wavetable.filter1.cutoff 2.7kHz..18kHz
+macro2 = Movement: wavetable.osc1.detune 4.5ct..66ct
+macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.06s..0.48s
+macro4 = Space: reverb.mix 0%..41.8%
+
+[wavetable]
+osc1.unison = 5
+osc1.detune = 30ct
+osc1.warpMode = Sync
+osc1.warp = 12%
+osc2.on = On
+osc2.table = Resonant saw
+osc2.position = 70%
+osc2.octave = 1
+osc2.unison = 3
+osc2.level = -8dB
+filter1.on = On
+filter1.type = Low pass 12
+filter1.cutoff = 6kHz
+env1.decay = 0.6s
+env1.sustain = -6dB
+env1.release = 0.12s
+env2.decay = 0.12s
+connections = Envelope 2 > pitch 0.4st
+
+[saturator]
+curve = Soft
+drive = 8dB
+
+[reverb]
+mode = Plate
+decay = 1.6s
+mix = 22%
+output = -3.4dB

@@ -1,0 +1,13 @@
+device = multiband
+category = dynamics punch
+character = warm thick
+tags = bass
+
+bands = 2
+split1 = 160Hz
+b1.ratio = 1:1
+b2.ratio = 1:1
+b2.lowThreshold = -24dB
+b2.lowRatio = 3:1
+b2.attack = 15ms
+b2.release = 120ms

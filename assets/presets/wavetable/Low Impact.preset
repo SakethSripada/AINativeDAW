@@ -1,0 +1,30 @@
+chain
+category = fx impact
+character = deep hard long
+genres = dubstep dnb film
+
+[wavetable]
+osc1.table = Rubber
+osc1.position = 30%
+osc1.randomPhase = 0%
+noise.type = White
+noise.level = -14dB
+filter1.on = On
+filter1.type = Low pass 24
+filter1.cutoff = 180Hz
+env1.decay = 1.8s
+env1.sustain = -60dB
+env1.release = 1s
+env2.decay = 0.12s
+env3.decay = 0.5s
+connections = Envelope 2 > pitch 24st, Envelope 3 > filter1.cutoff 4oct
+
+[saturator]
+curve = Clip
+drive = 12dB
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 25%
+output = 4.4dB

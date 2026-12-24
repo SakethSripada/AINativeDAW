@@ -1,0 +1,36 @@
+chain
+category = pad gated
+character = pulsing dark analog
+genres = techno ambient trance
+macro1 = Tone: wavetable.filter1.cutoff 405Hz..2.7kHz
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.2s..1.6s
+macro4 = Space: reverb.mix 0%..49.4%
+
+[wavetable]
+osc1.table = Triangle to saw
+osc1.position = 80%
+osc1.unison = 4
+osc1.detune = 14ct
+osc2.on = On
+osc2.octave = -1
+osc2.table = Pulse width
+osc2.position = 40%
+osc2.level = -9dB
+filter1.on = On
+filter1.type = Ladder 24
+filter1.cutoff = 900Hz
+lfo1.shape = Curve
+lfo1.curve = 0=0_ .25=-1_ .375=0_ .5=-1_ .75=0_ .875=-1_
+lfo1.sync = Tempo
+lfo1.length = 1/2
+lfo1.smoothing = 15ms
+connections = LFO 1 > level 40dB, LFO 1 > filter1.cutoff 1oct
+env1.attack = 0.02s
+env1.release = 0.4s
+
+[reverb]
+mode = Hall
+decay = 3s
+mix = 26%
+output = -6.2dB

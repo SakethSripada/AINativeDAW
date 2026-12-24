@@ -1,0 +1,12 @@
+device = modulation
+category = modulation ensemble
+character = wide clean
+tags = keys guitar synth
+
+type = Dimension
+rate = 0.3Hz
+depth = 40%
+delay = 10ms
+spread = 80%
+lowCut = 200Hz
+output = -0.5dB

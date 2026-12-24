@@ -1,0 +1,13 @@
+device = shifter
+category = modulation ring
+character = lofi tense
+tags = vocal
+
+mode = Ring
+shift = 900Hz
+lfoRate = 0.3Hz
+lfoDepth = 250Hz
+drive = 50%
+highCut = 4kHz
+mix = 60%
+output = 0.6dB

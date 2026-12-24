@@ -1,0 +1,92 @@
+# Instruments and effects
+
+What `help` says about each setting comes from the device itself. This page explains what isn't
+obvious from there. [architecture.md](architecture.md) tells how devices are built and hosted.
+
+## Synth
+
+The id is `wavetable`; people see "Synth". Its voices, filters, envelopes, LFOs and connections live
+in `src/dsp/synth` and know nothing about wavetables. An instrument derives from
+`polysynth::SynthEngine`, adds its own settings with a `TableBuilder`, and supplies a `VoiceSound`
+that makes the sound of one note. `src/dsp/devices/wavetable` is the first such instrument.
+
+**Connections** are one text: `LFO 1 > filter1.cutoff 2oct, Envelope 2 > pitch 12st via Velocity
+curve 30%`. An amount is in the unit of its target: octaves for frequencies, `x4` for times, dB for
+levels, st or ct for pitch. `modN.amount` (0 to 200 %) scales connection N, so that a macro or
+automation can fade it. `device.connect` and `device.disconnect` edit the text; an empty place keeps
+the numbers of the others. These are the synth's own sources, which act on each note by itself. The
+modulators of a track (`mod.add`) move settings of any device, but for all notes at once.
+
+**Curves** are points as text: `0=-1 .25=1~.5 .5=.2_ 1=-1`. `~` bends the line after a point and `_`
+holds its value. `PointCurve` reads them and `CurveEditor` draws them. An LFO plays one with the
+shape Curve.
+
+**Tables.** An oscillator plays `osc1.file` if it is set, then `osc1.formula`, then the built-in
+`osc1.table`. A file holds cycles of 2048 samples, or says how long its cycles are, or is a held note
+that is cut into cycles at its pitch. A formula starts with `partials:` (the level of harmonic h) or
+`wave:` (the waveform at phase p, 0 to 1); x is the position in the table, 0 to 1. A number after the
+word sets the frames, as in `partials 16: 1/h^(1+x)`. `device.saveTable` writes a table to a file.
+
+Built-in tables are listed in `TableFormulas.h`. Projects save places in that list, so add only at
+the end. Each table is built when it is first needed. The audio thread never waits: it asks a worker
+and plays the previous table until the new one is ready. Offline rendering waits.
+
+**DC.** Each voice loses its DC before its envelope, and the sum loses it once more, both at 2 Hz so
+that the level and phase of a sub stay as they are.
+
+## Recorded Instrument
+
+The id is `instrument`. It plays a sound of a pack (`sound = core-piano/Concert Grand`) or an SFZ file
+(`file`). [sounds.md](sounds.md) is about the packs. If a pack isn't on the machine, the device is
+silent and says which pack is missing.
+
+An SFZ file is first read by our own reader (`src/sampled`), which resolves includes and macros,
+keeps every path inside the sound's folder, limits sizes and writes out one plain text. Only that text
+reaches the player. The player always gets blocks of 64 samples, so the block size of the host never
+changes the result; the device is 64 samples late and reports it. New sounds are loaded away from the
+audio thread and faded in. Offline, the player waits for the disk instead of leaving a note out.
+
+## Dynamics
+
+Compressor, Multiband, Limiter, Clipper, Gate, Transient Shaper and De-esser.
+
+- `EffectFrame` (`src/dsp/devices`) holds what stands around the signal path of an effect: clean
+  input, meters, mix, output, bypass without a click, and a tap for drawing the sound. A device only
+  writes its `processChunk`.
+- A device that is a `HasWaves` can be drawn with `WaveHistory` (`src/ui/devices/displays`): the sound
+  before in grey and after in colour, with the change in level as a line.
+- Multiband and Clipper blend their own dry sound, because their crossovers turn the phase.
+- The Clipper lets peaks pass the ceiling a little unless `strict` is on, which brings aliases back.
+- The De-esser compares the highs with the whole sound, so it works the same at any level. Its filter
+  is exactly transparent between two S sounds.
+- `AntialiasedCurve` is a saturation curve without oversampling; `Waveshaper` adds that. The Clipper
+  uses the curve twice between one step up and one step down, because going down in between brings
+  aliases back.
+- Instruments report how long they ring on in `tailSeconds()`. The Drum Synth works it out from its
+  recipe, the 808 from its envelope.
+
+## Modulation
+
+One device with ten types: Chorus, Ensemble, Dimension, Flanger, Phaser, Vibrato, Tremolo, Harmonic
+tremolo, Rotary and Doubler. The view shows only the settings that the type uses; the others keep
+their values. At a mix of 100 % you hear the finished effect, with the original already inside where
+it belongs. Rate and Length move chorus, ensemble, dimension, flanger and phaser; Pulse Rate and Pulse
+Length move vibrato and the tremolos. Low Cut leaves the bass still. Through Zero lets the copy of the
+flanger or doubler overtake the original; it adds 5 ms of latency and can't be automated. Otherwise
+the latency is 8 samples.
+
+## Crush
+
+Lowers the bits and the sample rate. Smooth at 100 % adds only the overtones that belong to the chosen
+rate; lower values add harsher ones. Clean Input first removes what is too high for the rate.
+Logarithmic steps keep quiet sound. Follow Notes moves the rate with the notes, from middle C. A rate
+of 48 kHz switches the sampling off. The latency is 10 samples.
+
+## Shifter
+
+Shift moves all tones by the same number of hertz, Opposite moves the left side up and the right side
+down, and Ring multiplies the sound with a carrier. Follow Notes adds the pitch of the last note.
+Feedback shifts the result again on every round. The shift turns the phase of the sound, so with a mix
+below 100 % notches wander through it at the speed of the shift: below 1 Hz that is the endless rising
+or falling sweep. The output blocks DC, which a ring modulator makes at the pitch of its input. It
+runs at twice the sample rate and reports the latency of that.

@@ -1,0 +1,145 @@
+{
+  "name": "Drum kit",
+  "version": "2",
+  "sources": {
+    "kit": {
+      "repository": "sfzinstruments/virtuosity_drums",
+      "commit": "9f04cf9a734527edfbb0a4eee1f674e45bbf71bc",
+      "licence": "CC0-1.0",
+      "licenceFile": "LICENSE",
+      "work": "Virtuosity Drums",
+      "author": "Versilian Studios and Karoryfer Samples"
+    }
+  },
+  "sounds": [
+    {
+      "name": "Studio Kit",
+      "short": "studio",
+      "category": "drums",
+      "words": "acoustic real room jazz soul boom bap",
+      "recipe": "kit",
+      "source": "kit",
+      "microphones": [
+        {
+          "name": "Close",
+          "start": 127,
+          "mix": { "oh": 0, "kickmic": 3, "snaremic": 0 }
+        },
+        {
+          "name": "Room",
+          "start": 50,
+          "mix": { "room": 6 }
+        }
+      ],
+      "pieces": [
+        {
+          "name": "kick",
+          "keys": { "36": 0 },
+          "microphones": { "oh": "Samples/oh/kick/oh_kick_snon_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac", "room": "Samples/room/kick/room_kick_snon_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac", "kickmic": "Samples/kickmic/kick/kickmic_kick_snon_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac" },
+          "dynamics": 60,
+          "longest": 1.5
+        },
+        {
+          "name": "kick-open",
+          "keys": { "35": 0 },
+          "microphones": { "oh": "Samples/oh/kick/oh_kick_snoff_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac", "room": "Samples/room/kick/room_kick_snoff_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac", "kickmic": "Samples/kickmic/kick/kickmic_kick_snoff_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac" },
+          "dynamics": 60,
+          "longest": 2,
+          "turns": 2
+        },
+        {
+          "name": "snare",
+          "keys": { "38": 0 },
+          "microphones": { "oh": "Samples/oh/snare/oh_snare_center_vl(?P<layer>\\d+)\\.flac", "room": "Samples/room/snare/room_snare_center_vl(?P<layer>\\d+)\\.flac", "snaremic": "Samples/snaremic/snare/snaremic_snare_center_vl(?P<layer>\\d+)\\.flac" },
+          "pairs": 6,
+          "longest": 1.5
+        },
+        {
+          "name": "rimshot",
+          "keys": { "40": 0 },
+          "microphones": { "oh": "Samples/oh/snare/oh_snare_rimshot_vl(?P<layer>\\d+)\\.flac", "room": "Samples/room/snare/room_snare_rimshot_vl(?P<layer>\\d+)\\.flac", "snaremic": "Samples/snaremic/snare/snaremic_snare_rimshot_vl(?P<layer>\\d+)\\.flac" },
+          "pairs": 3,
+          "longest": 1.5
+        },
+        {
+          "name": "cross-stick",
+          "keys": { "37": 0 },
+          "microphones": { "oh": "Samples/oh/snare/oh_snare_crossstick_vl(?P<layer>\\d+)\\.flac", "room": "Samples/room/snare/room_snare_crossstick_vl(?P<layer>\\d+)\\.flac", "snaremic": "Samples/snaremic/snare/snaremic_snare_crossstick_vl(?P<layer>\\d+)\\.flac" },
+          "pairs": 4,
+          "longest": 1
+        },
+        {
+          "name": "hat-closed",
+          "keys": { "42": 0, "22": 0 },
+          "microphones": { "oh": "Samples/oh/hh/oh_hh_closed_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac", "room": "Samples/room/hh/room_hh_closed_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac" },
+          "choke": 1,
+          "longest": 1,
+          "volume": 0
+        },
+        {
+          "name": "hat-half",
+          "keys": { "23": 0, "26": 0 },
+          "microphones": { "oh": "Samples/oh/hh/oh_hh_half_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac", "room": "Samples/room/hh/room_hh_half_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac" },
+          "choke": 1,
+          "longest": 2,
+          "turns": 3,
+          "volume": 0
+        },
+        {
+          "name": "hat-open",
+          "keys": { "46": 0 },
+          "microphones": { "oh": "Samples/oh/hh/oh_hh_open_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac", "room": "Samples/room/hh/room_hh_open_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac" },
+          "choke": 1,
+          "longest": 3,
+          "volume": 0
+        },
+        {
+          "name": "hat-pedal",
+          "keys": { "44": 0 },
+          "microphones": { "oh": "Samples/oh/hh/oh_hh_pedal_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac", "room": "Samples/room/hh/room_hh_pedal_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac" },
+          "choke": 1,
+          "longest": 1,
+          "volume": -4
+        },
+        {
+          "name": "tom-low",
+          "keys": { "41": -200, "43": 0, "45": 200 },
+          "microphones": { "oh": "Samples/oh/ltom/oh_ltom_center_vl(?P<layer>\\d+)\\.flac", "room": "Samples/room/ltom/room_ltom_center_vl(?P<layer>\\d+)\\.flac" },
+          "pairs": 4,
+          "longest": 2.5
+        },
+        {
+          "name": "tom-high",
+          "keys": { "47": -200, "48": 0, "50": 200 },
+          "microphones": { "oh": "Samples/oh/htom/oh_htom_center_vl(?P<layer>\\d+)\\.flac", "room": "Samples/room/htom/room_htom_center_vl(?P<layer>\\d+)\\.flac" },
+          "pairs": 4,
+          "longest": 2.5
+        },
+        {
+          "name": "crash",
+          "keys": { "49": 0, "57": -150 },
+          "microphones": { "oh": "Samples/oh/crash/oh_crash_crash_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac", "room": "Samples/room/crash/room_crash_crash_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac" },
+          "longest": 5,
+          "turns": 2,
+          "volume": 3
+        },
+        {
+          "name": "ride",
+          "keys": { "51": 0, "59": -100 },
+          "microphones": { "oh": "Samples/oh/ride/oh_ride_ride_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac", "room": "Samples/room/ride/room_ride_ride_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac" },
+          "longest": 4,
+          "turns": 3,
+          "volume": 0
+        },
+        {
+          "name": "ride-bell",
+          "keys": { "53": 0 },
+          "microphones": { "oh": "Samples/oh/ride/oh_ride_bell_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac", "room": "Samples/room/ride/room_ride_bell_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac" },
+          "longest": 4,
+          "turns": 2,
+          "volume": 0
+        }
+      ]
+    }
+  ]
+}

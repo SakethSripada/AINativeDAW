@@ -1,0 +1,11 @@
+device = crush
+category = drive crush
+character = digital dirty
+tags = keys
+
+bits = 4
+scale = Logarithmic
+rate = 3.5kHz
+jitter = 60%
+smooth = 0%
+output = -0.6dB

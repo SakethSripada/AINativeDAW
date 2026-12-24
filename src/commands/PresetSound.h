@@ -31,6 +31,9 @@ Phrase phraseFor (const presets::Preset&);
     macros that move nothing, wrong words. A file can be read and still have these. */
 std::vector<std::string> problemsOf (const presets::Preset&);
 
+/** Names the first recorded sound the preset plays that isn't installed. Empty if everything is there. */
+std::string missingSound (const presets::Preset&);
+
 /** The preset's devices, set up and ready. Any one thread. */
 class PresetSound
 {

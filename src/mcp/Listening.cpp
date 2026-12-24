@@ -152,11 +152,16 @@ Status Listening::start (const Json& arguments)
     if (! next) return next.error();
     analysis = std::move (*next);
 
-    analysis->start ([this, name, bars, among = std::move (among)] (const Result<MixReport>& report)
+    // A part that can't be heard would otherwise look like a quiet one.
+    std::string missing;
+    for (auto& file : projectfile::missingFiles (project)) missing += "\nnot heard: " + quoteUnlessWord (file.getFileName().toStdString()) + " is missing";
+    for (auto& sound : projectfile::missingSounds (project)) missing += "\nnot heard: " + sound;
+
+    analysis->start ([this, name, bars, missing, among = std::move (among)] (const Result<MixReport>& report)
     {
         if (! report) return finish ({ "error: " + report.error().message, true });
         Heard heard { name, bars, among, *report };
-        const auto text = describe (heard);
+        const auto text = describe (heard) + missing;
         last = std::move (heard);
         finish ({ text });
     });

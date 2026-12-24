@@ -1,0 +1,23 @@
+chain
+category = bass 808
+character = deep long clean
+genres = trap drill plugg
+macro3 = Shape: wavetable.env1.decay 0.72s..4.5s
+macro5 = Dirt: saturator.drive 1.4dB..14dB
+
+[wavetable]
+osc1.table = Rubber
+osc1.position = 12%
+osc1.randomPhase = 0%
+mode = Legato
+glideTime = 110ms
+env1.decay = 1.8s
+env1.sustain = -60dB
+env1.release = 0.09s
+env2.decay = 0.05s
+connections = Envelope 2 > pitch 10st
+
+[saturator]
+curve = Tanh
+drive = 7dB
+output = 1.8dB

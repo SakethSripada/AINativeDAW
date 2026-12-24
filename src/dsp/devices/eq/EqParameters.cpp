@@ -1,4 +1,5 @@
 #include "EqParameters.h"
+#include "dsp/devices/LabelText.h"
 #include <array>
 #include <cmath>
 
@@ -59,35 +60,9 @@ constexpr std::array<ParameterInfo, numPerBand> perBand
     choice ("detector", "Detector", sourceNames, 0, "Listens to the band itself or to the sidechain input.")
 };
 
-/** Text assembled at compile time, so the table needs no storage of its own to manage. */
-struct Text
-{
-    std::array<char, 32> characters {};
-    std::size_t length = 0;
-
-    constexpr Text& add (std::string_view s)
-    {
-        for (char c : s)
-            characters[length++] = c;
-
-        return *this;
-    }
-
-    constexpr Text& add (int number)
-    {
-        if (number >= 10)
-            characters[length++] = (char) ('0' + number / 10);
-
-        characters[length++] = (char) ('0' + number % 10);
-        return *this;
-    }
-
-    constexpr std::string_view view() const     { return { characters.data(), length }; }
-};
-
 struct Label
 {
-    Text id, name;
+    LabelText id, name;
 };
 
 constexpr auto labels = []

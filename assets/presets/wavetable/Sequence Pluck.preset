@@ -1,0 +1,31 @@
+chain
+category = pluck synth
+character = short analog clean
+genres = techno trance house
+macro1 = Tone: wavetable.filter1.cutoff 225Hz..1.5kHz
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.decay 0.12s..0.75s
+macro4 = Space: reverb.mix 0%..30.4%
+
+[wavetable]
+osc1.table = Saw to square
+osc1.position = 100%
+sub.wave = Square
+sub.octave = -1
+sub.level = -16dB
+filter1.on = On
+filter1.type = Ladder 12
+filter1.cutoff = 500Hz
+filter1.resonance = 45%
+filter1.keyTracking = 50%
+env1.decay = 0.3s
+env1.sustain = -60dB
+env1.release = 0.15s
+env2.decay = 0.1s
+connections = Alternate > filter1.cutoff .6oct, Envelope 2 > filter1.cutoff 2.6oct
+
+[reverb]
+mode = Room
+decay = 1s
+mix = 16%
+output = 4.3dB

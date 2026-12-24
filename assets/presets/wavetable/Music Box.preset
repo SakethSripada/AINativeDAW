@@ -18,14 +18,9 @@ env1.decay = 0.9s
 env1.sustain = -60dB
 env1.release = 0.8s
 env2.decay = 0.15s
-mod1.source = Envelope 2
-mod1.target = Osc 2 level
-mod1.amount = 14%
+connections = Envelope 2 > osc2.level 9.24dB, Envelope 3 > noise.level 26.4dB
 noise.level = -60dB
 env3.decay = 0.006s
-mod2.source = Envelope 3
-mod2.target = Noise level
-mod2.amount = 40%
 
 [reverb]
 mode = Plate

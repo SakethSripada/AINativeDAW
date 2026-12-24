@@ -23,9 +23,7 @@ env1.decay = 0.35s
 env1.sustain = -60dB
 env1.release = 0.12s
 env2.decay = 0.2s
-mod1.source = Envelope 2
-mod1.target = Filter 1 cutoff
-mod1.amount = 34%
+connections = Envelope 2 > filter1.cutoff 3.775oct
 
 [saturator]
 curve = Clip

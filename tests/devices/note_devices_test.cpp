@@ -153,7 +153,7 @@ TEST_CASE_METHOD (Fixture, "a chain with note effects is saved and loaded in its
     run ("v = track.add('Three'); device.add(v, 'utility'); h = device.add(v, 'humanise'); n = device.add(v, 'arp', preset='Arp chain test')");
     std::string order;
     for (auto* d : session.project().devicesOn ({ Kind::track, 3 })) order += d->getName().toStdString() + ", ";
-    CHECK (order == "Humanise, Arpeggiator, Wavetable, Reverb, Utility, ");
+    CHECK (order == "Humanise, Arpeggiator, Synth, Reverb, Utility, ");
     CHECK (get ("d6.pattern") == "d6.pattern=\"x - x^\"");
     CHECK (get ("d6.octaves") == "d6.octaves=3");
 

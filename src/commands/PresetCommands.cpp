@@ -3,6 +3,7 @@
 #include "commands/DeviceCommands.h"
 #include "commands/Properties.h"
 #include "commands/PresetModulation.h"
+#include "commands/PresetSound.h"
 #include "commands/Routing.h"
 #include "devices/DevicePlugin.h"
 #include "library/Presets.h"
@@ -104,6 +105,7 @@ Result<Ok> PresetLoad::run (Transaction& t, const Args& a)
     const te::Plugin::Ptr first (t.project.device (a.device.number));
     const auto preset = presets::find (a.preset, (*found)->type()->id);
     if (! preset) return preset.error();
+    if (const auto missing = missingSound (*preset); ! missing.empty()) return Error { "the preset '" + preset->name + "' can't be used: " + missing };
 
     const auto channel = channelOf (t.project, *first);
     const auto rest = restOfChain (t.project, *first);
@@ -168,6 +170,9 @@ Result<Ok> PresetLoad::run (Transaction& t, const Args& a)
         device->state.setProperty (ids::presetChain, a.device.number, &undo);
         if (auto status = apply (t, { ref.number }, next.settings, preset->name); ! status) return status;
     }
+
+    if (first->canSidechain() && ! first->getSidechainSourceID().isValid() && juce::StringArray::fromTokens (juce::String (preset->tags), false).contains ("sidechain"))
+        t.notice ("this preset is made for a sidechain: " + Ref (a.device).toString() + ".sidechain = the track that it should make room for");
 
     if (auto status = addModulation (t, chain, *preset); ! status) return status;
     return Ok {};
@@ -255,7 +260,14 @@ std::string listPresets (std::string_view query)
         else if (part.isNotEmpty()) words += (words.empty() ? "" : " ") + part.toStdString();
     }
 
-    const auto found = presets::search (words);
+    auto found = presets::search (words);
+
+    // Those that can't be used on this machine come last.
+    std::set<std::string> unusable;
+    for (auto& p : found) if (! missingSound (p).empty()) unusable.insert (p.device + "/" + p.name);
+    const auto isMissing = [&] (auto& p) { return unusable.contains (p.device + "/" + p.name); };
+    std::ranges::stable_partition (found, [&] (auto& p) { return ! isMissing (p); });
+
     if (found.empty()) return "no preset has these words";
     const auto numPages = (found.size() + pageLength - 1) / pageLength;
     page = std::min (page, numPages);
@@ -270,6 +282,7 @@ std::string listPresets (std::string_view query)
         text += (text.empty() ? "" : "\n") + quoteText (p.name) + " " + p.device;
         for (auto& d : p.following) text += "+" + d.type;
         if (! p.isFactory) text += " (user's)";
+        if (isMissing (p)) text += " (its sound pack isn't installed)";
 
         // Some of it was written by others, so it is shown as one quoted text.
         auto described = p.category;

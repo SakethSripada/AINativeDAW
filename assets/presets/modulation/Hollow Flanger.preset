@@ -1,0 +1,14 @@
+device = modulation
+category = modulation flanger
+character = hollow
+tags = keys synth
+
+type = Flanger
+rate = 0.25Hz
+shape = Triangle
+depth = 60%
+flangerDelay = 3ms
+feedback = -65%
+spread = 40%
+highCut = 7kHz
+output = 7.4dB

@@ -1,0 +1,9 @@
+device = deesser
+category = dynamics control
+character = dark
+tags = vocal
+
+threshold = -22dB
+range = 20dB
+low = 4000Hz
+output = 3.9dB

@@ -20,13 +20,7 @@ env1.decay = 2.5s
 env1.sustain = -60dB
 env1.release = 0.2s
 env2.decay = 0.16s
-mod1.source = Envelope 2
-mod1.target = Osc 1 modulation amount
-mod1.amount = 18%
-mod2.source = Envelope 2
-mod2.target = Osc 1 modulation amount
-mod2.amount = 12%
-mod2.via = Velocity
+connections = Envelope 2 > osc1.modAmount 18%, Envelope 2 > osc1.modAmount 12% via Velocity
 sub.octave = 0
 sub.level = -12dB
 

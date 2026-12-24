@@ -7,6 +7,7 @@ if(DAW_DSP_ONLY)
     return()
 endif()
 
+add_subdirectory(sampled)
 add_subdirectory(plugins/test_plugin)
 
 # The folders with programs of their own are left out: dsp, notation, ui, bench.

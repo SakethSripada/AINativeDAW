@@ -53,9 +53,23 @@ public:
     /** `centre` points at the sample just before the position to read. */
     float read (const float* centre, double fraction, int cutoff = 0) const
     {
-        alignas (32) float kernel[numTaps];
-        kernelAt (fraction, cutoff, kernel);
-        return dot (centre - numTaps / 2 + 1, kernel);
+        const double scaled = fraction * numPhases;
+        const int phase = (int) scaled;
+        const Float4 blend = (float) (scaled - phase);
+        const float* a = banks[(std::size_t) cutoff].data() + (std::size_t) phase * numTaps;
+        const float* b = a + (phase < numPhases ? numTaps : 0);
+        const float* x = centre - numTaps / 2 + 1;
+        Float4 sum = 0.0f;
+
+        for (int i = 0; i < numTaps; i += 4)
+        {
+            const Float4 here = Float4::load (a + i);
+            sum = sum + Float4::load (x + i) * (here + (Float4::load (b + i) - here) * blend);
+        }
+
+        alignas (16) std::array<float, 4> lanes;
+        sum.store (lanes.data());
+        return (lanes[0] + lanes[1]) + (lanes[2] + lanes[3]);
     }
 
     /** Reads two channels at one position, which costs little more than reading one. */

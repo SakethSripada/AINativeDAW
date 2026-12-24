@@ -1,4 +1,5 @@
 #include "EngineFixture.h"
+#include "commands/PresetSound.h"
 #include "commands/Query.h"
 #include "devices/Catalog.h"
 #include "library/Presets.h"
@@ -42,9 +43,10 @@ TEST_CASE_METHOD (PresetFixture, "every factory preset loads", "[presets]")
     {
         if (! p.isFactory) continue;                    // saved by another test
         INFO (p.device << " " << p.name);
-        CHECK (names.insert (p.device + p.name).second);
+        CHECK (names.insert (juce::String (p.name).toLowerCase().toStdString()).second);      // lists of all devices show them too
         for (auto& [setting, value] : p.settings) if (p.device == "drum" && setting == "model") ++perModel[value];
 
+        if (! commands::missingSound (p).empty()) continue;     // its sound pack isn't on this machine
         REQUIRE (run ("device.add(t1, '" + p.device + "', preset='" + p.name + "')") == "");
         CHECK (session.project().devicesOn ({ Kind::track, 1 }).size() == p.following.size() + 1);
         REQUIRE (session.undo());
@@ -64,7 +66,10 @@ TEST_CASE_METHOD (PresetFixture, "a long list of presets comes in pages", "[pres
     CHECK (contains (first, "presets('drum', page=2) has more"));
     CHECK (contains (second, ", page 2 of "));
     CHECK (first.substr (0, first.find ('\n')) != second.substr (0, second.find ('\n')));
-    CHECK (contains (get ("presets('drum', page=99)"), "page 3 of 3"));
+
+    // A page that doesn't exist gives the last one.
+    const auto total = std::to_string (std::stoi (first.substr (first.find (", page 1 of ") + 12)));
+    CHECK (contains (get ("presets('drum', page=99)"), "page " + total + " of " + total));
 }
 
 TEST_CASE_METHOD (PresetFixture, "a preset replaces the settings in one step", "[presets]")

@@ -1,0 +1,10 @@
+device = clipper
+category = dynamics loud
+character = clean
+tags = mix master
+
+input = 6dB
+ceiling = -1.8dB
+knee = 15%
+strict = On
+quality = 16x

@@ -1,0 +1,33 @@
+chain
+category = pad bright
+character = glassy thin long
+genres = film ambient drill
+macro1 = Tone: wavetable.filter1.cutoff 144Hz..960Hz
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.attack 0.15s..3.75s, wavetable.env1.release 1.5s..9s
+macro4 = Space: reverb.mix 0%..76%
+
+[wavetable]
+osc1.table = Glass
+osc1.position = 65%
+osc1.unison = 4
+osc1.detune = 9ct
+osc2.on = On
+osc2.table = Oboe
+osc2.position = 70%
+osc2.octave = 1
+osc2.level = -16dB
+osc2.unison = 2
+filter1.on = On
+filter1.type = High pass 12
+filter1.cutoff = 320Hz
+env1.attack = 1.5s
+env1.release = 3s
+lfo1.rate = 0.11Hz
+connections = LFO 1 > osc1.position 45%
+
+[reverb]
+mode = Ambient
+decay = 8s
+mix = 40%
+output = -6.7dB

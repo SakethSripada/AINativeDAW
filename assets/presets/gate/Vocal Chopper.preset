@@ -1,0 +1,11 @@
+device = gate
+category = motion gate
+character = short hard
+tags = vocal chop
+
+threshold = -20dB
+hysteresis = 0dB
+range = 80dB
+attack = 1ms
+hold = 30ms
+release = 25ms

@@ -29,10 +29,12 @@ that can be used.
 
 ## 2. Sounds and writing
 
-- [ ] Synth: importing wavetables, drawn LFOs, a matrix without limits, and no DC (ten presets wait for it)
+- [x] Synth: tables from files, notes and formulas, drawn LFOs, connections as text, and a library of 139 presets
 - [ ] Per-note bend, pressure and timbre in patterns and recordings
-- [ ] Recorded instruments: piano, strings, brass, guitar, drum kits; SFZ and SF2 files
-- [ ] Multiband compressor, gate, transient shaper, de-esser, clipper, chorus, flanger and phaser
+- [x] Recorded instruments: piano, strings, brass, guitar, drum kits; SFZ and SF2 files ([sounds.md](sounds.md))
+- [ ] A better set of general sounds than the converted one, which has rough spots
+- [x] Multiband compressor, gate, transient shaper, de-esser, clipper, chorus, flanger and phaser ([devices.md](devices.md))
+- [ ] Dynamic and linear-phase bands in the multiband, linked channels in the clipper, spectral de-essing
 - [x] Swing and grooves, chords, strumming, flams, and MIDI files in and out
 - [x] Arpeggiator, chord, scale and other effects on notes
 - [ ] Dragging notes out as a MIDI file, grooves from audio, and scales of one's own
@@ -48,7 +50,8 @@ that can be used.
 - [ ] Pitch correction, harmonies and vocoder
 - [ ] Choosing between takes, freeze and bounce, and MIDI controller mapping
 - [ ] Synth: a third oscillator, sample and grain oscillators, analogue filters
-- [ ] Convolution, shimmer, tape wear, bit reduction and frequency shifting
+- [x] Bit reduction and frequency shifting
+- [ ] Convolution, shimmer and tape wear
 
 ## 4. Mixing, remixing and a first release
 

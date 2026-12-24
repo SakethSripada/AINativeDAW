@@ -1,0 +1,28 @@
+chain
+category = texture drone
+character = airy bright evolving
+genres = ambient film
+
+[wavetable]
+osc1.table = Bright air
+osc1.position = 60%
+osc1.unison = 6
+osc1.detune = 14ct
+osc1.positionSpread = 40%
+osc2.on = On
+osc2.table = Glass
+osc2.position = 50%
+osc2.octave = 1
+osc2.unison = 4
+osc2.level = -9dB
+lfo1.rate = 0.06Hz
+lfo2.rate = 0.043Hz
+connections = LFO 1 > osc1.position 60%, LFO 2 > osc2.position 60%
+env1.attack = 1.8s
+env1.release = 4s
+
+[reverb]
+mode = Ambient
+decay = 12s
+mix = 45%
+output = -4dB

@@ -1,0 +1,14 @@
+device = multiband
+category = dynamics glue
+character = soft warm
+tags = keys synth
+
+split2 = 3000Hz
+b1.ratio = 1:1
+b2.threshold = -30dB
+b2.ratio = 2:1
+b3.threshold = -52dB
+b3.ratio = 5:1
+b3.attack = 3ms
+b3.release = 80ms
+output = 7.6dB

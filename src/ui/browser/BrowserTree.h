@@ -20,8 +20,12 @@ struct BrowserRow
         note,           // says something, such as that a folder is being read
         action,         // does something when clicked
         missing,        // files of the project that can't be found
+        heading,        // over the devices of one category
         gap             // space between two groups
     };
+
+    /** Headings and gaps only divide the list, so they can't be selected. */
+    bool isDivider() const              { return type == Type::heading || type == Type::gap; }
 
     Type type = Type::item;
     juce::String id;                    // of a branch or action

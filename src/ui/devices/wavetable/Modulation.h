@@ -1,32 +1,42 @@
 #pragma once
 
 #include "dsp/devices/wavetable/Parameters.h"
+#include "dsp/synth/Connections.h"
 #include "ui/devices/DeviceView.h"
 
 namespace daw::ui
 {
-/** The modulation slots of a wavetable synth as connections: which source moves what, how far. */
+/** The connections of a synth: what moves what, how far. They are one text of the device, which this
+    reads and writes. */
 class ModulationMap
 {
 public:
     explicit ModulationMap (ShownDevice& d) : device (d) {}
 
-    struct Connection { int slot = 0, source = 0, target = 0; float amount = 0.0f; };
+    using Connection = dsp::polysynth::Connection;
+    struct Used { int slot = 0; Connection connection; float scale = 1.0f; };      // the scale is a parameter of its own, for automation
 
-    /** Reads the slots again. True if any connection has changed. */
+    /** Reads the connections again. True if any has changed. */
     bool update();
-    const std::vector<Connection>& list() const             { return connections; }
+    const std::vector<Used>& list() const                   { return used; }
 
-    /** The modulation target that is this parameter, or 0 if it can't be modulated. */
+    /** What moves this parameter, or 0 if nothing can. */
     static int targetFor (std::string_view parameterId);
     static juce::Colour colourOf (int source);
-    juce::String nameOfSource (int source) const;
+    static juce::String nameOfSource (int source);
+    static juce::String nameOfTarget (int target);
+    static juce::String amountText (const Connection&);
 
     /** One undo step. Nothing happens if there is already such a connection. */
     void connect (int source, int target);
     void remove (int slot);
+    void set (int slot, const Connection&, const juce::String& label);
 
-    static std::string idOf (int slot, const char* parameter)   { return "mod" + std::to_string (slot + 1) + "." + parameter; }
+    /** The same as part of a drag. */
+    void change (int slot, const Connection&);
+
+    /** The parameter that scales a connection. */
+    static std::string scaleId (int slot)                   { return "mod" + std::to_string (slot + 1) + ".amount"; }
 
     /** Shows the connections of a knob as a ring, and adds them to its menu. */
     void attach (ParameterKnob&);
@@ -34,8 +44,9 @@ public:
 
 private:
     ShownDevice& device;
-    std::vector<Connection> connections;
-    std::vector<float> values;
+    std::string text;
+    dsp::polysynth::ConnectionList connections;
+    std::vector<Used> used;
 };
 
 /** A source of modulation that can be dragged onto any knob it can move. */
@@ -45,6 +56,7 @@ public:
     SourceChip (int modulationSource, juce::String shortName);
 
     const int source;
+    const juce::String name;
     std::function<void()> onChoose;
     std::function<void (juce::Point<int> screenPosition)> onDrag;
     std::function<void()> onDrop;
@@ -61,12 +73,11 @@ public:
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
 
 private:
-    const juce::String name;
     bool isChosen = false, isDragging = false;
     int count = 0;                          // of things it moves
 };
 
-/** Every connection as a row: source, target, amount, and what scales it. */
+/** Every connection as a row: source, target, amount in the unit of the target, and what scales it. */
 class ModulationList final : public juce::Component
 {
 public:

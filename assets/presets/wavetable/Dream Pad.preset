@@ -1,0 +1,32 @@
+chain
+category = pad bright
+character = airy wide bright
+genres = ambient pop futurebass
+macro1 = Tone: wavetable.osc1.position 10%..90%
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.attack 0.06s..1.5s, wavetable.env1.release 1.25s..7.5s
+macro4 = Space: reverb.mix 0%..72.2%
+
+[wavetable]
+osc1.table = Choir high
+osc1.position = 40%
+osc1.unison = 5
+osc1.detune = 12ct
+osc1.spread = 100%
+osc2.on = On
+osc2.table = Bright air
+osc2.position = 60%
+osc2.unison = 3
+osc2.octave = 1
+osc2.level = -14dB
+env1.attack = 0.6s
+env1.release = 2.5s
+lfo1.rate = 0.17Hz
+lfo2.rate = 0.23Hz
+connections = LFO 1 > osc1.position 50%, LFO 2 > osc2.position 50%
+
+[reverb]
+mode = Ambient
+decay = 6s
+mix = 38%
+output = -9.5dB

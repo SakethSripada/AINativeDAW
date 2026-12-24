@@ -1,0 +1,10 @@
+device = clipper
+category = dynamics loud
+character = thick hard
+tags = mix master
+
+input = 8dB
+ceiling = -2dB
+knee = 30%
+bands = 3
+strict = On

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "dsp/core/Double2.h"
 #include "dsp/core/Math.h"
 
 namespace daw::dsp
@@ -30,5 +31,42 @@ public:
 private:
     Sample state {};
     double coefficient = 0;
+};
+
+/** The same for a synth's voices: single precision, left and right together, and with a corner so
+    low that the level and phase of a deep bass stay as they are. */
+class VoiceDcBlocker
+{
+public:
+    void prepare (double sampleRate)
+    {
+        constexpr double hz = 2.0;
+        share = 1.0 - std::exp (-twoPi * hz / sampleRate);
+        reset();
+    }
+
+    void reset()                { offset = 0.0; }
+
+    void process (float* left, float* right, int numSamples)
+    {
+        const Double2 take = share, keep = 1.0 - share;
+        auto o = offset;
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const Double2 in ((double) left[i], (double) right[i]);
+            const auto out = in - o;
+            o = o * keep + in * take;
+            left[i] = (float) out.first();
+            right[i] = (float) out.second();
+        }
+
+        // Never lets the tail reach numbers that are slow to compute.
+        offset = Double2 (std::abs (o.first()) < 1.0e-12 ? 0.0 : o.first(), std::abs (o.second()) < 1.0e-12 ? 0.0 : o.second());
+    }
+
+private:
+    Double2 offset {};
+    double share = 0;
 };
 }

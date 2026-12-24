@@ -5,13 +5,14 @@
 namespace daw::ui
 {
 namespace wavetable = dsp::wavetable;
+namespace polysynth = dsp::polysynth;
 namespace source = dsp::wavetable::source;
 
 int ModulationMap::targetFor (std::string_view id)
 {
     const auto& table = wavetable::parameterTable();
-    for (std::size_t target = 1; target < table.destinationParameter.size(); ++target)
-        if (const int p = table.destinationParameter[target]; p >= 0 && table.info[(std::size_t) p].id == id) return (int) target;
+    for (std::size_t target = 1; target < table.destinations.size(); ++target)
+        if (const int p = table.destinations[target].parameter; p >= 0 && table.info[(std::size_t) p].id == id) return (int) target;
     return 0;
 }
 
@@ -22,43 +23,73 @@ juce::Colour ModulationMap::colourOf (int s)
     return colour::on;
 }
 
-juce::String ModulationMap::nameOfSource (int s) const          { return toJuce (device.info (device.indexOf ("mod1.source")).choices[(std::size_t) s]); }
+juce::String ModulationMap::nameOfSource (int s)                { return toJuce (wavetable::parameterTable().sourceNames[(std::size_t) s]); }
+juce::String ModulationMap::nameOfTarget (int t)                { return t == 0 ? juce::String ("None") : toJuce (wavetable::parameterTable().destinations[(std::size_t) t].name); }
+
+juce::String ModulationMap::amountText (const Connection& c)
+{
+    if (c.destination == 0) return {};
+    const auto scale = polysynth::amountScale (wavetable::parameterTable(), c.destination);
+    const double amount = scale.amountOf (c.amount);
+    const auto number = juce::String (amount, std::abs (amount) < 0.995 ? 2 : std::abs (amount) < 9.95 ? 1 : 0);
+    return scale.isFactor() ? juce::String (juce::CharPointer_UTF8 ("\xc3\x97 ")) + number : (amount > 0 ? "+" : "") + number + " " + toJuce (scale.unit);
+}
 
 bool ModulationMap::update()
 {
-    if (! device.read (values)) return false;
+    auto* builtIn = device.builtIn();
+    if (builtIn == nullptr) return false;
 
-    std::vector<Connection> now;
-    for (int slot = 0; slot < wavetable::numModSlots; ++slot)
+    bool isNew = false;
+    if (auto now = builtIn->dataText (polysynth::text::connections); now != text)
     {
-        const auto at = [&] (wavetable::parameter::ModSlot p) { return values[(std::size_t) wavetable::parameter::of (slot, p)]; };
-        const int from = juce::roundToInt (at (wavetable::parameter::source)), to = juce::roundToInt (at (wavetable::parameter::destination));
-        if (from != source::none || to != wavetable::destination::none) now.push_back ({ slot, from, to, at (wavetable::parameter::amount) });
+        text = std::move (now);
+        const auto parsed = polysynth::parseConnections (wavetable::parameterTable(), text);
+        connections = parsed.list != nullptr ? *parsed.list : polysynth::ConnectionList();
+        isNew = true;
     }
 
-    const bool isSame = std::equal (now.begin(), now.end(), connections.begin(), connections.end(), [] (auto& a, auto& b)
-                                    { return a.slot == b.slot && a.source == b.source && a.target == b.target && a.amount == b.amount; });
-    connections = std::move (now);
-    return ! isSame;
+    std::vector<Used> now;
+    for (std::size_t slot = 0; slot < connections.slots.size(); ++slot)
+        if (connections.slots[slot].isUsed())
+            now.push_back ({ (int) slot, connections.slots[slot], device.value (wavetable::parameter::amounts + (int) slot) * 0.01f });
+
+    isNew = isNew || ! std::equal (now.begin(), now.end(), used.begin(), used.end(), [] (auto& a, auto& b) { return a.scale == b.scale; });
+    used = std::move (now);
+    return isNew;
 }
 
+void ModulationMap::change (int slot, const Connection& c)
+{
+    update();
+    auto changed = connections;
+    changed.slots[(std::size_t) slot] = c;
+    device.changeProperties ({ { deviceRef (device.number), "connections", polysynth::printConnections (wavetable::parameterTable(), changed) } });
+}
+
+void ModulationMap::set (int slot, const Connection& c, const juce::String& label)
+{
+    if (device.isChanging()) return;
+    device.begin (label);
+    change (slot, c);
+    device.end (true);
+}
+
+/** How far a new connection goes, so that it is heard at once without being too much. */
 void ModulationMap::connect (int from, int target)
 {
     update();
-    if (target == 0 || std::any_of (connections.begin(), connections.end(), [&] (auto& c) { return c.source == from && c.target == target; })) return;
+    if (target == 0 || std::any_of (used.begin(), used.end(), [&] (auto& u) { return u.connection.source == from && u.connection.destination == target; })) return;
 
-    int slot = 0;
-    for (auto& c : connections) if (c.slot == slot) ++slot;
-    if (slot >= wavetable::numModSlots) return device.workspace.report (Error { "all 64 modulation slots are in use" });
+    const auto slot = connections.freeSlot();
+    if (! slot) return device.workspace.report (Error { "all 64 connections are in use" });
 
-    device.set ({ { idOf (slot, "source"), (double) from }, { idOf (slot, "target"), (double) target }, { idOf (slot, "amount"), 50.0 }, { idOf (slot, "curve"), 0.0 }, { idOf (slot, "via"), 0.0 } },
-                "Add modulation");
+    const auto scale = polysynth::amountScale (wavetable::parameterTable(), target);
+    const double amount = scale.unit == "oct" ? 2.0 : scale.unit == "x" ? 4.0 : scale.unit == "%" ? 0.5 * scale.full : 12.0;
+    set (*slot, { from, target, source::none, (float) juce::jmin (1.0, scale.shareOf (amount)), 0.0f }, "Add modulation");
 }
 
-void ModulationMap::remove (int slot)
-{
-    device.set ({ { idOf (slot, "source"), 0.0 }, { idOf (slot, "target"), 0.0 }, { idOf (slot, "amount"), 0.0 }, { idOf (slot, "curve"), 0.0 }, { idOf (slot, "via"), 0.0 } }, "Remove modulation");
-}
+void ModulationMap::remove (int slot)       { set (slot, {}, "Remove modulation"); }
 
 void ModulationMap::attach (ParameterKnob& knob)
 {
@@ -72,9 +103,9 @@ void ModulationMap::attach (ParameterKnob& knob)
         menu.addSeparator();
         menu.addSubMenu ("Modulate with", add);
 
-        for (auto& c : connections)
-            if (c.target == target)
-                menu.addItem ("Remove " + nameOfSource (c.source) + ", " + juce::String (juce::roundToInt (c.amount)) + " %", [this, slot = c.slot] { remove (slot); });
+        for (auto& u : used)
+            if (u.connection.destination == target)
+                menu.addItem ("Remove " + nameOfSource (u.connection.source) + ", " + amountText (u.connection), [this, slot = u.slot] { remove (slot); });
     };
 }
 
@@ -82,13 +113,13 @@ void ModulationMap::attach (ParameterKnob& knob)
 void ModulationMap::show (ParameterKnob& knob) const
 {
     const int target = targetFor (knob.id);
-    const Connection* strongest = nullptr;
-    for (auto& c : connections)
-        if (target != 0 && c.target == target && (strongest == nullptr || std::abs (c.amount) > std::abs (strongest->amount))) strongest = &c;
+    float strongest = 0.0f;
+    for (auto& u : used)
+        if (const float amount = u.connection.amount * u.scale; target != 0 && u.connection.destination == target && std::abs (amount) > std::abs (strongest)) strongest = amount;
 
-    if (strongest == nullptr) return knob.face().setModulation ({});
+    if (strongest == 0.0f) return knob.face().setModulation ({});
     const auto& range = knob.face().spec().range;
-    knob.face().setModulation (Knob::Modulation { juce::jlimit (0.0, 1.0, range.convertTo0to1 (knob.face().getValue()) + strongest->amount * 0.01), {} });
+    knob.face().setModulation (Knob::Modulation { juce::jlimit (0.0, 1.0, range.convertTo0to1 (knob.face().getValue()) + strongest), {} });
 }
 
 //==============================================================================
@@ -135,41 +166,130 @@ Hint SourceChip::hintAt (juce::Point<int>, juce::ModifierKeys)
 }
 
 //==============================================================================
-class ModulationList::Row final : public ControlGroup
+class ModulationList::Row final : public juce::Component
 {
 public:
     static constexpr int height = 26;
 
-    Row (ShownDevice& d, ModulationMap& map, int s) : ControlGroup (d), slot (s)
+    Row (ShownDevice& d, ModulationMap& m, int s) : slot (s), device (d), map (m), amount (amountSpec()), curve (curveSpec())
     {
-        for (auto* p : { "source", "target", "via" }) addChoice (ModulationMap::idOf (slot, p));
-        addSlider (ModulationMap::idOf (slot, "amount"), "");
-        addSlider (ModulationMap::idOf (slot, "curve"), "Curve");
-        addAndMakeVisible (remove);
-        remove.onClick = [&map, s] { map.remove (s); };
+        std::vector<Dropdown::Item> sources, targets;
+        const auto& table = wavetable::parameterTable();
+        for (int i = 1; i < source::count; ++i)                         sources.push_back ({ i, ModulationMap::nameOfSource (i) });
+        for (int i = 1; i < (int) table.destinations.size(); ++i)       targets.push_back ({ i, ModulationMap::nameOfTarget (i) });
+        from.setItems (sources);
+        to.setItems (std::move (targets));
+        sources.insert (sources.begin(), { none, "None" });
+        via.setItems (std::move (sources));
+
+        for (auto* c : std::initializer_list<juce::Component*> { &from, &to, &amount, &curve, &via, &remove }) addAndMakeVisible (c);
+        from.onChange = [this] (int id) { edit ("Change modulation", [id] (auto& c) { c.source = id; }); };
+        via.onChange = [this] (int id)  { edit ("Change modulation", [id] (auto& c) { c.via = id == none ? 0 : id; }); };
+        to.onChange = [this] (int id)   { edit ("Change modulation", [id] (auto& c) { c.destination = id; }); };
+        remove.onClick = [this]         { map.remove (slot); };
+
+        follow (amount, "Modulation amount", [] (auto& c, double v) { c.amount = (float) v; });
+        follow (curve, "Modulation curve", [] (auto& c, double v) { c.curve = (float) v; });
+        amount.setTooltip ("How far the source moves it. The right mouse button shows the scale of this connection, which can be automated.");
+        curve.setTooltip ("Above 0 most of the movement comes early, below 0 late.");
+        amount.onMenu = [this]
+        {
+            parameterMenu (device, device.indexOf (ModulationMap::scaleId (slot)), [this] { amount.showEditor(); })
+                .showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
+        };
     }
 
     const int slot;
+
+    void refresh (const ModulationMap::Used& u)
+    {
+        const bool isNew = now.connection != u.connection || now.scale != u.scale;
+        now = u;
+        if (! isNew) return;
+        from.setSelected (u.connection.source);
+        to.setSelected (u.connection.destination);
+        via.setSelected (u.connection.via == 0 ? (int) none : u.connection.via);
+        amount.setValue (u.connection.amount);
+        curve.setValue (u.connection.curve);
+        amount.repaint();                       // its text has the unit of the target
+    }
 
     void resized() override
     {
         auto area = getLocalBounds().withTrimmedBottom (4);
         remove.setBounds (area.removeFromRight (20));
         const int width = area.getWidth();
-        const auto next = [&] (const char* p, int percent, bool isBar = false)
+        const auto next = [&] (juce::Component& c, int percent, bool isBar = false)
         {
             const auto cell = area.removeFromLeft (width * percent / 100).withTrimmedRight (3);
-            place (ModulationMap::idOf (slot, p), isBar ? cell.reduced (0, 1) : cell);
+            c.setBounds (isBar ? cell.reduced (0, 1) : cell);
         };
-        next ("source", 22);
-        next ("target", 26);
-        next ("amount", 16, true);
-        next ("curve", 18, true);
-        next ("via", 18);
+        next (from, 21);
+        next (to, 30);
+        next (amount, 16, true);
+        next (curve, 14, true);
+        next (via, 19);
     }
 
 private:
+    static constexpr int none = 1000;           // a menu has no item 0
+
+    ShownDevice& device;
+    ModulationMap& map;
+    ModulationMap::Used now;
+    Dropdown from { "Source" }, to { "Moves" }, via { "Scaled by" };
+    SliderBar amount, curve;
     Button remove { "Remove", Icon::cross };
+
+    ValueSpec amountSpec()
+    {
+        ValueSpec s;
+        s.range = { -1.0, 1.0 };
+        s.detent = 0.0;
+        s.print = [this] (double v)
+        {
+            auto c = now.connection;
+            c.amount = (float) v;
+            const auto scale = juce::roundToInt (now.scale * 100.0f);
+            return ModulationMap::amountText (c) + (scale == 100 ? juce::String() : ", " + juce::String (scale) + " %");
+        };
+        s.read = [this] (const juce::String& typed) -> std::optional<double>
+        {
+            const auto& table = wavetable::parameterTable();
+            const auto scale = polysynth::amountScale (table, now.connection.destination);
+            auto written = typed.removeCharacters (" +").upToFirstOccurrenceOf (",", false, false);
+            if (written.isNotEmpty() && written.containsOnly ("-.0123456789")) written = scale.isFactor() ? "x" + written : written + toJuce (scale.unit);
+            const auto parsed = polysynth::parseAmount (table, now.connection.destination, written.toStdString());
+            return parsed.error.empty() ? std::optional ((double) parsed.share) : std::nullopt;
+        };
+        return s;
+    }
+
+    static ValueSpec curveSpec()
+    {
+        ValueSpec s;
+        s.name = "Curve";
+        s.range = { -100.0, 100.0, 1.0 };
+        s.detent = 0.0;
+        s.print = [] (double v) { return juce::String (juce::roundToInt (v)) + " %"; };
+        return s;
+    }
+
+    template <class Change>
+    void edit (const char* label, Change change)
+    {
+        auto c = now.connection;
+        change (c);
+        map.set (slot, c, label);
+    }
+
+    template <class Change>
+    void follow (SliderBar& bar, const char* label, Change change)
+    {
+        bar.onBegin = [this, label] { device.begin (label); };
+        bar.onChange = [this, change] (double v) { auto c = now.connection; change (c, v); map.change (slot, c); };
+        bar.onEnd = [this] (bool shouldKeep) { device.end (shouldKeep); };
+    }
 };
 
 ModulationList::ModulationList (ShownDevice& d, ModulationMap& m) : device (d), map (m)
@@ -198,7 +318,7 @@ void ModulationList::refresh()
         repaint();
     }
 
-    for (auto& row : rows) row->refresh();
+    for (std::size_t i = 0; i < rows.size(); ++i) rows[i]->refresh (list[i]);
 }
 
 void ModulationList::resized()
@@ -217,9 +337,10 @@ void ModulationList::paint (juce::Graphics& g)
     if (rows.empty()) return drawText (g, "Drag a source onto a knob to move it", TextStyle::body, getLocalBounds(), juce::Justification::centred);
 
     const int width = getWidth() - 20;
-    drawText (g, "Source", TextStyle::small, { 0, 0, width * 22 / 100, 14 });
-    drawText (g, "Moves", TextStyle::small, { width * 22 / 100, 0, width * 26 / 100, 14 });
-    drawText (g, "Amount", TextStyle::small, { width * 48 / 100, 0, width * 16 / 100, 14 });
-    drawText (g, "Scaled by", TextStyle::small, { width * 82 / 100, 0, width * 18 / 100, 14 });
+    drawText (g, "Source", TextStyle::small, { 0, 0, width * 21 / 100, 14 });
+    drawText (g, "Moves", TextStyle::small, { width * 21 / 100, 0, width * 30 / 100, 14 });
+    drawText (g, "Amount", TextStyle::small, { width * 51 / 100, 0, width * 16 / 100, 14 });
+    drawText (g, "Curve", TextStyle::small, { width * 67 / 100, 0, width * 14 / 100, 14 });
+    drawText (g, "Scaled by", TextStyle::small, { width * 81 / 100, 0, width * 19 / 100, 14 });
 }
 }

@@ -16,6 +16,7 @@
 #include "commands/SectionCommands.h"
 #include "commands/SendCommands.h"
 #include "commands/SongCommands.h"
+#include "commands/SoundCommands.h"
 #include "commands/TrackCommands.h"
 #include "commands/WarpCommands.h"
 
@@ -40,6 +41,7 @@ const Registry& Registry::get()
         addDeviceCommands (r);
         addPrintNotesCommand (r);
         addPresetCommands (r);
+        addSoundCommands (r);
         addSendCommands (r);
         addAutomationCommands (r);
         addModulationCommands (r);

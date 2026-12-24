@@ -1,0 +1,9 @@
+device = clipper
+category = dynamics glue
+character = warm thick
+tags = drum
+
+input = 6dB
+ceiling = -4dB
+knee = 100%
+output = -5dB

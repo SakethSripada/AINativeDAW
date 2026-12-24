@@ -410,6 +410,15 @@ Result<std::string> read (const Session& session, const std::string& query, cons
     return text;
 }
 
+/** Settings of any kind of object with exactly this name, such as "sidechain". */
+static std::string settingsCalled (const std::string& name)
+{
+    std::string text;
+    for (auto& p : Registry::get().properties())
+        if (p.name == name) text += "\n" + std::string (kindName (p.kind)) + "." + p.name + ": " + p.doc;
+    return text;
+}
+
 std::string help (const std::string& topic)
 {
     auto& registry = Registry::get();
@@ -460,11 +469,12 @@ std::string help (const std::string& topic)
                "Use a path it gives with audio.add(track, path, at=1) or sampler.sample = path";
     }
 
-    if (const auto text = helpForModulation (topic); ! text.empty())
-        return text;
-
-    if (const auto text = helpForDevice (topic); ! text.empty())
-        return text;
+    // "modulation" is both what moves settings and an effect
+    // "clip" is not short for the clipper.
+    const bool isKind = std::ranges::any_of (registry.properties(), [&] (auto& p) { return kindName (p.kind) == topic; });
+    const auto aboutModulators = helpForModulation (topic), aboutDevice = isKind ? std::string() : helpForDevice (topic);
+    if (! aboutModulators.empty() || ! aboutDevice.empty())
+        return aboutModulators + (aboutModulators.empty() || aboutDevice.empty() ? "" : "\n\n") + aboutDevice;
 
     std::string properties;
     for (auto& p : registry.properties())
@@ -499,6 +509,9 @@ std::string help (const std::string& topic)
 
     if (const auto presets = presets::search (topic); ! topic.empty() && ! presets.empty())
         matches += "\npresets:\n" + listPresets (topic);
+
+    if (const auto devices = devicesLike (topic); properties.empty() && ! devices.empty())
+        return "devices:\n" + devices + "\nhelp() with a device's id tells its settings" + settingsCalled (topic) + (matches.empty() ? "" : "\ncommands:" + matches);
 
     if (! properties.empty()) return topic + " properties:" + properties + (matches.empty() ? "" : "\ncommands:" + matches);
     if (! named.empty())      return "properties:" + named + (matches.empty() ? "" : "\ncommands:" + matches);

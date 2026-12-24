@@ -73,6 +73,9 @@ public:
     /** The undetuned phase increment. */
     std::uint32_t increment() const     { return copies[centre()].increment; }
 
+    /** How much it changes with every sample until the ramp ends. */
+    std::int32_t incrementStep() const  { return copies[centre()].incrementStep; }
+
 private:
     using Copy = OscillatorPass;
 

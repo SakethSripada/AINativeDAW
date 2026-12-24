@@ -10,8 +10,10 @@ There are no releases, so it has to be built from source.
 It is built on [JUCE](https://github.com/juce-framework/JUCE) and
 [Tracktion Engine](https://github.com/Tracktion/tracktion_engine).
 
-See [docs/architecture.md](docs/architecture.md) for how it fits together and
-[docs/roadmap.md](docs/roadmap.md) for what is planned.
+See [docs/architecture.md](docs/architecture.md) for how it fits together,
+[docs/devices.md](docs/devices.md) for the instruments and effects, and
+[docs/roadmap.md](docs/roadmap.md) for what is planned. Recorded instruments need
+[sound packs](docs/sounds.md), which are built separately.
 
 ## Building
 

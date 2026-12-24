@@ -8,6 +8,8 @@
 #include "engine/Export.h"
 #include "engine/ProjectFile.h"
 #include "platform/MessageThread.h"
+#include "sampled/Packs.h"
+#include "ui/devices/wavetable/WavetableView.h"
 #include <iostream>
 #include <numeric>
 
@@ -289,13 +291,23 @@ std::string settingsFor (const std::string& device)
     if (device == "eq") return "d.b1.on = on\nd.b1.type = 'Low cut'\nd.b1.freq = 60\nd.b2.on = on\nd.b2.freq = 240\nd.b2.gain = -4\nd.b3.on = on\nd.b3.freq = 1100\nd.b3.gain = 1.5\nd.b4.on = on\n"
                                "d.b4.freq = 3400\nd.b4.gain = -4.8\nd.b4.q = 3.2\nd.b5.on = on\nd.b5.type = 'High shelf'\nd.b5.freq = 9500\nd.b5.gain = 3\n";
     if (device == "compressor") return "d.threshold = -24\nd.ratio = 4\n";
-    if (device == "wavetable") return "d.osc1.position = 60\nd.osc1.unison = 5\nd.filter1.on = on\nd.filter1.cutoff = 1200\nd.filter1.resonance = 45\nd.env2.sustain = -18\n"
-                                      "d.mod1.source = 'Envelope 2'\nd.mod1.target = 'Filter 1 cutoff'\nd.mod1.amount = 40\n";
+    if (device == "wavetable") return "d.osc1.formula = 'wave: tanh((1+9*x)*sine(p))'\nd.osc1.position = 60\nd.osc1.unison = 5\nd.filter1.on = on\nd.filter1.cutoff = 1200\nd.filter1.resonance = 45\nd.env2.sustain = -18\n"
+                                      "device.connect(d, 'Envelope 2', 'filter1.cutoff', 4oct)\ndevice.connect(d, 'LFO 1', 'osc1.position', 30%, via='Macro 1')\ndevice.connect(d, 'Envelope 3', 'env2.decay', x.5, curve=-40)\n"
+                                      "d.macroNames = 'Tone, Movement, Shape, Space'\nd.lfo1.shape = 'Curve'\nd.lfo1.curve = '0=-1 .25=1~.5 .5=.2_ .75=-.4 1=-1'\n";
     if (device == "sampler" || device == "slicer") return "d.sample = '" + drumLoop().getFullPathName().toStdString() + "'\n";
     if (device == "arp") return "d.octaves = 2\nd.pattern = 'x x c x*3 1v x _ - x!60 x^?50'\n";
     if (device == "chord") return "d.type = 'Minor Seventh'\nd.inKey = on\nd.strum = 120\nd.tilt = 40\n";
     if (device == "noteecho") return "d.pitch = 3\nd.repeats = 6\n";
+    if (device == "instrument")
+        if (const auto packs = sampled::installedPacks(); ! packs.empty()) return "d.sound = '" + packs.front().sounds.front().id + "'\n";
     if (device == "timegate") return "d.pattern = 24\n";
+    if (device == "multiband") return "d.b1.ratio = 4\nd.b2.threshold = -36\nd.b2.lowRatio = 3\nd.b3.ratio = 6\n";
+    if (device == "gate") return "d.threshold = -18\n";
+    if (device == "transient") return "d.attackAmount = 60\nd.sustainAmount = -50\n";
+    if (device == "clipper") return "d.input = 6\nd.ceiling = -3\n";
+    if (device == "modulation") return "d.type = 'Phaser'\nd.feedback = 50\nd.range = 3\n";
+    if (device == "crush") return "d.rate = 3000\nd.bits = 4\n";
+    if (device == "shifter") return "d.shift = 180\nd.feedback = 40\n";
     if (device == "saturator") return "d.drive = 14\nd.curve = 'Tube'\n";
     return {};
 }
@@ -308,6 +320,33 @@ void save (juce::Component& c, const juce::File& file, float scale = 2.0f)
     juce::FileOutputStream out (file);
     juce::PNGImageFormat().writeImageToStream (painter.image, out);
     std::cout << file.getFullPathName() << "\n";
+}
+
+/** Sends drums through an effect, so that its drawings have something to show. */
+void playThrough (const ui::ShownDevice& shown, juce::Random& random, int position)
+{
+    auto& processor = *shown.processor<dsp::Processor>();
+    if (processor.isInstrument()) return;
+
+    if (position == 0)
+    {
+        // Nothing has prepared the device, because no sound card is running.
+        for (int i = 0; i < shown.numParameters(); ++i) processor.setParameter ((std::size_t) i, shown.value (i));
+        processor.prepare ({ 48000.0, 1200 });
+        processor.reset();
+    }
+
+    std::array<float, 1200> left {};
+    for (int i = 0; i < (int) left.size(); ++i)
+    {
+        const int since = (position + i) % 12000;
+        const bool isKick = (position + i) / 12000 % 2 == 0;
+        left[(std::size_t) i] = std::exp (-(float) since / 2500.0f) * (isKick ? 0.9f * std::sin (0.009f * (float) since) : 0.7f * random.nextFloat() - 0.35f);
+    }
+
+    auto right = left;
+    dsp::Block block { .left = left.data(), .right = right.data(), .numSamples = (int) left.size() };
+    processor.process (block);
 }
 
 /** Every built-in device on a track of its own, in the dock. */
@@ -330,13 +369,28 @@ int saveDeviceShots (UiFixture& ui, const juce::File& folder)
 
         // Views that aren't on a screen are never told to refresh.
         auto* panel = dynamic_cast<ui::DevicesView&> (*view.editors().currentPane()).panel (made->bindings.at ("d").number);
-        for (int i = 0; i < 40; ++i)
+        ui::ShownDevice shown (w, made->bindings.at ("d").number);
+        juce::Random random (3);
+        w.transport.play();
+        for (int i = 0; i < 120; ++i)
         {
+            playThrough (shown, random, i * 1200);
             panel->refresh();
-            juce::Thread::sleep (5);
+            juce::Thread::sleep (2);
             while (juce::detail::dispatchNextMessageOnSystemQueue (true)) {}
         }
         save (view.editors(), folder.getChildFile ("device-" + id + ".png"));
+        save (view.editors(), folder.getChildFile ("device-" + id + "-small.png"), 1.0f);
+        w.transport.stop();
+
+        // The pages of the synth's modulation, which take turns in one place.
+        if (auto* synth = dynamic_cast<ui::WavetableView*> (panel->body()))
+            for (auto [name, source] : { std::pair ("curve", dsp::wavetable::source::lfo), std::pair ("macros", dsp::wavetable::source::macro), std::pair ("list", dsp::wavetable::source::velocity) })
+            {
+                synth->chip (source)->onChoose();
+                panel->refresh();
+                for (float scale : { 1.0f, 2.0f }) save (*panel, folder.getChildFile ("synth-" + juce::String (name) + juce::String (scale == 1.0f ? "" : "-200") + ".png"), scale);
+            }
     }
 
     return 0;

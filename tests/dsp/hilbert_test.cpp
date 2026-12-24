@@ -56,7 +56,7 @@ TEST_CASE ("the Hilbert pair is as exact at the lowest note of any rate", "[dsp]
 
         const Spectrum shifted (up, rate, (std::size_t) rate);
         INFO ("at " << rate);
-        CHECK (shifted.levelDb (9) - shifted.levelDb (31) < -64.9);
+        CHECK (shifted.levelDb (9) - shifted.levelDb (31) < -79.9);
     }
 }
 

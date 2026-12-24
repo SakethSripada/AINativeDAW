@@ -1,0 +1,11 @@
+device = deesser
+category = dynamics control
+character = soft clean
+tags = vocal rap
+
+mode = Whole sound
+threshold = -14dB
+range = 8dB
+low = 5000Hz
+lookahead = 5 ms
+output = 6.2dB

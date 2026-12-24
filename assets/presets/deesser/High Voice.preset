@@ -1,0 +1,9 @@
+device = deesser
+category = dynamics control
+character = soft
+tags = vocal
+
+threshold = -24dB
+range = 16dB
+low = 6500Hz
+output = 1.3dB

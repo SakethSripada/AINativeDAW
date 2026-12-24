@@ -1,0 +1,10 @@
+device = modulation
+category = modulation rotary
+character = warm vintage
+tags = vocal guitar organ
+
+type = Rotary
+speed = Slow
+drive = 20%
+spread = 50%
+output = 1.4dB

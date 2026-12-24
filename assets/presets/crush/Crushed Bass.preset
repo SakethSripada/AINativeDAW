@@ -1,0 +1,11 @@
+device = crush
+category = drive crush
+character = dirty hard
+tags = bass
+
+bits = 5
+scale = Logarithmic
+rate = 7kHz
+drive = 8dB
+highCut = 5kHz
+output = -8.1dB

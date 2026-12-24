@@ -3,6 +3,7 @@
 #include "engine/EngineHost.h"
 #include "library/Presets.h"
 #include "plugins/PluginLibrary.h"
+#include "sampled/Packs.h"
 #include "ui/theme/LookAndFeel.h"
 
 namespace daw::app
@@ -26,6 +27,7 @@ public:
         settings.setStorageParameters (options);
 
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        if (sampled::packFolder().empty()) sampled::setPackFolder (settings.getUserSettings()->getFile().getSiblingFile ("Sounds").getFullPathName().toStdString());
         presets::setUserFolder (settings.getUserSettings()->getFile().getSiblingFile ("Presets"));
         engine = createEngine (getApplicationName());
         openAudioDevice (*engine);

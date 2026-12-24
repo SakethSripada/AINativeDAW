@@ -1,0 +1,8 @@
+device = deesser
+category = dynamics control
+character = soft
+tags = bass guitar
+
+threshold = -24dB
+range = 14dB
+low = 2000Hz

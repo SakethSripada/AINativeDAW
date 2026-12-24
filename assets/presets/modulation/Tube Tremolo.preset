@@ -1,0 +1,9 @@
+device = modulation
+category = modulation tremolo
+character = warm vintage pulsing
+tags = vocal guitar
+
+type = Tremolo
+pulseRate = 5Hz
+depth = 65%
+output = 2.9dB

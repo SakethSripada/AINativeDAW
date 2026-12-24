@@ -6,6 +6,7 @@
 #include "library/PresetWords.h"
 #include "modulation/Modulator.h"
 #include "notation/Pitch.h"
+#include "sampled/Packs.h"
 #include <cmath>
 #include <ctime>
 #include <map>
@@ -61,6 +62,15 @@ Result<std::shared_ptr<const dsp::PreparedData>> prepared (const dsp::Processor&
 
 Phrase hits (float pitch)       { return { { { 0, 0.5, pitch }, { 1, 0.5, pitch }, { 2, 0.5, pitch, 0.5f } } }; }
 
+/** One bar at 120 BPM with the keys that every kit has. */
+Phrase beat()
+{
+    constexpr float kick = 36, snare = 38, hat = 42, openHat = 46;
+    Phrase p { { { 0, 0.2, kick }, { 1.25, 0.2, kick }, { 0.5, 0.2, snare }, { 1.5, 0.2, snare }, { 1.75, 0.2, openHat } } };
+    for (int i = 0; i < 7; ++i) p.notes.push_back ({ i * 0.25, 0.1, hat, i % 2 == 0 ? 0.8f : 0.5f });
+    return p;
+}
+
 Phrase bassLine()               { return { { { 0, 0.9, 29 }, { 1, 0.4, 29 }, { 1.5, 0.9, 32 }, { 2.3, 0.9, 27 } } }; }
 
 Phrase sixteenths()
@@ -112,6 +122,7 @@ Phrase phraseOf (const std::string& category, const std::string& kind)
     if (category == "texture")                          return drone();
     if (category == "film")                             return kind == "hit" ? oneNote (29, 2) : bassLine();
     if (category == "notes")                            return kind == "chord" ? melody() : kind == "scale" ? everyKey() : heldChords();
+    if (category == "drum" && kind == "kit")            return beat();
     if (category == "fx" && kind == "impact")           return hits (29);
     if (category == "fx" && kind != "zap")              return oneNote (60, 3.8);
     return hits (60);
@@ -158,11 +169,15 @@ std::vector<std::string> problemsOf (const Preset& p)
             const auto index = indexOf (*device, setting);
             if (! seen.insert (setting).second)                                 problems.push_back (names[i] + "." + setting + " is there twice");
             if (! index && setting == "sample")                                 continue;
+
             if (const auto text = textOf (*device, setting))
             {
+                // Whether a sound pack is there says nothing about the preset.
+                if (device->data()[*text].kind == dsp::DataInfo::Kind::installed) continue;
                 if (const auto data = prepared (*device, *text, value); ! data) problems.push_back (names[i] + "." + data.error().message);
                 continue;
             }
+
             if (! index)                                                        problems.push_back (names[i] + " has no " + setting);
             else if (auto v = valueOf (device->parameters()[*index], value); ! v) problems.push_back (names[i] + "." + v.error().message);
         }
@@ -229,6 +244,33 @@ std::vector<std::string> problemsOf (const Preset& p)
         }
 
     return problems;
+}
+
+std::string missingSound (const Preset& p)
+{
+    const auto check = [] (const std::string& type, const presets::Settings& settings) -> std::string
+    {
+        // Lists ask this of every preset, and most devices play none.
+        static const auto withSounds = []
+        {
+            std::map<std::string, std::string> found;
+            for (auto& t : devices::catalog())
+                for (auto& info : t.create()->data())
+                    if (info.kind == dsp::DataInfo::Kind::installed) found[std::string (t.id)] = info.id;
+            return found;
+        }();
+
+        const auto found = withSounds.find (type);
+        if (found == withSounds.end()) return {};
+        for (auto& [setting, value] : settings)
+            if (setting == found->second)
+                if (const auto sound = sampled::findSound (value); ! sound) return sound.error().message;
+        return {};
+    };
+
+    auto missing = check (p.device, p.settings);
+    for (auto& d : p.following) if (missing.empty()) missing = check (d.type, d.settings);
+    return missing;
 }
 
 //==============================================================================

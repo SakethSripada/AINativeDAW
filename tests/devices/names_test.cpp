@@ -3,6 +3,27 @@
 #include <map>
 #include <set>
 
+TEST_CASE ("devices are listed by category, instruments first", "[devices]")
+{
+    std::set<std::string_view> names, categories;
+    std::string_view category;
+    bool hadEffect = false;
+
+    for (auto& type : daw::devices::catalog())
+    {
+        if (type.description == "Test") continue;
+        INFO (type.id);
+        const auto device = type.create();
+        CHECK (type.name == device->name());
+        CHECK (names.insert (type.name).second);
+        CHECK (! type.searchWords.empty());
+        CHECK (! (device->isInstrument() && hadEffect));
+        hadEffect = ! device->isInstrument();
+
+        if (std::exchange (category, type.category) != type.category) CHECK (categories.insert (type.category).second);
+    }
+}
+
 /** Scripts and agents reuse what they learned on one device, so a parameter that means the
     same has the same id and the same unit on all of them. */
 TEST_CASE ("parameter ids are consistent between devices", "[devices]")

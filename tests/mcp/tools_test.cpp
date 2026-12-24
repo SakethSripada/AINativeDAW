@@ -1,4 +1,6 @@
 #include "EngineFixture.h"
+#include "sampled/Packs.h"
+#include "sampled/TestSounds.h"
 #include "library/SoundLibrary.h"
 #include "mcp/AgentAccess.h"
 #include "mcp/Tools.h"
@@ -285,6 +287,24 @@ TEST_CASE_METHOD (Fixture, "agents search only the folders of sounds they were g
     }
 
     root.deleteRecursively();
+}
+
+TEST_CASE_METHOD (Fixture, "listen says which sounds can't be heard", "[mcp]")
+{
+    std::string answer;
+
+    {
+        const sampled::test::Folder folder ("listen");
+        sampled::test::writeTonePack (folder);
+        sampled::setPackFolder (folder.path);
+        edit ("k = track.add('Keys'); d = device.add(k, 'instrument'); d.sound = 'tones/Tones'; clip.add(k, at=1, len=2bar, notes='A3@1:4')");
+    }
+
+    tools.call ({ "listen", Json::object ({ { "bars", "1..3" } }), "agent" }, [&] (ToolResult r) { answer = r.text; juce::MessageManager::getInstance()->stopDispatchLoop(); });
+    juce::MessageManager::getInstance()->runDispatchLoop();
+    sampled::setPackFolder ({});
+    INFO (answer);
+    CHECK (contains (answer, "\nnot heard: Tones isn't installed"));
 }
 
 TEST_CASE_METHOD (Fixture, "listen answers with numbers, of proposals too, and says what changed", "[mcp]")

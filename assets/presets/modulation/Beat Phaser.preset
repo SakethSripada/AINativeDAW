@@ -1,0 +1,15 @@
+device = modulation
+category = modulation phaser
+character = pulsing
+tags = drum hat
+
+type = Phaser
+sync = On
+division = 1/2
+shape = Triangle
+centre = 2kHz
+range = 3
+stages = 8
+feedback = 40%
+lowCut = 150Hz
+output = -0.1dB

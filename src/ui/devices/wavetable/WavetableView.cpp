@@ -46,7 +46,7 @@ WavetableView::WavetableView (std::unique_ptr<ShownDevice> d)
     {
         const auto name = s < source::lfo      ? "Env " + juce::String (s - source::envelope + 1)
                           : s < source::macro    ? "LFO " + juce::String (s - source::lfo + 1)
-                          : s < source::velocity ? "M" + juce::String (s - source::macro + 1) : modulation.nameOfSource (s);
+                          : s < source::velocity ? "M" + juce::String (s - source::macro + 1) : s == source::releaseVelocity ? juce::String ("Release") : s == source::wheel ? juce::String ("Wheel") : ModulationMap::nameOfSource (s);
         chips.push_back (std::make_unique<SourceChip> (s, name));
         auto& c = *chips.back();
         addAndMakeVisible (c);
@@ -116,7 +116,7 @@ void WavetableView::refresh()
 
     for (auto* k : knobs) if (k->isShowing()) modulation.show (*k);
     for (auto& c : chips)
-        c->setCount ((int) std::count_if (modulation.list().begin(), modulation.list().end(), [&] (auto& m) { return m.source == c->source && m.target != 0; }));
+        c->setCount ((int) std::count_if (modulation.list().begin(), modulation.list().end(), [&] (auto& m) { return m.connection.source == c->source; }));
 }
 
 void WavetableView::resized()
@@ -129,20 +129,28 @@ void WavetableView::resized()
 
     const auto placeChips = [&] (int first, int last, juce::Rectangle<int> row)
     {
-        const int width = row.getWidth(), count = last - first;
-        for (int i = 0; i < count; ++i)
-            chip (first + i)->setBounds (row.getX() + i * (width + 1) / count, row.getY(), (i + 1) * (width + 1) / count - i * (width + 1) / count - 1, row.getHeight());
+        // Long names get more room, and all the same space around them.
+        const auto nameWidth = [&] (int s) { return textWidth (chip (s)->name, TextStyle::smallStrong); };
+        float names = 0;
+        for (int s = first; s < last; ++s) names += nameWidth (s);
+        const float space = ((float) row.getWidth() + 1.0f - names) / (float) (last - first);
+
+        for (float x = (float) row.getX(); first < last; ++first)
+        {
+            const float end = x + nameWidth (first) + space;
+            chip (first)->setBounds (juce::roundToInt (x), row.getY(), juce::roundToInt (end) - juce::roundToInt (x) - 1, row.getHeight());
+            x = end;
+        }
     };
     constexpr int cellHeight = 19;
-    sourceArea = area.removeFromTop (2 * cellHeight + 6);
+    sourceArea = area.removeFromTop (3 * cellHeight + 7);
     auto cells = sourceArea.withTrimmedBottom (1).reduced (2);
     placeChips (source::envelope, source::macro, cells.removeFromTop (cellHeight));
-    auto second = cells.withTrimmedTop (1);
-    listButton.setBounds (second.removeFromRight (36));
-    second.removeFromRight (1);
-    auto others = second.removeFromRight (150);
+    cells.removeFromTop (1);
+    auto second = cells.removeFromTop (cellHeight);
+    listButton.setBounds (second.removeFromRight (40));
     placeChips (source::macro, source::velocity, second.withTrimmedRight (1));
-    placeChips (source::velocity, source::count, others);
+    placeChips (source::velocity, source::count, cells.withTrimmedTop (1));
     area.removeFromTop (6);
     for (auto& p : sourcePages) p->setBounds (area);
     list.setBounds (area);

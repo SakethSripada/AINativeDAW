@@ -1,0 +1,8 @@
+#include "dsp/synth/FilterKernelLoop.h"
+
+// CMake compiles this file for AVX2 on x86. Elsewhere it is never called.
+namespace daw::dsp::polysynth
+{
+FilterKernel avx2FilterKernel();
+FilterKernel avx2FilterKernel()     { return runFilter; }
+}

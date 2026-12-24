@@ -51,6 +51,11 @@ public:
     void setItems (std::vector<Item>);
     void setSelected (int id);              // reports nothing
     int getSelected() const                 { return selected; }
+
+    /** What it shows of the selected item: long words are shortened before anything is cut off at the end,
+        so that choices that differ only there can still be told apart. */
+    juce::String shownText() const;
+    bool showsAll() const;                  // false if some of the shown text is cut off
     void setStrong (bool s)                 { isStrong = s; repaint(); }
     void setTextWhenNone (juce::String t)   { textWhenNone = std::move (t); repaint(); }
 
@@ -72,6 +77,8 @@ private:
     juce::uint32 lastWheel = 0;
 
     const Item* current() const;
+    TextStyle style() const                 { return isStrong ? TextStyle::strong : TextStyle::body; }
+    int spaceForText() const                { return getWidth() - 8 - 4 - 12 - 4; }
     void open();
     void choose (int id);
 };

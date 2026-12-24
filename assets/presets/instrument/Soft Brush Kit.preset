@@ -1,0 +1,8 @@
+device = instrument
+category = drum kit
+character = soft woody
+genres = lofi rnb
+tags = jazz brushes quiet
+
+sound = gm-basic/Brush Kit
+tone = -10%

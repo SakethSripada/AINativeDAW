@@ -1,0 +1,10 @@
+device = shifter
+category = modulation shift
+character = evolving wide
+tags = keys pad
+
+mode = Opposite
+shift = 0Hz
+fine = 0.4Hz
+mix = 50%
+output = 3.0dB

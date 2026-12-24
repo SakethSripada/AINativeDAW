@@ -1,0 +1,18 @@
+device = multiband
+category = dynamics glue
+character = warm thick
+tags = mix master
+
+b1.threshold = -22dB
+b1.ratio = 2:1
+b1.attack = 12ms
+b1.release = 200ms
+b2.threshold = -26dB
+b2.ratio = 2:1
+b2.attack = 8ms
+b2.release = 160ms
+b3.threshold = -32dB
+b3.ratio = 2:1
+b3.attack = 3ms
+b3.release = 90ms
+output = 6.4dB

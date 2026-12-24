@@ -3,6 +3,7 @@
 #include "Bass808Parameters.h"
 #include "BassVoice.h"
 #include "dsp/synth/HeldNotes.h"
+#include <atomic>
 
 namespace daw::dsp
 {
@@ -21,11 +22,13 @@ public:
     void reset() override;
     void setParameter (std::size_t index, float value) override;
     void process (Block&) override;
+    double tailSeconds() const override                         { return tail.load (std::memory_order_relaxed); }
 
 private:
     Bass808Device();
 
     void updateControls();
+    void updateTail();
     void handle (const NoteEvent&);
     void noteOn (const NoteEvent&);
     void noteOff (std::int32_t noteId);
@@ -42,6 +45,7 @@ private:
     double sampleRate = 48000;
     float bend = 0;
     double previousPitch = 60;
+    std::atomic<double> tail { 0 };
     bool hasPreviousPitch = false, controlsChanged = true;
 };
 }

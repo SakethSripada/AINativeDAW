@@ -55,7 +55,7 @@ struct PanelShots
         lost.deleteFile();
         sounds.setFolders ({ { pack } });
         sounds.waitUntilRead();
-        state.openBranches.insert ("devices");
+        state.openBranches.insert ("effects");
 
         ui::MainView::Host host;
         host.browser.emplace (ui::BrowserView::Host { sounds, player, state, {}, {} });

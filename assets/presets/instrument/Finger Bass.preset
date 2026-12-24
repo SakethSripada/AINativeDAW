@@ -1,0 +1,9 @@
+device = instrument
+category = bass pluck
+character = warm clean mono
+genres = rnb hiphop gfunk
+tags = electric guitar funk soul
+
+sound = core-guitars/Finger Bass
+voiceMode = Mono
+glideTime = 30ms

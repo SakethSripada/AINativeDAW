@@ -1,15 +1,20 @@
 #include "EngineFixture.h"
 #include "UiFixture.h"
 #include "commands/PresetCommands.h"
+#include "commands/Properties.h"
 #include "commands/Query.h"
 #include "ui/devices/DeviceActions.h"
 #include "ui/devices/GenericView.h"
 #include "ui/devices/ParameterText.h"
 #include "ui/devices/displays/LevelHistory.h"
+#include "ui/devices/displays/WaveHistory.h"
 #include "ui/devices/eq/EqGraph.h"
 #include "ui/devices/views/LevelViews.h"
+#include "ui/devices/views/MultibandView.h"
 #include "ui/devices/views/SlicerView.h"
 #include "ui/devices/views/TimeGateView.h"
+#include "devices/TableFile.h"
+#include "dsp/devices/wavetable/WavetableDevice.h"
 #include "ui/devices/wavetable/WavetableView.h"
 #include "ui/theme/FocusShape.h"
 #include <catch2/catch_approx.hpp>
@@ -42,6 +47,11 @@ struct Rack : UiFixture
     {
         ShownDevice shown (view->state(), device);
         return shown.value (id);
+    }
+
+    std::string text (int device, const std::string& id)
+    {
+        return commands::findProperty (session.project(), deviceRef (device), id)->get (session.project(), deviceRef (device));
     }
 
     std::vector<std::string> chain (int track)
@@ -114,8 +124,8 @@ TEST_CASE_METHOD (Equaliser, "the wheel over a band changes its Q", "[ui][device
 //==============================================================================
 TEST_CASE ("every built-in device has a view whose controls keep inside it", "[ui][devices]")
 {
-    for (const char* type : { "eq", "sampler", "bass808", "compressor", "drum", "wavetable", "reverb", "delay", "filter", "timegate", "slicer", "limiter", "saturator", "utility",
-                              "arp", "chord", "scale", "humanise", "noteecho" })
+    for (const char* type : { "eq", "sampler", "instrument", "bass808", "compressor", "multiband", "gate", "transient", "deesser", "clipper", "drum", "wavetable", "reverb", "delay",
+                              "filter", "timegate", "slicer", "limiter", "saturator", "crush", "utility", "modulation", "shifter", "arp", "chord", "scale", "humanise", "noteecho" })
     {
         INFO (type);
         Rack rack ("device.add(a, '" + std::string (type) + "')");
@@ -277,15 +287,155 @@ TEST_CASE ("dropping a source of modulation on a knob connects it once", "[ui][d
         INFO (times);
         UiFixture::drag (chip, { 5, 5 }, chip.getLocalPoint (cutoff, juce::Point<int> (20, 15)));
         CHECK (rack.session.revision() == revision + 1);
-        CHECK (rack.value (1, "mod1.source") == Approx (dsp::wavetable::source::lfo));
-        CHECK (rack.value (1, "mod1.target") == Approx (ModulationMap::targetFor ("filter1.cutoff")));
-        CHECK (rack.value (1, "mod1.amount") == Approx (50));
-        CHECK (rack.value (1, "mod2.source") == Approx (0));
+        CHECK (rack.text (1, "connections") == "LFO 1 > filter1.cutoff 2oct");
     }
 
     // Dropped beside every knob, nothing happens.
     UiFixture::drag (chip, { 5, 5 }, { 5, 100 });
     CHECK (rack.session.revision() == revision + 1);
+}
+
+TEST_CASE ("a connection is changed in its row, in the unit of what it moves", "[ui][devices][wavetable]")
+{
+    Rack rack ("d = device.add(a, 'wavetable')\ndevice.connect(d, 'LFO 1', 'pitch', 1st)\ndevice.connect(d, 'Envelope 2', 'filter1.cutoff', 2oct)");
+    auto& synth = dynamic_cast<WavetableView&> (rack.body (1));
+    synth.chip (dsp::wavetable::source::velocity)->onChoose();      // has nothing to set, so the list shows
+    rack.frame();
+
+    auto& list = *UiFixture::find<ModulationList> (synth);
+    std::vector<SliderBar*> bars;
+    const std::function<void (juce::Component&)> search = [&] (juce::Component& c)
+    {
+        for (auto* child : c.getChildren())
+        {
+            if (auto* bar = dynamic_cast<SliderBar*> (child)) bars.push_back (bar);
+            search (*child);
+        }
+    };
+    search (list);
+    REQUIRE (bars.size() == 4);             // amount and curve of each
+    CHECK (bars[0]->text() == "+1.0 st");
+    CHECK (bars[2]->text() == "+2.0 oct");
+    CHECK (*bars[2]->spec().read ("-3") == Approx (-3 / std::log2 (2200.0)));
+    CHECK (*bars[0]->spec().read ("12 st") == Approx (0.25));
+
+    const auto revision = rack.session.revision();
+    UiFixture::drag (*bars[0], { 40, 8 }, { 40 + bars[0]->getWidth() / 8, 8 });
+    CHECK (rack.session.revision() == revision + 1);
+    const auto after = rack.text (1, "connections");
+    CHECK (after.starts_with ("LFO 1 > pitch 12."));                // an eighth of the bar is a quarter of 48 semitones
+    CHECK (after.ends_with (", Envelope 2 > filter1.cutoff 2oct"));
+}
+
+TEST_CASE ("connections can be told apart in the list", "[ui][devices][wavetable]")
+{
+    std::string script = "d = device.add(a, 'wavetable')\nd.osc1.modMode = 'Phase'";
+    const std::string targets[] { "env2.attack", "env2.decay", "env2.sustain", "env2.release", "filter1.resonance", "osc1.modAmount", "osc2.warp", "lfo1.rate", "osc1.position" };
+    for (auto& target : targets) script += "\ndevice.connect(d, 'Alternate', '" + target + "', " + (target.ends_with ("sustain") ? "6dB" : target.starts_with ("env") ? "x2" : target.ends_with ("rate") ? "1oct" : "10%") + ", via='Envelope 2')";
+    Rack rack (script);
+    auto& synth = dynamic_cast<WavetableView&> (rack.body (1));
+    synth.chip (dsp::wavetable::source::velocity)->onChoose();
+    rack.frame();
+
+    std::set<juce::String> shown;
+    int numChoices = 0;
+    const std::function<void (juce::Component&)> search = [&] (juce::Component& c)
+    {
+        if (auto* choice = dynamic_cast<Dropdown*> (&c); choice != nullptr)
+        {
+            INFO (choice->shownText());
+            CHECK (choice->showsAll());
+            shown.insert (choice->shownText());
+            ++numChoices;
+        }
+        for (auto* child : c.getChildren()) search (*child);
+    };
+    search (*UiFixture::find<ModulationList> (synth));
+    CHECK (numChoices == 27);
+    CHECK (shown.contains ("Env 2 sustain"));
+    CHECK (shown.contains ("Env 2 decay"));
+}
+
+TEST_CASE ("the shape Curve of an LFO is drawn with points", "[ui][devices][wavetable]")
+{
+    Rack rack ("d = device.add(a, 'wavetable')\nd.lfo1.shape = 'Curve'\nd.lfo1.curve = '0=1 1=-1'");
+    auto& synth = dynamic_cast<WavetableView&> (rack.body (1));
+    synth.chip (dsp::wavetable::source::lfo)->onChoose();
+    rack.frame();
+
+    CurveEditor* editor = nullptr;
+    const std::function<void (juce::Component&)> search = [&] (juce::Component& c)
+    {
+        for (auto* child : c.getChildren())
+        {
+            if (auto* e = dynamic_cast<CurveEditor*> (child); e != nullptr && e->isShowing()) editor = e;
+            if (auto* e = dynamic_cast<CurveEditor*> (child); e != nullptr && editor == nullptr && e->isVisible() && e->getParentComponent()->isVisible()) editor = e;
+            search (*child);
+        }
+    };
+    search (synth);
+    REQUIRE (editor != nullptr);
+
+    const auto end = editor->positionOf (1, -1).toInt();
+    const auto revision = rack.session.revision();
+    UiFixture::drag (*editor, end, editor->positionOf (1, 0).toInt());
+    CHECK (rack.text (1, "lfo1.curve") == "0=1 1=0");
+    CHECK (rack.session.revision() == revision + 1);
+    REQUIRE (rack.session.undo());
+    rack.frame();
+    CHECK (editor->curve().toString() == "0=1 1=-1");
+
+    // Escape takes the drag back, and moving on without letting go changes nothing.
+    UiFixture::drag (*editor, end, editor->positionOf (1, 0).toInt(), Rack::left, false);
+    CHECK (rack.body (1).cancelDrag());
+    rack.frame();
+    editor->mouseDrag (UiFixture::event (*editor, end.translated (0, -30), end));
+    editor->mouseUp (UiFixture::event (*editor, end.translated (0, -30), end));
+    CHECK (rack.text (1, "lfo1.curve") == "0=1 1=-1");
+}
+
+TEST_CASE ("audio dropped on an oscillator becomes its table", "[ui][devices][wavetable]")
+{
+    const juce::TemporaryFile file (".wav");
+    REQUIRE (devices::writeTableFile (*dsp::tableFromFormula ("partials 7: 1/h^(1+x)").table, file.getFile()));
+    Rack rack ("d = device.add(a, 'wavetable')\nd.osc1.formula = 'wave: sine(p)'");
+    auto& display = *UiFixture::find<TableDisplay> (rack.body (1));
+    const auto arrive = [&] { devices::waitForSamples (rack.session.project().edit()); rack.frame(); };
+    arrive();
+    CHECK (display.isOwn());
+
+    const auto revision = rack.session.revision();
+    const auto path = file.getFile().getFullPathName();
+    REQUIRE (display.isInterestedInFileDrag ({ path }));
+    CHECK (! display.isInterestedInFileDrag ({ "/notes.txt" }));
+    display.filesDropped ({ path }, 10, 10);
+    arrive();
+    CHECK (rack.text (1, "osc1.file") == path.toStdString());
+    CHECK (rack.text (1, "osc1.formula").empty());
+    CHECK (rack.session.revision() == revision + 1);
+
+    ShownDevice shown (rack.view->state(), 1);
+    const auto& synth = *shown.processor<dsp::WavetableDevice>();
+    REQUIRE (synth.userTable (0) != nullptr);
+    CHECK (synth.userTable (0)->numFrames() == 7);
+    CHECK (synth.userTable (1) == nullptr);
+
+    REQUIRE (rack.session.undo());
+    arrive();
+    CHECK (synth.userTable (0)->numFrames() == 32);
+}
+
+TEST_CASE ("macros carry the names that the sound gives them", "[ui][devices][wavetable]")
+{
+    Rack rack ("d = device.add(a, 'wavetable')\nd.macroNames = 'Tone, Movement'");
+    ShownDevice shown (rack.view->state(), 1);
+    MacroPage page (shown);
+    page.refresh();
+    std::vector<juce::String> names;
+    for (auto* c : page.getChildren()) names.push_back (dynamic_cast<ParameterKnob&> (*c).name());
+    REQUIRE (names.size() == 8);
+    CHECK (names[1] == "Movement");
+    CHECK (names[2] == "Macro 3");
 }
 
 TEST_CASE ("the compressor and limiter show how much they take away", "[ui][devices]")
@@ -314,6 +464,70 @@ TEST_CASE ("the compressor and limiter show how much they take away", "[ui][devi
         history.refresh();
         CHECK (history.reduction() > 3.0f);
     }
+}
+
+/** Plays a steady tone through a device, which nothing has prepared without a sound card. */
+static void playTone (ShownDevice& shown, float amplitude, const std::function<void()>& afterEachBlock)
+{
+    auto& processor = *shown.processor<dsp::Processor>();
+    for (int i = 0; i < shown.numParameters(); ++i) processor.setParameter ((std::size_t) i, shown.value (i));
+    processor.prepare ({ 48000.0, 512 });
+    processor.reset();
+    std::vector<float> left (512), right (512);
+    for (int i = 0; i < 100; ++i)
+    {
+        for (std::size_t n = 0; n < left.size(); ++n) left[n] = right[n] = amplitude * std::sin (0.05f * (float) (n + (std::size_t) i * 512));
+        dsp::Block block { .left = left.data(), .right = right.data(), .numSamples = 512 };
+        processor.process (block);
+        afterEachBlock();
+    }
+}
+
+TEST_CASE ("the waves of a device show how it changed them", "[ui][devices]")
+{
+    for (const auto& [settings, expected] : { std::pair { "d = device.add(a, 'gate')\nd.threshold = -10\nd.range = 20", -20.0f },
+                                              std::pair { "d = device.add(a, 'clipper')\nd.input = 12\nd.ceiling = -6\nd.knee = 0", -6.0f } })
+    {
+        INFO (settings);
+        Rack rack (settings);
+        ShownDevice shown (rack.view->state(), 1);
+        auto& waves = *UiFixture::find<WaveHistory> (rack.body (1));
+        waves.refresh();
+        playTone (shown, 0.25f, [&] { waves.refresh(); });
+        CHECK (waves.change() == Approx (expected).margin (0.3));
+
+        // The device stops sending when nobody looks.
+        auto& tap = shown.processor<dsp::HasWaves>()->waveTap();
+        CHECK (tap.isActive());
+        rack.view->editors().show (Editor::mixer);
+        rack.view->state().selectTrack (2);
+        rack.view->editors().show (Editor::devices);
+        rack.frame();
+        CHECK_FALSE (tap.isActive());
+    }
+}
+
+TEST_CASE ("a press on a band shows its settings, and drags move thresholds and splits", "[ui][devices]")
+{
+    Rack rack ("device.add(a, 'multiband')");
+    auto& graph = *UiFixture::find<MultibandGraph> (rack.body (1));
+    graph.refresh();
+    const auto width = (float) graph.getWidth(), height = (float) graph.getHeight();
+    const FrequencyAxis axis { width };
+    CHECK (graph.currentBand() == 1);
+
+    const auto at = [] (float x, float y) { return juce::Point<float> (x, y).roundToInt(); };
+
+    UiFixture::click (graph, at (axis.xOf (8000), height * 0.8f));
+    CHECK (graph.currentBand() == 2);
+    rack.frame();
+
+    const float middle = 0.5f * (axis.xOf (2500) + width);
+    UiFixture::drag (graph, at (middle, 24.0f / 80.0f * height), at (middle, 40.0f / 80.0f * height));
+    CHECK (rack.value (1, "b3.threshold") == Approx (-40).margin (0.6));
+
+    UiFixture::drag (graph, at (axis.xOf (2500), height * 0.9f), at (axis.xOf (5000), height * 0.9f));
+    CHECK (rack.value (1, "split2") == Approx (5000).epsilon (0.03));
 }
 
 TEST_CASE ("a preset is loaded as one undo step", "[ui][devices]")

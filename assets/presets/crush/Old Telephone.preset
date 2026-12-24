@@ -1,0 +1,11 @@
+device = crush
+category = drive crush
+character = thin nasal lofi
+tags = vocal
+
+bits = 6
+scale = Logarithmic
+rate = 8kHz
+cleanInput = On
+drive = 9dB
+output = -8.1dB

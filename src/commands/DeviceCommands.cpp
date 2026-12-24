@@ -1,13 +1,16 @@
 #include "DeviceCommands.h"
 #include "base/Text.h"
 #include "commands/AudioCommands.h"
+#include "commands/SynthCommands.h"
 #include "commands/Properties.h"
 #include "commands/Routing.h"
 #include "commands/SendCommands.h"
 #include "DeviceSettings.h"
+#include "DeviceText.h"
 #include "PluginCommands.h"
 #include "PresetCommands.h"
 #include "devices/DevicePlugin.h"
+#include "sampled/InstrumentDevice.h"
 
 namespace daw::commands
 {
@@ -66,7 +69,9 @@ PropertyInfo onlyForInstruments (PropertyInfo p)
     return p;
 }
 
-PropertyInfo sampleProperty()
+}
+
+PropertyInfo sampleSetting()
 {
     return textProperty (Kind::device, "sample", "Path of the audio file it plays, or none",
         [] (const Project& p, Ref ref)
@@ -92,6 +97,8 @@ PropertyInfo sampleProperty()
         });
 }
 
+namespace
+{
 /** The limit as it was written: 0.1f is slightly more than 0.1, which would then be refused. */
 double exact (float limit)      { return juce::String (limit, 6).getDoubleValue(); }
 }
@@ -148,7 +155,11 @@ Result<DeviceRef> DeviceAdd::run (Transaction& t, const Args& a)
     const auto ref = t.project.assignRef (plugin->state, Kind::device);
     t.added (ref);
     if (a.preset)
+    {
         if (auto status = PresetLoad::run (t, { { ref.number }, *a.preset }); ! status) return status.error();
+    }
+    else if (const auto* device = dynamic_cast<const devices::DevicePlugin*> (plugin.get()); device != nullptr && dynamic_cast<const sampled::InstrumentDevice*> (device->processor()) != nullptr)
+        t.notice (ref.toString() + " is silent until its sound is set; sound.list('piano') tells what there is");
 
     return DeviceRef { ref.number };
 }
@@ -258,12 +269,15 @@ std::vector<PropertyInfo> parameterProperties (const te::Plugin& plugin)
 
     if (auto* device = dynamic_cast<const devices::DevicePlugin*> (&plugin))
     {
-        if (device->sampleLoader() != nullptr) result.push_back (sampleProperty());
+        if (device->sampleLoader() != nullptr) result.push_back (sampleSetting());
         if (device->processor() != nullptr)
             for (std::size_t i = 0; i < device->processor()->data().size(); ++i) result.push_back (textSetting (device->processor()->data()[i], i));
 
         for (auto* p : device->parameters())
             if (p != device->bypassParameter()) result.push_back (parameterProperty (Kind::device, p->info));      // that one is "active"
+
+        if (dynamic_cast<const sampled::InstrumentDevice*> (device->processor()) != nullptr)
+            for (auto& p : result) p = withNotice (std::move (p));
 
         return result;
     }
@@ -328,7 +342,7 @@ std::string describeDevice (const Project& project, Ref ref)
     }
 
     if (atDefault > 0) text += " (" + std::to_string (atDefault) + " more at default)";
-    return text;
+    return device != nullptr ? text + describeUse (*device) : text;
 }
 
 bool isRepeat (std::string_view property)
@@ -339,49 +353,6 @@ bool isRepeat (std::string_view property)
     return digits != std::string_view::npos && property.substr (digits, dot - digits) != "1";
 }
 
-namespace
-{
-std::string sortOf (const dsp::Processor& device)
-{
-    return device.isInstrument() ? " (instrument)" : device.changesNotes() ? " (note effect, goes before the instrument)" : "";
-}
-}
-
-std::string helpForDevice (const std::string& topic)
-{
-    std::string text;
-
-    if (topic == "devices")
-    {
-        for (auto& type : devices::catalog())
-            text += (text.empty() ? "" : "\n") + std::string (type.id) + sortOf (*type.create()) + ": " + std::string (type.description);
-        return text + "\nInstalled plugins can be added by name too; read(\"plugins('reverb')\") finds them";
-    }
-
-    const auto* type = devices::findTypeByName (topic);
-    if (type == nullptr) return {};
-
-    const auto device = type->create();
-    text = std::string (type->id) + ": " + std::string (type->description);
-
-    if (type->prepareSample != nullptr) text += "\n  sample: " + sampleProperty().doc;
-
-    for (std::size_t i = 0; i < device->data().size(); ++i)
-        text += "\n  " + std::string (device->data()[i].id) + ": " + textSetting (device->data()[i], i).doc;
-
-    for (auto& info : device->parameters())
-    {
-        if (isRepeat (info.id) || info.id == devices::bypassId) continue;        // "active" is the way to bypass
-        text += "\n  " + helpForParameter (Kind::device, info, "automated");
-    }
-
-    if (const auto last = device->parameters().empty() ? std::string_view() : device->parameters().back().id; isRepeat (last))
-        text += "\n  The rest are the same up to " + std::string (last.substr (0, last.find ('.')));
-
-    if (const auto names = presetNames (type->id); ! names.empty()) text += "\npresets: " + names;
-    return text;
-}
-
 void addDeviceCommands (Registry& r)
 {
     r.add<DeviceAdd>();
@@ -389,6 +360,9 @@ void addDeviceCommands (Registry& r)
     r.add<DeviceMove>();
     r.add<DeviceCopy>();
     r.add<DeviceDelete>();
+    r.add<DeviceConnect>();
+    r.add<DeviceDisconnect>();
+    r.add<DeviceSaveTable>();
 
     r.add (automatable (toggleProperty (Kind::device, "active", "Off bypasses the device",
         isActive,

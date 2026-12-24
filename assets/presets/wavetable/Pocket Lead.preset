@@ -1,0 +1,27 @@
+device = wavetable
+category = lead chip
+character = thin digital short
+genres = hyperpop plugg pop
+macro1 = Tone: wavetable.osc1.position 0%..100%
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.025s..0.2s
+
+osc1.table = Console triangle
+osc1.position = 40%
+osc1.randomPhase = 0%
+osc2.on = On
+osc2.table = Console
+osc2.position = 100%
+osc2.octave = 1
+osc2.level = -14dB
+mode = Mono
+env1.decay = 0.5s
+env1.sustain = -9dB
+env1.release = 0.05s
+lfo1.sync = Tempo
+lfo1.length = 1/32
+lfo1.shape = Square
+connections = LFO 1 > pitch 24st, LFO 2 > pitch .4st
+lfo2.rate = 6Hz
+mod1.amount = 0%
+level = -2.7dB

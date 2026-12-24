@@ -17,6 +17,8 @@ Bass808Device::Bass808Device()
 {
     for (std::size_t i = 0; i < values.size(); ++i)
         values[i] = parameterTable[i].defaultValue;
+
+    updateTail();
 }
 
 void Bass808Device::prepare (const Setup& setup)
@@ -38,6 +40,15 @@ void Bass808Device::setParameter (std::size_t index, float value)
 {
     controlsChanged = controlsChanged || values[index] != value;
     values[index] = value;
+    updateTail();
+}
+
+/** How long the bass can still be heard when its last note ends. */
+void Bass808Device::updateTail()
+{
+    const bool isGated = choice<PlayMode> (mode) == PlayMode::gate;
+    const double ring = isGated ? seconds (release) : seconds (attack) + seconds (hold) + seconds (decay);
+    tail.store (ring + BassVoice::endFadeSeconds, std::memory_order_relaxed);
 }
 
 void Bass808Device::updateControls()

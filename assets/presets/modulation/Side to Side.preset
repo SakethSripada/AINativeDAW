@@ -1,0 +1,11 @@
+device = modulation
+category = modulation tremolo
+character = wide pulsing
+tags = keys electric piano
+
+type = Tremolo
+sync = On
+pulseDivision = 1/4
+depth = 70%
+panning = 100%
+output = 2.9dB

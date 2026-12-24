@@ -14,9 +14,7 @@ filter1.resonance = 15%
 env1.decay = 3s
 env1.sustain = -60dB
 env2.decay = 3s
-mod1.source = Envelope 2
-mod1.target = Filter 1 cutoff
-mod1.amount = 60%
+connections = Envelope 2 > filter1.cutoff 6.662oct
 
 [reverb]
 mode = Hall

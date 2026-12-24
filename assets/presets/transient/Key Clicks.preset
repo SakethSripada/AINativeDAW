@@ -1,0 +1,9 @@
+device = transient
+category = dynamics punch
+character = plucky bright
+tags = keys
+
+attackAmount = 70%
+speed = 0.7
+sustainAmount = -60%
+output = -1.1dB

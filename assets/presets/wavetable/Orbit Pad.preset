@@ -1,0 +1,37 @@
+chain
+category = pad moving
+character = evolving wide digital
+genres = ambient techno trance
+macro1 = Tone: wavetable.filter1.cutoff 900Hz..6kHz
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.attack 0.08s..2s, wavetable.env1.release 1s..6s
+macro4 = Space: reverb.mix 0%..53.2%
+
+[wavetable]
+osc1.table = Phaser
+osc1.position = 30%
+osc1.unison = 5
+osc1.detune = 13ct
+osc1.positionSpread = 30%
+osc2.on = On
+osc2.table = Harmonic sweep
+osc2.position = 30%
+osc2.level = -9dB
+osc2.unison = 2
+filter1.on = On
+filter1.type = Morph
+filter1.cutoff = 2kHz
+filter1.morph = 20%
+env1.attack = 0.8s
+env1.release = 2s
+lfo1.sync = Tempo
+lfo1.length = 2/1
+lfo1.shape = Sine
+lfo2.rate = 0.19Hz
+connections = LFO 1 > osc1.position 80%, LFO 2 > osc2.position 60%, LFO 1 > filter1.cutoff 2oct
+
+[reverb]
+mode = Hall
+decay = 3.5s
+mix = 28%
+output = -7.1dB

@@ -1,0 +1,34 @@
+chain
+category = lead distorted
+character = dirty noisy hard
+genres = rage techno dnb
+macro1 = Tone: wavetable.filter1.cutoff 630Hz..4.2kHz
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.04s..0.32s
+macro5 = Dirt: saturator.drive 2dB..20dB
+
+[wavetable]
+osc1.table = Clipped pair
+osc1.position = 60%
+osc2.on = On
+velocity = 85%
+osc2.fine = 5ct
+osc2.table = Snarl
+osc2.position = 40%
+osc2.level = -5dB
+mode = Legato
+glideTime = 60ms
+filter1.on = On
+filter1.type = Ladder band
+filter1.cutoff = 1.4kHz
+filter1.resonance = 35%
+filter1.mix = 70%
+lfo1.rate = 0.4Hz
+connections = LFO 1 > filter1.cutoff 1.8oct
+env1.release = 0.08s
+
+[saturator]
+curve = Clip
+drive = 10dB
+highLimit = 9kHz
+output = -5.9dB

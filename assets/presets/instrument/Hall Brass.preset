@@ -1,0 +1,18 @@
+chain
+category = brass section
+character = bright hard
+genres = trap hiphop film
+tags = orchestra horns
+macro1 = Tone: instrument.tone -80%..30%
+macro4 = Space: reverb.mix 4%..60%
+
+[instrument]
+sound = gm-basic/Brass Section
+dynamics = 85%
+tune = -4ct
+level = 1.6dB
+
+[reverb]
+mode = Hall
+decay = 2s
+mix = 16%

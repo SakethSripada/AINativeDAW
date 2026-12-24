@@ -153,14 +153,15 @@ Float8 readWarped (const TableReader& table, Float8 phase, Float8 shape, float c
     }
     else if constexpr (warp == Warp::quantise)
     {
-        // Holds the value at each step and blends into the next just before it is due.
+        // Holds the value in the middle of each step, because a wave often passes zero where two steps
+        // or four begin, and blends into the next just before it is due.
         const Float8 plain = table.at (phase);
         const auto stepped = [&] (Float8 count)
         {
             const Float8 x = phase * count;
             const Float8 from = floor (x);
             const Float8 share = smoothStep (one - (from + one - x) / min (Float8 (edge) * count, one));
-            const Float8 y = blended (table.at (min (from / count, one)), table.at (min ((from + one) / count, one)), share);
+            const Float8 y = blended (table.at (fraction ((from + 0.5f) / count)), table.at (fraction ((from + 1.5f) / count)), share);
 
             // Steps shorter than a blend can't be drawn cleanly, and would hardly be heard.
             const Float8 fit = min (one / (Float8 (edge) * count), one);

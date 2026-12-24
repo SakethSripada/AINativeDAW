@@ -1,0 +1,12 @@
+device = shifter
+category = modulation shift
+character = tense detuned
+tags = keys synth
+
+mode = Shift
+shift = 120Hz
+lfoRate = 4Hz
+lfoDepth = 90Hz
+feedback = 45%
+delay = 60ms
+output = -1.2dB

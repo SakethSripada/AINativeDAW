@@ -35,7 +35,12 @@ struct ParameterInfo
     is saved, undone and copied with the device. */
 struct DataInfo
 {
-    enum class Kind : std::uint8_t { text, curve, pattern, file };
+    enum class Kind : std::uint8_t
+    {
+        text, curve, pattern,
+        file,                                           // the path of one of the user's own
+        installed                                       // the name of something that not everyone has, such as a sound from a pack
+    };
 
     std::string_view id;                                // stable, and different from every parameter's
     std::string_view name;
@@ -54,6 +59,7 @@ struct DataResult
 {
     std::shared_ptr<const PreparedData> data;           // null if the text is wrong
     std::string error {};                               // what is wrong with it, for a person
+    std::string text {};                                // how to store the text, if that differs from how it was given
 };
 
 /** A value the device publishes for display, such as gain reduction. */

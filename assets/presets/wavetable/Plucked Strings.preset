@@ -20,9 +20,7 @@ filter1.type = Low pass 12
 filter1.cutoff = 600Hz
 filter1.keyTracking = 60%
 env2.decay = 0.06s
-mod1.source = Envelope 2
-mod1.target = Filter 1 cutoff
-mod1.amount = 26%
+connections = Envelope 2 > filter1.cutoff 2.887oct
 
 [reverb]
 mode = Hall

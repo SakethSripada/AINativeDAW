@@ -1,0 +1,31 @@
+chain
+category = vocal chop
+character = vocal short bright
+genres = garage house futurebass
+macro1 = Tone: wavetable.osc1.position 0%..100%
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.decay 0.12s..0.75s
+macro4 = Space: delay.mix 0%..38%
+
+[wavetable]
+osc1.table = Vowels
+osc1.position = 65%
+osc1.unison = 3
+osc1.detune = 10ct
+osc2.on = On
+osc2.table = Nasal
+osc2.position = 50%
+osc2.octave = 1
+osc2.level = -14dB
+env1.attack = 0.006s
+env1.decay = 0.3s
+env1.sustain = -60dB
+env1.release = 0.08s
+env2.decay = 0.18s
+env3.decay = 0.06s
+connections = Random > osc1.position 60%, Envelope 2 > osc1.position -40%, Envelope 3 > pitch -3st
+
+[delay]
+mix = 20%
+feedback = 35%
+output = 1.4dB

@@ -137,15 +137,16 @@ std::string DevicePlugin::dataText (std::size_t index) const
     return state.getChildWithName (placeOf (info))[juce::Identifier (toString (info.id))].toString().toStdString();
 }
 
-Status DevicePlugin::setDataText (std::size_t index, const std::string& text, juce::UndoManager& undo)
+Status DevicePlugin::setDataText (std::size_t index, const std::string& given, juce::UndoManager& undo)
 {
-    if (auto status = dataLoader->check (index, text); ! status) return status;
+    const auto text = dataLoader->check (index, given);
+    if (! text) return text.error();
 
     const auto& info = device->data()[index];
     const juce::Identifier id (toString (info.id));
     auto texts = state.getOrCreateChildWithName (placeOf (info), &undo);
-    if (text.empty()) texts.removeProperty (id, &undo);
-    else              texts.setProperty (id, juce::String::fromUTF8 (text.c_str()), &undo);
+    if (text->empty()) texts.removeProperty (id, &undo);
+    else               texts.setProperty (id, juce::String::fromUTF8 (text->c_str()), &undo);
     return Ok {};
 }
 

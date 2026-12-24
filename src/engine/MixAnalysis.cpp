@@ -32,6 +32,7 @@ Result<std::unique_ptr<MixAnalysis>> MixAnalysis::create (const Project& project
     options.sampleRate = sampleRate;
     options.range = range;
     options.ending = ExportOptions::Ending::cut;
+    options.allowMissingSamples = true;         // the rest can still be measured; whoever asks is told what is missing
 
     auto render = Export::create (project, options);
     if (! render) return render.error();

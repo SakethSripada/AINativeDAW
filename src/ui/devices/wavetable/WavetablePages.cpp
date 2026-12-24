@@ -1,4 +1,5 @@
 #include "WavetablePages.h"
+#include "dsp/synth/SynthParameters.h"
 
 namespace daw::ui
 {
@@ -16,6 +17,8 @@ void PrefixedPage::placeRow (juce::Rectangle<int> row, std::initializer_list<con
 OscillatorPage::OscillatorPage (ShownDevice& d, int number) : PrefixedPage (d, "osc" + std::to_string (number) + "."), table (d, number)
 {
     addAndMakeVisible (table);
+    addAndMakeVisible (tableMenu);
+    tableMenu.onClick = [this] { table.showMenu(); };
     addSwitch (id ("on"), "On");
     for (auto* name : { "table", "warpMode", "modMode", "modSource" }) addChoice (id (name));
     addChoice (id ("route"), "To");
@@ -30,6 +33,7 @@ void OscillatorPage::refresh()
 {
     ControlGroup::refresh();
     table.refresh();
+    setUsed (id ("table"), ! table.isOwn());
 
     const bool isWarped = device.choice (id ("warpMode")) != 0, isModulated = device.choice (id ("modMode")) != 0, isThick = device.value (id ("unison")) > 1.5f;
     setUsed (id ("warp"), isWarped);
@@ -45,6 +49,7 @@ void OscillatorPage::resized()
     place (id ("on"), top.removeFromLeft (34));
     top.removeFromLeft (size::gap);
     place (id ("table"), top.removeFromLeft (150));
+    tableMenu.setBounds (top.removeFromLeft (size::controlHeight + 4).withTrimmedLeft (4));
     place (id ("route"), top.removeFromRight (140));
     area.removeFromTop (6);
 
@@ -188,12 +193,40 @@ void SynthEnvelopePage::resized()
 }
 
 //==============================================================================
-SynthLfoPage::SynthLfoPage (ShownDevice& d, int number) : PrefixedPage (d, "lfo" + std::to_string (number) + "."), display (d, number)
+SynthLfoPage::SynthLfoPage (ShownDevice& d, int number) : PrefixedPage (d, "lfo" + std::to_string (number) + "."), display (d, number), curve ("LFO " + juce::String (number))
 {
     addAndMakeVisible (display);
+    addChildComponent (curve);
+    curve.setGrid (8);
     for (auto* name : { "shape", "mode", "sync", "length" }) addChoice (id (name));
     for (auto [name, label] : { std::pair { "rate", "Rate" }, std::pair { "phase", "Phase" }, std::pair { "delay", "Delay" }, std::pair { "rise", "Rise" },
-                                std::pair { "smoothing", "Smooth" }, std::pair { "steps", "Steps" } }) addKnob (name, label);
+                                std::pair { "smoothing", "Smooth" } }) addKnob (name, label);
+
+    curve.onBegin = [this] { device.begin ("Draw LFO"); };
+    curve.onChange = [this] (const dsp::PointCurve& c)
+    {
+        curveText = c.toString();
+        device.changeProperties ({ { deviceRef (device.number), id ("curve"), curveText } });
+    };
+    curve.onEnd = [this] (bool shouldKeep) { device.end (shouldKeep); };
+}
+
+void SynthLfoPage::showCurve()
+{
+    // Escape ends the edit in the project, and the drag has to end with it.
+    if (curve.isDragging() && ! device.isChanging()) curve.cancelDrag();
+
+    auto* builtIn = device.builtIn();
+    if (builtIn == nullptr || curve.isDragging()) return;
+
+    const auto& texts = builtIn->processor()->data();
+    const auto place = std::find_if (texts.begin(), texts.end(), [wanted = id ("curve")] (auto& t) { return t.id == wanted; });
+    auto now = builtIn->dataText ((std::size_t) (place - texts.begin()));
+    if (now.empty()) now = dsp::polysynth::defaultLfoCurve;
+    curve.setColour (device.colour());
+    if (now == curveText) return;
+    curveText = std::move (now);
+    curve.setCurve (dsp::PointCurve::parse (curveText).curve);
 }
 
 void SynthLfoPage::refresh()
@@ -202,20 +235,23 @@ void SynthLfoPage::refresh()
     display.refresh();
 
     const bool isSynced = device.choice (id ("sync")) == 1;
-    const auto shape = (dsp::LfoShape) device.choice (id ("shape"));
+    const bool isDrawn = (dsp::LfoShape) device.choice (id ("shape")) == dsp::LfoShape::curve;
+    display.setVisible (! isDrawn);
+    curve.setVisible (isDrawn);
+    if (isDrawn) showCurve();
     setUsed (id ("rate"), ! isSynced);
     setUsed (id ("length"), isSynced);
-    setUsed (id ("steps"), shape == dsp::LfoShape::steps || shape == dsp::LfoShape::points);
 }
 
 void SynthLfoPage::resized()
 {
     auto area = getLocalBounds();
-    placeRow (area.removeFromBottom (ParameterKnob::cellHeight), { "rate", "phase", "delay", "rise", "smoothing", "steps" });
+    placeRow (area.removeFromBottom (ParameterKnob::cellHeight), { "rate", "phase", "delay", "rise", "smoothing" });
     area.removeFromBottom (6);
     auto choices = area.removeFromBottom (size::controlHeight);
     area.removeFromBottom (6);
     display.setBounds (area);
+    curve.setBounds (area);
 
     place (id ("shape"), choices.removeFromLeft ((choices.getWidth() - 40) / 4 + 40).withTrimmedRight (size::gap));
     shareRow (choices, { id ("mode"), id ("sync"), id ("length") });
@@ -226,6 +262,21 @@ MacroPage::MacroPage (ShownDevice& d) : ControlGroup (d)
 {
     addKnobs ({ { "macro1", "Macro 1" }, { "macro2", "Macro 2" }, { "macro3", "Macro 3" }, { "macro4", "Macro 4" },
                 { "macro5", "Macro 5" }, { "macro6", "Macro 6" }, { "macro7", "Macro 7" }, { "macro8", "Macro 8" } });
+}
+
+/** Under the names that the sound gives them. */
+void MacroPage::refresh()
+{
+    ControlGroup::refresh();
+    auto* builtIn = device.builtIn();
+    if (builtIn == nullptr) return;
+    const auto names = juce::StringArray::fromTokens (toJuce (builtIn->dataText (dsp::polysynth::text::macroNames)), ",", {});
+
+    for (int i = 0; i < dsp::polysynth::numMacros; ++i)
+    {
+        const auto name = names[i].trim();
+        knob ("macro" + std::to_string (i + 1)).setLabel (name.isNotEmpty() ? name : "Macro " + juce::String (i + 1));
+    }
 }
 
 void MacroPage::resized()

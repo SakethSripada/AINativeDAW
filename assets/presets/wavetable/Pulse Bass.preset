@@ -1,0 +1,23 @@
+device = wavetable
+category = bass square
+character = hollow analog mono
+genres = pop hiphop garage
+macro1 = Tone: wavetable.filter1.cutoff 360Hz..2.4kHz
+macro2 = Movement: wavetable.mod1.amount 0%..100%
+macro3 = Shape: wavetable.env1.attack 0.0005s..0.35s, wavetable.env1.release 0.03s..0.24s
+
+osc1.table = Pulse width
+osc1.position = 45%
+sub.level = -9dB
+mode = Mono
+filter1.on = On
+filter1.type = Ladder 12
+filter1.cutoff = 800Hz
+filter1.resonance = 25%
+env1.decay = 0.7s
+env1.sustain = -5dB
+env1.release = 0.06s
+lfo1.rate = 0.6Hz
+connections = LFO 1 > osc1.position 45%, Envelope 2 > filter1.cutoff 1.2oct
+env2.decay = 0.15s
+level = 2.8dB

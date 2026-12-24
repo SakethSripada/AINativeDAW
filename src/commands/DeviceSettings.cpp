@@ -18,7 +18,8 @@ const char* kindOf (const dsp::DataInfo& info)
         case dsp::DataInfo::Kind::curve:    return "curve";
         case dsp::DataInfo::Kind::pattern:  return "pattern";
         case dsp::DataInfo::Kind::file:     return "path of a file";
-        case dsp::DataInfo::Kind::text:     break;
+        case dsp::DataInfo::Kind::text:
+        case dsp::DataInfo::Kind::installed: break;
     }
 
     return "text";

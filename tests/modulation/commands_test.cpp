@@ -153,7 +153,9 @@ TEST_CASE_METHOD (Fixture, "modulators can be automated", "[modulation]")
     run ("automation.set(m1.phase, '1=0% 5=50%')");
     CHECK_THAT (get ("m1"), ContainsSubstring ("automated=phase"));
     CHECK_THAT (get ("t1.automation"), ContainsSubstring ("m1.phase 1=0% 5=50%"));
+    CHECK (contains (commands::help ("modulators"), "follower:"));
     CHECK (contains (commands::help ("modulation"), "follower:"));
+    CHECK (contains (commands::help ("modulation"), "modulation: Chorus"));        // the effect of that name
 }
 
 TEST_CASE_METHOD (Fixture, "help says what a modulator starts with and what stays fixed", "[modulation]")

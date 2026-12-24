@@ -1,0 +1,12 @@
+device = modulation
+category = modulation vibrato
+character = lofi vintage
+tags = keys lofi
+
+type = Vibrato
+shape = Random
+pulseRate = 1.2Hz
+depth = 25%
+age = 60%
+highCut = 6kHz
+output = 0.7dB

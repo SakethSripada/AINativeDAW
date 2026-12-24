@@ -1,0 +1,10 @@
+device = crush
+category = drive crush
+character = metallic
+tags = drum hat
+
+bits = 10
+rate = 9kHz
+smooth = 0%
+mix = 60%
+output = 0.7dB

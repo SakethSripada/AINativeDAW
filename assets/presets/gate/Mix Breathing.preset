@@ -1,0 +1,12 @@
+device = gate
+category = motion gate
+character = pulsing
+tags = mix
+
+threshold = -8dB
+hysteresis = 1dB
+range = 16dB
+attack = 5ms
+hold = 10ms
+release = 80ms
+output = 0.6dB

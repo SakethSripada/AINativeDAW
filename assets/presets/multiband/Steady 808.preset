@@ -1,0 +1,14 @@
+device = multiband
+category = dynamics control
+character = deep clean
+tags = bass 808
+
+bands = 2
+split1 = 100Hz
+b1.threshold = -30dB
+b1.ratio = 8:1
+b1.attack = 20ms
+b1.release = 200ms
+b2.ratio = 1:1
+b1.gain = 3dB
+output = 5.5dB

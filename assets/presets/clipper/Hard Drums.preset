@@ -1,0 +1,9 @@
+device = clipper
+category = dynamics crush
+character = hard dirty
+tags = drum
+
+input = 14dB
+ceiling = -6dB
+knee = 0%
+output = -10.2dB

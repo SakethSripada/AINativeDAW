@@ -7,11 +7,13 @@ Read [docs/architecture.md](docs/architecture.md) first.
 | Directory | Contents | May depend on |
 |---|---|---|
 | `src/dsp` | Instruments, effects and the DSP toolkit, in plain C++20 | pffft, behind `spectral/Fft.h` |
+| `src/sampled` | The instrument that plays recorded sounds, and sound packs | dsp, sfizz |
+| `src/modulation` | LFOs, macros and the like that move any setting | devices |
 | `src/base`, `src/notation` | Error type; the text form of notes and time | nothing |
 | `src/platform` | JUCE and Tracktion Engine, compiled once | |
 | `src/model` | Projects: what this application adds to Tracktion's edit | platform, notation, dsp |
 | `src/audio` | Analysis of audio files: beats, tempo, key | model, dsp |
-| `src/devices` | Hosts the DSP library's instruments and effects in the engine | dsp, model |
+| `src/devices` | Hosts the DSP library's instruments and effects in the engine | dsp, sampled, model |
 | `src/modulation` | LFOs, envelopes, followers and macros that move other settings | model, devices |
 | `src/library` | Presets, and the index of the user's sounds | devices, modulation |
 | `src/commands` | Every way of reading or changing a project | model, audio, devices, modulation, library |

@@ -1,0 +1,24 @@
+chain
+category = bass pluck
+character = plucky warm short
+genres = house garage afro
+macro1 = Tone: wavetable.osc1.position 0%..80%
+macro3 = Shape: wavetable.env1.decay 0.128s..0.8s
+
+[wavetable]
+osc1.table = Rubber
+osc1.position = 45%
+osc1.randomPhase = 0%
+mode = Mono
+env1.decay = 0.32s
+env1.sustain = -40dB
+env1.release = 0.05s
+env2.decay = 0.09s
+filter1.on = On
+filter1.cutoff = 1.1kHz
+connections = Envelope 2 > osc1.position 55%, Envelope 2 > filter1.cutoff 1.5oct
+
+[saturator]
+curve = Soft
+drive = 10dB
+output = 6.4dB

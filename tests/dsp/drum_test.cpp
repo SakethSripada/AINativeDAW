@@ -1,3 +1,4 @@
+#include "LevelTools.h"
 #include "SampleTests.h"
 #include "dsp/devices/drum/DrumDevice.h"
 #include <catch2/catch_test_macros.hpp>
@@ -202,4 +203,30 @@ TEST_CASE ("notes with a pan lean to that side", "[drum]")
     auto left = render (*drumOf (Model::snare), { { Type::on, 0, 1, 60, 0.8f, -1.0f } });
     CHECK (energy (left.right) == 0.0);
     CHECK (energy (left.left) > 1.0);
+}
+
+TEST_CASE ("drum: reports how long every drum rings on", "[drum]")
+{
+    using P = drum::Parameter;
+
+    for (float model = 0; model <= 8; ++model)
+        for (float length : { 30.0f, 100.0f, 400.0f })
+        {
+            DrumDevice device;
+            device.setParameter (P::model, model);
+            device.setParameter (P::length, length);
+            device.setParameter (P::variation, 100);
+            device.prepare ({});
+
+            Stereo audio (48000 * 12);
+            const NoteEvent events[] { { NoteEvent::Type::on, 0, 1, 60, 1.0f }, { NoteEvent::Type::off, 1000, 1, 60 } };
+            run (device, audio, 512, events);
+            const double heard = lastAbove (audio, -85);
+            INFO ("model " << model << " length " << length << " heard for " << heard << " s, reported " << device.tailSeconds());
+            CHECK (device.tailSeconds() >= heard);
+            CHECK (device.tailSeconds() < 2.5 * heard + 0.02);
+
+            device.setParameter (P::mode, 1);
+            CHECK (device.tailSeconds() < 0.05);
+        }
 }
