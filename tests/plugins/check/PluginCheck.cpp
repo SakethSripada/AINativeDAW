@@ -1,4 +1,5 @@
 #include "PluginCheck.h"
+#include "base/Text.h"
 #include "commands/Properties.h"
 #include "commands/Query.h"
 #include "engine/EngineHost.h"
@@ -109,7 +110,7 @@ void PluginCheck::run()
     // Effects get a synth in front of them.
     apply ("k = track.add('Keys'); clip.add(k, at=1, len=2bar, notes='C4@1:1.5 E4@2:.5 G3@3:2 | [C4 E4]@1:2')");
     if (! plugin.isInstrument) apply ("device.add(t1, 'wavetable')");
-    if (! apply ("device.add(t1, '" + name + "')")) return;
+    if (! apply ("device.add(t1, " + quoteText (name) + ")")) return;
     const auto took = juce::Time::getMillisecondCounterHiRes() - began;
 
     auto* p = external (*session);
