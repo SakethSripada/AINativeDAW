@@ -184,7 +184,7 @@ std::vector<SoundEntry> Catalog::search (std::string_view query, std::string_vie
     std::vector<std::pair<int, const Item*>> found;
     for (auto& i : items)
         if (i.isListed && isWanted (i.entry, kind))
-            if (const int fit = presets::fit (i.preset, query); fit > 0) found.emplace_back (fit, &i);
+            if (const int fit = presets::fit (i.preset, query); fit > 0) found.emplace_back (fit + (isSame (i.entry.second, query) ? 20 : 0), &i);      // a piano is what "piano" asks for first
     return sorted (std::move (found));
 }
 

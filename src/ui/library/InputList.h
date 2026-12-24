@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/controls/EmptyState.h"
+#include "ui/controls/InputLevel.h"
 #include "ui/support/Hint.h"
 #include "ui/support/Workspace.h"
 
@@ -39,7 +40,7 @@ public:
 private:
     Workspace& workspace;
     std::vector<recording::AudioInput> inputs;
-    std::vector<float> levels;                      // in decibels
+    std::vector<InputLevel> levels;
     EmptyState empty;
     int selected = -1;
     bool isOpen = false;

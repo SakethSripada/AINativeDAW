@@ -4,7 +4,7 @@
 
 namespace daw::app
 {
-/** What the first window opens on: a group of drums and an 808 with an empty bar of steps,
-    so that the first click makes a beat. */
+/** What the first window opens on: a group of drums without a clip, so that the first
+    click in the steps makes one of eight bars that repeats the first. */
 void addStarterTracks (commands::Session&);
 }

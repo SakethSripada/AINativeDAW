@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/audio/AudioView.h"
+#include "ui/audio/RecordPanel.h"
 #include "ui/controls/EmptyEditor.h"
 #include "ui/controls/PatternBar.h"
 #include "ui/controls/SwingButton.h"
@@ -36,6 +37,7 @@ public:
     std::function<void (bool isAudio)> onContentChanged;
 
     AudioView& audioView()          { return audio; }
+    RecordPanel& recordPanel()      { return recorder; }
     NotesState& viewState()         { return state; }
     NotesCanvas& grid()             { return canvas; }
 
@@ -62,6 +64,7 @@ private:
     juce::ScrollBar vertical { true }, horizontal { false };
     EmptyState empty;
     AudioView audio;
+    RecordPanel recorder;
     int shownPattern = 0, shownTrack = 0;
     std::pair<Ticks, Ticks> shownEnds;          // of the pattern and of the clip
     bool rowsAreOld = false;                    // changed during a drag, which needs them where they are
@@ -111,6 +114,7 @@ private:
 
     void sceneChanged (int parts) override;
     void targetChanged() override           { update(); }
+    void recordingChanged() override        { updateAudio(); }
     void marksChanged() override            { canvas.repaint(); }
     void selectionChanged() override;
     void scrollBarMoved (juce::ScrollBar*, double) override;

@@ -367,6 +367,35 @@ TEST_CASE ("the inputs are listed with their levels, and one becomes a track to 
     picker.addChosen (false);
     CHECK (f.numTracks() == before + 1);
     CHECK (f.w().scene.track (f.w().selection.track())->name == "Voice");
+
+    // Its editor waits for a recording instead of asking for a sound.
+    auto& notes = f.in<NotesView>();
+    CHECK (notes.recordPanel().isVisible());
+    CHECK_FALSE (notes.audioView().isVisible());
+    f.w().selectTrack (1);
+    CHECK_FALSE (notes.recordPanel().isVisible());
+}
+
+TEST_CASE ("a microphone or an empty track that is added while a drum is selected goes below all drums", "[ui][picker]")
+{
+    Beat f;
+    for (const bool isInput : { true, false })
+    {
+        f.w().selectTrack (f.kick);
+        auto& picker = f.pick ({ .what = What::sound });
+        if (isInput)
+        {
+            picker.kinds().choose ("record");
+            picker.inputs().show ({ { "in 1", "Microphone" } });
+        }
+        else picker.kinds().choose ("empty");
+        picker.addChosen (false);
+
+        const auto* added = f.w().scene.track (f.w().selection.track());
+        REQUIRE (added != nullptr);
+        CHECK (added->number != f.kick);
+        CHECK (added->parent == 0);
+    }
 }
 
 TEST_CASE ("things dragged from the picker land in the song under it", "[ui][picker]")

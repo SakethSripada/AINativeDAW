@@ -75,6 +75,7 @@ ArrangementView::ArrangementView (Workspace& w)
     soloOff.setOnColor (color::solo);
     soloOff.setReasonWhenDisabled ("No track is soloed");
     soloOff.onClick = [this] { trackactions::unsoloAll (workspace); };
+    addTrack.setToggleState (true, juce::dontSendNotification);         // the next thing to do in a new song, so it is the bright one
     addTrack.onClick = [this] { performAction (Action::addTrack); };
     zoomIn.onClick = [this] { zoom (1.5); };
     zoomOut.onClick = [this] { zoom (1.0 / 1.5); };

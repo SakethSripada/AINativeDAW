@@ -213,7 +213,11 @@ int Workspace::currentLane() const
 void Workspace::open (const Destination& d, bool toFront)
 {
     if (const auto* c = scene.clip (d.clip)) selection.selectClip (c->number, d.track != 0 ? d.track : c->owner, c->pattern);
-    else if (d.track != 0 && d.track != selection.track()) selectTrack (d.track);
+    else if (d.track != 0 && d.track != selection.track())
+    {
+        selection.setClips ({});            // what was chosen on another track isn't what one looks at now
+        selectTrack (d.track);
+    }
     if (scene.pattern (d.pattern) != nullptr) selection.setPattern (d.pattern);
     if (scene.device (d.device) != nullptr) selection.setDevice (d.device);
     if (onGo) onGo (d, toFront);

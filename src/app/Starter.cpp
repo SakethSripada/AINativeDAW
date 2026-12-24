@@ -13,19 +13,18 @@ kd = device.add(k, 'drum')
 c = track.add('Clap')
 cd = device.add(c, 'drum')
 cd.model = 'Clap'
-h = track.add('Hat closed')
+h = track.add('Closed hat')
 hd = device.add(h, 'drum')
 hd.model = 'Closed hat'
-o = track.add('Hat open')
+o = track.add('Open hat')
 od = device.add(o, 'drum')
 od.model = 'Open hat'
 o.choke = h
-b = track.add('808')
-b.root = 'C2'
-device.add(b, 'bass808')
-g = track.group('Beat', [k, c, h, o, b])
+r = track.add('Rim')
+rd = device.add(r, 'drum')
+rd.model = 'Rim'
+g = track.group('Drums', [k, c, h, o, r])
 g.vol = -4dB
-clip.add(g, at=1, len=1bar, name='Beat A')
 )", options);
 
     jassertquiet (done);

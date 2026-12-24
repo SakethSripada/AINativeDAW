@@ -90,6 +90,10 @@ std::vector<AudioInput> Inputs::audioInputs() const
     std::vector<AudioInput> list;
     for (auto* device : project.edit().engine.getDeviceManager().getWaveInputDevices())
         if (isSoundCard (*device)) list.push_back ({ device->getDeviceID(), device->getName() });
+
+    // The name of the microphone says more than "Input 1", and with several both are needed.
+    if (const auto card = project.edit().engine.getDeviceManager().deviceManager.getAudioDeviceSetup().inputDeviceName; card.isNotEmpty())
+        for (auto& input : list) input.name = list.size() == 1 ? card : input.name + ", " + card;
     return list;
 }
 

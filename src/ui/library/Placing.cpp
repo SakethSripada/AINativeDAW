@@ -287,4 +287,15 @@ Ticks clipLength (const Workspace& w, const LibraryItem& item, Ticks at)
     if (item.isSynced) tempo *= commands::levelFor (tempo, song);
     return seconds > 0 ? std::max<Ticks> (1, notation::fromBeats (seconds * tempo / 60.0)) : w.scene.bar();
 }
+
+int aboveNew (const Workspace& w, int track)
+{
+    while (const auto* t = w.scene.track (track))
+    {
+        if (t->parent == 0 || kindOf (w, t->parent) != TrackKind::drums) break;
+        track = t->parent;
+    }
+
+    return track;
+}
 }

@@ -19,7 +19,7 @@ std::vector<Segmented::Option> toolOptions()
 
 NotesView::NotesView (Workspace& w)
     : workspace (w), patternActions (w), noteActions (w, state), patternBar (w, state.shown), tools ("Tool", toolOptions()), swing (w, state.shown), canvas (w, state), ruler (w.scene, canvas.timeline, state.axis),
-      keys (w, state, canvas.timeline), velocity (w, state.shown, canvas.timeline, [this] (Ticks t) { return (float) state.axis.toX (t) + 3.0f + (float) laneLead; }), audio (w)
+      keys (w, state, canvas.timeline), velocity (w, state.shown, canvas.timeline, [this] (Ticks t) { return (float) state.axis.toX (t) + 3.0f + (float) laneLead; }), audio (w), recorder (w)
 {
     setTitle ("Notes");
     setOpaque (true);
@@ -46,6 +46,7 @@ NotesView::NotesView (Workspace& w)
     laneChoice.setTextWhenNone ("Track");
     tools.setReasonWhenDisabled (noPattern);
     snapChoice.setReasonWhenDisabled (noPattern);
+    addChildComponent (recorder);
 
     canvas.timeline.onMoved = [this] { viewMoved(); };
     ruler.grid = [this] { return state.step (state.shown.bar()); };
@@ -109,13 +110,14 @@ NotesView::~NotesView()
 }
 
 //==============================================================================
-/** The audio clip covers the piano roll, which stays as it is underneath. */
+/** The audio clip, or the button that records one, covers the piano roll, which stays as it is underneath. */
 void NotesView::updateAudio()
 {
-    const bool isAudio = AudioView::clipIn (workspace) != nullptr;
-    if (isAudio == audio.isVisible()) return;
-    audio.setVisible (isAudio);
-    if (onContentChanged) onContentChanged (isAudio);
+    const bool wasAudio = audio.isVisible() || recorder.isVisible(), hasClip = AudioView::clipIn (workspace) != nullptr;
+    const bool records = ! hasClip && RecordPanel::trackIn (workspace) != 0;
+    if (hasClip != audio.isVisible()) audio.setVisible (hasClip);
+    if (records != recorder.isVisible()) recorder.setVisible (records);
+    if (onContentChanged && (hasClip || records) != wasAudio) onContentChanged (hasClip || records);
 }
 
 void NotesView::update()
@@ -324,6 +326,7 @@ void NotesView::locate (Ticks t)
 bool NotesView::canPerform (Action a) const
 {
     if (audio.isVisible()) return audio.canPerform (a);
+    if (recorder.isVisible()) return false;
 
     switch (a)
     {

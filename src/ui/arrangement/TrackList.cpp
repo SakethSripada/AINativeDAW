@@ -28,6 +28,7 @@ double levelFraction (double decibels)
 
 Icon iconFor (const TrackItem& t)
 {
+    if (! t.soundKind.empty()) return kindLook (t.soundKind).icon;
     const auto name = t.name.toLowerCase();
     const auto has = [&] (std::initializer_list<const char*> words) { return std::any_of (words.begin(), words.end(), [&] (auto* w) { return name.contains (w); }); };
     if (has ({ "beat", "drum", "kick", "snare", "clap", "hat", "perc", "rim", "tom", "crash", "ride" })) return kindLook ("drums").icon;

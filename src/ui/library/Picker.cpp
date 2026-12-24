@@ -292,8 +292,8 @@ void Picker::addInput (const recording::AudioInput& input)
     int track = goal.what() == PickerGoal::What::input ? workspace.selection.track() : 0;
     if (const auto kind = placing::kindOf (workspace, track); track <= 0 || (kind != commands::TrackKind::audio && kind != commands::TrackKind::empty) || workspace.scene.track (track)->isGroup)
     {
-        const int above = workspace.selection.track();
-        const auto done = workspace.run ("Add Voice", "track1 = track.add('Voice'" + (above > 0 ? ", after=" + scripts::nameOf (above) : juce::String()) + ")");
+        const int above = placing::aboveNew (workspace, workspace.selection.track());
+        const auto done = workspace.run ("Add Voice", "track1 = track.add('Voice'" + (above > 0 ? ", after=" + scripts::nameOf (above) : juce::String()) + ")\ntrack1.color = '#" + kindLook ("voice").color.toDisplayString (false) + "'");
         if (! done) return;
         track = done->bindings.at ("track1").number;
     }
@@ -306,7 +306,7 @@ void Picker::addInput (const recording::AudioInput& input)
 
 void Picker::addEmptyTrack()
 {
-    const int above = workspace.selection.track();
+    const int above = placing::aboveNew (workspace, workspace.selection.track());
     const auto name = "Track " + juce::String (workspace.scene.trackList().size() + 1);
     const auto done = adding::run (workspace, "Add track", "track1 = track.add(" + scripts::quoted (name) + (above > 0 ? ", after=" + scripts::nameOf (above) : juce::String()) + ")");
     if (done) close();
