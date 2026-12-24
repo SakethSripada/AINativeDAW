@@ -57,6 +57,9 @@ inline constexpr auto parameterTable = []
     return t;
 }();
 
+inline constexpr DataInfo dataTable[] { { "slices", "Slices", DataInfo::Kind::text,
+    "Your own cuts, in seconds: +0.5 adds one, -0.5 takes out the one there, 0.5:pitch=2,gain=-6,pan=30,reverse changes the slice there", "+0.512 -1.25 0.7:pitch=2,reverse" } };
+
 /** How a full set of parameter values cuts the audio, for playing it and for drawing it. */
 inline SliceSettings sliceSettings (std::span<const float> values)
 {

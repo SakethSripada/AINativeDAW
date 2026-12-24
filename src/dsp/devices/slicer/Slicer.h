@@ -23,6 +23,9 @@ public:
     std::string_view name() const override                      { return "Slicer"; }
     bool isInstrument() const override                          { return true; }
     std::span<const ParameterInfo> parameters() const override  { return slicer::parameterTable; }
+    std::span<const DataInfo> data() const override             { return slicer::dataTable; }
+    DataResult prepareData (std::size_t, std::string_view) const override;
+    void setData (std::size_t, std::shared_ptr<const PreparedData>) override;
     void prepare (const Setup&) override;
     void reset() override;
     void setParameter (std::size_t index, float value) override;
@@ -48,6 +51,8 @@ private:
     int fadeSamples() const                                     { return (int) (values[slicer::fadeOut] * 0.001 * sampleRate); }
 
     Sources sources;                                            // before the voices, which refer to it
+    Handoff<SliceEdits> edits;
+    const SliceEdits noEdits;
     VoicePool<Voice, 32> voices;
     SliceList slices;
     std::array<float, slicer::numParameters> values;

@@ -20,7 +20,7 @@ std::shared_ptr<SliceSource> SliceSource::analyse (std::shared_ptr<const SampleB
     return source;
 }
 
-SliceList findSlices (const SliceSource& source, const SliceSettings& settings)
+SliceList findSlices (const SliceSource& source, const SliceSettings& settings, const SliceEdits& edits)
 {
     SliceList list;
 
@@ -35,7 +35,7 @@ SliceList findSlices (const SliceSource& source, const SliceSettings& settings)
     const auto isRemoved = [&] (std::int64_t frame)
     {
         const auto near = (std::int64_t) (0.002 * rate);
-        return std::any_of (source.removed.begin(), source.removed.end(), [&] (std::int64_t r) { return std::abs (r - frame) <= near; });
+        return std::any_of (edits.removed.begin(), edits.removed.end(), [&] (double r) { return std::abs (std::llround (r * rate) - frame) <= near; });
     };
 
     const auto add = [&] (std::int64_t frame)
@@ -45,8 +45,8 @@ SliceList findSlices (const SliceSource& source, const SliceSettings& settings)
     };
 
     // Users' own markers go first, so that a crowded sample can't push them out.
-    for (auto frame : source.added)
-        add (frame);
+    for (double seconds : edits.added)
+        add (std::llround (seconds * rate));
 
     const auto addFound = [&] (std::int64_t frame) { if (! isRemoved (frame)) add (frame); };
     auto mode = settings.mode;

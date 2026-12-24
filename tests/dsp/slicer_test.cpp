@@ -76,14 +76,16 @@ TEST_CASE ("slice settings and edits decide where the cuts are", "[slicer]")
     CHECK (findSlices (*source, { .mode = SliceMode::equal, .parts = 5 }).size() == 5);
     CHECK (findSlices (*source, { .mode = SliceMode::manual }).size() == 1);
 
-    source->added = { 60000, 1000 };
-    source->removed = { 24010 };
-    const auto manual = findSlices (*source, { .mode = SliceMode::manual });
+    std::string error;
+    const auto edits = SliceEdits::parse ("+1.25 +0.020833 -0.5002", error);
+    REQUIRE (edits != nullptr);
+    CHECK (edits->toString() == "+1.25 +0.020833 -0.5002");
+    const auto manual = findSlices (*source, { .mode = SliceMode::manual }, *edits);
     REQUIRE (manual.size() == 3);
     CHECK (manual[1].start == 1000);
     CHECK (manual[1].end == 60000);
     CHECK (manual[2].end == 192000);
-    CHECK (findSlices (*source, { .mode = SliceMode::grid, .gridBeats = 1 }).size() == 8 + 2 - 1);
+    CHECK (findSlices (*source, { .mode = SliceMode::grid, .gridBeats = 1 }, *edits).size() == 8 + 2 - 1);
 
     // More slices as the sensitivity rises, and fewer with a longer minimum.
     const auto loop = SliceSource::analyse (DrumLoop::make (5).buffer());
@@ -119,8 +121,10 @@ TEST_CASE ("slices never click", "[slicer]")
 TEST_CASE ("tweaks and slides change one slice", "[slicer]")
 {
     auto source = SliceSource::analyse (makeSineSample (200, 48000, 8.0));
-    source->tweaks.push_back ({ .frame = 100000, .gain = 0.5f, .semitones = 12 });
     auto device = prepared (slicerPlaying (source));
+    const auto edits = device->prepareData (0, "2.0833:pitch=12,gain=-6.0206");
+    REQUIRE (edits.data != nullptr);
+    device->setData (0, edits.data);
     set (*device, "sliceMode", 2);
     set (*device, "parts", 4);
     set (*device, "velocity", 0);
@@ -142,4 +146,21 @@ TEST_CASE ("tweaks and slides change one slice", "[slicer]")
     device->reset();
     output = render (*device, { { Type::on, 0, 1, 36 } }, 40000);
     CHECK (std::abs (centsBetween (measureHz (std::span (output).subspan (4000, 32000), 48000, 400), 400)) < 0.01);
+}
+
+TEST_CASE ("edited slices are written as text, and mistakes are explained", "[slicer]")
+{
+    const auto errorOf = [] (std::string_view text) { std::string error; CHECK (SliceEdits::parse (text, error) == nullptr); return error; };
+    const auto again = [] (std::string_view text) { std::string error; const auto e = SliceEdits::parse (text, error); return e != nullptr ? e->toString() : error; };
+
+    CHECK (again ("") == "");
+    CHECK (again ("  +0.5   0.7:pitch=-2.5,pan=30,reverse  -2") == "+0.5 -2 0.7:pitch=-2.5,pan=30,reverse");
+    CHECK (errorOf ("0.5").find ("write +0.5") != std::string::npos);
+    CHECK (errorOf ("+0.5:pitch=2").find ("write +0.5") != std::string::npos);
+    CHECK (errorOf ("0.5:pitch=90").find ("pitch=-24..24") != std::string::npos);
+    CHECK (errorOf ("0.5:loud=9").find ("loud") != std::string::npos);
+
+    std::string many;
+    for (int i = 0; i < 129; ++i) many += "+" + std::to_string (i) + " ";
+    CHECK (errorOf (many).find ("128") != std::string::npos);
 }

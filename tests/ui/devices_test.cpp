@@ -383,3 +383,42 @@ TEST_CASE ("things from the browser go to the place in the chain where they are 
     drop ({ 40, 40 }, reverb);
     CHECK (rack.chain (masterChannel) == std::vector<std::string> { "reverb" });
 }
+
+TEST_CASE ("cuts of a slicer are added, moved, removed and undone on the waveform", "[ui][devices]")
+{
+    juce::TemporaryFile file (".wav");
+    std::vector<float> tone (88200);
+    for (std::size_t i = 0; i < tone.size(); ++i) tone[i] = 0.4f * std::sin ((float) i * 0.05f);
+    test::writeAudio (file.getFile(), tone);
+
+    Rack rack ("d = device.add(a, 'slicer')\nd.sample = '" + file.getFile().getFullPathName().toStdString() + "'\nd.sliceMode = 'Manual'");
+    devices::waitForSamples (rack.session.project().edit());
+    auto& wave = *rack.find<SlicerWave> (rack.body (1));
+    int frames = 0;
+    juce::TimedCallback untilReady ([&] { rack.frame(); if (wave.isReady() || ++frames > 200) juce::MessageManager::getInstance()->stopDispatchLoop(); });
+    untilReady.startTimer (20);
+    juce::MessageManager::getInstance()->runDispatchLoop();
+    untilReady.stopTimer();
+    REQUIRE (wave.isReady());
+    REQUIRE (wave.numSlices() == 1);
+
+    const auto at = [&] (double seconds) { return juce::Point<int> (juce::roundToInt (seconds / 2.0 * wave.getWidth()), 60); };
+    const auto text = [&] { const auto t = *commands::read (rack.session, "d1.slices"); return juce::String (t.substr (t.find ('=') + 1)).unquoted(); };
+
+    wave.mouseDoubleClick (UiFixture::event (wave, at (1.0), at (1.0), Rack::left, 2));
+    rack.frame();
+    CHECK (wave.numSlices() == 2);
+    CHECK (text().getDoubleValue() == Approx (1.0).margin (0.01));
+
+    rack.drag (wave, at (1.0), at (1.5));
+    rack.frame();
+    CHECK (wave.numSlices() == 2);
+    CHECK (text().fromLastOccurrenceOf ("+", false, false).getDoubleValue() == Approx (1.5).margin (0.01));
+
+    wave.mouseDoubleClick (UiFixture::event (wave, at (1.5), at (1.5), Rack::left, 2));
+    rack.frame();
+    CHECK (wave.numSlices() == 1);
+    for (int i = 0; i < 3; ++i) REQUIRE (rack.session.undo());
+    rack.frame();
+    CHECK (text().isEmpty());
+}

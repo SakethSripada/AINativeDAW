@@ -1,31 +1,19 @@
 #pragma once
 
 #include "dsp/analysis/OnsetDetector.h"
+#include "dsp/sample/SliceEdits.h"
 #include <array>
-#include <optional>
 
 namespace daw::dsp
 {
-/** Audio to slice, what is known about its rhythm, and the edits a user made. Edits refer to
-    places in the audio rather than slice numbers, so they survive a change of settings. */
+/** Audio to slice, and what is known about its rhythm. */
 struct SliceSource
 {
-    /** Applies to whichever slice contains the frame. */
-    struct Tweak
-    {
-        std::int64_t frame = 0;
-        float gain = 1, pan = 0, semitones = 0;
-        bool reverse = false;
-        std::optional<float> fadeInSeconds {}, fadeOutSeconds {};       // unset uses the device's
-    };
-
     std::shared_ptr<const SampleBuffer> audio;
     RhythmAnalysis rhythm;
     double beatsPerMinute = 0;                          // what the audio is taken to be; 0 if unknown
     std::int64_t firstBeat = 0;
     std::int64_t firstSound = 0;                        // where the leading silence ends
-    std::vector<std::int64_t> added, removed;           // slice starts, in frames
-    std::vector<Tweak> tweaks;
 
     /** Message or background thread. Analyses the audio. */
     static std::shared_ptr<SliceSource> analyse (std::shared_ptr<const SampleBuffer>);
@@ -61,7 +49,7 @@ public:
     const Slice* end() const                            { return slices.data() + count; }
 
 private:
-    friend SliceList findSlices (const SliceSource&, const SliceSettings&);
+    friend SliceList findSlices (const SliceSource&, const SliceSettings&, const SliceEdits&);
 
     std::array<Slice, capacity> slices {};
     std::size_t count = 0;
@@ -69,5 +57,5 @@ private:
 
 /** Any thread, including the audio thread: doesn't allocate, and takes time in proportion to
     the number of onsets. The interface calls this too, to draw the slices the device plays. */
-SliceList findSlices (const SliceSource&, const SliceSettings&);
+SliceList findSlices (const SliceSource&, const SliceSettings&, const SliceEdits& = {});
 }

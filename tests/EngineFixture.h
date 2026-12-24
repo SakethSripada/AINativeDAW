@@ -5,6 +5,7 @@
 #include "model/Project.h"
 #include <catch2/catch_test_macros.hpp>
 #include <mutex>
+#include <span>
 
 namespace daw::test
 {
@@ -38,16 +39,22 @@ public:
     }
 };
 
-/** A mono file at 44.1 kHz that holds one value. */
-inline void writeConstant (const juce::File& file, float value, int numSamples)
+/** A mono file at 44.1 kHz. */
+inline void writeAudio (const juce::File& file, std::span<const float> samples)
 {
-    juce::AudioBuffer<float> audio (1, numSamples);
-    std::fill_n (audio.getWritePointer (0), numSamples, value);
+    juce::AudioBuffer<float> audio (1, (int) samples.size());
+    std::copy (samples.begin(), samples.end(), audio.getWritePointer (0));
     juce::WavAudioFormat wav;
     std::unique_ptr<juce::OutputStream> stream = file.createOutputStream();
     const auto writer = wav.createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (44100).withNumChannels (1).withBitsPerSample (24));
     REQUIRE (writer != nullptr);
-    REQUIRE (writer->writeFromAudioSampleBuffer (audio, 0, numSamples));
+    REQUIRE (writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples()));
+}
+
+/** The same with one value all through. */
+inline void writeConstant (const juce::File& file, float value, int numSamples)
+{
+    writeAudio (file, std::vector<float> ((std::size_t) numSamples, value));
 }
 
 struct RenderSettings
