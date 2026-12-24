@@ -22,6 +22,12 @@ constexpr DataInfo texts[]
     { "file", "Impulse file", DataInfo::Kind::file,
       "An audio file with the response of a space, as its path: mono, stereo, or four channels for true stereo (left to left, left to right, right to left, right to right). Empty plays the built-in space.", {} }
 };
+
+constexpr MeterInfo meterTable[]
+{
+    { "inputLevel", "Input Level", Unit::decibels },
+    { "outputLevel", "Output Level", Unit::decibels }
+};
 }
 
 ConvolutionDevice::ConvolutionDevice (ImpulseAudio::Reader reader)
@@ -37,6 +43,7 @@ ConvolutionDevice::ConvolutionDevice (ImpulseAudio::Reader reader)
 
 std::unique_ptr<Processor> ConvolutionDevice::create()              { return std::make_unique<ConvolutionDevice>(); }
 std::span<const DataInfo> ConvolutionDevice::data() const           { return texts; }
+std::span<const MeterInfo> ConvolutionDevice::meters() const        { return meterTable; }
 
 DataResult ConvolutionDevice::prepareData (std::size_t, std::string_view text) const
 {

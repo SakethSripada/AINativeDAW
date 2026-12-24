@@ -33,6 +33,14 @@ public:
     void setParameter (std::size_t index, float value) override;
     void process (Block&) override;
     double tailSeconds() const override;
+    std::span<const MeterInfo> meters() const override;
+    float meterValue (std::size_t index) const override             { return index == 0 ? frame.inputDb() : frame.outputDb(); }
+
+    /** For drawing the grains as they begin: three frames for each, how far back it was cut out in seconds and
+        its pitch in semitones, then its length in seconds and its place from -1 to 1, then 1 if it plays
+        backward and how loud the sound was that came in. */
+    AudioTap& grainTap()                                            { return started; }
+    static constexpr std::size_t framesPerGrain = 3;
 
     /** The delay in seconds for a tempo. For drawing it as well. */
     static double delayFor (bool isSynced, double milliseconds, int note, double beatsPerMinute);
@@ -41,6 +49,7 @@ private:
     static constexpr int loopDelay = EffectFrame::maxChunk;         // what comes back is this much late, whatever the block size
 
     void processChunk (EffectFrame::Chunk&);
+    void showGrains();
 
     std::array<float, numParameters> values {};
     double sampleRate = 48000, tempo = 120;
@@ -56,6 +65,7 @@ private:
     LinearSmoother feedbackGain;
     std::array<std::array<float, loopDelay>, 2> loop {};
     int loopPosition = 0;
+    AudioTap started;
     EffectFrame frame;
 };
 }
