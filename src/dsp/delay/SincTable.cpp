@@ -41,7 +41,8 @@ std::vector<float> makeSincRows (const SincRows& shape)
 
 const SincTable& SincTable::shared()
 {
-    static const SincTable table;
+    // Never freed: a worker may still read it while the program ends, after the objects made later than it are gone.
+    static const SincTable& table = *new SincTable;
     return table;
 }
 

@@ -2,6 +2,7 @@ include(Catch)
 
 add_subdirectory(dsp)
 add_subdirectory(notation)
+add_subdirectory(quit)
 
 if(DAW_DSP_ONLY)
     return()

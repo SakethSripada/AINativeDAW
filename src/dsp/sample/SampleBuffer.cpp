@@ -22,7 +22,7 @@ std::vector<float> designSide()
 /** Frame n of the result lines up with frame 2n of the input. */
 std::vector<float> halve (const std::vector<float>& padded)
 {
-    static const auto taps = designSide();
+    static const auto& taps = *new std::vector<float> (designSide());       // never freed, as workers read it until the program ends
     const auto reach = 2 * (std::int64_t) taps.size() - 1;
     constexpr int padding = SampleBuffer::padding;
     const auto inputFrames = (std::int64_t) padded.size() - 2 * padding;
