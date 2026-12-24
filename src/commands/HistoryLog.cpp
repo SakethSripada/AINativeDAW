@@ -35,10 +35,21 @@ void HistoryLog::add (const Step& step)
     append (std::move (entry));
 }
 
-void HistoryLog::setUndone (int revision, bool isUndone)
+HistoryLog::Entry* HistoryLog::entryOf (int revision)
 {
     for (auto e = list.rbegin(); e != list.rend() && e->revision != 0; ++e)
-        if (e->revision == revision) { e->isUndone = isUndone; return; }
+        if (e->revision == revision) return &*e;
+    return nullptr;
+}
+
+void HistoryLog::setUndone (int revision, bool isUndone)
+{
+    if (auto* entry = entryOf (revision)) entry->isUndone = isUndone;
+}
+
+void HistoryLog::rename (int revision, const std::string& label)
+{
+    if (auto* entry = entryOf (revision)) entry->label = label;
 }
 
 void HistoryLog::append (Entry entry)
