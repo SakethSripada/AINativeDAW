@@ -48,7 +48,7 @@ constexpr Named categories[]
 /** Kinds of a category that belong elsewhere or are called by their own name. */
 constexpr Named special[]
 {
-    { "pluck string", "strings", "plucked", "Pluck" }, { "pluck mallet", "keys", "mallet", "Mallet" }, { "vocal choir", "voice", "choir", "Choir" }, { "drum kit", "drums", "kit", "Drums" },
+    { "pluck string", "strings", "plucked", "Pluck" }, { "strings plucked", "strings", "plucked", "Pluck" }, { "pluck mallet", "keys", "mallet", "Mallet" }, { "vocal choir", "voice", "choir", "Choir" }, { "drum kit", "drums", "kit", "Drums" },
     { "drum perc", "drums", "perc", "Percussion" }, { "keys electric piano", "keys", "electric piano", "Electric piano" }, { "keys organ", "keys", "organ", "Organ" },
     { "keys clav", "keys", "clav", "Clav" }, { "keys piano", "keys", "piano", "Piano" }
 };
@@ -96,6 +96,9 @@ SoundPlace placeOf (const presets::Preset& p)
     // One that nobody sorted: what its device is for.
     if (p.device == "bass808") return { "bass", "808", "Bass" };
     if (p.device == "drum")    return { "drums", {}, "Drum" };
+    if (p.device == "epiano")  return { "keys", "electric piano", "Electric piano" };
+    if (p.device == "organ")   return { "keys", "organ", "Organ" };
+    if (p.device == "mallet")  return { "keys", "mallet", "Mallet" };
     return { "synth", {}, "Synth" };
 }
 

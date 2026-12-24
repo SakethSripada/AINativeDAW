@@ -417,6 +417,14 @@ void ArrangementCanvas::mouseDoubleClick (const juce::MouseEvent& e)
 
     if (const auto hit = layout.hitTest (p, state.axis))
     {
+        const auto* clip = workspace.scene.clip (hit.block->clip);
+        if (clip != nullptr && ! clip->audio && workspace.onLookAt)
+        {
+            // Where the pointer is in the clip, or what is heard while it plays.
+            const auto playing = workspace.positionInPattern (clip->pattern);
+            workspace.onLookAt (playing.value_or (state.axis.toTicks (e.x) - clip->start + clip->offset));
+        }
+
         if (onOpenClip) onOpenClip (hit.block->clip);
         return;
     }

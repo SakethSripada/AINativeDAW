@@ -6,7 +6,7 @@ namespace daw::ui
 {
 StepsView::StepsView (Workspace& w)
     : workspace (w), patternActions (w), patternBar (w), swing (w), canvas (w, layout, axis, scrollY),
-      velocity (w, canvas.timeline, [this] (Ticks t) { return stemOf (t); })
+      velocity (w, laneNotes, canvas.timeline, [this] (Ticks t) { return stemOf (t); })
 {
     setTitle ("Steps");
     setOpaque (true);
@@ -68,7 +68,7 @@ void StepsView::sceneChanged (int parts)
 void StepsView::selectionChanged()
 {
     if (workspace.selection.pattern() != shownPattern) return update();
-    velocity.setChannel (workspace.currentLane());
+    laneNotes.update();
     velocity.repaint();
     canvas.repaint();
     repaint (laneHeader);
@@ -109,7 +109,7 @@ void StepsView::update()
     patternBar.update();
     swing.update();
     canvas.rebuild();
-    velocity.setChannel (workspace.currentLane());
+    laneNotes.update();
     velocity.repaint();
     resized();
     repaint();

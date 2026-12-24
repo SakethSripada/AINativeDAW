@@ -25,6 +25,7 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
     dock.setEditor (Editor::steps, std::move (steps));
     auto notes = std::make_unique<NotesView> (workspace);
     notes->onContentChanged = [this] (bool isAudio) { dock.setLabel (Editor::notes, isAudio ? "Audio" : "Notes"); };
+    workspace.onLookAt = [view = notes.get()] (Ticks t) { view->lookAt (t); };
     dock.setEditor (Editor::notes, std::move (notes));
 
     auto mixer = std::make_unique<MixerView> (workspace);

@@ -15,7 +15,7 @@ daw_use_precompiled_headers(daw_ui_tests)
 catch_discover_tests(daw_ui_tests)
 
 # Draws the interface into images and measures how long painting takes.
-add_executable(daw_ui_bench bench.cpp DemoSong.h PaintMarks.h PanelShots.h PartsPage.h PendingMessages.cpp PendingMessages.h ShellShots.h SongShots.h SoundShots.h TimelineBench.h UiFixture.h)
+add_executable(daw_ui_bench bench.cpp DemoSong.h PaintMarks.h PanelShots.h PartsPage.h PendingMessages.cpp PendingMessages.h RollShots.h ShellShots.h SongShots.h SoundShots.h TimelineBench.h UiFixture.h)
 target_include_directories(daw_ui_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
 target_link_libraries(daw_ui_bench PRIVATE daw_ui)
 daw_use_precompiled_headers(daw_ui_bench)
