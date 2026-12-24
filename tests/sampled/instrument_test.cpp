@@ -1,3 +1,4 @@
+#include "../Allocations.h"
 #include "DeviceTests.h"
 #include "TestSounds.h"
 #include "sampled/InstrumentDevice.h"
@@ -250,7 +251,7 @@ TEST_CASE ("Another sound can be chosen while notes ring", "[sampled]")
         const auto e = note (i % 3 == 0 ? on : off, 0, 1 + i / 3, 48 + 30 * random.unipolar());
         dsp::Block block { left.data(), right.data(), 512 };
         block.events = { &e, 1 };
-        const int allocations = allocationsDuring ([&] { device->process (block); });
+        const int allocations = daw::test::allocationsIn ([&] { device->process (block); });
         CHECK (allocations == 0);
 
         for (float x : left)

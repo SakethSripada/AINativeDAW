@@ -49,6 +49,30 @@ own latest change.
 own devices do, so the shares are close rather than exact. Masking is an estimate from levels in
 third octaves, not a model of hearing. Only tracks with at least 1 % of the energy count as covered.
 
+## Sounds and movement
+
+`presets('trap bell')` finds presets by any words. `genre=trap`, `category=bell`, `character=dark`
+and `device=reverb` ask for one field, and `page=2` shows more.
+
+```
+d = device.add(t1, 'wavetable', preset='Glass Bell')      # the whole chain, with its macros
+device.set(d, 'filter1.cutoff=2kHz; level=-6dB')          # several settings: all of them or none
+m = mod.add(t1, lfo)                                      # or steps, envelope, follower, random, notes, macro
+m.length = 1/8
+mod.route(m, d.filter1.cutoff, 40%)                       # up to 40 % of the knob around where it is set
+mod.route(m, t1.vol, to=-12dB)                            # or the value to reach
+preset.save(d, 'My bell', category='bell fm', character='dark')
+```
+
+`mod.clear(m, d.filter1.cutoff)` stops moving one value, and without a target all of them.
+`mod.delete(m)` deletes the modulator; what it moved stays where its knob is. `m.source = t3`
+chooses the track whose notes or sound it follows. `read('modulators')` shows all, and `help('lfo')`
+lists the settings of one. A modulator that would move itself, or a follower that would hear its
+own effect, is refused by name.
+
+`preset.save(d, ...)` saves the chain that came with `d`, with the macros and modulators on its
+track that move it; `preset.save([d1, d3], ...)` saves exactly those devices.
+
 ## Proposals
 
 A proposal is a script the user can accept, accept in part, or reject. Each `## title` in it is

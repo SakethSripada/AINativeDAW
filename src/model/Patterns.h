@@ -72,6 +72,15 @@ bool isPlacement (const te::MidiClip&);
 /** Builds the event list for one clip, in beats from the start of its pattern. */
 juce::MidiMessageSequence createPlaybackSequence (const te::MidiClip&);
 
+struct SongNote
+{
+    Ticks start = 0, end = 0;
+    int pitch = 60, velocity = 100;
+};
+
+/** The notes that play on a track, over the whole song and in order. Slides aren't notes. */
+std::vector<SongNote> notesOn (const te::AudioTrack&);
+
 /** When notes start on a track, over the whole song and in order. */
 std::vector<Ticks> hitsOn (const te::AudioTrack&);
 

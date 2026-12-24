@@ -11,7 +11,7 @@ instruments and effects, and the interface.
        \            |            /
                 commands               one registry, one undo history
                     |
-              model, devices           patterns, clips, refs; built-in instruments and effects
+        model, devices, modulation     patterns, clips, refs; built-in instruments and effects; LFOs
                     |
         Tracktion Engine and JUCE      playback graph, plugins, audio devices
                     |
@@ -121,6 +121,95 @@ in `tests/dsp/DeviceTests.h`.
 
 Slides, per-note pan and fine pitch have no standard MIDI form. For the built-in
 instruments they travel as controllers that MIDI leaves undefined (`NoteExpression.h`).
+
+Settings that are not numbers, such as curves, patterns and files, are texts that a device lists
+in `data()`. They are saved in the device's state, those that name a file apart from the others
+(`ids::deviceFiles`), so that saving, moving and collecting a project finds them without knowing
+the device. `prepareData()` turns a text into something the audio thread can use: on a worker
+(`DataLoader`) when a project opens, or at once for a command, so that a wrong text is refused with
+the reason. `setData()` hands it over through a `Handoff`. A text that can't be used when a project
+opens leaves the device at its default, and `read` says why.
+
+**Note effects** stand first in a chain, then the instrument, then audio effects; `insertDevice`
+keeps that order. A note effect gets `processNotes()` instead of `process()`. What it writes
+reaches the next built-in device as private MIDI messages that carry whole note events
+(`NoteLink.h`), because MIDI has no room for pitches between the keys or two notes on one key. A
+plugin gets ordinary MIDI instead (`NoteOutlet`). `DevicePlugin` handles the bypass switch and
+makes sure that notes end when an effect is switched off or removed.
+
+`NoteInput` turns MIDI into note events. Keyboards that sense each finger (MPE, lower zone) give
+each note its own channel and say so when they are plugged in; for those that don't, a device has
+the setting `mpe`. `bendRange` is how far an ordinary pitch wheel bends. Pitch, pressure and timbre
+then belong to single notes, which instruments follow per voice. Patterns don't store them yet.
+
+Devices are built from shared blocks in `src/dsp`, which are tested by themselves:
+
+- `dynamics/DynamicsCore` turns a level into a reduction, with one curve above a threshold and one
+  below. Use one for each band.
+- `filter/Crossover` splits into 2 to 6 bands that add up flat. `filter/HilbertPair` is for shifting
+  frequencies, and `filter/DcBlocker` goes after uneven saturation.
+- `nonlinear/Colour` adds the harmonics of a tube, a diode, a transformer or only of the highs. Its
+  latency is the same for every type, and the device must report it.
+- `spectral/StagedConvolver` plays long responses without delay. Make its `ConvolutionKernel` on the
+  message thread or a worker. `spectral/MatrixConvolver` is for filters that change all the time.
+- `spectral/SpectralFrames` lets a function change the spectrum of overlapping frames and delays by
+  one frame. `spectral/SpectralGain` turns down what sticks out of the spectrum, without delay.
+  `spectral/MinimumPhaseFilter` applies any changing curve of gain.
+- `grain/GrainCloud` plays grains from a `LiveRecording` or a `RecordedSample`. `grain/PitchShifter`
+  works a sample at a time, so it can sit in a feedback loop.
+- `core/MusicalScale` is the table of scales and chords.
+
+## Modulation
+
+Modulators (`src/modulation`) are LFOs, steps, envelopes, followers, random values, notes and
+macros. They belong to a track, a group or the master, and move any value that can be automated:
+device settings, faders, sends and settings of other modulators.
+
+The value of a modulator follows from the position in the song alone. Nothing is counted from
+block to block, so an export equals playback, any block size and any number of threads give the
+same result, and starting at bar 9 sounds like bar 9 of the whole song. `Shapes` has the formulas.
+`PlanBuilder` copies everything a modulator depends on (settings, automation, tempo, notes, other
+modulators) out of the project into a `Plan`, which never changes and is handed to the audio
+threads without locks. `ProjectWatcher` has a new one made when something changes.
+
+Followers are the exception, because they need sound. A `FollowerTap` measures the followed track
+inside the graph, after its fader like a sidechain, and remembers the level for each place in the
+song. On its own track a follower hears what arrives at the device it moves. When playback starts
+in the middle of the song, it knows nothing of the sound before.
+
+While the song stands still, modulators keep running, so that a sound can be shaped by ear.
+
+Values are read every 64 samples (128 at high sample rates), at places that are fixed in the song,
+so movement faster than about 30 Hz belongs to a device's own LFO. `rate`, `seed`, `sync`, `start`
+and `retrigger` can't be moved, because a change would jump to another place in the cycle.
+
+What is saved is always the value the user set, never what automation or modulation made of it.
+
+## Presets
+
+A preset is a text file. For one device it is a list of settings; for a chain it starts with the
+line `chain` and has a part for each device, such as `[wavetable]`, `[reverb]` and `[eq2]` for a
+second equaliser, and for each modulator, such as `[m1 lfo]`. `PresetText.h` shows one. At the top
+stand the category, characters, genres, other tags, the note to play to hear it, and the macros.
+The words for categories, characters and genres are fixed in `src/library/PresetWords.cpp`, so that
+a search finds everything there is.
+
+Once loaded, the devices, macros and modulators of a preset are ordinary ones. The devices remember
+which chain they came with. Modulators belong to a chain if they are on its track and move
+something in it. Saving writes both down, and loading another preset replaces both; one that also
+moves something else stays for that.
+
+A macro in a preset has a range for each setting it moves. Loading keeps the settings as the preset
+has them and puts the macro where they are in their ranges, so its way begins below the knob and
+goes beyond it. If the settings of one macro stand at different places in their ranges, its routes
+are bent to meet all of them; where a bend isn't enough, the ends move a little, never the sound
+the preset starts with (`PresetModulation.cpp`).
+
+Every preset that comes with the application passes the gates in `tests/library/PresetGates.cpp`:
+level, tuning, DC, clicks, tail, mono, velocity, range, macros, and enough distance from others of
+its kind. What may fail for now is listed in `preset_gates_test.cpp` with the reason. While making
+presets, run `build/tests/daw_preset_gates assets/presets bell`; with `--audio <folder>` it also
+writes files to listen to, which no measurement replaces.
 
 ## Recording
 

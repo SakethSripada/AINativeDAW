@@ -3,6 +3,7 @@
 #include "commands/AutomationCommands.h"
 #include "commands/ClipCommands.h"
 #include "commands/DeviceCommands.h"
+#include "commands/ModulationCommands.h"
 #include "commands/NoteCommands.h"
 #include "commands/PatternCommands.h"
 #include "commands/PresetCommands.h"
@@ -31,6 +32,7 @@ const Registry& Registry::get()
         addSoundCommands (r);
         addSendCommands (r);
         addAutomationCommands (r);
+        addModulationCommands (r);
         addSectionCommands (r);
         return r;
     }();

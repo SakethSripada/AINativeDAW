@@ -2,8 +2,9 @@
 #include "base/Text.h"
 #include "commands/DeviceCommands.h"
 #include "commands/Properties.h"
-#include "devices/DevicePlugin.h"
+#include "commands/PresetModulation.h"
 #include "commands/Routing.h"
+#include "devices/DevicePlugin.h"
 #include "library/Presets.h"
 #include "library/PresetWords.h"
 #include "notation/Pitch.h"
@@ -68,45 +69,25 @@ Status apply (Transaction& t, DeviceRef ref, const presets::Settings& settings, 
     return Ok {};
 }
 
+/** True for a device that came with a chain, behind its first. */
+bool isInsideChain (const te::Plugin& device)   { return device.state.hasProperty (ids::presetChain) && ! device.state.hasProperty (ids::startsPresetChain); }
+
 /** The devices right behind this one that came with it in a chain. One that was moved away, or
     that something else now stands in front of, isn't part of it any more. */
 std::vector<te::Plugin*> restOfChain (const Project& project, const te::Plugin& first)
 {
     const auto chain = first.state[ids::presetChain];
     std::vector<te::Plugin*> rest;
-    if (chain.isVoid()) return rest;
+    if (! first.state.hasProperty (ids::startsPresetChain)) return rest;
 
     const auto devices = project.devicesOn (channelOf (project, first));
     auto next = std::find (devices.begin(), devices.end(), &first);
-    while (next != devices.end() && ++next != devices.end() && (*next)->state[ids::presetChain] == chain && (*next)->state[ids::presetControls].isVoid())
+    while (next != devices.end() && ++next != devices.end() && (*next)->state[ids::presetChain] == chain && isInsideChain (**next))
         rest.push_back (*next);
     return rest;
 }
 
 DeviceRef refOf (const te::Plugin& device)      { return { Project::numberOf (device.state) }; }
-
-/** The part of a chain that isn't in the devices themselves. */
-juce::String controlsOf (presets::Preset p)
-{
-    p.settings.clear();
-    for (auto& d : p.following) d.settings.clear();
-    return juce::String::fromUTF8 (p.toString().c_str());
-}
-
-/** Puts back the macros and modulators that these devices were loaded with, if they still are the same devices. */
-void restoreControls (Transaction& t, const te::Plugin& first, presets::Preset& preset)
-{
-    const auto text = first.state[ids::presetControls].toString();
-    if (text.isEmpty()) return;
-    auto loaded = presets::parse (preset.name, text);
-    if (! loaded || (loaded->macros.empty() && loaded->modulators.empty())) return;
-
-    if (loaded->deviceNames() != preset.deviceNames())
-        return t.notice ("the preset's macros and modulators were left out, as its devices have changed");
-
-    preset.macros = std::move (loaded->macros);
-    preset.modulators = std::move (loaded->modulators);
-}
 }
 
 Result<Ok> PresetLoad::run (Transaction& t, const Args& a)
@@ -117,7 +98,19 @@ Result<Ok> PresetLoad::run (Transaction& t, const Args& a)
     const auto preset = presets::find (a.preset, (*found)->type()->id);
     if (! preset) return preset.error();
 
-    for (auto* old : restOfChain (t.project, *first))
+    const auto channel = channelOf (t.project, *first);
+    const auto rest = restOfChain (t.project, *first);
+    DeviceChain chain { channel, { a.device } };
+
+    // What moves a single device in a chain belongs to the chain, not to that device's preset.
+    if (! isInsideChain (*first))
+    {
+        for (auto* old : rest) chain.devices.push_back (refOf (*old));
+        removeModulation (t, chain);
+        chain.devices.resize (1);
+    }
+
+    for (auto* old : rest)
     {
         t.removed (refOf (*old));
         old->deleteFromParent();
@@ -125,20 +118,18 @@ Result<Ok> PresetLoad::run (Transaction& t, const Args& a)
 
     if (auto status = apply (t, a.device, preset->settings, preset->name); ! status) return status;
 
-    const bool hasControls = ! preset->macros.empty() || ! preset->modulators.empty();
     auto& undo = t.project.undo();
-    if (preset->isChain() || hasControls)
+    if (! preset->following.empty())
     {
         first->state.setProperty (ids::presetChain, a.device.number, &undo);
-        first->state.setProperty (ids::presetControls, controlsOf (*preset), &undo);
+        first->state.setProperty (ids::startsPresetChain, true, &undo);
     }
-    else
+    else if (! isInsideChain (*first))
     {
         first->state.removeProperty (ids::presetChain, &undo);
-        first->state.removeProperty (ids::presetControls, &undo);
+        first->state.removeProperty (ids::startsPresetChain, &undo);
     }
 
-    const auto channel = channelOf (t.project, *first);
     auto* list = t.project.deviceListOf (channel);
     int place = list->indexOf (first.get()) + 1;
 
@@ -150,11 +141,12 @@ Result<Ok> PresetLoad::run (Transaction& t, const Args& a)
         if (auto status = insertDevice (t, *device, channel, place++); ! status) return status;
         const auto ref = t.project.assignRef (device->state, Kind::device);
         t.added (ref);
+        chain.devices.push_back ({ ref.number });
         device->state.setProperty (ids::presetChain, a.device.number, &undo);
         if (auto status = apply (t, { ref.number }, next.settings, preset->name); ! status) return status;
     }
 
-    if (hasControls) t.notice ("the preset's macros and modulators are kept but not connected yet");
+    if (auto status = addModulation (t, chain, *preset); ! status) return status;
     return Ok {};
 }
 
@@ -203,19 +195,22 @@ Result<Ok> PresetSave::run (Transaction& t, const Args& a)
         if (! notation::parsePitch (preset.note)) return Error { "'" + a.note + "' is not a note; write F1 or C#4" };
     }
 
+    DeviceChain places { channelOf (t.project, *chain.front()), {} };
+
     for (auto* device : chain)
     {
         const auto ref = refOf (*device);
+        places.devices.push_back (ref);
         presets::Settings settings;
         for (auto& p : presetProperties (*device))
-            if (const auto value = p.get (t.project, ref); value != defaultOf (*device, p) && ! (p.name == "sample" && value == "none"))
+            if (const auto value = valueWithMacros (t.project, ref, p); value != defaultOf (*device, p) && ! (p.name == "sample" && value == "none"))
                 settings.emplace_back (p.name, value);
 
         if (device == chain.front()) preset.settings = std::move (settings);
         else                         preset.following.push_back ({ std::string (device->type()->id), std::move (settings) });
     }
 
-    restoreControls (t, *chain.front(), preset);
+    readModulation (t, places, preset);
 
     // An agent may add presets, but not replace the user's.
     const bool mayReplace = ! t.mayUseFile;

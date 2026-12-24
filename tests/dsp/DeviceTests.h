@@ -29,9 +29,6 @@ void set (Processor&, std::string_view parameterId, float value);
 /** One of the device's texts, which has to be right. */
 void setText (Processor&, std::string_view dataId, std::string_view text);
 
-/** What the calls allocate and free, in both cases counted. */
-int allocationsDuring (const std::function<void()>&);
-
 /** Creates, sets every parameter and text to its default, prepares and resets. */
 std::unique_ptr<Processor> prepared (const Factory&, Setup = {});
 

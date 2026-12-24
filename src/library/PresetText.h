@@ -31,10 +31,11 @@
         decay = 3s
 
         [m1 lfo]
-        rate = 1/8D
+        length = 1/8D
         route = wavetable.filter1.cutoff 40%
 
-    A second device of one kind is [eq2]. Lines that start with # are comments. It isn't a
+    A second device of one kind is [eq2]. Macros and routes can also move the settings of a
+    modulator, m1.phase, and a route the macro1.value. Lines that start with # are comments. It isn't a
     script, so a preset from a stranger can't do anything but set up devices. */
 namespace daw::presets
 {
@@ -49,7 +50,7 @@ struct Preset
         bool operator== (const Device&) const = default;
     };
 
-    /** A setting that a macro moves. Which device is given as deviceNames() has it. */
+    /** A setting that a macro moves. The device is one of deviceNames(), or a modulator. */
     struct Target
     {
         std::string device, setting, from, to;
@@ -94,6 +95,4 @@ struct Preset
 
 /** Reads the text form. The name comes from the file. */
 Result<Preset> parse (std::string name, const juce::String& text);
-
-inline constexpr std::string_view modulatorTypes[] { "lfo", "steps", "envelope", "follower", "random", "notes", "macro" };
 }

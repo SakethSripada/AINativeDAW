@@ -4,6 +4,7 @@
 #include "commands/AutomationCommands.h"
 #include "commands/DeviceCommands.h"
 #include "commands/PluginCommands.h"
+#include "commands/ModulationCommands.h"
 #include "commands/PatternCommands.h"
 #include "commands/PresetCommands.h"
 #include "commands/Properties.h"
@@ -58,7 +59,9 @@ std::string trackLine (const Project& p, const te::Track& track)
     std::string devices;
     for (auto* d : p.devicesOn (ref)) devices += (devices.empty() ? " | " : " > ") + Ref { Kind::device, Project::numberOf (d->state) }.toString() + " " + quoteUnlessWord (d->getName().toStdString());
     const auto sends = describeSends (p, ref);
-    return text + devices + (sends.empty() ? "" : " | sends " + sends);
+    std::string modulators;
+    for (auto* m : p.modulatorsOn (ref)) modulators += " " + Ref { Kind::modulator, Project::numberOf (m->state) }.toString() + " " + quoteUnlessWord (m->getName().toStdString());
+    return text + describeRoutesTo (p, ref) + devices + (sends.empty() ? "" : " | sends " + sends) + (modulators.empty() ? "" : " | moved by" + modulators);
 }
 
 std::string patternLine (const Project& p, const juce::ValueTree& pattern)
@@ -162,6 +165,7 @@ std::string describe (const Session& session, Ref ref)
                     for (auto& c : patterns::placements (p, Project::numberOf (pattern))) text += "\n  " + clipLine (p, c);
                 }
 
+            for (auto* m : p.modulatorsOn (ref)) text += "\n" + describe (session, { Kind::modulator, Project::numberOf (m->state) });
             return text + audioClipLines (p, &track);
         }
 
@@ -192,12 +196,16 @@ std::string describe (const Session& session, Ref ref)
         }
 
         case Kind::device:
-            return describeDevice (p, ref) + automatedNames (p, ref);
+            return describeDevice (p, ref) + automatedNames (p, ref) + describeRoutesTo (p, ref);
+
+        case Kind::modulator:
+            return describeModulator (p, ref) + automatedNames (p, ref) + describeRoutesTo (p, ref);
 
         case Kind::master:
         {
-            auto text = "master vol=" + value (p, ref, "vol") + " pan=" + value (p, ref, "pan") + automatedNames (p, ref);
+            auto text = "master vol=" + value (p, ref, "vol") + " pan=" + value (p, ref, "pan") + automatedNames (p, ref) + describeRoutesTo (p, ref);
             for (auto* d : p.devicesOn (ref)) text += "\n" + describe (session, { Kind::device, Project::numberOf (d->state) });
+            for (auto* m : p.modulatorsOn (ref)) text += "\n" + describe (session, { Kind::modulator, Project::numberOf (m->state) });
             return text;
         }
     }
@@ -251,6 +259,13 @@ Result<std::string> readItem (const Session& session, const std::string& item, c
     if (name == "sections")
     {
         const auto text = sectionsLine (p);
+        return text.empty() ? "none" : text;
+    }
+
+    if (name == "modulators")
+    {
+        std::string text;
+        for (auto* m : p.modulators()) text += (text.empty() ? "" : "\n") + describe (session, { Kind::modulator, Project::numberOf (m->state) });
         return text.empty() ? "none" : text;
     }
 
@@ -413,8 +428,10 @@ std::string help (const std::string& topic)
                "Use a path it gives with audio.add(track, path, at=1) or sampler.sample = path";
     }
 
-    if (const auto text = helpForDevice (topic); ! text.empty())
-        return text;
+    // "modulation" is both what moves settings and an effect
+    const auto aboutModulators = helpForModulation (topic), aboutDevice = helpForDevice (topic);
+    if (! aboutModulators.empty() || ! aboutDevice.empty())
+        return aboutModulators + (aboutModulators.empty() || aboutDevice.empty() ? "" : "\n\n") + aboutDevice;
 
     std::string properties;
     for (auto& p : registry.properties())
@@ -440,6 +457,6 @@ std::string help (const std::string& topic)
 
     std::string all;
     for (auto& c : registry.commands()) all += (all.empty() ? "" : " ") + c.id;
-    return "nothing about '" + topic + "'. Topics: notes, automation, library, song, track, pattern, clip, device, devices. Commands: " + all;
+    return "nothing about '" + topic + "'. Topics: notes, automation, modulation, library, song, track, pattern, clip, device, devices. Commands: " + all;
 }
 }

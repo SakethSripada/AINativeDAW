@@ -145,6 +145,8 @@ Status checkCanSave (const Preset& p, bool mayReplace)
     if (name.isEmpty() || name.length() > 60 || name != name.trim() || name.startsWithChar ('.') || juce::File::createLegalFileName (name) != name)
         return Error { quoted + " can't be the name of a file; use up to 60 letters, digits and spaces" };
 
+    if (const auto read = parse (p.name, toJuce (p.toString())); ! read) return Error { quoted + " can't be saved: " + read.error().message };
+
     auto& store = Store::get();
     if (store.folder == juce::File()) return Error { "there is no folder for presets" };
 

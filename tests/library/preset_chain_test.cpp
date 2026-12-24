@@ -57,12 +57,12 @@ struct ChainFixture : test::EngineFixture
 bool contains (const std::string& text, const std::string& part)    { return text.find (part) != std::string::npos; }
 }
 
-TEST_CASE_METHOD (ChainFixture, "a chain loads in one step and says what isn't connected", "[presets]")
+TEST_CASE_METHOD (ChainFixture, "a chain loads in one step", "[presets]")
 {
     addFilterChain();
     run ("t = track.add('T'); device.add(t, 'utility')");
     const auto before = chain();
-    CHECK (contains (run ("device.add(t1, 'drum', preset='Test Chain')"), "not connected"));
+    CHECK (run ("device.add(t1, 'drum', preset='Test Chain')") == "");
     CHECK (chain() == "drum2 saturator3 reverb4 utility1");
     CHECK (contains (*read (session, "d3.drive"), "12dB"));
     REQUIRE (session.undo());
@@ -128,12 +128,13 @@ TEST_CASE_METHOD (ChainFixture, "devices can be named to save them as a chain", 
     CHECK (contains (run ("preset.save(d1, 'Word', category='teapot')"), "error"));
     CHECK (contains (run ("preset.save(d1, 'Note', note='H9')"), "not a note"));
 
-    // Without the reverb that a modulator moves, the rest can't be kept.
+    // Without the reverb that the modulator moves, only the macro is left.
     run ("v = track.add('V'); device.add(v, 'drum', preset='Test Chain')");
     REQUIRE (chain (3) == "drum6 saturator7 reverb8");
     CHECK (run ("device.delete(d8)") == "");
-    CHECK (contains (run ("preset.save(d6, 'Shorter')"), "left out"));
-    CHECK (saved ("Shorter", "drum").macros.empty());
+    run ("preset.save(d6, 'Shorter')");
+    CHECK (saved ("Shorter", "drum").macros.size() == 1);
+    CHECK (saved ("Shorter", "drum").modulators.empty());
 }
 
 TEST_CASE_METHOD (ChainFixture, "a chain that can't be used changes nothing", "[presets]")

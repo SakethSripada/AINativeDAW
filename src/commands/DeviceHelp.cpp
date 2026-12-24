@@ -34,7 +34,7 @@ std::string sectionOf (std::string_view id)
 std::string describeParameter (const dsp::ParameterInfo& info, const devices::DeviceType& type, bool isFull)
 {
     const auto shownId = isFull ? info.id : info.id.substr (info.id.find ('.') + 1);
-    auto p = parameterSetting (info);
+    auto p = parameterProperty (Kind::device, info);
     if (! info.description.empty() && ! isFull) p.doc = info.description;            // the name says no more than the id
     const auto range = isFull || p.choices.size() <= mostChoices ? printRange (p)
                                                                  : std::to_string (p.choices.size()) + " choices, see help('" + std::string (type.id) + " " + p.name + "')";

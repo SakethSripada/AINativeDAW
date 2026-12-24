@@ -32,6 +32,7 @@ int highestRef (const juce::ValueTree& tree, Kind kind)
                       : kind == Kind::pattern ? tree.hasType (ids::pattern)
                       : kind == Kind::section ? tree.hasType (ids::section)
                       : kind == Kind::device  ? tree.hasType (te::IDs::PLUGIN)
+                      : kind == Kind::modulator ? tree.hasType (te::IDs::DAW_MODULATOR)
                                               : te::Clip::isClipState (tree);
     int highest = isKind ? Project::numberOf (tree) : 0;
 
@@ -50,7 +51,8 @@ struct Project::PlaybackUpdater final : juce::ValueTree::Listener
 
     void valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property) override
     {
-        if (property == ids::chokedBy || isNoteData (tree)) edit.restartPlayback();
+        const bool isFollowerSource = property == te::IDs::source && tree.hasType (te::IDs::DAW_MODULATOR);
+        if (property == ids::chokedBy || isFollowerSource || isNoteData (tree)) edit.restartPlayback();
     }
 
     void valueTreeChildAdded (juce::ValueTree&, juce::ValueTree& child) override            { if (isNoteData (child)) edit.restartPlayback(); }
@@ -110,6 +112,10 @@ void Project::assignMissingRefs()
     for (auto* d : devicesOn ({ Kind::master }))
         if (numberOf (d->state) == 0)
             assignRef (d->state, Kind::device);
+
+    for (auto* m : modulators())
+        if (numberOf (m->state) == 0)
+            assignRef (m->state, Kind::modulator);
 }
 
 Ref Project::assignRef (juce::ValueTree tree, Kind kind)
@@ -132,7 +138,7 @@ juce::NamedValueSet Project::refCounters() const
     const auto counters = content->state.getChildWithName (ids::project);
     juce::NamedValueSet values;
 
-    for (auto kind : { Kind::track, Kind::pattern, Kind::clip, Kind::device, Kind::section })
+    for (auto kind : { Kind::track, Kind::pattern, Kind::clip, Kind::device, Kind::section, Kind::modulator })
         if (const auto name = counterFor (kind); counters.hasProperty (name))
             values.set (name, counters[name]);
 
@@ -179,6 +185,10 @@ Result<Ref> Project::find (const std::string& text, std::initializer_list<Kind> 
         if (juce::String (juce::CharPointer_UTF8 (section.name.c_str())).equalsIgnoreCase (wanted))
             matches.push_back ({ Kind::section, section.number });
 
+    for (auto* m : modulators())
+        if (m->getName().equalsIgnoreCase (wanted))
+            matches.push_back ({ Kind::modulator, numberOf (m->state) });
+
     const auto isTrack = [] (Ref r) { return r.kind == Kind::track; };
 
     if (kinds.size() > 0)
@@ -208,7 +218,7 @@ bool Project::exists (Ref ref) const
         case Kind::clip:    return clips::find (*this, ref.number).number != 0;
         case Kind::device:  return device (ref.number) != nullptr;
         case Kind::section: return sections::find (*this, ref.number).has_value();
-        case Kind::modulator: return false;
+        case Kind::modulator: return modulator (ref.number) != nullptr;
     }
 
     return false;
@@ -229,6 +239,7 @@ std::string Project::nameOf (Ref ref) const
 
         case Kind::clip:    if (const auto c = clips::find (*this, ref.number); c.number != 0) return clips::nameOf (c); break;
         case Kind::section: if (auto s = sections::find (*this, ref.number)) return s->name; break;
+        case Kind::modulator: if (auto* m = modulator (ref.number)) return m->getName().toStdString(); break;
     }
 
     return {};
@@ -337,6 +348,41 @@ te::Plugin* Project::device (int number) const
         if (auto* d = search ({ Kind::track, numberOf (t->state) }))
             return d;
 
+    return nullptr;
+}
+
+std::vector<te::Modifier*> Project::modulatorsOn (Ref ref) const
+{
+    auto* owner = ref.kind == Kind::master ? content->getMasterTrack() : track (ref.number);
+    auto* list = owner != nullptr ? owner->getModifierList() : nullptr;
+    std::vector<te::Modifier*> result;
+    if (list != nullptr) for (auto* m : list->getModifiers()) result.push_back (m);
+    return result;
+}
+
+std::vector<te::Modifier*> Project::modulators() const
+{
+    auto result = modulatorsOn ({ Kind::master });
+
+    for (auto* t : tracks())
+        if (auto* list = t->getModifierList())
+            for (auto* m : list->getModifiers()) result.push_back (m);
+
+    return result;
+}
+
+te::Modifier* Project::modulator (int number) const
+{
+    for (auto* m : modulators())
+        if (numberOf (m->state) == number) return m;
+
+    return nullptr;
+}
+
+te::AutomatableEditItem* Project::parameterOwner (Ref ref) const
+{
+    if (ref.kind == Kind::device) return device (ref.number);
+    if (ref.kind == Kind::modulator) return modulator (ref.number);
     return nullptr;
 }
 

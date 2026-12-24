@@ -3,6 +3,7 @@
 #include "commands/Values.h"
 #include "devices/Catalog.h"
 #include "library/PresetWords.h"
+#include "modulation/Modulator.h"
 #include "notation/Pitch.h"
 #include "sampled/Packs.h"
 #include <cmath>
@@ -151,14 +152,53 @@ std::vector<std::string> problemsOf (const Preset& p)
         devices[names[i]] = std::move (device);
     }
 
+    std::map<std::string, std::span<const dsp::ParameterInfo>> tables;
+    for (auto& [name, device] : devices) tables[name] = device->parameters();
+    for (auto& macro : p.macros) tables["macro" + std::to_string (macro.number)] = modulation::infoFor (modulation::Type::macro).parameters;
+    for (auto& m : p.modulators)
+    {
+        tables[m.name] = modulation::findType (m.type)->parameters;
+        settings[m.name] = &m.settings;
+    }
+
+    /** Null, after noting it, if it isn't there or stands still. */
+    const auto moved = [&] (const std::string& part, const std::string& setting, const std::string& what) -> const dsp::ParameterInfo*
+    {
+        const auto& table = tables.at (part);
+        const auto info = std::ranges::find (table, setting, &dsp::ParameterInfo::id);
+        if (info == table.end()) problems.push_back (what + ", which doesn't exist");
+        else if (! info->automatable) problems.push_back (what + ", which can't be moved");
+        return info != table.end() && info->automatable ? &*info : nullptr;
+    };
+
+    for (auto& m : p.modulators)
+        for (auto& [setting, value] : m.settings)
+        {
+            if (setting == "name") continue;
+            if (setting == "curve")  { if (const auto cycle = modulation::parseCycle (value); ! cycle) problems.push_back (m.name + "." + cycle.error().message); continue; }
+            if (setting == "values") { if (const auto steps = modulation::parseSteps (value); ! steps) problems.push_back (m.name + "." + steps.error().message); continue; }
+
+            if (setting == "route")
+            {
+                const auto target = juce::String::fromUTF8 (value.c_str()).upToFirstOccurrenceOf (" ", false, false);
+                const auto part = target.upToFirstOccurrenceOf (".", false, false).toStdString();
+                moved (part, target.fromFirstOccurrenceOf (".", false, false).toStdString(), m.name + " moves " + target.toStdString());
+                continue;
+            }
+
+            const auto& table = tables.at (m.name);
+            const auto info = std::ranges::find (table, setting, &dsp::ParameterInfo::id);
+            if (info == table.end())                         problems.push_back (m.name + " has no " + setting);
+            else if (auto v = valueOf (*info, value); ! v)   problems.push_back (m.name + "." + v.error().message);
+        }
+
     for (auto& macro : p.macros)
         for (auto& t : macro.targets)
         {
             const auto what = macro.name + " moves " + t.device + "." + t.setting;
-            const auto index = indexOf (*devices.at (t.device), t.setting);
-            if (! index) { problems.push_back (what + ", which doesn't exist"); continue; }
-
-            const auto& info = devices.at (t.device)->parameters()[*index];
+            const auto* found = moved (t.device, t.setting, what);
+            if (found == nullptr) continue;
+            const auto& info = *found;
             const auto from = valueOf (info, t.from), to = valueOf (info, t.to);
             if (! info.choices.empty() || ! from || ! to || *from == *to) { problems.push_back (what + " over a wrong range"); continue; }
 
