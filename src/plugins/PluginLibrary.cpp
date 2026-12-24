@@ -32,7 +32,7 @@ std::string Blocked::explanation() const
     {
         case Reason::crashed:       return "crashed while it was examined";
         case Reason::hung:          return "didn't answer while it was examined";
-        case Reason::unusable:      return "could not be loaded; it may be damaged or made for another system";
+        case Reason::unusable:      return "could not be loaded; it may be damaged or made for another system" + (detail.isEmpty() ? std::string() : " (" + detail.toStdString() + ")");
         case Reason::crashedHere:   return "crashed this program while it was loaded";
     }
 
@@ -181,7 +181,7 @@ std::vector<Blocked> PluginLibrary::blocked() const
     const std::scoped_lock hold (mutex);
     std::vector<Blocked> list;
     for (auto& [key, f] : files)
-        if (f.problem) list.push_back ({ nameOfFile (f.file), f.file, f.format, *f.problem, f.when });
+        if (f.problem) list.push_back ({ nameOfFile (f.file), f.file, f.format, *f.problem, f.when, f.detail });
     for (auto& [id, r] : refused) list.push_back ({ r.plugin.name, r.plugin.fileOrIdentifier, r.plugin.pluginFormatName, Blocked::Reason::crashedHere, r.since });
     std::sort (list.begin(), list.end(), [] (auto& a, auto& b) { return a.name.compareIgnoreCase (b.name) < 0; });
     return list;

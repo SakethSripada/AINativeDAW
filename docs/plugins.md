@@ -38,7 +38,7 @@ Folders are the usual ones of each format, those in `CLAP_PATH`, `LV2_PATH` and 
 `read('plugins.blocked')` and the browser list them with the reason:
 
 - it crashed or did not answer while it was examined;
-- nothing in it could be loaded, for example because it is made for another system;
+- nothing in it could be loaded, for example because it is made for another system. For CLAP this comes with what the system says;
 - it took the program down while a song loaded it. The next start opens the song without it.
 
 `plugin.retry('name')` examines one again, and so does the search once its file has changed.

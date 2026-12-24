@@ -55,6 +55,7 @@ void PluginLibrary::read()
             Examined f { e->getStringAttribute ("path"), e->getStringAttribute ("format"), e->getStringAttribute ("stamp").getLargeIntValue(), {},
                          juce::Time (e->getStringAttribute ("when").getLargeIntValue()), juce::StringArray::fromLines (e->getStringAttribute ("plugins")) };
             if (const int reason = reasonIds().indexOf (e->getStringAttribute ("problem")); reason >= 0) f.problem = (Blocked::Reason) reason;
+            f.detail = e->getStringAttribute ("detail");
             f.plugins.removeEmptyStrings();
             files[keyOf (f)] = f;
         }
@@ -80,6 +81,7 @@ void PluginLibrary::write()
         e->setAttribute ("stamp", juce::String (f.stamp));
         e->setAttribute ("when", juce::String (f.when.toMilliseconds()));
         if (f.problem) e->setAttribute ("problem", reasonIds()[(int) *f.problem]);
+        if (f.detail.isNotEmpty()) e->setAttribute ("detail", f.detail);
         if (! f.plugins.isEmpty()) e->setAttribute ("plugins", f.plugins.joinIntoString ("\n"));
     }
 

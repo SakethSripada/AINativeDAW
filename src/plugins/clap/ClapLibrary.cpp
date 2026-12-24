@@ -6,6 +6,14 @@
  #include <CoreFoundation/CoreFoundation.h>
 #endif
 
+#if JUCE_WINDOWS
+ #define WIN32_LEAN_AND_MEAN
+ #define NOMINMAX
+ #include <windows.h>
+#else
+ #include <dlfcn.h>
+#endif
+
 namespace daw::plugins::clap
 {
 namespace
@@ -14,6 +22,7 @@ namespace
 juce::File codeOf (const juce::File& file)
 {
    #if JUCE_MAC
+    if (! file.isDirectory()) return file;
     const auto path = file.getFullPathName();
     if (auto url = CFURLCreateFromFileSystemRepresentation (nullptr, (const UInt8*) path.toRawUTF8(), (CFIndex) path.getNumBytesAsUTF8(), true))
     {
@@ -38,6 +47,19 @@ juce::File codeOf (const juce::File& file)
 
     return file;
 }
+
+/** The system's own words for why a library could not be opened just now. */
+juce::String systemError()
+{
+   #if JUCE_WINDOWS
+    wchar_t text[512] {};
+    FormatMessageW (FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, GetLastError(), 0, text, 512, nullptr);
+    return juce::String (text).trim();
+   #else
+    const auto* text = dlerror();
+    return text != nullptr ? juce::String (juce::CharPointer_UTF8 (text)).trim() : juce::String();
+   #endif
+}
 }
 
 std::shared_ptr<ClapLibrary> ClapLibrary::open (const juce::File& file, juce::String& error)
@@ -52,9 +74,16 @@ std::shared_ptr<ClapLibrary> ClapLibrary::open (const juce::File& file, juce::St
     const std::shared_ptr<ClapLibrary> library (new ClapLibrary());
     const auto code = codeOf (file);
 
-    if (! code.existsAsFile() || ! library->library.open (code.getFullPathName()))
+    if (! code.existsAsFile())
     {
-        error = file.getFileName() + (file.exists() ? " could not be loaded; it may be made for another system" : " is not there any more");
+        error = file.getFileName() + (file.exists() ? " has no program for this system in it" : " is not there any more");
+        return {};
+    }
+
+    if (! library->library.open (code.getFullPathName()))
+    {
+        const auto reason = systemError();
+        error = file.getFileName() + " could not be loaded" + (reason.isEmpty() ? juce::String ("; it may be made for another system") : ": " + reason);
         return {};
     }
 

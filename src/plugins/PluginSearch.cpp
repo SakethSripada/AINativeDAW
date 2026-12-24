@@ -194,6 +194,8 @@ ScanResult PluginLibrary::search (const ScanOptions& options, const juce::FileSe
         else if (answer.outcome == Examiner::Outcome::hung)     now.problem = Blocked::Reason::hung;
         else if (answer.found.empty() && now.format != "LV2")   now.problem = Blocked::Reason::unusable;
 
+        if (now.problem) now.detail = answer.detail;
+
         for (auto& d : answer.found) now.plugins.addIfNotAlreadyThere (d.createIdentifierString());
         for (auto& d : typesBefore) if (! now.plugins.contains (d.createIdentifierString())) known.removeType (d);
 
