@@ -199,8 +199,8 @@ TEST_CASE ("views work on a project with nothing in it", "[ui][shell]")
         ui.view->paintEntireComponent (g, true);
     }
 
-    REQUIRE (ui.session.run ("a = track.add('A'); device.add(a, 'wavetable')", {}));
+    REQUIRE (ui.session.run ("sound.add('Glass Bell')", {}));
     ui.view->perform (Action::newPattern);
-    CHECK (ui.view->state().target().added);            // offered, and made by its first note
-    CHECK (ui.view->state().scene.patternList().empty());
+    CHECK (ui.view->state().target().added.has_value());
+    CHECK (ui.view->state().scene.patternList().empty());           // until the first note
 }

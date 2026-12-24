@@ -154,14 +154,5 @@ struct LibraryFixture : UiFixture
         INFO ((done ? std::string() : done.error().message));
         REQUIRE (done);
     }
-
-    /** All of a project but what differs between any two. */
-    static juce::String textOf (LibraryFixture& f)
-    {
-        auto copy = f.session.project().edit().state.createCopy();
-        copy.removeChild (copy.getChildWithName (ids::project), nullptr);
-        for (auto& id : { te::IDs::lastSignificantChange, te::IDs::projectID, te::IDs::creationTime }) copy.removeProperty (id, nullptr);
-        return copy.toXmlString();
-    }
 };
 }

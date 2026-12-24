@@ -47,13 +47,14 @@ EditorTarget Workspace::targetOn (int track) const
 
 View Workspace::viewFor (int track) const
 {
+    if (isDrums (session.project(), track)) return View::steps;
     const auto* t = session.project().track (track);
 
     switch (t != nullptr ? commands::kindOf (session.project(), *t) : commands::TrackKind::empty)
     {
-        case commands::TrackKind::drums:    return View::steps;
         case commands::TrackKind::melodic:
         case commands::TrackKind::audio:    return View::notes;
+        case commands::TrackKind::drums:
         case commands::TrackKind::group:
         case commands::TrackKind::returns:
         case commands::TrackKind::empty:    break;

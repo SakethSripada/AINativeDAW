@@ -53,7 +53,7 @@ TEST_CASE ("adding a sound: it is chosen, heard, added, selected and open, in on
     CHECK (f.session.revision() == revision);
 
     const auto name = picker.sounds().chosen()->name;
-    const auto before = LibraryFixture::textOf (f);
+    const auto before = f.content();
     CHECK (picker.sounds().box().keyPressed (enter));
     CHECK (f.view->picker() == nullptr);
     CHECK_FALSE (f.player.isPlaying());
@@ -68,7 +68,7 @@ TEST_CASE ("adding a sound: it is chosen, heard, added, selected and open, in on
     CHECK (f.state.lastPlace == "bass");
 
     REQUIRE (f.session.undo());
-    CHECK (LibraryFixture::textOf (f) == before);
+    CHECK (f.content() == before);
 }
 
 TEST_CASE ("the plus button asks for a sound, and what is chosen goes below the current track", "[ui][picker]")

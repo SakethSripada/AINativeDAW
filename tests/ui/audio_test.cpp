@@ -208,7 +208,7 @@ TEST_CASE_METHOD (Song, "keys zoom the audio editor and Escape takes its drag ba
     CHECK_FALSE (notes.stepBack());
 }
 
-TEST_CASE_METHOD (Song, "a selected audio clip opens in place of the notes", "[ui][audio]")
+TEST_CASE_METHOD (Song, "a recording opens in place of the notes", "[ui][audio]")
 {
     view->views().open (View::notes);
     auto& notes = dynamic_cast<NotesView&> (*view->views().pane (View::notes));
@@ -237,6 +237,8 @@ TEST_CASE_METHOD (Song, "a selected audio clip opens in place of the notes", "[u
     CHECK (gain.getValue() < -0.5);
     CHECK (juce::Decibels::gainToDecibels (clip().audio->gain) == Approx (gain.getValue()).margin (0.06));
 
+    click (canvas(), body (5 * bar));
+    CHECK (audio.isVisible());                          // it is still the clip that its track plays
     view->state().selectTrack (2);
     CHECK_FALSE (audio.isVisible());
 }

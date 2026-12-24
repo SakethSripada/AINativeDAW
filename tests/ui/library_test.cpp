@@ -151,14 +151,14 @@ TEST_CASE ("every line of the keyboard lands on something that can be chosen", "
 TEST_CASE ("choosing a sound plays it without a trace in the project", "[ui][library]")
 {
     LibraryFixture f;
-    const auto before = LibraryFixture::textOf (f);
+    const auto before = f.content();
     const auto revision = f.session.revision();
     f.library().searchFor ("Glass Bell");
     REQUIRE (f.library().sounds().chooseFirst());
     CHECK (f.player.isPlaying());
     f.player.finishLoading();
     CHECK (f.session.revision() == revision);
-    CHECK (LibraryFixture::textOf (f) == before);
+    CHECK (f.content() == before);
 
     // One click on another replaces it, and a folder stops it.
     f.library().show (Page::samples);
@@ -276,9 +276,9 @@ TEST_CASE ("nothing in the library takes something away by Enter or a double cli
     {
         INFO (name);
         f.library().searchFor (name);
-        const auto before = LibraryFixture::textOf (f);
+        const auto before = f.content();
         REQUIRE (list.chooseFirst());
-        CHECK (LibraryFixture::textOf (f) == before);               // a click only plays it
+        CHECK (f.content() == before);               // a click only plays it
 
         for (bool isEnter : { true, false })
         {
@@ -287,11 +287,11 @@ TEST_CASE ("nothing in the library takes something away by Enter or a double cli
             else f.list().getListBoxModel()->listBoxItemDoubleClicked (row, f.event (f.list(), { 40, 4 }, { 40, 4 }, juce::ModifierKeys::leftButtonModifier, 2));
             INFO (f.said);
             CHECK (f.said.isEmpty());
-            CHECK (LibraryFixture::textOf (f) != before);
+            CHECK (f.content() != before);
             CHECK (f.instruments (1) == std::vector<std::string> { "wavetable" });
             CHECK (f.clipsOn (1) == 1);
             f.view->perform (Action::undo);
-            CHECK (LibraryFixture::textOf (f) == before);
+            CHECK (f.content() == before);
         }
     }
 }

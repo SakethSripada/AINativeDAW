@@ -65,7 +65,7 @@ public:
     void open (const Destination&, bool toFront = true);
 
     /** Goes to what a step has just added: a track or clip in the editor for it, an effect in its chain. If not `toFront`
-        it is selected, and seen where a view for it is open. */
+        it is selected, and seen where a view for it is open. That is all for a sound that took the place of another. */
     void openAdded (const std::vector<commands::Change>&, bool toFront = true);
 
     /** Shows a place if its view is open anyway. Nothing comes to the front and nothing is selected. */

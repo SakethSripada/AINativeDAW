@@ -33,15 +33,6 @@ struct Opened : UiFixture
     NotesView& roll()                       { return dynamic_cast<NotesView&> (*view->views().pane (View::notes)); }
     StepsCanvas& steps()                    { return dynamic_cast<StepsView&> (*view->views().pane (View::steps)).rows(); }
 
-    /** The project without the counters of its names, which are never used again, and the loop of the transport. */
-    std::string text()
-    {
-        auto copy = session.project().edit().state.createCopy();
-        copy.removeChild (copy.getChildWithName (ids::project), nullptr);
-        copy.removeChild (copy.getChildWithName (te::IDs::TRANSPORT), nullptr);
-        return copy.toXmlString().toStdString();
-    }
-
     /** As every way of adding does it. */
     void add (const juce::String& script)
     {
@@ -123,13 +114,13 @@ TEST_CASE ("a file that is added is shown as what it is, and heard without a cli
 TEST_CASE ("undo after adding gives the exact state before", "[ui][open]")
 {
     Opened f ("k = track.add('Keys'); device.add(k, 'wavetable'); clip.add(k, at=1, len=4bar, notes='C4@1')");
-    const auto before = f.text();
+    const auto before = f.content();
     const auto shown = f.target();
     f.add ("sound.add('Glass Bell', after=t1)");
     REQUIRE (f.state().selection.track() == 2);
 
     f.state().undo();
-    CHECK (f.text() == before);
+    CHECK (f.content() == before);
     CHECK (f.state().selection.track() == 1);
     CHECK (f.target() == shown);
 
