@@ -53,28 +53,32 @@ TEST_CASE_METHOD (Fixture, "a scan survives plugins that crash, hang or are dama
     put ("hang.clap");
     REQUIRE (folder.getChildFile ("noise.clap").replaceWithText ("this is not a program"));
     REQUIRE (folder.getChildFile ("empty.vst3").createDirectory());
+    REQUIRE (folder.getChildFile ("other.vst3/Contents/sparc-win").createDirectory());
+    REQUIRE (folder.getChildFile ("words.vst3").replaceWithText ("this is not a program"));
 
     const auto start = juce::Time::getMillisecondCounter();
     const auto found = scan ({ .limit = std::chrono::seconds (2) });
     CHECK (juce::Time::getMillisecondCounter() - start < 6000);         // only the one that hangs is waited for
     CHECK (names() == juce::StringArray { "Test Echo", "Test Tone" });
     CHECK (found.added.size() == 2);
-    CHECK (found.blocked.size() == 5);
+    CHECK (found.blocked.size() == 7);
 
     std::map<juce::String, Blocked::Reason> reasons;
     for (auto& b : library.blocked()) reasons[b.name] = b.reason;
-    CHECK (reasons.size() == 5);
+    CHECK (reasons.size() == 7);
     CHECK ((int) reasons["crash"] == (int) Blocked::Reason::crashed);
     CHECK ((int) reasons["hang"] == (int) Blocked::Reason::hung);
     CHECK ((int) reasons["fussy"] == (int) Blocked::Reason::unusable);
     CHECK ((int) reasons["noise"] == (int) Blocked::Reason::unusable);
     CHECK ((int) reasons["empty"] == (int) Blocked::Reason::unusable);
 
-    // With what the system says about it, which differs from one to the next.
+    // Each says why. The words of the system differ from one to the next.
     for (auto& b : library.blocked())
     {
-        UNSCOPED_INFO (b.name << ": " << b.explanation());
-        if (b.name == "noise" || b.name == "fussy") CHECK (b.detail.isNotEmpty());
+        INFO (b.name << ": " << b.explanation());
+        if (b.reason == Blocked::Reason::unusable) CHECK (b.detail.isNotEmpty());
+        if (b.name == "empty") CHECK (b.detail == "there is no program in it");
+        if (b.name == "other") CHECK (b.detail.startsWith ("it is made for sparc-win and not for this system, "));
     }
 
     SECTION ("nothing is examined twice until its file changes")
@@ -92,14 +96,14 @@ TEST_CASE_METHOD (Fixture, "a scan survives plugins that crash, hang or are dama
         put ("mended.clap");
         CHECK_FALSE (library.unblock ("e"));                    // could be several
         CHECK (library.unblock ("fussy"));
-        CHECK (library.blocked().size() == 4);
+        CHECK (library.blocked().size() == 6);
         CHECK (scan ({ .limit = std::chrono::seconds (2) }).blocked == juce::StringArray { "fussy" });
     }
 
     SECTION ("everything is remembered for the next start")
     {
         PluginLibrary other (*engine);
-        CHECK (other.blocked().size() == 5);
+        CHECK (other.blocked().size() == 7);
         CHECK (other.installed().size() == 2);
     }
 }

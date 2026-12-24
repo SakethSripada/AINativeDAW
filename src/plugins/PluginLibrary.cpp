@@ -1,5 +1,6 @@
 #include "PluginLibrary.h"
 #include "LoadGuard.h"
+#include "PluginCode.h"
 #include "PluginFormats.h"
 #include "clap/ClapFormat.h"
 #include "scan/ScanProcess.h"
@@ -32,7 +33,7 @@ std::string Blocked::explanation() const
     {
         case Reason::crashed:       return "crashed while it was examined";
         case Reason::hung:          return "didn't answer while it was examined";
-        case Reason::unusable:      return "could not be loaded; it may be damaged or made for another system" + (detail.isEmpty() ? std::string() : " (" + detail.toStdString() + ")");
+        case Reason::unusable:      return "could not be loaded" + (detail.isEmpty() ? "; it may be damaged or made for another system" : ": " + detail.toStdString());
         case Reason::crashedHere:   return "crashed this program while it was loaded";
     }
 
@@ -317,6 +318,11 @@ std::unique_ptr<juce::AudioPluginInstance> PluginLibrary::create (const juce::Pl
             }
 
     auto made = formats.createPluginInstance (d, sampleRate, blockSize, error);
+    // JUCE only says that it couldn't.
+    if (made == nullptr && d.pluginFormatName == "VST3")
+        for (auto* format : formats.getFormats())
+            if (format->getName() == d.pluginFormatName) error = whyNothingIn (*format, d.fileOrIdentifier);
+
     if (made == nullptr || d.pluginFormatName != "LV2") return made;
 
     // If a plugin describes its channels wrongly, JUCE leaves some of them unconnected, and it crashes with the first block.
