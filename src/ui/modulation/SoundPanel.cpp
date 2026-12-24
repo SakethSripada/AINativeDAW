@@ -39,7 +39,7 @@ void MacroKnob::refresh()
     knob.setArcColor (device.color());
     if (const auto* m = device.modulator(); m != nullptr && knob.spec().name != m->getName())
     {
-        chip.setName (m->getName());
+        chip.setLabel (m->getName());
         knob.rename (m->getName());
     }
 }

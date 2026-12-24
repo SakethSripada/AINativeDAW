@@ -28,8 +28,6 @@
 
     Everything is drawn by JUCE's software renderer into an image, as on Linux. Times on a
     screen also have the copying of that image, which isn't measured here. */
-// JUCE runs a message loop once or not at all, but slices and samples arrive as messages.
-namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoPendingMessages); }
 #include "ShellShots.h"
 #include "SizeShots.h"
 #include "SoundShots.h"
@@ -416,7 +414,7 @@ int saveDeviceShots (UiFixture& ui, const juce::File& folder)
             panel->refresh();
             frame.refresh();
             juce::Thread::sleep (2);
-            while (juce::detail::dispatchNextMessageOnSystemQueue (true)) {}
+            handlePendingMessages();
         }
         save (view.editors(), folder.getChildFile ("device-" + id + ".png"));
         save (view.editors(), folder.getChildFile ("device-" + id + "-small.png"), 1.0f);
@@ -632,7 +630,7 @@ automation.set(master.vol, '1=0dB 53=0dB~.3 57=-60dB'))", {}); ! done) { std::ce
         for (int i = 0; i < 20; ++i)
         {
             juce::Thread::sleep (5);
-            while (juce::detail::dispatchNextMessageOnSystemQueue (true)) {}
+            handlePendingMessages();
         }
     });
     return panels.saveAll() ? 0 : 1;

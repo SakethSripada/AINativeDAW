@@ -1,7 +1,7 @@
 #include "Studio.h"
 #include "commands/ProjectFiles.h"
 #include "model/ClipTakes.h"
-#include <catch2/matchers/catch_matchers_vector.hpp>
+#include <catch2/matchers/catch_matchers_templated.hpp>
 
 using namespace daw;
 using Catch::Approx;
@@ -44,7 +44,22 @@ struct Studio : test::Studio
     }
 };
 
-auto heardAt (std::vector<double> beats)       { return Catch::Matchers::Approx (beats).margin (0.06); }
+/** The library's own matcher for lists only refers to what it compares with, which is gone too early here. */
+struct HeardAt : Catch::Matchers::MatcherGenericBase
+{
+    explicit HeardAt (std::vector<double> b) : beats (std::move (b)) {}
+
+    bool match (const std::vector<double>& found) const
+    {
+        return std::ranges::equal (found, beats, [] (double a, double b) { return std::abs (a - b) < 0.06; });
+    }
+
+    std::string describe() const override       { return "is heard at " + Catch::StringMaker<std::vector<double>>::convert (beats); }
+
+    std::vector<double> beats;
+};
+
+HeardAt heardAt (std::vector<double> beats)     { return HeardAt (std::move (beats)); }
 const auto isNear = [] (double value) { return Approx (value).margin (0.06); };
 }
 

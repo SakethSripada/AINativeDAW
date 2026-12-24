@@ -1,5 +1,6 @@
 #include "dsp/core/MusicalScale.h"
 #include <catch2/catch_test_macros.hpp>
+#include <algorithm>
 #include <set>
 
 using namespace daw::dsp;

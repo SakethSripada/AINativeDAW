@@ -240,7 +240,10 @@ TEST_CASE ("the pitch shifter spreads its work", "[dsp][grain]")
     for (const double sampleRate : { 48000.0, 96000.0, 192000.0 })
     {
         const auto input = noise (0.5f, (std::size_t) (0.3 * sampleRate));
-        std::vector<double> times (input.size(), 1.0);
+
+        // A few samples at a time, as the clocks of some systems don't tell shorter times apart.
+        constexpr std::size_t together = 16;
+        std::vector<double> times (input.size() / together, 1.0);
 
         // The least of several runs is what the work takes, whatever else the computer does.
         for (int run = 0; run < 9; ++run)
@@ -249,17 +252,17 @@ TEST_CASE ("the pitch shifter spreads its work", "[dsp][grain]")
             shifter.prepare (sampleRate);
             shifter.setSemitones (-5);
 
-            for (std::size_t i = 0; i < input.size(); ++i)
+            for (std::size_t i = 0; i < times.size(); ++i)
             {
                 const auto start = std::chrono::steady_clock::now();
-                shifter.process (input.left[i], input.right[i]);
+                for (std::size_t n = i * together; n < (i + 1) * together; ++n) shifter.process (input.left[n], input.right[n]);
                 times[i] = std::min (times[i], std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count());
             }
         }
 
         std::sort (times.begin(), times.end());
         INFO (sampleRate << ": usually " << times[times.size() / 2] * 1.0e6 << " us, at most " << times.back() * 1.0e6 << " us");
-        CHECK (times.back() < 60 * times[times.size() / 2]);
+        CHECK (times.back() < 50 * times[times.size() / 2]);        // a whole search takes about 100 times as long
     }
 }
 

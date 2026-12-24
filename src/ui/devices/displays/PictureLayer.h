@@ -27,7 +27,7 @@ public:
         {
             scale = grid.scale();
             isStale = false;
-            picture = ImageCache::blank (width, height, isOpaque);
+            picture = ImageCache::blank (g, width, height, isOpaque);
             juce::Graphics into (picture);
             into.addTransform (juce::AffineTransform::scale (scale));
             draw (into);

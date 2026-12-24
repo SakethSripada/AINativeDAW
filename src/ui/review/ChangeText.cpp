@@ -142,6 +142,7 @@ juce::StringArray ChangeText::describe (const std::vector<Change>& changes) cons
 
             case Kind::song:
             case Kind::master:
+            case Kind::modulator:
                 break;
         }
 

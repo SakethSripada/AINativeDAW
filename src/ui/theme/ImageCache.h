@@ -44,9 +44,9 @@ public:
     juce::int64 pixels() const              { return kept; }
     void clear()                            { entries.clear(); kept = 0; }      // when the theme changes
 
-    /** An empty picture of a type that can be copied to the screen without a conversion. One that is opaque all over
+    /** An empty picture of the type that these graphics can copy without a conversion. One that is opaque all over
         is copied much faster, which counts for large ones. */
-    static juce::Image blank (int width, int height, bool isOpaque = false);
+    static juce::Image blank (juce::Graphics&, int width, int height, bool isOpaque = false);
 
 private:
     struct Hash { std::size_t operator() (const Key&) const; };
@@ -76,7 +76,7 @@ void drawCached (juce::Graphics& g, const PixelGrid& grid, ImageCache::Kind kind
 
     const auto& parts = ImageCache::get().find ({ kind, width, height, grid.scale(), look }, [&]
     {
-        auto image = ImageCache::blank (width, height, isOpaque);
+        auto image = ImageCache::blank (g, width, height, isOpaque);
         juce::Graphics inner (image);
         inner.addTransform (juce::AffineTransform::scale (grid.scale()));
         draw (inner, place.withZeroOrigin());
