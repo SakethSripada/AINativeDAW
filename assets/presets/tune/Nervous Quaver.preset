@@ -1,0 +1,10 @@
+device = tune
+category = voice tune
+character = tense digital
+tags = vocal rage vibrato hyperpop
+
+retune = 0ms
+vibrato = 95ct
+vibratoRate = 7.5Hz
+vibratoDelay = 0ms
+output = 0.2dB

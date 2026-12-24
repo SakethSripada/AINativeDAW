@@ -1,0 +1,16 @@
+device = harmony
+category = voice harmony
+character = digital hard wide
+tags = vocal talk machine hyperpop
+
+retune = 0ms
+loosen = 0%
+voice1.interval = 2
+voice1.level = -4dB
+voice1.pan = -80%
+voice1.delay = 0ms
+voice2.interval = 4
+voice2.level = -4dB
+voice2.pan = 80%
+voice2.delay = 0ms
+output = -1.2dB

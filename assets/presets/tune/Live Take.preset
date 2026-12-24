@@ -1,0 +1,9 @@
+device = tune
+category = voice tune
+character = clean
+tags = vocal monitoring recording low latency
+
+engine = Live
+retune = 15ms
+amount = 90%
+output = 0.1dB

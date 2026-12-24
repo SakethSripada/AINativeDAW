@@ -1,0 +1,46 @@
+chain
+category = mix vocal
+character = hard dirty
+tags = vocal aggressive rap rage
+macro1 = Bite: eq.b3.gain -7dB..10dB
+macro2 = Slap: delay.mix 0%..30%
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 140Hz
+b2.on = On
+b2.freq = 500Hz
+b2.gain = -5dB
+b2.q = 1
+b3.on = On
+b3.freq = 2.2kHz
+b3.gain = 5dB
+b3.q = 0.8
+
+[compressor]
+threshold = -36dB
+ratio = 10:1
+attack = 0.5ms
+release = 40ms
+makeup = 10dB
+style = Punch
+
+[saturator]
+curve = Clip
+drive = 17dB
+lowLimit = 180Hz
+mix = 65%
+
+[deesser]
+threshold = -16dB
+range = 10dB
+
+[delay]
+leftNote = 1/16
+rightNote = 1/16
+feedback = 8%
+highCut = 3kHz
+lowCut = 500Hz
+mix = 10%
+output = 9.5dB

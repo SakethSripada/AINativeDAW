@@ -1,0 +1,46 @@
+chain
+category = mix vocal
+character = airy long wide
+tags = vocal ambient cloud ethereal
+macro1 = Space: reverb.mix 15%..80%
+macro2 = Shimmer: modulation.mix 0%..60%
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 180Hz
+b2.on = On
+b2.freq = 350Hz
+b2.gain = -4dB
+b2.q = 0.9
+b3.on = On
+b3.type = High shelf
+b3.freq = 7kHz
+b3.gain = 7dB
+
+[compressor]
+threshold = -28dB
+ratio = 3:1
+attack = 10ms
+release = 150ms
+makeup = 5dB
+
+[modulation]
+type = Dimension
+mix = 35%
+
+[delay]
+leftNote = 1/4
+rightNote = 1/4D
+feedback = 45%
+highCut = 5kHz
+lowCut = 400Hz
+mix = 24%
+
+[reverb]
+mode = Ambient
+decay = 5s
+predelay = 50ms
+lowCut = 350Hz
+mix = 42%
+output = 11.9dB

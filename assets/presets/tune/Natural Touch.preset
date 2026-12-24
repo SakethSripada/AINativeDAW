@@ -1,0 +1,9 @@
+device = tune
+category = voice tune
+character = clean soft
+tags = vocal transparent correction gentle
+
+retune = 90ms
+amount = 85%
+humanise = 60%
+flex = 10ct

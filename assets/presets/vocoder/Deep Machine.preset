@@ -1,0 +1,12 @@
+device = vocoder
+category = voice vocoder
+character = deep dark
+tags = vocal low monster
+
+octave = -1
+shift = -5st
+wave = Square
+idle = Root
+bands = 24
+consonants = 20%
+output = 3.9dB

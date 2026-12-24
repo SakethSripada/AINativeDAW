@@ -1,0 +1,8 @@
+device = tune
+category = voice tune
+character = digital
+tags = vocal rap trap plugg
+
+retune = 12ms
+formant = -1.5st
+output = 0.4dB

@@ -1,0 +1,10 @@
+device = vocoder
+category = voice vocoder
+character = wide vintage
+tags = vocal chord funk electro
+
+bands = 20
+detune = 22ct
+release = 90ms
+consonants = 40%
+output = -0.4dB

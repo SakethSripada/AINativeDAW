@@ -1,0 +1,12 @@
+device = vocoder
+category = voice vocoder
+character = dark lofi
+tags = vocal muffled low
+
+bands = 12
+whiten = 0%
+high = 3000Hz
+consonants = 0%
+idle = Fifth
+detune = 4ct
+output = 3.8dB

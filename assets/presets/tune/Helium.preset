@@ -1,0 +1,9 @@
+device = tune
+category = voice tune
+character = thin
+tags = vocal chipmunk high hyperpop
+
+retune = 5ms
+transpose = 7st
+formant = 4st
+output = -0.2dB

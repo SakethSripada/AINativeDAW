@@ -1,0 +1,49 @@
+chain
+category = mix vocal
+character = wide soft dark
+tags = vocal background pads harmony
+macro1 = Depth: eq.b3.freq 9kHz..2.5kHz
+macro2 = Space: reverb.mix 10%..75%
+
+[harmony]
+loosen = 70%
+consonants = 10%
+retune = 100ms
+lead = -8dB
+voice1.level = -5dB
+voice1.pan = -85%
+voice2.level = -5dB
+voice2.pan = 85%
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 250Hz
+b2.on = On
+b2.freq = 2.8kHz
+b2.gain = -5dB
+b2.q = 0.7
+b3.on = On
+b3.type = High cut
+b3.freq = 7kHz
+
+[compressor]
+threshold = -30dB
+ratio = 4:1
+attack = 15ms
+release = 200ms
+makeup = 5dB
+style = Glue
+
+[modulation]
+type = Chorus
+rate = 0.4Hz
+depth = 35%
+mix = 30%
+
+[reverb]
+mode = Hall
+decay = 3.6s
+lowCut = 300Hz
+mix = 44%
+output = 7.7dB

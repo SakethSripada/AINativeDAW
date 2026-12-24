@@ -84,7 +84,21 @@ TEST_CASE ("factory basses, leads and brass pass the gates", "[presets][gates]")
 TEST_CASE ("factory plucks, bells and keys pass the gates", "[presets][gates]")             { checkFactory ({ "pluck", "bell", "keys", "chords" }); }
 TEST_CASE ("factory pads, textures and effect sounds pass the gates", "[presets][gates]")   { checkFactory ({ "pad", "strings", "texture", "film", "fx" }); }
 TEST_CASE ("factory drums pass the gates", "[presets][gates]")                              { checkFactory ({ "drum" }); }
-TEST_CASE ("factory effects pass the gates", "[presets][gates]")                            { checkFactory ({ "mix", "tone", "dynamics", "drive", "space", "echo", "motion", "modulation", "stereo" }); }
+TEST_CASE ("factory effects pass the gates", "[presets][gates]")                            { checkFactory ({ "mix", "voice", "tone", "dynamics", "drive", "space", "echo", "motion", "modulation", "stereo" }); }
+
+TEST_CASE ("the chain for singers who hear themselves is quick and cheap", "[presets][vocal]")
+{
+    const auto& list = presets::all();
+    const auto found = std::ranges::find (list, "Hear Yourself", &presets::Preset::name);
+    REQUIRE (found != list.end());
+    auto sound = commands::PresetSound::create (*found);
+    REQUIRE (sound);
+    const double ms = 1000.0 * sound->latencySamples() / commands::PresetSound::sampleRate;
+    (void) sound->process ({ std::vector<float> (480000, 0.1f), std::vector<float> (480000, 0.1f) });
+    INFO (ms << " ms, " << sound->cost() * 100 << " % of a core");
+    CHECK (ms < 15.0);
+    CHECK (sound->cost() < 0.10);               // about 2 % when nothing else runs
+}
 
 TEST_CASE ("no preset is without a category that the gates look at", "[presets][gates]")
 {

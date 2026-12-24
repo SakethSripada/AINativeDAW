@@ -1,0 +1,38 @@
+chain
+category = mix vocal
+character = clean
+tags = vocal live monitoring recording headphones low latency
+macro1 = Snap: tune.retune 80ms..0ms
+macro2 = Room: reverb.mix 0%..35%
+
+[tune]
+engine = Live
+range = Middle Voice
+retune = 12ms
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 100Hz
+b2.on = On
+b2.freq = 300Hz
+b2.gain = -2dB
+b2.q = 1
+b3.on = On
+b3.type = High shelf
+b3.freq = 9kHz
+b3.gain = 3dB
+
+[compressor]
+threshold = -24dB
+ratio = 3:1
+attack = 5ms
+release = 100ms
+makeup = 4dB
+
+[reverb]
+mode = Plate
+decay = 1.5s
+lowCut = 300Hz
+mix = 16%
+output = 4.8dB

@@ -1,0 +1,39 @@
+chain
+category = mix vocal
+character = lofi vintage dirty
+tags = vocal boombap sample loop vinyl
+macro1 = Age: crush.mix 0%..80%
+macro2 = Wobble: modulation.depth 5%..60%
+
+[tune]
+transpose = -2st
+formant = -2st
+retune = 60ms
+amount = 60%
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 220Hz
+b2.on = On
+b2.freq = 1.1kHz
+b2.gain = 3dB
+b2.q = 0.7
+b3.on = On
+b3.type = High cut
+b3.freq = 4.5kHz
+
+[crush]
+rate = 14000Hz
+bits = 10
+mix = 45%
+
+[modulation]
+type = Vibrato
+pulseRate = 0.8Hz
+depth = 18%
+
+[saturator]
+curve = Tape
+drive = 14dB
+output = -1.1dB

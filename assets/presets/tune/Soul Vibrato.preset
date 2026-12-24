@@ -1,0 +1,10 @@
+device = tune
+category = voice tune
+character = soft
+tags = vocal rnb vibrato
+
+retune = 20ms
+vibrato = 45ct
+vibratoRate = 5.6Hz
+vibratoDelay = 250ms
+output = 0.1dB

@@ -1,0 +1,10 @@
+device = vocoder
+category = voice vocoder
+character = warm thick
+tags = vocal talk box chords funk
+
+engine = Mouth
+detune = 16ct
+noise = 2%
+consonants = 30%
+output = -3.4dB

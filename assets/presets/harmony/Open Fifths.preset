@@ -1,0 +1,15 @@
+device = harmony
+category = voice harmony
+character = hollow wide
+tags = vocal dark trap drill
+
+mode = Semitones
+loosen = 15%
+voice1.interval = 7
+voice1.level = -8dB
+voice1.pan = -65%
+voice2.interval = -5
+voice2.level = -7dB
+voice2.pan = 65%
+voice2.formant = -1st
+output = -0.7dB

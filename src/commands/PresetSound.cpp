@@ -302,6 +302,13 @@ double PresetSound::tailSeconds() const
     return seconds;
 }
 
+int PresetSound::latencySamples() const
+{
+    int samples = 0;
+    for (auto& d : devices) samples += d->latencySamples();
+    return samples;
+}
+
 StereoAudio PresetSound::play (const Phrase& phrase, bool withEffects)
 {
     const auto length = (std::size_t) (phrase.seconds * sampleRate);

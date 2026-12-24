@@ -1,0 +1,8 @@
+device = tune
+category = voice tune
+character = bright
+tags = vocal high formant pop
+
+retune = 25ms
+formant = 3st
+output = -0.2dB

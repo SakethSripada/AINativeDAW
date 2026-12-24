@@ -46,6 +46,9 @@ public:
     bool isInstrument() const                           { return devices.front()->isInstrument(); }
     double tailSeconds() const;
 
+    /** By how much its devices delay the sound, in samples. */
+    int latencySamples() const;
+
     /** Sets one device to a value from a preset's text. The device is given as Preset::deviceNames() has it. */
     Status set (const std::string& device, const std::string& setting, const std::string& value);
 

@@ -1,0 +1,10 @@
+device = harmony
+category = voice harmony
+character = clean
+tags = vocal duet thirds
+
+voice1.interval = 2
+voice1.level = -5dB
+voice1.pan = 30%
+voice2.on = Off
+output = -0.6dB

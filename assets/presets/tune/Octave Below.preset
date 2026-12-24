@@ -1,0 +1,10 @@
+device = tune
+category = voice tune
+character = deep thick
+tags = vocal double sub hook
+
+retune = 0ms
+transpose = -12st
+formant = -2st
+mix = 50%
+output = 3.3dB

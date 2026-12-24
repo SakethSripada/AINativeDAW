@@ -1,0 +1,41 @@
+chain
+category = mix vocal
+character = clean warm
+tags = vocal podcast speech voiceover narration
+macro1 = Body: eq.b3.gain -14dB..6dB
+macro2 = Clarity: eq.b4.gain -2dB..7dB
+
+[gate]
+threshold = -50dB
+range = 12dB
+release = 180ms
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 75Hz
+b2.on = On
+b2.freq = 140Hz
+b2.gain = 3dB
+b2.q = 0.9
+b3.on = On
+b3.freq = 450Hz
+b3.gain = -3dB
+b3.q = 1
+b4.on = On
+b4.freq = 4.5kHz
+b4.gain = 3.5dB
+b4.q = 0.7
+
+[deesser]
+threshold = -18dB
+range = 8dB
+
+[compressor]
+threshold = -30dB
+ratio = 3:1
+attack = 8ms
+release = 140ms
+makeup = 6dB
+style = Opto
+output = 3.8dB

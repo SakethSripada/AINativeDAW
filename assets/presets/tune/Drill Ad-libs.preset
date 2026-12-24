@@ -1,0 +1,46 @@
+chain
+category = mix vocal
+character = dark tense wide
+tags = vocal drill adlibs background
+macro1 = Snap: tune.retune 80ms..0ms
+macro2 = Echo: delay.mix 5%..55%
+macro3 = Space: reverb.mix 0%..45%
+
+[tune]
+retune = 0ms
+formant = -2st
+
+[eq]
+b1.on = On
+b1.type = Low cut
+b1.freq = 350Hz
+b2.on = On
+b2.freq = 1.2kHz
+b2.gain = 4dB
+b2.q = 0.9
+b3.on = On
+b3.type = High cut
+b3.freq = 5kHz
+
+[compressor]
+threshold = -34dB
+ratio = 8:1
+attack = 1ms
+release = 45ms
+makeup = 9dB
+
+[delay]
+mode = Ping-pong
+leftNote = 1/8T
+rightNote = 1/8T
+feedback = 45%
+highCut = 2.5kHz
+lowCut = 400Hz
+mix = 34%
+
+[reverb]
+mode = Room
+decay = 0.9s
+lowCut = 300Hz
+mix = 22%
+output = 12.6dB
