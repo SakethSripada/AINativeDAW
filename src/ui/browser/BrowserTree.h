@@ -74,7 +74,7 @@ private:
     library::SoundIndexPtr index = std::make_shared<const library::SoundIndex>();
     std::vector<library::SoundLibrary::Folder> folders;
     PresetShelf shelf;
-    std::vector<juce::PluginDescription> plugins;
+    std::vector<plugins::PluginLibrary::Group> plugins;
     std::vector<juce::File> used;
     int numMissing = 0;
 
@@ -86,6 +86,8 @@ private:
     void addSound (const library::Sound&, int depth);
     void addDevices (bool instruments, int depth, const juce::StringArray& words);
     void addPlugins (int depth, const juce::StringArray& words);
+    void addPlugin (const juce::PluginDescription&, const juce::String& detail, int depth);
+    void addFavorites (int depth);
     void addPreset (const PresetShelf::Entry&, int depth);
     void addPresets();
     void addDirectory (const library::Directory&, const juce::String& id, int depth);

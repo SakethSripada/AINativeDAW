@@ -268,6 +268,7 @@ void Scene::readDevices()
             item.isInstrument = plugin->isSynth();
             item.isActive = bypass != nullptr ? bypass->getCurrentExplicitValue() < 0.5f : plugin->isEnabled();
             item.isBroken = external != nullptr && external->getAudioPluginInstance() == nullptr;
+            item.hasWindow = external != nullptr && ! item.isBroken && external->getAudioPluginInstance()->hasEditor();
             deviceItems[number].push_back (std::move (item));
         }
     };

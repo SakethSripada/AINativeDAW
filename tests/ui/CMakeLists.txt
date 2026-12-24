@@ -1,5 +1,6 @@
 file(GLOB ui_test_sources CONFIGURE_DEPENDS *_test.cpp *.h)
 add_executable(daw_ui_tests ${ui_test_sources}
+    PendingMessages.cpp
     ../../src/app/CollectFiles.cpp
     ../../src/app/Document.cpp
     ../../src/app/SettingsStore.cpp

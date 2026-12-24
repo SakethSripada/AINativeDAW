@@ -9,7 +9,7 @@ namespace daw::ui
 {
 /** Finds sounds, devices and presets, plays them and gives them to the views that they are
     dragged to. */
-class BrowserView final : public Pane, private juce::ListBoxModel, private library::SoundLibrary::Listener, private commands::Session::Listener
+class BrowserView final : public Pane, private juce::ListBoxModel, private library::SoundLibrary::Listener, private commands::Session::Listener, private juce::ChangeListener
 {
 public:
     static constexpr int usualWidth = 232, narrowest = 180, widest = 400;
@@ -111,6 +111,7 @@ private:
     juce::String getNameForRow (int row) override;
 
     void soundsChanged() override;
+    void changeListenerCallback (juce::ChangeBroadcaster*) override;    // what is known about plugins
     void projectChanged (const commands::Step&) override            { readProjectFiles(); }
 };
 }

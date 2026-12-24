@@ -18,8 +18,9 @@ struct Hosted : UiFixture
 {
     Hosted()
     {
-        engine->getPluginManager().knownPluginList.clear();
-        REQUIRE (plugins::scan (*engine, { juce::FileSearchPath (DAW_TEST_PLUGIN_FOLDER), false, true }).isEmpty());
+        auto& library = plugins::PluginLibrary::of (*engine);
+        library.forgetAll();
+        REQUIRE (library.scanNow ({ juce::FileSearchPath (DAW_TEST_PLUGIN_FOLDER), false }).blocked.isEmpty());
         REQUIRE (session.run ("k = track.add('Keys')\ndevice.add(k, 'test plug')", {}));
         view->setSize (1600, 1000);
         view->state().selectTrack (1);

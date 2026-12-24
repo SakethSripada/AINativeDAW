@@ -74,6 +74,7 @@ struct DeviceItem
     juce::String name;
     bool isInstrument = false, isActive = true;
     bool isBroken = false;                                  // a plugin that isn't installed or didn't load
+    bool hasWindow = false;                                 // a plugin that draws one of its own
 };
 
 struct SectionItem

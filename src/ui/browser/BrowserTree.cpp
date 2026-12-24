@@ -51,7 +51,7 @@ void BrowserTree::rebuild()
     found = {};
     common = {};
     shelf = PresetShelf();
-    plugins = plugins::installed (engine);
+    plugins = plugins::PluginLibrary::of (engine).byMaker();
 
     if (numMissing > 0)
         list.push_back ({ BrowserRow::Type::missing, "locate", numMissing == 1 ? juce::String ("1 file missing") : juce::String (numMissing) + " files missing" });
@@ -115,13 +115,41 @@ void BrowserTree::addDevices (bool instruments, int depth, const juce::StringArr
 
 void BrowserTree::addPlugins (int depth, const juce::StringArray& words)
 {
-    for (auto& p : plugins)
-        if (hasAll (p.manufacturerName + " " + p.name, words))
+    for (auto& maker : plugins)
+    {
+        const auto fits = [&] (const juce::PluginDescription& p) { return hasAll (maker.name + " " + p.name + " " + nameOf (plugins::kindOf (p)), words); };
+
+        // By maker, unless something is searched for or there is only one.
+        const bool hasBranch = words.isEmpty() && plugins.size() > 1;
+        if (hasBranch && ! addBranch ("plugins/" + maker.name, maker.name, Icon::none, depth, juce::String (maker.plugins.size()))) continue;
+        for (auto& p : maker.plugins)
+            if (fits (p)) addPlugin (p, hasBranch ? nameOf (plugins::kindOf (p)) : maker.name, hasBranch ? depth + 1 : depth);
+    }
+}
+
+void BrowserTree::addPlugin (const juce::PluginDescription& p, const juce::String& detail, int depth)
+{
+    BrowserRow row { BrowserRow::Type::item, {}, p.name, detail, p.isInstrument ? Icon::piano : Icon::cable, depth };
+    row.plugin = &p;
+    list.push_back (std::move (row));
+}
+
+/** Built-in devices and plugins that the user marked. */
+void BrowserTree::addFavorites (int depth)
+{
+    const auto& library = plugins::PluginLibrary::of (engine);
+
+    for (auto& type : devices::catalog())
+        if (library.isFavorite (plugins::PluginLibrary::favoriteId (type.id)))
         {
-            BrowserRow row { BrowserRow::Type::item, {}, p.name, p.manufacturerName, p.isInstrument ? Icon::piano : Icon::cable, depth };
-            row.plugin = &p;
+            BrowserRow row { BrowserRow::Type::item, {}, toJuceText (type.name), {}, isInstrument (type) ? Icon::piano : Icon::settings, depth };
+            row.device = &type;
             list.push_back (std::move (row));
         }
+
+    for (auto& maker : plugins)
+        for (auto& p : maker.plugins)
+            if (library.isFavorite (p)) addPlugin (p, maker.name, depth);
 }
 
 void BrowserTree::addPreset (const PresetShelf::Entry& e, int depth)
@@ -189,7 +217,15 @@ void BrowserTree::listEverything()
     list.push_back ({ BrowserRow::Type::gap });
     if (addBranch ("instruments", "Instruments", Icon::piano, 0)) addDevices (true, 1, {});
     if (addBranch ("effects", "Effects", Icon::settings, 0)) addDevices (false, 1, {});
-    if (! plugins.empty() && addBranch ("plugins", "Plugins", Icon::cable, 0)) addPlugins (1, {});
+
+    const auto numBlocked = plugins::PluginLibrary::of (engine).blocked().size();
+    if ((! plugins.empty() || numBlocked > 0) && addBranch ("plugins", "Plugins", Icon::cable, 0))
+    {
+        addPlugins (1, {});
+        if (numBlocked > 0) list.push_back ({ BrowserRow::Type::note, {}, juce::String (numBlocked) + " blocked; Find plugins tells why", {}, Icon::none, 1 });
+    }
+
+    if (plugins::PluginLibrary::of (engine).hasFavorites() && addBranch ("favorites", "Favorites", Icon::none, 0)) addFavorites (1);
 
     list.push_back ({ BrowserRow::Type::gap });
     if (addBranch ("project", "This project", Icon::music, 0))
@@ -267,7 +303,7 @@ std::optional<BrowserItem> BrowserTree::itemAt (int number) const
     else if (row.plugin != nullptr)
     {
         item.kind = BrowserItem::Kind::device;
-        item.device = row.plugin->name.toStdString();
+        item.device = row.plugin->createIdentifierString().toStdString();
         item.isInstrument = row.plugin->isInstrument;
     }
     else if (row.sound != nullptr)

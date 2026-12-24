@@ -54,12 +54,14 @@ BrowserView::BrowserView (Workspace& w, Host h)
 
     host.sounds.addListener (this);
     workspace.session.addListener (this);
+    plugins::PluginLibrary::of (workspace.session.project().edit().engine).addChangeListener (this);
     readProjectFiles();
     soundsChanged();
 }
 
 BrowserView::~BrowserView()
 {
+    plugins::PluginLibrary::of (workspace.session.project().edit().engine).removeChangeListener (this);
     workspace.session.removeListener (this);
     host.sounds.removeListener (this);
     preview.stop();
@@ -114,6 +116,11 @@ void BrowserView::searchFor (const juce::String& text)
 {
     search.setText (text, false);
     queryChanged();
+}
+
+void BrowserView::changeListenerCallback (juce::ChangeBroadcaster*)
+{
+    if (! plugins::PluginLibrary::of (workspace.session.project().edit().engine).isScanning()) rebuild();
 }
 
 void BrowserView::soundsChanged()

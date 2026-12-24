@@ -1,8 +1,11 @@
 #include "DeviceActions.h"
+#include "commands/PluginCommands.h"
 #include "commands/PresetCommands.h"
 #include "commands/PrintNotesCommand.h"
 #include "devices/Catalog.h"
 #include "library/Presets.h"
+#include "model/PluginOutput.h"
+#include "plugins/PluginPresets.h"
 #include "ui/support/Actions.h"
 #include "ui/support/Prompt.h"
 #include "ui/theme/Icons.h"
@@ -99,7 +102,59 @@ void openDevice (Workspace& w, int device)
     }
 }
 
-void showDeviceMenu (Workspace& w, int device)
+namespace
+{
+/** The outputs of a plugin behind the main one. Those that have a track are ticked and lead to it, others get one. */
+juce::PopupMenu outputMenu (Workspace& w, int device, const te::ExternalPlugin& plugin)
+{
+    juce::PopupMenu menu;
+    const auto list = outputs::of (plugin);
+    const auto taken = outputs::takenFrom (plugin);
+
+    for (int i = 1; i < (int) list.size(); ++i)
+    {
+        const auto place = std::find_if (taken.begin(), taken.end(), [=] (auto* o) { return o->bus() == i; });
+        const int track = place != taken.end() ? Project::numberOf ((*place)->getOwnerTrack()->state) : 0;
+        juce::PopupMenu::Item item (toJuce (list[(std::size_t) i].name));
+        item.isTicked = track != 0;
+        item.action = [&w, device, i, track]
+        {
+            if (track != 0) return w.selectTrack (track);
+            if (const auto made = w.perform<commands::DeviceOutput> ({ DeviceRef { device }, std::to_string (i + 1), {} }, "Give an output a track")) w.selectTrack (made->number);
+        };
+        menu.addItem (std::move (item));
+    }
+
+    return menu;
+}
+
+/** Its programs, then what was saved for it. */
+juce::PopupMenu pluginPresetMenu (Workspace& w, int device, const te::ExternalPlugin& plugin)
+{
+    constexpr int mostInColumn = 40;
+    juce::PopupMenu menu;
+    int count = 0;
+
+    for (auto& preset : plugins::presetsOf (plugin))
+    {
+        if (++count % mostInColumn == 0) menu.addColumnBreak();
+        menu.addItem (preset.name, [&w, device, name = preset.name] { w.perform<commands::PluginPresetLoad> ({ DeviceRef { device }, name.toStdString() }, "Load " + name); });
+    }
+
+    if (count == 0) menu.addItem ("None to choose from here", false, false, nullptr);
+    return menu;
+}
+}
+
+void askToSavePluginPreset (Workspace& w, int device, juce::Component& owner)
+{
+    askForText (owner, "Name of the preset", {}, [&w, device] (juce::String name)
+    {
+        if (w.perform<commands::PluginPresetSave> ({ DeviceRef { device }, name.toStdString() }, "Save preset " + name) && w.onDone) w.onDone ("Saved the preset " + name);
+    });
+}
+
+void showDeviceMenu (Workspace& w, int device, juce::Component* owner)
 {
     const auto* d = w.scene.device (device);
     if (d == nullptr) return;
@@ -114,10 +169,18 @@ void showDeviceMenu (Workspace& w, int device)
         menu.addItem (std::move (item));
     };
 
-    if (d->type.empty() && ! d->isBroken) add ("Open window", Icon::openWindow, {}, [&w, device] { openDevice (w, device); });
+    if (d->hasWindow) add ("Open window", Icon::openWindow, {}, [&w, device] { openDevice (w, device); });
     add (d->isActive ? "Turn off" : "Turn on", Icon::power, {}, [&w, device] { toggleDevice (w, device); });
     if (const auto* type = devices::findType (d->type); type != nullptr && type->create()->changesNotes())
         add ("Write into patterns", Icon::none, {}, [&w, device] { w.perform<commands::DevicePrintNotes> ({ DeviceRef { device } }); });
+
+    if (const auto* plugin = dynamic_cast<te::ExternalPlugin*> (w.session.project().device (device)); plugin != nullptr && ! d->isBroken)
+    {
+        menu.addSubMenu ("Presets", pluginPresetMenu (w, device, *plugin));
+        if (owner != nullptr) add ("Save preset...", Icon::none, {}, [&w, device, safe = juce::Component::SafePointer (owner)] { if (safe != nullptr) askToSavePluginPreset (w, device, *safe); });
+        if (outputs::of (*plugin).size() > 1 && w.scene.channelOf (device) != masterChannel) menu.addSubMenu ("Outputs", outputMenu (w, device, *plugin));
+    }
+
     menu.addSeparator();
     add ("Duplicate", Icon::copy, shortcutText (Action::duplicate), [&w, device] { copyDevice (w, device); });
     add ("Delete", Icon::bin, shortcutText (Action::remove), [&w, device] { deleteDevice (w, device); });

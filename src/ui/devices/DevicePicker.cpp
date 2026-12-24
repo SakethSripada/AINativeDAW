@@ -1,8 +1,11 @@
 #include "DevicePicker.h"
+#include "commands/PluginLibraryCommands.h"
 #include "devices/Catalog.h"
+#include "plugins/PluginLibrary.h"
 #include "ui/controls/Button.h"
 #include "ui/controls/SearchField.h"
 #include "ui/devices/DeviceActions.h"
+#include "ui/devices/plugins/PluginSearchMenu.h"
 #include "ui/support/Pane.h"
 #include "ui/theme/Surface.h"
 
@@ -17,6 +20,20 @@ struct Entry
     juce::String category {}, searchWords {};
     bool isHeading = false;
 };
+
+/** One line: what is being examined, or what there is. */
+juce::String statusOf (const plugins::PluginLibrary& library)
+{
+    if (library.isScanning())
+    {
+        const auto now = library.progress();
+        return juce::String (juce::roundToInt (now.done * 100.0f)) + "% " + juce::File::createFileWithoutCheckingPath (now.current).getFileNameWithoutExtension();
+    }
+
+    const auto count = library.installed().size(), blocked = library.blocked().size();
+    const auto found = count == 0 ? juce::String ("No plugins found yet") : juce::String (count) + (count == 1 ? " plugin" : " plugins");
+    return blocked == 0 ? found : found + ", " + juce::String (blocked) + " blocked";
+}
 
 class Picker final : public juce::Component, private juce::ListBoxModel, private juce::ChangeListener
 {
@@ -37,16 +54,17 @@ public:
         list.setMouseMoveSelectsRows (true);
         list.setTitle ("Devices");
 
-        scan.onClick = [this] { workspace.pluginScan.start (workspace.session.project().edit().engine); };
-        for (auto* c : std::initializer_list<juce::Component*> { &search, &list, &scan }) addAndMakeVisible (c);
-        workspace.pluginScan.addChangeListener (this);
+        scan.onClick = [this] { library.startScan ({}); };
+        more.onClick = [this] { showPluginSearchMenu (workspace, more); };
+        for (auto* c : std::initializer_list<juce::Component*> { &search, &list, &scan, &more }) addAndMakeVisible (c);
+        library.addChangeListener (this);
         read();
         setSize (300, 380);
     }
 
     ~Picker() override
     {
-        workspace.pluginScan.removeChangeListener (this);
+        library.removeChangeListener (this);
 
         // The keyboard goes back to where the list was opened, once the box around it is gone.
         juce::MessageManager::callAsync ([safe = pane] { if (safe != nullptr && safe->isShowing()) safe->grabKeyboardFocus(); });
@@ -57,6 +75,7 @@ public:
         auto area = getLocalBounds().reduced (6);
         search.setBounds (area.removeFromTop (size::controlHeight));
         status = area.removeFromBottom (size::controlHeight);
+        more.setBounds (status.removeFromRight (size::controlHeight));
         scan.setBounds (status.removeFromRight (scan.idealWidth()));
         area.removeFromTop (6);
         area.removeFromBottom (6);
@@ -66,7 +85,7 @@ public:
     void paint (juce::Graphics& g) override
     {
         g.setColour (color::text2);
-        drawText (g, workspace.pluginScan.status (installedCount), TextStyle::small, status.withTrimmedLeft (4).withTrimmedRight (6));
+        drawText (g, statusOf (library), TextStyle::small, status.withTrimmedLeft (4).withTrimmedRight (6));
     }
 
     void paintOverChildren (juce::Graphics& g) override
@@ -98,21 +117,22 @@ private:
     };
 
     Workspace& workspace;
+    plugins::PluginLibrary& library { plugins::PluginLibrary::of (workspace.session.project().edit().engine) };
     const int channel, after;
     const juce::Component::SafePointer<Pane> pane;
     bool takesInstruments = false;
-    int installedCount = 0;
     std::vector<Entry> all, shown;
     juce::Rectangle<int> status;
     Keys keys { *this };
     SearchField search { "Search devices and plugins", "Search devices and plugins" };
     juce::ListBox list { {}, this };
     Button scan { "Look for new plugins", Icon::none, "Find plugins", Button::Face::solid };
+    Button more { "Folders and blocked plugins", Icon::ellipsis };
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override
     {
-        if (! workspace.pluginScan.isRunning()) read();
-        scan.setEnabled (! workspace.pluginScan.isRunning());
+        if (! library.isScanning()) read();
+        scan.setEnabled (! library.isScanning());
         repaint();
     }
 
@@ -128,11 +148,10 @@ private:
             (isInstrument ? instruments : effects).push_back (std::move (entry));
         }
 
-        const auto installed = plugins::installed (workspace.session.project().edit().engine);
-        installedCount = (int) installed.size();
-        for (auto& d : installed)
-            if (takesInstruments || ! d.isInstrument)
-                plugins.push_back ({ d.name, d.manufacturerName, { {}, d }, "Plugins" });
+        for (auto& kind : library.byKind())
+            for (auto& d : kind.plugins)
+                if (takesInstruments || ! d.isInstrument)
+                    plugins.push_back ({ d.name, d.manufacturerName, { {}, d }, "Plugins: " + kind.name.toLowerCase(), kind.name });
 
         // Effects are many, so they have a heading for each category.
         const auto add = [&] (std::vector<Entry>& entries)
@@ -146,6 +165,13 @@ private:
         };
 
         for (auto& e : instruments) e.category = "Instruments";
+
+        // What the user marked stands first, and in its place as well.
+        std::vector<Entry> favorites;
+        for (auto* entries : { &instruments, &effects, &plugins })
+            for (auto& e : *entries)
+                if (library.isFavorite (favoriteIdOf (e)) && (takesInstruments || entries != &instruments)) { favorites.push_back (e); favorites.back().category = "Favorites"; }
+        add (favorites);
         if (takesInstruments) add (instruments);
         add (effects);
         add (plugins);
@@ -208,7 +234,22 @@ private:
     }
 
     juce::String getNameForRow (int row) override       { return row < (int) shown.size() ? shown[(std::size_t) row].name : juce::String(); }
-    void listBoxItemClicked (int row, const juce::MouseEvent&) override     { choose (row); }
+
+    void listBoxItemClicked (int row, const juce::MouseEvent& e) override
+    {
+        if (! e.mods.isPopupMenu()) return choose (row);
+        if (row < 0 || row >= (int) shown.size() || shown[(std::size_t) row].isHeading) return;
+        const auto entry = shown[(std::size_t) row];
+        const bool isMarked = library.isFavorite (favoriteIdOf (entry));
+        juce::PopupMenu menu;
+        menu.addItem (isMarked ? "Remove from favorites" : "Add to favorites", [&w = workspace, type = entry.type, isMarked] { w.perform<commands::DeviceFavorite> ({ type, ! isMarked }); });
+        menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withStandardItemHeight (24));
+    }
+
+    static juce::String favoriteIdOf (const Entry& e)
+    {
+        return e.type.plugin ? plugins::PluginLibrary::favoriteId (*e.type.plugin) : plugins::PluginLibrary::favoriteId (e.type.id);
+    }
 
     void choose (int row)
     {

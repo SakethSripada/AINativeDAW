@@ -1,4 +1,5 @@
 #include "Workspace.h"
+#include "plugins/PluginLibrary.h"
 #include "ui/support/NoteEdits.h"
 
 namespace daw::ui
@@ -10,6 +11,7 @@ Workspace::Workspace (commands::Session& s, Transport& t, FrameClock& c)
 {
     session.addListener (this);
     selection.addListener (this);
+    plugins::PluginLibrary::of (session.project().edit().engine).addChangeListener (this);
     clock.add (levels);
     transport.onJump = [this] (Ticks t) { if (onReveal) onReveal ({ t, t }); };
     recording.onProblem = [this] (const Error& e) { report (e); };
@@ -21,6 +23,7 @@ Workspace::~Workspace()
 {
     transport.onJump = nullptr;
     clock.remove (levels);
+    plugins::PluginLibrary::of (session.project().edit().engine).removeChangeListener (this);
     selection.removeListener (this);
     session.removeListener (this);
 }
@@ -29,6 +32,22 @@ void Workspace::projectChanged (const commands::Step& step)
 {
     apply (step.changes);
     transport.refreshLoop();
+}
+
+void Workspace::changeListenerCallback (juce::ChangeBroadcaster*)
+{
+    const auto& library = plugins::PluginLibrary::of (session.project().edit().engine);
+    const bool hasFinished = std::exchange (wasLookingForPlugins, library.isScanning()) && ! wasLookingForPlugins;
+    if (library.isScanning()) return;
+    apply ({ { commands::Change::Type::changed, { Kind::device, 0 }, "place" } });
+    if (! hasFinished) return;
+
+    const auto& found = library.lastResult();
+    if (! found.blocked.isEmpty())
+        report (Error { (found.blocked.size() == 1 ? "the plugin " + found.blocked[0].toStdString() + " doesn't work" : std::to_string (found.blocked.size()) + " plugins don't work")
+                         + " and won't be used. The list of devices tells why, beside Find plugins" });
+    else if (! found.added.isEmpty() && onDone)
+        onDone (found.added.size() == 1 ? "Found the plugin " + found.added[0] : "Found " + juce::String (found.added.size()) + " plugins");
 }
 
 void Workspace::projectPreviewed (const std::vector<commands::Change>& changes)     { apply (changes); }

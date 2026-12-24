@@ -17,12 +17,12 @@ DevicePanel::DevicePanel (Workspace& w, const DeviceItem& d) : number (d.number)
     setTitle (item.name);
     for (auto* b : { &power, &open, &presets, &menu }) { addAndMakeVisible (b); b->setIconSize (12.0f); }
     presets.setIconAfterLabel (true);
-    open.setVisible (item.type.empty() && ! item.isBroken);
+    open.setVisible (item.hasWindow);
     presets.setVisible (! item.type.empty() && ! item.isBroken);
     power.onClick = [this] { toggleDevice (workspace, number); };
     open.onClick = [this] { openDevice (workspace, number); };
     presets.onClick = [this] { showPresetPicker (workspace, number, presets); };
-    menu.onClick = [this] { showDeviceMenu (workspace, number); };
+    menu.onClick = [this] { showDeviceMenu (workspace, number, this); };
 
     if (! item.isBroken) view = createDeviceView (workspace, item);
     if (view != nullptr) addAndMakeVisible (*view);
@@ -96,7 +96,7 @@ void DevicePanel::paintOverChildren (juce::Graphics& g)
 void DevicePanel::mouseDown (const juce::MouseEvent& e)
 {
     drag.press();
-    if (e.mods.isPopupMenu() && e.y < headerHeight) showDeviceMenu (workspace, number);
+    if (e.mods.isPopupMenu() && e.y < headerHeight) showDeviceMenu (workspace, number, this);
 }
 
 void DevicePanel::mouseDrag (const juce::MouseEvent& e)

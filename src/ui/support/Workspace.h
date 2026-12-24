@@ -6,7 +6,6 @@
 #include "ui/support/Hints.h"
 #include "ui/support/Levels.h"
 #include "ui/support/Marks.h"
-#include "ui/support/PluginScan.h"
 #include "ui/support/Recording.h"
 #include "ui/support/Scene.h"
 #include "ui/support/Selection.h"
@@ -17,7 +16,7 @@ enum class Tool { pointer, draw, slice, mute };
 enum class Editor { steps, notes, mixer, devices };
 
 /** What the views of one open project share. */
-class Workspace final : private commands::Session::Listener, private Selection::Listener
+class Workspace final : private commands::Session::Listener, private Selection::Listener, private juce::ChangeListener
 {
 public:
     Workspace (commands::Session&, Transport&, FrameClock&);
@@ -29,7 +28,6 @@ public:
     Levels levels;
     Scene scene;
     Selection selection;
-    PluginScan pluginScan;
     Recording recording { session, transport, scene, selection };
 
     //==============================================================================
@@ -110,6 +108,8 @@ private:
     void projectPreviewed (const std::vector<commands::Change>&) override;
     void apply (const std::vector<commands::Change>&);
     void selectionChanged() override;
+    void changeListenerCallback (juce::ChangeBroadcaster*) override;    // a missing plugin may be back
+    bool wasLookingForPlugins = false;
 
     /** The clip in the editors: the selected one, or else the one of its pattern at the playhead. 0 for none. */
     int currentClip() const;

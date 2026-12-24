@@ -68,9 +68,7 @@ MainView::MainView (commands::Session& session, Transport& transport, Host h)
 
     setPluginWindowFactory (session.project().edit().engine, [this] (te::Plugin& plugin)
     {
-        auto window = PluginWindow::create (plugin);
-        if (window != nullptr) window->addKeyListener (commands.getKeyMappings());      // Space still plays
-        return window;
+        return PluginWindow::create (plugin, &workspace.session, commands.getKeyMappings());        // Space still plays
     });
 
     addMouseListener (&focusWatcher, true);
