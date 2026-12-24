@@ -25,6 +25,9 @@ public:
     /** Never fails. What can't be worked out, such as 1/0, is 0. */
     double run (std::array<double, 2> variables) const;
 
+    /** How many numbers, names and signs it has, which is how long run() takes. */
+    std::size_t length() const                  { return steps.size(); }
+
 private:
     friend class FormulaParser;
     static constexpr int deepest = 32;                  // values that wait for others at once

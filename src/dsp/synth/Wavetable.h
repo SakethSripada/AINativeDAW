@@ -31,10 +31,9 @@ public:
     /** Up to maxFrames frames. */
     static std::shared_ptr<const Wavetable> fromSpectra (std::span<const Spectrum>);
 
-    /** Cuts audio into cycles of the given length, one per frame, resampling each. Audio longer
-        than maxFrames cycles is cut off. Aligning turns every fundamental to phase zero, which
-        stops frames from cancelling when the position moves. */
-    static std::shared_ptr<const Wavetable> fromCycles (std::span<const float> audio, int samplesPerCycle, bool alignPhase);
+    /** Cuts audio into cycles of the given length, which may be any, one for each frame. Audio longer
+        than maxFrames cycles is cut off. */
+    static std::vector<Spectrum> spectraOf (std::span<const float> audio, int samplesPerCycle);
 
     /** One long loop with a single level, such as noise. The length must be a power of two, from 32 to 2^20. */
     static std::shared_ptr<const Wavetable> fromLoop (std::span<const float> audio);

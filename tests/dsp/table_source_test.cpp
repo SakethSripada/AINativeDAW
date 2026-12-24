@@ -126,6 +126,36 @@ TEST_CASE ("a table comes back from its own audio", "[dsp][wavetable]")
     CHECK (tableFromAudio ({ steady, 48000 }).table->numFrames() == 2);
 }
 
+TEST_CASE ("a file of cycles is as loud as any other table, however loud its samples are", "[dsp][wavetable]")
+{
+    // Two frames, the second at half the level, which is part of the sound.
+    const auto peaksAt = [] (float gain)
+    {
+        std::vector<float> audio (4096);
+        for (std::size_t i = 0; i < audio.size(); ++i) audio[i] = gain * (i < 2048 ? 1.0f : 0.5f) * (float) std::sin (twoPi * (double) i / 2048);
+        const auto made = audioFromTable (*tableFromAudio ({ audio, 48000 }).table);
+        return std::pair { *std::max_element (made.begin(), made.begin() + 2048), *std::max_element (made.begin() + 2048, made.end()) };
+    };
+
+    for (float gain : { 1.0e-3f, 1.0f, 100.0f, 1.0e5f })
+    {
+        INFO (gain);
+        CHECK (peaksAt (gain).first == Approx (0.8165).epsilon (0.001));        // RMS of a full-scale saw
+        CHECK (peaksAt (gain).second == Approx (0.408).epsilon (0.001));
+    }
+
+    std::vector<float> offset (4096, 0.5f);
+    CHECK (tableFromAudio ({ offset, 48000 }).error == "it is silent");
+}
+
+TEST_CASE ("a formula that would take too long is refused at once", "[dsp][wavetable]")
+{
+    std::string sum = "0*p";
+    for (int i = 0; i < 100; ++i) sum += "+sin(p*" + std::to_string (i) + ")";
+    CHECK (tableFromFormula ("wave 256: " + sum).error.find ("too long for 256 frames") != std::string::npos);
+    CHECK (tableFromFormula ("wave 32: " + sum).table != nullptr);
+}
+
 TEST_CASE ("cycles are cut out of a held note at any pitch", "[dsp][wavetable]")
 {
     for (double hz : { 61.3, 220.0, 893.7 })

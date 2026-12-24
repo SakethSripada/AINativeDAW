@@ -5,6 +5,7 @@
 #include "dsp/core/Random.h"
 #include "dsp/spectral/Fft.h"
 #include "dsp/synth/Formula.h"
+#include <limits>
 
 namespace daw::dsp
 {
@@ -16,6 +17,10 @@ using Spectrum = Wavetable::Spectrum;
 constexpr int usualFrames = 32;
 constexpr double saturationLevel = 0.57735;             // RMS of a full-scale saw
 constexpr double highestPeak = 1.4;
+
+/** Signs, numbers and names of a formula, times the places it is worked out at. This takes about a second. */
+constexpr std::size_t mostWork = std::size_t { 1 } << 28;
+constexpr std::size_t waveLength = 8192;                // fine enough that what folds back lies under the wave's own harmonics
 
 bool isSilent (const Spectrum& spectrum)
 {
@@ -84,24 +89,31 @@ TableResult cyclesOf (const TableAudio& audio)
 }
 }
 
-void normalise (Spectrum& spectrum)
+double usualGain (const Spectrum& spectrum)
 {
     constexpr int length = 4096;
     Fft fft (length);
     AlignedVector bins (length), wave (length);
     double power = 0;
 
+    // At a level of one, as the samples of a file can be too large or too small for single precision.
+    for (std::size_t h = 1; h < spectrum.size(); ++h) power += 2.0 * std::norm (spectrum[h]);
+    const double level = std::max (std::sqrt (power), 1.0e-9);
+
     for (std::size_t h = 1; h < spectrum.size(); ++h)
     {
-        power += 2.0 * std::norm (spectrum[h]);
-        bins[2 * h] = (float) (length * spectrum[h].real());
-        bins[2 * h + 1] = (float) (length * spectrum[h].imag());
+        bins[2 * h] = (float) (length * spectrum[h].real() / level);
+        bins[2 * h + 1] = (float) (length * spectrum[h].imag() / level);
     }
 
     fft.inverse (bins.data(), wave.data());
-    const double peak = std::max (1.0e-9, loudestPeak (wave));
-    const double scale = std::min (saturationLevel / std::sqrt (std::max (power, 1.0e-18)), highestPeak / peak);
-    for (auto& c : spectrum) c *= scale;
+    return std::min (saturationLevel, highestPeak / std::max (1.0e-9, loudestPeak (wave))) / level;
+}
+
+void normalise (Spectrum& spectrum)
+{
+    const double gain = usualGain (spectrum);
+    for (auto& c : spectrum) c *= gain;
 }
 
 TableResult tableFromFormula (std::string_view text)
@@ -123,8 +135,13 @@ TableResult tableFromFormula (std::string_view text)
     const auto parsed = Formula::parse (text.substr (colon + 1), isWave ? "xp" : "xh");
     if (! parsed.error.empty()) return { nullptr, parsed.error };
 
+    const auto places = (std::size_t) frames * (isWave ? waveLength : (std::size_t) Wavetable::maxHarmonics);
+    if (parsed.formula.length() > mostWork / places)
+        return { nullptr, "it is too long for " + std::to_string (frames) + (frames == 1 ? " frame" : " frames") + ", with " + std::to_string (parsed.formula.length()) + " numbers, names and signs; "
+                            + std::to_string (mostWork / places) + " are possible, or more with fewer frames" };
+
     std::vector<Spectrum> spectra;
-    std::vector<float> cycle (8192);                    // fine enough that what folds back lies under the wave's own harmonics
+    std::vector<float> cycle (waveLength);
 
     for (int f = 0; f < frames; ++f)
     {
@@ -164,8 +181,15 @@ TableResult tableFromAudio (const TableAudio& audio)
     if (cycle <= 0 && length >= usualCycle && length % usualCycle == 0 && length / usualCycle <= Wavetable::maxFrames) cycle = usualCycle;
     if (cycle > 0 && (cycle < 16 || cycle > 65536 || cycle > length)) return { nullptr, "its cycles have a length that can't be used" };
 
-    if (cycle > 0) return { Wavetable::fromCycles (audio.samples, cycle, false) };
-    return cyclesOf (audio);
+    if (cycle <= 0) return cyclesOf (audio);
+
+    // The loudest frame gets the usual loudness, and the others keep their distance from it.
+    auto spectra = Wavetable::spectraOf (audio.samples, cycle);
+    double gain = std::numeric_limits<double>::max();
+    for (auto& s : spectra) if (! isSilent (s)) gain = std::min (gain, usualGain (s));
+    if (gain == std::numeric_limits<double>::max()) return { nullptr, "it is silent" };
+    for (auto& s : spectra) for (auto& c : s) c *= gain;
+    return { Wavetable::fromSpectra (spectra) };
 }
 
 std::vector<float> audioFromTable (const Wavetable& table)

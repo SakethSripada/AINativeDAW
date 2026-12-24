@@ -7,6 +7,7 @@
 #include "dsp/synth/UnisonOscillator.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 
 using namespace daw::dsp;
 using namespace daw::dsp::test;
@@ -110,16 +111,16 @@ TEST_CASE ("warps leave the sound alone at zero", "[dsp][oscillator]")
 
 TEST_CASE ("imported cycles keep their harmonics", "[dsp][wavetable]")
 {
-    // Two cycles of 600 samples, not a power of two, with the second one shifted.
+    // Two cycles of 600 samples, not a power of two.
     std::vector<float> audio (1200);
 
     for (std::size_t i = 0; i < audio.size(); ++i)
     {
-        const double phase = (double) i / 600.0 + (i < 600 ? 0.0 : 0.25);
+        const double phase = (double) i / 600.0;
         audio[i] = (float) (0.3 + 0.5 * std::sin (twoPi * phase) + 0.1 * std::cos (twoPi * 7.0 * phase));
     }
 
-    const auto table = Wavetable::fromCycles (audio, 600, true);
+    const auto table = Wavetable::fromSpectra (Wavetable::spectraOf (audio, 600));
     REQUIRE (table->numFrames() == 2);
 
     for (int frame : { 0, 1 })
@@ -128,6 +129,37 @@ TEST_CASE ("imported cycles keep their harmonics", "[dsp][wavetable]")
 
     // The seventh harmonic is gone from the levels that stop at four.
     CHECK (table->read (8, 0, 0.0) == Approx (0.0).margin (1.0e-4));
+}
+
+TEST_CASE ("cycles of any length are analysed exactly and quickly", "[dsp][wavetable]")
+{
+    // Against the sum that defines the harmonics.
+    for (std::size_t length : { 16u, 17u, 600u, 2047u, 4095u })
+    {
+        std::vector<float> cycle (length);
+        Random random ((std::uint64_t) length);
+        for (auto& x : cycle) x = random.bipolar();
+        const auto found = Wavetable::analyse (cycle);
+        REQUIRE (found.size() == std::min<std::size_t> (1024, (length - 1) / 2 + 1));
+        double worst = 0, loudest = 0;
+
+        for (std::size_t h = 1; h < found.size(); h += 1 + h / 8)
+        {
+            std::complex<double> sum = 0;
+            for (std::size_t i = 0; i < length; ++i) sum += (double) cycle[i] * std::polar (1.0 / (double) length, -twoPi * (double) (h * i % length) / (double) length);
+            worst = std::max (worst, std::abs (sum - found[h]));
+            loudest = std::max (loudest, std::abs (sum));
+        }
+
+        INFO (length);
+        CHECK (20.0 * std::log10 (worst / loudest) < -100.0);
+    }
+
+    // The most that a file may ask for. Working out each harmonic by itself took half a minute.
+    const std::vector<float> wide (16383 * 256, 0.1f);
+    const auto began = std::chrono::steady_clock::now();
+    CHECK (Wavetable::spectraOf (wide, 16383).size() == 256);
+    CHECK (std::chrono::duration<double> (std::chrono::steady_clock::now() - began).count() < 5.0);
 }
 
 TEST_CASE ("loops play back exactly at their own rate", "[dsp][wavetable]")
