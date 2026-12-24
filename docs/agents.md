@@ -245,7 +245,7 @@ agents can connect at all:
   guarantee that a model ignores them.
 - Scripts can load audio files into devices and clips, only from folders the user allows
   (`AgentAccess::setSampleFolders`). In the application those are the saved project's own folder and the ones added in Settings,
-  and the folders of the browser for which the user has chosen "Let agents use these sounds".
+  and the folders of the library for which the user has chosen "Let agents use these sounds".
   `read("library('dusty kick', type=kick)")` searches only those. Links that lead out of a folder are refused.
   They can add installed plugins, which are code from others. They can save presets, which are small
   text files in the user's preset folder, sound packs made of files in those folders, and wavetables into

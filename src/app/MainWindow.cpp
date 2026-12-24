@@ -105,7 +105,7 @@ void MainWindow::show (std::unique_ptr<Document> next, std::optional<Recovery::C
 }
 
 /** Agents may use the samples that are kept with the project, and those in folders that the
-    user has let them use, in the settings or in the browser. */
+    user has let them use, in the settings or in the library. */
 void MainWindow::allowSampleFolders()
 {
     auto folders = settings.sampleFolders;

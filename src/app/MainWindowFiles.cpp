@@ -1,7 +1,7 @@
 #include "MainWindow.h"
 #include "engine/ProjectFile.h"
 
-/** The sounds that the main window's project and browser use. */
+/** The sounds that the main window's project and library use. */
 namespace daw::app
 {
 namespace

@@ -10,7 +10,7 @@ that can be used.
 - [x] Commands, scripts, compact reading of a project, and an MCP server for agents ([agents.md](agents.md))
 - [x] Sampler, slicer, 808, drum synth and wavetable synth
 - [x] EQ, filter, compressor, limiter, saturator, delay, reverb and time gate
-- [x] Arrangement, step sequencer, piano roll, mixer, device views and browser
+- [x] Arrangement, step sequencer, piano roll, mixer, device views and library
 - [x] Recording audio and MIDI, and playing from the computer's keyboard
 - [x] Automation, sends, buses and sections
 - [x] VST3 and Audio Unit plugins with their windows, scanned in a separate process
@@ -38,7 +38,7 @@ that can be used.
 - [x] Swing and grooves, chords, strumming, flams, and MIDI files in and out
 - [x] Arpeggiator, chord, scale and other effects on notes
 - [ ] Dragging notes out as a MIDI file, grooves from audio, and scales of one's own
-- [x] Hearing presets before they are loaded, in the browser and the preset picker
+- [x] Hearing presets before they are loaded, in the library and the picker
 - [ ] Agents measuring a sound against another
 - [x] Macros and modulators in the interface: knobs, dragging a source onto a setting, live values
 - [ ] Drawn patterns for the time gate

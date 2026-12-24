@@ -194,8 +194,13 @@ moved is a `ModulationTarget`; `targetsIn()` finds those on screen, and `RouteOv
 while a source is dragged. Controls and drawings show the value that was set or automated;
 `showMovement()` adds the ring for what modulators do and the mark for automation.
 
-`PresetShelf` sorts presets into categories for the browser, the picker and the buttons for the next and
-previous one. Hearing a preset never touches the project: `Workspace::onAudition` hands it to the
+**Library and picker** (`src/ui/library`). Both show rows of `SoundRows`, which come from the one catalog
+(`library::Catalog`) and the index of the user's files. The library is a view beside the others; the picker lies
+over them and opens wherever something is to be chosen, through `WindowServices::pick`. `placing::plan` decides what
+happens to something that is dropped or added, for the words beside the pointer and for the script alike, and
+`Workspace::openAdded` goes to what came of it.
+
+Hearing a preset never touches the project: `Workspace::onAudition` hands it to the
 `SoundPlayer`, whose `Request` can hold a maker that delivers audio piece by piece, so that it starts
 before all of it is made. `commands::auditionPreset` plays instruments and note effects with a phrase,
 effects for voices with a singer, and others with a beat and chords. A recorded instrument has to be
@@ -210,7 +215,7 @@ cache (`ImageCache.h`), and `PixelGrid` keeps lines on whole pixels at 125 and 1
 <folder>` draws the views and a page with every control to images, neither of which needs a
 display. `daw_ui_bench kit` times single shapes, and `daw_ui_bench hand` measures scrolling, zooming,
 hovering and dragging frame by frame at double resolution, with the limits beside the results.
-`daw_ui_bench sound <folder>` draws only the macros, modulators and preset picker, and
+`daw_ui_bench sound <folder>` draws only the macros, modulators and preset names, and
 `daw_ui_bench auditions` measures how soon each preset is heard.
 
 `Review` shows a proposal by running it on copies of the project and comparing the scenes, so
@@ -375,7 +380,7 @@ writes files to listen to, which no measurement replaces.
 ## Recording
 
 `src/library` finds sounds and presets. `SoundLibrary` reads the user's folders on a worker and
-keeps an index of names, types, tempos and keys, which the browser and agents search in memory.
+keeps an index of names, types, tempos and keys, which the library and agents search in memory.
 Sounds are heard through `SoundPlayer`, which is apart from the project's playback.
 
 `src/recording` connects keyboards and audio inputs to tracks and records them. The engine
