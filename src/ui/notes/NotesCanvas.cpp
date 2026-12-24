@@ -15,6 +15,13 @@ NotesCanvas::NotesCanvas (Workspace& w, NotesState& s)
     workspace.hints.addListener (this);
 }
 
+/** What is held goes first, while everything that it gives back is still here. */
+NotesCanvas::~NotesCanvas()
+{
+    timeline.cancel();
+    workspace.hints.removeListener (this);
+}
+
 int NotesCanvas::frame (double seconds)
 {
     const auto playheadAt = [this]
@@ -39,16 +46,24 @@ int NotesCanvas::frame (double seconds)
 
 void NotesCanvas::viewMoved()
 {
-    setAim ({});                                        // it is where the pointer was before
-    const auto moved = timeline.movePicture();
-    if (! moved) return;
-    if (playheadX >= 0) playheadX += moved->x;
+    if (const auto moved = timeline.movePicture())
+    {
+        if (playheadX >= 0) playheadX += moved->x;
 
-    // The name of a note that begins before the view stays at the edge.
-    if (moved->x != 0) repaint (0, 0, 48 + std::abs (moved->x), getHeight());
+        // The name of a note that begins before the view stays at the edge.
+        if (moved->x != 0) repaint (0, 0, 48 + std::abs (moved->x), getHeight());
+    }
+
+    pointAgain();                                       // only now, when marks are counted from the new place
 }
 
 //==============================================================================
+juce::Range<double> NotesCanvas::widthOf (const Note& n) const
+{
+    const double left = state.axis.toX (n.start);
+    return { left, juce::jmax (left + 3.0, state.axis.toX (n.start + n.length)) };
+}
+
 NotesCanvas::Hit NotesCanvas::hitTest (juce::Point<float> p) const
 {
     const auto time = timeAt (p.x);
@@ -59,10 +74,10 @@ NotesCanvas::Hit NotesCanvas::hitTest (juce::Point<float> p) const
     for (auto n = list.rbegin(); n != list.rend(); ++n)
     {
         if (n->pitch != pitch || time < n->start) continue;
-        const double left = state.axis.toX (n->start), right = juce::jmax (left + 3.0, state.axis.toX (n->start + n->length));
-        if (p.x >= right) continue;
-        const double edge = juce::jmin (8.0, (right - left) / 3.0);
-        return { &*n, p.x < left + edge ? Zone::start : p.x >= right - edge ? Zone::end : Zone::body };
+        const auto width = widthOf (*n);
+        if (p.x >= width.getEnd()) continue;
+        const double edge = juce::jmin (8.0, width.getLength() / 3.0);
+        return { &*n, p.x < width.getStart() + edge ? Zone::start : p.x >= width.getEnd() - edge ? Zone::end : Zone::body };
     }
 
     return {};
@@ -78,31 +93,76 @@ std::vector<NoteKey> NotesCanvas::notesIn (Ticks start, Ticks end, int lowest, i
 
 NoteList NotesCanvas::notesAlong (const NoteList& list, Place from, Place to) const
 {
-    const auto top = (float) state.top();
-    const juce::Line<float> way ((float) state.axis.toX (from.time), from.y - top, (float) state.axis.toX (to.time), to.y - top);
-    NoteList found;
+    if (from.y > to.y) std::swap (from, to);
+    const double left = state.axis.toX (from.time), right = state.axis.toX (to.time), height = state.rows.height, down = to.y - from.y;
+    const auto partAt = [&] (double y) { return down > 0.0 ? juce::jlimit (0.0, 1.0, (y - from.y) / down) : 0.0; };
+
+    // Row by row: the notes that the way touches there, in the order they are drawn.
+    struct Row { juce::Range<double> way; std::vector<const Note*> notes; };
+    std::map<int, Row> rows;
+    const int first = state.rows.rowOf (state.rows.pitchAt (juce::roundToInt (from.y))), last = state.rows.rowOf (state.rows.pitchAt (juce::roundToInt (to.y)));
+    for (int row = first; row <= last; ++row)
+        rows[row].way = juce::Range<double>::between (left + (right - left) * (row == first ? 0.0 : partAt (row * height)), left + (right - left) * (row == last ? 1.0 : partAt ((row + 1) * height)));
+
     for (auto& n : list)
-        if (state.rows.isShown (n.pitch) && areaOf (n).intersects (way)) found.push_back (n);
+        if (const auto row = rows.find (state.rows.rowOf (n.pitch)); row != rows.end())
+            if (const auto width = widthOf (n); width.getStart() <= row->second.way.getEnd() && width.getEnd() > row->second.way.getStart()) row->second.notes.push_back (&n);
+
+    // Which one is on top changes only where one begins or ends.
+    std::set<const Note*> seen;
+    for (auto& [number, row] : rows)
+    {
+        const auto look = [&] (double x)
+        {
+            if (x < row.way.getStart() || x > row.way.getEnd()) return;
+            const auto top = std::find_if (row.notes.rbegin(), row.notes.rend(), [&] (auto* n) { return widthOf (*n).contains (x); });
+            if (top != row.notes.rend()) seen.insert (*top);
+        };
+
+        look (row.way.getStart());
+        for (auto* n : row.notes) { look (widthOf (*n).getStart()); look (widthOf (*n).getEnd()); }
+    }
+
+    NoteList found;
+    for (auto& n : list) if (seen.contains (&n)) found.push_back (n);
     return found;
 }
 
 Result<NewNote> NotesCanvas::newNoteAt (juce::Point<float> p, juce::ModifierKeys mods) const
 {
-    const auto at = std::max<Ticks> (0, timeAt (p.x));
+    const auto at = std::max<Ticks> (0, timeAt (p.x)), step = grid (mods);
     NewNote added;
 
-    if (at >= shown().length())
+    if (! shown().isPlayed (at))
     {
         auto growth = shown().growthTo (at);
         if (! growth) return growth.error();
         added.growth = std::move (*growth);
     }
 
+    const auto length = added.growth ? added.growth->length : shown().length();
+    const auto longer = length > shown().length() ? edits::repeated (notes(), shown().length(), length) : NoteList();
+    const auto& all = longer.empty() ? notes() : longer;
     auto& n = added.note;
-    n.start = snap::down (at, grid (mods));
+    n.start = snap::down (at, step);
     n.pitch = pitchAt (p.y);
-    n.length = std::min (state.nextLength, (added.growth ? added.growth->length : shown().length()) - n.start);
+    n.length = std::min (state.nextLength, length - n.start);
     n.velocity = state.nextVelocity;
+
+    if (paints (mods))
+    {
+        if (step > 0) n.length = std::min (n.length, step);
+        added.isTaken = edits::isTaken (all, n.pitch, n.start, step > 0 ? step : n.length);
+        return added;
+    }
+
+    // Beside a shorter note that begins with the same step, the new one follows it instead of replacing it. On the
+    // pale copy of a note in a repeat, the press takes hold of that one.
+    const auto beginsHere = [&] { return std::find_if (all.begin(), all.end(), [&] (auto& i) { return placeOf (i) == placeOf (n); }); };
+    auto other = beginsHere();
+    for (; other != all.end() && other->start + other->length <= at; other = beginsHere()) n.start = other->start + other->length;
+    if (other != all.end()) n = *other;
+    n.length = std::min (n.length, length - n.start);
     return added;
 }
 
@@ -132,7 +192,7 @@ std::unique_ptr<CanvasDrag> NotesCanvas::beginDrag (const juce::MouseEvent& e)
     if (! hit)
     {
         if (state.tool == NoteTool::pointer || state.tool == NoteTool::slice || e.mods.isCommandDown())     return makeNoteMarqueeDrag (*this, e);
-        return state.tool == NoteTool::paint || e.mods.isShiftDown() ? makeNotePaintDrag (*this, e) : makeNoteDrawDrag (*this, e);
+        return paints (e.mods) ? makeNotePaintDrag (*this, e) : makeNoteDrawDrag (*this, e);
     }
 
     const auto note = *hit.note;
@@ -152,6 +212,7 @@ void NotesCanvas::mouseDown (const juce::MouseEvent& e)
         pressed = hit ? std::optional (placeOf (*hit.note)) : std::nullopt;
     }
 
+    pointer.reset();
     setAim ({});
     say ({}, {});
     timeline.press (beginDrag (e), e);
@@ -226,8 +287,15 @@ juce::MouseCursor NotesCanvas::cursorFor (const Hit& hit) const
 
 void NotesCanvas::mouseMove (const juce::MouseEvent& e)
 {
-    if (timeline.current() != nullptr || shown().pattern() == 0) return;
-    const auto hit = hitTest (e.position);
+    pointer = Pointer { e.position, e.mods };
+    pointAgain();
+}
+
+void NotesCanvas::pointAgain()
+{
+    if (! pointer || timeline.current() != nullptr || shown().pattern() == 0) return;
+    const auto [position, mods] = *pointer;
+    const auto hit = hitTest (position);
     setHovered (hit ? std::optional (shown().keyOf (*hit.note)) : std::nullopt);
     setMouseCursor (cursorFor (hit));
 
@@ -237,24 +305,24 @@ void NotesCanvas::mouseMove (const juce::MouseEvent& e)
     if (hit && state.tool == NoteTool::slice)
     {
         now.cut = *hit.note;
-        now.at = edits::cutPlace (*hit.note, timeAt (e.position.x), grid (e.mods));
+        now.at = edits::cutPlace (*hit.note, timeAt (position.x), grid (mods));
         text = "Cut at " + barText (shown().bars(), now.at);
     }
-    else if (! hit && (state.tool == NoteTool::draw || state.tool == NoteTool::paint) && ! e.mods.isCommandDown())
+    else if (! hit && (state.tool == NoteTool::draw || state.tool == NoteTool::paint) && ! mods.isCommandDown())
     {
-        const auto added = newNoteAt (e.position, e.mods);
+        const auto added = newNoteAt (position, mods);
         if (! added)            text = toJuce (added.error().message).substring (0, 1).toUpperCase() + toJuce (added.error().message).substring (1);
         else if (added->growth) text = added->growth->text;
-        if (added) now.added = added->note;
-        if (added && (state.tool == NoteTool::paint || e.mods.isShiftDown()) && grid (e.mods) > 0) now.added->length = std::min (now.added->length, grid (e.mods));
+        if (added && ! added->isTaken) now.added = added->note;
     }
 
     setAim (std::move (now));
-    say (text, e.getPosition());
+    say (text, position.toInt());
 }
 
 void NotesCanvas::mouseExit (const juce::MouseEvent&)
 {
+    pointer.reset();
     if (timeline.current() != nullptr) return;
     setHovered ({});
     setAim ({});
@@ -313,7 +381,7 @@ Hint NotesCanvas::hintAt (juce::Point<int> p, juce::ModifierKeys mods)
         const auto place = pitchName (pitchAt ((float) p.y), state.key) + ", " + barText (shown().bars(), juce::jmax<Ticks> (0, timeAt ((float) p.x)));
         if (mods.isCommandDown() || state.tool == NoteTool::pointer)    return { place, { { "Drag", "Select" }, { "Double click", "Add note" }, { "Right click", "Menu" }, { "Middle drag", "Pan" } } };
         if (state.tool == NoteTool::slice)                              return { place, { { "Drag across notes", "Cut them" }, { "Right drag", "Delete" } } };
-        if (state.tool == NoteTool::paint || mods.isShiftDown())        return { place, { { "Drag", "Add a note in each step" }, { "Right drag", "Delete" } } };
+        if (paints (mods))                                              return { place, { { "Drag", "Add a note in each step" }, { "Right drag", "Delete" } } };
         return { place, { { "Click", "Add note" }, { "Drag", "Set length" }, { "Shift drag", "Paint" }, { select, "Select" }, { "Right drag", "Delete" } } };
     }
 

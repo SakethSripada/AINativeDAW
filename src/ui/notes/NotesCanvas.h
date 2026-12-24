@@ -30,7 +30,8 @@ inline bool copiesNotes ([[maybe_unused]] juce::ModifierKeys m)
 struct NewNote
 {
     Note note;
-    std::optional<Growth> growth;               // if that is behind the end of the pattern
+    std::optional<Growth> growth;               // if that is where nothing is played yet
+    bool isTaken = false;                       // painting leaves this step alone, as a note sounds there
 };
 
 /** The note grid: one lane of a pattern, with the others behind it as outlines. NotesPaint.cpp draws it. */
@@ -38,7 +39,7 @@ class NotesCanvas final : public juce::Component, public HintSource, private Hin
 {
 public:
     NotesCanvas (Workspace&, NotesState&);
-    ~NotesCanvas() override                     { workspace.hints.removeListener (this); }
+    ~NotesCanvas() override;
 
     Workspace& workspace;
     NotesState& state;
@@ -60,8 +61,8 @@ public:
     int pitchAt (float y) const                                 { return state.rows.pitchAt (juce::roundToInt (y) + state.top()); }
     Ticks grid (juce::ModifierKeys mods) const                  { return ignoresGrid (mods) ? 0 : state.step (shown().bar()); }
 
-    /** The pitch of the row this many pixels below the one of another pitch. */
-    int pitchFrom (int pitch, float down) const                 { return state.rows.above (pitch, -juce::roundToInt (std::floor (down / (float) state.rows.height + 0.5f))); }
+    /** By how many rows a drag that went down by this many pixels goes up. */
+    int rowsAbove (float down) const                            { return -juce::roundToInt (std::floor (down / (float) state.rows.height + 0.5f)); }
 
     /** A place that stays the same when the view scrolls. */
     struct Place { Ticks time = 0; float y = 0.0f; };
@@ -71,6 +72,7 @@ public:
     struct Hit { const Note* note = nullptr; Zone zone = Zone::body; explicit operator bool() const { return note != nullptr; } };
     Hit hitTest (juce::Point<float>) const;
     std::vector<NoteKey> notesIn (Ticks start, Ticks end, int lowest, int highest) const;
+    /** Those that can be seen somewhere on a straight way, and not one that lies under another there. */
     NoteList notesAlong (const NoteList&, Place from, Place to) const;
     Result<NewNote> newNoteAt (juce::Point<float>, juce::ModifierKeys) const;
 
@@ -81,6 +83,9 @@ public:
 
     /** After scrolling or zooming. */
     void viewMoved();
+
+    /** Shows what the pointer would do where it is now, after something else than the pointer has changed. */
+    void pointAgain();
 
     /** Marks only the notes that look different from when they were last drawn, and returns which
         part of the width they are in. */
@@ -105,7 +110,7 @@ private:
     struct Drawn
     {
         int pattern = 0, track = 0;
-        Ticks length = 0, end = 0;
+        Ticks length = 0, playedTo = 0;
         NoteList notes;
         std::vector<bool> selected;                     // one for each note
         notation::ChannelNotes others;
@@ -126,6 +131,8 @@ private:
     double wheelRest = 0.0;                             // of a touchpad, too little for a pixel or a step
     std::optional<NoteKey> hovered;
     std::optional<NotePlace> pressed;                   // the note under the first press of a double-click
+    struct Pointer { juce::Point<float> position; juce::ModifierKeys mods; };
+    std::optional<Pointer> pointer;                     // while it is over the grid and holds nothing
     Aim aim;
     juce::Time scrolledAt;                              // by touch
     int playheadX = -1;
@@ -133,9 +140,12 @@ private:
     motion::Steps noteSteps;
 
     std::unique_ptr<CanvasDrag> beginDrag (const juce::MouseEvent&);
+    bool paints (juce::ModifierKeys m) const            { return state.tool == NoteTool::paint || (state.tool == NoteTool::draw && m.isShiftDown()); }
+    juce::Range<double> widthOf (const Note&) const;    // that can be pressed
     juce::Rectangle<float> areaOf (const Note&) const;
     juce::Rectangle<float> areaOf (const NoteMotion::Look&) const;
     void repaintNote (const Note&, int margin = 2);
+    void repaintAll (const std::vector<juce::Rectangle<int>>&);
     juce::Rectangle<int> areaOf (const std::pair<Place, Place>&) const;
     void moveNotes (double seconds);
     void setHovered (std::optional<NoteKey>);

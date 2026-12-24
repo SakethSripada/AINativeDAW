@@ -184,16 +184,21 @@ TEST_CASE ("notes keep their shape when they reach an edge", "[ui][notes]")
 {
     NoteList chosen { { 0, 60, beat }, { beat, 64, beat }, { 2 * beat, 126, beat } };
     auto moved = chosen;
-    edits::move (moved, -beat, 5, bar);
+    CHECK (edits::move (moved, -beat, 5, bar, beat / 4) == 0);
     CHECK (moved[0].start == 0);
     CHECK (moved[1].start == beat);
     CHECK (moved[2].pitch == 127);
     CHECK (moved[1].pitch - moved[0].pitch == 4);
 
     moved = chosen;
-    edits::move (moved, 100 * bar, 0, bar);
-    CHECK (moved[2].start == bar - 1);
+    CHECK (edits::move (moved, 100 * bar, 0, bar, beat / 4) == 2 * beat - beat / 4);
+    CHECK (moved[2].start == bar - beat / 4);           // the last step, where it still sounds
     CHECK (moved[2].start - moved[0].start == 2 * beat);
+
+    // One that is behind the last step already stays there when only its pitch changes.
+    NoteList late { { bar - 1, 60, beat } };
+    CHECK (edits::move (late, 0, 1, bar, beat / 4) == 0);
+    CHECK (late[0].start == bar - 1);
 }
 
 TEST_CASE ("a note dropped on another replaces it", "[ui][notes]")
@@ -201,7 +206,7 @@ TEST_CASE ("a note dropped on another replaces it", "[ui][notes]")
     const NoteList notes { { 0, 60, beat, 50 }, { beat, 60, beat, 90 } };
     const std::vector<NoteKey> key { { 1, 1, beat, 60 } };
     auto parts = edits::take (notes, key);
-    edits::move (parts.chosen, -beat, 0, bar);
+    edits::move (parts.chosen, -beat, 0, bar, beat / 4);
     const auto joined = edits::join (std::move (parts));
     REQUIRE (joined.size() == 1);
     CHECK (joined[0].velocity == 90);
@@ -258,10 +263,19 @@ TEST_CASE ("pitch rows map to pixels, folded or not", "[ui][notes]")
     CHECK (rows.pitches().size() == 128);
     for (int pitch = 0; pitch < 128; ++pitch) CHECK (rows.pitchAt (rows.yOf (pitch) + rows.height - 1) == pitch);
 
-    rows.rebuild (MusicalKey::parse ("Fm"), { 57 });
+    rows.rebuild (MusicalKey::parse ("Fm"), std::bitset<128>().set (57));
     CHECK (rows.isShown (57));                      // outside the key, but in use
     CHECK_FALSE (rows.isShown (59));
     CHECK (rows.above (60, 1) == 61);
     CHECK (rows.above (61, 1) == 63);
     CHECK (rows.pitchAt (rows.yOf (60)) == 60);
+
+    // A chord goes up by rows, and stops as one at the top.
+    NoteList chord { { 0, 60 }, { 0, 63 }, { 0, 125 } };
+    rows.raise (chord, 1);
+    CHECK (chord[0].pitch == 61);
+    CHECK (chord[1].pitch == 65);
+    CHECK (chord[2].pitch == 127);
+    rows.raise (chord, 5);
+    CHECK (chord[0].pitch == 61);
 }

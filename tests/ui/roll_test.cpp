@@ -1,51 +1,8 @@
-#include "UiFixture.h"
-#include <catch2/catch_test_macros.hpp>
+#include "RollFixture.h"
 
 using namespace daw;
 using namespace daw::ui;
-
-namespace
-{
-constexpr Ticks beat = notation::ticksPerBeat, bar = 4 * beat;
-constexpr int left = juce::ModifierKeys::leftButtonModifier, shift = left | juce::ModifierKeys::shiftModifier, alt = left | juce::ModifierKeys::altModifier,
-              right = juce::ModifierKeys::rightButtonModifier;
-
-/** A passage of two bars that fills a clip of eight, a bass beside it, and later a clip on the first track. */
-struct Roll : test::UiFixture
-{
-    explicit Roll (const std::string& script = R"(a = track.add('Keys')
-b = track.add('Bass')
-p = pattern.add(a, len=2bar, notes='C4@1:1 E4@2:1 G4@3:1 | -')
-clip.place(p, at=1, len=8bar)
-clip.add(b, at=1, len=2bar, notes='C2@1:4'))") : UiFixture (script)
-    {
-        INFO (problem);
-        REQUIRE (problem.empty());
-        view->setSize (1600, 1000);
-        view->state().selectTrack (1);
-        view->views().open (View::notes);
-        view->views().maximize (View::notes, true);
-        state().axis = { 96.0, 0.0 };       // a beat is 40 pixels
-        state().grid = beat / 4;
-    }
-
-    NotesView& pane()                       { return dynamic_cast<NotesView&> (*view->views().pane (View::notes)); }
-    NotesState& state()                     { return pane().viewState(); }
-    NotesCanvas& grid()                     { return pane().grid(); }
-    const NoteList& notes()                 { return grid().notes(); }
-    const PatternItem& pattern()            { return *view->state().scene.pattern (1); }
-    ui::Selection& selection()              { return view->state().selection; }
-    juce::Point<int> at (Ticks t, int pitch)    { return { juce::roundToInt (state().axis.toX (t)), state().rows.yOf (pitch) - state().top() + state().rows.height / 2 }; }
-    void hover (juce::Point<int> p, int mods = 0)       { grid().mouseMove (event (grid(), p, p, mods)); }
-
-    void press (juce::Point<int> p, int clicks = 1)
-    {
-        grid().mouseDown (event (grid(), p, p, left, clicks));
-        grid().mouseUp (event (grid(), p, p, left, clicks));
-        if (clicks == 2) grid().mouseDoubleClick (event (grid(), p, p, left, clicks));
-    }
-};
-}
+using namespace daw::test;
 
 TEST_CASE_METHOD (Roll, "adding, moving, resizing and adding again needs no click in between", "[ui][notes][roll]")
 {

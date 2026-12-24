@@ -7,7 +7,7 @@ namespace
 template <class T>
 void sortUnique (std::vector<T>& list)
 {
-    std::sort (list.begin(), list.end());
+    if (! std::is_sorted (list.begin(), list.end())) std::sort (list.begin(), list.end());
     list.erase (std::unique (list.begin(), list.end()), list.end());
 }
 

@@ -42,6 +42,7 @@ void NoteMotion::change (const NoteList& before, const NoteList& after, const Pi
     byHand = byHand || act;
     const auto done = act.value_or (Act {});
     const auto &from = done.from, &to = done.to;
+    if (from.size() > (std::size_t) most) return clear();
     const std::set<NotePlace> moving (from.begin(), from.end()), arriving (to.begin(), to.end());
 
     std::vector<const Note*> added, removed, altered;
