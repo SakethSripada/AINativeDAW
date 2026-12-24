@@ -1,6 +1,6 @@
 {
   "name": "Drum kit",
-  "version": "1",
+  "version": "2",
   "sources": {
     "kit": {
       "repository": "sfzinstruments/virtuosity_drums",
@@ -74,7 +74,7 @@
           "microphones": { "oh": "Samples/oh/hh/oh_hh_closed_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac", "room": "Samples/room/hh/room_hh_closed_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac" },
           "choke": 1,
           "longest": 1,
-          "volume": -6
+          "volume": 0
         },
         {
           "name": "hat-half",
@@ -83,7 +83,7 @@
           "choke": 1,
           "longest": 2,
           "turns": 3,
-          "volume": -6
+          "volume": 0
         },
         {
           "name": "hat-open",
@@ -91,7 +91,7 @@
           "microphones": { "oh": "Samples/oh/hh/oh_hh_open_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac", "room": "Samples/room/hh/room_hh_open_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac" },
           "choke": 1,
           "longest": 3,
-          "volume": -6
+          "volume": 0
         },
         {
           "name": "hat-pedal",
@@ -99,7 +99,7 @@
           "microphones": { "oh": "Samples/oh/hh/oh_hh_pedal_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac", "room": "Samples/room/hh/room_hh_pedal_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac" },
           "choke": 1,
           "longest": 1,
-          "volume": -10
+          "volume": -4
         },
         {
           "name": "tom-low",
@@ -121,7 +121,7 @@
           "microphones": { "oh": "Samples/oh/crash/oh_crash_crash_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac", "room": "Samples/room/crash/room_crash_crash_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac" },
           "longest": 5,
           "turns": 2,
-          "volume": -3
+          "volume": 3
         },
         {
           "name": "ride",
@@ -129,7 +129,7 @@
           "microphones": { "oh": "Samples/oh/ride/oh_ride_ride_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac", "room": "Samples/room/ride/room_ride_ride_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac" },
           "longest": 4,
           "turns": 3,
-          "volume": -6
+          "volume": 0
         },
         {
           "name": "ride-bell",
@@ -137,7 +137,7 @@
           "microphones": { "oh": "Samples/oh/ride/oh_ride_bell_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac", "room": "Samples/room/ride/room_ride_bell_vl(?P<layer>\\d+)_rr(?P<turn>\\d+)\\.flac" },
           "longest": 4,
           "turns": 2,
-          "volume": -6
+          "volume": 0
         }
       ]
     }
