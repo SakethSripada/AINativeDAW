@@ -76,6 +76,9 @@ Status Inputs::openAudioInputs()
         setup.useDefaultInputChannels = false;
         setup.inputChannels.setRange (0, 32, true);
         if (const auto problem = devices.setAudioDeviceSetup (setup, true); problem.isNotEmpty()) return Error { problem.toStdString() };
+
+        // The engine hears of the new inputs by a message, and only then makes its own of them.
+        devices.dispatchPendingMessages();
         engineDevices.dispatchPendingUpdates();
     }
 
@@ -89,6 +92,10 @@ std::vector<AudioInput> Inputs::audioInputs() const
     std::vector<AudioInput> list;
     for (auto* device : project.edit().engine.getDeviceManager().getWaveInputDevices())
         if (isSoundCard (*device)) list.push_back ({ device->getDeviceID(), device->getName() });
+
+    // The name of the microphone says more than "Input 1", and with several both are needed.
+    if (const auto card = project.edit().engine.getDeviceManager().deviceManager.getAudioDeviceSetup().inputDeviceName; card.isNotEmpty())
+        for (auto& input : list) input.name = list.size() == 1 ? card : input.name + ", " + card;
     return list;
 }
 
