@@ -3,6 +3,7 @@
 #include "PartsPage.h"
 #include "UiFixture.h"
 #include "commands/ClipCommands.h"
+#include "commands/PresetAudition.h"
 #include "commands/PatternCommands.h"
 #include "devices/DevicePlugin.h"
 #include "engine/Export.h"
@@ -25,6 +26,7 @@
 // JUCE runs a message loop once or not at all, but slices and samples arrive as messages.
 namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoPendingMessages); }
 #include "ShellShots.h"
+#include "SoundShots.h"
 
 namespace daw::test
 {
@@ -455,6 +457,34 @@ int measureAreas()
     return 0;
 }
 
+/** The time from choosing a preset until enough of it is made to be heard, for all of them. */
+int measureAuditions()
+{
+    std::vector<std::pair<double, std::string>> times;
+
+    for (auto& p : presets::all())
+    {
+        if (! commands::missingSound (p).empty()) continue;
+        const auto start = juce::Time::getMillisecondCounterHiRes();
+        std::size_t made = 0;
+        const auto status = commands::auditionPreset (p, [&] (auto left, auto) { made += left.size(); return made < 2400; });
+        if (! status) { std::cerr << p.name << ": " << status.error().message << "\n"; return 1; }
+        times.emplace_back (juce::Time::getMillisecondCounterHiRes() - start, p.device + "/" + p.name);
+    }
+
+    std::ranges::sort (times, std::greater());
+    std::cout << times.size() << " presets, half of them within " << times[times.size() / 2].first << " ms. The slowest:\n";
+    for (std::size_t i = 0; i < std::min<std::size_t> (8, times.size()); ++i) std::cout << "  " << times[i].first << " ms  " << times[i].second << "\n";
+    return 0;
+}
+
+int saveSoundShots (const juce::File& folder)
+{
+    folder.createDirectory();
+    SoundShots::saveAll ([&] (juce::Component& c, const juce::String& name, float scale) { save (c, folder.getChildFile (name + ".png"), scale); });
+    return 0;
+}
+
 int saveShots (const juce::File& folder)
 {
     folder.createDirectory();
@@ -529,6 +559,7 @@ automation.set(master.vol, '1=0dB 53=0dB~.3 57=-60dB'))", {}); ! done) { std::ce
     save (view, folder.getChildFile ("history.png"));
     view.perform (ui::Action::showReview);
     ShellShots::saveAll (drumLoop(), [&] (juce::Component& c, const juce::String& name, float scale) { save (c, folder.getChildFile (name + ".png"), scale); });
+    saveSoundShots (folder);
     if (const int failed = saveDeviceShots (ui, folder); failed != 0) return failed;
 
     PanelShots panels (drumLoop(), [&] (juce::Component& c, const juce::String& name) { save (c, folder.getChildFile (name + ".png")); }, []
@@ -548,6 +579,8 @@ int main (int argc, char** argv)
 {
     daw::MessageThread messageThread;
     if (argc == 3 && juce::String (argv[1]) == "shots") return daw::test::saveShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
+    if (argc == 3 && juce::String (argv[1]) == "sound") return daw::test::saveSoundShots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
+    if (argc == 2 && juce::String (argv[1]) == "auditions") return daw::test::measureAuditions();
     if (argc == 2 && juce::String (argv[1]) == "kit") return daw::test::measureKit();
     if (argc == 2 && juce::String (argv[1]) == "devices") return daw::test::measureDevices();
     if (argc == 2 && juce::String (argv[1]) == "areas") return daw::test::measureAreas();

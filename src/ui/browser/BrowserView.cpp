@@ -323,7 +323,8 @@ juce::String BrowserView::getTooltipForRow (int number)
     const auto& row = tree.rows()[(std::size_t) number];
     if (row.sound != nullptr) return row.sound->path;
     if (row.file != juce::File()) return row.file.getFullPathName();
-    return row.preset == nullptr && row.device != nullptr ? juce::String::fromUTF8 (row.device->description.data(), (int) row.device->description.size()) : juce::String();
+    if (row.preset != nullptr) return row.preset->missing.isNotEmpty() ? row.preset->missing : toJuce (row.preset->preset.category) + (row.preset->detail.isNotEmpty() ? ": " + row.preset->detail : juce::String());
+    return row.device != nullptr ? juce::String::fromUTF8 (row.device->description.data(), (int) row.device->description.size()) : juce::String();
 }
 
 juce::String BrowserView::getNameForRow (int number)
@@ -355,7 +356,7 @@ void BrowserView::listBoxItemClicked (int row, const juce::MouseEvent& e)
     if (e.mods.isPopupMenu()) return showMenu (row);
 
     // Clicking a sound again plays it again.
-    if (const auto item = tree.itemAt (row)) { if (! isNew && item->kind == BrowserItem::Kind::sound) preview.audition (*item); }
+    if (tree.itemAt (row)) { if (! isNew) hear (row); }
     else open (row);
 }
 
@@ -371,10 +372,17 @@ void BrowserView::selectedRowsChanged (int row)
     if (row >= 0 && row < getNumRows() && tree.rows()[(std::size_t) row].isDivider()) return list.selectRow (row < before ? row - 1 : row + 1);
 
     wasJustSelected = true;
-    const auto item = tree.itemAt (list.getSelectedRow());
-    const bool isSound = item && item->kind == BrowserItem::Kind::sound;
-    if (isSound) preview.audition (*item);
-    showPreview (isSound);
+    showPreview (hear (list.getSelectedRow()));
+}
+
+/** Plays a sound or preset. False for anything else. */
+bool BrowserView::hear (int row)
+{
+    const auto item = tree.itemAt (row);
+    if (! item || item->kind == BrowserItem::Kind::device) return false;
+    const auto* entry = tree.rows()[(std::size_t) row].preset;
+    preview.audition (*item, entry != nullptr ? std::make_shared<const presets::Preset> (entry->preset) : nullptr);
+    return true;
 }
 
 void BrowserView::showPreview (bool shouldShow)

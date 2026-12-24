@@ -409,3 +409,26 @@ TEST_CASE ("the browser says that files of the project are missing", "[ui][brows
     CHECK (tree.rows().front().text == "2 files missing");
     CHECK_FALSE (tree.itemAt (0));
 }
+
+TEST_CASE ("presets are listed by category, and choosing one plays it without a trace in the project", "[ui][browser][presets]")
+{
+    BrowserFixture f;
+    f.state.openBranches = { "presets", "presets/bass", "presets/bell" };
+    f.makeView();
+    const auto& rows = f.browser().contents().rows();
+    const auto bells = f.rowOf ("Bells"), bell = f.rowOf ("Glass Bell");
+    REQUIRE (bells >= 0);
+    REQUIRE (bell > bells);
+    CHECK (rows[(std::size_t) bells].detail.getIntValue() == 11);
+    CHECK (std::ranges::none_of (rows, [] (auto& r) { return r.text == "Clean 808"; }));        // basses are many, so their kinds are closed
+    CHECK (f.rowOf ("808") > 0);
+
+    const auto before = f.session.project().edit().state.toXmlString();
+    const auto revision = f.session.revision();
+    f.browser().rows().selectRow (bell);
+    CHECK (f.player.isPlaying());
+    f.player.finishLoading();
+    CHECK (f.session.revision() == revision);
+    CHECK (f.session.project().edit().state.toXmlString() == before);
+    f.player.stop();
+}

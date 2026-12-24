@@ -4,17 +4,37 @@
 
 namespace daw::ui
 {
-DevicesView::DevicesView (Workspace& w) : workspace (w)
+DevicesView::DevicesView (Workspace& w) : workspace (w), pane (w, *this)
 {
     setTitle ("Devices");
     setOpaque (true);
     addAndMakeVisible (viewport);
+    addChildComponent (pane);
     addChildComponent (empty);
     viewport.setViewedComponent (&chain, false);
     viewport.setScrollBarThickness (12);
     chain.addAndMakeVisible (add);
     add.setIconColour (colour::emptyMark);
     add.onClick = [this] { pick(); };
+
+    viewport.onScroll = [this] { placePane(); };
+    pane.onWidthChanged = [this] { resized(); };
+    pane.onDragMoved = [this] (juce::Point<int> at)
+    {
+        const auto here = viewport.getLocalPoint (nullptr, at);
+        if (viewport.getLocalBounds().contains (here)) viewport.autoScroll (here.x, here.y, 40, 12);
+    };
+
+    workspace.onShowModulator = [this] (int modulator)
+    {
+        const auto* m = findModulator (workspace, modulator);
+        if (m == nullptr) return;
+        const auto home = commands::channelOf (workspace.session.project(), *m);
+        const int channel = home.kind == Kind::master ? masterChannel : home.number;
+        if (workspace.selection.track() != channel) workspace.selectTrack (channel);
+        if (workspace.onOpenEditor) workspace.onOpenEditor (Editor::devices);
+        pane.choose (modulator);
+    };
 
     workspace.addListener (this);
     workspace.selection.addListener (this);
@@ -24,6 +44,7 @@ DevicesView::DevicesView (Workspace& w) : workspace (w)
 
 DevicesView::~DevicesView()
 {
+    workspace.onShowModulator = {};
     workspace.clock.remove (*this);
     workspace.selection.removeListener (this);
     workspace.removeListener (this);
@@ -44,6 +65,7 @@ void DevicesView::pick()
 void DevicesView::sceneChanged (int parts)
 {
     if ((parts & (Scene::devices | Scene::tracks)) != 0) update();
+    else if ((parts & Scene::modulation) != 0) { pane.show (shownTrack); resized(); }
 }
 
 void DevicesView::selectionChanged()
@@ -85,6 +107,8 @@ void DevicesView::update()
     for (auto& p : panels) p->update();
 
     viewport.setVisible (! panels.empty());
+    pane.show (track);
+    pane.setVisible (! panels.empty() || ! modulatorsOn (workspace, track).empty());
     if (track == 0)             empty.show ("Add a track, then choose its instrument and effects here");
     else if (panels.empty())    empty.show ((track == masterChannel ? juce::String ("The master") : workspace.scene.track (track)->name) + " has no devices yet", "Add a device", [this] { pick(); });
     else                        empty.setVisible (false);
@@ -109,6 +133,7 @@ void DevicesView::frame (double)
     if (! isShowing()) return;
     const auto view = viewport.getViewArea();
     for (auto& p : panels) if (p->getBounds().intersects (view)) p->refresh();
+    if (pane.isVisible()) pane.refresh();
 
     // Plugins say their latency only once they are prepared to play.
     double now = 0.0;
@@ -120,8 +145,10 @@ void DevicesView::frame (double)
 //==============================================================================
 void DevicesView::resized()
 {
-    viewport.setBounds (getLocalBounds());
-    empty.setBounds (getLocalBounds());
+    auto area = getLocalBounds();
+    if (pane.isVisible()) area.removeFromLeft (padding + pane.widthFor (getWidth()) + (panels.empty() ? 0 : between - padding));
+    viewport.setBounds (area);
+    empty.setBounds (area);
 
     int width = padding;
     for (auto& p : panels) width += p->idealWidth() + between;
@@ -129,10 +156,10 @@ void DevicesView::resized()
 
     const int least = DevicePanel::headerHeight + DeviceView::height + 2 * padding;
     const int bar = viewport.getScrollBarThickness();
-    const bool isTall = getHeight() < least + (width > getWidth() ? bar : 0);
-    const bool isWide = width > getWidth() - (isTall ? bar : 0);
+    const bool isTall = getHeight() < least + (width > area.getWidth() ? bar : 0);
+    const bool isWide = width > area.getWidth() - (isTall ? bar : 0);
     const int height = juce::jmax (least, getHeight() - (isWide ? bar : 0));
-    chain.setSize (juce::jmax (width, getWidth() - (isTall ? bar : 0)), height);
+    chain.setSize (juce::jmax (width, area.getWidth() - (isTall ? bar : 0)), height);
 
     int x = padding;
     for (auto& p : panels)
@@ -143,6 +170,12 @@ void DevicesView::resized()
 
     add.setBounds (x, padding, addWidth, height - 2 * padding);
     chain.add = add.getBounds();
+    placePane();
+}
+
+void DevicesView::placePane()
+{
+    if (pane.isVisible()) pane.setBounds (padding, padding - viewport.getViewPositionY(), pane.widthFor (getWidth()), chain.getHeight() - 2 * padding);
 }
 
 void DevicesView::paint (juce::Graphics& g)     { g.fillAll (colour::recess); }
@@ -249,6 +282,7 @@ bool DevicesView::stepBack()
     }
 
     for (auto& p : panels) if (p->cancelDrag()) return true;
+    if (pane.stepBack()) return true;
     if (workspace.selection.device() == 0) return false;
     workspace.selection.setDevice (0);
     return true;

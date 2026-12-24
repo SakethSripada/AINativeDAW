@@ -22,6 +22,24 @@ struct PresetLoad
     static Result<Out> run (Transaction&, const Args&);
 };
 
+struct PresetUse
+{
+    static constexpr std::string_view id = "preset.use";
+    static constexpr std::string_view doc = "Let a track play an instrument preset of any device. It takes the place of the track's instrument and of what that one's preset brought; other effects stay.";
+    static constexpr std::string_view example = "b = track.add('Bell'); preset.use(b, 'Glass Bell'); preset.use(b, 'Clean 808')";
+
+    struct Args { TrackRef track; std::string preset; std::optional<std::string> device; };
+    using Out = DeviceRef;
+
+    static constexpr auto args = std::tuple {
+        arg ("track",  &Args::track,  "Track that plays it"),
+        arg ("preset", &Args::preset, "Its name"),
+        arg ("device", &Args::device, "The device it is for, if two have a preset of this name")
+    };
+
+    static Result<Out> run (Transaction&, const Args&);
+};
+
 struct PresetSave
 {
     static constexpr std::string_view id = "preset.save";

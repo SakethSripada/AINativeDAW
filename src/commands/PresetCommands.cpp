@@ -129,6 +129,9 @@ Result<Ok> PresetLoad::run (Transaction& t, const Args& a)
     if (auto status = apply (t, a.device, preset->settings, preset->name); ! status) return status;
 
     auto& undo = t.project.undo();
+    const auto nameBefore = first->state[ids::presetName].toString().toStdString();
+    first->state.setProperty (ids::presetName, juce::String::fromUTF8 (preset->name.c_str()), &undo);
+    if (nameBefore != preset->name) t.changed (a.device, "preset", nameBefore.empty() ? "none" : nameBefore, preset->name);
     if (! preset->following.empty())
     {
         first->state.setProperty (ids::presetChain, a.device.number, &undo);
@@ -176,6 +179,46 @@ Result<Ok> PresetLoad::run (Transaction& t, const Args& a)
 
     if (auto status = addModulation (t, chain, *preset); ! status) return status;
     return Ok {};
+}
+
+Result<DeviceRef> PresetUse::run (Transaction& t, const Args& a)
+{
+    std::vector<presets::Preset> found;
+    for (auto& p : presets::all())
+        if (juce::String::fromUTF8 (p.name.c_str()).equalsIgnoreCase (juce::String::fromUTF8 (a.preset.c_str())) && (! a.device || p.device == *a.device)) found.push_back (std::move (p));
+
+    if (found.empty()) return Error { "there is no preset '" + a.preset + "'" + (a.device ? " for " + *a.device : "") + "; read(\"presets('dark bell')\") finds them" };
+    if (found.size() > 1 && std::ranges::any_of (found, [&] (auto& p) { return p.device != found.front().device; }))
+        return Error { "'" + a.preset + "' is a preset of " + found.front().device + " and of " + found.back().device + "; say which with device=" };
+
+    const auto& preset = found.front();
+    if (! devices::findType (preset.device)->create()->isInstrument()) return Error { "'" + preset.name + "' is for an effect; use device.add(" + Ref (a.track).toString() + ", '" + preset.device + "', preset='" + preset.name + "')" };
+    if (const auto missing = missingSound (preset); ! missing.empty()) return Error { "the preset '" + preset.name + "' can't be used: " + missing };
+
+    // An instrument of the same kind stays, with what was automated and set around it.
+    std::optional<DeviceRef> kept;
+
+    for (auto* old : t.project.devicesOn (a.track))
+    {
+        if (! old->isSynth()) continue;
+        const auto* builtIn = dynamic_cast<const devices::DevicePlugin*> (old);
+        if (! kept && builtIn != nullptr && builtIn->type() != nullptr && builtIn->type()->id == preset.device) { kept = refOf (*old); continue; }
+
+        DeviceChain chain { a.track, { refOf (*old) } };
+        for (auto* next : restOfChain (t.project, *old)) chain.devices.push_back (refOf (*next));
+        removeModulation (t, chain);
+        if (auto done = DeviceDelete::run (t, { chain.devices }); ! done) return done.error();
+    }
+
+    if (! kept)
+    {
+        auto added = DeviceAdd::run (t, { { a.track }, { preset.device, {} }, {} });
+        if (! added) return added.error();
+        kept = *added;
+    }
+
+    if (auto status = PresetLoad::run (t, { *kept, preset.name }); ! status) return status.error();
+    return *kept;
 }
 
 Result<Ok> PresetSave::run (Transaction& t, const Args& a)
@@ -310,6 +353,7 @@ std::string presetNames (std::string_view device)
 void addPresetCommands (Registry& r)
 {
     r.add<PresetLoad>();
+    r.add<PresetUse>();
     r.add<PresetSave>();
 }
 }

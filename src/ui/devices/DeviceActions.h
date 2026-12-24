@@ -21,8 +21,8 @@ void openDevice (Workspace&, int device);
 
 void showDeviceMenu (Workspace&, int device);
 
-/** The presets for a built-in device, the user's first, and saving another. */
-void showPresetMenu (Workspace&, int device, juce::Component& below);
+/** Saves what a built-in device is set to, and asks first if that takes the place of a preset of the user's. */
+void savePreset (Workspace&, int device, const juce::String& name);
 
 /** What a slot or header calls the device: a plugin that isn't there has its name in brackets. */
 juce::String displayName (const DeviceItem&);

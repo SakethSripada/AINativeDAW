@@ -58,8 +58,6 @@ std::optional<Name> nameOf (const Project& p, const te::AutomatableParameter& pa
     return {};
 }
 
-std::string print (const Name& name)            { return name.ref.toString() + "." + quoteUnlessWord (name.property.name); }
-
 //==============================================================================
 /** Fails if a modulator moves itself, directly or through others. */
 Status checkForCycles (const Modulator& start)
@@ -109,6 +107,18 @@ void removeRoute (te::AutomatableParameter& target, Modulator& m)
 }
 
 //==============================================================================
+double Moved::amount() const    { return signOf (property) * (assignment->offset + assignment->value); }
+double Moved::from() const      { return signOf (property) * assignment->offset; }
+double Moved::curve() const     { return assignment->curve * 2.0; }
+
+std::vector<Moved> movedBy (const Project& p, Modulator& m)
+{
+    std::vector<Moved> result;
+    for (auto* target : te::getAllParametersBeingModifiedBy (p.edit(), m))
+        if (auto name = nameOf (p, *target)) result.push_back ({ name->ref, std::move (name->property), assignmentOf (*target, m) });
+    return result;
+}
+
 Ref channelOf (const Project& p, const Modulator& m)
 {
     auto* track = m.track();
@@ -166,13 +176,14 @@ Result<Ok> ModRoute::run (Transaction& t, const Args& a)
     const auto target = targetFor (t.project, a.target);
     if (! target) return target.error();
     auto& parameter = *target->parameter;
-    float amount = signOf (target->property) * (float) (a.amount.value_or (0.0) / 100.0);
+    const float from = signOf (target->property) * (float) (a.from / 100.0);
+    float amount = signOf (target->property) * (float) (a.amount.value_or (0.0) / 100.0) - from;
 
     if (a.to)
     {
         const auto value = target->property.automation->read (parameter, *a.to);
         if (! value) return Error { "to: " + value.error().message };
-        amount = parameter.valueRange.convertTo0to1 (*value) - parameter.valueRange.convertTo0to1 (parameter.getCurrentExplicitValue());
+        amount = parameter.valueRange.convertTo0to1 (*value) - parameter.valueRange.convertTo0to1 (parameter.getCurrentExplicitValue()) - from;
     }
 
     // The engine's bends go from -0.5 to 0.5.
@@ -183,13 +194,13 @@ Result<Ok> ModRoute::run (Transaction& t, const Args& a)
     if (assignment == nullptr)
     {
         if (modulator == dynamic_cast<Modulator*> (t.project.parameterOwner (a.target.ref))) return Error { Ref (a.modulator).toString() + " can't move itself" };
-        assignment = connect (parameter, *modulator, 0.0f, amount, curve);
+        assignment = connect (parameter, *modulator, from, amount, curve);
         if (assignment == nullptr) return Error { a.target.ref.toString() + "." + a.target.name + " can't be moved by a modulator" };
     }
     else
     {
         assignment->state.setProperty (te::IDs::value, amount, &t.project.undo());
-        assignment->state.setProperty (te::IDs::offset, 0.0f, &t.project.undo());
+        assignment->state.setProperty (te::IDs::offset, from, &t.project.undo());
         assignment->state.setProperty (te::IDs::curve, curve, &t.project.undo());
     }
 
@@ -340,8 +351,8 @@ std::string describeModulator (const Project& p, Ref ref)
     if (atDefault > 0) text += " (" + std::to_string (atDefault) + " more at default)";
     std::string routes;
 
-    for (auto* target : te::getAllParametersBeingModifiedBy (p.edit(), m))
-        if (const auto name = nameOf (p, *target)) routes += (routes.empty() ? " > " : ", ") + print (*name) + " " + printAmount (name->property, *assignmentOf (*target, m));
+    for (auto& moved : movedBy (p, m))
+        routes += (routes.empty() ? " > " : ", ") + moved.ref.toString() + "." + quoteUnlessWord (moved.property.name) + " " + printAmount (moved.property, *moved.assignment);
 
     return text + (routes.empty() ? " moves nothing" : routes);
 }
@@ -372,7 +383,7 @@ std::string helpForModulation (const std::string& topic)
                "m = mod.add(t1, lfo); mod.route(m, d2.cutoff, 40%) moves the cutoff by up to 40% of the knob around where it is set; to=4kHz sets how far by the value it reaches\n"
                "Several can move one value, and modulators can move each other: mod.route(m1, m2.length, 20%)\n"
                "mod.clear(m, d2.cutoff) lets go of one setting, mod.clear(m) of all, and mod.delete(m) deletes the modulator\n"
-               "The macros of a preset reach to both sides: -10%..+30% is from 10% below the knob to 30% above it\n"
+               "The macros of a preset reach to both sides: -10%..+30% is from 10% below the knob to 30% above it. mod.route(m, d2.cutoff, 30%, from=-10%) sets that\n"
                "read('m1') shows what one moves, read('modulators') shows all\n"
                "Values are worked out some hundred times a second. For movement faster than about 30 Hz, use a device's own LFO.";
     }

@@ -78,6 +78,7 @@ private:
     void readProjectFiles();
     void open (int row);
     std::optional<BrowserItem> itemAt (int row) const;
+    bool hear (int row);
     void place (int row);
     void showMenu (int row);
     void showPreview (bool shouldShow);

@@ -2,6 +2,7 @@
 
 #include "commands/Session.h"
 #include "engine/Transport.h"
+#include "library/PresetText.h"
 #include "ui/support/Levels.h"
 #include "ui/support/Marks.h"
 #include "ui/support/PluginScan.h"
@@ -53,6 +54,8 @@ public:
     std::function<void (Editor)> onOpenEditor;
     std::function<void (TimeRange)> onReveal;               // brings a part of the song into view
     std::function<void (AutomationKey)> onShowAutomation;   // opens its lane in the arrangement
+    std::function<void (int modulator)> onShowModulator;    // in the Devices editor
+    std::function<void (const presets::Preset*)> onAudition;    // plays a preset next to the project; null stops it
     std::function<void (juce::String)> onProblem;           // a sentence for the hint bar
 
     //==============================================================================
