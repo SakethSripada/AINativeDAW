@@ -135,6 +135,14 @@ TEST_CASE ("a tone at -18 dBFS keeps its level at any drive", "[dsp][nonlinear]"
             INFO ("type " << (int) type << " drive " << drive);
             CHECK (harmonics (type, drive, type == Type::bright ? 8000 : 1000, -18).fundamental == Approx (-18).margin (0.3));
         }
+
+    // Iron takes the most from the lowest notes, where it is used the most.
+    for (const double hz : { 50.0, 70.0, 100.0, 200.0, 400.0, 1000.0 })
+        for (const float drive : { 0.0f, 12.0f, 24.0f, 30.0f, 36.0f })
+        {
+            INFO ("iron at " << hz << " Hz, drive " << drive);
+            CHECK (harmonics (Type::iron, drive, hz, -18).fundamental == Approx (-18).margin (1));
+        }
 }
 
 TEST_CASE ("colours don't alias", "[dsp][nonlinear]")
