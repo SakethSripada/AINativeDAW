@@ -219,7 +219,7 @@ TEST_CASE ("the window of a device opens again where it was, on the same page", 
     CHECK (window->content().page() == Page::full);
     CHECK (window->zoom() == Approx (0.75));
 
-    REQUIRE (ui.session.run ("device.delete(1)", {}));
+    if (const auto removed = ui.session.run ("device.delete(1)", {}); ! removed) FAIL (removed.error().message);
     CHECK (ui.session.project().device (1) == nullptr);
     WindowMemory::get().fromText ({});
 }
