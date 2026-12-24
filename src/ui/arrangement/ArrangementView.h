@@ -69,6 +69,7 @@ private:
     void layoutChanged();
     void viewMoved();
     void zoom (double factor);
+    juce::PopupMenu takesMenu (int clip);
     void showClipMenu (int clip, Ticks at);
     void showRulerMenu (Ticks at);
     int sectionsHeight() const, rulersHeight() const;

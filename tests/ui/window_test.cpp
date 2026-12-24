@@ -65,3 +65,24 @@ TEST_CASE ("a line parts two clips that overlap", "[ui][window]")
     CHECK (picture.getPixelAt (start - 4, y) != colour::canvas);
     CHECK (picture.getPixelAt (start + 4, y) != colour::canvas);
 }
+
+TEST_CASE ("the choice of what to loop names the bars", "[ui][window]")
+{
+    test::UiFixture ui { "k = track.add('Kick'); clip.add(k, at=1, len=8bar, notes='1')" };
+    ui.view->setSize (1600, 1000);
+    auto* bar = test::UiFixture::find<TransportBar> (*ui.view);
+    auto* choice = test::UiFixture::find<Dropdown> (*bar);
+    REQUIRE (choice != nullptr);
+    ui.view->frameClock().tick (1.0);
+    CHECK (choice->shownText() == "Song");
+
+    ui.transport.setLoopRange ({ 2 * 15360, 4 * 15360 });
+    ui.view->frameClock().tick (1.0);
+    CHECK (choice->shownText() == "Bars 3 to 4");
+    CHECK (choice->showsAll());
+
+    choice->onChange (1);
+    CHECK (ui.transport.loopMode() == LoopMode::song);
+    choice->onChange (2);
+    CHECK (ui.transport.loopRange() == Transport::Range { 2 * 15360, 4 * 15360 });
+}

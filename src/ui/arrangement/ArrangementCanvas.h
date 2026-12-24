@@ -18,6 +18,7 @@ public:
 
     std::function<void()> onViewMoved;                      // the scroll position or zoom changed here
     std::function<void (int clip, Ticks at)> onClipMenu;
+    std::function<void (int clip)> onTakeMenu;
 
     Workspace& workspace;
     ArrangementState& state;
@@ -59,6 +60,7 @@ private:
 
     bool isInLane (juce::Point<int> p) const        { return layout.laneAt (toContent (p).y) != nullptr; }
     std::unique_ptr<CanvasDrag> beginDrag (const juce::MouseEvent&);
+    void stepTake (const ArrangementLayout::Block&, int by);
     void setHovered (const ArrangementLayout::Hit&);
     juce::Rectangle<float> areaOf (const ArrangementLayout::Row&, const ArrangementLayout::Block&) const;
     void paintGrid (juce::Graphics&, juce::Rectangle<int> visible) const;

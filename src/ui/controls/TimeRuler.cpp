@@ -109,7 +109,7 @@ void TimeRuler::mouseUp (const juce::MouseEvent& e)
     isDragging = false;
 }
 
-void TimeRuler::mouseDoubleClick (const juce::MouseEvent&)      { if (onLoopToggled) onLoopToggled(); }
+void TimeRuler::mouseDoubleClick (const juce::MouseEvent&)      { if (onWholeSong) onWholeSong(); }
 
 void TimeRuler::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
@@ -120,6 +120,6 @@ Hint TimeRuler::hintAt (juce::Point<int> p, juce::ModifierKeys)
 {
     if (isDragging) return { "Loop, bar " + barText (bars(), loop.start) + ", " + lengthText (bars(), loop.end - loop.start), { { "Alt", "Ignore grid" } } };
     if (! showsLoop) return { "Bar " + barText (bars(), axis.toTicks (p.x)), { { "Click", "Play from here" }, { "Ctrl wheel", "Zoom" } } };
-    return { "Bar " + barText (bars(), axis.toTicks (p.x)), { { "Click", "Play from here" }, { "Drag", "Set loop" }, { "Double click", "Loop on or off" }, { "Ctrl wheel", "Zoom" } } };
+    return { "Bar " + barText (bars(), axis.toTicks (p.x)), { { "Click", "Play from here" }, { "Drag", "Set loop" }, { "Double click", "Loop the song" }, { "Ctrl wheel", "Zoom" } } };
 }
 }

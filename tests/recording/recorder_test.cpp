@@ -1,111 +1,19 @@
-#include "EngineFixture.h"
-#include "commands/Query.h"
-#include "engine/ProjectFile.h"
-#include "model/AudioClips.h"
-#include "model/Patterns.h"
-#include "recording/Recorder.h"
-#include <catch2/catch_approx.hpp>
-#include <catch2/matchers/catch_matchers_string.hpp>
+#include "Studio.h"
 
 using namespace daw;
 using Catch::Approx;
 using Catch::Matchers::ContainsSubstring;
+using test::beat;
 
 namespace
 {
-/** A sound card that runs when it is told to. 120 bpm, so a bar is 2 seconds. */
-struct Fixture : test::EngineFixture
-{
-    static constexpr int blockSize = 512;
-    static constexpr double rate = 44100, blockSeconds = blockSize / rate;
-
-    juce::TemporaryFile projectFolder;
-    te::HostedAudioDeviceInterface& card = open();
-    commands::Session session { newProject() };
-    recording::Inputs inputs { session.project() };
-    recording::Recorder recorder { session, inputs };
-    te::TransportControl& transport { session.project().edit().getTransport() };
-
-    Fixture()
-    {
-        const auto file = projectFolder.getFile().getChildFile ("Song.daw");
-        session.project().edit().editFileRetriever = [file] { return file; };
-        run ("track.add('Keys'); track.add('Vox')");
-    }
-
-    ~Fixture() { projectFolder.getFile().deleteRecursively(); }
-
-    te::HostedAudioDeviceInterface& open()
-    {
-        auto& devices = engine->getDeviceManager();
-        devices.setCpuLimitBeforeMuting (1000.0);       // blocks come faster than real time
-        te::HostedAudioDeviceInterface::Parameters p;
-        p.sampleRate = rate;
-        p.blockSize = blockSize;
-        auto& hosted = devices.getHostedAudioDeviceInterface();
-        hosted.initialise (p);
-        hosted.prepareToPlay (rate, blockSize);
-        devices.dispatchPendingUpdates();
-        return hosted;
-    }
-
-    /** Lets time pass. The clicks and notes happen at these times, in seconds from now. */
-    struct Press { double from, to; int pitch; };
-
-    void play (double seconds, const std::vector<Press>& presses = {}, const std::vector<double>& clicks = {})
-    {
-        const auto isIn = [] (double time, int block) { return time >= block * blockSeconds && time < (block + 1) * blockSeconds; };
-        const auto sampleIn = [] (double time, int block) { return juce::jlimit (0, blockSize - 1, (int) ((time - block * blockSeconds) * rate)); };
-
-        for (int block = 0; block < seconds / blockSeconds; ++block)
-        {
-            juce::AudioBuffer<float> audio (2, blockSize);
-            juce::MidiBuffer midi;
-            audio.clear();
-            for (auto time : clicks) if (isIn (time, block)) audio.setSample (0, sampleIn (time, block), 0.9f);
-
-            for (auto& p : presses)
-            {
-                if (isIn (p.from, block)) inputs.noteOn (p.pitch, 90);
-                if (isIn (p.to, block))   inputs.noteOff (p.pitch);
-            }
-
-            card.processBlock (audio, midi);
-        }
-    }
-
-    void run (const std::string& script)
-    {
-        const auto outcome = session.run (script, {});
-        if (! outcome) FAIL (outcome.error().message);
-    }
-
-    std::string read (const std::string& query)
-    {
-        const auto text = commands::read (session, query);
-        return text ? text->substr (text->find ('\n') + 1) : "error: " + text.error().message;
-    }
-
-    std::vector<Ref> stop()
-    {
-        const auto clips = recorder.stop();
-        if (! clips) FAIL (clips.error().message);
-        return *clips;
-    }
-
-    std::vector<notation::Note> notesOf (int pattern, int track = 1)
-    {
-        return patterns::notesIn (session.project(), patterns::find (session.project(), pattern))[track];
-    }
-
-    static double beats (notation::Ticks t) { return notation::toBeats (t); }
-};
+using Fixture = test::Studio;
 }
 
 TEST_CASE_METHOD (Fixture, "played notes become a pattern of whole bars", "[recording]")
 {
     REQUIRE (inputs.arm (1));
-    transport.setPosition (te::TimePosition::fromSeconds (2.0));
+    transport.setPosition (4 * beat);
     REQUIRE (recorder.start());
     play (3.0, { { 0.5, 1.0, 60 }, { 2.5, 2.9, 64 } });
 
@@ -154,8 +62,7 @@ TEST_CASE_METHOD (Fixture, "recording over a clip adds to its pattern", "[record
 TEST_CASE_METHOD (Fixture, "every time around a loop is kept", "[recording]")
 {
     REQUIRE (inputs.arm (1));
-    transport.setLoopRange ({ te::TimePosition(), te::TimePosition::fromSeconds (2.0) });
-    transport.looping = true;
+    transport.setLoopRange ({ 0, 4 * beat });
     REQUIRE (recorder.start());
     play (3.5, { { 0.5, 0.7, 36 }, { 3.0, 3.2, 38 } });
     stop();
@@ -174,7 +81,7 @@ TEST_CASE_METHOD (Fixture, "sound is recorded where it was heard", "[recording]"
     const auto audioInputs = inputs.audioInputs();
     REQUIRE (! audioInputs.empty());
     REQUIRE (inputs.arm (2, audioInputs.front().id));
-    transport.setPosition (te::TimePosition::fromSeconds (1.0));
+    transport.setPosition (2 * beat);
     REQUIRE (recorder.start());
     play (2.0, {}, { 1.0 });
     REQUIRE (stop() == std::vector<Ref> { { Kind::clip, 1 } });
@@ -205,8 +112,7 @@ TEST_CASE_METHOD (Fixture, "sound is recorded where it was heard", "[recording]"
 TEST_CASE_METHOD (Fixture, "a loop of sound keeps the last time around, and the others as files", "[recording]")
 {
     REQUIRE (inputs.arm (2, inputs.audioInputs().front().id));
-    transport.setLoopRange ({ te::TimePosition(), te::TimePosition::fromSeconds (2.0) });
-    transport.looping = true;
+    transport.setLoopRange ({ 0, 4 * beat });
     REQUIRE (recorder.start());
     play (4.0, {}, { 0.5, 3.0 });
     REQUIRE (stop().size() == 1);
@@ -222,7 +128,7 @@ TEST_CASE_METHOD (Fixture, "a recording that ends by itself is kept", "[recordin
     REQUIRE (inputs.arm (1));
     REQUIRE (recorder.start());
     play (2.0, { { 0.5, 0.8, 60 } });
-    transport.stop (false, false);
+    session.project().edit().getTransport().stop (false, false);
     CHECK (stop().size() == 1);
 
     CHECK (notesOf (1).size() == 1);
@@ -274,8 +180,7 @@ TEST_CASE_METHOD (Fixture, "a loop can be as short as a bar of a fast beat", "[r
 {
     REQUIRE (inputs.arm (1));
     REQUIRE (inputs.arm (2, inputs.audioInputs().front().id));
-    transport.setLoopRange ({ te::TimePosition(), te::TimePosition::fromSeconds (1.0) });
-    transport.looping = true;
+    transport.setLoopRange ({ 0, 2 * beat });
     REQUIRE (recorder.start());
     play (2.6, { { 0.25, 0.35, 36 }, { 1.5, 1.6, 38 } }, { 0.2, 1.4 });
     CHECK (stop().size() == 2);

@@ -70,6 +70,20 @@ struct SectionDelete
     static Result<Out> run (Transaction&, const Args&);
 };
 
+struct SongRepeat
+{
+    static constexpr std::string_view id = "song.repeat";
+    static constexpr std::string_view doc = "Repeat the whole song behind itself until it has this length. Note clips stay linked to the first ones.";
+    static constexpr std::string_view example = "k = track.add('Kick'); clip.add(k, at=1, len=8bar, notes='1 2 3 4'); song.repeat(to=32bar)";
+
+    struct Args { Beats to; };
+    using Out = Ok;
+
+    static constexpr auto args = std::tuple { arg ("to", &Args::to, "Length of the song afterwards, e.g. 32bar") };
+
+    static Result<Out> run (Transaction&, const Args&);
+};
+
 struct TimeInsert
 {
     static constexpr std::string_view id = "time.insert";

@@ -1,4 +1,5 @@
 #include "Clips.h"
+#include "ClipTakes.h"
 
 namespace daw::clips
 {
@@ -63,6 +64,7 @@ void trim (Project& project, const Clip& clip, Ticks start, Ticks end)
     }
 
     audioclips::trim (project, *clip.audio, start, end);
+    takes::windowTrimmed (project, *clip.audio, clip.start);
 }
 
 std::optional<Ref> copy (Project& project, const Clip& clip, Ticks start)

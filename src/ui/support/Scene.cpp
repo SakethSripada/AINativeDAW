@@ -314,24 +314,26 @@ AudioItem toAudio (const te::WaveAudioClip& clip)
     return item;
 }
 
-ClipItem toItem (const Scene& scene, const daw::clips::Clip& c)
+ClipItem toItem (const Project& project, const Scene& scene, const daw::clips::Clip& c)
 {
+    const auto take = daw::takes::choiceOf (project, c);
+
     if (c.audio != nullptr)
     {
         const auto* track = c.audio->getTrack();
-        return { c.number, 0, track != nullptr ? Project::numberOf (track->state) : 0, c.start, c.length, 0, c.mute, toAudio (*c.audio) };
+        return { c.number, 0, track != nullptr ? Project::numberOf (track->state) : 0, c.start, c.length, 0, c.mute, take, toAudio (*c.audio) };
     }
 
     const int pattern = Project::numberOf (c.notes.pattern);
     const auto* item = scene.pattern (pattern);
-    return { c.number, pattern, item != nullptr ? item->owner : 0, c.start, c.length, c.notes.offset, c.mute, {} };
+    return { c.number, pattern, item != nullptr ? item->owner : 0, c.start, c.length, c.notes.offset, c.mute, take, {} };
 }
 }
 
 void Scene::readClips()
 {
     clipItems.clear();
-    for (auto& c : daw::clips::all (project)) clipItems.push_back (toItem (*this, c));
+    for (auto& c : daw::clips::all (project)) clipItems.push_back (toItem (project, *this, c));
     indexClips();
 }
 
@@ -339,7 +341,7 @@ void Scene::readClips (const std::vector<int>& numbers)
 {
     for (auto& c : daw::clips::find (project, numbers))
         if (const auto place = clipPlaces.find (c.number); place != clipPlaces.end() && c.number != 0)
-            clipItems[place->second] = toItem (*this, c);
+            clipItems[place->second] = toItem (project, *this, c);
 
     std::stable_sort (clipItems.begin(), clipItems.end(), [] (auto& a, auto& b) { return std::pair (a.start, a.number) < std::pair (b.start, b.number); });
     indexClips();

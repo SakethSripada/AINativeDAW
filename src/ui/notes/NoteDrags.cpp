@@ -11,6 +11,7 @@ class PitchDrag : public CanvasDrag
 {
 public:
     explicit PitchDrag (NotesCanvas& c) : canvas (c), workspace (c.workspace), channel (c.state.channel) {}
+    ~PitchDrag() override                       { workspace.transport.endAudition(); }
 
     void finish() override                      { if (change) change->commit(); }
     juce::String describe() const override      { return text; }
@@ -32,7 +33,7 @@ protected:
 
     void hear (int pitch, int velocity)
     {
-        if (std::exchange (heard, pitch) != pitch) workspace.transport.audition (channel, pitch, velocity);
+        if (std::exchange (heard, pitch) != pitch) workspace.transport.audition (channel, pitch, velocity, Transport::Audition::held);
     }
 
     juce::String nameOf (int pitch) const       { return pitchName (pitch, canvas.state.key); }

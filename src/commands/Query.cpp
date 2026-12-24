@@ -14,9 +14,10 @@
 #include "commands/SoundQueryText.h"
 #include "commands/WarpCommands.h"
 #include "library/Presets.h"
-#include "model/Clips.h"
+#include "model/ClipTakes.h"
 #include "model/Patterns.h"
 #include "model/Sections.h"
+#include "model/SongLoop.h"
 
 namespace daw::commands
 {
@@ -95,7 +96,27 @@ std::string clipLine (const Project& p, const patterns::Placement& c)
 
 std::string clipLine (const Project& p, const clips::Clip& c)
 {
-    return c.audio != nullptr ? describeAudioClip (p, { Kind::clip, c.number }) : clipLine (p, c.notes);
+    const auto take = takes::choiceOf (p, c);
+    return (c.audio != nullptr ? describeAudioClip (p, { Kind::clip, c.number }) : clipLine (p, c.notes))
+             + (take.count > 1 ? " take=" + std::to_string (take.chosen) + "/" + std::to_string (take.count) : "");
+}
+
+/** Where each take is and what it plays, for one with several. */
+std::string takeLines (const Project& p, const clips::Clip& c)
+{
+    std::string text;
+    if (takes::choiceOf (p, c).count == 1) return text;
+
+    if (c.audio == nullptr)
+    {
+        for (int number : takes::patternsOf (p, c)) text += " " + Ref { Kind::pattern, number }.toString();
+        return "\ntakes:" + text;
+    }
+
+    for (int number = 1; auto& take : takes::all (*c.audio))
+        text += "\n  take " + std::to_string (number++) + " " + place (p, take.start) + ".." + place (p, take.end()) + " " + quoteText (take.clip[te::IDs::source].toString().toStdString());
+
+    return text;
 }
 
 /** Note clips are listed with their patterns instead. */
@@ -152,6 +173,8 @@ std::string songText (const Session& session)
     for (auto& c : clips::all (p)) end = std::max (end, c.end());
     text += end > 0 ? " ends " + place (p, end) : " empty";
 
+    if (const auto loop = songloop::describe (p); loop != "song") text += " loop=" + loop;
+
     if (const auto changes = describeSongTime (p); ! changes.empty()) text += "\n" + changes;
     if (const auto sections = sectionsLine (p); ! sections.empty()) text += "\n" + sections;
     for (auto* track : p.tracks()) text += "\n" + trackLine (p, *track);
@@ -178,7 +201,7 @@ std::string describe (const Session& session, Ref ref)
                 if (patterns::ownerOf (p, pattern) == &track)
                 {
                     text += "\n" + patternLine (p, pattern);
-                    for (auto& c : patterns::placements (p, Project::numberOf (pattern))) text += "\n  " + clipLine (p, c);
+                    for (auto& c : patterns::placements (p, Project::numberOf (pattern))) text += "\n  " + clipLine (p, clips::find (p, c.number));
                 }
 
             for (auto* m : p.modulatorsOn (ref)) text += "\n" + describe (session, { Kind::modulator, Project::numberOf (m->state) });
@@ -189,15 +212,15 @@ std::string describe (const Session& session, Ref ref)
         {
             const auto pattern = patterns::find (p, ref.number);
             auto text = patternLine (p, pattern);
-            for (auto& c : patterns::placements (p, ref.number)) text += "\n  " + clipLine (p, c);
+            for (auto& c : patterns::placements (p, ref.number)) text += "\n  " + clipLine (p, clips::find (p, c.number));
             return text + "\n" + *notesText (p, pattern, {});
         }
 
         case Kind::clip:
         {
             const auto clip = clips::find (p, ref.number);
-            if (clip.audio != nullptr) return clipLine (p, clip) + " file=" + quoteText (audioclips::fileOf (*clip.audio).getFullPathName().toStdString());
-            return clipLine (p, clip) + "\n" + patternLine (p, clip.notes.pattern) + "\n" + *notesText (p, clip.notes.pattern, {});
+            if (clip.audio != nullptr) return clipLine (p, clip) + " file=" + quoteText (audioclips::fileOf (*clip.audio).getFullPathName().toStdString()) + takeLines (p, clip);
+            return clipLine (p, clip) + takeLines (p, clip) + "\n" + patternLine (p, clip.notes.pattern) + "\n" + *notesText (p, clip.notes.pattern, {});
         }
 
         case Kind::section:
@@ -206,7 +229,7 @@ std::string describe (const Session& session, Ref ref)
             auto text = ref.toString() + " " + quoteText (section.name) + " " + place (p, section.start) + ".." + place (p, section.end);
 
             for (auto& c : patterns::placements (p))
-                if (c.start < section.end && c.start + c.length > section.start) text += "\n" + clipLine (p, c);
+                if (c.start < section.end && c.start + c.length > section.start) text += "\n" + clipLine (p, clips::find (p, c.number));
 
             return text;
         }
@@ -458,6 +481,7 @@ std::string help (const std::string& topic)
                "audio.lead(c4) does the opposite: the song takes the clip's tempo and key. audio.chop(c4) puts slices of it on keys\n"
                "read(c4.analysis) tells its tempo, first bar, key and tuning. song.tempo and song.key are what clips are fitted to\n"
                "c4.warp = '0.41s=1 21.05s=33' says where beats are in the file, counted from 1; between markers the tempo is even\n"
+               "c4.take = 2 plays another recording of the same place; read(c4) lists them. take=2/5 is the second of five\n"
                "c4.offset, c4.loopFrom and c4.loopTo choose the part in seconds";
 
     if (topic == "library" || topic == "sounds")

@@ -15,6 +15,7 @@ public:
     static void saveAll (const juce::File& loop, const Save& save)
     {
         busy (loop, save);
+        takes (save);
         empty (save);
     }
 
@@ -103,6 +104,17 @@ private:
         view.perform (ui::Action::record);
         ui.view.reset();
         cache.deleteRecursively();
+    }
+
+    /** A clip that a recording left with three takes. */
+    static void takes (const Save& save)
+    {
+        UiFixture ui { "k = track.add('Keys'); clip.add(k, at=1, len=8bar, notes='C4@1:2 E4@2:2 G4@3:2'); pattern.add(k, len=4bar, notes='C3@1:4 E3@2:4'); pattern.add(k, len=4bar, notes='A3@1:4'); track.add('Bass')" };
+        const auto made = ui.session.apply ("Takes", "user", [] (commands::Transaction& t) -> Status { daw::takes::setPatterns (t.project, clips::find (t.project, 1), { 1, 2, 3 }); t.changed ({ Kind::clip, 1 }, "take"); return Ok {}; });
+        if (! made) std::cerr << made.error().message << "\n";
+        ui.view->setSize (1280, 800);
+        ui.view->frameClock().tick (1.0);
+        save (*ui.view, "takes", 1.5f);
     }
 
     static void empty (const Save& save)

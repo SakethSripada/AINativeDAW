@@ -50,22 +50,24 @@ private:
     Workspace& workspace;
     std::function<void (Action)> perform;
 
-    Button browser { "Browser", Icon::panelLeft }, toStart { "Return to start", Icon::skipBack }, play { "Play", Icon::play }, stop { "Stop", Icon::stop },
+    Button browser { "Browser", Icon::panelLeft }, toStart { "Return to start", Icon::skipBack }, play { "Play", Icon::play },
            record { "Record", Icon::record }, loop { "Loop", Icon::loop }, metronome { "Metronome", Icon::metronome },
-           countIn { "Count in", Icon::none, "1234" }, typing { "Typing keyboard", Icon::keyboard },
+           metronomeMenu { "Metronome and recording", Icon::chevronDown }, typing { "Typing keyboard", Icon::keyboard },
            undo { "Undo", Icon::undo }, redo { "Redo", Icon::redo },
            exportButton { "Export", Icon::none, "Export", Button::Face::solid }, review { "Review", Icon::panelRight };
     Readout readout;
-    Segmented mode;
+    Dropdown loopChoice { "What to loop" };
+    std::optional<Transport::Range> namedBars;          // as the choice of bars is called now
     MasterMeter meter;
     Knob master;
     std::optional<ProjectDrag> masterDrag;
     juce::Rectangle<int> capsule;                       // the one body of the keys for playback
 
     void update();
-    void toolChanged() override                                 { update(); }
+    void updateLoop();
+    void chooseLoop (int id);
+    void showMetronomeMenu();
     void sceneChanged (int parts) override;
-    void recordingChanged() override;
     void projectChanged (const commands::Step&) override        { update(); }
     void frame (double) override;
 };

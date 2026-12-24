@@ -1,7 +1,7 @@
 #pragma once
 
 #include "commands/Transaction.h"
-#include "model/AudioClips.h"
+#include "model/ClipTakes.h"
 #include "model/SongTime.h"
 #include "notation/Notes.h"
 #include "ui/support/Automation.h"
@@ -58,6 +58,7 @@ struct ClipItem
     int number = 0, pattern = 0, owner = 0;                 // owner is the track or group it plays on; pattern is 0 for audio
     Ticks start = 0, length = 0, offset = 0;
     bool mute = false;
+    daw::takes::Choice take;
     std::optional<AudioItem> audio;
 
     Ticks end() const       { return start + length; }

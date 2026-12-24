@@ -6,6 +6,7 @@ namespace
 {
 constexpr int exportWidth = 84;      // room for "Export 100%"
 constexpr int capsuleHeight = 32, capsuleInset = 2;
+enum LoopChoice { song = 1, bars, clip };
 constexpr int narrowWindow = 1200;    // below this everything only fits closer together
 }
 
@@ -52,12 +53,12 @@ Hint TransportBar::MasterMeter::hintAt (juce::Point<int>, juce::ModifierKeys)
 
 //==============================================================================
 TransportBar::TransportBar (Workspace& w, std::function<void (Action)> p)
-    : workspace (w), perform (std::move (p)), readout (w), mode ("Mode", { { Icon::none, "Pattern", "Loop the current pattern", shortcutText (Action::patternMode) }, { Icon::none, "Song", "Play the timeline", shortcutText (Action::patternMode) } }),
+    : workspace (w), perform (std::move (p)), readout (w),
       meter (w), master (ValueSpec::level ("Master level"), Knob::Size::medium)
 {
     setOpaque (true);
     setTitle ("Transport");
-    for (auto* c : std::initializer_list<juce::Component*> { &browser, &toStart, &play, &stop, &record, &loop, &readout, &mode, &metronome, &countIn, &typing, &undo, &redo, &exportButton, &review, &meter, &master }) addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<juce::Component*> { &browser, &toStart, &play, &record, &loop, &loopChoice, &readout, &metronome, &metronomeMenu, &typing, &undo, &redo, &exportButton, &review, &meter, &master }) addAndMakeVisible (c);
 
     const auto connect = [this] (Button& b, Action a)
     {
@@ -67,31 +68,27 @@ TransportBar::TransportBar (Workspace& w, std::function<void (Action)> p)
 
     connect (toStart, Action::returnToStart);
     connect (play, Action::play);
-    connect (loop, Action::loop);
     connect (metronome, Action::metronome);
     connect (record, Action::record);
-    connect (countIn, Action::countIn);
     connect (typing, Action::typingKeyboard);
     connect (undo, Action::undo);
     connect (redo, Action::redo);
     connect (exportButton, Action::exportAudio);
     connect (review, Action::showReview);
     connect (browser, Action::toggleBrowser);
-    stop.setTooltip ("Stop\t\nStays where it is; press again to return to the start");
-    stop.onClick = [this] { if (workspace.transport.isPlaying()) workspace.transport.stop(); else perform (Action::returnToStart); };
     record.setTooltip (tooltipFor (Action::record) + "\nRecords the tracks that are ready, or else the current one");
-    countIn.setTooltip (tooltipFor (Action::countIn) + "\nA bar of clicks before recording starts");
     typing.setTooltip (tooltipFor (Action::typingKeyboard) + "\nLetters play notes instead of being shortcuts");
-    for (auto* b : { &play, &stop, &record }) b->setFilledIcon (true);
+    for (auto* b : { &play, &record }) b->setFilledIcon (true);
     play.setIconSize (16.0f);
     play.setIconColour (colour::text);
-    stop.setIconSize (12.0f);
     record.setIconColour (colour::record);
     record.setOnColour (colour::record);
-    loop.setTooltip ("Loop\t" + shortcutText (Action::loop) + "\nRepeats the range at the top of the ruler");
-
-    mode.setSelected (1);
-    mode.onChange = [this] (int i) { workspace.setPatternMode (i == 0); update(); };
+    loop.setTooltip ("Loop\nWith it off, playback stops at the end of the song");
+    loop.onClick = [this] { workspace.transport.setLooping (! workspace.transport.isLooping()); };
+    loopChoice.onChange = [this] (int id) { chooseLoop (id); };
+    metronomeMenu.setTooltip ("Count in, and how to record in a loop");
+    metronomeMenu.setIconSize (10.0f);
+    metronomeMenu.onClick = [this] { showMetronomeMenu(); };
 
     master.onBegin = [this] { masterDrag.emplace (workspace, "Master level"); };
     master.onChange = [this] (double v) { if (masterDrag) (void) masterDrag->update ({ { { Kind::master, 0 }, "vol", juce::String (v, 2).toStdString() } }); };
@@ -116,14 +113,63 @@ void TransportBar::sceneChanged (int parts)
     if ((parts & Scene::mixer) != 0 && ! master.isMouseButtonDown()) master.setValue (workspace.scene.masterVolume());
 }
 
-void TransportBar::recordingChanged()
+void TransportBar::updateLoop()
 {
-    countIn.setToggleState (workspace.recording.hasCountIn(), juce::dontSendNotification);
+    const auto& transport = workspace.transport;
+
+    if (const auto range = transport.chosenRange(); namedBars != range)
+    {
+        namedBars = range;
+        const auto& map = workspace.scene.bars();
+        const int first = map.barAt (range.start), last = map.barAt (std::max (range.start, range.end - 1));
+        const auto text = range.end <= range.start ? juce::String ("Selected bars")
+                        : first == last ? "Bar " + juce::String (first) : "Bars " + juce::String (first) + " to " + juce::String (last);
+        loopChoice.setItems ({ { LoopChoice::song, "Song" }, { LoopChoice::bars, text }, { LoopChoice::clip, "This clip" } });
+    }
+
+    const auto mode = transport.loopMode();
+    loopChoice.setSelected (mode == LoopMode::song ? LoopChoice::song : mode == LoopMode::range ? LoopChoice::bars : LoopChoice::clip);
+}
+
+void TransportBar::chooseLoop (int id)
+{
+    auto& transport = workspace.transport;
+    if (id == LoopChoice::song)     transport.setLoopMode (LoopMode::song);
+    if (id == LoopChoice::clip)     workspace.loopCurrentClip();
+
+    if (id == LoopChoice::bars)
+    {
+        if (const auto range = transport.chosenRange(); range.end > range.start) transport.setLoopMode (LoopMode::range);
+        else if (const auto selected = workspace.selection.range())
+        {
+            transport.setLoopRange ({ selected->start, selected->end });
+            transport.setLooping (true);
+        }
+        else workspace.report ({ "drag along the bar numbers to choose what to loop" });
+    }
+
+    updateLoop();
+}
+
+void TransportBar::showMetronomeMenu()
+{
+    juce::PopupMenu menu;
+    const auto add = [&] (Action a, bool isOn)
+    {
+        juce::PopupMenu::Item row (findAction (a)->name);
+        row.shortcutKeyDescription = shortcutText (a);
+        row.isTicked = isOn;
+        row.action = [this, a] { perform (a); };
+        menu.addItem (std::move (row));
+    };
+
+    add (Action::countIn, workspace.recording.hasCountIn());
+    add (Action::keepPasses, workspace.recording.keepsPassesAsTakes());
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (metronomeMenu).withStandardItemHeight (24));
 }
 
 void TransportBar::update()
 {
-    mode.setSelected (workspace.isPatternMode() ? 0 : 1);
     undo.setEnabled (workspace.session.canUndo());
     redo.setEnabled (workspace.session.canRedo());
 }
@@ -144,7 +190,10 @@ void TransportBar::setExportProgress (std::optional<float> progress)
 
 void TransportBar::frame (double)
 {
-    play.setToggleState (workspace.transport.isPlaying(), juce::dontSendNotification);
+    const bool isPlaying = workspace.transport.isPlaying();
+    play.setToggleState (isPlaying, juce::dontSendNotification);
+    play.setIcon (isPlaying ? Icon::stop : Icon::play);
+    updateLoop();
     record.setToggleState (workspace.recording.isRecording(), juce::dontSendNotification);
     loop.setToggleState (workspace.transport.isLooping(), juce::dontSendNotification);
     metronome.setToggleState (workspace.transport.isMetronomeOn(), juce::dontSendNotification);
@@ -174,14 +223,14 @@ void TransportBar::resized()
     // The keys share one body, so there is nothing between them.
     capsule = area.withHeight (capsuleHeight).withY ((getHeight() - capsuleHeight) / 2);
     area.removeFromLeft (capsuleInset);
-    for (auto* key : { &toStart, &play, &stop, &record, &loop }) place (*key, key == &play ? 40 : 32, capsuleHeight - 2 * capsuleInset, 0);
+    for (auto* key : { &toStart, &play, &record, &loop }) place (*key, key == &play ? 40 : 32, capsuleHeight - 2 * capsuleInset, 0);
     capsule.setRight (area.getX() + capsuleInset);
-    area.removeFromLeft (capsuleInset + 12);
+    area.removeFromLeft (capsuleInset + 4);
+    place (loopChoice, 108, size::controlHeight, 12);
 
     place (readout, isNarrow ? Readout::tightWidth : Readout::idealWidth, 36, groupGap - 4);
-    place (mode, mode.idealWidth(), size::controlHeight, groupGap);
-    place (metronome, option, 30);
-    place (countIn, 40, 30);
+    place (metronome, option, 30, 0);
+    place (metronomeMenu, 24, 30, 6);
     place (typing, option, 30);
 
     const auto placeRight = [&] (juce::Component& c, int width, int height, int gapBefore = 2)

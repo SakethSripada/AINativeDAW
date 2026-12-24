@@ -59,6 +59,20 @@ inline const juce::Identifier loopFrom    { "dawLoopFrom" };     // the part of 
 inline const juce::Identifier playsReversedFile { "dawPlaysReversedFile" };     // only while exporting; see ReversedFiles
 inline const juce::Identifier loopTo      { "dawLoopTo" };       // 0 for the end of the file
 
+// Several recordings of one place. See model/ClipTakes.h.
+inline const juce::Identifier takes       { "DAW_TAKES" };       // on audio clips, a child with one for each take
+inline const juce::Identifier take        { "DAW_TAKE" };
+inline const juce::Identifier takeClip    { "DAW_TAKE_CLIP" };   // its settings
+inline const juce::Identifier takePatterns { "dawTakes" };       // on note clips: the patterns, as text
+
+// What playback goes around, on the project. See model/SongLoop.h.
+inline const juce::Identifier loopOn      { "loopOn" };
+inline const juce::Identifier loopMode    { "loopMode" };
+inline const juce::Identifier loopStart   { "loopStart" };       // set by hand, in ticks
+inline const juce::Identifier loopEnd     { "loopEnd" };
+inline const juce::Identifier loopClip    { "loopClip" };        // the clip, and a place in the pass of it
+inline const juce::Identifier loopAt      { "loopAt" };
+
 inline const juce::Identifier name        { "name" };
 inline const juce::Identifier owner       { "owner" };
 inline const juce::Identifier channel     { "channel" };

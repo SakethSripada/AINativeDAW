@@ -20,6 +20,10 @@ void MainView::getCommandInfo (juce::CommandID id, juce::ApplicationCommandInfo&
     info.setActive (canPerform (action));
 
     if (action == Action::loop)         info.setTicked (workspace.transport.isLooping());
+    if (action == Action::loopSong)     info.setTicked (workspace.transport.loopMode() == LoopMode::song);
+    if (action == Action::loopClip)     info.setTicked (workspace.transport.loopMode() == LoopMode::clip);
+    if (action == Action::countIn)      info.setTicked (workspace.recording.hasCountIn());
+    if (action == Action::keepPasses)   info.setTicked (workspace.recording.keepsPassesAsTakes());
     if (action == Action::metronome)    info.setTicked (workspace.transport.isMetronomeOn());
     if (action == Action::toggleBrowser) info.setTicked (isBrowserShown());
     if (action == Action::toggleDock)   info.setTicked (dock.isOpenNow());
@@ -40,6 +44,9 @@ bool MainView::canPerform (Action a) const
     {
         case Action::undo:              return workspace.session.canUndo();
         case Action::redo:              return workspace.session.canRedo();
+        case Action::repeatTo16:
+        case Action::repeatTo32:
+        case Action::repeatTo64:        return workspace.scene.length() > 0 && workspace.scene.bars().barAt (workspace.scene.length() - 1) < repeatedLength (a);
         case Action::zoomIn:
         case Action::zoomOut:
         case Action::zoomToFit:         return true;
@@ -90,6 +97,7 @@ void MainView::perform (Action a)
     if (group == 0x1000)            { if (host.perform) host.perform (a); }
     else if (a == Action::undo)     { if (const auto done = workspace.session.undo(); ! done) workspace.report (done.error()); }
     else if (a == Action::redo)     { if (const auto done = workspace.session.redo(); ! done) workspace.report (done.error()); }
+    else if (const int bars = repeatedLength (a)) workspace.run ("Repeat the song", "song.repeat(to=" + juce::String (bars) + "bar)");
     else if (performTransport (a) || performView (a) || performTrack (a) || performReview (a)) {}
     else if (a == Action::makeUnique || a == Action::newSection) arrangement.performAction (a);
     else if (focused->canPerform (a))           focused->performAction (a);
@@ -107,7 +115,9 @@ bool MainView::performTransport (Action a)
         case Action::play:              transport.togglePlay(); break;
         case Action::returnToStart:     transport.returnToStart(); break;
         case Action::loop:              loopSelection(); break;
-        case Action::patternMode:       workspace.setPatternMode (! workspace.isPatternMode()); break;
+        case Action::loopClip:          workspace.loopCurrentClip(); break;
+        case Action::loopSong:          transport.setLoopMode (LoopMode::song); break;
+        case Action::keepPasses:        workspace.recording.setKeepsPassesAsTakes (! workspace.recording.keepsPassesAsTakes()); break;
         case Action::record:            workspace.recording.toggle(); break;
         case Action::countIn:           workspace.recording.setCountIn (! workspace.recording.hasCountIn()); break;
         case Action::metronome:         transport.setMetronome (! transport.isMetronomeOn()); break;
@@ -129,24 +139,22 @@ bool MainView::performTransport (Action a)
     return true;
 }
 
+/** With nothing new selected it turns the loop on or off. */
 void MainView::loopSelection()
 {
     auto& transport = workspace.transport;
-    if (workspace.isPatternMode()) return workspace.setPatternMode (false);
+    const auto range = arrangement.selectedRange();
+    const bool isLooped = range && transport.isLooping() && Transport::Range { range->start, range->end } == transport.loopRange();
+    if (! range || isLooped) return transport.setLooping (! transport.isLooping());
 
-    const auto now = transport.loopRange();
-    auto range = arrangement.selectedRange();
-    if (! range && now.end <= now.start) range = TimeRange { 0, juce::jmax (workspace.scene.length(), workspace.scene.bar() * 4) };
+    transport.setLoopRange ({ range->start, range->end });
+    transport.setLooping (true);
+}
 
-    if (range && (! transport.isLooping() || Transport::Range { range->start, range->end } != now))
-    {
-        transport.setLoopRange ({ range->start, range->end });
-        transport.setLooping (true);
-    }
-    else
-    {
-        transport.setLooping (! transport.isLooping());
-    }
+/** The length that an action repeats the song to, in bars. 0 for other actions. */
+int MainView::repeatedLength (Action a)
+{
+    return a == Action::repeatTo16 ? 16 : a == Action::repeatTo32 ? 32 : a == Action::repeatTo64 ? 64 : 0;
 }
 
 bool MainView::performView (Action a)

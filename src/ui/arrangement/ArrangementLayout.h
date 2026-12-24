@@ -73,10 +73,11 @@ public:
         int colourOf = 0;                               // the track whose colour it has
         bool isAudio = false;
         Ticks fadeIn = 0, fadeOut = 0;                  // of audio
+        daw::takes::Choice take;
     };
 
-    /** The last three are in the top of audio clips. */
-    enum class Zone { body, start, end, fadeIn, fadeOut, gain };
+    /** The fades and the gain are in the top of audio clips, the takes in that of clips with several. */
+    enum class Zone { body, start, end, fadeIn, fadeOut, gain, previousTake, takes, nextTake };
 
     struct Hit
     {
@@ -103,6 +104,11 @@ public:
 
     /** Where a clip's fades are dragged from. They follow the ends of the fades. */
     static std::pair<double, double> fadeHandles (const Block&, const TimeAxis&);
+
+    /** Where a clip says which of its takes plays, from left to right with an arrow at both ends.
+        Nothing if it has only one, or no room. */
+    static constexpr double takeArrow = 14.0;
+    static std::optional<std::pair<double, double>> takeControl (const Block&, const TimeAxis&);
 
     /** The clips that touch an area of the content. */
     std::vector<int> clipsIn (juce::Rectangle<int>, const TimeAxis&) const;

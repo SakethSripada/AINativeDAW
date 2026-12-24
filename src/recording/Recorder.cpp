@@ -1,11 +1,12 @@
 #include "Recorder.h"
+#include "model/SongTime.h"
 
 namespace daw::recording
 {
 namespace
 {
-/** The notes of every time around the loop. */
-std::vector<notation::Note> notesOf (const te::MidiClip& clip)
+/** The notes of every time around the loop, or of the one without a loop. */
+std::vector<std::vector<notation::Note>> notesOf (const te::MidiClip& clip)
 {
     std::vector<const te::MidiList*> lists;
 
@@ -19,9 +20,12 @@ std::vector<notation::Note> notesOf (const te::MidiClip& clip)
     }
 
     const auto clipStart = notation::fromBeats (clip.getContentStartBeat().inBeats());
-    std::vector<notation::Note> notes;
+    std::vector<std::vector<notation::Note>> rounds;
 
     for (auto* list : lists)
+    {
+        std::vector<notation::Note> notes;
+
         for (auto* n : list->getNotes())
         {
             notation::Note note;
@@ -32,8 +36,11 @@ std::vector<notation::Note> notesOf (const te::MidiClip& clip)
             notes.push_back (note);
         }
 
-    std::sort (notes.begin(), notes.end());
-    return notes;
+        std::sort (notes.begin(), notes.end());
+        if (! notes.empty()) rounds.push_back (std::move (notes));
+    }
+
+    return rounds;
 }
 
 std::vector<juce::File> filesOf (const te::WaveAudioClip& clip)
@@ -45,10 +52,30 @@ std::vector<juce::File> filesOf (const te::WaveAudioClip& clip)
     if (files.empty()) files.push_back (fileIn (clip.state));
     return files;
 }
+
+/** Where each time around the loop is in the song. The first may have begun in the middle of it, and
+    the last was stopped there. */
+std::vector<AudioTake::Round> roundsOf (const te::WaveAudioClip& clip)
+{
+    const auto shortest = te::TimeDuration::fromSeconds (0.1);
+    const auto& edit = clip.edit;
+    const auto loop = edit.getTransport().getLoopRange();
+    const auto files = filesOf (clip);
+    std::vector<AudioTake::Round> rounds;
+
+    for (auto& file : files)
+    {
+        const auto start = &file == &files.front() ? clip.getPosition().getStart() : loop.getStart();
+        const auto length = te::TimeDuration::fromSeconds (te::AudioFile (edit.engine, file).getLength());
+        if (files.size() == 1 || length >= shortest) rounds.push_back ({ file, std::max<Ticks> (0, songtime::toTicks (edit, start)), songtime::toTicks (edit, start + length) });
+    }
+
+    return rounds;
+}
 }
 
-Recorder::Recorder (commands::Session& s, Inputs& i)
-    : session (s), inputs (i), control (s.project().edit().getTransport())
+Recorder::Recorder (commands::Session& s, Transport& t, Inputs& i)
+    : session (s), transport (t), inputs (i), control (s.project().edit().getTransport())
 {
     control.addListener (this);
 }
@@ -66,13 +93,13 @@ Status Recorder::start (int countInBars)
     if (inputs.armedTracks().empty()) return Error { "no track is ready to record" };
     if (control.edit.engine.getDeviceManager().getDefaultWaveOutDevice() == nullptr) return Error { "recording needs a sound card, which keeps the time" };
 
-    if (control.looping && control.getLoopRange().getLength() < te::TimeDuration::fromSeconds (0.5))
+    transport.refreshLoop();
+    const auto loop = transport.loopRange();
+    if (transport.isLooping() && transport.loopMode() != LoopMode::song && songtime::toTime (control.edit, loop.end) - songtime::toTime (control.edit, loop.start) < te::TimeDuration::fromSeconds (0.5))
         return Error { "a loop has to be at least half a second long to record in it" };
 
-    using CountIn = te::Edit::CountIn;
-    control.edit.setCountInMode (countInBars <= 0 ? CountIn::none : countInBars == 1 ? CountIn::oneBar : CountIn::twoBar);
     inputs.connect();
-    control.record (false);
+    transport.record (countInBars);
     if (! isRecording()) return Error { "recording could not start" };
     return Ok {};
 }
@@ -82,7 +109,7 @@ Result<std::vector<Ref>> Recorder::stop()
     if (isRecording())
     {
         const juce::ScopedValueSetter<bool> here (isStopping, true);
-        control.stop (false, false);
+        transport.stop();
     }
 
     return keep();
@@ -97,7 +124,8 @@ Result<std::vector<Ref>> Recorder::keep()
 {
     cancelPendingUpdate();
     if (takes.empty()) return std::vector<Ref> {};
-    const auto made = std::exchange (takes, {});
+    auto made = std::exchange (takes, {});
+    made.keepsNotesApart = keepsPasses;
     std::vector<Ref> clips;
 
     const auto outcome = session.apply ("Record", "user", [&] (commands::Transaction& t) -> Status
@@ -142,11 +170,11 @@ void Recorder::recordingFinished (te::InputDeviceInstance&, te::EditItemID targe
 
         if (const auto* midi = dynamic_cast<const te::MidiClip*> (clip))
         {
-            if (auto notes = notesOf (*midi); ! notes.empty()) takes.notes.push_back ({ number, start, end, std::move (notes), control.looping });
+            if (auto rounds = notesOf (*midi); ! rounds.empty()) takes.notes.push_back ({ number, start, end, std::move (rounds), control.looping });
         }
         else if (const auto* wave = dynamic_cast<const te::WaveAudioClip*> (clip))
         {
-            takes.audio.push_back ({ number, start, end - start, filesOf (*wave) });
+            takes.audio.push_back ({ number, roundsOf (*wave) });
         }
     }
 

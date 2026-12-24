@@ -11,7 +11,7 @@ namespace daw::ui
 class Recording final : private Selection::Listener, private juce::ChangeListener, private juce::AsyncUpdater
 {
 public:
-    Recording (commands::Session&, const Scene&, Selection&);
+    Recording (commands::Session&, Transport&, const Scene&, Selection&);
     ~Recording() override;
 
     std::function<void()> onChange;                     // recording, arming, or one of the choices below
@@ -40,9 +40,13 @@ public:
     bool isMonitoring() const                           { return inputs.isMonitoring(); }
     void setMonitoring (bool);
 
-    /** A bar of clicks before recording starts. */
+    /** A bar of clicks before recording starts from a song that isn't playing. */
     bool hasCountIn() const                             { return countIn; }
     void setCountIn (bool);
+
+    /** Each time around a loop becomes a take, for notes as it does for sound. */
+    bool keepsPassesAsTakes() const                     { return recorder.keepsPassesAsTakes(); }
+    void setKeepsPassesAsTakes (bool);
 
     //==============================================================================
     /** Plays the current track, as a keyboard would. */
@@ -54,6 +58,7 @@ public:
 
 private:
     commands::Session& session;
+    Transport& transport;
     const Scene& scene;
     Selection& selection;
     recording::Inputs inputs;
@@ -61,7 +66,7 @@ private:
     std::map<int, juce::String> sources;                // chosen by the user
     std::vector<int> tracksSeen;
     int armedForNow = 0;                                // only for the recording that runs
-    bool countIn = false;
+    bool countIn = true;
     Ticks startedAt = 0;
 
     bool hasInstrument (int track) const;

@@ -10,6 +10,7 @@ constexpr const char* connectKey = "agentsMayConnect";
 constexpr const char* applyKey = "agentsMayApply";
 constexpr const char* sampleFoldersKey = "agentSampleFolders";
 constexpr const char* exportFoldersKey = "agentExportFolders";
+constexpr const char* staysKey = "staysWhereStopped";
 
 /** A path each line. */
 std::vector<juce::File> foldersIn (const juce::String& text)
@@ -35,7 +36,8 @@ ui::Settings loadSettings (const juce::PropertiesFile& file)
              file.getBoolValue (connectKey, usual.agentsMayConnect),
              file.getBoolValue (applyKey, usual.agentsMayApply),
              foldersIn (file.getValue (sampleFoldersKey)),
-             foldersIn (file.getValue (exportFoldersKey)) };
+             foldersIn (file.getValue (exportFoldersKey)),
+             file.getBoolValue (staysKey, usual.staysWhereStopped) };
 }
 
 void saveSettings (juce::PropertiesFile& file, const ui::Settings& settings)
@@ -45,6 +47,7 @@ void saveSettings (juce::PropertiesFile& file, const ui::Settings& settings)
     file.setValue (applyKey, settings.agentsMayApply);
     file.setValue (sampleFoldersKey, textFor (settings.sampleFolders));
     file.setValue (exportFoldersKey, textFor (settings.exportFolders));
+    file.setValue (staysKey, settings.staysWhereStopped);
     file.saveIfNeeded();
 }
 }

@@ -2,12 +2,9 @@
 
 namespace daw::mcp
 {
-namespace
+Transport::Range TransportPlayback::rangeOf (commands::BarRange bars) const
 {
-te::TimePosition timeOf (const Project& project, const notation::Position& p)
-{
-    return project.edit().tempoSequence.toTime (te::BeatPosition::fromBeats (notation::toBeats (project.toTicks (p))));
-}
+    return { project.toTicks ({ bars.first }), project.toTicks ({ bars.end }) };
 }
 
 Status TransportPlayback::play (std::optional<notation::Position> from, std::optional<commands::BarRange> loop)
@@ -15,23 +12,21 @@ Status TransportPlayback::play (std::optional<notation::Position> from, std::opt
     if (project.edit().engine.getDeviceManager().getDefaultWaveOutDevice() == nullptr)
         return Error { "there is no audio output to play through" };
 
-    auto& transport = project.edit().getTransport();
-    if (transport.isPlaying()) transport.stop (false, false);
+    if (transport.isPlaying()) transport.stop();
+    transport.refreshLoop();
+    if (loop && ! from) from = notation::Position { loop->first };
+    if (from) transport.setPosition (project.toTicks (*from));
 
-    if (loop)
-    {
-        transport.setLoopRange ({ timeOf (project, { loop->first }), timeOf (project, { loop->end }) });
-        if (! from) from = notation::Position { loop->first };
-    }
+    if (loop) transport.borrowLoop (rangeOf (*loop));
+    else if (const auto usual = transport.loopRange(); from && (transport.position() < usual.start || transport.position() >= usual.end)) transport.borrowLoop ({});
 
-    transport.looping = loop.has_value();
-    if (from) transport.setPosition (timeOf (project, *from));
-    transport.play (false);
+    transport.play();
     return Ok {};
 }
 
-void TransportPlayback::stop()
+void TransportPlayback::loopBars (commands::BarRange bars)
 {
-    project.edit().getTransport().stop (false, false);
+    transport.setLoopRange (rangeOf (bars));
+    transport.setLooping (true);
 }
 }

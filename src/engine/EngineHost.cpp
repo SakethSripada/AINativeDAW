@@ -3,6 +3,7 @@
 #include "engine/TrackTap.h"
 #include "model/AudioClips.h"
 #include "model/Patterns.h"
+#include "model/SongLoop.h"
 #include "modulation/FollowerNode.h"
 
 namespace daw
@@ -128,7 +129,9 @@ std::unique_ptr<te::Engine> createEngine (const juce::String& applicationName)
 
 std::unique_ptr<Project> createProject (te::Engine& engine)
 {
-    return openProject (engine, te::createEmptyEdit (engine));
+    auto project = openProject (engine, te::createEmptyEdit (engine));
+    if (project != nullptr) songloop::write (*project, {});
+    return project;
 }
 
 std::unique_ptr<Project> openProject (te::Engine& engine, juce::ValueTree state)

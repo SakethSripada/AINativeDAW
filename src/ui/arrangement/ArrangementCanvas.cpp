@@ -336,11 +336,21 @@ std::unique_ptr<CanvasDrag> ArrangementCanvas::beginDrag (const juce::MouseEvent
             case Zone::start: case Zone::end:       return makeTrimDrag (*this, hit.block->clip, hit.zone == Zone::end);
             case Zone::fadeIn: case Zone::fadeOut:  return makeFadeDrag (*this, hit.block->clip, hit.zone == Zone::fadeOut);
             case Zone::gain:                        return makeGainDrag (*this, hit.block->clip);
+            case Zone::takes:                       if (onTakeMenu) onTakeMenu (hit.block->clip); return nullptr;
+            case Zone::previousTake:
+            case Zone::nextTake:                    stepTake (*hit.block, hit.zone == Zone::nextTake ? 1 : -1); return nullptr;
         }
     }
 
     if (workspace.tool() == Tool::draw && row != nullptr)       return makeDrawDrag (*this, row->track, state.axis.toTicks (e.x), true);
     return makeMarqueeDrag (*this, e);
+}
+
+/** To the next take, and from the last to the first. */
+void ArrangementCanvas::stepTake (const Block& block, int by)
+{
+    const auto [chosen, count] = block.take;
+    workspace.setProperty ({ Kind::clip, block.clip }, "take", juce::String ((chosen - 1 + by + count) % count + 1));
 }
 
 void ArrangementCanvas::mouseDrag (const juce::MouseEvent& e)
@@ -389,8 +399,9 @@ void ArrangementCanvas::mouseMove (const juce::MouseEvent& e)
     const auto hit = layout.hitTest (toContent (e.getPosition()), state.axis);
     setHovered (hit);
     const auto tool = workspace.tool();
+    const bool isOnTakes = hit.zone == Zone::takes || hit.zone == Zone::previousTake || hit.zone == Zone::nextTake;
     setMouseCursor (hit && tool != Tool::slice && tool != Tool::mute && hit.zone == Zone::gain ? juce::MouseCursor::UpDownResizeCursor
-                    : hit && tool != Tool::slice && tool != Tool::mute && hit.zone != Zone::body ? juce::MouseCursor::LeftRightResizeCursor
+                    : hit && tool != Tool::slice && tool != Tool::mute && hit.zone != Zone::body && ! isOnTakes ? juce::MouseCursor::LeftRightResizeCursor
                     : hit && tool == Tool::slice ? juce::MouseCursor::IBeamCursor
                     : ! hit && tool == Tool::draw ? juce::MouseCursor::CrosshairCursor : juce::MouseCursor::NormalCursor);
 }
@@ -494,6 +505,9 @@ Hint ArrangementCanvas::hintAt (juce::Point<int> p, juce::ModifierKeys mods)
     if (workspace.tool() == Tool::mute)             return { subject, { { "Click", "Mute" }, { "Drag", "Mute several" } } };
     if (mods.isShiftDown())                         return { subject, { { "Drag", "Copy" } } };
     if (mods.isCommandDown())                       return { subject, { { "Click", "Add to selection" } } };
+    if (hit.zone == Zone::takes)                    return { subject, { { "Click", "List of takes" } } };
+    if (hit.zone == Zone::previousTake)             return { subject, { { "Click", "Previous take" } } };
+    if (hit.zone == Zone::nextTake)                 return { subject, { { "Click", "Next take" } } };
     if (hit.zone == Zone::gain)                     return { subject, { { "Drag", "Set gain" }, { "Shift drag", "Fine" } } };
     if (hit.zone == Zone::fadeIn)                   return { subject, { { "Drag", "Fade in" } } };
     if (hit.zone == Zone::fadeOut)                  return { subject, { { "Drag", "Fade out" } } };

@@ -11,6 +11,7 @@ Workspace::Workspace (commands::Session& s, Transport& t, FrameClock& c)
     session.addListener (this);
     selection.addListener (this);
     clock.add (levels);
+    transport.onJump = [this] (Ticks t) { if (onReveal) onReveal ({ t, t }); };
     recording.onProblem = [this] (const Error& e) { report (e); };
     recording.onChange = [this] { listeners.call ([] (Listener& l) { l.recordingChanged(); }); };
     if (! scene.trackList().empty()) selectTrack (scene.trackList().front().number);
@@ -18,12 +19,18 @@ Workspace::Workspace (commands::Session& s, Transport& t, FrameClock& c)
 
 Workspace::~Workspace()
 {
+    transport.onJump = nullptr;
     clock.remove (levels);
     selection.removeListener (this);
     session.removeListener (this);
 }
 
-void Workspace::projectChanged (const commands::Step& step)                         { apply (step.changes); }
+void Workspace::projectChanged (const commands::Step& step)
+{
+    apply (step.changes);
+    transport.refreshLoop();
+}
+
 void Workspace::projectPreviewed (const std::vector<commands::Change>& changes)     { apply (changes); }
 
 void Workspace::apply (const std::vector<commands::Change>& changes)
@@ -37,7 +44,6 @@ void Workspace::apply (const std::vector<commands::Change>& changes)
                      [&] (int n) { return scene.device (n) != nullptr; });
     if (selection.track() == 0 && ! scene.trackList().empty() && ! session.isInGesture()) selectTrack (scene.trackList().front().number);
     if ((parts & Scene::tracks) != 0) recording.updateTracks();
-    if (patternMode && (parts & (Scene::clips | Scene::patterns)) != 0) loopPattern();
     listeners.call ([=] (Listener& l) { l.sceneChanged (parts); });
 }
 
@@ -132,46 +138,30 @@ std::optional<Ticks> Workspace::positionInPattern (int number) const
 }
 
 //==============================================================================
-bool Workspace::loopPattern()
+int Workspace::currentClip() const
 {
-    const auto* pattern = scene.pattern (selection.pattern());
-    const ClipItem* use = nullptr;
+    if (selection.clips().size() == 1) return selection.clips().front();
+    const ClipItem* found = nullptr;
 
-    if (pattern != nullptr)
-        for (auto& c : scene.clipList())
-            if (c.pattern == pattern->number && (use == nullptr || selection.hasClip (c.number))) use = &c;
+    for (auto& c : scene.clipList())
+        if (c.pattern != 0 && c.pattern == selection.pattern())
+        {
+            if (found == nullptr || c.start <= transport.position()) found = &c;
+            if (selection.hasClip (c.number)) return c.number;
+        }
 
-    if (use == nullptr) return false;
-    const Transport::Range range { use->start, use->start + std::min (use->length, pattern->length) };
-    if (range == transport.loopRange() && loopedPattern == pattern->number) return true;
-
-    loopedPattern = pattern->number;
-    transport.setLoopRange (range);
-    transport.setLooping (true);
-    const auto now = transport.position();
-    if (now < range.start || now >= range.end) transport.setPosition (range.start);
-    return true;
+    return found != nullptr ? found->number : 0;
 }
 
-void Workspace::setPatternMode (bool on)
+void Workspace::loopCurrentClip()
 {
-    if (on == patternMode) return;
+    if (const int clip = currentClip()) transport.setLoopedClip (clip);
+    else report ({ "choose a clip to loop first" });
+}
 
-    if (on)
-    {
-        songLoop = transport.loopRange();
-        wasLooping = transport.isLooping();
-        loopedPattern = 0;
-        if (! loopPattern()) return report ({ "this pattern isn't on the timeline, so there is nothing to loop. Draw a clip of it first" });
-        patternMode = true;
-    }
-    else
-    {
-        patternMode = false;
-        transport.setLoopRange (songLoop);
-        transport.setLooping (wasLooping);
-    }
-
-    listeners.call ([] (Listener& l) { l.toolChanged(); });
+void Workspace::selectionChanged()
+{
+    if (transport.loopMode() != LoopMode::clip) return;
+    if (const int clip = currentClip(); clip != 0 && clip != transport.loopedClip()) transport.setLoopedClip (clip, Transport::When::afterRound);
 }
 }

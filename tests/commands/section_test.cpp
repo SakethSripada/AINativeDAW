@@ -104,3 +104,17 @@ TEST_CASE_METHOD (SectionFixture, "automation moves with the song", "[sections]"
         CHECK (get ("Kick.vol.automation") == "t1.vol.automation 1=-6dB");
     }
 }
+
+TEST_CASE_METHOD (SectionFixture, "a song is repeated to a length", "[sections]")
+{
+    const auto before = state();
+    run ("automation.set(Kick.vol, '1=-20dB 5=0dB 9=-20dB'); song.repeat(to=20bar)");
+    CHECK (clips() == Lines { "1..9 pat1", "13..17 pat2", "17..21 pat1", "5..9 pat2", "9..17 pat1" });
+    CHECK (contains (get ("Kick.vol.automation"), "13=0dB"));
+    REQUIRE (session.undo());
+    CHECK (state() == before);
+
+    CHECK (contains (errorFrom ("song.repeat(to=8bar)"), "has 8 bars already"));
+    run ("clip.delete([c1, c2])");
+    CHECK (contains (errorFrom ("song.repeat(to=8bar)"), "no clips"));
+}

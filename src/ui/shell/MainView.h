@@ -177,6 +177,7 @@ private:
     void showPanel (bool);
     void reviewChanged() override;
     void loopSelection();
+    static int repeatedLength (Action);
     void renameTrack (int track);
     void frame (double seconds) override;
 };

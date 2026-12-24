@@ -12,10 +12,10 @@ Status AgentAccess::start (std::string address)
     return Ok {};
 }
 
-void AgentAccess::open (commands::Session& session)
+void AgentAccess::open (commands::Session& session, Transport& transport)
 {
     close();
-    project = std::make_unique<OpenProject> (session, exports);
+    project = std::make_unique<OpenProject> (session, transport, exports);
     project->proposals.setPermission (permission);
     project->proposals.setSampleFolders (sampleFolders);
     project->proposals.setExportFolders (exportFolders);

@@ -2,6 +2,7 @@
 #include "commands/Properties.h"
 #include "commands/Rearrange.h"
 #include "model/Sections.h"
+#include "model/SongLoop.h"
 
 namespace daw::commands
 {
@@ -80,12 +81,28 @@ Result<Ok> TimeDelete::run (Transaction& t, const Args& a)
     return rearrange (t, { { 0, t.project.toTicks ({ a.bars.first }) }, { t.project.toTicks ({ a.bars.end }), restOfSong } });
 }
 
+Result<Ok> SongRepeat::run (Transaction& t, const Args& a)
+{
+    constexpr int longest = 2000;       // bars
+    const auto bars = t.project.bars();
+    const auto end = songloop::songEnd (t.project), to = a.to.from (bars, 0);
+    if (end == 0) return Error { "the song has no clips to repeat" };
+    if (to <= end) return Error { "the song has " + std::to_string (bars.barAt (end - 1)) + " bars already; make to longer than that" };
+    if (bars.barAt (to - 1) > longest) return Error { "a song can be repeated to " + std::to_string (longest) + " bars" };
+
+    std::vector<Piece> pieces { { 0, end } };
+    for (auto at = end; at < to; at += end) pieces.push_back ({ 0, std::min (end, to - at), 0, true });
+    pieces.push_back ({ end, restOfSong });
+    return rearrange (t, pieces);
+}
+
 void addSectionCommands (Registry& r)
 {
     r.add<SectionAdd>();
     r.add<SectionCopy>();
     r.add<SectionMove>();
     r.add<SectionDelete>();
+    r.add<SongRepeat>();
     r.add<TimeInsert>();
     r.add<TimeDelete>();
 

@@ -1,4 +1,5 @@
 #include "UiFixture.h"
+#include "model/ClipTakes.h"
 #include "commands/SongCommands.h"
 #include "ui/support/TimeText.h"
 #include <catch2/catch_test_macros.hpp>
@@ -322,12 +323,11 @@ TEST_CASE_METHOD (Sectioned, "dragging a section's edge leaves the clips alone",
     CHECK (scene().clip (2)->start == 4 * bar);
 }
 
-TEST_CASE_METHOD (Sectioned, "clicking a section sets the loop, and Escape gives a drag up", "[ui][arrangement][sections]")
+TEST_CASE_METHOD (Sectioned, "clicking a section selects its bars, and Escape gives a drag up", "[ui][arrangement][sections]")
 {
     click (strip(), on (5 * bar));
     CHECK (selection().range() == TimeRange { 4 * bar, 6 * bar });
-    CHECK (transport.loopRange().start == 4 * bar);
-    CHECK (transport.loopRange().end == 6 * bar);
+    CHECK (transport.loopMode() == LoopMode::song);         // L would loop them
 
     drag (strip(), on (5 * bar), on (beat), juce::ModifierKeys::leftButtonModifier, false);
     CHECK (view->song().stepBack());
@@ -414,4 +414,28 @@ TEST_CASE_METHOD (TimedSong, "the grid and new clips follow the meter", "[ui][ar
     CHECK (scene().clipList().back().start == 4 * bar + 3 * beat);
     CHECK (scene().clipList().back().length == 3 * beat);
     CHECK (scene().barIn (scene().clipList().back().pattern) == 3 * beat);
+}
+
+TEST_CASE_METHOD (Song, "a clip says which take it plays, and its arrows go through them", "[ui][arrangement][takes]")
+{
+    // As a recording that keeps its passes leaves it.
+    REQUIRE (session.run ("p = pattern.add(Lead, len=1bar, notes='E4@1:4'); q = pattern.add(Lead, len=1bar, notes='G4@1:4'); c3.len = 4bar", {}));
+    const auto shown = [&]() -> const ClipItem& { return *scene().clip (3); };
+    REQUIRE (session.apply ("Takes", "user", [&] (commands::Transaction& t) -> Status { takes::setPatterns (t.project, clips::find (t.project, 3), { shown().pattern, 3, 4 }); t.changed ({ Kind::clip, 3 }, "take"); return Ok {}; }));
+    REQUIRE (session.setProperty ({ Kind::clip, 3 }, "take", "2"));
+    CHECK (shown().take.count == 3);
+    CHECK (shown().pattern == 3);
+
+    const auto* row = canvas().layout.rowOf (lead);
+    const auto& block = canvas().layout.blocks (canvas().layout.indexOf (*row)).front();
+    const auto control = ArrangementLayout::takeControl (block, state().axis);
+    REQUIRE (control);
+    const auto on = [&] (double x) { return juce::Point<int> ((int) x, row->y + 6 - state().scrollY); };
+    click (canvas(), on (control->second - 5));
+    CHECK (shown().take.chosen == 3);
+    click (canvas(), on (control->second - 5));
+    CHECK (shown().take.chosen == 1);
+    click (canvas(), on (control->first + 5));
+    CHECK (shown().take.chosen == 3);
+    CHECK (shown().start == 4 * beat);
 }

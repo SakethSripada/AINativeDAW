@@ -373,6 +373,15 @@ void setPattern (Project& project, const Placement& p, const juce::ValueTree& pa
 {
     for (auto* clip : p.clips)
     {
+        // The new one takes the place of the old among the takes, so that a copy of its own stays one of them.
+        if (clip->state.hasProperty (ids::takePatterns))
+        {
+            auto takes = juce::StringArray::fromTokens (clip->state[ids::takePatterns].toString(), false);
+            const auto before = clip->state[ids::patternRef].toString(), after = juce::String (Project::numberOf (pattern));
+            if (takes.contains (after)) {} else if (const int i = takes.indexOf (before); i >= 0) takes.set (i, after);
+            clip->state.setProperty (ids::takePatterns, takes.joinIntoString (" "), &project.undo());
+        }
+
         clip->state.setProperty (ids::patternRef, Project::numberOf (pattern), &project.undo());
         clip->setName (pattern[ids::name].toString());
         clip->setLoopRangeBeats ({ te::BeatPosition(), durationOf (ticksIn (pattern, ids::length)) });

@@ -94,9 +94,10 @@ void FolderList::Rows::mouseUp (const juce::MouseEvent& e)
 //==============================================================================
 SettingsPanel::SettingsPanel (const Settings& s, Host h, std::unique_ptr<juce::Component> devicePage)
     : settings (s), host (std::move (h)),
-      pages ("Settings", { { Icon::none, "Audio", "Audio and MIDI devices" }, { Icon::none, "Agents", "What agents may do" }, { Icon::none, "Saving", "Recovery" } }),
+      pages ("Settings", { { Icon::none, "Audio", "Audio and MIDI devices" }, { Icon::none, "Agents", "What agents may do" }, { Icon::none, "Saving", "Recovery" }, { Icon::none, "Playback", "What stopping does" } }),
       devices (std::move (devicePage)),
       permission ("Changes by agents", { { Icon::none, "Apply directly", "Agents change the project themselves" }, { Icon::none, "Ask me first", "You decide about every change" } }),
+      afterStop ("The playhead after stopping", { { Icon::none, "Playhead goes back", "To where playback began" }, { Icon::none, "Playhead stays", "Where it stopped" } }),
       samples ("Only the project's own folder"), exports ("Agents can't export")
 {
     setTitle ("Settings");
@@ -104,6 +105,7 @@ SettingsPanel::SettingsPanel (const Settings& s, Host h, std::unique_ptr<juce::C
     addChildComponent (*devices);
     addChildComponent (agentForm);
     addChildComponent (savingForm);
+    addChildComponent (playbackForm);
 
     connectRow = agentForm.addRow ("Connections", connect, connect.idealWidth());
     permissionRow = agentForm.addRow ("Changes", permission, permission.idealWidth());
@@ -115,6 +117,8 @@ SettingsPanel::SettingsPanel (const Settings& s, Host h, std::unique_ptr<juce::C
     const int autosaveRow = savingForm.addRow ("Recovery copy", autosave, 160);
     savingForm.setNote (autosaveRow, "Offered at the next start if the application stops unexpectedly. Your own file isn't touched");
 
+    playbackForm.addRow ("When stopped", afterStop, afterStop.idealWidth());
+
     std::vector<Dropdown::Item> intervals { { 15, "Every 15 seconds" }, { 30, "Every 30 seconds" }, { 60, "Every minute" }, { 120, "Every 2 minutes" }, { 300, "Every 5 minutes" }, { 600, "Every 10 minutes" } };
     const int seconds = settings.autosaveSeconds;       // may have been written into the settings file by hand
     if (std::none_of (intervals.begin(), intervals.end(), [=] (auto& i) { return i.id == seconds; })) intervals.push_back ({ seconds, "Every " + juce::String (seconds) + " seconds" });
@@ -125,10 +129,12 @@ SettingsPanel::SettingsPanel (const Settings& s, Host h, std::unique_ptr<juce::C
     samples.setFolders (settings.sampleFolders);
     exports.setFolders (settings.exportFolders);
     autosave.setSelected (settings.autosaveSeconds);
+    afterStop.setSelected (settings.staysWhereStopped ? 1 : 0);
 
     connect.onClick = [this] { changed(); };
     permission.onChange = [this] (int) { changed(); };
     autosave.onChange = [this] (int) { changed(); };
+    afterStop.onChange = [this] (int) { changed(); };
     pages.onChange = [this] (int page) { showPage ((Page) page); };
 
     for (auto* folders : { &samples, &exports })
@@ -149,11 +155,12 @@ void SettingsPanel::showPage (Page page)
     devices->setVisible (page == audio);
     agentForm.setVisible (page == agents);
     savingForm.setVisible (page == saving);
+    playbackForm.setVisible (page == playback);
 }
 
 void SettingsPanel::changed()
 {
-    settings = { autosave.getSelected(), connect.getToggleState(), permission.getSelected() == 0, samples.folders(), exports.folders() };
+    settings = { autosave.getSelected(), connect.getToggleState(), permission.getSelected() == 0, samples.folders(), exports.folders(), afterStop.getSelected() == 1 };
     host.changed (settings);
     updateNotes();
 }
@@ -187,5 +194,6 @@ void SettingsPanel::resized()
     devices->setBounds (area);
     agentForm.setBounds (area);
     savingForm.setBounds (area);
+    playbackForm.setBounds (area);
 }
 }

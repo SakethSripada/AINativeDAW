@@ -27,8 +27,7 @@ std::vector<ExportPanel::Range> ExportPanel::rangesIn (const Workspace& w, std::
         if (end > start) ranges.push_back ({ juce::String (name) + ", bar " + barText (w.scene, start) + " to " + barText (w.scene, end), std::pair (start, end) });
     };
 
-    // Pattern mode uses the loop for itself.
-    if (! w.isPatternMode()) add ("Loop", w.transport.loopRange().start, w.transport.loopRange().end);
+    if (w.transport.loopMode() != LoopMode::song) add ("Loop", w.transport.loopRange().start, w.transport.loopRange().end);
     if (selection) add ("Selection", selection->start, selection->end);
     return ranges;
 }

@@ -14,6 +14,7 @@ TEST_CASE ("settings are kept from one start to the next, and nothing is open to
     chosen.autosaveSeconds = 300;
     chosen.agentsMayConnect = false;
     chosen.agentsMayApply = false;
+    chosen.staysWhereStopped = true;
     chosen.sampleFolders = { juce::File::getCurrentWorkingDirectory(), juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile (juce::String::fromUTF8 ("Dr\xc3\xbcms; new")) };
 
     {
@@ -64,6 +65,12 @@ TEST_CASE ("a choice in the settings window takes effect at once", "[ui][setting
         CHECK (reported.back().exportFolders == std::vector { folder });
         exports->onAdd();
         CHECK (reported.size() == 2);       // it is there already
+
+        panel.showPage (SettingsPanel::playback);
+        auto* stopping = find (panel, "When stopped");
+        REQUIRE (stopping != nullptr);
+        test::UiFixture::click (*stopping, { stopping->getWidth() - 10, 10 });
+        CHECK (reported.back().staysWhereStopped);
     }
 
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);

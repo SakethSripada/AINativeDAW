@@ -15,6 +15,7 @@ struct Settings
     bool agentsMayApply = true;                 // or else they can only propose
     std::vector<juce::File> sampleFolders;      // that agents may load files from, besides the project's own
     std::vector<juce::File> exportFolders;      // that agents may write audio files to
+    bool staysWhereStopped = false;             // or else the playhead goes back to where playback began
 
     bool operator== (const Settings&) const = default;
 };
@@ -59,7 +60,7 @@ private:
     void update();
 };
 
-/** The settings window: sound, agents, and saving. Every choice takes effect at once. */
+/** The settings window: sound, agents, saving, and playback. Every choice takes effect at once. */
 class SettingsPanel final : public juce::Component, private juce::Timer
 {
 public:
@@ -72,7 +73,7 @@ public:
         std::function<Result<std::vector<std::string>>()> agents;
     };
 
-    enum Page { audio, agents, saving };
+    enum Page { audio, agents, saving, playback };
 
     /** The device page is JUCE's, made by the application. */
     SettingsPanel (const Settings&, Host, std::unique_ptr<juce::Component> devicePage);
@@ -88,9 +89,9 @@ private:
 
     Segmented pages;
     std::unique_ptr<juce::Component> devices;
-    Form agentForm, savingForm;
+    Form agentForm, savingForm, playbackForm;
     CheckBox connect { "Let agents on this computer connect" };
-    Segmented permission;
+    Segmented permission, afterStop;
     FolderList samples, exports;
     Dropdown autosave { "Save a recovery copy" };
     int connectRow = 0, permissionRow = 0;

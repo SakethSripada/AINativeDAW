@@ -30,12 +30,16 @@ Comparison::~Comparison()
 
 void Comparison::update()
 {
-    if (const auto range = original.loopRange(); playback.loopRange() != range) playback.setLoopRange (range);
-    if (playback.isLooping() != original.isLooping()) playback.setLooping (original.isLooping());
-
     if (playback.isPlaying() != original.isPlaying())
     {
         if (original.isPlaying()) start(); else playback.stop();
+    }
+    else if (original.isPlaying() && loop != original.playingLoop())
+    {
+        // The original's playhead may have gone to a loop that starts elsewhere.
+        constexpr double tolerance = 0.05;
+        follow();
+        if (std::abs (playback.seconds() - original.seconds()) > tolerance) playback.setPosition (original.position());
     }
 
     const auto difference = matchesLoudness ? loudnessDifference().value_or (0.0f) : 0.0f;
@@ -45,10 +49,15 @@ void Comparison::update()
 
 void Comparison::start()
 {
-    playback.setLoopRange (original.loopRange());
-    playback.setLooping (original.isLooping());
+    follow();
     playback.setPosition (original.position());
     playback.play();
+}
+
+void Comparison::follow()
+{
+    loop = original.playingLoop();
+    playback.borrowLoop (loop);
 }
 
 void Comparison::listenToAlternative (bool shouldListen)    { shared.wantsAlternative = shouldListen; }
