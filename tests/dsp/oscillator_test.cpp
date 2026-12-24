@@ -29,7 +29,7 @@ std::vector<float> play (OscillatorKernel kernel, const TableView& view, Warp wa
 }
 }
 
-TEST_CASE ("vector maths matches the standard library", "[dsp][simd]")
+TEST_CASE ("vector math matches the standard library", "[dsp][simd]")
 {
     double worstSine = 0, worstArc = 0, worstRoot = 0;
 

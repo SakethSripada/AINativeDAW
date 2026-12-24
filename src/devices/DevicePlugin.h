@@ -61,6 +61,10 @@ public:
 
     const DeviceType* type() const                              { return deviceType; }
     const std::vector<DeviceParameter*>& parameters() const     { return parameterList; }
+
+    /** By the id that scripts use, which isn't always the engine's paramID. Null if there is none. */
+    DeviceParameter* parameter (std::string_view id) const;
+
     const dsp::Processor* processor() const                     { return device.get(); }
 
     /** For displays, which switch a device's audio taps on and off. Everything else goes through parameters. */

@@ -36,7 +36,7 @@ inline constexpr std::array<ParameterInfo, numParameters> table
     { "noteControl", "Note Control", 0, 1, 0, Unit::none, Scale::linear, switchNames, "Lets notes from C2 up pick the pattern while they are held." },
     { "length", "Length", 0, 5, 2, Unit::none, Scale::linear, lengthNames, "How much of the song one pattern covers." },
     { "speed", "Speed", 0, 3, 1, Unit::none, Scale::linear, speedNames, "Slows the sound down and lowers its pitch: 1/2 is half-time, an octave down." },
-    { "quantise", "Quantise", 0, 6, 0, Unit::none, Scale::linear, quantiseNames, "Makes a new pattern wait for the next step of this size." },
+    ParameterInfo { "quantise", "Quantise", 0, 6, 0, Unit::none, Scale::linear, quantiseNames, "Makes a new pattern wait for the next step of this size." }.storedAs ("quantise"),
     { "timeMix", "Time Mix", 0, 100, 100, Unit::percent, Scale::linear, {}, "Balance between the original timing and the reshaped timing." },
     { "volumeMix", "Volume Mix", 0, 100, 100, Unit::percent, Scale::linear, {}, "How strongly the pattern's volume curve is applied." },
     { "fade", "Fade", 0.2f, 50, 5, Unit::milliseconds, Scale::logarithmic, {}, "Length of the crossfade where the time jumps; short is punchy, long is soft." },

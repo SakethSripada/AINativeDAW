@@ -1,4 +1,5 @@
 #include "Properties.h"
+#include "base/OldNames.h"
 #include "base/Text.h"
 #include "commands/AudioCommands.h"
 #include "commands/DeviceCommands.h"
@@ -15,6 +16,9 @@ Result<int> indexOfChoice (const std::vector<std::string>& choices, const std::s
     for (std::size_t i = 0; i < choices.size(); ++i)
         if (juce::String (choices[i]).equalsIgnoreCase (juce::String (text)))
             return (int) i;
+
+    if (const auto now = currentName (text); now != text)
+        if (const auto index = indexOfChoice (choices, now)) return index;
 
     std::string list;
     for (auto& c : choices) list += (list.empty() ? "" : ", ") + c;
@@ -175,6 +179,8 @@ Result<PropertyInfo> findProperty (const Project& project, Ref ref, std::string_
         if (p.name == name) return p;
         names.push_back (p.name);
     }
+
+    if (const auto now = currentName (name); std::ranges::find (names, now) != names.end()) return findProperty (project, ref, now);
 
     if (ref.kind == Kind::clip && std::any_of (audioClipProperties().begin(), audioClipProperties().end(), [&] (auto& p) { return p.name == name; }))
         return Error { ref.toString() + " is a note clip; only audio clips have '" + std::string (name) + "'" };

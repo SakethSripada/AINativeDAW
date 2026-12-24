@@ -1,6 +1,7 @@
 #include "Presets.h"
 #include "FactoryPresets.h"
 #include "PresetWords.h"
+#include "devices/Catalog.h"
 
 namespace daw::presets
 {
@@ -164,7 +165,7 @@ Status save (const Preset& p, bool mayReplace)
     if (auto status = checkCanSave (p, mayReplace); ! status) return status;
 
     auto& store = Store::get();
-    const auto file = store.folder.getChildFile (toJuce (p.device)).getChildFile (toJuce (p.name) + extension);
+    const auto file = store.folder.getChildFile (toJuce (devices::findType (p.device)->storedId())).getChildFile (toJuce (p.name) + extension);
     if (! file.getParentDirectory().createDirectory() || ! file.replaceWithText (toJuce (p.toString()), false, false, "\n"))
         return Error { "the preset could not be written to " + file.getFullPathName().toStdString() };
 

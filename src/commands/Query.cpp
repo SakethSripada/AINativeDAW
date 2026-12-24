@@ -1,4 +1,5 @@
 #include "Query.h"
+#include "base/OldNames.h"
 #include "base/Text.h"
 #include "commands/AudioCommands.h"
 #include "commands/AutomationCommands.h"
@@ -323,6 +324,9 @@ Result<std::string> readItem (const Session& session, const std::string& item, c
     if (! ref) return p.find (name.substr (0, name.find ('.'))).error();
     const auto property = name.substr (dot + 1);
 
+    // A plugin's settings are named as they were asked for, "gain" for Gain, but an old name gives way to the new one.
+    const auto shownName = [] (const PropertyInfo& info, const std::string& asked) { return info.name == currentName (asked) ? info.name : asked; };
+
     if (property == "notes" && (ref->kind == Kind::pattern || ref->kind == Kind::clip))
     {
         const auto pattern = ref->kind == Kind::pattern ? patterns::find (p, ref->number) : clips::find (p, ref->number).notes.pattern;
@@ -358,15 +362,16 @@ Result<std::string> readItem (const Session& session, const std::string& item, c
 
     if (property.ends_with (suffix))
     {
-        const auto info = findProperty (p, *ref, property.substr (0, property.size() - suffix.size()));
+        const auto asked = property.substr (0, property.size() - suffix.size());
+        const auto info = findProperty (p, *ref, asked);
         if (! info) return info.error();
         const auto curve = notation::printCurve (curveOf (p, *ref, *info));
-        return ref->toString() + "." + property + (curve.empty() ? " is empty" : " " + curve);
+        return ref->toString() + "." + shownName (*info, asked) + std::string (suffix) + (curve.empty() ? " is empty" : " " + curve);
     }
 
     const auto info = findProperty (p, *ref, property);
     if (! info) return info.error();
-    return ref->toString() + "." + property + "=" + quoteUnlessWord (info->get (p, *ref));
+    return ref->toString() + "." + shownName (*info, property) + "=" + quoteUnlessWord (info->get (p, *ref));
 }
 
 std::string stepText (const Step& step)
@@ -516,6 +521,8 @@ std::string help (const std::string& topic)
     if (! properties.empty()) return topic + " properties:" + properties + (matches.empty() ? "" : "\ncommands:" + matches);
     if (! named.empty())      return "properties:" + named + (matches.empty() ? "" : "\ncommands:" + matches);
     if (! matches.empty())    return "commands:" + matches;
+
+    if (const auto now = currentName (topic); now != topic) return help (now);
 
     std::string all;
     for (auto& c : registry.commands()) all += (all.empty() ? "" : " ") + c.id;

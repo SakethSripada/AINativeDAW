@@ -34,7 +34,8 @@ juce::String valueName (const te::Plugin& plugin, const std::string& property)
 {
     if (property == "active") return "On or off";
     if (dynamic_cast<const te::ExternalPlugin*> (&plugin) != nullptr) return fromUtf8 (property);
-    const auto* parameter = plugin.getAutomatableParameterByID (fromUtf8 (property)).get();
+    const auto* builtIn = dynamic_cast<const devices::DevicePlugin*> (&plugin);
+    const te::AutomatableParameter* parameter = builtIn != nullptr ? builtIn->parameter (property) : plugin.getAutomatableParameterByID (fromUtf8 (property)).get();
     return parameter != nullptr ? parameter->getParameterName() : fromUtf8 (property);
 }
 }

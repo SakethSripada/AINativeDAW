@@ -19,9 +19,22 @@ struct DeviceType
 
     /** For devices that play a sample file. See SampleLoader::Prepare. */
     SampleLoader::Prepare prepareSample = nullptr;
+
+    std::string_view oldId {};                     // as in dsp::ParameterInfo
+
+    DeviceType storedAs (std::string_view old) const
+    {
+        auto type = *this;
+        type.oldId = old;
+        return type;
+    }
+
+    std::string_view storedId() const              { return oldId.empty() ? id : oldId; }
 };
 
 const std::vector<DeviceType>& catalog();
+
+/** By the id, or the one that projects are saved with. */
 const DeviceType* findType (std::string_view id);
 
 /** Also accepts the name, or part of the id if only one device has it: "808" for bass808. */

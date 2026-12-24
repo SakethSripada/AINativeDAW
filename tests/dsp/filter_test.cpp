@@ -150,7 +150,7 @@ TEST_CASE ("the state variable filter has its corner where it says", "[dsp][filt
                     INFO (cutoff << " Hz at " << rate << ", slope " << slope << ", type " << type);
                     auto device = filterWith ({ { "type", type }, { "slope", slope }, { "resonance", 0 }, { "cutoff", (float) cutoff } }, rate);
 
-                    // Within half a per cent in frequency means the response brackets -3 dB there.
+                    // Within half a percent in frequency means the response brackets -3 dB there.
                     const double below[] { cutoff * 0.995, cutoff * 1.005 };
                     const auto gains = transferFunction (*device, below, rate);
                     const double a = decibels (gains[0]), b = decibels (gains[1]);

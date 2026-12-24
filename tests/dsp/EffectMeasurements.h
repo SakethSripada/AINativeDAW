@@ -30,6 +30,6 @@ std::vector<double> logSpaced (double lowest, double highest, int count);
     The frequency must complete a whole number of cycles in the buffer. */
 double distortionAndNoiseDb (const std::vector<float>&, double hz, double sampleRate);
 
-/** Per cent of one core used for stereo audio at 48 kHz: the fastest of several runs. */
+/** Percent of one core used for stereo audio at 48 kHz: the fastest of several runs. */
 double cpuPercent (Processor&);
 }
