@@ -19,7 +19,7 @@ that can be used.
 
 ## 1. Groundwork
 
-- [ ] Interface with softer surfaces and less framing
+- [x] Interface with softer surfaces and less framing
 - [ ] Modulation of any value, also of plugins, by LFOs, envelopes, followers, steps and macros
 - [ ] Sounds made of a whole chain of devices, with macros
 - [ ] Curves, patterns and files as settings of devices, readable as text
