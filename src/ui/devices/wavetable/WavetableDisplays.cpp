@@ -1,6 +1,7 @@
 #include "WavetableDisplays.h"
 #include "dsp/synth/LaneFilter.h"
 #include "ui/theme/Surface.h"
+#include <utility>
 
 namespace daw::ui
 {
@@ -12,31 +13,33 @@ void SynthFilterCurve::refresh()
     notes.update (device, secondsNow());
     const auto* note = motion->isMoving (prefix + "cutoff") && device.isOn (prefix + "on") ? notes.latest() : nullptr;
     const float now = note != nullptr ? motion->at (prefix + "cutoff", note) : 0.0f;
-    if (std::abs (std::exchange (movedCutoff, now) - now) <= 0.002f * now) return;
-    moved = note != nullptr ? lineFor (now) : juce::Path();
-    repaint();
+    if (std::abs (movedCutoff - now) <= 0.004f * now) return;            // less than can be seen
+    movedCutoff = now;
+    const auto before = std::exchange (moved, note != nullptr ? lineFor (movedResponse, now) : juce::Path());
+    for (auto* line : { &before, &std::as_const (moved) }) if (! line->isEmpty()) repaint (line->getBounds().expanded (3.0f).getSmallestIntegerContainer());
 }
 
-void SynthFilterCurve::valuesChanged()        { line = lineFor (value (prefix + "cutoff")); }
+void SynthFilterCurve::valuesChanged()        { line = lineFor (response, value (prefix + "cutoff")); }
 
-juce::Path SynthFilterCurve::lineFor (float cutoff)
+template <class Response>
+juce::Path SynthFilterCurve::lineFor (Response& measured, float cutoff) const
 {
     using namespace dsp::polysynth;
     const auto type = (FilterType) device.choice (prefix + "type");
     const FilterSettings settings { cutoff, value (prefix + "drive"), value (prefix + "resonance") * 0.01f, value (prefix + "morph") * 0.01f, value (prefix + "mix") * 0.01f };
     const double rate = device.sampleRate();
 
-    response.measure (rate, [&] (float* left, float* right)
+    measured.measure (rate, [&] (float* left, float* right)
     {
         LaneFilter filter;
         std::vector<float> leftMemory (1 << 14), rightMemory (1 << 14);
         filter.start (type, leftMemory, rightMemory);
         filter.setTarget (settings, rate, 1, true);
 
-        if (filter.family() == FilterFamily::comb) return filter.processComb (left, right, MeasuredResponse::length);
+        if (filter.family() == FilterFamily::comb) return filter.processComb (left, right, Response::length);
 
         std::array<FilterLane, FilterBatch::size> spare {};
-        dsp::AlignedVector silence (MeasuredResponse::length + 16);
+        dsp::AlignedVector silence (Response::length + 16);
         FilterBatch batch;
         for (int i = 0; i < FilterBatch::size; ++i)
         {
@@ -44,11 +47,11 @@ juce::Path SynthFilterCurve::lineFor (float cutoff)
             batch.left[i] = i == 0 ? left : silence.data();
             batch.right[i] = i == 0 ? right : silence.data();
         }
-        baselineFilterKernel() (filter.family(), batch, MeasuredResponse::length);
+        baselineFilterKernel() (filter.family(), batch, Response::length);
     });
 
     const float height = (float) getHeight() - top();
-    return response.pathFor ((float) getWidth(), top() + height * 0.4f, height / 60.0f);
+    return measured.pathFor ((float) getWidth(), top() + height * 0.4f, height / 60.0f);
 }
 
 std::vector<DeviceDisplay::Handle> SynthFilterCurve::handles() const
