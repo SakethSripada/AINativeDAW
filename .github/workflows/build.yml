@@ -11,6 +11,10 @@ on:
         description: Also build and run the tests
         type: boolean
         default: false
+      sounds:
+        description: Put the sound packs of the release into the application
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -42,7 +46,7 @@ jobs:
       - name: Set up MSVC
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
-      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DDAW_FETCH_SOUNDS=ON
+      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DDAW_FETCH_SOUNDS=${{ inputs.sounds && 'ON' || 'OFF' }}
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Build
@@ -54,7 +58,7 @@ jobs:
         if: runner.os == 'macOS' && !cancelled() && steps.build.outcome == 'success'
         run: |
           tools/mac/pack.sh build AINativeDAW.app
-          test -f AINativeDAW.app/Contents/Resources/Sounds/core-piano/pack.json
+          ${{ inputs.sounds }} && test -f AINativeDAW.app/Contents/Resources/Sounds/core-piano/pack.json || ! ${{ inputs.sounds }}
           ditto -c -k --keepParent AINativeDAW.app AINativeDAW-mac.zip
       - uses: actions/upload-artifact@v4
         if: runner.os == 'macOS' && !cancelled() && steps.build.outcome == 'success'
