@@ -54,7 +54,11 @@ Result<Ok> DeviceCompare::run (Transaction& t, const Args& a)
 
     state.setProperty (ids::otherState, here, &undo);
     state.setProperty (ids::otherPreset, preset, &undo);
-    if (a.copy) return Ok {};
+    if (a.copy)
+    {
+        t.changed (a.device, std::string ("state ") + next, "", std::string ("a copy of ") + now);
+        return Ok {};
+    }
 
     if (next == 'B') state.setProperty (ids::isInStateB, true, &undo);
     else             state.removeProperty (ids::isInStateB, &undo);

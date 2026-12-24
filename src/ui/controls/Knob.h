@@ -18,6 +18,8 @@ public:
 
     Knob (ValueSpec, Size, bool startsInMiddle = false);
 
+    /** A page of a device can show the same setting larger than another does. */
+    void setSize (Size s)                   { if (std::exchange (knobSize, s) != s) repaint(); }
     void setArcColor (juce::Colour c)       { arcColor = c; repaint(); }
     void setCap (Cap c)                     { cap = c; repaint(); }
     /** Movement from inside the device, such as by the synth's own LFO: a thin ring from the value to where it is taken,

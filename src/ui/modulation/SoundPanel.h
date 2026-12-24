@@ -50,7 +50,6 @@ public:
     SourceChip* chip (int modulator) const; // of a macro too
 
     /** Loads the preset before or after the one there is, and plays it if the song stands still. */
-    void stepPreset (int by);
 
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;

@@ -84,7 +84,8 @@ void openDevice (Workspace& w, int device)
     const auto* d = w.scene.device (device);
     if (d == nullptr) return;
 
-    if (d->type.empty() && ! d->isBroken)
+    // There is no window without a screen, and none for what couldn't be loaded.
+    if (! d->isBroken && ! juce::Desktop::getInstance().getDisplays().displays.isEmpty())
     {
         auto* plugin = w.session.project().device (device);
         if (plugin == nullptr) return;
@@ -114,7 +115,7 @@ void showDeviceMenu (Workspace& w, int device)
         menu.addItem (std::move (item));
     };
 
-    if (d->type.empty() && ! d->isBroken) add ("Open window", Icon::openWindow, {}, [&w, device] { openDevice (w, device); });
+    if (! d->isBroken) add ("Open window", Icon::openWindow, {}, [&w, device] { openDevice (w, device); });
     add (d->isActive ? "Turn off" : "Turn on", Icon::power, {}, [&w, device] { toggleDevice (w, device); });
     if (const auto* type = devices::findType (d->type); type != nullptr && type->create()->changesNotes())
         add ("Write into patterns", Icon::none, {}, [&w, device] { w.perform<commands::DevicePrintNotes> ({ DeviceRef { device } }); });

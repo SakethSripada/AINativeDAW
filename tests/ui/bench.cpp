@@ -12,6 +12,7 @@
 #include "engine/ProjectFile.h"
 #include "platform/MessageThread.h"
 #include "sampled/Packs.h"
+#include "ui/devices/frame/DeviceFrame.h"
 #include "ui/devices/wavetable/WavetableView.h"
 #include <iostream>
 #include <numeric>
@@ -406,17 +407,28 @@ int saveDeviceShots (UiFixture& ui, const juce::File& folder)
         // Views that aren't on a screen are never told to refresh.
         auto* panel = dynamic_cast<ui::DevicesView&> (*view.editors().currentPane()).panel (made->bindings.at ("d").number);
         ui::ShownDevice shown (w, made->bindings.at ("d").number);
+        ui::DeviceFrame frame (w, *w.scene.device (made->bindings.at ("d").number));
         juce::Random random (3);
         w.transport.play();
         for (int i = 0; i < 120; ++i)
         {
             playThrough (shown, random, i * 1200);
             panel->refresh();
+            frame.refresh();
             juce::Thread::sleep (2);
             while (juce::detail::dispatchNextMessageOnSystemQueue (true)) {}
         }
         save (view.editors(), folder.getChildFile ("device-" + id + ".png"));
         save (view.editors(), folder.getChildFile ("device-" + id + "-small.png"), 1.0f);
+        save (*panel, folder.getChildFile ("face-" + id + "-docked.png"));
+        for (auto page : { ui::Page::simple, ui::Page::full })
+        {
+            const auto name = "face-" + id + (page == ui::Page::simple ? "-simple" : "-full");
+            frame.setPage (page);
+            frame.refresh();
+            save (frame, folder.getChildFile (name + ".png"));
+            save (frame, folder.getChildFile (name + "-75.png"), 0.75f);
+        }
         w.transport.stop();
 
         // The pages of the synth's modulation, which take turns in one place.
@@ -454,6 +466,16 @@ int measureDevices()
         Painter painter (panel, 2.0f);
         painter.paint (panel.getLocalBounds());
         measure (id.c_str(), 60, painter, [&] { return panel.getLocalBounds(); }, [&] (int) { panel.refresh(); });
+
+        ui::DeviceFrame frame (view.state(), *view.state().scene.device (device));
+        for (auto page : { ui::Page::simple, ui::Page::full })
+        {
+            frame.setPage (page);
+            frame.refresh();
+            Painter window (frame, 2.0f);
+            window.paint (frame.getLocalBounds());
+            measure ((id + (page == ui::Page::simple ? ", simple page" : ", full page")).c_str(), 60, window, [&] { return frame.getLocalBounds(); }, [&] (int) { frame.refresh(); });
+        }
     }
 
     return 0;
