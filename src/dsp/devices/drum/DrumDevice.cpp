@@ -176,6 +176,14 @@ void DrumDevice::handle (const NoteEvent& event)
 void DrumDevice::noteOn (const NoteEvent& event)
 {
     using P = Parameter;
+
+    // Nobody hears a level or pan on its way while nothing sounds, and time may not have passed here meanwhile.
+    if (! isSounding())
+    {
+        gain.snap (gain.targetValue());
+        pan.snap (pan.targetValue());
+    }
+
     const double variation = values[P::variation] * 0.01;
     auto vary = [&, index = std::uint64_t { 0 }] (double amount) mutable { return variation * amount * Random::hash (hits, index++); };
 

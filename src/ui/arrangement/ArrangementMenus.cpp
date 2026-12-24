@@ -22,6 +22,7 @@ void ArrangementView::showRulerMenu (Ticks at)
 {
     juce::PopupMenu menu;
     menu.addItem ("New section here", [this, at] { sections.add (at); });
+    menu.addSubMenu ("Ready pattern here", patternActions.readyMenu (at));
     menu.addItem ("Change tempo here", [this, at] { songTime.addTempo (at); });
     menu.addItem ("Change time signature here", [this, at] { songTime.addMeter (at); });
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));

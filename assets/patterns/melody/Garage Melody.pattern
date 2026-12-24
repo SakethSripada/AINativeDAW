@@ -1,0 +1,9 @@
+kind = melody
+style = garage 2step two step skippy
+tempo = 132
+swing = 40%
+sound = Night Pluck
+key = Cm
+chords = Cm7 Fm7 Abmaj7 Gm7
+
+G4@1:.4 Bb4@1.75:.25 C5@2.25:.5 Bb4@3.25:.25 G4@3.75:.75 | Ab4@1:.4 C5@1.75:.25 Eb5@2.25:.5 C5@3.25:.25 Ab4@3.75:.75 | G4@1:.4 C5@1.75:.25 D5@2.25:.5 C5@3.25:.25 Eb5@3.75:.75 | D5@1:.4 Bb4@1.75:.25 G4@2.25:.5 F4@3.25:.25 G4@3.75:1

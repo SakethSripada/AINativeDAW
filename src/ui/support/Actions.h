@@ -10,7 +10,7 @@ enum class Action : int
 {
     none = 0,
 
-    newProject = 0x1001, openProject, save, saveAs, settings, quit, exportAudio, collectFiles, locateFiles, exportMidi, soundCredits,
+    newProject = 0x1001, openProject, save, saveAs, settings, quit, exportAudio, collectFiles, locateFiles, exportMidi, soundCredits, saveAsTemplate,
     undo = 0x1101, redo, cut, copy, paste, duplicate, remove, selectAll, selectNone, repeatTo16, repeatTo32, repeatTo64,
     play = 0x1201, playFromSelection, returnToStart, loop, loopClip, metronome, record, countIn, typingKeyboard, loopSong, keepPasses,
     showArrangement = 0x1301, showSteps, showNotes, showMixer, showDevices, maximizeSteps, maximizeNotes, maximizeMixer, maximizeDevices, toggleDock,
@@ -21,7 +21,7 @@ enum class Action : int
     nudgeLeft = 0x1701, nudgeRight, nudgeUp, nudgeDown, octaveUp, octaveDown, shorter, longer,
     quantize, foldToScale, finerGrid, coarserGrid,
     acceptProposal = 0x1801, rejectProposal, hearProposal, nextChange, previousChange,
-    showHints = 0x1901, motionPace
+    showHints = 0x1901, motionPace, openDemo
 };
 
 struct ActionInfo

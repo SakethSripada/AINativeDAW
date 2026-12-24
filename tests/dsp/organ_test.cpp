@@ -194,3 +194,24 @@ TEST_CASE ("new notes of the organ feel the pressure that is there", "[dsp][orga
     device->reset();
     CHECK (swingFromPressure (*device, 0) < 10);
 }
+
+TEST_CASE ("a driven organ folds nothing back that one could hear", "[dsp][organ]")
+{
+    // By the wheel's own pitch: it is a little off, and far up in the overtones that is more than a bin.
+    const auto spurs = [] (float key, float drive, double rate)
+    {
+        const int wheel = organ::wheelOfKey ((int) key) + organ::drawbarSteps[2];
+        auto device = withDrawbars ({ { 3, 8.0f } }, { { "click", 0 }, { "drive", drive } }, rate);
+        const auto audio = hold (*device, key, 16384 + 65536);
+        const Spectrum spectrum (audio, rate, 16384);
+        return spectrum.worstSpurDb (organ::hzOfWheel (wheel), 60, 20000) - spectrum.levelDb (organ::hzOfWheel (wheel));
+    };
+
+    for (double rate : { 44100.0, 48000.0 })
+    {
+        INFO (rate);
+        for (float key : { 60.0f, 72.0f, 84.0f }) { INFO (key); CHECK (spurs (key, 36, rate) < -110); }
+        CHECK (spurs (93, 36, rate) < -75);
+        CHECK (spurs (105, 20, rate) < -110);
+    }
+}

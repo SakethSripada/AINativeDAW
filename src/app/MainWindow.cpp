@@ -20,7 +20,7 @@ juce::File recoveryFolder (const juce::PropertiesFile& settings)     { return se
 }
 
 MainWindow::MainWindow (te::Engine& e, juce::PropertiesFile& s)
-    : DocumentWindow ("AINativeDAW", ui::color::ground, DocumentWindow::allButtons), engine (e), settingsFile (s), settings (loadSettings (s)), recovery (recoveryFolder (s), files),
+    : DocumentWindow ("AINativeDAW", ui::color::ground, DocumentWindow::allButtons), engine (e), settingsFile (s), settings (loadSettings (s)), recovery (recoveryFolder (s), files), templates (s.getFile().getSiblingFile ("Templates")),
       sounds (s.getFile().getSiblingFile ("Sounds.index")), player (e.getDeviceManager().deviceManager), phrases (s.getFile().getSiblingFile ("Examples"))
 {
     ui::motion::apply (settings.motion);
@@ -98,6 +98,11 @@ void MainWindow::show (std::unique_ptr<Document> next, std::optional<Recovery::C
                                                   [this] (std::function<void (juce::File)> chosen) { chooseSoundFolder (std::move (chosen)); },
                                                   [this] { locateFiles(); } });
     host.layouts = &layouts;
+    host.templates = [this] { return templates.names(); };
+    host.newFromTemplate = [window = SafePointer (this)] (const juce::String& name)
+    {
+        juce::MessageManager::callAsync ([window, name] { if (window != nullptr) window->startFrom (name); });
+    };
     host.learnedHints = settingsFile.getValue (hintsSetting);
     host.hintsLearned = [this] (const juce::String& learned) { settingsFile.setValue (hintsSetting, learned); };
     host.deviceWindows = settingsFile.getValue (deviceWindowsSetting);
@@ -146,6 +151,7 @@ void MainWindow::perform (ui::Action a)
         case ui::Action::openProject:   return afterSavingChanges ([this] { chooseFileToOpen(); });
         case ui::Action::save:          return save (false);
         case ui::Action::saveAs:        return save (true);
+        case ui::Action::saveAsTemplate: return saveAsTemplate();
         case ui::Action::quit:          return quit();
 
         case ui::Action::collectFiles:
@@ -159,6 +165,7 @@ void MainWindow::perform (ui::Action a)
         case ui::Action::exportMidi:    return exportMidi();
         case ui::Action::settings:      return showSettings();
         case ui::Action::soundCredits:  return showCredits();
+        case ui::Action::openDemo:      return openDemo();
         default:                        return;
     }
 }

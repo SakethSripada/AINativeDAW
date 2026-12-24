@@ -1,6 +1,6 @@
 chain
 category = chords stab
-character = bright hard short
+character = hard short
 genres = house techno
 tags = stab rave
 macro1 = Tone: organ.treble -12dB..6dB, organ.drawbar9 0..8, organ.level -4.2dB..-8.2dB

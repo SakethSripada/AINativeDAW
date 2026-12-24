@@ -1,0 +1,12 @@
+kind = drums
+role = fill
+style = garage 2step two step skippy
+tempo = 132
+swing = 40%
+sound = Two Step Kit
+
+kick(v110): 1 2.75 3.25
+snare(v106): 2 3 3.5v88 4 4.5v110
+snare2(v66): 2.5 3.75 4.25 4.75v88
+hat(v78): 1.5 1.75 2.25
+openHat(v74): 2.75

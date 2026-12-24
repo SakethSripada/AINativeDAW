@@ -1,0 +1,12 @@
+kind = drums
+role = fill
+style = techno club hypnotic
+tempo = 134
+sound = Concrete Techno Kit
+
+kick(v116): 1 2
+clap(v92): 2 3 3.5 4 4.5
+lowTom(v96): 3 3.75 4.5
+midTom(v92): 3.25 4
+highTom(v88): 3.5 4.25 4.75
+openHat(v86): 1.5 2.5

@@ -1,0 +1,9 @@
+kind = bass
+style = house club four on the floor
+tempo = 124
+swing = 12%
+sound = Rubber Bass
+key = Cm
+chords = Abmaj7 Bb Cm7 Gm7
+
+Ab1@1.5:.4 Ab1@2.25:.25 Ab1@2.75:.4 Ab1@3.5:.4 C2@4.5:.4 | Bb1@1.5:.4 Bb1@2.25:.25 Bb1@2.75:.4 Bb1@3.5:.4 D2@4.5:.4 | C2@1.5:.4 C2@2.25:.25 C2@2.75:.4 C2@3.5:.4 Eb2@4.5:.4 | G1@1.5:.4 G1@2.25:.25 G1@2.75:.4 G1@3.5:.4 Bb1@4.5:.4

@@ -1,0 +1,8 @@
+kind = bass
+style = dnb drum and bass jungle breakbeat
+tempo = 174
+sound = Beating Bass
+key = Cm
+chords = Cm7 Abmaj7 Ebmaj7 Bb
+
+C2@1:1.4 C2@2.75:.7 Eb2@3.5:1.4 | Ab1@1:1.4 Ab1@2.75:.7 C2@3.5:1.4 | Eb2@1:1.4 Eb2@2.75:.7 G2@3.5:1.4 | Bb1@1:1.4 Bb1@2.75:.7 D2@3.5:.9 Bb1@4.5:.5

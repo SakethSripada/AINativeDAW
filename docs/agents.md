@@ -74,6 +74,22 @@ clip.add(k, at=1, len=8bar, loop=1bar, notes='kick: 1 2.75 3.5; snare(v110): 2 4
 
 `read('song')` says for each track what `kind` it is (drums, melodic, audio, return, empty) and which `sound` it plays.
 
+## Ready patterns
+
+```
+k = sound.add('Warehouse Sunday Kit')
+pattern.use('House Beat', at=1, len=8bar, on=k)           # on a track that is there, or a group of drums
+pattern.use('House Fill', at=8, on=k)                     # in place of the beat in this bar
+pattern.use('House Bass Line', at=1, len=8bar)            # on a new track that suits it, in the song's key
+```
+
+`read("ready('house')")` lists them: 14 styles, each with a beat, a variation of it, a fill, a bass line, chords and a
+melody that fit each other. `kind=drums`, `bass`, `chords` or `melody` asks for one of these. The notes are ordinary
+notes from then on. They are text files in `assets/patterns`, described in `src/library/ReadyPatterns.h`.
+
+For a whole project written this way, with sections, automation, sends and a master, see `assets/demo` and
+`assets/templates`. `daw-headless --script <file>` opens one.
+
 ## Clips
 
 ```

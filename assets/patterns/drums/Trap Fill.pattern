@@ -1,0 +1,10 @@
+kind = drums
+role = fill
+style = trap 808 half time
+tempo = 140
+sound = After Midnight Kit
+
+kick: 1 1.5 2.75
+clap(v110): 3 4
+snare(v100): 3 3.5v80 3.75v88 4 4.25v94 4.5:.5v80-118*4
+hat(v84): 1 1.5 2:.5v60-100*4 2.5 3

@@ -1,6 +1,6 @@
 chain
 category = strings plucked
-character = bright nasal plucky
+character = nasal plucky
 genres = trap film
 tags = koto zither
 macro1 = Tone: mallet.hardness 10%..100%, mallet.position 10%..92%

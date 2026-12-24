@@ -1,0 +1,14 @@
+kind = drums
+role = variation
+style = drill uk sliding
+tempo = 142
+sound = Estate Drill Kit
+
+kick: 1 2.25 4.5 | 1.5 2.5 3.25
+snare(v112): 3 | 4
+clap(v84): 3 | 4
+snare2(v58): 4.75 | 2.75 4.75
+hat(v82): 1 1.75 2.5 3:.5v90-55*3 3.75 4.5 | 1 1.5 2:.5v55-95*3 3 3.75 4.5
+openHat(v74): - | 2.5
+highConga(v62): 2 3.5 | 1.25 3.5
+rim(v66): 1.5 4.25 | 2.25

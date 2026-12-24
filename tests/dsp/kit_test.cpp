@@ -70,3 +70,19 @@ TEST_CASE ("the tail of the kit is that of its longest drum, and drums that are 
     const auto audio = playKeys (*device, { on (0, 1, 51) }, (std::size_t) (48000 * (device->tailSeconds() + 0.5)));
     CHECK (rms (audio.left, (std::size_t) (48000 * device->tailSeconds()), audio.size()) < 1.0e-5);
 }
+
+TEST_CASE ("a drum that was silent starts with the level and pan it has now", "[dsp][kit]")
+{
+    const auto peakAfter = [] (std::string_view id, float value)
+    {
+        auto device = prepared (make);
+        (void) playKeys (*device, {}, 4800);
+        set (*device, id, value);
+        (void) playKeys (*device, {}, 48000);
+        const auto audio = playKeys (*device, { on (0, 1, 38) }, 480);
+        return std::pair (rms (audio.left, 0, 480), rms (audio.right, 0, 480));
+    };
+    CHECK (peakAfter ("snare.level", -60).first == 0.0);
+    CHECK (peakAfter ("snare.pan", 100).first < 1.0e-6);
+    CHECK (peakAfter ("snare.pan", 100).second > 0.05);
+}

@@ -38,11 +38,14 @@ public:
         std::function<void (const juce::String&)> hintsLearned;
         juce::String deviceWindows;                         // the page and size that each kind of device had last
         std::function<void (const juce::String&)> deviceWindowsChanged;
+        std::function<std::array<juce::StringArray, 2>()> templates;        // see Menus
+        std::function<void (const juce::String&)> newFromTemplate;
     };
 
     MainView (commands::Session&, Transport&, Host);
     ~MainView() override;
 
+    juce::MenuBarModel& menuModel()             { return menus; }
     Workspace& state()                          { return workspace; }
     FrameClock& frameClock()                    { return clock; }
     Views& views()                              { return allViews; }

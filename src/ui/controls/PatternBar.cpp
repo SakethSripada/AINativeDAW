@@ -24,6 +24,7 @@ PatternBar::PatternBar (Workspace& w, const ShownNotes& s) : workspace (w), show
 
     patterns.extendMenu = [this] (juce::PopupMenu& menu)
     {
+        menu.addSubMenu ("Ready pattern at the playhead", actions.readyMenu (workspace.transport.position()));
         menu.addItem ("Rename pattern", [this] { actions.perform (Action::renamePattern, *this); });
         menu.addItem ("Delete pattern", [this] { actions.perform (Action::deletePattern, *this); });
     };
