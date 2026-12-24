@@ -8,10 +8,15 @@
 namespace daw::ui
 {
 /** The sound of one full hit, played by a spare copy of the drum. */
-class DrumHit final : public DeviceDisplay
+class DrumHit : public DeviceDisplay
 {
 public:
     using DeviceDisplay::DeviceDisplay;
+
+protected:
+    /** Gives the copy all settings of the drum that is shown, and says which one is its length. */
+    virtual void copySettings (dsp::DrumDevice&) const;
+    virtual std::string lengthId() const        { return "length"; }
 
 private:
     dsp::DrumDevice spare;

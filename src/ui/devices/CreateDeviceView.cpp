@@ -12,6 +12,7 @@
 #include "ui/devices/views/EpianoView.h"
 #include "ui/devices/views/FilterView.h"
 #include "ui/devices/views/HarmonyView.h"
+#include "ui/devices/views/KitView.h"
 #include "ui/devices/views/LevelViews.h"
 #include "ui/devices/views/MalletView.h"
 #include "ui/devices/views/ModulationView.h"
@@ -43,6 +44,7 @@ std::unique_ptr<DeviceView> createDeviceView (Workspace& workspace, const Device
     if (type == "bass808") return std::make_unique<Bass808View> (std::move (device));
     if (type == "compressor") return std::make_unique<CompressorView> (std::move (device));
     if (type == "drum") return std::make_unique<DrumView> (std::move (device));
+    if (type == "kit") return std::make_unique<KitView> (std::move (device));
     if (type == "wavetable") return std::make_unique<WavetableView> (std::move (device));
     if (type == "fm") return std::make_unique<FmView> (std::move (device));
     if (type == "epiano") return std::make_unique<EpianoView> (std::move (device));

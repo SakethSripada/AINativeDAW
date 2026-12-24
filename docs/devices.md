@@ -58,6 +58,20 @@ A circle is so sensitive that the last bit of a gain changes its waveform after 
 is therefore counted from the start of its ramp, not from where the host's block happens to begin. Once a note
 that was let go has ended, what a filter still gives out fades within two seconds, even if it whistles.
 
+## Drum Kit
+
+The id is `kit`: a drum synth on each of 20 keys, those of the General MIDI drum map, so that a whole kit is
+one sound on one track. `snare.length` is a setting of one drum, `velocity`, `variation`, `width` and `tune`
+are those of all. Drums with the same `choke` number cut each other off. `src/dsp/devices/kit` only sends
+notes to the drums, and those that are silent cost nothing.
+
+Notes for a track that plays a kit are written and printed by the names of its drums, `kick: 1 3; hat: 1..4.5/.5`
+(`src/commands/DrumLanes.h`), and the piano roll writes them on its keys.
+
+In the factory kits, kicks, toms and congas are tuned to one note and its fourth and fifth. The drums are
+leveled by how loud each hit is in its first tenth of a second: a snare is the reference, a kick 3 to 6 dB
+above it, hats about 10 dB below.
+
 ## Modeled instruments
 
 Electric Piano, Organ, and Mallets and Strings work out what happens in the instrument, so they need no

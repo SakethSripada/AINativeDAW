@@ -3,6 +3,11 @@
 
 namespace daw::ui
 {
+void DrumHit::copySettings (dsp::DrumDevice& copy) const
+{
+    for (int i = 0; i < device.numParameters(); ++i) copy.setParameter ((std::size_t) i, device.value (i));
+}
+
 void DrumHit::valuesChanged()
 {
     constexpr double rate = 48000.0;
@@ -10,7 +15,7 @@ void DrumHit::valuesChanged()
     constexpr float silence = 0.004f;                       // of the loudest moment, about -48 dB
 
     // At its set level and in the middle, without the differences between hits.
-    for (int i = 0; i < device.numParameters(); ++i) spare.setParameter ((std::size_t) i, device.value (i));
+    copySettings (spare);
     spare.setParameter (dsp::drum::pan, 0.0f);
     spare.setParameter (dsp::drum::variation, 0.0f);
     spare.prepare ({ rate, blockSize });
@@ -45,7 +50,7 @@ std::vector<DeviceDisplay::Handle> DrumHit::handles() const
 {
     if (end <= 0.0) return {};
     const float at = (float) (end / span * getWidth());
-    return { { "Length", { at, 0.0f }, { "length", [at, length = value ("length")] (float x) { return (double) (length * x / at); } }, {}, true } };
+    return { { "Length", { at, 0.0f }, { lengthId(), [at, length = value (lengthId())] (float x) { return (double) (length * x / at); } }, {}, true } };
 }
 
 void DrumHit::draw (juce::Graphics& g)
