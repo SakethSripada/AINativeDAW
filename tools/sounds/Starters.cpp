@@ -163,9 +163,9 @@ Status writeStarters (const std::filesystem::path& packs)
     }
 
     if (auto status = pack->write ("Starter Kit.sfz", kit); ! status) return status;
-    if (auto status = pack->write ("LICENCES/starter-drums.txt", "Made with the drum synth of this application. Use them for anything, without credit.\n"); ! status) return status;
+    if (auto status = pack->write ("LICENSES/starter-drums.txt", "Made with the drum synth of this application. Use them for anything, without credit.\n"); ! status) return status;
     pack->add (sampled::Sound { {}, "Starter Kit", "drums", "trap house synthetic", {}, {} }, "Starter Kit.sfz");
-    pack->add (sampled::Credit { "Starter drums", {}, "CC0-1.0", {}, {} }, "LICENCES/starter-drums.txt");
+    pack->add (sampled::Credit { "Starter drums", {}, "CC0-1.0", {}, {} }, "LICENSES/starter-drums.txt");
     const auto id = pack->finish();
     return id ? Status (Ok {}) : Status (id.error());
 }

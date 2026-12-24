@@ -3,12 +3,14 @@
 
     build.py --tool build/tools/sounds/daw-sounds --out <folder of packs> [pack ...]
     build.py --lock <pack>      reads the pinned sources again and writes their checksums
+    build.py --out <folder of packs> --archive sounds-1.zip      makes the one file that a release holds
 
 Needs ffmpeg with Vorbis, NumPy, and a connection to GitHub. Downloads are deleted as soon as they
-are used. The application looks for packs in the folder "Sounds" in its settings folder, or in the one
-that DAW_SOUNDS names."""
+are used. The archive comes out the same, byte for byte, from the same packs. cmake/Sounds.cmake names it
+and its checksum, and puts what is in it into the application."""
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -16,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -34,29 +37,32 @@ def definition_of(name):
 
 def add_licences(files, definition, folder):
     credits = []
-    os.makedirs(os.path.join(folder, "LICENCES"), exist_ok=True)
+    os.makedirs(os.path.join(folder, "LICENSES"), exist_ok=True)
 
     for name, source in definition["sources"].items():
         local = files.get(name, source["licenceFile"])
-        shutil.move(local, os.path.join(folder, "LICENCES", name + ".txt"))
-        credits.append({"work": source["work"], "author": source["author"], "licence": source["licence"],
-                        "source": f"https://github.com/{source['repository']}/tree/{source['commit']}", "licenceFile": f"LICENCES/{name}.txt"})
+        shutil.move(local, os.path.join(folder, "LICENSES", name + ".txt"))
+        credits.append({"work": source["work"], "author": source["author"], "license": source["licence"],
+                        "source": f"https://github.com/{source['repository']}/tree/{source['commit']}", "licenseFile": f"LICENSES/{name}.txt"})
     return credits
 
 
 def tidy(definition, sounds, folder):
-    """Leaves out sounds that the definition doesn't want, with the samples only they play, and gives others a clearer name."""
-    kept, names, unwanted = [], definition["soundFont"].get("names", {}), definition["soundFont"].get("leaveOut", "")
+    """Leaves out sounds that the definition doesn't want, with the samples only they play, gives others a clearer name, and marks the rough ones."""
+    font = definition["soundFont"]
+    kept, names, unwanted, broken, rough = [], font.get("names", {}), font.get("leaveOut", ""), font.get("broken", []), font.get("rough", [])
 
     for sound in sounds:
         path = os.path.join(folder, sound["file"])
-        if re.fullmatch(unwanted, sound["name"]):
+        if re.fullmatch(unwanted, sound["name"]) or sound["name"] in broken:
             os.remove(path)
             continue
         if sound["name"] in names:
             sound["name"] = names[sound["name"]]
             sound["file"] = sound["name"] + ".sfz"
             os.rename(path, os.path.join(folder, sound["file"]))
+        if sound["name"] in rough:
+            sound["rough"] = True
         kept.append(sound)
 
     used = set()
@@ -117,6 +123,22 @@ def build(pack, tool, out):
         shutil.move(made, os.path.join(out, pack))
 
 
+def archive(packs, path):
+    """The files in order, without the time they were made. Recordings are compressed already."""
+    with zipfile.ZipFile(path, "w") as target:
+        for folder, folders, names in os.walk(packs):
+            folders.sort()
+            for name in sorted(names):
+                full = os.path.join(folder, name)
+                entry = zipfile.ZipInfo(os.path.relpath(full, packs).replace(os.sep, "/"))
+                entry.external_attr = 0o644 << 16
+                entry.compress_type = zipfile.ZIP_STORED if name.endswith(".ogg") else zipfile.ZIP_DEFLATED
+                with open(full, "rb") as file:
+                    target.writestr(entry, file.read())
+    with open(path, "rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
 def main():
     known = sorted(name[:-5] for name in os.listdir(DEFINITIONS) if name.endswith(".json"))
     parser = argparse.ArgumentParser(description="Makes the sound packs that assets/sounds describes.")
@@ -124,9 +146,15 @@ def main():
     parser.add_argument("--tool", help="the daw-sounds program")
     parser.add_argument("--out", help="the folder of packs")
     parser.add_argument("--lock", action="store_true", help="write the checksums of the sources instead")
+    parser.add_argument("--archive", metavar="FILE", help="put every pack in the folder into this file instead, and print its checksum")
     options = parser.parse_args()
 
     try:
+        if options.archive:
+            if not options.out:
+                parser.error("--out is needed")
+            print(archive(options.out, options.archive))
+            return
         for pack in options.packs or [*known, "starter-drums"]:
             if options.lock:
                 with open(os.path.join(DEFINITIONS, pack + ".lock"), "w", encoding="utf-8") as file:

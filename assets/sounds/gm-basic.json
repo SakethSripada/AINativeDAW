@@ -1,15 +1,36 @@
 {
   "name": "General sounds",
-  "version": "1",
+  "version": "2",
   "sources": {
     "basic": {
       "repository": "MuseScore/MuseScore", "commit": "08a6ff7458556d3757a1728c93d6c77774dbe315", "licence": "MIT", "licenceFile": "share/sound/MS Basic_License.md",
-      "work": "MS Basic", "author": "Frank Wen, Michael Cowgill, S. Christian Collins and others, named in the licence"
+      "work": "MS Basic", "author": "Frank Wen, Michael Cowgill, S. Christian Collins and others, named in the license"
     }
   },
   "soundFont": {
     "source": "basic", "file": "share/sound/MS Basic.sf3",
     "leaveOut": "(Standard|Room|Power|Jazz|Brush) \\d|OldMarching.*",
-    "names": { "Standard": "Standard Kit", "Room": "Room Kit", "Power": "Power Kit", "Electronic": "Electronic Kit", "TR-808": "808 Kit", "Jazz": "Jazz Kit", "Brush": "Brush Kit" }
+    "names": { "Standard": "Standard Kit", "Room": "Room Kit", "Power": "Power Kit", "Electronic": "Electronic Kit", "TR-808": "808 Kit", "Jazz": "Jazz Kit", "Brush": "Brush Kit" },
+    "broken": [
+      "Celesta", "Vibraphone", "Jazz Guitar", "Palm Muted Guitar", "Synth Bass 2", "Contrabass", "Strings Fast", "Orchestra Hit",
+      "English Horn", "Bassoon", "Warm Pad", "Metal Pad", "Halo Pad", "Sweep Pad", "Goblin", "Kalimba", "Breath Noise",
+      "Hawaiian Guitar", "Violins2 Slow", "Violas Pizzicato", "Violas Slow", "Celli Pizzicato", "Celli Slow", "Basses Pizzicato",
+      "Basses Fast", "Basses Slow", "Marching Snare", "Marching Bass"
+    ],
+    "rough": [
+      "Grand Piano", "Bright Grand Piano", "Electric Grand", "Honky-Tonk Piano", "Tine Electric Piano", "FM Electric Piano",
+      "Harpsichord", "Clavinet", "Glockenspiel", "Music Box", "Xylophone", "Tubular Bells", "Dulcimer", "Percussive Organ",
+      "Church Organ", "Reed Organ", "Accordion", "Harmonica", "Bandoneon", "Nylon String Guitar", "Steel String Guitar", "Clean Guitar",
+      "Distortion Guitar", "Guitar Harmonics", "Fingered Bass", "Picked Bass", "Fretless Bass", "Pop Bass", "Violin", "Viola", "Cello",
+      "Strings Tremolo", "Strings Pizzicato", "Harp", "Timpani", "Strings Slow", "Choir Aahs", "Voice Oohs", "Synth Voice", "Trumpet",
+      "Trombone", "Tuba", "French Horns", "Soprano Sax", "Alto Sax", "Tenor Sax", "Baritone Sax", "Oboe", "Clarinet", "Flute",
+      "Recorder", "Pan Flute", "Bottle Chiff", "Shakuhachi", "Whistle", "Ocarina", "Calliope Lead", "Fantasia", "Bowed Glass",
+      "Soundtrack", "Crystal", "Atmosphere", "Brightness", "Echo Drops", "Star Theme", "Banjo", "Bagpipe", "Fiddle", "Shenai",
+      "Tinker Bell", "Agogo", "Taiko Drum", "Melodic Tom", "Synth Drum", "Reverse Cymbal", "Temple Blocks", "Mellow Grand Piano",
+      "Detuned Tine EP", "Detuned FM EP", "Coupled Harpsichord", "Church Bell", "Church Organ 2", "Italian Accordion", "Ukulele",
+      "12-String Guitar", "Feedback Guitar", "Guitar Feedback", "Synth Bass 3", "Synth Bass 4", "Slow Violin", "Orchestral Pad",
+      "Melo Tom 2", "808 Tom", "Mandolin", "Violins Tremolo", "Violins Pizzicato", "Violins Fast", "Violins Slow", "Violins2 Tremolo",
+      "Violins2 Pizzicato", "Violins2 Fast", "Violas Tremolo", "Violas Fast", "Celli Tremolo", "Celli Fast", "Basses Tremolo"
+    ]
   }
 }
