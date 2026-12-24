@@ -102,6 +102,7 @@ private:
     LayoutHost host { allViews, clock };
     ArrangementView* arrangement;
     std::unique_ptr<Picker> openPicker, closedPicker;
+    std::function<void()> pickerClosed;                 // whoever asked for the open one waits for it
     std::vector<View> lastFocused;                      // the one with the keyboard, and those before it
     View lastEditor = View::steps;
 
