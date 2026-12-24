@@ -50,7 +50,11 @@ private:
         juce::Rectangle<int> labelArea {};
     };
 
+    /** What paint() shows. */
+    struct Label { juce::Rectangle<int> area; bool isVisible = false, isEnabled = false; bool operator== (const Label&) const = default; };
+
     std::vector<Item> items;
+    std::vector<Label> labels;
     Button more { "More tools", Icon::more };
     juce::Rectangle<int> middle;
 

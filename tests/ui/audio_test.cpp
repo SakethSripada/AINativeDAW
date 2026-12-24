@@ -153,7 +153,7 @@ TEST_CASE_METHOD (Song, "a pasted audio clip has every setting of the copied one
 {
     REQUIRE (session.run ("c1.warp = '0.1s=1 0.6s=2 1.2s=3'; c1.follow = on; c1.stretch = drums; c1.loop = on; c1.loopFrom = 0.2s; c1.loopTo = 1.5s; "
                           "c1.fadeIn = 100ms; c1.fadeOut = 200ms; c1.fadeInCurve = round; c1.fadeOutCurve = hollow; c1.len = 3bar", {}));
-    REQUIRE (session.run ("audio.add(t1, '" + file.getFullPathName().toStdString() + "', at=9); c2.warp = '0.1s=1 0.6s=2'; c2.follow = off; c2.keepPitch = off; c2.speed = 150", {}));
+    REQUIRE (session.run ("audio.add(t1, '" + file.getFullPathName().toStdString() + "', at=9); c2.warp = '0.1s=1 0.6s=2'; c2.follow = off; c2.keepPitch = off; c2.speed = 150%", {}));
 
     for (int original : { 1, 2 })
     {
@@ -179,6 +179,7 @@ TEST_CASE_METHOD (Song, "keys zoom the audio editor and Escape takes its drag ba
 {
     view->editors().show (Editor::notes);
     canvas().mouseDoubleClick (event (canvas(), body (bar + beat), body (bar + beat), juce::ModifierKeys::leftButtonModifier, 2));
+    click (canvas(), body (bar + beat));
     auto& notes = dynamic_cast<NotesView&> (*view->editors().currentPane());
     auto& audio = notes.audioView();
     REQUIRE (audio.isVisible());

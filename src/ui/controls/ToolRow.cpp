@@ -92,7 +92,11 @@ void ToolRow::resized()
     }
 
     middle = area.reduced (size::groupGap, 0);
-    repaint();
+
+    // Views refit after every edit, and the tools paint themselves.
+    std::vector<Label> now;
+    for (auto& i : items) if (i.place.label.isNotEmpty()) now.push_back ({ i.labelArea, i.component->isVisible(), i.component->isEnabled() });
+    if (std::exchange (labels, now) != now) repaint();
 }
 
 void ToolRow::paint (juce::Graphics& g)
