@@ -145,6 +145,7 @@ std::string helpForDevice (const std::string& topic)
     else
     {
         if (type->prepareSample != nullptr) text += "\n  sample: " + sampleSetting().doc;
+        if (device->hasSidechain()) text += "\n  sidechain: a track to listen to instead of its own input, as in d1.sidechain = 'Kick'; none goes back";
         for (std::size_t i = 0; i < device->data().size(); ++i) text += describeText (*device, i);
         for (auto& info : parameters) if (isShown (info)) text += describeParameter (info, *type, true);
 
@@ -153,6 +154,26 @@ std::string helpForDevice (const std::string& topic)
     }
 
     if (const auto names = presetNames (type->id); ! names.empty()) text += "\npresets: " + names;
+    return text;
+}
+
+std::string devicesLike (const std::string& topic)
+{
+    std::string text;
+
+    for (auto* type : devices::findTypesFor (topic))
+    {
+        text += (text.empty() ? "" : "\n") + std::string (type->id) + ": " + std::string (type->description);
+
+        // A chorus is a modulation device that is set to one.
+        for (auto& info : type->create()->parameters())
+            if (const auto choice = std::ranges::find_if (info.choices, [&] (auto c) { return juce::String (c.data(), c.size()).equalsIgnoreCase (juce::String (topic)); }); choice != info.choices.end())
+            {
+                text += "; " + std::string (info.id) + " = " + std::string (*choice);
+                break;
+            }
+    }
+
     return text;
 }
 }

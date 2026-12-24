@@ -1,5 +1,7 @@
 #include "SoundCommands.h"
+#include "base/Text.h"
 #include "commands/AudioCommands.h"
+#include "commands/DeviceText.h"
 #include "devices/SampleLoader.h"
 #include "dsp/analysis/PitchDetector.h"
 #include "sampled/FileImport.h"
@@ -62,7 +64,14 @@ Status import (const std::vector<juce::File>& files, const std::string& name, bo
 
 Result<Ok> SoundList::run (Transaction& t, const Args& a)
 {
-    t.notice (sampled::listSounds (a.words));
+    constexpr std::size_t mostInDetail = 3;
+    auto text = sampled::listSounds (a.words);
+
+    // What is on which key takes reading the sound, so only the last few of a search are told in full.
+    if (const auto found = sampled::searchSounds (a.words); found.size() <= mostInDetail)
+        for (auto& sound : found) text += "\n" + quoteText (sound.name) + rangeOf (sound);
+
+    t.notice (text);
     return Ok {};
 }
 
@@ -85,7 +94,7 @@ Result<Ok> SoundImport::run (Transaction& t, const Args& a)
     const auto name = sampled::fileNameFor (a.name.empty() ? files.front().getFileNameWithoutExtension().toStdString() : a.name);
     const bool mayReplace = ! t.mayUseFile;             // an agent may add packs, but not replace the user's
     t.whenDone ([=] { return import (files, name, mayReplace); });
-    t.notice ("imported the sound pack '" + name + "'; sound.list('" + name + "') shows what is in it");
+    t.notice ("makes the sound pack '" + name + "' at the end of this script; from the next one on, sound.list('" + name + "') shows what is in it and instruments can play it");
     return Ok {};
 }
 

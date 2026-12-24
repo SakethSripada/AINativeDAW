@@ -115,4 +115,26 @@ const DeviceType* findTypeByName (std::string_view text)
 
     return numPartial == 1 ? partial : nullptr;
 }
+
+std::vector<const DeviceType*> findTypesFor (std::string_view text)
+{
+    const auto wordsIn = [] (std::string_view s)
+    {
+        auto words = juce::StringArray::fromTokens (juce::String::fromUTF8 (s.data(), (int) s.size()).toLowerCase(), " ,-/.", {});
+        words.removeEmptyStrings();
+        return words;
+    };
+
+    const auto wanted = wordsIn (text);
+    std::vector<const DeviceType*> found;
+
+    for (auto& type : types())
+    {
+        const auto known = wordsIn (std::string (type.name) + " " + std::string (type.description) + " " + std::string (type.searchWords));
+        const auto isKnown = [&] (const juce::String& word) { return std::any_of (known.begin(), known.end(), [&] (auto& k) { return word.length() > 2 ? k.startsWith (word) : k == word; }); };
+        if (! wanted.isEmpty() && std::all_of (wanted.begin(), wanted.end(), isKnown)) found.push_back (&type);
+    }
+
+    return found;
+}
 }

@@ -27,6 +27,9 @@ const DeviceType* findType (std::string_view id);
 /** Also accepts the name, or part of the id if only one device has it: "808" for bass808. */
 const DeviceType* findTypeByName (std::string_view text);
 
+/** The devices whose name, description or search words have all these words, or words that begin with them: "noise gate", "chorus". */
+std::vector<const DeviceType*> findTypesFor (std::string_view words);
+
 /** For tests. Call before the engine is created. */
 void addType (const DeviceType&);
 }

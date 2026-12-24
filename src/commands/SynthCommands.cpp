@@ -86,6 +86,15 @@ Result<Ok> DeviceConnect::run (Transaction& t, const Args& a)
 
     slots[(std::size_t) *slot] = { *source, *target, *via, amount.share, (float) a.curve.value_or (0.0) };
     if (auto status = matrix->write (t); ! status) return status;
+
+    // A filter that is off can be connected first and switched on later, so this is no error.
+    if (const auto part = std::string (matrix->table->destinations[(std::size_t) *target].id); part.find ('.') != std::string::npos)
+    {
+        const auto isOn = part.substr (0, part.find ('.')) + ".on";
+        if (auto* p = matrix->device->getAutomatableParameterByID (juce::String (isOn)).get(); p != nullptr && p->getCurrentExplicitValue() < 0.5f)
+            t.notice ("nothing moves yet, because " + Ref (a.device).toString() + "." + isOn + " is off");
+    }
+
     return matrix->resetScale (t, *slot);
 }
 

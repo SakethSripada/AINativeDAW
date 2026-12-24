@@ -61,6 +61,15 @@ Result<std::shared_ptr<const dsp::PreparedData>> prepared (const dsp::Processor&
 
 Phrase hits (float pitch)       { return { { { 0, 0.5, pitch }, { 1, 0.5, pitch }, { 2, 0.5, pitch, 0.5f } } }; }
 
+/** One bar at 120 BPM with the keys that every kit has. */
+Phrase beat()
+{
+    constexpr float kick = 36, snare = 38, hat = 42, openHat = 46;
+    Phrase p { { { 0, 0.2, kick }, { 1.25, 0.2, kick }, { 0.5, 0.2, snare }, { 1.5, 0.2, snare }, { 1.75, 0.2, openHat } } };
+    for (int i = 0; i < 7; ++i) p.notes.push_back ({ i * 0.25, 0.1, hat, i % 2 == 0 ? 0.8f : 0.5f });
+    return p;
+}
+
 Phrase bassLine()               { return { { { 0, 0.9, 29 }, { 1, 0.4, 29 }, { 1.5, 0.9, 32 }, { 2.3, 0.9, 27 } } }; }
 
 Phrase sixteenths()
@@ -93,6 +102,7 @@ Phrase phraseOf (const std::string& category, const std::string& kind)
     if (category == "vocal")                            return kind == "choir" ? twoChords() : melody();
     if (category == "texture")                          return drone();
     if (category == "film")                             return kind == "hit" ? oneNote (29, 2) : bassLine();
+    if (category == "drum" && kind == "kit")            return beat();
     if (category == "fx" && kind == "impact")           return hits (29);
     if (category == "fx" && kind != "zap")              return oneNote (60, 3.8);
     return hits (60);
@@ -217,9 +227,20 @@ std::string missingSound (const Preset& p)
 {
     const auto check = [] (const std::string& type, const presets::Settings& settings) -> std::string
     {
-        const auto device = devices::findType (type)->create();
+        // Lists ask this of every preset, and most devices play none.
+        static const auto withSounds = []
+        {
+            std::map<std::string, std::string> found;
+            for (auto& t : devices::catalog())
+                for (auto& info : t.create()->data())
+                    if (info.kind == dsp::DataInfo::Kind::installed) found[std::string (t.id)] = info.id;
+            return found;
+        }();
+
+        const auto found = withSounds.find (type);
+        if (found == withSounds.end()) return {};
         for (auto& [setting, value] : settings)
-            if (const auto index = textOf (*device, setting); index && device->data()[*index].kind == dsp::DataInfo::Kind::installed)
+            if (setting == found->second)
                 if (const auto sound = sampled::findSound (value); ! sound) return sound.error().message;
         return {};
     };

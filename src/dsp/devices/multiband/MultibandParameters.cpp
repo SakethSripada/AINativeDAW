@@ -16,7 +16,7 @@ constexpr float closest = 1.26f;                        // a third of an octave
 
 constexpr ParameterInfo split (std::string_view id, std::string_view name, float hz)
 {
-    return { id, name, lowestSplit, highestSplit, hz, Unit::hertz, Scale::logarithmic, {}, "Where one band ends and the next begins." };
+    return { id, name, lowestSplit, highestSplit, hz, Unit::hertz, Scale::logarithmic, {}, "Where one band ends and the next begins. The splits stay in order and a third of an octave apart; one that is too low is moved up." };
 }
 
 constexpr std::array<ParameterInfo, numGlobals> globals

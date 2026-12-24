@@ -11,4 +11,4 @@ attack = 2ms
 hold = 20ms
 release = 140ms
 sidechainHighCut = 150Hz
-output = 5.3dB
+output = 1.5dB
