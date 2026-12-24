@@ -302,3 +302,14 @@ TEST_CASE_METHOD (Fixture, "only what a clip plays is split, and it stays in tim
         REQUIRE (session.undo());
     }
 }
+
+TEST_CASE_METHOD (Fixture, "a file that a clip plays is no more open to agents than any other", "[render]")
+{
+    commands::Session::ScriptOptions limited;
+    limited.mayUseFile = [] (const juce::File&) { return false; };
+    REQUIRE (tone.deleteFile());
+    const auto done = session.run ("w = device.add(t2, 'wavetable'); device.saveTable(w, '" + tone.getFullPathName().toStdString() + "')", limited);
+    REQUIRE (! done);
+    CHECK (contains (done.error().message, "may not use files there"));
+    CHECK_FALSE (tone.existsAsFile());
+}
