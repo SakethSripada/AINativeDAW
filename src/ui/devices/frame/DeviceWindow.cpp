@@ -67,12 +67,14 @@ void DeviceWindow::prompt (std::unique_ptr<juce::Component> content, juce::Recta
     juce::CallOutBox::launchAsynchronously (std::move (content), getLocalArea (nullptr, screenArea), this);
 }
 
-/** The picker opens in the main window, beside this one, which lies above it. */
+/** The picker opens in the main window. This one lies above that and would cover it, so it steps aside until then. */
 void DeviceWindow::pick (const PickerRequest& request)
 {
-    auto beside = request;
-    beside.from = getScreenBounds();
-    main.pick (beside);
+    auto asked = request;
+    asked.from = getScreenBounds();
+    asked.onClosed = [safe = SafePointer (this)] { if (safe != nullptr) safe->setVisible (true); };
+    setVisible (false);
+    main.pick (asked);
 }
 
 /** Escape first gives up what is being dragged. */

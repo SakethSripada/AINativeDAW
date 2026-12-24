@@ -6,8 +6,14 @@ namespace daw::ui
 {
 void MainView::pick (const PickerRequest& request)
 {
-    if (! app.browser || (request.what == PickerRequest::What::effect && request.track == 0)) return;
+    if (! app.browser || (request.what == PickerRequest::What::effect && request.track == 0))
+    {
+        if (request.onClosed) request.onClosed();
+        return;
+    }
+
     closePicker();
+    pickerClosed = request.onClosed;
     openPicker = std::make_unique<Picker> (workspace, *app.browser, request);
     openPicker->onClose = [this] { closePicker(); };
     addAndMakeVisible (*openPicker);
@@ -27,6 +33,7 @@ void MainView::closePicker()
 {
     if (openPicker == nullptr) return;
     openPicker->setVisible (false);
+    if (const auto tell = std::exchange (pickerClosed, nullptr)) tell();
     closedPicker = std::move (openPicker);
     juce::MessageManager::callAsync ([safe = SafePointer (this)] { if (safe != nullptr) safe->closedPicker.reset(); });
     takeFocus();

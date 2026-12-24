@@ -86,7 +86,7 @@ private:
 
         state.folded.clear();
         song.refresh();
-        view.views().fold (ui::View::steps, true);
+        view.views().fold (ui::View::steps);
         shot ("open");
         song.sectionStrip().rename (view.state().scene.sectionList()[1].number);
         shot ("naming");
