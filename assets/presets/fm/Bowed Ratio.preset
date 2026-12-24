@@ -1,6 +1,6 @@
 chain
 category = strings ensemble
-character = warm wide bright
+character = warm wide
 genres = film pop
 macro1 = Tone: fm.brightness 15%..175%
 macro3 = Shape: fm.op1.attack 0.02s..1.2s, fm.op3.attack 0.02s..1.4s, fm.op1.release 0.1s..1.4s

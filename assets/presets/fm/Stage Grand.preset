@@ -1,6 +1,6 @@
 chain
 category = keys piano
-character = hard bright
+character = hard clean
 genres = house pop
 macro1 = Tone: fm.brightness 20%..190%
 macro3 = Shape: fm.times 30%..200%

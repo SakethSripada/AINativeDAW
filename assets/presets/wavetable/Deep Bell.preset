@@ -1,6 +1,6 @@
 chain
 category = bell fm
-character = dark metallic long
+character = deep metallic long
 genres = drill techno film
 macro1 = Tone: wavetable.osc1.modAmount 4%..50%
 macro3 = Shape: wavetable.env1.decay 1.04s..6.5s

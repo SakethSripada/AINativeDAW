@@ -1,6 +1,6 @@
 chain
 category = chords stab
-character = bright hard short
+character = hard short
 genres = house garage
 tags = reed stab
 macro1 = Tone: epiano.treble -8dB..9dB, epiano.pickupDistance 80%..10%, epiano.level -4.5dB..-8.5dB

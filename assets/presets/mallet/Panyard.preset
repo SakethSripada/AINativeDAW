@@ -1,6 +1,6 @@
 chain
 category = pluck mallet
-character = bright warm metallic
+character = warm metallic
 genres = afro pop
 tags = steel drum pan
 macro1 = Tone: mallet.hardness 5%..95%, mallet.tone 25%..80%

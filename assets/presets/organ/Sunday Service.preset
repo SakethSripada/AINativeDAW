@@ -3,13 +3,14 @@ category = keys organ
 character = bright thick vintage
 genres = rnb gfunk
 tags = gospel full
-macro1 = Tone: organ.drawbar6 0..8, organ.drawbar7 0..8, organ.drawbar8 0..8, organ.drawbar9 0..8, organ.treble -6dB..2dB, organ.level -9dB..-14dB
+macro1 = Tone: organ.drawbar6 0..8, organ.drawbar7 0..8, organ.drawbar8 0..8, organ.drawbar9 0..8, organ.treble -5dB..3dB, organ.level -6dB..-10dB
 macro2 = Movement: rotary.hornFast 3Hz..9Hz, rotary.drumFast 2.5Hz..8Hz
 macro4 = Space: reverb.mix 0%..60%
 macro5 = Dirt: organ.drive 0dB..24dB
 
 [organ]
-drive = 8dB
+drive = 2dB
+treble = 3dB
 vibrato = Chorus 3
 click = 35%
 drawbar1 = 8

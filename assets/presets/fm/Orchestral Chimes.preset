@@ -1,6 +1,6 @@
 chain
 category = bell tubular
-character = bright long clean
+character = long clean
 genres = film pop
 note = C4
 macro1 = Tone: fm.op4.level -24dB..6dB, fm.op5.level -24dB..6dB, fm.op6.level -24dB..6dB, fm.op3.level -14dB..3dB

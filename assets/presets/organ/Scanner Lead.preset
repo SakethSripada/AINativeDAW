@@ -3,7 +3,7 @@ category = lead whistle
 character = warm mono vintage
 genres = gfunk pop
 tags = solo
-macro1 = Tone: organ.drawbar5 0..8, organ.drawbar4 0..8
+macro1 = Tone: organ.drawbar4 0..8, organ.drawbar6 0..8, organ.level 0.7dB..-3.3dB
 macro3 = Vibrato: organ.vibratoRate 4Hz..9Hz
 macro4 = Space: reverb.mix 0%..50%
 

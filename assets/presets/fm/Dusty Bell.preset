@@ -1,6 +1,6 @@
 chain
 category = bell fm
-character = dark lofi noisy
+character = lofi noisy
 genres = lofi boombap
 note = C5
 macro1 = Tone: fm.brightness 25%..185%

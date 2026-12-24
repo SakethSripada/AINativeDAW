@@ -1,6 +1,6 @@
 chain
 category = lead mono
-character = bright hard analog
+character = hard dirty analog
 genres = trance rage
 macro1 = Tone: fm.brightness 25%..107%
 macro4 = Echo: delay.mix 0%..45%

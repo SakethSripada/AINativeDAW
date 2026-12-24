@@ -1,6 +1,6 @@
 chain
 category = film pulse
-character = deep pulsing dark
+character = deep pulsing
 genres = film techno
 note = C3
 macro1 = Tone: fm.brightness 0%..100%, fm.op3.level -20dB..0dB

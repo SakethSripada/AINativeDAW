@@ -1,6 +1,6 @@
 chain
 category = drum snare
-character = bright noisy digital
+character = noisy digital
 genres = trap drill
 macro1 = Tone: fm.op3.level -16dB..6dB
 macro3 = Shape: fm.op3.decay 0.07s..0.6s
