@@ -24,6 +24,8 @@ inline std::unique_ptr<Processor> synth (std::initializer_list<Setting> settings
         // Otherwise a table arrives when a worker has built it, which is at another time in every run.
         if (std::string_view (s.id).ends_with (".table")) (void) FactoryTables::shared().table ((int) s.value);
         if (std::string_view (s.id).ends_with (".sound")) (void) FactorySounds::shared().sound ((int) s.value);
+        if (s.id == "sample.on") (void) FactorySounds::shared().sound (0);              // the usual ones
+        if (s.id == "grain.on") (void) FactorySounds::shared().sound (8);
         set (*device, s.id, s.value);
     }
 

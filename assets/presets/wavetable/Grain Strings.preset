@@ -3,7 +3,7 @@ category = strings ensemble
 character = warm wide
 genres = film pop rnb
 macro1 = Tone: wavetable.filter1.cutoff 1.1kHz..12kHz
-macro2 = Section: wavetable.grain.level -16dB..-8dB, wavetable.osc3.level -34dB..-15dB
+macro2 = Section: wavetable.grain.level -16dB..-8dB, wavetable.osc3.level -34dB..-11dB
 macro3 = Shape: wavetable.env1.attack 0.01s..1s, wavetable.env1.release 0.1s..2s
 macro4 = Space: reverb.mix 0%..45%
 
@@ -24,18 +24,19 @@ grain.scatter = 300ms
 grain.width = 100%
 osc3.on = On
 osc3.table = Strings
-osc3.level = -20dB
+osc3.level = -14dB
 osc3.unison = 5
 osc3.detune = 12ct
+osc3.octave = 1
 filter1.on = On
 filter1.type = Low pass 12
-filter1.cutoff = 6kHz
+filter1.cutoff = 9kHz
 filter1.resonance = 0%
 env1.attack = 0.12s
 env1.decay = 0.5s
 env1.sustain = 0dB
 env1.release = 0.35s
-level = -2.1dB
+level = -5.1dB
 
 [reverb]
 mode = Hall

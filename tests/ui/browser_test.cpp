@@ -414,13 +414,13 @@ TEST_CASE ("the browser says that files of the project are missing", "[ui][brows
 TEST_CASE ("presets are listed by category, and choosing one plays it without a trace in the project", "[ui][browser][presets]")
 {
     BrowserFixture f;
-    f.state.openBranches = { "presets", "presets/bass", "presets/bell" };
+    f.state.openBranches = { "presets", "presets/bass", "presets/bell", "presets/bell/Glass" };
     f.makeView();
     const auto& rows = f.browser().contents().rows();
     const auto bells = f.rowOf ("Bells"), bell = f.rowOf ("Glass Bell");
     REQUIRE (bells >= 0);
     REQUIRE (bell > bells);
-    CHECK (rows[(std::size_t) bells].detail.getIntValue() == 11);
+    CHECK (rows[(std::size_t) bells].detail.getIntValue() == 16);
     CHECK (std::ranges::none_of (rows, [] (auto& r) { return r.text == "Clean 808"; }));        // basses are many, so their kinds are closed
     CHECK (f.rowOf ("808") > 0);
 

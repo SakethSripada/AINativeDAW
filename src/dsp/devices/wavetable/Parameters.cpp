@@ -37,7 +37,7 @@ void addOscillator (TableBuilder& b, int index)
     b.choice ("warpMode", "warp mode", warps, 0, "How warp reshapes the waveform.");
     b.number ("warp", "warp", 0, 100, 0, Unit::percent, "How strongly the waveform is reshaped.");
     b.choice ("modMode", "modulation mode", modModes, 0, "How another source modulates this oscillator.");
-    b.choice ("modSource", "modulation source", index < numFirstOscillators ? std::span<const std::string_view> (modInputs) : thirdModInputs, 0, "The other source, heard here even when its level is down.");
+    b.choice ("modSource", "modulation source", index < numFirstOscillators ? std::span<const std::string_view> (modInputs) : thirdModInputs, 0, "What modulates it, even when its own level is down.");
     b.number ("modAmount", "modulation amount", 0, 100, 0, Unit::percent, "Depth of that modulation.");
     b.number ("phase", "phase", 0, 360, 0, Unit::degrees, "Where in the waveform a note starts.");
     b.number ("randomPhase", "random phase", 0, 100, 100, Unit::percent, "How much that varies from note to note.");

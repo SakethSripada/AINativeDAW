@@ -1,9 +1,9 @@
 chain
 category = texture noise
-character = airy wide
+character = dark wide
 genres = ambient lofi film
-macro1 = Pitch: wavetable.sample.octave -1..1, wavetable.grain.octave -2..0
-macro2 = Drops: wavetable.grain.level -40dB..-6dB, wavetable.sample.level -6dB..-18dB
+macro1 = Tone: wavetable.filter1.cutoff 500Hz..2kHz
+macro2 = Drops: wavetable.grain.level -40dB..2dB, wavetable.sample.level 2dB..-12dB
 macro3 = Space: reverb.mix 0%..45%
 
 [wavetable]
@@ -11,12 +11,13 @@ osc1.on = Off
 sample.on = On
 sample.sound = Rain
 sample.mode = Loop
-sample.level = -6dB
+sample.level = 2dB
 sample.loopFade = 50%
 sample.keyTracking = 0%
+sample.octave = -1
 grain.on = On
 grain.sound = Rain
-grain.level = -10dB
+grain.level = -2dB
 grain.position = 40%
 grain.size = 60ms
 grain.density = 30Hz
@@ -25,14 +26,14 @@ grain.width = 100%
 grain.keyTracking = 0%
 grain.octave = -1
 filter1.on = On
-filter1.type = Low pass 12
-filter1.cutoff = 8kHz
+filter1.type = Low pass 24
+filter1.cutoff = 900Hz
 filter1.resonance = 0%
 env1.attack = 0.5s
 env1.decay = 1s
 env1.sustain = 0dB
 env1.release = 1.5s
-level = 1.7dB
+level = -2.5dB
 
 [reverb]
 mode = Hall
