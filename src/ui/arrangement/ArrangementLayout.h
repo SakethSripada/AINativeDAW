@@ -91,6 +91,7 @@ public:
         bool isAudio = false, isLinked = false;         // others play the same notes
         Ticks fadeIn = 0, fadeOut = 0;                  // of audio
         daw::takes::Choice take;
+        daw::takes::Window takesIn;
         int edition = 0;                                // of what is drawn in it
 
         auto operator<=> (const Block&) const = default;
@@ -151,9 +152,11 @@ public:
     static std::pair<double, double> fadeHandles (const Block&, const TimeAxis&);
 
     /** Where a clip says which of its takes plays, from left to right with an arrow at both ends.
-        Nothing if it has only one, or no room. */
+        It stays at the end of the place that the takes share, also beside the clip while a short
+        take plays. Nothing if there is only one take, or no room. */
     static constexpr double takeArrow = 14.0;
     static std::optional<std::pair<double, double>> takeControl (const Block&, const TimeAxis&);
+    static bool isBesideClip (const Block&, const std::pair<double, double>& takeControl, const TimeAxis&);
 
     /** The clips that touch an area of the content. */
     std::vector<int> clipsIn (juce::Rectangle<int>, const TimeAxis&) const;

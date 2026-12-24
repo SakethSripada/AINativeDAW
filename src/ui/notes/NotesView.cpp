@@ -126,7 +126,7 @@ void NotesView::update()
 
     // The first note makes the clip, and that must not move anything.
     const bool isOther = ! workspace.isSameClip (patternBefore, shownPattern) || shownTrack != trackBefore;
-    if (isOther && patternBefore > 0 && ! needsPlace) places[{ patternBefore, trackBefore }] = { canvas.timeline.view.target(), state.scrollY };
+    if (isOther && patternBefore > 0 && ! needsPlace) places[{ patternBefore, trackBefore }] = placeNow();
 
     const auto* p = state.shown.item();
     const bool isOpen = p != nullptr, wasOpen = canvas.isVisible();
@@ -182,7 +182,7 @@ void NotesView::update()
         if (! needsPlace)
         {
             state.axis = seen->second.axis;
-            state.scrollY = seen->second.scrollY;
+            state.scrollY = scrollTo (seen->second);
         }
     }
 
@@ -231,6 +231,21 @@ void NotesView::showGrid()
     canvas.repaint();
 }
 
+NotesView::Place NotesView::placeNow() const
+{
+    const double middle = state.scrollY + canvas.getHeight() / 2.0;
+    const int pitch = state.rows.pitchAt ((int) middle);
+    return { canvas.timeline.view.target(), pitch, middle - state.rows.yOf (pitch), state.rows.height };
+}
+
+double NotesView::scrollTo (const Place& place) const
+{
+    int pitch = place.pitch;
+    while (! state.rows.isShown (pitch) && pitch > 0) --pitch;
+    if (! state.rows.isShown (pitch)) pitch = state.rows.pitches().back();
+    return state.rows.yOf (pitch) + place.inside * state.rows.height / place.rowHeight - canvas.getHeight() / 2.0;
+}
+
 /** Which pitches have a row. The pitch in the middle stays where it is, to the pixel. */
 void NotesView::rebuildRows()
 {
@@ -242,13 +257,10 @@ void NotesView::rebuildRows()
     rows.rebuild (state.isFolded ? state.key : std::nullopt, used);
     if (rows.pitches() == state.rows.pitches()) return;
 
-    const double middle = state.scrollY + canvas.getHeight() / 2.0;
-    int pitch = state.rows.pitchAt ((int) middle);
-    const double inside = middle - state.rows.yOf (pitch);
-    while (! rows.isShown (pitch) && pitch > 0) --pitch;
-    if (rows.isShown (pitch)) state.scrollY = rows.yOf (pitch) + inside - canvas.getHeight() / 2.0;
+    const auto place = placeNow();
     state.rows = rows;
     state.motion.clear();                       // its rows are others now
+    state.scrollY = scrollTo (place);
     canvas.repaint();
     viewMoved();
 }
@@ -285,8 +297,7 @@ void NotesView::selectionChanged()
 
 void NotesView::scrollBarMoved (juce::ScrollBar* bar, double start)
 {
-    auto& view = canvas.timeline.view;
-    if (bar == &vertical) view.set (state.axis.origin, state.axis.ticksPerPixel, start); else view.set (start, state.axis.ticksPerPixel, state.scrollY);
+    if (bar == &vertical) canvas.timeline.scrollTo (state.axis.origin, start); else canvas.timeline.scrollTo (start, state.scrollY);
     viewMoved();
 }
 

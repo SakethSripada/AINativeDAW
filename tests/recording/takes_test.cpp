@@ -1,6 +1,7 @@
 #include "Studio.h"
 #include "commands/ProjectFiles.h"
 #include "model/ClipTakes.h"
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_templated.hpp>
 
 using namespace daw;
@@ -283,4 +284,115 @@ TEST_CASE_METHOD (Studio, "recording goes on past the end of the song and in an 
     CHECK (choice (song).count == 1);
     CHECK (songloop::songEnd (session.project()) == 20 * bar);
     CHECK (transport.isLooping());
+}
+
+TEST_CASE_METHOD (Studio, "changing what is looped never ends a recording", "[recording][loop]")
+{
+    run ("clip.add(Keys, at=1, len=8bar, notes='C4@1')");
+    REQUIRE (inputs.arm (2, inputs.audioInputs().front().id));
+    const bool isAround = GENERATE (false, true);
+    CAPTURE (isAround);
+    if (isAround) transport.setLoopRange ({ 0, 2 * bar });
+
+    REQUIRE (recorder.start());
+    play (1.0, {}, { 0.5 });
+    const std::array<std::function<void()>, 6> changes { [this] { transport.setLooping (! transport.isLooping()); }, [this] { transport.setLoopMode (LoopMode::song); },
+                                                         [this] { transport.setLoopRange ({ 3 * bar, 4 * bar }); }, [this] { transport.setLoopedClip (1); },
+                                                         [this] { transport.setLooping (true); }, [this] { transport.borrowLoop (Transport::Range { bar, 2 * bar }); } };
+    for (auto& change : changes)
+    {
+        change();
+        play (0.25);
+        REQUIRE (recorder.isRecording());
+    }
+
+    play (0.5);
+    const int clip = stop().front().number;
+    CHECK (start (clip) == isNear (0));
+    CHECK (end (clip) == isNear (6));
+    CHECK (choice (clip).count == 1);
+
+    // Afterward it is as it was chosen.
+    CHECK (transport.isLooping());
+    CHECK (transport.loopMode() == LoopMode::clip);
+}
+
+TEST_CASE_METHOD (Studio, "takes that begin before the song play the same after their clip was moved", "[recording][takes]")
+{
+    record (0, 8.0, 5.0);                               // the click at beat 10
+    const int last = record (8 * beat, 2.0, 0.5);       // and at beat 9
+    const auto name = "c" + std::to_string (last);
+
+    // The first take, eight beats longer than the place on the left, now begins before the song.
+    run ("clip.move(" + name + ", to=1)");
+    CHECK_THAT (clicks(), heardAt ({ 1 }));
+    run (name + ".take = 1");
+    CHECK (start (last) == isNear (0));
+    CHECK (end (last) == isNear (4));
+    CHECK_THAT (clicks(), heardAt ({ 2 }));
+    run (name + ".take = 2");
+    CHECK_THAT (clicks(), heardAt ({ 1 }));
+
+    // And back to where it was played.
+    run (name + ".take = 1; clip.move(" + name + ", to=9)");
+    CHECK_THAT (clicks(), heardAt ({ 34 }));
+}
+
+TEST_CASE_METHOD (Studio, "takes go along to a place with another tempo", "[recording][takes]")
+{
+    record (0, 8.0, 5.0);
+    const int patch = record (8 * beat, 2.0, 0.5);
+    const auto name = "c" + std::to_string (patch);
+    run ("tempo.set(at=9, bpm=60)");
+
+    const auto secondAtStart = [&] (int n) { return audioclips::timingOf (*clip (n).audio).secondsAt (clip (n).start); };
+    run ("clip.copy(" + name + ", to=11)\nclip.move(" + name + ", to=9)");
+    const auto all = this->all();
+    const int copy = all.back().number;
+    REQUIRE (copy != patch);
+
+    for (int n : { patch, copy })
+    {
+        CAPTURE (n);
+        const auto placed = clip (n).start;
+        const double heard = secondAtStart (n);
+        run ("c" + std::to_string (n) + ".take = 1");
+        CHECK (clip (n).start == placed);
+        CHECK (secondAtStart (n) == Approx (4.0).margin (0.03));        // the second that was behind it
+        run ("c" + std::to_string (n) + ".take = 2");
+        CHECK (secondAtStart (n) == Approx (heard).margin (0.01));
+    }
+}
+
+TEST_CASE_METHOD (Studio, "a recording made while another place waits goes around what is heard", "[recording][loop]")
+{
+    run ("clip.add(Keys, at=1, len=2bar, notes='C4@1')");
+    REQUIRE (inputs.arm (2, inputs.audioInputs().front().id));
+    transport.setLoopedClip (1);
+    moveTo (0);
+    transport.play();
+    play (0.5);
+    run ("clip.move(c1, to=5)");
+    transport.refreshLoop();
+    play (0.05);
+    REQUIRE (transport.playingLoop() == Transport::Range { 0, bar });         // its notes are a bar long
+    REQUIRE (transport.loopRange().start == 4 * bar);
+
+    REQUIRE (recorder.start());
+    CHECK (transport.loopRange() == Transport::Range { 0, bar });
+    play (5.0, {}, { 0.5 });
+    const int clip = stop().front().number;
+    CHECK (start (clip) == isNear (0));
+    CHECK (end (clip) == isNear (4));
+    CHECK (transport.loopRange().start == 4 * bar);
+}
+
+TEST_CASE_METHOD (Studio, "repeating a song leaves no scrap of a recording behind", "[recording][sections]")
+{
+    const int clip = record (0, 4.1);                   // two bars and a little
+    CHECK (end (clip) == isNear (8.2));
+    run ("song.repeat(to=8bar)");
+    CHECK (all().size() == 4);
+    for (auto& c : all()) CHECK (c.end() <= 8 * bar);
+    CHECK (songloop::songEnd (session.project()) == 8 * bar);
 }

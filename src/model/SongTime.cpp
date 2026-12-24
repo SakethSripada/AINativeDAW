@@ -100,13 +100,20 @@ void cutAt (std::vector<TempoChange>& tempos, Ticks at)
     tempos.insert (next, added.begin(), added.end());
 }
 
-void setTempos (Project& project, std::vector<TempoChange> wanted)
+Status checkCanSetTempos (const Project& project)
+{
+    if (project.edit().getTransport().isRecording()) return Error { "the tempo can't change during a recording; stop it first" };
+    return Ok {};
+}
+
+Status setTempos (Project& project, std::vector<TempoChange> wanted)
 {
     std::stable_sort (wanted.begin(), wanted.end(), [] (auto& a, auto& b) { return a.at < b.at; });
     if (wanted.empty()) wanted.push_back ({});
     wanted.front().at = 0;
     wanted.back().glides = false;
-    if (wanted == temposOf (project.edit())) return;
+    if (wanted == temposOf (project.edit())) return Ok {};
+    if (auto status = checkCanSetTempos (project); ! status) return status;
 
     std::vector<juce::ValueTree> nodes;
     for (auto& t : wanted)
@@ -116,6 +123,7 @@ void setTempos (Project& project, std::vector<TempoChange> wanted)
     ContentOnBeats content (project);
     replaceNodes (project, te::IDs::TEMPO, nodes);
     content.restore();
+    return Ok {};
 }
 
 notation::BarMap barsOf (const te::Edit& edit)

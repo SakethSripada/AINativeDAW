@@ -75,11 +75,21 @@ Ticks songEnd (const Project& project)
     return bars.startOf (bars.barAt (std::max<Ticks> (0, end - late - 1)) + 1);
 }
 
+LoopMode modeOf (const Project& project, const Settings& s)
+{
+    const bool isThere = s.mode == LoopMode::range ? s.range.end > s.range.start : s.mode == LoopMode::clip && clips::find (project, s.clip).number != 0;
+    return isThere ? s.mode : LoopMode::song;
+}
+
 Range rangeOf (const Project& project, const Settings& s)
 {
-    if (s.mode == LoopMode::range && s.range.end > s.range.start) return s.range;
-    if (s.mode == LoopMode::clip)
-        if (const auto clip = clips::find (project, s.clip); clip.number != 0) return passOf (clip, s.at);
+    switch (modeOf (project, s))
+    {
+        case LoopMode::range:   return s.range;
+        case LoopMode::clip:    return passOf (clips::find (project, s.clip), s.at);
+        case LoopMode::song:    break;
+    }
+
     return wholeSong (project);
 }
 
@@ -87,8 +97,9 @@ std::string describe (const Project& project)
 {
     const auto s = read (project);
     if (! s.isOn) return "off";
-    if (s.mode == LoopMode::clip && clips::find (project, s.clip).number != 0) return Ref { Kind::clip, s.clip }.toString();
-    if (s.mode != LoopMode::range || s.range.end <= s.range.start) return "song";
+    const auto mode = modeOf (project, s);
+    if (mode == LoopMode::song) return "song";
+    if (mode == LoopMode::clip) return Ref { Kind::clip, s.clip }.toString();
     return notation::printPosition (project.toPosition (s.range.start)) + ".." + notation::printPosition (project.toPosition (s.range.end));
 }
 }

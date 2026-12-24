@@ -426,6 +426,10 @@ round is a take, and the last one with at least 90% of the longest round's lengt
 the song, a recording plays on and the song grows. A recording begun while a loop plays starts where the
 playhead is.
 
+The engine hears of a track that is made ready, and of a newly opened microphone, by messages that arrive
+later. `Inputs` delivers them at once: one that arrived during the clicks before a recording made it begin
+there, and what was recorded was late by as much. Stopping during the clicks leaves nothing behind.
+
 ## Third-party plugins
 
 [plugins.md](plugins.md) says what is supported and what was tried.

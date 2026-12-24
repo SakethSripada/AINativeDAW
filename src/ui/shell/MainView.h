@@ -22,7 +22,7 @@ class Picker;
     views, which it makes. It decides which of them has the keyboard and sends every action, from
     a key, menu or button, to whoever performs it. */
 class MainView final : public WindowRoot, public juce::ApplicationCommandTarget, private Views::Listener, private FrameClock::Client, private Review::Listener,
-                       private Hints::Listener
+                       private Hints::Listener, private Workspace::Listener
 {
 public:
     /** What only the application can do. */
@@ -138,6 +138,7 @@ private:
     void addToMenu (juce::PopupMenu&, const juce::String& name);
     void reviewChanged() override;
     void hintChanged() override;
+    void sceneChanged (int) override            { hints.lookAgain(); }
     void showPaceMenu();
     void loopSelection();
     static int repeatedLength (Action);

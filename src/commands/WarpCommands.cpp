@@ -236,7 +236,7 @@ Result<Ok> AudioLead::run (Transaction& t, const Args& a)
 
     const auto set = [&] (std::string_view name, const std::string& value) { return setProperty (t, { Kind::song }, *findProperty (t.project, { Kind::song }, name), value); };
     noticeRemoved (t, songtime::temposOf (t.project.edit()), 1, std::numeric_limits<notation::Ticks>::max());
-    songtime::setTempos (t.project, {});
+    if (const auto cleared = songtime::setTempos (t.project, {}); ! cleared) return cleared.error();
     if (auto status = set ("tempo", tempoText (tempo)); ! status) return status;
 
     // Bars that were chosen for the song by hand stay if the clip has as many beats.

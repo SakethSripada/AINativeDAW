@@ -69,7 +69,7 @@ public:
         so that choices that differ only there can still be told apart. */
     juce::String shownText() const;
     bool showsAll() const;                  // false if some of the shown text is cut off
-    void setStrong (bool s)                 { isStrong = s; repaint(); }
+    void setStrong (bool s)                 { if (std::exchange (isStrong, s) != s) repaint(); }
     void setIcon (Icon i)                   { icon = i; repaint(); }            // before the value, instead of a name
     /** Why there is nothing to choose, shown in its tooltip and in the hint bar while it is disabled. */
     void setReasonWhenDisabled (juce::String r)     { reason = std::move (r); }

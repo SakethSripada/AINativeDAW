@@ -192,8 +192,7 @@ int ArrangementView::rulersHeight() const       { return rulerHeight + SectionSt
 
 void ArrangementView::scrollBarMoved (juce::ScrollBar* bar, double start)
 {
-    auto& view = canvas.timeline.view;
-    if (bar == &vertical) view.set (state.axis.origin, state.axis.ticksPerPixel, start); else view.set (start, state.axis.ticksPerPixel, state.scrollY);
+    if (bar == &vertical) canvas.timeline.scrollTo (state.axis.origin, start); else canvas.timeline.scrollTo (start, state.scrollY);
     viewMoved();
 }
 

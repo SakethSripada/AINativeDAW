@@ -26,14 +26,16 @@ public:
     void setKeepsPassesAsTakes (bool shouldKeep)        { keepsPasses = shouldKeep; }
     bool keepsPassesAsTakes() const                     { return keepsPasses; }
 
-    /** Stops playback too, and returns the new clips. Nothing played is not an error. */
+    /** Stops playback too, as the user has chosen it to stop, and returns the new clips. Nothing played is not an error. */
     Result<std::vector<Ref>> stop();
     void discard();
 
     bool isRecording() const;
 
-    /** For a recording that ended without stop(), with its clips or why the project couldn't take it. */
-    std::function<void (Result<std::vector<Ref>>)> onEnded;
+    /** For a recording that ended without stop(), with its clips or why the project couldn't take it. The
+        transport ends one when the playhead goes elsewhere, and the sound card when it goes or changes. */
+    enum class Ending { transport, soundCard };
+    std::function<void (Result<std::vector<Ref>>, Ending)> onEnded;
 
 private:
     commands::Session& session;
@@ -42,6 +44,7 @@ private:
     te::TransportControl& control;
     Takes takes;
     bool isStopping = false, keepsPasses = false;
+    Ending ending = Ending::transport;
 
     Result<std::vector<Ref>> keep();
 

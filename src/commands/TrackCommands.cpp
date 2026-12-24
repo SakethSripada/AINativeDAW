@@ -295,12 +295,31 @@ Result<TrackRef> TrackCopy::run (Transaction& t, const Args& a)
     return ref;
 }
 
+namespace
+{
+/** This track, or one of a group's. */
+bool isRecording (te::Track& track)
+{
+    auto* context = track.edit.getTransport().getCurrentPlaybackContext();
+    if (context == nullptr) return false;
+    auto tracks = track.getAllSubTracks (true);
+    tracks.add (&track);
+
+    for (auto* input : context->getAllInputs())
+        for (auto* t : tracks)
+            if (input->isRecording (t->itemID)) return true;
+
+    return false;
+}
+}
+
 Result<Ok> TrackDelete::run (Transaction& t, const Args& a)
 {
     for (auto ref : a.tracks)
     {
         const auto track = trackFor (t, ref);
         if (! track) return track.error();
+        if (isRecording (**track)) return Error { Ref (ref).toString() + " is being recorded; stop that first" };
         t.removed (ref);
         removeLanes (t, **track);
         removeSendsTo (t, **track);

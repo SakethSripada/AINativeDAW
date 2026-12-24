@@ -63,19 +63,24 @@ void ArrangementCanvas::paintRow (juce::Graphics& g, const ArrangementLayout::Ro
     Ticks lastEnd = 0;
     for (auto& block : layout.blocks (layout.indexOf (row)))
     {
-        if (block.start >= to) break;
+        if (std::min (block.start, block.takesIn.start) >= to) continue;
         const bool isOverlapping = block.slots <= 1.0f && block.start < lastEnd;
         lastEnd = std::max (lastEnd, block.end);
-        if (block.end <= from || motion.find (block) != nullptr) continue;
+        if (std::max (block.end, block.takesIn.end) <= from || motion.find (block) != nullptr) continue;
+
+        // What is repainted can be the places of a few clips with many others between them.
+        const auto area = areaOf (row, block);
+        auto painted = area.getSmallestIntegerContainer().expanded (4);
+        if (const auto control = ArrangementLayout::takeControl (block, state.axis)) painted = painted.getUnion (painted.withX ((int) control->first).withRight ((int) control->second + 1));
+        if (! g.clipRegionIntersects (painted)) continue;
 
         if (isOverlapping)      // no grid line shows between the two, so one is drawn
         {
-            const auto area = areaOf (row, block);
             g.setColour (color::canvas);
             g.fillRect (area.withX (area.getX() - 1.0f).withWidth (1.0f));
         }
 
-        painter.paint (g, workspace.scene, block, areaOf (row, block), state.axis, visible, styleOf (block));
+        painter.paint (g, workspace.scene, block, area, state.axis, visible, styleOf (block));
     }
 
     if (! workspace.scene.isHeard (row.track))
