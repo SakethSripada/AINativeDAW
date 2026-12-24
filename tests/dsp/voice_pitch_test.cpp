@@ -70,8 +70,7 @@ TEST_CASE ("a note is over when the consonant after it begins", "[dsp][tune]")
         const SungNote note { .start = 0.05, .length = 0.5, .pitch = pitch };
         auto audio = Singer {}.sing (std::span (&note, 1), 0.9).audio.left;
         std::mt19937 random (7);
-        std::normal_distribution<float> normal (0.0f, 0.1f);
-        for (auto n = (std::size_t) (0.55 * rate); n < audio.size(); ++n) audio[n] = normal (random);
+        for (auto n = (std::size_t) (0.55 * rate); n < audio.size(); ++n) audio[n] = 0.1f * (float) daw::test::normal (random);
 
         VoicePitchTracker tracker;
         tracker.prepare (rate, { 70, 1100 });

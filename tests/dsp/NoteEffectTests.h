@@ -18,8 +18,12 @@ struct Playing
     std::uint16_t keyNotes = 0;
 };
 
-NoteEvent on (int sample, std::int32_t id, float pitch, float velocity = 0.8f);
-NoteEvent off (int sample, std::int32_t id);
+/** Apart from the functions of the same names in SynthTests.h, whose notes are played at full strength. */
+inline namespace effects
+{
+inline NoteEvent on (int sample, std::int32_t id, float pitch, float velocity = 0.8f)   { return { NoteEvent::Type::on, sample, id, pitch, velocity }; }
+inline NoteEvent off (int sample, std::int32_t id)                                      { return { NoteEvent::Type::off, sample, id }; }
+}
 
 /** What comes out within `numSamples` at 48 kHz, with offsets counted from the beginning. */
 std::vector<NoteEvent> notesFrom (Processor&, std::span<const NoteEvent> events, int numSamples, const Playing& = {});
