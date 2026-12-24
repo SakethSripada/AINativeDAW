@@ -33,12 +33,41 @@ minute, it is blocked and the search goes on with the next. Nothing is examined 
 
 Folders are the usual ones of each format, those in `CLAP_PATH`, `LV2_PATH` and `VST3_PATH`, and your own (`plugin.folder`).
 
+## When a plugin doesn't show up
+
+1. **Look again.** Choose **Find plugins** below the list of devices. The line beside it says how far it is, and in the end how
+   many plugins there are and how many are blocked.
+2. **Search for part of its name or its maker.** A product that is installed in several formats is listed once.
+3. **See whether it is blocked.** The menu beside **Find plugins** lists blocked plugins with the reason. Choose one to try it again.
+4. **Check where it is installed.** If your plugin is in a folder of your own, choose **Also look in a folder...** in the same menu.
+   The usual places are:
+
+   | | VST3 | CLAP | LV2 |
+   | --- | --- | --- | --- |
+   | macOS | `/Library/Audio/Plug-Ins/VST3` | `/Library/Audio/Plug-Ins/CLAP` | `/Library/Audio/Plug-Ins/LV2` |
+   | Windows | `C:\Program Files\Common Files\VST3` | `C:\Program Files\Common Files\CLAP` | `C:\Program Files\Common Files\LV2` |
+   | Linux | `~/.vst3`, `/usr/lib/vst3` | `~/.clap`, `/usr/lib/clap` | `~/.lv2`, `/usr/lib/lv2` |
+
+   On macOS the same folders in your home folder count too. Audio Units need no folder: macOS itself knows them.
+5. **Check what kind it is.** VST2 plugins (`.dll`, `.vst`) and those for 32-bit systems can't be used. Ask the maker for a VST3, CLAP or
+   Audio Unit.
+
+What the reasons mean:
+
+| It says | What helps |
+| --- | --- |
+| it is made for ... and not for this system | Install the version for your system. On a Mac with an Apple chip it has to be made for that |
+| there is no program in it | The installation is incomplete. Install it again |
+| words of the system, such as a missing library | Install what it names, or the plugin again |
+| crashed, or didn't answer | Open it once in the maker's own program, if there is one: it may wait for a license. Update it, then try it again |
+| crashed this program while it was loaded | Update it, then try it again. Your songs keep its settings meanwhile |
+
 ## Blocked plugins
 
 `read('plugins.blocked')` and the browser list them with the reason:
 
 - it crashed or did not answer while it was examined;
-- nothing in it could be loaded, for example because it is made for another system. For CLAP this comes with what the system says;
+- nothing in it could be loaded, with the reason. LV2 bundles without a plugin are passed over, since many only hold presets;
 - it took the program down while a song loaded it. The next start opens the song without it.
 
 `plugin.retry('name')` examines one again, and so does the search once its file has changed.
