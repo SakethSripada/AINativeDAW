@@ -241,4 +241,10 @@ TEST_CASE ("the knobs of a new sound are listed with its track", "[ui][review]")
     ReviewFixture f ("sound.add('Warm Pad')");
     REQUIRE (f.review.rows().size() == 1);
     CHECK (f.review.rows().front().track != 0);
+    CHECK (f.review.rows().front().detail == "Synth added, Reverb added");
+
+    // What was chosen for a new effect is said.
+    ReviewFixture chosen ("d = device.add(t2, 'filter'); d.cutoff = 500Hz");
+    REQUIRE (chosen.review.rows().size() == 1);
+    CHECK (chosen.review.rows().front().detail == "Filter: cutoff 1000 Hz to 500 Hz");
 }

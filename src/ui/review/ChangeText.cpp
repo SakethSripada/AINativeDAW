@@ -95,8 +95,16 @@ juce::StringArray ChangeText::describe (const std::vector<Change>& changes) cons
     bool areSteps = true;
     juce::String variation;
     std::set<int> newTrackNumbers, swapped;
+    std::set<Ref> finished;                                     // new devices and modulators that came with their settings
     std::map<std::pair<Ref, std::string>, Change> values;       // only the first and last value of each matter
     std::vector<std::pair<Ref, std::string>> order;
+
+    const auto newDevices = std::count_if (changes.begin(), changes.end(), [] (auto& c) { return c.type == Type::added && c.object.kind == Kind::device; });
+
+    // A few settings of something new were chosen for it, but the many of a finished sound say nothing.
+    constexpr int mostChosen = 4;
+    for (auto& c : changes) if (c.type == Type::added && (c.object.kind == Kind::device || c.object.kind == Kind::modulator)) finished.insert (c.object);
+    if (std::count_if (changes.begin(), changes.end(), [&] (auto& c) { return c.type == Type::changed && finished.count (c.object) != 0; }) <= mostChosen) finished.clear();
 
     for (auto& c : changes)
     {
@@ -149,13 +157,18 @@ juce::StringArray ChangeText::describe (const std::vector<Change>& changes) cons
                 if (isAdded || isRemoved) { phrases.add ("Section " + toJuce (c.after) + (isAdded ? " added" : " removed")); continue; }
                 break;
 
+            case Kind::modulator:
+                if (isAdded && newDevices > 0) continue;        // it belongs to the sound
+                if (isAdded || isRemoved) { phrases.add (toJuce (c.after) + (isAdded ? " added" : " removed")); continue; }
+                break;
+
             case Kind::song:
             case Kind::master:
-            case Kind::modulator:
                 break;
         }
 
         if (newTrackNumbers.count (c.object.number) != 0 && c.object.kind == Kind::track && (c.property == "name" || c.property == "group")) continue;
+        if (finished.count (c.object) != 0) continue;
         const std::pair key { c.object, c.property };
         if (const auto known = values.find (key); known != values.end()) known->second.after = c.after;
         else { values.emplace (key, c); order.push_back (key); }
