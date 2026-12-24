@@ -77,9 +77,6 @@ std::string listPluginPresets (const te::ExternalPlugin&, std::string_view words
 
 void addPluginCommands (Registry&);
 
-/** Everything that a plugin saves, or nothing if it isn't loaded. */
-juce::MemoryBlock settingsOf (te::ExternalPlugin&);
-
 /** Makes a change of a plugin's settings undoable that has happened already, such as another sound that
     was chosen in its window. */
 void recordPluginSettings (Transaction&, Ref device, juce::MemoryBlock before, juce::MemoryBlock after);

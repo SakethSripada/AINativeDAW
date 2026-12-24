@@ -139,7 +139,7 @@ TEST_CASE_METHOD (Fixture, "undo of a plugin's settings isn't overtaken by a val
     // Changed by automation or a modulator a moment ago, and not heard yet.
     plugin.getAutomatableParameterByID ("amount")->setParameter (0.1f, juce::sendNotificationSync);
     REQUIRE (session.undo());
-    juce::MemoryBlock settings = commands::settingsOf (plugin);
+    juce::MemoryBlock settings = plugin.getSettings();
     float now = 0;
     settings.copyTo (&now, 0, sizeof (now));
     CHECK (now == Approx (0.5f));

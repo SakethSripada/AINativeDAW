@@ -45,8 +45,7 @@ private:
         // A plugin that is missing takes them once it is back.
         external->deliverNewValues();           // or what was set before would come after
         external->state.setProperty (te::IDs::state, settings.toBase64Encoding(), nullptr);
-        if (auto* instance = external->getAudioPluginInstance()) instance->setStateInformation (settings.getData(), (int) settings.getSize());
-        external->setHasNewValues();            // some plugins have them only with the next block
+        external->setSettings (settings);
         plugins::takeValues (*external);
         return true;
     }
@@ -150,14 +149,6 @@ std::string listPluginParameters (const te::ExternalPlugin& plugin, std::string_
     return text + more (found.size());
 }
 
-juce::MemoryBlock settingsOf (te::ExternalPlugin& plugin)
-{
-    juce::MemoryBlock settings;
-    plugin.deliverNewValues();
-    if (auto* instance = plugin.getAudioPluginInstance()) instance->getStateInformation (settings);
-    return settings;
-}
-
 void recordPluginSettings (Transaction& t, Ref device, juce::MemoryBlock before, juce::MemoryBlock after)
 {
     if (const auto* plugin = pluginAt (t.project, device))
@@ -245,10 +236,10 @@ Result<Ok> PluginPresetLoad::run (Transaction& t, const Args& a)
 
     const auto preset = plugins::findPreset (*plugin, a.preset);
     if (! preset) return preset.error();
-    auto before = settingsOf (*plugin);
+    auto before = plugin->getSettings();
     if (auto status = plugins::loadPreset (*plugin, *preset); ! status) return status.error();
     plugins::takeValues (*plugin);
-    recordPluginSettings (t, ref, std::move (before), settingsOf (*plugin));
+    recordPluginSettings (t, ref, std::move (before), plugin->getSettings());
     t.changed (ref, "settings", {}, preset->name.toStdString());
     return Ok {};
 }

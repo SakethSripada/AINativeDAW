@@ -8,7 +8,7 @@ PluginEdits::PluginEdits (commands::Session& s, te::ExternalPlugin& p) : session
 {
     if (instance == nullptr) return;
     remember();
-    isSteady = settings.getSize() > 0 && commands::settingsOf (plugin) == settings;
+    isSteady = settings.getSize() > 0 && plugin.getSettings() == settings;
 
     // Many plugins set their parameters again when their window opens.
     ignoreForAWhile();
@@ -30,7 +30,7 @@ void PluginEdits::remember()
 {
     values.clear();
     for (auto* p : plugin.getAutomatableParameters()) values[p->paramID] = p->getCurrentExplicitValue();
-    settings = commands::settingsOf (plugin);
+    settings = plugin.getSettings();
 }
 
 void PluginEdits::ignoreForAWhile()             { ignoredUntil = juce::Time::getMillisecondCounter() + settlingTime; }
@@ -109,7 +109,7 @@ void PluginEdits::finish()
 
     const Ref device { Kind::device, Project::numberOf (plugin.state) };
     const auto moved = movedParameters();
-    auto now = commands::settingsOf (plugin);
+    auto now = plugin.getSettings();
 
     // Some plugins say that something changed when only a knob moved.
     const bool isMore = moved.size() > mostKnobs || (moved.empty() && isTold);
