@@ -26,6 +26,7 @@ struct AudioState
     double total = 0;                                           // seconds of the file
     std::vector<daw::audioclips::Timing::Line> file;            // all of it, by time in the song
     std::shared_ptr<const audio::FileAnalysis> analysis;        // null until it is known
+    juce::String problem;                                       // why it never will be
 
     explicit AudioState (Workspace& w) : workspace (w) {}
 
@@ -34,6 +35,9 @@ struct AudioState
 
     /** Reads the clip again. False if it is gone or its file can't be read. */
     bool read (int number, Keep);
+
+    /** Has the file analyzed while the view is shown. True once something new is known. */
+    bool listen();
 
     /** What the editors show if it is audio, else null. */
     static const ClipItem* selectedClip (const Workspace&);
@@ -64,5 +68,8 @@ struct AudioState
 
     /** Of the file by itself: what was found if nobody has said it. */
     double tempo() const;
+
+private:
+    juce::File asked;                                           // the last one that was given to the analysis
 };
 }

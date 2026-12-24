@@ -101,7 +101,7 @@ for the files. Raise `madeLike` in `StretchedFile.cpp` when the same order shoul
 
 **Rendering tracks.** `renderTracks` (`src/engine/TrackRender.h`) renders a copy of the project and listens
 before the devices of a track, after them, or after its fader and groups. `track.render`, `clip.bounce` and
-`track.frozen` use it. A frozen track has one clip with its sound (`ids::isFreeze`), and what rests meanwhile is
+`track.frozen` use it. A frozen track (`ids::isFrozen`) has one clip with its sound (`ids::isFreeze`), and what rests is
 marked with `ids::restsFrozen`, so that only that is woken again.
 
 **Knobs of controllers** (`ControlLinks.h`, `src/recording/Knobs.h`). Links of a project name an object and a

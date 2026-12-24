@@ -4,14 +4,18 @@
 
 namespace daw
 {
-/** Creates a Tracktion engine configured for this application.
-
-    The settings live here so the app, the headless server and the tests all run
-    the same engine. */
 /** Makes what stretched clips sound like before a project is rendered, as rendering can't wait for it. Any
     thread that may read the project. */
 void prepareStretchedClips (te::Edit&, const std::atomic<bool>& isCanceled);
 
+/** Takes the clips whose file is gone out of a project that is only rendered. The engine would wait for the file
+    at every block. */
+void leaveOutMissingFiles (te::Edit&);
+
+/** Creates a Tracktion engine configured for this application.
+
+    The settings live here so the app, the headless server and the tests all run
+    the same engine. */
 std::unique_ptr<te::Engine> createEngine (const juce::String& applicationName);
 
 /** Makes the window that shows a plugin's own interface. Tracktion opens it when asked by

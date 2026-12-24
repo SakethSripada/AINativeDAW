@@ -8,6 +8,9 @@ namespace daw::commands
 {
 namespace
 {
+const std::string masterName = "master.";
+
+std::string ownerOf (const std::string& what)                 { return what.starts_with (masterName) ? "" : " of the track being worked on"; }
 std::string nameOf (Ref ref, const std::string& property)      { return ref.toString() + "." + quoteUnlessWord (property); }
 
 /** The value by the name that it is stored with, if it is one that a knob can move. */
@@ -30,7 +33,8 @@ std::vector<modulation::Modulator*> macrosOn (const Project& project, Ref channe
 
 Result<std::string> generalNameOf (const Project& project, Ref ref, const std::string& property)
 {
-    if (ref.kind == Kind::track || ref.kind == Kind::master) return property;
+    if (ref.kind == Kind::track)  return property;
+    if (ref.kind == Kind::master) return masterName + property;
 
     if (ref.kind == Kind::device)
         if (const auto* device = dynamic_cast<const devices::DevicePlugin*> (project.device (ref.number))) return std::string (device->type()->id) + "." + property;
@@ -51,6 +55,8 @@ std::optional<PropertyRef> findGeneral (const Project& project, const std::strin
         const auto place = (std::size_t) std::max (0, text.fromFirstOccurrenceOf (" ", false, false).getIntValue() - 1);
         return place < macros.size() ? std::optional (PropertyRef { { Kind::modulator, Project::numberOf (macros[place]->state) }, "value" }) : std::nullopt;
     }
+
+    if (what.starts_with (masterName)) return PropertyRef { { Kind::master, 0 }, what.substr (masterName.size()) };
 
     const auto dot = what.find ('.');
     if (dot == std::string::npos) return PropertyRef { channel, what };
@@ -85,7 +91,7 @@ Result<Ok> KnobConnect::run (Transaction& t, const Args& a)
         return controls::setGeneralLinks (engine, links);
     });
 
-    t.notice (controls::describe (knob) + " moves " + *what + " of the track being worked on, in all projects; undo doesn't take that back, knob.disconnect does");
+    t.notice (controls::describe (knob) + " moves " + *what + ownerOf (*what) + ", in all projects; undo doesn't take that back, knob.disconnect does");
     return Ok {};
 }
 
@@ -116,7 +122,7 @@ std::string describeKnobs (const Project& project)
 {
     std::string text;
     for (auto& link : controls::linksOf (project)) text += (text.empty() ? "" : "\n") + controls::describe (link.knob) + " " + nameOf (link.target, link.property);
-    for (auto& link : controls::generalLinks (project.edit().engine)) text += (text.empty() ? "" : "\n") + controls::describe (link.knob) + " " + link.what + " of the track being worked on, in all projects";
+    for (auto& link : controls::generalLinks (project.edit().engine)) text += (text.empty() ? "" : "\n") + controls::describe (link.knob) + " " + link.what + ownerOf (link.what) + ", in all projects";
     return text.empty() ? "none" : text;
 }
 

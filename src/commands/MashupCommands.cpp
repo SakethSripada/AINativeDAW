@@ -25,6 +25,19 @@ Status set (Transaction& t, Ref ref, std::string_view name, const std::string& v
     return property ? setProperty (t, ref, *property, value) : Status (property.error());
 }
 
+/** The first bar that begins at a time or after it. */
+int barAfter (const notation::BarMap& bars, Ticks t)
+{
+    const int bar = bars.barAt (t);
+    return bars.startOf (bar) < t ? bar + 1 : bar;
+}
+
+int nearestBar (const notation::BarMap& bars, Ticks t)
+{
+    const int bar = bars.barAt (t);
+    return t - bars.startOf (bar) < bars.startOf (bar + 1) - t ? bar : bar + 1;
+}
+
 std::optional<MusicalKey> keyOf (const Project& p)
 {
     return MusicalKey::parse (p.edit().state.getChildWithName (ids::project)["key"].toString());
@@ -174,7 +187,7 @@ Result<Ok> MashupMake::run (Transaction& t, const Args& a)
 
         const auto placed = clips::find (t.project, ref.number);
         longest = std::max (longest, placed.length);
-        if (order == "after") next = t.project.bars().snapUp (placed.end(), t.project.ticksPerBar());
+        if (order == "after") next = t.project.bars().startOf (barAfter (t.project.bars(), placed.end()));
     }
 
     // A loop goes on for as long as the longest of the others.
@@ -197,10 +210,15 @@ Result<Ok> MashupHandOver::run (Transaction& t, const Args& a)
 
     // Everything happens on bar lines.
     const auto bars = t.project.bars();
-    const auto bar = bars.changes().front().meter.bar();
-    const auto length = std::max (bar, bars.snapUp (a.over.value_or (Beats { 8 * bar, 8 }).from (bars, from->start), bar));
-    const auto start = a.at ? bars.snap (t.project.toTicks (*a.at), bar) : std::max (bars.snapDown (from->start, bar), bars.snapDown (from->end(), bar) - length);
-    const auto end = start + length, middle = bars.snap (start + length / 2, notation::ticksPerBeat);
+    const auto over = a.over.value_or (Beats { 0, 8 });
+    const int lastBar = bars.barAt (from->end());
+    const auto firstBar = [&]
+    {
+        if (a.at) return nearestBar (bars, t.project.toTicks (*a.at));
+        return std::max (bars.barAt (from->start), over.bars > 0 ? lastBar - over.bars : bars.barAt (std::max<Ticks> (0, bars.startOf (lastBar) - over.ticks)));
+    }();
+    const auto start = bars.startOf (firstBar), end = bars.startOf (std::max (firstBar + 1, barAfter (bars, start + over.from (bars, start))));
+    const auto middle = bars.snap (start + (end - start) / 2, notation::ticksPerBeat);
     if (start < from->start || start >= from->end()) return Error { Ref (a.to).toString() + " would start while " + Ref (a.from).toString() + " isn't playing" };
 
     if (to->start != start)

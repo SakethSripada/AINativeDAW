@@ -68,14 +68,14 @@ void AudioCanvas::paintWave (juce::Graphics& g, const Waveform& waveform, juce::
     const auto area = waveArea().toFloat().reduced (0.0f, 6.0f);
     const auto& audio = *state.item()->audio;
     const auto [from, to] = state.part();
-    const double fadeIn = fadePlace (false), start = state.placeOf (from), fadeOut = fadePlace (true), end = state.placeOf (to);
+    const double fadeIn = fadePlace (false), start = silentPlace (false), fadeOut = fadePlace (true), end = silentPlace (true);
     const float half = area.getHeight() / 2.0f, middle = area.getCentreY();
     juce::RectangleList<float> on, off;
 
     const auto levelAt = [&] (double place)
     {
         double level = audio.gain;
-        if (audio.fadeIn > 0 && place < fadeIn) level *= te::AudioFadeCurve::alphaToGainForType (state.fadeInCurve, (float) juce::jlimit (0.0, 1.0, (place - start) / (fadeIn - start)));
+        if (audio.fadeIn > 0 && place >= start && place < fadeIn) level *= te::AudioFadeCurve::alphaToGainForType (state.fadeInCurve, (float) juce::jlimit (0.0, 1.0, (place - start) / (fadeIn - start)));
         if (audio.fadeOut > 0 && showsFadeOut() && place > fadeOut) level *= te::AudioFadeCurve::alphaToGainForType (state.fadeOutCurve, (float) juce::jlimit (0.0, 1.0, (end - place) / (end - fadeOut)));
         return (float) level;
     };
@@ -100,12 +100,11 @@ void AudioCanvas::paintWave (juce::Graphics& g, const Waveform& waveform, juce::
 void AudioCanvas::paintFades (juce::Graphics& g) const
 {
     const auto area = waveArea().toFloat();
-    const auto [from, to] = state.part();
 
     for (const bool isOut : { false, true })
     {
         if (isOut && ! showsFadeOut()) continue;
-        const double silent = state.xOf (isOut ? to : from), full = (fadePlace (isOut) - state.axis.origin) / state.axis.ticksPerPixel;
+        const double silent = (silentPlace (isOut) - state.axis.origin) / state.axis.ticksPerPixel, full = (fadePlace (isOut) - state.axis.origin) / state.axis.ticksPerPixel;
 
         if (std::abs (full - silent) >= 1.0)
         {
@@ -171,7 +170,7 @@ void AudioCanvas::paintStrip (juce::Graphics& g, juce::Rectangle<int> visible) c
     if (state.analysis == nullptr)
     {
         g.setColour (color::text3);
-        drawText (g, "Listening for beats", TextStyle::small, strip.withTrimmedLeft (size::inset));
+        drawText (g, state.problem.isEmpty() ? "Listening for beats" : state.problem, TextStyle::small, strip.withTrimmedLeft (size::inset));
     }
 
     // Reversed, pins would be at other places, and they can't be moved then.

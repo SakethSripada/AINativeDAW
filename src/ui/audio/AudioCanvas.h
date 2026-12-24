@@ -39,12 +39,16 @@ public:
     /** Pixels of the handles, for drawing and for the hands. */
     juce::Rectangle<int> waveArea() const           { return getLocalBounds().withTrimmedTop (stripHeight); }
     int yOfGain (double decibels) const;
-    double fadePlace (bool isOut) const;                        // where the fade ends or begins, on the axis
+    double fadePlace (bool isOut) const;
+
+    /** Where the clip begins or ends. The start of a loop can be elsewhere. */
+    double silentPlace (bool isOut) const;                        // where the fade ends or begins, on the axis
     juce::Point<float> curveHandle (bool isOut) const;
     bool showsFadeOut() const                       { return ! state.reading.loops; }       // its end can be in a later round
 
     AudioState::Keep keep = AudioState::Keep::song;             // while something is dragged
 
+    bool keyPressed (const juce::KeyPress&) override;
     void paint (juce::Graphics&) override;
     void resized() override;
     void mouseDown (const juce::MouseEvent&) override;

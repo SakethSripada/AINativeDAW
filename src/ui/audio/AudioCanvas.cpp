@@ -17,6 +17,7 @@ AudioCanvas::AudioCanvas (AudioState& s) : state (s), timeline (*this, s.axis, s
 {
     setOpaque (true);
     setTitle ("Audio file");
+    setWantsKeyboardFocus (true);                               // for Escape
     waveforms.onLoaded = [this] { repaint(); };
     timeline.onMoved = [this] { repaint(); if (onMoved) onMoved(); };
 }
@@ -87,8 +88,7 @@ std::optional<double> AudioCanvas::placeOfPlayhead() const
 
 void AudioCanvas::frame (double seconds)
 {
-    if (state.analysis == nullptr && state.item() != nullptr && ! state.file.empty())
-        if ((state.analysis = audio::knownAnalysis (state.item()->audio->file)) != nullptr) { repaint(); if (onAnalyzed) onAnalyzed(); }
+    if (state.listen()) { repaint(); if (onAnalyzed) onAnalyzed(); }
 
     const auto xOf = [this] { const auto at = placeOfPlayhead(); return at ? std::optional ((*at - state.axis.origin) / state.axis.ticksPerPixel) : std::nullopt; };
     timeline.follow (xOf(), workspace().transport.isPlaying());
@@ -113,6 +113,12 @@ int AudioCanvas::yOfGain (double decibels) const
     return area.getBottom() - juce::roundToInt ((level < 0 ? unity * (1.0 - level / lowestGain) : unity + (1.0 - unity) * level / highestGain) * area.getHeight());
 }
 
+double AudioCanvas::silentPlace (bool isOut) const
+{
+    const auto* c = state.item();
+    return (double) ((isOut ? c->end() : c->start) - state.base);
+}
+
 double AudioCanvas::fadePlace (bool isOut) const
 {
     const auto* c = state.item();
@@ -121,8 +127,7 @@ double AudioCanvas::fadePlace (bool isOut) const
 
 juce::Point<float> AudioCanvas::curveHandle (bool isOut) const
 {
-    const auto [from, to] = state.part();
-    const double silent = state.xOf (isOut ? to : from), full = (fadePlace (isOut) - state.axis.origin) / state.axis.ticksPerPixel;
+    const double silent = (silentPlace (isOut) - state.axis.origin) / state.axis.ticksPerPixel, full = (fadePlace (isOut) - state.axis.origin) / state.axis.ticksPerPixel;
     const float gain = te::AudioFadeCurve::alphaToGainForType (isOut ? state.fadeOutCurve : state.fadeInCurve, 0.5f);
     const auto area = waveArea().toFloat();
     return { (float) (silent + full) / 2.0f, area.getBottom() - 2.0f - gain * (area.getHeight() - 4.0f) };
@@ -154,7 +159,7 @@ AudioCanvas::Hit AudioCanvas::hitTest (juce::Point<int> p) const
     for (const bool isOut : { false, true })
     {
         if (isOut && ! showsFadeOut()) continue;
-        const double silent = state.xOf (isOut ? to : from), full = (fadePlace (isOut) - state.axis.origin) / state.axis.ticksPerPixel;
+        const double silent = (silentPlace (isOut) - state.axis.origin) / state.axis.ticksPerPixel, full = (fadePlace (isOut) - state.axis.origin) / state.axis.ticksPerPixel;
         if (p.y < area.getY() + 7 + reachOfHandle && std::abs (full - p.x) <= reachOfHandle) return { isOut ? Zone::fadeOut : Zone::fadeIn };
         if (std::abs (full - silent) >= shortestFade && curveHandle (isOut).getDistanceFrom (p.toFloat()) <= (float) reachOfHandle) return { isOut ? Zone::fadeOutCurve : Zone::fadeInCurve };
     }
@@ -201,6 +206,8 @@ bool AudioCanvas::cancelDrag()
     setMouseCursor (juce::MouseCursor::NormalCursor);
     return true;
 }
+
+bool AudioCanvas::keyPressed (const juce::KeyPress& key)      { return key == juce::KeyPress::escapeKey && cancelDrag(); }
 
 void AudioCanvas::setHovered (const Hit& hit)
 {

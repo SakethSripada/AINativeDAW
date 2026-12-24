@@ -5,6 +5,7 @@
 #include "engine/ProjectFile.h"
 #include "engine/ReversedFiles.h"
 #include "engine/StemTracks.h"
+#include "model/AudioClips.h"
 
 namespace daw
 {
@@ -70,6 +71,7 @@ void keepClips (const Project& copy, const std::vector<te::Track*>& targets, con
     {
         target->setMute (false);
         target->setSolo (false);
+        for (auto* group = target->getParentFolderTrack(); group != nullptr; group = group->getParentFolderTrack()) group->setMute (false);
         auto& track = dynamic_cast<te::AudioTrack&> (*target);
 
         for (auto* clip : juce::Array<te::Clip*> (track.getClips()))
@@ -87,6 +89,24 @@ void keepClips (const Project& copy, const std::vector<te::Track*>& targets, con
     // A solo elsewhere would silence them.
     for (auto* track : te::getAllTracks (copy.edit())) track->setSolo (false);
 }
+
+/** The name of the first clip on the tracks that can't be heard because its file is gone. */
+std::optional<juce::String> missingFile (const std::vector<te::Track*>& targets)
+{
+    for (auto* target : targets)
+        for (auto* clip : dynamic_cast<te::AudioTrack&> (*target).getClips())
+            if (const auto* wave = dynamic_cast<te::WaveAudioClip*> (clip); wave != nullptr && ! wave->isMuted() && audioclips::isMissing (*wave)) return clip->getName();
+    return {};
+}
+
+/** Takes the clips away from tracks that have no part in what is rendered, so that nothing is prepared for them. */
+void keepTracks (te::Edit& edit, const StemTracks& stems)
+{
+    for (auto* track : te::getAudioTracks (edit))
+        if (! stems.heard().contains (track->itemID) && ! stems.muted().contains (track->itemID))
+            for (auto* clip : juce::Array<te::Clip*> (track->getClips())) clip->removeFromParent();
+}
+
 /** Shortens a file to what can be heard, but to no less than `least` seconds. */
 Result<double> cutSilence (const juce::File& file, double least)
 {
@@ -142,15 +162,18 @@ Result<RenderedTrack> renderTracks (const Project& project, const TrackRenderReq
 
     keepClips (copy, targets, request, timeOf (request.to));
     listenAt (copy, targets, request.tap);
+    const StemTracks stems (targets);
+    keepTracks (copy.edit(), stems);
 
     const std::atomic<bool> isCanceled { false };
     if (auto status = reversed.write (engine, isCanceled); ! status) return status.error();
+    if (const auto missing = missingFile (targets)) return Error { "the file of '" + missing->toStdString() + "' is missing" };
+    leaveOutMissingFiles (copy.edit());
     devices::waitForSamples (copy.edit());
     prepareStretchedClips (copy.edit(), isCanceled);
     if (destination.getParentDirectory().createDirectory().failed()) return Error { destination.getParentDirectory().getFullPathName().toStdString() + " can't be written to" };
 
     const te::Edit::ScopedRenderStatus renderStatus (copy.edit(), false);
-    const StemTracks stems (targets);
     te::RenderSpecification spec;
     spec.format = te::RenderFormat::wav;
     spec.sampleRate = request.sampleRate;

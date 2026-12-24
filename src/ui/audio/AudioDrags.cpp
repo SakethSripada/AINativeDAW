@@ -70,22 +70,32 @@ public:
 private:
     const double seconds;
     const bool isSliding;
+    const std::pair<double, double> part = state.part();
     bool isPinned = false;
     double grabbed = 0, beat = 1, last = -1;
     std::vector<daw::audioclips::Timing::Line> layout;          // before the drag, as sliding looks for a place in it
     Ticks layoutBase = 0;
 
-    /** Neighbors can't be passed, and a hundredth of a beat between two is as close as they get. */
+    /** Neighbors can't be passed, and between two the tempo has to be one that pins can have. */
     double limited (double wanted) const
     {
-        constexpr double least = 0.01;
+        constexpr double slowest = 10.5 / 60.0, fastest = 950.0 / 60.0;          // beats per second, a little within what is allowed
+        const auto beats = reading.beats();
+        const auto [first, end] = part;
         double low = -1.0e9, high = 1.0e9;
-        for (auto& m : reading.markers)
+        const auto keepFrom = [&] (double at, double number)
         {
-            if (m.seconds < seconds - 0.002)      low = std::max (low, m.beat + least);
-            else if (m.seconds > seconds + 0.002) high = std::min (high, m.beat - least);
-        }
-        return std::clamp (wanted, low, std::max (low, high));
+            const double away = seconds - at;
+            low = std::max (low, number + away * (away > 0 ? slowest : fastest));
+            high = std::min (high, number + away * (away > 0 ? fastest : slowest));
+        };
+
+        for (auto& m : reading.markers) if (std::abs (m.seconds - seconds) > 0.002) keepFrom (m.seconds, m.beat);
+
+        // Where there is no pin on a side yet, the start or the end of the clip gets one.
+        if (first < seconds - 0.002 && std::ranges::none_of (reading.markers, [&] (auto& m) { return m.seconds < seconds - 0.002; })) keepFrom (first, beats.numberAt (first));
+        if (end > seconds + 0.002 && std::ranges::none_of (reading.markers, [&] (auto& m) { return m.seconds > seconds + 0.002; }))   keepFrom (end, beats.numberAt (end));
+        return low < high ? std::clamp (wanted, low, high) : beat;
     }
 
     void stretch (const juce::MouseEvent& e)

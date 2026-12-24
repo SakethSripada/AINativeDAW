@@ -101,7 +101,8 @@ bool Knobs::takesHold (const commands::PropertyRef& value, int position, float n
     // Something else may have moved the value since.
     const int at = juce::roundToInt (now * 127.0f), last = std::exchange (known->lastPosition, position);
     constexpr int close = 3;
-    if (known->isHeld && last >= 0 && std::abs (last - at) > close) known->isHeld = false;
+    const bool wasMoved = std::abs (now - known->left) > 0.0001f;       // a choice stands beside the knob without that
+    if (known->isHeld && last >= 0 && wasMoved && std::abs (last - at) > close) known->isHeld = false;
     if (! known->isHeld) known->isHeld = std::abs (position - at) <= close || (last >= 0 && std::min (last, position) <= at && at <= std::max (last, position));
     return known->isHeld;
 }
@@ -123,6 +124,10 @@ void Knobs::turn (const commands::PropertyRef& value, int position)
     const auto known = std::ranges::find_if (turned, [&] (auto& v) { return v.object == value.ref && v.property == property->name; });
     if (known != turned.end()) known->value = text; else turned.push_back ({ value.ref, property->name, text });
     if (const auto done = session.updateGesture (turned); ! done && onProblem) onProblem (done.error());
+
+    // What was written may have been rounded, or moved the value to the nearest choice.
+    if (const auto* now = commands::parameterOf (session.project(), value.ref, *property))
+        std::ranges::find_if (held, [&] (auto& h) { return h.target == value.ref && h.property == property->name; })->left = range.convertTo0to1 (now->getCurrentExplicitValue());
     startTimer (restMilliseconds);
 }
 

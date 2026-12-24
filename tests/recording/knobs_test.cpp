@@ -1,6 +1,7 @@
 #include "commands/SessionFixture.h"
 #include "recording/Knobs.h"
 #include <catch2/catch_approx.hpp>
+#include <set>
 
 using namespace daw;
 using Catch::Approx;
@@ -98,4 +99,24 @@ TEST_CASE_METHOD (Fixture, "knobs are saved with the project and only move what 
     // What is gone takes its knob along.
     run ("track.delete(t1)");
     CHECK (get ("knobs") == "none");
+}
+
+TEST_CASE_METHOD (Fixture, "a knob goes through choices and switches", "[knobs]")
+{
+    run ("knob.connect(d1.type, cc=30); knob.connect(d1.cutoff, cc=31)");
+    std::set<std::string> seen;
+    for (int position = 0; position < 128; ++position) { turn (30, { position }); seen.insert (valueOf ("d1.type")); }
+    CHECK (seen.size() > 2);
+    const auto last = valueOf ("d1.type");
+    for (int position = 127; position >= 0; --position) turn (30, { position });
+    CHECK (valueOf ("d1.type") != last);
+}
+
+TEST_CASE_METHOD (Fixture, "the main fader keeps its knob in all projects", "[knobs]")
+{
+    run ("knob.connect(master.vol, cc=5, everywhere=on)");
+    CHECK (contains (get ("knobs"), "cc5 master.vol, in all projects"));
+    turn (5, { 127, 60 });
+    CHECK (level ("master.vol") < -3);
+    CHECK (level ("t1.vol") == 0);
 }

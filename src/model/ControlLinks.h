@@ -33,7 +33,7 @@ void connect (Project&, const Link&);
 void disconnect (Project&, Ref target, const std::string& property);
 
 //==============================================================================
-/** For all projects: "vol", "pan", "macro 1", or a setting of the first device of a type, "filter.cutoff". */
+/** For all projects: "vol", "pan", "master.vol", "macro 1", or a setting of the first device of a type, "filter.cutoff". */
 struct GeneralLink
 {
     Knob knob;

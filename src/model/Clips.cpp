@@ -118,6 +118,15 @@ std::optional<Ref> copy (Project& project, const Clip& clip, Ticks start)
     return ref;
 }
 
+void moveToTrack (Project& project, te::WaveAudioClip& clip, te::AudioTrack& track)
+{
+    auto* undo = &project.undo();
+    if (clip.state.hasProperty (ids::restsFrozen)) clip.state.setProperty (te::IDs::mute, false, undo);
+    clip.state.removeProperty (ids::restsFrozen, undo);
+    clip.state.removeProperty (ids::isFreeze, undo);
+    clip.moveTo (track);
+}
+
 void setMute (Project& project, const Clip& clip, bool mute)
 {
     if (clip.audio != nullptr) clip.audio->state.setProperty (te::IDs::mute, mute, &project.undo());

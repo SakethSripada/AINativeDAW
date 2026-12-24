@@ -7,6 +7,7 @@
 #include "engine/TrackRender.h"
 #include "model/Clips.h"
 #include "model/SongTime.h"
+#include <set>
 
 namespace daw::commands
 {
@@ -38,15 +39,12 @@ Result<Sound> render (Transaction& t, TrackRenderRequest request, const std::str
     auto& edit = t.project.edit();
     request.sampleRate = sampleRateOf (edit.engine);
     const auto file = newFile (edit, name);
+    t.madeFile (file);
     const auto rendered = renderTracks (t.project, request, file);
     if (! rendered) return rendered.error();
 
     constexpr float silence = 0.0001f;                  // the engine reports no less than this
-    if (rendered->peak <= silence)
-    {
-        file.deleteFile();
-        return Error { "nothing would be heard: '" + name + "' is silent" };
-    }
+    if (rendered->peak <= silence) return Error { "nothing would be heard: '" + name + "' is silent" };
 
     const auto end = songtime::toTime (edit, request.from) + te::TimeDuration::fromSeconds (rendered->seconds);
     return Sound { file, std::max (request.to - request.from, songtime::toTicks (edit, end) - request.from) };
@@ -107,6 +105,37 @@ Result<ClipRef> flatten (Transaction& t, const clips::Clip& clip)
     return refOf (**placed);
 }
 
+/** The part of a file that a clip plays, and enough around it to trim the clip later. */
+class Piece final : public dsp::Recording
+{
+public:
+    Piece (const te::WaveAudioClip& clip, dsp::Recording& file) : Piece (rangeOf (clip, file), file) {}
+
+    const double from, to;                              // seconds in the file as it is
+    const bool isWhole;
+
+    void read (std::int64_t start, int count, float* const* destination) override    { source.read (first + start, count, destination); }
+
+private:
+    using Range = std::pair<std::int64_t, std::int64_t>;
+    dsp::Recording& source;
+    const std::int64_t first;
+
+    Piece (Range range, dsp::Recording& file)
+        : Recording (file.channels(), range.second - range.first, file.sampleRate()), from ((double) range.first / file.sampleRate()), to ((double) range.second / file.sampleRate()),
+          isWhole (range.first == 0 && range.second == file.frames()), source (file), first (range.first) {}
+
+    static Range rangeOf (const te::WaveAudioClip& clip, const dsp::Recording& file)
+    {
+        constexpr double margin = 5;
+        const double total = audioclips::fileSeconds (clip);
+        auto [begin, end] = audioclips::partPlayed (clip);
+        if (audioclips::readingOf (clip).reversed) begin = total - std::exchange (end, total - begin);
+        const auto frameAt = [&] (double seconds) { return std::clamp<std::int64_t> (std::llround (seconds * file.sampleRate()), 0, file.frames()); };
+        return { frameAt (begin - margin), frameAt (end + margin) };
+    }
+};
+
 /** Copies one part of a split into a file. */
 Status write (dsp::Recording& part, const juce::File& destination)
 {
@@ -145,10 +174,13 @@ void rest (Transaction& t, te::AudioTrack& track)
         }
 }
 
-bool isFrozen (const te::Track& track)
+bool isFrozen (const te::Track& track)     { return track.state.hasProperty (ids::isFrozen); }
+
+/** Clips of a frozen track are off, and their devices as well. */
+Status mustBeAwake (const clips::Clip& clip)
 {
-    const auto rests = [] (const juce::ValueTree& tree) { return tree.hasProperty (ids::restsFrozen) || tree.hasProperty (ids::isFreeze); };
-    return std::any_of (track.state.begin(), track.state.end(), rests);
+    if (clip.audio == nullptr || ! isFrozen (*clip.audio->getClipTrack())) return Ok {};
+    return Error { Ref { Kind::track, Project::numberOf (clip.audio->getClipTrack()->state) }.toString() + " is frozen; turn frozen off first" };
 }
 
 Status freeze (Transaction& t, TrackRef ref)
@@ -170,6 +202,7 @@ Status freeze (Transaction& t, TrackRef ref)
     if (! sound) return sound.error();
 
     rest (t, *track);
+    track->state.setProperty (ids::isFrozen, true, &t.project.undo());
     const auto placed = place (t, *track, *sound, from, name);
     if (! placed) return placed.error();
     (*placed)->state.setProperty (ids::isFreeze, true, &t.project.undo());
@@ -181,6 +214,7 @@ Status unfreeze (Transaction& t, TrackRef ref)
     auto* track = dynamic_cast<te::AudioTrack*> (t.project.track (ref.number));
     if (track == nullptr) return Ok {};
     auto* undo = &t.project.undo();
+    track->state.removeProperty (ids::isFrozen, undo);
 
     for (auto* clip : juce::Array<te::Clip*> (track->getClips()))
         if (clip->state.hasProperty (ids::isFreeze))
@@ -222,11 +256,14 @@ PropertyInfo frozenProperty()
 Result<ClipRef> ClipBounce::run (Transaction& t, const Args& a)
 {
     std::map<te::AudioTrack*, std::vector<clips::Clip>> byTrack;
+    std::set<int> numbers;                              // each once, also if it was named twice
 
     for (auto ref : a.clips)
     {
         const auto clip = clips::find (t.project, ref.number);
         if (clip.number == 0) return Error { "there is no " + Ref (ref).toString() };
+        if (auto status = mustBeAwake (clip); ! status) return status.error();
+        if (! numbers.insert (ref.number).second) continue;
         if (clip.audio != nullptr) byTrack[dynamic_cast<te::AudioTrack*> (clip.audio->getClipTrack())].push_back (clip);
         else for (auto* part : clip.notes.clips) byTrack[dynamic_cast<te::AudioTrack*> (part->getClipTrack())].push_back (clip);
     }
@@ -235,9 +272,9 @@ Result<ClipRef> ClipBounce::run (Transaction& t, const Args& a)
 
     if (! a.effects.value_or (true))
     {
-        for (auto ref : a.clips)
+        for (int number : numbers)
         {
-            const auto flat = flatten (t, clips::find (t.project, ref.number));
+            const auto flat = flatten (t, clips::find (t.project, number));
             if (! flat) return flat.error();
             if (! first) first = *flat;
         }
@@ -329,6 +366,7 @@ Result<Ok> AudioSplit::run (Transaction& t, const Args& a)
     const auto clip = clips::find (t.project, a.clip.number);
     if (clip.number == 0) return Error { "there is no " + Ref (a.clip).toString() };
     if (clip.audio == nullptr) return Error { Ref (a.clip).toString() + " has notes; only audio clips can be split" };
+    if (auto status = mustBeAwake (clip); ! status) return status.error();
     if (a.into != "hits" && a.into != "center") return Error { "into is hits or center" };
 
     const auto recording = audio::FileRecording::open (audioclips::fileOf (*clip.audio));
@@ -336,8 +374,10 @@ Result<Ok> AudioSplit::run (Transaction& t, const Args& a)
     const bool isCenter = a.into == "center";
     if (isCenter && (*recording)->channels() < 2) return Error { "its file has one channel, so everything is in the center" };
 
+    // Not all of a long file for a bar of it.
+    Piece piece (*clip.audio, **recording);
     std::unique_ptr<dsp::SpectralSplitter> splitter;
-    if (isCenter) splitter = std::make_unique<dsp::CenterSplitter> (**recording); else splitter = std::make_unique<dsp::PartSplitter> (**recording);
+    if (isCenter) splitter = std::make_unique<dsp::CenterSplitter> (piece); else splitter = std::make_unique<dsp::PartSplitter> (piece);
 
     const TrackRef source { Project::numberOf (clip.audio->getClipTrack()->state) };
     const auto name = clips::nameOf (clip);
@@ -348,7 +388,10 @@ Result<Ok> AudioSplit::run (Transaction& t, const Args& a)
         const auto partName = name + (isCenter ? isFirst ? " center" : " sides" : isFirst ? " tones" : " hits");
         const auto file = t.project.isCopyForChecking() ? audioclips::fileOf (*clip.audio) : newFile (t.project.edit(), partName);
         if (! t.project.isCopyForChecking())
+        {
+            t.madeFile (file);
             if (auto status = write (isFirst ? splitter->first() : splitter->rest(), file); ! status) return status.error();
+        }
 
         // The second goes below the first, which has the fader of the source already.
         const auto track = trackBelow (t, below, partName, true);
@@ -359,8 +402,10 @@ Result<Ok> AudioSplit::run (Transaction& t, const Args& a)
         const auto copied = clips::copy (t.project, clip, clip.start);
         if (! copied) return Error { "the parts could not be put on tracks" };
         auto* part = clips::find (t.project, copied->number).audio;
-        part->moveTo (**track);
-        audioclips::setFile (t.project, *part, file);
+        clips::moveToTrack (t.project, *part, **track);
+        part = clips::find (t.project, copied->number).audio;
+        if (piece.isWhole) audioclips::setFile (t.project, *part, file);
+        else audioclips::setPiece (t.project, *part, file, piece.from, piece.to);
         part->setName (juce::String::fromUTF8 (partName.c_str()));
         t.added (*copied);
     }

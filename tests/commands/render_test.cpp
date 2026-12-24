@@ -1,4 +1,5 @@
 #include "commands/SessionFixture.h"
+#include "engine/TrackRender.h"
 #include "model/Clips.h"
 #include <catch2/catch_approx.hpp>
 #include <complex>
@@ -223,4 +224,81 @@ TEST_CASE_METHOD (Fixture, "a clip is split into its center and its sides", "[re
     run ("t4.mute = off; t3.mute = on");
     CHECK (middleIn (song(), 0) < 0.3 * middleIn (before, 0));
     CHECK (song().getRMSLevel (1, 20000, 40000) > 0.1f);
+}
+
+TEST_CASE_METHOD (Fixture, "a track whose file is gone isn't rendered, and doesn't hold up the others", "[render]")
+{
+    song();                                                 // the engine has the file open now
+    REQUIRE (tone.deleteFile());
+    CHECK (contains (errorFrom ("clip.bounce(c2)"), "the file of 'tone' is missing"));
+    CHECK (contains (errorFrom ("t2.frozen = on"), "the file of 'tone' is missing"));
+    CHECK (files() == 0);
+    run ("t1.frozen = on");
+    CHECK (files() == 1);
+}
+
+TEST_CASE_METHOD (Fixture, "a track in a muted group can be frozen", "[render]")
+{
+    run ("g = track.group('All', [t1]); g.mute = on; t1.frozen = on; g.mute = off");
+    CHECK (song().getMagnitude (0, 4 * 44100) > 0.05f);
+}
+
+TEST_CASE_METHOD (Fixture, "a clip that leaves a frozen track is heard again", "[render]")
+{
+    run ("t2.frozen = on; u = track.add('Other'); clip.move(c2, to=5, track=u)");
+    CHECK (valueOf ("c2.mute") == "off");
+    CHECK (valueOf ("t3.frozen") == "off");
+    CHECK (valueOf ("t2.frozen") == "on");
+    CHECK (contains (errorFrom ("clip.bounce(c3)"), "is frozen"));
+    CHECK (contains (errorFrom ("audio.split(c3, into=hits)"), "is frozen"));
+
+    run ("t3.frozen = on; t2.frozen = off");
+    CHECK (valueOf ("t3.frozen") == "on");
+    CHECK (valueOf ("c2.mute") == "on");
+}
+
+TEST_CASE_METHOD (Fixture, "a step that fails leaves no files behind", "[render]")
+{
+    CHECK (contains (errorFrom ("b = clip.bounce(c2); b.gain = loud"), "loud"));
+    CHECK (files() == 0);
+    run ("clip.bounce([c2, c2], effects=off)");
+    CHECK (files() == 1);
+}
+
+TEST_CASE_METHOD (Fixture, "only what a clip plays is split, and it stays in time", "[render]")
+{
+    auto file = folder.getChildFile ("long.wav");
+    std::vector<float> samples (60 * 44100);
+    juce::Random random (5);
+    for (int i = 0; i < (int) samples.size(); ++i) samples[(std::size_t) i] = 0.2f * std::sin ((float) i * 0.05f) + 0.4f * (random.nextFloat() - 0.5f) * std::exp (-(float) (i % 20000) / 300.0f);
+    test::writeAudio (file, samples);
+    run ("t1.mute = on; clip.delete(c2); b = audio.add(t2, '" + file.getFullPathName().toStdString() + "', at=1)");
+
+    // The way a freeze does it, as that can turn files around.
+    const auto heard = [&]
+    {
+        const auto result = folder.getChildFile ("heard.wav");
+        std::vector<int> tracks;
+        for (auto* track : session.project().tracks()) if (const int n = Project::numberOf (track->state); n > 1) tracks.push_back (n);
+        const auto done = renderTracks (session.project(), { .tracks = tracks, .from = 0, .to = 8 * beat, .ringsOut = false }, result);
+        INFO ((done ? std::string() : done.error().message));
+        REQUIRE (done);
+        const std::unique_ptr<juce::AudioFormatReader> reader (juce::WavAudioFormat().createReaderFor (result.createInputStream().release(), true));
+        juce::AudioBuffer<float> audio (2, (int) reader->lengthInSamples);
+        reader->read (&audio, 0, audio.getNumSamples(), 0, true, true);
+        CHECK (audio.getMagnitude (0, audio.getNumSamples()) > 0.1f);
+        return audio;
+    };
+
+    for (auto* reading : { "c3.follow = off", "c3.follow = on; c3.warp = '10s=1 20s=19 40s=65'", "c3.follow = off; c3.reverse = on", "c3.loop = on; c3.loopFrom = 21s; c3.loopTo = 23s" })
+    {
+        INFO (reading);
+        run (std::string (reading) + "; c3.offset = 22s; c3.len = 2bar");
+        const auto before = heard();
+        run ("audio.split(c3, into=hits)");
+        CHECK (difference (before, heard()) < -40);
+        for (auto& piece : folder.getChildFile ("Rendered").findChildFiles (juce::File::findFiles, false)) CHECK (piece.getSize() < 20 * 44100 * 4);
+        REQUIRE (session.undo());
+        REQUIRE (session.undo());
+    }
 }
