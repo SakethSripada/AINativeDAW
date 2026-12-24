@@ -10,7 +10,7 @@ namespace
 juce::int64 newestIn (const juce::File& file)
 {
     auto newest = file.getLastModificationTime().toMilliseconds();
-    if (! file.isDirectory()) return newest;
+    if (! file.isDirectory() || file.isSymbolicLink()) return newest;
 
     for (const auto& entry : juce::RangedDirectoryIterator (file, false, "*", juce::File::findFilesAndDirectories))
         if (entry.getFile().getFileName() != "Resources")
@@ -79,7 +79,7 @@ void PluginLibrary::stopScan()
 {
     if (scan == nullptr) return;
     scan.reset();
-    save();
+    change ([] {});
     sendChangeMessage();
 }
 
@@ -102,10 +102,10 @@ void PluginLibrary::finish (ScanResult found)
     result = std::move (found);
 
     // Written now, or a program that crashes soon would have to search again.
-    save();
+    change ([] {});
     engine.getPluginManager().knownPluginList.dispatchPendingMessages();
     engine.getPropertyStorage().getPropertiesFile().saveIfNeeded();
-    reviveMissing();
+    reviveMissing (false);
     sendChangeMessage();
 }
 
@@ -141,7 +141,9 @@ ScanResult PluginLibrary::search (const ScanOptions& options, const juce::FileSe
     std::set<juce::String> stillRefused;
     {
         const std::scoped_lock hold (mutex);
-        std::erase_if (refused, [&] (auto& each) { return options.retryBlocked || stampOf (each.second.plugin.fileOrIdentifier) != each.second.stamp; });
+        for (auto& [id, r] : refused)
+            if (options.retryBlocked || stampOf (r.plugin.fileOrIdentifier) != r.stamp) pardoned.insert (id);
+        for (auto& id : pardoned) refused.erase (id);
         for (auto& [id, r] : refused) stillRefused.insert (id);
     }
 
@@ -205,7 +207,7 @@ ScanResult PluginLibrary::search (const ScanOptions& options, const juce::FileSe
 
         if (now.problem) found.blocked.addIfNotAlreadyThere (juce::File::createFileWithoutCheckingPath (file).getFileNameWithoutExtension());
         const std::scoped_lock hold (mutex);
-        files[keyOf (now)] = now;
+        news[keyOf (now)] = files[keyOf (now)] = now;
     }
 
     if (isStopping() || ! options.includeUsualFolders) return found;
@@ -216,11 +218,29 @@ ScanResult PluginLibrary::search (const ScanOptions& options, const juce::FileSe
         const std::scoped_lock hold (mutex);
         for (auto& [key, f] : files)
             if (seen.count (key) == 0 && ! (juce::File::isAbsolutePath (f.file) && juce::File (f.file).exists())) gone.push_back (f);
-        for (auto& f : gone) files.erase (keyOf (f));
+        for (auto& f : gone)
+        {
+            files.erase (keyOf (f));
+            news[keyOf (f)] = std::nullopt;
+        }
     }
 
     for (auto& f : gone)
         for (auto& d : typesIn (f))
+        {
+            known.removeType (d);
+            found.removed.addIfNotAlreadyThere (d.name);
+        }
+
+    // Earlier versions kept no records. What only they knew of goes too if it isn't there.
+    juce::StringArray recorded;
+    {
+        const std::scoped_lock hold (mutex);
+        for (auto& [key, f] : files) recorded.addArray (f.plugins);
+    }
+
+    for (auto& d : known.getTypes())
+        if (! recorded.contains (d.createIdentifierString()) && ! (juce::File::isAbsolutePath (d.fileOrIdentifier) && juce::File (d.fileOrIdentifier).exists()))
         {
             known.removeType (d);
             found.removed.addIfNotAlreadyThere (d.name);

@@ -7,7 +7,7 @@ namespace daw::plugins
 namespace te = tracktion;
 
 /** Notes down on the disk which plugin is being loaded, for as long as this exists. If the program ends
-    meanwhile, the next one finds the note and knows which plugin it was. */
+    meanwhile, the next one finds the note and knows which plugin it was. Message thread. */
 class LoadGuard
 {
 public:
@@ -18,8 +18,7 @@ public:
     static std::vector<juce::PluginDescription> takeCulprits (te::Engine&);
 
 private:
-    const juce::File note;
-    juce::InterProcessLock lock;
+    juce::File note;
 
     LoadGuard (const LoadGuard&) = delete;
     LoadGuard& operator= (const LoadGuard&) = delete;
