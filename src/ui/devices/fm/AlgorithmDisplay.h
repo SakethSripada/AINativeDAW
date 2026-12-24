@@ -22,6 +22,9 @@ public:
     int chosen() const                      { return shown; }
     void choose (int index);
 
+    /** The most notes that sound at once, where many connections allow fewer than are set; otherwise 0. */
+    int noteLimit() const                   { return fewerNotes; }
+
     /** Room at the top for what stands over the drawing. */
     void setTop (float t)                   { if (std::exchange (top, t) != t) resized(); }
 
@@ -51,7 +54,7 @@ private:
     ForEach<bool> isOn {};
     std::vector<Line> lines;
     ForEach<std::optional<float>> outputs;  // how high those that are heard reach the edge
-    int shown = 0;
+    int shown = 0, fewerNotes = 0;
     bool showsPitch = false;                // below each operator, if there is room
     float top = 0.0f, largest = 40.0f;      // the size of an operator at full level
     SoundingNotes notes { 4.0 };

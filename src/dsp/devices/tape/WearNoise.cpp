@@ -86,7 +86,8 @@ void WearNoise::add (const float* const* sound, float* left, float* right, int n
         if (held > 0) --held;
         presence += (open - presence) * (open > presence ? rise : fall);
 
-        const Double2 white (random.bipolar(), random.bipolar());
+        const double whiteRight = random.bipolar(), whiteLeft = random.bipolar();
+        const Double2 white (whiteLeft, whiteRight);
         const auto hissing = hissLow.process (hissHigh.process (white, highShape), lowShape) * (double) hissLevel.next();
         const auto turning = motor.process (Double2 (random.bipolar()) * 0.9 + white * 0.25, motorShape) * (0.02 * rumbleLevel.next());
 

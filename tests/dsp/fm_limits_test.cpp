@@ -146,3 +146,66 @@ TEST_CASE ("a loop that is switched on while the note is held starts right away"
     go (*device, audio, 24000);
     CHECK (rms (audio, 28800, 48000) > 0.05);
 }
+
+namespace
+{
+/** Every operator modulated by all, itself included. */
+void connectEverything (Processor& device, float wave)
+{
+    set (device, "voices", 32);
+    set (device, "unison", 8);
+
+    for (int to = 1; to <= 8; ++to)
+    {
+        const auto op = "op" + std::to_string (to);
+        set (device, op + ".on", 1);
+        set (device, op + ".wave", wave);
+        set (device, op + ".output", 70);
+        for (int by = 1; by <= 8; ++by) set (device, op + (by == to ? std::string (".feedback") : ".from" + std::to_string (by)), 20);
+    }
+}
+
+int numPlaying (Processor& device)      { return (int) device.meterValue (0); }
+int mostVoices (Processor& device)      { return (int) device.meterValue (1); }
+
+std::vector<NoteEvent> chord (int size)
+{
+    std::vector<NoteEvent> notes;
+    for (int i = 0; i < size; ++i) notes.push_back (on (0, i + 1, 30.0f + 2.0f * (float) i));
+    return notes;
+}
+}
+
+TEST_CASE ("settings that cost a lot get fewer voices, and usual ones all they ask for", "[dsp][fm]")
+{
+    auto device = prepared (makeFm);
+    set (*device, "unison", 8);
+    CHECK (mostVoices (*device) == 64);
+    for (int i = 1; i <= 4; ++i) set (*device, "op" + std::to_string (i) + ".on", 1);
+    for (int i = 1; i <= 3; ++i) set (*device, "op" + std::to_string (i) + ".from" + std::to_string (i + 1), 40);
+    CHECK (mostVoices (*device) >= 32);
+
+    auto sines = prepared (makeFm), saws = prepared (makeFm);
+    connectEverything (*sines, 0);
+    connectEverything (*saws, 9);
+    CHECK (mostVoices (*sines) >= 10);
+    CHECK (mostVoices (*sines) <= 20);
+    CHECK (mostVoices (*saws) >= 6);
+    CHECK (mostVoices (*saws) < mostVoices (*sines));
+
+    std::vector<float> audio;
+    go (*saws, audio, 9600, 512, chord (32));
+    CHECK (numPlaying (*saws) == mostVoices (*saws));
+}
+
+TEST_CASE ("connections made while many notes are held let the quietest go", "[dsp][fm]")
+{
+    auto device = prepared (makeFm);
+    set (*device, "voices", 32);
+    std::vector<float> audio;
+    go (*device, audio, 4800, 512, chord (32));
+    CHECK (numPlaying (*device) == 32);
+    connectEverything (*device, 9);
+    go (*device, audio, 9600);
+    CHECK (numPlaying (*device) == mostVoices (*device));
+}

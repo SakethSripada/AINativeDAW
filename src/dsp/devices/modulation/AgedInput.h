@@ -53,7 +53,8 @@ public:
         const Double2 clean (left, right);
         const double loudest = std::max (std::abs (left), std::abs (right));
         level += loudest > level ? loudest - level : (loudest - level) * release;
-        const Double2 noise = Double2 (random.bipolar(), random.bipolar()) * (level * noiseGain);
+        const double noiseRight = random.bipolar(), noiseLeft = random.bipolar();
+        const Double2 noise = Double2 (noiseLeft, noiseRight) * (level * noiseGain);
         const Double2 worn = lowPass.process (saturator.process (clean * drive + noise * drive) * (1.0 / drive), shape);
 
         // The filters turn the phase, so the first tenth of the knob fades them in.

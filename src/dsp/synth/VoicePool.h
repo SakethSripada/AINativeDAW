@@ -62,9 +62,7 @@ public:
     /** Returns a silent voice for the caller to start. */
     Voice& claim (int polyphony, int fadeSamples)
     {
-        for (int sounding = countSounding(); sounding >= polyphony; --sounding)
-            findLeastAudible (false)->voice.fadeOut (fadeSamples);
-
+        limitTo (polyphony - 1, fadeSamples);
         auto* slot = findFree();
 
         // Reached only if every spare voice was stolen within one fade.
@@ -76,6 +74,13 @@ public:
 
         slot->order = ++counter;
         return slot->voice;
+    }
+
+    /** Fades out the least audible voices until no more than that sound. */
+    void limitTo (int most, int fadeSamples)
+    {
+        for (int sounding = countSounding(); sounding > most; --sounding)
+            findLeastAudible (false)->voice.fadeOut (fadeSamples);
     }
 
     /** The voice started last that is still sounding, or null. */

@@ -282,6 +282,13 @@ void MultibandDevice::processBand (int index, EffectFrame::Chunk& chunk, const f
     band.gainChange.store (-reductions[0][chunk.numSamples - 1], std::memory_order_relaxed);
 }
 
+double MultibandDevice::settleSeconds() const
+{
+    float slowest = 0;
+    for (int band = 0; band < numBands; ++band) slowest = std::max (slowest, value (band, PerBand::release));
+    return settlingReleases * slowest * 0.001 * value (Global::time) * 0.01;
+}
+
 /** Turns the whole sound by the gain of the lowest band, and from every split upward by what the next
     band differs. Where all gains are one, the shelves pass the sound as it is. */
 void MultibandDevice::equalize (EffectFrame::Chunk& chunk)
@@ -342,12 +349,5 @@ void MultibandDevice::equalize (EffectFrame::Chunk& chunk)
             chunk.audio[c][n] = (float) (x.first() * (lowestGain[c] + along * (nextLowestGain[c] - lowestGain[c])));
         }
     }
-}
-
-double MultibandDevice::settleSeconds() const
-{
-    float slowest = 0;
-    for (int band = 0; band < numBands; ++band) slowest = std::max (slowest, value (band, PerBand::release));
-    return settlingReleases * slowest * 0.001 * value (Global::time) * 0.01;
 }
 }
