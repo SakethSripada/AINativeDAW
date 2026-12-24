@@ -140,3 +140,15 @@ TEST_CASE_METHOD (Fixture, "a handover that can't be is refused", "[mashup]")
     CHECK (clips::find (session.project(), 1).end() == 6 * bar);
     CHECK (session.project().devicesOn ({ Kind::track, 1 }).empty());
 }
+
+TEST_CASE_METHOD (Fixture, "a handover is on the bars of a song whose meter changes", "[mashup]")
+{
+    const auto one = write ({ .tempo = 120, .bars = 12, .seed = 3 }, "one.wav");
+    run ("song.tempo = 120; meter.set(at=2, meter=3/4); a = track.add('A'); b = track.add('B'); c = audio.add(a, '" + one + "', at=1, fit=on); d = audio.add(b, '" + one + "', at=1, fit=on); "
+         "c.loop = off; d.loop = off; mashup.handOver(c, d, over=2bar)");
+    const auto bars = session.project().bars();
+    const auto start = clips::find (session.project(), 2).start, end = clips::find (session.project(), 1).end();
+    CHECK (bars.startOf (bars.barAt (start)) == start);
+    CHECK (bars.startOf (bars.barAt (end)) == end);
+    CHECK (bars.barAt (end) - bars.barAt (start) == 2);
+}
