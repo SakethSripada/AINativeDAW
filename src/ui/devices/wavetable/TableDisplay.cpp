@@ -118,7 +118,13 @@ void TableDisplay::paintOverChildren (juce::Graphics& g)
 /** One cycle at a position, played by the synth's own oscillator, so every warp looks as it sounds. */
 void TableDisplay::showAt (float position)
 {
-    if (std::exchange (shownPosition, position) == position) return;
+    if (std::abs (shownPosition - position) < 0.001f) return;
+    for (float place : { shownPosition, position })
+    {
+        const auto row = rowAt (juce::jlimit (0.0f, 1.0f, place));
+        repaint (juce::Rectangle<float> (row.x, row.y - 1.2f * row.reach, row.width, 2.4f * row.reach).expanded (4.0f).getSmallestIntegerContainer());
+    }
+    shownPosition = position;
     const auto& t = table();
     alignas (64) std::array<float, points> left {}, right {};
     dsp::OscillatorPass pass;
@@ -129,7 +135,6 @@ void TableDisplay::showAt (float position)
     pass.shape = dsp::warpShape (warp, value (prefix + "warp") * 0.01f);
     dsp::baselineOscillatorKernel() (t.level (drawnLevel), warp, pass, { left.data(), right.data(), points, nullptr });
     wave = left;
-    repaint();
 }
 
 void TableDisplay::valuesChanged()

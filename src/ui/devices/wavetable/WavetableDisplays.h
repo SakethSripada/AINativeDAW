@@ -22,10 +22,11 @@ private:
     ModulatedValue* const motion;
     SoundingNotes notes { 4.0 };
     MeasuredResponse response;
+    MeasuredResponseOf<2048> movedResponse;
     juce::Path line, moved;                 // the second while notes sound
     float movedCutoff = 0.0f;
 
-    juce::Path lineFor (float cutoff);
+    template <class Response> juce::Path lineFor (Response&, float cutoff) const;
     float top() const                       { return hasTitle() ? (float) titleHeight : 0.0f; }
     void drawGround (juce::Graphics&) override;
     void drawShape (juce::Graphics&) override;
