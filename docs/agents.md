@@ -61,6 +61,7 @@ sound.use('Pure Sub', on=b)                               # another sound for th
 `read("sounds('warm piano', kind=keys)")` finds everything a track can play: presets, recordings, instruments and
 plugins, the best first. Kinds are drums, bass, keys, synth, strings, brass, voice, textures and effects. A name is
 enough wherever only one sound has it; the list shows the id of the others, such as `wavetable/Glass Bell`.
+`sound.favorite('Glass Bell')` marks what the user likes, plugins, effects and files too, and `sounds(kind=favorites)` lists it.
 `sound.use` returns the instrument, and `instead=` says which one goes if a track has several. An effect goes on a
 track with `device.add(t1, 'reverb', preset='...')`.
 

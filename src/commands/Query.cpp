@@ -353,7 +353,7 @@ Result<std::string> readItem (const Session& session, const std::string& item, c
     if (name == "plugins.scan") return describePluginScan (p.edit().engine);
     if (name == "plugins") return listInstalledPlugins (p.edit().engine, words);
     if (name == "presets") return listPresets (words);
-    if (name == "sounds")  return listCatalog (inside);
+    if (name == "sounds")  return listCatalog (inside, options.mayUseFile);
     if (name == "library") return options.sounds != nullptr ? listSounds (*options.sounds, inside, options.mayUseFile) : Error { "there is no library of sounds here" };
     if (const auto whole = p.find (name)) return describe (session, *whole);
 

@@ -1,5 +1,6 @@
 #include "SoundUse.h"
 #include "base/Text.h"
+#include "commands/AudioCommands.h"
 #include "commands/DeviceCommands.h"
 #include "commands/PresetCommands.h"
 #include "commands/PresetModulation.h"
@@ -7,6 +8,7 @@
 #include "commands/TrackSound.h"
 #include "devices/DevicePlugin.h"
 #include "library/Catalog.h"
+#include "library/KeptSounds.h"
 #include "library/PresetFacts.h"
 #include "library/SoundKinds.h"
 #include "library/TrackPalette.h"
@@ -212,8 +214,69 @@ Result<DeviceRef> SoundUse::run (Transaction& t, const Args& a)
     return instrument;
 }
 
+Result<Ok> SoundFavorite::run (Transaction& t, const Args& a)
+{
+    if (library::KeptSounds::ofUser() == nullptr) return Error { "the user's favorites are kept by the application, which isn't what runs here" };
+    auto id = a.sound;
+
+    if (juce::File::isAbsolutePath (toJuce (a.sound)))
+    {
+        const auto file = readFilePath (t, a.sound);
+        if (! file) return file.error();
+        if (a.on && ! file->existsAsFile()) return Error { "there is no file " + a.sound };
+        id = file->getFullPathName().toStdString();
+    }
+    else
+    {
+        const auto sound = Catalog::get().choose (a.sound);
+        if (! sound) return sound.error();
+        id = sound->id;
+    }
+
+    t.whenDone ([id, on = a.on]() -> Status
+    {
+        if (auto* kept = library::KeptSounds::ofUser()) kept->setFavorite (id, on);
+        return Ok {};
+    });
+    return Ok {};
+}
+
 //==============================================================================
-Result<std::string> listCatalog (std::string_view query)
+namespace
+{
+constexpr std::string_view favoritesKind = "favorites";
+
+/** One line. By the name wherever that is enough to get it. */
+std::string lineOf (const SoundEntry& e)
+{
+    const auto named = Catalog::get().choose (e.name);
+    auto text = quoteText (named && named->id == e.id ? e.name : e.id) + " " + e.kind + (e.second.empty() ? "" : ", " + e.second);
+    std::string more;
+    for (auto& word : e.words) more += (more.empty() ? ": " : " ") + word;
+    return text + more + (e.type == SoundEntry::Type::plugin ? " (plugin)" : e.canHear ? "" : " (" + e.whyNot + ")") + (e.isRough ? " (less polished)" : "") + (e.isFavorite ? " (favorite)" : "");
+}
+
+/** In the order in which they were marked. */
+std::string listFavorites (const std::string& words, const std::function<bool (const juce::File&)>& mayUseFile)
+{
+    const auto* kept = library::KeptSounds::ofUser();
+    const auto wanted = juce::StringArray::fromTokens (toJuce (words), " ", {});
+    std::string text;
+
+    for (auto& id : kept != nullptr ? kept->favorites() : std::vector<std::string>())
+    {
+        std::string line;
+        if (const auto e = Catalog::get().find (id)) line = lineOf (*e);
+        else if (juce::File::isAbsolutePath (toJuce (id)) && (! mayUseFile || mayUseFile (juce::File (toJuce (id))))) line = quoteText (id) + " file";
+        const auto shown = toJuce (line);
+        if (! line.empty() && std::ranges::all_of (wanted, [&] (auto& w) { return shown.containsIgnoreCase (w); })) text += (text.empty() ? "" : "\n") + line;
+    }
+
+    return text.empty() ? "no favorites" + std::string (words.empty() ? "; sound.favorite('name') marks one" : " have these words") : text;
+}
+}
+
+Result<std::string> listCatalog (std::string_view query, const std::function<bool (const juce::File&)>& mayUseFile)
 {
     constexpr std::size_t pageLength = 30;
     std::string words, kind;
@@ -227,8 +290,9 @@ Result<std::string> listCatalog (std::string_view query)
         else if (part.isNotEmpty())         words += (words.empty() ? "" : " ") + part.toStdString();
     }
 
+    if (kind == favoritesKind) return listFavorites (words, mayUseFile);
     if (! kind.empty() && std::ranges::count (library::soundKinds(), kind, &library::SoundKind::id) == 0)
-        return Error { "there is no kind '" + kind + "'; those are " + Catalog::kindNames() };
+        return Error { "there is no kind '" + kind + "'; those are " + Catalog::kindNames() + ", and favorites" };
 
     auto& catalog = Catalog::get();
     auto found = catalog.search (words, kind);
@@ -241,15 +305,7 @@ Result<std::string> listCatalog (std::string_view query)
     std::string text = isExact ? "" : "no sound has all of these words; closest:";
 
     for (auto i = (page - 1) * pageLength; i < std::min (found.size(), page * pageLength); ++i)
-    {
-        // By the name wherever that is enough to get it.
-        auto& e = found[i];
-        const auto named = catalog.choose (e.name);
-        text += (text.empty() ? "" : "\n") + quoteText (named && named->id == e.id ? e.name : e.id) + " " + e.kind + (e.second.empty() ? "" : ", " + e.second);
-        std::string more;
-        for (auto& word : e.words) more += (more.empty() ? ": " : " ") + word;
-        text += more + (e.type == SoundEntry::Type::plugin ? " (plugin)" : e.canHear ? "" : " (" + e.whyNot + ")") + (e.isRough ? " (less polished)" : "");
-    }
+        text += (text.empty() ? "" : "\n") + lineOf (found[i]);
 
     if (numPages == 1) return text;
     return text + "\n" + std::to_string (found.size()) + " sounds, page " + std::to_string (page) + " of " + std::to_string (numPages)
@@ -260,5 +316,6 @@ void addSoundUseCommands (Registry& r)
 {
     r.add<SoundAdd>();
     r.add<SoundUse>();
+    r.add<SoundFavorite>();
 }
 }

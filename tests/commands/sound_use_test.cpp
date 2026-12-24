@@ -1,6 +1,7 @@
 #include "commands/SessionFixture.h"
 #include "commands/TrackSound.h"
 #include "library/Catalog.h"
+#include "library/KeptSounds.h"
 #include "library/TrackPalette.h"
 #include "model/Patterns.h"
 
@@ -205,4 +206,27 @@ TEST_CASE_METHOD (Fixture, "a recording that is chosen on the device is the trac
     CHECK (sound (1).kind == "strings");
     run ("d1.sound = ''");
     CHECK (sound (1).id == "instrument");
+}
+
+TEST_CASE_METHOD (Fixture, "favorites are one list for the library and for commands", "[sounds][kept]")
+{
+    CHECK (errorFrom ("sound.favorite('Glass Bell')").find ("application") != std::string::npos);
+
+    library::KeptSounds kept;
+    kept.setOfUser();
+    const auto revision = session.revision();
+    run ("sound.favorite('Glass Bell'); sound.favorite('reverb')");
+    CHECK (kept.favorites() == std::vector<std::string> { "wavetable/Glass Bell", "reverb" });
+    CHECK (get ("sounds(kind=favorites)").find ("\"Glass Bell\"") != std::string::npos);
+    CHECK (get ("sounds('glass bell')").find ("(favorite)") != std::string::npos);
+
+    const auto file = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("no such file.wav");
+    CHECK (errorFrom ("sound.favorite('" + file.getFullPathName().toStdString() + "')").find ("there is no file") != std::string::npos);
+    kept.setFavorite (file.getFullPathName().toStdString(), true);
+    CHECK (get ("sounds(kind=favorites)").find ("no such file.wav") != std::string::npos);
+
+    run ("sound.favorite('Glass Bell', on=off)");
+    CHECK_FALSE (kept.isFavorite ("wavetable/Glass Bell"));
+    CHECK (session.revision() >= revision);
+    kept.read ({});
 }

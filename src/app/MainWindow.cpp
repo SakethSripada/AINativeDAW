@@ -25,6 +25,7 @@ MainWindow::MainWindow (te::Engine& e, juce::PropertiesFile& s)
 {
     ui::motion::apply (settings.motion);
     loadBrowser();
+    keptSounds.setOfUser();
     layouts.read (settingsFile.getValue (layoutSetting));
     layouts.onChange = [this] { settingsFile.setValue (layoutSetting, layouts.toText()); };
     sounds.addListener (this);

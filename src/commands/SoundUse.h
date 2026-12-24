@@ -44,8 +44,27 @@ struct SoundUse
     static Result<Out> run (Transaction&, const Args&);
 };
 
-/** The catalog as text. The query is what stands in sounds('warm piano', kind=keys, page=2). */
-Result<std::string> listCatalog (std::string_view query);
+struct SoundFavorite
+{
+    static constexpr std::string_view id = "sound.favorite";
+    static constexpr std::string_view doc = "Mark a sound, effect, plugin or audio file as a favorite of the user, or no longer. read(\"sounds(kind=favorites)\") lists them. "
+                                             "They are the user's and no part of the project, so undo leaves them.";
+    static constexpr std::string_view example = "sound.favorite('Glass Bell')";
+
+    struct Args { std::string sound; bool on = true; };
+    using Out = Ok;
+
+    static constexpr auto args = std::tuple {
+        arg ("sound", &Args::sound, "Its name or id, or the whole path of a file"),
+        arg ("on",    &Args::on,    "off takes the mark away").optional()
+    };
+
+    static Result<Out> run (Transaction&, const Args&);
+};
+
+/** The catalog as text. The query is what stands in sounds('warm piano', kind=keys, page=2). Of the user's favorites,
+    files are only named if they may be used. */
+Result<std::string> listCatalog (std::string_view query, const std::function<bool (const juce::File&)>& mayUseFile = {});
 
 void addSoundUseCommands (Registry&);
 }
