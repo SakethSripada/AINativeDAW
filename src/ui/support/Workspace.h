@@ -136,8 +136,11 @@ public:
 
     bool playsTrack (const PatternItem&, int track) const;
 
-    /** The position within a pattern that is heard now, or nothing if it isn't playing. */
+    /** Where the playhead is within a pattern, or nothing if it isn't in one of its clips. */
     std::optional<Ticks> positionInPattern (int pattern) const;
+
+    /** The same, but nothing unless the song plays. */
+    std::optional<Ticks> playedPosition (int pattern) const;
 
     /** Goes around the clip in the editors, and from then on around whichever is shown there. */
     void loopCurrentClip();

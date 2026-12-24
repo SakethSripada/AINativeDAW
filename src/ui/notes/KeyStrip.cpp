@@ -93,7 +93,7 @@ void KeyStrip::frame (double seconds)
     std::bitset<128> now;
 
     if (isShowing())
-        if (const auto position = workspace.positionInPattern (state.shown.pattern()))
+        if (const auto position = workspace.playedPosition (state.shown.pattern()))
             for (auto& n : state.shown.notes())
                 if (n.start <= *position && *position < n.start + n.length && ! n.mute) now.set ((std::size_t) n.pitch);
     if (state.pointedPitch >= 0) now.set ((std::size_t) state.pointedPitch);

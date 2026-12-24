@@ -327,7 +327,7 @@ void ClipActions::openEditor (int clip, Ticks at) const
 
     if (c->pattern != 0)
     {
-        const auto shown = workspace.positionInPattern (c->pattern).value_or (at - c->start + c->offset);
+        const auto shown = workspace.playedPosition (c->pattern).value_or (at - c->start + c->offset);
         to.range = { shown, shown };
     }
 

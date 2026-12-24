@@ -29,7 +29,7 @@ public:
     static std::vector<Range> rangesIn (const Workspace&, std::optional<TimeRange> selection);
 
     /** The options are what to begin with: those of the last export, or the usual. */
-    ExportPanel (Exporter&, Host, const ExportOptions&, std::vector<Range>, int selectedRange);
+    ExportPanel (Exporter&, Host, const ExportOptions&, std::vector<Range>);
 
     static constexpr int idealWidth = 520;
     int idealHeight() const;
