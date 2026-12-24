@@ -7,6 +7,7 @@
 #include "commands/ClipCommands.h"
 #include "commands/DeviceCommands.h"
 #include "commands/GrooveCommands.h"
+#include "commands/MashupCommands.h"
 #include "commands/MidiFileCommands.h"
 #include "commands/ModulationCommands.h"
 #include "commands/NoteCommands.h"
@@ -38,6 +39,7 @@ const Registry& Registry::get()
         addWarpCommands (r);
         addAudioEditCommands (r);
         addRenderCommands (r);
+        addMashupCommands (r);
         addChopCommands (r);
         addNoteCommands (r);
         addNoteToolCommands (r);
