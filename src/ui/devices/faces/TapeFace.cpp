@@ -9,6 +9,7 @@ TapeFace::TapeFace (std::unique_ptr<ShownDevice> d) : DeviceFace (std::move (d))
     addSegments ("medium");
     addChoice ("speed", "Speed");
     addSwitch ("noiseFades", "Stops with the sound");
+    dynamic_cast<ParameterSwitch&> (control ("noiseFades")).setOnColor (device.color());
     addKnobs ({ { "drive", "Drive" }, { "bias", "Bias" }, { "bump", "Low bump" }, { "lowCut", "Low cut" }, { "highCut", "High cut" }, { "wow", "Wow" }, { "flutter", "Flutter" }, { "dropouts", "Dropouts" },
                 { "hiss", "Hiss" }, { "crackle", "Crackle" }, { "rumble", "Rumble" }, { "mix", "Mix" } });
 }
@@ -48,7 +49,7 @@ void TapeFace::layOut (Page page, juce::Point<int> size)
     putGroup ({ 12, 356, 383, 102 }, "Noise");
     putKnobs ({ 16, 428, 230, 0 }, Knob::Size::normal, { "hiss", "crackle", "rumble" });
     put ("noiseFades", { 250, 400, 136, 22 });
-    putGroup ({ 405, 356, 383, 102 }, "What is left of the ends");
+    putGroup ({ 405, 356, 383, 102 }, "Cuts");
     putKnobs ({ 409, 428, 375, 0 }, Knob::Size::normal, { "lowCut", "highCut" });
 }
 

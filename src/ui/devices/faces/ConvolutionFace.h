@@ -18,7 +18,7 @@ public:
 
 private:
     ResponsePicture picture { device };
-    Button file { "A file of your own: open or remove", Icon::folder, "Own file", Button::Face::solid };
+    Button file { "A recording of a space of your own: open or remove. It can also be dropped on the picture.", Icon::folder, "Own file", Button::Face::solid };
 
     void layOut (Page, juce::Point<int>) override;
 };

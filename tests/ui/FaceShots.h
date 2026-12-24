@@ -32,11 +32,13 @@ struct FaceShots
             ui::ShownDevice shown (w, 1);
             const auto refresh = [&] { panel.body()->refresh(); frame.refresh(); };
 
+            // The first block also prepares the device, which can have something to work out before it is played.
+            juce::Random random (3);
+            play (shown, random, 0);
             for (int i = 0; i < 25; ++i) { refresh(); juce::Thread::sleep (10); runMessages(); }
             saveState (id + "-quiet", panel, frame);
 
             // At the pace of the sound, since some drawings go by the clock.
-            juce::Random random (3);
             w.transport.play();
             for (int i = 0; i < 120; ++i)
             {

@@ -87,9 +87,10 @@ void NeedleMeter::drawGround (juce::Graphics& g)
     }
 
     g.setColour (ink.withAlpha (0.82f));
-    const int middle = juce::roundToInt (p.getY() + p.getHeight() * 0.60f);
-    drawText (g, "dB", isLarge ? TextStyle::title : TextStyle::strong, { (int) p.getX(), middle, (int) p.getWidth(), 18 }, juce::Justification::centred);
-    if (isLarge) drawText (g, name, TextStyle::small, { (int) p.getX(), middle + 17, (int) p.getWidth(), 14 }, juce::Justification::centred);
+    // Beside the needle's axis, where it never stands before them.
+    const auto words = p.toNearestInt().reduced (12, 9);
+    drawText (g, "dB", isLarge ? TextStyle::title : TextStyle::strong, words.withTop (words.getBottom() - (isLarge ? 32 : 16)).withHeight (18));
+    if (isLarge) drawText (g, name, TextStyle::small, words.withTop (words.getBottom() - 14));
 }
 
 void NeedleMeter::draw (juce::Graphics& g)

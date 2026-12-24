@@ -1,6 +1,8 @@
 #pragma once
 
 #include "DeviceDisplay.h"
+#include "Ring.h"
+#include "TapReader.h"
 #include "dsp/devices/EffectFrame.h"
 
 namespace daw::ui
@@ -18,8 +20,7 @@ public:
         std::optional<std::size_t> reductionMeter {};   // otherwise the change is read off the waves
     };
 
-    WaveHistory (ShownDevice& d, Options o) : DeviceDisplay (d), options (o)     {}
-    ~WaveHistory() override                             { connect (false); }
+    WaveHistory (ShownDevice&, Options);
 
     void refresh() override;
     void resized() override;
@@ -48,14 +49,12 @@ private:
     static constexpr float seconds = 3.0f, columnWidth = 2.0f;
 
     const Options options;
-    dsp::AudioTap* tap = nullptr;
-    std::vector<dsp::AudioTap::Frame> frames;
+    TapReader waves;
     std::vector<Column> columns;                        // a ring with the oldest at `next`
     std::size_t next = 0;
     Column current;
     int numInColumn = 0, quietColumns = 0;
 
-    void connect (bool shouldListen);
     bool read();
     bool finishColumn();
 };

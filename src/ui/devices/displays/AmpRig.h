@@ -71,7 +71,7 @@ public:
     void setHasFile (bool f)                                { if (std::exchange (hasFile, f) != f) renewShape(); }
 
 private:
-    static constexpr float highest = 24.0f, lowest = -36.0f;
+    static constexpr float highest = 34.0f, lowest = -36.0f;
     bool hasFile = false;
 
     float yOf (double db) const                             { return (float) ((highest - juce::jlimit ((double) lowest * 1.1, (double) highest, db)) / (highest - lowest)) * (float) getHeight(); }

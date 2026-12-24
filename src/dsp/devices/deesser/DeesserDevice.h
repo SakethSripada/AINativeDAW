@@ -28,6 +28,12 @@ public:
     float meterValue (std::size_t) const override;
     AudioTap& waveTap() override                                { return frame.waveTap(); }
 
+    /** For drawing Spectral: how many dB are taken away just now at each of some frequencies, from 1 to 20 kHz with
+        the same step between them. Any thread. */
+    static constexpr std::size_t numTones = 96;
+    static double toneHz (std::size_t index)                    { return 1000.0 * std::pow (20.0, (double) index / (double) (numTones - 1)); }
+    float toneCut (std::size_t index) const                     { return shownTones[index].load (std::memory_order_relaxed); }
+
 private:
     using Parameters = DeesserParameters;
     using Ramp = EffectFrame::Ramp;
@@ -87,5 +93,8 @@ private:
     int phase = 0;                                              // of updateInterval
     PeakMeter reduction;
     std::atomic<float> shownShare { -60 };
+    static constexpr int showTonesEvery = 512;                  // samples
+    int untilTonesShown = 0;
+    std::array<std::atomic<float>, numTones> shownTones {};
 };
 }

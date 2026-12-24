@@ -14,6 +14,7 @@ public:
     juce::Point<int> windowSize() const override        { return { 880, 500 }; }
     int dockedWidth() const override                    { return 560; }
     void refresh() override;
+    void paint (juce::Graphics&) override;
 
 private:
     StepRows rows { device };

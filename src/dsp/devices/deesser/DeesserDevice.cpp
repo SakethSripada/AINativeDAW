@@ -102,6 +102,8 @@ void DeesserDevice::reset()
     toneShare = nextToneShare = 0;
     phase = 0;
     shownShare.store (-60, std::memory_order_relaxed);
+    untilTonesShown = 0;
+    for (auto& t : shownTones) t = 0;
 }
 
 void DeesserDevice::setParameter (std::size_t index, float value)
@@ -273,6 +275,12 @@ void DeesserDevice::processChunk (EffectFrame::Chunk& chunk)
         const float low = values[Parameters::low], high = std::max (values[Parameters::high], low * Parameters::narrowest);
         const double share = (double) modeShares[Parameters::spectral].targetValue();
         most = (1.0 - share) * most + nextToneShare * (double) tones.mostReductionBetween (low, high);
+
+        if ((untilTonesShown -= chunk.numSamples) <= 0)
+        {
+            untilTonesShown = showTonesEvery;
+            for (std::size_t i = 0; i < numTones; ++i) shownTones[i].store ((float) nextToneShare * tones.reductionAt (toneHz (i)), std::memory_order_relaxed);
+        }
     }
 
     reduction.update ((float) most, chunk.numSamples);

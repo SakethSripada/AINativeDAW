@@ -1,10 +1,12 @@
 #include "FaceBench.h"
 #include "dsp/devices/convolution/ConvolutionDevice.h"
 #include "ui/devices/displays/AmpRig.h"
+#include "ui/devices/displays/DeesserCurve.h"
 #include "ui/devices/displays/GrainStream.h"
 #include "ui/devices/displays/NeedleMeter.h"
 #include "ui/devices/displays/ResonancePicture.h"
 #include "ui/devices/displays/ResponsePicture.h"
+#include "ui/devices/displays/Ring.h"
 #include "ui/devices/displays/StepRows.h"
 #include "ui/devices/displays/TapeMachine.h"
 #include <catch2/catch_approx.hpp>
@@ -248,4 +250,27 @@ TEST_CASE ("a device seen in two places sends its drawings to both", "[ui][devic
     b.playTone (0.5f, 40, [&] { docked.body()->refresh(); });
     CHECK (inWindow.numGrains() > 3);
     CHECK (inChain.numGrains() == inWindow.numGrains());
+}
+
+TEST_CASE ("the spectral de-esser shows the tones that it takes out", "[ui][devices][faces][deesser]")
+{
+    FaceBench b ("deesser");
+    b.run ("device.set(1, mode='Spectral', threshold='-24 dB', range='12 dB', low='4 kHz')");
+    auto& curve = b.display<DeesserCurve>();
+    CHECK (curve.mostOfTones() == 0.0f);
+    b.prepare();
+    b.transport.play();
+    b.playTone (0.5f, 100, {}, 0.9f);                                // almost 7 kHz
+    CHECK (curve.mostOfTones() > 2.0f);
+}
+
+TEST_CASE ("a history keeps its newest part when its size changes", "[ui][devices][faces]")
+{
+    std::vector<int> ring { 4, 5, 1, 2, 3 };
+    std::size_t next = 2;                                           // the oldest is 1
+    keepNewest (ring, next, 3);
+    CHECK (ring == std::vector<int> { 3, 4, 5 });
+    keepNewest (ring, next, 5);
+    CHECK (ring == std::vector<int> { 0, 0, 3, 4, 5 });
+    CHECK (next == 0);
 }

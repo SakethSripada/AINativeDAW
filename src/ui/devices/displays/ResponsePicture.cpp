@@ -200,17 +200,17 @@ void ResponsePicture::draw (juce::Graphics& g)
         }
     }
 
-    const auto line = juce::Rectangle<int> (10, juce::roundToInt (bottom()) - 19, getWidth() - 100, 14);
-    if (file.isWrong())
+    if (outline == nullptr)
     {
-        g.setColour (color::meterMid);
-        drawText (g, "A built-in space plays: " + file.text(), TextStyle::small, line);
+        g.setColour (color::text2);
+        drawText (g, "The space is being worked out", TextStyle::body, getLocalBounds().withHeight (juce::roundToInt (bottom())), juce::Justification::centred);
     }
-    else if (file.isUsed() || hasLabels)
-    {
-        g.setColour (file.isUsed() ? color::text : color::text3);
-        drawText (g, file.isUsed() ? file.text() : juce::String ("Drop a recording of a space here to use your own"), TextStyle::small, line);
-    }
+
+    // On the right, where the tail has faded.
+    if (! file.isWrong() && ! file.isUsed()) return;
+    g.setColour (file.isWrong() ? color::meterMid : color::text);
+    drawText (g, file.isWrong() ? "A built-in space plays: " + file.text() : file.text(), TextStyle::small,
+              getLocalBounds().withTrimmedLeft (getWidth() / 3).withTrimmedRight (hasLabels ? 78 : 10).withY (juce::roundToInt (bottom()) - 34).withHeight (14), juce::Justification::centredRight);
 }
 
 void ResponsePicture::filesDropped (const juce::StringArray& files, int, int)
