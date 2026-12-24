@@ -13,7 +13,7 @@ It is built on [JUCE](https://github.com/juce-framework/JUCE) and
 See [docs/architecture.md](docs/architecture.md) for how it fits together,
 [docs/devices.md](docs/devices.md) for the instruments and effects, and
 [docs/roadmap.md](docs/roadmap.md) for what is planned. Recorded instruments need
-[sound packs](docs/sounds.md), which are built separately.
+[sound packs](docs/sounds.md), which are not in this repository.
 
 ## Building
 
@@ -25,6 +25,9 @@ cmake -S . -B build -G Ninja
 cmake --build build
 ctest --test-dir build --output-on-failure
 ```
+
+`-DDAW_SOUND_ARCHIVE=<file>` puts the [sound packs](docs/sounds.md) into the program.
+`DAW_MAC_PAINT_PARTS` (on) paints each changed part of a macOS window by itself; turn it off to compare.
 
 The program is `build/src/app/AINativeDAW_artefacts/Release/AINativeDAW`, or in the folder of
 the build type you chose.

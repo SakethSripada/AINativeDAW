@@ -53,6 +53,13 @@ one open while writing the same feature.
 Four spaces, braces on their own line, a space before call parentheses: `foo (bar)`.
 Types are `PascalCase`; functions and variables are `camelCase`. Names are written out.
 
+**Spelling** is American everywhere: texts, comments, names in code, files and docs.
+`python3 tools/spelling/american.py` changes what isn't, and the test `american_spelling` fails if
+something is left. The words are in `tools/spelling/american.txt`. A name that JUCE or the engine chose
+goes under `[theirs]` there; a word the test asks about goes under `[words]`, or under `[american]` if it
+is fine. Where code has to name an old spelling itself, it writes `formerly ("...")`, which the script
+leaves alone.
+
 Commit messages have an imperative subject under 72 characters and a body that says why.
 
 ## Working on instruments and effects

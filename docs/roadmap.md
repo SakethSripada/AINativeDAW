@@ -48,7 +48,8 @@ that can be used.
 - [x] Changes of tempo and meter
 - [ ] Warp markers on the waveform, bars of three beats, and stretching for drums and voice
 - [ ] Pitch correction, harmonies and vocoder
-- [ ] Choosing between takes, freeze and bounce, and MIDI controller mapping
+- [x] Recording in takes, and choosing between them
+- [ ] Freeze and bounce, and MIDI controller mapping
 - [ ] Synth: a third oscillator, sample and grain oscillators, analog filters
 - [x] Bit reduction and frequency shifting
 - [ ] Convolution, shimmer and tape wear
