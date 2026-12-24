@@ -1,4 +1,5 @@
 #include "GainCell.h"
+#include <array>
 
 namespace daw::dsp
 {
