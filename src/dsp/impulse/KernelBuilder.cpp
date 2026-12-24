@@ -49,7 +49,7 @@ private:
                 const std::scoped_lock hold (mutex);
                 list = states;
             }
-            for (auto& s : list) if (! isStopping) s->build();
+            for (auto& s : list) if (! isStopping && s->build() && s->isOutdated()) ask();       // each has its turn, however often one changes
         }
     }
 };
@@ -75,9 +75,6 @@ KernelBuilder::~KernelBuilder()
         const std::scoped_lock hold (state->mutex);
         state->convolver = nullptr;
     }
-
-    // Nothing goes on working for a device that is gone.
-    const std::scoped_lock wait (state->building);
 }
 
 void KernelBuilder::ask()
@@ -89,7 +86,7 @@ void KernelBuilder::prepare (double sampleRate, bool isOffline)
 {
     state->isOffline = isOffline;
     if (state->rate.exchange (sampleRate) != sampleRate) ++state->version;
-    state->build();
+    (void) buildNow();
 }
 
 void KernelBuilder::want (const Wish& values)
@@ -114,7 +111,12 @@ void KernelBuilder::setOwn (ImpulsePtr impulse)
     ask();
 }
 
-bool KernelBuilder::buildNow()          { return state->build(); }
+bool KernelBuilder::buildNow()
+{
+    bool hasBuilt = false;
+    while (state->build()) hasBuilt = true;
+    return hasBuilt;
+}
 
 std::shared_ptr<const ImpulseOutline> KernelBuilder::outline() const
 {
@@ -127,7 +129,6 @@ bool KernelBuilder::State::build()
     const std::scoped_lock busy (building);
     if (! isOutdated()) return false;
 
-    while (isOutdated())
     {
         const unsigned now = version;
         Wish wish;

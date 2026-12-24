@@ -8,7 +8,7 @@ ConvolutionKernel::ConvolutionKernel (std::span<const float> left, std::span<con
 {
 }
 
-ConvolutionKernel::ConvolutionKernel (const std::array<std::span<const float>, numPaths>& responses)
+ConvolutionKernel::ConvolutionKernel (const std::array<std::span<const float>, numPaths>& responses, int longestResponse) : longest (longestResponse)
 {
     for (const auto& r : responses)
         length = std::max (length, (int) r.size());

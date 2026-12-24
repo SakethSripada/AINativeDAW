@@ -12,11 +12,12 @@ constexpr double lowHz = 250, highHz = 4000;
 /** Reads the audio `ratio` times as slowly. What wouldn't fit under half the new rate is left out. */
 std::vector<float> stretched (const std::vector<float>& input, double ratio, std::size_t longest)
 {
+    if (input.empty()) return {};
     if (ratio == 1.0) return { input.begin(), input.begin() + (std::ptrdiff_t) std::min (longest, input.size()) };
 
     const auto& table = SincTable::shared();
     const double cutoff = std::min (1.0, ratio), reach = 16 / cutoff;
-    std::vector<float> output (std::min (longest, (std::size_t) ((double) input.size() * ratio)));
+    std::vector<float> output (std::min (longest, std::max<std::size_t> (1, (std::size_t) ((double) input.size() * ratio))));
 
     for (std::size_t i = 0; i < output.size(); ++i)
     {
@@ -46,38 +47,69 @@ std::vector<float> lowsOf (const std::vector<float>& input, double hz, double sa
     return output;
 }
 
-/** How a sound dies away: the time it takes to fall by 60 dB, and when it reaches the noise under it. */
-struct Fall { double seconds, floor; };
-
-Fall fallOf (const std::array<std::vector<float>, 4>& paths, double sampleRate)
+/** The energy of a band in stretches of 10 ms, all paths together. */
+std::vector<double> energiesOf (const std::array<std::vector<float>, 4>& paths, std::size_t step)
 {
-    const auto step = (std::size_t) (0.01 * sampleRate);
     std::size_t longest = 0;
     for (auto& p : paths) longest = std::max (longest, p.size());
     std::vector<double> energy (longest / step + 1);
     for (auto& p : paths) for (std::size_t i = 0; i < p.size(); ++i) energy[i / step] += (double) p[i] * p[i];
+    return energy;
+}
 
-    const auto loudest = (std::size_t) (std::max_element (energy.begin(), energy.end()) - energy.begin()), last = energy.size() - 1;
+/** How a sound dies away: where it is loudest, where it reaches the noise under it, and how many stretches
+    it takes to fall by 60 dB. */
+struct Fall { std::size_t loudest = 0, floor = 0; double steps = 1; };
+
+Fall fallOf (const std::vector<double>& energy)
+{
+    Fall fall;
+    const auto last = energy.size() - 1;
+    fall.loudest = (std::size_t) (std::max_element (energy.begin(), energy.end()) - energy.begin());
     double noise = 0;
     const auto numQuiet = std::max<std::size_t> (1, energy.size() / 10);
     for (std::size_t i = last + 1 - numQuiet; i <= last; ++i) noise += energy[i] / (double) numQuiet;
 
-    auto floor = last;
-    while (floor > loudest + 1 && energy[floor] < 10 * noise) --floor;
+    fall.floor = last;
+    while (fall.floor > fall.loudest + 1 && energy[fall.floor] < 10 * noise) --fall.floor;
 
     // The energy that is still to come falls as steadily as the sound itself, without its ups and downs.
     double left = 0;
-    std::vector<double> remaining (floor + 1);
-    for (auto i = floor + 1; i-- > loudest;) remaining[i] = left += energy[i];
+    std::vector<double> remaining (fall.floor + 1);
+    for (auto i = fall.floor + 1; i-- > fall.loudest;) remaining[i] = left += energy[i];
+    const auto decibels = [&] (std::size_t i) { return 10 * std::log10 (std::max (1.0e-30, remaining[i] / remaining[fall.loudest])); };
     const auto when = [&] (double db)
     {
-        auto i = loudest;
-        while (i < floor && remaining[i] > remaining[loudest] * std::pow (10.0, db * 0.1)) ++i;
-        return (double) i;
+        auto i = fall.loudest;
+        while (i < fall.floor && decibels (i) > db) ++i;
+        return i;
     };
 
-    const double steps = std::max (1.0, when (-25) - when (-5));
-    return { std::max (0.03, 3 * steps * (double) step / sampleRate), (double) (floor * step) / sampleRate };
+    // A loud beginning falls faster than the room behind it. The slower of the two is what there is to change.
+    const auto start = when (-5), middle = when (-25), late = std::max (start, fall.loudest + (fall.floor - fall.loudest) * 4 / 5);
+    const double early = 3.0 * (double) (middle - start), whole = late > start ? 60.0 * (double) (late - start) / std::max (1.0, decibels (start) - decibels (late)) : 0;
+    fall.steps = std::max ({ 3.0, early, whole });
+    return fall;
+}
+
+/** What to multiply each stretch with so that the sound takes `decay` times as long to die. */
+std::vector<double> gainsFor (const std::vector<double>& energy, const Fall& fall, double decay)
+{
+    std::vector<double> gains (energy.size() + 1, 1.0);
+    const double perStep = -3 / fall.steps, change = perStep * (1 / decay - 1);
+
+    for (std::size_t i = 0; i < gains.size(); ++i)
+    {
+        // A longer decay lifts what is there. Under the noise of a recording there is nothing to lift, so from there on it only falls.
+        const auto lifted = decay > 1 ? std::min (i, fall.floor) : i, after = i - lifted;
+        gains[i] = std::pow (10.0, change * (double) lifted + perStep / decay * (double) after);
+
+        // However uneven the sound is, nothing gets louder than an even fall from its loudest place.
+        if (decay > 1 && i < energy.size() && i > fall.loudest && energy[i] > 0)
+            gains[i] = std::min (gains[i], std::max (1.0, std::sqrt (energy[fall.loudest] / energy[i]) * std::pow (10.0, perStep / decay * (double) (i - fall.loudest))));
+    }
+
+    return gains;
 }
 
 /** The mean square of what comes out for noise with as much energy in each octave as in the next, compared with what went in. */
@@ -149,12 +181,7 @@ void ImpulseShaper::split()
         }
     }
 
-    for (std::size_t b = 0; b < numBands; ++b)
-    {
-        const auto fall = fallOf (bands[b], rate);
-        decaySeconds[b] = fall.seconds;
-        floorSeconds[b] = fall.floor;
-    }
+    for (std::size_t b = 0; b < numBands; ++b) energies[b] = energiesOf (bands[b], stepSize());
 }
 
 ShapedImpulse ImpulseShaper::shape (const ImpulsePtr& wanted, const ImpulseShape& s, double sampleRate, double mostSeconds)
@@ -167,21 +194,19 @@ ShapedImpulse ImpulseShaper::shape (const ImpulsePtr& wanted, const ImpulseShape
     if (const std::array decays { s.decay * s.lowDecay, s.decay, s.decay * s.highDecay }; decays != std::array { 1.0, 1.0, 1.0 })
     {
         split();
-        for (std::size_t p = 0; p < numPaths; ++p)
+        const auto step = stepSize();
+        for (std::size_t p = 0; p < numPaths; ++p) result[p].assign (loaded[p].size(), 0.0f);
+
+        for (std::size_t b = 0; b < numBands; ++b)
         {
-            result[p].assign (loaded[p].size(), 0.0f);
-            for (std::size_t b = 0; b < numBands; ++b)
-            {
-                // A longer decay lifts what is there. Under the noise of a recording there is nothing to lift, so from there on it only falls.
-                const double perSample = -3 / (decaySeconds[b] * rate), change = std::pow (10.0, perSample * (1 / decays[b] - 1)), after = std::pow (10.0, perSample / decays[b]);
-                const auto floor = decays[b] > 1 ? (std::size_t) (floorSeconds[b] * rate) : loaded[p].size();
-                double gain = 1;
+            const auto gains = gainsFor (energies[b], fallOf (energies[b]), decays[b]);
+            for (std::size_t p = 0; p < numPaths; ++p)
                 for (std::size_t i = 0; i < loaded[p].size(); ++i)
                 {
-                    result[p][i] += bands[b][p][i] * (float) gain;
-                    gain *= i < floor ? change : after;
+                    const auto at = i / step;
+                    const double along = (double) (i - at * step) / (double) step;
+                    result[p][i] += bands[b][p][i] * (float) (gains[at] + along * (gains[at + 1] - gains[at]));
                 }
-            }
         }
     }
     else for (std::size_t p = 0; p < numPaths; ++p) result[p] = loaded[p];
@@ -212,6 +237,6 @@ ShapedImpulse ImpulseShaper::shape (const ImpulsePtr& wanted, const ImpulseShape
     for (auto& path : result) for (auto& x : path) x *= gain;
 
     const std::array<std::span<const float>, 4> spans { result[0], result[1], result[2], result[3] };
-    return { std::make_shared<ConvolutionKernel> (spans), outlineOf (result, length, whole, rate) };
+    return { std::make_shared<ConvolutionKernel> (spans, (int) (mostSeconds * rate)), outlineOf (result, length, whole, rate) };
 }
 }

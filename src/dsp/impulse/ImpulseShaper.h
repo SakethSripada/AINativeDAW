@@ -54,6 +54,8 @@ private:
     double loadedSize = 0, rate = 0;
     Paths loaded;
     std::array<Paths, numBands> bands;                  // empty until they are needed
-    std::array<double, numBands> decaySeconds {}, floorSeconds {};
+    std::array<std::vector<double>, numBands> energies;     // of each band, over time
+
+    std::size_t stepSize() const                        { return (std::size_t) (0.01 * rate); }
 };
 }

@@ -188,16 +188,27 @@ void checkRandomSettings (const Factory& create)
     }
 }
 
+/** Processor time, as other programs may be running, and of this thread alone where the system tells. */
+double processorSeconds()
+{
+   #if defined (CLOCK_THREAD_CPUTIME_ID)
+    timespec now {};
+    clock_gettime (CLOCK_THREAD_CPUTIME_ID, &now);
+    return (double) now.tv_sec + (double) now.tv_nsec * 1.0e-9;
+   #else
+    return (double) std::clock() / CLOCKS_PER_SEC;
+   #endif
+}
+
 /** Runs without flush-to-zero, so a device that lets its state decay into denormals shows up. */
 void checkSilenceCost (const Factory& create)
 {
     auto device = prepared (create);
     const auto time = [&] (Stereo audio, std::span<const NoteEvent> events)
     {
-        // Processor time, as other programs may be running.
-        const auto start = std::clock();
+        const double start = processorSeconds();
         run (*device, audio, 512, events);
-        return (double) (std::clock() - start) / CLOCKS_PER_SEC;
+        return processorSeconds() - start;
     };
 
     const auto input = typicalInput (*device, 48000, 1.0);

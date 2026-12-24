@@ -19,7 +19,7 @@ void ImpulseDisplay::refresh()
     if (const auto* builtIn = device.builtIn(); builtIn != nullptr && reverb != nullptr)
     {
         const auto error = toJuce (builtIn->dataError (0)), path = toJuce (builtIn->dataText (0));
-        const auto text = error.isNotEmpty() ? error : path.fromLastOccurrenceOf (juce::File::getSeparatorString(), false, false);
+        const auto text = error.isNotEmpty() ? "Built-in space plays: " + error : path.fromLastOccurrenceOf (juce::File::getSeparatorString(), false, false);
         isWrong = error.isNotEmpty();
         if (std::exchange (caption, text) != text) repaint();
     }
@@ -47,6 +47,7 @@ std::vector<DeviceDisplay::Handle> ImpulseDisplay::handles() const
 
     std::vector<Handle> result { { "Length", { xOf (start + whole * length), 0.0f }, { "length", [=] (float x) { return 100.0 * (x * perPixel - start) / whole; } }, {}, true },
                                  { "Attack", { xOf (start + value ("attack") * 0.001), 6.0f }, { "attack", [=] (float x) { return (x * perPixel - start) * 1000.0; } }, {} } };
+    if (device.isOn ("reverse")) result.pop_back();        // it softens the end then
     if (! device.isOn ("predelaySync"))
         result.push_back ({ "Predelay", { xOf (start), bottom() - 6.0f }, { "predelay", [=] (float x) { return x * perPixel * 1000.0; } }, {} });
     return result;
@@ -99,7 +100,7 @@ void ImpulseDisplay::draw (juce::Graphics& g)
     drawText (g, "Right", TextStyle::small, { getWidth() - 40, juce::roundToInt (bottom()) - 18, 36, 14 }, juce::Justification::centredRight);
 
     g.setColour (isWrong ? color::meterMid : hasFile() ? color::text : color::text3);
-    drawText (g, hasFile() ? caption : juce::String ("Drop an impulse file here to use your own"), TextStyle::small, { 60, juce::roundToInt (bottom()) - 18, getWidth() - 110, 14 }, juce::Justification::centredRight);
+    drawText (g, caption.isNotEmpty() ? caption : juce::String ("Drop an impulse file here to use your own"), TextStyle::small, { 60, juce::roundToInt (bottom()) - 18, getWidth() - 110, 14 }, juce::Justification::centredRight);
 }
 
 void ImpulseDisplay::showMenu()
@@ -113,7 +114,7 @@ void ImpulseDisplay::showMenu()
             if (const auto chosen = c.getResult(); chosen != juce::File()) device.setProperty ("file", chosen.getFullPathName());
         });
     });
-    menu.addItem ("Back to built-in spaces", hasFile(), false, [this] { device.setProperty ("file", "none"); });
+    menu.addItem ("Back to built-in spaces", caption.isNotEmpty(), false, [this] { device.setProperty ("file", "none"); });
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24).withDeletionCheck (*this));
 }
 

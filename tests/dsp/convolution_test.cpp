@@ -189,6 +189,73 @@ TEST_CASE ("the decay of a room follows its settings", "[dsp][convolution]")
     CHECK (time ({ { "size", 200 } }, 500) == Approx (middle * 2).epsilon (0.15));
 }
 
+TEST_CASE ("a longer decay never makes a response swell", "[dsp][convolution]")
+{
+    const auto check = [] (const ImpulsePtr& impulse, std::string_view name)
+    {
+        ImpulseShaper shaper;
+        for (const ImpulseShape shape : { ImpulseShape { 1, 2, 1, 1 }, ImpulseShape { 1, 2, 2, 2 }, ImpulseShape { 2, 2, 2, 2 }, ImpulseShape { 0.5, 1.2, 1, 2 } })
+        {
+            const auto before = shaper.shape (impulse, { shape.size }, 48000).outline, after = shaper.shape (impulse, shape, 48000).outline;
+            const auto latest = [] (const ImpulseOutline& o)
+            {
+                float early = -200, late = -200;
+                for (auto& side : o.levels) for (std::size_t i = 0; i < side.size(); ++i) (i < side.size() / 3 ? early : late) = std::max (i < side.size() / 3 ? early : late, side[i]);
+                return late - early;
+            };
+            INFO (name << ", decay " << shape.decay << ", highs " << shape.highDecay << ", size " << shape.size << ": " << latest (*after) << " dB, " << latest (*before) << " before");
+            CHECK (std::isfinite (latest (*after)));
+            CHECK (after->seconds > 0.004);
+            CHECK (latest (*after) < std::max (0.0f, latest (*before)) + 3);
+        }
+    };
+
+    for (std::size_t i = 0; i < SpaceLibrary::names.size(); ++i) check (SpaceLibrary::shared().space ((int) i), SpaceLibrary::names[i]);
+
+    // A loud click in front of a quiet room, as a microphone close to the speaker records it.
+    for (float level : { 0.0005f, 0.005f })
+    {
+        ImpulseAudio audio { { noise (level, 120000).left } };
+        for (std::size_t i = 0; i < 120000; ++i) audio.channels[0][i] *= (float) std::pow (10.0, -3 * (double) i / 120000);
+        audio.channels[0][0] = 1;
+        std::string error;
+        check (impulseFromAudio (audio, error), "a close click");
+    }
+}
+
+TEST_CASE ("a response for a million taps is the same in larger partitions", "[dsp][convolution]")
+{
+    const auto left = noise (0.01f, 60000).left;
+    const std::array<std::span<const float>, 4> paths { left, left, {}, {} };
+    auto one = noise (0.3f, 96000), other = one;
+
+    for (auto [audio, longest] : { std::pair { &one, 60000 }, { &other, 1000000 } })
+    {
+        StagedConvolver convolver;
+        convolver.prepare (longest);
+        convolver.setKernel (std::make_shared<ConvolutionKernel> (paths, longest));
+        convolver.reset();
+        for (std::size_t i = 0; i < audio->size(); i += 480) convolver.process (audio->left.data() + i, audio->right.data() + i, 480);
+    }
+    CHECK (differenceDb (one, other) < -90);
+}
+
+TEST_CASE ("a space that keeps changing leaves time for the others", "[dsp][convolution]")
+{
+    auto busy = prepared (withDefaults (ConvolutionDevice::create, { { "space", concertHall } }));
+    ConvolutionDevice other;
+    other.prepare ({ 48000, 512 });
+    const auto before = other.outline();
+    set (other, "space", telephone);
+
+    for (int i = 0; i < 400 && other.outline() == before; ++i)
+    {
+        set (*busy, "size", 60.0f + (float) (i % 100));
+        std::this_thread::sleep_for (std::chrono::milliseconds (10));
+    }
+    CHECK (other.outline() != before);
+}
+
 TEST_CASE ("size, attack, length and reverse shape the response", "[dsp][convolution]")
 {
     const auto levelIn = [] (const Stereo& s, double from, double to) { return decibelsOf (std::span (s.left).subspan ((std::size_t) (from * 48000), (std::size_t) ((to - from) * 48000))); };
@@ -282,4 +349,13 @@ TEST_CASE ("the longest space takes a small part of a core", "[dsp][convolution]
     const double cost = cpuPercent (*prepared (withDefaults (ConvolutionDevice::create, { { "space", 9 } })));
     INFO (cost << " %");
     CHECK (cost < 6);
+
+    // At 192 kHz there is four times the sound for a response that is four times as long.
+    auto fast = prepared (withDefaults (ConvolutionDevice::create, { { "space", 9 } }), { 192000, 512 });
+    auto audio = noise (0.2f, 192000);
+    const auto start = std::chrono::steady_clock::now();
+    run (*fast, audio, 512);
+    const double seconds = std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count();
+    INFO (seconds * 100 << " % at 192 kHz");
+    CHECK (seconds < 0.8);                      // about 0.3 when nothing else runs
 }

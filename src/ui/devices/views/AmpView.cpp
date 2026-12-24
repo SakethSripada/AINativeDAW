@@ -10,7 +10,7 @@ void AmpTone::refresh()
     if (const auto* builtIn = device.builtIn(); builtIn != nullptr && builtIn->processor() != nullptr)
     {
         const auto error = toJuce (builtIn->dataError (0)), path = toJuce (builtIn->dataText (0));
-        const auto text = error.isNotEmpty() ? error : path.fromLastOccurrenceOf (juce::File::getSeparatorString(), false, false);
+        const auto text = error.isNotEmpty() ? "Built-in cabinet plays: " + error : path.fromLastOccurrenceOf (juce::File::getSeparatorString(), false, false);
         isWrong = error.isNotEmpty();
         if (std::exchange (caption, text) != text) repaint();
     }
@@ -50,7 +50,7 @@ void AmpTone::draw (juce::Graphics& g)
     g.setColour (color::text2);
     drawText (g, hasCabinet ? "Tone with cabinet" : "Tone of the amplifier", TextStyle::small, { 6, 4, 120, 14 });
     g.setColour (isWrong ? color::meterMid : hasFile() ? color::text : color::text3);
-    drawText (g, hasFile() ? caption : juce::String ("Drop a cabinet file here"), TextStyle::small, getLocalBounds().withTrimmedLeft (128).reduced (6, 4).withHeight (14), juce::Justification::centredRight);
+    drawText (g, caption.isNotEmpty() ? caption : juce::String ("Drop a cabinet file here"), TextStyle::small, getLocalBounds().withTrimmedLeft (128).reduced (6, 4).withHeight (14), juce::Justification::centredRight);
 }
 
 void AmpTone::showMenu()
@@ -64,7 +64,7 @@ void AmpTone::showMenu()
             if (const auto chosen = c.getResult(); chosen != juce::File()) device.setProperty ("file", chosen.getFullPathName());
         });
     });
-    menu.addItem ("Back to built-in cabinets", hasFile(), false, [this] { device.setProperty ("file", "none"); });
+    menu.addItem ("Back to built-in cabinets", caption.isNotEmpty(), false, [this] { device.setProperty ("file", "none"); });
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24).withDeletionCheck (*this));
 }
 

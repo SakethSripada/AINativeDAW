@@ -121,19 +121,21 @@ right, right to left, right to right). At most 10 seconds are used. Drop it on t
 response as it is heard, one ear above the middle and the other below.
 
 - Size stretches the response, so half the size is half as long and an octave brighter. Decay changes how fast
-  it falls and leaves its start alone. Where a recording ends in noise, a longer decay doesn't lift the noise.
+  it falls and leaves its start alone. Where a recording ends in noise, a longer decay doesn't lift the noise,
+  and nothing is lifted above an even fall from the loudest place.
 - `ImpulseShaper` gives every response the same loudness, measured with noise that has as much energy in each
   octave, so spaces can be compared at one setting of Mix.
 - What changes the response itself (Space, Size, the decays, Attack, Length, Reverse) is worked out again on a
-  worker and fades in within a tenth of a second or so. An export waits for it, so it always sounds the same.
+  worker and fades in when it is ready: at once for a small room, half a second later for a cathedral at a
+  high sample rate. An export waits for it, so it always sounds the same.
 - Drift makes the space up to 5 ms late, because it moves around a delay.
 
 ## Shimmer
 
 Part of the Reverb. The tail is moved in pitch and goes through the reverb again, so each round is higher than
 the one before. The reverb knows how much power its tail makes of steady sound (`Space::tailPower`) and turns
-each round down by that: at 100 % a round comes back with 80 % of the power it left with, at any decay, and
-nothing can run away. The dashed line in the drawing shows how long the tail lasts at most.
+each round down by that: at 100 % a round comes back with at most 80 % of the power it left with, at any decay
+and size, and nothing can run away. The dashed line in the drawing shows how long the tail lasts at most.
 
 ## Tape
 

@@ -16,7 +16,7 @@ public:
     void refresh() override;
     void paintOverChildren (juce::Graphics&) override;
 
-    bool hasFile() const                                    { return caption.isNotEmpty(); }
+    bool hasFile() const                                    { return caption.isNotEmpty() && ! isWrong; }
     void showMenu();
 
     bool isInterestedInFileDrag (const juce::StringArray&) override;

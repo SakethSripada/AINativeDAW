@@ -1,4 +1,5 @@
 #include "Impulse.h"
+#include "dsp/core/Math.h"
 #include <future>
 
 namespace daw::dsp
@@ -22,7 +23,7 @@ ImpulsePtr impulseFromAudio (const ImpulseAudio& audio, std::string& error)
     for (auto& c : channels)
         for (const float x : c)
         {
-            if (! std::isfinite (x)) return refuse ("it is damaged");
+            if (! isUsable (x)) return refuse ("it is damaged");
             peak = std::max (peak, std::abs (x));
         }
     if (peak < 1.0e-5f) return refuse ("it is silent");
