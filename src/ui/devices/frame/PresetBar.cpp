@@ -3,6 +3,7 @@
 #include "commands/SoundUse.h"
 #include "commands/TrackSound.h"
 #include "library/Catalog.h"
+#include "library/Presets.h"
 #include "ui/devices/DeviceActions.h"
 #include "ui/devices/ParameterText.h"
 #include "ui/support/WindowServices.h"
