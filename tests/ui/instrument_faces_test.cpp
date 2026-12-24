@@ -108,7 +108,8 @@ TEST_CASE ("only what a frame marks has to be painted", "[ui][devices][faces]")
 {
     // With the settings that make things move furthest.
     const std::vector<std::pair<std::string, std::string>> cases { { "epiano", "d1.hardness = 0" }, { "epiano", "d1.model = 'Reed'\nd1.hardness = 100" }, { "mallet", "d1.hardness = 0" }, { "mallet", "d1.model = 'Vibraphone'\nd1.hardness = 100" },
-        { "mallet", "d1.model = 'Kalimba'\nd1.position = 100" }, { "mallet", "d1.model = 'Church Bell'\nd1.position = 100" }, { "mallet", "d1.model = 'Harp'" }, { "mallet", "d1.model = 'Steel Drum'" }, { "kit", "" }, { "fm", "" }, { "organ", "" }, { "rotary", "" } };
+        { "mallet", "d1.model = 'Kalimba'\nd1.position = 100" }, { "mallet", "d1.model = 'Church Bell'\nd1.position = 100" }, { "mallet", "d1.model = 'Harp'" }, { "mallet", "d1.model = 'Steel Drum'" }, { "kit", "" }, { "fm", "" }, { "organ", "" }, { "rotary", "" },
+        { "wavetable", "device.connect(d1, 'Envelope 2', 'osc1.position', 80%)\nd1.filter1.on = on\ndevice.connect(d1, 'Envelope 2', 'filter1.cutoff', 3oct)" }, { "bass808", "d1.punch = 48" }, { "drum", "" }, { "sampler", "" }, { "instrument", "" } };
     for (auto& [type, settings] : cases)
     {
         INFO (type << " " << settings);

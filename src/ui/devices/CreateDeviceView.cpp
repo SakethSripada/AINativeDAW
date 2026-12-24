@@ -10,6 +10,7 @@
 #include "ui/devices/faces/EpianoFace.h"
 #include "ui/devices/faces/FmFace.h"
 #include "ui/devices/faces/GrainDelayFace.h"
+#include "ui/devices/faces/InstrumentFace.h"
 #include "ui/devices/faces/KitFace.h"
 #include "ui/devices/faces/MalletFace.h"
 #include "ui/devices/faces/OrganFace.h"
@@ -20,7 +21,6 @@
 #include "ui/devices/faces/TapeFace.h"
 #include "ui/devices/faces/WavetableFace.h"
 #include "ui/devices/plugins/PluginView.h"
-#include "ui/devices/sampled/InstrumentView.h"
 #include "ui/devices/views/CrushView.h"
 #include "ui/devices/views/DelayView.h"
 #include "ui/devices/views/DynamicsViews.h"
@@ -48,7 +48,7 @@ std::unique_ptr<DeviceView> createDeviceView (Workspace& workspace, const Device
     const auto type = item.type;
     if (type == "eq") return std::make_unique<EqView> (std::move (device));
     if (type == "sampler") return std::make_unique<SamplerFace> (std::move (device));
-    if (type == "instrument") return std::make_unique<InstrumentView> (std::move (device));
+    if (type == "instrument") return std::make_unique<InstrumentFace> (std::move (device));
     if (type == "bass808") return std::make_unique<Bass808Face> (std::move (device));
     if (type == "compressor") return std::make_unique<CompressorFace> (std::move (device));
     if (type == "character") return std::make_unique<CharacterFace> (std::move (device));

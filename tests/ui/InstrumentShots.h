@@ -13,7 +13,7 @@
 /** Pictures and times of the faces of devices, quiet and with a chord. */
 namespace daw::test
 {
-inline constexpr std::array instrumentFaces { "fm", "epiano", "mallet", "organ", "kit", "rotary" };
+inline constexpr std::array instrumentFaces { "wavetable", "bass808", "drum", "sampler", "instrument", "fm", "epiano", "mallet", "organ", "kit", "rotary" };
 
 /** What has reached the device, as if the audio thread had just handed it over. */
 inline void playNotes (ui::ShownDevice& device, std::initializer_list<int> keys, float velocity = 0.9f)
