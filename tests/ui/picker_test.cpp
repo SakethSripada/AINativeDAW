@@ -145,6 +145,17 @@ TEST_CASE ("a search goes through all kinds but offers nothing that can't be add
     CHECK (effects.sounds().chosen()->id() == "reverb");
 }
 
+TEST_CASE ("closing the project under the open picker does no harm", "[ui][picker]")
+{
+    LibraryFixture f;
+    auto& picker = f.pick ({ .what = What::sound });
+    picker.sounds().hear();
+    CHECK (f.player.isPlaying());
+    f.makeView();
+    CHECK (f.view->picker() == nullptr);
+    CHECK (f.pick ({ .what = What::sound }).sounds().chosen() != nullptr);
+}
+
 TEST_CASE ("a click beside the picker closes it, and it stays within every window", "[ui][picker]")
 {
     LibraryFixture f;

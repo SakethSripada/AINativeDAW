@@ -291,16 +291,3 @@ TEST_CASE ("duplicating what a clip plays puts the copy behind it, in one step",
     CHECK (f.scene().clipList()[1].pattern != f.scene().clipList()[0].pattern);
     CHECK (f.target().clip == f.scene().clipList()[1].number);
 }
-
-TEST_CASE ("closing the project under the open picker does no harm", "[ui][open]")
-{
-    int numStopped = 0;
-    std::unique_ptr<PresetPicker> picker;
-    {
-        Opened f ("track.add('A')");
-        f.state().onAudition = [&] (const presets::Preset*) { ++numStopped; };
-        picker = std::make_unique<PresetPicker> (f.state(), 0);
-    }
-    picker.reset();
-    CHECK (numStopped == 0);
-}
