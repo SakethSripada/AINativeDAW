@@ -215,24 +215,44 @@ Result<DeviceRef> PresetUse::run (Transaction& t, const Args& a)
     if (! playsNotes (preset)) return Error { "'" + preset.name + "' is for an effect; use device.add(" + Ref (a.track).toString() + ", '" + preset.device + "', preset='" + preset.name + "')" };
     if (const auto missing = missingSound (preset); ! missing.empty()) return Error { "the preset '" + preset.name + "' can't be used: " + missing };
 
-    // An instrument of the same kind stays, with what was automated and set around it.
-    std::optional<DeviceRef> kept;
+    // The preset takes the place of one instrument. Others were added to play along with it.
+    auto instruments = t.project.devicesOn (a.track);
+    std::erase_if (instruments, [] (auto* d) { return ! d->isSynth(); });
+    auto* old = instruments.empty() ? nullptr : instruments.front();
 
-    for (auto* old : t.project.devicesOn (a.track))
+    if (a.instead)
     {
-        if (! old->isSynth()) continue;
+        const auto chosen = std::ranges::find (instruments, a.instead->number, [] (auto* d) { return Project::numberOf (d->state); });
+        if (chosen == instruments.end()) return Error { Ref (*a.instead).toString() + " is not an instrument on " + Ref (a.track).toString() };
+        old = *chosen;
+    }
+
+    std::string others;
+    for (auto* d : instruments) if (d != old) others += (others.empty() ? "" : ", ") + Ref (refOf (*d)).toString();
+    if (! others.empty()) t.notice (Ref (a.track).toString() + " still plays " + others + " too");
+
+    std::optional<DeviceRef> kept;
+    std::optional<int> place;
+
+    if (old != nullptr)
+    {
         const auto* builtIn = dynamic_cast<const devices::DevicePlugin*> (old);
         const DeviceChain chain { a.track, devicesOfPreset (t.project, refOf (*old)) };
         const bool isFirst = chain.devices.front().number == Project::numberOf (old->state);
-        if (! kept && isFirst && builtIn != nullptr && builtIn->type() != nullptr && builtIn->type()->id == preset.device) { kept = refOf (*old); continue; }
 
-        removeModulation (t, chain);
-        if (auto done = DeviceDelete::run (t, { chain.devices }); ! done) return done.error();
+        // An instrument of the same kind stays, with what was automated and set around it.
+        if (isFirst && builtIn != nullptr && builtIn->type() != nullptr && builtIn->type()->id == preset.device) kept = refOf (*old);
+        else
+        {
+            if (! others.empty()) place = t.project.deviceListOf (a.track)->indexOf (t.project.device (chain.devices.front().number));
+            removeModulation (t, chain);
+            if (auto done = DeviceDelete::run (t, { chain.devices }); ! done) return done.error();
+        }
     }
 
     if (! kept)
     {
-        auto added = DeviceAdd::run (t, { { a.track }, { preset.device, {} }, {} });
+        const auto added = addDevice (t, { { a.track }, { preset.device, {} }, {} }, place);
         if (! added) return added.error();
         kept = *added;
     }
@@ -304,10 +324,18 @@ Result<Ok> PresetSave::run (Transaction& t, const Args& a)
 
     readModulation (t, places, preset);
 
+    // What was saved is what the devices play from now on.
+
     // An agent may add presets, but not replace the user's.
     const bool mayReplace = ! t.mayUseFile;
     if (auto status = presets::checkCanSave (preset, mayReplace); ! status) return status;
     t.whenDone ([=] { return presets::save (preset, mayReplace); });
+
+    // From now on it is what these devices play.
+    for (auto ref : places.devices)
+        if (auto* device = t.project.device (ref.number); ref.number == places.devices.front().number || device->isSynth())
+            rememberPreset (t, *device, preset.name);
+
     t.notice ("saves the preset '" + preset.name + "'" + (chain.size() > 1 ? " with " + std::to_string (chain.size()) + " devices" : ""));
     return Ok {};
 }
@@ -325,6 +353,8 @@ std::string listPresets (std::string_view query)
     }
 
     auto found = presets::search (words);
+    const bool isExact = ! found.empty();
+    if (! isExact) found = presets::closest (words);
 
     // Those that can't be used on this machine come last.
     std::set<std::string> unusable;
@@ -355,6 +385,7 @@ std::string listPresets (std::string_view query)
         add (described.empty() ? "" : quoteUnlessWord (described), ": ");
     }
 
+    if (! isExact) text.insert (0, "no preset has all of these words; closest:\n");
     if (numPages == 1) return text;
     return text + "\n" + std::to_string (found.size()) + " presets, page " + std::to_string (page) + " of " + std::to_string (numPages)
              + (page < numPages ? "; presets('" + words + "', page=" + std::to_string (page + 1) + ") has more" : "");

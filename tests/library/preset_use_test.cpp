@@ -186,3 +186,30 @@ TEST_CASE ("every preset that sounds without a pack is heard soon", "[commands][
 
     CHECK (done.size() > 15);
 }
+
+TEST_CASE_METHOD (UseFixture, "using a preset leaves instruments that were added to play along", "[commands][presets]")
+{
+    REQUIRE (run ("a = track.add('A'); device.add(a, 'wavetable'); device.add(a, 'drum'); device.add(a, 'eq')").empty());
+    const auto done = session.run ("preset.use(t1, 'Clean 808')", {});
+    REQUIRE (done);
+    CHECK (chain().starts_with ("bass8084 "));           // in the place of the first
+    CHECK (chain().ends_with ("drum2 eq3"));
+    CHECK (std::ranges::any_of (done->notices, [] (auto& n) { return n.find ("d2") != std::string::npos; }));
+
+    REQUIRE (run ("preset.use(t1, 'Glass Bell', instead=d2)").empty());
+    CHECK (chain().starts_with ("bass8084 "));
+    CHECK (chain().find ("wavetable") != std::string::npos);
+    CHECK (chain().find ("drum") == std::string::npos);
+    CHECK (run ("preset.use(t1, 'Glass Bell', instead=d3)").find ("not an instrument") != std::string::npos);
+}
+
+TEST_CASE_METHOD (UseFixture, "a preset of a recorded instrument doesn't say that its sound is still to be set", "[commands][presets][sampled]")
+{
+    const auto all = presets::all();
+    const auto found = std::ranges::find_if (all, [] (auto& p) { return p.device == "instrument" && missingSound (p).empty(); });
+    if (found == all.end()) SKIP ("no sound pack is installed");
+    REQUIRE (run ("track.add('A')").empty());
+    const auto done = session.run ("preset.use(t1, '" + found->name + "')", {});
+    REQUIRE (done);
+    CHECK (std::ranges::none_of (done->notices, [] (auto& n) { return n.find ("silent") != std::string::npos; }));
+}

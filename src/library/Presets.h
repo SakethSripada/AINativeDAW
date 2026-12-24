@@ -18,6 +18,9 @@ std::vector<Preset> all();
 /** Those that every word fits, the best first. See fit() in PresetWords.h. */
 std::vector<Preset> search (std::string_view words);
 
+/** For when that finds nothing: those that as many of the words fit as possible. */
+std::vector<Preset> closest (std::string_view words);
+
 /** Accepts any part of a name that fits only one preset of the device. A chain belongs to its first device. */
 Result<Preset> find (std::string_view name, std::string_view device);
 
