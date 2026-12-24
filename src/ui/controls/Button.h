@@ -8,7 +8,7 @@
 namespace daw::ui
 {
 /** A push button or toggle with an icon, a word or both. Active toggles turn bone. */
-class Button final : public juce::Button, public HintSource
+class Button : public juce::Button, public HintSource
 {
 public:
     enum class Face { solid, ghost, cell };     // ghost shows its face only under the pointer, and so does a cell of a sunk group

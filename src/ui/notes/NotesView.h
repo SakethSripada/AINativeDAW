@@ -3,6 +3,7 @@
 #include "ui/audio/AudioView.h"
 #include "ui/controls/EmptyState.h"
 #include "ui/controls/PatternBar.h"
+#include "ui/controls/SwingButton.h"
 #include "ui/controls/TimeRuler.h"
 #include "ui/controls/VelocityLane.h"
 #include "ui/notes/KeyStrip.h"
@@ -42,7 +43,9 @@ private:
     Dropdown laneChoice { "Track" }, snapChoice { "Grid" }, keyChoice { "Key" };
     Segmented tools;
     Button fold { "Fold to scale", Icon::none, "Fold to scale", Button::Face::solid }, ghosts { "Show other tracks", Icon::none, "Ghosts", Button::Face::solid },
-           quantise { "Quantise", Icon::none, "Quantise", Button::Face::solid };
+           quantise { "Quantise", Icon::none, "Quantise", Button::Face::solid },
+           noteTools { "Note tools", Icon::none, "Tools", Button::Face::solid };
+    SwingButton swing;
     TimeRuler ruler;
     KeyStrip keys;
     NotesCanvas canvas;

@@ -39,13 +39,13 @@ std::optional<Drop> ArrangementCanvas::dropAt (juce::Point<int> p, const Browser
     const auto* t = row != nullptr ? workspace.scene.track (row->track) : nullptr;
     auto area = dropArea (layout, row, state.scrollY, getWidth());
     const auto& item = items.front();
-    if (item.kind != BrowserItem::Kind::sound) return onHeader (workspace, t, area, items);
+    if (item.kind != BrowserItem::Kind::sound && item.kind != BrowserItem::Kind::midi) return onHeader (workspace, t, area, items);
 
     const auto at = std::max<Ticks> (0, snapped (state.axis.toTicks (p.x), juce::ModifierKeys::getCurrentModifiers()));
     const auto length = placing::clipLength (workspace, item);
     area.setLeft (juce::roundToInt (state.axis.toX (at)));
     area.setWidth (juce::jmax (4, juce::roundToInt (state.axis.pixels (length > 0 ? length : workspace.scene.bar()))));
     return withHint (placing::asClips (workspace, t != nullptr ? t->number : 0, at, items), area,
-                     t != nullptr ? "Add " + item.name + " to " + t->name : "Add " + item.name + " on a new track");
+                     t != nullptr ? "Add " + item.name + " to " + t->name : "Add " + item.name + (item.kind == BrowserItem::Kind::midi ? " on new tracks" : " on a new track"));
 }
 }

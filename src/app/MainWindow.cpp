@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "commands/MidiFileCommands.h"
 #include "engine/Backups.h"
 #include "engine/ProjectFile.h"
 #include "ui/shell/ExportPanel.h"
@@ -125,6 +126,7 @@ void MainWindow::perform (ui::Action a)
         case ui::Action::locateFiles:   return locateFiles();
 
         case ui::Action::exportAudio:   return showExport();
+        case ui::Action::exportMidi:    return exportMidi();
         case ui::Action::settings:      return showSettings();
         default:                        return;
     }
@@ -165,6 +167,16 @@ void MainWindow::letAgentsConnect (bool mayConnect)
     agents.stop();
     if (! mayConnect) return;
     if (const auto status = agents.start(); ! status) connectionProblem = status.error();
+}
+
+void MainWindow::exportMidi()
+{
+    const auto folder = document->file() != juce::File() ? document->file().getParentDirectory() : juce::File::getSpecialLocation (juce::File::userMusicDirectory);
+    fileDialog.save ("Export notes to", folder.getChildFile (document->name() + ".mid"), "*.mid", [this] (const juce::File& file)
+    {
+        const auto written = document->session().perform<commands::MidiExport> ({ file.withFileExtension ("mid").getFullPathName().toStdString() });
+        view()->say (written ? "Wrote " + file.withFileExtension ("mid").getFileName() : ui::toJuce (written.error().message), ! written);
+    });
 }
 
 void MainWindow::showExport()

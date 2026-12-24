@@ -1,4 +1,5 @@
 #include "NotesView.h"
+#include "ui/support/KeyMenu.h"
 #include "ui/support/Snap.h"
 
 namespace daw::ui
@@ -15,13 +16,13 @@ std::vector<Segmented::Option> toolOptions()
 }
 
 NotesView::NotesView (Workspace& w)
-    : workspace (w), patternActions (w), noteActions (w, state), patternBar (w), tools ("Tool", toolOptions()), ruler (w.scene, state.axis),
+    : workspace (w), patternActions (w), noteActions (w, state), patternBar (w), tools ("Tool", toolOptions()), swing (w), ruler (w.scene, state.axis),
       keys (w, state), canvas (w, state), velocity (w, [this] (Ticks t) { return (float) state.axis.toX (t) + 3.0f + (float) laneLead; }), audio (w)
 {
     setTitle ("Notes");
     setOpaque (true);
 
-    for (auto* c : std::initializer_list<juce::Component*> { &patternBar, &laneChoice, &tools, &snapChoice, &keyChoice, &fold, &ghosts, &quantise,
+    for (auto* c : std::initializer_list<juce::Component*> { &patternBar, &laneChoice, &tools, &snapChoice, &keyChoice, &fold, &ghosts, &swing, &noteTools, &quantise,
                                                             &ruler, &keys, &canvas, &velocity, &vertical, &horizontal })
         addAndMakeVisible (c);
     addChildComponent (empty);
@@ -44,6 +45,10 @@ NotesView::NotesView (Workspace& w)
     ghosts.onClick = [this] { state.showsGhosts = ghosts.getToggleState(); canvas.repaint(); };
     quantise.setTooltip (tooltipFor (Action::quantise) + "\nMoves notes to the nearest grid line");
     quantise.onClick = [this] { if (canPerform (Action::quantise)) performAction (Action::quantise); };
+
+    noteTools.setTooltip ("Tools\t\nStrum, flam, chop, chords and more, for the selected notes or all");
+    noteTools.onClick = [this] { noteActions.toolsMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&noteTools).withMinimumWidth (170).withStandardItemHeight (24)); };
+    keyChoice.extendMenu = [this] (juce::PopupMenu& menu) { menu.addSeparator(); addOtherScales (menu, workspace); };
 
     std::vector<Dropdown::Item> keyItems { { noKeyId, "No key" } };
     for (int i = 0; auto& k : allKeys()) keyItems.push_back ({ ++i, k.name(), {}, i == 1 });
@@ -91,7 +96,7 @@ void NotesView::update()
     shownChannel = state.channel = workspace.currentLane();
     state.key = MusicalKey::parse (workspace.scene.key());
 
-    for (auto* c : std::initializer_list<juce::Component*> { &laneChoice, &tools, &snapChoice, &keyChoice, &fold, &ghosts, &quantise, &ruler, &keys, &canvas, &velocity, &vertical, &horizontal })
+    for (auto* c : std::initializer_list<juce::Component*> { &laneChoice, &tools, &snapChoice, &keyChoice, &fold, &ghosts, &swing, &noteTools, &quantise, &ruler, &keys, &canvas, &velocity, &vertical, &horizontal })
         c->setVisible (isOpen);
     laneChoice.setVisible (isOpen && p->channels.size() > 1);
     ghosts.setVisible (isOpen && p->channels.size() > 1);
@@ -117,13 +122,17 @@ void NotesView::update()
     int keyId = noKeyId;
     if (state.key)
         for (int i = 0; auto& k : allKeys())
-            if (++i; k.root == state.key->root && k.isMinor == state.key->isMinor) keyId = i;
+            if (++i; k.toText() == state.key->toText()) keyId = i;
+    if (state.key && state.key->otherScale != nullptr) keyId = 0;
+    keyChoice.setTextWhenNone (state.key ? state.key->name() : juce::String());
     keyChoice.setSelected (keyId);
     fold.setEnabled (state.key.has_value());
     fold.setReasonWhenDisabled ("Choose a key first");
     fold.setToggleState (state.isFolded && state.key, juce::dontSendNotification);
 
     patternBar.update();
+    swing.update();
+    noteTools.setEnabled (isOpen && ! canvas.notes().empty());
     velocity.setChannel (state.channel);
     velocity.repaint();
     rebuildRows();
@@ -223,6 +232,10 @@ void NotesView::resized()
     bar.removeFromLeft (size::relatedGap);
     if (ghosts.isVisible()) ghosts.setBounds (bar.removeFromLeft (ghosts.idealWidth()));
     quantise.setBounds (bar.removeFromRight (quantise.idealWidth()));
+    bar.removeFromRight (size::relatedGap);
+    noteTools.setBounds (bar.removeFromRight (noteTools.idealWidth()));
+    bar.removeFromRight (size::relatedGap);
+    swing.setBounds (bar.removeFromRight (swing.idealWidth()));
 
     auto top = area.removeFromTop (rulerHeight);
     ruler.setBounds (top.withTrimmedLeft (keysWidth));

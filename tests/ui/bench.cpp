@@ -292,6 +292,9 @@ std::string settingsFor (const std::string& device)
     if (device == "wavetable") return "d.osc1.position = 60\nd.osc1.unison = 5\nd.filter1.on = on\nd.filter1.cutoff = 1200\nd.filter1.resonance = 45\nd.env2.sustain = -18\n"
                                       "d.mod1.source = 'Envelope 2'\nd.mod1.target = 'Filter 1 cutoff'\nd.mod1.amount = 40\n";
     if (device == "sampler" || device == "slicer") return "d.sample = '" + drumLoop().getFullPathName().toStdString() + "'\n";
+    if (device == "arp") return "d.octaves = 2\nd.pattern = 'x x c x*3 1v x _ - x!60 x^?50'\n";
+    if (device == "chord") return "d.type = 'Minor Seventh'\nd.inKey = on\nd.strum = 120\nd.tilt = 40\n";
+    if (device == "noteecho") return "d.pitch = 3\nd.repeats = 6\n";
     if (device == "timegate") return "d.pattern = 24\n";
     if (device == "saturator") return "d.drive = 14\nd.curve = 'Tube'\n";
     return {};

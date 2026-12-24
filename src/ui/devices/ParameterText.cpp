@@ -35,7 +35,8 @@ bool isKey (const dsp::ParameterInfo& p)                { return p.id == "root" 
 bool isCount (const dsp::ParameterInfo& p)
 {
     const auto name = lastPart (p.id);
-    return isKey (p) || name == "voices" || name == "parts" || name == "pattern" || name == "octave" || name == "unison" || name == "steps" || name == "chokeGroup";
+    return isKey (p) || name == "voices" || name == "parts" || name == "pattern" || name == "octave" || name == "unison" || name == "steps" || name == "chokeGroup"
+        || name == "octaves" || name == "repeats" || name == "seed" || name == "inversion" || name == "spread" || name == "transpose";
 }
 }
 

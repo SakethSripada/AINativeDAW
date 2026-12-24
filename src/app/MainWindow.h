@@ -62,6 +62,7 @@ private:
     void applySettings (const ui::Settings&);
     void letAgentsConnect (bool);
     void showExport();
+    void exportMidi();
     void chooseFileToOpen();
     void save (bool shouldAskWhere, std::function<void()> afterwards = {});
     void write (const juce::File&, const std::function<void()>& afterwards);

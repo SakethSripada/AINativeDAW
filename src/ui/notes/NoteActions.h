@@ -7,8 +7,8 @@
 
 namespace daw::ui
 {
-/** The edit actions as they apply to the selected notes. Quantise takes all of them if none
-    is selected. */
+/** The edit actions as they apply to the selected notes. Quantise and the tools take all of them
+    if none is selected. */
 class NoteActions
 {
 public:
@@ -16,6 +16,9 @@ public:
 
     bool canPerform (Action) const;
     void perform (Action);
+
+    /** Strum, flam, chop and so on, for the selected notes, or for all of them if none is. */
+    juce::PopupMenu toolsMenu();
 
 private:
     Workspace& workspace;
