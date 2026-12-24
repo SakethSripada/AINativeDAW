@@ -129,9 +129,18 @@ void WavetableView::resized()
 
     const auto placeChips = [&] (int first, int last, juce::Rectangle<int> row)
     {
-        const int width = row.getWidth(), count = last - first;
-        for (int i = 0; i < count; ++i)
-            chip (first + i)->setBounds (row.getX() + i * (width + 1) / count, row.getY(), (i + 1) * (width + 1) / count - i * (width + 1) / count - 1, row.getHeight());
+        // Long names get more room, and all the same space around them.
+        const auto nameWidth = [&] (int s) { return textWidth (chip (s)->name, TextStyle::smallStrong); };
+        float names = 0;
+        for (int s = first; s < last; ++s) names += nameWidth (s);
+        const float space = ((float) row.getWidth() + 1.0f - names) / (float) (last - first);
+
+        for (float x = (float) row.getX(); first < last; ++first)
+        {
+            const float end = x + nameWidth (first) + space;
+            chip (first)->setBounds (juce::roundToInt (x), row.getY(), juce::roundToInt (end) - juce::roundToInt (x) - 1, row.getHeight());
+            x = end;
+        }
     };
     constexpr int cellHeight = 19;
     sourceArea = area.removeFromTop (3 * cellHeight + 7);

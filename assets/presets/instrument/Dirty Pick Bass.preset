@@ -8,7 +8,7 @@ macro5 = Dirt: saturator.drive 2dB..24dB
 
 [instrument]
 sound = core-guitars/Picked Bass
-voicing = Mono
+voiceMode = Mono
 glideTime = 20ms
 tune = -6ct
 

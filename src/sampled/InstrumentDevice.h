@@ -29,7 +29,7 @@ public:
     std::shared_ptr<const SfzSound> sound() const;
 
     std::string_view id() const override                            { return "instrument"; }
-    std::string_view name() const override                          { return "Instrument"; }
+    std::string_view name() const override                          { return "Recorded Instrument"; }
     bool isInstrument() const override                              { return true; }
     std::span<const dsp::ParameterInfo> parameters() const override { return instrument::parameterTable; }
     std::span<const dsp::DataInfo> data() const override;

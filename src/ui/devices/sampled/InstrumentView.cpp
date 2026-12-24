@@ -45,7 +45,7 @@ InstrumentView::InstrumentView (std::unique_ptr<ShownDevice> d) : DeviceView (st
     addAndMakeVisible (controls);
     addKnobs ({ { "dynamics", "Dynamics" }, { "humanise", "Humanise" }, { "start", "Start" }, { "attack", "Attack" }, { "releaseScale", "Release" }, { "tone", "Tone" },
                 { "vibrato", "Vibrato" }, { "vibratoRate", "Rate" }, { "transpose", "Transpose" }, { "tune", "Tune" }, { "pan", "Pan" }, { "level", "Level" } });
-    addChoice ("voicing", "Voicing");
+    addChoice ("voiceMode", "Voices");
     addSlider ("glideTime", "Glide");
     addSlider ("voices", "Polyphony");
 }
@@ -55,7 +55,7 @@ void InstrumentView::refresh()
     DeviceView::refresh();
     picker.refresh();
     controls.refresh();
-    setUsed ("glideTime", device.choice ("voicing") != (int) sampled::instrument::Voicing::poly);
+    setUsed ("glideTime", device.choice ("voiceMode") != (int) sampled::instrument::Voicing::poly);
     setUsed ("vibratoRate", device.value ("vibrato") > 0.0f);
 }
 
@@ -74,7 +74,7 @@ void InstrumentView::resized()
     placeKnobs (right.removeFromTop (ParameterKnob::cellHeight), { "vibrato", "vibratoRate", "transpose", "tune", "pan", "level" });
     right.removeFromTop (18);
 
-    place ("voicing", right.removeFromTop (size::controlHeight).withWidth (160));
+    place ("voiceMode", right.removeFromTop (size::controlHeight).withWidth (160));
     right.removeFromTop (10);
     shareRow (right.removeFromTop (ParameterSlider::height), { "glideTime", "voices" }, 16);
 }

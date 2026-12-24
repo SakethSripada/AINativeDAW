@@ -26,7 +26,7 @@ struct GateParameters
     {
         common::choice ("mode", "Mode", modes, gate,
                         "Gate is open or shut, Expander turns quiet sounds down little by little, and Upward turns loud hits up instead."),
-        common::choice ("trigger", "Opened By", triggers, sound,
+        common::choice ("trigger", "Opens To", triggers, sound,
                         "Sound opens the gate when it is loud enough. Notes opens it for as long as a note on the track is held, for chopped rhythms."),
         { "threshold", "Threshold", -80, 0, -40, Unit::decibels, Scale::linear, {},
           "Sounds louder than this get through." },

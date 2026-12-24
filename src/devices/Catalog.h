@@ -14,7 +14,7 @@ struct DeviceType
     std::string_view description;               // one sentence, shown in the browser and to agents
     std::unique_ptr<dsp::Processor> (*create)();
 
-    std::string_view category {};                  // "synth", "dynamics": what lists are grouped by
+    std::string_view category {};                  // "Synth", "Dynamics": the heading over it in lists
     std::string_view searchWords {};               // what people call such a thing, besides its name
 
     /** For devices that play a sample file. See SampleLoader::Prepare. */

@@ -195,7 +195,7 @@ TEST_CASE ("Legato slides to the next key and back, and mono strikes it", "[samp
     for (float voicing : { 1.0f, 2.0f })
     {
         auto device = plain();
-        set (*device, "voicing", voicing);
+        set (*device, "voiceMode", voicing);
         Stereo audio (48000 * 2);
         const NoteEvent events[] { note (on, 0, 1, 69), note (on, 0.5, 2, 72), note (off, 1, 2), note (off, 1.5, 1) };
         run (*device, audio, 512, events);

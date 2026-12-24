@@ -203,7 +203,7 @@ TEST_CASE_METHOD (Fixture, "every factory macro keeps the sound of its preset an
 
     for (auto& preset : presets::all())
     {
-        if (! preset.isFactory || preset.macros.empty()) continue;
+        if (! preset.isFactory || preset.macros.empty() || ! commands::missingSound (preset).empty()) continue;
         INFO (preset.name);
         run ("device.add(t1, '" + preset.device + "', preset='" + preset.name + "')");
         const auto macros = session.project().modulatorsOn ({ Kind::track, 1 });

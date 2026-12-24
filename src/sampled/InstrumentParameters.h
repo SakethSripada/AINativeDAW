@@ -35,7 +35,7 @@ inline constexpr auto parameterTable = []
     t[tune]        = { "tune", "Tune", -100, 100, 0, cents, linear, {}, "Fine tuning." };
     t[vibrato]     = { "vibrato", "Vibrato", 0, 100, 0, percent, linear, {}, "Makes held notes waver in pitch, starting a moment after the note." };
     t[vibratoRate] = { "vibratoRate", "Vibrato rate", 3, 8, 5.5f, hertz, linear, {}, "How fast the vibrato is." };
-    t[voicing]     = { "voicing", "Voicing", 0, 2, 0, none, linear, voicings, "Mono plays one note at a time; legato also slides to the next one without striking it again." };
+    t[voicing]     = { "voiceMode", "Voices", 0, 2, 0, none, linear, voicings, "Mono plays one note at a time; legato also slides to the next one without striking it again." };
     t[glideTime]   = { "glideTime", "Glide time", 0, 1000, 60, milliseconds, linear, {}, "How long mono and legato take to slide between notes that overlap." };
     t[humanise]    = { "humanise", "Humanise", 0, 100, 20, percent, linear, {}, "Makes each note slightly different in pitch and loudness, as a player would." };
 

@@ -124,6 +124,6 @@ void WaveHistory::draw (juce::Graphics& g)
     drawText (g, options.title, TextStyle::small, text);
     g.setColour (colour::text);
     const float shown = change();
-    drawText (g, (std::abs (shown) < 0.05f ? juce::String ("0.0") : decibelText (shown)) + " dB", TextStyle::small, text, juce::Justification::centredRight);
+    drawText (g, (std::abs (shown) < 0.05f ? juce::String ("0.0") : (shown > 0 ? "+" : "") + decibelText (shown)) + " dB", TextStyle::small, text, juce::Justification::centredRight);
 }
 }

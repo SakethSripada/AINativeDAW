@@ -56,6 +56,7 @@ public:
     SourceChip (int modulationSource, juce::String shortName);
 
     const int source;
+    const juce::String name;
     std::function<void()> onChoose;
     std::function<void (juce::Point<int> screenPosition)> onDrag;
     std::function<void()> onDrop;
@@ -72,7 +73,6 @@ public:
     Hint hintAt (juce::Point<int>, juce::ModifierKeys) override;
 
 private:
-    const juce::String name;
     bool isChosen = false, isDragging = false;
     int count = 0;                          // of things it moves
 };

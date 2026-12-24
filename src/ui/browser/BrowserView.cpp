@@ -277,6 +277,12 @@ void BrowserView::paintListBoxItem (int number, juce::Graphics& g, int width, in
     const auto arrow = area.removeFromLeft (14).toFloat();
     const bool isItem = row.type == BrowserRow::Type::item;
 
+    if (row.type == BrowserRow::Type::heading)
+    {
+        g.setColour (colour::text3);
+        return drawText (g, row.text, TextStyle::small, area.withTrimmedTop (4));
+    }
+
     if (row.type == BrowserRow::Type::branch)
     {
         g.setColour (isSelected ? colour::text2 : colour::text3);
@@ -301,11 +307,11 @@ void BrowserView::paintListBoxItem (int number, juce::Graphics& g, int width, in
     drawText (g, row.text, TextStyle::body, area);
 }
 
-/** The space between groups takes its own clicks, so that they don't select it. */
+/** What divides the list takes its own clicks, so that they don't select it. */
 juce::Component* BrowserView::refreshComponentForRow (int number, bool, juce::Component* existing)
 {
-    const bool isGap = number >= 0 && number < getNumRows() && tree.rows()[(std::size_t) number].type == BrowserRow::Type::gap;
-    if (isGap) return existing != nullptr ? existing : new juce::Component();
+    const bool isDivider = number >= 0 && number < getNumRows() && tree.rows()[(std::size_t) number].isDivider();
+    if (isDivider) return existing != nullptr ? existing : new juce::Component();
     delete existing;
     return nullptr;
 }
@@ -336,6 +342,7 @@ void BrowserView::open (int number)
         case BrowserRow::Type::missing: if (host.locateMissing) host.locateMissing(); break;
         case BrowserRow::Type::item:
         case BrowserRow::Type::note:
+        case BrowserRow::Type::heading:
         case BrowserRow::Type::gap:     break;
     }
 }
@@ -358,9 +365,9 @@ void BrowserView::listBoxItemDoubleClicked (int row, const juce::MouseEvent&)
 
 void BrowserView::selectedRowsChanged (int row)
 {
-    // The arrow keys step over the space between groups, in the direction they came from.
+    // The arrow keys step over what divides the list, in the direction they came from.
     const int before = std::exchange (lastSelected, row);
-    if (row >= 0 && row < getNumRows() && tree.rows()[(std::size_t) row].type == BrowserRow::Type::gap) return list.selectRow (row < before ? row - 1 : row + 1);
+    if (row >= 0 && row < getNumRows() && tree.rows()[(std::size_t) row].isDivider()) return list.selectRow (row < before ? row - 1 : row + 1);
 
     wasJustSelected = true;
     const auto item = tree.itemAt (list.getSelectedRow());

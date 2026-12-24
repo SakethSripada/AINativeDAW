@@ -116,8 +116,12 @@ std::string helpForDevice (const std::string& topic)
 
     if (topic == "devices")
     {
+        std::string_view category;
         for (auto& type : devices::catalog())
-            text += (text.empty() ? "" : "\n") + std::string (type.id) + sortOf (*type.create()) + ": " + std::string (type.description);
+        {
+            if (std::exchange (category, type.category) != type.category) text += (text.empty() ? "" : "\n") + std::string (category) + ":";
+            text += "\n  " + std::string (type.id) + sortOf (*type.create()) + ": " + std::string (type.description);
+        }
         return text + "\nInstalled plugins can be added by name too; read(\"plugins('reverb')\") finds them";
     }
 

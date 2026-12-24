@@ -43,7 +43,7 @@ TEST_CASE_METHOD (PresetFixture, "every factory preset loads", "[presets]")
     {
         if (! p.isFactory) continue;                    // saved by another test
         INFO (p.device << " " << p.name);
-        CHECK (names.insert (p.device + p.name).second);
+        CHECK (names.insert (juce::String (p.name).toLowerCase().toStdString()).second);      // lists of all devices show them too
         for (auto& [setting, value] : p.settings) if (p.device == "drum" && setting == "model") ++perModel[value];
 
         if (! commands::missingSound (p).empty()) continue;     // its sound pack isn't on this machine
