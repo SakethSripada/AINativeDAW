@@ -66,7 +66,7 @@ void MixerStrip::showSendMenu (int receiver)
     const bool isOnFaders = group.sendOnFaders() == receiver;
     menu.addItem (isOnFaders ? "Show levels on the faders" : "Show these sends on the faders", [this, receiver, isOnFaders] { group.setSendOnFaders (isOnFaders ? 0 : receiver); });
     if (const auto* to = workspace.scene.track (receiver)) menu.addItem ("Go to " + to->name, [this, receiver] { workspace.open ({ .view = View::mixer, .track = receiver }); });
-    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
+    menu.showMenuAsync (juce::PopupMenu::Options().withDeletionCheck (*this).withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
 }
 
 juce::String MixerStrip::returnScript (const std::vector<int>& from, const juce::String& name, const juce::String& device)
@@ -98,7 +98,7 @@ void MixerStrip::showNewSendMenu()
         });
     }
 
-    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
+    menu.showMenuAsync (juce::PopupMenu::Options().withDeletionCheck (*this).withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
 }
 
 /** A track plays into its group, so another output means another group. */
@@ -127,7 +127,7 @@ void MixerStrip::showOutputMenu()
             });
     }
 
-    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (160).withStandardItemHeight (24));
+    menu.showMenuAsync (juce::PopupMenu::Options().withDeletionCheck (*this).withMousePosition().withMinimumWidth (160).withStandardItemHeight (24));
 }
 
 //==============================================================================

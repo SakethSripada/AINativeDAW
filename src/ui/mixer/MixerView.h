@@ -43,12 +43,15 @@ private:
     Workspace& workspace;
     MixerChoices chosen;
     StripRows shownRows;
-    std::set<int> folded, seenDrums;                        // groups
+    std::set<int> folded;                                   // groups
+    std::set<int> knownTracks;                              // whose groups the user has seen
+    bool isPressCanceled = false;
     int receiverOnFaders = 0, topSend = 0;
     Segmented widths { "Strip width", { { Icon::none, "Narrow", "Narrow strips" }, { Icon::none, "Normal", "Normal strips" }, { Icon::none, "Wide", "Wide strips" } } };
     Button inserts { "Show inserts", Icon::none, "Inserts" }, sends { "Show sends", Icon::none, "Sends" }, routing { "Show outputs", Icon::none, "Outputs" };
     Button addGroup { "New group", Icon::plus, "Group", Button::Face::solid };
     Button sendLevels { "Show levels on the faders", Icon::cross, {}, Button::Face::solid };
+    juce::String sendLevelsText;
     MixerLabels labels;
     juce::Component content;
     juce::Viewport viewport;
@@ -73,10 +76,12 @@ private:
     void selectionChanged() override;
     void frame (double seconds) override;
     void rebuild();
+    void foldNewDrums();
+    void selectShown();
+    bool feeds (int from, int to) const;
     void updateStrips();
     StripRows rowsNow() const;
     bool isHidden (const TrackItem&) const;
-    std::vector<int> shownTracks() const;
     void choose (const std::function<void (MixerChoices&)>& change);
     void showChoices();
     juce::Rectangle<int> stripArea() const;
@@ -86,6 +91,8 @@ private:
     int firstSend() const override                          { return topSend; }
     void scrollSends (int by) override;
     std::vector<int> tracksWith (int channel) const override;
+    std::vector<int> shownTracks() const override;
+    void beginPress() override                              { isPressCanceled = false; }
     void beginChange (const juce::String& label) override;
     void setLevel (int channel, double db) override;
     void setPan (int channel, double) override;

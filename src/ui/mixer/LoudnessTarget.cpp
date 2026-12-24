@@ -1,4 +1,5 @@
 #include "LoudnessTarget.h"
+#include "devices/DevicePlugin.h"
 #include "ui/devices/ShownDevice.h"
 
 namespace daw::ui
@@ -15,11 +16,11 @@ constexpr std::array<Stage, 4> stages
     { "limiter",    "lookahead=3ms" }
 }};
 
-/** The last of a type on the master, or 0. */
-int onMaster (const Scene& scene, std::string_view type)
+/** The place of the last of a type on the master, or -1. */
+int placeOf (const std::vector<DeviceItem>& chain, std::string_view type)
 {
-    int found = 0;
-    for (auto& d : scene.devicesOn (masterChannel)) if (d.type == type) found = d.number;
+    int found = -1;
+    for (int i = 0; i < (int) chain.size(); ++i) if (chain[(std::size_t) i].type == type) found = i;
     return found;
 }
 
@@ -28,21 +29,25 @@ juce::String decibels (double v)        { return juce::String (v, 1) + "dB"; }
 
 juce::String masteringScript (const Scene& scene, const LoudnessTarget& target)
 {
+    // Whatever is behind a limiter could go over its ceiling, so what is missing comes before it.
+    const auto& chain = scene.devicesOn (masterChannel);
+    const int limiter = placeOf (chain, "limiter");
     juce::String script, before;
 
     for (auto& stage : stages)
     {
-        if (const int there = onMaster (scene, stage.type); there != 0)
+        if (const int there = placeOf (chain, stage.type); there >= 0)
         {
-            before = toJuce (deviceRef (there).toString());
+            if (limiter < 0 || there < limiter) before = toJuce (deviceRef (chain[(std::size_t) there].number).toString());
             continue;
         }
 
-        const juce::String name (stage.type), quoted = "'" + name + "'";
-        script << name << " = device.add(master, " << quoted << "" << (before.isEmpty() ? juce::String() : ", after=" + before) << ")\n";
-        if (before.isEmpty() && ! scene.devicesOn (masterChannel).empty()) script << "device.move(" << name << ", on=master)\n";
+        const juce::String name (stage.type);
+        const bool isLimiter = name == "limiter";
+        script << name << " = device.add(master, '" << name << "')\n";
+        if (! isLimiter && ! (before.isEmpty() && chain.empty())) script << "device.move(" << name << (before.isEmpty() ? juce::String (", on=master") : ", after=" + before) << ")\n";
         script << "device.set(" << name << ", \"" << stage.settings << "\")\n";
-        if (name == "limiter") script << "limiter.ceiling = " << decibels (target.truePeak) << "\n";
+        if (isLimiter) script << "limiter.ceiling = " << decibels (target.truePeak) << "\n";
         before = name;
     }
 
@@ -56,16 +61,32 @@ void addMasteringChain (Workspace& w, const LoudnessTarget& target)
 
 void matchLoudness (Workspace& w, const LoudnessTarget& target, const Transport::Loudness& measured)
 {
-    const int limiter = onMaster (w.scene, "limiter");
-    if (limiter == 0 || ! isMeasured (measured)) return;
+    const auto& chain = w.scene.devicesOn (masterChannel);
+    const int place = placeOf (chain, "limiter");
+    if (place < 0 || ! isMeasured (measured)) return;
 
-    // What the limiter can't take back is left to the fader, which comes after it.
-    const ShownDevice device (w, limiter);
-    const double missing = target.loudness - measured.integrated, fader = w.scene.masterVolume();
-    const double wanted = device.value ("gain") + fader + missing, gain = juce::jlimit (0.0, 30.0, wanted);
-    const auto ref = toJuce (deviceRef (limiter).toString());
-    w.run ("Match " + juce::String (target.name).toLowerCase() + " loudness",
-           ref + ".gain = " + decibels (gain) + "\n" + ref + ".ceiling = " + decibels (target.truePeak) + "\nmaster.vol = " + decibels (juce::jlimit (-100.0, 0.0, wanted - gain)));
-    w.transport.restartLoudness();
+    // What the limiter can't take back is left to the fader, which comes after it. One with a curve goes its own way.
+    const auto& limiter = chain[(std::size_t) place];
+    const bool isFaderFree = w.scene.curve ({ channelRef (masterChannel), "vol" }) == nullptr;
+    const double missing = target.loudness - measured.integrated, before = limiter.isActive ? ShownDevice (w, limiter.number).value ("gain") : 0.0;
+    const double wanted = before + missing + (isFaderFree ? w.scene.masterVolume() : 0.0), gain = juce::jlimit (0.0, 30.0, wanted);
+    const auto ref = toJuce (deviceRef (limiter.number).toString());
+    juce::String script = ref + ".gain = " + decibels (gain) + "\n" + ref + ".ceiling = " + decibels (target.truePeak);
+    if (! limiter.isActive) script << "\n" << ref << ".active = on";
+    if (isFaderFree) script << "\nmaster.vol = " << decibels (juce::jlimit (-100.0, 0.0, wanted - gain));
+    w.run ("Match " + juce::String (target.name).toLowerCase() + " loudness", script);
+}
+
+std::vector<double> masterSettings (const Workspace& w)
+{
+    std::vector<double> settings { w.scene.masterVolume() };
+    for (auto& d : w.scene.devicesOn (masterChannel))
+    {
+        settings.push_back (d.isActive ? d.number : -d.number);
+        if (d.type != "limiter") continue;
+        const auto* device = dynamic_cast<const devices::DevicePlugin*> (w.session.project().device (d.number));
+        if (const auto* gain = device != nullptr ? device->parameter ("gain") : nullptr) settings.push_back (gain->getCurrentExplicitValue());
+    }
+    return settings;
 }
 }

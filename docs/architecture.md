@@ -171,7 +171,8 @@ cache (`ImageCache.h`), and `PixelGrid` keeps lines on whole pixels at 125 and 1
 `StripLayout` places the parts of a strip, the same for all of them, from the height and from what is in use:
 the rows of the fullest strip, below a plus that never moves. The fader gets everything else, and at least 100
 pixels in a docked mixer. In a low one the lists scroll. `MixerChoices` (width, sections, loudness target) are
-kept as words in the settings; which groups are folded isn't kept, and groups of drums begin folded.
+kept as words in the settings. Which groups are folded isn't kept: a group of drums that comes with all of its tracks, as
+in a project that is opened, begins folded.
 
 - `MixerView` owns the strips and implements `StripGroup`, through which a strip does what others take part in.
   A drag of a fader or a send moves every selected strip, as one gesture and so one undo step.

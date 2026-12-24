@@ -13,7 +13,7 @@ MasterPanel::MasterPanel (Workspace& w) : workspace (w), readout (w)
         const auto& wanted = loudnessTargets()[(std::size_t) target];
         if (isChainMissing()) addMasteringChain (workspace, wanted); else matchLoudness (workspace, wanted, workspace.transport.loudness());
     };
-    step.setReasonWhenDisabled ("Play the loudest part first");
+    step.setReasonWhenDisabled ("Play the song first, also after a change to the master");
     for (auto* c : std::initializer_list<juce::Component*> { &readout, &targets, &step }) addAndMakeVisible (c);
     setTarget (0);
 }
@@ -34,6 +34,12 @@ void MasterPanel::update()
 
 void MasterPanel::showLoudness()
 {
+    if (auto now = masterSettings (workspace); now != measuredWith)
+    {
+        if (! measuredWith.empty()) workspace.transport.restartLoudness();
+        measuredWith = std::move (now);
+    }
+
     readout.showLoudness();
     step.setEnabled (step.getTitle() != "Match loudness" || isMeasured (workspace.transport.loudness()));
 }

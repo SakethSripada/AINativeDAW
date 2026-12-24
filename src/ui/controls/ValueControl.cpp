@@ -188,8 +188,8 @@ void ValueControl::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseW
     {
         finishWheelEdit();
         wheelEdit = std::make_unique<WheelEdit> (*this);
-        wheelOwner = this;
         if (onBegin) onBegin();
+        wheelOwner = this;              // only now, as whoever begins a change ends every other one first
     }
 
     const double notches = WheelTurn (wheel).up * 4.0;
@@ -229,6 +229,7 @@ void ValueControl::showEditor()
     editor->setFont (fontFor (editorStyle()));
     editor->setJustification (juce::Justification::centred);
     editor->setText (text(), false);
+    offered = editor->getText();
     editor->selectAll();
     editor->onReturnKey = [this] { closeEditor (true); };
     editor->onEscapeKey = [this] { closeEditor (false); };
@@ -247,6 +248,7 @@ void ValueControl::showEditor()
 void ValueControl::closeEditor (bool shouldKeep)
 {
     if (editor == nullptr) return;
+    shouldKeep = shouldKeep && editor->getText() != offered;        // which may be rounded
     const auto typed = editor->getText().replace (juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92")), "-");
 
     if (shouldKeep)

@@ -8,6 +8,7 @@
 #include "ui/support/Automation.h"
 #include "ui/support/Selection.h"
 #include "ui/support/TimeAxis.h"
+#include <set>
 #include <unordered_map>
 
 namespace daw::ui
@@ -174,11 +175,14 @@ private:
     std::vector<daw::songtime::TempoChange> tempoList { {} };
     juce::String songMeter, songKey;
     int editions = 0;
+    std::set<int> drumTracks;
+    std::vector<int> drumsReadFrom;                         // the tracks and instruments that it was found from
     std::optional<std::pair<ClipItem, PatternItem>> added;
 
     bool isSend (int device) const;
     void readTracks();
     void readDevices();
+    void readDrums (bool isForced);
     bool readSilence();
     void readPatterns();
     void readPattern (PatternItem&, const juce::ValueTree&);

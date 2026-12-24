@@ -6,6 +6,12 @@
 /** What strips change together, each drag as one undo step. */
 namespace daw::ui
 {
+namespace
+{
+/** Below this a fader is all but silent, and how far it goes up says nothing about where others belong. */
+constexpr double lowestToFollow = -60.0;
+}
+
 std::vector<int> MixerView::tracksWith (int channel) const
 {
     if (channel <= 0 || ! workspace.selection.hasTrack (channel)) return { channel };
@@ -49,7 +55,7 @@ void MixerView::setLevel (int channel, double db)
     values = { { channelRef (channel), "vol", text (db) } };
 
     const auto own = std::find_if (levelsBefore.begin(), levelsBefore.end(), [&] (auto& l) { return l.first == channel; });
-    if (t != nullptr && own != levelsBefore.end())
+    if (t != nullptr && own != levelsBefore.end() && own->second > lowestToFollow)
         for (auto& [number, before] : levelsBefore)
             if (number != channel) values.push_back ({ trackRef (number), "vol", text (before + db - own->second) });
 
@@ -68,6 +74,28 @@ void MixerView::setStereoWidth (int channel, double percent)
     if (const auto status = change->update ({ { channelRef (channel), "width", juce::String (juce::roundToInt (percent)).toStdString() + "%" } }); ! status) workspace.report (status.error());
 }
 
+/** Whether what comes out of a track goes into another, directly or not. */
+bool MixerView::feeds (int from, int to) const
+{
+    std::vector<int> open { from };
+    std::set<int> seen;
+
+    while (! open.empty())
+    {
+        const int n = open.back();
+        open.pop_back();
+        if (n == to) return true;
+        const auto* t = workspace.scene.track (n);
+        if (t == nullptr || ! seen.insert (n).second) continue;
+        open.push_back (t->parent);
+        for (auto& s : t->sends) open.push_back (s.to);
+        for (auto& listener : workspace.scene.trackList())
+            for (auto& d : workspace.scene.devicesOn (listener.number)) if (d.listensTo == n) open.push_back (listener.number);
+    }
+
+    return false;
+}
+
 /** The other selected tracks that send there too move as far. If this one doesn't yet, all that don't begin to, at the same level. */
 void MixerView::setSend (int from, int to, double db)
 {
@@ -83,7 +111,7 @@ void MixerView::setSend (int from, int to, double db)
             const auto* t = workspace.scene.track (n);
             SendBefore before { n };
             for (auto& s : t->sends) if (s.to == to) before = { n, s.number, s.level };
-            sendsBefore->push_back (before);
+            if (n == from || before.send != 0 || ! feeds (to, n)) sendsBefore->push_back (before);
         }
     }
 
@@ -95,6 +123,7 @@ void MixerView::setSend (int from, int to, double db)
         for (auto& s : *sendsBefore)
         {
             const bool isOwn = s.from == from;
+            if (! isOwn && s.send != 0 && (own->send == 0 || own->level <= lowestToFollow)) continue;
             const double level = juce::jlimit (-100.0, 6.0, isOwn || own->send == 0 ? db : s.level + db - own->level);
 
             if (s.send != 0)
@@ -121,12 +150,13 @@ void MixerView::endChange (bool shouldKeep)
     toggleTo.clear();
     if (change && shouldKeep) change->commit();
     change.reset();
+    if (rowsNow() != shownRows) resized();
 }
 
 void MixerView::toggle (MixerStrip& s, bool isSolo)
 {
     const auto* t = workspace.scene.track (s.channel);
-    if (t == nullptr || std::find (toggled.begin(), toggled.end(), s.channel) != toggled.end()) return;
+    if (t == nullptr || isPressCanceled || std::find (toggled.begin(), toggled.end(), s.channel) != toggled.end()) return;
 
     if (toggled.empty())
     {
@@ -145,6 +175,7 @@ void MixerView::toggle (MixerStrip& s, bool isSolo)
 
 void MixerView::dragSlot (int device, juce::Point<int> screenPosition)
 {
+    if (isPressCanceled) return;
     auto* over = stripAt (screenPosition);
     if (slotDrag.over != nullptr && slotDrag.over != over) slotDrag.over->showInsertion (-1);
     slotDrag = { device, over, over != nullptr ? over->insertionAt (over->getLocalPoint (nullptr, screenPosition)) : 0 };

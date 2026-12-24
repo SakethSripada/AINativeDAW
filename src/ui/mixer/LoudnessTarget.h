@@ -33,6 +33,9 @@ void addMasteringChain (Workspace&, const LoudnessTarget&);
 /** Sets the limiter, or below it the master's fader, so that what was measured comes out at the target. */
 void matchLoudness (Workspace&, const LoudnessTarget&, const Transport::Loudness& measured);
 
+/** What the loudness of the output depends on after the mix. Once it is another, what was measured no longer counts. */
+std::vector<double> masterSettings (const Workspace&);
+
 /** Whether enough has been heard to go by. */
 inline bool isMeasured (const Transport::Loudness& l)     { return l.integrated > -60.0f; }
 }

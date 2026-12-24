@@ -21,6 +21,8 @@ public:
     virtual int sendOnFaders() const = 0;                       // the track whose sends the faders set, or 0
     virtual void setSendOnFaders (int receiver) = 0;
 
+    virtual std::vector<int> shownTracks() const = 0;           // from left to right, without those in folded groups
+    virtual void beginPress() = 0;                              // a drag that Escape has ended begins again only with the next one
     virtual void beginChange (const juce::String& label) = 0;
     virtual void setLevel (int channel, double db) = 0;         // the other selected strips move as far
     virtual void setPan (int channel, double) = 0;

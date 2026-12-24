@@ -117,6 +117,7 @@ private:
     juce::uint32 enteredAt = 0;
     FineDrag drag;
     std::unique_ptr<juce::TextEditor> editor;
+    juce::String offered;                           // what the editor began with
     juce::Component::SafePointer<juce::Component> focusedBefore;
 
     void change (double);

@@ -36,7 +36,12 @@ MixerStrip::MixerStrip (Workspace& w, StripGroup& g, int number) : channel (numb
     addAndMakeVisible (pan);
     addAndMakeVisible (stereoWidth);
 
-    fader.onBegin = [this] { workspace.selection.hasTrack (channel) ? void() : workspace.selectTrack (channel); group.beginChange (showsSendLevel() ? juce::String ("Send level") : "Level of " + channelName()); };
+    fader.onBegin = [this]
+    {
+        // Not for a value that was typed: the click that ends it may have selected another strip.
+        if (fader.isMouseButtonDown() && ! workspace.selection.hasTrack (channel)) workspace.selectTrack (channel);
+        group.beginChange (showsSendLevel() ? juce::String ("Send level") : "Level of " + channelName());
+    };
     fader.onChange = [this] (double db) { showsSendLevel() ? group.setSend (channel, group.sendOnFaders(), db) : group.setLevel (channel, db); };
     pan.onBegin = [this] { group.beginChange ("Pan of " + channelName()); };
     pan.onChange = [this] (double v) { group.setPan (channel, v); };
@@ -51,7 +56,7 @@ MixerStrip::MixerStrip (Workspace& w, StripGroup& g, int number) : channel (numb
             juce::PopupMenu menu;
             menu.addItem ("Type value", [&control] { control.showEditor(); });
             menu.addItem ("Show automation", [this, property] { if (workspace.onShowAutomation) workspace.onShowAutomation ({ channelRef (channel), property }); });
-            menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
+            menu.showMenuAsync (juce::PopupMenu::Options().withDeletionCheck (*this).withMousePosition().withMinimumWidth (180).withStandardItemHeight (24));
         };
     };
 
@@ -228,6 +233,7 @@ void MixerStrip::mouseExit (const juce::MouseEvent&)        { setHovered ({}); }
 
 void MixerStrip::mouseDown (const juce::MouseEvent& e)
 {
+    group.beginPress();
     pressed = find (e.getPosition());
     isDraggingSlot = false;
     const bool isDevice = pressed.part == Part::slot || pressed.part == Part::power || pressed.part == Part::source;
@@ -253,7 +259,7 @@ void MixerStrip::mouseDown (const juce::MouseEvent& e)
         }
         else if (! isMaster())
         {
-            showTrackMenu (workspace, channel, [this] { rename(); });
+            showTrackMenu (workspace, channel, [safe = juce::Component::SafePointer (this)] { if (safe != nullptr) safe->rename(); });
         }
 
         return;
@@ -311,10 +317,10 @@ void MixerStrip::selectUpTo()
     std::vector<int> range;
     bool isInside = false;
 
-    for (auto& t : workspace.scene.trackList())
+    for (int number : group.shownTracks())
     {
-        const bool isEnd = t.number == channel || t.number == workspace.selection.track();
-        if (isInside || isEnd) range.push_back (t.number);
+        const bool isEnd = number == channel || number == workspace.selection.track();
+        if (isInside || isEnd) range.push_back (number);
         if (isEnd) isInside = ! isInside && channel != workspace.selection.track();
     }
 

@@ -196,19 +196,32 @@ std::string Listening::describeStrips (const Heard& heard)
     if (r.strips.empty()) return text + "silent";
     text += oneDecimal (r.loudness) + " LUFS, short-term max " + oneDecimal (r.loudestShortTerm) + ", true peak " + oneDecimal (r.truePeak) + " | fader/peak/LUFS:";
 
-    std::string clipping, turnedDown;
     for (std::size_t i = 0; i < r.strips.size(); ++i)
     {
         const auto& s = r.strips[i];
         const bool isMaster = s.channel.kind == Kind::master;
         if (i < maxStrips || isMaster)
             text += " " + nameOf (s.channel) + (isMaster ? "" : " " + quoteUnlessWord (s.name)) + " " + oneDecimal (s.fader) + "/" + oneDecimal (s.truePeak) + "/" + oneDecimal (s.loudness) + (isMaster ? "" : ";");
-        if (s.truePeak > 0) clipping += " " + nameOf (s.channel) + " +" + oneDecimal (s.truePeak);
     }
 
     if (r.strips.size() > maxStrips + 1) text += " (" + std::to_string (r.strips.size() - maxStrips - 1) + " more left out)";
-    for (auto& d : r.reductions) turnedDown += " " + Ref { Kind::device, d.device }.toString() + " " + quoteUnlessWord (d.name) + " on " + nameOf (d.channel) + " -" + oneDecimal (d.most);
-    return text + " | reduction, most:" + (turnedDown.empty() ? " none" : turnedDown) + " | over 0 dB:" + (clipping.empty() ? " none" : clipping);
+
+    // The worst first, and only as many as someone would act on.
+    std::vector<std::pair<float, std::string>> clipping, turnedDown;
+    for (auto& s : r.strips) if (s.truePeak >= 0.05f) clipping.emplace_back (s.truePeak, nameOf (s.channel) + " +" + oneDecimal (s.truePeak));
+    for (auto& d : r.reductions) turnedDown.emplace_back (d.most, Ref { Kind::device, d.device }.toString() + " " + quoteUnlessWord (d.name) + " on " + nameOf (d.channel) + " -" + oneDecimal (d.most));
+
+    const auto worst = [] (std::vector<std::pair<float, std::string>>& list)
+    {
+        constexpr std::size_t most = 10;
+        std::stable_sort (list.begin(), list.end(), [] (auto& a, auto& b) { return a.first > b.first; });
+        std::string result;
+        for (std::size_t i = 0; i < std::min (most, list.size()); ++i) result += (i == 0 ? " " : ", ") + list[i].second;
+        if (list.size() > most) result += " and " + std::to_string (list.size() - most) + " more";
+        return result.empty() ? " none" : result;
+    };
+
+    return text + " | reduction, most:" + worst (turnedDown) + " | over 0 dB:" + worst (clipping);
 }
 
 std::string Listening::describe (const Heard& heard) const

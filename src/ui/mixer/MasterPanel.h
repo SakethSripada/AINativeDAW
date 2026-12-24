@@ -22,6 +22,7 @@ public:
 private:
     Workspace& workspace;
     int target = 0;
+    std::vector<double> measuredWith;               // see masterSettings
     LoudnessReadout readout;
     Dropdown targets { "Loudness target" };
     Button step { "Mastering", Icon::none, "Add mastering chain", Button::Face::solid };

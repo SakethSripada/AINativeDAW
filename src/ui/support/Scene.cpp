@@ -19,6 +19,7 @@ void Scene::reload()
     readSong();
     readTracks();
     readDevices();
+    readDrums (true);
     readPatterns();
     readClips();
     readSections();
@@ -73,7 +74,7 @@ int Scene::update (const std::vector<commands::Change>& changes)
 
             // Controls read the parameters they show; only what the lists say is kept here.
             case Kind::device:
-                if (! isValue || c.property == "width" || isSend (c.object.number)) parts |= mixer;
+                if (! isValue || c.property == "width" || c.property == "place" || c.property == "preset" || c.property == "active" || isSend (c.object.number)) parts |= mixer;
                 if (! isValue || c.property == "place" || c.property == "active" || c.property == "preset" || c.property == "sidechain") parts |= devices;
                 break;
         }
@@ -92,6 +93,7 @@ int Scene::update (const std::vector<commands::Change>& changes)
     if (parts & song) { readSong(); allClips = true; }
     if (parts & (tracks | mixer)) readTracks();
     if (parts & devices) readDevices();
+    if ((parts & (tracks | devices)) != 0 || allPatterns) readDrums (allPatterns);
 
     if (allPatterns)
     {
@@ -210,7 +212,6 @@ void Scene::readTracks()
             item.width = commands::widthOf (project, { Kind::track, item.number });
         }
 
-        item.isDrums = ! item.isGroup && commands::kindOf (project, *t) == commands::TrackKind::drums;
 
         const auto plugins = t->pluginList.getPlugins();
         const int faderPlace = plugins.indexOf (fader);
@@ -240,10 +241,7 @@ void Scene::readTracks()
         trackItems.push_back (std::move (item));
     }
 
-    // From the last up, so that the groups in a group are known before it.
-    for (auto& t : trackItems) if (t.isGroup) t.isDrums = t.children > 0;
-    for (auto t = trackItems.rbegin(); t != trackItems.rend(); ++t)
-        if (t->parent != 0 && ! t->isDrums) trackItems[trackPlaces[t->parent]].isDrums = false;
+    for (auto& t : trackItems) t.isDrums = drumTracks.contains (t.number);
 
     receiverList.clear();
     for (auto& t : trackItems) if (receiving.count (t.number) > 0) receiverList.push_back (t.number);
@@ -257,6 +255,30 @@ bool Scene::readSilence()
 {
     auto now = commands::silentTracks (project);
     return std::exchange (silent, now) != now;
+}
+
+/** Looks through the notes that samplers play, so only once there are other tracks or instruments. */
+void Scene::readDrums (bool isForced)
+{
+    std::vector<int> instruments;
+    for (auto& t : trackItems)
+    {
+        instruments.insert (instruments.end(), { -t.number, t.parent });
+        for (auto& d : devicesOn (t.number)) if (d.isInstrument) instruments.push_back (d.number);
+    }
+
+    if (std::exchange (drumsReadFrom, instruments) == instruments && ! isForced) return;
+    for (auto& t : trackItems)
+    {
+        const auto* track = project.track (t.number);
+        t.isDrums = t.isGroup ? t.children > 0 : track != nullptr && commands::kindOf (project, *track) == commands::TrackKind::drums;
+    }
+
+    // From the last up, so that the groups in a group are known before it.
+    for (auto t = trackItems.rbegin(); t != trackItems.rend(); ++t)
+        if (t->parent != 0 && ! t->isDrums) trackItems[trackPlaces[t->parent]].isDrums = false;
+    drumTracks.clear();
+    for (auto& t : trackItems) if (t.isDrums) drumTracks.insert (t.number);
 }
 
 void Scene::readDevices()
