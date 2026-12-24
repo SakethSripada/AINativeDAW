@@ -137,9 +137,7 @@ placing::Plan PickerGoal::planFor (const LibraryItem& item, Target target, const
     if (target == Target::track) return placing::plan (workspace, { item }, { Place::Where::header, workspace.selection.track() });
 
     // A new track, wherever that is: single drums don't join the ones beside them then.
-    int above = request.track;
-    while (const auto* t = workspace.scene.track (above)) { if (t->parent == 0 || placing::kindOf (workspace, t->parent) != commands::TrackKind::drums) break; above = t->parent; }
-    auto plan = placing::plan (workspace, { item }, { Place::Where::below, above });
+    auto plan = placing::plan (workspace, { item }, { Place::Where::below, placing::aboveNew (workspace, request.track) });
     if (phrase != nullptr && canHavePhrase (item, target)) plan.script << phraseClip (item, *phrase);
     return plan;
 }

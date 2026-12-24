@@ -62,6 +62,7 @@ ArrangementView::ArrangementView (Workspace& w)
 
     tools.onChange = [this] (int i) { workspace.setTool ((Tool) i); };
     snapChoice.onChange = [this] (int id) { state.grid = gridOf (id); showGrid(); };
+    addTrack.setToggleState (true, juce::dontSendNotification);         // the next thing to do in a new song, so it is the bright one
     addTrack.onClick = [this] { performAction (Action::addTrack); };
     zoomIn.onClick = [this] { zoom (1.5); };
     zoomOut.onClick = [this] { zoom (1.0 / 1.5); };

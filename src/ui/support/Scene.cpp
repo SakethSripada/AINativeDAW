@@ -1,5 +1,6 @@
 #include "Scene.h"
 #include "commands/Properties.h"
+#include "commands/TrackSound.h"
 #include "devices/DevicePlugin.h"
 #include "model/Clips.h"
 #include "model/Patterns.h"
@@ -194,6 +195,7 @@ void Scene::readTracks()
         item.solo = t->state[te::IDs::solo];
         item.isSoloSafe = t->state[te::IDs::soloIsolate];
         item.root = Project::rootPitch (*t);
+        if (const auto sound = commands::soundOf (project, *t); sound && ! item.isGroup) item.soundKind = sound->kind;
 
         auto* audio = dynamic_cast<te::AudioTrack*> (t);
         auto* folder = dynamic_cast<te::FolderTrack*> (t);

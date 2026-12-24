@@ -29,7 +29,7 @@ void NotesView::look (NotesPlace place)
 
 void NotesView::reveal (const Destination& d)
 {
-    if (audio.isVisible() || state.shown.item() == nullptr) return;
+    if (audio.isVisible() || recorder.isVisible() || state.shown.item() == nullptr) return;
     if (d.range) lookAt (d.range->start);
     if (! d.pitch || ! state.rows.isShown (*d.pitch) || canvas.getWidth() < 50) return;
 
@@ -106,6 +106,7 @@ void NotesView::resized()
 {
     auto area = getLocalBounds();
     audio.setBounds (area);
+    recorder.setBounds (area);
     toolRow.setBounds (area.removeFromTop (size::toolbar).reduced (size::inset, 0));
     empty.setBounds (area);
     ruler.setBounds (area.removeFromTop (rulerHeight).withTrimmedLeft (keysWidth));

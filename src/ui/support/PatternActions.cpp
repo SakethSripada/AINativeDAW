@@ -58,6 +58,6 @@ juce::String usageText (const Workspace& workspace, int number)
     const auto* p = workspace.scene.pattern (number);
     if (p == nullptr) return {};
     if (number == newNumber) return "New, from bar " + juce::String (workspace.scene.bars().barAt (workspace.scene.clip (newNumber)->start));
-    return p->uses == 0 ? "Not on the timeline yet" : p->uses == 1 ? "Used once" : "Used " + juce::String (p->uses) + " times";
+    return p->uses == 0 ? "Not on the timeline yet" : p->uses == 1 ? juce::String() : "Used " + juce::String (p->uses) + " times";
 }
 }
