@@ -1,7 +1,7 @@
 #pragma once
 
 #include "dsp/control/RandomLfo.h"
-#include "dsp/delay/LaneBlock.h"
+#include "dsp/delay/LaneKernel.h"
 #include "dsp/delay/ReverbDecay.h"
 
 namespace daw::dsp
@@ -64,6 +64,7 @@ private:
     std::array<Wander, numLanes> wander;
     std::array<Rotation, numLanes / 2> rotations;
     DecayFilters<numLanes> filters;
+    LaneKernels kernels = LaneKernels::fastest();
     double sampleRate = 48000, depth = 0, depthGoal = 0, turn = 0, turnGoal = 0;
     float cyclesPerGrid = 0;
 };

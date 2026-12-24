@@ -25,28 +25,6 @@ struct alignas (32) LaneBlock
     const std::array<float, gridSize>& operator[] (std::size_t i) const     { return lanes[i]; }
 };
 
-/** Mixes every lane with every other by rotating pairs of them through the same angle. At 45
-    degrees each lane ends up as an equal mix of all 16. The energy stays the same once the
-    result is multiplied by the fourth power of the angle's cosine, which is left to the
-    caller because lanes usually have a gain to apply anyway. */
-inline void rotateLanes (LaneBlock& block, int count, float tangent)
-{
-    for (std::size_t distance = 1; distance < numLanes; distance *= 2)
-        for (std::size_t i = 0; i < numLanes; ++i)
-            if ((i & distance) == 0)
-            {
-                float* a = block[i].data();
-                float* b = block[i + distance].data();
-
-                for (int n = 0; n < count; ++n)
-                {
-                    const float x = a[n], y = b[n];
-                    a[n] = x + tangent * y;
-                    b[n] = tangent * x - y;
-                }
-            }
-}
-
 /** Puts each input channel on eight of the lanes, with its energy intact. */
 inline void spreadToLanes (const float* left, const float* right, LaneBlock& block, int count)
 {
