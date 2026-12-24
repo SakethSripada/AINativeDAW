@@ -63,6 +63,13 @@ struct UiFixture
                  &c, &c, now, downAt.toFloat(), now, clicks, at != downAt };
     }
 
+    /** The left button with the key that leaves the grid and changes velocities: Cmd on a Mac, where Alt copies. */
+   #if JUCE_MAC
+    static constexpr int leavesGrid = juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::commandModifier;
+   #else
+    static constexpr int leavesGrid = juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::altModifier;
+   #endif
+
     /** One refresh of the screen. */
     static void frame (double length = 1.0 / 60.0)
     {

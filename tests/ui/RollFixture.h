@@ -6,7 +6,7 @@
 namespace daw::test
 {
 inline constexpr ui::Ticks beat = notation::ticksPerBeat, bar = 4 * beat;
-inline constexpr int left = juce::ModifierKeys::leftButtonModifier, shift = left | juce::ModifierKeys::shiftModifier, alt = left | juce::ModifierKeys::altModifier,
+inline constexpr int left = juce::ModifierKeys::leftButtonModifier, shift = left | juce::ModifierKeys::shiftModifier,
               right = juce::ModifierKeys::rightButtonModifier;
 
 /** The piano roll on a passage of two bars that fills a clip of eight, a bass beside it, and later a clip on the first track. */

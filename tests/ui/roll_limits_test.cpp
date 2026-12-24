@@ -116,7 +116,7 @@ TEST_CASE_METHOD (Limits, "Esc gives back what the next note will be like", "[ui
     };
     begin (at (6 * beat, 70), { 200, 0 }, left);
     begin (at (beat, 60).translated (-3, 0), { 80, 0 }, left);
-    begin (at (beat / 2, 60), { 0, 30 }, alt);
+    begin (at (beat / 2, 60), { 0, 30 }, leavesGrid);
 }
 
 TEST_CASE ("closing the window while a note is held gives it back and nothing else happens", "[ui][notes][roll][gesture]")

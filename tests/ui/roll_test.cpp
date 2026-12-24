@@ -187,7 +187,7 @@ TEST_CASE_METHOD (Roll, "the outline shows exactly the note that a press adds", 
     CHECK (state().pointedPitch == -1);
 }
 
-TEST_CASE_METHOD (Roll, "Shift after the press keeps a drag straight, Alt leaves the grid", "[ui][notes][roll][gesture]")
+TEST_CASE_METHOD (Roll, "Shift after the press keeps a drag straight, another key leaves the grid", "[ui][notes][roll][gesture]")
 {
     const auto from = at (beat / 2, 60);
     grid().mouseDown (event (grid(), from, from));
@@ -197,10 +197,10 @@ TEST_CASE_METHOD (Roll, "Shift after the press keeps a drag straight, Alt leaves
     CHECK (notes().size() == 3);
     CHECK (notes()[0].pitch == 60);
 
-    grid().mouseDrag (event (grid(), from.translated (23, 0), from, alt));
+    grid().mouseDrag (event (grid(), from.translated (23, 0), from, leavesGrid));
     frame();
     CHECK (notes()[0].start == 23 * 96);
-    grid().mouseUp (event (grid(), from.translated (23, 0), from, alt));
+    grid().mouseUp (event (grid(), from.translated (23, 0), from, leavesGrid));
 }
 
 TEST_CASE_METHOD (Roll, "Alt and the wheel change a note's velocity, and the row height beside it", "[ui][notes][roll]")
@@ -285,7 +285,7 @@ TEST_CASE_METHOD (Roll, "the velocity lane folds, and opens when a velocity is c
     CHECK (grid().getHeight() > height);
     CHECK (state().top() == top);                           // the rows stay
 
-    drag (grid(), at (beat / 2, 60), at (beat / 2, 60).translated (0, 30), alt);
+    drag (grid(), at (beat / 2, 60), at (beat / 2, 60).translated (0, 30), leavesGrid);
     CHECK (notes()[0].velocity == 80);
     CHECK (lane.getHeight() > VelocityLane::foldedHeight);
     CHECK (grid().getHeight() == height);
