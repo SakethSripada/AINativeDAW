@@ -119,6 +119,14 @@ void Picker::takeKeyboard()
 
 bool Picker::pressInSearch (const juce::KeyPress& key)
 {
+    if (key.getKeyCode() == juce::KeyPress::returnKey)
+    {
+        // What was typed last may not have reached the list yet.
+        if (search.getText() != rows.query.files.words) searchFor (search.getText());
+        addChosen (key.getModifiers().isShiftDown());
+        return true;
+    }
+
     if (key != juce::KeyPress::downKey && key != juce::KeyPress::upKey) return false;
     list.takeKeyboard();
     if (list.chosen() == nullptr) (void) list.chooseFirst(); else list.step (key == juce::KeyPress::downKey ? 1 : -1);

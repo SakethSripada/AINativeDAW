@@ -26,8 +26,7 @@ Picker::Picker (Workspace& w, LibraryHost h, const PickerRequest& request)
 
     search.setIndents (26, 0);
     search.onTextChange = [this] { searchFor (search.getText()); };
-    search.onReturnKey = [this] { list.takeKeyboard(); if (list.chosen() == nullptr) list.chooseFirst(); else list.hear(); };
-    search.onEscapeKey = [this] { if (search.isEmpty()) return close(); search.clear(); list.takeKeyboard(); };
+    search.onEscapeKey = [this] { if (search.isEmpty()) return close(); searchFor ({}); list.takeKeyboard(); };
     search.addKeyListener (&searchKeys);
 
     places.onChoose = [this] (const std::string& id) { search.setText ({}, false); rows.query.files = {}; before.clear(); go (id); };

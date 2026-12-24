@@ -121,6 +121,31 @@ TEST_CASE ("the picker is worked with the keyboard alone, and the song hears non
     CHECK (f.numTracks() == tracks + 2);
 }
 
+TEST_CASE ("Enter in the search adds what is chosen, and Escape brings the whole list back", "[ui][picker]")
+{
+    LibraryFixture f;
+    const auto tracks = f.numTracks();
+    auto& picker = f.pick ({ .what = What::sound });
+    const auto place = picker.kinds().chosen();
+    auto& search = picker.searchField();
+    const auto press = [&] (const juce::KeyPress& key) { return picker.pressInSearch (key); };
+
+    search.setText ("Glass Bell", false);                   // typed, and the message about it is still on its way
+    CHECK (press (juce::KeyPress (juce::KeyPress::returnKey, juce::ModifierKeys::shiftModifier, 0)));
+    REQUIRE (f.numTracks() == tracks + 1);
+    CHECK (toJuce (commands::soundOf (f.session.project(), *f.session.project().track (f.w().selection.track()))->name) == "Glass Bell");
+
+    search.onEscapeKey();
+    CHECK (search.isEmpty());
+    CHECK (picker.kinds().chosen() == place);
+    CHECK (picker.sounds().chosen() != nullptr);
+
+    picker.searchFor ("Glass Bell");
+    CHECK (press (enter));
+    CHECK (f.numTracks() == tracks + 2);
+    CHECK (f.view->picker() == nullptr);
+}
+
 TEST_CASE ("a search goes through all kinds but offers nothing that can't be added here", "[ui][picker]")
 {
     LibraryFixture f;
