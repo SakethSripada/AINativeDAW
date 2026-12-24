@@ -62,7 +62,7 @@ std::vector<juce::PluginDescription> LoadGuard::takeCulprits (te::Engine& engine
         const auto notes = folder.findChildFiles (juce::File::findFiles, false, juce::String (number) + "-*.xml");
         if (notes.isEmpty()) continue;
 
-        // This program could lock its own number again, and would let go of it afterwards.
+        // This program could lock its own number again, and would let go of it afterward.
         const auto own = ownNumbers().find (folder.getFullPathName());
         if (own != ownNumbers().end() && own->second.lock != nullptr && own->second.number == number) continue;
         const auto lock = tryLock (folder, number);

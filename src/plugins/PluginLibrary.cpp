@@ -317,8 +317,19 @@ std::unique_ptr<juce::AudioPluginInstance> PluginLibrary::create (const juce::Pl
             }
 
     auto made = formats.createPluginInstance (d, sampleRate, blockSize, error);
-    if (d.pluginFormatName == "LV2") keepLv2CodeLoaded();
-    return made;
+    if (made == nullptr || d.pluginFormatName != "LV2") return made;
+
+    // If a plugin describes its channels wrongly, JUCE leaves some of them unconnected, and it crashes with the first block.
+    const auto count = [&] (bool isInput)
+    {
+        int channels = 0;
+        for (int i = 0; i < made->getBusCount (isInput); ++i) channels += made->getBus (isInput, i)->getLastEnabledLayout().size();
+        return channels;
+    };
+
+    if (count (true) >= d.numInputChannels && count (false) >= d.numOutputChannels) return made;
+    error = d.name + " describes its channels wrongly, and would crash";
+    return {};
 }
 
 /** Plugins that weren't there when their project was opened, and are now. Those that were there and could not be

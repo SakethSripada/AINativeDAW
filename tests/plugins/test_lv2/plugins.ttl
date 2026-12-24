@@ -4,6 +4,7 @@
 @prefix lv2: <http://lv2plug.in/ns/lv2core#> .
 @prefix midi: <http://lv2plug.in/ns/ext/midi#> .
 @prefix patch: <http://lv2plug.in/ns/ext/patch#> .
+@prefix pg: <http://lv2plug.in/ns/ext/port-groups#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix urid: <http://lv2plug.in/ns/ext/urid#> .
 
@@ -39,6 +40,22 @@
         a lv2:InputPort , atom:AtomPort ;
         lv2:index 4 ; lv2:symbol "control" ; lv2:name "Control" ;
         atom:bufferType atom:Sequence ; atom:supports patch:Message ; lv2:designation lv2:control
+    ] .
+
+<http://example.com/test/muddle>
+    a lv2:Plugin , lv2:MixerPlugin ;
+    doap:name "Test Muddle" ;
+    doap:maintainer [ foaf:name "Mäker" ] ;
+    lv2:requiredFeature urid:map ;
+    lv2:port [
+        a lv2:InputPort , lv2:AudioPort ;
+        lv2:index 0 ; lv2:symbol "a" ; lv2:name "A" ; lv2:designation pg:left
+    ] , [
+        a lv2:InputPort , lv2:AudioPort ;
+        lv2:index 1 ; lv2:symbol "b" ; lv2:name "B" ; lv2:designation pg:left
+    ] , [
+        a lv2:OutputPort , lv2:AudioPort ;
+        lv2:index 2 ; lv2:symbol "out" ; lv2:name "Out" ; lv2:designation pg:left
     ] .
 
 <http://example.com/test/voice>

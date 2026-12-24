@@ -6,10 +6,11 @@
 #include <cstdint>
 #include <cstring>
 
-/** Two plugins that answer with plain numbers, so that tests can tell what reached them.
+/** Plugins that answer with plain numbers, so that tests can tell what reached them.
 
     Test Gain multiplies by its port Gain and by Depth, a parameter that has no port. It is late by 32 samples,
-    and says so only while it runs. Test Voice plays 0.25 while a key is held. */
+    and says so only while it runs. Test Voice plays 0.25 while a key is held.
+    Test Muddle adds two inputs that its description takes for the same channel. */
 namespace
 {
 constexpr std::uint32_t lateness = 32;
@@ -98,12 +99,19 @@ void runVoice (LV2_Handle handle, std::uint32_t samples)
     play (samples);
 }
 
+void runMuddle (LV2_Handle handle, std::uint32_t samples)
+{
+    auto& p = *static_cast<Plugin*> (handle);
+    for (std::uint32_t i = 0; i < samples; ++i) static_cast<float*> (p.ports[2])[i] = static_cast<const float*> (p.ports[0])[i] + static_cast<const float*> (p.ports[1])[i];
+}
+
 constexpr LV2_Descriptor plugins[] {
+    { "http://example.com/test/muddle", instantiate, connect, nullptr, runMuddle, nullptr, cleanup, nullptr },
     { "http://example.com/test/gain", instantiate, connect, nullptr, runGain, nullptr, cleanup, nullptr },
     { "http://example.com/test/voice", instantiate, connect, nullptr, runVoice, nullptr, cleanup, nullptr } };
 }
 
 extern "C" LV2_SYMBOL_EXPORT const LV2_Descriptor* lv2_descriptor (std::uint32_t index)
 {
-    return index < 2 ? plugins + index : nullptr;
+    return index < 3 ? plugins + index : nullptr;
 }

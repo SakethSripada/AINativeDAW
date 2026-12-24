@@ -15,10 +15,6 @@ std::unique_ptr<juce::AudioPluginFormat> createFormat (const juce::String& name)
     that say so, but reads them too late unless the system has them as well. Does nothing to other formats. */
 void readLv2Kinds (juce::AudioPluginFormat&);
 
-/** Keeps the code of every LV2 plugin that is in use until the program ends. Some leave a thread behind that
-    crashes if the code goes away with their last instance. */
-void keepLv2CodeLoaded();
-
 /** The place in formatNames(), or behind all of them. */
 int preferenceOf (const juce::String& format);
 }

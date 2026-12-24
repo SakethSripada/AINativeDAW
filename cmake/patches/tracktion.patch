@@ -1540,7 +1540,7 @@ index 58f610f..d158a75 100644
  
          valueChangedByPlugin();
 diff --git a/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp b/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp
-index 9b10781..f2df237 100644
+index 9b10781..f2273cf 100644
 --- a/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp
 +++ b/modules/tracktion_engine/plugins/external/tracktion_ExternalPlugin.cpp
 @@ -70,6 +70,22 @@ private:
@@ -1710,7 +1710,7 @@ index 9b10781..f2df237 100644
      // If that fails, retry with format inferred from file extension
      {
          auto descWithFormat = desc;
-@@ -1049,11 +1115,87 @@ void ExternalPlugin::selectableAboutToBeDeleted()
+@@ -1049,11 +1115,95 @@ void ExternalPlugin::selectableAboutToBeDeleted()
  }
  
  //==============================================================================
@@ -1785,7 +1785,15 @@ index 9b10781..f2df237 100644
 +
 +    for (auto parameter : getParametersWithoutPorts (pi))
 +        if (auto value = values.find (parameter->getParameterID()); value != values.end())
-+            parameter->setValue (value->second);
++        {
++            auto position = value->second;
++
++            // Whole numbers are cut off on their way to the plugin, so that 63.99999 would become 63
++            if (const auto last = (float) parameter->getNumSteps() - 1.0f; parameter->isDiscrete() && last > 0.0f)
++                position = std::min (1.0f, (std::round (position * last) + 0.25f) / last);
++
++            parameter->setValue (position);
++        }
 +}
 +
  void ExternalPlugin::flushPluginStateToValueTree()
@@ -1799,7 +1807,7 @@ index 9b10781..f2df237 100644
  
      if (desc.fileOrIdentifier.isNotEmpty())
      {
-@@ -1062,6 +1204,8 @@ void ExternalPlugin::flushPluginStateToValueTree()
+@@ -1062,6 +1212,8 @@ void ExternalPlugin::flushPluginStateToValueTree()
          itemID.writeID (state, um);
          state.setProperty (IDs::uid, getPluginUID(), um);
          state.setProperty (IDs::filename, desc.fileOrIdentifier, um);
@@ -1808,7 +1816,7 @@ index 9b10781..f2df237 100644
      }
  
      if (auto pi = getAudioPluginInstance())
-@@ -1072,6 +1216,7 @@ void ExternalPlugin::flushPluginStateToValueTree()
+@@ -1072,6 +1224,7 @@ void ExternalPlugin::flushPluginStateToValueTree()
          TRACKTION_ASSERT_MESSAGE_THREAD
          juce::MemoryBlock chunk;
  
@@ -1816,7 +1824,7 @@ index 9b10781..f2df237 100644
          pi->suspendProcessing (true);
          pi->getStateInformation (chunk);
          saveChangedParametersToState();
-@@ -1084,6 +1229,7 @@ void ExternalPlugin::flushPluginStateToValueTree()
+@@ -1084,6 +1237,7 @@ void ExternalPlugin::flushPluginStateToValueTree()
          else
              state.removeProperty (IDs::state, um);
  
@@ -1824,7 +1832,7 @@ index 9b10781..f2df237 100644
          flushBusesLayoutToValueTree();
      }
  }
-@@ -1095,7 +1241,7 @@ void ExternalPlugin::flushBusesLayoutToValueTree()
+@@ -1095,7 +1249,7 @@ void ExternalPlugin::flushBusesLayoutToValueTree()
      // Save buses layout
      if (auto ap = getAudioPluginInstance())
      {
@@ -1833,7 +1841,7 @@ index 9b10781..f2df237 100644
  
          auto mb = createBusesLayoutProperty (ap->getBusesLayout());
  
-@@ -1140,6 +1286,10 @@ void ExternalPlugin::restorePluginStateFromValueTree (const juce::ValueTree& v)
+@@ -1140,6 +1294,10 @@ void ExternalPlugin::restorePluginStateFromValueTree (const juce::ValueTree& v)
  
          if (chunk.getSize() > 0)
              callBlockingCatching ([&pi, &chunk] { pi->setStateInformation (chunk.getData(), (int) chunk.getSize()); });
@@ -1844,7 +1852,7 @@ index 9b10781..f2df237 100644
      }
  }
  
-@@ -1195,14 +1345,28 @@ void ExternalPlugin::initialise (const PluginInitialisationInfo& info)
+@@ -1195,14 +1353,28 @@ void ExternalPlugin::initialise (const PluginInitialisationInfo& info)
          // However, with VST3, releaseResources() shuts down the MIDI
          // input buses and then there is no way to get them back, which
          // breaks all synths.
@@ -1876,7 +1884,7 @@ index 9b10781..f2df237 100644
          }
  
          lastSampleRate = info.sampleRate;
-@@ -1400,6 +1564,9 @@ void ExternalPlugin::applyToBuffer (const PluginRenderContext& fc)
+@@ -1400,6 +1572,9 @@ void ExternalPlugin::applyToBuffer (const PluginRenderContext& fc)
      if (playhead != nullptr)
          playhead->setCurrentContext (&fc);
  
@@ -1886,7 +1894,7 @@ index 9b10781..f2df237 100644
      midiBuffer.clear();
  
      if (fc.bufferForMidiMessages != nullptr)
-@@ -1863,6 +2030,7 @@ void ExternalPlugin::startPluginInstanceCreation (const juce::PluginDescription&
+@@ -1863,6 +2038,7 @@ void ExternalPlugin::startPluginInstanceCreation (const juce::PluginDescription&
     #endif
  
      auto& dm = engine.getDeviceManager();
@@ -1894,7 +1902,7 @@ index 9b10781..f2df237 100644
  
      if (requiresAsyncInstantiation (engine, description))
      {
-@@ -1871,7 +2039,7 @@ void ExternalPlugin::startPluginInstanceCreation (const juce::PluginDescription&
+@@ -1871,7 +2047,7 @@ void ExternalPlugin::startPluginInstanceCreation (const juce::PluginDescription&
          // The plugin might be deleted before the instance is created so use a weak-ref
          engine.getPluginManager().pluginFormatManager
              .createPluginInstanceAsync (description, dm.getSampleRate(), dm.getBlockSize(),

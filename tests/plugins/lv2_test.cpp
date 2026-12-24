@@ -21,7 +21,7 @@ struct Fixture : test::EngineFixture
         library.forgetAll();
         const auto found = library.scanNow ({ juce::FileSearchPath (juce::File (DAW_TEST_LV2).getParentDirectory().getParentDirectory().getFullPathName()), false });
         INFO (found.toString());
-        REQUIRE (library.installed().size() == 2);
+        REQUIRE (library.installed().size() == 3);
         test::writeConstant (sound.getFile(), 0.5f, 88200);
     }
 
@@ -42,7 +42,7 @@ struct Fixture : test::EngineFixture
         return renderAudio (project, { .bitDepth = 32 }).getSample (0, (int) (seconds * 44100));
     }
 
-    void addGain()  { run ("a = track.add('Audio'); audio.add(a, '" + sound.getFile().getFullPathName().toStdString() + "', at=1); device.add(a, 'Test Gain')"); }
+    void addEffect (const std::string& name)  { run ("a = track.add('Audio'); audio.add(a, '" + sound.getFile().getFullPathName().toStdString() + "', at=1); device.add(a, '" + name + "')"); }
 };
 }
 
@@ -51,8 +51,8 @@ TEST_CASE_METHOD (Fixture, "LV2 plugins are told apart by what they are", "[plug
     const auto list = library.installed();
     CHECK (list[0].name == "Test Gain");
     CHECK_FALSE (list[0].isInstrument);
-    CHECK (list[1].name == "Test Voice");
-    CHECK (list[1].isInstrument);
+    CHECK (list[2].name == "Test Voice");
+    CHECK (list[2].isInstrument);
     CHECK (list[0].manufacturerName == juce::String::fromUTF8 ("M\xc3\xa4ker"));
 
     run ("k = track.add('Keys'); device.add(k, 'Test Voice'); clip.add(k, at=1, len=1bar, notes='C4@1:1')");
@@ -60,9 +60,16 @@ TEST_CASE_METHOD (Fixture, "LV2 plugins are told apart by what they are", "[plug
     CHECK (valueAt (session.project(), 0.75) == Approx (0.0f).margin (0.001));
 }
 
+TEST_CASE_METHOD (Fixture, "an LV2 plugin whose channels can't be connected isn't loaded, and says why", "[plugins][lv2]")
+{
+    addEffect ("Test Muddle");
+    CHECK (read (session, "d1").find ("describes its channels wrongly") != std::string::npos);
+    CHECK (valueAt (session.project(), 0.5) == Approx (0.5f).margin (0.001));      // the sound passes it
+}
+
 TEST_CASE_METHOD (Fixture, "the delay of an LV2 plugin is made up for from the first sample", "[plugins][lv2]")
 {
-    addGain();
+    addEffect ("Test Gain");
     const auto audio = renderAudio (session.project(), { .bitDepth = 32 });
     int first = 0;
     while (first < audio.getNumSamples() && std::abs (audio.getSample (0, first)) < 0.1f) ++first;
@@ -71,7 +78,7 @@ TEST_CASE_METHOD (Fixture, "the delay of an LV2 plugin is made up for from the f
 
 TEST_CASE_METHOD (Fixture, "values of an LV2 plugin that never played are saved, also those without a port", "[plugins][lv2]")
 {
-    addGain();
+    addEffect ("Test Gain");
     run ("d1.Gain = '@0.25'; d1.Depth = '@0.5'");
     juce::TemporaryFile file (projectfile::extension);
     REQUIRE (projectfile::save (session.project(), file.getFile()));
