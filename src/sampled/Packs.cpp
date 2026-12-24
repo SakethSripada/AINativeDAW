@@ -49,6 +49,13 @@ std::vector<std::string> wordsIn (std::string_view text)
     for (std::string word; stream >> word;) words.push_back (word);
     return words;
 }
+
+/** Nothing if no folder has been chosen, rather than a sentence that ends in the middle. */
+std::string whereTheyGo (const std::string& before)
+{
+    const auto folder = packFolder();
+    return folder.empty() ? "" : before + utf8 (folder);
+}
 }
 
 void setPackFolder (const fs::path& folder)
@@ -127,7 +134,7 @@ Result<Sound> findSound (std::string_view given)
         std::error_code ignored;
 
         if (id.empty() || id == ".." || id == "." || id.find ('\\') != std::string::npos || ! fs::is_regular_file (folder / "pack.json", ignored))
-            return Error { std::string (given.substr (slash + 1)) + " isn't installed. It belongs to the sound pack '" + id + "', which goes into " + utf8 (packFolder()) };
+            return Error { std::string (given.substr (slash + 1)) + " isn't installed. It belongs to the sound pack '" + id + "'" + whereTheyGo (", which goes into ") };
 
         const auto pack = readPack (folder);
         if (! pack) return pack.error();
@@ -147,21 +154,29 @@ Result<Sound> findSound (std::string_view given)
     return Error { "there are several sounds with this name: " + found[0].id + " and " + found[1].id };
 }
 
-std::string listSounds (std::string_view given)
+std::vector<Sound> searchSounds (std::string_view given)
 {
     const auto words = wordsIn (given);
-    std::string text;
+    std::vector<Sound> found;
 
     for (auto& pack : installedPacks())
         for (auto& sound : pack.sounds)
         {
             const auto all = lowerCase (sound.id + " " + sound.category + " " + sound.words);
-            if (std::any_of (words.begin(), words.end(), [&] (auto& word) { return all.find (word) == std::string::npos; })) continue;
-            text += (text.empty() ? "'" : "\n'") + sound.id + "': " + sound.category + (sound.words.empty() ? "" : ", " + sound.words);
+            if (std::all_of (words.begin(), words.end(), [&] (auto& word) { return all.find (word) != std::string::npos; })) found.push_back (std::move (sound));
         }
 
+    return found;
+}
+
+std::string listSounds (std::string_view words)
+{
+    std::string text;
+    for (auto& sound : searchSounds (words))
+        text += (text.empty() ? "'" : "\n'") + sound.id + "': " + sound.category + (sound.words.empty() ? "" : ", " + sound.words);
+
     if (! text.empty()) return text;
-    return words.empty() ? "no sound packs are installed; they go into " + utf8 (packFolder()) : "no installed sound has these words";
+    return installedPacks().empty() ? "no sound packs are installed" + whereTheyGo ("; they go into ") : "no installed sound has these words";
 }
 
 std::string creditsText()

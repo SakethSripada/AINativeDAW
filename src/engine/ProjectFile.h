@@ -36,4 +36,7 @@ Result<std::unique_ptr<Project>> open (te::Engine&, const juce::File&, juce::Val
 
 /** Files that devices refer to but that can't be found. */
 std::vector<juce::File> missingFiles (const Project&);
+
+/** Recorded sounds that instruments should play but that aren't installed. Each is a sentence that says which. */
+std::vector<std::string> missingSounds (const Project&);
 }

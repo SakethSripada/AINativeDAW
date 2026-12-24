@@ -182,6 +182,7 @@ void Reader::endRegion()
     if (all.high && *all.high < 0) return;              // started by a controller, not by a key
     sound.lowestKey = std::min (sound.lowestKey, low);
     sound.highestKey = std::max (sound.highestKey, high);
+    if (high - low < 2) for (int key = low; key <= high; ++key) sound.ownKeys.set ((std::size_t) key);
 }
 
 Status Reader::setHeader (const std::string& name)

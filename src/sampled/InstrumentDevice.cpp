@@ -52,12 +52,15 @@ dsp::DataResult InstrumentDevice::prepareData (std::size_t index, std::string_vi
 {
     auto prepared = std::make_shared<Prepared>();
     if (text.empty()) return { std::move (prepared) };
+    std::string id;
 
     auto read = [&]() -> Result<SfzSound>
     {
         if (index == soundName)
         {
+            // Kept with its pack, because another one with a sound of this name may be added later.
             const auto found = findSound (text);
+            if (found) id = found->id;
             return found ? readSfz (found->file, found->folder) : Result<SfzSound> (found.error());
         }
 
@@ -74,7 +77,7 @@ dsp::DataResult InstrumentDevice::prepareData (std::size_t index, std::string_vi
     auto loaded = Engine::load (prepared->sound);
     if (! loaded) return { nullptr, loaded.error().message };
     prepared->engine = std::move (*loaded);
-    return { std::move (prepared) };
+    return { std::move (prepared), {}, std::move (id) };
 }
 
 void InstrumentDevice::setData (std::size_t index, std::shared_ptr<const dsp::PreparedData> data)

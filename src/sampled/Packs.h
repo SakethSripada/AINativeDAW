@@ -45,7 +45,10 @@ std::vector<Pack> installedPacks();
 /** Takes an id, or a name that only one sound has. A sound that isn't there gives a text that says so. */
 Result<Sound> findSound (std::string_view name);
 
-/** The sounds that have all the words, one on each line. */
+/** Those that have all the words in their name, category or description. */
+std::vector<Sound> searchSounds (std::string_view words);
+
+/** One on each line, or why there is none. */
 std::string listSounds (std::string_view words);
 
 /** The credits of every installed pack, ready to be shown. */

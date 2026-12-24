@@ -239,6 +239,8 @@ void MainWindow::reportMissingFiles()
 {
     if (const auto missing = projectfile::missingFiles (document->session().project()); ! missing.empty())
         view()->say (missing.front().getFileName() + (missing.size() == 1 ? " is missing" : " and " + juce::String (missing.size() - 1) + (missing.size() == 2 ? " more file" : " more files") + " are missing"), true);
+    else if (const auto sounds = projectfile::missingSounds (document->session().project()); ! sounds.empty())
+        view()->say (ui::toJuce (sounds.front()) + (sounds.size() > 1 ? ". " + juce::String (sounds.size() - 1) + " more can't be played either" : juce::String()), true);
 }
 
 void MainWindow::chooseFileToOpen()

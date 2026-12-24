@@ -1,6 +1,9 @@
 #include "ProjectFile.h"
 #include "engine/Backups.h"
 #include "engine/EngineHost.h"
+#include "devices/DevicePlugin.h"
+#include "sampled/InstrumentDevice.h"
+#include "sampled/Packs.h"
 
 namespace daw::projectfile
 {
@@ -97,6 +100,25 @@ std::vector<juce::File> missingFiles (const Project& project)
         const juce::File file (tree[path].toString());
         if (! file.existsAsFile() && std::find (missing.begin(), missing.end(), file) == missing.end()) missing.push_back (file);
     });
+
+    return missing;
+}
+
+std::vector<std::string> missingSounds (const Project& project)
+{
+    using sampled::InstrumentDevice;
+    std::vector<std::string> missing;
+
+    for (auto* plugin : te::getAllPlugins (project.edit(), false))
+    {
+        const auto* device = dynamic_cast<const devices::DevicePlugin*> (plugin);
+        if (device == nullptr || dynamic_cast<const InstrumentDevice*> (device->processor()) == nullptr) continue;
+
+        // A file of its own takes the sound's place. The packs are asked rather than the device, which may still be loading.
+        const auto name = device->dataText (InstrumentDevice::soundName);
+        if (name.empty() || ! device->dataText (InstrumentDevice::soundFile).empty()) continue;
+        if (const auto sound = sampled::findSound (name); ! sound && std::ranges::count (missing, sound.error().message) == 0) missing.push_back (sound.error().message);
+    }
 
     return missing;
 }

@@ -18,12 +18,13 @@ DataLoader::~DataLoader()
     for (auto& slot : shared->slots) ++slot.generation;         // jobs that are still running have nobody to work for
 }
 
-Status DataLoader::check (std::size_t index, const std::string& text)
+Result<std::string> DataLoader::check (std::size_t index, const std::string& text)
 {
     auto result = shared->device->prepareData (index, text);
     if (result.data == nullptr) return Error { result.error.empty() ? "it can't be read" : result.error };
-    checked = { index, text, std::move (result) };
-    return Ok {};
+    auto stored = result.text.empty() ? text : result.text;
+    checked = { index, stored, std::move (result) };
+    return stored;
 }
 
 void DataLoader::load (std::size_t index, const std::string& text)

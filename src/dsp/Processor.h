@@ -59,6 +59,7 @@ struct DataResult
 {
     std::shared_ptr<const PreparedData> data;           // null if the text is wrong
     std::string error {};                               // what is wrong with it, for a person
+    std::string text {};                                // how to store the text, if that differs from how it was given
 };
 
 /** A value the device publishes for display, such as gain reduction. */

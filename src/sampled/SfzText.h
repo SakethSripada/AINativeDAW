@@ -1,6 +1,7 @@
 #pragma once
 
 #include "base/Result.h"
+#include <bitset>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -24,6 +25,7 @@ struct SfzSound
     std::filesystem::path file;                         // sample paths are relative to its folder
     std::vector<std::filesystem::path> samples;
     int numRegions = 0, lowestKey = 127, highestKey = 0;
+    std::bitset<128> ownKeys;                           // keys with a recording of their own, or shared with one other, as in a drum kit
     std::vector<Control> controls;
     bool usesWheel = false;
     float longestRelease = 0.05f;                       // seconds

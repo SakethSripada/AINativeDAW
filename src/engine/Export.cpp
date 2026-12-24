@@ -49,9 +49,12 @@ Result<std::unique_ptr<Export>> Export::create (const Project& project, const Ex
     if (! options.range && project.edit().getLength() <= te::TimeDuration()) return Error { "there is nothing in the song to export" };
 
     if (! options.allowMissingSamples)
+    {
         if (const auto missing = projectfile::missingFiles (project); ! missing.empty())
             return Error { missing.front().getFullPathName().toStdString() + " is missing"
                              + (missing.size() > 1 ? ", and " + std::to_string (missing.size() - 1) + " more files" : "") };
+        if (const auto missing = projectfile::missingSounds (project); ! missing.empty()) return Error { missing.front() };
+    }
 
     if (options.file.getParentDirectory().createDirectory().failed())
         return Error { "the folder " + options.file.getParentDirectory().getFullPathName().toStdString() + " can't be written to" };

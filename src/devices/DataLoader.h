@@ -17,8 +17,9 @@ public:
     explicit DataLoader (std::shared_ptr<dsp::Processor>);
     ~DataLoader();
 
-    /** Fails with what is wrong with the text. What it prepares is kept for a load() that follows. */
-    Status check (std::size_t index, const std::string& text);
+    /** Gives the text as the project should store it, or fails with what is wrong with it. What it prepares is
+        kept for a load() that follows. */
+    Result<std::string> check (std::size_t index, const std::string& text);
 
     /** Replaces what was loaded before, once it is ready. A text that is wrong gives the default. */
     void load (std::size_t index, const std::string& text);
