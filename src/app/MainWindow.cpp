@@ -246,7 +246,9 @@ void MainWindow::showExport()
     host.close = [this] { exportWindow->closeButtonPressed(); };
 
     auto ranges = ui::ExportPanel::rangesIn (view()->state(), view()->song().selectedRange());
-    const int usual = view()->song().selectedRange() ? (int) ranges.size() - 1 : 0;
+
+    // A clip is nearly always selected, so only a range that was marked on purpose is taken for what is meant.
+    const int usual = view()->state().selection.range() ? (int) ranges.size() - 1 : 0;
     exportWindow = std::make_unique<ToolWindow> ("Export", std::make_unique<ui::ExportPanel> (exporter, std::move (host), exportOptions, std::move (ranges), usual),
                                                  this, [this] { exportWindow.reset(); });
 }
