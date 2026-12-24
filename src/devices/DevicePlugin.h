@@ -34,6 +34,9 @@ public:
 private:
     juce::CachedValue<float> stored;
 
+    /** What a project says can be anything, if it was written by another version or by hand. */
+    float allowed (float) const;
+
     void parameterChanged (float, bool byAutomation) override;
 };
 

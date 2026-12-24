@@ -60,10 +60,10 @@ double CycleShape::integral (double cycles) const
 //==============================================================================
 namespace
 {
-std::optional<double> readNumber (juce::String text)
+std::optional<double> readNumber (const juce::String& text)
 {
-    text = text.trim();
-    if (text.isEmpty() || ! text.containsOnly ("0123456789.-+")) return {};
+    const auto digits = text.substring (text.startsWithChar ('-') || text.startsWithChar ('+') ? 1 : 0);
+    if (! digits.containsAnyOf ("0123456789") || ! digits.containsOnly ("0123456789.") || digits.indexOfChar ('.') != digits.lastIndexOfChar ('.')) return {};
     return text.getDoubleValue();
 }
 

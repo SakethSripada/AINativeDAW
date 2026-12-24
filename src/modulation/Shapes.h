@@ -45,6 +45,10 @@ struct EnvelopeSettings
     double sustain = 0.5;
 };
 
+/** Lets every note last until the ones before it have ended too, so that an envelope is only let go
+    when nothing is held any more. The notes are in the order they start. */
+std::vector<SongNote> heldTogether (std::vector<SongNote>);
+
 /** From 0 to 1. A note that starts before the last one has faded goes on from there. */
 double envelopeValue (const EnvelopeSettings&, std::span<const SongNote>, double time);
 

@@ -67,6 +67,9 @@ TEST_CASE ("a curve is read like automation", "[modulation]")
     CHECK (! parseCycle ("0.5=0 0.2=1"));
     CHECK (parseSteps ("100 0, 50 -20")->size() == 4);
     CHECK (! parseSteps ("100 abc"));
+    CHECK (parseSteps ("+5 -.5 7.")->size() == 3);
+    for (auto* wrong : { "-", "--5", "1-2", "1.2.3", ".", "5+" }) CHECK (! parseSteps (wrong));
+    CHECK (! parseCycle ("0=0 0.5=1-0"));
 }
 
 TEST_CASE ("swing keeps every second cycle in place", "[modulation]")
@@ -131,6 +134,44 @@ TEST_CASE ("an envelope goes through its stages", "[modulation]")
     auto late = s;
     late.delay = 0.7;
     for (double t : { 1.05, 1.3, 1.9, 2.1 }) CHECK (envelopeValue (late, one, t + 0.7) == Approx (envelopeValue (s, one, t)));
+}
+
+TEST_CASE ("an envelope doesn't lose its way among many notes", "[modulation]")
+{
+    // Sixteenths at 120 BPM, under a delay that is longer than eight of them.
+    std::vector<SongNote> quick;
+    for (int i = 0; i < 64; ++i) quick.push_back ({ i * 0.125, i * 0.125 + 0.12 });
+    const EnvelopeSettings s { .attack = 0.05, .decay = 0.5, .release = 0.4, .sustain = 0.7 };
+    auto late = s;
+    late.delay = 1.6;
+    for (double t = 0.3; t < 9; t += 0.013) CHECK (envelopeValue (late, quick, t + 1.6) == Approx (envelopeValue (s, quick, t)));
+
+    // An attack that takes longer than all of them together goes on rising.
+    const EnvelopeSettings slow { .attack = 4, .release = 1, .sustain = 1 };
+    double before = envelopeValue (slow, quick, 0.119);
+    for (int i = 1; i < 64; ++i)
+    {
+        const double value = envelopeValue (slow, quick, i * 0.125 + 0.119);
+        CHECK (value > before * 0.999);
+        before = value;
+    }
+
+    // A chord is one event, however many notes it has.
+    std::vector<SongNote> chords;
+    for (double start : { 0.0, 2.0 }) for (int i = 0; i < 12; ++i) chords.push_back ({ start, start + 2 });
+    const std::vector<SongNote> single { { 0, 2 }, { 2, 4 } };
+    const EnvelopeSettings held { .attack = 0.1, .decay = 0.2, .release = 0.3, .sustain = 0.8 };
+    for (double t = 0; t < 5; t += 0.007) CHECK (envelopeValue (held, chords, t) == Approx (envelopeValue (held, single, t)));
+}
+
+TEST_CASE ("an envelope is let go when the last note is", "[modulation]")
+{
+    const EnvelopeSettings s { .attack = 0.01, .decay = 0.1, .release = 0.2, .sustain = 0.6 };
+    const auto notes = heldTogether ({ { 0, 4 }, { 0.5, 0.6 }, { 3.9, 5 }, { 7, 8 } });
+    for (double t : { 0.45, 1.0, 2.0, 3.85, 4.5 }) CHECK (envelopeValue (s, notes, t) == Approx (0.6).margin (0.001));
+    CHECK (envelopeValue (s, notes, 5.1) < 0.2);
+    CHECK (envelopeValue (s, notes, 6.9) == 0.0);
+    CHECK (envelopeValue (s, notes, 8.3) == 0.0);
 }
 
 TEST_CASE ("notes give their pitch, velocity or number", "[modulation]")

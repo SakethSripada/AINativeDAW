@@ -130,37 +130,45 @@ double falling (double part)
     return part >= 1.0 ? 0.0 : (std::exp (-steepness * part) - end) / (1.0 - end);
 }
 
-double envelopeOfNote (const EnvelopeSettings& s, std::span<const SongNote> notes, int index, double time, int depth)
+/** Where one note has the envelope: its own level, and how much is left of the one before. */
+struct Stage { double level = 0, carried = 0; };
+
+Stage stageOf (const EnvelopeSettings& s, const SongNote& note, double time)
 {
-    if (index < 0 || depth <= 0) return 0.0;
-    const auto& note = notes[(std::size_t) index];
-    const auto attackStart = note.start + s.delay;
+    const double age = std::min (time, note.end) - note.start, sinceTop = age - s.attack - s.hold;
+    const double fade = time > note.end ? falling ((time - note.end) / s.release) : 1.0;
 
-    const auto held = [&] (double t)
-    {
-        const double age = t - attackStart;
-
-        if (age < s.attack)
-        {
-            const double from = envelopeOfNote (s, notes, index - 1, std::min (t, attackStart), depth - 1);
-            return age <= 0.0 ? from : from + (1.0 - from) * age / s.attack;
-        }
-
-        const double sinceTop = age - s.attack - s.hold;
-        return sinceTop <= 0.0 ? 1.0 : s.sustain + (1.0 - s.sustain) * falling (sinceTop / s.decay);
-    };
-
-    // A delay moves the whole envelope, so that a short note still sounds.
-    const double end = note.end + s.delay;
-    return time <= end ? held (time) : held (end) * falling ((time - end) / s.release);
+    // The attack rises from the level it finds, so a share of that is still in it.
+    if (age < s.attack) return { fade * age / s.attack, fade * (1.0 - age / s.attack) };
+    return { fade * (sinceTop <= 0.0 ? 1.0 : s.sustain + (1.0 - s.sustain) * falling (sinceTop / s.decay)), 0.0 };
 }
+}
+
+std::vector<SongNote> heldTogether (std::vector<SongNote> notes)
+{
+    double end = 0;
+    for (auto& note : notes) end = note.end = std::max (end, note.end);
+    return notes;
 }
 
 double envelopeValue (const EnvelopeSettings& s, std::span<const SongNote> notes, double time)
 {
-    // How far back to look for what is still fading.
-    constexpr int deepest = 8;
-    return envelopeOfNote (s, notes, notesStarted (notes, time) - 1, time, deepest);
+    // A delay moves the whole envelope, so that a short note still sounds.
+    time -= s.delay;
+
+    // Back through the notes for as long as one of them can still be heard in the next.
+    constexpr double inaudible = 1.0e-6;
+    double value = 0, share = 1;
+
+    for (int i = notesStarted (notes, time); --i >= 0 && share > inaudible;)
+    {
+        const auto stage = stageOf (s, notes[(std::size_t) i], time);
+        value += share * stage.level;
+        share *= stage.carried;
+        time = notes[(std::size_t) i].start;
+    }
+
+    return value;
 }
 
 double notesValue (const NotesSettings& s, std::span<const SongNote> notes, double time)
