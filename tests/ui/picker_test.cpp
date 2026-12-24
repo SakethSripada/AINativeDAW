@@ -301,6 +301,29 @@ TEST_CASE ("an example can come along as the first clip, for as long as the sect
     CHECK (count == phrase.notes.size());
 }
 
+TEST_CASE ("an example can come along in a song or a section that is shorter than it", "[ui][picker]")
+{
+    for (const std::string start : { "clip.add(b, at=1, len=1bar, notes='C2@1')", "section.add('Hit', at=1); section.add('Verse', at=2)" })
+    {
+        LibraryFixture f ("b = track.add('Bass')\n" + start);
+        const auto before = f.w().scene.clipList().size();
+        const auto bar = f.w().scene.bar();
+        const bool isInSection = ! f.w().scene.sectionList().empty();
+        f.state.addsPhrase = true;
+        auto& picker = f.pick ({ .what = What::sound });
+        picker.searchFor ("Glass Bell");
+        REQUIRE (picker.sounds().chooseFirst (false));
+        picker.addChosen (false);
+        REQUIRE (f.w().scene.clipList().size() == before + 1);
+
+        const auto& clip = f.w().scene.clipList().back();
+        const auto* pattern = f.w().scene.pattern (clip.pattern);
+        REQUIRE (pattern != nullptr);
+        CHECK (pattern->length > bar);
+        CHECK (clip.length == (isInSection ? bar : pattern->length));
+    }
+}
+
 TEST_CASE ("the inputs are listed with their levels, and one becomes a track to record on", "[ui][picker]")
 {
     LibraryFixture f;
