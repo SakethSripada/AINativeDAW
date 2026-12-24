@@ -35,8 +35,7 @@ void Transport::prepare (double rate)
     const double swing = mostWow / (twoPi * slowestWow) * sampleRate;
     middle = (int) std::ceil (swing * 1.1 + SincDelayLine::minInterpolatedDelay + 2);
     for (auto& line : lines) line.prepare (2 * middle + SincDelayLine::maxRun);
-    wowDepth.prepare (sampleRate / tick, 0.2);
-    flutterDepth.prepare (sampleRate / tick, 0.2);
+    for (auto* s : { &wowDepth, &flutterDepth, &wowHz, &wowSteady, &flutterHz }) s->prepare (sampleRate / tick, 0.2);
     dull = onePoleCoefficient (1 / (twoPi * 1800), sampleRate);
 }
 
@@ -45,6 +44,9 @@ void Transport::set (const Values& v)
     kind = (Medium) (int) v[medium];
     const auto motor = motorOf (kind);
     const auto squared = [] (float percent) { return percent * 0.01f * (0.4f + 0.006f * percent); };        // finer at the start
+    wowHz.setTarget ((float) motor.wowHz);
+    wowSteady.setTarget ((float) motor.wowSteady);
+    flutterHz.setTarget ((float) motor.flutterHz);
     wowAmount = squared (v[wow]);
     flutterAmount = squared (v[flutter]);
     dropoutAmount = v[Parameter::dropouts] * 0.01f;
@@ -55,8 +57,7 @@ void Transport::set (const Values& v)
 void Transport::reset (const Values& v)
 {
     set (v);
-    wowDepth.snap (wowDepth.targetValue());
-    flutterDepth.snap (flutterDepth.targetValue());
+    for (auto* s : { &wowDepth, &flutterDepth, &wowHz, &wowSteady, &flutterHz }) s->snap (s->targetValue());
     wowPhase = 0;
     flutterPhases = {};
     for (std::size_t i = 0; i < wander.size(); ++i) wander[i].reset ((std::uint32_t) i + 31);
@@ -74,7 +75,7 @@ void Transport::reset (const Values& v)
 
 void Transport::beginTick()
 {
-    const auto motor = motorOf (kind);
+    const Motor motor { wowHz.next(), wowSteady.next(), flutterHz.next() };
     const double seconds = tick / sampleRate;
     const auto turn = [&] (double& phase, double hz) { phase += hz * seconds; phase -= std::floor (phase); return std::sin (twoPi * phase); };
 

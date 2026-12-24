@@ -6,6 +6,6 @@ tags = bass
 model = Optical
 threshold = -28dB
 ratio = 6:1
-attack = 60%
+attackTime = 60%
 color = 80%
 output = -4.7dB

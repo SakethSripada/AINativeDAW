@@ -47,6 +47,7 @@ private:
     float wowAmount = 0, flutterAmount = 0, dropoutAmount = 0;
     Medium kind = Medium::reel;
     LinearSmoother wowDepth, flutterDepth;              // in samples of delay
+    LinearSmoother wowHz, wowSteady, flutterHz;
     double wowPhase = 0;
     std::array<double, 2> flutterPhases {};
     std::array<RandomLfo, 3> wander;

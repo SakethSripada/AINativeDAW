@@ -115,10 +115,10 @@ TEST_CASE ("the drawing of the tone is the tone", "[dsp][tape]")
             values[tape::speed] = speed;
             values[tape::bump] = bump;
 
-            for (double hz : { 40.0, 100.0, 1000.0, 6000.0 })
+            for (double hz : { 40.0, 100.0, 1000.0, 6000.0, 12000.0, 16000.0 })
             {
                 INFO ("speed " << speed << ", bump " << bump << ", " << hz << " Hz");
-                CHECK (responseDb (*device, hz, 48000) == Approx (tape::Magnetics::responseDb (values, hz) - tape::Magnetics::responseDb (values, 700) + responseDb (*device, 700, 48000)).margin (0.8));
+                CHECK (responseDb (*device, hz, 48000) == Approx (tape::Magnetics::responseDb (values, hz) - tape::Magnetics::responseDb (values, 700) + responseDb (*device, 700, 48000)).margin (hz < 10000 ? 0.8 : 1.5));
             }
         }
 }
@@ -214,6 +214,35 @@ TEST_CASE ("noises are as loud at every rate and stop with the sound", "[dsp][ta
     Stereo silence (48000);
     run (*prepared (still ({ { "hiss", 100 }, { "noiseFades", 0 } })), silence, 512);
     CHECK (decibelsOf (std::span (silence.left).last (24000)) > -45);
+}
+
+TEST_CASE ("crackle is as loud at every rate", "[dsp][tape]")
+{
+    const auto level = [] (double rate) { return decibelsOf (noiseOf ({ { "medium", record }, { "crackle", 100 } }, 20, rate).left); };
+    CHECK (level (192000) == Approx (level (48000)).margin (1.5));
+}
+
+TEST_CASE ("changing the medium doesn't jerk the pitch", "[dsp][tape]")
+{
+    auto device = prepared (withDefaults (TapeDevice::create, { { "medium", cassette }, { "wow", 100 }, { "flutter", 0 } }));
+    for (float medium : { record, reel, cassette, record })
+    {
+        auto audio = sine (300, 0.5f, 48000, 24000);
+        run (*device, audio, 512);
+        set (*device, "medium", medium);
+        auto after = sine (300, 0.5f, 48000, 4800);
+        run (*device, after, 512);
+        float before = 0, step = 0;
+        for (std::size_t i = 12000; i < audio.size(); ++i) before = std::max (before, std::abs (audio.left[i] - audio.left[i - 1]));
+        for (std::size_t i = 1; i < after.size(); ++i) step = std::max (step, std::abs (after.left[i] - after.left[i - 1]));
+        CHECK (step < before * 1.5f);
+    }
+}
+
+TEST_CASE ("half the mix of a still tape keeps the highs", "[dsp][tape]")
+{
+    const auto at = [] (float mix, double hz) { auto device = prepared (still ({ { "speed", 0 }, { "drive", -12 }, { "mix", mix } })); return responseDb (*device, hz, 48000); };
+    for (double hz : { 10000.0, 15000.0 }) CHECK (at (50, hz) == Approx (0.5 * at (100, hz)).margin (1));
 }
 
 TEST_CASE ("more crackle means more and louder clicks", "[dsp][tape]")

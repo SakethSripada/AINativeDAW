@@ -24,7 +24,7 @@ constexpr std::array<Circuit, CharacterParameters::numModels> circuits
     { 0.5f, 0.02f, 0.06f }
 }};
 
-constexpr double usualLevelDb = -10;                    // that automatic makeup is for
+constexpr double usualLevelDb = -10, usualPeak = 0.316;                    // that automatic makeup is for
 }
 
 std::unique_ptr<Processor> CharacterDevice::create()            { return std::make_unique<CharacterDevice>(); }
@@ -56,7 +56,9 @@ void CharacterDevice::applySettings()
     const auto& circuit = circuits[(std::size_t) cell.model];
     threshold.setTarget (values[P::threshold]);
     link.setTarget (values[P::link] * 0.01f);
-    makeup.setTarget (values[P::makeup] + (values[P::autoMakeup] >= 0.5f ? (float) GainCell::reductionFor (usualLevelDb, cell) : 0.0f));
+    makeup.setTarget (dbToGain (values[P::makeup]));
+    automatic.setTarget (values[P::autoMakeup]);
+    usual.set (cell);
     color.setTarget (values[P::color] * 0.01f);
     driveBase.setTarget (circuit.drive);
     roughness.setTarget (circuit.perDecibel);
@@ -72,9 +74,11 @@ void CharacterDevice::prepare (const Setup& setup)
 {
     sampleRate = setup.sampleRate;
     for (auto& c : cells) c.prepare (sampleRate);
-    for (auto* s : { &threshold, &link, &makeup, &color, &roughness, &driveBase, &uneven }) s->prepare (sampleRate, 0.03);
+    usual.prepare (sampleRate);
+    for (auto* s : { &threshold, &link, &makeup, &automatic, &color, &roughness, &driveBase, &uneven }) s->prepare (sampleRate, 0.03);
+    makeup.prepare (sampleRate, 0.08);
     filter.prepare (sampleRate);
-    oversampler.prepare ({ .factor = factor, .sampleRate = sampleRate, .maxBlockSize = EffectFrame::maxChunk });
+    oversampler.prepare ({ .factor = factor, .filter = Oversampler::Filter::linearPhase, .sampleRate = sampleRate, .maxBlockSize = EffectFrame::maxChunk });
     for (auto& b : blockers) b.prepare (sampleRate);
     reduction.prepare (sampleRate);
     frame.prepare (sampleRate, latencySamples());
@@ -85,7 +89,8 @@ void CharacterDevice::reset()
 {
     applySettings();
     for (auto& c : cells) c.reset();
-    for (auto* s : { &threshold, &link, &makeup, &color, &roughness, &driveBase, &uneven }) s->snap (s->targetValue());
+    usual.settle (usualLevelDb - values[Parameters::threshold]);
+    for (auto* s : { &threshold, &link, &makeup, &automatic, &color, &roughness, &driveBase, &uneven }) s->snap (s->targetValue());
     peaks = {};
     filter.reset();
     oversampler.reset();
@@ -111,7 +116,7 @@ void CharacterDevice::process (Block& block)
 void CharacterDevice::processChunk (const EffectFrame::Chunk& chunk)
 {
     const int count = chunk.numSamples;
-    Ramp heard[2], reductions[2], mean;
+    Ramp heard[2], reductions[2], after;
     float* hearing[] { heard[0].data(), heard[1].data() };
 
     for (std::size_t c = 0; c < 2; ++c)
@@ -123,7 +128,13 @@ void CharacterDevice::processChunk (const EffectFrame::Chunk& chunk)
     for (int n = 0; n < count; ++n)
     {
         for (std::size_t c = 0; c < 2; ++c) peaks[c] = std::max ({ std::abs (heard[c][n]), peaks[c] * peakFall, 1.0e-7f });
-        const float together = link.next(), loudest = std::max (peaks[0], peaks[1]), up = makeup.next(), from = threshold.next();
+        const float together = link.next(), loudest = std::max (peaks[0], peaks[1]), from = threshold.next();
+
+        // What a usual sound loses is always given back in front of the coloring, which then hears the same level
+        // at any threshold, and taken away again behind it unless it is wanted. It lets go and turns down as the
+        // sound does, so moving the threshold leaves no hole.
+        const auto up = (float) usual.next (usualLevelDb - from);
+        after[n] = makeup.next() * fastDbToGain (up * (automatic.next() - 1));
 
         for (std::size_t c = 0; c < 2; ++c)
         {
@@ -133,22 +144,28 @@ void CharacterDevice::processChunk (const EffectFrame::Chunk& chunk)
             chunk.audio[c][n] *= fastDbToGain (up - db);
         }
 
-        mean[n] = 0.5f * (reductions[0][n] + reductions[1][n]);
     }
 
     reduction.update (most, count);
-    colorIn (chunk.audio.data(), mean, count);
+    colorIn (chunk.audio.data(), reductions, count);
+
+    for (auto* channel : chunk.audio)
+        for (int n = 0; n < count; ++n) channel[n] *= after[n];
 }
 
-void CharacterDevice::colorIn (float* const* audio, const Ramp& reductionDb, int numSamples)
+void CharacterDevice::colorIn (float* const* audio, const Ramp* reductionsDb, int numSamples)
 {
     const auto high = oversampler.up (audio[0], audio[1], numSamples);
 
     for (int n = 0; n < numSamples; ++n)
     {
         const double amount = color.next();
-        const double drive = driveBase.next() + roughness.next() * std::min (30.0f, reductionDb[n]), offset = uneven.next();
-        const double root = std::sqrt (1 + offset * offset), level = root * root * root / drive;
+        const double base = driveBase.next(), rough = roughness.next(), offset = uneven.next(), root = std::sqrt (1 + offset * offset);
+        const Double2 drive = Double2 (std::min (30.0f, reductionsDb[0][n]), std::min (30.0f, reductionsDb[1][n])) * rough + base;
+
+        // A usual sound keeps its level, however hard it is pushed.
+        const auto curve = [] (Double2 x) { return x / sqrt (x * x + 1.0); };
+        const Double2 level = Double2 (2 * usualPeak) / (curve (drive * usualPeak + offset) + curve (drive * usualPeak - offset));
 
         for (int i = n * factor; i < (n + 1) * factor; ++i)
         {

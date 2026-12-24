@@ -20,8 +20,6 @@ public:
     /** Adds the noise. The sound, as it came in, decides whether it may be heard. */
     void add (const float* const* sound, float* left, float* right, int numSamples);
 
-    bool isOn() const;
-
 private:
     double nextClick();
 

@@ -53,8 +53,10 @@ private:
     SoftSaturator saturator;
     std::array<Shelf, 2> before, after, sheen;
     Shelf::Settings emphasis, deemphasis, sheenShape;
-    StereoSection loss, bump;
-    StereoSection::Coefficients lossShape, bumpShape;
+    std::array<StereoSection, 2> loss;
+    std::array<StereoSection::Coefficients, 2> lossShapes;
+    StereoSection bump;
+    StereoSection::Coefficients bumpShape;
     std::array<DcBlocker<double>, 2> blockers;
     std::array<float, maxChunk> gains, makeups;
 };

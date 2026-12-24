@@ -79,7 +79,7 @@ void CharacterCurve::draw (juce::Graphics& g)
     auto text = getLocalBounds().reduced (6, 4).removeFromBottom (28);
     g.setColour (color::text2);
     drawText (g, "Down in " + spanText (dsp::GainCell::attackSeconds (cell)), TextStyle::small, text.removeFromTop (14), juce::Justification::centredRight);
-    drawText (g, "Back in " + spanText (dsp::GainCell::releaseSeconds (cell)), TextStyle::small, text, juce::Justification::centredRight);
+    drawText (g, "Back in " + spanText (dsp::GainCell::releaseSeconds (cell)) + (cell.isReleaseAutomatic || cell.model == dsp::CharacterParameters::optical ? ", then slowly" : ""), TextStyle::small, text, juce::Justification::centredRight);
 }
 
 //==============================================================================
@@ -89,7 +89,7 @@ CharacterView::CharacterView (std::unique_ptr<ShownDevice> d) : DeviceView (std:
     addChoice ("model");
     addSwitch ("autoRelease", "Auto release");
     addSwitch ("autoMakeup", "Auto");
-    addKnobs ({ { "threshold", "Threshold" }, { "ratio", "Ratio" }, { "attack", "Attack" }, { "release", "Release" }, { "color", "Color" }, { "makeup", "Makeup" },
+    addKnobs ({ { "threshold", "Threshold" }, { "ratio", "Ratio" }, { "attackTime", "Attack" }, { "releaseTime", "Release" }, { "color", "Color" }, { "makeup", "Makeup" },
                 { "sidechainLowCut", "Low cut" }, { "stereoLink", "Link" }, { "mix", "Mix" }, { "output", "Output" } });
 }
 
@@ -124,7 +124,7 @@ void CharacterView::resized()
     place ("autoRelease", choices.removeFromRight (90));
     about = choices.withTrimmedLeft (12).withTrimmedRight (8);
     area.removeFromTop (6);
-    placeKnobs (area.removeFromBottom (ParameterKnob::cellHeight), { "threshold", "ratio", "attack", "release", "color" });
+    placeKnobs (area.removeFromBottom (ParameterKnob::cellHeight), { "threshold", "ratio", "attackTime", "releaseTime", "color" });
     area.removeFromBottom (8);
     curve.setBounds (area.removeFromLeft (juce::jmin (area.getHeight() + 30, area.getWidth() / 2)));
     history.setBounds (area.withTrimmedLeft (8));

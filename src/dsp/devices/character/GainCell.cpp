@@ -17,7 +17,7 @@ constexpr std::array<Range, CharacterParameters::numModels> ranges
 double between (double from, double to, double place)   { return from * std::pow (to / from, place); }
 }
 
-double GainCell::attackSeconds (const Settings& s)      { const auto& r = ranges[s.model]; return between (r.attackFrom, r.attackTo, s.attack); }
+double GainCell::attackSeconds (const Settings& s)      { const auto& r = ranges[s.model]; return between (r.attackFrom, r.attackTo, s.attack) * 4 / s.ratio; }
 double GainCell::releaseSeconds (const Settings& s)     { const auto& r = ranges[s.model]; return between (r.releaseFrom, r.releaseTo, s.release); }
 
 GainCell::Curve GainCell::curveFor (const Settings& s)
@@ -33,28 +33,33 @@ double GainCell::wantedFor (double over) const
     return x <= 0 ? 0 : x < width ? curve.slope * x * x / (2 * width) : curve.slope * (x - 0.5 * width);
 }
 
-double GainCell::reductionFor (double levelDb, const Settings& s)
+/** Where the loop comes to rest: the reduction that is wanted for the level it leaves. */
+double GainCell::settledFor (double over, const Curve& c)
 {
-    GainCell cell;
-    cell.settings = s;
-    cell.curve = curveFor (s);
-    double low = 0, high = 100;
-    for (int i = 0; i < 40; ++i)
-    {
-        const double middle = 0.5 * (low + high);
-        (cell.wantedFor (levelDb - middle - s.thresholdDb) > middle ? low : high) = middle;
-    }
-    return low;
+    const double width = c.kneeDb * 0.5, a = over + width * 0.5, s = c.slope;
+    if (a <= 0) return 0;
+    const double onLine = s * (a - 0.5 * width) / (1 + s);
+    return a - onLine >= width ? onLine : (s * a + width - std::sqrt (width * width + 2 * s * a * width)) / s;
+}
+
+double GainCell::reductionFor (double levelDb, const Settings& s)       { return settledFor (levelDb - s.thresholdDb, curveFor (s)); }
+
+void GainCell::settle (double over)
+{
+    curve = goal;
+    fast = reduction = settledFor (over, curve);
+    slow = reduction * slowShare;
 }
 
 void GainCell::set (const Settings& s)
 {
     settings = s;
-    curve = curveFor (s);
+    goal = curveFor (s);
+    glide = onePoleCoefficient (0.01, rate);
     const bool isOptical = s.model == CharacterParameters::optical;
 
-    // Listening to its own output makes the loop faster by the ratio, so the times are for a ratio of 4.
-    attackCoefficient = onePoleCoefficient (attackSeconds (s) * 4, rate);
+    // Listening to its own output makes the loop faster by the ratio.
+    attackCoefficient = onePoleCoefficient (attackSeconds (s) * s.ratio, rate);
     releaseCoefficient = onePoleCoefficient (releaseSeconds (s), rate);
     slowShare = isOptical ? 0.55 : s.isReleaseAutomatic ? 0.6 : 0;
     slowUp = onePoleCoefficient (isOptical ? 0.25 : 0.15, rate);
@@ -63,6 +68,8 @@ void GainCell::set (const Settings& s)
 
 double GainCell::next (double over)
 {
+    curve.slope += (goal.slope - curve.slope) * glide;
+    curve.kneeDb += (goal.kneeDb - curve.kneeDb) * glide;
     const double now = wantedFor (over - reduction);
 
     if (now > fast)
@@ -82,8 +89,9 @@ double GainCell::next (double over)
     }
     else
     {
+        // Whatever was still held goes on from here at the usual pace.
+        reduction = fast = std::max (fast, slow);
         slow = 0;
-        reduction = fast;
     }
 
     return reduction;

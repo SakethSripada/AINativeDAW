@@ -33,7 +33,7 @@ void WearNoise::set (const Values& v)
     const float perHertz = (float) std::sqrt (sampleRate / 48000);
     hissLevel.setTarget (levelOf (v[hiss], -36.0f + 1.5f * (float) tapeSpeed) * perHertz);
     crackleAmount = v[crackle] * 0.01f;
-    crackleLevel.setTarget (levelOf (v[crackle], -6) * perHertz);
+    crackleLevel.setTarget (levelOf (v[crackle], -6) * perHertz * perHertz);          // a click is one sample, however short that is
     rumbleLevel.setTarget (levelOf (v[rumble], 14) * perHertz);
     always.setTarget (v[noiseFades] >= 0.5f ? 0.0f : 1.0f);
 
@@ -54,11 +54,6 @@ void WearNoise::reset (const Values& v)
     for (auto* f : { &hissHigh, &hissLow, &dust, &motor }) f->reset();
     presence = 0;
     held = 0;
-}
-
-bool WearNoise::isOn() const
-{
-    return std::ranges::any_of (std::array { &hissLevel, &crackleLevel, &rumbleLevel }, [] (auto* s) { return s->isMoving() || s->targetValue() > 0; });
 }
 
 /** Most dust is small. Now and then there is a bigger piece, and scratches come by once in each turn. */
@@ -83,8 +78,7 @@ double WearNoise::nextClick()
 
 void WearNoise::add (const float* const* sound, float* left, float* right, int numSamples)
 {
-    if (! isOn()) return;
-
+    // This runs on while nothing of it is heard, so that it doesn't matter when it was turned up.
     for (int n = 0; n < numSamples; ++n)
     {
         if (std::max (std::abs (sound[0][n]), std::abs (sound[1][n])) > hearable) held = (int) holdSamples;

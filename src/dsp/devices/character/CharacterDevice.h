@@ -39,17 +39,18 @@ private:
 
     void applySettings();
     void processChunk (const EffectFrame::Chunk&);
-    void colorIn (float* const* audio, const Ramp& reductionDb, int numSamples);
+    void colorIn (float* const* audio, const Ramp* reductionsDb, int numSamples);
 
     static constexpr int factor = 4;
 
     std::array<float, Parameters::count> values {};
     double sampleRate = 48000;
     std::array<GainCell, 2> cells;
+    GainCell usual;                                                 // hears a sound of the usual level, for automatic makeup
     std::array<float, 2> peaks {};
     float peakFall = 0;
     SidechainFilter filter;
-    LinearSmoother threshold, link, makeup, color, roughness, driveBase, uneven;
+    LinearSmoother threshold, link, makeup, automatic, color, roughness, driveBase, uneven;
     Oversampler oversampler;
     SoftSaturator saturator;
     Double2 lastClean;

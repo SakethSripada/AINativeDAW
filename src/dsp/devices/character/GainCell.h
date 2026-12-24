@@ -21,7 +21,7 @@ public:
         bool isReleaseAutomatic = false;
     };
 
-    /** The times that a model has at a place in its range, in seconds. */
+    /** The times that it takes to get 63 % of the way, in seconds. A higher ratio turns down faster. */
     static double attackSeconds (const Settings&);
     static double releaseSeconds (const Settings&);
 
@@ -29,8 +29,11 @@ public:
     static double reductionFor (double levelDb, const Settings&);
 
     void prepare (double sampleRate)                    { rate = sampleRate; set (settings); reset(); }
-    void reset()                                        { fast = slow = reduction = 0; }
+    void reset()                                        { curve = goal; fast = slow = reduction = 0; }
     void set (const Settings&);
+
+    /** Moves to where a sound this far over the threshold ends up. */
+    void settle (double overDb);
 
     /** The reduction in dB, not negative, for how far the sound that comes in is over the threshold.
         Whoever calls this can move the threshold as smoothly as it likes. */
@@ -39,13 +42,14 @@ public:
 private:
     struct Curve { double slope, kneeDb; };
     static Curve curveFor (const Settings&);
+    static double settledFor (double overDb, const Curve&);
 
     /** The reduction for a level at the output, over the threshold: 0 below the knee, then more and more, then a straight line. */
     double wantedFor (double overDb) const;
 
     Settings settings;
-    Curve curve { 3, 6 };
-    double rate = 48000, attackCoefficient = 1, releaseCoefficient = 1, slowUp = 1, slowDown = 1, slowShare = 0;
+    Curve curve { 3, 6 }, goal { 3, 6 };                // the curve glides to its goal
+    double rate = 48000, attackCoefficient = 1, releaseCoefficient = 1, slowUp = 1, slowDown = 1, slowShare = 0, glide = 1;
     double fast = 0, slow = 0, reduction = 0;
 };
 }

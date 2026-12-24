@@ -9,3 +9,4 @@ wow = 90%
 crackle = 40%
 rumble = 40%
 hiss = 25%
+output = 0.1dB

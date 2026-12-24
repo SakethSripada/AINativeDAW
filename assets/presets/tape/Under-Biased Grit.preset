@@ -8,3 +8,4 @@ bias = -85%
 drive = 0dB
 wow = 0%
 flutter = 10%
+output = 0.1dB

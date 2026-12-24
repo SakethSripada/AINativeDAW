@@ -4,8 +4,8 @@ character = warm soft
 tags = vocal
 
 model = Optical
-threshold = -30dB
-ratio = 4:1
-attack = 40%
-color = 60%
-output = -3.8dB
+threshold = -34dB
+ratio = 5:1
+attackTime = 60%
+color = 100%
+output = -4.4dB

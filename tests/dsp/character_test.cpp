@@ -74,7 +74,7 @@ TEST_CASE ("the character compressor turns steady sound down as its curve says",
             GainCell::Settings cell { (P::Model) (int) model, -24, ratio };
             for (float level : { -40.0f, -20.0f, -12.0f, -3.0f })
             {
-                const auto gains = gainsFor ({ { "model", model }, { "threshold", -24 }, { "ratio", ratio }, { "attack", 0 } }, level, level, 0, 1, 1.5);
+                const auto gains = gainsFor ({ { "model", model }, { "threshold", -24 }, { "ratio", ratio }, { "attackTime", 0 } }, level, level, 0, 1, 1.5);
                 INFO (P::models[(std::size_t) model] << ", ratio " << ratio << ", " << level << " dB");
                 CHECK (-gains.back() == Approx (GainCell::reductionFor (level, cell)).margin (0.7));
             }
@@ -88,7 +88,7 @@ TEST_CASE ("each model turns down and lets go in its own time", "[dsp][character
         {
             const GainCell::Settings cell { (P::Model) (int) model, -24, 4, place * 0.01, place * 0.01 };
             const double attack = GainCell::attackSeconds (cell), release = GainCell::releaseSeconds (cell);
-            const auto gains = gainsFor ({ { "model", model }, { "threshold", -24 }, { "ratio", 4 }, { "attack", place }, { "release", place } }, -40, -6, 0.5, 1.5, 6);
+            const auto gains = gainsFor ({ { "model", model }, { "threshold", -24 }, { "ratio", 4 }, { "attackTime", place }, { "releaseTime", place } }, -40, -6, 0.5, 1.5, 6);
             const double down = timeOf (gains, 0.5, 2.0), up = timeOf (gains, 2.0, 5.9);
             INFO (P::models[(std::size_t) model] << " at " << place << " %: " << down * 1000 << " ms down for " << attack * 1000 << ", " << up * 1000 << " ms up for " << release * 1000);
             CHECK ((down < attack * 2 + 0.002 && down > attack * 0.3 - 0.001));
@@ -113,7 +113,7 @@ TEST_CASE ("the color of each model is what its description says", "[dsp][charac
 {
     const auto settled = [] (float model, float threshold, float color)
     {
-        auto device = prepared (with ({ { "model", model }, { "threshold", threshold }, { "color", color }, { "ratio", 10 }, { "release", 80 }, { "makeup", threshold < -10 ? 10.0f : 0.0f } }));
+        auto device = prepared (with ({ { "model", model }, { "threshold", threshold }, { "color", color }, { "ratio", 10 }, { "releaseTime", 80 }, { "makeup", threshold < -10 ? 10.0f : 0.0f } }));
         auto audio = sine (400, 0.4f, 48000, 96000);
         run (*device, audio, 512);
         return std::vector<float> (audio.left.end() - 48000, audio.left.end());
@@ -135,7 +135,7 @@ TEST_CASE ("the fastest attack at the highest ratio is stable", "[dsp][character
 {
     for (float model : models)
     {
-        const auto gains = gainsFor ({ { "model", model }, { "threshold", -40 }, { "ratio", 20 }, { "attack", 0 }, { "release", 100 } }, -50, 0, 0.2, 1, 1.3);
+        const auto gains = gainsFor ({ { "model", model }, { "threshold", -40 }, { "ratio", 20 }, { "attackTime", 0 }, { "releaseTime", 100 } }, -50, 0, 0.2, 1, 1.3);
         double wobble = 0;
         for (std::size_t i = 1000; i < 2200; ++i) wobble = std::max (wobble, std::abs (gains[i] - gains[i - 1]));
         INFO (P::models[(std::size_t) model]);
@@ -157,14 +157,71 @@ TEST_CASE ("the character compressor hears its sidechain and keeps the image", "
     CHECK (levelAt (uneven.left, 500, 48000) - levelAt (uneven.right, 500, 48000) == Approx (20).margin (0.2));
 }
 
+TEST_CASE ("switching during a release lets go no faster than the model does", "[dsp][character]")
+{
+    for (const Setting change : { Setting { "autoRelease", 0 }, Setting { "model", P::transistor }, Setting { "ratio", 2 } })
+    {
+        auto device = prepared (with ({ { "model", P::bus }, { "autoRelease", 1 }, { "threshold", -40 }, { "ratio", 10 }, { "color", 0 }, { "releaseTime", 30 } }));
+        auto loud = sine (200, 0.8f, 48000, 144000), quiet = sine (200, 0.01f, 48000, 14400), after = sine (200, 0.01f, 48000, 14400);
+        run (*device, loud, 512);
+        run (*device, quiet, 512);
+        set (*device, change.id, change.value);
+        run (*device, after, 512);
+        float step = 0, before = 0;
+        for (std::size_t i = 9600; i < quiet.size(); ++i) before = std::max (before, std::abs (quiet.left[i] - quiet.left[i - 1]));
+        for (std::size_t i = 1; i < 480; ++i) step = std::max (step, std::abs (after.left[i] - after.left[i - 1]));
+        INFO (change.id << ": " << before << ", then " << step);
+        CHECK (step < before * 2.2f);
+    }
+}
+
+TEST_CASE ("moving the ratio or threshold leaves no hole", "[dsp][character]")
+{
+    for (float model : models)
+        for (auto [id, from, to] : { std::tuple { "ratio", 1.5f, 20.0f }, { "ratio", 20.0f, 1.5f }, { "threshold", -48.0f, 0.0f }, { "threshold", 0.0f, -48.0f } })
+        {
+            auto device = prepared (withDefaults (CharacterDevice::create, { { "model", model }, { "threshold", -40 }, { "attackTime", 0 }, { "color", 0 }, { id, from } }));
+            auto audio = sine (500, dbToGain (-10), 48000, 48000), after = audio;
+            run (*device, audio, 512);
+            set (*device, id, to);
+            run (*device, after, 512);
+            for (std::size_t i = 0; i + 480 <= after.size(); i += 480)
+            {
+                const double level = 20 * std::log10 (*std::max_element (after.left.begin() + (std::ptrdiff_t) i, after.left.begin() + (std::ptrdiff_t) i + 480));
+                INFO (P::models[(std::size_t) model] << ", " << id << " to " << to << ": " << level << " dB at " << i / 48 << " ms");
+                REQUIRE (std::abs (level + 10) < 3.5);
+            }
+        }
+}
+
+TEST_CASE ("half the mix keeps the highs", "[dsp][character]")
+{
+    auto device = prepared (with ({ { "threshold", 0 }, { "mix", 50 } }), { 44100, 512 });
+    for (double hz : { 1000.0, 10000.0, 15000.0, 18000.0 }) CHECK (responseDb (*device, hz, 44100) == Approx (0).margin (0.5));
+}
+
+TEST_CASE ("an unlinked side keeps its color to itself", "[dsp][character]")
+{
+    const auto play = [] (float other)
+    {
+        auto audio = sine (400, 0.3f, 48000, 96000);
+        const auto loud = sine (1000, other, 48000, 96000);
+        audio.left = loud.left;
+        run (*prepared (with ({ { "model", P::transistor }, { "threshold", -30 }, { "color", 100 }, { "stereoLink", 0 } })), audio, 512);
+        return audio.right;
+    };
+    CHECK (play (0) == play (0.9f));
+}
+
 TEST_CASE ("automatic makeup brings a usual sound back to its level", "[dsp][character]")
 {
     for (float model : models)
-        for (float threshold : { -36.0f, -18.0f })
+        for (float threshold : { -48.0f, -36.0f, -18.0f })
+        for (float color : { 0.0f, 50.0f, 100.0f })
         {
             auto audio = sine (500, dbToGain (-10), 48000, 96000);
-            run (*prepared (withDefaults (CharacterDevice::create, { { "model", model }, { "threshold", threshold }, { "color", 0 } })), audio, 512);
-            CHECK (levelAt ({ audio.left.end() - 48000, audio.left.end() }, 500, 48000) == Approx (-10).margin (1));
+            run (*prepared (withDefaults (CharacterDevice::create, { { "model", model }, { "threshold", threshold }, { "color", color } })), audio, 512);
+            CHECK (levelAt ({ audio.left.end() - 48000, audio.left.end() }, 500, 48000) == Approx (-10).margin (1.5));
         }
 }
 

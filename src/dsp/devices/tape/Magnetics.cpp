@@ -1,5 +1,6 @@
 #include "Magnetics.h"
 #include "dsp/core/FastMath.h"
+#include "dsp/filter/MatchedDesign.h"
 
 namespace daw::dsp::tape
 {
@@ -38,9 +39,9 @@ void Magnetics::prepare (double rate)
     glide = onePoleCoefficient (0.03, sampleRate / tick);
     gain.prepare (sampleRate, 0.03);
     makeup.prepare (sampleRate, 0.03);
-    // The saturator is half a sample late, and the filters around it 10 microseconds.
-    const int innerDelay = (int) std::lround (0.5 + factor * 1.0e-5 * sampleRate);
-    oversampler.prepare ({ .factor = factor, .sampleRate = sampleRate, .maxBlockSize = maxChunk, .innerDelay = innerDelay });
+    // The saturator is half a sample late, and the filters around it 7 microseconds.
+    const int innerDelay = (int) std::lround (0.5 + factor * 0.75e-5 * sampleRate);
+    oversampler.prepare ({ .factor = factor, .filter = Oversampler::Filter::linearPhase, .sampleRate = sampleRate, .maxBlockSize = maxChunk, .innerDelay = innerDelay });
     for (auto& b : blockers) b.prepare (sampleRate);
 }
 
@@ -68,7 +69,7 @@ void Magnetics::reset (const Values& v)
     saturator.reset();
     (void) saturator.process (now[6]);                       // as if silence had gone through it for ever
     for (auto* shelves : { &before, &after, &sheen }) for (auto& s : *shelves) s.reset();
-    loss.reset();
+    for (auto& l : loss) l.reset();
     bump.reset();
     for (auto& b : blockers) b.reset();
     updateFilters();
@@ -80,7 +81,8 @@ void Magnetics::updateFilters()
     emphasis = Shelf::Settings::make (1, std::pow (10.0, now[0] / 20), edge (std::exp2 (now[1])));
     deemphasis = emphasis.invert();
     sheenShape = Shelf::Settings::make (1, std::pow (10.0, now[5] / 20), edge (5000));
-    lossShape = StereoSection::Coefficients::fromSvf (edge (std::exp2 (now[2])), std::sqrt (2.0), 0, 0, 1);
+    const auto matched = designMatched (AnalogSection::lowPass (std::sqrt (0.5)), std::min (3.0, twoPi * std::exp2 (now[2]) / sampleRate));
+    lossShapes = { matched.main.coefficients(), matched.correction.coefficients() };
     bumpShape = StereoSection::Coefficients::fromSvf (edge (std::exp2 (now[3])), 1 / bumpQ, 1, 1 / bumpQ * std::pow (10.0, now[4] / 20), 1);
 }
 
@@ -114,6 +116,7 @@ void Magnetics::process (float* left, float* right, int numSamples)
         makeup.fill (makeups.data(), count);
         const auto high = oversampler.up (chunk[0], chunk[1], count);
         const Double2 uneven = now[6], rest = now[6] / std::sqrt (1 + now[6] * now[6]), slope = std::pow (1 + now[6] * now[6], 1.5);
+        const double creep = 1 / (0.1 * sampleRate * factor);
         std::array<Double2, numPlays> widths;
         for (std::size_t p = 0; p < widths.size(); ++p) widths[p] = now[7] * stickiness[p];
 
@@ -122,7 +125,12 @@ void Magnetics::process (float* left, float* right, int numSamples)
             const auto i = (std::size_t) (n / factor);
             const Double2 field = Double2 (high.left[n], high.right[n]) * (double) gains[i];
             Double2 sum = field;
-            for (std::size_t p = 0; p < plays.size(); ++p) sum = sum + (plays[p] = max (field - widths[p], min (field + widths[p], plays[p])));
+            for (std::size_t p = 0; p < plays.size(); ++p) 
+            {
+                plays[p] = max (field - widths[p], min (field + widths[p], plays[p]));
+                plays[p] += (field - plays[p]) * creep;        // nothing sticks for ever
+                sum += plays[p];
+            }
             const Double2 y = (saturator.process (sum * (1.0 / (numPlays + 1)) + uneven) - rest) * slope * (double) makeups[i];
             high.left[n] = (float) y.first();
             high.right[n] = (float) y.second();
@@ -134,7 +142,7 @@ void Magnetics::process (float* left, float* right, int numSamples)
         {
             for (std::size_t c = 0; c < 2; ++c)
                 chunk[c][n] = (float) blockers[c].process (sheen[c].process (after[c].process (chunk[c][n], deemphasis), sheenShape));
-            const auto y = bump.process (loss.process ({ chunk[0][n], chunk[1][n] }, lossShape), bumpShape);
+            const auto y = bump.process (loss[1].process (loss[0].process ({ chunk[0][n], chunk[1][n] }, lossShapes[0]), lossShapes[1]), bumpShape);
             chunk[0][n] = (float) y.first();
             chunk[1][n] = (float) y.second();
         }
