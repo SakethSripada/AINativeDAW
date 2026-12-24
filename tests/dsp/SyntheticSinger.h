@@ -1,10 +1,10 @@
 #pragma once
 
 #include "DeviceTests.h"
+#include "../Distributions.h"
 #include "dsp/core/Kaiser.h"
 #include "dsp/filter/Svf.h"
 #include <array>
-#include <random>
 
 /** A singer whose pitch and vowels are known exactly: pulses at the times where the pitch puts them,
     through the resonances of a throat, with breath, consonants, vibrato and glides. */
@@ -39,14 +39,14 @@ struct Singer
     double breathDb = -45;                              // noise beside the voice, against its level
     double jitterCents = 0;                             // of single pulses
     double formantScale = 1;
+    unsigned seed = 5;                                  // of the breath and the jitter
 
     Sung sing (std::span<const SungNote> notes, double seconds) const
     {
         const auto length = (std::size_t) (seconds * sampleRate);
         Sung sung { Stereo (length), std::vector<double> (length) };
         std::vector<double> source (length + 64), voice (length);
-        std::mt19937 random (5);
-        std::normal_distribution<double> normal;
+        std::mt19937 random (seed);
 
         for (auto& note : notes)
         {
@@ -68,7 +68,7 @@ struct Singer
                 {
                     phase -= 1.0;
                     addPulse (source, (double) n - phase / step, std::sqrt (sampleRate / hertz));
-                    jitter = jitterCents * normal (random);
+                    jitter = jitterCents * daw::test::normal (random);
                 }
             }
 
@@ -80,7 +80,7 @@ struct Singer
         for (auto x : voice) if (x != 0.0) { sum += x * x; ++count; }
         const double gain = level / std::sqrt (sum / std::max (1.0, count)), breath = level * std::pow (10.0, breathDb / 20.0);
         for (std::size_t n = 0; n < length; ++n)
-            sung.audio.left[n] = sung.audio.right[n] = (float) (voice[n] * gain + breath * normal (random));
+            sung.audio.left[n] = sung.audio.right[n] = (float) (voice[n] * gain + breath * daw::test::normal (random));
 
         return sung;
     }
@@ -123,9 +123,8 @@ private:
         Svf high;
         const auto shape = Svf::Coefficients::highPass (5500, 1.0, sampleRate);
         const auto length = (std::size_t) (0.09 * sampleRate), first = noteStart > length ? noteStart - length : 0;
-        std::normal_distribution<double> normal;
         for (auto n = first; n < noteStart; ++n)
-            voice[n] += 0.04 * high.process (normal (random), shape) * std::sin (pi * (double) (n - first) / (double) length);
+            voice[n] += 0.04 * high.process (daw::test::normal (random), shape) * std::sin (pi * (double) (n - first) / (double) length);
     }
 };
 
