@@ -62,12 +62,12 @@ std::vector<DeviceDisplay::Handle> DeesserCurve::handles() const
     const auto frequencyAt = [this] (float x) { return lowestShown * std::pow (FrequencyAxis::highest / lowestShown, (double) x / getWidth()); };
     const auto levelAt = [this] (float y) { return (double) ((y - 6.0f) / ((float) getHeight() - 6.0f) * deepest); };
     const bool hasHigh = value ("high") < 20000.0f || device.choice ("mode") == dsp::DeesserParameters::band;
-    const float low = xOf (value ("low")), high = juce::jmin ((float) getWidth() - 1.5f, xOf (value ("high")));
+    const float low = xOf (value ("low")), high = juce::jmin ((float) getWidth() - 5.0f, xOf (value ("high")));
 
-    std::vector<Handle> result { { "Threshold", { 9.0f, yOf (value ("threshold")) }, {}, { "threshold", levelAt } },
+    std::vector<Handle> result { { "Threshold", { (float) getWidth() * 0.5f, yOf (value ("threshold")) }, {}, { "threshold", levelAt }, false, true },
                                  { "Range", { 0.5f * (low + high), yOf (-value ("range")) }, {}, { "range", [levelAt] (float y) { return -levelAt (y); } } },
                                  { "Low", { low, 0.0f }, { "low", frequencyAt }, {}, true } };
-    result.push_back ({ "High", { hasHigh ? high : (float) getWidth() - 1.5f, 0.0f }, { "high", frequencyAt }, {}, true });
+    result.push_back ({ "High", { hasHigh ? high : (float) getWidth() - 5.0f, 0.0f }, { "high", frequencyAt }, {}, true, false, juce::Point<float> { xOf (value ("high")), 0.0f } });
     return result;
 }
 
@@ -115,8 +115,13 @@ void DeesserCurve::drawGround (juce::Graphics& g)
         g.setColour (juce::Colours::white.withAlpha (hz == 2000.0 || hz == 5000.0 || hz == 10000.0 ? 0.08f : 0.035f));
         g.fillRect (grid.down (xOf (hz), 0.0f, (float) getHeight()));
     }
-    g.setColour (juce::Colours::white.withAlpha (0.045f));
-    for (float db = -6.0f; db > deepest; db -= 6.0f) g.fillRect (grid.across (0.0f, yOf (db), (float) getWidth()));
+    for (float db = -6.0f; db > deepest; db -= 6.0f)
+    {
+        g.setColour (juce::Colours::white.withAlpha (0.045f));
+        g.fillRect (grid.across (0.0f, yOf (db), (float) getWidth()));
+        g.setColour (color::text3);
+        if (hasLabels) drawText (g, juce::String (juce::roundToInt (db)), TextStyle::small, { getWidth() - 40, juce::roundToInt (yOf (db)) + 1, 30, 13 }, juce::Justification::centredRight);
+    }
 
     g.setColour (color::text3);
     for (auto [hz, name] : { std::pair { 2000.0, "2k" }, std::pair { 5000.0, "5k" }, std::pair { 10000.0, "10k" } })
@@ -142,7 +147,9 @@ void DeesserCurve::drawShape (juce::Graphics& g)
     g.setColour (color::select.withAlpha (0.8f));
     const float threshold = yOf (value ("threshold"));
     const PixelGrid grid (g);
-    for (float x = low; x < high; x += 9.0f) g.fillRect (juce::Rectangle<float> (grid.x (x), grid.y (threshold), juce::jmin (5.0f, high - x), juce::jmax (1.0f, grid.line())));
+    for (float x = 0.0f; x < width; x += 9.0f) g.fillRect (juce::Rectangle<float> (grid.x (x), grid.y (threshold), 5.0f, juce::jmax (1.0f, grid.line())));
+    if (! hasLabels) return;
+    drawText (g, "Threshold " + parameterText (device.info (device.indexOf ("threshold")), value ("threshold")), TextStyle::small, { 10, juce::roundToInt (threshold) - 17, 130, 14 });
 }
 
 void DeesserCurve::draw (juce::Graphics& g)
@@ -151,8 +158,9 @@ void DeesserCurve::draw (juce::Graphics& g)
     const bool isOver = shownShare > value ("threshold");
     if (const float top = yOf (shownShare); top < height)
     {
-        const auto tint = isOver ? color::reduction : juce::Colour (0xffc9ccd0);
-        g.setGradientFill (juce::ColourGradient::vertical (tint.withAlpha (isOver ? 0.42f : 0.26f), top, tint.withAlpha (0.05f), height));
+        // In gray whatever it does, since orange is what is taken away.
+        const juce::Colour tint (0xffd5d8dc);
+        g.setGradientFill (juce::ColourGradient::vertical (tint.withAlpha (isOver ? 0.34f : 0.20f), top, tint.withAlpha (0.04f), height));
         g.fillRect (juce::Rectangle<float>::leftTopRightBottom (low, top, high, height));
         g.setColour (tint);
         g.fillRect (juce::Rectangle<float>::leftTopRightBottom (low, top, high, top + 1.5f));
@@ -172,8 +180,8 @@ void DeesserCurve::draw (juce::Graphics& g)
     }
 
     if (! hasLabels) return;
-    const auto line = getLocalBounds().reduced (10, 0).withTop (getHeight() - 32).withHeight (14);
+    const auto line = getLocalBounds().reduced (10, 0).withTop (getHeight() - 32).withHeight (14).withTrimmedRight (30);
     g.setColour (isOver ? color::reduction : color::text2);
-    drawText (g, isOver ? "Too much hiss: turned down" : "Share of hiss", TextStyle::small, line, juce::Justification::centredRight);
+    drawText (g, isOver ? "Hiss over the threshold" : "Share of hiss", TextStyle::small, line, juce::Justification::centredRight);
 }
 }

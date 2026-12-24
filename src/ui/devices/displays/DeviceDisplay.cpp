@@ -55,8 +55,12 @@ void DeviceDisplay::paint (juce::Graphics& g)
 {
     if (hasLayers)
     {
-        ground.paint (g, getLocalBounds(), true, [this] (juce::Graphics& to) { drawGlass (to, getLocalBounds(), device.look(), glow); drawGround (to); });
-        shape.paint (g, getLocalBounds(), false, [this] (juce::Graphics& to) { drawShape (to); });
+        // The shape is kept with the ground under it. Copying one opaque picture costs a third of blending a second over the first.
+        shape.paint (g, getLocalBounds(), true, [this] (juce::Graphics& onto)
+        {
+            ground.paint (onto, getLocalBounds(), true, [this] (juce::Graphics& to) { drawGlass (to, getLocalBounds(), device.look(), glow); drawGround (to); });
+            drawShape (onto);
+        });
     }
     else drawGlass (g, getLocalBounds(), device.look());
 
@@ -82,7 +86,8 @@ void DeviceDisplay::paint (juce::Graphics& g)
         }
     }
 
-    if (const auto shown = drag ? named (drag->start.name) : std::nullopt)
+    // Its name and value while it is held, and for a point or marker also under the pointer.
+    if (const auto shown = named (current); shown && (drag || ! shown->isLevel))
     {
         const auto text = describe (*shown);
         const int width = juce::jmin (getWidth(), juce::roundToInt (textWidth (text, TextStyle::small)) + 12);
@@ -133,7 +138,7 @@ void DeviceDisplay::mouseDrag (const juce::MouseEvent& e)
 
     drag->moved += (e.position - drag->last) * (e.mods.isShiftDown() ? 0.1f : 1.0f);
     drag->last = e.position;
-    const auto at = drag->start.at + drag->moved;
+    const auto at = drag->start.exact.value_or (drag->start.at) + drag->moved;
 
     std::vector<ShownDevice::Value> changes;
     if (const auto& both = drag->start.valuesAt)
@@ -174,7 +179,7 @@ Hint DeviceDisplay::hintAt (juce::Point<int> p, juce::ModifierKeys)
 
 void releaseDisplays (juce::Component& parent)
 {
-    if (auto* display = dynamic_cast<DeviceDisplay*> (&parent)) display->release();
+    if (auto* keeper = dynamic_cast<KeepsPictures*> (&parent)) keeper->release();
     for (auto* child : parent.getChildren()) releaseDisplays (*child);
 }
 }

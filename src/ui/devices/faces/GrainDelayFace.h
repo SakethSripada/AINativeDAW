@@ -17,6 +17,7 @@ public:
 
 private:
     GrainStream stream { device };
+    bool wasSynced = false;                             // when it was laid out
 
     void layOut (Page, juce::Point<int>) override;
 };

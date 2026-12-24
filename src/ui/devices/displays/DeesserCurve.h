@@ -13,7 +13,7 @@ public:
 
     void refresh() override;
     float mostOfTones() const               { return *std::max_element (tones.begin(), tones.end()); }
-    void setHasLabels (bool l)              { if (std::exchange (hasLabels, l) != l) repaint(); }
+    void setHasLabels (bool l)              { if (std::exchange (hasLabels, l) != l) resized(); }
 
 private:
     static constexpr float deepest = -26.0f;

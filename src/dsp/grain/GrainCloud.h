@@ -52,7 +52,7 @@ public:
     /** A grain that has just begun, for drawing it. */
     struct Started
     {
-        float secondsBack = 0;                          // from the settings' position
+        float secondsBack = 0;                          // from the settings' position to the oldest sound that it plays
         float semitones = 0, seconds = 0, side = 0;
         bool isReversed = false;
     };
@@ -132,7 +132,10 @@ private:
         grains.add (grain);
 
         if (numBegun < begun.size())
-            begun[numBegun++] = { (float) (spray * s.spraySeconds), s.pitch + shift, (float) (length / sampleRate), side, isReversed };
+        {
+            const double oldest = grain.position - (isReversed ? speed * length : 0.0);
+            begun[numBegun++] = { (float) ((s.position + s.advance * offset - oldest) / sampleRate), s.pitch + shift, (float) (length / sampleRate), side, isReversed };
+        }
     }
 
     /** Keeps the loudness while the number of grains at a time changes. Grains that repeat the

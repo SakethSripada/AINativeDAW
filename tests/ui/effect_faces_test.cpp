@@ -1,16 +1,22 @@
 #include "FaceBench.h"
+#include "PaintMarks.h"
 #include "dsp/devices/convolution/ConvolutionDevice.h"
 #include "ui/devices/displays/AmpRig.h"
 #include "ui/devices/displays/DeesserCurve.h"
+#include "ui/devices/displays/CharacterCurve.h"
 #include "ui/devices/displays/GrainStream.h"
+#include "ui/devices/displays/LevelTrail.h"
 #include "ui/devices/displays/NeedleMeter.h"
 #include "ui/devices/displays/ResonancePicture.h"
 #include "ui/devices/displays/ResponsePicture.h"
 #include "ui/devices/displays/Ring.h"
 #include "ui/devices/displays/StepRows.h"
 #include "ui/devices/displays/TapeMachine.h"
+#include "ui/devices/displays/TapeTone.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <set>
+#include <string>
 
 using namespace daw;
 using namespace daw::ui;
@@ -45,21 +51,23 @@ TEST_CASE ("the controls of every effect with a face keep inside its pages and a
     }
 }
 
-TEST_CASE ("a display that has nothing to show stands still", "[ui][devices][faces]")
+TEST_CASE ("nothing is painted while the song stands still, also if the device goes on inside", "[ui][devices][faces]")
 {
     for (auto* type : effects)
     {
         INFO (type);
         FaceBench b (type);
-        const auto picture = [&] { b.frame->refresh(); return b.frame->createComponentSnapshot (b.frame->getLocalBounds()); };
+        b.frame->setPage (Page::full);
+        b.prepare();
         for (int i = 0; i < 40; ++i) { b.frame->refresh(); juce::Thread::sleep (5); }           // until a worker has made what it shows
-        const auto before = picture();
-        juce::Thread::sleep (30);
-        const auto after = picture();
-        const juce::Image::BitmapData a (before, juce::Image::BitmapData::readOnly), c (after, juce::Image::BitmapData::readOnly);
-        bool isSame = true;
-        for (int y = 0; y < a.height && isSame; ++y) isSame = std::memcmp (a.getLinePointer (y), c.getLinePointer (y), (std::size_t) (a.width * a.pixelStride)) == 0;
-        CHECK (isSame);
+        daw::test::PaintMarks marks (*b.frame);
+        b.playTone (0.0f, 60);
+        CHECK (marks.isEmpty());
+
+        // And what is heard is painted.
+        b.transport.play();
+        b.playTone (0.5f, 30);
+        CHECK_FALSE (marks.isEmpty());
     }
 }
 
@@ -98,6 +106,12 @@ TEST_CASE ("sound runs through the response as light, and leaves it dark afterwa
     b.playTone (0.5f, 20);
     b.frame->refresh();
     CHECK (picture.isLit());
+
+    // Once the sound is over, for as long as the response is, nothing is left of it.
+    b.transport.stop();
+    const auto end = juce::Time::getMillisecondCounter() + 20000;
+    while (picture.isLit() && juce::Time::getMillisecondCounter() < end) { juce::Thread::sleep (20); b.frame->refresh(); }
+    CHECK_FALSE (picture.isLit());
 }
 
 //==============================================================================
@@ -273,4 +287,117 @@ TEST_CASE ("a history keeps its newest part when its size changes", "[ui][device
     keepNewest (ring, next, 5);
     CHECK (ring == std::vector<int> { 0, 0, 3, 4, 5 });
     CHECK (next == 0);
+}
+
+TEST_CASE ("a level is found again by how long ago it was, whatever the rate of frames", "[ui][devices][faces]")
+{
+    for (const double rate : { 30.0, 60.0, 144.0 })
+    {
+        INFO (rate);
+        LevelTrail trail;
+        for (int i = 0; i < (int) (12.0 * rate); ++i) { const double now = 100.0 + i / rate; trail.add (now, now < 102.0 ? 0.8f : 0.1f); }
+        CHECK (trail.at (9.5) == 0.1f);
+        CHECK (trail.at (10.5) == 0.8f);
+        CHECK (trail.at (1000.0) == 0.0f);
+    }
+}
+
+//==============================================================================
+TEST_CASE ("a drag moves only what it is dragged along, also where a handle is held off an edge", "[ui][devices][faces]")
+{
+    FaceBench b ("graindelay");
+    b.run ("device.set(d1, 'sync=Off; time=400ms; pitchSpread=0; scatter=60ms')");
+    auto& stream = b.display<GrainStream>();
+    b.dragHandle (stream, "Scatter and spread of pitch", { 60, 0 });
+    CHECK (b.value ("pitchSpread") == Approx (0.0f).margin (0.01));
+    CHECK (b.value ("scatter") > 80.0f);
+    const float scatter = b.value ("scatter");
+    b.dragHandle (stream, "Scatter and spread of pitch", { 0, 30 });
+    CHECK (b.value ("scatter") == Approx (scatter).margin (0.5));
+    CHECK (b.value ("pitchSpread") > 1.0f);
+    b.dragHandle (stream, "Time and pitch", { 0, -30 });
+    CHECK (b.value ("time") == Approx (400.0f).margin (0.5));
+    CHECK (b.value ("pitch") > 1.0f);
+
+    // Off its edge by a few pixels, and no farther than that.
+    FaceBench t ("tape");
+    t.frame->setPage (Page::full);
+    auto& tone = t.display<TapeTone>();
+    const FrequencyAxis axis { (float) tone.getWidth() };
+    t.dragHandle (tone, "High cut", { -30, 0 });
+    CHECK (t.value ("highCut") == Approx (axis.frequencyAt ((float) tone.getWidth() - 30.0f)).epsilon (0.02));
+
+    FaceBench c ("convolution");
+    auto& picture = c.display<ResponsePicture>();
+    c.dragHandle (picture, "Predelay", { 40, 0 });
+    const float first = c.value ("predelay");
+    c.run ("d1.predelay = 0ms");
+    c.dragHandle (picture, "Predelay", { 80, 0 });
+    CHECK (c.value ("predelay") == Approx (2.0f * first).epsilon (0.05));
+}
+
+TEST_CASE ("the edges of what a device works on follow the pointer", "[ui][devices][faces]")
+{
+    FaceBench r ("resonance");
+    auto& picture = r.display<ResonancePicture>();
+    const FrequencyAxis axis { (float) picture.getWidth() };
+    r.dragHandle (picture, "From", { 100, 0 });
+    CHECK (r.value ("lowEdge") == Approx (axis.frequencyAt (axis.xOf (120.0) + 100.0f)).epsilon (0.02));
+    r.dragHandle (picture, "Focus", { 0, -40 });
+    CHECK (r.value ("focus") > 20.0f);
+    CHECK (r.value ("focusFreq") == Approx (3500.0f).epsilon (0.01));
+
+    FaceBench d ("deesser");
+    auto& curve = d.display<DeesserCurve>();
+    d.dragHandle (curve, "Threshold", { 0, 30 });
+    CHECK (d.value ("threshold") < -13.0f);
+    d.dragHandle (curve, "Range", { 0, 30 });
+    CHECK (d.value ("range") > 9.0f);
+
+    FaceBench c ("character");
+    c.frame->setPage (Page::full);
+    c.dragHandle (c.display<CharacterCurve>(), "Threshold", { -30, 0 });
+    CHECK (c.value ("threshold") < -25.0f);
+}
+
+TEST_CASE ("every semitone can be drawn, and Shift draws finely", "[ui][devices][faces][steps]")
+{
+    FaceBench b ("steps");
+    auto& rows = b.display<StepRows>();
+    const auto pitchOf = [&] { return b.device().builtIn()->dataText (3); };
+    std::set<std::string> drawn;
+    const auto cell = rows.cell (3, 0);
+    for (int y = cell.getCentreY() - 5; y <= cell.getCentreY() + 5; ++y)
+    {
+        UiFixture::click (rows, { cell.getCentreX(), y });
+        b.frame->refresh();
+        const auto text = pitchOf();
+        drawn.insert (text.substr (0, text.find (' ')));
+    }
+    CHECK (drawn.contains ("1"));
+    CHECK (drawn.contains ("-1"));
+
+    const auto volumeOf = [&] { const auto text = b.device().builtIn()->dataText (0); return std::stoi (text.substr (0, text.find (' '))); };
+    const auto volume = rows.cell (0, 0);
+    const juce::Point<int> from { volume.getCentreX(), volume.getCentreY() };
+    UiFixture::click (rows, from);
+    const int start = volumeOf();
+    UiFixture::drag (rows, from, from.translated (0, 10), juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::shiftModifier);
+    CHECK (volumeOf() < start);
+    CHECK (volumeOf() > start - 8);
+}
+
+TEST_CASE ("a drawing goes on after undo has put another device in its place", "[ui][devices][faces]")
+{
+    FaceBench b ("graindelay");
+    auto& stream = b.display<GrainStream>();
+    b.frame->refresh();
+    REQUIRE (b.session.run ("device.delete(d1)", {}));
+    b.frame->refresh();
+    REQUIRE (b.session.undo());
+    b.frame->refresh();
+    b.prepare();
+    b.transport.play();
+    b.playTone (0.5f, 40);
+    CHECK (stream.numGrains() > 3);
 }

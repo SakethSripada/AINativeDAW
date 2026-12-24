@@ -14,7 +14,7 @@ namespace daw::ui
       drawShape    what the settings look like. Kept until one of them changes
       draw         what moves, painted each time
     It asks for the first two with keepLayers(); one that stands still only needs draw(). */
-class DeviceDisplay : public juce::Component, public HintSource
+class DeviceDisplay : public juce::Component, public HintSource, public KeepsPictures
 {
 public:
     explicit DeviceDisplay (ShownDevice&);
@@ -24,8 +24,7 @@ public:
 
     void paint (juce::Graphics&) final;
     void resized() override                                 { isStale = true; ground.invalidate(); shape.invalidate(); }
-    /** Frees what it keeps while it can't be seen. */
-    void release()                                          { ground.release(); shape.release(); }
+    void release() override                                 { ground.release(); shape.release(); }
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
     void mouseDown (const juce::MouseEvent&) override;
@@ -55,6 +54,9 @@ protected:
         bool isLevel = false;               // a line across the drawing, which the subclass draws
         float reach = 12.0f;                // how far from it one can still take hold of it
         bool isDrawn = true;                // false if the subclass draws something else to take hold of
+
+        /** The place that stands for its value, if it is drawn beside it to keep it in reach. Drags count from there. */
+        std::optional<juce::Point<float>> exact {};
     };
 
     ShownDevice& device;

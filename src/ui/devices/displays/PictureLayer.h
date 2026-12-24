@@ -4,6 +4,13 @@
 
 namespace daw::ui
 {
+/** A view that keeps pictures, which it frees while it can't be seen. */
+struct KeepsPictures
+{
+    virtual ~KeepsPictures() = default;
+    virtual void release() = 0;
+};
+
 /** A part of a drawing that rarely changes, kept as a picture by the view that draws it, because copying is
     quicker than drawing glass, a grid and labels anew. Unlike what is in ImageCache it goes with its view. */
 class PictureLayer
