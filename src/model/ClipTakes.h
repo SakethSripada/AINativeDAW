@@ -19,7 +19,11 @@ namespace daw::takes
 using notation::Ticks;
 
 /** Which of its takes a clip plays, from 1. A clip without others has one. */
-struct Choice { int chosen = 1, count = 1; };
+struct Choice
+{
+    int chosen = 1, count = 1;
+    auto operator<=> (const Choice&) const = default;
+};
 
 Choice choiceOf (const Project&, const clips::Clip&);
 
