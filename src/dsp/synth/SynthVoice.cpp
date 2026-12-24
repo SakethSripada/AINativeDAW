@@ -205,7 +205,7 @@ void Voice::startFilter (std::size_t slot, std::size_t choice, FilterType type)
 
 void Voice::tick (const VoiceContext& c, int samplesToSharedTick)
 {
-    const bool wasNew = isNew;
+    const bool wasNew = isNew, isRestarted = mustRetrigger;
     const bool hasArrived = remaining == 0;
 
     if (isNew)
@@ -307,7 +307,7 @@ void Voice::tick (const VoiceContext& c, int samplesToSharedTick)
     }
 
     const double pitch = glide.valueAfter (planned) + (double) (c.bendSemitones + heard.bend + destinations[d::pitch]);
-    sound->setTarget (c, { destinations, pitch, planned, wasNew, hasArrived, random });
+    sound->setTarget (c, { destinations, pitch, planned, wasNew, hasArrived, isRestarted, random });
     updateFilters (c, hasArrived);
 }
 

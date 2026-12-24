@@ -88,5 +88,6 @@ private:
     GrainOscillator grains;
     std::array<LevelGain, numSounds> soundGains;
     std::uint64_t grainSeed = 1;
+    bool wasSampleHeard = false, wereGrainsHeard = false;       // else their ramps have nothing to go on from
 };
 }

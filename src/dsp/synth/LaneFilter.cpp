@@ -88,9 +88,9 @@ void designAnalog (FilterType type, const FilterSettings& s, double rate, Filter
     out.v[V::g] = (float) g;
     out.v[V::damping] = (float) k;
     out.v[V::high] = type == FilterType::analogHigh ? 1.0f : 0.0f;
-    out.v[V::band] = type == FilterType::analogBand ? (float) (0.25 + 0.75 * std::max (0.0, k)) : 0.0f;
+    out.v[V::band] = type == FilterType::analogBand ? (float) (0.4 + 0.6 * std::max (0.0, k)) : 0.0f;
     out.v[V::low] = type == FilterType::analogLow12 || isSteep ? 1.0f : 0.0f;
-    out.v[V::limit] = (float) (0.55 * std::sqrt (g / (1.0 + g)));
+    out.v[V::limit] = (float) (0.9 * std::sqrt (g / (1.0 + g)));
     out.v[V::damping2] = (float) (1.0 / gentleQ);
 }
 

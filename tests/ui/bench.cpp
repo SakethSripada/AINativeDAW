@@ -311,6 +311,8 @@ std::string settingsFor (const std::string& device)
     if (device == "noteecho") return "d.pitch = 3\nd.repeats = 6\n";
     if (device == "instrument")
         if (const auto packs = sampled::installedPacks(); ! packs.empty()) return "d.sound = '" + packs.front().sounds.front().id + "'\n";
+    if (device == "graindelay") return "d.scatter = 220\nd.pitch = 7\nd.pitchSpread = 5\nd.backward = 30\n";
+    if (device == "steps") return "d.volume = '100 60 0 80 100 0 60 80 100 60 0 80 100 40 20 0'\nd.filter = '-70 -50 -30 -10 . 20 40 60'\nd.pan = '-60 60 0 30 -30 0'\nd.pitch = '. . . . 12 . . . . . . . -5 . 7 .'\nd.repeat = '. . . 4 . . . . . . . 2 . . . 8'\nd.reverse = '. . . . . . 1 . . . . . . 1 . .'\n";
     if (device == "timegate") return "d.pattern = 24\n";
     if (device == "multiband") return "d.b1.ratio = 4\nd.b2.threshold = -36\nd.b2.lowRatio = 3\nd.b3.ratio = 6\n";
     if (device == "gate") return "d.threshold = -18\n";

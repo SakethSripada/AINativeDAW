@@ -1,8 +1,8 @@
 chain
-category = pad moving
+category = pad bright
 character = warm soft wide
 genres = film ambient rnb
-macro1 = Tone: wavetable.filter1.cutoff 700Hz..6kHz
+macro1 = Tone: wavetable.filter1.cutoff 1.2kHz..12kHz
 macro2 = Haze: wavetable.osc1.level -14dB..-40dB, wavetable.grain.level -12dB..-4dB
 macro3 = Shape: wavetable.env1.attack 0.05s..3s, wavetable.env1.release 0.4s..5s
 macro4 = Space: reverb.mix 0%..45%
@@ -23,13 +23,13 @@ grain.scatter = 250ms
 grain.width = 90%
 filter1.on = On
 filter1.type = Analog low pass 12
-filter1.cutoff = 2.4kHz
+filter1.cutoff = 6kHz
 filter1.resonance = 5%
 env1.attack = 0.6s
 env1.decay = 1s
 env1.sustain = 0dB
 env1.release = 1.5s
-level = -1.8dB
+level = -2.1dB
 
 [reverb]
 mode = Hall

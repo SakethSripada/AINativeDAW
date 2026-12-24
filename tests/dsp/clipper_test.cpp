@@ -119,3 +119,28 @@ TEST_CASE ("clipper: cost", "[clipper][.cost]")
         for (float quality : { 1.0f, 2.0f, 3.0f })
             WARN ("bands " << bands + 1 << " quality " << quality << ": " << 100 * costOf (*preparedWith (create, { { "bands", bands }, { "quality", quality }, { "input", 6 } })) << " %");
 }
+
+TEST_CASE ("clipper: linked sides are turned down together", "[clipper]")
+{
+    // Left is twice over the ceiling and right far below it.
+    const auto through = [] (float link)
+    {
+        auto audio = sine (500, 2.0f, 48000, 24000);
+        for (auto& x : audio.right) x *= 0.1f;
+        auto device = preparedWith (create, { { "knee", 0 }, { "link", link } });
+        run (*device, audio, 512);
+        return audio;
+    };
+    const auto apart = through (0), together = through (100);
+    for (std::size_t n = 12000; n < 24000; ++n)
+    {
+        CHECK (std::abs (together.left[n] - apart.left[n]) < 1.0e-6f);
+        CHECK (std::abs (together.right[n] - 0.1f * together.left[n]) < 0.004f);
+    }
+
+    // The same on both sides is cut as it would be without the link.
+    auto one = sine (500, 2.0f, 48000, 24000), other = one;
+    run (*preparedWith (create, { { "link", 0 } }), one, 512);
+    run (*preparedWith (create, { { "link", 100 } }), other, 512);
+    CHECK (differenceDb (one, other) < -120);
+}

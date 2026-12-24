@@ -1,0 +1,6 @@
+device = steps
+category = motion repeat
+character = hard digital
+tags = drum
+
+repeat = . . . . 2 . . . . . . 4 . . . 8

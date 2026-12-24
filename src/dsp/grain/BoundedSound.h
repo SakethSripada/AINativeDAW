@@ -1,20 +1,20 @@
 #pragma once
 
 #include "dsp/delay/FixedSincTable.h"
-#include "dsp/sample/SampleReader.h"
+#include "dsp/grain/GrainSource.h"
 #include <cmath>
 
 namespace daw::dsp
 {
-/** A loaded sound for grains that wander freely (see GrainSource.h): a place before its start or behind
-    its end is moved into it, with room for the whole grain where the sound is long enough.
+/** A loaded sound for grains that wander freely (see GrainSource.h): a place before its start, or too
+    close to its end for the whole grain, is moved as far as it has to be.
 
     Many grains sound at once, so it reads with short kernels. They are accurate up to about half of the
     sound's own top frequency for each octave copy, which suits a voice that runs at twice the output's rate. */
-class WrappedSound
+class BoundedSound
 {
 public:
-    explicit WrappedSound (const SampleBuffer& b) : buffer (&b), table (&FixedSincTable<8>::shared()), numFrames ((double) b.numFrames()) {}
+    explicit BoundedSound (const SampleBuffer& b) : buffer (&b), table (&FixedSincTable<8>::shared()), numFrames ((double) b.numFrames()) {}
 
     struct Speed { int octave = 0; double scale = 1; };
 
@@ -42,12 +42,12 @@ public:
     double limitStart (double position, double speed, double, double length, int) const
     {
         if (position > 1.0e14) return position;                     // asks for the latest possible place, and there is none
-        const double span = std::min (numFrames, std::abs (speed) * length), room = numFrames - span;
-        const double wrapped = position - std::floor (position / numFrames) * numFrames;
-        return speed < 0.0 ? std::max (wrapped, span) : std::min (wrapped, room);
+        const double span = std::min (numFrames, std::abs (speed) * length);
+        return speed < 0.0 ? std::clamp (position, span, numFrames) : std::clamp (position, 0.0, numFrames - span);
     }
 
-    double longestGrain (double, double) const                      { return 1.0e9; }
+    /** From one end to the other. The cloud keeps a little free for live recordings, which isn't needed here. */
+    double longestGrain (double speed, double) const                { return (numFrames + LiveRecording::fade) / std::max (1.0e-9, std::abs (speed)); }
     double samplesLeft (double, double, double, int) const          { return 1.0e9; }
 
 private:

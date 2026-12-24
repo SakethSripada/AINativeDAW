@@ -1,0 +1,16 @@
+device = graindelay
+category = motion repeat
+character = digital evolving wide
+tags = keys pad
+
+sync = Off
+time = 120ms
+scatter = 160ms
+grainSize = 22ms
+grainRate = 70Hz
+pitchSpread = 5st
+feedback = 60%
+spread = 100%
+shape = 20%
+mix = 60%
+output = 2.7dB

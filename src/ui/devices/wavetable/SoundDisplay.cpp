@@ -70,7 +70,13 @@ std::vector<DeviceDisplay::Handle> SoundDisplay::handles() const
     const auto line = [&] (const char* name, const char* id) { return Handle { name, { xOf (value (prefix + id)), 0.0f }, axis (id), {}, true }; };
     if (kind == grains) return { line ("Position", "position") };
 
+    // The start counts from where playing begins, which is the other end when it goes backward.
     std::vector<Handle> result { line ("Start", "start") };
+    if (device.isOn (prefix + "reverse"))
+    {
+        result[0].at.x = xOf (100.0 - value (prefix + "start"));
+        result[0].x.valueAt = [this] (float x) { return juce::jlimit (0.0, 100.0, 100.0 - 100.0 * x / getWidth()); };
+    }
     if (device.choice (prefix + "mode") != 0)
     {
         // Points at the bottom, so that they can be told from the start and taken when they are in the same place.
@@ -89,7 +95,7 @@ void SoundDisplay::draw (juce::Graphics& g)
         g.fillRect (juce::Rectangle<float>::leftTopRightBottom (xOf (from), 0.0f, xOf (to), (float) getHeight()));
     };
 
-    if (kind == sample && device.choice (prefix + "mode") != 0) shade (value (prefix + "loopStart"), value (prefix + "loopEnd"));
+    if (kind == sample && device.choice (prefix + "mode") != 0) shade (juce::jmin (value (prefix + "loopStart"), value (prefix + "loopEnd")), juce::jmax (value (prefix + "loopStart"), value (prefix + "loopEnd")));
     if (kind == grains && shown != nullptr)
     {
         // Where grains may begin: at the position, and earlier by up to the scatter.

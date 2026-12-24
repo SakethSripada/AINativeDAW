@@ -173,6 +173,50 @@ TEST_CASE ("multiband: the sidechain moves only the bands that listen to it", "[
     CHECK (device->meterValue (multiband::gainMeterOf (1)) > -0.1);
 }
 
+TEST_CASE ("multiband: linear phase adds up to the sound itself, later", "[multiband]")
+{
+    for (double rate : { 44100.0, 48000.0, 96000.0 })
+    {
+        INFO (rate);
+        const auto still = pinned (create, { { "bands", 3.0f }, { "kind", 1.0f }, { "b1.ratio", 1.0f }, { "b2.ratio", 1.0f }, { "b3.ratio", 1.0f }, { "b4.ratio", 1.0f } });
+        auto device = prepared (still, { rate, 512 });
+        checkLatency (*device);
+        device->reset();
+        const auto input = noise (0.4f, 48000);
+        auto output = input;
+        run (*device, output, 512);
+        const auto late = (std::size_t) device->latencySamples();
+        float worst = 0;
+        for (std::size_t n = late; n < input.size(); ++n) worst = std::max (worst, std::abs (output.left[n] - input.left[n - late]));
+        CHECK (worst < 1.0e-5f);
+    }
+}
+
+TEST_CASE ("multiband: every kind cuts at the splits and passes the common checks", "[multiband]")
+{
+    for (float kind : { 1.0f, 2.0f })
+    {
+        INFO ("kind " << kind);
+        checkCommon (pinned (create, { { "bands", 3.0f }, { "kind", kind }, { "b1.lowRatio", 4.0f } }));
+
+        // A band turned down by 12 dB leaves the others alone, and is halfway at its edges.
+        auto device = prepared (pinned (create, { { "bands", 2.0f }, { "kind", kind }, { "split1", 200.0f }, { "split2", 4000.0f }, { "b1.ratio", 1.0f }, { "b2.ratio", 1.0f }, { "b3.ratio", 1.0f }, { "b2.gain", -12.0f } }));
+        CHECK (responseDb (*device, 900, 48000) == Approx (-12).margin (0.7));
+        CHECK (responseDb (*device, 25, 48000) == Approx (0).margin (0.3));
+        CHECK (responseDb (*device, 18000, 48000) == Approx (0).margin (0.6));
+        CHECK (responseDb (*device, 200, 48000) == Approx (-6).margin (2.2));
+    }
+}
+
+TEST_CASE ("multiband: the dynamic equalizer at rest is the sound itself", "[multiband]")
+{
+    auto device = prepared (pinned (create, { { "bands", 5.0f }, { "kind", 2.0f }, { "b1.ratio", 1.0f }, { "b2.ratio", 1.0f }, { "b3.ratio", 1.0f }, { "b4.ratio", 1.0f }, { "b5.ratio", 1.0f }, { "b6.ratio", 1.0f } }));
+    const auto input = noise (0.4f, 24000);
+    auto output = input;
+    run (*device, output, 512);
+    CHECK (differenceDb (input, output) < -120);
+}
+
 TEST_CASE ("multiband: solo and mute choose what is heard", "[multiband]")
 {
     const auto levelWith = [] (std::initializer_list<Setting> settings)

@@ -178,6 +178,7 @@ MultibandView::MultibandView (std::unique_ptr<ShownDevice> d) : DeviceView (std:
     graph.onBandChosen = [this] { showPanel(); };
     addKnobs ({ { "input", "Input" }, { "amount", "Amount" }, { "downward", "Downward" }, { "upward", "Upward" }, { "time", "Time" }, { "stereoLink", "Link" }, { "mix", "Mix" }, { "output", "Output" } });
     addChoice ("bands", "Bands");
+    addChoice ("kind", "Type");
     showPanel();
 }
 
@@ -212,6 +213,8 @@ void MultibandView::resized()
     graph.setBounds (area);
 
     place ("bands", choices.removeFromLeft (110));
+    choices.removeFromLeft (size::gap);
+    place ("kind", choices.removeFromLeft (160));
     sidechain.setBounds (choices.removeFromRight (240));
 }
 }

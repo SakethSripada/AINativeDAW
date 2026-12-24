@@ -135,31 +135,35 @@ void WavetableSound::setSoundTargets (const VoiceContext& c, const Target& to)
 
     const auto targetFor = [&] (SoundIndex index, int root, int pitchTarget, float fine, float level, float side)
     {
-        // Built-in sounds have a root of their own. The five settings follow each other in both.
-        const double key = shared.userSounds[index] ? (double) patch.whole (root) : (double) FactorySounds::root;
+        // The settings for the pitch follow each other in both.
         const double tracking = (double) patch.value (root + 1) * 0.01;
-        const double semitones = tracking * (to.pitch - key) + (double) at (pitchTarget) + 12.0 * patch.whole (root + 2) + patch.whole (root + 3) + 0.01 * (double) fine;
-        const auto* buffer = shared.sounds[index].buffer;
         const float gain = soundGains[index] (level), pan = side * 0.01f;
-        return SoundTarget { (buffer != nullptr ? buffer->sampleRate() : c.sampleRate) / c.voiceRate() * std::exp2 (semitones / 12.0),
-                             gain * std::min (1.0f, 1.0f - pan), gain * std::min (1.0f, 1.0f + pan) };
+        return SoundTarget { tracking * to.pitch + (double) at (pitchTarget) + 12.0 * patch.whole (root + 2) + patch.whole (root + 3) + 0.01 * (double) fine,
+                             tracking, c.voiceRate(), gain * std::min (1.0f, 1.0f - pan), gain * std::min (1.0f, 1.0f + pan) };
     };
 
-    if (const auto& config = shared.sounds[sampleSound]; config.isOn || sample.isHeard())
     {
-        if (to.isFirst) sample.start (config, shared.userSounds[sampleSound], at (d::sampleStart) * 0.01f);
-        else            sample.configure (config, shared.userSounds[sampleSound], fade);
-        sample.setTarget (targetFor (sampleSound, p::sampleRoot, d::samplePitch, at (d::sampleFine), at (d::sampleLevel), at (d::samplePan)), samples, to.isFirst, to.hasArrived);
+        const auto& config = shared.sounds[sampleSound];
+        const float start = at (d::sampleStart) * 0.01f;
+        if (to.isFirst)          sample.start (config, shared.userSounds[sampleSound], start);
+        else if (to.isRestarted) sample.restart (start);
+        sample.configure (config, shared.userSounds[sampleSound], fade);
+        if (sample.isHeard())
+            sample.setTarget (targetFor (sampleSound, p::sampleRoot, d::samplePitch, at (d::sampleFine), at (d::sampleLevel), at (d::samplePan)), samples, to.isFirst || ! wasSampleHeard, to.hasArrived);
+        wasSampleHeard = sample.isHeard();
     }
 
-    if (const auto& config = shared.sounds[grainSound]; config.isOn || grains.isHeard())
     {
-        if (to.isFirst) grains.start (config, shared.userSounds[grainSound], grainSeed, c.voiceRate());
-        else            grains.configure (config, shared.userSounds[grainSound], fade);
-        grains.setTarget ({ targetFor (grainSound, p::grainRoot, d::grainPitch, at (d::grainFine), at (d::grainLevel), at (d::grainPan)),
-                            at (d::grainPosition) * 0.01f, at (d::grainScan) * 0.01f, at (d::grainDensity), at (d::grainSize) * 0.001f, at (d::grainScatter) * 0.001f,
-                            at (d::grainPitchSpread), patch.value (p::grainReverse) * 0.01f, patch.value (p::grainWidth) * 0.01f, patch.value (p::grainShape) * 0.01f },
-                          samples, to.isFirst, to.hasArrived);
+        const auto& config = shared.sounds[grainSound];
+        if (to.isFirst)          grains.start (config, shared.userSounds[grainSound], grainSeed, c.voiceRate());
+        else if (to.isRestarted) grains.restart();
+        grains.configure (config, shared.userSounds[grainSound], fade);
+        if (grains.isHeard())
+            grains.setTarget ({ targetFor (grainSound, p::grainRoot, d::grainPitch, at (d::grainFine), at (d::grainLevel), at (d::grainPan)),
+                                at (d::grainPosition) * 0.01f, at (d::grainScan) * 0.01f, at (d::grainDensity), at (d::grainSize) * 0.001f, at (d::grainScatter) * 0.001f,
+                                at (d::grainPitchSpread), patch.value (p::grainReverse) * 0.01f, patch.value (p::grainWidth) * 0.01f, patch.value (p::grainShape) * 0.01f },
+                              samples, to.isFirst || ! wereGrainsHeard, to.hasArrived);
+        wereGrainsHeard = grains.isHeard();
     }
 }
 

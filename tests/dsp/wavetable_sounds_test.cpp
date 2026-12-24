@@ -1,6 +1,7 @@
 #include "EffectMeasurements.h"
 #include "SynthTests.h"
 #include "Spectrum.h"
+#include "SungMeasurements.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
@@ -213,4 +214,71 @@ TEST_CASE ("cost of the recorded sounds", "[.benchmark]")
     const auto start = std::chrono::steady_clock::now();
     for (int i = 0; i < (int) FactorySounds::names.size(); ++i) (void) FactorySounds::shared().sound (i);
     std::cout << "  making every built-in sound " << std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count() << " s\n";
+}
+
+TEST_CASE ("changes while a note sounds leave what plays where it is", "[dsp][wavetable][sounds]")
+{
+    const auto levelOf = [] (Processor& device, std::size_t length) { return 20 * std::log10 (rms (play (device, length, {}).left, 0, length) + 1.0e-9); };
+
+    // One that has ended doesn't start again.
+    auto ended = player ("sample", "sine", {});
+    play (*ended, 48000 * 3, std::array { on (0, 1, 69) });
+    for (auto [id, value] : { std::pair ("sample.loopStart", 20.0f), std::pair ("sample.route", 2.0f), std::pair ("sample.reverse", 1.0f) })
+    {
+        INFO (id);
+        set (*ended, id, value);
+        CHECK (levelOf (*ended, 9600) < -100);
+    }
+
+    // Turned on later, it starts where it is told to.
+    auto late = player ("sample", "late", { { "sample.on", 0 }, { "sample.start", 60 } });
+    play (*late, 9600, std::array { on (0, 1, 69) });
+    set (*late, "sample.on", 1);
+    CHECK (levelOf (*late, 9600) > -25);
+
+    // Grains don't stop when they are sent elsewhere.
+    auto grains = player ("grain", "sine", { { "grain.size", 1000 } });
+    play (*grains, 96000, std::array { on (0, 1, 69) });
+    const double before = levelOf (*grains, 24000);
+    set (*grains, "grain.route", 3);
+    CHECK (levelOf (*grains, 4800) > before - 6);
+}
+
+TEST_CASE ("a new note in mono starts the sample again, and one in legato doesn't", "[dsp][wavetable][sounds]")
+{
+    const auto second = [] (float mode)
+    {
+        auto device = player ("sample", "sine", { { "mode", mode } });
+        const auto audio = play (*device, 48000 * 4, std::array { on (0, 1, 69), on (48000 * 3, 2, 69) }).left;
+        return rms (audio, 48000 * 3 + 2400, 48000 * 4);
+    };
+    CHECK (second (1) > 0.05);
+    CHECK (second (2) < 1.0e-4);
+}
+
+TEST_CASE ("grains stay inside the sound", "[dsp][wavetable][sounds]")
+{
+    const auto levelAt = [] (std::string_view file, std::vector<Setting> settings, float note = 69)
+    {
+        auto device = player ("grain", file, std::move (settings));
+        return 20 * std::log10 (rms (play (*device, 96000, std::array { on (0, 1, note) }).left, 24000, 96000) + 1.0e-9);
+    };
+
+    // The first half of this sound is silent: grains from its start aren't heard, and those from its end are.
+    CHECK (levelAt ("late", { { "grain.position", 0 } }) < -100);
+    CHECK (levelAt ("late", { { "grain.position", 100 } }) > -25);
+
+    // A long grain of a high note is shortened, or it would run off the end before it is loud.
+    CHECK (levelAt ("sine", { { "grain.size", 1000 } }, 105) > levelAt ("sine", { { "grain.size", 1000 } }) - 6);
+}
+
+TEST_CASE ("short loops cost no more than long ones", "[dsp][wavetable][sounds]")
+{
+    for (float mode : { 1.0f, 2.0f })
+    {
+        auto device = player ("sample", "sine", { { "sample.mode", mode }, { "sample.loopStart", 40 }, { "sample.loopEnd", 40.1f }, { "sample.loopFade", 0 }, { "sample.octave", 4 } });
+        std::vector<NoteEvent> chord;
+        for (int i = 0; i < 8; ++i) chord.push_back (on (0, i, 60.0f + 5.0f * (float) i));
+        CHECK (cpuPercentOf (*device, Stereo (24000), 48000, chord) < 25.0);
+    }
 }

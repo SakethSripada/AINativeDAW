@@ -81,6 +81,7 @@ public:
         int samples = 0;                        // length of the ramp, at the output's rate
         bool isFirst = false;                   // since start(): there is nothing to move from
         bool hasArrived = false;                // the previous ramp was played to its end
+        bool isRestarted = false;               // a note of the mono mode has taken over: what has a beginning begins again
         Random& random;
     };
 

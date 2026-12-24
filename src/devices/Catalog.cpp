@@ -18,6 +18,7 @@
 #include "dsp/devices/filter/FilterDevice.h"
 #include "dsp/devices/gate/GateDevice.h"
 #include "dsp/devices/harmony/HarmonyDevice.h"
+#include "dsp/devices/graindelay/GrainDelayDevice.h"
 #include "dsp/devices/humanize/HumanizeDevice.h"
 #include "dsp/devices/limiter/LimiterDevice.h"
 #include "dsp/devices/modulation/ModulationDevice.h"
@@ -31,6 +32,7 @@
 #include "dsp/devices/shifter/ShifterDevice.h"
 #include "dsp/devices/slicer/Slicer.h"
 #include "dsp/devices/tape/TapeDevice.h"
+#include "dsp/devices/steps/StepsDevice.h"
 #include "dsp/devices/timegate/TimeGateDevice.h"
 #include "dsp/devices/transient/TransientDevice.h"
 #include "dsp/devices/tune/TuneDevice.h"
@@ -103,9 +105,11 @@ std::vector<DeviceType>& types()
         { "crush", "Crush", "Lowers the bits and the sample rate, from a soft grain to broken toys", make<dsp::CrushDevice>, "Distortion", "bitcrusher bit crusher downsample decimator sample rate reduction lofi 8-bit 12-bit retro" },
         { "modulation", "Modulation", "Chorus, ensemble, flanger, phaser, vibrato, tremolo, rotary speaker and doubler", make<dsp::ModulationDevice>, "Modulation", "chorus ensemble dimension flanger phaser vibrato tremolo harmonic autopan auto-pan pan rotary organ speaker doubler adt widen" },
         { "shifter", "Shifter", "Moves all tones by the same number of hertz, or rings them like a bell", make<dsp::ShifterDevice>, "Modulation", "frequency shifter ring modulator ringmod metallic robot barber pole" },
+        { "graindelay", "Grain Delay", "Echoes in short grains with a pitch, place and direction of their own, and a freeze that holds a moment", make<dsp::GrainDelayDevice>, "Space", "granular freeze cloud shimmer texture echo glitch" },
         { "delay", "Delay", "Stereo, ping-pong and mid/side echoes in time with the song", make<dsp::DelayDevice>, "Space", "echo dub ping-pong" },
         { "reverb", "Reverb", "Rooms, halls, plates and long ambient spaces", make<dsp::ReverbDevice>, "Space", "room hall plate ambience" },
         { "convolution", "Convolution Reverb", "Real rooms, plates, springs, small speakers and stranger spaces, or an impulse file of your own", makeConvolution, "Space", "impulse response ir room hall plate spring speaker cabinet reverb ambience" },
+        { "steps", "Step Effects", "Volume, filter, pan, pitch, repeats and reverse in steps that you draw, in time with the song", make<dsp::StepsDevice>, "Rhythm", "sequencer trance gate stutter glitch repeat pattern slicer" },
         { "timegate", "Time Gate", "Half-time, reverse, stutter, tape stop and gating in time with the song", make<dsp::TimeGateDevice>, "Rhythm", "halftime stutter gate tape stop reverse glitch" },
         { "utility", "Utility", "Gain, stereo width, bass to mono, phase and channel swap", make<dsp::UtilityDevice>, "Utility", "gain width mono stereo phase" }
     };

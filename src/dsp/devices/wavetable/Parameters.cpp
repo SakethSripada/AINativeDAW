@@ -77,10 +77,10 @@ void addSample (TableBuilder& b)
     b.choice ("sound", "sound", FactorySounds::names, 0, "The built-in sound it plays, unless you give it one of your own.");
     b.choice ("mode", "mode", sampleModes, 0, "Whether it plays to its end, or goes around a part of it while the note sounds.");
     b.choice ("reverse", "reverse", common::offOn, 0, "Plays it backward.");
-    b.number ("start", "start", 0, 100, 0, Unit::percent, "Where in the sound a note starts.");
+    b.number ("start", "start", 0, 100, 0, Unit::percent, "Where in the sound a note starts. Behind the loop it starts at the loop.");
     b.number ("loopStart", "loop start", 0, 100, 40, Unit::percent, "Where the part that repeats begins.");
     b.number ("loopEnd", "loop end", 0, 100, 90, Unit::percent, "Where the part that repeats ends.");
-    b.number ("loopFade", "loop fade", 0, 50, 25, Unit::percent, "How much of the loop fades over into its next round.");
+    b.number ("loopFade", "loop fade", 0, 50, 25, Unit::percent, "How much of a loop fades over into its next round. Back and forth has no need of it.");
     addTuning (b);
 }
 

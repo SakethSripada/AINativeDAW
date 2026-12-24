@@ -1,0 +1,13 @@
+device = graindelay
+category = echo wash
+character = evolving soft
+tags = vocal
+
+delayNote = 1/4
+backward = 100%
+scatter = 250ms
+grainSize = 420ms
+grainRate = 14Hz
+feedback = 50%
+mix = 42%
+output = 4.3dB

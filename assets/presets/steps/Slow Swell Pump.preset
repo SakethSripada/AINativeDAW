@@ -1,0 +1,8 @@
+device = steps
+category = motion pump
+character = pulsing soft long
+tags = keys pad
+
+volume = 5 25 45 65 80 92 100 100
+rate = 1/8
+smoothing = 90ms

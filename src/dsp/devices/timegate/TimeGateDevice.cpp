@@ -184,22 +184,7 @@ ReadHeads::Target TimeGateDevice::targetAt (const Position& position, double bea
 
     target.beat = position.beat - offset * playing.length;
     target.nextBeat = target.beat + target.speed * beatsPerSample;
-    target.place.runStart = history.currentRunStart();
-
-    if (offsetSamples < 1.0e-3)
-        return target;
-
-    // Reading backward toward the start of what is known has to fade to the live sound
-    // before it gets there.
-    const double runOut = target.speed < 0.0 ? 32.0 - target.speed * values[fade] * 0.001 * sampleRate : 0.0;
-
-    if (const auto place = history.find (target.beat, std::max (32.0, runOut), runOut, heads.recordingFor (target.beat)))
-    {
-        target.place = *place;
-        target.isLive = false;
-    }
-
-    return target;
+    return heads.aimed (target, history, offsetSamples, values[fade] * 0.001 * sampleRate);
 }
 
 int TimeGateDevice::fadeSamplesFrom (const Position& position, double beatsPerSample) const

@@ -51,6 +51,9 @@ void ClipperDevice::prepare (const Setup& setup)
         c.prepare (factor, maxChunk);
 
     curve.prepare (factor, maxChunk);
+    linking.prepare (factor, maxChunk);
+    for (auto& l : bandLinks) l.prepare (factor, maxChunk);
+    link.prepare (sampleRate, 0.02);
     crossover.prepare (sampleRate, maxChunk);
     frame.prepare (sampleRate, latencySamples());
     clean.prepare (latencySamples(), maxChunk);
@@ -69,6 +72,9 @@ void ClipperDevice::reset()
     for (auto* s : { &input, &ceiling, &knee, &match, &mix })
         s->snap (s->targetValue());
 
+    link.snap (link.targetValue());
+    linking.reset();
+    for (auto& l : bandLinks) l.reset();
     frame.reset();
     crossover.reset();
     curve.reset();
@@ -96,6 +102,7 @@ void ClipperDevice::applyParameters()
     knee.setTarget (values[P::knee] * 0.01f);
     match.setTarget (values[P::levelMatch] >= 0.5f ? -values[P::input] : 0.0f);
     mix.setTarget (values[P::mix] * 0.01f);
+    link.setTarget (values[P::link] * 0.01f);
 
     if (numBands > 1)
         crossover.setFrequencies (std::span (&values[P::lowSplit], (std::size_t) numBands - 1));
@@ -107,6 +114,57 @@ void ClipperDevice::applyParameters()
 void ClipperDevice::process (Block& block)
 {
     frame.process (block, [this] (EffectFrame::Chunk& chunk) { processChunk (chunk); });
+}
+
+void ClipperDevice::Linking::prepare (int newFactor, int maxBlockSize)
+{
+    factor = newFactor;
+    delay = AntialiasedCurve::delayOf (factor);
+    for (auto& p : past) p.assign ((std::size_t) (delay + factor * maxBlockSize), 0.0f);
+    reset();
+}
+
+void ClipperDevice::Linking::reset()
+{
+    for (auto& p : past) std::fill (p.begin(), p.end(), 0.0f);
+    lastBlock = 0;
+}
+
+void ClipperDevice::Linking::remember (const float* const* signals, int numSamples)
+{
+    const int numHigh = numSamples * factor;
+
+    for (std::size_t c = 0; c < 2; ++c)
+    {
+        std::copy_n (past[c].begin() + lastBlock, delay, past[c].begin());
+        std::copy_n (signals[c], numHigh, past[c].begin() + delay);
+    }
+    lastBlock = numHigh;
+}
+
+void ClipperDevice::Linking::apply (float* const* signals, const float* softness, const float* amounts, int numSamples) const
+{
+    for (int i = 0; i < numSamples * factor; ++i)
+    {
+        const curves::Clip shape { softness[i / factor] };
+        const float sides[] { std::abs (past[0][(std::size_t) i]), std::abs (past[1][(std::size_t) i]) };
+        const float louder = std::max (sides[0], sides[1]);
+        if (louder <= 1.0f - std::max (shape.softness, curves::Clip::narrowest)) continue;          // nothing is cut
+
+        const float kept = shape.value (louder) / louder;
+        for (std::size_t c = 0; c < 2; ++c)
+        {
+            const float own = sides[c] > 0.0f ? shape.value (sides[c]) / sides[c] : 1.0f;
+            signals[c][i] *= 1.0f + amounts[i / factor] * (kept / own - 1.0f);
+        }
+    }
+}
+
+void ClipperDevice::cut (AntialiasedCurve& shaper, Linking& linked, float* const* signals, int numSamples, const AntialiasedCurve::Control& control)
+{
+    linked.remember (signals, numSamples);
+    shaper.process (signals, numSamples, control);
+    if (isLinked) linked.apply (signals, control.shape, links.data(), numSamples);
 }
 
 /** Replaces the audio with the clipped sum of the clipped bands, in units of the ceiling. It is only
@@ -128,7 +186,7 @@ void ClipperDevice::clip (EffectFrame::Chunk& chunk, const Ramp& drives, const A
         float* signals[] { high.left, high.right };
 
         if (numBands > 1)
-            bandCurves[(std::size_t) b].process (signals, chunk.numSamples, control);
+            cut (bandCurves[(std::size_t) b], bandLinks[(std::size_t) b], signals, chunk.numSamples, control);
 
         if (b == 0)
         {
@@ -144,7 +202,7 @@ void ClipperDevice::clip (EffectFrame::Chunk& chunk, const Ramp& drives, const A
     }
 
     float* signals[] { sum.left, sum.right };
-    curve.process (signals, chunk.numSamples, control);
+    cut (curve, linking, signals, chunk.numSamples, control);
     oversamplers[0].down (chunk.audio[0], chunk.audio[1], chunk.numSamples);
 }
 
@@ -155,6 +213,8 @@ void ClipperDevice::processChunk (EffectFrame::Chunk& chunk)
     noBias.values.fill (0.0f);
     const AntialiasedCurve::Control control { noBias.data(), softness.data(), ! knee.isMoving() };
     knee.fill (softness.data(), numSamples);
+    isLinked = link.isMoving() || link.targetValue() > 0.0f;
+    link.fill (links.data(), numSamples);
     ceiling.fill (ceilings.data(), numSamples);
 
     for (int n = 0; n < numSamples; ++n)

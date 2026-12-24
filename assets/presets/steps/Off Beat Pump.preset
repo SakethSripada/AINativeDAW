@@ -1,0 +1,8 @@
+device = steps
+category = motion pump
+character = pulsing soft
+tags = keys pad bass
+
+volume = 15 60 92 100
+smoothing = 35ms
+output = 4dB

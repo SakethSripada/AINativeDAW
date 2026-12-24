@@ -2,7 +2,7 @@ chain
 category = texture noise
 character = dark wide
 genres = ambient lofi film
-macro1 = Tone: wavetable.filter1.cutoff 500Hz..2kHz
+macro1 = Tone: wavetable.filter1.cutoff 500Hz..1.6kHz
 macro2 = Drops: wavetable.grain.level -40dB..2dB, wavetable.sample.level 2dB..-12dB
 macro3 = Space: reverb.mix 0%..45%
 
@@ -29,11 +29,12 @@ filter1.on = On
 filter1.type = Low pass 24
 filter1.cutoff = 900Hz
 filter1.resonance = 0%
+filter1.drive = 16dB
 env1.attack = 0.5s
 env1.decay = 1s
 env1.sustain = 0dB
 env1.release = 1.5s
-level = -2.5dB
+level = -9.8dB
 
 [reverb]
 mode = Hall

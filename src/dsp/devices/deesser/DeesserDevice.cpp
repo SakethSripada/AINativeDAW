@@ -1,5 +1,6 @@
 #include "DeesserDevice.h"
 #include "dsp/core/FastMath.h"
+#include <utility>
 
 namespace daw::dsp
 {
@@ -16,6 +17,8 @@ constexpr MeterInfo meterTable[]
 // Hiss below -60 dB is the room or the preamplifier. Both sides are added up.
 constexpr double noisePower = 2.0e-7, soundPower = 2.0e-6;
 constexpr double quietest = 1.0e-12;
+
+constexpr int applyTonesEvery = 1024;                // samples; more often would cost more than it is heard
 
 double prewarped (double hz, double sampleRate)     { return fastTanPi (std::min (0.45, hz / sampleRate)); }
 
@@ -66,9 +69,10 @@ void DeesserDevice::prepare (const Setup& setup)
     attack = onePoleCoefficient (0.0007, updateRate);
     release = onePoleCoefficient (0.03, updateRate);
 
-    for (auto* s : { &threshold, &range, &modeShares[0], &modeShares[1], &modeShares[2] })
+    for (auto* s : { &threshold, &range, &modeShares[0], &modeShares[1], &modeShares[2], &modeShares[3] })
         s->prepare (updateRate, 0.02);
 
+    tones.prepare (sampleRate);
     listen.prepare (sampleRate, 0.01);
     lowHz.prepare (updateRate, 0.03);
     highHz.prepare (updateRate, 0.03);
@@ -79,7 +83,7 @@ void DeesserDevice::reset()
 {
     applyParameters();
 
-    for (auto* s : { &threshold, &range, &listen, &modeShares[0], &modeShares[1], &modeShares[2] })
+    for (auto* s : { &threshold, &range, &listen, &modeShares[0], &modeShares[1], &modeShares[2], &modeShares[3] })
         s->snap (s->targetValue());
 
     for (auto* s : { &lowHz, &highHz })
@@ -92,6 +96,10 @@ void DeesserDevice::reset()
     shelf = band = {};
     shelfG = 0;
     wholeGain = nextWholeGain = 1;
+    tones.reset();
+    usesTones = false;
+    haveTonesChanged = true;
+    toneShare = nextToneShare = 0;
     phase = 0;
     shownShare.store (-60, std::memory_order_relaxed);
 }
@@ -99,6 +107,7 @@ void DeesserDevice::reset()
 void DeesserDevice::setParameter (std::size_t index, float value)
 {
     values[index] = value;
+    haveTonesChanged = true;
     applyParameters();
 }
 
@@ -168,6 +177,46 @@ void DeesserDevice::updateFilters (double db)
 
     wholeGain = nextWholeGain;
     nextWholeGain = onWhole * onWhole;
+
+    // Spectral is let through as far as the S is wanted down, so nothing changes between two of them.
+    toneShare = nextToneShare;
+    nextToneShare = (double) modeShares[Parameters::spectral].next() * std::min (1.0, db / std::max (1.0, 0.5 * (double) range.targetValue()));
+}
+
+/** The delayed sound without what whistles in it. It listens to the sound as it arrives, so that the
+    lookahead gives it time. Null while nobody needs it. */
+const float* const* DeesserDevice::findTones (EffectFrame::Chunk& chunk)
+{
+    using P = Parameters;
+    const auto& share = modeShares[P::spectral];
+    const bool isWanted = share.isMoving() || share.targetValue() > 0.0f || nextToneShare > 0.0;
+    if (! isWanted) return usesTones = false, nullptr;
+
+    if (! std::exchange (usesTones, true))
+    {
+        tones.reset();
+        haveTonesChanged = true;
+        sinceTonesChanged = applyTonesEvery;
+    }
+
+    sinceTonesChanged += chunk.numSamples;
+    if (haveTonesChanged && sinceTonesChanged >= applyTonesEvery)
+    {
+        haveTonesChanged = false;
+        sinceTonesChanged = 0;
+        const double low = values[P::low], high = std::max (values[P::high], values[P::low] * P::narrowest);
+        tones.setSettings ({ 1.8f, 0.5f, values[P::range], 0.001, 0.03 });
+        tones.setWeights ([=] (double hz)
+        {
+            const auto within = [] (double octaves) { return std::clamp (octaves * 3.0 + 0.5, 0.0, 1.0); };
+            const double at = std::max (1.0, hz);
+            return (float) (within (std::log2 (at / low)) * (high >= 20000.0 ? 1.0 : within (std::log2 (high / at))));
+        });
+    }
+
+    for (std::size_t c = 0; c < 2; ++c) std::copy_n (chunk.dry[c], chunk.numSamples, smoothed[c].data());
+    tones.process (smoothed[0].data(), smoothed[1].data(), chunk.numSamples, chunk.audio[0], chunk.audio[1]);
+    return smoothedChannels;
 }
 
 void DeesserDevice::processChunk (EffectFrame::Chunk& chunk)
@@ -179,6 +228,7 @@ void DeesserDevice::processChunk (EffectFrame::Chunk& chunk)
         std::copy_n (chunk.audio[c], chunk.numSamples, highs[c].data());
 
     highBand.process (highChannels, chunk.numSamples);
+    const auto* withoutTones = findTones (chunk);
     double most = 0;
 
     for (int n = 0; n < chunk.numSamples; ++n)
@@ -207,6 +257,9 @@ void DeesserDevice::processChunk (EffectFrame::Chunk& chunk)
             wet = band.process (wet, along);
 
         wet = wet * (wholeGain + along * (nextWholeGain - wholeGain));
+
+        if (withoutTones != nullptr)
+            wet = wet + (Double2 (withoutTones[0][n], withoutTones[1][n]) - dry) * (toneShare + along * (nextToneShare - toneShare));
 
         const double removedOnly = listen.next();
         wet = wet + ((dry - wet) - wet) * removedOnly;

@@ -1,0 +1,8 @@
+device = steps
+category = motion sweep
+character = pulsing evolving
+tags = keys pad
+
+filter = -75 -20 -50 . -65 -30 40 -10
+resonance = 45%
+smoothing = 18ms

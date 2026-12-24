@@ -123,15 +123,19 @@ void WavetableDevice::refreshRecordedSounds()
         }
 
         config.buffer = user ? user.get() : builtInSounds[i];
+        config.root = user ? patch.whole (isSample ? (int) p::sampleRoot : (int) p::grainRoot) : FactorySounds::root;
 
         if (isSample)
         {
             const auto mode = patch.choice<SampleMode> (p::sampleMode);
             config.loop = mode == SampleMode::once ? SampleRegion::Loop::off : mode == SampleMode::loop ? SampleRegion::Loop::forward : SampleRegion::Loop::pingPong;
             config.isReversed = patch.whole (p::sampleReverse) == 1;
-            config.loopStart = patch.value (p::loopStart) * 0.01f;
-            config.loopEnd = patch.value (p::loopEnd) * 0.01f;
-            config.loopFade = patch.value (p::loopFade) * 0.01f;
+            if (mode != SampleMode::once)
+            {
+                config.loopStart = patch.value (p::loopStart) * 0.01f;
+                config.loopEnd = patch.value (p::loopEnd) * 0.01f;
+            }
+            if (mode == SampleMode::loop) config.loopFade = patch.value (p::loopFade) * 0.01f;
         }
 
         shared->sounds[i] = config;

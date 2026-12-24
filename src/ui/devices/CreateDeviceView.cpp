@@ -12,6 +12,7 @@
 #include "ui/devices/views/DrumView.h"
 #include "ui/devices/views/DynamicsViews.h"
 #include "ui/devices/views/FilterView.h"
+#include "ui/devices/views/GrainDelayView.h"
 #include "ui/devices/views/HarmonyView.h"
 #include "ui/devices/views/LevelViews.h"
 #include "ui/devices/views/ModulationView.h"
@@ -23,6 +24,7 @@
 #include "ui/devices/views/ShifterView.h"
 #include "ui/devices/views/SlicerView.h"
 #include "ui/devices/views/TapeView.h"
+#include "ui/devices/views/StepEffectsView.h"
 #include "ui/devices/views/TimeGateView.h"
 #include "ui/devices/views/TuneView.h"
 #include "ui/devices/views/VocoderView.h"
@@ -51,6 +53,8 @@ std::unique_ptr<DeviceView> createDeviceView (Workspace& workspace, const Device
     if (type == "amp") return std::make_unique<AmpView> (std::move (device));
     if (type == "delay") return std::make_unique<DelayView> (std::move (device));
     if (type == "filter") return std::make_unique<FilterView> (std::move (device));
+    if (type == "graindelay") return std::make_unique<GrainDelayView> (std::move (device));
+    if (type == "steps") return std::make_unique<StepEffectsView> (std::move (device));
     if (type == "timegate") return std::make_unique<TimeGateView> (std::move (device));
     if (type == "slicer") return std::make_unique<SlicerView> (std::move (device));
     if (type == "multiband") return std::make_unique<MultibandView> (std::move (device));

@@ -36,6 +36,24 @@ private:
 
     void applyParameters();
     void processChunk (EffectFrame::Chunk&);
+    /** Turns each side down by what the louder one loses beyond it. */
+    class Linking
+    {
+    public:
+        void prepare (int factor, int maxBlockSize);
+        void reset();
+
+        /** Before the curve, which delays the sound by a few samples. */
+        void remember (const float* const* signals, int numSamples);
+        void apply (float* const* signals, const float* softness, const float* amounts, int numSamples) const;
+
+    private:
+        int factor = 1, delay = 0;
+        std::array<std::vector<float>, 2> past;                 // the last `delay` samples, then the block
+        int lastBlock = 0;
+    };
+
+    void cut (AntialiasedCurve&, Linking&, float* const* signals, int numSamples, const AntialiasedCurve::Control&);
     void clip (EffectFrame::Chunk&, const Ramp& drives, const AntialiasedCurve::Control&);
 
     std::array<float, Parameters::count> values {};
@@ -47,6 +65,11 @@ private:
     std::array<Oversampler, maxBands> oversamplers;             // the first also brings the sum down again
     std::array<AntialiasedCurve, maxBands> bandCurves;
     AntialiasedCurve curve;
+    std::array<Linking, maxBands> bandLinks;
+    Linking linking;
+    LinearSmoother link;
+    Ramp links;                                                 // for the present chunk
+    bool isLinked = false;
     BlockDelay clean;                                           // the split sound put together again, for the mix
     LinearSmoother input, ceiling, knee, match, mix;            // the first two and the fourth in dB
     PeakMeter removed;

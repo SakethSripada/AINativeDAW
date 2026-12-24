@@ -107,7 +107,10 @@ void SoundPage::refresh()
     setUsed (id ("sound"), ! sound.isOwn());
     setUsed (id ("root"), sound.isOwn());
     if (kind == SoundDisplay::sample)
-        for (auto* name : { "loopStart", "loopEnd", "loopFade" }) setUsed (id (name), device.choice (id ("mode")) != 0);
+    {
+        for (auto* name : { "loopStart", "loopEnd" }) setUsed (id (name), device.choice (id ("mode")) != 0);
+        setUsed (id ("loopFade"), device.choice (id ("mode")) == 1);
+    }
 }
 
 void SoundPage::resized()
