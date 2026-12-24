@@ -96,7 +96,15 @@ void MashupPanel::run()
         args.over = commands::Beats { over.getSelected() * workspace.scene.bar(), over.getSelected() };
     }
 
-    if (workspace.perform<commands::MashupMake> (args, "Mix songs") && onClose) onClose();
+    const auto numbers = [&] { std::vector<int> list; for (auto& c : workspace.scene.clipList()) list.push_back (c.number); return list; };
+    const auto before = numbers();
+    if (! workspace.perform<commands::MashupMake> (args, "Mix songs")) return;
+
+    // The new tracks can lie below what is seen.
+    for (auto& c : workspace.scene.clipList())
+        if (std::ranges::find (before, c.number) == before.end()) { workspace.selection.selectClip (c.number, c.owner, 0); break; }
+    if (workspace.onDone) workspace.onDone (juce::String ((int) args.files.size()) + " songs are on new tracks now, below the others");
+    if (onClose) onClose();
 }
 
 //==============================================================================

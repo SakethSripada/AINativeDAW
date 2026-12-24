@@ -63,11 +63,11 @@ struct AudioState
     /** To the nearest line of the song's grid. Both are places on the axis. */
     Ticks snapped (double place, juce::ModifierKeys) const;
 
-    /** The beat of the file at a place on the axis, counted as its pins are, if the clip follows the tempo. */
-    double beatAt (double place) const;
-
     /** Of the file by itself: what was found if nobody has said it. */
     double tempo() const;
+
+    /** How the clip will read its file once a beat is pinned: with the beats that were found if nobody has said its tempo. */
+    daw::audioclips::Reading counted() const;
 
 private:
     juce::File asked;                                           // the last one that was given to the analysis

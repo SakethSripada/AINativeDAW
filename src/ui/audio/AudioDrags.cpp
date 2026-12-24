@@ -55,7 +55,7 @@ public:
     PinDrag (AudioCanvas& c, double at, const juce::MouseEvent& e) : AudioDrag (c), seconds (at), isSliding (e.mods.isShiftDown())
     {
         grabbed = placeAt (e) - state.placeOf (seconds);
-        beat = reading.beats().numberAt (seconds);
+        beat = counted.beats().numberAt (seconds);
         isPinned = std::ranges::any_of (reading.markers, [&] (auto& m) { return std::abs (m.seconds - seconds) < 0.002; });
         layout = state.file;
         layoutBase = state.base;
@@ -72,6 +72,7 @@ private:
     const bool isSliding;
     const std::pair<double, double> part = state.part();
     bool isPinned = false;
+    const daw::audioclips::Reading counted = state.counted();   // the numbers of its beats
     double grabbed = 0, beat = 1, last = -1;
     std::vector<daw::audioclips::Timing::Line> layout;          // before the drag, as sliding looks for a place in it
     Ticks layoutBase = 0;
@@ -80,8 +81,8 @@ private:
     double limited (double wanted) const
     {
         constexpr double slowest = 10.5 / 60.0, fastest = 950.0 / 60.0;          // beats per second, a little within what is allowed
-        const auto beats = reading.beats();
-        const auto [first, end] = part;
+        const auto beats = counted.beats();
+        const double first = std::max (part.first, counted.offset), end = part.second;
         double low = -1.0e9, high = 1.0e9;
         const auto keepFrom = [&] (double at, double number)
         {
@@ -90,18 +91,24 @@ private:
             high = std::min (high, number + away * (away > 0 ? fastest : slowest));
         };
 
-        for (auto& m : reading.markers) if (std::abs (m.seconds - seconds) > 0.002) keepFrom (m.seconds, m.beat);
+        for (auto& m : counted.markers) if (std::abs (m.seconds - seconds) > 0.002) keepFrom (m.seconds, m.beat);
 
         // Where there is no pin on a side yet, the start or the end of the clip gets one.
-        if (first < seconds - 0.002 && std::ranges::none_of (reading.markers, [&] (auto& m) { return m.seconds < seconds - 0.002; })) keepFrom (first, beats.numberAt (first));
-        if (end > seconds + 0.002 && std::ranges::none_of (reading.markers, [&] (auto& m) { return m.seconds > seconds + 0.002; }))   keepFrom (end, beats.numberAt (end));
+        if (first < seconds - 0.002 && std::ranges::none_of (counted.markers, [&] (auto& m) { return m.seconds < seconds - 0.002; })) keepFrom (first, beats.numberAt (first));
+        if (end > seconds + 0.002 && std::ranges::none_of (counted.markers, [&] (auto& m) { return m.seconds > seconds + 0.002; }))   keepFrom (end, beats.numberAt (end));
         return low < high ? std::clamp (wanted, low, high) : beat;
+    }
+
+    double beatAt (Ticks place) const
+    {
+        const auto& r = reading.isTempoAssumed ? counted : state.reading;
+        return r.beats().numberAt (r.offset) + (double) (place + state.base - state.item()->start) / (double) notation::ticksPerBeat;
     }
 
     void stretch (const juce::MouseEvent& e)
     {
         const auto place = state.snapped (placeAt (e) - grabbed, e.mods);
-        const double wanted = limited (std::round (state.beatAt ((double) place) * 1.0e4) / 1.0e4);
+        const double wanted = limited (std::round (beatAt (place) * 1.0e4) / 1.0e4);
         if (std::exchange (last, wanted) == wanted) return;
         begin ("Move a beat");
         if (check (change->update<commands::AudioPin> ({ ref(), seconds, wanted, true }))) text = "On bar " + barAt (place);

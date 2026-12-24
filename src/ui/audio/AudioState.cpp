@@ -1,4 +1,5 @@
 #include "AudioState.h"
+#include "commands/WarpCommands.h"
 #include "model/Clips.h"
 
 namespace daw::ui
@@ -106,15 +107,14 @@ Ticks AudioState::snapped (double place, juce::ModifierKeys mods) const
     return (at >= 0 ? workspace.scene.bars().snap (at, by) : snap::nearest (at, by)) - base;
 }
 
+daw::audioclips::Reading AudioState::counted() const
+{
+    const auto found = daw::clips::find (workspace.session.project(), clip);
+    return reading.isTempoAssumed && analysis != nullptr && found.audio != nullptr ? commands::withFoundBeats (workspace.session.project(), *found.audio, reading) : reading;
+}
+
 double AudioState::tempo() const
 {
     return reading.isTempoAssumed && analysis != nullptr && analysis->tempo > 0 ? analysis->tempo : reading.fileTempo;
-}
-
-double AudioState::beatAt (double place) const
-{
-    const auto* c = item();
-    if (c == nullptr) return 1;
-    return reading.beats().numberAt (reading.offset) + (place + (double) (base - c->start)) / (double) notation::ticksPerBeat;
 }
 }

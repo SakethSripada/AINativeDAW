@@ -238,7 +238,7 @@ void AudioCanvas::mouseDoubleClick (const juce::MouseEvent& e)
 void AudioCanvas::addPin (double seconds)
 {
     const double at = juce::jlimit (0.0, state.total, seconds);
-    workspace().perform<commands::AudioPin> ({ { state.clip }, at, state.reading.beats().numberAt (at), true }, "Add pin");
+    workspace().perform<commands::AudioPin> ({ { state.clip }, at, state.counted().beats().numberAt (at), true }, "Add pin");
 }
 
 //==============================================================================

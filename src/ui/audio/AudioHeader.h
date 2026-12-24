@@ -16,6 +16,9 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
 
+    bool isChanging() const             { return change.has_value(); }
+    void cancelChange()                 { change.reset(); }
+
     std::function<void()> onReplace;
 
     // For tests.

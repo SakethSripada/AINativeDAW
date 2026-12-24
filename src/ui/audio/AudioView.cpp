@@ -143,6 +143,16 @@ void AudioView::add (const char* property, commands::Unit unit, juce::String nam
     };
 }
 
+/** Takes back what a knob or the tempo is just being turned to. */
+bool AudioView::keyPressed (const juce::KeyPress& key)
+{
+    if (key != juce::KeyPress::escapeKey || (! change && ! header.isChanging())) return false;
+    change.reset();
+    header.cancelChange();
+    update();
+    return true;
+}
+
 Knob& AudioView::knob (juce::StringRef property)
 {
     return (*std::find_if (settings.begin(), settings.end(), [&] (auto& s) { return property == juce::StringRef (s->property); }))->knob;
