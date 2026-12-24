@@ -148,6 +148,26 @@ TEST_CASE_METHOD (Song, "copied audio clips keep their settings when pasted", "[
     CHECK (copy.audio->name == "It's mine");
 }
 
+TEST_CASE_METHOD (Song, "a pasted clip keeps its pins, its loop, its way of stretching and its curves", "[ui][audio]")
+{
+    REQUIRE (session.run ("c1.warp = '0.1s=1 0.9s=3'; c1.loop = on; c1.loopFrom = 0.2s; c1.loopTo = 0.8s; c1.stretch = voice; c1.fadeIn = 50ms; c1.fadeInCurve = round; c1.fadeOutCurve = smooth", {}));
+    const auto settings = [&] (int number)
+    {
+        std::string text;
+        for (const char* name : { "warp", "follow", "loop", "loopFrom", "loopTo", "stretch", "fadeInCurve", "fadeOutCurve" })
+            text += commands::findProperty (session.project(), { Kind::clip, number }, name)->get (session.project(), { Kind::clip, number }) + " ";
+        return text;
+    };
+    view->state().selection.selectClip (1, 1, 0);
+    view->song().performAction (Action::copy);
+    transport.setPosition (5 * bar);
+    view->song().performAction (Action::paste);
+    REQUIRE (view->state().selection.clips().size() == 1);
+    const int pasted = view->state().selection.clips().front();
+    CHECK (settings (pasted) == settings (1));
+    CHECK (clip (pasted).audio->fadeInCurve == te::AudioFadeCurve::convex);
+}
+
 TEST_CASE_METHOD (Song, "a recording opens in place of the notes", "[ui][audio]")
 {
     view->views().open (View::notes);

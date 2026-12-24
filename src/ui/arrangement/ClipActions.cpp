@@ -110,14 +110,16 @@ void ClipActions::copy()
         {
             // In this order, because the later ones depend on the earlier: the length that is
             // possible depends on the speed and on where in the file the clip starts.
-            for (const char* name : { "follow", "tempo", "loop", "keepPitch", "speed", "pitch", "reverse", "offset", "gain", "name", "len", "fadeIn", "fadeOut" })
+            for (const char* name : { "tempo", "warp", "follow", "loop", "loopTo", "loopFrom", "keepPitch", "speed", "pitch", "stretch", "reverse", "offset", "gain", "name", "len", "fadeIn", "fadeOut", "fadeInCurve", "fadeOutCurve" })
             {
                 if (juce::String (name) == "speed" && copied.settings.contains ("follow = on")) continue;
                 const Ref ref { Kind::clip, c->number };
                 const auto property = commands::findProperty (workspace.session.project(), ref, name);
                 if (! property) continue;
                 const auto value = property->get (workspace.session.project(), ref);
-                copied.settings << name << " = " << toJuce (juce::String (name) == "name" ? quoteText (value) : value) << "\n";
+                if (juce::String (name) == "warp" && value.empty()) continue;
+                const bool isText = juce::String (name) == "name" || juce::String (name) == "warp";
+                copied.settings << name << " = " << toJuce (isText ? quoteText (value) : value) << "\n";
             }
 
             copied.file = c->audio->file.getFullPathName();

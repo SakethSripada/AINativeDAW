@@ -409,6 +409,7 @@ void ArrangementView::showClipMenu (int clip, Ticks at)
         });
     }
     else add ("Rename pattern", {}, Icon::pencil, [this, number] { askForPatternName (number); });
+    add ("Bounce to a new track", {}, Icon::waveform, [this, clip] { workspace.render ("Bounce clip", "clip.bounce(c" + juce::String (clip) + ")"); });
     menu.addSeparator();
     add ("Delete", shortcutText (Action::remove), Icon::bin, run (Action::remove));
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition().withMinimumWidth (220).withStandardItemHeight (24));

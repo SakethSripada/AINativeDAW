@@ -46,6 +46,6 @@ private:
                      juce::Rectangle<float> content, const TimeAxis&, juce::Rectangle<int> visible);
     void paintWaveform (juce::Graphics&, const AudioItem&, const Waveform&, const ArrangementLayout::Block&,
                         juce::Rectangle<float> content, const TimeAxis&, juce::Rectangle<int> visible);
-    void paintFades (juce::Graphics&, const ArrangementLayout::Block&, juce::Rectangle<float> area, juce::Rectangle<float> content, const TimeAxis&, bool showHandles);
+    void paintFades (juce::Graphics&, const AudioItem&, const ArrangementLayout::Block&, juce::Rectangle<float> area, juce::Rectangle<float> content, const TimeAxis&, bool showHandles);
 };
 }
