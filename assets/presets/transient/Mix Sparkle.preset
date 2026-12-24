@@ -1,0 +1,9 @@
+device = transient
+category = dynamics punch
+character = bright
+tags = mix
+
+attackAmount = 80%
+sustainAmount = 36%
+focus = Highs
+split = 1000Hz

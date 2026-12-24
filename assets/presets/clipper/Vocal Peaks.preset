@@ -1,0 +1,9 @@
+device = clipper
+category = dynamics control
+character = clean
+tags = vocal rap
+
+input = 14dB
+ceiling = -6dB
+knee = 40%
+output = -12.2dB

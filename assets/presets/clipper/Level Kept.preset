@@ -1,0 +1,10 @@
+device = clipper
+category = dynamics control
+character = clean
+tags = mix
+
+input = 10dB
+ceiling = -1dB
+levelMatch = On
+knee = 30%
+output = 1.1dB

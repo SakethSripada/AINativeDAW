@@ -56,4 +56,10 @@ struct Shape
 };
 
 Recipe makeRecipe (Model, const Shape&);
+
+/** What is quieter than this counts as silent: -94 dB. */
+inline constexpr double silence = 2.0e-5;
+
+/** How long a hit takes from its start until every part of it is silent. */
+double secondsUntilSilent (const Recipe&);
 }

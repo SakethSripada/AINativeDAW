@@ -17,6 +17,9 @@ namespace daw::dsp
 class BassVoice
 {
 public:
+    /** The filters ring on for this long after the envelope has ended. */
+    static constexpr double endFadeSeconds = 0.1;
+
     /** Values that glide to their new setting while a note sounds. */
     enum Smoothed : std::size_t
     {

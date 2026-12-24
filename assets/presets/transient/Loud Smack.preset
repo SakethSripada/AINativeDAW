@@ -1,0 +1,9 @@
+device = transient
+category = dynamics loud
+character = hard dirty
+tags = drum
+
+attackAmount = 100%
+sustainAmount = 30%
+softClip = On
+output = -3.5dB

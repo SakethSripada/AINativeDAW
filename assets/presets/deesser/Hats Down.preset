@@ -1,0 +1,11 @@
+device = deesser
+category = dynamics glue
+character = dark
+tags = drum
+
+mode = Whole sound
+threshold = -8dB
+range = 9dB
+low = 5000Hz
+lookahead = 1 ms
+output = 1dB

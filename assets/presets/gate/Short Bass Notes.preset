@@ -1,0 +1,11 @@
+device = gate
+category = dynamics punch
+character = short plucky
+tags = bass
+
+threshold = -14dB
+hysteresis = 3dB
+range = 50dB
+attack = 2ms
+hold = 40ms
+release = 70ms

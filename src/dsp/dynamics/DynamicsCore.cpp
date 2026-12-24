@@ -162,7 +162,9 @@ void DynamicsCore::processAbove (Channel& channel, const CurveRamps& curve, cons
             attackRate = releaseRate * (1.0f - s);
         }
 
-        reductionDb[n] = slope * (float) channel.ballistics.next (target, ballistics, attackRate, releaseRate);
+        // A slope that gets steeper meets a distance that was limited for the one before.
+        const float reduction = slope * (float) channel.ballistics.next (target, ballistics, attackRate, releaseRate);
+        reductionDb[n] = std::max (reduction, -mostBoostDb);
     }
 }
 
@@ -178,7 +180,7 @@ void DynamicsCore::processBelow (Channel& channel, const CurveRamps& curve, cons
         if (slope < 0.0f)
             under *= std::clamp ((level - noiseDb) / (soundDb - noiseDb), 0.0f, 1.0f);
 
-        reductionDb[n] += slope * (float) channel.lowBallistics.next (under, lowBallistics);
+        reductionDb[n] += std::clamp (slope * (float) channel.lowBallistics.next (under, lowBallistics), -curve.range[n], curve.range[n]);
     }
 }
 }

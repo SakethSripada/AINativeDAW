@@ -1,0 +1,7 @@
+device = transient
+category = dynamics punch
+character = hard bright
+tags = drum
+
+attackAmount = 60%
+output = -3dB

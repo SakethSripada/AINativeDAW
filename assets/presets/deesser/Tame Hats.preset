@@ -1,0 +1,10 @@
+device = deesser
+category = dynamics control
+character = dark soft
+tags = drum hat
+
+threshold = -16dB
+range = 10dB
+low = 6000Hz
+lookahead = 1 ms
+output = 1.1dB

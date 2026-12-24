@@ -1,0 +1,11 @@
+device = deesser
+category = dynamics control
+character = airy
+tags = vocal
+
+mode = Band
+threshold = -22dB
+range = 16dB
+low = 5000Hz
+high = 9000Hz
+output = 2.9dB

@@ -1,0 +1,8 @@
+device = clipper
+category = dynamics loud
+character = dirty thick
+tags = bass 808
+
+input = 9dB
+ceiling = -3dB
+knee = 40%

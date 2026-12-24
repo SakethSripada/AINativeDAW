@@ -9,12 +9,16 @@ namespace
 {
 constexpr double cutSeconds = 0.003;        // a hit cut off by another
 constexpr double releaseSeconds = 0.03;     // the end of a note in gate mode
+
+constexpr double mostLengthVariation = 0.3, mostNoiseVariation = 0.3, mostBrightnessVariation = 0.3;
 }
 
 DrumDevice::DrumDevice()
 {
     for (std::size_t i = 0; i < values.size(); ++i)
         values[i] = parameterTable[i].defaultValue;
+
+    updateTail();
 }
 
 void DrumDevice::prepare (const Setup& setup)
@@ -39,6 +43,39 @@ void DrumDevice::setParameter (std::size_t index, float value)
 {
     values[index] = value;
     if (index == Parameter::level || index == Parameter::pan) updateMix();
+    else                                                      updateTail();
+}
+
+/** The settings without what differs from hit to hit. */
+Shape DrumDevice::shapeFor (double softness) const
+{
+    using P = Parameter;
+    Shape shape;
+    shape.length = values[P::length] * 0.01;
+    shape.snap = values[P::snap] * 0.02 * (1.0 - 0.5 * softness);
+    shape.body = values[P::body] * 0.02;
+    shape.noise = values[P::noise] * 0.02;
+    shape.brightness = values[P::brightness] * 0.015 - 0.6 * softness;
+    shape.driveDb = values[P::drive];
+    return shape;
+}
+
+/** How long the drum can still be heard when its last note ends. */
+void DrumDevice::updateTail()
+{
+    if ((PlayMode) std::lround (values[Parameter::mode]) == PlayMode::gate)
+    {
+        tail.store (releaseSeconds, std::memory_order_relaxed);
+        return;
+    }
+
+    // Variation can make a hit this much longer and louder.
+    const double variation = values[Parameter::variation] * 0.01;
+    auto shape = shapeFor (0.0);
+    shape.length *= std::exp2 (mostLengthVariation * variation);
+    shape.noise *= 1.0 + mostNoiseVariation * variation;
+    shape.brightness += mostBrightnessVariation * variation;
+    tail.store (secondsUntilSilent (makeRecipe ((Model) std::lround (values[Parameter::model]), shape)) + endFadeSeconds, std::memory_order_relaxed);
 }
 
 void DrumDevice::updateMix()
@@ -138,13 +175,10 @@ void DrumDevice::noteOn (const NoteEvent& event)
     // A soft hit is duller as well as quieter, which is most of what tells the ear it was soft.
     const double softness = values[P::velocity] * 0.01 * (1.0 - event.velocity * event.velocity);
 
-    Shape shape;
-    shape.length = values[P::length] * 0.01 * std::exp2 (vary (0.3));
-    shape.snap = values[P::snap] * 0.02 * (1.0 - 0.5 * softness);
-    shape.body = values[P::body] * 0.02;
-    shape.noise = values[P::noise] * 0.02 * (1.0 + vary (0.3));
-    shape.brightness = values[P::brightness] * 0.015 - 0.6 * softness + vary (0.3);
-    shape.driveDb = values[P::drive];
+    auto shape = shapeFor (softness);
+    shape.length *= std::exp2 (vary (mostLengthVariation));
+    shape.noise *= 1.0 + vary (mostNoiseVariation);
+    shape.brightness += vary (mostBrightnessVariation);
 
     DrumVoice::Hit hit;
     hit.noteId = event.noteId;

@@ -1,0 +1,10 @@
+device = gate
+category = dynamics punch
+character = short clean
+tags = drum
+
+threshold = -18dB
+range = 40dB
+attack = 1ms
+hold = 30ms
+release = 60ms

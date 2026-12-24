@@ -1,0 +1,21 @@
+device = multiband
+category = dynamics punch
+character = hard clean
+tags = drum
+
+b1.threshold = -28dB
+b1.ratio = 4:1
+b1.attack = 30ms
+b1.release = 90ms
+b2.threshold = -30dB
+b2.ratio = 5:1
+b2.attack = 25ms
+b2.release = 70ms
+b3.threshold = -34dB
+b3.ratio = 5:1
+b3.attack = 15ms
+b3.release = 50ms
+b1.gain = 3dB
+b2.gain = 4dB
+b3.gain = 3dB
+output = 0.9dB
