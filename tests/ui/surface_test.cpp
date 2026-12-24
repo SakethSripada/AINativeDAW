@@ -154,17 +154,25 @@ TEST_CASE ("a view looks the same painted at once and in parts", "[ui][surface]"
     REQUIRE (ui.problem.empty());
     auto& view = *ui.view;
     view.setSize (1300, 860);
-    const juce::Rectangle<int> screen (0, 0, 2280, 1510);
+    const juce::Rectangle<int> area (0, 0, 2280, 1510);
 
-    // With the renderer of the system too, where that is another one.
-    std::vector<std::unique_ptr<juce::ImageType>> renderers;
-    renderers.push_back (std::make_unique<juce::SoftwareImageType>());
-   #if ! JUCE_LINUX
-    renderers.push_back (std::make_unique<juce::NativeImageType>());
+    struct Screen
+    {
+        std::unique_ptr<juce::ImageType> renderer;
+        std::vector<float> scales;
+    };
+
+    // With the renderer of the system too, where that is another one, at the densities its screens have.
+    std::vector<Screen> screens;
+    screens.push_back ({ std::make_unique<juce::SoftwareImageType>(), { 1.0f, 1.25f, 1.5f, 1.75f } });
+   #if JUCE_MAC
+    screens.push_back ({ std::make_unique<juce::NativeImageType>(), { 1.0f, 2.0f } });
+   #elif JUCE_WINDOWS
+    screens.push_back ({ std::make_unique<juce::NativeImageType>(), { 1.0f, 1.25f, 1.5f, 1.75f } });
    #endif
 
-    for (const auto& renderer : renderers)
-        for (const float scale : { 1.0f, 1.25f, 1.5f, 1.75f })
+    for (const auto& [renderer, scales] : screens)
+        for (const float scale : scales)
             for (const auto origin : { juce::Point<int>(), juce::Point<int> (3, 601) })
             {
                 const auto paint = [&] (juce::Image& to, juce::Rectangle<int> part)
@@ -176,7 +184,7 @@ TEST_CASE ("a view looks the same painted at once and in parts", "[ui][surface]"
                     view.paintEntireComponent (g, true);
                 };
 
-                const auto place = ((view.getLocalBounds() + origin).toFloat() * scale).getSmallestIntegerContainer().getIntersection (screen);
+                const auto place = ((view.getLocalBounds() + origin).toFloat() * scale).getSmallestIntegerContainer().getIntersection (area);
                 juce::Image whole (juce::Image::ARGB, place.getRight(), place.getBottom(), true, *renderer), parts = whole.createCopy();
                 paint (whole, whole.getBounds());
                 for (int y = 0; y < parts.getHeight(); y += 137)
