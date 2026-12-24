@@ -3,7 +3,6 @@
 #include "commands/RenderCommands.h"
 #include "commands/SoloCommands.h"
 #include "commands/TrackCommands.h"
-#include "ui/support/BusyCursor.h"
 #include <algorithm>
 
 namespace daw::ui::trackactions
@@ -147,14 +146,17 @@ bool areFrozen (const Workspace& w, const std::vector<int>& tracks)
 void toggleFreeze (Workspace& w, const std::vector<int>& tracks)
 {
     const bool isOn = areFrozen (w, tracks);
-    const BusyCursor busy;
-    set (w, tracks, "frozen", isOn ? "off" : "on", plural (isOn ? "Unfreeze" : "Freeze", tracks.size()));
+    if (isOn) return set (w, tracks, "frozen", "off", plural ("Unfreeze", tracks.size()));
+
+    // What plays has to be recorded first.
+    juce::String script;
+    for (int n : tracks) script << toJuce (trackRef (n).toString()) << ".frozen = on\n";
+    w.render (plural ("Freeze", tracks.size()), script);
 }
 
 void render (Workspace& w, const std::vector<int>& tracks)
 {
-    const BusyCursor busy;
-    w.perform<commands::TrackRender> ({ refsOf (outermost (w.scene, tracks)), {}, {} }, plural ("Render", tracks.size()));
+    w.render (plural ("Render", tracks.size()), "track.render(" + listOf (outermost (w.scene, tracks)) + ")");
 }
 
 void isolate (Workspace& w, const std::vector<int>& tracks)     { w.run (plural ("Hear only", tracks.size()), "track.isolate(" + listOf (tracks) + ")"); }

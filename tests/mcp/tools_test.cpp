@@ -390,3 +390,31 @@ TEST_CASE_METHOD (Fixture, "listen answers with numbers, of proposals too, and s
     CHECK_FALSE (contains (answers[6].text, "\n"));
     CHECK (answers[0].text.size() < 700);
 }
+
+TEST_CASE_METHOD (Fixture, "an edit that has to be recorded answers once it is done", "[mcp]")
+{
+    const auto folder = juce::File::createTempFile ("rendered");
+    session.project().edit().editFileRetriever = [=] { return folder.getChildFile ("Song.song"); };
+    edit ("k = track.add('Kick'); device.add(k, 'drum'); clip.add(k, at=1, len=1bar, notes='1 3')");
+    CHECK (act ("rendering()") == "nothing has been rendered");
+
+    std::optional<ToolResult> answer;
+    const auto revision = session.revision();
+    tools.call ({ "edit", Json::object ({ { "script", "t1.frozen = on" }, { "label", "Freeze" } }), "agent" }, [&] (ToolResult r) { answer = r; juce::MessageManager::getInstance()->stopDispatchLoop(); });
+    CHECK_FALSE (answer);
+    CHECK (contains (act ("rendering()"), "rendering 'Freeze'"));
+    CHECK (session.revision() == revision);
+
+    // Another agent can't stop it.
+    std::string refused;
+    tools.call ({ "act", Json::object ({ { "script", "rendering(cancel=on)" } }), "other" }, [&] (ToolResult r) { refused = r.text; });
+    CHECK (contains (refused, "agent started it"));
+
+    juce::MessageManager::getInstance()->runDispatchLoop();
+    REQUIRE (answer);
+    INFO (answer->text);
+    CHECK_FALSE (answer->isError);
+    CHECK (session.revision() == revision + 1);
+    CHECK (contains (act ("rendering()"), "finished"));
+    folder.deleteRecursively();
+}

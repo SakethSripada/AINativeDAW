@@ -28,6 +28,15 @@ void HintBar::setStatus (const Status& s)
     repaint (statusArea());
 }
 
+void HintBar::setWork (const juce::String& what, float progress)
+{
+    const int now = juce::roundToInt (progress * 100.0f);
+    if (what == work && now == percent) return;
+    work = what;
+    percent = now;
+    repaint (statusArea());
+}
+
 void HintBar::say (juce::String m, bool problem, std::function<void()> onClick)
 {
     message = std::move (m);
@@ -99,8 +108,11 @@ void HintBar::release (const juce::MouseEvent& e)
 
 void HintBar::mouseUp (const juce::MouseEvent& e)
 {
-    if (statusArea().contains (e.getPosition()))                    { if (onStatusClicked) onStatusClicked(); }
-    else if (message.isNotEmpty() && onMessageClicked)              onMessageClicked();
+    if (statusArea().contains (e.getPosition()))
+    {
+        if (const auto& clicked = work.isNotEmpty() ? onCancelWork : onStatusClicked) clicked();
+    }
+    else if (message.isNotEmpty() && onMessageClicked) onMessageClicked();
 }
 
 void HintBar::paint (juce::Graphics& g)
@@ -109,14 +121,22 @@ void HintBar::paint (juce::Graphics& g)
     auto area = getLocalBounds().reduced (margin, 0);
     auto right = statusArea().withTrimmedRight (margin);
 
-    if (load.isNotEmpty())
+    if (work.isNotEmpty())
+    {
+        g.setColour (color::text);
+        drawText (g, "Cancel", TextStyle::body, right.removeFromRight (juce::roundToInt (textWidth ("Cancel", TextStyle::body)) + 1), juce::Justification::centredRight);
+        right.removeFromRight (size::groupGap);
+        g.setColour (color::text2);
+        drawText (g, work + "  " + juce::String (percent) + "%", TextStyle::body, right, juce::Justification::centredRight);
+    }
+    else if (load.isNotEmpty())
     {
         g.setColour (isLoadHigh ? color::mute : color::text2);
         drawText (g, load, TextStyle::body, right.removeFromRight (50), juce::Justification::centredRight);
     }
 
     g.setColour (color::text2);
-    drawText (g, status, TextStyle::body, right, juce::Justification::centredRight);
+    if (work.isEmpty()) drawText (g, status, TextStyle::body, right, juce::Justification::centredRight);
     area.setRight (statusArea().getX() - size::gap);
 
     if (message.isNotEmpty())

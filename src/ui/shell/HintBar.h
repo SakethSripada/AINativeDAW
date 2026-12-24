@@ -20,6 +20,10 @@ public:
     void setStatus (const Status&);
     std::function<void()> onStatusClicked;
 
+    /** What goes on in the background and how far it is, in place of the status. Empty when nothing does. A click cancels it. */
+    void setWork (const juce::String& what, float progress);
+    std::function<void()> onCancelWork;
+
     /** Shows a message, such as why something couldn't be done. After long enough to read it,
         it goes when the pointer moves to something else, and later when it moves at all. A click on it
         can do something. */
@@ -71,7 +75,8 @@ private:
     Watcher watcher { *this };
     Hint hint;
     std::optional<std::pair<juce::Point<int>, juce::ModifierKeys>> looked;      // none while a drag speaks
-    juce::String message, status, load;
+    juce::String message, status, load, work;
+    int percent = 0;
     std::function<void()> onMessageClicked;
 
     struct Drag { juce::Component::SafePointer<juce::Component> source; juce::Point<int> at; juce::ModifierKeys mods; };

@@ -1,5 +1,6 @@
 #include "Proposals.h"
 #include "ai/AllowedFolders.h"
+#include "commands/RenderJobs.h"
 #include "ai/ScriptParts.h"
 
 namespace daw::ai
@@ -64,18 +65,33 @@ Result<Session::Outcome> Proposals::accept (int number, std::set<std::string> pa
         options.groups = *selected;
     }
 
-    auto outcome = session.run (proposal.script, options);
-    if (! outcome) return outcome;
-
-    // Listeners of the session may have changed the list, so look it up again.
-    if (const auto still = findOpen (number))
+    // What has to be recorded first is accepted once that is done.
+    if (commands::RenderJobs::isNeededFor (proposal.script))
     {
-        (*still)->state = Proposal::State::accepted;
-        (*still)->acceptedRevision = outcome->revision;
-        changed();
+        auto status = session.renderJobs().start (proposal.script, options, [this, number, alive = std::weak_ptr<bool> (isAlive)] (const auto& outcome)
+        {
+            if (outcome && ! alive.expired()) markAccepted (number, outcome->revision);
+        });
+        if (! status) return status.error();
+        Session::Outcome now;
+        now.revision = session.revision();
+        if (session.renderJobs().isBusy()) now.notices.push_back (proposal.name() + " is being rendered and applies once that is done");
+        return now;
     }
 
+    const auto outcome = session.run (proposal.script, options);
+    if (outcome) markAccepted (number, outcome->revision);
     return outcome;
+}
+
+/** Listeners of the session may have changed the list, so it is looked up again. */
+void Proposals::markAccepted (int number, int revision)
+{
+    const auto still = findOpen (number);
+    if (! still) return;
+    (*still)->state = Proposal::State::accepted;
+    (*still)->acceptedRevision = revision;
+    changed();
 }
 
 Status Proposals::reject (int number)

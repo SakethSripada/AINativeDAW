@@ -52,7 +52,7 @@ std::optional<Ref> copy (Project&, const Clip&, Ticks start);
 
 /** To another track, where it is a clip like any other also if the track it comes from is frozen. The engine
     may make a new object for it. */
-void moveToTrack (Project&, te::WaveAudioClip&, te::AudioTrack&);
+void moveToTrack (Project&, te::Clip&, te::AudioTrack&);
 
 void setMute (Project&, const Clip&, bool);
 void remove (Project&, const Clip&);

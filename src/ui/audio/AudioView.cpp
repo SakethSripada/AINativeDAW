@@ -1,4 +1,5 @@
 #include "AudioView.h"
+#include "commands/RenderJobs.h"
 #include "commands/Properties.h"
 #include "ui/audio/MashupPanel.h"
 #include "model/Clips.h"
@@ -165,11 +166,14 @@ void AudioView::connectButtons()
     };
 }
 
+/** What has to be recorded goes on in the background; the others take a second at most. */
 void AudioView::runOnClip (const char* label, const char* command, const char* arguments)
 {
     if (state.item() == nullptr) return;
+    const auto script = juce::String (command) + "(" + toJuce (Ref { Kind::clip, state.clip }.toString()) + arguments + ")";
+    if (commands::RenderJobs::isNeededFor (script.toStdString())) return workspace.render (label, script);
     const BusyCursor busy;
-    workspace.run (label, juce::String (command) + "(" + toJuce (Ref { Kind::clip, state.clip }.toString()) + arguments + ")");
+    workspace.run (label, script);
 }
 
 void AudioView::add (const char* property, commands::Unit unit, juce::String name, juce::NormalisableRange<double> range, double initial, bool startsInMiddle)
