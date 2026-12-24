@@ -9,6 +9,7 @@
 #include <chrono>
 #include <iostream>
 #include <string>
+#include <thread>
 
 using namespace daw::dsp;
 using namespace daw::dsp::test;
@@ -282,6 +283,25 @@ TEST_CASE ("a table of the user's can be swapped in while playing", "[dsp][wavet
 
     setText (*device, "osc1.formula", "");
     CHECK (pitchOf (play (*device, 24000, {}).left, 4800, 14400) == Approx (60.0).margin (0.001));
+}
+
+TEST_CASE ("a built-in table arrives while the one before plays on", "[dsp][wavetable]")
+{
+    // The last table of the list, which nothing else here has asked for.
+    auto device = synth ({ playSine });
+    play (*device, 9600, std::array { on (0, 1, 45) });
+    set (*device, "osc1.table", (float) FactoryTables::names.size() - 1);
+    const auto before = play (*device, 480, {}).left;
+    CHECK (rms (before, 0, 480) > 0.1);
+
+    const auto start = std::chrono::steady_clock::now();
+    while (FactoryTables::shared().tableIfReady ((int) FactoryTables::names.size() - 1) == nullptr && std::chrono::steady_clock::now() - start < std::chrono::seconds (10))
+        std::this_thread::sleep_for (std::chrono::milliseconds (1));
+
+    play (*device, 4800, {});
+    const auto after = play (*device, 4800, {}).left;
+    CHECK (rms (after, 0, 4800) > 0.05);
+    CHECK (largestBend (after, 2, 4800) > 5 * largestBend (before, 2, 480));
 }
 
 TEST_CASE ("no patch leaves DC", "[dsp][wavetable]")

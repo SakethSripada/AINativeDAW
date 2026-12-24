@@ -138,7 +138,7 @@ std::vector<DeviceDisplay::Handle> TableDisplay::handles() const
 void TableDisplay::draw (juce::Graphics& g)
 {
     const auto& table = this->table();
-    const float width = (float) getWidth() - 44.0f, height = (float) getHeight(), amplitude = height * 0.17f;
+    const float width = (float) getWidth() - 44.0f, height = (float) getHeight() - (caption.isEmpty() ? 0.0f : 12.0f), amplitude = height * 0.17f;
     const float position = value (prefix + "position") * 0.01f;
 
     // From the back to the front: higher positions sit higher and further right.

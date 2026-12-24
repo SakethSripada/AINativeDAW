@@ -11,6 +11,8 @@
 #include "ui/devices/views/LevelViews.h"
 #include "ui/devices/views/SlicerView.h"
 #include "ui/devices/views/TimeGateView.h"
+#include "devices/TableFile.h"
+#include "dsp/devices/wavetable/WavetableDevice.h"
 #include "ui/devices/wavetable/WavetableView.h"
 #include "ui/theme/FocusShape.h"
 #include <catch2/catch_approx.hpp>
@@ -358,6 +360,37 @@ TEST_CASE ("the shape Curve of an LFO is drawn with points", "[ui][devices][wave
     editor->mouseDrag (UiFixture::event (*editor, end.translated (0, -30), end));
     editor->mouseUp (UiFixture::event (*editor, end.translated (0, -30), end));
     CHECK (rack.text (1, "lfo1.curve") == "0=1 1=-1");
+}
+
+TEST_CASE ("audio dropped on an oscillator becomes its table", "[ui][devices][wavetable]")
+{
+    const juce::TemporaryFile file (".wav");
+    REQUIRE (devices::writeTableFile (*dsp::tableFromFormula ("partials 7: 1/h^(1+x)").table, file.getFile()));
+    Rack rack ("d = device.add(a, 'wavetable')\nd.osc1.formula = 'wave: sine(p)'");
+    auto& display = *UiFixture::find<TableDisplay> (rack.body (1));
+    const auto arrive = [&] { devices::waitForSamples (rack.session.project().edit()); rack.frame(); };
+    arrive();
+    CHECK (display.isOwn());
+
+    const auto revision = rack.session.revision();
+    const auto path = file.getFile().getFullPathName();
+    REQUIRE (display.isInterestedInFileDrag ({ path }));
+    CHECK (! display.isInterestedInFileDrag ({ "/notes.txt" }));
+    display.filesDropped ({ path }, 10, 10);
+    arrive();
+    CHECK (rack.text (1, "osc1.file") == path.toStdString());
+    CHECK (rack.text (1, "osc1.formula").empty());
+    CHECK (rack.session.revision() == revision + 1);
+
+    ShownDevice shown (rack.view->state(), 1);
+    const auto& synth = *shown.processor<dsp::WavetableDevice>();
+    REQUIRE (synth.userTable (0) != nullptr);
+    CHECK (synth.userTable (0)->numFrames() == 7);
+    CHECK (synth.userTable (1) == nullptr);
+
+    REQUIRE (rack.session.undo());
+    arrive();
+    CHECK (synth.userTable (0)->numFrames() == 32);
 }
 
 TEST_CASE ("macros carry the names that the sound gives them", "[ui][devices][wavetable]")
