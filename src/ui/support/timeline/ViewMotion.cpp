@@ -5,7 +5,7 @@ namespace daw::ui
 ViewMotion::ViewMotion (TimeAxis& a, double& top, double f, double c, const TimeShape& s)
     : finest (f), coarsest (c), axis (a), y (top), shape (s)
 {
-    takePlace();
+    startFromView();
 }
 
 /** On a whole pixel, so that a view can move what it painted instead of painting it again. */
@@ -24,7 +24,11 @@ void ViewMotion::show (const TimeAxis& a, double newY)
 
 void ViewMotion::takePlace()
 {
-    if (axis == shownAxis && y == shownY) return;
+    if (axis != shownAxis || y != shownY) startFromView();
+}
+
+void ViewMotion::startFromView()
+{
     anchor.reset();
     wantedScale = axis.ticksPerPixel;
     origin.jump (axis.origin);
