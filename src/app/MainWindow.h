@@ -54,9 +54,9 @@ private:
     std::atomic<bool> isClosing { false };              // stops a search through folders
     FileWorker soundFiles;                              // apart from the project's own files, because it can take long
     library::SoundLibrary sounds;
+    ui::MadePhrases phrases;                            // which the player reads from
     SoundPlayer player;
     library::KeptSounds keptSounds;
-    ui::MadePhrases phrases;
     ui::LibraryView::State browser;
     ui::Layouts layouts;
     bool isPlaced = false;                              // after the start, when a place is worth keeping

@@ -10,6 +10,7 @@ namespace
 {
 using Type = SoundRow::Type;
 constexpr std::size_t fewEnough = 12;               // that a kind lists its sounds without dividing them
+constexpr std::size_t mostRecorded = 16;            // that are made ahead beside those next to the chosen one
 constexpr std::size_t mostElsewhere = 20;           // of what a search finds on other pages
 
 juce::String capitalized (const juce::String& s)    { return s.substring (0, 1).toUpperCase() + s.substring (1); }
@@ -465,6 +466,9 @@ std::vector<library::SoundEntry> SoundRows::around (int row, int count) const
         add (i);
         if (i == row + 1) for (int above = row; --above >= 0;) if (itemAt (above) != nullptr) { add (above); break; }
     }
+
+    for (std::size_t i = 0, numRecorded = 0; i < list.size() && numRecorded < mostRecorded; ++i)
+        if (const auto* item = itemAt ((int) i); item != nullptr && ! item->entry.file.empty()) { add ((int) i); ++numRecorded; }
     return result;
 }
 }

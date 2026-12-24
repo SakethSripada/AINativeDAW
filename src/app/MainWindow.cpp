@@ -21,7 +21,7 @@ juce::File recoveryFolder (const juce::PropertiesFile& settings)     { return se
 
 MainWindow::MainWindow (te::Engine& e, juce::PropertiesFile& s)
     : DocumentWindow ("AINativeDAW", ui::color::ground, DocumentWindow::allButtons), engine (e), settingsFile (s), settings (loadSettings (s)), recovery (recoveryFolder (s), files), templates (s.getFile().getSiblingFile ("Templates")),
-      sounds (s.getFile().getSiblingFile ("Sounds.index")), player (e.getDeviceManager().deviceManager), phrases (s.getFile().getSiblingFile ("Examples"))
+      sounds (s.getFile().getSiblingFile ("Sounds.index")), phrases (s.getFile().getSiblingFile ("Examples")), player (e.getDeviceManager().deviceManager)
 {
     ui::motion::apply (settings.motion);
     loadBrowser();
