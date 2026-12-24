@@ -128,7 +128,6 @@ void GatePatternList::refresh()
 
 void GatePatternList::paint (juce::Graphics& g)
 {
-    g.fillAll (color::panel);
     drawSunk (g, getLocalBounds().toFloat(), size::radiusControl);
 
     for (int slot = 0; slot < (int) timegate::numSlots; ++slot)

@@ -3,16 +3,15 @@
 #include "ui/browser/PresetPicker.h"
 #include "ui/devices/DeviceActions.h"
 #include "ui/support/Actions.h"
-#include "ui/theme/Surface.h"
 
 namespace daw::ui
 {
 namespace
 {
-constexpr int emptyWidth = 220;
+constexpr int emptyWidth = 220, emblemX = 27, emblemSize = 18, nameX = 51;
 }
 
-DevicePanel::DevicePanel (Workspace& w, const DeviceItem& d) : number (d.number), workspace (w), item (d)
+DevicePanel::DevicePanel (Workspace& w, const DeviceItem& d) : number (d.number), workspace (w), item (d), look (DeviceLook::of (d.type))
 {
     setTitle (item.name);
     for (auto* b : { &power, &open, &presets, &menu }) { addAndMakeVisible (b); b->setIconSize (12.0f); }
@@ -34,8 +33,7 @@ void DevicePanel::update()
 {
     if (const auto* now = workspace.scene.device (number)) item = *now;
     isSelected = workspace.selection.device() == number;
-    const auto* track = workspace.scene.track (workspace.scene.channelOf (number));
-    power.setIconColor (! item.isActive ? color::textOff : track != nullptr ? track->color : color::on);
+    power.setIconColor (item.isActive ? look.accent : color::textOff);
     power.setTooltip (item.isActive ? "Turn off" : "Turn on");
     repaint();
 }
@@ -51,22 +49,27 @@ bool DevicePanel::cancelDrag()          { return drag.cancel() || (view != nullp
 void DevicePanel::resized()
 {
     auto header = getLocalBounds().removeFromTop (headerHeight);
-    power.setBounds (header.removeFromLeft (30).withTrimmedLeft (4).reduced (0, 2));
-    menu.setBounds (header.removeFromRight (30).withTrimmedRight (4).reduced (0, 2));
-    if (open.isVisible()) open.setBounds (header.removeFromRight (24).reduced (0, 2));
-    if (presets.isVisible()) presets.setBounds (header.removeFromRight (presets.idealWidth()).reduced (0, 2));
+    header = header.reduced (0, (headerHeight - size::controlHeight) / 2);
+    power.setBounds (header.removeFromLeft (emblemX - 1).withTrimmedLeft (4));
+    menu.setBounds (header.removeFromRight (28).withTrimmedRight (4));
+    if (open.isVisible()) open.setBounds (header.removeFromRight (24));
+    if (presets.isVisible()) presets.setBounds (header.removeFromRight (presets.idealWidth()));
     if (view != nullptr) view->setBounds (getLocalBounds().withTrimmedTop (headerHeight));
 }
 
 void DevicePanel::paint (juce::Graphics& g)
 {
     const auto header = getLocalBounds().removeFromTop (headerHeight);
-    g.setColour (color::panel);
-    g.fillRect (getLocalBounds().withTrimmedTop (headerHeight));
-    drawRaised (g, header.toFloat(), shade::header, size::radiusSheet, topCorners);
 
+    {
+        const juce::Graphics::ScopedSaveState state (g);
+        if (g.reduceClipRegion (getLocalBounds().withTrimmedTop (headerHeight))) drawPlate (g, getLocalBounds(), look);
+    }
+
+    drawRaised (g, header.toFloat(), look.header(), size::radiusSheet, topCorners);
+    drawEmblem (g, juce::Rectangle<int> (emblemX, (headerHeight - emblemSize) / 2, emblemSize, emblemSize).toFloat(), look, item.isActive && ! item.isBroken);
     g.setColour (item.isActive && ! item.isBroken ? color::text : color::text2);
-    drawText (g, displayName (item), TextStyle::strong, header.withTrimmedLeft (32).withRight (open.isVisible() ? open.getX() : presets.isVisible() ? presets.getX() : menu.getX()));
+    drawText (g, displayName (item), TextStyle::strong, header.withTrimmedLeft (nameX).withRight (open.isVisible() ? open.getX() : presets.isVisible() ? presets.getX() : menu.getX()));
 
     if (view != nullptr) return;
     auto area = getLocalBounds().withTrimmedTop (headerHeight).reduced (DeviceView::margin);

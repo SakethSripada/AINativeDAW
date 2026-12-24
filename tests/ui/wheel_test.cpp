@@ -63,7 +63,7 @@ TEST_CASE ("a dropdown goes one choice for a notch, and not on by itself after a
 TEST_CASE ("one turn of the wheel is one edit, which the shared clock ends", "[ui][wheel]")
 {
     LookAndFeel theme;
-    Knob knob (ValueSpec::level ("Level"), Knob::Size::large);
+    Knob knob (ValueSpec::level ("Level"), Knob::Size::normal);
     knob.setSize (40, 40);
     knob.setValue (-20.0);
     int begun = 0, kept = 0;
@@ -91,6 +91,6 @@ TEST_CASE ("one turn of the wheel is one edit, which the shared clock ends", "[u
     CHECK (kept == 2);
 
     // One that goes away in the middle leaves nothing behind on the clock.
-    { Knob gone (ValueSpec::level ("Gone"), Knob::Size::large); gone.mouseWheelMove (test::UiFixture::event (gone, {}, {}, 0), notch (0.25f)); }
+    { Knob gone (ValueSpec::level ("Gone"), Knob::Size::normal); gone.mouseWheelMove (test::UiFixture::event (gone, {}, {}, 0), notch (0.25f)); }
     wait (1.0);
 }
